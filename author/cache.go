@@ -16,8 +16,12 @@ import (
 // maxCacheFile bounds one cache file when it is read.
 const maxCacheFile = 1 << 20
 
-// CacheKey says which answer a cache entry holds. Unchanged content, asked
-// the same way of the same model, costs nothing the second time.
+// CacheKey says which answer a cache entry holds. The key covers every input
+// of the request digest: the client sets Variant to the digest of the whole
+// request, so an answer is served again only for a request that is the same
+// in every part. The other fields repeat parts of the request in a form a
+// person can read in a cache file. Unchanged content, asked the same way of
+// the same model, costs nothing the second time.
 type CacheKey struct {
 	// Operation is the operation that asked.
 	Operation Operation
@@ -27,10 +31,17 @@ type CacheKey struct {
 	Model string
 	// ContentHash is the hex SHA-256 of the document.
 	ContentHash string
-	// Variant is "" for an answer about the document alone (draft,
-	// summarize). For an answer about the unit's current fields (review,
-	// eval generate) it is a hash of those fields, so that changed fields
-	// are asked about again.
+	// Variant is the digest of the request (llm-client's RequestDigest, a
+	// SHA-256 over the canonical JSON of the request). It covers what the
+	// other fields leave out: the unit's id and path, the project, the ids
+	// and intents of the other units, the unit's current fields, the
+	// reasoning setting, the output limit, the schema and how it is bound
+	// (response format or tool use). A draft written before a unit was
+	// added to the manifest is therefore not served after it.
+	//
+	// What only a check reads, such as the dependencies of the other
+	// units, needs no place in the key: a cached answer goes through the
+	// checks again.
 	Variant string
 }
 

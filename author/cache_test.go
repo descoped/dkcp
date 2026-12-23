@@ -7,8 +7,11 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"testing"
+
+	llmclient "github.com/descoped/llm-client/go"
 )
 
 func openCache(t *testing.T) (*Cache, string) {
@@ -233,7 +236,7 @@ func TestCachedAnswerIsCheckedAgain(t *testing.T) {
 	client, chat := scripted(encode(t, validDraft()))
 	client.Cache = cache
 	in := DraftInput{Project: "demo", Unit: testUnit, Others: testOthers}
-	key := CacheKey{Operation: OpDraft, PromptVersion: DraftPromptVersion, Model: testModel, ContentHash: Frame(testUnit.Path, testUnit.Content).SHA256}
+	key := draftKey(t, client, in)
 
 	planted := validDraft()
 	planted["kind"] = "executable"
@@ -249,7 +252,7 @@ func TestCachedAnswerIsCheckedAgain(t *testing.T) {
 		t.Errorf("the planted entry was served: kind %q, %d calls", draft.Kind, chat.calls())
 	}
 
-	// A dependency that was valid when the entry was written and is gone now.
+	// An entry that names a unit the manifest does not have.
 	stale := validDraft()
 	stale["depends_on"] = []any{"removed-unit"}
 	if err := cache.Put(key, []byte(encode(t, stale))); err != nil {
@@ -260,6 +263,104 @@ func TestCachedAnswerIsCheckedAgain(t *testing.T) {
 	}
 	if chat.calls() != 2 {
 		t.Errorf("%d calls, want 2: the stale entry must miss", chat.calls())
+	}
+}
+
+// draftKey returns the cache key the client uses for a draft of in. It asks a
+// second client that has no cache and reads the request that client sent.
+func draftKey(t *testing.T, client *Client, in DraftInput) CacheKey {
+	t.Helper()
+	probe, chat := scripted(encode(t, validDraft()))
+	probe.Model, probe.MaxOutputTokens = client.Model, client.MaxOutputTokens
+	probe.Reasoning, probe.CoerceViaToolUse = client.Reasoning, client.CoerceViaToolUse
+	if _, err := probe.Draft(context.Background(), in); err != nil {
+		t.Fatal(err)
+	}
+	digest, err := llmclient.RequestDigest(chat.requests[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	return CacheKey{
+		Operation: OpDraft, PromptVersion: DraftPromptVersion, Model: client.Model,
+		ContentHash: Frame(in.Unit.Path, in.Unit.Content).SHA256, Variant: digest,
+	}
+}
+
+// TestCacheKeyCoversTheRequest: the key covers every input of the request,
+// so a change to any of them misses the cache. A draft written before a unit
+// was added to the manifest is not served after it.
+func TestCacheKeyCoversTheRequest(t *testing.T) {
+	low := llmclient.ReasoningLow
+	changes := map[string]func(*Client, *DraftInput){
+		"another unit in the manifest": func(_ *Client, in *DraftInput) {
+			in.Others = append(slices.Clone(in.Others), Other{ID: "deploy", Intent: "How is the service deployed?"})
+		},
+		"another intent of another unit": func(_ *Client, in *DraftInput) {
+			in.Others = slices.Clone(in.Others)
+			in.Others[0].Intent = "What does the project do?"
+		},
+		"a unit removed from the manifest": func(_ *Client, in *DraftInput) { in.Others = in.Others[1:] },
+		"project":                          func(_ *Client, in *DraftInput) { in.Project = "another" },
+		"unit id":                          func(_ *Client, in *DraftInput) { in.Unit.ID = "authn" },
+		"reasoning":                        func(c *Client, _ *DraftInput) { c.Reasoning = &low },
+		"tool use":                         func(c *Client, _ *DraftInput) { c.CoerceViaToolUse = true },
+		"max output tokens":                func(c *Client, _ *DraftInput) { c.MaxOutputTokens = 512 },
+	}
+	for name, change := range changes {
+		t.Run(name, func(t *testing.T) {
+			cache, _ := openCache(t)
+			client, chat := scripted(encode(t, validDraft()))
+			client.Cache = cache
+			in := DraftInput{Project: "demo", Unit: testUnit, Others: testOthers}
+			for range 2 {
+				if _, err := client.Draft(context.Background(), in); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if chat.calls() != 1 {
+				t.Fatalf("%d calls for the same draft twice, want 1", chat.calls())
+			}
+			change(client, &in)
+			if client.CoerceViaToolUse {
+				chat.tool = prompts[OpDraft].schemaName
+			}
+			if _, err := client.Draft(context.Background(), in); err != nil {
+				t.Fatal(err)
+			}
+			if chat.calls() != 2 {
+				t.Errorf("%d calls, want 2: a changed %s must miss the cache", chat.calls(), name)
+			}
+			if usage := client.Usage(); usage.CacheHits != 1 {
+				t.Errorf("%d cache hits, want 1", usage.CacheHits)
+			}
+		})
+	}
+}
+
+// TestCacheKeyLeavesOutWhatOnlyChecksRead: the dependencies of the other
+// units are not shown to the model, so they are not in the key. The cached
+// answer is checked against them again, and one that would now close a cycle
+// is not served.
+func TestCacheKeyLeavesOutWhatOnlyChecksRead(t *testing.T) {
+	cache, _ := openCache(t)
+	answer := validDraft()
+	answer["depends_on"] = []any{"overview"}
+	client, chat := scripted(encode(t, answer))
+	client.Cache = cache
+	in := DraftInput{Project: "demo", Unit: testUnit, Others: testOthers}
+	if _, err := client.Draft(context.Background(), in); err != nil {
+		t.Fatal(err)
+	}
+	// The same manifest, except that "glossary" now depends on this unit:
+	// auth -> overview -> glossary -> auth.
+	in.Others = slices.Clone(in.Others)
+	in.Others[1].DependsOn = []string{testUnit.ID}
+	_, err := client.Draft(context.Background(), in)
+	if refused := refusal(t, err); !refused.Has(CodeDependencyCycle) {
+		t.Errorf("want %s, got %v", CodeDependencyCycle, err)
+	}
+	if chat.calls() != 2 || client.Usage().CacheHits != 0 {
+		t.Errorf("%d calls and %d cache hits, want 2 and 0: the cached draft must not be served", chat.calls(), client.Usage().CacheHits)
 	}
 }
 

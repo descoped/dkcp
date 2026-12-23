@@ -240,17 +240,13 @@ func (c *Client) Usage() Usage {
 	return c.usage
 }
 
-// material is what one call shows the model: the framed document, the facts
-// about it for the context block, and for the cache what else the answer
-// depends on.
+// material is what one call shows the model: the framed document and the
+// facts about it for the context block.
 type material struct {
 	// policy is what the unit declares about who may read it.
 	policy Policy
 	frame  Framed
 	facts  any
-	// variant is "" when the answer depends on the document alone, else a
-	// hash of the fields the answer is about.
-	variant string
 }
 
 // run makes one model call for an operation, or takes the answer from the
@@ -273,17 +269,27 @@ func (c *Client) run(ctx context.Context, p prompt, m material, accept func(raw 
 		c.count(func(u *Usage) { u.HeldBack++ })
 		return &NotSentError{Code: CodeHeldBack, Reasons: decision.Reasons, Message: "the unit's own policy holds its content back"}
 	}
-	block, err := contextBlock(m.frame.Tag, m.facts)
+	req, err := c.request(p, m)
 	if err != nil {
 		return err
 	}
-
+	size, err := json.Marshal(req)
+	if err != nil {
+		return fmt.Errorf("author: encode the %s request: %w", p.operation, err)
+	}
+	// The key holds the digest of the whole request, so everything the answer
+	// depends on is in it: the other units, the project, the current fields,
+	// the reasoning setting, the output limit and the way the schema is bound.
+	digest, err := llmclient.RequestDigest(req)
+	if err != nil {
+		return fmt.Errorf("author: digest of the %s request: %w", p.operation, err)
+	}
 	key := CacheKey{
 		Operation:     p.operation,
 		PromptVersion: p.version,
 		Model:         c.Model,
 		ContentHash:   m.frame.SHA256,
-		Variant:       m.variant,
+		Variant:       digest,
 	}
 	if c.Cache != nil {
 		if raw, ok := c.Cache.Get(key); ok && len(accept(raw)) == 0 {
@@ -293,31 +299,6 @@ func (c *Client) run(ctx context.Context, p prompt, m material, accept func(raw 
 			}
 			return nil
 		}
-	}
-
-	maxTokens := c.MaxOutputTokens
-	if maxTokens == 0 {
-		maxTokens = DefaultMaxOutputTokens
-	}
-	maxTokens = max(maxTokens, c.Chat.MinOutputTokens())
-	req := llmclient.LlmRequest{
-		Model: c.Model,
-		Messages: []llmclient.Message{
-			llmclient.SystemMessage(p.system(m.frame.Rule)),
-			llmclient.UserMessage(block + "\n\n" + m.frame.Block),
-		},
-		MaxTokens: maxTokens,
-		Reasoning: c.Reasoning,
-	}
-	if c.CoerceViaToolUse {
-		tool, choice := llmclient.CoerceViaToolUse(p.schemaName, "Give the answer.", p.schema)
-		req.Tools, req.ToolChoice = []llmclient.ToolDefinition{tool}, choice
-	} else {
-		req.ResponseFormat = llmclient.ResponseFormatJSONSchema{Name: p.schemaName, Schema: p.schema}
-	}
-	size, err := json.Marshal(req)
-	if err != nil {
-		return fmt.Errorf("author: encode the %s request: %w", p.operation, err)
 	}
 
 	if err := c.admit(len(size)); err != nil {
@@ -348,6 +329,36 @@ func (c *Client) run(ctx context.Context, p prompt, m material, accept func(raw 
 		}
 	}
 	return nil
+}
+
+// request builds the request of one call. Everything that reaches the model
+// is in it, which is why its digest is the cache key's Variant.
+func (c *Client) request(p prompt, m material) (llmclient.LlmRequest, error) {
+	block, err := contextBlock(m.frame.Tag, m.facts)
+	if err != nil {
+		return llmclient.LlmRequest{}, err
+	}
+	maxTokens := c.MaxOutputTokens
+	if maxTokens == 0 {
+		maxTokens = DefaultMaxOutputTokens
+	}
+	maxTokens = max(maxTokens, c.Chat.MinOutputTokens())
+	req := llmclient.LlmRequest{
+		Model: c.Model,
+		Messages: []llmclient.Message{
+			llmclient.SystemMessage(p.system(m.frame.Rule)),
+			llmclient.UserMessage(block + "\n\n" + m.frame.Block),
+		},
+		MaxTokens: maxTokens,
+		Reasoning: c.Reasoning,
+	}
+	if c.CoerceViaToolUse {
+		tool, choice := llmclient.CoerceViaToolUse(p.schemaName, "Give the answer.", p.schema)
+		req.Tools, req.ToolChoice = []llmclient.ToolDefinition{tool}, choice
+	} else {
+		req.ResponseFormat = llmclient.ResponseFormatJSONSchema{Name: p.schemaName, Schema: p.schema}
+	}
+	return req, nil
 }
 
 // admit counts one call of the given size, or says why it is not sent.

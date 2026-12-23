@@ -2,9 +2,6 @@ package author
 
 import (
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
-	"encoding/json"
 	"fmt"
 	"strings"
 )
@@ -161,16 +158,6 @@ func visibleLines(items []string) []string {
 	return out
 }
 
-// variantOf hashes the fields an answer is about, for the cache key.
-func variantOf(current *Fields) string {
-	raw, err := json.Marshal(current)
-	if err != nil {
-		return ""
-	}
-	sum := sha256.Sum256(raw)
-	return hex.EncodeToString(sum[:])
-}
-
 var (
 	draftShape = shape{
 		"rationale": nil, "intent": nil, "triggers": nil, "not_for": nil, "kind": nil, "audience": nil,
@@ -266,7 +253,7 @@ func (c *Client) Review(ctx context.Context, in ReviewInput) (*Review, error) {
 	frame := Frame(in.Unit.Path, in.Unit.Content)
 	f := newFacts(in.Project, in.Unit, &in.Current, in.Others)
 	var out Review
-	err := c.run(ctx, prompts[OpReview], material{policy: in.Unit.Policy, frame: frame, facts: f, variant: variantOf(f.Current)},
+	err := c.run(ctx, prompts[OpReview], material{policy: in.Unit.Policy, frame: frame, facts: f},
 		func(raw []byte) []Violation {
 			var review Review
 			if violations := decodeStrict(raw, reviewShape, &review); violations != nil {
@@ -367,7 +354,7 @@ func (c *Client) GenerateEval(ctx context.Context, in EvalInput) (*EvalQuestions
 	frame := Frame(in.Unit.Path, in.Unit.Content)
 	f := newFacts(in.Project, in.Unit, &in.Current, in.Others)
 	var out EvalQuestions
-	err := c.run(ctx, prompts[OpEvalGenerate], material{policy: in.Unit.Policy, frame: frame, facts: f, variant: variantOf(f.Current)},
+	err := c.run(ctx, prompts[OpEvalGenerate], material{policy: in.Unit.Policy, frame: frame, facts: f},
 		func(raw []byte) []Violation {
 			var questions EvalQuestions
 			if violations := decodeStrict(raw, evalQuestionsShape, &questions); violations != nil {

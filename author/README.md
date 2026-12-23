@@ -50,7 +50,7 @@ names another) and handed to llm-client. It is not stored, logged or printed.
 | Every text that would be written to the manifest passes the imperative lint | package `lint` |
 | A model never writes a field that grants authority | `Fields` has none; `authority_field` |
 | A unit's own `indexing`, `access` and `sensitivity` decide whether it may be sent; every operation asks | `MaySend` in `policy.go`, `Unit.Policy`, `Client.IncludeSensitive` |
-| The same content, prompt and model cost nothing the second time | `Cache` in `cache.go` |
+| The same request costs nothing the second time. The cache key covers every input of the request digest: content, prompt, model, the project, the other units, the current fields and the request settings | `Cache` and `CacheKey` in `cache.go` |
 | A dry run counts the calls and bytes of a batch and sends nothing | `Client.DryRun`, `Client.Usage` |
 | A prompt has a version that is part of the request | `prompt.go`, `TestPromptPins` |
 
