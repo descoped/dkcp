@@ -116,6 +116,28 @@ All notable changes to this project are recorded here. The format follows
 - Specification change proposals (`docs/proposals/spec-changes/`): 30 proposals against `SPEC.md` at tag
   `v0.34.0`, each with the current text quoted by line, the replacement text, the fixtures that pin it and the
   effect on valid manifests. The findings register is corrected where a citation or a claim did not match the tag.
+- `dkcp mcp`: every result has `trust_tier`, the trust tier of the manifest its unit comes from, and the warning
+  `source_trust_lower` when that tier is below the primary manifest's.
+- `dkcp mcp`: limits on a request. A batch has at most 16 messages (`batch_too_large`), a message at most 64 levels
+  (`message_too_deep`), a call at most 20 seconds (`call_timeout`, `--call-timeout`), and an answer at most 16 MiB
+  (`answer_too_large`). 32 calls run at a time, 4 of them for one client connection (`server_busy`), and 256 HTTP
+  connections are open. A call is cancelled when the client leaves and when the server stops.
+- `dkcp mcp`: a message with a key given twice is refused anywhere in it (`duplicate_key`). A line that is not
+  JSON-RPC is answered with an error before the session ends, and every HTTP refusal at the endpoint has a code in
+  a JSON body.
+- `dkcp mcp`: a manifest with a unit id twice is not served (`duplicate_unit_id`), nor a federation source that has
+  no entry in the `manifests` block (`manifest_undeclared`) or shares its id (`duplicate_manifest_id`). A unit id
+  longer than 512 bytes is not listed.
+- `dkcp mcp`: invisible and directional characters are removed from the texts of a listing. A MIME type that is not
+  `type/subtype` is served as `application/octet-stream`, and its parameters are dropped.
+- `dkcp mcp`: `matched_alias`, `caution` and `match_reason` of a search result are returned only when they are about
+  the unit of the result. A unit that only `include_all_temporal` returns has a caution. `null` in a list of
+  strings is refused with `invalid_arguments`.
+- `dkcp mcp`: the bearer token is compared exactly. A token file or variable loses one line break at its end and
+  nothing else; a space around the token was dropped before and is refused now.
+- `dkcp mcp`: a panic while a request runs ends that request with `internal_error` and not the server.
+- `dkcp mcp`: every start failure and usage error has a stable code as its first word. All commands escape control
+  and format characters in what they write to standard error.
 - `dkcp mcp`: an `as_of` datetime without an offset is refused with `invalid_as_of`, as the core does; it was read
   as UTC.
 - `yamledit`: change, add or delete one value in a YAML file and leave every other byte as it was (comments,

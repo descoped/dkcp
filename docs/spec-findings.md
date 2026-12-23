@@ -1473,11 +1473,12 @@ an expected code per fixture would close that.
 
 ---
 
-## 14. Serving a manifest over MCP (M0 to M17)
+## 14. Serving a manifest over MCP (M0 to M29)
 
 Found while writing the MCP server (`cmd/dkcp/internal/mcpserver`). The full evidence, the list of deliberate
 differences from the reference server `kcp-mcp`, and notes on the Go SDK are in
-[`findings-inbox/mcp.md`](findings-inbox/mcp.md).
+[`findings-inbox/mcp.md`](findings-inbox/mcp.md). M18 to M29 come from an independent review of the server,
+[`findings-inbox/mcp-review.md`](findings-inbox/mcp-review.md); each names the review's own number.
 
 ### M0. The MCP surface is not in the specification (priority 1)
 
@@ -1512,6 +1513,18 @@ differences from the reference server `kcp-mcp`, and notes on the Go SDK are in
 | M15 | A project name with no ASCII letter or digit gives an empty slug and the URI `knowledge:///manifest` | The slug `kcp` when the result is empty | new |
 | M16 | About MCP, not KCP: from protocol 2026-07-28 the Go SDK marks every list and resource read `cacheScope: "public"`, so an intermediary may cache and serve a gated answer to another client | Every list and read is marked `cacheScope: private` with `ttlMs: 0` | new |
 | M17 | A tool argument object with one key given twice has no defined reading; a JSON decoder keeps the last silently | Refused with `invalid_arguments`, at any depth, with keys compared after decoding | extends Q10 |
+| M18 | A JSON-RPC batch asks for many tool calls in one small request; nothing bounds it (review R2) | At most 16 messages in a batch; a larger one is refused whole with `batch_too_large`, before any of it runs. Four requests of one HTTP request or one stdio session run at a time | new |
+| M19 | A key given twice outside `arguments` (`method`, `params`, `id`, `name`, `uri`) has no defined reading either; a proxy may read the first value and the server the last (review R6) | The whole message is refused with `duplicate_key`, JSON-RPC error -32600, at any depth, over HTTP and stdio alike. A message nested deeper than 64 levels is `message_too_deep`. This widens M17: `invalid_arguments` for a repeated key is left only where the server does not see the raw message | extends M17 |
+| M20 | Nothing says how long a call may take, or what happens to it when the client leaves (review R3, R5) | A deadline from arrival to answer, 20 seconds by default (`call_timeout`); cancelled when the client leaves or the server stops (`call_cancelled`); 32 calls in flight and 128 waiting in the whole server, one more is `server_busy` (JSON-RPC error -32051). A failure inside the server is `internal_error` without detail | new |
+| M21 | No limit on the size of an answer (review R2) | 16 MiB for one HTTP answer, all answers of a batch together; a result that does not fit is `answer_too_large` | new |
+| M22 | Trust is not inherited between manifests (`SPEC.md:4729-4732`), and §15.3 has no field that says which tier a result has (review R1) | Every result on every path has `trust_tier`, the tier of the manifest the unit comes from. A unit from a manifest with a lower tier than the primary one has the warning `source_trust_lower` | extends Q10 |
+| M23 | "Parsers SHOULD use the first occurrence" of a duplicate unit id (`SPEC.md:3678`). A server whose gate decides on one of the two units and whose reader returns the other shows hidden content (review R11) | A manifest that still has an id twice when it reaches the server is not served: `duplicate_unit_id`. The same for a manifest id, `duplicate_manifest_id` | new |
+| M24 | A federation source is served by the window of its `manifests` entry (C18). Nothing says what holds for a source without an entry, or with two (review R11) | It is not served: `manifest_undeclared` or `duplicate_manifest_id`. A bound that is declared and has no readable instant never holds | extends R3 |
+| M25 | Nothing says which characters manifest text may bring into a listing that a person reads before allowing a read (review R8) | Control characters and line separators become a space; format characters (Unicode `Cf`: bidirectional controls, zero width characters, tag characters), other default-ignorable characters and variation selectors are removed. Content and the data fields of a result are unchanged | extends M13 |
+| M26 | `content_type` "MUST be a valid MIME type string" (`SPEC.md:2357`); what a consumer does with another value is not said (review R13) | Used only as `type/subtype` in the token grammar of RFC 9110, at most 255 bytes, parameters dropped; otherwise `application/octet-stream` | new |
+| M27 | `matched_alias`, `caution` and `match_reason` are text a query engine makes from manifests that may have hidden units (review R9) | A field is returned only when the server can check it against the unit of the result: an alias of that unit, an entry of its own `not_for`, a known reason. A code is a word of a fixed form; the engine's error text stays in the log | extends M1 |
+| M28 | `null` inside a list of strings (`terms`, `has_capabilities`): a decoder reads it as an empty string (review R10) | Refused with `invalid_arguments` | extends Q10 |
+| M29 | A result that only `include_all_temporal` returns "SHOULD carry a `caution` marker" (`SPEC.md:825-827`), and `caution` is defined for `not_for` only (`SPEC.md:4119`) (review, observation 9) | `caution` says `outside its validity window`, after the `not_for` text when there is one, beside the warning `temporal_filter_bypassed` | extends M11 |
 
 **Proposed spec changes.** (1) A conformance rule next to C18 and C20: a filter a server applies MUST be enforced
 on resource enumeration, resource read, point lookup and search alike. (2) An error, an empty result or pagination state MUST NOT
@@ -1519,6 +1532,9 @@ enumerate or name unit ids that a gate hides. (3) C20 binds every server that se
 only says which credential. (4) For `access`, `sensitivity` and `kind`: a consumer that applies a gate reads an
 unknown value as the most restrictive one. (5) C12: the bytes hashed and the bytes served are one read, and a
 server follows no symbolic link out of the manifest's directory. (6) One definition of `as_of` and of "today".
+(7) §15.3: a result names the trust tier of the manifest its unit comes from. (8) §3.6: a consumer does not serve a
+federation source that has no entry, or more than one, in the `manifests` block. (9) §15.3: `caution` is also the
+marker of the temporal bypass.
 
 **Also open about serving:** what a server does with a federation source whose trust tier is `failed` while the
 primary manifest is good (dkcp serves the primary manifest, hides the failed source and names it in `list_manifests` by its id in the `manifests` block, its tier and

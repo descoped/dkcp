@@ -5,6 +5,11 @@ Every defect below has a test that fails until it is fixed, in `cmd/dkcp/interna
 `cmd/dkcp/internal/cli/review_test.go`. The review changed no production code. `SPEC.md:n` is a line at tag
 `v0.34.0`.
 
+**Status.** R1 to R13 are fixed. The rules now in force are M18 to M29 in section 14 of
+[`docs/spec-findings.md`](../spec-findings.md), and the tests named below pass. The text of each finding describes
+the code as it was reviewed. The three citations of section 2 were corrected on `main` before the fixes. What was
+decided about the observations of section 4 is in [`mcp.md`](mcp.md), section 7.
+
 Severity: **critical** means the content or the existence of a hidden unit reaches a client, or the server is
 reachable without the token. **Major** means a wrong decision, a crash or an unbounded resource. **Minor** is
 everything else.
