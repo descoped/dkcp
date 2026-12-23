@@ -182,6 +182,11 @@ func checkUnits(c *checker) {
 	checkAliases(c)
 }
 
+// checkTriggers reports every entry of the list as written that a consumer
+// cuts or leaves out (manifest.Unit.EffectiveTriggers). The two limits are
+// in the specification (SPEC §4.9, §7); an empty trigger and a repeated one
+// are finding A2, which the specification does not rule on yet, so those
+// two stay warnings under Options.Strict.
 func checkTriggers(c *checker, u *manifest.Unit, path loc) {
 	triggers, ok := u.Triggers.Get()
 	if !ok {
@@ -189,14 +194,29 @@ func checkTriggers(c *checker, u *manifest.Unit, path loc) {
 	}
 	if len(triggers) > manifest.MaxTriggers {
 		c.warnf(diag.TooManyTriggers, at(u.Triggers), path.field("triggers"),
-			"the unit declares %d triggers; those after the first %d are ignored", len(triggers), manifest.MaxTriggers)
+			"the unit declares %d triggers; a consumer reads the first %d that are not empty and not repeated",
+			len(triggers), manifest.MaxTriggers)
 	}
+	first := make(map[string]int, min(len(triggers), manifest.MaxTriggers))
 	for j, trigger := range triggers {
 		if longerThan(trigger, manifest.MaxTriggerLength) {
 			c.warnf(diag.TriggerTooLong, at(u.Triggers), path.field("triggers").item(j),
 				"the trigger is longer than %d characters; a consumer reads the first %d",
 				manifest.MaxTriggerLength, manifest.MaxTriggerLength)
 		}
+		key := manifest.TriggerKey(trigger)
+		if key == "" {
+			c.warnf(diag.TriggerEmpty, at(u.Triggers), path.field("triggers").item(j),
+				"the trigger is empty; a consumer leaves it out")
+			continue
+		}
+		if earlier, repeated := first[key]; repeated {
+			c.warnf(diag.TriggerDuplicate, at(u.Triggers), path.field("triggers").item(j),
+				"the trigger is the same as triggers[%d] without regard to letter case; a consumer reads the first of the two",
+				earlier)
+			continue
+		}
+		first[key] = j
 	}
 }
 

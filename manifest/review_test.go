@@ -2,6 +2,8 @@ package manifest_test
 
 import (
 	"reflect"
+	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -466,8 +468,9 @@ func TestEffectiveTriggers(t *testing.T) {
 	src := "project: p\nunits:\n  - id: a\n    triggers: [\"" + strings.Join([]string{ascii61, twoByte61, astral61, combining, exactly60, "short", ""}, "\", \"") + "\"]\n"
 	m, _ := parse(t, src)
 	u := &m.Units.Value()[0]
+	// The empty trigger at the end is not a trigger.
 	want := []string{
-		ascii61[:60], strings.Repeat("ø", 60), strings.Repeat("𝄞", 60), strings.Repeat("a", 59) + "e", exactly60, "short", "",
+		ascii61[:60], strings.Repeat("ø", 60), strings.Repeat("𝄞", 60), strings.Repeat("a", 59) + "e", exactly60, "short",
 	}
 	if got := u.EffectiveTriggers(); !reflect.DeepEqual(got, want) {
 		t.Errorf("effective triggers = %q", got)
@@ -497,6 +500,131 @@ func TestEffectiveTriggers(t *testing.T) {
 	}
 	if got := m.Map()["units"].([]any)[2].(map[string]any)["triggers"]; got != nil {
 		t.Errorf("triggers that were not written stay nil in Map, got %v", got)
+	}
+}
+
+// TestEffectiveTriggersLeaveOutEmptyAndRepeated: an empty trigger is not a
+// trigger, and two triggers that differ only in letter case are one, in the
+// spelling that was written first (finding A2).
+func TestEffectiveTriggersLeaveOutEmptyAndRepeated(t *testing.T) {
+	for name, tt := range map[string]struct {
+		written string
+		want    []string
+	}{
+		"an empty entry":             {`[overview, "", summary]`, []string{"overview", "summary"}},
+		"white space":                {`["  ", "\t", "\u00A0", a]`, []string{"a"}},
+		"only empty entries":         {`["", " "]`, []string{}},
+		"another letter case":        {`[OAuth2, bearer-token, oauth2, OAUTH2]`, []string{"OAuth2", "bearer-token"}},
+		"the first spelling stays":   {`[oauth2, OAuth2]`, []string{"oauth2"}},
+		"the same twice":             {`[a, a, b, a]`, []string{"a", "b"}},
+		"a long s":                   {`[ſtatus, status, STATUS]`, []string{"ſtatus"}},
+		"the three sigmas":           {`[ΟΔΟΣ, οδος, οδοσ]`, []string{"ΟΔΟΣ"}},
+		"the Kelvin sign":            {`["\u212A9", k9, K9]`, []string{"\u212A9"}},
+		"sharp s is not two s":       {`[straße, strasse, STRASSE]`, []string{"straße", "strasse"}},
+		"a dotted I is not i":        {`[İstanbul, istanbul]`, []string{"İstanbul", "istanbul"}},
+		"white space is kept":        {`[" a ", a, "a b", ab]`, []string{" a ", "a", "a b", "ab"}},
+		"composed and decomposed":    {`["\u00E9", "e\u0301"]`, []string{"\u00E9", "e\u0301"}},
+		"nothing to change":          {`[a, b]`, []string{"a", "b"}},
+		"an entry that is not text":  {`[a, [b], c]`, []string{"a", "c"}},
+		"a number is text in a text": {`[1, 1.0, "1"]`, []string{"1", "1.0"}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			m, _ := parse(t, "project: p\nunits:\n  - id: a\n    triggers: "+tt.written+"\n")
+			u := &m.Units.Value()[0]
+			if got := u.EffectiveTriggers(); !slices.Equal(got, tt.want) {
+				t.Errorf("effective triggers = %q, want %q", got, tt.want)
+			}
+			mapped, _ := m.Map()["units"].([]any)[0].(map[string]any)["triggers"].([]any)
+			if len(mapped) != len(tt.want) {
+				t.Errorf("Map holds %q", mapped)
+			}
+		})
+	}
+}
+
+// TestEffectiveTriggersOrder: the cut, the removal of empty entries, the
+// removal of repeated entries and the limit of twenty are applied in that
+// order. The limit counts what remains, so an entry no consumer reads never
+// costs the unit a real trigger.
+func TestEffectiveTriggersOrder(t *testing.T) {
+	effective := func(triggers []string) []string {
+		t.Helper()
+		quoted := make([]string, len(triggers))
+		for i, trigger := range triggers {
+			quoted[i] = strconv.Quote(trigger)
+		}
+		m, _ := parse(t, "project: p\nunits:\n  - id: a\n    triggers: ["+strings.Join(quoted, ", ")+"]\n")
+		return m.Units.Value()[0].EffectiveTriggers()
+	}
+	var real []string // t0 … t24
+	for i := 0; i < 25; i++ {
+		real = append(real, "t"+itoa(i))
+	}
+
+	// The case the order is chosen for. Twenty real triggers, with an empty
+	// entry and a repeated one among the first twenty written: counted on
+	// the list as written, t18 and t19 would be the 21st and 22nd entry
+	// and be lost.
+	written := slices.Concat([]string{"t0", "", "T0"}, real[1:20])
+	if got := effective(written); !slices.Equal(got, real[:20]) {
+		t.Errorf("an empty and a repeated entry pushed a trigger out: %q", got)
+	}
+	// And they cannot be used to get more than twenty either.
+	written = slices.Concat([]string{"", "t0", "T0", " "}, real, []string{"T1", ""})
+	if got := effective(written); !slices.Equal(got, real[:20]) {
+		t.Errorf("got %d triggers: %q", len(got), got)
+	}
+	// Thousands of entries that are no triggers before the real ones.
+	written = slices.Concat(slices.Repeat([]string{"", "x", "X"}, 2000), real[:19], []string{"late"})
+	if got := effective(written); !slices.Equal(got, slices.Concat([]string{"x"}, real[:19])) {
+		t.Errorf("got %q", got)
+	}
+
+	// The cut comes before the comparison: two entries that differ only
+	// after character 60 are one trigger to a consumer.
+	sixty := strings.Repeat("x", 60)
+	if got := effective([]string{sixty + "a", sixty + "b", sixty, strings.ToUpper(sixty) + "c", "y"}); !slices.Equal(got, []string{sixty, "y"}) {
+		t.Errorf("entries that are the same after the cut: %q", got)
+	}
+	// The cut comes before the test for empty: sixty characters of white
+	// space are no trigger, whatever follows them.
+	if got := effective([]string{strings.Repeat(" ", 60) + "x", "y"}); !slices.Equal(got, []string{"y"}) {
+		t.Errorf("white space up to the cut: %q", got)
+	}
+	// Not the other way round: white space is not removed, so a word after
+	// 59 spaces is still there after the cut.
+	if got := effective([]string{strings.Repeat(" ", 59) + "xy"}); !slices.Equal(got, []string{strings.Repeat(" ", 59) + "x"}) {
+		t.Errorf("got %q", got)
+	}
+	// The cut never falls inside a code point, also when the comparison
+	// follows it.
+	if got := effective([]string{strings.Repeat("É", 61), strings.Repeat("é", 60)}); !slices.Equal(got, []string{strings.Repeat("É", 60)}) {
+		t.Errorf("got %q", got)
+	}
+}
+
+// TestTriggerKey: the form two triggers are compared in.
+func TestTriggerKey(t *testing.T) {
+	for _, pair := range [][2]string{
+		{"OAuth2", "oauth2"}, {"ſ", "S"}, {"σ", "ς"}, {"\u212A", "k"}, {strings.Repeat("x", 60) + "a", strings.Repeat("X", 60) + "b"},
+	} {
+		if manifest.TriggerKey(pair[0]) != manifest.TriggerKey(pair[1]) || manifest.TriggerKey(pair[0]) == "" {
+			t.Errorf("%q and %q must have one key", pair[0], pair[1])
+		}
+	}
+	for _, pair := range [][2]string{{"ß", "ss"}, {"İ", "i"}, {"a", " a"}, {"\u00E9", "e\u0301"}, {"a", "b"}} {
+		if manifest.TriggerKey(pair[0]) == manifest.TriggerKey(pair[1]) {
+			t.Errorf("%q and %q must have two keys", pair[0], pair[1])
+		}
+	}
+	for _, empty := range []string{"", " ", "\t\n", "\u00A0\u2003", strings.Repeat(" ", 60) + "x"} {
+		if key := manifest.TriggerKey(empty); key != "" {
+			t.Errorf("%q is empty, got the key %q", empty, key)
+		}
+	}
+	// A key is at most the cut trigger: a long trigger costs no more.
+	if key := manifest.TriggerKey(strings.Repeat("A", 1<<20)); len(key) != 60 || key != manifest.TriggerKey(strings.Repeat("a", 60)) {
+		t.Errorf("key of %d bytes", len(key))
 	}
 }
 

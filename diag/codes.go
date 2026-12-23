@@ -143,8 +143,15 @@ const (
 	// code points. A consumer cuts it.
 	TriggerTooLong Code = "trigger_too_long"
 	// TooManyTriggers (warning, strict): a unit declares more than 20
-	// triggers. A consumer ignores the rest.
+	// triggers. A consumer reads the first 20 that are not empty and not
+	// repeated.
 	TooManyTriggers Code = "too_many_triggers"
+	// TriggerEmpty (warning): a trigger holds nothing but white space. A
+	// consumer leaves it out.
+	TriggerEmpty Code = "trigger_empty"
+	// TriggerDuplicate (warning): a trigger equals an earlier trigger of the
+	// same unit without regard to letter case. A consumer reads the first.
+	TriggerDuplicate Code = "trigger_duplicate"
 	// NotForStrictWithoutNotFor (warning): not_for_strict is set on a unit
 	// with no not_for entries.
 	NotForStrictWithoutNotFor Code = "not_for_strict_without_not_for"
