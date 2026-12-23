@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"strings"
 	"testing"
+
+	"github.com/descoped/dkcp/diag"
 )
 
 func reviewWith(t *testing.T, answer map[string]any) (*Review, error) {
@@ -41,7 +43,7 @@ func TestReviewInaccurate(t *testing.T) {
 	draft["depends_on"] = []any{"no-such-unit"}
 	_, err = reviewWith(t, map[string]any{"reason": "Changed.", "accurate": false, "draft": draft})
 	wantViolation(t, err, CodeImperative, "draft.triggers[1]")
-	wantViolation(t, err, CodeUnknownDependency, "draft.depends_on[0]")
+	wantDiagnostic(t, err, diag.DanglingDependsOn, "draft.depends_on[0]")
 }
 
 // TestReviewMustBeConsistent: accurate with a draft, or inaccurate without

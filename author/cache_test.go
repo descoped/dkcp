@@ -12,6 +12,8 @@ import (
 	"testing"
 
 	llmclient "github.com/descoped/llm-client/go"
+
+	"github.com/descoped/dkcp/diag"
 )
 
 func openCache(t *testing.T) (*Cache, string) {
@@ -356,9 +358,7 @@ func TestCacheKeyLeavesOutWhatOnlyChecksRead(t *testing.T) {
 	in.Others = slices.Clone(in.Others)
 	in.Others[1].DependsOn = []string{testUnit.ID}
 	_, err := client.Draft(context.Background(), in)
-	if refused := refusal(t, err); !refused.Has(CodeDependencyCycle) {
-		t.Errorf("want %s, got %v", CodeDependencyCycle, err)
-	}
+	wantDiagnostic(t, err, diag.DependsOnCycle, "depends_on[0]")
 	if chat.calls() != 2 || client.Usage().CacheHits != 0 {
 		t.Errorf("%d calls and %d cache hits, want 2 and 0: the cached draft must not be served", chat.calls(), client.Usage().CacheHits)
 	}

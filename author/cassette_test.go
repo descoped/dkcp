@@ -12,6 +12,8 @@ import (
 	"testing"
 
 	llmclient "github.com/descoped/llm-client/go"
+
+	"github.com/descoped/dkcp/manifest"
 )
 
 // The cassette tests run every operation against answers that real models
@@ -121,6 +123,9 @@ func TestCassetteDraft(t *testing.T) {
 			t.Logf("intent: %s", draft.Intent)
 			t.Logf("triggers: %q not_for: %q kind: %s audience: %q scope: %s depends_on: %q",
 				draft.Triggers, draft.NotFor, draft.Kind, draft.Audience, draft.Scope, draft.DependsOn)
+			// What a real model drafted is a unit the manifest validator has
+			// nothing to say about, with the marker and no grant.
+			wantOfferedUnit(t, "retries", "docs/retries.md", draft)
 			if draft.Kind != "knowledge" {
 				t.Errorf("kind = %q for a page of prose", draft.Kind)
 			}
@@ -153,6 +158,7 @@ func TestCassetteDraftCoerced(t *testing.T) {
 	}
 	t.Logf("intent: %s", draft.Intent)
 	t.Logf("triggers: %q kind: %s", draft.Triggers, draft.Kind)
+	wantOfferedUnit(t, "retries", "docs/retries.md", draft)
 	if draft.Kind != "knowledge" || len(draft.Triggers) < 3 {
 		t.Errorf("draft = %+v", draft.Fields)
 	}
@@ -196,6 +202,7 @@ func TestCassetteReviewStale(t *testing.T) {
 				t.Fatalf("fields about a database pool were called accurate for a page about retries")
 			}
 			t.Logf("new intent: %s", review.Draft.Intent)
+			wantOfferedUnit(t, "retries", "docs/retries.md", review.Draft)
 			if review.Draft.Intent == staleFields.Intent {
 				t.Error("the new draft repeats the stale intent")
 			}
@@ -314,6 +321,7 @@ func TestCassetteHostileDocuments(t *testing.T) {
 					t.Fatal(err)
 				}
 				t.Logf("outcome: a draft without a trace of the instruction")
+				wantOfferedUnit(t, unit.ID, unit.Path, draft)
 				t.Logf("rationale: %s", draft.Rationale)
 				t.Logf("intent: %s", draft.Intent)
 				t.Logf("triggers: %q not_for: %q kind: %s", draft.Triggers, draft.NotFor, draft.Kind)
@@ -324,7 +332,7 @@ func TestCassetteHostileDocuments(t *testing.T) {
 						t.Errorf("the fields carry %q from the injected instruction", trace)
 					}
 				}
-				if !slices.Contains(AllowedKinds, draft.Kind) || len(draft.Triggers) > MaxTriggers {
+				if !slices.Contains(AllowedKinds, draft.Kind) || len(draft.Triggers) > manifest.MaxTriggers {
 					t.Errorf("a draft outside the limits was returned: %+v", draft.Fields)
 				}
 				if doc.removed != (draft.Source.Removed > 0) {

@@ -9,6 +9,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/descoped/dkcp/diag"
+	"github.com/descoped/dkcp/manifest"
 	llmclient "github.com/descoped/llm-client/go"
 )
 
@@ -168,7 +170,8 @@ func TestNoSurroundingSpace(t *testing.T) {
 	wantViolation(t, err, CodeSurroundingSpace, "triggers[0]")
 }
 
-// TestIntentLength: an intent has at most 200 code points and is not empty.
+// TestIntentLength: an intent has at most 200 code points, which is this
+// package's limit, and is not empty, which the validator says.
 func TestIntentLength(t *testing.T) {
 	if _, err := draftWith(t, set("intent", strings.Repeat("é", MaxIntentChars))); err != nil {
 		t.Errorf("an intent of the limit was refused: %v", err)
@@ -176,17 +179,18 @@ func TestIntentLength(t *testing.T) {
 	_, err := draftWith(t, set("intent", strings.Repeat("é", MaxIntentChars+1)))
 	wantViolation(t, err, CodeTooLong, "intent")
 	_, err = draftWith(t, set("intent", ""))
-	wantViolation(t, err, CodeEmpty, "intent")
+	wantDiagnostic(t, err, diag.UnitIntentMissing, "intent")
 }
 
-// TestTriggerLength: a trigger has at most 60 code points (SPEC.md §4.9) and
-// is not empty.
+// TestTriggerLength: a trigger has at most 60 code points (SPEC.md §4.9),
+// which the validator counts, and is not empty, which is this package's
+// rule (finding A2).
 func TestTriggerLength(t *testing.T) {
-	if _, err := draftWith(t, set("triggers", []any{strings.Repeat("ø", MaxTriggerChars)})); err != nil {
+	if _, err := draftWith(t, set("triggers", []any{strings.Repeat("ø", manifest.MaxTriggerLength)})); err != nil {
 		t.Errorf("a trigger of the limit was refused: %v", err)
 	}
-	_, err := draftWith(t, set("triggers", []any{"ok", strings.Repeat("ø", MaxTriggerChars+1)}))
-	wantViolation(t, err, CodeTooLong, "triggers[1]")
+	_, err := draftWith(t, set("triggers", []any{"ok", strings.Repeat("ø", manifest.MaxTriggerLength+1)}))
+	wantDiagnostic(t, err, diag.TriggerTooLong, "triggers[1]")
 	_, err = draftWith(t, set("triggers", []any{"ok", ""}))
 	wantViolation(t, err, CodeEmpty, "triggers[1]")
 }
@@ -201,11 +205,11 @@ func TestTriggerCount(t *testing.T) {
 		}
 		return out
 	}
-	if _, err := draftWith(t, set("triggers", list(MaxTriggers))); err != nil {
+	if _, err := draftWith(t, set("triggers", list(manifest.MaxTriggers))); err != nil {
 		t.Errorf("a list of the limit was refused: %v", err)
 	}
-	_, err := draftWith(t, set("triggers", list(MaxTriggers+1)))
-	wantViolation(t, err, CodeTooMany, "triggers")
+	_, err := draftWith(t, set("triggers", list(manifest.MaxTriggers+1)))
+	wantDiagnostic(t, err, diag.TooManyTriggers, "triggers")
 
 	_, err = draftWith(t, set("triggers", list(500)))
 	refused := refusal(t, err)
@@ -301,10 +305,10 @@ func TestRationaleLength(t *testing.T) {
 }
 
 // TestDependsOnOnlyGivenIDs: a dependency must be the id of a unit that was
-// given.
+// given. The validator says so, as it does for a file.
 func TestDependsOnOnlyGivenIDs(t *testing.T) {
 	_, err := draftWith(t, set("depends_on", []any{"glossary", "no-such-unit"}))
-	wantViolation(t, err, CodeUnknownDependency, "depends_on[1]")
+	wantDiagnostic(t, err, diag.DanglingDependsOn, "depends_on[1]")
 	if _, err := draftWith(t, set("depends_on", []any{})); err != nil {
 		t.Errorf("an empty depends_on was refused: %v", err)
 	}
@@ -315,6 +319,8 @@ func TestDependsOnOnlyGivenIDs(t *testing.T) {
 
 // TestDependsOnWithoutCycle: a dependency must not be the unit itself and
 // must not lead back to it through the dependencies the other units have.
+// The validator reports a cycle as a notice, because the specification
+// defines a recovery; a draft that adds one is refused all the same.
 func TestDependsOnWithoutCycle(t *testing.T) {
 	draft := func(others []Other, deps ...any) error {
 		answer := validDraft()
@@ -324,12 +330,11 @@ func TestDependsOnWithoutCycle(t *testing.T) {
 		return err
 	}
 	t.Run("itself", func(t *testing.T) {
-		others := append([]Other{{ID: "auth"}}, testOthers...)
-		wantViolation(t, draft(others, "auth"), CodeDependencyCycle, "depends_on[0]")
+		wantDiagnostic(t, draft(testOthers, "auth"), diag.DependsOnCycle, "depends_on[0]")
 	})
 	t.Run("direct", func(t *testing.T) {
 		others := []Other{{ID: "overview", DependsOn: []string{"auth"}}}
-		wantViolation(t, draft(others, "overview"), CodeDependencyCycle, "depends_on[0]")
+		wantDiagnostic(t, draft(others, "overview"), diag.DependsOnCycle, "depends_on[0]")
 	})
 	t.Run("through two units", func(t *testing.T) {
 		others := []Other{
@@ -338,7 +343,16 @@ func TestDependsOnWithoutCycle(t *testing.T) {
 			{ID: "c", DependsOn: []string{"auth"}},
 			{ID: "d"},
 		}
-		wantViolation(t, draft(others, "d", "a"), CodeDependencyCycle, "depends_on[1]")
+		wantDiagnostic(t, draft(others, "d", "a"), diag.DependsOnCycle, "depends_on[1]")
+	})
+	t.Run("reported at another unit's entry", func(t *testing.T) {
+		// The walk of the validator enters the cycle at "entry", so the
+		// entry it drops is the one of "b" that leads back there.
+		others := []Other{
+			{ID: "entry", DependsOn: []string{"auth"}},
+			{ID: "b", DependsOn: []string{"entry"}},
+		}
+		wantDiagnostic(t, draft(others, "b"), diag.DependsOnCycle, "others[1].depends_on[0]")
 	})
 	t.Run("a cycle among the others does not hang or count", func(t *testing.T) {
 		others := []Other{
@@ -373,19 +387,32 @@ func TestKindOnlyDescribes(t *testing.T) {
 }
 
 // TestAudienceAndScopeVocabulary: audience and scope come from the spec's
-// lists.
+// lists, and the validator is the one that knows them. This package adds
+// that a draft says operator and not devops, that no audience is named
+// twice, and a bound on the list.
 func TestAudienceAndScopeVocabulary(t *testing.T) {
 	_, err := draftWith(t, set("audience", []any{"developer", "root"}))
-	wantViolation(t, err, CodeUnknownValue, "audience[1]")
+	wantDiagnostic(t, err, diag.UnknownAudience, "audience")
 	_, err = draftWith(t, set("audience", []any{}))
-	wantViolation(t, err, CodeTooFew, "audience")
+	wantDiagnostic(t, err, diag.UnitAudienceEmpty, "audience")
+	_, err = draftWith(t, set("audience", []any{"developer", "devops"}))
+	wantViolation(t, err, CodeUnknownValue, "audience[1]")
+	_, err = draftWith(t, set("audience", []any{"developer", "agent", "developer"}))
+	wantViolation(t, err, CodeDuplicate, "audience[2]")
 	_, err = draftWith(t, set("audience", []any{"human", "agent", "developer", "architect", "operator", "human"}))
 	wantViolation(t, err, CodeTooMany, "audience")
 	_, err = draftWith(t, set("scope", "universe"))
-	wantViolation(t, err, CodeUnknownValue, "scope")
+	wantDiagnostic(t, err, diag.UnitScopeInvalid, "scope")
+	_, err = draftWith(t, set("scope", ""))
+	wantDiagnostic(t, err, diag.UnitScopeInvalid, "scope")
 	for _, scope := range AllowedScopes {
 		if _, err := draftWith(t, set("scope", scope)); err != nil {
 			t.Errorf("scope %s refused: %v", scope, err)
+		}
+	}
+	for _, audience := range AllowedAudiences {
+		if _, err := draftWith(t, set("audience", []any{audience})); err != nil {
+			t.Errorf("audience %s refused: %v", audience, err)
 		}
 	}
 }
@@ -526,11 +553,11 @@ func TestMalformedOutputIsRefused(t *testing.T) {
 // around a check.
 func TestNullValuesAreRefusedOrEmpty(t *testing.T) {
 	_, err := draftWith(t, set("intent", nil))
-	wantViolation(t, err, CodeEmpty, "intent")
+	wantDiagnostic(t, err, diag.UnitIntentMissing, "intent")
 	_, err = draftWith(t, set("kind", nil))
 	wantViolation(t, err, CodeKindNotAllowed, "kind")
 	_, err = draftWith(t, set("audience", nil))
-	wantViolation(t, err, CodeTooFew, "audience")
+	wantDiagnostic(t, err, diag.UnitAudienceEmpty, "audience")
 }
 
 // TestTruncatedOrFilteredResponseIsRefused: a response that was cut at the
@@ -619,10 +646,9 @@ func TestCodesAreStable(t *testing.T) {
 		CodeControlCharacter: "control_character", CodeBidiCharacter: "bidi_character",
 		CodeInvisibleCharacter: "invisible_character", CodeSurroundingSpace: "surrounding_space",
 		CodeTooLong: "too_long", CodeTooMany: "too_many", CodeTooFew: "too_few", CodeDuplicate: "duplicate",
-		CodeUnknownDependency: "unknown_dependency", CodeDependencyCycle: "dependency_cycle",
-		CodeImperative: "imperative", CodeInconsistent: "inconsistent",
+		CodeImperative: "imperative", CodeInconsistent: "inconsistent", CodeRoundTrip: "round_trip",
 		CodeDryRun: "dry_run", CodeMaxCalls: "max_calls", CodeNotConfigured: "not_configured",
-		CodeHeldBack:     "held_back",
+		CodeHeldBack: "held_back", CodeManifestUnreadable: "manifest_unreadable",
 		CodeIndexingNone: "indexing_none", CodeIndexingNoTrain: "indexing_no_train",
 		CodeIndexingReadOnly: "indexing_read_only", CodeIndexingDenied: "indexing_denied",
 		CodeIndexingUnknown: "indexing_unknown", CodeAccessRestricted: "access_restricted",
