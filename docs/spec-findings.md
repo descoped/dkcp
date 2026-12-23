@@ -50,7 +50,9 @@ runtime. Each MUST should name one and be pinned by a fixture.
 **R5. Order only what does not commute.** The query pipeline is specified as one sequence, and the two reference
 implementations already order it differently. Filters that are pure predicates on a unit (audience, scope,
 deprecated, capabilities, staleness, validity window) commute, so their order cannot matter and need not be
-specified. Only the order-sensitive steps need an order: score, `not_for`, supersession, sort, budget.
+specified. Only the order-sensitive steps need an order: score, `not_for`, sort, budget. Supersession is not one of
+them: by the spec's own definition (`SPEC.md:3563-3566`) a successor is selectable when it is active and
+audience-eligible, which does not depend on the query, so it commutes with the predicates (Q6, Q14).
 
 **R6. Bytes are bytes.** The signature covers the raw manifest bytes and a hash covers raw file bytes. Everything
 follows from that: no canonicalisation anywhere, parse the bytes you verified, and keep version control from
