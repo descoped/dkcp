@@ -557,10 +557,13 @@ func (w *walk) next(ctx context.Context, tasks []task) []batch {
 // resolve reads one source: from its local mirror when there is one to
 // read, otherwise from its URL.
 func (w *walk) resolve(ctx context.Context, s *Source, t task) {
-	if s.Entry.LocalMirror != "" {
+	if s.Entry.LocalMirror != "" || s.Entry.MirrorUnreadable {
 		switch {
 		case !t.local || w.opts.Root == nil:
 			s.MirrorIgnored = true
+		case s.Entry.MirrorUnreadable:
+			s.State, s.Cause, s.Detail = StateMirrorRefused, CauseMirrorNotText, "local_mirror is not text"
+			return
 		case w.fromMirror(s, t.dir):
 			return
 		}

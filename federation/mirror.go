@@ -28,6 +28,9 @@ const (
 	// CauseEscapesRoot: the path leaves the root directory, by its text or
 	// through a symbolic link. The operating system decides the second.
 	CauseEscapesRoot = "path_escapes_root"
+	// CauseMirrorNotText: local_mirror was written with a value that is
+	// not text, such as a list.
+	CauseMirrorNotText = "local_mirror_not_text"
 	// CauseNotRegular: the path names a directory, a named pipe or a
 	// device.
 	CauseNotRegular = "not_regular_file"

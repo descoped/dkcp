@@ -88,8 +88,13 @@ type Entry struct {
 	// not act on it: the specification defines no cache.
 	UpdateFrequency string
 	// LocalMirror is local_mirror as written: a path relative to the
-	// declaring manifest.
+	// declaring manifest, with forward slashes on every system. A value the
+	// parser refused by the path rule is kept here as written, so that
+	// Resolve refuses it too and does not fetch the url in its place.
 	LocalMirror string
+	// MirrorUnreadable is true when local_mirror was written with a value
+	// that is not text. Which file was meant is not known.
+	MirrorUnreadable bool
 	// Pin is the version expectation.
 	Pin Pin
 	// Window is the validity window of the entry. HasWindow is false when
@@ -215,6 +220,17 @@ func Declare(m *manifest.Manifest, o DeclareOptions) (Declared, error) {
 			ID: ref.ID.Value(), URL: ref.URL.Value(), Label: ref.Label.Value(),
 			UpdateFrequency: ref.UpdateFrequency.Value(), LocalMirror: ref.LocalMirror.Value(),
 			Ref: ref, State: StateActive,
+		}
+		if ref.LocalMirror.IsInvalid() {
+			// Written and not usable. The parser reports it; here it must
+			// not read as "no mirror", or the url would be fetched where
+			// the author asked for a local file.
+			raw := ref.LocalMirror.Raw()
+			if code, _ := manifest.CheckPath(raw); code != "" {
+				e.LocalMirror = raw
+			} else {
+				e.MirrorUnreadable = true
+			}
 		}
 		e.Relation, e.RelationText = relationOf(ref.Relationship)
 		if pin, ok := ref.VersionPin.Get(); ok {

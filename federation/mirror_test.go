@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/descoped/dkcp/document"
 	"github.com/descoped/dkcp/manifest"
 )
 
@@ -155,15 +156,27 @@ func TestMirrorSignatureFile(t *testing.T) {
 }
 
 // Rule: the path rule is applied to a mirror path whatever built the
-// manifest. Each of these is refused before any file is opened.
+// manifest. Each of these is refused before any file is opened, by its text
+// alone, so the result is the same on every system: a backslash and a drive
+// letter are refused on Unix too, where they could be part of a file name.
 func TestMirrorPathRule(t *testing.T) {
 	root := tree(t, map[string]string{"mirrors/a.yaml": doc("a")})
 	for mirror, cause := range map[string]string{
 		"../outside.yaml":         "path_escapes_root",
+		"mirrors/../../a.yaml":    "path_escapes_root",
 		"/etc/passwd":             "path_absolute",
+		"//host/share/a.yaml":     "path_absolute",
 		"mirrors\\a.yaml":         "path_backslash",
+		"\\mirrors\\a.yaml":       "path_backslash",
+		"..\\outside.yaml":        "path_backslash",
+		"\\\\host\\share\\a.yaml": "path_backslash",
+		"C:\\mirrors\\a.yaml":     "path_backslash",
 		"C:/mirrors/a.yaml":       "path_has_scheme",
+		"C:mirrors/a.yaml":        "path_has_scheme",
+		"c:a.yaml":                "path_has_scheme",
+		"file:mirrors/a.yaml":     "path_has_scheme",
 		"mirrors/%2e%2e/a.yaml":   "path_percent_encoded",
+		"mirrors%5Ca.yaml":        "path_percent_encoded",
 		"mirrors/a.yaml\x00.yaml": "path_control_character",
 	} {
 		built := &manifest.Manifest{Manifests: manifest.Some([]manifest.ManifestRef{
@@ -180,6 +193,49 @@ func TestMirrorPathRule(t *testing.T) {
 		}
 		if len(f.asked()) != 0 {
 			t.Errorf("%q: the url was fetched", mirror)
+		}
+	}
+}
+
+// Rule: a local_mirror that the parser refused is refused by Resolve too,
+// for a caller that resolves a manifest in spite of its errors. It never
+// reads as "no mirror": the url is not fetched in its place.
+func TestMirrorRefusedByTheParserIsNotSkipped(t *testing.T) {
+	root := tree(t, map[string]string{"mirrors/a.yaml": doc("a")})
+	for written, cause := range map[string]string{
+		`"mirrors\\a.yaml"`:      "path_backslash",
+		`"C:\\mirrors\\a.yaml"`:  "path_backslash",
+		`"C:/mirrors/a.yaml"`:    "path_has_scheme",
+		`"../mirrors/a.yaml"`:    "path_escapes_root",
+		`"/mirrors/a.yaml"`:      "path_absolute",
+		`[mirrors/a.yaml]`:       CauseMirrorNotText,
+		`{path: mirrors/a.yaml}`: CauseMirrorNotText,
+	} {
+		// The manifest is used whatever the parser reported.
+		m, _ := manifest.Parse([]byte(doc("hub", ref("a", "local_mirror: "+written))), document.Limits{})
+		if m == nil {
+			t.Fatalf("%s: no manifest", written)
+		}
+		f := newFake(nil).serve("a", doc("a-from-url"))
+		res, err := Resolve(t.Context(), Primary{Manifest: m}, Options{At: day, Root: root, Fetcher: f})
+		if err != nil {
+			t.Fatal(err)
+		}
+		a := only(t, res, "a")
+		if a.State != StateMirrorRefused || a.Cause != cause {
+			t.Errorf("%s: %s (%s), want %s (%s)", written, a.State, a.Cause, StateMirrorRefused, cause)
+		}
+		if len(f.asked()) != 0 {
+			t.Errorf("%s: the url was fetched", written)
+		}
+
+		// With no root directory no mirror is consulted, whatever it says.
+		res, err = Resolve(t.Context(), Primary{Manifest: m}, Options{At: day, Fetcher: f})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if a := only(t, res, "a"); a.State != StateResolvedURL || !a.MirrorIgnored {
+			t.Errorf("%s with no root: %s, mirror ignored %v", written, a.State, a.MirrorIgnored)
 		}
 	}
 }
