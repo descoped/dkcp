@@ -1,0 +1,152 @@
+{
+  "_note": "Finding Q7, with C2, in docs/spec-findings.md. Staleness for the exclude_stale filter (SPEC §15.7): `age_days` is the UTC calendar day of `on` minus the UTC calendar day of `validated`, and the unit is stale when `age_days > max_age_days`. The spec says `(today − validated_date) > max_age_days (using semver date comparison)`; a date has no semantic version, and the time zone of today is not given. `age_days` is null when it cannot be computed. The expected ages were computed with Python's datetime.date subtraction, not with the Go code under test.",
+  "finding": "Q7",
+  "spec": "SPEC.md §3.7, §15.7",
+  "vectors": [
+    {
+      "name": "same-day",
+      "validated": "2026-02-25",
+      "on": "2026-02-25",
+      "max_age_days": 0,
+      "age_days": 0,
+      "stale": false,
+      "note": "Validated today: age 0."
+    },
+    {
+      "name": "next-day-max-zero",
+      "validated": "2026-02-25",
+      "on": "2026-02-26",
+      "max_age_days": 0,
+      "age_days": 1,
+      "stale": true,
+      "note": "max_age_days 0 is stale from the day after."
+    },
+    {
+      "name": "age-equals-max",
+      "validated": "2026-01-01",
+      "on": "2026-01-31",
+      "max_age_days": 30,
+      "age_days": 30,
+      "stale": false,
+      "note": "Stale only when the age is greater than max_age_days (SPEC §15.7)."
+    },
+    {
+      "name": "age-one-over-max",
+      "validated": "2026-01-01",
+      "on": "2026-02-01",
+      "max_age_days": 30,
+      "age_days": 31,
+      "stale": true,
+      "note": "One day over."
+    },
+    {
+      "name": "leap-february",
+      "validated": "2028-02-28",
+      "on": "2028-03-01",
+      "max_age_days": 1,
+      "age_days": 2,
+      "stale": true,
+      "note": "2028-02-29 exists."
+    },
+    {
+      "name": "common-february",
+      "validated": "2026-02-28",
+      "on": "2026-03-01",
+      "max_age_days": 1,
+      "age_days": 1,
+      "stale": false,
+      "note": "2026 has no 29 February."
+    },
+    {
+      "name": "year-boundary",
+      "validated": "2025-12-31",
+      "on": "2026-01-01",
+      "max_age_days": 0,
+      "age_days": 1,
+      "stale": true,
+      "note": "Across a year."
+    },
+    {
+      "name": "validated-in-the-future",
+      "validated": "2026-06-10",
+      "on": "2026-06-01",
+      "max_age_days": 30,
+      "age_days": -9,
+      "stale": false,
+      "note": "A negative age is not stale."
+    },
+    {
+      "name": "evaluation-instant-same-day",
+      "validated": "2026-06-01",
+      "on": "2026-06-01T23:59:59Z",
+      "max_age_days": 0,
+      "age_days": 0,
+      "stale": false,
+      "note": "A datetime counts as its UTC day."
+    },
+    {
+      "name": "evaluation-instant-next-day",
+      "validated": "2026-06-01",
+      "on": "2026-06-02T00:00:00Z",
+      "max_age_days": 0,
+      "age_days": 1,
+      "stale": true,
+      "note": "The first instant of the next UTC day."
+    },
+    {
+      "name": "evaluation-offset-is-next-utc-day",
+      "validated": "2026-06-01",
+      "on": "2026-06-01T23:30:00-02:00",
+      "max_age_days": 0,
+      "age_days": 1,
+      "stale": true,
+      "note": "The evaluation instant is 2026-06-02T01:30:00Z."
+    },
+    {
+      "name": "long-age",
+      "validated": "2025-09-01",
+      "on": "2026-12-23",
+      "max_age_days": 365,
+      "age_days": 478,
+      "stale": true,
+      "note": "478 days."
+    },
+    {
+      "name": "since-1970",
+      "validated": "1970-01-01",
+      "on": "2026-12-23",
+      "max_age_days": 30000,
+      "age_days": 20810,
+      "stale": false,
+      "note": "20810 days; a difference kept as a duration of nanoseconds would still fit."
+    },
+    {
+      "name": "whole-calendar",
+      "validated": "0001-01-01",
+      "on": "9999-12-31",
+      "max_age_days": 3652058,
+      "age_days": 3652058,
+      "stale": false,
+      "note": "3652058 days: more than a 64-bit count of nanoseconds can hold, so the days must be counted from the calendar."
+    },
+    {
+      "name": "absent-validated",
+      "validated": null,
+      "on": "2026-06-01",
+      "max_age_days": 0,
+      "age_days": null,
+      "stale": false,
+      "note": "No validated: the unit is never stale (SPEC §3.7)."
+    },
+    {
+      "name": "invalid-validated",
+      "validated": "2026-02-30",
+      "on": "2026-06-01",
+      "max_age_days": 365,
+      "age_days": null,
+      "stale": true,
+      "error": "temporal_bound_invalid",
+      "note": "A validated that is not a date does not prove freshness (rule R3)."
+    }
+  ]
+}

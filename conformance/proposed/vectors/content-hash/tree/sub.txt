@@ -1,0 +1,1 @@
+A file beside a directory with the same stem.

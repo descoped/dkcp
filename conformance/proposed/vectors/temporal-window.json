@@ -1,0 +1,360 @@
+{
+  "_note": "Finding Q7 (dates and time), with C2 (pure functions have no vectors), in docs/spec-findings.md. Each vector gives a validity window (SPEC §4.22), an as_of value (§15.13) and whether the unit is active. A bound and an as_of are each a date (YYYY-MM-DD, the whole UTC day) or an RFC 3339 datetime (one instant). Both bounds are inclusive. The unit is active when the window and the as_of share at least one instant. null is an absent bound. `error`, when present, is the code of the value that cannot be parsed; such a vector is never active. The spec text gives `valid_from <= as_of <= valid_until` and no rule for comparing a date with a datetime or for the time zone; these vectors state the rule this project proposes.",
+  "finding": "Q7",
+  "spec": "SPEC.md §4.22, §15.12, §15.13; RFC-0010",
+  "vectors": [
+    {
+      "name": "inside-date-window",
+      "valid_from": "2026-04-01",
+      "valid_until": "2026-06-30",
+      "as_of": "2026-05-15",
+      "active": true,
+      "note": "A date inside a window of dates."
+    },
+    {
+      "name": "first-day",
+      "valid_from": "2026-04-01",
+      "valid_until": "2026-06-30",
+      "as_of": "2026-04-01",
+      "active": true,
+      "note": "valid_from is inclusive (SPEC §4.22)."
+    },
+    {
+      "name": "last-day",
+      "valid_from": "2026-04-01",
+      "valid_until": "2026-06-30",
+      "as_of": "2026-06-30",
+      "active": true,
+      "note": "valid_until is inclusive: a window that ends today is still active today."
+    },
+    {
+      "name": "day-before-start",
+      "valid_from": "2026-04-01",
+      "valid_until": "2026-06-30",
+      "as_of": "2026-03-31",
+      "active": false,
+      "note": "Not yet valid."
+    },
+    {
+      "name": "day-after-end",
+      "valid_from": "2026-04-01",
+      "valid_until": "2026-06-30",
+      "as_of": "2026-07-01",
+      "active": false,
+      "note": "Expired."
+    },
+    {
+      "name": "open-start",
+      "valid_from": null,
+      "valid_until": "2026-06-30",
+      "as_of": "1999-01-01",
+      "active": true,
+      "note": "No valid_from: valid from an unbounded past."
+    },
+    {
+      "name": "open-start-after-end",
+      "valid_from": null,
+      "valid_until": "2026-06-30",
+      "as_of": "2026-07-01",
+      "active": false,
+      "note": "An open start does not open the end."
+    },
+    {
+      "name": "open-end",
+      "valid_from": "2026-04-01",
+      "valid_until": null,
+      "as_of": "2099-12-31",
+      "active": true,
+      "note": "No valid_until: valid indefinitely."
+    },
+    {
+      "name": "open-end-before-start",
+      "valid_from": "2026-04-01",
+      "valid_until": null,
+      "as_of": "2026-03-31",
+      "active": false,
+      "note": "An open end does not open the start."
+    },
+    {
+      "name": "both-open",
+      "valid_from": null,
+      "valid_until": null,
+      "as_of": "2026-06-01",
+      "active": true,
+      "note": "A temporal block with no bounds is always active."
+    },
+    {
+      "name": "date-as-of-against-datetime-from-same-day",
+      "valid_from": "2026-06-01T12:00:00Z",
+      "valid_until": null,
+      "as_of": "2026-06-01",
+      "active": true,
+      "note": "The case of finding Q7: the day 2026-06-01 and the window share the afternoon. A string comparison puts the as_of before valid_from and excludes the unit on its first day."
+    },
+    {
+      "name": "date-as-of-against-datetime-until-same-day",
+      "valid_from": null,
+      "valid_until": "2026-06-01T08:00:00Z",
+      "as_of": "2026-06-01",
+      "active": true,
+      "note": "The day and the window share the hours before 08:00."
+    },
+    {
+      "name": "date-as-of-day-before-datetime-from",
+      "valid_from": "2026-06-01T12:00:00Z",
+      "valid_until": null,
+      "as_of": "2026-05-31",
+      "active": false,
+      "note": "The whole of 2026-05-31 is before the window."
+    },
+    {
+      "name": "date-as-of-day-after-datetime-until",
+      "valid_from": null,
+      "valid_until": "2026-06-01T08:00:00Z",
+      "as_of": "2026-06-02",
+      "active": false,
+      "note": "The whole of 2026-06-02 is after the window."
+    },
+    {
+      "name": "instant-before-datetime-from",
+      "valid_from": "2026-06-01T12:00:00Z",
+      "valid_until": null,
+      "as_of": "2026-06-01T11:59:59Z",
+      "active": false,
+      "note": "A datetime as_of is one instant, and this one is a second early."
+    },
+    {
+      "name": "instant-equals-datetime-from",
+      "valid_from": "2026-06-01T12:00:00Z",
+      "valid_until": null,
+      "as_of": "2026-06-01T12:00:00Z",
+      "active": true,
+      "note": "Inclusive at the instant."
+    },
+    {
+      "name": "instant-equals-datetime-until",
+      "valid_from": null,
+      "valid_until": "2026-06-01T08:00:00Z",
+      "as_of": "2026-06-01T08:00:00Z",
+      "active": true,
+      "note": "Inclusive at the instant."
+    },
+    {
+      "name": "instant-after-datetime-until",
+      "valid_from": null,
+      "valid_until": "2026-06-01T08:00:00Z",
+      "as_of": "2026-06-01T08:00:01Z",
+      "active": false,
+      "note": "A second late."
+    },
+    {
+      "name": "instant-fraction-after-datetime-until",
+      "valid_from": null,
+      "valid_until": "2026-06-01T08:00:00Z",
+      "as_of": "2026-06-01T08:00:00.000000001Z",
+      "active": false,
+      "note": "Fractions of a second count."
+    },
+    {
+      "name": "instant-late-on-end-date",
+      "valid_from": "2026-04-01",
+      "valid_until": "2026-06-30",
+      "as_of": "2026-06-30T23:59:59Z",
+      "active": true,
+      "note": "A date bound covers the whole named UTC day (SPEC §4.22)."
+    },
+    {
+      "name": "instant-midnight-after-end-date",
+      "valid_from": "2026-04-01",
+      "valid_until": "2026-06-30",
+      "as_of": "2026-07-01T00:00:00Z",
+      "active": false,
+      "note": "The first instant of the next UTC day."
+    },
+    {
+      "name": "instant-midnight-on-start-date",
+      "valid_from": "2026-04-01",
+      "valid_until": "2026-06-30",
+      "as_of": "2026-04-01T00:00:00Z",
+      "active": true,
+      "note": "The first instant of the first day."
+    },
+    {
+      "name": "instant-just-before-start-date",
+      "valid_from": "2026-04-01",
+      "valid_until": "2026-06-30",
+      "as_of": "2026-03-31T23:59:59Z",
+      "active": false,
+      "note": "The last second of the day before."
+    },
+    {
+      "name": "offset-as-of-is-next-utc-day",
+      "valid_from": null,
+      "valid_until": "2026-06-01",
+      "as_of": "2026-06-01T23:30:00-02:00",
+      "active": false,
+      "note": "Evaluation is in UTC: the as_of is 2026-06-02T01:30:00Z, after the end day."
+    },
+    {
+      "name": "offset-as-of-is-previous-utc-day",
+      "valid_from": "2026-06-01",
+      "valid_until": null,
+      "as_of": "2026-06-01T00:30:00+02:00",
+      "active": false,
+      "note": "Evaluation is in UTC: the as_of is 2026-05-31T22:30:00Z, before the first day."
+    },
+    {
+      "name": "offset-from-is-previous-utc-day",
+      "valid_from": "2026-06-01T00:30:00+02:00",
+      "valid_until": null,
+      "as_of": "2026-05-31",
+      "active": true,
+      "note": "valid_from is 2026-05-31T22:30:00Z, inside the as_of day. A string comparison says not yet valid."
+    },
+    {
+      "name": "equal-instants-different-offsets",
+      "valid_from": "2026-06-01T12:00:00+02:00",
+      "valid_until": "2026-06-01T12:00:00+02:00",
+      "as_of": "2026-06-01T10:00:00Z",
+      "active": true,
+      "note": "The same instant written with two offsets."
+    },
+    {
+      "name": "one-day-window",
+      "valid_from": "2026-06-01",
+      "valid_until": "2026-06-01",
+      "as_of": "2026-06-01",
+      "active": true,
+      "note": "valid_from equal to valid_until is a window of one day."
+    },
+    {
+      "name": "one-day-window-next-day",
+      "valid_from": "2026-06-01",
+      "valid_until": "2026-06-01",
+      "as_of": "2026-06-02",
+      "active": false,
+      "note": "The day after a window of one day."
+    },
+    {
+      "name": "datetime-window-inside-as-of-day",
+      "valid_from": "2026-06-01T06:00:00Z",
+      "valid_until": "2026-06-01T18:00:00Z",
+      "as_of": "2026-06-01",
+      "active": true,
+      "note": "A window of twelve hours inside the as_of day."
+    },
+    {
+      "name": "empty-window-dates",
+      "valid_from": "2026-06-10",
+      "valid_until": "2026-06-01",
+      "as_of": "2026-06-05",
+      "active": false,
+      "note": "valid_until before valid_from: the unit can never be active (SPEC §4.22 warning)."
+    },
+    {
+      "name": "empty-window-datetimes-same-day",
+      "valid_from": "2026-06-01T18:00:00Z",
+      "valid_until": "2026-06-01T06:00:00Z",
+      "as_of": "2026-06-01",
+      "active": false,
+      "note": "An empty window stays empty when both bounds fall inside the as_of day. Comparing each bound with the day separately would call it active."
+    },
+    {
+      "name": "leap-day",
+      "valid_from": "2028-02-29",
+      "valid_until": "2028-02-29",
+      "as_of": "2028-02-29T12:00:00Z",
+      "active": true,
+      "note": "2028 is a leap year."
+    },
+    {
+      "name": "year-boundary",
+      "valid_from": "2026-01-01",
+      "valid_until": "2026-12-31",
+      "as_of": "2027-01-01",
+      "active": false,
+      "note": "The day after the last day of the year."
+    },
+    {
+      "name": "invalid-month",
+      "valid_from": "2026-13-01",
+      "valid_until": null,
+      "as_of": "2026-06-01",
+      "active": false,
+      "error": "temporal_bound_invalid",
+      "note": "Not a date. An invalid bound limits, so the unit is not active (rule R3)."
+    },
+    {
+      "name": "invalid-day",
+      "valid_from": null,
+      "valid_until": "2026-02-30",
+      "as_of": "2026-02-01",
+      "active": false,
+      "error": "temporal_bound_invalid",
+      "note": "February has no day 30."
+    },
+    {
+      "name": "datetime-without-offset",
+      "valid_from": "2026-06-01T12:00:00",
+      "valid_until": null,
+      "as_of": "2026-06-02",
+      "active": false,
+      "error": "temporal_bound_invalid",
+      "note": "RFC 3339 requires Z or a numeric offset; without one the instant is not defined."
+    },
+    {
+      "name": "lower-case-t-and-z",
+      "valid_from": "2026-06-01t12:00:00z",
+      "valid_until": null,
+      "as_of": "2026-06-02",
+      "active": false,
+      "error": "temporal_bound_invalid",
+      "note": "The strict form uses upper-case T and Z."
+    },
+    {
+      "name": "space-separator",
+      "valid_from": "2026-06-01 12:00:00Z",
+      "valid_until": null,
+      "as_of": "2026-06-02",
+      "active": false,
+      "error": "temporal_bound_invalid",
+      "note": "A space in place of T."
+    },
+    {
+      "name": "offset-out-of-range",
+      "valid_from": "2026-06-01T12:00:00+24:00",
+      "valid_until": null,
+      "as_of": "2026-06-02",
+      "active": false,
+      "error": "temporal_bound_invalid",
+      "note": "An offset is at most 23:59."
+    },
+    {
+      "name": "leap-second",
+      "valid_from": null,
+      "valid_until": "2026-06-30T23:59:60Z",
+      "as_of": "2026-06-30",
+      "active": false,
+      "error": "temporal_bound_invalid",
+      "note": "A second 60 is refused: most time libraries cannot represent it."
+    },
+    {
+      "name": "not-iso-8601",
+      "valid_from": "01/06/2026",
+      "valid_until": null,
+      "as_of": "2026-06-02",
+      "active": false,
+      "error": "temporal_bound_invalid",
+      "note": "Not a date."
+    },
+    {
+      "name": "invalid-as-of",
+      "valid_from": null,
+      "valid_until": null,
+      "as_of": "yesterday",
+      "active": false,
+      "error": "temporal_bound_invalid",
+      "note": "An as_of that is not a date or a datetime is an error, not today."
+    }
+  ]
+}

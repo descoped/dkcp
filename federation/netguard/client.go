@@ -1,0 +1,308 @@
+package netguard
+
+import (
+	"context"
+	"crypto/tls"
+	"crypto/x509"
+	"errors"
+	"fmt"
+	"io"
+	"net"
+	"net/http"
+	"net/netip"
+	"syscall"
+	"time"
+)
+
+// Codes of the refusals of the client, beside the Reason codes of a refused
+// address.
+const (
+	// CodeSchemeNotHTTPS: the URL, or a redirect target, is not https.
+	CodeSchemeNotHTTPS = "scheme_not_https"
+	// CodeTooManyRedirects: more redirects than Options.MaxRedirects.
+	CodeTooManyRedirects = "too_many_redirects"
+	// CodeResponseTooLarge: the body is larger than Options.MaxResponseBytes.
+	CodeResponseTooLarge = "response_too_large"
+	// CodeTimeout: the exchange took longer than Options.Timeout.
+	CodeTimeout = "fetch_timeout"
+	// CodeTLS: the TLS handshake failed: a certificate that does not verify,
+	// or a server that offers no TLS 1.3.
+	CodeTLS = "tls_failed"
+	// CodeFailed: any other failure of the exchange, such as a name that
+	// does not resolve or a connection that is reset.
+	CodeFailed = "fetch_failed"
+)
+
+// The defaults SPEC §14.3 recommends.
+const (
+	// DefaultMaxRedirects is the number of redirects followed.
+	DefaultMaxRedirects = 5
+	// DefaultMaxResponseBytes is the largest response body accepted, 1 MiB.
+	DefaultMaxResponseBytes int64 = 1 << 20
+	// DefaultTimeout bounds one fetch: connecting, every redirect and
+	// reading the body.
+	DefaultTimeout = 10 * time.Second
+)
+
+// maxHeaderBytes bounds the response headers. A manifest server has no
+// reason to send more.
+const maxHeaderBytes = 64 << 10
+
+// Idle connections kept for reuse: one per host, because a fetcher asks a
+// host for one manifest at a time, and few in total.
+const (
+	maxIdleConnsPerHost = 1
+	maxIdleConns        = 8
+)
+
+// Options sets the limits of a client. The zero value gives the defaults.
+type Options struct {
+	// MaxRedirects is the number of redirects followed before the fetch is
+	// refused. Zero means DefaultMaxRedirects; a negative value refuses
+	// every redirect.
+	MaxRedirects int
+	// MaxResponseBytes is the largest response body accepted. Zero or a
+	// negative value means DefaultMaxResponseBytes.
+	MaxResponseBytes int64
+	// Timeout bounds the whole fetch: connecting, every redirect and
+	// reading the body. Zero or a negative value means DefaultTimeout.
+	Timeout time.Duration
+}
+
+func (o Options) withDefaults() Options {
+	if o.MaxRedirects == 0 {
+		o.MaxRedirects = DefaultMaxRedirects
+	}
+	if o.MaxRedirects < 0 {
+		o.MaxRedirects = 0
+	}
+	if o.MaxResponseBytes <= 0 {
+		o.MaxResponseBytes = DefaultMaxResponseBytes
+	}
+	if o.Timeout <= 0 {
+		o.Timeout = DefaultTimeout
+	}
+	return o
+}
+
+// Control is a Control function for a net.Dialer. The dialer calls it with
+// the address of each connection it is about to make, after name resolution,
+// and Control refuses the connection unless Classify allows the address.
+//
+// Because the address checked is the address connected to, a name whose DNS
+// answer changes between a check and the connection (DNS rebinding) cannot
+// pass. The error is an *Error whose Code is the Reason.
+func Control(network, address string, _ syscall.RawConn) error {
+	return control(nil)(network, address, nil)
+}
+
+// control builds the Control function. allow is the test hook: an address
+// it accepts skips Classify. It is nil outside tests.
+func control(allow func(netip.AddrPort) bool) func(string, string, syscall.RawConn) error {
+	return func(_, address string, _ syscall.RawConn) error {
+		ap, err := netip.ParseAddrPort(address)
+		if err != nil {
+			// Not an IP address and port: a Unix socket path, or a name.
+			return &Error{Code: ReasonInvalid, Detail: fmt.Sprintf("%q is not an IP address and port", address)}
+		}
+		return checkAddr(ap, allow)
+	}
+}
+
+func checkAddr(ap netip.AddrPort, allow func(netip.AddrPort) bool) error {
+	if allow != nil && allow(ap) {
+		return nil
+	}
+	if v := Classify(ap.Addr()); !v.Allowed {
+		return &Error{Code: v.Reason, Addr: ap.Addr(), Detail: describe(v)}
+	}
+	return nil
+}
+
+// hooks are the seams of the tests. The exported API always passes the zero
+// value, so no caller can switch the guard off.
+type hooks struct {
+	// allow lets the tests reach their own listener on the loopback
+	// interface.
+	allow func(netip.AddrPort) bool
+	// rootCAs makes the client trust the certificate of a test server.
+	rootCAs *x509.CertPool
+	// resolver replaces name resolution, for the DNS rebinding test.
+	resolver *net.Resolver
+}
+
+// NewClient returns an HTTP client for fetching remote manifests:
+//
+//   - every connection goes through Control, on every redirect hop;
+//   - only https URLs are requested, also after a redirect, and the server
+//     must offer TLS 1.3;
+//   - at most Options.MaxRedirects redirects are followed;
+//   - a body larger than Options.MaxResponseBytes is refused, when the
+//     server announces it and otherwise while it is read;
+//   - the whole fetch is bounded by Options.Timeout;
+//   - no proxy is used, because the guard would then check the address of
+//     the proxy and not that of the server;
+//   - an idle connection is closed after Options.Timeout, and at most one is
+//     kept per host, so a client that lives long does not hold connections
+//     open. CloseIdleConnections closes them at once.
+//
+// A refusal is an *Error somewhere in the chain of the returned error; Code
+// extracts its code.
+func NewClient(o Options) *http.Client {
+	return newClient(o, hooks{})
+}
+
+func newClient(o Options, h hooks) *http.Client {
+	o = o.withDefaults()
+	dialer := &net.Dialer{
+		Timeout:  o.Timeout,
+		Control:  control(h.allow),
+		Resolver: h.resolver,
+	}
+	dial := func(ctx context.Context, network, address string) (net.Conn, error) {
+		// A URL with an IP address needs no name resolution, so it can be
+		// refused before a socket exists. That gives the same code on a
+		// machine without IPv6, where creating the socket would fail first.
+		// Control remains the check for every connection.
+		if ap, err := netip.ParseAddrPort(address); err == nil {
+			if err := checkAddr(ap, h.allow); err != nil {
+				return nil, &net.OpError{Op: "dial", Net: network, Err: err}
+			}
+		}
+		return dialer.DialContext(ctx, network, address)
+	}
+	transport := &http.Transport{
+		Proxy:                  nil,
+		DialContext:            dial,
+		TLSClientConfig:        &tls.Config{MinVersion: tls.VersionTLS13, RootCAs: h.rootCAs},
+		TLSHandshakeTimeout:    o.Timeout,
+		ResponseHeaderTimeout:  o.Timeout,
+		IdleConnTimeout:        o.Timeout,
+		MaxIdleConns:           maxIdleConns,
+		MaxIdleConnsPerHost:    maxIdleConnsPerHost,
+		MaxResponseHeaderBytes: maxHeaderBytes,
+		// A hash and a signature cover the bytes as served, and the size
+		// limit should count those bytes, so nothing is decompressed.
+		DisableCompression: true,
+	}
+	return &http.Client{
+		Transport: &guardedTransport{base: transport, maxBytes: o.MaxResponseBytes},
+		Timeout:   o.Timeout,
+		CheckRedirect: func(req *http.Request, via []*http.Request) error {
+			if len(via) > o.MaxRedirects {
+				return &Error{Code: CodeTooManyRedirects, Detail: fmt.Sprintf("more than %d redirects", o.MaxRedirects)}
+			}
+			return requireHTTPS(req)
+		},
+	}
+}
+
+func requireHTTPS(req *http.Request) error {
+	if req.URL == nil || req.URL.Scheme != "https" {
+		scheme := ""
+		if req.URL != nil {
+			scheme = req.URL.Scheme
+		}
+		return &Error{Code: CodeSchemeNotHTTPS, Detail: fmt.Sprintf("scheme %q", scheme)}
+	}
+	return nil
+}
+
+// guardedTransport refuses requests that are not https and bounds the
+// response body. It sees every request the client sends, the redirects too.
+type guardedTransport struct {
+	base     http.RoundTripper
+	maxBytes int64
+}
+
+// RoundTrip implements http.RoundTripper.
+func (g *guardedTransport) RoundTrip(req *http.Request) (*http.Response, error) {
+	if err := requireHTTPS(req); err != nil {
+		return nil, err
+	}
+	resp, err := g.base.RoundTrip(req)
+	if err != nil {
+		return nil, err
+	}
+	if resp.ContentLength > g.maxBytes {
+		resp.Body.Close()
+		return nil, tooLarge(g.maxBytes)
+	}
+	resp.Body = &limitedBody{body: resp.Body, remaining: g.maxBytes, max: g.maxBytes}
+	return resp, nil
+}
+
+// CloseIdleConnections lets http.Client.CloseIdleConnections reach the
+// transport.
+func (g *guardedTransport) CloseIdleConnections() {
+	if c, ok := g.base.(interface{ CloseIdleConnections() }); ok {
+		c.CloseIdleConnections()
+	}
+}
+
+func tooLarge(max int64) *Error {
+	return &Error{Code: CodeResponseTooLarge, Detail: fmt.Sprintf("body larger than %d bytes", max)}
+}
+
+// limitedBody fails the read that would pass the limit. io.LimitReader would
+// end the body there without an error, and a cut manifest would look whole.
+type limitedBody struct {
+	body      io.ReadCloser
+	remaining int64
+	max       int64
+	err       error
+}
+
+func (l *limitedBody) Read(p []byte) (int, error) {
+	if l.err != nil {
+		return 0, l.err
+	}
+	if len(p) == 0 {
+		return 0, nil
+	}
+	// Ask for one byte more than is left, to tell a body of exactly the
+	// limit from a longer one.
+	if int64(len(p)) > l.remaining+1 {
+		p = p[:l.remaining+1]
+	}
+	n, err := l.body.Read(p)
+	if int64(n) > l.remaining {
+		n = int(l.remaining)
+		l.remaining = 0
+		l.err = tooLarge(l.max)
+		return n, l.err
+	}
+	l.remaining -= int64(n)
+	return n, err
+}
+
+func (l *limitedBody) Close() error { return l.body.Close() }
+
+// Code returns the stable code of an error from the client: the Code of the
+// *Error in its chain, CodeTimeout for a timeout, CodeTLS for a failed TLS
+// handshake and CodeFailed for any other error. It returns "" only for nil.
+func Code(err error) string {
+	if err == nil {
+		return ""
+	}
+	var e *Error
+	if errors.As(err, &e) {
+		return e.Code
+	}
+	var timeout interface{ Timeout() bool }
+	if errors.Is(err, context.DeadlineExceeded) || (errors.As(err, &timeout) && timeout.Timeout()) {
+		return CodeTimeout
+	}
+	var certificate *tls.CertificateVerificationError
+	var record tls.RecordHeaderError
+	if errors.As(err, &certificate) || errors.As(err, &record) {
+		return CodeTLS
+	}
+	// crypto/tls reports an alert, sent or received, as a net.OpError with
+	// one of these two operations.
+	var op *net.OpError
+	if errors.As(err, &op) && (op.Op == "remote error" || op.Op == "local error") {
+		return CodeTLS
+	}
+	return CodeFailed
+}
