@@ -111,8 +111,8 @@ first five for 9; matching them as whole words keeps the first result for 23 and
   it, substring at every length: an implementation asked with explicit `terms` must score as the text says, or
   its scores cannot be compared with another's. `guarded` changes one thing in the table: a term of fewer than
   three code points (`GuardedTermLength`) matches a field only as a whole word, by the word rule of Q12. It also
-  has its own `not_for` rule, whole words, where `baseline` has the substring rule of the spec (section 9). The callers that
-  turn a question into terms with `SplitQuestion` ask for `guarded`. `TestGuardedScorer` (17 cases),
+  has its own `not_for` rule, whole words, where `baseline` has the substring rule of the spec (section 9). The
+  callers that turn a question into terms with `SplitQuestion` ask for `guarded`. `TestGuardedScorer` (17 cases),
   `TestGuardedScorerLeavesTheRestAlone`, cases `guarded-*` (open) and `score-short-terms-substring`.
 - **Why whole words and not a length filter.** It keeps the words (`a`, `I`, `C`, `Go`, `ID`, `CI` stay usable
   terms), needs no stop list in any language, and in a script without spaces a short term still matches inside a
@@ -315,8 +315,9 @@ terms. The guard therefore belongs in matching, not in splitting.
 
 **The guard for `not_for`: whole words, under the scorer `guarded`.** (The scorer `baseline` has no guard: it
 matches by substring, as `SPEC.md:4372-4373` says; section 9.) A term fires an entry when the entry contains it
-beginning and ending at word boundaries of the entry. A multi-word term such as `end-user login` still fires "End-user login and
-session management"; `log` does not fire "login page styling"; `i` does not fire anything but the word "I".
+beginning and ending at word boundaries of the entry. A multi-word term such as `end-user login` still fires
+"End-user login and session management"; `log` does not fire "login page styling"; `i` does not fire anything but
+the word "I".
 
 A word is a longest run of letters, digits and combining marks. Every other character separates words, so
 `user` is a word of "End-user" and `v2` is a word of "v2.0". In Han, Hiragana, Thai, Lao, Khmer and Myanmar text,
