@@ -3,7 +3,6 @@ package mcpserver
 import (
 	"context"
 	"fmt"
-	"log/slog"
 	"slices"
 	"unicode/utf8"
 )
@@ -56,8 +55,12 @@ type source struct {
 // The first source is the primary manifest. The result shares no memory with
 // what the catalog returned, so a catalog that changes its own lists later
 // changes nothing the gate decides on.
-func readCatalog(ctx context.Context, catalog Catalog, pol policy, log *slog.Logger) ([]*source, error) {
-	manifests, err := catalog.Manifests(ctx)
+//
+// Each call of the catalog runs as a request does: under the call timeout,
+// and a panic is an error.
+func readCatalog(ctx context.Context, catalog Catalog, pol policy, c *calls) ([]*source, error) {
+	conn := &connection{life: ctx, slots: make(chan struct{}, 1)}
+	manifests, err := bounded(ctx, c, conn, "Catalog.Manifests", catalog.Manifests)
 	if err != nil {
 		return nil, &StartError{Code: CodeCatalogFailed, Message: "the manifests cannot be read: " + err.Error(), cause: err}
 	}
@@ -70,7 +73,9 @@ func readCatalog(ctx context.Context, catalog Catalog, pol policy, log *slog.Log
 	for _, s := range sources {
 		// The units of a refused manifest are read too: the server has to
 		// know their ids to keep them out of what it shows.
-		units, err := catalog.Units(ctx, s.manifest.ID)
+		units, err := bounded(ctx, c, conn, "Catalog.Units", func(ctx context.Context) ([]Unit, error) {
+			return catalog.Units(ctx, s.manifest.ID)
+		})
 		if err != nil {
 			return nil, &StartError{Code: CodeCatalogFailed, cause: err,
 				Message: fmt.Sprintf("the units of manifest %q cannot be read: %v", s.manifest.ID, err)}
@@ -92,7 +97,7 @@ func readCatalog(ctx context.Context, catalog Catalog, pol policy, log *slog.Log
 	}
 	for _, s := range sources {
 		if s.refusal != nil {
-			log.Warn("manifest refused", "manifest", s.manifest.ID, "code", s.refusal.Code, "reasons", s.manifest.Trust.Reasons)
+			c.log.Warn("manifest refused", "manifest", s.manifest.ID, "code", s.refusal.Code, "reasons", s.manifest.Trust.Reasons)
 		}
 	}
 	return sources, nil

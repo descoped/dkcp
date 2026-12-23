@@ -6,6 +6,7 @@ import (
 	"io"
 	"log/slog"
 	"os"
+	"sync"
 	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
@@ -42,6 +43,10 @@ type Config struct {
 	// Credential decides whether a client may read an access: restricted
 	// unit. With nil, restricted units are never served.
 	Credential CredentialCheck
+	// CallTimeout is how long one request may take, from its arrival to its
+	// answer. It also bounds each call New makes to the catalog. Zero means
+	// DefaultCallTimeout.
+	CallTimeout time.Duration
 	// Now is the clock. Nil means time.Now.
 	Now func() time.Time
 	// Logger receives what the operator should see. Nil discards it. The
@@ -51,6 +56,9 @@ type Config struct {
 	// pageSize is the page size of the lists, for tests. Zero means the
 	// SDK's default.
 	pageSize int
+	// stopGrace replaces the constant of that name, for tests. Zero means the
+	// constant.
+	stopGrace time.Duration
 }
 
 // StartError is returned when the server refuses to start. Code is stable;
@@ -87,6 +95,8 @@ func (e *StartError) Error() string {
 type Server struct {
 	gate     *gate
 	mcp      *mcp.Server
+	calls    *calls
+	grace    time.Duration
 	now      func() time.Time
 	log      *slog.Logger
 	slug     string
@@ -124,16 +134,24 @@ func New(ctx context.Context, catalog Catalog, cfg Config) (*Server, error) {
 	case pol.maxBytes < 0:
 		return nil, &StartError{Code: CodeConfigInvalid, Message: "the content limit must not be negative"}
 	}
+	timeout := cfg.CallTimeout
+	switch {
+	case timeout == 0:
+		timeout = DefaultCallTimeout
+	case timeout < 0:
+		return nil, &StartError{Code: CodeConfigInvalid, Message: "the call timeout must not be negative"}
+	}
 	log := cfg.Logger
 	if log == nil {
 		log = slog.New(slog.NewTextHandler(io.Discard, nil))
 	}
+	running := newCalls(timeout, log)
 	now := cfg.Now
 	if now == nil {
 		now = time.Now
 	}
 
-	sources, err := readCatalog(ctx, catalog, pol, log)
+	sources, err := readCatalog(ctx, catalog, pol, running)
 	if err != nil {
 		return nil, err
 	}
@@ -142,11 +160,16 @@ func New(ctx context.Context, catalog Catalog, cfg Config) (*Server, error) {
 
 	s := &Server{
 		gate:     newGate(catalog, pol, log, sources, slug),
+		calls:    running,
+		grace:    stopGrace,
 		now:      now,
 		log:      log,
 		slug:     slug,
 		indexURI: indexURI(slug),
 		sources:  sources,
+	}
+	if cfg.stopGrace > 0 {
+		s.grace = cfg.stopGrace
 	}
 	s.mcp = mcp.NewServer(
 		&mcp.Implementation{Name: serverName, Title: "dkcp knowledge server", Version: cfg.Version},
@@ -172,6 +195,8 @@ func New(ctx context.Context, catalog Catalog, cfg Config) (*Server, error) {
 	)
 	s.addResources()
 	s.addTools()
+	// Added last, so it is the outermost middleware and covers the others.
+	s.mcp.AddReceivingMiddleware(s.guardCalls)
 	return s, nil
 }
 
@@ -300,9 +325,65 @@ const instructionsText = "This server serves the knowledge units of a Knowledge 
 	"and its trust_tier is the tier of that manifest."
 
 // Run serves one client over the transport until the client disconnects or
-// ctx is cancelled.
+// ctx is cancelled. Cancelling ctx cancels the requests in flight, and Run
+// returns at the latest stopGrace after that, whatever the catalog and the
+// client do.
+//
+// Two things may still run when Run has returned: a catalog call that
+// ignores its context (see calls.go), and the SDK's session when the client
+// has stopped reading and a write is blocked. The connection is closed
+// behind both, so neither can answer the client any more.
+//
+// The checks on the raw text of a message (a key given twice, the size of a
+// batch) need the bytes, which a Transport does not show. RunIO, RunStdio
+// and the HTTP transport make them; a caller of Run with a transport of its
+// own does without.
 func (s *Server) Run(ctx context.Context, t mcp.Transport) error {
-	return s.mcp.Run(ctx, t)
+	kept := &keptTransport{Transport: t}
+	done := make(chan error, 1)
+	go func() { done <- s.mcp.Run(withConnection(ctx, false), kept) }()
+	select {
+	case err := <-done:
+		return err
+	case <-ctx.Done():
+	}
+	timer := time.NewTimer(s.grace)
+	defer timer.Stop()
+	select {
+	case err := <-done:
+		return err
+	case <-timer.C:
+		s.log.Warn("the session did not end in time and was left behind")
+		go kept.close()
+		return ctx.Err()
+	}
+}
+
+// keptTransport remembers the connection of a transport, so that Run can
+// close it when the SDK does not come to it.
+type keptTransport struct {
+	mcp.Transport
+
+	mu   sync.Mutex
+	conn mcp.Connection
+}
+
+// Connect implements mcp.Transport.
+func (t *keptTransport) Connect(ctx context.Context) (mcp.Connection, error) {
+	conn, err := t.Transport.Connect(ctx)
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	t.conn = conn
+	return conn, err
+}
+
+func (t *keptTransport) close() {
+	t.mu.Lock()
+	conn := t.conn
+	t.mu.Unlock()
+	if conn != nil {
+		_ = conn.Close()
+	}
 }
 
 // RunStdio serves one client over standard input and output.
