@@ -109,7 +109,21 @@
      "why": "The source's level is not on the scale. There is no level to raise (GA-17)."},
     {"name": "grant-does-not-bind-an-excluded-source", "manifest": "non-binding-agent", "grants": [{"sources": ["agent-ceiling"], "level": "commit"}],
      "expect": {"status": "level", "level": "observe", "binding": [{"origin": "grant_ceiling", "id": "org-policy"}], "codes": []},
-     "why": "agent-ceiling is excluded from the minimum because the agent declares no level. A grant does not give it one."}
+     "why": "agent-ceiling is excluded from the minimum because the agent declares no level. A grant does not give it one."},
+    {
+      "name": "grant-without-a-root-ceiling",
+      "manifest": "nothing",
+      "grants": [{"sources": ["org-policy"], "level": "commit"}],
+      "expect": {"status": "unconstrained", "binding": [], "codes": ["grant_unknown_source"]},
+      "why": "The manifest has no grant_ceiling, so the grant raises nothing. It is reported, as a grant that names an unknown source of a declared block is (GA-53)."
+    },
+    {
+      "name": "grant-that-names-no-source",
+      "manifest": "nothing",
+      "grants": [{"sources": [], "level": "commit"}],
+      "expect": {"status": "unconstrained", "binding": [], "codes": ["grant_without_source"]},
+      "why": "A grant raises the sources it names (SPEC.md:1585-1588). This one names none, so it has no effect, and it is reported (GA-53)."
+    }
   ],
   "request_validity": [
     {"current": "explain", "requested": "suggest", "valid": true, "why": "SPEC.md:1592-1593: requested_level exceeds current_effective_level."},

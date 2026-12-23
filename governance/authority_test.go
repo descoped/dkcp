@@ -495,9 +495,11 @@ func TestMissingMandatory(t *testing.T) {
 	}
 }
 
-// TestCheckReportsWhatNoSourceCites: an id that is declared twice is an error
-// whether or not a source names it (SPEC.md:1431, 1434, 1681), once for each
-// repetition, and it is one id only within its collection.
+// TestCheckReportsWhatNoSourceCites: an id that is declared twice is reported
+// whether or not a source names it, once for each repetition, and it is one id
+// only within its collection. It rejects the manifest for a task type and an
+// agent (SPEC.md:3704). For a unit it is a warning (SPEC.md:3678), and only a
+// request or a source that names the id is refused.
 func TestCheckReportsWhatNoSourceCites(t *testing.T) {
 	for _, kind := range []RefKind{RefUnit, RefTaskType, RefAgent} {
 		list := []Entity{{ID: "x", Level: Level("observe")}, {ID: "y", Level: Level("observe")}, {ID: "x", Level: Level("commit")}}
@@ -511,12 +513,19 @@ func TestCheckReportsWhatNoSourceCites(t *testing.T) {
 			d.Agents = list
 		}
 		c := Check(d)
-		want := Finding{Diagnostic: Diagnostic{Code: CodeReferenceAmbiguous, Severity: SeverityError, Subject: "x"}, Entity: Subject{kind, "x"}}
+		sev, status := SeverityError, StatusNone
+		if kind == RefUnit {
+			sev, status = SeverityWarning, StatusUnconstrained
+		}
+		want := Finding{Diagnostic: Diagnostic{Code: CodeReferenceAmbiguous, Severity: sev, Subject: "x"}, Entity: Subject{kind, "x"}}
 		if got := c.Findings(); !slices.Equal(got, []Finding{want}) {
 			t.Errorf("%s: %+v", kind, got)
 		}
-		if res := Evaluate(c, Request{}); res.Status != StatusNone {
+		if res := Evaluate(c, Request{}); res.Status != status {
 			t.Errorf("%s: a request that names neither: %s %s", kind, res.Status, res.Level)
+		}
+		if res := Evaluate(c, Request{Subjects: []Subject{{kind, "x"}}}); res.Status != StatusNone {
+			t.Errorf("%s: a request that names the id: %s %s", kind, res.Status, res.Level)
 		}
 	}
 }

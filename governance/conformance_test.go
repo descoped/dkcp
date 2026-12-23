@@ -203,7 +203,7 @@ func TestConformanceAuthorityLevel(t *testing.T) {
 		} `json:"vectors"`
 	}
 	loadVectors(t, "authority-level.json", &file)
-	wantCount(t, "vectors", len(file.Vectors), 44)
+	wantCount(t, "vectors", len(file.Vectors), 54)
 	for _, v := range file.Vectors {
 		t.Run(v.Name, func(t *testing.T) {
 			if v.Rule == "" || v.Why == "" {
@@ -277,17 +277,19 @@ func TestConformanceActionScopeDecision(t *testing.T) {
 				Token     string `json:"token"`
 			} `json:"attempt"`
 			Expect struct {
-				Verdict string     `json:"verdict"`
-				Code    string     `json:"code"`
-				Pattern string     `json:"pattern"`
-				Source  string     `json:"source"`
-				Matches []vecMatch `json:"matches"`
+				Verdict      string     `json:"verdict"`
+				Code         string     `json:"code"`
+				Pattern      string     `json:"pattern"`
+				Source       string     `json:"source"`
+				Matches      []vecMatch `json:"matches"`
+				Fault        string     `json:"fault"`
+				FaultPattern string     `json:"fault_pattern"`
 			} `json:"expect"`
 			Why string `json:"why"`
 		} `json:"decisions"`
 	}
 	loadVectors(t, "action-scope.json", &file)
-	wantCount(t, "decisions", len(file.Decisions), 53)
+	wantCount(t, "decisions", len(file.Decisions), 61)
 	for _, v := range file.Decisions {
 		t.Run(v.Name, func(t *testing.T) {
 			step := Step{PlaybookDeny: v.Step.PlaybookDeny.build(), Inline: v.Step.Inline}
@@ -309,6 +311,9 @@ func TestConformanceActionScopeDecision(t *testing.T) {
 			if string(got.Verdict) != want.Verdict || string(got.Code) != want.Code || got.Pattern != want.Pattern ||
 				string(got.Source) != want.Source || !slices.Equal(matches, want.Matches) {
 				t.Errorf("got %+v, want %+v", got, want)
+			}
+			if got.Prohibited() && (string(got.Fault) != want.Fault || got.FaultPattern != want.FaultPattern) {
+				t.Errorf("fault %q %q, want %q %q", got.Fault, got.FaultPattern, want.Fault, want.FaultPattern)
 			}
 			if got.Prohibited() != (want.Code == string(CodeScopeDeny)) {
 				t.Errorf("Prohibited() = %v", got.Prohibited())
@@ -455,7 +460,7 @@ func TestConformanceEscalation(t *testing.T) {
 		})
 	}
 
-	wantCount(t, "recompute", len(file.Recompute), 10)
+	wantCount(t, "recompute", len(file.Recompute), 12)
 	for _, v := range file.Recompute {
 		t.Run("recompute/"+v.Name, func(t *testing.T) {
 			checkResult(t, EvaluateWithGrants(Check(manifest(t, v.Manifest)), Request{}, buildGrants(v.Grants)), v.Expect)
@@ -620,7 +625,7 @@ func TestConformanceSpend(t *testing.T) {
 		} `json:"cases"`
 	}
 	loadVectors(t, "spend.json", &file)
-	wantCount(t, "cases", len(file.Cases), 13)
+	wantCount(t, "cases", len(file.Cases), 15)
 	for _, v := range file.Cases {
 		t.Run(v.Name, func(t *testing.T) {
 			var spend *Spend

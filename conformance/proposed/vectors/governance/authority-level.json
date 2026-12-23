@@ -627,6 +627,123 @@
       "request": {},
       "expect": {"status": "none", "binding": [{"origin": "grant_ceiling", "id": "agent-ceiling"}], "codes": ["grant_ceiling_reference_ambiguous"]},
       "why": "Two agents share the id, which is a manifest error. Neither commit nor observe is taken."
+    },
+    {
+      "name": "empty-block-beside-an-inline-level",
+      "rule": "SPEC.md:1465-1470; GA-3, GA-44",
+      "manifest": {
+        "authority_level_scale": ["observe", "explain", "suggest", "prepare", "commit"],
+        "grant_ceiling": {"sources": []}
+      },
+      "request": {"levels": [{"label": "step:draft", "authority_level": "explain"}]},
+      "expect": {"status": "none", "binding": [], "codes": ["grant_ceiling_no_binding_source"]},
+      "why": "The grant_ceiling binds nothing, which is an error of the manifest whatever the request adds. Were the result explain, the added step level would have raised it from none, and no single input may raise a minimum."
+    },
+    {
+      "name": "non-binding-block-beside-a-subject-level",
+      "rule": "SPEC.md:1465-1470; GA-3, GA-44",
+      "manifest": {
+        "authority_level_scale": ["observe", "explain", "suggest", "prepare", "commit"],
+        "task_types": [{"id": "draft-text", "authority_level": "suggest"}],
+        "agents": [{"id": "bot"}],
+        "grant_ceiling": {"sources": [{"id": "agent-ceiling", "agent_ref": "bot"}]}
+      },
+      "request": {"subjects": [{"kind": "task_type", "id": "draft-text"}]},
+      "expect": {"status": "none", "binding": [], "codes": ["grant_ceiling_no_binding_source"]},
+      "why": "The one source of the block names an agent without a level, so the block binds nothing. The task type's own suggest does not repair it."
+    },
+    {
+      "name": "entity-block-that-binds-nothing",
+      "rule": "SPEC.md:1465-1470; GA-3, GA-44",
+      "manifest": {
+        "authority_level_scale": ["observe", "explain", "suggest", "prepare", "commit"],
+        "task_types": [{"id": "draft-text", "authority_level": "commit", "grant_ceiling": {"sources": []}}],
+        "grant_ceiling": {"sources": [{"id": "org-policy", "authority_level": "prepare"}]}
+      },
+      "request": {},
+      "expect": {"status": "none", "binding": [], "codes": ["grant_ceiling_no_binding_source"]},
+      "why": "The rule holds for a block on an entity as for the root block (GA-4). No request on the manifest is answered until it is corrected (GA-46)."
+    },
+    {
+      "name": "unknown-level-the-request-does-not-reach",
+      "rule": "SPEC.md:1410-1413; GA-2, GA-46",
+      "manifest": {
+        "authority_level_scale": ["observe", "explain", "suggest", "prepare", "commit"],
+        "units": [{"id": "some-policy", "authority_level": "sugest"}],
+        "agents": [{"id": "bot", "authority_level": "prepare"}],
+        "grant_ceiling": {"sources": [{"id": "org-policy", "authority_level": "commit"}]}
+      },
+      "request": {"subjects": [{"kind": "agent", "id": "bot"}]},
+      "expect": {"status": "none", "binding": [], "codes": ["authority_level_unknown"]},
+      "why": "No source cites the unit and the request does not name it. The manifest is in error, and the answer does not depend on whether this request happens to touch the error."
+    },
+    {
+      "name": "cycle-the-request-does-not-reach",
+      "rule": "SPEC.md:1474-1477, 3702; GA-4, GA-46",
+      "manifest": {
+        "authority_level_scale": ["observe", "explain", "suggest", "prepare", "commit"],
+        "task_types": [{"id": "a", "grant_ceiling": {"sources": [{"id": "to-b", "task_type_ref": "b"}]}}, {"id": "b", "grant_ceiling": {"sources": [{"id": "to-a", "task_type_ref": "a"}]}}],
+        "grant_ceiling": {"sources": [{"id": "org-policy", "authority_level": "commit"}]}
+      },
+      "request": {},
+      "expect": {"status": "none", "binding": [], "codes": ["grant_ceiling_reference_cycle"]},
+      "why": "A cycle rejects the manifest (SPEC.md:3702), not only the requests that walk into it."
+    },
+    {
+      "name": "repeated-id-that-no-source-names",
+      "rule": "SPEC.md:3704; GA-46, GA-48",
+      "manifest": {
+        "authority_level_scale": ["observe", "explain", "suggest", "prepare", "commit"],
+        "agents": [{"id": "bot", "authority_level": "commit"}, {"id": "bot", "authority_level": "observe"}],
+        "grant_ceiling": {"sources": [{"id": "org-policy", "authority_level": "commit"}]}
+      },
+      "request": {},
+      "expect": {"status": "none", "binding": [], "codes": ["grant_ceiling_reference_ambiguous"]},
+      "why": "Duplicate agent ids reject the manifest. No source and no request has to name the id for that."
+    },
+    {
+      "name": "subject-with-eight-references-below-it",
+      "rule": "SPEC.md:1474-1477; GA-4, GA-45",
+      "manifest": {
+        "authority_level_scale": ["observe", "explain", "suggest", "prepare", "commit"],
+        "task_types": [{"id": "t1", "grant_ceiling": {"sources": [{"id": "next", "task_type_ref": "t2"}]}}, {"id": "t2", "grant_ceiling": {"sources": [{"id": "next", "task_type_ref": "t3"}]}}, {"id": "t3", "grant_ceiling": {"sources": [{"id": "next", "task_type_ref": "t4"}]}}, {"id": "t4", "grant_ceiling": {"sources": [{"id": "next", "task_type_ref": "t5"}]}}, {"id": "t5", "grant_ceiling": {"sources": [{"id": "next", "task_type_ref": "t6"}]}}, {"id": "t6", "grant_ceiling": {"sources": [{"id": "next", "task_type_ref": "t7"}]}}, {"id": "t7", "grant_ceiling": {"sources": [{"id": "next", "task_type_ref": "t8"}]}}, {"id": "t8", "grant_ceiling": {"sources": [{"id": "next", "task_type_ref": "t9"}]}}, {"id": "t9", "authority_level": "explain"}]
+      },
+      "request": {"subjects": [{"kind": "task_type", "id": "t1"}]},
+      "expect": {"status": "level", "level": "explain", "binding": [{"origin": "subject", "id": "t1"}], "codes": []},
+      "why": "Eight references join t1 to t9, which is at explain. The request names t1, and naming a subject is not a reference, so the chain is as long as one of eight below a root source."
+    },
+    {
+      "name": "subject-with-nine-references-below-it",
+      "rule": "SPEC.md:1474-1477; GA-4, GA-45",
+      "manifest": {
+        "authority_level_scale": ["observe", "explain", "suggest", "prepare", "commit"],
+        "task_types": [{"id": "t1", "grant_ceiling": {"sources": [{"id": "next", "task_type_ref": "t2"}]}}, {"id": "t2", "grant_ceiling": {"sources": [{"id": "next", "task_type_ref": "t3"}]}}, {"id": "t3", "grant_ceiling": {"sources": [{"id": "next", "task_type_ref": "t4"}]}}, {"id": "t4", "grant_ceiling": {"sources": [{"id": "next", "task_type_ref": "t5"}]}}, {"id": "t5", "grant_ceiling": {"sources": [{"id": "next", "task_type_ref": "t6"}]}}, {"id": "t6", "grant_ceiling": {"sources": [{"id": "next", "task_type_ref": "t7"}]}}, {"id": "t7", "grant_ceiling": {"sources": [{"id": "next", "task_type_ref": "t8"}]}}, {"id": "t8", "grant_ceiling": {"sources": [{"id": "next", "task_type_ref": "t9"}]}}, {"id": "t9", "grant_ceiling": {"sources": [{"id": "next", "task_type_ref": "t10"}]}}, {"id": "t10", "authority_level": "explain"}]
+      },
+      "request": {"subjects": [{"kind": "task_type", "id": "t1"}]},
+      "expect": {"status": "none", "binding": [{"origin": "subject", "id": "t1"}], "codes": ["grant_ceiling_reference_depth_exceeded"]},
+      "why": "One reference more than the limit. The chain is refused, not cut short."
+    },
+    {
+      "name": "empty-reference-beside-a-level",
+      "rule": "RFC-0025:232 exactly one field; GA-13, GA-49",
+      "manifest": {
+        "authority_level_scale": ["observe", "explain", "suggest", "prepare", "commit"],
+        "grant_ceiling": {"sources": [{"id": "org-policy", "authority_level": "commit", "unit_ref": ""}]}
+      },
+      "request": {},
+      "expect": {"status": "none", "binding": [{"origin": "grant_ceiling", "id": "org-policy"}], "codes": ["grant_ceiling_source_ambiguous"]},
+      "why": "unit_ref is declared, and empty. The source has two fields where it may have one. Reading the empty value as absent would give commit."
+    },
+    {
+      "name": "empty-reference-alone",
+      "rule": "GA-13, GA-49",
+      "manifest": {
+        "authority_level_scale": ["observe", "explain", "suggest", "prepare", "commit"],
+        "grant_ceiling": {"sources": [{"id": "org-policy", "agent_ref": ""}, {"id": "other", "authority_level": "commit"}]}
+      },
+      "request": {},
+      "expect": {"status": "none", "binding": [{"origin": "grant_ceiling", "id": "org-policy"}], "codes": ["grant_ceiling_reference_unknown"]},
+      "why": "The source declares one field, and no agent has the empty id."
     }
   ]
 }

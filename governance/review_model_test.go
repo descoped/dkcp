@@ -325,15 +325,28 @@ func newModel(m manifest) *model {
 		return md
 	}
 	// An error on any entity or in any block rejects the manifest, whatever
-	// a request reaches (SPEC.md:3702-3704). A repeated id is bad below.
+	// a request reaches (SPEC.md:3702-3704). A repeated id is one for a task
+	// type and an agent, and for a unit only when something names it
+	// (SPEC.md:3678).
 	if m.ceiling != nil {
 		st, _, _, _ := md.block(m.ceiling, nil)
 		md.rejected = st == mBad
 	}
 	for kind, list := range lists {
 		for _, e := range list {
-			st, _, _ := md.entity(mKey{kind, e.ID}, nil)
-			md.rejected = md.rejected || st == mBad
+			st, _ := md.level(e.Level)
+			bad := st == mBad
+			if e.Ceiling != nil {
+				st, _, _, _ = md.block(e.Ceiling, nil)
+				bad = bad || st == mBad
+			}
+			repeated := 0
+			for _, other := range list {
+				if other.ID == e.ID {
+					repeated++
+				}
+			}
+			md.rejected = md.rejected || bad || repeated > 1 && kind != g.RefUnit
 		}
 	}
 	return md

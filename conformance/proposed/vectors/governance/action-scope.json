@@ -475,6 +475,70 @@
       "attempt": {"dimension": "tools", "token": "delete"},
       "expect": {"verdict": "denied", "code": "action_scope_no_match"},
       "why": "Only the used unit's allowlist is read. A playbook's own tools, paths and capabilities have no place in the input."
+    },
+    {
+      "name": "deny-match-beside-a-malformed-allow-entry",
+      "rule": "SPEC.md:2128, 2146; GA-5, GA-47",
+      "step": {"action_scope": {"paths": ["/public/**"], "deny": {"paths": ["secrets/**"]}}},
+      "attempt": {"dimension": "paths", "token": "secrets/key"},
+      "expect": {"verdict": "denied", "code": "action_scope_deny_match", "pattern": "secrets/**", "source": "skill", "matches": [{"source": "skill", "pattern": "secrets/**"}], "fault": "action_scope_path_not_canonical", "fault_pattern": "/public/**"},
+      "why": "The attempt is prohibited, and no grant may lift that. The malformed allow entry refuses the attempt too, but a refusal for that reason alone could be repaired, so the deny match is the reason and the malformed entry is named beside it."
+    },
+    {
+      "name": "deny-match-after-a-malformed-deny-entry",
+      "rule": "SPEC.md:2128, 2146; GA-5, GA-47",
+      "step": {"playbook_deny": {"paths": ["/legal/**", "secrets/**"]}, "action_scope": {"paths": ["**"]}},
+      "attempt": {"dimension": "paths", "token": "secrets/key"},
+      "expect": {"verdict": "denied", "code": "action_scope_deny_match", "pattern": "secrets/**", "source": "playbook", "matches": [{"source": "playbook", "pattern": "secrets/**"}], "fault": "action_scope_path_not_canonical", "fault_pattern": "/legal/**"},
+      "why": "An entry that can match nothing does not hide the prohibition declared after it."
+    },
+    {
+      "name": "inline-step-with-a-unit-scope-deny",
+      "rule": "SPEC.md:1984, 2057-2059, 2105-2110; GA-50 (open)",
+      "step": {"inline": true, "action_scope": {"tools": ["git", "shell"], "deny": {"tools": ["shell"]}}},
+      "attempt": {"dimension": "tools", "token": "shell"},
+      "expect": {"verdict": "denied", "code": "action_scope_deny_match", "pattern": "shell", "source": "skill", "matches": [{"source": "skill", "pattern": "shell"}]},
+      "why": "Open: the spec does not forbid `uses` beside `action`. The step has a unit's scope, so its deny list applies. Reading the step as inline alone would drop a prohibition."
+    },
+    {
+      "name": "inline-step-with-a-unit-scope-not-listed",
+      "rule": "SPEC.md:1984, 2057-2059; GA-50 (open)",
+      "step": {"inline": true, "action_scope": {"tools": ["git"]}},
+      "attempt": {"dimension": "tools", "token": "shell"},
+      "expect": {"verdict": "denied", "code": "action_scope_no_match"},
+      "why": "Open, as above. The unit's allowlist applies as well: a step is unbounded only when it has no scope at all."
+    },
+    {
+      "name": "tool-deny-and-another-case",
+      "rule": "SPEC.md:1812-1819; GA-6, GA-51 (open)",
+      "step": {"playbook_deny": {"tools": ["shell"]}, "inline": true},
+      "attempt": {"dimension": "tools", "token": "Shell"},
+      "expect": {"verdict": "unbounded", "code": "action_scope_unbounded"},
+      "why": "Open: a tool token has no form rule, and tokens are compared as exact strings. `Shell` is not `shell`, so the deny does not refuse it. GA-51 proposes a grammar under which the token is refused."
+    },
+    {
+      "name": "tool-deny-and-a-trailing-space",
+      "rule": "SPEC.md:1812-1819; GA-6, GA-51 (open)",
+      "step": {"playbook_deny": {"tools": ["shell"]}, "inline": true},
+      "attempt": {"dimension": "tools", "token": "shell "},
+      "expect": {"verdict": "unbounded", "code": "action_scope_unbounded"},
+      "why": "Open, as above, for a token with a trailing space."
+    },
+    {
+      "name": "tool-deny-and-a-nul-byte",
+      "rule": "SPEC.md:1812-1819; GA-6, GA-51 (open)",
+      "step": {"playbook_deny": {"tools": ["shell"]}, "inline": true},
+      "attempt": {"dimension": "tools", "token": "shell\u0000"},
+      "expect": {"verdict": "unbounded", "code": "action_scope_unbounded"},
+      "why": "Open, as above, for a token that a C interface cuts to `shell`."
+    },
+    {
+      "name": "deny-of-a-directory-content-and-the-directory",
+      "rule": "SPEC.md:1812-1819; GA-7, GA-52 (open)",
+      "step": {"action_scope": {"paths": ["**"], "deny": {"paths": ["secrets/**"]}}},
+      "attempt": {"dimension": "paths", "token": "secrets"},
+      "expect": {"verdict": "allowed", "code": "action_scope_allow_match", "pattern": "**"},
+      "why": "Open: read literally, `secrets/**` needs the slash, so it does not match the path `secrets`. An attempt on the directory itself, such as deleting it, passes the deny. An author who means both writes both entries."
     }
   ]
 }

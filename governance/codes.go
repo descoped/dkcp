@@ -39,7 +39,8 @@ const (
 	CodeReferenceUnknown Code = "grant_ceiling_reference_unknown"
 	// CodeReferenceAmbiguous: an id is declared more than once in its
 	// collection, so a reference to it names no one entity. It is reported
-	// whether or not a reference names it.
+	// whether or not a reference names it: an error for a task type or an
+	// agent, a warning for a unit, which SPEC.md:3678 does not reject.
 	CodeReferenceAmbiguous Code = "grant_ceiling_reference_ambiguous"
 	// CodeReferenceCycle: a reference chain revisits an entity.
 	CodeReferenceCycle Code = "grant_ceiling_reference_cycle"

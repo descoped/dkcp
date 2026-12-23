@@ -264,8 +264,8 @@ func (c Checked) Findings() []Finding { return slices.Clone(c.findings) }
 // the places in error.
 //
 // SPEC.md:3702-3704 makes a reference cycle, a missing mandatory source and a
-// repeated id reasons to reject the manifest, and a rejected manifest gives
-// no authority. The package treats every error in the declarations alike: a
+// repeated id of a task type or an agent reasons to reject the manifest, and a
+// rejected manifest gives no authority. The package treats every error in the declarations alike: a
 // ceiling that cannot be read is a ceiling somebody set.
 func (c Checked) Rejected() []Diagnostic { return slices.Clone(c.rejected) }
 
@@ -438,8 +438,15 @@ func check(d Declarations, ops *int) Checked {
 			at := Subject{Kind: list.kind, ID: ent.ID}
 			if e.index[entityKey(at)] != ent {
 				// SPEC.md:1431, 1434, 1681: an id is unique in its
-				// collection. Reported whether or not a source cites it.
-				add(Finding{Diagnostic: Diagnostic{Code: CodeReferenceAmbiguous, Severity: SeverityError, Subject: ent.ID}, Entity: at})
+				// collection. Reported whether or not a source cites it. It
+				// rejects the manifest for a task type and an agent
+				// (SPEC.md:3704) and is a warning for a unit (SPEC.md:3678);
+				// what names a repeated id is refused for all three.
+				sev := SeverityError
+				if list.kind == RefUnit {
+					sev = SeverityWarning
+				}
+				add(Finding{Diagnostic: Diagnostic{Code: CodeReferenceAmbiguous, Severity: sev, Subject: ent.ID}, Entity: at})
 			}
 			// Resolving the entity first puts every entity its block
 			// reaches in its final state, so a cycle is reported on each
