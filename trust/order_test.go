@@ -30,14 +30,16 @@ type summary struct {
 	Determining       string
 	Status            SignatureStatus
 	RequireUnitHashes bool
-	Pinned            string
+	Pinned            bool
+	QuantumSafePinned bool
+	PinnedBy          string
 	Warnings          string
 }
 
 func summarise(d Decision) summary {
 	s := summary{Tier: d.Tier, Reasons: fmt.Sprint(d.Reasons), Status: d.SignatureStatus,
-		RequireUnitHashes: d.RequireUnitHashes,
-		Pinned:            fmt.Sprint(d.Pinned, d.PinnedBy, d.QuantumSafePinned, d.QuantumSafePinnedBy)}
+		RequireUnitHashes: d.RequireUnitHashes, Pinned: d.Pinned, QuantumSafePinned: d.QuantumSafePinned,
+		PinnedBy: d.PinnedBy + "|" + d.QuantumSafePinnedBy}
 	if d.Determining != nil {
 		s.Determining = d.Determining.KeyID + "|" + d.Determining.Algorithm + "|" + d.Determining.PublicKey
 	}
@@ -93,7 +95,8 @@ func permutations(n int, visit func([]int)) {
 //   - every order of the signatures gives the same tier, reasons, determining key, status and warnings;
 //   - the tier is the highest tier that one of the signatures gives by itself, with that signature's reasons;
 //   - removing a signature never raises the tier, so adding one never lowers it;
-//   - an entry that was not checked, copying an allowlisted key, changes nothing but a warning.
+//   - an entry that was not checked, copying an allowlisted key, changes nothing but a warning;
+//   - the order of the entries of the allowlist changes nothing but the name of the pinning entry.
 //
 // The signature check is replaced by its result, so that any order can be given, also one that a real envelope
 // cannot have because its top level must be EdDSA.
@@ -200,6 +203,18 @@ func TestDecideDoesNotDependOnSignatureOrder(t *testing.T) {
 			}
 		})
 
+		// The order of the allowlist decides nothing either. It names the pinning entry, and no more.
+		reversed := make([]Key, len(entries))
+		for i, e := range entries {
+			reversed[len(entries)-1-i] = e
+		}
+		other := in
+		other.Allowlist = allow(t, in.Allowlist.Policy(), reversed...)
+		got := summarise(decide(other, func([]byte, []byte) signature.Result { return resultOf(verified, unchecked) }))
+		if got.PinnedBy = want.PinnedBy; got != want {
+			t.Errorf("%s\n  the allowlist in reverse order gives %+v\n  want %+v", describe(), got, want)
+		}
+
 		// An entry that was not checked changes nothing but its warning.
 		if len(unchecked) > 0 {
 			bare := run(verified, nil)
@@ -291,6 +306,41 @@ func TestPreferredIsAStrictOrder(t *testing.T) {
 					t.Fatalf("the order is not transitive for %d, %d and %d", i, j, k)
 				}
 			}
+		}
+	}
+}
+
+// TestDecideDoesNotDependOnListOrders: the lists a decision reads besides the signatures are sets. The domains
+// of a scope, the entries of serving.manifest and the revoked keys give the same decision in any order.
+func TestDecideDoesNotDependOnListOrders(t *testing.T) {
+	const url = "https://docs.acme.example/knowledge.yaml"
+	k := newKey(t, signature.EdDSA, "k")
+	old := newKey(t, signature.EdDSA, "old")
+	lists := [][3][]string{
+		{{"github.com/Acme", "github.com/Other", "gitlab.com/Acme"}, {url, "https://mirror.example/k.yaml", "https://a.example/k.yaml"}, {"old", "older", "oldest"}},
+		{{"gitlab.com/Acme", "github.com/Other", "github.com/Acme"}, {"https://a.example/k.yaml", "https://mirror.example/k.yaml", url}, {"oldest", "older", "old"}},
+		{{"github.com/Other", "github.com/Acme", "gitlab.com/Acme"}, {"https://mirror.example/k.yaml", url, "https://a.example/k.yaml"}, {"older", "old", "oldest"}},
+	}
+	var first summary
+	for i, l := range lists {
+		text := plain + "serving:\n  manifest: [\"" + strings.Join(l[1], "\", \"") + "\"]\n"
+		var revoked []RevokedKey
+		for _, id := range l[2] {
+			revoked = append(revoked, RevokedKey{KeyID: id})
+		}
+		d := Decide(Input{
+			Manifest: []byte(text), Envelope: EnvelopeBytes(sign(t, []byte(text), k, old)), Model: parseManifest(t, text),
+			Allowlist: allow(t, Policy{}, k.entry(l[0]...), old.entry()), Origin: asserted(acme),
+			RetrievedFrom: url, Options: Options{RevokedKeys: revoked},
+		})
+		wantDecision(t, d, TierTrusted)
+		if !d.Pinned || !d.HasWarning(WarningRevokedKeySignature) {
+			t.Errorf("order %d: pinned %v, warnings %v", i, d.Pinned, d.Warnings)
+		}
+		if got := summarise(d); i == 0 {
+			first = got
+		} else if got != first {
+			t.Errorf("order %d gives %+v, want %+v", i, got, first)
 		}
 	}
 }

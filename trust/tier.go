@@ -422,9 +422,25 @@ type Input struct {
 // byte order. Two candidates still equal after that are the same key under the same id, and the earlier one is
 // named.
 //
-// One thing about an envelope is not order-free, and it is the signature package's rule, not a choice made here:
-// a signature that fails its check makes the whole envelope failed, wherever it stands (SPEC.md §16.2a). The
-// statements above are about signatures that verify.
+// A signature that fails its check makes the whole envelope failed, wherever it stands (SPEC.md §16.2a); that
+// is the signature package's rule. The statements above are about signatures that verify.
+//
+// # What follows an order, and why
+//
+// Nothing that follows an order changes a tier. Each of these names something to a person:
+//
+//   - Candidates is in envelope order, because it mirrors the file; Position says where each entry stands.
+//   - Warnings about single signatures (not checked, revoked) are in envelope order.
+//   - For an envelope that fails, the reason is that of the first failing signature in envelope order, as
+//     signature.Result gives it, and for a malformed envelope the first parsing rule it breaks. The tier is
+//     failed in every order, and each candidate's own result is in Candidates.
+//   - PinnedBy and QuantumSafePinnedBy name the first pinning entry in the order of the allowlist, and a
+//     refused allowlist is reported by the first error in that file. The allowlist is the consumer's own file.
+//   - Reasons are in the order of the rules above, not in the order of anything in the input.
+//
+// Order-free besides the signatures: the entries of the allowlist, the domains of a scope, the entries of
+// serving.manifest and of Options.RevokedKeys. Decide does not read the units of the manifest; see
+// [Decision.ForUnit] for those.
 func Decide(in Input) Decision {
 	return decide(in, signature.Verify)
 }

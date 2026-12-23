@@ -200,7 +200,10 @@ func (a Allowlist) Diagnostics() []diag.Diagnostic {
 // Valid reports whether the allowlist can be used. It is false when a diagnostic of error severity was given.
 func (a Allowlist) Valid() bool { return a.invalid == "" }
 
-// InvalidCode returns the code of the first error that refuses the allowlist, or "" for a valid one.
+// InvalidCode returns the code of the first error that refuses the allowlist, or "" for a valid one. The first is
+// the first in the file, as an editor shows it: the order of the consumer's own file, and every error refuses
+// the allowlist whichever is named. For an allowlist built in code, which has no positions, it is the smallest
+// code.
 func (a Allowlist) InvalidCode() diag.Code { return a.invalid }
 
 // HasScopes reports whether any entry has a scope with a domain, so that some origin is pinned.
@@ -215,6 +218,9 @@ func (a Allowlist) HasScopes() bool {
 
 // pins returns the first entry whose scope covers the origin, and the first such entry whose algorithm is
 // quantum-safe. Every entry with a scope pins, also one that matches nothing (RFC-0033 §8).
+//
+// Whether an origin is pinned does not depend on the order of the entries. Which entry is returned does: the
+// first in the allowlist. It is used to name the pin to a person and for nothing else.
 func (a Allowlist) pins(origin string) (ordinary, quantumSafe *Key) {
 	for i := range a.keys {
 		k := &a.keys[i]
