@@ -471,19 +471,74 @@ var envelopeVectorReasons = map[string]Reason{
 	"malformed-additional-signatures-empty-key-id":        ReasonEnvelopeKeyIDEmpty,
 }
 
+// envelopeVector is one case of an envelope vector file: the bytes of a .sig file and the parse-time result.
+type envelopeVector struct {
+	Name          string  `json:"name"`
+	Expect        string  `json:"expect"`
+	Rule          *string `json:"rule"`
+	Note          string  `json:"note"`
+	SigFileBase64 string  `json:"sig_file_base64"`
+}
+
+// bytes returns the file content of the vector.
+func (v envelopeVector) bytes(t testing.TB) []byte {
+	t.Helper()
+	raw, err := base64.StdEncoding.DecodeString(v.SigFileBase64)
+	if err != nil {
+		t.Fatalf("%s: sig_file_base64 does not decode: %v", v.Name, err)
+	}
+	return raw
+}
+
+// checkEnvelopeVector runs one envelope vector and reports whether the result is the expected one: well formed, or
+// malformed with wantReason, from ParseEnvelope and from Verify alike.
+func checkEnvelopeVector(t *testing.T, v envelopeVector, wantReason Reason) bool {
+	t.Helper()
+	raw := v.bytes(t)
+	_, err := ParseEnvelope(raw)
+	var reason Reason
+	var perr *Error
+	if errors.As(err, &perr) {
+		reason = perr.Reason
+	} else if err != nil {
+		t.Errorf("%s: the error is not an *Error: %v", v.Name, err)
+		return false
+	}
+	wellFormed := err == nil
+	switch v.Expect {
+	case "valid":
+		if !wellFormed {
+			t.Errorf("%s: expected valid, got %v", v.Name, err)
+			return false
+		}
+	case "malformed":
+		if wellFormed {
+			t.Errorf("%s: expected malformed, the envelope parsed", v.Name)
+			return false
+		}
+		// "malformed" means the tier is failed without raising: Verify must say so too.
+		if result := Verify([]byte("any manifest"), raw); result.Verified || result.Reason != reason {
+			t.Errorf("%s: Verify = %+v", v.Name, result)
+			return false
+		}
+	default:
+		t.Errorf("%s: unknown expectation %q", v.Name, v.Expect)
+		return false
+	}
+	if reason != wantReason {
+		t.Errorf("%s: reason %q, want %q", v.Name, reason, wantReason)
+		return false
+	}
+	return true
+}
+
 // TestConformanceEnvelopeVectors runs every upstream strict-parsing vector: 25 of 25.
 func TestConformanceEnvelopeVectors(t *testing.T) {
 	var file struct {
-		SchemaNote string `json:"$schema_note"`
-		Generated  string `json:"generated"`
-		RFC        string `json:"rfc"`
-		Vectors    []struct {
-			Name          string  `json:"name"`
-			Expect        string  `json:"expect"`
-			Rule          *string `json:"rule"`
-			Note          string  `json:"note"`
-			SigFileBase64 string  `json:"sig_file_base64"`
-		} `json:"vectors"`
+		SchemaNote string           `json:"$schema_note"`
+		Generated  string           `json:"generated"`
+		RFC        string           `json:"rfc"`
+		Vectors    []envelopeVector `json:"vectors"`
 	}
 	readJSON(t, upstream+"/vectors/envelope/strict-parsing.json", &file)
 	const total = 25
@@ -496,47 +551,12 @@ func TestConformanceEnvelopeVectors(t *testing.T) {
 			t.Errorf("%s: the vector is not in envelopeVectorReasons", v.Name)
 			continue
 		}
-		raw, err := base64.StdEncoding.DecodeString(v.SigFileBase64)
-		if err != nil {
-			t.Errorf("%s: sig_file_base64 does not decode: %v", v.Name, err)
-			continue
-		}
-		_, err = ParseEnvelope(raw)
-		var reason Reason
-		var perr *Error
-		if errors.As(err, &perr) {
-			reason = perr.Reason
-		} else if err != nil {
-			t.Errorf("%s: the error is not an *Error: %v", v.Name, err)
-			continue
-		}
-		wellFormed := err == nil
-		switch v.Expect {
-		case "valid":
+		if v.Expect == "valid" {
 			valid++
-			if !wellFormed {
-				t.Errorf("%s: expected valid, got %v", v.Name, err)
-				continue
-			}
-		case "malformed":
-			if wellFormed {
-				t.Errorf("%s: expected malformed, the envelope parsed", v.Name)
-				continue
-			}
-			// "malformed" means the tier is failed without raising: Verify must say so too.
-			if result := Verify([]byte("any manifest"), raw); result.Verified || result.Reason != reason {
-				t.Errorf("%s: Verify = %+v", v.Name, result)
-				continue
-			}
-		default:
-			t.Errorf("%s: unknown expectation %q", v.Name, v.Expect)
-			continue
 		}
-		if reason != wantReason {
-			t.Errorf("%s: reason %q, want %q", v.Name, reason, wantReason)
-			continue
+		if checkEnvelopeVector(t, v, wantReason) {
+			passed++
 		}
-		passed++
 	}
 	for name := range envelopeVectorReasons {
 		if !seen[name] {

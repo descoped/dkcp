@@ -37,8 +37,36 @@ func envelopeFor(entry Entry) []byte {
 		`","signature":"` + entry.Signature + `"}`)
 }
 
-// TestConformanceEdDSAVectors runs the upstream Ed25519 vectors: 5 of 5. Each goes through the construction, as the
-// vector file defines, and through Verify with an envelope around it, which must agree.
+// checkEdDSAVector runs one Ed25519 vector and reports whether the result is the expected one. The vector goes
+// through the construction, as the vector files define, and through Verify with an envelope around it, which must
+// agree.
+func checkEdDSAVector(t *testing.T, v signatureVector) bool {
+	t.Helper()
+	row, registered := Lookup(v.Algorithm)
+	if !registered || row.Construction != v.Construction || v.Algorithm != EdDSA {
+		t.Errorf("%s: algorithm %q with construction %q is not the EdDSA row", v.Name, v.Algorithm, v.Construction)
+		return false
+	}
+	message := decodeBase64(t, v.Name, v.MessageB64)
+	want := v.Expect == "valid"
+	if v.Expect != "valid" && v.Expect != "invalid" {
+		t.Errorf("%s: unknown expectation %q", v.Name, v.Expect)
+		return false
+	}
+	got, known := runConstruction(row, decodeBase64(t, v.Name, v.PublicKey), message, decodeBase64(t, v.Name, v.Signature))
+	if !known || got != want {
+		t.Errorf("%s: the construction returned %v, want %v", v.Name, got, want)
+		return false
+	}
+	result := Verify(message, envelopeFor(Entry{KeyID: "k", Algorithm: v.Algorithm, PublicKey: v.PublicKey, Signature: v.Signature}))
+	if result.Verified != want || len(result.Candidates) != 1 {
+		t.Errorf("%s: Verify = %+v, want verified %v", v.Name, result, want)
+		return false
+	}
+	return true
+}
+
+// TestConformanceEdDSAVectors runs the upstream Ed25519 vectors: 5 of 5.
 func TestConformanceEdDSAVectors(t *testing.T) {
 	var file struct {
 		SchemaNote string            `json:"$schema_note"`
@@ -50,28 +78,9 @@ func TestConformanceEdDSAVectors(t *testing.T) {
 	const total = 5
 	passed := 0
 	for _, v := range file.Vectors {
-		row, registered := Lookup(v.Algorithm)
-		if !registered || row.Construction != v.Construction || v.Algorithm != EdDSA {
-			t.Errorf("%s: algorithm %q with construction %q is not the EdDSA row", v.Name, v.Algorithm, v.Construction)
-			continue
+		if checkEdDSAVector(t, v) {
+			passed++
 		}
-		message := decodeBase64(t, v.Name, v.MessageB64)
-		want := v.Expect == "valid"
-		if v.Expect != "valid" && v.Expect != "invalid" {
-			t.Errorf("%s: unknown expectation %q", v.Name, v.Expect)
-			continue
-		}
-		got, known := runConstruction(row, decodeBase64(t, v.Name, v.PublicKey), message, decodeBase64(t, v.Name, v.Signature))
-		if !known || got != want {
-			t.Errorf("%s: the construction returned %v, want %v", v.Name, got, want)
-			continue
-		}
-		result := Verify(message, envelopeFor(Entry{KeyID: "k", Algorithm: v.Algorithm, PublicKey: v.PublicKey, Signature: v.Signature}))
-		if result.Verified != want || len(result.Candidates) != 1 {
-			t.Errorf("%s: Verify = %+v, want verified %v", v.Name, result, want)
-			continue
-		}
-		passed++
 	}
 	t.Logf("EdDSA vectors: %d of %d passed", passed, len(file.Vectors))
 	if len(file.Vectors) != total || passed != total {
