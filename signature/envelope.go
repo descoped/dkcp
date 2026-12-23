@@ -10,6 +10,10 @@ import (
 	"unicode/utf8"
 )
 
+// EnvelopeSuffix is appended to the file name of a manifest, or to its URL, to name its signature envelope:
+// knowledge.yaml has the envelope knowledge.yaml.sig.
+const EnvelopeSuffix = ".sig"
+
 const (
 	// MaxEnvelopeSize is the largest envelope file a verifier accepts, in bytes (strict parsing rule 1).
 	MaxEnvelopeSize = 65536
@@ -43,7 +47,7 @@ type Entry struct {
 type Envelope struct {
 	Entry
 	// Additional holds the elements of additional_signatures, in order. It is empty when the member is absent or is
-	// an empty array: the two mean the same.
+	// an empty array: the two mean the same, under any top-level algorithm.
 	Additional []Entry
 }
 
@@ -105,8 +109,17 @@ func parseEnvelope(data []byte) (Envelope, *Error) {
 	if !present {
 		return env, nil
 	}
-	// The condition is that the member is present. An empty array under another top-level algorithm is refused
-	// too: "the same as an absent member" describes a well-formed envelope, not an exception to the shape rules.
+	// An empty array is the same as an absent member (RFC-0032 §6.2), so it is taken out before the shape rules,
+	// the rule about the top-level algorithm included.
+	var elements []jsontext.Value
+	if additional.Kind() == '[' {
+		if elements, perr = readArray(additional, memberAdditional); perr != nil {
+			return Envelope{}, perr
+		}
+		if len(elements) == 0 {
+			return env, nil
+		}
+	}
 	if entry.Algorithm != EdDSA {
 		return Envelope{}, malformed(ReasonEnvelopeAdditionalTopLevel, 7, memberAdditional,
 			"additional_signatures is allowed only under a top-level EdDSA signature")
@@ -114,13 +127,9 @@ func parseEnvelope(data []byte) (Envelope, *Error) {
 	if additional.Kind() != '[' {
 		return Envelope{}, malformed(ReasonEnvelopeAdditionalNotArray, 7, memberAdditional, "the value is not an array")
 	}
-	elements, perr := readArray(additional, memberAdditional, 7)
-	if perr != nil {
-		return Envelope{}, perr
-	}
 	if len(elements) > MaxAdditionalSignatures {
 		return Envelope{}, malformed(ReasonEnvelopeAdditionalTooMany, 7, memberAdditional,
-			fmt.Sprintf("%d elements, the limit is %d", len(elements), MaxAdditionalSignatures))
+			fmt.Sprintf("more than %d elements", MaxAdditionalSignatures))
 	}
 	for i, element := range elements {
 		path := fmt.Sprintf("%s[%d]", memberAdditional, i)
@@ -218,23 +227,19 @@ func readObject(value jsontext.Value, path string, rule int) (object, *Error) {
 	return obj, nil
 }
 
-// readArray returns the raw elements of an array.
-func readArray(value jsontext.Value, path string, rule int) ([]jsontext.Value, *Error) {
+// readArray returns the raw elements of an array, and at most one more than the limit of additional_signatures:
+// that is enough to refuse the array, and a long array is not copied.
+func readArray(value jsontext.Value, path string) ([]jsontext.Value, *Error) {
 	broken := malformed(ReasonEnvelopeNotJSON, 3, path, "the file is not valid JSON")
 	dec := newDecoder(value)
 	if tok, err := dec.ReadToken(); err != nil || tok.Kind() != '[' {
 		return nil, broken
 	}
 	var elements []jsontext.Value
-	for dec.PeekKind() != ']' {
+	for dec.PeekKind() != ']' && len(elements) <= MaxAdditionalSignatures {
 		element, err := dec.ReadValue()
 		if err != nil {
 			return nil, broken
-		}
-		// One more than the limit is enough to refuse the array; an attacker's long array is not copied.
-		if len(elements) > MaxAdditionalSignatures {
-			return nil, malformed(ReasonEnvelopeAdditionalTooMany, rule, path,
-				fmt.Sprintf("more than %d elements", MaxAdditionalSignatures))
 		}
 		elements = append(elements, bytes.Clone(element))
 	}

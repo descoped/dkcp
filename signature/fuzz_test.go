@@ -146,7 +146,8 @@ func FuzzParseEnvelope(f *testing.F) {
 			if err := json.Unmarshal(rawAdditional, &elements); err != nil {
 				t.Fatalf("additional_signatures is not an array of objects: %v", err)
 			}
-			if env.Algorithm != EdDSA || len(elements) > MaxAdditionalSignatures || len(elements) != len(env.Additional) {
+			if (len(elements) > 0 && env.Algorithm != EdDSA) || len(elements) > MaxAdditionalSignatures ||
+				len(elements) != len(env.Additional) {
 				t.Fatalf("additional_signatures breaks a shape rule: top-level %q, %d elements, %d parsed",
 					env.Algorithm, len(elements), len(env.Additional))
 			}
@@ -209,7 +210,8 @@ func FuzzDecodeString(f *testing.F) {
 	}
 	f.Fuzz(func(t *testing.T, raw []byte) {
 		got := decodeString(raw) // must not panic on anything
-		if len(raw) == 0 || raw[0] != '"' || !utf8.Valid(raw) || !json.Valid(raw) {
+		// The decoder's input is one string literal, as the JSON reader hands it over: nothing around the quotes.
+		if len(raw) < 2 || raw[0] != '"' || raw[len(raw)-1] != '"' || !utf8.Valid(raw) || !json.Valid(raw) {
 			return
 		}
 		var want string

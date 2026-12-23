@@ -31,8 +31,8 @@ const (
 	ReasonEnvelopeKeyIDEmpty Reason = "envelope_key_id_empty"
 	// ReasonEnvelopeBase64NotCanonical: public_key or signature is not canonical base64 (rules 6 and 7).
 	ReasonEnvelopeBase64NotCanonical Reason = "envelope_base64_not_canonical"
-	// ReasonEnvelopeAdditionalTopLevel: additional_signatures is present and the top-level algorithm is not EdDSA
-	// (rule 7).
+	// ReasonEnvelopeAdditionalTopLevel: additional_signatures is present, is not an empty array, and the top-level
+	// algorithm is not EdDSA (rule 7).
 	ReasonEnvelopeAdditionalTopLevel Reason = "envelope_additional_top_level_not_eddsa"
 	// ReasonEnvelopeAdditionalNotArray: additional_signatures is not an array (rule 7).
 	ReasonEnvelopeAdditionalNotArray Reason = "envelope_additional_not_array"

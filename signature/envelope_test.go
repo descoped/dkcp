@@ -277,10 +277,16 @@ func TestStrictRule7AdditionalSignatures(t *testing.T) {
 			`,"additional_signatures":` + repeat(1) + "}", ReasonEnvelopeAdditionalTopLevel},
 		{"top-level algorithm is the hybrid", hybridTop + `,"additional_signatures":` + repeat(1) + "}",
 			ReasonEnvelopeAdditionalTopLevel},
-		{"top-level algorithm is the hybrid, empty array", hybridTop + `,"additional_signatures":[]}`,
+		// An empty array is the same as an absent member, also where a non-empty one is not allowed.
+		{"top-level algorithm is the hybrid, empty array", hybridTop + `,"additional_signatures":[]}`, ""},
+		{"top-level algorithm is not registered, empty array", "{" + members("k1", "eddsa", goodKey, goodSig) +
+			`,"additional_signatures":[ ]}`, ""},
+		{"top-level algorithm is the hybrid, value is not an array", hybridTop + `,"additional_signatures":null}`,
 			ReasonEnvelopeAdditionalTopLevel},
-		{"top-level algorithm is eddsa", "{" + members("k1", "eddsa", goodKey, goodSig) +
-			`,"additional_signatures":[]}`, ReasonEnvelopeAdditionalTopLevel},
+		{"top-level algorithm is the hybrid, empty object", hybridTop + `,"additional_signatures":{}}`,
+			ReasonEnvelopeAdditionalTopLevel},
+		{"top-level algorithm is the hybrid, six elements", hybridTop + `,"additional_signatures":` + repeat(6) + "}",
+			ReasonEnvelopeAdditionalTopLevel},
 
 		{"value is a string", withAdditional(`"oops"`), ReasonEnvelopeAdditionalNotArray},
 		{"value is null", withAdditional("null"), ReasonEnvelopeAdditionalNotArray},
@@ -288,6 +294,9 @@ func TestStrictRule7AdditionalSignatures(t *testing.T) {
 		{"value is a number", withAdditional("4"), ReasonEnvelopeAdditionalNotArray},
 
 		{"five elements", withAdditional(repeat(5)), ReasonEnvelopeAdditionalTooMany},
+		{"six elements", withAdditional(repeat(6)), ReasonEnvelopeAdditionalTooMany},
+		{"five elements, the fifth malformed", withAdditional("[" + strings.Repeat(secondElement+",", 4) + "7]"),
+			ReasonEnvelopeAdditionalTooMany},
 		{"a thousand elements", withAdditional("[" + strings.Repeat("0,", 999) + "0]"), ReasonEnvelopeAdditionalTooMany},
 
 		{"element is a string", withAdditional(`["x"]`), ReasonEnvelopeAdditionalNotObject},
@@ -373,15 +382,25 @@ func TestParsedValuesAreExact(t *testing.T) {
 	}
 }
 
-// TestEmptyAdditionalEqualsAbsent: an empty array is the same as an absent member.
+// TestEmptyAdditionalEqualsAbsent: an empty array is the same as an absent member, under any top-level algorithm
+// (RFC-0032 §6.2, last sentence).
 func TestEmptyAdditionalEqualsAbsent(t *testing.T) {
-	absent, err1 := ParseEnvelope([]byte(goodEnvelope))
-	empty, err2 := ParseEnvelope([]byte("{" + goodMembers + `,"additional_signatures":[]}`))
-	if err1 != nil || err2 != nil {
-		t.Fatal(err1, err2)
-	}
-	if absent.Entry != empty.Entry || len(absent.Additional) != 0 || len(empty.Additional) != 0 {
-		t.Fatalf("absent %+v, empty %+v", absent, empty)
+	for _, algorithm := range []string{EdDSA, MLDSA65Ed25519, "FOOBAR"} {
+		m := members("k1", algorithm, goodKey, goodSig)
+		absent, err1 := ParseEnvelope([]byte("{" + m + "}"))
+		empty, err2 := ParseEnvelope([]byte("{" + m + `,"additional_signatures":[]}`))
+		if err1 != nil || err2 != nil {
+			t.Fatal(algorithm, err1, err2)
+		}
+		if absent.Entry != empty.Entry || len(absent.Additional) != 0 || len(empty.Additional) != 0 {
+			t.Fatalf("%s: absent %+v, empty %+v", algorithm, absent, empty)
+		}
+		message := []byte("manifest")
+		withAbsent, withEmpty := VerifyEnvelope(message, absent), VerifyEnvelope(message, empty)
+		if withAbsent.Reason != withEmpty.Reason || len(withAbsent.Candidates) != 1 || len(withEmpty.Candidates) != 1 ||
+			withAbsent.Candidates[0] != withEmpty.Candidates[0] {
+			t.Fatalf("%s: the results differ: %+v and %+v", algorithm, withAbsent, withEmpty)
+		}
 	}
 }
 
