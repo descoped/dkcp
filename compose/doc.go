@@ -44,10 +44,17 @@
 // error, and the other such blocks are named in a warning.
 //
 // A prefix is put on every unit id of the included manifest and on every
-// reference to a unit id in it, so a reference never binds to a unit of
-// another manifest. A unit path is rewritten to be relative to the composing
-// manifest; Provenance keeps the path as written and the manifest it is
-// relative to.
+// reference to a unit id in it, also on a reference that names no unit. A
+// prefix belongs to one manifest: a second manifest under the same prefix
+// is an error, and so is a declared unit id with a colon, unless the unit
+// replaces a unit that an include of the same manifest supplies. So a
+// reference that names no unit under its prefix is never captured by a unit
+// of another manifest. An include without a prefix has no such protection:
+// its ids and references join those of the manifest that includes it.
+//
+// An alias takes no prefix, because it may hold no colon. Two manifests that
+// use one alias are reported; a lookup finds a unit with that id, else the
+// unit that comes first in the composed manifest.
 //
 // The computed hints at the root of the composing manifest (unit_count,
 // total_token_estimate, has_summaries, has_chunks) are carried only when
@@ -64,6 +71,26 @@
 // a pointer and none of its units is in the composed manifest. The
 // composition goes on only when a unit that was left out could not have
 // replaced a unit that is in the result.
+//
+// # Paths
+//
+// A unit path is rewritten to be relative to the composing manifest;
+// Provenance keeps the path as written and the manifest it is relative to.
+// When the include lies outside the directory of the composing manifest,
+// the rewritten path begins with "../"; when it is remote, the path is an
+// absolute URL. Neither is a path a manifest may be written with (SPEC
+// §4.3), and that is intended: a consumer that knows nothing of composition
+// and reads under the directory of the composing manifest is refused the
+// file, and does not open another one in its place.
+//
+// Package validate accepts such a path when it is given the manifest alone,
+// because the path rule is applied when a file is parsed. With a directory
+// (validate.Options.Root) it reports path_escapes_root or path_has_scheme,
+// an error, for each such unit; a composed manifest that is written to a
+// file and parsed again is refused with the same codes. So validate the
+// files of a composition each against its own directory, and open the
+// content of a composed unit through Result.Location, which names the file
+// from the root of the loader.
 //
 // # Trust
 //
