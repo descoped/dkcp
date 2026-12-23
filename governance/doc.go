@@ -27,21 +27,40 @@
 // the caller folds the path and every paths entry by that file system's rule
 // before the call, or refuses the attempt.
 //
-// Every input is bounded by the Max constants. Input over a limit is refused
-// with a code, never truncated.
+// Every list that decides is bounded by the Max constants, and so is every
+// text that is matched as a pattern or measured: a path, a tool, an
+// action_scope entry, a step id, a timeout. A list or a text over its limit is
+// refused with a code or read as its most restrictive value, never truncated.
+// Other text, such as an entity id, a source id, a level or a vendor, is only
+// hashed and compared and has no limit of its own; the caller bounds it with
+// the size of the manifest it reads.
+//
+// [Check] reads a whole manifest once, with work linear in its size, and
+// every [Evaluate] after it costs the size of the request and of the root
+// grant_ceiling. The slowest decision about one attempt is a path of
+// MaxTokenLength bytes against three lists of MaxPatterns entries of
+// MaxPatternLength bytes, 384 entries that are all read to the end of the
+// path. It takes 8 ms on an Apple M5 (BenchmarkDecideAtTheLimits).
 package governance
 
 // Limits on input. A value over a limit is refused with a code.
 const (
 	// MaxScaleLevels is the largest authority_level_scale that is read.
 	MaxScaleLevels = 32
+	// MaxEntities is the largest number of units, task types and agents
+	// together in one Declarations.
+	MaxEntities = 100_000
 	// MaxSources is the largest number of sources in one grant_ceiling
-	// block, and the largest number of subjects and inline levels in one
-	// request.
+	// block, of distinct ids in all mandatory_sources lists of a manifest
+	// together, of subjects and inline levels in one request, of grants in
+	// one evaluation and of sources in one grant.
 	MaxSources = 256
 	// MaxRefDepth is the longest chain of unit_ref, task_type_ref and
-	// agent_ref references that is followed from one source.
+	// agent_ref references that is followed from one source. Naming an
+	// entity as the subject of a request is not a reference.
 	MaxRefDepth = 8
+	// MaxVendors is the largest number of entries in one allowed_vendors.
+	MaxVendors = 256
 	// MaxPatterns is the largest number of entries in one list of an
 	// action_scope.
 	MaxPatterns = 128

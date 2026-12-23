@@ -37,8 +37,9 @@ const (
 	// CodeReferenceUnknown: a reference names an entity that is not
 	// declared.
 	CodeReferenceUnknown Code = "grant_ceiling_reference_unknown"
-	// CodeReferenceAmbiguous: a reference names an id that is declared more
-	// than once.
+	// CodeReferenceAmbiguous: an id is declared more than once in its
+	// collection, so a reference to it names no one entity. It is reported
+	// whether or not a reference names it.
 	CodeReferenceAmbiguous Code = "grant_ceiling_reference_ambiguous"
 	// CodeReferenceCycle: a reference chain revisits an entity.
 	CodeReferenceCycle Code = "grant_ceiling_reference_cycle"
@@ -52,12 +53,20 @@ const (
 	// CodeMandatoryNonBinding: a mandatory source is present but resolves to
 	// no level.
 	CodeMandatoryNonBinding Code = "grant_ceiling_mandatory_source_non_binding"
-	// CodeNoBindingSource: a grant_ceiling is declared and no source
-	// resolves to a level.
+	// CodeNoBindingSource: a grant_ceiling is declared, none of its sources
+	// is in error, and none resolves to a level.
 	CodeNoBindingSource Code = "grant_ceiling_no_binding_source"
 	// CodeTooManySources: a block or a request has more than MaxSources
-	// sources.
+	// sources, or the mandatory_sources lists of the manifest name more than
+	// MaxSources distinct ids, which no block could hold.
 	CodeTooManySources Code = "grant_ceiling_too_many_sources"
+	// CodeTooManyEntities: the declarations have more than MaxEntities units,
+	// task types and agents together.
+	CodeTooManyEntities Code = "authority_entities_limit_exceeded"
+	// CodeNotChecked: the declarations were not made by Check, so no check
+	// of the manifest stands behind them. The zero Checked is such a value.
+	// No request on it has any authority.
+	CodeNotChecked Code = "authority_declarations_not_checked"
 	// CodeCeilingUndeclared: the manifest declares a scale and a task type
 	// declares neither authority_level nor grant_ceiling. The word is the
 	// spec's (SPEC.md:1484).
@@ -118,6 +127,9 @@ const (
 	CodeSpendCapUndeclared Code = "spend_cap_undeclared"
 	// CodeSpendCurrency: the currency is not the declared currency.
 	CodeSpendCurrency Code = "spend_currency_mismatch"
+	// CodeSpendLimit: allowed_vendors has more than MaxVendors entries. It is
+	// not read.
+	CodeSpendLimit Code = "spend_vendors_limit_exceeded"
 	// CodeSpendAmountInvalid: the amount or max_spend is negative, infinite
 	// or not a number.
 	CodeSpendAmountInvalid Code = "spend_amount_invalid"
@@ -131,6 +143,9 @@ const (
 	// CodeEligibleSkillNoScope: a skill declares load_eligible: true and no
 	// action_scope.
 	CodeEligibleSkillNoScope Code = "load_eligible_skill_without_action_scope"
+	// CodeUnitNotEligible: the unit does not carry the eligibility grant, so
+	// it is not enacted.
+	CodeUnitNotEligible Code = "unit_not_eligible"
 	// CodeEligibleInlineStep: an eligible playbook has an inline step.
 	CodeEligibleInlineStep Code = "load_eligible_playbook_inline_step"
 	// CodeStepTargetIneligible: a step of an eligible playbook uses a unit
@@ -159,8 +174,21 @@ const (
 	CodeRequestedLevelUnknown Code = "escalation_requested_level_unknown"
 	// CodeNotGrantable: the effective level is none because of an error; a
 	// grant cannot repair a manifest. Also a result that is not one
-	// Evaluate returns on the scale: its level and rank do not agree.
+	// Evaluate returned.
 	CodeNotGrantable Code = "escalation_not_grantable"
+	// CodeScaleMismatch: the result was evaluated on another scale than the
+	// one the requested level is ranked on.
+	CodeScaleMismatch Code = "escalation_scale_mismatch"
+	// CodeRequestNotAbove: a grant request asks for a level that does not
+	// exceed the current one, or the current level is not on the scale.
+	CodeRequestNotAbove Code = "escalation_requested_level_not_above_current"
+	// CodeTriggerUnknown: a trigger is not in the vocabulary.
+	CodeTriggerUnknown Code = "escalation_trigger_unknown"
+	// CodeGrantScopeUnknown: a grant_scope is not in the vocabulary.
+	CodeGrantScopeUnknown Code = "grant_scope_unknown"
+	// CodeGrantScopeNotSingleUse: a confidence_below_threshold grant is not
+	// single_use.
+	CodeGrantScopeNotSingleUse Code = "grant_scope_not_single_use"
 	// CodeBindingNotGrantable: a source that holds the minimum is not a
 	// grant_ceiling source, so no grant request can name it.
 	CodeBindingNotGrantable Code = "escalation_binding_source_not_grantable"
@@ -168,9 +196,11 @@ const (
 	// within_ceiling because nothing that applies declares a ceiling. It is
 	// not a refusal, and not a grant of the requested level either.
 	CodeNoCeilingDeclared Code = "escalation_no_ceiling_declared"
-	// CodeGrantUnknownSource: a grant names a source the grant_ceiling does
-	// not have.
+	// CodeGrantUnknownSource: a grant names a source the root grant_ceiling
+	// does not have, which is every source when there is no such block.
 	CodeGrantUnknownSource Code = "grant_unknown_source"
+	// CodeGrantNoSource: a grant names no source, so it raises nothing.
+	CodeGrantNoSource Code = "grant_without_source"
 	// CodeGrantUnknownLevel: a grant names a level that is not on the scale.
 	CodeGrantUnknownLevel Code = "grant_unknown_level"
 )

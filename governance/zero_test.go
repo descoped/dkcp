@@ -50,7 +50,7 @@ func TestZeroValuesNeverAllow(t *testing.T) {
 		if change != nil {
 			change(&p, &d)
 		}
-		return CheckPlaybook(p, d)
+		return CheckPlaybook(p, Check(d))
 	}
 	query := StepQuery{Step: "a", Attempts: []Attempt{tool}}
 	if e := plan(nil).Enactment(query); !e.Enactable() {
@@ -89,7 +89,7 @@ func TestZeroValuesNeverAllow(t *testing.T) {
 	undeclared := func(r Result) string {
 		c := CheckLevel(std, r, "commit")
 		switch {
-		case r.Status != StatusUnconstrained || r.Level != "" || r.Rank != RankNone || len(r.Binding) != 0:
+		case r.Status != StatusUnconstrained || r.Level != "" || r.Rank() != RankNone || len(r.Binding) != 0:
 			return "not the unconstrained result: " + string(r.Status) + " " + r.Level
 		case !c.NoCeiling() || c.Code != CodeNoCeilingDeclared || c.CurrentLevel != "":
 			return "a level check on it is not marked as having no ceiling"
@@ -180,12 +180,12 @@ func TestZeroValuesNeverAllow(t *testing.T) {
 		"SourceState": func() string { return not(SourceState("") == SourceResolved, "resolved") },
 		"Origin": func() string {
 			// A binding source with no origin is not one a grant can raise.
-			r := Result{Status: StatusLevel, Level: "observe", Rank: 0, Binding: []SourceRef{{}}}
+			r := Result{Status: StatusLevel, Level: "observe", scale: std, rank: 0, Binding: []SourceRef{{}}}
 			return not(CheckLevel(std, r, "commit").Outcome != LevelRefused, "a grantable source")
 		},
 		"RefKind": func() string {
 			d := Declarations{Scale: std, Units: []Entity{{ID: "", Level: Level("commit")}}}
-			return noAuthority(Evaluate(d, Request{Subjects: []Subject{{Kind: "", ID: ""}}}))
+			return noAuthority(Evaluate(Check(d), Request{Subjects: []Subject{{Kind: "", ID: ""}}}))
 		},
 		"Trigger": func() string {
 			_, known := ParseTrigger("")
@@ -275,33 +275,54 @@ func TestZeroValuesNeverAllow(t *testing.T) {
 		"OptLevel": func() string {
 			// An absent level is dropped: it is not a level, and the result
 			// is the marked "nothing declared".
-			r := Evaluate(Declarations{Scale: std}, Request{Levels: []InlineLevel{{Label: "x", Level: OptLevel{}}}})
+			r := Evaluate(Check(Declarations{Scale: std}), Request{Levels: []InlineLevel{{Label: "x", Level: OptLevel{}}}})
 			return first(not(r.Sources[0].State == SourceResolved, "a resolved level"), undeclared(r))
 		},
 
 		// ---- inputs: the zero value handed to what decides ----------------
-		"Declarations": func() string { return undeclared(Evaluate(Declarations{}, Request{})) },
-		"Request":      func() string { return undeclared(Evaluate(Declarations{Scale: std}, Request{})) },
+		"Declarations": func() string {
+			// Nothing is declared, a scale neither, so no level can be asked
+			// for: the level check refuses.
+			r := Evaluate(Check(Declarations{}), Request{})
+			c := CheckLevel(r.scale, r, "observe")
+			return not(r.Status != StatusUnconstrained || r.Rank() != RankNone || c.Outcome != LevelRefused, "a level")
+		},
+		"Checked": func() string {
+			// The declarations were not checked: no request has authority,
+			// one that names nothing included, and no step is enactable.
+			var c Checked
+			r := Evaluate(c, Request{})
+			if len(r.Diagnostics) != 1 || r.Diagnostics[0].Code != CodeNotChecked {
+				return "a result without the code of unchecked declarations"
+			}
+			p := Playbook{Unit: granted, Steps: []StepDecl{{ID: "a", Uses: String("s"), SuccessCondition: true}},
+				Targets: map[string]StepTarget{"s": {Unit: skill, Scope: open}}}
+			return first(noAuthority(r), noAuthority(EvaluateWithGrants(c, Request{Levels: []InlineLevel{{Level: Level("commit")}}}, nil)),
+				enacts(CheckPlaybook(p, c), query))
+		},
+		"Request": func() string { return undeclared(Evaluate(Check(Declarations{Scale: std}), Request{})) },
 		"InlineLevel": func() string {
-			return undeclared(Evaluate(Declarations{Scale: std}, Request{Levels: []InlineLevel{{}}}))
+			return undeclared(Evaluate(Check(Declarations{Scale: std}), Request{Levels: []InlineLevel{{}}}))
 		},
 		"Entity": func() string {
 			// An entity that declares nothing sets no ceiling.
 			d := Declarations{Scale: std, Units: []Entity{{}}}
-			return undeclared(Evaluate(d, Request{Subjects: []Subject{{Kind: RefUnit, ID: ""}}}))
+			return undeclared(Evaluate(Check(d), Request{Subjects: []Subject{{Kind: RefUnit, ID: ""}}}))
 		},
 		"Subject": func() string {
 			d := Declarations{Scale: std, Units: []Entity{{ID: "u", Level: Level("commit")}}}
-			return noAuthority(Evaluate(d, Request{Subjects: []Subject{{}}}))
+			return noAuthority(Evaluate(Check(d), Request{Subjects: []Subject{{}}}))
 		},
-		"Ceiling": func() string { return noAuthority(Evaluate(Declarations{Scale: std, Ceiling: &Ceiling{}}, Request{})) },
+		"Ceiling": func() string {
+			return noAuthority(Evaluate(Check(Declarations{Scale: std, Ceiling: &Ceiling{}}), Request{}))
+		},
 		"Source": func() string {
-			return noAuthority(Evaluate(Declarations{Scale: std, Ceiling: &Ceiling{Sources: []Source{{}}}}, Request{}))
+			return noAuthority(Evaluate(Check(Declarations{Scale: std, Ceiling: &Ceiling{Sources: []Source{{}}}}), Request{}))
 		},
 		"Grant": func() string {
 			// A grant that names nothing raises nothing.
 			d := Declarations{Scale: std, Ceiling: &Ceiling{Sources: []Source{{ID: "c", Level: Level("observe")}}}}
-			r := EvaluateWithGrants(d, Request{}, []Grant{{}})
+			r := EvaluateWithGrants(Check(d), Request{}, []Grant{{}})
 			return not(r.Status != StatusLevel || r.Level != "observe", "a raised level: "+r.Level)
 		},
 		"Unit": func() string {
@@ -323,7 +344,7 @@ func TestZeroValuesNeverAllow(t *testing.T) {
 			return not(!AdjudicatePurchase(s, Purchase{}).Held(), "a purchase that is not held")
 		},
 		"Playbook": func() string {
-			return first(enacts(CheckPlaybook(Playbook{}, Declarations{}), query), enacts(CheckPlaybook(Playbook{}, Declarations{}), StepQuery{}))
+			return first(enacts(CheckPlaybook(Playbook{}, Check(Declarations{})), query), enacts(CheckPlaybook(Playbook{}, Check(Declarations{})), StepQuery{}))
 		},
 		"StepDecl": func() string {
 			return first(

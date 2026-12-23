@@ -5,10 +5,10 @@ package governance_test
 // package's documented decisions where the spec is silent, and compared
 // with the package on generated input.
 //
-// The tests in this file pass where the package agrees with the model. The
-// places where the package does not do what it documents are the failing
-// tests in review_test.go; the model can be switched to the behaviour as
-// built (asBuilt) so that these tests keep checking everything else.
+// The model has no exception: a generated input on which the package and the
+// model differ fails the test. When it was written the package differed in two
+// places, the findings R1 and R5 of docs/findings-inbox/governance-review.md;
+// the tests of the findings are in review_test.go.
 //
 // The model shares no code with the package. It uses the package's plain
 // input structs and its exported limits, nothing more.
@@ -74,6 +74,8 @@ func (m manifest) declarations() g.Declarations {
 	}
 }
 
+func (m manifest) checked() g.Checked { return g.Check(m.declarations()) }
+
 var (
 	genScales = [][]string{
 		fixedScale, fixedScale, fixedScale, fixedScale, fixedScale, fixedScale, fixedScale, fixedScale,
@@ -90,51 +92,100 @@ var (
 		g.RefUnit, g.RefTaskType, g.RefAgent, g.RefUnit, g.RefTaskType, g.RefAgent, "bogus"}
 )
 
-// genLevel is a level of the fixed scale most of the time, and now and then
-// a value that is not on it.
-func genLevel(c *chooser) string {
-	if c.n(32) == 31 {
+// gen builds one manifest and one request. An error anywhere in a manifest
+// decides every request on it, so three manifests of four are built to have
+// none most of the time (careful), and the fourth takes any value anywhere.
+type gen struct {
+	*chooser
+	careful   bool
+	bare      bool     // a careful manifest that declares no ceiling at all
+	levels    []string // the levels a careful manifest declares
+	mandatory []string // the mandatory ids of a careful manifest
+}
+
+func newGen(data []byte) *gen {
+	c := &gen{chooser: &chooser{data: data}, levels: fixedScale}
+	c.careful = c.n(4) != 3
+	c.bare = c.careful && c.n(12) == 11
+	return c
+}
+
+// level is a level of the scale most of the time, and now and then a value
+// that is not on it.
+func (c *gen) level() string {
+	if c.n(32) == 31 && (!c.careful || c.n(16) == 15) {
 		return c.pick(genOddLevels)
 	}
-	return c.pick(fixedScale)
+	return c.pick(c.levels)
 }
 
-func genOptLevel(c *chooser) g.OptLevel {
-	if c.n(10) < 3 {
+func (c *gen) optLevel() g.OptLevel {
+	if c.bare || c.n(10) < 3 {
 		return g.OptLevel{}
 	}
-	return g.Level(genLevel(c))
+	return g.Level(c.level())
 }
 
-func genSource(c *chooser) g.Source {
+// ref is the id of a referenced entity. In a careful manifest an entity
+// refers to ids after its own only, so no reference closes a cycle; from is
+// the position of the first id it may name.
+func (c *gen) ref(from int) g.OptString {
+	if c.careful {
+		return g.String(c.pick(genEntityIDs[from:]))
+	}
+	return g.String(c.pick(genRefIDs))
+}
+
+func (c *gen) source(from int) g.Source {
 	s := g.Source{ID: c.pick(genSourceIDs)}
-	switch c.n(24) {
+	shape := c.n(24)
+	if c.careful && (from >= len(genEntityIDs) || shape > 21) {
+		shape = 0
+	}
+	switch shape {
 	default:
-		s.Level = g.Level(genLevel(c))
+		s.Level = g.Level(c.level())
 	case 10, 11, 12, 13:
-		s.UnitRef = c.pick(genRefIDs)
+		s.UnitRef = c.ref(from)
 	case 14, 15, 16, 17:
-		s.TaskTypeRef = c.pick(genRefIDs)
+		s.TaskTypeRef = c.ref(from)
 	case 18, 19, 20, 21:
-		s.AgentRef = c.pick(genRefIDs)
+		s.AgentRef = c.ref(from)
 	case 22:
 		// neither a level nor a reference
 	case 23:
-		if c.n(2) == 0 {
-			s.Level, s.UnitRef = g.Level(genLevel(c)), c.pick(genRefIDs)
-		} else {
-			s.TaskTypeRef, s.AgentRef = c.pick(genRefIDs), c.pick(genRefIDs)
+		switch c.n(4) {
+		case 0:
+			s.Level, s.UnitRef = g.Level(c.level()), c.ref(from)
+		case 1:
+			s.TaskTypeRef, s.AgentRef = c.ref(from), c.ref(from)
+		case 2:
+			s.Level, s.UnitRef = g.Level(c.level()), g.String("") // declared, and empty
+		case 3:
+			s.AgentRef = g.String("")
 		}
 	}
 	return s
 }
 
-func genBlock(c *chooser, maxSources, mandatoryOneIn int) *g.Ceiling {
+func (c *gen) block(from, maxSources, mandatoryOneIn int) *g.Ceiling {
 	b := &g.Ceiling{}
 	for range c.n(maxSources + 1) {
-		b.Sources = append(b.Sources, genSource(c))
+		b.Sources = append(b.Sources, c.source(from))
+	}
+	if c.careful {
+		for _, id := range c.mandatory {
+			b.Sources = append(b.Sources, g.Source{ID: id, Level: g.Level(c.level())})
+		}
+		if len(b.Sources) == 0 && c.n(16) != 15 {
+			b.Sources = []g.Source{{ID: "s0", Level: g.Level(c.level())}}
+		}
 	}
 	if c.n(mandatoryOneIn) == 1 {
+		if c.careful {
+			b.Mandatory = c.mandatory
+			return b
+		}
 		for range 1 + c.n(2) {
 			b.Mandatory = append(b.Mandatory, c.pick(genSourceIDs))
 		}
@@ -142,44 +193,57 @@ func genBlock(c *chooser, maxSources, mandatoryOneIn int) *g.Ceiling {
 	return b
 }
 
-func genEntities(c *chooser) []g.Entity {
+func (c *gen) entities() []g.Entity {
 	var out []g.Entity
-	for _, id := range genEntityIDs {
-		if c.n(12) == 11 {
+	for i, id := range genEntityIDs {
+		if !c.careful && c.n(12) == 11 {
 			continue
 		}
-		e := g.Entity{ID: id, Level: genOptLevel(c)}
-		if c.n(3) == 1 {
-			e.Ceiling = genBlock(c, 3, 24)
+		e := g.Entity{ID: id, Level: c.optLevel()}
+		if c.n(3) == 1 && !c.bare {
+			e.Ceiling = c.block(i+1, 3, 24)
 		}
 		out = append(out, e)
-		if c.n(24) == 23 {
-			out = append(out, g.Entity{ID: id, Level: genOptLevel(c)}) // a repeated id
+		if c.n(24) == 23 && (!c.careful || c.n(16) == 15) {
+			out = append(out, g.Entity{ID: id, Level: c.optLevel()}) // a repeated id
 		}
 	}
 	return out
 }
 
-func genManifest(c *chooser) manifest {
+func (c *gen) manifest() manifest {
 	m := manifest{scale: genScales[c.n(len(genScales))]}
-	m.units, m.taskTypes, m.agents = genEntities(c), genEntities(c), genEntities(c)
-	if c.n(5) != 4 {
-		m.ceiling = genBlock(c, 5, 8)
+	if c.careful {
+		if !g.NewScale(m.scale).Usable() {
+			m.scale = fixedScale
+		}
+		c.levels = m.scale
+		if c.n(4) == 3 {
+			c.mandatory = []string{c.pick(genSourceIDs)}
+		}
+	}
+	m.units, m.taskTypes, m.agents = c.entities(), c.entities(), c.entities()
+	if c.n(5) != 4 && !c.bare {
+		m.ceiling = c.block(0, 5, 8)
 	}
 	return m
 }
 
-func genRequest(c *chooser) (g.Request, []g.Grant) {
+func (c *gen) request() (g.Request, []g.Grant) {
 	var r g.Request
 	for range c.n(4) {
-		r.Subjects = append(r.Subjects, g.Subject{Kind: genKinds[c.n(len(genKinds))], ID: c.pick(genRefIDs)})
+		s := g.Subject{Kind: genKinds[c.n(len(genKinds))], ID: c.pick(genRefIDs)}
+		if c.careful {
+			s = g.Subject{Kind: genKinds[c.n(3)], ID: c.pick(genEntityIDs)}
+		}
+		r.Subjects = append(r.Subjects, s)
 	}
 	for i := range c.n(3) {
-		r.Levels = append(r.Levels, g.InlineLevel{Label: fmt.Sprint("l", i), Level: genOptLevel(c)})
+		r.Levels = append(r.Levels, g.InlineLevel{Label: fmt.Sprint("l", i), Level: c.optLevel()})
 	}
 	var grants []g.Grant
 	for range c.n(3) {
-		gr := g.Grant{Level: genLevel(c)}
+		gr := g.Grant{Level: c.level()}
 		for range 1 + c.n(3) {
 			gr.Sources = append(gr.Sources, c.pick(genGrantIDs))
 		}
@@ -191,27 +255,6 @@ func genRequest(c *chooser) (g.Request, []g.Grant) {
 // ---------------------------------------------------------------------
 // The model of the effective authority level (SPEC §3.13, §3.14)
 // ---------------------------------------------------------------------
-
-// asDocumented is the model of what the spec and the package's own
-// documentation say. asBuilt differs in the two places where the code does
-// something else (findings R1 and R5 in docs/findings-inbox/governance-review.md).
-type variant struct {
-	// emptyBlockIsAnError: a declared grant_ceiling in which no source
-	// resolves to a level is an error whatever else applies (Evaluate's doc
-	// comment, GA-3). As built it is an error only when nothing else in the
-	// request resolves to a level either.
-	emptyBlockIsAnError bool
-	// subjectIsAReference: naming an entity as a subject counts as one
-	// reference of the chain that MaxRefDepth limits. MaxRefDepth is
-	// documented as the longest chain of unit_ref, task_type_ref and
-	// agent_ref references, and a subject is none of these.
-	subjectIsAReference bool
-}
-
-var (
-	asDocumented = variant{emptyBlockIsAnError: true, subjectIsAReference: false}
-	asBuilt      = variant{emptyBlockIsAnError: false, subjectIsAReference: true}
-)
 
 type mState int
 
@@ -233,19 +276,17 @@ type mSource struct {
 }
 
 type model struct {
-	m          manifest
-	v          variant
-	rank       map[string]int // nil when no level can be ranked
-	mandatory  []string       // every mandatory_sources id in the manifest (SPEC.md:1478-1479)
-	overLimit  bool
-	emptyBlock bool // a block that the request reaches binds nothing
+	m         manifest
+	rank      map[string]int // nil when no level can be ranked
+	mandatory []string       // every mandatory_sources id in the manifest (SPEC.md:1478-1479)
+	rejected  bool           // the manifest has an error somewhere
 }
 
-func newModel(m manifest, v variant) *model {
-	md := &model{m: m, v: v}
+func newModel(m manifest) *model {
+	md := &model{m: m}
 	// SPEC.md:1410: the scale is a total order. A scale that is absent,
 	// empty, too long, or that names a level twice or not at all orders
-	// nothing, so no level is known on it.
+	// nothing, so no level is known on it. All but the first are errors.
 	if len(m.scale) > 0 && len(m.scale) <= g.MaxScaleLevels {
 		rank := map[string]int{}
 		ok := true
@@ -259,19 +300,40 @@ func newModel(m manifest, v variant) *model {
 			md.rank = rank
 		}
 	}
-	add := func(c *g.Ceiling) {
-		if c == nil {
-			return
+	md.rejected = m.scale != nil && md.rank == nil
+	lists := map[g.RefKind][]g.Entity{g.RefUnit: m.units, g.RefTaskType: m.taskTypes, g.RefAgent: m.agents}
+	blocks := []*g.Ceiling{m.ceiling}
+	entities := 0
+	for _, list := range lists {
+		for i := range list {
+			entities++
+			blocks = append(blocks, list[i].Ceiling)
 		}
-		if len(c.Mandatory) > g.MaxSources {
-			md.overLimit = true
+	}
+	distinct := map[string]bool{}
+	for _, c := range blocks {
+		if c == nil {
+			continue
+		}
+		md.rejected = md.rejected || len(c.Mandatory) > g.MaxSources
+		for _, id := range c.Mandatory {
+			distinct[id] = true
 		}
 		md.mandatory = append(md.mandatory, c.Mandatory...)
 	}
-	add(m.ceiling)
-	for _, list := range [][]g.Entity{m.units, m.taskTypes, m.agents} {
-		for i := range list {
-			add(list[i].Ceiling)
+	if md.rejected = md.rejected || entities > g.MaxEntities || len(distinct) > g.MaxSources; md.rejected {
+		return md
+	}
+	// An error on any entity or in any block rejects the manifest, whatever
+	// a request reaches (SPEC.md:3702-3704). A repeated id is bad below.
+	if m.ceiling != nil {
+		st, _, _, _ := md.block(m.ceiling, nil)
+		md.rejected = st == mBad
+	}
+	for kind, list := range lists {
+		for _, e := range list {
+			st, _, _ := md.entity(mKey{kind, e.ID}, nil)
+			md.rejected = md.rejected || st == mBad
 		}
 	}
 	return md
@@ -328,29 +390,33 @@ func (md *model) entity(k mKey, visiting []mKey) (state mState, rank, chain int)
 
 func (md *model) source(s g.Source, visiting []mKey) (state mState, rank, chain int) {
 	refs := []mKey{}
-	for _, r := range []mKey{{g.RefUnit, s.UnitRef}, {g.RefTaskType, s.TaskTypeRef}, {g.RefAgent, s.AgentRef}} {
-		if r.id != "" {
-			refs = append(refs, r)
+	for _, r := range []struct {
+		kind g.RefKind
+		id   g.OptString
+	}{{g.RefUnit, s.UnitRef}, {g.RefTaskType, s.TaskTypeRef}, {g.RefAgent, s.AgentRef}} {
+		if r.id.Set {
+			refs = append(refs, mKey{r.kind, r.id.Value})
 		}
 	}
 	switch {
 	case s.Level.Set && len(refs) == 0:
 		state, rank = md.level(s.Level)
 		return state, rank, 0
-	case !s.Level.Set && len(refs) == 1:
+	case !s.Level.Set && len(refs) == 1 && refs[0].id != "":
 		state, rank, below := md.entity(refs[0], visiting)
 		if 1+below > g.MaxRefDepth {
 			state = mBad
 		}
 		return state, rank, 1 + below
 	}
-	return mBad, 0, 0 // no field, or more than one (RFC-0025:232)
+	return mBad, 0, 0 // no field, more than one (RFC-0025:232), or a reference to nothing
 }
 
 // block resolves one grant_ceiling: the minimum over its sources, bad when
-// a source is bad or a mandatory source is missing or sets no ceiling.
+// a source is bad, a mandatory source is missing or sets no ceiling, or no
+// source sets one (GA-3).
 func (md *model) block(c *g.Ceiling, visiting []mKey) (state mState, rank, chain int, sources []mSource) {
-	if len(c.Sources) > g.MaxSources || md.overLimit {
+	if len(c.Sources) > g.MaxSources {
 		return mBad, 0, 0, nil
 	}
 	bad := false
@@ -375,7 +441,7 @@ func (md *model) block(c *g.Ceiling, visiting []mKey) (state mState, rank, chain
 		}
 	}
 	if state == mExcluded {
-		md.emptyBlock = true
+		state = mBad
 	}
 	return state, rank, chain, sources
 }
@@ -388,28 +454,19 @@ type mResult struct {
 
 func (r mResult) String() string { return fmt.Sprintf("%s %q %v", r.status, r.level, r.binding) }
 
-func modelEvaluate(m manifest, r g.Request, grants []g.Grant, v variant) mResult {
+func modelEvaluate(m manifest, r g.Request, grants []g.Grant) mResult {
 	none := mResult{status: g.StatusNone}
 	if len(r.Subjects)+len(r.Levels) > g.MaxSources || len(grants) > g.MaxSources {
 		return none
 	}
-	md := newModel(m, v)
+	md := newModel(m)
+	if md.rejected {
+		return none
+	}
 	var all []mSource
-	bad, sawBlock := false, m.ceiling != nil
+	bad := false
 	for _, s := range r.Subjects {
-		k := mKey{s.Kind, s.ID}
-		st, rk, chain := md.entity(k, nil)
-		if v.subjectIsAReference {
-			chain++
-		}
-		if chain > g.MaxRefDepth {
-			st = mBad
-		}
-		if es := md.collection(s.Kind); st != mBad {
-			for _, e := range es {
-				sawBlock = sawBlock || e.ID == s.ID && e.Ceiling != nil
-			}
-		}
+		st, rk, _ := md.entity(mKey{s.Kind, s.ID}, nil)
 		all = append(all, mSource{ref: g.SourceRef{Origin: g.OriginSubject, ID: s.ID}, state: st, rank: rk})
 	}
 	for _, l := range r.Levels {
@@ -417,8 +474,7 @@ func modelEvaluate(m manifest, r g.Request, grants []g.Grant, v variant) mResult
 		all = append(all, mSource{ref: g.SourceRef{Origin: g.OriginInline, ID: l.Label}, state: st, rank: rk})
 	}
 	if m.ceiling != nil {
-		st, _, _, sources := md.block(m.ceiling, nil)
-		bad = bad || st == mBad
+		_, _, _, sources := md.block(m.ceiling, nil)
 		// SPEC.md:1589-1591: a grant raises the sources it names, and the
 		// minimum is taken again over all of them.
 		for _, gr := range grants {
@@ -437,7 +493,7 @@ func modelEvaluate(m manifest, r g.Request, grants []g.Grant, v variant) mResult
 	for _, s := range all {
 		bad = bad || s.state == mBad
 	}
-	if bad || v.emptyBlockIsAnError && md.emptyBlock {
+	if bad {
 		return none
 	}
 	low, found := 0, false
@@ -447,9 +503,6 @@ func modelEvaluate(m manifest, r g.Request, grants []g.Grant, v variant) mResult
 		}
 	}
 	if !found {
-		if sawBlock {
-			return none // absence is not a grant (SPEC.md:1465-1467)
-		}
 		return mResult{status: g.StatusUnconstrained}
 	}
 	res := mResult{status: g.StatusLevel, level: m.scale[low]}
@@ -473,15 +526,21 @@ func sameResult(a, b mResult) bool {
 	return a.status == b.status && a.level == b.level && slices.Equal(a.binding, b.binding)
 }
 
-// compareEvaluate checks one input against the model. It returns the
-// finding a difference belongs to, or "" when package and model agree as
-// documented.
-func compareEvaluate(t *testing.T, m manifest, r g.Request, grants []g.Grant) string {
+// compareEvaluate checks one input against the model. Any difference fails.
+func compareEvaluate(t *testing.T, m manifest, r g.Request, grants []g.Grant) g.Result {
 	t.Helper()
-	got := g.EvaluateWithGrants(m.declarations(), r, grants)
-	if want := modelEvaluate(m, r, grants, asBuilt); !sameResult(want, packageResult(got)) {
+	checked := m.checked()
+	got := g.EvaluateWithGrants(checked, r, grants)
+	if want := modelEvaluate(m, r, grants); !sameResult(want, packageResult(got)) {
 		t.Fatalf("the package and the model disagree\n manifest %+v\n request  %+v\n grants   %+v\n package  %s (%v)\n model    %s",
 			m, r, grants, packageResult(got), got.Diagnostics, want)
+	}
+	// Check and Evaluate agree: an error in the manifest is an error in
+	// every request, with its code.
+	for _, f := range checked.Findings() {
+		if f.Severity == g.SeverityError && !slices.Contains(errorCodes(got.Diagnostics), f.Code) {
+			t.Fatalf("Check reports %+v and Evaluate gives %s %v\n manifest %+v", f, got.Status, got.Diagnostics, m)
+		}
 	}
 	hasError := slices.ContainsFunc(got.Diagnostics, func(d g.Diagnostic) bool { return d.Severity == g.SeverityError })
 	if hasError != (got.Status == g.StatusNone) {
@@ -510,35 +569,25 @@ func compareEvaluate(t *testing.T, m manifest, r g.Request, grants []g.Grant) st
 			continue
 		}
 		grant := g.Grant{Sources: lc.BindingSourceRefs, Level: want}
-		if after := g.EvaluateWithGrants(d, r, append(slices.Clone(grants), grant)); after.Status != g.StatusLevel || after.Rank <= got.Rank {
+		if after := g.EvaluateWithGrants(checked, r, append(slices.Clone(grants), grant)); after.Status != g.StatusLevel || after.Rank() <= got.Rank() {
 			t.Fatalf("a request for %q names %v, and granting it leaves the level at %s %q (was %q)\n manifest %+v\n request %+v",
 				want, lc.BindingSourceRefs, after.Status, after.Level, got.Level, m, r)
 		}
 	}
-	documented := packageResult(got)
-	switch {
-	case sameResult(modelEvaluate(m, r, grants, asDocumented), documented):
-		return ""
-	case sameResult(modelEvaluate(m, r, grants, variant{emptyBlockIsAnError: false, subjectIsAReference: false}), documented):
-		return "R1"
-	case sameResult(modelEvaluate(m, r, grants, variant{emptyBlockIsAnError: true, subjectIsAReference: true}), documented):
-		return "R5"
-	}
-	return "R1+R5"
+	return got
 }
 
 // TestModelEvaluate compares Evaluate and EvaluateWithGrants with the model
 // on generated manifests, with a fixed seed.
 func TestModelEvaluate(t *testing.T) {
 	r := rand.New(rand.NewPCG(20261223, 1))
-	status, differ := map[g.Status]int{}, map[string]int{}
+	status := map[g.Status]int{}
 	const rounds = 60_000
 	for range rounds {
-		c := &chooser{data: randomBytes(r, 160)}
-		m := genManifest(c)
-		req, grants := genRequest(c)
-		differ[compareEvaluate(t, m, req, grants)]++
-		status[g.EvaluateWithGrants(m.declarations(), req, grants).Status]++
+		c := newGen(randomBytes(r, 200))
+		m := c.manifest()
+		req, grants := c.request()
+		status[compareEvaluate(t, m, req, grants).Status]++
 	}
 	for _, s := range []g.Status{g.StatusLevel, g.StatusNone, g.StatusUnconstrained} {
 		if status[s] < rounds/50 {
@@ -546,8 +595,6 @@ func TestModelEvaluate(t *testing.T) {
 		}
 	}
 	t.Logf("results: %v", status)
-	t.Logf("inputs where the package does not do what it documents, by finding: R1 %d, R5 %d, both %d of %d",
-		differ["R1"], differ["R5"], differ["R1+R5"], rounds)
 }
 
 // chainManifest declares task types t1 to t(n+1), each citing the next from
@@ -556,7 +603,7 @@ func chainManifest(n int, last string) manifest {
 	m := manifest{scale: fixedScale}
 	for i := 1; i <= n; i++ {
 		m.taskTypes = append(m.taskTypes, g.Entity{ID: fmt.Sprint("t", i),
-			Ceiling: &g.Ceiling{Sources: []g.Source{{ID: "next", TaskTypeRef: fmt.Sprint("t", i+1)}}}})
+			Ceiling: &g.Ceiling{Sources: []g.Source{{ID: "next", TaskTypeRef: g.String(fmt.Sprint("t", i+1))}}}})
 	}
 	m.taskTypes = append(m.taskTypes, g.Entity{ID: fmt.Sprint("t", n+1), Level: g.Level(last)})
 	return m
@@ -569,31 +616,30 @@ func chainManifest(n int, last string) manifest {
 func TestModelEvaluateChains(t *testing.T) {
 	for n := 0; n <= g.MaxRefDepth+4; n++ {
 		m := chainManifest(n, "explain")
-		m.ceiling = &g.Ceiling{Sources: []g.Source{{ID: "root", TaskTypeRef: "t1"}, {ID: "org", Level: g.Level("commit")}}}
+		m.ceiling = &g.Ceiling{Sources: []g.Source{{ID: "root", TaskTypeRef: g.String("t1")}, {ID: "org", Level: g.Level("commit")}}}
 		compareEvaluate(t, m, g.Request{}, nil)
-		got := g.Evaluate(m.declarations(), g.Request{})
+		got := g.Evaluate(m.checked(), g.Request{})
 		if within := n+1 <= g.MaxRefDepth; within != (got.Status == g.StatusLevel && got.Level == "explain") {
 			t.Errorf("%d references from a root source: %s %s", n+1, got.Status, got.Level)
 		}
-		// The same chain below a subject: n references. The package
-		// counts the subject as one more, which is finding R5, so it
-		// differs from the documented limit at exactly n = MaxRefDepth.
+		// The same chain below a subject: n references. Naming the subject
+		// is not one (finding R5).
 		m.ceiling = nil
-		finding := compareEvaluate(t, m, g.Request{Subjects: []g.Subject{{Kind: g.RefTaskType, ID: "t1"}}}, nil)
-		if want := map[bool]string{true: "R5", false: ""}[n == g.MaxRefDepth]; finding != want {
-			t.Errorf("%d references below a subject: finding %q, want %q", n, finding, want)
+		got = compareEvaluate(t, m, g.Request{Subjects: []g.Subject{{Kind: g.RefTaskType, ID: "t1"}}}, nil)
+		if within := n <= g.MaxRefDepth; within != (got.Status == g.StatusLevel && got.Level == "explain") {
+			t.Errorf("%d references below a subject: %s %s", n, got.Status, got.Level)
 		}
 	}
 	for size := 1; size <= 6; size++ {
 		m := manifest{scale: fixedScale}
 		for i := range size {
 			m.agents = append(m.agents, g.Entity{ID: fmt.Sprint("g", i), Level: g.Level("commit"),
-				Ceiling: &g.Ceiling{Sources: []g.Source{{ID: "next", AgentRef: fmt.Sprint("g", (i+1)%size)}}}})
+				Ceiling: &g.Ceiling{Sources: []g.Source{{ID: "next", AgentRef: g.String(fmt.Sprint("g", (i+1)%size))}}}})
 		}
-		m.units = []g.Entity{{ID: "entry", Level: g.Level("observe"), Ceiling: &g.Ceiling{Sources: []g.Source{{ID: "in", AgentRef: "g0"}}}}}
-		m.ceiling = &g.Ceiling{Sources: []g.Source{{ID: "root", UnitRef: "entry"}, {ID: "org", Level: g.Level("observe")}}}
+		m.units = []g.Entity{{ID: "entry", Level: g.Level("observe"), Ceiling: &g.Ceiling{Sources: []g.Source{{ID: "in", AgentRef: g.String("g0")}}}}}
+		m.ceiling = &g.Ceiling{Sources: []g.Source{{ID: "root", UnitRef: g.String("entry")}, {ID: "org", Level: g.Level("observe")}}}
 		compareEvaluate(t, m, g.Request{}, nil)
-		if got := g.Evaluate(m.declarations(), g.Request{}); got.Status != g.StatusNone {
+		if got := g.Evaluate(m.checked(), g.Request{}); got.Status != g.StatusNone {
 			t.Errorf("a reference into a cycle of %d: %s %s", size, got.Status, got.Level)
 		}
 		// The cycle is found from a subject as well, whatever the entry.
@@ -611,17 +657,16 @@ func FuzzModelEvaluate(f *testing.F) {
 		f.Add(randomBytes(r, 96))
 	}
 	f.Fuzz(func(t *testing.T, data []byte) {
-		c := &chooser{data: data}
-		m := genManifest(c)
-		req, grants := genRequest(c)
-		compareEvaluate(t, m, req, grants)
+		c := newGen(data)
+		m := c.manifest()
+		req, grants := c.request()
+		res := compareEvaluate(t, m, req, grants)
 		d := m.declarations()
-		for _, fd := range g.Check(d) {
+		for _, fd := range g.Check(d).Findings() {
 			if fd.Code == "" || fd.Severity == "" {
 				t.Fatalf("a finding without a code or a severity: %+v", fd)
 			}
 		}
-		res := g.EvaluateWithGrants(d, req, grants)
 		for _, want := range append([]string{"", "bogus"}, fixedScale...) {
 			lc := g.CheckLevel(d.Scale, res, want)
 			switch {
@@ -635,7 +680,7 @@ func FuzzModelEvaluate(f *testing.F) {
 				t.Fatalf("no authority, and a level check answers %s", lc.Outcome)
 			case lc.Outcome == g.LevelWithinCeiling && res.Status == g.StatusUnconstrained && !lc.NoCeiling():
 				t.Fatalf("no ceiling, and the answer is not marked: %+v", lc)
-			case lc.Outcome == g.LevelWithinCeiling && res.Status == g.StatusLevel && d.Scale.Rank(want) > res.Rank:
+			case lc.Outcome == g.LevelWithinCeiling && res.Status == g.StatusLevel && d.Scale.Rank(want) > res.Rank():
 				t.Fatalf("%q is above %q and within the ceiling", want, res.Level)
 			}
 		}
@@ -714,6 +759,7 @@ type mDecision struct {
 	prohibited bool
 	source     g.DenySource
 	pattern    string // the first matching entry of the list that decided
+	fault      bool   // a list that applies cannot be read in full
 }
 
 func modelDecide(s g.Step, a g.Attempt) mDecision {
@@ -725,24 +771,24 @@ func modelDecide(s g.Step, a g.Attempt) mDecision {
 	if a.Token == "" || len(a.Token) > g.MaxTokenLength || paths && !modelPathForm(a.Token, false) {
 		return denied
 	}
+	// A step that has a skill's scope is bounded by it, also when it is
+	// marked inline (finding R7).
 	var allow, skillDeny []string
-	if !s.Inline && s.Skill != nil {
+	if s.Skill != nil {
 		allow, skillDeny = dimensionList(&s.Skill.Allow, a.Dimension), dimensionList(&s.Skill.Deny, a.Dimension)
 	}
 	playbookDeny := dimensionList(s.PlaybookDeny, a.Dimension)
+	readable := func(e string) bool { return len(e) <= g.MaxPatternLength && (!paths || modelPathForm(e, true)) }
+	faulty := false
 	for _, list := range [][]string{playbookDeny, skillDeny, allow} {
-		if len(list) > g.MaxPatterns {
-			return denied
-		}
-		for _, e := range list {
-			if len(e) > g.MaxPatternLength || paths && !modelPathForm(e, true) {
-				return denied
-			}
-		}
+		faulty = faulty || len(list) > g.MaxPatterns || slices.ContainsFunc(list, func(e string) bool { return !readable(e) })
 	}
 	first := func(list []string) (string, bool) {
+		if len(list) > g.MaxPatterns {
+			return "", false
+		}
 		for _, e := range list {
-			if paths && modelGlob(e, a.Token) || !paths && e == a.Token {
+			if readable(e) && (paths && modelGlob(e, a.Token) || !paths && e == a.Token) {
 				return e, true
 			}
 		}
@@ -753,12 +799,14 @@ func modelDecide(s g.Step, a g.Attempt) mDecision {
 	sp, bySkill := first(skillDeny)
 	switch {
 	case byPlaybook && bySkill:
-		return mDecision{verdict: g.VerdictDenied, prohibited: true, source: g.DenyBoth, pattern: pp}
+		return mDecision{verdict: g.VerdictDenied, prohibited: true, source: g.DenyBoth, pattern: pp, fault: faulty}
 	case byPlaybook:
-		return mDecision{verdict: g.VerdictDenied, prohibited: true, source: g.DenyPlaybook, pattern: pp}
+		return mDecision{verdict: g.VerdictDenied, prohibited: true, source: g.DenyPlaybook, pattern: pp, fault: faulty}
 	case bySkill:
-		return mDecision{verdict: g.VerdictDenied, prohibited: true, source: g.DenySkill, pattern: sp}
-	case s.Inline:
+		return mDecision{verdict: g.VerdictDenied, prohibited: true, source: g.DenySkill, pattern: sp, fault: faulty}
+	case faulty:
+		return mDecision{verdict: g.VerdictDenied, fault: true} // no deny match hides behind it (finding R4)
+	case s.Skill == nil && s.Inline:
 		return mDecision{verdict: g.VerdictUnbounded} // SPEC.md:2057-2059
 	case s.Skill == nil:
 		return denied
@@ -835,7 +883,9 @@ func genStep(c *chooser) (g.Step, g.Attempt) {
 	if c.n(6) != 5 {
 		s.Skill = &g.Scope{Allow: tokens(genList(c)), Deny: tokens(genList(c))}
 	}
-	s.Inline = c.n(6) == 5
+	if s.Inline = c.n(6) == 5; s.Inline && c.n(4) != 3 {
+		s.Skill = nil // as documented; the rest say two things (finding R7)
+	}
 	a.Token = genToken(c)
 	return s, a
 }
@@ -857,6 +907,10 @@ func compareDecide(t *testing.T, s g.Step, a g.Attempt) g.Verdict {
 		fail("the deny match differs")
 	case (want.prohibited || want.verdict == g.VerdictAllowed) && got.Pattern != want.pattern:
 		fail("the deciding entry differs")
+	case (got.Fault != "") != want.fault:
+		fail("the error of a list is not reported beside the decision")
+	case got.Fault != "" && !got.Prohibited() && got.Code != got.Fault:
+		fail("a list in error, and another reason")
 	case want.prohibited && len(got.Matches) == 0:
 		fail("a deny match that lists no entry")
 	}
@@ -1111,7 +1165,7 @@ func TestTableLevelAgainstCeiling(t *testing.T) {
 		d := g.Declarations{Scale: std, Ceiling: &g.Ceiling{Sources: []g.Source{
 			{ID: "policy", Level: g.Level(ceiling)}, {ID: "twin", Level: g.Level(ceiling)}, {ID: "top", Level: g.Level("commit")},
 		}}}
-		res := g.Evaluate(d, g.Request{})
+		res := g.Evaluate(g.Check(d), g.Request{})
 		cr, known := rank[ceiling]
 		if known != (res.Status == g.StatusLevel) || known && res.Level != ceiling || !known && res.Status != g.StatusNone {
 			t.Fatalf("ceiling %q: %s %q", ceiling, res.Status, res.Level)
@@ -1173,8 +1227,8 @@ func TestTableLevelAgainstCeiling(t *testing.T) {
 	// No ceiling declared: nothing to compare with. The answer is marked,
 	// and a level that is not on the scale is still refused.
 	for _, d := range []g.Declarations{{Scale: std}, {}, {Scale: std, Agents: []g.Entity{{ID: "bot"}}}} {
-		res := g.Evaluate(d, g.Request{})
-		if res.Status != g.StatusUnconstrained || res.Level != "" || res.Rank != g.RankNone {
+		res := g.Evaluate(g.Check(d), g.Request{})
+		if res.Status != g.StatusUnconstrained || res.Level != "" || res.Rank() != g.RankNone {
 			t.Fatalf("no ceiling: %+v", res)
 		}
 		for _, requested := range requests {
@@ -1361,7 +1415,7 @@ func TestTableSpend(t *testing.T) {
 							pass := slices.Contains(list, v) && cap.Set && finite(cap.Value) && finite(amount) &&
 								amount <= cap.Value && declared != "" && cur == declared
 							d := g.AdjudicatePurchase(sp, g.Purchase{Vendor: v, Amount: amount, Currency: cur})
-							if d.Held == pass || d.Held != (len(d.Codes) > 0) {
+							if d.Held() == pass || d.Held() != (len(d.Codes) > 0) {
 								t.Errorf("spend %+v, purchase %q %v %q: %+v", sp, v, amount, cur, d)
 							}
 						}
@@ -1370,7 +1424,7 @@ func TestTableSpend(t *testing.T) {
 			}
 		}
 	}
-	if d := g.AdjudicatePurchase(nil, g.Purchase{Vendor: "registry.example.com", Amount: 0, Currency: "USD"}); !d.Held || len(d.Codes) == 0 {
+	if d := g.AdjudicatePurchase(nil, g.Purchase{Vendor: "registry.example.com", Amount: 0, Currency: "USD"}); !d.Held() || len(d.Codes) == 0 {
 		t.Errorf("no spend declared: %+v", d)
 	}
 	t.Logf("%d purchases", n)
@@ -1442,8 +1496,8 @@ func TestSoundLimits(t *testing.T) {
 		out[n-1].Level = g.Level("observe") // the last one binds: cutting the list short would raise the level
 		return out
 	}
-	at := g.Evaluate(g.Declarations{Scale: std, Ceiling: &g.Ceiling{Sources: sources(g.MaxSources)}}, g.Request{})
-	over := g.Evaluate(g.Declarations{Scale: std, Ceiling: &g.Ceiling{Sources: sources(g.MaxSources + 1)}}, g.Request{})
+	at := g.Evaluate(g.Check(g.Declarations{Scale: std, Ceiling: &g.Ceiling{Sources: sources(g.MaxSources)}}), g.Request{})
+	over := g.Evaluate(g.Check(g.Declarations{Scale: std, Ceiling: &g.Ceiling{Sources: sources(g.MaxSources + 1)}}), g.Request{})
 	if at.Level != "observe" || over.Status != g.StatusNone {
 		t.Errorf("sources at the limit: %s %s; over it: %s %s", at.Status, at.Level, over.Status, over.Level)
 	}
@@ -1455,10 +1509,10 @@ func TestSoundLimits(t *testing.T) {
 		r.Levels[n-1].Level = g.Level("observe")
 		return r
 	}
-	if res := g.Evaluate(g.Declarations{Scale: std}, levels(g.MaxSources)); res.Level != "observe" {
+	if res := g.Evaluate(g.Check(g.Declarations{Scale: std}), levels(g.MaxSources)); res.Level != "observe" {
 		t.Errorf("inline levels at the limit: %s %s", res.Status, res.Level)
 	}
-	if res := g.Evaluate(g.Declarations{Scale: std}, levels(g.MaxSources+1)); res.Status != g.StatusNone {
+	if res := g.Evaluate(g.Check(g.Declarations{Scale: std}), levels(g.MaxSources+1)); res.Status != g.StatusNone {
 		t.Errorf("inline levels over the limit: %s %s", res.Status, res.Level)
 	}
 
@@ -1522,7 +1576,7 @@ func TestSoundOddInput(t *testing.T) {
 	if zero.Verdict == g.VerdictAllowed || zero.Prohibited() {
 		t.Errorf("the zero Decision allows or prohibits")
 	}
-	if res := g.Evaluate(g.Declarations{}, g.Request{}); res.Status != g.StatusUnconstrained {
+	if res := g.Evaluate(g.Check(g.Declarations{}), g.Request{}); res.Status != g.StatusUnconstrained {
 		t.Errorf("empty declarations: %+v", res)
 	}
 	if c := g.CheckLevel(g.Scale{}, g.Result{}, ""); c.Outcome != g.LevelRefused {
@@ -1544,17 +1598,17 @@ func TestSoundOddInput(t *testing.T) {
 	d := g.Declarations{Scale: g.StandardScale(),
 		Units:     []g.Entity{{}, {ID: "u", Ceiling: &g.Ceiling{}}},
 		TaskTypes: []g.Entity{{ID: "", Ceiling: &g.Ceiling{Sources: []g.Source{{}}, Mandatory: []string{""}}}},
-		Ceiling:   &g.Ceiling{Sources: []g.Source{{}, {ID: "", UnitRef: ""}}, Mandatory: []string{"", ""}}}
+		Ceiling:   &g.Ceiling{Sources: []g.Source{{}, {ID: "", UnitRef: g.String("")}}, Mandatory: []string{"", ""}}}
 	req := g.Request{Subjects: []g.Subject{{}, {Kind: g.RefUnit}, {Kind: "", ID: "u"}}, Levels: []g.InlineLevel{{}}}
-	if res := g.EvaluateWithGrants(d, req, []g.Grant{{}, {Sources: []string{""}}}); res.Status != g.StatusNone {
+	if res := g.EvaluateWithGrants(g.Check(d), req, []g.Grant{{}, {Sources: []string{""}}}); res.Status != g.StatusNone {
 		t.Errorf("malformed declarations: %s", res.Status)
 	}
 	g.Check(d)
 	// A chain far longer than any stack frame budget: refused, no overflow.
-	long := chainManifest(200_000, "commit")
-	long.ceiling = &g.Ceiling{Sources: []g.Source{{ID: "root", TaskTypeRef: "t1"}}}
-	if res := g.Evaluate(long.declarations(), g.Request{}); res.Status != g.StatusNone {
-		t.Errorf("a chain of 200000 references: %s", res.Status)
+	long := chainManifest(g.MaxEntities-1, "commit")
+	long.ceiling = &g.Ceiling{Sources: []g.Source{{ID: "root", TaskTypeRef: g.String("t1")}}}
+	if res := g.Evaluate(long.checked(), g.Request{}); res.Status != g.StatusNone || !slices.Contains(errorCodes(res.Diagnostics), g.CodeReferenceDepth) {
+		t.Errorf("a chain through MaxEntities entities: %s %v", res.Status, errorCodes(res.Diagnostics))
 	}
 }
 
@@ -1581,12 +1635,13 @@ func TestSoundNothingIsShared(t *testing.T) {
 
 	r := rand.New(rand.NewPCG(20261223, 4))
 	for range 2000 {
-		c := &chooser{data: randomBytes(r, 160)}
-		m := genManifest(c)
-		req, grants := genRequest(c)
+		c := newGen(randomBytes(r, 200))
+		m := c.manifest()
+		req, grants := c.request()
 		before := fmt.Sprintf("%+v %+v %+v %+v", m.units, m.taskTypes, m.agents, m.ceiling) + fmt.Sprintf("%+v %+v", req, grants)
 		d := m.declarations()
-		first := g.EvaluateWithGrants(d, req, grants)
+		checked := g.Check(d)
+		first := g.EvaluateWithGrants(checked, req, grants)
 		snapshot := fmt.Sprintf("%+v", first)
 		for i := range first.Sources {
 			first.Sources[i] = g.SourceResult{State: g.SourceResolved, Level: "commit", Rank: 4}
@@ -1595,14 +1650,31 @@ func TestSoundNothingIsShared(t *testing.T) {
 			first.Binding[i].ID = "changed"
 		}
 		first.Diagnostics = append(first.Diagnostics[:0], g.Diagnostic{})
-		g.Check(d)
-		if again := fmt.Sprintf("%+v", g.EvaluateWithGrants(d, req, grants)); again != snapshot {
+		// Nor does what the caller does with the findings, or with its own
+		// declarations afterwards, change the checked value.
+		for _, f := range [][]g.Finding{checked.Findings()} {
+			for i := range f {
+				f[i] = g.Finding{}
+			}
+		}
+		for i := range checked.Rejected() {
+			checked.Rejected()[i] = g.Diagnostic{}
+		}
+		if len(m.units) > 0 {
+			kept := m.units[0]
+			m.units[0] = g.Entity{ID: "changed", Level: g.Level("bogus")}
+			if again := fmt.Sprintf("%+v", g.EvaluateWithGrants(checked, req, grants)); again != snapshot {
+				t.Fatalf("a change to the declarations reached the checked value:\n%s\n%s", snapshot, again)
+			}
+			m.units[0] = kept
+		}
+		if again := fmt.Sprintf("%+v", g.EvaluateWithGrants(g.Check(d), req, grants)); again != snapshot {
 			t.Fatalf("a second evaluation differs:\n%s\n%s", snapshot, again)
 		}
 		if after := fmt.Sprintf("%+v %+v %+v %+v", m.units, m.taskTypes, m.agents, m.ceiling) + fmt.Sprintf("%+v %+v", req, grants); after != before {
 			t.Fatalf("Evaluate changed its input")
 		}
-		s, a := genStep(c)
+		s, a := genStep(c.chooser)
 		dec := g.DecideStep(s, a)
 		sb := fmt.Sprintf("%+v %+v %+v", s.Skill, s.PlaybookDeny, dec)
 		for i := range dec.Matches {
@@ -1620,6 +1692,7 @@ func TestSoundSharedAcrossGoroutines(t *testing.T) {
 	r := rand.New(rand.NewPCG(20261223, 5))
 	type input struct {
 		d      g.Declarations
+		c      g.Checked
 		req    g.Request
 		grants []g.Grant
 		s      g.Step
@@ -1628,12 +1701,12 @@ func TestSoundSharedAcrossGoroutines(t *testing.T) {
 	}
 	var inputs []input
 	for range 200 {
-		c := &chooser{data: randomBytes(r, 200)}
-		m := genManifest(c)
-		in := input{d: m.declarations()}
-		in.req, in.grants = genRequest(c)
-		in.s, in.a = genStep(c)
-		in.want = fmt.Sprintf("%+v %+v", g.EvaluateWithGrants(in.d, in.req, in.grants), g.DecideStep(in.s, in.a))
+		c := newGen(randomBytes(r, 300))
+		m := c.manifest()
+		in := input{d: m.declarations(), c: m.checked()}
+		in.req, in.grants = c.request()
+		in.s, in.a = genStep(c.chooser)
+		in.want = fmt.Sprintf("%+v %+v", g.EvaluateWithGrants(in.c, in.req, in.grants), g.DecideStep(in.s, in.a))
 		inputs = append(inputs, in)
 	}
 	std := g.StandardScale()
@@ -1644,7 +1717,7 @@ func TestSoundSharedAcrossGoroutines(t *testing.T) {
 		go func() {
 			defer wg.Done()
 			for _, in := range inputs {
-				res := g.EvaluateWithGrants(in.d, in.req, in.grants)
+				res := g.EvaluateWithGrants(in.c, in.req, in.grants)
 				got := fmt.Sprintf("%+v %+v", res, g.DecideStep(in.s, in.a))
 				g.Check(in.d)
 				g.CheckLevel(in.d.Scale, res, "commit")

@@ -1,6 +1,9 @@
 package governance
 
-import "math"
+import (
+	"math"
+	"slices"
+)
 
 // Trigger is a reason to raise a grant request (SPEC §3.14).
 type Trigger string
@@ -116,23 +119,26 @@ func (c LevelCheck) NoCeiling() bool { return c.Code == CodeNoCeilingDeclared }
 // (SPEC.md:1589-1591), so nothing can raise a subject's own level or an
 // inline level.
 //
-// effective is read only in the form [Evaluate] returns it on this scale: a
-// level whose Rank is the rank of its Level, or an unconstrained result with
-// no level and RankNone. Any other value is refused as no authority, the
-// zero value and a Result with some fields left out included.
+// effective must be what [Evaluate] returned on this scale. A value that
+// Evaluate did not return, the zero value included, is refused as no
+// authority. A result evaluated on another scale is refused with
+// CodeScaleMismatch: a rank means something on its own scale only, and the
+// same name can rank high on one and low on the other.
 func CheckLevel(scale Scale, effective Result, requested string) LevelCheck {
 	c := LevelCheck{CurrentLevel: effective.Level, RequestedLevel: requested}
 	want := scale.Rank(requested)
-	isLevel := effective.Status == StatusLevel && effective.Rank != RankNone && scale.Rank(effective.Level) == effective.Rank
-	isUnconstrained := effective.Status == StatusUnconstrained && effective.Rank == RankNone && effective.Level == ""
+	isLevel := effective.Rank() != RankNone
+	isUnconstrained := effective.Status == StatusUnconstrained && effective.rank == RankNone && effective.Level == ""
 	switch {
 	case want == RankNone:
 		c.Outcome, c.Code = LevelRefused, CodeRequestedLevelUnknown
+	case !isLevel && !isUnconstrained:
+		c.Outcome, c.Code = LevelRefused, CodeNotGrantable
+	case !scale.equal(effective.scale):
+		c.Outcome, c.Code = LevelRefused, CodeScaleMismatch
 	case isUnconstrained:
 		c.Outcome, c.Code = LevelWithinCeiling, CodeNoCeilingDeclared
-	case !isLevel:
-		c.Outcome, c.Code = LevelRefused, CodeNotGrantable
-	case want <= effective.Rank:
+	case want <= effective.rank:
 		c.Outcome = LevelWithinCeiling
 	default:
 		for _, b := range effective.Binding {
@@ -147,49 +153,66 @@ func CheckLevel(scale Scale, effective Result, requested string) LevelCheck {
 	return c
 }
 
-// ValidLevelRequest reports whether requested_level exceeds
-// current_effective_level, both on the scale. A grant request that fails
-// this is invalid and never reaches a grantor (SPEC.md:1592-1593).
-func ValidLevelRequest(scale Scale, current, requested string) bool {
+// CheckLevelRequest returns why a grant request is invalid and never reaches
+// a grantor, or "" when it is valid: requested_level must exceed
+// current_effective_level, both on the scale (SPEC.md:1592-1593).
+func CheckLevelRequest(scale Scale, current, requested string) Code {
 	c, r := scale.Rank(current), scale.Rank(requested)
-	return c != RankNone && r > c
+	switch {
+	case r == RankNone:
+		return CodeRequestedLevelUnknown
+	case c == RankNone || r <= c:
+		return CodeRequestNotAbove
+	}
+	return ""
 }
 
-// GrantScopeAllowed reports whether a grant for a trigger may have a scope.
-// A confidence_below_threshold grant is single_use only (SPEC.md:1598). An
-// unknown trigger or scope is not allowed.
-func GrantScopeAllowed(trigger Trigger, scope GrantScope) bool {
+// ValidLevelRequest reports whether [CheckLevelRequest] finds nothing.
+func ValidLevelRequest(scale Scale, current, requested string) bool {
+	return CheckLevelRequest(scale, current, requested) == ""
+}
+
+// CheckGrantScope returns why a grant for a trigger may not have a scope, or
+// "" when it may. A confidence_below_threshold grant is single_use only
+// (SPEC.md:1598). An unknown trigger or scope is not allowed.
+func CheckGrantScope(trigger Trigger, scope GrantScope) Code {
 	if _, ok := ParseTrigger(string(trigger)); !ok {
-		return false
+		return CodeTriggerUnknown
 	}
 	switch scope {
 	case GrantSingleUse:
-		return true
+		return ""
 	case GrantTimeBound, GrantStanding:
-		return trigger != TriggerConfidenceBelowThreshold
+		if trigger == TriggerConfidenceBelowThreshold {
+			return CodeGrantScopeNotSingleUse
+		}
+		return ""
 	}
-	return false
+	return CodeGrantScopeUnknown
+}
+
+// GrantScopeAllowed reports whether [CheckGrantScope] finds nothing.
+func GrantScopeAllowed(trigger Trigger, scope GrantScope) bool {
+	return CheckGrantScope(trigger, scope) == ""
 }
 
 // GrantNeedsExpiry reports whether a grant must carry an expiry: always for
-// time_bound, and for standing when it raises a source that is listed in a
-// mandatory_sources (SPEC.md:1594-1597). A single_use grant needs none. A
-// scope outside the vocabulary, the zero value included, needs one: such a
-// grant is not valid ([GrantScopeAllowed]), and a check that asks only this
-// question must not read it as a grant that may stand without an end.
+// time_bound (RFC-0026:139; SPEC.md does not state it), and for standing when
+// it raises a source that is listed in a mandatory_sources
+// (SPEC.md:1594-1597). A single_use grant needs none. A scope outside the
+// vocabulary, the zero value included, needs one: such a grant is not valid
+// ([CheckGrantScope]), and a check that asks only this question must not read
+// it as a grant that may stand without an end.
+//
+// Either list over MaxSources entries is not read, and a standing grant then
+// needs an expiry.
 func GrantNeedsExpiry(scope GrantScope, bindingSourceRefs, mandatory []string) bool {
 	switch scope {
 	case GrantSingleUse:
 		return false
 	case GrantStanding:
-		for _, ref := range bindingSourceRefs {
-			for _, m := range mandatory {
-				if ref == m {
-					return true
-				}
-			}
-		}
-		return false
+		return len(bindingSourceRefs) > MaxSources || len(mandatory) > MaxSources ||
+			slices.ContainsFunc(bindingSourceRefs, func(ref string) bool { return slices.Contains(mandatory, ref) })
 	}
 	return true
 }

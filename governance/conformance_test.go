@@ -42,9 +42,9 @@ type vecHeader struct {
 type vecSource struct {
 	ID          string  `json:"id"`
 	Level       *string `json:"authority_level"`
-	UnitRef     string  `json:"unit_ref"`
-	TaskTypeRef string  `json:"task_type_ref"`
-	AgentRef    string  `json:"agent_ref"`
+	UnitRef     *string `json:"unit_ref"`
+	TaskTypeRef *string `json:"task_type_ref"`
+	AgentRef    *string `json:"agent_ref"`
 }
 
 type vecCeiling struct {
@@ -109,7 +109,7 @@ func (c *vecCeiling) build() *Ceiling {
 	}
 	out := &Ceiling{Sources: []Source{}, Mandatory: c.Mandatory}
 	for _, s := range c.Sources {
-		out.Sources = append(out.Sources, Source{ID: s.ID, Level: optLevel(s.Level), UnitRef: s.UnitRef, TaskTypeRef: s.TaskTypeRef, AgentRef: s.AgentRef})
+		out.Sources = append(out.Sources, Source{ID: s.ID, Level: optLevel(s.Level), UnitRef: optString(s.UnitRef), TaskTypeRef: optString(s.TaskTypeRef), AgentRef: optString(s.AgentRef)})
 	}
 	return out
 }
@@ -209,7 +209,7 @@ func TestConformanceAuthorityLevel(t *testing.T) {
 			if v.Rule == "" || v.Why == "" {
 				t.Error("a vector names its rule and its derivation")
 			}
-			checkResult(t, Evaluate(v.Manifest.build(), v.Request.build()), v.Expect)
+			checkResult(t, Evaluate(Check(v.Manifest.build()), v.Request.build()), v.Expect)
 		})
 	}
 }
@@ -444,7 +444,7 @@ func TestConformanceEscalation(t *testing.T) {
 	for _, v := range file.LevelChecks {
 		t.Run("level/"+v.Name, func(t *testing.T) {
 			d := manifest(t, v.Manifest)
-			res := EvaluateWithGrants(d, vecRequest{Subjects: v.Subjects}.build(), buildGrants(v.Grants))
+			res := EvaluateWithGrants(Check(d), vecRequest{Subjects: v.Subjects}.build(), buildGrants(v.Grants))
 			got := CheckLevel(d.Scale, res, v.Requested)
 			want := v.Expect
 			if string(got.Outcome) != want.Outcome || string(got.Trigger) != want.Trigger ||
@@ -458,7 +458,7 @@ func TestConformanceEscalation(t *testing.T) {
 	wantCount(t, "recompute", len(file.Recompute), 10)
 	for _, v := range file.Recompute {
 		t.Run("recompute/"+v.Name, func(t *testing.T) {
-			checkResult(t, EvaluateWithGrants(manifest(t, v.Manifest), Request{}, buildGrants(v.Grants)), v.Expect)
+			checkResult(t, EvaluateWithGrants(Check(manifest(t, v.Manifest)), Request{}, buildGrants(v.Grants)), v.Expect)
 		})
 	}
 

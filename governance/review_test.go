@@ -1,10 +1,11 @@
 package governance_test
 
-// Findings of an independent review of the governance package. Every test
-// in this file fails on purpose: each one states a defect as the input, what
-// the package returns and what it should return. The entries R1 to R11 are
-// in docs/findings-inbox/governance-review.md. The tests that pass (the
-// model, the tables, the fuzz targets) are in review_model_test.go.
+// Findings of an independent review of the governance package, one test for
+// each. A comment states the defect as the review found it: the input, what
+// the package returned and what it should return. Every test failed on the
+// package that was reviewed; the defects are fixed, and the tests hold them
+// fixed. The entries R1 to R11 are in docs/findings-inbox/governance-review.md.
+// The model, the tables and the fuzz targets are in review_model_test.go.
 
 import (
 	"fmt"
@@ -53,7 +54,7 @@ func TestReviewCeilingThatBindsNothingIsNotAnError(t *testing.T) {
 			g.Request{}},
 		{"every root source cites an entity without a level",
 			g.Declarations{Scale: std, Agents: []g.Entity{{ID: "bot"}}, TaskTypes: []g.Entity{{ID: "triage"}},
-				Ceiling: &g.Ceiling{Sources: []g.Source{{ID: "agent-ceiling", AgentRef: "bot"}, {ID: "task-ceiling", TaskTypeRef: "triage"}}}},
+				Ceiling: &g.Ceiling{Sources: []g.Source{{ID: "agent-ceiling", AgentRef: g.String("bot")}, {ID: "task-ceiling", TaskTypeRef: g.String("triage")}}}},
 			g.Request{}},
 		{"the block of the task type that the request names has no sources",
 			g.Declarations{Scale: std, TaskTypes: []g.Entity{{ID: "triage", Ceiling: &g.Ceiling{}}}},
@@ -61,13 +62,13 @@ func TestReviewCeilingThatBindsNothingIsNotAnError(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			before := g.Evaluate(c.d, c.req)
+			before := g.Evaluate(g.Check(c.d), c.req)
 			if before.Status != g.StatusNone || !slices.Contains(errorCodes(before.Diagnostics), g.CodeNoBindingSource) {
 				t.Fatalf("without the step: %s %v; the package documents none", before.Status, before.Diagnostics)
 			}
 			with := c.req
 			with.Levels = append(slices.Clone(c.req.Levels), step)
-			after := g.Evaluate(c.d, with)
+			after := g.Evaluate(g.Check(c.d), with)
 			if after.Status != g.StatusNone || !slices.Contains(errorCodes(after.Diagnostics), g.CodeNoBindingSource) {
 				t.Errorf("one more ceiling (a step at commit) changed the result from none to %s %q, diagnostics %v; want none with %s",
 					after.Status, after.Level, after.Diagnostics, g.CodeNoBindingSource)
@@ -94,9 +95,9 @@ func TestReviewCheckPassesACeilingThatBindsNothing(t *testing.T) {
 		"root block":      {Scale: std, Ceiling: &g.Ceiling{}},
 		"task type block": {Scale: std, TaskTypes: []g.Entity{{ID: "triage", Ceiling: &g.Ceiling{}}}},
 		"sources that cite an agent without a level": {Scale: std, Agents: []g.Entity{{ID: "bot"}},
-			Ceiling: &g.Ceiling{Sources: []g.Source{{ID: "agent-ceiling", AgentRef: "bot"}}}},
+			Ceiling: &g.Ceiling{Sources: []g.Source{{ID: "agent-ceiling", AgentRef: g.String("bot")}}}},
 	} {
-		findings := g.Check(d)
+		findings := g.Check(d).Findings()
 		if !slices.ContainsFunc(findings, func(f g.Finding) bool { return f.Code == g.CodeNoBindingSource && f.Severity == g.SeverityError }) {
 			t.Errorf("%s: Check reports %v, want an error %s", name, findings, g.CodeNoBindingSource)
 		}
@@ -135,7 +136,7 @@ func TestReviewMandatorySourcesCostQuadraticWork(t *testing.T) {
 		d.TaskTypes = append(d.TaskTypes, g.Entity{ID: fmt.Sprint("t", i), Ceiling: c})
 	}
 	input := blocks * (2 + ids) // entities, sources and mandatory ids
-	findings := g.Check(d)
+	findings := g.Check(d).Findings()
 	if len(findings) > 8*input {
 		t.Errorf("%d entities with %d mandatory ids in all: Check returns %d findings, more than 8 times the %d things declared",
 			blocks, blocks*ids, len(findings), input)
@@ -164,8 +165,8 @@ func TestReviewEvaluateIgnoresErrorsItDoesNotReach(t *testing.T) {
 	cases := map[string]g.Declarations{
 		"a cycle between two task types": {Scale: std,
 			TaskTypes: []g.Entity{
-				{ID: "a", Ceiling: &g.Ceiling{Sources: []g.Source{{ID: "via-b", TaskTypeRef: "b"}}}},
-				{ID: "b", Ceiling: &g.Ceiling{Sources: []g.Source{{ID: "via-a", TaskTypeRef: "a"}}}},
+				{ID: "a", Ceiling: &g.Ceiling{Sources: []g.Source{{ID: "via-b", TaskTypeRef: g.String("b")}}}},
+				{ID: "b", Ceiling: &g.Ceiling{Sources: []g.Source{{ID: "via-a", TaskTypeRef: g.String("a")}}}},
 			},
 			Ceiling: &g.Ceiling{Sources: []g.Source{org}}},
 		"a leaf block that omits a mandatory source": {Scale: std,
@@ -175,10 +176,10 @@ func TestReviewEvaluateIgnoresErrorsItDoesNotReach(t *testing.T) {
 			Ceiling: &g.Ceiling{Sources: []g.Source{org}, Mandatory: []string{"org-policy"}}},
 	}
 	for name, d := range cases {
-		if !slices.ContainsFunc(g.Check(d), func(f g.Finding) bool { return f.Severity == g.SeverityError }) {
+		if !slices.ContainsFunc(g.Check(d).Findings(), func(f g.Finding) bool { return f.Severity == g.SeverityError }) {
 			t.Fatalf("%s: Check reports no error", name)
 		}
-		if res := g.Evaluate(d, g.Request{}); res.Status != g.StatusNone {
+		if res := g.Evaluate(g.Check(d), g.Request{}); res.Status != g.StatusNone {
 			t.Errorf("%s: Evaluate returns %s %q with diagnostics %v; the manifest must be rejected (SPEC.md:3702-3703)",
 				name, res.Status, res.Level, res.Diagnostics)
 		}
@@ -220,6 +221,9 @@ func TestReviewDenyMatchHiddenByAnotherEntry(t *testing.T) {
 		if d.Verdict != g.VerdictDenied {
 			t.Fatalf("%s: %+v", name, d)
 		}
+		if d.Fault == "" {
+			t.Errorf("%s: the error of the list is not reported beside the deny match: %+v", name, d)
+		}
 		if !d.Prohibited() || d.Source != g.DenySkill || d.Pattern != "secrets/**" {
 			t.Errorf("%s: the deny entry secrets/** matches secrets/key, and the decision is %s (prohibited %v, source %q, pattern %q); want %s from the skill",
 				name, d.Code, d.Prohibited(), d.Source, d.Pattern, g.CodeScopeDeny)
@@ -243,11 +247,11 @@ func TestReviewDenyMatchHiddenByAnotherEntry(t *testing.T) {
 // property of the chain below an entity".
 func TestReviewSubjectCountsAsAReference(t *testing.T) {
 	m := chainManifest(g.MaxRefDepth, "explain")
-	res := g.Evaluate(m.declarations(), g.Request{Subjects: []g.Subject{{Kind: g.RefTaskType, ID: "t1"}}})
+	res := g.Evaluate(m.checked(), g.Request{Subjects: []g.Subject{{Kind: g.RefTaskType, ID: "t1"}}})
 	if res.Status != g.StatusLevel || res.Level != "explain" {
 		t.Errorf("a subject with %d references below it: %s %q %v; want level explain", g.MaxRefDepth, res.Status, res.Level, res.Diagnostics)
 	}
-	if want := modelEvaluate(m, g.Request{Subjects: []g.Subject{{Kind: g.RefTaskType, ID: "t1"}}}, nil, asDocumented); want.level != "explain" {
+	if want := modelEvaluate(m, g.Request{Subjects: []g.Subject{{Kind: g.RefTaskType, ID: "t1"}}}, nil); want.level != "explain" {
 		t.Fatalf("the model disagrees with this test: %s", want)
 	}
 }
@@ -272,12 +276,12 @@ func TestReviewSubjectCountsAsAReference(t *testing.T) {
 func TestReviewCheckLevelTakesARankFromAnotherScale(t *testing.T) {
 	reordered := g.NewScale([]string{"commit", "prepare", "suggest", "explain", "observe"})
 	d := g.Declarations{Scale: reordered, Ceiling: &g.Ceiling{Sources: []g.Source{{ID: "org-policy", Level: g.Level("observe")}}}}
-	res := g.Evaluate(d, g.Request{})
-	if res.Level != "observe" || res.Rank != 4 {
+	res := g.Evaluate(g.Check(d), g.Request{})
+	if res.Level != "observe" || res.Rank() != 4 {
 		t.Fatalf("%+v", res)
 	}
-	if c := g.CheckLevel(g.StandardScale(), res, "commit"); c.Outcome != g.LevelRefused {
-		t.Errorf("a result at level %q, rank %d, checked on the fixed scale for commit: %s; want refused", res.Level, res.Rank, c.Outcome)
+	if c := g.CheckLevel(g.StandardScale(), res, "commit"); c.Outcome != g.LevelRefused || c.Code != g.CodeScaleMismatch {
+		t.Errorf("a result at level %q, rank %d, checked on the fixed scale for commit: %s; want refused", res.Level, res.Rank(), c.Outcome)
 	}
 }
 
@@ -340,7 +344,7 @@ func TestReviewUnknownGrantScopeNeedsNoExpiry(t *testing.T) {
 // permissive answer (Passed or Cleared, false by default) would do it.
 func TestReviewZeroSpendDecisionIsNotHeld(t *testing.T) {
 	var d g.SpendDecision
-	if !d.Held {
+	if !d.Held() {
 		t.Errorf("the zero SpendDecision is not held: %+v", d)
 	}
 }
@@ -369,8 +373,7 @@ func TestReviewStepRefusedWithoutACode(t *testing.T) {
 		if g.StepEnactable(playbook, step) {
 			t.Fatalf("%s: the step is enactable", name)
 		}
-		codes := append(g.CheckStepEligibility(playbook, step), g.CheckUnitEligibility(playbook)...)
-		if len(codes) == 0 {
+		if codes := g.StepRefusals(playbook, step); len(codes) == 0 || slices.Contains(codes, "") {
 			t.Errorf("%s: the step is refused and no function gives a code for it", name)
 		}
 	}
@@ -393,7 +396,7 @@ func TestReviewGrantWithoutACeilingIsDroppedSilently(t *testing.T) {
 	d := g.Declarations{Scale: g.StandardScale()}
 	req := g.Request{Levels: []g.InlineLevel{{Label: "step", Level: g.Level("observe")}}}
 	grants := []g.Grant{{Sources: []string{"org-policy"}, Level: "commit"}, {Sources: []string{"org-policy"}, Level: "execute"}}
-	res := g.EvaluateWithGrants(d, req, grants)
+	res := g.EvaluateWithGrants(g.Check(d), req, grants)
 	var codes []g.Code
 	for _, dg := range res.Diagnostics {
 		codes = append(codes, dg.Code)
@@ -403,7 +406,7 @@ func TestReviewGrantWithoutACeilingIsDroppedSilently(t *testing.T) {
 	}
 	// With a grant_ceiling the same grants are reported.
 	d.Ceiling = &g.Ceiling{Sources: []g.Source{{ID: "other", Level: g.Level("observe")}}}
-	if with := g.EvaluateWithGrants(d, req, grants); len(with.Diagnostics) != 2 {
+	if with := g.EvaluateWithGrants(g.Check(d), req, grants); len(with.Diagnostics) != 2 {
 		t.Fatalf("with a grant_ceiling: %v", with.Diagnostics)
 	}
 }
