@@ -210,6 +210,7 @@ func (c *composer) finish(r *resolved) *Result {
 	if r != nil && !c.halted {
 		c.checkRootStatements(r)
 		c.checkRootHints(r)
+		c.checkAliases(r)
 	}
 	res.Diagnostics = c.diags.Diagnostics()
 	if r == nil || c.halted || diag.HasErrors(res.Diagnostics) {
@@ -264,10 +265,10 @@ func (c *composer) spend(n int, at where) bool {
 	return true
 }
 
-// spendReferences counts n relationships or references between units
-// against their budget. Units alone do not bound the work: a unit can hold
-// a long depends_on list and a manifest many relationships, and both are
-// copied each time they are merged under a prefix.
+// spendReferences counts n relationships, references between units or
+// aliases against their budget. Units alone do not bound the work: a unit
+// can hold a long list of them and a manifest many relationships, and each
+// is handled every time it is merged.
 func (c *composer) spendReferences(n int, at where) bool {
 	if c.halted {
 		return false
@@ -276,7 +277,7 @@ func (c *composer) spendReferences(n int, at where) bool {
 	if c.references > c.lim.MaxReferences {
 		c.halted = true
 		c.errorf(diag.CompositionTooManyReferences, at,
-			"the composition handles more than %d relationships and references between units", c.lim.MaxReferences)
+			"the composition handles more than %d relationships, references between units and aliases", c.lim.MaxReferences)
 		return false
 	}
 	return true

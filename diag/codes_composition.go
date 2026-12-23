@@ -18,8 +18,8 @@ const (
 	// more units than the limit.
 	CompositionTooManyUnits Code = "composition_too_many_units"
 	// CompositionTooManyReferences (error): resolving the composition
-	// handles more relationships and references between units than the
-	// limit.
+	// handles more relationships, references between units and aliases than
+	// the limit.
 	CompositionTooManyReferences Code = "composition_too_many_references"
 	// CompositionTooLarge (error): the manifests read are together larger
 	// than the limit.
@@ -74,6 +74,13 @@ const (
 	// CompositionIDCollision (warning): two includes supply a unit with the
 	// same id; the later include wins (SPEC §3.11).
 	CompositionIDCollision Code = "composition_id_collision"
+	// CompositionAliasCollision (warning): an alias of a unit is also the id
+	// or an alias of a unit that another manifest of the composition
+	// supplies, or the same manifest under another prefix. A lookup finds
+	// the id first and then the alias that comes first in the composed
+	// manifest (SPEC §4.2a). A collision inside one file is the finding
+	// alias_collision of the validator.
+	CompositionAliasCollision Code = "composition_alias_collision"
 	// CompositionLocalReplaces (info): a unit of the composing manifest has
 	// the id of an included unit and replaces it (SPEC §3.11).
 	CompositionLocalReplaces Code = "composition_local_replaces"

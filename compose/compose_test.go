@@ -157,7 +157,8 @@ func TestPrefix(t *testing.T) {
 	if local, _ := unitOf(t, res, "local"); local.Temporal.Value().SupersededBy.Value() != "base:a" {
 		t.Error("a reference of the composing manifest was changed")
 	}
-	wantCodes(t, res, diag.CompositionIncludeUnverified, diag.CompositionIncludeUnverified)
+	// The alias is on both copies of the unit, and that is reported.
+	wantCodes(t, res, diag.CompositionIncludeUnverified, diag.CompositionIncludeUnverified, diag.CompositionAliasCollision)
 }
 
 // Rule: a prefix is lowercase letters, digits, dots and hyphens. Anything

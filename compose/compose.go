@@ -27,8 +27,8 @@ const (
 	// counts each time it is merged into a manifest, so the composed
 	// manifest never holds more.
 	DefaultMaxUnits = manifest.MaxUnits
-	// DefaultMaxReferences is the most relationships and references
-	// between units the resolution handles. Each counts every time it is
+	// DefaultMaxReferences is the most relationships, references between
+	// units and aliases the resolution handles. Each counts every time it is
 	// merged into a manifest, as a unit does.
 	DefaultMaxReferences = 1_000_000
 	// DefaultMaxBytes is the most bytes read, over every manifest of the
@@ -44,8 +44,8 @@ type Limits struct {
 	MaxIncludes int
 	// MaxUnits is the most units handled; see DefaultMaxUnits.
 	MaxUnits int
-	// MaxReferences is the most relationships and references between
-	// units (depends_on entries and steps) handled; see
+	// MaxReferences is the most relationships, references between units
+	// (depends_on entries and steps) and aliases handled; see
 	// DefaultMaxReferences.
 	MaxReferences int
 	// MaxBytes is the most bytes read in all manifests together.

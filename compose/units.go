@@ -168,10 +168,11 @@ func prefixRelationship(r manifest.Relationship, prefix string) manifest.Relatio
 	return r
 }
 
-// references counts the references of a unit that prefixing copies: the
-// lists, which have no fixed size.
+// references counts the names a unit holds in lists, which have no fixed
+// size: the references that prefixing copies and the aliases that
+// checkAliases reads.
 func references(u *manifest.Unit) int {
-	return len(u.DependsOn.Value()) + len(u.Steps.Value())
+	return len(u.DependsOn.Value()) + len(u.Steps.Value()) + len(u.Aliases.Value())
 }
 
 // eachReference calls fn with every unit id the unit refers to.
