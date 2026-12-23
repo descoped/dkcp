@@ -56,7 +56,9 @@ func run(args []string) error {
 
 // build is .interop/build.json, written by the setup script.
 type build struct {
-	Upstream  map[string]string `json:"upstream"`
+	Upstream map[string]string `json:"upstream"`
+	// Libraries are the versions of the libraries the setup fixes; Toolchain is what this machine has.
+	Libraries map[string]string `json:"libraries"`
 	Toolchain map[string]string `json:"toolchain"`
 	Built     map[string]bool   `json:"built"`
 }
@@ -65,6 +67,8 @@ func runSubjects(root string, args []string) error {
 	flags := flag.NewFlagSet("run", flag.ContinueOnError)
 	only := flags.String("subjects", "", "comma-separated subjects to run (default: every subject that is built)")
 	timeout := flags.Duration("timeout", 60*time.Second, "time limit of one run of a tool")
+	recordHost := flags.Bool("record-host", false,
+		"write this machine and its toolchain to host.json, for records made here that will be committed")
 	if err := flags.Parse(args); err != nil {
 		return err
 	}
@@ -84,6 +88,9 @@ func runSubjects(root string, args []string) error {
 	}
 	if err := json.Unmarshal(data, &b); err != nil {
 		return fmt.Errorf("build.json: %w", err)
+	}
+	if b.Libraries == nil {
+		return fmt.Errorf("build.json is from an older setup; run `just interop-setup` again")
 	}
 
 	home, err := os.MkdirTemp("", "interop-home-")
@@ -122,32 +129,51 @@ func runSubjects(root string, args []string) error {
 		return err
 	}
 
-	// What produced the records: the pinned upstream, the toolchain and each subject's version.
-	ref := map[string]any{
-		"upstream":  b.Upstream,
-		"toolchain": b.Toolchain,
-		"platform":  runtime.GOOS + "/" + runtime.GOARCH,
-	}
-	versions := map[string]string{}
-	for _, s := range all {
-		if b.Built[s.Name()] {
-			v, err := s.Version(ctx)
-			if err != nil {
-				return err
-			}
-			versions[s.Name()] = v
+	// What the records describe: the pinned upstream and the version of each subject that ran. This is the same
+	// on every machine, and `just interop` checks it with the records.
+	ran := interop.Reference{Upstream: b.Upstream, Subjects: map[string]string{}, Libraries: b.Libraries}
+	for _, s := range subjects {
+		v, err := s.Version(ctx)
+		if err != nil {
+			return err
 		}
+		ran.Subjects[s.Name()] = v
 	}
-	ref["subjects"] = versions
-	out, err := json.MarshalIndent(ref, "", "  ")
+	committed, err := interop.ReadReference(root)
 	if err != nil {
 		return err
 	}
-	refFile := filepath.Join(root, filepath.FromSlash(interop.DataDir), "reference.json")
-	if err := os.WriteFile(refFile, append(out, '\n'), 0o644); err != nil {
+	if err := interop.WriteReference(root, committed.Merge(ran)); err != nil {
+		return err
+	}
+	if err := reportHost(root, interop.Host{Platform: runtime.GOOS + "/" + runtime.GOARCH, Toolchain: b.Toolchain}, *recordHost); err != nil {
 		return err
 	}
 	return interop.WriteReports(root)
+}
+
+// reportHost compares this machine with the one the committed records were made on. That machine is recorded,
+// not checked: the records are expected to be the same elsewhere, and when they are not, another Node, Python
+// or JDK is the first thing to rule out. The file is written only on request or when there is none, so that a
+// run on another machine leaves the tree as it was.
+func reportHost(root string, here interop.Host, record bool) error {
+	recorded, found, err := interop.ReadHost(root)
+	if err != nil {
+		return err
+	}
+	if record || !found {
+		return interop.WriteHost(root, here)
+	}
+	diffs := recorded.Differences(here)
+	if len(diffs) == 0 {
+		return nil
+	}
+	fmt.Println("interop: this machine is not the one the committed records were made on:")
+	for _, d := range diffs {
+		fmt.Println("  " + d)
+	}
+	fmt.Println("  If the records differ, that may be why. Pass -record-host when you commit records made here.")
+	return nil
 }
 
 func compare(root string, args []string) error {

@@ -1,0 +1,10 @@
+{
+  "platform": "darwin/arm64",
+  "toolchain": {
+    "java": "27.0.1.1",
+    "maven": "3.10.3",
+    "node": "26.15.0",
+    "npm": "11.21.3",
+    "python": "3.13.17"
+  }
+}

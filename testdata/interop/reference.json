@@ -1,19 +1,13 @@
 {
-  "platform": "darwin/arm64",
+  "libraries": {
+    "pyyaml": "6.0.5",
+    "snakeyaml": "2.7"
+  },
   "subjects": {
     "kcp-cli": "0.34.0",
     "kcp-java": "0.34.0",
     "kcp-mcp": "0.34.0",
     "kcp-python": "0.34.0"
-  },
-  "toolchain": {
-    "java": "27.0.1.1",
-    "maven": "3.10.3",
-    "node": "26.15.0",
-    "npm": "11.21.3",
-    "python": "3.13.17",
-    "pyyaml": "6.0.5",
-    "snakeyaml": "2.7"
   },
   "upstream": {
     "commit": "b5d39abdcf7719c9145634c085b9ed5f3dfba514",

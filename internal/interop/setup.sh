@@ -101,14 +101,16 @@ fi
 cat >"$work/build.json" <<EOF
 {
   "upstream": {"repository": "https://github.com/Cantara/knowledge-context-protocol", "tag": "$tag", "commit": "$commit"},
+  "libraries": {
+    "pyyaml": "$( [ "$python_built" = true ] && echo "$pyyaml_version" )",
+    "snakeyaml": "$snakeyaml_version"
+  },
   "toolchain": {
     "node": "$(node --version | sed 's/^v//')",
     "npm": "$(npm --version)",
     "python": "$python_version",
-    "pyyaml": "$( [ "$python_built" = true ] && echo "$pyyaml_version" )",
     "java": "$java_version",
-    "maven": "$maven_version",
-    "snakeyaml": "$snakeyaml_version"
+    "maven": "$maven_version"
   },
   "built": {"kcp-cli": true, "kcp-mcp": true, "kcp-python": $python_built, "kcp-java": $java_built}
 }
