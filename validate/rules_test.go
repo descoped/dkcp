@@ -611,6 +611,8 @@ var rules = []rule{
 	{diag.StepDependsOnCycle, isError, []ruleCase{
 		hit("two steps", doc("", playbook("steps: [{id: one, action: x, depends_on: [two]}, {id: two, action: y, depends_on: [one]}]"))),
 		hit("itself", doc("", playbook("steps: [{id: one, action: x, depends_on: [one]}]"))),
+		hit("the default dependency on the step before", doc("", playbook("steps: [{id: one, action: x, depends_on: [two]}, {id: two, action: y}]"))),
+		miss("a later step that declares it depends on none", doc("", playbook("steps: [{id: one, action: x, depends_on: [two]}, {id: two, action: y, depends_on: []}]"))),
 		miss("a chain", doc("", playbook("steps: [{id: one, action: x}, {id: two, action: y, depends_on: [one]}, {id: three, action: z, depends_on: [one, two]}]"))),
 	}},
 	{diag.StepUsesUnknownUnit, isError, []ruleCase{

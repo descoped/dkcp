@@ -209,8 +209,9 @@ func checkPlaybooks(c *checker) {
 		}
 
 		if cycle := stepCycle(steps, ids); cycle >= 0 {
-			c.errorf(diag.StepDependsOnCycle, at(steps[cycle].DependsOn), path.field("steps").item(cycle).field("depends_on"),
-				"the depends_on of step %q leads back to the step itself", steps[cycle].ID.Value())
+			step := steps[cycle]
+			c.errorf(diag.StepDependsOnCycle, at(step.DependsOn).or(atBlock(step.Block)), path.field("steps").item(cycle).field("depends_on"),
+				"what step %q depends on leads back to the step itself; a step without depends_on depends on the step before it", step.ID.Value())
 		}
 
 		// The two reports the specification asks of a validator.
@@ -329,10 +330,10 @@ func (l *selfNullifiedLint) judge(target *manifest.Unit, playbookDeny [3]map[str
 	return out
 }
 
-// stepCycle returns the index of a step whose depends_on leads back to the
-// step itself, or -1 when the steps have no cycle. Only declared
-// dependencies count; the implicit order of steps that declare none cannot
-// form a cycle.
+// stepCycle returns the index of a step whose dependencies lead back to the
+// step itself, or -1 when the steps have no cycle. A step that declares no
+// depends_on depends on the step before it, the first on none (SPEC §4.3b).
+// That default closes a cycle when an earlier step depends on a later one.
 //
 // The result is fixed for a given list: steps are walked in list order,
 // the dependencies of each in the order written, depth first, and the step
@@ -355,13 +356,19 @@ func stepCycle(steps []manifest.Step, ids map[string]int) int {
 		state[start] = onPath
 		for len(stack) > 0 {
 			top := &stack[len(stack)-1]
-			deps := steps[top.step].DependsOn.Value()
-			if top.next >= len(deps) {
+			deps, declared := steps[top.step].DependsOn.Get()
+			var target int
+			var known bool
+			switch {
+			case !declared && top.next == 0 && top.step > 0:
+				target, known = top.step-1, true
+			case top.next < len(deps):
+				target, known = ids[deps[top.next]]
+			default:
 				state[top.step] = done
 				stack = stack[:len(stack)-1]
 				continue
 			}
-			target, known := ids[deps[top.next]]
 			top.next++
 			if !known {
 				continue
