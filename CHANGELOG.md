@@ -245,6 +245,9 @@ All notable changes to this project are recorded here. The format follows
   4 are open and differ.
 - `validate`: a name that is twice in the `audience` or the `depends_on` of a unit is a warning,
   `list_entry_duplicate`, at the entry that repeats it (finding A11). No upstream fixture or example manifest gets it.
+- `validate`: a required text that holds nothing but white space (the Unicode property, as for an empty trigger) is
+  missing (finding A12): `project`, the `id`, `path` and `intent` of a unit, and every field that is required inside
+  a block. The code is the one an absent field gives. No result for an upstream fixture or example manifest changed.
 - `author`: an empty trigger and a trigger that repeats another without regard to letter case refuse a draft with
   the validator's codes, `trigger_empty` and `trigger_duplicate`; before, the codes were `empty` and `duplicate`.
   `author` no longer compares triggers itself: `manifest.TriggerKey` is the one definition.

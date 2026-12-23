@@ -120,7 +120,7 @@ func checkPlaybooks(c *checker) {
 
 		ids := map[string]int{}
 		for j, step := range steps {
-			if id, ok := step.ID.Get(); ok && id != "" {
+			if id, ok := step.ID.Get(); ok && !blank(id) {
 				if _, dup := ids[id]; dup {
 					c.errorf(diag.DuplicateStepID, at(step.ID), path.field("steps").item(j).field("id"),
 						"the step id %q is used twice in this playbook", id)
@@ -401,7 +401,7 @@ func checkCharters(c *checker) {
 		if !charter.Scope.IsSet() {
 			c.errorf(diag.CharterIncomplete, at(charter.Scope).or(here), path.field("scope"), "the charter has no scope")
 		}
-		if authority, ok := charter.Authority.Get(); !ok || authority == "" {
+		if authority, ok := charter.Authority.Get(); !ok || blank(authority) {
 			c.errorf(diag.CharterIncomplete, at(charter.Authority).or(here), path.field("authority"), "the charter has no authority")
 		}
 		if scope, ok := charter.Scope.Get(); ok {
@@ -523,16 +523,16 @@ func checkAuthorityLevels(c *checker) {
 // block and the block of every task type are checked alike.
 func checkGrantCeiling(c *checker) {
 	m := c.m
-	// An entry with no id, or an empty one, has no id that a reference
+	// An entry with no id, or a blank one, has no id that a reference
 	// could name.
 	taskTypes, agents := map[string]bool{}, map[string]bool{}
 	for _, task := range m.TaskTypes.Value() {
-		if id := task.ID.Value(); id != "" {
+		if id := task.ID.Value(); !blank(id) {
 			taskTypes[id] = true
 		}
 	}
 	for _, agent := range m.Agents.Value() {
-		if id := agent.ID.Value(); id != "" {
+		if id := agent.ID.Value(); !blank(id) {
 			agents[id] = true
 		}
 	}

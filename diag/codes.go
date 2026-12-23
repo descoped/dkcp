@@ -92,7 +92,8 @@ const (
 const (
 	// The root (SPEC §3.1, §6).
 
-	// ProjectMissing (error): project is absent, empty or not text.
+	// ProjectMissing (error): project is absent, not text, or holds nothing
+	// but white space.
 	ProjectMissing Code = "project_missing"
 	// UnitsMissing (error): units is absent or is not a list.
 	UnitsMissing Code = "units_missing"
@@ -111,7 +112,8 @@ const (
 
 	// Units (SPEC §4).
 
-	// UnitIDMissing (error): a unit has no id.
+	// UnitIDMissing (error): a unit has no id, or one that holds nothing but
+	// white space. The same goes for its path and its intent.
 	UnitIDMissing Code = "unit_id_missing"
 	// UnitPathMissing (error): a unit has no path.
 	UnitPathMissing Code = "unit_path_missing"
@@ -182,7 +184,7 @@ const (
 	// NegativeValue (warning): a count or a limit is below its minimum.
 	NegativeValue Code = "negative_value"
 	// RequiredFieldMissing (warning): a field that is required inside an
-	// optional block is absent. The entry cannot be used; the manifest
+	// optional block is absent or holds nothing but white space. The entry cannot be used; the manifest
 	// stays valid.
 	RequiredFieldMissing Code = "required_field_missing"
 	// HTTPSRequired (warning): a URL that must use HTTPS does not.

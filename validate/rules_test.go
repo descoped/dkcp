@@ -79,6 +79,7 @@ var rules = []rule{
 	{diag.ProjectMissing, isError, []ruleCase{
 		hit("absent", "kcp_version: \"0.34\"\nunits:\n"+unit("a")),
 		hit("empty", "kcp_version: \"0.34\"\nproject: \"\"\nunits:\n"+unit("a")),
+		hit("white space", "kcp_version: \"0.34\"\nproject: \" \\t\"\nunits:\n"+unit("a")),
 		hit("not text", "kcp_version: \"0.34\"\nproject: [a]\nunits:\n"+unit("a")),
 		miss("present", one()),
 		miss("a number is read as text", "kcp_version: \"0.34\"\nproject: 12\nunits:\n"+unit("a")),
@@ -141,16 +142,23 @@ var rules = []rule{
 	{diag.UnitIDMissing, isError, []ruleCase{
 		hit("absent", head+"units:\n  - {path: a.md, intent: i, scope: global, audience: [agent]}\n"),
 		hit("empty", head+"units:\n  - {id: \"\", path: a.md, intent: i, scope: global, audience: [agent]}\n"),
+		hit("white space", head+"units:\n  - {id: \" \", path: a.md, intent: i, scope: global, audience: [agent]}\n"),
 		hit("not text", head+"units:\n  - {id: [a], path: a.md, intent: i, scope: global, audience: [agent]}\n"),
 		miss("present", one()),
 	}},
 	{diag.UnitPathMissing, isError, []ruleCase{
 		hit("absent", head+"units:\n  - {id: a, intent: i, scope: global, audience: [agent]}\n"),
 		hit("empty", head+"units:\n  - {id: a, path: \"\", intent: i, scope: global, audience: [agent]}\n"),
+		hit("white space", head+"units:\n  - {id: a, path: \"  \", intent: i, scope: global, audience: [agent]}\n"),
 		miss("present", one()),
 	}},
 	{diag.UnitIntentMissing, isError, []ruleCase{
 		hit("absent", head+"units:\n  - {id: a, path: a.md, scope: global, audience: [agent]}\n"),
+		hit("empty", head+"units:\n  - {id: a, path: a.md, intent: \"\", scope: global, audience: [agent]}\n"),
+		hit("white space", head+"units:\n  - {id: a, path: a.md, intent: \"   \", scope: global, audience: [agent]}\n"),
+		hit("white space that is not ASCII", head+"units:\n  - {id: a, path: a.md, intent: \"\\u00a0\\u3000\", scope: global, audience: [agent]}\n"),
+		miss("a zero-width space is not white space", head+"units:\n  - {id: a, path: a.md, intent: \"\\u200b\", scope: global, audience: [agent]}\n"),
+		miss("white space around a text", head+"units:\n  - {id: a, path: a.md, intent: \" i \", scope: global, audience: [agent]}\n"),
 		hit("absent on a skill", head+"units:\n  - {id: a, path: a.md, kind: skill, scope: global, audience: [agent]}\n"),
 		miss("present", one()),
 	}},
@@ -299,6 +307,7 @@ var rules = []rule{
 	}},
 	{diag.RequiredFieldMissing, isWarning, []ruleCase{
 		hit("relationship without type", doc("relationships:\n  - {from: a, to: a}", unit("a"))),
+		hit("relationship with a type of white space", doc("relationships:\n  - {from: a, to: a, type: \" \"}", unit("a"))),
 		hit("oauth2 without issuer", root("auth: {methods: [{type: oauth2}]}")),
 		hit("api_key without header", root("auth: {methods: [{type: api_key}]}")),
 		hit("x402 without price", root("payment: {methods: [{type: x402, currency: USDC}]}")),
@@ -668,6 +677,7 @@ var rules = []rule{
 	}},
 	{diag.CharterIncomplete, isError, []ruleCase{
 		hit("no authority", one("charter: {scope: {never: [prod]}}")),
+		hit("authority of white space", one("charter: {scope: {never: [prod]}, authority: \" \"}")),
 		hit("no scope", one("charter: {authority: suggest}")),
 		hit("text", one("charter: be-nice")),
 		miss("complete", one("charter: {scope: {never: [prod]}, authority: suggest}")),

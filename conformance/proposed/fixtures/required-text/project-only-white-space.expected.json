@@ -1,6 +1,6 @@
 {
   "_open": true,
-  "_note": "Finding A12. Open: SPEC.md:3699 rejects a manifest when 'The `project` field is absent or empty', and does not say whether a text of white space is empty. The finding proposes: a required text field is empty when nothing is left after white space is removed from both ends. Pinned here: the manifest is rejected. dkcp accepts the manifest today: it compares the text with the empty string.",
+  "_note": "Finding A12. Open: SPEC.md:3699 rejects a manifest when 'The `project` field is absent or empty', and does not say whether a text of white space is empty. The finding proposes: a required text field is empty when nothing is left after white space is removed from both ends. Pinned here: the manifest is rejected. dkcp reports project_missing, as it does for an absent project.",
   "valid": false,
   "errors": [
     "missing required field 'project'"
