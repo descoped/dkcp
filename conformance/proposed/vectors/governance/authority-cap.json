@@ -55,8 +55,26 @@
     {"name": "unknown-value-on-modify", "action": "modify", "declared": "allowed", "status": "level", "level": "commit",
      "expect": {"declared": "denied", "cap": "initiative", "effective": "denied", "codes": ["authority_permission_unknown"]},
      "why": "Ignoring the value and reading it as denied agree here: the default for modify is denied."},
-    {"name": "level-outside-the-table", "action": "modify", "declared": "initiative", "status": "level", "level": "high",
+    {"name": "level-outside-the-table", "scale": ["low", "high"], "action": "modify", "declared": "initiative", "status": "level", "level": "high",
      "expect": {"declared": "initiative", "cap": "denied", "effective": "denied", "codes": ["authority_cap_undefined"]},
-     "why": "The table has a row for the five fixed levels only. A level of a manifest-declared scale has no cap value, so nothing is granted under it (GA-1)."}
+     "why": "The table has a row for the five fixed levels only. A level of a manifest-declared scale has no cap value, so nothing is granted under it (GA-1)."},
+    {"name": "reordered-scale-lowest-level-is-named-commit", "scale": ["commit", "prepare", "suggest", "explain", "observe"], "action": "execute", "declared": "initiative", "status": "level", "level": "commit",
+     "expect": {"declared": "initiative", "cap": "denied", "effective": "denied", "codes": ["authority_cap_undefined"]},
+     "why": "On this scale `commit` is the lowest level: it is what the minimum gives the most restricted request. The table is keyed by name and its `commit` row is initiative for every action, so reading it here would grant the most to the lowest level. The table is written for the fixed order (SPEC.md:1410, 1492-1498); on another order it has no value, and nothing is granted (GA-1)."},
+    {"name": "reordered-scale-highest-level-is-named-observe", "scale": ["commit", "prepare", "suggest", "explain", "observe"], "action": "read", "status": "level", "level": "observe",
+     "expect": {"declared": "initiative", "cap": "denied", "effective": "denied", "codes": ["authority_cap_undefined"]},
+     "why": "The other end of the same scale. The unit declares nothing for read, so its own value is the default, initiative (SPEC.md:3175). The table's `observe` row would allow read, but no row can be trusted once the order differs: the rule is one for the whole scale, not per cell."},
+    {"name": "scale-with-a-sixth-level", "scale": ["observe", "explain", "suggest", "prepare", "commit", "admin"], "action": "modify", "declared": "initiative", "status": "level", "level": "commit",
+     "expect": {"declared": "initiative", "cap": "denied", "effective": "denied", "codes": ["authority_cap_undefined"]},
+     "why": "The five names stand in their fixed order and `commit` has a row, but it is no longer the top level, and the table does not say what a level between its rows and a new one may do. The scale is not the fixed one, so no cap is defined."},
+    {"name": "scale-with-fewer-levels", "scale": ["observe", "commit"], "action": "read", "declared": "initiative", "status": "level", "level": "observe",
+     "expect": {"declared": "initiative", "cap": "denied", "effective": "denied", "codes": ["authority_cap_undefined"]},
+     "why": "A subset in the fixed order. The same single rule: only the exact list of SPEC.md:1401-1407 has the table."},
+    {"name": "other-scale-no-ceiling", "scale": ["low", "high"], "action": "read", "status": "unconstrained",
+     "expect": {"declared": "initiative", "cap": "initiative", "effective": "initiative", "codes": []},
+     "why": "No level applies, so no row is looked up and the scale does not matter: the unit's own value stands (SPEC.md:1516-1518). Without this a manifest that declares an unusual scale and no ceiling would lose every action."},
+    {"name": "other-scale-no-authority", "scale": ["low", "high"], "action": "read", "declared": "initiative", "status": "none",
+     "expect": {"declared": "initiative", "cap": "denied", "effective": "denied", "codes": ["authority_none"]},
+     "why": "A result of none denies on every scale, and its own code says why; the missing table is not the reason."}
   ]
 }

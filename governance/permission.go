@@ -31,7 +31,8 @@ const (
 )
 
 // capTable is the normative table of SPEC.md:1492-1498: for each standard
-// level, the cap on read, summarize, modify, share_externally, execute.
+// level, the cap on read, summarize, modify, share_externally, execute. It
+// is read only for a level of the fixed scale; CapFor checks the scale.
 var capTable = map[string][5]Permission{
 	"observe": {PermissionInitiative, PermissionRequiresApproval, PermissionDenied, PermissionDenied, PermissionDenied},
 	"explain": {PermissionInitiative, PermissionInitiative, PermissionDenied, PermissionDenied, PermissionDenied},
@@ -87,22 +88,33 @@ type PermissionDecision struct {
 }
 
 // CapFor returns the cap an effective authority level puts on an action,
-// and a code when the cap is denied for want of a defined value.
+// and a code when the cap is denied for want of a defined value. scale is
+// the scale the level was evaluated on.
 //
-//   - StatusUnconstrained: no cap, initiative.
+//   - StatusUnconstrained: no cap, initiative. No level applies, so neither
+//     the table nor the scale is read.
 //   - StatusNone: denied for every action.
-//   - A standard level and a standard action: the table of SPEC §3.13.
-//   - A standard level and a custom action: the lowest cap of that level's
+//   - A scale that is not the fixed one of SPEC §3.13 ([Scale.Standard]):
+//     denied, with CodeCapUndefined. The table is keyed by level name and
+//     says nothing about order. On a scale that orders or names its levels
+//     differently, the minimum of [Evaluate] and the row of the table no
+//     longer mean the same level: on [commit, observe] the lowest level is
+//     "commit", and its row grants every action.
+//   - The fixed scale and a standard action: the table of SPEC §3.13.
+//   - The fixed scale and a custom action: the lowest cap of that level's
 //     row. The table has no column for custom actions.
-//   - A level that is not one of the five standard names: denied. The table
-//     has no row for it.
-func CapFor(status Status, level, action string) (Permission, Code) {
+//   - A level that is not on the fixed scale: denied, with
+//     CodeCapUndefined. The table has no row for it.
+func CapFor(scale Scale, status Status, level, action string) (Permission, Code) {
 	switch status {
 	case StatusUnconstrained:
 		return PermissionInitiative, ""
 	case StatusLevel:
 	default:
 		return PermissionDenied, CodeNoAuthority
+	}
+	if !scale.Standard() {
+		return PermissionDenied, CodeCapUndefined
 	}
 	row, ok := capTable[level]
 	if !ok {
@@ -126,8 +138,10 @@ func CapFor(status Status, level, action string) (Permission, Code) {
 // declared is the value the unit's authority block gives the action, absent
 // when the block or the action is not declared; then the default applies. A
 // declared value that is not one of the three permissions is read as
-// denied.
-func EffectivePermission(action string, declared OptString, status Status, level string) PermissionDecision {
+// denied. scale, status and level are the scale of the manifest and the
+// result of [Evaluate] on it; see [CapFor] for a scale that is not the fixed
+// one.
+func EffectivePermission(scale Scale, action string, declared OptString, status Status, level string) PermissionDecision {
 	var d PermissionDecision
 	switch {
 	case !declared.Set:
@@ -144,7 +158,7 @@ func EffectivePermission(action string, declared OptString, status Status, level
 		d.Codes = append(d.Codes, CodePermissionUnknown)
 	}
 	var code Code
-	d.Cap, code = CapFor(status, level, action)
+	d.Cap, code = CapFor(scale, status, level, action)
 	if code != "" {
 		d.Codes = append(d.Codes, code)
 	}

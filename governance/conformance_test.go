@@ -322,11 +322,12 @@ func TestConformanceAuthorityCap(t *testing.T) {
 		vecHeader
 		Table []map[string]string `json:"table"`
 		Cases []struct {
-			Name     string  `json:"name"`
-			Action   string  `json:"action"`
-			Declared *string `json:"declared"`
-			Status   string  `json:"status"`
-			Level    string  `json:"level"`
+			Name     string   `json:"name"`
+			Scale    []string `json:"scale"`
+			Action   string   `json:"action"`
+			Declared *string  `json:"declared"`
+			Status   string   `json:"status"`
+			Level    string   `json:"level"`
 			Expect   struct {
 				Declared  string   `json:"declared"`
 				Cap       string   `json:"cap"`
@@ -344,21 +345,25 @@ func TestConformanceAuthorityCap(t *testing.T) {
 		level := row["level"]
 		for _, action := range []string{ActionRead, ActionSummarize, ActionModify, ActionShareExternally, ActionExecute} {
 			cells++
-			got, code := CapFor(StatusLevel, level, action)
+			got, code := CapFor(StandardScale(), StatusLevel, level, action)
 			if string(got) != row[action] || code != "" {
 				t.Errorf("CapFor(%s, %s) = %q %q, want %q", level, action, got, code, row[action])
 			}
 		}
 	}
 	wantCount(t, "table cells", cells, 25)
-	wantCount(t, "cases", len(file.Cases), 16)
+	wantCount(t, "cases", len(file.Cases), 22)
 	for _, v := range file.Cases {
 		t.Run(v.Name, func(t *testing.T) {
 			var declared OptString
 			if v.Declared != nil {
 				declared = String(*v.Declared)
 			}
-			got := EffectivePermission(v.Action, declared, Status(v.Status), v.Level)
+			scale := StandardScale()
+			if v.Scale != nil {
+				scale = NewScale(v.Scale)
+			}
+			got := EffectivePermission(scale, v.Action, declared, Status(v.Status), v.Level)
 			want := v.Expect
 			if string(got.Declared) != want.Declared || string(got.Cap) != want.Cap ||
 				string(got.Effective) != want.Effective || string(got.Trigger) != want.Trigger ||

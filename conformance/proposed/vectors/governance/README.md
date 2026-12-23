@@ -16,7 +16,7 @@ tests in `governance/conformance_test.go` use the files as their tables and asse
 |---|---|---|
 | `authority-level.json` | 44 | Effective authority level and its binding sources |
 | `action-scope.json` | 47 + 53 | Path pattern matching; the decision for one attempt |
-| `authority-cap.json` | 25 + 16 | The capping table; the effective §4.17 permission |
+| `authority-cap.json` | 25 + 22 | The capping table; the effective §4.17 permission |
 | `escalation.json` | 8 + 10 + 33 | Whether a level needs escalation; the level after a grant; small tables |
 | `eligibility.json` | 10 + 14 | The eligibility grant on a unit and on a playbook step |
 | `spend.json` | 13 | Whether a purchase is held |
@@ -60,10 +60,12 @@ folded (GA-8).
 
 ## `authority-cap.json`
 
-`table[]` is the capping table of SPEC §3.13, one row per level. `cases[]` have `action`, `declared` (the unit's
-§4.17 value; absent when the unit declares none), `status` and `level` (the effective authority level, as in
-`authority-level.json`) and `expect`: `declared` (after defaults), `cap`, `effective`, `trigger`
-(`requires_approval` when that is the effective value) and `codes`.
+`table[]` is the capping table of SPEC §3.13, one row per level. `cases[]` have `scale` (the manifest's
+`authority_level_scale`; absent means the fixed five), `action`, `declared` (the unit's §4.17 value; absent when
+the unit declares none), `status` and `level` (the effective authority level, as in `authority-level.json`) and
+`expect`: `declared` (after defaults), `cap`, `effective`, `trigger` (`requires_approval` when that is the
+effective value) and `codes`. The table is read on the fixed scale only: on any other scale a level has no cap and
+nothing is granted under it (GA-1).
 
 ## `escalation.json`
 

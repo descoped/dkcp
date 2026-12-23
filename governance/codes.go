@@ -71,7 +71,9 @@ const (
 	CodePermissionUnknown Code = "authority_permission_unknown"
 	// CodeActionUndeclared: a custom action has no declared value.
 	CodeActionUndeclared Code = "authority_action_undeclared"
-	// CodeCapUndefined: the capping table of §3.13 has no row for the level.
+	// CodeCapUndefined: the capping table of §3.13 has no value for the
+	// level: the level is not one of its five rows, or the scale is not the
+	// fixed scale the table is written for.
 	CodeCapUndefined Code = "authority_cap_undefined"
 	// CodeNoAuthority: the effective authority level is none.
 	CodeNoAuthority Code = "authority_none"

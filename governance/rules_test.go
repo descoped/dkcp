@@ -31,13 +31,13 @@ func TestCapNeverGrants(t *testing.T) {
 	for _, action := range actions {
 		prev := PermissionDenied
 		for _, level := range std.Levels() {
-			limit, code := CapFor(StatusLevel, level, action)
+			limit, code := CapFor(std, StatusLevel, level, action)
 			if code != "" || limit.rank() < prev.rank() {
 				t.Errorf("cap for %s at %s is %s (%s), below the level before", action, level, limit, code)
 			}
 			prev = limit
 			for _, v := range values {
-				d := EffectivePermission(action, String(v), StatusLevel, level)
+				d := EffectivePermission(std, action, String(v), StatusLevel, level)
 				if d.Effective.rank() > d.Declared.rank() || d.Effective.rank() > d.Cap.rank() {
 					t.Errorf("%s %s at %s: %+v", action, v, level, d)
 				}
@@ -46,13 +46,63 @@ func TestCapNeverGrants(t *testing.T) {
 				}
 			}
 		}
-		if got, _ := CapFor(StatusLevel, "commit", action); got != PermissionInitiative {
+		if got, _ := CapFor(std, StatusLevel, "commit", action); got != PermissionInitiative {
 			t.Errorf("commit caps %s to %s", action, got)
 		}
 	}
 	// An unknown status is no authority.
-	if got, code := CapFor("", "commit", ActionRead); got != PermissionDenied || code != CodeNoAuthority {
+	if got, code := CapFor(std, "", "commit", ActionRead); got != PermissionDenied || code != CodeNoAuthority {
 		t.Errorf("%s %s", got, code)
+	}
+}
+
+// TestCapNeedsTheFixedScale: the capping table is keyed by level name, so
+// it is read only on the scale it was written for. On any other scale no
+// level has a cap, whatever its name, and nothing is granted under it.
+func TestCapNeedsTheFixedScale(t *testing.T) {
+	actions := []string{ActionRead, ActionSummarize, ActionModify, ActionShareExternally, ActionExecute, "custom"}
+	for name, levels := range map[string][]string{
+		"reordered":      {"commit", "prepare", "suggest", "explain", "observe"},
+		"two swapped":    {"observe", "explain", "prepare", "suggest", "commit"},
+		"shorter":        {"observe", "commit"},
+		"longer":         {"observe", "explain", "suggest", "prepare", "commit", "admin"},
+		"other names":    {"low", "high"},
+		"empty":          {},
+		"repeated level": {"observe", "observe"},
+		"undeclared":     nil,
+	} {
+		scale := NewScale(levels)
+		for _, level := range append(slices.Clone(levels), "commit", "observe", "") {
+			for _, action := range actions {
+				if got, code := CapFor(scale, StatusLevel, level, action); got != PermissionDenied || code != CodeCapUndefined {
+					t.Errorf("%s: CapFor(%s, %s) = %s %q", name, level, action, got, code)
+				}
+				d := EffectivePermission(scale, action, String("initiative"), StatusLevel, level)
+				if d.Effective != PermissionDenied || !slices.Contains(d.Codes, CodeCapUndefined) {
+					t.Errorf("%s: %s at %s: %+v", name, action, level, d)
+				}
+			}
+		}
+		// With no ceiling no level applies and the table is not read; with
+		// no authority the answer does not depend on the scale.
+		if got, code := CapFor(scale, StatusUnconstrained, "", ActionExecute); got != PermissionInitiative || code != "" {
+			t.Errorf("%s: unconstrained: %s %q", name, got, code)
+		}
+		if got, code := CapFor(scale, StatusNone, "", ActionRead); got != PermissionDenied || code != CodeNoAuthority {
+			t.Errorf("%s: none: %s %q", name, got, code)
+		}
+	}
+	// The case from review: the minimum on [commit, observe] is "commit",
+	// which the table would give initiative on every action.
+	scale := NewScale([]string{"commit", "observe"})
+	r := Evaluate(Declarations{Scale: scale, Ceiling: &Ceiling{Sources: []Source{
+		{ID: "a", Level: Level("commit")}, {ID: "b", Level: Level("observe")},
+	}}}, Request{})
+	if r.Status != StatusLevel || r.Level != "commit" {
+		t.Fatalf("%+v", r)
+	}
+	if d := EffectivePermission(scale, ActionExecute, String("initiative"), r.Status, r.Level); d.Effective != PermissionDenied {
+		t.Errorf("%+v", d)
 	}
 }
 
