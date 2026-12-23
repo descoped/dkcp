@@ -1,0 +1,2 @@
+knowledge.yaml.sig: signature 0: key_id "acme-org-2026" algorithm EdDSA key sha256:<sha256 of the public key>: failed [signature_invalid]
+knowledge.yaml: not verified: a signature is not valid for these manifest bytes: the manifest or the envelope changed after signing [signature_invalid]

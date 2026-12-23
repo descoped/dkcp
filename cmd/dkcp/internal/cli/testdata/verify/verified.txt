@@ -1,0 +1,2 @@
+knowledge.yaml.sig: signature 0: key_id "acme-org-2026" algorithm EdDSA key sha256:<sha256 of the public key>: verified
+knowledge.yaml: verified: 1 of 1 signature is by a key given with --key

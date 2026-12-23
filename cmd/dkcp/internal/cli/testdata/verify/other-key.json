@@ -1,0 +1,21 @@
+{
+  "file": "knowledge.yaml",
+  "envelope": "knowledge.yaml.sig",
+  "verdict": "not_verified",
+  "reason": "key_not_matched",
+  "message": "the envelope is valid, and none of its signatures is by a key given with --key",
+  "keys_given": 1,
+  "signatures": [
+    {
+      "position": 0,
+      "key_id": "acme-org-2026",
+      "algorithm": "EdDSA",
+      "public_key": "<public key>",
+      "public_key_sha256": "<sha256 of the public key>",
+      "quantum_safe": false,
+      "status": "not_verified",
+      "reason": "key_not_matched",
+      "valid_for_envelope_key": true
+    }
+  ]
+}

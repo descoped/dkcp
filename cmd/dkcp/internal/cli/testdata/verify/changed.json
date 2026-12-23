@@ -1,0 +1,21 @@
+{
+  "file": "knowledge.yaml",
+  "envelope": "knowledge.yaml.sig",
+  "verdict": "not_verified",
+  "reason": "signature_invalid",
+  "message": "a signature is not valid for these manifest bytes: the manifest or the envelope changed after signing",
+  "keys_given": 1,
+  "signatures": [
+    {
+      "position": 0,
+      "key_id": "acme-org-2026",
+      "algorithm": "EdDSA",
+      "public_key": "<public key>",
+      "public_key_sha256": "<sha256 of the public key>",
+      "quantum_safe": false,
+      "status": "failed",
+      "reason": "signature_invalid",
+      "valid_for_envelope_key": false
+    }
+  ]
+}

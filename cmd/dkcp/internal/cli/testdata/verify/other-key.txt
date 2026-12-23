@@ -1,0 +1,2 @@
+knowledge.yaml.sig: signature 0: key_id "acme-org-2026" algorithm EdDSA key sha256:<sha256 of the public key>: not verified [key_not_matched]
+knowledge.yaml: not verified: the envelope is valid, and none of its signatures is by a key given with --key [key_not_matched]

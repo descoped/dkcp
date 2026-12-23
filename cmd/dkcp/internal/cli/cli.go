@@ -61,8 +61,10 @@ func commands() []*Command {
 		hashCommand(),
 		keygenCommand(),
 		mcpCommand(),
+		signCommand(),
 		statsCommand(),
 		validateCommand(),
+		verifyCommand(),
 		versionCommand(),
 	}
 }
