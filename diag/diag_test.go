@@ -19,6 +19,18 @@ func TestString(t *testing.T) {
 	if got, want := bare.String(), "warning too_large: m"; got != want {
 		t.Errorf("String() = %q, want %q", got, want)
 	}
+	// A result that covers several files names the file before the position.
+	d.Source = "base/knowledge.yaml"
+	if got, want := d.String(), "error duplicate_key base/knowledge.yaml 3:5 units[1].id (unit a): the key appears twice"; got != want {
+		t.Errorf("String() = %q, want %q", got, want)
+	}
+	out, err := json.Marshal(diag.Diagnostic{Code: "c", Severity: diag.SeverityInfo, Message: "m", Source: "a.yaml"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, want := string(out), `{"code":"c","severity":"info","message":"m","source":"a.yaml"}`; got != want {
+		t.Errorf("JSON = %s, want %s", got, want)
+	}
 }
 
 func TestSeverityNamesAndJSON(t *testing.T) {
