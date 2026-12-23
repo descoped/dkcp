@@ -89,13 +89,6 @@ All notable changes to this project are recorded here. The format follows
   `Hasher.MaxEntries`, `document` `Limits.MaxBytes` and the count of diagnostics not listed in `diag`.
 - Model tests and fuzz targets that compare `integrity`, `temporal` and `federation/netguard` with a second,
   independent statement of their rules.
-- The usage log: an opt-in SQLite recorder for the command (`~/.kcp/usage.db` or `KCP_USAGE_DB`), compatible with
-  the databases the reference programs write. A new file is readable by its owner only; queries can be stored as a
-  keyed hash. Several servers can open one database at the same moment; an opening that cannot get the lock in
-  time fails with `usage_database_busy`.
-- `dkcp stats`: reads the usage log (`--days`, `--since`, `--project`, `--json`). Its numbers equal those of the
-  reference `kcp stats` on the same file.
-- A proposed schema for the usage database (`docs/proposals/usage-schema/`).
 - The usage log: a SQLite recorder (`cmd/dkcp/internal/usage`) that writes the database the reference programs
   write (`~/.kcp/usage.db` or `KCP_USAGE_DB`). It is not yet wired to `dkcp mcp`: no command records events today.
   A new file is readable by its owner only; queries can be stored as a keyed hash. Several servers can open one
