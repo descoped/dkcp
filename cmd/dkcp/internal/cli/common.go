@@ -188,6 +188,12 @@ func writeJSON(w io.Writer, v any) error {
 func readBounded(path string, limit int64) (data []byte, over bool, r *refusal) {
 	unreadable := func(err error) *refusal {
 		if errors.Is(err, fs.ErrNotExist) {
+			// Something is at the path and nothing is behind it: a
+			// symbolic link to a file that is gone. The file is unreadable,
+			// which is another answer than "there is no file".
+			if _, lerr := os.Lstat(path); lerr == nil {
+				return refuse(ExitUsage, CodeFileUnreadable, "%s: a symbolic link to a file that does not exist", path)
+			}
 			return refuse(ExitUsage, CodeFileUnreadable, "%s: the file does not exist", path)
 		}
 		return refuse(ExitUsage, CodeFileUnreadable, "%s: %v", path, underlying(err))

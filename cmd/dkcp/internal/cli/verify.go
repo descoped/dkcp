@@ -157,7 +157,10 @@ func runVerify(app *App, fs *flag.FlagSet, args []string) int {
 	}
 
 	out := verifyJSON{File: path, Envelope: sigPath, KeysGiven: len(keys), Signatures: []signatureJSON{}}
-	if _, err := os.Stat(sigPath); errors.Is(err, os.ErrNotExist) {
+	// Lstat, not Stat: a symbolic link to a file that is gone is something
+	// at the envelope's place that cannot be read, and must not be answered
+	// as "this manifest has no envelope".
+	if _, err := os.Lstat(sigPath); errors.Is(err, os.ErrNotExist) {
 		// No envelope is another answer than a bad one, and it is not an
 		// error of the command: the manifest is not signed.
 		out.Verdict, out.Reason = verdictNotVerified, CodeEnvelopeMissing

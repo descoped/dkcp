@@ -111,6 +111,16 @@ func project(t *testing.T) string {
 	return dir
 }
 
+// symlink makes a symbolic link and reports whether the system let it.
+func symlink(t *testing.T, target, link string) bool {
+	t.Helper()
+	if err := os.Symlink(target, link); err != nil {
+		t.Logf("no symbolic link on this system, those cases are not run: %v", err)
+		return false
+	}
+	return true
+}
+
 // tempFiles returns the names in dir that look like a temporary file of
 // writeAtomic.
 func tempFiles(t *testing.T, dir string) []string {

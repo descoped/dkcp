@@ -181,6 +181,53 @@ func TestVerifyWithoutAnEnvelope(t *testing.T) {
 	}
 }
 
+// TestVerifyASymbolicLinkToNothingIsNotAMissingEnvelope: something is at
+// the envelope's place and cannot be read. That is exit code 2 with
+// file_unreadable; "there is no envelope" would be an answer about the
+// manifest that nothing supports. The same holds for the manifest and for
+// a key file.
+func TestVerifyASymbolicLinkToNothingIsNotAMissingEnvelope(t *testing.T) {
+	signed(t, signature.EdDSA)
+	if !symlink(t, "nothing-here", "dangling") {
+		t.Skip("no symbolic link on this system")
+	}
+	for _, args := range [][]string{
+		{"verify", "--key", "key.pub", "--sig", "dangling"},
+		{"verify", "--sig", "dangling"},
+		{"verify", "--key", "key.pub", "dangling"},
+		{"verify", "--key", "dangling"},
+		{"sign", "--key", "dangling"},
+		{"sign", "--key", "key.pem", "dangling"},
+		{"validate", "dangling"},
+		{"hash", "--check", "dangling"},
+	} {
+		code, out, errOut := run(t, args...)
+		want := "dangling: a symbolic link to a file that does not exist [" + CodeFileUnreadable + "]\n"
+		if code != ExitUsage || out != "" || !strings.HasSuffix(errOut, want) {
+			t.Errorf("%v: exit %d, stdout %q, stderr %q", args, code, out, errOut)
+		}
+	}
+	// The default place of the envelope, too.
+	if err := os.Remove("knowledge.yaml.sig"); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink("nothing-here", "knowledge.yaml.sig"); err != nil {
+		t.Fatal(err)
+	}
+	var doc refusalJSON
+	code, out, _ := run(t, "verify", "--key", "key.pub", "--json")
+	if err := json.Unmarshal([]byte(out), &doc); err != nil || code != ExitUsage || doc.Error != CodeFileUnreadable {
+		t.Errorf("--json: exit %d, stdout %q", code, out)
+	}
+	// With no file and no link there, the answer is "no envelope".
+	if err := os.Remove("knowledge.yaml.sig"); err != nil {
+		t.Fatal(err)
+	}
+	if code, out, _ := run(t, "verify", "--key", "key.pub"); code != ExitFindings || !strings.HasSuffix(out, " ["+CodeEnvelopeMissing+"]\n") {
+		t.Errorf("no envelope: exit %d, stdout %q", code, out)
+	}
+}
+
 // TestVerifyWithoutAKeyGivesNoVerdict: the structure is reported, nothing
 // is called verified, and the exit code is 1.
 func TestVerifyWithoutAKeyGivesNoVerdict(t *testing.T) {
