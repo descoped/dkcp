@@ -1,0 +1,7 @@
+# Signatures and content hashes cover exact bytes, so fixtures and manifests
+# must never go through end-of-line conversion.
+* text=auto eol=lf
+conformance/** -text
+testdata/** -text
+knowledge.yaml -text
+*.sig -text

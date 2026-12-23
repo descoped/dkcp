@@ -1,0 +1,65 @@
+# dkcp
+
+An independent Go implementation of the Knowledge Context Protocol (KCP, the `knowledge.yaml` manifest). It is a
+second implementation: written from the specification and its conformance suite, and used to give the spec feedback.
+
+## Sources of truth
+
+- **The spec:** `~/Code/cantara/knowledge-context-protocol` (`SPEC.md` and the `RFC-*.md` files), at tag `v0.34.0`.
+  That is another repository: read it, never change it.
+- **The suite:** `conformance/upstream/` in this repository, the same tag, copied unchanged.
+- **Order when they disagree:** fixtures, then spec text, then reference code.
+- **Reference code is not a source.** Run it to compare, read it to explain a difference, never port it.
+
+## Rules
+
+1. **Never edit `conformance/upstream/` or `testdata/corpus/upstream/`.** A test recomputes their checksums.
+2. **A disagreement is a finding, never a workaround.** When the spec text, a fixture and the reference code do not
+   agree, or the spec is silent, record it in `docs/spec-findings.md` (evidence with `SPEC.md:line`, the resolution
+   and its grounding, the proposed spec change) and pin it with a fixture in `conformance/proposed/`.
+3. **No model in a trust path.** The core module (the repository root) is deterministic. It never imports
+   `llm-client` and never opens a network connection outside the `federation` package. Only the `author` module
+   calls a model.
+4. **Fail closed, with a stable code.** Every diagnostic and every refusal carries a code that tests and other
+   programs can match. Messages may change; codes may not.
+5. **Bounded input.** Every read has a size limit, every graph walk a depth and count limit. Unit files are read
+   only through `os.Root`.
+6. **Small dependency surface.** The core has one third-party dependency, the YAML parser. Everything else is the
+   Go standard library. A new dependency needs a reason in the pull request.
+7. **Read a library's current documentation before using its API** (the YAML library, `crypto/mldsa`, `os.Root`,
+   the MCP SDK).
+8. **Tests come with the code:** one named test per rule, table-driven where the rule has cases, golden files in
+   `testdata/` beside the package. The clock is always a parameter, never read inside the library.
+9. **`CHANGELOG.md`** gets a line for every change a user can see.
+10. **No licence is chosen yet.** Do not add a `LICENSE` file, licence headers or a licence statement. The vendored
+    upstream material keeps its own notice in `PROVENANCE.md`.
+
+## Layout
+
+Three Go modules. The split is by what may be imported.
+
+| Module | Path | May import |
+|---|---|---|
+| core | `.` (package `dkcp`) | standard library, the YAML parser |
+| author | `author/` | core, `github.com/descoped/llm-client/go` |
+| command | `cmd/dkcp/` | core, author, the MCP Go SDK, SQLite |
+
+Core packages, one feature each: `document` (bytes, YAML nodes, positions), `manifest` (typed model), `validate`,
+`query`, `temporal`, `integrity` (content hashes), `signature` (envelope, registry, verify, sign), `trust`
+(allowlist, tiers), `governance`, `compose`, `render`, `federation`, `sync`. Dependencies point one way: `document`,
+`integrity` and `signature` know nothing above them; `manifest` knows only `document`.
+
+## Commands
+
+```sh
+just check        # gofmt, go vet, staticcheck, go test -race in every module
+just conformance  # upstream suite and proposed fixtures
+just fmt          # format
+```
+
+Run `just check` before every commit.
+
+## Writing
+
+Simple, direct English with the established technical term, in code comments, documentation and commit messages.
+Go doc comments on every exported name. Comments explain why, not what.

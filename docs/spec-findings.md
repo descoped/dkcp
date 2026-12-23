@@ -1,0 +1,566 @@
+# KCP spec findings and proposed resolutions
+
+**Against:** [`Cantara/knowledge-context-protocol`](https://github.com/Cantara/knowledge-context-protocol), spec
+0.34, tag `v0.34.0` (`b5d39ab`). `SPEC.md:n` is a line in that file at that tag.
+
+dkcp is an independent implementation of KCP. Where the spec, its fixtures and the reference code disagree,
+or the spec is silent, this register records the evidence, the options, a recommendation with its grounding, the
+change it asks of the spec, the fixture that would pin it, and what dkcp does until upstream decides.
+
+**State of each finding:** *analysed* (from reading), *confirmed* (a test here reproduces the disagreement),
+*proposed* (raised upstream), *resolved* (upstream decided; the test follows the decision) or *withdrawn* (the code
+did not bear it out). Every finding below is **analysed** unless its heading says otherwise.
+
+---
+
+## 1. Six rules that settle most of the list
+
+Most of the 42 findings are instances of six missing rules. Adopting the rules removes the instances and prevents
+new ones.
+
+**R1. Define the recovery, and let validators be strict.** Today the spec says an id "MUST be unique" and also that
+a duplicate is a warning where the first wins. Both are right, for different roles. RFC 9413 ("Maintaining Robust
+Protocols", IAB 2023) describes what happens when tolerance is left undefined: each implementation recovers in its
+own way and the differences become the de facto protocol. Its remedy is the one HTML5 took: specify the error
+handling exactly. So for every malformed input the spec names one recovery (first wins, drop the edge, treat as
+absent). A **validator** (author time, CI) reports the input as an error or a warning. A **consumer** (run time)
+applies the recovery and continues. Two consumers then always agree.
+
+**R2. Field types come from KCP, not from YAML.** §2.1 fixes booleans and notes that PyYAML and SnakeYAML resolve
+`yes` to a boolean before any code can see it. The same class of defect remains for every other implicit type:
+`version: 1.10` becomes the number 1.1, `010` becomes 8, `2026-02-28` becomes a native date in some loaders and a
+string in others (measured: two Go libraries give a timestamp, one gives a string). The grounded fix is
+schema-directed typing: a parser reads every scalar as its source text (the YAML failsafe schema) and converts it
+by the type KCP declares for that field. Loader version then stops mattering, in every language.
+
+**R3. Fail-safe defaults for fields that grant.** Saltzer and Schroeder's principle (1975): base decisions on
+permission, so that a mistake denies. The spec already does this in places (an unknown `authority` action is
+`denied`, a misspelled `load_eligible` is no grant) and does the opposite in others (a unit with no token estimate
+costs 0 under a budget; a unit with no sensitivity passes a sensitivity ceiling in the reference code). One rule:
+an absent, unknown or invalid value in a field that **describes** is treated as absent; in a field that **grants or
+limits**, as the most restrictive value.
+
+**R4. Conformance belongs to roles, and every MUST has a test.** RFC 2119 §6 asks that MUST be used "only where it
+is actually required for interoperation or to limit behavior which has potential for causing harm". The spec has
+MUSTs that name no actor, MUSTs no test can observe, and "levels" that describe manifests while implementations
+claim them. The roles are already in the text: parser, validator, query processor, verifier, renderer, bridge,
+runtime. Each MUST should name one and be pinned by a fixture.
+
+**R5. Order only what does not commute.** The query pipeline is specified as one sequence, and the two reference
+implementations already order it differently. Filters that are pure predicates on a unit (audience, scope,
+deprecated, capabilities, staleness, validity window) commute, so their order cannot matter and need not be
+specified. Only the order-sensitive steps need an order: score, `not_for`, supersession, sort, budget.
+
+**R6. Bytes are bytes.** The signature covers the raw manifest bytes and a hash covers raw file bytes. Everything
+follows from that: no canonicalisation anywhere, parse the bytes you verified, and keep version control from
+rewriting them.
+
+---
+
+## 2. Stability and process
+
+### S1. The spec has no stability levels (priority 1)
+
+- **Evidence.** 34 minor versions in ten months. RFC-0027, 0029 and 0030 are Draft and their content is in the
+  normative text as "Added in v0.29/0.31/0.32". §4.3d is marked PROPOSED inside a numbered chapter (`:2217`). The core
+  (units, intent, triggers, `depends_on`) has not changed for months and carries the same "Draft" as last week's
+  addition.
+- **Why it matters.** An implementer cannot tell what is safe to build on. This is the largest obstacle to a
+  second implementation and to adoption.
+- **Recommendation.** A stability level on every section: **Stable** (changes only with a major version),
+  **Provisional** (may change in a minor version, with a migration note), **Experimental** (may change or go).
+  A section becomes Stable when two independent implementations pass shared fixtures for it. That is the rule the
+  IETF used for advancing a standard (RFC 2026 §4.1.2: at least two independent and interoperable implementations),
+  and the same idea as alpha, beta and GA in the Kubernetes API. Conformance claims cover Stable sections only.
+- **Spec change.** A status table at the top; a status line under each section heading. No change to any field.
+- **dkcp until then.** Treats §1, §2, §4.1 to §4.10, §5, §7 and §15.1 to §15.7 as the core and reports
+  everything else as provisional in its own documentation.
+
+### S2. Version text contradicts itself (priority 1)
+
+- **Evidence.** The header says 0.34 (`:3`), dated 2026-07-24, while 0.34 was released 2026-12-09. `kcp_version`
+  "MUST be `"0.20"`" (`:205`); "Current valid value: `"0.20"`" (`:3645`). The schema's enum rejects any version it
+  does not list, while §6.1 says to accept an unknown version with a warning. "The closest known version" is not
+  defined. `CHANGELOG.md` has no entry for 0.31 or 0.32. The repository's own manifest has `version: "0.21"`,
+  `kcp_version: "0.34"` and an undefined `spec_version: 0.21.0`.
+- **Recommendation.** One source for the current version, checked by CI (the lockstep gate that exists for the
+  tools can cover the spec text). `kcp_version` is `MAJOR.MINOR`. A consumer processes any version with the rules
+  it implements, since the spec promises additive changes (`:3648`); it warns when the manifest's version is
+  higher than its own. That is the "must ignore" rule of forward compatibility, already stated at `:163`. The
+  schema uses a pattern, not an enum.
+- **Fixture.** A manifest with `kcp_version: "99.0"` expects valid with a warning (exists:
+  `edge-cases/invalid-kcp-version-unknown`); add one that the schema test must also accept.
+- **dkcp until then.** Accepts any value, warns on unknown or higher, never rejects.
+
+### S3. Conformance is defined for manifests and claimed by implementations (priority 1)
+
+- **Evidence.** §8 defines Level 1 to 3 by the fields a manifest contains. `conformance/README.md:107` lets an
+  implementation claim Level N by passing the fixtures of levels 1 to N, and puts `triggers` at Level 1 where §8
+  puts them at Level 3. The README adds a Level 4 (`README.md:323`). The query engine, `content_hash` and `freshness_policy` have no
+  level. C1 to C28 are a second, separate set of conformance clauses.
+- **Recommendation (R4).** Two separate notions. **Adoption levels** describe manifests, for authors, as today.
+  **Conformance classes** describe implementations by role: Parser, Validator, Query processor, Verifier, Renderer,
+  Bridge, Runtime. Each class lists its MUSTs (the C-clauses already map onto roles) and its fixture set. An
+  implementation claims classes, for example "Parser, Validator and Verifier at 0.34". This is how W3C
+  specifications and HTTP (client, server, proxy) state conformance.
+- **Spec change.** §8 split in two; a table from clause to class; the conformance README aligned with it.
+
+### S4. MUSTs that cannot be tested or that name the wrong actor (priority 2)
+
+- **Evidence.** "All KCP metadata is advisory" (`:3962`) beside MUSTs on agents (`:263`, `:3187`, `:3984`). A
+  parser "MUST NOT silently ignore `not_for` when scoring" (`:3460-3461`), though a parser does not score. "MUST enforce
+  a maximum of 50 ... (RECOMMENDED default). Exceeding this limit SHOULD produce a warning" (`:4023`) uses three
+  strengths for one rule. "Each manifest ... MUST NOT reference units from other manifests by path" (`:64`) cannot
+  be checked.
+- **Recommendation (R4).** Each MUST names a conformance class and has a fixture. A sentence nothing can test
+  becomes guidance in lower case (RFC 8174). Limits are stated as: the value every implementation MUST accept, and
+  the value above which it MUST refuse.
+
+### S5. The JSON Schema disagrees with the spec and nothing tests it (priority 2)
+
+- **Evidence.** It lacks `temporal`, `composition`, `content_hash`, `freshness_policy` and `requires_capabilities`.
+  §7.1 says it has a `format` enum; `format` is a free string there. Its enums for `kind`, `scope`, `access` and
+  `sensitivity` reject values the prose says to tolerate. No conformance runner reads it.
+- **Recommendation.** JSON Schema cannot express "accept and warn", so it cannot be the acceptance rule. Declare
+  it an authoring aid, and add one CI test: every fixture that expects `valid: true` must pass the schema. The
+  schema then can never reject what the spec accepts.
+
+---
+
+## 3. Parsing and values
+
+### P1. Only booleans have a scalar rule (priority 1)
+
+- **Evidence.** §2.1 covers booleans. Nothing covers a numeric `version`, a date in `temporal.*` (native dates are
+  tolerated only for `validated` and `updated`, `:1675`), `token_estimate: "1200"`, or a scalar where a list is
+  expected. `language: no` is listed as a common value (`:2371`) and is the string "no" only under YAML 1.2.
+- **Recommendation (R2, R1).** Schema-directed typing, stated once: a parser takes the source text of every scalar
+  and converts by the field's declared type. A value that does not convert is **undeclared**; a validator warns
+  (`wrong_type`), and for a REQUIRED field undeclared means missing.
+- **Fixture.** Extend `value-semantics/` with `version: 1.10` (expects the string `1.10`), `validated: 2026-02-28`
+  unquoted (the string), `token_estimate: "12"` (undeclared), `audience: agent` (undeclared, so an error).
+- **dkcp until then.** Implements exactly this.
+
+### P2. The parse layer "has no diagnostics channel" (priority 2)
+
+- **Evidence.** `:159-161` says a `yes` "will not be rejected loudly" because no channel exists (RFC-0028 OQ4). The
+  fixture family `diagnostics/` already expects warnings for a misspelled field and a malformed boolean.
+- **Recommendation (R1).** Make the channel part of the Parser class: parsing returns a model and a list of
+  diagnostics. The field still fails closed, and the author is told. Failing closed in silence costs an author
+  hours and protects nobody.
+- **Spec change.** Remove the sentence at `:159-161`; add the diagnostic to §2.1.
+
+### P3. "Silently ignore" against "SHOULD warn" (priority 2)
+
+- **Evidence.** Unknown fields and values "MUST be silently ignored" in the field sections (`:163`, `:1782`,
+  `:2341`, `:2403`); §7 says the same values "SHOULD produce warnings" (`:3672-3676`). What ignoring an unknown
+  `kind` means is not said; `:2169` implies it stays "never eligible".
+- **Recommendation (R1, R3).** "Ignore" means the value does not affect processing; it does not mean no message.
+  State the effect per field class: unknown value in a describing field (`format`, `audience`, `update_frequency`)
+  is absent; in a granting or limiting field (`kind`, `access`, `sensitivity`, `authority`, `authority_level`) it is
+  the most restrictive value. Validators warn. Unknown **fields** are kept and not reported, except a name within
+  two edits of a known field.
+
+### P4. Required against defaulted fields, and empty `units` (priority 1)
+
+- **Evidence.** §7 rejects a unit without `scope` or `audience` (`:3701`). §8 says parsers "SHOULD supply default
+  values" for both (`:3736`). The reference parser defaults `scope`, so the fixture for a missing scope has to
+  write `scope: ""` and says so in a comment. The README's Level 1 names three fields (`id`, `path`, `intent`).
+  `units` empty must be rejected (`:3700`); the TypeScript validator warns; the fixture expects invalid and its
+  note says "should handle gracefully".
+- **Options.** (a) Five required fields, no defaults. (b) Three required fields; `scope` and `audience` optional
+  with defaults.
+- **Recommendation: (b).** A required field should be one the unit cannot work without: identity (`id`), location
+  (`path`) and what it answers (`intent`). `scope` and `audience` are filters, and a filter has a natural absent
+  value: no restriction. Every implementation already behaves this way for `scope`. A present but empty or unknown
+  `scope` stays an error. For `units`: an organisation hub may hold only `manifests` and no unit of its own, so
+  `units` is required unless `manifests` or `composition.includes` is non-empty.
+- **Compatibility.** Loosens; no valid manifest becomes invalid. `valid-empty-units` keeps its verdict for a
+  manifest with nothing else in it.
+- **dkcp until then.** Follows the fixtures: absent `scope` defaults with a notice, `scope: ""` is an
+  error, empty `units` is an error.
+
+### P5. Identifier grammar (priority 2)
+
+- **Evidence.** `id` "MUST" match `^[a-z0-9.\-]+$` (`:1681`), but an id outside the pattern is in neither list of
+  §7 and a fixture comment calls it a warning. `temporal.superseded_by` allows `namespace:id` (`:1265`) and
+  composition gives `<prefix>:<id>` (`:1244`), both outside the pattern. Duplicate unit ids warn and the first
+  wins; duplicate `task_types` or `agents` ids reject.
+- **Recommendation (R1).** Two productions: `local-id` (the pattern, starting with a letter or digit) and
+  `qualified-id = prefix ":" local-id`, with a list of where each is allowed. A bad or duplicate id is a validator
+  error; a consumer keeps the first. The difference for `task_types` and `agents` is correct under R3 (they grant)
+  and should be stated as the reason.
+
+### P6. Path rules (priority 1)
+
+- **Evidence.** Traversal: "MUST NOT resolve" but only "SHOULD be rejected" (`:3943`), and not in §7's reject list;
+  the fixtures expect a parse error. Absolute paths, URLs, backslashes and symlinks are not mentioned in the prose
+  (the schema forbids a leading `/`). "Root directory" is not defined. For federated results the path resolves
+  against the sub-manifest's base URL (`:4120`).
+- **Recommendation.** Define `path` as a relative reference in the sense of RFC 3986 §4.2 with no scheme, no
+  authority, no query and no fragment, resolved against the manifest's own location (§5 of that RFC), so one rule
+  covers files and URLs. For files: the resolved target, after symbolic links, MUST be inside the manifest's
+  directory (CWE-22 and CWE-59; the reference bridge follows links today). A violation rejects the manifest, as
+  the fixtures already expect.
+- **Fixture.** Path vectors: `a/../b` (allowed), `../x`, `/x`, `C:\x`, `a\b`, `http://h/x`, `a/%2e%2e/b`, and a
+  symlink case for implementations with a file system.
+- **dkcp until then.** Refuses all of these at parse, and reads files only through `os.Root`.
+
+### P7. No limits for local files; incomplete limits for remote ones (priority 2)
+
+- **Evidence.** Size and count limits are SHOULD and only for "untrusted environments" (`:3947`). Nothing bounds
+  YAML alias expansion. The reference code has no limit at all.
+- **Recommendation (R4).** Two numbers per dimension: a floor every implementation MUST accept (1 MiB, 10,000
+  units, as the spec already suggests for remote manifests) and the right to refuse above a stated ceiling. Alias
+  expansion MUST be bounded (the "billion laughs" class). RFC 8259 §9 allows implementation limits; an
+  interoperable format also needs the floor.
+
+### P8. Trigger limits (priority 3)
+
+- **Evidence.** "MUST NOT exceed" against "truncate and warn". It is not said whether 60 counts bytes, UTF-16
+  units or code points; JavaScript and Java count UTF-16 units, Python and Go count differently.
+- **Recommendation.** Count Unicode code points. Validator warns; consumer truncates to 60 code points and ignores
+  entries after the twentieth.
+
+---
+
+## 4. Query
+
+### Q1. The scoring table, its examples and the reference code disagree (priority 1)
+
+- **Evidence.**
+  - Table (`:4129-4133`): +5 per term matching any trigger, +3 per term in `intent`, +1 per term in `id` or `path`,
+    all by case-insensitive substring.
+  - Reference code: +5 per matching (term, trigger) pair, +1 for `id` and +1 for `path`.
+  - Example 15.10.2 (`:4310`): `deploy-overview` scores 6 for the term `deploy` ("trigger 5 + path 1"). By the
+    table it scores 9: its intent "What is the **deploy**ment architecture ..." contains the term.
+  - Example 15.10.3 (`:4356`): a score for `path("api-key")` on `docs/getting-started.md`, which does not contain
+    it.
+  - Example 15.10.1 (`:4269`): the term `"expense report"` credits `intent("expense")`, which implies splitting
+    terms into words; the text never says so.
+- **Analysis.** Counting pairs rewards a unit for listing near-synonyms: twenty triggers that contain `deploy` give
+  100 points for one term. Ranking then measures how many triggers an author wrote, and a manifest can raise its
+  own units by stuffing. Information retrieval met this decades ago: term frequency must saturate, which is what
+  the `k1` term of BM25 does, and fields are weighted, as in BM25F. The table's rule (one award per term and
+  field, weights 5, 3, 1) is the bounded, field-weighted form. It is also the only one of the two that a per-term
+  maximum can be stated for (9 points), which makes scores comparable across units.
+- **Recommendation.** The table is right; the reference code and the three examples change. State explicitly:
+  one award per term per field; `id` and `path` are one field; a term is matched whole, with no splitting; a unit
+  with score 0 is not returned when terms were given; an alias match scores 1 with reason `alias`.
+- **Open, to be measured:** whether substring matching is the best rule. It handles inflection and compound words
+  (`kunde` in `kundeservice`) and needs no tokenizer, which matters for manifests in Norwegian or German and for
+  languages without spaces. It also lets `the` match `authentication`. The alternative is matching at token
+  prefixes. dkcp implements both as scorers and measures them with `dkcp eval` on real manifests; the
+  numbers go to the spec discussion.
+- **Fixture.** A query fixture family (C1 below), starting with the corrected examples.
+
+### Q2. "Case-insensitive" is not defined (priority 2)
+
+- **Evidence.** Every match is "case-insensitive substring". Lower-casing differs by language runtime and locale
+  (the Turkish dotless i is the classic case).
+- **Recommendation.** Locale-independent Unicode simple case folding on NFC-normalised text, stated once in §15.
+
+### Q3. "Alternative scoring algorithms are permitted" (priority 1)
+
+- **Evidence.** `:4126-4127`: implementations SHOULD use the table; alternatives are permitted "but the default
+  SHOULD produce equivalent ordering".
+- **Why it matters.** With this sentence no query result can be tested, and upstream's own pitch for its planner
+  is that every decision is reproducible.
+- **Recommendation.** The table becomes the **baseline scorer**: normative, deterministic, required of the Query
+  processor class and pinned by fixtures. Another scorer is allowed when the response names it (`scoring: <name>`)
+  and the baseline remains available on request.
+
+### Q4. A unit with no estimate costs nothing under a budget (priority 1)
+
+- **Evidence.** `:4154`: units without `token_estimate` "are always included, since their cost is unknown and
+  presumed small".
+- **Analysis (R3).** A budget exists to protect a context window. Unknown cost presumed small is the fail-open
+  choice: a 300-page PDF with no estimate passes every budget.
+- **Recommendation.** Under a budget, a unit without `token_estimate` uses `hints.size_bytes / 4` when declared;
+  otherwise it is taken after all estimated units and the response carries `budget_exact: false`. A request field
+  `on_missing_estimate: include | exclude` (default `include`, for compatibility) lets a strict caller exclude.
+  Validators warn on a missing estimate. A maintained manifest has one on every unit, so the case disappears.
+- **dkcp until then.** Costs 0 as the spec says, uses `size_bytes / 4` when declared, sets
+  `budget_exact: false`, and offers the strict option. `dkcp sync` writes an estimate on every unit.
+
+### Q5. Budget selection is under-specified (priority 2)
+
+- **Evidence.** Not stated: whether the top-N cut applies before or after the budget walk; what a budget of 0
+  means; a `summary_unit` that does not exist or is already in the results; the score and reason of a substituted
+  summary (the example keeps the original's).
+- **Recommendation.** The budget walk runs over all candidates; the cap applies after it and only when the caller
+  sets one, since the budget is already a limit. A substituted summary keeps the original's score and carries
+  `substituted_for: <unit id>`. A dangling or already-included summary means the original is skipped.
+
+### Q6. Filter order (priority 2)
+
+- **Evidence.** "score → `not_for` → temporal → top-N" (`:4417`). The positions of the audience, scope,
+  sensitivity, deprecated, capability and staleness filters are never stated. The reference CLI and bridge order
+  `not_for` and temporal differently. For federation the order is different again (`:808-833`).
+- **Recommendation (R5).** Unit predicates first, in any order (audience, scope, sensitivity, deprecated,
+  capabilities, staleness, validity window), then the ordered steps: score, `not_for`, supersession, sort, budget,
+  cap. The validity window is a predicate and belongs with the others. Supersession is order-sensitive (it asks
+  whether the successor is selectable) and gets its own step after `not_for`.
+
+### Q7. Dates and time (priority 2)
+
+- **Evidence.** Staleness uses "semver date comparison" (`:4181`). "Today" has a time zone only in the federation
+  section (UTC, `:809`). Bounds may be a date or a datetime; the reference code compares the strings, so
+  `as_of: 2026-06-01` is before `valid_from: 2026-06-01T12:00:00Z` and the unit is excluded on its first day.
+- **Recommendation.** All evaluation in UTC. A date means the whole UTC day; a datetime means an instant; a unit is
+  active on `as_of` when its window and the `as_of` day intersect. Comparison is on RFC 3339 values, never on
+  strings. Staleness is the count of whole UTC days between `validated` and the evaluation date.
+- **Fixture.** Temporal vectors with a date against a datetime on the same day, and a window that ends today.
+
+### Q8. Undeclared sensitivity under a ceiling (priority 2)
+
+- **Evidence.** `:2813`: undeclared sensitivity is "unknown rather than ... `public`". The reference bridge treats
+  it as `public` under `sensitivity_max`.
+- **Recommendation (R3).** Effective sensitivity is the unit's, else the root `compliance.sensitivity`, else
+  unknown. Unknown is excluded when a ceiling is set, and the response says so.
+
+### Q9. `not_for` matching (priority 2)
+
+- **Evidence.** The direction of the match is not stated; by §15.4's basis and the example it is "the entry
+  contains the term". The demotion weight is "implementation-defined" and "a stronger match" is undefined.
+- **Analysis.** With one-word terms, as the reference CLI produces, a single shared word fires the rule: the
+  question "how do I configure api login tokens" has the term `login`, which the entry "End-user login and session
+  management" contains. Under `not_for_strict` the unit is then removed for a question it should answer.
+- **Recommendation.** State the direction. Fix the demotion (halve, minimum 1, as the reference code does),
+  because a normative baseline cannot have an undefined step. Measure the alternative (fire only when every word
+  of the entry is among the terms) with the evaluation harness before changing the rule.
+
+### Q10. Response shape and errors (priority 2)
+
+- **Evidence.** The spec names `unit_id` and `source_manifest`; the reference bridge returns `id` and no
+  `source_manifest`. `match_reason` has no `alias`; `matched_alias` is named (`:1747`) but not in the table. The
+  `temporal` block appears in results under `include_all_temporal` but not in the shape. `temporal_query_conflict`
+  is an "error code" with no place to carry it.
+- **Recommendation.** One envelope: `{results, warnings, error}` with a registry of codes (see C3). For MCP the
+  bridge returns it as structured tool output.
+
+### Q11. Editorial (priority 3)
+
+- The request table sends `has_capabilities` to §15.5, `exclude_stale` to §15.6 and `federation_scope` to §15.7;
+  the sections are §15.6, §15.7 and §15.8. `:4132` cites "`intent` (§4.5)"; intent is §4.4. The bare and `tool:`
+  capability forms "SHOULD" be equivalent, which leaves two implementations free to disagree: make it MUST.
+
+---
+
+## 5. Integrity and trust
+
+The signature design (§16.2a, §16.2b, RFC-0032, RFC-0033) is the most precise part of the spec: strict parsing, a
+closed registry, vectors with oracle cases. The findings are at its edges.
+
+### T1. "Canonical" where there is no canonical form (priority 2)
+
+- **Evidence.** `manifest_hash` is "the canonical manifest YAML" (`:298`); RFC-0019 §4.3 compares "canonical
+  bytes"; §16.2a says "there is no canonicalization step" (`:4591`); include hashes are over "raw bytes" (`:1266`).
+  `:3471` still says "detached JWS".
+- **Recommendation (R6).** Raw bytes is the right design: YAML has no standard canonical form, and
+  canonicalisation before verification is a known source of signature bypasses (the reason DSSE, the envelope used
+  by in-toto and Sigstore, signs the payload bytes as they are). Remove the word "canonical" and the JWS remark,
+  and add the one missing rule: a verifier MUST parse the same bytes it verified.
+
+### T2. Version control rewrites the signed bytes (priority 1, new)
+
+- **Evidence.** The spec, RFC-0019 and RFC-0032 do not mention line endings. Git with `core.autocrlf=true`, the
+  default of Git for Windows, checks text files out with CRLF.
+- **Why it matters.** On such a checkout the signature of `knowledge.yaml` fails and every `content_hash` of a
+  text file mismatches, for an untouched repository. The tier becomes `failed` and the cause is invisible.
+- **Recommendation (R6).** A normative note: producers SHOULD mark the manifest, its `.sig` and hashed files as
+  not subject to end-of-line conversion (`.gitattributes`: `knowledge.yaml -text`, and the same for hashed paths).
+  Verifiers SHOULD name the likely cause when a mismatching file contains CRLF.
+- **dkcp until then.** `dkcp init` writes the `.gitattributes` lines; `dkcp verify` and `check` add the hint.
+
+### T3. No freshness, no rollback protection, no revocation (priority 1)
+
+- **Evidence.** "A KCP signature over old bytes remains valid indefinitely" (`:1379`). The threat list T1 to T14
+  has no rollback or freeze entry.
+- **Why it matters.** An attacker who controls a mirror serves last year's signed manifest: before a `deny` was
+  added, before a unit was deprecated, with the hashes of a document since corrected. It verifies as `trusted`.
+- **Grounding.** This is the rollback and freeze attack of The Update Framework, and TUF's remedies fit: a version
+  inside the signed metadata that consumers never accept going backwards, and an expiry inside the signed
+  metadata.
+- **Recommendation.** KCP already has both fields inside the signed bytes. (1) A verifier that has seen a manifest
+  for an origin and key SHOULD refuse one whose `version` or `updated` is older (`rollback_suspected`). (2) A root
+  `temporal.valid_until` in the past caps the tier at `known` (`manifest_expired`). (3) The allowlist gets
+  `revoked_keys`: a signature by a revoked key is `failed`, where removing the key today only lowers it to `known`.
+- **Compatibility.** Additive. Manifests without `valid_until` behave as now.
+- **dkcp until then.** The three checks exist as opt-in policy in the consumer's own configuration, and a
+  tier they lower names the reason. The default tier is upstream's.
+
+### T4. `content_hash` gaps (priority 2)
+
+- **Evidence.** A directory unit that contains the manifest can never have a stable hash, and §1.2 allows the
+  manifest to live in `/docs/`, where `path: docs/` is natural. Not specified: a file path that is a symlink, file
+  names that are not UTF-8, hex case of the declared value, units with remote content. "No exclusions" (`:3490`)
+  means a directory unit at a repository root hashes `.git/`.
+- **Recommendation.** Exclude exactly two files from a directory hash, by path: the manifest and its `.sig` (both
+  are covered by the signature). File names are UTF-8 in NFC with `/`; anything else is an error. Declared hex is
+  compared case-insensitively and written in lower case. A symlink is followed only inside the manifest's
+  directory. Validators warn when a directory unit contains version control metadata.
+- **Fixture.** A small tree with its expected SHA-256, including an empty file, a nested directory and the
+  manifest inside the tree.
+- **dkcp until then.** Hashes with no exclusions, as the spec says, so its digests equal upstream's, and
+  reports a directory unit that contains the manifest or its signature as the error `hash_covers_manifest`.
+
+### T5. The allowlist format is not in the spec (priority 2)
+
+- **Evidence.** `~/.kcp/trusted-keys.yaml` is the only trust root. Its format is in RFC-0018 §9; the spec cites it
+  as "§9" (`:1218`, `:1246`, `:4689`), which is "Relationship to llms.txt". `discovery.verified_by` cites
+  `signing.public_key` (`:3268`), which does not exist.
+- **Recommendation.** Move the format into the spec as its own section with a schema and fixtures. Decide the
+  scope-less key by a fixture: the text gives it standing for every origin and no evidence requirement (`:4559`),
+  the reference code caps it. A signature binds content, not location, so the text is consistent; a validator
+  should warn on a scope-less entry because it is a grant for every origin.
+
+### T6. Federation: four statements about traversal (priority 1)
+
+- **Evidence.** "Parsers MUST resolve the full transitive graph" (`:935`). Tools without federation "MUST silently
+  ignore it" (`:1022`). Recursive scope is "deferred" for its SSRF amplification (`:4198`). Renderers "MUST NOT
+  auto-traverse ... below `trusted`" (`:4730`). Composition has no depth limit at all.
+- **Recommendation.** Traversal is never implicit. A consumer fetches a federated manifest only when a request
+  asks for it (`federation_scope: declared`, one hop) and the declaring manifest's tier allows it. `:935` goes.
+  Limits become MUST with their values (R4): depth 5, 50 manifests, 1 MiB, 10 seconds, and the same depth for
+  composition. `local_mirror` follows the path rule of P6 and is tiered by its own signature.
+
+### T7. The address check for remote fetches is incomplete (priority 1)
+
+- **Evidence.** `:4011-4014` lists RFC 1918, `169.254.0.0/16`, `127.0.0.0/8` and `::1`, checked "after DNS
+  resolution".
+- **Missing.** IPv6 unique local (`fc00::/7`) and link-local (`fe80::/10`), IPv4-mapped IPv6 (`::ffff:0:0/96`),
+  `0.0.0.0/8`, carrier-grade NAT (`100.64.0.0/10`), and the rule for redirects. A check after resolution and a
+  connection to a second resolution is the rebinding gap itself.
+- **Recommendation.** Refer to the IANA special-purpose registries (RFC 6890) for the address set. The check
+  applies to the address the connection is made to, at connect time, on every redirect hop.
+- **Fixture.** Address classification vectors (address, expected allowed or refused).
+
+### T8. Attestation gating checks presence (priority 2)
+
+- **Evidence.** C20 (`:4791-4797`): a bridge refuses a restricted unit unless the client "has presented the
+  credential type", and "MUST NOT itself call `attestation_url`".
+- **Recommendation.** Call it what it is. C20 is a protocol step, not access control, and the spec should say a
+  bridge MUST NOT present it as one. Real access control for a bridge is transport authentication (for MCP, its
+  OAuth-based authorization), with `auth_scope` mapped to a scope. The spec's own threat T4, "signature theatre",
+  has a twin here.
+
+### T9. Smaller points (priority 3)
+
+- The RFC-0018 §5.2 example shows `tier: trusted` with `confidence: 0.6`; the mapping says 0.7 (`:4724`).
+- `load_eligible` means a producer's grant in a manifest and a renderer's decision in its output. Name the output
+  differently.
+- The unit temporal filter at `:3557` omits a null `valid_from`.
+
+---
+
+## 6. Governance
+
+These sections are the newest, and they are where the spec is least settled, so findings here are fewer and broader.
+
+### G1. Advisory, verifiable, governing (priority 1)
+
+- **Evidence.** One sentence calls everything advisory (`:3962`); the governance sections bind runtimes with MUST.
+- **Recommendation.** Three classes of field, named in the spec. **Describing** fields inform an agent (`intent`,
+  `audience`, `payment`). **Verifiable** fields are checked by a tool (`content_hash`, signature, `temporal`).
+  **Governing** fields bind a conformant runtime (`load_eligible`, `action_scope`, `authority_level`,
+  `grant_ceiling`). A static file declares all three; the conformance classes of S3 say who must act on each.
+
+### G2. Draft RFCs carry normative text (priority 1)
+
+- **Evidence.** RFC-0027 (playbooks), 0029 and 0030 (prohibitions) are Draft; their rules are in §4.3a and §4.3b
+  with validator MUSTs and a fixture (`eligibility/composition`). `charter` is PROPOSED and is absent from the
+  schema.
+- **Recommendation.** S1 answers it: these sections are Provisional, `charter` is Experimental, and neither is
+  part of a conformance claim until promoted.
+
+### G3. What a static tool can check, stated as vectors (priority 2)
+
+- **Evidence.** The effective authority level (minimum over sources, binding sources named), `action_scope`
+  matching (deny wins, `**` crosses segments) and the playbook step graph are all deterministic, and no fixture
+  covers them beyond one eligibility case.
+- **Recommendation.** Vector files for each: inputs and the expected level with its binding sources; an attempt
+  against a scope with the expected verdict and matched pattern. Several implementations exist or are planned for these clauses; shared vectors are how they stay equal.
+
+---
+
+## 7. Observability
+
+### O1. The usage database has no schema in the spec (priority 2)
+
+- **Evidence.** §17 names five tables and gives no column types, keys or indexes. "The four stats counters" are
+  not named (`:4878`); "five lifecycle events" appear in a list of eight (`:4874`). Only the Java bridge writes the
+  database; the TypeScript `stats` command tells users to run a bridge that writes nothing.
+- **Recommendation.** Publish the DDL as a file in the spec repository with a `user_version`, and define the event
+  first as JSON (one object per line), with SQLite as one store for it. An implementation in a language without a
+  bundled SQLite can then conform.
+
+---
+
+## 8. The conformance suite
+
+### C1. Nothing tests the query (priority 1)
+
+- **Evidence.** No fixture covers scoring, budget selection, `not_for`, temporal queries or the capability and
+  staleness filters. Three implementations disagree today and no test shows it.
+- **Proposal.** A fixture family `query/<name>/` with `knowledge.yaml`, `request.json` (including the evaluation
+  date) and `expected.json` (unit ids in order, score, reasons, substitutions, exclusions). dkcp writes
+  them first for itself, in upstream's format, in `conformance/proposed/`.
+
+### C2. Pure functions have no vectors (priority 2)
+
+- **Proposal.** Vector files for: `serving` URL matching, validity windows, directory hashes, path containment,
+  address classification, glob matching for `action_scope`, effective authority. Each is a pure function and the
+  cheapest kind of fixture.
+
+### C3. Any error passes (priority 2)
+
+- **Evidence.** Messages are never compared and there are no codes; a runner checks only that some error exists
+  when `valid` is false. An implementation can be right for the wrong reason.
+- **Proposal.** A registry of diagnostic codes in the spec (`rumored-confidence-ceiling` and
+  `temporal_query_conflict` already point the way), and `expected.json` naming the codes that must appear.
+
+### C4. Each runner lives inside one implementation (priority 2)
+
+- **Evidence.** There are four runners in three languages. The TypeScript runner has file-name exceptions the
+  others lack. A new language must write its own and prove it equivalent.
+- **Proposal.** One black-box contract: an implementation offers a command that takes a request in JSON and
+  answers in JSON (`validate`, `query`, `verify`, `hash`, ...), and one driver runs every fixture against any
+  implementation. This is how the JSON Schema Test Suite and Web Platform Tests work, and how llm-client's shared
+  test suite checks five languages.
+
+### C5. Housekeeping (priority 3)
+
+- Ten YAML fixtures in the validation families have no expected file and never run. The suite has no version of its own; a `since` field per
+  fixture would let an implementation pinned to an older spec select its set.
+
+---
+
+## 9. Defects in the reference code
+
+These are code issues, not spec issues. They matter because the reference code is what people run. Defects with a
+security effect are not listed here; they go to the maintainer first.
+
+| # | Defect | Where |
+|---|---|---|
+| X6 | No limit on manifest size or alias expansion | parsers |
+| X7 | Scoring counts (term, trigger) pairs and scores `id` and `path` separately (Q1) | `cli/src/query.ts:48-88` |
+| X8 | `max_token_budget`, `has_capabilities` and `exclude_stale` are not implemented in any language | all bridges |
+| X9 | Only the Java bridge writes the usage log that `kcp stats` reads | `stats.ts:36` |
+| X10 | `import-okf` builds `depends_on` from file names and unit ids from titles, so the edges dangle | `cli/src/import-okf.ts:246` |
+| X11 | The MCP server reports version `0.6.0`; `import-okf` writes `kcp_version: "0.21"`; the Python `init` writes `"0.11"` | several |
+
+The "53 to 80% fewer tool calls" claim has no reproducible measurement in the repository. A protocol for one (fixed
+model and agent, N repositories, tool calls and answer correctness with and without a manifest) would let the claim
+be checked, and `dkcp eval` gives the deterministic half of it.
+
+---
+
+## 10. Order of work on the findings
+
+| First | Why |
+|---|---|
+| S1, S3 | Stability levels and conformance classes make every other change small and local |
+| Q1, Q3, C1 | The central algorithm has three versions and no test |
+| P1, P4, P6 | Value typing, required fields and paths are where two parsers differ on ordinary manifests |
+| T2, T3, T7 | Signatures that fail on Windows checkouts, rollback, and the fetch guard |

@@ -1,0 +1,11 @@
+/bin/
+/dist/
+/.interop/
+.kcp/cache/
+.kcp/index/
+*.test
+*.out
+go.work
+go.work.sum
+.DS_Store
+.claude/worktrees/

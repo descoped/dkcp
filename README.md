@@ -1,0 +1,52 @@
+# dkcp
+
+An independent Go implementation of the [Knowledge Context Protocol](https://github.com/Cantara/knowledge-context-protocol)
+(KCP): the `knowledge.yaml` manifest that tells an AI agent which knowledge a project has, what question each piece
+answers, and which pieces to load within a token budget.
+
+**Status:** early development. Nothing is released.
+
+## What it is
+
+- **A Go library** that reads, validates, queries and verifies KCP manifests.
+- **`dkcp`**, a command-line tool, and later an MCP server.
+- **A second implementation.** It is written from the specification and its conformance suite, not ported from the
+  reference code. Where the specification, its fixtures and the reference code disagree, the difference is recorded
+  with a proposed resolution in [`docs/spec-findings.md`](docs/spec-findings.md) and pinned by a fixture in
+  [`conformance/proposed/`](conformance/proposed/).
+
+It implements the upstream format and does not fork it: a manifest written by dkcp is a valid
+`knowledge.yaml` for every other KCP tool, and the reverse.
+
+## What it adds
+
+- **A manifest that stays true.** Every field a machine can compute is computed, and one command fails the build
+  when the manifest and the files disagree.
+- **AI authoring of the fields that take judgement** (`intent`, `triggers`, `not_for`, summaries), as a reviewable
+  change to the file. No model is ever part of validation, selection or a trust decision.
+- **One static binary and one Go library.**
+
+## Layout
+
+| Module | Path | Holds |
+|---|---|---|
+| core | `github.com/descoped/dkcp` | everything deterministic; no model client, no network |
+| author | `github.com/descoped/dkcp/author` | everything that calls a model |
+| command | `github.com/descoped/dkcp/cmd/dkcp` | the CLI and the MCP server |
+
+`conformance/upstream/` is the upstream conformance suite at spec tag `v0.34.0`, copied unchanged.
+
+## Development
+
+Requires Go 1.27 and [`just`](https://just.systems).
+
+```sh
+just check        # format, vet, lint, tests with the race detector
+just conformance  # the upstream suite and the proposed fixtures
+```
+
+## Licence
+
+No licence has been chosen yet; until one is, all rights are reserved. The test material copied from the Knowledge
+Context Protocol repository (`conformance/upstream/` and `testdata/corpus/upstream/`) is under the Apache License 2.0
+of that project; each directory has a `PROVENANCE.md` with the source tag and commit.
