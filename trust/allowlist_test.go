@@ -400,6 +400,10 @@ func TestAllowlistScopeNotNormalized(t *testing.T) {
 		"github.com/ Acme":              false,
 		"github.com/Acme\n":             false,
 		"github.com/acme/UPPER-is-fine": true,
+		"github.com:443/Acme":           false,
+		"github.com./Acme":              false,
+		"github.com/Acme/../Other":      false,
+		"github.com/Acme?ref=main":      false,
 	}
 	for domain, normalized := range cases {
 		a, ds := NewAllowlist([]Key{{KeyID: "k", PublicKey: fixtureKey, Domains: []string{domain}}}, Policy{})

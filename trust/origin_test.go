@@ -1,6 +1,9 @@
 package trust
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 // TestNormalizeOrigin: the scheme and the credentials go, the host is put in lower case, trailing slashes and a
 // .git suffix go, and the path keeps its case (SPEC.md §16.2, RFC-0018 §4.1).
@@ -142,5 +145,46 @@ func TestOriginEscalates(t *testing.T) {
 		if o.escalates(false) != tc.plain || o.escalates(true) != tc.opted {
 			t.Errorf("%s: escalates %v, and %v when derived is allowed", tc.evidence, o.escalates(false), o.escalates(true))
 		}
+	}
+}
+
+// TestOriginProblem: an origin value is compared with scopes only in the form NormalizeOrigin gives, and never
+// with port 443. Every other value has a text that says what is wrong and, where there is one, the form to use.
+func TestOriginProblem(t *testing.T) {
+	for _, value := range []string{"github.com/Acme/lib", "github.com", "git.acme.example:8443/team/lib", "git.acme.example:22/team",
+		"[2001:db8::1]:8443/Acme", "[2001:db8::443]/Acme", "github.com/Acme/port:443", "github.com//Acme", "github.com/ACME"} {
+		if problem := originProblem(value); problem != "" {
+			t.Errorf("%q is refused: %s", value, problem)
+		}
+		if again := NormalizeOrigin(value); again != value {
+			t.Errorf("%q is accepted and is not what NormalizeOrigin gives (%q)", value, again)
+		}
+	}
+	for value, want := range map[string]string{
+		"GitHub.com/Acme/lib":         `"github.com/Acme/lib"`,
+		"github.com./Acme/lib":        `"github.com/Acme/lib"`,
+		"https://github.com/Acme/lib": `"github.com/Acme/lib"`,
+		"git@github.com:Acme/lib.git": `"github.com/Acme/lib"`,
+		"github.com/Acme/lib.git":     `"github.com/Acme/lib"`,
+		"github.com/Acme/lib/":        `"github.com/Acme/lib"`,
+		"github.com/Acme/../Evil":     `"github.com/Evil"`,
+		" github.com/Acme":            `"github.com/Acme"`,
+		"github.com:443/Acme/lib":     `give the origin as "github.com/Acme/lib"`,
+		"github.com:443":              `give the origin as "github.com"`,
+		"[2001:db8::443:1]:443/Acme":  `give the origin as "[2001:db8::443:1]/Acme"`,
+		"github.com/Acme?ref=main":    "no origin can be read",
+		"git hub.com/Acme":            "no origin can be read",
+		"github.com\\Acme":            "no origin can be read",
+		"/Acme/lib":                   "no origin can be read",
+		"github.com:ssh/Acme":         `"github.com/ssh/Acme"`, // the scp-like form
+	} {
+		if problem := originProblem(value); !strings.Contains(problem, want) {
+			t.Errorf("%q: %q, want a text with %s", value, problem, want)
+		}
+	}
+	// What NormalizeOrigin gives for a URL with the default port written out is kept as its own origin, and is
+	// the one result of NormalizeOrigin that Decide refuses.
+	if got := NormalizeOrigin("https://github.com:443/Acme/lib.git"); got != "github.com:443/Acme/lib" || originProblem(got) == "" {
+		t.Errorf("%q, problem %q", got, originProblem(got))
 	}
 }

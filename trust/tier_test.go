@@ -648,6 +648,54 @@ func TestDecideTrustedWithoutTheOriginBeforeTrustedThroughIt(t *testing.T) {
 	}
 }
 
+// TestDecideOriginNotNormalized: an origin that is not in the form NormalizeOrigin gives, or that names port 443,
+// is refused with its own reason and a text that names the form to use. Compared as it is, such an origin is
+// outside every scope: a signed manifest would be known and an unsigned one unsigned at an origin the consumer
+// pinned, with nothing to say why. The refusal does not depend on the envelope or on the allowlist.
+func TestDecideOriginNotNormalized(t *testing.T) {
+	m := []byte(plain)
+	k := newKey(t, signature.EdDSA, "acme")
+	pinning := allow(t, Policy{}, k.entry("github.com/Acme"))
+	signed := EnvelopeBytes(sign(t, m, k))
+	for value, want := range map[string]string{
+		"GitHub.com/Acme/lib":         `"github.com/Acme/lib"`,
+		"github.com./Acme/lib":        `"github.com/Acme/lib"`,
+		"https://github.com/Acme/lib": `"github.com/Acme/lib"`,
+		"github.com/Acme/lib.git":     `"github.com/Acme/lib"`,
+		"github.com:443/Acme/lib":     `port 443`,
+		"github.com/Acme/lib?x":       `no origin can be read`,
+	} {
+		for _, evidence := range []Evidence{EvidenceAsserted, EvidenceFetched, EvidenceDerived} {
+			origin := Origin{Value: value, Evidence: evidence}
+			for _, in := range []Input{
+				{Manifest: m, Envelope: signed, Allowlist: pinning, Origin: origin},
+				{Manifest: m, Envelope: NoEnvelope(), Allowlist: pinning, Origin: origin},
+				{Manifest: m, Envelope: NoEnvelope(), Origin: origin},
+			} {
+				d := Decide(in)
+				wantDecision(t, d, TierFailed, ReasonOriginNotNormalized)
+				if !strings.Contains(d.Detail, want) || d.Pinned {
+					t.Errorf("%q: detail %q, pinned %v", value, d.Detail, d.Pinned)
+				}
+			}
+		}
+	}
+	// The same place in normal form is pinned and trusted, another port is another origin, and a value that
+	// says there is no origin is not judged.
+	d := Decide(Input{Manifest: m, Envelope: signed, Allowlist: pinning, Origin: asserted("github.com/Acme/lib")})
+	wantDecision(t, d, TierTrusted)
+	d = Decide(Input{Manifest: m, Envelope: signed, Allowlist: pinning, Origin: asserted("github.com:8443/Acme/lib")})
+	wantDecision(t, d, TierKnown, ReasonKeyOutOfScope)
+	if d.Pinned {
+		t.Error("an origin with another port is pinned by a scope without it")
+	}
+	for _, origin := range []Origin{{}, {Value: UnknownOrigin}, {Value: "GitHub.com/Acme", Evidence: EvidenceNone}} {
+		if d := Decide(Input{Manifest: m, Envelope: NoEnvelope(), Origin: origin}); d.Tier != TierUnsigned {
+			t.Errorf("%+v: tier %s with %v", origin, d.Tier, d.Reasons)
+		}
+	}
+}
+
 // TestDecideUnknownOrigin: a manifest with no derivable origin is never pinned. When the allowlist has scopes
 // the consumer is warned, or the manifest is refused in strict mode (SPEC.md §16.2).
 func TestDecideUnknownOrigin(t *testing.T) {

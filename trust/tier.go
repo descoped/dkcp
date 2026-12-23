@@ -50,6 +50,9 @@ const (
 	// ReasonAllowlistInvalid: the allowlist was refused when it was read. The second reason of the decision is
 	// the code of the error, such as allowlist_duplicate_key_id.
 	ReasonAllowlistInvalid Reason = "allowlist_invalid"
+	// ReasonOriginNotNormalized: Input.Origin.Value is not an origin in normal form, or names port 443. A scope is
+	// compared with the origin as text, so such an origin would be outside every scope and every pin.
+	ReasonOriginNotNormalized Reason = "origin_not_normalized"
 	// ReasonEnvelopeNotProvided: the Input does not say whether a signature envelope exists. A caller sets
 	// Envelope with [NoEnvelope], [EnvelopeBytes] or [ReadEnvelope]; a missing answer is never read as unsigned.
 	ReasonEnvelopeNotProvided Reason = "envelope_not_provided"
@@ -379,8 +382,8 @@ type Input struct {
 //
 // The rules, in order (SPEC.md §16.2, §16.2a, §16.2b; RFC-0032 §5; RFC-0033 §6.3):
 //
-//  1. A refused allowlist, an Input that does not say whether an envelope exists, and a model parsed from other
-//     bytes each give failed.
+//  1. A refused allowlist, an Input that does not say whether an envelope exists, a model parsed from other
+//     bytes, and an origin that is not in the form NormalizeOrigin gives each give failed.
 //  2. The origin is pinned when the scope of any allowlist entry covers it, and quantum-safe pinned when such an
 //     entry has a quantum-safe algorithm. An unknown origin is never pinned.
 //  3. With no envelope the tier is unsigned, or failed when the origin is pinned.
@@ -444,6 +447,12 @@ func decide(in Input, verify func(manifest, envelope []byte) signature.Result) D
 	if in.Model != nil {
 		if doc := in.Model.Document(); doc != nil && !bytes.Equal(doc.Bytes(), in.Manifest) {
 			return d.fail(ReasonManifestModelMismatch, "the parsed manifest was not parsed from the bytes being judged")
+		}
+	}
+
+	if d.Origin.Known() {
+		if problem := originProblem(d.Origin.Value); problem != "" {
+			return d.fail(ReasonOriginNotNormalized, problem)
 		}
 	}
 

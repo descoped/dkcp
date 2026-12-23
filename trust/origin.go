@@ -1,6 +1,9 @@
 package trust
 
-import "strings"
+import (
+	"fmt"
+	"strings"
+)
 
 // Evidence is the evidence class of an origin: who controls the bytes the origin was read from (SPEC.md §16.2,
 // RFC-0019 §4.1).
@@ -29,7 +32,9 @@ const UnknownOrigin = "unknown"
 // through a scope does not: only asserted and fetched evidence satisfy a scope for that (C13).
 type Origin struct {
 	// Value is the origin, such as "github.com/Acme/lib": a host and a path, with no scheme. Use
-	// [NormalizeOrigin] to make one from the URL of a git remote or of a fetch.
+	// [NormalizeOrigin] to make one from the URL of a git remote or of a fetch. [Decide] refuses a value that is
+	// not in that form, because a scope is compared with it as text: an origin written another way would be
+	// outside every scope, and so outside every pin, without anyone seeing why.
 	Value string
 	// Evidence is the evidence class.
 	Evidence Evidence
@@ -62,6 +67,32 @@ func (o Origin) effective() Origin {
 	return o
 }
 
+// originProblem says why an origin value cannot be compared with a scope, or returns "" for a value that can. A
+// value must be what [NormalizeOrigin] gives, and must not name port 443.
+//
+// Port 443 is the one port refused. An origin has no scheme, so "github.com:443/Acme" may be the https default
+// port written out, which names the place that "github.com/Acme" names, or another service on that port, which
+// does not. The two cannot be told apart from the text, so the value is neither rewritten nor compared: the
+// consumer names the origin without the port, or asserts the one it means. Every other port is a part of the
+// origin and makes it a different one.
+func originProblem(value string) string {
+	normal := NormalizeOrigin(value)
+	switch {
+	case normal == "":
+		return fmt.Sprintf("no origin can be read from %q", clip(value))
+	case normal != value:
+		return fmt.Sprintf("the origin %q is not in normal form; a scope is compared with it as text, and its "+
+			"normal form is %q", clip(value), clip(normal))
+	}
+	authority, _, _ := strings.Cut(value, "/")
+	if host, isDefault := strings.CutSuffix(authority, ":443"); isDefault {
+		return fmt.Sprintf("the origin %q names port 443, the default port of https; a scope for the same place "+
+			"is written without it, so this origin would be outside every such scope and its pin: give the origin "+
+			"as %q", clip(value), clip(host+value[len(authority):]))
+	}
+	return ""
+}
+
 // escalates reports whether the evidence may satisfy a scope for the trusted tier (C13).
 func (o Origin) escalates(allowDerived bool) bool {
 	switch o.Evidence {
@@ -79,7 +110,9 @@ func (o Origin) escalates(allowDerived bool) bool {
 //   - The scheme and the credentials are removed. The scp-like remote form "git@github.com:Acme/lib.git" has no
 //     scheme; its host and path are joined with a slash, so it gives the origin of the https form.
 //   - The host ends at the first "/", "?" or "#" (RFC 3986). Its ASCII letters are put in lower case and a
-//     trailing dot is removed. A port is kept as written, and an empty port is removed.
+//     trailing dot is removed. A port is kept as written, and an empty port is removed. A port makes another
+//     origin: "git.example:8443/a" is not "git.example/a". That holds for ":443" too, which is kept here and
+//     which [Decide] refuses with a text that says why (see [Origin]).
 //   - The query and the fragment are removed: an origin is a host and a path.
 //   - Dot segments of the path, also written as "%2e", are resolved as a client resolves them before it sends
 //     the request, so "github.com/Acme/../Evil/lib" is the origin "github.com/Evil/lib" and no scope of Acme

@@ -130,6 +130,13 @@
       "note": "A port is part of the origin. The specification does not mention ports."
     },
     {
+      "name": "default-https-port-kept",
+      "remote": "https://github.com:443/Acme/lib.git",
+      "origin": "github.com:443/Acme/lib",
+      "basis": "proposed",
+      "note": "Port 443 is not removed. An origin has no scheme, so github.com:443/Acme/lib may be this URL or ssh://git@github.com:443/Acme/lib, and only one of them names the place that github.com/Acme/lib names. The origin stays a different one, outside a scope written without the port. A consumer refuses to judge a manifest at such an origin and says why (the case origin-default-https-port), instead of leaving it unpinned without a word."
+    },
+    {
       "name": "normalised-origin-with-port",
       "remote": "git.acme.example:8443/team/lib",
       "origin": "git.acme.example:8443/team/lib",

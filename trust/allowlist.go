@@ -573,10 +573,9 @@ func build(keys []Key, policy Policy, ds []diag.Diagnostic) (Allowlist, []diag.D
 			for _, domain := range k.Domains {
 				if domain == "" {
 					at(CodeAllowlistScopeInvalid, diag.SeverityError, "scope.domains", "a scope domain is a non-empty string")
-				} else if !domainNormalized(domain) {
+				} else if problem := domainProblem(domain); problem != "" {
 					at(CodeAllowlistScopeNotNormalized, diag.SeverityWarning, "scope.domains",
-						fmt.Sprintf("the domain %q has a form no derived origin has, so it covers no git remote",
-							diag.Clip(domain, diag.MaxValueLength)))
+						"the domain has a form no origin has, so it covers nothing and pins nothing: "+problem)
 				}
 			}
 		} else {
@@ -664,10 +663,15 @@ func (a Allowlist) finish(ds []diag.Diagnostic) (Allowlist, []diag.Diagnostic) {
 	return a, a.Diagnostics()
 }
 
-// domainNormalized reports whether a scope domain has the form of a derived origin: no scheme, no credentials,
-// a lower-case host, no trailing slash, no .git suffix and no white space (SPEC.md §16.2, origin derivation).
-func domainNormalized(domain string) bool {
-	return NormalizeOrigin(domain) == domain && !strings.ContainsAny(domain, asciiSpace)
+// domainProblem says why a scope domain can cover no origin, or returns "" for a domain that can. A domain is
+// compared with origins as text, and Decide accepts an origin only in the form [NormalizeOrigin] gives and without
+// port 443, so a domain has to be in that form too: no scheme, no credentials, a lower-case host, no trailing
+// slash, no .git suffix, no white space (SPEC.md §16.2, origin derivation).
+func domainProblem(domain string) string {
+	if strings.ContainsAny(domain, asciiSpace) {
+		return fmt.Sprintf("%q holds white space", diag.Clip(domain, diag.MaxValueLength))
+	}
+	return originProblem(domain)
 }
 
 // componentIndexKeys returns one map key for each component key of a public key that has the encoding of its
