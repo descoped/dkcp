@@ -120,9 +120,9 @@ into [`docs/spec-findings.md`](../spec-findings.md).
   ISO-8601 date/datetime" (`SPEC.md:4780`).
 - **Reference:** accepts a date followed by anything made of digits and `:.+-Z` (`server.ts:177`), then lets
   `Date` parse it. Its error message says "must be an ISO-8601 date (YYYY-MM-DD)" (`server.ts:663`).
-- **dkcp:** a date is the whole UTC day; an RFC 3339 datetime with an offset is an instant, and one without an offset is refused
-  (finding Q7). Anything else, including `2026-02-30`, is `invalid_as_of`. Test: `TestSearchErrors`,
-  `TestSearchAsOfMovesTheWindow`.
+- **dkcp:** a date is the whole UTC day; an RFC 3339 datetime with an offset is an instant, and one without an
+  offset is refused (finding Q7). Anything else, including `2026-02-30`, is `invalid_as_of`. Test:
+  `TestSearchErrors`, `TestSearchAsOfMovesTheWindow`.
 
 ### M11. `include_all_temporal` and the content of an expired unit
 

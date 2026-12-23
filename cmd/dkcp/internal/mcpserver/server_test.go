@@ -458,6 +458,9 @@ func TestSearchAsOfMovesTheWindow(t *testing.T) {
 		"2025-12-31T23:59:59Z": true,
 		"2026-01-01":           false,
 		"2026-01-01T00:00:00Z": false,
+		// An offset is converted: these two are the instants above.
+		"2026-01-01T01:59:59+02:00": true,
+		"2025-12-31T19:00:00-05:00": false,
 	} {
 		var out SearchOutput
 		call(t, cs, ToolSearch, map[string]any{"query": "2025", "as_of": asOf}, &out)
