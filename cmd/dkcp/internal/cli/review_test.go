@@ -158,9 +158,13 @@ func reviewStopSoon(t *testing.T) {
 // TestReviewTokenFile reads the bearer token from files of every kind the
 // review could think of. A token is taken only from a regular file (also
 // through a symbolic link, whose target's permissions are the ones
-// checked), without the white space around it; a file that holds anything
+// checked), without one line break at its end; a file that holds anything
 // but one token of visible ASCII does not start the server. No message
 // holds the token.
+//
+// Adapted with R7: the review found that all white space around the token
+// was dropped and pinned it. Now one trailing line break is, and a file with
+// other white space around the token does not start the server.
 func TestReviewTokenFile(t *testing.T) {
 	withCatalog(t, mcpserver.TierUnsigned)
 	reviewStopSoon(t)
@@ -182,7 +186,6 @@ func TestReviewTokenFile(t *testing.T) {
 	for name, content := range map[string]string{
 		"a line feed after it":       token + "\n",
 		"a carriage return and a LF": token + "\r\n",
-		"spaces and tabs around it":  " \t" + token + "\t \n\n",
 	} {
 		if got, err := bearerToken("", write("ok", content, 0o600), &warn); err != nil || got != token {
 			t.Errorf("%s: %q, %v", name, got, err)
@@ -227,6 +230,11 @@ func TestReviewTokenFile(t *testing.T) {
 	// address is loopback with port 0, and the server must not get as far
 	// as binding it.
 	for name, content := range map[string]string{
+		"spaces and tabs around it":   " \t" + token + "\t \n\n",
+		"a space before it":           " " + token + "\n",
+		"a tab after it":              token + "\t\n",
+		"two line feeds after it":     token + "\n\n",
+		"a no-break space before it":  "\u00a0" + token + "\n",
 		"two tokens on two lines":     token + "\n" + token + "\n",
 		"a token and a comment":       token + " # prod\n",
 		"a byte order mark before it": "\ufeff" + token + "\n",

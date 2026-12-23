@@ -353,6 +353,34 @@ func TestMCPHTTP(t *testing.T) {
 	}
 }
 
+// TestTokenText pins what is stripped from a token's source: one line break
+// at the end, and nothing else.
+func TestTokenText(t *testing.T) {
+	for in, want := range map[string]string{
+		"t": "t", "t\n": "t", "t\r\n": "t", "t\n\n": "t\n", " t": " t", "t ": "t ", "t \n": "t ",
+		"\nt": "\nt", "\tt\t\r\n": "\tt\t", "t\u00a0\n": "t\u00a0", "": "",
+	} {
+		if got := tokenText(in); got != want {
+			t.Errorf("tokenText(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
+
+// TestNilStartErrorIsReported gives the command a nil *StartError as an
+// error, which errors.As finds. It must be reported, not dereferenced.
+func TestNilStartErrorIsReported(t *testing.T) {
+	old := openCatalog
+	t.Cleanup(func() { openCatalog = old })
+	openCatalog = func(context.Context, string) (mcpserver.Catalog, error) {
+		var none *mcpserver.StartError
+		return nil, none
+	}
+	code, out, errOut := run(t, "mcp")
+	if code != ExitUsage || out != "" || !strings.HasPrefix(errOut, "dkcp mcp: ") {
+		t.Errorf("code %d, stdout %q, stderr %q", code, out, errOut)
+	}
+}
+
 func TestBearerToken(t *testing.T) {
 	dir := t.TempDir()
 	write := func(name, content string, mode os.FileMode) string {
@@ -366,7 +394,7 @@ func TestBearerToken(t *testing.T) {
 		}
 		return path
 	}
-	t.Setenv("DKCP_TEST_TOKEN", "  from-the-environment\n")
+	t.Setenv("DKCP_TEST_TOKEN", "from-the-environment\n")
 
 	var warn bytes.Buffer
 	if got, err := bearerToken("DKCP_TEST_TOKEN", "", &warn); err != nil || got != "from-the-environment" {

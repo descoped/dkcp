@@ -209,11 +209,21 @@ func runMCP(app *App, fs *flag.FlagSet, args []string) int {
 func startFailure(app *App, err error) int {
 	app.errf("dkcp mcp: %v\n", err)
 	var start *mcpserver.StartError
-	if errors.As(err, &start) &&
+	if errors.As(err, &start) && start != nil &&
 		(start.Code == mcpserver.CodeManifestRefused || start.Code == mcpserver.CodeManifestUntrusted) {
 		return ExitFindings
 	}
 	return ExitUsage
+}
+
+// tokenText strips one line break from the end of a token's source, which is
+// what an editor or echo adds. Anything else around the token stays: the
+// server then refuses the token (mcpserver.CodeBearerTokenWeak), because a
+// space that is dropped here in silence is a token the operator did not
+// write.
+func tokenText(s string) string {
+	s = strings.TrimSuffix(s, "\n")
+	return strings.TrimSuffix(s, "\r")
 }
 
 // bearerToken reads the bearer token from the environment variable or the
@@ -225,8 +235,8 @@ func bearerToken(envName, file string, stderr io.Writer) (string, error) {
 	case envName != "" && file != "":
 		return "", errors.New("give --bearer-token-env or --bearer-token-file, not both")
 	case envName != "":
-		token := strings.TrimSpace(os.Getenv(envName))
-		if token == "" {
+		token := tokenText(os.Getenv(envName))
+		if strings.TrimSpace(token) == "" {
 			return "", fmt.Errorf("the environment variable %s named by --bearer-token-env is empty or not set", envName)
 		}
 		return token, nil
@@ -251,8 +261,8 @@ func bearerToken(envName, file string, stderr io.Writer) (string, error) {
 		if len(data) > maxTokenFileBytes {
 			return "", fmt.Errorf("--bearer-token-file: the file is larger than %d bytes", maxTokenFileBytes)
 		}
-		token := strings.TrimSpace(string(data))
-		if token == "" {
+		token := tokenText(string(data))
+		if strings.TrimSpace(token) == "" {
 			return "", errors.New("--bearer-token-file: the file is empty")
 		}
 		return token, nil

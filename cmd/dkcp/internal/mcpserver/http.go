@@ -260,7 +260,7 @@ func newHTTPGuard(cfg HTTPConfig, log *slog.Logger) (*httpGuard, error) {
 		g.origins[origin] = true
 	}
 	for _, h := range cfg.AllowedHosts {
-		h = strings.ToLower(strings.TrimSpace(h))
+		h = strings.ToLower(h)
 		if h == "" || strings.ContainsAny(h, "/ \t@") {
 			return nil, &StartError{Code: CodeHostInvalid, Message: "an allowed host must be host or host:port"}
 		}
@@ -370,7 +370,12 @@ func (g *httpGuard) hostAllowed(r *http.Request) bool {
 	return len(g.hosts) == 0
 }
 
-// authorized reports whether the request carries the bearer token. Both
+// authorized reports whether the request carries the bearer token: exactly
+// one Authorization header that is "Bearer", one space and the token. The
+// scheme's name is compared without regard to case (RFC 9110 section 11.1),
+// the rest of the value byte for byte: nothing is trimmed from it. (Spaces
+// and tabs around a header value are not part of it; net/http has removed
+// them.) Both
 // tokens are hashed first, so the comparison takes the same time whatever
 // the length and the content of what the client sent.
 func (g *httpGuard) authorized(r *http.Request) bool {
@@ -382,7 +387,7 @@ func (g *httpGuard) authorized(r *http.Request) bool {
 	if !found || !strings.EqualFold(scheme, "Bearer") {
 		return false
 	}
-	digest := sha256.Sum256([]byte(strings.TrimSpace(token)))
+	digest := sha256.Sum256([]byte(token))
 	return subtle.ConstantTimeCompare(digest[:], g.token) == 1
 }
 
