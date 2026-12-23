@@ -114,7 +114,7 @@ func codeOf(err error) string {
 // Verify reports match, mismatch with the observed digest, or an error code
 // (findings T4 and T2). The expected digests come from find, sort and
 // shasum, not from this package.
-func TestContentHashVectors(t *testing.T) {
+func TestConformanceContentHashVectors(t *testing.T) {
 	file := readVectorFile(t)
 	ran := 0
 	for _, v := range file.Vectors {

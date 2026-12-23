@@ -7,8 +7,8 @@ Vector files for pure functions the upstream suite has no vectors for (finding C
 - `finding` and `spec`: the finding and the spec sections;
 - `vectors`: the cases. Every case has a `name` and a `note`.
 
-The Go tests of the package named below read each file as their test table and assert the number of cases they ran.
-No expected value was produced by the code under test.
+The Go tests of the package named below read each file as their test table and assert the number of cases they ran;
+`just conformance` runs them. No expected value was produced by the code under test.
 
 | File | Package | Cases |
 |---|---|---|

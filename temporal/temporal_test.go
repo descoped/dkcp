@@ -45,7 +45,7 @@ func code(err error) string {
 
 // Rule: a unit is active when its window and the as_of value share an
 // instant, with both bounds inclusive and everything in UTC (finding Q7).
-func TestWindowVectors(t *testing.T) {
+func TestConformanceWindowVectors(t *testing.T) {
 	var file struct {
 		Vectors []struct {
 			Name       string  `json:"name"`
@@ -78,7 +78,7 @@ func TestWindowVectors(t *testing.T) {
 
 // Rule: staleness is the count of whole UTC days from validated to the
 // evaluation date, compared with max_age_days (SPEC §15.7, finding Q7).
-func TestStalenessVectors(t *testing.T) {
+func TestConformanceStalenessVectors(t *testing.T) {
 	var file struct {
 		Vectors []struct {
 			Name       string  `json:"name"`

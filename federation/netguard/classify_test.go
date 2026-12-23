@@ -40,7 +40,7 @@ func readAddressVectors(t *testing.T) []addressVector {
 
 // Rule: only a globally routable unicast address is allowed, and a refusal
 // names its reason (finding T7).
-func TestClassifyVectors(t *testing.T) {
+func TestConformanceAddressVectors(t *testing.T) {
 	ran := 0
 	for _, v := range readAddressVectors(t) {
 		t.Run(v.Address, func(t *testing.T) {
