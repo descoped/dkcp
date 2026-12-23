@@ -10,10 +10,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/descoped/descoped-kcp/diag"
-	"github.com/descoped/descoped-kcp/document"
-	"github.com/descoped/descoped-kcp/manifest"
-	"github.com/descoped/descoped-kcp/validate"
+	"github.com/descoped/dkcp/diag"
+	"github.com/descoped/dkcp/document"
+	"github.com/descoped/dkcp/manifest"
+	"github.com/descoped/dkcp/validate"
 )
 
 var update = flag.Bool("update", false, "rewrite the golden files with the current verdicts")

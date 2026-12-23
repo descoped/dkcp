@@ -5,8 +5,8 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/descoped/descoped-kcp/diag"
-	"github.com/descoped/descoped-kcp/document"
+	"github.com/descoped/dkcp/diag"
+	"github.com/descoped/dkcp/document"
 )
 
 // FuzzParse proves the contract of Parse on arbitrary bytes: it never panics,

@@ -4,8 +4,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/descoped/descoped-kcp/diag"
-	"github.com/descoped/descoped-kcp/validate"
+	"github.com/descoped/dkcp/diag"
+	"github.com/descoped/dkcp/validate"
 )
 
 type ruleCase struct {

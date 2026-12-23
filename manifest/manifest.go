@@ -19,8 +19,8 @@ package manifest
 import (
 	"reflect"
 
-	"github.com/descoped/descoped-kcp/diag"
-	"github.com/descoped/descoped-kcp/document"
+	"github.com/descoped/dkcp/diag"
+	"github.com/descoped/dkcp/document"
 )
 
 // Parse reads a manifest from the bytes of a knowledge.yaml file. It is

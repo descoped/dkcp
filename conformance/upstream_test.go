@@ -13,10 +13,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/descoped/descoped-kcp/diag"
-	"github.com/descoped/descoped-kcp/document"
-	"github.com/descoped/descoped-kcp/manifest"
-	"github.com/descoped/descoped-kcp/validate"
+	"github.com/descoped/dkcp/diag"
+	"github.com/descoped/dkcp/document"
+	"github.com/descoped/dkcp/manifest"
+	"github.com/descoped/dkcp/validate"
 )
 
 // The totals for the validation runner at spec tag v0.34.0. 67 fixtures have

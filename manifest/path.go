@@ -3,7 +3,7 @@ package manifest
 import (
 	"strings"
 
-	"github.com/descoped/descoped-kcp/diag"
+	"github.com/descoped/dkcp/diag"
 )
 
 // CheckPath applies the lexical path rule to the value of a path field: the

@@ -3,7 +3,7 @@ package manifest
 import (
 	"reflect"
 
-	"github.com/descoped/descoped-kcp/document"
+	"github.com/descoped/dkcp/document"
 )
 
 // Opt is a field of a manifest in one of three states:

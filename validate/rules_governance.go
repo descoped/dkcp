@@ -5,8 +5,8 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/descoped/descoped-kcp/diag"
-	"github.com/descoped/descoped-kcp/manifest"
+	"github.com/descoped/dkcp/diag"
+	"github.com/descoped/dkcp/manifest"
 )
 
 // neverEligible reports whether a unit of this kind can never carry an

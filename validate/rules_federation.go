@@ -6,8 +6,8 @@ import (
 	"net/url"
 	"strings"
 
-	"github.com/descoped/descoped-kcp/diag"
-	"github.com/descoped/descoped-kcp/manifest"
+	"github.com/descoped/dkcp/diag"
+	"github.com/descoped/dkcp/manifest"
 )
 
 // checkDelegationAndCompliance applies the rules for the delegation and

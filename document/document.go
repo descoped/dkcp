@@ -24,7 +24,7 @@ import (
 	"go.yaml.in/yaml/v4"
 	"go.yaml.in/yaml/v4/plugin/loaderlimits"
 
-	"github.com/descoped/descoped-kcp/diag"
+	"github.com/descoped/dkcp/diag"
 )
 
 // Limits bound what Parse accepts. A zero field takes its default.

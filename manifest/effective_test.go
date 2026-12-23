@@ -4,7 +4,7 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/descoped/descoped-kcp/manifest"
+	"github.com/descoped/dkcp/manifest"
 )
 
 func TestUnitDefaults(t *testing.T) {

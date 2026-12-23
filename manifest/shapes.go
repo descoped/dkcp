@@ -3,7 +3,7 @@ package manifest
 import (
 	"reflect"
 
-	"github.com/descoped/descoped-kcp/document"
+	"github.com/descoped/dkcp/document"
 )
 
 // License is the license of a unit's content (SPEC §4.6a). It is written as

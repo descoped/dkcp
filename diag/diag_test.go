@@ -4,7 +4,7 @@ import (
 	"encoding/json"
 	"testing"
 
-	"github.com/descoped/descoped-kcp/diag"
+	"github.com/descoped/dkcp/diag"
 )
 
 func TestString(t *testing.T) {

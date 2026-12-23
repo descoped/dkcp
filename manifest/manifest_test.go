@@ -5,9 +5,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/descoped/descoped-kcp/diag"
-	"github.com/descoped/descoped-kcp/document"
-	"github.com/descoped/descoped-kcp/manifest"
+	"github.com/descoped/dkcp/diag"
+	"github.com/descoped/dkcp/document"
+	"github.com/descoped/dkcp/manifest"
 )
 
 // parse reads a manifest and fails the test when the file is refused.

@@ -10,10 +10,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/descoped/descoped-kcp/diag"
-	"github.com/descoped/descoped-kcp/document"
-	"github.com/descoped/descoped-kcp/manifest"
-	"github.com/descoped/descoped-kcp/validate"
+	"github.com/descoped/dkcp/diag"
+	"github.com/descoped/dkcp/document"
+	"github.com/descoped/dkcp/manifest"
+	"github.com/descoped/dkcp/validate"
 )
 
 const head = "kcp_version: \"0.34\"\nproject: p\n"

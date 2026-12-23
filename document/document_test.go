@@ -5,8 +5,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/descoped/descoped-kcp/diag"
-	"github.com/descoped/descoped-kcp/document"
+	"github.com/descoped/dkcp/diag"
+	"github.com/descoped/dkcp/document"
 )
 
 func mustParse(t *testing.T, src string) *document.Node {

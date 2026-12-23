@@ -1,6 +1,6 @@
 package manifest
 
-import "github.com/descoped/descoped-kcp/document"
+import "github.com/descoped/dkcp/document"
 
 // Manifest is the root of a knowledge.yaml file (SPEC §3). Every field holds
 // what was written; the Effective methods give the value that applies to a

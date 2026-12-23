@@ -6,8 +6,8 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/descoped/descoped-kcp/diag"
-	"github.com/descoped/descoped-kcp/document"
+	"github.com/descoped/dkcp/diag"
+	"github.com/descoped/dkcp/document"
 )
 
 // Block is embedded in every struct that models a YAML mapping. It records

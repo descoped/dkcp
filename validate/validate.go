@@ -18,8 +18,8 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/descoped/descoped-kcp/diag"
-	"github.com/descoped/descoped-kcp/manifest"
+	"github.com/descoped/dkcp/diag"
+	"github.com/descoped/dkcp/manifest"
 )
 
 // SpecVersion is the newest version of the KCP specification whose rules
