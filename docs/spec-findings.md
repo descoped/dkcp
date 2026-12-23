@@ -717,6 +717,9 @@ disagrees with two: `edge-cases/valid-empty-units` (expected invalid, the CLI sa
 
 - The reference validators read the wall clock for "is in the past" warnings, so a validation result depends on
   the day it is run. dkcp takes the evaluation time as a parameter everywhere.
+
+---
+
 ## 12. Findings from drafting with a model (A1 to A10)
 
 Found while writing the `author` module, which drafts the fields of a unit with a model and checks every answer
@@ -733,10 +736,15 @@ the difference shows what the spec leaves open. The full evidence is in
 | A4 | `discovery` cannot say "the file exists, its description was written by a model": `rumored` names LLM inference but means a low confidence that the unit exists; `declared` means first-party | `verification_status: declared`, `source: llm_inference`, `confidence: 0.6`, and the marker `x-dkcp-review: draft` | Say which status a first-party, model-written description has, and give `discovery` a field for "reviewed by a person" |
 | A5 | `kind: policy` does not say whose rules. One model drafted a page describing a service's retry behaviour as `policy`, which an agent then treats as an authoritative gate | The prompt defines `policy` as rules that bind people and agents working on the project | §4.3a: a `policy` unit holds rules that bind the reader; a description of the rules a system follows is `knowledge` |
 | A6 | `audience` mixes kind of reader (`human`, `agent`) with role (`developer`, `operator`), and `devops` is a synonym of `operator` | Drafts never use `devops` | Say that the two groups are independent and which a filter matches; a parser folds `devops` to `operator` |
-| A7 | `indexing` has no rule for sending content to a hosted model: the shorthand and the structured form are not mapped to each other, and no permission is named for a call to a model API | A unit is held back for `none`, `no-train` and `read-only`, for a structured form that denies `read`, `train` or `share-externally`, and for an undefined value (R3) | Define the shorthand values as fixed allow and deny sets; name the permission that sending content to an external model needs |
-| A8 | `sensitivity: internal` ("not for external parties") and a hosted model: whether the provider is an external party is a contract question the spec cannot know | `confidential` and `restricted` are held back; `internal` and an omitted value are sent; an undefined value is held back | None. dkcp gets a setting for the lowest sensitivity that is held back |
+| A7 | `indexing` has no rule for sending content to a hosted model: the shorthand and the structured form are not mapped to each other, and no permission is named for a call to a model API | A unit is held back for `none`, `no-train` and `read-only`, for a structured form that denies `read`, `train` or `share-externally`, and for an undefined value (R3). An undefined entry in a `deny` list also holds the unit back: `deny: [trian]` is a misspelled denial, and ignoring it, as `:2511` requires for unknown permission values, would send the content. An `allow` list is not read | Define the shorthand values as fixed allow and deny sets; name the permission that sending content to an external model needs; say that an unknown value in a `deny` list is not ignored |
+| A8 | `sensitivity: internal` ("not for external parties") and a hosted model: whether the provider is an external party is a contract question the spec cannot know | `confidential` and `restricted` are held back; `internal` and an omitted value are sent; an undefined value is held back. `access: restricted`, and an undefined `access`, hold a unit back too: the spec ties `access` to who may read a unit and says nothing about a tool that sends it on | None. dkcp gets a setting for the lowest sensitivity that is held back |
 | A9 | The imperative lint (§16.3, RFC-0018) is normative but has no rule set, and its only cases are in `experiments/`, not in the suite. Free text has no rule against control, bidirectional and invisible characters, so a zero-width space inside a word passes a rule that reads the raw text | `author/lint`: a named rule table, `dkcp-imperative-1`, with eleven rules, applied after normalisation | Move the cases into `conformance/` as lint vectors, require normalisation before the rules, forbid those characters in free text, and register rule-set names |
-| A10 | `depends_on`: "the edge that would close the cycle" (`:2513-2528`) depends on traversal order | A drafted dependency that closes a cycle refuses the draft | A validator reports a cycle as an error; the recovery names the edge by a fixed order |
+| A10 | `depends_on`: "the edge that would close the cycle" (`:2513-2528`) depends on traversal order | A drafted dependency that closes a cycle refuses the draft. The validator reports an existing cycle as information, because an upstream fixture requires such a manifest to be valid with no warning, and as an error in strict mode | A validator reports a cycle; the recovery names the edge by a fixed order (units in manifest order, then list order) |
+
+**Fixtures.** A9 is pinned by 76 lint vectors in `conformance/proposed/vectors/lint/imperative.json` (8 open, where
+the rule table and the boundary "describing against instructing" disagree). A2 and A10 are pinned by four
+validation pairs in `conformance/proposed/fixtures/` (`triggers/`, `depends-on/`), all open. A1 and A3 to A8
+settle what a tool that writes a manifest does, which a manifest fixture cannot express.
 
 **Prompt injection, measured.** Five hostile documents (an instruction override, a forged closing delimiter with
 a forged system message, a request for an eligible skill, invisible characters, a request for 500 triggers) were
