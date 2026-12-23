@@ -36,11 +36,14 @@ import (
 // sensitivity is reported as "", and that an unreadable bound is marked
 // Invalid when its text is left out.
 
-// Limits on what a catalog may hold. Each unit is a registered resource
-// that stays in memory while the server runs.
+// Limits on what a catalog may hold.
 const (
-	maxManifests = 256
-	maxUnits     = 20000
+	// maxManifests is the primary manifest and 50 sources, the number of
+	// manifests of one federation in SPEC.md §14.3 (SPEC.md:4023).
+	maxManifests = 51
+	// maxUnits is the number of units of all manifests together. Each one is
+	// a registered resource that stays in memory while the server runs.
+	maxUnits = 20000
 )
 
 // source is one manifest with its units, as the server keeps them.

@@ -419,8 +419,10 @@ func TestBatchLimits(t *testing.T) {
 func TestAnswerBudget(t *testing.T) {
 	const max = maxAnswerBytes - answerReserveBytes
 	own, _ := withConnection(context.Background(), false).Value(connectionKey{}).(*connection)
-	if !own.fits(max) || !own.fits(max) || own.fits(max+1) {
-		t.Error("an answer of its own")
+	for i := 0; i < 2; i++ {
+		if !own.fits(max) || own.fits(max+1) {
+			t.Errorf("an answer of its own, round %d", i)
+		}
 	}
 	shared, _ := withConnection(context.Background(), true).Value(connectionKey{}).(*connection)
 	if shared.fits(max+1) || !shared.fits(max-1) || shared.fits(2) || !shared.fits(1) || shared.fits(1) {
