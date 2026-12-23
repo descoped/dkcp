@@ -5,3 +5,6 @@ conformance/** -text
 testdata/** -text
 knowledge.yaml -text
 *.sig -text
+
+# Every pull request adds a line; keep both sides when two of them meet.
+CHANGELOG.md merge=union
