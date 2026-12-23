@@ -290,13 +290,20 @@ func TestTriggersAreComparedByTheValidator(t *testing.T) {
 }
 
 // TestNotForIsComparedWithoutLetterCase: not_for is a list only this
-// package has a rule for. The same entry in another letter case is the same
-// entry.
+// package has a rule for. The same entry in another letter case, or in
+// another Unicode normalization form, is the same entry. All of an entry is
+// compared, also what a trigger would lose to the cut.
 func TestNotForIsComparedWithoutLetterCase(t *testing.T) {
 	_, err := draftWith(t, set("not_for", []any{"Kelvin scale", "KELVIN SCALE"}))
 	wantViolation(t, err, CodeDuplicate, "not_for[1]")
 	_, err = draftWith(t, set("not_for", []any{"Kelvin scale", "\u212aelvin scale"}))
 	wantViolation(t, err, CodeDuplicate, "not_for[1]")
+	_, err = draftWith(t, set("not_for", []any{"caf\u00e9 menus", "cafe\u0301 menus"}))
+	wantViolation(t, err, CodeDuplicate, "not_for[1]")
+	long := strings.Repeat("x", manifest.MaxTriggerLength)
+	if _, err := draftWith(t, set("not_for", []any{long + " one", long + " two"})); err != nil {
+		t.Errorf("two entries that differ after 60 characters were refused: %v", err)
+	}
 	if _, err := draftWith(t, set("not_for", []any{"Kelvin scale", "Celsius scale"})); err != nil {
 		t.Errorf("two entries were refused: %v", err)
 	}

@@ -120,10 +120,18 @@ func (u *Unit) EffectiveTriggers() []string {
 	return out
 }
 
+// TextKey returns the form in which the core compares text without regard to
+// letter case: Normalization Form C, simple case folding, Form C again
+// (internal/textform, finding Q2). Two texts are the same to a reader who
+// looks neither at letter case nor at how an accented letter is encoded
+// exactly when their keys are equal. The text is not cut and white space is
+// kept, so it is the key for text of any length, such as a not_for entry.
+// For a trigger, which a consumer cuts, use TriggerKey.
+func TextKey(text string) string { return textform.Normalize(text) }
+
 // TriggerKey returns the form in which the triggers of a unit are compared
-// with each other: the trigger cut to MaxTriggerLength code points, in the
-// normal form of the core (Normalization Form C, simple case folding, Form
-// C again; internal/textform, finding Q2). It is "" for an empty trigger,
+// with each other: the TextKey of the trigger cut to MaxTriggerLength code
+// points. It is "" for an empty trigger,
 // one that holds nothing but white space once it is cut. Two triggers with
 // the same key are one trigger to a consumer. EffectiveTriggers and the
 // validator both use it, so that what is reported is what is left out.
@@ -148,7 +156,7 @@ func triggerKey(cut string) string {
 	if strings.TrimSpace(cut) == "" {
 		return ""
 	}
-	return textform.Normalize(cut)
+	return TextKey(cut)
 }
 
 // cutCodePoints returns the first n code points of s.

@@ -264,13 +264,13 @@ func (c *checker) characters(field, s string, multiline bool) {
 	}
 }
 
-// sameText reports whether two texts are the same to a reader who does not
-// look at letter case. It is for the lists only this package knows, not_for
-// and the eval questions, and it is the standard library's comparison
-// (Unicode simple case folding) until the core exports its own: item C1 of
-// docs/findings-inbox/author.md. Triggers are not compared here: the
-// validator does that with manifest.TriggerKey.
-func sameText(a, b string) bool { return strings.EqualFold(a, b) }
+// sameText reports whether two texts are the same to a reader who looks
+// neither at letter case nor at how an accented letter is encoded. It is for
+// the lists only this package knows, not_for and the eval questions, and the
+// comparison is the core's (manifest.TextKey, item C1 of
+// docs/findings-inbox/author.md). Triggers are not compared here: the
+// validator does that with manifest.TriggerKey, which cuts them first.
+func sameText(a, b string) bool { return manifest.TextKey(a) == manifest.TextKey(b) }
 
 // list checks a list of one-line texts: how many, each entry, and that no
 // entry is there twice.

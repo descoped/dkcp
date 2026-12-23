@@ -250,6 +250,9 @@ All notable changes to this project are recorded here. The format follows
   a block. The code is the one an absent field gives. No result for an upstream fixture or example manifest changed.
 - `author`: a name that is twice in `audience` or `depends_on` refuses a draft with the validator's code,
   `list_entry_duplicate`; before, the code was `duplicate`.
+- `manifest.TextKey`: the comparison key of a text of any length, in the normal form of the core. `TriggerKey` is that
+  key of the cut trigger. `author` compares `not_for` entries and eval questions with it, so two that differ only in
+  Unicode normalization form are one (`duplicate`); before, only letter case was folded.
 - `validate`: `unknown_audience` is reported at the entry, `units[n].audience[i]`; before, at the list.
 - `author`: an empty trigger and a trigger that repeats another without regard to letter case refuse a draft with
   the validator's codes, `trigger_empty` and `trigger_duplicate`; before, the codes were `empty` and `duplicate`.

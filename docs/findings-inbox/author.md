@@ -404,13 +404,15 @@ code; a cassette holds no request and no header, so no credential can reach it.
 
 ### C1. An exported comparison key for text, without the cut
 
+- **State: done.** `manifest.TextKey`, beside `TriggerKey`, which is now the `TextKey` of the cut trigger.
+  `sameText` compares two of these keys. `query.Normalize` is the same form; `author` does not import the query
+  engine for it.
 - **Where.** `author/check.go`, `sameText`: the check that no `not_for` entry and no eval question is there twice.
 - **Problem.** The core has one definition of "the same text without regard to letter case", and `author` can
   reach it only as `manifest.TriggerKey`, which first cuts the text to 60 code points. A `not_for` entry and an
   eval question may be 200 code points long, so with `TriggerKey` two entries that share their first 60 would be
-  one. `author` uses `strings.EqualFold` for these two lists. That is the same relation as today's `TriggerKey`
-  without the cut, and it will not be once the core compares in the normal form of the query engine (NFC, case
-  fold, NFC): "café" written in NFC and in NFD is then one trigger and still two `not_for` entries.
+  one. `author` used `strings.EqualFold` for these two lists. The core compares in the normal form of the query
+  engine (NFC, case fold, NFC), so "café" written in NFC and in NFD was one trigger and two `not_for` entries.
 - **Ask.** An exported function of the core that returns the comparison key of a text of any length: the normal
   form `manifest.TriggerKey` and `query` use, with no cut. `TriggerKey` is then that key of the cut text, and
   `sameText` becomes a comparison of two keys.
