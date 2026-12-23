@@ -1,0 +1,169 @@
+{
+  "_note": "Finding U3 (the usage log, docs/spec-findings.md), with C2 (pure functions have no vectors). SPEC §17 defines usage_events.correlation_id as a W3C Trace Context traceparent and no upstream writer stores one, so nothing says which values a writer accepts. Each vector gives a `value` and whether a writer of the usage log stores it (`valid`). The rule proposed: version 00 only, in the exact form of the recommendation, `00-` + 32 lower-case hex digits + `-` + 16 lower-case hex digits + `-` + 2 lower-case hex digits, with a trace id and a parent id that are not all zeros. A value that is not valid is not stored; it is never repaired. The expected values were written from the W3C Trace Context recommendation (section 3.2, traceparent header), not produced by an implementation.",
+  "finding": "U3",
+  "spec": "SPEC.md §17 (usage_events.correlation_id); RFC-0017; W3C Trace Context §3.2",
+  "vectors": [
+    {
+      "name": "w3c-example",
+      "value": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01",
+      "valid": true,
+      "note": "The example of the W3C Trace Context recommendation: version 00, 32 hex digits, 16 hex digits, flags 01."
+    },
+    {
+      "name": "flags-00",
+      "value": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00",
+      "valid": true,
+      "note": "The flags are any two hex digits; 00 is 'not sampled'."
+    },
+    {
+      "name": "flags-ff",
+      "value": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-ff",
+      "valid": true,
+      "note": "The flags are a bit field; unknown bits do not make the value invalid."
+    },
+    {
+      "name": "trace-id-lowest",
+      "value": "00-00000000000000000000000000000001-00f067aa0ba902b7-01",
+      "valid": true,
+      "note": "A trace id with one digit that is not zero."
+    },
+    {
+      "name": "parent-id-lowest",
+      "value": "00-4bf92f3577b34da6a3ce929d0e0e4736-0000000000000001-01",
+      "valid": true,
+      "note": "A parent id with one digit that is not zero."
+    },
+    {
+      "name": "all-digits-f",
+      "value": "00-ffffffffffffffffffffffffffffffff-ffffffffffffffff-ff",
+      "valid": true,
+      "note": "The highest ids."
+    },
+    {
+      "name": "trace-id-all-zero",
+      "value": "00-00000000000000000000000000000000-00f067aa0ba902b7-01",
+      "valid": false,
+      "note": "An all-zero trace id is invalid (W3C Trace Context, trace-id)."
+    },
+    {
+      "name": "parent-id-all-zero",
+      "value": "00-4bf92f3577b34da6a3ce929d0e0e4736-0000000000000000-01",
+      "valid": false,
+      "note": "An all-zero parent id is invalid (W3C Trace Context, parent-id)."
+    },
+    {
+      "name": "upper-case-trace-id",
+      "value": "00-4BF92F3577B34DA6A3CE929D0E0E4736-00f067aa0ba902b7-01",
+      "valid": false,
+      "note": "The hex digits are lower case (HEXDIGLC)."
+    },
+    {
+      "name": "upper-case-parent-id",
+      "value": "00-4bf92f3577b34da6a3ce929d0e0e4736-00F067AA0BA902B7-01",
+      "valid": false,
+      "note": "The hex digits are lower case."
+    },
+    {
+      "name": "upper-case-flags",
+      "value": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-FF",
+      "valid": false,
+      "note": "The hex digits are lower case."
+    },
+    {
+      "name": "version-ff",
+      "value": "ff-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01",
+      "valid": false,
+      "note": "Version ff is forbidden by the recommendation."
+    },
+    {
+      "name": "version-01",
+      "value": "01-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01",
+      "valid": false,
+      "note": "A later version may have another form. The usage log stores version 00 only; a writer that receives another version stores no correlation id."
+    },
+    {
+      "name": "version-01-with-more-fields",
+      "value": "01-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01-what-the-future-holds",
+      "valid": false,
+      "note": "The same, with the extra field a later version may carry."
+    },
+    {
+      "name": "version-00-with-more-fields",
+      "value": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01-extra",
+      "valid": false,
+      "note": "Version 00 has exactly four fields."
+    },
+    {
+      "name": "trace-id-short",
+      "value": "00-4bf92f3577b34da6a3ce929d0e0e473-00f067aa0ba902b7-01",
+      "valid": false,
+      "note": "31 digits."
+    },
+    {
+      "name": "trace-id-long",
+      "value": "00-4bf92f3577b34da6a3ce929d0e0e47360-00f067aa0ba902b7-01",
+      "valid": false,
+      "note": "33 digits."
+    },
+    {
+      "name": "parent-id-short",
+      "value": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b-01",
+      "valid": false,
+      "note": "15 digits."
+    },
+    {
+      "name": "flags-one-digit",
+      "value": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-1",
+      "valid": false,
+      "note": "The flags are two digits."
+    },
+    {
+      "name": "flags-missing",
+      "value": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7",
+      "valid": false,
+      "note": "Three fields."
+    },
+    {
+      "name": "not-hex",
+      "value": "00-4bf92f3577b34da6a3ce929d0e0e473g-00f067aa0ba902b7-01",
+      "valid": false,
+      "note": "g is not a hex digit."
+    },
+    {
+      "name": "underscore-separators",
+      "value": "00_4bf92f3577b34da6a3ce929d0e0e4736_00f067aa0ba902b7_01",
+      "valid": false,
+      "note": "The separator is a hyphen."
+    },
+    {
+      "name": "leading-space",
+      "value": " 00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01",
+      "valid": false,
+      "note": "No white space: the value is stored as it is and compared as it is."
+    },
+    {
+      "name": "trailing-newline",
+      "value": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01\n",
+      "valid": false,
+      "note": "No white space."
+    },
+    {
+      "name": "empty",
+      "value": "",
+      "valid": false,
+      "note": "The empty string is not a traceparent. An event without a correlation id stores NULL, which is another thing than an invalid value."
+    },
+    {
+      "name": "a-uuid",
+      "value": "4bf92f35-77b3-4da6-a3ce-929d0e0e4736",
+      "valid": false,
+      "note": "Another kind of identifier is not a traceparent."
+    },
+    {
+      "name": "a-tracestate",
+      "value": "congo=t61rcWkgMzE",
+      "valid": false,
+      "note": "The tracestate header is not stored in this column."
+    }
+  ]
+}

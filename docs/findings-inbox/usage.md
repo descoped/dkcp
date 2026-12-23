@@ -273,6 +273,9 @@ run.
 | A missing table is zero events | RFC-0017:207 |
 | Opening waits for other writers, for the busy timeout, then fails with `usage_database_busy` | U15: SQLite does not wait there, and a server that starts beside another must not lose its log |
 | A failed opening never removes the file | U15: another writer may have it open |
+| A reader keeps at most 1000 entries of a list and 4096 characters of a value, and names what it cut | Rule 5 of this repository: any program may have written the file |
+| A reader waits for a locked file as a writer does, then answers `usage_database_busy` | "Busy" means try again; "unusable" means the file is wrong |
+| A salt file ends with a line end | Without hard links the file is written after it has its name; the line end tells a whole file from a partial one |
 | Empty project refused, not replaced by `unknown` | `project` is a required root field (SPEC.md:206); `unknown` hides a caller's defect |
 | Query cut at 2048 bytes in text mode | Rule 5 of this repository: bounded input |
 | The JSON form's `kind` values and `quarantined` array | The pattern §17 already uses for `prohibited_attempt` (SPEC.md:4906) |
@@ -284,6 +287,9 @@ run.
   them apart), U5 (timestamps), U6 (prohibited-attempt table), U8 (`kcp stats` on a file without the table),
   U9 (undefined order), U11 (file mode and retention), U15 (writers that start together). U3, U4, U7, U10, U12
   fit as evidence under those or as priority 3 notes.
+- **Vectors:** `conformance/proposed/vectors/usage/` pins U3 (`traceparent.json`), U5 (`timestamp-format.json`,
+  `timestamp-compare.json`) and U9 (`tie-order.json`). The compare vectors add evidence to U5: a timestamp with
+  more than three fractional digits, as `java.time.Instant` prints it, is *missed* when it falls in the
+  millisecond in which the period starts, and a whole-second one is counted when it is up to a second too old.
 - **Fixture to propose:** `conformance/proposed/observability/` with `usage-schema.sql`, the JSON Schema and
-  `examples.jsonl`, once the register accepts the finding. They are in `docs/proposals/usage-schema/` until then,
-  because this task owns that directory and not `conformance/`.
+  `examples.jsonl`, once the register accepts the finding. They are in `docs/proposals/usage-schema/` until then.

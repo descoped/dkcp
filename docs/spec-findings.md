@@ -714,8 +714,11 @@ one in the Java bridge's form (before and after dkcp's migration) and one in `kc
 Every number equals `dkcp stats`. Eight runs are byte-identical; the other ten differ only in the order among
 entries with equal counts (U9). The recorded output is committed, so the comparison repeats without Node.
 
-**Fixtures.** The schema file, the JSON Schema and the examples are in `docs/proposals/usage-schema/`. They move
-to `conformance/proposed/observability/` when the proposal is accepted.
+**Fixtures.** Four vector files in `conformance/proposed/vectors/usage/` pin what is a pure rule: the
+`correlation_id` (U3, 27 cases), the stored form of a timestamp and its order (U5, 15 cases), how a reader compares
+the forms in use (U5, 18 cases) and the order among equal counts (U9, 13 cases). The schema file, the JSON Schema
+and the examples are in `docs/proposals/usage-schema/`. They move to `conformance/proposed/observability/` when the
+proposal is accepted.
 
 ---
 

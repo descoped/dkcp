@@ -24,6 +24,10 @@ The Go tests of the package named below read each file as their test table and a
 | `signature/eddsa-edge-cases.json` | `signature` | 2 |
 | `lint/imperative.json` | `author/lint` (run by `just check`) | 76 |
 | `governance/` (six files, see its `README.md`) | `governance` | 282 |
+| `usage/traceparent.json` | `cmd/dkcp/internal/usage` (run by `just check`) | 27 |
+| `usage/timestamp-format.json` | `cmd/dkcp/internal/usage` (run by `just check`) | 15 |
+| `usage/timestamp-compare.json` | `cmd/dkcp/internal/usage` (run by `just check`) | 18 |
+| `usage/tie-order.json` | `cmd/dkcp/internal/usage` (run by `just check`) | 13 |
 
 ## `content-hash/` (findings T4 and T2)
 
@@ -93,3 +97,23 @@ An IP `address`, whether a fetcher may connect to it (`allowed`), the `reason` c
 that decides it (`null` when the reason is the rule that IPv6 global unicast is `2000::/3` only). There is at least
 one vector for every refused range and every reason code, and vectors at the edges of the main IPv4 ranges. The
 expected values were written from the RFCs the notes cite.
+
+## `usage/` (findings U3, U5 and U9)
+
+Four pure rules of the usage log (SPEC §17). The package that runs them is in the command's module, which
+`just conformance` does not reach; `just check` runs them.
+
+- `traceparent.json` (U3): a `value` and whether a writer stores it as `correlation_id` (`valid`). Version 00 of
+  the W3C `traceparent` in its exact form, with ids that are not all zeros. Written from the W3C recommendation.
+- `timestamp-format.json` (U5): an `instant` (RFC 3339, any offset, up to nine fractional digits) and the text a
+  writer stores for it (`stored`): UTC with exactly three fractional digits, cut and not rounded. The vectors are
+  in ascending order of their instants, and the test also asserts that the stored texts are in ascending byte
+  order.
+- `timestamp-compare.json` (U5): a `stored` timestamp, the start of a period (`since`), whether a reader that
+  compares the texts counts the event (`counted`) and whether the event's instant is in the period (`in_period`).
+  The two agree for every stored value in the fixed form. They disagree, in both directions, for the other forms
+  that upstream's writers produce; those vectors have `though` in their names. Worked out byte by byte; each note
+  names the bytes that decide.
+- `tie-order.json` (U9): `counts` (keys and how often each occurs, in the order the rows are written), a `limit`
+  and the full expected order (`ranking`): count descending, then the key's UTF-8 bytes ascending. A list with a
+  limit is the first `limit` entries. The test runs each vector as units, as queries and as grant triggers.

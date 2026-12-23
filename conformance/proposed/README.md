@@ -9,5 +9,9 @@ and names that finding.
 - Query cases: `query/<name>/` with `knowledge.yaml`, `request.json` and `expected.json`. Upstream has no query
   fixtures; the format is defined in `query/README.md`.
 
+The usage log (SPEC §17) has vectors in `vectors/usage/`. Its proposed schema, the JSON Schema of the event and
+the examples are in [`docs/proposals/usage-schema/`](../../docs/proposals/usage-schema/README.md) until the
+proposal is accepted; they move to `conformance/proposed/observability/` then.
+
 A proposed fixture states what the spec should say, which is not always what the spec says today. Where the two
 differ, the fixture's `_note` says so and names the finding.

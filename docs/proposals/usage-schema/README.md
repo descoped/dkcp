@@ -92,7 +92,10 @@ does not exist yet. Three rules make that safe. Each one answers a defect that w
 
 In hashed mode (section 6) the salt file has the same problem and a simpler answer: write it under a temporary
 name and link it to its name, which fails when the name exists. The file is complete from the moment it has its
-name, and every writer reads the winner's salt.
+name, and every writer reads the winner's salt. On a file system without hard links (FAT, some network shares) a
+writer creates the file under its name, exclusively, and writes it then; a reader must not take a file that is
+still being written for a short salt. So a salt file is hex digits followed by a line end, and a reader waits a
+bounded time for the line end.
 
 ## 3. The tables
 
@@ -280,6 +283,19 @@ Three things the reference reader leaves open, and what the proposal says:
    (measured; see the findings). **Proposed:** sort by count descending, then by the id, query or trigger in ascending byte order.
 2. **A missing table** is a database with no such events, not an error.
 3. **One snapshot.** A reader takes all numbers in one read transaction, so that they agree while a writer runs.
+4. **Bounds.** Any program may have written the file, so a reader bounds what it reads: the number of entries of
+   every list (also `projects` and `by_trigger`, which have no limit upstream) and the length of every text value.
+   The cut is at a defined place, the first entries in the list's order, and the reader says which lists it cut.
+   dkcp keeps 1000 entries and 4096 characters and names the lists in a `truncated` key, which is absent when
+   nothing was cut.
+5. **A locked file** is waited for, for a bounded time, and then reported as busy, which is another answer than
+   "not a usage database". A writer in WAL mode never locks a reader out; a file that is not in WAL mode can be
+   locked whole.
+6. **Printing.** A stored value is data from outside. A reader that prints one to a terminal escapes what a
+   terminal acts on: bytes that are not valid UTF-8, control characters, and the characters that reorder text.
+
+Vectors for the timestamp form, the reader's comparison, the order among equal counts and the `correlation_id`
+are in [`conformance/proposed/vectors/usage/`](../../../conformance/proposed/vectors/README.md).
 
 ## 6. Privacy: what is stored
 
@@ -292,7 +308,7 @@ unit id, counts and token numbers, and, for a search, the query.
 | hashed | `hmac-sha256:` and the 64 hex digits of HMAC-SHA-256(salt, query bytes) | how often the same query came back, not its text |
 
 In hashed mode the salt is 32 random bytes in the file `<database>.salt`, created with mode `0600` on first use,
-or a value the caller supplies. The hash is of the whole query, exactly as given: no case folding and no trimming,
+or a value the caller supplies. The file holds the salt as hex digits and ends with a line end. The hash is of the whole query, exactly as given: no case folding and no trimming,
 as text mode counts exact strings too. The hash keeps the text out of the database and of backups of it. It does
 not protect against someone who holds both the database and the salt: they can test guesses. Unit ids and project
 names are stored as they are in both modes; they come from the manifest, not from the user.
