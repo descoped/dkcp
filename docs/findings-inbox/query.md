@@ -1,7 +1,7 @@
 # Findings inbox: the query engine
 
-What building the query engine (`query/`) against the 112 proposed fixture cases in `conformance/proposed/query/`
-showed about the findings in [`docs/spec-findings.md`](../spec-findings.md). `SPEC.md:n` is a line at tag
+What building the query engine (`query/`) against the proposed fixture cases in `conformance/proposed/query/`
+(112 when the work began, 157 now) showed about the findings in [`docs/spec-findings.md`](../spec-findings.md). `SPEC.md:n` is a line at tag
 `v0.34.0`. A case name is a directory of `conformance/proposed/query/`. A record is a file under
 `testdata/interop/records/`, written by the interoperability harness from the reference tools at the same tag.
 
@@ -9,8 +9,12 @@ Each finding below is **confirmed** (the engine and the fixtures bear it out), *
 change, stated here) or **added to** (a case the finding does not settle, decided here with its grounding).
 Decisions that belong to no existing finding are in section 3 as E1 to E14.
 
-Every number in this file is asserted by a test in `query/`, named beside it. No fixture case was edited and none
-is wrong.
+Every number in this file is asserted by a test in `query/`, named beside it. One existing fixture case was
+changed, on a decision of the coordinator: `temporal-superseded-successor-no-match` was corrected against
+`SPEC.md:3563-3566` (Q6 below). No other existing case was edited.
+
+The register has the result of this file: `docs/spec-findings.md` Q1 to Q12 carry a "State: confirmed in code"
+block each, Q13 and Q14 are new, and E1 to E14 are a table there. This file keeps the evidence.
 
 ## 1. The runner
 
@@ -18,14 +22,21 @@ is wrong.
 
 | | Cases |
 |---|---|
-| Passed (not open) | 91 |
-| Open, and the engine agrees with the choice in the case's note | 21 |
+| Passed (not open) | 103 |
+| Open, and the engine agrees with the choice in the case's note | 54 |
 | Open, and the engine differs | 0 |
 | Failed | 0 |
-| Total | 112 |
+| Total | 157 |
 
-The task brief counted 88 cases that are not open. The directory has 91: of the 24 open cases that
-`docs/findings-inbox/fixtures.md` lists, 21 are query cases and 3 are in `conformance/proposed/fixtures/`.
+The suite had 112 cases (91 and 21 open) when the engine was written. All 112 kept their verdicts through the
+rebase onto the merged core and through the move of the limiting rules into `manifest`. One verdict then changed
+by decision: the open case `temporal-superseded-successor-no-match` expected the old unit back, the engine now
+follows the spec text and returns nothing, and the case was corrected (Q6). 45 cases were added (section 7): 12
+that are not open and 33 that are. Every expected value of the 45 was derived by hand before the engine ran it,
+and all 45 agreed on the first run.
+
+A case may pin three optional keys, which the runner compares only when present: `budget_used`, `load_order` and
+`warnings` (the codes, in any order). A request that cannot be read is the error `request_invalid`.
 
 Each case is run twice and the two responses are compared byte for byte as JSON. The runner was checked by
 mutation: with the trigger award changed from 5 to 4, 32 cases fail; with the caution key taken out of the sort,
@@ -55,8 +66,8 @@ The engine implements the choice each case made. One line each: the choice, and 
 | `score-trigger-direction` | Agrees. The trigger contains the term, as for intent, id and path. |
 | `temporal-as-of-datetime` | Agrees. An `as_of` with a time is an instant. E4 adds what that means for the conflict rule. |
 | `temporal-include-all-superseded` | Agrees. `include_all_temporal` skips the supersession step (`SPEC.md:4456-4457`). |
-| `temporal-superseded-chain` | Agrees. Every unit is judged against one list of candidates, so the outcome does not depend on the order of removal. |
-| `temporal-superseded-successor-no-match` | Agrees. A successor that scored 0 is not a candidate and supersedes nothing. |
+| `temporal-superseded-chain` | Agrees. Whether a successor is itself superseded is not part of "selectable" (`SPEC.md:3563-3566`), so the outcome does not depend on the order of removal. |
+| `temporal-superseded-successor-no-match` | **Corrected, then agrees.** The case expected the old unit back, reading "selectable" as "still a candidate". The text defines the word without the terms; the case now expects no result (Q6, register Q14). |
 | `temporal-valid-from-explicit-null` | Agrees. A null bound is an absent bound; `manifest` already reads it so. |
 
 ## 2. Verdict on the findings
@@ -94,14 +105,51 @@ declaration order: its 9 points from `java` count no more than another unit's 9 
 ranking with all terms, leaving the short terms out keeps the first result for 23 of the 30 questions and the
 first five for 9; matching them as whole words keeps the first result for 23 and the first five for 10.
 
-- **Not changed in the engine.** The baseline is the one the fixtures pin: every term, substring matching. No
-  fixture has a term shorter than three characters (the shortest is `vpn`), so the fixtures do not settle this.
-- **Proposed.** In the baseline scorer, a term shorter than three code points matches only as a whole word. This
-  keeps the words (`a`, `I`, `é`, `C`, `Go`, `ID`, `CI` stay usable terms, which a length filter in
-  `SplitQuestion` would lose), needs no stop list in any language, and leaves every existing fixture unchanged.
-  The cost is a tokenizer for those terms; `query/text.go` has one for `not_for` already (Q9 below). It does not
-  remove the noise of longer function words (`how`, `the`, `and`): 71.7 % of pairs still match without any short
-  term. That part is Q3's subject, a better scorer under another name.
+- **Decided: two named scorers.** `Request.Scorer` is `baseline` (the default) or `guarded`; `Response.Scoring`
+  reports it; an unknown name is the error `scorer_unknown`. `baseline` is the table exactly as the spec writes
+  it, substring at every length: an implementation asked with explicit `terms` must score as the text says, or
+  its scores cannot be compared with another's. `guarded` changes one thing: a term of fewer than three code
+  points (`GuardedTermLength`) matches a field only as a whole word, by the word rule of Q12. The callers that
+  turn a question into terms with `SplitQuestion` ask for `guarded`. `TestGuardedScorer` (17 cases),
+  `TestGuardedScorerLeavesTheRestAlone`, cases `guarded-*` (open) and `score-short-terms-substring`.
+- **Why whole words and not a length filter.** It keeps the words (`a`, `I`, `C`, `Go`, `ID`, `CI` stay usable
+  terms), needs no stop list in any language, and in a script without spaces a short term still matches inside a
+  run of characters. It does not remove the noise of longer function words (`how`, `the`, `and`): 71.7 % of
+  pairs still match without any short term.
+
+**Measured against expected units** (`TestScorersAgainstExpectedUnits`). The question set names no expected
+unit, so the 30 questions were labelled for this: `query/testdata/question-expected.json` lists, for each, the
+units that are about what it asks, the closest first, written by hand from the ids, intents and triggers of the
+manifests before either scorer was run against the labels. 7 questions have two labels (an RFC and its example,
+a guide and a skill). The request is the one a caller of `SplitQuestion` makes: the terms and nothing else, on
+the evaluation date of the question set.
+
+| | `baseline` | `guarded` |
+|---|---|---|
+| An expected unit is the first result, of 30 | 23 | 28 |
+| An expected unit is in the first five | 28 | 29 |
+| An expected unit is returned at all | 30 | 30 |
+| Mean reciprocal rank | 0.8563 | 0.9518 |
+| With only the first label accepted: first result | 21 | 27 |
+| With only the first label accepted: mean reciprocal rank | 0.8145 | 0.9343 |
+
+Rank of the expected unit, q01 to q30:
+
+```text
+baseline  2 2 1 1 1 44 1 1 1 1 1 6 1 1 1 1 2 1 2 1 1 1 1 1 1 1 1 2 1 1
+guarded   1 1 1 1 1 19 1 1 1 1 1 1 1 1 1 1 1 1 2 1 1 1 1 1 1 1 1 1 1 1
+```
+
+- **`guarded` is better on the whole set, and worse nowhere.** It ranks the expected unit higher for 6 questions
+  (q01, q02, q06, q12, q17, q28) and lower for none; with one label per question, higher for 8 and lower for
+  none. The first result of `guarded` is the first result of `baseline` for 23 of the 30 questions.
+- **What neither fixes.** q06, "How is a manifest signed and how are signatures verified?": the expected unit
+  ranks 44th and 19th. `signed` and `signatures` are not substrings of the trigger `signing`. q19, "How do we
+  release software with zero downtime?": `config-and-update` (zero-downtime auto-update) stands before
+  `release-strategies` under both.
+- **The limits of the measurement.** 30 questions, four manifests, labels by one person who also wrote the
+  scorer. The labels were written before the run and the test pins every rank, so a change of either is visible.
+  A larger labelled set belongs to `dkcp eval`.
 
 ### Q2. Case-insensitive matching: confirmed, three additions
 
@@ -129,7 +177,9 @@ first five for 9; matching them as whole words keeps the first result for 23 and
 
 ### Q3. Alternative scorers: confirmed
 
-The response carries `scoring: "baseline"`. The engine has one scorer.
+The response carries `scoring`, the name of the scorer that was used. The engine has two, `baseline` and
+`guarded` (Q1). A request that names none is answered byte for byte as one that names `baseline`
+(`TestRequestWithoutExtensionsIsTheSpecRequest`).
 
 ### Q4. A unit with no estimate: confirmed, one addition
 
@@ -159,6 +209,33 @@ predicates; it never decides whether a unit is returned. `TestPredicatesCommute`
 together, and checks that a unit is returned under all of them exactly when it passes each; `TestPredicateCodeOrder`
 pins the codes.
 
+**Corrected: supersession follows the text.** The first version of the engine left a unit out when its
+successor was "still a candidate" (passed the predicates, scored above 0, not removed by a strict `not_for`),
+which is how the finding read "selectable". `SPEC.md:3563-3566` defines the word: "active as of the evaluation
+date and audience/access-eligible". No upstream fixture covers it, so the text decides. `(*unit).selectable`,
+`TestSupersession` (23 cases):
+
+- **What counts:** the successor's validity window at the evaluation instant (an unreadable bound is never
+  active), and the audience filter of the request.
+- **"Access-eligible" has nothing to check.** The words name the unit field `access` (SPEC §4.11;
+  `SPEC.md:3098` pairs it with `sensitivity`). The request of §15.2 has no field for the access a caller has, so
+  no filter corresponds. No other line of the spec uses "selectable" or "eligible" for a query.
+- **What does not count:** the successor's score, and every other filter. A successor that matches no term, is
+  deprecated, is of another scope or kind, is above the sensitivity ceiling, is stale, needs a capability the
+  agent lacks, or is strictly `not_for` the question still supersedes. The query then returns neither unit.
+- **A chain.** Being superseded is not part of the definition. In `a → b → c`, all active, only `c` is returned.
+  With `c` not yet valid, `b` is returned and `a` is superseded. With `b` no longer valid, `a` is not superseded
+  and is returned beside `c`: only the direct successor counts. The other reading, "selectable" as "would be
+  selected", returns `a`, the oldest, in the first chain, so it cannot be what the text means.
+- **The step no longer depends on the steps before it.** It reads predicates only. Its place in the order
+  decides which code a unit gets that another step leaves out as well: a superseded unit that matches no term is
+  `no_match`.
+- **A superseded summary** is not returned through its original, whatever code it has
+  (`TestSummaryIsNeverReturnedPastAFilter`).
+- **The consequence** is register finding Q14: a query can return nothing where the one matching unit is
+  superseded by a unit that does not match. Proposed there: return the successor in its place, marked
+  `substituted_for`. Not implemented.
+
 ### Q7. Dates and time: confirmed, three additions
 
 - **Added: staleness is judged on today, not on `as_of`.** `SPEC.md:4181` says "today − validated_date". A unit
@@ -167,14 +244,16 @@ pins the codes.
 - **Added: the conflict rule for an `as_of` with a time.** See E4.
 - **Added: a wrong-typed bound, and a wrong-typed block.** `temporal: {valid_from: [2026]}` and `temporal: "2026"`
   both make the unit never active (R3). The same for a wrong-typed root `temporal` block: every unit that does not
-  replace the field is never active. `TestLimitingFieldOfWrongType`, `TestRootTemporalOfWrongType`.
+  replace the field is never active. `TestLimitingFieldOfWrongType`, `TestRootTemporalOfWrongType`. The rule now
+  lives in `manifest.EffectiveTemporal`; the query no longer reads the blocks itself.
 
 ### Q8. Undeclared sensitivity: confirmed, corrected in one point
 
 Unknown is excluded under a ceiling with the code `sensitivity_unknown`.
 
 - **Corrected: the finding's order leaves out `visibility`.** See E1. A unit with `sensitivity: public` and
-  `visibility.default: confidential` passed a ceiling of `public` in the first version of the engine.
+  `visibility.default: confidential` passed a ceiling of `public` in the first version of the engine. The order
+  is now `manifest.SensitivityForCeiling`, for the MCP server and the renderer as well.
 - **Added: an unknown ceiling is an error.** `sensitivity_max: secret` is refused with `sensitivity_max_unknown`.
   The reference tools let every unit through (record `probe-sensitivity/ceiling-unknown`).
 
@@ -183,7 +262,8 @@ Unknown is excluded under a ceiling with the code `sensitivity_unknown`.
 Direction (the entry contains the term), halving with a floor of 1, the first matching entry, and the tie rule
 are implemented as the finding says. The guard is in Q12 below, because it was measured with the question terms.
 
-- **Added: the common-word problem remains, and it is not a matter of length.** The spec's own strict example
+- **Added: the common-word problem remains, and it is not a matter of length** (register finding Q13, case
+  `spec-4-20-not-for-strict-example`). The spec's own strict example
   (§4.20, `SPEC.md:3450-3457`) is a unit `v1-migration-guide` with the intent "How do I migrate from KCP v1 to
   v2?" and the entry "Migration from v2 to v3" under `not_for_strict`. For the question q23, "How do I migrate
   from v1 to v2?", the unit is removed: the question shares `from`, `to` and `v2` with the entry. Substring
@@ -278,6 +358,21 @@ Against the reference bridge (`TestNotForProbesAgainstReference`, record
 bridge removes the strict unit `api-authentication` and puts a caution on the soft one, because of the term `I`.
 The engine returns both without a caution, as the reference CLI does (which drops `I` for its length).
 
+**Bounds.** `SplitQuestion` is the first code to touch text from a client, so it has limits of its own and
+returns `([]string, *Error)`. It refuses, and never cuts: a question that is silently cut is another question,
+and rule 4 of the project asks for a refusal with a code.
+
+| Refused | Code | Limit |
+|---|---|---|
+| A text longer than the limit; nothing is read | `question_too_long` | `MaxQuestionBytes`, 8 KiB |
+| Text that is not valid UTF-8 | `question_invalid` | |
+| More different terms than a request may carry | `too_many_terms` | `MaxTerms`, 64 |
+| A term longer than a request may carry | `term_too_long` | `MaxTermLength`, 256 code points |
+
+The term limits are checked on the normal form, which can be longer than the text (U+0958 is two code points in
+NFC). What the function returns, `Run` always accepts. `TestSplitQuestionBounds` (18 cases, each bound at the
+limit and one past it), `TestSplitQuestionNormalFormCanGrow`, `FuzzSplitQuestion`.
+
 - **The rule is in one place.** `notForRule` in `query/notfor.go`; the unit step, the root `not_for` warning and
   the check of a substitute all use it (`TestNotForRuleIsUsedEverywhere`).
 - **Proposed spec text (§15.11).** "A `not_for` entry matches when it contains a query term that begins and ends
@@ -296,8 +391,9 @@ The engine returns both without a caution, as the reference CLI does (which drop
   request has no environment and no role.
 - **Chosen.** The ceiling is compared with: the `visibility.default` of the unit's own block; else the unit's
   `sensitivity` and its `compliance.sensitivity` (`SPEC.md:641` calls them equivalent; when both are written, the
-  higher); else the root `visibility.default`; else the root `compliance.sensitivity`. `ceilingRank` in
-  `query/index.go`, `TestSensitivityUnderACeiling` (26 cases).
+  higher); else the root `visibility.default`; else the root `compliance.sensitivity`.
+  `manifest.SensitivityForCeiling` with `TestSensitivityForCeiling` (36 cases) in `manifest`;
+  `TestSensitivityUnderACeiling` (26 cases) checks the filter in `query`.
 - **Three points decided by R3.**
   1. A value that is written but is not a level (wrong type, unknown word) makes the sensitivity unknown. Nothing
      lower in the order stands in for it.
@@ -344,12 +440,16 @@ within today: it asks for a point in time, and `include_all_temporal` asks for n
 
 The brief for the engine asks for them as filter predicates; neither §15.2 nor the design (§5) has them. They
 compare the unit's effective `kind` (default `knowledge`) and its `format`, exactly. New exclusion codes `kind`
-and `format`. `TestKindAndFormatFilters`. The design should list them or the engine should drop them.
+and `format`. `TestKindAndFormatFilters`. **Decided: they stay, as dkcp extensions.** The MCP port and the brief
+name them; the spec does not define them, and the doc comments, the README of the fixtures and the register say
+so. A request that sets neither is not filtered by kind or format (`TestKindAndFormatAreOptIn`), and over every
+fixture case a request without the added fields is answered as the spec's request
+(`TestRequestWithoutExtensionsIsTheSpecRequest`).
 
 ### E6. `on_missing_estimate` and the code `estimate_missing`
 
-Q4 proposes the field. Implemented: `include` (default) or `exclude`. No fixture sets it.
-`TestOnMissingEstimateExclude`.
+Q4 proposes the field. Implemented: `include` (default) or `exclude`. `TestOnMissingEstimateExclude`, case
+`budget-missing-estimate-excluded`.
 
 ### E7. Which summary may stand in for its original (adds to Q5)
 
@@ -368,8 +468,8 @@ even though it scored 0), or past supersession. `TestSummaryIsNeverReturnedPastA
 ### E8. A supersession cycle
 
 `SPEC.md:3568`: cycles "MUST be detected and reported as a manifest error". That is the validator's part. A
-consumer still has to answer (R1). With `a` superseded by `b` and `b` by `a`, judging both against one candidate
-list removes both, and the query returns neither version. Recovery: walking the units in declaration order, the
+consumer still has to answer (R1). With `a` superseded by `b` and `b` by `a`, each has a selectable successor,
+both are left out, and the query returns neither version. Recovery: walking the units in declaration order, the
 `superseded_by` entry that closes a cycle is dropped, and the response carries the warning
 `temporal_superseded_cycle`. In the example `b` loses its entry, `a` is superseded and `b` is returned.
 `TestSupersessionCycle`. `superseded_by` is inherited from the root field by field like the bounds
@@ -383,10 +483,17 @@ list removes both, and the query returns neither version. Recovery: walking the 
 | `sensitivity`, `compliance`, `visibility` | unknown sensitivity (E1) |
 | `temporal`, `valid_from`, `valid_until` | never active |
 | `validated`, with a `max_age_days` in force | stale (`temporal.Stale` already does this) |
-| `freshness_policy` or its `max_age_days`, on a unit with a `validated` date | stale; the root policy does not stand in for an unreadable unit policy |
+| `freshness_policy` or its `max_age_days` | an age limit of 0 days: a unit validated before today is stale; the root policy does not stand in for an unreadable unit policy |
 | `token_estimate`, `size_bytes` (also negative) | not declared: cost unknown |
 
 `TestLimitingFieldOfWrongType`.
+
+The rows for sensitivity, the temporal fields and the freshness policy are now rows of the one table in
+`manifest` (`manifest.LimitingFields`), and the query reads them through `SensitivityForCeiling`,
+`EffectiveTemporal` and `EffectiveFreshnessPolicy`. One reading changed with the move: an unreadable
+`max_age_days` used to make every dated unit stale; as an age limit of 0 days it leaves a unit validated on the
+evaluation date fresh. `requires_capabilities` and the costs stay in `query`: the first has no most restrictive
+value to give, and a cost is not a limiting field of the model.
 
 ### E10. Units without an identity
 
@@ -399,8 +506,8 @@ or excluded, once" is stated over the first unit of each id.
 ### E11. Trigger limits are applied by the query (P8)
 
 `SPEC.md:2550-2554`: at most 20 triggers of at most 60 characters; parsers SHOULD truncate and ignore the rest.
-`manifest.Parse` keeps what was written, so the index applies the recovery itself: the first 20 triggers, each
-cut to 60 code points. A term that only the 21st trigger or the 61st character contains does not match
+The recovery is `Unit.EffectiveTriggers` in `manifest`, which the index calls: the first 20 triggers, each cut
+to 60 code points. A term that only the 21st trigger or the 61st character contains does not match
 (`TestTriggerLimits`). The reference tools match both (records `probe-trigger-limits/*`). "Characters" is read as
 code points; the spec should say which unit it means.
 
@@ -519,55 +626,71 @@ count id and path separately (Q1), or the bridge adds a caution to every result 
   before the cap (seen on the fixture `budget-with-limit`, whose `expected.json` has no `budget_used` to catch
   it); and the substitute's own caution, described in E7.
 
-## 7. Fixture cases this work shows are missing
+## 7. The 45 cases added
 
-The case directories are not mine to add to. Each of these is pinned by a unit test in `query/` today and should
-become a case, because another implementation will not read Go tests.
+New directories only. Every expected value was derived by hand, in the `_derivation` of the case, before the
+engine ran it. "Open" means `_open: true`: the spec is silent or reads two ways, or the case is about something
+dkcp adds.
 
-| Proposed case | Rule | Pinned today by |
+| Case | Rule | Open |
 |---|---|---|
-| `not-for-one-letter-term` | The term `i` does not fire "End-user login and session management" | `TestNotForWholeWords` |
-| `not-for-term-inside-word` | `log` does not fire "login page styling" | `TestNotForWholeWords` |
-| `not-for-multi-word-term` | `session management` fires the entry; `and session manage` does not | `TestNotForWholeWords` |
-| `not-for-unspaced-script` | In Han text a term fires inside a run of characters; in Katakana it does not | `TestContainsWord` |
-| `not-for-root-warning` | A root `not_for` match changes no result and gives a warning | `TestNotForRuleIsUsedEverywhere` |
-| `score-fold-then-compose` | `J` + U+030C in a field, U+01F0 in the term | `TestNormalizeComposesAfterFolding` |
-| `score-trigger-21st`, `score-trigger-61st-character` | The trigger limits | `TestTriggerLimits` |
-| `score-matched-alias` | `matched_alias` and the reason `alias` | `TestMatchedAlias` |
-| `filter-sensitivity-visibility-default` (and the root form) | E1 | `TestSensitivityUnderACeiling` |
-| `filter-capabilities-wrong-type`, `filter-stale-policy-wrong-type`, `temporal-bound-wrong-type` | E9 | `TestLimitingFieldOfWrongType` |
-| `filter-stale-with-as-of` | Staleness is judged on today | `TestStalenessIsJudgedToday` |
-| `temporal-as-of-today-include-all`, `temporal-as-of-datetime-today-conflict` | E4 | `TestAsOfTodayIsNoConflict` |
-| `temporal-superseded-cycle` | E8 | `TestSupersessionCycle` |
-| `budget-summary-strict-not-for`, `budget-summary-superseded` | E7 | `TestSummaryIsNeverReturnedPastAFilter` |
-| `budget-substitute-carries-caution` | E7 | `TestSubstituteCarriesCaution` |
-| `budget-negative-estimate` | Q4 | `TestNegativeEstimateIsNotACost` |
-| `budget-missing-estimate-excluded` | E6 | `TestOnMissingEstimateExclude` |
-| `error-*`, one per request error code | E2 | `TestRequestRefused` |
-| `load-order-*` | E14 | `TestLoadOrder` |
+| `not-for-one-letter-term` | The term `i` does not fire an entry that only has the letter inside its words | |
+| `not-for-term-inside-word` | `work` does not fire "Workflows of the build system" | |
+| `not-for-multi-word-term` | `session management` fires "End-user login and session management" and not "Obsession management" | |
+| `not-for-unspaced-script` | In Han text every character is a word, so a term fires inside a run of characters | yes: the definition of a word |
+| `not-for-root-warning` | A root `not_for` match changes no result; warning `manifest_not_for_match` | yes |
+| `score-fold-then-compose` | `J` + U+030C in the term, U+01F0 in the trigger | |
+| `score-trigger-21st`, `score-trigger-61st-character` | The trigger limits; the second has a two-byte character, so a cut by bytes scores 0 | |
+| `score-short-terms-substring` | The baseline on the words of a question: the unit that shares only letters comes first | |
+| `filter-sensitivity-visibility-default` | A unit's `visibility.default` before its flat `sensitivity`; conditions are not read | |
+| `filter-sensitivity-visibility-root` | A root `visibility.default` and a unit `sensitivity`: the higher | yes |
+| `filter-capabilities-wrong-type`, `filter-stale-policy-wrong-type`, `temporal-bound-wrong-type` | E9 | |
+| `filter-stale-with-as-of` | Staleness is judged on today | yes |
+| `temporal-as-of-datetime-today-conflict` | E4 | yes |
+| `temporal-superseded-cycle` | E8 | yes |
+| `temporal-superseded-chain-last-not-valid`, `-chain-middle-not-valid` | A chain, by the definition of selectable (Q6) | yes |
+| `temporal-superseded-successor-deprecated`, `-above-ceiling` | A successor that a filter removes still supersedes (Q6) | yes |
+| `budget-summary-strict-not-for`, `budget-summary-superseded` | E7 | yes |
+| `budget-substitute-carries-caution` | E7 | yes |
+| `budget-negative-estimate` | Q4 | yes |
+| `budget-missing-estimate-excluded` | E6 | yes: the field is not the spec's |
+| `error-*`, 11 cases, one per request error code | E2 | yes: the codes are this suite's |
+| `load-order-dependency-first`, `load-order-through-unreturned-unit` | E14 | yes: the field is not the spec's |
+| `guarded-question-short-words`, `-short-term-whole-word`, `-three-characters`, `-short-term-in-id-and-path`, `-unspaced-script` | The scorer `guarded` (Q1) | yes |
+| `spec-4-20-not-for-strict-example` | The strict example of §4.20 as printed is excluded for the terms of its own intent (register Q13) | |
 
-Two additions to the format would let the existing cases pin more: `budget_used` beside `budget_exact`, and
-`warnings` as a list of codes. The runner already compares an optional `warning_count`.
+Left out of the list first proposed here: `score-matched-alias` (the `score-alias-*` cases cover the reason
+`alias`, and `matched_alias` is not a key of `expected.json`) and `temporal-as-of-today-include-all` (the case
+`temporal-as-of-today-with-include-all` exists). Two error codes have no case: `term_invalid` (a term that is not
+UTF-8 cannot be written in JSON) and `too_many_capabilities`.
 
-## 8. What this needs from others
+## 8. What was owed, and where it went
 
-- **`manifest`: the trigger limits.** The proposed fixtures `conformance/proposed/fixtures/triggers/*` expect the
-  parser to truncate. Until the model does, the query applies the limits itself (E11). When `manifest` does it,
-  `maxTriggers` and `maxTriggerLength` in `query/index.go` become dead code and should go.
-- **`manifest`: the invalid state is lost in four helpers.** `EffectiveTemporal`, `EffectiveSensitivity`,
-  `EffectiveVisibility` and `EffectiveFreshnessPolicy` treat a field written with a wrong type as not set and
-  return the root value. For a field that limits that is fail-open: `sensitivity: [public]` under a root
-  `compliance.sensitivity: public` comes back as `public`. The query reads the unit and root blocks directly
-  instead (`ceilingRank`, `setTemporal`, the freshness policy in `newUnit`). A helper that returns "set, absent
-  or invalid" for these four would let every consumer get it right.
-- **`manifest` or `governance`: one function for the sensitivity of a unit**, with `visibility` (E1). The query
-  has it now; a renderer and the MCP server will need the same answer.
-- **Files outside my set that this work owes a line.** `CHANGELOG.md` (the `query` package, `SplitQuestion`, the
-  new dependency). `conformance/proposed/vectors/README.md` (a row for `question-terms.json`).
-  `conformance/proposed/query/README.md` (the codes `kind`, `format`, `estimate_missing`; "contains a term as
-  whole words" in step 3 of the baseline; "passed the predicates" for a summary becomes the rule of E7).
-  `docs/spec-findings.md` Q12 ("Fixture. Pending" and "`query.SplitQuestion` will implement") and Q9 (the measured
-  answer).
+The first version of this section listed what the work needed from others. All of it is done:
+
+- **The trigger limits** are `Unit.EffectiveTriggers` in `manifest`; `maxTriggers`, `maxTriggerLength` and
+  `cutRunes` are gone from `query/index.go`.
+- **The invalid state of a limiting field** is kept by the model. `EffectiveTemporal` reads a `temporal` block
+  that is not a mapping as two invalid bounds; `EffectiveFreshnessPolicy` reads an unreadable policy or
+  `max_age_days` as 0 days; `EffectiveVisibility` reads an unreadable block or default as `restricted`; none of
+  the three falls back to the root for a unit field that is written. Each is a row of `manifest.LimitingFields`
+  with a case in `TestLimitingFieldsReadAsMostRestrictive`, and `Manifest.Map` shows the last two. The query
+  reads no block of the model directly any more, and takes its units from `Manifest.EffectiveUnits`.
+- **One function for the sensitivity of a unit under a ceiling** is `manifest.SensitivityForCeiling`, with
+  `manifest.SensitivityRank`. It differs from `EffectiveSensitivity` in one point, on purpose: an unreadable
+  value is unknown, not `restricted`, because a ceiling of `restricted` would otherwise return the unit.
+- **The owed lines** are written: `CHANGELOG.md`, the two READMEs under `conformance/proposed/`, and the query
+  findings of `docs/spec-findings.md`.
+
+Still open, for others:
+
+- **Rule R5 of the register** lists supersession among the order-sensitive steps. By `SPEC.md:3563-3566` it is
+  not (Q6). The rule is outside the query findings and was left as it stands.
+- **`docs/findings-inbox/fixtures.md`** describes the candidate reading of "selectable" as pinned (its Q6 entry).
+  The case it names is corrected; the file is not mine.
+- **The design (§5)** has `Scorer` as a function value and `Run(m, req, now)`. The engine has a scorer name in
+  the request and the time in the request, so that a request is one JSON object and a response can say how it
+  was scored.
 
 ## 9. The dependency
 
