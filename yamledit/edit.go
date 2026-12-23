@@ -864,6 +864,7 @@ func (f *File) planDelete(n *yaml.Node) (*plan, *Error) {
 		for i := 0; i+1 < len(mm.kids); i += 2 {
 			if mm.kids[i] == km {
 				mm.kids = slices.Delete(mm.kids, i, i+2)
+				md.reduced = append(md.reduced, reduction{of: mm, sole: len(m.Content) == 2})
 				return nil
 			}
 		}
@@ -1022,6 +1023,7 @@ func (f *File) planDeleteItem(n *yaml.Node) (*plan, *Error) {
 		for i := range sm.kids {
 			if sm.kids[i] == nm {
 				sm.kids = slices.Delete(sm.kids, i, i+1)
+				md.reduced = append(md.reduced, reduction{of: sm, sole: len(s.Content) == 1})
 				return nil
 			}
 		}

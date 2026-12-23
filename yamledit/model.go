@@ -22,6 +22,11 @@ type mnode struct {
 type model struct {
 	root *mnode
 	of   map[*yaml.Node]*mnode
+	// reduced lists the collections that lost an entry to a delete. A
+	// delete is written for the collection as it stands in the file: the
+	// only entry leaves "{}" or "[]" behind, any other entry leaves
+	// nothing. settle checks that the other edits agree with that.
+	reduced []reduction
 }
 
 func buildModel(n *yaml.Node, of map[*yaml.Node]*mnode) *mnode {
@@ -114,4 +119,28 @@ func clip(s string) string {
 		return s[:40] + "..."
 	}
 	return s
+}
+
+// reduction is one delete: the collection it took an entry from, and whether
+// that entry was the collection's only one in the file.
+type reduction struct {
+	of   *mnode
+	sole bool
+}
+
+// settle refuses the combinations of edits that a delete cannot be written
+// for, entry by entry: every entry of a collection deleted in one Apply
+// (nothing would say that the collection is empty), and the only entry
+// deleted while another edit adds one (the "{}" or "[]" would stand beside
+// the new entry).
+func (md *model) settle() *Error {
+	for _, r := range md.reduced {
+		switch empty := len(r.of.kids) == 0; {
+		case empty && !r.sole:
+			return refuse(CodeConflict, "the edits delete every entry of a collection: set it to an empty one instead")
+		case !empty && r.sole:
+			return refuse(CodeConflict, "the only entry of a collection is deleted while another edit adds one: set the collection instead")
+		}
+	}
+	return nil
 }

@@ -91,6 +91,9 @@ func (f *File) runParsed(plans []*plan) ([]byte, *yaml.Node, *Error) {
 			return nil, nil, err
 		}
 	}
+	if err := md.settle(); err != nil {
+		return nil, nil, err
+	}
 	if len(splices) == 0 {
 		return bytes.Clone(f.src), nil, nil // nothing to write: the original stands
 	}

@@ -1377,6 +1377,60 @@ func TestApplyRules(t *testing.T) {
 	const src = "units:\n  - id: a\n    hints:\n      size: 1\n  - id: b\n"
 	runCases(t, []editCase{
 		{
+			name:  "every item of a sequence deleted in one Apply",
+			src:   "units:\n  - id: a\n  - id: b\nnext: 1\n",
+			edits: []Edit{Delete(path(Key("units"), ID("a"))), Delete(path(Key("units"), ID("b")))},
+			code:  CodeConflict,
+		},
+		{
+			name:  "the same result by setting the sequence to an empty one",
+			src:   "units:\n  - id: a\n  - id: b\nnext: 1\n",
+			edits: []Edit{Set(path(Key("units")), Seq())},
+			want:  "units: []\nnext: 1\n",
+		},
+		{
+			name:  "every key of a mapping deleted in one Apply",
+			src:   "hints:\n  a: 1\n  b: 2\nnext: 1\n",
+			edits: []Edit{Delete(path(Key("hints"), Key("a"))), Delete(path(Key("hints"), Key("b")))},
+			code:  CodeConflict,
+		},
+		{
+			name:  "the only item deleted while another is appended",
+			src:   "units:\n  - id: a\nnext: 1\n",
+			edits: []Edit{Append(path(Key("units")), Map(F("id", String("b")))), Delete(path(Key("units"), ID("a")))},
+			code:  CodeConflict,
+		},
+		{
+			name:  "the same result by setting the sequence",
+			src:   "units:\n  - id: a\nnext: 1\n",
+			edits: []Edit{Set(path(Key("units")), Seq(Map(F("id", String("b")))))},
+			want:  "units:\n  - id: b\nnext: 1\n",
+		},
+		{
+			name:  "the only item of a flow sequence deleted while another is appended",
+			src:   "triggers: [a]\n",
+			edits: []Edit{Delete(path(Key("triggers"), Index(0))), Append(path(Key("triggers")), String("b"))},
+			code:  CodeConflict,
+		},
+		{
+			name:  "all but one item deleted, and one appended",
+			src:   "units:\n  - id: a\n  - id: b\nnext: 1\n",
+			edits: []Edit{Delete(path(Key("units"), ID("a"))), Delete(path(Key("units"), ID("b"))), Append(path(Key("units")), Map(F("id", String("c"))))},
+			want:  "units:\n  - id: c\nnext: 1\n",
+		},
+		{
+			name:  "two keys under the same missing parent, as two edits",
+			src:   "id: a\n",
+			edits: []Edit{Set(path(Key("hints"), Key("size")), Int(1)), Set(path(Key("hints"), Key("load")), Int(2))},
+			code:  CodeConflict,
+		},
+		{
+			name:  "two keys under the same missing parent, as one edit",
+			src:   "id: a\n",
+			edits: []Edit{Set(path(Key("hints")), Map(F("size", Int(1)), F("load", Int(2))))},
+			want:  "id: a\nhints:\n  size: 1\n  load: 2\n",
+		},
+		{
 			name:  "no edits",
 			src:   src,
 			edits: nil,
