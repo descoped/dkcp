@@ -17,6 +17,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/netip"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -370,5 +371,107 @@ func TestResponseHeadersAreBounded(t *testing.T) {
 		if got := Code(err); got != CodeFailed {
 			t.Errorf("%d KiB of headers: error = %v (code %q), want code %q", kib, err, got, CodeFailed)
 		}
+	}
+}
+
+// Rule: when a name resolves to several addresses, each one is checked when
+// a connection is made to it. An address that is refused gets no
+// connection, and the fetch goes on to an address that passes. The fetch
+// fails, with the reason code of a refused address, only when no address
+// passes.
+//
+// SPEC §14.3 says that a fetcher must not resolve a URL that "targets" a
+// private range and does not say what a name with a public and a private
+// address targets (L5 in docs/findings-inbox/leaf-review.md). This test is
+// what the guard does. The two addresses of the name are the two loopback
+// addresses, 127.0.0.1 and ::1, with the same port: the test server on the
+// first stands for the public address, a listener on the second for the
+// private one.
+func TestNameWithAnAllowedAndARefusedAddress(t *testing.T) {
+	// The certificate of the test server names example.com. The name is
+	// resolved by the fake DNS server only; no packet leaves the machine.
+	const name = "example.com"
+	var srv *testServer
+	var victim net.Listener
+	for attempt := 0; victim == nil; attempt++ {
+		srv = newTLSServer(t, nil)
+		var err error
+		victim, err = net.Listen("tcp6", net.JoinHostPort("::1", strconv.Itoa(int(srv.addr.Port()))))
+		if err != nil && attempt == 4 {
+			t.Skipf("no listener on the IPv6 loopback address with the port of the test server: %v", err)
+		}
+	}
+	var accepted atomic.Int64
+	var wg sync.WaitGroup
+	wg.Add(1)
+	go func() {
+		defer wg.Done()
+		for {
+			conn, err := victim.Accept()
+			if err != nil {
+				return
+			}
+			accepted.Add(1)
+			conn.Close()
+		}
+	}()
+	t.Cleanup(func() {
+		victim.Close()
+		wg.Wait()
+	})
+	refused := netip.MustParseAddrPort(victim.Addr().String())
+
+	dns := newFakeDNS(t, func(int) netip.Addr { return srv.addr.Addr() })
+	private := refused.Addr()
+	dns.aaaa.Store(&private)
+	var mu sync.Mutex
+	var checked []netip.AddrPort
+	// takeChecked returns the addresses checked so far and starts anew.
+	takeChecked := func() []netip.AddrPort {
+		mu.Lock()
+		defer mu.Unlock()
+		out := checked
+		checked = nil
+		return out
+	}
+	allowOnly := func(allowed netip.AddrPort) hooks {
+		return hooks{
+			rootCAs:  hooksFor(srv).rootCAs,
+			resolver: dns.resolver,
+			allow: func(ap netip.AddrPort) bool {
+				mu.Lock()
+				defer mu.Unlock()
+				checked = append(checked, ap)
+				return ap == allowed
+			},
+		}
+	}
+	url := "https://" + name + ":" + strconv.Itoa(int(srv.addr.Port())) + "/"
+
+	// One address passes: the fetch succeeds through it.
+	body, err := get(t, newClient(Options{Timeout: 5 * time.Second}, allowOnly(srv.addr)), url)
+	if err != nil || body != "ok" {
+		t.Fatalf("a name with one allowed address: body %q, err %v", body, err)
+	}
+	if srv.hits.Load() != 1 {
+		t.Errorf("the allowed address served %d requests, want 1", srv.hits.Load())
+	}
+	t.Logf("addresses checked, in order: %v", takeChecked())
+
+	// No address passes: the fetch fails with the reason of a refusal,
+	// after both were checked.
+	_, err = get(t, newClient(Options{Timeout: 5 * time.Second}, allowOnly(netip.AddrPort{})), url)
+	if got := Code(err); got != ReasonLoopback {
+		t.Errorf("a name with no allowed address: error = %v (code %q), want code %q", err, got, ReasonLoopback)
+	}
+	both := takeChecked()
+	if !slices.Contains(both, refused) || !slices.Contains(both, srv.addr) {
+		t.Errorf("both addresses of the name must be checked before the fetch fails, checked %v", both)
+	}
+	if srv.hits.Load() != 1 {
+		t.Errorf("the test server served %d requests, want the 1 of the first fetch", srv.hits.Load())
+	}
+	if n := accepted.Load(); n != 0 {
+		t.Errorf("the refused address accepted %d connections", n)
 	}
 }

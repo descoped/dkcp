@@ -475,11 +475,14 @@ func TestCode(t *testing.T) {
 }
 
 // fakeDNS is a DNS server on the loopback interface that answers every A
-// query with the address answer returns for the number of the query, and
-// every other query with no records.
+// query with the address answer returns for the number of the query, every
+// AAAA query with aaaa when that is set, and every other query with no
+// records.
 type fakeDNS struct {
 	resolver *net.Resolver
 	queries  atomic.Int64
+	// aaaa is the answer to an AAAA query, or nil for no record.
+	aaaa atomic.Pointer[netip.Addr]
 }
 
 func newFakeDNS(t *testing.T, answer func(query int) netip.Addr) *fakeDNS {
@@ -542,17 +545,25 @@ func (f *fakeDNS) reply(query []byte, answer func(int) netip.Addr) []byte {
 	binary.BigEndian.PutUint16(reply[2:4], 0x8180) // response, recursion available, no error
 	binary.BigEndian.PutUint16(reply[4:6], 1)      // one question
 	reply = append(reply, question...)
-	const typeA = 1
-	if qtype != typeA {
+	const typeA, typeAAAA = 1, 28
+	var data []byte
+	aaaa := f.aaaa.Load()
+	switch {
+	case qtype == typeA:
+		addr := answer(int(f.queries.Add(1))).As4()
+		data = addr[:]
+	case qtype == typeAAAA && aaaa != nil:
+		addr := aaaa.As16()
+		data = addr[:]
+	default:
 		return reply
 	}
-	addr := answer(int(f.queries.Add(1))).As4()
-	binary.BigEndian.PutUint16(reply[6:8], 1) // one answer
-	reply = append(reply, 0xc0, headerLen)    // the name: a pointer to the question
-	reply = append(reply, 0, typeA, 0, 1)     // type A, class IN
-	reply = append(reply, 0, 0, 0, 0)         // TTL 0
-	reply = append(reply, 0, 4)               // four bytes of data
-	return append(reply, addr[:]...)
+	binary.BigEndian.PutUint16(reply[6:8], 1)   // one answer
+	reply = append(reply, 0xc0, headerLen)      // the name: a pointer to the question
+	reply = append(reply, 0, byte(qtype), 0, 1) // the type asked for, class IN
+	reply = append(reply, 0, 0, 0, 0)           // TTL 0
+	reply = append(reply, 0, byte(len(data)))   // the length of the data
+	return append(reply, data...)
 }
 
 // Rule: a client that lives long does not hold idle connections open: an

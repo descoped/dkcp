@@ -267,3 +267,35 @@ func TestNamesThatDifferOnlyInCaseAreOneEntryOnSomeVolumes(t *testing.T) {
 		t.Fatalf("%d entries", len(entries))
 	}
 }
+
+// Finding L3 of docs/findings-inbox/leaf-review.md: a symbolic link in a
+// directory unit contributes nothing to the digest, and the same tree
+// checked out by Git with core.symlinks=false (the default on Windows
+// without the right to make links) holds a regular file in its place,
+// whose content is the target of the link. That file is an entry, so the
+// tree has two digests.
+//
+// The two digests are those of a run on macOS: a repository with unit/a.md
+// ("abc") and unit/link.md -> a.md, cloned with and without
+// core.symlinks=false, each hashed with expected.sh of the proposed
+// vectors. A run on Windows is not made.
+func TestLinkCheckedOutAsAFileChangesTheDigest(t *testing.T) {
+	const (
+		withLink = "a792bd06752e01b405b161662293054ffe36687527ee856a13d91785e227fa11"
+		asFile   = "63eb3e6a46af70c0f4f5b5528b85352c8a1158808ec5d7b53bfaa7ea5344a056"
+	)
+	root, dir := newTree(t, map[string]string{
+		"linked/unit/a.md":       "abc",
+		"flattened/unit/a.md":    "abc",
+		"flattened/unit/link.md": "a.md",
+	})
+	if got, err := HashDir(bg, root, "flattened/unit", SHA256); err != nil || got.Value != asFile {
+		t.Errorf("the link checked out as a file: %v, %v, want %s", got, err, asFile)
+	}
+	if err := os.Symlink("a.md", filepath.Join(dir, "linked", "unit", "link.md")); err != nil {
+		t.Skipf("no symbolic links here: %v", err)
+	}
+	if got, err := HashDir(bg, root, "linked/unit", SHA256); err != nil || got.Value != withLink {
+		t.Errorf("the link as a link: %v, %v, want %s", got, err, withLink)
+	}
+}
