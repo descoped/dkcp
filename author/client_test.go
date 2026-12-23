@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -390,14 +391,48 @@ func TestCallErrorCodes(t *testing.T) {
 	}
 }
 
-// TestAbsentStatusPrintsNoNumber: an error without a status does not get one
-// in the message a person reads.
-func TestAbsentStatusPrintsNoNumber(t *testing.T) {
-	client, chat := scripted("")
-	chat.err = llmclient.NewStatusError(0, "server_error")
-	_, err := client.Draft(context.Background(), DraftInput{Unit: testUnit})
-	if text := err.Error(); strings.ContainsAny(text, "0123456789") {
-		t.Errorf("the message of an error with no status has a number: %s", text)
+// TestStatusInTheMessage pins what the message of a CallError says about the
+// HTTP status. The message has two parts: the words of this package, which
+// name the operation and the code and never print Status, and the message
+// of the model client's error after them. So a status is printed once, by
+// the model client, and an error without a status has no number at all: no
+// "status 0" from this package. Status itself is the field a program reads.
+func TestStatusInTheMessage(t *testing.T) {
+	cases := []struct {
+		name   string
+		err    error
+		code   Code
+		status int
+	}{
+		{"no status", llmclient.NewStatusError(0, "server_error"), CodeProviderStatus, 0},
+		{"a status", llmclient.NewStatusError(503, "server_error"), CodeProviderStatus, 503},
+		{"a transient error with a status", llmclient.NewTransientError(529, "overloaded"), CodeProviderTransient, 529},
+		{"a transient error without one", llmclient.NewTransientError(0, "overloaded"), CodeProviderTransient, 0},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			client, chat := scripted("")
+			chat.err = tc.err
+			_, err := client.Draft(context.Background(), DraftInput{Unit: testUnit})
+			var call *CallError
+			if !errors.As(err, &call) || call.Status != tc.status || call.Code != tc.code {
+				t.Fatalf("want a CallError with %s and status %d, got %v", tc.code, tc.status, err)
+			}
+			own := "author: draft call failed (" + string(tc.code) + "): "
+			if got, want := err.Error(), own+tc.err.Error(); got != want {
+				t.Errorf("message = %q, want %q", got, want)
+			}
+			number := strconv.Itoa(tc.status)
+			if tc.status == 0 {
+				if strings.ContainsAny(err.Error(), "0123456789") {
+					t.Errorf("the message of an error with no status has a number: %s", err)
+				}
+				return
+			}
+			if n := strings.Count(err.Error(), number); n != 1 || !strings.Contains(tc.err.Error(), number) {
+				t.Errorf("the status is in the message %d times, want once and from the model client: %s", n, err)
+			}
+		})
 	}
 }
 
