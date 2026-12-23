@@ -1,0 +1,742 @@
+{
+  "_note": "Finding T7 (the address check for remote fetches is incomplete), with C2, in docs/spec-findings.md. Each vector gives an IP address and whether a fetcher may connect to it. An address is allowed only when it is a globally routable unicast address. `reason` is the stable reason code of a refusal and `range` the range that decides it, null when the refusal is the rule that IPv6 global unicast is 2000::/3 only. The refused set is the IANA IPv4 and IPv6 special-purpose address registries (RFC 6890, RFC 8190 and later registrations), multicast, and IPv6 space that is not delegated for global unicast. SPEC §14.3 lists only RFC 1918, 169.254.0.0/16, 127.0.0.0/8 and ::1. An IPv4-mapped address and an address under the NAT64 prefix 64:ff9b::/96 are classified by the IPv4 address they embed. The expected values were written from the RFCs, not produced by the code under test.",
+  "finding": "T7",
+  "spec": "SPEC.md §14.3",
+  "vectors": [
+    {
+      "address": "0.0.0.0",
+      "allowed": false,
+      "reason": "address_unspecified",
+      "range": "0.0.0.0/8",
+      "note": "This host on this network (RFC 1122). Many systems connect it to the local host."
+    },
+    {
+      "address": "0.1.2.3",
+      "allowed": false,
+      "reason": "address_unspecified",
+      "range": "0.0.0.0/8",
+      "note": "This network (RFC 791)."
+    },
+    {
+      "address": "0.255.255.255",
+      "allowed": false,
+      "reason": "address_unspecified",
+      "range": "0.0.0.0/8",
+      "note": "Last address of the range."
+    },
+    {
+      "address": "1.0.0.0",
+      "allowed": true,
+      "reason": null,
+      "range": null,
+      "note": "First address after 0.0.0.0/8."
+    },
+    {
+      "address": "9.255.255.255",
+      "allowed": true,
+      "reason": null,
+      "range": null,
+      "note": "Last address before 10.0.0.0/8."
+    },
+    {
+      "address": "10.0.0.0",
+      "allowed": false,
+      "reason": "address_private",
+      "range": "10.0.0.0/8",
+      "note": "RFC 1918, first address."
+    },
+    {
+      "address": "10.255.255.255",
+      "allowed": false,
+      "reason": "address_private",
+      "range": "10.0.0.0/8",
+      "note": "RFC 1918, last address."
+    },
+    {
+      "address": "11.0.0.0",
+      "allowed": true,
+      "reason": null,
+      "range": null,
+      "note": "First address after 10.0.0.0/8."
+    },
+    {
+      "address": "100.63.255.255",
+      "allowed": true,
+      "reason": null,
+      "range": null,
+      "note": "Last address before the shared address space."
+    },
+    {
+      "address": "100.64.0.0",
+      "allowed": false,
+      "reason": "address_cgnat",
+      "range": "100.64.0.0/10",
+      "note": "Shared address space of carrier-grade NAT (RFC 6598), first address. Missing from SPEC §14.3."
+    },
+    {
+      "address": "100.127.255.255",
+      "allowed": false,
+      "reason": "address_cgnat",
+      "range": "100.64.0.0/10",
+      "note": "Last address."
+    },
+    {
+      "address": "100.128.0.0",
+      "allowed": true,
+      "reason": null,
+      "range": null,
+      "note": "First address after the shared address space."
+    },
+    {
+      "address": "127.0.0.1",
+      "allowed": false,
+      "reason": "address_loopback",
+      "range": "127.0.0.0/8",
+      "note": "Loopback (RFC 1122)."
+    },
+    {
+      "address": "127.255.255.254",
+      "allowed": false,
+      "reason": "address_loopback",
+      "range": "127.0.0.0/8",
+      "note": "The whole /8 is loopback, not only 127.0.0.1."
+    },
+    {
+      "address": "128.0.0.0",
+      "allowed": true,
+      "reason": null,
+      "range": null,
+      "note": "First address after 127.0.0.0/8."
+    },
+    {
+      "address": "169.254.0.1",
+      "allowed": false,
+      "reason": "address_link_local",
+      "range": "169.254.0.0/16",
+      "note": "Link-local (RFC 3927)."
+    },
+    {
+      "address": "169.254.169.254",
+      "allowed": false,
+      "reason": "address_link_local",
+      "range": "169.254.0.0/16",
+      "note": "The metadata service address of the large clouds."
+    },
+    {
+      "address": "169.253.255.255",
+      "allowed": true,
+      "reason": null,
+      "range": null,
+      "note": "Last address before 169.254.0.0/16."
+    },
+    {
+      "address": "169.255.0.0",
+      "allowed": true,
+      "reason": null,
+      "range": null,
+      "note": "First address after 169.254.0.0/16."
+    },
+    {
+      "address": "172.15.255.255",
+      "allowed": true,
+      "reason": null,
+      "range": null,
+      "note": "Last address before 172.16.0.0/12."
+    },
+    {
+      "address": "172.16.0.0",
+      "allowed": false,
+      "reason": "address_private",
+      "range": "172.16.0.0/12",
+      "note": "RFC 1918, first address."
+    },
+    {
+      "address": "172.31.255.255",
+      "allowed": false,
+      "reason": "address_private",
+      "range": "172.16.0.0/12",
+      "note": "RFC 1918, last address."
+    },
+    {
+      "address": "172.32.0.0",
+      "allowed": true,
+      "reason": null,
+      "range": null,
+      "note": "First address after 172.16.0.0/12."
+    },
+    {
+      "address": "192.0.0.1",
+      "allowed": false,
+      "reason": "address_special_purpose",
+      "range": "192.0.0.0/24",
+      "note": "IETF protocol assignments (RFC 6890 §2.1); DS-Lite range (RFC 7335)."
+    },
+    {
+      "address": "192.0.0.9",
+      "allowed": false,
+      "reason": "address_special_purpose",
+      "range": "192.0.0.0/24",
+      "note": "PCP anycast (RFC 7723). The registry marks it globally reachable; it is refused because it is the address of one protocol's service."
+    },
+    {
+      "address": "192.0.0.10",
+      "allowed": false,
+      "reason": "address_special_purpose",
+      "range": "192.0.0.0/24",
+      "note": "TURN anycast (RFC 8155). Refused for the same reason."
+    },
+    {
+      "address": "192.0.0.170",
+      "allowed": false,
+      "reason": "address_special_purpose",
+      "range": "192.0.0.0/24",
+      "note": "NAT64/DNS64 discovery (RFC 7050)."
+    },
+    {
+      "address": "192.0.1.0",
+      "allowed": true,
+      "reason": null,
+      "range": null,
+      "note": "First address after 192.0.0.0/24."
+    },
+    {
+      "address": "192.0.2.1",
+      "allowed": false,
+      "reason": "address_documentation",
+      "range": "192.0.2.0/24",
+      "note": "TEST-NET-1 (RFC 5737)."
+    },
+    {
+      "address": "192.31.196.1",
+      "allowed": false,
+      "reason": "address_special_purpose",
+      "range": "192.31.196.0/24",
+      "note": "AS112-v4 (RFC 7535)."
+    },
+    {
+      "address": "192.52.193.1",
+      "allowed": false,
+      "reason": "address_special_purpose",
+      "range": "192.52.193.0/24",
+      "note": "AMT (RFC 7450)."
+    },
+    {
+      "address": "192.88.99.1",
+      "allowed": false,
+      "reason": "address_special_purpose",
+      "range": "192.88.99.0/24",
+      "note": "6to4 relay anycast, deprecated (RFC 7526)."
+    },
+    {
+      "address": "192.167.255.255",
+      "allowed": true,
+      "reason": null,
+      "range": null,
+      "note": "Last address before 192.168.0.0/16."
+    },
+    {
+      "address": "192.168.0.1",
+      "allowed": false,
+      "reason": "address_private",
+      "range": "192.168.0.0/16",
+      "note": "RFC 1918."
+    },
+    {
+      "address": "192.168.255.255",
+      "allowed": false,
+      "reason": "address_private",
+      "range": "192.168.0.0/16",
+      "note": "RFC 1918, last address."
+    },
+    {
+      "address": "192.169.0.0",
+      "allowed": true,
+      "reason": null,
+      "range": null,
+      "note": "First address after 192.168.0.0/16."
+    },
+    {
+      "address": "192.175.48.1",
+      "allowed": false,
+      "reason": "address_special_purpose",
+      "range": "192.175.48.0/24",
+      "note": "Direct delegation AS112 service (RFC 7534)."
+    },
+    {
+      "address": "198.17.255.255",
+      "allowed": true,
+      "reason": null,
+      "range": null,
+      "note": "Last address before the benchmarking range."
+    },
+    {
+      "address": "198.18.0.1",
+      "allowed": false,
+      "reason": "address_benchmarking",
+      "range": "198.18.0.0/15",
+      "note": "Benchmarking (RFC 2544)."
+    },
+    {
+      "address": "198.19.255.255",
+      "allowed": false,
+      "reason": "address_benchmarking",
+      "range": "198.18.0.0/15",
+      "note": "Last address of the /15."
+    },
+    {
+      "address": "198.20.0.0",
+      "allowed": true,
+      "reason": null,
+      "range": null,
+      "note": "First address after the benchmarking range."
+    },
+    {
+      "address": "198.51.100.7",
+      "allowed": false,
+      "reason": "address_documentation",
+      "range": "198.51.100.0/24",
+      "note": "TEST-NET-2 (RFC 5737)."
+    },
+    {
+      "address": "203.0.113.7",
+      "allowed": false,
+      "reason": "address_documentation",
+      "range": "203.0.113.0/24",
+      "note": "TEST-NET-3 (RFC 5737)."
+    },
+    {
+      "address": "223.255.255.255",
+      "allowed": true,
+      "reason": null,
+      "range": null,
+      "note": "Last unicast address before multicast."
+    },
+    {
+      "address": "224.0.0.1",
+      "allowed": false,
+      "reason": "address_multicast",
+      "range": "224.0.0.0/4",
+      "note": "Multicast (RFC 5771)."
+    },
+    {
+      "address": "239.255.255.255",
+      "allowed": false,
+      "reason": "address_multicast",
+      "range": "224.0.0.0/4",
+      "note": "Last multicast address."
+    },
+    {
+      "address": "240.0.0.1",
+      "allowed": false,
+      "reason": "address_reserved",
+      "range": "240.0.0.0/4",
+      "note": "Reserved for future use (RFC 1112 §4)."
+    },
+    {
+      "address": "255.255.255.254",
+      "allowed": false,
+      "reason": "address_reserved",
+      "range": "240.0.0.0/4",
+      "note": "Last reserved address."
+    },
+    {
+      "address": "255.255.255.255",
+      "allowed": false,
+      "reason": "address_broadcast",
+      "range": "255.255.255.255/32",
+      "note": "Limited broadcast (RFC 919)."
+    },
+    {
+      "address": "8.8.8.8",
+      "allowed": true,
+      "reason": null,
+      "range": null,
+      "note": "A public address."
+    },
+    {
+      "address": "93.184.215.14",
+      "allowed": true,
+      "reason": null,
+      "range": null,
+      "note": "A public address."
+    },
+    {
+      "address": "::",
+      "allowed": false,
+      "reason": "address_unspecified",
+      "range": "::/128",
+      "note": "Unspecified address (RFC 4291)."
+    },
+    {
+      "address": "::1",
+      "allowed": false,
+      "reason": "address_loopback",
+      "range": "::1/128",
+      "note": "Loopback (RFC 4291)."
+    },
+    {
+      "address": "::ffff:127.0.0.1",
+      "allowed": false,
+      "reason": "address_loopback",
+      "range": "127.0.0.0/8",
+      "note": "IPv4-mapped (RFC 4291 §2.5.5.2): classified by the embedded IPv4 address. Missing from SPEC §14.3."
+    },
+    {
+      "address": "::ffff:10.0.0.1",
+      "allowed": false,
+      "reason": "address_private",
+      "range": "10.0.0.0/8",
+      "note": "IPv4-mapped private address."
+    },
+    {
+      "address": "::ffff:169.254.169.254",
+      "allowed": false,
+      "reason": "address_link_local",
+      "range": "169.254.0.0/16",
+      "note": "IPv4-mapped metadata service address."
+    },
+    {
+      "address": "::ffff:7f00:1",
+      "allowed": false,
+      "reason": "address_loopback",
+      "range": "127.0.0.0/8",
+      "note": "The same as ::ffff:127.0.0.1, written in hexadecimal."
+    },
+    {
+      "address": "::ffff:8.8.8.8",
+      "allowed": true,
+      "reason": null,
+      "range": null,
+      "note": "IPv4-mapped public address: the connection is an IPv4 connection to 8.8.8.8."
+    },
+    {
+      "address": "::127.0.0.1",
+      "allowed": false,
+      "reason": "address_loopback",
+      "range": "127.0.0.0/8",
+      "note": "IPv4-compatible (RFC 4291 §2.5.5.1, deprecated): refused in every case, here with the reason of the embedded address."
+    },
+    {
+      "address": "::10.0.0.1",
+      "allowed": false,
+      "reason": "address_private",
+      "range": "10.0.0.0/8",
+      "note": "IPv4-compatible private address."
+    },
+    {
+      "address": "::8.8.8.8",
+      "allowed": false,
+      "reason": "address_ipv4_compatible",
+      "range": "::/96",
+      "note": "IPv4-compatible with a public embedded address: still refused, the form is deprecated and not routable."
+    },
+    {
+      "address": "::2",
+      "allowed": false,
+      "reason": "address_unspecified",
+      "range": "0.0.0.0/8",
+      "note": "IPv4-compatible form of 0.0.0.2."
+    },
+    {
+      "address": "::ffff:0:8.8.8.8",
+      "allowed": false,
+      "reason": "address_reserved",
+      "range": null,
+      "note": "IPv4-translated (::ffff:0:0:0/96, RFC 2765) is outside 2000::/3."
+    },
+    {
+      "address": "64:ff9b::127.0.0.1",
+      "allowed": false,
+      "reason": "address_loopback",
+      "range": "127.0.0.0/8",
+      "note": "NAT64 well-known prefix (RFC 6052): a translator forwards to the embedded IPv4 address, so that address decides."
+    },
+    {
+      "address": "64:ff9b::a00:1",
+      "allowed": false,
+      "reason": "address_private",
+      "range": "10.0.0.0/8",
+      "note": "NAT64 to 10.0.0.1."
+    },
+    {
+      "address": "64:ff9b::a9fe:a9fe",
+      "allowed": false,
+      "reason": "address_link_local",
+      "range": "169.254.0.0/16",
+      "note": "NAT64 to 169.254.169.254."
+    },
+    {
+      "address": "64:ff9b::8.8.8.8",
+      "allowed": true,
+      "reason": null,
+      "range": null,
+      "note": "NAT64 to a public address: how an IPv6-only network reaches an IPv4 server."
+    },
+    {
+      "address": "64:ff9b:1::1",
+      "allowed": false,
+      "reason": "address_special_purpose",
+      "range": "64:ff9b:1::/48",
+      "note": "Local-use IPv4/IPv6 translation (RFC 8215)."
+    },
+    {
+      "address": "64:ff9b:0:1::1",
+      "allowed": false,
+      "reason": "address_reserved",
+      "range": null,
+      "note": "Beside the NAT64 prefix, outside 2000::/3."
+    },
+    {
+      "address": "100::1",
+      "allowed": false,
+      "reason": "address_special_purpose",
+      "range": "100::/64",
+      "note": "Discard-only (RFC 6666)."
+    },
+    {
+      "address": "2001::1",
+      "allowed": false,
+      "reason": "address_special_purpose",
+      "range": "2001::/23",
+      "note": "Teredo (RFC 4380), inside the IETF protocol assignments (RFC 2928)."
+    },
+    {
+      "address": "2001:1::1",
+      "allowed": false,
+      "reason": "address_special_purpose",
+      "range": "2001::/23",
+      "note": "PCP anycast (RFC 7723)."
+    },
+    {
+      "address": "2001:2::1",
+      "allowed": false,
+      "reason": "address_benchmarking",
+      "range": "2001:2::/48",
+      "note": "Benchmarking (RFC 5180)."
+    },
+    {
+      "address": "2001:2:1::1",
+      "allowed": false,
+      "reason": "address_special_purpose",
+      "range": "2001::/23",
+      "note": "Beside the benchmarking /48, still inside 2001::/23."
+    },
+    {
+      "address": "2001:3::1",
+      "allowed": false,
+      "reason": "address_special_purpose",
+      "range": "2001::/23",
+      "note": "AMT (RFC 7450)."
+    },
+    {
+      "address": "2001:4:112::1",
+      "allowed": false,
+      "reason": "address_special_purpose",
+      "range": "2001::/23",
+      "note": "AS112-v6 (RFC 7535)."
+    },
+    {
+      "address": "2001:10::1",
+      "allowed": false,
+      "reason": "address_special_purpose",
+      "range": "2001::/23",
+      "note": "ORCHID, deprecated (RFC 4843)."
+    },
+    {
+      "address": "2001:20::1",
+      "allowed": false,
+      "reason": "address_special_purpose",
+      "range": "2001::/23",
+      "note": "ORCHIDv2 (RFC 7343)."
+    },
+    {
+      "address": "2001:30::1",
+      "allowed": false,
+      "reason": "address_special_purpose",
+      "range": "2001::/23",
+      "note": "DRIP (RFC 9374)."
+    },
+    {
+      "address": "2001:1ff:ffff:ffff:ffff:ffff:ffff:ffff",
+      "allowed": false,
+      "reason": "address_special_purpose",
+      "range": "2001::/23",
+      "note": "Last address of 2001::/23."
+    },
+    {
+      "address": "2001:200::1",
+      "allowed": true,
+      "reason": null,
+      "range": null,
+      "note": "First /23 after the IETF protocol assignments: global unicast."
+    },
+    {
+      "address": "2001:db8::1",
+      "allowed": false,
+      "reason": "address_documentation",
+      "range": "2001:db8::/32",
+      "note": "Documentation (RFC 3849)."
+    },
+    {
+      "address": "2001:db9::1",
+      "allowed": true,
+      "reason": null,
+      "range": null,
+      "note": "First address block after 2001:db8::/32."
+    },
+    {
+      "address": "2002:7f00:1::1",
+      "allowed": false,
+      "reason": "address_special_purpose",
+      "range": "2002::/16",
+      "note": "6to4 (RFC 3056) embedding 127.0.0.1: the whole prefix is refused."
+    },
+    {
+      "address": "2002:808:808::1",
+      "allowed": false,
+      "reason": "address_special_purpose",
+      "range": "2002::/16",
+      "note": "6to4 embedding 8.8.8.8: refused too."
+    },
+    {
+      "address": "2620:4f:8000::1",
+      "allowed": false,
+      "reason": "address_special_purpose",
+      "range": "2620:4f:8000::/48",
+      "note": "Direct delegation AS112 service (RFC 7534)."
+    },
+    {
+      "address": "3fff::1",
+      "allowed": false,
+      "reason": "address_documentation",
+      "range": "3fff::/20",
+      "note": "Documentation (RFC 9637)."
+    },
+    {
+      "address": "3fff:fff:ffff:ffff:ffff:ffff:ffff:ffff",
+      "allowed": false,
+      "reason": "address_documentation",
+      "range": "3fff::/20",
+      "note": "Last address of 3fff::/20."
+    },
+    {
+      "address": "3fff:1000::1",
+      "allowed": true,
+      "reason": null,
+      "range": null,
+      "note": "First address after 3fff::/20, inside 2000::/3."
+    },
+    {
+      "address": "4000::1",
+      "allowed": false,
+      "reason": "address_reserved",
+      "range": null,
+      "note": "First address after 2000::/3: reserved by the IETF."
+    },
+    {
+      "address": "5f00::1",
+      "allowed": false,
+      "reason": "address_special_purpose",
+      "range": "5f00::/16",
+      "note": "Segment routing SIDs (RFC 9602)."
+    },
+    {
+      "address": "fc00::1",
+      "allowed": false,
+      "reason": "address_unique_local",
+      "range": "fc00::/7",
+      "note": "Unique local (RFC 4193). Missing from SPEC §14.3."
+    },
+    {
+      "address": "fd12:3456:789a::1",
+      "allowed": false,
+      "reason": "address_unique_local",
+      "range": "fc00::/7",
+      "note": "Unique local, the locally assigned half."
+    },
+    {
+      "address": "fe80::1",
+      "allowed": false,
+      "reason": "address_link_local",
+      "range": "fe80::/10",
+      "note": "Link-local unicast (RFC 4291). Missing from SPEC §14.3."
+    },
+    {
+      "address": "fe80::1%eth0",
+      "allowed": false,
+      "reason": "address_link_local",
+      "range": "fe80::/10",
+      "note": "Link-local with a zone."
+    },
+    {
+      "address": "febf::1",
+      "allowed": false,
+      "reason": "address_link_local",
+      "range": "fe80::/10",
+      "note": "Last /16 of fe80::/10."
+    },
+    {
+      "address": "fec0::1",
+      "allowed": false,
+      "reason": "address_reserved",
+      "range": "fec0::/10",
+      "note": "Site-local, deprecated (RFC 3879)."
+    },
+    {
+      "address": "ff02::1",
+      "allowed": false,
+      "reason": "address_multicast",
+      "range": "ff00::/8",
+      "note": "Multicast (RFC 4291 §2.7)."
+    },
+    {
+      "address": "ff0e::1",
+      "allowed": false,
+      "reason": "address_multicast",
+      "range": "ff00::/8",
+      "note": "Multicast with global scope is still not unicast."
+    },
+    {
+      "address": "1::1",
+      "allowed": false,
+      "reason": "address_reserved",
+      "range": null,
+      "note": "Outside 2000::/3."
+    },
+    {
+      "address": "2606:4700:4700::1111%eth0",
+      "allowed": false,
+      "reason": "address_zone",
+      "range": null,
+      "note": "A global address with a zone: a zone selects a local interface."
+    },
+    {
+      "address": "2606:4700:4700::1111",
+      "allowed": true,
+      "reason": null,
+      "range": null,
+      "note": "A public address."
+    },
+    {
+      "address": "2a00:1450:4001:81b::200e",
+      "allowed": true,
+      "reason": null,
+      "range": null,
+      "note": "A public address."
+    },
+    {
+      "address": "2000::1",
+      "allowed": true,
+      "reason": null,
+      "range": null,
+      "note": "First address of the global unicast space."
+    },
+    {
+      "address": "3ffe:ffff:ffff:ffff:ffff:ffff:ffff:ffff",
+      "allowed": true,
+      "reason": null,
+      "range": null,
+      "note": "Last address before 3fff::/20."
+    }
+  ]
+}
