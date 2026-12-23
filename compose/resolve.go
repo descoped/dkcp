@@ -31,6 +31,9 @@ type resolved struct {
 	rels  []manifest.Relationship
 	// height is the longest chain of includes below this manifest.
 	height int
+	// kept are the id prefixes, each ending in a colon, under which the
+	// units of a failed include would have been, had it been read.
+	kept []string
 }
 
 // composer holds the state of one run.
@@ -309,7 +312,7 @@ func (c *composer) resolve(idx, depth int) *resolved {
 		if c.halted {
 			break
 		}
-		child, state, prefix, ok := c.include(idx, i, &includes[i], depth)
+		child, state, prefix, ok := c.include(mg, idx, i, &includes[i], depth)
 		if !ok {
 			continue
 		}
@@ -326,6 +329,7 @@ func (c *composer) resolve(idx, depth int) *resolved {
 
 	r.units, r.prov = mg.compact()
 	r.rels = mg.rels
+	r.kept = mg.kept
 	c.stack = c.stack[:len(c.stack)-1]
 	c.state[idx] = stateDone
 	c.done[idx] = r
@@ -357,7 +361,7 @@ func (c *composer) checkList(idx int, path string, invalid bool, dropped int, po
 // manifest, reads it if it is new, checks the pins of the entry on the bytes
 // that were read, and composes the manifest. It reports false, after a
 // diagnostic, when the entry contributes nothing.
-func (c *composer) include(parent, i int, inc *manifest.Include, depth int) (child int, state Integrity, prefix string, ok bool) {
+func (c *composer) include(mg *merge, parent, i int, inc *manifest.Include, depth int) (child int, state Integrity, prefix string, ok bool) {
 	path := fmt.Sprintf("composition.includes[%d]", i)
 	at := where{source: parent, path: path + ".source", line: inc.Line, column: inc.Column}
 	if line, column := inc.Source.Pos(); line > 0 {
@@ -440,12 +444,34 @@ func (c *composer) include(parent, i int, inc *manifest.Include, depth int) (chi
 
 	// The pins are judged on the bytes that were read, before anything is
 	// parsed, and the same bytes are parsed afterwards.
-	state = c.checkPins(parent, i, inc, child, record)
+	keep, why := c.keepable(mg, child, prefix)
+	if c.res.Sources[child].Integrity == Failed && c.opts.KeepFailedIncludesAsPointers {
+		// The bytes failed the pin of an earlier entry, which was kept as
+		// a pointer. They are not what an author pinned, whatever this
+		// entry declares, so this entry is a pointer too, or an error.
+		rec := &c.res.Includes[record]
+		rec.Integrity = Failed
+		if !keep {
+			c.errorf(diag.CompositionIntegrityFailed, at,
+				"the bytes of %q fail the pin of another include; the manifest is not read%s", id.Name, fixed(why))
+			return 0, 0, "", false
+		}
+		rec.Pointer = true
+		c.warnf(diag.CompositionIncludeFailed, at,
+			"the bytes of %q fail the pin of another include; the manifest is not read, and the include is kept as a pointer with no units",
+			id.Name)
+		mg.kept = append(mg.kept, prefix+":")
+		return 0, 0, "", false
+	}
+	state = c.checkPins(parent, i, inc, child, record, keep, why)
 	c.res.Includes[record].Integrity = state
 	c.res.Sources[child].Integrity = weakest(c.res.Sources[child].Integrity, state)
 	if c.res.Sources[child].Integrity == Failed {
 		// Failed by this entry or by an earlier one: the bytes are not
 		// what an author pinned, and they are not parsed.
+		if c.res.Includes[record].Pointer {
+			mg.kept = append(mg.kept, prefix+":")
+		}
 		return 0, 0, "", false
 	}
 	if !c.parse(child, at) {
@@ -469,6 +495,43 @@ func (c *composer) include(parent, i int, inc *manifest.Include, depth int) (chi
 		return 0, 0, "", false
 	}
 	return child, state, prefix, true
+}
+
+// keepable reports whether an include of source child under prefix may be
+// kept as a pointer if its pin fails (Options.KeepFailedIncludesAsPointers).
+// When the option is set and the include may not be kept, why says so, for
+// the end of the error message.
+//
+// The units of a failed include are left out without being read, so their
+// ids are unknown. Leaving them out must not change what another unit is.
+// Within one list a later include replaces a unit of an earlier one with
+// the same id, so the units left out could have replaced any earlier unit
+// whose id they could have had. With a prefix their ids all begin with it;
+// the include is kept only when no earlier unit has such an id. Without a
+// prefix they could have had any id, and the include is not kept.
+func (c *composer) keepable(mg *merge, child int, prefix string) (keep bool, why string) {
+	switch {
+	case !c.opts.KeepFailedIncludesAsPointers:
+		return false, ""
+	case c.res.Sources[child].parsed:
+		return false, "; it cannot be kept as a pointer: another include has already read these bytes into the composition"
+	case prefix == "":
+		return false, "; it cannot be kept as a pointer: it has no \"as\" prefix, so its units could have replaced units of earlier includes"
+	case mg.carries(prefix + ":"):
+		return false, "; it cannot be kept as a pointer: a unit of an earlier include carries its prefix and could have been replaced"
+	}
+	return true, ""
+}
+
+// carries reports whether a unit that is still part of the merge has an id
+// that begins with prefix.
+func (m *merge) carries(prefix string) bool {
+	for i := range m.units {
+		if !m.dead[i] && strings.HasPrefix(m.units[i].ID.Value(), prefix) {
+			return true
+		}
+	}
+	return false
 }
 
 // entryDiagnostic is the frame of a diagnostic about an include entry.
@@ -521,6 +584,9 @@ type merge struct {
 	dead  []bool
 	index map[string]int
 	rels  []manifest.Relationship
+	// kept are the id prefixes of the failed includes kept as pointers, of
+	// this list and of the manifests it includes.
+	kept []string
 	// owned marks the units whose Overridden list this merge has copied.
 	owned map[int]bool
 	// relSeen keeps a relationship that arrives twice, through two paths to
@@ -569,6 +635,22 @@ func (m *merge) compact() ([]manifest.Unit, []Provenance) {
 // of parent, as include entry i with the given prefix and state.
 func (c *composer) mergeInclude(mg *merge, parent, child int, cr *resolved, prefix string, state Integrity, i int) {
 	at := where{source: parent, path: fmt.Sprintf("composition.includes[%d]", i)}
+	// A failed include that the included manifest kept as a pointer left
+	// units out. Under this entry they would have replaced the earlier
+	// units with the same ids, so the rule of keepable holds here too.
+	for _, kept := range cr.kept {
+		if prefix != "" {
+			kept = prefix + ":" + kept
+		}
+		if mg.carries(kept) {
+			c.errorf(diag.CompositionIntegrityFailed, at,
+				"%q keeps a failed include as a pointer, and here a unit of an earlier include has an id that begins with %q: "+
+					"a unit of the failed include could have replaced it, so the composition cannot go on",
+				c.res.Sources[child].ID.Name, kept)
+			return
+		}
+		mg.kept = append(mg.kept, kept)
+	}
 	for k := range cr.units {
 		if !c.spend(1, at) || !c.spendReferences(references(&cr.units[k]), at) {
 			return

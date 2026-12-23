@@ -51,6 +51,12 @@ const (
 	// CompositionIncludeUnverified (info): an include declares no pin
 	// (SPEC §3.11, "unverified").
 	CompositionIncludeUnverified Code = "composition_include_unverified"
+	// CompositionIncludeFailed (warning): a pin of an include does not
+	// hold and the caller asked to go on
+	// (compose.Options.KeepFailedIncludesAsPointers). The bytes are not
+	// parsed and no unit of the include is in the composed manifest; the
+	// include entry is what is carried.
+	CompositionIncludeFailed Code = "composition_include_failed"
 	// CompositionSignerNotChecked (warning): an include declares
 	// expected_signer and no signer check is configured; the include stays
 	// unverified.

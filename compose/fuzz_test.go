@@ -80,7 +80,11 @@ func (f *worldFile) composes() bool {
 }
 
 // files writes the world as manifests.
-func (w *world) files() map[string]string {
+func (w *world) files() map[string]string { return w.render(-1) }
+
+// render writes the world as manifests. Every include of the file failing
+// declares a pin that its bytes do not match; -1 pins nothing.
+func (w *world) render(failing int) map[string]string {
 	out := map[string]string{}
 	for i := range w {
 		f := &w[i]
@@ -95,6 +99,9 @@ func (w *world) files() map[string]string {
 				fmt.Fprintf(&b, "    - source: %s\n", worldName(inc.target))
 				if inc.prefix != "" {
 					fmt.Fprintf(&b, "      as: %s\n", inc.prefix)
+				}
+				if inc.target == failing {
+					b.WriteString("      " + strings.ReplaceAll(wrong, "\n", "\n      ") + "\n")
 				}
 			}
 		}
@@ -283,5 +290,71 @@ func TestResolutionAgreesWithModel(t *testing.T) {
 	}
 	if cyclic < 100 || composed < 1000 {
 		t.Errorf("%d worlds with a cycle and %d without: the test does not cover both", cyclic, composed)
+	}
+}
+
+// Rule: a composition that goes on past a failed include
+// (KeepFailedIncludesAsPointers) holds no unit that the full composition
+// would not hold. Every unit of it is, with the same id, the same origin
+// and the same overrides, a unit of the composition in which the failed
+// manifest was read. So leaving the units of a failed include out never
+// brings back a unit that one of them would have replaced.
+func TestKeptPointerBringsNoUnitBack(t *testing.T) {
+	rng := rand.New(rand.NewSource(20261224))
+	kept, refused := 0, 0
+	for range 6000 {
+		data := make([]byte, 64)
+		for i := range data {
+			data[i] = byte(rng.Intn(256))
+		}
+		w := decodeWorld(data)
+		for i := range w {
+			var forward []worldInclude
+			for _, inc := range w[i].includes {
+				if inc.target > i {
+					forward = append(forward, inc)
+				}
+			}
+			w[i].includes = forward
+		}
+		failing := 1 + rng.Intn(worldFiles-1)
+		files := w.render(failing)
+		res := Compose(bg, newMem(files), "knowledge.yaml", keep)
+		checkInvariants(t, res)
+		pinned := false
+		for _, entry := range res.Includes {
+			pinned = pinned || entry.Integrity == Failed
+		}
+		if !pinned {
+			continue // the failing file is not reached
+		}
+		if res.Manifest == nil {
+			if !diag.Has(res.Diagnostics, diag.CompositionIntegrityFailed) {
+				t.Fatalf("the composition failed for another reason: %v\n%v", res.Diagnostics, files)
+			}
+			refused++
+			continue
+		}
+		kept++
+		full := w.model(0, true)
+		got := res.Manifest.Units.Value()
+		for k := range got {
+			p := res.Units[k]
+			have := modelUnit{id: got[k].ID.Value(), declared: p.DeclaredID, intent: got[k].Intent.Value(), file: -1}
+			for i := range w {
+				if worldName(i) == res.Sources[p.Source].ID.Name {
+					have.file = i
+				}
+			}
+			if have.file == failing {
+				t.Fatalf("the unit %+v comes from the failed manifest\n%v", have, files)
+			}
+			if !slices.Contains(full, have) {
+				t.Fatalf("the unit %+v is not a unit of the full composition %v\n%v", have, full, files)
+			}
+		}
+	}
+	if kept < 200 || refused < 200 {
+		t.Errorf("%d compositions went on and %d were refused; the test needs both", kept, refused)
 	}
 }

@@ -87,6 +87,25 @@ type Options struct {
 	// Signer checks an expected_signer pin. When it is nil, an include that
 	// declares one stays unverified and a warning says so.
 	Signer SignerCheck
+	// KeepFailedIncludesAsPointers lets a composition go on past an include
+	// whose pin does not hold. The default is false: the composition fails.
+	//
+	// The specification keeps the units of a failed include as pointers
+	// that are never loaded (SPEC §3.11). The ids of those units are known
+	// only by parsing the bytes that failed the pin, and a plain manifest
+	// cannot mark a unit as a pointer, so this package does not go that
+	// far. With the option set, the pointer is the include entry: it is
+	// listed in Result.Includes with Integrity Failed and Pointer set, a
+	// warning records the pin, the declared value and the value found, the
+	// bytes are not parsed, and no unit of them is in the composed
+	// manifest.
+	//
+	// An include is kept this way only when leaving its units out cannot
+	// bring back a unit that they would have replaced: it must have an
+	// "as" prefix that no unit of an earlier include carries, and its bytes
+	// must not be part of the composition through another entry. In every
+	// other case the composition fails as it does without the option.
+	KeepFailedIncludesAsPointers bool
 }
 
 // Integrity is the state of an include (SPEC §3.11). The zero value is
@@ -99,8 +118,9 @@ const (
 	Unverified Integrity = iota
 	// Verified: every pin the include declares matches the bytes read.
 	Verified
-	// Failed: a declared pin does not match, or cannot be read. The
-	// composition fails and the bytes are not parsed.
+	// Failed: a declared pin does not match, or cannot be read. The bytes
+	// are not parsed. The composition fails, unless
+	// Options.KeepFailedIncludesAsPointers keeps the entry as a pointer.
 	Failed
 )
 
@@ -173,10 +193,16 @@ type Include struct {
 	As string
 	// Integrity is the state of the entry.
 	Integrity Integrity
-	// Field, Expected and Observed are set when Integrity is Failed: the
-	// pin that failed, the declared value and the value found
-	// (SPEC §3.11).
+	// Field, Expected and Observed are set when a pin of this entry
+	// failed: the pin, the declared value and the value found (SPEC §3.11).
+	// They are empty when Integrity is Failed because the same bytes failed
+	// the pin of another entry.
 	Field, Expected, Observed string
+	// Pointer is true when Integrity is Failed and the composition went on
+	// (Options.KeepFailedIncludesAsPointers): the entry is all that is
+	// carried of the include, and no unit of it is in the composed
+	// manifest.
+	Pointer bool
 }
 
 // Provenance says where one unit of the composed manifest came from.

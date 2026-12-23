@@ -22,29 +22,39 @@ import (
 //
 // A pin that could not be checked proves nothing: with expected_signer
 // declared and no signer check configured, the include stays unverified.
-func (c *composer) checkPins(parent, i int, inc *manifest.Include, child, record int) Integrity {
+//
+// A failed pin is an error. With keep set it is a warning instead and the
+// entry is marked as a pointer (Options.KeepFailedIncludesAsPointers); why
+// is the reason an entry could not be kept, for the end of the error.
+func (c *composer) checkPins(parent, i int, inc *manifest.Include, child, record int, keep bool, why string) Integrity {
 	path := fmt.Sprintf("composition.includes[%d].integrity", i)
 	at := where{source: parent, path: path, line: inc.Line, column: inc.Column}
 	if line, column := inc.Integrity.Pos(); line > 0 {
 		at.line, at.column = line, column
 	}
 	name := c.res.Sources[child].ID.Name
-	failed := func(field, expected, observed, why string) Integrity {
+	report := func(format string, args ...any) Integrity {
+		if keep {
+			c.res.Includes[record].Pointer = true
+			c.warnf(diag.CompositionIncludeFailed, at,
+				format+"; the manifest is not read, and the include is kept as a pointer with no units", args...)
+			return Failed
+		}
+		c.errorf(diag.CompositionIntegrityFailed, at, format+"; the manifest is not read%s", append(args, fixed(why))...)
+		return Failed
+	}
+	failed := func(field, expected, observed, reason string) Integrity {
 		rec := &c.res.Includes[record]
 		rec.Field, rec.Expected, rec.Observed = field, expected, observed
 		at.path = path + "." + field
-		c.errorf(diag.CompositionIntegrityFailed, at,
-			"the include of %q fails its %s pin: %s (expected %q, observed %q); the manifest is not read",
-			name, field, why, expected, observed)
-		return Failed
+		return report("the include of %q fails its %s pin: %s (expected %q, observed %q)",
+			name, field, reason, expected, observed)
 	}
 
 	if inc.Integrity.IsInvalid() {
 		at.path = path
 		c.res.Includes[record].Field = "integrity"
-		c.errorf(diag.CompositionIntegrityFailed, at,
-			"the integrity block of the include of %q is not a mapping, so its pin cannot be read; the manifest is not read", name)
-		return Failed
+		return report("the integrity block of the include of %q is not a mapping, so its pin cannot be read", name)
 	}
 	block := inc.Integrity.Value()
 	hashDeclared, signerDeclared := !block.ManifestHash.IsAbsent(), !block.ExpectedSigner.IsAbsent()

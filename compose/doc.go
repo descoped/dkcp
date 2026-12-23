@@ -49,10 +49,21 @@
 // manifest; Provenance keeps the path as written and the manifest it is
 // relative to.
 //
+// The computed hints at the root of the composing manifest (unit_count,
+// total_token_estimate, has_summaries, has_chunks) are carried only when
+// they hold for the composed units. A value that does not hold is left out
+// and named in a warning.
+//
 // An include whose declared pin does not match fails the composition, and
 // its bytes are not parsed. A cycle, a chain of includes deeper than the
 // limit and input over a limit fail it too. Result.Manifest is nil exactly
 // when a diagnostic is an error.
+//
+// Options.KeepFailedIncludesAsPointers lets a caller go on past a failed
+// include. The bytes are still not parsed: the include entry is carried as
+// a pointer and none of its units is in the composed manifest. The
+// composition goes on only when a unit that was left out could not have
+// replaced a unit that is in the result.
 //
 // # Trust
 //
