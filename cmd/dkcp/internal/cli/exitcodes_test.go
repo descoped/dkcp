@@ -1,10 +1,12 @@
 package cli
 
 import (
+	"database/sql"
 	"os"
 	"strings"
 	"testing"
 
+	"github.com/descoped/dkcp/cmd/dkcp/internal/usage"
 	"github.com/descoped/dkcp/diag"
 	"github.com/descoped/dkcp/integrity"
 	"github.com/descoped/dkcp/signature"
@@ -49,6 +51,15 @@ func TestExitCodeRule(t *testing.T) {
 	writeFile(t, "keyid.yaml", strings.Replace(projectManifest(contentHashLines(unitContent)...),
 		"units:\n", "trust:\n  content_integrity:\n    signing:\n      enabled: true\n      method: jws\n      key_id: \"a\\ab\"\nunits:\n", 1))
 	links := symlink(t, "nothing-here", "dangling")
+	// A usage database without events.
+	empty, err := sql.Open("sqlite", "empty.db")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := empty.Exec("PRAGMA user_version = 1"); err != nil {
+		t.Fatal(err)
+	}
+	empty.Close()
 
 	const (
 		no     = ExitFindings // an answer about the input
@@ -133,13 +144,24 @@ func TestExitCodeRule(t *testing.T) {
 	add("validate: a time that is none", cannot, CodeTimeInvalid, "validate", "--now", "yesterday")
 	add("explain: a code that no package declares", no, CodeUnknownCode, "explain", "no_such_code")
 	add("explain: no code", cannot, CodeUsage, "explain")
-	for _, command := range []string{"validate", "hash", "keygen", "sign", "verify", "explain"} {
+	// The usage log. A database that does not exist is the answer "nothing
+	// has been recorded"; one that exists and cannot be used is no answer.
+	add("stats: no usage database", no, string(usage.CodeNoData), "stats", "--db", "absent.db")
+	add("stats: no usage database, in a directory that does not exist", no, string(usage.CodeNoData), "stats", "--db", "absent/usage.db")
+	add("stats: a file that is not a database", cannot, string(usage.CodeDatabaseUnusable), "stats", "--db", "garbage.pem")
+	add("stats: a directory as the database", cannot, string(usage.CodeDatabaseUnusable), "stats", "--db", "adir")
+	add("stats: a symbolic link to nothing as the database", cannot, CodeFileUnreadable, "stats", "--db", "dangling")
+	add("stats: a period of no days", cannot, CodePeriodInvalid, "stats", "--db", "empty.db", "--days", "0")
+	add("stats: a time that is none", cannot, CodePeriodInvalid, "stats", "--db", "empty.db", "--since", "soon")
+	add("stats: an argument it does not take", cannot, CodeUsage, "stats", "--db", "empty.db", "extra")
+
+	for _, command := range []string{"validate", "hash", "keygen", "sign", "verify", "explain", "stats"} {
 		add(command+": a flag it does not have", cannot, CodeUsage, command, "--nope")
 	}
 
 	// jsonCommands print one JSON document with --json; the exit code and
 	// the code must be the same there.
-	jsonCommands := map[string]bool{"validate": true, "hash": true, "verify": true}
+	jsonCommands := map[string]bool{"validate": true, "hash": true, "verify": true, "stats": true}
 	for _, tc := range rows {
 		t.Run(tc.name, func(t *testing.T) {
 			if tc.linked && !links {
@@ -173,7 +195,7 @@ func TestExitCodeRule(t *testing.T) {
 	}
 
 	// None of the refusals left a file behind.
-	for _, file := range []string{"large.yaml.sig.tmp", "bad.yaml.sig", "big.yaml.sig", "gone.yaml.sig", "keyid.yaml.sig", "new.pem", "absent"} {
+	for _, file := range []string{"large.yaml.sig.tmp", "bad.yaml.sig", "big.yaml.sig", "gone.yaml.sig", "keyid.yaml.sig", "new.pem", "absent", "absent.db"} {
 		if exists(file) {
 			t.Errorf("%s was written", file)
 		}
@@ -187,7 +209,7 @@ func TestExitCodeRule(t *testing.T) {
 // command that can answer "no", and a command that cannot says so.
 func TestEveryHelpStatesTheExitCodeRule(t *testing.T) {
 	for command, answers := range map[string]bool{
-		"validate": true, "hash": true, "sign": true, "verify": true, "explain": true, "keygen": false,
+		"validate": true, "hash": true, "sign": true, "verify": true, "explain": true, "stats": true, "keygen": false,
 	} {
 		_, help, _ := run(t, "help", command)
 		if !strings.Contains(help, "exit codes:\n  0  ") || !strings.Contains(help, "\n  2  the command could not do what was asked") {
