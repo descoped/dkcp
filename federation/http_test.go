@@ -729,6 +729,11 @@ func TestHTTPThousandEntries(t *testing.T) {
 	if manifests != 50 || signatures != 50 {
 		t.Errorf("%d manifest requests and %d signature requests; want 50 and 50", manifests, signatures)
 	}
+	// The one number that bounds the session: 100 requests, envelopes
+	// included, and the server saw no more.
+	if res.Requests != DefaultMaxRequests || len(s.asked()) != DefaultMaxRequests {
+		t.Errorf("%d requests counted, %d reached the server; the limit is %d", res.Requests, len(s.asked()), DefaultMaxRequests)
+	}
 	// The ones that were read are the first in declaration order.
 	if first, last := res.Sources[1], res.Sources[49]; first.Entry.ID != "m0000" || last.Entry.ID != "m0048" || !last.State.Resolved() {
 		t.Errorf("read: %s ... %s (%s)", first.Entry.ID, last.Entry.ID, last.State)

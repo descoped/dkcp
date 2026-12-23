@@ -212,6 +212,8 @@ All notable changes to this project are recorded here. The format follows
 - `federation` returns what a trust decision needs and decides none: the SHA-256 digest of the bytes, the URL they
   came from and the signature envelope found beside them.
 - `federation` keeps no cache and sends `User-Agent: kcp-client` and no other header, cookie or credential.
+- One number bounds the requests of a federation session, signature envelopes included: `Limits.MaxRequests`,
+  100 by default (50 manifests and 50 envelopes). `Result.Requests` is the number made.
 - A version pin is compared by Semantic Versioning 2.0.0 (`CheckPin`). A pin that is not satisfied is a warning
   on the source; `Options.EnforcePins` withholds the manifest, and then reads a `version_policy` outside the
   vocabulary as `exact`.

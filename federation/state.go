@@ -62,7 +62,8 @@ const (
 	// StateLimitDepth: the entry is deeper than Limits.MaxDepth.
 	StateLimitDepth State = "limit_depth"
 	// StateLimitCount: the session already read Limits.MaxManifests
-	// manifests.
+	// manifests, or, with the cause CauseLimitRequests, has fewer than two
+	// requests left of Limits.MaxRequests.
 	StateLimitCount State = "limit_count"
 	// StateNotFetched: the entry has no usable local mirror and the caller
 	// gave no Fetcher.

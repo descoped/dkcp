@@ -24,6 +24,10 @@
 //     manifest, 10 seconds per fetch and a depth of 5 (§3.6 "Fetch limits",
 //     §14.3). [Limits] says which numbers are the specification's and which
 //     are this implementation's.
+//   - The specification counts manifests. A session also asks for the
+//     signature envelope of each manifest it fetched, so its requests are
+//     bounded by one number that includes them: [Limits.MaxRequests], 100 by
+//     default, 50 for manifests and 50 for envelopes.
 //   - A version pin that is not satisfied is a warning and never an error
 //     (§3.6 "Version pinning"). [Options.EnforcePins] is for a consumer that
 //     wants more.

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
 	"math/rand/v2"
 	"reflect"
 	"runtime"
@@ -43,6 +44,7 @@ func TestConformanceResolutionVectors(t *testing.T) {
 			Limits     struct {
 				MaxDepth     int `json:"max_depth"`
 				MaxManifests int `json:"max_manifests"`
+				MaxRequests  int `json:"max_requests"`
 				MaxUnits     int `json:"max_units"`
 			} `json:"limits"`
 			EnforcePins bool               `json:"enforce_pins"`
@@ -100,7 +102,10 @@ func TestConformanceResolutionVectors(t *testing.T) {
 			o := Options{
 				At: day, Root: tree(t, files), Fetcher: fetcher,
 				EnforcePins: v.EnforcePins, Environment: v.Environment,
-				Limits: Limits{MaxDepth: v.Limits.MaxDepth, MaxManifests: v.Limits.MaxManifests, MaxUnits: v.Limits.MaxUnits},
+				Limits: Limits{
+					MaxDepth: v.Limits.MaxDepth, MaxManifests: v.Limits.MaxManifests,
+					MaxRequests: v.Limits.MaxRequests, MaxUnits: v.Limits.MaxUnits,
+				},
 			}
 			if v.AsOf != "" {
 				o.At = mustBound(v.AsOf)
@@ -164,6 +169,10 @@ func TestConformanceResolutionVectors(t *testing.T) {
 			}
 			if got := fetcher.asked(); !slices.Equal(got, v.Requests) {
 				t.Errorf("requests:\n  got  %v\n  want %v", got, v.Requests)
+			}
+			// What the result counts is what the fetcher was asked.
+			if res.Requests != len(v.Requests) {
+				t.Errorf("Result.Requests = %d with %d requests made", res.Requests, len(v.Requests))
 			}
 			if v.PrimaryUnitIDs != nil {
 				if ids := unitIDs(primary.EffectiveUnits()); !slices.Equal(ids, v.PrimaryUnitIDs) {
@@ -808,12 +817,22 @@ func TestResolveIncludeAllTemporal(t *testing.T) {
 // Rule: the limits have the values the specification recommends.
 func TestDefaultLimits(t *testing.T) {
 	got := Limits{}.withDefaults()
-	want := Limits{MaxDepth: 5, MaxManifests: 50, MaxBytes: 1 << 20, MaxUnits: 10_000, FetchTimeout: 10 * time.Second, MaxEntries: 1000, Concurrency: 4}
+	want := Limits{MaxDepth: 5, MaxManifests: 50, MaxRequests: 100, MaxBytes: 1 << 20, MaxUnits: 10_000, FetchTimeout: 10 * time.Second, MaxEntries: 1000, Concurrency: 4}
 	if got != want {
 		t.Errorf("defaults: %+v", got)
 	}
-	if negative := (Limits{MaxDepth: -1, MaxBytes: -1, FetchTimeout: -1, Concurrency: -3}).withDefaults(); negative != want {
+	if negative := (Limits{MaxDepth: -1, MaxBytes: -1, FetchTimeout: -1, Concurrency: -3, MaxRequests: -1}).withDefaults(); negative != want {
 		t.Errorf("negative values: %+v", negative)
+	}
+	// The default follows MaxManifests, and does not overflow.
+	if got := (Limits{MaxManifests: 7}).withDefaults().MaxRequests; got != 14 {
+		t.Errorf("MaxRequests for 7 manifests: %d", got)
+	}
+	if got := (Limits{MaxManifests: math.MaxInt}).withDefaults().MaxRequests; got != math.MaxInt {
+		t.Errorf("MaxRequests for the largest MaxManifests: %d", got)
+	}
+	if got := (Limits{MaxManifests: 7, MaxRequests: 3}).withDefaults().MaxRequests; got != 3 {
+		t.Errorf("a MaxRequests that is set: %d", got)
 	}
 }
 
@@ -921,5 +940,119 @@ func TestHolderOfACycle(t *testing.T) {
 	// copy of its units.
 	if s := only(t, res, "mirror-of-hub"); s.Units() != nil || s.Manifest != nil {
 		t.Error("a cycle carries units")
+	}
+}
+
+// Rule: one number bounds the requests of a session, the requests for
+// signature envelopes included. With the default it is twice the manifest
+// limit, so it never refuses what the manifest limit allows.
+func TestRequestLimitIncludesEnvelopes(t *testing.T) {
+	var entries []string
+	f := newFake(nil)
+	for i := range 9 {
+		name := fmt.Sprintf("m%d", i)
+		entries = append(entries, ref(name))
+		f.serve(name, doc(name))
+	}
+	res := resolve(t, doc("hub", entries...), Options{Fetcher: f, Limits: Limits{MaxManifests: 5}})
+	if res.Read != 5 || res.Requests != 10 || len(f.asked()) != 10 {
+		t.Fatalf("5 manifests: read %d, %d requests counted, %d made", res.Read, res.Requests, len(f.asked()))
+	}
+	for i := range res.Sources {
+		s := &res.Sources[i]
+		if s.State == StateLimitCount && s.Cause != "" {
+			t.Errorf("%s: refused by the manifest limit with the cause %q", s.Entry.ID, s.Cause)
+		}
+	}
+
+	// A lower number is kept: a manifest is read only when its envelope
+	// can be asked for too. Seven requests are three manifests with their
+	// envelopes; the seventh request is never made.
+	f = newFake(f.remote)
+	res = resolve(t, doc("hub", entries...), Options{Fetcher: f, Limits: Limits{MaxRequests: 7}})
+	counts := res.Counts()
+	if counts[StateResolvedURL] != 3 || counts[StateLimitCount] != 6 || res.Requests != 6 || len(f.asked()) != 6 {
+		t.Fatalf("7 requests: %v, %d requests counted, %d made", counts, res.Requests, len(f.asked()))
+	}
+	for i := range res.Sources {
+		s := &res.Sources[i]
+		if resolved := i < 3; resolved != s.State.Resolved() {
+			t.Errorf("%s: %s; the first three in declaration order are read", s.Entry.ID, s.State)
+		}
+		if s.State == StateLimitCount && s.Cause != CauseLimitRequests {
+			t.Errorf("%s: cause %q", s.Entry.ID, s.Cause)
+		}
+	}
+	for _, id := range []string{"m0", "m1", "m2"} {
+		if s := only(t, res, id); s.SignatureState != SignatureAbsent {
+			t.Errorf("%s: the envelope was not asked for: %s", id, s.SignatureState)
+		}
+	}
+
+	// One request is not enough for any source.
+	f = newFake(f.remote)
+	res = resolve(t, doc("hub", entries...), Options{Fetcher: f, Limits: Limits{MaxRequests: 1}})
+	if got := res.Counts()[StateLimitCount]; got != 9 || len(f.asked()) != 0 || res.Requests != 0 {
+		t.Errorf("1 request: %d over the limit, %d made", got, len(f.asked()))
+	}
+}
+
+// Rule: requests a source was given and did not use go back to the session
+// when its level has been read: a mirror costs none, and a fetch that fails
+// costs one.
+func TestRequestLimitGivesBackWhatWasNotUsed(t *testing.T) {
+	root := tree(t, map[string]string{
+		"mirrors/local.yaml": doc("local", ref("below-local")),
+	})
+	f := newFake(nil)
+	f.serve("below-local", doc("below-local"))
+	f.serve("below-gone", doc("below-gone"))
+	f.serve("last", doc("last"))
+	primary := doc("hub", ref("local", `local_mirror: "./mirrors/local.yaml"`), ref("gone"), ref("third"))
+	// Level 1 with four requests: local and gone are given two each, and
+	// third is refused. local uses none and gone uses one (a 404, so no
+	// envelope): three come back. Level 2 can read one source.
+	res := resolve(t, primary, Options{Root: root, Fetcher: f, Follow: FollowAll, Limits: Limits{MaxRequests: 4}})
+	want := "1 -1 local resolved_mirror -1\n1 -1 gone not_found -1\n1 -1 third limit_count -1\n2 0 below-local resolved_url -1\n"
+	if got := states(res); got != want {
+		t.Fatalf("states:\n%s", got)
+	}
+	if got := f.asked(); !slices.Equal(got, []string{site("below-local"), site("below-local") + ".sig", site("gone")}) {
+		t.Errorf("requests: %v", got)
+	}
+	if res.Requests != 3 || res.Read != 3 {
+		t.Errorf("%d requests, %d read", res.Requests, res.Read)
+	}
+}
+
+// Rule: whatever the graph and the limit, a session never makes more
+// requests than Limits.MaxRequests, and Result.Requests is the number made.
+func TestRequestLimitHolds(t *testing.T) {
+	build := func() *fake {
+		f := newFake(map[string]answer{
+			site("slowsig") + ".sig": {status: 500},
+			site("moved"):            {redirect: site("shared")},
+		})
+		f.serve("a", doc("a", ref("shared"), ref("a1"), ref("moved")))
+		f.serve("b", doc("b", ref("shared"), ref("b1"), `{id: back, url: "`+site("hub")+`"}`))
+		f.serve("c", doc("c", ref("c1"), ref("slowsig"), ref("a")))
+		f.serve("shared", doc("shared", ref("deep")))
+		for _, name := range []string{"a1", "b1", "c1", "deep", "slowsig"} {
+			f.serve(name, doc(name))
+		}
+		f.remote[site("broken")] = answer{body: "]["}
+		return f
+	}
+	primary := doc("hub", ref("a"), ref("gone"), ref("b"), ref("broken"), ref("c"))
+	for limit := 1; limit <= 30; limit++ {
+		f := build()
+		res := resolve(t, primary, Options{Fetcher: f, Follow: FollowAll, Limits: Limits{MaxRequests: limit}})
+		made := len(f.asked())
+		if made > limit || res.Requests != made {
+			t.Errorf("limit %d: %d requests made, %d counted", limit, made, res.Requests)
+		}
+		if limit >= 24 && res.Counts()[StateLimitCount] != 0 {
+			t.Errorf("limit %d: an entry was refused in a graph of 12 reads", limit)
+		}
 	}
 }

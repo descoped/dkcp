@@ -60,7 +60,7 @@ States: `active`, `inactive_window`, `inactive_superseded`, `skipped_context`, `
 | `primary_url` | Where it is served, when known |
 | `as_of` | The effective date; `2026-01-01` when absent |
 | `follow` | `none`: one hop. `all`: the entries of every resolved source are followed |
-| `limits` | `max_depth`, `max_manifests`, `max_units`; absent means the default |
+| `limits` | `max_depth`, `max_manifests`, `max_requests` (every request, signature envelopes included), `max_units`; absent means the default |
 | `enforce_pins`, `environment` | Options of the caller |
 | `files` | Local files by path relative to the primary manifest's directory, each `{manifest}` or `{body}` |
 | `remote` | What a `GET` returns, by URL: `{status, manifest}` or `{status, body}`, `{redirect}` (the URL the request ends at), `{status, body_is_primary}` (the bytes of the primary manifest). A URL that is not listed answers 404 |

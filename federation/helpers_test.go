@@ -25,8 +25,8 @@ const (
 	wantURLOpen           = 30
 	wantDeclaredVectors   = 45
 	wantDeclaredOpen      = 14
-	wantResolutionVectors = 34
-	wantResolutionOpen    = 14
+	wantResolutionVectors = 36
+	wantResolutionOpen    = 16
 )
 
 func readVectors(t *testing.T, name string, into any) {

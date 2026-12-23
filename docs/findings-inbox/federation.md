@@ -69,7 +69,9 @@ bytes: what is hashed and signed is what was received).
   escape) is refused. A host is compared as text: a name in Unicode and the same name in `xn--` labels are two
   identities. A URL with user information, with a zone, with a port outside 1 to 65535, without a host or with a
   scheme other than `https` is refused when the entry is read (`url_invalid`, `url_not_https`). The URL a redirect
-  ends at is added to the set, so an entry that names the target is not fetched again. The primary manifest enters
+  ends at is added to the set when its level has been read, so an entry of a later level that names the target is
+  not fetched again. Two entries of one level that redirect to one target are both fetched: which entries are read
+  is decided for the whole level first, so that the result does not depend on timing. The primary manifest enters
   the set through `Primary.URL`; when that is not known, a source whose bytes have the primary's SHA-256 digest is
   a `cycle`. A URL on the entry's own fetch chain is a `cycle`; a URL read elsewhere in the session is
   `already_resolved` and points at the source that holds the manifest.
@@ -80,24 +82,34 @@ bytes: what is hashed and signed is what was received).
   primary manifest is identified.
 - **Vectors.** `url-identity.json` (all); `declared-entries.json`: `names-the-declaring-manifest`,
   `names-the-declaring-manifest-other-spelling`; `resolution.json`: `two-ids-one-url`, `two-spellings-one-url`,
-  `redirect-target-is-visited`, `cycle-when-the-primary-url-is-not-known`, `cycle-through-an-ancestor`,
+  `redirect-target-is-visited`, `redirects-to-one-target-in-one-level`, `cycle-when-the-primary-url-is-not-known`, `cycle-through-an-ancestor`,
   `manifest-declares-itself`.
 
-### FD4. What the limit of 50 counts, and whether the limits hold for a mirror. Adds to P7
+### FD4. What the limit of 50 counts, and what bounds the requests. Adds to P7
 
 - **Evidence.** `SPEC.md:946`: "a maximum of unique manifests per session. RECOMMENDED default: 50." `:948-949`
   bound "remote manifests" at 1 MB and 10,000 units. Not said: whether the primary manifest is one of the 50,
   whether a fetch that fails counts, whether a mirror counts, and whether the size and unit limits apply to a
-  mirror file. `:948` says "1 MB" without saying 10^6 or 2^20 bytes.
+  mirror file. `:948` says "1 MB" without saying 10^6 or 2^20 bytes. The limit counts manifests; the signature
+  envelope of each (`SPEC.md:4579-4580`) is a second request that no limit names, and redirects are further
+  requests.
 - **dkcp.** The primary manifest is not counted. Every attempt counts, a failed one and a mirror included:
   otherwise a manifest with 1,000 entries that all fail costs 1,000 requests. An entry past the limit ends in
   `limit_count`. A mirror is held to the same size and unit limits as a fetched manifest, so a result does not
-  depend on where the bytes came from. 1 MB is 1,048,576 bytes; a body of exactly the limit is read. The number of
-  entries listed in one session is bounded too (1,000; dkcp's number), and so is the number of concurrent fetches
-  (4; dkcp's number).
+  depend on where the bytes came from. 1 MB is 1,048,576 bytes; a body of exactly the limit is read.
+
+  One number bounds the requests of a session, envelopes included: `Limits.MaxRequests`, by default twice the
+  manifest limit, so 50 manifests and 50 envelopes are 100 requests. A manifest is read only when two requests
+  are left, one for it and one for its envelope; otherwise the entry ends in `limit_count` with the cause
+  `limit_requests`. What a source did not use (a mirror, a failed fetch) goes back to the session.
+  `Result.Requests` is the number made. A request follows at most five redirects, so the bound on the wire is 600
+  HTTP requests. The number of entries listed in one session is bounded too (1,000), and so is the number of
+  concurrent fetches (4). These numbers are dkcp's.
 - **Proposed spec change.** "The limit counts every manifest the resolver attempts to load other than the primary
-  manifest, whether the attempt succeeds or not." State the limits for mirrors. Write the size as bytes.
-- **Vectors.** `resolution.json`: `count-limit-counts-attempts`, `too-many-units`, `too-many-units-in-a-mirror`.
+  manifest, whether the attempt succeeds or not." State the limits for mirrors. Write the size as bytes. State a
+  limit on requests that includes signature envelopes and redirects.
+- **Vectors.** `resolution.json`: `count-limit-counts-attempts`, `request-limit-includes-envelopes`,
+  `too-many-units`, `too-many-units-in-a-mirror`.
 
 ### FD17. The order of resolution is not stated
 

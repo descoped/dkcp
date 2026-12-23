@@ -1,6 +1,6 @@
 {
-  "_note": "Findings FD1 to FD15 in docs/spec-findings.md. Whole sessions of federation resolution (SPEC §3.6, §14.3). `primary` is the primary manifest as JSON, which is also YAML. `primary_url` is where it is served, when known. `as_of` is the effective date (default 2026-01-01). `remote` maps a URL to what a GET returns: `status` with `manifest` (JSON) or `body` (text), `redirect` (the URL the request ends at, whose entry gives the answer), or `body_is_primary` (the exact bytes of the primary manifest); a URL that is not listed answers 404. `files` are the files under the primary manifest's directory, as `manifest` or `body`. `follow` is `all` (read the manifests block of every resolved source) or `none`. `limits`, `enforce_pins` and `environment` set options. `expected` lists the sources in order: the entries of the primary manifest as written, then the entries of each resolved source, level by level. Each has the `id` of its entry, its `depth` in hops from the primary manifest, `parent` (the index in `expected` of the declaring source; null for the primary manifest), `state`, and where the vector is about them `same_as`, `cause`, `pin`, `signature`, `signature_from`, `mirror_path`, `mirror_ignored`, `retrieved_from` and `unit_ids`. `requests` is the sorted list of every URL requested; a URL that must not be fetched is not in it. A vector with `_open: true` pins a choice the spec text does not settle. The expected values were written from SPEC.md, not produced by the code under test.",
-  "finding": "FD1 to FD15",
+  "_note": "Findings FD1 to FD17 in docs/spec-findings.md. Whole sessions of federation resolution (SPEC §3.6, §14.3). `primary` is the primary manifest as JSON, which is also YAML. `primary_url` is where it is served, when known. `as_of` is the effective date (default 2026-01-01). `remote` maps a URL to what a GET returns: `status` with `manifest` (JSON) or `body` (text), `redirect` (the URL the request ends at, whose entry gives the answer), or `body_is_primary` (the exact bytes of the primary manifest); a URL that is not listed answers 404. `files` are the files under the primary manifest's directory, as `manifest` or `body`. `follow` is `all` (read the manifests block of every resolved source) or `none`. `limits` (`max_depth`, `max_manifests`, `max_requests`, `max_units`), `enforce_pins` and `environment` set options. `expected` lists the sources in order: the entries of the primary manifest as written, then the entries of each resolved source, level by level. Each has the `id` of its entry, its `depth` in hops from the primary manifest, `parent` (the index in `expected` of the declaring source; null for the primary manifest), `state`, and where the vector is about them `same_as`, `cause`, `pin`, `signature`, `signature_from`, `mirror_path`, `mirror_ignored`, `retrieved_from` and `unit_ids`. `requests` is the sorted list of every URL requested; a URL that must not be fetched is not in it. A vector with `_open: true` pins a choice the spec text does not settle. The expected values were written from SPEC.md, not produced by the code under test.",
+  "finding": "FD1 to FD17",
   "spec": "SPEC.md §3.6 (733-1047), §14.3 (4005-4030), §16.2a (4578-4580), §16.4 (4727-4732)",
   "vectors": [
     {
@@ -773,6 +773,116 @@
       ],
       "_open": true,
       "note": "SPEC.md:946: \"a maximum of unique manifests per session\". With a limit of 2: m1 is requested and is not there, m2 is read, m3 is not requested. An attempt counts, or a hub of failing entries would have no bound. The primary manifest is not counted. Finding FD4."
+    },
+    {
+      "name": "request-limit-includes-envelopes",
+      "primary_url": "https://hub.example/knowledge.yaml",
+      "follow": "all",
+      "limits": {
+        "max_requests": 3
+      },
+      "primary": {
+        "kcp_version": "0.34",
+        "project": "hub",
+        "version": "1.0.0",
+        "manifests": [
+          {
+            "id": "m1",
+            "url": "https://m1.example/knowledge.yaml"
+          },
+          {
+            "id": "m2",
+            "url": "https://m2.example/knowledge.yaml"
+          },
+          {
+            "id": "m3",
+            "url": "https://m3.example/knowledge.yaml"
+          }
+        ],
+        "units": [
+          {
+            "id": "hub-overview",
+            "path": "docs/hub-overview.md",
+            "intent": "What is hub-overview?"
+          }
+        ]
+      },
+      "remote": {
+        "https://m1.example/knowledge.yaml": {
+          "status": 200,
+          "manifest": {
+            "kcp_version": "0.34",
+            "project": "m1",
+            "version": "1.0.0",
+            "units": [
+              {
+                "id": "m1-overview",
+                "path": "docs/m1-overview.md",
+                "intent": "What is m1-overview?"
+              }
+            ]
+          }
+        },
+        "https://m2.example/knowledge.yaml": {
+          "status": 200,
+          "manifest": {
+            "kcp_version": "0.34",
+            "project": "m2",
+            "version": "1.0.0",
+            "units": [
+              {
+                "id": "m2-overview",
+                "path": "docs/m2-overview.md",
+                "intent": "What is m2-overview?"
+              }
+            ]
+          }
+        },
+        "https://m3.example/knowledge.yaml": {
+          "status": 200,
+          "manifest": {
+            "kcp_version": "0.34",
+            "project": "m3",
+            "version": "1.0.0",
+            "units": [
+              {
+                "id": "m3-overview",
+                "path": "docs/m3-overview.md",
+                "intent": "What is m3-overview?"
+              }
+            ]
+          }
+        }
+      },
+      "expected": [
+        {
+          "id": "m1",
+          "depth": 1,
+          "parent": null,
+          "state": "resolved_url",
+          "signature": "signature_absent"
+        },
+        {
+          "id": "m2",
+          "depth": 1,
+          "parent": null,
+          "state": "limit_count",
+          "cause": "limit_requests"
+        },
+        {
+          "id": "m3",
+          "depth": 1,
+          "parent": null,
+          "state": "limit_count",
+          "cause": "limit_requests"
+        }
+      ],
+      "requests": [
+        "https://m1.example/knowledge.yaml",
+        "https://m1.example/knowledge.yaml.sig"
+      ],
+      "_open": true,
+      "note": "SPEC.md:946 bounds the manifests of a session and says nothing of the requests for signature envelopes (SPEC.md:4579-4580), which double them. One number bounds both: by default twice the manifest limit, here 3. A manifest is read only when its envelope can be asked for too, so m1 takes two requests and one request is not enough for m2: a manifest without the evidence for its tier is not fetched. Finding FD4."
     },
     {
       "name": "one-failure-does-not-fail-the-others",
@@ -1965,6 +2075,100 @@
       ],
       "_open": true,
       "note": "SPEC.md:940 speaks of \"resolved manifest URLs\". A manifest reached through a redirect is visited under both URLs, so an entry that names the redirect target is not fetched again. Finding FD3."
+    },
+    {
+      "name": "redirects-to-one-target-in-one-level",
+      "primary_url": "https://hub.example/knowledge.yaml",
+      "follow": "all",
+      "primary": {
+        "kcp_version": "0.34",
+        "project": "hub",
+        "version": "1.0.0",
+        "manifests": [
+          {
+            "id": "a",
+            "url": "https://short.example/a"
+          },
+          {
+            "id": "b",
+            "url": "https://short.example/b"
+          }
+        ],
+        "units": [
+          {
+            "id": "hub-overview",
+            "path": "docs/hub-overview.md",
+            "intent": "What is hub-overview?"
+          }
+        ]
+      },
+      "remote": {
+        "https://short.example/a": {
+          "redirect": "https://cdn.example/v3/knowledge.yaml"
+        },
+        "https://short.example/b": {
+          "redirect": "https://cdn.example/v3/knowledge.yaml"
+        },
+        "https://cdn.example/v3/knowledge.yaml": {
+          "status": 200,
+          "manifest": {
+            "kcp_version": "0.34",
+            "project": "a",
+            "version": "1.0.0",
+            "manifests": [
+              {
+                "id": "again",
+                "url": "https://cdn.example/v3/knowledge.yaml"
+              }
+            ],
+            "units": [
+              {
+                "id": "a-overview",
+                "path": "docs/a-overview.md",
+                "intent": "What is a-overview?"
+              }
+            ]
+          }
+        }
+      },
+      "expected": [
+        {
+          "id": "a",
+          "depth": 1,
+          "parent": null,
+          "state": "resolved_url",
+          "retrieved_from": "https://cdn.example/v3/knowledge.yaml"
+        },
+        {
+          "id": "b",
+          "depth": 1,
+          "parent": null,
+          "state": "resolved_url",
+          "retrieved_from": "https://cdn.example/v3/knowledge.yaml"
+        },
+        {
+          "id": "again",
+          "depth": 2,
+          "parent": 0,
+          "state": "cycle",
+          "same_as": 0
+        },
+        {
+          "id": "again",
+          "depth": 2,
+          "parent": 1,
+          "state": "already_resolved",
+          "same_as": 0
+        }
+      ],
+      "requests": [
+        "https://cdn.example/v3/knowledge.yaml.sig",
+        "https://cdn.example/v3/knowledge.yaml.sig",
+        "https://short.example/a",
+        "https://short.example/b"
+      ],
+      "_open": true,
+      "note": "Today's behaviour, pinned as open. Two entries of one level have different URLs that redirect to one target. Which entries are read is decided for a whole level before any of it is fetched, and a redirect target is known only after the fetch, so both are fetched: one manifest is read twice, within the limits, and each read is tiered by itself. From the next level on the target is visited, under the first of the two in declaration order: the entry `again` is a cycle below a and already resolved below b, and is not fetched. A resolver that reads a level one entry at a time would fetch the target once and report b as already resolved. Finding FD3."
     },
     {
       "name": "two-ids-one-url",

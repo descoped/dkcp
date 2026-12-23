@@ -3,6 +3,7 @@ package federation
 import (
 	"context"
 	"errors"
+	"math"
 	"os"
 	"path"
 	"strings"
@@ -41,6 +42,12 @@ const (
 	// 10 seconds."
 	DefaultFetchTimeout = 10 * time.Second
 
+	// DefaultMaxRequests is the largest number of requests a session makes
+	// through its Fetcher, signature envelopes included: two for each of
+	// DefaultMaxManifests manifests, the manifest and its envelope (SPEC
+	// §16.2a). The specification counts manifests only; the number is
+	// dkcp's.
+	DefaultMaxRequests = 2 * DefaultMaxManifests
 	// DefaultMaxEntries is the largest number of sources a session lists.
 	// It is dkcp's: a manifest of 1 MiB can declare tens of thousands of
 	// entries, and each would take a record.
@@ -59,12 +66,31 @@ const (
 // Limits bound a session. A zero field takes its default. There is no
 // total time limit here: the context of Resolve carries the deadline of the
 // session.
+//
+// The network cost of a session is bounded by one number, MaxRequests. With
+// the defaults a session reads at most 50 manifests and asks for at most 50
+// signature envelopes, 100 requests in all. A request is one call to the
+// Fetcher. HTTPFetcher follows at most five redirects in one call, so that
+// is at most 600 HTTP requests on the wire.
 type Limits struct {
 	// MaxDepth is the deepest entry read; see DefaultMaxDepth.
 	MaxDepth int
 	// MaxManifests is the largest number of manifests read. A source that
 	// fails counts: the attempt was made.
 	MaxManifests int
+	// MaxRequests is the largest number of requests made through the
+	// Fetcher in the session, for manifests and for signature envelopes
+	// together. Zero means twice MaxManifests: one request for each
+	// manifest and one for its envelope, which is the most a session can
+	// use, so the default never refuses an entry that MaxManifests allows.
+	//
+	// A lower value is kept by planning: an entry is read only when two
+	// requests are left for it, and otherwise ends in StateLimitCount with
+	// the cause CauseLimitRequests. What a source did not use (it was read
+	// from a mirror, or it failed before its envelope was asked for) is
+	// given back when its level has been read. Result.Requests is the
+	// number that were made.
+	MaxRequests int
 	// MaxBytes is the largest manifest, from a mirror or from a URL.
 	MaxBytes int64
 	// MaxUnits is the largest number of units in a manifest that is read,
@@ -80,12 +106,26 @@ type Limits struct {
 	Concurrency int
 }
 
+// requestsPerSource is the most requests one source makes: one for its
+// manifest and one for its signature envelope.
+const requestsPerSource = 2
+
+// CauseLimitRequests is the cause of a source in StateLimitCount that was
+// not read because fewer than two requests were left of Limits.MaxRequests.
+const CauseLimitRequests = "limit_requests"
+
 func (l Limits) withDefaults() Limits {
 	if l.MaxDepth <= 0 {
 		l.MaxDepth = DefaultMaxDepth
 	}
 	if l.MaxManifests <= 0 {
 		l.MaxManifests = DefaultMaxManifests
+	}
+	if l.MaxRequests <= 0 {
+		l.MaxRequests = math.MaxInt
+		if l.MaxManifests <= math.MaxInt/requestsPerSource {
+			l.MaxRequests = requestsPerSource * l.MaxManifests
+		}
 	}
 	if l.MaxBytes <= 0 {
 		l.MaxBytes = DefaultMaxBytes
@@ -244,6 +284,8 @@ type Source struct {
 	SignatureCause string
 
 	data []byte
+	// requests is the number of requests made for this source.
+	requests int
 }
 
 // Bytes returns the bytes that were read for the source: exactly what a
@@ -277,6 +319,10 @@ type Result struct {
 	// Read is the number of manifests the session read or tried to read:
 	// what Limits.MaxManifests counts.
 	Read int
+	// Requests is the number of requests made through the Fetcher, for
+	// manifests and for signature envelopes: what Limits.MaxRequests
+	// bounds. It is never larger than that limit.
+	Requests int
 }
 
 // Counts returns the number of sources in each state.
@@ -442,6 +488,9 @@ type walk struct {
 	primaryDigest integrity.Digest
 	// escape is the error the root gives for a path that leaves it.
 	escape error
+	// reserved is the number of requests the plan has given out and not
+	// had back. It never passes Limits.MaxRequests.
+	reserved int
 }
 
 func (w *walk) declareOptions(primaryURL string, maxEntries int) DeclareOptions {
@@ -489,9 +538,13 @@ func (w *walk) plan(ctx context.Context, level []batch) []task {
 				s.Detail = "another entry of the session has the same url"
 			case w.res.Read >= w.lim.MaxManifests:
 				s.State, s.Detail = StateLimitCount, "the session has read its limit of manifests"
+			case w.reserved > w.lim.MaxRequests-requestsPerSource:
+				s.State, s.Cause = StateLimitCount, CauseLimitRequests
+				s.Detail = "the session has no requests left for a manifest and its signature envelope"
 			default:
 				w.visited[e.Identity] = index
 				w.res.Read++
+				w.reserved += requestsPerSource
 				tasks = append(tasks, task{index: index, local: b.local, dir: b.dir})
 			}
 		}
@@ -545,6 +598,15 @@ func (w *walk) run(ctx context.Context, tasks []task) {
 
 // next builds the level below from the sources that resolved, in order.
 func (w *walk) next(ctx context.Context, tasks []task) []batch {
+	// The requests of the level are counted, and what a source was given
+	// and did not use goes back to the session. This is done here, when
+	// the level has been read, so that it does not depend on timing.
+	for _, t := range tasks {
+		used := w.res.Sources[t.index].requests
+		w.res.Requests += used
+		w.reserved -= requestsPerSource - used
+	}
+
 	// A manifest that was reached through a redirect is also visited under
 	// the URL its bytes came from.
 	for _, t := range tasks {
@@ -661,6 +723,9 @@ func (w *walk) fromMirror(s *Source, dir string) bool {
 
 // fromURL fetches the source, and then its signature file.
 func (w *walk) fromURL(ctx context.Context, s *Source) {
+	// A source makes two requests at most, this one and the one for its
+	// signature envelope below: that is what the plan reserved for it.
+	s.requests++
 	resp, err := w.fetch(ctx, Request{URL: s.Entry.Identity, MaxBytes: w.lim.MaxBytes})
 	if err != nil {
 		w.fail(ctx, s, err)
@@ -690,6 +755,7 @@ func (w *walk) fromURL(ctx context.Context, s *Source) {
 	// "For an HTTP(S) manifest, at the manifest URL with .sig appended"
 	// (SPEC §16.2a). The URL is the one the bytes came from.
 	s.SignatureFrom = SignatureURL(origin)
+	s.requests++
 	sig, err := w.fetch(ctx, Request{URL: s.SignatureFrom, MaxBytes: MaxSignatureBytes})
 	var fetchErr *FetchError
 	switch {
