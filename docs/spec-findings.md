@@ -1450,14 +1450,14 @@ of the validator, so no vector pins one.
 
 ---
 
-## 17. Findings from federation (FD1 to FD17)
+## 17. Findings from federation (FD1 to FD18)
 
 Found while writing `federation`: the declared graph of a `manifests` block and its resolution from local mirrors
 and over HTTPS, through `federation/netguard`. The full evidence is in
 [`findings-inbox/federation.md`](findings-inbox/federation.md). The 15 upstream fixtures with a `manifests` block
 hold 19 entries, which read as 15 active, 1 `id_invalid`, 1 `duplicate_id` and 2 `url_not_https`
-(`conformance/federation_test.go`). No upstream fixture resolves a federation, so the decisions are pinned by 185
-proposed vectors in `conformance/proposed/vectors/federation/`, 74 of them marked open.
+(`conformance/federation_test.go`). No upstream fixture resolves a federation, so the decisions are pinned by 187
+proposed vectors in `conformance/proposed/vectors/federation/`, 76 of them marked open.
 
 ### State of the earlier findings after implementation
 
@@ -1491,6 +1491,7 @@ proposed vectors in `conformance/proposed/vectors/federation/`, 74 of them marke
 | FD15 | An id is local to one `manifests` block, and `source_manifest` (`:4120`) is one id: past one hop it does not name a source | A source is its position in the result and its parent's; units stay with their source and are never merged | `source_manifest` as a path of ids, or defined for one hop only |
 | FD16 | The suite judges its 15 federation fixtures as documents. The cycle and diamond fixtures hold only the hub; two have no expected file (adds to C1, C5, V6) | A conformance test with asserted totals, and resolution against the manifests the fixtures' comments describe | A resolution family; the format of `resolution.json` is offered |
 | FD17 | No order of resolution is given; the corpus example orders by relationship. With a limit of 50 the order decides what is read | Declaration order, breadth first; results in that order | State the order |
+| FD18 | The fetch timeout (`:951-952`) does not say what it covers, and nothing says that a manifest must arrive whole. A response can be complete after the timeout, and a body without a declared length can end early and cleanly | The timeout runs to the last byte of the body; a response complete after it is `timed_out`, a session that ended is `cancelled`, for the manifest and its signature file. A body shorter than its declared length is `fetch_failed`. A clean short body is not detected by the fetch: the digest and the signature are what detect it | State what the timeout covers and that a late response is not used |
 
 ---
 

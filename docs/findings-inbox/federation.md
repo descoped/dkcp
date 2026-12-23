@@ -1,7 +1,7 @@
 # Findings from federation
 
 From building the `federation` package: the declared graph of a `manifests` block and its resolution from local
-mirrors and over HTTPS. To be merged into [`docs/spec-findings.md`](../spec-findings.md) (section 17, FD1 to FD17).
+mirrors and over HTTPS. To be merged into [`docs/spec-findings.md`](../spec-findings.md) (section 17, FD1 to FD18).
 `SPEC.md:n` is a line in the spec at tag `v0.34.0`; `RFC-0003:n` is a line in `RFC-0003-Federation.md` at the same
 tag. Each entry gives the evidence, what dkcp does, the rule it rests on, the proposed spec change and the vector
 that pins it.
@@ -348,6 +348,36 @@ bytes: what is hashed and signed is what was received).
   `TestHTTPRedirectLimit`, `TestHTTPRedirectToPlainHTTP`, `TestHTTPRedirectToARefusedAddress`,
   `TestHTTPBodyCutMidway` and `TestHTTPTLSFailures`.
 
+### FD18. What the fetch timeout covers, and a body that ends early
+
+- **Evidence.** `SPEC.md:951-952`: "Parsers MUST enforce a timeout on remote manifest fetches. RECOMMENDED
+  default: 10 seconds. A timed-out fetch is treated as a network error." The text does not say what the timeout
+  covers: the connection, the response header or the whole body. It follows that it does not say what a response is
+  that is complete after the timeout. That case is real. A server can send the start of a body, stall, and end
+  the body cleanly at the moment the client gives up; the client then reads a response that is complete as far as
+  HTTP can tell, with no error, after its time has passed. Nothing in §3.6 or §14.3 says that a manifest must
+  arrive whole either. HTTP declares the length of a body in two ways, a `Content-Length` and the last chunk of a
+  chunked body. A server, or an intermediary in front of it, that sends no `Content-Length` and ends a short body
+  with its last chunk has sent a complete response, and the first lines of a YAML manifest are a manifest.
+- **dkcp.** The timeout covers one fetch from the request to the last byte of the body, for the manifest and
+  separately for its signature file. The deadline is checked again when the body has been read, by the fetcher and
+  by the walk: a response that is complete after it is `timed_out`, is not parsed, and nothing of it is kept or
+  followed. A session that was cancelled, or whose own deadline passed, at that moment ends the source in
+  `cancelled`: the end of the session wins over a response. A signature file that is complete after the deadline
+  is not used as the envelope and is not read as absent; the signature is `signature_unavailable`. A body shorter
+  than its `Content-Length`, and a chunked body without its last chunk, are `fetch_failed` with the cause
+  `body_incomplete`, and the part that arrived is never parsed. A body with no declared length that ends cleanly
+  and early cannot be told from the body that was meant, by any client. The fetch does not detect it. A signature
+  over the bytes or a pinned digest does, and `federation` returns the digest of the bytes and the envelope for
+  that purpose; it decides no trust.
+- **Proposed spec change.** In "Fetch timeout": "The timeout covers the whole fetch, from the request to the last
+  byte of the body. A response that is complete only after the timeout is a timed-out fetch and MUST NOT be used."
+  In "Fetch limits": "A body that ends before the length the response declares MUST NOT be parsed." A note in §16
+  that an unsigned manifest fetched without a pinned hash has no protection against a body that was cut short.
+- **Vectors.** `resolution.json`: `response-complete-after-the-timeout`, `envelope-complete-after-the-timeout`.
+  Tests `TestHTTPCleanEndAfterTheDeadline`, `TestResolveLateResponseIsNotUsed`,
+  `TestResolveCancelWinsOverALateResponse`, `TestHTTPSlowServer` and `TestHTTPBodyCutMidway`.
+
 ---
 
 ## The upstream suite
@@ -367,4 +397,4 @@ bytes: what is hashed and signed is what was received).
   resolves the corpus example `scenario6-federation-resolution` against the mirror files it ships.
 - **Proposed spec change.** A resolution family in the suite: a directory per case with the primary manifest, the
   remote manifests by URL and the expected state of each entry. The format of `resolution.json` is offered for it.
-- **Vectors.** `resolution.json` (36 sessions).
+- **Vectors.** `resolution.json` (38 sessions).

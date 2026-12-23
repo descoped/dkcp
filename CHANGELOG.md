@@ -221,5 +221,12 @@ All notable changes to this project are recorded here. The format follows
 - A version pin is compared by Semantic Versioning 2.0.0 (`CheckPin`). A pin that is not satisfied is a warning
   on the source; `Options.EnforcePins` withholds the manifest, and then reads a `version_policy` outside the
   vocabulary as `exact`.
-- Proposed vectors for federation (185 cases in four files), and a conformance test over the 15 upstream fixtures
+- `federation`: the fetch timeout runs to the last byte of the body. A response that is complete after the
+  timeout is `timed_out` and is not parsed, also when the server ended the body without an error; a session that
+  was cancelled at that moment is `cancelled`. The same holds for a signature envelope, which is then
+  `signature_unavailable`. `HTTPFetcher` holds the rule for its own `FetchOptions.Timeout` as well.
+- `federation`: a body shorter than its `Content-Length`, and a chunked body without its last chunk, are
+  `fetch_failed` with the cause `body_incomplete`. A body with no declared length that ends early and cleanly is
+  not detected by a fetch; the digest and the signature envelope that `federation` returns are what detect it.
+- Proposed vectors for federation (187 cases in four files), and a conformance test over the 15 upstream fixtures
   with a `manifests` block (19 entries).
