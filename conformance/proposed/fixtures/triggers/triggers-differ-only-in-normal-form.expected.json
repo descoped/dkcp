@@ -1,0 +1,17 @@
+{
+  "_note": "Findings A2 and Q2. SPEC.md:2552: 'Trigger values are case-insensitive for matching purposes'. The spec names no normal form, so it does not say whether `caf\\u00e9` (the composed letter U+00E9) and `cafe\\u0301` (`e` and the combining acute U+0301) are one trigger. A reader sees the same word, and a query term typed either way must match both or neither; finding Q2 proposes the normal form for that: Normalization Form C, simple case folding, Form C again. Pinned here: two triggers of a unit are the same trigger exactly when they are equal in the normal form a query term is matched in. A validator warns, and the recovery is the one of `triggers-differ-only-in-case`: the first of the two stays as written and the later one is not a trigger of the parsed unit. With case folding alone the two would stay two triggers that no query can tell apart: one word would take two of the 20 triggers a consumer reads (SPEC.md:3671), and would count twice wherever a score counts matching triggers (finding Q1). Open with A2: if the spec makes a repeated trigger an error, `valid` becomes false and the recovery stays.",
+  "valid": true,
+  "errors": [],
+  "warnings": [
+    "non-empty"
+  ],
+  "unit_count": 1,
+  "relationship_count": 0,
+  "values": {
+    "units.0.triggers": [
+      "caf\u00e9",
+      "opening-hours"
+    ]
+  },
+  "_open": true
+}

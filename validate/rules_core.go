@@ -217,7 +217,7 @@ func checkTriggers(c *checker, u *manifest.Unit, path loc) {
 		}
 		if earlier, repeated := first[key]; repeated {
 			c.warnf(diag.TriggerDuplicate, at(u.Triggers), path.field("triggers").item(j),
-				"the trigger is the same as triggers[%d] without regard to letter case; a consumer reads the first of the two",
+				"the trigger is the same as triggers[%d] without regard to letter case and Unicode normalization form; a consumer reads the first of the two",
 				earlier)
 			continue
 		}

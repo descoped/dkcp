@@ -1,9 +1,11 @@
 package query
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/descoped/dkcp/internal/textform"
+	"github.com/descoped/dkcp/manifest"
 )
 
 // TestNormalizeIsTheSharedNormalForm: the normal form of the query is the
@@ -68,5 +70,72 @@ func TestContainsWord(t *testing.T) {
 		if got := containsWord(tc.field, tc.term); got != tc.want {
 			t.Errorf("containsWord(%q, %q) = %v, want %v", tc.field, tc.term, got, tc.want)
 		}
+	}
+}
+
+// TestTriggersWithOneKeyMatchTheSameTerms ties the two rules that compare
+// triggers: "two triggers of a unit are the same" (manifest.TriggerKey) and
+// "a term matches a trigger" (this package). Both use one normal form, so
+//
+//   - two triggers with one key match exactly the same terms, and
+//   - two triggers with different keys are told apart by one of them used
+//     as the term.
+//
+// Without the first, a unit could list one word twice and no query could
+// see the difference; without the second, a trigger would be left out of a
+// unit although a query could have matched it alone.
+func TestTriggersWithOneKeyMatchTheSameTerms(t *testing.T) {
+	spellings := []string{
+		"OAuth2", "oauth2", "OAUTH2", "oauth", "o-auth2",
+		"caf\u00E9", "cafe\u0301", "CAFE\u0301", "CAF\u00C9", "cafe", "caf\u00E8",
+		"J\u030C", "\u01F0", "j",
+		"stra\u00DFe", "strasse", "STRA\u1E9EE",
+		"\u0130stanbul", "istanbul", "Istanbul", "\u0131stanbul",
+		"\u212A9", "k9", "K9",
+		"\u03BF\u03B4\u03BF\u03C2", "\u039F\u0394\u039F\u03A3", "\u03BF\u03B4\u03BF\u03C3",
+		"\uFB01le", "file", "\uFF21", "a",
+		"a\u0301\u0323", "a\u0323\u0301", "\u1EA1\u0301",
+		strings.Repeat("x", 60) + "a", strings.Repeat("X", 60) + "b", strings.Repeat("x", 59),
+		strings.Repeat("e\u0301", 31), strings.Repeat("\u00E9", 30), strings.Repeat("\u00E9", 31),
+	}
+	// What a term is matched against: the trigger as a consumer reads it,
+	// in normal form.
+	field := func(trigger string) string {
+		u := manifest.Unit{Triggers: manifest.Some([]string{trigger})}
+		effective := u.EffectiveTriggers()
+		if len(effective) != 1 {
+			t.Fatalf("%+q is not one trigger: %+q", trigger, effective)
+		}
+		return Normalize(effective[0])
+	}
+	same, different := 0, 0
+	for _, a := range spellings {
+		for _, b := range spellings {
+			fa, fb := field(a), field(b)
+			if manifest.TriggerKey(a) == manifest.TriggerKey(b) {
+				same++
+				if fa != fb {
+					t.Errorf("%+q and %+q have one key and are matched as %+q and %+q", a, b, fa, fb)
+				}
+				// The two are also one trigger of a unit that lists both.
+				u := manifest.Unit{Triggers: manifest.Some([]string{a, b})}
+				if got := u.EffectiveTriggers(); len(got) != 1 {
+					t.Errorf("%+q and %+q have one key and are %d triggers", a, b, len(got))
+				}
+				continue
+			}
+			different++
+			// One of the two, used as the term, matches only itself.
+			if contains(fb, fa) && contains(fa, fb) {
+				t.Errorf("%+q and %+q have two keys and no term tells them apart", a, b)
+			}
+			u := manifest.Unit{Triggers: manifest.Some([]string{a, b})}
+			if got := u.EffectiveTriggers(); len(got) != 2 {
+				t.Errorf("%+q and %+q have two keys and are %d triggers", a, b, len(got))
+			}
+		}
+	}
+	if same <= len(spellings) || different == 0 {
+		t.Errorf("%d pairs with one key and %d with two: the table tests nothing", same, different)
 	}
 }

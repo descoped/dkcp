@@ -4,7 +4,8 @@ import (
 	"reflect"
 	"slices"
 	"strings"
-	"unicode"
+
+	"github.com/descoped/dkcp/internal/textform"
 )
 
 // The values of the closed vocabularies that have a default or an order.
@@ -77,9 +78,12 @@ const (
 //     of white space has read no trigger.
 //  3. An entry that equals an earlier one without regard to letter case is
 //     left out, and the earlier spelling stays as written (SPEC §4.9:
-//     "Trigger values are case-insensitive for matching"). Entries that
-//     differ only after the cut are one trigger to a consumer, so this
-//     comes after the cut.
+//     "Trigger values are case-insensitive for matching"). Two entries are
+//     equal when their TriggerKey is: the normal form a query term is
+//     matched in, so entries that differ only in letter case, or only in
+//     how an accented letter is encoded, are one. Entries that differ only
+//     after the cut are one trigger to a consumer, so this comes after the
+//     cut.
 //  4. The first MaxTriggers entries that remain are the triggers of the
 //     unit (SPEC §4.9: "ignore triggers beyond the 20th").
 //
@@ -117,17 +121,22 @@ func (u *Unit) EffectiveTriggers() []string {
 }
 
 // TriggerKey returns the form in which the triggers of a unit are compared
-// with each other: the trigger cut to MaxTriggerLength code points and case
-// folded. It is "" for an empty trigger, one that holds nothing but white
-// space once it is cut. Two triggers with the same key are one trigger to a
-// consumer. EffectiveTriggers and the validator both use it, so that what
-// is reported is what is left out.
+// with each other: the trigger cut to MaxTriggerLength code points, in the
+// normal form of the core (Normalization Form C, simple case folding, Form
+// C again; internal/textform, finding Q2). It is "" for an empty trigger,
+// one that holds nothing but white space once it is cut. Two triggers with
+// the same key are one trigger to a consumer. EffectiveTriggers and the
+// validator both use it, so that what is reported is what is left out.
 //
-// The folding is Unicode simple case folding from the standard library:
-// one code point for one, so "OAuth2" equals "oauth2" and "ſ" equals "s",
-// while "ß" and "ss", and "İ" and "i", stay different (finding Q2). The
-// reference is the normal form the query engine matches on (NFC, case
-// fold, NFC). When that lands in the core, this function takes it over.
+// The query matches a term against a trigger in the same normal form, from
+// the same function. Two triggers with one key therefore match exactly the
+// same terms, and two triggers with different keys can be told apart by a
+// term: "OAuth2" equals "oauth2", "ſ" equals "s", and "é" written as one
+// code point equals "é" written as "e" and a combining accent, while "ß"
+// and "ss", and "İ" and "i", stay different.
+//
+// The cut is made on the trigger as written, before the normal form: SPEC
+// §4.9 counts the characters of the value in the file.
 func TriggerKey(trigger string) string {
 	return triggerKey(cutCodePoints(trigger, MaxTriggerLength))
 }
@@ -139,15 +148,7 @@ func triggerKey(cut string) string {
 	if strings.TrimSpace(cut) == "" {
 		return ""
 	}
-	return strings.Map(func(r rune) rune {
-		// The smallest code point of the case orbit that
-		// unicode.SimpleFold walks stands for all of them.
-		smallest := r
-		for next := unicode.SimpleFold(r); next != r; next = unicode.SimpleFold(next) {
-			smallest = min(smallest, next)
-		}
-		return smallest
-	}, cut)
+	return textform.Normalize(cut)
 }
 
 // cutCodePoints returns the first n code points of s.

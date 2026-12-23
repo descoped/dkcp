@@ -1,0 +1,18 @@
+# Triggers (findings A2 and Q2). The first and the third trigger are one word in two encodings:
+# `caf\u00E9` ends in the composed letter U+00E9, `cafe\u0301` in `e` and the combining acute
+# U+0301. Both are written as escapes, so that no editor changes them. The pair is reported;
+# the first one, as written, is the trigger of the parsed unit.
+kcp_version: "0.34"
+project: triggers-normal-form
+version: "1.0.0"
+
+units:
+  - id: alpha
+    path: docs/alpha.md
+    intent: "When is the coffee bar open?"
+    scope: global
+    audience: [agent]
+    triggers:
+      - "caf\u00E9"
+      - opening-hours
+      - "cafe\u0301"

@@ -151,7 +151,9 @@ const (
 	// leaves it out.
 	TriggerEmpty Code = "trigger_empty"
 	// TriggerDuplicate (warning): a trigger equals an earlier trigger of the
-	// same unit without regard to letter case. A consumer reads the first.
+	// same unit in the normal form a query term is matched in, so without
+	// regard to letter case and to the Unicode normalization form
+	// (manifest.TriggerKey). A consumer reads the first.
 	TriggerDuplicate Code = "trigger_duplicate"
 	// NotForStrictWithoutNotFor (warning): not_for_strict is set on a unit
 	// with no not_for entries.

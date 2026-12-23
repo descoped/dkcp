@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"unicode/utf8"
 
 	"github.com/descoped/dkcp/diag"
 	"github.com/descoped/dkcp/document"
@@ -539,8 +540,9 @@ func TestEffectiveTriggers(t *testing.T) {
 }
 
 // TestEffectiveTriggersLeaveOutEmptyAndRepeated: an empty trigger is not a
-// trigger, and two triggers that differ only in letter case are one, in the
-// spelling that was written first (finding A2).
+// trigger, and two triggers that differ only in letter case, or only in how
+// an accented letter is encoded, are one, in the spelling that was written
+// first (finding A2).
 func TestEffectiveTriggersLeaveOutEmptyAndRepeated(t *testing.T) {
 	for name, tt := range map[string]struct {
 		written string
@@ -558,7 +560,11 @@ func TestEffectiveTriggersLeaveOutEmptyAndRepeated(t *testing.T) {
 		"sharp s is not two s":       {`[straße, strasse, STRASSE]`, []string{"straße", "strasse"}},
 		"a dotted I is not i":        {`[İstanbul, istanbul]`, []string{"İstanbul", "istanbul"}},
 		"white space is kept":        {`[" a ", a, "a b", ab]`, []string{" a ", "a", "a b", "ab"}},
-		"composed and decomposed":    {`["\u00E9", "e\u0301"]`, []string{"\u00E9", "e\u0301"}},
+		"composed and decomposed":    {`["\u00E9", "e\u0301"]`, []string{"\u00E9"}},
+		"decomposed and composed":    {`["e\u0301", "\u00E9", "E\u0301", "\u00C9"]`, []string{"e\u0301"}},
+		"composes after folding":     {`["J\u030C", "\u01F0"]`, []string{"J\u030C"}},
+		"the order of two marks":     {`["a\u0323\u0301", "a\u0301\u0323", "\u1EA1\u0301"]`, []string{"a\u0323\u0301"}},
+		"another accent is another":  {`["\u00E9", "e\u0300", e]`, []string{"\u00E9", "e\u0300", "e"}},
 		"nothing to change":          {`[a, b]`, []string{"a", "b"}},
 		"an entry that is not text":  {`[a, [b], c]`, []string{"a", "c"}},
 		"a number is text in a text": {`[1, 1.0, "1"]`, []string{"1", "1.0"}},
@@ -642,12 +648,17 @@ func TestEffectiveTriggersOrder(t *testing.T) {
 func TestTriggerKey(t *testing.T) {
 	for _, pair := range [][2]string{
 		{"OAuth2", "oauth2"}, {"ſ", "S"}, {"σ", "ς"}, {"\u212A", "k"}, {strings.Repeat("x", 60) + "a", strings.Repeat("X", 60) + "b"},
+		// One letter in two encodings: composed, and a base letter with a
+		// combining mark. Also when only the folded letter composes.
+		{"\u00E9", "e\u0301"}, {"\u00C9", "e\u0301"}, {"J\u030C", "\u01F0"}, {"\u212B", "\u00E5"},
 	} {
 		if manifest.TriggerKey(pair[0]) != manifest.TriggerKey(pair[1]) || manifest.TriggerKey(pair[0]) == "" {
 			t.Errorf("%q and %q must have one key", pair[0], pair[1])
 		}
 	}
-	for _, pair := range [][2]string{{"ß", "ss"}, {"İ", "i"}, {"a", " a"}, {"\u00E9", "e\u0301"}, {"a", "b"}} {
+	// Compatibility forms are not folded together: the normal form is Form C,
+	// not Form KC, so the ligature "ﬁ" is not "fi".
+	for _, pair := range [][2]string{{"ß", "ss"}, {"İ", "i"}, {"a", " a"}, {"\u00E9", "e"}, {"\uFB01", "fi"}, {"a", "b"}} {
 		if manifest.TriggerKey(pair[0]) == manifest.TriggerKey(pair[1]) {
 			t.Errorf("%q and %q must have two keys", pair[0], pair[1])
 		}
@@ -660,6 +671,11 @@ func TestTriggerKey(t *testing.T) {
 	// A key is at most the cut trigger: a long trigger costs no more.
 	if key := manifest.TriggerKey(strings.Repeat("A", 1<<20)); len(key) != 60 || key != manifest.TriggerKey(strings.Repeat("a", 60)) {
 		t.Errorf("key of %d bytes", len(key))
+	}
+	// The cut counts the code points as written, before the normal form: 60
+	// letters each written as two code points are cut to 30 letters.
+	if got, want := manifest.TriggerKey(strings.Repeat("e\u0301", 60)), strings.Repeat("\u00E9", 30); got != want {
+		t.Errorf("the key of a decomposed trigger has %d code points, want 30", utf8.RuneCountInString(got))
 	}
 }
 

@@ -190,3 +190,8 @@ All notable changes to this project are recorded here. The format follows
   case may now pin `budget_used`, `load_order` and `warnings`.
 - A new dependency of the core module: `golang.org/x/text`, for Unicode normalisation (NFC) in the normal form
   that every match is made in. The Go standard library has no normalisation.
+- One normal form for the whole core, in the new leaf package `internal/textform` (NFC, simple case folding, NFC;
+  35 proposed vectors in `conformance/proposed/vectors/normal-form.json`). The query matches in it, and
+  `manifest.TriggerKey` now compares triggers in it. Two triggers of a unit that differ only in Unicode
+  normalization form (`caf\u00E9` and `cafe\u0301`) are therefore one trigger, in the first spelling, and the
+  validator reports the second as `trigger_duplicate`. Before, only letter case was folded for triggers.
