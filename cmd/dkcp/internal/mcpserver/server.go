@@ -64,6 +64,9 @@ type StartError struct {
 
 // Error implements the error interface.
 func (e *StartError) Error() string {
+	if e == nil {
+		return "a nil *StartError returned as an error"
+	}
 	if len(e.Reasons) == 0 {
 		return e.Code + ": " + e.Message
 	}

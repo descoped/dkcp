@@ -55,8 +55,14 @@ type Error struct {
 	Message string
 }
 
-// Error implements the error interface.
-func (e *Error) Error() string { return e.Code + ": " + e.Message }
+// Error implements the error interface. A nil *Error in an error value is a
+// mistake of the catalog, and formatting it must not panic.
+func (e *Error) Error() string {
+	if e == nil {
+		return "a nil *Error returned as an error"
+	}
+	return e.Code + ": " + e.Message
+}
 
 // Trust tiers of SPEC.md §16.2. Any other value is read as TierFailed.
 const (

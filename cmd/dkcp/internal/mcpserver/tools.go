@@ -207,8 +207,10 @@ func (s *Server) handleSearch(ctx context.Context, req *mcp.CallToolRequest) (*m
 		if ctx.Err() != nil {
 			return nil, ctx.Err()
 		}
+		// errors.As also succeeds for a nil *Error in the error value. Such
+		// an error says nothing about the request: it is an internal one.
 		var coded *Error
-		if errors.As(err, &coded) && coded.Code != "" {
+		if errors.As(err, &coded) && coded != nil && coded.Code != "" {
 			return fail(failure(clean(coded.Code, 80), clean(coded.Message, 400), nil))
 		}
 		s.log.Error("search failed", "error", err)
