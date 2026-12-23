@@ -472,3 +472,24 @@ func TestFilesWithoutContent(t *testing.T) {
 		})
 	}
 }
+
+// Rule: Directive11 changes the version digit of a "%YAML 1.2" directive and
+// nothing else, and never the document's own bytes.
+func TestDirective11(t *testing.T) {
+	for _, tt := range []struct{ src, want string }{
+		{"a: 1\n", "a: 1\n"},
+		{"%YAML 1.2\n---\na: 1.2\n", "%YAML 1.1\n---\na: 1.2\n"},
+		{"# %YAML 1.2\n%YAML  1.2 # c\r\n---\na: \"%YAML 1.2\"\n", "# %YAML 1.2\n%YAML  1.1 # c\r\n---\na: \"%YAML 1.2\"\n"},
+	} {
+		doc, ds := document.Parse([]byte(tt.src), document.Limits{})
+		if doc == nil {
+			t.Fatalf("%q: %v", tt.src, ds)
+		}
+		if got := string(doc.Directive11()); got != tt.want {
+			t.Errorf("%q gives %q", tt.src, got)
+		}
+		if string(doc.Bytes()) != tt.src {
+			t.Errorf("the document changed: %q", doc.Bytes())
+		}
+	}
+}

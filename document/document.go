@@ -106,6 +106,22 @@ func (d *Document) Root() *Node { return d.root }
 // modify them.
 func (d *Document) Bytes() []byte { return d.data }
 
+// Directive11 returns the bytes of the document with every "%YAML 1.2"
+// directive at its start reading "%YAML 1.1", and the document's own bytes
+// when it has none. Nothing else differs, and every byte keeps its place.
+//
+// The YAML library implements YAML 1.1 and refuses the directive a manifest
+// is allowed to have; Parse gives it these bytes. Package yamledit reads
+// with the library directly, so a caller that edits a document hands it
+// these bytes too, and puts the directive back in the result. The caller
+// must not modify them.
+func (d *Document) Directive11() []byte {
+	// Parse accepted the directives, so they are read again without a
+	// refusal.
+	minors, _ := scanDirectives(d.data)
+	return version11(d.data, minors)
+}
+
 // Parse reads one YAML document. It returns either a document or at least one
 // diagnostic of error severity, never both and never neither. It does not
 // panic on any input.
