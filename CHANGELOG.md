@@ -315,16 +315,20 @@ All notable changes to this project are recorded here. The format follows
   judged by itself and the tier is the highest that any one gives, so a valid signature more never lowers it.
 - `trust`: the serving decision for a unit (`Decision.ForUnit`, `Decision.Load`): nothing from a failed manifest,
   never a service or an executable, a skill or a playbook only with an eligibility grant in a trusted manifest,
-  and content with a declared hash only when the bytes handed over have it. Files are read through `os.Root`.
+  and content with a declared hash only when the bytes handed over have it. Only a unit of the judged manifest
+  is served. Files are read through `os.Root`.
 - The allowlist file, `trusted-keys.yaml`, has a strict schema (`trust.ParseAllowlist`, `trust.ReadAllowlist`):
   `version`, `policy.require_quantum_safe` and `keys` with `key_id`, `algorithm`, `public_key` and
   `scope.domains`. An unknown member, a duplicate `key_id`, a `scope` that is not a mapping with `domains` and a
   file that cannot be read each refuse the allowlist with a code, and every decision made with it is `failed`.
   An entry that can match nothing, and two entries that share a component key, are reported.
-- `trust.NormalizeOrigin`: the origin of a git remote or a fetch URL, as the host and path a client contacts. An
-  origin that is not in that form, or that names port 443, is refused with `origin_not_normalized`.
+- `trust.NormalizeOrigin` and `trust.OriginOf`: the origin of a git remote or a fetch URL, as the host and path
+  a client contacts, with one spelling per place: a lower-case ASCII host, the default port of the scheme
+  removed, one percent-encoding of the path, dot segments resolved. An internationalised host name is given in
+  its `xn--` form. An origin that is not in that form, that names port 443, 80, 22 or 9418, or that cannot be
+  read from its URL is refused with `origin_not_normalized`.
 - Consumer options, off by default: `CapExpired`, `RevokedKeys`, `RequireDeclaredSignature`,
   `RefuseUnknownOrigin`, `AllowDerivedOrigin`.
 - Proposed cases for the trust tier and serving (42 cases in the layout of upstream's serving fixtures) and
-  vectors for origin normalisation, scope matching and serving URL matching (100 vectors).
+  vectors for origin normalisation, scope matching and serving URL matching (142 vectors).
 - `signature.ComponentKeys`: the component keys of a public key, for a reader that checks many keys at once.

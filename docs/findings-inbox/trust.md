@@ -41,7 +41,7 @@ and most of the MUSTs of these sections have no fixture.
 | — | Expiry and revocation as opt-in policy | implemented | implements two of the three parts of T3 |
 
 Proposed cases for the findings are in `conformance/proposed/vectors/trust/`: 42 cases in the layout of the
-serving fixtures, run by `TestConformanceProposedTrust`, and three vector files for pure functions (100 vectors),
+serving fixtures, run by `TestConformanceProposedTrust`, and three vector files for pure functions (142 vectors),
 run by the tests in `trust/vectors_test.go`. T4 (content hash), T6 and T7 (federation) and T8 (attestation) are outside this
 package, except that the serving decision uses the `integrity` package and adds one point to T4 (below).
 
@@ -82,7 +82,7 @@ duplicate keys, no byte order mark, bounded aliases).
 | `key_id` twice | refused | `allowlist_duplicate_key_id` | TR9 |
 | `scope` null, a list or text; `domains` not a list; a domain empty or not text | refused | `allowlist_scope_invalid` | TR2 |
 | `scope` with no domains (`scope: {}`, `domains: []`) | warning; the entry has standing nowhere and pins nothing | `allowlist_scope_empty` | TR2 |
-| A domain in a form no origin has (scheme, credentials, upper-case host, trailing dot or slash, `.git`, dot segments, port 443) | warning; it covers nothing and pins nothing, because an origin in that form is refused | `allowlist_scope_not_normalized` | TR6 |
+| A domain in a form no origin has (scheme, credentials, upper-case host, trailing dot or slash, `.git`, dot segments, a default port, a host outside ASCII, an unnormalised percent-encoding) | warning; it covers nothing and pins nothing, because an origin in that form is refused | `allowlist_scope_not_normalized` | TR6 |
 | `require_quantum_safe` not a boolean (also null, `yes`, `"true"`, `1`) | refused | `allowlist_require_quantum_safe_not_boolean` | `SPEC.md:4693`: MUST assign `failed`, MUST NOT guess |
 | No `key_id` or no `public_key`, or one that is not a scalar | warning; the entry matches nothing, its scope still pins | `allowlist_entry_incomplete` | `SPEC.md:4637`: matches nothing |
 | `algorithm` not a registered name | warning; matches nothing, its scope still pins | `allowlist_algorithm_unregistered` | `SPEC.md:4638`: matches nothing, SHOULD warn |
@@ -183,9 +183,12 @@ A text member takes the source text of any scalar (rule R2): `key_id: 2026` is t
   - **Tests.** `TestDecideTierIsTheBestOfTheCandidates`, `TestDecideDeterminingCandidate`,
     `TestDecideRevokedKeyBesideAnotherSignature`, and the property test
     `TestDecideDoesNotDependOnSignatureOrder`: 600 random allowlists, origins, settings and sets of one to five
-    signatures, 17,820 orders. Every order gives the same decision, the tier is the best single signature, no
-    removal raises it, and the reversed allowlist changes only the name of the pinning entry. A build with the
-    rule "first with standing" fails it on 3,410 of the orders.
+    signatures, 23,977 orders. The sets include the same signature twice, two keys under one key id, a
+    signature with no key id, a manifest past its `valid_until`, and a key revoked by its id, by the key or by
+    both. Every order gives the same decision, the tier is the best single signature, no removal raises it, no
+    added signature adds the duty to check unit hashes, and the reversed allowlist changes only the name of the
+    pinning entry. A build with the rule "first with standing" failed it on 3,410 of 17,820 orders, before the
+    generator was widened.
 - **Proposed spec change.** One sentence in §16.2: "An entry with no scope makes no claim about the origin, so
   origin evidence does not limit it." Then fix the reference, and let the CLI runner compare the tier. And in
   §16.2a, in place of "the first verified candidate with allowlist standing" (`SPEC.md:4639-4643`): "Each
@@ -245,7 +248,7 @@ A text member takes the source text of any scalar (rule R2): `key_id: 2026` is t
 - **Not specified.**
   1. The scp-like form `git@github.com:Acme/lib.git`, which is what `git clone` over SSH writes. It has no scheme.
   2. A port. `ssh://git@github.com:22/Acme/lib` and `https://github.com:443/Acme/lib` name the place that
-     `github.com/Acme/lib` names.
+     `github.com/Acme/lib` names. Kept as written they are outside the scope `github.com/Acme`: not pinned.
   3. The path's case. GitHub serves `github.com/acme/lib` and `github.com/Acme/lib` as one repository, and the
      scope match is exact (`SPEC.md:4538`). A legitimate clone made with the other spelling is outside the scope:
      not pinned, and its valid signature is `known` (out of scope). The failure is on the safe side for standing
@@ -263,19 +266,43 @@ A text member takes the source text of any scalar (rule R2): `key_id: 2026` is t
   8. Dot segments. `https://github.com/Acme/../Evil/lib` kept as written starts with `github.com/Acme/`, so the
      scope `github.com/Acme` covers it. An HTTP client resolves the segments before the request and fetches
      `/Evil/lib`. The same holds for `%2e%2e`, and in a browser for a backslash.
+  9. Percent-encoding. `https://github.com/%41cme/lib` is `https://github.com/Acme/lib` (RFC 3986 §6.2.2.2).
+     Kept as written it is outside the scope `github.com/Acme`, so an unsigned manifest fetched through that
+     spelling is `unsigned` at a pinned place. A second review found this in dkcp.
+  10. A host outside ASCII. A client maps `ｇithub.com` (U+FF47) and `github。com` (U+3002) to `github.com`
+      before it connects (IDNA, UTS 46); Go's `net/http` does. Kept as written the origin is outside every scope
+      of `github.com`. The same review found this.
+  11. A remote that is there and cannot be read. If it becomes the unknown origin, it is never pinned (TR5), so
+      every URL an implementation does not read is a way out of every pin.
 - **Resolution in dkcp.** `trust.NormalizeOrigin` gives the host and the path that a client of the URL contacts:
   1. Scheme and credentials removed; the scp-like form joined with a slash.
   2. The host ends at the first `/`, `?` or `#` (RFC 3986 §3.2). The query and the fragment are removed.
   3. ASCII letters of the host in lower case and a trailing dot removed; a port kept, an empty port removed.
-  4. Dot segments of the path resolved as RFC 3986 §5.2.4 does, with `%2e` read as a dot.
-  5. Trailing slashes and `.git` removed from the path until none is left. The path's case is kept.
-  6. No origin (the empty string) for an input with a backslash or an ASCII control character, a host with a
-     character no host name has, a port that is not a number, or no scheme and a `?` or `#`. Clients disagree on what such a URL names, and
-     an unknown origin is the honest answer.
+     One place has one spelling: a port loses its leading zeros and is a number from 1 to 65535; an IPv6 address
+     is given in the form of RFC 5952; a host whose last label is a number must be an IPv4 address in four
+     decimal numbers, because `127.1`, `0x7f.0.0.1` and `2130706433` are `127.0.0.1` to a client.
+     The default port of the URL's own scheme is removed (443 for https, 80 for http, 22 for ssh, 9418 for
+     git), as RFC 3986 §6.2.3 has it: the scheme is known at this point and at no later one.
+  4. The percent-encoding of the path in one form: an unreserved character decoded, every other encoded byte
+     with upper-case digits, a space or a byte outside ASCII encoded.
+  5. Dot segments of the path resolved as RFC 3986 §5.2.4 does, with `%2e` read as a dot.
+  6. Trailing slashes and `.git` removed from the path until none is left. The path's case is kept.
+  7. No origin (the empty string) for an input that clients read in more than one way: a backslash or an ASCII
+     control character; a host with a character no host name has or a byte outside ASCII (an internationalised
+     name is given in its `xn--` form, because the mapping needs the IDNA tables and the core has one
+     dependency); a port that is not a number from 1 to 65535; no scheme and a `?` or `#`; a `%` in the path of
+     the scp-like form, where git sends it as written; a `%` that two hexadecimal digits do not follow; an
+     encoded `/`, backslash or control character, which is one segment to RFC 3986 and a separator to a server
+     that decodes first.
+  8. "No origin" is not "unknown origin". `trust.OriginOf` makes the origin of a URL: an empty remote gives the
+     unknown origin, and a remote that is there and gives no origin is kept as the value, which `Decide` refuses
+     (`origin_not_normalized`). A manifest behind a URL this package does not read is `failed`, not unpinned.
 
-  The function is stable under a second pass, and its result never holds a dot segment, a query or a backslash
-  (both fuzzed). A scope domain that is not in this form gets a warning when the allowlist is read. Test:
-  `TestOriginIsTheHostThatWasContacted`.
+  The function is stable under a second pass, its result never holds a dot segment, a query, a backslash, an
+  upper-case letter in the host or a byte outside printable ASCII, and where Go's `net/url` reads the URL it
+  reads the same host (all fuzzed). A scope domain that is not in this form gets a warning when the allowlist
+  is read. Tests: `TestOriginIsTheHostThatWasContacted`, and `TestPinSurvivesSpelling`, which gives eighteen
+  spellings of a pinned place and expects `failed` for an unsigned manifest at each.
 - **An origin given by the caller (decided).** `Decide` compares nothing with an origin that is not in the form
   above. It refuses the manifest with `origin_not_normalized` and a text that names the form to use. This covers
   an upper-case host and a trailing dot (both are normalised when an origin is derived from a URL, and refused
@@ -284,22 +311,27 @@ A text member takes the source text of any scalar (rule R2): `key_id: 2026` is t
 - **Ports and empty segments (decided).** A port is a part of the origin. `git.acme.example:8443/team` and
   `git.acme.example/team` are two origins, and a scope written without a port does not cover an origin with one:
   fail closed, since another port is another service. An empty path segment is kept too (`github.com//Acme`),
-  because whether `//Acme` is `/Acme` is the server's decision. Port 443 is the one exception to "kept and
-  compared": an origin has no scheme, so `github.com:443/Acme` may be `https://github.com:443/Acme`, which names
-  the place `github.com/Acme` names, or `ssh://git@github.com:443/Acme`, which need not. It is neither rewritten
-  nor compared. `NormalizeOrigin` keeps it as its own origin, and `Decide` refuses it as not normalised, with a
-  text that says to give the origin without the port, so an operator sees why the manifest is not pinned instead
-  of a silent "outside scope". A scope domain with port 443 gets the same text as a warning when the allowlist
+  because whether `//Acme` is `/Acme` is the server's decision. The default ports 443, 80, 22 and 9418 are the
+  exception to "kept and compared". In a URL the scheme says which port is the default, and `NormalizeOrigin`
+  removes it. An origin has no scheme, so the value `github.com:443/Acme` may be `https://github.com:443/Acme`,
+  which names the place `github.com/Acme` names, or `ssh://git@github.com:443/Acme`, which need not. Such a
+  value is neither rewritten nor compared: `Decide` refuses it as not normalised, with a text that says to give
+  the origin without the port, so an operator sees why the manifest is not pinned instead of a silent "outside
+  scope". `NormalizeOrigin` gives such an origin only for the default port of another scheme
+  (`https://host:22/x`). A scope domain with a default port gets the same text as a warning when the allowlist
   is read.
 - **Proposed spec change.** Move the rule into §16.2 as a numbered procedure with vectors (finding C2 of the
   findings: pure functions have no vectors), with these sentences: "A port is part of the origin. A scope
-  written without a port does not cover an origin with one. An origin MUST NOT name port 443; a consumer given
-  one MUST refuse it and say why, and MUST NOT rewrite it. An empty path segment is kept. An origin that a
+  written without a port does not cover an origin with one. The default port of the URL's scheme is removed when
+  an origin is derived. An origin MUST NOT name port 443, 80, 22 or 9418; a consumer given one MUST refuse it
+  and say why, and MUST NOT rewrite it. An empty path segment is kept. The path is percent-encoded as RFC 3986
+  §6.2.2 normalises it. A host is ASCII; an internationalised name is its A-label. A URL from which no origin
+  can be read is not the unknown origin: a consumer MUST refuse the manifest. An origin that a
   caller gives MUST be in this form; a consumer MUST refuse one that is not, and MUST NOT compare it with a
   scope." Decide the path's case for hosts that fold it, or say that a pin should be written in the spelling
   the host reports.
-- **Vectors and fixtures.** `conformance/proposed/vectors/trust/origin-normalisation.json`, 53 vectors: 10 follow
-  from the parenthesis, 43 decide a case it does not cover. The cases `origin-default-https-port` and
+- **Vectors and fixtures.** `conformance/proposed/vectors/trust/origin-normalisation.json`, 95 vectors: 10 follow
+  from the parenthesis, 85 decide a case it does not cover. The cases `origin-default-https-port` and
   `origin-not-normalized-host`. Tests: `TestDecideOriginNotNormalized`, `TestOriginProblem`.
 
 ## TR7. Nothing tests the entry that was not checked (priority 1)
@@ -579,7 +611,17 @@ mismatch`; none is read as "no hash declared". Fixture: `content-hash-declaratio
   `delegation` are. That is a gap in the model, noted here for the `manifest` package.
 - **The units of the judged manifest.** A decision made with the parsed manifest serves only that manifest's
   units as a consumer reads it (`manifest.EffectiveUnits`, `UnitByID`): a later unit that repeats an id is
-  refused (`unit_duplicate_id`), and so is a unit of another manifest (`unit_not_in_manifest`).
+  refused (`unit_duplicate_id`), and so is a unit that is not in the manifest's list (`unit_not_in_manifest`): a
+  unit of another manifest, or an entry of `composition.overrides`. The unit a caller gives only selects, by
+  address, by source position, or by id for a manifest built in code. Every rule then reads the manifest's own
+  unit, so a unit parsed from other bytes, with the same id on the same line and another path, gets the judged
+  manifest's path, kind and hash. A second review found that comparing positions alone served the other path.
+- **The second review.** After the order-free rule, the origin refusal and the unit check, a second adversarial
+  pass found three defects: spellings of a pinned place that left the pin (TR6, points 2, 9 and 10; critical),
+  the unit check above (major), and a refusal text that named a form which was refused too (minor). All are
+  fixed with named tests (`TestPinSurvivesSpelling`, `TestOriginOf`, `TestForUnitReadsTheManifestsOwnUnit`,
+  `TestOriginProblem`). It attacked the order rule with 4,000 configurations and 200,000 malformed verification
+  results and found it sound; the four gaps it named in the property test are closed.
 - **Review.** A second agent reviewed the package adversarially before the last commits. It found one major
   defect (TR6, points 7 and 8) and six minor ones; all are fixed, each with a named test in
   `trust/review_test.go`.
