@@ -1,9 +1,13 @@
 package validate_test
 
 import (
+	"bytes"
 	"context"
+	"crypto/ed25519"
 	"crypto/sha256"
+	"crypto/x509"
 	"encoding/hex"
+	"encoding/pem"
 	"flag"
 	"fmt"
 	"go/ast"
@@ -23,6 +27,7 @@ import (
 	"github.com/descoped/dkcp/document"
 	"github.com/descoped/dkcp/integrity"
 	"github.com/descoped/dkcp/manifest"
+	"github.com/descoped/dkcp/signature"
 	"github.com/descoped/dkcp/validate"
 )
 
@@ -620,6 +625,74 @@ func FuzzUnitPath(f *testing.F) {
 }
 
 var update = flag.Bool("update", false, "rewrite the golden file with the current diagnostics, and the signature file of the project tree")
+
+// projectSigningSeed is the seed of the Ed25519 key that signs the manifest
+// of the project tree. It is a test key: the seed is this text, anyone can
+// read it, and the key must never sign or be trusted for anything else.
+const projectSigningSeed = "dkcp test key, not a secret 0001"
+
+// projectSigningKeyID is the key id in the signature file. The manifest of
+// the tree names an older one, parcel-2025, on purpose: that is the
+// signature_key_id_mismatch line of the golden file.
+const projectSigningKeyID = "parcel-2026"
+
+// projectSignature signs the manifest of the project tree with the test
+// key and returns the content of its signature file. Ed25519 signatures
+// are deterministic, so the same manifest always gives the same bytes.
+func projectSignature(t *testing.T, manifestBytes []byte) []byte {
+	t.Helper()
+	if len(projectSigningSeed) != ed25519.SeedSize {
+		t.Fatalf("the seed has %d bytes, want %d", len(projectSigningSeed), ed25519.SeedSize)
+	}
+	// The signature package reads a private key from a PKCS#8 PEM file and
+	// from nothing else, so the seed takes that way in.
+	der, err := x509.MarshalPKCS8PrivateKey(ed25519.NewKeyFromSeed([]byte(projectSigningSeed)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	key, err := signature.ParsePrivateKey(pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: der}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	envelope, err := signature.Sign(manifestBytes, signature.Signer{KeyID: projectSigningKeyID, Key: key})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return envelope
+}
+
+// TestProjectTreeSignatureFile shows where the signature file of the
+// project tree comes from: it is the manifest of the tree signed with the
+// test key above, by the signature package's own signer, byte for byte.
+// The file verifies against the manifest.
+//
+// Run with -update after the manifest of the tree changes, to sign it
+// again. The test is before TestProjectTree, which reads the file.
+func TestProjectTreeSignatureFile(t *testing.T) {
+	const manifestFile = "testdata/files/project/knowledge.yaml"
+	const signatureFile = manifestFile + signature.EnvelopeSuffix
+	src, err := os.ReadFile(manifestFile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := projectSignature(t, src)
+	if *update {
+		if err := os.WriteFile(signatureFile, want, 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	got, err := os.ReadFile(signatureFile)
+	if err != nil {
+		t.Fatalf("%v (run the test with -update to create it)", err)
+	}
+	if !bytes.Equal(got, want) {
+		t.Errorf("%s is not the manifest signed with the test key (run with -update to sign it again):\n--- got\n%s--- want\n%s", signatureFile, got, want)
+	}
+	r := signature.Verify(src, got)
+	if !r.Verified || len(r.Candidates) != 1 || r.Candidates[0].KeyID != projectSigningKeyID {
+		t.Errorf("the signature file does not verify against the manifest: %+v", r)
+	}
+}
 
 // TestProjectTree validates the committed tree under testdata/files/project
 // against its manifest and compares every diagnostic, without its message,

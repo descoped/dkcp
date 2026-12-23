@@ -1,6 +1,6 @@
 {
   "key_id": "parcel-2026",
   "algorithm": "EdDSA",
-  "public_key": "MCowBQYDK2VwAyEAIqjMezWHVm7lOU+XD0aS2MypN/9t76p5nuIBZ2bOv4U=",
-  "signature": "Nv7Wuk6lQMRRnd8mpNxLt6P6jrXxq7ZNNQ5JZhMhKyg5/jgdigVoTYBWziXmddqKq0OY9T4AEdTc12BssDPGAg=="
+  "public_key": "MCowBQYDK2VwAyEAIf2hXbesy2BmEQK9Ltl9AKf4u11YC5cNp6ieXGzwXIw=",
+  "signature": "MWEmKmMRdl9GuolDPc0tEMBTs0+ZeeJY8y7dS3v/6ckq99E+pP4QljGAIsZEXtIqHvav3Msgffn66yi2bUBCDA=="
 }
