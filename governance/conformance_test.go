@@ -440,7 +440,7 @@ func TestConformanceEscalation(t *testing.T) {
 		return m.build()
 	}
 
-	wantCount(t, "level_checks", len(file.LevelChecks), 8)
+	wantCount(t, "level_checks", len(file.LevelChecks), 11)
 	for _, v := range file.LevelChecks {
 		t.Run("level/"+v.Name, func(t *testing.T) {
 			d := manifest(t, v.Manifest)

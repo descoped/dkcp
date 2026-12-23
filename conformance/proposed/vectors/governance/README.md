@@ -17,7 +17,7 @@ tests in `governance/conformance_test.go` use the files as their tables and asse
 | `authority-level.json` | 44 | Effective authority level and its binding sources |
 | `action-scope.json` | 47 + 53 | Path pattern matching; the decision for one attempt |
 | `authority-cap.json` | 25 + 22 | The capping table; the effective §4.17 permission |
-| `escalation.json` | 8 + 10 + 33 | Whether a level needs escalation; the level after a grant; small tables |
+| `escalation.json` | 11 + 10 + 33 | Whether a level needs escalation; the level after a grant; small tables |
 | `eligibility.json` | 10 + 14 | The eligibility grant on a unit and on a playbook step |
 | `spend.json` | 13 | Whether a purchase is held |
 
@@ -73,7 +73,7 @@ nothing is granted under it (GA-1).
 
 | Key | Cases |
 |---|---|
-| `level_checks[]` | `manifest`, optional `subjects` and `grants`, and `requested`. `expect.outcome` is `within_ceiling`, `escalate` or `refused`; with it `trigger`, `current_level`, `binding_source_refs` and, for a refusal, `code`. |
+| `level_checks[]` | `manifest`, optional `subjects` and `grants`, and `requested`. `expect.outcome` is `within_ceiling`, `escalate` or `refused`; with it `trigger`, `current_level`, `binding_source_refs` and `code`: the reason for a refusal, and `escalation_no_ceiling_declared` for a `within_ceiling` that found no ceiling to compare with. `within_ceiling` means that the ceiling does not refuse, never that the task is authorised. |
 | `recompute[]` | `manifest` and `grants` (each `{sources, level}`: the source ids a grant raises, and to which level). `expect` has the shape of `authority-level.json`. |
 | `request_validity[]` | `current`, `requested`, `valid`: does the requested level exceed the current one. |
 | `grant_scopes[]` | `trigger`, `scope`, `allowed`. |

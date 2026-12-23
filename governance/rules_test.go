@@ -169,6 +169,36 @@ func TestCheckLevelOnAnUnusableScale(t *testing.T) {
 	}
 }
 
+// TestCheckLevelMarksNoCeiling: within_ceiling means that the ceiling does
+// not refuse. When there is no ceiling the check says so with a code, and
+// only then; a level that was compared with a ceiling carries none.
+func TestCheckLevelMarksNoCeiling(t *testing.T) {
+	prepare := Result{Status: StatusLevel, Level: "prepare", Rank: std.Rank("prepare"),
+		Binding: []SourceRef{{Origin: OriginCeiling, ID: "policy"}}}
+	for name, c := range map[string]struct {
+		effective Result
+		requested string
+		outcome   LevelOutcome
+		code      Code
+	}{
+		"no ceiling, top level":     {Result{Status: StatusUnconstrained, Rank: RankNone}, "commit", LevelWithinCeiling, CodeNoCeilingDeclared},
+		"no ceiling, lowest level":  {Result{Status: StatusUnconstrained, Rank: RankNone}, "observe", LevelWithinCeiling, CodeNoCeilingDeclared},
+		"no ceiling, no such level": {Result{Status: StatusUnconstrained, Rank: RankNone}, "execute", LevelRefused, CodeRequestedLevelUnknown},
+		"below the ceiling":         {prepare, "suggest", LevelWithinCeiling, ""},
+		"at the ceiling":            {prepare, "prepare", LevelWithinCeiling, ""},
+		"above the ceiling":         {prepare, "commit", LevelEscalate, ""},
+		"no authority":              {Result{Status: StatusNone, Rank: RankNone}, "observe", LevelRefused, CodeNotGrantable},
+	} {
+		got := CheckLevel(std, c.effective, c.requested)
+		if got.Outcome != c.outcome || got.Code != c.code || got.NoCeiling() != (c.code == CodeNoCeilingDeclared) {
+			t.Errorf("%s: %+v", name, got)
+		}
+		if got.NoCeiling() && (got.CurrentLevel != "" || got.Trigger != "" || got.BindingSourceRefs != nil) {
+			t.Errorf("%s: a check with no ceiling names no level, trigger or source: %+v", name, got)
+		}
+	}
+}
+
 // TestSpendNumbers: an amount or a cap that is not a finite, non-negative
 // number is held.
 func TestSpendNumbers(t *testing.T) {

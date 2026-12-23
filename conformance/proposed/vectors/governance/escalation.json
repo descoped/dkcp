@@ -38,7 +38,11 @@
       "agents": [{"id": "bot"}],
       "grant_ceiling": {"sources": [{"id": "org-policy", "authority_level": "observe"}, {"id": "agent-ceiling", "agent_ref": "bot"}]}
     },
-    "nothing": {"authority_level_scale": ["observe", "explain", "suggest", "prepare", "commit"]}
+    "nothing": {"authority_level_scale": ["observe", "explain", "suggest", "prepare", "commit"]},
+    "agent-without-a-level": {
+      "authority_level_scale": ["observe", "explain", "suggest", "prepare", "commit"],
+      "agents": [{"id": "bot"}]
+    }
   },
   "level_checks": [
     {"name": "rfc-example-needs-suggest", "manifest": "rfc-0025", "requested": "suggest",
@@ -63,8 +67,17 @@
      "expect": {"outcome": "refused", "current_level": "suggest", "code": "escalation_binding_source_not_grantable"},
      "why": "The skill's own suggest and org-policy's suggest are tied. binding_source_refs names grant_ceiling sources only (SPEC.md:1555), and a grant that cannot name the skill's ceiling leaves it holding the minimum. RFC-0029: such a skill 'can never be driven to commit' (GA-17)."},
     {"name": "no-ceiling-nothing-to-escalate", "manifest": "nothing", "requested": "commit",
-     "expect": {"outcome": "within_ceiling", "current_level": ""},
-     "why": "No ceiling applies."}
+     "expect": {"outcome": "within_ceiling", "current_level": "", "code": "escalation_no_ceiling_declared"},
+     "why": "No ceiling applies, so there is nothing a grant request could name and nothing to escalate. `within_ceiling` means that this mechanism does not refuse; it is not an authorisation, and with no ceiling it is not a grant of commit either (SPEC.md:1465-1467: absence of a declared ceiling is not itself a grant). The code marks the case, so that it cannot be read as 'checked against a ceiling and within it' (GA-21). Compare `requested-equals-effective`, which has no code."},
+    {"name": "no-ceiling-at-the-lowest-level", "manifest": "nothing", "requested": "observe",
+     "expect": {"outcome": "within_ceiling", "current_level": "", "code": "escalation_no_ceiling_declared"},
+     "why": "The marker says that no ceiling was found; it does not depend on the level asked for."},
+    {"name": "subject-without-a-level-sets-no-ceiling", "manifest": "agent-without-a-level", "subjects": [{"kind": "agent", "id": "bot"}], "requested": "prepare",
+     "expect": {"outcome": "within_ceiling", "current_level": "", "code": "escalation_no_ceiling_declared"},
+     "why": "The agent declares no authority_level (it is OPTIONAL, SPEC.md:1436) and the manifest has no grant_ceiling. An entity with no level sets no bound, so the result is unconstrained (GA-3) and the check is marked. A runtime that took the bare outcome for permission would let an agent with no declared authority prepare a change."},
+    {"name": "no-ceiling-level-not-on-the-scale", "manifest": "nothing", "requested": "execute",
+     "expect": {"outcome": "refused", "current_level": "", "code": "escalation_requested_level_unknown"},
+     "why": "`execute` is not a level. A request for it is refused before the ceiling is read, also when there is none."}
   ],
   "recompute": [
     {"name": "rfc-example-first-grant", "manifest": "rfc-0025", "grants": [{"sources": ["task-type-ceiling"], "level": "suggest"}],

@@ -163,6 +163,10 @@ const (
 	// CodeBindingNotGrantable: a source that holds the minimum is not a
 	// grant_ceiling source, so no grant request can name it.
 	CodeBindingNotGrantable Code = "escalation_binding_source_not_grantable"
+	// CodeNoCeilingDeclared marks a LevelCheck whose outcome is
+	// within_ceiling because nothing that applies declares a ceiling. It is
+	// not a refusal, and not a grant of the requested level either.
+	CodeNoCeilingDeclared Code = "escalation_no_ceiling_declared"
 	// CodeGrantUnknownSource: a grant names a source the grant_ceiling does
 	// not have.
 	CodeGrantUnknownSource Code = "grant_unknown_source"

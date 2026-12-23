@@ -44,12 +44,21 @@ const (
 	GrantStanding  GrantScope = "standing"
 )
 
-// LevelOutcome is the answer to "may the task run at this level?".
+// LevelOutcome is the answer to "does the authority ceiling refuse this
+// level?". It is the answer of one mechanism, the declared levels and
+// grant_ceiling of SPEC §3.13, and never an authorisation to act.
 type LevelOutcome string
 
 const (
-	// LevelWithinCeiling: the requested level does not exceed the
-	// effective level. No escalation is needed.
+	// LevelWithinCeiling: this mechanism does not refuse the requested
+	// level, and no grant request is needed for it. Either the level does
+	// not exceed the effective level, or nothing that applies declares a
+	// ceiling; LevelCheck.Code is CodeNoCeilingDeclared in the second case.
+	//
+	// It does not say the task may run. The §4.17 permission, the
+	// action_scope, the eligibility grant and the runtime's own policy
+	// decide that, each on its own. With no ceiling declared it says the
+	// least: the manifest is silent, which is not a grant of any level.
 	LevelWithinCeiling LevelOutcome = "within_ceiling"
 	// LevelEscalate: the requested level exceeds the effective level and a
 	// grant request naming BindingSourceRefs can raise it.
@@ -60,6 +69,10 @@ const (
 
 // LevelCheck says whether a requested level needs escalation, and what a
 // grant request for it must carry.
+//
+// An Outcome of LevelWithinCeiling means "this mechanism does not refuse",
+// never "authorised". A caller that needs to know whether a ceiling was
+// checked at all reads Code: it is CodeNoCeilingDeclared when there was none.
 type LevelCheck struct {
 	// Outcome is the answer.
 	Outcome LevelOutcome
@@ -70,14 +83,31 @@ type LevelCheck struct {
 	// A grant must raise them together (SPEC.md:1585-1588).
 	BindingSourceRefs []string
 	// CurrentLevel and RequestedLevel are the grant request's
-	// current_effective_level and requested_level.
+	// current_effective_level and requested_level. CurrentLevel is "" when
+	// there is no effective level: no authority, or no ceiling declared.
 	CurrentLevel, RequestedLevel string
-	// Code says why Outcome is LevelRefused.
+	// Code says why Outcome is LevelRefused. With LevelWithinCeiling it is
+	// CodeNoCeilingDeclared when no ceiling applies, and "" when the level
+	// was compared with a ceiling and is within it. With LevelEscalate it
+	// is "".
 	Code Code
 }
 
+// NoCeiling reports whether the check found no ceiling to compare with: the
+// effective level was unconstrained. The outcome is then LevelWithinCeiling
+// for want of a ceiling, which grants nothing.
+func (c LevelCheck) NoCeiling() bool { return c.Code == CodeNoCeilingDeclared }
+
 // CheckLevel compares the level a task needs with an effective authority
 // level.
+//
+// The outcome LevelWithinCeiling means that this mechanism does not refuse
+// the level. It is never an authorisation: CheckLevel knows the ceiling and
+// nothing else. When the effective level is unconstrained there is no
+// ceiling, so every level of the scale is "within" it; the outcome is still
+// LevelWithinCeiling, and it carries CodeNoCeilingDeclared so that a caller
+// can tell "checked and within" from "nothing to check" ([LevelCheck.NoCeiling]).
+// [StatusUnconstrained] is not a grant of the top level, and neither is this.
 //
 // The request is refused, not escalated, when the requested level is not on
 // the scale, when the effective level is none (a grant cannot repair a
@@ -92,7 +122,7 @@ func CheckLevel(scale Scale, effective Result, requested string) LevelCheck {
 	case want == RankNone:
 		c.Outcome, c.Code = LevelRefused, CodeRequestedLevelUnknown
 	case effective.Status == StatusUnconstrained:
-		c.Outcome = LevelWithinCeiling
+		c.Outcome, c.Code = LevelWithinCeiling, CodeNoCeilingDeclared
 	case effective.Status != StatusLevel:
 		c.Outcome, c.Code = LevelRefused, CodeNotGrantable
 	case want <= effective.Rank:
