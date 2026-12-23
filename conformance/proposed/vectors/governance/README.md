@@ -23,7 +23,7 @@ and assert the number of cases.
 | `eligibility.json` | 10 + 14 | The eligibility grant on a unit and on a playbook step |
 | `spend.json` | 13 | Whether a purchase is held |
 | `steps.json` | 34 + 11 + 47 + 35 | The `depends_on` graph; which steps are independent; the state of a run; small tables |
-| `step-enactment.json` | 21 + 48 | What a validator reports on a playbook; whether one step may be enacted now |
+| `step-enactment.json` | 21 + 50 | What a validator reports on a playbook; whether one step may be enacted now |
 
 ## `authority-level.json`
 
@@ -173,7 +173,7 @@ the `cycles` among playbooks that use each other, in the form of `graphs[].expec
 | `required` | The level the step's work needs, when the caller knows it. |
 | `confidence`, `threshold` | The reported confidence and the task type's `confidence_threshold`, for a step that declares `confidence_below_threshold`. |
 | `attempts` | The tools, paths and capabilities the step is about to touch, each `{dimension, token}`. |
-| `expect.verdict` | `enact`, `suspend` (a grant request must be granted first), `wait`, `refused`, or `done` (the step completed and is not enacted again). The strictest effect among the reasons decides. |
+| `expect.verdict` | `enact`, `suspend` (a grant request must be granted first), `wait`, `refused`, or `done` (the step completed and is not enacted again). A refusal decides before a wait, and a wait before a suspension: a grant request is raised when the step's turn has come. |
 | `expect.run`, `expect.status` | The state of the run and of the step in it, as in `steps.json`. |
 | `expect.reasons` | Every reason in order: the static ones, the run, authority, the step's triggers, the attempts. Each has `code` and `effect` (`refuse`, `suspend`, `wait`), and where they apply `final` (no grant and no later state of the run lifts it), `step` (the other step the reason points at), `binding` (the sources that hold the level), `trigger`, and for a refused attempt `attempt`, `source` and `pattern`. |
 | `expect.authority` | When given: the effective authority level of the step, as `expect` in `authority-level.json` without `codes`. |

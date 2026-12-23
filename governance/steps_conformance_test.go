@@ -485,7 +485,7 @@ func TestConformancePlaybookCheck(t *testing.T) {
 
 func TestConformanceStepEnactment(t *testing.T) {
 	file, plans := loadEnactments(t)
-	wantCount(t, "enactments", len(file.Enactments), 48)
+	wantCount(t, "enactments", len(file.Enactments), 50)
 	names := map[string]bool{}
 	for _, v := range file.Enactments {
 		t.Run(v.Name, func(t *testing.T) {

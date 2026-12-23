@@ -497,13 +497,13 @@ every row above has a static half that this package returns and a runtime half t
 ## 7. G3 and C2: status
 
 G3 and C2 proposed vectors for effective authority and for `action_scope` matching. Both exist now, with six
-more files for rules that turned out to be as static: 478 cases in eight files, all derived by hand. Writing them
+more files for rules that turned out to be as static: 480 cases in eight files, all derived by hand. Writing them
 changed G3 in three ways: the pattern language is not settled by "`**` crosses segments" (GA-7); the cycle rule
 cannot be pinned until the spec says where a block may stand (GA-4); and the empty minimum has to be an error for
 the "cannot be raised" property to hold (GA-3).
 
 The playbook step graph, which G3 also names, is implemented (section 9): 127 cases in `steps.json` for the
-graph, the order of enactment and the state of a run, and 69 in `step-enactment.json` for what a validator
+graph, the order of enactment and the state of a run, and 71 in `step-enactment.json` for what a validator
 reports on a playbook and for the decision about one step. They changed G3 once more: the step graph cannot be
 pinned from `SPEC.md` alone, because the first step's default (GA-22), the order with a forward edge (GA-24) and
 the state after `not_evaluated` (GA-28) are each stated only in RFC-0027 or nowhere.
@@ -765,19 +765,28 @@ text, then reference code).
   listing it adds. The manifest has no field for the level a step needs: its `authority_level` is "a cap, not a
   description of what the step does" (`SPEC.md:2005-2006`). "Multiple triggers are disjunctive: any one firing
   suspends the step" (`SPEC.md:2047-2048`), and a grant request has one `trigger` field (`SPEC.md:1551`), so
-  whether two fired triggers need one request or two is open.
+  whether two fired triggers need one request or two is open. "Before the step is enacted" (`SPEC.md:2046`) does
+  not say how long before: a request could be raised for every gated step when the run starts, or for each step
+  when the steps it depends on have completed.
 - **Chosen.** The caller passes the level the work needs (`StepQuery.Required`) when it knows it. With it, the
   level check decides for every step, listed trigger or not: within the ceiling, or a suspension that names the
   `grant_ceiling` sources to raise, or a refusal when the binding source is one no grant can name (the step's own
   cap, the agent). A listed trigger with no required level fires, since it cannot be evaluated. One granted
   approval answers every listed trigger of the step: the step is suspended once. It does not answer a level
   shortfall that was computed, because that needs a grant naming the binding sources (`SPEC.md:1589-1591`).
-- **Rule.** R3 for the trigger that cannot be evaluated; `SPEC.md:1589-1591` for the level.
+  A step's listed triggers are evaluated when the run lets the step begin, not while it waits for another step:
+  an approval given before the steps it depends on ran would approve work nobody has seen. So a waiting step
+  gets the verdict `wait`, never `suspend`; a level shortfall that is already known is listed as a reason all the
+  same.
+- **Rule.** R3 for the trigger that cannot be evaluated; `SPEC.md:1589-1591` for the level; `SPEC.md:2038-2039`
+  for the time of the request.
 - **Proposed spec change.** Say what a listed `insufficient_authority_level` means (suggested: nothing; the
-  trigger is always evaluated), and whether a step with several fired triggers raises one request or one each.
+  trigger is always evaluated), whether a step with several fired triggers raises one request or one each, and
+  that a trigger is evaluated when the steps the step depends on have completed.
 - **Vectors.** `level-trigger-without-a-required-level`, `level-trigger-with-the-level-within`,
   `level-trigger-with-the-level-above`, `approval-does-not-raise-the-level`, `one-approval-answers-every-trigger`,
-  `step-level-is-a-cap-no-grant-raises`.
+  `step-level-is-a-cap-no-grant-raises`, `approval-is-not-asked-before-the-step's-turn`,
+  `level-shortfall-on-a-waiting-step`.
 
 ### GA-34. The sources of a step's authority
 

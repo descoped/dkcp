@@ -403,10 +403,11 @@ type EnactVerdict string
 const (
 	// EnactNow: the step may be enacted now.
 	EnactNow EnactVerdict = "enact"
-	// EnactSuspend: a grant request must be granted first. The reasons name
-	// the triggers.
+	// EnactSuspend: the step's turn has come and a grant request must be
+	// granted first. The reasons name the triggers.
 	EnactSuspend EnactVerdict = "suspend"
-	// EnactWait: not yet. The reasons name what the step waits for.
+	// EnactWait: not yet, and nothing is asked of anyone. The reasons name
+	// what the step waits for.
 	EnactWait EnactVerdict = "wait"
 	// EnactRefused: the step may not be enacted.
 	EnactRefused EnactVerdict = "refused"
@@ -456,9 +457,13 @@ func (e Enactment) Enactable() bool { return e.Verdict == EnactNow }
 //   - every attempt is inside the scope of the used unit and outside both
 //     deny lists ([DecideStep]).
 //
+// The verdict is the strictest effect among the reasons: a refusal, else a
+// wait, else a suspension. A step that waits for another step is not yet
+// asked for a grant.
+//
 // The escalation triggers a step declares are evaluated before it is
-// enacted, and any one that fires suspends it (SPEC.md:2046-2048).
-// requires_approval always fires. insufficient_authority_level fires when
+// enacted, which is when the run lets it begin, and any one that fires
+// suspends it (SPEC.md:2046-2048). requires_approval always fires. insufficient_authority_level fires when
 // the level check says so, and when no required level is given.
 // confidence_below_threshold fires when the reported confidence is below
 // the threshold, and when either is not given. A trigger outside the
@@ -527,7 +532,6 @@ func (pl Plan) Enactment(q StepQuery) Enactment {
 		case StepUnverified:
 			add(Reason{Code: CodeStepNotEvaluated, Effect: EffectWait})
 		case StepPending:
-			beforeEnactment = true
 			blockers(EffectWait)
 		case StepSuspended:
 			if s.Failure == "" {
@@ -580,9 +584,9 @@ func (pl Plan) Enactment(q StepQuery) Enactment {
 		}
 	}
 
-	// The step's own escalation triggers. They are evaluated for a step
-	// that has yet to be enacted, and not for one that ran, is running or
-	// can no longer run.
+	// The step's own escalation triggers. They are evaluated when the run
+	// lets the step begin: not while it waits for another step, and not
+	// for a step that ran, is running or can no longer run.
 	fired := false
 	var seen []string
 	for _, name := range step.Escalation {
@@ -630,8 +634,10 @@ func (pl Plan) Enactment(q StepQuery) Enactment {
 		}
 	}
 
+	// A refusal decides before a wait, and a wait before a suspension: a
+	// grant request is raised when the step's turn has come.
 	e.Verdict = EnactNow
-	rank := map[Effect]int{EffectWait: 1, EffectSuspend: 2, EffectRefuse: 3}
+	rank := map[Effect]int{EffectSuspend: 1, EffectWait: 2, EffectRefuse: 3}
 	worst := 0
 	for _, r := range e.Reasons {
 		worst = max(worst, rank[r.Effect])
@@ -642,16 +648,18 @@ func (pl Plan) Enactment(q StepQuery) Enactment {
 	case worst == 3:
 		e.Verdict = EnactRefused
 	case worst == 2:
-		e.Verdict = EnactSuspend
-	case worst == 1:
 		e.Verdict = EnactWait
+	case worst == 1:
+		e.Verdict = EnactSuspend
 	}
 	return e
 }
 
 // PlaybookUses is one playbook and the unit ids its steps name with uses.
 type PlaybookUses struct {
-	ID   string
+	// ID is the playbook's unit id.
+	ID string
+	// Uses holds the unit ids its steps name, in any order.
 	Uses []string
 }
 
