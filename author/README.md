@@ -108,7 +108,9 @@ A failed call is a `CallError` with one of the codes above, so a caller needs no
 
 - `rate_limited` is the provider's rate limit. llm-client has already retried it with its default policy;
   `RetryAfterSeconds` is the wait the provider asked for, when it named one. A later call can succeed.
-- `quota_exhausted` is spent credit or a billing limit. It is never retried and no wait helps: a batch stops at it.
+- `quota_exhausted` is spent credit or a billing limit. It is never retried and no wait helps. A caller that makes
+  many calls should stop at this code: every later call fails the same way. `author` has no batch of its own, so
+  stopping is the caller's to do.
 - `Status` is the HTTP status when the provider gave one, and 0 when it gave none. An error inside an answer that
   was delivered has no status, and its message prints no number.
 - `author` has no retry of its own.

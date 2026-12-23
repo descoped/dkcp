@@ -168,7 +168,8 @@ const (
 	CodeRateLimited Code = "rate_limited"
 	// CodeQuotaExhausted: the account's credit, spend or billing limit is
 	// reached. It is never retried, and a later call cannot succeed until
-	// the account changes: a batch stops at this code.
+	// the account changes. A caller that makes many calls should stop at
+	// this code; this package has no batch and stops nothing itself.
 	CodeQuotaExhausted Code = "quota_exhausted"
 	// CodeRequestFiltered: the provider's content policy refused the
 	// request. (CodeOutputFiltered is an answer that was withheld.)
