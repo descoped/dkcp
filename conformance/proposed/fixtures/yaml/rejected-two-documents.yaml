@@ -1,0 +1,22 @@
+# YAML (finding P1). The file holds two YAML documents.
+kcp_version: "0.34"
+project: yaml-two-documents
+version: "1.0.0"
+
+units:
+  - id: alpha
+    path: docs/alpha.md
+    intent: "What is the overview?"
+    scope: global
+    audience: [agent]
+---
+kcp_version: "0.34"
+project: yaml-second-document
+version: "1.0.0"
+
+units:
+  - id: bravo
+    path: docs/bravo.md
+    intent: "What is the overview?"
+    scope: global
+    audience: [agent]

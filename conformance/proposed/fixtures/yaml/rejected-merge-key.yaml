@@ -1,0 +1,14 @@
+# YAML (finding P1). The unit takes its fields from an anchor through the merge key `<<`.
+kcp_version: "0.34"
+project: yaml-merge-key
+version: "1.0.0"
+
+x-defaults: &defaults
+  scope: global
+  audience: [agent]
+
+units:
+  - <<: *defaults
+    id: alpha
+    path: docs/alpha.md
+    intent: "What is the overview?"

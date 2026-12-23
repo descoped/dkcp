@@ -1,0 +1,12 @@
+# List entries (finding P1). The first entry of `units` is a string, not a mapping.
+kcp_version: "0.34"
+project: list-entries-unit
+version: "1.0.0"
+
+units:
+  - just-text
+  - id: alpha
+    path: docs/alpha.md
+    intent: "What is the overview?"
+    scope: global
+    audience: [agent]

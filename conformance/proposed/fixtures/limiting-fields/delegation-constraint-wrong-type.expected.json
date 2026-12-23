@@ -1,0 +1,21 @@
+{
+  "_note": "Finding P1 (the correction recorded in docs/spec-findings.md section 13), rule R3. A proposal against SPEC.md:150, which names this exact case for a boolean: `yes` is a string under YAML 1.2 and 'undeclared'. SPEC.md:566: a unit block 'MUST NOT relax root constraints'. Read as undeclared, the two values fall back to the root's 3 and false; the author asked for something else and it is not known what. A constraint that is written and cannot be read takes its strictest value: `max_depth` 0 and a required flag true.",
+  "valid": true,
+  "errors": [],
+  "warnings": [
+    "non-empty"
+  ],
+  "unit_count": 2,
+  "relationship_count": 0,
+  "values": {
+    "units.0.delegation.max_depth": 0,
+    "units.0.delegation.require_capability_attenuation": true,
+    "units.1.delegation": null
+  },
+  "effective": {
+    "units.0.delegation.max_depth": 0,
+    "units.0.delegation.require_capability_attenuation": true,
+    "units.1.delegation.max_depth": 3,
+    "units.1.delegation.require_capability_attenuation": false
+  }
+}

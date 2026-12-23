@@ -46,6 +46,12 @@ type expected struct {
 	RelationshipCount        *int           `json:"relationship_count"`
 	Values                   map[string]any `json:"values"`
 	Note                     string         `json:"_note"`
+	// WarningCount, Effective and Open are the additions of the proposed
+	// pairs (conformance/proposed/fixtures/README.md). Upstream's files
+	// have none of them, and upstream's runners ignore all three.
+	WarningCount *int           `json:"warning_count"`
+	Effective    map[string]any `json:"effective"`
+	Open         bool           `json:"_open"`
 }
 
 // outcome is the judgement of one fixture.
@@ -57,6 +63,8 @@ type outcome struct {
 	// so that the waiver never hides a difference without a trace.
 	waived []string
 	detail string
+	// open is the _open key of the expected file.
+	open bool
 }
 
 // TestConformanceUpstream applies the judging steps of upstream's three
@@ -83,20 +91,7 @@ type outcome struct {
 // exceptions and the warnings waiver of the TypeScript runner are not
 // applied.
 func TestConformanceUpstream(t *testing.T) {
-	var files []string
-	err := filepath.WalkDir(fixturesDir, func(path string, d fs.DirEntry, err error) error {
-		if err != nil {
-			return err
-		}
-		if !d.IsDir() && strings.HasSuffix(path, ".yaml") {
-			files = append(files, path)
-		}
-		return nil
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	sort.Strings(files)
+	files := fixtureFiles(t, fixturesDir)
 
 	var passed, failed, skipped int
 	var waived []string
@@ -130,6 +125,26 @@ func TestConformanceUpstream(t *testing.T) {
 	}
 }
 
+// fixtureFiles returns the YAML files under dir, sorted.
+func fixtureFiles(t *testing.T, dir string) []string {
+	t.Helper()
+	var files []string
+	err := filepath.WalkDir(dir, func(path string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if !d.IsDir() && strings.HasSuffix(path, ".yaml") {
+			files = append(files, path)
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	sort.Strings(files)
+	return files
+}
+
 func runFixture(yamlPath string) outcome {
 	expectedPath := strings.TrimSuffix(yamlPath, ".yaml") + ".expected.json"
 	raw, err := os.ReadFile(expectedPath)
@@ -154,12 +169,12 @@ func runFixture(yamlPath string) outcome {
 	if diag.HasErrors(parseDiags) {
 		first := diag.WithSeverity(parseDiags, diag.SeverityError)[0]
 		if exp.ParseError || exp.ParseErrorAlsoAcceptable {
-			return outcome{detail: fmt.Sprintf(" (parse error as expected: %s)", first.Code)}
+			return outcome{open: exp.Open, detail: fmt.Sprintf(" (parse error as expected: %s)", first.Code)}
 		}
-		return outcome{failures: []string{"unexpected parse error: " + first.String()}}
+		return outcome{open: exp.Open, failures: []string{"unexpected parse error: " + first.String()}}
 	}
 	if exp.ParseError {
-		return outcome{failures: []string{"expected parse error but parsing succeeded"}}
+		return outcome{open: exp.Open, failures: []string{"expected parse error but parsing succeeded"}}
 	}
 
 	// Validate. The warnings of the parse stage count as warnings of the
@@ -169,7 +184,7 @@ func runFixture(yamlPath string) outcome {
 	warnings := diag.WithSeverity(all, diag.SeverityWarning)
 	valid := len(errs) == 0
 
-	var o outcome
+	o := outcome{open: exp.Open}
 	crossImpl := strings.Contains(exp.Note, "cross-impl")
 	check := func(waivable bool, format string, args ...any) {
 		msg := fmt.Sprintf(format, args...)
@@ -201,12 +216,7 @@ func runFixture(yamlPath string) outcome {
 		}
 	}
 
-	paths := make([]string, 0, len(exp.Values))
-	for p := range exp.Values {
-		paths = append(paths, p)
-	}
-	sort.Strings(paths)
-	for _, p := range paths {
+	for _, p := range sortedKeys(exp.Values) {
 		want := exp.Values[p]
 		got, ok := resolvePath(root, p)
 		switch {
@@ -220,7 +230,118 @@ func runFixture(yamlPath string) outcome {
 	if exp.Warnings != nil && len(*exp.Warnings) > 0 && len(warnings) == 0 {
 		check(false, "expected warnings to be non-empty")
 	}
+	if exp.WarningCount != nil && len(warnings) != *exp.WarningCount {
+		check(false, "warning_count: expected %d, got %d (%v)", *exp.WarningCount, len(warnings), warnings)
+	}
+	if len(exp.Effective) > 0 {
+		view := effectiveView(m)
+		for _, p := range sortedKeys(exp.Effective) {
+			want := exp.Effective[p]
+			got, ok := resolvePath(view, p)
+			switch {
+			case !ok:
+				check(false, "effective[%s]: path does not resolve", p)
+			case !sameValue(got, want):
+				check(false, "effective[%s]: expected %#v (%T), got %#v (%T)", p, want, want, got, got)
+			}
+		}
+	}
 	return o
+}
+
+func sortedKeys(m map[string]any) []string {
+	keys := make([]string, 0, len(m))
+	for k := range m {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	return keys
+}
+
+// effectiveView is what the `effective` key of a proposed pair is resolved
+// against: for each unit a consumer reads, the values that apply to it once
+// the root defaults are merged in and the fail-safe reading of the limiting
+// fields is applied. `values` cannot show these, because the parsed manifest
+// holds what each unit wrote.
+func effectiveView(m *manifest.Manifest) map[string]any {
+	units := m.EffectiveUnits()
+	out := make([]any, len(units))
+	for i := range units {
+		u := &units[i]
+		authority := m.EffectiveAuthority(u).Value()
+		delegation := m.EffectiveDelegation(u)
+		hitl := delegation.HumanInTheLoop.Value()
+		compliance := m.EffectiveCompliance(u)
+		window := m.EffectiveTemporal(u)
+
+		var indexing any
+		if x, ok := m.EffectiveIndexing(u).Get(); ok {
+			if mode, short := x.Mode.Get(); short {
+				indexing = mode
+			} else {
+				indexing = map[string]any{"allow": plain(x.Allow), "deny": plain(x.Deny)}
+			}
+		}
+		out[i] = map[string]any{
+			"id":          plain(u.ID),
+			"access":      u.EffectiveAccess(),
+			"sensitivity": plain(m.EffectiveSensitivity(u)),
+			"indexing":    indexing,
+			"language":    plain(m.EffectiveLanguage(u)),
+			"triggers":    texts(u.EffectiveTriggers()),
+			"authority": map[string]any{
+				"read":             authority.Permission("read"),
+				"summarize":        authority.Permission("summarize"),
+				"modify":           authority.Permission("modify"),
+				"share_externally": authority.Permission("share_externally"),
+				"execute":          authority.Permission("execute"),
+			},
+			"delegation": map[string]any{
+				"max_depth":                      plain(delegation.MaxDepth),
+				"require_capability_attenuation": plain(delegation.RequireCapabilityAttenuation),
+				"require_delegation_proof":       plain(delegation.RequireDelegationProof),
+				"audit_chain":                    plain(delegation.AuditChain),
+				"human_in_the_loop": map[string]any{
+					"required":           plain(hitl.Required),
+					"approval_mechanism": plain(hitl.ApprovalMechanism),
+					"docs_url":           plain(hitl.DocsURL),
+				},
+			},
+			"compliance": map[string]any{
+				"sensitivity": plain(compliance.Sensitivity),
+				"regulations": plain(compliance.Regulations),
+			},
+			"temporal": map[string]any{
+				"valid_from":    plain(window.ValidFrom),
+				"valid_until":   plain(window.ValidUntil),
+				"superseded_by": plain(window.SupersededBy),
+			},
+		}
+	}
+	return map[string]any{"units": out}
+}
+
+// plain returns the value of a set field in the types sameValue compares,
+// and nil for a field that is not set.
+func plain[T any](o manifest.Opt[T]) any {
+	v, ok := o.Get()
+	if !ok {
+		return nil
+	}
+	switch value := any(v).(type) {
+	case []string:
+		return texts(value)
+	default:
+		return value
+	}
+}
+
+func texts(values []string) []any {
+	out := make([]any, len(values))
+	for i, v := range values {
+		out[i] = v
+	}
+	return out
 }
 
 func listLen(v any) int {

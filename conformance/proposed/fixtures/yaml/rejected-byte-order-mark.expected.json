@@ -1,0 +1,7 @@
+{
+  "_note": "Finding P1. SPEC.md:135: 'The file MUST be UTF-8 encoded without a BOM.' The spec's own text; the text gives no consequence, and YAML itself allows the mark. Pinned as a parse error, as SPEC.md:4600 already does for the signature envelope.",
+  "parse_error": true,
+  "errors": [
+    "the file starts with a byte order mark"
+  ]
+}

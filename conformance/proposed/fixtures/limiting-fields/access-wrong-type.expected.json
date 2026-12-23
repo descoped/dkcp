@@ -1,0 +1,18 @@
+{
+  "_note": "Finding P1 (the correction recorded in docs/spec-findings.md section 13), rule R3. A proposal against SPEC.md:150 ('a non-boolean value in a boolean field is undeclared', which the spec applies to every type by example) and SPEC.md:2769. `access` limits who may fetch the unit. Read as undeclared, `access: [restricted]` is `public`: the slip of the author's hand opens the unit. A limiting field that is written and cannot be read is read as its most restrictive value, `restricted`. Only a field that is not written takes the default, as unit `bravo` shows.",
+  "valid": true,
+  "errors": [],
+  "warnings": [
+    "non-empty"
+  ],
+  "unit_count": 2,
+  "relationship_count": 0,
+  "values": {
+    "units.0.access": "restricted",
+    "units.1.access": null
+  },
+  "effective": {
+    "units.0.access": "restricted",
+    "units.1.access": "public"
+  }
+}

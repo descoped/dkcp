@@ -1,0 +1,7 @@
+{
+  "_note": "Finding P1, and finding N11 of docs/findings-inbox/core-read.md. A proposal. YAML 1.1 reads U+0085 (next line) as a line break; YAML 1.2 does not (YAML 1.2.2 section 5.4: only LF and CR break a line), and SPEC.md:135 requires YAML 1.2. Here the character sits in a comment, followed by `access: restricted`. A 1.2 loader reads the rest of the line as comment, so the unit has no `access` and is public. A 1.1 loader ends the comment at the character and reads `access: restricted` as a field of the unit. The same bytes are a public unit and a restricted unit, so a file that contains the character anywhere, also in a comment, is refused.",
+  "parse_error": true,
+  "errors": [
+    "the file contains U+0085 (next line), a line break in YAML 1.1 only"
+  ]
+}

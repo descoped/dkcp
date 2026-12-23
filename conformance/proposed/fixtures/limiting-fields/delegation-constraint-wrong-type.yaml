@@ -1,0 +1,22 @@
+# Limiting fields (finding P1, rule R3). The unit writes two delegation constraints with values of the wrong type.
+kcp_version: "0.34"
+project: limiting-delegation-constraint-wrong-type
+version: "1.0.0"
+delegation:
+  max_depth: 3
+  require_capability_attenuation: false
+
+units:
+  - id: alpha
+    path: docs/alpha.md
+    intent: "What is the overview?"
+    scope: global
+    audience: [agent]
+    delegation:
+      max_depth: unlimited
+      require_capability_attenuation: yes
+  - id: bravo
+    path: docs/bravo.md
+    intent: "What is the overview?"
+    scope: global
+    audience: [agent]

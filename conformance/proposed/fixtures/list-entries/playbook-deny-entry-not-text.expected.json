@@ -1,0 +1,9 @@
+{
+  "_note": "Finding P1, and finding N13 of docs/findings-inbox/core-read.md. SPEC.md:2143: 'A validator MUST error on a malformed playbook `deny`.' The spec's own text; what it leaves open is what malformed means. A deny list with an entry that is not a string is malformed: dropped silently, the list denies `git` only, and the deny the author wrote for `shell` is gone.",
+  "valid": false,
+  "errors": [
+    "units[1].action_scope.deny.tools[1] is not a string"
+  ],
+  "unit_count": 2,
+  "relationship_count": 0
+}

@@ -1,0 +1,20 @@
+{
+  "_note": "Finding V10. A proposal. SPEC.md:565-567: a unit block may 'tighten constraints beyond the root defaults' and 'MUST NOT relax root constraints'. The spec does not say whether the unit block replaces the root block or merges with it. If it replaced it, a unit that tightens `max_depth` would switch off the root's `require_capability_attenuation` and `audit_chain`, which relaxes them. So the unit block is merged with the root block field by field: a field the unit does not write keeps the root value.",
+  "valid": true,
+  "errors": [],
+  "warning_count": 0,
+  "unit_count": 2,
+  "relationship_count": 0,
+  "values": {
+    "units.0.delegation.max_depth": 1,
+    "units.0.delegation.audit_chain": null
+  },
+  "effective": {
+    "units.0.delegation.max_depth": 1,
+    "units.0.delegation.require_capability_attenuation": true,
+    "units.0.delegation.audit_chain": true,
+    "units.1.delegation.max_depth": 3,
+    "units.1.delegation.audit_chain": true
+  },
+  "_open": true
+}

@@ -1,0 +1,24 @@
+# Grant ceiling (finding V3). The root block names a mandatory source that the block of a task type leaves out.
+kcp_version: "0.34"
+project: grant-ceiling-task-type
+version: "1.0.0"
+authority_level_scale: [observe, explain, suggest, prepare, commit]
+grant_ceiling:
+  mandatory_sources: [org-policy]
+  sources:
+    - id: org-policy
+      authority_level: suggest
+task_types:
+  - id: refactor
+    intent: "Change code without changing behaviour"
+    grant_ceiling:
+      sources:
+        - id: team-policy
+          authority_level: prepare
+
+units:
+  - id: alpha
+    path: docs/alpha.md
+    intent: "What is the overview?"
+    scope: global
+    audience: [agent]

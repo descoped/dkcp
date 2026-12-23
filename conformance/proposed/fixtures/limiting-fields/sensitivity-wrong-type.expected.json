@@ -1,0 +1,18 @@
+{
+  "_note": "Finding P1 (the correction recorded in docs/spec-findings.md section 13), rule R3. A proposal against SPEC.md:150 and SPEC.md:2816. Read as undeclared, the unit's `sensitivity: [restricted]` falls back to the root's `public`. It is read as `restricted`, and the root value applies only to a unit that writes none (`bravo`).",
+  "valid": true,
+  "errors": [],
+  "warnings": [
+    "non-empty"
+  ],
+  "unit_count": 2,
+  "relationship_count": 0,
+  "values": {
+    "units.0.sensitivity": "restricted",
+    "units.1.sensitivity": null
+  },
+  "effective": {
+    "units.0.sensitivity": "restricted",
+    "units.1.sensitivity": "public"
+  }
+}

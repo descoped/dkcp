@@ -1,0 +1,13 @@
+# List entries (finding P1). The entry of `manifests` is a string.
+kcp_version: "0.34"
+project: list-entries-manifest-ref
+version: "1.0.0"
+manifests:
+  - https://example.com/knowledge.yaml
+
+units:
+  - id: alpha
+    path: docs/alpha.md
+    intent: "What is the overview?"
+    scope: global
+    audience: [agent]

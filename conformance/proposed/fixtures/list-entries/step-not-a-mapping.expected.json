@@ -1,0 +1,9 @@
+{
+  "_note": "Finding P1, and finding N13 of docs/findings-inbox/core-read.md. A proposal. SPEC.md:1984: 'Either `uses` or `action` MUST be present' on a step. A string is a step with neither. Dropped silently, the playbook runs without a step its author wrote.",
+  "valid": false,
+  "errors": [
+    "units[1].steps[0] is not a mapping"
+  ],
+  "unit_count": 2,
+  "relationship_count": 0
+}

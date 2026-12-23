@@ -1,0 +1,25 @@
+{
+  "_note": "Finding P1 (the correction recorded in docs/spec-findings.md section 13), rule R3. A proposal. SPEC.md:1144 has a unit block replace the root block; SPEC.md:150 would make a block of the wrong type undeclared, so `authority: denied` would inherit the root's `execute: initiative`, the opposite of what the author wrote. A block that is written and is not a mapping is read as every action `denied`. Unit `bravo` writes no block and takes the root's; the actions the root leaves out take the safe defaults of SPEC.md:3193-3202.",
+  "valid": true,
+  "errors": [],
+  "warnings": [
+    "non-empty"
+  ],
+  "unit_count": 2,
+  "relationship_count": 0,
+  "values": {
+    "units.0.authority.read": "denied",
+    "units.0.authority.execute": "denied",
+    "units.1.authority": null
+  },
+  "effective": {
+    "units.0.authority.read": "denied",
+    "units.0.authority.summarize": "denied",
+    "units.0.authority.modify": "denied",
+    "units.0.authority.share_externally": "denied",
+    "units.0.authority.execute": "denied",
+    "units.1.authority.read": "initiative",
+    "units.1.authority.execute": "initiative",
+    "units.1.authority.modify": "denied"
+  }
+}

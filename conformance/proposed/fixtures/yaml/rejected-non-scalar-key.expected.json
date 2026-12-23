@@ -1,0 +1,7 @@
+{
+  "_note": "Finding P1. A proposal: YAML 1.2 allows a sequence or a mapping as a key, and the spec does not say what a manifest with one means. Every key of the specification is a string, the JSON schema cannot describe any other key, and loaders that build native maps either fail or turn the key into a string in their own way. It is refused wherever it appears, including outside the known fields.",
+  "parse_error": true,
+  "errors": [
+    "a mapping key is not a scalar"
+  ]
+}

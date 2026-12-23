@@ -1,0 +1,17 @@
+# Limiting fields (finding P1, rule R3). `access` holds a value outside the vocabulary.
+kcp_version: "0.34"
+project: limiting-access-unknown-value
+version: "1.0.0"
+
+units:
+  - id: alpha
+    path: docs/alpha.md
+    intent: "What is the overview?"
+    scope: global
+    audience: [agent]
+    access: secret
+  - id: bravo
+    path: docs/bravo.md
+    intent: "What is the overview?"
+    scope: global
+    audience: [agent]

@@ -1,0 +1,29 @@
+# List entries (finding P1). An entry of a playbook's `action_scope.deny.tools` is a mapping.
+kcp_version: "0.34"
+project: list-entries-playbook-deny
+version: "1.0.0"
+
+units:
+  - id: build
+    path: docs/build.md
+    intent: "What is the overview?"
+    scope: global
+    audience: [agent]
+    kind: skill
+    action_scope:
+      tools: [shell, git]
+  - id: alpha
+    path: docs/alpha.md
+    intent: "What is the overview?"
+    scope: global
+    audience: [agent]
+    kind: playbook
+    steps:
+      - id: one
+        uses: build
+    action_scope:
+      tools: [shell]
+      deny:
+        tools:
+          - git
+          - {name: shell}

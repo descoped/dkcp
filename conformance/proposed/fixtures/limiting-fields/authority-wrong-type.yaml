@@ -1,0 +1,20 @@
+# Limiting fields (finding P1, rule R3). The root grants `execute`; the unit writes `authority` as a string.
+kcp_version: "0.34"
+project: limiting-authority-wrong-type
+version: "1.0.0"
+authority:
+  read: initiative
+  execute: initiative
+
+units:
+  - id: alpha
+    path: docs/alpha.md
+    intent: "What is the overview?"
+    scope: global
+    audience: [agent]
+    authority: denied
+  - id: bravo
+    path: docs/bravo.md
+    intent: "What is the overview?"
+    scope: global
+    audience: [agent]

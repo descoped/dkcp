@@ -1,0 +1,14 @@
+{
+  "_note": "Finding P1. A proposal: the spec does not say what a null means. YAML null in any of its three spellings is 'no value', so the field reads as not written: it takes its default, and it is not a value of the wrong type. No warning is due; an author who writes `deprecated:` and fills it in later has made no mistake.",
+  "valid": true,
+  "errors": [],
+  "warning_count": 0,
+  "unit_count": 1,
+  "relationship_count": 0,
+  "values": {
+    "language": null,
+    "units.0.kind": null,
+    "units.0.deprecated": null,
+    "units.0.triggers": null
+  }
+}

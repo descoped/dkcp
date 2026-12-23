@@ -1,0 +1,9 @@
+{
+  "_note": "Finding P1, and finding N13 of docs/findings-inbox/core-read.md. A proposal. SPEC.md:150 gives the recovery for a value of the wrong type (undeclared) and the spec does not say what an entry of a list is when it has the wrong type. Dropping it silently leaves a manifest that is valid with one unit. An empty mapping in the same place is a unit with no `id`, which SPEC.md:3697 makes an error; an entry that is not a mapping declares no more than an empty one, so it is at least that error. The entry is not a unit of the parsed manifest.",
+  "valid": false,
+  "errors": [
+    "units[0] is not a mapping"
+  ],
+  "unit_count": 1,
+  "relationship_count": 0
+}

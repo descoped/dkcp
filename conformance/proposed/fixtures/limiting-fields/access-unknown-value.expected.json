@@ -1,0 +1,17 @@
+{
+  "_note": "Finding P1 (the correction recorded in docs/spec-findings.md section 13), rule R3. A proposal against SPEC.md:2769 ('Unknown `access` values MUST be silently ignored by parsers'). Ignored, `access: secret` is `public`. An author who writes a word that is not in the vocabulary meant to restrict the unit, so the value is read as `restricted` and a validator warns.",
+  "valid": true,
+  "errors": [],
+  "warnings": [
+    "non-empty"
+  ],
+  "unit_count": 2,
+  "relationship_count": 0,
+  "values": {
+    "units.0.access": "restricted"
+  },
+  "effective": {
+    "units.0.access": "restricted",
+    "units.1.access": "public"
+  }
+}

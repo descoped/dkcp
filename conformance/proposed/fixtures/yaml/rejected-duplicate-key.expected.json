@@ -1,0 +1,7 @@
+{
+  "_note": "Finding P1. SPEC.md:135: 'KCP manifests MUST be valid YAML 1.2.' YAML 1.2.2 section 3.2.1.1 requires the keys of a mapping to be unique, so this is the spec's own text. Loaders differ on what they do instead of refusing: last wins (PyYAML, SnakeYAML by default), first wins, or an error. A manifest must not read as `scope: global` in one implementation and `scope: project` in another, so it is a parse error.",
+  "parse_error": true,
+  "errors": [
+    "a mapping has the key 'scope' twice"
+  ]
+}
