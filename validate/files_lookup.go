@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"os"
 	"path"
 	"path/filepath"
 	"strings"
@@ -53,9 +54,11 @@ type entry struct {
 	// found.
 	info fs.FileInfo
 	// link is true when the component, or one before it, is a symbolic
-	// link; linkAt is the first such component.
+	// link; linkAt is the first such component. isLink is true when the
+	// component itself is one.
 	link   bool
 	linkAt string
+	isLink bool
 	// real is the name on disk, for a case mismatch.
 	real string
 	// dangling is true for a missing entry that is a symbolic link to
@@ -80,9 +83,10 @@ type entry struct {
 	vcsChecked bool
 }
 
-// lookup returns what is at the cleaned path p. Each component is examined
-// once in a run: the walk goes down from the root, uses what is cached and
-// stops at the first component that is not found.
+// lookup returns what is at the path p, which has no dot segments and no
+// empty ones. Each component is examined once in a run: the walk goes down
+// from the root, uses what is cached and stops at the first component that
+// is not found.
 func (f *fileChecker) lookup(p string) *entry {
 	if e, ok := f.entries[p]; ok {
 		return e
@@ -166,6 +170,7 @@ func (f *fileChecker) examine(parent *entry, p string) *entry {
 	}
 
 	if info.Mode()&fs.ModeSymlink != 0 {
+		e.isLink = true
 		if !e.link {
 			e.link, e.linkAt = true, p
 		}
@@ -192,6 +197,10 @@ func (f *fileChecker) examine(parent *entry, p string) *entry {
 // read, and takes the size from what was opened. The open does not wait, so
 // an entry that became a named pipe after it was examined cannot hang the
 // run.
+//
+// The open is a second read of the path, after the lookup. What it opened
+// must be the file the lookup examined; a path that leads somewhere else
+// now is reported as changed, and nothing is taken from it.
 func (f *fileChecker) open(e *entry, p string) {
 	if e.opened {
 		return
@@ -208,7 +217,7 @@ func (f *fileChecker) open(e *entry, p string) {
 		e.cause = cause(err)
 		return
 	}
-	if info.IsDir() != e.info.IsDir() || info.Mode().IsRegular() != e.info.Mode().IsRegular() {
+	if !os.SameFile(info, e.info) || info.IsDir() != e.info.IsDir() || info.Mode().IsRegular() != e.info.Mode().IsRegular() {
 		e.changed = true
 		return
 	}
@@ -323,8 +332,14 @@ func (f *fileChecker) readDir(dir string) *listing {
 			return nil
 		}
 		// One more than there is room for, to tell a directory that fits
-		// from one that does not without reading all of a huge one.
-		batch, err := d.ReadDir(min(room-len(names)+1, 1024))
+		// from one that does not without reading all of a huge one. Written
+		// so that a limit of the largest int does not overflow: a count of
+		// zero or less makes ReadDir return every entry and never io.EOF.
+		want := 1024
+		if left := room - len(names); left < want {
+			want = left + 1
+		}
+		batch, err := d.ReadDir(want)
 		for _, entry := range batch {
 			names[entry.Name()] = struct{}{}
 		}
@@ -347,8 +362,9 @@ func (f *fileChecker) readDir(dir string) *listing {
 	return &listing{names: names}
 }
 
-// notPortable reports the first segment of a cleaned path that is not a
-// file name on every platform, with what is wrong with it. These are the
+// notPortable reports the first segment of a path that is not a file name
+// on every platform, with what is wrong with it. Empty segments and dot
+// segments are not names and are passed over. These are the
 // names Windows cannot hold or reads as something else; os.Root refuses
 // some of them there with an error that is neither "not found" nor the
 // same on every version. Judging the text keeps the answer the same on
@@ -364,7 +380,7 @@ func notPortable(p string) (segment string, reason ownText) {
 }
 
 func segmentProblem(segment string) ownText {
-	if segment == "." || segment == ".." {
+	if segment == "" || segment == "." || segment == ".." {
 		return ""
 	}
 	if strings.ContainsAny(segment, `<>:"|?*`) {

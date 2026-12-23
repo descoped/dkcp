@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
+	"slices"
 	"strings"
 	"testing"
 
@@ -18,13 +20,24 @@ const fileSystemVectors = "proposed/vectors/file-system/file-system.json"
 
 // The number of vectors the file holds. A test that reads fewer has lost
 // cases.
-const wantFileSystemVectors = 46
+const wantFileSystemVectors = 52
+
+// The number of vectors marked open: they pin today's answer on a point the
+// spec leaves open. None is, because every vector gives the same result on
+// every platform; the field is read so that the format is the one of the
+// content-hash vectors.
+const wantOpenFileSystemVectors = 0
 
 type fileSystemVector struct {
-	Name        string           `json:"name"`
-	Files       []fileSystemNode `json:"files"`
-	Manifest    string           `json:"manifest"`
-	Valid       bool             `json:"valid"`
+	Name     string           `json:"name"`
+	Files    []fileSystemNode `json:"files"`
+	Manifest string           `json:"manifest"`
+	Valid    bool             `json:"valid"`
+	// Open marks a vector that pins today's answer on a point the spec
+	// leaves open.
+	Open bool `json:"open"`
+	// SkipOn names the operating systems the vector is not run on.
+	SkipOn      []string `json:"skip_on"`
 	Diagnostics []struct {
 		Code     string `json:"code"`
 		Severity string `json:"severity"`
@@ -59,9 +72,15 @@ func TestConformanceProposedFileSystem(t *testing.T) {
 	if err := json.Unmarshal(data, &file); err != nil {
 		t.Fatal(err)
 	}
-	ran := 0
+	ran, open := 0, 0
 	for _, v := range file.Vectors {
+		if v.Open {
+			open++
+		}
 		t.Run(v.Name, func(t *testing.T) {
+			if slices.Contains(v.SkipOn, runtime.GOOS) {
+				t.Skipf("not run on %s", runtime.GOOS)
+			}
 			name := v.Manifest
 			if name == "" {
 				name = "knowledge.yaml"
@@ -95,6 +114,9 @@ func TestConformanceProposedFileSystem(t *testing.T) {
 	}
 	if ran != wantFileSystemVectors {
 		t.Fatalf("ran %d vectors, want %d", ran, wantFileSystemVectors)
+	}
+	if open != wantOpenFileSystemVectors {
+		t.Fatalf("%d vectors are marked open, want %d", open, wantOpenFileSystemVectors)
 	}
 }
 

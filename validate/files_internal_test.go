@@ -1,13 +1,20 @@
 package validate
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
+	"fmt"
+	"math"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
+	"time"
 	"unicode/utf8"
 
 	"github.com/descoped/dkcp/diag"
+	"github.com/descoped/dkcp/document"
 	"github.com/descoped/dkcp/integrity"
 	"github.com/descoped/dkcp/manifest"
 )
@@ -15,6 +22,12 @@ import (
 // newTestChecker creates files under a new root and returns a file checker
 // for it. The root is closed before the directory is removed.
 func newTestChecker(t *testing.T, files map[string]string, lim FileLimits) (*fileChecker, string) {
+	t.Helper()
+	return newTestCheckerFor(t, files, lim, "")
+}
+
+// newTestCheckerFor is newTestChecker for the manifest in src.
+func newTestCheckerFor(t *testing.T, files map[string]string, lim FileLimits, src string) (*fileChecker, string) {
 	t.Helper()
 	dir := filepath.Join(t.TempDir(), "root")
 	for name, content := range files {
@@ -31,7 +44,14 @@ func newTestChecker(t *testing.T, files map[string]string, lim FileLimits) (*fil
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { root.Close() })
-	c := &checker{m: &manifest.Manifest{}, opts: Options{Root: root, Files: lim}, diags: diag.NewCollector(100)}
+	m := &manifest.Manifest{}
+	if src != "" {
+		var parseDiags []diag.Diagnostic
+		if m, parseDiags = manifest.Parse([]byte(src), document.Limits{}); m == nil {
+			t.Fatal(parseDiags)
+		}
+	}
+	c := &checker{m: m, opts: Options{Root: root, Files: lim}, units: m.Units.Value(), diags: diag.NewCollector(100)}
 	f, problem := newFileChecker(c)
 	if problem != "" {
 		t.Fatal(problem)
@@ -216,5 +236,187 @@ func TestHashAlgorithmsAreIntegritys(t *testing.T) {
 	}
 	if len(hashAlgorithms) != 3 {
 		t.Errorf("%d algorithms, want the three of SPEC §4.21", len(hashAlgorithms))
+	}
+}
+
+// link creates a symbolic link, or skips the test.
+func link(t *testing.T, target, name string) {
+	t.Helper()
+	if err := os.Symlink(filepath.FromSlash(target), name); err != nil {
+		t.Skipf("cannot create a symbolic link here: %v", err)
+	}
+}
+
+// Rule: a ".." is removed from a path only where that gives the directory
+// the operating system reaches: after a directory that is not a symbolic
+// link. After a link, a file or a name that does not exist the path is
+// reported, with the path the ".." goes up from.
+func TestResolve(t *testing.T) {
+	f, dir := newTestChecker(t, map[string]string{"x.md": "root\n", "docs/x.md": "docs\n", "docs/sub/b.md": "b\n", "Case/a.md": "a\n"}, FileLimits{})
+	link(t, "docs/sub", filepath.Join(dir, "link"))
+	link(t, "gone", filepath.Join(dir, "nowhere"))
+	link(t, "..", filepath.Join(dir, "up"))
+	cases := []struct {
+		written, clean, from, what string
+		stopped                    entryState
+	}{
+		{written: "docs/../x.md", clean: "x.md"},
+		{written: "./docs//sub/.././../x.md", clean: "x.md"},
+		{written: "docs/sub/..", clean: "docs"},
+		{written: "docs/sub/../", clean: "docs"},
+		{written: "docs/..", clean: "."},
+		{written: "docs/sub/../../docs/sub/../x.md", clean: "docs/x.md"},
+		// Not looked up when no ".." follows: the lookup of the whole path
+		// reports what is there.
+		{written: "docs/../missing/x.md", clean: "missing/x.md"},
+		{written: "docs/../link/b.md", clean: "link/b.md"},
+		{written: "link/../x.md", from: "link", what: "which is a symbolic link"},
+		{written: "link/..", from: "link", what: "which is a symbolic link"},
+		{written: "docs/../link/../x.md", from: "link", what: "which is a symbolic link"},
+		{written: "nowhere/../x.md", from: "nowhere", what: "which is a symbolic link"},
+		{written: "missing/../x.md", from: "missing", what: "which does not exist"},
+		{written: "missing/more/../../x.md", from: "missing/more", what: "which does not exist"},
+		{written: "x.md/../x.md", from: "x.md", what: "which is not a directory"},
+		{written: "x.md/more/../x.md", from: "x.md/more", what: "which does not exist"},
+		{written: "up/../x.md", stopped: entryEscapes},
+		{written: "case/../x.md", stopped: entryCaseMismatch},
+	}
+	for _, c := range cases {
+		clean, stopped, from, what := f.resolve(c.written)
+		switch {
+		case c.stopped != 0:
+			if stopped == nil || stopped.state != c.stopped || what != "" {
+				t.Errorf("resolve(%q) = %q, %+v, %q; want a stop with state %d", c.written, clean, stopped, what, c.stopped)
+			}
+		case stopped != nil || clean != c.clean || string(from) != c.from || string(what) != c.what:
+			t.Errorf("resolve(%q) = %q, %+v, %q, %q; want %q, %q, %q", c.written, clean, stopped, from, what, c.clean, c.from, c.what)
+		}
+		// Where the path is cleaned, the root opens the same file for the
+		// path as written and for the cleaned path.
+		if c.what == "" && c.stopped == 0 {
+			a, errA := f.root.Stat(filepath.FromSlash(c.written))
+			b, errB := f.root.Stat(filepath.FromSlash(clean))
+			if (errA == nil) != (errB == nil) || errA == nil && !os.SameFile(a, b) {
+				t.Errorf("%q and %q are not the same file for the root: %v, %v", c.written, clean, errA, errB)
+			}
+		}
+	}
+}
+
+func digestOf(content string) string {
+	sum := sha256.Sum256([]byte(content))
+	return hex.EncodeToString(sum[:])
+}
+
+const swapManifest = "kcp_version: \"0.34\"\nproject: p\nunits:\n" +
+	"  - {id: a, path: \"%s\", intent: i, scope: global, audience: [agent], content_hash: {algorithm: sha256, value: \"%s\"}}\n"
+
+func codesOf(f *fileChecker) []string {
+	f.c.diags.Sort()
+	var codes []string
+	for _, d := range f.c.diags.Diagnostics() {
+		codes = append(codes, string(d.Code))
+	}
+	return codes
+}
+
+// Rule: the lookup and the hash are two reads of the path. When the path
+// leads to another file or directory at the second read, the declared hash
+// is not verified, also when the digest of what is there now matches. The
+// tree is changed at each of the two points between the reads.
+func TestPathReplacedBetweenLookupAndHash(t *testing.T) {
+	dirDigest := digestOf("a.md\x00" + digestOf("a\n") + "\n")
+	cases := []struct {
+		name, path, digest string
+		// swap replaces the unit with a link to a twin with the same bytes.
+		swap func(t *testing.T, dir string)
+	}{
+		{"a directory replaced by a link to its twin", "docs/", dirDigest, func(t *testing.T, dir string) {
+			if err := os.Rename(filepath.Join(dir, "docs"), filepath.Join(dir, "moved")); err != nil {
+				t.Fatal(err)
+			}
+			link(t, "twin", filepath.Join(dir, "docs"))
+		}},
+		{"a directory on the way replaced by a link", "docs/a.md", digestOf("a\n"), func(t *testing.T, dir string) {
+			if err := os.Rename(filepath.Join(dir, "docs"), filepath.Join(dir, "moved")); err != nil {
+				t.Fatal(err)
+			}
+			link(t, "twin", filepath.Join(dir, "docs"))
+		}},
+		{"a file replaced by a link to its twin", "docs/a.md", digestOf("a\n"), func(t *testing.T, dir string) {
+			if err := os.Remove(filepath.Join(dir, "docs", "a.md")); err != nil {
+				t.Fatal(err)
+			}
+			link(t, "../twin/a.md", filepath.Join(dir, "docs", "a.md"))
+		}},
+		{"a file replaced by a copy", "docs/a.md", digestOf("a\n"), func(t *testing.T, dir string) {
+			// Written beside it and moved into place, so that it is another
+			// file and not the old one with new bytes.
+			if err := os.Rename(filepath.Join(dir, "docs", "a.md"), filepath.Join(dir, "moved.md")); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(filepath.Join(dir, "docs", "a.md"), []byte("a\n"), 0o644); err != nil {
+				t.Fatal(err)
+			}
+		}},
+	}
+	files := map[string]string{"docs/a.md": "a\n", "twin/a.md": "a\n"}
+	for _, c := range cases {
+		src := fmt.Sprintf(swapManifest, c.path, c.digest)
+		clean := strings.TrimSuffix(c.path, "/")
+
+		t.Run(c.name+"/unchanged", func(t *testing.T) {
+			f, _ := newTestCheckerFor(t, files, FileLimits{}, src)
+			f.c.eachUnit(f.checkUnit)
+			if codes := codesOf(f); len(codes) != 0 {
+				t.Fatalf("the premise is wrong, the hash does not verify: %v", codes)
+			}
+		})
+		t.Run(c.name+"/after the lookup", func(t *testing.T) {
+			f, dir := newTestCheckerFor(t, files, FileLimits{}, src)
+			f.lookup(clean)
+			c.swap(t, dir)
+			f.c.eachUnit(f.checkUnit)
+			want := []string{string(diag.PathUnreadable), string(diag.ContentHashNotVerified)}
+			if codes := codesOf(f); !slices.Equal(codes, want) {
+				t.Fatalf("diagnostics %v, want %v", codes, want)
+			}
+		})
+		t.Run(c.name+"/after the open", func(t *testing.T) {
+			f, dir := newTestCheckerFor(t, files, FileLimits{}, src)
+			f.open(f.lookup(clean), clean)
+			c.swap(t, dir)
+			f.c.eachUnit(f.checkUnit)
+			want := []string{string(diag.ContentHashNotVerified)}
+			if codes := codesOf(f); !slices.Equal(codes, want) {
+				t.Fatalf("diagnostics %v, want %v", codes, want)
+			}
+			if f.hashed == 0 {
+				t.Error("nothing was hashed: the case did not reach the comparison of the two reads")
+			}
+		})
+	}
+}
+
+// Rule: limits of the largest value do not overflow, and such a run checks
+// everything.
+func TestLargestFileLimits(t *testing.T) {
+	src := fmt.Sprintf(swapManifest, "docs/a.md", digestOf("a\n"))
+	lim := FileLimits{MaxEntries: math.MaxInt, MaxDirEntries: math.MaxInt, MaxHashBytes: math.MaxInt64,
+		Hasher: integrity.Hasher{MaxFileSize: math.MaxInt64, MaxTotalSize: math.MaxInt64, MaxEntries: math.MaxInt, MaxDepth: math.MaxInt}}
+	f, _ := newTestCheckerFor(t, map[string]string{"docs/a.md": "a\n", "docs/empty/keep": ""}, lim, src)
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		f.c.eachUnit(f.checkUnit)
+		f.reportSkipped()
+	}()
+	select {
+	case <-done:
+	case <-time.After(30 * time.Second):
+		t.Fatal("the run did not end")
+	}
+	if codes := codesOf(f); len(codes) != 0 {
+		t.Fatalf("diagnostics %v, want none", codes)
 	}
 }

@@ -64,6 +64,14 @@ var (
 	docsOK = dirSHA(files("a.md", "a\n", "sub/b.md", "b\n"))
 )
 
+// upTree has a file x.md at the root and another in docs, and a link to a
+// directory two levels down: "link/.." is the root as text and docs for the
+// file system.
+var upTree = tree{
+	files:    files("x.md", "root\n", "docs/x.md", "docs\n", "docs/sub/b.md", "b\n"),
+	symlinks: files("link", "docs/sub", "beside", "docs", "nowhere", "gone"),
+}
+
 var fileRules = []fileRule{
 	{diag.PathNotFound, isWarning, []fileCase{
 		fhit("nothing there", aFile, doc("", at("a", "b.md"))),
@@ -74,7 +82,8 @@ var fileRules = []fileRule{
 		fmiss("file", aFile, doc("", at("a", "a.md"))),
 		fmiss("file under a directory", docs, doc("", at("a", "docs/sub/b.md"))),
 		fmiss("directory", docs, doc("", at("a", "docs/"))),
-		fmiss("dot segments are removed as text", aFile, doc("", at("a", "missing/../a.md"), at("b", "./a.md"))),
+		fmiss("up from a directory and back", upTree, doc("", at("a", "docs/../x.md"), at("b", "./x.md"), at("c", "docs/sub/../../x.md"))),
+		fmiss("up from a name that does not exist has its own code", aFile, doc("", at("a", "missing/../a.md"))),
 		fmiss("no path", aFile, head+"units:\n  - {id: a, intent: i, scope: global, audience: [agent]}\n"),
 	}},
 	{diag.PathIsDirectory, isWarning, []fileCase{
@@ -101,11 +110,13 @@ var fileRules = []fileRule{
 			doc("", at("a", "link.md", hash(sha("a\n"))))),
 		fmiss("file", aFile, doc("", at("a", "a.md"))),
 		fmiss("link that leaves the root has its own code", tree{symlinks: files("out.md", "../outside.md")}, doc("", at("a", "out.md"))),
+		fmiss("a link the path goes up from has its own code", upTree, doc("", at("a", "link/../x.md"))),
 		fmiss("link inside a directory unit is not on the path", tree{files: files("docs/a.md", "a\n"), symlinks: files("docs/l.md", "a.md")}, doc("", at("a", "docs/"))),
 	}},
 	{diag.PathSymlinkEscapesRoot, isError, []fileCase{
 		fhit("relative link out", tree{symlinks: files("out.md", "../outside.md")}, doc("", at("a", "out.md"))),
 		fhit("directory link out, on the way", tree{symlinks: files("up", "..")}, doc("", at("a", "up/outside.md"))),
+		fhit("directory link out that the path goes up from", tree{files: files("a.md", "a\n"), symlinks: files("up", "..")}, doc("", at("a", "up/../a.md"))),
 		fhit("absolute link", tree{symlinks: files("abs.md", "/etc/hosts")}, doc("", at("a", "abs.md"))),
 		fmiss("link that stays inside", tree{files: files("a.md", "a\n"), symlinks: files("link.md", "a.md")}, doc("", at("a", "link.md"))),
 		fmiss("link out and back in", tree{files: files("docs/a.md", "a\n"), symlinks: files("docs/l.md", "../docs/a.md")}, doc("", at("a", "docs/l.md"))),
@@ -137,6 +148,23 @@ var fileRules = []fileRule{
 		fmiss("the name as stored", tree{files: files("cafe\u0301.md", "c\n")}, doc("", at("a", "cafe\u0301.md"))),
 		fmiss("case has its own code", tree{files: files("README.md", "r\n")}, doc("", at("a", "readme.md"))),
 	}},
+	{diag.PathAmbiguous, isWarning, []fileCase{
+		fhit("up from a link to a directory", upTree, doc("", at("a", "link/../x.md"))),
+		fhit("up from a link, as a directory unit", upTree, doc("", at("a", "link/.."))),
+		fhit("up from a link whose target is beside it", upTree, doc("", at("a", "beside/../x.md"))),
+		fhit("up from a link to nothing", upTree, doc("", at("a", "nowhere/../x.md"))),
+		fhit("up from a name that does not exist", upTree, doc("", at("a", "missing/../x.md"))),
+		fhit("up from below a name that does not exist", upTree, doc("", at("a", "missing/more/../../x.md"))),
+		fhit("up from a file", upTree, doc("", at("a", "x.md/../x.md"))),
+		fhit("the second of two", upTree, doc("", at("a", "docs/../link/../x.md"))),
+		fmiss("up from a directory", upTree, doc("", at("a", "docs/../x.md"))),
+		fmiss("up twice from directories", upTree, doc("", at("a", "docs/sub/../../x.md"), at("b", "docs/sub/.."), at("c", "docs/sub/../"))),
+		fmiss("up from a directory below a link", upTree, doc("", at("a", "beside/sub/../x.md"))),
+		fmiss("through a link without going up", upTree, doc("", at("a", "link/b.md"))),
+		fmiss("a link that leaves the root has its own code", tree{files: files("a.md", "a\n"), symlinks: files("up", "..")}, doc("", at("a", "up/../a.md"))),
+		fmiss("a name in another letter case has its own code", tree{files: files("Docs/a.md", "a\n", "a.md", "a\n")}, doc("", at("a", "docs/../a.md"))),
+		fmiss("no dot segment", upTree, doc("", at("a", "x.md"), at("b", "./docs//x.md"))),
+	}},
 	{diag.PathNotPortable, isWarning, []fileCase{
 		fhit("question mark", aFile, doc("", at("a", "what?.md"))),
 		fhit("colon after the first segment", aFile, doc("", at("a", "docs/a:b.md"))),
@@ -146,13 +174,15 @@ var fileRules = []fileRule{
 		fhit("trailing dot", aFile, doc("", at("a", "docs./a.md"))),
 		fhit("trailing space", aFile, doc("", at("a", "a.md "))),
 		fhit("the file exists here", tree{files: files("docs/what.md", "w\n", "docs/nul.md", "n\n")}, doc("", at("a", "docs/nul.md"))),
+		fhit("a segment that .. takes back", aFile, doc("", at("a", "aux/../a.md"))),
 		fmiss("plain", aFile, doc("", at("a", "a.md"))),
 		fmiss("device name inside a longer name", aFile, doc("", at("a", "console.md"), at("b", "com10.md"), at("c", "nulls/aux-1.md"))),
 		fmiss("dot file and inner dots and spaces", aFile, doc("", at("a", ".config/a b.c.md"))),
 	}},
 	{diag.DuplicateUnitPath, isWarning, []fileCase{
 		fhit("same text", aFile, doc("", at("a", "a.md"), at("b", "a.md"))),
-		fhit("same after cleaning", aFile, doc("", at("a", "a.md"), at("b", "./x/../a.md"))),
+		fhit("same after cleaning", upTree, doc("", at("a", "x.md"), at("b", "./docs/..//x.md"))),
+		fhit("same after cleaning, in a directory", upTree, doc("", at("a", "docs/x.md"), at("b", "docs/sub/../x.md"))),
 		fhit("directory with and without the slash", docs, doc("", at("a", "docs/"), at("b", "docs"))),
 		fhit("a file that does not exist", aFile, doc("", at("a", "b.md"), at("b", "b.md"))),
 		fhit("hard link", tree{files: files("a.md", "a\n"), hardlinks: files("b.md", "a.md")}, doc("", at("a", "a.md"), at("b", "b.md"))),
@@ -160,6 +190,9 @@ var fileRules = []fileRule{
 		fmiss("two files", tree{files: files("a.md", "a\n", "b.md", "a\n")}, doc("", at("a", "a.md"), at("b", "b.md"))),
 		fmiss("a directory and a file in it", docs, doc("", at("a", "docs/"), at("b", "docs/a.md"))),
 		fmiss("one unit", aFile, doc("", at("a", "a.md"))),
+		// As text link/../x.md is x.md; the file system opens docs/x.md.
+		// Neither is claimed.
+		fmiss("a path that goes up from a link is not compared", upTree, doc("", at("a", "x.md"), at("b", "docs/x.md"), at("c", "link/../x.md"))),
 	}},
 	{diag.ContentHashMismatch, isError, []fileCase{
 		fhit("file", aFile, doc("", at("a", "a.md", hash(sha("b\n"))))),
@@ -192,6 +225,10 @@ var fileRules = []fileRule{
 		fhit("name in another letter case", tree{files: files("README.md", "r\n")}, doc("", at("a", "readme.md", hash(sha("r\n"))))),
 		fhit("path that is not portable", aFile, doc("", at("a", "what?.md", hash(sha("a\n"))))),
 		fhit("link that leaves the root", tree{symlinks: files("out.md", "../outside.md")}, doc("", at("a", "out.md", hash(sha("a\n"))))),
+		// The digest of each of the two files the path can name.
+		fhit("path that goes up from a link, hash of the file beside the target", upTree, doc("", at("a", "link/../x.md", hash(sha("docs\n"))))),
+		fhit("path that goes up from a link, hash of the file beside the link", upTree, doc("", at("a", "link/../x.md", hash(sha("root\n"))))),
+		fhit("path that goes up from a name that does not exist", upTree, doc("", at("a", "missing/../x.md", hash(sha("root\n"))))),
 		fhit("file over the limit for one unit", aFile, doc("", at("a", "a.md", hash(sha("a\n"))))).with(func(o *validate.Options) {
 			o.Files.Hasher = integrity.Hasher{MaxFileSize: 1}
 		}),
@@ -269,13 +306,16 @@ var fileRules = []fileRule{
 	{diag.RootUnusable, isError, []fileCase{
 		fhit("manifest path leaves the root", aFile, doc("", at("a", "a.md"))).with(func(o *validate.Options) { o.ManifestPath = "../knowledge.yaml" }),
 		fhit("manifest path is absolute", aFile, doc("", at("a", "a.md"))).with(func(o *validate.Options) { o.ManifestPath = "/knowledge.yaml" }),
-		fhit("manifest path is a directory", aFile, doc("", at("a", "a.md"))).with(func(o *validate.Options) { o.ManifestPath = "docs/.." }),
+		fhit("manifest path is a directory", aFile, doc("", at("a", "a.md"))).with(func(o *validate.Options) { o.ManifestPath = "docs/" }),
+		fhit("manifest path has a .. segment", docs, doc("", at("a", "a.md"))).with(func(o *validate.Options) { o.ManifestPath = "docs/../knowledge.yaml" }),
+		fhit("the manifest is a link that leaves the root", tree{files: files("a.md", "a\n"), symlinks: files("kcp.yaml", "../outside.yaml")}, doc("", at("a", "a.md"))).with(func(o *validate.Options) { o.ManifestPath = "kcp.yaml" }),
 		fhit("manifest path is not portable", aFile, doc("", at("a", "a.md"))).with(func(o *validate.Options) { o.ManifestPath = "nul.yaml" }),
 		fhit("the manifest's directory does not exist", aFile, doc("", at("a", "a.md"))).with(func(o *validate.Options) { o.ManifestPath = "docs/knowledge.yaml" }),
 		fhit("the manifest's directory is a file", aFile, doc("", at("a", "a.md"))).with(func(o *validate.Options) { o.ManifestPath = "a.md/knowledge.yaml" }),
 		fhit("closed root", aFile, doc("", at("a", "a.md"))).with(func(o *validate.Options) { o.Root.Close() }),
 		fmiss("defaults", aFile, doc("", at("a", "a.md"))),
 		fmiss("manifest under another name", aFile, doc("", at("a", "a.md"))).with(func(o *validate.Options) { o.ManifestPath = "./kcp.yaml" }),
+		fmiss("the manifest is a link inside the root", tree{files: files("a.md", "a\n"), symlinks: files("kcp.yaml", "knowledge.yaml")}, doc("", at("a", "a.md"))).with(func(o *validate.Options) { o.ManifestPath = "kcp.yaml" }),
 		fmiss("manifest in a directory", docs, doc("", at("a", "a.md"))).with(func(o *validate.Options) { o.ManifestPath = "docs/knowledge.yaml" }),
 	}},
 	{diag.FileChecksSkipped, isInfo, []fileCase{

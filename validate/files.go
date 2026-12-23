@@ -162,11 +162,19 @@ func newFileChecker(c *checker) (*fileChecker, ownText) {
 	if _, problem := manifest.CheckPath(name); problem != "" {
 		return nil, ownText("the manifest path must be a relative path inside the root: " + problem)
 	}
+	// A ".." is not removed as text: after a symbolic link the file system
+	// reads it another way (finding L1). The caller knows where the manifest
+	// is and can say so without one.
+	for segment := range strings.SplitSeq(name, "/") {
+		if segment == ".." {
+			return nil, `the manifest path has a ".." segment`
+		}
+	}
 	dir, base := path.Split(path.Clean(name))
-	if base == "." || base == ".." {
+	if base == "." || strings.HasSuffix(name, "/") {
 		return nil, "the manifest path names a directory"
 	}
-	if _, reason := notPortable(path.Clean(name)); reason != "" {
+	if _, reason := notPortable(name); reason != "" {
 		return nil, "the manifest path has " + reason
 	}
 	root := c.opts.Root
@@ -186,6 +194,15 @@ func newFileChecker(c *checker) (*fileChecker, ownText) {
 			root.Close()
 		}
 		return nil, ownText("the root directory cannot be read: " + cause(err))
+	}
+	// The manifest need not exist. One that is there and cannot be looked
+	// up (a link that leaves the root) would end every hash with an error
+	// of its own, because "is this file the manifest" could not be decided.
+	if _, err := root.Stat(base); err != nil && !notExist(err) {
+		if root != c.opts.Root {
+			root.Close()
+		}
+		return nil, ownText("the manifest cannot be looked up in the root: " + cause(err))
 	}
 	ctx := c.opts.Context
 	if ctx == nil {
@@ -226,31 +243,64 @@ func (f *fileChecker) checkUnit(i int, u *manifest.Unit, where loc) {
 		f.notVerified(u, where, "the path is refused")
 		return
 	}
-	// Dot segments are removed as text, as for a relative reference
-	// (RFC 3986 §5.2.4, finding P6): "a/../b" is "b" whatever "a" is.
-	clean := path.Clean(written)
-	first, repeated := f.firstUnit[clean]
-	if repeated {
-		// The specification does not say that two units may not share a
-		// file. They can then disagree about it: one access level and one
-		// sensitivity for one file is what a consumer needs (finding F7).
-		c.warnf(diag.DuplicateUnitPath, here, pathLoc,
-			"the path %q is already named by units[%d]", written, first)
-	} else {
-		f.firstUnit[clean] = i
-	}
-	if segment, reason := notPortable(clean); reason != "" {
+	// Windows cannot hold some names, and what os.Root says about them
+	// there differs. They are judged as text, also the ones a ".." takes
+	// back, and never looked up.
+	segment, unportable := notPortable(written)
+	if unportable != "" {
 		c.warnf(diag.PathNotPortable, here, pathLoc,
-			"the path segment %q has %s; whether the file exists was not checked", segment, reason)
-		f.notVerified(u, where, "the path is not a file name on every platform")
-		return
-	}
-	if f.done() {
-		f.skipUnit(u)
-		return
+			"the path segment %q has %s; whether the file exists was not checked", segment, unportable)
 	}
 
-	e := f.lookup(clean)
+	// The file a path names is the one the operating system opens for it,
+	// and package integrity hands the path to the root as written (finding
+	// L1). The rules below work on the cleaned path, so that two spellings
+	// of one path are one entry. Cleaning is text, and it is used only
+	// where it gives the same file: see resolve.
+	clean := path.Clean(written)
+	var e *entry
+	if hasParentSegment(written) {
+		if unportable != "" {
+			f.notVerified(u, where, "the path is not a file name on every platform")
+			return
+		}
+		if f.done() {
+			f.skipUnit(u)
+			return
+		}
+		var from, what ownText
+		clean, e, from, what = f.resolve(written)
+		if what != "" {
+			c.warnf(diag.PathAmbiguous, here, pathLoc,
+				`the path goes up ("..") from %q, %s: the file system and a reader that removes ".." as text do not agree on what the path names; it was not checked further`,
+				string(from), what)
+			f.notVerified(u, where, `the path does not name one file: it goes up ("..") from a symbolic link, a file or a name that does not exist`)
+			return
+		}
+	}
+	first, repeated := 0, false
+	if e == nil {
+		first, repeated = f.firstUnit[clean]
+		if repeated {
+			// The specification does not say that two units may not share a
+			// file. They can then disagree about it: one access level and
+			// one sensitivity for one file is what a consumer needs
+			// (finding F7).
+			c.warnf(diag.DuplicateUnitPath, here, pathLoc,
+				"the path %q is already named by units[%d]", written, first)
+		} else {
+			f.firstUnit[clean] = i
+		}
+		if unportable != "" {
+			f.notVerified(u, where, "the path is not a file name on every platform")
+			return
+		}
+		if f.done() {
+			f.skipUnit(u)
+			return
+		}
+		e = f.lookup(clean)
+	}
 	if e.nameUnknown {
 		f.skippedNames++
 	}
@@ -307,7 +357,7 @@ func (f *fileChecker) checkUnit(i int, u *manifest.Unit, where loc) {
 	// The unit says a directory is meant by a trailing slash, as the one
 	// directory unit of the specification does (SPEC.md:3478), or by
 	// naming the manifest's own directory.
-	saysDirectory := clean == "." || strings.HasSuffix(written, "/") || strings.HasSuffix(written, "/.")
+	saysDirectory := clean == "." || strings.HasSuffix(written, "/") || strings.HasSuffix(written, "/.") || strings.HasSuffix(written, "/..")
 	switch {
 	case e.info.IsDir():
 		// SPEC.md:1751 calls the target "the content file"; a directory is
@@ -353,6 +403,65 @@ func (f *fileChecker) checkUnit(i int, u *manifest.Unit, where loc) {
 	}
 	f.checkSize(u, where, e)
 	f.checkHash(u, where, e, clean)
+}
+
+// hasParentSegment reports whether a path has a ".." segment.
+func hasParentSegment(p string) bool {
+	return p == ".." || strings.HasPrefix(p, "../") || strings.HasSuffix(p, "/..") || strings.Contains(p, "/../")
+}
+
+// resolve cleans a unit path that has ".." segments, where cleaning it as
+// text gives the file the operating system opens, and says where it does
+// not.
+//
+// The operating system resolves a path one segment at a time, and ".." is
+// the parent of the directory it has reached. Removing "name/.." from the
+// text gives the same directory exactly when name is a directory there and
+// not a symbolic link. After a link, ".." is the parent of the link's
+// target; after a file or a name that does not exist, the file system finds
+// nothing, and the text reads on. Windows removes ".." from the text before
+// it opens anything, so on such a path two platforms open two files
+// (finding L1). The rules cannot describe "the file" of such a path, so it
+// is reported and not looked at: from is the path the ".." goes up from and
+// what says what is there.
+//
+// Each segment a ".." takes back is looked up, by a path that has no ".."
+// in it, so the answer is the same on every platform. When that lookup
+// ends in something the caller reports anyway (a link that leaves the
+// root, a name in another letter case, the limit on entries), its entry is
+// returned as stopped, and clean is not complete.
+func (f *fileChecker) resolve(written string) (clean string, stopped *entry, from, what ownText) {
+	var kept []string
+	for segment := range strings.SplitSeq(written, "/") {
+		switch segment {
+		case "", ".":
+			continue
+		case "..":
+		default:
+			kept = append(kept, segment)
+			continue
+		}
+		// manifest.CheckPath refused a path that goes above the root.
+		below := strings.Join(kept, "/")
+		e := f.lookup(below)
+		switch {
+		case e.state == entryMissing && e.dangling && e.at == below:
+			return "", nil, ownText(below), "which is a symbolic link"
+		case e.state == entryMissing:
+			return "", nil, ownText(below), "which does not exist"
+		case e.state != entryFound:
+			return "", e, "", ""
+		case e.isLink:
+			return "", nil, ownText(below), "which is a symbolic link"
+		case !e.info.IsDir():
+			return "", nil, ownText(below), "which is not a directory"
+		}
+		kept = kept[:len(kept)-1]
+	}
+	if len(kept) == 0 {
+		return ".", nil, "", ""
+	}
+	return strings.Join(kept, "/"), nil, "", ""
 }
 
 // symlink reports a symbolic link on the way to an entry. The specification

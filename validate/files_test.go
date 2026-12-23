@@ -10,6 +10,7 @@ import (
 	"go/parser"
 	"go/token"
 	"os"
+	"path"
 	"path/filepath"
 	"reflect"
 	"sort"
@@ -542,15 +543,19 @@ func TestPathOfAManifestBuiltInCode(t *testing.T) {
 // manifest built in code so that the lexical rule of Parse is not in the
 // way. Nothing panics, two runs agree, a path the lexical rule refuses is
 // reported with that rule's code, and nothing outside the root is read: the
-// file beside the root is never reported as found.
+// file beside the root is never reported as found. A path the rules have
+// nothing to say about is, for the root, the file its cleaned form names:
+// the rules work on the cleaned path and must not describe another file
+// than the one the operating system opens.
 func FuzzUnitPath(f *testing.F) {
 	for _, seed := range []string{"a.md", "docs/a.md", "docs/", ".", "./", "a/../a.md", "../outside.md", "/abs", "A.MD", "what?.md",
-		"aux.txt", "docs//a.md", "a.md/", "a.md/x", "link.md", "out.md", "docs/./a.md", "é.md", "e\u0301.md", "a\\b", "C:/x", "%2e%2e/x", "a\x00b", strings.Repeat("d/", 300) + "x"} {
+		"aux.txt", "docs//a.md", "a.md/", "a.md/x", "link.md", "out.md", "docs/./a.md", "é.md", "e\u0301.md", "a\\b", "C:/x", "%2e%2e/x", "a\x00b", strings.Repeat("d/", 300) + "x",
+		"docs/../a.md", "docs/..", "ld/../a.md", "ld/..", "ld/../docs/a.md", "missing/../a.md", "a.md/../a.md", "ld/sub/../a.md", "docs/sub/../../ld/../a.md"} {
 		f.Add(seed)
 	}
 	f.Fuzz(func(t *testing.T, p string) {
 		dir := filepath.Join(t.TempDir(), "root")
-		for name, content := range map[string]string{"a.md": "a\n", "docs/a.md": "a\n", "knowledge.yaml": "x"} {
+		for name, content := range map[string]string{"a.md": "a\n", "docs/a.md": "a\n", "docs/sub/b.md": "b\n", "knowledge.yaml": "x"} {
 			full := filepath.Join(dir, filepath.FromSlash(name))
 			if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
 				t.Fatal(err)
@@ -565,6 +570,7 @@ func FuzzUnitPath(f *testing.F) {
 		// Links are part of the tree where the platform has them.
 		os.Symlink("a.md", filepath.Join(dir, "link.md"))
 		os.Symlink(filepath.Join("..", "outside.md"), filepath.Join(dir, "out.md"))
+		os.Symlink(filepath.Join("docs", "sub"), filepath.Join(dir, "ld"))
 		root, err := os.OpenRoot(dir)
 		if err != nil {
 			t.Fatal(err)
@@ -585,7 +591,9 @@ func FuzzUnitPath(f *testing.F) {
 		}
 		code, _ := manifest.CheckPath(p)
 		verified := p != ""
+		aboutPath := false
 		for _, d := range first {
+			aboutPath = aboutPath || strings.HasPrefix(string(d.Code), "path_")
 			if d.Code == diag.ContentHashMismatch || d.Code == diag.ContentHashNotVerified || d.Code == diag.HashCoversManifest {
 				verified = false
 			}
@@ -601,10 +609,17 @@ func FuzzUnitPath(f *testing.F) {
 		if verified {
 			t.Fatalf("%q verified against the content of a file outside the root: %v", p, first)
 		}
+		if p != "" && !aboutPath {
+			written, errWritten := root.Stat(filepath.FromSlash(p))
+			cleaned, errCleaned := root.Stat(filepath.FromSlash(path.Clean(p)))
+			if errWritten != nil || errCleaned != nil || !os.SameFile(written, cleaned) {
+				t.Fatalf("no rule reports the path %q, and the root does not open its cleaned form for it: %v, %v\n%v", p, errWritten, errCleaned, first)
+			}
+		}
 	})
 }
 
-var update = flag.Bool("update", false, "rewrite the golden file with the current diagnostics")
+var update = flag.Bool("update", false, "rewrite the golden file with the current diagnostics, and the signature file of the project tree")
 
 // TestProjectTree validates the committed tree under testdata/files/project
 // against its manifest and compares every diagnostic, without its message,
@@ -612,7 +627,8 @@ var update = flag.Bool("update", false, "rewrite the golden file with the curren
 // file edited after its hash was written, a name in another letter case, a
 // file not written yet, a directory named without its slash, one file named
 // by two units, a stale size and a signature made with a newer key than the
-// manifest names. The digests in the manifest were computed with shasum.
+// manifest names. The digests in the manifest were computed with shasum;
+// the signature file is made by TestProjectTreeSignatureFile.
 //
 // Run with -update to accept new diagnostics.
 func TestProjectTree(t *testing.T) {

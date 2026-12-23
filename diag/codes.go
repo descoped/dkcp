@@ -493,6 +493,11 @@ const (
 	// a name that is not the one written, and the difference is not letter
 	// case: another Unicode normal form, or a short name.
 	PathNameMismatch Code = "path_name_mismatch"
+	// PathAmbiguous (warning): a unit path goes up ("..") from a symbolic
+	// link, a file or a name that does not exist. The file system and a
+	// reader that removes ".." as text then name different files, and so do
+	// two platforms. The path is not examined further.
+	PathAmbiguous Code = "path_ambiguous"
 	// PathNotPortable (warning): a unit path has a segment that is not a
 	// file name on every platform: a reserved character, a reserved device
 	// name, or a trailing dot or space. The file system is not consulted

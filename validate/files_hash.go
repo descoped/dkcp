@@ -3,6 +3,7 @@ package validate
 import (
 	"errors"
 	"fmt"
+	"os"
 	"path"
 	"path/filepath"
 
@@ -93,7 +94,7 @@ func (f *fileChecker) checkHash(u *manifest.Unit, where loc, e *entry, clean str
 				"the directory holds %q, and a directory digest has no exclusions: the hash changes with every commit", name)
 		}
 	}
-	run := f.hash(clean, want)
+	run := f.hash(e, clean, want)
 	switch {
 	case run == nil:
 		f.skippedHashes++
@@ -114,10 +115,25 @@ func (f *fileChecker) checkHash(u *manifest.Unit, where loc, e *entry, clean str
 	}
 }
 
+// codeChanged is the code of a hash run that read another file than the
+// lookup examined. It is not a code of package integrity and never leaves
+// this package: the diagnostic is content_hash_not_verified.
+const codeChanged = "changed"
+
 // hash returns the outcome of hashing the content at a path, from an
 // earlier run or a new one. It returns nil when the content was not hashed
 // because the limit on bytes was reached or the context ended.
-func (f *fileChecker) hash(clean string, want integrity.Digest) *hashRun {
+//
+// The lookup and the hash are two reads of the path, and the tree can
+// change between them: a directory can be replaced by a symbolic link to
+// another one. The lookup decides what the diagnostics say about the path
+// (a link, a directory, its name). Package integrity decides which bytes
+// are hashed: it resolves the path once and reads everything through the
+// handle it opened. The digest counts only when that handle is the file or
+// the directory the lookup examined. When it is another one, the hash is
+// not verified, whatever its value: a digest that matches would otherwise
+// vouch for a file the other rules never saw.
+func (f *fileChecker) hash(e *entry, clean string, want integrity.Digest) *hashRun {
 	key := hashKey{clean, want.Algorithm}
 	if run, ok := f.hashes[key]; ok {
 		return run
@@ -154,7 +170,10 @@ func (f *fileChecker) hash(clean string, want integrity.Digest) *hashRun {
 		return nil
 	}
 	run := &hashRun{observed: r.Observed}
-	if r.Status == integrity.StatusError {
+	switch {
+	case r.Opened != nil && !os.SameFile(r.Opened, e.info), r.Opened == nil && r.Status != integrity.StatusError:
+		*run = hashRun{code: codeChanged, detail: "the path changed while it was examined: what was hashed is not the file or the directory the other rules looked at"}
+	case r.Status == integrity.StatusError:
 		run.observed, run.code, run.detail = integrity.Digest{}, r.Code, detail(r.Err)
 	}
 	for _, hint := range r.Hints {

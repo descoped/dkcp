@@ -69,6 +69,11 @@ type Options struct {
 	// ManifestPath has a directory part, that directory is opened inside
 	// Root and the rules are confined to it. Validate does not close Root.
 	//
+	// The file a unit path names is the one the operating system opens for
+	// it. A ".." in a path is the parent of the directory before it only
+	// when that is a directory and not a symbolic link; a path that goes up
+	// from anything else is reported with path_ambiguous and not looked up.
+	//
 	// The rules report what the manifest says that the tree contradicts.
 	// A file in the tree that no unit names is not reported: finding such
 	// files is the work of package sync.
@@ -78,7 +83,8 @@ type Options struct {
 	// forward slashes. Empty means "knowledge.yaml". The file need not
 	// exist: a manifest that is not saved yet is validated against the
 	// place it will have. The signature file is looked for at this path
-	// with ".sig" added (SPEC §16.2a).
+	// with ".sig" added (SPEC §16.2a). A path with a ".." segment is
+	// refused with root_unusable.
 	ManifestPath string
 
 	// Context ends the file system rules early when it is cancelled or its

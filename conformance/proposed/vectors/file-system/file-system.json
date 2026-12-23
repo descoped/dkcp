@@ -1,6 +1,6 @@
 {
-  "_note": "Findings F1 to F10 in docs/spec-findings.md, with T2, T4, P6 and V5. Each vector is a small tree with a manifest in it, and the diagnostics a validator gives when it compares the two. `files` describes the tree in the format of content-hash/content-hash.json, with one more kind of node: `content` is UTF-8 text written as is, `symlink` a link target, `directory` an empty directory, `hardlink` a second name of an existing file. The manifest is the file `manifest` names (default knowledge.yaml), and its directory is the root: a path may not leave it. `diagnostics` is the complete list for the manifest, in order: sorted by line, then column, then code. `basis` says whether the specification states the outcome (`spec`) or is silent and the vector pins the resolution of the finding (`proposal`). Every digest was computed with Python's hashlib, not with the code under test; the expected diagnostics were written by hand.",
-  "finding": "F1 to F10, T2, T4, P6, V5",
+  "_note": "Findings F1 to F11 in docs/spec-findings.md, with T2, T4, P6, V5 and L1. Each vector is a small tree with a manifest in it, and the diagnostics a validator gives when it compares the two. `files` describes the tree in the format of content-hash/content-hash.json, with one more kind of node: `content` is UTF-8 text written as is, `symlink` a link target, `directory` an empty directory, `hardlink` a second name of an existing file. The manifest is the file `manifest` names (default knowledge.yaml), and its directory is the root: a path may not leave it. As in content-hash.json, a vector with `open: true` pins today's answer on a point the spec leaves open, and a vector with `skip_on` is not run on the named operating systems; no vector here uses either, because every vector gives the same result on every platform. `diagnostics` is the complete list for the manifest, in order: sorted by line, then column, then code. `basis` says whether the specification states the outcome (`spec`) or is silent and the vector pins the resolution of the finding (`proposal`). Every digest was computed with Python's hashlib, not with the code under test; the expected diagnostics were written by hand.",
+  "finding": "F1 to F11, T2, T4, P6, V5, L1",
   "spec": "SPEC.md §3.2, §4.3, §4.10, §4.21, §7, §14, §16.2a",
   "vectors": [
     {
@@ -82,22 +82,263 @@
       ]
     },
     {
-      "name": "path-dot-segments-are-text",
-      "finding": "P6",
+      "name": "path-up-from-directory",
+      "finding": "F11",
       "basis": "proposal",
-      "note": "Dot segments are removed as text, as for a relative reference (RFC 3986 section 5.2.4): missing/../a.md is a.md, whether or not a directory named missing exists.",
+      "note": "A .. after a directory that is not a symbolic link is that directory's parent, for the file system and as text: docs/../x.md is x.md. The hash of x.md verifies.",
       "files": [
         {
           "path": "knowledge.yaml",
-          "content": "kcp_version: \"0.34\"\nproject: p\nunits:\n  - {id: a, path: \"missing/../a.md\", intent: i, scope: global, audience: [agent]}\n"
+          "content": "kcp_version: \"0.34\"\nproject: p\nunits:\n  - {id: a, path: \"docs/../x.md\", intent: i, scope: global, audience: [agent], content_hash: {algorithm: sha256, value: \"53175bcc0524f37b47062fafdda28e3f8eb91d519ca0a184ca71bbebe72f969a\"}}\n  - {id: b, path: \"docs/sub/../x.md\", intent: i, scope: global, audience: [agent], content_hash: {algorithm: sha256, value: \"0dab0d00b42ecf3a4310f25bf4ee14cc4e428eba673717b51cead334e507e61b\"}}\n"
         },
         {
-          "path": "a.md",
-          "content": "a\n"
+          "path": "x.md",
+          "content": "root\n"
+        },
+        {
+          "path": "docs/x.md",
+          "content": "docs\n"
+        },
+        {
+          "path": "docs/sub/b.md",
+          "content": "b\n"
         }
       ],
       "valid": true,
       "diagnostics": []
+    },
+    {
+      "name": "path-up-from-symlink",
+      "finding": "F11",
+      "basis": "proposal",
+      "note": "link names docs/sub. For the file system link/../x.md is docs/x.md, the file beside the link's target; as text, and on Windows, it is x.md (finding L1). One text names two files, so it is a warning, nothing is looked at, and a declared hash is not verified, whichever of the two files it is the digest of.",
+      "files": [
+        {
+          "path": "knowledge.yaml",
+          "content": "kcp_version: \"0.34\"\nproject: p\nunits:\n  - {id: a, path: \"link/../x.md\", intent: i, scope: global, audience: [agent], content_hash: {algorithm: sha256, value: \"0dab0d00b42ecf3a4310f25bf4ee14cc4e428eba673717b51cead334e507e61b\"}}\n  - {id: b, path: \"link/../x.md\", intent: i, scope: global, audience: [agent], content_hash: {algorithm: sha256, value: \"53175bcc0524f37b47062fafdda28e3f8eb91d519ca0a184ca71bbebe72f969a\"}}\n  - {id: c, path: \"link/../x.md\", intent: i, scope: global, audience: [agent]}\n"
+        },
+        {
+          "path": "x.md",
+          "content": "root\n"
+        },
+        {
+          "path": "docs/x.md",
+          "content": "docs\n"
+        },
+        {
+          "path": "docs/sub/b.md",
+          "content": "b\n"
+        },
+        {
+          "path": "link",
+          "symlink": "docs/sub"
+        }
+      ],
+      "valid": false,
+      "diagnostics": [
+        {
+          "code": "path_ambiguous",
+          "severity": "warning",
+          "unit": "a"
+        },
+        {
+          "code": "content_hash_not_verified",
+          "severity": "error",
+          "unit": "a"
+        },
+        {
+          "code": "path_ambiguous",
+          "severity": "warning",
+          "unit": "b"
+        },
+        {
+          "code": "content_hash_not_verified",
+          "severity": "error",
+          "unit": "b"
+        },
+        {
+          "code": "path_ambiguous",
+          "severity": "warning",
+          "unit": "c"
+        }
+      ]
+    },
+    {
+      "name": "path-up-from-symlink-is-not-a-duplicate",
+      "finding": "F11",
+      "basis": "proposal",
+      "note": "Such a path is not compared with the other units: neither x.md nor docs/x.md is claimed as the same file.",
+      "files": [
+        {
+          "path": "knowledge.yaml",
+          "content": "kcp_version: \"0.34\"\nproject: p\nunits:\n  - {id: a, path: \"x.md\", intent: i, scope: global, audience: [agent]}\n  - {id: b, path: \"docs/x.md\", intent: i, scope: global, audience: [agent]}\n  - {id: c, path: \"link/../x.md\", intent: i, scope: global, audience: [agent]}\n"
+        },
+        {
+          "path": "x.md",
+          "content": "root\n"
+        },
+        {
+          "path": "docs/x.md",
+          "content": "docs\n"
+        },
+        {
+          "path": "docs/sub/b.md",
+          "content": "b\n"
+        },
+        {
+          "path": "link",
+          "symlink": "docs/sub"
+        }
+      ],
+      "valid": true,
+      "diagnostics": [
+        {
+          "code": "path_ambiguous",
+          "severity": "warning",
+          "unit": "c"
+        }
+      ]
+    },
+    {
+      "name": "path-up-from-missing-name",
+      "finding": "F11",
+      "basis": "proposal",
+      "note": "Nothing is at missing. The file system finds nothing for missing/../x.md; as text, and on Windows, it is x.md.",
+      "files": [
+        {
+          "path": "knowledge.yaml",
+          "content": "kcp_version: \"0.34\"\nproject: p\nunits:\n  - {id: a, path: \"missing/../x.md\", intent: i, scope: global, audience: [agent]}\n"
+        },
+        {
+          "path": "x.md",
+          "content": "root\n"
+        },
+        {
+          "path": "docs/x.md",
+          "content": "docs\n"
+        },
+        {
+          "path": "docs/sub/b.md",
+          "content": "b\n"
+        }
+      ],
+      "valid": true,
+      "diagnostics": [
+        {
+          "code": "path_ambiguous",
+          "severity": "warning",
+          "unit": "a"
+        }
+      ]
+    },
+    {
+      "name": "path-up-from-file",
+      "finding": "F11",
+      "basis": "proposal",
+      "note": "The same when the name is a file.",
+      "files": [
+        {
+          "path": "knowledge.yaml",
+          "content": "kcp_version: \"0.34\"\nproject: p\nunits:\n  - {id: a, path: \"x.md/../x.md\", intent: i, scope: global, audience: [agent], content_hash: {algorithm: sha256, value: \"53175bcc0524f37b47062fafdda28e3f8eb91d519ca0a184ca71bbebe72f969a\"}}\n"
+        },
+        {
+          "path": "x.md",
+          "content": "root\n"
+        },
+        {
+          "path": "docs/x.md",
+          "content": "docs\n"
+        },
+        {
+          "path": "docs/sub/b.md",
+          "content": "b\n"
+        }
+      ],
+      "valid": false,
+      "diagnostics": [
+        {
+          "code": "path_ambiguous",
+          "severity": "warning",
+          "unit": "a"
+        },
+        {
+          "code": "content_hash_not_verified",
+          "severity": "error",
+          "unit": "a"
+        }
+      ]
+    },
+    {
+      "name": "path-up-from-symlink-that-leaves-root",
+      "finding": "F4",
+      "basis": "proposal",
+      "note": "A link that leaves the root is reported as that, also when the path goes up from it.",
+      "files": [
+        {
+          "path": "knowledge.yaml",
+          "content": "kcp_version: \"0.34\"\nproject: p\nunits:\n  - {id: a, path: \"up/../x.md\", intent: i, scope: global, audience: [agent]}\n"
+        },
+        {
+          "path": "x.md",
+          "content": "root\n"
+        },
+        {
+          "path": "docs/x.md",
+          "content": "docs\n"
+        },
+        {
+          "path": "docs/sub/b.md",
+          "content": "b\n"
+        },
+        {
+          "path": "up",
+          "symlink": ".."
+        }
+      ],
+      "valid": false,
+      "diagnostics": [
+        {
+          "code": "path_symlink_escapes_root",
+          "severity": "error",
+          "unit": "a"
+        }
+      ]
+    },
+    {
+      "name": "path-up-below-a-symlink",
+      "finding": "F11",
+      "basis": "proposal",
+      "note": "beside names docs. beside/sub/../x.md goes up from a directory, so it is docs/x.md for every reader; the link on the way is reported as a link.",
+      "files": [
+        {
+          "path": "knowledge.yaml",
+          "content": "kcp_version: \"0.34\"\nproject: p\nunits:\n  - {id: a, path: \"beside/sub/../x.md\", intent: i, scope: global, audience: [agent], content_hash: {algorithm: sha256, value: \"0dab0d00b42ecf3a4310f25bf4ee14cc4e428eba673717b51cead334e507e61b\"}}\n"
+        },
+        {
+          "path": "x.md",
+          "content": "root\n"
+        },
+        {
+          "path": "docs/x.md",
+          "content": "docs\n"
+        },
+        {
+          "path": "docs/sub/b.md",
+          "content": "b\n"
+        },
+        {
+          "path": "beside",
+          "symlink": "docs"
+        }
+      ],
+      "valid": true,
+      "diagnostics": [
+        {
+          "code": "path_symlink",
+          "severity": "warning",
+          "unit": "a"
+        }
+      ]
     },
     {
       "name": "path-directory-without-slash",
@@ -529,11 +770,11 @@
       "name": "duplicate-path-after-cleaning",
       "finding": "F7",
       "basis": "proposal",
-      "note": "The paths are compared after dot segments and repeated slashes are removed; a directory with and without its slash is one path.",
+      "note": "The paths are compared after repeated slashes and dot segments are removed, where a .. goes up from a directory; a directory with and without its slash is one path.",
       "files": [
         {
           "path": "knowledge.yaml",
-          "content": "kcp_version: \"0.34\"\nproject: p\nunits:\n  - {id: a, path: \"a.md\", intent: i, scope: global, audience: [agent]}\n  - {id: b, path: \"./x/..//a.md\", intent: i, scope: global, audience: [agent]}\n  - {id: c, path: \"docs/\", intent: i, scope: global, audience: [agent]}\n  - {id: d, path: \"docs\", intent: i, scope: global, audience: [agent]}\n"
+          "content": "kcp_version: \"0.34\"\nproject: p\nunits:\n  - {id: a, path: \"a.md\", intent: i, scope: global, audience: [agent]}\n  - {id: b, path: \"./docs/..//a.md\", intent: i, scope: global, audience: [agent]}\n  - {id: c, path: \"docs/\", intent: i, scope: global, audience: [agent]}\n  - {id: d, path: \"docs\", intent: i, scope: global, audience: [agent]}\n"
         },
         {
           "path": "a.md",
