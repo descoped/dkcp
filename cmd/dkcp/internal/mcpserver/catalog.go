@@ -1,0 +1,276 @@
+package mcpserver
+
+import (
+	"context"
+	"errors"
+	"time"
+)
+
+// Catalog is the port between the server and the rest of dkcp: the parser,
+// the trust verdict, the query engine and the confined file access. The
+// server reads everything it serves through it.
+//
+// The server calls Manifests and Units once, when it is built, and keeps the
+// answer. It calls Search and Read on requests. An implementation must be
+// safe for concurrent use.
+type Catalog interface {
+	// Manifests returns the manifests to serve. The first is the primary
+	// manifest; the others are federation sources loaded from a local mirror.
+	Manifests(ctx context.Context) ([]Manifest, error)
+
+	// Units returns the units of the manifest with the given id, in
+	// declaration order. Duplicate unit ids are already resolved (the first
+	// wins) and root defaults are already merged into each unit.
+	Units(ctx context.Context, manifestID string) ([]Unit, error)
+
+	// Search runs the query of SPEC.md §15 over req.Candidates and nothing
+	// else. The server has already passed every candidate through its gates.
+	//
+	// An error that the client caused is returned as an *Error with a code;
+	// any other error is reported to the client as an internal error.
+	Search(ctx context.Context, req SearchRequest) (SearchResponse, error)
+
+	// Read returns the bytes of a unit's file, read through the root of the
+	// manifest's directory. It returns ErrTooLarge when the file is larger
+	// than limit bytes, ErrOutsideRoot when the path leaves the manifest's
+	// directory, and ErrNoContent when there is no regular file at the path.
+	Read(ctx context.Context, ref UnitRef, limit int64) (Content, error)
+}
+
+// Errors a Catalog returns from Read. The server maps each to a refusal code.
+var (
+	// ErrTooLarge means the unit's file is larger than the limit given to Read.
+	ErrTooLarge = errors.New("unit content is larger than the limit")
+	// ErrOutsideRoot means the unit's path leaves the manifest's directory,
+	// by its text or through a symbolic link.
+	ErrOutsideRoot = errors.New("unit path leaves the manifest's directory")
+	// ErrNoContent means there is no regular file at the unit's path.
+	ErrNoContent = errors.New("unit has no readable file")
+)
+
+// Error is an error with a stable code that the server may show to the
+// client, such as temporal_query_conflict. Message is for people.
+type Error struct {
+	Code    string
+	Message string
+}
+
+// Error implements the error interface.
+func (e *Error) Error() string { return e.Code + ": " + e.Message }
+
+// Trust tiers of SPEC.md §16.2. Any other value is read as TierFailed.
+const (
+	TierTrusted  = "trusted"
+	TierKnown    = "known"
+	TierUnsigned = "unsigned"
+	TierFailed   = "failed"
+)
+
+// Manifest describes one manifest the catalog serves.
+type Manifest struct {
+	// ID is empty for the primary manifest. For a federation source it is the
+	// id of its entry in the primary manifest's manifests block, and it is
+	// what a search result reports as source_manifest.
+	ID string
+	// Project, Version and KCPVersion are the manifest's root fields.
+	Project    string
+	Version    string
+	KCPVersion string
+	// Trust is the verdict on this manifest alone. Trust never passes from
+	// one manifest to another.
+	Trust Trust
+	// Attestation is trust.agent_requirements, or nil when not declared.
+	Attestation *Attestation
+	// Federation holds the entries of the manifests block, in declaration
+	// order. The server reads it from the primary manifest only.
+	Federation []FederationEntry
+	// Relationships holds the entries of the relationships block.
+	Relationships []Relationship
+}
+
+// Relationship is one entry of a manifest's relationships block.
+type Relationship struct {
+	From string
+	To   string
+	Type string
+}
+
+// Trust is the trust tier of a manifest with the reasons that produced it.
+type Trust struct {
+	// Tier is one of the Tier constants.
+	Tier string
+	// Reasons names every rule that raised, capped or failed the tier.
+	Reasons []string
+}
+
+// Attestation is the trust.agent_requirements block of SPEC.md §3.2. The
+// server returns it as data when it refuses a restricted unit. It never
+// calls any of the addresses.
+type Attestation struct {
+	Required         bool
+	TrustedProviders []string
+	AttestationURL   string
+}
+
+// FederationEntry is one entry of the manifests block of SPEC.md §3.6.
+type FederationEntry struct {
+	ID              string
+	URL             string
+	Label           string
+	Relationship    string
+	HasLocalMirror  bool
+	UpdateFrequency string
+	VersionPin      string
+	VersionPolicy   string
+	// Temporal is the validity window of the source, or nil.
+	Temporal *Temporal
+}
+
+// Temporal is a validity window of SPEC.md §4.22 and §3.6. The declared
+// texts are kept for display; the server decides with the instants.
+type Temporal struct {
+	// ValidFrom, ValidUntil and SupersededBy are the declared values.
+	ValidFrom    string
+	ValidUntil   string
+	SupersededBy string
+	// NotBefore is the first instant of the window and NotAfter the last,
+	// both inclusive. A bound declared as a date covers the whole UTC day:
+	// NotBefore is its first instant and NotAfter its last. The zero time
+	// means the window is open on that side.
+	NotBefore time.Time
+	NotAfter  time.Time
+	// Invalid means a bound was declared and could not be read. Such a
+	// window never holds, because a field that limits is read as its most
+	// restrictive value.
+	Invalid bool
+}
+
+// Hash is a declared content_hash of SPEC.md §4.21.
+type Hash struct {
+	// Algorithm is sha256, sha384 or sha512.
+	Algorithm string
+	// Value is the digest in hexadecimal.
+	Value string
+}
+
+// Unit is one knowledge unit: the fields the listing shows and the gates
+// decide on. Every string comes from the manifest and is untrusted.
+type Unit struct {
+	ID      string
+	Aliases []string
+	Path    string
+	Intent  string
+	// Kind is empty for the default, knowledge.
+	Kind  string
+	Scope string
+	// Audience, Triggers and DependsOn are the declared lists.
+	Audience  []string
+	Triggers  []string
+	DependsOn []string
+	// Access is empty, public, authenticated or restricted. Any other value
+	// is read as restricted.
+	Access string
+	// Sensitivity is the effective value: the unit's, else the manifest's
+	// compliance.sensitivity, else empty for undeclared.
+	Sensitivity string
+	Deprecated  bool
+	// TokenEstimate is hints.token_estimate, or nil when not declared.
+	TokenEstimate *int
+	// SummaryUnit is hints.summary_unit, or empty.
+	SummaryUnit string
+	// Temporal is the effective validity window, or nil for always valid.
+	Temporal *Temporal
+	// Hash is the declared content_hash, or nil.
+	Hash *Hash
+	// MIMEType is resolved from content_type, format and the file extension.
+	// Empty means text/plain.
+	MIMEType string
+}
+
+// UnitRef names one unit of one manifest.
+type UnitRef struct {
+	// Manifest is Manifest.ID, empty for the primary manifest.
+	Manifest string
+	// Unit is Unit.ID.
+	Unit string
+}
+
+// Content is what Read returns.
+type Content struct {
+	// Data is the raw bytes of the file.
+	Data []byte
+}
+
+// SearchRequest is the query request of SPEC.md §15.2 as the design of dkcp
+// extends it.
+type SearchRequest struct {
+	// Query is the question as the client wrote it. The catalog turns it
+	// into terms with the one splitting rule of dkcp (finding Q12). Terms,
+	// when not empty, is used as given and Query is ignored.
+	Query string
+	Terms []string
+	// Audience, Scope and SensitivityMax are filters; empty means not set.
+	Audience       string
+	Scope          string
+	SensitivityMax string
+	// MaxTokenBudget is nil when the client set no budget.
+	MaxTokenBudget *int
+	// IncludeSummaries and ExcludeDeprecated hold the effective values; the
+	// server has applied the defaults (true and true).
+	IncludeSummaries  bool
+	ExcludeDeprecated bool
+	// HasCapabilities is nil when the client did not declare capabilities,
+	// and an empty list when it declared none.
+	HasCapabilities []string
+	ExcludeStale    bool
+	// AsOf is the declared date or datetime, or empty for today.
+	AsOf               string
+	IncludeAllTemporal bool
+	// Limit is nil when the client set none; the engine then applies its
+	// default.
+	Limit *int
+	// Now is the evaluation time. The engine never reads the clock.
+	Now time.Time
+	// Candidates are the only units the query may select, substitute or
+	// report. They are in catalog order.
+	Candidates []UnitRef
+}
+
+// SearchResponse is the query response of SPEC.md §15.3 as the design of
+// dkcp extends it.
+type SearchResponse struct {
+	Results []SearchResult
+	// Excluded lists the candidates that were left out, each with the code
+	// of the step that removed it.
+	Excluded []Exclusion
+	// LoadOrder lists the results so that each unit follows its dependencies.
+	LoadOrder []UnitRef
+	// Scoring names the scorer, for example baseline.
+	Scoring string
+	// BudgetInexact is true when a budget was set and a selected unit had no
+	// token estimate.
+	BudgetInexact bool
+}
+
+// SearchResult is one selected unit. The server takes only the fields below
+// from the engine; path, intent and the rest come from its own unit list.
+type SearchResult struct {
+	Ref   UnitRef
+	Score int
+	// MatchReason lists the scoring rules that contributed: trigger, intent,
+	// id, path, alias, semantic.
+	MatchReason []string
+	// MatchedAlias is the alias a term matched, or empty.
+	MatchedAlias string
+	// Caution is the not_for caution, or empty.
+	Caution string
+	// SubstitutedFor is the id of the unit this summary unit stands in for
+	// under a token budget, or empty.
+	SubstitutedFor string
+}
+
+// Exclusion says why the query left a candidate out.
+type Exclusion struct {
+	Ref  UnitRef
+	Code string
+}

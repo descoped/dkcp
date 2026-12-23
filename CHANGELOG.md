@@ -57,3 +57,7 @@ All notable changes to this project are recorded here. The format follows
 - Versions are checked against the SemVer 2.0.0 grammar; every date and time goes through one rule (a date-time
   without an offset is refused); host names are judged by `federation/netguard`.
 - The proposed validation pairs are run by the conformance tests (61 pairs).
+- `dkcp mcp`: an MCP server over stdio and streamable HTTP, with the resources and tools of `kcp-mcp`
+  (`search_knowledge`, `get_unit`, `list_manifests`). One gate decides on every path what a client may see. HTTP
+  listens on loopback by default and binds no other address without a bearer token. The command does not serve a
+  manifest yet: it waits for the manifest parser and the query engine.

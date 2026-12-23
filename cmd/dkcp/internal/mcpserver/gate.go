@@ -1,0 +1,647 @@
+package mcpserver
+
+import (
+	"context"
+	"crypto/sha256"
+	"crypto/sha512"
+	"crypto/subtle"
+	"encoding/hex"
+	"errors"
+	"fmt"
+	"hash"
+	"log/slog"
+	"slices"
+	"strings"
+	"time"
+)
+
+// Path names one way a unit can reach a client. Every path asks the gate.
+// The gate table test has one probe per path, so a new path without a probe
+// fails the test.
+type Path int
+
+// The paths of the server.
+const (
+	// PathResourceList is resources/list.
+	PathResourceList Path = iota
+	// PathResourceRead is resources/read of a unit.
+	PathResourceRead
+	// PathManifestIndex is resources/read of the manifest index.
+	PathManifestIndex
+	// PathSearch is the tool search_knowledge.
+	PathSearch
+	// PathGetUnit is the tool get_unit.
+	PathGetUnit
+
+	pathCount
+)
+
+// Paths returns every path of the server.
+func Paths() []Path {
+	paths := make([]Path, 0, pathCount)
+	for p := Path(0); p < pathCount; p++ {
+		paths = append(paths, p)
+	}
+	return paths
+}
+
+// String returns the name of the path as the gate table prints it.
+func (p Path) String() string {
+	switch p {
+	case PathResourceList:
+		return "resource_list"
+	case PathResourceRead:
+		return "resource_read"
+	case PathManifestIndex:
+		return "manifest_index"
+	case PathSearch:
+		return "search_knowledge"
+	case PathGetUnit:
+		return "get_unit"
+	default:
+		return fmt.Sprintf("path(%d)", int(p))
+	}
+}
+
+// Credential is what a credential check decides on.
+type Credential struct {
+	// Presented is the attestation argument of the tool call. It is empty on
+	// a path that has no such argument, such as a resource read.
+	Presented string
+	// Requirements is trust.agent_requirements of the unit's manifest, or nil.
+	Requirements *Attestation
+	// Unit names the restricted unit.
+	Unit UnitRef
+}
+
+// CredentialCheck decides whether a client may read an access: restricted
+// unit. It is a protocol step of SPEC.md §16.5 C20, not access control: the
+// server cannot verify who the client is. Real access control is transport
+// authentication (finding T8).
+type CredentialCheck func(ctx context.Context, c Credential) bool
+
+// CredentialPresented is the check C20 describes: it accepts any credential
+// that is not empty and verifies nothing.
+func CredentialPresented(_ context.Context, c Credential) bool { return c.Presented != "" }
+
+// Refusal says why the server does not serve something.
+type Refusal struct {
+	// Code is one of the Code constants.
+	Code string
+	// Message is for people. It never contains unit content.
+	Message string
+	// Data is added to the error the client sees, for example the declared
+	// attestation requirements. It may be nil.
+	Data map[string]any
+}
+
+// Warning accompanies a result.
+type Warning struct {
+	// Code is one of the Warn constants, or a refusal code used as a warning.
+	Code string `json:"code"`
+	// Message is for people.
+	Message string `json:"message"`
+	// UnitID names the unit the warning is about, when there is one.
+	UnitID string `json:"unit_id,omitempty"`
+}
+
+// window is a closed interval of time that a validity window is compared
+// with: a whole UTC day for a date, one instant for a datetime.
+type window struct{ start, end time.Time }
+
+// dayWindow returns the UTC day that contains t.
+func dayWindow(t time.Time) window {
+	t = t.UTC()
+	start := time.Date(t.Year(), t.Month(), t.Day(), 0, 0, 0, 0, time.UTC)
+	return window{start: start, end: start.AddDate(0, 0, 1).Add(-time.Nanosecond)}
+}
+
+// equal reports whether two windows cover the same time.
+func (w window) equal(o window) bool { return w.start.Equal(o.start) && w.end.Equal(o.end) }
+
+// activeIn reports whether the validity window and w overlap. A nil window
+// always holds; an invalid one never does.
+func (t *Temporal) activeIn(w window) bool {
+	if t == nil {
+		return true
+	}
+	if t.Invalid {
+		return false
+	}
+	if !t.NotBefore.IsZero() && t.NotBefore.After(w.end) {
+		return false
+	}
+	if !t.NotAfter.IsZero() && t.NotAfter.Before(w.start) {
+		return false
+	}
+	return true
+}
+
+// sensitivityRank orders the sensitivity levels of SPEC.md §4.12. ok is
+// false for an undeclared or unknown value.
+func sensitivityRank(s string) (rank int, ok bool) {
+	switch s {
+	case "public":
+		return 0, true
+	case "internal":
+		return 1, true
+	case "confidential":
+		return 2, true
+	case "restricted":
+		return 3, true
+	default:
+		return 0, false
+	}
+}
+
+// entry is one unit as the server holds it.
+type entry struct {
+	ref      UnitRef
+	unit     Unit
+	manifest *Manifest
+	uri      string
+}
+
+// ask is what a request brings to the gate.
+type ask struct {
+	// at is the time the request is evaluated at.
+	at window
+	// allTemporal is include_all_temporal of a search.
+	allTemporal bool
+	// includeDeprecated is exclude_deprecated: false of a search.
+	includeDeprecated bool
+	// credential is the attestation argument, or empty.
+	credential string
+}
+
+// verdict is the gate's decision on one unit, on one path, for one request.
+type verdict struct {
+	// hidden means the unit does not exist for this client. Nothing about it
+	// is returned on any path.
+	hidden bool
+	// listed means the unit appears in the listing this path returns.
+	listed bool
+	// refusal is why the unit's content is not served, or nil when it may
+	// be read. The checks that need the bytes (hash and size) come later,
+	// in read.
+	refusal *Refusal
+	// needsAttestation marks a restricted unit whose content this request
+	// would not get.
+	needsAttestation bool
+	// warnings accompany the unit when it is returned.
+	warnings []Warning
+}
+
+// policy is the operator's configuration as the gate uses it.
+type policy struct {
+	agentOnly      bool
+	hasCeiling     bool
+	ceiling        int
+	requireTrusted bool
+	noDeprecated   bool
+	maxBytes       int64
+	credential     CredentialCheck
+}
+
+// gate holds the catalog. Nothing else in the package does, so a handler
+// can reach a unit only through the methods below, and each of them calls
+// decide.
+type gate struct {
+	catalog Catalog
+	policy  policy
+	log     *slog.Logger
+
+	primary  *Manifest
+	entries  []*entry
+	byID     map[string]*entry
+	byURI    map[string]*entry
+	byAlias  map[string]*entry
+	sources  map[string]*FederationEntry
+	refusals map[string]*Refusal // by manifest id; only refused manifests
+}
+
+// manifestRefusal returns why a manifest is not served, or nil. An unknown
+// tier is read as failed: a field that grants is read as its most
+// restrictive value.
+func (p policy) manifestRefusal(m *Manifest) *Refusal {
+	switch m.Trust.Tier {
+	case TierTrusted:
+		return nil
+	case TierKnown, TierUnsigned:
+		if p.requireTrusted {
+			return &Refusal{
+				Code:    CodeManifestUntrusted,
+				Message: "the manifest's trust tier is " + m.Trust.Tier + " and the server requires trusted",
+				Data:    map[string]any{"trust_tier": m.Trust.Tier, "reasons": nonNil(m.Trust.Reasons)},
+			}
+		}
+		return nil
+	default:
+		return &Refusal{
+			Code:    CodeManifestRefused,
+			Message: "the manifest's trust tier is failed; nothing in it is served",
+			Data:    map[string]any{"trust_tier": TierFailed, "reasons": nonNil(m.Trust.Reasons)},
+		}
+	}
+}
+
+// sourceActive reports whether the federation source a manifest was loaded
+// from is servable in w: inside its own window and not superseded by a
+// source that is inside its window (C18). The primary manifest and a source
+// with no declared entry have no window.
+func (g *gate) sourceActive(manifestID string, w window) bool {
+	src := g.sources[manifestID]
+	if src == nil || src.Temporal == nil {
+		return true
+	}
+	if !src.Temporal.activeIn(w) {
+		return false
+	}
+	if next := src.Temporal.SupersededBy; next != "" && next != manifestID {
+		if succ, ok := g.sources[next]; ok && succ.Temporal.activeIn(w) {
+			return false
+		}
+	}
+	return true
+}
+
+// decide is the gate. Every path that returns a unit, or says that one
+// exists, calls it; it is the only place where the rules below are written.
+//
+// The order is fixed: the rules that hide come first, so that a rule that
+// refuses with a reason can never confirm that a hidden unit exists.
+func (g *gate) decide(ctx context.Context, p Path, e *entry, a ask) verdict {
+	u := &e.unit
+
+	// 1. A refused manifest serves nothing.
+	if g.refusals[e.ref.Manifest] != nil {
+		return verdict{hidden: true}
+	}
+	// 2. Audience: with agent-only, a unit not written for agents does not
+	// exist for the client.
+	if g.policy.agentOnly && !slices.Contains(u.Audience, "agent") {
+		return verdict{hidden: true}
+	}
+	// 3. Sensitivity ceiling: an undeclared or unknown sensitivity is above
+	// any ceiling (rule R3).
+	if g.policy.hasCeiling {
+		if rank, ok := sensitivityRank(u.Sensitivity); !ok || rank > g.policy.ceiling {
+			return verdict{hidden: true}
+		}
+	}
+
+	// 4. Deprecated: when the server does not serve deprecated units they
+	// do not exist for the client. Otherwise a search leaves them out
+	// unless it asks for them, and every path marks them.
+	if u.Deprecated && g.policy.noDeprecated {
+		return verdict{hidden: true}
+	}
+
+	v := verdict{listed: true}
+	if u.Deprecated {
+		if p == PathSearch && !a.includeDeprecated {
+			v.listed = false
+		}
+		v.warnings = append(v.warnings, Warning{
+			Code: CodeUnitDeprecated, Message: "the unit is deprecated", UnitID: u.ID,
+		})
+	}
+
+	// 5. Validity: the federation source first, then the unit (C18).
+	if !g.sourceActive(e.ref.Manifest, a.at) || !u.Temporal.activeIn(a.at) {
+		if p == PathSearch && a.allTemporal {
+			v.warnings = append(v.warnings, Warning{
+				Code:    WarnTemporalFilterBypassed,
+				Message: "the unit is outside its validity window; its content is not served",
+				UnitID:  u.ID,
+			})
+		} else {
+			v.listed = false
+		}
+		v.refuse(CodeTemporallyUnavailable, "the unit is outside its validity window", nil)
+	}
+
+	// 6. Kind: some kinds are pointers, not content.
+	if !servableKind(u.Kind) {
+		v.refuse(CodeKindNotServable, "a unit of this kind is a pointer, not content; its content is not served", nil)
+	}
+
+	// 7. Restricted access. An unknown access value is read as restricted.
+	if isRestricted(u.Access) {
+		req := e.manifest.Attestation
+		switch {
+		case g.policy.credential == nil:
+			v.needsAttestation = true
+			v.refuse(CodeRestrictedNotServed,
+				"the unit is access: restricted and this server has no credential check configured", nil)
+		case !g.policy.credential(ctx, Credential{Presented: a.credential, Requirements: req, Unit: e.ref}):
+			v.needsAttestation = true
+			v.refuse(CodeAttestationRequired,
+				"the unit is access: restricted; call get_unit with an attestation argument. "+
+					"The server checks that a credential is presented and does not verify it: "+
+					"this is a protocol step, not access control",
+				map[string]any{"agent_requirements": attestationData(req)})
+		default:
+			v.warnings = append(v.warnings, Warning{
+				Code: WarnAttestationNotVerified,
+				Message: "the unit is access: restricted; a credential was presented and was not verified. " +
+					"This is a protocol step, not access control",
+				UnitID: u.ID,
+			})
+		}
+	}
+	return v
+}
+
+// refuse records the first reason the content is not served.
+func (v *verdict) refuse(code, message string, data map[string]any) {
+	if v.refusal == nil {
+		v.refusal = &Refusal{Code: code, Message: message, Data: data}
+	}
+}
+
+// servableKind reports whether a unit of this kind has content to serve.
+// skill, service, executable and every unknown kind are pointers.
+func servableKind(kind string) bool {
+	switch kind {
+	case "", "knowledge", "schema", "policy", "playbook":
+		return true
+	default:
+		return false
+	}
+}
+
+// isRestricted reports whether the access value needs a credential check.
+func isRestricted(access string) bool {
+	switch access {
+	case "", "public", "authenticated":
+		return false
+	default:
+		return true
+	}
+}
+
+// attestationData is the declared requirement as the client sees it.
+func attestationData(a *Attestation) map[string]any {
+	data := map[string]any{"require_attestation": true}
+	if a == nil {
+		return data
+	}
+	if len(a.TrustedProviders) > 0 {
+		data["trusted_providers"] = a.TrustedProviders
+	}
+	if a.AttestationURL != "" {
+		data["attestation_url"] = a.AttestationURL
+	}
+	return data
+}
+
+// listed is a unit that passed the gate on a listing path.
+type listed struct {
+	e *entry
+	v verdict
+}
+
+// list returns the units the path may show for this request, in catalog
+// order.
+func (g *gate) list(ctx context.Context, p Path, a ask) []listed {
+	out := make([]listed, 0, len(g.entries))
+	for _, e := range g.entries {
+		if v := g.decide(ctx, p, e, a); !v.hidden && v.listed {
+			out = append(out, listed{e: e, v: v})
+		}
+	}
+	return out
+}
+
+// listedURI reports whether a resource URI may appear in the resource list.
+func (g *gate) listedURI(ctx context.Context, uri string, a ask) bool {
+	e := g.byURI[uri]
+	if e == nil {
+		return false
+	}
+	v := g.decide(ctx, PathResourceList, e, a)
+	return !v.hidden && v.listed
+}
+
+// names reports whether id is the id of a unit the client may know about.
+// The index uses it to drop references to hidden units; a reference to no
+// unit at all is kept, since it names nothing.
+func (g *gate) names(ctx context.Context, p Path, id string, a ask) bool {
+	e := g.byID[id]
+	if e == nil {
+		return true
+	}
+	return !g.decide(ctx, p, e, a).hidden
+}
+
+// served is the content of a unit that passed every gate.
+type served struct {
+	e *entry
+	// alias is the alias the client asked for, when it did not use the id.
+	alias string
+	data  []byte
+	mime  string
+	// digest is the hash of data: in the declared algorithm when the unit
+	// declares a hash, else SHA-256.
+	digest Hash
+	// verified is true when the unit declares a hash and data matches it.
+	verified bool
+	warnings []Warning
+}
+
+// notFound is the one answer for an unknown unit and for a hidden one.
+func notFound() *Refusal {
+	return &Refusal{Code: CodeUnitNotFound, Message: "no unit with this id"}
+}
+
+// lookup finds a unit by id, then by alias. alias is set when the alias
+// matched.
+func (g *gate) lookup(id string) (e *entry, alias string) {
+	if id == "" {
+		return nil, ""
+	}
+	if e := g.byID[id]; e != nil {
+		return e, ""
+	}
+	if e := g.byAlias[id]; e != nil {
+		return e, id
+	}
+	return nil, ""
+}
+
+// readByID serves get_unit: the content of the unit with this id or alias.
+func (g *gate) readByID(ctx context.Context, id string, a ask) (*served, *Refusal, error) {
+	e, alias := g.lookup(id)
+	return g.read(ctx, PathGetUnit, e, alias, a)
+}
+
+// readByURI serves resources/read of a unit.
+func (g *gate) readByURI(ctx context.Context, uri string, a ask) (*served, *Refusal, error) {
+	return g.read(ctx, PathResourceRead, g.byURI[uri], "", a)
+}
+
+// read is the only caller of Catalog.Read. It asks decide first, then
+// checks what can only be checked on the bytes: the size and the hash.
+// The error is non-nil only when the request was cancelled.
+func (g *gate) read(ctx context.Context, p Path, e *entry, alias string, a ask) (*served, *Refusal, error) {
+	if e == nil {
+		return nil, notFound(), nil
+	}
+	v := g.decide(ctx, p, e, a)
+	if v.hidden {
+		return nil, notFound(), nil
+	}
+	if v.refusal != nil {
+		return nil, v.refusal, nil
+	}
+
+	limit := g.policy.maxBytes
+	content, err := g.catalog.Read(ctx, e.ref, limit)
+	switch {
+	case err == nil:
+	case ctx.Err() != nil:
+		return nil, nil, ctx.Err()
+	case errors.Is(err, ErrTooLarge):
+		return nil, tooLarge(limit), nil
+	case errors.Is(err, ErrOutsideRoot):
+		return nil, &Refusal{Code: CodePathOutsideRoot, Message: "the unit's path leaves the manifest's directory"}, nil
+	default:
+		// The error text may hold a file system path; it stays in the log.
+		g.log.Warn("unit content unavailable", "unit", e.ref.Unit, "manifest", e.ref.Manifest, "error", err)
+		return nil, &Refusal{Code: CodeContentUnavailable, Message: "the unit's content cannot be read"}, nil
+	}
+	if int64(len(content.Data)) > limit {
+		return nil, tooLarge(limit), nil
+	}
+
+	digest, verified, refusal := verifyHash(e.unit.Hash, content.Data)
+	if refusal != nil {
+		return nil, refusal, nil
+	}
+	return &served{
+		e:        e,
+		alias:    alias,
+		data:     content.Data,
+		mime:     mimeOf(e.unit),
+		digest:   digest,
+		verified: verified,
+		warnings: v.warnings,
+	}, nil, nil
+}
+
+func tooLarge(limit int64) *Refusal {
+	return &Refusal{
+		Code:    CodeContentTooLarge,
+		Message: fmt.Sprintf("the unit's content is larger than the limit of %d bytes", limit),
+		Data:    map[string]any{"limit_bytes": limit},
+	}
+}
+
+// verifyHash hashes the bytes about to be served and compares them with
+// the declared hash (C12). With no declared hash it returns the SHA-256.
+func verifyHash(declared *Hash, data []byte) (digest Hash, verified bool, refusal *Refusal) {
+	if declared == nil {
+		sum := sha256.Sum256(data)
+		return Hash{Algorithm: "sha256", Value: hex.EncodeToString(sum[:])}, false, nil
+	}
+	var h hash.Hash
+	switch declared.Algorithm {
+	case "sha256":
+		h = sha256.New()
+	case "sha384":
+		h = sha512.New384()
+	case "sha512":
+		h = sha512.New()
+	default:
+		return Hash{}, false, &Refusal{
+			Code:    CodeContentHashUnsupported,
+			Message: "the unit declares a content_hash in an algorithm this server does not implement",
+		}
+	}
+	want, err := hex.DecodeString(strings.TrimSpace(declared.Value))
+	if err != nil || len(want) != h.Size() {
+		return Hash{}, false, &Refusal{
+			Code:    CodeContentHashUnsupported,
+			Message: "the unit's declared content_hash is not a digest of its algorithm",
+		}
+	}
+	h.Write(data)
+	got := h.Sum(nil)
+	observed := hex.EncodeToString(got)
+	if subtle.ConstantTimeCompare(got, want) != 1 {
+		return Hash{}, false, &Refusal{
+			Code:    CodeContentHashMismatch,
+			Message: "the unit's content does not match its declared content_hash",
+			Data: map[string]any{
+				"algorithm": declared.Algorithm,
+				"expected":  hex.EncodeToString(want),
+				"observed":  observed,
+			},
+		}
+	}
+	return Hash{Algorithm: declared.Algorithm, Value: observed}, true, nil
+}
+
+// hit is one search result with the unit it names.
+type hit struct {
+	listed
+	result SearchResult
+}
+
+// searchOutcome is a search response that passed the gate.
+type searchOutcome struct {
+	hits          []hit
+	excluded      []Exclusion
+	loadOrder     []UnitRef
+	scoring       string
+	budgetInexact bool
+}
+
+// search is the only caller of Catalog.Search. It gives the engine the
+// units that passed decide as its only candidates, and then checks every
+// unit the engine names against the same set, so a hidden unit cannot come
+// back in a result, in a substitution, in the exclusions or in the load
+// order, whatever the engine does.
+func (g *gate) search(ctx context.Context, a ask, req SearchRequest) (searchOutcome, error) {
+	candidates := g.list(ctx, PathSearch, a)
+	allowed := make(map[UnitRef]listed, len(candidates))
+	req.Candidates = make([]UnitRef, 0, len(candidates))
+	for _, c := range candidates {
+		allowed[c.e.ref] = c
+		req.Candidates = append(req.Candidates, c.e.ref)
+	}
+
+	resp, err := g.catalog.Search(ctx, req)
+	if err != nil {
+		return searchOutcome{}, err
+	}
+
+	out := searchOutcome{scoring: resp.Scoring, budgetInexact: resp.BudgetInexact}
+	seen := make(map[UnitRef]bool, len(resp.Results))
+	for _, r := range resp.Results {
+		c, ok := allowed[r.Ref]
+		if !ok || seen[r.Ref] {
+			g.log.Error("the query engine returned a unit that was not a candidate", "unit", r.Ref.Unit)
+			continue
+		}
+		seen[r.Ref] = true
+		if r.SubstitutedFor != "" {
+			if _, ok := allowed[UnitRef{Manifest: r.Ref.Manifest, Unit: r.SubstitutedFor}]; !ok {
+				r.SubstitutedFor = ""
+			}
+		}
+		out.hits = append(out.hits, hit{listed: c, result: r})
+	}
+	for _, x := range resp.Excluded {
+		if _, ok := allowed[x.Ref]; ok {
+			out.excluded = append(out.excluded, x)
+		}
+	}
+	for _, ref := range resp.LoadOrder {
+		if seen[ref] {
+			out.loadOrder = append(out.loadOrder, ref)
+		}
+	}
+	return out, nil
+}

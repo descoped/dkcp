@@ -874,3 +874,57 @@ as "not expired".
 exceptions and waives the warnings check. dkcp's runner follows the strictest and uses neither. A fixture that
 expects an invalid manifest passes on any error, so a runner cannot tell the intended rule from an unrelated one;
 an expected code per fixture would close that.
+## 14. Serving a manifest over MCP (M1 to M15)
+
+Found while writing the MCP server (`cmd/dkcp/internal/mcpserver`). The full evidence, the list of deliberate
+differences from the reference server `kcp-mcp`, and notes on the Go SDK are in
+[`findings-inbox/mcp.md`](findings-inbox/mcp.md).
+
+### M0. The MCP surface is not in the specification (priority 1)
+
+- **Evidence.** `search_knowledge`, `list_manifests` and the scheme `knowledge://` do not occur in `SPEC.md`.
+  `get_unit` occurs three times, each time as an example (`SPEC.md:1722`, `1729`, `4869`). The surface every
+  client depends on is defined only by the reference code, so a second server cannot be checked for
+  compatibility against a text.
+- **Resolution in dkcp.** The resource URIs, the three tool names, their arguments and the text content of
+  every result follow `kcp-mcp`, so a client written for it works unchanged. Structured content carries the
+  envelope of Q10.
+- **Proposed spec change.** A normative annex with the resource URIs, the three tools, their arguments and their
+  result shapes, and conformance cases for a server.
+
+### The gates
+
+| # | Finding | Resolution in dkcp | Relation |
+|---|---|---|---|
+| M1 | Nothing says that a server-side filter binds every retrieval path. C18 and C20 name "every retrieval path" (`SPEC.md:4778-4779`, `:4792-4793`); the sensitivity ceiling, the deprecated filter and the audience filter are defined only as query fields (`SPEC.md:4074-4079`) | One gate function for five paths (resource list, resource read, manifest index, search, `get_unit`). A table test has one row per gate and one column per path, and fails when a path has no probe | new |
+| M2 | Nothing says what an error or an empty result may contain | An answer never lists unit ids. A unit hidden by a gate is answered exactly like an id that names nothing | new |
+| M3 | Whether restricted content is gated depends on a field of the manifest being served: C20 binds only "bridges that implement attestation gating" and the gate follows `require_attestation` (`SPEC.md:4791-4797`) | The operator decides, not the manifest: `access: restricted` content is not served unless a credential check is configured. Every message says this is a protocol step and not access control | extends T8 |
+| M4 | "Unknown `access` values MUST be silently ignored by parsers" (`SPEC.md:2769`), so `access: restrictd` is public | An unknown value is gated as `restricted` (R3). A parser may ignore it; a server may not | extends R3 |
+| M5 | An undeclared or unknown `sensitivity` passes every ceiling when it is read as `public` (`SPEC.md:2816`, `:4076`) | A unit with no sensitivity or an unknown one is above every ceiling. An unknown `sensitivity_max` is `invalid_arguments` | extends Q8 |
+| M6 | "Unknown `kind` values MUST be silently ignored" (`SPEC.md:1782`); a kind added later may be an executable one | Content is served for `knowledge`, `schema`, `policy`, `playbook` and an absent kind. Any other kind is listed and its read is `kind_not_servable` | extends R3 |
+| M7 | C12 requires the hash to be verified "against the exact bytes being injected" (`SPEC.md:4748-4749`) and does not say that this is one read; no size limit is set | One bounded read: those bytes are hashed and those bytes are served. A hash the server cannot check is `content_hash_unsupported` and the content is not served | extends T4 |
+| M8 | A refused read has no code, in the spec or in MCP | A hidden or unknown unit is the SDK's "Resource not found". A unit the client may know of and may not read is JSON-RPC error -32050 with `data.code` | extends Q10 |
+| M9 | `temporal_query_conflict` is `as_of` "a date other than today" with `include_all_temporal` (`SPEC.md:4463-4465`). "Today" needs a time zone, and none is given for this rule | The text is followed; today is the current UTC day (C18 says UTC for federation, `SPEC.md:4774-4775`) | extends Q7 |
+| M10 | `as_of` is an "ISO 8601 date" at `SPEC.md:4084` and "a valid ISO-8601 date/datetime" at `SPEC.md:4780` | A date is the whole UTC day; an RFC 3339 date-time is an instant; anything else is `invalid_as_of` | extends Q7 |
+| M11 | `include_all_temporal` returns "all units regardless of temporal validity" (`SPEC.md:4085`); whether the content of such a unit may then be read is not said | The hit carries its `temporal` block and `content_refusal: temporally_unavailable`; the content is refused | new |
+| M12 | `SPEC.md` says nothing about a transport. The MCP specification requires an `Origin` check and recommends loopback and authentication | Loopback by default. No other address is bound without a bearer token. `Origin` and `Host` are checked | new |
+| M13 | Manifest text in what a model reads as the server's own words (its name, its instructions, tool descriptions) | The name, the instructions and every tool description are constants. Manifest text reaches a client only inside results | relates to the prompt-injection note in section 12 |
+| M14 | The URI scheme is not specified, so nothing reserves the unit id `manifest`, which has the URI of the index | The index keeps the URI; the unit is reachable with `get_unit`. Ids are percent-encoded in a URI | new |
+| M15 | A project name with no ASCII letter or digit gives an empty slug and the URI `knowledge:///manifest` | The slug `kcp` when the result is empty | new |
+
+**Proposed spec changes.** (1) A conformance rule next to C18 and C20: a filter a server applies MUST be enforced
+on resource enumeration, resource read, point lookup and search alike. (2) An error or an empty result MUST NOT
+enumerate unit ids. (3) C20 binds every server that serves `access: restricted` content; `require_attestation`
+only says which credential. (4) For `access`, `sensitivity` and `kind`: a consumer that applies a gate reads an
+unknown value as the most restrictive one. (5) C12: the bytes hashed and the bytes served are one read, and a
+server follows no symbolic link out of the manifest's directory. (6) One definition of `as_of` and of "today".
+
+**Also open about serving:** what a server does with a federation source whose trust tier is `failed` while the
+primary manifest is good (dkcp serves the primary manifest, hides the failed source and names it with its reasons
+in `list_manifests`); whether a federation source may redefine an id of the primary manifest; limits on content
+size, result count and query length; the order in which `content_type`, `format` and the file extension give the
+MIME type.
+
+**Fixtures.** None yet in `conformance/proposed/`: a serving fixture is a manifest plus the expected answer on
+each path, and needs the real catalog. The rows of `TestGateTable` are the cases and move there with it.
+
