@@ -120,3 +120,6 @@ All notable changes to this project are recorded here. The format follows
 - `author`: a response has exactly one answer. With tool coercion a second call of the schema's tool refuses the
   response (`unexpected_output`); before, the first call was used. Without it, the text blocks are joined and must
   be one JSON object.
+- Specification change proposals (`docs/proposals/spec-changes/`): 30 proposals against `SPEC.md` at tag
+  `v0.34.0`, each with the current text quoted by line, the replacement text, the fixtures that pin it and the
+  effect on valid manifests. The findings register is corrected where a citation or a claim did not match the tag.
