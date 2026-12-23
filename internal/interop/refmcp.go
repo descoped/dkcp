@@ -19,10 +19,20 @@ import (
 // Context Protocol on standard input and output; a query is a call of its search_knowledge tool.
 type MCP struct {
 	env Env
+	// command gives the program and arguments that serve a manifest. The tests put a stand-in server here.
+	command func(manifestPath string) (name string, args []string)
+	// maxLine bounds one line of the server's output, which is one JSON-RPC message.
+	maxLine int
 }
 
 // NewMCP returns the subject for the bridge built under env.Work.
-func NewMCP(env Env) *MCP { return &MCP{env: env} }
+func NewMCP(env Env) *MCP {
+	m := &MCP{env: env, maxLine: maxOutput}
+	m.command = func(manifestPath string) (string, []string) {
+		return "node", []string{filepath.Join(m.dir(), "dist", "cli.js"), manifestPath}
+	}
+	return m
+}
 
 // Name implements Subject.
 func (*MCP) Name() string { return "kcp-mcp" }
@@ -88,25 +98,17 @@ func mcpArguments(req Request) map[string]any {
 
 // Query implements Subject: one server process per query, a search_knowledge call, then the process is stopped.
 func (m *MCP) Query(ctx context.Context, manifestPath string, req Request) (QueryOutcome, Raw, error) {
+	notAccepted := []string{}
 	sess, err := m.open(ctx, manifestPath)
 	if err != nil {
-		var failed *mcpStartError
-		if !errors.As(err, &failed) {
-			return QueryOutcome{}, Raw{}, err
-		}
-		// The server refused the manifest. That is its answer to the query.
-		raw := Raw{Stderr: []byte(failed.message + "\n")}
-		out, err := normaliseMCPQuery(raw)
-		out.Request, out.NotAccepted = req, []string{}
-		return out, raw, err
+		return noAnswer(err, req, notAccepted)
 	}
 	defer sess.close()
 
 	declared, err := sess.searchFields()
 	if err != nil {
-		return QueryOutcome{}, Raw{}, err
+		return noAnswer(err, req, notAccepted)
 	}
-	notAccepted := []string{}
 	for _, field := range req.setFields() {
 		if !slices.Contains(declared, field) {
 			notAccepted = append(notAccepted, field)
@@ -114,7 +116,7 @@ func (m *MCP) Query(ctx context.Context, manifestPath string, req Request) (Quer
 	}
 	line, err := sess.call("tools/call", map[string]any{"name": "search_knowledge", "arguments": mcpArguments(req)})
 	if err != nil {
-		return QueryOutcome{}, Raw{}, err
+		return noAnswer(err, req, notAccepted)
 	}
 	raw := Raw{Response: m.env.scrub(line)}
 	text, _, err := mcpToolText(raw.Response)
@@ -127,10 +129,36 @@ func (m *MCP) Query(ctx context.Context, manifestPath string, req Request) (Quer
 	return out, raw, err
 }
 
+// noAnswer turns the two ways a server gives no search result into the record of the query: it refused the
+// manifest, or it gave no answer within the time limit. Both are something the server did. Any other failure is
+// an error of the run.
+func noAnswer(err error, req Request, notAccepted []string) (QueryOutcome, Raw, error) {
+	var (
+		refused *mcpStartError
+		late    *mcpTimeoutError
+		raw     Raw
+	)
+	switch {
+	case errors.As(err, &refused):
+		raw = Raw{Stderr: []byte(refused.message + "\n")}
+	case errors.As(err, &late):
+		raw = Raw{TimedOut: late.after}
+	default:
+		return QueryOutcome{}, Raw{}, err
+	}
+	out, err := normaliseMCPQuery(raw)
+	out.Request, out.NotAccepted = req, notAccepted
+	return out, raw, err
+}
+
 // normaliseMCPQuery reads what the bridge answered: the JSON-RPC response of the search_knowledge call, or,
 // when the server refused to start on the manifest, what it printed on standard error.
 func normaliseMCPQuery(raw Raw) (QueryOutcome, error) {
 	out := QueryOutcome{Results: []Result{}, NotAccepted: []string{}}
+	if raw.TimedOut > 0 {
+		out.Error = timedOut(raw).Errors[0]
+		return out, nil
+	}
 	if len(raw.Response) == 0 {
 		msg := strings.TrimRight(string(raw.Stderr), "\n")
 		if msg == "" {
@@ -267,30 +295,46 @@ type mcpStartError struct {
 
 func (e *mcpStartError) Error() string { return "kcp-mcp did not start: " + e.message }
 
+// mcpTimeoutError reports that the server was stopped because the session's time limit passed.
+type mcpTimeoutError struct {
+	after time.Duration
+}
+
+func (e *mcpTimeoutError) Error() string { return fmt.Sprintf("kcp-mcp: no result within %s", e.after) }
+
 // mcpSession is one running bridge process and the JSON-RPC conversation with it.
 type mcpSession struct {
-	cmd    *exec.Cmd
-	cancel context.CancelFunc
-	stdin  io.WriteCloser
-	stdout *bufio.Reader
-	stderr *limitedBuffer
-	nextID int
-	info   ServerInfo
+	// ctx ends when the session's time limit passes or the caller cancels; either stops the process.
+	ctx     context.Context
+	cancel  context.CancelFunc
+	timeout time.Duration
+	cmd     *exec.Cmd
+	stdin   io.WriteCloser
+	// stdout gives one line at a time and refuses a line over maxLine bytes.
+	stdout  *bufio.Scanner
+	maxLine int
+	stderr  *limitedBuffer
+	nextID  int
+	info    ServerInfo
 }
 
 // mcpProtocol is the protocol revision the harness offers. The server answers with the one it speaks.
 const mcpProtocol = "2025-06-18"
 
-// open starts the bridge on a manifest and completes the MCP handshake.
+// open starts the bridge on a manifest and completes the MCP handshake. The time limit covers the whole
+// session, as it covers the whole run of a command-line tool.
 func (m *MCP) open(ctx context.Context, manifestPath string) (*mcpSession, error) {
 	timeout := m.env.Timeout
 	if timeout <= 0 {
 		timeout = 60 * time.Second
 	}
 	ctx, cancel := context.WithTimeout(ctx, timeout)
-	cmd := exec.CommandContext(ctx, "node", filepath.Join(m.dir(), "dist", "cli.js"), manifestPath)
+	name, args := m.command(manifestPath)
+	cmd := exec.CommandContext(ctx, name, args...)
 	cmd.Dir = m.env.Root
 	cmd.Env = m.env.environ()
+	// A process of the server's own that outlives it must not keep Wait from returning.
+	cmd.WaitDelay = 2 * time.Second
 	stdin, err := cmd.StdinPipe()
 	if err != nil {
 		cancel()
@@ -307,7 +351,12 @@ func (m *MCP) open(ctx context.Context, manifestPath string) (*mcpSession, error
 		cancel()
 		return nil, err
 	}
-	sess := &mcpSession{cmd: cmd, cancel: cancel, stdin: stdin, stdout: bufio.NewReaderSize(stdout, 1<<16), stderr: stderr}
+	lines := bufio.NewScanner(stdout)
+	lines.Buffer(make([]byte, 0, min(1<<16, m.maxLine)), m.maxLine)
+	sess := &mcpSession{
+		ctx: ctx, cancel: cancel, timeout: timeout, cmd: cmd,
+		stdin: stdin, stdout: lines, maxLine: m.maxLine, stderr: stderr,
+	}
 
 	line, err := sess.call("initialize", map[string]any{
 		"protocolVersion": mcpProtocol,
@@ -352,28 +401,45 @@ func (s *mcpSession) send(msg map[string]any) error {
 }
 
 // call sends a request and returns the line that answers it. Notifications and other messages from the server
-// in between are skipped.
+// in between are skipped. When the time limit stopped the server, the error is a *mcpTimeoutError; when the
+// server closed its output, it is io.EOF.
 func (s *mcpSession) call(method string, params map[string]any) ([]byte, error) {
 	s.nextID++
 	id := s.nextID
 	if err := s.send(map[string]any{"jsonrpc": "2.0", "id": id, "method": method, "params": params}); err != nil {
-		return nil, err
+		return nil, s.ended(err)
 	}
 	for {
-		line, err := s.stdout.ReadBytes('\n')
-		if len(line) > maxOutput {
-			return nil, fmt.Errorf("kcp-mcp: response over %d bytes", maxOutput)
-		}
-		if err != nil {
-			return nil, err
+		if !s.stdout.Scan() {
+			err := s.stdout.Err()
+			switch {
+			case errors.Is(err, bufio.ErrTooLong):
+				return nil, fmt.Errorf("kcp-mcp: a line of output over %d bytes", s.maxLine)
+			case err == nil:
+				err = io.EOF
+			}
+			return nil, s.ended(err)
 		}
 		var head struct {
 			ID *int `json:"id"`
 		}
-		if json.Unmarshal(line, &head) == nil && head.ID != nil && *head.ID == id {
-			return bytes.TrimRight(line, "\r\n"), nil
+		if line := s.stdout.Bytes(); json.Unmarshal(line, &head) == nil && head.ID != nil && *head.ID == id {
+			// The scanner reuses its buffer on the next read.
+			return bytes.Clone(line), nil
 		}
 	}
+}
+
+// ended explains a failed read or write. A process that the context stopped fails with a closed pipe or an end
+// of output, exactly as one that exited by itself; the context tells the two apart.
+func (s *mcpSession) ended(err error) error {
+	switch cause := s.ctx.Err(); {
+	case errors.Is(cause, context.DeadlineExceeded):
+		return &mcpTimeoutError{after: s.timeout}
+	case cause != nil:
+		return cause
+	}
+	return err
 }
 
 // searchFields lists the input fields that the search_knowledge tool declares, sorted.

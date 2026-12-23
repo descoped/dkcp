@@ -2,6 +2,7 @@ package interop
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -255,6 +256,13 @@ func WriteTranscripts(ctx context.Context, env Env, built map[string]bool) error
 		}
 		t := &transcript{env: env, tmp: tmp}
 		err = s.run(t)
+		// A bridge that gives no answer in time ends the session, and that is what the transcript then says:
+		// as for a command, no answer is a result.
+		var late *mcpTimeoutError
+		if errors.As(err, &late) {
+			fmt.Fprintf(&t.b, "\n[the bridge gave no result within %s]\n", late.after)
+			err = nil
+		}
 		_ = os.RemoveAll(parent)
 		// A session may leave files in the shared home; the next one starts with an empty home again.
 		if rmErr := emptyDir(env.Home); err == nil {

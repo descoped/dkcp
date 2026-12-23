@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"sync"
 	"time"
 )
@@ -124,7 +125,7 @@ func (r *Runner) Run(ctx context.Context, subjects []Subject) error {
 func (r *Runner) validateAll(ctx context.Context, s Subject, version string, inputs []ValidationInput) ([]Record, []Transcript, error) {
 	recs := make([]Record, len(inputs))
 	trs := make([]Transcript, len(inputs))
-	err := each(len(inputs), func(i int) error {
+	err := each(ctx, len(inputs), func(i int) error {
 		in := inputs[i]
 		v, raw, err := s.Validate(ctx, in.Path)
 		if err != nil {
@@ -163,7 +164,7 @@ func (r *Runner) validateAll(ctx context.Context, s Subject, version string, inp
 func (r *Runner) queryAll(ctx context.Context, s Subject, version string, cases []QueryCase) ([]Record, []Raw, error) {
 	recs := make([]Record, len(cases))
 	raws := make([]Raw, len(cases))
-	err := each(len(cases), func(i int) error {
+	err := each(ctx, len(cases), func(i int) error {
 		c := cases[i]
 		out, raw, err := s.Query(ctx, c.Manifest, c.Request)
 		if err != nil {
@@ -187,14 +188,24 @@ func (r *Runner) queryAll(ctx context.Context, s Subject, version string, cases 
 }
 
 // each calls fn(0..n-1) on a few goroutines and returns the error of the lowest index that failed. Results are
-// stored by index, so the order of the output does not depend on scheduling.
-func each(n int, fn func(i int) error) error {
+// stored by index, so the order of the output does not depend on scheduling. Once ctx is done it starts nothing
+// more, waits for what is running and, when no call failed, returns the context's error.
+func each(ctx context.Context, n int, fn func(i int) error) error {
 	errs := make([]error, n)
 	sem := make(chan struct{}, max(1, runtime.NumCPU()/2))
 	var wg sync.WaitGroup
+	var stopped error
 	for i := range n {
+		select {
+		case sem <- struct{}{}:
+		case <-ctx.Done():
+		}
+		// Checked after the select, whichever case it took: with a free slot and a done context it takes
+		// either.
+		if stopped = ctx.Err(); stopped != nil {
+			break
+		}
 		wg.Add(1)
-		sem <- struct{}{}
 		go func() {
 			defer wg.Done()
 			defer func() { <-sem }()
@@ -207,13 +218,19 @@ func each(n int, fn func(i int) error) error {
 			return err
 		}
 	}
-	return nil
+	return stopped
 }
+
+// rawTimeoutExt ends the file that says a query got no answer: it holds the time limit, as text.
+const rawTimeoutExt = ".timeout"
 
 // writeRawQuery writes what the tool printed for one query, one file per stream that is not empty:
 // <base>.stdout and <base>.stderr for a command-line subject, <base>.response.json and <base>.text for an MCP
-// subject.
+// subject. A query that got no answer within the time limit has <base>.timeout and nothing else.
 func writeRawQuery(base string, raw Raw) error {
+	if raw.TimedOut > 0 {
+		return writeFile(base+rawTimeoutExt, []byte(raw.TimedOut.String()+"\n"))
+	}
 	for ext, content := range map[string][]byte{
 		".stdout":        raw.Stdout,
 		".stderr":        raw.Stderr,
@@ -250,6 +267,18 @@ func readRawQuery(base string, exitCode *int) (Raw, error) {
 			return Raw{}, err
 		}
 		*dst = content
+	}
+	limit, err := readBounded(base+rawTimeoutExt, 64)
+	switch {
+	case os.IsNotExist(err):
+	case err != nil:
+		return Raw{}, err
+	default:
+		d, err := time.ParseDuration(strings.TrimSpace(string(limit)))
+		if err != nil || d <= 0 {
+			return Raw{}, fmt.Errorf("%s: not a time limit: %q", base+rawTimeoutExt, limit)
+		}
+		raw.TimedOut = d
 	}
 	return raw, nil
 }

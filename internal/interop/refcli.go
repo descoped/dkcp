@@ -107,7 +107,10 @@ func normaliseCLIValidate(raw Raw) (Validation, error) {
 	if raw.TimedOut > 0 {
 		return timedOut(raw), nil
 	}
-	exit := *raw.ExitCode
+	exit, err := exitCode("kcp validate", raw)
+	if err != nil {
+		return v, err
+	}
 	if len(raw.Stdout) == 0 {
 		msg := strings.TrimRight(stripANSI(string(raw.Stderr)), "\n")
 		if exit == 0 {
@@ -220,7 +223,10 @@ func normaliseCLIQuery(raw Raw) (QueryOutcome, error) {
 		out.Error = timedOut(raw).Errors[0]
 		return out, nil
 	}
-	exit := *raw.ExitCode
+	exit, err := exitCode("kcp query", raw)
+	if err != nil {
+		return out, err
+	}
 	stdout := string(raw.Stdout)
 	if exit != 0 || stdout == "" {
 		out.Error = strings.TrimRight(stripANSI(string(raw.Stderr)), "\n")
@@ -276,6 +282,15 @@ func normaliseCLIQuery(raw Raw) (QueryOutcome, error) {
 }
 
 // timedOut is the validation of a tool that did not finish.
+// exitCode is the exit status in the raw output of a process. Raw output with neither an exit status nor a
+// timeout is not something a run writes: it is damaged or incomplete, and reading on would invent a result.
+func exitCode(tool string, raw Raw) (int, error) {
+	if raw.ExitCode == nil {
+		return 0, fmt.Errorf("%s: the raw output has neither an exit code nor a timeout", tool)
+	}
+	return *raw.ExitCode, nil
+}
+
 func timedOut(raw Raw) Validation {
 	return Validation{
 		Verdict:    VerdictError,

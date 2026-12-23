@@ -2,8 +2,15 @@ package interop
 
 import (
 	"bytes"
+	"context"
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
 	"reflect"
+	"runtime"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -416,5 +423,172 @@ func TestGenerateIsDeterministic(t *testing.T) {
 	}
 	if n := strings.Count(manyUnits(3), "  - id: "); n != 3 {
 		t.Errorf("manyUnits(3) has %d units", n)
+	}
+}
+
+// Raw output with neither an exit code nor a timeout is damaged. Every normaliser says so; none reads on.
+func TestNormalisersRefuseRawOutputWithoutAnExitCode(t *testing.T) {
+	damaged := Raw{Stdout: []byte("something\n"), Stderr: []byte("something\n")}
+	tests := []struct {
+		subject string
+		op      Operation
+		raw     Raw
+	}{
+		{"kcp-cli", OpValidate, damaged},
+		{"kcp-cli", OpValidate, Raw{}},
+		{"kcp-cli", OpQuery, damaged},
+		{"kcp-cli", OpQuery, Raw{}},
+		{"kcp-python", OpValidate, damaged},
+		{"kcp-python", OpValidate, Raw{}},
+		{"kcp-java", OpValidate, damaged},
+		{"kcp-java", OpValidate, Raw{}},
+		// The bridge has no exit code; what it must have is a response, an error text or a timeout.
+		{"kcp-mcp", OpQuery, Raw{}},
+	}
+	for _, tc := range tests {
+		_, _, known, err := Renormalise(tc.subject, tc.op, tc.raw)
+		if !known || err == nil {
+			t.Errorf("%s %s, raw %+v: known %t, error %v; want an error", tc.subject, tc.op, tc.raw, known, err)
+		}
+	}
+}
+
+// A timeout is a result in every normaliser, with no exit code to read.
+func TestNormalisersRecordATimeout(t *testing.T) {
+	raw := Raw{TimedOut: 90 * time.Second}
+	const want = "no result within 1m30s"
+	for _, tc := range []struct {
+		subject string
+		op      Operation
+	}{
+		{"kcp-cli", OpValidate}, {"kcp-python", OpValidate}, {"kcp-java", OpValidate},
+		{"kcp-cli", OpQuery}, {"kcp-mcp", OpQuery},
+	} {
+		v, q, known, err := Renormalise(tc.subject, tc.op, raw)
+		if !known || err != nil {
+			t.Errorf("%s %s: known %t, error %v", tc.subject, tc.op, known, err)
+			continue
+		}
+		switch tc.op {
+		case OpValidate:
+			if v.Verdict != VerdictError || !reflect.DeepEqual(v.Errors, []string{want}) {
+				t.Errorf("%s validate: %+v", tc.subject, *v)
+			}
+		case OpQuery:
+			if q.Error != want || len(q.Results) != 0 {
+				t.Errorf("%s query: %+v", tc.subject, *q)
+			}
+		}
+	}
+}
+
+// What a query run writes as raw output reads back as the same raw output, a timeout included: the committed
+// records are checked against these files.
+func TestRawQueryFilesRoundTrip(t *testing.T) {
+	tests := []struct {
+		name    string
+		subject string
+		raw     Raw
+		files   []string
+	}{
+		{"command-line answer", "kcp-cli", Raw{ExitCode: exit(0), Stdout: []byte("No units matched \"zebra\".\n")}, []string{"q.stdout"}},
+		{"command-line error", "kcp-cli", Raw{ExitCode: exit(1), Stderr: []byte("Query too short\n")}, []string{"q.stderr"}},
+		{"command-line timeout", "kcp-cli", Raw{TimedOut: time.Minute}, []string{"q.timeout"}},
+		{"bridge timeout", "kcp-mcp", Raw{TimedOut: 1500 * time.Millisecond}, []string{"q.timeout"}},
+		{"bridge refusal", "kcp-mcp", Raw{Stderr: []byte("Error: Invalid manifest\n")}, []string{"q.stderr"}},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			dir := t.TempDir()
+			base := filepath.Join(dir, "q")
+			if err := writeRawQuery(base, tc.raw); err != nil {
+				t.Fatal(err)
+			}
+			entries, err := os.ReadDir(dir)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var names []string
+			for _, e := range entries {
+				names = append(names, e.Name())
+			}
+			if !reflect.DeepEqual(names, tc.files) {
+				t.Errorf("files %v, want %v", names, tc.files)
+			}
+			// The exit code is not in the files; it comes from the record, as in the test of the committed records.
+			back, err := readRawQuery(base, tc.raw.ExitCode)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !reflect.DeepEqual(back, tc.raw) {
+				t.Errorf("read back %+v, wrote %+v", back, tc.raw)
+			}
+			if _, _, _, err := Renormalise(tc.subject, OpQuery, back); err != nil {
+				t.Errorf("the raw output does not normalise: %v", err)
+			}
+		})
+	}
+
+	base := filepath.Join(t.TempDir(), "q")
+	if err := os.WriteFile(base+rawTimeoutExt, []byte("soon\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := readRawQuery(base, nil); err == nil {
+		t.Error("a timeout file that holds no duration is accepted")
+	}
+}
+
+func TestReadBounded(t *testing.T) {
+	file := filepath.Join(t.TempDir(), "f")
+	if err := os.WriteFile(file, []byte("12345"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if data, err := readBounded(file, 5); err != nil || string(data) != "12345" {
+		t.Errorf("at the limit: %q, %v", data, err)
+	}
+	if _, err := readBounded(file, 4); err == nil {
+		t.Error("a file over the limit is read")
+	}
+}
+
+func TestEachKeepsTheLowestError(t *testing.T) {
+	var ran atomic.Int32
+	err := each(context.Background(), 50, func(i int) error {
+		ran.Add(1)
+		if i == 7 || i == 30 {
+			return fmt.Errorf("index %d", i)
+		}
+		return nil
+	})
+	if err == nil || err.Error() != "index 7" || ran.Load() != 50 {
+		t.Errorf("error %v after %d calls", err, ran.Load())
+	}
+}
+
+// After the context is done, each starts no further call.
+func TestEachStopsWhenTheContextIsDone(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	var ran atomic.Int32
+	if err := each(ctx, 100, func(int) error { ran.Add(1); return nil }); !errors.Is(err, context.Canceled) || ran.Load() != 0 {
+		t.Errorf("already cancelled: error %v after %d calls", err, ran.Load())
+	}
+
+	// Cancelled by the first call: the calls already started may finish, and no call is started afterwards.
+	// Each call blocks until the cancellation, so without the check all 10,000 would run.
+	ctx, cancel = context.WithCancel(context.Background())
+	defer cancel()
+	ran.Store(0)
+	err := each(ctx, 10000, func(int) error {
+		ran.Add(1)
+		cancel()
+		<-ctx.Done()
+		return nil
+	})
+	if !errors.Is(err, context.Canceled) {
+		t.Errorf("cancelled on the way: error %v", err)
+	}
+	if n := int(ran.Load()); n == 0 || n > runtime.NumCPU() {
+		t.Errorf("%d calls ran after a cancellation by the first", n)
 	}
 }

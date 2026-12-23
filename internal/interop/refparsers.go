@@ -157,7 +157,10 @@ func normaliseParserValidate(tool string, raw Raw) (Validation, error) {
 	if raw.TimedOut > 0 {
 		return timedOut(raw), nil
 	}
-	exit := *raw.ExitCode
+	exit, err := exitCode(tool, raw)
+	if err != nil {
+		return v, err
+	}
 	stdout := strings.TrimRight(string(raw.Stdout), "\n")
 	stderr := strings.TrimRight(string(raw.Stderr), "\n")
 

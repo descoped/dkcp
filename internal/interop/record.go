@@ -5,6 +5,7 @@ import (
 	"cmp"
 	"encoding/json"
 	"fmt"
+	"io"
 	"os"
 	"slices"
 )
@@ -195,14 +196,20 @@ func ReadRecords(path string) ([]Record, error) {
 	return recs, nil
 }
 
-// readBounded reads a whole file and refuses one larger than limit.
+// readBounded reads a whole file and refuses one larger than limit. The limit is on the read itself, so a file
+// that grows while it is read cannot get past it.
 func readBounded(path string, limit int64) ([]byte, error) {
-	info, err := os.Stat(path)
+	f, err := os.Open(path)
 	if err != nil {
 		return nil, err
 	}
-	if info.Size() > limit {
-		return nil, fmt.Errorf("%s: %d bytes, over the limit of %d", path, info.Size(), limit)
+	defer f.Close()
+	data, err := io.ReadAll(io.LimitReader(f, limit+1))
+	if err != nil {
+		return nil, err
 	}
-	return os.ReadFile(path)
+	if int64(len(data)) > limit {
+		return nil, fmt.Errorf("%s: over the limit of %d bytes", path, limit)
+	}
+	return data, nil
 }
