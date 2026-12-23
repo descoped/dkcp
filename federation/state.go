@@ -49,9 +49,11 @@ const (
 	// on the path from the primary manifest to this entry, or the bytes read
 	// are the primary manifest's own. Not fetched again (SPEC §14.3).
 	StateCycle State = "cycle"
-	// StateAlreadyResolved: another entry of the session has the same url.
-	// It is read once; Source.SameAs points at the source that holds it
-	// (SPEC §3.6, the diamond).
+	// StateAlreadyResolved: another entry of the session has the same url,
+	// and that entry was given the one read of it (SPEC §3.6, the diamond).
+	// Source.SameAs points at that entry. The state says that this entry
+	// was not read, not that a manifest is there: the read it points at may
+	// have failed. Result.Holder follows the pointer and says which.
 	StateAlreadyResolved State = "already_resolved"
 	// StateNotFollowed: the entry is declared by a fetched manifest whose
 	// manifests block the caller did not ask to follow. It is a pointer and

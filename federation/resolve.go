@@ -186,7 +186,8 @@ type Source struct {
 	// Entry is the declaration.
 	Entry Entry
 	// Parent is the index in Result.Sources of the source whose manifest
-	// declares this entry, and -1 for an entry of the primary manifest.
+	// declares this entry, and PrimaryIndex for an entry of the primary
+	// manifest.
 	Parent int
 	// Depth is the number of hops from the primary manifest, from 1.
 	Depth int
@@ -198,8 +199,9 @@ type Source struct {
 	// Detail says more for a person. It is never matched by tests.
 	Detail string
 	// SameAs is, for StateAlreadyResolved and StateCycle, the index of the
-	// source that holds the manifest, and -1 when that is the primary
-	// manifest. It is -1 in every other state.
+	// source that was given the read of the same manifest, and PrimaryIndex
+	// when that is the primary manifest. It is PrimaryIndex in every other
+	// state. The source it names may have failed; see Result.Holder.
 	SameAs int
 
 	// MirrorPath is the path inside the root the bytes were read from,
@@ -241,15 +243,18 @@ type Source struct {
 }
 
 // Bytes returns the bytes that were read for the source: exactly what a
-// signature covers. It is nil when nothing was read. The caller must not
-// change them.
+// signature covers. It is nil when nothing was read for this entry, which
+// includes StateAlreadyResolved and StateCycle: the bytes are with the
+// source Result.Holder names. The caller must not change them.
 func (s *Source) Bytes() []byte { return s.data }
 
 // Units returns the units of a resolved source as a consumer reads them,
 // and nil in every other state. They belong to this source: an id here
-// says nothing about a unit with the same id in another source.
+// says nothing about a unit with the same id in another source. A source in
+// StateAlreadyResolved has none of its own, so that the units of one
+// manifest are never counted twice.
 func (s *Source) Units() []manifest.Unit {
-	if s.Manifest == nil {
+	if s.Manifest == nil || !s.State.Resolved() {
 		return nil
 	}
 	return s.Manifest.EffectiveUnits()
@@ -280,8 +285,8 @@ func (r *Result) Counts() map[State]int {
 }
 
 // Children returns the indexes of the sources declared by the source at
-// parent, in the order written. A parent of -1 gives the entries of the
-// primary manifest.
+// parent, in the order written. A parent of PrimaryIndex gives the entries
+// of the primary manifest.
 func (r *Result) Children(parent int) []int {
 	var out []int
 	for i := range r.Sources {
@@ -290,6 +295,37 @@ func (r *Result) Children(parent int) []int {
 		}
 	}
 	return out
+}
+
+// Holder follows Source.SameAs from the source at index to the source that
+// was given the read of its manifest, and reports whether that read gave a
+// manifest.
+//
+// For a source that was read itself, holder is index. For a source in
+// StateAlreadyResolved or StateCycle it is the source SameAs leads to, and
+// PrimaryIndex when that is the primary manifest, which the caller holds.
+// resolved is true for the primary manifest and for a holder in a resolved
+// state. It is false when the one read of the manifest failed: then no
+// entry of the session has it, and the state of the holder says why.
+//
+// An index outside Result.Sources gives PrimaryIndex and false.
+func (r *Result) Holder(index int) (holder int, resolved bool) {
+	if index < 0 || index >= len(r.Sources) {
+		return PrimaryIndex, false
+	}
+	// A pointer leads to a source that was planned earlier, so the walk
+	// ends; the count is a second guard.
+	for range r.Sources {
+		s := &r.Sources[index]
+		if s.State != StateAlreadyResolved && s.State != StateCycle {
+			break
+		}
+		if s.SameAs == PrimaryIndex {
+			return PrimaryIndex, true
+		}
+		index = s.SameAs
+	}
+	return index, r.Sources[index].State.Resolved()
 }
 
 // CodePrimaryPathInvalid: Primary.Path breaks the path rule.
@@ -361,9 +397,12 @@ func Resolve(ctx context.Context, p Primary, o Options) (*Result, error) {
 	return w.res, nil
 }
 
-// primaryIndex stands for the primary manifest where a source index is
-// expected.
-const primaryIndex = -1
+// PrimaryIndex stands for the primary manifest where the index of a source
+// is expected: in Source.Parent, in Source.SameAs and in Result.Holder.
+const PrimaryIndex = -1
+
+// primaryIndex is PrimaryIndex under the name the walk uses.
+const primaryIndex = PrimaryIndex
 
 // batch is the manifests block of one manifest, waiting to be read.
 type batch struct {

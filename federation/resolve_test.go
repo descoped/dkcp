@@ -847,3 +847,79 @@ func TestResolveRefusesBadArguments(t *testing.T) {
 		}
 	}
 }
+
+// Rule: already_resolved says that an entry was not read, not that its
+// manifest is there. Two entries share a url and the one read of it fails:
+// the second entry points at the failure, has no bytes and no units, and
+// Holder says that no entry of the session has the manifest.
+func TestAlreadyResolvedMayPointAtAFailure(t *testing.T) {
+	shared := `url: "` + site("shared") + `"`
+	primary := doc("hub", "{id: first, "+shared+"}", "{id: second, "+shared+"}", ref("fine"), `{id: third, url: "`+site("fine")+`"}`)
+
+	f := newFake(map[string]answer{site("shared"): {status: 503}}).serve("fine", doc("fine"))
+	res := resolve(t, primary, Options{Fetcher: f})
+	want := "1 -1 first fetch_failed -1\n1 -1 second already_resolved 0\n1 -1 fine resolved_url -1\n1 -1 third already_resolved 2\n"
+	if got := states(res); got != want {
+		t.Fatalf("states:\n%s", got)
+	}
+	// One read of the shared url, and no second attempt for the entry that
+	// points at the failure.
+	if got := f.asked(); !slices.Equal(got, []string{site("fine"), site("fine") + ".sig", site("shared")}) {
+		t.Errorf("requests: %v", got)
+	}
+	for _, id := range []string{"second", "third"} {
+		s := only(t, res, id)
+		if s.Units() != nil || s.Bytes() != nil || s.Manifest != nil || !s.Digest.IsZero() || s.State.Resolved() {
+			t.Errorf("%s: an entry that was not read carries a manifest", id)
+		}
+	}
+	for index, want := range []struct {
+		holder   int
+		resolved bool
+	}{
+		{0, false}, // first: its own read failed
+		{0, false}, // second: points at the failure
+		{2, true},  // fine: read
+		{2, true},  // third: points at a manifest
+	} {
+		holder, resolved := res.Holder(index)
+		if holder != want.holder || resolved != want.resolved {
+			t.Errorf("Holder(%d) = %d, %v; want %d, %v", index, holder, resolved, want.holder, want.resolved)
+		}
+	}
+	if got := res.Sources[0].Cause; got != "http_503" {
+		t.Errorf("the holder says why: cause %q", got)
+	}
+	for _, index := range []int{-1, -7, len(res.Sources), 1 << 30} {
+		if holder, resolved := res.Holder(index); holder != PrimaryIndex || resolved {
+			t.Errorf("Holder(%d) = %d, %v", index, holder, resolved)
+		}
+	}
+}
+
+// Rule: Holder follows a cycle to the manifest that is already held: the
+// primary manifest, or the ancestor the entry names.
+func TestHolderOfACycle(t *testing.T) {
+	f := newFake(nil)
+	f.serve("b", doc("b", ref("c"), `{id: home, url: "`+site("hub")+`"}`))
+	f.serve("c", doc("c", ref("b"), ref("mirror-of-hub")))
+	f.remote[site("mirror-of-hub")] = answer{body: doc("hub", ref("b"))}
+	res := resolve(t, doc("hub", ref("b")), Options{Fetcher: f, Follow: FollowAll})
+	want := "1 -1 b resolved_url -1\n2 0 c resolved_url -1\n2 0 home cycle -1\n3 1 b cycle 0\n3 1 mirror-of-hub cycle -1\n"
+	if got := states(res); got != want {
+		t.Fatalf("states:\n%s", got)
+	}
+	for index, want := range []struct {
+		holder   int
+		resolved bool
+	}{{0, true}, {1, true}, {PrimaryIndex, true}, {0, true}, {PrimaryIndex, true}} {
+		if holder, resolved := res.Holder(index); holder != want.holder || resolved != want.resolved {
+			t.Errorf("Holder(%d) = %d, %v; want %d, %v", index, holder, resolved, want.holder, want.resolved)
+		}
+	}
+	// The source that read the primary manifest's own bytes is not a second
+	// copy of its units.
+	if s := only(t, res, "mirror-of-hub"); s.Units() != nil || s.Manifest != nil {
+		t.Error("a cycle carries units")
+	}
+}
