@@ -1,7 +1,8 @@
 # Findings from the `author` module
 
 From building the model-backed drafting of `intent`, `triggers`, `not_for`, `kind`, `audience`, `scope` and
-`depends_on`. Two lists: what in the KCP spec made drafting ambiguous, and what in llm-client was missing or awkward.
+`depends_on`. Three lists: what in the KCP spec made drafting ambiguous, what in llm-client was missing or awkward,
+and what `author` needs from the core.
 
 `SPEC.md:n` is a line of `SPEC.md` at tag `v0.34.0`. The evidence from models is in the cassettes under
 `author/testdata/cassettes/` (claude-haiku-5-5, gpt-6-luna, gemini-3.5-flash-lite, recorded 2026-12-23).
@@ -389,3 +390,28 @@ code; a cassette holds no request and no header, so no credential can reach it.
   each had to be found by reading everything.
 - **Ask.** In "Upgrading", one line for each change that can alter what a 0.3 program sees at run time without a
   compile error.
+
+## C. Needed from the core
+
+`author` is its own module. It can import the exported packages of the core and nothing under `internal/`.
+
+### C1. An exported comparison key for text, without the cut
+
+- **Where.** `author/check.go`, `sameText`: the check that no `not_for` entry and no eval question is there twice.
+- **Problem.** The core has one definition of "the same text without regard to letter case", and `author` can
+  reach it only as `manifest.TriggerKey`, which first cuts the text to 60 code points. A `not_for` entry and an
+  eval question may be 200 code points long, so with `TriggerKey` two entries that share their first 60 would be
+  one. `author` uses `strings.EqualFold` for these two lists. That is the same relation as today's `TriggerKey`
+  without the cut, and it will not be once the core compares in the normal form of the query engine (NFC, case
+  fold, NFC): "café" written in NFC and in NFD is then one trigger and still two `not_for` entries.
+- **Ask.** An exported function of the core that returns the comparison key of a text of any length: the normal
+  form `manifest.TriggerKey` and `query` use, with no cut. `TriggerKey` is then that key of the cut text, and
+  `sameText` becomes a comparison of two keys.
+
+### C2. The path of `unknown_audience` has no index
+
+- **Where.** `validate/rules_core.go`, `checkUnits`: `unknown_audience` is reported at `units[n].audience`, where
+  `dangling_depends_on` and the trigger diagnostics are reported at the entry (`units[n].depends_on[i]`).
+- **Problem.** A refusal of a draft names the list and not the entry, and two unknown values give two
+  diagnostics with one path.
+- **Ask.** Report it at `units[n].audience[i]`.

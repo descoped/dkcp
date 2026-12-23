@@ -1271,8 +1271,7 @@ the rule table and the boundary "describing against instructing" disagree). A2, 
 eight validation pairs in `conformance/proposed/fixtures/` (`triggers/`, `depends-on/`, `audience/`,
 `required-text/`). The two for A10 state what the spec says and pass. The other six are open: the two for A2
 agree with the code since the validator has the rule, and the four for A11 and A12 differ. A1, A3 to A8 and A13
-settle what a tool that writes a manifest does, which a manifest
-fixture cannot express.
+settle what a tool that writes a manifest does, which a manifest fixture cannot express.
 
 **Drafts go through the read path.** Since 2026-12-23 `author` has no reading of a manifest of its own. A drafted
 unit is written as YAML, read by `document` and `manifest` under the normal limits and judged by `validate`; a
