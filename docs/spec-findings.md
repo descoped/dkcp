@@ -1012,3 +1012,24 @@ MIME type.
 **Fixtures.** None yet in `conformance/proposed/`: a serving fixture is a manifest plus the expected answer on
 each path, and needs the real catalog. The rows of `TestGateTable` are the cases and move there with it.
 
+---
+
+## 18. Findings from minimal YAML edits (Y1 to Y5)
+
+Found while writing `yamledit`, the engine that changes one value in a manifest and leaves every other byte as it
+was. It is what `dkcp sync` will write with. The evidence, the library decision and the measurements are in
+[`findings-inbox/yamledit.md`](findings-inbox/yamledit.md). Over the 158 upstream YAML files, 43,432 scalar
+edits, 3,474 insert and delete round trips and 7,703 deletes were verified with no refusal; every edit is checked
+by parsing the result again, and an edit that cannot be made exactly is refused with a code.
+
+| # | Finding | Resolution in dkcp | Proposed spec change |
+|---|---|---|---|
+| Y1 | `SPEC.md:135` requires YAML 1.2, but nothing says what a `%YAML` directive in a manifest means. The Go parser refuses `%YAML 1.2` and accepts `%YAML 1.1`; another library accepts both. So a manifest that states the required version is unreadable by one implementation, and one that states the wrong version is read (adds to P1) | Confirmed for `document` today: `%YAML 1.2` is refused as `invalid_yaml` and `%YAML 1.1` is read. To be corrected in `document`: `%YAML 1.2` is read, any other version or directive is refused with its own code | "A manifest MAY begin with `%YAML 1.2`. A parser MUST reject any other `%YAML` version." |
+| Y2 | What a plain scalar resolves to differs between YAML 1.1 and 1.2 readers, and real parsers mix the two: `2026-02-28` is a timestamp in one and a string in another, `1.10` is a float. The upstream files quote every date (236 of 236); 43 of 134 `version:` values are plain (adds to P1) | Field types come from KCP, never from YAML: a field is read from the scalar's source text (P1), so the reading does not depend on the resolver | Require quotes for dates and versions, or state that a field is read as text whatever YAML resolves |
+| Y3 | A tool that updates a manifest (hashes, dates) changes bytes a signature covers, and nothing says which bytes a tool may change. A rewrite through a YAML serialiser reorders keys, drops comments and changes quoting (relates to T1, T2) | An edit changes only the bytes of the node it names. Anchors, aliases, merge keys, tags and comments inside a replaced collection are refused, never guessed at | A note in the signing section: an updating tool SHOULD preserve every byte it does not mean to change, and a manifest is signed after the last edit |
+| Y4 | A value written by one tool must be read the same by every reader: a new string that looks like a boolean, a number, a date or null must be quoted. The spec does not say how a tool writes a scalar | A written string is quoted whenever a YAML 1.1 or 1.2 resolver could read it as another type (`no`, `off`, `1_000`, `2026-02-28`, `~`) | A sentence in §2.1 on writing: quote any string that a YAML 1.1 or 1.2 core resolver would not read as a string |
+| Y5 | A block scalar that ends the file without a final line break changes meaning when a line is added after it (its chomping changes). No rule requires a final line break | Such an edit is made only when the result is exact; one case is one byte from a round trip, by rule, and is documented | "A manifest SHOULD end with a line break" |
+
+**Fixtures.** Y1 gets a proposed pair with the correction in `document`. Y2 and Y4 are pinned by `yamledit`'s
+tests (295 named cases); proposed vectors for writing a scalar follow with `sync`.
+

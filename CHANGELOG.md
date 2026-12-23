@@ -125,3 +125,6 @@ All notable changes to this project are recorded here. The format follows
   effect on valid manifests. The findings register is corrected where a citation or a claim did not match the tag.
 - `dkcp mcp`: an `as_of` datetime without an offset is refused with `invalid_as_of`, as the core does; it was read
   as UTC.
+- `yamledit`: change, add or delete one value in a YAML file and leave every other byte as it was (comments,
+  order, quoting, line endings). An edit that cannot be made exactly is refused with a code; every result is parsed
+  again and compared before it is returned.
