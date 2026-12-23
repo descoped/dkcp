@@ -197,12 +197,14 @@ Section 2 lists where the API of a core package made a command awkward.
   acts on the terminal of a tool that prints it as it is.
 - **What dkcp does.** One rule, `signature.CheckKeyID`, for a key id that dkcp writes (`signature.Sign`,
   `dkcp keygen --key-id`, `dkcp sign --key-id` and the manifest's `signing.key_id` when `sign` takes the id from
-  it): 1 to 256 bytes of valid UTF-8, no control character, no bidirectional control, no line or paragraph
-  separator, no white space at either end; refused with `key_id_invalid`. Reading follows the specification:
+  it): 1 to 256 bytes of valid UTF-8, no control character, no line or paragraph separator, no character that
+  is not shown (Unicode format characters, the bidirectional controls among them, variation selectors and the
+  other default-ignorable code points), no white space at either end; refused with `key_id_invalid`. Reading
+  follows the specification:
   `signature.ParseEnvelope` accepts every non-empty key id, because refusing one would turn a valid signature into
   a failed one that every other verifier accepts. Every command escapes a key id it prints.
 - **Proposed change.** Give `key_id` a form in §16.2a and in §4 alike, for example 1 to 256 characters with no
-  control character and no white space at either end, as a MUST for a signer and a SHOULD-warn for a verifier, so
+  control character, no character that is not shown and no white space at either end, as a MUST for a signer and a SHOULD-warn for a verifier, so
   that existing envelopes stay valid. Add a strict parsing fixture for each side of the limit.
 - **Pinned by.** `TestCheckKeyID` and `TestSignAppliesTheKeyIDRuleAndTheParserDoesNot` in `signature`. A vector
   in `conformance/proposed/vectors/signature/envelope-strict-parsing.json` (an envelope whose key id holds a

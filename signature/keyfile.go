@@ -114,10 +114,11 @@ func Fingerprint(publicKey string) string {
 }
 
 // CheckKeyID applies the rule for a key id that a signer writes into an envelope or a tool writes into an
-// allowlist: 1 to [MaxKeyIDLength] bytes of valid UTF-8, with no control character, no character that reorders
-// the text around it (the bidirectional controls, the line and paragraph separators) and no white space at
-// either end. A key id is shown to people and typed into allowlists, so one that cannot be read or typed back
-// is refused where it would be created. The error is an *Error with ReasonKeyIDInvalid.
+// allowlist: 1 to [MaxKeyIDLength] bytes of valid UTF-8, with no control character, no line or paragraph
+// separator, no character that is not shown (a zero width space, a soft hyphen, a bidirectional control, a
+// variation selector) and no white space at either end. A key id is shown to people and typed into allowlists,
+// so one that cannot be read or typed back, or that looks like another one, is refused where it would be
+// created. The error is an *Error with ReasonKeyIDInvalid.
 //
 // This is the rule for writing. For reading, the strict parsing rules accept every non-empty string of Unicode
 // scalar values as key_id (SPEC.md §16.2a, rule 5), and ParseEnvelope follows them: an envelope another tool
@@ -137,8 +138,12 @@ func CheckKeyID(id string) error {
 		return bad("a key id starts or ends with white space")
 	}
 	for _, r := range id {
-		if unicode.IsControl(r) || unicode.Is(unicode.Bidi_Control, r) || r == 0x2028 || r == 0x2029 {
+		switch {
+		case unicode.IsControl(r) || r == 0x2028 || r == 0x2029:
 			return bad("a key id holds a control character")
+		case unicode.In(r, unicode.Cf, unicode.Variation_Selector, unicode.Other_Default_Ignorable_Code_Point):
+			// Cf has the bidirectional controls as well.
+			return bad("a key id holds a character that is not shown")
 		}
 	}
 	return nil

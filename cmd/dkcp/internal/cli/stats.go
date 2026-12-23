@@ -38,6 +38,9 @@ says that nothing has been recorded, and the exit code is 1. A database
 that exists and cannot be read, or is not a usage database, is exit code 2,
 and so is a wrong --days or --since.
 
+With --json a refusal is an object with "error" (the code) and "message";
+one about the database has "db_path" as well.
+
 `
 	return &Command{
 		Name:    "stats",

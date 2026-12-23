@@ -281,7 +281,7 @@ All notable changes to this project are recorded here. The format follows
   command; an argument the flag package could not read is printed on one line.
 - `dkcp validate --max-diagnostics` bounds the reader of the file as well as the rules.
 - A key id that `dkcp keygen` or `dkcp sign` writes is 1 to 256 bytes of text with no control character, no
-  bidirectional control and no white space at either end (`key_id_invalid`). An envelope from another tool is still
+  character that is not shown (a zero width space, a bidirectional control) and no white space at either end (`key_id_invalid`). An envelope from another tool is still
   read with any non-empty key id.
 - `dkcp verify --key`: a file that is not a public key file is `public_key_malformed`; one whose key has the
   encoding of no registered algorithm is `signature_public_key_encoding`; one over 16,384 bytes is

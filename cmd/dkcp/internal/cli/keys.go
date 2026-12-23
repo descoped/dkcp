@@ -50,7 +50,7 @@ func defaultKeyID(encoded string) string {
 // keyIDRule is the message for a key id that signature.CheckKeyID refuses;
 // its one verb is where the key id came from. The key id itself is not
 // repeated: it is refused for what it holds.
-const keyIDRule = "%s must be 1 to 256 bytes of text with no control character and no white space at either end"
+const keyIDRule = "%s must be 1 to 256 bytes of text with no control character, no character that is not shown and no white space at either end"
 
 // quoted returns s as a JSON string, with the characters that act on a
 // terminal as JSON escapes: a key id is shown the way an envelope writes
