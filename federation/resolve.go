@@ -1,0 +1,759 @@
+package federation
+
+import (
+	"context"
+	"errors"
+	"os"
+	"path"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/descoped/dkcp/diag"
+	"github.com/descoped/dkcp/document"
+	"github.com/descoped/dkcp/integrity"
+	"github.com/descoped/dkcp/manifest"
+	"github.com/descoped/dkcp/temporal"
+)
+
+// The limits of a session. The first five are the specification's; the
+// others are this implementation's, because the specification has none.
+const (
+	// DefaultMaxDepth is the deepest entry that is read, counted in hops
+	// from the primary manifest: an entry of the primary manifest is at
+	// depth 1. SPEC §14.3: "Parsers SHOULD enforce a maximum remote fetch
+	// depth. The RECOMMENDED default is 5."
+	DefaultMaxDepth = 5
+	// DefaultMaxManifests is the largest number of manifests a session
+	// reads, the primary manifest not counted. SPEC §3.6: "Parsers MUST
+	// enforce a maximum of unique manifests per session. RECOMMENDED
+	// default: 50."
+	DefaultMaxManifests = 50
+	// DefaultMaxBytes is the largest manifest read, 1 MiB. SPEC §3.6:
+	// "Remote manifests larger than 1 MB SHOULD be rejected".
+	DefaultMaxBytes int64 = 1 << 20
+	// DefaultMaxUnits is the largest number of units in a manifest that is
+	// read. SPEC §3.6: "Remote manifests containing more than 10,000 units
+	// SHOULD be rejected".
+	DefaultMaxUnits = 10_000
+	// DefaultFetchTimeout bounds one fetch. SPEC §3.6: "Parsers MUST
+	// enforce a timeout on remote manifest fetches. RECOMMENDED default:
+	// 10 seconds."
+	DefaultFetchTimeout = 10 * time.Second
+
+	// DefaultMaxEntries is the largest number of sources a session lists.
+	// It is dkcp's: a manifest of 1 MiB can declare tens of thousands of
+	// entries, and each would take a record.
+	DefaultMaxEntries = 1000
+	// DefaultConcurrency is the number of sources read at the same time.
+	// It is dkcp's.
+	DefaultConcurrency = 4
+	// MaxSignatureBytes is the largest signature file read, the size limit
+	// of a signature envelope (SPEC §16.2a, strict parsing rule 1).
+	MaxSignatureBytes int64 = 65536
+	// DefaultPrimaryPath is the path of the primary manifest inside the
+	// root directory when the caller names none.
+	DefaultPrimaryPath = "knowledge.yaml"
+)
+
+// Limits bound a session. A zero field takes its default. There is no
+// total time limit here: the context of Resolve carries the deadline of the
+// session.
+type Limits struct {
+	// MaxDepth is the deepest entry read; see DefaultMaxDepth.
+	MaxDepth int
+	// MaxManifests is the largest number of manifests read. A source that
+	// fails counts: the attempt was made.
+	MaxManifests int
+	// MaxBytes is the largest manifest, from a mirror or from a URL.
+	MaxBytes int64
+	// MaxUnits is the largest number of units in a manifest that is read,
+	// from a mirror or from a URL.
+	MaxUnits int
+	// FetchTimeout bounds each fetch: the manifest, and separately its
+	// signature file.
+	FetchTimeout time.Duration
+	// MaxEntries is the largest number of sources listed. Entries past it
+	// are counted in Result.Omitted.
+	MaxEntries int
+	// Concurrency is the number of sources read at the same time.
+	Concurrency int
+}
+
+func (l Limits) withDefaults() Limits {
+	if l.MaxDepth <= 0 {
+		l.MaxDepth = DefaultMaxDepth
+	}
+	if l.MaxManifests <= 0 {
+		l.MaxManifests = DefaultMaxManifests
+	}
+	if l.MaxBytes <= 0 {
+		l.MaxBytes = DefaultMaxBytes
+	}
+	if l.MaxUnits <= 0 {
+		l.MaxUnits = DefaultMaxUnits
+	}
+	if l.FetchTimeout <= 0 {
+		l.FetchTimeout = DefaultFetchTimeout
+	}
+	if l.MaxEntries <= 0 {
+		l.MaxEntries = DefaultMaxEntries
+	}
+	if l.Concurrency <= 0 {
+		l.Concurrency = DefaultConcurrency
+	}
+	return l
+}
+
+// Primary is the manifest a session starts from.
+type Primary struct {
+	// Manifest is the parsed manifest. Required. Resolve never changes it.
+	Manifest *manifest.Manifest
+	// URL is where the manifest is served, when the caller knows it. An
+	// entry anywhere in the graph that names it is a cycle.
+	URL string
+	// Path is the path of the manifest file inside Options.Root, with
+	// forward slashes. A local_mirror is relative to its directory. Empty
+	// means DefaultPrimaryPath.
+	Path string
+}
+
+// Options are the inputs of Resolve beside the primary manifest.
+type Options struct {
+	// At, IncludeAllTemporal, Environment and SkipArchive are as in
+	// DeclareOptions. They apply to every manifest of the session.
+	At                 temporal.Bound
+	IncludeAllTemporal bool
+	Environment        string
+	SkipArchive        bool
+
+	// Root is the directory local mirrors are read in: the directory of
+	// the primary manifest or one above it. With no Root, no mirror is
+	// consulted.
+	Root *os.Root
+	// Fetcher fetches URLs. With no Fetcher, a source without a local
+	// mirror ends in StateNotFetched and no connection is opened.
+	Fetcher Fetcher
+
+	// Follow decides, for one resolved source, whether the entries of its
+	// own manifests block are read too. It is where a caller applies its
+	// trust decision: the source carries the digest, the signature bytes
+	// and the URL for it. Follow is called on the goroutine that called
+	// Resolve, one source at a time, in the order of Result.Sources.
+	//
+	// With no Follow, only the entries of the primary manifest are read.
+	// That is the reading of SPEC §16.4 for a caller that has made no
+	// trust decision: "Renderers MUST NOT auto-traverse federation edges
+	// from manifests below trusted tier." A caller that wants the "full
+	// transitive graph" of §3.6 passes FollowAll.
+	Follow func(Source) bool
+
+	// EnforcePins makes a version pin that is not satisfied end the source
+	// in StatePinNotSatisfied, with its manifest withheld. The default is
+	// the specification's: the source resolves and Source.Pin carries the
+	// warning.
+	EnforcePins bool
+
+	// Limits bound the session.
+	Limits Limits
+}
+
+// FollowAll is a Follow that reads the manifests block of every resolved
+// source, within the limits.
+func FollowAll(Source) bool { return true }
+
+// SignatureState says what is known about the signature file of a source.
+type SignatureState string
+
+// The states of a signature file.
+const (
+	// SignatureNotChecked: the source did not resolve, so no signature
+	// file was looked for.
+	SignatureNotChecked SignatureState = ""
+	// SignatureFound: Source.Signature holds the bytes of the file.
+	SignatureFound SignatureState = "signature_found"
+	// SignatureAbsent: there is no signature file: no file beside the
+	// mirror, or a 404 or 410 at the signature URL.
+	SignatureAbsent SignatureState = "signature_absent"
+	// SignatureUnavailable: whether there is a signature file could not be
+	// found out. It is not the same as absent: a caller must not tier such
+	// a source as unsigned on this evidence.
+	SignatureUnavailable SignatureState = "signature_unavailable"
+)
+
+// Source is one declared entry and what became of it.
+type Source struct {
+	// Entry is the declaration.
+	Entry Entry
+	// Parent is the index in Result.Sources of the source whose manifest
+	// declares this entry, and -1 for an entry of the primary manifest.
+	Parent int
+	// Depth is the number of hops from the primary manifest, from 1.
+	Depth int
+	// State is the one state the source ended in.
+	State State
+	// Cause is the code from the layer below, when there is one: a reason
+	// code of package netguard, "http_503", a path code, a PinCode.
+	Cause string
+	// Detail says more for a person. It is never matched by tests.
+	Detail string
+	// SameAs is, for StateAlreadyResolved and StateCycle, the index of the
+	// source that holds the manifest, and -1 when that is the primary
+	// manifest. It is -1 in every other state.
+	SameAs int
+
+	// MirrorPath is the path inside the root the bytes were read from,
+	// when they came from a local mirror.
+	MirrorPath string
+	// MirrorIgnored is true when the entry declares a local_mirror that
+	// was not consulted: the declaring manifest was itself fetched, or the
+	// caller gave no root directory.
+	MirrorIgnored bool
+	// RetrievedFrom is the URL the bytes came from, after redirects, when
+	// they were fetched. It is the origin a trust decision uses.
+	RetrievedFrom string
+	// ContentType is the Content-Type header of a fetched manifest. It is
+	// recorded and not judged.
+	ContentType string
+	// Digest is the SHA-256 digest of the bytes that were read, also when
+	// they turned out not to be a manifest.
+	Digest integrity.Digest
+	// Manifest is the parsed manifest of a resolved source, and nil in
+	// every other state. Its units are this source's own.
+	Manifest *manifest.Manifest
+	// Diagnostics are the findings of parsing the bytes.
+	Diagnostics []diag.Diagnostic
+	// Pin is the outcome of the entry's version pin.
+	Pin PinResult
+
+	// Signature holds the bytes of the signature file when SignatureState
+	// is SignatureFound. They are not parsed or verified here.
+	Signature []byte
+	// SignatureState says whether a signature file was found.
+	SignatureState SignatureState
+	// SignatureFrom is the URL, or the path inside the root, where the
+	// signature file was looked for.
+	SignatureFrom string
+	// SignatureCause says why the signature is unavailable.
+	SignatureCause string
+
+	data []byte
+}
+
+// Bytes returns the bytes that were read for the source: exactly what a
+// signature covers. It is nil when nothing was read. The caller must not
+// change them.
+func (s *Source) Bytes() []byte { return s.data }
+
+// Units returns the units of a resolved source as a consumer reads them,
+// and nil in every other state. They belong to this source: an id here
+// says nothing about a unit with the same id in another source.
+func (s *Source) Units() []manifest.Unit {
+	if s.Manifest == nil {
+		return nil
+	}
+	return s.Manifest.EffectiveUnits()
+}
+
+// Result is the outcome of a session.
+type Result struct {
+	// Sources holds one record per declared entry: the entries of the
+	// primary manifest in the order written, then the entries of each
+	// resolved source of that level, in the order of those sources, and
+	// so on level by level. The order does not depend on timing.
+	Sources []Source
+	// Omitted is the number of entries not listed because the session
+	// already held Limits.MaxEntries sources (code CodeLimitEntries).
+	Omitted int
+	// Read is the number of manifests the session read or tried to read:
+	// what Limits.MaxManifests counts.
+	Read int
+}
+
+// Counts returns the number of sources in each state.
+func (r *Result) Counts() map[State]int {
+	counts := map[State]int{}
+	for i := range r.Sources {
+		counts[r.Sources[i].State]++
+	}
+	return counts
+}
+
+// Children returns the indexes of the sources declared by the source at
+// parent, in the order written. A parent of -1 gives the entries of the
+// primary manifest.
+func (r *Result) Children(parent int) []int {
+	var out []int
+	for i := range r.Sources {
+		if r.Sources[i].Parent == parent {
+			out = append(out, i)
+		}
+	}
+	return out
+}
+
+// CodePrimaryPathInvalid: Primary.Path breaks the path rule.
+const CodePrimaryPathInvalid = "primary_path_invalid"
+
+// Resolve reads the manifests the primary manifest declares.
+//
+// For each active entry, in this order: when the entry has a local_mirror,
+// a root directory was given and the file exists, the manifest is read from
+// it and the url is not fetched, whatever the file turns out to hold.
+// Otherwise the url is fetched through the Fetcher. Then, where the
+// manifest was fetched, the signature file is looked for at the URL the
+// bytes came from with ".sig" added to its path, and for a mirror in the
+// file beside it.
+//
+// The walk goes level by level. Which entry reads a URL, which entries are
+// a cycle or already resolved, and which fall outside the limits is decided
+// in declaration order before any of the level is read, so the result does
+// not depend on which fetch finishes first. The sources of a level are read
+// at the same time, at most Limits.Concurrency of them.
+//
+// When ctx is done, nothing more is started; every source that was not
+// finished ends in StateCancelled, and Resolve returns once the fetches
+// that were running have stopped. No goroutine outlives the call.
+//
+// The error is an *Error and is about the arguments only. A source that
+// fails is never an error of the session.
+func Resolve(ctx context.Context, p Primary, o Options) (*Result, error) {
+	if p.Manifest == nil {
+		return nil, &Error{Code: CodePrimaryMissing}
+	}
+	lim := o.Limits.withDefaults()
+	primaryPath := p.Path
+	if primaryPath == "" {
+		primaryPath = DefaultPrimaryPath
+	}
+	if code, problem := manifest.CheckPath(primaryPath); code != "" {
+		return nil, &Error{Code: CodePrimaryPathInvalid, Detail: problem}
+	}
+	w := &walk{
+		lim:     lim,
+		opts:    o,
+		res:     &Result{},
+		visited: map[string]int{},
+		escape:  escapeError(o.Root),
+	}
+	declared, err := Declare(p.Manifest, w.declareOptions(p.URL, lim.MaxEntries))
+	if err != nil {
+		return nil, err
+	}
+	if p.URL != "" {
+		identity, _, _ := Identity(p.URL)
+		w.visited[identity] = primaryIndex
+	}
+	if doc := p.Manifest.Document(); doc != nil {
+		w.primaryDigest, _ = integrity.Sum(integrity.SHA256, doc.Bytes())
+	}
+	w.res.Omitted = declared.Omitted
+
+	level := []batch{{
+		parent: primaryIndex, depth: 1, entries: declared.Entries,
+		local: true, dir: path.Dir(path.Clean(primaryPath)), follow: true,
+	}}
+	for len(level) > 0 {
+		tasks := w.plan(ctx, level)
+		w.run(ctx, tasks)
+		level = w.next(ctx, tasks)
+	}
+	return w.res, nil
+}
+
+// primaryIndex stands for the primary manifest where a source index is
+// expected.
+const primaryIndex = -1
+
+// batch is the manifests block of one manifest, waiting to be read.
+type batch struct {
+	// parent is the source that declares the entries.
+	parent  int
+	depth   int
+	entries []Entry
+	// local is true when the declaring manifest was read from the file
+	// system: only then are its local mirrors consulted. dir is its
+	// directory inside the root.
+	local bool
+	dir   string
+	// follow is false when the caller did not ask to read these entries.
+	follow bool
+}
+
+// task is one source that the plan gave a read.
+type task struct {
+	index int
+	local bool
+	dir   string
+}
+
+type walk struct {
+	lim  Limits
+	opts Options
+	res  *Result
+	// visited maps the Identity of every URL the session gave a read to
+	// the source that holds it.
+	visited map[string]int
+	// primaryDigest is the digest of the primary manifest's bytes, when
+	// they are known.
+	primaryDigest integrity.Digest
+	// escape is the error the root gives for a path that leaves it.
+	escape error
+}
+
+func (w *walk) declareOptions(primaryURL string, maxEntries int) DeclareOptions {
+	return DeclareOptions{
+		At: w.opts.At, IncludeAllTemporal: w.opts.IncludeAllTemporal,
+		Environment: w.opts.Environment, SkipArchive: w.opts.SkipArchive,
+		PrimaryURL: primaryURL, MaxEntries: maxEntries,
+	}
+}
+
+// plan lists the entries of a level as sources and decides, in declaration
+// order, which of them are read. It is the only place where the visited set
+// and the count are changed before a read, so both are the same for the
+// same input.
+func (w *walk) plan(ctx context.Context, level []batch) []task {
+	var tasks []task
+	for _, b := range level {
+		for _, e := range b.entries {
+			if len(w.res.Sources) >= w.lim.MaxEntries {
+				w.res.Omitted++
+				continue
+			}
+			index := len(w.res.Sources)
+			w.res.Sources = append(w.res.Sources, Source{
+				Entry: e, Parent: b.parent, Depth: b.depth,
+				State: e.State, Detail: e.Detail, SameAs: primaryIndex,
+			})
+			s := &w.res.Sources[index]
+			if e.State != StateActive {
+				continue
+			}
+			held, seen := w.visited[e.Identity]
+			switch {
+			case b.depth > w.lim.MaxDepth:
+				s.State, s.Detail = StateLimitDepth, "deeper than the depth limit"
+			case ctx.Err() != nil:
+				w.cancel(ctx, s)
+			case !b.follow:
+				s.State, s.Detail = StateNotFollowed, "the declaring manifest's entries are not followed"
+			case seen && w.onPath(held, b.parent):
+				s.State, s.SameAs = StateCycle, held
+				s.Detail = "the url is that of a manifest on the path to this entry"
+			case seen:
+				s.State, s.SameAs = StateAlreadyResolved, held
+				s.Detail = "another entry of the session has the same url"
+			case w.res.Read >= w.lim.MaxManifests:
+				s.State, s.Detail = StateLimitCount, "the session has read its limit of manifests"
+			default:
+				w.visited[e.Identity] = index
+				w.res.Read++
+				tasks = append(tasks, task{index: index, local: b.local, dir: b.dir})
+			}
+		}
+	}
+	return tasks
+}
+
+// onPath reports whether the source at held is the primary manifest, or is
+// the source at from or one of the sources that lead to it. Such a URL is
+// in the entry's own fetch chain, which is what SPEC §14.3 calls a cycle;
+// any other visited URL is the second side of a diamond.
+func (w *walk) onPath(held, from int) bool {
+	if held == primaryIndex {
+		return true
+	}
+	for i := from; i != primaryIndex; i = w.res.Sources[i].Parent {
+		if i == held {
+			return true
+		}
+	}
+	return false
+}
+
+// run reads the sources of a level, at most Limits.Concurrency at a time,
+// and returns when every one of them has a state. A source is started when
+// a slot is free, in declaration order, so the sources that a session with
+// a deadline gets to are the first ones. Each goroutine writes to its own
+// source and to nothing else.
+func (w *walk) run(ctx context.Context, tasks []task) {
+	slots := make(chan struct{}, w.lim.Concurrency)
+	var wg sync.WaitGroup
+	for _, t := range tasks {
+		s := &w.res.Sources[t.index]
+		select {
+		case slots <- struct{}{}:
+		case <-ctx.Done():
+			w.cancel(ctx, s)
+			continue
+		}
+		wg.Go(func() {
+			defer func() { <-slots }()
+			if ctx.Err() != nil {
+				w.cancel(ctx, s)
+				return
+			}
+			w.resolve(ctx, s, t)
+		})
+	}
+	wg.Wait()
+}
+
+// next builds the level below from the sources that resolved, in order.
+func (w *walk) next(ctx context.Context, tasks []task) []batch {
+	// A manifest that was reached through a redirect is also visited under
+	// the URL its bytes came from.
+	for _, t := range tasks {
+		s := &w.res.Sources[t.index]
+		if s.RetrievedFrom == "" || s.RetrievedFrom == s.Entry.Identity {
+			continue
+		}
+		if _, seen := w.visited[s.RetrievedFrom]; !seen {
+			w.visited[s.RetrievedFrom] = t.index
+		}
+	}
+
+	var level []batch
+	queued := 0
+	for _, t := range tasks {
+		s := w.res.Sources[t.index]
+		if !s.State.Resolved() {
+			continue
+		}
+		refs := len(s.Manifest.Manifests.Value())
+		if refs == 0 {
+			continue
+		}
+		room := w.lim.MaxEntries - len(w.res.Sources) - queued
+		if room <= 0 {
+			w.res.Omitted += refs
+			continue
+		}
+		declared, err := Declare(s.Manifest, w.declareOptions("", room))
+		if err != nil {
+			// The options were accepted for the primary manifest, so this
+			// cannot happen; if it does, nothing below this source is read.
+			continue
+		}
+		w.res.Omitted += declared.Omitted
+		queued += len(declared.Entries)
+		b := batch{
+			parent: t.index, depth: s.Depth + 1, entries: declared.Entries,
+			local: s.State == StateResolvedMirror, dir: path.Dir(s.MirrorPath),
+		}
+		// Follow is asked only where its answer matters: entries past the
+		// depth limit, and entries of a cancelled session, get their state
+		// whatever it would say.
+		wanted := b.depth <= w.lim.MaxDepth && ctx.Err() == nil && len(declared.Active()) > 0
+		if wanted && w.opts.Follow != nil {
+			b.follow = w.opts.Follow(s)
+		}
+		level = append(level, b)
+	}
+	return level
+}
+
+// resolve reads one source: from its local mirror when there is one to
+// read, otherwise from its URL.
+func (w *walk) resolve(ctx context.Context, s *Source, t task) {
+	if s.Entry.LocalMirror != "" {
+		switch {
+		case !t.local || w.opts.Root == nil:
+			s.MirrorIgnored = true
+		case w.fromMirror(s, t.dir):
+			return
+		}
+	}
+	if w.opts.Fetcher == nil {
+		s.State, s.Detail = StateNotFetched, "no fetcher was given"
+		return
+	}
+	w.fromURL(ctx, s)
+}
+
+// fromMirror reads the source from its local mirror. It reports false when
+// no file is there, which is the one case where the url is fetched instead
+// (SPEC §3.6: "If local_mirror is absent or the file does not exist, the
+// parser SHOULD fetch url").
+func (w *walk) fromMirror(s *Source, dir string) bool {
+	mirror := s.Entry.LocalMirror
+	if code, problem := manifest.CheckPath(mirror); code != "" {
+		s.State, s.Cause, s.Detail = StateMirrorRefused, string(code), problem
+		return true
+	}
+	name := path.Join(dir, mirror)
+	if name == ".." || strings.HasPrefix(name, "../") {
+		s.State, s.Cause, s.Detail = StateMirrorRefused, CauseEscapesRoot, "the path leaves the root directory"
+		return true
+	}
+	file := readLocal(w.opts.Root, name, w.lim.MaxBytes, w.escape)
+	if !file.exists {
+		return false
+	}
+	s.MirrorPath = name
+	if file.state != "" {
+		s.State, s.Cause, s.Detail = file.state, file.cause, file.detail
+		return true
+	}
+	w.accept(s, file.data, StateResolvedMirror)
+	if !s.State.Resolved() {
+		return true
+	}
+	// "A file named <manifest>.sig beside the manifest" (SPEC §16.2a).
+	s.SignatureFrom = name + ".sig"
+	switch sig := readLocal(w.opts.Root, s.SignatureFrom, MaxSignatureBytes, w.escape); {
+	case !sig.exists:
+		s.SignatureState = SignatureAbsent
+	case sig.state != "":
+		s.SignatureState, s.SignatureCause = SignatureUnavailable, string(sig.state)
+	default:
+		s.SignatureState, s.Signature = SignatureFound, sig.data
+	}
+	return true
+}
+
+// fromURL fetches the source, and then its signature file.
+func (w *walk) fromURL(ctx context.Context, s *Source) {
+	resp, err := w.fetch(ctx, Request{URL: s.Entry.Identity, MaxBytes: w.lim.MaxBytes})
+	if err != nil {
+		w.fail(ctx, s, err)
+		return
+	}
+	// The limit and the final URL are checked here too: the walk does not
+	// rest on a Fetcher keeping its contract.
+	if int64(len(resp.Body)) > w.lim.MaxBytes {
+		s.State, s.Detail = StateTooLarge, "the body is larger than the limit"
+		return
+	}
+	final := resp.URL
+	if final == "" {
+		final = s.Entry.Identity
+	}
+	origin, state, _ := Identity(final)
+	if state != "" {
+		s.State, s.Cause, s.Detail = StateFetchFailed, CauseFinalURL, "the fetcher reported a final URL that is not https"
+		return
+	}
+	s.RetrievedFrom, s.ContentType = origin, resp.ContentType
+	w.accept(s, resp.Body, StateResolvedURL)
+	if !s.State.Resolved() {
+		return
+	}
+
+	// "For an HTTP(S) manifest, at the manifest URL with .sig appended"
+	// (SPEC §16.2a). The URL is the one the bytes came from.
+	s.SignatureFrom = SignatureURL(origin)
+	sig, err := w.fetch(ctx, Request{URL: s.SignatureFrom, MaxBytes: MaxSignatureBytes})
+	var fetchErr *FetchError
+	switch {
+	case err == nil && int64(len(sig.Body)) <= MaxSignatureBytes:
+		s.SignatureState, s.Signature = SignatureFound, sig.Body
+	case err == nil:
+		s.SignatureState, s.SignatureCause = SignatureUnavailable, string(StateTooLarge)
+	case ctx.Err() != nil:
+		// The session ended before the source was complete. A manifest
+		// without its signature evidence is not handed over as resolved.
+		s.Manifest = nil
+		w.cancel(ctx, s)
+	case errors.As(err, &fetchErr) && fetchErr.State == StateNotFound:
+		s.SignatureState = SignatureAbsent
+	default:
+		s.SignatureState, s.SignatureCause = SignatureUnavailable, string(failure(err).State)
+	}
+}
+
+// fetch runs one fetch under the per-fetch timeout. An error that is due
+// to that timeout comes back as StateTimedOut whatever the Fetcher made of
+// it.
+func (w *walk) fetch(ctx context.Context, req Request) (*Response, error) {
+	fctx, stop := context.WithTimeout(ctx, w.lim.FetchTimeout)
+	defer stop()
+	resp, err := w.opts.Fetcher.Fetch(fctx, req)
+	switch {
+	case err == nil && resp == nil:
+		return nil, &FetchError{State: StateFetchFailed, Err: errors.New("the fetcher returned nothing")}
+	case err == nil:
+		return resp, nil
+	}
+	f := failure(err)
+	generic := f.State == StateFetchFailed || f.State == StateCancelled
+	if generic && ctx.Err() == nil && errors.Is(fctx.Err(), context.DeadlineExceeded) {
+		return nil, &FetchError{State: StateTimedOut, Cause: CauseTimeout, Err: err}
+	}
+	return nil, f
+}
+
+// fetchStates are the states a Fetcher may put a source in.
+var fetchStates = map[State]bool{
+	StateRefusedAddress: true, StateRefusedScheme: true, StateRefusedRedirects: true, StateRefusedTLS: true,
+	StateTooLarge: true, StateTimedOut: true, StateNotFound: true, StateUnauthorized: true,
+	StateFetchFailed: true, StateCancelled: true, StateURLInvalid: true, StateURLNotHTTPS: true,
+}
+
+// failure reads the error of a Fetcher. Anything that is not a FetchError
+// with a fetch state is StateFetchFailed.
+func failure(err error) *FetchError {
+	var f *FetchError
+	if errors.As(err, &f) && fetchStates[f.State] {
+		return f
+	}
+	if errors.Is(err, context.DeadlineExceeded) {
+		return &FetchError{State: StateTimedOut, Cause: CauseTimeout, Err: err}
+	}
+	return &FetchError{State: StateFetchFailed, Err: err}
+}
+
+// fail gives a source the state of a failed fetch.
+func (w *walk) fail(ctx context.Context, s *Source, err error) {
+	if ctx.Err() != nil {
+		w.cancel(ctx, s)
+		return
+	}
+	f := failure(err)
+	s.State, s.Cause = f.State, f.Cause
+	s.Detail = diag.Clip(err.Error(), 2*diag.MaxValueLength)
+}
+
+// cancel gives a source StateCancelled with the reason the context ended.
+func (w *walk) cancel(ctx context.Context, s *Source) {
+	s.State, s.Cause = StateCancelled, CauseContextCanceled
+	if errors.Is(ctx.Err(), context.DeadlineExceeded) {
+		s.Cause = CauseContextDeadline
+	}
+	s.Detail = "the session ended before the source was read"
+}
+
+// accept takes the bytes of a source and gives it its state. The bytes are
+// parsed by manifest.Parse with the session's size limit and every other
+// limit at its default: the rules for a manifest that was fetched are the
+// rules for a local one.
+func (w *walk) accept(s *Source, data []byte, resolved State) {
+	s.data = data
+	s.Digest, _ = integrity.Sum(integrity.SHA256, data)
+	if !w.primaryDigest.IsZero() && s.Digest == w.primaryDigest {
+		s.State, s.SameAs = StateCycle, primaryIndex
+		s.Detail = "the bytes are the primary manifest's own"
+		return
+	}
+	m, ds := manifest.Parse(data, document.Limits{MaxBytes: int(w.lim.MaxBytes)})
+	s.Diagnostics = ds
+	if m == nil || diag.HasErrors(ds) {
+		s.State, s.Detail = StateMalformed, "the bytes are not a manifest"
+		if errs := diag.WithSeverity(ds, diag.SeverityError); len(errs) > 0 {
+			s.Cause = string(errs[0].Code)
+		}
+		return
+	}
+	if len(m.Units.Value()) > w.lim.MaxUnits {
+		s.State, s.Detail = StateTooManyUnits, "more units than the limit"
+		return
+	}
+	s.Pin = CheckPin(s.Entry.Pin, m.Version.Value())
+	if w.opts.EnforcePins && !s.Pin.Satisfied() {
+		s.State, s.Cause = StatePinNotSatisfied, string(s.Pin.Code)
+		s.Detail = "the version pin is not satisfied and pins are enforced"
+		return
+	}
+	s.Manifest, s.State, s.Detail = m, resolved, ""
+}
