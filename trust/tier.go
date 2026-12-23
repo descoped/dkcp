@@ -120,6 +120,9 @@ const (
 	WarningSigningDeclaredEnvelopeAbsent = "signing_declared_envelope_absent"
 	// WarningDeclaredKeyIDMismatch: the manifest declares a signing key id and no verified signature has it.
 	WarningDeclaredKeyIDMismatch = "declared_key_id_mismatch"
+	// WarningRevokedKeySignature: a verified signature is from a key in Options.RevokedKeys and another
+	// signature decided the tier. The revoked one gave no standing.
+	WarningRevokedKeySignature = "revoked_key_signature"
 	// HintCRLFSuspected: the signature is not valid over the manifest bytes and is valid over the same text with
 	// the other line endings. Version control rewrote the file (finding T2). The tier stays failed.
 	HintCRLFSuspected = "crlf_suspected"
@@ -169,9 +172,13 @@ type Candidate struct {
 	OutOfScope bool
 	// ViaScope says the standing comes from an entry with a scope, so it rests on the origin.
 	ViaScope bool
-	// Determining says this candidate determined the tier (SPEC.md §16.2a).
+	// Revoked says the candidate verified and its key is one of Options.RevokedKeys. Such a candidate has no
+	// standing, whatever the allowlist holds.
+	Revoked bool
+	// Determining says this candidate gave the tier. It is the same candidate as Decision.Determining.
 	Determining bool
-	// Status is valid, unknown-key, unsupported or invalid.
+	// Status is valid for a candidate with standing, unknown-key for a verified candidate without it,
+	// unsupported for one that was not checked, and invalid for one that failed or whose key is revoked.
 	Status SignatureStatus
 }
 
@@ -197,7 +204,8 @@ type Decision struct {
 	// Origin is the origin the rules used: the unknown origin when none was given.
 	Origin Origin
 	// Pinned says an allowlist scope covers the origin, so a signature is required. PinnedBy is the key id of
-	// the first entry that pins it.
+	// the first entry that pins it, in the order of the allowlist file. That file is the consumer's own, so its
+	// order is not chosen by the party being judged; which entry is named changes no tier.
 	Pinned   bool
 	PinnedBy string
 	// QuantumSafePinned says a scope of an entry with a quantum-safe algorithm covers the origin, so a
@@ -208,12 +216,14 @@ type Decision struct {
 	// SignatureStatus is valid, unknown-key, absent, invalid or unchecked. It is not lowered by a cap: a
 	// manifest capped at known still has a valid signature.
 	SignatureStatus SignatureStatus
-	// Candidates holds every signature of the envelope, in envelope order. It is empty when there is no envelope
-	// or the envelope is malformed.
+	// Candidates holds every signature of the envelope, in envelope order: it mirrors the file, and Position
+	// names each entry. It is empty when there is no envelope or the envelope is malformed. Nothing else in a
+	// Decision depends on that order.
 	Candidates []Candidate
-	// Determining is the candidate that determined the tier, or nil when no signature verified.
+	// Determining is the candidate that gave the tier: of all verified candidates, the one that by itself gives
+	// the highest tier. It is nil for the failed tier and when there is no envelope.
 	Determining *Candidate
-	// Warnings are to be shown to the consumer.
+	// Warnings are to be shown to the consumer. Warnings about single signatures are in envelope order.
 	Warnings []Warning
 	// RequireUnitHashes says standing-context eligibility is limited to units with a verified content hash,
 	// because the trusted tier rests on a corroborated origin (C14).
@@ -335,8 +345,9 @@ type Options struct {
 	// CapExpired caps at known a manifest whose root temporal.valid_until is before Input.Now, or cannot be
 	// read. This setting is this implementation's (finding T3) and is off by default.
 	CapExpired bool
-	// RevokedKeys are keys whose signature makes a manifest failed. This setting is this implementation's
-	// (finding T3); the allowlist format has no revocation.
+	// RevokedKeys are keys the consumer no longer accepts. A signature from one gives no standing: alone it makes
+	// the manifest failed, and beside other signatures it is reported with a warning and the others decide.
+	// This setting is this implementation's (finding T3); the allowlist format has no revocation.
 	RevokedKeys []RevokedKey
 }
 
@@ -376,13 +387,37 @@ type Input struct {
 //  4. The envelope is verified by the signature package. A malformed envelope, a top-level signature that is
 //     unsupported or fails, and an additional signature that fails each give failed.
 //  5. Only verified candidates are matched against the allowlist. A candidate has standing when an entry equals
-//     it in key id, algorithm and public key and has no scope or a scope that covers the origin.
-//  6. The determining candidate is the first with standing and a quantum-safe algorithm, else the first with
-//     standing, else the top level. A quantum-safe pinned origin requires the first kind. Without standing the
-//     tier is known, or failed when the origin is pinned.
-//  7. With standing the tier is trusted, unless a cap lowers it to known: derived origin evidence under a scoped
-//     key (C13), a retrieval URL outside serving.manifest (C22), or the policy require_quantum_safe with a
-//     determining candidate that is not quantum-safe (C28). Every cap that applies is named.
+//     it in key id, algorithm and public key and has no scope or a scope that covers the origin, and its key is
+//     not revoked.
+//  6. Every verified candidate is judged by itself. Without standing it gives known, or failed when the origin
+//     is pinned. On a quantum-safe pinned origin a candidate gives failed unless it has standing and a
+//     quantum-safe algorithm. A candidate with a revoked key gives failed.
+//  7. With standing a candidate gives trusted, unless a cap lowers it to known: derived origin evidence under a
+//     scoped key (C13), a retrieval URL outside serving.manifest (C22), or the policy require_quantum_safe with
+//     a candidate that is not quantum-safe (C28). Every cap that applies is named.
+//  8. The tier of the manifest is the highest tier that any one verified candidate gives by itself, and
+//     Determining is that candidate.
+//
+// # The tier does not depend on the order of signatures
+//
+// The envelope is not itself signed, so whoever delivers the files can reorder its signatures and remove any of
+// them. A rule that reads "the first signature with standing" is therefore decided by the party being judged,
+// and a rule that gives a lower tier because a second valid signature is present only invites dropping it. So:
+//
+//   - Adding a valid signature never lowers the tier, and removing one never raises it.
+//   - Every order of the same signatures gives the same tier, the same reasons and the same determining
+//     candidate.
+//
+// When several candidates give the same tier, Determining is chosen by a fixed preference that does not look at
+// the position: a candidate with standing before an allowlisted one out of scope before one that is not
+// allowlisted before a revoked one; then a quantum-safe algorithm (SPEC.md §16.2a); then fewer reasons; then
+// standing that does not rest on the origin; then the reasons, the key id, the algorithm and the public key in
+// byte order. Two candidates still equal after that are the same key under the same id, and the earlier one is
+// named.
+//
+// One thing about an envelope is not order-free, and it is the signature package's rule, not a choice made here:
+// a signature that fails its check makes the whole envelope failed, wherever it stands (SPEC.md §16.2a). The
+// statements above are about signatures that verify.
 func Decide(in Input) Decision {
 	return decide(in, signature.Verify)
 }
@@ -463,7 +498,7 @@ func decide(in Input, verify func(manifest, envelope []byte) signature.Result) D
 				"%q, which was not checked: %s", c.Position, clip(c.Algorithm), c.Reason))
 		}
 	}
-	if sharedComponentKey(result) {
+	if result.SharedComponentKey() {
 		d.warn(WarningSharedComponentKey, "", "two signatures of the envelope share a component key; a component "+
 			"key must not be used in any other key (RFC-0033 §5.3)")
 	}
@@ -473,11 +508,18 @@ func decide(in Input, verify func(manifest, envelope []byte) signature.Result) D
 		return d.fail(Reason(result.Reason), "the signature envelope did not verify: "+result.Detail)
 	}
 
-	// Rule 5. verifiedCandidates returns none unless the whole result verified, so a candidate that was not
+	// Rule 5. VerifiedCandidates returns none unless the whole result verified, so a candidate that was not
 	// checked, or that sits beside a failed one, is never compared with the allowlist.
 	verified := map[int]bool{}
-	for _, c := range verifiedCandidates(result) {
+	for _, c := range result.VerifiedCandidates() {
 		verified[c.Position] = true
+	}
+	if !verified[0] {
+		// A verified result always has a verified top level. A result without one breaks that promise, and
+		// nothing is built on it.
+		d.SignatureStatus = StatusInvalid
+		return d.fail(ReasonNoVerifiedCandidate, "the envelope is reported as verified and has no verified "+
+			"top-level signature")
 	}
 	for i := range d.Candidates {
 		c := &d.Candidates[i]
@@ -485,6 +527,10 @@ func decide(in Input, verify func(manifest, envelope []byte) signature.Result) D
 			continue
 		}
 		c.Status = StatusUnknownKey
+		if revoked(in.Options.RevokedKeys, c) {
+			c.Revoked, c.Status = true, StatusInvalid
+			continue
+		}
 		entry := in.Allowlist.match(c.KeyID, c.Algorithm, c.PublicKey)
 		switch {
 		case entry == nil:
@@ -496,67 +542,181 @@ func decide(in Input, verify func(manifest, envelope []byte) signature.Result) D
 			c.OutOfScope = true
 		}
 	}
-	for i := range d.Candidates {
-		c := &d.Candidates[i]
-		if c.Checked == signature.StatusVerified && revoked(in.Options.RevokedKeys, c) {
-			d.SignatureStatus = StatusInvalid
-			return d.fail(ReasonKeyRevoked, fmt.Sprintf("the signature at position %d is from the revoked key %q",
-				c.Position, clip(c.KeyID)))
-		}
-	}
 	if key, declared := declaredKeyID(in.Model); declared && !hasVerifiedKeyID(d.Candidates, key) {
 		d.warn(WarningDeclaredKeyIDMismatch, key, "the manifest declares a signing key id that no verified signature has")
 	}
 
-	// Rule 6.
-	det := determining(d.Candidates, quantumSafePin != nil)
-	if det == nil && quantumSafePin != nil {
-		d.SignatureStatus = StatusUnknownKey
-		return d.fail(ReasonQuantumSafeSignatureRequired, fmt.Sprintf("the origin is quantum-safe pinned by the "+
-			"allowlist entry %q and no verified quantum-safe signature has allowlist standing", quantumSafePin.KeyID))
+	// Rules 6 and 7. Each verified candidate is judged by itself. What the manifest and the consumer's settings
+	// say is the same for every candidate, so it is worked out once.
+	rules := candidateRules{pin: pin, quantumSafePin: quantumSafePin,
+		escalates:          d.Origin.escalates(in.Options.AllowDerivedOrigin),
+		requireQuantumSafe: in.Allowlist.Policy().RequireQuantumSafe,
+		expired:            in.Options.CapExpired && expired(in.Model, in.Now)}
+	rules.servingReason, rules.servingDetail = servingBinding(in.Model, in.RetrievedFrom)
+
+	// Rule 8. The best outcome is found with a comparison that does not look at the position.
+	best, bestOutcome := -1, outcome{}
+	for i := range d.Candidates {
+		c := &d.Candidates[i]
+		if !verified[c.Position] || c.Checked != signature.StatusVerified {
+			continue
+		}
+		o := rules.judge(c)
+		if best < 0 || preferred(c, o, &d.Candidates[best], bestOutcome) {
+			best, bestOutcome = i, o
+		}
 	}
-	if det == nil {
-		// A verified result always has a verified top level. A result without one breaks that promise, and
-		// nothing is built on it.
-		d.SignatureStatus = StatusInvalid
-		return d.fail(ReasonNoVerifiedCandidate, "the envelope is reported as verified and has no verified "+
-			"top-level signature")
+	det := &d.Candidates[best]
+	for i := range d.Candidates {
+		if c := &d.Candidates[i]; c.Revoked && i != best {
+			d.warn(WarningRevokedKeySignature, c.KeyID, fmt.Sprintf("the signature at position %d is from a revoked "+
+				"key; it gives no standing", c.Position))
+		}
+	}
+	d.SignatureStatus = bestOutcome.status
+	if bestOutcome.tier == TierFailed {
+		return d.fail(bestOutcome.reasons[0], bestOutcome.detail, bestOutcome.reasons[1:]...)
 	}
 	det.Determining = true
 	d.Determining = det
-	if !det.Standing {
-		d.SignatureStatus = StatusUnknownKey
-		reason, pinnedReason := ReasonKeyNotAllowlisted, ReasonPinnedOriginKeyNotAllowlisted
-		detail := "the signature is from a key that is not on the allowlist"
-		if det.OutOfScope {
-			reason, pinnedReason = ReasonKeyOutOfScope, ReasonPinnedOriginKeyOutOfScope
-			detail = "the signature is from an allowlisted key whose scope does not cover the origin"
-		}
-		if pin != nil {
-			return d.fail(pinnedReason, detail+fmt.Sprintf("; the origin is pinned by the allowlist entry %q", pin.KeyID))
-		}
-		d.Tier, d.Reasons, d.Detail = TierKnown, []Reason{reason}, detail
-		return d
-	}
-
-	// Rule 7.
-	d.Tier, d.SignatureStatus = TierTrusted, StatusValid
-	if det.ViaScope && !d.Origin.escalates(in.Options.AllowDerivedOrigin) {
-		d.cap(ReasonOriginEvidenceDerived, "the origin that satisfies the key's scope has only derived evidence")
-	}
-	if reason, detail := servingBinding(in.Model, in.RetrievedFrom); reason != "" {
-		d.cap(reason, detail)
-		d.warn(string(reason), "", detail)
-	}
-	if in.Allowlist.Policy().RequireQuantumSafe && !det.QuantumSafe {
-		d.cap(ReasonSignatureNotQuantumSafe, "the allowlist policy requires a quantum-safe signature and the "+
-			"determining signature is in "+det.Algorithm)
-	}
-	if in.Options.CapExpired && expired(in.Model, in.Now) {
-		d.cap(ReasonManifestExpired, "the manifest's temporal.valid_until is in the past or cannot be read")
+	d.Tier, d.Reasons, d.Detail = bestOutcome.tier, bestOutcome.reasons, bestOutcome.detail
+	if rules.servingReason != "" && det.Standing {
+		d.warn(string(rules.servingReason), "", rules.servingDetail)
 	}
 	d.RequireUnitHashes = d.Tier == TierTrusted && det.ViaScope && d.Origin.Corroborated
 	return d
+}
+
+// candidateRules holds what rules 6 and 7 need besides the candidate: the pins of the origin and what the
+// manifest and the consumer's settings say. It is the same for every candidate of one decision.
+type candidateRules struct {
+	pin, quantumSafePin *Key
+	escalates           bool
+	requireQuantumSafe  bool
+	expired             bool
+	servingReason       Reason
+	servingDetail       string
+}
+
+// outcome is what one verified candidate gives by itself.
+type outcome struct {
+	tier    Tier
+	reasons []Reason
+	detail  string
+	status  SignatureStatus
+}
+
+// judge applies rules 6 and 7 to one verified candidate. The result depends on the candidate and on the rules
+// only: not on its position and not on any other candidate. That is what makes the tier of the manifest, the
+// highest of these, the same for every order, and never lower for a signature more.
+func (r candidateRules) judge(c *Candidate) outcome {
+	switch {
+	case c.Revoked:
+		return outcome{tier: TierFailed, reasons: []Reason{ReasonKeyRevoked}, status: StatusInvalid,
+			detail: fmt.Sprintf("the signature is from the revoked key %q", clip(c.KeyID))}
+	case r.quantumSafePin != nil && !(c.Standing && c.QuantumSafe):
+		return outcome{tier: TierFailed, reasons: []Reason{ReasonQuantumSafeSignatureRequired}, status: StatusUnknownKey,
+			detail: fmt.Sprintf("the origin is quantum-safe pinned by the allowlist entry %q and no verified "+
+				"quantum-safe signature has allowlist standing", r.quantumSafePin.KeyID)}
+	case !c.Standing:
+		reason, pinnedReason := ReasonKeyNotAllowlisted, ReasonPinnedOriginKeyNotAllowlisted
+		detail := "the signature is from a key that is not on the allowlist"
+		if c.OutOfScope {
+			reason, pinnedReason = ReasonKeyOutOfScope, ReasonPinnedOriginKeyOutOfScope
+			detail = "the signature is from an allowlisted key whose scope does not cover the origin"
+		}
+		if r.pin != nil {
+			return outcome{tier: TierFailed, reasons: []Reason{pinnedReason}, status: StatusUnknownKey,
+				detail: detail + fmt.Sprintf("; the origin is pinned by the allowlist entry %q", r.pin.KeyID)}
+		}
+		return outcome{tier: TierKnown, reasons: []Reason{reason}, status: StatusUnknownKey, detail: detail}
+	}
+
+	o := outcome{tier: TierTrusted, status: StatusValid}
+	limit := func(reason Reason, detail string) {
+		o.tier = TierKnown
+		o.reasons = append(o.reasons, reason)
+		if o.detail == "" {
+			o.detail = detail
+		}
+	}
+	if c.ViaScope && !r.escalates {
+		limit(ReasonOriginEvidenceDerived, "the origin that satisfies the key's scope has only derived evidence")
+	}
+	if r.servingReason != "" {
+		limit(r.servingReason, r.servingDetail)
+	}
+	if r.requireQuantumSafe && !c.QuantumSafe {
+		limit(ReasonSignatureNotQuantumSafe, "the allowlist policy requires a quantum-safe signature and the "+
+			"signature is in "+clip(c.Algorithm))
+	}
+	if r.expired {
+		limit(ReasonManifestExpired, "the manifest's temporal.valid_until is in the past or cannot be read")
+	}
+	return o
+}
+
+// preferred reports whether candidate a with its outcome is to determine the tier before candidate b with its
+// outcome. It is a strict order that never looks at Position, so the choice is the same for every order of the
+// envelope. The doc comment of [Decide] gives the order in words.
+func preferred(a *Candidate, ao outcome, b *Candidate, bo outcome) bool {
+	if x, y := tierRank(ao.tier), tierRank(bo.tier); x != y {
+		return x > y
+	}
+	if x, y := allowlistRank(a), allowlistRank(b); x != y {
+		return x < y
+	}
+	if a.QuantumSafe != b.QuantumSafe {
+		return a.QuantumSafe
+	}
+	if len(ao.reasons) != len(bo.reasons) {
+		return len(ao.reasons) < len(bo.reasons)
+	}
+	if a.ViaScope != b.ViaScope {
+		return !a.ViaScope
+	}
+	for i := range ao.reasons {
+		if ao.reasons[i] != bo.reasons[i] {
+			return ao.reasons[i] < bo.reasons[i]
+		}
+	}
+	if a.KeyID != b.KeyID {
+		return a.KeyID < b.KeyID
+	}
+	if a.Algorithm != b.Algorithm {
+		return a.Algorithm < b.Algorithm
+	}
+	if a.PublicKey != b.PublicKey {
+		return a.PublicKey < b.PublicKey
+	}
+	// The same key under the same id, twice. The candidates are walked in envelope order, so the earlier one
+	// stays.
+	return false
+}
+
+// tierRank orders the tiers a signed manifest can have: failed, known, trusted.
+func tierRank(t Tier) int {
+	switch t {
+	case TierTrusted:
+		return 2
+	case TierKnown:
+		return 1
+	}
+	return 0
+}
+
+// allowlistRank says how near a verified candidate is to the allowlist: 0 with standing, 1 for an allowlisted key
+// whose scope does not cover the origin, 2 for a key that is not allowlisted, 3 for a revoked key.
+func allowlistRank(c *Candidate) int {
+	switch {
+	case c.Standing:
+		return 0
+	case c.OutOfScope:
+		return 1
+	case c.Revoked:
+		return 3
+	}
+	return 2
 }
 
 // fail sets the failed tier with its reasons and returns the decision.
@@ -570,16 +730,6 @@ func (d Decision) fail(reason Reason, detail string, more ...Reason) Decision {
 		d.Candidates[i].Determining = false
 	}
 	return d
-}
-
-// cap lowers a trusted tier to known and records the reason. Caps are independent, so each one that applies is
-// recorded.
-func (d *Decision) cap(reason Reason, detail string) {
-	d.Tier = TierKnown
-	d.Reasons = append(d.Reasons, reason)
-	if d.Detail == "" {
-		d.Detail = detail
-	}
 }
 
 // warn adds a warning.
@@ -609,63 +759,6 @@ func (d *Decision) failedSignatureHints(in Input, result signature.Result,
 	}
 	d.warn(HintStaleEnvelopeSuspected, "", "the envelope is well formed and its signature is not valid over these "+
 		"bytes: the envelope was probably made for another version of the manifest")
-}
-
-// determining returns the candidate that determines the tier: the first with standing and a quantum-safe
-// algorithm; else, unless a quantum-safe signature is required, the first with standing; else the top level.
-// It returns nil when a quantum-safe signature is required and none qualifies, and when nothing verified.
-func determining(candidates []Candidate, requireQuantumSafe bool) *Candidate {
-	for i := range candidates {
-		if candidates[i].Standing && candidates[i].QuantumSafe {
-			return &candidates[i]
-		}
-	}
-	if requireQuantumSafe {
-		return nil
-	}
-	for i := range candidates {
-		if candidates[i].Standing {
-			return &candidates[i]
-		}
-	}
-	for i := range candidates {
-		if candidates[i].Position == 0 && candidates[i].Checked == signature.StatusVerified {
-			return &candidates[i]
-		}
-	}
-	return nil
-}
-
-// verifiedCandidates returns the candidates whose signature verified, and none when the result as a whole did
-// not verify.
-//
-// TODO: replace with signature.Result.VerifiedCandidates once that method is on main.
-func verifiedCandidates(r signature.Result) []signature.Candidate {
-	if !r.Verified {
-		return nil
-	}
-	var out []signature.Candidate
-	for _, c := range r.Candidates {
-		if c.Status == signature.StatusVerified {
-			out = append(out, c)
-		}
-	}
-	return out
-}
-
-// sharedComponentKey reports whether two candidates of the envelope share a component key.
-//
-// TODO: replace with signature.Result.SharedComponentKey once that method is on main.
-func sharedComponentKey(r signature.Result) bool {
-	for i := range r.Candidates {
-		for j := i + 1; j < len(r.Candidates); j++ {
-			a, b := r.Candidates[i], r.Candidates[j]
-			if signature.SharesComponentKey(a.Algorithm, a.PublicKey, b.Algorithm, b.PublicKey) {
-				return true
-			}
-		}
-	}
-	return false
 }
 
 // revoked reports whether the consumer lists the candidate's key as revoked.

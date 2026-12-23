@@ -433,42 +433,51 @@ func TestDecideUnimplementedTopLevelFails(t *testing.T) {
 	}
 }
 
-// TestDecideDeterminingCandidate: the determining candidate is the first with standing and a quantum-safe
-// algorithm, else the first with standing, else the top level (SPEC.md §16.2a).
+// TestDecideDeterminingCandidate: the determining candidate is the one that by itself gives the highest tier.
+// Among equals a quantum-safe algorithm comes first (SPEC.md §16.2a), then the key id in byte order. The position
+// in the envelope decides nothing: two orders of the same four signatures give the same answer.
 func TestDecideDeterminingCandidate(t *testing.T) {
 	m := []byte(plain)
 	ed1 := newKey(t, signature.EdDSA, "ed1")
 	ed2 := newKey(t, signature.EdDSA, "ed2")
 	pq1 := newKey(t, signature.MLDSA65Ed25519, "pq1")
 	pq2 := newKey(t, signature.MLDSA65Ed25519, "pq2")
-	envelope := EnvelopeBytes(sign(t, m, ed1, ed2, pq1, pq2))
+	envelopes := []EnvelopeFile{
+		EnvelopeBytes(sign(t, m, ed1, ed2, pq1, pq2)),
+		EnvelopeBytes(sign(t, m, ed2, pq2, pq1, ed1)),
+	}
 	cases := []struct {
 		name      string
 		allowlist []Key
 		want      string
 		tier      Tier
 	}{
-		{"nothing allowlisted", nil, "ed1", TierKnown},
-		{"top level only", []Key{ed1.entry()}, "ed1", TierTrusted},
+		{"nothing allowlisted", nil, "pq1", TierKnown},
+		{"first EdDSA only", []Key{ed1.entry()}, "ed1", TierTrusted},
 		{"second EdDSA only", []Key{ed2.entry()}, "ed2", TierTrusted},
 		{"both EdDSA", []Key{ed2.entry(), ed1.entry()}, "ed1", TierTrusted},
-		{"EdDSA and a later hybrid", []Key{ed1.entry(), pq2.entry()}, "pq2", TierTrusted},
+		{"EdDSA and a hybrid", []Key{ed1.entry(), pq2.entry()}, "pq2", TierTrusted},
 		{"all four", []Key{ed1.entry(), ed2.entry(), pq2.entry(), pq1.entry()}, "pq1", TierTrusted},
 	}
 	for _, tc := range cases {
-		d := Decide(Input{Manifest: m, Envelope: envelope, Allowlist: allow(t, Policy{}, tc.allowlist...)})
-		if d.Tier != tc.tier || d.Determining == nil || d.Determining.KeyID != tc.want {
-			t.Errorf("%s: tier %s, determining %+v, want %s by %s", tc.name, d.Tier, d.Determining, tc.tier, tc.want)
-			continue
-		}
-		marked := 0
-		for _, c := range d.Candidates {
-			if c.Determining {
-				marked++
+		for order, envelope := range envelopes {
+			d := Decide(Input{Manifest: m, Envelope: envelope, Allowlist: allow(t, Policy{}, tc.allowlist...)})
+			if d.Tier != tc.tier || d.Determining == nil || d.Determining.KeyID != tc.want {
+				t.Errorf("%s, order %d: tier %s, determining %+v, want %s by %s", tc.name, order, d.Tier, d.Determining, tc.tier, tc.want)
+				continue
 			}
-		}
-		if marked != 1 {
-			t.Errorf("%s: %d candidates are marked as determining", tc.name, marked)
+			marked := 0
+			for i := range d.Candidates {
+				if d.Candidates[i].Determining {
+					marked++
+					if &d.Candidates[i] != d.Determining {
+						t.Errorf("%s, order %d: the marked candidate is not Decision.Determining", tc.name, order)
+					}
+				}
+			}
+			if marked != 1 {
+				t.Errorf("%s, order %d: %d candidates are marked as determining", tc.name, order, marked)
+			}
 		}
 	}
 }
@@ -582,26 +591,60 @@ func TestDecideOriginEvidence(t *testing.T) {
 	}
 }
 
-// TestDecideEvidenceCapFollowsTheDeterminingCandidate: when one candidate has standing through a scope and a
-// later one through an entry with no scope, the determining candidate is the first, and on derived evidence the
-// cap applies to it. The result is the lower one; the other reading would let the order of two valid signatures
-// decide nothing. Recorded under finding TR3.
-func TestDecideEvidenceCapFollowsTheDeterminingCandidate(t *testing.T) {
+// TestDecideTierIsTheBestOfTheCandidates: one signature has standing through a scope and one through an entry
+// with no scope, and the origin evidence is derived. By itself the first gives known (C13) and the second gives
+// trusted. The manifest is trusted, determined by the second, in both orders of the envelope: whoever delivers
+// the files chooses the order, so the order decides nothing, and a valid signature more never lowers the tier
+// (finding TR3).
+func TestDecideTierIsTheBestOfTheCandidates(t *testing.T) {
 	m := []byte(plain)
 	scoped := newKey(t, signature.EdDSA, "scoped")
 	anywhere := newKey(t, signature.EdDSA, "anywhere")
 	a := allow(t, Policy{}, scoped.entry("github.com/Acme"), anywhere.entry())
 	derived := Origin{Value: acme, Evidence: EvidenceDerived}
 
-	d := Decide(Input{Manifest: m, Envelope: EnvelopeBytes(sign(t, m, scoped, anywhere)), Allowlist: a, Origin: derived})
-	wantDecision(t, d, TierKnown, ReasonOriginEvidenceDerived)
-	if d.Determining.KeyID != "scoped" {
-		t.Errorf("determining %q", d.Determining.KeyID)
+	first := Decide(Input{Manifest: m, Envelope: EnvelopeBytes(sign(t, m, scoped, anywhere)), Allowlist: a, Origin: derived})
+	second := Decide(Input{Manifest: m, Envelope: EnvelopeBytes(sign(t, m, anywhere, scoped)), Allowlist: a, Origin: derived})
+	for order, d := range []Decision{first, second} {
+		wantDecision(t, d, TierTrusted)
+		if d.Determining == nil || d.Determining.KeyID != "anywhere" || d.Determining.ViaScope {
+			t.Errorf("order %d: determining %+v, want the key with no scope", order, d.Determining)
+		}
+		if d.SignatureStatus != StatusValid || d.RequireUnitHashes || len(d.Warnings) != 0 {
+			t.Errorf("order %d: status %s, unit hashes %v, warnings %v", order, d.SignatureStatus, d.RequireUnitHashes, d.Warnings)
+		}
 	}
-	d = Decide(Input{Manifest: m, Envelope: EnvelopeBytes(sign(t, m, anywhere, scoped)), Allowlist: a, Origin: derived})
+	if first.Determining.Position != 1 || second.Determining.Position != 0 {
+		t.Errorf("positions %d and %d: the same key determines wherever it stands", first.Determining.Position, second.Determining.Position)
+	}
+
+	// Each signature by itself, to show what the two orders are the best of.
+	alone := Decide(Input{Manifest: m, Envelope: EnvelopeBytes(sign(t, m, scoped)), Allowlist: a, Origin: derived})
+	wantDecision(t, alone, TierKnown, ReasonOriginEvidenceDerived)
+	alone = Decide(Input{Manifest: m, Envelope: EnvelopeBytes(sign(t, m, anywhere)), Allowlist: a, Origin: derived})
+	wantDecision(t, alone, TierTrusted)
+}
+
+// TestDecideTrustedWithoutTheOriginBeforeTrustedThroughIt: two signatures both give trusted, one through a scope
+// on a corroborated origin and one through an entry with no scope. The second determines, in both orders, so a
+// signature more never adds the unit hash rule that rests on the origin (C14).
+func TestDecideTrustedWithoutTheOriginBeforeTrustedThroughIt(t *testing.T) {
+	m := []byte(plain)
+	scoped := newKey(t, signature.EdDSA, "a-scoped")
+	anywhere := newKey(t, signature.EdDSA, "b-anywhere")
+	a := allow(t, Policy{}, scoped.entry("github.com/Acme"), anywhere.entry())
+	fetched := Origin{Value: acme, Evidence: EvidenceFetched, Corroborated: true}
+	for _, envelope := range [][]byte{sign(t, m, scoped, anywhere), sign(t, m, anywhere, scoped)} {
+		d := Decide(Input{Manifest: m, Envelope: EnvelopeBytes(envelope), Allowlist: a, Origin: fetched})
+		wantDecision(t, d, TierTrusted)
+		if d.Determining.KeyID != "b-anywhere" || d.RequireUnitHashes {
+			t.Errorf("determining %q, unit hashes %v", d.Determining.KeyID, d.RequireUnitHashes)
+		}
+	}
+	d := Decide(Input{Manifest: m, Envelope: EnvelopeBytes(sign(t, m, scoped)), Allowlist: a, Origin: fetched})
 	wantDecision(t, d, TierTrusted)
-	if d.Determining.KeyID != "anywhere" {
-		t.Errorf("determining %q", d.Determining.KeyID)
+	if !d.RequireUnitHashes {
+		t.Error("trusted through a scope on a corroborated origin does not require unit hashes")
 	}
 }
 
@@ -877,14 +920,14 @@ func TestDecideModelMustBeOfTheSameBytes(t *testing.T) {
 	wantDecision(t, d, TierTrusted)
 }
 
-// TestDecideRevokedKey: a verified signature from a key the consumer revoked gives failed, whatever the
-// allowlist says and whichever position it has.
+// TestDecideRevokedKey: a verified signature from a key the consumer revoked gives no standing, whatever the
+// allowlist says. By itself it makes the manifest failed.
 func TestDecideRevokedKey(t *testing.T) {
 	m := []byte(plain)
 	k := newKey(t, signature.EdDSA, "k")
-	second := newKey(t, signature.EdDSA, "second")
+	other := newKey(t, signature.EdDSA, "other")
 	a := allow(t, Policy{}, k.entry())
-	envelope := EnvelopeBytes(sign(t, m, k, second))
+	envelope := EnvelopeBytes(sign(t, m, k))
 	cases := []struct {
 		name    string
 		revoked []RevokedKey
@@ -896,15 +939,54 @@ func TestDecideRevokedKey(t *testing.T) {
 		{"by key id", []RevokedKey{{KeyID: "k"}}, TierFailed},
 		{"by public key", []RevokedKey{{PublicKey: k.key.PublicKey()}}, TierFailed},
 		{"by both", []RevokedKey{{KeyID: "k", PublicKey: k.key.PublicKey()}}, TierFailed},
-		{"key id of one, key of another", []RevokedKey{{KeyID: "k", PublicKey: second.key.PublicKey()}}, TierTrusted},
-		{"the additional signature's key", []RevokedKey{{KeyID: "second"}}, TierFailed},
+		{"key id of one, key of another", []RevokedKey{{KeyID: "k", PublicKey: other.key.PublicKey()}}, TierTrusted},
 	}
 	for _, tc := range cases {
 		d := Decide(Input{Manifest: m, Envelope: envelope, Allowlist: a, Options: Options{RevokedKeys: tc.revoked}})
 		if tc.tier == TierFailed {
 			wantDecision(t, d, TierFailed, ReasonKeyRevoked)
+			if d.SignatureStatus != StatusInvalid || !d.Candidates[0].Revoked || d.Candidates[0].Standing || d.HasWarning(WarningRevokedKeySignature) {
+				t.Errorf("%s: status %s, candidate %+v, warnings %v", tc.name, d.SignatureStatus, d.Candidates[0], d.Warnings)
+			}
 		} else {
 			wantDecision(t, d, tc.tier)
+		}
+	}
+}
+
+// TestDecideRevokedKeyBesideAnotherSignature: a revoked key's signature beside another one gives nothing and
+// takes nothing away. The other signature decides, in both orders, and the revoked one is reported. This is the
+// key rotation case: a publisher signs with the old key and the new one, and a consumer who has revoked the old
+// key still trusts the manifest through the new one.
+func TestDecideRevokedKeyBesideAnotherSignature(t *testing.T) {
+	m := []byte(plain)
+	old := newKey(t, signature.EdDSA, "old")
+	current := newKey(t, signature.EdDSA, "current")
+	stranger := newKey(t, signature.EdDSA, "stranger")
+	revoked := Options{RevokedKeys: []RevokedKey{{KeyID: "old"}}}
+	a := allow(t, Policy{}, old.entry(), current.entry())
+	pinning := allow(t, Policy{}, old.entry(), current.entry("github.com/Acme"))
+
+	for _, envelope := range [][]byte{sign(t, m, old, current), sign(t, m, current, old)} {
+		d := Decide(Input{Manifest: m, Envelope: EnvelopeBytes(envelope), Allowlist: a, Options: revoked})
+		wantDecision(t, d, TierTrusted)
+		if d.Determining.KeyID != "current" || !d.HasWarning(WarningRevokedKeySignature) || len(d.Warnings) != 1 || d.Warnings[0].KeyID != "old" {
+			t.Errorf("determining %q, warnings %v", d.Determining.KeyID, d.Warnings)
+		}
+	}
+	for _, envelope := range [][]byte{sign(t, m, old, stranger), sign(t, m, stranger, old)} {
+		// A stranger's signature gives known by itself, so that is the tier: the same as with the revoked
+		// signature removed, which whoever delivers the files can always do.
+		d := Decide(Input{Manifest: m, Envelope: EnvelopeBytes(envelope), Allowlist: a, Options: revoked})
+		wantDecision(t, d, TierKnown, ReasonKeyNotAllowlisted)
+		if d.Determining.KeyID != "stranger" || !d.HasWarning(WarningRevokedKeySignature) {
+			t.Errorf("determining %q, warnings %v", d.Determining.KeyID, d.Warnings)
+		}
+		// At a pinned origin neither signature is enough, and the nearer miss is named.
+		d = Decide(Input{Manifest: m, Envelope: EnvelopeBytes(envelope), Allowlist: pinning, Origin: asserted(acme), Options: revoked})
+		wantDecision(t, d, TierFailed, ReasonPinnedOriginKeyNotAllowlisted)
+		if !d.HasWarning(WarningRevokedKeySignature) {
+			t.Errorf("warnings %v", d.Warnings)
 		}
 	}
 }
