@@ -1,0 +1,9 @@
+{
+  "_note": "Finding A10. This pair states the proposed rule, not what the spec says today. SPEC.md:2513-2528 does not name a unit that depends on itself; it is a cycle of one unit, which a parser ignores by SPEC.md:2525-2528 with no error or warning. The finding proposes: a validator reports a cycle in `depends_on` as an error. A consumer ignores the edge alpha -> alpha. The edge bravo -> alpha is not part of a cycle and stays. Both units stay units of the parsed manifest.",
+  "valid": false,
+  "errors": [
+    "depends_on cycle: alpha -> alpha"
+  ],
+  "unit_count": 2,
+  "relationship_count": 0
+}

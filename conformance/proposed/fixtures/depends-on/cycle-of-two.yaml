@@ -1,0 +1,20 @@
+# depends_on (finding A10). `alpha` depends on `bravo` and `bravo` depends on `alpha`.
+# A validator reports the cycle as an error.
+kcp_version: "0.34"
+project: depends-on-cycle
+version: "1.0.0"
+
+units:
+  - id: alpha
+    path: docs/alpha.md
+    intent: "What is the overview?"
+    scope: global
+    audience: [agent]
+    depends_on: [bravo]
+
+  - id: bravo
+    path: docs/bravo.md
+    intent: "How is the service deployed?"
+    scope: global
+    audience: [agent]
+    depends_on: [alpha]

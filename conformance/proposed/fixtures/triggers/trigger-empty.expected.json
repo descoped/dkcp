@@ -1,0 +1,17 @@
+{
+  "_note": "Finding A2. SPEC.md:2550-2554 gives a trigger an upper limit and no lower one, so the spec does not say today whether an empty trigger is valid. The finding proposes: a trigger is not empty. Pinned here: a validator warns, as it does for the two trigger limits of SPEC.md:3670-3671, and the recovery is that the empty entry is treated as absent (rule R1), so the parsed unit has the two other triggers in their order. The recovery matters to a query: a term matches a trigger by 'case-insensitive substring' (SPEC.md:4131), the direction is not stated, and where the trigger is looked for in the term the empty string matches every term. The finding does not say whether the diagnostic is a warning or an error; if the spec makes it an error, `valid` becomes false and the recovery stays.",
+  "valid": true,
+  "errors": [],
+  "warnings": [
+    "non-empty"
+  ],
+  "unit_count": 1,
+  "relationship_count": 0,
+  "values": {
+    "units.0.triggers": [
+      "overview",
+      "summary"
+    ]
+  },
+  "_open": true
+}

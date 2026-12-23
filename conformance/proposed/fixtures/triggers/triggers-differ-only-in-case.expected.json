@@ -1,0 +1,17 @@
+{
+  "_note": "Finding A2. SPEC.md:2552: 'Trigger values are case-insensitive for matching purposes', so `OAuth2` and `oauth2` are one trigger to every query, and the spec does not say today whether a unit may list both. The finding proposes: triggers are unique after case folding. Pinned here: a validator warns, as it does for the two trigger limits of SPEC.md:3670-3671, and the recovery is the one the spec names for a duplicate unit id (SPEC.md:3678, the first occurrence is used): the first of the two stays as written and the later one is not a trigger of the parsed unit. The recovery matters where a score counts matching triggers (finding Q1): a unit must not gain from listing one trigger twice. The finding does not say whether the diagnostic is a warning or an error; if the spec makes it an error, `valid` becomes false and the recovery stays.",
+  "valid": true,
+  "errors": [],
+  "warnings": [
+    "non-empty"
+  ],
+  "unit_count": 1,
+  "relationship_count": 0,
+  "values": {
+    "units.0.triggers": [
+      "OAuth2",
+      "bearer-token"
+    ]
+  },
+  "_open": true
+}
