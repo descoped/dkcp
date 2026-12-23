@@ -32,16 +32,17 @@ func applyDefaults(m *manifest.Manifest, u manifest.Unit, source bool) manifest.
 	u.FreshnessPolicy = m.EffectiveFreshnessPolicy(&w)
 	u.Visibility = m.EffectiveVisibility(&w)
 	u.Authority = m.EffectiveAuthority(&w)
-	// The four blocks below merge field by field. Where neither side can be
-	// read there is nothing to write, and the unit keeps what it has.
+	// The four blocks below merge field by field. Discovery describes: where
+	// neither side can be read there is nothing to write, and the unit keeps
+	// what it has.
 	if w.Discovery.IsSet() || m.Discovery.IsSet() {
 		u.Discovery = w.Discovery.With(m.EffectiveDiscovery(&w))
 	}
-	if w.Temporal.IsSet() || m.Temporal.IsSet() {
+	// Temporal, delegation and compliance limit: a block that is written and
+	// cannot be read has a restrictive reading, which is written too.
+	if !w.Temporal.IsAbsent() || !m.Temporal.IsAbsent() {
 		u.Temporal = w.Temporal.With(m.EffectiveTemporal(&w))
 	}
-	// Delegation and compliance limit: a block that is written and cannot
-	// be read has a restrictive reading, which is written too.
 	if !w.Delegation.IsAbsent() || !m.Delegation.IsAbsent() {
 		u.Delegation = w.Delegation.With(m.EffectiveDelegation(&w))
 	}
@@ -288,6 +289,7 @@ type optState interface {
 var limitingOnOverride = map[string]bool{
 	"access": true, "sensitivity": true, "compliance": true, "authority": true,
 	"indexing": true, "delegation": true, "load_eligible": true,
+	"temporal": true, "validated": true, "freshness_policy": true, "visibility": true,
 }
 
 // applyOverride returns the unit with every field that the override writes
