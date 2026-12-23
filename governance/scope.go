@@ -93,7 +93,9 @@ type Decision struct {
 	// Pattern is the entry that decided: the deny entry for a deny match,
 	// the allowlist entry for an allow match, "" otherwise. It is the first
 	// matching entry in declaration order; for a deny match by both
-	// sources, the playbook's.
+	// sources, the playbook's. With CodeScopePathNotCanonical it is the
+	// paths entry that is not canonical, and "" when the attempted path is
+	// the one that is not.
 	Pattern string
 	// Source says which deny list matched, "" unless Code is CodeScopeDeny.
 	Source DenySource
@@ -137,9 +139,23 @@ func Decide(scope *Scope, a Attempt) Decision {
 //
 // Tools and capabilities match by exact string. Paths match by [MatchPath].
 // An attempt is denied without matching when its dimension is unknown, its
-// token is empty or over MaxTokenLength, its path is not canonical, or a
-// list that applies is over MaxPatterns or holds an entry over
-// MaxPatternLength.
+// token is empty or over MaxTokenLength, or a list that applies is over
+// MaxPatterns or holds an entry over MaxPatternLength.
+//
+// A path is matched as text, so only one spelling of it is accepted. A
+// path attempt is denied with CodeScopePathNotCanonical when the path is not
+// relative to the manifest's directory in canonical form: it is empty, has
+// a leading "/", has an empty, "." or ".." segment (so "//" or a trailing
+// "/"), a backslash, a NUL byte, a percent-encoded byte, or a ":" in its
+// first segment. The same code, with the entry in Decision.Pattern, refuses
+// every path attempt when a paths entry that applies has one of these forms
+// ([CheckPathPattern]): such an entry can match no accepted path, and in a
+// deny list that is a prohibition the author wrote and nobody enforces.
+//
+// What the text cannot show stays with the caller: the path must be the one
+// of the file that is really opened, after links, and on a file system that
+// folds case or Unicode normal forms the caller folds the path and the
+// entries alike before the call.
 func DecideStep(s Step, a Attempt) Decision {
 	deny := func(code Code) Decision { return Decision{Verdict: VerdictDenied, Code: code} }
 	switch a.Dimension {
@@ -159,13 +175,23 @@ func DecideStep(s Step, a Attempt) Decision {
 		skillAllow, skillDeny = s.Skill.Allow.list(a.Dimension), s.Skill.Deny.list(a.Dimension)
 	}
 	playbookDeny := s.PlaybookDeny.list(a.Dimension)
-	for _, list := range [][]string{playbookDeny, skillDeny, skillAllow} {
+	lists := [][]string{playbookDeny, skillDeny, skillAllow}
+	for _, list := range lists {
 		if len(list) > MaxPatterns {
 			return deny(CodeScopeLimit)
 		}
 		for _, entry := range list {
 			if len(entry) > MaxPatternLength {
 				return deny(CodeScopeLimit)
+			}
+		}
+	}
+	if a.Dimension == DimensionPaths {
+		for _, list := range lists {
+			for _, entry := range list {
+				if !canonicalPattern(entry) {
+					return Decision{Verdict: VerdictDenied, Code: CodeScopePathNotCanonical, Pattern: entry}
+				}
 			}
 		}
 	}

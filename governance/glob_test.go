@@ -108,11 +108,14 @@ func TestCanonicalPath(t *testing.T) {
 	for path, want := range map[string]bool{
 		"a":                 true,
 		"a/b.txt":           true,
-		"/abs/path":         true,
 		".hidden/..data":    true,
 		"a/...":             true,
+		"a/b:c":             true,
+		"100%":              true,
+		"50%off/%zz/%4":     true,
 		"":                  false,
 		"/":                 false,
+		"/abs/path":         false,
 		"//a":               false,
 		"a//b":              false,
 		"a/":                false,
@@ -128,9 +131,73 @@ func TestCanonicalPath(t *testing.T) {
 		"./schema":          false,
 		"schema/secrets/.":  false,
 		"schema/secrets/..": false,
+		"%73ecrets/key":     false,
+		"secrets%2Fkey":     false,
+		"a/%2e%2e/b":        false,
+		"a/%2E%2E/b":        false,
+		"a/b%00":            false,
+		"a%252fb":           false,
+		"C:/secrets/key":    false,
+		"C:secrets":         false,
+		"file:/etc/passwd":  false,
+		"a:b":               false,
 	} {
 		if got := canonicalPath(path); got != want {
 			t.Errorf("canonicalPath(%q) = %v, want %v", path, got, want)
+		}
+	}
+}
+
+// TestCanonicalPattern: a paths entry has the form of a path, with one
+// difference for a ":" after "**".
+func TestCanonicalPattern(t *testing.T) {
+	for pattern, want := range map[string]bool{
+		"**":           true,
+		"*":            true,
+		"schema/**":    true,
+		"**/*.md":      true,
+		".*/..*":       true,
+		"**..":         true,
+		"**:x":         true,
+		"a**:x/y":      true,
+		"a/*:x":        true,
+		"%*":           true,
+		"":             false,
+		"/secrets/**":  false,
+		"/**":          false,
+		"secrets/":     false,
+		"a//b":         false,
+		"./secrets/**": false,
+		"**/..":        false,
+		"../**":        false,
+		"a/./**":       false,
+		"a\\**":        false,
+		"a\x00*":       false,
+		"**%2e":        false,
+		"secrets%2F**": false,
+		"C:/**":        false,
+		"*:x/y":        false,
+		"a*:**":        false,
+		"file:**":      false,
+	} {
+		if got := canonicalPattern(pattern); got != want {
+			t.Errorf("canonicalPattern(%q) = %v, want %v", pattern, got, want)
+		}
+	}
+}
+
+// TestCheckPathPattern: the check a validator runs on each paths entry.
+func TestCheckPathPattern(t *testing.T) {
+	for pattern, want := range map[string]Code{
+		"schema/**":                                 "",
+		"/schema/**":                                CodeScopePathNotCanonical,
+		"schema/../x":                               CodeScopePathNotCanonical,
+		strings.Repeat("x", MaxPatternLength):       "",
+		strings.Repeat("x", MaxPatternLength+1):     CodeScopeLimit,
+		"/" + strings.Repeat("x", MaxPatternLength): CodeScopeLimit,
+	} {
+		if got := CheckPathPattern(pattern); got != want {
+			t.Errorf("CheckPathPattern(%q) = %q, want %q", pattern, got, want)
 		}
 	}
 }
@@ -143,12 +210,15 @@ func TestHasWildcard(t *testing.T) {
 }
 
 // FuzzMatchPath checks that the matcher never panics, agrees with the
-// reference matcher, and keeps three properties of the rule.
+// reference matcher, and keeps three properties of the rule. It also checks
+// what makes it safe to refuse a paths entry that is not canonical: such an
+// entry matches no canonical path, so refusing it takes no match away.
 func FuzzMatchPath(f *testing.F) {
 	for _, s := range [][2]string{
 		{"schema/**", "schema/a/b.json"}, {"**/*.md", "docs/a.md"}, {"a/**/b", "a/b"},
 		{"*a*a*a*b", "aaaaaaaa"}, {"**a**a**b", "aaaa/aaaa"}, {"", ""}, {"***", "/"},
 		{"a\\*b", "a*b"}, {"[ab]?", "[ab]?"}, {"*/*", "å/ø"}, {"**", "\xff\xfe"},
+		{"**:x", "a/b:x"}, {"*:x", "a:x"}, {"/**", "/a"}, {"**/..", "a/.."}, {"**%2e", "a%2e"}, {"**..", "a.."},
 	} {
 		f.Add(s[0], s[1])
 	}
@@ -167,6 +237,9 @@ func FuzzMatchPath(f *testing.F) {
 		}
 		if !strings.Contains(pattern, "*") && got != (pattern == path) {
 			t.Fatalf("a pattern with no wildcard matches only itself: %q %q", pattern, path)
+		}
+		if got && canonicalPath(path) && !canonicalPattern(pattern) {
+			t.Fatalf("an entry that is refused matches a path that is accepted: %q %q", pattern, path)
 		}
 		if !MatchPath(pattern, pattern) {
 			t.Fatalf("a pattern matches its own text: %q", pattern)

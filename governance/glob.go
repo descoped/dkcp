@@ -89,29 +89,87 @@ func (m *matcher) match(p, t string) bool {
 	return cur[n]
 }
 
-// canonicalPath reports whether an attempted path can be matched safely. A
-// pattern is matched against the path as text, so a path with another
-// spelling of the same file would pass a deny entry or reach outside an
-// allowed region: "schema/../etc/passwd" matches "schema/**". Such a path is
-// refused instead of being normalised, since the spec defines no
-// normalisation.
+// canonicalPath reports whether an attempted path is in the one form the
+// matcher accepts. A pattern is matched against the path as text, so a
+// second spelling of the same file would pass a deny entry or reach outside
+// an allowed region: "schema/../etc/passwd" matches "schema/**", and
+// "/secrets/key" does not match "secrets/**". Such a path is refused instead
+// of being normalised, since the spec defines no normalisation.
 //
-// Canonical means: not empty; no empty, "." or ".." segment, so no "//" and
-// no trailing "/"; no backslash and no NUL byte. One leading "/" is allowed.
-func canonicalPath(p string) bool {
-	if strings.ContainsAny(p, "\\\x00") {
+// A canonical path is relative to the manifest's directory and has all of:
+//
+//   - at least one character, and no leading "/";
+//   - no empty, "." or ".." segment, so no "//" and no trailing "/";
+//   - no backslash and no NUL byte;
+//   - no percent-encoded byte ("%" and two hexadecimal digits), which names
+//     one file as a file path and another as a URL reference;
+//   - no ":" in the first segment, which is a drive letter or a URL scheme
+//     in front of an absolute path (RFC 3986 section 4.2 forbids it in a
+//     relative reference for the same reason).
+//
+// Two accepted paths that differ as text can still name one file where the
+// file system folds case, compares by Unicode normal form, follows links or
+// has its own equivalent names. That is not decidable from the text; the
+// caller resolves it before it asks (see the package documentation).
+func canonicalPath(p string) bool { return canonical(p, false) }
+
+// canonicalPattern reports whether a paths entry can match any canonical
+// path. The rules are those of canonicalPath, read on the pattern: each
+// refused form is made of literal characters, which the path would have to
+// repeat. One difference: a ":" in the first segment is harmless after
+// "**", which can cross a "/" and so put the colon in a later segment.
+func canonicalPattern(p string) bool { return canonical(p, true) }
+
+func canonical(p string, pattern bool) bool {
+	if p == "" || strings.ContainsAny(p, "\\\x00") || hasPercentEncoding(p) {
 		return false
 	}
-	p = strings.TrimPrefix(p, "/")
-	if p == "" {
-		return false
-	}
+	first := true
 	for seg := range strings.SplitSeq(p, "/") {
 		if seg == "" || seg == "." || seg == ".." {
 			return false
 		}
+		if first {
+			before, _, colon := strings.Cut(seg, ":")
+			if colon && !(pattern && strings.Contains(before, "**")) {
+				return false
+			}
+			first = false
+		}
 	}
 	return true
+}
+
+// hasPercentEncoding reports whether s holds "%" followed by two
+// hexadecimal digits.
+func hasPercentEncoding(s string) bool {
+	for i := 0; i+2 < len(s); i++ {
+		if s[i] == '%' && isHex(s[i+1]) && isHex(s[i+2]) {
+			return true
+		}
+	}
+	return false
+}
+
+func isHex(c byte) bool {
+	return '0' <= c && c <= '9' || 'a' <= c && c <= 'f' || 'A' <= c && c <= 'F'
+}
+
+// CheckPathPattern reports why a paths entry of an action_scope or of its
+// deny object cannot be used, or "" when it can: CodeScopeLimit when the
+// entry is over MaxPatternLength, CodeScopePathNotCanonical when it is not
+// in canonical form. An entry that is not canonical can match no path that
+// [Decide] accepts, so in a deny list it is a prohibition that does not
+// exist; a validator reports it, and [Decide] refuses every path attempt
+// against a list that holds one.
+func CheckPathPattern(pattern string) Code {
+	switch {
+	case len(pattern) > MaxPatternLength:
+		return CodeScopeLimit
+	case !canonicalPattern(pattern):
+		return CodeScopePathNotCanonical
+	}
+	return ""
 }
 
 // HasWildcard reports whether an entry contains "*". Wildcards have a

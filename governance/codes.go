@@ -95,8 +95,9 @@ const (
 	// CodeScopeTokenInvalid: the attempted token is empty or over
 	// MaxTokenLength.
 	CodeScopeTokenInvalid Code = "action_scope_token_invalid"
-	// CodeScopePathNotCanonical: the attempted path is not in canonical
-	// form, so a pattern cannot be matched against it safely.
+	// CodeScopePathNotCanonical: the attempted path, or a paths entry that
+	// applies to it, is not in canonical form, so the two cannot be matched
+	// safely.
 	CodeScopePathNotCanonical Code = "action_scope_path_not_canonical"
 	// CodeScopeLimit: a list has more than MaxPatterns entries or an entry
 	// is over MaxPatternLength.

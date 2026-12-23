@@ -18,6 +18,14 @@
 // as absent. Where SPEC.md says otherwise or says nothing, the choice and its
 // evidence are in docs/findings-inbox/governance.md.
 //
+// A path is matched as text. The package accepts one spelling of a path and
+// refuses the others (see [DecideStep]), but it cannot see a file system.
+// The caller passes the path of the file that is really opened, relative to
+// the manifest's directory, after links are resolved. On a file system that
+// folds case, compares by Unicode normal form or has other equivalent names,
+// the caller folds the path and every paths entry by that file system's rule
+// before the call, or refuses the attempt.
+//
 // Every input is bounded by the Max constants. Input over a limit is refused
 // with a code, never truncated.
 package governance
