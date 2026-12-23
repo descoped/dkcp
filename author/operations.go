@@ -3,7 +3,6 @@ package author
 import (
 	"context"
 	"fmt"
-	"strings"
 )
 
 // Limits on the facts about the manifest that one request carries.
@@ -365,10 +364,10 @@ func (c *Client) GenerateEval(ctx context.Context, in EvalInput) (*EvalQuestions
 			check.list("should_not_answer", questions.ShouldNotAnswer, 0, MaxEvalQuestions, MaxQuestionChars, true)
 			asked := map[string]bool{}
 			for _, q := range questions.ShouldAnswer {
-				asked[strings.ToLower(q)] = true
+				asked[foldCase(q)] = true
 			}
 			for i, q := range questions.ShouldNotAnswer {
-				if asked[strings.ToLower(q)] {
+				if asked[foldCase(q)] {
 					check.add(CodeDuplicate, fmt.Sprintf("should_not_answer[%d]", i), "the question is in both lists")
 				}
 			}

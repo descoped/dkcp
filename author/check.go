@@ -250,8 +250,27 @@ func (c *checker) characters(field, s string, multiline bool) {
 	}
 }
 
+// foldCase returns s under Unicode simple case folding: every code point is
+// replaced by the smallest code point of its case orbit, the set that
+// unicode.SimpleFold walks. Two texts are the same without letter case
+// exactly when their folds are equal. It is the one definition of that in
+// this package (finding A2: triggers are unique after case folding).
+// Lower-casing is not the same relation: "ſ" (U+017F) is lower case already
+// and would stay different from "s". Simple folding maps one code point to
+// one, so "ß" and "ss" stay different.
+func foldCase(s string) string {
+	return strings.Map(func(r rune) rune {
+		smallest := r
+		for next := unicode.SimpleFold(r); next != r; next = unicode.SimpleFold(next) {
+			smallest = min(smallest, next)
+		}
+		return smallest
+	}, s)
+}
+
 // list checks a list of one-line texts: how many, each entry, and that no
-// entry is there twice (letter case ignored, as triggers match without it).
+// entry is there twice (compared after foldCase, as triggers match without
+// letter case).
 func (c *checker) list(field string, items []string, min, max, maxChars int, linted bool) {
 	if len(items) < min {
 		c.add(CodeTooFew, field, fmt.Sprintf("%d entries, at least %d are needed", len(items), min))
@@ -266,7 +285,7 @@ func (c *checker) list(field string, items []string, min, max, maxChars int, lin
 	for i, item := range items {
 		at := fmt.Sprintf("%s[%d]", field, i)
 		c.line(at, item, maxChars, true, linted)
-		folded := strings.ToLower(item)
+		folded := foldCase(item)
 		if seen[folded] {
 			c.add(CodeDuplicate, at, "the entry is in the list twice")
 		}
@@ -330,6 +349,9 @@ func (c *checker) dependsOn(field string, deps []string, self string, others []O
 			continue
 		}
 		seen[dep] = true
+		// A unit with no id yet is not in the manifest: no unit can name it
+		// in depends_on, so no dependency it gets can close a cycle. Both
+		// cycle checks are skipped for it.
 		if self != "" && dep == self {
 			c.add(CodeDependencyCycle, at, "a unit cannot depend on itself")
 			continue

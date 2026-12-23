@@ -241,6 +241,56 @@ func TestNoDuplicates(t *testing.T) {
 	wantViolation(t, err, CodeDuplicate, "depends_on[1]")
 }
 
+// TestFoldCase: texts that differ only in letter case have one fold, under
+// Unicode simple case folding and not under lower-casing.
+func TestFoldCase(t *testing.T) {
+	same := [][2]string{
+		{"K", "\u212a"},             // KELVIN SIGN
+		{"kelvin", "\u212aelvin"},   // the same inside a word
+		{"s", "\u017f"},             // LATIN SMALL LETTER LONG S
+		{"session", "\u017fession"}, // the same inside a word
+		{"OAuth2", "oauth2"},
+		{"\u03a3", "\u03c3"}, // GREEK CAPITAL and SMALL LETTER SIGMA
+		{"\u03c3", "\u03c2"}, // SMALL LETTER SIGMA and FINAL SIGMA
+		{"\u00c5", "\u00e5"}, // LATIN LETTER A WITH RING ABOVE
+		{"", ""},
+	}
+	for _, pair := range same {
+		if foldCase(pair[0]) != foldCase(pair[1]) {
+			t.Errorf("%q and %q fold to %q and %q, want one fold", pair[0], pair[1], foldCase(pair[0]), foldCase(pair[1]))
+		}
+	}
+	different := [][2]string{
+		{"stra\u00dfe", "strasse"}, // simple folding maps one code point to one
+		{"a", "b"},
+		{"a", "\u00e5"},
+		{"oauth2", "oauth-2"},
+	}
+	for _, pair := range different {
+		if foldCase(pair[0]) == foldCase(pair[1]) {
+			t.Errorf("%q and %q have the fold %q, want two folds", pair[0], pair[1], foldCase(pair[0]))
+		}
+	}
+	// The fold is the same for every member of an orbit, whichever is given.
+	for _, r := range "Kk\u212aSs\u017f\u03a3\u03c3\u03c2" {
+		if got := foldCase(string(r)); got != foldCase(got) {
+			t.Errorf("the fold of %q is %q, which folds on to %q", r, got, foldCase(got))
+		}
+	}
+}
+
+// TestNoDuplicatesAfterCaseFolding: finding A2 proposes that triggers are
+// unique after case folding. "K" and the Kelvin sign, and "s" and the long
+// s, are one letter to a reader and one entry here.
+func TestNoDuplicatesAfterCaseFolding(t *testing.T) {
+	_, err := draftWith(t, set("triggers", []any{"K", "jwt", "\u212a"}))
+	wantViolation(t, err, CodeDuplicate, "triggers[2]")
+	_, err = draftWith(t, set("triggers", []any{"session", "\u017fession"}))
+	wantViolation(t, err, CodeDuplicate, "triggers[1]")
+	_, err = draftWith(t, set("not_for", []any{"Kelvin scale", "\u212aELVIN SCALE"}))
+	wantViolation(t, err, CodeDuplicate, "not_for[1]")
+}
+
 // TestRationaleLength: the rationale is bounded; it may be empty.
 func TestRationaleLength(t *testing.T) {
 	_, err := draftWith(t, set("rationale", strings.Repeat("x", MaxRationaleChars+1)))
