@@ -1567,6 +1567,69 @@ of the validator, so no vector pins one.
 
 ---
 
+## 16. Findings from composition (K1 to K18)
+
+Found while writing `compose` against SPEC §3.11, RFC-0014 and RFC-0022. The upstream suite has no fixture for
+manifest composition, so there are no upstream totals to pass: `TestConformanceUpstreamComposition` asserts
+0 passed, 0 failed, 0 skipped, and fails the day a fixture with a root `composition` block is added. The full
+evidence is in [`findings-inbox/compose.md`](findings-inbox/compose.md).
+
+### State of earlier findings after implementation
+
+| Finding | State | What the implementation added or corrected |
+|---|---|---|
+| P4 | settled | A manifest with at least one include may leave out `units`; the rule is judged on the composed manifest (K18) |
+| P5 | confirmed, extended | A unit id of a composed manifest is prefixes and an id joined by colons. The validator accepts it only when the caller says the manifest is a composed one (`validate.Options.QualifiedIDs`); written in a file, a colon stays outside the pattern (K2) |
+| P6 | settled | An include `source` may leave the directory of its manifest and may not leave the root the consumer opened (K12) |
+| T6 | confirmed | Composition has no depth, count or size limit. Depth 5 is implemented, with three more limits (K10) |
+| V13 | confirmed | The same gap for the lists of the composition block; an entry that cannot be read is an error (K17) |
+
+### New findings
+
+| # | Finding | Resolution in dkcp | Proposed spec change |
+|---|---|---|---|
+| K1 | The suite has no fixture for composition. No upstream fixture has a root `composition` block; `eligibility/composition.yaml` is about playbook eligibility. `:1286-1287` puts composition at Levels 1 and 2, and C15 and C17 (`:4755-4760`, `:4767-4772`) are conformance requirements with no test (adds to C1, C2) | A case format that keeps the keys of the validation pairs, and 36 cases in `conformance/proposed/composition/` | Adopt the format; take the 8 cases that pin the text, decide the 28 open ones |
+| K2 | The prefix is applied as `<prefix>:<id>` in `:1244` and as `<namespace>/<original-id>` in RFC-0014:85-86. `as` has no grammar, and every prefixed id is outside the id pattern (adds to P5) | The colon. `as` must match the id pattern, else `composition_prefix_invalid`: with a colon in a prefix two different units can get one id. Prefixes of nested includes stack, the outermost first | One separator; a grammar for `as`; the form of an id in a composed manifest |
+| K3 | The text prefixes unit ids and is silent on the references inside the included manifest | Every reference to a unit id takes the prefix: `depends_on`, `supersedes`, `temporal.superseded_by`, `discovery.contradicted_by`, the three `hints` references, `steps[].uses`, relationship `from` and `to`. A dangling reference takes it too, so it cannot come to name a unit of another file. Aliases are not prefixed (`:1724`). Relationships of an included manifest are carried | List the rewritten fields |
+| K4 | "Later wins on id collision" (`:1235`) does not say whether the collision is reported or where the winner stands; RFC-0014:303-305 asks | Later wins, with the warning `composition_id_collision` naming both sources, at the position of the later include. The same unit reaching the result unchanged by two paths is one unit and no collision. Included units keep include order; local units come last | A collision is a §7 warning; state the unit order |
+| K5 | A local unit "wins on all collisions" (`:1237`) and is "an implicit override" (RFC-0014:130-132); an override inherits the fields it does not write | The local unit replaces the included unit as a whole (`composition_local_replaces`, info). With inheritance a local unit would take `load_eligible` and an `execute` permission that its author never wrote (R3) | "A local unit replaces an included unit as a whole" |
+| K6 | Only `units[]` are merged (RFC-0014:81); nothing says which root defaults apply to an included unit. RFC-0014:296-298 proposes that the local declaration wins over all includes | A root default applies to the units of the file it is written in. Included units get their own root's defaults written onto them; when the composing manifest has includes, its ten content defaults are written onto its own units and removed from the composed root. The blocks that describe the serving source stay the composing manifest's. By the RFC's proposal a composing root grants its `authority`, `indexing` and `sensitivity` to every included unit that left them out (R3) | "A root default applies to the units declared in the same file" |
+| K7 | Root statements of an included manifest that bind an agent have no place on a unit: `require_attestation` (`:351`), `trust.audit`, `authority_level_scale`, `grant_ceiling`, `task_types`, `agents`, and the `manifests` block behind `external_depends_on` and `external_relationships` | A restricted unit that would lose `require_attestation` fails the composition (`composition_attestation_lost`). The others are named in a warning (`composition_root_not_carried`); `external_depends_on` of an included unit is dropped with a warning (`composition_external_dropped`) | Say what composition does with each root block; a composing manifest must restate the agent requirements of its includes |
+| K8 | "Any unit field declared here replaces the corresponding field" (`:1253`) does not say whether a block is a field, and sets no limit: an override may make another team's restricted unit `public` | A field is a top-level field; a block is replaced whole. An override that makes a unit more permissive is applied, because a local unit could do the same (K5), and never in silence: `composition_override_widens` names the unit, the fields and the declaring manifest; a replaced governance bound (`action_scope`, `authority_level`, `charter`, `steps`) is named without a verdict. A limiting field written with an unreadable value takes its most restrictive value | Define "field" for a block; forbid widening, or require the warning |
+| K9 | Nothing says what becomes of a reference to an excluded unit | Left as written; it names no unit and the rule for a dangling reference applies. The exclude warns with `composition_exclude_referenced` and lists what still names the unit | "A reference to an excluded unit is a dangling reference; such an exclude is a §7 warning" |
+| K10 | Recursion is allowed and has no limit of depth, count or size (adds to T6, P7) | Depth 5, 50 include entries, 100,000 units handled, 16 MiB read; each an error with its own code. A manifest reached twice is read and composed once | A depth every consumer supports; a refusal is an error |
+| K11 | A circular include is "a manifest error (not a §7 warning)" in `:1263` and a §7 warning in C15 (`:4755-4760`) | An error, `composition_cycle`, naming the members in the order they include each other, starting with the name that sorts first. Two paths to one manifest are not a cycle | Remove circular includes from the warnings of C15 |
+| K12 | `source` is a "relative path" (`:1243`) with no base, and nothing says what the `path` of an included unit is relative to. RFC-0014:232 includes `../platform/knowledge.yaml` (settles P6) | A source is relative to the manifest that declares it, passes the lexical path rule and stays under the root the consumer opened, read through `os.Root`. A unit path is relative to its own manifest; in the composed manifest it is rewritten relative to the composing manifest, so an unaware consumer cannot open another file in its place; the origin is kept per unit | State both bases and the boundary |
+| K13 | `source` is "relative path or URL" in `:1243`, "local paths, raw HTTPS, git references" in RFC-0014:82-83; no scheme rule, no reference to the address rules of federation (adds to T7) | `compose` fetches nothing. A reference with a scheme that no loader accepts is the error `composition_remote_unsupported`, never a skip | One grammar; `https` only; a consumer that does not fetch reports an error |
+| K14 | An include is verified "iff" the hash "or" the signer matches, and failed when "its declared pin is present but does not match" (`:1269-1272`): with two pins and one match it is both. No state for an unreadable pin, an empty block, or a signer pin the consumer cannot check | Every declared pin must hold. Failed: a pin does not match or cannot be read. Unverified: no pin, or a signer pin that was not checked (`composition_signer_not_checked`). The hash is taken on the bytes that are then parsed, read once (R6) | Define the three states for one and two pins and for a malformed pin |
+| K15 | A failed include keeps its units, rendered `load_eligible: false`, with a §7 warning (`:1273-1279`, C17) | Stricter: the composition fails (`composition_integrity_failed`, with field, expected and observed value) and the bytes are not parsed. Kept as pointers, the units of bytes nobody pinned still decide ids and collisions and bring their own `access` and triggers; `load_eligible` covers none of that (R3, R6) | "A failed include MUST fail the resolution", or say which fields of its units may still be used |
+| K16 | The states are defined for an include, not for a unit that passed through two; RFC-0022:294-298 leaves recursion open | Units of an unverified include are in the result (`composition_include_unverified`, info). Each unit carries its origin and the weakest state of its chain. Composition raises no trust and decides no tier (`:1280-1282`) | "A unit is verified iff every include on its way is" |
+| K17 | `source` and `id` are REQUIRED with no consequence; an entry that is text, or a block that is a list, has none either (adds to V13) | `composition_entry_malformed`, an error: a dropped exclude or override may have been a limit | Such an entry is a manifest error |
+| K18 | Whether a manifest that only composes needs `units` (P4). RFC-0014:312-313 also tells a parser without composition to ignore the block in silence, while `:1286` puts includes at Level 1 | `units` may be absent or empty when there is at least one include; the composed manifest must have a unit | State it; drop "silently ignore" or take composition out of Level 1 |
+
+**The proposed cases are run.** `TestConformanceProposedComposition` runs the 36 cases in
+`conformance/proposed/composition/`: 8 pass, 28 are open and agree with the code, none differs, none fails. The
+8 pin the text as it is (the order, overrides, the two unknown-id warnings, the colon prefix, the cycle error, and
+three integrity cases). An expected file may carry `units`, `includes`, `codes`, `cycle`, `entry` and `error`
+beside the keys of the validation pairs; the format is in the README of that directory.
+`TestCompositionRunnerSeesDifferences` holds the runner to each key.
+
+**One manifest out.** The result of a composition is a plain manifest with no composition block and no root
+default that could reach an included unit, so `validate` and any consumer read it without knowing about
+composition. The origin of each unit (the declaring manifest, the id and path as written, the integrity state, the
+overridden fields) is beside it in `compose.Result.Units`, and every manifest that was read is listed with its
+SHA-256 digest.
+
+**Trust.** `compose` does not import `signature` and decides no tier. A signature over the composing manifest
+covers its `source` directives and pins, not the bytes of the includes (`:1277-1279`); what covers those bytes is
+the pin of each include, and the result says for each unit whether every include on its way was pinned.
+
+**Determinism.** The same files give the same bytes and the same diagnostics in the same order
+(`TestSameInputSameOutput`). The resolution is compared with a second, list-only model of the order on random
+worlds of four manifests (`TestResolutionAgreesWithModel`, `FuzzCompose`).
+
+---
+
 ## 17. Findings from federation (FD1 to FD18)
 
 Found while writing `federation`: the declared graph of a `manifests` block and its resolution from local mirrors

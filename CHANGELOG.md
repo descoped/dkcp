@@ -347,3 +347,24 @@ All notable changes to this project are recorded here. The format follows
 - `yamledit.File.Check` tells whether an edit can be made, without making it; `document.Document.Directive11` gives
   the bytes the YAML library reads for a file with a `%YAML 1.2` directive.
 - Proposed vectors for `sync` (27 vectors), run by the conformance tests.
+- The proposed validation pairs are run by the conformance tests (61 pairs).
+- `compose`: manifest composition (SPEC §3.11). `Compose` resolves the includes, overrides and excludes of a
+  manifest, also through includes of includes, into one plain manifest, with the origin and the integrity state of
+  every unit beside it. It reads files through a `Loader`; `RootLoader` reads under an `os.Root` and fetches
+  nothing. Deterministic: no clock, no network, no model.
+- Composition fails closed, each case with its own code: an include cycle, a pin that does not match or cannot be
+  read (the bytes are not parsed), a remote source that no loader accepts, a source outside the root, an entry that
+  cannot be read, an unusable `as` prefix, and a restricted unit that would lose its manifest's
+  `require_attestation`.
+- Composition limits: a chain of 5 includes, 50 include entries, 100,000 units, 16 MiB in total.
+- Composition warnings: a collision between two includes, an override that makes a unit more permissive or
+  replaces a governance bound, an exclude of a unit that others still name, a root block of an included manifest
+  that is not carried, and an `expected_signer` that was not checked.
+- A root default applies to the units of the file it is written in: an included unit takes no default from the
+  composing manifest.
+- `validate`: `Options.QualifiedIDs` accepts the `prefix:id` unit ids of a composed manifest; a manifest with at
+  least one include may leave out `units`; an override or exclude target is reported as unknown only when no
+  include can supply it (an include without a prefix can supply a prefixed id).
+- `diag.Diagnostic.Source` names the file a diagnostic is about when a result covers more than one file.
+- Proposed composition cases (`conformance/proposed/composition/`, 36 cases, a family the upstream suite does not
+  have), run by the conformance tests; findings K1 to K18 in `docs/spec-findings.md`.
