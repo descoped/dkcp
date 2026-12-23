@@ -1,0 +1,103 @@
+kcp_version: "0.34"
+project: parcel-tracking
+version: 1.4.0
+updated: "2026-11-30"
+
+trust:
+  provenance:
+    publisher: "Parcel Team"
+  content_integrity:
+    signing:
+      enabled: true
+      method: jws
+      key_id: parcel-2025
+
+units:
+  - id: overview
+    path: README.md
+    intent: "What does the parcel tracking service do?"
+    scope: global
+    audience: [human, agent]
+    validated: "2026-11-30"
+    hints:
+      size_bytes: 233
+    content_hash:
+      algorithm: sha256
+      value: "5df7859f446b04c6f8d3d987c8f785baad56ccb53678377a9396356727352b2d"
+
+  - id: guide
+    path: docs/guide.md
+    intent: "How do I run and operate the service?"
+    scope: project
+    audience: [operator, agent]
+    depends_on: [overview]
+    hints:
+      summary_available: true
+      summary_unit: guide-summary
+    content_hash:
+      algorithm: sha256
+      value: "d284bd06d735443c174fbd96e523a8ebff77f30465f6963f46a4717848e336bc"
+
+  - id: guide-summary
+    path: ./docs/guide.md
+    intent: "What are the key points of the operations guide?"
+    scope: project
+    audience: [agent]
+    hints:
+      summary_of: guide
+
+  - id: api
+    path: docs/api.md
+    intent: "Which endpoints does the service expose?"
+    scope: project
+    audience: [developer, agent]
+    content_hash:
+      algorithm: sha256
+      value: "0000000000000000000000000000000000000000000000000000000000000000"
+
+  - id: reference
+    path: docs/reference/
+    intent: "Where is the reference material?"
+    scope: project
+    audience: [developer, agent]
+    content_hash:
+      algorithm: sha256
+      value: "34b3fb0ecd9649ff2a45d8ae95c0d3a7c19ca54fb296b07fb8aba3c6d54f6bc3"
+
+  - id: errors
+    path: docs/reference/errors.md
+    intent: "What does each error code mean?"
+    scope: project
+    audience: [developer, agent]
+
+  - id: schemas
+    path: schemas
+    kind: schema
+    intent: "Which schemas describe the service's data?"
+    scope: project
+    audience: [developer, agent]
+
+  - id: parcel-schema
+    path: schemas/order.json
+    kind: schema
+    format: json-schema
+    intent: "What does a parcel record look like?"
+    scope: module
+    audience: [developer, agent]
+    hints:
+      size_bytes: 512
+
+  - id: rotate-key
+    path: skills/rotate-key.md
+    kind: skill
+    intent: "How do I rotate the signing key?"
+    scope: project
+    audience: [operator, agent]
+    action_scope:
+      tools: [parcel]
+
+  - id: roadmap
+    path: docs/roadmap.md
+    intent: "What is planned for the service?"
+    scope: project
+    audience: [human]

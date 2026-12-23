@@ -453,3 +453,109 @@ const (
 	// is not an HTTPS URL.
 	ServingNotHTTPS Code = "serving_not_https"
 )
+
+// Codes of the file system rules. Package validate reports them only when
+// it is given the directory of the manifest (Options.Root); with no
+// directory none of them can appear.
+const (
+	// Unit paths (SPEC §4.3, §7, §14).
+
+	// PathNotFound (warning): nothing exists at a unit path. The manifest
+	// may describe a file that is not written yet (SPEC §4.3).
+	PathNotFound Code = "path_not_found"
+	// PathIsDirectory (warning): a unit path names a directory, and the
+	// unit says nowhere that a directory is meant: the path has no
+	// trailing slash and no content_hash is declared.
+	PathIsDirectory Code = "path_is_directory"
+	// PathNotDirectory (warning): a unit path ends in "/" and names a
+	// file.
+	PathNotDirectory Code = "path_not_directory"
+	// PathSymlink (warning): a unit path is, or passes through, a symbolic
+	// link that stays inside the directory of the manifest. The link is
+	// followed.
+	PathSymlink Code = "path_symlink"
+	// PathSymlinkEscapesRoot (error): a unit path is, or passes through, a
+	// symbolic link that leaves the directory of the manifest. Nothing is
+	// read through it.
+	PathSymlinkEscapesRoot Code = "path_symlink_escapes_root"
+	// PathNotRegular (error): a unit path names something that is neither
+	// a regular file nor a directory, such as a named pipe or a device.
+	// It is never opened.
+	PathNotRegular Code = "path_not_regular"
+	// PathUnreadable (warning): a unit path exists and cannot be examined
+	// or opened for reading, or changed while it was examined.
+	PathUnreadable Code = "path_unreadable"
+	// PathCaseMismatch (warning): a unit path differs from the name on
+	// disk only in letter case. It resolves on a file system that ignores
+	// case and names nothing on one that does not.
+	PathCaseMismatch Code = "path_case_mismatch"
+	// PathNameMismatch (warning): the file system finds a unit path under
+	// a name that is not the one written, and the difference is not letter
+	// case: another Unicode normal form, or a short name.
+	PathNameMismatch Code = "path_name_mismatch"
+	// PathNotPortable (warning): a unit path has a segment that is not a
+	// file name on every platform: a reserved character, a reserved device
+	// name, or a trailing dot or space. The file system is not consulted
+	// for it.
+	PathNotPortable Code = "path_not_portable"
+	// DuplicateUnitPath (warning): two units name the same file or
+	// directory, by the same path once cleaned or by two paths to one
+	// file.
+	DuplicateUnitPath Code = "duplicate_unit_path"
+
+	// Content hashes (SPEC §4.21).
+
+	// ContentHashMismatch (error): the content at a unit path does not
+	// have the declared digest. The word is the specification's.
+	ContentHashMismatch Code = "content_hash_mismatch"
+	// HashCoversManifest (error): the content of a unit with a declared
+	// hash includes the manifest or its signature file, so the hash would
+	// have to cover itself and can never be stable.
+	HashCoversManifest Code = "hash_covers_manifest"
+	// ContentHashNotVerified (error): a declared hash could not be
+	// compared with the content: the path names no readable file or
+	// directory, the value is not a digest of the algorithm, or the
+	// content is beyond a limit for one unit.
+	ContentHashNotVerified Code = "content_hash_not_verified"
+	// HashCoversVCSMetadata (warning): a directory unit with a declared
+	// hash holds version control metadata (.git, .hg or .svn) at its top
+	// level. A directory digest has no exclusions, so it changes with
+	// every commit.
+	HashCoversVCSMetadata Code = "hash_covers_vcs_metadata"
+
+	// Hints (SPEC §4.10).
+
+	// SizeBytesMismatch (warning): hints.size_bytes is not the size of the
+	// file at the unit path.
+	SizeBytesMismatch Code = "size_bytes_mismatch"
+
+	// The signature file beside the manifest (SPEC §3.2, §16.2a).
+
+	// SignatureFileMissing (warning): the manifest declares that it is
+	// signed with the detached envelope, and no signature file is beside
+	// it.
+	SignatureFileMissing Code = "signature_file_missing"
+	// SignatureNotDeclared (warning): a signature file is beside the
+	// manifest, and the manifest does not declare
+	// trust.content_integrity.signing with enabled true and method jws.
+	SignatureNotDeclared Code = "signature_not_declared"
+	// SignatureEnvelopeMalformed (error): the signature file is not a
+	// regular file within the size limit that parses under the strict
+	// rules of SPEC §16.2a. Every verifier gives such a manifest the tier
+	// failed.
+	SignatureEnvelopeMalformed Code = "signature_envelope_malformed"
+	// SignatureKeyIDMismatch (warning): signing.key_id names a key that
+	// no signature of the envelope carries.
+	SignatureKeyIDMismatch Code = "signature_key_id_mismatch"
+
+	// The run itself.
+
+	// RootUnusable (error): the file system rules were asked for and could
+	// not run: the root directory cannot be read, or the manifest path is
+	// not a relative path inside it.
+	RootUnusable Code = "root_unusable"
+	// FileChecksSkipped (info): the file system rules stopped before they
+	// had checked everything, because a limit was reached or the context
+	// ended. The message counts what was not checked.
+	FileChecksSkipped Code = "file_checks_skipped"
+)
