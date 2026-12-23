@@ -72,8 +72,10 @@ type Declarations struct {
 // Subject names an entity that a request involves: the unit it touches, the
 // task type it performs, the agent that acts, the skill a step uses.
 type Subject struct {
+	// Kind is the collection the entity is declared in.
 	Kind RefKind
-	ID   string
+	// ID is the entity's id in that collection.
+	ID string
 }
 
 // InlineLevel is a ceiling that applies to a request and belongs to no
