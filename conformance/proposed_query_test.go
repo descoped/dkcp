@@ -29,7 +29,7 @@ import (
 // Find out which; never adjust the numbers to make the test pass.
 const (
 	wantQueryPassed        = 104
-	wantQueryOpenAgreeing  = 61
+	wantQueryOpenAgreeing  = 63
 	wantQueryOpenDiffering = 0
 	wantQueryFailed        = 0
 )

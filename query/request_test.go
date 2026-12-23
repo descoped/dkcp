@@ -193,3 +193,43 @@ func TestRunWithoutManifest(t *testing.T) {
 		t.Errorf("nil Index: %+v", resp)
 	}
 }
+
+// TestAsOfInstantOfTodayIsNotTheDefault is the ground for refusing an as_of
+// that is an instant of today together with include_all_temporal. The rule
+// refuses a "non-default as_of" (SPEC.md:4085, :4765), and an instant of
+// today is not the default: it gives another answer than today's date.
+func TestAsOfInstantOfTodayIsNotTheDefault(t *testing.T) {
+	m := parse(t, `
+units:
+  - {id: later-today, path: a.md, intent: "x", temporal: {valid_from: "2026-07-01T13:00:00Z"}}
+  - {id: always, path: b.md, intent: "x"}
+`)
+	// testNow is 2026-07-01T12:00:00Z.
+	wantIDs(t, mustRun(t, m, Request{}), "later-today", "always")
+	wantIDs(t, mustRun(t, m, Request{AsOf: "2026-07-01"}), "later-today", "always")
+	resp := mustRun(t, m, Request{AsOf: "2026-07-01T12:00:00Z"})
+	wantIDs(t, resp, "always")
+	wantExcluded(t, resp, "later-today", ExcludedOutsideValidity)
+
+	for _, tc := range []struct {
+		asOf     string
+		conflict bool
+	}{
+		{"2026-07-01", false},               // today's date: the default, written out
+		{"2026-07-01T12:00:00Z", true},      // the instant of now
+		{"2026-07-01T00:00:00Z", true},      // the first instant of today
+		{"2026-07-01T23:59:59Z", true},      // the last second of today
+		{"2026-07-02T01:00:00+02:00", true}, // an instant of today, written in another offset
+		{"2026-06-30", true},
+		{"2026-07-02", true},
+	} {
+		resp := Run(m, Request{Now: testNow, AsOf: tc.asOf, IncludeAllTemporal: true})
+		got := resp.Error != nil && resp.Error.Code == CodeTemporalQueryConflict
+		if got != tc.conflict || (!tc.conflict && resp.Error != nil) {
+			t.Errorf("as_of %s with include_all_temporal: error %v, want conflict %v", tc.asOf, resp.Error, tc.conflict)
+		}
+		if !tc.conflict {
+			wantIDs(t, resp, "later-today", "always")
+		}
+	}
+}

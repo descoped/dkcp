@@ -1,0 +1,14 @@
+{
+  "error": "temporal_query_conflict",
+  "_finding": [
+    "Q7",
+    "Q10"
+  ],
+  "_derivation": [
+    "now is 2026-07-01T12:00:00Z, so today is the date 2026-07-01. as_of is the instant 2026-07-01T09:00:00Z.",
+    "The conflict is a 'non-default as_of' with include_all_temporal (SPEC.md:4085, clause C16 at SPEC.md:4765). The default as_of is the current date (SPEC.md:4084, :4451). An instant is not that date: without include_all_temporal this request leaves alpha out, and the default returns it (temporal-as-of-instant-of-today).",
+    "include_all_temporal would return both units and ignore the instant. 'It MUST NOT silently ignore either parameter' (SPEC.md:4465): the request is refused."
+  ],
+  "_open": true,
+  "_note": "SPEC.md:4463 words the same rule as 'as_of (a date other than today)'. Read alone, that could let a datetime whose UTC date is today pass. The two other statements of the rule say 'non-default', and the instant is not the default value, so it is refused here. Open until the spec says what 'today' is for an as_of with a time; the alternative reading accepts the request and returns both units. The case temporal-as-of-datetime-today-conflict has the same request on a manifest without a window; temporal-as-of-today-with-include-all has the date, which is accepted."
+}

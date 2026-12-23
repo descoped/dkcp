@@ -76,6 +76,14 @@ func (ix *Index) run(req Request) Response {
 			return refuse(newError(CodeAsOfInvalid,
 				"as_of must be a date (YYYY-MM-DD) or an RFC 3339 datetime with an offset"))
 		}
+		// The conflict is a "non-default as_of" with include_all_temporal
+		// (SPEC.md:4085, clause C16 at :4765), and the default is the
+		// current date (:4084, :4451). Only today's date is the default.
+		// An instant of today is not: it can leave out a unit that the
+		// whole day keeps, so include_all_temporal would ignore a
+		// parameter that changes the answer, which :4465 forbids. The
+		// wording at :4463, "a date other than today", does not say what
+		// an as_of with a time is (finding Q7).
 		isToday := parsed.IsDate() && parsed.String() == today.String()
 		if s.includeAllTemporal && !isToday {
 			return refuse(newError(CodeTemporalQueryConflict,
