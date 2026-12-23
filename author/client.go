@@ -71,8 +71,10 @@ type Usage struct {
 	// from it by a small amount per call.
 	Bytes int64
 	// InputTokens and OutputTokens are what the provider counted for the
-	// calls that were sent. They stay 0 in dry-run mode.
-	InputTokens, OutputTokens uint64
+	// calls that were sent. A provider may leave a count out, and a count
+	// that was not reported is absent, never 0: see TokenCount. An answer
+	// from the cache and a dry run add nothing to either.
+	InputTokens, OutputTokens TokenCount
 	// CacheHits is the number of answers taken from the cache.
 	CacheHits int
 	// CacheErrors is the number of answers that could not be stored. Such an
@@ -81,6 +83,33 @@ type Usage struct {
 	// HeldBack is the number of units that were not sent because of their
 	// own policy.
 	HeldBack int
+}
+
+// TokenCount is a token count added up over calls. A provider reports a
+// count or leaves it out, so the sum alone cannot say "nothing was counted".
+type TokenCount struct {
+	// Sum is the total over the calls that reported the count.
+	Sum uint64
+	// Reported is the number of calls that reported the count. When it is
+	// 0 the count is absent and Sum means nothing.
+	Reported int
+	// Unreported is the number of calls that got a response without the
+	// count. When it is above 0, Sum is a lower bound.
+	Unreported int
+}
+
+// Known reports whether one or more calls reported the count.
+func (t TokenCount) Known() bool { return t.Reported > 0 }
+
+// add counts one response: n is the count it reported, nil when it reported
+// none.
+func (t *TokenCount) add(n *uint64) {
+	if n == nil {
+		t.Unreported++
+		return
+	}
+	t.Sum += *n
+	t.Reported++
 }
 
 // Config is the configuration a Client is opened from. Nothing in it is a
@@ -306,14 +335,14 @@ func (c *Client) run(ctx context.Context, p prompt, m material, accept func(raw 
 	}
 	resp, err := c.Chat.Dispatch(ctx, req)
 	if err != nil {
-		return fmt.Errorf("author: %s: %w", p.operation, err)
+		return callError(p.operation, err)
 	}
 
 	if resp != nil {
 		input, output := tokensOf(resp)
 		c.count(func(u *Usage) {
-			u.InputTokens += input
-			u.OutputTokens += output
+			u.InputTokens.add(input)
+			u.OutputTokens.add(output)
 		})
 	}
 	raw, violations := c.answer(resp, p)
@@ -384,24 +413,110 @@ func (c *Client) count(change func(*Usage)) {
 	change(&c.usage)
 }
 
-// tokensOf returns the token counts of a response. It is the one place that
-// reads llm-client's usage type, which llm-client 0.4.0 changes to counts
-// that may be absent.
-func tokensOf(resp *llmclient.LlmResponse) (input, output uint64) {
+// tokensOf returns the token counts of a response, nil for a count the
+// provider did not report. It is the one place that reads llm-client's usage
+// type.
+func tokensOf(resp *llmclient.LlmResponse) (input, output *uint64) {
+	if resp.Usage == nil {
+		return nil, nil
+	}
 	return resp.Usage.InputTokens, resp.Usage.OutputTokens
 }
 
-// answer returns the JSON text of the model's answer. A response that was cut
-// or withheld has no answer, whatever text it carries.
+// callError turns the error of a call into a CallError with a code of this
+// package. It is the one place that reads llm-client's error type, so a
+// caller needs no import of llm-client to tell spent credit from a rate
+// limit.
+func callError(op Operation, err error) error {
+	out := &CallError{Operation: string(op), Code: CodeProviderError, err: err}
+	var provider *llmclient.LlmProviderError
+	if !errors.As(err, &provider) {
+		if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
+			out.Code = CodeCallCancelled
+		}
+		return out
+	}
+	out.Status = int(provider.Status)
+	switch provider.Kind {
+	case llmclient.ErrKindRateLimited:
+		// Spent credit is rate_limited with the reason quota since
+		// llm-client 0.4.0. Its retry policies never retry it, and no wait
+		// helps, so it gets a code of its own.
+		if provider.RateLimitReason == llmclient.RateLimitReasonQuota {
+			out.Code = CodeQuotaExhausted
+			break
+		}
+		out.Code = CodeRateLimited
+		if provider.RetryAfterSeconds != nil {
+			seconds := *provider.RetryAfterSeconds
+			out.RetryAfterSeconds = &seconds
+		}
+	case llmclient.ErrKindFiltered:
+		out.Code = CodeRequestFiltered
+	case llmclient.ErrKindContextExceeded:
+		out.Code = CodeContextExceeded
+	case llmclient.ErrKindUpstreamTimeout:
+		out.Code = CodeProviderTimeout
+	case llmclient.ErrKindTransient, llmclient.ErrKindHTTP:
+		out.Code = CodeProviderTransient
+	case llmclient.ErrKindStatus:
+		out.Code = CodeProviderStatus
+	case llmclient.ErrKindConfiguration, llmclient.ErrKindCapabilityUnsupported:
+		out.Code = CodeProviderConfiguration
+	case llmclient.ErrKindParse:
+		out.Code = CodeProviderParse
+	case llmclient.ErrKindCancelled:
+		out.Code = CodeCallCancelled
+	case llmclient.ErrKindInternal:
+		// CodeProviderError
+	}
+	return out
+}
+
+// answer returns the JSON text of the model's answer. A response that was
+// cut, withheld or called malformed by the provider has no answer, whatever
+// text it carries, and neither has a response that holds anything but the
+// answer: every ending and every block is either known to be part of an
+// answer or refuses the response.
 func (c *Client) answer(resp *llmclient.LlmResponse, p prompt) ([]byte, []Violation) {
 	if resp == nil {
 		return nil, []Violation{{Code: CodeMalformedOutput, Message: "the provider returned no response"}}
 	}
 	switch resp.FinishReason.(type) {
+	case llmclient.FinishReasonEndTurn, llmclient.FinishReasonStopSequence:
+	case llmclient.FinishReasonToolUse:
+		if !c.CoerceViaToolUse {
+			return nil, []Violation{{Code: CodeUnexpectedOutput, Message: "the response ends in a tool call and no tool was given"}}
+		}
 	case llmclient.FinishReasonMaxTokens:
 		return nil, []Violation{{Code: CodeOutputTruncated, Message: "the answer was cut at the output token limit"}}
 	case llmclient.FinishReasonFiltered:
 		return nil, []Violation{{Code: CodeOutputFiltered, Message: "the provider withheld the answer"}}
+	case llmclient.FinishReasonMalformedOutput:
+		return nil, []Violation{{Code: CodeMalformedOutput, Message: "the provider says that the output broke the schema"}}
+	case llmclient.FinishReasonPaused:
+		return nil, []Violation{{Code: CodeUnexpectedOutput, Message: "the provider paused in a tool of its own and no tool was given"}}
+	default:
+		return nil, []Violation{{Code: CodeUnexpectedOutput, Message: "the response ends in a way this version does not know"}}
+	}
+	for _, block := range resp.Content {
+		switch b := block.(type) {
+		case llmclient.TextBlock, llmclient.ThinkingBlock, llmclient.RedactedThinkingBlock:
+		case llmclient.ToolUseBlock:
+			if !c.CoerceViaToolUse || b.Name != p.schemaName {
+				return nil, []Violation{{Code: CodeUnexpectedOutput, Message: "the response calls a tool that was not given"}}
+			}
+		default:
+			// A provider_tool block is output of a kind llm-client does not
+			// know, kept in the provider's own JSON. It is not text of the
+			// answer and nothing of it may reach a manifest. The message
+			// names the kind of block, never its content.
+			kind := "unknown"
+			if block != nil {
+				kind = block.ContentBlockKind()
+			}
+			return nil, []Violation{{Code: CodeUnexpectedOutput, Message: "the response holds a " + kind + " block"}}
+		}
 	}
 	if c.CoerceViaToolUse {
 		input, err := llmclient.ExtractCoercedResponse(resp, p.schemaName)

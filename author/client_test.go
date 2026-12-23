@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -241,7 +243,7 @@ func TestToolCoercionIsExplicit(t *testing.T) {
 
 	chat.tool = "another_tool"
 	_, err = client.Draft(context.Background(), DraftInput{Unit: testUnit, Others: testOthers})
-	wantViolation(t, err, CodeMalformedOutput, "")
+	wantViolation(t, err, CodeUnexpectedOutput, "")
 }
 
 // TestDryRunSendsNothing: a dry run counts the calls and bytes of a batch
@@ -329,15 +331,92 @@ func TestMaxCallsStopsTheClient(t *testing.T) {
 	}
 }
 
-// TestProviderErrorPassesThrough: an error of llm-client reaches the caller
-// with its kind, so the command can tell a rate limit from a bad key.
-func TestProviderErrorPassesThrough(t *testing.T) {
+// TestCallErrorCodes: every error of a call reaches the caller as a
+// CallError with a code of this package, so a command can tell spent credit
+// from a rate limit and a wrong key without importing llm-client.
+func TestCallErrorCodes(t *testing.T) {
+	wait := uint64(30)
+	quota := llmclient.NewRateLimitedErrorWithReason(llmclient.RateLimitReasonQuota, &wait)
+	cases := []struct {
+		name   string
+		err    error
+		code   Code
+		status int
+		wait   *uint64
+	}{
+		{"rate limit with a wait", llmclient.NewRateLimitedError(&wait), CodeRateLimited, 0, &wait},
+		{"rate limit without a wait", llmclient.NewRateLimitedError(nil), CodeRateLimited, 0, nil},
+		{"the caller's limiter", llmclient.NewRateLimitedErrorWithReason(llmclient.RateLimitReasonLimiter, nil), CodeRateLimited, 0, nil},
+		// Spent credit never carries a wait to a caller: no wait helps.
+		{"spent credit", quota, CodeQuotaExhausted, 0, nil},
+		{"request refused by the content policy", llmclient.NewFilteredError(nil), CodeRequestFiltered, 0, nil},
+		{"context window", llmclient.NewContextExceededError("m"), CodeContextExceeded, 0, nil},
+		{"timeout", llmclient.NewUpstreamTimeoutError(llmclient.TimeoutPhaseAwaitingResponse), CodeProviderTimeout, 0, nil},
+		{"transient with a status", llmclient.NewTransientError(503, "overloaded"), CodeProviderTransient, 503, nil},
+		{"transient without a status", llmclient.NewTransientError(0, "timeout_error"), CodeProviderTransient, 0, nil},
+		{"transport", llmclient.NewHTTPError("connection reset"), CodeProviderTransient, 0, nil},
+		{"wrong key", llmclient.NewStatusError(401, "bad key"), CodeProviderStatus, 401, nil},
+		{"error inside a delivered answer", llmclient.NewStatusError(0, "server_error"), CodeProviderStatus, 0, nil},
+		{"configuration", llmclient.NewConfigurationError("empty messages"), CodeProviderConfiguration, 0, nil},
+		{"capability", llmclient.NewCapabilityUnsupportedError(llmclient.CapabilityStructuredOutputs), CodeProviderConfiguration, 0, nil},
+		{"unreadable response", llmclient.NewParseError("no choices"), CodeProviderParse, 0, nil},
+		{"cancelled by llm-client", llmclient.NewCancelledError(), CodeCallCancelled, 0, nil},
+		{"cancelled context", context.Canceled, CodeCallCancelled, 0, nil},
+		{"internal", llmclient.NewInternalError("invariant"), CodeProviderError, 0, nil},
+		{"an error of another kind", errors.New("boom"), CodeProviderError, 0, nil},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			client, chat := scripted("")
+			chat.err = tc.err
+			_, err := client.Draft(context.Background(), DraftInput{Unit: testUnit})
+			var call *CallError
+			if !errors.As(err, &call) {
+				t.Fatalf("err = %v, want a CallError", err)
+			}
+			if call.Code != tc.code || call.Status != tc.status || call.Operation != "draft" {
+				t.Errorf("CallError = %+v, want code %s and status %d", call, tc.code, tc.status)
+			}
+			if (call.RetryAfterSeconds == nil) != (tc.wait == nil) || (tc.wait != nil && *call.RetryAfterSeconds != *tc.wait) {
+				t.Errorf("RetryAfterSeconds = %v, want %v", call.RetryAfterSeconds, tc.wait)
+			}
+			if !errors.Is(err, tc.err) {
+				t.Error("the error of the model client is not in the chain")
+			}
+			if !strings.Contains(err.Error(), string(tc.code)) {
+				t.Errorf("the message does not name the code: %v", err)
+			}
+		})
+	}
+}
+
+// TestAbsentStatusPrintsNoNumber: an error without a status does not get one
+// in the message a person reads.
+func TestAbsentStatusPrintsNoNumber(t *testing.T) {
 	client, chat := scripted("")
-	chat.err = llmclient.NewStatusError(401, "bad key")
+	chat.err = llmclient.NewStatusError(0, "server_error")
 	_, err := client.Draft(context.Background(), DraftInput{Unit: testUnit})
-	var providerErr *llmclient.LlmProviderError
-	if !errors.As(err, &providerErr) || providerErr.Kind != llmclient.ErrKindStatus {
-		t.Errorf("err = %v", err)
+	if text := err.Error(); strings.ContainsAny(text, "0123456789") {
+		t.Errorf("the message of an error with no status has a number: %s", text)
+	}
+}
+
+// TestFailedCallIsNotCachedAndCountsAsCall: a call that failed was sent, so
+// it counts, and nothing is stored for it.
+func TestFailedCallIsNotCachedAndCountsAsCall(t *testing.T) {
+	cache, dir := openCache(t)
+	client, chat := scripted(encode(t, validDraft()))
+	client.Cache = cache
+	chat.err = llmclient.NewRateLimitedErrorWithReason(llmclient.RateLimitReasonQuota, nil)
+	if _, err := client.Draft(context.Background(), DraftInput{Unit: testUnit, Others: testOthers}); err == nil {
+		t.Fatal("no error")
+	}
+	usage := client.Usage()
+	if usage.Calls != 1 || usage.InputTokens.Known() || usage.InputTokens.Unreported != 0 {
+		t.Errorf("usage = %+v: a failed call has no response and reports no count", usage)
+	}
+	if entries, _ := os.ReadDir(filepath.Join(dir, "draft")); len(entries) != 0 {
+		t.Errorf("a failed call was stored: %v", entries)
 	}
 }
 
@@ -349,7 +428,75 @@ func TestUsageCountsTokens(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if usage := client.Usage(); usage.Calls != 2 || usage.InputTokens != 200 || usage.OutputTokens != 40 {
+	if usage := client.Usage(); usage.Calls != 2 || usage.InputTokens != (TokenCount{Sum: 200, Reported: 2}) || usage.OutputTokens != (TokenCount{Sum: 40, Reported: 2}) {
+		t.Errorf("usage = %+v", usage)
+	}
+}
+
+// TestUsageKeepsAnAbsentCountAbsent: a count the provider did not report is
+// not counted as 0. The sum covers the calls that reported it, and the usage
+// says how many did not.
+func TestUsageKeepsAnAbsentCountAbsent(t *testing.T) {
+	draft := func(client *Client) {
+		t.Helper()
+		if _, err := client.Draft(context.Background(), DraftInput{Unit: testUnit, Others: testOthers}); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	client, chat := scripted(encode(t, validDraft()))
+	chat.noUsage = true
+	draft(client)
+	usage := client.Usage()
+	if usage.InputTokens.Known() || usage.OutputTokens.Known() {
+		t.Errorf("a response with no usage gave a known count: %+v", usage)
+	}
+	if usage.InputTokens != (TokenCount{Unreported: 1}) || usage.OutputTokens != (TokenCount{Unreported: 1}) {
+		t.Errorf("usage = %+v", usage)
+	}
+
+	chat.noUsage, chat.noOutputCount = false, true
+	draft(client)
+	usage = client.Usage()
+	if usage.InputTokens != (TokenCount{Sum: 100, Reported: 1, Unreported: 1}) {
+		t.Errorf("input tokens = %+v", usage.InputTokens)
+	}
+	if usage.OutputTokens != (TokenCount{Unreported: 2}) || usage.OutputTokens.Known() {
+		t.Errorf("output tokens = %+v: a usage with only an input count has no output count", usage.OutputTokens)
+	}
+
+	chat.noOutputCount = false
+	draft(client)
+	usage = client.Usage()
+	if usage.OutputTokens != (TokenCount{Sum: 20, Reported: 1, Unreported: 2}) || !usage.OutputTokens.Known() {
+		t.Errorf("output tokens = %+v", usage.OutputTokens)
+	}
+}
+
+// TestReportedZeroIsACount: a provider that reports 0 reported a count.
+func TestReportedZeroIsACount(t *testing.T) {
+	var count TokenCount
+	zero := uint64(0)
+	count.add(&zero)
+	if !count.Known() || count != (TokenCount{Reported: 1}) {
+		t.Errorf("count = %+v", count)
+	}
+}
+
+// TestCachedAnswerAddsNoTokens: an answer from the cache was not counted by
+// a provider, so it adds to neither side of a token count.
+func TestCachedAnswerAddsNoTokens(t *testing.T) {
+	cache, _ := openCache(t)
+	client, _ := scripted(encode(t, validDraft()))
+	client.Cache = cache
+	in := DraftInput{Unit: testUnit, Others: testOthers}
+	for range 3 {
+		if _, err := client.Draft(context.Background(), in); err != nil {
+			t.Fatal(err)
+		}
+	}
+	usage := client.Usage()
+	if usage.CacheHits != 2 || usage.InputTokens != (TokenCount{Sum: 100, Reported: 1}) || usage.OutputTokens != (TokenCount{Sum: 20, Reported: 1}) {
 		t.Errorf("usage = %+v", usage)
 	}
 }

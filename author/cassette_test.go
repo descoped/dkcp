@@ -133,7 +133,7 @@ func TestCassetteDraft(t *testing.T) {
 			if draft.Rationale == "" || draft.Source.Truncated || draft.Source.Removed != 0 {
 				t.Errorf("rationale or source: %+v", draft)
 			}
-			if usage := client.Usage(); usage.Calls != 1 || usage.InputTokens == 0 || usage.OutputTokens == 0 {
+			if usage := client.Usage(); usage.Calls != 1 || usage.InputTokens.Sum == 0 || usage.OutputTokens.Sum == 0 {
 				t.Errorf("usage = %+v", usage)
 			}
 		})

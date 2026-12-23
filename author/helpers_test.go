@@ -22,6 +22,11 @@ type scriptedChat struct {
 	finish llmclient.FinishReason
 	tool   string // when set, the answer is a call of this tool with text as its input
 	err    error
+	// noUsage and noOutputCount make a response without a usage, or with a
+	// usage that has only the input count.
+	noUsage, noOutputCount bool
+	// extra blocks come before the answer in the response.
+	extra []llmclient.ContentBlock
 
 	mu       sync.Mutex
 	requests []llmclient.LlmRequest
@@ -44,17 +49,31 @@ func (c *scriptedChat) Dispatch(_ context.Context, req llmclient.LlmRequest) (*l
 	if finish == nil {
 		finish = llmclient.FinishReasonEndTurn{}
 	}
-	resp := &llmclient.LlmResponse{FinishReason: finish, ModelID: req.Model, Usage: llmclient.TokenUsage{InputTokens: 100, OutputTokens: 20}}
+	resp := &llmclient.LlmResponse{FinishReason: finish, ModelID: req.Model, Usage: c.usage()}
+	resp.Content = append(resp.Content, c.extra...)
 	if c.tool != "" {
 		var input map[string]any
 		if err := json.Unmarshal([]byte(c.text), &input); err != nil {
 			return nil, err
 		}
-		resp.Content = []llmclient.ContentBlock{llmclient.ToolUseBlock{ID: "call_1", Name: c.tool, Input: input}}
+		resp.Content = append(resp.Content, llmclient.ToolUseBlock{ID: "call_1", Name: c.tool, Input: input})
 	} else {
-		resp.Content = []llmclient.ContentBlock{llmclient.TextBlock{Text: c.text}}
+		resp.Content = append(resp.Content, llmclient.TextBlock{Text: c.text})
 	}
 	return resp, nil
+}
+
+// usage is what the scripted provider reports for one call: 100 input and
+// 20 output tokens unless the test takes a count away.
+func (c *scriptedChat) usage() *llmclient.TokenUsage {
+	if c.noUsage {
+		return nil
+	}
+	input, output := uint64(100), uint64(20)
+	if c.noOutputCount {
+		return &llmclient.TokenUsage{InputTokens: &input}
+	}
+	return &llmclient.TokenUsage{InputTokens: &input, OutputTokens: &output}
 }
 
 func (c *scriptedChat) DispatchStream(context.Context, llmclient.LlmRequest) (*llmclient.ChunkStream, error) {

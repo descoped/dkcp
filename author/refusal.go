@@ -12,8 +12,15 @@ type Code string
 
 // The codes of a model output that the checks refuse.
 const (
-	// CodeMalformedOutput: the answer is not the JSON the schema describes.
+	// CodeMalformedOutput: the answer is not the JSON the schema describes,
+	// or the provider itself says that the output broke the schema or the
+	// form of a tool call.
 	CodeMalformedOutput Code = "malformed_output"
+	// CodeUnexpectedOutput: the response holds something that is not the
+	// answer that was asked for: a block in the provider's own form, a tool
+	// call that no tool was given for, media, or an ending that is not the
+	// end of an answer. Nothing of such a response is used.
+	CodeUnexpectedOutput Code = "unexpected_output"
 	// CodeOutputTruncated: the model stopped at the output token limit.
 	CodeOutputTruncated Code = "output_truncated"
 	// CodeOutputFiltered: the provider withheld the answer.
@@ -153,3 +160,61 @@ func IsDryRun(err error) bool {
 	var notSent *NotSentError
 	return errors.As(err, &notSent) && notSent.Code == CodeDryRun
 }
+
+// Codes of a call that failed at the provider or on the way to it.
+const (
+	// CodeRateLimited: the provider's rate limit refused the call, also
+	// after the retries of llm-client. A later call can succeed.
+	CodeRateLimited Code = "rate_limited"
+	// CodeQuotaExhausted: the account's credit, spend or billing limit is
+	// reached. It is never retried, and a later call cannot succeed until
+	// the account changes: a batch stops at this code.
+	CodeQuotaExhausted Code = "quota_exhausted"
+	// CodeRequestFiltered: the provider's content policy refused the
+	// request. (CodeOutputFiltered is an answer that was withheld.)
+	CodeRequestFiltered Code = "request_filtered"
+	// CodeContextExceeded: the request is larger than the model's context
+	// window.
+	CodeContextExceeded Code = "context_exceeded"
+	// CodeProviderTimeout: the provider did not answer in time.
+	CodeProviderTimeout Code = "provider_timeout"
+	// CodeProviderTransient: the provider or the connection failed in a way
+	// that a later call can get past.
+	CodeProviderTransient Code = "provider_transient"
+	// CodeProviderStatus: the provider refused the call, as for a wrong key
+	// or a model it does not have.
+	CodeProviderStatus Code = "provider_status"
+	// CodeProviderConfiguration: the request cannot be sent to this provider
+	// or model as it is configured. No call was made.
+	CodeProviderConfiguration Code = "provider_configuration"
+	// CodeProviderParse: the provider's response could not be read.
+	CodeProviderParse Code = "provider_parse"
+	// CodeCallCancelled: the caller's context ended the call.
+	CodeCallCancelled Code = "call_cancelled"
+	// CodeProviderError: any other failure of the call.
+	CodeProviderError Code = "provider_error"
+)
+
+// CallError reports a model call that failed at the provider or on the way
+// to it. No answer was read.
+type CallError struct {
+	// Operation is the operation that asked.
+	Operation string
+	// Code says what failed, as one of the codes above.
+	Code Code
+	// Status is the HTTP status the provider gave, and 0 when it gave none:
+	// an error inside an answer that was delivered has no status.
+	Status int
+	// RetryAfterSeconds is the wait the provider asked for with a rate
+	// limit, nil when it named none.
+	RetryAfterSeconds *uint64
+
+	err error
+}
+
+func (e *CallError) Error() string {
+	return fmt.Sprintf("author: %s call failed (%s): %v", e.Operation, e.Code, e.err)
+}
+
+// Unwrap returns the error of the model client.
+func (e *CallError) Unwrap() error { return e.err }
