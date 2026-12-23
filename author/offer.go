@@ -37,6 +37,21 @@ const unitsIndent = 2
 // refusal lists. A hostile answer can earn one per entry of a long list.
 const maxDiagnosticViolations = 50
 
+// Limits on the manifest around a unit. They are checked before anything of
+// it is written, because the size limit of the document package is applied
+// only to a text that exists, and the text is written twice for a draft.
+// They are set close to what that size limit (1 MiB) lets through, so that
+// they refuse almost nothing that could have been read.
+const (
+	// maxSurroundOthers bounds the other units. The smallest stub is 92
+	// bytes, so a text within the size limit holds at most 11,397.
+	maxSurroundOthers = 10_000
+	// maxSurroundDependsOn bounds the depends_on entries of all the other
+	// units together. An entry is 11 bytes and its id: 50,000 entries with
+	// ids of ten characters fill the size limit alone.
+	maxSurroundDependsOn = 50_000
+)
+
 // placeholder is the text of a required field that a stub does not know.
 const placeholder = "-"
 
@@ -94,10 +109,13 @@ func read(text []byte) reading {
 }
 
 // newSurround reads the manifest around a unit, before anything is sent. It
-// fails when that manifest cannot be read or the unit is not one a draft
-// can be written for: the check of the answer would have nothing to stand
-// on.
+// fails when that manifest is over a limit or cannot be read, or the unit is
+// not one a draft can be written for: the check of the answer would have
+// nothing to stand on.
 func newSurround(project string, unit Unit, others []Other) (*surround, error) {
+	if err := checkSurroundSize(others); err != nil {
+		return nil, err
+	}
 	s := &surround{project: project, unit: unit, others: others, before: map[finding]int{}}
 	tree := s.tree(s.stub(unit.ID, unit.Path, nil))
 	r := read(writeYAML(tree))
@@ -122,6 +140,26 @@ func newSurround(project string, unit Unit, others []Other) (*surround, error) {
 			Message: "the manifest around the unit cannot be read, so a draft could not be checked"}
 	}
 	return s, nil
+}
+
+// checkSurroundSize applies the two limits on the manifest around a unit. It
+// counts and writes nothing.
+func checkSurroundSize(others []Other) error {
+	refuse := func(what string, limit int) error {
+		return &NotSentError{Code: CodeManifestUnreadable, Reasons: []Code{CodeSurroundTooLarge},
+			Message: fmt.Sprintf("the manifest around the unit has more than %d %s, so a draft could not be checked", limit, what)}
+	}
+	if len(others) > maxSurroundOthers {
+		return refuse("other units", maxSurroundOthers)
+	}
+	dependencies := 0
+	for _, other := range others {
+		dependencies += len(other.DependsOn)
+	}
+	if dependencies > maxSurroundDependsOn {
+		return refuse("depends_on entries", maxSurroundDependsOn)
+	}
+	return nil
 }
 
 func findingOf(d diag.Diagnostic) finding {

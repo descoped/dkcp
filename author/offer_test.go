@@ -211,9 +211,9 @@ func TestDraftAnswersOnlyForWhatItAdds(t *testing.T) {
 // manifest reader accepts, or with a manifest around it that cannot be
 // read, there is nothing to check a draft against, so no call is made.
 func TestUnitThatCannotBeCheckedIsNotSent(t *testing.T) {
-	many := make([]Other, 12000)
+	many := make([]Other, 9000)
 	for i := range many {
-		many[i] = Other{ID: fmt.Sprintf("unit-%d", i), DependsOn: []string{"glossary"}}
+		many[i] = Other{ID: fmt.Sprintf("a-unit-with-a-long-id-%d", i), DependsOn: []string{"glossary"}}
 	}
 	unit := func(id, path string) Unit { return Unit{ID: id, Path: path, Content: testUnit.Content} }
 	cases := []struct {
@@ -266,6 +266,73 @@ func TestUnitThatCannotBeCheckedIsNotSent(t *testing.T) {
 			t.Errorf("%d calls", chat.calls())
 		}
 	})
+}
+
+// TestSurroundLimits: the manifest around a unit has a limit on its units
+// and one on their dependencies. At the limit it is read; one over, nothing
+// is sent and the reason has its own code. The limit is reached before the
+// text is written: units with text far over the size limit of a document
+// get the code of the limit and not too_large.
+func TestSurroundLimits(t *testing.T) {
+	units := func(n int) []Other {
+		others := make([]Other, n)
+		for i := range others {
+			others[i] = Other{ID: fmt.Sprintf("u%d", i)}
+		}
+		return others
+	}
+	// dependencies spreads n entries over 500 units, each of which names
+	// only units before it, no unit twice.
+	dependencies := func(n int) []Other {
+		others := units(500)
+		for i := range others {
+			for j := 0; j < i && n > 0; j++ {
+				others[i].DependsOn = append(others[i].DependsOn, others[j].ID)
+				n--
+			}
+		}
+		if n > 0 {
+			t.Fatalf("%d entries are left", n)
+		}
+		return others
+	}
+	long := units(maxSurroundOthers + 1)
+	for i := range long {
+		long[i].DependsOn = []string{strings.Repeat("x", 1000)}
+	}
+	cases := []struct {
+		name   string
+		others []Other
+		read   bool
+	}{
+		{"units at the limit", units(maxSurroundOthers), true},
+		{"units one over", units(maxSurroundOthers + 1), false},
+		{"dependencies at the limit", dependencies(maxSurroundDependsOn), true},
+		{"dependencies one over", dependencies(maxSurroundDependsOn + 1), false},
+		{"one unit with all the dependencies", []Other{{ID: "a", DependsOn: make([]string, maxSurroundDependsOn+1)}}, false},
+		{"units one over, with long texts", long, false},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			answer := validDraft()
+			answer["depends_on"] = []any{}
+			client, chat := scripted(encode(t, answer))
+			_, err := client.Draft(context.Background(), DraftInput{Project: "demo", Unit: testUnit, Others: c.others})
+			if c.read {
+				if err != nil {
+					t.Fatalf("refused at the limit: %v", err)
+				}
+				return
+			}
+			var notSent *NotSentError
+			if !errors.As(err, &notSent) || notSent.Code != CodeManifestUnreadable || !slices.Equal(notSent.Reasons, []Code{CodeSurroundTooLarge}) {
+				t.Fatalf("want %s with only %s, got %v", CodeManifestUnreadable, CodeSurroundTooLarge, err)
+			}
+			if chat.calls() != 0 {
+				t.Errorf("%d calls were made", chat.calls())
+			}
+		})
+	}
 }
 
 // TestHostileManifestAroundTheUnit: the ids and dependencies of the other

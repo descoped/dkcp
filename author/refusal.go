@@ -145,6 +145,11 @@ const (
 	// CodeManifestUnreadable: the manifest around the unit cannot be read, or
 	// the unit has no id or no path, so a draft could not be checked.
 	CodeManifestUnreadable Code = "manifest_unreadable"
+	// CodeSurroundTooLarge is a reason of CodeManifestUnreadable: there are
+	// more other units, or more depends_on entries in them, than this
+	// package writes into the manifest a draft is checked in. Nothing of
+	// that manifest was written.
+	CodeSurroundTooLarge Code = "surround_too_large"
 )
 
 // NotSentError reports that the client did not make a call, with the reason.
@@ -152,9 +157,9 @@ type NotSentError struct {
 	// Code is CodeDryRun, CodeMaxCalls, CodeNotConfigured, CodeHeldBack or
 	// CodeManifestUnreadable.
 	Code Code
-	// Reasons are the policy codes of MaySend when Code is CodeHeldBack, and
-	// the diagnostic codes of the manifest (package diag) when Code is
-	// CodeManifestUnreadable.
+	// Reasons are the policy codes of MaySend when Code is CodeHeldBack.
+	// When Code is CodeManifestUnreadable they are the diagnostic codes of
+	// the manifest (package diag), or CodeRoundTrip or CodeSurroundTooLarge.
 	Reasons []Code
 	// Message explains the reason for people.
 	Message string

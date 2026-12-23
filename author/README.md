@@ -107,7 +107,7 @@ A code is stable; a message may change.
 | `imperative` | the imperative lint flagged a text; `Violation.Rule` names the rule |
 | `inconsistent` | a review calls the fields accurate and gives a draft, or the reverse |
 | `dry_run`, `max_calls`, `not_configured`, `held_back` | the call was not sent (`NotSentError`) |
-| `manifest_unreadable` | the call was not sent: the manifest around the unit cannot be read, or the unit has no id or path, so a draft could not be checked. `NotSentError.Reasons` has the diagnostic codes |
+| `manifest_unreadable` | the call was not sent: the manifest around the unit cannot be read, or the unit has no id or path, so a draft could not be checked. `NotSentError.Reasons` has the diagnostic codes, or `surround_too_large`: more than 10,000 other units, or more than 50,000 `depends_on` entries in them, which is refused before anything is written |
 | `rate_limited`, `quota_exhausted`, `request_filtered`, `context_exceeded`, `provider_timeout`, `provider_transient`, `provider_status`, `provider_configuration`, `provider_parse`, `call_cancelled`, `provider_error` | the call failed at the provider or on the way to it (`CallError`) |
 | `indexing_none`, `indexing_no_train`, `indexing_read_only`, `indexing_denied`, `indexing_unknown`, `access_restricted`, `access_unknown`, `sensitivity_confidential`, `sensitivity_restricted`, `sensitivity_unknown` | why a unit's content is held back (`MaySend`, `NotSentError.Reasons`) |
 

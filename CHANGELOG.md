@@ -234,6 +234,9 @@ All notable changes to this project are recorded here. The format follows
   `authority`, `action_scope` and `trust` were.
 - `author`: `Draft` and `Review` need a unit with an id and a path and a manifest around it that can be read;
   otherwise nothing is sent (`manifest_unreadable`).
+- `author`: a limit on the manifest around a unit, 10,000 other units and 50,000 `depends_on` entries in them,
+  checked before anything is written. Over it nothing is sent: `manifest_unreadable` with the reason
+  `surround_too_large`.
 - Four proposed validation pairs, all open: a name twice in `depends_on` or `audience` (finding A11), and a
   required text that holds only white space (A12). The proposed pairs are now 69: 57 pass, 8 are open and agree,
   4 are open and differ.
