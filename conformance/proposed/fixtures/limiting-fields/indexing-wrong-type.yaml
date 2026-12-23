@@ -1,0 +1,18 @@
+# Limiting fields (finding P1, rule R3). The root says `open`; the unit writes `indexing` as a list.
+kcp_version: "0.34"
+project: limiting-indexing-wrong-type
+version: "1.0.0"
+indexing: open
+
+units:
+  - id: alpha
+    path: docs/alpha.md
+    intent: "What is the overview?"
+    scope: global
+    audience: [agent]
+    indexing: [none]
+  - id: bravo
+    path: docs/bravo.md
+    intent: "What is the overview?"
+    scope: global
+    audience: [agent]

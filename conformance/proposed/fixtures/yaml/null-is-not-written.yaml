@@ -1,0 +1,15 @@
+# YAML (finding P1). Three fields are written with a null: `~`, `null` and an empty value.
+kcp_version: "0.34"
+project: yaml-null
+version: "1.0.0"
+language: ~
+
+units:
+  - id: alpha
+    path: docs/alpha.md
+    intent: "What is the overview?"
+    scope: global
+    audience: [agent]
+    kind: null
+    deprecated:
+    triggers: ~

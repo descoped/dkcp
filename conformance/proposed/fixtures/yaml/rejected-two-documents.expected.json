@@ -1,0 +1,7 @@
+{
+  "_note": "Finding P1. A proposal: the spec speaks of 'a knowledge.yaml file' and never of a stream of documents. Loaders that read one document take the first and ignore the rest without a word; a signature (SPEC section 3.2) covers the bytes of both. A consumer and a verifier would then disagree about what was signed, so a file that is not exactly one document is refused.",
+  "parse_error": true,
+  "errors": [
+    "the file holds more than one YAML document"
+  ]
+}

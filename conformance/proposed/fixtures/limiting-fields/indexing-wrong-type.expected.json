@@ -1,0 +1,18 @@
+{
+  "_note": "Finding P1 (the correction recorded in docs/spec-findings.md section 13), rule R3. A proposal. SPEC.md:2505-2506: a unit value overrides the root default. Read as undeclared, the unit's `indexing: [none]` inherits the root's `open`, which allows training on content the author tried to close. It is read as `none`.",
+  "valid": true,
+  "errors": [],
+  "warnings": [
+    "non-empty"
+  ],
+  "unit_count": 2,
+  "relationship_count": 0,
+  "values": {
+    "units.0.indexing": "none",
+    "units.1.indexing": null
+  },
+  "effective": {
+    "units.0.indexing": "none",
+    "units.1.indexing": "open"
+  }
+}

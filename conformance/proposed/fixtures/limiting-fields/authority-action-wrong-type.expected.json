@@ -1,0 +1,19 @@
+{
+  "_note": "Finding P1 (the correction recorded in docs/spec-findings.md section 13), rule R3. A proposal. SPEC.md:3217 already reads an unknown custom action as `denied`; this is the same rule for a known action whose value cannot be read. Read as undeclared, `execute: [initiative]` would take the default, which for `execute` happens to be `denied` (SPEC.md:3193-3202) but for `read` is `initiative`. The rule must not depend on which action it is: an action that is written and cannot be read is `denied`.",
+  "valid": true,
+  "errors": [],
+  "warnings": [
+    "non-empty"
+  ],
+  "unit_count": 2,
+  "relationship_count": 0,
+  "values": {
+    "units.0.authority.read": "initiative",
+    "units.0.authority.execute": "denied"
+  },
+  "effective": {
+    "units.0.authority.read": "initiative",
+    "units.0.authority.execute": "denied",
+    "units.0.authority.summarize": "initiative"
+  }
+}

@@ -1,0 +1,585 @@
+package manifest_test
+
+import (
+	"reflect"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/descoped/dkcp/diag"
+	"github.com/descoped/dkcp/document"
+	"github.com/descoped/dkcp/manifest"
+)
+
+// TestLongKeyInASharedListIsReadInProportion is the review's input: an
+// 850 KB key in a list that 330 units share through an alias. The decoder
+// built the path of every field before it knew whether the key was a field
+// at all, which allocated 268 GB. The text limit of the document reader is
+// raised here, so that the decoder itself is measured.
+func TestLongKeyInASharedListIsReadInProportion(t *testing.T) {
+	key := strings.Repeat("k", 850_000)
+	src := "project: p\nx-shared: &shared [{" + key + ": 1}]\nunits:\n" +
+		strings.Repeat("  - {id: a, external_depends_on: *shared}\n", 330)
+	start := time.Now()
+	m, diags := manifest.Parse([]byte(src), document.Limits{MaxExpandedBytes: 1 << 40})
+	elapsed := time.Since(start)
+	if m == nil || len(m.Units.Value()) != 330 {
+		t.Fatalf("the manifest must be read: %v", diags)
+	}
+	if elapsed > slowdown*2*time.Second {
+		t.Errorf("reading took %v", elapsed)
+	}
+
+	// With the default limits the file is refused before the decoder runs.
+	start = time.Now()
+	_, diags = manifest.Parse([]byte(src), document.Limits{})
+	if !diag.Has(diags, diag.ExpandedTooLarge) {
+		t.Errorf("want %s, got %v", diag.ExpandedTooLarge, diags)
+	}
+	if elapsed := time.Since(start); elapsed > slowdown*2*time.Second {
+		t.Errorf("the refusal took %v", elapsed)
+	}
+}
+
+// TestAPathIsBuiltOnlyForADiagnostic pins the form of the path now that it
+// is built from the decoder's position when a diagnostic is reported.
+func TestAPathIsBuiltOnlyForADiagnostic(t *testing.T) {
+	_, diags := parse(t, "project: p\nhints: {unit_count: many}\nunits:\n  - id: a\n    hints: {token_estimate: big}\n    triggers: [x, [y]]\n    intnet: typo\nmanifests:\n  - id: m\n    auth: {methods: [{type: [x]}]}\n")
+	want := []string{
+		"hints.unit_count",
+		"units[0].hints.token_estimate",
+		"units[0].triggers[1]",
+		"units[0].intnet",
+		"manifests[0].auth.methods[0].type",
+	}
+	var got []string
+	for _, d := range diags {
+		got = append(got, d.Path)
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("paths = %q, want %q", got, want)
+	}
+	// A key is manifest text, so it is cut in a path like any other value.
+	_, diags = parse(t, "project: p\nunits:\n  - id: a\n    "+strings.Repeat("x", 5000)+"intent: [1]\n    hints: {"+strings.Repeat("y", 5000)+": 1, token_estimate: x}\n")
+	for _, d := range diags {
+		if len(d.Path) > 2*diag.MaxValueLength+3 {
+			t.Errorf("path of %d bytes", len(d.Path))
+		}
+	}
+}
+
+// TestDroppedListEntriesAreCounted: a list that lost an entry is not the
+// list the author wrote, and the model says so per list.
+func TestDroppedListEntriesAreCounted(t *testing.T) {
+	m, _ := parse(t, `
+project: p
+grant_ceiling: {sources: [oops, {id: s}]}
+manifests: [oops]
+serving: {manifest: [[http://x], {a: b}, "https://ok"], mcp: ["https://ok"]}
+units:
+  - just-text
+  - id: pb
+    kind: playbook
+    steps: [oops, {id: s, uses: sk}]
+    action_scope: {tools: [x], deny: {tools: [a, {b: c}], paths: [p]}}
+    triggers: [x, [y], ~, z]
+    escalation-free: true
+`)
+	u := m.Units.Value()[0]
+	deny := u.ActionScope.Value().Deny.Value()
+	for name, tt := range map[string]struct{ got, want, kept, wantKept int }{
+		"units":                   {m.Units.Dropped(), 1, len(m.Units.Value()), 1},
+		"grant_ceiling.sources":   {m.GrantCeiling.Value().Sources.Dropped(), 1, len(m.GrantCeiling.Value().Sources.Value()), 1},
+		"manifests":               {m.Manifests.Dropped(), 1, len(m.Manifests.Value()), 0},
+		"serving.manifest":        {m.Serving.Value().Manifest.Dropped(), 2, len(m.Serving.Value().Manifest.Value()), 1},
+		"serving.mcp":             {m.Serving.Value().MCP.Dropped(), 0, len(m.Serving.Value().MCP.Value()), 1},
+		"steps":                   {u.Steps.Dropped(), 1, len(u.Steps.Value()), 1},
+		"action_scope.deny.tools": {deny.Tools.Dropped(), 1, len(deny.Tools.Value()), 1},
+		"action_scope.deny.paths": {deny.Paths.Dropped(), 0, len(deny.Paths.Value()), 1},
+		"action_scope.tools":      {u.ActionScope.Value().Tools.Dropped(), 0, 1, 1},
+		"triggers":                {u.Triggers.Dropped(), 2, len(u.Triggers.Value()), 2},
+	} {
+		if tt.got != tt.want || tt.kept != tt.wantKept {
+			t.Errorf("%s: %d dropped and %d kept, want %d and %d", name, tt.got, tt.kept, tt.want, tt.wantKept)
+		}
+	}
+	// A field that is not a list, or absent, or invalid, has nothing dropped.
+	if m.Project.Dropped() != 0 || m.Agents.Dropped() != 0 || u.Kind.Dropped() != 0 {
+		t.Error("Dropped is zero for a field that is not a list with a dropped entry")
+	}
+}
+
+// TestListsDoNotShareSpareCapacity: an append by a caller of Get must copy,
+// or two callers would write into the same array.
+func TestListsDoNotShareSpareCapacity(t *testing.T) {
+	m, _ := parse(t, "project: p\nunits:\n  - id: a\n    triggers: [x, [y], z]\n  - oops\n")
+	units := m.Units.Value()
+	if cap(units) != len(units) {
+		t.Errorf("units: len %d, cap %d", len(units), cap(units))
+	}
+	if triggers := units[0].Triggers.Value(); cap(triggers) != len(triggers) {
+		t.Errorf("triggers: len %d, cap %d", len(triggers), cap(triggers))
+	}
+}
+
+// TestEffectiveDelegationMergesNestedBlocks: the merge went one level deep,
+// so a unit that set any field of human_in_the_loop lost the root's
+// required: true.
+func TestEffectiveDelegationMergesNestedBlocks(t *testing.T) {
+	m, _ := parse(t, `
+project: p
+delegation:
+  max_depth: 3
+  human_in_the_loop: {required: true, approval_mechanism: uma, docs_url: "https://root"}
+units:
+  - id: sets-mechanism
+    delegation: {human_in_the_loop: {approval_mechanism: custom}}
+  - id: sets-required
+    delegation: {human_in_the_loop: {required: false}}
+  - id: sets-depth
+    delegation: {max_depth: 1}
+  - id: nothing
+`)
+	units := m.Units.Value()
+	hitl := func(i int) manifest.HumanInTheLoop { return m.EffectiveDelegation(&units[i]).HumanInTheLoop.Value() }
+
+	if h := hitl(0); !h.Required.Value() || h.ApprovalMechanism.Value() != "custom" || h.DocsURL.Value() != "https://root" {
+		t.Errorf("a unit that sets approval_mechanism must keep the root's required and docs_url: %+v", m.Map()["delegation"])
+	}
+	if d := m.EffectiveDelegation(&units[0]); d.MaxDepth.Value() != 3 {
+		t.Errorf("max_depth = %d", d.MaxDepth.Value())
+	}
+	// A value the unit writes is the unit's; validation reports a unit that
+	// relaxes the root.
+	if h := hitl(1); h.Required.Value() || h.ApprovalMechanism.Value() != "uma" {
+		t.Errorf("a written value wins and the rest is inherited: required %v, mechanism %q", h.Required.Value(), h.ApprovalMechanism.Value())
+	}
+	if h := hitl(2); !h.Required.Value() || h.ApprovalMechanism.Value() != "uma" {
+		t.Error("a unit block without human_in_the_loop inherits it whole")
+	}
+	if h := hitl(3); !h.Required.Value() {
+		t.Error("a unit without a delegation block inherits the root block")
+	}
+	// The model is not changed by a merge.
+	if own := units[0].Delegation.Value().HumanInTheLoop.Value(); own.Required.IsSet() || own.DocsURL.IsSet() {
+		t.Error("the merge changed the unit's own block")
+	}
+	if root := m.Delegation.Value().HumanInTheLoop.Value(); root.ApprovalMechanism.Value() != "uma" {
+		t.Error("the merge changed the root block")
+	}
+}
+
+// TestLimitingFieldsReadAsMostRestrictive is rule R3: a field that limits,
+// written with a value that cannot be read, takes its most restrictive
+// value and never the root's or the default. One case per entry of
+// LimitingFields.
+func TestLimitingFieldsReadAsMostRestrictive(t *testing.T) {
+	const root = `
+project: p
+compliance: {sensitivity: public}
+authority: {read: initiative, summarize: initiative, modify: initiative, share_externally: initiative, execute: initiative}
+indexing: open
+delegation: {max_depth: 5, require_capability_attenuation: false, require_delegation_proof: false, audit_chain: false, human_in_the_loop: {required: false}}
+temporal: {valid_from: "2020-01-01", valid_until: "2099-01-01"}
+units:
+  - id: u
+`
+	cases := map[string]struct {
+		unit  string // the fields of the unit, in flow style
+		check func(m *manifest.Manifest, u *manifest.Unit) string
+	}{
+		"access": {"access: [restricted]", func(_ *manifest.Manifest, u *manifest.Unit) string {
+			return expect(u.EffectiveAccess(), "restricted")
+		}},
+		"sensitivity": {"sensitivity: [restricted]", func(m *manifest.Manifest, u *manifest.Unit) string {
+			return expect(m.EffectiveSensitivity(u).Value(), "restricted")
+		}},
+		"compliance": {"compliance: nope", func(m *manifest.Manifest, u *manifest.Unit) string {
+			return expect(m.EffectiveSensitivity(u).Value(), "restricted")
+		}},
+		"compliance.sensitivity": {"compliance: {sensitivity: {a: b}}", func(m *manifest.Manifest, u *manifest.Unit) string {
+			return expect(m.EffectiveCompliance(u).Sensitivity.Value(), "restricted")
+		}},
+		"authority": {"authority: denied", func(m *manifest.Manifest, u *manifest.Unit) string {
+			a := m.EffectiveAuthority(u).Value()
+			return expect(a.Permission("read")+" "+a.Permission("summarize")+" "+a.Permission("modify")+" "+
+				a.Permission("share_externally")+" "+a.Permission("execute")+" "+a.Permission("custom"),
+				"denied denied denied denied denied denied")
+		}},
+		"authority.<action>": {"authority: {execute: [initiative], read: sometimes, summarize: initiative, export: [x], print: requires_approval}", func(m *manifest.Manifest, u *manifest.Unit) string {
+			a := m.EffectiveAuthority(u).Value()
+			return expect(a.Execute.Value()+" "+a.Permission("execute")+" "+a.Permission("read")+" "+a.Permission("summarize")+" "+
+				a.Permission("modify")+" "+a.Permission("export")+" "+a.Permission("print"),
+				"denied denied denied initiative denied denied requires_approval")
+		}},
+		"indexing": {"indexing: [none]", func(m *manifest.Manifest, u *manifest.Unit) string {
+			return expect(m.EffectiveIndexing(u).Value().Mode.Value(), "none")
+		}},
+		"indexing.allow": {"indexing: {allow: read}", func(m *manifest.Manifest, u *manifest.Unit) string {
+			return expect(m.EffectiveIndexing(u).Value().Mode.Value(), "none")
+		}},
+		"indexing.deny": {"indexing: {allow: [read], deny: [train, [index]]}", func(m *manifest.Manifest, u *manifest.Unit) string {
+			return expect(m.EffectiveIndexing(u).Value().Mode.Value(), "none")
+		}},
+		"delegation": {"delegation: nope", func(m *manifest.Manifest, u *manifest.Unit) string {
+			d := m.EffectiveDelegation(u)
+			return expect(describeDelegation(d), "depth 0, attenuation true, proof true, audit true, human true")
+		}},
+		"delegation.max_depth": {"delegation: {max_depth: lots}", func(m *manifest.Manifest, u *manifest.Unit) string {
+			return expect(describeDelegation(m.EffectiveDelegation(u)), "depth 0, attenuation false, proof false, audit false, human false")
+		}},
+		"delegation.require_capability_attenuation": {"delegation: {require_capability_attenuation: maybe}", func(m *manifest.Manifest, u *manifest.Unit) string {
+			return expect(describeDelegation(m.EffectiveDelegation(u)), "depth 5, attenuation true, proof false, audit false, human false")
+		}},
+		"delegation.require_delegation_proof": {"delegation: {require_delegation_proof: [true]}", func(m *manifest.Manifest, u *manifest.Unit) string {
+			return expect(describeDelegation(m.EffectiveDelegation(u)), "depth 5, attenuation false, proof true, audit false, human false")
+		}},
+		"delegation.audit_chain": {"delegation: {audit_chain: yes}", func(m *manifest.Manifest, u *manifest.Unit) string {
+			return expect(describeDelegation(m.EffectiveDelegation(u)), "depth 5, attenuation false, proof false, audit true, human false")
+		}},
+		"delegation.human_in_the_loop": {"delegation: {human_in_the_loop: always}", func(m *manifest.Manifest, u *manifest.Unit) string {
+			return expect(describeDelegation(m.EffectiveDelegation(u)), "depth 5, attenuation false, proof false, audit false, human true")
+		}},
+		"delegation.human_in_the_loop.required": {"delegation: {human_in_the_loop: {required: no}}", func(m *manifest.Manifest, u *manifest.Unit) string {
+			return expect(describeDelegation(m.EffectiveDelegation(u)), "depth 5, attenuation false, proof false, audit false, human true")
+		}},
+		"temporal.valid_from": {"temporal: {valid_from: [2030-01-01]}", func(m *manifest.Manifest, u *manifest.Unit) string {
+			w := m.EffectiveTemporal(u)
+			if !w.ValidFrom.IsInvalid() {
+				return "valid_from took the root value " + w.ValidFrom.Value()
+			}
+			return expect(w.ValidUntil.Value(), "2099-01-01")
+		}},
+		"temporal.valid_until": {"temporal: {valid_until: {a: b}}", func(m *manifest.Manifest, u *manifest.Unit) string {
+			w := m.EffectiveTemporal(u)
+			if !w.ValidUntil.IsInvalid() {
+				return "valid_until took the root value " + w.ValidUntil.Value()
+			}
+			return expect(w.ValidFrom.Value(), "2020-01-01")
+		}},
+	}
+	for _, field := range manifest.LimitingFields() {
+		tt, ok := cases[field.Field]
+		if !ok {
+			t.Errorf("the limiting field %s has no test case", field.Field)
+			continue
+		}
+		t.Run(field.Field, func(t *testing.T) {
+			m, _ := parse(t, root+"    "+tt.unit+"\n")
+			if problem := tt.check(m, &m.Units.Value()[0]); problem != "" {
+				t.Errorf("unit {%s}: %s", tt.unit, problem)
+			}
+		})
+	}
+	if len(cases) != len(manifest.LimitingFields()) {
+		t.Errorf("%d cases for %d limiting fields", len(cases), len(manifest.LimitingFields()))
+	}
+}
+
+func expect(got, want string) string {
+	if got != want {
+		return "got " + got + ", want " + want
+	}
+	return ""
+}
+
+func describeDelegation(d manifest.Delegation) string {
+	b := func(v bool) string {
+		if v {
+			return "true"
+		}
+		return "false"
+	}
+	return "depth " + itoa(int(d.MaxDepth.Value())) + ", attenuation " + b(d.RequireCapabilityAttenuation.Value()) +
+		", proof " + b(d.RequireDelegationProof.Value()) + ", audit " + b(d.AuditChain.Value()) +
+		", human " + b(d.HumanInTheLoop.Value().Required.Value())
+}
+
+// TestUnreadableUnitValueNeverFallsBackToThePermissiveRoot is the review's
+// input, word for word.
+func TestUnreadableUnitValueNeverFallsBackToThePermissiveRoot(t *testing.T) {
+	m, _ := parse(t, `
+project: p
+compliance: {sensitivity: public}
+authority: {execute: initiative}
+indexing: open
+units:
+  - id: u
+    sensitivity: [restricted]
+    authority: denied
+    indexing: [none]
+`)
+	u := &m.Units.Value()[0]
+	if got := m.EffectiveSensitivity(u).Value(); got != "restricted" {
+		t.Errorf("sensitivity = %q", got)
+	}
+	if got := m.EffectiveAuthority(u).Value().Permission("execute"); got != "denied" {
+		t.Errorf("execute = %q", got)
+	}
+	if got := m.EffectiveIndexing(u).Value().Mode.Value(); got != "none" {
+		t.Errorf("indexing = %q", got)
+	}
+}
+
+// TestLimitingFieldsOutsideTheVocabulary: a value of the right type that is
+// not in the vocabulary cannot be read either.
+func TestLimitingFieldsOutsideTheVocabulary(t *testing.T) {
+	m, _ := parse(t, `
+project: p
+compliance: {sensitivity: public}
+indexing: open
+authority: {execute: initiative}
+units:
+  - {id: a, sensitivity: top-secret, indexing: closed, authority: {execute: always}}
+  - {id: b, compliance: {sensitivity: secret}, indexing: {deny: [trian]}}
+  - {id: c, indexing: {allow: [read, bogus], deny: [train]}}
+  - {id: d}
+`)
+	units := m.Units.Value()
+	a, b, c, d := &units[0], &units[1], &units[2], &units[3]
+	if m.EffectiveSensitivity(a).Value() != "restricted" || m.EffectiveIndexing(a).Value().Mode.Value() != "none" ||
+		m.EffectiveAuthority(a).Value().Permission("execute") != "denied" {
+		t.Error("unit a: unknown values must read as the most restrictive")
+	}
+	if m.EffectiveSensitivity(b).Value() != "restricted" || m.EffectiveIndexing(b).Value().Mode.Value() != "none" {
+		t.Error("unit b: an unknown compliance.sensitivity and an unknown deny entry must read as the most restrictive")
+	}
+	// An unknown entry in an allow list grants nothing; the block stays as
+	// written.
+	if x := m.EffectiveIndexing(c).Value(); x.Mode.IsSet() || len(x.Deny.Value()) != 1 {
+		t.Errorf("unit c: a readable block must be returned as written: %+v", x)
+	}
+	// A field that is not written inherits.
+	if m.EffectiveSensitivity(d).Value() != "public" || m.EffectiveIndexing(d).Value().Mode.Value() != "open" ||
+		m.EffectiveAuthority(d).Value().Permission("execute") != "initiative" {
+		t.Error("unit d: a field that is not written takes the root value")
+	}
+	// The same rule holds for the root value itself.
+	m, _ = parse(t, "project: p\nindexing: [open]\ncompliance: {sensitivity: 7}\nauthority: yes\ndelegation: {audit_chain: [x]}\nunits:\n  - id: a\n")
+	u := &m.Units.Value()[0]
+	if m.EffectiveIndexing(u).Value().Mode.Value() != "none" || m.EffectiveSensitivity(u).Value() != "restricted" ||
+		m.EffectiveAuthority(u).Value().Permission("read") != "denied" || !m.EffectiveDelegation(u).AuditChain.Value() {
+		t.Error("an unreadable root value must read as the most restrictive")
+	}
+}
+
+func TestPermissionDefaults(t *testing.T) {
+	var none manifest.Authority
+	want := map[string]string{
+		"read": "initiative", "summarize": "initiative", "modify": "denied",
+		"share_externally": "denied", "execute": "denied", "export_to_pdf": "denied", "": "denied",
+	}
+	for action, permission := range want {
+		if got := none.Permission(action); got != permission {
+			t.Errorf("default for %q = %q, want %q", action, got, permission)
+		}
+	}
+	m, _ := parse(t, "project: p\nunits:\n  - id: a\n")
+	if got := m.EffectiveAuthority(&m.Units.Value()[0]).Value().Permission("read"); got != "initiative" {
+		t.Errorf("a unit with no authority block: read = %q", got)
+	}
+}
+
+// TestEmptyIDIsNotAnID: a lookup of an id that is not in the index gave
+// position 0, so a unit at index 0 with an empty id was walked as if it had
+// one, and the same unit at index 1 was not.
+func TestEmptyIDIsNotAnID(t *testing.T) {
+	for _, src := range []string{
+		"project: p\nunits:\n  - {id: \"\", depends_on: [ghost]}\n  - {id: b}\n",
+		"project: p\nunits:\n  - {id: b}\n  - {id: \"\", depends_on: [ghost]}\n",
+	} {
+		m, _ := parse(t, src)
+		if g := m.Dependencies(); len(g.Dangling) != 0 || len(g.Kept) != 0 {
+			t.Errorf("a unit with an empty id is not part of the graph: %+v\n%s", g, src)
+		}
+		if m.UnitByID("") != nil {
+			t.Error("the empty id names no unit")
+		}
+	}
+}
+
+// TestEffectiveUnitsLeaveOutLaterDuplicates: for a duplicate id the first
+// unit wins, and the later one is not a unit of the manifest.
+func TestEffectiveUnitsLeaveOutLaterDuplicates(t *testing.T) {
+	m, _ := parse(t, `
+project: p
+units:
+  - {id: alpha, path: first.md, depends_on: [bravo]}
+  - {id: alpha, path: second.md, depends_on: [ghost]}
+  - {path: no-id-1.md}
+  - {id: bravo}
+  - {path: no-id-2.md}
+  - {id: bravo, path: again.md}
+  - {id: ""}
+  - {id: ""}
+`)
+	written, effective := m.Units.Value(), m.EffectiveUnits()
+	if len(written) != 8 {
+		t.Fatalf("%d units as written", len(written))
+	}
+	var paths []string
+	for i := range effective {
+		paths = append(paths, effective[i].ID.Value()+":"+effective[i].Path.Value())
+	}
+	want := []string{"alpha:first.md", ":no-id-1.md", "bravo:", ":no-id-2.md", ":", ":"}
+	if !reflect.DeepEqual(paths, want) {
+		t.Errorf("effective units = %q, want %q", paths, want)
+	}
+	if u := m.UnitByID("alpha"); u == nil || u.Path.Value() != "first.md" {
+		t.Error("UnitByID returns the first unit")
+	}
+	// The later duplicate's dependency on an unknown unit is not part of
+	// the graph.
+	if g := m.Dependencies(); len(g.Dangling) != 0 || !reflect.DeepEqual(g.Kept["alpha"], []string{"bravo"}) {
+		t.Errorf("dependencies = %+v", g)
+	}
+	units, _ := m.Map()["units"].([]any)
+	if len(units) != len(want) || units[0].(map[string]any)["path"] != "first.md" {
+		t.Errorf("Map lists %d units", len(units))
+	}
+
+	// With no duplicate the two lists are the same.
+	m, _ = parse(t, "project: p\nunits:\n  - {id: a}\n  - {id: b}\n")
+	if got := m.EffectiveUnits(); len(got) != 2 || &got[0] != &m.Units.Value()[0] {
+		t.Error("without a duplicate EffectiveUnits is the list as written")
+	}
+	// A manifest built or changed in code is not served from the cache.
+	m.Units = manifest.Some([]manifest.Unit{{ID: manifest.Some("x")}, {ID: manifest.Some("x")}, {ID: manifest.Some("y")}})
+	if got := m.EffectiveUnits(); len(got) != 2 || got[1].ID.Value() != "y" {
+		t.Errorf("after a change in code: %d units", len(got))
+	}
+	var empty manifest.Manifest
+	if got := empty.EffectiveUnits(); len(got) != 0 {
+		t.Errorf("an empty manifest has %d units", len(got))
+	}
+}
+
+// TestEffectiveTriggers is the recovery of SPEC §4.9: the first 20
+// triggers, each cut to 60 code points, never inside a code point.
+func TestEffectiveTriggers(t *testing.T) {
+	ascii61 := strings.Repeat("abcdefghij", 6) + "k"
+	twoByte61 := strings.Repeat("ø", 61)
+	astral61 := strings.Repeat("𝄞", 61)
+	combining := strings.Repeat("a", 59) + "e\u0301" // 61 code points; the 61st is a combining accent
+	exactly60 := strings.Repeat("é", 60)
+
+	src := "project: p\nunits:\n  - id: a\n    triggers: [\"" + strings.Join([]string{ascii61, twoByte61, astral61, combining, exactly60, "short", ""}, "\", \"") + "\"]\n"
+	m, _ := parse(t, src)
+	u := &m.Units.Value()[0]
+	want := []string{
+		ascii61[:60], strings.Repeat("ø", 60), strings.Repeat("𝄞", 60), strings.Repeat("a", 59) + "e", exactly60, "short", "",
+	}
+	if got := u.EffectiveTriggers(); !reflect.DeepEqual(got, want) {
+		t.Errorf("effective triggers = %q", got)
+	}
+	if got := u.Triggers.Value(); got[0] != ascii61 || got[2] != astral61 {
+		t.Error("the triggers as written must stay readable")
+	}
+	mapped := m.Map()["units"].([]any)[0].(map[string]any)["triggers"].([]any)
+	if mapped[0] != ascii61[:60] || mapped[3] != strings.Repeat("a", 59)+"e" {
+		t.Errorf("Map must hold the recovered triggers: %q", mapped)
+	}
+
+	var many []string
+	for i := 0; i < 25; i++ {
+		many = append(many, "t"+itoa(i))
+	}
+	m, _ = parse(t, "project: p\nunits:\n  - id: a\n    triggers: ["+strings.Join(many, ", ")+"]\n  - id: b\n    triggers: [x, y]\n  - id: c\n")
+	units := m.Units.Value()
+	if got := units[0].EffectiveTriggers(); len(got) != 20 || got[19] != "t19" || len(units[0].Triggers.Value()) != 25 {
+		t.Errorf("%d effective triggers", len(got))
+	}
+	if got := units[1].EffectiveTriggers(); len(got) != 2 || cap(got) != 2 {
+		t.Errorf("triggers within the limits are returned as written: %q", got)
+	}
+	if got := units[2].EffectiveTriggers(); len(got) != 0 {
+		t.Errorf("no triggers: %q", got)
+	}
+	if got := m.Map()["units"].([]any)[2].(map[string]any)["triggers"]; got != nil {
+		t.Errorf("triggers that were not written stay nil in Map, got %v", got)
+	}
+}
+
+// TestMapAppliesTheLimitingRule: the plain form is what a consumer that
+// does not use the typed model reads, so it must not be more permissive
+// than the Effective methods.
+func TestMapAppliesTheLimitingRule(t *testing.T) {
+	src := `kcp_version: "0.34"
+project: p
+version: 1.0.0
+indexing: [open]
+authority: allow-all
+delegation: {max_depth: many, human_in_the_loop: {required: sometimes}}
+compliance: {sensitivity: [public]}
+units:
+  - id: a
+    path: a.md
+    intent: i
+    scope: global
+    audience: [agent]
+    access: [restricted]
+    sensitivity: secret
+    indexing: {allow: read, deny: [train]}
+    authority: {read: [initiative], modify: initiative, deploy: [x]}
+    delegation: {audit_chain: yes}
+  - id: b
+    path: b.md
+    intent: i
+    scope: global
+    audience: [agent]
+    access: authenticated
+    sensitivity: internal
+`
+	m, _ := manifest.Parse([]byte(src), document.Limits{})
+	if m == nil {
+		t.Fatal("no manifest")
+	}
+	root := m.Map()
+	get := func(path ...any) any {
+		t.Helper()
+		var current any = root
+		for _, hop := range path {
+			switch h := hop.(type) {
+			case string:
+				current = current.(map[string]any)[h]
+			case int:
+				current = current.([]any)[h]
+			}
+		}
+		return current
+	}
+	for _, tt := range []struct {
+		path []any
+		want any
+	}{
+		{[]any{"indexing"}, "none"},
+		{[]any{"authority", "read"}, "denied"},
+		{[]any{"authority", "execute"}, "denied"},
+		{[]any{"delegation", "max_depth"}, int64(0)},
+		{[]any{"delegation", "human_in_the_loop", "required"}, true},
+		{[]any{"compliance", "sensitivity"}, "restricted"},
+		{[]any{"units", 0, "access"}, "restricted"},
+		{[]any{"units", 0, "sensitivity"}, "restricted"},
+		{[]any{"units", 0, "authority", "read"}, "denied"},
+		{[]any{"units", 0, "authority", "modify"}, "initiative"},
+		{[]any{"units", 0, "delegation", "audit_chain"}, true},
+		// What can be read is left as written.
+		{[]any{"units", 1, "access"}, "authenticated"},
+		{[]any{"units", 1, "sensitivity"}, "internal"},
+		{[]any{"units", 1, "authority"}, nil},
+		{[]any{"units", 1, "delegation"}, nil},
+		{[]any{"units", 1, "indexing"}, nil},
+	} {
+		if got := get(tt.path...); !reflect.DeepEqual(got, tt.want) {
+			t.Errorf("%v = %#v, want %#v", tt.path, got, tt.want)
+		}
+	}
+	// The unit's indexing block: allow cannot be read, so nothing is allowed.
+	if got := get("units", 0, "indexing"); got != "none" {
+		t.Errorf("indexing = %#v, want none", got)
+	}
+	// The model itself keeps what was written.
+	if !m.Units.Value()[0].Access.IsInvalid() || !m.Indexing.IsInvalid() {
+		t.Error("the fields of the model must stay as written")
+	}
+}

@@ -1,0 +1,22 @@
+# List entries (finding P1). An entry of a playbook's `steps` is a string.
+kcp_version: "0.34"
+project: list-entries-step
+version: "1.0.0"
+
+units:
+  - id: lint
+    path: docs/lint.md
+    intent: "What is the overview?"
+    scope: global
+    audience: [agent]
+    kind: skill
+  - id: alpha
+    path: docs/alpha.md
+    intent: "What is the overview?"
+    scope: global
+    audience: [agent]
+    kind: playbook
+    steps:
+      - run the linter
+      - id: check
+        uses: lint

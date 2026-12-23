@@ -1,0 +1,19 @@
+# Delegation (finding V10). The unit sets one field of `human_in_the_loop`; the root requires a human.
+kcp_version: "0.34"
+project: delegation-nested
+version: "1.0.0"
+delegation:
+  max_depth: 2
+  human_in_the_loop:
+    required: true
+    approval_mechanism: oauth_consent
+
+units:
+  - id: alpha
+    path: docs/alpha.md
+    intent: "What is the overview?"
+    scope: global
+    audience: [agent]
+    delegation:
+      human_in_the_loop:
+        approval_mechanism: uma

@@ -1,0 +1,9 @@
+{
+  "_note": "Finding P1, and finding N13 of docs/findings-inbox/core-read.md. SPEC.md:1321: 'Every entry MUST be HTTPS - an `http://` entry is a manifest validation error.' An entry that is not a string is not an HTTPS URL. Dropped silently, the list is present and empty, which SPEC.md:1318-1320 defines as the assertion that no URL is authoritative: the opposite of a harmless recovery.",
+  "valid": false,
+  "errors": [
+    "serving.manifest[0] is not an https URL"
+  ],
+  "unit_count": 1,
+  "relationship_count": 0
+}

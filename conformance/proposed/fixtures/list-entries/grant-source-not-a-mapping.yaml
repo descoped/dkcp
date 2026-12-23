@@ -1,0 +1,16 @@
+# List entries (finding P1). An entry of `grant_ceiling.sources` is a string.
+kcp_version: "0.34"
+project: list-entries-grant-source
+version: "1.0.0"
+grant_ceiling:
+  sources:
+    - org-policy
+    - id: team-policy
+      authority_level: suggest
+
+units:
+  - id: alpha
+    path: docs/alpha.md
+    intent: "What is the overview?"
+    scope: global
+    audience: [agent]

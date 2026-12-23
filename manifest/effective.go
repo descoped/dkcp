@@ -1,0 +1,399 @@
+package manifest
+
+import (
+	"reflect"
+	"slices"
+)
+
+// The values of the closed vocabularies that have a default or an order.
+const (
+	KindKnowledge  = "knowledge"
+	KindSchema     = "schema"
+	KindService    = "service"
+	KindPolicy     = "policy"
+	KindExecutable = "executable"
+	KindSkill      = "skill"
+	KindPlaybook   = "playbook"
+
+	ScopeGlobal  = "global"
+	ScopeProject = "project"
+	ScopeModule  = "module"
+
+	AccessPublic        = "public"
+	AccessAuthenticated = "authenticated"
+	AccessRestricted    = "restricted"
+)
+
+// KindOrDefault returns the kind of the unit: the written value, known or
+// not, or "knowledge" when none was written (SPEC §4.3a).
+func (u *Unit) KindOrDefault() string { return u.Kind.Or(KindKnowledge) }
+
+// ScopeOrDefault returns the scope of the unit, or "global" when none was
+// written (SPEC §8).
+func (u *Unit) ScopeOrDefault() string { return u.Scope.Or(ScopeGlobal) }
+
+// AccessOrDefault returns the access level of the unit, or "public" when
+// none was written (SPEC §4.11).
+func (u *Unit) AccessOrDefault() string { return u.Access.Or(AccessPublic) }
+
+// EffectiveAccess returns the access level a consumer applies: public,
+// authenticated or restricted. The field limits access, so a value that is
+// not understood is read as the most restrictive level, restricted: a value
+// outside the vocabulary (finding P3), and also a value of the wrong type,
+// which for any other field would count as not declared. Only a unit that
+// writes nothing is public. AccessOrDefault gives the text as written.
+func (u *Unit) EffectiveAccess() string {
+	if u.Access.IsInvalid() {
+		return AccessRestricted
+	}
+	switch access := u.AccessOrDefault(); access {
+	case AccessPublic, AccessAuthenticated:
+		return access
+	}
+	return AccessRestricted
+}
+
+// The limits the specification sets on the triggers of a unit (SPEC §4.9).
+const (
+	// MaxTriggers is the most triggers of a unit a consumer reads.
+	MaxTriggers = 20
+	// MaxTriggerLength is the longest trigger, in Unicode code points.
+	MaxTriggerLength = 60
+)
+
+// EffectiveTriggers returns the triggers of the unit as a consumer reads
+// them, after the recovery the specification defines: the first MaxTriggers
+// entries, each cut to its first MaxTriggerLength code points (SPEC §4.9:
+// "truncate ... rather than rejecting", "ignore triggers beyond the 20th").
+// A cut is never made inside a code point. u.Triggers holds the triggers as
+// written, and validation reports each one that is over a limit.
+//
+// The returned slice is shared with the model when nothing was cut, and
+// must not be changed.
+func (u *Unit) EffectiveTriggers() []string {
+	written := u.Triggers.Value()
+	kept := written[:min(len(written), MaxTriggers)]
+	var out []string
+	for i, trigger := range kept {
+		cut := cutCodePoints(trigger, MaxTriggerLength)
+		if len(cut) == len(trigger) {
+			continue
+		}
+		if out == nil {
+			out = append([]string(nil), kept...)
+		}
+		out[i] = cut
+	}
+	if out == nil {
+		return kept[:len(kept):len(kept)]
+	}
+	return out
+}
+
+// cutCodePoints returns the first n code points of s.
+func cutCodePoints(s string, n int) string {
+	// A string of n bytes or fewer has at most n code points.
+	if len(s) <= n {
+		return s
+	}
+	count := 0
+	for i := range s {
+		if count == n {
+			return s[:i]
+		}
+		count++
+	}
+	return s
+}
+
+// IsDeprecated reports whether the unit is marked deprecated. A value that
+// is not a boolean counts as not declared, so false.
+func (u *Unit) IsDeprecated() bool { return u.Deprecated.Or(false) }
+
+// IsNotForStrict reports whether a not_for match must exclude the unit.
+func (u *Unit) IsNotForStrict() bool { return u.NotForStrict.Or(false) }
+
+// IsLoadEligible reports whether the unit carries an eligibility grant: its
+// kind is skill or playbook and load_eligible is true. Any other kind, an
+// unknown kind included, is never eligible (SPEC §4.3c).
+func (u *Unit) IsLoadEligible() bool {
+	kind := u.KindOrDefault()
+	return (kind == KindSkill || kind == KindPlaybook) && u.LoadEligible.Or(false)
+}
+
+// The methods below give the value of a unit field once the root default is
+// applied. Each follows the merge the specification states for that field.
+//
+// A describing field that is invalid counts as not declared and takes the
+// default. A limiting field that is written and cannot be read takes its
+// most restrictive value instead, at the root and on a unit alike; see
+// LimitingFields.
+
+// EffectiveLanguage is the unit's language, or the root default.
+func (m *Manifest) EffectiveLanguage(u *Unit) Opt[string] { return firstSet(u.Language, m.Language) }
+
+// EffectiveLicense is the unit's license, or the root default. The whole
+// value is replaced; the sub-fields are not merged.
+func (m *Manifest) EffectiveLicense(u *Unit) Opt[License] { return firstSet(u.License, m.License) }
+
+// EffectiveIndexing is the unit's indexing permissions, or the root default,
+// replaced as a whole. Indexing limits: a value that is written and cannot
+// be read (a wrong type, an unknown keyword, a deny list with an entry that
+// is not a known permission) reads as the keyword none.
+func (m *Manifest) EffectiveIndexing(u *Unit) Opt[Indexing] {
+	if !u.Indexing.IsAbsent() {
+		return restrictIndexing(u.Indexing)
+	}
+	return restrictIndexing(m.Indexing)
+}
+
+// EffectiveAuth is the unit's auth block, or the root block (SPEC §3.3).
+func (m *Manifest) EffectiveAuth(u *Unit) Opt[Auth] { return firstSet(u.Auth, m.Auth) }
+
+// EffectivePayment is the unit's payment block, or the root block. The unit
+// block replaces the root block entirely (SPEC §4.14).
+func (m *Manifest) EffectivePayment(u *Unit) Opt[Payment] { return firstSet(u.Payment, m.Payment) }
+
+// EffectiveRateLimits is the unit's rate limits, or the root block. The
+// specification says the unit overrides the root without saying how deep;
+// the block is replaced as a whole, like payment. Rate limits are advisory
+// (SPEC §4.15), so they are read as a describing field.
+func (m *Manifest) EffectiveRateLimits(u *Unit) Opt[RateLimits] {
+	return firstSet(u.RateLimits, m.RateLimits)
+}
+
+// EffectiveFreshnessPolicy is the unit's freshness policy, or the root
+// block, replaced as a whole (SPEC §3.7).
+func (m *Manifest) EffectiveFreshnessPolicy(u *Unit) Opt[FreshnessPolicy] {
+	return firstSet(u.FreshnessPolicy, m.FreshnessPolicy)
+}
+
+// EffectiveVisibility is the unit's visibility block, or the root block,
+// replaced as a whole (SPEC §3.8).
+func (m *Manifest) EffectiveVisibility(u *Unit) Opt[Visibility] {
+	return firstSet(u.Visibility, m.Visibility)
+}
+
+// EffectiveAuthority is the unit's authority block, or the root block,
+// replaced as a whole: an action the unit block leaves out takes the safe
+// default of the specification, not the root value (SPEC §3.8).
+//
+// Authority limits. A block that is written and is not a mapping reads as
+// every action denied, and an action with a value that cannot be read reads
+// as denied; neither falls back to the root block. Authority.Permission
+// gives the permission of one action, defaults and custom actions included.
+func (m *Manifest) EffectiveAuthority(u *Unit) Opt[Authority] {
+	if !u.Authority.IsAbsent() {
+		return restrictAuthority(u.Authority)
+	}
+	return restrictAuthority(m.Authority)
+}
+
+// EffectiveDiscovery is the unit's discovery block with every field it does
+// not set taken from the root block (SPEC §3.9).
+func (m *Manifest) EffectiveDiscovery(u *Unit) Discovery {
+	return mergeFields(u.Discovery, m.Discovery)
+}
+
+// EffectiveTemporal is the unit's temporal block with every field it does
+// not set taken from the root block (SPEC §4.22).
+//
+// valid_from and valid_until limit when the unit is active. A bound that is
+// written on the unit and has the wrong type does not take the root value:
+// it stays invalid in the result, and a consumer treats a unit with an
+// invalid bound as never active.
+func (m *Manifest) EffectiveTemporal(u *Unit) Temporal {
+	return mergeFields(u.Temporal, m.Temporal, "valid_from", "valid_until")
+}
+
+// EffectiveDelegation is the unit's delegation block with every field it
+// does not write taken from the root block, at every level: a unit that
+// sets human_in_the_loop.approval_mechanism keeps the root's
+// human_in_the_loop.required. The specification lets a unit tighten the
+// root constraints and does not say what an unwritten field means; falling
+// back to the root keeps every root constraint in force.
+//
+// Delegation limits. A constraint that is written and cannot be read takes
+// its strictest value (max_depth 0, a required flag true), and a block that
+// is not a mapping reads as every constraint at its strictest.
+func (m *Manifest) EffectiveDelegation(u *Unit) Delegation {
+	return mergeFields(restrictDelegation(u.Delegation), restrictDelegation(m.Delegation))
+}
+
+// EffectiveCompliance is the unit's compliance block with every field it
+// does not set taken from the root block (SPEC §3.5: "per-unit compliance
+// values override root"). Its sensitivity limits: a value that is written
+// and cannot be read, or a block that is not a mapping, reads as
+// restricted.
+func (m *Manifest) EffectiveCompliance(u *Unit) Compliance {
+	return mergeFields(restrictCompliance(u.Compliance), restrictCompliance(m.Compliance))
+}
+
+// EffectiveSensitivity is the declared sensitivity of the unit before any
+// visibility condition: the unit's own sensitivity, else the sensitivity of
+// its effective compliance block (SPEC §4.16, precedence). It is not set
+// when nothing declares one; undeclared means unknown, never public
+// (SPEC §4.12).
+//
+// Sensitivity limits. A value that is written and cannot be read, of the
+// wrong type or outside the vocabulary, reads as restricted. The
+// specification says to ignore an unknown value (SPEC §4.12), which would
+// let a misspelled "restricted" fall back to a lower root value.
+func (m *Manifest) EffectiveSensitivity(u *Unit) Opt[string] {
+	if !u.Sensitivity.IsAbsent() {
+		return restrictText(u.Sensitivity, isSensitivity, SensitivityRestricted)
+	}
+	return m.EffectiveCompliance(u).Sensitivity
+}
+
+// mergeFields returns the unit block with each field that is not set taken
+// from the root block, at every level of nesting. The position and the
+// unknown fields are the unit block's when it was written, the root block's
+// otherwise.
+//
+// A field named in keepInvalid inherits only when it is absent: written
+// with a value of the wrong type, it stays invalid in the result.
+func mergeFields[T any](unit, root Opt[T], keepInvalid ...string) T {
+	u, uok := unit.Get()
+	r, rok := root.Get()
+	switch {
+	case !uok:
+		return r
+	case !rok:
+		return u
+	}
+	mergeStruct(reflect.ValueOf(&u).Elem(), reflect.ValueOf(&r).Elem(), keepInvalid)
+	return u
+}
+
+// mergeStruct fills the fields of the unit block uv from the root block rv.
+// Both are addressable copies, so nothing the model shares is changed.
+func mergeStruct(uv, rv reflect.Value, keepInvalid []string) {
+	info := infoFor(uv.Type())
+	for _, name := range info.names {
+		i := info.fields[name].index
+		unitField, ok := uv.Field(i).Addr().Interface().(optional)
+		if !ok {
+			continue
+		}
+		unitValue, set := unitField.get()
+		if !set {
+			if unitField.absent() || !slices.Contains(keepInvalid, name) {
+				uv.Field(i).Set(rv.Field(i))
+			}
+			continue
+		}
+		// A nested block is merged the same way; replacing it as a whole
+		// would drop the root fields the unit block does not write.
+		rootValue, rootSet := rv.Field(i).Addr().Interface().(optional).get()
+		if !rootSet || !isPlainBlock(unitValue.Type()) {
+			continue
+		}
+		merged := reflect.New(unitValue.Type()).Elem()
+		merged.Set(unitValue)
+		from := reflect.New(rootValue.Type()).Elem()
+		from.Set(rootValue)
+		mergeStruct(merged, from, nil)
+		unitField.replace(merged)
+	}
+}
+
+// isPlainBlock reports whether t models a mapping with no shape of its own:
+// a struct that embeds Block and is not written in a short form too.
+func isPlainBlock(t reflect.Type) bool {
+	if t.Kind() != reflect.Struct || infoFor(t).block < 0 {
+		return false
+	}
+	_, shaped := reflect.New(t).Interface().(nodeDecoder)
+	return !shaped
+}
+
+// DependencyEdge is one depends_on entry: unit From depends on unit To.
+type DependencyEdge struct {
+	From, To string
+	// Unit and Index locate the entry: units[Unit].depends_on[Index].
+	Unit, Index int
+}
+
+// DependencyGraph is the depends_on graph of a manifest after the recovery
+// the specification defines: an entry that names no declared unit is
+// ignored, and an entry that would close a cycle is dropped (SPEC §4.7).
+type DependencyGraph struct {
+	// Kept maps a unit id to the ids it depends on, in the order written.
+	// The graph it describes has no cycle.
+	Kept map[string][]string
+	// Dangling lists the entries that name no declared unit.
+	Dangling []DependencyEdge
+	// Dropped lists the entries that were dropped to break a cycle.
+	Dropped []DependencyEdge
+}
+
+// Dependencies builds the depends_on graph. Which entry closes a cycle
+// depends on the order of the walk, and the specification gives none, so
+// the order is fixed here: units in declaration order, the entries of each
+// unit in list order, depth first. The entry that leads back to a unit on
+// the current path is the one dropped. For a duplicate id the first unit
+// wins, and a later unit with the same id is not part of the graph. A unit
+// with no id, or an empty one, is not part of it either. Only canonical ids
+// are references; an alias is not (SPEC §4.2a).
+//
+// DependencyEdge.Unit is an index into m.Units.Value(), the list as written.
+func (m *Manifest) Dependencies() DependencyGraph {
+	units := m.Units.Value()
+	index := make(map[string]int, len(units))
+	for i := range units {
+		if id, ok := units[i].ID.Get(); ok && id != "" {
+			if _, seen := index[id]; !seen {
+				index[id] = i
+			}
+		}
+	}
+	g := DependencyGraph{Kept: make(map[string][]string, len(index))}
+
+	const (
+		unvisited = iota
+		onPath
+		done
+	)
+	state := make([]uint8, len(units))
+	// The walk keeps its own stack, so a long dependency chain cannot
+	// exhaust the goroutine stack.
+	type frame struct{ unit, next int }
+	for start := range units {
+		// A lookup of an id that is not in the index gives 0, which is a
+		// valid position, so the id is checked first.
+		id, ok := units[start].ID.Get()
+		if first, indexed := index[id]; !ok || !indexed || first != start || state[start] != unvisited {
+			continue
+		}
+		stack := []frame{{unit: start}}
+		state[start] = onPath
+		for len(stack) > 0 {
+			top := &stack[len(stack)-1]
+			from := units[top.unit].ID.Value()
+			deps := units[top.unit].DependsOn.Value()
+			if top.next >= len(deps) {
+				state[top.unit] = done
+				stack = stack[:len(stack)-1]
+				continue
+			}
+			to := deps[top.next]
+			edge := DependencyEdge{From: from, To: to, Unit: top.unit, Index: top.next}
+			top.next++
+			target, known := index[to]
+			switch {
+			case !known:
+				g.Dangling = append(g.Dangling, edge)
+			case state[target] == onPath:
+				g.Dropped = append(g.Dropped, edge)
+			default:
+				g.Kept[from] = append(g.Kept[from], to)
+				if state[target] == unvisited {
+					state[target] = onPath
+					stack = append(stack, frame{unit: target})
+				}
+			}
+		}
+	}
+	return g
+}

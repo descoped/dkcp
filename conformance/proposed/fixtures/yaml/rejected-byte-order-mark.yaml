@@ -1,0 +1,11 @@
+﻿# YAML (finding P1). The file starts with a UTF-8 byte order mark (EF BB BF).
+kcp_version: "0.34"
+project: yaml-byte-order-mark
+version: "1.0.0"
+
+units:
+  - id: alpha
+    path: docs/alpha.md
+    intent: "What is the overview?"
+    scope: global
+    audience: [agent]

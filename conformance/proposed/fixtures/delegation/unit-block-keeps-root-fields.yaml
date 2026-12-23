@@ -1,0 +1,22 @@
+# Delegation (finding V10). The unit block sets one field; the root block sets three.
+kcp_version: "0.34"
+project: delegation-keeps-root
+version: "1.0.0"
+delegation:
+  max_depth: 3
+  require_capability_attenuation: true
+  audit_chain: true
+
+units:
+  - id: alpha
+    path: docs/alpha.md
+    intent: "What is the overview?"
+    scope: global
+    audience: [agent]
+    delegation:
+      max_depth: 1
+  - id: bravo
+    path: docs/bravo.md
+    intent: "What is the overview?"
+    scope: global
+    audience: [agent]

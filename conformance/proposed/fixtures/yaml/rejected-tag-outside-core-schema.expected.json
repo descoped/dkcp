@@ -1,0 +1,7 @@
+{
+  "_note": "Finding P1. A proposal: the spec does not mention tags. A tag outside the YAML 1.2 core schema (`!!str`, `!!bool`, `!!int`, `!!float`, `!!null`, `!!map`, `!!seq`) asks the loader to build an object of the host language; `!!python/object/apply` runs code in an unsafe PyYAML load. No field of the specification needs such a tag, so a file that carries one is refused, whatever the field.",
+  "parse_error": true,
+  "errors": [
+    "a tag outside the YAML 1.2 core schema"
+  ]
+}

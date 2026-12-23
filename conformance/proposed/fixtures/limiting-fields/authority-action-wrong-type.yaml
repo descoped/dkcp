@@ -1,0 +1,19 @@
+# Limiting fields (finding P1, rule R3). One action of the unit's `authority` block is a list.
+kcp_version: "0.34"
+project: limiting-authority-action-wrong-type
+version: "1.0.0"
+
+units:
+  - id: alpha
+    path: docs/alpha.md
+    intent: "What is the overview?"
+    scope: global
+    audience: [agent]
+    authority:
+      read: initiative
+      execute: [initiative]
+  - id: bravo
+    path: docs/bravo.md
+    intent: "What is the overview?"
+    scope: global
+    audience: [agent]

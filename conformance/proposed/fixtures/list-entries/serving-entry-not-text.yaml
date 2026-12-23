@@ -1,0 +1,15 @@
+# List entries (finding P1). The entries of `serving.manifest` are a list and a mapping.
+kcp_version: "0.34"
+project: list-entries-serving
+version: "1.0.0"
+serving:
+  manifest:
+    - ["http://example.com/knowledge.yaml"]
+    - {url: "https://example.com/knowledge.yaml"}
+
+units:
+  - id: alpha
+    path: docs/alpha.md
+    intent: "What is the overview?"
+    scope: global
+    audience: [agent]

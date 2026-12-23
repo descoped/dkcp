@@ -1,0 +1,19 @@
+# Limiting fields (finding P1, rule R3). The root says `public`; the unit writes `sensitivity` as a list.
+kcp_version: "0.34"
+project: limiting-sensitivity-wrong-type
+version: "1.0.0"
+compliance:
+  sensitivity: public
+
+units:
+  - id: alpha
+    path: docs/alpha.md
+    intent: "What is the overview?"
+    scope: global
+    audience: [agent]
+    sensitivity: [restricted]
+  - id: bravo
+    path: docs/bravo.md
+    intent: "What is the overview?"
+    scope: global
+    audience: [agent]

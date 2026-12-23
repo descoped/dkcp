@@ -1,0 +1,18 @@
+{
+  "_note": "Finding V10. A proposal. The merge of delegation/unit-block-keeps-root-fields applied one level down: `human_in_the_loop` is itself a block, and a unit that only names another approval mechanism must not lose the root's `required: true` (SPEC.md:566: 'MUST NOT relax root constraints'). The merge is field by field at every level.",
+  "valid": true,
+  "errors": [],
+  "warning_count": 0,
+  "unit_count": 1,
+  "relationship_count": 0,
+  "values": {
+    "units.0.delegation.human_in_the_loop.approval_mechanism": "uma",
+    "units.0.delegation.human_in_the_loop.required": null
+  },
+  "effective": {
+    "units.0.delegation.human_in_the_loop.required": true,
+    "units.0.delegation.human_in_the_loop.approval_mechanism": "uma",
+    "units.0.delegation.max_depth": 2
+  },
+  "_open": true
+}

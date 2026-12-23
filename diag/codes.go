@@ -1,0 +1,437 @@
+package diag
+
+// Codes of the document package: reasons a file is refused before any KCP
+// rule is applied. All are errors.
+const (
+	// TooLarge: the file is larger than the size limit.
+	TooLarge Code = "too_large"
+	// NotUTF8: the file is not valid UTF-8 (SPEC §2).
+	NotUTF8 Code = "not_utf8"
+	// BOMPresent: the file starts with a byte order mark (SPEC §2).
+	BOMPresent Code = "bom_present"
+	// InvalidYAML: the file is not well-formed YAML (SPEC §7).
+	InvalidYAML Code = "invalid_yaml"
+	// EmptyDocument: the file holds no YAML document.
+	EmptyDocument Code = "empty_document"
+	// MultipleDocuments: the file holds more than one YAML document.
+	MultipleDocuments Code = "multiple_documents"
+	// UnsupportedTag: a node carries a tag outside the YAML 1.2 core schema,
+	// such as !!python/object (SPEC §14.2).
+	UnsupportedTag Code = "unsupported_tag"
+	// DuplicateKey: a mapping has the same key twice.
+	DuplicateKey Code = "duplicate_key"
+	// NonScalarKey: a mapping key is a mapping or a sequence.
+	NonScalarKey Code = "non_scalar_key"
+	// MergeKey: a mapping uses the YAML 1.1 merge key "<<".
+	MergeKey Code = "merge_key"
+	// AliasCycle: an alias refers to a node that contains it.
+	AliasCycle Code = "alias_cycle"
+	// TooManyNodes: the document exceeds the node limit once its aliases are
+	// expanded.
+	TooManyNodes Code = "too_many_nodes"
+	// TooDeep: the document nests deeper than the depth limit.
+	TooDeep Code = "too_deep"
+	// ExpandedTooLarge: the document holds more scalar text than the limit
+	// once its aliases are expanded.
+	ExpandedTooLarge Code = "expanded_too_large"
+	// UnsupportedLineBreak: the file contains NEL (U+0085), LS (U+2028) or
+	// PS (U+2029). YAML 1.1 reads them as line breaks and YAML 1.2 does not,
+	// so loaders of the two versions would read different documents.
+	UnsupportedLineBreak Code = "unsupported_line_break"
+)
+
+// Codes of the manifest package: findings made while the typed model is
+// built from the document.
+const (
+	// RootNotMapping (error): the top level of the file is not a mapping.
+	RootNotMapping Code = "root_not_mapping"
+	// WrongType (warning): a field has a value of the wrong type, such as
+	// "yes" in a boolean field. The field is treated as not declared
+	// (SPEC §2.1, applied to every type).
+	WrongType Code = "wrong_type"
+	// NearMissField (warning): an unknown field name is one or two edits
+	// from a known one and is probably a misspelling. The field is ignored.
+	NearMissField Code = "near_miss_field"
+	// PathAbsolute (error): a path starts with "/".
+	PathAbsolute Code = "path_absolute"
+	// PathEscapesRoot (error): a path leaves the directory of the manifest
+	// through ".." (SPEC §14).
+	PathEscapesRoot Code = "path_escapes_root"
+	// PathBackslash (error): a path contains a backslash.
+	PathBackslash Code = "path_backslash"
+	// PathHasScheme (error): a path starts with a URI scheme or a drive
+	// letter.
+	PathHasScheme Code = "path_has_scheme"
+	// PathPercentEncoded: a path writes a separator or a dot segment with
+	// percent-encoding: %2F, %5C, or a segment that decodes to "." or "..".
+	PathPercentEncoded Code = "path_percent_encoded"
+	// PathControlCharacter (error): a path contains a control character.
+	PathControlCharacter Code = "path_control_character"
+	// TooManyUnits (error): the manifest declares more units than the
+	// ceiling of this library. The file is refused.
+	TooManyUnits Code = "too_many_units"
+	// DiagnosticsTruncated (info): there were more diagnostics than the
+	// limit, and the rest are not listed. The verdict is not affected: when
+	// any diagnostic is an error, an error is among those listed. The
+	// validate package reports it too.
+	DiagnosticsTruncated Code = "diagnostics_truncated"
+)
+
+// Codes of the validate package. The severity given is the default; a rule
+// marked "strict" becomes an error when the caller asks for strict
+// validation.
+const (
+	// The root (SPEC §3.1, §6).
+
+	// ProjectMissing (error): project is absent, empty or not text.
+	ProjectMissing Code = "project_missing"
+	// UnitsMissing (error): units is absent or is not a list.
+	UnitsMissing Code = "units_missing"
+	// UnitsEmpty (error): units is an empty list.
+	UnitsEmpty Code = "units_empty"
+	// KCPVersionMissing (warning): kcp_version is not declared.
+	KCPVersionMissing Code = "kcp_version_missing"
+	// KCPVersionUnknown (warning): kcp_version is not a version this
+	// library knows. The manifest is still processed (SPEC §6.1).
+	KCPVersionUnknown Code = "kcp_version_unknown"
+	// VersionNotSemver (warning): version is not a Semantic Versioning
+	// version.
+	VersionNotSemver Code = "version_not_semver"
+	// InvalidDate (warning): a date or datetime field does not hold one.
+	InvalidDate Code = "invalid_date"
+
+	// Units (SPEC §4).
+
+	// UnitIDMissing (error): a unit has no id.
+	UnitIDMissing Code = "unit_id_missing"
+	// UnitPathMissing (error): a unit has no path.
+	UnitPathMissing Code = "unit_path_missing"
+	// UnitIntentMissing (error): a unit has no intent.
+	UnitIntentMissing Code = "unit_intent_missing"
+	// UnitAudienceMissing (error): a unit has no audience list.
+	UnitAudienceMissing Code = "unit_audience_missing"
+	// UnitAudienceEmpty (warning): the audience list of a unit is empty.
+	UnitAudienceEmpty Code = "unit_audience_empty"
+	// UnitScopeInvalid (error): scope is written and is not global, project
+	// or module.
+	UnitScopeInvalid Code = "unit_scope_invalid"
+	// UnitScopeDefaulted (info): a unit declares no scope; global applies.
+	UnitScopeDefaulted Code = "unit_scope_defaulted"
+	// UnitIDPattern (warning, strict): an id has characters outside
+	// lowercase letters, digits, dots and hyphens.
+	UnitIDPattern Code = "unit_id_pattern"
+	// DuplicateUnitID (warning, strict): two units share an id. The first
+	// wins.
+	DuplicateUnitID Code = "duplicate_unit_id"
+	// AliasPattern (warning, strict): an alias does not match its pattern.
+	AliasPattern Code = "alias_pattern"
+	// AliasCollision (warning, strict): an alias equals a unit id or an
+	// alias declared earlier.
+	AliasCollision Code = "alias_collision"
+	// TooManyAliases (warning): a unit declares more than 100 aliases.
+	TooManyAliases Code = "too_many_aliases"
+	// TriggerTooLong (warning, strict): a trigger is longer than 60 Unicode
+	// code points. A consumer cuts it.
+	TriggerTooLong Code = "trigger_too_long"
+	// TooManyTriggers (warning, strict): a unit declares more than 20
+	// triggers. A consumer ignores the rest.
+	TooManyTriggers Code = "too_many_triggers"
+	// NotForStrictWithoutNotFor (warning): not_for_strict is set on a unit
+	// with no not_for entries.
+	NotForStrictWithoutNotFor Code = "not_for_strict_without_not_for"
+	// DeprecatedWithoutSuccessor (warning): a unit is deprecated and no unit
+	// supersedes it.
+	DeprecatedWithoutSuccessor Code = "deprecated_without_successor"
+	// ContentHashMalformed (error): a hash is not a mapping of algorithm and
+	// a hexadecimal value.
+	ContentHashMalformed Code = "content_hash_malformed"
+	// ContentHashAlgorithm (error): a hash names an algorithm other than
+	// sha256, sha384 or sha512.
+	ContentHashAlgorithm Code = "content_hash_algorithm"
+	// ContentHashLength (warning): a digest has the wrong number of digits
+	// for its algorithm.
+	ContentHashLength Code = "content_hash_length"
+	// SummaryUnitMissing (warning): summary_available is true and no
+	// summary_unit is named.
+	SummaryUnitMissing Code = "summary_unit_missing"
+	// SummaryNotAnnounced (warning): summary_of names a unit that does not
+	// declare summary_available.
+	SummaryNotAnnounced Code = "summary_not_announced"
+	// ChunkIndexOutOfRange (warning): chunk_index is greater than
+	// total_chunks.
+	ChunkIndexOutOfRange Code = "chunk_index_out_of_range"
+	// NegativeValue (warning): a count or a limit is below its minimum.
+	NegativeValue Code = "negative_value"
+	// RequiredFieldMissing (warning): a field that is required inside an
+	// optional block is absent. The entry cannot be used; the manifest
+	// stays valid.
+	RequiredFieldMissing Code = "required_field_missing"
+	// HTTPSRequired (warning): a URL that must use HTTPS does not.
+	HTTPSRequired Code = "https_required"
+
+	// Unknown values of a vocabulary (all warnings).
+
+	// UnknownKind: an unknown kind. The unit is never load-eligible.
+	UnknownKind Code = "unknown_kind"
+	// UnknownAudience: an unknown audience value.
+	UnknownAudience Code = "unknown_audience"
+	// UnknownFormat: an unknown format.
+	UnknownFormat Code = "unknown_format"
+	// UnknownUpdateFrequency: an unknown update_frequency.
+	UnknownUpdateFrequency Code = "unknown_update_frequency"
+	// UnknownIndexingMode: an unknown indexing shorthand.
+	UnknownIndexingMode Code = "unknown_indexing_mode"
+	// UnknownAccess: an unknown access level. A consumer treats it as
+	// restricted.
+	UnknownAccess Code = "unknown_access"
+	// UnknownSensitivity: an unknown sensitivity on a unit or in a
+	// visibility block.
+	UnknownSensitivity Code = "unknown_sensitivity"
+	// UnknownHintValue: an unknown value in a hints field.
+	UnknownHintValue Code = "unknown_hint_value"
+	// UnknownContentStructureValue: an unknown value in content_structure.
+	UnknownContentStructureValue Code = "unknown_content_structure_value"
+	// UnknownRelationshipType: an unknown relationship type. The
+	// relationship is ignored.
+	UnknownRelationshipType Code = "unknown_relationship_type"
+	// UnknownAuthorityValue: an authority action with a value other than
+	// initiative, requires_approval or denied. A consumer treats it as
+	// denied.
+	UnknownAuthorityValue Code = "unknown_authority_value"
+	// UnknownAuthorityLevel: an authority_level that is not in the scale.
+	UnknownAuthorityLevel Code = "unknown_authority_level"
+	// UnknownVerificationStatus: an unknown discovery.verification_status.
+	UnknownVerificationStatus Code = "unknown_verification_status"
+	// UnknownDiscoverySource: an unknown discovery.source.
+	UnknownDiscoverySource Code = "unknown_discovery_source"
+	// UnknownStepValue: an unknown on_failure or escalation value in a
+	// playbook step.
+	UnknownStepValue Code = "unknown_step_value"
+	// UnknownValue: an unknown value in any other closed vocabulary.
+	UnknownValue Code = "unknown_value"
+
+	// References between units (SPEC §4.7, §4.10, §5).
+
+	// DanglingDependsOn (warning): depends_on names no declared unit. The
+	// entry is ignored.
+	DanglingDependsOn Code = "dangling_depends_on"
+	// DependsOnCycle (info): a depends_on entry closes a cycle and is
+	// dropped.
+	DependsOnCycle Code = "depends_on_cycle"
+	// DanglingRelationship (warning): a relationship names no declared unit.
+	DanglingRelationship Code = "dangling_relationship"
+	// DanglingReference (warning): another reference to a unit
+	// (summary_unit, chunk_of, superseded_by, contradicted_by,
+	// recommended_entry_point) names no declared unit.
+	DanglingReference Code = "dangling_reference"
+
+	// Temporal validity (SPEC §4.22).
+
+	// TemporalSupersededCycle (error): a superseded_by chain leads back to
+	// its start.
+	TemporalSupersededCycle Code = "temporal_superseded_cycle"
+	// TemporalWindowEmpty (warning): valid_until is earlier than valid_from.
+	TemporalWindowEmpty Code = "temporal_window_empty"
+	// TemporalExpired (warning): valid_until is in the past and no
+	// superseded_by is set. Reported only when the caller gives the time.
+	TemporalExpired Code = "temporal_expired"
+	// TemporalExpiryNotChecked (info): the rule for temporal_expired did
+	// not run because the caller gave no evaluation time, and the manifest
+	// has a valid_until the rule would have judged.
+	TemporalExpiryNotChecked Code = "temporal_expiry_not_checked"
+
+	// Discovery (SPEC §4.18).
+
+	// RumoredConfidenceCeiling (error): a rumored unit does not declare a
+	// confidence below 0.5. The code is upstream's, hyphens included.
+	RumoredConfidenceCeiling Code = "rumored-confidence-ceiling"
+	// ConfidenceOutsideBand (warning): the confidence does not fit the
+	// verification_status.
+	ConfidenceOutsideBand Code = "confidence_outside_band"
+	// ConfidenceOutOfRange (warning): a confidence is outside 0.0 to 1.0.
+	ConfidenceOutOfRange Code = "confidence_out_of_range"
+	// VerifiedWithoutVerifiedBy (warning): a verified unit does not say who
+	// verified it.
+	VerifiedWithoutVerifiedBy Code = "verified_without_verified_by"
+	// VerifiedAtUnexpected (warning): verified_at is set on a unit that is
+	// not verified.
+	VerifiedAtUnexpected Code = "verified_at_unexpected"
+
+	// Access, visibility and authority (SPEC §4.11, §4.16, §4.17).
+
+	// AuthScopeWithoutRestricted (warning): auth_scope on a unit whose
+	// access is not restricted.
+	AuthScopeWithoutRestricted Code = "auth_scope_without_restricted"
+	// AuthBlockMissing (warning): units need authentication and the
+	// manifest declares no auth block.
+	AuthBlockMissing Code = "auth_block_missing"
+	// AuthOnlyNone (warning): units need authentication and the only auth
+	// method is "none".
+	AuthOnlyNone Code = "auth_only_none"
+	// AuthNoRecognisedMethod (warning): an auth block declares no method of
+	// a known type.
+	AuthNoRecognisedMethod Code = "auth_no_recognised_method"
+	// VisibilityConditionIncomplete (warning): a visibility condition lacks
+	// when or then.
+	VisibilityConditionIncomplete Code = "visibility_condition_incomplete"
+	// AttestationNotRequired (warning): attestation_url is set and
+	// require_attestation is not true.
+	AttestationNotRequired Code = "attestation_not_required"
+
+	// Skills, playbooks and charters (SPEC §4.3a to §4.3d).
+
+	// LoadEligibleWrongKind (error): load_eligible on a unit that is not a
+	// skill or a playbook.
+	LoadEligibleWrongKind Code = "load_eligible_wrong_kind"
+	// EligibleSkillWithoutActionScope (error): an eligible skill declares no
+	// action_scope.
+	EligibleSkillWithoutActionScope Code = "eligible_skill_without_action_scope"
+	// DenyEmpty (warning): an action_scope.deny block forbids nothing.
+	DenyEmpty Code = "deny_empty"
+	// DenyOverlapsAllow (warning): a token is both allowed and denied.
+	DenyOverlapsAllow Code = "deny_overlaps_allow"
+	// ListEntryMalformed (error): an entry of a list is not of the type the
+	// list holds, in a list where an empty entry is already an error or
+	// where a missing entry would widen what is allowed: units, steps,
+	// manifests, the sources and mandatory_sources of a grant_ceiling, and
+	// the never list of a charter.
+	ListEntryMalformed Code = "list_entry_malformed"
+	// DenyMalformed (error): the deny block of an action_scope on a unit
+	// that is not a playbook is not a mapping of lists of text. A deny that
+	// cannot be read in full would forbid less than its author wrote.
+	DenyMalformed Code = "deny_malformed"
+	// LintBudgetExceeded (info): the step_self_nullified lint stopped
+	// before it had judged every step, because the comparisons it needs
+	// grew out of proportion to the manifest.
+	LintBudgetExceeded Code = "lint_budget_exceeded"
+	// PlaybookDenyMalformed (error): the deny block of a playbook is not a
+	// mapping of lists.
+	PlaybookDenyMalformed Code = "playbook_deny_malformed"
+	// PlaybookWithoutSteps (error): a playbook declares no steps.
+	PlaybookWithoutSteps Code = "playbook_without_steps"
+	// StepWithoutUsesOrAction (error): a step declares neither uses nor
+	// action.
+	StepWithoutUsesOrAction Code = "step_without_uses_or_action"
+	// DuplicateStepID (error): two steps of a playbook share an id.
+	DuplicateStepID Code = "duplicate_step_id"
+	// StepDependsOnUnknown (error): a step depends on a step that does not
+	// exist.
+	StepDependsOnUnknown Code = "step_depends_on_unknown"
+	// StepDependsOnCycle (error): the depends_on of the steps form a cycle.
+	StepDependsOnCycle Code = "step_depends_on_cycle"
+	// StepUsesUnknownUnit (error): uses names no declared unit.
+	StepUsesUnknownUnit Code = "step_uses_unknown_unit"
+	// StepUsesPlaybook (error): uses names a playbook.
+	StepUsesPlaybook Code = "step_uses_playbook"
+	// StepUsesNeverEligible (error): uses names a unit whose kind can never
+	// be eligible: executable, service or an unknown kind.
+	StepUsesNeverEligible Code = "step_uses_never_eligible"
+	// StepUsesNotSkill (warning): uses names a unit that is not a skill.
+	StepUsesNotSkill Code = "step_uses_not_skill"
+	// StepSelfNullified (warning): everything the used unit allows on one
+	// dimension is denied for the step.
+	StepSelfNullified Code = "step_self_nullified"
+	// EligiblePlaybookInlineStep (error): an eligible playbook has an inline
+	// step.
+	EligiblePlaybookInlineStep Code = "eligible_playbook_inline_step"
+	// EligiblePlaybookIneligibleStep (error): an eligible playbook uses a
+	// unit that is not eligible.
+	EligiblePlaybookIneligibleStep Code = "eligible_playbook_ineligible_step"
+	// PlaybookIneligibleStep (warning): a playbook that is not eligible uses
+	// a unit that is not eligible.
+	PlaybookIneligibleStep Code = "playbook_ineligible_step"
+	// PlaybookInlineSteps (info): the number of inline steps of a playbook.
+	PlaybookInlineSteps Code = "playbook_inline_steps"
+	// PlaybookScopeUnverified (info): the declared action_scope of a
+	// playbook cannot be checked against its steps.
+	PlaybookScopeUnverified Code = "playbook_scope_unverified"
+	// CharterWrongKind (error): a charter on a unit that is not of kind
+	// knowledge.
+	CharterWrongKind Code = "charter_wrong_kind"
+	// CharterIncomplete (error): a charter lacks scope or authority.
+	CharterIncomplete Code = "charter_incomplete"
+	// CharterNeverEmpty (error): the never list of a charter is absent or
+	// empty.
+	CharterNeverEmpty Code = "charter_never_empty"
+	// CharterProposeNeverOverlap (error): an entry is under both propose and
+	// never.
+	CharterProposeNeverOverlap Code = "charter_propose_never_overlap"
+	// DuplicateCharterRuleID (error): two rules of a charter share an id.
+	DuplicateCharterRuleID Code = "duplicate_charter_rule_id"
+	// CharterPersonaInText (warning): the persona appears in a rule or in
+	// the intent.
+	CharterPersonaInText Code = "charter_persona_in_text"
+
+	// Authority levels and grants (SPEC §3.13).
+
+	// DuplicateTaskTypeID (error): two task types share an id.
+	DuplicateTaskTypeID Code = "duplicate_task_type_id"
+	// DuplicateAgentID (error): two agents share an id.
+	DuplicateAgentID Code = "duplicate_agent_id"
+	// AuthorityCeilingUndeclared (warning): the manifest declares an
+	// authority scale and a task type declares no ceiling. The code is
+	// upstream's.
+	AuthorityCeilingUndeclared Code = "authority_ceiling_undeclared"
+	// GrantCeilingMandatorySourceMissing (error): a mandatory source is not
+	// among the sources.
+	GrantCeilingMandatorySourceMissing Code = "grant_ceiling_mandatory_source_missing"
+	// GrantSourceNotExactlyOne (error): a source does not declare exactly
+	// one of authority_level, unit_ref, task_type_ref and agent_ref.
+	GrantSourceNotExactlyOne Code = "grant_source_not_exactly_one"
+	// GrantSourceUnknownRef (error): a source refers to a unit, task type or
+	// agent that does not exist.
+	GrantSourceUnknownRef Code = "grant_source_unknown_ref"
+	// GrantCeilingCycle (error): the grant_ceiling references form a cycle.
+	GrantCeilingCycle Code = "grant_ceiling_cycle"
+
+	// Delegation and compliance (SPEC §3.4, §3.5).
+
+	// DelegationDepthExceedsRoot (error): a unit max_depth is greater than
+	// the root max_depth.
+	DelegationDepthExceedsRoot Code = "delegation_depth_exceeds_root"
+	// DelegationRelaxed (warning): a unit switches off a delegation
+	// constraint the root switches on.
+	DelegationRelaxed Code = "delegation_relaxed"
+	// ApprovalMechanismInvalid (error): approval_mechanism is not
+	// oauth_consent, uma or custom.
+	ApprovalMechanismInvalid Code = "approval_mechanism_invalid"
+	// ComplianceSensitivityInvalid (error): compliance.sensitivity is not
+	// one of the four sensitivity levels.
+	ComplianceSensitivityInvalid Code = "compliance_sensitivity_invalid"
+
+	// Federation, composition and serving (SPEC §3.6, §3.11, §3.12).
+
+	// ManifestRefIDInvalid (error): a manifests entry has no id, or one
+	// outside the pattern.
+	ManifestRefIDInvalid Code = "manifest_ref_id_invalid"
+	// ManifestRefIDDuplicate (error): two manifests entries share an id.
+	ManifestRefIDDuplicate Code = "manifest_ref_id_duplicate"
+	// ManifestRefURLInvalid (error): a manifests entry has no url, or one
+	// that is not HTTPS.
+	ManifestRefURLInvalid Code = "manifest_ref_url_invalid"
+	// ManifestRefSupersededCycle (error): the superseded_by chain of the
+	// manifests entries leads back to its start.
+	ManifestRefSupersededCycle Code = "manifest_ref_superseded_cycle"
+	// UnknownManifestRef (warning): a reference names a manifest id that the
+	// manifests block does not declare.
+	UnknownManifestRef Code = "unknown_manifest_ref"
+	// PrivateAddress (warning): a URL names a loopback, private or
+	// link-local address.
+	PrivateAddress Code = "private_address"
+	// ContextEmpty (warning): a manifests entry has an empty context list.
+	ContextEmpty Code = "context_empty"
+	// AgentIdentityIncomplete (warning): agent_identity is required without
+	// a credential_hint, or has an issuer_hint that does not apply.
+	AgentIdentityIncomplete Code = "agent_identity_incomplete"
+	// ExternalRelationshipLocal (warning): an external relationship names no
+	// other manifest.
+	ExternalRelationshipLocal Code = "external_relationship_local"
+	// DuplicateIncludePrefix (warning): two includes use the same prefix.
+	DuplicateIncludePrefix Code = "duplicate_include_prefix"
+	// CompositionTargetUnknown (warning): an override or an exclude names a
+	// unit that no include supplies.
+	CompositionTargetUnknown Code = "composition_target_unknown"
+	// ServingNotHTTPS (error): an entry of serving.manifest or serving.mcp
+	// is not an HTTPS URL.
+	ServingNotHTTPS Code = "serving_not_https"
+)

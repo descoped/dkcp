@@ -1,0 +1,7 @@
+{
+  "_note": "Finding P1. A proposal: the spec does not mention the merge key. `<<` is a YAML 1.1 type (yaml.org/type/merge.html) that the YAML 1.2 core schema does not define; SPEC.md:135 requires YAML 1.2. A 1.1 loader merges the anchored mapping into the unit, a 1.2 loader gives the unit a field named `<<` and no `scope` and no `audience`. The two readings differ in whether the manifest is valid, so the key is refused. Anchors and aliases without `<<` stay allowed.",
+  "parse_error": true,
+  "errors": [
+    "the merge key '<<' is not part of YAML 1.2"
+  ]
+}

@@ -1,0 +1,13 @@
+# YAML (finding P1). A value carries a tag that is not one of the YAML 1.2 core schema.
+kcp_version: "0.34"
+project: yaml-tag
+version: "1.0.0"
+
+units:
+  - id: alpha
+    path: docs/alpha.md
+    intent: "What is the overview?"
+    scope: global
+    audience: [agent]
+    hints:
+      token_estimate: !!python/object/apply:os.system ["true"]

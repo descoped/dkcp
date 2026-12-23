@@ -1,0 +1,17 @@
+# Limiting fields (finding P1, rule R3). `access` is a list where a string belongs.
+kcp_version: "0.34"
+project: limiting-access-wrong-type
+version: "1.0.0"
+
+units:
+  - id: alpha
+    path: docs/alpha.md
+    intent: "What is the overview?"
+    scope: global
+    audience: [agent]
+    access: [restricted]
+  - id: bravo
+    path: docs/bravo.md
+    intent: "What is the overview?"
+    scope: global
+    audience: [agent]

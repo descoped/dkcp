@@ -1,0 +1,12 @@
+# YAML (finding P1). The unit has the key `scope` twice.
+kcp_version: "0.34"
+project: yaml-duplicate-key
+version: "1.0.0"
+
+units:
+  - id: alpha
+    path: docs/alpha.md
+    intent: "What is the overview?"
+    scope: global
+    audience: [agent]
+    scope: project
