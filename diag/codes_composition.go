@@ -78,7 +78,9 @@ const (
 	// CompositionRootNotCarried (warning): an included manifest declares a
 	// root block that binds an agent, or relates its units to other
 	// manifests, and has no place on a unit; the composed manifest does not
-	// carry it.
+	// carry it. Also: the composing manifest declares a computed root hint
+	// (unit_count, total_token_estimate, has_summaries, has_chunks) that
+	// does not hold for the composed manifest, and the value is dropped.
 	CompositionRootNotCarried Code = "composition_root_not_carried"
 	// CompositionExternalDropped (warning): units of an included manifest
 	// declare external_depends_on; the manifests block it refers to is not

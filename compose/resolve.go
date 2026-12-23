@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"math"
 	"slices"
 	"sort"
 	"strings"
@@ -51,6 +52,9 @@ type composer struct {
 	units      int
 	references int
 	bytes      int64
+	// hints is the root hints block of the composed manifest: the entry
+	// manifest's, without the computed values that composition made wrong.
+	hints manifest.Opt[manifest.ManifestHints]
 	// halted is set when a limit is reached or the run is cancelled. No
 	// further work is done; the error that set it is already reported.
 	halted bool
@@ -194,6 +198,7 @@ func (c *composer) finish(r *resolved) *Result {
 	res := c.res
 	if r != nil && !c.halted {
 		c.checkRootStatements(r)
+		c.checkRootHints(r)
 	}
 	res.Diagnostics = c.diags.Diagnostics()
 	if r == nil || c.halted || diag.HasErrors(res.Diagnostics) {
@@ -216,6 +221,7 @@ func (c *composer) finish(r *resolved) *Result {
 	if hasIncludes(entry) {
 		clearContentDefaults(&out)
 	}
+	out.Hints = c.hints
 	if len(r.units) > 0 || !entry.Units.IsAbsent() {
 		out.Units = entry.Units.With(r.units[:len(r.units):len(r.units)])
 	}
@@ -878,6 +884,62 @@ func (c *composer) checkRootStatements(r *resolved) {
 					"because the field has no place on a unit", fixed(strings.Join(lost, ", ")))
 		}
 	}
+}
+
+// checkRootHints drops from the root hints of the composing manifest the
+// computed values that do not hold for the composed manifest, and names
+// them in a warning. unit_count, total_token_estimate, has_summaries and
+// has_chunks are statements about the units of the manifest (SPEC §4.10);
+// the author computed them for the file as written, and a composed
+// manifest must not carry a number that is wrong. A value that equals what
+// the composed units give is kept.
+func (c *composer) checkRootHints(r *resolved) {
+	entry := c.res.Sources[0].Manifest
+	c.hints = entry.Hints
+	hints, ok := entry.Hints.Get()
+	if !ok || entry.Composition.IsAbsent() {
+		return
+	}
+	var tokens int64
+	summaries, chunks := false, false
+	for i := range r.units {
+		unit := r.units[i].Hints.Value()
+		if n := unit.TokenEstimate.Value(); n > 0 {
+			// Saturate: a sum of author-written numbers can overflow.
+			if tokens > math.MaxInt64-n {
+				tokens = math.MaxInt64
+			} else {
+				tokens += n
+			}
+		}
+		summaries = summaries || unit.SummaryAvailable.Or(false)
+		chunks = chunks || unit.Chunked.Or(false)
+	}
+	var stale []string
+	if n, set := hints.UnitCount.Get(); set && n != int64(len(r.units)) {
+		hints.UnitCount = manifest.Opt[int64]{}
+		stale = append(stale, "hints.unit_count")
+	}
+	if n, set := hints.TotalTokenEstimate.Get(); set && n != tokens {
+		hints.TotalTokenEstimate = manifest.Opt[int64]{}
+		stale = append(stale, "hints.total_token_estimate")
+	}
+	if has, set := hints.HasSummaries.Get(); set && has != summaries {
+		hints.HasSummaries = manifest.Opt[bool]{}
+		stale = append(stale, "hints.has_summaries")
+	}
+	if has, set := hints.HasChunks.Get(); set && has != chunks {
+		hints.HasChunks = manifest.Opt[bool]{}
+		stale = append(stale, "hints.has_chunks")
+	}
+	if len(stale) == 0 {
+		return
+	}
+	c.hints = entry.Hints.With(hints)
+	line, column := entry.Hints.Pos()
+	c.warnf(diag.CompositionRootNotCarried, where{source: 0, path: stale[0], line: line, column: column},
+		"this manifest declares %s at its root; the value does not hold for the composed units, "+
+			"so the composed manifest does not carry it", fixed(strings.Join(stale, ", ")))
 }
 
 // requiresAttestation reports whether the manifest requires attestation for
