@@ -178,7 +178,9 @@ type Error struct {
 	// Code is one of the Code constants.
 	Code string
 	// Path is the unit path, or the path of the file under it that failed,
-	// with forward slashes.
+	// with forward slashes. The unit path is kept as it was given and is
+	// never cleaned as text, so "./a" gives "./a/x.md": cleaning would
+	// misread a path such as "link/..".
 	Path string
 	// Detail says more for a person. It is never matched by tests.
 	Detail string

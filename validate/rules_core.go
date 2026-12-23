@@ -527,10 +527,14 @@ func (c *checker) bound(o manifest.Opt[string], path loc) {
 // read was reported by bound, or by the reader when its type is wrong; the
 // window is then never active and neither warning adds to that.
 func (c *checker) window(from, until manifest.Opt[string], hasSuccessor bool, here pos, path loc) {
-	if from.IsInvalid() || until.IsInvalid() || !until.IsSet() {
+	if until.IsAbsent() {
 		return
 	}
-	w, err := temporal.ParseWindow(from.Value(), until.Value())
+	// The fields go to temporal as fields, not as their text. An end
+	// written as "" is then an end that cannot be read; as text it would
+	// be an end that was not written, and the window would be judged as
+	// open there.
+	w, err := temporal.ParseWindow(from, until)
 	if err != nil {
 		return
 	}
@@ -541,11 +545,15 @@ func (c *checker) window(from, until manifest.Opt[string], hasSuccessor bool, he
 	if hasSuccessor {
 		return
 	}
-	if c.opts.Now.IsZero() {
+	// Instant refuses the zero time, which is an option that was not set,
+	// and a time outside the years a date can be written in, which would
+	// compare as earlier than every valid_until.
+	now := temporal.Instant(c.opts.Now)
+	if !now.Valid() {
 		c.expiryNotChecked = true
 		return
 	}
-	if w.Until.Last().Before(c.opts.Now) {
+	if w.Until.Last().Before(now.First()) {
 		c.warnf(diag.TemporalExpired, at(until).or(here), path.field("valid_until"),
 			"valid_until %s is in the past and no superseded_by is set", until.Value())
 	}
@@ -555,8 +563,12 @@ func (c *checker) window(from, until manifest.Opt[string], hasSuccessor bool, he
 // that a caller who forgot the option does not read silence as a pass.
 func reportRulesNotRun(c *checker) {
 	if c.expiryNotChecked {
+		reason := "no evaluation time was given"
+		if !c.opts.Now.IsZero() {
+			reason = "the evaluation time is outside the years 0000 to 9999"
+		}
 		c.infof(diag.TemporalExpiryNotChecked, atBlock(c.m.Block), field("temporal"),
-			"the manifest has a valid_until with no successor, and the rule for an expired window did not run: no evaluation time was given")
+			"the manifest has a valid_until with no successor, and the rule for an expired window did not run: %s", reason)
 	}
 }
 

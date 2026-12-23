@@ -7,14 +7,18 @@ Vector files for pure functions the upstream suite has no vectors for (finding C
 - `finding` and `spec`: the finding and the spec sections;
 - `vectors`: the cases. Every case has a `name` and a `note`.
 
+A case with `open: true` pins the answer this implementation gives today to a question the spec does not decide.
+It is evidence for a finding, not a proposed rule, and its expected value may change when the spec decides. The test
+of each file asserts the number of open cases too: one in `content-hash.json`, five in `temporal-staleness.json`.
+
 The Go tests of the package named below read each file as their test table and assert the number of cases they ran;
 `just conformance` runs them. No expected value was produced by the code under test.
 
 | File | Package | Cases |
 |---|---|---|
-| `content-hash/content-hash.json` | `integrity` | 56 |
-| `temporal-window.json` | `temporal` | 43 |
-| `temporal-staleness.json` | `temporal` | 16 |
+| `content-hash/content-hash.json` | `integrity` | 59 |
+| `temporal-window.json` | `temporal` | 45 |
+| `temporal-staleness.json` | `temporal` | 20 |
 | `address-classification.json` | `federation/netguard` | 105 |
 | `signature/envelope-strict-parsing.json` | `signature` | 7 |
 | `signature/eddsa-edge-cases.json` | `signature` | 2 |
@@ -44,8 +48,18 @@ Fields of a vector:
 | `digest` | the digest of the content, lower-case hex; with `hash_covers_manifest` the digest with no exclusion |
 | `code` | `content_hash_mismatch`, or the code of the error |
 | `hints` | codes that name a likely cause of a mismatch (`crlf_suspected`) |
+| `open` | `true` for a case that pins today's answer to an open question (see above) |
+| `skip_on` | operating systems (Go's `GOOS` names) on which the case does not run |
 
 `tree_paths` lists the files of `tree/` in bytewise order.
+
+Three cases belong to the review of the leaf packages (`docs/findings-inbox/leaf-review.md`):
+
+- `unit-path-above-symlink` and `file-unit-above-symlink-is-not-the-manifest` (L1): a `path` with a `..` segment
+  after a symbolic link names what the file system resolves it to, the parent of the link's target. They are skipped
+  on Windows, which resolves `..` in the text of a path before it follows a link.
+- `open-file-with-the-bytes-of-a-directory-entry-list` (L2, open): a file whose bytes are the entry list of a
+  directory has the digest of that directory, so a declared directory digest verifies against it.
 
 Every `digest` was computed with `find`, `sort` and `shasum`. `expected.sh` is that computation:
 
@@ -57,7 +71,8 @@ Every `digest` was computed with `find`, `sort` and `shasum`. `expected.sh` is t
 
 ## `temporal-window.json` (finding Q7)
 
-A validity window (`valid_from`, `valid_until`; `null` is an absent bound), an `as_of` value, and `active`. A value
+A validity window (`valid_from`, `valid_until`), an `as_of` value, and `active`. `null` is an absent bound, which
+leaves that end open; `""` is a bound that was written and cannot be read, and such a window is never active. A value
 is a date (`YYYY-MM-DD`, the whole UTC day) or an RFC 3339 datetime (one instant). Both bounds are inclusive, and
 the unit is active when the window and the `as_of` share at least one instant. `error` is the code of a value that
 cannot be parsed; such a vector is never active.
@@ -67,6 +82,10 @@ cannot be parsed; such a vector is never active.
 `validated`, the evaluation date `on`, `max_age_days`, the expected `age_days` (UTC calendar days from `validated`
 to `on`; `null` when it cannot be computed) and `stale` (`age_days > max_age_days`). The ages were computed with
 Python's `datetime.date`.
+
+The five open cases pin what the formula of SPEC §15.7 gives for a `validated` in the future (never stale until
+`max_age_days` after that date) and for a `max_age_days` of zero or less (L7 and L8 in
+`docs/findings-inbox/leaf-review.md`).
 
 ## `address-classification.json` (finding T7)
 

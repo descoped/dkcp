@@ -1,6 +1,7 @@
 package document_test
 
 import (
+	"math"
 	"strings"
 	"testing"
 	"time"
@@ -113,5 +114,37 @@ func TestLongNamesAreCutInMessages(t *testing.T) {
 				t.Errorf("message of %d bytes", len(d.Message))
 			}
 		})
+	}
+}
+
+// TestLargestLimitsDoNotOverflow: a limit of the largest int means no limit,
+// and a limit just below it is a limit like any other. The default of
+// MaxExpandedBytes was four times MaxBytes, which for the largest int is a
+// negative number that refused every file; and the counts of nodes and of
+// text were plain sums, which wrap to a negative count that passes a limit
+// larger than half the largest int.
+func TestLargestLimitsDoNotOverflow(t *testing.T) {
+	for _, max := range []int{math.MaxInt, math.MaxInt - 1, math.MaxInt/4 + 1} {
+		if doc, ds := document.Parse([]byte("a: b\n"), document.Limits{MaxBytes: max}); doc == nil {
+			t.Errorf("MaxBytes %d refuses a small file: %v", max, ds)
+		}
+	}
+
+	// Forty levels that each refer nine times to the level below: 9^40
+	// nodes, far more than an int holds. The leaves are scalars of one
+	// byte, so the text grows the same way.
+	bomb := billionLaughs(40)
+	none := document.Limits{MaxNodes: math.MaxInt, MaxExpandedBytes: math.MaxInt}
+	if doc, ds := document.Parse(bomb, none); doc == nil {
+		t.Errorf("limits of the largest int are no limits: %v", ds)
+	}
+	wantRefusal(t, bomb, document.Limits{MaxNodes: math.MaxInt - 1, MaxExpandedBytes: math.MaxInt}, diag.TooManyNodes)
+	wantRefusal(t, bomb, document.Limits{MaxNodes: math.MaxInt, MaxExpandedBytes: math.MaxInt - 1}, diag.ExpandedTooLarge)
+	// Every limit between half the largest int and the largest int refuses
+	// it too: a wrapped count is never below such a limit by accident.
+	for _, shift := range []int{1, 2, 3} {
+		limit := math.MaxInt - math.MaxInt>>shift
+		wantRefusal(t, bomb, document.Limits{MaxNodes: limit, MaxExpandedBytes: math.MaxInt}, diag.TooManyNodes)
+		wantRefusal(t, bomb, document.Limits{MaxNodes: math.MaxInt, MaxExpandedBytes: limit}, diag.ExpandedTooLarge)
 	}
 }

@@ -253,8 +253,9 @@ const (
 	// superseded_by is set. Reported only when the caller gives the time.
 	TemporalExpired Code = "temporal_expired"
 	// TemporalExpiryNotChecked (info): the rule for temporal_expired did
-	// not run because the caller gave no evaluation time, and the manifest
-	// has a valid_until the rule would have judged.
+	// not run because the caller gave no evaluation time, or one outside
+	// the years 0000 to 9999, and the manifest has a valid_until the rule
+	// would have judged.
 	TemporalExpiryNotChecked Code = "temporal_expiry_not_checked"
 
 	// Discovery (SPEC §4.18).

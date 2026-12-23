@@ -23,7 +23,7 @@ All notable changes to this project are recorded here. The format follows
 - `temporal`: validity windows and staleness, evaluated in UTC with a date as a whole day.
 - `federation/netguard`: the address guard for remote fetches, applied at connect time on every redirect hop, and
   an HTTP client with `https` only, a redirect cap, a size cap, a timeout and idle connections that are closed.
-- Proposed vectors for content hashes, validity windows, staleness and address classification (220 cases).
+- Proposed vectors for content hashes, validity windows, staleness and address classification (229 cases).
 - The interoperability harness (`internal/interop`, `just interop-setup`, `just interop`): builds the reference
   implementations at the pinned upstream tag and records what they do, for comparison (`docs/interop.md`).
 - `author` module: drafts, reviews and summarises the fields of a unit with a model through `llm-client`, with
@@ -72,3 +72,20 @@ All notable changes to this project are recorded here. The format follows
   remain. The validator reports them as written: `trigger_empty` and `trigger_duplicate`, both warnings.
   `manifest.TriggerKey` is the form two triggers are compared in.
 - Four more proposed pairs, for the YAML directives (65 pairs in all).
+- `integrity`: a directory unit is walked through directory handles, so its names and its bytes come from one
+  directory. A unit path that goes up from a symbolic link (`link/..`) is the directory the file system opens, a
+  directory replaced by a link during the walk is not followed, and the manifest is recognised by file identity
+  only. `Error.Path` holds the unit path as given. A `Hasher.Manifest` that cannot be looked up is an error.
+- `temporal`: `ParseWindow` takes two `Field` values instead of two strings, so a bound written as `""` is an
+  invalid bound and not an open end. `manifest.Opt[string]` is a `Field`, `Text` is one for plain text, and
+  `ParseField` parses one field. `Stale` takes `max_age_days` as an `int64`.
+- `temporal`: `Day` and `Instant` return an invalid `Bound`, with the code `temporal_clock_invalid`, for the zero
+  `time.Time` and for a time outside the years 0000 to 9999. `Bound.Code` says why a `Bound` is invalid.
+- `federation/netguard`: every failed TLS handshake has the code `tls_failed`; a server that answered with TLS 1.2
+  was reported as `fetch_failed`. The cause is in the new field `Error.Err`.
+- `validate`: the expiry rule does not run on an evaluation time outside the years 0000 to 9999, and
+  `temporal_expiry_not_checked` says so. A validity window with an end written as `""` gets `invalid_date` only.
+- Limits of the largest value no longer overflow: `netguard` `Options.MaxResponseBytes`, `integrity`
+  `Hasher.MaxEntries`, `document` `Limits.MaxBytes` and the count of diagnostics not listed in `diag`.
+- Model tests and fuzz targets that compare `integrity`, `temporal` and `federation/netguard` with a second,
+  independent statement of their rules.

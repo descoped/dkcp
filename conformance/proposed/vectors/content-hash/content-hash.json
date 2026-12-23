@@ -1,7 +1,7 @@
 {
-  "_note": "Findings T4 (content_hash gaps), T2 (line endings) and C2 (pure functions have no vectors) in docs/spec-findings.md. Each vector names a unit path and an algorithm and gives the digest SPEC §4.21.1 defines, or the outcome of verifying a declared value. A vector without `files` reads the committed directory `tree/`, whose bytes must not change (it holds a file with CRLF line endings and an empty file). A vector with `files` describes a small tree to create first: `content` is UTF-8 text written as is, `symlink` a link target, `directory` an empty directory. The manifest's directory is the root of the tree, and a path may not leave it. Every `digest` was computed with find, sort and shasum (expected.sh in this directory), not with the code under test.",
-  "finding": "T4, T2",
-  "spec": "SPEC.md §4.21; RFC-0019 §3",
+  "_note": "Findings T4 (content_hash gaps), T2 (line endings) and C2 (pure functions have no vectors) in docs/spec-findings.md. Each vector names a unit path and an algorithm and gives the digest SPEC §4.21.1 defines, or the outcome of verifying a declared value. A vector without `files` reads the committed directory `tree/`, whose bytes must not change (it holds a file with CRLF line endings and an empty file). A vector with `files` describes a small tree to create first: `content` is UTF-8 text written as is, `symlink` a link target, `directory` an empty directory. The manifest's directory is the root of the tree, and a path may not leave it. Every `digest` was computed with find, sort and shasum (expected.sh in this directory), not with the code under test. A vector with `open: true` pins what this project does today on a point the spec leaves open; its expected value may change with the spec. A vector with `skip_on` is not run on the named operating systems, where the file system resolves the path by another rule.",
+  "finding": "T4, T2; L1 and L2 of docs/findings-inbox/leaf-review.md",
+  "spec": "SPEC.md §4.21, §14.1; RFC-0019 §3",
   "tree": "tree",
   "tree_paths": [
     "README.md",
@@ -730,6 +730,84 @@
       "expect": "digest",
       "digest": "64dd3544cbad0728d57cf01e7a47f060296fc5c04b84905f7566ff1a18ebd074",
       "note": "Bytewise order of the entries: 'B', 'a b', 'a-b', 'a.b', 'a/b', 'z', 'é'. A sort by locale, or one that sorts directories first, gives another digest."
+    },
+    {
+      "name": "unit-path-above-symlink",
+      "files": [
+        {
+          "path": "a/x.md",
+          "content": "the unit's file\n"
+        },
+        {
+          "path": "a/b/keep.md",
+          "content": "keep\n"
+        },
+        {
+          "path": "x.md",
+          "content": "not the unit's file\n"
+        },
+        {
+          "path": "b/keep.md",
+          "content": "keep\n"
+        },
+        {
+          "path": "link",
+          "symlink": "a/b"
+        }
+      ],
+      "path": "link/..",
+      "algorithm": "sha256",
+      "expect": "digest",
+      "digest": "cfc21ec35e7bd4d7a6c97eca3982b2a90a350ff45095344f1f0b7f5fef91813f",
+      "skip_on": [
+        "windows"
+      ],
+      "note": "link is a symbolic link to a/b, so the file system opens link/.. as the directory a: the entries are b/keep.md and x.md of a. Reading the path as text gives the root instead, which holds files of the same names with other bytes. SPEC §14.1 refuses only a `..` that leaves the root. The digest is that of the directory a, computed with expected.sh on a. Windows resolves `..` as text before it follows a link (not confirmed by a run)."
+    },
+    {
+      "name": "file-unit-above-symlink-is-not-the-manifest",
+      "files": [
+        {
+          "path": "knowledge.yaml",
+          "content": "kcp_version: \"0.34\"\nproject: content-hash-fixture\nversion: 1.0.0\nunits: []\n"
+        },
+        {
+          "path": "a/knowledge.yaml",
+          "content": "another directory's manifest\n"
+        },
+        {
+          "path": "a/b/keep.md",
+          "content": "keep\n"
+        },
+        {
+          "path": "link",
+          "symlink": "a/b"
+        }
+      ],
+      "path": "link/../knowledge.yaml",
+      "algorithm": "sha256",
+      "expect": "digest",
+      "digest": "cf1b4468fe581722a60e6b932ecb7e1aa3ee64fe8024557f411334cc601b76a4",
+      "skip_on": [
+        "windows"
+      ],
+      "note": "The file is a/knowledge.yaml, another directory's manifest and ordinary content. It is not the manifest of the root, although the path reads as knowledge.yaml when `..` is resolved as text: whether a file is the manifest is decided by which file it is."
+    },
+    {
+      "name": "open-file-with-the-bytes-of-a-directory-entry-list",
+      "files": [
+        {
+          "path": "unit",
+          "content": "a.md\u0000ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad\n"
+        }
+      ],
+      "path": "unit",
+      "algorithm": "sha256",
+      "declared": "a792bd06752e01b405b161662293054ffe36687527ee856a13d91785e227fa11",
+      "expect": "verified",
+      "digest": "a792bd06752e01b405b161662293054ffe36687527ee856a13d91785e227fa11",
+      "open": true,
+      "note": "Open (finding L2 of docs/findings-inbox/leaf-review.md). `declared` is the digest of a directory that holds one file, a.md with the bytes `abc`. Here the unit path is a regular file whose bytes are that directory's entry list, and SPEC §4.21.1 gives it the same digest: a file digest and a directory digest share one domain. Verification succeeds today. With a type prefix in the hashed bytes, or a rule that a trailing slash in `path` requires a directory, this vector becomes a mismatch."
     }
   ]
 }

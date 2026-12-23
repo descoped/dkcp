@@ -1,6 +1,7 @@
 package validate_test
 
 import (
+	"math"
 	"reflect"
 	"strconv"
 	"strings"
@@ -10,8 +11,13 @@ import (
 	"github.com/descoped/dkcp/diag"
 	"github.com/descoped/dkcp/document"
 	"github.com/descoped/dkcp/manifest"
+	"github.com/descoped/dkcp/temporal"
 	"github.com/descoped/dkcp/validate"
 )
+
+// A field of the manifest goes to package temporal as it is, so that
+// temporal sees whether it was written.
+var _ temporal.Field = manifest.Opt[string]{}
 
 // unbounded lifts the text limit of the document reader, so that a test
 // measures the rules and not the refusal that comes before them.
@@ -529,5 +535,134 @@ func TestTriggersAreReportedAsWrittenAndReadAsRecovered(t *testing.T) {
 	}
 	if got := u.EffectiveTriggers(); !reflect.DeepEqual(got, []string{"OAuth2", long[:60]}) {
 		t.Errorf("the triggers a consumer reads: %q", got)
+	}
+}
+
+// TestWrittenEmptyWindowEndIsNeverActive: a manifest with valid_until: ""
+// got the right warning for the field and then a wrong one, "valid_until
+// is in the past", because the window rules handed the text of the two
+// fields to package temporal, which read "" as an end that was not written.
+// A consumer that did the same would have found the window open.
+//
+// Rule: an end of a validity window that was written and cannot be read,
+// the empty string included, is reported once, and the window is never
+// active: not for the rules of this package, and not for a consumer that
+// passes the fields of the model to temporal.ParseWindow.
+func TestWrittenEmptyWindowEndIsNeverActive(t *testing.T) {
+	link := func(window string) string {
+		return root(manifests("  - {id: m, url: \"https://example.com/k.yaml\", temporal: " + window + "}\n"))
+	}
+	cases := []struct {
+		name string
+		src  string
+		path string
+	}{
+		{"unit valid_until", one(`temporal: {valid_until: ""}`), "units[0].temporal.valid_until"},
+		{"unit valid_from, ended", one(`temporal: {valid_from: "", valid_until: "2020-01-01"}`), "units[0].temporal.valid_from"},
+		{"unit valid_from, not ended", one(`temporal: {valid_from: "", valid_until: "2099-01-01"}`), "units[0].temporal.valid_from"},
+		{"unit valid_until after a later valid_from", one(`temporal: {valid_from: "2099-01-01", valid_until: ""}`), "units[0].temporal.valid_until"},
+		{"root valid_until", root(`temporal: {valid_until: ""}`), "temporal.valid_until"},
+		{"root valid_from, unit valid_until", doc(`temporal: {valid_from: ""}`, unit("a", `temporal: {valid_until: "2020-01-01"}`)), "temporal.valid_from"},
+		{"unit valid_until over a root value", doc(`temporal: {valid_until: "2099-01-01"}`, unit("a", `temporal: {valid_until: ""}`)), "units[0].temporal.valid_until"},
+		{"federation link valid_until", link(`{valid_until: ""}`), "manifests[0].temporal.valid_until"},
+		{"federation link valid_from, ended", link(`{valid_from: "", valid_until: "2020-01-01"}`), "manifests[0].temporal.valid_from"},
+	}
+	clocks := map[string]time.Time{"with a clock": june.Now, "without a clock": {}}
+	for _, c := range cases {
+		for clock, now := range clocks {
+			t.Run(c.name+", "+clock, func(t *testing.T) {
+				diags := run(t, c.src, validate.Options{Now: now})
+				reported := 0
+				for _, d := range diags {
+					if d.Code != diag.InvalidDate {
+						continue
+					}
+					reported++
+					if d.Path != c.path || !strings.Contains(d.Message, "never active") || d.Severity != diag.SeverityWarning {
+						t.Errorf("the diagnostic for the empty end: %v", d)
+					}
+				}
+				if reported != 1 {
+					t.Errorf("the empty end was reported %d times, want once: %v", reported, diags)
+				}
+				for _, code := range []diag.Code{diag.TemporalExpired, diag.TemporalWindowEmpty, diag.TemporalExpiryNotChecked} {
+					if diag.Has(diags, code) {
+						t.Errorf("a window with an end that cannot be read is not judged further, got %s: %v", code, diags)
+					}
+				}
+			})
+		}
+	}
+
+	// The whole chain for a unit: the model keeps the written field, the
+	// unit does not take the root's value in its place, and the window
+	// that package temporal builds from the fields is never active.
+	src := doc(`temporal: {valid_from: "2020-01-01", valid_until: "2099-01-01"}`,
+		unit("a", `temporal: {valid_until: ""}`),
+		unit("b", `temporal: {valid_from: ""}`),
+		unit("c", `temporal: {valid_until: ~}`),
+		unit("d"))
+	m, _ := manifest.Parse([]byte(src), document.Limits{})
+	if m == nil {
+		t.Fatal("the test manifest is refused")
+	}
+	today := temporal.Day(june.Now)
+	for i, want := range []bool{false, false, true, true} {
+		u := &m.Units.Value()[i]
+		effective := m.EffectiveTemporal(u)
+		w, err := temporal.ParseWindow(effective.ValidFrom, effective.ValidUntil)
+		if got := w.ActiveOn(today); got != want || (err == nil) != want {
+			t.Errorf("unit %s: active %v, error %v; want active %v", u.ID.Value(), got, err, want)
+		}
+		if !want {
+			for _, on := range []string{"0000-01-01", "2020-01-01", "2099-01-01", "9999-12-31"} {
+				day, _ := temporal.ParseBound(on)
+				if w.ActiveOn(day) {
+					t.Errorf("unit %s is active on %s", u.ID.Value(), on)
+				}
+			}
+		}
+	}
+}
+
+// TestExpiryRuleDoesNotJudgeOnAnUnusableClock: the expiry rule compared
+// valid_until with Options.Now as it was given. A time far outside the
+// calendar, such as time.Unix(math.MaxInt64, 0), wraps inside the standard
+// library and compares as earlier than every date, so no window had ended
+// and the rule said nothing.
+//
+// Rule: with an evaluation time that is zero or outside the years 0000 to
+// 9999, the expiry rule does not run, and temporal_expiry_not_checked says
+// so. It never reports a window as expired, or passes one, on such a time.
+func TestExpiryRuleDoesNotJudgeOnAnUnusableClock(t *testing.T) {
+	src := one(`temporal: {valid_until: "2020-01-01"}`)
+	cases := []struct {
+		name   string
+		now    time.Time
+		reason string
+	}{
+		{"zero", time.Time{}, "no evaluation time was given"},
+		{"the end of time", time.Unix(math.MaxInt64, 0), "outside the years 0000 to 9999"},
+		{"the start of time", time.Unix(math.MinInt64, 0), "outside the years 0000 to 9999"},
+		{"the year 10000", time.Date(10000, 1, 1, 0, 0, 0, 0, time.UTC), "outside the years 0000 to 9999"},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			diags := run(t, src, validate.Options{Now: c.now})
+			if diag.Has(diags, diag.TemporalExpired) || len(diags) != 1 || diags[0].Code != diag.TemporalExpiryNotChecked {
+				t.Fatalf("want the one notice %s, got %v", diag.TemporalExpiryNotChecked, diags)
+			}
+			if d := diags[0]; d.Severity != diag.SeverityInfo || !strings.Contains(d.Message, c.reason) {
+				t.Errorf("the notice: %v", d)
+			}
+		})
+	}
+	// The last instant a date can name is a clock like any other.
+	last := time.Date(9999, 12, 31, 23, 59, 59, 999999999, time.UTC)
+	if diags := run(t, src, validate.Options{Now: last}); !diag.Has(diags, diag.TemporalExpired) || diag.Has(diags, diag.TemporalExpiryNotChecked) {
+		t.Errorf("on the last instant of the year 9999 the rule runs: %v", diags)
+	}
+	if diags := run(t, one(`temporal: {valid_until: "9999-12-31"}`), validate.Options{Now: last}); len(diags) != 0 {
+		t.Errorf("a window that ends on the day of the clock has not ended: %v", diags)
 	}
 }
