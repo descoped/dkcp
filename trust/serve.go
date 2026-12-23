@@ -50,8 +50,8 @@ const (
 	// CodeUnitDuplicateID: the unit repeats the id of an earlier unit of the manifest. The first unit with an id
 	// is the unit; a later one is not a unit of the manifest (SPEC.md §7, manifest.EffectiveUnits).
 	CodeUnitDuplicateID = "unit_duplicate_id"
-	// CodeUnitNotInManifest: the unit has an id that the manifest the decision was made for does not have. The
-	// decision says nothing about a unit of another manifest.
+	// CodeUnitNotInManifest: the unit is not in the list of units of the manifest the decision was made for: a
+	// unit of another manifest, or an entry of composition.overrides. The tier says nothing about it.
 	CodeUnitNotInManifest = "unit_not_in_manifest"
 	// CodeRootMissing: no directory was given to read the content from.
 	CodeRootMissing = "root_missing"
@@ -122,8 +122,10 @@ type UnitDecision struct {
 //
 //  1. Nothing is served from a manifest whose tier is failed.
 //  2. The unit is a unit of the manifest the decision was made for, as a consumer reads it: a later unit that
-//     repeats an id is refused, and so is a unit with an id the manifest does not have. The check is made when
-//     [Input.Model] was given; the units of a manifest are manifest.EffectiveUnits and manifest.UnitByID.
+//     repeats an id is refused, and so is a unit that is not in the manifest's list of units. The check is made
+//     when [Input.Model] was given; the units of a manifest are manifest.EffectiveUnits and manifest.UnitByID.
+//     The unit a caller gives only selects: every rule below reads the manifest's own unit, so a unit of other
+//     bytes with the id and the position of a unit of this manifest gets this manifest's path, kind and hash.
 //  3. A unit of kind service or executable, and a unit of an unknown kind, is never served. A skill or a
 //     playbook is served only when it carries the eligibility grant, a skill also declares its action_scope,
 //     and the manifest is trusted (SPEC.md §16.3, §4.3c). The grant is read by the governance package.
@@ -250,9 +252,13 @@ func (d Decision) gate(root *os.Root, u *manifest.Unit) (out UnitDecision, path 
 		return out.refuse(CodeManifestFailed, "the manifest's trust tier is failed; nothing is served from it"), "", declared, false
 	}
 
-	if code, detail := d.unitOfManifest(u); code != "" {
+	// From here on the unit is the manifest's own, not the caller's value: what is decided and what is read
+	// are the fields of the manifest the tier was given to.
+	u, code, detail := d.ownUnit(u)
+	if code != "" {
 		return out.refuse(code, detail), "", declared, false
 	}
+	out.Kind = u.KindOrDefault()
 
 	// The eligibility grant is the governance package's rule (SPEC.md §4.3c). It reads a load_eligible that is
 	// not a boolean, and an action_scope that is not a mapping, as not written.
@@ -317,26 +323,47 @@ func (d Decision) gate(root *os.Root, u *manifest.Unit) (out UnitDecision, path 
 	return out, path, declared, true
 }
 
-// unitOfManifest checks rule 2 of ForUnit: the unit is the one the manifest has under its id. It returns the
-// code and the text of the refusal, or "" for a unit that passes. Nothing is checked for a decision made without
-// a parsed manifest, and for a unit with no id, which repeats no id.
+// ownUnit checks rule 2 of ForUnit and returns the unit of the judged manifest that u stands for. code and detail
+// are the refusal for a unit that stands for none. A decision made without a parsed manifest cannot make the
+// check and returns u.
 //
-// A unit taken from manifest.EffectiveUnits is a copy and one from manifest.UnitByID is not, so units are
-// compared by their position in the file, not by address.
-func (d Decision) unitOfManifest(u *manifest.Unit) (code, detail string) {
-	id, ok := u.ID.Get()
-	if d.model == nil || !ok || id == "" {
-		return "", ""
+// A caller may hold the unit itself (manifest.UnitByID, m.Units.Value()) or a copy (manifest.EffectiveUnits
+// copies when it leaves a duplicate out). A copy is found by its position in the source, and for a manifest that
+// was built in code and has no positions, by its id. Neither proves that the copy has the fields of the
+// manifest's unit: a unit parsed from other bytes can have the same id on the same line and another path. So the
+// caller's value only selects, and the rest of the decision reads the manifest's own unit.
+func (d Decision) ownUnit(u *manifest.Unit) (own *manifest.Unit, code, detail string) {
+	if d.model == nil {
+		return u, "", ""
 	}
-	first := d.model.UnitByID(id)
-	switch {
-	case first == nil:
-		return CodeUnitNotInManifest, "the manifest the decision was made for has no unit with this id"
-	case first != u && (first.Line != u.Line || first.Column != u.Column):
-		return CodeUnitDuplicateID, fmt.Sprintf("the unit repeats the id of the unit at line %d; the first unit "+
+	units := d.model.Units.Value()
+	id := u.ID.Or("")
+	for i := range units {
+		if &units[i] == u {
+			own = &units[i]
+			break
+		}
+	}
+	if own == nil && u.Line != 0 {
+		for i := range units {
+			if units[i].Line == u.Line && units[i].Column == u.Column {
+				own = &units[i]
+				break
+			}
+		}
+	}
+	if own == nil && u.Line == 0 && id != "" {
+		own = d.model.UnitByID(id)
+	}
+	if own == nil || own.ID.Or("") != id {
+		// Also an entry of composition.overrides, which is a manifest.Unit and is no unit of the manifest.
+		return nil, CodeUnitNotInManifest, "the unit is not a unit of the manifest the decision was made for"
+	}
+	if first := d.model.UnitByID(id); id != "" && first != own {
+		return nil, CodeUnitDuplicateID, fmt.Sprintf("the unit repeats the id of the unit at line %d; the first unit "+
 			"with an id is the unit", first.Line)
 	}
-	return "", ""
+	return own, "", ""
 }
 
 // serve marks the unit as served and sets its standing-context eligibility.
