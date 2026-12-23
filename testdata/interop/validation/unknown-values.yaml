@@ -1,0 +1,16 @@
+# Probe for finding P3: values outside the vocabulary of fields that take one. scope is left out here: an unknown
+# scope is an error in the upstream fixture level1/invalid-bad-scope-value.
+kcp_version: "0.34"
+project: probe
+version: 1.0.0
+units:
+  - id: guide
+    path: docs/guide.md
+    intent: "What does the guide say?"
+    scope: global
+    audience: [agent]
+    kind: hologram
+    format: papyrus
+    access: whispered
+    sensitivity: top-secret
+    update_frequency: fortnightly

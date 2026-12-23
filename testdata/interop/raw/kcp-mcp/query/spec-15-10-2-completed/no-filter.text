@@ -1,0 +1,40 @@
+[
+  {
+    "id": "deploy-to-prod",
+    "intent": "How do I deploy the service to the production Kubernetes cluster?",
+    "path": "runbooks/deploy-prod.md",
+    "audience": [
+      "agent"
+    ],
+    "uri": "knowledge://deploy-docs/deploy-to-prod",
+    "score": 10,
+    "match_reason": [
+      "trigger",
+      "intent",
+      "id",
+      "path"
+    ],
+    "token_estimate": 3200,
+    "summary_unit": null,
+    "caution": null
+  },
+  {
+    "id": "deploy-overview",
+    "intent": "What is the deployment architecture and release process?",
+    "path": "docs/deploy-overview.md",
+    "audience": [
+      "agent"
+    ],
+    "uri": "knowledge://deploy-docs/deploy-overview",
+    "score": 10,
+    "match_reason": [
+      "trigger",
+      "intent",
+      "id",
+      "path"
+    ],
+    "token_estimate": 1400,
+    "summary_unit": null,
+    "caution": null
+  }
+]

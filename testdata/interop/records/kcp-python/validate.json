@@ -3091,6 +3091,28 @@
   },
   {
     "exit_code": 0,
+    "input": "testdata/interop/queries/probe-duplicate-id/knowledge.yaml",
+    "input_sha256": "d6b05ab8d3d8519b2bae82955d18ce6c5b4d086cd09dab1b5f7b657132affc50",
+    "operation": "validate",
+    "subject": "kcp-python",
+    "subject_version": "0.34.0",
+    "validation": {
+      "error_count": 0,
+      "errors": [],
+      "parse_error": false,
+      "relationship_count": 0,
+      "unit_count": 2,
+      "verdict": "valid",
+      "warning_count": 3,
+      "warnings": [
+        "unit 'guide': path 'docs/first.md' does not exist",
+        "unit 'guide': duplicate 'id' (first occurrence takes precedence)",
+        "unit 'guide': path 'docs/second.md' does not exist"
+      ]
+    }
+  },
+  {
+    "exit_code": 0,
     "input": "testdata/interop/queries/probe-empty-query/knowledge.yaml",
     "input_sha256": "9c2e73dc93cab3adef9126720e4fea15638ada79e1ec7ba8bff36de16b0df62c",
     "operation": "validate",
@@ -3496,6 +3518,27 @@
         "unit 'expense-policy-eu': path 'policies/expense-eu.md' does not exist",
         "unit 'expense-approval-workflow': path 'workflows/approval.md' does not exist",
         "unit 'expense-approval-workflow-tldr': path 'workflows/approval-tldr.md' does not exist"
+      ]
+    }
+  },
+  {
+    "exit_code": 0,
+    "input": "testdata/interop/queries/spec-15-10-2-completed/knowledge.yaml",
+    "input_sha256": "e4f67e61ebe6fa70856c6919b476a6cc225ac596ac48b2edf7a7a797b5f60807",
+    "operation": "validate",
+    "subject": "kcp-python",
+    "subject_version": "0.34.0",
+    "validation": {
+      "error_count": 0,
+      "errors": [],
+      "parse_error": false,
+      "relationship_count": 0,
+      "unit_count": 2,
+      "verdict": "valid",
+      "warning_count": 2,
+      "warnings": [
+        "unit 'deploy-to-prod': path 'runbooks/deploy-prod.md' does not exist",
+        "unit 'deploy-overview': path 'docs/deploy-overview.md' does not exist"
       ]
     }
   },
@@ -4029,6 +4072,51 @@
       "verdict": "invalid",
       "warning_count": 0,
       "warnings": []
+    }
+  },
+  {
+    "exit_code": 0,
+    "input": "testdata/interop/validation/unknown-field.yaml",
+    "input_sha256": "5dbe785b8020b852bf00dc007c674b97d46eb74f2e61986ba2c7230ad3534af3",
+    "operation": "validate",
+    "subject": "kcp-python",
+    "subject_version": "0.34.0",
+    "validation": {
+      "error_count": 0,
+      "errors": [],
+      "parse_error": false,
+      "relationship_count": 0,
+      "unit_count": 1,
+      "verdict": "valid",
+      "warning_count": 1,
+      "warnings": [
+        "unit 'guide': path 'docs/guide.md' does not exist"
+      ]
+    }
+  },
+  {
+    "exit_code": 0,
+    "input": "testdata/interop/validation/unknown-values.yaml",
+    "input_sha256": "bf7bd1843814f190bf19b9ba4e78e2c8ddb61234dfdf09578043786d5f790c31",
+    "operation": "validate",
+    "subject": "kcp-python",
+    "subject_version": "0.34.0",
+    "validation": {
+      "error_count": 0,
+      "errors": [],
+      "parse_error": false,
+      "relationship_count": 0,
+      "unit_count": 1,
+      "verdict": "valid",
+      "warning_count": 6,
+      "warnings": [
+        "unit 'guide': path 'docs/guide.md' does not exist",
+        "unit 'guide': unknown 'kind' value 'hologram'",
+        "unit 'guide': unknown 'format' value 'papyrus'",
+        "unit 'guide': unknown 'update_frequency' value 'fortnightly'",
+        "unit 'guide': unknown 'access' value 'whispered'; treating as 'restricted'",
+        "unit 'guide': unknown 'sensitivity' value 'top-secret'"
+      ]
     }
   }
 ]

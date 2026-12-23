@@ -583,6 +583,12 @@
   },
   {
     "exit_code": 0,
+    "input": "testdata/interop/queries/probe-duplicate-id/knowledge.yaml",
+    "stderr": "  ⚠ unit 'guide': path 'docs/first.md' does not exist\n  ⚠ unit 'guide': duplicate 'id' (first occurrence takes precedence)\n  ⚠ unit 'guide': path 'docs/second.md' does not exist\n",
+    "stdout": "✓ testdata/interop/queries/probe-duplicate-id/knowledge.yaml is valid — project 'probe-duplicate-id' v1.0.0, 2 unit(s), 0 relationship(s)\n"
+  },
+  {
+    "exit_code": 0,
     "input": "testdata/interop/queries/probe-empty-query/knowledge.yaml",
     "stderr": "  ⚠ unit 'one': path 'docs/a.md' does not exist\n  ⚠ unit 'two': path 'docs/b.md' does not exist\n",
     "stdout": "✓ testdata/interop/queries/probe-empty-query/knowledge.yaml is valid — project 'probe-empty-query' v1.0.0, 2 unit(s), 0 relationship(s)\n"
@@ -688,6 +694,12 @@
     "input": "testdata/interop/queries/spec-15-10-1/knowledge.yaml",
     "stderr": "  ⚠ unit 'submit-expense-report': path 'capabilities/expense-submit.md' does not exist\n  ⚠ unit 'expense-policy-eu': path 'policies/expense-eu.md' does not exist\n  ⚠ unit 'expense-approval-workflow': path 'workflows/approval.md' does not exist\n  ⚠ unit 'expense-approval-workflow-tldr': path 'workflows/approval-tldr.md' does not exist\n",
     "stdout": "✓ testdata/interop/queries/spec-15-10-1/knowledge.yaml is valid — project 'hr-knowledge' v1.0.0, 4 unit(s), 0 relationship(s)\n"
+  },
+  {
+    "exit_code": 0,
+    "input": "testdata/interop/queries/spec-15-10-2-completed/knowledge.yaml",
+    "stderr": "  ⚠ unit 'deploy-to-prod': path 'runbooks/deploy-prod.md' does not exist\n  ⚠ unit 'deploy-overview': path 'docs/deploy-overview.md' does not exist\n",
+    "stdout": "✓ testdata/interop/queries/spec-15-10-2-completed/knowledge.yaml is valid — project 'deploy-docs' v1.0.0, 2 unit(s), 0 relationship(s)\n"
   },
   {
     "exit_code": 0,
@@ -844,5 +856,17 @@
     "input": "testdata/interop/validation/units-absent.yaml",
     "stderr": "Validation failed — 1 error(s):\n  • manifest: 'units' must not be empty\n",
     "stdout": ""
+  },
+  {
+    "exit_code": 0,
+    "input": "testdata/interop/validation/unknown-field.yaml",
+    "stderr": "  ⚠ unit 'guide': path 'docs/guide.md' does not exist\n",
+    "stdout": "✓ testdata/interop/validation/unknown-field.yaml is valid — project 'probe' v1.0.0, 1 unit(s), 0 relationship(s)\n"
+  },
+  {
+    "exit_code": 0,
+    "input": "testdata/interop/validation/unknown-values.yaml",
+    "stderr": "  ⚠ unit 'guide': path 'docs/guide.md' does not exist\n  ⚠ unit 'guide': unknown 'kind' value 'hologram'\n  ⚠ unit 'guide': unknown 'format' value 'papyrus'\n  ⚠ unit 'guide': unknown 'update_frequency' value 'fortnightly'\n  ⚠ unit 'guide': unknown 'access' value 'whispered'; treating as 'restricted'\n  ⚠ unit 'guide': unknown 'sensitivity' value 'top-secret'\n",
+    "stdout": "✓ testdata/interop/validation/unknown-values.yaml is valid — project 'probe' v1.0.0, 1 unit(s), 0 relationship(s)\n"
   }
 ]

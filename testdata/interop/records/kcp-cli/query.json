@@ -2299,6 +2299,99 @@
     "subject_version": "0.34.0"
   },
   {
+    "case": "probe-duplicate-id/both",
+    "exit_code": 0,
+    "input": "testdata/interop/queries/probe-duplicate-id/knowledge.yaml",
+    "input_sha256": "d6b05ab8d3d8519b2bae82955d18ce6c5b4d086cd09dab1b5f7b657132affc50",
+    "operation": "query",
+    "query": {
+      "question_echoed": "alpha beta",
+      "request": {
+        "as_of": "2026-06-15",
+        "question": "alpha beta"
+      },
+      "request_fields_not_accepted": [],
+      "results": [
+        {
+          "id": "guide",
+          "match_reason": [
+            "trigger"
+          ],
+          "path": "docs/first.md",
+          "rank": 1,
+          "score": 5
+        },
+        {
+          "id": "guide",
+          "match_reason": [
+            "trigger"
+          ],
+          "path": "docs/second.md",
+          "rank": 2,
+          "score": 5
+        }
+      ]
+    },
+    "subject": "kcp-cli",
+    "subject_version": "0.34.0"
+  },
+  {
+    "case": "probe-duplicate-id/first",
+    "exit_code": 0,
+    "input": "testdata/interop/queries/probe-duplicate-id/knowledge.yaml",
+    "input_sha256": "d6b05ab8d3d8519b2bae82955d18ce6c5b4d086cd09dab1b5f7b657132affc50",
+    "operation": "query",
+    "query": {
+      "question_echoed": "alpha",
+      "request": {
+        "as_of": "2026-06-15",
+        "question": "alpha"
+      },
+      "request_fields_not_accepted": [],
+      "results": [
+        {
+          "id": "guide",
+          "match_reason": [
+            "trigger"
+          ],
+          "path": "docs/first.md",
+          "rank": 1,
+          "score": 5
+        }
+      ]
+    },
+    "subject": "kcp-cli",
+    "subject_version": "0.34.0"
+  },
+  {
+    "case": "probe-duplicate-id/second",
+    "exit_code": 0,
+    "input": "testdata/interop/queries/probe-duplicate-id/knowledge.yaml",
+    "input_sha256": "d6b05ab8d3d8519b2bae82955d18ce6c5b4d086cd09dab1b5f7b657132affc50",
+    "operation": "query",
+    "query": {
+      "question_echoed": "beta",
+      "request": {
+        "as_of": "2026-06-15",
+        "question": "beta"
+      },
+      "request_fields_not_accepted": [],
+      "results": [
+        {
+          "id": "guide",
+          "match_reason": [
+            "trigger"
+          ],
+          "path": "docs/second.md",
+          "rank": 1,
+          "score": 5
+        }
+      ]
+    },
+    "subject": "kcp-cli",
+    "subject_version": "0.34.0"
+  },
+  {
     "case": "probe-empty-query/no-terms",
     "exit_code": 1,
     "input": "testdata/interop/queries/probe-empty-query/knowledge.yaml",
@@ -4004,6 +4097,97 @@
           "path": "workflows/approval-tldr.md",
           "rank": 4,
           "score": 1
+        }
+      ]
+    },
+    "subject": "kcp-cli",
+    "subject_version": "0.34.0"
+  },
+  {
+    "case": "spec-15-10-2-completed/as-printed",
+    "exit_code": 0,
+    "input": "testdata/interop/queries/spec-15-10-2-completed/knowledge.yaml",
+    "input_sha256": "e4f67e61ebe6fa70856c6919b476a6cc225ac596ac48b2edf7a7a797b5f60807",
+    "operation": "query",
+    "query": {
+      "question_echoed": "deploy",
+      "request": {
+        "as_of": "2026-06-15",
+        "has_capabilities": [
+          "tool:kubectl"
+        ],
+        "question": "deploy"
+      },
+      "request_fields_not_accepted": [
+        "has_capabilities"
+      ],
+      "results": [
+        {
+          "id": "deploy-to-prod",
+          "match_reason": [
+            "trigger",
+            "intent",
+            "id",
+            "path"
+          ],
+          "path": "runbooks/deploy-prod.md",
+          "rank": 1,
+          "score": 10
+        },
+        {
+          "id": "deploy-overview",
+          "match_reason": [
+            "trigger",
+            "intent",
+            "id",
+            "path"
+          ],
+          "path": "docs/deploy-overview.md",
+          "rank": 2,
+          "score": 10
+        }
+      ]
+    },
+    "subject": "kcp-cli",
+    "subject_version": "0.34.0"
+  },
+  {
+    "case": "spec-15-10-2-completed/no-filter",
+    "exit_code": 0,
+    "input": "testdata/interop/queries/spec-15-10-2-completed/knowledge.yaml",
+    "input_sha256": "e4f67e61ebe6fa70856c6919b476a6cc225ac596ac48b2edf7a7a797b5f60807",
+    "operation": "query",
+    "query": {
+      "question_echoed": "deploy",
+      "request": {
+        "as_of": "2026-06-15",
+        "question": "deploy"
+      },
+      "request_fields_not_accepted": [],
+      "results": [
+        {
+          "id": "deploy-to-prod",
+          "match_reason": [
+            "trigger",
+            "intent",
+            "id",
+            "path"
+          ],
+          "path": "runbooks/deploy-prod.md",
+          "rank": 1,
+          "score": 10
+        },
+        {
+          "id": "deploy-overview",
+          "match_reason": [
+            "trigger",
+            "intent",
+            "id",
+            "path"
+          ],
+          "path": "docs/deploy-overview.md",
+          "rank": 2,
+          "score": 10
         }
       ]
     },

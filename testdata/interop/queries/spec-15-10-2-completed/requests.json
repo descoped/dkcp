@@ -1,0 +1,33 @@
+{
+  "description": "The worked example of SPEC §15.10.2 with scope and audience added to both units, so that every tool accepts the manifest. The spec's response is one result, deploy-overview with score 6 and match_reason [trigger, path].",
+  "source": "SPEC.md:4279-4317",
+  "cases": [
+    {
+      "name": "as-printed",
+      "description": "The request of the example.",
+      "findings": [
+        "Q1",
+        "X7",
+        "X8"
+      ],
+      "request": {
+        "question": "deploy",
+        "as_of": "2026-06-15",
+        "has_capabilities": [
+          "tool:kubectl"
+        ]
+      }
+    },
+    {
+      "name": "no-filter",
+      "description": "The same question without has_capabilities.",
+      "findings": [
+        "X8"
+      ],
+      "request": {
+        "question": "deploy",
+        "as_of": "2026-06-15"
+      }
+    }
+  ]
+}

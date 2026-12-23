@@ -1616,6 +1616,75 @@
     "subject_version": "0.34.0"
   },
   {
+    "case": "probe-duplicate-id/both",
+    "input": "testdata/interop/queries/probe-duplicate-id/knowledge.yaml",
+    "input_sha256": "d6b05ab8d3d8519b2bae82955d18ce6c5b4d086cd09dab1b5f7b657132affc50",
+    "operation": "query",
+    "query": {
+      "request": {
+        "as_of": "2026-06-15",
+        "question": "alpha beta"
+      },
+      "request_fields_not_accepted": [],
+      "results": [
+        {
+          "id": "guide",
+          "match_reason": [
+            "trigger"
+          ],
+          "path": "docs/second.md",
+          "rank": 1,
+          "score": 5
+        }
+      ]
+    },
+    "subject": "kcp-mcp",
+    "subject_version": "0.34.0"
+  },
+  {
+    "case": "probe-duplicate-id/first",
+    "input": "testdata/interop/queries/probe-duplicate-id/knowledge.yaml",
+    "input_sha256": "d6b05ab8d3d8519b2bae82955d18ce6c5b4d086cd09dab1b5f7b657132affc50",
+    "operation": "query",
+    "query": {
+      "message": "No units matched query \"alpha\". Available units: guide",
+      "request": {
+        "as_of": "2026-06-15",
+        "question": "alpha"
+      },
+      "request_fields_not_accepted": [],
+      "results": []
+    },
+    "subject": "kcp-mcp",
+    "subject_version": "0.34.0"
+  },
+  {
+    "case": "probe-duplicate-id/second",
+    "input": "testdata/interop/queries/probe-duplicate-id/knowledge.yaml",
+    "input_sha256": "d6b05ab8d3d8519b2bae82955d18ce6c5b4d086cd09dab1b5f7b657132affc50",
+    "operation": "query",
+    "query": {
+      "request": {
+        "as_of": "2026-06-15",
+        "question": "beta"
+      },
+      "request_fields_not_accepted": [],
+      "results": [
+        {
+          "id": "guide",
+          "match_reason": [
+            "trigger"
+          ],
+          "path": "docs/second.md",
+          "rank": 1,
+          "score": 5
+        }
+      ]
+    },
+    "subject": "kcp-mcp",
+    "subject_version": "0.34.0"
+  },
+  {
     "case": "probe-empty-query/no-terms",
     "input": "testdata/interop/queries/probe-empty-query/knowledge.yaml",
     "input_sha256": "9c2e73dc93cab3adef9126720e4fea15638ada79e1ec7ba8bff36de16b0df62c",
@@ -3139,6 +3208,97 @@
           "rank": 4,
           "score": 1,
           "token_estimate": 600
+        }
+      ]
+    },
+    "subject": "kcp-mcp",
+    "subject_version": "0.34.0"
+  },
+  {
+    "case": "spec-15-10-2-completed/as-printed",
+    "input": "testdata/interop/queries/spec-15-10-2-completed/knowledge.yaml",
+    "input_sha256": "e4f67e61ebe6fa70856c6919b476a6cc225ac596ac48b2edf7a7a797b5f60807",
+    "operation": "query",
+    "query": {
+      "request": {
+        "as_of": "2026-06-15",
+        "has_capabilities": [
+          "tool:kubectl"
+        ],
+        "question": "deploy"
+      },
+      "request_fields_not_accepted": [
+        "has_capabilities"
+      ],
+      "results": [
+        {
+          "id": "deploy-to-prod",
+          "match_reason": [
+            "trigger",
+            "intent",
+            "id",
+            "path"
+          ],
+          "path": "runbooks/deploy-prod.md",
+          "rank": 1,
+          "score": 10,
+          "token_estimate": 3200
+        },
+        {
+          "id": "deploy-overview",
+          "match_reason": [
+            "trigger",
+            "intent",
+            "id",
+            "path"
+          ],
+          "path": "docs/deploy-overview.md",
+          "rank": 2,
+          "score": 10,
+          "token_estimate": 1400
+        }
+      ]
+    },
+    "subject": "kcp-mcp",
+    "subject_version": "0.34.0"
+  },
+  {
+    "case": "spec-15-10-2-completed/no-filter",
+    "input": "testdata/interop/queries/spec-15-10-2-completed/knowledge.yaml",
+    "input_sha256": "e4f67e61ebe6fa70856c6919b476a6cc225ac596ac48b2edf7a7a797b5f60807",
+    "operation": "query",
+    "query": {
+      "request": {
+        "as_of": "2026-06-15",
+        "question": "deploy"
+      },
+      "request_fields_not_accepted": [],
+      "results": [
+        {
+          "id": "deploy-to-prod",
+          "match_reason": [
+            "trigger",
+            "intent",
+            "id",
+            "path"
+          ],
+          "path": "runbooks/deploy-prod.md",
+          "rank": 1,
+          "score": 10,
+          "token_estimate": 3200
+        },
+        {
+          "id": "deploy-overview",
+          "match_reason": [
+            "trigger",
+            "intent",
+            "id",
+            "path"
+          ],
+          "path": "docs/deploy-overview.md",
+          "rank": 2,
+          "score": 10,
+          "token_estimate": 1400
         }
       ]
     },

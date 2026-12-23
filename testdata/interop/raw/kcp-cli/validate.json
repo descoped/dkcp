@@ -583,6 +583,12 @@
   },
   {
     "exit_code": 0,
+    "input": "testdata/interop/queries/probe-duplicate-id/knowledge.yaml",
+    "stderr": "",
+    "stdout": "\n\u001b[1mtestdata/interop/queries/probe-duplicate-id/knowledge.yaml\u001b[0m \u001b[2m(2 units, kcp_version: 0.34)\u001b[0m\n\n\u001b[1m\u001b[33m⚠ 3 warnings:\n\u001b[0m\u001b[0m  \u001b[33m●\u001b[0m Unit 'guide': file not found on disk: 'docs/first.md'\n  \u001b[33m●\u001b[0m Duplicate unit id: 'guide'\n  \u001b[33m●\u001b[0m Unit 'guide': file not found on disk: 'docs/second.md'\n\n"
+  },
+  {
+    "exit_code": 0,
     "input": "testdata/interop/queries/probe-empty-query/knowledge.yaml",
     "stderr": "",
     "stdout": "\n\u001b[1mtestdata/interop/queries/probe-empty-query/knowledge.yaml\u001b[0m \u001b[2m(2 units, kcp_version: 0.34)\u001b[0m\n\n\u001b[1m\u001b[33m⚠ 2 warnings:\n\u001b[0m\u001b[0m  \u001b[33m●\u001b[0m Unit 'one': file not found on disk: 'docs/a.md'\n  \u001b[33m●\u001b[0m Unit 'two': file not found on disk: 'docs/b.md'\n\n"
@@ -688,6 +694,12 @@
     "input": "testdata/interop/queries/spec-15-10-1/knowledge.yaml",
     "stderr": "",
     "stdout": "\n\u001b[1mtestdata/interop/queries/spec-15-10-1/knowledge.yaml\u001b[0m \u001b[2m(4 units, kcp_version: 0.34)\u001b[0m\n\n\u001b[1m\u001b[33m⚠ 5 warnings:\n\u001b[0m\u001b[0m  \u001b[33m●\u001b[0m Unit 'submit-expense-report': file not found on disk: 'capabilities/expense-submit.md'\n  \u001b[33m●\u001b[0m Unit 'expense-policy-eu': file not found on disk: 'policies/expense-eu.md'\n  \u001b[33m●\u001b[0m Unit 'expense-approval-workflow': summary_unit references non-existent unit 'expense-approval-workflow-tldr'\n  \u001b[33m●\u001b[0m Unit 'expense-approval-workflow': file not found on disk: 'workflows/approval.md'\n  \u001b[33m●\u001b[0m Unit 'expense-approval-workflow-tldr': file not found on disk: 'workflows/approval-tldr.md'\n\n"
+  },
+  {
+    "exit_code": 0,
+    "input": "testdata/interop/queries/spec-15-10-2-completed/knowledge.yaml",
+    "stderr": "",
+    "stdout": "\n\u001b[1mtestdata/interop/queries/spec-15-10-2-completed/knowledge.yaml\u001b[0m \u001b[2m(2 units, kcp_version: 0.34)\u001b[0m\n\n\u001b[1m\u001b[33m⚠ 2 warnings:\n\u001b[0m\u001b[0m  \u001b[33m●\u001b[0m Unit 'deploy-to-prod': file not found on disk: 'runbooks/deploy-prod.md'\n  \u001b[33m●\u001b[0m Unit 'deploy-overview': file not found on disk: 'docs/deploy-overview.md'\n\n"
   },
   {
     "exit_code": 1,
@@ -844,5 +856,17 @@
     "input": "testdata/interop/validation/units-absent.yaml",
     "stderr": "",
     "stdout": "\n\u001b[1mtestdata/interop/validation/units-absent.yaml\u001b[0m \u001b[2m(0 units, kcp_version: 0.34)\u001b[0m\n\n\u001b[1m\u001b[33m⚠ 1 warning:\n\u001b[0m\u001b[0m  \u001b[33m●\u001b[0m Manifest has no units\n\n"
+  },
+  {
+    "exit_code": 0,
+    "input": "testdata/interop/validation/unknown-field.yaml",
+    "stderr": "",
+    "stdout": "\n\u001b[1mtestdata/interop/validation/unknown-field.yaml\u001b[0m \u001b[2m(1 unit, kcp_version: 0.34)\u001b[0m\n\n\u001b[1m\u001b[33m⚠ 1 warning:\n\u001b[0m\u001b[0m  \u001b[33m●\u001b[0m Unit 'guide': file not found on disk: 'docs/guide.md'\n\n"
+  },
+  {
+    "exit_code": 0,
+    "input": "testdata/interop/validation/unknown-values.yaml",
+    "stderr": "",
+    "stdout": "\n\u001b[1mtestdata/interop/validation/unknown-values.yaml\u001b[0m \u001b[2m(1 unit, kcp_version: 0.34)\u001b[0m\n\n\u001b[1m\u001b[33m⚠ 4 warnings:\n\u001b[0m\u001b[0m  \u001b[33m●\u001b[0m Unit 'guide': unknown kind 'hologram'\n  \u001b[33m●\u001b[0m Unit 'guide': unknown 'access' value 'whispered'; treating as 'restricted'\n  \u001b[33m●\u001b[0m Unit 'guide': unknown 'sensitivity' value 'top-secret'\n  \u001b[33m●\u001b[0m Unit 'guide': file not found on disk: 'docs/guide.md'\n\n"
   }
 ]

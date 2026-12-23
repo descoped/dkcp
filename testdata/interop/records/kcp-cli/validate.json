@@ -3187,6 +3187,29 @@
   },
   {
     "exit_code": 0,
+    "input": "testdata/interop/queries/probe-duplicate-id/knowledge.yaml",
+    "input_sha256": "d6b05ab8d3d8519b2bae82955d18ce6c5b4d086cd09dab1b5f7b657132affc50",
+    "operation": "validate",
+    "subject": "kcp-cli",
+    "subject_version": "0.34.0",
+    "validation": {
+      "error_count": 0,
+      "errors": [],
+      "kcp_version": "0.34",
+      "parse_error": false,
+      "relationship_count": null,
+      "unit_count": 2,
+      "verdict": "valid",
+      "warning_count": 3,
+      "warnings": [
+        "Unit 'guide': file not found on disk: 'docs/first.md'",
+        "Duplicate unit id: 'guide'",
+        "Unit 'guide': file not found on disk: 'docs/second.md'"
+      ]
+    }
+  },
+  {
+    "exit_code": 0,
     "input": "testdata/interop/queries/probe-empty-query/knowledge.yaml",
     "input_sha256": "9c2e73dc93cab3adef9126720e4fea15638ada79e1ec7ba8bff36de16b0df62c",
     "operation": "validate",
@@ -3608,6 +3631,28 @@
         "Unit 'expense-approval-workflow': summary_unit references non-existent unit 'expense-approval-workflow-tldr'",
         "Unit 'expense-approval-workflow': file not found on disk: 'workflows/approval.md'",
         "Unit 'expense-approval-workflow-tldr': file not found on disk: 'workflows/approval-tldr.md'"
+      ]
+    }
+  },
+  {
+    "exit_code": 0,
+    "input": "testdata/interop/queries/spec-15-10-2-completed/knowledge.yaml",
+    "input_sha256": "e4f67e61ebe6fa70856c6919b476a6cc225ac596ac48b2edf7a7a797b5f60807",
+    "operation": "validate",
+    "subject": "kcp-cli",
+    "subject_version": "0.34.0",
+    "validation": {
+      "error_count": 0,
+      "errors": [],
+      "kcp_version": "0.34",
+      "parse_error": false,
+      "relationship_count": null,
+      "unit_count": 2,
+      "verdict": "valid",
+      "warning_count": 2,
+      "warnings": [
+        "Unit 'deploy-to-prod': file not found on disk: 'runbooks/deploy-prod.md'",
+        "Unit 'deploy-overview': file not found on disk: 'docs/deploy-overview.md'"
       ]
     }
   },
@@ -4168,6 +4213,51 @@
       "warning_count": 1,
       "warnings": [
         "Manifest has no units"
+      ]
+    }
+  },
+  {
+    "exit_code": 0,
+    "input": "testdata/interop/validation/unknown-field.yaml",
+    "input_sha256": "5dbe785b8020b852bf00dc007c674b97d46eb74f2e61986ba2c7230ad3534af3",
+    "operation": "validate",
+    "subject": "kcp-cli",
+    "subject_version": "0.34.0",
+    "validation": {
+      "error_count": 0,
+      "errors": [],
+      "kcp_version": "0.34",
+      "parse_error": false,
+      "relationship_count": null,
+      "unit_count": 1,
+      "verdict": "valid",
+      "warning_count": 1,
+      "warnings": [
+        "Unit 'guide': file not found on disk: 'docs/guide.md'"
+      ]
+    }
+  },
+  {
+    "exit_code": 0,
+    "input": "testdata/interop/validation/unknown-values.yaml",
+    "input_sha256": "bf7bd1843814f190bf19b9ba4e78e2c8ddb61234dfdf09578043786d5f790c31",
+    "operation": "validate",
+    "subject": "kcp-cli",
+    "subject_version": "0.34.0",
+    "validation": {
+      "error_count": 0,
+      "errors": [],
+      "kcp_version": "0.34",
+      "parse_error": false,
+      "relationship_count": null,
+      "unit_count": 1,
+      "verdict": "valid",
+      "warning_count": 4,
+      "warnings": [
+        "Unit 'guide': unknown kind 'hologram'",
+        "Unit 'guide': unknown 'access' value 'whispered'; treating as 'restricted'",
+        "Unit 'guide': unknown 'sensitivity' value 'top-secret'",
+        "Unit 'guide': file not found on disk: 'docs/guide.md'"
       ]
     }
   }

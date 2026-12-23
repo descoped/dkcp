@@ -209,4 +209,9 @@ validate testdata/interop/validation/units-absent.yaml
     kcp-cli   1
     kcp-java  0
 
-51 differences in 28 inputs
+validate testdata/interop/validation/unknown-values.yaml
+  warning_count
+    kcp-cli   4
+    kcp-java  6
+
+52 differences in 29 inputs

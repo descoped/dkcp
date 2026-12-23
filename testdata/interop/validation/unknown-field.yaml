@@ -1,0 +1,13 @@
+# Probe for finding P3: fields that no version of the spec defines and that resemble no known field, at the root
+# and in a unit.
+kcp_version: "0.34"
+project: probe
+version: 1.0.0
+zebra_crossing: true
+units:
+  - id: guide
+    path: docs/guide.md
+    intent: "What does the guide say?"
+    scope: global
+    audience: [agent]
+    quokka_count: 3
