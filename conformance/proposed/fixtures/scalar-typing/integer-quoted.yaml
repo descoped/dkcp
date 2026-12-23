@@ -1,0 +1,14 @@
+# Scalar typing (finding P1). `token_estimate` is an integer field. The quoted "12" is a
+# string, so the field is undeclared and a validator warns. It is not coerced to 12.
+kcp_version: "0.34"
+project: scalar-typing-integer
+version: "1.0.0"
+
+units:
+  - id: alpha
+    path: docs/alpha.md
+    intent: "What is the overview?"
+    scope: global
+    audience: [agent]
+    hints:
+      token_estimate: "12"

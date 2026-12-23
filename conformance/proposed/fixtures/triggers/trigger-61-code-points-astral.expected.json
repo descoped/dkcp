@@ -1,0 +1,13 @@
+{
+  "_note": "Finding P8. 61 code points: a warning, and the parsed trigger is the first 60 code points, U+10348 sixty times. Truncating at 60 UTF-16 code units leaves 30 characters; truncating at 60 bytes leaves 15.",
+  "valid": true,
+  "errors": [],
+  "warnings": [
+    "non-empty"
+  ],
+  "unit_count": 1,
+  "relationship_count": 0,
+  "values": {
+    "units.0.triggers.0": "𐍈𐍈𐍈𐍈𐍈𐍈𐍈𐍈𐍈𐍈𐍈𐍈𐍈𐍈𐍈𐍈𐍈𐍈𐍈𐍈𐍈𐍈𐍈𐍈𐍈𐍈𐍈𐍈𐍈𐍈𐍈𐍈𐍈𐍈𐍈𐍈𐍈𐍈𐍈𐍈𐍈𐍈𐍈𐍈𐍈𐍈𐍈𐍈𐍈𐍈𐍈𐍈𐍈𐍈𐍈𐍈𐍈𐍈𐍈𐍈"
+  }
+}

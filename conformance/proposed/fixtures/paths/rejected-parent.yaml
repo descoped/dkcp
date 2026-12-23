@@ -1,0 +1,11 @@
+# Paths (finding P6). `../x.md` resolves outside the manifest's directory.
+kcp_version: "0.34"
+project: paths-parent
+version: "1.0.0"
+
+units:
+  - id: alpha
+    path: ../x.md
+    intent: "What is the overview?"
+    scope: global
+    audience: [agent]

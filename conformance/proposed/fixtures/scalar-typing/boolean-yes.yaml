@@ -1,0 +1,13 @@
+# Scalar typing (finding P1, SPEC 2.1). `deprecated: yes` is a string under YAML 1.2,
+# so the field is undeclared.
+kcp_version: "0.34"
+project: scalar-typing-boolean-yes
+version: "1.0.0"
+
+units:
+  - id: alpha
+    path: docs/alpha.md
+    intent: "What is the overview?"
+    scope: global
+    audience: [agent]
+    deprecated: yes

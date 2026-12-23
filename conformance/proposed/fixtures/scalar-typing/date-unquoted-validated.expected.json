@@ -1,0 +1,10 @@
+{
+  "_note": "Finding P1, rule R2. `validated` is typed string (SPEC.md:1639). SPEC.md:1675-1677 asks parsers to coerce a native date back to its ISO 8601 string; with schema-directed typing the scalar is never a native date. Either way the value is the string \"2026-02-28\", not a date object.",
+  "valid": true,
+  "errors": [],
+  "unit_count": 1,
+  "relationship_count": 0,
+  "values": {
+    "units.0.validated": "2026-02-28"
+  }
+}

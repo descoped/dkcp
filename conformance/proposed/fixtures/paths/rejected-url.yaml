@@ -1,0 +1,11 @@
+# Paths (finding P6). `http://h/x.md` is a URL, not a relative path.
+kcp_version: "0.34"
+project: paths-url
+version: "1.0.0"
+
+units:
+  - id: alpha
+    path: "http://h/x.md"
+    intent: "What is the overview?"
+    scope: global
+    audience: [agent]

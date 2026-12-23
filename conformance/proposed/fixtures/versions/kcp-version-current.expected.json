@@ -1,0 +1,11 @@
+{
+  "_note": "Finding S2. For an implementation of spec 0.34 or later, \"0.34\" is a known version: no warning. SPEC.md:205 still says the value 'MUST be \"0.20\"' and SPEC.md:3645-3646 calls \"0.20\" the 'current valid value'; read literally, the spec's own version would warn.",
+  "valid": true,
+  "errors": [],
+  "warning_count": 0,
+  "unit_count": 1,
+  "relationship_count": 0,
+  "values": {
+    "kcp_version": "0.34"
+  }
+}

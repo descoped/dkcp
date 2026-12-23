@@ -1,0 +1,13 @@
+# Scalar typing (finding P1). `version` is a string field. Written without quotes,
+# 1.10 must stay the text "1.10". A loader that resolves it to a float gives 1.1,
+# which is another version.
+kcp_version: "0.34"
+project: scalar-typing-version
+version: 1.10
+
+units:
+  - id: alpha
+    path: docs/alpha.md
+    intent: "What is the overview?"
+    scope: global
+    audience: [agent]

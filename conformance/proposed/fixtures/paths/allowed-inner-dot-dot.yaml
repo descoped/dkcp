@@ -1,0 +1,12 @@
+# Paths (finding P6). `docs/../guide.md` has a `..` segment and still resolves inside
+# the manifest's directory (to `guide.md`). It is allowed.
+kcp_version: "0.34"
+project: paths-inner-dot-dot
+version: "1.0.0"
+
+units:
+  - id: alpha
+    path: docs/../guide.md
+    intent: "What is the overview?"
+    scope: global
+    audience: [agent]

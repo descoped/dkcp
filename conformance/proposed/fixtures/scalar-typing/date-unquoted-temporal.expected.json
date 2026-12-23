@@ -1,0 +1,12 @@
+{
+  "_note": "Finding P1, rule R2. The temporal fields are an 'ISO 8601 date or datetime' (SPEC.md:3544-3546) carried as text. Each value is the source text of its scalar. A YAML 1.1 loader gives two native dates and a native datetime, and no rule of the spec turns them back.",
+  "valid": true,
+  "errors": [],
+  "unit_count": 1,
+  "relationship_count": 0,
+  "values": {
+    "units.0.temporal.valid_from": "2026-02-28",
+    "units.0.temporal.valid_until": "2026-12-31T23:59:59Z",
+    "units.0.temporal.recorded_at": "2026-02-27"
+  }
+}

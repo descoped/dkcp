@@ -1,0 +1,7 @@
+{
+  "_note": "Finding P6. SPEC.md:3943 and upstream's edge-cases/invalid-path-traversal: a path that leaves the manifest's directory rejects the manifest at parse.",
+  "parse_error": true,
+  "errors": [
+    "unit path escapes the manifest's directory"
+  ]
+}

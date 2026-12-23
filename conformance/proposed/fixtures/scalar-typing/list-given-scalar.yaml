@@ -1,0 +1,12 @@
+# Scalar typing (finding P1). `audience` is a list field. The scalar `agent` is not a
+# list, so the field is undeclared. `audience` is required, so the unit is invalid.
+kcp_version: "0.34"
+project: scalar-typing-list
+version: "1.0.0"
+
+units:
+  - id: alpha
+    path: docs/alpha.md
+    intent: "What is the overview?"
+    scope: global
+    audience: agent

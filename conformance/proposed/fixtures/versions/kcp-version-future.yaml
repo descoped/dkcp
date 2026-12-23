@@ -1,0 +1,11 @@
+# Versions (finding S2). `kcp_version` is higher than any known version.
+kcp_version: "99.0"
+project: versions-future
+version: "1.0.0"
+
+units:
+  - id: alpha
+    path: docs/alpha.md
+    intent: "What is the overview?"
+    scope: global
+    audience: [agent]

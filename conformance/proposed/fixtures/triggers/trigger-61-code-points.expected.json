@@ -1,0 +1,13 @@
+{
+  "_note": "Finding P8. 61 code points exceed the limit of SPEC.md:2550. A validator warns (SPEC.md:3670) and the parsed trigger is the first 60 code points (SPEC.md:2553: 'truncate ... rather than rejecting').",
+  "valid": true,
+  "errors": [],
+  "warnings": [
+    "non-empty"
+  ],
+  "unit_count": 1,
+  "relationship_count": 0,
+  "values": {
+    "units.0.triggers.0": "abcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghij"
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "_note": "Finding P1, rules R2 and R1. `hints.token_estimate` is typed integer (SPEC.md:2579). A quoted scalar is a string in YAML 1.2 whatever its content, so the value does not convert. It is undeclared (null), as SPEC.md:150-151 already rules for a non-boolean in a boolean field, and a validator warns. `hints` is advisory (SPEC.md:2559-2560), so the manifest stays valid.",
+  "valid": true,
+  "errors": [],
+  "warnings": [
+    "non-empty"
+  ],
+  "unit_count": 1,
+  "relationship_count": 0,
+  "values": {
+    "units.0.hints.token_estimate": null
+  }
+}

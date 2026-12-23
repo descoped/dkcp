@@ -1,0 +1,8 @@
+{
+  "_note": "Finding P6 lists `a/%2e%2e/b` as refused. As a file path the segment is a directory named `%2e%2e`; as a URL reference a server may decode it to `..`. One string must not name two targets, so a segment that percent-decodes to `.` or `..` is refused. The finding does not state this rule: under RFC 3986 section 6.2.2 the path is equivalent to `a/../b.md`, which resolves inside the directory and is allowed (see allowed-inner-dot-dot), so 'resolves inside' alone does not refuse it.",
+  "parse_error": true,
+  "errors": [
+    "unit path has a percent-encoded dot segment"
+  ],
+  "_open": true
+}

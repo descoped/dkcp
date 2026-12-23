@@ -1,0 +1,18 @@
+{
+  "_note": "Finding P5, rule R1. SPEC.md:3678: duplicate ids warn and 'parsers SHOULD use the first occurrence'. Pinned here as the one recovery: the later duplicate is dropped when the manifest is read, so the manifest has two units, index 0 is the first `alpha` and index 1 is `bravo`. The spec does not say whether the duplicate stays in the unit list; upstream's parsers keep it there (three units) and use the first only in lookups. Finding P5 proposes to make a duplicate a validator error; `valid` then becomes false and the recovery stays.",
+  "valid": true,
+  "errors": [],
+  "warnings": [
+    "non-empty"
+  ],
+  "unit_count": 2,
+  "relationship_count": 0,
+  "values": {
+    "units.0.id": "alpha",
+    "units.0.path": "docs/first.md",
+    "units.0.intent": "The first unit with this id",
+    "units.0.scope": "global",
+    "units.1.id": "bravo"
+  },
+  "_open": true
+}

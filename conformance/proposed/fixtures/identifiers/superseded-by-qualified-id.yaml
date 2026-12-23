@@ -1,0 +1,15 @@
+# Identifiers (finding P5). `temporal.superseded_by` may be a `namespace:id` (SPEC 4.22).
+# The colon is outside the id pattern and must not make the reference malformed.
+kcp_version: "0.34"
+project: identifiers-qualified
+version: "1.0.0"
+
+units:
+  - id: travel-2026
+    path: policies/travel-2026.md
+    intent: "What is the travel policy for 2026?"
+    scope: global
+    audience: [agent]
+    temporal:
+      valid_until: "2026-12-31"
+      superseded_by: "policies:travel-2027"

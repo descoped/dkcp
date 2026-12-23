@@ -1,0 +1,7 @@
+{
+  "_note": "Finding P6. The rule is about where the path resolves, not about the characters `..`: after removing dot segments (RFC 3986 section 5.2.4) the target is `guide.md`, inside the manifest's directory. A check that refuses any path containing `..` fails this pair.",
+  "valid": true,
+  "errors": [],
+  "unit_count": 1,
+  "relationship_count": 0
+}

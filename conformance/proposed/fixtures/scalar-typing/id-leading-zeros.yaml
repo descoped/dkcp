@@ -1,0 +1,12 @@
+# Scalar typing (finding P1). `id` is a string field. Written without quotes, 007
+# must stay "007". The YAML core schema resolves it to the integer 7.
+kcp_version: "0.34"
+project: scalar-typing-id
+version: "1.0.0"
+
+units:
+  - id: 007
+    path: docs/bond.md
+    intent: "Who is the agent on duty?"
+    scope: global
+    audience: [agent]

@@ -1,0 +1,38 @@
+# A datetime as_of is an instant, compared with dates as whole days.
+# Proposed query fixture (Q7). The format is in ../README.md.
+kcp_version: "0.34"
+project: temporal-as-of-datetime
+version: "1.0.0"
+
+units:
+  - id: alpha
+    path: docs/alpha.md
+    intent: "What is the travel policy?"
+    scope: global
+    audience: [agent]
+    temporal:
+      valid_from: "2026-06-01T12:00:00Z"
+
+  - id: bravo
+    path: docs/bravo.md
+    intent: "What is the expense policy?"
+    scope: global
+    audience: [agent]
+    temporal:
+      valid_from: "2026-06-01"
+
+  - id: charlie
+    path: docs/charlie.md
+    intent: "What was the travel policy before?"
+    scope: global
+    audience: [agent]
+    temporal:
+      valid_until: "2026-06-01"
+
+  - id: delta
+    path: docs/delta.md
+    intent: "What was the expense policy before?"
+    scope: global
+    audience: [agent]
+    temporal:
+      valid_until: "2026-06-01T09:59:59Z"

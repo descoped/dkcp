@@ -1,0 +1,13 @@
+{
+  "_note": "Finding P1. A quoted scalar is a string in YAML 1.2 whatever its content. SPEC.md:150-151: a non-boolean value in a boolean field is undeclared and MUST NOT be coerced. This is the boolean twin of integer-quoted: the quoting of a scalar is part of what the parser must keep.",
+  "valid": true,
+  "errors": [],
+  "warnings": [
+    "non-empty"
+  ],
+  "unit_count": 1,
+  "relationship_count": 0,
+  "values": {
+    "units.0.deprecated": null
+  }
+}

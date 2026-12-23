@@ -1,0 +1,10 @@
+{
+  "_note": "Finding P1, rule R2. `version` is typed string (SPEC.md:207), so the parser takes the source text of the plain scalar: \"1.10\". The YAML core schema resolves 1.10 to the float 1.1; the field's type, not YAML, decides.",
+  "valid": true,
+  "errors": [],
+  "unit_count": 1,
+  "relationship_count": 0,
+  "values": {
+    "version": "1.10"
+  }
+}

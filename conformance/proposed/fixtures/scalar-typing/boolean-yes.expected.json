@@ -1,0 +1,13 @@
+{
+  "_note": "Finding P1. SPEC.md:143-151: `yes` is a plain string under the YAML 1.2 core schema, and a non-boolean value in a boolean field is undeclared. Upstream's value-semantics/boolean-coercion pins the value; this pair adds the warning that findings P1 and P2 ask of a validator.",
+  "valid": true,
+  "errors": [],
+  "warnings": [
+    "non-empty"
+  ],
+  "unit_count": 1,
+  "relationship_count": 0,
+  "values": {
+    "units.0.deprecated": null
+  }
+}

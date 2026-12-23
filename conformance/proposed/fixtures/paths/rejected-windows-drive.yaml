@@ -1,0 +1,11 @@
+# Paths (finding P6). `C:\x.md` is an absolute Windows path.
+kcp_version: "0.34"
+project: paths-windows-drive
+version: "1.0.0"
+
+units:
+  - id: alpha
+    path: 'C:\x.md'
+    intent: "What is the overview?"
+    scope: global
+    audience: [agent]

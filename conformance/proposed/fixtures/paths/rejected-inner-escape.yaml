@@ -1,0 +1,12 @@
+# Paths (finding P6). `docs/../../x.md` starts inside and resolves outside the
+# manifest's directory.
+kcp_version: "0.34"
+project: paths-inner-escape
+version: "1.0.0"
+
+units:
+  - id: alpha
+    path: docs/../../x.md
+    intent: "What is the overview?"
+    scope: global
+    audience: [agent]

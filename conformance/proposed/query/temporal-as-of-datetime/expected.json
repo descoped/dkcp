@@ -1,0 +1,37 @@
+{
+  "results": [
+    {
+      "unit_id": "bravo",
+      "score": 0,
+      "match_reason": []
+    },
+    {
+      "unit_id": "charlie",
+      "score": 0,
+      "match_reason": []
+    }
+  ],
+  "excluded": [
+    {
+      "unit_id": "alpha",
+      "code": "outside_validity"
+    },
+    {
+      "unit_id": "delta",
+      "code": "outside_validity"
+    }
+  ],
+  "_finding": [
+    "Q7"
+  ],
+  "_derivation": [
+    "as_of is the instant 2026-06-01T10:00:00Z.",
+    "alpha: valid from the instant 2026-06-01T12:00:00Z, two hours after as_of, left out.",
+    "bravo: valid_from 2026-06-01 is a date, the whole day from 2026-06-01T00:00:00Z; as_of is inside it, kept.",
+    "charlie: valid_until 2026-06-01 is a date and covers the whole day up to 2026-06-02T00:00:00Z; as_of is inside it, kept.",
+    "delta: valid until the instant 2026-06-01T09:59:59Z, one second before as_of, left out.",
+    "No terms: every unit that passes the predicates matches with score 0, in declaration order."
+  ],
+  "_open": true,
+  "_note": "SPEC.md:4084 types as_of as an 'ISO 8601 date'; clause C18 (SPEC.md:4773-4780) speaks of an 'ISO-8601 date/datetime'. Finding Q7 defines a date and a datetime for the bounds and says the as_of day and the window must intersect; it does not say what an as_of with a time is. Read here as an instant."
+}
