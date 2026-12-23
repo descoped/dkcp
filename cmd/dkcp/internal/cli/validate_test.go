@@ -213,6 +213,22 @@ func TestValidateMaxDiagnostics(t *testing.T) {
 		t.Errorf("the last diagnostic is %s", last.Code)
 	}
 
+	// The reader of the file is under the same limit as the rules: 40
+	// fields of the wrong type are 4 diagnostics and a notice, and the rules
+	// then add theirs under their own limit.
+	writeFile(t, path, strings.ReplaceAll(b.String(), "kind: nope", "deprecated: perhaps"))
+	code, out, _ = run(t, "validate", "--json", "--max-diagnostics", "5", path)
+	doc = decodeValidate(t, out)
+	wrongType := 0
+	for _, d := range doc.Diagnostics {
+		if d.Code == string(diag.WrongType) {
+			wrongType++
+		}
+	}
+	if code != ExitOK || wrongType != 4 || len(doc.Diagnostics) > 10 {
+		t.Errorf("exit %d, %d wrong_type diagnostics of %d, want 4 of at most 10", code, wrongType, len(doc.Diagnostics))
+	}
+
 	// The verdict does not depend on the limit: an error is always listed.
 	writeFile(t, path, b.String()+"  - id: last\n    intent: no path\n    scope: global\n    audience: [agent]\n")
 	code, out, _ = run(t, "validate", "--max-diagnostics", "2", path)

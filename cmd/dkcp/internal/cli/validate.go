@@ -50,7 +50,7 @@ func newValidateCommand(now func() time.Time) *Command {
 		Run: func(app *App, fs *flag.FlagSet, args []string) int {
 			strict := fs.Bool("strict", false, "fail on a warning too, and raise to an error the warnings for input that breaks a MUST of the specification (a duplicate unit id, an id or alias outside its pattern, a trigger list over its limits)")
 			asJSON := fs.Bool("json", false, "print one JSON document")
-			maxDiags := fs.Int("max-diagnostics", validate.DefaultMaxDiagnostics, "the most diagnostics the rules report, at least 2; the verdict does not depend on it. The reader of the file has its own limit of 1000")
+			maxDiags := fs.Int("max-diagnostics", validate.DefaultMaxDiagnostics, "the most diagnostics each of the two stages reports, the reader of the file and then the rules; at least 2. The verdict does not depend on it")
 			nowFlag := fs.String("now", "", "the `time` validity windows are judged against, in RFC 3339 (2026-12-01T08:00:00Z); default: the current time")
 			withHelp(fs, validateHelp+exitCodesHelp(
 				"the manifest is valid",
@@ -180,7 +180,8 @@ func (c checked) invalid() bool { return c.m == nil || diag.HasErrors(c.diags) }
 // diag.Sort, the order validate itself returns. A notice that diagnostics
 // were left out stays last, where it reads as what it is.
 func checkManifest(data []byte, opts validate.Options) checked {
-	m, ds := manifest.Parse(data, document.Limits{})
+	// One limit for both stages: the reader of the file and the rules.
+	m, ds := manifest.ParseWith(data, manifest.Options{MaxDiagnostics: opts.MaxDiagnostics})
 	c := checked{data: data, m: m}
 	if m != nil && !diag.HasErrors(ds) {
 		ds = append(ds[:len(ds):len(ds)], validate.Validate(m, opts)...)
