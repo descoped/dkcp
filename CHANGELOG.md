@@ -96,3 +96,16 @@ All notable changes to this project are recorded here. The format follows
 - `dkcp stats`: reads the usage log (`--days`, `--since`, `--project`, `--json`). Its numbers equal those of the
   reference `kcp stats` on the same file.
 - A proposed schema for the usage database (`docs/proposals/usage-schema/`).
+- The usage log: a SQLite recorder (`cmd/dkcp/internal/usage`) that writes the database the reference programs
+  write (`~/.kcp/usage.db` or `KCP_USAGE_DB`). It is not yet wired to `dkcp mcp`: no command records events today.
+  A new file is readable by its owner only; queries can be stored as a keyed hash. Several servers can open one
+  database at the same moment; an opening that cannot get the lock in time fails with `usage_database_busy`.
+- `dkcp stats`: reads a usage database (`--db`, `--days`, `--since`, `--project`, `--json`), today one written by
+  the reference programs. Its numbers equal those of the reference `kcp stats` on the same file. A period that
+  does not fit (more than 106751 days, or a start before the year 1) is refused with `stats_period_invalid`. A
+  list is at most 1000 entries and a text value 4096 characters; what was cut is named (`truncated` in the JSON, a
+  last line in the text). A locked file is waited for and then reported as `usage_database_busy`. Bytes that are
+  not valid UTF-8, control characters and the characters that reorder text are escaped in the text and in the
+  JSON.
+- A proposed schema for the usage database (`docs/proposals/usage-schema/`), and proposed vectors for the usage
+  log (73 cases in four files).
