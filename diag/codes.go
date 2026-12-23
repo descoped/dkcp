@@ -31,6 +31,13 @@ const (
 	TooManyNodes Code = "too_many_nodes"
 	// TooDeep: the document nests deeper than the depth limit.
 	TooDeep Code = "too_deep"
+	// ExpandedTooLarge: the document holds more scalar text than the limit
+	// once its aliases are expanded.
+	ExpandedTooLarge Code = "expanded_too_large"
+	// UnsupportedLineBreak: the file contains NEL (U+0085), LS (U+2028) or
+	// PS (U+2029). YAML 1.1 reads them as line breaks and YAML 1.2 does not,
+	// so loaders of the two versions would read different documents.
+	UnsupportedLineBreak Code = "unsupported_line_break"
 )
 
 // Codes of the manifest package: findings made while the typed model is

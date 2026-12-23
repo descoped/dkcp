@@ -3,9 +3,10 @@
 //
 // Reading is strict and bounded. A file is refused, each time with its own
 // diagnostic code, when it is too large, is not UTF-8, starts with a byte
-// order mark, is not exactly one YAML document, carries a tag outside the
-// YAML 1.2 core schema, repeats a mapping key, uses a merge key, or grows
-// past the node or depth limit once its aliases are expanded.
+// order mark, contains a line break character that YAML 1.2 does not have,
+// is not exactly one YAML document, carries a tag outside the YAML 1.2 core
+// schema, repeats a mapping key, uses a merge key, or grows past the node,
+// text or depth limit once its aliases are expanded.
 //
 // Scalars are kept as their source text. The package never decides that a
 // value is a number, a date or a boolean; the reader of a field does, from
@@ -38,6 +39,15 @@ type Limits struct {
 	// MaxDepth is the deepest nesting of mappings and sequences after every
 	// alias is expanded. Default 64.
 	MaxDepth int
+	// MaxExpandedBytes is the largest total length of all scalar text, in
+	// bytes, after every alias is expanded. Default four times MaxBytes.
+	//
+	// MaxNodes alone does not bound the work of a reader: one long scalar
+	// behind an anchor counts as one node at every alias that refers to it,
+	// and each reference is read again by whoever walks the tree. A file
+	// without aliases can never exceed MaxBytes here, so the default only
+	// ever refuses a file that repeats text through aliases.
+	MaxExpandedBytes int
 }
 
 // The default limits.
@@ -45,11 +55,17 @@ const (
 	DefaultMaxBytes = 1 << 20
 	DefaultMaxNodes = 1_000_000
 	DefaultMaxDepth = 64
+	// DefaultMaxExpandedBytes is the default of Limits.MaxExpandedBytes when
+	// MaxBytes has its default too.
+	DefaultMaxExpandedBytes = 4 * DefaultMaxBytes
 )
 
 // DefaultLimits returns the limits Parse applies when given the zero Limits.
 func DefaultLimits() Limits {
-	return Limits{MaxBytes: DefaultMaxBytes, MaxNodes: DefaultMaxNodes, MaxDepth: DefaultMaxDepth}
+	return Limits{
+		MaxBytes: DefaultMaxBytes, MaxNodes: DefaultMaxNodes, MaxDepth: DefaultMaxDepth,
+		MaxExpandedBytes: DefaultMaxExpandedBytes,
+	}
 }
 
 func (l Limits) withDefaults() Limits {
@@ -61,6 +77,9 @@ func (l Limits) withDefaults() Limits {
 	}
 	if l.MaxDepth <= 0 {
 		l.MaxDepth = DefaultMaxDepth
+	}
+	if l.MaxExpandedBytes <= 0 {
+		l.MaxExpandedBytes = 4 * l.MaxBytes
 	}
 	return l
 }
@@ -97,6 +116,13 @@ func Parse(data []byte, lim Limits) (*Document, []diag.Diagnostic) {
 	if !utf8.Valid(data) {
 		line, col := invalidUTF8Position(data)
 		return nil, refuse(diag.NotUTF8, line, col, "the file is not valid UTF-8")
+	}
+	// YAML 1.1 treats NEL, LS and PS as line breaks; YAML 1.2 does not, and
+	// the library follows 1.1. A file that contains one would be read as
+	// different mappings by loaders of the two versions, so it is refused.
+	if line, col, name := unsupportedLineBreak(data); name != "" {
+		return nil, refuse(diag.UnsupportedLineBreak, line, col,
+			"the file contains the character %s, which YAML 1.1 reads as a line break and YAML 1.2 does not", name)
 	}
 
 	docs, ds := load(data, lim)
@@ -152,6 +178,33 @@ func hasBOM(data []byte) bool {
 		}
 	}
 	return false
+}
+
+// unsupportedLineBreak finds the first NEL (U+0085), LS (U+2028) or PS
+// (U+2029) in valid UTF-8 and returns its position and name.
+func unsupportedLineBreak(data []byte) (line, col int, name string) {
+	// All three start with 0xC2 or 0xE2; most files have neither byte.
+	if bytes.IndexByte(data, 0xC2) < 0 && bytes.IndexByte(data, 0xE2) < 0 {
+		return 0, 0, ""
+	}
+	line, col = 1, 1
+	for len(data) > 0 {
+		r, size := utf8.DecodeRune(data)
+		switch r {
+		case '\u0085':
+			return line, col, "U+0085 (next line)"
+		case '\u2028':
+			return line, col, "U+2028 (line separator)"
+		case '\u2029':
+			return line, col, "U+2029 (paragraph separator)"
+		case '\n':
+			line++
+			col = 0
+		}
+		col++
+		data = data[size:]
+	}
+	return 0, 0, ""
 }
 
 func invalidUTF8Position(data []byte) (line, col int) {
@@ -232,6 +285,8 @@ type converted struct {
 	node  *Node
 	size  int
 	depth int
+	// bytes is the total length of the scalar text in the expanded tree.
+	bytes int
 	// open is true while the node's own subtree is being converted. Meeting
 	// an open node again means an alias points at one of its ancestors.
 	open bool
@@ -253,7 +308,7 @@ func (c *converter) convert(n *yaml.Node) (*converted, *diag.Diagnostic) {
 		}
 		target, ok := c.done[n.Alias]
 		if !ok || target.open {
-			return nil, fail(diag.AliasCycle, n, "the alias *%s refers to a node that contains it", n.Value)
+			return nil, fail(diag.AliasCycle, n, "the alias *%s refers to a node that contains it", diag.Clip(n.Value, diag.MaxValueLength))
 		}
 		return target, nil
 	}
@@ -280,6 +335,10 @@ func (c *converter) convert(n *yaml.Node) (*converted, *diag.Diagnostic) {
 		out.Text = n.Value
 		out.Style = scalarStyle(n.Style)
 		res.depth = 0
+		res.bytes = len(n.Value)
+		if res.bytes > c.lim.MaxExpandedBytes {
+			return nil, c.tooMuchText(n)
+		}
 	case yaml.SequenceNode:
 		out.Kind = SequenceKind
 		out.Items = make([]*Node, 0, len(n.Content))
@@ -319,7 +378,7 @@ func (c *converter) convert(n *yaml.Node) (*converted, *diag.Diagnostic) {
 				return nil, fail(diag.MergeKey, k, `the merge key "<<" is not part of YAML 1.2 and is not supported`)
 			}
 			if _, dup := seen[key.node.Text]; dup {
-				return nil, fail(diag.DuplicateKey, k, "the key %q appears twice in one mapping", key.node.Text)
+				return nil, fail(diag.DuplicateKey, k, "the key %q appears twice in one mapping", diag.Clip(key.node.Text, diag.MaxValueLength))
 			}
 			seen[key.node.Text] = struct{}{}
 			val, d := c.convert(v)
@@ -347,6 +406,11 @@ func (c *converter) add(parent, child *converted, at *yaml.Node) *diag.Diagnosti
 	if parent.size > c.lim.MaxNodes {
 		return fail(diag.TooManyNodes, at, "the document has more than %d nodes once its aliases are expanded", c.lim.MaxNodes)
 	}
+	// Each side is at most the limit, so the sum cannot overflow.
+	parent.bytes += child.bytes
+	if parent.bytes > c.lim.MaxExpandedBytes {
+		return c.tooMuchText(at)
+	}
 	if d := child.depth + 1; d > parent.depth {
 		parent.depth = d
 	}
@@ -354,6 +418,11 @@ func (c *converter) add(parent, child *converted, at *yaml.Node) *diag.Diagnosti
 		return fail(diag.TooDeep, at, "the document nests deeper than %d levels once its aliases are expanded", c.lim.MaxDepth)
 	}
 	return nil
+}
+
+func (c *converter) tooMuchText(at *yaml.Node) *diag.Diagnostic {
+	return fail(diag.ExpandedTooLarge, at,
+		"the document holds more than %d bytes of text once its aliases are expanded", c.lim.MaxExpandedBytes)
 }
 
 func fail(code diag.Code, n *yaml.Node, format string, args ...any) *diag.Diagnostic {
@@ -399,7 +468,7 @@ func explicitTag(n *yaml.Node) (string, *diag.Diagnostic) {
 		ok = tag == TagSequence
 	}
 	if !ok {
-		return "", fail(diag.UnsupportedTag, n, "the tag %q is not allowed; only the YAML 1.2 core tags are", n.Tag)
+		return "", fail(diag.UnsupportedTag, n, "the tag %q is not allowed; only the YAML 1.2 core tags are", diag.Clip(n.Tag, diag.MaxValueLength))
 	}
 	return tag, nil
 }

@@ -1,0 +1,120 @@
+package diag_test
+
+import (
+	"fmt"
+	"testing"
+
+	"github.com/descoped/dkcp/diag"
+)
+
+func warning(i int) diag.Diagnostic {
+	return diag.Diagnostic{Code: "w", Severity: diag.SeverityWarning, Message: fmt.Sprint(i), Line: i}
+}
+
+func problem(i int) diag.Diagnostic {
+	return diag.Diagnostic{Code: "e", Severity: diag.SeverityError, Message: fmt.Sprint(i), Line: i}
+}
+
+// TestCollectorLimitHolds: the limit is the number of entries returned, the
+// notice included, for every limit and every number of diagnostics.
+func TestCollectorLimitHolds(t *testing.T) {
+	for limit := 0; limit <= 6; limit++ {
+		effective := max(limit, diag.MinLimit)
+		for n := 0; n <= 12; n++ {
+			for errorAt := -1; errorAt < n; errorAt++ {
+				c := diag.NewCollector(limit)
+				for i := 0; i < n; i++ {
+					if i == errorAt {
+						c.Add(problem(i))
+					} else {
+						c.Add(warning(i))
+					}
+				}
+				got := c.Diagnostics()
+				name := fmt.Sprintf("limit %d, %d added, error at %d", limit, n, errorAt)
+				if len(got) > effective {
+					t.Fatalf("%s: %d entries returned", name, len(got))
+				}
+				if n <= effective {
+					if len(got) != n || diag.Has(got, diag.DiagnosticsTruncated) {
+						t.Fatalf("%s: everything fits, got %v", name, got)
+					}
+					continue
+				}
+				last := got[len(got)-1]
+				want := fmt.Sprintf("%d more diagnostics are not listed", n-(effective-1))
+				if len(got) != effective || last.Code != diag.DiagnosticsTruncated || last.Severity != diag.SeverityInfo || last.Message != want {
+					t.Fatalf("%s: got %d entries, last %v; want the notice %q", name, len(got), last, want)
+				}
+				if (errorAt >= 0) != diag.HasErrors(got) {
+					t.Fatalf("%s: the verdict changed: %v", name, got)
+				}
+			}
+		}
+	}
+}
+
+func TestCollectorKeepsTheFirstDiagnostics(t *testing.T) {
+	c := diag.NewCollector(4)
+	for i := 1; i <= 9; i++ {
+		c.Add(warning(i))
+	}
+	got := c.Diagnostics()
+	for i := 0; i < 3; i++ {
+		if got[i].Line != i+1 {
+			t.Fatalf("kept %v, want the first three", got)
+		}
+	}
+}
+
+func TestCollectorFullAndAccepts(t *testing.T) {
+	c := diag.NewCollector(3)
+	if c.Full() || !c.Accepts(diag.SeverityWarning) {
+		t.Fatal("an empty collector is not full")
+	}
+	c.Add(warning(1))
+	c.Add(warning(2))
+	c.Add(warning(3))
+	if !c.Full() || c.Accepts(diag.SeverityWarning) {
+		t.Fatal("a collector at its limit is full for warnings")
+	}
+	if !c.Accepts(diag.SeverityError) {
+		t.Fatal("the first error is always accepted")
+	}
+	c.Add(problem(4))
+	if c.Accepts(diag.SeverityError) {
+		t.Fatal("a second error is not accepted once full")
+	}
+	got := c.Diagnostics()
+	if len(got) != 3 || got[0].Line != 1 || got[1].Line != 4 || got[2].Message != "2 more diagnostics are not listed" {
+		t.Fatalf("got %v", got)
+	}
+}
+
+func TestCollectorOmit(t *testing.T) {
+	c := diag.NewCollector(3)
+	c.Add(warning(1))
+	c.Add(warning(2))
+	c.Add(warning(3))
+	c.Omit(10)
+	c.Omit(0)
+	got := c.Diagnostics()
+	if len(got) != 3 || got[2].Message != "11 more diagnostics are not listed" {
+		t.Fatalf("got %v", got)
+	}
+}
+
+func TestCollectorSort(t *testing.T) {
+	c := diag.NewCollector(10)
+	c.Add(warning(3))
+	c.Add(problem(2))
+	c.Add(warning(1))
+	c.Sort()
+	got := c.Diagnostics()
+	if got[0].Line != 1 || got[1].Line != 2 || got[2].Line != 3 {
+		t.Fatalf("got %v", got)
+	}
+	if empty := diag.NewCollector(10).Diagnostics(); empty != nil {
+		t.Fatalf("an empty collector returns nil, got %v", empty)
+	}
+}
