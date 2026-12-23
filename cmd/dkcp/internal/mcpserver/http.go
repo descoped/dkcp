@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
@@ -33,6 +34,12 @@ const (
 	// maxRequestBodyBytes bounds one HTTP request body. The largest valid
 	// tool call is a few kilobytes.
 	maxRequestBodyBytes = 1 << 20
+	// maxHTTPConnections is the number of connections open at a time. The next
+	// one waits in the system's queue until one closes.
+	maxHTTPConnections = 256
+	// writeGrace is how long the answer of a call may take to write, after
+	// the longest a call can run.
+	writeGrace = 40 * time.Second
 	// maxHeaderBytes bounds the headers of one HTTP request.
 	maxHeaderBytes = 64 << 10
 	// defaultShutdownTimeout is how long requests in flight get to finish
@@ -152,7 +159,7 @@ func (s *Server) httpServer(ln net.Listener, cfg HTTPConfig, guard *httpGuard) (
 		timeout = defaultShutdownTimeout
 	}
 	return &HTTPServer{
-		ln:       ln,
+		ln:       limitConnections(ln, maxHTTPConnections),
 		log:      s.log,
 		loopback: loopback,
 		timeout:  timeout,
@@ -160,7 +167,7 @@ func (s *Server) httpServer(ln net.Listener, cfg HTTPConfig, guard *httpGuard) (
 			Handler:           mux,
 			ReadHeaderTimeout: 10 * time.Second,
 			ReadTimeout:       30 * time.Second,
-			WriteTimeout:      60 * time.Second,
+			WriteTimeout:      s.calls.timeout + writeGrace,
 			IdleTimeout:       2 * time.Minute,
 			MaxHeaderBytes:    maxHeaderBytes,
 			ErrorLog:          slog.NewLogLogger(s.log.Handler(), slog.LevelWarn),
@@ -340,7 +347,109 @@ func (g *httpGuard) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		g.refuse(w, r, http.StatusUnauthorized, CodeUnauthorized, "a valid bearer token is required")
 		return
 	}
-	g.next.ServeHTTP(w, r)
+	if r.Method == http.MethodPost && !g.screenBody(w, r) {
+		return
+	}
+	// The requests of this HTTP request run under one connection: it ends
+	// when the client closes the connection or the server stops, it bounds
+	// how many requests of a batch run at a time, and it holds the bytes left
+	// for the answer.
+	g.next.ServeHTTP(&codedWriter{ResponseWriter: w, guard: g}, r.WithContext(withConnection(r.Context(), true)))
+}
+
+// codedWriter turns a refusal the SDK writes as plain text into the JSON
+// body of the guard's own refusals, so that every refusal has a stable code.
+type codedWriter struct {
+	http.ResponseWriter
+	guard *httpGuard
+	// code is set once a plain text refusal has started, and written once its
+	// body is out.
+	code    string
+	status  int
+	written bool
+}
+
+// Unwrap lets http.ResponseController reach the writer below.
+func (w *codedWriter) Unwrap() http.ResponseWriter { return w.ResponseWriter }
+
+// WriteHeader implements http.ResponseWriter.
+func (w *codedWriter) WriteHeader(status int) {
+	if status >= 400 && strings.HasPrefix(w.Header().Get("Content-Type"), "text/plain") {
+		w.status = status
+		switch status {
+		case http.StatusMethodNotAllowed:
+			w.code = CodeMethodNotAllowed
+		case http.StatusUnsupportedMediaType:
+			w.code = CodeContentTypeUnsupported
+		case http.StatusForbidden:
+			w.code = CodeHostNotAllowed
+		case http.StatusBadRequest:
+			w.code = CodeBadRequest
+		default:
+			w.code = CodeInternalError
+		}
+		return
+	}
+	w.ResponseWriter.WriteHeader(status)
+}
+
+// Write implements http.ResponseWriter.
+func (w *codedWriter) Write(p []byte) (int, error) {
+	if w.code == "" {
+		return w.ResponseWriter.Write(p)
+	}
+	if !w.written {
+		w.written = true
+		w.guard.write(w.ResponseWriter, w.status, refusalBody(w.code, clean(string(p), 200)))
+	}
+	return len(p), nil
+}
+
+// limitedListener is a listener with a largest number of open connections.
+type limitedListener struct {
+	net.Listener
+	places chan struct{}
+	done   chan struct{}
+	once   sync.Once
+}
+
+func limitConnections(ln net.Listener, n int) net.Listener {
+	return &limitedListener{Listener: ln, places: make(chan struct{}, n), done: make(chan struct{})}
+}
+
+// Accept implements net.Listener.
+func (l *limitedListener) Accept() (net.Conn, error) {
+	select {
+	case l.places <- struct{}{}:
+	case <-l.done:
+		return nil, net.ErrClosed
+	}
+	c, err := l.Listener.Accept()
+	if err != nil {
+		<-l.places
+		return nil, err
+	}
+	return &limitedConn{Conn: c, free: func() { <-l.places }}, nil
+}
+
+// Close implements net.Listener.
+func (l *limitedListener) Close() error {
+	l.once.Do(func() { close(l.done) })
+	return l.Listener.Close()
+}
+
+// limitedConn frees its place when it is closed.
+type limitedConn struct {
+	net.Conn
+	once sync.Once
+	free func()
+}
+
+// Close implements net.Conn.
+func (c *limitedConn) Close() error {
+	err := c.Conn.Close()
+	c.once.Do(c.free)
+	return err
 }
 
 // hostAllowed applies the Host rule. On a connection that arrived on a
@@ -395,12 +504,22 @@ func (g *httpGuard) authorized(r *http.Request) bool {
 // the stable code; it never repeats a header the client sent.
 func (g *httpGuard) refuse(w http.ResponseWriter, r *http.Request, status int, code, message string) {
 	g.log.Warn("HTTP request refused", "code", code, "remote", r.RemoteAddr, "method", r.Method)
+	g.write(w, status, refusalBody(code, message))
+}
+
+// refusalBody is the body of a refusal that is not about a JSON-RPC message.
+func refusalBody(code, message string) []byte {
 	body, err := json.Marshal(struct {
 		Error ErrorInfo `json:"error"`
 	}{ErrorInfo{Code: code, Message: message}})
 	if err != nil {
 		body = []byte(`{"error":{"code":"` + CodeInternalError + `"}}`)
 	}
+	return body
+}
+
+// write sends the JSON body of a refusal.
+func (g *httpGuard) write(w http.ResponseWriter, status int, body []byte) {
 	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("Cache-Control", "no-store")
 	w.WriteHeader(status)

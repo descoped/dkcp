@@ -1,6 +1,7 @@
 package mcpserver
 
 import (
+	"bufio"
 	"context"
 	"fmt"
 	"io"
@@ -392,8 +393,9 @@ func (s *Server) RunStdio(ctx context.Context) error {
 }
 
 // RunIO serves one client over a reader and a writer with the framing of
-// the stdio transport: one JSON-RPC message per line. A message longer
-// than the largest HTTP request body the server accepts ends the session.
+// the stdio transport: one JSON-RPC message per line. A line that breaks a
+// rule of screen is answered with an error and is not run; one that is not a
+// message at all, or longer than maxMessageBytes, ends the session too.
 // RunIO closes r and w when they can be closed.
 func (s *Server) RunIO(ctx context.Context, r io.Reader, w io.Writer) error {
 	rc, ok := r.(io.ReadCloser)
@@ -404,7 +406,11 @@ func (s *Server) RunIO(ctx context.Context, r io.Reader, w io.Writer) error {
 	if !ok {
 		wc = nopWriteCloser{w}
 	}
-	return s.Run(ctx, &mcp.IOTransport{Reader: rc, Writer: wc, MaxLineLength: maxRequestBodyBytes})
+	out := &lockedWriter{WriteCloser: wc}
+	in := &screenedReader{src: bufio.NewReader(rc), answers: out, close: rc.Close}
+	// The reader has the limit on a line. The SDK's own is a little higher,
+	// for the line break and for what its decoder has read ahead.
+	return s.Run(ctx, &mcp.IOTransport{Reader: in, Writer: out, MaxLineLength: 2 * maxMessageBytes})
 }
 
 // nopWriteCloser is a writer whose Close does nothing.
