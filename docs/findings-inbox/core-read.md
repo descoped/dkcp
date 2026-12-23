@@ -124,13 +124,13 @@ Each entry says what the evidence is, what the code does and why, and how it rel
 
 - `level1/invalid-missing-scope.yaml` does not omit `scope`; it sets `scope: ""`, and its comment says parsers
   default an absent scope to `global`. So the fixture pair agrees with `SPEC.md:3737` (default) against
-  `SPEC.md:3699` (reject). Code: absent scope gives `unit_scope_defaulted` (info); empty, unknown or non-text
+  `SPEC.md:3701` (reject). Code: absent scope gives `unit_scope_defaulted` (info); empty, unknown or non-text
   scope gives `unit_scope_invalid` (error). `level1/invalid-bad-scope-value.yaml` confirms the unknown case.
 - `edge-cases/valid-empty-units.yaml` is named valid and expects `valid: false`. Code: `units_empty`, error.
   Its `_note` says runners should accept either behaviour, but it does not contain the string `cross-impl`,
   so upstream's own waiver does not apply to it and a parser that only warns fails the fixture.
 - **Adds: `audience`.** `SPEC.md:3737` also defaults an absent `audience` to an empty list, while
-  `SPEC.md:3699` rejects a unit without it. No fixture omits `audience`. The code follows §7: absent is an
+  `SPEC.md:3701` rejects a unit without it. No fixture omits `audience`. The code follows §7: absent is an
   error (`unit_audience_missing`), an empty list is a warning (`unit_audience_empty`).
 - **Adds: a manifest that only composes.** With `composition.includes`, is `units` still required and
   non-empty? `SPEC.md:228` says required; the example at `SPEC.md:1206-1232` always has local units. The code
@@ -248,7 +248,7 @@ Each entry says what the evidence is, what the code does and why, and how it rel
 
 ### N1. §7 is not the list of errors (adds to S4 and P4)
 
-`SPEC.md:3694-3704` gives eight conditions that "MUST cause the parser to reject the manifest". Other sections
+`SPEC.md:3695-3704` gives eight conditions that "MUST cause the parser to reject the manifest". Other sections
 declare at least twenty more as "a validator MUST error" or "a manifest error": playbook structure
 (`SPEC.md:2078-2083`), a malformed playbook `deny` (`:2143`), eligibility (`:2193-2207`), the charter
 (`:2282-2288`), an `http://` entry in `serving` (`:1322`), a `superseded_by` cycle among `manifests[]` (`:839`)
@@ -360,7 +360,7 @@ error is applied to every playbook, eligible or not, as the sentence is written.
 - **Dates.** One rule for every field that holds a time, `temporal.ParseBound`: a date `YYYY-MM-DD`, or an
   RFC 3339 datetime with an offset (`Z` or `+02:00`). A datetime without an offset is **not** read as UTC; it is
   refused with `invalid_date`, because the instant it names depends on where the reader is. A date-only
-  `valid_until` covers the whole UTC day (`SPEC.md:813` says inclusive). A `valid_from` or `valid_until` that
+  `valid_until` covers the whole UTC day (`SPEC.md:3559-3561` says inclusive). A `valid_from` or `valid_until` that
   cannot be read is reported and the window counts as never active; the rules that compare the two ends do not
   guess. No upstream fixture and no corpus manifest holds a value this rule refuses: every value is a date or a
   datetime ending in `Z`. `Validate` takes the time as `Options.Now`; when it is zero and a unit has a
@@ -405,7 +405,7 @@ error is applied to every playbook, eligible or not, as the sentence is written.
 
 ### N12. A root `superseded_by` is inherited by the unit it names (new; relates to V10)
 
-- **Evidence.** `SPEC.md` §3.5 lets the root `temporal` block give defaults that units inherit, and the merge
+- **Evidence.** `SPEC.md:3567` (§4.22) lets the root `temporal` block give defaults that units inherit, and the merge
   is field by field. With root `temporal: {superseded_by: a}`, unit `a` inherits `superseded_by: a` and
   supersedes itself: `temporal_superseded_cycle` (`validate.TestRootSupersededByIsInheritedByItsOwnTarget`).
 - **Resolution.** Kept as the merge rule gives it; the diagnostic is correct for the manifest as merged.

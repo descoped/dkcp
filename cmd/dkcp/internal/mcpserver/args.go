@@ -8,8 +8,9 @@ import (
 	"io"
 	"sort"
 	"strconv"
-	"time"
 	"unicode/utf8"
+
+	"github.com/descoped/dkcp/temporal"
 )
 
 // arguments decodes the arguments of a tool call. The server does this
@@ -242,17 +243,14 @@ func (a *arguments) warnings() []Warning {
 	return out
 }
 
-// parseAsOf reads an as_of value: a date is the whole UTC day, a datetime
-// one instant (finding Q7). A datetime without a zone is read as UTC.
+// parseAsOf reads an as_of value by the one rule of the core
+// (temporal.ParseBound): a date is the whole UTC day, a datetime with an
+// offset is one instant (finding Q7). Anything else is refused, a datetime
+// without an offset included: its instant depends on where it is read.
 func parseAsOf(s string) (window, bool) {
-	if t, err := time.Parse(time.DateOnly, s); err == nil {
-		return dayWindow(t), true
+	b, err := temporal.ParseBound(s)
+	if err != nil || !b.Valid() {
+		return window{}, false
 	}
-	for _, layout := range []string{time.RFC3339Nano, "2006-01-02T15:04:05.999999999"} {
-		if t, err := time.Parse(layout, s); err == nil {
-			t = t.UTC()
-			return window{start: t, end: t}, true
-		}
-	}
-	return window{}, false
+	return window{start: b.First(), end: b.Last()}, true
 }
