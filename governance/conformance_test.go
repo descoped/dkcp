@@ -631,7 +631,7 @@ func TestConformanceSpend(t *testing.T) {
 				}
 			}
 			got := AdjudicatePurchase(spend, Purchase(v.Purchase))
-			if got.Held != v.Expect.Held || !slices.Equal(codeSet(got.Codes), codeSet(v.Expect.Codes)) {
+			if got.Held() != v.Expect.Held || !slices.Equal(codeSet(got.Codes), codeSet(v.Expect.Codes)) {
 				t.Errorf("got %+v, want %+v", got, v.Expect)
 			}
 		})

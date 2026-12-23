@@ -213,11 +213,11 @@ func TestSpendNumbers(t *testing.T) {
 		"inf cap":      AdjudicatePurchase(s(math.Inf(1)), p(1)),
 		"negative cap": AdjudicatePurchase(s(-1), p(0)),
 	} {
-		if !d.Held || !slices.Equal(d.Codes, []Code{CodeSpendAmountInvalid}) {
+		if !d.Held() || !slices.Equal(d.Codes, []Code{CodeSpendAmountInvalid}) {
 			t.Errorf("%s: %+v", name, d)
 		}
 	}
-	if d := AdjudicatePurchase(s(0), p(0)); d.Held {
+	if d := AdjudicatePurchase(s(0), p(0)); d.Held() || !d.Within {
 		t.Errorf("zero within a zero cap: %+v", d)
 	}
 }

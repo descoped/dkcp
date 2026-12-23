@@ -166,11 +166,14 @@ func GrantScopeAllowed(trigger Trigger, scope GrantScope) bool {
 
 // GrantNeedsExpiry reports whether a grant must carry an expiry: always for
 // time_bound, and for standing when it raises a source that is listed in a
-// mandatory_sources (SPEC.md:1594-1597).
+// mandatory_sources (SPEC.md:1594-1597). A single_use grant needs none. A
+// scope outside the vocabulary, the zero value included, needs one: such a
+// grant is not valid ([GrantScopeAllowed]), and a check that asks only this
+// question must not read it as a grant that may stand without an end.
 func GrantNeedsExpiry(scope GrantScope, bindingSourceRefs, mandatory []string) bool {
 	switch scope {
-	case GrantTimeBound:
-		return true
+	case GrantSingleUse:
+		return false
 	case GrantStanding:
 		for _, ref := range bindingSourceRefs {
 			for _, m := range mandatory {
@@ -179,8 +182,9 @@ func GrantNeedsExpiry(scope GrantScope, bindingSourceRefs, mandatory []string) b
 				}
 			}
 		}
+		return false
 	}
-	return false
+	return true
 }
 
 // OptNumber is a number field that may be absent. The zero value is absent.
