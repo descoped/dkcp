@@ -382,13 +382,18 @@ func (s *Server) handleListManifests(_ context.Context, req *mcp.CallToolRequest
 	for i := range s.manifests {
 		m := &s.manifests[i]
 		sm := ServedManifest{
-			ID:      m.ID,
-			Project: m.Project,
-			Trust:   TrustInfo{Tier: m.Trust.Tier, Reasons: nonNil(m.Trust.Reasons)},
-			Served:  true,
+			ID:     m.ID,
+			Trust:  TrustInfo{Tier: tierWord(m.Trust.Tier), Reasons: nonNil(m.Trust.Reasons)},
+			Served: true,
 		}
 		if r := s.gate.policy.manifestRefusal(m); r != nil {
+			// A refused manifest is named by what the primary manifest and
+			// the verifier say about it: its id in the manifests block, its
+			// tier and the reasons. Nothing read from the refused manifest
+			// itself is shown, its project name included.
 			sm.Served, sm.Refusal = false, r.Code
+		} else {
+			sm.Project = m.Project
 		}
 		out.Served = append(out.Served, sm)
 	}

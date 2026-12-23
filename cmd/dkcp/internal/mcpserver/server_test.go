@@ -715,8 +715,14 @@ func TestListManifests(t *testing.T) {
 	}
 	f.manifests = append(f.manifests,
 		Manifest{ID: "platform", Project: "Platform", Trust: Trust{Tier: TierKnown, Reasons: []string{"key_not_allowlisted"}}},
-		Manifest{ID: "legacy", Project: "Legacy", Trust: Trust{Tier: TierFailed, Reasons: []string{"signature_invalid"}}},
+		// The refused manifest: nothing it says about itself may be shown.
+		Manifest{ID: "legacy", Project: "REFUSED-PROJECT", Version: "REFUSED-VERSION", KCPVersion: "REFUSED-KCP",
+			Trust:         Trust{Tier: TierFailed, Reasons: []string{"signature_invalid"}},
+			Attestation:   &Attestation{Required: true, AttestationURL: "https://refused.example/REFUSED-URL"},
+			Federation:    []FederationEntry{{ID: "REFUSED-FEDERATION", URL: "https://refused.example/"}},
+			Relationships: []Relationship{{From: "REFUSED-FROM", To: "REFUSED-TO", Type: "REFUSED-TYPE"}}},
 	)
+	f.add("legacy", Unit{ID: "refused-unit", Path: "REFUSED-PATH", Intent: "REFUSED-INTENT", Audience: []string{"agent"}}, "REFUSED-CONTENT")
 	cs := connect(t, f, testConfig())
 
 	var out ManifestsOutput
@@ -743,10 +749,27 @@ func TestListManifests(t *testing.T) {
 	wantServed := []ServedManifest{
 		{ID: "", Project: "Acme Docs", Trust: TrustInfo{Tier: TierUnsigned, Reasons: []string{}}, Served: true},
 		{ID: "platform", Project: "Platform", Trust: TrustInfo{Tier: TierKnown, Reasons: []string{"key_not_allowlisted"}}, Served: true},
-		{ID: "legacy", Project: "Legacy", Trust: TrustInfo{Tier: TierFailed, Reasons: []string{"signature_invalid"}}, Served: false, Refusal: CodeManifestRefused},
+		{ID: "legacy", Trust: TrustInfo{Tier: TierFailed, Reasons: []string{"signature_invalid"}}, Served: false, Refusal: CodeManifestRefused},
 	}
 	if !reflect.DeepEqual(out.Served, wantServed) {
 		t.Errorf("served:\n got %+v\nwant %+v", out.Served, wantServed)
+	}
+	// The federation entry of the refused source is the primary manifest's
+	// text and stays; what the refused manifest says about itself is nowhere,
+	// on any path.
+	index, err := cs.ReadResource(context.Background(), &mcp.ReadResourceParams{URI: "knowledge://acme-docs/manifest"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var search SearchOutput
+	found := call(t, cs, ToolSearch, map[string]any{"query": "", "limit": 0, "include_all_temporal": true}, &search)
+	listed, cursors := walkResourceList(t, cs)
+	everything := raw(t, res) + raw(t, index) + raw(t, found) + raw(t, listed) + raw(t, cursors)
+	if strings.Contains(strings.ToUpper(everything), "REFUSED-") || strings.Contains(everything, "refused-unit") {
+		t.Errorf("text of the refused manifest reached the client: %s", everything)
+	}
+	if !strings.Contains(everything, "https://example.org/legacy/knowledge.yaml") {
+		t.Error("the federation entry of the refused source is not listed")
 	}
 
 	out = ManifestsOutput{}

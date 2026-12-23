@@ -149,8 +149,10 @@ type FederationInfo struct {
 // ServedManifest says whether the server serves a manifest, and why not.
 type ServedManifest struct {
 	// ID is empty for the primary manifest.
-	ID      string    `json:"id"`
-	Project string    `json:"project"`
+	ID string `json:"id"`
+	// Project is the project name of a manifest that is served. It is left
+	// out for a refused manifest: nothing a refused manifest says is shown.
+	Project string    `json:"project,omitempty"`
 	Trust   TrustInfo `json:"trust"`
 	Served  bool      `json:"served"`
 	// Refusal is the code that explains Served: false.
