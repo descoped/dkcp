@@ -181,8 +181,10 @@ func TestIntentLength(t *testing.T) {
 	}
 	_, err := draftWith(t, set("intent", strings.Repeat("é", MaxIntentChars+1)))
 	wantViolation(t, err, CodeTooLong, "intent")
-	_, err = draftWith(t, set("intent", ""))
-	wantDiagnostic(t, err, diag.UnitIntentMissing, "intent")
+	for _, missing := range []string{"", "   ", "\u00a0"} {
+		_, err = draftWith(t, set("intent", missing))
+		wantDiagnostic(t, err, diag.UnitIntentMissing, "intent")
+	}
 }
 
 // TestTriggerLength: a trigger has at most 60 code points (SPEC.md §4.9)
@@ -241,20 +243,22 @@ func TestNotForLimits(t *testing.T) {
 	}
 }
 
-// TestNoDuplicates: the same entry twice in a list is refused. For triggers
-// the validator says so, with manifest.TriggerKey as the one definition of
-// "the same" (letter case is not looked at); for the names in audience and
-// depends_on this package does, and compares exactly.
+// TestNoDuplicates: the same entry twice in a list is refused. The validator
+// says so for triggers, with manifest.TriggerKey as the one definition of
+// "the same" (letter case is not looked at), and for the names in audience
+// and depends_on, which it compares exactly. This package has no rule of its
+// own for the three lists.
 func TestNoDuplicates(t *testing.T) {
 	_, err := draftWith(t, set("triggers", []any{"oauth2", "jwt", "OAuth2"}))
 	wantDiagnostic(t, err, diag.TriggerDuplicate, "triggers[2]")
-	if refusal(t, err).Has(CodeDuplicate) {
-		t.Error("this package has no rule of its own for a repeated trigger")
+	for _, key := range []string{"audience", "depends_on"} {
+		name := map[string]string{"audience": "developer", "depends_on": "glossary"}[key]
+		_, err = draftWith(t, set(key, []any{name, name}))
+		wantDiagnostic(t, err, diag.ListEntryDuplicate, key+"[1]")
+		if n := len(refusal(t, err).Violations); n != 1 {
+			t.Errorf("%s: %d violations for one repeat", key, n)
+		}
 	}
-	_, err = draftWith(t, set("audience", []any{"developer", "developer"}))
-	wantViolation(t, err, CodeDuplicate, "audience[1]")
-	_, err = draftWith(t, set("depends_on", []any{"glossary", "glossary"}))
-	wantViolation(t, err, CodeDuplicate, "depends_on[1]")
 }
 
 // TestTriggersAreComparedByTheValidator: whatever manifest.TriggerKey calls
@@ -495,8 +499,7 @@ func TestKindOnlyDescribes(t *testing.T) {
 
 // TestAudienceAndScopeVocabulary: audience and scope come from the spec's
 // lists, and the validator is the one that knows them. This package adds
-// that a draft says operator and not devops, that no audience is named
-// twice, and a bound on the list.
+// that a draft says operator and not devops, and a bound on the list.
 func TestAudienceAndScopeVocabulary(t *testing.T) {
 	_, err := draftWith(t, set("audience", []any{"developer", "root"}))
 	wantDiagnostic(t, err, diag.UnknownAudience, "audience[1]")
@@ -505,7 +508,7 @@ func TestAudienceAndScopeVocabulary(t *testing.T) {
 	_, err = draftWith(t, set("audience", []any{"developer", "devops"}))
 	wantViolation(t, err, CodeUnknownValue, "audience[1]")
 	_, err = draftWith(t, set("audience", []any{"developer", "agent", "developer"}))
-	wantViolation(t, err, CodeDuplicate, "audience[2]")
+	wantDiagnostic(t, err, diag.ListEntryDuplicate, "audience[2]")
 	_, err = draftWith(t, set("audience", []any{"human", "agent", "developer", "architect", "operator", "human"}))
 	wantViolation(t, err, CodeTooMany, "audience")
 	_, err = draftWith(t, set("scope", "universe"))

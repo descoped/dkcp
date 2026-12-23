@@ -248,6 +248,8 @@ All notable changes to this project are recorded here. The format follows
 - `validate`: a required text that holds nothing but white space (the Unicode property, as for an empty trigger) is
   missing (finding A12): `project`, the `id`, `path` and `intent` of a unit, and every field that is required inside
   a block. The code is the one an absent field gives. No result for an upstream fixture or example manifest changed.
+- `author`: a name that is twice in `audience` or `depends_on` refuses a draft with the validator's code,
+  `list_entry_duplicate`; before, the code was `duplicate`.
 - `validate`: `unknown_audience` is reported at the entry, `units[n].audience[i]`; before, at the list.
 - `author`: an empty trigger and a trigger that repeats another without regard to letter case refuse a draft with
   the validator's codes, `trigger_empty` and `trigger_duplicate`; before, the codes were `empty` and `duplicate`.

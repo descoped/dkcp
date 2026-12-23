@@ -310,8 +310,9 @@ func (c *checker) vocabulary(code Code, field, value string, allowed []string) {
 // fields applies the rules of this package to the drafted fields of one
 // unit: the rules the manifest validator does not have. What the validator
 // does have is not repeated here (a missing intent, every rule on the list
-// of triggers, the vocabulary of audience and scope, a dependency that
-// names no unit or closes a cycle): surround.check gives the drafted unit to the validator.
+// of triggers, the vocabulary of audience and scope, a name that is twice in
+// audience or depends_on, a dependency that names no unit or closes a
+// cycle): surround.check gives the drafted unit to the validator.
 // prefix is "" for a draft and "draft." for the draft inside a review.
 func (c *checker) fields(prefix string, f Fields) {
 	// One line, visible characters, a length limit, the lint (findings A1
@@ -327,7 +328,7 @@ func (c *checker) fields(prefix string, f Fields) {
 	// A model never grants: the kinds that can be run are known to the
 	// validator and refused here.
 	c.vocabulary(CodeKindNotAllowed, prefix+"kind", f.Kind, AllowedKinds)
-	c.repeats(prefix+"audience", f.Audience, len(AllowedAudiences))
+	c.atMost(prefix+"audience", f.Audience, len(AllowedAudiences))
 	for i, audience := range f.Audience[:min(len(f.Audience), len(AllowedAudiences))] {
 		// devops is a known audience, so the validator accepts it. The
 		// specification defines it as another word for operator, and a
@@ -336,25 +337,16 @@ func (c *checker) fields(prefix string, f Fields) {
 			c.add(CodeUnknownValue, fmt.Sprintf("%saudience[%d]", prefix, i), "a draft says operator, not devops")
 		}
 	}
-	c.repeats(prefix+"depends_on", f.DependsOn, MaxDependsOn)
+	c.atMost(prefix+"depends_on", f.DependsOn, MaxDependsOn)
 }
 
-// repeats checks a list of names: that it is not longer than max, which
-// bounds what a model can make this package and the validator read, and
-// that no name is there twice. The specification says neither (finding
-// A11). Names are compared exactly: an id and an audience are case
-// sensitive.
-func (c *checker) repeats(field string, items []string, max int) {
+// atMost checks the length of a list of names, which bounds what a model
+// can make a reader of the manifest walk. The specification gives no limit.
+// That no name is there twice is the validator's to say
+// (list_entry_duplicate).
+func (c *checker) atMost(field string, items []string, max int) {
 	if len(items) > max {
 		c.add(CodeTooMany, field, fmt.Sprintf("%d entries, the limit is %d", len(items), max))
-		items = items[:max]
-	}
-	seen := make(map[string]bool, len(items))
-	for i, item := range items {
-		if seen[item] {
-			c.add(CodeDuplicate, fmt.Sprintf("%s[%d]", field, i), "the entry is in the list twice")
-		}
-		seen[item] = true
 	}
 }
 

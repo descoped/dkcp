@@ -53,7 +53,8 @@ const (
 	CodeTooMany Code = "too_many"
 	// CodeTooFew: a list has fewer entries than it needs.
 	CodeTooFew Code = "too_few"
-	// CodeDuplicate: a list names the same entry twice.
+	// CodeDuplicate: not_for or a list of eval questions has the same entry
+	// twice, or a question is in both lists.
 	CodeDuplicate Code = "duplicate"
 	// CodeImperative: the imperative lint flagged a text.
 	CodeImperative Code = "imperative"
@@ -68,7 +69,7 @@ const (
 // adds refuses the draft with the diagnostic's own code (package diag):
 // unit_intent_missing, unit_scope_invalid, unit_audience_empty,
 // unknown_audience, trigger_too_long, too_many_triggers, trigger_empty,
-// trigger_duplicate, dangling_depends_on, depends_on_cycle and any other
+// trigger_duplicate, list_entry_duplicate, dangling_depends_on, depends_on_cycle and any other
 // the validator gives.
 // Such a Violation has Validator set.
 

@@ -101,7 +101,7 @@ A code is stable; a message may change.
 | `kind_not_allowed` | `kind` is not `knowledge`, `schema` or `policy` |
 | `unknown_value` | `audience` holds `devops`; a draft says `operator` |
 | `empty`, `too_long`, `too_many`, `too_few`, `duplicate` | a text or a list is outside the limits of this module (the specification gives none for them) |
-| a code of the manifest validator, with `Violation.Validator` set | the drafted unit, read as a manifest is read, adds a diagnostic: `unit_intent_missing`, `unit_scope_invalid`, `unit_audience_empty`, `unknown_audience`, `trigger_too_long`, `too_many_triggers`, `trigger_empty`, `trigger_duplicate`, `dangling_depends_on`, `depends_on_cycle` or any other of package `diag` |
+| a code of the manifest validator, with `Violation.Validator` set | the drafted unit, read as a manifest is read, adds a diagnostic: `unit_intent_missing`, `unit_scope_invalid`, `unit_audience_empty`, `unknown_audience`, `trigger_too_long`, `too_many_triggers`, `trigger_empty`, `trigger_duplicate`, `list_entry_duplicate`, `dangling_depends_on`, `depends_on_cycle` or any other of package `diag` |
 | `round_trip` | the drafted unit, written as YAML and read back, is not the unit that was written |
 | `multiline`, `control_character`, `bidi_character`, `invisible_character`, `surrounding_space` | a text holds a character that is not shown as itself |
 | `imperative` | the imperative lint flagged a text; `Violation.Rule` names the rule |
@@ -117,7 +117,7 @@ A code is stable; a message may change.
 
 1. **The rules of this module**, for what the manifest validator does not know: one line and visible characters
    in every text, the imperative lint, the limits the specification does not give (an intent of 200 code points,
-   ten `not_for` entries of 200, none of them twice), no name twice in `audience` or `depends_on`, `kind` only
+   ten `not_for` entries of 200, none of them twice), at most 5 audiences and 20 dependencies, `kind` only
    `knowledge`, `schema` or `policy`, and `operator` in place of `devops`. It has no rule for the list of triggers
    but the characters and the lint of each: how many, how long, an empty one and one that repeats another are the
    validator's, which compares two triggers with `manifest.TriggerKey`.
