@@ -163,16 +163,6 @@ var staticRules = []func(*checker){
 	reportRulesNotRun,
 }
 
-// strictCodes are the warnings Options.Strict raises to errors.
-var strictCodes = map[diag.Code]bool{
-	diag.DuplicateUnitID: true,
-	diag.UnitIDPattern:   true,
-	diag.AliasPattern:    true,
-	diag.AliasCollision:  true,
-	diag.TriggerTooLong:  true,
-	diag.TooManyTriggers: true,
-}
-
 type checker struct {
 	m     *manifest.Manifest
 	opts  Options
@@ -278,7 +268,9 @@ func (c *checker) full(sev diag.Severity) bool {
 }
 
 func (c *checker) add(sev diag.Severity, code diag.Code, p pos, path loc, format string, args ...any) {
-	if c.opts.Strict && sev == diag.SeverityWarning && strictCodes[code] {
+	// Which warnings strict validation raises is said once, in the table
+	// of package diag.
+	if c.opts.Strict && sev == diag.SeverityWarning && diag.RaisedByStrict(code) {
 		sev = diag.SeverityError
 	}
 	// Nothing is built for a diagnostic that would not be listed: neither

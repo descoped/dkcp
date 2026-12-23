@@ -50,7 +50,19 @@ func run(t *testing.T, src string, opts validate.Options) []diag.Diagnostic {
 	if m == nil {
 		t.Fatalf("the test manifest is refused: %v\n%s", parseDiags, diag.Clip(src, 2000))
 	}
-	return validate.Validate(m, opts)
+	diags := validate.Validate(m, opts)
+	// Every rule test goes through here, so every code of this package is
+	// held to the severity the table of package diag gives it.
+	for _, d := range diags {
+		want, known := diag.DefaultSeverity(d.Code)
+		if opts.Strict {
+			want, known = diag.StrictSeverity(d.Code)
+		}
+		if !known || d.Severity != want {
+			t.Errorf("%s is reported as %s; the table of package diag says %s (known: %v)", d.Code, d.Severity, want, known)
+		}
+	}
+	return diags
 }
 
 func TestCleanManifestHasNoDiagnostics(t *testing.T) {
@@ -95,6 +107,17 @@ func TestDiagnosticsAreSortedAndCarryTheUnit(t *testing.T) {
 
 // TestStrict covers the warnings a validator in CI raises to errors.
 func TestStrict(t *testing.T) {
+	// The cases are the codes the table of package diag marks strict, no
+	// more and no fewer.
+	marked := 0
+	for _, code := range diag.Codes() {
+		if diag.RaisedByStrict(code) {
+			marked++
+		}
+	}
+	if marked != 6 {
+		t.Errorf("package diag marks %d codes strict, this test has 6 cases", marked)
+	}
 	tests := map[diag.Code]string{
 		diag.DuplicateUnitID: doc("", unit("a"), unit("a")),
 		diag.UnitIDPattern:   doc("", unit("My_Unit")),
@@ -105,6 +128,9 @@ func TestStrict(t *testing.T) {
 	}
 	for code, src := range tests {
 		t.Run(string(code), func(t *testing.T) {
+			if !diag.RaisedByStrict(code) {
+				t.Errorf("package diag does not mark %s strict", code)
+			}
 			lenient := run(t, src, validate.Options{})
 			if diag.HasErrors(lenient) || !diag.Has(lenient, code) {
 				t.Errorf("without strict, want a warning: %v", lenient)
