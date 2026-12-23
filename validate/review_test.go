@@ -1,0 +1,482 @@
+package validate_test
+
+import (
+	"reflect"
+	"strconv"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/descoped/dkcp/diag"
+	"github.com/descoped/dkcp/document"
+	"github.com/descoped/dkcp/manifest"
+	"github.com/descoped/dkcp/validate"
+)
+
+// unbounded lifts the text limit of the document reader, so that a test
+// measures the rules and not the refusal that comes before them.
+var unbounded = document.Limits{MaxExpandedBytes: 1 << 40}
+
+// timed parses and validates src and fails when the two together take
+// longer than the bound.
+func timed(t *testing.T, src string, lim document.Limits, opts validate.Options, bound time.Duration) (*manifest.Manifest, []diag.Diagnostic) {
+	t.Helper()
+	start := time.Now()
+	m, diags := manifest.Parse([]byte(src), lim)
+	if m != nil {
+		diags = append(diags, validate.Validate(m, opts)...)
+	}
+	if elapsed := time.Since(start); elapsed > slowdown*bound {
+		t.Errorf("reading and validating %d bytes took %v, want under %v", len(src), elapsed, bound)
+	}
+	return m, diags
+}
+
+// TestLongTriggerSharedByManyUnitsCostsNoMoreThanItsLimit is the review's
+// input: an 850,000-byte trigger in a list of 1000 that 950 units share.
+// The length rule counted the code points of every trigger at every
+// reference, which took 3 m 12 s.
+func TestLongTriggerSharedByManyUnitsCostsNoMoreThanItsLimit(t *testing.T) {
+	src := head + "x-t: &t [" + strings.Repeat("x", 850_000) + strings.Repeat(",t", 999) + "]\nunits:\n" +
+		strings.Repeat("  - {id: a, path: a.md, intent: i, scope: global, audience: [agent], triggers: *t}\n", 950)
+
+	// With the default limits the file is refused: 950 references to
+	// 850 KB of text are far over the text limit.
+	m, diags := timed(t, src, document.Limits{}, validate.Options{}, 2*time.Second)
+	if m != nil || !diag.Has(diags, diag.ExpandedTooLarge) {
+		t.Errorf("want %s, got %d diagnostics", diag.ExpandedTooLarge, len(diags))
+	}
+	// With the text limit lifted the rule itself must not read the text.
+	m, diags = timed(t, src, unbounded, validate.Options{}, 3*time.Second)
+	if m == nil || !diag.Has(diags, diag.TriggerTooLong) || !diag.Has(diags, diag.TooManyTriggers) {
+		t.Errorf("the manifest must be read and both trigger rules reported, got %d diagnostics", len(diags))
+	}
+}
+
+// TestPlaybooksThatShareASkillAreJudgedOncePerSkill is the review's input:
+// one skill that allows and denies the same 200,000 tools, and 45,000
+// playbooks that each use it. The deny sets of the skill were rebuilt for
+// every playbook, which took 2 m 06 s.
+func TestPlaybooksThatShareASkillAreJudgedOncePerSkill(t *testing.T) {
+	const playbooks = 45_000
+	src := head + "x-big: &big [" + numberedLong("t", 200_000) + "]\n" +
+		"x-p: &p {id: p, path: a.md, intent: i, audience: [agent], kind: playbook, steps: [{id: s, uses: sk}]}\n" +
+		"units:\n" +
+		"  - {id: sk, path: a.md, intent: i, audience: [agent], kind: skill, load_eligible: true, action_scope: {tools: *big, deny: {tools: *big}}}\n" +
+		"  - " + strings.Repeat("*p\n  - ", playbooks-1) + "*p\n"
+	// Every diagnostic is asked for, so that the lint's own are among them.
+	m, diags := timed(t, src, document.Limits{MaxBytes: 8 << 20, MaxNodes: 4_000_000},
+		validate.Options{MaxDiagnostics: 10_000_000}, 6*time.Second)
+	if m == nil {
+		t.Fatalf("the manifest must be read: %v", diags)
+	}
+	nullified := 0
+	for _, d := range diags {
+		if d.Code == diag.StepSelfNullified {
+			nullified++
+		}
+	}
+	// Every step is nullified by the skill's own deny, which is known from
+	// the skill alone and needs no comparison per playbook.
+	if nullified != playbooks || diag.Has(diags, diag.LintBudgetExceeded) {
+		t.Errorf("%d steps reported as nullified, want %d; budget exceeded: %v", nullified, playbooks, diag.Has(diags, diag.LintBudgetExceeded))
+	}
+}
+
+// TestMandatorySourcesAreCheckedInLinearTime is the review's input: 80,000
+// mandatory sources and 120,000 task types with an empty grant_ceiling.
+// Every mandatory id was looked up, and its diagnostic built, for every
+// block, which took 3 m 50 s.
+func TestMandatorySourcesAreCheckedInLinearTime(t *testing.T) {
+	src := head + "x-t: &t {grant_ceiling: {}}\ngrant_ceiling: {mandatory_sources: [" + numberedLong("a", 80_000) + "]}\n" +
+		"task_types: [" + strings.Repeat("*t,", 120_000) + "]\nunits:\n" + unit("a")
+	m, diags := timed(t, src, document.Limits{}, validate.Options{}, 3*time.Second)
+	if m == nil {
+		t.Fatalf("the manifest must be read: %v", diags)
+	}
+	if !diag.Has(diag.WithSeverity(diags, diag.SeverityError), diag.GrantCeilingMandatorySourceMissing) {
+		t.Error("the missing mandatory sources must be reported")
+	}
+	if len(diags) > validate.DefaultMaxDiagnostics+manifest.MaxDiagnostics {
+		t.Errorf("%d diagnostics", len(diags))
+	}
+	// 80,000 ids are missing from each of the 120,001 blocks, and each is
+	// counted without being built.
+	last := diags[len(diags)-1]
+	number, _, _ := strings.Cut(last.Message, " ")
+	omitted, _ := strconv.Atoi(number)
+	if last.Code != diag.DiagnosticsTruncated || omitted < 80_000*120_001-validate.DefaultMaxDiagnostics {
+		t.Errorf("the notice must count what is not listed: %v", last)
+	}
+}
+
+// TestMandatorySourcesMissingFromOneBlock checks the rule itself after the
+// rewrite: every block, each missing id once, nothing for a block that has
+// them all.
+func TestMandatorySourcesMissingFromOneBlock(t *testing.T) {
+	src := root(`grant_ceiling: {mandatory_sources: [org, team], sources: [{id: org, authority_level: observe}, {id: team, authority_level: observe}, {id: org, authority_level: observe}]}
+task_types:
+  - {id: t1, grant_ceiling: {sources: [{id: org, authority_level: observe}]}}
+  - {id: t2, grant_ceiling: {mandatory_sources: [extra], sources: [{id: team, authority_level: observe}, {id: extra, authority_level: observe}, {id: org, authority_level: observe}]}}
+  - {id: t3}`)
+	var got []string
+	for _, d := range run(t, src, validate.Options{}) {
+		if d.Code == diag.GrantCeilingMandatorySourceMissing {
+			got = append(got, d.Path+" "+d.Message[:strings.Index(d.Message, " is not")])
+		}
+	}
+	want := []string{
+		`grant_ceiling.sources the mandatory source "extra"`,
+		`task_types[0].grant_ceiling.sources the mandatory source "team"`,
+		`task_types[0].grant_ceiling.sources the mandatory source "extra"`,
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("got %q\nwant %q", got, want)
+	}
+}
+
+// TestMalformedPlaybookDenyIsAnError: a deny list with an entry that is not
+// text lost the entry and was read as a narrower deny, with no error
+// (SPEC §4.3b: "A validator MUST error on a malformed playbook deny").
+func TestMalformedPlaybookDenyIsAnError(t *testing.T) {
+	src := doc("", plainSkill, playbook("steps: [{id: one, uses: s}]", "action_scope: {tools: [x], deny: {tools: [a, {b: c}]}}"))
+	diags := run(t, src, validate.Options{})
+	if !diag.Has(diag.WithSeverity(diags, diag.SeverityError), diag.PlaybookDenyMalformed) {
+		t.Errorf("diagnostics: %v", diags)
+	}
+}
+
+// TestListEntryOfTheWrongTypeIsAtLeastTheErrorOfAnEmptyEntry: an entry that
+// is not a mapping was left out when the manifest was read, so no rule for
+// the list ever saw it and the manifest was valid.
+func TestListEntryOfTheWrongTypeIsAtLeastTheErrorOfAnEmptyEntry(t *testing.T) {
+	tests := map[string]struct {
+		src  string
+		code diag.Code
+	}{
+		"units":                 {head + "units:\n  - just-text\n" + unit("a"), diag.ListEntryMalformed},
+		"grant_ceiling.sources": {root("grant_ceiling: {sources: [oops]}"), diag.ListEntryMalformed},
+		"steps":                 {doc("", plainSkill, playbook("steps: [oops, {id: s, uses: s}]")), diag.ListEntryMalformed},
+		"manifests":             {root("manifests: [oops]"), diag.ListEntryMalformed},
+		"serving.manifest":      {root("serving: {manifest: [[\"http://x\"], {a: b}]}"), diag.ServingNotHTTPS},
+	}
+	for name, tt := range tests {
+		t.Run(name, func(t *testing.T) {
+			diags := run(t, tt.src, validate.Options{})
+			if !diag.Has(diag.WithSeverity(diags, diag.SeverityError), tt.code) {
+				t.Errorf("want the error %s, got %v", tt.code, diags)
+			}
+		})
+	}
+	// The same lists with an empty mapping in place of the bad entry are
+	// errors too: that is the rule the bad entry may not escape.
+	for name, src := range map[string]string{
+		"units":                 head + "units:\n  - {}\n" + unit("a"),
+		"grant_ceiling.sources": root("grant_ceiling: {sources: [{}]}"),
+		"steps":                 doc("", plainSkill, playbook("steps: [{}, {id: s, uses: s}]")),
+		"manifests":             root("manifests: [{}]"),
+	} {
+		if diags := run(t, src, validate.Options{}); !diag.HasErrors(diags) {
+			t.Errorf("%s: an empty mapping must be an error: %v", name, diags)
+		}
+	}
+}
+
+// TestDiagnosticsLimitIsTheNumberReturned: MaxDiagnostics: 1 returned three
+// entries and the default returned 1002.
+func TestDiagnosticsLimitIsTheNumberReturned(t *testing.T) {
+	var units []string
+	for i := 0; i < 1500; i++ {
+		units = append(units, unit("u"+strconv.Itoa(i), "kind: robot"))
+	}
+	src := doc("serving: {manifest: [\"http://example.com/knowledge.yaml\"]}", units...)
+	for _, tt := range []struct{ limit, want, omitted int }{
+		{0, validate.DefaultMaxDiagnostics, 1501 - (validate.DefaultMaxDiagnostics - 1)},
+		{1, 2, 1500}, // the smallest limit is 2: the error and the notice
+		{2, 2, 1500},
+		{3, 3, 1499},
+		{1501, 1501, 0},
+		{5000, 1501, 0},
+	} {
+		diags := run(t, src, validate.Options{MaxDiagnostics: tt.limit})
+		if len(diags) != tt.want {
+			t.Errorf("MaxDiagnostics %d: %d entries, want %d", tt.limit, len(diags), tt.want)
+			continue
+		}
+		if !diag.Has(diag.WithSeverity(diags, diag.SeverityError), diag.ServingNotHTTPS) {
+			t.Errorf("MaxDiagnostics %d: the error is not listed", tt.limit)
+		}
+		last := diags[len(diags)-1]
+		if tt.omitted == 0 {
+			if diag.Has(diags, diag.DiagnosticsTruncated) {
+				t.Errorf("MaxDiagnostics %d: nothing was left out", tt.limit)
+			}
+		} else if want := strconv.Itoa(tt.omitted) + " more diagnostics are not listed"; last.Message != want {
+			t.Errorf("MaxDiagnostics %d: notice %q, want %q", tt.limit, last.Message, want)
+		}
+	}
+}
+
+// TestSameManifestSameDiagnostics: several rules walked a Go map, so the
+// order of their diagnostics, and under a limit the choice of which are
+// kept, changed from run to run.
+func TestSameManifestSameDiagnostics(t *testing.T) {
+	src := doc(`
+hints: {recommended_entry_point: ghost}
+delegation: {require_capability_attenuation: true, require_delegation_proof: true, audit_chain: true, human_in_the_loop: {required: true}}
+authority: {read: a, summarize: b, modify: c, share_externally: d, execute: e, z1: x, a1: x, m1: x, k1: x, b1: x}
+serving: {manifest: ["http://a", "http://b"], mcp: ["http://c", "http://d"]}
+rate_limits: {default: {requests_per_minute: 0, requests_per_day: 0}, authenticated: {requests_per_hour: 0}, premium: {requests_per_minute: 0}, tokens: {default: {tokens_per_day: 0}, premium: {tokens_per_minute: 0}}}
+relationships: [{from: x, to: y, type: context}, {type: nope}]
+`,
+		unit("a", "hints: {token_estimate: -1, size_bytes: -1, chunk_count: -1, chunk_index: -1, total_chunks: -2}",
+			"delegation: {require_capability_attenuation: false, require_delegation_proof: false, audit_chain: false, human_in_the_loop: {required: false}}",
+			"authority: {read: a, summarize: b, modify: c, share_externally: d, execute: e, q: x, c: x, w: x}",
+			"rate_limits: {default: {requests_per_minute: 0}, authenticated: {requests_per_minute: 0}, premium: {requests_per_minute: 0}}"),
+	)
+	m, _ := manifest.Parse([]byte(src), document.Limits{})
+	if m == nil {
+		t.Fatal("no manifest")
+	}
+	for _, limit := range []int{0, 7, 20} {
+		first := validate.Validate(m, validate.Options{MaxDiagnostics: limit})
+		if len(first) < 7 {
+			t.Fatalf("the manifest should trip many rules, got %d diagnostics", len(first))
+		}
+		for i := 0; i < 50; i++ {
+			// The manifest is parsed again each time: the order of a map
+			// in the model must not matter either.
+			again, _ := manifest.Parse([]byte(src), document.Limits{})
+			if got := validate.Validate(again, validate.Options{MaxDiagnostics: limit}); !reflect.DeepEqual(got, first) {
+				t.Fatalf("limit %d, run %d differs:\n got %v\nwant %v", limit, i, got, first)
+			}
+		}
+	}
+}
+
+// TestEmptyIDIsNotAReferenceTarget: a task type with no id registered the
+// empty id, so task_type_ref: "" resolved to it.
+func TestEmptyIDIsNotAReferenceTarget(t *testing.T) {
+	for name, src := range map[string]string{
+		"task type without an id":    root("task_types:\n  - {intent: x}\ngrant_ceiling: {sources: [{id: s, task_type_ref: \"\"}]}"),
+		"task type with an empty id": root("task_types:\n  - {id: \"\"}\ngrant_ceiling: {sources: [{id: s, task_type_ref: \"\"}]}"),
+		"agent without an id":        root("agents:\n  - {name: x}\ngrant_ceiling: {sources: [{id: s, agent_ref: \"\"}]}"),
+	} {
+		t.Run(name, func(t *testing.T) {
+			if diags := run(t, src, validate.Options{}); !diag.Has(diags, diag.GrantSourceUnknownRef) {
+				t.Errorf("the empty reference must not resolve: %v", diags)
+			}
+		})
+	}
+}
+
+// TestSemverGrammar is the grammar of Semantic Versioning 2.0.0, with the
+// valid and invalid examples semver.org links to.
+func TestSemverGrammar(t *testing.T) {
+	valid := []string{
+		"0.0.4", "1.2.3", "10.20.30", "1.1.2-prerelease+meta", "1.1.2+meta", "1.1.2+meta-valid", "1.0.0-alpha",
+		"1.0.0-beta", "1.0.0-alpha.beta", "1.0.0-alpha.beta.1", "1.0.0-alpha.1", "1.0.0-alpha0.valid",
+		"1.0.0-alpha.0valid", "1.0.0-alpha-a.b-c-somethinglong+build.1-aef.1-its-okay", "1.0.0-rc.1+build.1",
+		"2.0.0-rc.1+build.123", "1.2.3-beta", "10.2.3-DEV-SNAPSHOT", "1.2.3-SNAPSHOT-123", "1.0.0", "2.0.0",
+		"1.1.7", "2.0.0+build.1848", "2.0.1-alpha.1227", "1.0.0-alpha+beta", "1.2.3----RC-SNAPSHOT.12.9.1--.12+788",
+		"1.2.3----R-S.12.9.1--.12+meta", "1.2.3----RC-SNAPSHOT.12.9.1--.12", "1.0.0+0.build.1-rc.10000aaa-kk-0.1",
+		"99999999999999999999999.999999999999999999.99999999999999999", "1.0.0-0A.is.legal", "1.2.3-0", "1.2.3+001", "0.0.0",
+	}
+	invalid := []string{
+		"1", "1.2", "1.2.3-0123", "1.2.3-0123.0123", "1.1.2+.123", "+invalid", "-invalid", "-invalid+invalid",
+		"-invalid.01", "alpha", "alpha.beta", "alpha.beta.1", "alpha.1", "alpha+beta", "alpha_beta", "alpha.",
+		"alpha..", "beta", "1.0.0-alpha_beta", "-alpha.", "1.0.0-alpha..", "1.0.0-alpha..1", "1.0.0-alpha...1",
+		"1.0.0-alpha....1", "1.0.0-alpha.....1", "1.0.0-alpha......1", "1.0.0-alpha.......1", "01.1.1", "1.01.1",
+		"1.1.01", "1.2", "1.2.3.DEV", "1.2-SNAPSHOT", "1.2.31.2.3----RC-SNAPSHOT.12.09.1--..12+788", "1.2-RC-SNAPSHOT",
+		"-1.0.3-gamma+b7718", "+justmeta", "9.8.7+meta+meta", "9.8.7-whatever+meta+meta",
+		// The review's inputs.
+		"1.2.3-+", "1.2.3-a..b", "1.2.3+a+b", "1.2.3-01", "1.2.3- x y", "1.2.3-α",
+		"", " 1.2.3", "1.2.3 ", "1.2.3-", "1.2.3+", "1.2.3.", ".1.2.3", "1..3", "v1.2.3", "1.2.3-a.", "1.2.3+a.", "1.2.3-a+",
+	}
+	reported := func(version string) bool {
+		m := &manifest.Manifest{Version: manifest.Some(version)}
+		return diag.Has(validate.Validate(m, validate.Options{}), diag.VersionNotSemver)
+	}
+	for _, v := range valid {
+		if reported(v) {
+			t.Errorf("%q is a valid version", v)
+		}
+	}
+	for _, v := range invalid {
+		if !reported(v) {
+			t.Errorf("%q is not a valid version", v)
+		}
+	}
+}
+
+// TestOneRuleForDatesAndTimes: the rule is that of package temporal, a date
+// or an RFC 3339 datetime with an offset, in every field that holds a time.
+func TestOneRuleForDatesAndTimes(t *testing.T) {
+	accepted := []string{"2026-06-01", "2026-06-01T12:00:00Z", "2026-06-01T14:00:00+02:00", "2026-06-01T12:00:00.123456789Z", "2024-02-29"}
+	refused := []string{
+		"2026-06-01T12:00:00", "2026-06-01T12:00", "2026-06-01T12:00Z", "2026-06-01t12:00:00Z", "2026-06-01 12:00:00Z",
+		"2026-6-1", "20260601", "2026-02-30", "2025-02-29", " 2026-06-01", "2026-06-01T12:00:00z", "2026-06-01T12:00:00+0200",
+		"2026-W23", "yesterday", "",
+	}
+	fields := []string{
+		"temporal: {valid_from: %s}", "temporal: {valid_until: %s}", "temporal: {recorded_at: %s}",
+		"discovery: {observed_at: %s}", "discovery: {verified_at: %s}",
+	}
+	for _, field := range fields {
+		for _, value := range accepted {
+			if diags := run(t, one(strings.Replace(field, "%s", strconv.Quote(value), 1)), validate.Options{Now: june.Now}); diag.Has(diags, diag.InvalidDate) {
+				t.Errorf("%s with %q must be accepted: %v", field, value, diags)
+			}
+		}
+		for _, value := range refused {
+			if diags := run(t, one(strings.Replace(field, "%s", strconv.Quote(value), 1)), validate.Options{Now: june.Now}); !diag.Has(diags, diag.InvalidDate) {
+				t.Errorf("%s with %q must be reported: %v", field, value, diags)
+			}
+		}
+	}
+	// A field that holds a date takes a date only.
+	if diags := run(t, one(`validated: "2026-06-01T12:00:00Z"`), validate.Options{}); !diag.Has(diags, diag.InvalidDate) {
+		t.Errorf("validated takes a date: %v", diags)
+	}
+}
+
+// TestUnreadableWindowEndIsReportedNotIgnored: a valid_until that did not
+// parse switched the window rules off without a word. It is reported, the
+// message says the window is never active, and the rules that compare the
+// two ends do not guess.
+func TestUnreadableWindowEndIsReportedNotIgnored(t *testing.T) {
+	diags := run(t, one(`temporal: {valid_from: "2026-06-01", valid_until: "2026-05-31T00:00"}`), validate.Options{Now: june.Now})
+	var found *diag.Diagnostic
+	for i := range diags {
+		if diags[i].Code == diag.InvalidDate {
+			found = &diags[i]
+		}
+	}
+	if found == nil || found.Path != "units[0].temporal.valid_until" || !strings.Contains(found.Message, "never active") {
+		t.Fatalf("diagnostics: %v", diags)
+	}
+	if diag.Has(diags, diag.TemporalWindowEmpty) || diag.Has(diags, diag.TemporalExpired) || diag.Has(diags, diag.TemporalExpiryNotChecked) {
+		t.Errorf("a window with an end that cannot be read is not judged further: %v", diags)
+	}
+	// The model keeps a bound of the wrong type invalid instead of taking
+	// the root's, so a consumer sees that the window cannot be read.
+	m, _ := manifest.Parse([]byte(doc(`temporal: {valid_until: "2099-01-01"}`, unit("a", "temporal: {valid_until: [2020-01-01]}"))), document.Limits{})
+	if w := m.EffectiveTemporal(&m.Units.Value()[0]); !w.ValidUntil.IsInvalid() {
+		t.Errorf("the unit's unreadable valid_until took the root value %q", w.ValidUntil.Value())
+	}
+	if diags := validate.Validate(m, validate.Options{Now: june.Now}); diag.Has(diags, diag.TemporalExpired) {
+		t.Errorf("diagnostics: %v", diags)
+	}
+}
+
+// TestExpiryRuleThatDidNotRunIsReported: with no evaluation time the expiry
+// rule was skipped silently.
+func TestExpiryRuleThatDidNotRunIsReported(t *testing.T) {
+	src := doc("", unit("a", `temporal: {valid_until: "2020-01-01"}`), unit("b", `temporal: {valid_until: "2020-01-01"}`))
+	diags := run(t, src, validate.Options{})
+	count := 0
+	for _, d := range diags {
+		if d.Code == diag.TemporalExpiryNotChecked {
+			count++
+			if d.Severity != diag.SeverityInfo {
+				t.Errorf("severity = %s", d.Severity)
+			}
+		}
+	}
+	if count != 1 || diag.Has(diags, diag.TemporalExpired) {
+		t.Errorf("want one notice for the manifest and no verdict, got %v", diags)
+	}
+	withClock := run(t, src, validate.Options{Now: june.Now})
+	if diag.Has(withClock, diag.TemporalExpiryNotChecked) || !diag.Has(withClock, diag.TemporalExpired) {
+		t.Errorf("with a clock the rule runs: %v", withClock)
+	}
+	if diags := run(t, one(), validate.Options{}); len(diags) != 0 {
+		t.Errorf("a manifest with nothing to judge gets no notice: %v", diags)
+	}
+}
+
+// TestHostSpellingsOfPrivateAddresses is the review's list: spellings of
+// the loopback interface that the text check missed, and URLs that do not
+// parse, which it passed as "not private".
+func TestHostSpellingsOfPrivateAddresses(t *testing.T) {
+	ref := func(url string) string { return root(manifests("  - {id: m, url: \"" + url + "\"}\n")) }
+	for _, url := range []string{
+		"https://127.1/k", "https://2130706433/k", "https://0x7f.0.0.1/k", "https://0177.0.0.1/k", "https://0/k",
+		"https://[::10.0.0.1]/k", "https://0x7f000001/k", "https://127.0.0.1./k", "https://017700000001/k",
+		"https://192.168.1/k", "https://[fe80::1%25eth0]/k", "https://[fc00::1]/k", "https://[::ffff:127.0.0.1]/k",
+		"https://0.0.0.0/k", "https://255.255.255.255/k", "https://app.localhost/k", "https://0x/k",
+	} {
+		diags := run(t, ref(url), validate.Options{})
+		if !diag.Has(diags, diag.PrivateAddress) && !diag.Has(diags, diag.ManifestRefURLInvalid) {
+			t.Errorf("%s: a consumer refuses this host, and the author must be told: %v", url, diags)
+		}
+	}
+	// A URL that cannot be parsed is invalid, never "not private".
+	for _, url := range []string{"https://127.0.0.1:x/k", "https://localhost/%zz", "https://[::1/k", "https://exa mple.com/k"} {
+		if diags := run(t, ref(url), validate.Options{}); !diag.Has(diag.WithSeverity(diags, diag.SeverityError), diag.ManifestRefURLInvalid) {
+			t.Errorf("%s: want the error %s, got %v", url, diag.ManifestRefURLInvalid, diags)
+		}
+	}
+	for _, url := range []string{
+		"https://example.com/k", "https://example.com:8443/k?x=1#y", "https://8.8.8.8/k", "https://[2606:4700:4700::1111]/k",
+		"https://1e100.net/k", "https://k8s.example.com/k", "https://example.com./k", "https://xn--bcher-kva.example/k",
+		"https://0x.example.com/k", "https://123.example.com/k",
+	} {
+		if diags := run(t, ref(url), validate.Options{}); len(diags) != 0 {
+			t.Errorf("%s: a public host must pass: %v", url, diags)
+		}
+	}
+}
+
+// TestStepCycleIsReportedTheSameWayEveryTime pins which step a cycle is
+// reported on: the one whose dependency closes the first cycle met when the
+// steps are walked in list order, depth first.
+func TestStepCycleIsReportedTheSameWayEveryTime(t *testing.T) {
+	tests := map[string]struct {
+		steps string
+		want  string
+	}{
+		"two steps":                {"{id: a, uses: s, depends_on: [b]}, {id: b, uses: s, depends_on: [a]}", "units[1].steps[1].depends_on"},
+		"itself":                   {"{id: a, uses: s, depends_on: [a]}", "units[1].steps[0].depends_on"},
+		"entered from outside":     {"{id: z, uses: s, depends_on: [a]}, {id: a, uses: s, depends_on: [b]}, {id: b, uses: s, depends_on: [c]}, {id: c, uses: s, depends_on: [a]}", "units[1].steps[3].depends_on"},
+		"two cycles":               {"{id: a, uses: s, depends_on: [b]}, {id: b, uses: s, depends_on: [a]}, {id: c, uses: s, depends_on: [d]}, {id: d, uses: s, depends_on: [c]}", "units[1].steps[1].depends_on"},
+		"second dependency closes": {"{id: a, uses: s, depends_on: [b, c]}, {id: b, uses: s}, {id: c, uses: s, depends_on: [a]}", "units[1].steps[2].depends_on"},
+	}
+	for name, tt := range tests {
+		t.Run(name, func(t *testing.T) {
+			src := doc("", eligibleSkill, playbook("steps: ["+tt.steps+"]"))
+			for i := 0; i < 20; i++ {
+				var got []string
+				for _, d := range run(t, src, validate.Options{}) {
+					if d.Code == diag.StepDependsOnCycle {
+						got = append(got, d.Path)
+					}
+				}
+				if !reflect.DeepEqual(got, []string{tt.want}) {
+					t.Fatalf("run %d: reported on %q, want %q", i, got, tt.want)
+				}
+			}
+		})
+	}
+}
+
+// TestRootSupersededByIsInheritedByItsOwnTarget records what the
+// specification's merge rule gives: a root temporal block is merged field
+// by field, so a root superseded_by reaches the unit it names, which then
+// supersedes itself. The finding is in docs/findings-inbox/core-read.md.
+func TestRootSupersededByIsInheritedByItsOwnTarget(t *testing.T) {
+	diags := run(t, doc("temporal: {superseded_by: a}", unit("a"), unit("b")), validate.Options{})
+	if !diag.Has(diags, diag.TemporalSupersededCycle) {
+		t.Errorf("diagnostics: %v", diags)
+	}
+}
+
+// TestUnknownDenyEntryOfIndexingIsReported: the field limits, so a
+// misspelled permission in a deny list is read as none and the author is
+// told.
+func TestUnknownDenyEntryOfIndexingIsReported(t *testing.T) {
+	diags := run(t, one("indexing: {allow: [read, bogus], deny: [train, trian]}"), validate.Options{})
+	if len(diags) != 1 || diags[0].Code != diag.UnknownIndexingMode || diags[0].Path != "units[0].indexing.deny[1]" {
+		t.Errorf("diagnostics: %v", diags)
+	}
+}

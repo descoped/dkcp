@@ -1,19 +1,17 @@
 package validate
 
 import (
-	"fmt"
+	"sort"
 	"unicode/utf8"
 
 	"github.com/descoped/dkcp/diag"
 	"github.com/descoped/dkcp/manifest"
+	"github.com/descoped/dkcp/temporal"
 )
 
-// Limits the specification sets on a unit.
-const (
-	maxTriggers       = 20
-	maxTriggerLength  = 60 // in Unicode code points (finding P8)
-	maxAliasesPerUnit = 100
-)
+// maxAliasesPerUnit is the recommended limit on the aliases of a unit. The
+// limits on triggers are manifest.MaxTriggers and manifest.MaxTriggerLength.
+const maxAliasesPerUnit = 100
 
 // checkRoot applies the rules for the root fields (SPEC §3.1, §6, §7).
 func checkRoot(c *checker) {
@@ -21,38 +19,41 @@ func checkRoot(c *checker) {
 	root := atBlock(m.Block)
 
 	if project, ok := m.Project.Get(); !ok || project == "" {
-		c.errorf(diag.ProjectMissing, at(m.Project).or(root), "project", "the project field is absent or empty")
+		c.errorf(diag.ProjectMissing, at(m.Project).or(root), field("project"), "the project field is absent or empty")
 	}
 
 	switch {
 	case !m.Units.IsSet():
-		c.errorf(diag.UnitsMissing, at(m.Units).or(root), "units", "the units field is absent or is not a list")
-	case len(c.units) == 0:
-		c.errorf(diag.UnitsEmpty, at(m.Units), "units", "the units list is empty; a manifest declares at least one unit")
+		c.errorf(diag.UnitsMissing, at(m.Units).or(root), field("units"), "the units field is absent or is not a list")
+	case len(c.units) == 0 && m.Units.Dropped() == 0:
+		c.errorf(diag.UnitsEmpty, at(m.Units), field("units"), "the units list is empty; a manifest declares at least one unit")
 	}
+	// An empty mapping in the list is a unit with no id, which is an error;
+	// an entry that is not a mapping at all declares no more than that.
+	c.malformedEntries(m.Units, field("units"), "a unit is a mapping with id, path and intent")
 
 	// Any version is processed with the rules implemented here; an unknown
 	// or absent one is only reported (finding S2).
 	if version, ok := m.KCPVersion.Get(); !ok {
-		c.warnf(diag.KCPVersionMissing, at(m.KCPVersion).or(root), "kcp_version",
+		c.warnf(diag.KCPVersionMissing, at(m.KCPVersion).or(root), field("kcp_version"),
 			"kcp_version is not declared; the manifest is read as version %s", SpecVersion)
 	} else if !versionKnown(version) {
-		c.warnf(diag.KCPVersionUnknown, at(m.KCPVersion), "kcp_version",
+		c.warnf(diag.KCPVersionUnknown, at(m.KCPVersion), field("kcp_version"),
 			"unknown kcp_version %q; the manifest is read with the rules of version %s", version, SpecVersion)
 	}
 
 	if version, ok := m.Version.Get(); ok && !isSemver(version) {
-		c.warnf(diag.VersionNotSemver, at(m.Version), "version",
+		c.warnf(diag.VersionNotSemver, at(m.Version), field("version"),
 			"version %q is not a Semantic Versioning 2.0.0 version such as 1.2.0", version)
 	}
-	c.date(m.Updated, "updated")
+	c.date(m.Updated, field("updated"))
 
-	if mode, ok := m.Indexing.Get(); ok {
-		c.oneOf(mode.Mode, indexingModes, diag.UnknownIndexingMode, "indexing")
+	if indexing, ok := m.Indexing.Get(); ok {
+		c.indexing(indexing, field("indexing"))
 	}
 	if hints, ok := m.Hints.Get(); ok {
 		if entry, ok := hints.RecommendedEntryPoint.Get(); ok && !c.hasUnit(entry) {
-			c.warnf(diag.DanglingReference, at(hints.RecommendedEntryPoint), "hints.recommended_entry_point",
+			c.warnf(diag.DanglingReference, at(hints.RecommendedEntryPoint), field("hints.recommended_entry_point"),
 				"recommended_entry_point names the unknown unit %q", entry)
 		}
 	}
@@ -60,9 +61,43 @@ func checkRoot(c *checker) {
 
 // date warns when a set field is not a calendar date written YYYY-MM-DD
 // (SPEC §4.1.1).
-func (c *checker) date(o manifest.Opt[string], path string) {
+func (c *checker) date(o manifest.Opt[string], path loc) {
 	if value, ok := o.Get(); ok && !isDate(value) {
 		c.warnf(diag.InvalidDate, at(o), path, "%q is not a date in the form YYYY-MM-DD", value)
+	}
+}
+
+// malformedEntries reports the entries of a list that were left out when
+// the manifest was read because they were not of the type the list holds.
+//
+// It is for a list whose entries are mappings with a required field: there
+// an empty mapping is already an error, and an entry that is not a mapping
+// cannot be less of one. Without this rule such an entry would escape every
+// rule for the list, because no rule ever sees it.
+func (c *checker) malformedEntries(list interface {
+	Dropped() int
+	Pos() (line, column int)
+}, path loc, want string) {
+	if n := list.Dropped(); n > 0 {
+		line, column := list.Pos()
+		c.errorf(diag.ListEntryMalformed, pos{line, column}, path,
+			"%d of the entries of the list could not be read; %s", n, want)
+	}
+}
+
+// indexing checks a written indexing value (SPEC §4.6c). The field limits,
+// so a value that cannot be read is not ignored: it reads as none, and the
+// author is told.
+func (c *checker) indexing(x manifest.Indexing, path loc) {
+	c.oneOf(x.Mode, indexingModes, diag.UnknownIndexingMode, path)
+	for i, permission := range x.Deny.Value() {
+		if c.full(diag.SeverityWarning) {
+			break
+		}
+		if !manifest.IsIndexingPermission(permission) {
+			c.warnf(diag.UnknownIndexingMode, at(x.Deny), path.field("deny").item(i),
+				"unknown permission %q in a deny list; the indexing value is read as none", permission)
+		}
 	}
 }
 
@@ -70,43 +105,43 @@ func (c *checker) date(o manifest.Opt[string], path string) {
 // other unit (SPEC §4, §7).
 func checkUnits(c *checker) {
 	seen := map[string]int{}
-	c.eachUnit(func(i int, u *manifest.Unit, path string) {
+	c.eachUnit(func(i int, u *manifest.Unit, path loc) {
 		here := atBlock(u.Block)
 
 		// Required fields. A value of the wrong type is not declared, so it
 		// counts as missing (finding P1).
 		id, hasID := u.ID.Get()
 		if !hasID || id == "" {
-			c.errorf(diag.UnitIDMissing, at(u.ID).or(here), path+".id", "the unit has no id")
+			c.errorf(diag.UnitIDMissing, at(u.ID).or(here), path.field("id"), "the unit has no id")
 		} else {
 			if !isLocalID(id) {
-				c.warnf(diag.UnitIDPattern, at(u.ID), path+".id",
+				c.warnf(diag.UnitIDPattern, at(u.ID), path.field("id"),
 					"the id %q may contain only lowercase letters, digits, dots and hyphens", id)
 			}
 			if first, dup := seen[id]; dup {
-				c.warnf(diag.DuplicateUnitID, at(u.ID), path+".id",
+				c.warnf(diag.DuplicateUnitID, at(u.ID), path.field("id"),
 					"the id %q is already used by units[%d]; the first unit wins", id, first)
 			} else {
 				seen[id] = i
 			}
 		}
 		if p, ok := u.Path.Get(); !ok || p == "" {
-			c.errorf(diag.UnitPathMissing, at(u.Path).or(here), path+".path", "the unit has no path")
+			c.errorf(diag.UnitPathMissing, at(u.Path).or(here), path.field("path"), "the unit has no path")
 		}
 		if intent, ok := u.Intent.Get(); !ok || intent == "" {
-			c.errorf(diag.UnitIntentMissing, at(u.Intent).or(here), path+".intent", "the unit has no intent")
+			c.errorf(diag.UnitIntentMissing, at(u.Intent).or(here), path.field("intent"), "the unit has no intent")
 		}
 		if audience, ok := u.Audience.Get(); !ok {
-			c.errorf(diag.UnitAudienceMissing, at(u.Audience).or(here), path+".audience",
+			c.errorf(diag.UnitAudienceMissing, at(u.Audience).or(here), path.field("audience"),
 				"the unit has no audience, or it is not a list")
 		} else {
 			if len(audience) == 0 {
-				c.warnf(diag.UnitAudienceEmpty, at(u.Audience), path+".audience",
+				c.warnf(diag.UnitAudienceEmpty, at(u.Audience), path.field("audience"),
 					"the audience list is empty; it names one or more audiences")
 			}
 			for _, a := range audience {
 				if !contains(audiences, a) {
-					c.warnf(diag.UnknownAudience, at(u.Audience), path+".audience",
+					c.warnf(diag.UnknownAudience, at(u.Audience), path.field("audience"),
 						"unknown audience value %q; known values are %s", a, list(audiences))
 				}
 			}
@@ -117,22 +152,22 @@ func checkUnits(c *checker) {
 		// one of the three values (finding P4).
 		switch scope, ok := u.Scope.Get(); {
 		case u.Scope.IsAbsent():
-			c.infof(diag.UnitScopeDefaulted, here, path+".scope",
+			c.infof(diag.UnitScopeDefaulted, here, path.field("scope"),
 				"the unit declares no scope; %q applies", manifest.ScopeGlobal)
 		case !ok:
-			c.errorf(diag.UnitScopeInvalid, at(u.Scope), path+".scope", "the scope is not text")
+			c.errorf(diag.UnitScopeInvalid, at(u.Scope), path.field("scope"), "the scope is not text")
 		case !contains(scopes, scope):
-			c.errorf(diag.UnitScopeInvalid, at(u.Scope), path+".scope",
+			c.errorf(diag.UnitScopeInvalid, at(u.Scope), path.field("scope"),
 				"the scope %q must be one of %s", scope, list(scopes))
 		}
 
-		c.oneOf(u.Kind, kinds, diag.UnknownKind, path+".kind")
-		c.oneOf(u.Format, formats, diag.UnknownFormat, path+".format")
-		c.oneOf(u.UpdateFrequency, updateFrequencies, diag.UnknownUpdateFrequency, path+".update_frequency")
+		c.oneOf(u.Kind, kinds, diag.UnknownKind, path.field("kind"))
+		c.oneOf(u.Format, formats, diag.UnknownFormat, path.field("format"))
+		c.oneOf(u.UpdateFrequency, updateFrequencies, diag.UnknownUpdateFrequency, path.field("update_frequency"))
 		if indexing, ok := u.Indexing.Get(); ok {
-			c.oneOf(indexing.Mode, indexingModes, diag.UnknownIndexingMode, path+".indexing")
+			c.indexing(indexing, path.field("indexing"))
 		}
-		c.date(u.Validated, path+".validated")
+		c.date(u.Validated, path.field("validated"))
 
 		checkTriggers(c, u, path)
 		checkHintValues(c, u, path)
@@ -140,45 +175,57 @@ func checkUnits(c *checker) {
 		checkContentHash(c, u, path)
 
 		if u.NotForStrict.IsSet() && len(u.NotFor.Value()) == 0 {
-			c.warnf(diag.NotForStrictWithoutNotFor, at(u.NotForStrict), path+".not_for_strict",
+			c.warnf(diag.NotForStrictWithoutNotFor, at(u.NotForStrict), path.field("not_for_strict"),
 				"not_for_strict has no effect: the unit declares no not_for entries")
 		}
 	})
 	checkAliases(c)
 }
 
-func checkTriggers(c *checker, u *manifest.Unit, path string) {
+func checkTriggers(c *checker, u *manifest.Unit, path loc) {
 	triggers, ok := u.Triggers.Get()
 	if !ok {
 		return
 	}
-	if len(triggers) > maxTriggers {
-		c.warnf(diag.TooManyTriggers, at(u.Triggers), path+".triggers",
-			"the unit declares %d triggers; those after the first %d are ignored", len(triggers), maxTriggers)
+	if len(triggers) > manifest.MaxTriggers {
+		c.warnf(diag.TooManyTriggers, at(u.Triggers), path.field("triggers"),
+			"the unit declares %d triggers; those after the first %d are ignored", len(triggers), manifest.MaxTriggers)
 	}
 	for j, trigger := range triggers {
-		if n := utf8.RuneCountInString(trigger); n > maxTriggerLength {
-			c.warnf(diag.TriggerTooLong, at(u.Triggers), fmt.Sprintf("%s.triggers[%d]", path, j),
-				"the trigger is %d characters long; it is cut to %d", n, maxTriggerLength)
+		if longerThan(trigger, manifest.MaxTriggerLength) {
+			c.warnf(diag.TriggerTooLong, at(u.Triggers), path.field("triggers").item(j),
+				"the trigger is longer than %d characters; a consumer reads the first %d",
+				manifest.MaxTriggerLength, manifest.MaxTriggerLength)
 		}
 	}
+}
+
+// longerThan reports whether s has more than n Unicode code points. The
+// length in bytes settles most cases, so the text is counted only when it
+// is between n and 4n bytes long: a trigger of any length costs at most 4n
+// steps.
+func longerThan(s string, n int) bool {
+	if len(s) <= n {
+		return false
+	}
+	return len(s) > utf8.UTFMax*n || utf8.RuneCountInString(s) > n
 }
 
 // checkAliases applies SPEC §4.2a: the pattern of an alias, and a collision
 // with an id or with another alias anywhere in the manifest.
 func checkAliases(c *checker) {
 	owner := map[string]string{} // alias -> id of the unit that declared it first
-	c.eachUnit(func(_ int, u *manifest.Unit, path string) {
+	c.eachUnit(func(_ int, u *manifest.Unit, path loc) {
 		aliases, ok := u.Aliases.Get()
 		if !ok {
 			return
 		}
 		if len(aliases) > maxAliasesPerUnit {
-			c.warnf(diag.TooManyAliases, at(u.Aliases), path+".aliases",
+			c.warnf(diag.TooManyAliases, at(u.Aliases), path.field("aliases"),
 				"the unit declares %d aliases; the recommended limit is %d", len(aliases), maxAliasesPerUnit)
 		}
 		for j, alias := range aliases {
-			aliasPath := fmt.Sprintf("%s.aliases[%d]", path, j)
+			aliasPath := path.field("aliases").item(j)
 			if !isAlias(alias) {
 				c.warnf(diag.AliasPattern, at(u.Aliases), aliasPath,
 					"the alias %q must start with a lowercase letter or digit and contain only lowercase letters, digits, dots, underscores and hyphens", alias)
@@ -198,47 +245,50 @@ func checkAliases(c *checker) {
 
 // checkHintValues applies the rules for the hints of one unit that need no
 // other unit (SPEC §4.10). Nothing in hints makes a manifest invalid.
-func checkHintValues(c *checker, u *manifest.Unit, path string) {
+func checkHintValues(c *checker, u *manifest.Unit, path loc) {
 	hints, ok := u.Hints.Get()
 	if !ok {
 		return
 	}
-	path += ".hints"
-	c.oneOf(hints.TokenEstimateMethod, estimateMethods, diag.UnknownHintValue, path+".token_estimate_method")
-	c.oneOf(hints.LoadStrategy, loadStrategies, diag.UnknownHintValue, path+".load_strategy")
-	c.oneOf(hints.Priority, priorities, diag.UnknownHintValue, path+".priority")
-	c.oneOf(hints.Density, hintDensities, diag.UnknownHintValue, path+".density")
-	for name, value := range map[string]manifest.Opt[int64]{
-		"token_estimate": hints.TokenEstimate, "size_bytes": hints.SizeBytes, "chunk_count": hints.ChunkCount,
-		"chunk_index": hints.ChunkIndex, "total_chunks": hints.TotalChunks,
+	path = path.field("hints")
+	c.oneOf(hints.TokenEstimateMethod, estimateMethods, diag.UnknownHintValue, path.field("token_estimate_method"))
+	c.oneOf(hints.LoadStrategy, loadStrategies, diag.UnknownHintValue, path.field("load_strategy"))
+	c.oneOf(hints.Priority, priorities, diag.UnknownHintValue, path.field("priority"))
+	c.oneOf(hints.Density, hintDensities, diag.UnknownHintValue, path.field("density"))
+	for _, count := range []struct {
+		name  string
+		value manifest.Opt[int64]
+	}{
+		{"token_estimate", hints.TokenEstimate}, {"size_bytes", hints.SizeBytes}, {"chunk_count", hints.ChunkCount},
+		{"chunk_index", hints.ChunkIndex}, {"total_chunks", hints.TotalChunks},
 	} {
-		if n, ok := value.Get(); ok && n < 0 {
-			c.warnf(diag.NegativeValue, at(value), path+"."+name, "%s is %d; it cannot be negative", name, n)
+		if n, ok := count.value.Get(); ok && n < 0 {
+			c.warnf(diag.NegativeValue, at(count.value), path.field(count.name), "%s is %d; it cannot be negative", count.name, n)
 		}
 	}
 	if hints.SummaryAvailable.Or(false) && !hints.SummaryUnit.IsSet() {
-		c.warnf(diag.SummaryUnitMissing, at(hints.SummaryAvailable), path+".summary_unit",
+		c.warnf(diag.SummaryUnitMissing, at(hints.SummaryAvailable), path.field("summary_unit"),
 			"summary_available is true but no summary_unit is named")
 	}
 	index, hasIndex := hints.ChunkIndex.Get()
 	total, hasTotal := hints.TotalChunks.Get()
 	if hasIndex && hasTotal && index > total {
-		c.warnf(diag.ChunkIndexOutOfRange, at(hints.ChunkIndex), path+".chunk_index",
+		c.warnf(diag.ChunkIndexOutOfRange, at(hints.ChunkIndex), path.field("chunk_index"),
 			"chunk_index %d is greater than total_chunks %d", index, total)
 	}
 }
 
-func checkContentStructure(c *checker, u *manifest.Unit, path string) {
+func checkContentStructure(c *checker, u *manifest.Unit, path loc) {
 	structure, ok := u.ContentStructure.Get()
 	if !ok {
 		return
 	}
-	path += ".content_structure"
-	c.oneOf(structure.Primary, modalities, diag.UnknownContentStructureValue, path+".primary")
-	c.oneOf(structure.Density, structureDensities, diag.UnknownContentStructureValue, path+".density")
+	path = path.field("content_structure")
+	c.oneOf(structure.Primary, modalities, diag.UnknownContentStructureValue, path.field("primary"))
+	c.oneOf(structure.Density, structureDensities, diag.UnknownContentStructureValue, path.field("density"))
 	for j, value := range structure.Contains.Value() {
 		if !contains(modalities, value) {
-			c.warnf(diag.UnknownContentStructureValue, at(structure.Contains), fmt.Sprintf("%s.contains[%d]", path, j),
+			c.warnf(diag.UnknownContentStructureValue, at(structure.Contains), path.field("contains").item(j),
 				"unknown value %q; known values are %s", value, list(modalities))
 		}
 	}
@@ -246,9 +296,9 @@ func checkContentStructure(c *checker, u *manifest.Unit, path string) {
 
 // checkContentHash checks the shape of a declared hash (SPEC §4.21). Whether
 // the hash matches the content is a file system rule.
-func checkContentHash(c *checker, u *manifest.Unit, path string) {
+func checkContentHash(c *checker, u *manifest.Unit, path loc) {
 	if u.ContentHash.IsInvalid() {
-		c.errorf(diag.ContentHashMalformed, at(u.ContentHash), path+".content_hash",
+		c.errorf(diag.ContentHashMalformed, at(u.ContentHash), path.field("content_hash"),
 			"content_hash must be a mapping with algorithm and value")
 		return
 	}
@@ -256,7 +306,7 @@ func checkContentHash(c *checker, u *manifest.Unit, path string) {
 	if !ok {
 		return
 	}
-	path += ".content_hash"
+	path = path.field("content_hash")
 	algorithm, hasAlgorithm := hash.Algorithm.Get()
 	value, hasValue := hash.Value.Get()
 	switch {
@@ -265,18 +315,18 @@ func checkContentHash(c *checker, u *manifest.Unit, path string) {
 			"content_hash needs both algorithm and value")
 		return
 	case !contains(hashAlgorithms, algorithm):
-		c.errorf(diag.ContentHashAlgorithm, at(hash.Algorithm), path+".algorithm",
+		c.errorf(diag.ContentHashAlgorithm, at(hash.Algorithm), path.field("algorithm"),
 			"the algorithm %q must be one of %s", algorithm, list(hashAlgorithms))
 		return
 	case !isHex(value):
-		c.errorf(diag.ContentHashMalformed, at(hash.Value), path+".value",
+		c.errorf(diag.ContentHashMalformed, at(hash.Value), path.field("value"),
 			"the value is not a hexadecimal digest")
 		return
 	}
 	// A wrong length cannot match any content, but upstream's fixture for a
 	// valid hash carries 65 digits, so it is a warning here.
 	if want := hexDigits[algorithm]; len(value) != want {
-		c.warnf(diag.ContentHashLength, at(hash.Value), path+".value",
+		c.warnf(diag.ContentHashLength, at(hash.Value), path.field("value"),
 			"a %s digest has %d hexadecimal digits; the value has %d", algorithm, want, len(value))
 	}
 }
@@ -288,7 +338,7 @@ func checkReferences(c *checker) {
 	for _, edge := range graph.Dangling {
 		c.unit = edge.From
 		u := &c.units[edge.Unit]
-		c.warnf(diag.DanglingDependsOn, at(u.DependsOn), fmt.Sprintf("units[%d].depends_on[%d]", edge.Unit, edge.Index),
+		c.warnf(diag.DanglingDependsOn, at(u.DependsOn), field("units").item(edge.Unit).field("depends_on").item(edge.Index),
 			"depends_on names the unknown unit %q; the entry is ignored", edge.To)
 	}
 	// A cycle is not an error: the specification defines the recovery, and
@@ -296,7 +346,7 @@ func checkReferences(c *checker) {
 	for _, edge := range graph.Dropped {
 		c.unit = edge.From
 		u := &c.units[edge.Unit]
-		c.infof(diag.DependsOnCycle, at(u.DependsOn), fmt.Sprintf("units[%d].depends_on[%d]", edge.Unit, edge.Index),
+		c.infof(diag.DependsOnCycle, at(u.DependsOn), field("units").item(edge.Unit).field("depends_on").item(edge.Index),
 			"depends_on %q closes a dependency cycle; the entry is dropped", edge.To)
 	}
 	c.unit = ""
@@ -315,32 +365,32 @@ func checkReferences(c *checker) {
 			superseded[r.To.Value()] = true
 		}
 	}
-	c.eachUnit(func(_ int, u *manifest.Unit, path string) {
+	c.eachUnit(func(_ int, u *manifest.Unit, path loc) {
 		if id, ok := u.ID.Get(); ok && u.IsDeprecated() && !superseded[id] {
-			c.warnf(diag.DeprecatedWithoutSuccessor, at(u.Deprecated), path+".deprecated",
+			c.warnf(diag.DeprecatedWithoutSuccessor, at(u.Deprecated), path.field("deprecated"),
 				"the unit is deprecated but no unit declares supersedes: %s", id)
 		}
 		hints, ok := u.Hints.Get()
 		if !ok {
 			return
 		}
-		path += ".hints"
+		path = path.field("hints")
 		if target, ok := hints.SummaryUnit.Get(); ok && !c.hasUnit(target) {
-			c.warnf(diag.DanglingReference, at(hints.SummaryUnit), path+".summary_unit",
+			c.warnf(diag.DanglingReference, at(hints.SummaryUnit), path.field("summary_unit"),
 				"summary_unit names the unknown unit %q", target)
 		}
 		if target, ok := hints.SummaryOf.Get(); ok {
 			switch original := c.unitByID(target); {
 			case original == nil:
-				c.warnf(diag.DanglingReference, at(hints.SummaryOf), path+".summary_of",
+				c.warnf(diag.DanglingReference, at(hints.SummaryOf), path.field("summary_of"),
 					"summary_of names the unknown unit %q", target)
 			case !original.Hints.Value().SummaryAvailable.Or(false):
-				c.warnf(diag.SummaryNotAnnounced, at(hints.SummaryOf), path+".summary_of",
+				c.warnf(diag.SummaryNotAnnounced, at(hints.SummaryOf), path.field("summary_of"),
 					"summary_of names unit %q, which does not declare summary_available: true", target)
 			}
 		}
 		if target, ok := hints.ChunkOf.Get(); ok && !c.hasUnit(target) {
-			c.warnf(diag.DanglingReference, at(hints.ChunkOf), path+".chunk_of",
+			c.warnf(diag.DanglingReference, at(hints.ChunkOf), path.field("chunk_of"),
 				"chunk_of names the unknown unit %q", target)
 		}
 	})
@@ -351,19 +401,22 @@ func checkReferences(c *checker) {
 // that fails either rule is ignored by a consumer.
 func checkRelationships(c *checker) {
 	for i, r := range c.m.Relationships.Value() {
-		path := fmt.Sprintf("relationships[%d]", i)
+		path := field("relationships").item(i)
 		here := atBlock(r.Block)
-		for name, end := range map[string]manifest.Opt[string]{"from": r.From, "to": r.To} {
-			if !c.required(end, here, path+"."+name) {
+		for _, end := range []struct {
+			name string
+			unit manifest.Opt[string]
+		}{{"from", r.From}, {"to", r.To}} {
+			if !c.required(end.unit, here, path.field(end.name)) {
 				continue
 			}
-			if !c.hasUnit(end.Value()) {
-				c.warnf(diag.DanglingRelationship, at(end), path+"."+name,
-					"the relationship names the unknown unit %q; it is ignored", end.Value())
+			if !c.hasUnit(end.unit.Value()) {
+				c.warnf(diag.DanglingRelationship, at(end.unit), path.field(end.name),
+					"the relationship names the unknown unit %q; it is ignored", end.unit.Value())
 			}
 		}
-		if c.required(r.Type, here, path+".type") {
-			c.oneOf(r.Type, relationshipTypes, diag.UnknownRelationshipType, path+".type")
+		if c.required(r.Type, here, path.field("type")) {
+			c.oneOf(r.Type, relationshipTypes, diag.UnknownRelationshipType, path.field("type"))
 		}
 	}
 }
@@ -372,22 +425,23 @@ func checkRelationships(c *checker) {
 // unit.
 func checkTemporal(c *checker) {
 	if root, ok := c.m.Temporal.Get(); ok {
-		c.moment(root.ValidFrom, "temporal.valid_from")
-		c.moment(root.ValidUntil, "temporal.valid_until")
-		c.moment(root.RecordedAt, "temporal.recorded_at")
+		path := field("temporal")
+		c.bound(root.ValidFrom, path.field("valid_from"))
+		c.bound(root.ValidUntil, path.field("valid_until"))
+		c.moment(root.RecordedAt, path.field("recorded_at"))
 	}
 	// A reference in the form prefix:id points into an included manifest and
 	// cannot be checked without it.
 	composed := len(c.m.Composition.Value().Includes.Value()) > 0
 
 	successor := make([]int, len(c.units)) // index of the unit that supersedes, or -1
-	c.eachUnit(func(i int, u *manifest.Unit, path string) {
+	c.eachUnit(func(i int, u *manifest.Unit, path loc) {
 		successor[i] = -1
-		path += ".temporal"
+		path = path.field("temporal")
 		if own, ok := u.Temporal.Get(); ok {
-			c.moment(own.ValidFrom, path+".valid_from")
-			c.moment(own.ValidUntil, path+".valid_until")
-			c.moment(own.RecordedAt, path+".recorded_at")
+			c.bound(own.ValidFrom, path.field("valid_from"))
+			c.bound(own.ValidUntil, path.field("valid_until"))
+			c.moment(own.RecordedAt, path.field("recorded_at"))
 		}
 		window := c.m.EffectiveTemporal(u)
 		here := atBlock(window.Block).or(atBlock(u.Block))
@@ -400,7 +454,7 @@ func checkTemporal(c *checker) {
 		if next, known := c.byID[target]; known {
 			successor[i] = next
 		} else if !composed || !hasPrefix(target) {
-			c.warnf(diag.DanglingReference, at(window.SupersededBy).or(here), path+".superseded_by",
+			c.warnf(diag.DanglingReference, at(window.SupersededBy).or(here), path.field("superseded_by"),
 				"superseded_by names the unknown unit %q", target)
 		}
 	})
@@ -410,36 +464,74 @@ func checkTemporal(c *checker) {
 		c.unit = u.ID.Value()
 		window := c.m.EffectiveTemporal(u)
 		c.errorf(diag.TemporalSupersededCycle, at(window.SupersededBy).or(atBlock(u.Block)),
-			fmt.Sprintf("units[%d].temporal.superseded_by", i),
+			field("units").item(i).field("temporal.superseded_by"),
 			"the superseded_by chain from unit %q leads back to itself", u.ID.Value())
 	}
 	c.unit = ""
 }
 
-// moment warns when a set temporal field is not an ISO 8601 date or
-// datetime.
-func (c *checker) moment(o manifest.Opt[string], path string) {
+// The one rule for a date or a time in a manifest is the rule of package
+// temporal: a date written YYYY-MM-DD, or an RFC 3339 datetime with an
+// offset. Nothing else is read as a time: no datetime without a zone, no
+// lower-case t, no missing seconds.
+const momentForms = "a date (YYYY-MM-DD) or an RFC 3339 datetime with an offset, such as 2026-06-01T12:00:00Z"
+
+// moment warns when a set field that records a time cannot be read.
+func (c *checker) moment(o manifest.Opt[string], path loc) {
 	if value, ok := o.Get(); ok {
-		if _, valid := parseMoment(value); !valid {
-			c.warnf(diag.InvalidDate, at(o), path, "%q is not an ISO 8601 date or datetime", value)
+		if _, err := temporal.ParseBound(value); err != nil {
+			c.warnf(diag.InvalidDate, at(o), path, "%q is not %s", value, momentForms)
+		}
+	}
+}
+
+// bound warns when an end of a validity window cannot be read. Such a
+// window is never active: the value is not ignored, because ignoring it
+// would leave the window open at that end.
+func (c *checker) bound(o manifest.Opt[string], path loc) {
+	if value, ok := o.Get(); ok {
+		if _, err := temporal.ParseBound(value); err != nil {
+			c.warnf(diag.InvalidDate, at(o), path,
+				"%q is not %s; a window with an end that cannot be read is never active", value, momentForms)
 		}
 	}
 }
 
 // window applies the two warnings on a validity window: an empty window and
-// a window that has ended with no successor named.
-func (c *checker) window(from, until manifest.Opt[string], hasSuccessor bool, here pos, path string) {
-	end, hasEnd := parseMoment(until.Value())
-	if !until.IsSet() || !hasEnd {
+// a window that has ended with no successor named. An end that cannot be
+// read was reported by bound, or by the reader when its type is wrong; the
+// window is then never active and neither warning adds to that.
+func (c *checker) window(from, until manifest.Opt[string], hasSuccessor bool, here pos, path loc) {
+	if from.IsInvalid() || until.IsInvalid() || !until.IsSet() {
 		return
 	}
-	if start, ok := parseMoment(from.Value()); from.IsSet() && ok && end.end.Before(start.start) {
-		c.warnf(diag.TemporalWindowEmpty, at(until).or(here), path+".valid_until",
+	w, err := temporal.ParseWindow(from.Value(), until.Value())
+	if err != nil {
+		return
+	}
+	if w.Empty() {
+		c.warnf(diag.TemporalWindowEmpty, at(until).or(here), path.field("valid_until"),
 			"valid_until %s is earlier than valid_from %s; the window is empty", until.Value(), from.Value())
 	}
-	if !c.opts.Now.IsZero() && end.end.Before(c.opts.Now) && !hasSuccessor {
-		c.warnf(diag.TemporalExpired, at(until).or(here), path+".valid_until",
+	if hasSuccessor {
+		return
+	}
+	if c.opts.Now.IsZero() {
+		c.expiryNotChecked = true
+		return
+	}
+	if w.Until.Last().Before(c.opts.Now) {
+		c.warnf(diag.TemporalExpired, at(until).or(here), path.field("valid_until"),
 			"valid_until %s is in the past and no superseded_by is set", until.Value())
+	}
+}
+
+// reportRulesNotRun says which rules did not run for want of an option, so
+// that a caller who forgot the option does not read silence as a pass.
+func reportRulesNotRun(c *checker) {
+	if c.expiryNotChecked {
+		c.infof(diag.TemporalExpiryNotChecked, atBlock(c.m.Block), field("temporal"),
+			"the manifest has a valid_until with no successor, and the rule for an expired window did not run: no evaluation time was given")
 	}
 }
 
@@ -499,10 +591,10 @@ func cycleStarts(successor []int) []int {
 // unit.
 func checkDiscovery(c *checker) {
 	if root, ok := c.m.Discovery.Get(); ok {
-		c.discoveryValues(root, "discovery")
+		c.discoveryValues(root, field("discovery"))
 	}
-	c.eachUnit(func(_ int, u *manifest.Unit, path string) {
-		path += ".discovery"
+	c.eachUnit(func(_ int, u *manifest.Unit, path loc) {
+		path = path.field("discovery")
 		if own, ok := u.Discovery.Get(); ok {
 			c.discoveryValues(own, path)
 		}
@@ -521,46 +613,46 @@ func checkDiscovery(c *checker) {
 			// unit with no confidence takes the default of 1.0 and breaks
 			// the rule too.
 			if !hasConfidence {
-				c.errorf(diag.RumoredConfidenceCeiling, at(d.VerificationStatus).or(here), path+".confidence",
+				c.errorf(diag.RumoredConfidenceCeiling, at(d.VerificationStatus).or(here), path.field("confidence"),
 					"a rumored unit must declare a confidence below 0.5; none is declared")
 			} else if confidence >= 0.5 {
-				c.errorf(diag.RumoredConfidenceCeiling, at(d.Confidence).or(here), path+".confidence",
+				c.errorf(diag.RumoredConfidenceCeiling, at(d.Confidence).or(here), path.field("confidence"),
 					"a rumored unit must declare a confidence below 0.5, got %v", confidence)
 			}
 		case "declared":
 			if hasConfidence && (confidence < 0.5 || confidence >= 0.8) {
-				c.warnf(diag.ConfidenceOutsideBand, at(d.Confidence).or(here), path+".confidence",
+				c.warnf(diag.ConfidenceOutsideBand, at(d.Confidence).or(here), path.field("confidence"),
 					"a declared unit should have a confidence from 0.5 up to 0.8, got %v", confidence)
 			}
 		case "verified":
 			if hasConfidence && confidence < 0.8 {
-				c.warnf(diag.ConfidenceOutsideBand, at(d.Confidence).or(here), path+".confidence",
+				c.warnf(diag.ConfidenceOutsideBand, at(d.Confidence).or(here), path.field("confidence"),
 					"a verified unit should have a confidence of 0.8 or more, got %v", confidence)
 			}
 			if !d.VerifiedBy.IsSet() {
-				c.warnf(diag.VerifiedWithoutVerifiedBy, at(d.VerificationStatus).or(here), path+".verified_by",
+				c.warnf(diag.VerifiedWithoutVerifiedBy, at(d.VerificationStatus).or(here), path.field("verified_by"),
 					"the unit is verified but verified_by does not say by whom")
 			}
 		}
 		if d.VerifiedAt.IsSet() && (status == "rumored" || status == "declared" || status == "observed") {
-			c.warnf(diag.VerifiedAtUnexpected, at(d.VerifiedAt).or(here), path+".verified_at",
+			c.warnf(diag.VerifiedAtUnexpected, at(d.VerifiedAt).or(here), path.field("verified_at"),
 				"verified_at is set but the verification_status is %s", status)
 		}
 		if target, ok := d.ContradictedBy.Get(); ok && !c.hasUnit(target) {
-			c.warnf(diag.DanglingReference, at(d.ContradictedBy).or(here), path+".contradicted_by",
+			c.warnf(diag.DanglingReference, at(d.ContradictedBy).or(here), path.field("contradicted_by"),
 				"contradicted_by names the unknown unit %q", target)
 		}
 	})
 }
 
 // discoveryValues checks the values of one written discovery block.
-func (c *checker) discoveryValues(d manifest.Discovery, path string) {
-	c.oneOf(d.VerificationStatus, verificationStatuses, diag.UnknownVerificationStatus, path+".verification_status")
-	c.oneOf(d.Source, discoverySources, diag.UnknownDiscoverySource, path+".source")
-	c.moment(d.ObservedAt, path+".observed_at")
-	c.moment(d.VerifiedAt, path+".verified_at")
+func (c *checker) discoveryValues(d manifest.Discovery, path loc) {
+	c.oneOf(d.VerificationStatus, verificationStatuses, diag.UnknownVerificationStatus, path.field("verification_status"))
+	c.oneOf(d.Source, discoverySources, diag.UnknownDiscoverySource, path.field("source"))
+	c.moment(d.ObservedAt, path.field("observed_at"))
+	c.moment(d.VerifiedAt, path.field("verified_at"))
 	if confidence, ok := d.Confidence.Get(); ok && (confidence < 0 || confidence > 1) {
-		c.warnf(diag.ConfidenceOutOfRange, at(d.Confidence), path+".confidence",
+		c.warnf(diag.ConfidenceOutOfRange, at(d.Confidence), path.field("confidence"),
 			"confidence %v is outside the range 0.0 to 1.0", confidence)
 	}
 }
@@ -569,16 +661,16 @@ func (c *checker) discoveryValues(d manifest.Discovery, path string) {
 // authority (SPEC §4.11, §4.12, §4.16, §4.17).
 func checkAccess(c *checker) {
 	if visibility, ok := c.m.Visibility.Get(); ok {
-		c.visibility(visibility, "visibility")
+		c.visibility(visibility, field("visibility"))
 	}
 	if authority, ok := c.m.Authority.Get(); ok {
-		c.authority(authority, "authority")
+		c.authority(authority, field("authority"))
 	}
 
 	gated := false
-	c.eachUnit(func(_ int, u *manifest.Unit, path string) {
-		c.oneOf(u.Access, accessLevels, diag.UnknownAccess, path+".access")
-		c.oneOf(u.Sensitivity, sensitivities, diag.UnknownSensitivity, path+".sensitivity")
+	c.eachUnit(func(_ int, u *manifest.Unit, path loc) {
+		c.oneOf(u.Access, accessLevels, diag.UnknownAccess, path.field("access"))
+		c.oneOf(u.Sensitivity, sensitivities, diag.UnknownSensitivity, path.field("sensitivity"))
 		// An unknown access level is read as restricted, so it needs an
 		// auth block like any other level that is not public.
 		access := u.EffectiveAccess()
@@ -586,14 +678,14 @@ func checkAccess(c *checker) {
 			gated = true
 		}
 		if u.AuthScope.IsSet() && access != manifest.AccessRestricted {
-			c.warnf(diag.AuthScopeWithoutRestricted, at(u.AuthScope), path+".auth_scope",
+			c.warnf(diag.AuthScopeWithoutRestricted, at(u.AuthScope), path.field("auth_scope"),
 				"auth_scope has no meaning unless access is restricted; access is %s", access)
 		}
 		if visibility, ok := u.Visibility.Get(); ok {
-			c.visibility(visibility, path+".visibility")
+			c.visibility(visibility, path.field("visibility"))
 		}
 		if authority, ok := u.Authority.Get(); ok {
-			c.authority(authority, path+".authority")
+			c.authority(authority, path.field("authority"))
 		}
 	})
 
@@ -605,7 +697,7 @@ func checkAccess(c *checker) {
 	if !ok {
 		// Not in the specification's list of warnings; upstream's fixture
 		// level3/valid-with-payment expects it.
-		c.warnf(diag.AuthBlockMissing, root, "auth",
+		c.warnf(diag.AuthBlockMissing, root, field("auth"),
 			"units with access authenticated or restricted exist, but the manifest declares no auth block")
 		return
 	}
@@ -617,23 +709,23 @@ func checkAccess(c *checker) {
 		}
 	}
 	if onlyNone {
-		c.warnf(diag.AuthOnlyNone, at(auth.Methods).or(root), "auth.methods",
+		c.warnf(diag.AuthOnlyNone, at(auth.Methods).or(root), field("auth.methods"),
 			`units with access authenticated or restricted exist, but the only auth method is "none"`)
 	}
 }
 
-func (c *checker) visibility(v manifest.Visibility, path string) {
-	c.oneOf(v.Default, sensitivities, diag.UnknownSensitivity, path+".default")
+func (c *checker) visibility(v manifest.Visibility, path loc) {
+	c.oneOf(v.Default, sensitivities, diag.UnknownSensitivity, path.field("default"))
 	for j, condition := range v.Conditions.Value() {
-		conditionPath := fmt.Sprintf("%s.conditions[%d]", path, j)
+		conditionPath := path.field("conditions").item(j)
 		if !condition.When.IsSet() || !condition.Then.IsSet() {
 			c.warnf(diag.VisibilityConditionIncomplete, atBlock(condition.Block), conditionPath,
 				"a visibility condition needs both when and then")
 		}
 		if then, ok := condition.Then.Get(); ok {
-			c.oneOf(then.Sensitivity, sensitivities, diag.UnknownSensitivity, conditionPath+".then.sensitivity")
+			c.oneOf(then.Sensitivity, sensitivities, diag.UnknownSensitivity, conditionPath.field("then.sensitivity"))
 			if authority, ok := then.Authority.Get(); ok {
-				c.authority(authority, conditionPath+".then.authority")
+				c.authority(authority, conditionPath.field("then.authority"))
 			}
 		}
 	}
@@ -642,16 +734,30 @@ func (c *checker) visibility(v manifest.Visibility, path string) {
 // authority warns about a permission value outside the vocabulary, on the
 // five actions of the specification and on custom actions alike. A consumer
 // treats such a value as denied.
-func (c *checker) authority(a manifest.Authority, path string) {
-	for name, value := range map[string]manifest.Opt[string]{
-		"read": a.Read, "summarize": a.Summarize, "modify": a.Modify,
-		"share_externally": a.ShareExternally, "execute": a.Execute,
+func (c *checker) authority(a manifest.Authority, path loc) {
+	for _, action := range []struct {
+		name  string
+		value manifest.Opt[string]
+	}{
+		{"read", a.Read}, {"summarize", a.Summarize}, {"modify", a.Modify},
+		{"share_externally", a.ShareExternally}, {"execute", a.Execute},
 	} {
-		c.oneOf(value, permissions, diag.UnknownAuthorityValue, path+"."+name)
+		c.oneOf(action.value, permissions, diag.UnknownAuthorityValue, path.field(action.name))
 	}
-	for name, node := range a.Extra {
+	// The custom actions are the unknown fields of the block, which the
+	// model keeps in a map; they are reported in the order of their names.
+	names := make([]string, 0, len(a.Extra))
+	for name := range a.Extra {
+		names = append(names, name)
+	}
+	sort.Strings(names)
+	for _, name := range names {
+		if c.full(diag.SeverityWarning) {
+			break
+		}
+		node := a.Extra[name]
 		if !contains(permissions, node.Text) {
-			c.warnf(diag.UnknownAuthorityValue, pos{node.Line, node.Column}, path+"."+name,
+			c.warnf(diag.UnknownAuthorityValue, pos{node.Line, node.Column}, path.field(diag.Clip(name, diag.MaxValueLength/2)),
 				"unknown value for the action %q; known values are %s", name, list(permissions))
 		}
 	}

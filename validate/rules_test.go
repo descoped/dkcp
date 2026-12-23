@@ -1,6 +1,7 @@
 package validate_test
 
 import (
+	"strconv"
 	"strings"
 	"time"
 
@@ -47,6 +48,30 @@ func playbook(fields ...string) string {
 
 func manifests(entries string) string { return "manifests:\n" + entries }
 
+// manySubsetTests renders a manifest where every one of the playbooks uses
+// every one of the skills. Each skill allows the same tokens and one more,
+// and each playbook denies those tokens and another one, so every pair is
+// compared to its last token and no step is nullified. Judging it takes
+// playbooks x skills x tokens comparisons, from a file whose size grows
+// with their sum.
+func manySubsetTests(playbooks, skills, tokens int) string {
+	var b strings.Builder
+	b.WriteString(head)
+	list := numberedLong("t", tokens)
+	b.WriteString("x-allowed: &allowed [" + list + ",kept]\nx-denied: &denied [" + list + ",other]\nx-steps: &steps [")
+	for i := 0; i < skills; i++ {
+		b.WriteString("{id: s" + strconv.Itoa(i) + ", uses: sk" + strconv.Itoa(i) + "},")
+	}
+	b.WriteString("]\nunits:\n")
+	for i := 0; i < skills; i++ {
+		b.WriteString("  - {id: sk" + strconv.Itoa(i) + ", path: a.md, intent: i, scope: global, audience: [agent], kind: skill, load_eligible: true, action_scope: {tools: *allowed}}\n")
+	}
+	for i := 0; i < playbooks; i++ {
+		b.WriteString("  - {id: pb" + strconv.Itoa(i) + ", path: a.md, intent: i, scope: global, audience: [agent], kind: playbook, steps: *steps, action_scope: {deny: {tools: *denied}}}\n")
+	}
+	return b.String()
+}
+
 const platform = "  - {id: platform, url: \"https://example.com/knowledge.yaml\"}\n"
 
 var rules = []rule{
@@ -88,6 +113,14 @@ var rules = []rule{
 		miss("release", root(`version: "1.2.0"`)),
 		miss("pre-release", root(`version: "1.0.0-rc.1+build.5"`)),
 		miss("absent", one()),
+		hit("empty pre-release before a build", root(`version: "1.2.3-+"`)),
+		hit("empty identifier", root(`version: "1.2.3-a..b"`)),
+		hit("two builds", root(`version: "1.2.3+a+b"`)),
+		hit("numeric pre-release with a leading zero", root(`version: "1.2.3-01"`)),
+		hit("spaces", root(`version: "1.2.3- x y"`)),
+		hit("a letter outside ASCII", root(`version: "1.2.3-α"`)),
+		miss("a build identifier may have a leading zero", root(`version: "1.2.3+001"`)),
+		miss("hyphens inside a pre-release", root(`version: "1.0.0-alpha-beta.0.x-y"`)),
 	}},
 	{diag.InvalidDate, isWarning, []ruleCase{
 		hit("updated", root(`updated: "13.06.2026"`)),
@@ -96,6 +129,12 @@ var rules = []rule{
 		hit("discovery", one(`discovery: {observed_at: yesterday}`)),
 		miss("date", root("updated: 2026-06-13")),
 		miss("datetime in temporal", one(`temporal: {valid_from: "2026-01-01T00:00:00Z", valid_until: "2026-12-31"}`)),
+		hit("a datetime with no offset", one(`temporal: {valid_from: "2026-01-01T00:00:00"}`)),
+		hit("a datetime with no seconds", one(`temporal: {valid_until: "2026-01-01T00:00Z"}`)),
+		hit("a lower-case t", one(`discovery: {verified_at: "2026-01-01t00:00:00Z"}`)),
+		hit("a datetime where a date belongs", root(`updated: "2026-06-13T00:00:00Z"`)),
+		hit("federation link", root(manifests("  - {id: m, url: \"https://example.com/k.yaml\", temporal: {valid_until: \"31.12.2026\"}}\n"))),
+		miss("a numeric offset and a fraction", one(`temporal: {recorded_at: "2026-01-01T00:00:00.123+02:00"}`)),
 	}},
 
 	// Units.
@@ -375,6 +414,15 @@ var rules = []rule{
 		{name: "ends today", src: one(`temporal: {valid_until: "2026-06-01"}`), opts: june},
 		{name: "has a successor", src: doc("", unit("a", `temporal: {valid_until: "2026-05-31", superseded_by: b}`), unit("b")), opts: june},
 		{name: "no clock given", src: one(`temporal: {valid_until: "2020-01-01"}`)},
+		{name: "an end that cannot be read is not judged", src: one(`temporal: {valid_until: "2020-01-01T00:00"}`), opts: june},
+	}},
+	{diag.TemporalExpiryNotChecked, isInfo, []ruleCase{
+		hit("no clock given", one(`temporal: {valid_until: "2020-01-01"}`)),
+		hit("federation link", root(manifests("  - {id: m, url: \"https://example.com/k.yaml\", temporal: {valid_until: \"2020-01-01\"}}\n"))),
+		{name: "a clock is given", src: one(`temporal: {valid_until: "2020-01-01"}`), opts: june},
+		miss("no valid_until", one(`temporal: {valid_from: "2020-01-01"}`)),
+		miss("a successor is named", doc("", unit("a", `temporal: {valid_until: "2020-01-01", superseded_by: b}`), unit("b"))),
+		miss("an end that cannot be read", one(`temporal: {valid_until: soon}`)),
 	}},
 
 	// Discovery.
@@ -469,8 +517,31 @@ var rules = []rule{
 	{diag.PlaybookDenyMalformed, isError, []ruleCase{
 		hit("text", doc("", plainSkill, playbook("steps: [{id: one, uses: s}]", "action_scope: {deny: everything}"))),
 		hit("a dimension that is not a list", doc("", plainSkill, playbook("steps: [{id: one, uses: s}]", "action_scope: {deny: {tools: shell}}"))),
+		hit("an entry that is not text", doc("", plainSkill, playbook("steps: [{id: one, uses: s}]", "action_scope: {tools: [x], deny: {tools: [a, {b: c}]}}"))),
+		hit("an empty entry", doc("", plainSkill, playbook("steps: [{id: one, uses: s}]", "action_scope: {deny: {paths: [/etc, ~]}}"))),
 		miss("well formed", doc("", plainSkill, playbook("steps: [{id: one, uses: s}]", "action_scope: {deny: {tools: [shell]}}"))),
-		miss("a skill is not rejected for it", one("kind: skill", "action_scope: {deny: everything}")),
+		miss("a skill has a code of its own", one("kind: skill", "action_scope: {deny: everything}")),
+	}},
+	{diag.DenyMalformed, isError, []ruleCase{
+		hit("text", one("kind: skill", "action_scope: {deny: everything}")),
+		hit("a dimension that is not a list", one("kind: skill", "action_scope: {deny: {capabilities: net}}")),
+		hit("an entry that is not text", one("kind: skill", "action_scope: {tools: [x], deny: {tools: [a, {b: c}]}}")),
+		miss("well formed", one("kind: skill", "action_scope: {tools: [x], deny: {tools: [a]}}")),
+		miss("a playbook has the code of the specification", doc("", plainSkill, playbook("steps: [{id: one, uses: s}]", "action_scope: {deny: everything}"))),
+		miss("a dropped entry in an allow list only narrows", one("kind: skill", "action_scope: {tools: [x, [y]], deny: {tools: [a]}}")),
+	}},
+	{diag.ListEntryMalformed, isError, []ruleCase{
+		hit("units", head+"units:\n  - just-text\n"+unit("a")),
+		hit("only entries that are not units", head+"units: [just-text]\n"),
+		hit("grant_ceiling.sources", root("grant_ceiling: {sources: [oops]}")),
+		hit("sources of a task type", root("task_types: [{id: t, grant_ceiling: {sources: [oops, {id: s, authority_level: observe}]}}]")),
+		hit("mandatory_sources", root("grant_ceiling: {sources: [{id: s, authority_level: observe}], mandatory_sources: [s, [t]]}")),
+		hit("steps", doc("", plainSkill, playbook("steps: [oops, {id: s, uses: s}]"))),
+		hit("manifests", root("manifests: [oops]")),
+		hit("charter never", one("charter: {scope: {never: [deploy, [delete]]}, authority: suggest}")),
+		miss("every entry has the right type", doc("grant_ceiling: {sources: [{id: s, authority_level: observe}], mandatory_sources: [s]}\n"+manifests(platform),
+			plainSkill, playbook("steps: [{id: one, uses: s}]"), unit("c", "charter: {scope: {never: [deploy]}, authority: suggest}"))),
+		miss("a list of text elsewhere stays a warning", one("triggers: [x, [y]]", "not_for: [a, [b]]")),
 	}},
 	{diag.PlaybookWithoutSteps, isError, []ruleCase{
 		hit("no steps", doc("", playbook())),
@@ -520,6 +591,12 @@ var rules = []rule{
 		hit("the playbook denies the only tool", doc("", eligibleSkill, playbook("steps: [{id: one, uses: s}]", "action_scope: {deny: {tools: [shell]}}"))),
 		hit("the skill denies its own tool", doc("", unit("s", "kind: skill", "action_scope: {tools: [shell], deny: {tools: [shell]}}"), playbook("steps: [{id: one, uses: s}]"))),
 		miss("one tool is left", doc("", unit("s", "kind: skill", "action_scope: {tools: [shell, git]}"), playbook("steps: [{id: one, uses: s}]", "action_scope: {deny: {tools: [shell]}}"))),
+		miss("one tool is left after the skill's own deny", doc("", unit("s", "kind: skill", "action_scope: {tools: [shell, git, shell], deny: {tools: [shell]}}"), playbook("steps: [{id: one, uses: s}]", "action_scope: {deny: {tools: [curl]}}"))),
+		hit("the two denies together cover the tools", doc("", unit("s", "kind: skill", "action_scope: {tools: [shell, git, shell], deny: {tools: [shell]}}"), playbook("steps: [{id: one, uses: s}]", "action_scope: {deny: {tools: [git, curl]}}"))),
+	}},
+	{diag.LintBudgetExceeded, isInfo, []ruleCase{
+		hit("many playbooks, each denying everything many skills allow", manySubsetTests(120, 120, 1000)),
+		miss("a few", manySubsetTests(3, 3, 10)),
 	}},
 	{diag.EligiblePlaybookInlineStep, isError, []ruleCase{
 		hit("inline step", doc("", eligibleSkill, playbook("load_eligible: true", "steps: [{id: one, uses: s}, {id: two, action: \"Ask\"}]"))),
@@ -658,6 +735,10 @@ var rules = []rule{
 		hit("a path", root(manifests("  - {id: m, url: /security/knowledge.yaml}\n"))),
 		hit("absent", root(manifests("  - {id: m}\n"))),
 		miss("https", root(manifests(platform))),
+		hit("a port that is not a number", root(manifests("  - {id: m, url: \"https://127.0.0.1:x/k\"}\n"))),
+		hit("a broken escape", root(manifests("  - {id: m, url: \"https://localhost/%zz\"}\n"))),
+		hit("no host", root(manifests("  - {id: m, url: \"https:///k.yaml\"}\n"))),
+		hit("a percent-encoded host name", root(manifests("  - {id: m, url: \"https://%6c%6f%63%61%6c%68%6f%73%74/k\"}\n"))),
 	}},
 	{diag.ManifestRefSupersededCycle, isError, []ruleCase{
 		hit("two references", root(manifests("  - {id: m1, url: \"https://example.com/1.yaml\", temporal: {superseded_by: m2}}\n  - {id: m2, url: \"https://example.com/2.yaml\", temporal: {superseded_by: m1}}\n"))),
@@ -678,6 +759,20 @@ var rules = []rule{
 		hit("IPv4 mapped in IPv6", root(manifests("  - {id: m, url: \"https://[::ffff:10.0.0.1]/k.yaml\"}\n"))),
 		miss("public name", root(manifests(platform))),
 		miss("public address", root(manifests("  - {id: m, url: \"https://93.184.216.34/k.yaml\"}\n"))),
+		hit("loopback in two parts", root(manifests("  - {id: m, url: \"https://127.1/k\"}\n"))),
+		hit("loopback as one number", root(manifests("  - {id: m, url: \"https://2130706433/k\"}\n"))),
+		hit("loopback in hexadecimal", root(manifests("  - {id: m, url: \"https://0x7f.0.0.1/k\"}\n"))),
+		hit("loopback in octal", root(manifests("  - {id: m, url: \"https://0177.0.0.1/k\"}\n"))),
+		hit("zero", root(manifests("  - {id: m, url: \"https://0/k\"}\n"))),
+		hit("IPv4-compatible IPv6", root(manifests("  - {id: m, url: \"https://[::10.0.0.1]/k\"}\n"))),
+		hit("carrier-grade NAT", root(manifests("  - {id: m, url: \"https://100.64.0.1/k\"}\n"))),
+		hit("a trailing dot and a port", root(manifests("  - {id: m, url: \"https://LocalHost.:8443/k\"}\n"))),
+		hit("behind user information", root(manifests("  - {id: m, url: \"https://example.com@127.0.0.1/k\"}\n"))),
+		hit("an include source", root("composition: {includes: [{source: \"https://10.0.0.1/base.yaml\"}]}")),
+		hit("an include source that cannot be parsed", root("composition: {includes: [{source: \"https://127.0.0.1:x/base.yaml\"}]}")),
+		miss("a name with digits", root(manifests("  - {id: m, url: \"https://k8s.example.com/k\"}\n"))),
+		miss("an include source with a public name", root("composition: {includes: [{source: \"https://example.com/base.yaml\"}]}")),
+		miss("an include source that is a path", root("composition: {includes: [{source: base/knowledge.yaml}]}")),
 	}},
 	{diag.ContextEmpty, isWarning, []ruleCase{
 		hit("empty", root(manifests("  - {id: m, url: \"https://example.com/k.yaml\", context: []}\n"))),
@@ -708,6 +803,8 @@ var rules = []rule{
 		hit("http manifest", root("serving: {manifest: [\"http://example.com/knowledge.yaml\"]}")),
 		hit("http mcp", root("serving: {mcp: [\"https://example.com/mcp\", \"http://example.com/mcp\"]}")),
 		hit("not a URL", root("serving: {manifest: [example.com/knowledge.yaml]}")),
+		hit("entries that are not text", root("serving: {manifest: [[\"http://x\"], {a: b}]}")),
+		hit("one entry that is not text beside a good one", root("serving: {mcp: [\"https://example.com/mcp\", [x]]}")),
 		miss("https", root("serving: {manifest: [\"https://example.com/knowledge.yaml\"], mcp: [\"https://example.com/mcp\"]}")),
 		miss("an empty list asserts that nothing is served", root("serving: {manifest: [], mcp: []}")),
 	}},

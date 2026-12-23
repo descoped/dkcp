@@ -235,6 +235,10 @@ const (
 	// TemporalExpired (warning): valid_until is in the past and no
 	// superseded_by is set. Reported only when the caller gives the time.
 	TemporalExpired Code = "temporal_expired"
+	// TemporalExpiryNotChecked (info): the rule for temporal_expired did
+	// not run because the caller gave no evaluation time, and the manifest
+	// has a valid_until the rule would have judged.
+	TemporalExpiryNotChecked Code = "temporal_expiry_not_checked"
 
 	// Discovery (SPEC §4.18).
 
@@ -286,6 +290,20 @@ const (
 	DenyEmpty Code = "deny_empty"
 	// DenyOverlapsAllow (warning): a token is both allowed and denied.
 	DenyOverlapsAllow Code = "deny_overlaps_allow"
+	// ListEntryMalformed (error): an entry of a list is not of the type the
+	// list holds, in a list where an empty entry is already an error or
+	// where a missing entry would widen what is allowed: units, steps,
+	// manifests, the sources and mandatory_sources of a grant_ceiling, and
+	// the never list of a charter.
+	ListEntryMalformed Code = "list_entry_malformed"
+	// DenyMalformed (error): the deny block of an action_scope on a unit
+	// that is not a playbook is not a mapping of lists of text. A deny that
+	// cannot be read in full would forbid less than its author wrote.
+	DenyMalformed Code = "deny_malformed"
+	// LintBudgetExceeded (info): the step_self_nullified lint stopped
+	// before it had judged every step, because the comparisons it needs
+	// grew out of proportion to the manifest.
+	LintBudgetExceeded Code = "lint_budget_exceeded"
 	// PlaybookDenyMalformed (error): the deny block of a playbook is not a
 	// mapping of lists.
 	PlaybookDenyMalformed Code = "playbook_deny_malformed"

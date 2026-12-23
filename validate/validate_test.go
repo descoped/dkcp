@@ -256,6 +256,15 @@ func FuzzValidate(f *testing.F) {
 		m.Map()
 		m.MapCompact()
 		m.Dependencies()
+		for i, u := range m.EffectiveUnits() {
+			u.EffectiveTriggers()
+			u.EffectiveAccess()
+			m.EffectiveSensitivity(&m.EffectiveUnits()[i])
+			m.EffectiveAuthority(&u).Value().Permission("execute")
+			m.EffectiveIndexing(&u)
+			m.EffectiveDelegation(&u)
+			m.EffectiveTemporal(&u)
+		}
 	})
 }
 
@@ -275,15 +284,17 @@ func TestDiagnosticsAreTruncated(t *testing.T) {
 		t.Fatalf("with the default limit: %d diagnostics", len(all))
 	}
 
+	// The limit is the number of entries returned: eight warnings, the
+	// error and the notice.
 	cut := run(t, src, validate.Options{MaxDiagnostics: 10})
-	if len(cut) != 12 {
-		t.Fatalf("%d diagnostics, want 12: the limit, the error and the notice", len(cut))
+	if len(cut) != 10 {
+		t.Fatalf("%d diagnostics, want 10", len(cut))
 	}
 	if !diag.Has(diag.WithSeverity(cut, diag.SeverityError), diag.ServingNotHTTPS) {
 		t.Error("the error after the limit must be kept")
 	}
 	last := cut[len(cut)-1]
-	if last.Code != diag.DiagnosticsTruncated || last.Severity != diag.SeverityInfo || !strings.Contains(last.Message, "41") {
+	if last.Code != diag.DiagnosticsTruncated || last.Severity != diag.SeverityInfo || !strings.HasPrefix(last.Message, "42 more") {
 		t.Errorf("last diagnostic = %v", last)
 	}
 }
@@ -328,7 +339,7 @@ func TestLargeListsStayFast(t *testing.T) {
 	)
 	start := time.Now()
 	diags := run(t, src, validate.Options{})
-	if elapsed := time.Since(start); elapsed > 5*time.Second {
+	if elapsed := time.Since(start); elapsed > slowdown*5*time.Second {
 		t.Errorf("validation took %v", elapsed)
 	}
 	if !diag.Has(diags, diag.DiagnosticsTruncated) {

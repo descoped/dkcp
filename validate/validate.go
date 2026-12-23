@@ -16,6 +16,8 @@ package validate
 
 import (
 	"fmt"
+	"strconv"
+	"strings"
 	"time"
 
 	"github.com/descoped/dkcp/diag"
@@ -30,8 +32,11 @@ const SpecVersion = "0.34"
 // does not need the current time.
 type Options struct {
 	// Now is the time to judge validity windows against. When it is zero,
-	// the rules that need the current time (an expired valid_until with no
-	// successor) are skipped. The library never reads the clock itself.
+	// the one rule that needs the current time (an expired valid_until with
+	// no successor) does not run, and an info notice with the code
+	// temporal_expiry_not_checked says so when the manifest has a
+	// valid_until that the rule would have judged. The library never reads
+	// the clock itself.
 	Now time.Time
 
 	// Strict raises to an error the warnings for input that breaks a MUST of
@@ -41,12 +46,13 @@ type Options struct {
 	// applies the recovery and continues.
 	Strict bool
 
-	// MaxDiagnostics is the most diagnostics Validate returns; zero means
-	// DefaultMaxDiagnostics. When there are more, the rest are counted and
-	// not listed, and a final diagnostic with the code
-	// diagnostics_truncated says how many. If any diagnostic is an error,
-	// an error is among those listed, so the verdict does not depend on
-	// the limit.
+	// MaxDiagnostics is the most diagnostics Validate returns, the notice
+	// of truncation included; zero means DefaultMaxDiagnostics, and the
+	// smallest limit is 2. When there are more, the first MaxDiagnostics-1
+	// in the order of the rules are listed, and the last entry, with the
+	// code diagnostics_truncated, says how many are not. If any diagnostic
+	// is an error, an error is among those listed, so the verdict does not
+	// depend on the limit. The same manifest always gives the same list.
 	MaxDiagnostics int
 
 	// File system rules are added here in a later version: a root directory
@@ -69,10 +75,11 @@ func Validate(m *manifest.Manifest, opts Options) []diag.Diagnostic {
 	if m == nil {
 		return nil
 	}
-	c := &checker{m: m, opts: opts, units: m.Units.Value(), byID: map[string]int{}, limit: opts.MaxDiagnostics}
-	if c.limit <= 0 {
-		c.limit = DefaultMaxDiagnostics
+	limit := opts.MaxDiagnostics
+	if limit <= 0 {
+		limit = DefaultMaxDiagnostics
 	}
+	c := &checker{m: m, opts: opts, units: m.Units.Value(), byID: map[string]int{}, diags: diag.NewCollector(limit)}
 	for i := range c.units {
 		if id, ok := c.units[i].ID.Get(); ok && id != "" {
 			if _, seen := c.byID[id]; !seen {
@@ -85,14 +92,8 @@ func Validate(m *manifest.Manifest, opts Options) []diag.Diagnostic {
 	}
 	// The seam for file system rules: a second list, run only when Options
 	// carries a root directory.
-	diag.Sort(c.out)
-	if c.dropped > 0 {
-		c.out = append(c.out, diag.Diagnostic{
-			Code: diag.DiagnosticsTruncated, Severity: diag.SeverityInfo,
-			Message: fmt.Sprintf("%d more diagnostics are not listed", c.dropped),
-		})
-	}
-	return c.out
+	c.diags.Sort()
+	return c.diags.Diagnostics()
 }
 
 // staticRules are the rules that read only the manifest, in the order of the
@@ -116,6 +117,7 @@ var staticRules = []func(*checker){
 	checkServing,
 	checkTrustAndAuth,
 	checkPaymentAndLimits,
+	reportRulesNotRun,
 }
 
 // strictCodes are the warnings Options.Strict raises to errors.
@@ -131,16 +133,79 @@ var strictCodes = map[diag.Code]bool{
 type checker struct {
 	m     *manifest.Manifest
 	opts  Options
-	out   []diag.Diagnostic
+	diags *diag.Collector
+	// units is the list as written. Validation judges what the author
+	// wrote, so a later unit that repeats an id is checked like any other.
 	units []manifest.Unit
 	// byID maps a unit id to the index of its first occurrence.
 	byID map[string]int
 	// unit is the id of the unit being checked, for diagnostics.
 	unit string
-	// limit is the most diagnostics to keep; dropped counts the rest.
-	limit    int
-	dropped  int
-	hasError bool
+	// expiryNotChecked is set when a window that the expiry rule would
+	// judge was met and Options.Now is zero.
+	expiryNotChecked bool
+}
+
+// maxSteps is the most steps a loc holds. The deepest path a rule builds
+// has eight.
+const maxSteps = 12
+
+// loc is the path of a field in the manifest, such as
+// units[3].hints.token_estimate. It is a short list of steps, passed by
+// value, and becomes text only when a diagnostic is listed: most fields are
+// never reported, and a rule that built the text for every field it looks
+// at would spend most of its time doing that.
+type loc struct {
+	steps [maxSteps]locStep
+	n     int
+}
+
+// locStep is a field name, or the index of a list entry when name is empty.
+type locStep struct {
+	name  string
+	index int
+}
+
+// field returns the path of a root field. The name may hold several names
+// joined by dots.
+func field(name string) loc { return loc{}.field(name) }
+
+// field returns the path of a field under l.
+func (l loc) field(name string) loc {
+	if l.n < maxSteps {
+		l.steps[l.n] = locStep{name: name}
+		l.n++
+	}
+	return l
+}
+
+// item returns the path of entry i of the list at l.
+func (l loc) item(i int) loc {
+	if l.n < maxSteps {
+		l.steps[l.n] = locStep{index: i}
+		l.n++
+	}
+	return l
+}
+
+// String renders the path. The names come from the rules; the one name
+// that comes from the manifest, a custom authority action, is cut before it
+// is added. So the length of a path is bounded.
+func (l loc) String() string {
+	var b strings.Builder
+	for _, step := range l.steps[:l.n] {
+		if step.name == "" {
+			b.WriteByte('[')
+			b.WriteString(strconv.Itoa(step.index))
+			b.WriteByte(']')
+			continue
+		}
+		if b.Len() > 0 {
+			b.WriteByte('.')
+		}
+		b.WriteString(step.name)
+	}
+	return b.String()
 }
 
 // pos is a source position.
@@ -163,53 +228,56 @@ func (p pos) or(fallback pos) pos {
 	return p
 }
 
-func (c *checker) add(sev diag.Severity, code diag.Code, p pos, path, format string, args ...any) {
+// full reports whether a diagnostic of the severity would not be listed. A
+// rule that loops over a long list checks it to stop early.
+func (c *checker) full(sev diag.Severity) bool {
+	return !c.diags.Accepts(sev)
+}
+
+func (c *checker) add(sev diag.Severity, code diag.Code, p pos, path loc, format string, args ...any) {
 	if c.opts.Strict && sev == diag.SeverityWarning && strictCodes[code] {
 		sev = diag.SeverityError
 	}
-	if len(c.out) >= c.limit {
-		c.dropped++
-		// One error is kept past the limit, so that the verdict never
-		// depends on how many warnings came first.
-		if sev != diag.SeverityError || c.hasError {
-			return
-		}
+	// Nothing is built for a diagnostic that would not be listed: neither
+	// the message nor the path.
+	if !c.diags.Accepts(sev) {
+		c.diags.Omit(1)
+		return
 	}
-	c.hasError = c.hasError || sev == diag.SeverityError
 	// A value from the manifest is cut before it is repeated in a message.
 	for i, arg := range args {
 		if text, ok := arg.(string); ok {
 			args[i] = diag.Clip(text, diag.MaxValueLength)
 		}
 	}
-	c.out = append(c.out, diag.Diagnostic{
+	c.diags.Add(diag.Diagnostic{
 		Code:     code,
 		Severity: sev,
 		Message:  fmt.Sprintf(format, args...),
-		Path:     diag.Clip(path, 2*diag.MaxValueLength),
+		Path:     path.String(),
 		Unit:     diag.Clip(c.unit, diag.MaxValueLength),
 		Line:     p.line,
 		Column:   p.column,
 	})
 }
 
-func (c *checker) errorf(code diag.Code, p pos, path, format string, args ...any) {
+func (c *checker) errorf(code diag.Code, p pos, path loc, format string, args ...any) {
 	c.add(diag.SeverityError, code, p, path, format, args...)
 }
 
-func (c *checker) warnf(code diag.Code, p pos, path, format string, args ...any) {
+func (c *checker) warnf(code diag.Code, p pos, path loc, format string, args ...any) {
 	c.add(diag.SeverityWarning, code, p, path, format, args...)
 }
 
-func (c *checker) infof(code diag.Code, p pos, path, format string, args ...any) {
+func (c *checker) infof(code diag.Code, p pos, path loc, format string, args ...any) {
 	c.add(diag.SeverityInfo, code, p, path, format, args...)
 }
 
 // eachUnit calls f for every unit with the diagnostic context set to it.
-func (c *checker) eachUnit(f func(i int, u *manifest.Unit, path string)) {
+func (c *checker) eachUnit(f func(i int, u *manifest.Unit, path loc)) {
 	for i := range c.units {
 		c.unit = c.units[i].ID.Value()
-		f(i, &c.units[i], fmt.Sprintf("units[%d]", i))
+		f(i, &c.units[i], field("units").item(i))
 	}
 	c.unit = ""
 }
@@ -230,7 +298,7 @@ func (c *checker) unitByID(id string) *manifest.Unit {
 }
 
 // oneOf warns when a set value is not in the vocabulary.
-func (c *checker) oneOf(o manifest.Opt[string], vocabulary []string, code diag.Code, path string) {
+func (c *checker) oneOf(o manifest.Opt[string], vocabulary []string, code diag.Code, path loc) {
 	value, ok := o.Get()
 	if !ok || contains(vocabulary, value) {
 		return
@@ -240,7 +308,7 @@ func (c *checker) oneOf(o manifest.Opt[string], vocabulary []string, code diag.C
 
 // required warns when a field the specification marks REQUIRED inside an
 // optional block is absent, invalid or empty.
-func (c *checker) required(o manifest.Opt[string], parent pos, path string) bool {
+func (c *checker) required(o manifest.Opt[string], parent pos, path loc) bool {
 	if value, ok := o.Get(); ok && value != "" {
 		return true
 	}
@@ -249,7 +317,7 @@ func (c *checker) required(o manifest.Opt[string], parent pos, path string) bool
 }
 
 // https warns when a set URL does not use HTTPS.
-func (c *checker) https(o manifest.Opt[string], path string) {
+func (c *checker) https(o manifest.Opt[string], path loc) {
 	if value, ok := o.Get(); ok && !isHTTPS(value) {
 		c.warnf(diag.HTTPSRequired, at(o), path, "the URL %q must use https", value)
 	}

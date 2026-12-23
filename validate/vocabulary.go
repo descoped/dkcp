@@ -2,7 +2,8 @@ package validate
 
 import (
 	"strings"
-	"time"
+
+	"github.com/descoped/dkcp/temporal"
 )
 
 // The vocabularies of the specification. An unknown value never makes a
@@ -58,7 +59,13 @@ func contains(list []string, value string) bool {
 	return false
 }
 
-func list(values []string) string { return strings.Join(values, ", ") }
+// vocabulary is a list of values for a message. It is joined only when the
+// message is built, which is not the case for a diagnostic over the limit.
+type vocabulary []string
+
+func (v vocabulary) String() string { return strings.Join(v, ", ") }
+
+func list(values []string) vocabulary { return values }
 
 func isHTTPS(url string) bool {
 	return len(url) > len("https://") && strings.EqualFold(url[:len("https://")], "https://")
@@ -107,32 +114,11 @@ func isHex(s string) bool {
 	return true
 }
 
-// isDate reports whether s is a calendar date written YYYY-MM-DD.
+// isDate reports whether s is a calendar date written YYYY-MM-DD, by the
+// rule of package temporal.
 func isDate(s string) bool {
-	_, err := time.Parse("2006-01-02", s)
-	return err == nil && len(s) == len("2006-01-02")
-}
-
-// moment is a point or a day on the time line, read from a temporal field.
-type moment struct {
-	// start and end bound the value: equal for a datetime, the first and
-	// the last instant of the UTC day for a date.
-	start, end time.Time
-}
-
-// parseMoment reads an ISO 8601 date or datetime. A date means the whole UTC
-// day. A datetime without a zone is read as UTC.
-func parseMoment(s string) (moment, bool) {
-	if isDate(s) {
-		day, _ := time.Parse("2006-01-02", s)
-		return moment{start: day, end: day.Add(24*time.Hour - time.Nanosecond)}, true
-	}
-	for _, layout := range []string{time.RFC3339Nano, "2006-01-02T15:04:05.999999999", "2006-01-02T15:04"} {
-		if t, err := time.Parse(layout, s); err == nil {
-			return moment{start: t, end: t}, true
-		}
-	}
-	return moment{}, false
+	b, err := temporal.ParseBound(s)
+	return err == nil && b.IsDate()
 }
 
 // versionKnown reports whether v is a version of the specification this
@@ -153,28 +139,81 @@ func versionKnown(v string) bool {
 	return n >= 1 && n <= 34 && n != 15
 }
 
-// isSemver reports whether v has the MAJOR.MINOR.PATCH core of Semantic
-// Versioning 2.0.0, with an optional pre-release and build part.
+// isSemver reports whether v is a version by the grammar of Semantic
+// Versioning 2.0.0 (semver.org, "Backus-Naur Form Grammar for Valid SemVer
+// Versions"):
+//
+//	<valid semver> ::= <version core>
+//	                 | <version core> "-" <pre-release>
+//	                 | <version core> "+" <build>
+//	                 | <version core> "-" <pre-release> "+" <build>
+//
+// The core is three numeric identifiers joined by dots. A pre-release and a
+// build are one or more identifiers joined by dots, each of ASCII letters,
+// digits and hyphens and never empty. A numeric identifier, in the core or
+// in a pre-release, has no leading zero; a build identifier may have one.
 func isSemver(v string) bool {
-	core := v
-	if i := strings.IndexAny(v, "-+"); i >= 0 {
-		core = v[:i]
-		if i == len(v)-1 {
-			return false
-		}
+	// The first "+" starts the build, and a build holds no "+".
+	rest, build, hasBuild := strings.Cut(v, "+")
+	if hasBuild && !semverIdentifiers(build, false) {
+		return false
 	}
-	parts := strings.Split(core, ".")
+	// The first "-" after the core starts the pre-release, which may hold
+	// more hyphens. The core holds none.
+	core, pre, hasPre := strings.Cut(rest, "-")
+	if hasPre && !semverIdentifiers(pre, true) {
+		return false
+	}
+	parts := strings.SplitN(core, ".", 4)
 	if len(parts) != 3 {
 		return false
 	}
-	for _, p := range parts {
-		if p == "" || (len(p) > 1 && p[0] == '0') {
+	for _, part := range parts {
+		if !semverNumeric(part) {
 			return false
 		}
-		for i := 0; i < len(p); i++ {
-			if p[i] < '0' || p[i] > '9' {
+	}
+	return true
+}
+
+// semverIdentifiers reports whether s is one or more identifiers joined by
+// dots. noLeadingZero applies the rule for numeric pre-release identifiers.
+func semverIdentifiers(s string, noLeadingZero bool) bool {
+	for {
+		id, rest, more := strings.Cut(s, ".")
+		if id == "" {
+			return false
+		}
+		digitsOnly := true
+		for i := 0; i < len(id); i++ {
+			ch := id[i]
+			switch {
+			case ch >= '0' && ch <= '9':
+			case (ch >= 'a' && ch <= 'z') || (ch >= 'A' && ch <= 'Z') || ch == '-':
+				digitsOnly = false
+			default:
 				return false
 			}
+		}
+		if noLeadingZero && digitsOnly && len(id) > 1 && id[0] == '0' {
+			return false
+		}
+		if !more {
+			return true
+		}
+		s = rest
+	}
+}
+
+// semverNumeric reports whether s is a numeric identifier: 0, or digits
+// with no leading zero.
+func semverNumeric(s string) bool {
+	if s == "" || (len(s) > 1 && s[0] == '0') {
+		return false
+	}
+	for i := 0; i < len(s); i++ {
+		if s[i] < '0' || s[i] > '9' {
+			return false
 		}
 	}
 	return true

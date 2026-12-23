@@ -69,6 +69,7 @@ level2/valid-not-for.yaml: valid
 level2/valid-skill-action-scope-spend.yaml: valid
 level2/valid-skill-action-scope.yaml: valid
 level2/valid-temporal.yaml: valid
+  info     temporal_expiry_not_checked
 level2/valid-with-auth-scope.yaml: valid
 level2/valid-with-dependencies.yaml: valid
 level2/valid-with-discovery.yaml: valid
