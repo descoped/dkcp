@@ -1,6 +1,7 @@
 package signature
 
 import (
+	"crypto/sha256"
 	"encoding/base64"
 	"encoding/hex"
 	"os"
@@ -400,6 +401,19 @@ func TestCorpusUpstreamManifestVerifies(t *testing.T) {
 	crlf := []byte(strings.ReplaceAll(string(manifest), "\n", "\r\n"))
 	if changed := Verify(crlf, sigFile); changed.Verified {
 		t.Error("the manifest with CRLF line endings verifies")
+	}
+}
+
+// TestResignedEnvelopeIsTheFileOfItsProvenance recomputes the SHA-256 that
+// testdata/upstream-resigned/PROVENANCE.md states for the copied envelope, so that an edit to the copy is seen.
+func TestResignedEnvelopeIsTheFileOfItsProvenance(t *testing.T) {
+	const want = "6f25e594ba10670cae7c7e03b1c26951764f3b098d175998f86a2b95e907afb1"
+	sum := sha256.Sum256(readFile(t, "testdata/upstream-resigned/knowledge.yaml.sig"))
+	if got := hex.EncodeToString(sum[:]); got != want {
+		t.Fatalf("the copied envelope has the SHA-256 %s, its provenance says %s", got, want)
+	}
+	if provenance := string(readFile(t, "testdata/upstream-resigned/PROVENANCE.md")); !strings.Contains(provenance, want) {
+		t.Fatal("PROVENANCE.md does not state the SHA-256 this test checks")
 	}
 }
 
