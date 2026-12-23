@@ -56,14 +56,16 @@ func TestDiagnosticsAreTruncated(t *testing.T) {
 	if m == nil {
 		t.Fatal("no manifest")
 	}
-	if got, want := len(diags), manifest.MaxDiagnostics+2; got != want {
-		t.Fatalf("%d diagnostics, want %d: the limit, the error and the notice", got, want)
+	// The limit is the number of entries returned, the notice included.
+	if got, want := len(diags), manifest.MaxDiagnostics; got != want {
+		t.Fatalf("%d diagnostics, want %d", got, want)
 	}
 	if !diag.Has(diag.WithSeverity(diags, diag.SeverityError), diag.PathEscapesRoot) {
 		t.Error("the error after the limit must be kept, or the verdict would depend on the limit")
 	}
+	// 1,501 diagnostics, 999 listed.
 	last := diags[len(diags)-1]
-	if last.Code != diag.DiagnosticsTruncated || last.Severity != diag.SeverityInfo || !strings.Contains(last.Message, "501") {
+	if last.Code != diag.DiagnosticsTruncated || last.Severity != diag.SeverityInfo || !strings.HasPrefix(last.Message, "502 more") {
 		t.Errorf("last diagnostic = %v", last)
 	}
 }

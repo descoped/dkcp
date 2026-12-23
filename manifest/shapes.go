@@ -17,18 +17,18 @@ type License struct {
 	Short bool
 }
 
-func (l *License) decodeNode(d *decoder, n *document.Node, path string) bool {
+func (l *License) decodeNode(d *decoder, n *document.Node) bool {
 	switch n.Kind {
 	case document.ScalarKind:
 		l.Short = true
 		l.Line, l.Column = n.Line, n.Column
-		l.SPDX.set(reflect.ValueOf(n.Text), n)
+		l.SPDX.set(reflect.ValueOf(n.Text), n, 0)
 		return true
 	case document.MappingKind:
-		d.decodeStruct(reflect.ValueOf(l).Elem(), n, path)
+		d.decodeStruct(reflect.ValueOf(l).Elem(), n)
 		return true
 	}
-	d.wrongType(n, path, "an SPDX identifier or a mapping")
+	d.wrongType(n, "an SPDX identifier or a mapping")
 	return false
 }
 
@@ -52,17 +52,17 @@ type Indexing struct {
 	AttributionRequired Opt[bool]     `kcp:"attribution_required"`
 }
 
-func (x *Indexing) decodeNode(d *decoder, n *document.Node, path string) bool {
+func (x *Indexing) decodeNode(d *decoder, n *document.Node) bool {
 	switch n.Kind {
 	case document.ScalarKind:
 		x.Line, x.Column = n.Line, n.Column
-		x.Mode.set(reflect.ValueOf(n.Text), n)
+		x.Mode.set(reflect.ValueOf(n.Text), n, 0)
 		return true
 	case document.MappingKind:
-		d.decodeStruct(reflect.ValueOf(x).Elem(), n, path)
+		d.decodeStruct(reflect.ValueOf(x).Elem(), n)
 		return true
 	}
-	d.wrongType(n, path, "a keyword or a mapping")
+	d.wrongType(n, "a keyword or a mapping")
 	return false
 }
 
@@ -80,7 +80,7 @@ type Count struct {
 	Unlimited bool
 }
 
-func (c *Count) decodeNode(d *decoder, n *document.Node, path string) bool {
+func (c *Count) decodeNode(d *decoder, n *document.Node) bool {
 	if n.Kind == document.ScalarKind {
 		if n.Text == "unlimited" {
 			c.Unlimited = true
@@ -91,7 +91,7 @@ func (c *Count) decodeNode(d *decoder, n *document.Node, path string) bool {
 			return true
 		}
 	}
-	d.wrongType(n, path, `an integer or "unlimited"`)
+	d.wrongType(n, `an integer or "unlimited"`)
 	return false
 }
 
@@ -106,20 +106,20 @@ func (c Count) plain(bool) any {
 // string is a list of one.
 type StringList []string
 
-func (s *StringList) decodeNode(d *decoder, n *document.Node, path string) bool {
+func (s *StringList) decodeNode(d *decoder, n *document.Node) bool {
 	switch n.Kind {
 	case document.ScalarKind:
 		*s = StringList{n.Text}
 		return true
 	case document.SequenceKind:
 		var items []string
-		if !d.decodeList(reflect.ValueOf(&items).Elem(), n, path) {
+		if !d.decodeList(reflect.ValueOf(&items).Elem(), n) {
 			return false
 		}
 		*s = items
 		return true
 	}
-	d.wrongType(n, path, "text or a list of text")
+	d.wrongType(n, "text or a list of text")
 	return false
 }
 

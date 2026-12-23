@@ -37,10 +37,12 @@ type Unit struct {
 	UpdateFrequency Opt[string]   `kcp:"update_frequency"`
 	Indexing        Opt[Indexing] `kcp:"indexing"`
 
-	DependsOn  Opt[[]string]  `kcp:"depends_on"`
-	Supersedes Opt[string]    `kcp:"supersedes"`
-	Triggers   Opt[[]string]  `kcp:"triggers"`
-	Hints      Opt[UnitHints] `kcp:"hints"`
+	DependsOn  Opt[[]string] `kcp:"depends_on"`
+	Supersedes Opt[string]   `kcp:"supersedes"`
+	// Triggers holds the triggers as written. EffectiveTriggers is the
+	// list a consumer matches against.
+	Triggers Opt[[]string]  `kcp:"triggers"`
+	Hints    Opt[UnitHints] `kcp:"hints"`
 
 	Access      Opt[string] `kcp:"access"`
 	AuthScope   Opt[string] `kcp:"auth_scope"`

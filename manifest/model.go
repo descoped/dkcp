@@ -53,12 +53,18 @@ type Manifest struct {
 	Agents              Opt[[]Agent]      `kcp:"agents"`
 	GrantCeiling        Opt[GrantCeiling] `kcp:"grant_ceiling"`
 
-	// Units is the list of knowledge units. Required and not empty.
+	// Units is the list of knowledge units as written, a later unit that
+	// repeats an id included. Required and not empty. EffectiveUnits is
+	// the list a consumer reads.
 	Units Opt[[]Unit] `kcp:"units"`
 	// Relationships are explicit relationships between units (SPEC §5).
 	Relationships Opt[[]Relationship] `kcp:"relationships"`
 
 	doc *document.Document
+	// effective caches EffectiveUnits for the list effectiveOf holds; it is
+	// only used while Units still is that list.
+	effective   []Unit
+	effectiveOf Opt[[]Unit]
 }
 
 // ManifestHints is the root hints block: aggregate figures for the manifest
