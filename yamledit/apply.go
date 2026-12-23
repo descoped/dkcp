@@ -32,6 +32,23 @@ func (f *File) Apply(edits ...Edit) ([]byte, error) {
 	return out, nil
 }
 
+// Check plans the edits, each by itself, and returns the refusal of the
+// first that cannot be made: the errors Apply gives for the file, the path,
+// the node and the value of one edit. It writes nothing and does not read
+// the whole file, so a caller with many edits can find the ones to leave out
+// before it applies the rest.
+//
+// Edits that pass can still be refused together: whether they touch the same
+// bytes, and the size and the structure of the result, only Apply can say.
+func (f *File) Check(edits ...Edit) error {
+	for _, e := range edits {
+		if _, err := e.plan(f); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 func (f *File) apply(edits []Edit) ([]byte, *Error) {
 	plans := make([]*plan, 0, len(edits))
 	size := len(f.src)
