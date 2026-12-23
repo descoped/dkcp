@@ -76,9 +76,9 @@ const (
 	// CodeAllowlistScopeEmpty (warning): an entry has a scope with no domains. The scope covers no origin, so the
 	// entry has standing nowhere and pins nothing.
 	CodeAllowlistScopeEmpty diag.Code = "allowlist_scope_empty"
-	// CodeAllowlistScopeNotNormalized (warning): a scope domain has a form no derived origin has: a scheme,
+	// CodeAllowlistScopeNotNormalized (error): a scope domain has a form no derived origin has: a scheme,
 	// credentials, an upper-case host, a trailing slash, a .git suffix or white space. Scope matching is exact,
-	// so the domain covers nothing a git remote gives.
+	// so the domain would cover nothing and the pin its author meant would be missing without a word.
 	CodeAllowlistScopeNotNormalized diag.Code = "allowlist_scope_not_normalized"
 	// CodeAllowlistPolicyUnknownMember (warning): policy has a member other than require_quantum_safe. It is
 	// ignored (SPEC.md §16.2b).
@@ -580,8 +580,8 @@ func build(keys []Key, policy Policy, ds []diag.Diagnostic) (Allowlist, []diag.D
 				if domain == "" {
 					at(CodeAllowlistScopeInvalid, diag.SeverityError, "scope.domains", "a scope domain is a non-empty string")
 				} else if problem := domainProblem(domain); problem != "" {
-					at(CodeAllowlistScopeNotNormalized, diag.SeverityWarning, "scope.domains",
-						"the domain has a form no origin has, so it covers nothing and pins nothing: "+problem)
+					at(CodeAllowlistScopeNotNormalized, diag.SeverityError, "scope.domains",
+						"the domain has a form no origin has, so it would cover nothing and pin nothing: "+problem)
 				}
 			}
 		} else {

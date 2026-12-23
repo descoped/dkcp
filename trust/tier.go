@@ -313,8 +313,9 @@ func (e EnvelopeFile) Present() bool {
 
 // ReadEnvelope reads the signature envelope of the manifest file manifestName through root: the file with
 // ".sig" added to the name. A file that does not exist is [NoEnvelope]. A file that exists and cannot be read,
-// and a symbolic link whose target is missing, give an EnvelopeFile that Decide refuses with envelope_unreadable. A file larger than an envelope may be is
-// not read in full; it is refused by the strict parser as too large.
+// and a symbolic link whose target is missing, give an EnvelopeFile that Decide refuses with
+// envelope_unreadable. A file over signature.MaxEnvelopeSize is not read in full; the strict parser refuses it
+// as too large.
 func ReadEnvelope(root *os.Root, manifestName string) EnvelopeFile {
 	data, err := readLimited(root, manifestName+signature.EnvelopeSuffix, signature.MaxEnvelopeSize)
 	switch {
@@ -370,8 +371,9 @@ type Input struct {
 	// Origin is where the manifest was loaded from. The zero Origin is unknown.
 	Origin Origin
 	// Model is the manifest parsed from the same bytes, for what it declares about itself: serving.manifest and
-	// trust.content_integrity.signing. It may be nil; the declarations then count as absent. A model that was
-	// parsed from other bytes is refused.
+	// trust.content_integrity.signing. It may be nil; the declarations then count as absent, and the decision
+	// gives the tier only: ForUnit and Load refuse every unit. A model that was parsed from other bytes, or built
+	// in code and so parsed from none, is refused.
 	Model *manifest.Manifest
 	// RetrievedFrom is the final URL, after redirects, when the manifest was retrieved over HTTP(S). It is empty
 	// for a manifest read from a file or a checkout.
@@ -466,7 +468,7 @@ func decide(in Input, verify func(manifest, envelope []byte) signature.Result) D
 		return d.fail(ReasonEnvelopeUnreadable, "the signature envelope could not be read: "+errText(in.Envelope.err))
 	}
 	if in.Model != nil {
-		if doc := in.Model.Document(); doc != nil && !bytes.Equal(doc.Bytes(), in.Manifest) {
+		if doc := in.Model.Document(); doc == nil || !bytes.Equal(doc.Bytes(), in.Manifest) {
 			return d.fail(ReasonManifestModelMismatch, "the parsed manifest was not parsed from the bytes being judged")
 		}
 	}

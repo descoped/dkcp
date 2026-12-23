@@ -74,8 +74,8 @@ var (
 func both(t *testing.T, d Decision, root *os.Root, u *manifest.Unit, opts ServeOptions) UnitDecision {
 	t.Helper()
 	ctx := context.Background()
-	got := d.ForUnit(ctx, root, u, opts)
-	data, loaded := d.Load(ctx, root, u, opts)
+	got := of(d, u).ForUnit(ctx, root, u, opts)
+	data, loaded := of(d, u).Load(ctx, root, u, opts)
 	if loaded.Outcome != got.Outcome || loaded.Code != got.Code || loaded.ContentVerified != got.ContentVerified ||
 		loaded.StandingContext != got.StandingContext {
 		t.Errorf("ForUnit gives %s %q %s, Load gives %s %q %s", got.Outcome, got.Code, got.ContentVerified,
@@ -202,20 +202,20 @@ func TestForUnitDirectoryHash(t *testing.T) {
 		t.Fatal(err)
 	}
 	u := unitOf(t, "path: docs\ncontent_hash:\n  algorithm: sha256\n  value: \""+digest.Value+"\"")
-	if got := trusted.ForUnit(ctx, root, u, ServeOptions{}); got.Outcome != Served || got.ContentVerified != ContentVerifiedTrue {
+	if got := of(trusted, u).ForUnit(ctx, root, u, ServeOptions{}); got.Outcome != Served || got.ContentVerified != ContentVerifiedTrue {
 		t.Errorf("ForUnit: %+v", got)
 	}
 	bad := unitOf(t, "path: docs\ncontent_hash:\n  algorithm: sha256\n  value: \""+sha("x")+"\"")
-	if got := trusted.ForUnit(ctx, root, bad, ServeOptions{}); got.Code != integrity.CodeMismatch {
+	if got := of(trusted, bad).ForUnit(ctx, root, bad, ServeOptions{}); got.Code != integrity.CodeMismatch {
 		t.Errorf("ForUnit with another digest: %+v", got)
 	}
 	for _, unit := range []*manifest.Unit{u, unitOf(t, "path: docs")} {
-		data, got := trusted.Load(ctx, root, unit, ServeOptions{})
+		data, got := of(trusted, unit).Load(ctx, root, unit, ServeOptions{})
 		if data != nil || got.Outcome != Refused || got.Code != integrity.CodeNotRegular || got.ContentVerified == ContentVerifiedTrue {
 			t.Errorf("Load of a directory: %d bytes, %+v", len(data), got)
 		}
 	}
-	if got := trusted.ForUnit(ctx, root, unitOf(t, "path: docs"), ServeOptions{}); got.Outcome != Served {
+	if got := of(trusted, unitOf(t, "path: docs")).ForUnit(ctx, root, unitOf(t, "path: docs"), ServeOptions{}); got.Outcome != Served {
 		t.Errorf("ForUnit of a directory with no hash: %+v", got)
 	}
 }
@@ -262,7 +262,7 @@ func TestLoadReturnsTheBytesItChecked(t *testing.T) {
 	root, dir := contentDir(t)
 	ctx := context.Background()
 	u := unitOf(t, "path: doc.md\ncontent_hash:\n  algorithm: sha256\n  value: \""+sha("# Document\n")+"\"")
-	data, got := trusted.Load(ctx, root, u, ServeOptions{})
+	data, got := of(trusted, u).Load(ctx, root, u, ServeOptions{})
 	if string(data) != "# Document\n" || got.Outcome != Served || got.ContentVerified != ContentVerifiedTrue ||
 		!got.Integrity.Verified() || got.Integrity.Observed.Value != sha("# Document\n") {
 		t.Fatalf("%q, %+v", data, got)
@@ -271,12 +271,12 @@ func TestLoadReturnsTheBytesItChecked(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, "doc.md"), []byte("# Changed\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	data, got = trusted.Load(ctx, root, u, ServeOptions{})
+	data, got = of(trusted, u).Load(ctx, root, u, ServeOptions{})
 	if data != nil || got.Code != integrity.CodeMismatch || got.ContentVerified != ContentVerifiedMismatch ||
 		got.Integrity.Observed.Value != sha("# Changed\n") {
 		t.Errorf("%q, %+v", data, got)
 	}
-	data, got = unsigned.Load(ctx, root, unitOf(t, "path: doc.md"), ServeOptions{})
+	data, got = of(unsigned, unitOf(t, "path: doc.md")).Load(ctx, root, unitOf(t, "path: doc.md"), ServeOptions{})
 	if string(data) != "# Changed\n" || got.Outcome != Served || got.ContentVerified != ContentVerifiedAbsent {
 		t.Errorf("without a hash: %q, %+v", data, got)
 	}
@@ -292,7 +292,7 @@ func TestLoadSizeLimit(t *testing.T) {
 		limit int64
 		want  string
 	}{{int64(len(content)), ""}, {int64(len(content)) - 1, integrity.CodeTooLarge}, {1, integrity.CodeTooLarge}, {0, ""}, {-5, ""}} {
-		data, got := unsigned.Load(ctx, root, u, ServeOptions{MaxContentSize: tc.limit})
+		data, got := of(unsigned, u).Load(ctx, root, u, ServeOptions{MaxContentSize: tc.limit})
 		if got.Code != tc.want || (tc.want == "" && string(data) != content) || (tc.want != "" && data != nil) {
 			t.Errorf("limit %d: %q, %+v", tc.limit, data, got)
 		}
@@ -301,7 +301,7 @@ func TestLoadSizeLimit(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, "big.md"), big, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if data, got := unsigned.Load(ctx, root, unitOf(t, "path: big.md"), ServeOptions{}); data != nil || got.Code != integrity.CodeTooLarge {
+	if data, got := of(unsigned, unitOf(t, "path: big.md")).Load(ctx, root, unitOf(t, "path: big.md"), ServeOptions{}); data != nil || got.Code != integrity.CodeTooLarge {
 		t.Errorf("a file over the default limit: %d bytes, %+v", len(data), got)
 	}
 }
@@ -346,21 +346,21 @@ func TestForUnitMissingArguments(t *testing.T) {
 	if got := trusted.ForUnit(ctx, root, nil, ServeOptions{}); got.Outcome != Refused || got.Code != CodeUnitMissing {
 		t.Errorf("no unit: %+v", got)
 	}
-	if got := trusted.ForUnit(ctx, nil, u, ServeOptions{}); got.Outcome != Refused || got.Code != CodeRootMissing {
+	if got := of(trusted, u).ForUnit(ctx, nil, u, ServeOptions{}); got.Outcome != Refused || got.Code != CodeRootMissing {
 		t.Errorf("no root: %+v", got)
 	}
-	if data, got := trusted.Load(ctx, nil, u, ServeOptions{}); data != nil || got.Code != CodeRootMissing {
+	if data, got := of(trusted, u).Load(ctx, nil, u, ServeOptions{}); data != nil || got.Code != CodeRootMissing {
 		t.Errorf("Load with no root: %+v", got)
 	}
 	if data, got := trusted.Load(ctx, root, nil, ServeOptions{}); data != nil || got.Code != CodeUnitMissing {
 		t.Errorf("Load with no unit: %+v", got)
 	}
 	//lint:ignore SA1012 a nil context must not panic
-	if data, got := trusted.Load(nil, root, u, ServeOptions{}); string(data) != "# Document\n" || got.Outcome != Served {
+	if data, got := of(trusted, u).Load(nil, root, u, ServeOptions{}); string(data) != "# Document\n" || got.Outcome != Served {
 		t.Errorf("Load with a nil context: %+v", got)
 	}
 	// The kind gate comes before the root: a service is refused for its kind with or without a root.
-	if got := trusted.ForUnit(ctx, nil, unitOf(t, "path: doc.md\nkind: service"), ServeOptions{}); got.Code != CodeKindNeverServed {
+	if got := of(trusted, unitOf(t, "path: doc.md\nkind: service")).ForUnit(ctx, nil, unitOf(t, "path: doc.md\nkind: service"), ServeOptions{}); got.Code != CodeKindNeverServed {
 		t.Errorf("a service with no root: %+v", got)
 	}
 }
@@ -371,10 +371,10 @@ func TestForUnitCancelled(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
 	hashed := unitOf(t, "path: doc.md\ncontent_hash:\n  algorithm: sha256\n  value: \""+sha("# Document\n")+"\"")
-	if got := trusted.ForUnit(ctx, root, hashed, ServeOptions{}); got.Outcome != Refused || got.Code != integrity.CodeCancelled {
+	if got := of(trusted, hashed).ForUnit(ctx, root, hashed, ServeOptions{}); got.Outcome != Refused || got.Code != integrity.CodeCancelled {
 		t.Errorf("ForUnit: %+v", got)
 	}
-	if data, got := trusted.Load(ctx, root, hashed, ServeOptions{}); data != nil || got.Code != integrity.CodeCancelled {
+	if data, got := of(trusted, hashed).Load(ctx, root, hashed, ServeOptions{}); data != nil || got.Code != integrity.CodeCancelled {
 		t.Errorf("Load: %+v", got)
 	}
 }
@@ -383,7 +383,7 @@ func TestForUnitCancelled(t *testing.T) {
 // the unit as a pointer.
 func TestForUnitRefusedUnitKeepsItsIdentity(t *testing.T) {
 	root, _ := contentDir(t)
-	got := trusted.ForUnit(context.Background(), root, unitOf(t, "path: doc.md\nkind: service"), ServeOptions{})
+	got := of(trusted, unitOf(t, "path: doc.md\nkind: service")).ForUnit(context.Background(), root, unitOf(t, "path: doc.md\nkind: service"), ServeOptions{})
 	if got.UnitID != "u" || got.Kind != manifest.KindService || got.Detail == "" {
 		t.Errorf("%+v", got)
 	}

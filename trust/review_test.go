@@ -97,36 +97,50 @@ func TestDanglingLinkIsNotAMissingFile(t *testing.T) {
 	wantDecision(t, d, TierFailed, ReasonEnvelopeUnreadable)
 }
 
-// TestAllowlistDiagnosticsAreBounded: a small file whose entries share one long list of domains through an
-// alias gives at most MaxAllowlistDiagnostics diagnostics and a note that the list was cut, and an error that
-// comes after the list is full still refuses the allowlist.
+// TestAllowlistDiagnosticsAreBounded: an allowlist gives at most MaxAllowlistDiagnostics diagnostics and a note
+// that the list was cut, and an error that comes after the list is full still refuses the allowlist.
 func TestAllowlistDiagnosticsAreBounded(t *testing.T) {
+	bounded := func(what string, ds []diag.Diagnostic) {
+		t.Helper()
+		if len(ds) > MaxAllowlistDiagnostics+1 || !diag.Has(ds, diag.DiagnosticsTruncated) {
+			t.Errorf("%s: %d diagnostics, truncated note: %v", what, len(ds), diag.Has(ds, diag.DiagnosticsTruncated))
+		}
+	}
+
+	// A small file whose entries share one long list of refused domains through an alias: 40,000 errors.
 	var b strings.Builder
-	b.WriteString("x-domains: &d [")
+	b.WriteString("policy: {note: &d [")
 	for i := 0; i < 200; i++ {
 		fmt.Fprintf(&b, "\"A%d/\", ", i)
 	}
-	b.WriteString("]\nkeys:\n")
+	b.WriteString("]}\nkeys:\n")
 	for i := 0; i < 200; i++ {
 		fmt.Fprintf(&b, "  - {key_id: k%d, public_key: x, scope: {domains: *d}}\n", i)
 	}
-	text := strings.Replace(b.String(), "x-domains: &d", "policy: {note: &d", 1)
-	text = strings.Replace(text, "]\nkeys:", "]}\nkeys:", 1)
-
 	start := time.Now()
-	a, ds := ParseAllowlist([]byte(text))
-	if !a.Valid() {
-		t.Fatalf("refused: %v", codes(ds)[:3])
+	a, ds := ParseAllowlist([]byte(b.String()))
+	if a.Valid() {
+		t.Error("domains that no origin has did not refuse the allowlist")
 	}
-	if len(ds) > MaxAllowlistDiagnostics+1 || !diag.Has(ds, diag.DiagnosticsTruncated) {
-		t.Errorf("%d diagnostics, truncated note: %v", len(ds), diag.Has(ds, diag.DiagnosticsTruncated))
-	}
+	bounded("aliased domains", ds)
 	if elapsed := time.Since(start); elapsed > 5*time.Second {
 		t.Errorf("parsing took %s", elapsed)
 	}
 
+	// More warnings than the limit: two for each entry, a key in the wrong encoding and a scope with no domains.
+	b.Reset()
+	b.WriteString("keys:\n")
+	for i := 0; i < MaxAllowlistDiagnostics*3/4; i++ {
+		fmt.Fprintf(&b, "  - {key_id: k%d, public_key: x, scope: {domains: []}}\n", i)
+	}
+	a, ds = ParseAllowlist([]byte(b.String()))
+	if !a.Valid() {
+		t.Fatalf("refused: %v", codes(ds)[:3])
+	}
+	bounded("warnings", ds)
+
 	// The same file with a duplicate key id as its last entry: the error arrives when the list is full.
-	a, ds = ParseAllowlist([]byte(text + "  - {key_id: k0, public_key: y}\n"))
+	a, ds = ParseAllowlist([]byte(b.String() + "  - {key_id: k0, public_key: y}\n"))
 	if a.Valid() || !diag.HasErrors(ds) || len(a.Keys()) != 0 {
 		t.Errorf("an error after %d diagnostics did not refuse the allowlist", len(ds))
 	}
@@ -156,7 +170,7 @@ func TestLoadWithTheLargestLimit(t *testing.T) {
 	hashed := unitOf(t, "path: doc.md\ncontent_hash:\n  algorithm: sha256\n  value: \""+sha("# Document\n")+"\"")
 	for _, unit := range []*manifest.Unit{unitOf(t, "path: doc.md"), hashed} {
 		for _, limit := range []int64{math.MaxInt64, math.MaxInt64 - 1} {
-			data, got := trusted.Load(context.Background(), root, unit, ServeOptions{MaxContentSize: limit})
+			data, got := of(trusted, unit).Load(context.Background(), root, unit, ServeOptions{MaxContentSize: limit})
 			if string(data) != "# Document\n" || got.Outcome != Served {
 				t.Errorf("limit %d: %q, %+v", limit, data, got)
 			}
@@ -186,10 +200,10 @@ func TestClosedRootIsUnreadable(t *testing.T) {
 	}
 	root.Close()
 	u := unitOf(t, "path: doc.md")
-	if got := unsigned.ForUnit(context.Background(), root, u, ServeOptions{}); got.Outcome != Refused || got.Code != integrity.CodeUnreadable {
+	if got := of(unsigned, u).ForUnit(context.Background(), root, u, ServeOptions{}); got.Outcome != Refused || got.Code != integrity.CodeUnreadable {
 		t.Errorf("ForUnit: %+v", got)
 	}
-	if data, got := unsigned.Load(context.Background(), root, u, ServeOptions{}); data != nil || got.Code != integrity.CodeUnreadable {
+	if data, got := of(unsigned, u).Load(context.Background(), root, u, ServeOptions{}); data != nil || got.Code != integrity.CodeUnreadable {
 		t.Errorf("Load: %+v", got)
 	}
 }

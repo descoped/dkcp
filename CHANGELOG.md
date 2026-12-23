@@ -319,8 +319,8 @@ All notable changes to this project are recorded here. The format follows
   is served. Files are read through `os.Root`.
 - The allowlist file, `trusted-keys.yaml`, has a strict schema (`trust.ParseAllowlist`, `trust.ReadAllowlist`):
   `version`, `policy.require_quantum_safe` and `keys` with `key_id`, `algorithm`, `public_key` and
-  `scope.domains`. An unknown member, a duplicate `key_id`, a `scope` that is not a mapping with `domains` and a
-  file that cannot be read each refuse the allowlist with a code, and every decision made with it is `failed`.
+  `scope.domains`. An unknown member, a duplicate `key_id`, a `scope` that is not a mapping with `domains`, a
+  domain in a form no origin has (`https://github.com/Acme`, `GitHub.com/Acme`) and a file that cannot be read each refuse the allowlist with a code, and every decision made with it is `failed`.
   An entry that can match nothing, and two entries that share a component key, are reported.
 - `trust.NormalizeOrigin` and `trust.OriginOf`: the origin of a git remote or a fetch URL, as the host and path
   a client contacts. One place has one origin, and a URL that clients read as more than one place has none. The

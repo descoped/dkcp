@@ -110,9 +110,9 @@ func TestForUnitIsAUnitOfTheManifest(t *testing.T) {
 		t.Errorf("a unit of another manifest with a known id: %s with code %q", got.Outcome, got.Code)
 	}
 
-	// A decision made without the parsed manifest cannot make the check.
+	// A decision made without the parsed manifest cannot make the check, so it serves no unit.
 	bare := Decide(Input{Manifest: []byte(text), Envelope: NoEnvelope()})
-	if got := bare.ForUnit(ctx, root, &written[2], ServeOptions{}); got.Outcome != Served {
+	if got := bare.ForUnit(ctx, root, &written[0], ServeOptions{}); got.Outcome != Refused || got.Code != CodeUnitNotInManifest {
 		t.Errorf("without a model: %s with code %q", got.Outcome, got.Code)
 	}
 }
@@ -179,22 +179,9 @@ func TestForUnitReadsTheManifestsOwnUnit(t *testing.T) {
 		t.Errorf("a unit made in code: %q, %+v", data, got)
 	}
 
-	// A manifest built in code has no positions. Its units are found by address, and a copy by its id, which
-	// gives the first unit with that id.
-	built := &manifest.Manifest{Units: manifest.Some([]manifest.Unit{
-		{ID: manifest.Some("doc"), Path: manifest.Some("first.md")},
-		{ID: manifest.Some("doc"), Path: manifest.Some("second.md")},
-	})}
-	d = decideFor(text, built)
-	units := built.Units.Value()
-	if data, got := d.Load(ctx, root, &units[0], ServeOptions{}); string(data) != "first\n" || got.Outcome != Served {
-		t.Errorf("the first unit of a built manifest: %q, %+v", data, got)
-	}
-	if data, got := d.Load(ctx, root, &units[1], ServeOptions{}); data != nil || got.Code != CodeUnitDuplicateID {
-		t.Errorf("the later duplicate of a built manifest: %q, %+v", data, got)
-	}
-	later := units[1]
-	if data, got := d.Load(ctx, root, &later, ServeOptions{}); string(data) != "first\n" || got.Outcome != Served {
-		t.Errorf("a copy of the later duplicate selects by id, the first unit: %q, %+v", data, got)
+	// A manifest built in code was parsed from no bytes, so it cannot stand for the ones being judged.
+	built := &manifest.Manifest{Units: manifest.Some([]manifest.Unit{{ID: manifest.Some("doc"), Path: manifest.Some("first.md")}})}
+	if d := Decide(Input{Manifest: []byte(text), Envelope: NoEnvelope(), Model: built}); d.Tier != TierFailed || !d.HasReason(ReasonManifestModelMismatch) {
+		t.Errorf("a manifest built in code: tier %s, reasons %v", d.Tier, d.Reasons)
 	}
 }

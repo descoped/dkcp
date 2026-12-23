@@ -407,8 +407,8 @@ func TestAllowlistScopeNotNormalized(t *testing.T) {
 	}
 	for domain, normalized := range cases {
 		a, ds := NewAllowlist([]Key{{KeyID: "k", PublicKey: fixtureKey, Domains: []string{domain}}}, Policy{})
-		if !a.Valid() {
-			t.Errorf("%q: refused: %v", domain, ds)
+		if a.Valid() != normalized {
+			t.Errorf("%q: valid %v, want %v: %v", domain, a.Valid(), normalized, ds)
 		}
 		if got := !diag.Has(ds, CodeAllowlistScopeNotNormalized); got != normalized {
 			t.Errorf("%q: normalized %v, want %v", domain, got, normalized)

@@ -324,20 +324,18 @@ func (d Decision) gate(root *os.Root, u *manifest.Unit) (out UnitDecision, path 
 }
 
 // ownUnit checks rule 2 of ForUnit and returns the unit of the judged manifest that u stands for. code and detail
-// are the refusal for a unit that stands for none. A decision made without a parsed manifest cannot make the
-// check and returns u.
+// are the refusal for a unit that stands for none, which every unit is for a decision made without the parsed
+// manifest.
 //
 // A caller may hold the unit itself (manifest.UnitByID, m.Units.Value()) or a copy (manifest.EffectiveUnits
-// copies when it leaves a duplicate out). A copy is found by its position in the source, and for a manifest that
-// was built in code and has no positions, by its id. Neither proves that the copy has the fields of the
-// manifest's unit: a unit parsed from other bytes can have the same id on the same line and another path. So the
-// caller's value only selects, and the rest of the decision reads the manifest's own unit.
-//
-// A unit with no id in a manifest built in code has neither a position nor an id, so it is selected by address
-// only, and a copy of it is refused.
+// copies when it leaves a duplicate out). A copy is found by its position in the source. That does not prove that
+// the copy has the fields of the manifest's unit: a unit parsed from other bytes can have the same id on the same
+// line and another path. So the caller's value only selects, and the rest of the decision reads the manifest's
+// own unit.
 func (d Decision) ownUnit(u *manifest.Unit) (own *manifest.Unit, code, detail string) {
 	if d.model == nil {
-		return u, "", ""
+		return nil, CodeUnitNotInManifest, "the decision was made without the parsed manifest (Input.Model), so no unit " +
+			"can be shown to be one of its units"
 	}
 	units := d.model.Units.Value()
 	id := u.ID.Or("")
@@ -354,9 +352,6 @@ func (d Decision) ownUnit(u *manifest.Unit) (own *manifest.Unit, code, detail st
 				break
 			}
 		}
-	}
-	if own == nil && u.Line == 0 && id != "" {
-		own = d.model.UnitByID(id)
 	}
 	if own == nil || own.ID.Or("") != id {
 		// Also an entry of composition.overrides, which is a manifest.Unit and is no unit of the manifest.

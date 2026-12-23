@@ -26,10 +26,10 @@ func TestNamedPipeIsRefusedWithoutWaiting(t *testing.T) {
 		defer close(done)
 		ctx := context.Background()
 		u := unitOf(t, "path: pipe.md")
-		if got := unsigned.ForUnit(ctx, root, u, ServeOptions{}); got.Code != integrity.CodeNotRegular {
+		if got := of(unsigned, u).ForUnit(ctx, root, u, ServeOptions{}); got.Code != integrity.CodeNotRegular {
 			t.Errorf("ForUnit: %+v", got)
 		}
-		if data, got := unsigned.Load(ctx, root, u, ServeOptions{}); data != nil || got.Code != integrity.CodeNotRegular {
+		if data, got := of(unsigned, u).Load(ctx, root, u, ServeOptions{}); data != nil || got.Code != integrity.CodeNotRegular {
 			t.Errorf("Load: %+v", got)
 		}
 		if a, _ := ReadAllowlist(root, "pipe.yaml"); a.Valid() || a.InvalidCode() != CodeAllowlistUnreadable {

@@ -193,3 +193,12 @@ func parseLenient(t testing.TB, text string) (*manifest.Manifest, []diag.Diagnos
 	}
 	return m, ds
 }
+
+// of returns the decision d as Decide would have made it for a manifest whose one unit is u. The tests of the
+// rules for a unit start from a tier, not from a manifest; a decision without a model serves no unit.
+func of(d Decision, u *manifest.Unit) Decision {
+	if d.model == nil && u != nil {
+		d.model = &manifest.Manifest{Units: manifest.Some([]manifest.Unit{*u})}
+	}
+	return d
+}

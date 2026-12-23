@@ -82,7 +82,7 @@ duplicate keys, no byte order mark, bounded aliases).
 | `key_id` twice | refused | `allowlist_duplicate_key_id` | TR9 |
 | `scope` null, a list or text; `domains` not a list; a domain empty or not text | refused | `allowlist_scope_invalid` | TR2 |
 | `scope` with no domains (`scope: {}`, `domains: []`) | warning; the entry has standing nowhere and pins nothing | `allowlist_scope_empty` | TR2 |
-| A domain in a form no origin has (scheme, credentials, upper-case host, trailing dot or slash, `.git`, dot segments, a default port, a host outside ASCII, an unnormalised percent-encoding) | warning; it covers nothing and pins nothing, because an origin in that form is refused | `allowlist_scope_not_normalized` | TR6 |
+| A domain in a form no origin has (scheme, credentials, upper-case host, trailing dot or slash, `.git`, dot segments, a default port, a host outside ASCII, an unnormalised percent-encoding) | refused: no origin has that form, so the domain would cover nothing, and the pin its author meant would be missing without a word | `allowlist_scope_not_normalized` | TR6 |
 | `require_quantum_safe` not a boolean (also null, `yes`, `"true"`, `1`) | refused | `allowlist_require_quantum_safe_not_boolean` | `SPEC.md:4693`: MUST assign `failed`, MUST NOT guess |
 | No `key_id` or no `public_key`, or one that is not a scalar | warning; the entry matches nothing, its scope still pins | `allowlist_entry_incomplete` | `SPEC.md:4637`: matches nothing |
 | `algorithm` not a registered name | warning; matches nothing, its scope still pins | `allowlist_algorithm_unregistered` | `SPEC.md:4638`: matches nothing, SHOULD warn |
@@ -319,7 +319,7 @@ A text member takes the source text of any scalar (rule R2): `key_id: 2026` is t
   What `NormalizeOrigin` gives is in normal form, the normal form is stable, and the result never holds a dot
   segment, a query, a backslash, a bracket in the path, an upper-case letter in the host or a byte outside
   printable ASCII. Where Go's `net/url` reads the URL it reads the same host and the same path (all fuzzed). A
-  scope domain that is not in normal form gets a warning when the allowlist is read. Tests:
+  scope domain that is not in normal form refuses the allowlist. Tests:
   `TestOriginIsTheHostThatWasContacted` (25 URLs that reach another place than the scope names: never
   `trusted`) and `TestPinSurvivesSpelling` (33 spellings of a pinned place: an unsigned manifest is `failed` at
   each).
@@ -639,11 +639,13 @@ mismatch`; none is read as "no hash declared". Fixture: `content-hash-declaratio
   units as a consumer reads it (`manifest.EffectiveUnits`, `UnitByID`): a later unit that repeats an id is
   refused (`unit_duplicate_id`), and so is a unit that is not in the manifest's list (`unit_not_in_manifest`): a
   unit of another manifest, or an entry of `composition.overrides`. The unit a caller gives only selects, by
-  address, by source position, or by id for a manifest built in code. Every rule then reads the manifest's own
+  address or by source position. Every rule then reads the manifest's own
   unit, so a unit parsed from other bytes, with the same id on the same line and another path, gets the judged
   manifest's path, kind and hash. A second review found that comparing positions alone served the other path.
-- **A unit with no id in a manifest built in code** has no position and no id to select it by, so it is given
-  by address (`&m.Units.Value()[i]`); a copy of it is refused. A parsed manifest has positions.
+- **No model, no unit.** A decision made without the parsed manifest gives the tier and serves no unit, and a
+  manifest built in code is refused as a model (`manifest_model_mismatch`), because it was parsed from no bytes.
+  Before the review of pull request #27 both were accepted: a `trusted` decision on one text could serve units
+  that the text never declared, if the caller made that mistake.
 - **The third review** was of the fixes of the second, on a copy of the tree. It found that the origin still
   broke in both directions (TR6, points 12 and 13): eight defects, three of them critical, each with a URL that
   two clients read as two places or that a repair step turned into another place. The answer was not eight
