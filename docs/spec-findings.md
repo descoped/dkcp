@@ -334,6 +334,16 @@ rewriting them.
     offset. Nothing else (no week dates, no missing offset, no comma fraction).
   - Fail-safe (R3): an invalid bound makes the unit never active; an invalid `as_of` is an error; a `validated`
     that is present but unparseable counts as stale.
+  - A `validated` in the future is never stale by the formula (`:4181`), and `max_age_days` has no range
+    (`:1076`): zero is stale from the next day, a negative value always. dkcp keeps the formula; five vectors
+    marked open pin today's answers (L7, L8). Proposed: a one-day margin for a future `validated`, for authors
+    east of UTC, and a stated range for `max_age_days`.
+  - `as_of` is "ISO 8601 date" at `:4084` and `:4440` and "date/datetime" at `:4780` (L9).
+  - A bound written as the empty string is neither absent nor null nor a date. dkcp reads it as invalid, so the
+    unit is never active (L10). Vectors `written-empty-valid-until`, `written-empty-valid-from`.
+  - The evaluation time is checked too: the zero time and a time outside the years 0000 to 9999 are not a
+    clock. Nothing is active on such a date and everything with a `validated` date is stale
+    (`temporal_clock_invalid`).
 
 ### Q8. Undeclared sensitivity under a ceiling (priority 2)
 
@@ -439,7 +449,7 @@ closed registry, vectors with oracle cases. The findings are at its edges.
   manifest inside the tree.
 - **dkcp until then.** Hashes with no exclusions, as the spec says, so its digests equal upstream's, and
   reports a directory unit that contains the manifest or its signature as the error `hash_covers_manifest`.
-- **State: confirmed in code** (`integrity`, 56 vectors in `conformance/proposed/vectors/content-hash/`, each
+- **State: confirmed in code** (`integrity`, 59 vectors in `conformance/proposed/vectors/content-hash/`, each
   digest also computed by a shell pipeline). More gaps found:
   - The self-covering case also applies to a **file** unit that is the manifest or its `.sig`, and to a unit path
     that reaches the manifest through a symbolic or hard link. The manifest is recognised by file identity.
@@ -452,6 +462,17 @@ closed registry, vectors with oracle cases. The findings are at its edges.
   - The spec sets no limits for hashing (see P7). dkcp's defaults: 64 MiB per file, 1 GiB and 10,000 entries per
     unit, depth 64.
   - "No exclusions" includes files such as `.DS_Store`; a directory unit is only stable on a clean checkout.
+  - A `path` with `..` after a symbolic link names two directories: the text says one, the file system opens
+    another (L1). dkcp resolves as the file system does, through one directory handle. Proposed: forbid `..`
+    segments in `path`. Vectors `unit-path-above-symlink`, `file-unit-above-symlink-is-not-the-manifest`; not
+    run on Windows, where the standard library resolves `..` as text.
+  - The digest of a file and of a directory share one domain: a file that holds a directory's entry lines has
+    that directory's digest, and a declared directory digest verifies against it (L2, vector marked open).
+    Proposed: a `path` ending in `/` names a directory, any other a file, and the other type on disk fails.
+  - A symbolic link checked out as a regular file (Git with `core.symlinks=false`, the Windows default without
+    the right to make links) adds an entry, so the tree has two digests (L3; Windows itself not run).
+  - Names that differ only in case are one file on a volume that ignores case, so such a tree has two digests
+    (L4, confirmed on APFS).
 
 ### T5. The allowlist format is not in the spec (priority 2)
 
@@ -495,6 +516,13 @@ closed registry, vectors with oracle cases. The findings are at its edges.
   fetcher behind an HTTP proxy cannot check the address it reaches (dkcp ignores proxy settings); "1 MB" has no
   defined unit and no rule for compressed bodies (dkcp: 1 MiB of bytes as served, compression off, and a truncated
   body is never handed over); HTTPS has no minimum TLS version (dkcp: TLS 1.3).
+- **Found by an independent review of the leaf packages** ([`findings-inbox/leaf-review.md`](findings-inbox/leaf-review.md)):
+  - A name with a public and a private address: "URLs that target private address ranges" (`:4011`) does not
+    say what such a URL targets. dkcp checks each address at connect time, never connects to a refused one, and
+    uses one that passes (L5). Proposed: "A fetcher MUST NOT open a connection to an address in a refused range.
+    When a name resolves to several addresses, a fetcher MAY use one that passes."
+  - §14.3 says nothing about ports or about a failed TLS handshake. dkcp allows any port and gives every failed
+    handshake the code `tls_failed`, with no retry at a lower version (L6).
 
 ### T8. Attestation gating checks presence (priority 2)
 
