@@ -344,8 +344,7 @@ func (s *Server) today() window { return dayWindow(s.now()) }
 
 // trust is the tier of the primary manifest as results show it.
 func (s *Server) trust() *TrustInfo {
-	t := s.gate.primary.Trust
-	return &TrustInfo{Tier: t.Tier, Reasons: nonNil(t.Reasons)}
+	return trustInfo(s.gate.primary.Trust)
 }
 
 // sourceManifest is the source_manifest of a unit: null for the primary

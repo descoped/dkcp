@@ -34,6 +34,16 @@ type TrustInfo struct {
 	Reasons []string `json:"reasons"`
 }
 
+// trustInfo is a verdict as the client sees it: a tier that is one of the
+// four words, and the reasons through clean. A reason comes from the
+// verifier, which may quote the manifest it refused.
+func trustInfo(t Trust) *TrustInfo {
+	return &TrustInfo{Tier: tierWord(t.Tier), Reasons: cleanList(t.Reasons, maxReasonRunes)}
+}
+
+// maxReasonRunes bounds one reason of a trust verdict in a result.
+const maxReasonRunes = 200
+
 // TemporalInfo is a validity window as declared.
 type TemporalInfo struct {
 	ValidFrom    string `json:"valid_from,omitempty"`

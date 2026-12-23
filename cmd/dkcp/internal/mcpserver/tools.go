@@ -383,7 +383,7 @@ func (s *Server) handleListManifests(_ context.Context, req *mcp.CallToolRequest
 		m := &s.manifests[i]
 		sm := ServedManifest{
 			ID:     m.ID,
-			Trust:  TrustInfo{Tier: tierWord(m.Trust.Tier), Reasons: nonNil(m.Trust.Reasons)},
+			Trust:  *trustInfo(m.Trust),
 			Served: true,
 		}
 		if r := s.gate.policy.manifestRefusal(m); r != nil {

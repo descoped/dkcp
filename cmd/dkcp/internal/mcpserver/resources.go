@@ -82,8 +82,7 @@ func (s *Server) addResources() {
 
 // unitResource is the list entry of a unit, in the shape of the reference
 // server: the id as name, the intent as title, and a description built from
-// the unit's fields. All of it is manifest text, bounded and stripped of
-// control characters.
+// the unit's fields. All of it is manifest text that went through clean.
 func (s *Server) unitResource(e *entry) *mcp.Resource {
 	u := e.unit
 	title := clean(u.Intent, maxTitleRunes+1)
@@ -129,14 +128,7 @@ func (s *Server) unitResource(e *entry) *mcp.Resource {
 // joinClean joins a list of manifest strings for a description, bounded in
 // count and length.
 func joinClean(items []string) string {
-	if len(items) > maxListItems {
-		items = items[:maxListItems]
-	}
-	out := make([]string, len(items))
-	for i, it := range items {
-		out[i] = clean(it, 80)
-	}
-	return strings.Join(out, ", ")
+	return strings.Join(cleanList(items, 80), ", ")
 }
 
 // audienceRoles maps a KCP audience to MCP roles as the reference server

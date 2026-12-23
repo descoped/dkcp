@@ -241,7 +241,7 @@ func (p policy) manifestRefusal(m *Manifest) *Refusal {
 			return &Refusal{
 				Code:    CodeManifestUntrusted,
 				Message: "the manifest's trust tier is " + m.Trust.Tier + " and the server requires trusted",
-				Data:    map[string]any{"trust_tier": m.Trust.Tier, "reasons": nonNil(m.Trust.Reasons)},
+				Data:    map[string]any{"trust_tier": m.Trust.Tier, "reasons": cleanList(m.Trust.Reasons, maxReasonRunes)},
 			}
 		}
 		return nil
@@ -249,7 +249,7 @@ func (p policy) manifestRefusal(m *Manifest) *Refusal {
 		return &Refusal{
 			Code:    CodeManifestRefused,
 			Message: "the manifest's trust tier is failed; nothing in it is served",
-			Data:    map[string]any{"trust_tier": TierFailed, "reasons": nonNil(m.Trust.Reasons)},
+			Data:    map[string]any{"trust_tier": TierFailed, "reasons": cleanList(m.Trust.Reasons, maxReasonRunes)},
 		}
 	}
 }
