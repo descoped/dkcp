@@ -1,8 +1,9 @@
 // Package governance evaluates what a KCP manifest declares an agent may do:
 // the authority scale and the effective authority level of SPEC §3.13 and
 // §4.23, the permission cap of §4.17, action_scope matching and prohibitions
-// of §4.3a and §4.3b, the eligibility grant of §4.3c and the static part of
-// escalation in §3.14.
+// of §4.3a and §4.3b, the step graph of a playbook and the state of a run
+// (§4.3b), the eligibility grant of §4.3c and the static part of escalation
+// in §3.14.
 //
 // Everything here is a pure function of its arguments. The package reads no
 // file, no clock and no network, keeps no state and enacts nothing: it
@@ -49,4 +50,22 @@ const (
 	// MaxTokenLength is the longest attempted tool, path or capability, in
 	// bytes.
 	MaxTokenLength = 4096
+	// MaxSteps is the largest number of steps in one playbook. The depth of
+	// a depends_on chain is bounded by it; the graph functions keep their
+	// own stacks, so no separate depth limit is needed.
+	MaxSteps = 512
+	// MaxStepDependencies is the largest number of entries in one
+	// depends_on.
+	MaxStepDependencies = 64
+	// MaxStepIDLength is the longest step id, in bytes.
+	MaxStepIDLength = 256
+	// MaxStepTriggers is the largest number of escalation triggers on one
+	// step.
+	MaxStepTriggers = 16
+	// MaxAttempts is the largest number of attempts adjudicated in one
+	// decision about a step.
+	MaxAttempts = 256
+	// MaxPlaybooks is the largest number of playbooks read by one nesting
+	// check.
+	MaxPlaybooks = 4096
 )
