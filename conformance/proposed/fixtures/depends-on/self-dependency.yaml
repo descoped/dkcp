@@ -1,5 +1,5 @@
 # depends_on (finding A10). `alpha` names itself in `depends_on`: a cycle of one unit.
-# A validator reports it as an error.
+# The manifest is valid with no warning. A validator reports the cycle as an info.
 kcp_version: "0.34"
 project: depends-on-self
 version: "1.0.0"

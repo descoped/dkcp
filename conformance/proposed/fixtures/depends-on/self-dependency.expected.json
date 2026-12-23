@@ -1,10 +1,9 @@
 {
-  "_open": true,
-  "_note": "Finding A10. Open: this pair states the proposed rule, not what the spec says today, and it disagrees with an upstream fixture; dkcp follows the fixture until upstream decides (the cycle is reported as information and the manifest is valid; an error only in strict mode). SPEC.md:2513-2528 does not name a unit that depends on itself; it is a cycle of one unit, which a parser ignores by SPEC.md:2525-2528 with no error or warning. The finding proposes: a validator reports a cycle in `depends_on` as an error. A consumer ignores the edge alpha -> alpha. The edge bravo -> alpha is not part of a cycle and stays. Both units stay units of the parsed manifest.",
-  "valid": false,
-  "errors": [
-    "depends_on cycle: alpha -> alpha"
-  ],
+  "_note": "Finding A10. The spec's own text: SPEC.md:2513-2528 does not name a unit that depends on itself; it is a cycle of one unit, which a parser ignores by SPEC.md:2525-2528 with no error or warning, as upstream's level2/invalid-circular-dependency expects for a cycle of two. So the manifest is valid and produces no warning. The proposed part is the report: a validator reports the ignored edge at a third severity, info (code depends_on_cycle in dkcp; this format has no key for an info; conformance/testdata/fixture-verdicts.golden pins the code for upstream's fixture). A consumer ignores the edge alpha -> alpha. The edge bravo -> alpha is not part of a cycle and stays. Both units stay units of the parsed manifest.",
+  "valid": true,
+  "errors": [],
+  "warnings": [],
+  "warning_count": 0,
   "unit_count": 2,
   "relationship_count": 0
 }
