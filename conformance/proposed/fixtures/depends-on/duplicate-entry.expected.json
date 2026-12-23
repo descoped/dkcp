@@ -1,0 +1,11 @@
+{
+  "_open": true,
+  "_note": "Finding A11. Open: the spec does not say today whether a list of names may hold the same name twice. SPEC.md:2522: 'Values MUST be `id` strings of units declared in the same manifest', and SPEC.md:1642 types the field as a list of strings; neither says the list is a set, and the conditions of SPEC.md:3665-3692 name a duplicate only for unit ids (SPEC.md:3678). The repeat changes nothing for a reader that loads each dependency once, and it is a second edge for one that counts or walks the list as written. The finding proposes: the entries of `depends_on` are unique; a validator warns, and the recovery is the one the spec names for a duplicate unit id, the first occurrence is used. Pinned here: the manifest is valid and has a warning. dkcp reports nothing today.",
+  "valid": true,
+  "errors": [],
+  "warnings": [
+    "non-empty"
+  ],
+  "unit_count": 2,
+  "relationship_count": 0
+}

@@ -19,7 +19,7 @@ const proposedFixturesDir = "proposed/fixtures"
 const (
 	wantProposedPassed        = 57
 	wantProposedOpenAgreeing  = 9
-	wantProposedOpenDiffering = 0
+	wantProposedOpenDiffering = 4
 	wantProposedFailed        = 0
 )
 

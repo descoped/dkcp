@@ -1,0 +1,10 @@
+{
+  "_open": true,
+  "_note": "Finding A12. Open: the spec does not say today what an empty required text is. SPEC.md:3701 rejects a unit that 'is missing its `id`, `path`, `intent`, `scope`, or `audience` field', and SPEC.md:2305: 'The `intent` MUST be a single sentence'. A text of three spaces is a field that is present, is not the empty string and is no sentence; a consumer that routes by intent has nothing to match, exactly as with no intent. The finding proposes: a required text field is missing when it is empty after white space is removed from both ends. Pinned here: the manifest is rejected, as upstream's level1/invalid-missing-intent is. dkcp accepts the manifest today: it compares the text with the empty string.",
+  "valid": false,
+  "errors": [
+    "unit 'alpha' missing required field 'intent'"
+  ],
+  "unit_count": 1,
+  "relationship_count": 0
+}

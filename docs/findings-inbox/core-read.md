@@ -490,11 +490,14 @@ error is applied to every playbook, eligible or not, as the sentence is written.
 
 ## 4. Proposed pairs for these findings
 
-`TestConformanceProposedFixtures` runs all 66 pairs under `conformance/proposed/fixtures/`: 57 passed, 9 open and
-agreeing, 0 open and differing, 0 failed. The two pairs from the author module, `depends-on/cycle-of-two` and
+`TestConformanceProposedFixtures` runs all 70 pairs under `conformance/proposed/fixtures/`: 57 passed, 9 open and
+agreeing, 4 open and differing, 0 failed. The two pairs from the author module, `depends-on/cycle-of-two` and
 `depends-on/self-dependency`, first expected a `depends_on` cycle to be an error. They now expect what upstream's
 `level2/invalid-circular-dependency` expects, `valid: true` with no warning; the code reports the cycle as info
-(see P2).
+(see P2). The four that differ are open pairs from the author module, for rules the validator does not have:
+`depends-on/duplicate-entry` and `audience/duplicate-value` expect a warning for a name that is twice in one list
+(A11), and `required-text/intent-only-white-space` and `required-text/project-only-white-space` expect a required
+text of white space to be missing (A12).
 
 The format has one addition beyond `warning_count` and `_open`: the key `effective`, for the values that apply
 to a unit after the merge with the root. Without it no pair can pin a merge rule (V10) or the fail-safe reading

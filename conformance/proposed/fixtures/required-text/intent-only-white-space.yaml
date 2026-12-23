@@ -1,0 +1,12 @@
+# Required text (finding A12). The intent of `alpha` is three spaces.
+# A required text that holds only white space is missing.
+kcp_version: "0.34"
+project: required-text-intent
+version: "1.0.0"
+
+units:
+  - id: alpha
+    path: docs/alpha.md
+    intent: "   "
+    scope: global
+    audience: [agent]

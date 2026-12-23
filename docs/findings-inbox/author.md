@@ -155,13 +155,71 @@ From building the model-backed drafting of `intent`, `triggers`, `not_for`, `kin
 - **Evidence.** `SPEC.md:2525-2528`: a parser ignores "the edge that would close the cycle". Which edge that is
   depends on the order of traversal.
 - **What dkcp does.** A drafted dependency that closes a cycle through the dependencies the other units
-  already have, or that names the unit itself, refuses the draft (`dependency_cycle`).
+  already have, or that names the unit itself, refuses the draft. Since drafts go through the validator, the code
+  is the validator's, `depends_on_cycle`. The validator reports a cycle as information, because upstream's
+  `level2/invalid-circular-dependency` requires such a manifest to be valid with no warning, and strict mode does
+  not raise it; `author` refuses a draft for any diagnostic it adds, information included (A13).
 - **Proposed change.** A cycle is not invalid (`SPEC.md:2526-2527`). A validator reports it at a third severity,
   info (finding P2); a warning is the alternative and needs the upstream fixture
   `level2/invalid-circular-dependency` changed, which expects no warning. The recovery names the edge by a fixed
   order (manifest order of the units, then list order, depth first).
 - **Pinned by.** `conformance/proposed/fixtures/depends-on/cycle-of-two` and `self-dependency`: a valid manifest
   with no warning, and the ignored edge named by the fixed order in the note.
+
+### A11. A list of names may hold the same name twice
+
+Found when drafts were moved onto the manifest validator (2026-12-23): `author` refused a repeated entry, the
+validator has no rule for one.
+
+- **Evidence.** `SPEC.md:2522`: the values of `depends_on` "MUST be `id` strings of units declared in the same
+  manifest". `SPEC.md:2388`: `audience` is "a list of one or more values". Neither says the list is a set, and the
+  conditions of `SPEC.md:3665-3692` name a duplicate only for unit ids (`:3678`). `depends_on: [a, a]` and
+  `audience: [agent, agent]` pass every validator.
+- **Why it matters.** A reader that loads each dependency once sees no difference; one that counts or walks the
+  list as written has two edges. The repeat is a sign of an edit or a merge that went wrong, which is what a
+  validator is for.
+- **What dkcp does.** A draft with a name twice in `depends_on` or `audience` is refused (`duplicate`). The
+  validator reports nothing.
+- **Proposed change.** The entries of `depends_on` and of `audience` are unique. A validator warns; a consumer
+  uses the first occurrence, the recovery the spec already names for a duplicate unit id.
+- **Pinned by.** `conformance/proposed/fixtures/depends-on/duplicate-entry` and `audience/duplicate-value`, both
+  open.
+
+### A12. A required text that holds only white space is present
+
+- **Evidence.** `SPEC.md:3699` rejects a manifest when "The `project` field is absent or empty", `:3701` a unit
+  that "is missing its `id`, `path`, `intent`, `scope`, or `audience` field". `intent: "   "` is present and is not
+  the empty string. The validator compares with the empty string, so the manifest is valid; upstream's
+  `level1/invalid-missing-intent` covers only the absent field.
+- **Why it matters.** The intent is "the primary signal for agent task routing" (`:2312`). Three spaces route
+  nothing, exactly as no intent does, and the file looks complete to every tool.
+- **What dkcp does.** A draft whose text starts or ends with white space is refused (`surrounding_space`), so a
+  drafted intent of white space never reaches the validator. The validator accepts such a manifest from disk.
+- **Proposed change.** A required text field is missing when nothing is left after white space is removed from
+  both ends.
+- **Pinned by.** `conformance/proposed/fixtures/required-text/intent-only-white-space` and
+  `project-only-white-space`, both open.
+
+### A13. The spec defines recoveries and never says that a producer must not need them
+
+- **Evidence.** `SPEC.md:3665-3692` lists what "SHOULD produce warnings but MUST NOT cause the parser to reject
+  the manifest": a trigger over 60 characters "(truncate and warn)", more than 20 triggers "(ignore excess and
+  warn)", a `depends_on` reference to an unknown id, an unknown `audience` value. `:2525-2528` has a parser drop
+  the edge that closes a cycle with no message at all. Every one of these is written for the reader of a
+  manifest. Nothing says what a tool that writes a manifest owes: such a manifest is valid, and "valid" is the
+  only word the spec has.
+- **Why it matters.** A generator can pass every validator with 25 triggers and a dangling dependency. The reader
+  then silently has another manifest than the one that was written: five triggers are gone, one edge is gone.
+  RFC 9413 names this: tolerance that the sender starts to rely on becomes the protocol.
+- **What dkcp does.** `author` holds a draft to "no diagnostic at all": an error, a warning and a notice of the
+  validator each refuse it, with the validator's code. The validator has a strict mode that raises some of the
+  warnings to errors (a duplicate id, an id or alias outside its pattern, the two trigger limits); a dangling
+  `depends_on`, an unknown audience and a cycle stay a warning or a notice there.
+- **Proposed change.** Conformance for a producer, next to the parser's: a tool that writes a manifest MUST NOT
+  write one that needs a recovery of section 7 or of 4.7. That gives "strict" a definition the spec owns: every
+  condition with a recovery is an error for a producer.
+- **Pinned by.** Nothing: the rule is about who wrote the manifest, which a manifest fixture cannot say. The
+  tests of `author` hold it (`TestEveryDiagnosticRefuses`).
 
 ## B. llm-client (feedback)
 
