@@ -94,7 +94,8 @@ func permutations(n int, visit func([]int)) {
 //
 //   - every order of the signatures gives the same tier, reasons, determining key, status and warnings;
 //   - the tier is the highest tier that one of the signatures gives by itself, with that signature's reasons;
-//   - removing a signature never raises the tier, so adding one never lowers it;
+//   - removing a signature never raises the tier, so adding one never lowers it, and adding one never adds the
+//     duty to check unit hashes;
 //   - an entry that was not checked, copying an allowlisted key, changes nothing but a warning;
 //   - the order of the entries of the allowlist changes nothing but the name of the pinning entry.
 //
@@ -121,6 +122,9 @@ func TestDecideDoesNotDependOnSignatureOrder(t *testing.T) {
 	}
 	served := plain + "serving:\n  manifest: [\"https://docs.acme.example/knowledge.yaml\"]\n"
 	servedModel := parseManifest(t, served)
+	// The same manifest, no longer valid on the day of the test.
+	lapsed := served + "temporal:\n  valid_until: \"2026-01-01\"\n"
+	lapsedModel := parseManifest(t, lapsed)
 	origins := []Origin{
 		{},
 		{Value: origin, Evidence: EvidenceAsserted},
@@ -151,8 +155,19 @@ func TestDecideDoesNotDependOnSignatureOrder(t *testing.T) {
 			Now:       time.Date(2026, 12, 23, 0, 0, 0, 0, time.UTC),
 			Options:   Options{AllowDerivedOrigin: rng.IntN(3) == 0, CapExpired: rng.IntN(2) == 0},
 		}
-		if rng.IntN(2) == 0 {
+		if rng.IntN(3) == 0 {
+			in.Manifest, in.Model = []byte(lapsed), lapsedModel
+		}
+		// A key is revoked by its id, by the key itself or by both.
+		switch k := pool[rng.IntN(len(pool))].key; rng.IntN(6) {
+		case 0, 1:
 			in.Options.RevokedKeys = []RevokedKey{{KeyID: "ed-revoked"}}
+		case 2:
+			in.Options.RevokedKeys = []RevokedKey{{KeyID: k.id}}
+		case 3:
+			in.Options.RevokedKeys = []RevokedKey{{PublicKey: k.key.PublicKey()}}
+		case 4:
+			in.Options.RevokedKeys = []RevokedKey{{KeyID: k.id, PublicKey: k.key.PublicKey()}, {KeyID: "ed-revoked"}}
 		}
 		switch rng.IntN(4) {
 		case 0:
@@ -167,6 +182,21 @@ func TestDecideDoesNotDependOnSignatureOrder(t *testing.T) {
 		verified := make([]signature.Candidate, len(picked))
 		for i, p := range picked {
 			verified[i] = candidateOf(pool[p])
+		}
+		// Sometimes a signature that shares something with another one, so that the choice among equals is
+		// reached: the same signature twice, the key id of one key with the key of another, or no key id.
+		if len(verified) < 5 {
+			extra := candidateOf(pool[rng.IntN(len(pool))])
+			switch rng.IntN(8) {
+			case 0:
+				verified = append(verified, verified[rng.IntN(len(verified))])
+			case 1:
+				extra.KeyID = verified[rng.IntN(len(verified))].KeyID
+				verified = append(verified, extra)
+			case 2:
+				extra.KeyID = ""
+				verified = append(verified, extra)
+			}
 		}
 		var unchecked []signature.Candidate
 		if rng.IntN(3) == 0 {
@@ -246,8 +276,13 @@ func TestDecideDoesNotDependOnSignatureOrder(t *testing.T) {
 		// Removing a signature never raises the tier.
 		for skip := 0; len(verified) > 1 && skip < len(verified); skip++ {
 			fewer := append(append([]signature.Candidate(nil), verified[:skip]...), verified[skip+1:]...)
-			if without := run(fewer, unchecked); tierRank(without.Tier) > tierRank(base.Tier) {
+			without := run(fewer, unchecked)
+			if tierRank(without.Tier) > tierRank(base.Tier) {
 				t.Errorf("%s\n  without %q the tier rises from %s to %s", describe(), verified[skip].KeyID, base.Tier, without.Tier)
+			}
+			// Nor does it lift an obligation: a signature more never adds the duty to check unit hashes.
+			if without.Tier == TierTrusted && !without.RequireUnitHashes && base.RequireUnitHashes {
+				t.Errorf("%s\n  with %q unit hashes are required, and without it they are not", describe(), verified[skip].KeyID)
 			}
 		}
 	}
@@ -273,8 +308,17 @@ func TestPreferredIsAStrictOrder(t *testing.T) {
 	for _, standing := range []int{0, 1, 2, 3} {
 		for _, quantumSafe := range []bool{false, true} {
 			for _, viaScope := range []bool{false, true} {
-				for _, id := range []string{"a", "b"} {
-					c := Candidate{KeyID: id, Algorithm: signature.EdDSA, PublicKey: "key-" + id, QuantumSafe: quantumSafe,
+				for _, id := range []string{"a", "b", "", "a/other-algorithm", "a/other-key"} {
+					// Two candidates may share a key id and differ in the algorithm or in the key.
+					id, variant, _ := strings.Cut(id, "/")
+					algorithm, key := signature.EdDSA, "key-"+id
+					switch variant {
+					case "other-algorithm":
+						algorithm = signature.MLDSA65Ed25519
+					case "other-key":
+						key = "another-key"
+					}
+					c := Candidate{KeyID: id, Algorithm: algorithm, PublicKey: key, QuantumSafe: quantumSafe,
 						Standing: standing == 0, OutOfScope: standing == 1, Revoked: standing == 3, ViaScope: standing == 0 && viaScope}
 					for _, o := range []outcome{
 						{tier: TierTrusted}, {tier: TierKnown, reasons: []Reason{ReasonOriginEvidenceDerived}},
