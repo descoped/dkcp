@@ -1,0 +1,6 @@
+{
+  "error": {
+    "code": "temporal_query_conflict",
+    "message": "include_all_temporal cannot be combined with an as_of other than today"
+  }
+}

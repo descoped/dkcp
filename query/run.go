@@ -162,12 +162,8 @@ func (ix *Index) run(req Request, rule notForRule) Response {
 
 	// Step 6, budget.
 	selected := make([]taken, 0, len(order))
-	resp := Response{Scoring: ScoringBaseline}
 	if s.budgetSet {
-		var used int64
-		exact := true
-		selected, used, exact = ix.applyBudget(s, rule, state, order)
-		resp.BudgetExact, resp.BudgetUsed = &exact, &used
+		selected = ix.applyBudget(s, rule, state, order)
 	} else {
 		for _, i := range order {
 			selected = append(selected, taken{unit: i, rankedAs: i})
@@ -190,10 +186,24 @@ func (ix *Index) run(req Request, rule notForRule) Response {
 		returned[t.unit] = true
 	}
 
+	resp := Response{Scoring: ScoringBaseline}
+	if s.budgetSet {
+		// The figures describe the results as returned, after the cap.
+		var used int64
+		exact := true
+		for _, t := range selected {
+			used += ix.units[t.unit].cost
+			if !ix.units[t.unit].costKnown {
+				exact = false
+			}
+		}
+		resp.BudgetExact, resp.BudgetUsed = &exact, &used
+	}
+
 	resp.Results = make([]Result, len(selected))
 	ids := make([]string, len(selected))
 	for n, t := range selected {
-		resp.Results[n] = ix.result(s, rule, state, t)
+		resp.Results[n] = ix.result(s, state, t)
 		ids[n] = ix.units[t.unit].id
 	}
 	resp.Excluded = make([]Exclusion, 0, len(ix.units)-len(selected))
@@ -306,7 +316,7 @@ func (u *unit) score(terms []string) (score int, reasons uint8, alias int) {
 }
 
 // result builds the result for one taken unit.
-func (ix *Index) result(s *settings, rule notForRule, state []candidate, t taken) Result {
+func (ix *Index) result(s *settings, state []candidate, t taken) Result {
 	u := &ix.units[t.unit]
 	ranked := &state[t.rankedAs]
 	r := Result{
@@ -326,15 +336,10 @@ func (ix *Index) result(s *settings, rule notForRule, state []candidate, t taken
 		r.Caution = caution(ix.units[t.rankedAs].notFor[entry])
 	}
 	if t.unit != t.rankedAs {
+		// A substitute carries the score, the reasons and the caution of
+		// the unit it replaces: they say why this place in the ranking
+		// was earned. An alias of that unit is not an alias of this one.
 		r.SubstitutedFor = ix.units[t.rankedAs].id
-		// The summary is the unit that will be loaded. When the unit it
-		// replaces carries no caution and the summary's own not_for
-		// matches, the result says so; the score is not demoted again.
-		if r.Caution == "" {
-			if entry := rule.firstMatch(u.notForNormal, s.terms); entry >= 0 {
-				r.Caution = caution(u.notFor[entry])
-			}
-		}
 	} else if ranked.alias >= 0 {
 		r.MatchedAlias = u.aliases[ranked.alias]
 	}

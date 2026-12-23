@@ -2,7 +2,7 @@ package query
 
 // applyBudget is the budget step (SPEC §15.5, findings Q4 and Q5). It walks
 // the whole sorted list of candidates and returns the units taken, in rank
-// order, with their summed cost and whether that cost is exact.
+// order.
 //
 // A unit is taken when its cost fits what is left. Otherwise its summary
 // unit is taken in its place, when the request allows summaries and the
@@ -12,19 +12,13 @@ package query
 //
 // The remaining budget only ever decreases, and by the cost of a unit that
 // fits, so the summed cost never exceeds the budget.
-func (ix *Index) applyBudget(s *settings, rule notForRule, state []candidate, order []int) (selected []taken, used int64, exact bool) {
-	selected = make([]taken, 0, len(order))
+func (ix *Index) applyBudget(s *settings, rule notForRule, state []candidate, order []int) []taken {
+	selected := make([]taken, 0, len(order))
 	inResults := make([]bool, len(ix.units))
 	remaining := s.budget
-	exact = true
 
 	take := func(i, rankedAs int) {
-		u := &ix.units[i]
-		remaining -= u.cost
-		used += u.cost
-		if !u.costKnown {
-			exact = false
-		}
+		remaining -= ix.units[i].cost
 		inResults[i] = true
 		selected = append(selected, taken{unit: i, rankedAs: rankedAs})
 	}
@@ -50,7 +44,7 @@ func (ix *Index) applyBudget(s *settings, rule notForRule, state []candidate, or
 			take(sum, i)
 		}
 	}
-	return selected, used, exact
+	return selected
 }
 
 // substitutable reports whether a summary unit may stand in for the unit it

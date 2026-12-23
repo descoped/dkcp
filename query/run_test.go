@@ -1,0 +1,540 @@
+package query
+
+import (
+	"fmt"
+	"strings"
+	"testing"
+	"time"
+)
+
+// The fixtures in conformance/proposed/query pin the baseline case by case,
+// and TestConformanceProposedQuery runs them. The tests here pin what the
+// fixtures do not cover: the choices the engine had to make beyond them, the
+// recoveries for a manifest that is not valid, and the fields of a result
+// that the fixtures do not compare.
+
+// TestDefaultRequest checks the zero request with a time: every unit, score
+// 0, no reasons, declaration order, at most five.
+func TestDefaultRequest(t *testing.T) {
+	var b strings.Builder
+	b.WriteString("units:\n")
+	for i := 0; i < 7; i++ {
+		fmt.Fprintf(&b, "  - {id: u%d, path: docs/u%d.md, intent: \"What is %d?\"}\n", i, i, i)
+	}
+	resp := mustRun(t, parse(t, b.String()), Request{})
+	wantIDs(t, resp, "u0", "u1", "u2", "u3", "u4")
+	for _, r := range resp.Results {
+		if r.Score != 0 || r.MatchReason == nil || len(r.MatchReason) != 0 {
+			t.Errorf("%s: score %d, reasons %v; want 0 and an empty list", r.UnitID, r.Score, r.MatchReason)
+		}
+	}
+	wantExcluded(t, resp, "u5", ExcludedLimit)
+	wantExcluded(t, resp, "u6", ExcludedLimit)
+	if resp.Scoring != ScoringBaseline {
+		t.Errorf("scoring %q", resp.Scoring)
+	}
+	if resp.BudgetExact != nil || resp.BudgetUsed != nil {
+		t.Error("budget fields without a budget")
+	}
+}
+
+// TestPredicateCodeOrder pins the code of a unit that fails more than one
+// predicate: the first in the order of the exclusion codes. The order
+// decides the code only.
+func TestPredicateCodeOrder(t *testing.T) {
+	m := parse(t, `
+units:
+  - id: alpha
+    path: a.md
+    intent: "x"
+    audience: [human]
+    scope: project
+    kind: skill
+    format: pdf
+    deprecated: true
+    sensitivity: restricted
+    requires_capabilities: [kubectl]
+    validated: "2020-01-01"
+    freshness_policy: {max_age_days: 1}
+    temporal: {valid_until: "2020-01-01"}
+`)
+	// Each request adds one filter the unit passes in front of the ones it
+	// fails, so the reported code moves down the list.
+	full := Request{
+		Audience: "agent", Scope: "module", Kind: "knowledge", Format: "markdown",
+		SensitivityMax: "public", HasCapabilities: []string{}, ExcludeStale: true,
+	}
+	steps := []struct {
+		relax func(*Request)
+		want  string
+	}{
+		{func(*Request) {}, ExcludedAudience},
+		{func(r *Request) { r.Audience = "" }, ExcludedScope},
+		{func(r *Request) { r.Scope = "" }, ExcludedKind},
+		{func(r *Request) { r.Kind = "" }, ExcludedFormat},
+		{func(r *Request) { r.Format = "" }, ExcludedDeprecated},
+		{func(r *Request) { r.ExcludeDeprecated = new(false) }, ExcludedSensitivity},
+		{func(r *Request) { r.SensitivityMax = "" }, ExcludedCapabilities},
+		{func(r *Request) { r.HasCapabilities = nil }, ExcludedStale},
+		{func(r *Request) { r.ExcludeStale = false }, ExcludedOutsideValidity},
+	}
+	req := full
+	for _, step := range steps {
+		step.relax(&req)
+		resp := mustRun(t, m, req)
+		wantExcluded(t, resp, "alpha", step.want)
+	}
+	req.IncludeAllTemporal = true
+	wantIDs(t, mustRun(t, m, req), "alpha")
+}
+
+// TestPredicatesCommute checks rule R5 on the engine itself: a unit passes
+// all filters together exactly when it passes each of them alone.
+func TestPredicatesCommute(t *testing.T) {
+	m := parse(t, `
+freshness_policy: {max_age_days: 30}
+units:
+  - {id: a, path: a.md, intent: "x", audience: [agent], scope: module, sensitivity: public}
+  - {id: b, path: b.md, intent: "x", audience: [human], scope: module, sensitivity: public}
+  - {id: c, path: c.md, intent: "x", audience: [agent], scope: global, sensitivity: internal}
+  - {id: d, path: d.md, intent: "x", audience: [agent], scope: module, deprecated: true, sensitivity: public}
+  - {id: e, path: e.md, intent: "x", audience: [agent], scope: module, sensitivity: public, validated: "2026-01-01"}
+  - {id: f, path: f.md, intent: "x", audience: [agent], scope: module, sensitivity: public, requires_capabilities: [helm]}
+  - {id: g, path: g.md, intent: "x", audience: [agent], scope: module, sensitivity: public, temporal: {valid_from: "2027-01-01"}}
+  - {id: h, path: h.md, intent: "x", audience: [agent], scope: module}
+`)
+	single := []Request{
+		{Audience: "agent"},
+		{Scope: "module"},
+		{SensitivityMax: "public"},
+		{HasCapabilities: []string{"kubectl"}},
+		{ExcludeStale: true},
+	}
+	passesAll := map[string]bool{}
+	for _, id := range []string{"a", "b", "c", "d", "e", "f", "g", "h"} {
+		passesAll[id] = true
+	}
+	for _, req := range single {
+		req.Limit = new(0)
+		resp := mustRun(t, m, req)
+		for id := range excluded(resp) {
+			passesAll[id] = false
+		}
+	}
+	all := Request{
+		Audience: "agent", Scope: "module", SensitivityMax: "public",
+		HasCapabilities: []string{"kubectl"}, ExcludeStale: true, Limit: new(0),
+	}
+	resp := mustRun(t, m, all)
+	got := map[string]bool{}
+	for _, id := range ids(resp) {
+		got[id] = true
+	}
+	for id, want := range passesAll {
+		if got[id] != want {
+			t.Errorf("%s: returned %v with all filters, passes each alone %v", id, got[id], want)
+		}
+	}
+	wantIDs(t, resp, "a")
+}
+
+// TestKindAndFormatFilters checks the two filters this engine adds to SPEC
+// §15.2. A unit that declares no kind is of kind knowledge; a unit that
+// declares no format has none and does not pass a format filter.
+func TestKindAndFormatFilters(t *testing.T) {
+	m := parse(t, `
+units:
+  - {id: doc, path: a.md, intent: "x", format: markdown}
+  - {id: skill, path: b.md, intent: "x", kind: skill, format: markdown}
+  - {id: spec, path: c.yaml, intent: "x", kind: schema, format: openapi}
+  - {id: bare, path: d.txt, intent: "x"}
+`)
+	resp := mustRun(t, m, Request{Kind: "knowledge"})
+	wantIDs(t, resp, "doc", "bare")
+	wantExcluded(t, resp, "skill", ExcludedKind)
+	wantExcluded(t, resp, "spec", ExcludedKind)
+
+	resp = mustRun(t, m, Request{Format: "markdown"})
+	wantIDs(t, resp, "doc", "skill")
+	wantExcluded(t, resp, "spec", ExcludedFormat)
+	wantExcluded(t, resp, "bare", ExcludedFormat)
+}
+
+// TestLimitingFieldOfWrongType pins rule R3 for the fields that limit: a
+// value that cannot be read is the most restrictive value, never "not
+// declared".
+func TestLimitingFieldOfWrongType(t *testing.T) {
+	m := parse(t, `
+compliance: {sensitivity: public}
+units:
+  - {id: plain, path: a.md, intent: "x"}
+  - {id: caps, path: b.md, intent: "x", requires_capabilities: kubectl}
+  - {id: sens, path: c.md, intent: "x", sensitivity: [public]}
+  - {id: from, path: d.md, intent: "x", temporal: {valid_from: [2020]}}
+  - {id: block, path: e.md, intent: "x", temporal: "always"}
+  - {id: date, path: f.md, intent: "x", temporal: {valid_until: "next year"}}
+`)
+	// With no filter, only the validity window applies.
+	resp := mustRun(t, m, Request{Limit: new(0)})
+	wantIDs(t, resp, "plain", "caps", "sens")
+	wantExcluded(t, resp, "from", ExcludedOutsideValidity)
+	wantExcluded(t, resp, "block", ExcludedOutsideValidity)
+	wantExcluded(t, resp, "date", ExcludedOutsideValidity)
+
+	// requires_capabilities written as a scalar: what it requires is not
+	// known, so no set of capabilities satisfies it.
+	resp = mustRun(t, m, Request{HasCapabilities: []string{"kubectl"}, Limit: new(0)})
+	wantExcluded(t, resp, "caps", ExcludedCapabilities)
+
+	// sensitivity written as a list: the root default does not stand in.
+	resp = mustRun(t, m, Request{SensitivityMax: "restricted", Limit: new(0)})
+	wantExcluded(t, resp, "sens", ExcludedSensitivityUnknown)
+	if _, out := excluded(resp)["plain"]; out {
+		t.Error("the unit that inherits the root sensitivity was left out")
+	}
+
+	// Under include_all_temporal the window is not looked at.
+	resp = mustRun(t, m, Request{IncludeAllTemporal: true, Limit: new(0)})
+	if len(resp.Excluded) != 0 {
+		t.Errorf("excluded under include_all_temporal: %v", resp.Excluded)
+	}
+}
+
+// TestRootTemporalOfWrongType checks that an unreadable root bound applies
+// to the units that inherit it and not to a unit that sets its own.
+func TestRootTemporalOfWrongType(t *testing.T) {
+	m := parse(t, `
+temporal: {valid_from: [2020]}
+units:
+  - {id: inherits, path: a.md, intent: "x"}
+  - {id: own, path: b.md, intent: "x", temporal: {valid_from: "2020-01-01"}}
+`)
+	resp := mustRun(t, m, Request{})
+	wantIDs(t, resp, "own")
+	wantExcluded(t, resp, "inherits", ExcludedOutsideValidity)
+}
+
+// TestStalenessIsJudgedToday pins the choice for a gap of finding Q7:
+// exclude_stale looks at the day of Now, as SPEC.md:4181 says ("today"),
+// also when as_of names another day. as_of asks which units were valid then;
+// staleness asks whether the text was checked recently enough to trust now.
+func TestStalenessIsJudgedToday(t *testing.T) {
+	m := parse(t, `
+freshness_policy: {max_age_days: 30}
+units:
+  - {id: old, path: a.md, intent: "x", validated: "2026-01-01"}
+  - {id: fresh, path: b.md, intent: "x", validated: "2026-06-20"}
+  - {id: unreadable, path: c.md, intent: "x", validated: "last week"}
+  - {id: never, path: d.md, intent: "x"}
+`)
+	// On 2026-01-15 "old" was 14 days old; today it is 181.
+	resp := mustRun(t, m, Request{ExcludeStale: true, AsOf: "2026-01-15"})
+	wantIDs(t, resp, "fresh", "never")
+	wantExcluded(t, resp, "old", ExcludedStale)
+	wantExcluded(t, resp, "unreadable", ExcludedStale)
+}
+
+// TestTriggerLimits pins the recovery of SPEC §4.9 at query time: a trigger
+// is cut to its first 60 code points and triggers after the twentieth are
+// ignored (finding P8).
+func TestTriggerLimits(t *testing.T) {
+	long := strings.Repeat("é", 60) + "needle"
+	var triggers []string
+	for i := 0; i < 20; i++ {
+		triggers = append(triggers, fmt.Sprintf("t%02d", i))
+	}
+	triggers = append(triggers, "twentyfirst")
+	m := parse(t, fmt.Sprintf(`
+units:
+  - {id: alpha, path: a.md, intent: "x", triggers: [%q]}
+  - {id: bravo, path: b.md, intent: "x", triggers: [%s]}
+`, long, strings.Join(triggers, ", ")))
+	wantIDs(t, mustRun(t, m, Request{Terms: []string{"needle"}}))
+	wantIDs(t, mustRun(t, m, Request{Terms: []string{strings.Repeat("é", 60)}}), "alpha")
+	wantIDs(t, mustRun(t, m, Request{Terms: []string{"twentyfirst"}}))
+	wantIDs(t, mustRun(t, m, Request{Terms: []string{"t19"}}), "bravo")
+}
+
+// TestMatchedAlias checks the matched_alias of a result: the first alias in
+// list order that contains a term (SPEC §4.2a).
+func TestMatchedAlias(t *testing.T) {
+	m := parse(t, `
+units:
+  - id: reg-art-021
+    path: articles/twenty-one.txt
+    intent: "What measures must entities implement?"
+    aliases: [nis2-article-21, art-21-old, art-21]
+  - id: other
+    path: docs/art-21.md
+    intent: "x"
+`)
+	resp := mustRun(t, m, Request{Terms: []string{"old", "art-21"}})
+	if len(resp.Results) != 2 {
+		t.Fatalf("results: %v", ids(resp))
+	}
+	first := resp.Results[0]
+	if first.UnitID != "reg-art-021" || first.MatchedAlias != "art-21-old" {
+		t.Errorf("got %s with matched_alias %q, want reg-art-021 with art-21-old", first.UnitID, first.MatchedAlias)
+	}
+	if got := strings.Join(first.MatchReason, ","); got != "alias" {
+		t.Errorf("reasons %s", got)
+	}
+	if resp.Results[1].MatchedAlias != "" {
+		t.Errorf("matched_alias on a unit without aliases: %q", resp.Results[1].MatchedAlias)
+	}
+}
+
+// TestNotForWholeWords pins the guard against short terms (finding Q12): a
+// term fires a not_for entry only as whole words of the entry.
+func TestNotForWholeWords(t *testing.T) {
+	m := parse(t, `
+units:
+  - id: strict
+    path: a.md
+    intent: "How do services authenticate to the API with tokens?"
+    triggers: [api tokens, authentication, i, in, log]
+    not_for: ["End-user login and session management"]
+    not_for_strict: true
+`)
+	cases := []struct {
+		term  string
+		fires bool
+	}{
+		{"i", false},    // a letter of "login"
+		{"in", false},   // inside "login"
+		{"log", false},  // the start of "login"
+		{"login", true}, // a word
+		{"LOGIN", true}, // in another case
+		{"user", true},  // a word of "End-user"
+		{"end-user", true},
+		{"session management", true},
+		{"login and", true},
+		{"and session manage", false},
+	}
+	for _, tc := range cases {
+		resp := mustRun(t, m, Request{Terms: []string{"authentication", tc.term}})
+		fired := excluded(resp)["strict"] == ExcludedNotForStrict
+		if fired != tc.fires {
+			t.Errorf("term %q: fired %v, want %v", tc.term, fired, tc.fires)
+		}
+	}
+}
+
+// TestNotForRuleIsUsedEverywhere checks that the same rule decides the
+// strict exclusion, the soft demotion and the manifest-level warning.
+func TestNotForRuleIsUsedEverywhere(t *testing.T) {
+	m := parse(t, `
+not_for: ["Billing and invoices"]
+units:
+  - {id: soft, path: a.md, intent: "x", triggers: [billing, bill], not_for: ["Billing disputes"]}
+`)
+	resp := mustRun(t, m, Request{Terms: []string{"bill"}})
+	if resp.Results[0].Caution != "" || len(resp.Warnings) != 0 {
+		t.Errorf("'bill' fired an entry with the word 'billing': %+v %v", resp.Results[0], resp.Warnings)
+	}
+	resp = mustRun(t, m, Request{Terms: []string{"billing"}})
+	if got, want := resp.Results[0].Caution, "not_for match: 'Billing disputes'"; got != want {
+		t.Errorf("caution %q, want %q", got, want)
+	}
+	if got := warningCodes(resp); !equal(got, []string{CodeManifestNotFor}) {
+		t.Errorf("warnings %v", got)
+	}
+	if resp.Results[0].Score != 2 {
+		t.Errorf("score %d, want max(1, 5/2) = 2", resp.Results[0].Score)
+	}
+}
+
+// TestSupersessionCycle pins the recovery for a superseded_by cycle, which a
+// validator reports as an error: the entry that closes the cycle is ignored,
+// so one unit of the cycle stays. Without the recovery every unit of the
+// cycle has a successor that is a candidate, and all of them are left out.
+func TestSupersessionCycle(t *testing.T) {
+	m := parse(t, `
+units:
+  - {id: a, path: a.md, intent: "x", temporal: {superseded_by: b}}
+  - {id: b, path: b.md, intent: "x", temporal: {superseded_by: c}}
+  - {id: c, path: c.md, intent: "x", temporal: {superseded_by: a}}
+  - {id: self, path: d.md, intent: "x", temporal: {superseded_by: self}}
+  - {id: tail, path: e.md, intent: "x", temporal: {superseded_by: a}}
+`)
+	resp := mustRun(t, m, Request{})
+	// The walk starts at a: a to b, b to c, and c back to a closes the
+	// cycle. c stays; a and b have a successor that is a candidate, and so
+	// has tail, whose successor a is a candidate when the step looks.
+	wantIDs(t, resp, "c", "self")
+	wantExcluded(t, resp, "a", ExcludedSuperseded)
+	wantExcluded(t, resp, "b", ExcludedSuperseded)
+	wantExcluded(t, resp, "tail", ExcludedSuperseded)
+	if got := warningCodes(resp); !equal(got, []string{CodeSupersededCycle}) {
+		t.Fatalf("warnings %v", got)
+	}
+	if w := resp.Warnings[0]; !strings.Contains(w.Message, "2 units") || w.Unit != "c" {
+		t.Errorf("warning %+v", w)
+	}
+}
+
+// TestSupersededByRootDefault checks that superseded_by is inherited from
+// the root block field by field, like the other temporal fields, and that
+// the successor does not supersede itself.
+func TestSupersededByRootDefault(t *testing.T) {
+	m := parse(t, `
+temporal: {superseded_by: new}
+units:
+  - {id: old, path: a.md, intent: "x"}
+  - {id: new, path: b.md, intent: "x"}
+`)
+	resp := mustRun(t, m, Request{})
+	wantIDs(t, resp, "new")
+	wantExcluded(t, resp, "old", ExcludedSuperseded)
+}
+
+// TestUnitsWithoutIdentity pins the two recoveries of the index: a unit with
+// no id and a unit that repeats an id are not units of the manifest for a
+// query. Each kind gives one warning with a count.
+func TestUnitsWithoutIdentity(t *testing.T) {
+	m := parse(t, `
+units:
+  - {id: alpha, path: a.md, intent: "first", triggers: [deploy]}
+  - {path: b.md, intent: "no id", triggers: [deploy]}
+  - {id: "", path: c.md, intent: "empty id", triggers: [deploy]}
+  - {id: alpha, path: d.md, intent: "second", triggers: [deploy]}
+  - {id: alpha, path: e.md, intent: "third", triggers: [deploy]}
+  - {id: bravo, path: f.md, intent: "x", triggers: [deploy], depends_on: [alpha]}
+`)
+	ix := NewIndex(m)
+	if ix.Len() != 2 {
+		t.Fatalf("Len() = %d, want 2", ix.Len())
+	}
+	resp := ix.Run(Request{Now: testNow, Terms: []string{"deploy"}})
+	wantIDs(t, resp, "alpha", "bravo")
+	if resp.Results[0].Path != "a.md" {
+		t.Errorf("the first alpha does not win: path %s", resp.Results[0].Path)
+	}
+	if len(resp.Excluded) != 0 {
+		t.Errorf("excluded: %v", resp.Excluded)
+	}
+	if got := warningCodes(resp); !equal(got, []string{CodeUnitIDMissing, CodeDuplicateUnitID}) {
+		t.Fatalf("warnings %v", got)
+	}
+	if w := resp.Warnings[0]; w.Path != "units[1]" || !strings.Contains(w.Message, "2 units") {
+		t.Errorf("warning %+v", w)
+	}
+	if w := resp.Warnings[1]; w.Path != "units[3]" || w.Unit != "alpha" || !strings.Contains(w.Message, "2 units") {
+		t.Errorf("warning %+v", w)
+	}
+}
+
+// TestIncludeAllTemporalBlock checks that every result carries its effective
+// temporal block under include_all_temporal (SPEC.md:4458), and never
+// otherwise.
+func TestIncludeAllTemporalBlock(t *testing.T) {
+	m := parse(t, `
+temporal: {recorded_at: "2026-03-28"}
+units:
+  - {id: old, path: a.md, intent: "x", temporal: {valid_until: "2026-03-01", superseded_by: new}}
+  - {id: new, path: b.md, intent: "x", temporal: {valid_from: "2026-03-01", recorded_at: "2026-02-01"}}
+`)
+	resp := mustRun(t, m, Request{IncludeAllTemporal: true})
+	wantIDs(t, resp, "old", "new")
+	old, new_ := resp.Results[0].Temporal, resp.Results[1].Temporal
+	if old == nil || *old != (Temporal{ValidUntil: "2026-03-01", RecordedAt: "2026-03-28", SupersededBy: "new"}) {
+		t.Errorf("old: %+v", old)
+	}
+	if new_ == nil || *new_ != (Temporal{ValidFrom: "2026-03-01", RecordedAt: "2026-02-01"}) {
+		t.Errorf("new: %+v", new_)
+	}
+	resp = mustRun(t, m, Request{})
+	wantIDs(t, resp, "new")
+	if resp.Results[0].Temporal != nil {
+		t.Error("a temporal block without include_all_temporal")
+	}
+}
+
+// TestFederationScopeDeclared checks SPEC §15.8 for an implementation
+// without federation: declared is answered as local, with no error, and the
+// response says so.
+func TestFederationScopeDeclared(t *testing.T) {
+	m := parse(t, `
+units:
+  - {id: alpha, path: a.md, intent: "x"}
+`)
+	resp := mustRun(t, m, Request{FederationScope: FederationDeclared})
+	wantIDs(t, resp, "alpha")
+	if got := warningCodes(resp); !equal(got, []string{CodeFederationScopeLocal}) {
+		t.Errorf("warnings %v", got)
+	}
+	if resp.Results[0].SourceManifest != nil {
+		t.Error("source_manifest on a local unit")
+	}
+	if got := warningCodes(mustRun(t, m, Request{FederationScope: FederationLocal})); len(got) != 0 {
+		t.Errorf("warnings for local: %v", got)
+	}
+}
+
+// TestResultFields checks the fields of a result that come straight from the
+// unit: path, token_estimate and summary_unit, absent when not declared.
+func TestResultFields(t *testing.T) {
+	m := parse(t, `
+units:
+  - id: alpha
+    path: docs/alpha.md
+    intent: "x"
+    hints: {token_estimate: 4200, summary_unit: alpha-tldr}
+  - {id: alpha-tldr, path: docs/alpha-tldr.md, intent: "x", hints: {size_bytes: 400}}
+`)
+	resp := mustRun(t, m, Request{})
+	a, s := resp.Results[0], resp.Results[1]
+	if a.Path != "docs/alpha.md" || a.TokenEstimate == nil || *a.TokenEstimate != 4200 ||
+		a.SummaryUnit == nil || *a.SummaryUnit != "alpha-tldr" {
+		t.Errorf("alpha: %+v", a)
+	}
+	// size_bytes is a cost under a budget, not a token estimate.
+	if s.TokenEstimate != nil || s.SummaryUnit != nil {
+		t.Errorf("alpha-tldr: %+v", s)
+	}
+}
+
+// TestLimit checks the three states of the limit.
+func TestLimit(t *testing.T) {
+	var b strings.Builder
+	b.WriteString("units:\n")
+	for i := 0; i < 8; i++ {
+		fmt.Fprintf(&b, "  - {id: u%d, path: u%d.md, intent: \"x\", hints: {token_estimate: 10}}\n", i, i)
+	}
+	m := parse(t, b.String())
+	if n := len(mustRun(t, m, Request{}).Results); n != DefaultLimit {
+		t.Errorf("default: %d results", n)
+	}
+	if n := len(mustRun(t, m, Request{Limit: new(0)}).Results); n != 8 {
+		t.Errorf("limit 0: %d results", n)
+	}
+	if n := len(mustRun(t, m, Request{Limit: new(3)}).Results); n != 3 {
+		t.Errorf("limit 3: %d results", n)
+	}
+	if n := len(mustRun(t, m, Request{Limit: new(100)}).Results); n != 8 {
+		t.Errorf("limit 100: %d results", n)
+	}
+	// A budget lifts the default and keeps an explicit limit.
+	if n := len(mustRun(t, m, Request{MaxTokenBudget: new(int64(1000))}).Results); n != 8 {
+		t.Errorf("budget, no limit: %d results", n)
+	}
+	if n := len(mustRun(t, m, Request{MaxTokenBudget: new(int64(1000)), Limit: new(2)}).Results); n != 2 {
+		t.Errorf("budget and limit 2: %d results", n)
+	}
+}
+
+// TestNowIsTheOnlyClock checks that the result follows Request.Now and
+// nothing else: the same request a year apart sees another validity window.
+func TestNowIsTheOnlyClock(t *testing.T) {
+	m := parse(t, `
+units:
+  - {id: y2026, path: a.md, intent: "x", temporal: {valid_from: "2026-01-01", valid_until: "2026-12-31"}}
+  - {id: y2027, path: b.md, intent: "x", temporal: {valid_from: "2027-01-01", valid_until: "2027-12-31"}}
+`)
+	wantIDs(t, mustRun(t, m, Request{Now: testNow}), "y2026")
+	wantIDs(t, mustRun(t, m, Request{Now: testNow.AddDate(1, 0, 0)}), "y2027")
+	// The day is the UTC day, whatever zone Now is written in: 23:30 on
+	// 31 December in New York is 1 January in UTC.
+	newYork := time.FixedZone("EST", -5*3600)
+	wantIDs(t, mustRun(t, m, Request{Now: time.Date(2026, 12, 31, 23, 30, 0, 0, newYork)}), "y2027")
+}
