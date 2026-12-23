@@ -1,0 +1,26 @@
+{
+  "_note": "Finding TR12: the manifest of kind-gates-trusted with no envelope. The eligibility grant is the manifest's own statement (SPEC.md §4.3c :2165: it asserts that this unit is authorised to be enacted), and the specification does not say whether it counts in a manifest that nobody the consumer accepts has signed. Proposed: a grant counts only at the trusted tier. Below it, anyone who can write the manifest can grant its own skill. The expected values are the proposed answer, decided by hand; no value was produced by the code under test.",
+  "server_startup": "ok",
+  "signature_tier": "unsigned",
+  "reasons": [],
+  "warnings": [],
+  "signature_status": "absent",
+  "reads": {
+    "doc": "served",
+    "api-service": "refused",
+    "build-script": "refused",
+    "build-script-granted": "refused",
+    "future-kind": "refused",
+    "skill-no-grant": "refused",
+    "skill-granted": "refused",
+    "skill-granted-unbounded": "refused",
+    "playbook-no-grant": "refused",
+    "playbook-granted": "refused"
+  },
+  "read_codes": {
+    "skill-granted": "grant_requires_trusted_tier",
+    "playbook-granted": "grant_requires_trusted_tier",
+    "skill-granted-unbounded": "grant_without_action_scope",
+    "skill-no-grant": "kind_requires_grant"
+  }
+}

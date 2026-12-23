@@ -1,0 +1,11 @@
+{
+  "_note": "Finding T2: knowledge.yaml has CRLF line endings, as Git writes it with core.autocrlf=true. The envelope is the valid signature, by an allowlisted key, of the same text with LF line endings. The signature covers the bytes of the file (SPEC.md §16.2a: there is no canonicalization step), so the tier is failed. The warning crlf_suspected is the proposed hint: a verifier names the likely cause when the signature is valid over the text with the other line endings. The hint never changes the tier. The file must keep its CRLF bytes; .gitattributes marks conformance/** as -text. The expected values were decided by hand from that text; no value was produced by the code under test.",
+  "server_startup": "refused",
+  "signature_tier": "failed",
+  "reasons": ["signature_invalid"],
+  "warnings": ["crlf_suspected"],
+  "signature_status": "invalid",
+  "reads": {
+    "doc": "refused"
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "_note": "Finding TR7: the case additional-unchecked-copies-allowlist-entry with a scope on the allowlist entry and the manifest loaded from an origin in that scope. The entry matches nothing, and its scope still pins (SPEC.md §16.2 :4536: an origin that matches an allowlisted key's scope must carry a valid signature from a key scoped to that origin). The only verified signature is from a key that is not on the allowlist, so the tier is failed. The expected values were decided by hand from that text; no value was produced by the code under test.",
+  "origin": "github.com/Acme/handbook",
+  "server_startup": "refused",
+  "signature_tier": "failed",
+  "reasons": ["pinned_origin_key_not_allowlisted"],
+  "warnings": ["signature_candidate_unsupported"],
+  "signature_status": "unknown-key",
+  "allowlist_codes": ["allowlist_algorithm_unregistered"],
+  "unsupported_key_ids": ["acme-2026"],
+  "trust_pinned": true,
+  "reads": {
+    "doc": "refused"
+  }
+}

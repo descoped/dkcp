@@ -1,0 +1,13 @@
+{
+  "_note": "Finding TR17: the origin is pinned and the manifest carries a valid signature from a key that is not on the allowlist. Without the pin the tier would be known. SPEC.md §16.2 (:4531): a manifest from a pinned origin not carrying a valid signature from a key scoped to that origin is failed, whether unsigned, signed by a non-allowlisted key, or signed by an out-of-scope key. The expected values were decided by hand from that text; no value was produced by the code under test.",
+  "origin": "github.com/Acme/handbook",
+  "server_startup": "refused",
+  "signature_tier": "failed",
+  "reasons": ["pinned_origin_key_not_allowlisted"],
+  "warnings": [],
+  "signature_status": "unknown-key",
+  "trust_pinned": true,
+  "reads": {
+    "doc": "refused"
+  }
+}

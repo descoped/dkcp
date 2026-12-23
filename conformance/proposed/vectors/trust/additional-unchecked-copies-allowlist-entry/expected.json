@@ -1,0 +1,14 @@
+{
+  "_note": "Finding TR7: an entry of additional_signatures that is not checked carries whatever key_id and public_key its author wrote. Here the allowlist entry names the algorithm RSA-PSS, as upstream's allowlist-algorithm-mismatch does, and the additional entry copies its key_id, algorithm and public_key exactly, with 64 random bytes as the signature. The top-level signature is valid and from a key that is not on the allowlist. A verifier that matches every candidate against the allowlist as three strings gives trusted. SPEC.md §16.2a (:4634) gives standing to a verified candidate only, says an entry whose algorithm is not a registered name matches nothing (:4638), and says an unsupported entry never contributes to the tier (:4658). The expected values were decided by hand from that text; no value was produced by the code under test.",
+  "server_startup": "ok",
+  "signature_tier": "known",
+  "reasons": ["key_not_allowlisted"],
+  "warnings": ["signature_candidate_unsupported"],
+  "signature_status": "unknown-key",
+  "allowlist_codes": ["allowlist_algorithm_unregistered"],
+  "unsupported_key_ids": ["acme-2026"],
+  "trust_signature_key_id": "stranger-2026",
+  "reads": {
+    "doc": "served"
+  }
+}

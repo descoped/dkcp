@@ -1,0 +1,14 @@
+{
+  "_note": "Finding TR13: the case signing-declared-envelope-absent for a consumer that has chosen to refuse a manifest that declares a signature and has none. The setting is this implementation's; the specification has no such mode. The expected values are the proposed answer, decided by hand; no value was produced by the code under test.",
+  "options": {
+    "require_declared_signature": true
+  },
+  "server_startup": "refused",
+  "signature_tier": "failed",
+  "reasons": ["declared_signature_missing"],
+  "warnings": [],
+  "signature_status": "absent",
+  "reads": {
+    "doc": "refused"
+  }
+}

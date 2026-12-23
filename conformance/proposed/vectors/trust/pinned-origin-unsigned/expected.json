@@ -1,0 +1,14 @@
+{
+  "_note": "Finding TR17: no upstream fixture tests scope pinning for an ordinary key. The origin github.com/Acme/handbook is in the scope github.com/Acme of an allowlist entry, and the manifest has no envelope. SPEC.md §16.2 (:4537): an unsigned manifest from a pinned origin renders at failed, not unsigned. The expected values were decided by hand from that text; no value was produced by the code under test.",
+  "origin": "github.com/Acme/handbook",
+  "server_startup": "refused",
+  "signature_tier": "failed",
+  "reasons": ["pinned_origin_unsigned"],
+  "warnings": [],
+  "signature_status": "absent",
+  "trust_pinned": true,
+  "trust_quantum_safe_pinned": false,
+  "reads": {
+    "doc": "refused"
+  }
+}

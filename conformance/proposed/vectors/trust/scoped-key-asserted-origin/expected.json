@@ -1,0 +1,18 @@
+{
+  "_note": "Finding TR17: the positive case of scope pinning for an ordinary key. The manifest is validly signed by acme-2026, whose scope github.com/Acme covers the asserted origin github.com/Acme/handbook. SPEC.md §16.2 (:4528, :4558): trusted, because asserted evidence satisfies the scope condition. The expected values were decided by hand from that text; no value was produced by the code under test.",
+  "origin": "github.com/Acme/handbook",
+  "server_startup": "ok",
+  "signature_tier": "trusted",
+  "reasons": [],
+  "warnings": [],
+  "signature_status": "valid",
+  "trust_pinned": true,
+  "trust_quantum_safe_pinned": false,
+  "trust_signature_key_id": "acme-2026",
+  "standing_context": {
+    "doc": true
+  },
+  "reads": {
+    "doc": "served"
+  }
+}

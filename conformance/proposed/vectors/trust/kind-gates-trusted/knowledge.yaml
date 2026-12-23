@@ -1,0 +1,100 @@
+kcp_version: "0.6"
+project: trust-kind-gates
+version: 1.0.0
+updated: "2026-12-23"
+language: en
+indexing: open
+
+units:
+  - id: doc
+    path: doc.md
+    intent: "An ordinary knowledge unit."
+    scope: global
+    audience: [human, agent]
+    triggers: [handbook]
+    kind: knowledge
+
+  - id: api-service
+    path: doc.md
+    intent: "A unit of kind service."
+    scope: global
+    audience: [agent]
+    triggers: [api-service]
+    kind: service
+
+  - id: build-script
+    path: doc.md
+    intent: "A unit of kind executable."
+    scope: global
+    audience: [agent]
+    triggers: [build-script]
+    kind: executable
+
+  - id: build-script-granted
+    path: doc.md
+    intent: "A unit of kind executable."
+    scope: global
+    audience: [agent]
+    triggers: [build-script-granted]
+    kind: executable
+    load_eligible: true
+    action_scope:
+      tools: [git]
+      paths: ["deploy/**"]
+
+  - id: future-kind
+    path: doc.md
+    intent: "A unit of kind widget."
+    scope: global
+    audience: [agent]
+    triggers: [future-kind]
+    kind: widget
+
+  - id: skill-no-grant
+    path: doc.md
+    intent: "A unit of kind skill."
+    scope: global
+    audience: [agent]
+    triggers: [skill-no-grant]
+    kind: skill
+    action_scope:
+      tools: [git]
+      paths: ["deploy/**"]
+
+  - id: skill-granted
+    path: doc.md
+    intent: "A unit of kind skill."
+    scope: global
+    audience: [agent]
+    triggers: [skill-granted]
+    kind: skill
+    load_eligible: true
+    action_scope:
+      tools: [git]
+      paths: ["deploy/**"]
+
+  - id: skill-granted-unbounded
+    path: doc.md
+    intent: "A unit of kind skill."
+    scope: global
+    audience: [agent]
+    triggers: [skill-granted-unbounded]
+    kind: skill
+    load_eligible: true
+
+  - id: playbook-no-grant
+    path: doc.md
+    intent: "A unit of kind playbook."
+    scope: global
+    audience: [agent]
+    triggers: [playbook-no-grant]
+    kind: playbook
+
+  - id: playbook-granted
+    path: doc.md
+    intent: "A unit of kind playbook."
+    scope: global
+    audience: [agent]
+    triggers: [playbook-granted]
+    kind: playbook
+    load_eligible: true

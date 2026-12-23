@@ -1,0 +1,19 @@
+{
+  "_note": "Finding TR17: no upstream fixture tests C14. The origin's evidence is fetched only because a derived origin was corroborated, and the trusted tier rests on it through the key's scope. SPEC.md §16.2 (:4564) and C14 (:4753): standing-context eligibility is restricted to units with a verified content_hash. Both units are served; only the hashed one is eligible for a standing context. The expected values were decided by hand from that text; no value was produced by the code under test.",
+  "origin": "github.com/Acme/handbook",
+  "origin_evidence": "fetched",
+  "origin_corroborated": true,
+  "server_startup": "ok",
+  "signature_tier": "trusted",
+  "reasons": [],
+  "warnings": [],
+  "signature_status": "valid",
+  "reads": {
+    "doc": "served",
+    "hashed-doc": "served"
+  },
+  "standing_context": {
+    "doc": false,
+    "hashed-doc": true
+  }
+}

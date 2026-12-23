@@ -1,0 +1,16 @@
+{
+  "_note": "Finding TR17: the case scoped-key-derived-origin for a consumer that has set allow_derived_origin: true. C13 (SPEC.md :4750) makes that the one exception to the cap, so the tier is trusted. The expected values were decided by hand from that text; no value was produced by the code under test.",
+  "origin": "github.com/Acme/handbook",
+  "origin_evidence": "derived",
+  "options": {
+    "allow_derived_origin": true
+  },
+  "server_startup": "ok",
+  "signature_tier": "trusted",
+  "reasons": [],
+  "warnings": [],
+  "signature_status": "valid",
+  "reads": {
+    "doc": "served"
+  }
+}

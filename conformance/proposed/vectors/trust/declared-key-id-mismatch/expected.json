@@ -1,0 +1,12 @@
+{
+  "_note": "Finding TR13: the manifest declares signing.key_id: acme-2026 and its envelope carries a valid signature under the key id acme-2027, which is on the allowlist. SPEC.md §3.2 (:302) says consumers join signing.key_id against their allowlist; SPEC.md §16.2a (:4634) joins the envelope's key_id, and never mentions the manifest's. The envelope's key_id is outside the signed bytes and the manifest's is inside them. Proposed: the tier follows §16.2a, so it is trusted, and a declared key id that no verified signature has is a warning. The expected values are the proposed answer, decided by hand; no value was produced by the code under test.",
+  "server_startup": "ok",
+  "signature_tier": "trusted",
+  "reasons": [],
+  "warnings": ["declared_key_id_mismatch"],
+  "signature_status": "valid",
+  "trust_signature_key_id": "acme-2027",
+  "reads": {
+    "doc": "served"
+  }
+}

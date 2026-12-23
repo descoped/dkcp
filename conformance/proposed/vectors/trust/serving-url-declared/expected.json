@@ -1,0 +1,12 @@
+{
+  "_note": "Finding TR17: no upstream fixture tests C22. The retrieval URL differs from the declared one in the case of the scheme and the host, in a default port and in a query string and a fragment. SPEC.md §3.12 (:1324): match on scheme, host and path after lowercasing scheme and host, removing a default :443 port and stripping any query string and fragment. So the URL is declared and the tier stays trusted. The expected values were decided by hand from that text; no value was produced by the code under test.",
+  "retrieved_from": "HTTPS://Docs.Acme.Example:443/kcp/knowledge.yaml?ref=main#units",
+  "server_startup": "ok",
+  "signature_tier": "trusted",
+  "reasons": [],
+  "warnings": [],
+  "signature_status": "valid",
+  "reads": {
+    "doc": "served"
+  }
+}

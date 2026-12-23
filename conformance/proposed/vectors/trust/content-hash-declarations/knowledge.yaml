@@ -1,0 +1,78 @@
+kcp_version: "0.6"
+project: trust-content-hash-declarations
+version: 1.0.0
+updated: "2026-12-23"
+language: en
+indexing: open
+
+units:
+  - id: doc
+    path: doc.md
+    intent: "A unit with no content hash."
+    scope: global
+    audience: [human, agent]
+    triggers: [handbook]
+    kind: knowledge
+
+  - id: hash-ok
+    path: doc.md
+    intent: "A unit with a content hash declaration."
+    scope: global
+    audience: [agent]
+    triggers: [hash-ok]
+    kind: knowledge
+    content_hash:
+      algorithm: sha256
+      value: "ee4a3005bc24da321b893df7a645892488af8e97103e7581d826e8841043e7f0"
+
+  - id: hash-upper-case
+    path: doc.md
+    intent: "A unit with a content hash declaration."
+    scope: global
+    audience: [agent]
+    triggers: [hash-upper-case]
+    kind: knowledge
+    content_hash:
+      algorithm: sha256
+      value: "EE4A3005BC24DA321B893DF7A645892488AF8E97103E7581D826E8841043E7F0"
+
+  - id: hash-wrong-length
+    path: doc.md
+    intent: "A unit with a content hash declaration."
+    scope: global
+    audience: [agent]
+    triggers: [hash-wrong-length]
+    kind: knowledge
+    content_hash:
+      algorithm: sha256
+      value: "ee4a3005bc24da321b893df7a645892488af8e97"
+
+  - id: hash-unsupported-algorithm
+    path: doc.md
+    intent: "A unit with a content hash declaration."
+    scope: global
+    audience: [agent]
+    triggers: [hash-unsupported-algorithm]
+    kind: knowledge
+    content_hash:
+      algorithm: md5
+      value: "ee4a3005bc24da321b893df7a6458924"
+
+  - id: hash-file-missing
+    path: gone.md
+    intent: "A unit with a content hash declaration."
+    scope: global
+    audience: [agent]
+    triggers: [hash-file-missing]
+    kind: knowledge
+    content_hash:
+      algorithm: sha256
+      value: "ee4a3005bc24da321b893df7a645892488af8e97103e7581d826e8841043e7f0"
+
+  - id: no-hash-file-missing
+    path: gone.md
+    intent: "A unit with a content hash declaration."
+    scope: global
+    audience: [agent]
+    triggers: [no-hash-file-missing]
+    kind: knowledge

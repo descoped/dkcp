@@ -1,0 +1,15 @@
+{
+  "_note": "Finding T3: the manifest is validly signed by an allowlisted key and its root temporal.valid_until, which is inside the signed bytes, is 2026-06-30. The decision is made on 2026-12-23. The specification gives trusted for ever (SPEC.md :1379: a signature over old bytes remains valid indefinitely). Proposed, as a consumer setting that is off by default: an expired manifest is capped at known with reason manifest_expired. The expected values are the proposed answer, decided by hand; no value was produced by the code under test.",
+  "options": {
+    "cap_expired": true,
+    "now": "2026-12-23T12:00:00Z"
+  },
+  "server_startup": "ok",
+  "signature_tier": "known",
+  "reasons": ["manifest_expired"],
+  "warnings": [],
+  "signature_status": "valid",
+  "reads": {
+    "doc": "served"
+  }
+}

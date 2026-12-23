@@ -1,0 +1,12 @@
+{
+  "_note": "Finding TR17: no upstream fixture tests the configuration error. policy.require_quantum_safe is the text \"yes\". SPEC.md §16.2b (:4693): a value that is present and not a boolean is a configuration error; the verifier MUST assign failed and MUST NOT guess. The manifest is validly signed by an allowlisted key, which changes nothing. The expected values were decided by hand from that text; no value was produced by the code under test.",
+  "server_startup": "refused",
+  "signature_tier": "failed",
+  "reasons": ["allowlist_invalid", "allowlist_require_quantum_safe_not_boolean"],
+  "warnings": [],
+  "signature_status": "unchecked",
+  "allowlist_codes": ["allowlist_require_quantum_safe_not_boolean"],
+  "reads": {
+    "doc": "refused"
+  }
+}

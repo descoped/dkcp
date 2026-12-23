@@ -1,0 +1,5 @@
+version: 1
+keys:
+  - key_id: "acme-2027"
+    algorithm: EdDSA
+    public_key: "MCowBQYDK2VwAyEACtd6Q1Yngpwpo/TERuEedJApByy5hC7rgwGFTmh+A9s="

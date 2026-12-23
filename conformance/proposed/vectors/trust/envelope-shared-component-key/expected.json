@@ -1,0 +1,15 @@
+{
+  "_note": "Finding TR8: the top-level EdDSA key is the Ed25519 component of the hybrid key of the additional signature, the reuse RFC-0033 §5.3 forbids to a producer. Both signatures verify. RFC-0033 §5.3 says a verifier that sees the reuse SHOULD warn and does not say that the envelope fails, so the tier is the one the ordinary rules give: trusted, determined by the quantum-safe candidate (SPEC.md §16.2a :4640). The warning is expected twice, once for the envelope and once for the allowlist, which holds both keys. No upstream vector has a verifying envelope with a shared component key. The expected values were decided by hand from that text; no value was produced by the code under test.",
+  "requires": ["signature:ML-DSA-65-Ed25519"],
+  "server_startup": "ok",
+  "signature_tier": "trusted",
+  "reasons": [],
+  "warnings": ["shared_component_key"],
+  "signature_status": "valid",
+  "allowlist_codes": ["allowlist_shared_component_key"],
+  "trust_signature_algorithm": "ML-DSA-65-Ed25519",
+  "trust_signature_key_id": "acme-2027-pq",
+  "reads": {
+    "doc": "served"
+  }
+}

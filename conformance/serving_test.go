@@ -28,8 +28,13 @@ const (
 	wantServingPassed = 28
 )
 
+// The number of proposed trust cases in conformance/proposed/vectors/trust. A case that is added or removed
+// changes this number and the table in that directory's README.
+const wantProposedTrustCases = 36
+
 const (
-	servingDir = "upstream/fixtures/serving"
+	servingDir       = "upstream/fixtures/serving"
+	proposedTrustDir = "proposed/vectors/trust"
 	// repositoryRoot is the repository root seen from this package. A proposed case may name files there.
 	repositoryRoot = ".."
 	// servingManifest is the name of the manifest in a case directory.
@@ -113,6 +118,7 @@ type servingResult struct {
 	substituted bool
 	detail      string
 	note        string
+	expected    servingExpected
 }
 
 // TestConformanceServing runs upstream's 28 serving cases against the trust package and asserts the totals.
@@ -157,6 +163,40 @@ func TestConformanceServing(t *testing.T) {
 	if len(dirs) != wantServingCases || passed != wantServingPassed || failed != 0 {
 		t.Errorf("serving conformance: %d cases, %d passed, %d failed; want %d cases, %d passed, 0 failed",
 			len(dirs), passed, failed, wantServingCases, wantServingPassed)
+	}
+}
+
+// TestConformanceProposedTrust runs the proposed trust cases and asserts their number. A case is a directory in
+// the layout of upstream's serving fixtures; its expected.json may use the extension members of servingExpected,
+// which conformance/proposed/vectors/trust/README.md describes. Every case states its tier, its reasons and its
+// warnings in full, and says in its _note which finding it pins and that its expected values were decided by
+// hand.
+func TestConformanceProposedTrust(t *testing.T) {
+	dirs := servingCaseDirs(t, proposedTrustDir)
+	passed := 0
+	for _, dir := range dirs {
+		name := filepath.Base(dir)
+		r := runServingCase(dir, true)
+		if r.expected.SignatureTier == nil || r.expected.Reasons == nil || r.expected.Warnings == nil {
+			r.failures = append(r.failures, "a proposed case states signature_tier, reasons and warnings")
+		}
+		if !strings.HasPrefix(r.note, "Finding ") {
+			r.failures = append(r.failures, "the _note does not start with the finding the case pins")
+		}
+		if !strings.Contains(r.note, "decided by hand") {
+			r.failures = append(r.failures, "the _note does not say that the expected values were decided by hand")
+		}
+		if len(r.failures) > 0 {
+			t.Errorf("FAIL %s\n        - %s", name, strings.Join(r.failures, "\n        - "))
+			continue
+		}
+		passed++
+		t.Logf("PASS %s%s", name, r.detail)
+	}
+	t.Logf("proposed trust cases: %d cases, %d passed", len(dirs), passed)
+	if len(dirs) != wantProposedTrustCases || passed != wantProposedTrustCases {
+		t.Errorf("proposed trust cases: %d cases, %d passed; want %d of %d",
+			len(dirs), passed, wantProposedTrustCases, wantProposedTrustCases)
 	}
 }
 
@@ -256,7 +296,7 @@ func runServingCase(dir string, proposed bool) (r servingResult) {
 	fail := func(format string, args ...any) { r.failures = append(r.failures, fmt.Sprintf(format, args...)) }
 
 	exp, note, err := readServingExpected(filepath.Join(dir, "expected.json"), proposed)
-	r.note = note
+	r.note, r.expected = note, exp
 	if err != nil {
 		fail("expected.json: %v", err)
 		return r

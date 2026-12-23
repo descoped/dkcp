@@ -1,0 +1,13 @@
+{
+  "_note": "Finding TR17: the origin is pinned by the entry acme-2026 and the manifest carries a valid signature from other-2026, an allowlisted key whose scope is github.com/Other. SPEC.md §16.2 (:4531) names this case: signed by an out-of-scope key, at a pinned origin, is failed. The expected values were decided by hand from that text; no value was produced by the code under test.",
+  "origin": "github.com/Acme/handbook",
+  "server_startup": "refused",
+  "signature_tier": "failed",
+  "reasons": ["pinned_origin_key_out_of_scope"],
+  "warnings": [],
+  "signature_status": "unknown-key",
+  "trust_pinned": true,
+  "reads": {
+    "doc": "refused"
+  }
+}
