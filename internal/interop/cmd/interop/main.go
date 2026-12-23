@@ -22,7 +22,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/descoped/descoped-kcp/internal/interop"
+	"github.com/descoped/dkcp/internal/interop"
 )
 
 func main() {

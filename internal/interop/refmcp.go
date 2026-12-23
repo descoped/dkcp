@@ -312,7 +312,7 @@ func (m *MCP) open(ctx context.Context, manifestPath string) (*mcpSession, error
 	line, err := sess.call("initialize", map[string]any{
 		"protocolVersion": mcpProtocol,
 		"capabilities":    map[string]any{},
-		"clientInfo":      map[string]any{"name": "descoped-kcp-interop", "version": "0"},
+		"clientInfo":      map[string]any{"name": "dkcp-interop", "version": "0"},
 	})
 	if err != nil {
 		sess.close()

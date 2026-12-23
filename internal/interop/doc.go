@@ -1,4 +1,4 @@
-// Package interop is the interoperability harness of descoped-kcp.
+// Package interop is the interoperability harness of dkcp.
 //
 // It runs implementations of the Knowledge Context Protocol over a fixed set of inputs and records what each one
 // does, in a normalised form that two implementations can be compared in. The reference implementations (the
