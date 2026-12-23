@@ -6,6 +6,8 @@ and names that finding.
 
 - Validation pairs: `fixtures/<family>/<name>.yaml` with `<name>.expected.json`, as in `conformance/upstream/fixtures/`.
 - Vector files: one JSON file per pure function, as in `conformance/upstream/vectors/`.
+- File system vectors: `vectors/file-system/file-system.json`, small trees with a manifest in them and the
+  diagnostics a validator gives for each. Upstream has no such family; the format is defined in `vectors/README.md`.
 - Query cases: `query/<name>/` with `knowledge.yaml`, `request.json` and `expected.json`. Upstream has no query
   fixtures; the format is defined in `query/README.md`.
 

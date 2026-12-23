@@ -28,6 +28,7 @@ The Go tests of the package named below read each file as their test table and a
 | `usage/timestamp-format.json` | `cmd/dkcp/internal/usage` (run by `just check`) | 15 |
 | `usage/timestamp-compare.json` | `cmd/dkcp/internal/usage` (run by `just check`) | 18 |
 | `usage/tie-order.json` | `cmd/dkcp/internal/usage` (run by `just check`) | 13 |
+| `file-system/file-system.json` | `validate` (the test is in `conformance/`) | 46 |
 
 ## `content-hash/` (findings T4 and T2)
 
@@ -117,3 +118,29 @@ Four pure rules of the usage log (SPEC §17). The package that runs them is in t
 - `tie-order.json` (U9): `counts` (keys and how often each occurs, in the order the rows are written), a `limit`
   and the full expected order (`ranking`): count descending, then the key's UTF-8 bytes ascending. A list with a
   limit is the first `limit` entries. The test runs each vector as units, as queries and as grant triggers.
+## `file-system/` (findings F1 to F10)
+
+What a validator reports when it compares a manifest with the directory it sits in: a path that names no file, a
+declared hash that does not match, a signature file the manifest does not declare. The upstream suite has no such
+family, because its validation pairs are a manifest alone.
+
+A vector is a small tree with the manifest in it. `files` uses the node format of `content-hash/`, with one more
+kind: each node has a `path` and one of `content` (UTF-8 text, written as is), `symlink` (the link target),
+`directory: true` (an empty directory) or `hardlink` (the path of an existing file that this is a second name of).
+The nodes are created in order. A runner that cannot create a link on its platform skips the vector.
+
+| Field | Meaning |
+|---|---|
+| `files` | the tree; the manifest is one of its nodes |
+| `manifest` | the manifest's path in the tree; the default is `knowledge.yaml`. Its directory is the root, and unit paths are relative to it |
+| `valid` | `false` when a diagnostic is an error |
+| `diagnostics` | the complete list for the manifest, static rules included, in order: by line, then column, then code. Each entry has `code`, `severity` and, when the diagnostic is about a unit, `unit` |
+| `basis` | `spec` when the specification states the outcome, `proposal` when it is silent and the vector pins the resolution of the finding |
+| `finding` | the finding in [`docs/spec-findings.md`](../../../docs/spec-findings.md) |
+
+The vectors hold only trees that every platform can create and that give the same result on every platform. Named
+pipes, file permissions and a name in another Unicode normal form are tested in `validate/` and skipped where the
+platform cannot make them. Every digest was computed with Python's `hashlib`; the expected diagnostics were written
+by hand from the rules.
+
+`TestConformanceProposedFileSystem` in `conformance/proposed_file_system_test.go` runs them.
