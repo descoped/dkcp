@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"os"
 	"reflect"
 	"strings"
@@ -295,12 +296,22 @@ func TestCallToAServerThatIsGoneIsAnEndOfOutput(t *testing.T) {
 // The time limit still wins over a closed pipe: a server stopped by the limit is a timeout, not a refusal.
 func TestCallToAServerStoppedByTheTimeLimitIsATimeout(t *testing.T) {
 	t.Parallel()
-	ctx, cancel := context.WithTimeout(context.Background(), time.Nanosecond)
+	ctx, cancel := context.WithDeadline(context.Background(), time.Unix(0, 0))
 	defer cancel()
-	<-ctx.Done()
 	sess := &mcpSession{ctx: ctx, timeout: time.Second, stdin: brokenPipe{}, stdout: bufio.NewScanner(strings.NewReader(""))}
 	var timeout *mcpTimeoutError
 	if _, err := sess.call("initialize", map[string]any{}); !errors.As(err, &timeout) {
 		t.Errorf("got %v, want a time limit error", err)
+	}
+}
+
+// A request that cannot be encoded is not a server that is gone: the record must not say "refused".
+func TestCallWithAValueThatCannotBeEncodedIsNotAnEndOfOutput(t *testing.T) {
+	t.Parallel()
+	sess := &mcpSession{ctx: context.Background(), stdin: brokenPipe{}, stdout: bufio.NewScanner(strings.NewReader(""))}
+	_, err := sess.call("tools/call", map[string]any{"limit": math.NaN()})
+	var unsupported *json.UnsupportedValueError
+	if errors.Is(err, io.EOF) || !errors.As(err, &unsupported) {
+		t.Errorf("got %v, want the encoding error", err)
 	}
 }

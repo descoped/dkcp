@@ -391,28 +391,33 @@ func (m *MCP) open(ctx context.Context, manifestPath string) (*mcpSession, error
 	return sess, nil
 }
 
-// send writes one JSON-RPC message as one line.
+// errServerGone reports that a message could not be written because the server no longer reads its input.
+var errServerGone = errors.New("kcp-mcp: the server closed its input")
+
+// send writes one JSON-RPC message as one line. A message that cannot be encoded is the caller's error and is
+// returned as it is; a failed write wraps errServerGone, whatever the platform calls a closed pipe.
 func (s *mcpSession) send(msg map[string]any) error {
 	data, err := json.Marshal(msg)
 	if err != nil {
 		return err
 	}
-	_, err = s.stdin.Write(append(data, '\n'))
-	return err
+	if _, err := s.stdin.Write(append(data, '\n')); err != nil {
+		return fmt.Errorf("%w: %w", errServerGone, err)
+	}
+	return nil
 }
 
 // call sends a request and returns the line that answers it. Notifications and other messages from the server
 // in between are skipped. When the time limit stopped the server, the error is a *mcpTimeoutError; when the
-// server closed its output or its input, it is io.EOF.
+// server closed its output or its input, it is io.EOF: at the handshake that is a refused manifest, and later
+// in a session it is a server that died in the middle.
 func (s *mcpSession) call(method string, params map[string]any) ([]byte, error) {
 	s.nextID++
 	id := s.nextID
 	if err := s.send(map[string]any{"jsonrpc": "2.0", "id": id, "method": method, "params": params}); err != nil {
 		// A server that exits at once may be gone before the request is written. The write then fails with a
 		// closed pipe, and whether it does depends on timing alone. It is the same event as an end of output.
-		var encoding *json.MarshalerError
-		var unsupported *json.UnsupportedTypeError
-		if !errors.As(err, &encoding) && !errors.As(err, &unsupported) {
+		if errors.Is(err, errServerGone) {
 			err = io.EOF
 		}
 		return nil, s.ended(err)
