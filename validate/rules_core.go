@@ -579,8 +579,10 @@ func checkAccess(c *checker) {
 	c.eachUnit(func(_ int, u *manifest.Unit, path string) {
 		c.oneOf(u.Access, accessLevels, diag.UnknownAccess, path+".access")
 		c.oneOf(u.Sensitivity, sensitivities, diag.UnknownSensitivity, path+".sensitivity")
-		access := u.AccessOrDefault()
-		if access == manifest.AccessAuthenticated || access == manifest.AccessRestricted {
+		// An unknown access level is read as restricted, so it needs an
+		// auth block like any other level that is not public.
+		access := u.EffectiveAccess()
+		if access != manifest.AccessPublic {
 			gated = true
 		}
 		if u.AuthScope.IsSet() && access != manifest.AccessRestricted {

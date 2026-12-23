@@ -33,6 +33,23 @@ func (u *Unit) ScopeOrDefault() string { return u.Scope.Or(ScopeGlobal) }
 // none was written (SPEC §4.11).
 func (u *Unit) AccessOrDefault() string { return u.Access.Or(AccessPublic) }
 
+// EffectiveAccess returns the access level a consumer applies: public,
+// authenticated or restricted. The field limits access, so a value that is
+// not understood is read as the most restrictive level, restricted: a value
+// outside the vocabulary (finding P3), and also a value of the wrong type,
+// which for any other field would count as not declared. Only a unit that
+// writes nothing is public. AccessOrDefault gives the text as written.
+func (u *Unit) EffectiveAccess() string {
+	if u.Access.IsInvalid() {
+		return AccessRestricted
+	}
+	switch access := u.AccessOrDefault(); access {
+	case AccessPublic, AccessAuthenticated:
+		return access
+	}
+	return AccessRestricted
+}
+
 // IsDeprecated reports whether the unit is marked deprecated. A value that
 // is not a boolean counts as not declared, so false.
 func (u *Unit) IsDeprecated() bool { return u.Deprecated.Or(false) }

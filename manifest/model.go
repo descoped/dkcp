@@ -373,6 +373,11 @@ type TaskType struct {
 	Intent              Opt[string]  `kcp:"intent"`
 	AuthorityLevel      Opt[string]  `kcp:"authority_level"`
 	ConfidenceThreshold Opt[float64] `kcp:"confidence_threshold"`
+	// GrantCeiling is the block of this task type. The specification gives
+	// no field table for it here, but its rules for mandatory sources, for
+	// the undeclared ceiling and for reference cycles all name it
+	// (SPEC §3.13).
+	GrantCeiling Opt[GrantCeiling] `kcp:"grant_ceiling"`
 }
 
 // Agent is a named agent with an authority ceiling (SPEC §3.13).

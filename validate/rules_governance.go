@@ -6,7 +6,6 @@ import (
 	"strings"
 
 	"github.com/descoped/descoped-kcp/diag"
-	"github.com/descoped/descoped-kcp/document"
 	"github.com/descoped/descoped-kcp/manifest"
 )
 
@@ -389,7 +388,7 @@ func checkAuthorityLevels(c *checker) {
 		}
 		// Opting into the scale and leaving a task type without a ceiling is
 		// far more likely an oversight than a choice.
-		if m.AuthorityLevelScale.IsSet() && !task.AuthorityLevel.IsSet() && task.Extra["grant_ceiling"] == nil {
+		if m.AuthorityLevelScale.IsSet() && !task.AuthorityLevel.IsSet() && !task.GrantCeiling.IsSet() {
 			c.warnf(diag.AuthorityCeilingUndeclared, here, path,
 				"the manifest declares an authority_level_scale but task type %q declares neither authority_level nor grant_ceiling", task.ID.Value())
 		}
@@ -411,6 +410,11 @@ func checkAuthorityLevels(c *checker) {
 	for i, source := range m.GrantCeiling.Value().Sources.Value() {
 		level(source.AuthorityLevel, fmt.Sprintf("grant_ceiling.sources[%d].authority_level", i))
 	}
+	for i, task := range m.TaskTypes.Value() {
+		for j, source := range task.GrantCeiling.Value().Sources.Value() {
+			level(source.AuthorityLevel, fmt.Sprintf("task_types[%d].grant_ceiling.sources[%d].authority_level", i, j))
+		}
+	}
 	c.eachUnit(func(_ int, u *manifest.Unit, path string) {
 		level(u.AuthorityLevel, path+".authority_level")
 		for j, step := range u.Steps.Value() {
@@ -419,18 +423,14 @@ func checkAuthorityLevels(c *checker) {
 	})
 }
 
-// A grant ceiling names its sources by reference to units, task types and
-// agents. The three kinds of entity share no id space, so a node of the
-// reference graph is the kind and the id together.
-type entity struct{ kind, id string }
-
-const (
-	entityUnit     = "unit"
-	entityTaskType = "task type"
-	entityAgent    = "agent"
-)
-
 // checkGrantCeiling applies the rules for grant_ceiling (SPEC §3.13).
+//
+// The specification shows the block at the root and gives no field table
+// for it anywhere else, but three of its rules speak of a block on a task
+// type: mandatory sources "MUST appear in every grant_ceiling block in the
+// manifest", the undeclared-ceiling warning, and the reference cycle, which
+// can only form between task types that each carry a block. So the root
+// block and the block of every task type are checked alike.
 func checkGrantCeiling(c *checker) {
 	m := c.m
 	taskTypes, agents := map[string]bool{}, map[string]bool{}
@@ -440,143 +440,108 @@ func checkGrantCeiling(c *checker) {
 	for _, agent := range m.Agents.Value() {
 		agents[agent.ID.Value()] = true
 	}
-	known := func(e entity) bool {
-		switch e.kind {
-		case entityUnit:
-			return c.hasUnit(e.id)
-		case entityTaskType:
-			return taskTypes[e.id]
+
+	type ceiling struct {
+		block manifest.GrantCeiling
+		path  string
+		owner string // the id of the task type; empty for the root block
+	}
+	var ceilings []ceiling
+	if root, ok := m.GrantCeiling.Get(); ok {
+		ceilings = append(ceilings, ceiling{block: root, path: "grant_ceiling"})
+	}
+	for i, task := range m.TaskTypes.Value() {
+		if block, ok := task.GrantCeiling.Get(); ok {
+			ceilings = append(ceilings, ceiling{
+				block: block, path: fmt.Sprintf("task_types[%d].grant_ceiling", i), owner: task.ID.Value(),
+			})
 		}
-		return agents[e.id]
 	}
 
-	ceiling, ok := m.GrantCeiling.Get()
-	if ok {
-		path := "grant_ceiling"
-		here := atBlock(ceiling.Block)
+	// A mandatory source is one any block names as such; it binds every
+	// block, which is what lets an organisation pin a ceiling that a task
+	// type cannot leave out.
+	var mandatory []string
+	isMandatory := map[string]bool{}
+	for _, b := range ceilings {
+		for _, id := range b.block.MandatorySources.Value() {
+			if !isMandatory[id] {
+				isMandatory[id] = true
+				mandatory = append(mandatory, id)
+			}
+		}
+	}
+
+	// refs maps a task type to the task types its block refers to. A
+	// unit_ref or an agent_ref reads the authority_level of that entity and
+	// goes no further, so only task types can form a chain.
+	refs := map[string][]string{}
+	for _, b := range ceilings {
+		here := atBlock(b.block.Block)
 		declared := map[string]bool{}
-		for i, source := range ceiling.Sources.Value() {
-			sourcePath := fmt.Sprintf("%s.sources[%d]", path, i)
+		for i, source := range b.block.Sources.Value() {
+			sourcePath := fmt.Sprintf("%s.sources[%d]", b.path, i)
 			sourceHere := atBlock(source.Block)
 			if c.required(source.ID, sourceHere, sourcePath+".id") {
 				declared[source.ID.Value()] = true
 			}
-			refs := sourceRefs(source)
-			if count := len(refs) + btoi(source.AuthorityLevel.IsSet()); count != 1 {
+			count := btoi(source.AuthorityLevel.IsSet()) + btoi(source.UnitRef.IsSet()) +
+				btoi(source.TaskTypeRef.IsSet()) + btoi(source.AgentRef.IsSet())
+			if count != 1 {
 				c.errorf(diag.GrantSourceNotExactlyOne, sourceHere, sourcePath,
 					"a source declares exactly one of authority_level, unit_ref, task_type_ref and agent_ref; this one declares %d", count)
 			}
-			for _, ref := range refs {
-				if !known(ref.entity) {
-					c.errorf(diag.GrantSourceUnknownRef, ref.pos, sourcePath+"."+ref.field,
-						"%s names the unknown %s %q", ref.field, ref.kind, ref.id)
+			if id, ok := source.UnitRef.Get(); ok && !c.hasUnit(id) {
+				c.errorf(diag.GrantSourceUnknownRef, at(source.UnitRef), sourcePath+".unit_ref",
+					"unit_ref names the unknown unit %q", id)
+			}
+			if id, ok := source.AgentRef.Get(); ok && !agents[id] {
+				c.errorf(diag.GrantSourceUnknownRef, at(source.AgentRef), sourcePath+".agent_ref",
+					"agent_ref names the unknown agent %q", id)
+			}
+			if id, ok := source.TaskTypeRef.Get(); ok {
+				if !taskTypes[id] {
+					c.errorf(diag.GrantSourceUnknownRef, at(source.TaskTypeRef), sourcePath+".task_type_ref",
+						"task_type_ref names the unknown task type %q", id)
+				} else if b.owner != "" {
+					refs[b.owner] = append(refs[b.owner], id)
 				}
 			}
 		}
-		for _, id := range ceiling.MandatorySources.Value() {
+		for _, id := range mandatory {
 			if !declared[id] {
-				c.errorf(diag.GrantCeilingMandatorySourceMissing, at(ceiling.Sources).or(here), path+".sources",
+				c.errorf(diag.GrantCeilingMandatorySourceMissing, at(b.block.Sources).or(here), b.path+".sources",
 					"the mandatory source %q is not among the sources", id)
 			}
 		}
 	}
 
-	// A cycle needs an entity that is referred to by a source and carries a
-	// grant ceiling of its own. The specification requires the check and
-	// defines the block only at the root, so the nested block is read from
-	// the fields the model does not know.
-	edges := map[entity][]entity{}
-	nested := func(owner entity, extra map[string]*document.Node) {
-		if refs := nestedRefs(extra["grant_ceiling"]); len(refs) > 0 {
-			edges[owner] = append(edges[owner], refs...)
-		}
-	}
-	for i := range c.units {
-		nested(entity{entityUnit, c.units[i].ID.Value()}, c.units[i].Extra)
-	}
-	for _, task := range m.TaskTypes.Value() {
-		nested(entity{entityTaskType, task.ID.Value()}, task.Extra)
-	}
-	for _, agent := range m.Agents.Value() {
-		nested(entity{entityAgent, agent.ID.Value()}, agent.Extra)
-	}
-	if len(edges) == 0 {
-		return
-	}
-	if cycle, found := entityCycle(edges); found {
-		c.errorf(diag.GrantCeilingCycle, atBlock(ceiling.Block).or(atBlock(m.Block)), "grant_ceiling",
-			"the grant_ceiling references form a cycle through %s %q", cycle.kind, cycle.id)
-	}
-}
-
-type sourceRef struct {
-	entity
-	field string
-	pos   pos
-}
-
-func sourceRefs(s manifest.GrantSource) []sourceRef {
-	var refs []sourceRef
-	for _, ref := range []struct {
-		field, kind string
-		value       manifest.Opt[string]
-	}{
-		{"unit_ref", entityUnit, s.UnitRef},
-		{"task_type_ref", entityTaskType, s.TaskTypeRef},
-		{"agent_ref", entityAgent, s.AgentRef},
-	} {
-		if id, ok := ref.value.Get(); ok {
-			refs = append(refs, sourceRef{entity{ref.kind, id}, ref.field, at(ref.value)})
-		}
-	}
-	return refs
-}
-
-// nestedRefs reads the references of a grant_ceiling block that is not part
-// of the model.
-func nestedRefs(block *document.Node) []entity {
-	var refs []entity
-	sources := block.Get("sources")
-	if sources == nil || sources.Kind != document.SequenceKind {
-		return nil
-	}
-	for _, source := range sources.Items {
-		for field, kind := range map[string]string{
-			"unit_ref": entityUnit, "task_type_ref": entityTaskType, "agent_ref": entityAgent,
-		} {
-			if ref := source.Get(field); ref != nil && ref.Kind == document.ScalarKind && !ref.IsNull() {
-				refs = append(refs, entity{kind, ref.Text})
+	if id, found := referenceCycle(refs); found {
+		p, path := atBlock(m.Block), "task_types"
+		for _, b := range ceilings {
+			if b.owner == id {
+				p, path = atBlock(b.block.Block), b.path
 			}
 		}
+		c.errorf(diag.GrantCeilingCycle, p, path,
+			"the grant_ceiling of task type %q refers back to itself through its task_type_ref chain", id)
 	}
-	sort.Slice(refs, func(i, j int) bool {
-		if refs[i].kind != refs[j].kind {
-			return refs[i].kind < refs[j].kind
-		}
-		return refs[i].id < refs[j].id
-	})
-	return refs
 }
 
-// entityCycle reports a node that lies on a cycle of the reference graph.
-func entityCycle(edges map[entity][]entity) (entity, bool) {
-	nodes := make([]entity, 0, len(edges))
+// referenceCycle reports a node that lies on a cycle of the graph.
+func referenceCycle(edges map[string][]string) (string, bool) {
+	nodes := make([]string, 0, len(edges))
 	for n := range edges {
 		nodes = append(nodes, n)
 	}
-	sort.Slice(nodes, func(i, j int) bool {
-		if nodes[i].kind != nodes[j].kind {
-			return nodes[i].kind < nodes[j].kind
-		}
-		return nodes[i].id < nodes[j].id
-	})
+	sort.Strings(nodes)
 	const (
 		onPath = 1
 		done   = 2
 	)
-	state := map[entity]uint8{}
+	state := map[string]uint8{}
 	type frame struct {
-		node entity
+		node string
 		next int
 	}
 	for _, start := range nodes {
@@ -604,7 +569,7 @@ func entityCycle(edges map[entity][]entity) (entity, bool) {
 			}
 		}
 	}
-	return entity{}, false
+	return "", false
 }
 
 func btoi(b bool) int {

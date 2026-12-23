@@ -31,6 +31,23 @@ func TestUnitDefaults(t *testing.T) {
 	}
 }
 
+func TestEffectiveAccess(t *testing.T) {
+	m, _ := parse(t, "project: p\nunits:\n  - {id: a}\n  - {id: b, access: authenticated}\n  - {id: c, access: secret}\n  - {id: d, access: [public]}\n")
+	units := m.Units.Value()
+	// "secret" is outside the vocabulary and [public] has the wrong type:
+	// neither is understood, and a limit that is not understood is read as
+	// the strictest.
+	want := []string{"public", "authenticated", "restricted", "restricted"}
+	for i := range units {
+		if got := units[i].EffectiveAccess(); got != want[i] {
+			t.Errorf("unit %s: access %q, want %q", units[i].ID.Value(), got, want[i])
+		}
+	}
+	if got := units[2].AccessOrDefault(); got != "secret" {
+		t.Errorf("the text as written = %q", got)
+	}
+}
+
 func TestEffectiveValuesReplaceAsAWhole(t *testing.T) {
 	m, _ := parse(t, `
 project: p
