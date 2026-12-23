@@ -2,18 +2,15 @@
 package main
 
 import (
-	"fmt"
 	"os"
+
+	"github.com/descoped/dkcp/cmd/dkcp/internal/cli"
 )
 
-// version is set at release time with -ldflags.
+// version is set at release time with -ldflags "-X main.version=...".
 var version = "dev"
 
 func main() {
-	if len(os.Args) == 2 && (os.Args[1] == "version" || os.Args[1] == "--version") {
-		fmt.Println("dkcp", version)
-		return
-	}
-	fmt.Fprintln(os.Stderr, "dkcp: no commands yet; see CHANGELOG.md")
-	os.Exit(2)
+	app := cli.New(version, os.Stdin, os.Stdout, os.Stderr)
+	os.Exit(app.Run(os.Args[1:]))
 }
