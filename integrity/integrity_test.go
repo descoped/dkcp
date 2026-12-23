@@ -841,3 +841,32 @@ func TestResultOpenedIsWhatWasHashed(t *testing.T) {
 		t.Errorf("a file over the limit: code %s, opened %v", r.Code, r.Opened)
 	}
 }
+
+// Rule: a directory is walked in name order, whatever order the file system
+// lists it in. A run that fails then fails at the same entry and after the
+// same bytes read on every file system, so a caller that adds up
+// Result.Bytes gets the same sum.
+func TestDirectoryIsWalkedInNameOrder(t *testing.T) {
+	files := map[string]string{}
+	// Enough names that no file system lists them sorted by accident, each
+	// with one byte, and one file over the limit in the middle of them.
+	for i := 0; i < 200; i++ {
+		files[fmt.Sprintf("unit/f%03d", (i*7919)%1000)] = "x"
+	}
+	files["unit/f500-large"] = "0123456789"
+	before := 0
+	for name := range files {
+		if name < "unit/f500-large" {
+			before++
+		}
+	}
+	root, _ := newTree(t, files)
+	r := Hasher{MaxFileSize: 5}.Verify(bg, root, "unit", Digest{SHA256, emptySHA256})
+	var e *Error
+	if r.Code != CodeTooLarge || !errors.As(r.Err, &e) || e.Path != "unit/f500-large" {
+		t.Fatalf("code %s, error %v; want %s at unit/f500-large", r.Code, r.Err, CodeTooLarge)
+	}
+	if r.Bytes != int64(before) {
+		t.Errorf("%d bytes were read before the failure, want %d: one for each file that sorts before the large one", r.Bytes, before)
+	}
+}

@@ -448,7 +448,8 @@ func (w *walker) openDir(parent *os.Root, name, rel string) (*os.Root, error) {
 }
 
 // readDir reads the entries of one directory, within what is left of
-// MaxEntries. The listing is closed before the walk goes deeper.
+// MaxEntries, and returns them sorted by name. The listing is closed before
+// the walk goes deeper.
 func (w *walker) readDir(dir *os.Root, rel string) ([]fs.DirEntry, error) {
 	dirPath := w.at(rel)
 	list, err := rootfs.OpenRead(dir, ".")
@@ -484,6 +485,10 @@ func (w *walker) readDir(dir *os.Root, rel string) ([]fs.DirEntry, error) {
 		}
 	}
 	w.entries += len(all)
+	// A file system lists a directory in an order of its own. Walking in
+	// name order makes a run that fails do so at the same entry, with the
+	// same error and after the same bytes read, on every one of them.
+	sort.Slice(all, func(i, j int) bool { return all[i].Name() < all[j].Name() })
 	return all, nil
 }
 
