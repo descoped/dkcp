@@ -270,3 +270,12 @@ All notable changes to this project are recorded here. The format follows
   code and a test fails when it is stale.
 - Every refusal of these commands carries a code, on standard error as `[code]` and with `--json` as
   `{"error": code, "message": ...}`. Text from a manifest is printed with control characters escaped.
+- Exit codes follow one rule in every command: 1 is the answer "no" about the input the command was asked about,
+  2 means the command could not do what was asked. A manifest over 1 MiB is exit 1 with `too_large` in `validate`,
+  `hash --check`, `sign` and `verify`; a key file over its limit is exit 2 with `file_too_large`. The rule is in
+  the help of each command.
+- `dkcp sign` refuses to write the envelope into the content of a unit that declares a `content_hash`
+  (`output_in_hashed_unit`), by any spelling of the path and through a symbolic link. `dkcp keygen` refuses
+  `--out` and `--public-out` that name one place by different spellings.
+- A symbolic link to a file that does not exist is `file_unreadable`; at the place of an envelope `dkcp verify`
+  no longer answers `envelope_missing` for it.

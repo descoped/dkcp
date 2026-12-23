@@ -1,8 +1,8 @@
 # Findings from the commands `validate`, `hash`, `keygen`, `sign` and `verify`
 
 Found while building the first commands of `dkcp` on the packages `manifest`, `validate`, `integrity` and
-`signature`. To be merged into [`../spec-findings.md`](../spec-findings.md): CL1 to CL5 and CL9 under "5. Integrity
-and trust", CL6 to CL8 under "2. Stability and process".
+`signature`. Summarised in section 19 of [`../spec-findings.md`](../spec-findings.md); CL1 to CL5 and CL9 belong
+with "5. Integrity and trust" there, CL6 to CL8 with "2. Stability and process".
 
 Line numbers are those of `SPEC.md` at tag `v0.34.0`. `RFC-0019` is
 `RFC-0019-Unit-Content-Integrity-and-Origin-Evidence.md`. "The reference CLI" is upstream's `cli/src/cli.ts`; it was
@@ -45,7 +45,9 @@ Section 2 lists where the API of a core package made a command awkward.
 - **What dkcp does.** `dkcp sign` never changes the manifest: the bytes it signs are the bytes the author wrote and
   reviewed. Before it signs, it verifies every declared `content_hash` against the content beside the manifest and
   refuses when one does not verify (exit 1, `content_hash_not_fresh`, and the code of `integrity` for each unit).
-  `--allow-invalid` does not lift this. Writing new digests into a manifest is a separate, later command.
+  `--allow-invalid` does not lift this. It also refuses to write the envelope into the content of a hashed unit
+  (`output_in_hashed_unit`): the hash would verify, be signed, and be wrong once the envelope is there. Writing
+  new digests into a manifest is a separate, later command.
 - **Proposed change.** Replace the sentence by a rule for the role: "A signer MUST NOT sign a manifest in which a
   declared `content_hash` does not match the content at `path`. A signer MAY offer to recompute declared hashes
   first." Name no command.
@@ -205,6 +207,22 @@ module's one dependency, at the core's version, and is needed by any module that
 
 ## 3. Decisions that are not findings
 
+- **One rule for exit codes.** Exit code 1 is the answer "no" about the input a command was asked about: the
+  manifest, its envelope, the content its hashes cover, a code. Exit code 2 is no answer: wrong arguments, a file
+  that is missing or cannot be read at all, a key file that cannot be used, a file that cannot be written. A
+  manifest over the size limit is a manifest that is refused, so it is exit 1 with `too_large` in `validate`,
+  `hash --check`, `sign` and `verify` alike; an envelope over its limit is exit 1 with `envelope_too_large`. A key
+  file over its limit is exit 2 (`file_too_large`): the key is a tool of the command, not what it is asked about.
+  `hash` without `--check` asks no question, so a path it cannot hash is exit 2. `TestExitCodeRule` has one row for
+  each case.
+- **No file is written into hashed content.** `dkcp sign` refuses an envelope file that lies in a directory unit
+  with a `content_hash`, or that is a file unit with one (`output_in_hashed_unit`, exit 2). The place is compared by
+  file identity, with symbolic links resolved, never by the text of the path. `--out` that names the manifest or
+  the key file is refused the same way. `dkcp keygen` creates both of its files with `O_EXCL`, so neither can take
+  the place of an existing file; it reads no manifest and so cannot know that a key file lands in a unit, but the
+  unit's hash is then wrong and `dkcp sign` refuses.
+- **A symbolic link to nothing is a file that cannot be read.** At the place of the envelope it is
+  `file_unreadable` (exit 2), not `envelope_missing`: something is there.
 - **`dkcp hash` takes paths relative to `--root`.** An absolute path, and a path that leaves the root, is refused
   with `content_escapes_root`. Nothing is read outside the root, also not through a symbolic link, because every
   read goes through `os.Root`.
