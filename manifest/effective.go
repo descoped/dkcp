@@ -224,14 +224,31 @@ func (m *Manifest) EffectiveRateLimits(u *Unit) Opt[RateLimits] {
 
 // EffectiveFreshnessPolicy is the unit's freshness policy, or the root
 // block, replaced as a whole (SPEC §3.7).
+//
+// The policy limits what a filter on staleness returns. A max_age_days that
+// is written and cannot be read, or a block that is not a mapping, reads as
+// an age limit of 0 days, and the unit's unreadable policy does not fall
+// back to the root's.
 func (m *Manifest) EffectiveFreshnessPolicy(u *Unit) Opt[FreshnessPolicy] {
-	return firstSet(u.FreshnessPolicy, m.FreshnessPolicy)
+	if !u.FreshnessPolicy.IsAbsent() {
+		return restrictFreshnessPolicy(u.FreshnessPolicy)
+	}
+	return restrictFreshnessPolicy(m.FreshnessPolicy)
 }
 
 // EffectiveVisibility is the unit's visibility block, or the root block,
 // replaced as a whole (SPEC §3.8).
+//
+// Visibility limits. A default that is written and cannot be read, or a
+// block that is not a mapping, reads as the default restricted, and the
+// unit's unreadable block does not fall back to the root's. The conditions
+// are as written. SensitivityForCeiling gives the sensitivity of a unit
+// with the visibility default taken into account.
 func (m *Manifest) EffectiveVisibility(u *Unit) Opt[Visibility] {
-	return firstSet(u.Visibility, m.Visibility)
+	if !u.Visibility.IsAbsent() {
+		return restrictVisibility(u.Visibility)
+	}
+	return restrictVisibility(m.Visibility)
 }
 
 // EffectiveAuthority is the unit's authority block, or the root block,
@@ -261,9 +278,11 @@ func (m *Manifest) EffectiveDiscovery(u *Unit) Discovery {
 // valid_from and valid_until limit when the unit is active. A bound that is
 // written on the unit and has the wrong type does not take the root value:
 // it stays invalid in the result, and a consumer treats a unit with an
-// invalid bound as never active.
+// invalid bound as never active. A temporal block that is written and is
+// not a mapping, on the unit or at the root, reads as a block whose two
+// bounds are invalid: what it was meant to limit cannot be known.
 func (m *Manifest) EffectiveTemporal(u *Unit) Temporal {
-	return mergeFields(u.Temporal, m.Temporal, "valid_from", "valid_until")
+	return mergeFields(restrictTemporal(u.Temporal), restrictTemporal(m.Temporal), "valid_from", "valid_until")
 }
 
 // EffectiveDelegation is the unit's delegation block with every field it

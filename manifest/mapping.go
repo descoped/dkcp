@@ -27,10 +27,13 @@ type plainer interface {
 //   - the triggers of a unit are EffectiveTriggers;
 //   - a limiting field that is written and cannot be read holds its most
 //     restrictive value, at the root and on a unit: access, sensitivity,
-//     compliance.sensitivity, the five actions of authority, indexing and
-//     the constraints of delegation (see LimitingFields). A custom action
-//     of an authority block is kept as written; Authority.Permission reads
-//     it.
+//     compliance.sensitivity, the five actions of authority, indexing,
+//     the constraints of delegation, the age limit of a freshness policy
+//     and the default of a visibility block (see LimitingFields). A custom
+//     action of an authority block is kept as written; Authority.Permission
+//     reads it. A validity bound or a validated date that cannot be read
+//     has no restrictive value to show and is nil like any invalid field;
+//     EffectiveTemporal and the Validated field keep the invalid state.
 //
 // Nothing else is changed: no default and no root value is filled in, so a
 // field that was not written is nil. The fields of the model hold what was
@@ -101,6 +104,8 @@ func consumerView(v reflect.Value) reflect.Value {
 		view.Authority = restrictAuthority(view.Authority)
 		view.Delegation = restrictDelegation(view.Delegation)
 		view.Compliance = restrictCompliance(view.Compliance)
+		view.FreshnessPolicy = restrictFreshnessPolicy(view.FreshnessPolicy)
+		view.Visibility = restrictVisibility(view.Visibility)
 		return reflect.ValueOf(&view).Elem()
 	case *Unit:
 		view := *written
@@ -115,6 +120,8 @@ func consumerView(v reflect.Value) reflect.Value {
 		view.Authority = restrictAuthority(view.Authority)
 		view.Delegation = restrictDelegation(view.Delegation)
 		view.Compliance = restrictCompliance(view.Compliance)
+		view.FreshnessPolicy = restrictFreshnessPolicy(view.FreshnessPolicy)
+		view.Visibility = restrictVisibility(view.Visibility)
 		return reflect.ValueOf(&view).Elem()
 	}
 	return v
