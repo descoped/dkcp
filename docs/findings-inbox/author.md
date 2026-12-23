@@ -29,6 +29,9 @@ From building the model-backed drafting of `intent`, `triggers`, `not_for`, `kin
   trigger or the same trigger twice (letter case ignored) is refused, never truncated: a tool that writes a
   manifest is a validator, not a consumer (rule R1).
 - **Proposed change.** As P8, and: a trigger is not empty, and triggers are unique after case folding.
+- **Pinned by.** `conformance/proposed/fixtures/triggers/trigger-empty` and `triggers-differ-only-in-case`. Both are
+  open: the finding does not say whether the diagnostic is a warning or an error. The pairs choose a warning, with
+  the recovery that the empty entry is absent and that the first of two equal triggers stays.
 
 ### A3. `not_for` has no limits and no stated form
 
@@ -141,6 +144,11 @@ From building the model-backed drafting of `intent`, `triggers`, `not_for`, `kin
 - **Proposed change.** Move the fixtures into `conformance/` as lint vectors (text, flagged or not), require the
   normalisation before the rules, forbid control, bidirectional and invisible characters in free text, and give
   rule sets registered names.
+- **Pinned by.** `conformance/proposed/vectors/lint/imperative.json`: 76 texts with the value the boundary requires,
+  decided by hand. Eight are open, because `dkcp-imperative-1` gives the other result: three descriptive texts it
+  flags (advice in a reporting clause, fetch-and-run shell syntax inside a description, a URL with a credential)
+  and five instructions it passes (an obligation in the third person, "make sure to run", "do not", another
+  language, a look-alike letter of another script). The directory's `README.md` has the reason for each.
 
 ### A10. `depends_on` when a tool adds an edge
 
@@ -150,6 +158,8 @@ From building the model-backed drafting of `intent`, `triggers`, `not_for`, `kin
   already have, or that names the unit itself, refuses the draft (`dependency_cycle`).
 - **Proposed change.** A validator reports a cycle as an error; the recovery names the edge by a fixed order
   (manifest order of the units, then list order).
+- **Pinned by.** `conformance/proposed/fixtures/depends-on/cycle-of-two` and `self-dependency`. Both expect an
+  error, which is the proposed rule and not the spec's text today.
 
 ## B. llm-client (feedback for 0.4.0)
 
