@@ -1,0 +1,18 @@
+kcp_version: "0.34"
+project: pointer
+composition:
+  includes:
+    - source: good.yaml
+      as: good
+    - source: base.yaml
+      as: platform
+      integrity:
+        manifest_hash:
+          algorithm: sha256
+          value: "a13c3d092d4b0c9c3cc4ac1dee6a84da1a73cc0880d0b0b229c15826b6c1217b"
+units:
+  - id: local
+    path: local.md
+    intent: "What is local?"
+    scope: global
+    audience: [agent]

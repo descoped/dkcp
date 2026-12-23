@@ -1,0 +1,18 @@
+{
+  "valid": true,
+  "unit_count": 3,
+  "values": {
+    "hints.unit_count": 3,
+    "hints.total_token_estimate": 357,
+    "hints.has_summaries": true
+  },
+  "codes": [],
+  "_finding": [
+    "K19"
+  ],
+  "_spec": [
+    "SPEC.md:2710-2716"
+  ],
+  "_open": true,
+  "_note": "The author computed the root hints for the composed manifest. They hold, so they are carried and nothing is reported."
+}

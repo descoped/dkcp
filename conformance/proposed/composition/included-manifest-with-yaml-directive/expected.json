@@ -1,0 +1,35 @@
+{
+  "valid": true,
+  "unit_count": 3,
+  "units": [
+    {
+      "id": "alpha",
+      "from": "base.yaml",
+      "integrity": "verified"
+    },
+    {
+      "id": "bravo",
+      "from": "base.yaml",
+      "integrity": "verified"
+    },
+    {
+      "id": "local",
+      "from": "knowledge.yaml"
+    }
+  ],
+  "includes": [
+    {
+      "source": "base.yaml",
+      "integrity": "verified"
+    }
+  ],
+  "codes": [],
+  "_finding": [
+    "V15"
+  ],
+  "_spec": [
+    "SPEC.md:135",
+    "SPEC.md:1266-1268"
+  ],
+  "_note": "The included manifest begins with a comment and \"%YAML 1.2\". It is valid YAML 1.2, which SPEC.md:135 requires, so it is included like any other. The pin covers the file as written, the directive too."
+}

@@ -94,8 +94,8 @@ const proposedCompositionDir = "proposed/composition"
 // Find out which; never adjust the numbers, or a case, to make the test
 // pass.
 const (
-	wantProposedCompositionPassed        = 8
-	wantProposedCompositionOpenAgreeing  = 28
+	wantProposedCompositionPassed        = 9
+	wantProposedCompositionOpenAgreeing  = 32
 	wantProposedCompositionOpenDiffering = 0
 	wantProposedCompositionFailed        = 0
 )
@@ -152,7 +152,10 @@ func TestConformanceProposedComposition(t *testing.T) {
 // validation pairs; the rest are defined in
 // conformance/proposed/composition/README.md.
 type compositionExpected struct {
-	Entry             string         `json:"entry"`
+	Entry   string `json:"entry"`
+	Options struct {
+		KeepFailedIncludesAsPointers bool `json:"keep_failed_includes_as_pointers"`
+	} `json:"options"`
 	Error             string         `json:"error"`
 	Valid             *bool          `json:"valid"`
 	UnitCount         *int           `json:"unit_count"`
@@ -171,6 +174,7 @@ type compositionExpected struct {
 	Includes *[]struct {
 		Source    string `json:"source"`
 		Integrity string `json:"integrity"`
+		Pointer   bool   `json:"pointer"`
 	} `json:"includes"`
 	Codes   *[]string `json:"codes"`
 	Cycle   *[]string `json:"cycle"`
@@ -190,7 +194,8 @@ var findingName = regexp.MustCompile(`^[A-Z]{1,2}[0-9]{1,2}$`)
 //
 //  1. The composition is resolved with the default limits, with no signer
 //     check and with a loader that reads files under dir only, so a remote
-//     source is refused.
+//     source is refused. options.keep_failed_includes_as_pointers sets the
+//     option of that name; no other option is set.
 //  2. If error is present, the composition must fail with that code among
 //     its errors. Only includes, codes and cycle are compared besides.
 //  3. Otherwise the composition must succeed. The composed manifest is
@@ -201,7 +206,8 @@ var findingName = regexp.MustCompile(`^[A-Z]{1,2}[0-9]{1,2}$`)
 //  5. units is the list of units in order: id, the manifest it comes from,
 //     and, when given, its integrity state, its path and its location.
 //  6. includes is the list of include entries in the order of the
-//     resolution: the source as written and its integrity state.
+//     resolution: the source as written, its integrity state, and whether
+//     the entry was kept as a pointer.
 //  7. codes is the code of every error and every warning, of the
 //     composition and of the validation, sorted.
 //  8. cycle is the list of the members of the include cycle.
@@ -235,7 +241,8 @@ func runComposition(dir, entry, expectedPath string, proposed bool) outcome {
 		return outcome{open: exp.Open, failures: []string{"cannot open the case: " + err.Error()}}
 	}
 	defer root.Close()
-	res := compose.Compose(context.Background(), compose.NewRootLoader(root, document.Limits{}), entry, compose.Options{})
+	res := compose.Compose(context.Background(), compose.NewRootLoader(root, document.Limits{}), entry,
+		compose.Options{KeepFailedIncludesAsPointers: exp.Options.KeepFailedIncludesAsPointers})
 
 	all := append([]diag.Diagnostic{}, res.Diagnostics...)
 	if res.Manifest != nil {
@@ -250,8 +257,9 @@ func runComposition(dir, entry, expectedPath string, proposed bool) outcome {
 		} else {
 			for i, want := range *exp.Includes {
 				got := res.Includes[i]
-				if got.Ref != want.Source || got.Integrity.String() != want.Integrity {
-					fail("includes[%d]: expected %s (%s), got %s (%s)", i, want.Source, want.Integrity, got.Ref, got.Integrity)
+				if got.Ref != want.Source || got.Integrity.String() != want.Integrity || got.Pointer != want.Pointer {
+					fail("includes[%d]: expected %s (%s, pointer %v), got %s (%s, pointer %v)",
+						i, want.Source, want.Integrity, want.Pointer, got.Ref, got.Integrity, got.Pointer)
 				}
 			}
 		}

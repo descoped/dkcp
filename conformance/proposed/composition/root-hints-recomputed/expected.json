@@ -1,0 +1,22 @@
+{
+  "valid": true,
+  "unit_count": 3,
+  "values": {
+    "hints.unit_count": null,
+    "hints.total_token_estimate": null,
+    "hints.has_summaries": null,
+    "hints.has_chunks": false,
+    "hints.recommended_entry_point": "local"
+  },
+  "codes": [
+    "composition_root_not_carried"
+  ],
+  "_finding": [
+    "K19"
+  ],
+  "_spec": [
+    "SPEC.md:2710-2716"
+  ],
+  "_open": true,
+  "_note": "The root hints of the composing manifest count its own file: one unit, 7 tokens, no summary. The composed manifest has three units, 357 tokens and a unit with a summary. Proposed: a computed root hint that does not hold for the composed units is not carried, and a warning names it; one that holds (has_chunks: false) and a hint that is not computed (recommended_entry_point) are carried."
+}

@@ -1,0 +1,20 @@
+kcp_version: "0.34"
+project: hinted
+units:
+  - id: alpha
+    path: alpha.md
+    intent: "What is alpha?"
+    scope: global
+    audience: [agent]
+    hints:
+      token_estimate: 300
+      summary_available: true
+      summary_unit: bravo
+  - id: bravo
+    path: bravo.md
+    intent: "What is bravo?"
+    scope: global
+    audience: [agent]
+    hints:
+      token_estimate: 50
+      summary_of: alpha

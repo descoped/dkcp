@@ -3,7 +3,7 @@
 Cases for manifest composition, SPEC §3.11: the resolution order, the `as` prefix, overrides, excludes, include
 integrity, cycles and limits. Upstream's suite has none
 ([finding K1](../../../docs/spec-findings.md)). Each case pins one rule: either the text of the specification, or
-the resolution of a finding K1 to K18 in [`docs/spec-findings.md`](../../../docs/spec-findings.md) where the text
+the resolution of a finding K1 to K19 in [`docs/spec-findings.md`](../../../docs/spec-findings.md) where the text
 is silent or says two things.
 
 Every expected value was derived by hand from the rule the case names. No KCP implementation produced any of them.
@@ -50,7 +50,8 @@ The third group is for composition.
 | `entry` | The manifest the composition starts at, relative to the case directory. Default `knowledge.yaml`. |
 | `error` | The code the composition must fail with. Then only `includes`, `codes` and `cycle` are compared besides. |
 | `units` | The units of the composed manifest in order. Each has `id` and `from`, the manifest that declares the unit, relative to the case directory. Optional: `integrity`, the state of the unit (`verified`, `unverified`); `path`, the path in the composed manifest; `location`, the file the path names, relative to the case directory. |
-| `includes` | Every include entry in the order of the resolution: `source` as written, and `integrity` (`verified`, `unverified`, `failed`). |
+| `options` | What the consumer is asked to do beyond the default. `keep_failed_includes_as_pointers: true`: go on past a failed include when that is safe (finding K15). A runner that cannot do so skips the case. |
+| `includes` | Every include entry in the order of the resolution: `source` as written, and `integrity` (`verified`, `unverified`, `failed`). `pointer: true` on a failed entry: the composition went on, and no unit of the include is in the result. |
 | `codes` | The code of every error and every warning, of the composition and of the validation of the composed manifest, one entry per diagnostic, in any order. Info notices are not listed. |
 | `cycle` | The members of the include cycle, in the order the error names them. |
 | `_finding` | The findings the case pins. Every case names at least one. |
@@ -61,7 +62,7 @@ Keys that start with `_` are for readers. A runner ignores them, except `_open`.
 ## What a runner does
 
 1. Resolve the composition of `entry` with the case directory as the root, with default limits, without fetching
-   remote sources and without checking signatures.
+   remote sources and without checking signatures. Apply `options` when the case has them.
 2. If `error` is present: the composition fails, and that code is among its errors.
 3. Otherwise the composition succeeds. Validate the composed manifest, with a unit id of the form
    `<prefix>:<id>` accepted.
@@ -108,10 +109,15 @@ signature of an included manifest.
 | `integrity-one-pin-fails` | K14, K15 | yes | One pin that does not hold is enough to fail |
 | `integrity-unreadable-pin-fails` | K14 | yes | A pin that is written and cannot be read is failed, not absent |
 | `integrity-hash-mismatch-fails` | K15 | yes | A failed include fails the composition |
+| `integrity-failed-include-kept-as-pointer` | K15 | yes | With the option to go on: the include entry is the pointer, the bytes are not parsed, no unit is in the result |
+| `integrity-failed-include-not-kept-without-prefix` | K15 | yes | With the same option: a failed include that could have replaced an earlier unit still fails the composition |
 | `integrity-no-pin-unverified` | K16 | | No pin: unverified, and the units are in the result |
 | `integrity-weakest-along-the-chain` | K16 | yes | A unit has the weakest state of the includes it passed through |
 | `include-without-source-refused`, `exclude-without-id-refused` | K17 | yes | An entry that cannot be read is an error |
 | `includes-only-no-local-units` | K18 | yes | A manifest that only composes needs no units of its own |
+| `root-hints-recomputed` | K19 | yes | A computed root hint that does not hold for the composed units is not carried, and is named |
+| `root-hints-that-hold-are-kept` | K19 | yes | A computed root hint that holds is carried |
+| `included-manifest-with-yaml-directive` | V15 | | An included manifest may begin with `%YAML 1.2`; the pin covers the directive |
 
-`TestConformanceProposedComposition` in `conformance/composition_test.go` runs every case: 8 pass, 28 are open and
+`TestConformanceProposedComposition` in `conformance/composition_test.go` runs every case: 9 pass, 32 are open and
 agree with the code, none differs and none fails.

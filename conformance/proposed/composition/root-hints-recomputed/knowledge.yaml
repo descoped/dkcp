@@ -1,0 +1,19 @@
+kcp_version: "0.34"
+project: hints
+hints:
+  unit_count: 1
+  total_token_estimate: 7
+  has_summaries: false
+  has_chunks: false
+  recommended_entry_point: local
+composition:
+  includes:
+    - source: base.yaml
+units:
+  - id: local
+    path: local.md
+    intent: "What is local?"
+    scope: global
+    audience: [agent]
+    hints:
+      token_estimate: 7

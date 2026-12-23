@@ -1,0 +1,16 @@
+# The file states the YAML version the specification requires.
+%YAML 1.2
+---
+kcp_version: "0.34"
+project: directive
+units:
+  - id: alpha
+    path: alpha.md
+    intent: "What is alpha?"
+    scope: global
+    audience: [agent]
+  - id: bravo
+    path: bravo.md
+    intent: "What is bravo?"
+    scope: global
+    audience: [agent]
