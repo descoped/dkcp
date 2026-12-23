@@ -1,7 +1,6 @@
 package cli
 
 import (
-	"bytes"
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/hex"
@@ -105,8 +104,8 @@ func TestKeygenEveryAlgorithm(t *testing.T) {
 				t.Errorf("the private key file does not hold the generated key: %v", err)
 			}
 			// The public key file is the same key in PEM.
-			parsed, ok := parsePublicKeyFile([]byte(readFile(t, "key.pub")))
-			if !ok || parsed.algorithm != algorithm || parsed.encoded != public {
+			gotAlgorithm, gotPublic, err := signature.ParsePublicKeyFile([]byte(readFile(t, "key.pub")))
+			if err != nil || gotAlgorithm != algorithm || gotPublic != public {
 				t.Errorf("the public key file does not hold the printed key")
 			}
 
@@ -279,36 +278,6 @@ func TestKeygenHelpSaysHowTheKeyFileIsProtected(t *testing.T) {
 	for _, want := range []string{"0600", "never overwritten", "Windows", "ACL", "never to standard\noutput"} {
 		if !strings.Contains(help, want) {
 			t.Errorf("the help of keygen does not say %q", want)
-		}
-	}
-}
-
-func TestPublicKeyFileForms(t *testing.T) {
-	t.Chdir(t.TempDir())
-	out, _ := keygen(t, signature.EdDSA, "key")
-	public := keygenOutput.FindStringSubmatch(out)[3]
-	pemForm := readFile(t, "key.pub")
-
-	for _, tc := range []struct {
-		name, content string
-		ok            bool
-	}{
-		{"one PEM block", pemForm, true},
-		{"one PEM block with white space around it", "\n\n" + pemForm + "\n", true},
-		{"the base64 string of an envelope", public + "\n", true},
-		{"the base64 string without a line end", public, true},
-		{"two PEM blocks", pemForm + pemForm, false},
-		{"text before the block", "my key\n" + pemForm, false},
-		{"text after the block", pemForm + "my key\n", false},
-		{"a private key", readFile(t, "key.pem"), false},
-		{"another PEM type", strings.ReplaceAll(pemForm, "PUBLIC KEY", "CERTIFICATE"), false},
-		{"base64 that is not canonical", strings.TrimRight(public, "="), false},
-		{"base64 of something that is not a key", base64.StdEncoding.EncodeToString(bytes.Repeat([]byte{1}, 44)), false},
-		{"empty", "", false},
-	} {
-		key, ok := parsePublicKeyFile([]byte(tc.content))
-		if ok != tc.ok || (ok && (key.encoded != public || key.algorithm != signature.EdDSA)) {
-			t.Errorf("%s: ok %v, want %v", tc.name, ok, tc.ok)
 		}
 	}
 }

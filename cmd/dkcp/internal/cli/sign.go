@@ -73,8 +73,8 @@ func runSign(app *App, fs *flag.FlagSet, args []string, now func() time.Time) in
 	switch {
 	case *keyPath == "":
 		return fail(refuse(ExitUsage, CodeUsage, "--key is required: the private key file"))
-	case set["key-id"] && !validKeyID(*keyID):
-		return fail(refuse(ExitUsage, string(signature.ReasonKeyIDInvalid), "--key-id must not be empty and must not hold control characters"))
+	case set["key-id"] && signature.CheckKeyID(*keyID) != nil:
+		return fail(refuse(ExitUsage, string(signature.ReasonKeyIDInvalid), keyIDRule, "--key-id"))
 	}
 	outPath := *out
 	if outPath == "" {
@@ -200,10 +200,10 @@ func signingKeyID(app *App, given string, m *manifest.Manifest, key *signature.P
 		}
 		return given, nil
 	case declared != "":
-		if !validKeyID(declared) {
+		if signature.CheckKeyID(declared) != nil {
 			// The manifest is refused, not the command line: exit code 1.
 			return "", refuse(ExitFindings, string(signature.ReasonKeyIDInvalid),
-				"the signing.key_id of the manifest holds control characters; give a key id with --key-id")
+				keyIDRule+"; give a key id with --key-id", "the signing.key_id of the manifest")
 		}
 		return declared, nil
 	}

@@ -101,7 +101,7 @@ func TestExitCodeRule(t *testing.T) {
 		malformed string
 	}{
 		"sign":   {[]string{"sign", "--key"}, string(signature.ReasonKeyMalformed)},
-		"verify": {[]string{"verify", "--key"}, CodePublicKeyMalformed},
+		"verify": {[]string{"verify", "--key"}, string(signature.ReasonPublicKeyMalformed)},
 	} {
 		with := func(file string) []string { return append(append([]string{}, c.args...), file) }
 		ext := map[string]string{"sign": ".pem", "verify": ".pub"}[name]

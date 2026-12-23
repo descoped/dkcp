@@ -31,7 +31,7 @@ func TestExplainKnowsEveryCodeACommandPrints(t *testing.T) {
 		string(signature.ReasonSignatureInvalid), string(signature.ReasonEnvelopeNotJSON), string(signature.ReasonKeyMalformed),
 		CodeUsage, CodeFileUnreadable, CodeFileNotRegular, CodeFileTooLarge, CodeFileExists, CodeWriteFailed, CodeOutputInHashedUnit, CodeTimeInvalid,
 		CodeManifestInvalid, CodeContentHashNotFresh, CodeUnitPathUnusable, CodeKeyFilePermissive, CodeKeyIDDiffers,
-		CodePublicKeyMalformed, CodeEnvelopeMissing, CodeNoKeyGiven, CodeKeyNotMatched, CodeEnvelopeNotVerified,
+		string(signature.ReasonPublicKeyMalformed), CodeEnvelopeMissing, CodeNoKeyGiven, CodeKeyNotMatched, CodeEnvelopeNotVerified,
 		CodeSharedComponentKey, CodeUnknownCode,
 	} {
 		exit, out, errOut := run(t, "explain", code)

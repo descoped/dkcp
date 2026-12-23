@@ -61,8 +61,8 @@ func runKeygen(app *App, fs *flag.FlagSet, args []string) int {
 		return fail(refuse(ExitUsage, CodeUsage, "--algorithm is required: %s", strings.Join(implementedAlgorithms(), " or ")))
 	case *out == "":
 		return fail(refuse(ExitUsage, CodeUsage, "--out is required: the file the private key is written to"))
-	case set["key-id"] && !validKeyID(*keyID):
-		return fail(refuse(ExitUsage, string(signature.ReasonKeyIDInvalid), "--key-id must not be empty and must not hold control characters"))
+	case set["key-id"] && signature.CheckKeyID(*keyID) != nil:
+		return fail(refuse(ExitUsage, string(signature.ReasonKeyIDInvalid), keyIDRule, "--key-id"))
 	case sameTarget(*publicOut, *out):
 		return fail(refuse(ExitUsage, CodeUsage, "--out and --public-out name the same file"))
 	}
@@ -93,8 +93,8 @@ func runKeygen(app *App, fs *flag.FlagSet, args []string) int {
 	if id == "" {
 		id = defaultKeyID(public)
 	}
-	publicPEM, ok := marshalPublicKeyPEM(public)
-	if !ok || id == "" {
+	publicPEM, err := signature.MarshalPublicKeyPEM(public)
+	if err != nil || id == "" {
 		return fail(refuse(ExitUsage, string(signature.ReasonSignFailed), "the generated key has no public key"))
 	}
 	private, err := key.MarshalPEM()

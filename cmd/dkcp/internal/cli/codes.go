@@ -53,10 +53,6 @@ const (
 	// not the trust.content_integrity.signing.key_id the manifest declares
 	// (SPEC.md:302).
 	CodeKeyIDDiffers = "key_id_differs_from_manifest"
-	// CodePublicKeyMalformed: a public key file is neither one PEM block of
-	// type PUBLIC KEY nor one line of canonical base64, or the key in it
-	// does not have the encoding of a registered algorithm (SPEC §16.2a).
-	CodePublicKeyMalformed = "public_key_malformed"
 	// CodeEnvelopeMissing: there is no signature envelope beside the
 	// manifest, so there is nothing to verify (SPEC §16.2a).
 	CodeEnvelopeMissing = "envelope_missing"

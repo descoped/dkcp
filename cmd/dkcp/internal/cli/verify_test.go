@@ -243,7 +243,7 @@ func TestVerifyWithoutAKeyGivesNoVerdict(t *testing.T) {
 			if s.KeyID != "acme-org-2026" || s.Algorithm != algorithm || s.Status != verdictNotVerified || s.Reason != CodeNoKeyGiven || !s.ValidForEnvelopeKey {
 				t.Errorf("signature %+v", s)
 			}
-			if row, _ := signature.Lookup(algorithm); s.QuantumSafe != row.QuantumSafe || s.PublicKeySHA256 != fingerprint(s.PublicKey) {
+			if row, _ := signature.Lookup(algorithm); s.QuantumSafe != row.QuantumSafe || s.PublicKeySHA256 != signature.Fingerprint(s.PublicKey) {
 				t.Errorf("quantum_safe %v, sha256 %q", s.QuantumSafe, s.PublicKeySHA256)
 			}
 			code, out, _ := run(t, "verify")
@@ -353,8 +353,8 @@ func TestVerifyExitCodes(t *testing.T) {
 		{"2: a manifest that does not exist", []string{"--key", "key.pub", "absent.yaml"}, ExitUsage, CodeFileUnreadable},
 		{"1: a manifest over the size limit", []string{"--key", "key.pub", "large.yaml"}, ExitFindings, string(diag.TooLarge)},
 		{"2: a key file that does not exist", []string{"--key", "absent.pub"}, ExitUsage, CodeFileUnreadable},
-		{"2: a key file that is not a key", []string{"--key", "garbage.pub"}, ExitUsage, CodePublicKeyMalformed},
-		{"2: a private key given as the key", []string{"--key", "key.pem"}, ExitUsage, CodePublicKeyMalformed},
+		{"2: a key file that is not a key", []string{"--key", "garbage.pub"}, ExitUsage, string(signature.ReasonPublicKeyMalformed)},
+		{"2: a private key given as the key", []string{"--key", "key.pem"}, ExitUsage, string(signature.ReasonPublicKeyMalformed)},
 		{"2: an envelope that is a directory", []string{"--key", "key.pub", "--sig", "dir.sig"}, ExitUsage, CodeFileNotRegular},
 		{"2: two manifests", []string{"a.yaml", "b.yaml"}, ExitUsage, CodeUsage},
 	} {
@@ -424,7 +424,7 @@ func placeholders(t *testing.T, out string) string {
 		if err := json.Unmarshal([]byte(readFile(t, file)), &envelope); err != nil {
 			t.Fatal(err)
 		}
-		out = strings.ReplaceAll(out, fingerprint(envelope.PublicKey), "<sha256 of the public key>")
+		out = strings.ReplaceAll(out, signature.Fingerprint(envelope.PublicKey), "<sha256 of the public key>")
 		out = strings.ReplaceAll(out, envelope.PublicKey, "<public key>")
 		out = strings.ReplaceAll(out, envelope.Signature, "<signature>")
 	}

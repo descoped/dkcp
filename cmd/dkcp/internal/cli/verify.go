@@ -142,12 +142,13 @@ func runVerify(app *App, fs *flag.FlagSet, args []string) int {
 		if over {
 			return fail(refuse(ExitUsage, CodeFileTooLarge, "%s is larger than %d bytes, the limit for a key file", file, maxKeyFileBytes))
 		}
-		key, ok := parsePublicKeyFile(data)
-		if !ok {
-			return fail(refuse(ExitUsage, CodePublicKeyMalformed,
-				"%s is not a public key file: one PEM block of type PUBLIC KEY, or one line of base64, with a key of a registered algorithm", file))
+		algorithm, encoded, err := signature.ParsePublicKeyFile(data)
+		if err != nil {
+			r := signatureRefusal(err)
+			r.message = file + " is not a public key file (one PEM block of type PUBLIC KEY, or one line of base64): " + r.message
+			return fail(r)
 		}
-		keys = append(keys, key)
+		keys = append(keys, publicKey{algorithm: algorithm, encoded: encoded})
 	}
 
 	out := verifyJSON{File: path, Envelope: sigPath, KeysGiven: len(keys), Signatures: []signatureJSON{}}
@@ -192,7 +193,7 @@ func runVerify(app *App, fs *flag.FlagSet, args []string) int {
 	for _, c := range result.Candidates {
 		s := signatureJSON{
 			Position: c.Position, KeyID: c.KeyID, Algorithm: c.Algorithm, PublicKey: c.PublicKey,
-			PublicKeySHA256: fingerprint(c.PublicKey), QuantumSafe: c.QuantumSafe,
+			PublicKeySHA256: signature.Fingerprint(c.PublicKey), QuantumSafe: c.QuantumSafe,
 			ValidForEnvelopeKey: c.Status == signature.StatusVerified,
 		}
 		switch {

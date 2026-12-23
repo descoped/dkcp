@@ -15,7 +15,7 @@ beside it may. Tests, CI scripts and other programs match the code.
   in [`spec-findings.md`](spec-findings.md).
 - Two packages may use one word for the same thing; such a code is listed under each.
 
-329 codes in 9 packages.
+330 codes in 9 packages.
 
 ## Reading and validating a manifest
 
@@ -201,6 +201,8 @@ Why an envelope is malformed, a signature did not verify, or a key or a signing 
 
 | Code | Severity | Meaning | See |
 |---|---|---|---|
+| `public_key_file_too_large` | - | The public key file is larger than [MaxPublicKeyFileSize] bytes. |  |
+| `public_key_malformed` | - | The public key file is neither one PEM block of type PUBLIC KEY nor one line of canonical base64, with nothing but white space around it. |  |
 | `envelope_too_large` | - | The file is larger than [MaxEnvelopeSize] bytes (rule 1). | SPEC §16.2a |
 | `envelope_bom` | - | The file starts with a UTF-8 byte order mark (rule 2). | SPEC §16.2a |
 | `envelope_not_utf8` | - | The file is not valid UTF-8 (rule 2). | SPEC §16.2a |
@@ -223,7 +225,7 @@ Why an envelope is malformed, a signature did not verify, or a key or a signing 
 | `signature_length` | - | The decoded signature does not have the registry's exact length. |  |
 | `signature_invalid` | - | The cryptographic verification failed. |  |
 | `key_malformed` | - | The private key file is not one PKCS#8 PEM block of a registered algorithm. |  |
-| `key_id_invalid` | - | A key id is empty or is not valid UTF-8. |  |
+| `key_id_invalid` | - | A key id to be written breaks the rule of CheckKeyID: it is empty, too long, not valid UTF-8, or holds a control character or white space at an end. |  |
 | `key_reuse` | - | Two signatures of one envelope would share a public key, or the Ed25519 component of a hybrid key equals an EdDSA key of the same envelope (RFC-0033 §5.3). | RFC-0033 §5.3 |
 | `sign_shape` | - | The request would produce an envelope the strict parser refuses, such as additional signatures under a top-level algorithm other than EdDSA, or more than four of them. |  |
 | `sign_failed` | - | Generating a key or a signature failed in the cryptographic library. |  |
@@ -247,7 +249,6 @@ Refusals and warnings of the commands themselves. Declared in `cmd/dkcp/internal
 | `unit_path_unusable` | - | A unit declares a content_hash and has no usable path, so there is no content to verify the hash against. |  |
 | `key_file_permissive` | warning | The private key file can be read by other users. Checked on Unix only; on Windows the file mode says nothing and the file is protected with an ACL. |  |
 | `key_id_differs_from_manifest` | warning | The key id given to the sign command is not the trust.content_integrity.signing.key_id the manifest declares (SPEC.md:302). | SPEC.md:302 |
-| `public_key_malformed` | - | A public key file is neither one PEM block of type PUBLIC KEY nor one line of canonical base64, or the key in it does not have the encoding of a registered algorithm (SPEC §16.2a). | SPEC §16.2a |
 | `envelope_missing` | - | There is no signature envelope beside the manifest, so there is nothing to verify (SPEC §16.2a). | SPEC §16.2a |
 | `no_key_given` | - | The verify command was given no --key. It reports the structure of the envelope and gives no verdict: a signature checked against the key in its own envelope says nothing about who signed. |  |
 | `key_not_matched` | - | A signature is valid for the public key in its envelope, and that key is none of the keys given with --key. |  |
