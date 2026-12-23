@@ -211,8 +211,8 @@ type Draft struct {
 // YAML into a manifest with the other units, parsed under the normal limits
 // and validated, and a diagnostic it adds refuses the draft with the
 // validator's code. The unit needs an id and a path for that; without them,
-// or when the manifest around it cannot be read, nothing is sent and the
-// error is a *NotSentError with CodeManifestUnreadable.
+// or when the manifest around it cannot be read or is over a limit, nothing
+// is sent and the error is a *NotSentError with CodeManifestUnreadable.
 func (c *Client) Draft(ctx context.Context, in DraftInput) (*Draft, error) {
 	frame := Frame(in.Unit.Path, in.Unit.Content)
 	var around *surround
@@ -282,6 +282,12 @@ type Review struct {
 // Review asks the model whether a unit's fields still describe its document,
 // and for a new draft when they do not. The new draft is checked as Draft
 // checks one, the manifest validator included.
+//
+// The manifest around the unit is read before the model is asked, because
+// the answer may hold a draft. When it cannot be read, is over a limit, or
+// the unit has no id or no path, nothing is sent and the error is a
+// *NotSentError with CodeManifestUnreadable, also for a unit whose fields
+// the model would have called accurate.
 func (c *Client) Review(ctx context.Context, in ReviewInput) (*Review, error) {
 	frame := Frame(in.Unit.Path, in.Unit.Content)
 	var around *surround
