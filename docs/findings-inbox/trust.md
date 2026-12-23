@@ -40,8 +40,9 @@ and most of the MUSTs of these sections have no fixture.
 | — | Raw bytes; a hint for the two usual causes of a failed signature | confirmed by tests | confirms T1, T2, R6 and SG1 |
 | — | Expiry and revocation as opt-in policy | implemented | implements two of the three parts of T3 |
 
-Proposed cases for the findings are in `conformance/proposed/vectors/trust/` (36 cases, run by
-`TestConformanceProposedTrust`). T4 (content hash), T6 and T7 (federation) and T8 (attestation) are outside this
+Proposed cases for the findings are in `conformance/proposed/vectors/trust/`: 36 cases in the layout of the
+serving fixtures, run by `TestConformanceProposedTrust`, and three vector files for pure functions (99 vectors),
+run by the tests in `trust/vectors_test.go`. T4 (content hash), T6 and T7 (federation) and T8 (attestation) are outside this
 package, except that the serving decision uses the `integrity` package and adds one point to T4 (below).
 
 ---
@@ -73,7 +74,7 @@ duplicate keys, no byte order mark, bounded aliases).
 | Case | Result | Code | Grounding |
 |---|---|---|---|
 | No file | no allowlist: nothing has standing, nothing is pinned | — | the tier table works with an empty allowlist |
-| File exists and cannot be read, is too large, is not YAML, is not a mapping | refused | `allowlist_unreadable`, `too_large`, `invalid_yaml`, `allowlist_not_mapping` | a trust root that cannot be read is not an empty one (reference: an empty one, `render.ts:341`) |
+| File exists and cannot be read (also a symbolic link whose target is missing), is too large, is not YAML, is not a mapping | refused | `allowlist_unreadable`, `too_large`, `invalid_yaml`, `allowlist_not_mapping` | a trust root that cannot be read is not an empty one (reference: an empty one, `render.ts:341`) |
 | Unknown member at the top level, in an entry, in `scope` | refused | `allowlist_unknown_member` | TR1 |
 | Unknown member of `policy` | warning, ignored | `allowlist_policy_unknown_member` | `SPEC.md:4694`: MUST ignore, SHOULD warn |
 | `version` other than 1 | refused | `allowlist_version_unsupported` | TR1 |
@@ -151,6 +152,13 @@ A text member takes the source text of any scalar (rule R2): `key_id: 2026` is t
   with no scope gives `trusted` at any origin, the unknown origin included. Fixtures come before reference code,
   and the bridge reading is the one that matches the field's name. `Decision.Tier` equals `signature_tier` in all
   28 cases, and the runner also checks the CLI runner's reading against `Decision.SignatureStatus`, so both hold.
+- **An open corner.** An envelope has two verified candidates with standing: the first through an entry with a
+  scope, the second through an entry with no scope. The origin evidence is derived. The determining candidate is
+  the first (`SPEC.md:4639-4643`), its standing rests on the origin, and dkcp caps the tier at `known`. With the
+  two signatures in the other order the tier is `trusted`. The order of two valid signatures decides the tier.
+  The rule that would avoid it, "a candidate whose standing needs evidence the origin does not have has no
+  standing for the trusted tier", changes which candidate determines, so it is a spec decision and not made here.
+  Test: `TestDecideEvidenceCapFollowsTheDeterminingCandidate`.
 - **Proposed spec change.** One sentence in §16.2: "An entry with no scope makes no claim about the origin, so
   origin evidence does not limit it." Then fix the reference, and let the CLI runner compare the tier.
 - **Fixtures.** `scoped-key-derived-origin`, `scoped-key-derived-origin-allowed`, and upstream's own cases.
@@ -210,16 +218,37 @@ A text member takes the source text of any scalar (rule R2): `key_id: 2026` is t
      uses it.
   5. Whether an explicit origin is normalised. The reference takes it as written (`render.ts:318`).
   6. Trailing slashes, a repeated `.git`, and whether normalising twice changes the result.
-- **Resolution in dkcp.** `trust.NormalizeOrigin`: scheme and credentials removed; scp-like form joined with a
-  slash; ASCII letters of the host in lower case, no other byte changed; a port kept, an empty port removed, a
-  port that is not a number refused; trailing slashes and `.git` removed from the path until none is left. The
-  function is stable under a second pass (fuzzed). The path's case is kept. A scope domain that is not in this
-  form gets a warning when the allowlist is read.
+  7. Where the host ends, and what happens to a query and a fragment. An implementation that takes "the text
+     after the last `@`" as the host reads `https://evil.example?@github.com/Acme/lib` as the origin
+     `github.com/Acme/lib`. A manifest that Acme signed and that was fetched from `evil.example` is then inside
+     Acme's scope, with tier `trusted`, and its unit files come from the other host. The first version of dkcp's
+     function did exactly this; a review found it before any caller existed.
+  8. Dot segments. `https://github.com/Acme/../Evil/lib` kept as written starts with `github.com/Acme/`, so the
+     scope `github.com/Acme` covers it. An HTTP client resolves the segments before the request and fetches
+     `/Evil/lib`. The same holds for `%2e%2e`, and in a browser for a backslash.
+- **Resolution in dkcp.** `trust.NormalizeOrigin` gives the host and the path that a client of the URL contacts:
+  1. Scheme and credentials removed; the scp-like form joined with a slash.
+  2. The host ends at the first `/`, `?` or `#` (RFC 3986 §3.2). The query and the fragment are removed.
+  3. ASCII letters of the host in lower case and a trailing dot removed; a port kept, an empty port removed.
+  4. Dot segments of the path resolved as RFC 3986 §5.2.4 does, with `%2e` read as a dot.
+  5. Trailing slashes and `.git` removed from the path until none is left. The path's case is kept.
+  6. No origin (the empty string) for an input with a backslash or an ASCII control character, a host with a
+     character no host name has, a port that is not a number, or no scheme and a `?` or `#`. Clients disagree on what such a URL names, and
+     an unknown origin is the honest answer.
+
+  The function is stable under a second pass, and its result never holds a dot segment, a query or a backslash
+  (both fuzzed). A scope domain that is not in this form gets a warning when the allowlist is read. Test:
+  `TestOriginIsTheHostThatWasContacted`.
+- **Not resolved.** A port is kept, so `github.com:443/Acme/lib` is another origin than `github.com/Acme/lib`; an
+  empty path segment is kept (`github.com//Acme`). Both put a fetched origin outside the scope: no standing, and
+  no pin either, so a stripped signature gives `unsigned`. That is the general weakness of a pin that is a
+  string prefix, and the caller's defence is to derive the origin from the URL it requested, not from one it
+  was handed.
 - **Proposed spec change.** Move the rule into §16.2 as a numbered procedure with vectors (finding C2 of the
   findings: pure functions have no vectors). Decide the path's case for hosts that fold it, or say that a pin
   should be written in the spelling the host reports.
-- **Fixture.** None in the serving format; the cases are a table in `trust/origin_test.go`, ready to become a
-  vector file.
+- **Vectors.** `conformance/proposed/vectors/trust/origin-normalisation.json`, 52 vectors: 10 follow from the
+  parenthesis, 42 decide a case it does not cover.
 
 ## TR7. Nothing tests the entry that was not checked (priority 1)
 
@@ -278,7 +307,7 @@ A text member takes the source text of any scalar (rule R2): `key_id: 2026` is t
 - **Resolution in dkcp.** Stable codes for every outcome. Failed: `allowlist_invalid`, `envelope_not_provided`,
   `envelope_unreadable`, `manifest_model_mismatch`, `pinned_origin_unsigned`, `pinned_origin_key_not_allowlisted`,
   `pinned_origin_key_out_of_scope`, `quantum_safe_signature_required`, `origin_unknown`,
-  `declared_signature_missing`, `key_revoked`, and the 21 codes of the signature package passed through. Known:
+  `declared_signature_missing`, `key_revoked`, `no_verified_candidate`, and the 21 codes of the signature package passed through. Known:
   `key_not_allowlisted`, `key_out_of_scope`, `origin_evidence_derived`, `serving_url_not_declared`,
   `serving_binding_unchecked`, `signature_not_quantum_safe`, `manifest_expired`. Per unit: `manifest_tier_failed`,
   `kind_never_served`, `kind_unknown`, `kind_requires_grant`, `grant_without_action_scope`,
@@ -355,8 +384,8 @@ A text member takes the source text of any scalar (rule R2): `key_id: 2026` is t
      (`serving_binding_unchecked`).
   5. An entry with credentials or a non-HTTPS scheme. Validation refuses the manifest; the matcher matches nothing.
 - **Proposed spec change.** A vector file for the matching rule, with these cases.
-- **Fixtures.** `serving-url-declared`, `serving-url-not-declared`, `serving-url-path-differs`,
-  `serving-url-empty-list`; the full table is `TestMatchServingURL`.
+- **Vectors and fixtures.** `conformance/proposed/vectors/trust/serving-url-matching.json`, 32 vectors; the cases
+  `serving-url-declared`, `serving-url-not-declared`, `serving-url-path-differs`, `serving-url-empty-list`.
 
 ## TR15. The serving fixtures (priority 2, instance of C4 and C5 of the findings)
 
@@ -393,7 +422,7 @@ Checked against the 28 serving cases, the only upstream cases that compute a tie
 | A pinned origin MUST carry a valid signature with standing: unsigned | `SPEC.md:4536` | `pinned-origin-unsigned` |
 | The same: a key that is not allowlisted | `SPEC.md:4531` | `pinned-origin-unknown-key` |
 | The same: an allowlisted key out of its scope | `SPEC.md:4531` | `pinned-origin-key-out-of-scope` |
-| Scope matching is exact per path segment | `SPEC.md:4538` | `scope-segment-boundary` |
+| Scope matching is exact per path segment | `SPEC.md:4538` | `scope-segment-boundary`; `scope-matching.json`, 15 vectors |
 | `trusted` through a scope, with asserted evidence (the positive case) | `SPEC.md:4528` | `scoped-key-asserted-origin` |
 | C13: derived evidence never satisfies the scope condition | `SPEC.md:4750` | `scoped-key-derived-origin` |
 | C13: unless `allow_derived_origin` is set | `SPEC.md:4752` | `scoped-key-derived-origin-allowed` |
@@ -465,9 +494,24 @@ mismatch`; none is read as "no hash declared". Fixture: `content-hash-declaratio
 - **A cap does not change the signature status.** A manifest capped at `known` still has status `valid`. That is
   the difference between `Decision.Tier` and `Decision.SignatureStatus`, and the reason the two runner readings of
   `signature_tier` can both be checked.
+- **A fifth signature status.** The render output has four: `valid`, `unknown-key`, `absent`, `invalid`
+  (RFC-0032 §8). When the allowlist is refused the reference reports `invalid` without looking at the envelope
+  (`render.ts:471`), which says something about a signature nobody checked. dkcp reports `unchecked` for a
+  decision that failed before the envelope was looked at.
 - **Evidence classes.** An evidence class that is not one of the four is read as `derived`: its pins apply and it
   cannot raise a tier. `Corroborated` counts only with `fetched` evidence.
 - **Files.** The allowlist, the envelope and unit content are read through `os.Root`, with a size limit, and
   opened without waiting, so a named pipe is refused instead of blocking a server. `Load` returns at most 1 MiB by
   default and serves single files; a directory unit is listed, not loaded.
+- **A symbolic link to nothing is a file.** An allowlist or an envelope that is a link whose target is missing
+  is refused (`allowlist_unreadable`, `envelope_unreadable`). Read as "no file", an allowlist that links into a
+  directory that is not mounted would drop every pin without a word.
+- **Diagnostics are bounded.** An allowlist gives at most 1,000 diagnostics and a `diagnostics_truncated` note.
+  An error is never dropped in favour of a warning, so a refused allowlist stays refused. Without the limit, a
+  30 KB file with an aliased domain list gave a million diagnostics.
+- **`CapExpired` and a `temporal` block that cannot be read.** The block is read as expired, as a `valid_until`
+  that cannot be read is.
+- **Review.** A second agent reviewed the package adversarially before the last commits. It found one major
+  defect (TR6, points 7 and 8) and six minor ones; all are fixed, each with a named test in
+  `trust/review_test.go`.
 - **No panics, no error returns from `Decide`.** Whatever cannot be decided is `failed` with a reason.

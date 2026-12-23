@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"math"
 	"os"
 	"syscall"
 
@@ -174,6 +175,10 @@ func (d Decision) Load(ctx context.Context, root *os.Root, u *manifest.Unit, opt
 	if limit <= 0 {
 		limit = DefaultMaxContentSize
 	}
+	if limit == math.MaxInt64 {
+		// One byte more than the limit is read to see that a file is too large.
+		limit--
+	}
 	f, err := openRead(root, path)
 	if err != nil {
 		return nil, out.refuse(classify(root, err), "the content could not be opened: "+err.Error())
@@ -316,6 +321,10 @@ func codeOf(err error) string {
 func classify(root *os.Root, err error) string {
 	if errors.Is(err, fs.ErrNotExist) || errors.Is(err, syscall.ENOTDIR) {
 		return integrity.CodeNotFound
+	}
+	if errors.Is(err, os.ErrClosed) {
+		// On a closed root the probe below fails the same way, and would name every error an escape.
+		return integrity.CodeUnreadable
 	}
 	_, probe := root.Lstat("..")
 	var pathErr *fs.PathError

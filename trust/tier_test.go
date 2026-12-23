@@ -412,9 +412,7 @@ func TestDecideNoStandingBesideAFailedCandidate(t *testing.T) {
 		}}
 	}
 	d = decide(Input{Manifest: []byte(plain), Envelope: EnvelopeBytes([]byte("{}")), Allowlist: allow(t, Policy{}, k.entry())}, odd)
-	if d.Tier != TierFailed {
-		t.Errorf("tier %s for a result with no verified candidate", d.Tier)
-	}
+	wantDecision(t, d, TierFailed, ReasonNoVerifiedCandidate)
 }
 
 // TestDecideUnimplementedTopLevelFails: a top-level signature in a registered algorithm that this build cannot
@@ -581,6 +579,29 @@ func TestDecideOriginEvidence(t *testing.T) {
 		if d.HasReason(ReasonOriginEvidenceDerived) && d.SignatureStatus != StatusValid {
 			t.Errorf("%s: a cap changed the signature status to %s", tc.name, d.SignatureStatus)
 		}
+	}
+}
+
+// TestDecideEvidenceCapFollowsTheDeterminingCandidate: when one candidate has standing through a scope and a
+// later one through an entry with no scope, the determining candidate is the first, and on derived evidence the
+// cap applies to it. The result is the lower one; the other reading would let the order of two valid signatures
+// decide nothing. Recorded under finding TR3.
+func TestDecideEvidenceCapFollowsTheDeterminingCandidate(t *testing.T) {
+	m := []byte(plain)
+	scoped := newKey(t, signature.EdDSA, "scoped")
+	anywhere := newKey(t, signature.EdDSA, "anywhere")
+	a := allow(t, Policy{}, scoped.entry("github.com/Acme"), anywhere.entry())
+	derived := Origin{Value: acme, Evidence: EvidenceDerived}
+
+	d := Decide(Input{Manifest: m, Envelope: EnvelopeBytes(sign(t, m, scoped, anywhere)), Allowlist: a, Origin: derived})
+	wantDecision(t, d, TierKnown, ReasonOriginEvidenceDerived)
+	if d.Determining.KeyID != "scoped" {
+		t.Errorf("determining %q", d.Determining.KeyID)
+	}
+	d = Decide(Input{Manifest: m, Envelope: EnvelopeBytes(sign(t, m, anywhere, scoped)), Allowlist: a, Origin: derived})
+	wantDecision(t, d, TierTrusted)
+	if d.Determining.KeyID != "anywhere" {
+		t.Errorf("determining %q", d.Determining.KeyID)
 	}
 }
 

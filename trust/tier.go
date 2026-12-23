@@ -78,6 +78,9 @@ const (
 	ReasonDeclaredSignatureMissing Reason = "declared_signature_missing"
 	// ReasonKeyRevoked: a verified signature is from a key the consumer lists as revoked (Options.RevokedKeys).
 	ReasonKeyRevoked Reason = "key_revoked"
+	// ReasonNoVerifiedCandidate: the signature check reported the envelope as verified without a verified
+	// top-level signature. The signature package never does; the reason exists so that such a result fails.
+	ReasonNoVerifiedCandidate Reason = "no_verified_candidate"
 )
 
 // Reasons for a tier of known.
@@ -291,15 +294,15 @@ func (e EnvelopeFile) Present() bool {
 }
 
 // ReadEnvelope reads the signature envelope of the manifest file manifestName through root: the file with
-// ".sig" added to the name. A file that does not exist is [NoEnvelope]. A file that exists and cannot be read
-// gives an EnvelopeFile that Decide refuses with envelope_unreadable. A file larger than an envelope may be is
+// ".sig" added to the name. A file that does not exist is [NoEnvelope]. A file that exists and cannot be read,
+// and a symbolic link whose target is missing, give an EnvelopeFile that Decide refuses with envelope_unreadable. A file larger than an envelope may be is
 // not read in full; it is refused by the strict parser as too large.
 func ReadEnvelope(root *os.Root, manifestName string) EnvelopeFile {
 	data, err := readLimited(root, manifestName+signature.EnvelopeSuffix, signature.MaxEnvelopeSize)
 	switch {
 	case err == nil:
 		return EnvelopeBytes(data)
-	case errors.Is(err, fs.ErrNotExist):
+	case errors.Is(err, fs.ErrNotExist) && !nameExists(root, manifestName+signature.EnvelopeSuffix):
 		return NoEnvelope()
 	case errors.Is(err, errTooLarge):
 		// One byte more than the limit is enough for the parser to refuse it under strict rule 1.
@@ -482,11 +485,6 @@ func decide(in Input, verify func(manifest, envelope []byte) signature.Result) D
 			continue
 		}
 		c.Status = StatusUnknownKey
-		if revoked(in.Options.RevokedKeys, c) {
-			d.SignatureStatus = StatusInvalid
-			return d.fail(ReasonKeyRevoked, fmt.Sprintf("the signature at position %d is from the revoked key %q",
-				c.Position, clip(c.KeyID)))
-		}
 		entry := in.Allowlist.match(c.KeyID, c.Algorithm, c.PublicKey)
 		switch {
 		case entry == nil:
@@ -498,22 +496,31 @@ func decide(in Input, verify func(manifest, envelope []byte) signature.Result) D
 			c.OutOfScope = true
 		}
 	}
+	for i := range d.Candidates {
+		c := &d.Candidates[i]
+		if c.Checked == signature.StatusVerified && revoked(in.Options.RevokedKeys, c) {
+			d.SignatureStatus = StatusInvalid
+			return d.fail(ReasonKeyRevoked, fmt.Sprintf("the signature at position %d is from the revoked key %q",
+				c.Position, clip(c.KeyID)))
+		}
+	}
 	if key, declared := declaredKeyID(in.Model); declared && !hasVerifiedKeyID(d.Candidates, key) {
 		d.warn(WarningDeclaredKeyIDMismatch, key, "the manifest declares a signing key id that no verified signature has")
 	}
 
 	// Rule 6.
 	det := determining(d.Candidates, quantumSafePin != nil)
-	if det == nil {
-		// A quantum-safe pinned origin with no verified, standing, quantum-safe candidate. A verified result
-		// always has a verified top level, so this is the only way to have no determining candidate.
+	if det == nil && quantumSafePin != nil {
 		d.SignatureStatus = StatusUnknownKey
-		keyID := ""
-		if quantumSafePin != nil {
-			keyID = quantumSafePin.KeyID
-		}
 		return d.fail(ReasonQuantumSafeSignatureRequired, fmt.Sprintf("the origin is quantum-safe pinned by the "+
-			"allowlist entry %q and no verified quantum-safe signature has allowlist standing", keyID))
+			"allowlist entry %q and no verified quantum-safe signature has allowlist standing", quantumSafePin.KeyID))
+	}
+	if det == nil {
+		// A verified result always has a verified top level. A result without one breaks that promise, and
+		// nothing is built on it.
+		d.SignatureStatus = StatusInvalid
+		return d.fail(ReasonNoVerifiedCandidate, "the envelope is reported as verified and has no verified "+
+			"top-level signature")
 	}
 	det.Determining = true
 	d.Determining = det
@@ -707,6 +714,9 @@ func hasVerifiedKeyID(candidates []Candidate, keyID string) bool {
 func expired(m *manifest.Manifest, now time.Time) bool {
 	if m == nil {
 		return false
+	}
+	if m.Temporal.IsInvalid() {
+		return true
 	}
 	until := m.Temporal.Value().ValidUntil
 	if until.IsAbsent() {

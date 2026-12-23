@@ -20,6 +20,9 @@ const (
 	MaxAllowlistSize = 1 << 20
 	// MaxAllowlistKeys is the largest number of entries under keys.
 	MaxAllowlistKeys = 1024
+	// MaxAllowlistDiagnostics is the most diagnostics kept for one allowlist. An error is never dropped in
+	// favour of a warning, so a refused allowlist stays refused.
+	MaxAllowlistDiagnostics = 1000
 	// AllowlistFileName is the name of the allowlist file in the consumer's ~/.kcp directory, and beside the
 	// manifest in a serving fixture.
 	AllowlistFileName = "trusted-keys.yaml"
@@ -201,10 +204,10 @@ func (a Allowlist) Valid() bool { return a.invalid == "" }
 // InvalidCode returns the code of the first error that refuses the allowlist, or "" for a valid one.
 func (a Allowlist) InvalidCode() diag.Code { return a.invalid }
 
-// HasScopes reports whether any entry has a scope, so that some origin is pinned.
+// HasScopes reports whether any entry has a scope with a domain, so that some origin is pinned.
 func (a Allowlist) HasScopes() bool {
 	for i := range a.keys {
-		if a.keys[i].HasScope {
+		if a.keys[i].HasScope && len(a.keys[i].Domains) > 0 {
 			return true
 		}
 	}
@@ -256,6 +259,8 @@ func NewAllowlist(keys []Key, policy Policy) (Allowlist, []diag.Diagnostic) {
 		if k.Algorithm == "" {
 			k.Algorithm = signature.EdDSA
 		}
+		// A key taken from another allowlist carries that allowlist's verdict. It is decided again here.
+		k.usable, k.scopeRefused = false, false
 		own[i] = k
 	}
 	return build(own, policy, nil)
@@ -263,14 +268,14 @@ func NewAllowlist(keys []Key, policy Policy) (Allowlist, []diag.Diagnostic) {
 
 // ReadAllowlist reads the allowlist file name through root and parses it. A file that does not exist is the
 // defined state of no allowlist: the zero Allowlist, with no diagnostic. A file that exists and cannot be read,
-// or is larger than [MaxAllowlistSize], gives a refused allowlist.
+// a symbolic link whose target is missing, and a file larger than [MaxAllowlistSize] give a refused allowlist.
 //
 // The root is the consumer's own directory, such as ~/.kcp. An allowlist is never read from the repository of
 // the manifest it is used to judge.
 func ReadAllowlist(root *os.Root, name string) (Allowlist, []diag.Diagnostic) {
 	data, err := readLimited(root, name, MaxAllowlistSize)
 	switch {
-	case errors.Is(err, fs.ErrNotExist):
+	case errors.Is(err, fs.ErrNotExist) && !nameExists(root, name):
 		return Allowlist{}, nil
 	case errors.Is(err, errTooLarge):
 		return refuse(nil, diag.Diagnostic{Code: diag.TooLarge, Severity: diag.SeverityError,
@@ -280,6 +285,17 @@ func ReadAllowlist(root *os.Root, name string) (Allowlist, []diag.Diagnostic) {
 			Message: "the allowlist file could not be read: " + err.Error()})
 	}
 	return ParseAllowlist(data)
+}
+
+// nameExists reports whether the name itself is there, also when it is a symbolic link whose target is missing.
+// Such a link is a file that cannot be read, not the absence of a file: a consumer whose allowlist is a link into
+// a directory that is not mounted has an allowlist.
+func nameExists(root *os.Root, name string) bool {
+	if root == nil {
+		return false
+	}
+	_, err := root.Lstat(name)
+	return err == nil
 }
 
 // errTooLarge is returned by readLimited for a file above the limit.
@@ -341,7 +357,7 @@ func ParseAllowlist(data []byte) (Allowlist, []diag.Diagnostic) {
 	doc, ds := document.Parse(data, document.Limits{MaxBytes: MaxAllowlistSize})
 	if doc == nil {
 		if !diag.HasErrors(ds) {
-			ds = append(ds, diag.Diagnostic{Code: diag.InvalidYAML, Severity: diag.SeverityError,
+			ds = push(ds, diag.Diagnostic{Code: diag.InvalidYAML, Severity: diag.SeverityError,
 				Message: "the allowlist file could not be read as a YAML document"})
 		}
 		return refuse(ds)
@@ -360,7 +376,7 @@ func ParseAllowlist(data []byte) (Allowlist, []diag.Diagnostic) {
 		switch name {
 		case "version":
 			if value == nil || value.Kind != document.ScalarKind || value.Text != AllowlistVersion {
-				ds = append(ds, errorAt(value, CodeAllowlistVersionUnsupported, "version",
+				ds = push(ds, errorAt(value, CodeAllowlistVersionUnsupported, "version",
 					"only version 1 of the allowlist format is read"))
 			}
 		case "policy":
@@ -368,7 +384,7 @@ func ParseAllowlist(data []byte) (Allowlist, []diag.Diagnostic) {
 		case "keys":
 			keys, ds = parseKeys(value, ds)
 		default:
-			ds = append(ds, errorAt(entry.Key, CodeAllowlistUnknownMember, diag.Clip(name, diag.MaxValueLength),
+			ds = push(ds, errorAt(entry.Key, CodeAllowlistUnknownMember, diag.Clip(name, diag.MaxValueLength),
 				"an allowlist has the members version, policy and keys"))
 		}
 	}
@@ -382,7 +398,7 @@ func parsePolicy(n *document.Node, ds []diag.Diagnostic) (Policy, []diag.Diagnos
 		if n != nil && n.IsNull() {
 			return p, ds
 		}
-		return p, append(ds, errorAt(n, CodeAllowlistPolicyInvalid, "policy", "policy is a mapping"))
+		return p, push(ds, errorAt(n, CodeAllowlistPolicyInvalid, "policy", "policy is a mapping"))
 	}
 	for _, entry := range n.Entries {
 		switch entry.Key.Text {
@@ -394,13 +410,13 @@ func parsePolicy(n *document.Node, ds []diag.Diagnostic) (Policy, []diag.Diagnos
 				value, ok = entry.Value.Bool()
 			}
 			if !ok {
-				ds = append(ds, errorAt(entry.Value, CodeAllowlistRequireQuantumSafeNotBoolean,
+				ds = push(ds, errorAt(entry.Value, CodeAllowlistRequireQuantumSafeNotBoolean,
 					"policy.require_quantum_safe", "require_quantum_safe is true or false"))
 				continue
 			}
 			p.RequireQuantumSafe = value
 		default:
-			ds = append(ds, diagAt(entry.Key, CodeAllowlistPolicyUnknownMember, diag.SeverityWarning,
+			ds = push(ds, diagAt(entry.Key, CodeAllowlistPolicyUnknownMember, diag.SeverityWarning,
 				"policy."+diag.Clip(entry.Key.Text, diag.MaxValueLength),
 				"policy has one defined member, require_quantum_safe; this one is ignored"))
 		}
@@ -414,17 +430,17 @@ func parseKeys(n *document.Node, ds []diag.Diagnostic) ([]Key, []diag.Diagnostic
 		return nil, ds
 	}
 	if n.Kind != document.SequenceKind {
-		return nil, append(ds, errorAt(n, CodeAllowlistKeysNotList, "keys", "keys is a list of entries"))
+		return nil, push(ds, errorAt(n, CodeAllowlistKeysNotList, "keys", "keys is a list of entries"))
 	}
 	if len(n.Items) > MaxAllowlistKeys {
-		return nil, append(ds, errorAt(n, CodeAllowlistTooManyKeys, "keys",
+		return nil, push(ds, errorAt(n, CodeAllowlistTooManyKeys, "keys",
 			fmt.Sprintf("keys has %d entries; the limit is %d", len(n.Items), MaxAllowlistKeys)))
 	}
 	keys := make([]Key, 0, len(n.Items))
 	for i, item := range n.Items {
 		path := fmt.Sprintf("keys[%d]", i)
 		if item == nil || item.Kind != document.MappingKind {
-			ds = append(ds, errorAt(item, CodeAllowlistEntryNotMapping, path, "an entry of keys is a mapping"))
+			ds = push(ds, errorAt(item, CodeAllowlistEntryNotMapping, path, "an entry of keys is a mapping"))
 			continue
 		}
 		var k Key
@@ -468,7 +484,7 @@ func parseKey(n *document.Node, path string, ds []diag.Diagnostic) (Key, []diag.
 		case "method":
 			// Shown in an early example and never read by any implementation: ignored (RFC-0032 §7).
 		default:
-			ds = append(ds, errorAt(entry.Key, CodeAllowlistUnknownMember,
+			ds = push(ds, errorAt(entry.Key, CodeAllowlistUnknownMember,
 				path+"."+diag.Clip(name, diag.MaxValueLength),
 				"an entry has the members key_id, algorithm, public_key, scope, source_url, added and method"))
 		}
@@ -479,25 +495,25 @@ func parseKey(n *document.Node, path string, ds []diag.Diagnostic) (Key, []diag.
 // parseScope reads scope: a mapping with the one member domains, a list of non-empty strings.
 func parseScope(n *document.Node, path string, ds []diag.Diagnostic) ([]string, []diag.Diagnostic) {
 	if n == nil || n.Kind != document.MappingKind {
-		return nil, append(ds, errorAt(n, CodeAllowlistScopeInvalid, path,
+		return nil, push(ds, errorAt(n, CodeAllowlistScopeInvalid, path,
 			"scope is a mapping with a domains list; a scope written with no value or as a list is not read"))
 	}
 	var domains []string
 	for _, entry := range n.Entries {
 		if entry.Key.Text != "domains" {
-			ds = append(ds, errorAt(entry.Key, CodeAllowlistUnknownMember,
+			ds = push(ds, errorAt(entry.Key, CodeAllowlistUnknownMember,
 				path+"."+diag.Clip(entry.Key.Text, diag.MaxValueLength), "a scope has the one member domains"))
 			continue
 		}
 		list := entry.Value
 		if list == nil || list.Kind != document.SequenceKind {
-			ds = append(ds, errorAt(list, CodeAllowlistScopeInvalid, path+".domains", "domains is a list of origins"))
+			ds = push(ds, errorAt(list, CodeAllowlistScopeInvalid, path+".domains", "domains is a list of origins"))
 			continue
 		}
 		for i, item := range list.Items {
 			domain, ok := text(item)
 			if !ok || domain == "" {
-				ds = append(ds, errorAt(item, CodeAllowlistScopeInvalid, fmt.Sprintf("%s.domains[%d]", path, i),
+				ds = push(ds, errorAt(item, CodeAllowlistScopeInvalid, fmt.Sprintf("%s.domains[%d]", path, i),
 					"a scope domain is a non-empty string"))
 				continue
 			}
@@ -523,7 +539,7 @@ func note(n *document.Node, path string, ds []diag.Diagnostic) (string, []diag.D
 	}
 	s, ok := text(n)
 	if !ok {
-		ds = append(ds, diagAt(n, diag.WrongType, diag.SeverityWarning, path, "the member is text; it is ignored"))
+		ds = push(ds, diagAt(n, diag.WrongType, diag.SeverityWarning, path, "the member is text; it is ignored"))
 	}
 	return s, ds
 }
@@ -546,7 +562,7 @@ func build(keys []Key, policy Policy, ds []diag.Diagnostic) (Allowlist, []diag.D
 			if sub != "" {
 				p += "." + sub
 			}
-			ds = append(ds, diag.Diagnostic{Code: code, Severity: sev, Path: p, Line: k.Line, Column: k.Column,
+			ds = push(ds, diag.Diagnostic{Code: code, Severity: sev, Path: p, Line: k.Line, Column: k.Column,
 				Message: message})
 		}
 
@@ -608,14 +624,35 @@ func build(keys []Key, policy Policy, ds []diag.Diagnostic) (Allowlist, []diag.D
 	return a.finish(ds)
 }
 
+// push adds a diagnostic to the list, up to MaxAllowlistDiagnostics. A file with a thousand entries and a
+// thousand aliased domains could otherwise give a million of them. When the list is full, a warning or a note is
+// dropped, and an error takes the last place unless an error already has it, so the list of a refused allowlist
+// always holds an error.
+func push(ds []diag.Diagnostic, d diag.Diagnostic) []diag.Diagnostic {
+	if len(ds) < MaxAllowlistDiagnostics {
+		return append(ds, d)
+	}
+	if last := len(ds) - 1; d.Severity == diag.SeverityError && ds[last].Severity != diag.SeverityError {
+		ds[last] = d
+	}
+	return ds
+}
+
 // refuse returns an allowlist that holds nothing and is not valid.
 func refuse(ds []diag.Diagnostic, more ...diag.Diagnostic) (Allowlist, []diag.Diagnostic) {
-	return Allowlist{}.finish(append(ds, more...))
+	for _, d := range more {
+		ds = push(ds, d)
+	}
+	return Allowlist{}.finish(ds)
 }
 
 // finish sorts the diagnostics, records the first error and, for a refused allowlist, drops what was read: an
 // allowlist that is not valid is never used in part.
 func (a Allowlist) finish(ds []diag.Diagnostic) (Allowlist, []diag.Diagnostic) {
+	if len(ds) >= MaxAllowlistDiagnostics {
+		ds = append(ds, diag.Diagnostic{Code: diag.DiagnosticsTruncated, Severity: diag.SeverityInfo,
+			Message: fmt.Sprintf("the list is limited to %d diagnostics; more may have been dropped", MaxAllowlistDiagnostics)})
+	}
 	diag.Sort(ds)
 	a.diags = ds
 	for _, d := range ds {

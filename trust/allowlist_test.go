@@ -377,7 +377,7 @@ func TestAllowlistScopeWithoutDomains(t *testing.T) {
 		if !k.HasScope || k.Covers("github.com/Acme") || k.Covers("") {
 			t.Errorf("%s: %+v covers an origin", scope, k)
 		}
-		if pin, _ := a.pins("github.com/Acme"); pin != nil {
+		if pin, _ := a.pins("github.com/Acme"); pin != nil || a.HasScopes() {
 			t.Errorf("%s: pins an origin", scope)
 		}
 	}
