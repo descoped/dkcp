@@ -91,7 +91,7 @@ func TestSpecWorkedExamples(t *testing.T) {
 			name:     "15.10.1, terms split into words",
 			manifest: "spec-15-10-1",
 			req: Request{
-				Terms: SplitQuestion("expense report reimbursement"), Audience: "agent", SensitivityMax: "internal",
+				Terms: split(t, "expense report reimbursement"), Audience: "agent", SensitivityMax: "internal",
 				MaxTokenBudget: new(int64(4000)), ExcludeStale: true,
 			},
 			want: "submit-expense-report 17 [id path trigger]; expense-policy-eu 11 [id path trigger]; " +

@@ -2,6 +2,7 @@ package query_test
 
 import (
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/descoped/dkcp/document"
@@ -89,7 +90,13 @@ func ExampleNewIndex() {
 	now := time.Date(2026, 7, 1, 12, 0, 0, 0, time.UTC)
 
 	for _, question := range []string{"API tokens", "login tokens?"} {
-		resp := ix.Run(query.Request{Terms: query.SplitQuestion(question), Now: now})
+		terms, err := query.SplitQuestion(question)
+		if err != nil {
+			fmt.Println(err.Code)
+			continue
+		}
+		// Terms from a question are scored with the guarded scorer.
+		resp := ix.Run(query.Request{Terms: terms, Scorer: query.ScorerGuarded, Now: now})
 		fmt.Printf("%q:", question)
 		for _, r := range resp.Results {
 			fmt.Printf(" %s", r.UnitID)
@@ -107,11 +114,18 @@ func ExampleNewIndex() {
 }
 
 func ExampleSplitQuestion() {
-	fmt.Printf("%q\n", query.SplitQuestion(`How do I rotate an API-key, and "when"?`))
-	fmt.Printf("%q\n", query.SplitQuestion("Deploy deploy DEPLOY!"))
+	terms, _ := query.SplitQuestion(`How do I rotate an API-key, and "when"?`)
+	fmt.Printf("%q\n", terms)
+	terms, _ = query.SplitQuestion("Deploy deploy DEPLOY!")
+	fmt.Printf("%q\n", terms)
+
+	// A text over a bound is refused with a code, never cut.
+	_, err := query.SplitQuestion(strings.Repeat("word ", 2000))
+	fmt.Println(err.Code)
 	// Output:
 	// ["how" "do" "i" "rotate" "an" "api-key" "and" "when"]
 	// ["deploy"]
+	// question_too_long
 }
 
 func ExampleNormalize() {

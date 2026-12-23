@@ -1,6 +1,7 @@
 package query
 
 import (
+	"encoding/json"
 	"strings"
 	"testing"
 
@@ -84,4 +85,25 @@ func warningCodes(resp Response) []string {
 		out[i] = string(w.Code)
 	}
 	return out
+}
+
+// asJSON returns the response as JSON, for a comparison of two responses.
+func asJSON(t testing.TB, resp Response) string {
+	t.Helper()
+	data, err := json.Marshal(resp)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(data)
+}
+
+// split turns a question into terms, and fails the test when the question
+// is refused.
+func split(t testing.TB, question string) []string {
+	t.Helper()
+	terms, err := SplitQuestion(question)
+	if err != nil {
+		t.Fatalf("SplitQuestion(%q): %v", question, err)
+	}
+	return terms
 }

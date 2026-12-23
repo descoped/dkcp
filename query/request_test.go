@@ -13,6 +13,7 @@ var testNow = time.Date(2026, 7, 1, 12, 0, 0, 0, time.UTC)
 func TestParseRequestFields(t *testing.T) {
 	req, err := ParseRequest([]byte(`{
 		"terms": ["authentication", "oauth2"],
+		"scorer": "guarded",
 		"audience": "agent",
 		"scope": "module",
 		"kind": "skill",
@@ -33,7 +34,7 @@ func TestParseRequestFields(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(req.Terms) != 2 || req.Audience != "agent" || req.Scope != "module" || req.Kind != "skill" ||
+	if len(req.Terms) != 2 || req.Scorer != ScorerGuarded || req.Audience != "agent" || req.Scope != "module" || req.Kind != "skill" ||
 		req.Format != "markdown" || req.SensitivityMax != "internal" ||
 		req.MaxTokenBudget == nil || *req.MaxTokenBudget != 8000 ||
 		req.IncludeSummaries == nil || *req.IncludeSummaries ||
@@ -123,6 +124,8 @@ units:
 		{"unknown estimate rule", Request{Now: testNow, OnMissingEstimate: "skip"}, CodeOnMissingEstimateUnknown},
 		{"too many capabilities", Request{Now: testNow, HasCapabilities: make([]string, MaxCapabilities+1)}, CodeTooManyCapabilities},
 		{"unknown federation scope", Request{Now: testNow, FederationScope: "recursive"}, CodeFederationScopeUnknown},
+		{"scorer unknown", Request{Now: testNow, Scorer: "bm25"}, CodeScorerUnknown},
+		{"scorer in another case", Request{Now: testNow, Scorer: "Guarded"}, CodeScorerUnknown},
 		{"as_of not a date", Request{Now: testNow, AsOf: "yesterday"}, CodeAsOfInvalid},
 		{"as_of without an offset", Request{Now: testNow, AsOf: "2026-07-01T12:00:00"}, CodeAsOfInvalid},
 		{"conflict with a past date", Request{Now: testNow, AsOf: "2025-06-15", IncludeAllTemporal: true}, CodeTemporalQueryConflict},

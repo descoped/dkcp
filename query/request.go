@@ -41,7 +41,10 @@ const (
 )
 
 // Request is a query: the request of SPEC §15.2 with the same field names in
-// JSON, and Now, Limit, Kind, Format and OnMissingEstimate added.
+// JSON, and Now, Limit, Scorer, OnMissingEstimate, Kind and Format added.
+// Kind and Format are dkcp extensions that the specification does not
+// define. A request that leaves the added fields out, apart from Now, is the
+// specification's request and is answered as the specification says.
 //
 // The zero Request with Now set is the default query: no terms, no filter but
 // the defaults of the specification (deprecated units left out, units outside
@@ -56,6 +59,10 @@ type Request struct {
 	// and a term that repeats an earlier one, compared in normal form, are
 	// dropped. With no terms every unit matches with score 0.
 	Terms []string `json:"terms,omitzero"`
+	// Scorer names the scorer: ScorerBaseline (the default, the table of
+	// the specification) or ScorerGuarded (short terms match whole words
+	// only). Set ScorerGuarded when the terms come from SplitQuestion.
+	Scorer string `json:"scorer,omitzero"`
 
 	// Audience keeps the units whose audience list includes this value.
 	// The comparison is literal.
@@ -63,10 +70,12 @@ type Request struct {
 	// Scope keeps the units with this scope: global, project or module.
 	Scope string `json:"scope,omitzero"`
 	// Kind keeps the units of this kind, such as knowledge or skill. A unit
-	// that declares none is of kind knowledge. Not part of SPEC §15.2.
+	// that declares none is of kind knowledge. A dkcp extension: SPEC §15.2
+	// has no such field. Empty means no filter.
 	Kind string `json:"kind,omitzero"`
 	// Format keeps the units that declare this format, such as markdown.
-	// Not part of SPEC §15.2.
+	// A dkcp extension: SPEC §15.2 has no such field. Empty means no
+	// filter.
 	Format string `json:"format,omitzero"`
 	// SensitivityMax is the ceiling: public, internal, confidential or
 	// restricted. A unit above it is left out, and so is a unit whose
@@ -120,7 +129,7 @@ type Request struct {
 }
 
 // ParseRequest reads a request from JSON. The field names are those of SPEC
-// §15.2, with now, limit, kind, format and on_missing_estimate added.
+// §15.2, with now, limit, scorer, on_missing_estimate, kind and format added.
 //
 // Reading is strict, because a request field that is misspelled and ignored
 // is a filter that silently does not apply. All of these are refused with the
@@ -143,6 +152,10 @@ func ParseRequest(data []byte) (Request, *Error) {
 // applied.
 type settings struct {
 	terms []string // in normal form, without empty and repeated terms
+	// wholeWord[i] is set when terms[i] matches a field only as a whole
+	// word: a short term under the guarded scorer. Nil under the baseline.
+	wholeWord []bool
+	scorer    string
 
 	audience, scope, kind, format string
 	ceiling                       int // rank of sensitivity_max, -1 when not set
@@ -209,6 +222,19 @@ func (req *Request) check() (*settings, *Error) {
 		}
 		seen[normal] = struct{}{}
 		s.terms = append(s.terms, normal)
+	}
+
+	switch req.Scorer {
+	case "", ScorerBaseline:
+		s.scorer = ScorerBaseline
+	case ScorerGuarded:
+		s.scorer = ScorerGuarded
+		s.wholeWord = make([]bool, len(s.terms))
+		for i, term := range s.terms {
+			s.wholeWord[i] = utf8.RuneCountInString(term) < GuardedTermLength
+		}
+	default:
+		return nil, newError(CodeScorerUnknown, "scorer must be %s or %s", ScorerBaseline, ScorerGuarded)
 	}
 
 	if req.SensitivityMax != "" {

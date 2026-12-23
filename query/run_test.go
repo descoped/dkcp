@@ -30,7 +30,7 @@ func TestDefaultRequest(t *testing.T) {
 	}
 	wantExcluded(t, resp, "u5", ExcludedLimit)
 	wantExcluded(t, resp, "u6", ExcludedLimit)
-	if resp.Scoring != ScoringBaseline {
+	if resp.Scoring != ScorerBaseline {
 		t.Errorf("scoring %q", resp.Scoring)
 	}
 	if resp.BudgetExact != nil || resp.BudgetUsed != nil {

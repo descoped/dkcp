@@ -6,10 +6,35 @@ import (
 	"github.com/descoped/dkcp/diag"
 )
 
-// ScoringBaseline is the name of the scorer of this package: the table of
-// SPEC §15.4 read strictly, one award per term and field. A response names
-// its scorer, so that a result can be reproduced (finding Q3).
-const ScoringBaseline = "baseline"
+// The scorers. A request names one in Request.Scorer and the response
+// repeats it in Response.Scoring, so that a result can be reproduced
+// (finding Q3).
+const (
+	// ScorerBaseline is the table of SPEC §15.4 read strictly: for each
+	// term, 5 points when a trigger contains it, 3 when the intent does, 1
+	// when the id, the path or an alias does, each award once per term, and
+	// "contains" meaning substring whatever the length of the term. It is
+	// the default, and it is what a caller that passes explicit terms must
+	// get: the specification says substring, and a score that follows the
+	// text can be compared with any other implementation's.
+	ScorerBaseline = "baseline"
+	// ScorerGuarded is the baseline with one change: a term of fewer than
+	// GuardedTermLength code points matches a field only as a whole word.
+	// It is the scorer for terms that come from a question in free text,
+	// where the short words ("a", "I", "is", "do") are contained in almost
+	// every text and would otherwise decide the ranking. A caller that
+	// turns a question into terms with SplitQuestion asks for it: the
+	// question form of the command line and the query string of the MCP
+	// tool do.
+	ScorerGuarded = "guarded"
+)
+
+// GuardedTermLength is the length, in Unicode code points, below which
+// ScorerGuarded matches a term as a whole word only. A term of three code
+// points or more is matched by substring, as in the baseline. In a script
+// written without spaces every character is a word of its own, so a short
+// term there still matches inside a run of characters.
+const GuardedTermLength = 3
 
 // The match reasons: the places a term was found. A result lists them
 // sorted.
@@ -97,6 +122,14 @@ const (
 	CodeFederationScopeUnknown = "federation_scope_unknown"
 	// CodeAsOfInvalid: as_of is neither a date nor an RFC 3339 datetime.
 	CodeAsOfInvalid = "as_of_invalid"
+	// CodeScorerUnknown: scorer is neither baseline nor guarded.
+	CodeScorerUnknown = "scorer_unknown"
+	// CodeQuestionTooLong: the text given to SplitQuestion is longer than
+	// MaxQuestionBytes.
+	CodeQuestionTooLong = "question_too_long"
+	// CodeQuestionInvalid: the text given to SplitQuestion is not valid
+	// UTF-8.
+	CodeQuestionInvalid = "question_invalid"
 )
 
 // The codes of the warnings of a response.
@@ -131,7 +164,8 @@ const (
 type Response struct {
 	// Error is set when the request was refused.
 	Error *Error `json:"error,omitzero"`
-	// Scoring names the scorer: ScoringBaseline.
+	// Scoring names the scorer that was used: ScorerBaseline or
+	// ScorerGuarded.
 	Scoring string `json:"scoring,omitzero"`
 	// Results are the selected units, best first.
 	Results []Result `json:"results,omitzero"`

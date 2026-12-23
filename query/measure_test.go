@@ -12,7 +12,6 @@ import (
 
 	"github.com/descoped/dkcp/document"
 	"github.com/descoped/dkcp/manifest"
-	"github.com/descoped/dkcp/temporal"
 )
 
 // The measurements behind two decisions, kept as tests so the numbers in
@@ -141,7 +140,7 @@ func TestNotForRuleMeasured(t *testing.T) {
 		pairs, questions := 0, 0
 		byTerm := map[string]int{}
 		for _, q := range qs.Questions {
-			terms := SplitQuestion(q.Question)
+			terms := split(t, q.Question)
 			any := false
 			for _, e := range file.Entries {
 				entry := Normalize(e.Entry)
@@ -183,7 +182,7 @@ func TestNotForProbesAgainstReference(t *testing.T) {
 	bridge := readRecords(t, "kcp-mcp")
 	now := time.Date(2026, 6, 15, 12, 0, 0, 0, time.UTC)
 	run := func(probe, question string) Response {
-		resp := Run(interopManifest(t, probe), Request{Terms: SplitQuestion(question), Now: now, Limit: new(0)})
+		resp := Run(interopManifest(t, probe), Request{Terms: split(t, question), Now: now, Limit: new(0)})
 		if resp.Error != nil {
 			t.Fatal(resp.Error)
 		}
@@ -257,64 +256,37 @@ func TestNotForProbesAgainstReference(t *testing.T) {
 	}
 }
 
-// rankGuarded ranks the units of an index for the terms as Run does with no
-// filter but the defaults, with one change to the scorer: a term of fewer
-// than three code points matches a field only as a whole word. It exists to
-// measure that change; the engine does not use it.
-func rankGuarded(t testing.TB, ix *Index, terms []string, now time.Time) []string {
+// questionIndex returns the Index of the manifest a question is asked of,
+// built once per manifest.
+func questionIndex(t testing.TB, indexes map[string]*Index, path string) *Index {
 	t.Helper()
-	req := Request{Terms: terms, Now: now}
-	s, err := req.check()
+	if ix := indexes[path]; ix != nil {
+		return ix
+	}
+	data, err := os.ReadFile("../" + path)
 	if err != nil {
 		t.Fatal(err)
 	}
-	match := func(field, term string) bool {
-		if utf8.RuneCountInString(term) < 3 {
-			return containsWord(field, term)
-		}
-		return contains(field, term)
+	m, _ := manifest.Parse(data, document.Limits{})
+	if m == nil {
+		t.Fatalf("%s does not parse", path)
 	}
-	anyMatch := func(fields []string, term string) bool {
-		for _, field := range fields {
-			if match(field, term) {
-				return true
-			}
-		}
-		return false
+	indexes[path] = NewIndex(m)
+	return indexes[path]
+}
+
+// rank returns the ids of every unit a question returns under a scorer, in
+// order, with no limit.
+func rank(t testing.TB, ix *Index, terms []string, scorer string, now time.Time) []string {
+	t.Helper()
+	resp := ix.Run(Request{Terms: terms, Scorer: scorer, Now: now, Limit: new(0)})
+	if resp.Error != nil {
+		t.Fatal(resp.Error)
 	}
-	type scored struct {
-		id    string
-		score int
+	if resp.Scoring != scorer {
+		t.Fatalf("scoring %q, want %q", resp.Scoring, scorer)
 	}
-	var ranked []scored
-	today := temporal.Day(now)
-	for i := range ix.units {
-		u := &ix.units[i]
-		if u.failsPredicate(s, today, today) != "" {
-			continue
-		}
-		score := 0
-		for _, term := range s.terms {
-			if anyMatch(u.triggers, term) {
-				score += 5
-			}
-			if match(u.intentNormal, term) {
-				score += 3
-			}
-			if match(u.idNormal, term) || match(u.pathNormal, term) || anyMatch(u.aliasesNormal, term) {
-				score++
-			}
-		}
-		if score > 0 {
-			ranked = append(ranked, scored{u.id, score})
-		}
-	}
-	sort.SliceStable(ranked, func(a, b int) bool { return ranked[a].score > ranked[b].score })
-	out := make([]string, len(ranked))
-	for i, r := range ranked {
-		out[i] = r.id
-	}
-	return out
+	return ids(resp)
 }
 
 // TestQuestionsAgainstReference runs the 30 questions through SplitQuestion
@@ -323,19 +295,21 @@ func rankGuarded(t testing.TB, ix *Index, terms []string, now time.Time) []strin
 //  1. How many units a question matches at all. With substring matching, a
 //     one-letter or two-letter word of the question is contained in almost
 //     every text, so almost every unit scores above 0 and "no match" removes
-//     almost nothing.
+//     almost nothing: 926 of the 1001 pairs of a question and a unit.
 //  2. How the first result and the first five change when the short terms
 //     stop matching inside words: once by leaving out the terms shorter than
-//     three characters, which is what the reference CLI does, and once by
-//     matching those terms as whole words only.
-//  3. How often the first result and the first five are those of the
-//     reference CLI and of the reference bridge. The bridge answers only 14
-//     of the 30: it refuses the 16 questions over upstream's own manifest,
-//     whose signature does not verify at the tag (finding SG1).
+//     three characters, which is what the reference CLI does, and once with
+//     the guarded scorer, which matches those terms as whole words only.
+//  3. How often the first result and the first five of the baseline scorer
+//     are those of the reference CLI and of the reference bridge. The bridge
+//     answers only 14 of the 30: it refuses the 16 questions over upstream's
+//     own manifest, whose signature does not verify at the tag (finding
+//     SG1).
 //
 // For five questions the expected unit is beyond doubt, because one unit of
 // the manifest is about exactly what is asked. The test pins where that unit
-// ranks under each of the three ways.
+// ranks under each of the three ways: first for 2 of the 5 under the
+// baseline scorer, and for 5 of the 5 under the guarded scorer.
 func TestQuestionsAgainstReference(t *testing.T) {
 	qs := readQuestions(t)
 	cli, bridge := readRecords(t, "kcp-cli"), readRecords(t, "kcp-mcp")
@@ -356,17 +330,9 @@ func TestQuestionsAgainstReference(t *testing.T) {
 		sort.Strings(b)
 		return equal(a, b)
 	}
-	rankOf := func(list []string, id string) int {
-		for i, got := range list {
-			if got == id {
-				return i + 1
-			}
-		}
-		return 0
-	}
 	// The unit each of these questions is about, and its rank (0: not
-	// returned) with all terms, without the short terms, and with the short
-	// terms matched as whole words.
+	// returned) under the baseline scorer, under the baseline scorer
+	// without the short terms, and under the guarded scorer.
 	obvious := map[string]struct {
 		unit string
 		want [3]int
@@ -379,36 +345,22 @@ func TestQuestionsAgainstReference(t *testing.T) {
 	}
 
 	var pairs, matched, matchedLong, matchedGuarded int
-	var longFirst, longFive, guardedFirst, guardedFive int // unchanged from all terms
+	var longFirst, longFive, guardedFirst, guardedFive int // unchanged from the baseline
 	var cliFirst, cliFive int                              // equal to the CLI
 	var bridgeAnswered, bridgeFirst, bridgeFive int        // equal to the bridge
+	var obviousFirst [3]int                                // the obvious unit is the first result
 	for _, q := range qs.Questions {
-		ix := indexes[q.Manifest]
-		if ix == nil {
-			data, err := os.ReadFile("../" + q.Manifest)
-			if err != nil {
-				t.Fatal(err)
-			}
-			m, _ := manifest.Parse(data, document.Limits{})
-			if m == nil {
-				t.Fatalf("%s does not parse", q.Manifest)
-			}
-			ix = NewIndex(m)
-			indexes[q.Manifest] = ix
-		}
-		terms := SplitQuestion(q.Question)
+		ix := questionIndex(t, indexes, q.Manifest)
+		terms := split(t, q.Question)
 		var long []string
 		for _, term := range terms {
-			if utf8.RuneCountInString(term) >= 3 {
+			if utf8.RuneCountInString(term) >= GuardedTermLength {
 				long = append(long, term)
 			}
 		}
-		allResp := ix.Run(Request{Terms: terms, Now: now, Limit: new(0)})
-		longResp := ix.Run(Request{Terms: long, Now: now, Limit: new(0)})
-		if allResp.Error != nil || longResp.Error != nil {
-			t.Fatal(allResp.Error, longResp.Error)
-		}
-		all, withoutShort, guarded := ids(allResp), ids(longResp), rankGuarded(t, ix, terms, now)
+		all := rank(t, ix, terms, ScorerBaseline, now)
+		withoutShort := rank(t, ix, long, ScorerBaseline, now)
+		guarded := rank(t, ix, terms, ScorerGuarded, now)
 
 		pairs += ix.Len()
 		matched += len(all)
@@ -444,30 +396,202 @@ func TestQuestionsAgainstReference(t *testing.T) {
 		}
 		if o, ok := obvious[q.Name]; ok {
 			got := [3]int{rankOf(all, o.unit), rankOf(withoutShort, o.unit), rankOf(guarded, o.unit)}
-			t.Logf("%s %q: %s ranks %d with all terms, %d without the short terms, %d with short terms as whole words",
+			t.Logf("%s %q: %s ranks %d under baseline, %d without the short terms, %d under guarded",
 				q.Name, q.Question, o.unit, got[0], got[1], got[2])
 			if got != o.want {
 				t.Errorf("%s: %s ranks %v, want %v", q.Name, o.unit, got, o.want)
 			}
+			for i, r := range got {
+				if r == 1 {
+					obviousFirst[i]++
+				}
+			}
 		}
 	}
-	t.Logf("units matched, of %d: %d with all terms, %d without the terms shorter than 3, %d with those terms as whole words",
-		pairs, matched, matchedLong, matchedGuarded)
+	t.Logf("units returned, of %d: %d under baseline, %d without the terms shorter than %d, %d under guarded",
+		pairs, matched, matchedLong, GuardedTermLength, matchedGuarded)
 	t.Logf("without the short terms: the first result is unchanged for %d of 30 questions, the first five for %d", longFirst, longFive)
-	t.Logf("short terms as whole words: the first result is unchanged for %d of 30 questions, the first five for %d", guardedFirst, guardedFive)
+	t.Logf("guarded: the first result is that of baseline for %d of 30 questions, the first five for %d", guardedFirst, guardedFive)
 	t.Logf("reference CLI: same first result for %d of 30, same first five for %d", cliFirst, cliFive)
 	t.Logf("reference bridge: answered %d of 30; same first result for %d, same first five for %d", bridgeAnswered, bridgeFirst, bridgeFive)
+	t.Logf("the obvious unit is first for %d of 5 under baseline, %d without the short terms, %d under guarded",
+		obviousFirst[0], obviousFirst[1], obviousFirst[2])
 
 	got := []int{pairs, matched, matchedLong, matchedGuarded, longFirst, longFive, guardedFirst, guardedFive,
-		cliFirst, cliFive, bridgeAnswered, bridgeFirst, bridgeFive}
-	want := []int{1001, 926, 718, 769, 23, 9, 23, 10, 15, 8, 14, 10, 10}
-	names := []string{"unit-question pairs", "matched", "matched without short terms", "matched with short terms as words",
+		cliFirst, cliFive, bridgeAnswered, bridgeFirst, bridgeFive, obviousFirst[0], obviousFirst[1], obviousFirst[2]}
+	want := []int{1001, 926, 718, 769, 23, 9, 23, 10, 15, 8, 14, 10, 10, 2, 5, 5}
+	names := []string{"unit-question pairs", "returned under baseline", "returned without short terms", "returned under guarded",
 		"first unchanged without short terms", "five unchanged without short terms",
-		"first unchanged with short terms as words", "five unchanged with short terms as words",
-		"CLI first", "CLI five", "bridge answered", "bridge first", "bridge five"}
+		"first of guarded is first of baseline", "five of guarded are five of baseline",
+		"CLI first", "CLI five", "bridge answered", "bridge first", "bridge five",
+		"obvious unit first under baseline", "obvious unit first without short terms", "obvious unit first under guarded"}
 	for i := range got {
 		if got[i] != want[i] {
 			t.Errorf("%s: %d, want %d", names[i], got[i], want[i])
+		}
+	}
+}
+
+// rankOf returns the place of a unit in a list, counted from 1, and 0 when
+// the unit is not in it.
+func rankOf(list []string, id string) int {
+	for i, got := range list {
+		if got == id {
+			return i + 1
+		}
+	}
+	return 0
+}
+
+// expectedUnits reads the labels of the 30 questions: the units that answer
+// each. The interoperability question set names none; see the _note of the
+// file for how they were written.
+func expectedUnits(t testing.TB) map[string][]string {
+	t.Helper()
+	data, err := os.ReadFile("testdata/question-expected.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var file struct {
+		Questions []struct {
+			Name     string   `json:"name"`
+			Expected []string `json:"expected"`
+			Note     string   `json:"note"`
+		} `json:"questions"`
+	}
+	if err := json.Unmarshal(data, &file); err != nil {
+		t.Fatal(err)
+	}
+	out := map[string][]string{}
+	for _, q := range file.Questions {
+		if len(q.Expected) == 0 || q.Note == "" || out[q.Name] != nil {
+			t.Fatalf("label %s: no expected unit, no note, or named twice", q.Name)
+		}
+		out[q.Name] = q.Expected
+	}
+	if len(out) != 30 {
+		t.Fatalf("%d labels, want 30", len(out))
+	}
+	return out
+}
+
+// TestScorersAgainstExpectedUnits is the measurement behind the choice of
+// scorer for a question in free text (finding Q1): over the 30 questions,
+// how often each scorer puts a unit that answers the question first, how
+// often in the first five, and the mean reciprocal rank. The expected units
+// are the labels of testdata/question-expected.json.
+//
+// The request is the one a caller of SplitQuestion makes: the terms of the
+// question and nothing else, on the evaluation date of the question set.
+// The test pins the rank of the expected unit for every question under each
+// scorer (0: not returned), and the three figures that follow from the
+// ranks. It does so twice: with every listed unit accepted, and with only
+// the first listed unit accepted, to show that the result does not rest on
+// the questions that have two labels.
+func TestScorersAgainstExpectedUnits(t *testing.T) {
+	qs := readQuestions(t)
+	labels := expectedUnits(t)
+	now, err := time.Parse(time.RFC3339, qs.AsOf+"T12:00:00Z")
+	if err != nil {
+		t.Fatal(err)
+	}
+	type figures struct {
+		first, five, returned int
+		mrr, ranks            string
+	}
+	type comparison struct {
+		baseline, guarded figures
+		better, worse     int // questions where guarded ranks the expected unit higher, lower
+	}
+	measure := func(accept func(expected []string) []string) comparison {
+		var ranks [2][]int
+		indexes := map[string]*Index{}
+		for _, q := range qs.Questions {
+			ix := questionIndex(t, indexes, q.Manifest)
+			for _, id := range labels[q.Name] {
+				if _, ok := ix.byID[id]; !ok {
+					t.Fatalf("%s: the label %s is not a unit of %s", q.Name, id, q.Manifest)
+				}
+			}
+			terms := split(t, q.Question)
+			for n, scorer := range []string{ScorerBaseline, ScorerGuarded} {
+				list := rank(t, ix, terms, scorer, now)
+				best := 0
+				for _, id := range accept(labels[q.Name]) {
+					if r := rankOf(list, id); r > 0 && (best == 0 || r < best) {
+						best = r
+					}
+				}
+				ranks[n] = append(ranks[n], best)
+			}
+		}
+		summarise := func(list []int) figures {
+			var f figures
+			sum := 0.0
+			text := make([]string, len(list))
+			for i, r := range list {
+				text[i] = strconv.Itoa(r)
+				if r == 0 {
+					continue
+				}
+				f.returned++
+				sum += 1 / float64(r)
+				if r == 1 {
+					f.first++
+				}
+				if r <= 5 {
+					f.five++
+				}
+			}
+			f.mrr = strconv.FormatFloat(sum/float64(len(list)), 'f', 4, 64)
+			f.ranks = strings.Join(text, " ")
+			return f
+		}
+		c := comparison{baseline: summarise(ranks[0]), guarded: summarise(ranks[1])}
+		// Rank 0 is "not returned", which is worse than any rank.
+		order := func(r int) int {
+			if r == 0 {
+				return 1 << 30
+			}
+			return r
+		}
+		for i := range ranks[0] {
+			switch b, g := order(ranks[0][i]), order(ranks[1][i]); {
+			case g < b:
+				c.better++
+			case g > b:
+				c.worse++
+			}
+		}
+		return c
+	}
+
+	cases := []struct {
+		name   string
+		accept func([]string) []string
+		want   comparison
+	}{
+		{"every listed unit", func(e []string) []string { return e }, comparison{
+			baseline: figures{23, 28, 30, "0.8563", "2 2 1 1 1 44 1 1 1 1 1 6 1 1 1 1 2 1 2 1 1 1 1 1 1 1 1 2 1 1"},
+			guarded:  figures{28, 29, 30, "0.9518", "1 1 1 1 1 19 1 1 1 1 1 1 1 1 1 1 1 1 2 1 1 1 1 1 1 1 1 1 1 1"},
+			better:   6, worse: 0,
+		}},
+		{"the first listed unit only", func(e []string) []string { return e[:1] }, comparison{
+			baseline: figures{21, 28, 30, "0.8145", "2 2 1 1 1 51 2 1 4 1 1 6 1 1 1 1 2 1 2 1 1 1 1 1 1 1 1 2 1 1"},
+			guarded:  figures{27, 29, 30, "0.9343", "1 1 1 1 1 35 1 1 2 1 1 1 1 1 1 1 1 1 2 1 1 1 1 1 1 1 1 1 1 1"},
+			better:   8, worse: 0,
+		}},
+	}
+	for _, tc := range cases {
+		got := measure(tc.accept)
+		t.Logf("%s:", tc.name)
+		t.Logf("  baseline: first for %d of 30, in the first five for %d, returned for %d; mean reciprocal rank %s; ranks %s",
+			got.baseline.first, got.baseline.five, got.baseline.returned, got.baseline.mrr, got.baseline.ranks)
+		t.Logf("  guarded:  first for %d of 30, in the first five for %d, returned for %d; mean reciprocal rank %s; ranks %s",
+			got.guarded.first, got.guarded.five, got.guarded.returned, got.guarded.mrr, got.guarded.ranks)
+		t.Logf("  guarded ranks the expected unit higher for %d questions and lower for %d", got.better, got.worse)
+		if got != tc.want {
+			t.Errorf("%s:\n got %+v\nwant %+v", tc.name, got, tc.want)
 		}
 	}
 }
@@ -594,7 +718,7 @@ func TestProbesAgainstReference(t *testing.T) {
 				}
 			}
 			resp := Run(m, Request{
-				Terms: SplitQuestion(in.Question), Audience: in.Audience, Scope: in.Scope,
+				Terms: split(t, in.Question), Audience: in.Audience, Scope: in.Scope,
 				SensitivityMax: in.SensitivityMax, MaxTokenBudget: in.MaxTokenBudget,
 				IncludeSummaries: in.IncludeSummaries, ExcludeDeprecated: in.ExcludeDeprecated,
 				ExcludeStale: in.ExcludeStale, HasCapabilities: in.HasCapabilities,

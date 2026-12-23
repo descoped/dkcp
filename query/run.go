@@ -98,7 +98,7 @@ func (ix *Index) run(req Request, rule notForRule) Response {
 			if c.excluded != "" {
 				continue
 			}
-			c.score, c.reasons, c.alias = ix.units[i].score(s.terms)
+			c.score, c.reasons, c.alias = ix.units[i].score(s.terms, s.wholeWord)
 			if c.score == 0 {
 				c.excluded = ExcludedNoMatch
 			}
@@ -186,7 +186,7 @@ func (ix *Index) run(req Request, rule notForRule) Response {
 		returned[t.unit] = true
 	}
 
-	resp := Response{Scoring: ScoringBaseline}
+	resp := Response{Scoring: s.scorer}
 	if s.budgetSet {
 		// The figures describe the results as returned, after the cap.
 		var used int64
@@ -275,9 +275,16 @@ func (u *unit) failsPredicate(s *settings, today, asOf temporal.Bound) string {
 // the path or an alias does. Each award is given once per term, however many
 // triggers or aliases contain the term, so a term gives at most 9 points.
 // It also returns the index of the first alias that contains a term, or -1.
-func (u *unit) score(terms []string) (score int, reasons uint8, alias int) {
+//
+// wholeWord is nil for the baseline scorer. For the guarded scorer it marks
+// the terms that match a field only as whole words.
+func (u *unit) score(terms []string, wholeWord []bool) (score int, reasons uint8, alias int) {
 	alias = -1
-	for _, term := range terms {
+	for n, term := range terms {
+		contains := contains
+		if wholeWord != nil && wholeWord[n] {
+			contains = containsWord
+		}
 		for _, trigger := range u.triggers {
 			if contains(trigger, term) {
 				score += 5

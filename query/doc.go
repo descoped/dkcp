@@ -46,7 +46,27 @@
 // Normalization Form C and simple case folding, the same in every locale.
 // For not_for the term must also begin and end at word boundaries of the
 // entry, so that the word "I" of a question does not fire every entry with
-// the letter i in it. SplitQuestion turns a question in free text into terms.
+// the letter i in it.
+//
+// SplitQuestion turns a question in free text into terms. Such terms are
+// scored with ScorerGuarded, which matches a term of fewer than three code
+// points as a whole word only. Explicit terms are scored with
+// ScorerBaseline, the table of the specification as it is written, which is
+// the default. The response names the scorer that was used.
+//
+// # What is added to the specification's request
+//
+// A request with none of the fields below, apart from now, is the request
+// of SPEC §15.2 and is answered by the rules above.
+//
+//   - now: the evaluation time. Required, because the engine reads no clock.
+//   - limit: the cap that SPEC §15.4 fixes at five.
+//   - scorer: baseline or guarded.
+//   - on_missing_estimate: exclude leaves a unit of unknown cost out of a
+//     budget, with the code estimate_missing.
+//   - kind and format: filters on the unit's kind and format. They are dkcp
+//     extensions: the specification defines no such request field. Their
+//     exclusion codes are kind and format.
 //
 // # Fields that limit
 //
