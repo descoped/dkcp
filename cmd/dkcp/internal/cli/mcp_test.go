@@ -109,9 +109,19 @@ func TestMCPHelp(t *testing.T) {
 }
 
 func TestMCPIsNotAvailableYet(t *testing.T) {
+	// The code is what a program matches: it is the code of a StartError,
+	// and the first word of the line on standard error.
+	_, err := openCatalog(context.Background(), "knowledge.yaml")
+	var start *mcpserver.StartError
+	if !errors.As(err, &start) || start.Code != mcpserver.CodeCatalogNotAvailable {
+		t.Fatalf("openCatalog: %v, want a StartError with the code %s", err, mcpserver.CodeCatalogNotAvailable)
+	}
+	if mcpserver.CodeCatalogNotAvailable != "catalog_not_available" {
+		t.Errorf("the code changed to %q; codes are stable", mcpserver.CodeCatalogNotAvailable)
+	}
+
 	code, out, errOut := run(t, "mcp")
-	if code != ExitUsage || out != "" || !strings.Contains(errOut, "catalog_not_available") ||
-		!strings.Contains(errOut, "not available yet") {
+	if code != ExitUsage || out != "" || !strings.HasPrefix(errOut, "dkcp mcp: catalog_not_available: ") {
 		t.Errorf("code %d, stdout %q, stderr %q", code, out, errOut)
 	}
 }

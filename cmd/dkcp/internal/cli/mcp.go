@@ -25,9 +25,12 @@ const defaultManifest = "knowledge.yaml"
 const maxTokenFileBytes = 8 << 10
 
 // errCatalogNotAvailable is what openCatalog returns until the manifest
-// parser and the query engine exist.
-var errCatalogNotAvailable = errors.New("catalog_not_available: serving a manifest is not available yet: " +
-	"this build has no manifest parser and no query engine")
+// parser and the query engine exist. A program matches its code,
+// mcpserver.CodeCatalogNotAvailable, not its message.
+var errCatalogNotAvailable = &mcpserver.StartError{
+	Code:    mcpserver.CodeCatalogNotAvailable,
+	Message: "serving a manifest is not available yet: this build has no manifest parser and no query engine",
+}
 
 // openCatalog opens the manifest at path as the catalog the server reads.
 // It is a variable so that the real constructor replaces it in one place,
@@ -168,7 +171,7 @@ func runMCP(app *App, fs *flag.FlagSet, args []string) int {
 
 	catalog, err := openCatalog(ctx, path)
 	if err != nil {
-		return usage("%v", err)
+		return startFailure(app, err)
 	}
 	srv, err := mcpserver.New(ctx, catalog, cfg)
 	if err != nil {

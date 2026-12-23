@@ -53,6 +53,10 @@ const (
 	CodeInternalError = "internal_error"
 )
 
+// CodeCatalogNotAvailable is the code of the StartError a build returns
+// when it has no catalog to serve: no manifest parser and no query engine.
+const CodeCatalogNotAvailable = "catalog_not_available"
+
 // Codes of the HTTP transport. The first six are in a StartError; the last
 // three are in the body of an HTTP response.
 const (
