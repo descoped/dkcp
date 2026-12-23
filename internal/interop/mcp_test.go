@@ -6,9 +6,11 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"reflect"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 )
@@ -265,5 +267,40 @@ func TestRunTimeLimit(t *testing.T) {
 	}
 	if raw.TimedOut != 0 || raw.ExitCode == nil || *raw.ExitCode != 1 || !strings.Contains(string(raw.Stderr), "Invalid manifest") {
 		t.Errorf("raw %+v", raw)
+	}
+}
+
+// brokenPipe is the input of a server that has already exited.
+type brokenPipe struct{}
+
+func (brokenPipe) Write([]byte) (int, error) {
+	return 0, &os.PathError{Op: "write", Path: "|1", Err: syscall.EPIPE}
+}
+func (brokenPipe) Close() error { return nil }
+
+// A server that exits before the request is written is the same as one that exits after: the call ends with
+// io.EOF, which open turns into the record of a refused manifest. Without this the outcome depends on timing.
+func TestCallToAServerThatIsGoneIsAnEndOfOutput(t *testing.T) {
+	t.Parallel()
+	sess := &mcpSession{
+		ctx:    context.Background(),
+		stdin:  brokenPipe{},
+		stdout: bufio.NewScanner(strings.NewReader("")),
+	}
+	if _, err := sess.call("initialize", map[string]any{}); !errors.Is(err, io.EOF) {
+		t.Errorf("got %v, want io.EOF", err)
+	}
+}
+
+// The time limit still wins over a closed pipe: a server stopped by the limit is a timeout, not a refusal.
+func TestCallToAServerStoppedByTheTimeLimitIsATimeout(t *testing.T) {
+	t.Parallel()
+	ctx, cancel := context.WithTimeout(context.Background(), time.Nanosecond)
+	defer cancel()
+	<-ctx.Done()
+	sess := &mcpSession{ctx: ctx, timeout: time.Second, stdin: brokenPipe{}, stdout: bufio.NewScanner(strings.NewReader(""))}
+	var timeout *mcpTimeoutError
+	if _, err := sess.call("initialize", map[string]any{}); !errors.As(err, &timeout) {
+		t.Errorf("got %v, want a time limit error", err)
 	}
 }

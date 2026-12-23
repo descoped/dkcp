@@ -403,11 +403,18 @@ func (s *mcpSession) send(msg map[string]any) error {
 
 // call sends a request and returns the line that answers it. Notifications and other messages from the server
 // in between are skipped. When the time limit stopped the server, the error is a *mcpTimeoutError; when the
-// server closed its output, it is io.EOF.
+// server closed its output or its input, it is io.EOF.
 func (s *mcpSession) call(method string, params map[string]any) ([]byte, error) {
 	s.nextID++
 	id := s.nextID
 	if err := s.send(map[string]any{"jsonrpc": "2.0", "id": id, "method": method, "params": params}); err != nil {
+		// A server that exits at once may be gone before the request is written. The write then fails with a
+		// closed pipe, and whether it does depends on timing alone. It is the same event as an end of output.
+		var encoding *json.MarshalerError
+		var unsupported *json.UnsupportedTypeError
+		if !errors.As(err, &encoding) && !errors.As(err, &unsupported) {
+			err = io.EOF
+		}
 		return nil, s.ended(err)
 	}
 	for {
