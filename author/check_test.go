@@ -499,7 +499,7 @@ func TestKindOnlyDescribes(t *testing.T) {
 // twice, and a bound on the list.
 func TestAudienceAndScopeVocabulary(t *testing.T) {
 	_, err := draftWith(t, set("audience", []any{"developer", "root"}))
-	wantDiagnostic(t, err, diag.UnknownAudience, "audience")
+	wantDiagnostic(t, err, diag.UnknownAudience, "audience[1]")
 	_, err = draftWith(t, set("audience", []any{}))
 	wantDiagnostic(t, err, diag.UnitAudienceEmpty, "audience")
 	_, err = draftWith(t, set("audience", []any{"developer", "devops"}))

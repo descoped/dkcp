@@ -417,7 +417,9 @@ code; a cassette holds no request and no header, so no credential can reach it.
 
 ### C2. The path of `unknown_audience` has no index
 
-- **Where.** `validate/rules_core.go`, `checkUnits`: `unknown_audience` is reported at `units[n].audience`, where
+- **State: done.** The path is `units[n].audience[i]` (`TestUnknownAudienceIsReportedAtItsEntry`). No proposed pair
+  names it: a pair compares no diagnostic path.
+- **Where.** `validate/rules_core.go`, `checkUnits`: `unknown_audience` was reported at `units[n].audience`, where
   `dangling_depends_on` and the trigger diagnostics are reported at the entry (`units[n].depends_on[i]`).
 - **Problem.** A refusal of a draft names the list and not the entry, and two unknown values give two
   diagnostics with one path.

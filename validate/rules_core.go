@@ -139,9 +139,9 @@ func checkUnits(c *checker) {
 				c.warnf(diag.UnitAudienceEmpty, at(u.Audience), path.field("audience"),
 					"the audience list is empty; it names one or more audiences")
 			}
-			for _, a := range audience {
+			for j, a := range audience {
 				if !contains(audiences, a) {
-					c.warnf(diag.UnknownAudience, at(u.Audience), path.field("audience"),
+					c.warnf(diag.UnknownAudience, at(u.Audience), path.field("audience").item(j),
 						"unknown audience value %q; known values are %s", a, list(audiences))
 				}
 			}

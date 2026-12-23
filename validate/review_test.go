@@ -693,6 +693,15 @@ func TestRepeatedNameIsReportedAtItsEntry(t *testing.T) {
 	}
 }
 
+// TestUnknownAudienceIsReportedAtItsEntry: two unknown values give two
+// diagnostics with two paths.
+func TestUnknownAudienceIsReportedAtItsEntry(t *testing.T) {
+	got := pathsOf(run(t, doc("", unitFor("a", "[wizard, agent, researcher]")), validate.Options{}), diag.UnknownAudience)
+	if want := []string{"units[0].audience[0]", "units[0].audience[2]"}; !slices.Equal(got, want) {
+		t.Errorf("got %v, want %v", got, want)
+	}
+}
+
 // unitFor renders a valid unit with the given audience list and extra fields.
 func unitFor(id, audience string, fields ...string) string {
 	return strings.Replace(unit(id, fields...), "audience: [agent]", "audience: "+audience, 1)
