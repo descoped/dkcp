@@ -72,6 +72,11 @@ type where struct {
 	line, column int
 }
 
+// fixed is text of this package, such as a list of field names, that a
+// message repeats in full. Text that an author wrote is passed as a string
+// and is cut to a bounded length.
+type fixed string
+
 func (c *composer) report(sev diag.Severity, code diag.Code, at where, format string, args ...any) {
 	// Nothing is built for a diagnostic that would not be listed: a hostile
 	// manifest can provoke one per entry.
@@ -603,11 +608,19 @@ func (c *composer) applyOverrides(mg *merge, idx int, overrides []manifest.Unit)
 				p.PathBase, p.DeclaredPath = idx, after.Path.Value()
 			}
 		}
-		if wider := widened(&before, &after); len(wider) > 0 {
+		wider, bounds := widened(&before, &after), replacedBounds(&before, fields)
+		if len(wider)+len(bounds) > 0 {
 			at.path = fmt.Sprintf("composition.overrides[%d]", i)
+			var what []string
+			if len(wider) > 0 {
+				what = append(what, "makes it more permissive in: "+strings.Join(wider, ", "))
+			}
+			if len(bounds) > 0 {
+				what = append(what, "replaces a bound that is not compared here: "+strings.Join(bounds, ", "))
+			}
 			c.warnf(diag.CompositionOverrideWidens, at,
-				"the override makes unit %q more permissive than %q declares it, in: %s",
-				id, c.res.Sources[p.Source].ID.Name, strings.Join(wider, ", "))
+				"the override of unit %q changes what %q declares for it: it %s",
+				id, c.res.Sources[p.Source].ID.Name, strings.Join(what, "; and it "))
 		}
 	}
 }
@@ -748,8 +761,9 @@ func (c *composer) checkExcluded(mg *merge, idx int, excludes []manifest.Exclude
 }
 
 // checkRootStatements reports what the root of an included manifest states
-// that binds an agent and that the composed manifest cannot carry, because
-// the field exists at the root only. It looks at the sources that still
+// that binds an agent, or relates its units to other manifests, and that
+// the composed manifest cannot carry, because the field exists at the root
+// only. It looks at the sources that still
 // have a unit in the result.
 func (c *composer) checkRootStatements(r *resolved) {
 	entry := c.res.Sources[0].Manifest
@@ -796,6 +810,12 @@ func (c *composer) checkRootStatements(r *resolved) {
 		if flagOn(audit.Value().RequireTraceContext) && !flagOn(entryAudit.Value().RequireTraceContext) {
 			lost = append(lost, "trust.audit.require_trace_context")
 		}
+		// A unit's authority_level is a place on the scale of its own
+		// manifest; under another scale it is another level.
+		if !m.AuthorityLevelScale.IsAbsent() &&
+			!slices.Equal(m.AuthorityLevelScale.Value(), entry.AuthorityLevelScale.Value()) {
+			lost = append(lost, "authority_level_scale")
+		}
 		if !m.GrantCeiling.IsAbsent() {
 			lost = append(lost, "grant_ceiling")
 		}
@@ -805,10 +825,13 @@ func (c *composer) checkRootStatements(r *resolved) {
 		if !m.Agents.IsAbsent() {
 			lost = append(lost, "agents")
 		}
+		if !m.ExternalRelationships.IsAbsent() {
+			lost = append(lost, "external_relationships")
+		}
 		if len(lost) > 0 {
 			c.warnf(diag.CompositionRootNotCarried, where{source: idx, path: lost[0]},
 				"this manifest declares %s at its root; the composed manifest does not carry it, "+
-					"because the field has no place on a unit", strings.Join(lost, ", "))
+					"because the field has no place on a unit", fixed(strings.Join(lost, ", ")))
 		}
 	}
 }

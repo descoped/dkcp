@@ -100,8 +100,8 @@ func qualify(o manifest.Opt[string], prefix string) manifest.Opt[string] {
 
 // prefixUnit returns the unit with the prefix on its id and on every
 // reference to a unit id it holds: depends_on, supersedes,
-// temporal.superseded_by, the summary and chunk references of hints, and the
-// uses of each step. Every reference gets the prefix, also one that names no
+// temporal.superseded_by, discovery.contradicted_by, the summary and chunk
+// references of hints, and the uses of each step. Every reference gets the prefix, also one that names no
 // unit of the included manifest, so that it can never come to name a unit
 // of another manifest. Aliases are not ids and are not changed.
 func prefixUnit(u manifest.Unit, prefix string) manifest.Unit {
@@ -120,6 +120,10 @@ func prefixUnit(u manifest.Unit, prefix string) manifest.Unit {
 	if t, ok := u.Temporal.Get(); ok && t.SupersededBy.IsSet() {
 		t.SupersededBy = qualify(t.SupersededBy, prefix)
 		u.Temporal = u.Temporal.With(t)
+	}
+	if d, ok := u.Discovery.Get(); ok && d.ContradictedBy.IsSet() {
+		d.ContradictedBy = qualify(d.ContradictedBy, prefix)
+		u.Discovery = u.Discovery.With(d)
 	}
 	if h, ok := u.Hints.Get(); ok && (h.SummaryUnit.IsSet() || h.SummaryOf.IsSet() || h.ChunkOf.IsSet()) {
 		h.SummaryUnit = qualify(h.SummaryUnit, prefix)
@@ -165,6 +169,7 @@ func eachReference(u *manifest.Unit, fn func(id string)) {
 	}
 	call(u.Supersedes.Value())
 	call(u.Temporal.Value().SupersededBy.Value())
+	call(u.Discovery.Value().ContradictedBy.Value())
 	hints := u.Hints.Value()
 	call(hints.SummaryUnit.Value())
 	call(hints.SummaryOf.Value())

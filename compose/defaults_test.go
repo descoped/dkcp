@@ -357,6 +357,15 @@ task_types:
 agents:
   - id: g
     authority_level: observe
+authority_level_scale: [low, high]
+manifests:
+  - id: other
+    url: "https://example.com/knowledge.yaml"
+external_relationships:
+  - from_unit: a
+    to_manifest: other
+    to_unit: x
+    type: context
 `
 	files := map[string]string{
 		"knowledge.yaml": doc(includes("source: bound.yaml", "source: unused.yaml") + "  excludes:\n    - id: u\n"),
@@ -368,7 +377,8 @@ agents:
 	if len(got) != 1 || got[0].Severity != diag.SeverityWarning || got[0].Source != "bound.yaml" {
 		t.Fatalf("diagnostics = %v", res.Diagnostics)
 	}
-	for _, name := range []string{"trust.audit.agent_must_log", "trust.audit.require_trace_context", "grant_ceiling", "task_types", "agents"} {
+	for _, name := range []string{"trust.audit.agent_must_log", "trust.audit.require_trace_context",
+		"authority_level_scale", "grant_ceiling", "task_types", "agents", "external_relationships"} {
 		if !strings.Contains(got[0].Message, name) {
 			t.Errorf("the message does not name %s: %s", name, got[0].Message)
 		}
@@ -376,7 +386,8 @@ agents:
 	// The composing manifest's own blocks stay, and what it states itself
 	// is not lost.
 	files["knowledge.yaml"] = doc("trust:\n  audit:\n    agent_must_log: true\n    require_trace_context: true\n" + includes("source: bound.yaml"))
-	files["bound.yaml"] = doc("trust:\n  audit:\n    agent_must_log: true\n    require_trace_context: true\n", u("a"))
+	files["knowledge.yaml"] = doc("authority_level_scale: [low, high]\n" + files["knowledge.yaml"][len(doc("")):])
+	files["bound.yaml"] = doc("authority_level_scale: [low, high]\ntrust:\n  audit:\n    agent_must_log: true\n    require_trace_context: true\n", u("a"))
 	if res := ok(t, files); diag.Has(res.Diagnostics, diag.CompositionRootNotCarried) || !res.Manifest.Trust.IsSet() {
 		t.Errorf("diagnostics = %v", res.Diagnostics)
 	}

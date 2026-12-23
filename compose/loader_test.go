@@ -114,7 +114,6 @@ func TestRootLoaderRead(t *testing.T) {
 		{"big.yaml", diag.TooLarge},
 		{"missing.yaml", diag.CompositionSourceNotFound},
 		{"missing/k.yaml", diag.CompositionSourceNotFound},
-		{"knowledge.yaml/k.yaml", diag.CompositionSourceNotFound},
 		{"base", diag.CompositionSourceUnreadable},
 		{"../" + filepath.Base(dir) + "/knowledge.yaml", diag.PathEscapesRoot},
 	}
@@ -126,6 +125,12 @@ func TestRootLoaderRead(t *testing.T) {
 		if tt.code == "" && len(data) == 0 {
 			t.Errorf("Read(%q) returned no bytes", tt.name)
 		}
+	}
+	// A file where a directory is expected: nothing is there. Systems
+	// differ in the error they give, so both refusals are accepted.
+	if _, err := loader.Read(bg, Identity{Name: "knowledge.yaml/k.yaml"}); loadCode(err) != diag.CompositionSourceNotFound &&
+		loadCode(err) != diag.CompositionSourceUnreadable {
+		t.Errorf("a file used as a directory: %v", err)
 	}
 	if _, err := loader.Read(bg, Identity{Name: "https://example.com/k.yaml", Remote: true}); loadCode(err) != diag.CompositionRemoteUnsupported {
 		t.Errorf("a remote identity: %v", err)

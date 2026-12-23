@@ -17,13 +17,16 @@ import (
 // ones the manifest package treats as limiting, each by its own order:
 //
 //   - access: public, authenticated, restricted;
-//   - sensitivity: public, internal, confidential, restricted, compared
-//     only when both sides declare one;
+//   - sensitivity: public, internal, confidential, restricted. A unit
+//     that declares none is of unknown sensitivity (SPEC §4.12), which no
+//     ceiling admits, so declaring one where there was none is wider too;
 //   - each action of authority: initiative, requires_approval, denied;
 //   - load_eligible: a grant that was not there;
 //   - indexing: any change away from a declared value, unless the old value
 //     was open or the new one is none, because the keywords and the
-//     structured form have no common order;
+//     structured form have no common order; and a permission declared where
+//     there was none, because a unit without the field declares no
+//     permission (SPEC §4.6c);
 //   - delegation: a higher max_depth or a constraint switched off;
 //   - temporal: a bound of the validity window removed or moved outwards.
 func widened(before, after *manifest.Unit) []string {
@@ -36,7 +39,7 @@ func widened(before, after *manifest.Unit) []string {
 	}
 	was, declared := flat.EffectiveSensitivity(before).Get()
 	now, still := flat.EffectiveSensitivity(after).Get()
-	if declared && still && sensitivityRank(now) < sensitivityRank(was) {
+	if still && (!declared || sensitivityRank(now) < sensitivityRank(was)) {
 		out = append(out, "sensitivity")
 	}
 
@@ -60,13 +63,16 @@ func widened(before, after *manifest.Unit) []string {
 		out = append(out, "load_eligible")
 	}
 
-	if was := flat.EffectiveIndexing(before); !was.IsAbsent() {
-		now := flat.EffectiveIndexing(after)
-		wasOpen := was.Value().Mode.Value() == manifest.IndexingOpen
-		nowNone := now.IsSet() && now.Value().Mode.Value() == manifest.IndexingNone
-		if !wasOpen && !nowNone && !sameIndexing(was.Value(), now.Value()) {
+	wasIndexing, nowIndexing := flat.EffectiveIndexing(before), flat.EffectiveIndexing(after)
+	nowNone := nowIndexing.IsSet() && nowIndexing.Value().Mode.Value() == manifest.IndexingNone
+	switch {
+	case nowNone:
+	case wasIndexing.IsAbsent():
+		if !nowIndexing.IsAbsent() {
 			out = append(out, "indexing")
 		}
+	case wasIndexing.Value().Mode.Value() != manifest.IndexingOpen && !sameIndexing(wasIndexing.Value(), nowIndexing.Value()):
+		out = append(out, "indexing")
 	}
 
 	wasDelegation, nowDelegation := flat.EffectiveDelegation(before), flat.EffectiveDelegation(after)
@@ -158,4 +164,30 @@ func boundWidened(was, now manifest.Opt[string], until bool) bool {
 		return after.Last().After(before.Last())
 	}
 	return after.First().Before(before.First())
+}
+
+// governanceBounds are the unit fields that bound what an agent may do with
+// a skill, a playbook or a charter (SPEC §4.3a, §4.3b, §4.3d, §4.23). Their
+// values have no order this package can compare: a scope is a set of
+// patterns, a level is a place on a scale the manifest may declare.
+var governanceBounds = []string{"action_scope", "authority_level", "charter", "steps"}
+
+// replacedBounds names the governance bounds that the unit declared and
+// that an override replaced. fields are the names applyOverride returned.
+// Whether the new bound is wider is not judged here; the governance package
+// evaluates the composed unit.
+func replacedBounds(before *manifest.Unit, fields []string) []string {
+	declared := map[string]bool{
+		"action_scope":    !before.ActionScope.IsAbsent(),
+		"authority_level": !before.AuthorityLevel.IsAbsent(),
+		"charter":         !before.Charter.IsAbsent(),
+		"steps":           !before.Steps.IsAbsent(),
+	}
+	var out []string
+	for _, name := range governanceBounds {
+		if declared[name] && slices.Contains(fields, name) {
+			out = append(out, name)
+		}
+	}
+	return out
 }

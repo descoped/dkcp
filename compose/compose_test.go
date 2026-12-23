@@ -119,7 +119,7 @@ func TestPrefix(t *testing.T) {
 			u("local", "temporal:\n  superseded_by: base:a")),
 		"base.yaml": doc("relationships:\n  - from: a\n    to: b\n    type: enables\n",
 			u("a", "depends_on: [b, missing]", "supersedes: b", "aliases: [first]",
-				"temporal:\n  superseded_by: b",
+				"temporal:\n  superseded_by: b", "discovery:\n  contradicted_by: b",
 				"hints:\n  summary_unit: b\n  summary_of: b\n  chunk_of: b"),
 			u("b", "kind: playbook", "steps:\n  - id: one\n    uses: a\n    depends_on: [zero]\n  - id: two\n    action: \"Inline\"")),
 	}
@@ -134,6 +134,7 @@ func TestPrefix(t *testing.T) {
 	}
 	hints := a.Hints.Value()
 	if a.Supersedes.Value() != "base:b" || a.Temporal.Value().SupersededBy.Value() != "base:b" ||
+		a.Discovery.Value().ContradictedBy.Value() != "base:b" ||
 		hints.SummaryUnit.Value() != "base:b" || hints.SummaryOf.Value() != "base:b" || hints.ChunkOf.Value() != "base:b" {
 		t.Errorf("references = %+v", a)
 	}
@@ -303,7 +304,8 @@ func TestOverrideWidens(t *testing.T) {
 		{"access unknown to authenticated", []string{"access: secret"}, "access: authenticated", []string{"access"}},
 		{"sensitivity narrowed", []string{"sensitivity: internal"}, "sensitivity: confidential", nil},
 		{"sensitivity widened", []string{"sensitivity: confidential"}, "sensitivity: internal", []string{"sensitivity"}},
-		{"sensitivity declared where there was none", nil, "sensitivity: public", nil},
+		{"sensitivity declared where there was none", nil, "sensitivity: restricted", []string{"sensitivity"}},
+		{"sensitivity removed", []string{"compliance:\n  sensitivity: internal\n  regulations: [GDPR]"}, "compliance:\n  regulations: [GDPR]", nil},
 		{"sensitivity through compliance", []string{"compliance:\n  sensitivity: restricted"}, "compliance:\n  sensitivity: public", []string{"sensitivity"}},
 		{"authority narrowed", []string{"authority:\n  modify: initiative"}, "authority:\n  modify: denied", nil},
 		{"authority widened", []string{"authority:\n  read: denied"}, "authority:\n  modify: initiative\n  deploy: initiative",
@@ -316,6 +318,8 @@ func TestOverrideWidens(t *testing.T) {
 		{"indexing from open", []string{"indexing: open"}, "indexing: no-train", nil},
 		{"indexing changed", []string{"indexing: none"}, "indexing: open", []string{"indexing"}},
 		{"indexing unchanged", []string{"indexing: no-train"}, "indexing: no-train", nil},
+		{"indexing declared where there was none", nil, "indexing: read-only", []string{"indexing"}},
+		{"indexing none where there was none", nil, "indexing: none", nil},
 		{"delegation tightened", []string{"delegation:\n  max_depth: 3"}, "delegation:\n  max_depth: 1\n  audit_chain: true", nil},
 		{"delegation loosened", []string{"delegation:\n  max_depth: 1\n  audit_chain: true\n  human_in_the_loop:\n    required: true"},
 			"delegation:\n  max_depth: 2", []string{"delegation.max_depth", "delegation.audit_chain", "delegation.human_in_the_loop.required"}},
@@ -355,6 +359,55 @@ func TestOverrideWidens(t *testing.T) {
 				t.Errorf("widened = %v, want %v", names, tt.want)
 			}
 		})
+	}
+}
+
+// Rule: an override that replaces a governance bound the unit declared is
+// reported, whichever way the bound moved: a scope and a level have no order
+// that composition can compare.
+func TestOverrideReplacesGovernanceBound(t *testing.T) {
+	scope := "action_scope:\n  tools: [read]\n  deny:\n    tools: [shell]"
+	tests := []struct {
+		name     string
+		unit     []string
+		override string
+		want     []string
+	}{
+		{"scope replaced", []string{"kind: skill", scope}, "action_scope:\n  tools: [read, shell]", []string{"action_scope"}},
+		{"scope added where there was none", []string{"kind: skill"}, "action_scope:\n  tools: [read]", nil},
+		{"level replaced", []string{"kind: skill", "authority_level: observe"}, "authority_level: commit", []string{"authority_level"}},
+		{"steps replaced", []string{"kind: playbook", "steps:\n  - id: one\n    action: \"Look\""},
+			"steps:\n  - id: one\n    action: \"Act\"", []string{"steps"}},
+		{"scope kept, triggers replaced", []string{"kind: skill", scope}, "triggers: [x]", nil},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			files := map[string]string{
+				"knowledge.yaml": doc(includes("source: base.yaml") + "  overrides:\n    - id: a\n      " +
+					strings.ReplaceAll(tt.override, "\n", "\n      ") + "\n"),
+				"base.yaml": doc("", u("a", tt.unit...)),
+			}
+			res := ok(t, files)
+			got := find(res.Diagnostics, diag.CompositionOverrideWidens)
+			if len(tt.want) == 0 {
+				if len(got) != 0 {
+					t.Errorf("reported: %v", got)
+				}
+				return
+			}
+			if len(got) != 1 || !strings.Contains(got[0].Message, "not compared here: "+strings.Join(tt.want, ", ")) {
+				t.Errorf("diagnostics = %v", res.Diagnostics)
+			}
+		})
+	}
+	// Both kinds in one override give one warning.
+	res := ok(t, map[string]string{
+		"knowledge.yaml": doc(includes("source: base.yaml") + "  overrides:\n    - id: a\n      access: public\n      authority_level: commit\n"),
+		"base.yaml":      doc("", u("a", "access: restricted", "authority_level: observe")),
+	})
+	got := find(res.Diagnostics, diag.CompositionOverrideWidens)
+	if len(got) != 1 || !strings.Contains(got[0].Message, "more permissive in: access; and it replaces a bound that is not compared here: authority_level") {
+		t.Errorf("diagnostics = %v", res.Diagnostics)
 	}
 }
 

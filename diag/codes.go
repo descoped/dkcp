@@ -652,7 +652,9 @@ const (
 	// the id of an included unit and replaces it (SPEC §3.11).
 	CompositionLocalReplaces Code = "composition_local_replaces"
 	// CompositionOverrideWidens (warning): an override makes a field that
-	// limits more permissive than the included unit declared it.
+	// limits more permissive than the included unit declared it, or
+	// replaces a governance bound of the unit (action_scope,
+	// authority_level, charter, steps), which is not compared.
 	CompositionOverrideWidens Code = "composition_override_widens"
 	// CompositionExcludeReferenced (warning): an excluded unit is still
 	// named by a unit or a relationship of the composed manifest.
@@ -662,8 +664,9 @@ const (
 	// not; the requirement has no place on a unit.
 	CompositionAttestationLost Code = "composition_attestation_lost"
 	// CompositionRootNotCarried (warning): an included manifest declares a
-	// root block that binds an agent and has no place on a unit; the
-	// composed manifest does not carry it.
+	// root block that binds an agent, or relates its units to other
+	// manifests, and has no place on a unit; the composed manifest does not
+	// carry it.
 	CompositionRootNotCarried Code = "composition_root_not_carried"
 	// CompositionExternalDropped (warning): units of an included manifest
 	// declare external_depends_on; the manifests block it refers to is not
