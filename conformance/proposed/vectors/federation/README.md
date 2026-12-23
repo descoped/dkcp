@@ -15,10 +15,10 @@ as their tables and assert the number of cases and the number of open ones.
 
 | File | Cases | Open | Function |
 |---|---|---|---|
-| `version-pin.json` | 57 | 9 | Whether a version satisfies a pin under a policy |
-| `url-identity.json` | 30 | 18 | The identity of a manifest URL, and the URL of its signature envelope |
+| `version-pin.json` | 62 | 14 | Whether a version satisfies a pin under a policy |
+| `url-identity.json` | 42 | 30 | The identity of a manifest URL, and the URL of its signature envelope |
 | `declared-entries.json` | 45 | 14 | The state of each entry of a `manifests` block at an instant |
-| `resolution.json` | 32 | 13 | The state of every source of a session, and the requests it made |
+| `resolution.json` | 36 | 16 | The state of every source of a session, and the requests it made |
 
 ## `version-pin.json`
 

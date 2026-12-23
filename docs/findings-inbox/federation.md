@@ -74,7 +74,9 @@ bytes: what is hashed and signed is what was received).
   is decided for the whole level first, so that the result does not depend on timing. The primary manifest enters
   the set through `Primary.URL`; when that is not known, a source whose bytes have the primary's SHA-256 digest is
   a `cycle`. A URL on the entry's own fetch chain is a `cycle`; a URL read elsewhere in the session is
-  `already_resolved` and points at the source that holds the manifest.
+  `already_resolved` and points at the entry that was given the one read of it. That read may have failed, so the
+  state means "not read here" and nothing more; `Result.Holder` follows the pointer and says whether a manifest is
+  there.
 - **Rule.** R6 for the digest; RFC 3986 §6.2.2 and §6.2.3 for the normal form; `:1324-1327` for the path.
 - **Proposed spec change.** Define "resolved manifest URL" in §3.6 with the rule above, and say whether the
   equivalences of RFC 3986 §6.2.2 (the case of an escape, an escaped unreserved character) and of IDNA apply; say
@@ -190,8 +192,10 @@ bytes: what is hashed and signed is what was received).
   4. *No root directory is given.* No file is opened; the `url` is fetched.
 
   A mirror path is checked with the unit path rule and opened through `os.Root`, so a symbolic link that leaves
-  the directory is refused by the operating system. A mirror that holds the primary manifest's own bytes is a
-  `cycle`.
+  the directory is refused by the operating system. The rule is on the text: a backslash, a drive letter and a
+  leading `/` are refused on every system, with the same code. A `local_mirror` that breaks the rule, or that is
+  not text, ends its entry in `mirror_refused`; it is never read as "no mirror", which would fetch the `url` where
+  the author asked for a local file. A mirror that holds the primary manifest's own bytes is a `cycle`.
 - **Proposed spec change.** Add to the resolution order: "A `local_mirror` that exists and cannot be loaded is an
   error for that entry; `url` is not fetched." "`local_mirror` in a manifest that was itself fetched over the
   network MUST be ignored." "The path MUST stay inside the directory of the primary manifest."
@@ -363,4 +367,4 @@ bytes: what is hashed and signed is what was received).
   resolves the corpus example `scenario6-federation-resolution` against the mirror files it ships.
 - **Proposed spec change.** A resolution family in the suite: a directory per case with the primary manifest, the
   remote manifests by URL and the expected state of each entry. The format of `resolution.json` is offered for it.
-- **Vectors.** `resolution.json` (32 sessions).
+- **Vectors.** `resolution.json` (36 sessions).

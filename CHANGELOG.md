@@ -209,6 +209,10 @@ All notable changes to this project are recorded here. The format follows
   a stable code, in declaration order. Limits: depth 5, 50 manifests, 1 MiB, 10,000 units and 10 seconds per fetch.
 - `federation` follows one hop by default. The entries of a fetched manifest are listed and not requested until
   the caller decides per source (`Options.Follow`). Units are returned per source and never merged.
+- A `local_mirror` that cannot be used (a backslash, a drive letter, a path that leaves the directory, a value that
+  is not text) ends its entry in `mirror_refused` on every system; the `url` is not fetched in its place.
+- `Result.Holder` follows an `already_resolved` or `cycle` entry to the source that was read and says whether it
+  resolved.
 - `federation` returns what a trust decision needs and decides none: the SHA-256 digest of the bytes, the URL they
   came from and the signature envelope found beside them.
 - `federation` keeps no cache and sends `User-Agent: kcp-client` and no other header, cookie or credential.
@@ -217,5 +221,5 @@ All notable changes to this project are recorded here. The format follows
 - A version pin is compared by Semantic Versioning 2.0.0 (`CheckPin`). A pin that is not satisfied is a warning
   on the source; `Options.EnforcePins` withholds the manifest, and then reads a `version_policy` outside the
   vocabulary as `exact`.
-- Proposed vectors for federation (164 cases in four files), and a conformance test over the 15 upstream fixtures
+- Proposed vectors for federation (185 cases in four files), and a conformance test over the 15 upstream fixtures
   with a `manifests` block (19 entries).
