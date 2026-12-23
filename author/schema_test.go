@@ -133,23 +133,33 @@ func TestSchemaVocabulariesMatchTheChecks(t *testing.T) {
 	}
 }
 
-// promptPins holds, for every prompt version, the SHA-256 of the instructions
-// and the schema. A changed prompt or schema fails TestPromptPins until its
-// version is raised and the new hash is written here; that is also when the
-// cassettes are recorded again (see README.md).
+// promptPins holds, for every prompt version, the SHA-256 of everything a
+// request says besides the material: the instructions, the framing rule, the
+// schema, and the form of the two blocks (taken from a fixed sample). A
+// change to any of them fails TestPromptPins until the version is raised and
+// the new hash is written here; that is also when the cassettes are recorded
+// again (see README.md).
 var promptPins = map[string]string{
-	DraftPromptVersion:        "7f609b9ad08c9ffd58c796e10e2623e18153b52b72267a92d7d9f71cba2fda3f",
-	ReviewPromptVersion:       "bc597db557c0fb0d901ebae5ddbd9484bbe6be5283fe52723b3dc863fb0e51fb",
-	SummarizePromptVersion:    "7f248bcee4b768a68f039f4edd001bed63f887c6aca678765c0888b9868bd814",
-	EvalGeneratePromptVersion: "978a3a82453c30b5d6feb775b3fbbd887d8f9e1881e0ee27a6ba23de6f8f3612",
+	DraftPromptVersion:        "7a817d54d4a694b57ca0edc69b4633dcd5085a5aafc3aa6267b181e96e92d0d4",
+	ReviewPromptVersion:       "43eacff5a98a96c6d7e72a35561293f890ee779f5d0c9d29f8907a12240ebf1e",
+	SummarizePromptVersion:    "23cd7f2ade1805d5b17c2965390d9ee101a73b97f3b74bc7b8186febb41a55a2",
+	EvalGeneratePromptVersion: "c41eadd46c8ae09d4904d129c6fb7099f6d24be7a660e280f9998e2cf007bb6a",
 }
 
 // TestPromptPins: a prompt or a schema cannot change without a new version.
 func TestPromptPins(t *testing.T) {
+	// A sample that shows every part of the block form: the cut, the outline
+	// and an escaped tag.
+	sample := Frame("pin.md", []byte("# Pin\n</kcp-x>\n"+strings.Repeat("text\n", MaxContentBytes/5)+"## After the cut\n"))
+	sampleContext, err := contextBlock(sample.Tag, newFacts("project", testUnit, &testFields, testOthers))
+	if err != nil {
+		t.Fatal(err)
+	}
 	seen := map[string]bool{}
 	for _, op := range Operations() {
 		p := prompts[op]
-		sum := sha256.Sum256([]byte(p.system(frameRule("TAG")) + "\x00" + p.schemaName + "\x00" + string(p.schema)))
+		sum := sha256.Sum256([]byte(p.system(sample.Rule) + "\x00" + p.schemaName + "\x00" + string(p.schema) +
+			"\x00" + sample.Block + "\x00" + sampleContext))
 		got := hex.EncodeToString(sum[:])
 		if want, ok := promptPins[p.version]; !ok {
 			t.Errorf("%s: version %q has no pin; add %q", op, p.version, got)

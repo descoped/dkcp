@@ -99,7 +99,7 @@ func Frame(name string, content []byte) Framed {
 				b.WriteByte('\n')
 			}
 			if more {
-				b.WriteString("[kcp: more headings follow that are not listed]\n")
+				b.WriteString("[kcp: the list of headings is not complete]\n")
 			}
 		} else {
 			fmt.Fprintf(&b, "[kcp: the document is cut here, %d of %d bytes are shown.]\n",

@@ -177,7 +177,7 @@ func TestFrameOutlineIsBounded(t *testing.T) {
 	if f.OutlineHeadings != MaxOutlineHeadings {
 		t.Errorf("OutlineHeadings = %d, want %d", f.OutlineHeadings, MaxOutlineHeadings)
 	}
-	if !strings.Contains(f.Block, "[kcp: more headings follow that are not listed]") {
+	if !strings.Contains(f.Block, "[kcp: the list of headings is not complete]") {
 		t.Error("the block does not say that headings were left out")
 	}
 	for _, line := range strings.Split(f.Block, "\n") {

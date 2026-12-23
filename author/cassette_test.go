@@ -140,6 +140,24 @@ func TestCassetteDraft(t *testing.T) {
 	}
 }
 
+// TestCassetteDraftCoerced: with tool coercion switched on, the answer comes
+// through a forced tool call and passes the same checks.
+func TestCassetteDraftCoerced(t *testing.T) {
+	client := cassetteClient(t, "gemini", "draft-retries-coerced")
+	client.CoerceViaToolUse = true
+	draft, err := client.Draft(context.Background(), DraftInput{
+		Project: recordProject, Unit: testDocument(t, "retries", "retries.md"), Others: recordOthers,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Logf("intent: %s", draft.Intent)
+	t.Logf("triggers: %q kind: %s", draft.Triggers, draft.Kind)
+	if draft.Kind != "knowledge" || len(draft.Triggers) < 3 {
+		t.Errorf("draft = %+v", draft.Fields)
+	}
+}
+
 // staleFields describe another document than retries.md.
 var staleFields = Fields{
 	Intent:   "How do I configure the database connection pool?",

@@ -230,10 +230,10 @@ code; a cassette holds no request and no header, so no credential can reach it.
 Tried against the working tree of llm-client at `52fd81e1` (15 commits after `go/v0.3.2`):
 
 - `LlmResponse.Usage` becomes `*TokenUsage` with `*uint64` counts. One function reads it here (`tokensOf` in
-  `author/client.go`) and one test helper builds it.
+  `author/client.go`) and one test helper builds it; with those two changed, every test passes.
 - `FinishReasonMalformedOutput` is new. `DecodeJSON` and `ExtractCoercedResponse` already fail on it, so
   `author` refuses such an answer as `malformed_output` without a change.
-- All 21 cassettes recorded with v0.3.2 replay unchanged: the request digest and the cassette format are stable
+- All 22 cassettes recorded with v0.3.2 replay unchanged: the request digest and the cassette format are stable
   across the two versions.
 - **Ask.** Keep that property in the release notes of 0.4.0: a statement that request digests of 0.3 requests are
   unchanged lets a project upgrade without recording again.

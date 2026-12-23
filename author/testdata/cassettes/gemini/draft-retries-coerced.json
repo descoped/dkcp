@@ -1,0 +1,64 @@
+{
+  "scenario": "gemini/draft-retries-coerced",
+  "capabilities": [
+    "code_execution",
+    "computer_use",
+    "file_search",
+    "mcp",
+    "prompt_caching",
+    "streaming",
+    "structured_outputs",
+    "tool_use",
+    "web_fetch",
+    "web_search"
+  ],
+  "entries": [
+    {
+      "request_digest": "f0bea26ac1e391f3814fd891f668c940dc46d5f8789842aba1cb7c25283508a8",
+      "response": {
+        "content": [
+          {
+            "kind": "tool_use",
+            "id": "call_11713217781693949558",
+            "name": "kcp_draft",
+            "input": {
+              "audience": [
+                "developer",
+                "operator"
+              ],
+              "depends_on": [],
+              "intent": "How does parcel-api handle retries, backoff, and circuit breaking for carrier HTTP calls?",
+              "kind": "knowledge",
+              "not_for": [
+                "Which error codes does parcel-api return?",
+                "How do API clients authenticate against parcel-api?"
+              ],
+              "rationale": "This document describes retry policies, backoff strategies, and circuit breaker mechanics for HTTP calls to carrier services, fitting the knowledge kind for a project service.",
+              "scope": "project",
+              "triggers": [
+                "retries",
+                "backoff",
+                "retry-after header",
+                "exponential backoff",
+                "idempotency-key",
+                "circuit breaker",
+                "carrier_unavailable",
+                "carrier_breaker_open"
+              ]
+            },
+            "signature": "EqQBCqEBAVjVB3tu3O32OCMNx42ygIH4U2opvws9yEp7VJ9Mq/l2cK98cvYMUMThPDxJhWephqLaDCBbApSZZ1Dx2+SOKxXW1P7U+o9/6+JZVDKPXpAr4eplHvF71oXVCsJXG9QvpK7CmiffWDEj+PqKVovzqE4KIQWtMjEhqjWHkB2kuAUWyz7dnNWObbIgiJBzWowiZII74Hvne+CJVps5bf2eQZU="
+          }
+        ],
+        "finish_reason": {
+          "kind": "tool_use"
+        },
+        "usage": {
+          "input_tokens": 1766,
+          "output_tokens": 180,
+          "cached_tokens": 0
+        },
+        "model_id": "gemini-3.5-flash-lite"
+      }
+    }
+  ]
+}

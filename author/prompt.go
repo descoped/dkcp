@@ -23,9 +23,10 @@ func Operations() []Operation {
 }
 
 // The prompt versions. A version is the first line of the system message, so
-// it is part of the request: changing a prompt or its schema without a new
-// version fails TestPromptPins, and a new version misses every cassette and
-// every cache entry of the old one. That makes a prompt change deliberate.
+// it is part of the request: changing a prompt, its schema or the form of the
+// blocks without a new version fails TestPromptPins, and a new version misses
+// every cassette and every cache entry of the old one. That makes a prompt
+// change deliberate.
 const (
 	// DraftPromptVersion is the version of the draft prompt and schema.
 	DraftPromptVersion = "draft/1"
