@@ -158,7 +158,8 @@ const (
 	// CodeRequestedLevelUnknown: the requested level is not on the scale.
 	CodeRequestedLevelUnknown Code = "escalation_requested_level_unknown"
 	// CodeNotGrantable: the effective level is none because of an error; a
-	// grant cannot repair a manifest.
+	// grant cannot repair a manifest. Also a result that is not one
+	// Evaluate returns on the scale: its level and rank do not agree.
 	CodeNotGrantable Code = "escalation_not_grantable"
 	// CodeBindingNotGrantable: a source that holds the minimum is not a
 	// grant_ceiling source, so no grant request can name it.
@@ -172,6 +173,180 @@ const (
 	CodeGrantUnknownSource Code = "grant_unknown_source"
 	// CodeGrantUnknownLevel: a grant names a level that is not on the scale.
 	CodeGrantUnknownLevel Code = "grant_unknown_level"
+)
+
+// Codes for the steps of a playbook and their depends_on graph (SPEC §4.3b).
+// The first group makes the graph unusable.
+const (
+	// CodeStepsEmpty: a playbook declares no steps, or an empty list.
+	CodeStepsEmpty Code = "playbook_steps_empty"
+	// CodeStepsLimit: a playbook has more than MaxSteps steps.
+	CodeStepsLimit Code = "playbook_steps_limit_exceeded"
+	// CodeStepIDEmpty: a step has no id, or an empty one.
+	CodeStepIDEmpty Code = "playbook_step_id_empty"
+	// CodeStepIDTooLong: a step id is over MaxStepIDLength.
+	CodeStepIDTooLong Code = "playbook_step_id_too_long"
+	// CodeStepIDDuplicate: two steps of one playbook have the same id.
+	CodeStepIDDuplicate Code = "playbook_step_id_duplicate"
+	// CodeStepDependsOnLimit: a depends_on has more than
+	// MaxStepDependencies entries.
+	CodeStepDependsOnLimit Code = "playbook_step_depends_on_limit_exceeded"
+	// CodeStepDependsOnUnknown: a depends_on names a step that the playbook
+	// does not have.
+	CodeStepDependsOnUnknown Code = "playbook_step_depends_on_unknown"
+	// CodeStepEscalationLimit: a step has more than MaxStepTriggers
+	// escalation triggers.
+	CodeStepEscalationLimit Code = "playbook_step_escalation_limit_exceeded"
+	// CodeStepsCycle: the depends_on graph has a cycle. A step that names
+	// itself is a cycle of one.
+	CodeStepsCycle Code = "playbook_steps_cycle"
+
+	// CodeStepNoUsesNoAction: a step declares neither uses nor action.
+	CodeStepNoUsesNoAction Code = "playbook_step_neither_uses_nor_action"
+	// CodeStepUsesAndAction: a step declares both uses and action. The unit
+	// governs; the action is read as a description.
+	CodeStepUsesAndAction Code = "playbook_step_uses_and_action"
+	// CodeStepIDNonStandard: a step id is not in the form of a unit id.
+	CodeStepIDNonStandard Code = "playbook_step_id_nonstandard"
+	// CodeStepDependsOnDuplicate: a depends_on names a step twice. The
+	// second entry is dropped.
+	CodeStepDependsOnDuplicate Code = "playbook_step_depends_on_duplicate"
+	// CodeStepDependsOnLater: a step depends on a step declared after it,
+	// so declaration order is not an order of enactment.
+	CodeStepDependsOnLater Code = "playbook_step_depends_on_later_step"
+	// CodeStepDefaultSkipsBranch: a step with no depends_on follows a step
+	// that declares one, and an earlier step that nothing depends on is not
+	// among the steps it waits for. The default joins the step before only.
+	CodeStepDefaultSkipsBranch Code = "playbook_step_default_skips_branch"
+	// CodeStepOnFailureUnknown: on_failure is not abort, continue or
+	// escalate. It is read as abort.
+	CodeStepOnFailureUnknown Code = "playbook_step_on_failure_unknown"
+	// CodeStepEscalationUnknown: an escalation trigger is not in the
+	// vocabulary of §3.14. It is read as a trigger that always fires.
+	CodeStepEscalationUnknown Code = "playbook_step_escalation_unknown"
+	// CodeStepTimeoutInvalid: timeout is not an ISO 8601 duration. The
+	// step cannot be enacted.
+	CodeStepTimeoutInvalid Code = "playbook_step_timeout_invalid"
+	// CodeStepNoSuccessCondition: a step declares no success_condition, so
+	// normal termination alone completes it.
+	CodeStepNoSuccessCondition Code = "playbook_step_success_condition_absent"
+	// CodeStepContinueHasDependents: a step with on_failure: continue has
+	// steps that depend on it, perhaps only by the default depends_on. If
+	// it fails they are never enacted.
+	CodeStepContinueHasDependents Code = "playbook_step_continue_has_dependents"
+)
+
+// Codes for a playbook as a whole and for what its steps use.
+const (
+	// CodeStepsOnOtherKind: steps are declared on a unit that is not a
+	// playbook. They are not enacted.
+	CodeStepsOnOtherKind Code = "playbook_steps_on_other_kind"
+	// CodePlaybookNotEligible: the playbook does not carry the eligibility
+	// grant, so none of its steps may be enacted.
+	CodePlaybookNotEligible Code = "playbook_not_eligible"
+	// CodePlaybookNotEnactable: another step of the playbook can never be
+	// enacted, so the playbook cannot be enacted as written and no step of
+	// it is begun.
+	CodePlaybookNotEnactable Code = "playbook_not_enactable"
+	// CodePlanNotChecked: the plan was not made by CheckPlaybook, so no
+	// static check stands behind it. The zero Plan is such a plan. Nothing
+	// of it is enacted.
+	CodePlanNotChecked Code = "playbook_plan_not_checked"
+	// CodePlaybookScopeUnverified: the playbook declares an action_scope
+	// and the union of its steps' scopes cannot be computed, so the
+	// declaration is not checked.
+	CodePlaybookScopeUnverified Code = "playbook_action_scope_unverified"
+	// CodePlaybookScopeExceedsUnion: an entry of the playbook's declared
+	// action_scope is found in the scope of no unit its steps use.
+	CodePlaybookScopeExceedsUnion Code = "playbook_action_scope_exceeds_union"
+	// CodeStepLevelOmitted: a step declares no authority_level and the unit
+	// it uses declares an action_scope that allows something.
+	CodeStepLevelOmitted Code = "playbook_step_authority_level_omitted"
+	// CodeStepSelfNullified: on one dimension, every entry the used unit
+	// allows is held by the step's effective deny.
+	CodeStepSelfNullified Code = "playbook_step_scope_self_nullified"
+	// CodeNestingCycle: playbooks use each other in a cycle. A playbook
+	// that uses itself is a cycle of one.
+	CodeNestingCycle Code = "playbook_nesting_cycle"
+	// CodeNestingLimit: a nesting check was given more than MaxPlaybooks
+	// playbooks.
+	CodeNestingLimit Code = "playbook_nesting_limit_exceeded"
+)
+
+// Codes for a run of a playbook.
+const (
+	// CodeRunUnknownStep: a record or a question names a step the playbook
+	// does not have.
+	CodeRunUnknownStep Code = "playbook_run_unknown_step"
+	// CodeRunDuplicateRecord: two records name the same step.
+	CodeRunDuplicateRecord Code = "playbook_run_duplicate_record"
+	// CodeRunRecordInvalid: a record holds a value outside the vocabulary,
+	// a grant request that the step's state cannot have, or a cancelled or
+	// superseded step in a run that did not abort.
+	CodeRunRecordInvalid Code = "playbook_run_record_invalid"
+	// CodeRunDependencyViolated: a record shows a step enacted before every
+	// step it depends on completed successfully.
+	CodeRunDependencyViolated Code = "playbook_run_dependency_violated"
+	// CodeRunEnactedWithoutGrant: a record shows a step enacted while its
+	// grant request was pending, denied or expired.
+	CodeRunEnactedWithoutGrant Code = "playbook_run_enacted_without_grant"
+	// CodeRunNotSequential: the caller says the run has no concurrency, and
+	// a record shows a step begun while an earlier step in the order of
+	// enactment was not settled (SPEC.md:2015-2016).
+	CodeRunNotSequential Code = "playbook_run_not_sequential"
+	// CodeRunAborted: the run aborted. No further step may begin.
+	CodeRunAborted Code = "playbook_run_aborted"
+
+	// CodeStepDependencyNotComplete: a step the step depends on has not
+	// completed yet: it has not begun, is running, or is to be enacted
+	// again.
+	CodeStepDependencyNotComplete Code = "playbook_step_dependency_not_complete"
+	// CodeStepDependencyFailed: a step the step depends on failed with
+	// on_failure: continue.
+	CodeStepDependencyFailed Code = "playbook_step_dependency_failed"
+	// CodeStepDependencyBlocked: a step the step depends on can itself no
+	// longer be enacted.
+	CodeStepDependencyBlocked Code = "playbook_step_dependency_blocked"
+	// CodeStepDependencyNotEvaluated: a step the step depends on
+	// terminated normally and its success_condition was not evaluated.
+	CodeStepDependencyNotEvaluated Code = "playbook_step_dependency_not_evaluated"
+	// CodeStepDependencySuspended: a step the step depends on waits for a
+	// grant.
+	CodeStepDependencySuspended Code = "playbook_step_dependency_suspended"
+	// CodeStepNotNext: without concurrency, another step goes first.
+	CodeStepNotNext Code = "playbook_step_not_next"
+
+	// CodeStepNotEvaluated: the step terminated normally and its
+	// success_condition was not evaluated.
+	CodeStepNotEvaluated Code = "playbook_step_success_condition_not_evaluated"
+	// CodeStepGrantRequired: the step failed with on_failure: escalate and
+	// no grant request is recorded yet.
+	CodeStepGrantRequired Code = "playbook_step_grant_required"
+	// CodeStepGrantPending: the step's grant request is pending.
+	CodeStepGrantPending Code = "playbook_step_grant_pending"
+	// CodeStepGrantRefused: the step's grant request was denied or expired,
+	// which aborts the run.
+	CodeStepGrantRefused Code = "playbook_step_grant_refused"
+	// CodeStepReenactGranted: the step failed with on_failure: escalate and
+	// the request was granted, so it may be enacted again.
+	CodeStepReenactGranted Code = "playbook_step_reenactment_granted"
+	// CodeStepInFlightAtAbort: the step was running when the run aborted.
+	// It must be cancelled, or left to finish and recorded as superseded.
+	CodeStepInFlightAtAbort Code = "playbook_step_in_flight_at_abort"
+
+	// CodeStepCompleted, CodeStepRunning, CodeStepFailed: why a step that
+	// already ran is not enactable.
+	CodeStepCompleted Code = "playbook_step_completed"
+	CodeStepRunning   Code = "playbook_step_running"
+	CodeStepFailed    Code = "playbook_step_failed"
+	// CodeStepBlocked: the step can no longer be enacted in this run.
+	CodeStepBlocked Code = "playbook_step_blocked"
+	// CodeStepEscalation: an escalation trigger of the step fires, so a
+	// grant request must be raised before the step is enacted.
+	CodeStepEscalation Code = "playbook_step_escalation_required"
+	// CodeStepAttemptsLimit: a decision was asked for more than MaxAttempts
+	// attempts.
+	CodeStepAttemptsLimit Code = "playbook_step_attempts_limit_exceeded"
 )
 
 // Severity is how the spec classes a diagnostic.

@@ -169,6 +169,37 @@ func TestCheckLevelOnAnUnusableScale(t *testing.T) {
 	}
 }
 
+// TestCheckLevelReadsAResultOfEvaluateOnly: a Result with fields left out,
+// or with a level and a rank that do not agree on the scale, is no
+// authority. Writing Status alone does not make a level or lift a ceiling.
+func TestCheckLevelReadsAResultOfEvaluateOnly(t *testing.T) {
+	for name, r := range map[string]Result{
+		"the zero value":                        {},
+		"a level with nothing else":             {Status: StatusLevel},
+		"a level with a rank and no name":       {Status: StatusLevel, Rank: 4},
+		"a level with a name and no rank":       {Status: StatusLevel, Level: "commit"},
+		"a level with the rank of another":      {Status: StatusLevel, Level: "observe", Rank: 4},
+		"a level that is not on the scale":      {Status: StatusLevel, Level: "root", Rank: 9},
+		"a level with the rank of no authority": {Status: StatusLevel, Level: "commit", Rank: RankNone},
+		"unconstrained with a rank":             {Status: StatusUnconstrained},
+		"unconstrained with a level":            {Status: StatusUnconstrained, Level: "commit", Rank: RankNone},
+		"a status outside the vocabulary":       {Status: "granted", Level: "commit", Rank: 4},
+	} {
+		for _, requested := range []string{"observe", "commit"} {
+			if c := CheckLevel(std, r, requested); c.Outcome != LevelRefused || c.Code != CodeNotGrantable || c.NoCeiling() {
+				t.Errorf("%s, %s requested: %+v", name, requested, c)
+			}
+		}
+	}
+	// The two forms Evaluate returns are read.
+	if c := CheckLevel(std, Result{Status: StatusLevel, Level: "commit", Rank: 4}, "commit"); c.Outcome != LevelWithinCeiling || c.Code != "" {
+		t.Errorf("a level: %+v", c)
+	}
+	if c := CheckLevel(std, Evaluate(Declarations{Scale: std}, Request{}), "commit"); !c.NoCeiling() {
+		t.Errorf("nothing declared: %+v", c)
+	}
+}
+
 // TestCheckLevelMarksNoCeiling: within_ceiling means that the ceiling does
 // not refuse. When there is no ceiling the check says so with a code, and
 // only then; a level that was compared with a ceiling carries none.
@@ -213,11 +244,11 @@ func TestSpendNumbers(t *testing.T) {
 		"inf cap":      AdjudicatePurchase(s(math.Inf(1)), p(1)),
 		"negative cap": AdjudicatePurchase(s(-1), p(0)),
 	} {
-		if !d.Held || !slices.Equal(d.Codes, []Code{CodeSpendAmountInvalid}) {
+		if !d.Held() || !slices.Equal(d.Codes, []Code{CodeSpendAmountInvalid}) {
 			t.Errorf("%s: %+v", name, d)
 		}
 	}
-	if d := AdjudicatePurchase(s(0), p(0)); d.Held {
+	if d := AdjudicatePurchase(s(0), p(0)); d.Held() || !d.Within {
 		t.Errorf("zero within a zero cap: %+v", d)
 	}
 }

@@ -36,7 +36,7 @@ All notable changes to this project are recorded here. The format follows
   matching (deny wins, bounded matcher), eligibility, escalation checks and spend adjudication, as pure functions
   with stable codes. A path has one accepted spelling, and the capping table is read on the fixed scale only. dkcp
   reports these decisions and enacts nothing.
-- Proposed vectors for governance (282 cases in six files).
+- Proposed vectors for governance (487 cases in eight files).
 - Read and validate a `knowledge.yaml`: `document` (bytes to YAML nodes with positions), `manifest` (the typed
   model, with field types taken from KCP and not from YAML) and `validate` (115 rules), with a stable code on
   every diagnostic (`diag`).
@@ -147,3 +147,17 @@ All notable changes to this project are recorded here. The format follows
 - `integrity.Result.Bytes` is the number of bytes read for a verification, and `integrity.Result.Opened` describes
   the file or directory that was hashed.
 - The proposed file system vectors are run by the conformance tests (52 vectors).
+- `governance`: the step graph of a playbook (the default `depends_on`, cycles with their members, the order of
+  enactment), the state of a run from what a runtime recorded (which steps may begin, which are blocked and by
+  what, and whether the run is finished, aborted or waiting), and one decision per step that composes the graph,
+  eligibility, the effective authority level, escalation triggers and `action_scope` with the playbook's deny.
+  A playbook with a step that can never be enacted is refused before its first step.
+- `governance`: a `Plan` is made by `CheckPlaybook` only. Its fields are read through methods (`Graph`,
+  `Diagnostics`, `InlineSteps`, `ScopeVerifiable`, `Checked`). The zero value is not enactable, and `Enactment`
+  refuses every step of it with `playbook_plan_not_checked`.
+- `governance`: without concurrency a run acts on one step or waits on one step. A later step is pending also
+  when its own grant request is pending, and records in which a later step has begun are refused with
+  `playbook_run_not_sequential`. Seven run vectors pin it.
+- `governance`: no zero value means allowed. `SpendDecision.Within` replaces the field `Held`, which is now a
+  method; `GrantNeedsExpiry` answers true for a scope outside the vocabulary; `CheckLevel` refuses a `Result`
+  that is not in a form `Evaluate` returns.

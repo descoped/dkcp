@@ -23,14 +23,21 @@ type Purchase struct {
 	Currency string
 }
 
-// SpendDecision is the outcome of adjudicating one purchase.
+// SpendDecision is the outcome of adjudicating one purchase. The zero value
+// is a held purchase.
 type SpendDecision struct {
-	// Held is true unless every rule passes. A held purchase is one a
-	// grant may let through (SPEC.md:1955-1958), unlike a deny.
-	Held bool
+	// Within is true only when every rule passes: the purchase is within
+	// the declared spend. It is the field that lets a purchase through, so
+	// its zero value does not.
+	Within bool
 	// Codes lists every rule that holds the purchase.
 	Codes []Code
 }
+
+// Held reports whether the purchase is held: not every rule passed, or the
+// value is not the outcome of [AdjudicatePurchase]. A held purchase is one a
+// grant may let through (SPEC.md:1955-1958), unlike a deny.
+func (d SpendDecision) Held() bool { return !d.Within }
 
 // AdjudicatePurchase applies SPEC.md:1928-1937 to one purchase: it is held
 // when the skill declares no spend, the vendor is not in allowed_vendors,
@@ -47,7 +54,7 @@ type SpendDecision struct {
 func AdjudicatePurchase(s *Spend, p Purchase) SpendDecision {
 	var codes []Code
 	if s == nil {
-		return SpendDecision{Held: true, Codes: []Code{CodeSpendUndeclared}}
+		return SpendDecision{Codes: []Code{CodeSpendUndeclared}}
 	}
 	if !slices.Contains(s.AllowedVendors, p.Vendor) {
 		codes = append(codes, CodeSpendVendor)
@@ -64,5 +71,5 @@ func AdjudicatePurchase(s *Spend, p Purchase) SpendDecision {
 	if s.Currency == "" || p.Currency != s.Currency {
 		codes = append(codes, CodeSpendCurrency)
 	}
-	return SpendDecision{Held: len(codes) > 0, Codes: codes}
+	return SpendDecision{Within: len(codes) == 0, Codes: codes}
 }

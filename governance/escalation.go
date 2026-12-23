@@ -115,15 +115,22 @@ func (c LevelCheck) NoCeiling() bool { return c.Code == CodeNoCeilingDeclared }
 // grant_ceiling source: a grant names grant_ceiling sources only
 // (SPEC.md:1589-1591), so nothing can raise a subject's own level or an
 // inline level.
+//
+// effective is read only in the form [Evaluate] returns it on this scale: a
+// level whose Rank is the rank of its Level, or an unconstrained result with
+// no level and RankNone. Any other value is refused as no authority, the
+// zero value and a Result with some fields left out included.
 func CheckLevel(scale Scale, effective Result, requested string) LevelCheck {
 	c := LevelCheck{CurrentLevel: effective.Level, RequestedLevel: requested}
 	want := scale.Rank(requested)
+	isLevel := effective.Status == StatusLevel && effective.Rank != RankNone && scale.Rank(effective.Level) == effective.Rank
+	isUnconstrained := effective.Status == StatusUnconstrained && effective.Rank == RankNone && effective.Level == ""
 	switch {
 	case want == RankNone:
 		c.Outcome, c.Code = LevelRefused, CodeRequestedLevelUnknown
-	case effective.Status == StatusUnconstrained:
+	case isUnconstrained:
 		c.Outcome, c.Code = LevelWithinCeiling, CodeNoCeilingDeclared
-	case effective.Status != StatusLevel:
+	case !isLevel:
 		c.Outcome, c.Code = LevelRefused, CodeNotGrantable
 	case want <= effective.Rank:
 		c.Outcome = LevelWithinCeiling
@@ -166,11 +173,14 @@ func GrantScopeAllowed(trigger Trigger, scope GrantScope) bool {
 
 // GrantNeedsExpiry reports whether a grant must carry an expiry: always for
 // time_bound, and for standing when it raises a source that is listed in a
-// mandatory_sources (SPEC.md:1594-1597).
+// mandatory_sources (SPEC.md:1594-1597). A single_use grant needs none. A
+// scope outside the vocabulary, the zero value included, needs one: such a
+// grant is not valid ([GrantScopeAllowed]), and a check that asks only this
+// question must not read it as a grant that may stand without an end.
 func GrantNeedsExpiry(scope GrantScope, bindingSourceRefs, mandatory []string) bool {
 	switch scope {
-	case GrantTimeBound:
-		return true
+	case GrantSingleUse:
+		return false
 	case GrantStanding:
 		for _, ref := range bindingSourceRefs {
 			for _, m := range mandatory {
@@ -179,8 +189,9 @@ func GrantNeedsExpiry(scope GrantScope, bindingSourceRefs, mandatory []string) b
 				}
 			}
 		}
+		return false
 	}
-	return false
+	return true
 }
 
 // OptNumber is a number field that may be absent. The zero value is absent.

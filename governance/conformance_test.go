@@ -631,7 +631,7 @@ func TestConformanceSpend(t *testing.T) {
 				}
 			}
 			got := AdjudicatePurchase(spend, Purchase(v.Purchase))
-			if got.Held != v.Expect.Held || !slices.Equal(codeSet(got.Codes), codeSet(v.Expect.Codes)) {
+			if got.Held() != v.Expect.Held || !slices.Equal(codeSet(got.Codes), codeSet(v.Expect.Codes)) {
 				t.Errorf("got %+v, want %+v", got, v.Expect)
 			}
 		})
@@ -645,7 +645,7 @@ func TestConformanceVectorNotes(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	wantCount(t, "vector files", len(files), 6)
+	wantCount(t, "vector files", len(files), 8)
 	for _, f := range files {
 		data, err := os.ReadFile(f)
 		if err != nil {

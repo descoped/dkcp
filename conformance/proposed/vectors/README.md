@@ -23,7 +23,7 @@ The Go tests of the package named below read each file as their test table and a
 | `signature/envelope-strict-parsing.json` | `signature` | 7 |
 | `signature/eddsa-edge-cases.json` | `signature` | 2 |
 | `lint/imperative.json` | `author/lint` (run by `just check`) | 76 |
-| `governance/` (six files, see its `README.md`) | `governance` | 282 |
+| `governance/` (eight files, see its `README.md`) | `governance` | 487 |
 | `usage/traceparent.json` | `cmd/dkcp/internal/usage` (run by `just check`) | 27 |
 | `usage/timestamp-format.json` | `cmd/dkcp/internal/usage` (run by `just check`) | 15 |
 | `usage/timestamp-compare.json` | `cmd/dkcp/internal/usage` (run by `just check`) | 18 |

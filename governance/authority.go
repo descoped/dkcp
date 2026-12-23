@@ -179,6 +179,12 @@ type SourceRef struct {
 }
 
 // Result is the effective authority level and how it was reached.
+//
+// The zero value is no answer: its Status is "", which is not a level and
+// not unconstrained, and every function of this package that takes a Result
+// or a Status reads it as no authority. Level and Rank mean something only
+// when Status is StatusLevel; a zero Rank beside another Status is not the
+// lowest level.
 type Result struct {
 	// Status is the kind of answer.
 	Status Status
