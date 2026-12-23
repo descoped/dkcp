@@ -30,8 +30,14 @@ import (
 //   - delegation: a higher max_depth or a constraint switched off;
 //   - compliance: a regulation or a restriction removed, or any change to a
 //     declared data_residency list;
-//   - not_for_strict: switched off;
+//   - not_for_strict: switched off, and while it is on, an entry of not_for
+//     removed: an entry then keeps the unit out of a result (SPEC §4.20);
+//   - freshness_policy: a higher max_age_days, or none where there was one;
 //   - temporal: a bound of the validity window removed or moved outwards.
+//
+// A field of the unit model is judged here, or is named in uncompared, or
+// describes. TestEveryUnitFieldIsClassified fails for a field that is none
+// of the three.
 func widened(before, after *manifest.Unit) []string {
 	// Both units carry their own values, so the root has nothing to add.
 	var flat manifest.Manifest
@@ -117,6 +123,14 @@ func widened(before, after *manifest.Unit) []string {
 	}
 	if before.NotForStrict.Or(false) && !after.NotForStrict.Or(false) {
 		out = append(out, "not_for_strict")
+	} else if before.NotForStrict.Or(false) && lacks(after.NotFor.Value(), before.NotFor.Value()) {
+		out = append(out, "not_for")
+	}
+
+	if limit, limited := flat.EffectiveFreshnessPolicy(before).Value().MaxAgeDays.Get(); limited {
+		if now, still := flat.EffectiveFreshnessPolicy(after).Value().MaxAgeDays.Get(); !still || now > limit {
+			out = append(out, "freshness_policy.max_age_days")
+		}
 	}
 
 	wasWindow, nowWindow := flat.EffectiveTemporal(before), flat.EffectiveTemporal(after)
@@ -208,14 +222,18 @@ func boundWidened(was, now manifest.Opt[string], until bool) bool {
 	return after.First().Before(before.First())
 }
 
-// uncompared are the unit fields that bound what an agent may do or who
-// may reach the unit, and whose values have no order this package can
-// compare: a scope is a set of patterns, a level is a place on a scale the
-// manifest may declare, a visibility block is a list of conditions, an auth
-// block a list of methods (SPEC §4.3a, §4.3b, §4.3d, §4.23, §4.16, §4.11).
+// uncompared are the unit fields that bound what an agent may do, who may
+// reach the unit or whether its content counts, and whose values have no
+// order this package can compare: a scope is a set of patterns, a level is a
+// place on a scale the manifest may declare, a visibility block is a list of
+// conditions, an auth block a list of methods (SPEC §4.3a, §4.3b, §4.3d,
+// §4.23, §4.16, §4.11), a content hash names the one content that may be
+// loaded (SPEC §4.21), and validated is the date an age limit counts from,
+// which is the statement of a person.
 var uncompared = []string{
 	"action_scope", "authority_level", "charter", "steps",
 	"visibility", "auth", "auth_scope", "requires_capabilities",
+	"content_hash", "validated",
 }
 
 // replacedBounds names the fields of uncompared that the unit declared, or
@@ -232,6 +250,8 @@ func replacedBounds(before *manifest.Unit, fields []string) []string {
 		"auth":                  !before.Auth.IsAbsent(),
 		"auth_scope":            !before.AuthScope.IsAbsent(),
 		"requires_capabilities": !before.RequiresCapabilities.IsAbsent(),
+		"content_hash":          !before.ContentHash.IsAbsent(),
+		"validated":             !before.Validated.IsAbsent(),
 	}
 	var out []string
 	for _, name := range uncompared {

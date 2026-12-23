@@ -81,7 +81,7 @@ const (
 	// limits more permissive than the included unit declared it, or
 	// replaces a bound of the unit whose values have no order to compare
 	// (action_scope, authority_level, charter, steps, visibility, auth,
-	// auth_scope, requires_capabilities).
+	// auth_scope, requires_capabilities, content_hash, validated).
 	CompositionOverrideWidens Code = "composition_override_widens"
 	// CompositionExcludeReferenced (warning): an excluded unit is still
 	// named by a unit or a relationship of the composed manifest.

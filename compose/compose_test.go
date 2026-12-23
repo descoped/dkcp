@@ -340,6 +340,13 @@ func TestOverrideWidens(t *testing.T) {
 			[]string{"compliance.data_residency"}},
 		{"residency unchanged", []string{"compliance:\n  data_residency: [EEA, CH]"}, "compliance:\n  data_residency: [CH, EEA]", nil},
 		{"not_for_strict switched off", []string{"not_for: [x]", "not_for_strict: true"}, "not_for_strict: false", []string{"not_for_strict"}},
+		{"not_for entry removed while strict", []string{"not_for: [x, y]", "not_for_strict: true"}, "not_for: [y]", []string{"not_for"}},
+		{"not_for entry removed, not strict", []string{"not_for: [x, y]"}, "not_for: [y]", nil},
+		{"not_for entry added while strict", []string{"not_for: [x]", "not_for_strict: true"}, "not_for: [x, y]", nil},
+		{"age limit raised", []string{"freshness_policy:\n  max_age_days: 30"}, "freshness_policy:\n  max_age_days: 31", []string{"freshness_policy.max_age_days"}},
+		{"age limit removed", []string{"freshness_policy:\n  max_age_days: 30"}, "freshness_policy:\n  on_stale: block", []string{"freshness_policy.max_age_days"}},
+		{"age limit lowered", []string{"freshness_policy:\n  max_age_days: 30"}, "freshness_policy:\n  max_age_days: 7", nil},
+		{"age limit that cannot be read", []string{"freshness_policy:\n  max_age_days: 30"}, "freshness_policy: never", nil},
 		{"not_for_strict switched on", []string{"not_for: [x]"}, "not_for_strict: true", nil},
 	}
 	for _, tt := range tests {
