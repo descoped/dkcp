@@ -178,37 +178,42 @@ and what `author` needs from the core.
 
 ### A11. A list of names may hold the same name twice
 
-Found when drafts were moved onto the manifest validator (2026-12-23): `author` refused a repeated entry, the
-validator has no rule for one.
+Found when drafts were moved onto the manifest validator (2026-12-23): `author` refused a repeated entry, and the
+validator had no rule for one. It has one now.
 
 - **Evidence.** `SPEC.md:2522`: the values of `depends_on` "MUST be `id` strings of units declared in the same
   manifest". `SPEC.md:2388`: `audience` is "a list of one or more values". Neither says the list is a set, and the
   conditions of `SPEC.md:3665-3692` name a duplicate only for unit ids (`:3678`). `depends_on: [a, a]` and
-  `audience: [agent, agent]` pass every validator.
+  `audience: [agent, agent]` are valid by every rule of the text.
 - **Why it matters.** A reader that loads each dependency once sees no difference; one that counts or walks the
   list as written has two edges. The repeat is a sign of an edit or a merge that went wrong, which is what a
   validator is for.
-- **What dkcp does.** A draft with a name twice in `depends_on` or `audience` is refused (`duplicate`). The
-  validator reports nothing.
+- **What dkcp does.** The validator warns, `list_entry_duplicate`, at the entry that repeats an earlier one. Names
+  are compared exactly. Strict mode does not raise it, because the spec states no MUST. A draft with a repeat is
+  refused with that code (A13); `author` has no rule of its own. The dependency graph keeps the list as written.
+  No upstream fixture and no example manifest has a repeat.
 - **Proposed change.** The entries of `depends_on` and of `audience` are unique. A validator warns; a consumer
   uses the first occurrence, the recovery the spec already names for a duplicate unit id.
 - **Pinned by.** `conformance/proposed/fixtures/depends-on/duplicate-entry` and `audience/duplicate-value`, both
-  open.
+  open; dkcp agrees with both.
 
 ### A12. A required text that holds only white space is present
 
 - **Evidence.** `SPEC.md:3699` rejects a manifest when "The `project` field is absent or empty", `:3701` a unit
   that "is missing its `id`, `path`, `intent`, `scope`, or `audience` field". `intent: "   "` is present and is not
-  the empty string. The validator compares with the empty string, so the manifest is valid; upstream's
-  `level1/invalid-missing-intent` covers only the absent field.
+  the empty string, so by the text the manifest is valid; upstream's `level1/invalid-missing-intent` covers only
+  the absent field.
 - **Why it matters.** The intent is "the primary signal for agent task routing" (`:2312`). Three spaces route
   nothing, exactly as no intent does, and the file looks complete to every tool.
-- **What dkcp does.** A draft whose text starts or ends with white space is refused (`surrounding_space`), so a
-  drafted intent of white space never reaches the validator. The validator accepts such a manifest from disk.
+- **What dkcp does.** The validator reports what a missing field gives: `project_missing`, `unit_id_missing`,
+  `unit_path_missing`, `unit_intent_missing`, and `required_field_missing` for a field that is required inside an
+  optional block. White space is the Unicode White_Space property, the rule an empty trigger has (A2). No upstream
+  result changed. `author` is stricter and keeps its rule: a drafted text that starts or ends with white space is
+  refused (`surrounding_space`), also when there is something between.
 - **Proposed change.** A required text field is missing when nothing is left after white space is removed from
   both ends.
 - **Pinned by.** `conformance/proposed/fixtures/required-text/intent-only-white-space` and
-  `project-only-white-space`, both open.
+  `project-only-white-space`, both open; dkcp agrees with both.
 
 ### A13. The spec defines recoveries and never says that a producer must not need them
 

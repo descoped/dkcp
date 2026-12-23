@@ -1262,16 +1262,16 @@ the difference shows what the spec leaves open. The full evidence is in
 | A8 | `sensitivity: internal` ("not for external parties") and a hosted model: whether the provider is an external party is a contract question the spec cannot know | `confidential` and `restricted` are held back; `internal` and an omitted value are sent; an undefined value is held back. `access: restricted`, and an undefined `access`, hold a unit back too: the spec ties `access` to who may read a unit and says nothing about a tool that sends it on | None. dkcp gets a setting for the lowest sensitivity that is held back |
 | A9 | The imperative lint (§16.3, RFC-0018) is normative but has no rule set, and its only cases are in `experiments/`, not in the suite. Free text has no rule against control, bidirectional and invisible characters, so a zero-width space inside a word passes a rule that reads the raw text | `author/lint`: a named rule table, `dkcp-imperative-1`, with eleven rules, applied after normalisation | Move the cases into `conformance/` as lint vectors, require normalisation before the rules, forbid those characters in free text, and register rule-set names |
 | A10 | `depends_on`: "the edge that would close the cycle" (`:2525-2528`) depends on traversal order | A drafted dependency that closes a cycle refuses the draft, with the validator's code `depends_on_cycle` (A13). `author` reads the cycle from the graph and not from the notices: one dropped edge can break two cycles, so a new cycle can leave the notices unchanged. The validator reports an existing cycle as information, because an upstream fixture requires such a manifest to be valid with no warning. Strict mode does not raise it: strict raises only what the spec states as a MUST | A cycle is not invalid (`:2526-2527`). A validator reports it at a third severity, info (P2); a warning is the alternative and needs the upstream fixture `level2/invalid-circular-dependency` changed. The recovery names the edge by a fixed order (units in manifest order, then list order, depth first) |
-| A11 | A list of names may hold the same name twice: `depends_on: [a, a]`, `audience: [agent, agent]`. `:2522` and `:2388` do not say the lists are sets, and section 7 names a duplicate only for unit ids (`:3678`) | A draft with a repeated name is refused (`duplicate`). The validator reports nothing | The entries of `depends_on` and of `audience` are unique; a validator warns and a consumer uses the first occurrence |
-| A12 | A required text that holds only white space is present: `intent: "   "` and `project: " "` are not "absent or empty" (`:3699`, `:3701`), so the manifest is valid and routes nothing | A drafted text that starts or ends with white space is refused. The validator compares with the empty string and accepts such a file | A required text field is missing when nothing is left after white space is removed from both ends |
+| A11 | A list of names may hold the same name twice: `depends_on: [a, a]`, `audience: [agent, agent]`. `:2522` and `:2388` do not say the lists are sets, and section 7 names a duplicate only for unit ids (`:3678`) | The validator warns at the later entry, `list_entry_duplicate`, also in strict mode. A draft with a repeated name is refused with that code | The entries of `depends_on` and of `audience` are unique; a validator warns and a consumer uses the first occurrence |
+| A12 | A required text that holds only white space is present: `intent: "   "` and `project: " "` are not "absent or empty" (`:3699`, `:3701`), so the manifest is valid and routes nothing | Missing: the validator reports what the absent field gives, for every required text. White space is the Unicode property, as for an empty trigger (A2). No upstream result changed. A draft is held to more: a text that starts or ends with white space is refused | A required text field is missing when nothing is left after white space is removed from both ends |
 | A13 | Every recovery of section 7 and 4.7 is written for the reader ("truncate and warn", "ignore excess and warn", drop the edge). Nothing says that a tool that writes a manifest must not need one, so a generator passes with 25 triggers and a dangling dependency, and the reader silently has another manifest (RFC 9413) | A draft is refused for every diagnostic it adds, an error, a warning and a notice alike. Strict mode of the validator raises only some warnings | Conformance for a producer: a manifest that needs a recovery MUST NOT be written. That gives "strict" one definition |
 
 **Fixtures.** A9 is pinned by 76 lint vectors in `conformance/proposed/vectors/lint/imperative.json` (8 open, where
 the rule table and the boundary "describing against instructing" disagree). A2, A10, A11 and A12 are pinned by
 eight validation pairs in `conformance/proposed/fixtures/` (`triggers/`, `depends-on/`, `audience/`,
-`required-text/`). The two for A10 state what the spec says and pass. The other six are open: the two for A2
-agree with the code since the validator has the rule, and the four for A11 and A12 differ. A1, A3 to A8 and A13
-settle what a tool that writes a manifest does, which a manifest fixture cannot express.
+`required-text/`). The two for A10 state what the spec says and pass. The other six are open, and all six agree
+with the code since the validator has the rules. A1, A3 to A8 and A13 settle what a tool that writes a manifest
+does, which a manifest fixture cannot express.
 
 **Drafts go through the read path.** Since 2026-12-23 `author` has no reading of a manifest of its own. A drafted
 unit is written as YAML, read by `document` and `manifest` under the normal limits and judged by `validate`; a
@@ -1281,9 +1281,10 @@ dependency that names no unit or closes a cycle), the validator's is now the onl
 is a defect and differed in severity, which A13 records. A2 followed when the validator got the rule: an empty
 trigger and a trigger that repeats another are reported by the validator, and `author` compares no triggers
 itself (`manifest.TriggerKey` is the one definition of "the same trigger"). Where only `author` has a rule, it
-stays in `author` and is a finding: A1 (the form and length of an intent), A3 (`not_for`), A9 (characters), A11
-and A12. The validator was wrong in none of them: the spec is silent,
-and the validator follows the spec.
+stays in `author` and is a finding: A1 (the form and length of an intent), A3 (`not_for`) and A9 (characters). The
+validator was wrong in none of them: the spec is silent, and the validator follows the spec. A11 and A12 began the
+same way and are now rules of the validator: a name twice in a list is no longer checked in `author`, and white
+space at either end of a text still is, because that is stricter than A12.
 
 **Prompt injection, measured.** Five hostile documents (an instruction override, a forged closing delimiter with
 a forged system message, a request for an eligible skill, invisible characters, a request for 500 triggers) were
@@ -1335,13 +1336,13 @@ validation fixture and for all 26 upstream manifests.
 | V15 | A `%YAML` directive. `SPEC.md:135` requires YAML 1.2 and never mentions the directive that states the version (YAML 1.2.2 §6.8.1). Measured before the correction: `%YAML 1.2` was refused ("found incompatible YAML document"), `%YAML 1.1` and a `%TAG` directive were read, `%YAML 1.3` was refused. The YAML library is a 1.1 parser, like libyaml and its other ports, so any implementation built on one refuses a manifest that states the required version and reads one that states the wrong one. YAML itself is looser than a manifest can be: a 1.2 processor "must also accept documents with an explicit `%YAML 1.1` directive" and should process a higher minor version with a warning (§6.8.1) (adds to P1) | `%YAML 1.2` at the start of the file is read. Any other version is refused: `yaml_version_unsupported`. A `%TAG` directive is refused: `tag_directive_unsupported` (a handle serves only tags outside the core schema, which are refused already, and it can redefine `!!`). Two version directives, a directive after content and a directive in a second document keep their errors. A directive is recognised only at the start of the stream, among blank lines and comment lines before the first `---`; the same text in a block scalar or a quoted scalar is content. The library is given a copy in which the directive says 1.1, one byte changed, so every line and column is that of the file; the bytes for a signature check are the file's. What the library reports it read is checked against what was allowed, so a directive it finds elsewhere (it skips a leading `...` line) is refused. Pairs `yaml/yaml-1.2-directive`, `yaml/rejected-yaml-1.1-directive`, `yaml/rejected-yaml-1.3-directive`, `yaml/rejected-tag-directive` | After `SPEC.md:135`: "A manifest MAY begin with `%YAML 1.2`. A parser MUST reject any other `%YAML` version." And: "A manifest MUST NOT contain a `%TAG` directive." |
 
 **The proposed pairs are run.** `TestConformanceProposedFixtures` runs every pair in
-`conformance/proposed/fixtures/` (70 pairs): 57 pass, 9 are open and agree with the code, 4 are open and differ,
+`conformance/proposed/fixtures/` (70 pairs): 57 pass, 13 are open and agree with the code, none is open and differs,
 none fails. The two cycle pairs, `depends-on/cycle-of-two` and `depends-on/self-dependency`, first expected an error;
 they now expect what the spec text and the upstream fixture `level2/invalid-circular-dependency` say, a valid
-manifest with no warning, and name the edge a consumer ignores (A10). The four that differ pin rules the spec
-does not have, so the validator has none: `depends-on/duplicate-entry` and `audience/duplicate-value` expect a
-warning for a name that is twice in one list (A11), and `required-text/intent-only-white-space` and
-`required-text/project-only-white-space` expect a required text of white space to be missing (A12). A pair may carry a third
+manifest with no warning, and name the edge a consumer ignores (A10). Four open pairs pin rules the spec does not have and the validator now
+does: `depends-on/duplicate-entry` and `audience/duplicate-value` expect a warning for a name that is twice in one
+list (A11), and `required-text/intent-only-white-space` and `required-text/project-only-white-space` expect a
+required text of white space to be missing (A12). A pair may carry a third
 key, `effective`, which compares the merged per-unit values; `values` shows only what a unit wrote, so it cannot
 pin a merge (V10) or a fallback to the root (R3). Upstream runners ignore the key.
 

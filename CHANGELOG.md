@@ -241,8 +241,8 @@ All notable changes to this project are recorded here. The format follows
   at an entry it had already reported went unseen, and a draft could be refused for a cycle of other units that the
   validator then reported at another entry. `depends_on_cycle` now names the entry of the draft.
 - Four proposed validation pairs, all open: a name twice in `depends_on` or `audience` (finding A11), and a
-  required text that holds only white space (A12). The proposed pairs are now 69: 57 pass, 8 are open and agree,
-  4 are open and differ.
+  required text that holds only white space (A12). With the rules below, the proposed pairs are 70: 57 pass, 13 are
+  open and agree, none is open and differs.
 - `validate`: a name that is twice in the `audience` or the `depends_on` of a unit is a warning,
   `list_entry_duplicate`, at the entry that repeats it (finding A11). No upstream fixture or example manifest gets it.
 - `validate`: a required text that holds nothing but white space (the Unicode property, as for an empty trigger) is

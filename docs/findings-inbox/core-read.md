@@ -256,7 +256,7 @@ and among units (§4.22), circular includes (`:1263`). The fixtures add more tha
 or URL that breaks its rule, a unit `max_depth` above the root's, the three unknown values under P3. An
 implementer who reads §7 as the definition of "invalid" fails `eligibility/composition.yaml` and eleven other
 fixtures (five of level 3, three of level 2 and three federation edge cases). §7 should either be the complete list or say that it is not. The code implements all of them; the
-codes are in `diag/codes.go`.
+codes are in `diag/codes.go` and `diag/codes_lists.go`.
 
 ### N2. A fixture expects a warning the spec does not list (new)
 
@@ -490,11 +490,11 @@ error is applied to every playbook, eligible or not, as the sentence is written.
 
 ## 4. Proposed pairs for these findings
 
-`TestConformanceProposedFixtures` runs all 70 pairs under `conformance/proposed/fixtures/`: 57 passed, 9 open and
-agreeing, 4 open and differing, 0 failed. The two pairs from the author module, `depends-on/cycle-of-two` and
+`TestConformanceProposedFixtures` runs all 70 pairs under `conformance/proposed/fixtures/`: 57 passed, 13 open and
+agreeing, 0 open and differing, 0 failed. The two pairs from the author module, `depends-on/cycle-of-two` and
 `depends-on/self-dependency`, first expected a `depends_on` cycle to be an error. They now expect what upstream's
 `level2/invalid-circular-dependency` expects, `valid: true` with no warning; the code reports the cycle as info
-(see P2). The four that differ are open pairs from the author module, for rules the validator does not have:
+(see P2). Four of the open pairs come from the author module, for rules the spec does not have and the validator now does:
 `depends-on/duplicate-entry` and `audience/duplicate-value` expect a warning for a name that is twice in one list
 (A11), and `required-text/intent-only-white-space` and `required-text/project-only-white-space` expect a required
 text of white space to be missing (A12).

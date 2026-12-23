@@ -14,9 +14,9 @@ judges the upstream suite.
 | `identifiers/` | P5 | An id outside the pattern, a duplicate unit id (the first wins), a `namespace:id` in `superseded_by` |
 | `paths/` | P6 | Which `path` values are refused at parse, and that `..` inside the directory is allowed |
 | `triggers/` | P8, A2 | The limit of 60 is counted in Unicode code points; the limit of 20 entries; an empty trigger is not a trigger; two triggers that differ only in letter case, or only in Unicode normalization form (Q2), are one, in the first spelling |
-| `depends-on/` | A10, A11 | A cycle in `depends_on` is not invalid and produces no warning: a cycle of two units, and a unit that depends on itself. The note names the edge a consumer ignores, by a fixed order. A name twice in one `depends_on` list is reported (`duplicate-entry`, open) |
-| `audience/` | A11 | A value twice in one `audience` list is reported |
-| `required-text/` | A12 | A required text that holds only white space is missing: an `intent` of three spaces, a `project` of one |
+| `depends-on/` | A10, A11 | A cycle in `depends_on` is not invalid and produces no warning: a cycle of two units, and a unit that depends on itself. The note names the edge a consumer ignores, by a fixed order. A name twice in one `depends_on` list is a warning (`duplicate-entry`, open) |
+| `audience/` | A11 | A value twice in one `audience` list is a warning (open) |
+| `required-text/` | A12 | A required text that holds only white space is missing: an `intent` of three spaces, a `project` of one (both open) |
 | `versions/` | S2 | `kcp_version` unknown, absent and current |
 | `yaml/` | P1 | What is refused when the file is read: a duplicate key, the merge key `<<`, a key that is not a scalar, two documents, a byte order mark, a tag outside the YAML 1.2 core schema, and the three characters that break a line in YAML 1.1 only (U+0085, U+2028, U+2029). A YAML null is a field that is not written |
 | `yaml/` | V15 | The directives: a manifest that begins with `%YAML 1.2` is read (`yaml-1.2-directive`); any other `%YAML` version (`rejected-yaml-1.1-directive`, `rejected-yaml-1.3-directive`) and a `%TAG` directive (`rejected-tag-directive`) are parse errors |
