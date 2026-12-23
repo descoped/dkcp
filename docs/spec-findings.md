@@ -474,6 +474,32 @@ closed registry, vectors with oracle cases. The findings are at its edges.
   differently.
 - The unit temporal filter at `:3557` omits a null `valid_from`.
 
+### Signature envelope: SG1 to SG11
+
+Found while writing the `signature` package from §16.2a, §16.2b, RFC-0032 and RFC-0033. The design held: all 59
+upstream vectors pass with no exception (25 envelope, 5 EdDSA, 3 dispatch, 26 hybrid), and the message
+representative, the contexts and the key encoding could be written from the RFC text alone. The findings are at
+the edges. The full evidence, with the probes that were run, is in
+[`findings-inbox/signature.md`](findings-inbox/signature.md). Proposed vectors are in
+`conformance/proposed/vectors/signature/` (9 cases).
+
+| # | Finding | Priority | Resolution in dkcp | Proposed spec change |
+|---|---|---|---|---|
+| SG1 | Upstream's own `knowledge.yaml.sig` does not verify at the release tag. The signing workflow commits the envelope one commit after the manifest (`8cf71c8`, 29 seconds after the tagged `b5d39ab`), and no tag contains that commit | 1 | The corpus is unchanged. One test pins that the envelope at the tag fails (`signature_invalid`); another verifies the manifest with the envelope of `8cf71c8`, kept with its provenance | Sign before the release commit and verify the tag in release CI. §16.2a: a manifest and its envelope are published together; a verifier that finds a well-formed envelope with an invalid signature SHOULD name the two usual causes, a stale envelope and rewritten line endings (T2) |
+| SG2 | The public key of that signature is published nowhere: the URL in the manifest returns 404. A key read from the envelope it verifies proves nothing (adds to T5) | 2 | None needed | With the allowlist section of T5: define the published key as the string an envelope carries, define where it is published, and publish upstream's |
+| SG3 | Rule 4 (duplicate names) does not say where it applies, nor that names are compared after JSON string decoding | 2 | It applies to the envelope object and to each element of `additional_signatures`, nowhere else. `"key_id"` and `"key_\u0069d"` are one name | One sentence in rule 4; three vectors |
+| SG4 | An escaped unpaired surrogate in a compared member: JSON readers keep it, replace it or refuse it, so two key ids can become equal | 2 | Malformed, reason `envelope_lone_surrogate`, in the four compared members. Ignored elsewhere | "Unicode scalar values" at `:4611`; a line in rule 5; one vector |
+| SG5 | RFC-0032 calls an empty `additional_signatures` under a top level that is not `EdDSA` both malformed (`RFC-0032:539-542`) and the same as absent (`:553`). The spec kept only the first sentence | 3 | An empty array is an absent member, under every algorithm | Carry the second sentence into §16.2a so the order is plain; one vector |
+| SG6 | Nesting depth has no limit; JSON readers stop at different depths (adds to P7) | 3 | The reader's limit of 10,000 levels; deeper is `envelope_not_json` | A depth limit among the strict rules (32 is enough: an envelope needs 3), with a vector on each side |
+| SG7 | Ed25519 inputs on which libraries differ: a small-order public key is accepted by Go and the OpenSSL command line and refused by Node, for the same envelope. RFC-0032 §13 lists the risk and ran no probe | 2 | RFC 8032 §5.1.7 as Go's standard library implements it; a test pins each behaviour so a change in the library is seen | Decide it in the `ed25519-pure` construction, either way, and add the two vectors |
+| SG8 | The reference CLI says no standard defines a private key encoding for the hybrid algorithm and writes its own JSON container. RFC 10073 §5.3 defines one | 2 | One PKCS#8 PEM block as RFC 10073 §5.3 defines it. Envelopes and public keys are interchangeable with `kcp` both ways; a hybrid private key file is not | Name RFC 10073 §5.3 in RFC-0033 §4.6 |
+| SG9 | The strict rules are numbered 1 to 7 in the spec and 1 to 8 in RFC-0032; the vectors cite the RFC's numbers | 3 | The spec's numbers | One numbering |
+| SG10 | A vector says `malformed` or `invalid` and never why, so a verifier that refuses everything for one wrong reason passes (instance of C3) | 2 | Sixteen reason codes for a malformed envelope and five for a failed candidate; the vector tests assert the code | A `reason` member in each vector and a short normative list of codes |
+| SG11 | The suite's README still says no test reads the hybrid vectors and no implementation verifies the algorithm (instance of C5) | 3 | None needed | Bring the README up to date |
+
+**Confirmed: T1, T2 and R6.** The package has no canonicalisation step and needed none. A trailing newline, CRLF
+line endings, a byte order mark or one changed bit each make a signature fail, for both algorithms.
+
 ---
 
 ## 6. Governance
