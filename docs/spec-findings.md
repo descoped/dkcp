@@ -635,11 +635,11 @@ These sections are the newest, and they are where the spec is least settled, so 
 - **Recommendation.** Vector files for each: inputs and the expected level with its binding sources; an attempt
   against a scope with the expected verdict and matched pattern. Several implementations exist or are planned for these clauses; shared vectors are how they stay equal.
 
-### Governance evaluation: GA-1 to GA-42
+### Governance evaluation: GA-1 to GA-43
 
 Found while writing the `governance` package: the pure evaluation of the authority scale, `grant_ceiling`,
 `action_scope`, eligibility, escalation and spend, and of the playbook step graph, the state of a run and the
-decision for one step. G3 and C2 asked for vectors; they exist now, 480 cases in eight files in `conformance/proposed/vectors/governance/`, every expected value derived by hand from the spec text. The
+decision for one step. G3 and C2 asked for vectors; they exist now, 487 cases in eight files in `conformance/proposed/vectors/governance/`, every expected value derived by hand from the spec text. The
 full evidence is in [`findings-inbox/governance.md`](findings-inbox/governance.md).
 
 | # | Finding | Resolution in dkcp | Relation |
@@ -683,7 +683,8 @@ full evidence is in [`findings-inbox/governance.md`](findings-inbox/governance.m
 | GA-39 | A playbook that cannot be enacted as written: only a fixture says it is refused whole | Refused before the first step | fixture over silence |
 | GA-40 | The declared scope against the union: the RFC's check was dropped | Restored as a warning | adds to G3 |
 | GA-41 | Nesting: no depth limit because the depth is none | One code for every use of a playbook; cycles reported besides | confirms the spec |
-| GA-42 | `prohibited_attempt_events.unit_id` for an inline step | Nothing recorded here; the row needs NULL | adds to G1 |
+| GA-42 | `prohibited_attempt_events.unit_id` for an inline step | Nothing recorded here; the row needs NULL. No vector: the finding is about a recorded field, not a decision | adds to G1 |
+| GA-43 | A run without concurrency: what it may do while a step waits | It acts on one step or waits on one; a later step is pending also with its own request pending; records that show otherwise are refused | adds to G1 |
 
 **G1, sharpened.** Sixteen MUST clauses in these sections bind an actor a validator never sees (the list, with
 lines, is in section 6 of the inbox file). Each has a static half, which the package returns, and a runtime

@@ -57,7 +57,8 @@ as the most restrictive value.
 | GA-39 | A playbook that cannot be enacted as written: only a fixture says it is refused whole | Refused before the first step | fixture over silence |
 | GA-40 | The declared scope against the union: the RFC's check was dropped | Restored as a warning | adds to G3 |
 | GA-41 | Nesting: no depth limit because the depth is none | One code for every use of a playbook; cycles reported besides | confirms the spec |
-| GA-42 | `prohibited_attempt_events.unit_id` for an inline step | Nothing recorded here; the row needs NULL | adds to G1 |
+| GA-42 | `prohibited_attempt_events.unit_id` for an inline step | Nothing recorded here; the row needs NULL. No vector: the finding is about a recorded field, not a decision | adds to G1 |
+| GA-43 | A run without concurrency: what it may do while a step waits | It acts on one step or waits on one; a later step is pending also with its own request pending; records that show otherwise are refused | adds to G1 |
 
 ## 2. Authority level and `grant_ceiling`
 
@@ -478,7 +479,7 @@ can report the declaration and the decision; it cannot observe the act.
 | `denied`: "the agent MUST NOT take this action" | `SPEC.md:3187` | Stop the agent |
 | `deny` entries: the skill MUST NOT invoke, read, write or exercise | `SPEC.md:1850-1852` | Intercept the tool call or file access. Pass the path of the file that is opened: links resolved, relative to the manifest's directory, folded with the entries where the volume folds case or Unicode normal forms (GA-5, GA-8) |
 | MUST NOT convert between currencies; MUST NOT treat a passing adjudication as proof of payment; MUST apply a session budget too | `SPEC.md:1933`, `:1942`, `:1945` | See the purchase, the wallet and the session |
-| Without concurrency, steps MUST be enacted in declaration order | `SPEC.md:2015` | Schedule. The order is static: `StepGraph.Order` (GA-24). |
+| Without concurrency, steps MUST be enacted in declaration order | `SPEC.md:2015` | Schedule. The order is static: `StepGraph.Order` (GA-24). So is the one step such a run acts on or waits on, and the refusal of records that show another order: `StepGraph.Progress` (GA-43). |
 | MUST record which kind of failure; MUST record `confirmed`, `not_confirmed` or `not_evaluated`; MUST NOT treat `not_evaluated` as `confirmed` | `SPEC.md:2021`, `:2028-2029` | Evaluate a prose `success_condition` against the world, and keep the record. What a record means for the step and its dependents is static: `StepGraph.Progress` (GA-28). |
 | A step MUST NOT be enacted unless everything it depends on completed; no further step after an abort | `SPEC.md:2038`, `:2043` | Know what completed. Given the records, which steps may begin, which are blocked and by what, and whether the run is over are static: `StepGraph.Progress`, and `Plan.Enactment` for one step with every other bound. |
 | An orchestrator MUST NOT perform step work itself | `SPEC.md:2068` | The spec says so itself: "no validator can check it" (`SPEC.md:2074`). Nothing in a manifest names an orchestrator, so this rule has no static half. |
@@ -497,12 +498,12 @@ every row above has a static half that this package returns and a runtime half t
 ## 7. G3 and C2: status
 
 G3 and C2 proposed vectors for effective authority and for `action_scope` matching. Both exist now, with six
-more files for rules that turned out to be as static: 480 cases in eight files, all derived by hand. Writing them
+more files for rules that turned out to be as static: 487 cases in eight files, all derived by hand. Writing them
 changed G3 in three ways: the pattern language is not settled by "`**` crosses segments" (GA-7); the cycle rule
 cannot be pinned until the spec says where a block may stand (GA-4); and the empty minimum has to be an error for
 the "cannot be raised" property to hold (GA-3).
 
-The playbook step graph, which G3 also names, is implemented (section 9): 127 cases in `steps.json` for the
+The playbook step graph, which G3 also names, is implemented (section 9): 134 cases in `steps.json` for the
 graph, the order of enactment and the state of a run, and 71 in `step-enactment.json` for what a validator
 reports on a playbook and for the decision about one step. They changed G3 once more: the step graph cannot be
 pinned from `SPEC.md` alone, because the first step's default (GA-22), the order with a forward edge (GA-24) and
@@ -931,4 +932,38 @@ text, then reference code).
   the matched entry (`Reason`, `Decision`), which is everything the row needs except a unit id that does not
   exist.
 - **Proposed spec change.** "`unit_id` is NULL for an inline step."
-- **Vectors.** `TestEnactmentPlaybookDenyReachesAnInlineStep` (a test, since no unit can be named in a vector).
+- **Vectors.** None, and none is possible. The finding is about a field a runtime records, not about a decision:
+  a vector pins what a function returns for an input, and no function of this package returns a `unit_id`. The
+  decision beside it, that a playbook `deny` refuses an attempt of an inline step, is pinned by the vector
+  `inline-step-playbook-deny` in `action-scope.json` and by `TestEnactmentPlaybookDenyReachesAnInlineStep`.
+
+### GA-43. A run without concurrency: what it may do while a step waits
+
+- **Evidence.** `SPEC.md:2015-2016` is the whole rule: "an implementation that does not support concurrency MUST
+  enact steps in declaration order." It does not say what such an implementation does while the step it has
+  reached cannot go on: suspended for a grant (`SPEC.md:2046-2048`), failed with `on_failure: escalate`
+  (`SPEC.md:2048-2049`), or terminated with its `success_condition` `not_evaluated` (`SPEC.md:2031-2033`). Two
+  readings fit the words. It waits there. Or it goes on to the next step in declaration order that does not
+  depend on the waiting one, since each step is still begun after the one declared before it has begun.
+  RFC-0027:331 chose: "The run does not proceed past a suspended step, nor past any step depending on it"; the
+  sentence was not promoted (as in GA-28). The text is also silent on a grant request raised early: a step
+  later in the order whose request is already pending.
+- **Chosen.** A run without concurrency acts on one step or waits on one step, the first in the order of
+  enactment (GA-24) that is not settled; settled means completed, failed with `continue`, or never enactable.
+  `RunState.Enactable` and `WaitingOn` then hold one step between them. Every later step is `pending` behind it
+  with `playbook_step_not_next`, also a step whose own grant request is pending: its request is not acted on
+  until the run reaches it, and the steps that depend on it are told it has not completed, not that it is
+  suspended. Records in which a later step has begun are not those of a run without concurrency and are refused
+  (`playbook_run_not_sequential`). For a step that began before the one declared before it, or beside it, the
+  refusal is the spec's MUST. For a step that began after an unverified or suspended one it rests on this
+  resolution; the vector says so. With concurrency the same records are read, not refused.
+- **Rule.** `SPEC.md:2015-2016`; R3 for the two cases the text leaves open.
+- **Proposed spec change.** "An implementation that does not support concurrency MUST NOT begin a step, and
+  SHOULD NOT raise a grant request for it, until every step declared before it has completed successfully,
+  failed with `on_failure: continue`, or can no longer be enacted." Restore RFC-0027:331 for both kinds of
+  implementation, or say that it holds for this kind only.
+- **Vectors.** Runs `sequential-run-holds-a-later-approval`, `concurrent-run-waits-on-a-later-approval`,
+  `sequential-run-passes-a-continued-failure`, `sequential-run-enacted-out-of-order`,
+  `sequential-run-with-two-steps-in-flight`, `sequential-run-went-past-an-unverified-step`,
+  `concurrent-run-past-an-unverified-step`; before them `one-step-at-a-time-without-concurrency`,
+  `sequential-run-does-not-pass-a-running-step`, `unverified-step-holds-a-sequential-run`.

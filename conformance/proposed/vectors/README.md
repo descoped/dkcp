@@ -30,6 +30,7 @@ The Go tests of the package named below read each file as their test table and a
 | `usage/tie-order.json` | `cmd/dkcp/internal/usage` (run by `just check`) | 13 |
 | `file-system/file-system.json` | `validate` (the test is in `conformance/`) | 52 |
 | `governance/` (eight files, see its `README.md`) | `governance` | 480 |
+| `governance/` (eight files, see its `README.md`) | `governance` | 487 |
 
 ## `content-hash/` (findings T4 and T2)
 
