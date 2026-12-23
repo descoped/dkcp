@@ -147,6 +147,66 @@ func TestStrict(t *testing.T) {
 	}
 }
 
+// TestComposingManifestNeedsNoUnits is finding K18: a manifest with includes
+// may leave out its own units, and only then.
+func TestComposingManifestNeedsNoUnits(t *testing.T) {
+	const includes = "composition:\n  includes:\n    - source: base.yaml\n"
+	tests := []struct {
+		name string
+		src  string
+		want diag.Code // "" for none of the two
+	}{
+		{"includes and no units", head + includes, ""},
+		{"includes and an empty list", head + includes + "units: []\n", ""},
+		{"includes and units that are not a list", head + includes + "units: none\n", diag.UnitsMissing},
+		{"no composition", head, diag.UnitsMissing},
+		{"an empty list and no composition", head + "units: []\n", diag.UnitsEmpty},
+		{"a composition block without includes", head + "composition:\n  excludes:\n    - id: a\n", diag.UnitsMissing},
+		{"an empty includes list", head + "composition:\n  includes: []\n", diag.UnitsMissing},
+	}
+	for _, tt := range tests {
+		diags := run(t, tt.src, validate.Options{})
+		for _, code := range []diag.Code{diag.UnitsMissing, diag.UnitsEmpty} {
+			if got := diag.Has(diags, code); got != (code == tt.want) {
+				t.Errorf("%s: %s reported = %v; diagnostics %v", tt.name, code, got, diags)
+			}
+		}
+	}
+}
+
+// TestCompositionTargetJudgedStatically covers what the validator can say
+// about an override or exclude target without the included files: it names
+// no unit when there is no include, or when every include has a prefix and
+// the id carries none of them. An include without a prefix can supply any
+// id, also a prefixed one from an include of its own.
+func TestCompositionTargetJudgedStatically(t *testing.T) {
+	tests := []struct {
+		name     string
+		includes string
+		id       string
+		unknown  bool
+	}{
+		{"no includes", "", "alpha", true},
+		{"a flat include", "    - source: a.yaml\n", "alpha", false},
+		{"a flat include and a prefixed id", "    - source: a.yaml\n", "c:alpha", false},
+		{"a flat and a prefixed include", "    - source: a.yaml\n    - source: b.yaml\n      as: p\n", "c:alpha", false},
+		{"its prefix", "    - source: a.yaml\n      as: p\n", "p:alpha", false},
+		{"its prefix, nested", "    - source: a.yaml\n      as: p\n", "p:c:alpha", false},
+		{"another prefix", "    - source: a.yaml\n      as: p\n", "q:alpha", true},
+		{"no prefix where every include has one", "    - source: a.yaml\n      as: p\n", "alpha", true},
+	}
+	for _, tt := range tests {
+		src := head + "composition:\n"
+		if tt.includes != "" {
+			src += "  includes:\n" + tt.includes
+		}
+		src += "  excludes:\n    - id: \"" + tt.id + "\"\nunits:\n" + unit("local")
+		if got := diag.Has(run(t, src, validate.Options{}), diag.CompositionTargetUnknown); got != tt.unknown {
+			t.Errorf("%s: reported unknown = %v, want %v", tt.name, got, tt.unknown)
+		}
+	}
+}
+
 // TestQualifiedIDs covers the id of a unit after composition: prefixes and
 // an id joined by colons, accepted only when the caller says the manifest is
 // a composed one.

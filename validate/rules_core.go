@@ -22,7 +22,12 @@ func checkRoot(c *checker) {
 		c.errorf(diag.ProjectMissing, at(m.Project).or(root), field("project"), "the project field is absent or empty")
 	}
 
+	// A manifest that includes others may leave out its own units: its
+	// units come from the includes, and the rule is judged on the composed
+	// manifest (finding K18).
+	composes := len(m.Composition.Value().Includes.Value()) > 0
 	switch {
+	case composes && (m.Units.IsAbsent() || (m.Units.IsSet() && len(c.units) == 0 && m.Units.Dropped() == 0)):
 	case !m.Units.IsSet():
 		c.errorf(diag.UnitsMissing, at(m.Units).or(root), field("units"), "the units field is absent or is not a list")
 	case len(c.units) == 0 && m.Units.Dropped() == 0:
