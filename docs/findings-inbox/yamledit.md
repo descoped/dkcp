@@ -46,9 +46,14 @@ them fails with a clear message.
 2. An edit becomes a plan: one or more splices (`start`, `end`, new text) against the original bytes, and the
    same change applied to a model of the document's structure.
 3. `Apply` sorts the splices, refuses overlaps, writes the result, parses it again and compares it with the
-   model: node kinds, resolved tags, values, anchors, alias targets and order. It also checks that the final
-   line break is as it was, that no line gained trailing white space and that no new kind of line ending
+   model: node kinds, resolved tags, values, anchors, the name each alias refers to, and order. An alias is
+   compared by its name only; the node it refers to is compared where it is anchored. It also checks that the
+   final line break is as it was, that no line gained trailing white space and that no new kind of line ending
    appeared. Any difference is `edit_verification_failed` and no bytes are returned.
+4. **Whatever `Apply` returns, `Parse` accepts.** The re-parse check applies every reason `Parse` has to
+   refuse. The two that an edit can run into, size and depth, are refused earlier, when the edit is planned,
+   with `too_large` and `too_deep`: the size of the result is computed from the splices before it is built, and
+   the depth of the place, of the missing parents and of the value are added up.
 
 ## 3. What is supported
 
@@ -85,6 +90,8 @@ Style is detected, never imposed:
 
 - **Indentation.** The width of nested mappings and whether sequences are indented under their key are read
   per file, and per mapping where it has children.
+- **Nearest siblings.** Where style is read from siblings, it is read from the nearest ones, at most 64. Reading
+  every sibling would make each edit cost as much as the collection is long.
 - **Quoting.** A new string is quoted when the same key in the sibling items, or the other items of the
   sequence, are quoted by choice. A file that quotes every key or every string (JSON written as YAML) gets new
   keys and strings quoted. The quote character follows the file.
@@ -116,13 +123,13 @@ Every refusal is an `*Error` with a stable `Code`. Messages may change; codes ma
 
 | Code | When | Why |
 |---|---|---|
-| `too_large` | over 8 MiB | Bounded input. |
+| `too_large` | over 8 MiB. Also from `Apply`: a value with more than 8 MiB of text, or a result over 8 MiB | Bounded input, and what `Apply` returns must parse. |
 | `not_utf8` | invalid UTF-8 | Columns are counted in characters. |
 | `bom_present` | byte order mark | The parser accepts it silently. A manifest with one is not what its author thinks it is; the validator should say so, not the editor hide it. |
 | `unsupported_line_break` | a CR without LF, U+0085, U+2028, U+2029 | The parser counts each as a line break. A text editor does not. Positions would differ between the two. |
 | `parse_error` | the parser refuses it | This covers tab indentation and a `%YAML 1.2` directive (section 6). |
 | `multiple_documents`, `empty_document` | not exactly one document | A manifest is one document. |
-| `too_deep` | nesting over 512 | Bounded walks. |
+| `too_deep` | nesting over 512. Also from `Apply`: the place, the missing parents and the value together reach deeper | Bounded walks, and what `Apply` returns must parse. |
 
 **The path**
 
@@ -144,6 +151,7 @@ Every refusal is an `*Error` with a stable `Code`. Messages may change; codes ma
 | `unsupported_layout` | explicit keys (`? key`), a flow mapping without braces (`[a: 1]`), a key or item that does not start its line where the edit needs whole lines, a delete of the file's last lines below a clipped or kept block scalar when the file has no final line break | Each would need bytes outside the node's own lines to change. |
 | `comment_in_span` | a comment inside a replaced collection, between flow entries on the deleted side, or between a `- ` first key and the next key | The comment would be lost or moved. |
 | `invalid_value` | the zero `Value`, text that is not UTF-8, `Plain` text that is not a valid plain scalar, a repeated key in `Map` | |
+| `too_large`, `too_deep` | the value, or the result with it, is over a limit of `Parse` (see above) | |
 | `unsupported_operation` | replace or delete the root | |
 
 **The edits together (`Apply`)**
@@ -217,8 +225,25 @@ What the default sizes run, and their asserted floors:
 | `go test -race` (`just check`) | one in 16, rare styles always (floor 600) | one in four (floors 200, and 1,000 deletes) | skipped | 60 documents | 30 s |
 | `YAMLEDIT_FULL=1` | every scalar, four markers (floor 40,000 edits) | as default | everything | 4,000 documents | 2 min |
 
-Named tests: 24 tests with 295 cases in `edit_test.go` and `parser_test.go`, every hard case of the brief among
-them with its exact bytes or its code.
+Named tests: 28 tests with 329 cases, every hard case of the brief among them with its exact bytes or its
+code. `TestOutputSize` and `TestDepthLimit` sit on the two limits: exactly at them and one over.
+
+**Cost.** `BenchmarkApplyPerUnit` applies one edit per unit to a manifest of 5,000 units in one `Apply`, `Parse`
+included (`Parse` alone is 70 ms):
+
+| Edit, one per unit | Before the indexes | Now |
+|---|---|---|
+| set a scalar | 10.7 s | 115 ms |
+| insert a key | 11.7 s | 126 ms |
+| insert a nested mapping | 10.5 s | 145 ms |
+| replace a sequence | 56.8 s | 123 ms |
+| delete every other unit | 2.5 s | 98 ms |
+| append a unit | 10.6 s | 166 ms |
+
+The first version walked the whole file for each edit (the comment search, the path step by id, the style of
+the siblings). With 20,000 units the times are now four to five times those above. A test holds this without a
+clock: a `File` counts the nodes and spans its edits read, and `TestEditWorkDoesNotGrowWithTheFile` requires
+the same count for each edit with 250 units and with 2,000.
 
 **Fuzzing.** `FuzzApply` parses arbitrary bytes and applies one of seven edits at an arbitrary node. It asserts
 no panic, a code on every error, and that returned bytes parse and hold the edit. Run it with
@@ -286,9 +311,11 @@ What the check does not cover, and what would make the approach fail in practice
 6. **Edits in one `Apply` are planned against the original and must not touch.** Section 4 lists the
    combinations that are refused. A caller that batches many edits needs to group what belongs together (one
    `Set` with a `Map` for a new `hints` block) and fall back to one `Apply` per unit when a batch is refused.
-7. **Cost.** Every `Apply` parses the result again, and `Parse` scans every node. For a manifest of some
-   hundred kilobytes that is milliseconds. A caller should batch the edits of one run into few `Apply` calls,
-   not loop over units with one call each on a large file.
+7. **Cost.** Every `Apply` parses the result again, and `Parse` scans every node: in the benchmark about 14
+   microseconds a unit for `Parse` and 10 to 20 for `Apply`. The cost of one edit does not depend on the size
+   of the file (section 5), so the edits of one run belong in one `Apply`. A loop with one `Parse` and one
+   `Apply` for each unit is quadratic again, by the caller's hand. Memory was not measured; it follows the
+   parser's node tree, which is many times the size of the file.
 8. **The scanner is a second YAML reader.** It is 800 lines that restate parts of the YAML grammar. It is kept
    honest by checking every scan against the parser's value and by the re-parse check, so a disagreement is a
    refusal, not a wrong edit. But a new version of the parser that changes how positions are reported would
@@ -297,9 +324,6 @@ What the check does not cover, and what would make the approach fail in practice
 
 ## 8. Not done
 
-- **`CHANGELOG.md` has no line for this.** It is outside the files this work owned. The design asks for the
-  library choice to be recorded there; the line to add: "Add `yamledit`: byte-exact edits of a YAML file,
-  verified by re-parsing. YAML library: `go.yaml.in/yaml/v4` v4.0.0."
 - **No insert at a chosen position.** A new key goes after the last entry of its mapping, a new item at the end
   of its sequence. The design's field order for a unit (`id`, `path`, `intent`, ...) is the caller's to arrange
   in the `Map` it passes; an insert before an existing key is not offered.
