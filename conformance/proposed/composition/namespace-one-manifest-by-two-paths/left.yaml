@@ -1,0 +1,12 @@
+kcp_version: "0.34"
+project: left
+composition:
+  includes:
+    - source: a.yaml
+      as: core
+units:
+  - id: left
+    path: left.md
+    intent: "What is left?"
+    scope: global
+    audience: [agent]

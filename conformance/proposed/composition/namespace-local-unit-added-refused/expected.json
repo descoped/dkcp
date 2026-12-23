@@ -1,0 +1,16 @@
+{
+  "error": "composition_id_invalid",
+  "codes": [
+    "composition_id_invalid"
+  ],
+  "_finding": [
+    "K20",
+    "K5"
+  ],
+  "_spec": [
+    "SPEC.md:1236-1237",
+    "SPEC.md:1681-1682"
+  ],
+  "_open": true,
+  "_note": "The composing manifest declares a unit under the prefix of its include, and the include has no unit of that id. The unit would be what x of a.yaml depends on, and nothing shows whether that was meant. Compare namespace-local-unit-replaces."
+}

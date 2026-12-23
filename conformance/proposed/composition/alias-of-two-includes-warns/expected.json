@@ -1,0 +1,34 @@
+{
+  "valid": true,
+  "unit_count": 2,
+  "units": [
+    {
+      "id": "one:x",
+      "from": "a.yaml"
+    },
+    {
+      "id": "two:y",
+      "from": "b.yaml"
+    }
+  ],
+  "values": {
+    "units.0.aliases": [
+      "login"
+    ],
+    "units.1.aliases": [
+      "login"
+    ]
+  },
+  "codes": [
+    "alias_collision",
+    "composition_alias_collision"
+  ],
+  "_finding": [
+    "K3"
+  ],
+  "_spec": [
+    "SPEC.md:1709-1719"
+  ],
+  "_open": true,
+  "_note": "An alias is unique \"after composition resolution\" and takes no prefix. Proposed: the composition reports the collision with both files, and the alias stays on both units. A lookup of login finds one:x, the first declared in the composed manifest: for an alias the earlier include wins. The validator reports the collision of the composed manifest as well."
+}

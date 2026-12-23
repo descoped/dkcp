@@ -1,0 +1,29 @@
+{
+  "valid": true,
+  "unit_count": 2,
+  "units": [
+    {
+      "id": "x",
+      "from": "a.yaml"
+    },
+    {
+      "id": "y",
+      "from": "c.yaml"
+    }
+  ],
+  "values": {
+    "units.0.depends_on": [
+      "y"
+    ]
+  },
+  "codes": [],
+  "_finding": [
+    "K20",
+    "K3"
+  ],
+  "_spec": [
+    "RFC-0014:86-87"
+  ],
+  "_open": true,
+  "_note": "Without a prefix the ids are merged flat. The reference of a.yaml names no unit there and names the unit of c.yaml in the composed manifest, with no diagnostic. This is the one way a dangling reference may come to name a unit of another file, and the author of the composing manifest chose it by leaving out the prefix."
+}

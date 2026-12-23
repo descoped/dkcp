@@ -95,7 +95,7 @@ const proposedCompositionDir = "proposed/composition"
 // pass.
 const (
 	wantProposedCompositionPassed        = 9
-	wantProposedCompositionOpenAgreeing  = 32
+	wantProposedCompositionOpenAgreeing  = 44
 	wantProposedCompositionOpenDiffering = 0
 	wantProposedCompositionFailed        = 0
 )

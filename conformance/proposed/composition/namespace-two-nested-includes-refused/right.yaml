@@ -1,0 +1,6 @@
+kcp_version: "0.34"
+project: right
+composition:
+  includes:
+    - source: c.yaml
+      as: core

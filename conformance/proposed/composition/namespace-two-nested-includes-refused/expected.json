@@ -1,0 +1,15 @@
+{
+  "error": "composition_prefix_conflict",
+  "codes": [
+    "composition_prefix_conflict"
+  ],
+  "_finding": [
+    "K20"
+  ],
+  "_spec": [
+    "SPEC.md:1244",
+    "RFC-0014:137"
+  ],
+  "_open": true,
+  "_note": "The composing manifest declares no prefix. Two manifests that it includes use the prefix core for two different manifests, and their ids meet one level up."
+}

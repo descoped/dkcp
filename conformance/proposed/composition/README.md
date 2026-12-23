@@ -3,7 +3,7 @@
 Cases for manifest composition, SPEC §3.11: the resolution order, the `as` prefix, overrides, excludes, include
 integrity, cycles and limits. Upstream's suite has none
 ([finding K1](../../../docs/spec-findings.md)). Each case pins one rule: either the text of the specification, or
-the resolution of a finding K1 to K19 in [`docs/spec-findings.md`](../../../docs/spec-findings.md) where the text
+the resolution of a finding K1 to K20 in [`docs/spec-findings.md`](../../../docs/spec-findings.md) where the text
 is silent or says two things.
 
 Every expected value was derived by hand from the rule the case names. No KCP implementation produced any of them.
@@ -86,6 +86,18 @@ signature of an included manifest.
 | `prefix-with-colon-refused` | K2 | yes | The grammar of `as` |
 | `prefix-nested` | K2 | yes | Prefixes stack, the outermost first |
 | `prefix-references-rewritten` | K3 | yes | References inside an included manifest take the prefix; a dangling one is not captured; aliases are unchanged |
+| `alias-of-two-includes-warns` | K3 | yes | One alias in two includes: a warning, the alias stays on both units |
+| `relationships-that-differ-are-kept` | K3 | yes | Relationships are carried; two that say the same are one, two that differ in another field are both kept |
+| `namespace-declared-id-refused` | K20 | yes | An included file may not declare an id under the prefix of another include |
+| `namespace-nested-include-refused` | K20 | yes | An include without a prefix may not bring another manifest under a prefix in use |
+| `namespace-two-nested-includes-refused` | K20 | yes | The same between two includes without a prefix |
+| `namespace-two-includes-one-prefix-refused` | K20 | yes | Two manifests may not have the same `as` |
+| `namespace-one-manifest-by-two-paths` | K20, K4 | yes | One manifest under one prefix by two paths is no conflict |
+| `namespace-same-string-from-two-parents-refused` | K20 | yes | Nested prefixes that spell one string |
+| `namespace-local-unit-added-refused` | K20, K5 | yes | The composing manifest may not add a unit under a prefix |
+| `namespace-local-unit-replaces` | K20, K5 | yes | It may replace a unit there: the include supplies the id |
+| `namespace-prefix-equal-to-an-id` | K20 | yes | A prefix and a unit id that are the same word never meet |
+| `namespace-flat-include-shares-ids` | K20, K3 | yes | Without a prefix a dangling reference may name a unit of another include |
 | `collision-later-include-wins` | K4 | yes | The later include wins, with a warning, at the later position |
 | `diamond-is-not-a-cycle` | K4, K11 | yes | Two paths to one manifest: no cycle, no collision, one copy |
 | `local-unit-replaces-whole` | K5 | yes | A local unit replaces an included unit as a whole and inherits nothing |
@@ -119,5 +131,5 @@ signature of an included manifest.
 | `root-hints-that-hold-are-kept` | K19 | yes | A computed root hint that holds is carried |
 | `included-manifest-with-yaml-directive` | V15 | | An included manifest may begin with `%YAML 1.2`; the pin covers the directive |
 
-`TestConformanceProposedComposition` in `conformance/composition_test.go` runs every case: 9 pass, 32 are open and
+`TestConformanceProposedComposition` in `conformance/composition_test.go` runs every case: 9 pass, 44 are open and
 agree with the code, none differs and none fails.

@@ -1,0 +1,12 @@
+kcp_version: "0.34"
+project: right
+composition:
+  includes:
+    - source: a.yaml
+      as: core
+units:
+  - id: right
+    path: right.md
+    intent: "What is right?"
+    scope: global
+    audience: [agent]

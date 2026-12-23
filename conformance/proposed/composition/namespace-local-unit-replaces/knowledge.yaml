@@ -1,0 +1,13 @@
+kcp_version: "0.34"
+project: replacement
+composition:
+  includes:
+    - source: base.yaml
+      as: core
+units:
+  - id: "core:x"
+    path: core-x.md
+    intent: "What is core:x?"
+    scope: global
+    audience: [agent]
+    sensitivity: internal

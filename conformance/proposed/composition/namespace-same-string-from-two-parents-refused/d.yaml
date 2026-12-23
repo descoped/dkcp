@@ -1,0 +1,6 @@
+kcp_version: "0.34"
+project: d
+composition:
+  includes:
+    - source: e.yaml
+      as: a

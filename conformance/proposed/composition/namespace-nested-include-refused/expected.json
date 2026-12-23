@@ -1,0 +1,15 @@
+{
+  "error": "composition_prefix_conflict",
+  "codes": [
+    "composition_prefix_conflict"
+  ],
+  "_finding": [
+    "K20"
+  ],
+  "_spec": [
+    "SPEC.md:1244",
+    "RFC-0014:137"
+  ],
+  "_open": true,
+  "_note": "No file writes a colon. b.yaml is included without a prefix and itself includes c.yaml as core, so the units core:y and core:newer of c.yaml would stand beside the include that has the prefix core, and the dangling references of a.yaml would name them. Proposed: a prefix belongs to one manifest, also when an include without a prefix brings it."
+}

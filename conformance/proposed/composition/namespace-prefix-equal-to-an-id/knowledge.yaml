@@ -1,0 +1,7 @@
+kcp_version: "0.34"
+project: sameword
+composition:
+  includes:
+    - source: a.yaml
+      as: core
+    - source: c.yaml

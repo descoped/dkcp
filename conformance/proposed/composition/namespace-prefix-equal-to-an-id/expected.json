@@ -1,0 +1,36 @@
+{
+  "valid": true,
+  "unit_count": 3,
+  "units": [
+    {
+      "id": "core:x",
+      "from": "a.yaml"
+    },
+    {
+      "id": "core",
+      "from": "c.yaml"
+    },
+    {
+      "id": "y",
+      "from": "c.yaml"
+    }
+  ],
+  "values": {
+    "units.0.depends_on": [
+      "core:y",
+      "core:core"
+    ]
+  },
+  "codes": [
+    "dangling_depends_on",
+    "dangling_depends_on"
+  ],
+  "_finding": [
+    "K20"
+  ],
+  "_spec": [
+    "SPEC.md:1244"
+  ],
+  "_open": true,
+  "_note": "The unit core and the prefix core are two things: no id begins with core: except those of a.yaml. Both references of x stay dangling."
+}

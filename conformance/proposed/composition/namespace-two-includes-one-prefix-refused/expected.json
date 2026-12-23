@@ -1,0 +1,15 @@
+{
+  "error": "composition_prefix_conflict",
+  "codes": [
+    "composition_prefix_conflict"
+  ],
+  "_finding": [
+    "K20"
+  ],
+  "_spec": [
+    "SPEC.md:1244",
+    "RFC-0014:137"
+  ],
+  "_open": true,
+  "_note": "The text says \"namespace prefix for all unit ids from this source\" and does not say whether two includes may have the same one. RFC-0014 says \"Namespaced includes do not collide\", which holds only when they may not. Proposed: an error. The unit y of c.yaml would otherwise be what x of a.yaml depends on."
+}

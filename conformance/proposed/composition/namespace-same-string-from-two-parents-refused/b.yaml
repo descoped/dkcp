@@ -1,0 +1,6 @@
+kcp_version: "0.34"
+project: b
+composition:
+  includes:
+    - source: leaf.yaml
+      as: b

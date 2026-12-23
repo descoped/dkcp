@@ -1,0 +1,13 @@
+kcp_version: "0.34"
+project: b
+units:
+  - id: "core:newer"
+    path: core-newer.md
+    intent: "What is core:newer?"
+    scope: global
+    audience: [agent]
+  - id: "core:y"
+    path: core-y.md
+    intent: "What is core:y?"
+    scope: global
+    audience: [agent]
