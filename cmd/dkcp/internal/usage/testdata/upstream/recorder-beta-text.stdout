@@ -1,0 +1,16 @@
+
+[1mKCP Usage Statistics[0m [2m(last 30 days)[0m
+
+  Queries served:  [1m3[0m
+  Units fetched:   [1m4[0m
+  Tokens saved:    [32m4.7k[0m
+
+[1mTop Units[0m
+  [36mapi-reference                   [0m   2 fetches[2m (2.3k tokens saved)[0m
+  [36mrounds-up-1250                  [0m   1 fetches[2m (1.3k tokens saved)[0m
+  [36mrounds-down-1150                [0m   1 fetches[2m (1.1k tokens saved)[0m
+
+[1mTop Queries[0m
+  [2m   2x[0m "error handling"
+  [2m   1x[0m "rate limits <100 & "quoted" \ back/slash"
+

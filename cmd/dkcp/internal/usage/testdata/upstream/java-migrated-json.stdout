@@ -1,0 +1,45 @@
+{
+  "period_days": 30,
+  "total_searches": 1,
+  "total_gets": 3,
+  "total_events": 4,
+  "tokens_saved": 15000,
+  "top_units": [
+    {
+      "unit_id": "deploy-guide",
+      "access_count": 2,
+      "tokens_saved": 15000
+    },
+    {
+      "unit_id": "overview",
+      "access_count": 1,
+      "tokens_saved": 0
+    }
+  ],
+  "top_queries": [
+    {
+      "query": "how do I deploy?",
+      "count": 1
+    }
+  ],
+  "projects": [
+    "alpha"
+  ],
+  "grant_requests": {
+    "requests": 2,
+    "granted": 1,
+    "denied": 0,
+    "expired": 0,
+    "pending": 1,
+    "by_trigger": [
+      {
+        "trigger": "requires_approval",
+        "count": 1
+      },
+      {
+        "trigger": "insufficient_authority_level",
+        "count": 1
+      }
+    ]
+  }
+}

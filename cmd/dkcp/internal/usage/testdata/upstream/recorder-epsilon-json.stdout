@@ -1,0 +1,49 @@
+{
+  "period_days": 30,
+  "total_searches": 6,
+  "total_gets": 6,
+  "total_events": 12,
+  "tokens_saved": 19750,
+  "top_units": [
+    {
+      "unit_id": "unit-x",
+      "access_count": 3,
+      "tokens_saved": 9000
+    },
+    {
+      "unit_id": "unit-y",
+      "access_count": 2,
+      "tokens_saved": 7000
+    },
+    {
+      "unit_id": "unit-z",
+      "access_count": 1,
+      "tokens_saved": 3750
+    }
+  ],
+  "top_queries": [
+    {
+      "query": "first question",
+      "count": 3
+    },
+    {
+      "query": "second question",
+      "count": 2
+    },
+    {
+      "query": "third question",
+      "count": 1
+    }
+  ],
+  "projects": [
+    "epsilon"
+  ],
+  "grant_requests": {
+    "requests": 0,
+    "granted": 0,
+    "denied": 0,
+    "expired": 0,
+    "pending": 0,
+    "by_trigger": []
+  }
+}

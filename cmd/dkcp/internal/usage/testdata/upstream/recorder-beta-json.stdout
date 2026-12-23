@@ -1,0 +1,45 @@
+{
+  "period_days": 30,
+  "total_searches": 3,
+  "total_gets": 4,
+  "total_events": 7,
+  "tokens_saved": 4700,
+  "top_units": [
+    {
+      "unit_id": "api-reference",
+      "access_count": 2,
+      "tokens_saved": 2300
+    },
+    {
+      "unit_id": "rounds-up-1250",
+      "access_count": 1,
+      "tokens_saved": 1250
+    },
+    {
+      "unit_id": "rounds-down-1150",
+      "access_count": 1,
+      "tokens_saved": 1150
+    }
+  ],
+  "top_queries": [
+    {
+      "query": "error handling",
+      "count": 2
+    },
+    {
+      "query": "rate limits <100 & \"quoted\" \\ back/slash",
+      "count": 1
+    }
+  ],
+  "projects": [
+    "beta"
+  ],
+  "grant_requests": {
+    "requests": 0,
+    "granted": 0,
+    "denied": 0,
+    "expired": 0,
+    "pending": 0,
+    "by_trigger": []
+  }
+}

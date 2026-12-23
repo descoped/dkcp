@@ -1,0 +1,97 @@
+{
+  "_note": "Finding U5 (the usage log, docs/spec-findings.md), with C2. Every reader of the usage database compares timestamps as text (`timestamp >= ?`), and text order is time order only when every value has one width. The form proposed for a writer: UTC, `YYYY-MM-DDTHH:MM:SS.sssZ`, always 24 characters with exactly three fractional digits. It is what JavaScript's Date.toISOString() prints, which is what upstream's kcp stats compares against. Each vector gives an `instant` (RFC 3339, any offset, up to nine fractional digits) and the text a writer stores for it (`stored`). The vectors are in ascending order of their instants, and a test also asserts that the stored texts are then in ascending byte order: equal when two instants share a millisecond, greater otherwise. The expected texts were written by hand.",
+  "finding": "U5",
+  "spec": "SPEC.md §17 (timestamp); RFC-0017 (usage_events.timestamp, 'ISO 8601 UTC')",
+  "vectors": [
+    {
+      "name": "unix-epoch",
+      "instant": "1970-01-01T00:00:00Z",
+      "stored": "1970-01-01T00:00:00.000Z",
+      "note": "Whole seconds get three zeros."
+    },
+    {
+      "name": "rfc-0017-example",
+      "instant": "2026-03-27T14:30:00Z",
+      "stored": "2026-03-27T14:30:00.000Z",
+      "note": "The example of RFC-0017, which has no fraction."
+    },
+    {
+      "name": "below-one-millisecond",
+      "instant": "2026-03-27T14:30:00.000999999Z",
+      "stored": "2026-03-27T14:30:00.000Z",
+      "note": "Digits after the third are cut, not rounded: the stored time is never later than the event."
+    },
+    {
+      "name": "one-millisecond",
+      "instant": "2026-03-27T14:30:00.001Z",
+      "stored": "2026-03-27T14:30:00.001Z",
+      "note": "Already in the form."
+    },
+    {
+      "name": "one-digit",
+      "instant": "2026-03-27T14:30:00.1Z",
+      "stored": "2026-03-27T14:30:00.100Z",
+      "note": "A shorter fraction is padded."
+    },
+    {
+      "name": "nine-digits",
+      "instant": "2026-03-27T14:30:00.123456789Z",
+      "stored": "2026-03-27T14:30:00.123Z",
+      "note": "Nanoseconds, as java.time.Instant can print them."
+    },
+    {
+      "name": "six-digits",
+      "instant": "2026-03-27T14:30:00.123999Z",
+      "stored": "2026-03-27T14:30:00.123Z",
+      "note": "Microseconds; cut, not rounded up to .124."
+    },
+    {
+      "name": "just-below-the-next-second",
+      "instant": "2026-03-27T14:30:00.9995Z",
+      "stored": "2026-03-27T14:30:00.999Z",
+      "note": "Cut, not rounded up to the next second."
+    },
+    {
+      "name": "positive-offset",
+      "instant": "2026-03-27T16:30:01+02:00",
+      "stored": "2026-03-27T14:30:01.000Z",
+      "note": "An offset is converted to UTC."
+    },
+    {
+      "name": "negative-offset",
+      "instant": "2026-03-27T09:30:02-05:00",
+      "stored": "2026-03-27T14:30:02.000Z",
+      "note": "An offset is converted to UTC."
+    },
+    {
+      "name": "offset-changes-the-date",
+      "instant": "2026-03-28T00:30:00+01:00",
+      "stored": "2026-03-27T23:30:00.000Z",
+      "note": "The UTC date is the day before."
+    },
+    {
+      "name": "leap-day",
+      "instant": "2028-02-29T12:00:00.5Z",
+      "stored": "2028-02-29T12:00:00.500Z",
+      "note": "A leap day."
+    },
+    {
+      "name": "last-millisecond-of-a-year",
+      "instant": "2028-12-31T23:59:59.999Z",
+      "stored": "2028-12-31T23:59:59.999Z",
+      "note": "The last value of a year."
+    },
+    {
+      "name": "first-instant-of-a-year",
+      "instant": "2029-01-01T00:00:00Z",
+      "stored": "2029-01-01T00:00:00.000Z",
+      "note": "One millisecond later; the string is greater."
+    },
+    {
+      "name": "last-four-digit-year",
+      "instant": "9999-12-31T23:59:59.999999999Z",
+      "stored": "9999-12-31T23:59:59.999Z",
+      "note": "The greatest value of the form."
+    }
+  ]
+}

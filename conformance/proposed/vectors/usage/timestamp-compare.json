@@ -1,0 +1,151 @@
+{
+  "_note": "Finding U5 (the usage log, docs/spec-findings.md), with C2. How a reader decides whether an event is in the period: upstream's kcp stats and kcp-dashboard, and dkcp stats, run `timestamp >= ?` on the stored text, with the start of the period as text. Each vector gives a `stored` timestamp, the start `since` (in the fixed form of timestamp-format.json), whether the byte comparison counts the event (`counted`: stored >= since, byte by byte, a shorter text first when it is a prefix) and whether the event's instant is in the period (`in_period`). For a stored value in the fixed form the two always agree. For the other forms that upstream's writers produce they disagree at the edge of the period, in both directions; those vectors have 'though' in their names. A reader that compares text must give `counted`; the vectors pin the comparison, and show why a writer must use the fixed form. The expected values were worked out by hand, byte by byte; the notes say which bytes decide.",
+  "finding": "U5",
+  "spec": "SPEC.md §17 (timestamp); RFC-0017 (kcp stats); cli/src/stats.ts:59, :70",
+  "vectors": [
+    {
+      "name": "fixed-form-equal",
+      "stored": "2026-12-20T10:00:00.000Z",
+      "since": "2026-12-20T10:00:00.000Z",
+      "counted": true,
+      "in_period": true,
+      "note": "The start of the period is inclusive."
+    },
+    {
+      "name": "fixed-form-one-millisecond-before",
+      "stored": "2026-12-20T09:59:59.999Z",
+      "since": "2026-12-20T10:00:00.000Z",
+      "counted": false,
+      "in_period": false,
+      "note": "Before the period."
+    },
+    {
+      "name": "fixed-form-one-millisecond-after",
+      "stored": "2026-12-20T10:00:00.001Z",
+      "since": "2026-12-20T10:00:00.000Z",
+      "counted": true,
+      "in_period": true,
+      "note": "Inside the period."
+    },
+    {
+      "name": "fixed-form-next-day",
+      "stored": "2026-12-21T00:00:00.000Z",
+      "since": "2026-12-20T10:00:00.000Z",
+      "counted": true,
+      "in_period": true,
+      "note": "Inside the period."
+    },
+    {
+      "name": "fixed-form-previous-year",
+      "stored": "2025-12-31T23:59:59.999Z",
+      "since": "2026-12-20T10:00:00.000Z",
+      "counted": false,
+      "in_period": false,
+      "note": "Before the period."
+    },
+    {
+      "name": "whole-seconds-equal",
+      "stored": "2026-12-20T10:00:00Z",
+      "since": "2026-12-20T10:00:00.000Z",
+      "counted": true,
+      "in_period": true,
+      "note": "The form of RFC-0017's example and of kcp-dashboard's writer. After the common prefix the texts have 'Z' (0x5A) and '.' (0x2E): 'Z' is greater, so the event is counted. Here that is right."
+    },
+    {
+      "name": "whole-seconds-before",
+      "stored": "2026-12-20T09:59:59Z",
+      "since": "2026-12-20T10:00:00.000Z",
+      "counted": false,
+      "in_period": false,
+      "note": "The seconds decide before the texts differ in form."
+    },
+    {
+      "name": "whole-seconds-counted-though-before",
+      "stored": "2026-12-20T10:00:00Z",
+      "since": "2026-12-20T10:00:00.500Z",
+      "counted": true,
+      "in_period": false,
+      "note": "The anomaly of U5: the event is half a second before the period, and 'Z' > '.' counts it. A whole-second timestamp is counted when it is up to one second too old."
+    },
+    {
+      "name": "one-digit-equal",
+      "stored": "2026-12-20T10:00:00.5Z",
+      "since": "2026-12-20T10:00:00.500Z",
+      "counted": true,
+      "in_period": true,
+      "note": "After '.5' the texts have 'Z' and '0': 'Z' is greater. Right here."
+    },
+    {
+      "name": "one-digit-counted-though-before",
+      "stored": "2026-12-20T10:00:00.5Z",
+      "since": "2026-12-20T10:00:00.501Z",
+      "counted": true,
+      "in_period": false,
+      "note": "The same comparison, 'Z' > '0', counts an event one millisecond before the period."
+    },
+    {
+      "name": "six-digits-missed-though-equal",
+      "stored": "2026-12-20T10:00:00.123000Z",
+      "since": "2026-12-20T10:00:00.123Z",
+      "counted": false,
+      "in_period": true,
+      "note": "Microseconds, as java.time.Instant prints them when the nanoseconds are a multiple of 1000. After '.123' the texts have '0' (0x30) and 'Z' (0x5A): the event is the very instant the period starts, and is not counted."
+    },
+    {
+      "name": "six-digits-missed-though-after",
+      "stored": "2026-12-20T10:00:00.123456Z",
+      "since": "2026-12-20T10:00:00.123Z",
+      "counted": false,
+      "in_period": true,
+      "note": "456 microseconds inside the period, and not counted: '4' < 'Z'. An event with more than three digits is missed when it falls in the millisecond in which the period starts."
+    },
+    {
+      "name": "nine-digits-missed-though-after",
+      "stored": "2026-12-20T10:00:00.123456789Z",
+      "since": "2026-12-20T10:00:00.123Z",
+      "counted": false,
+      "in_period": true,
+      "note": "Nanoseconds: the same."
+    },
+    {
+      "name": "six-digits-next-millisecond",
+      "stored": "2026-12-20T10:00:00.124000Z",
+      "since": "2026-12-20T10:00:00.123Z",
+      "counted": true,
+      "in_period": true,
+      "note": "The third digit decides: '4' > '3'."
+    },
+    {
+      "name": "six-digits-previous-millisecond",
+      "stored": "2026-12-20T10:00:00.122999Z",
+      "since": "2026-12-20T10:00:00.123Z",
+      "counted": false,
+      "in_period": false,
+      "note": "The third digit decides: '2' < '3'."
+    },
+    {
+      "name": "offset-equal",
+      "stored": "2026-12-20T11:00:00+01:00",
+      "since": "2026-12-20T10:00:00.000Z",
+      "counted": true,
+      "in_period": true,
+      "note": "A zone offset, which ISO 8601 allows and no upstream writer was seen to write. The texts differ at the hour, '11' > '10'. Right here, by accident."
+    },
+    {
+      "name": "offset-counted-though-before",
+      "stored": "2026-12-20T11:30:00+02:00",
+      "since": "2026-12-20T10:00:00.000Z",
+      "counted": true,
+      "in_period": false,
+      "note": "09:30 UTC, half an hour before the period, counted because the local hour is greater. With offsets text order has nothing to do with time order, which is why the form is UTC only."
+    },
+    {
+      "name": "offset-missed-though-after",
+      "stored": "2026-12-20T05:30:00-05:00",
+      "since": "2026-12-20T10:00:00.000Z",
+      "counted": false,
+      "in_period": true,
+      "note": "10:30 UTC, inside the period, and not counted."
+    }
+  ]
+}

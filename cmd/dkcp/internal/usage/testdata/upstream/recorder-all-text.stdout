@@ -1,0 +1,32 @@
+
+[1mKCP Usage Statistics[0m [2m(last 36500 days)[0m
+
+  Queries served:  [1m26[0m
+  Units fetched:   [1m29[0m
+  Tokens saved:    [32m2.5M[0m
+  Projects:        alpha, beta, delta, epsilon, gamma
+
+[1mTop Units[0m
+  [36mdeploy-guide                    [0m   4 fetches[2m (30.0k tokens saved)[0m
+  [36mhandbook                        [0m   3 fetches[2m (2.4M tokens saved)[0m
+  [36munit-x                          [0m   3 fetches[2m (9.0k tokens saved)[0m
+  [36mapi-reference                   [0m   2 fetches[2m (2.3k tokens saved)[0m
+  [36moverview                        [0m   2 fetches
+  [36munit-y                          [0m   2 fetches[2m (7.0k tokens saved)[0m
+  [36ma-unit-id-that-is-longer-than-thirty-two-characters[0m   1 fetches[2m (9.0k tokens saved)[0m
+  [36mancient-unit                    [0m   1 fetches[2m (400 tokens saved)[0m
+  [36mblåbær-🫐                       [0m   1 fetches[2m (10 tokens saved)[0m
+  [36mold-unit                        [0m   1 fetches[2m (400 tokens saved)[0m
+
+[1mTop Queries[0m
+  [2m   4x[0m "how do I deploy?"
+  [2m   3x[0m "first question"
+  [2m   2x[0m "second question"
+  [2m   2x[0m "error handling"
+  [2m   2x[0m "authentication setup"
+  [2m   1x[0m "third question"
+  [2m   1x[0m "single question 08"
+  [2m   1x[0m "single question 07"
+  [2m   1x[0m "single question 06"
+  [2m   1x[0m "single question 05"
+

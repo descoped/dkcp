@@ -668,14 +668,57 @@ enforcement, which belongs to the Runtime class.
 
 ## 7. Observability
 
-### O1. The usage database has no schema in the spec (priority 2)
+### O1. The usage database has no schema in the spec (priority 1)
 
-- **Evidence.** §17 names five tables and gives no column types, keys or indexes. "The four stats counters" are
-  not named (`:4878`); "five lifecycle events" appear in a list of eight (`:4874`). Only the Java bridge writes the
-  database; the TypeScript `stats` command tells users to run a bridge that writes nothing.
-- **Recommendation.** Publish the DDL as a file in the spec repository with a `user_version`, and define the event
-  first as JSON (one object per line), with SQLite as one store for it. An implementation in a language without a
-  bundled SQLite can then conform.
+- **Evidence.** §17 (`SPEC.md:4860-4913`) gives table names and column names in prose: no types, no keys, no
+  indexes, and no reference to a DDL file. The RFCs it was promoted from have DDL for three of the five tables
+  (`usage_events` at `RFC-0017:68-86`, `render_events` and `quarantine_events` at `RFC-0018:626-651`), a typed
+  column list without keys for `grant_request_events` (`RFC-0026:293-306`), and nothing for
+  `prohibited_attempt_events`. "The four stats counters" are named only in §16 (`SPEC.md:4721`); the five
+  lifecycle events are named one by one only in `RFC-0017:115`.
+- **State: confirmed in code, and raised to priority 1.** Of the three reference bridges only the Java one writes
+  the database, and two more Cantara programs (`kcp-commands`, `kcp-dashboard serve`) write the same file. So the
+  missing schema is a defect today and not only a gap: see U1.
+- **Resolution in dkcp.** One schema file, `docs/proposals/usage-schema/usage-schema.sql` (five tables,
+  `user_version` 2), a JSON Schema for the event as one JSON object per line, and examples. The recorder embeds a
+  byte-equal copy of the schema file. The log is off by default.
+- **Proposed spec change.** Publish the DDL as a file in the spec repository with a `user_version` that names one
+  shape, and define the event first as JSON, with SQLite as one store for it. The proposal is
+  [`proposals/usage-schema/README.md`](proposals/usage-schema/README.md).
+
+### Usage log: U1 to U15
+
+Found while writing the usage log and `dkcp stats`. The full evidence is in
+[`findings-inbox/usage.md`](findings-inbox/usage.md).
+
+| # | Finding | Resolution in dkcp | Priority |
+|---|---|---|---|
+| U1 | Three writers create three different `usage_events` tables (10, 10 and 8 columns; `RFC-0017` has 11). Each runs `CREATE TABLE IF NOT EXISTS`, so the first to run decides the shape of the file and the others keep it | Opening an existing file adds what is missing in one transaction and never rewrites a row (R1). Tests migrate a database in each of the three forms | 1 |
+| U2 | `user_version` identifies nothing: version 1 names two shapes and version 0 two more; one writer sets 1 on every start without reading it | Version 2 names one shape. A newer version is refused with `usage_schema_newer` and the file is not changed | 1 |
+| U3 | `correlation_id` is in the spec and in no writer's table; `session_id` is in the writers and `RFC-0017` and missing from §17 | Both columns exist. A `correlation_id` must be a W3C `traceparent` | 2 |
+| U4 | The event type `filter` is written and read by reference programs and is in no spec text, while `RFC-0018:620` calls the list closed. Nothing writes the five lifecycle events | `filter` is accepted; the nine types are one list | 2 |
+| U5 | Four timestamp forms are compared as strings, so events at the edge of a period can be miscounted by up to a second | One form, `YYYY-MM-DDTHH:MM:SS.sssZ`, always | 2 |
+| U6 | The spec names `prohibited_attempt_events`; the only code that stores such events uses `prohibited_attempts` with other column names | The spec's name and columns | 2 |
+| U7 | In `grant_request_events`, `id` is not the row key; `row_id` is, and the spec does not list it | Both columns, as the Java bridge has them | 3 |
+| U8 | `kcp stats` stops with "no such table" on an empty file or one with only the grant table; `RFC-0017:207` requires it not to | A missing table is zero events | 2 |
+| U9 | The order of the top lists among equal counts is undefined. Measured: it changes with the file's indexes and with `--project`, and with the limit of ten it changes which entries are listed | Sorted by count, then by key in ascending byte order. The schema keeps exactly `RFC-0017`'s four indexes, because a fifth changes the reference tool's output | 2 |
+| U10 | Smaller differences between `kcp stats` and its RFC: `--project` does not filter the grant numbers, `pending` can be negative, `--days 0` becomes 30, `KCP_USAGE_DB` is specified and read by no reference program, the numbers are not read in one snapshot | Each decided and tested; `dkcp stats` reads in one snapshot and writes control characters in stored text as `\xNN` | 3 |
+| U11 | "Local-only" data sits in a file created with the process's default mode, with no retention rule; nothing says who on the machine may read it | A new database is `0600`, a new directory `0700`. An option stores each query as a keyed hash | 2 |
+| U12 | `token_estimate` has two definitions in `RFC-0017` (characters / 4, and the declared hint) | The declared hint | 3 |
+| U13 | What is recorded per event is stated only by the Java bridge's code | The same: a search with its result count and the manifest's token total; a unit read only after a successful read, under the canonical id | 3 |
+| U14 | `render_events` and `quarantine_events` exist in no code | Created, not written | 3 |
+| U15 | Writers that start together: SQLite answers `PRAGMA journal_mode = WAL` with busy at once, whatever the busy timeout, when another connection holds the write lock (measured: one of six openers refused after about 1 ms with a 5 s timeout). §17 only says WAL | The opening is repeated for a bounded time and then fails with `usage_database_busy`. The schema is created or migrated in one `BEGIN IMMEDIATE` transaction that reads `user_version` again inside it. A failed opening never deletes the file: another writer may already have it open. Tested with eight real processes on four starting states | 2 |
+
+**Checked against the reference tool.** The reference CLI at `v0.34.0` read a database written by dkcp's recorder,
+one in the Java bridge's form (before and after dkcp's migration) and one in `kcp-dashboard`'s form, in 18 runs.
+Every number equals `dkcp stats`. Eight runs are byte-identical; the other ten differ only in the order among
+entries with equal counts (U9). The recorded output is committed, so the comparison repeats without Node.
+
+**Fixtures.** Four vector files in `conformance/proposed/vectors/usage/` pin what is a pure rule: the
+`correlation_id` (U3, 27 cases), the stored form of a timestamp and its order (U5, 15 cases), how a reader compares
+the forms in use (U5, 18 cases) and the order among equal counts (U9, 13 cases). The schema file, the JSON Schema
+and the examples are in `docs/proposals/usage-schema/`. They move to `conformance/proposed/observability/` when the
+proposal is accepted.
 
 ---
 

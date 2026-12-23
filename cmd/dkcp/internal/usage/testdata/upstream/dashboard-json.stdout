@@ -1,0 +1,20 @@
+{
+  "period_days": 30,
+  "total_searches": 0,
+  "total_gets": 0,
+  "total_events": 2,
+  "tokens_saved": 0,
+  "top_units": [],
+  "top_queries": [],
+  "projects": [
+    "beta"
+  ],
+  "grant_requests": {
+    "requests": 0,
+    "granted": 0,
+    "denied": 0,
+    "expired": 0,
+    "pending": 0,
+    "by_trigger": []
+  }
+}

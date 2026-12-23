@@ -1,0 +1,364 @@
+{
+  "_note": "Finding U9 (the usage log, docs/spec-findings.md), with C2. The lists a stats reader prints (top units, top queries, grant requests by trigger) are sorted by count, and upstream's queries name no second sort key: among equal counts the order, and with a limit the choice of entries, is whatever SQLite's query plan gives, and it changes with the indexes of the file. The rule proposed: count descending, then the key in ascending order of its UTF-8 bytes (SQLite's BINARY collation, which is also Unicode code point order), with no case folding, trimming or normalization. Each vector gives `counts` (a key and how often it occurs, in the order the rows are written), a `limit`, and `ranking`, the full expected order. A list with a limit is the first `limit` entries of `ranking`; a list without one is all of it. The rankings were worked out by hand from the bytes in the notes.",
+  "finding": "U9",
+  "spec": "SPEC.md §17; RFC-0017 (kcp stats); cli/src/stats.ts:91, :102, :138",
+  "vectors": [
+    {
+      "name": "counts-decide",
+      "counts": [
+        {
+          "key": "c",
+          "count": 1
+        },
+        {
+          "key": "a",
+          "count": 3
+        },
+        {
+          "key": "b",
+          "count": 2
+        }
+      ],
+      "limit": 10,
+      "ranking": [
+        "a",
+        "b",
+        "c"
+      ],
+      "note": "The greater count comes first."
+    },
+    {
+      "name": "count-before-key",
+      "counts": [
+        {
+          "key": "a",
+          "count": 1
+        },
+        {
+          "key": "z",
+          "count": 5
+        }
+      ],
+      "limit": 10,
+      "ranking": [
+        "z",
+        "a"
+      ],
+      "note": "The key only decides among equal counts."
+    },
+    {
+      "name": "ties-in-ascending-order",
+      "counts": [
+        {
+          "key": "zeta",
+          "count": 2
+        },
+        {
+          "key": "alpha",
+          "count": 2
+        },
+        {
+          "key": "mid",
+          "count": 2
+        }
+      ],
+      "limit": 10,
+      "ranking": [
+        "alpha",
+        "mid",
+        "zeta"
+      ],
+      "note": "Equal counts: ascending order of the key's bytes, whatever the order of the rows."
+    },
+    {
+      "name": "upper-case-before-lower-case",
+      "counts": [
+        {
+          "key": "apple",
+          "count": 1
+        },
+        {
+          "key": "Zebra",
+          "count": 1
+        },
+        {
+          "key": "Apple",
+          "count": 1
+        }
+      ],
+      "limit": 10,
+      "ranking": [
+        "Apple",
+        "Zebra",
+        "apple"
+      ],
+      "note": "Byte order: 'A' (0x41) < 'Z' (0x5A) < 'a' (0x61). No case folding."
+    },
+    {
+      "name": "punctuation-and-digits",
+      "counts": [
+        {
+          "key": "unit_1",
+          "count": 1
+        },
+        {
+          "key": "unit-2",
+          "count": 1
+        },
+        {
+          "key": "unit.1",
+          "count": 1
+        },
+        {
+          "key": "unit-10",
+          "count": 1
+        }
+      ],
+      "limit": 10,
+      "ranking": [
+        "unit-10",
+        "unit-2",
+        "unit.1",
+        "unit_1"
+      ],
+      "note": "'-' (0x2D) < '.' (0x2E) < '_' (0x5F), and 'unit-10' before 'unit-2' because '1' < '2': bytes, not numbers."
+    },
+    {
+      "name": "a-prefix-comes-first",
+      "counts": [
+        {
+          "key": "deploy-guide",
+          "count": 1
+        },
+        {
+          "key": "dep",
+          "count": 1
+        },
+        {
+          "key": "deploy",
+          "count": 1
+        }
+      ],
+      "limit": 10,
+      "ranking": [
+        "dep",
+        "deploy",
+        "deploy-guide"
+      ],
+      "note": "A key that is a prefix of another is the smaller."
+    },
+    {
+      "name": "leading-space",
+      "counts": [
+        {
+          "key": "lead",
+          "count": 1
+        },
+        {
+          "key": " lead",
+          "count": 1
+        }
+      ],
+      "limit": 10,
+      "ranking": [
+        " lead",
+        "lead"
+      ],
+      "note": "A space (0x20) is a byte like any other; nothing is trimmed."
+    },
+    {
+      "name": "beyond-ascii",
+      "counts": [
+        {
+          "key": "éclair",
+          "count": 1
+        },
+        {
+          "key": "zebra",
+          "count": 1
+        },
+        {
+          "key": "ære",
+          "count": 1
+        },
+        {
+          "key": "~tilde",
+          "count": 1
+        }
+      ],
+      "limit": 10,
+      "ranking": [
+        "zebra",
+        "~tilde",
+        "ære",
+        "éclair"
+      ],
+      "note": "UTF-8 bytes: 'z' (0x7A) < '~' (0x7E) < 'æ' (0xC3 0xA6) < 'é' (0xC3 0xA9). A language's alphabet would put 'é' near 'e'."
+    },
+    {
+      "name": "code-point-order-not-utf-16-order",
+      "counts": [
+        {
+          "key": "😀",
+          "count": 1
+        },
+        {
+          "key": "～",
+          "count": 1
+        }
+      ],
+      "limit": 10,
+      "ranking": [
+        "～",
+        "😀"
+      ],
+      "note": "U+FF5E is 0xEF 0xBD 0x9E and U+1F600 is 0xF0 0x9F 0x98 0x80, so U+FF5E comes first. Comparing UTF-16 code units, as JavaScript's default sort does, gives the reverse (0xD83D < 0xFF5E)."
+    },
+    {
+      "name": "no-normalization",
+      "counts": [
+        {
+          "key": "é",
+          "count": 1
+        },
+        {
+          "key": "e\u0301",
+          "count": 1
+        }
+      ],
+      "limit": 10,
+      "ranking": [
+        "e\u0301",
+        "é"
+      ],
+      "note": "The first key is 'e' followed by U+0301 (0x65 0xCC 0x81), the second is U+00E9 (0xC3 0xA9). They look alike and are two keys; 0x65 < 0xC3."
+    },
+    {
+      "name": "the-limit-cuts-among-ties",
+      "counts": [
+        {
+          "key": "k12",
+          "count": 1
+        },
+        {
+          "key": "k11",
+          "count": 1
+        },
+        {
+          "key": "k10",
+          "count": 1
+        },
+        {
+          "key": "k09",
+          "count": 1
+        },
+        {
+          "key": "k08",
+          "count": 1
+        },
+        {
+          "key": "k07",
+          "count": 1
+        },
+        {
+          "key": "k06",
+          "count": 1
+        },
+        {
+          "key": "k05",
+          "count": 1
+        },
+        {
+          "key": "k04",
+          "count": 1
+        },
+        {
+          "key": "k03",
+          "count": 1
+        },
+        {
+          "key": "k02",
+          "count": 1
+        },
+        {
+          "key": "k01",
+          "count": 1
+        },
+        {
+          "key": "top",
+          "count": 2
+        }
+      ],
+      "limit": 10,
+      "ranking": [
+        "top",
+        "k01",
+        "k02",
+        "k03",
+        "k04",
+        "k05",
+        "k06",
+        "k07",
+        "k08",
+        "k09",
+        "k10",
+        "k11",
+        "k12"
+      ],
+      "note": "Twelve keys seen once and a limit of ten: the list is 'top' and k01 to k09. Which nine of the twelve are listed is defined; upstream's query leaves it to the query plan."
+    },
+    {
+      "name": "the-limit-keeps-the-greater-counts",
+      "counts": [
+        {
+          "key": "a",
+          "count": 1
+        },
+        {
+          "key": "b",
+          "count": 1
+        },
+        {
+          "key": "c",
+          "count": 1
+        },
+        {
+          "key": "d",
+          "count": 2
+        },
+        {
+          "key": "e",
+          "count": 2
+        }
+      ],
+      "limit": 3,
+      "ranking": [
+        "d",
+        "e",
+        "a",
+        "b",
+        "c"
+      ],
+      "note": "A limit of three: both keys with count 2, then the first key with count 1."
+    },
+    {
+      "name": "a-limit-of-one",
+      "counts": [
+        {
+          "key": "b",
+          "count": 4
+        },
+        {
+          "key": "a",
+          "count": 4
+        }
+      ],
+      "limit": 1,
+      "ranking": [
+        "a",
+        "b"
+      ],
+      "note": "Two keys tie for first; the smaller key is the one listed."
+    }
+  ]
+}

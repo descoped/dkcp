@@ -1,0 +1,157 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "KCP usage log event",
+  "description": "One event of the KCP usage log (SPEC.md §17) as a JSON object. A usage log in JSON Lines form is a UTF-8 text file with one such object per line. Every key of an event is present; a value that is not set is null. The keys are the column names of usage-schema.sql, and \"kind\" names the table.",
+  "oneOf": [
+    { "$ref": "#/$defs/usage" },
+    { "$ref": "#/$defs/render" },
+    { "$ref": "#/$defs/grant_request" },
+    { "$ref": "#/$defs/prohibited_attempt" }
+  ],
+  "$defs": {
+    "timestamp": {
+      "description": "UTC, RFC 3339 with the letter Z. A writer writes exactly three fractional digits; a reader accepts zero to nine.",
+      "type": "string",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{1,9})?Z$"
+    },
+    "traceparent": {
+      "description": "A W3C Trace Context traceparent of version 00, or null.",
+      "type": ["string", "null"],
+      "pattern": "^00-[0-9a-f]{32}-[0-9a-f]{16}-[0-9a-f]{2}$"
+    },
+    "text": {
+      "type": ["string", "null"]
+    },
+    "count": {
+      "type": ["integer", "null"],
+      "minimum": 0
+    },
+    "sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "usage": {
+      "description": "A row of usage_events.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind", "timestamp", "event_type", "project", "query", "unit_id", "result_count",
+        "token_estimate", "manifest_token_total", "correlation_id", "session_id"
+      ],
+      "properties": {
+        "kind": { "const": "usage" },
+        "timestamp": { "$ref": "#/$defs/timestamp" },
+        "event_type": {
+          "description": "The first eight are SPEC.md §17. \"filter\" is written by kcp-commands and kcp-dashboard and is proposed for the list.",
+          "enum": [
+            "search", "get_unit", "inject", "skill_selected", "plan_formed", "conclusion",
+            "action_trace", "verdict_emitted", "filter"
+          ]
+        },
+        "project": { "type": "string", "minLength": 1 },
+        "query": {
+          "description": "The search text, or \"hmac-sha256:\" and 64 hex digits when the writer stores a keyed hash.",
+          "$ref": "#/$defs/text"
+        },
+        "unit_id": { "$ref": "#/$defs/text" },
+        "result_count": { "$ref": "#/$defs/count" },
+        "token_estimate": { "$ref": "#/$defs/count" },
+        "manifest_token_total": { "$ref": "#/$defs/count" },
+        "correlation_id": { "$ref": "#/$defs/traceparent" },
+        "session_id": { "$ref": "#/$defs/text" }
+      }
+    },
+    "render": {
+      "description": "A row of render_events with its rows of quarantine_events.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind", "timestamp", "source_path", "source_sha256", "origin", "tier", "pinned",
+        "renderer_version", "lint_rules", "fields_in", "fields_rendered", "fields_dropped",
+        "fields_quarantined", "quarantined"
+      ],
+      "properties": {
+        "kind": { "const": "render" },
+        "timestamp": { "$ref": "#/$defs/timestamp" },
+        "source_path": { "type": "string" },
+        "source_sha256": { "$ref": "#/$defs/sha256" },
+        "origin": { "$ref": "#/$defs/text" },
+        "tier": { "enum": ["trusted", "known", "unsigned", "failed"] },
+        "pinned": { "type": "boolean" },
+        "renderer_version": { "type": "string" },
+        "lint_rules": { "type": "string" },
+        "fields_in": { "type": "integer", "minimum": 0 },
+        "fields_rendered": { "type": "integer", "minimum": 0 },
+        "fields_dropped": { "type": "integer", "minimum": 0 },
+        "fields_quarantined": { "type": "integer", "minimum": 0 },
+        "quarantined": {
+          "description": "One entry per row of quarantine_events. The table's render_event_id is the nesting.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["field_path", "reason", "original_sha256"],
+            "properties": {
+              "field_path": { "type": "string" },
+              "reason": { "type": "string" },
+              "original_sha256": { "$ref": "#/$defs/sha256" }
+            }
+          }
+        }
+      }
+    },
+    "grant_request": {
+      "description": "A row of grant_request_events: one state transition of a grant request.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind", "id", "timestamp", "event_type", "trigger", "task_type_ref", "agent_ref",
+        "binding_source_refs", "current_effective_level", "requested_level", "grantor_role",
+        "resolved_by", "correlation_id"
+      ],
+      "properties": {
+        "kind": { "const": "grant_request" },
+        "id": { "type": "string", "minLength": 1 },
+        "timestamp": { "$ref": "#/$defs/timestamp" },
+        "event_type": { "enum": ["created", "granted", "denied", "expired"] },
+        "trigger": {
+          "enum": ["requires_approval", "insufficient_authority_level", "confidence_below_threshold", null]
+        },
+        "task_type_ref": { "$ref": "#/$defs/text" },
+        "agent_ref": { "$ref": "#/$defs/text" },
+        "binding_source_refs": {
+          "description": "An array here; the same array as JSON text in the SQLite column.",
+          "type": ["array", "null"],
+          "items": { "type": "string" }
+        },
+        "current_effective_level": { "$ref": "#/$defs/text" },
+        "requested_level": { "$ref": "#/$defs/text" },
+        "grantor_role": { "$ref": "#/$defs/text" },
+        "resolved_by": { "$ref": "#/$defs/text" },
+        "correlation_id": { "$ref": "#/$defs/traceparent" }
+      }
+    },
+    "prohibited_attempt": {
+      "description": "A row of prohibited_attempt_events. This is the wire format SPEC.md §17 already defines; conformance/fixtures/observability/prohibited-attempt.json is an instance.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind", "timestamp", "unit_id", "playbook_id", "step_id", "dimension", "token",
+        "matched_pattern", "binding_source", "acknowledged_by", "correlation_id"
+      ],
+      "properties": {
+        "kind": { "const": "prohibited_attempt" },
+        "timestamp": { "$ref": "#/$defs/timestamp" },
+        "unit_id": { "type": "string", "minLength": 1 },
+        "playbook_id": { "$ref": "#/$defs/text" },
+        "step_id": { "$ref": "#/$defs/text" },
+        "dimension": { "enum": ["tools", "paths", "capabilities"] },
+        "token": { "type": "string" },
+        "matched_pattern": { "type": "string" },
+        "binding_source": { "enum": ["skill", "playbook", "both"] },
+        "acknowledged_by": { "$ref": "#/$defs/text" },
+        "correlation_id": { "$ref": "#/$defs/traceparent" }
+      }
+    }
+  }
+}
