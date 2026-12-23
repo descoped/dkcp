@@ -15,7 +15,7 @@ beside it may. Tests, CI scripts and other programs match the code.
   in [`spec-findings.md`](spec-findings.md).
 - Two packages may use one word for the same thing; such a code is listed under each.
 
-410 codes in 9 packages.
+474 codes in 11 packages.
 
 ## Reading and validating a manifest
 
@@ -391,12 +391,90 @@ Reasons for the decisions of the `governance` package. No command prints them ye
 | `playbook_step_grant_refused` | - | The step's grant request was denied or expired, which aborts the run. |  |
 | `playbook_step_reenactment_granted` | - | The step failed with on_failure: escalate and the request was granted, so it may be enacted again. |  |
 | `playbook_step_in_flight_at_abort` | - | The step was running when the run aborted. It must be cancelled, or left to finish and recorded as superseded. |  |
-| `playbook_step_completed` | - | CodeStepCompleted, CodeStepRunning, CodeStepFailed: why a step that already ran is not enactable. |  |
-| `playbook_step_running` | - |  |  |
-| `playbook_step_failed` | - |  |  |
+| `playbook_step_completed` | - | The step already ran to its end, so it is not enactable again. |  |
+| `playbook_step_running` | - | The step is running, so it is not enactable now. |  |
+| `playbook_step_failed` | - | The step ran and failed, so it is not enactable. |  |
 | `playbook_step_blocked` | - | The step can no longer be enacted in this run. |  |
 | `playbook_step_escalation_required` | - | An escalation trigger of the step fires, so a grant request must be raised before the step is enacted. |  |
 | `playbook_step_attempts_limit_exceeded` | - | A decision was asked for more than MaxAttempts attempts. |  |
+
+## Queries
+
+Why the `query` package refuses a request, leaves a unit out, or matched it. No command prints them yet. Its warnings are in the first list. Declared in `query`.
+
+| Code | Severity | Meaning | See |
+|---|---|---|---|
+| `alias` | - | A term matched an alias of the unit. |  |
+| `id` | - | A term matched the unit's id. |  |
+| `intent` | - | A term matched the unit's intent. |  |
+| `path` | - | A term matched the unit's path. |  |
+| `trigger` | - | A term matched one of the unit's triggers. |  |
+| `audience` | - | The unit's audience does not include the request's. |  |
+| `scope` | - | The unit's scope is not the request's. |  |
+| `kind` | - | The unit's kind is not the request's. |  |
+| `format` | - | The unit's format is not the request's. |  |
+| `deprecated` | - | The unit is deprecated. |  |
+| `sensitivity` | - | The unit's sensitivity is above the ceiling. |  |
+| `sensitivity_unknown` | - | A ceiling is set and the unit declares no sensitivity, or one outside the vocabulary. |  |
+| `capabilities` | - | The unit requires a capability the agent lacks. |  |
+| `stale` | - | The unit is stale by its freshness policy. |  |
+| `outside_validity` | - | The evaluation date is outside the unit's validity window. |  |
+| `no_match` | - | Terms were given and the unit scored 0. |  |
+| `not_for_strict` | - | A not_for entry matched and not_for_strict is true. |  |
+| `superseded` | - | The unit's superseded_by successor is a candidate. |  |
+| `estimate_missing` | - | A budget is set, on_missing_estimate is exclude, and the unit declares neither token_estimate nor size_bytes. |  |
+| `over_budget` | - | The unit did not fit the remaining budget. A unit that was replaced by its summary has this code too. |  |
+| `limit` | - | The unit ranked below the limit. |  |
+| `temporal_query_conflict` | - | include_all_temporal together with an as_of other than today (SPEC §15.13). | SPEC §15.13 |
+| `request_invalid` | - | The request could not be read as JSON. |  |
+| `manifest_missing` | - | There is no manifest to query. |  |
+| `now_missing` | - | The request has no evaluation time. |  |
+| `too_many_terms` | - | More than MaxTerms terms. |  |
+| `term_too_long` | - | A term longer than MaxTermLength. |  |
+| `term_invalid` | - | A term that is not valid UTF-8. |  |
+| `sensitivity_max_unknown` | - | sensitivity_max outside the vocabulary. |  |
+| `max_token_budget_negative` | - | A negative max_token_budget. |  |
+| `limit_negative` | - | A negative limit. |  |
+| `on_missing_estimate_unknown` | - | on_missing_estimate outside its two values. |  |
+| `too_many_capabilities` | - | More than MaxCapabilities capabilities. |  |
+| `federation_scope_unknown` | - | federation_scope outside its two values. |  |
+| `as_of_invalid` | - | as_of is neither a date nor an RFC 3339 datetime. |  |
+| `scorer_unknown` | - | Scorer is neither baseline nor guarded. |  |
+| `question_too_long` | - | The text given to SplitQuestion is longer than MaxQuestionBytes. |  |
+| `question_invalid` | - | The text given to SplitQuestion is not valid UTF-8. |  |
+
+## Edits of a YAML file
+
+Why the `yamledit` package refuses a file or an edit. No command prints them yet. Declared in `yamledit`.
+
+| Code | Severity | Meaning | See |
+|---|---|---|---|
+| `too_large` | - | The input is larger than [MaxBytes]. |  |
+| `not_utf8` | - | The input is not valid UTF-8. |  |
+| `bom_present` | - | The input starts with a byte order mark, which KCP forbids. |  |
+| `unsupported_line_break` | - | The input has a line break other than LF or CRLF (a lone CR, NEL, LS or PS). The parser counts those as lines, so positions could not be mapped back to bytes with certainty. |  |
+| `parse_error` | - | The input is not well-formed YAML. |  |
+| `multiple_documents` | - | The stream holds more than one document. |  |
+| `empty_document` | - | The stream holds no document. |  |
+| `too_deep` | - | The document nests deeper than the engine walks. |  |
+| `path_not_found` | - | The path names a node that does not exist. |  |
+| `not_a_mapping` | - | A key step was applied to a node that is not a mapping. |  |
+| `not_a_sequence` | - | An index or match step, or an append, was applied to a node that is not a sequence. |  |
+| `duplicate_key` | - | A mapping on the path has the addressed key twice. |  |
+| `ambiguous_path` | - | A match step selects more than one sequence item. |  |
+| `invalid_path` | - | The path has a step that was not built with Key, Index, Where or ID. |  |
+| `alias_node` | - | The path goes through an alias, or the edit would replace one. An edit behind an alias would change the anchored node. |  |
+| `anchored_node` | - | The edit is at, inside or around an anchored node. It would change every place the anchor is used. |  |
+| `merge_key` | - | The path addresses a merge key (&lt;&lt;). |  |
+| `tagged_node` | - | The node to replace carries an explicit tag. |  |
+| `position_mismatch` | - | The source at a node's position is not what the parser decoded, so the node's span is unknown. |  |
+| `unsupported_layout` | - | The node is written in a form the engine does not edit, such as an explicit key (? key) or a flow mapping without braces. |  |
+| `comment_in_span` | - | The edit would remove a comment it has no rule for. |  |
+| `unsupported_operation` | - | The operation is not defined for this node, such as replacing the root. |  |
+| `invalid_value` | - | The new value cannot be written, such as a string that is not valid UTF-8 or a plain scalar with a line break. |  |
+| `overlapping_edits` | - | Two edits in one Apply touch the same bytes. |  |
+| `conflicting_edits` | - | Two edits in one Apply contradict each other, such as inserting the same key twice. |  |
+| `edit_verification_failed` | - | The edited bytes, parsed again, are not the original structure plus the intended changes. |  |
 
 ## Validity windows
 

@@ -334,11 +334,13 @@ const (
 	// It must be cancelled, or left to finish and recorded as superseded.
 	CodeStepInFlightAtAbort Code = "playbook_step_in_flight_at_abort"
 
-	// CodeStepCompleted, CodeStepRunning, CodeStepFailed: why a step that
-	// already ran is not enactable.
+	// CodeStepCompleted: the step already ran to its end, so it is not
+	// enactable again.
 	CodeStepCompleted Code = "playbook_step_completed"
-	CodeStepRunning   Code = "playbook_step_running"
-	CodeStepFailed    Code = "playbook_step_failed"
+	// CodeStepRunning: the step is running, so it is not enactable now.
+	CodeStepRunning Code = "playbook_step_running"
+	// CodeStepFailed: the step ran and failed, so it is not enactable.
+	CodeStepFailed Code = "playbook_step_failed"
 	// CodeStepBlocked: the step can no longer be enacted in this run.
 	CodeStepBlocked Code = "playbook_step_blocked"
 	// CodeStepEscalation: an escalation trigger of the step fires, so a

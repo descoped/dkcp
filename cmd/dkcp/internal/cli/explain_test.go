@@ -50,9 +50,9 @@ func TestExplainPrintsEveryEntryOfTheList(t *testing.T) {
 	}
 }
 
-func TestExplainACodeOfTwoPackagesPrintsBoth(t *testing.T) {
+func TestExplainACodeOfSeveralPackagesPrintsAll(t *testing.T) {
 	_, out, _ := run(t, "explain", integrity.CodeMismatch)
-	if strings.Count(out, "content_hash_mismatch\n") != 2 || !strings.Contains(out, "integrity (CodeMismatch)") || !strings.Contains(out, "mcpserver (CodeContentHashMismatch)") {
+	if strings.Count(out, "content_hash_mismatch\n") != 3 || !strings.Contains(out, "diag (ContentHashMismatch)") || !strings.Contains(out, "integrity (CodeMismatch)") || !strings.Contains(out, "mcpserver (CodeContentHashMismatch)") {
 		t.Errorf("stdout %q", out)
 	}
 }

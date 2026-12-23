@@ -61,6 +61,10 @@ var sources = []source{
 		about: "Refusals and warnings of the commands themselves."},
 	{dir: "governance", title: "Governance",
 		about: "Reasons for the decisions of the `governance` package. No command prints them yet."},
+	{dir: "query", title: "Queries",
+		about: "Why the `query` package refuses a request, leaves a unit out, or matched it. No command prints them yet. Its warnings are in the first list."},
+	{dir: "yamledit", title: "Edits of a YAML file",
+		about: "Why the `yamledit` package refuses a file or an edit. No command prints them yet."},
 	{dir: "temporal", title: "Validity windows",
 		about: "The `temporal` package. No command prints its code yet."},
 	{dir: "federation/netguard", title: "Remote addresses and fetches",
@@ -180,11 +184,11 @@ func readPackage(root string, src source) ([]codes.Entry, error) {
 
 // codeName matches the name of a constant that holds a code in a package
 // whose codes are untyped strings.
-var codeName = regexp.MustCompile(`^(Code|Reason|Warn|Hint)[A-Z]`)
+var codeName = regexp.MustCompile(`^(Code|Reason|Warn|Hint|Excluded)[A-Z]`)
 
 // readFile returns the codes declared in one file: every string constant
 // of the type Code or Reason, and every untyped string constant whose name
-// starts with Code, Reason, Warn or Hint.
+// starts with Code, Reason, Warn, Hint or Excluded.
 func readFile(file *ast.File) []codes.Entry {
 	var entries []codes.Entry
 	for _, decl := range file.Decls {

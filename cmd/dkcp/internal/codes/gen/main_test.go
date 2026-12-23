@@ -3,9 +3,11 @@ package main
 import (
 	"go/parser"
 	"go/token"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"reflect"
+	"strings"
 	"testing"
 
 	"github.com/descoped/dkcp/cmd/dkcp/internal/codes"
@@ -156,6 +158,65 @@ func TestReferences(t *testing.T) {
 	} {
 		if got := references(tc.text); !reflect.DeepEqual(got, tc.want) {
 			t.Errorf("references(%q) = %q, want %q", tc.text, got, tc.want)
+		}
+	}
+}
+
+// TestEveryPackageWithCodesIsRead: a package that declares a code is in
+// sources, or here with the reason it is not. Without this a new package is
+// missing from the list of codes and nothing says so.
+func TestEveryPackageWithCodesIsRead(t *testing.T) {
+	notRead := map[string]string{
+		"author": "another module, and no command prints its codes yet",
+	}
+	root, err := repositoryRoot()
+	if err != nil {
+		t.Fatal(err)
+	}
+	read := map[string]bool{}
+	for _, src := range sources {
+		read[src.dir] = true
+	}
+	found := map[string]bool{}
+	err = filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		name := d.Name()
+		if d.IsDir() {
+			if path != root && (strings.HasPrefix(name, ".") || name == "testdata" || name == "bin") {
+				return filepath.SkipDir
+			}
+			return nil
+		}
+		if !strings.HasSuffix(name, ".go") || strings.HasSuffix(name, "_test.go") {
+			return nil
+		}
+		file, err := parser.ParseFile(token.NewFileSet(), path, nil, parser.ParseComments)
+		if err != nil {
+			return err
+		}
+		if len(readFile(file)) == 0 {
+			return nil
+		}
+		dir, err := filepath.Rel(root, filepath.Dir(path))
+		if err != nil {
+			return err
+		}
+		found[filepath.ToSlash(dir)] = true
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for dir := range found {
+		if !read[dir] && notRead[dir] == "" {
+			t.Errorf("%s declares codes and is not in sources", dir)
+		}
+	}
+	for dir := range notRead {
+		if !found[dir] || read[dir] {
+			t.Errorf("%s: the exception is not needed", dir)
 		}
 	}
 }
