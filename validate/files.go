@@ -158,12 +158,19 @@ type fileChecker struct {
 	hashed      int64
 	hashStopped bool
 
+	// contents is set for a run of Contents, which reads the content of
+	// every unit instead of comparing it with what the unit declares. It
+	// has one element for each unit; current is the one being filled.
+	contents []UnitContent
+	current  int
+
 	// What was not checked, and why.
 	reasons         []string
 	skippedPaths    int
 	skippedNames    int
 	skippedHashes   int
 	skippedIdentity int
+	skippedContents int
 }
 
 // checkFiles applies the file system rules. It runs only when Options.Root
@@ -344,6 +351,7 @@ func (f *fileChecker) checkUnit(i int, u *manifest.Unit, where loc) {
 		return
 	case entryUncompared:
 		f.skippedNames++
+		f.limited()
 		if _, ok := declaredHash(u); ok {
 			f.skippedHashes++
 		}
@@ -406,6 +414,10 @@ func (f *fileChecker) checkUnit(i int, u *manifest.Unit, where loc) {
 		if !saysDirectory && !u.ContentHash.IsSet() {
 			c.warnf(diag.PathIsDirectory, here, pathLoc,
 				"the path %q names a directory; write a trailing slash if a directory is meant", written)
+			if f.contents != nil {
+				f.withhold("the path names a directory, and the unit does not say that a directory is meant")
+				return
+			}
 		}
 	case e.info.Mode().IsRegular():
 		if saysDirectory {
@@ -440,6 +452,10 @@ func (f *fileChecker) checkUnit(i int, u *manifest.Unit, where loc) {
 			c.warnf(diag.DuplicateUnitPath, here, pathLoc,
 				"the path %q is the same file as %q, which units[%d] names", written, other.path, other.unit)
 		}
+	}
+	if f.contents != nil {
+		f.readContent(u, where, e, clean)
+		return
 	}
 	f.checkSize(u, where, e)
 	f.checkHash(u, where, e, clean)
@@ -595,6 +611,7 @@ func (f *fileChecker) stop(reason string) {
 
 // skipUnit counts a unit whose path was not examined.
 func (f *fileChecker) skipUnit(u *manifest.Unit) {
+	f.limited()
 	f.skippedPaths++
 	if _, ok := declaredHash(u); ok {
 		f.skippedHashes++
@@ -613,6 +630,7 @@ func (f *fileChecker) reportSkipped() {
 	add("units whose path was not examined", f.skippedPaths)
 	add("units whose path could not be compared with the names on disk and was not checked further", f.skippedNames)
 	add("declared hashes not verified", f.skippedHashes)
+	add("units whose content was not read", f.skippedContents)
 	add("units not compared with the files of the other units", f.skippedIdentity)
 	if len(counts) == 0 {
 		return

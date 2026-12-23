@@ -117,6 +117,18 @@ func Validate(m *manifest.Manifest, opts Options) []diag.Diagnostic {
 	if m == nil {
 		return nil
 	}
+	c := newChecker(m, opts)
+	for _, rule := range staticRules {
+		rule(c)
+	}
+	if opts.Root != nil {
+		checkFiles(c)
+	}
+	c.diags.Sort()
+	return c.diags.Diagnostics()
+}
+
+func newChecker(m *manifest.Manifest, opts Options) *checker {
 	limit := opts.MaxDiagnostics
 	if limit <= 0 {
 		limit = DefaultMaxDiagnostics
@@ -129,14 +141,7 @@ func Validate(m *manifest.Manifest, opts Options) []diag.Diagnostic {
 			}
 		}
 	}
-	for _, rule := range staticRules {
-		rule(c)
-	}
-	if opts.Root != nil {
-		checkFiles(c)
-	}
-	c.diags.Sort()
-	return c.diags.Diagnostics()
+	return c
 }
 
 // staticRules are the rules that read only the manifest, in the order of the
