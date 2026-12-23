@@ -1,8 +1,6 @@
 package cli
 
 import (
-	"bytes"
-	"encoding/json"
 	"strings"
 
 	"github.com/descoped/dkcp/signature"
@@ -54,15 +52,15 @@ func defaultKeyID(encoded string) string {
 // repeated: it is refused for what it holds.
 const keyIDRule = "%s must be 1 to 256 bytes of text with no control character and no white space at either end"
 
-// quoted returns s as a JSON string. A JSON string is also a YAML
-// double-quoted scalar, so a line "key_id: <quoted>" can be pasted into an
-// allowlist.
+// quoted returns s as a JSON string, with the characters that act on a
+// terminal as JSON escapes: a key id is shown the way an envelope writes
+// it, and where it starts and ends can be seen. A JSON string is also a
+// YAML double-quoted scalar, so a line "key_id: <quoted>" can be pasted
+// into an allowlist.
 func quoted(s string) string {
-	var buf bytes.Buffer
-	enc := json.NewEncoder(&buf)
-	enc.SetEscapeHTML(false)
-	if err := enc.Encode(s); err != nil {
+	text, err := marshalJSON(s, "")
+	if err != nil {
 		return `""`
 	}
-	return strings.TrimSuffix(buf.String(), "\n")
+	return strings.TrimSuffix(string(text), "\n")
 }

@@ -1,9 +1,7 @@
 package cli
 
 import (
-	"bytes"
 	"context"
-	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
@@ -13,7 +11,6 @@ import (
 	"os/signal"
 	"path/filepath"
 	"strings"
-	"unicode"
 
 	"github.com/descoped/dkcp/diag"
 )
@@ -49,18 +46,18 @@ type refusalJSON struct {
 // one line on standard error that ends in the code.
 func (a *App) fail(command string, asJSON bool, r *refusal) int {
 	if asJSON {
-		if err := writeJSON(a.Stdout, refusalJSON{Error: r.code, Message: r.message}); err == nil {
+		if err := a.writeJSON(refusalJSON{Error: r.code, Message: r.message}, "  "); err == nil {
 			return r.exit
 		}
 	}
-	fmt.Fprintf(a.Stderr, "dkcp %s: %s [%s]\n", command, safeText(r.message), r.code)
+	a.errf("dkcp %s: %s [%s]\n", command, r.message, r.code)
 	return r.exit
 }
 
 // warn prints a warning with its code on standard error. A warning never
 // changes the exit code.
 func (a *App) warn(command, code, format string, args ...any) {
-	fmt.Fprintf(a.Stderr, "dkcp %s: warning: %s [%s]\n", command, safeText(fmt.Sprintf(format, args...)), code)
+	a.errf("dkcp %s: warning: %s [%s]\n", command, fmt.Sprintf(format, args...), code)
 }
 
 // parseInterleaved parses args with flags and returns the arguments that are
@@ -87,7 +84,7 @@ func (a *App) parseInterleaved(flags *flag.FlagSet, args []string) (positional [
 			}
 			// The flag package has said what is wrong and printed the
 			// usage. This line adds the code a script matches.
-			fmt.Fprintf(a.Stderr, "%s: the arguments could not be read [%s]\n", flags.Name(), CodeUsage)
+			a.errf("%s: the arguments could not be read [%s]\n", flags.Name(), CodeUsage)
 			return nil, ExitUsage, true
 		}
 		if flags.NArg() == 0 {
@@ -106,7 +103,7 @@ func withHelp(flags *flag.FlagSet, text string) {
 	usage := flags.Usage
 	flags.Usage = func() {
 		usage()
-		fmt.Fprint(flags.Output(), "\n"+text)
+		terminal{flags.Output()}.printf("\n%s", trusted(text))
 	}
 }
 
@@ -115,11 +112,12 @@ func withHelp(flags *flag.FlagSet, text string) {
 // never does.
 const exitCodeRule = `
 Exit code 1 is the answer "no" to what the command was asked about: the
-manifest, its signature envelope, the content its hashes cover, a code. A
-manifest or an envelope that is over its size limit is refused as such, so
-it is a "no" too, with the code too_large or envelope_too_large. Exit code 2
-is no answer: the arguments are wrong, a file is missing or cannot be read
-at all, a key file cannot be used, or a file cannot be written.
+manifest, its signature envelope, the content its hashes cover, the usage
+log, a code. A manifest or an envelope that is over its size limit is
+refused as such, so it is a "no" too, with the code too_large or
+envelope_too_large. Exit code 2 is no answer: the arguments are wrong, a
+file is missing or cannot be read at all, a key file cannot be used, or a
+file cannot be written.
 `
 
 // exitCodesHelp is the paragraph on exit codes in the help of a command.
@@ -135,64 +133,6 @@ func exitCodesHelp(ok, found string) string {
 		return text + "\nThis command asks no question of its input, so it never exits with 1.\n"
 	}
 	return text + exitCodeRule
-}
-
-// safeText returns s with its control characters written as \xNN (and as
-// \u{N} above one byte), for text that goes to a terminal. A manifest, an
-// envelope and a file name are input from somewhere else; printed as they
-// are, an escape sequence in them would reach the terminal of whoever runs
-// the command, and a line break would start a line that looks like the
-// command's own. JSON output needs no such step: JSON escapes control
-// characters itself.
-func safeText(s string) string {
-	if !strings.ContainsFunc(s, unsafeRune) {
-		return s
-	}
-	var b strings.Builder
-	for _, r := range s {
-		switch {
-		case !unsafeRune(r):
-			b.WriteRune(r)
-		case r <= 0xFF:
-			fmt.Fprintf(&b, `\x%02x`, r)
-		default:
-			fmt.Fprintf(&b, `\u{%x}`, r)
-		}
-	}
-	return b.String()
-}
-
-// unsafeRune reports whether r must not reach a terminal as it is: the C0
-// and C1 control characters, and the characters that change the direction
-// or the layout of the text around them (the bidirectional controls and the
-// line and paragraph separators), which can make a line read as something
-// it is not.
-func unsafeRune(r rune) bool {
-	if unicode.IsControl(r) {
-		return true
-	}
-	switch {
-	case r == 0x061C, r == 0x200E, r == 0x200F, r == 0x2028, r == 0x2029:
-		return true
-	case r >= 0x202A && r <= 0x202E, r >= 0x2066 && r <= 0x2069:
-		return true
-	}
-	return false
-}
-
-// writeJSON writes v as one JSON document with two-space indentation and a
-// final newline. The characters <, > and & are written as they are: the
-// output is read by programs and terminals, not embedded in HTML.
-func writeJSON(w io.Writer, v any) error {
-	var buf bytes.Buffer
-	enc := json.NewEncoder(&buf)
-	enc.SetEscapeHTML(false)
-	enc.SetIndent("", "  ")
-	if err := enc.Encode(v); err != nil {
-		return err
-	}
-	_, err := w.Write(buf.Bytes())
-	return err
 }
 
 // readBounded reads the regular file at path, at most limit bytes of it.

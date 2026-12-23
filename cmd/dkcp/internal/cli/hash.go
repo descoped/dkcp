@@ -5,7 +5,6 @@ import (
 	"errors"
 	"flag"
 	"fmt"
-	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -125,17 +124,17 @@ func runHash(app *App, fs *flag.FlagSet, args []string) int {
 		out.Results = append(out.Results, res)
 	}
 	if *asJSON {
-		if err := writeJSON(app.Stdout, out); err != nil {
+		if err := app.writeJSON(out, "  "); err != nil {
 			return app.fail("hash", false, refuse(ExitUsage, CodeWriteFailed, "%v", err))
 		}
 		return exit
 	}
 	for _, res := range out.Results {
 		if res.Error != "" {
-			fmt.Fprintf(app.Stderr, "dkcp hash: %s: %s [%s]\n", safeText(res.Path), safeText(res.Message), res.Error)
+			app.errf("dkcp hash: %s: %s [%s]\n", printable(res.Path), printable(res.Message), res.Error)
 			continue
 		}
-		fmt.Fprintf(app.Stdout, "%s:%s  %s\n", res.Algorithm, res.Value, safeText(res.Path))
+		app.outf("%s:%s  %s\n", res.Algorithm, res.Value, printable(res.Path))
 	}
 	return exit
 }
@@ -320,29 +319,29 @@ func verifyContentHashes(ctx context.Context, manifestPath string, m *manifest.M
 
 // writeHashFailures prints one line for each content hash that did not
 // verify, in the form of a diagnostic, and returns how many verified.
-func writeHashFailures(w io.Writer, file string, units []unitHash) (verified int) {
+func writeHashFailures(t terminal, file string, units []unitHash) (verified int) {
 	for _, u := range units {
 		if u.verified() {
 			verified++
 			continue
 		}
 		var b strings.Builder
-		b.WriteString(safeText(file))
+		b.WriteString(printable(file))
 		if u.Line > 0 {
 			fmt.Fprintf(&b, ":%d:%d", u.Line, u.Column)
 		}
-		fmt.Fprintf(&b, ": error %s: unit %s", u.Code, safeText(u.Unit))
+		fmt.Fprintf(&b, ": error %s: unit %s", u.Code, printable(u.Unit))
 		if u.Path != "" {
-			fmt.Fprintf(&b, " (%s)", safeText(u.Path))
+			fmt.Fprintf(&b, " (%s)", printable(u.Path))
 		}
-		fmt.Fprintf(&b, ": %s", safeText(u.Message))
+		fmt.Fprintf(&b, ": %s", printable(u.Message))
 		for _, hint := range u.Hints {
 			if hint == integrity.HintCRLFSuspected {
 				b.WriteString("; the content has CRLF line endings, which version control may have written on checkout")
 			}
 			fmt.Fprintf(&b, " [%s]", hint)
 		}
-		fmt.Fprintln(w, b.String())
+		t.printf("%s\n", b.String())
 	}
 	return verified
 }
@@ -357,7 +356,7 @@ func runHashCheck(ctx context.Context, app *App, path string, asJSON bool) int {
 		// A manifest that the reader refuses has no units to check. The
 		// reason is printed as validate prints it.
 		if !asJSON {
-			writeDiagnostics(app.Stderr, path, diag.WithSeverity(ds, diag.SeverityError))
+			writeDiagnostics(app.err(), path, diag.WithSeverity(ds, diag.SeverityError))
 		}
 		return app.fail("hash", asJSON, refuse(ExitFindings, CodeManifestInvalid,
 			"%s cannot be read as a manifest (%s); run \"dkcp validate\" for the diagnostics", path, firstErrorCode(ds)))
@@ -377,15 +376,15 @@ func runHashCheck(ctx context.Context, app *App, path string, asJSON bool) int {
 		}
 	}
 	if asJSON {
-		if err := writeJSON(app.Stdout, out); err != nil {
+		if err := app.writeJSON(out, "  "); err != nil {
 			return app.fail("hash", false, refuse(ExitUsage, CodeWriteFailed, "%v", err))
 		}
 	} else {
-		writeHashFailures(app.Stdout, path, units)
+		writeHashFailures(app.out(), path, units)
 		if out.Declared == 0 {
-			fmt.Fprintf(app.Stdout, "%s: no unit declares a content_hash\n", safeText(path))
+			app.outf("%s: no unit declares a content_hash\n", printable(path))
 		} else {
-			fmt.Fprintf(app.Stdout, "%s: %d of %s verified\n", safeText(path), out.Verified, contentHashes(out.Declared))
+			app.outf("%s: %d of %s verified\n", printable(path), out.Verified, contentHashes(out.Declared))
 		}
 	}
 	if out.Verified != out.Declared {

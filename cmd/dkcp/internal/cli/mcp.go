@@ -107,7 +107,7 @@ func runMCP(app *App, fs *flag.FlagSet, args []string) int {
 	}
 
 	usage := func(format string, a ...any) int {
-		fmt.Fprintf(app.Stderr, "dkcp mcp: "+format+"\n", a...)
+		app.errf("dkcp mcp: "+format+"\n", a...)
 		return ExitUsage
 	}
 	path := defaultManifest
@@ -131,7 +131,7 @@ func runMCP(app *App, fs *flag.FlagSet, args []string) int {
 		MaxContentBytes: *maxBytes,
 		// The protocol stream owns standard output; the log goes to
 		// standard error.
-		Logger: slog.New(slog.NewTextHandler(app.Stderr, &slog.HandlerOptions{Level: slog.LevelWarn})),
+		Logger: slog.New(slog.NewTextHandler(app.errText(), &slog.HandlerOptions{Level: slog.LevelWarn})),
 	}
 	if *attestation {
 		cfg.Credential = mcpserver.CredentialPresented
@@ -157,7 +157,7 @@ func runMCP(app *App, fs *flag.FlagSet, args []string) int {
 		default:
 			httpCfg.Listen = *listen
 		}
-		token, err := bearerToken(*tokenEnv, *tokenFile, app.Stderr)
+		token, err := bearerToken(*tokenEnv, *tokenFile, app.errText())
 		if err != nil {
 			return usage("%v", err)
 		}
@@ -188,17 +188,17 @@ func runMCP(app *App, fs *flag.FlagSet, args []string) int {
 		if err != nil {
 			return startFailure(app, err)
 		}
-		fmt.Fprintf(app.Stderr, "dkcp mcp: listening on %s\n", hs.URL())
+		app.errf("dkcp mcp: listening on %s\n", hs.URL())
 		if !hs.Loopback() {
-			fmt.Fprintln(app.Stderr, "dkcp mcp: the address is not loopback and the transport is plain HTTP: "+
-				"the bearer token and the content are readable on the network unless a proxy with TLS is in front")
+			app.errf("dkcp mcp: the address is not loopback and the transport is plain HTTP: " +
+				"the bearer token and the content are readable on the network unless a proxy with TLS is in front\n")
 		}
 		err = hs.Serve(ctx)
 	}
 	// A signal and a client that closes its end are the two ordinary ways
 	// for the server to stop.
 	if err != nil && !errors.Is(err, context.Canceled) && !errors.Is(err, io.EOF) {
-		fmt.Fprintf(app.Stderr, "dkcp mcp: %v\n", err)
+		app.errf("dkcp mcp: %v\n", err)
 		return ExitUsage
 	}
 	return ExitOK
@@ -207,7 +207,7 @@ func runMCP(app *App, fs *flag.FlagSet, args []string) int {
 // startFailure reports why the server did not start. A manifest that is
 // refused is a finding about the manifest; anything else is a usage error.
 func startFailure(app *App, err error) int {
-	fmt.Fprintf(app.Stderr, "dkcp mcp: %v\n", err)
+	app.errf("dkcp mcp: %v\n", err)
 	var start *mcpserver.StartError
 	if errors.As(err, &start) &&
 		(start.Code == mcpserver.CodeManifestRefused || start.Code == mcpserver.CodeManifestUntrusted) {
@@ -240,7 +240,7 @@ func bearerToken(envName, file string, stderr io.Writer) (string, error) {
 		// see tokenFileIsPrivate.
 		if info, err := f.Stat(); err == nil {
 			if private, known := tokenFileIsPrivate(info); known && !private {
-				fmt.Fprintf(stderr, "dkcp mcp: warning: the bearer token file %s can be read by other users (mode %04o)\n",
+				terminal{stderr}.printf("dkcp mcp: warning: the bearer token file %s can be read by other users (mode %04o)\n",
 					file, info.Mode().Perm())
 			}
 		}

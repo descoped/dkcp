@@ -2,7 +2,6 @@ package cli
 
 import (
 	"flag"
-	"fmt"
 
 	"github.com/descoped/dkcp/cmd/dkcp/internal/codes"
 )
@@ -35,9 +34,10 @@ func explainCommand() *Command {
 			}
 			for i, e := range entries {
 				if i > 0 {
-					fmt.Fprintln(app.Stdout)
+					app.outf("\n")
 				}
-				fmt.Fprint(app.Stdout, e.Format())
+				// The description is generated from this program's own source.
+				app.outf("%s", trusted(e.Format()))
 			}
 			return ExitOK
 		},

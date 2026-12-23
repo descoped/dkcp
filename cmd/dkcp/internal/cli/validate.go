@@ -3,7 +3,6 @@ package cli
 import (
 	"flag"
 	"fmt"
-	"io"
 	"strings"
 	"time"
 
@@ -100,12 +99,12 @@ func newValidateCommand(now func() time.Time) *Command {
 				if out.Diagnostics == nil {
 					out.Diagnostics = []diag.Diagnostic{}
 				}
-				if err := writeJSON(app.Stdout, out); err != nil {
+				if err := app.writeJSON(out, "  "); err != nil {
 					return app.fail("validate", false, refuse(ExitUsage, CodeWriteFailed, "%v", err))
 				}
 			} else {
-				writeDiagnostics(app.Stdout, path, c.diags)
-				fmt.Fprintf(app.Stdout, "%s: %s (%s, %s, %s)\n", safeText(path), verdictWord(valid),
+				writeDiagnostics(app.out(), path, c.diags)
+				app.outf("%s: %s (%s, %s, %s)\n", printable(path), verdictWord(valid),
 					plural(counts.Error, "error"), plural(counts.Warning, "warning"), plural(counts.Info, "info"))
 			}
 			if !valid {
@@ -207,25 +206,25 @@ func checkManifest(data []byte, opts validate.Options) checked {
 // diagnostic is about follow the message in parentheses. Every piece of
 // text that comes from the manifest or the command line is made safe for a
 // terminal, which also keeps a diagnostic on one line.
-func writeDiagnostics(w io.Writer, file string, ds []diag.Diagnostic) {
+func writeDiagnostics(t terminal, file string, ds []diag.Diagnostic) {
 	for _, d := range ds {
 		var b strings.Builder
-		b.WriteString(safeText(file))
+		b.WriteString(printable(file))
 		if d.Line > 0 {
 			fmt.Fprintf(&b, ":%d", d.Line)
 			if d.Column > 0 {
 				fmt.Fprintf(&b, ":%d", d.Column)
 			}
 		}
-		fmt.Fprintf(&b, ": %s %s: %s", d.Severity, d.Code, safeText(d.Message))
+		fmt.Fprintf(&b, ": %s %s: %s", d.Severity, d.Code, printable(d.Message))
 		switch {
 		case d.Path != "" && d.Unit != "":
-			fmt.Fprintf(&b, " (%s, unit %s)", safeText(d.Path), safeText(d.Unit))
+			fmt.Fprintf(&b, " (%s, unit %s)", printable(d.Path), printable(d.Unit))
 		case d.Path != "":
-			fmt.Fprintf(&b, " (%s)", safeText(d.Path))
+			fmt.Fprintf(&b, " (%s)", printable(d.Path))
 		case d.Unit != "":
-			fmt.Fprintf(&b, " (unit %s)", safeText(d.Unit))
+			fmt.Fprintf(&b, " (unit %s)", printable(d.Unit))
 		}
-		fmt.Fprintln(w, b.String())
+		t.printf("%s\n", b.String())
 	}
 }

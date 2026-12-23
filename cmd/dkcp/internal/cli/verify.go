@@ -273,38 +273,38 @@ func writeVerify(app *App, asJSON bool, out verifyJSON) int {
 		exit = ExitOK
 	}
 	if asJSON {
-		if err := writeJSON(app.Stdout, out); err != nil {
+		if err := app.writeJSON(out, "  "); err != nil {
 			return app.fail("verify", false, refuse(ExitUsage, CodeWriteFailed, "%v", err))
 		}
 		return exit
 	}
 	for _, s := range out.Signatures {
-		fmt.Fprintf(app.Stdout, "%s: signature %d: key_id %s algorithm %s", safeText(out.Envelope), s.Position,
-			safeText(quoted(s.KeyID)), safeText(s.Algorithm))
+		app.outf("%s: signature %d: key_id %s algorithm %s", printable(out.Envelope), s.Position,
+			quoted(s.KeyID), s.Algorithm)
 		if s.PublicKeySHA256 != "" {
-			fmt.Fprintf(app.Stdout, " key sha256:%s", s.PublicKeySHA256)
+			app.outf(" key sha256:%s", s.PublicKeySHA256)
 		}
 		switch s.Status {
 		case verdictVerified:
-			fmt.Fprintln(app.Stdout, ": verified")
+			app.outf(": verified\n")
 		case verdictNotVerified:
-			fmt.Fprintf(app.Stdout, ": not verified [%s]\n", s.Reason)
+			app.outf(": not verified [%s]\n", s.Reason)
 		default:
-			fmt.Fprintf(app.Stdout, ": %s [%s]\n", s.Status, s.Reason)
+			app.outf(": %s [%s]\n", s.Status, s.Reason)
 		}
 	}
 	verdict := map[string]string{
 		verdictVerified: "verified", verdictNotVerified: "not verified", verdictNone: "no verdict",
 	}[out.Verdict]
-	fmt.Fprintf(app.Stdout, "%s: %s: %s", safeText(out.File), verdict, safeText(out.Message))
+	app.outf("%s: %s: %s", printable(out.File), verdict, printable(out.Message))
 	if out.Reason != "" {
-		fmt.Fprintf(app.Stdout, " [%s]", out.Reason)
+		app.outf(" [%s]", out.Reason)
 	}
-	fmt.Fprintln(app.Stdout)
+	app.outf("\n")
 	for _, hint := range out.Hints {
 		if hint == integrity.HintCRLFSuspected {
-			fmt.Fprintf(app.Stdout, "%s: hint: the manifest has CRLF line endings; a checkout with end-of-line conversion changes the signed bytes [%s]\n",
-				safeText(out.File), hint)
+			app.outf("%s: hint: the manifest has CRLF line endings; a checkout with end-of-line conversion changes the signed bytes [%s]\n",
+				printable(out.File), hint)
 		}
 	}
 	return exit

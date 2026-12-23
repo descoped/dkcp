@@ -2,7 +2,6 @@ package cli
 
 import (
 	"flag"
-	"fmt"
 )
 
 func versionCommand() *Command {
@@ -16,7 +15,7 @@ func versionCommand() *Command {
 				}
 				return ExitUsage
 			}
-			fmt.Fprintln(app.Stdout, "dkcp", app.Version)
+			app.outf("dkcp %s\n", app.Version)
 			return ExitOK
 		},
 	}

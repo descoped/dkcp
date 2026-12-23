@@ -3,7 +3,6 @@ package cli
 import (
 	"errors"
 	"flag"
-	"fmt"
 	"os"
 	"strings"
 
@@ -116,14 +115,14 @@ func runKeygen(app *App, fs *flag.FlagSet, args []string) int {
 		}
 	}
 
-	fmt.Fprintf(app.Stdout, "key_id: %s\nalgorithm: %s\npublic_key: %s\n", quoted(id), key.Algorithm(), quoted(public))
-	fmt.Fprintf(app.Stderr, "dkcp keygen: wrote the private key to %s\n", safeText(*out))
+	app.outf("key_id: %s\nalgorithm: %s\npublic_key: %s\n", quoted(id), key.Algorithm(), quoted(public))
+	app.errf("dkcp keygen: wrote the private key to %s\n", printable(*out))
 	if info, err := os.Stat(*out); err == nil {
 		switch private, known := tokenFileIsPrivate(info); {
 		case !known:
 			// The same point as for the bearer token file of the mcp
 			// command: on this system the mode 0600 protects nothing.
-			fmt.Fprintf(app.Stderr, "dkcp keygen: file modes do not restrict access on this system: protect %s with an ACL\n", safeText(*out))
+			app.errf("dkcp keygen: file modes do not restrict access on this system: protect %s with an ACL\n", printable(*out))
 		case !private:
 			// A file system without permissions, such as FAT, gives every
 			// file the same mode whatever was asked for.

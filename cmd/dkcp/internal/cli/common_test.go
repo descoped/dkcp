@@ -9,23 +9,6 @@ import (
 	"testing"
 )
 
-func TestSafeText(t *testing.T) {
-	for _, tc := range []struct{ name, in, want string }{
-		{"plain text is unchanged", "units[3].path: a b", "units[3].path: a b"},
-		{"non-ASCII text is unchanged", "blåbærsyltetøy 知識", "blåbærsyltetøy 知識"},
-		{"escape sequence", "\x1b[31mred\x1b[0m", `\x1b[31mred\x1b[0m`},
-		{"line break", "one\ntwo\r\n", `one\x0atwo\x0d\x0a`},
-		{"NUL and DEL", "a\x00b\x7f", `a\x00b\x7f`},
-		{"C1 control", "a\u009bb", `a\x9bb`},
-		{"bidirectional override", "abc\u202edef", `abc\u{202e}def`},
-		{"line separator", "a\u2028b", `a\u{2028}b`},
-	} {
-		if got := safeText(tc.in); got != tc.want {
-			t.Errorf("%s: safeText(%q) = %q, want %q", tc.name, tc.in, got, tc.want)
-		}
-	}
-}
-
 func TestParseInterleaved(t *testing.T) {
 	for _, tc := range []struct {
 		name       string

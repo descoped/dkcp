@@ -4,9 +4,9 @@ package cli
 
 import (
 	"flag"
-	"fmt"
 	"io"
 	"sort"
+	"strings"
 	"text/tabwriter"
 )
 
@@ -72,7 +72,7 @@ func commands() []*Command {
 // Run dispatches args (without the program name) and returns the exit code.
 func (a *App) Run(args []string) int {
 	if len(args) == 0 {
-		a.usage(a.Stderr)
+		a.usage(a.err())
 		return ExitUsage
 	}
 	switch args[0] {
@@ -80,15 +80,15 @@ func (a *App) Run(args []string) int {
 		if len(args) > 1 {
 			return a.commandHelp(args[1])
 		}
-		a.usage(a.Stdout)
+		a.usage(a.out())
 		return ExitOK
 	case "--version":
 		args[0] = "version"
 	}
 	cmd, ok := a.commands[args[0]]
 	if !ok {
-		fmt.Fprintf(a.Stderr, "dkcp: unknown command %q\n\n", args[0])
-		a.usage(a.Stderr)
+		a.errf("dkcp: unknown command %q\n\n", args[0])
+		a.usage(a.err())
 		return ExitUsage
 	}
 	fs := a.flagSet(cmd)
@@ -99,26 +99,34 @@ func (a *App) Run(args []string) int {
 // format. It returns false when the command must stop with ExitUsage, and
 // sets help when the user asked for the command's help text.
 func (a *App) Parse(fs *flag.FlagSet, args []string) (ok, help bool) {
-	switch err := fs.Parse(args); err {
+	// The flag package prints its error as it is, and the error repeats
+	// the argument it could not read. It is silenced while it parses; the
+	// error is then printed on one line, and the usage after it.
+	out, usage := fs.Output(), fs.Usage
+	fs.SetOutput(io.Discard)
+	fs.Usage = func() {}
+	err := fs.Parse(args)
+	fs.SetOutput(out)
+	fs.Usage = usage
+	switch err {
 	case nil:
 		return true, false
 	case flag.ErrHelp:
+		fs.Usage()
 		return false, true
 	default:
+		terminal{out}.printf("%v\n", err)
+		fs.Usage()
 		return false, false
 	}
 }
 
 func (a *App) flagSet(cmd *Command) *flag.FlagSet {
 	fs := flag.NewFlagSet("dkcp "+cmd.Name, flag.ContinueOnError)
-	fs.SetOutput(a.Stderr)
-	fs.Usage = func() {
-		fmt.Fprintf(a.Stderr, "usage: dkcp %s %s\n\n%s\n", cmd.Name, cmd.Usage, cmd.Summary)
-		if hasFlags(fs) {
-			fmt.Fprintln(a.Stderr, "\nflags:")
-			fs.PrintDefaults()
-		}
-	}
+	// The flag package prints the arguments it could not read; they go
+	// through the same escaping as everything else.
+	fs.SetOutput(a.errText())
+	fs.Usage = func() { commandUsage(a.err(), cmd, fs) }
 	return fs
 }
 
@@ -131,36 +139,42 @@ func hasFlags(fs *flag.FlagSet) bool {
 func (a *App) commandHelp(name string) int {
 	cmd, ok := a.commands[name]
 	if !ok {
-		fmt.Fprintf(a.Stderr, "dkcp: unknown command %q\n", name)
+		a.errf("dkcp: unknown command %q\n", name)
 		return ExitUsage
 	}
 	// Running the command with -h lets it declare its flags before the help
 	// text is printed, so the two can never disagree.
 	fs := a.flagSet(cmd)
-	fs.SetOutput(a.Stdout)
-	fs.Usage = func() {
-		fmt.Fprintf(a.Stdout, "usage: dkcp %s %s\n\n%s\n", cmd.Name, cmd.Usage, cmd.Summary)
-		if hasFlags(fs) {
-			fmt.Fprintln(a.Stdout, "\nflags:")
-			fs.PrintDefaults()
-		}
-	}
+	fs.SetOutput(a.outText())
+	fs.Usage = func() { commandUsage(a.out(), cmd, fs) }
 	cmd.Run(a, fs, []string{"-h"})
 	return ExitOK
 }
 
-func (a *App) usage(w io.Writer) {
-	fmt.Fprintln(w, "dkcp reads, validates, queries and verifies Knowledge Context Protocol manifests.")
-	fmt.Fprintln(w, "\nusage: dkcp <command> [arguments]\n\ncommands:")
+// commandUsage prints the synopsis of a command and its flags. The flags
+// are printed by the flag package, on the output the flag set has.
+func commandUsage(t terminal, cmd *Command, fs *flag.FlagSet) {
+	t.printf("usage: dkcp %s %s\n\n%s\n", cmd.Name, cmd.Usage, cmd.Summary)
+	if hasFlags(fs) {
+		t.printf("\nflags:\n")
+		fs.PrintDefaults()
+	}
+}
+
+func (a *App) usage(t terminal) {
+	t.printf("dkcp reads, validates, queries and verifies Knowledge Context Protocol manifests.\n")
+	t.printf("\nusage: dkcp <command> [arguments]\n\ncommands:\n")
 	names := make([]string, 0, len(a.commands))
 	for name := range a.commands {
 		names = append(names, name)
 	}
 	sort.Strings(names)
-	tw := tabwriter.NewWriter(w, 0, 0, 2, ' ', 0)
+	var table strings.Builder
+	tw := tabwriter.NewWriter(&table, 0, 0, 2, ' ', 0)
 	for _, name := range names {
-		fmt.Fprintf(tw, "  %s\t%s\n", name, a.commands[name].Summary)
+		tw.Write([]byte("  " + name + "\t" + a.commands[name].Summary + "\n"))
 	}
 	tw.Flush()
-	fmt.Fprintln(w, "\nRun \"dkcp help <command>\" for a command's arguments and flags.")
+	t.printf("%s", trusted(table.String()))
+	t.printf("\nRun \"dkcp help <command>\" for a command's arguments and flags.\n")
 }

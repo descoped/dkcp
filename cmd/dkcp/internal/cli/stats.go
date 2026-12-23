@@ -1,15 +1,13 @@
 package cli
 
 import (
-	"bytes"
 	"context"
-	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
-	"io"
 	"math"
 	"math/big"
+	"os"
 	"strconv"
 	"strings"
 	"time"
@@ -32,6 +30,15 @@ func statsCommand() *Command { return newStatsCommand(time.Now) }
 // output is the same lines without the terminal colours. Characters in
 // stored values that act on a terminal are escaped in both, see [printable].
 func newStatsCommand(now func() time.Time) *Command {
+	const statsHelp = `The statistics are read from the usage database, which a server with its
+usage log on writes. The command only reads it.
+
+A usage database that does not exist is an answer, not a missing file: it
+says that nothing has been recorded, and the exit code is 1. A database
+that exists and cannot be read, or is not a usage database, is exit code 2,
+and so is a wrong --days or --since.
+
+`
 	return &Command{
 		Name:    "stats",
 		Summary: "Show usage statistics from the usage log (searches, units read, tokens saved).",
@@ -42,29 +49,37 @@ func newStatsCommand(now func() time.Time) *Command {
 			since := fs.String("since", "", "count the events since `when`: a time (2026-12-01T08:00:00Z), a date (2026-12-01, UTC) or an age (36h, 7d)")
 			project := fs.String("project", "", "count the events of one project `name`")
 			asJSON := fs.Bool("json", false, "print JSON")
-			if ok, help := app.Parse(fs, args); !ok {
-				if help {
-					return ExitOK
-				}
-				return ExitUsage
+			withHelp(fs, statsHelp+exitCodesHelp(
+				"the statistics were printed, also when the period has no events",
+				"there is no usage database at the path: nothing has been recorded (no_data)"))
+			positional, exit, stop := app.parseInterleaved(fs, args)
+			if stop {
+				return exit
 			}
-			if fs.NArg() > 0 {
-				fmt.Fprintf(app.Stderr, "dkcp stats: unexpected argument %q\n", fs.Arg(0))
-				return ExitUsage
+			fail := func(r *refusal) int { return app.fail("stats", *asJSON, r) }
+			if len(positional) > 0 {
+				return fail(refuse(ExitUsage, CodeUsage, "unexpected argument %q", positional[0]))
 			}
 			daysSet := false
 			fs.Visit(func(f *flag.Flag) { daysSet = daysSet || f.Name == "days" })
 
-			period, err := periodOf(now(), *days, daysSet, *since)
-			if err != nil {
-				fmt.Fprintf(app.Stderr, "dkcp stats: %v\n", err)
-				return ExitUsage
+			period, r := periodOf(now(), *days, daysSet, *since)
+			if r != nil {
+				return fail(r)
 			}
 			path := *db
 			if path == "" {
+				var err error
 				if path, err = usage.DefaultPath(); err != nil {
-					fmt.Fprintf(app.Stderr, "dkcp stats: %v\n", err)
-					return ExitUsage
+					return fail(refuse(ExitUsage, CodeUsage, "%v; give the usage database with --db", err))
+				}
+			}
+			// A database that does not exist is an answer: nothing has been
+			// recorded. A symbolic link to nothing is not that: a database
+			// was set up there and cannot be read.
+			if info, err := os.Lstat(path); err == nil && info.Mode()&os.ModeSymlink != 0 {
+				if _, err := os.Stat(path); err != nil {
+					return fail(refuse(ExitUsage, CodeFileUnreadable, "%s is a symbolic link to a file that cannot be read", path))
 				}
 			}
 
@@ -75,7 +90,7 @@ func newStatsCommand(now func() time.Time) *Command {
 			if *asJSON {
 				return writeStatsJSON(app, period, stats)
 			}
-			writeStatsText(app.Stdout, period, stats)
+			writeStatsText(app.out(), period, stats)
 			return ExitOK
 		},
 	}
@@ -94,11 +109,11 @@ type statsPeriod struct {
 const maxPeriodDays = int(math.MaxInt64 / (24 * time.Hour))
 
 // periodError is a refused --days or --since value.
-func periodError(format string, a ...any) error {
-	return fmt.Errorf(format+" ["+CodePeriodInvalid+"]", a...)
+func periodError(format string, a ...any) *refusal {
+	return refuse(ExitUsage, CodePeriodInvalid, format, a...)
 }
 
-func periodOf(now time.Time, days int, daysSet bool, since string) (statsPeriod, error) {
+func periodOf(now time.Time, days int, daysSet bool, since string) (statsPeriod, *refusal) {
 	if since == "" {
 		if days < 1 {
 			return statsPeriod{}, periodError("--days must be 1 or more, got %d", days)
@@ -139,7 +154,7 @@ func checkStart(now, start time.Time) error {
 // parseSince reads the value of --since: an RFC 3339 time, a date (midnight
 // UTC, the zone of the stored timestamps), or an age such as 90m, 36h or 7d,
 // where a day is 24 hours. An age is at most [maxPeriodDays] days.
-func parseSince(now time.Time, s string) (time.Time, error) {
+func parseSince(now time.Time, s string) (time.Time, *refusal) {
 	if t, err := time.Parse(time.RFC3339Nano, s); err == nil {
 		return t, nil
 	}
@@ -180,29 +195,26 @@ type statsError struct {
 	Message string `json:"message"`
 }
 
-// statsFailure reports err. A missing database is a negative answer
-// (ExitFindings, as upstream exits 1); anything else means the command could
-// not run.
+// statsFailure reports why there are no statistics. A database that does
+// not exist is the answer "nothing has been recorded" (ExitFindings, as
+// upstream exits 1); anything else means the command could not run. With
+// --json the report is one line on standard output with upstream's keys.
 func statsFailure(app *App, path string, asJSON bool, err error) int {
 	code, message, exit := string(usage.CodeOf(err)), err.Error(), ExitUsage
-	if errors.Is(err, usage.ErrNoData) {
+	text := message
+	if errors.Is(err, usage.ErrNoData) || code == string(usage.CodeNoData) {
 		message, exit = "No usage data found. Start a server with its usage log on to collect it.", ExitFindings
+		text = "No usage data at " + path + ". Start a server with its usage log on to collect it."
+	}
+	if code == "" {
+		code = string(usage.CodeDatabaseUnusable)
 	}
 	if asJSON {
-		line, merr := marshalJSON(statsError{Error: code, DBPath: path, Message: message}, "")
-		if merr != nil {
-			fmt.Fprintf(app.Stderr, "dkcp stats: %v\n", merr)
-			return ExitUsage
+		if app.writeJSON(statsError{Error: code, DBPath: path, Message: message}, "") == nil {
+			return exit
 		}
-		app.Stdout.Write(line)
-		return exit
 	}
-	if exit == ExitFindings {
-		fmt.Fprintf(app.Stderr, "No usage data at %s\n%s\n", path, message)
-		return exit
-	}
-	fmt.Fprintf(app.Stderr, "dkcp stats: %s [%s]\n", message, code)
-	return exit
+	return app.fail("stats", false, refuse(exit, code, "%s", text))
 }
 
 // statsJSON is the --json output: upstream's keys in upstream's order. With
@@ -220,72 +232,57 @@ func writeStatsJSON(app *App, period statsPeriod, stats usage.Stats) int {
 	} else {
 		out.Since = usage.FormatTimestamp(period.since)
 	}
-	text, err := marshalJSON(out, "  ")
-	if err != nil {
-		fmt.Fprintf(app.Stderr, "dkcp stats: %v\n", err)
-		return ExitUsage
+	if err := app.writeJSON(out, "  "); err != nil {
+		return app.fail("stats", false, refuse(ExitUsage, CodeWriteFailed, "%v", err))
 	}
-	app.Stdout.Write(text)
 	return ExitOK
 }
 
-// marshalJSON encodes v followed by a newline, without escaping <, > and &,
-// which JavaScript's JSON.stringify leaves as they are. Characters that act
-// on a terminal are written as JSON escapes, see [terminalSafeJSON].
-func marshalJSON(v any, indent string) ([]byte, error) {
-	var buf bytes.Buffer
-	enc := json.NewEncoder(&buf)
-	enc.SetEscapeHTML(false)
-	enc.SetIndent("", indent)
-	if err := enc.Encode(v); err != nil {
-		return nil, err
-	}
-	return terminalSafeJSON(buf.Bytes()), nil
-}
-
-func writeStatsText(w io.Writer, period statsPeriod, s usage.Stats) {
+// writeStatsText prints the statistics as upstream's kcp stats does, without
+// the colours.
+func writeStatsText(t terminal, period statsPeriod, s usage.Stats) {
 	label := "since " + usage.FormatTimestamp(period.since)
 	if period.days == 1 {
 		label = "last 1 day"
 	} else if period.days > 1 {
 		label = fmt.Sprintf("last %d days", period.days)
 	}
-	fmt.Fprintf(w, "\nKCP Usage Statistics (%s)\n\n", label)
+	t.printf("\nKCP Usage Statistics (%s)\n\n", label)
 	if s.TotalEvents == 0 && s.Grants.Requests == 0 {
-		fmt.Fprint(w, "  No usage events in this period.\n\n")
+		t.printf("  No usage events in this period.\n\n")
 		return
 	}
-	fmt.Fprintf(w, "  Queries served:  %d\n", s.TotalSearches)
-	fmt.Fprintf(w, "  Units fetched:   %d\n", s.TotalGets)
+	t.printf("  Queries served:  %d\n", s.TotalSearches)
+	t.printf("  Units fetched:   %d\n", s.TotalGets)
 	if s.TokensSaved > 0 {
-		fmt.Fprintf(w, "  Tokens saved:    %s\n", shortCount(s.TokensSaved))
+		t.printf("  Tokens saved:    %s\n", shortCount(s.TokensSaved))
 	} else {
-		fmt.Fprint(w, "  Tokens saved:    N/A (add hints.token_estimate to knowledge.yaml)\n")
+		t.printf("  Tokens saved:    N/A (add hints.token_estimate to knowledge.yaml)\n")
 	}
 	if len(s.Projects) > 1 {
-		fmt.Fprintf(w, "  Projects:        %s\n", printable(strings.Join(s.Projects, ", ")))
+		t.printf("  Projects:        %s\n", printable(strings.Join(s.Projects, ", ")))
 	}
 	if len(s.TopUnits) > 0 {
-		fmt.Fprint(w, "\nTop Units\n")
+		t.printf("\nTop Units\n")
 		for _, u := range s.TopUnits {
 			saved := ""
 			if u.TokensSaved > 0 {
 				saved = " (" + shortCount(u.TokensSaved) + " tokens saved)"
 			}
-			fmt.Fprintf(w, "  %s%s fetches%s\n", padEnd(printable(u.UnitID), 32), padStart(strconv.FormatInt(u.AccessCount, 10), 4), saved)
+			t.printf("  %s%s fetches%s\n", padEnd(printable(u.UnitID), 32), padStart(strconv.FormatInt(u.AccessCount, 10), 4), saved)
 		}
 	}
 	if len(s.TopQueries) > 0 {
-		fmt.Fprint(w, "\nTop Queries\n")
+		t.printf("\nTop Queries\n")
 		for _, q := range s.TopQueries {
-			fmt.Fprintf(w, "  %sx \"%s\"\n", padStart(strconv.FormatInt(q.Count, 10), 4), printable(q.Query))
+			t.printf("  %sx \"%s\"\n", padStart(strconv.FormatInt(q.Count, 10), 4), printable(q.Query))
 		}
 	}
 	if len(s.Truncated) > 0 {
-		fmt.Fprintf(w, "\nIncomplete: %s (more than %d entries, or a value longer than %d characters)\n",
+		t.printf("\nIncomplete: %s (more than %d entries, or a value longer than %d characters)\n",
 			strings.Join(s.Truncated, ", "), usage.MaxListRows, usage.MaxValueChars)
 	}
-	fmt.Fprint(w, "\n")
+	t.printf("\n")
 }
 
 // shortCount prints n as upstream does: 1234 as "1.2k", 2300000 as "2.3M",

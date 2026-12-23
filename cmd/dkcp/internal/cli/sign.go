@@ -100,7 +100,7 @@ func runSign(app *App, fs *flag.FlagSet, args []string, now func() time.Time) in
 	c := checkManifest(data, validate.Options{Now: now()})
 	if c.invalid() {
 		errs := diag.WithSeverity(c.diags, diag.SeverityError)
-		writeDiagnostics(app.Stderr, path, errs)
+		writeDiagnostics(app.err(), path, errs)
 		if !*allowInvalid {
 			return fail(refuse(ExitFindings, CodeManifestInvalid,
 				"%s is invalid (%s) and was not signed; correct it, or sign it as it is with --allow-invalid", path, plural(len(errs), "error")))
@@ -130,7 +130,7 @@ func runSign(app *App, fs *flag.FlagSet, args []string, now func() time.Time) in
 		if r != nil {
 			return fail(r)
 		}
-		if verified := writeHashFailures(app.Stderr, path, units); verified != len(units) {
+		if verified := writeHashFailures(app.err(), path, units); verified != len(units) {
 			return fail(refuse(ExitFindings, CodeContentHashNotFresh,
 				"%d of %s did not verify and %s was not signed; correct the content_hash, or the content, and sign again",
 				len(units)-verified, contentHashes(len(units)), path))
@@ -149,8 +149,8 @@ func runSign(app *App, fs *flag.FlagSet, args []string, now func() time.Time) in
 	if r := writeAtomic(outPath, envelope, 0o644); r != nil {
 		return fail(r)
 	}
-	fmt.Fprintf(app.Stdout, "%s: signature of %s by key_id %s, algorithm %s\n",
-		safeText(outPath), safeText(path), safeText(quoted(id)), key.Algorithm())
+	app.outf("%s: signature of %s by key_id %s, algorithm %s\n",
+		outPath, path, quoted(id), key.Algorithm())
 	return ExitOK
 }
 
