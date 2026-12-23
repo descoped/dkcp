@@ -330,6 +330,11 @@ func TestNoCommandWritesAHostileValue(t *testing.T) {
 		{"validate: a time", []string{"validate", "--now", raw, "knowledge.yaml"}, false},
 		{"validate: a number", []string{"validate", "--max-diagnostics", raw, "knowledge.yaml"}, false},
 		{"validate: a flag it does not have", []string{"validate", "--" + raw}, false},
+		{"validate --check-files: manifest text", []string{"validate", "--check-files", "text.yaml"}, false},
+		{"validate --check-files: unit ids and paths", []string{"validate", "--check-files", "hashes.yaml"}, false},
+		{"validate --check-files: a file name", []string{"validate", "--check-files", hostile}, true},
+		{"validate --check-files: a root", []string{"validate", "--check-files", "--root", raw, "knowledge.yaml"}, false},
+		{"validate --check-files: a number", []string{"validate", "--check-files", "--max-hash-bytes", raw, "knowledge.yaml"}, false},
 		{"validate: a second argument", []string{"validate", "knowledge.yaml", raw}, false},
 
 		{"hash: a file name", []string{"hash", hostile}, true},

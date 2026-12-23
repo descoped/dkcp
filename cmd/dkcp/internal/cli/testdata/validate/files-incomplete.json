@@ -1,0 +1,19 @@
+{
+  "file": "knowledge.yaml",
+  "verdict": "incomplete",
+  "strict": false,
+  "file_checks": "partial",
+  "counts": {
+    "error": 0,
+    "warning": 0,
+    "info": 1
+  },
+  "diagnostics": [
+    {
+      "code": "file_checks_skipped",
+      "severity": "info",
+      "message": "the limit on bytes hashed (3) was reached; declared hashes not verified: 1",
+      "path": "units"
+    }
+  ]
+}

@@ -1,0 +1,20 @@
+{
+  "file": "refused.yaml",
+  "verdict": "invalid",
+  "strict": false,
+  "file_checks": "not_run",
+  "counts": {
+    "error": 1,
+    "warning": 0,
+    "info": 0
+  },
+  "diagnostics": [
+    {
+      "code": "invalid_yaml",
+      "severity": "error",
+      "message": "not valid YAML: while parsing a flow sequence: did not find expected ',' or ']'",
+      "line": 2,
+      "column": 1
+    }
+  ]
+}

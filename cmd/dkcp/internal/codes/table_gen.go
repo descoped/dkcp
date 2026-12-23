@@ -716,6 +716,8 @@ var table = []Entry{
 		Text: "The file the sign command would write lies inside the content of a unit that declares a content_hash, or is that content. Writing it would make the hash wrong straight after signing."},
 	{Code: "time_invalid", Package: "cmd/dkcp/internal/cli", Name: "CodeTimeInvalid",
 		Text: "The value of --now is not an RFC 3339 time."},
+	{Code: "manifest_outside_root", Package: "cmd/dkcp/internal/cli", Name: "CodeManifestOutsideRoot",
+		Text: "The manifest is not in the directory --root names, nor in a directory below it."},
 	{Code: "manifest_invalid", Package: "cmd/dkcp/internal/cli", Name: "CodeManifestInvalid",
 		Text: "The manifest has a diagnostic of error severity, so the command refuses to work on it. The sign command refuses such a manifest unless --allow-invalid is given; hash --check cannot read its units."},
 	{Code: "content_hash_not_fresh", Package: "cmd/dkcp/internal/cli", Name: "CodeContentHashNotFresh",

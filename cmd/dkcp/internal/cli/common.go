@@ -11,6 +11,7 @@ import (
 	"os/signal"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"github.com/descoped/dkcp/diag"
 )
@@ -96,6 +97,29 @@ func (a *App) parseInterleaved(flags *flag.FlagSet, args []string) (positional [
 	return append(positional, tail...), ExitOK, false
 }
 
+// setFlags returns the names of the flags the user gave, which is how a
+// command tells a flag that was given its default value from one that was
+// not given.
+func setFlags(flags *flag.FlagSet) map[string]bool {
+	set := map[string]bool{}
+	flags.Visit(func(f *flag.Flag) { set[f.Name] = true })
+	return set
+}
+
+// evaluationTime returns the time a command judges by: the value of its
+// --now flag, or the clock, which is read here and nowhere else.
+func evaluationTime(clock func() time.Time, flagValue string) (time.Time, *refusal) {
+	if flagValue == "" {
+		return clock(), nil
+	}
+	t, err := time.Parse(time.RFC3339, flagValue)
+	if err != nil {
+		return time.Time{}, refuse(ExitUsage, CodeTimeInvalid,
+			"--now %q is not an RFC 3339 time such as 2026-12-01T08:00:00Z", flagValue)
+	}
+	return t, nil
+}
+
 // withHelp adds text to the help of a command, after its flags. The text
 // goes where the usage goes: standard output for "dkcp help <command>",
 // standard error after a wrong flag.
@@ -113,11 +137,13 @@ func withHelp(flags *flag.FlagSet, text string) {
 const exitCodeRule = `
 Exit code 1 is the answer "no" to what the command was asked about: the
 manifest, its signature envelope, the content its hashes cover, the usage
-log, a code. A manifest or an envelope that is over its size limit is
-refused as such, so it is a "no" too, with the code too_large or
+log, a code, a question. A manifest or an envelope that is over its size
+limit is refused as such, so it is a "no" too, with the code too_large or
 envelope_too_large. Exit code 2 is no answer: the arguments are wrong, a
-file is missing or cannot be read at all, a key file cannot be used, or a
-file cannot be written.
+file is missing or cannot be read at all, a key file cannot be used, a file
+cannot be written, or a limit ended the work before the answer was known.
+"dkcp query" is asked a question and not about the manifest, so there a
+manifest that is refused is exit code 2.
 `
 
 // exitCodesHelp is the paragraph on exit codes in the help of a command.

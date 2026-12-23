@@ -98,6 +98,17 @@ func TestExitCodeRule(t *testing.T) {
 	add("sign: a manifest the reader refuses", no, CodeManifestInvalid, "sign", "--key", "key.pem", "bad.yaml")
 	add("sign: a key id in the manifest that cannot be used", no, string(signature.ReasonKeyIDInvalid), "sign", "--key", "key.pem", "keyid.yaml")
 
+	// The files the manifest describes. A difference is a "no" about the
+	// manifest; files that were not all compared are no answer.
+	writeFile(t, "a%2fb.yaml", projectManifest())
+	add("validate --check-files: content that does not exist", no, string(diag.ContentHashNotVerified), "validate", "--check-files", "gone.yaml")
+	add("validate --check-files: content over the size limit", no, string(diag.ContentHashNotVerified), "validate", "--check-files", "big.yaml")
+	add("validate --check-files: a limit reached", cannot, string(diag.FileChecksSkipped), "validate", "--check-files", "--max-hash-bytes", "1")
+	add("validate --check-files: a name that cannot be looked up", cannot, string(diag.RootUnusable), "validate", "--check-files", "a%2fb.yaml")
+	add("validate --check-files: a root that does not exist", cannot, CodeFileUnreadable, "validate", "--check-files", "--root", "absent")
+	add("validate --check-files: a root that does not hold the manifest", cannot, CodeManifestOutsideRoot, "validate", "--check-files", "--root", "docs")
+	add("validate: a root without --check-files", cannot, CodeUsage, "validate", "--root", ".")
+
 	// The envelope.
 	add("verify: an envelope over the size limit", no, string(signature.ReasonEnvelopeTooLarge), "verify", "--key", "key.pub", "--sig", "large.sig")
 	add("verify: an envelope cut short", no, string(signature.ReasonEnvelopeNotJSON), "verify", "--key", "key.pub", "--sig", "cut.sig")

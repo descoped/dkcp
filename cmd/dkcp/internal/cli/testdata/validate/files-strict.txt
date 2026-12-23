@@ -1,0 +1,2 @@
+warned.yaml:11:11: warning path_not_found: the path "docs/gone.md" does not exist: nothing is at "docs/gone.md" (units[1].path, unit gone)
+warned.yaml: invalid, files checked (0 errors, 1 warning, 0 infos)
