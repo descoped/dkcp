@@ -90,8 +90,12 @@ func FuzzParseAllowlist(f *testing.F) {
 // FuzzNormalizeOrigin: for any text the result is no longer than the input, has no trailing slash, and is
 // stable under a second normalisation.
 func FuzzNormalizeOrigin(f *testing.F) {
-	for _, seed := range []string{"https://github.com/Acme/lib.git", "git@github.com:Acme/lib.git", "", "a:b", "://", "x://y@z:1/p/",
-		"host:8443/p", "A.B/c.GIT/", "x://y://z", "https://https://github.com/Acme", "[::1]:8443/p", "a/b.git/.git", "\x99", "https://e?@h/p", "h/a/..git", "h/a/%2e%2E/b", "h./p", "h/a\\..\\b", "https://h:443/p", "[::1]:443", "h:0443/p", "ssh://g@h:22/p", "https://h:22/%41%2f", "g@h:%41/p", "https://\uff47ithub.com/A", "http://[::FFFF:1.2.3.4]:80/p", "https://1.2.3.4./p", "https://h/a b/caf\u00e9"} {
+	for _, seed := range []string{"https://github.com/Acme/lib.git", "git@github.com:Acme/lib.git", "", "a:b", "://", "ssh://y@z:1/p/",
+		"host:8443/p", "A.B/c.GIT/", "x://y://z", "https://https://github.com/Acme", "[::1]:8443/p", "https://a/b.git/.git", "\x99", "https://e?@h/p",
+		"https://h/a/..git", "https://h/a/%2e%2E/b", "https://h./p", "https://h/a\\..\\b", "https://h:443/p", "[::1]:443", "h:0443/p", "ssh://g@h:22/p",
+		"https://h:22/%41%2f", "g@h:%41/p", "https://\uff47ithub.com/A", "http://[::FFFF:1.2.3.4]:80/p", "https://1.2.3.4./p", "https://h/a b/caf\u00e9",
+		"https:/h/p", "u:p@h/p", "ssh://[e]:@h/p", "ssh://e%2Fx@h/p", "git@h:a/x@[e]:r.git", "ssh://g@h/a#b", "https://h/%40a/...git", "https://h/a//../b",
+		"file://h/p", "h/p", "H.:08443/%41/", "git+ssh://g@h/p.git/"} {
 		f.Add(seed)
 	}
 	f.Fuzz(func(t *testing.T, remote string) {
@@ -100,43 +104,52 @@ func FuzzNormalizeOrigin(f *testing.F) {
 		if len(once) > 3*len(remote) {
 			t.Fatalf("%q grew to %q", remote, once)
 		}
-		for i := 0; i < len(once); i++ {
-			if c := once[i]; c <= ' ' || c >= 0x7f || c >= 'A' && c <= 'Z' && !strings.Contains(once[:i], "/") {
-				t.Fatalf("%q gives %q, which has the byte %q", remote, once, c)
-			}
-		}
-		if once != "" && once[len(once)-1] == '/' {
-			t.Fatalf("%q ends with a slash", once)
-		}
-		if strings.ContainsAny(once, "\\?#\t\r\n") || strings.HasPrefix(once, "/") {
-			t.Fatalf("%q gives %q, which is not a host and a path", remote, once)
-		}
-		for _, segment := range strings.Split(once, "/")[1:] {
-			if segment == "." || segment == ".." {
-				t.Fatalf("%q gives %q, which has a dot segment", remote, once)
-			}
-		}
-		if twice := NormalizeOrigin(once); twice != once {
-			t.Fatalf("%q gives %q, and that gives %q", remote, once, twice)
-		}
-		// What NormalizeOrigin gives is an origin Decide accepts, with the one stated exception of a default
-		// port, and then the text names a form that is accepted.
+		authority, rest, _ := strings.Cut(once, "/")
 		if once != "" {
-			authority, rest, _ := strings.Cut(once, "/")
-			hasDefault := false
+			// An origin is a lower-case ASCII host and a path, in printable ASCII, with nothing a client could
+			// read as another host or another path.
+			for i := 0; i < len(once); i++ {
+				if c := once[i]; c <= ' ' || c >= 0x7f || strings.IndexByte("\\?#[]", c) >= 0 && i >= len(authority) {
+					t.Fatalf("%q gives %q, which has the byte %q", remote, once, c)
+				}
+			}
+			if authority == "" || authority != asciiLower(authority) || strings.ContainsAny(authority, "@%?#\\") {
+				t.Fatalf("%q gives %q, with the authority %q", remote, once, authority)
+			}
+			if strings.HasSuffix(once, "/") || hasDotGit(once) && rest != "" {
+				t.Fatalf("%q gives %q, which ends with a slash or .git", remote, once)
+			}
+			for _, segment := range strings.Split(rest, "/") {
+				if segment == "." || segment == ".." {
+					t.Fatalf("%q gives %q, which has a dot segment", remote, once)
+				}
+			}
+			// It is in normal form, and the normal form is stable.
+			if again := canonicalOrigin(once); again != once {
+				t.Fatalf("%q gives %q, whose normal form is %q", remote, once, again)
+			}
+			if !ScopeCovers(once, once) {
+				t.Fatalf("%q does not cover itself", once)
+			}
+			// Decide accepts it as it is, with the one stated exception of a default port, and then the text
+			// names a form that is accepted.
+			hasDefault, host := false, authority
 			if i := strings.LastIndex(authority, ":"); i >= 0 && !strings.HasSuffix(authority, "]") {
-				hasDefault = defaultPorts[authority[i+1:]] != ""
-				if hasDefault {
-					authority = authority[:i]
+				if hasDefault = defaultPorts[authority[i+1:]] != ""; hasDefault {
+					host = authority[:i]
 				}
 			}
 			problem := originProblem(once)
 			if (problem != "") != hasDefault {
 				t.Fatalf("%q gives %q, and the origin check says %q", remote, once, problem)
 			}
-			if without := strings.TrimSuffix(authority+"/"+rest, "/"); hasDefault && originProblem(without) != "" {
+			if without := strings.TrimSuffix(host+"/"+rest, "/"); hasDefault && originProblem(without) != "" {
 				t.Fatalf("%q gives %q; without the port it is %q, refused: %s", remote, once, without, originProblem(without))
 			}
+		}
+		// The normal form of any text, read as an origin value, is stable too.
+		if value := canonicalOrigin(remote); value != "" && canonicalOrigin(value) != value {
+			t.Fatalf("the origin value %q has the normal form %q, and that has %q", remote, value, canonicalOrigin(value))
 		}
 		// The host is the host a client of the URL contacts: where net/url reads the URL, it reads the same
 		// host. NormalizeOrigin refuses more than net/url does, never the other way round with another host.
@@ -146,7 +159,7 @@ func FuzzNormalizeOrigin(f *testing.F) {
 			if addr, err := netip.ParseAddr(host); err == nil {
 				host = addr.String()
 			}
-			got, _, _ := strings.Cut(once, "/")
+			got := authority
 			if strings.HasPrefix(got, "[") {
 				got = got[1:strings.Index(got, "]")]
 			} else {
@@ -155,17 +168,22 @@ func FuzzNormalizeOrigin(f *testing.F) {
 			if got != host {
 				t.Fatalf("%q: the origin %q has the host %q, and net/url reads the host %q", remote, once, got, host)
 			}
+			// And the path is the path net/url reads, when that path has nothing to resolve.
+			if want := strings.TrimRight(parsed.Path, "/"); !strings.Contains(want, "/.") && !hasDotGit(want) && !strings.ContainsAny(want, "%") {
+				if unescaped, err := url.PathUnescape(rest); err != nil || "/"+unescaped != want && unescaped != want {
+					t.Fatalf("%q: the origin %q has the path %q, and net/url reads %q", remote, once, unescaped, want)
+				}
+			}
 		}
-		// A known origin from OriginOf is one Decide judges or refuses by name; it is never the unknown origin
-		// for a remote that is there.
-		if o := OriginOf(remote, EvidenceFetched); strings.Trim(remote, asciiSpace) != "" && !o.Known() && strings.Trim(remote, asciiSpace) != UnknownOrigin {
-			t.Fatalf("%q is there and gives the unknown origin", remote)
+		// A remote that is there never gives the unknown origin, and one that cannot be read is refused.
+		o := OriginOf(remote, EvidenceFetched)
+		if there := strings.Trim(remote, asciiSpace) != ""; there != o.Known() {
+			t.Fatalf("%q: known %v", remote, o.Known())
 		}
-		if once != "" && !ScopeCovers(once, once) {
-			t.Fatalf("%q does not cover itself", once)
-		}
-		if MatchServingURL(remote, []string{once}) && remote != once {
-			t.Fatalf("the URL %q matches the serving entry %q", remote, once)
+		if o.Known() && once == "" {
+			if d := Decide(Input{Manifest: []byte("x"), Envelope: NoEnvelope(), Origin: o}); !d.HasReason(ReasonOriginNotNormalized) {
+				t.Fatalf("%q gives no origin, and the decision is %s %v", remote, d.Tier, d.Reasons)
+			}
 		}
 	})
 }

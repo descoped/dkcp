@@ -10,7 +10,7 @@ const vectorDir = "../conformance/proposed/vectors/trust/"
 
 // The numbers of vectors the files hold. A test that reads fewer has lost cases, so each test asserts its count.
 const (
-	wantOriginVectors     = 95
+	wantOriginVectors     = 118
 	wantScopeVectors      = 15
 	wantServingURLVectors = 32
 )
@@ -52,8 +52,8 @@ func readVectors[V any](t *testing.T, name string, want int, describe func(V) (n
 	return file.Vectors
 }
 
-// TestConformanceProposedOriginVectors: NormalizeOrigin gives the origin of every vector, and normalising that
-// origin again changes nothing (finding TR6).
+// TestConformanceProposedOriginVectors: NormalizeOrigin gives the origin of every vector, and that origin is in
+// normal form, so Decide accepts it as it is unless it names a default port (finding TR6).
 func TestConformanceProposedOriginVectors(t *testing.T) {
 	type vector struct {
 		Name   string `json:"name"`
@@ -69,8 +69,8 @@ func TestConformanceProposedOriginVectors(t *testing.T) {
 		if got := NormalizeOrigin(v.Remote); got != v.Origin {
 			t.Errorf("%s: NormalizeOrigin(%q) = %q, want %q", v.Name, v.Remote, got, v.Origin)
 		}
-		if again := NormalizeOrigin(v.Origin); again != v.Origin {
-			t.Errorf("%s: the origin %q is not stable: %q", v.Name, v.Origin, again)
+		if again := canonicalOrigin(v.Origin); v.Origin != "" && again != v.Origin {
+			t.Errorf("%s: the origin %q is not in normal form: %q", v.Name, v.Origin, again)
 		}
 		ran++
 	}

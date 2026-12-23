@@ -1,5 +1,5 @@
 {
-  "_note": "Finding TR6 in docs/findings-inbox/trust.md, with C2 in docs/spec-findings.md. The origin of a manifest derived from the URL of a git remote or of a fetch. SPEC.md \u00a716.2 (:4541) says 'the normalized URL of the git remote named origin', and RFC-0018 \u00a74.1 (:303) gives the rule in a parenthesis: scheme and credentials stripped, lowercased host, .git suffix removed. A pin is a string comparison with the result, so two implementations that normalise differently pin differently. A vector with basis 'spec' follows from that parenthesis. A vector with basis 'proposed' decides a case it does not cover. An empty origin means that no origin can be derived. Every expected value was decided by hand, from the rule and from RFC 3986; no value was produced by the code under test.",
+  "_note": "Finding TR6 in docs/findings-inbox/trust.md, with C2 in docs/spec-findings.md. The origin of a manifest derived from the URL of a git remote or of a fetch. SPEC.md \u00a716.2 (:4541) says 'the normalized URL of the git remote named origin', and RFC-0018 \u00a74.1 (:303) gives the rule in a parenthesis: scheme and credentials stripped, lowercased host, .git suffix removed. A pin is a string comparison with the result, so two implementations that normalise differently pin differently. A vector with basis 'spec' follows from that parenthesis. A vector with basis 'proposed' decides a case it does not cover. An empty origin means that no origin can be derived: the function reads a small set of forms exactly and does not repair, because a URL that two clients read as two places must have no origin. Every origin in this file is in normal form. Every expected value was decided by hand, from the rule and from RFC 3986; no value was produced by the code under test.",
   "finding": "TR6",
   "spec": "SPEC.md \u00a716.2; RFC-0018 \u00a74.1",
   "vectors": [
@@ -104,9 +104,9 @@
     {
       "name": "dot-git-twice",
       "remote": "https://github.com/Acme/lib.git.git/",
-      "origin": "github.com/Acme/lib",
+      "origin": "",
       "basis": "proposed",
-      "note": "The suffix and trailing slashes are removed until none is left, so that normalising an origin again changes nothing."
+      "note": "One .git suffix is removed. A path that still ends in .git gives no origin: lib.git.git is not the repository lib, and removing a suffix on every pass has no stable result."
     },
     {
       "name": "dot-git-inside",
@@ -139,9 +139,9 @@
     {
       "name": "normalised-origin-with-port",
       "remote": "git.acme.example:8443/team/lib",
-      "origin": "git.acme.example:8443/team/lib",
+      "origin": "",
       "basis": "proposed",
-      "note": "An origin that is already normalised stays as it is: without a user, host:digits/ is a port and not the scp-like form."
+      "note": "An origin is not a remote. A text with no scheme is the scp-like form to git: the host git.acme.example and the path 8443/team/lib, over ssh. curl reads the port 8443. A reader that takes the port gives an origin inside a scope written for the service on that port to a manifest that git cloned from the ssh service. No origin is derived."
     },
     {
       "name": "scp-like-numeric-first-segment",
@@ -251,9 +251,9 @@
     {
       "name": "dot-segments-into-scope",
       "remote": "https://github.com/evil/x/../../Acme/lib",
-      "origin": "github.com/Acme/lib",
+      "origin": "",
       "basis": "proposed",
-      "note": "Dot segments are resolved as RFC 3986 section 5.2.4 does, because a client resolves them before it sends the request: this URL fetches /Acme/lib."
+      "note": "A path with a dot segment gives no origin. A browser and curl resolve the segment before the request, Go's HTTP client sends it as written, and a server that merges slashes resolves Acme//../Evil differently from RFC 3986. Resolved one way the origin is inside a scope and the other way outside it, so a reader does not choose."
     },
     {
       "name": "kelvin-sign-in-host",
@@ -272,30 +272,30 @@
     {
       "name": "dot-segments-out-of-scope",
       "remote": "https://github.com/Acme/../Evil/lib",
-      "origin": "github.com/Evil/lib",
+      "origin": "",
       "basis": "proposed",
-      "note": "The other direction, and the dangerous one. Kept as written, the origin would start with github.com/Acme/ and a scope github.com/Acme would cover a manifest fetched from /Evil/lib."
+      "note": "A path with a dot segment gives no origin. A browser and curl resolve the segment before the request, Go's HTTP client sends it as written, and a server that merges slashes resolves Acme//../Evil differently from RFC 3986. Resolved one way the origin is inside a scope and the other way outside it, so a reader does not choose."
     },
     {
       "name": "dot-segments-percent-encoded",
       "remote": "https://github.com/Acme/%2e%2E/Evil/lib",
-      "origin": "github.com/Evil/lib",
+      "origin": "",
       "basis": "proposed",
-      "note": "A dot written as %2e is a dot for a browser (WHATWG URL), so the segment is resolved the same way."
+      "note": "A path with a dot segment gives no origin. A browser and curl resolve the segment before the request, Go's HTTP client sends it as written, and a server that merges slashes resolves Acme//../Evil differently from RFC 3986. Resolved one way the origin is inside a scope and the other way outside it, so a reader does not choose. %2e is a dot to a browser (WHATWG URL)."
     },
     {
       "name": "single-dot-segments",
       "remote": "https://github.com/Acme/./lib/.",
-      "origin": "github.com/Acme/lib",
+      "origin": "",
       "basis": "proposed",
-      "note": "A single-dot segment is removed."
+      "note": "A path with a dot segment gives no origin. A browser and curl resolve the segment before the request, Go's HTTP client sends it as written, and a server that merges slashes resolves Acme//../Evil differently from RFC 3986. Resolved one way the origin is inside a scope and the other way outside it, so a reader does not choose."
     },
     {
       "name": "dot-segments-above-root",
       "remote": "https://github.com/../../Acme",
-      "origin": "github.com/Acme",
+      "origin": "",
       "basis": "proposed",
-      "note": "A .. at the top stays at the top."
+      "note": "A path with a dot segment gives no origin. A browser and curl resolve the segment before the request, Go's HTTP client sends it as written, and a server that merges slashes resolves Acme//../Evil differently from RFC 3986. Resolved one way the origin is inside a scope and the other way outside it, so a reader does not choose."
     },
     {
       "name": "three-dots",
@@ -307,9 +307,9 @@
     {
       "name": "dot-git-leaves-dot-segment",
       "remote": "https://github.com/Acme/..git",
-      "origin": "github.com/Acme",
+      "origin": "",
       "basis": "proposed",
-      "note": "Removing the suffix leaves a dot segment, which is resolved in turn: the result must be stable."
+      "note": "Removing .git leaves the dot segment '.'. No origin is derived."
     },
     {
       "name": "query-ends-host",
@@ -664,9 +664,170 @@
     {
       "name": "percent-encoded-reserved",
       "remote": "https://github.com/Acme/a%3ab",
-      "origin": "github.com/Acme/a%3Ab",
+      "origin": "",
       "basis": "proposed",
-      "note": "An encoded character that is not unreserved stays encoded, with upper-case digits (RFC 3986 6.2.2.1)."
+      "note": "':' stands for itself in a path, so %3A is a second spelling of it, and RFC 3986 does not make the two equivalent: a scope written with one would not cover the other. No origin is derived from the encoded form of a character that also stands for itself (a sub-delimiter, ':' or '@')."
+    },
+    {
+      "name": "scheme-with-one-slash",
+      "remote": "https:/github.com/Acme/lib",
+      "origin": "",
+      "basis": "proposed",
+      "note": "curl and a browser accept a scheme with one slash and contact github.com. git reads the scp-like form: the host https and the path /github.com/Acme/lib. No origin is derived from a text that names two places."
+    },
+    {
+      "name": "scheme-with-no-slash",
+      "remote": "https:github.com/Acme/lib",
+      "origin": "",
+      "basis": "proposed",
+      "note": "The same, with no slash."
+    },
+    {
+      "name": "default-port-git-ssh-scheme",
+      "remote": "git+ssh://git@github.com:22/Acme/lib.git",
+      "origin": "github.com/Acme/lib",
+      "basis": "proposed",
+      "note": "git+ssh and ssh+git are ssh to git, so port 22 is their default port."
+    },
+    {
+      "name": "three-dots-dot-git",
+      "remote": "https://github.com/Acme/...git",
+      "origin": "",
+      "basis": "proposed",
+      "note": "Removing .git leaves the dot segment '..'. A reader that then resolves it gives the origin github.com, outside a pin on github.com/Acme; and for https://github.com/Acme.git/x/...git it gives github.com/Acme, inside a scope the URL is outside of."
+    },
+    {
+      "name": "dot-git-directory",
+      "remote": "https://github.com/Acme/lib/.git",
+      "origin": "github.com/Acme/lib",
+      "basis": "proposed",
+      "note": "The .git directory of a repository that is not bare names the repository."
+    },
+    {
+      "name": "dot-git-directory-of-dot-git",
+      "remote": "https://github.com/Acme.git/.git",
+      "origin": "",
+      "basis": "proposed",
+      "note": "After one .git is removed the path still ends in .git."
+    },
+    {
+      "name": "empty-segment-then-dot-segment",
+      "remote": "https://github.com/Acme//../Evil/lib",
+      "origin": "",
+      "basis": "proposed",
+      "note": "RFC 3986 resolves this to Acme/Evil/lib, and a server that merges slashes first serves Evil/lib."
+    },
+    {
+      "name": "no-scheme-is-a-local-path",
+      "remote": "github.com/Acme/lib",
+      "origin": "",
+      "basis": "proposed",
+      "note": "With no scheme and no colon, git reads a local directory. An origin is not a remote: this text is the origin github.com/Acme/lib when a consumer is given it as an origin, and no origin when it is the URL of a remote."
+    },
+    {
+      "name": "scheme-not-listed",
+      "remote": "ftp://github.com/Acme/lib",
+      "origin": "",
+      "basis": "proposed",
+      "note": "An origin is derived from https, http, ssh, git, git+ssh and ssh+git."
+    },
+    {
+      "name": "file-scheme",
+      "remote": "file://github.com/Acme/lib",
+      "origin": "",
+      "basis": "proposed",
+      "note": "git on Unix reads the local path /Acme/lib and ignores the host."
+    },
+    {
+      "name": "password-without-scheme",
+      "remote": "user:pass@github.com/Acme/lib",
+      "origin": "",
+      "basis": "proposed",
+      "note": "git reads the scp-like form, the host user. curl, which guesses a scheme, reads credentials and the host github.com."
+    },
+    {
+      "name": "scp-like-digits-no-user",
+      "remote": "github.com:42/lib.git",
+      "origin": "",
+      "basis": "proposed",
+      "note": "git reads the path 42/lib.git on the host github.com, over ssh. Other clients read port 42. With a user (git@github.com:42/lib.git) only the first reading is left; see scp-like-numeric-first-segment."
+    },
+    {
+      "name": "ssh-bracket-in-credentials",
+      "remote": "ssh://[evil.example]:@github.com/Acme/lib.git",
+      "origin": "",
+      "basis": "proposed",
+      "note": "git takes a bracketed text as the host wherever it stands, so git connects to evil.example. A URL parser takes the host after the last '@', github.com."
+    },
+    {
+      "name": "ssh-encoded-slash-in-credentials",
+      "remote": "ssh://evil.example%2Fx@github.com/Acme/lib.git",
+      "origin": "",
+      "basis": "proposed",
+      "note": "git decodes the URL before it looks for the host, so its host is evil.example. Credentials hold letters, digits, '-', '.', '_' and '~', or no origin is derived."
+    },
+    {
+      "name": "https-encoded-credentials",
+      "remote": "https://user:p%40ss@github.com/Acme/lib",
+      "origin": "",
+      "basis": "proposed",
+      "note": "The same rule for every scheme: no percent sign in credentials."
+    },
+    {
+      "name": "bracket-in-path",
+      "remote": "ssh://git@github.com/Acme/x@[evil.example]/repo.git",
+      "origin": "",
+      "basis": "proposed",
+      "note": "git takes the first '@[' of the URL as the start of the host. No origin is derived from a path with a bracket, raw or encoded."
+    },
+    {
+      "name": "scp-like-bracket-in-path",
+      "remote": "git@github.com:Acme/x@[evil.example]:repo.git",
+      "origin": "",
+      "basis": "proposed",
+      "note": "The same in the scp-like form."
+    },
+    {
+      "name": "ssh-fragment",
+      "remote": "ssh://git@github.com/Acme#evil.git",
+      "origin": "",
+      "basis": "proposed",
+      "note": "git does not read '#' as the end of the path: it asks for /Acme#evil.git. A URL parser reads /Acme. No origin is derived from an ssh or git URL with '?' or '#'."
+    },
+    {
+      "name": "ssh-query",
+      "remote": "ssh://git@github.com/Acme?/../Evil/repo.git",
+      "origin": "",
+      "basis": "proposed",
+      "note": "The same for '?'."
+    },
+    {
+      "name": "percent-encoded-at",
+      "remote": "https://npm.example/%40acme/lib",
+      "origin": "",
+      "basis": "proposed",
+      "note": "'@' stands for itself in a path, so the origin of https://npm.example/@acme/lib is npm.example/@acme/lib, and the encoded spelling gives no origin."
+    },
+    {
+      "name": "at-sign-first-in-path",
+      "remote": "https://npm.example/@acme/lib",
+      "origin": "npm.example/@acme/lib",
+      "basis": "proposed",
+      "note": "The spelling that is an origin."
+    },
+    {
+      "name": "percent-encoded-plus",
+      "remote": "https://git.example/team%2Binfra/lib",
+      "origin": "",
+      "basis": "proposed",
+      "note": "The same for a sub-delimiter."
+    },
+    {
+      "name": "scheme-with-one-slash-upper-case",
+      "remote": "HTTP:/github.com/Acme/lib.git",
+      "origin": "",
+      "basis": "proposed",
+      "note": "A scheme name is not case sensitive."
     }
   ]
 }

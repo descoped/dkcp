@@ -23,7 +23,7 @@ func TestNormalizeOrigin(t *testing.T) {
 		"git@github.com:Acme/lib.git":                  "github.com/Acme/lib",
 		"git@GitHub.com:Acme/lib":                      "github.com/Acme/lib",
 		"github.com:Acme/lib.git":                      "github.com/Acme/lib",
-		"github.com/Acme/lib":                          "github.com/Acme/lib",
+		"github.com/Acme/lib":                          "",
 		"  https://github.com/Acme/lib \n":             "github.com/Acme/lib",
 		"https://git.acme.example:8443/team/lib.git":   "git.acme.example:8443/team/lib",
 		"https://acme.example":                         "acme.example",
@@ -35,12 +35,12 @@ func TestNormalizeOrigin(t *testing.T) {
 		"https:///path":                                "",
 		"https://user@/path":                           "",
 		"///":                                          "",
-		"https://github.com/evil/x/../../Acme/lib":     "github.com/Acme/lib",
-		"https://github.com/Acme/../Evil/lib":          "github.com/Evil/lib",
-		"https://github.com/Acme/%2e%2E/Evil/lib":      "github.com/Evil/lib",
-		"https://github.com/Acme/./lib/.":              "github.com/Acme/lib",
-		"https://github.com/../../Acme":                "github.com/Acme",
-		"https://github.com/Acme/..git":                "github.com/Acme",
+		"https://github.com/evil/x/../../Acme/lib":     "",
+		"https://github.com/Acme/../Evil/lib":          "",
+		"https://github.com/Acme/%2e%2E/Evil/lib":      "",
+		"https://github.com/Acme/./lib/.":              "",
+		"https://github.com/../../Acme":                "",
+		"https://github.com/Acme/..git":                "",
 		"https://github.com/Acme/...":                  "github.com/Acme/...",
 		"https://github.com/Acme/lib?ref=main":         "github.com/Acme/lib",
 		"https://github.com/Acme/lib#readme":           "github.com/Acme/lib",
@@ -67,8 +67,30 @@ func TestNormalizeOrigin(t *testing.T) {
 		"https://git hub.com/Acme":                     "",
 		"https://[2001:DB8::1]:8443/Acme/lib.git":      "[2001:db8::1]:8443/Acme/lib",
 		"https://[2001:db8::1/Acme":                    "",
-		"https://github.com/Acme/lib.git.git/":         "github.com/Acme/lib",
+		"https://github.com/Acme/lib.git.git/":         "",
 		"https://acme.git":                             "acme.git",
+		"https://github.com/Acme/...git":               "",
+		"https://github.com/Acme/lib/.git":             "github.com/Acme/lib",
+		"https://github.com/Acme//../Evil":             "",
+		"ftp://github.com/Acme/lib":                    "",
+		"gopher://github.com:443/Acme/lib":             "",
+		"https:/github.com/Acme/lib":                   "",
+		"HTTPS:github.com/Acme/lib":                    "",
+		"user:pass@github.com/Acme/lib":                "",
+		"github.com:42/lib.git":                        "",
+		"git@github.com:42/lib.git":                    "github.com/42/lib",
+		"git@github.com:/Acme/lib.git":                 "github.com/Acme/lib",
+		"a@b@github.com:Acme/lib":                      "",
+		"[::1]:Acme/lib":                               "",
+		"https://us%65r@github.com/Acme":               "",
+		"https://a:b:c@github.com/Acme":                "",
+		"https://npm.example/@acme/lib":                "npm.example/@acme/lib",
+		"https://npm.example/%40acme/lib":              "",
+		"https://github.com/Acme/a%5Bb":                "",
+		"https://github.com/Acme/a[b]":                 "",
+		"ssh://git@github.com/Acme?x":                  "",
+		"git://github.com/Acme#x":                      "",
+		"ssh://git@github.com:22/Acme/lib.git":         "github.com/Acme/lib",
 		// A host outside ASCII gives no origin: a client maps it (here to kks.example) before it connects.
 		"https://K\u212aS\u017f.example/Path": "",
 	}
@@ -79,13 +101,21 @@ func TestNormalizeOrigin(t *testing.T) {
 	}
 }
 
-// TestNormalizeOriginIsStable: normalising an origin again changes nothing.
-func TestNormalizeOriginIsStable(t *testing.T) {
-	for _, remote := range []string{"https://GitHub.com/Acme/lib.git/", "git@github.com:Acme/lib.git", "acme.example",
-		"https://git.acme.example:8443/team/lib.git"} {
+// TestNormalizedOriginIsInNormalForm: what NormalizeOrigin gives is an origin in normal form, and the normal form
+// of an origin is stable. An origin is not a remote, so NormalizeOrigin is not applied twice.
+func TestNormalizedOriginIsInNormalForm(t *testing.T) {
+	for _, remote := range []string{"https://GitHub.com/Acme/lib.git/", "git@github.com:Acme/lib.git", "https://acme.example",
+		"https://git.acme.example:08443/team/lib.git", "https://[2001:DB8:0::1]/a%20b/caf\u00e9"} {
 		once := NormalizeOrigin(remote)
-		if twice := NormalizeOrigin(once); twice != once {
-			t.Errorf("%q: %q, then %q", remote, once, twice)
+		if once == "" || canonicalOrigin(once) != once {
+			t.Errorf("%q: %q, in normal form %q", remote, once, canonicalOrigin(once))
+		}
+	}
+	for value, want := range map[string]string{"GitHub.com./Acme/lib.git/": "github.com/Acme/lib", "github.com:0443/%41cme": "github.com:443/Acme",
+		"github.com/Acme/../Evil": "", "git@github.com/Acme": "", "github.com/Acme?x": "", "https://github.com/Acme": "", "github.com:/Acme": ""} {
+		got := canonicalOrigin(value)
+		if got != want || canonicalOrigin(got) != got {
+			t.Errorf("canonicalOrigin(%q) = %q, want %q; again %q", value, got, want, canonicalOrigin(got))
 		}
 	}
 }
@@ -158,12 +188,12 @@ func TestOriginEscalates(t *testing.T) {
 func TestOriginProblem(t *testing.T) {
 	for _, value := range []string{"github.com/Acme/lib", "github.com", "git.acme.example:8443/team/lib", "git.acme.example:2222/team",
 		"[2001:db8::1]:8443/Acme", "[2001:db8::443]/Acme", "github.com/Acme/port:443", "github.com//Acme", "github.com/ACME",
-		"github.com/Acme/my%20lib", "github.com/Acme/a%3Ab", "xn--bcher-kva.example/lib", "192.0.2.1/x"} {
+		"github.com/Acme/my%20lib", "github.com/Acme/a:b", "npm.example/@acme", "xn--bcher-kva.example/lib", "192.0.2.1/x"} {
 		if problem := originProblem(value); problem != "" {
 			t.Errorf("%q is refused: %s", value, problem)
 		}
-		if again := NormalizeOrigin(value); again != value {
-			t.Errorf("%q is accepted and is not what NormalizeOrigin gives (%q)", value, again)
+		if again := canonicalOrigin(value); again != value {
+			t.Errorf("%q is accepted and is not in normal form (%q)", value, again)
 		}
 	}
 	for value, want := range map[string]string{
@@ -173,7 +203,11 @@ func TestOriginProblem(t *testing.T) {
 		"git@github.com:Acme/lib.git": `"github.com/Acme/lib"`,
 		"github.com/Acme/lib.git":     `"github.com/Acme/lib"`,
 		"github.com/Acme/lib/":        `"github.com/Acme/lib"`,
-		"github.com/Acme/../Evil":     `"github.com/Evil"`,
+		"github.com/Acme/../Evil":     "no origin can be read",
+		"github.com/Acme/a%3Ab":       "no origin can be read",
+		"github.com/Acme/lib.git.git": "no origin can be read",
+		"github.com:/Acme":            `"github.com/Acme"`,
+		"https:/github.com/Acme":      "no origin can be read",
 		" github.com/Acme":            `"github.com/Acme"`,
 		"github.com:443/Acme/lib":     `give the origin as "github.com/Acme/lib"`,
 		"github.com:443":              `give the origin as "github.com"`,
@@ -186,7 +220,7 @@ func TestOriginProblem(t *testing.T) {
 		"github.com/%41cme":           `"github.com/Acme"`,
 		"github.com/Acme/my lib":      `"github.com/Acme/my%20lib"`,
 		"github.com/Acme/caf\u00e9":   `"github.com/Acme/caf%C3%A9"`,
-		"github.com/Acme/a%3ab":       `"github.com/Acme/a%3Ab"`,
+		"github.com/Acme/caf%c3%a9":   `"github.com/Acme/caf%C3%A9"`,
 		"github.com/Acme%2flib":       "no origin can be read",
 		"github.com/Acme%5C..%5CEvil": "no origin can be read",
 		"github.com/Acme/a%00":        "no origin can be read",
@@ -228,7 +262,7 @@ func TestOriginProblem(t *testing.T) {
 		"https://[2001:db8::1]:443/Acme":        "[2001:db8::1]/Acme",
 		"https://github.com:8443/Acme/lib.git":  "github.com:8443/Acme/lib",
 		"https://github.com:4430/Acme/lib.git":  "github.com:4430/Acme/lib",
-		"gopher://github.com:443/Acme/lib.git":  "github.com:443/Acme/lib",
+		"git+ssh://github.com:443/Acme/lib.git": "github.com:443/Acme/lib",
 		"https://github.com:22/Acme/lib.git":    "github.com:22/Acme/lib",
 		"ssh://git@github.com:443/Acme/lib.git": "github.com:443/Acme/lib",
 	} {
@@ -267,6 +301,22 @@ func TestPinSurvivesSpelling(t *testing.T) {
 		"https://git%68ub.com/Acme/lib.git",
 		"git@github.com:%41cme/lib.git",
 		"https://github.com/./Acme/x/%2e%2e/lib",
+		"https:/github.com/Acme/lib.git",
+		"https:github.com/Acme/lib.git",
+		"git+ssh://git@github.com:22/Acme/lib.git",
+		"ssh+git://git@github.com/Acme/lib.git",
+		// The third review.
+		"https://github.com/Acme/...git",
+		"https://github.com/Acme/..%2Egit/",
+		"HTTP:/github.com/Acme/lib.git",
+		"https:/\uff47ithub.com/Acme/lib",
+		"https:git@GitHub.com/Acme",
+		"user:pass@github.com/Acme/lib",
+		"x:1a@github.com/Acme/lib.git",
+		"https://github.com/Evil//../Acme/lib",
+		"https://github.com/Acme/a%3Ab",
+		"github.com/Acme/lib",
+		"github.com:Acme/lib.git",
 	} {
 		for _, evidence := range []Evidence{EvidenceFetched, EvidenceDerived, EvidenceAsserted} {
 			origin := OriginOf(remote, evidence)
@@ -292,18 +342,23 @@ func TestOriginOf(t *testing.T) {
 	if got := OriginOf(" https://GitHub.com/Acme/lib.git\n", EvidenceDerived); got != (Origin{Value: "github.com/Acme/lib", Evidence: EvidenceDerived}) {
 		t.Errorf("a URL: %+v", got)
 	}
-	for _, remote := range []string{"", " \t", "unknown"} {
+	for _, remote := range []string{"", " \t", "\n"} {
 		if got := OriginOf(remote, EvidenceFetched); got.Known() {
 			t.Errorf("%q: %+v is a known origin", remote, got)
 		}
 	}
-	for _, remote := range []string{"https://\uff47ithub.com/Acme", "https://github.com/Acme/100%", "git@github.com:%41cme/lib", "https://unknown", "https://127.1/x", "a\\b"} {
+	for _, remote := range []string{"https://\uff47ithub.com/Acme", "https://github.com/Acme/100%", "git@github.com:%41cme/lib", "https://unknown", "https://127.1/x", "a\\b", "unknown",
+		"github.com/Acme/lib", "git.corp:8443/Acme/lib", "https://github.com/Acme/../Evil"} {
 		got := OriginOf(remote, EvidenceFetched)
 		if !got.Known() || got.Value != remote {
 			t.Errorf("%q: %+v, want the URL kept as the value", remote, got)
 		}
 		if d := Decide(Input{Manifest: []byte(plain), Envelope: NoEnvelope(), Origin: got}); !d.HasReason(ReasonOriginNotNormalized) {
 			t.Errorf("%q: %s %v", remote, d.Tier, d.Reasons)
+		}
+		// The class none does not turn a remote that is there into the unknown origin.
+		if none := OriginOf(remote, EvidenceNone); !none.Known() || none.Evidence != EvidenceDerived {
+			t.Errorf("%q with evidence none: %+v", remote, none)
 		}
 	}
 }

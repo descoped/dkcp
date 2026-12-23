@@ -16,37 +16,65 @@ import (
 	"github.com/descoped/dkcp/signature"
 )
 
-// TestOriginIsTheHostThatWasContacted: a URL written so that another host's name appears after an "@", or so
-// that its path leaves a scope through dot segments, never gives an origin that a scope of the other host or of
-// the other path covers. A manifest signed by Acme and fetched from elsewhere stays out of Acme's scope.
+// TestOriginIsTheHostThatWasContacted: a URL that reaches another place than a scope names never gives an origin
+// inside the scope. A manifest signed by Acme's scoped key and fetched from elsewhere is known at the other
+// place, or failed when the URL is one that two clients read as two places. It is never trusted. Each URL here
+// was found by a review: a host that ends before a "?" or "#", dot segments, a ".git" that leaves a dot segment,
+// a port that git reads as a path, and the places where git takes another host than a URL parser.
 func TestOriginIsTheHostThatWasContacted(t *testing.T) {
 	m := []byte(plain)
 	k := newKey(t, signature.EdDSA, "acme")
-	a := allow(t, Policy{}, k.entry("github.com/Acme"))
 	envelope := EnvelopeBytes(sign(t, m, k))
-	for _, url := range []string{
-		"https://evil.example/Acme/lib",
-		"https://evil.example?@github.com/Acme/lib",
-		"https://evil.example#@github.com/Acme/lib",
-		"https://evil.example\\@github.com/Acme/lib",
-		"evil.example?@github.com/Acme/lib",
-		"git@evil.example:x?@github.com/Acme/lib",
-		"https://github.com/Acme/../Evil/lib",
-		"https://github.com/Acme/%2e%2e/Evil/lib",
-		"https://github.com/Acme/x\\..\\..\\Evil/lib",
-		"https://github.com/Acme/x/.\t./../Evil/lib",
+	for _, tc := range []struct {
+		scope, url string
+		want       Tier
+	}{
+		{"github.com/Acme", "https://evil.example/Acme/lib", TierKnown},
+		{"github.com/Acme", "https://evil.example?@github.com/Acme/lib", TierKnown},
+		{"github.com/Acme", "https://evil.example#@github.com/Acme/lib", TierKnown},
+		{"github.com/Acme", "https://github.com/Acme.git/x", TierKnown},
+		{"github.com/Acme", "https://evil.example\\@github.com/Acme/lib", TierFailed},
+		{"github.com/Acme", "evil.example?@github.com/Acme/lib", TierFailed},
+		{"github.com/Acme", "git@evil.example:x?@github.com/Acme/lib", TierFailed},
+		// Dot segments: resolved by some clients, sent by others, and merged with slashes by some servers.
+		{"github.com/Acme", "https://github.com/Acme/../Evil/lib", TierFailed},
+		{"github.com/Acme", "https://github.com/Acme/%2e%2e/Evil/lib", TierFailed},
+		{"github.com/Acme", "https://github.com/Acme/x\\..\\..\\Evil/lib", TierFailed},
+		{"github.com/Acme", "https://github.com/Acme/x/.\t./../Evil/lib", TierFailed},
+		{"github.com/Acme", "https://github.com/Acme//../Evil/lib", TierFailed},
+		{"github.com/Acme", "https://github.com/Acme.git/x/...git", TierFailed},
+		// git reads the path 8443/Acme/lib.git on the ssh service, not port 8443.
+		{"git.corp:8443/Acme", "git.corp:8443/Acme/lib.git", TierFailed},
+		{"git.corp:8443/Acme", "git.corp:8443/Acme/lib", TierFailed},
+		// git takes another host than a URL parser.
+		{"github.com/Acme", "ssh://[evil.example]:@github.com/Acme/lib.git", TierFailed},
+		{"github.com/Acme", "ssh://x@[evil.example]:@github.com/Acme/lib.git", TierFailed},
+		{"github.com/Acme", "ssh://evil.example%2Fx@github.com/Acme/lib.git", TierFailed},
+		{"github.com/Acme", "git://evil.example%2F@github.com/Acme/lib.git", TierFailed},
+		{"github.com/Acme", "ssh://git@github.com/Acme/x@[evil.example]/repo.git", TierFailed},
+		{"github.com/Acme", "git@github.com:Acme/x@[evil.example]:repo.git", TierFailed},
+		{"github.com/Acme", "ssh://git@github.com/Acme#evil.git", TierFailed},
+		{"github.com/Acme", "ssh://git@github.com/Acme?/../Evil/repo.git", TierFailed},
+		// A local path to git.
+		{"github.com/Acme", "file://github.com/Acme/lib", TierFailed},
+		{"github.com/Acme", "github.com/Acme/lib", TierFailed},
 	} {
-		origin := NormalizeOrigin(url)
-		d := Decide(Input{Manifest: m, Envelope: envelope, Allowlist: a, Origin: Origin{Value: origin, Evidence: EvidenceFetched}})
-		wantDecision(t, d, TierKnown, ReasonKeyOutOfScope)
-		if d.Pinned {
-			t.Errorf("%s: the origin %q is pinned by Acme's scope", url, origin)
+		origin := OriginOf(tc.url, EvidenceFetched)
+		d := Decide(Input{Manifest: m, Envelope: envelope, Allowlist: allow(t, Policy{}, k.entry(tc.scope)), Origin: origin})
+		switch {
+		case d.Tier != tc.want:
+			t.Errorf("%s: the origin %q is tier %s with %v, want %s", tc.url, origin.Value, d.Tier, d.Reasons, tc.want)
+		case tc.want == TierKnown && (!d.HasReason(ReasonKeyOutOfScope) || d.Pinned):
+			t.Errorf("%s: reasons %v, pinned %v", tc.url, d.Reasons, d.Pinned)
+		case tc.want == TierFailed && !d.HasReason(ReasonOriginNotNormalized):
+			t.Errorf("%s: reasons %v", tc.url, d.Reasons)
 		}
 	}
 	// The spellings of the real place are all inside the scope.
-	for _, url := range []string{"https://github.com/Acme/lib", "https://github.com./Acme/lib.git", "https://github.com/Evil/../Acme/lib",
-		"https://GitHub.com/Acme/lib?ref=main#top", "git@github.com:Acme/lib.git"} {
-		d := Decide(Input{Manifest: m, Envelope: envelope, Allowlist: a, Origin: Origin{Value: NormalizeOrigin(url), Evidence: EvidenceFetched}})
+	a := allow(t, Policy{}, k.entry("github.com/Acme"))
+	for _, url := range []string{"https://github.com/Acme/lib", "https://github.com./Acme/lib.git", "https://user:token@github.com:443/Acme/lib/",
+		"https://GitHub.com/Acme/lib?ref=main#top", "git@github.com:Acme/lib.git", "ssh://git@github.com:22/Acme/lib.git", "https://github.com/%41cme/lib/.git"} {
+		d := Decide(Input{Manifest: m, Envelope: envelope, Allowlist: a, Origin: OriginOf(url, EvidenceFetched)})
 		wantDecision(t, d, TierTrusted)
 	}
 }

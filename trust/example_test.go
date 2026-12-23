@@ -28,7 +28,7 @@ func ExampleDecide() {
 	allowlist, _ := trust.ParseAllowlist([]byte("version: 1\nkeys:\n" +
 		"  - key_id: acme-2026\n    public_key: " + key.PublicKey() + "\n" +
 		"    scope:\n      domains: [\"github.com/Acme\"]\n"))
-	origin := trust.Origin{Value: trust.NormalizeOrigin("git@github.com:Acme/handbook.git"), Evidence: trust.EvidenceAsserted}
+	origin := trust.OriginOf("git@github.com:Acme/handbook.git", trust.EvidenceAsserted)
 
 	signed := trust.Decide(trust.Input{Manifest: manifest, Envelope: trust.EnvelopeBytes(envelope), Allowlist: allowlist, Origin: origin})
 	fmt.Println(signed.Tier, signed.ServingAllowed(), signed.Determining.KeyID)

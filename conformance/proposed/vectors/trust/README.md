@@ -15,7 +15,7 @@ files of `conformance/proposed/vectors/`. The tests in `trust/vectors_test.go` r
 
 | File | Function | Finding | Vectors |
 |---|---|---|---|
-| `origin-normalisation.json` | the origin of a git remote or fetch URL (`trust.NormalizeOrigin`) | TR6 | 95 |
+| `origin-normalisation.json` | the origin of a git remote or fetch URL (`trust.NormalizeOrigin`) | TR6 | 118 |
 | `scope-matching.json` | whether a scope domain covers an origin (`trust.ScopeCovers`) | TR17 | 15 |
 | `serving-url-matching.json` | whether a retrieval URL is in `serving.manifest` (`trust.MatchServingURL`) | TR14 | 32 |
 

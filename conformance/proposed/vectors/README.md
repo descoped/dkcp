@@ -34,6 +34,7 @@ The Go tests of the package named below read each file as their test table and a
 | `federation/` (four files, see its `README.md`) | `federation` | 187 |
 | `trust/origin-normalisation.json` | `trust` | 53 |
 | `trust/origin-normalisation.json` | `trust` | 95 |
+| `trust/origin-normalisation.json` | `trust` | 118 |
 | `trust/scope-matching.json` | `trust` | 15 |
 | `trust/serving-url-matching.json` | `trust` | 32 |
 | `trust/` (42 case directories in the layout of upstream's serving fixtures, see its `README.md`) | `trust`, run by `TestConformanceProposedTrust` in `conformance/serving_test.go` | 42 |

@@ -473,6 +473,9 @@ func decide(in Input, verify func(manifest, envelope []byte) signature.Result) D
 	d.model = in.Model
 
 	if d.Origin.Known() {
+		if d.Origin.unreadable != "" {
+			return d.fail(ReasonOriginNotNormalized, fmt.Sprintf("no origin can be read from the remote %q", clip(d.Origin.unreadable)))
+		}
 		if problem := originProblem(d.Origin.Value); problem != "" {
 			return d.fail(ReasonOriginNotNormalized, problem)
 		}
