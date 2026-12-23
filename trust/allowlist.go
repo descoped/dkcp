@@ -114,6 +114,8 @@ type Key struct {
 	// usable says the entry can match a signature: it has a key id, a registered algorithm and a public key in
 	// that algorithm's encoding.
 	usable bool
+	// scopeRefused says the scope was written in a form that refuses the file.
+	scopeRefused bool
 }
 
 // Usable reports whether the entry can give a signature standing. It is false for an entry that matches nothing:
@@ -455,7 +457,10 @@ func parseKey(n *document.Node, path string, ds []diag.Diagnostic) (Key, []diag.
 			}
 		case "scope":
 			k.HasScope = true
+			before := len(ds)
 			k.Domains, ds = parseScope(value, path+".scope", ds)
+			// A scope that was refused is reported once, not also as a scope with no domains.
+			k.scopeRefused = len(ds) > before
 		case "source_url":
 			k.SourceURL, ds = note(value, path+".source_url", ds)
 		case "added":
@@ -546,7 +551,7 @@ func build(keys []Key, policy Policy, ds []diag.Diagnostic) (Allowlist, []diag.D
 		}
 
 		if k.HasScope {
-			if len(k.Domains) == 0 {
+			if len(k.Domains) == 0 && !k.scopeRefused {
 				at(CodeAllowlistScopeEmpty, diag.SeverityWarning, "scope",
 					"the scope has no domains: the key has standing nowhere and pins nothing")
 			}

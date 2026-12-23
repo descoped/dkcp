@@ -177,6 +177,9 @@ func TestAllowlistRefusals(t *testing.T) {
 			if len(a.Keys()) != 0 || a.Policy() != (Policy{}) || a.HasScopes() {
 				t.Errorf("a refused allowlist holds keys or a policy: %+v", a)
 			}
+			if tc.want == CodeAllowlistScopeInvalid && diag.Has(ds, CodeAllowlistScopeEmpty) {
+				t.Errorf("a refused scope is also reported as empty: %v", ds)
+			}
 		})
 	}
 }
