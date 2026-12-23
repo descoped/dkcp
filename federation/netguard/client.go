@@ -25,8 +25,10 @@ const (
 	CodeResponseTooLarge = "response_too_large"
 	// CodeTimeout: the exchange took longer than Options.Timeout.
 	CodeTimeout = "fetch_timeout"
-	// CodeTLS: the TLS handshake failed: a certificate that does not verify,
-	// or a server that offers no TLS 1.3.
+	// CodeTLS: the TLS handshake failed for any reason but time: a
+	// certificate that does not verify, a name the certificate does not
+	// cover, a server that offers no TLS 1.3, a server that does not speak
+	// TLS, a connection that ends during the handshake.
 	CodeTLS = "tls_failed"
 	// CodeFailed: any other failure of the exchange, such as a name that
 	// does not resolve or a connection that is reset.
@@ -46,6 +48,11 @@ const (
 
 // maxHeaderBytes bounds the response headers. A manifest server has no
 // reason to send more.
+//
+// Headers over the limit are refused with CodeFailed, not
+// CodeResponseTooLarge: net/http reports them with an error made by
+// fmt.Errorf, which has no type and no sentinel value to match, and a match
+// on its message would break without notice when the message changes.
 const maxHeaderBytes = 64 << 10
 
 // Idle connections kept for reuse: one per host, because a fetcher asks a
@@ -133,7 +140,8 @@ type hooks struct {
 
 // NewClient returns an HTTP client for fetching remote manifests:
 //
-//   - every connection goes through Control, on every redirect hop;
+//   - every connection goes through Control, on every redirect hop, before
+//     a byte of TLS is sent;
 //   - only https URLs are requested, also after a redirect, and the server
 //     must offer TLS 1.3;
 //   - at most Options.MaxRedirects redirects are followed;
@@ -171,11 +179,17 @@ func newClient(o Options, h hooks) *http.Client {
 		}
 		return dialer.DialContext(ctx, network, address)
 	}
+	tlsConfig := &tls.Config{MinVersion: tls.VersionTLS13, RootCAs: h.rootCAs}
 	transport := &http.Transport{
-		Proxy:                  nil,
-		DialContext:            dial,
-		TLSClientConfig:        &tls.Config{MinVersion: tls.VersionTLS13, RootCAs: h.rootCAs},
-		TLSHandshakeTimeout:    o.Timeout,
+		Proxy: nil,
+		// Every request is https (guardedTransport refuses the rest), so
+		// every connection is made by DialTLSContext. DialContext is set
+		// all the same: a connection the transport made by itself would not
+		// pass the guard.
+		DialContext: dial,
+		DialTLSContext: func(ctx context.Context, network, address string) (net.Conn, error) {
+			return dialTLS(ctx, dial, tlsConfig, o.Timeout, network, address)
+		},
 		ResponseHeaderTimeout:  o.Timeout,
 		IdleConnTimeout:        o.Timeout,
 		MaxIdleConns:           maxIdleConns,
@@ -195,6 +209,49 @@ func newClient(o Options, h hooks) *http.Client {
 			return requireHTTPS(req)
 		},
 	}
+}
+
+// dialTLS connects through dial, which checks the address, and then does
+// the TLS handshake itself, within timeout.
+//
+// The handshake is done here and not by net/http so that its failure gets a
+// code. crypto/tls reports a failure in several forms: a typed error for a
+// certificate, a net.OpError for an alert, and a plain error for much that
+// the client finds wrong itself, such as a server that answers with TLS 1.2
+// ("tls: server selected unsupported protocol version 303"). Seen from
+// here, every error of the handshake that is not about time is a failed
+// handshake, whatever its form.
+func dialTLS(ctx context.Context, dial func(context.Context, string, string) (net.Conn, error), base *tls.Config, timeout time.Duration, network, address string) (net.Conn, error) {
+	conn, err := dial(ctx, network, address)
+	if err != nil {
+		return nil, err
+	}
+	host, _, err := net.SplitHostPort(address)
+	if err != nil {
+		conn.Close()
+		return nil, err
+	}
+	config := base.Clone()
+	config.ServerName = host
+	ctx, cancel := context.WithTimeout(ctx, timeout)
+	defer cancel()
+	tlsConn := tls.Client(conn, config)
+	if err := tlsConn.HandshakeContext(ctx); err != nil {
+		conn.Close()
+		if isTimeout(err) || errors.Is(err, context.Canceled) {
+			// Not a verdict on the server's TLS: the time ran out, or the
+			// caller gave up.
+			return nil, err
+		}
+		return nil, &Error{Code: CodeTLS, Detail: "handshake with " + host, Err: err}
+	}
+	return tlsConn, nil
+}
+
+// isTimeout reports whether err is, or wraps, a timeout.
+func isTimeout(err error) bool {
+	var timeout interface{ Timeout() bool }
+	return errors.Is(err, context.DeadlineExceeded) || (errors.As(err, &timeout) && timeout.Timeout())
 }
 
 func requireHTTPS(req *http.Request) error {
@@ -281,8 +338,9 @@ func (l *limitedBody) Read(p []byte) (int, error) {
 func (l *limitedBody) Close() error { return l.body.Close() }
 
 // Code returns the stable code of an error from the client: the Code of the
-// *Error in its chain, CodeTimeout for a timeout, CodeTLS for a failed TLS
-// handshake and CodeFailed for any other error. It returns "" only for nil.
+// *Error in its chain, CodeTimeout for a timeout, CodeTLS for a TLS failure
+// after the handshake and CodeFailed for any other error. It returns ""
+// only for nil.
 func Code(err error) string {
 	if err == nil {
 		return ""
@@ -291,10 +349,12 @@ func Code(err error) string {
 	if errors.As(err, &e) {
 		return e.Code
 	}
-	var timeout interface{ Timeout() bool }
-	if errors.Is(err, context.DeadlineExceeded) || (errors.As(err, &timeout) && timeout.Timeout()) {
+	if isTimeout(err) {
 		return CodeTimeout
 	}
+	// A failed handshake is an *Error from dialTLS. What follows is for a
+	// TLS failure on a connection that is already in use, and for an error
+	// a caller got from crypto/tls by another way.
 	var certificate *tls.CertificateVerificationError
 	var record tls.RecordHeaderError
 	if errors.As(err, &certificate) || errors.As(err, &record) {

@@ -248,21 +248,30 @@ type Error struct {
 	Addr netip.Addr
 	// Detail says more for a person. It is never matched by tests.
 	Detail string
+	// Err is the underlying error, when there is one: the error of the TLS
+	// handshake for CodeTLS.
+	Err error
 }
 
 // Error implements the error interface.
 func (e *Error) Error() string {
+	msg := e.Code
 	switch {
 	case e.Addr.IsValid() && e.Detail != "":
-		return fmt.Sprintf("%s: %s (%s)", e.Code, e.Addr, e.Detail)
+		msg = fmt.Sprintf("%s: %s (%s)", e.Code, e.Addr, e.Detail)
 	case e.Addr.IsValid():
-		return fmt.Sprintf("%s: %s", e.Code, e.Addr)
+		msg = fmt.Sprintf("%s: %s", e.Code, e.Addr)
 	case e.Detail != "":
-		return fmt.Sprintf("%s: %s", e.Code, e.Detail)
-	default:
-		return e.Code
+		msg = fmt.Sprintf("%s: %s", e.Code, e.Detail)
 	}
+	if e.Err != nil {
+		msg += ": " + e.Err.Error()
+	}
+	return msg
 }
+
+// Unwrap returns the underlying error.
+func (e *Error) Unwrap() error { return e.Err }
 
 // describe names the range of a refusal for the Detail of an Error.
 func describe(v Verdict) string {
