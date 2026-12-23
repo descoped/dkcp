@@ -152,14 +152,16 @@ From building the model-backed drafting of `intent`, `triggers`, `not_for`, `kin
 
 ### A10. `depends_on` when a tool adds an edge
 
-- **Evidence.** `SPEC.md:2513-2528`: a parser ignores "the edge that would close the cycle". Which edge that is
+- **Evidence.** `SPEC.md:2525-2528`: a parser ignores "the edge that would close the cycle". Which edge that is
   depends on the order of traversal.
 - **What dkcp does.** A drafted dependency that closes a cycle through the dependencies the other units
   already have, or that names the unit itself, refuses the draft (`dependency_cycle`).
-- **Proposed change.** A validator reports a cycle as an error; the recovery names the edge by a fixed order
-  (manifest order of the units, then list order).
-- **Pinned by.** `conformance/proposed/fixtures/depends-on/cycle-of-two` and `self-dependency`. Both expect an
-  error, which is the proposed rule and not the spec's text today.
+- **Proposed change.** A cycle is not invalid (`SPEC.md:2526-2527`). A validator reports it at a third severity,
+  info (finding P2); a warning is the alternative and needs the upstream fixture
+  `level2/invalid-circular-dependency` changed, which expects no warning. The recovery names the edge by a fixed
+  order (manifest order of the units, then list order, depth first).
+- **Pinned by.** `conformance/proposed/fixtures/depends-on/cycle-of-two` and `self-dependency`: a valid manifest
+  with no warning, and the ignored edge named by the fixed order in the note.
 
 ## B. llm-client (feedback)
 

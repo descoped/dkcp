@@ -38,7 +38,8 @@ T3 (freshness, rollback, revocation) and T4 (`content_hash`) are outside this pa
 
 - **Evidence.** At `v0.34.0` (commit `b5d39ab`), `knowledge.yaml.sig` is a well-formed `EdDSA` envelope from key
   `cantara-repos-2026` whose signature is not valid over `knowledge.yaml`. It is the valid signature of the
-  manifest of the parent commit `6d3d5a7`. The next commit, `8cf71c8` ("chore(kcp): update knowledge.yaml.sig
+  manifest of the parent commit `6d3d5a7` (the same bytes as at `89150c9`, the commit
+  `docs/findings-inbox/interop.md` names: the manifest did not change between the two). The next commit, `8cf71c8` ("chore(kcp): update knowledge.yaml.sig
   [skip-sign]", by `github-actions[bot]`, 29 seconds after the tagged commit), carries the right signature, and no
   tag contains it. `.github/workflows/sign-kcp.yml:3-6` signs on a push to `main` that changes `knowledge.yaml`,
   so the signature always arrives one commit after the manifest. OpenSSL gives the same three answers
