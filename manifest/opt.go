@@ -44,6 +44,13 @@ type optBox[T any] struct {
 // manifest in code, such as in tests.
 func Some[T any](v T) Opt[T] { return Opt[T]{box: &optBox[T]{value: v}} }
 
+// With returns a set field that holds v and keeps what o records about the
+// source: its position and the number of list entries that were left out.
+// It is for a package that rewrites a value, such as composition, which
+// puts a prefix on the ids in a list: built with Some, the new field would
+// claim that the list is complete when the author's list was not.
+func (o Opt[T]) With(v T) Opt[T] { return o.with(v) }
+
 // with returns a set field that holds v at the source position of o.
 func (o Opt[T]) with(v T) Opt[T] {
 	b := &optBox[T]{value: v}

@@ -240,6 +240,32 @@ func TestListItemsOfTheWrongTypeAreDropped(t *testing.T) {
 	}
 }
 
+// Rule: a field that is rewritten keeps its position and the count of the
+// list entries that were left out, so the new list never reads as complete
+// when the written one was not.
+func TestOptWithKeepsPositionAndDropped(t *testing.T) {
+	m, _ := parse(t, "project: p\nunits:\n  - id: a\n    depends_on: [x, [y], z]\n")
+	written := m.Units.Value()[0].DependsOn
+	rewritten := written.With([]string{"p:x", "p:z"})
+	if got := rewritten.Value(); !reflect.DeepEqual(got, []string{"p:x", "p:z"}) {
+		t.Errorf("value = %v", got)
+	}
+	if rewritten.Dropped() != 1 || written.Dropped() != 1 {
+		t.Errorf("dropped = %d, want 1", rewritten.Dropped())
+	}
+	wl, wc := written.Pos()
+	if rl, rc := rewritten.Pos(); rl != wl || rc != wc || rl == 0 {
+		t.Errorf("position = %d:%d, want %d:%d", rl, rc, wl, wc)
+	}
+	if got := written.Value(); !reflect.DeepEqual(got, []string{"x", "z"}) {
+		t.Errorf("the written field changed: %v", got)
+	}
+	var absent manifest.Opt[string]
+	if set := absent.With("v"); !set.IsSet() || set.Value() != "v" {
+		t.Errorf("With on an absent field = %+v", set)
+	}
+}
+
 func TestUnknownFieldsAreKept(t *testing.T) {
 	m, diags := parse(t, minimal+"    x-team: platform\nentity:\n  name: Demo\n")
 	if len(diags) != 0 {
