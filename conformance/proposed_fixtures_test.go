@@ -18,8 +18,8 @@ const proposedFixturesDir = "proposed/fixtures"
 // out which; never adjust the numbers, or a pair, to make the test pass.
 const (
 	wantProposedPassed        = 57
-	wantProposedOpenAgreeing  = 9
-	wantProposedOpenDiffering = 4
+	wantProposedOpenAgreeing  = 11
+	wantProposedOpenDiffering = 2
 	wantProposedFailed        = 0
 )
 

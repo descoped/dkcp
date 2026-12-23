@@ -211,9 +211,13 @@ func TestRules(t *testing.T) {
 // this package has no entry in the rule table, so a rule cannot be added
 // without a test.
 func TestEveryCodeHasARule(t *testing.T) {
-	file, err := parser.ParseFile(token.NewFileSet(), "../diag/codes.go", nil, parser.ParseComments)
-	if err != nil {
-		t.Fatal(err)
+	var decls []ast.Decl
+	for _, name := range []string{"../diag/codes.go", "../diag/codes_lists.go"} {
+		file, err := parser.ParseFile(token.NewFileSet(), name, nil, parser.ParseComments)
+		if err != nil {
+			t.Fatal(err)
+		}
+		decls = append(decls, file.Decls...)
 	}
 	tested := map[string]bool{}
 	for _, r := range rules {
@@ -233,7 +237,7 @@ func TestEveryCodeHasARule(t *testing.T) {
 		}
 	}
 	seen := 0
-	for _, decl := range file.Decls {
+	for _, decl := range decls {
 		gen, ok := decl.(*ast.GenDecl)
 		if !ok || gen.Tok != token.CONST || gen.Doc == nil || !strings.Contains(gen.Doc.Text(), "validate package") {
 			continue
@@ -254,7 +258,7 @@ func TestEveryCodeHasARule(t *testing.T) {
 		}
 	}
 	if seen == 0 {
-		t.Fatal("found no codes of the validate package in ../diag/codes.go")
+		t.Fatal("found no codes of the validate package in ../diag")
 	}
 	if seen != len(rules) {
 		t.Errorf("the registry has %d codes of this package, the rule table has %d entries", seen, len(rules))

@@ -243,8 +243,8 @@ All notable changes to this project are recorded here. The format follows
 - Four proposed validation pairs, all open: a name twice in `depends_on` or `audience` (finding A11), and a
   required text that holds only white space (A12). The proposed pairs are now 69: 57 pass, 8 are open and agree,
   4 are open and differ.
-  required text that holds only white space (A12). The proposed pairs are now 69: 55 pass, 8 are open and agree,
-  6 are open and differ.
+- `validate`: a name that is twice in the `audience` or the `depends_on` of a unit is a warning,
+  `list_entry_duplicate`, at the entry that repeats it (finding A11). No upstream fixture or example manifest gets it.
 - `author`: an empty trigger and a trigger that repeats another without regard to letter case refuse a draft with
   the validator's codes, `trigger_empty` and `trigger_duplicate`; before, the codes were `empty` and `duplicate`.
   `author` no longer compares triggers itself: `manifest.TriggerKey` is the one definition.

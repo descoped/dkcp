@@ -145,6 +145,7 @@ func checkUnits(c *checker) {
 						"unknown audience value %q; known values are %s", a, list(audiences))
 				}
 			}
+			c.repeatedNames(u.Audience, path.field("audience"))
 		}
 
 		// Scope. The fixtures settle the contradiction between §7 and §8: an
@@ -168,6 +169,7 @@ func checkUnits(c *checker) {
 			c.indexing(indexing, path.field("indexing"))
 		}
 		c.date(u.Validated, path.field("validated"))
+		c.repeatedNames(u.DependsOn, path.field("depends_on"))
 
 		checkTriggers(c, u, path)
 		checkHintValues(c, u, path)
@@ -180,6 +182,25 @@ func checkUnits(c *checker) {
 		}
 	})
 	checkAliases(c)
+}
+
+// repeatedNames reports each entry of a list of names that an earlier entry
+// already gives (finding A11). Names are compared exactly: an id and an
+// audience are case sensitive.
+func (c *checker) repeatedNames(names manifest.Opt[[]string], path loc) {
+	list := names.Value()
+	if len(list) < 2 {
+		return
+	}
+	first := make(map[string]int, len(list))
+	for i, name := range list {
+		if earlier, repeated := first[name]; repeated {
+			c.warnf(diag.ListEntryDuplicate, at(names), path.item(i),
+				"%q is already in the list, at index %d", name, earlier)
+			continue
+		}
+		first[name] = i
+	}
 }
 
 // checkTriggers reports every entry of the list as written that a consumer

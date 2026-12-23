@@ -163,6 +163,15 @@ var rules = []rule{
 		hit("empty list", head+"units:\n  - {id: a, path: a.md, intent: i, scope: global, audience: []}\n"),
 		miss("one entry", one()),
 	}},
+	{diag.ListEntryDuplicate, isWarning, []ruleCase{
+		hit("audience", head+"units:\n  - {id: a, path: a.md, intent: i, scope: global, audience: [agent, human, agent]}\n"),
+		hit("depends_on", doc("", unit("a"), unit("b", "depends_on: [a, a]"))),
+		hit("an unknown id twice", one("depends_on: [gone, gone]")),
+		{name: "strict does not raise it", src: doc("", unit("a"), unit("b", "depends_on: [a, a]")), hit: true, opts: validate.Options{Strict: true}},
+		miss("two names", doc("", unit("a"), unit("b"), unit("c", "depends_on: [a, b]"))),
+		miss("letter case", one("depends_on: [gone, Gone]")),
+		miss("the same name in two units", doc("", unit("a"), unit("b", "depends_on: [a]"), unit("c", "depends_on: [a]"))),
+	}},
 	{diag.UnitScopeInvalid, isError, []ruleCase{
 		hit("empty", head+"units:\n  - {id: a, path: a.md, intent: i, scope: \"\", audience: [agent]}\n"),
 		hit("unknown", head+"units:\n  - {id: a, path: a.md, intent: i, scope: universe, audience: [agent]}\n"),
