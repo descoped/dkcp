@@ -1,5 +1,5 @@
 {
-  "_note": "Finding V3. SPEC.md:1478-1481: mandatory sources 'MUST appear in every `grant_ceiling` block in the manifest', and a block missing one 'MUST be reported as a manifest error', to stop 'a leaf task-type simply not citing it'. The spec gives a field table for `grant_ceiling` at the root only; this pair pins that a task type carries a block of the same shape and that the rule reaches it. Upstream's level3/invalid-grant-ceiling-missing-mandatory has the root block alone.",
+  "_note": "Finding V3. SPEC.md:1478-1481: mandatory sources 'MUST appear in every `grant_ceiling` block in the manifest', and a block missing one 'MUST be reported as a manifest error', to stop 'a leaf task-type simply not citing it'. The spec shows `grant_ceiling` at the root only; this pair pins that a task type carries a block of the same shape and that the rule reaches it. Upstream's level3/invalid-grant-ceiling-missing-mandatory has the root block alone.",
   "valid": false,
   "errors": [
     "task_types[0].grant_ceiling.sources omits the mandatory source 'org-policy'"

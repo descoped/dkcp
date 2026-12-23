@@ -32,17 +32,50 @@ Each entry says what the evidence is, what the code does and why, and how it rel
   a duplicate mapping key (`duplicate_key`; most loaders keep the last, some the first), the YAML 1.1 merge key
   `<<` (`merge_key`), a mapping or sequence as a key (`non_scalar_key`), more than one document
   (`multiple_documents`), a byte order mark (`bom_present`), a tag outside the YAML 1.2 core schema
-  (`unsupported_tag`, which is how `!!python/object` is refused). Aliases are accepted and bounded (see P7).
+  (`unsupported_tag`, which is how `!!python/object` is refused), and the three characters that break a line
+  in YAML 1.1 only (`unsupported_line_break`, see N11). Aliases are accepted and bounded (see P7).
   No fixture and no corpus file uses a merge key, an anchor or a duplicate key, so nothing upstream decides this.
   Proposed rule: "a manifest is one YAML 1.2 document read with the core schema; duplicate keys and merge keys
-  are errors."
-- **Corrects: a limiting field of the wrong type.** Read literally, P1 makes `access: [restricted]` undeclared,
-  so the unit becomes `public`: a typing mistake opens the unit. For a field that limits access, "undeclared"
-  must not mean "the permissive default". `Unit.EffectiveAccess` reads a value that is outside the vocabulary
-  (P3) or of the wrong type as `restricted`; only a unit that writes nothing is `public`. The spec's own boolean
-  rule (`SPEC.md:150`) has the same hole for `not_for_strict: yes`, which becomes false; the fixture
-  `value-semantics/boolean-coercion.yaml` requires that reading, so it is kept for booleans. The register should
-  split the P1 rule: describing fields become undeclared, limiting fields become the most restrictive value.
+  are errors." Pinned by the proposed pairs `yaml/rejected-*` and `yaml/null-is-not-written`.
+- **Corrects: a limiting field that cannot be read (rule R3).** Read literally, P1 makes `access: [restricted]`
+  undeclared, so the unit becomes `public`: a slip of the author's hand opens the unit. The same holds one level
+  up: a unit that writes `sensitivity: [restricted]`, `indexing: [none]`, `authority: denied` or
+  `delegation: {max_depth: unlimited}` falls back to the root value, which may be the permissive one. The rule
+  implemented: **a field that limits what a consumer may do, and that is written with a value of the wrong type
+  or outside its vocabulary, is read as its most restrictive value. Only a field that is not written takes the
+  root value or the default.** The fields and their restrictive values are one table, `manifest.LimitingFields()`
+  (`manifest/limiting.go`), tested entry by entry (`manifest.TestLimitingFieldsReadAsMostRestrictive`):
+
+  | Field | Read as |
+  |---|---|
+  | `access` | `restricted` |
+  | `sensitivity`, `compliance.sensitivity` | `restricted` |
+  | `authority` (the block), `authority.<action>` | every action, or that action, `denied` |
+  | `indexing`, `indexing.allow`, `indexing.deny` | `none`; nothing allowed; every permission denied |
+  | `delegation` (the block) | `max_depth` 0 and every flag required |
+  | `delegation.max_depth` | 0 |
+  | `delegation.require_capability_attenuation`, `.require_delegation_proof`, `.audit_chain` | true |
+  | `delegation.human_in_the_loop`, `.human_in_the_loop.required` | required |
+  | `temporal.valid_from`, `temporal.valid_until` | the window is never active (the bound stays invalid) |
+
+  The rule is applied by the `Effective…` methods and by `Manifest.Map`, so a consumer of either reads the same.
+  The validator still reports the value (`wrong_type`, `unknown_access`, `unknown_sensitivity`, …).
+  Proposed pairs: `limiting-fields/*`.
+- **The rule goes against three sentences of the spec**, and the register should say so:
+  `SPEC.md:2769` ("Unknown `access` values MUST be silently ignored by parsers"), `SPEC.md:2816` (the same for
+  `sensitivity`) and `SPEC.md:2511` ("Unknown permission values MUST be silently ignored", for `indexing`).
+  Ignored, `access: secret` is `public` and `sensitivity: top-secret` is the root's `public`. No fixture pins the
+  effective value of an unknown `access` or `sensitivity`, so the fixtures do not decide it. An unknown
+  permission in `indexing.allow` is ignored as the spec says (it allows nothing); one in `indexing.deny` makes
+  the block read as `none` and gives `unknown_indexing_mode`.
+- **Not changed: booleans that the fixture pins.** `SPEC.md:150` has the same hole for `not_for_strict: yes`,
+  which becomes false; `value-semantics/boolean-coercion.yaml` requires that reading, so it is kept.
+  `load_eligible` was already read the restrictive way (false).
+- **Open: limiting fields with no most restrictive value.** `requires_capabilities`, `visibility.conditions`,
+  `compliance.data_residency`, `compliance.restrictions` and `auth_scope` limit, and there is no value that
+  means "the strictest" for a list of names. When one of them cannot be read, the code leaves it undeclared and
+  reports `wrong_type`. A consumer that enforces them should refuse the unit; the spec should say so.
+  `rate_limits` is advisory (`SPEC.md` §4.15) and is not treated as limiting.
 
 ### P2. Diagnostics channel: confirmed
 
@@ -107,6 +140,14 @@ Each entry says what the evidence is, what the code does and why, and how it rel
 
 - Unit id outside `^[a-z0-9.\-]+$`: warning `unit_id_pattern`. Duplicate unit id: warning `duplicate_unit_id`,
   first wins (`Manifest.UnitByID`). Both become errors with `Options.Strict`.
+- **Adds: a later duplicate is not a unit of the parsed manifest.** No upstream fixture has two units with the
+  same id (the only duplicate-id fixtures are `edge-cases/duplicate-task-type-and-agent-ids` and
+  `edge-cases/invalid-federation-duplicate-manifest-id`), so nothing upstream pins `unit_count` for this case.
+  The consumer view leaves the later unit out: `Manifest.EffectiveUnits`, `Manifest.Map` (and so `unit_count`),
+  `UnitByID` and `Dependencies`. The list as written stays in `Manifest.Units`, for a tool that edits the file,
+  and the validator judges the list as written. Proposed pair: `identifiers/duplicate-unit-id` (open).
+- **Adds: an empty id is not an id.** An entry with no `id`, or with `id: ""`, is never a reference target:
+  `task_type_ref: ""` does not resolve to a task type that has no id, and `UnitByID("")` is nil.
 - Duplicate id in `task_types` or `agents`: errors; fixture `edge-cases/duplicate-task-type-and-agent-ids.yaml`.
   The two lists are separate id spaces: the same id in both is not a duplicate.
 - **Adds: the same grammar has two severities.** `manifests[].id` has the same pattern (`SPEC.md:755`), and
@@ -126,9 +167,15 @@ Each entry says what the evidence is, what the code does and why, and how it rel
   `SPEC.md:3943` says ("`..` that escape the root").
 - **Adds.** Not in the spec, chosen here: a backslash is refused (`path_backslash`), because it is a separator
   on one platform and a name character on another; a scheme or a drive letter is refused (`path_has_scheme`);
-  a control character is refused (`path_control_character`); `%2e`, `%2f` and `%5c` are decoded before the
-  check, so `a/%2e%2e/%2e%2e/b` is refused. The same rule is applied to `manifests[].local_mirror`
-  (`SPEC.md:761`).
+  a control character is refused (`path_control_character`). The same rule is applied to
+  `manifests[].local_mirror` (`SPEC.md:761`).
+- **Adds: percent-encoded structure is refused, not decoded.** A path with an encoded separator (`%2f`, `%5c`)
+  or a segment that percent-decodes to `.` or `..` (`%2e`), in any letter case, is refused with
+  `path_percent_encoded`. `a/%2e%2e/b.md` is refused although it stays inside the directory. Decoding first and
+  then counting depth was wrong: in `a%2f..%2f..%2fb` the encoded separators hid directory levels from the
+  count, and whether the path left the directory depended on whether the consumer decodes. A path has one
+  reading only if such a form is not a path at all. Plain `a/../b` stays accepted. Proposed pair:
+  `paths/rejected-percent-encoded-dot-segment`.
 - **Open.** `composition.includes[].source` is "a relative path or URL" (`SPEC.md:1243`) and is not checked by
   this rule: a shared base in a parent directory (`../base/knowledge.yaml`) is a likely real use. The spec
   should say whether an include may leave the directory. A query or fragment in a `path` is not refused.
@@ -145,6 +192,16 @@ Each entry says what the evidence is, what the code does and why, and how it rel
   `diagnostics_truncated` notice; an error is always kept, so the verdict does not depend on the cap), and a
   cut of 120 bytes on any manifest value repeated in a message (one long value referred to through 300,000
   aliases would otherwise be copied 300,000 times).
+- **Adds: a limit on the nodes does not bound the text.** A long scalar behind an anchor is one node however
+  long it is, so 100,000 references to a 690 KB scalar passed the node limit and every rule that read the text
+  then worked on 69 GB. The reader now counts the bytes of scalar text after alias expansion and refuses above
+  `Limits.MaxExpandedBytes` (default four times `MaxBytes`, 4 MiB) with `expanded_too_large`. A file without
+  aliases can never reach the limit. Proposed spec text for P7: "the limits apply to the document after alias
+  expansion, in nodes and in bytes of text."
+- **Adds: what the diagnostics limit counts.** `MaxDiagnostics` is the number of entries returned, the
+  `diagnostics_truncated` notice included; the smallest limit is 2 (one error and the notice). The first
+  entries in the fixed order of the rules are kept, and an error is always kept. No rule walks a hash map, so
+  the same manifest gives the same list every time (`validate.TestSameManifestSameDiagnostics`).
 - **Adds: rules that compare two lists must be linear.** A deny list against an allow list, or a playbook's
   steps against the scope of the unit they use, are quadratic if written the obvious way, and both lists are
   written by the author. `validate.TestLargeListsStayFast`.
@@ -156,6 +213,10 @@ Each entry says what the evidence is, what the code does and why, and how it rel
   (`validate.TestTriggerLengthCountsCodePoints`). Over the limit is a warning (`trigger_too_long`,
   `too_many_triggers`), an error with `Options.Strict`. No fixture has a non-ASCII trigger, so the three
   reference implementations can disagree here unseen.
+- **Adds: the recovery is part of the parsed manifest.** `SPEC.md` §4.9 says a longer trigger is truncated and
+  entries past the twentieth are ignored. `Unit.EffectiveTriggers` and `Manifest.Map` return the triggers after
+  that recovery, cut by code points and never inside one; `Unit.Triggers` keeps what was written. The
+  validator reports the same diagnostics as before. Proposed pairs: `triggers/trigger-61-*`, `triggers/triggers-21`.
 
 ### S2. `kcp_version`: confirmed
 
@@ -199,6 +260,7 @@ root block, because a source refers to an entity's own `authority_level` and sto
 `task_types[].grant_ceiling` with the same shape, checks every block, applies the mandatory sources of any
 block to all blocks, and looks for cycles along `task_type_ref` from block to block. Only the root form has
 fixtures. The spec needs the field table and a sentence on where `mandatory_sources` may be declared.
+Proposed pair: `grant-ceiling/task-type-missing-mandatory-source` (open).
 
 ### N4. The defaults of `discovery` trip its own rules (new)
 
@@ -279,22 +341,95 @@ error is applied to every playbook, eligible or not, as the sentence is written.
 
 - **Deprecated without a successor** (`SPEC.md:2838`): a `relationships` entry of type `supersedes` pointing at
   the unit counts as a successor, as well as another unit's `supersedes` field. The spec names only the field.
-- **Dates.** A date-only `valid_until` covers the whole UTC day (`SPEC.md:813` says inclusive); a datetime
-  without a zone is read as UTC. `Validate` takes the time as `Options.Now` and skips the expiry warning when
-  it is zero. Relates to Q7.
+- **Dates.** One rule for every field that holds a time, `temporal.ParseBound`: a date `YYYY-MM-DD`, or an
+  RFC 3339 datetime with an offset (`Z` or `+02:00`). A datetime without an offset is **not** read as UTC; it is
+  refused with `invalid_date`, because the instant it names depends on where the reader is. A date-only
+  `valid_until` covers the whole UTC day (`SPEC.md:813` says inclusive). A `valid_from` or `valid_until` that
+  cannot be read is reported and the window counts as never active; the rules that compare the two ends do not
+  guess. No upstream fixture and no corpus manifest holds a value this rule refuses: every value is a date or a
+  datetime ending in `Z`. `Validate` takes the time as `Options.Now`; when it is zero and a unit has a
+  `valid_until` that could be judged, the info `temporal_expiry_not_checked` says that the expiry rule did not
+  run. Relates to Q7.
 - **`serving`.** `SPEC.md:1321` names `http://` as the error; any entry that is not `https://` is refused the
   same way (`serving_not_https`), because a verifier could never match it.
-- **Federation URLs.** A `manifests[].url` whose host is written as a loopback, private or link-local address,
-  or as `localhost`, gives the warning `private_address`. This is the static part of T7; the check after DNS
-  resolution belongs to the fetcher.
+- **Federation URLs.** A `manifests[].url` (and an include `source` that is a URL) whose host is an address
+  that `federation/netguard` refuses, or `localhost`, gives the warning `private_address`. An IPv4 address in a
+  spelling that hides it (`127.1`, `2130706433`, `0x7f.0.0.1`, `0177.0.0.1`, `0`) counts as not public: no
+  honest manifest writes an address that way, and resolvers disagree on what it means. A URL that does not
+  parse is `manifest_ref_url_invalid`, an error. This is a lexical warning for the author and the static part
+  of T7; the control is the check of the dialed address in `federation/netguard`.
+- **Versions.** `version` is checked against the grammar of Semantic Versioning 2.0.0 exactly
+  (`validate.TestSemverGrammar`, with the examples semver.org links to). `SPEC.md` says "semver" and gives no
+  grammar; the reference implementations use a loose pattern that accepts `1.2.3-01` and `1.2.3+a+b`.
 - **Unit `delegation`.** A unit that sets a boolean constraint to false where the root sets it to true gives
   the warning `delegation_relaxed`; `SPEC.md:566` forbids relaxing and spells it out only for `max_depth`
   (`delegation_depth_exceeds_root`, error, fixture `level3/invalid-delegation-depth-unit-exceeds-root`).
 - **Merge depth.** The spec does not say whether a unit `delegation`, `compliance` or `rate_limits` block
-  replaces the root block or merges with it. The code merges `delegation` and `compliance` field by field, so
-  no root constraint is lost when a unit sets one field, and replaces `rate_limits` as a whole, like `payment`
-  (`SPEC.md:2872`). `manifest.EffectiveSensitivity` reads the unit's own `sensitivity` first, then its
-  effective `compliance.sensitivity`; `SPEC.md:641` and `SPEC.md:3105-3111` disagree on that order.
+  replaces the root block or merges with it. The code merges `delegation` and `compliance` field by field at
+  every level, so no root constraint is lost when a unit sets one field: a unit that writes only
+  `human_in_the_loop: {approval_mechanism: uma}` keeps the root's `required: true`. It replaces `rate_limits`
+  as a whole, like `payment` (`SPEC.md:2872`). Proposed pairs: `delegation/*` (open).
+  `manifest.EffectiveSensitivity` reads the unit's own `sensitivity` first, then its effective
+  `compliance.sensitivity`; `SPEC.md:641` and `SPEC.md:3105-3111` disagree on that order.
+
+### N11. Three characters are line breaks in YAML 1.1 only (new; adds to P1)
+
+- **Evidence.** YAML 1.1 treats U+0085 (next line), U+2028 (line separator) and U+2029 (paragraph separator)
+  as line breaks. YAML 1.2 does not (YAML 1.2.2 §5.4: only LF and CR). `SPEC.md:135` requires YAML 1.2, and
+  the loaders in use are split: libyaml, PyYAML and the Go parser used here are 1.1 scanners. Measured with
+  the Go parser: `a: 1\n# c<U+0085>b: 2` reads as `{a: 1, b: 2}`; a 1.2 loader reads `{a: 1}` and a comment.
+  So `# internal only<U+2028>    access: restricted` is a restricted unit to one reader and a public unit to
+  another, and a signature covers both.
+- **Resolution.** The file is refused when it contains one of the three characters anywhere, also in a comment
+  or a quoted scalar: `unsupported_line_break`, a parse error (`document.TestYAML11LineBreaksAreRefused`).
+  Proposed pairs: `yaml/rejected-line-break-nel`, `-ls`, `-ps`.
+- **Proposed spec sentence**, after `SPEC.md:135`: "A manifest MUST NOT contain U+0085, U+2028 or U+2029.
+  YAML 1.1 parsers read these characters as line breaks and YAML 1.2 parsers do not, so a file that contains
+  one has two readings. A parser MUST reject it."
+
+### N12. A root `superseded_by` is inherited by the unit it names (new; relates to V10)
+
+- **Evidence.** `SPEC.md` §3.5 lets the root `temporal` block give defaults that units inherit, and the merge
+  is field by field. With root `temporal: {superseded_by: a}`, unit `a` inherits `superseded_by: a` and
+  supersedes itself: `temporal_superseded_cycle` (`validate.TestRootSupersededByIsInheritedByItsOwnTarget`).
+- **Resolution.** Kept as the merge rule gives it; the diagnostic is correct for the manifest as merged.
+- **Proposed spec change.** `superseded_by` names one successor of one unit and has no meaning as a default.
+  Either say that the root `temporal` block has no `superseded_by`, or that it is not inherited.
+
+### N13. A list entry of the wrong type (new; adds to P1)
+
+- **Evidence.** P1 says what a field of the wrong type is (undeclared). It does not say what an entry of a list
+  is when it has the wrong type: `units: [just-text, {…}]`, `grant_ceiling: {sources: [oops]}`,
+  `steps: [oops, {id: s, uses: sk}]`, `manifests: [oops]`, `serving: {manifest: [[http://x], {a: b}]}`.
+  Dropped silently, each of these manifests was valid, and the rules for the list never saw the entry. For a
+  list that grants or limits, the result was wider than what the author wrote: a deny list one entry short, a
+  grant ceiling computed from fewer sources, a `serving.manifest` list that is present and empty, which
+  `SPEC.md:1318-1320` defines as "no URL is authoritative".
+- **Resolution.** The model counts the entries it left out, per list (`Opt.Dropped`). The validator reports at
+  least what an empty entry in the same place gives: `list_entry_malformed` (error) for `units`, `steps`,
+  `manifests`, `grant_ceiling.sources`, `grant_ceiling.mandatory_sources` and a charter's `scope.never`;
+  `serving_not_https` for `serving`; `playbook_deny_malformed` for a playbook's `deny` (`SPEC.md:2143`) and
+  `deny_malformed` for the `deny` of any other unit. Proposed pairs: `list-entries/*`.
+- **Proposed spec text.** "An entry of the wrong type in a list of mappings is a validation error. An entry of
+  the wrong type in a list that denies or limits is a validation error; a parser MUST NOT apply the list
+  without it."
+- **Adds: `deny` outside playbooks.** `SPEC.md:2143` requires the error for "a malformed playbook `deny`" only.
+  A skill's `deny` narrows what the skill may do in the same way, and a deny list read one entry short is
+  wider. The code makes it an error on every kind, with its own code so that the playbook rule keeps its name.
+
+### N14. A shared list is decoded once per reference (new; adds to P7)
+
+- **Evidence.** Measured with the default limits: a 19 KB file, one list of 1000 empty steps behind an anchor
+  and 990 units with `steps: *s`, is 98 MB after decoding. Each reference is decoded into its own slice of
+  structs. The text limit of P7 does not bound this, because an empty mapping has no text. The node limit
+  does: at most 1,000,000 nodes after expansion, and the largest entry a node can become is a unit (368 bytes,
+  at most 100,000 of them) or a step (96 bytes). The worst case measured is about 100 bytes per node, so
+  about 100 MB for any file within the default limits, whatever its size.
+- **Resolution.** Bounded, not proportional to the file. A caller that needs a smaller bound lowers
+  `Limits.MaxNodes`. Decoding a shared list once and sharing the result would make the model proportional to
+  the file; it is not done, because a diagnostic names the place of each reference.
+- **For the spec.** The limits of P7 should be stated as limits on the document after alias expansion, with
+  the note that the memory of a typed model is a multiple of the node limit.
 
 ## 3. About the suite itself (adds to C3)
 
@@ -306,3 +441,17 @@ error is applied to every playbook, eligible or not, as the sentence is written.
 - The `values` check needs every known field to be present in the projection with a null for "undeclared";
   a path that does not resolve is a failure. `Manifest.Map` does this; `MapCompact` leaves the nulls out for
   output.
+
+## 4. Proposed pairs for these findings
+
+`TestConformanceProposedFixtures` runs all pairs under `conformance/proposed/fixtures/`: 51 passed, 6 open and
+agreeing, 4 open and differing, 0 failed. The four that differ are open pairs from the author module that this
+milestone does not implement: `depends-on/cycle-of-two` and `depends-on/self-dependency` expect a `depends_on`
+cycle to be an error, where upstream's `level2/invalid-circular-dependency` expects `valid: true` and the code
+reports the cycle as info (see P2); `triggers/trigger-empty` and `triggers/triggers-differ-only-in-case` expect
+an empty trigger and a trigger that differs only in letter case to be removed with a warning.
+
+The format has one addition beyond `warning_count` and `_open`: the key `effective`, for the values that apply
+to a unit after the merge with the root. Without it no pair can pin a merge rule (V10) or the fail-safe reading
+of a field that falls back to the root (rule R3), because `values` shows what each unit wrote.
+
