@@ -88,8 +88,9 @@ that is beyond doubt the answer. Its rank:
 | q17 "How do I set up single sign-on?" | `iam-sso` | 2 | 1 | 1 |
 | q28 "Can I export analytics in bulk?" | `analytics-export-api` | 2 | 1 | 1 |
 
-In q12 the terms `is` and `a` each give up to 9 points to nearly every unit, and five units collect 18 points
-before `parser-java` (9 points, from `java` and `implementation` in id, path and intent) is reached. Against the
+In q12 the term `a` alone matches all 53 units of the manifest and `is` matches 25, each with up to 9 points;
+`java` matches one unit. With all terms six units tie at 18 points, and `parser-java` is the sixth of them in
+declaration order: its 9 points from `java` count no more than another unit's 9 points from `is`. Against the
 ranking with all terms, leaving the short terms out keeps the first result for 23 of the 30 questions and the
 first five for 9; matching them as whole words keeps the first result for 23 and the first five for 10.
 
@@ -232,10 +233,15 @@ terms. The guard therefore belongs in matching, not in splitting.
 
 **The guard for `not_for`: whole words.** A term fires an entry when the entry contains it beginning and ending
 at word boundaries of the entry. A multi-word term such as `end-user login` still fires "End-user login and
-session management"; `log` does not fire "login page styling"; `i` does not fire anything but the word "I". In
-Han, Hiragana, Thai, Lao, Khmer and Myanmar text, which is written without spaces, every character is its own
-word, so matching there stays substring matching. A run of Katakana is one word. Both are the default word rule
-of UAX #29.
+session management"; `log` does not fire "login page styling"; `i` does not fire anything but the word "I".
+
+A word is a longest run of letters, digits and combining marks. Every other character separates words, so
+`user` is a word of "End-user" and `v2` is a word of "v2.0". In Han, Hiragana, Thai, Lao, Khmer and Myanmar text,
+which is written without spaces, every character is its own word, so matching there stays substring matching; a
+run of Katakana is one word. This is simpler than the word boundaries of UAX #29 and agrees with them except
+inside words with an apostrophe, a full stop between digits or an underscore, which UAX #29 keeps whole and this
+rule splits. Splitting more can only make an entry fire more, never less, and it is a rule two implementations
+can write alike without the Unicode word-break tables.
 
 Measured (`TestNotForRuleMeasured`): the terms of the 30 questions against the 19 `not_for` entries that
 `SPEC.md` and RFC-0015 give as examples (`query/testdata/not-for-entries.json`, with the source line of each).
@@ -274,8 +280,10 @@ The engine returns both without a caution, as the reference CLI does (which drop
 
 - **The rule is in one place.** `notForRule` in `query/notfor.go`; the unit step, the root `not_for` warning and
   the check of a substitute all use it (`TestNotForRuleIsUsedEverywhere`).
-- **Proposed spec text (§15.11).** "A `not_for` entry matches when it contains a query term as a sequence of whole
-  words, after the normalisation of §15.4. Word boundaries are those of UAX #29."
+- **Proposed spec text (§15.11).** "A `not_for` entry matches when it contains a query term that begins and ends
+  at word boundaries of the entry, after the normalisation of §15.4. A word is a longest run of letters, digits
+  and combining marks (Unicode general categories L, Nd and M); each character of a script written without
+  spaces is a word of its own."
 
 ## 3. Decisions no finding covers
 
@@ -334,8 +342,9 @@ within today: it asks for a point in time, and `include_all_temporal` asks for n
 
 ### E5. Two request fields the spec does not have: `kind` and `format`
 
-The design (§5) lists them as filter predicates; §15.2 has neither. They compare the unit's effective `kind`
-(default `knowledge`) and its `format`. New exclusion codes `kind` and `format`. `TestKindAndFormatFilters`.
+The brief for the engine asks for them as filter predicates; neither §15.2 nor the design (§5) has them. They
+compare the unit's effective `kind` (default `knowledge`) and its `format`, exactly. New exclusion codes `kind`
+and `format`. `TestKindAndFormatFilters`. The design should list them or the engine should drop them.
 
 ### E6. `on_missing_estimate` and the code `estimate_missing`
 
@@ -433,7 +442,7 @@ returned for its original.
 
 What the table shows:
 
-- **No example is reproduced by the scoring table as printed**, by the engine or by either reference tool.
+- **On these manifests no example comes out as printed**, from the engine or from either reference tool.
 - **§15.10.1.** With the terms as printed (`"expense report"`, `"reimbursement"`), the third unit's intent has
   the word "expense" and not the term, so it scores 0. The printed shape (two units and the substituted summary)
   appears when the terms are split into words, which is what the comment at `SPEC.md:4269` assumes, with scores
@@ -489,8 +498,8 @@ count id and path separately (Q1), or the bridge adds a caution to every result 
 
 - **Determinism.** No map is iterated to build a response. `TestRunIsDeterministic` runs every fixture case from
   eight goroutines, on one shared `Index` and on a second built from a second parse, and compares the JSON bytes;
-  it runs under the race detector in `just check`. `TestNowIsTheOnlyClock` checks that the wall clock is not
-  read.
+  it runs under the race detector in `just check`. `TestNowIsTheOnlyClock` checks that the answer follows
+  `Request.Now`.
 - **Bounds.** `MaxTerms` 64, `MaxTermLength` 256 code points, `MaxCapabilities` 1024, `MaxRequestBytes` 64 KiB.
   The text of a manifest is normalised once, in `NewIndex`. A query costs the size of that text times the number
   of terms, plus one sort.
@@ -545,11 +554,12 @@ Two additions to the format would let the existing cases pin more: `budget_used`
 - **`manifest`: the trigger limits.** The proposed fixtures `conformance/proposed/fixtures/triggers/*` expect the
   parser to truncate. Until the model does, the query applies the limits itself (E11). When `manifest` does it,
   `maxTriggers` and `maxTriggerLength` in `query/index.go` become dead code and should go.
-- **`manifest`: the invalid state is lost in three helpers.** `EffectiveTemporal`, `EffectiveSensitivity` and
-  `EffectiveVisibility` treat a field written with a wrong type as not set and return the root value. For a field
-  that limits that is fail-open: `sensitivity: [public]` under a root `compliance.sensitivity: public` comes back
-  as `public`. The query reads the unit and root blocks directly instead (`ceilingRank`, `setTemporal`). A helper
-  that returns "set, absent or invalid" for these three would let every consumer get it right.
+- **`manifest`: the invalid state is lost in four helpers.** `EffectiveTemporal`, `EffectiveSensitivity`,
+  `EffectiveVisibility` and `EffectiveFreshnessPolicy` treat a field written with a wrong type as not set and
+  return the root value. For a field that limits that is fail-open: `sensitivity: [public]` under a root
+  `compliance.sensitivity: public` comes back as `public`. The query reads the unit and root blocks directly
+  instead (`ceilingRank`, `setTemporal`, the freshness policy in `newUnit`). A helper that returns "set, absent
+  or invalid" for these four would let every consumer get it right.
 - **`manifest` or `governance`: one function for the sensitivity of a unit**, with `visibility` (E1). The query
   has it now; a renderer and the MCP server will need the same answer.
 - **Files outside my set that this work owes a line.** `CHANGELOG.md` (the `query` package, `SplitQuestion`, the
