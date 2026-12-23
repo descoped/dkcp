@@ -193,12 +193,14 @@ func boundWidened(was, now manifest.Opt[string], until bool) bool {
 	if now.IsAbsent() {
 		return true
 	}
-	before, errBefore := temporal.ParseBound(was.Value())
-	after, errAfter := temporal.ParseBound(now.Value())
+	// ParseField reads a bound that is written and is not text as invalid,
+	// the same reading the consumer view takes.
+	before, errBefore := temporal.ParseField(was)
+	after, errAfter := temporal.ParseField(now)
 	switch {
-	case now.IsInvalid() || errAfter != nil:
+	case errAfter != nil:
 		return false
-	case was.IsInvalid() || errBefore != nil:
+	case errBefore != nil:
 		return true
 	case until:
 		return after.Last().After(before.Last())
