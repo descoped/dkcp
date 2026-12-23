@@ -261,8 +261,10 @@ func (l *limitedBody) Read(p []byte) (int, error) {
 		return 0, nil
 	}
 	// Ask for one byte more than is left, to tell a body of exactly the
-	// limit from a longer one.
-	if int64(len(p)) > l.remaining+1 {
+	// limit from a longer one. Written so that a limit of the largest int64
+	// does not overflow: remaining+1 is computed only when it is smaller
+	// than len(p).
+	if int64(len(p))-1 > l.remaining {
 		p = p[:l.remaining+1]
 	}
 	n, err := l.body.Read(p)
