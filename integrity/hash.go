@@ -150,6 +150,11 @@ type walker struct {
 	manifest, signature         string      // root-relative, cleaned
 	manifestInfo, signatureInfo fs.FileInfo // nil when the file does not exist
 
+	// escapeErr is the error the root gives for a path that leaves it,
+	// looked up at the first failure and kept for the run.
+	escapeErr    error
+	escapeProbed bool
+
 	entries int
 	total   int64
 	crlf    bool
@@ -389,7 +394,7 @@ func (w *walker) failure(err error, name string) *Error {
 	case errors.Is(err, fs.ErrNotExist), errors.Is(err, syscall.ENOTDIR):
 		// ENOTDIR: a component of the path is a file, so nothing is there.
 		e.Code = CodeNotFound
-	case escapes(w.root, err):
+	case w.escapes(err):
 		e.Code = CodeEscapesRoot
 	default:
 		e.Code = CodeUnreadable
@@ -400,19 +405,21 @@ func (w *walker) failure(err error, name string) *Error {
 // escapes reports whether err is the error os.Root gives for a path or a
 // symbolic link that leaves the root. The standard library does not export
 // that error, so it is obtained from the root itself: ".." always escapes.
-func escapes(root *os.Root, err error) bool {
-	_, probe := root.Lstat("..")
-	var pathErr *fs.PathError
-	if !errors.As(probe, &pathErr) {
-		return false
+// The answer is the same for every failure of a run, so the root is asked
+// once.
+func (w *walker) escapes(err error) bool {
+	if !w.escapeProbed {
+		w.escapeProbed = true
+		_, probe := w.root.Lstat("..")
+		var pathErr *fs.PathError
+		// If a platform reported the probe as a plain system error,
+		// comparing with it would match unrelated failures.
+		var errno syscall.Errno
+		if errors.As(probe, &pathErr) && !errors.As(pathErr.Err, &errno) {
+			w.escapeErr = pathErr.Err
+		}
 	}
-	// If a platform reported the probe as a plain system error, comparing
-	// with it would match unrelated failures.
-	var errno syscall.Errno
-	if errors.As(pathErr.Err, &errno) {
-		return false
-	}
-	return errors.Is(err, pathErr.Err)
+	return w.escapeErr != nil && errors.Is(err, w.escapeErr)
 }
 
 // textHead is the number of bytes Git examines to decide whether a file is
