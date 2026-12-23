@@ -264,51 +264,38 @@ func (c *checker) characters(field, s string, multiline bool) {
 	}
 }
 
-// foldCase returns s under Unicode simple case folding: every code point is
-// replaced by the smallest code point of its case orbit, the set that
-// unicode.SimpleFold walks. Two texts are the same without letter case
-// exactly when their folds are equal. It is the one definition of that in
-// this package (finding A2: triggers are unique after case folding).
-// Lower-casing is not the same relation: "ſ" (U+017F) is lower case already
-// and would stay different from "s". Simple folding maps one code point to
-// one, so "ß" and "ss" stay different.
-func foldCase(s string) string {
-	return strings.Map(func(r rune) rune {
-		smallest := r
-		for next := unicode.SimpleFold(r); next != r; next = unicode.SimpleFold(next) {
-			smallest = min(smallest, next)
-		}
-		return smallest
-	}, s)
-}
+// sameText reports whether two texts are the same to a reader who does not
+// look at letter case. It is for the lists only this package knows, not_for
+// and the eval questions, and it is the standard library's comparison
+// (Unicode simple case folding). Triggers are not compared here: the
+// validator does that with manifest.TriggerKey.
+func sameText(a, b string) bool { return strings.EqualFold(a, b) }
 
-// list checks a list of one-line texts: how many, and each entry.
-func (c *checker) list(field string, items []string, min, max, maxChars int, linted bool) {
-	if len(items) < min {
-		c.add(CodeTooFew, field, fmt.Sprintf("%d entries, at least %d are needed", len(items), min))
+// list checks a list of one-line texts: how many, each entry, and that no
+// entry is there twice.
+func (c *checker) list(field string, items []string, least, most, maxChars int, linted bool) {
+	if len(items) < least {
+		c.add(CodeTooFew, field, fmt.Sprintf("%d entries, at least %d are needed", len(items), least))
 	}
-	if len(items) > max {
-		c.add(CodeTooMany, field, fmt.Sprintf("%d entries, the limit is %d", len(items), max))
+	if len(items) > most {
+		c.add(CodeTooMany, field, fmt.Sprintf("%d entries, the limit is %d", len(items), most))
 	}
-	c.entries(field, items, max, maxChars, linted)
-}
-
-// entries checks the entries of a list of one-line texts: each entry, and
-// that none is there twice (compared after foldCase, as triggers match
-// without letter case). Only the first max entries are looked at: a longer
-// list is refused as a whole, and a hostile list is not worth a violation
-// per entry.
-func (c *checker) entries(field string, items []string, max, maxChars int, linted bool) {
-	items = items[:min(len(items), max)]
-	seen := make(map[string]bool, len(items))
+	c.texts(field, items, most, maxChars, true, linted)
+	items = items[:min(len(items), most)]
 	for i, item := range items {
-		at := fmt.Sprintf("%s[%d]", field, i)
-		c.line(at, item, maxChars, true, linted)
-		folded := foldCase(item)
-		if seen[folded] {
-			c.add(CodeDuplicate, at, "the entry is in the list twice")
+		if slices.ContainsFunc(items[:i], func(earlier string) bool { return sameText(earlier, item) }) {
+			c.add(CodeDuplicate, fmt.Sprintf("%s[%d]", field, i), "the entry is in the list twice")
 		}
-		seen[folded] = true
+	}
+}
+
+// texts checks each entry of a list of one-line texts. Only the first most
+// entries are looked at: a longer list is refused as a whole, and a hostile
+// list is not worth a violation per entry. With required, an empty entry is
+// a violation here.
+func (c *checker) texts(field string, items []string, most, maxChars int, required, linted bool) {
+	for i, item := range items[:min(len(items), most)] {
+		c.line(fmt.Sprintf("%s[%d]", field, i), item, maxChars, required, linted)
 	}
 }
 
@@ -321,17 +308,19 @@ func (c *checker) vocabulary(code Code, field, value string, allowed []string) {
 
 // fields applies the rules of this package to the drafted fields of one
 // unit: the rules the manifest validator does not have. What the validator
-// does have is not repeated here (a missing intent, the limits on triggers,
-// the vocabulary of audience and scope, a dependency that names no unit or
-// closes a cycle): surround.check gives the drafted unit to the validator.
+// does have is not repeated here (a missing intent, every rule on the list
+// of triggers, the vocabulary of audience and scope, a dependency that
+// names no unit or closes a cycle): surround.check gives the drafted unit to the validator.
 // prefix is "" for a draft and "draft." for the draft inside a review.
 func (c *checker) fields(prefix string, f Fields) {
 	// One line, visible characters, a length limit, the lint (findings A1
 	// and A9).
 	c.line(prefix+"intent", f.Intent, MaxIntentChars, false, true)
-	// An empty trigger and two that differ only in letter case (finding
-	// A2). The validator counts the triggers and their length.
-	c.entries(prefix+"triggers", f.Triggers, manifest.MaxTriggers, 0, true)
+	// The characters and the lint of each trigger. How many there are, how
+	// long one is, an empty one and one that repeats another are the
+	// validator's to say (trigger_too_long, too_many_triggers,
+	// trigger_empty, trigger_duplicate).
+	c.texts(prefix+"triggers", f.Triggers, manifest.MaxTriggers, 0, false, true)
 	// The specification gives not_for no limit (finding A3).
 	c.list(prefix+"not_for", f.NotFor, 0, MaxNotFor, MaxNotForChars, true)
 	// A model never grants: the kinds that can be run are known to the

@@ -27,7 +27,9 @@ From building the model-backed drafting of `intent`, `triggers`, `not_for`, `kin
   triggers that differ only in letter case (`SPEC.md:2552` makes matching case-insensitive) are valid.
 - **What dkcp does.** Counts code points. A draft with a trigger over 60, more than 20 triggers, an empty
   trigger or the same trigger twice (letter case ignored) is refused, never truncated: a tool that writes a
-  manifest is a validator, not a consumer (rule R1).
+  manifest is a validator, not a consumer (rule R1). All four rules are the validator's (`trigger_too_long`,
+  `too_many_triggers`, `trigger_empty`, `trigger_duplicate`), and a draft is refused with its code; `author`
+  compares no triggers itself.
 - **Proposed change.** As P8, and: a trigger is not empty, and triggers are unique after case folding.
 - **Pinned by.** `conformance/proposed/fixtures/triggers/trigger-empty` and `triggers-differ-only-in-case`. Both are
   open: the finding does not say whether the diagnostic is a warning or an error. The pairs choose a warning, with

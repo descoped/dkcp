@@ -3,6 +3,7 @@ package author
 import (
 	"context"
 	"fmt"
+	"slices"
 
 	"github.com/descoped/dkcp/manifest"
 )
@@ -400,12 +401,9 @@ func (c *Client) GenerateEval(ctx context.Context, in EvalInput) (*EvalQuestions
 			var check checker
 			check.list("should_answer", questions.ShouldAnswer, 1, MaxEvalQuestions, MaxQuestionChars, true)
 			check.list("should_not_answer", questions.ShouldNotAnswer, 0, MaxEvalQuestions, MaxQuestionChars, true)
-			asked := map[string]bool{}
-			for _, q := range questions.ShouldAnswer {
-				asked[foldCase(q)] = true
-			}
-			for i, q := range questions.ShouldNotAnswer {
-				if asked[foldCase(q)] {
+			asked := questions.ShouldAnswer[:min(len(questions.ShouldAnswer), MaxEvalQuestions)]
+			for i, q := range questions.ShouldNotAnswer[:min(len(questions.ShouldNotAnswer), MaxEvalQuestions)] {
+				if slices.ContainsFunc(asked, func(other string) bool { return sameText(other, q) }) {
 					check.add(CodeDuplicate, fmt.Sprintf("should_not_answer[%d]", i), "the question is in both lists")
 				}
 			}

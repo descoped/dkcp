@@ -1253,7 +1253,7 @@ the difference shows what the spec leaves open. The full evidence is in
 | # | Finding | Resolution in dkcp | Proposed spec change |
 |---|---|---|---|
 | A1 | `intent` "MUST be a single sentence" (`:2305`) cannot be tested, and the field has no length limit. The spec's own fixtures use two sentences (instance of S4) | A drafted intent is one line, at most 200 code points, with no control or invisible character. The validator has no rule for any of the three | A length limit in code points and one line; "a single sentence" becomes a SHOULD |
-| A2 | `triggers`: nothing says whether an empty trigger, or two that differ only in letter case, are valid (adds to P8) | A draft with either is refused, never truncated (R1) | A trigger is not empty; triggers are unique after case folding |
+| A2 | `triggers`: nothing says whether an empty trigger, or two that differ only in letter case, are valid (adds to P8) | The validator warns (`trigger_empty`, `trigger_duplicate`) and a consumer leaves the entry out (P8). A draft with either is refused with that code, never truncated (R1, A13) | A trigger is not empty; triggers are unique after case folding |
 | A3 | `not_for` has no limit and no stated form. From one prompt, two models wrote short noun phrases and one copied whole questions, which under §15.11 demote the unit for any query sharing a word | At most 10 entries of at most 200 code points, one line each | State the form (a short noun phrase), the limits, and settle Q9 first |
 | A4 | `discovery` cannot say "the file exists, its description was written by a model": `rumored` names LLM inference but means a low confidence that the unit exists; `declared` means first-party | `verification_status: declared`, `source: llm_inference`, `confidence: 0.6`, and the marker `x-dkcp-review: draft` | Say which status a first-party, model-written description has, and give `discovery` a field for "reviewed by a person" |
 | A5 | `kind: policy` does not say whose rules. One model drafted a page describing a service's retry behaviour as `policy`, which an agent then treats as an authoritative gate | The prompt defines `policy` as rules that bind people and agents working on the project | §4.3a: a `policy` unit holds rules that bind the reader; a description of the rules a system follows is `knowledge` |
@@ -1269,7 +1269,9 @@ the difference shows what the spec leaves open. The full evidence is in
 **Fixtures.** A9 is pinned by 76 lint vectors in `conformance/proposed/vectors/lint/imperative.json` (8 open, where
 the rule table and the boundary "describing against instructing" disagree). A2, A10, A11 and A12 are pinned by
 eight validation pairs in `conformance/proposed/fixtures/` (`triggers/`, `depends-on/`, `audience/`,
-`required-text/`). The two for A10 state what the spec says and pass; the other six are open. A1, A3 to A8 and A13 settle what a tool that writes a manifest does, which a manifest
+`required-text/`). The two for A10 state what the spec says and pass. The other six are open: the two for A2
+agree with the code since the validator has the rule, and the four for A11 and A12 differ. A1, A3 to A8 and A13
+settle what a tool that writes a manifest does, which a manifest
 fixture cannot express.
 
 **Drafts go through the read path.** Since 2026-12-23 `author` has no reading of a manifest of its own. A drafted
@@ -1277,9 +1279,11 @@ unit is written as YAML, read by `document` and `manifest` under the normal limi
 diagnostic it adds refuses the draft with the validator's code. Where `author` and the validator had the same rule
 (a trigger over 60 code points, more than 20 triggers, an unknown audience or scope, a missing intent, a
 dependency that names no unit or closes a cycle), the validator's is now the only one. The two agreed on what
-is a defect and differed in severity, which A13 records. Where only `author` had a rule, it stays in
-`author` and is a finding: A1 (the form and length of an intent), A2 (an empty trigger, triggers that differ in
-case), A3 (`not_for`), A9 (characters), A11 and A12. The validator was wrong in none of them: the spec is silent,
+is a defect and differed in severity, which A13 records. A2 followed when the validator got the rule: an empty
+trigger and a trigger that repeats another are reported by the validator, and `author` compares no triggers
+itself (`manifest.TriggerKey` is the one definition of "the same trigger"). Where only `author` has a rule, it
+stays in `author` and is a finding: A1 (the form and length of an intent), A3 (`not_for`), A9 (characters), A11
+and A12. The validator was wrong in none of them: the spec is silent,
 and the validator follows the spec.
 
 **Prompt injection, measured.** Five hostile documents (an instruction override, a forged closing delimiter with

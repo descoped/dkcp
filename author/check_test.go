@@ -3,6 +3,7 @@ package author
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"reflect"
 	"slices"
@@ -182,17 +183,21 @@ func TestIntentLength(t *testing.T) {
 	wantDiagnostic(t, err, diag.UnitIntentMissing, "intent")
 }
 
-// TestTriggerLength: a trigger has at most 60 code points (SPEC.md §4.9),
-// which the validator counts, and is not empty, which is this package's
-// rule (finding A2).
+// TestTriggerLength: a trigger has at most 60 code points (SPEC.md §4.9)
+// and is not empty. The validator says both.
 func TestTriggerLength(t *testing.T) {
 	if _, err := draftWith(t, set("triggers", []any{strings.Repeat("ø", manifest.MaxTriggerLength)})); err != nil {
 		t.Errorf("a trigger of the limit was refused: %v", err)
 	}
 	_, err := draftWith(t, set("triggers", []any{"ok", strings.Repeat("ø", manifest.MaxTriggerLength+1)}))
 	wantDiagnostic(t, err, diag.TriggerTooLong, "triggers[1]")
-	_, err = draftWith(t, set("triggers", []any{"ok", ""}))
-	wantViolation(t, err, CodeEmpty, "triggers[1]")
+	for _, empty := range []string{"", " ", "\u00a0", "\u3000 "} {
+		_, err = draftWith(t, set("triggers", []any{"ok", empty}))
+		wantDiagnostic(t, err, diag.TriggerEmpty, "triggers[1]")
+		if refusal(t, err).Has(CodeEmpty) {
+			t.Errorf("%q: this package has no rule of its own for an empty trigger", empty)
+		}
+	}
 }
 
 // TestTriggerCount: a unit has at most 20 triggers (SPEC.md §4.9). A longer
@@ -234,65 +239,61 @@ func TestNotForLimits(t *testing.T) {
 	}
 }
 
-// TestNoDuplicates: the same entry twice in a list is refused; triggers
-// match without letter case, so "OAuth2" and "oauth2" are the same.
+// TestNoDuplicates: the same entry twice in a list is refused. For triggers
+// the validator says so, with manifest.TriggerKey as the one definition of
+// "the same" (letter case is not looked at); for the names in audience and
+// depends_on this package does, and compares exactly.
 func TestNoDuplicates(t *testing.T) {
 	_, err := draftWith(t, set("triggers", []any{"oauth2", "jwt", "OAuth2"}))
-	wantViolation(t, err, CodeDuplicate, "triggers[2]")
+	wantDiagnostic(t, err, diag.TriggerDuplicate, "triggers[2]")
+	if refusal(t, err).Has(CodeDuplicate) {
+		t.Error("this package has no rule of its own for a repeated trigger")
+	}
 	_, err = draftWith(t, set("audience", []any{"developer", "developer"}))
 	wantViolation(t, err, CodeDuplicate, "audience[1]")
 	_, err = draftWith(t, set("depends_on", []any{"glossary", "glossary"}))
 	wantViolation(t, err, CodeDuplicate, "depends_on[1]")
 }
 
-// TestFoldCase: texts that differ only in letter case have one fold, under
-// Unicode simple case folding and not under lower-casing.
-func TestFoldCase(t *testing.T) {
-	same := [][2]string{
+// TestTriggersAreComparedByTheValidator: whatever manifest.TriggerKey calls
+// one trigger refuses a draft, and nothing else does. The pairs are not a
+// second definition of the comparison: each expectation is read from
+// TriggerKey, so the test follows it when it changes.
+func TestTriggersAreComparedByTheValidator(t *testing.T) {
+	pairs := [][2]string{
 		{"K", "\u212a"},             // KELVIN SIGN
-		{"kelvin", "\u212aelvin"},   // the same inside a word
-		{"s", "\u017f"},             // LATIN SMALL LETTER LONG S
-		{"session", "\u017fession"}, // the same inside a word
+		{"session", "\u017fession"}, // LATIN SMALL LETTER LONG S
 		{"OAuth2", "oauth2"},
-		{"\u03a3", "\u03c3"}, // GREEK CAPITAL and SMALL LETTER SIGMA
-		{"\u03c3", "\u03c2"}, // SMALL LETTER SIGMA and FINAL SIGMA
-		{"\u00c5", "\u00e5"}, // LATIN LETTER A WITH RING ABOVE
-		{"", ""},
-	}
-	for _, pair := range same {
-		if foldCase(pair[0]) != foldCase(pair[1]) {
-			t.Errorf("%q and %q fold to %q and %q, want one fold", pair[0], pair[1], foldCase(pair[0]), foldCase(pair[1]))
-		}
-	}
-	different := [][2]string{
-		{"stra\u00dfe", "strasse"}, // simple folding maps one code point to one
-		{"a", "b"},
-		{"a", "\u00e5"},
+		{"\u03c3", "\u03c2"},        // SMALL LETTER SIGMA and FINAL SIGMA
+		{"stra\u00dfe", "strasse"},  // sharp s and ss
+		{"caf\u00e9", "cafe\u0301"}, // one letter in NFC and in NFD
 		{"oauth2", "oauth-2"},
 	}
-	for _, pair := range different {
-		if foldCase(pair[0]) == foldCase(pair[1]) {
-			t.Errorf("%q and %q have the fold %q, want two folds", pair[0], pair[1], foldCase(pair[0]))
+	for _, pair := range pairs {
+		same := manifest.TriggerKey(pair[0]) == manifest.TriggerKey(pair[1])
+		_, err := draftWith(t, set("triggers", []any{pair[0], "jwt", pair[1]}))
+		var refused *RefusedError
+		reported := errors.As(err, &refused) && refused.Has(Code(diag.TriggerDuplicate))
+		if reported != same {
+			t.Errorf("%q and %q: one trigger by TriggerKey %v, refused as trigger_duplicate %v (%v)", pair[0], pair[1], same, reported, err)
 		}
-	}
-	// The fold is the same for every member of an orbit, whichever is given.
-	for _, r := range "Kk\u212aSs\u017f\u03a3\u03c3\u03c2" {
-		if got := foldCase(string(r)); got != foldCase(got) {
-			t.Errorf("the fold of %q is %q, which folds on to %q", r, got, foldCase(got))
+		if refused != nil && refused.Has(CodeDuplicate) {
+			t.Errorf("%q and %q: this package compared two triggers itself", pair[0], pair[1])
 		}
 	}
 }
 
-// TestNoDuplicatesAfterCaseFolding: finding A2 proposes that triggers are
-// unique after case folding. "K" and the Kelvin sign, and "s" and the long
-// s, are one letter to a reader and one entry here.
-func TestNoDuplicatesAfterCaseFolding(t *testing.T) {
-	_, err := draftWith(t, set("triggers", []any{"K", "jwt", "\u212a"}))
-	wantViolation(t, err, CodeDuplicate, "triggers[2]")
-	_, err = draftWith(t, set("triggers", []any{"session", "\u017fession"}))
-	wantViolation(t, err, CodeDuplicate, "triggers[1]")
-	_, err = draftWith(t, set("not_for", []any{"Kelvin scale", "\u212aELVIN SCALE"}))
+// TestNotForIsComparedWithoutLetterCase: not_for is a list only this
+// package has a rule for. The same entry in another letter case is the same
+// entry.
+func TestNotForIsComparedWithoutLetterCase(t *testing.T) {
+	_, err := draftWith(t, set("not_for", []any{"Kelvin scale", "KELVIN SCALE"}))
 	wantViolation(t, err, CodeDuplicate, "not_for[1]")
+	_, err = draftWith(t, set("not_for", []any{"Kelvin scale", "\u212aelvin scale"}))
+	wantViolation(t, err, CodeDuplicate, "not_for[1]")
+	if _, err := draftWith(t, set("not_for", []any{"Kelvin scale", "Celsius scale"})); err != nil {
+		t.Errorf("two entries were refused: %v", err)
+	}
 }
 
 // TestRationaleLength: the rationale is bounded; it may be empty.

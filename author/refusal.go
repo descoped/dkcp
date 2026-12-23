@@ -67,8 +67,9 @@ const (
 // A drafted unit is also read as a manifest is read, and a diagnostic it
 // adds refuses the draft with the diagnostic's own code (package diag):
 // unit_intent_missing, unit_scope_invalid, unit_audience_empty,
-// unknown_audience, trigger_too_long, too_many_triggers,
-// dangling_depends_on, depends_on_cycle and any other the validator gives.
+// unknown_audience, trigger_too_long, too_many_triggers, trigger_empty,
+// trigger_duplicate, dangling_depends_on, depends_on_cycle and any other
+// the validator gives.
 // Such a Violation has Validator set.
 
 // Violation is one check that a model output failed.
