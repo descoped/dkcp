@@ -753,3 +753,35 @@ func TestLargestLimits(t *testing.T) {
 		t.Fatalf("HashDir(.) = %v, %v", got, err)
 	}
 }
+
+// Rule: a result says how many bytes the run read, also when it failed, so
+// that a caller can bound the work of many runs.
+func TestResultCountsBytesRead(t *testing.T) {
+	root, _ := newTree(t, map[string]string{"a.md": "abc", "unit/x.md": "12345", "unit/sub/y.md": "67", "big/a.md": "0123456789"})
+	cases := []struct {
+		name   string
+		h      Hasher
+		path   string
+		status Status
+		bytes  int64
+	}{
+		{"file", Hasher{}, "a.md", StatusMismatch, 3},
+		{"directory", Hasher{}, "unit", StatusMismatch, 7},
+		{"missing", Hasher{}, "none.md", StatusError, 0},
+		// The size is known before the file is read, so nothing is read.
+		{"file over the limit", Hasher{MaxFileSize: 4}, "big/a.md", StatusError, 0},
+		// The total is known only after the files are read.
+		{"directory over the total", Hasher{MaxTotalSize: 6}, "unit", StatusError, 7},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			r := c.h.Verify(bg, root, c.path, Digest{SHA256, emptySHA256})
+			if r.Status != c.status || r.Bytes != c.bytes {
+				t.Fatalf("status %s (%s), %d bytes; want %s and %d bytes", r.Status, r.Code, r.Bytes, c.status, c.bytes)
+			}
+		})
+	}
+	if r := Verify(bg, root, "a.md", Digest{SHA256, abcSHA256}); !r.Verified() || r.Bytes != 3 {
+		t.Fatalf("a verified file: %+v", r)
+	}
+}

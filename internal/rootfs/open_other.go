@@ -1,0 +1,11 @@
+//go:build !unix
+
+package rootfs
+
+import "os"
+
+// OpenRead opens name in root for reading. Systems that are not Unix have
+// no named pipes in the file system for an open to wait on.
+func OpenRead(root *os.Root, name string) (*os.File, error) {
+	return root.Open(name)
+}

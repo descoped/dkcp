@@ -14,6 +14,8 @@ import (
 	"strings"
 	"syscall"
 	"unicode/utf8"
+
+	"github.com/descoped/dkcp/internal/rootfs"
 )
 
 // The limits a zero Hasher applies. The spec gives none for local files
@@ -187,10 +189,13 @@ type walker struct {
 
 	entries int
 	total   int64
-	crlf    bool
-	covers  bool
-	buf     []byte
-	lines   []string
+	// read counts every byte read from a file, also in a run that fails.
+	// total counts only the files that were read to their end.
+	read   int64
+	crlf   bool
+	covers bool
+	buf    []byte
+	lines  []string
 }
 
 func (h Hasher) hash(ctx context.Context, root *os.Root, name string, algorithm Algorithm, wanted want) (Digest, facts, error) {
@@ -438,7 +443,7 @@ func (w *walker) openDir(parent *os.Root, name, rel string) (*os.Root, error) {
 // MaxEntries. The listing is closed before the walk goes deeper.
 func (w *walker) readDir(dir *os.Root, rel string) ([]fs.DirEntry, error) {
 	dirPath := w.at(rel)
-	list, err := openRead(dir, ".")
+	list, err := rootfs.OpenRead(dir, ".")
 	if err != nil {
 		return nil, w.failure(err, dirPath)
 	}
@@ -518,7 +523,7 @@ func (w *walker) file(dir *os.Root, name, rel string, noLink bool) (string, erro
 	if w.beforeOpen != nil {
 		w.beforeOpen(filepath.FromSlash(rootPath))
 	}
-	f, err := openRead(dir, name)
+	f, err := rootfs.OpenRead(dir, name)
 	if err != nil {
 		err = w.failure(err, rootPath)
 		if noLink {
@@ -566,6 +571,7 @@ func (w *walker) file(dir *os.Root, name, rel string, noLink bool) (string, erro
 			sum.Write(chunk[:m])
 			scan.Write(chunk[:m])
 			n += int64(m)
+			w.read += int64(m)
 		}
 		if err == io.EOF {
 			break
@@ -617,21 +623,12 @@ func (w *walker) failure(err error, name string) *Error {
 }
 
 // escapes reports whether err is the error os.Root gives for a path or a
-// symbolic link that leaves the root. The standard library does not export
-// that error, so it is obtained from the root itself: ".." always escapes.
-// The answer is the same for every failure of a run, so the root is asked
-// once.
+// symbolic link that leaves the root. Every handle of a walk gives the same
+// error, so the root of the run is asked, once.
 func (w *walker) escapes(err error) bool {
 	if !w.escapeProbed {
 		w.escapeProbed = true
-		_, probe := w.root.Lstat("..")
-		var pathErr *fs.PathError
-		// If a platform reported the probe as a plain system error,
-		// comparing with it would match unrelated failures.
-		var errno syscall.Errno
-		if errors.As(probe, &pathErr) && !errors.As(pathErr.Err, &errno) {
-			w.escapeErr = pathErr.Err
-		}
+		w.escapeErr = rootfs.EscapeError(w.root)
 	}
 	return w.escapeErr != nil && errors.Is(err, w.escapeErr)
 }

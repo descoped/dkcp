@@ -39,6 +39,10 @@ type Result struct {
 	Hints []string
 	// Err is the *Error when Status is StatusError, and nil otherwise.
 	Err error
+	// Bytes is the number of bytes read from files during the run, whether
+	// it ended in a digest or in an error. A caller that bounds the work of
+	// many runs adds it up.
+	Bytes int64
 }
 
 // Verified reports whether the content has the declared digest.
@@ -63,14 +67,20 @@ func (h Hasher) Verify(ctx context.Context, root *os.Root, unitPath string, decl
 	if err != nil {
 		return failed(Digest{}, err)
 	}
-	observed, seen, err := h.hash(ctx, root, unitPath, declared.Algorithm, wantEither)
+	w, err := h.newWalker(ctx, root, unitPath, declared.Algorithm)
 	if err != nil {
 		return failed(declared, err)
 	}
-	if observed == declared {
-		return Result{Status: StatusVerified, Declared: declared, Observed: observed}
+	observed, seen, err := w.run(unitPath, wantEither)
+	if err != nil {
+		r := failed(declared, err)
+		r.Bytes = w.read
+		return r
 	}
-	r := Result{Status: StatusMismatch, Code: CodeMismatch, Declared: declared, Observed: observed}
+	if observed == declared {
+		return Result{Status: StatusVerified, Declared: declared, Observed: observed, Bytes: w.read}
+	}
+	r := Result{Status: StatusMismatch, Code: CodeMismatch, Declared: declared, Observed: observed, Bytes: w.read}
 	if seen.crlf {
 		r.Hints = append(r.Hints, HintCRLFSuspected)
 	}
