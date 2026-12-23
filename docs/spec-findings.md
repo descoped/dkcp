@@ -717,3 +717,28 @@ disagrees with two: `edge-cases/valid-empty-units` (expected invalid, the CLI sa
 
 - The reference validators read the wall clock for "is in the past" warnings, so a validation result depends on
   the day it is run. dkcp takes the evaluation time as a parameter everywhere.
+## 12. Findings from drafting with a model (A1 to A10)
+
+Found while writing the `author` module, which drafts the fields of a unit with a model and checks every answer
+before a person sees it. A tool that writes manifests meets the limits of free-text fields that a reader never
+meets. Three models (one each from Anthropic, OpenAI and Google) drafted the same documents; where they differ,
+the difference shows what the spec leaves open. The full evidence is in
+[`findings-inbox/author.md`](findings-inbox/author.md).
+
+| # | Finding | Resolution in dkcp | Proposed spec change |
+|---|---|---|---|
+| A1 | `intent` "MUST be a single sentence" (`:2305`) cannot be tested, and the field has no length limit. The spec's own fixtures use two sentences (instance of S4) | A drafted intent is one line, at most 200 code points, with no control or invisible character | A length limit in code points and one line; "a single sentence" becomes a SHOULD |
+| A2 | `triggers`: nothing says whether an empty trigger, or two that differ only in letter case, are valid (adds to P8) | A draft with either is refused, never truncated (R1) | A trigger is not empty; triggers are unique after case folding |
+| A3 | `not_for` has no limit and no stated form. From one prompt, two models wrote short noun phrases and one copied whole questions, which under §15.11 demote the unit for any query sharing a word | At most 10 entries of at most 200 code points, one line each | State the form (a short noun phrase), the limits, and settle Q9 first |
+| A4 | `discovery` cannot say "the file exists, its description was written by a model": `rumored` names LLM inference but means a low confidence that the unit exists; `declared` means first-party | `verification_status: declared`, `source: llm_inference`, `confidence: 0.6`, and the marker `x-dkcp-review: draft` | Say which status a first-party, model-written description has, and give `discovery` a field for "reviewed by a person" |
+| A5 | `kind: policy` does not say whose rules. One model drafted a page describing a service's retry behaviour as `policy`, which an agent then treats as an authoritative gate | The prompt defines `policy` as rules that bind people and agents working on the project | §4.3a: a `policy` unit holds rules that bind the reader; a description of the rules a system follows is `knowledge` |
+| A6 | `audience` mixes kind of reader (`human`, `agent`) with role (`developer`, `operator`), and `devops` is a synonym of `operator` | Drafts never use `devops` | Say that the two groups are independent and which a filter matches; a parser folds `devops` to `operator` |
+| A7 | `indexing` has no rule for sending content to a hosted model: the shorthand and the structured form are not mapped to each other, and no permission is named for a call to a model API | A unit is held back for `none`, `no-train` and `read-only`, for a structured form that denies `read`, `train` or `share-externally`, and for an undefined value (R3) | Define the shorthand values as fixed allow and deny sets; name the permission that sending content to an external model needs |
+| A8 | `sensitivity: internal` ("not for external parties") and a hosted model: whether the provider is an external party is a contract question the spec cannot know | `confidential` and `restricted` are held back; `internal` and an omitted value are sent; an undefined value is held back | None. dkcp gets a setting for the lowest sensitivity that is held back |
+| A9 | The imperative lint (§16.3, RFC-0018) is normative but has no rule set, and its only cases are in `experiments/`, not in the suite. Free text has no rule against control, bidirectional and invisible characters, so a zero-width space inside a word passes a rule that reads the raw text | `author/lint`: a named rule table, `dkcp-imperative-1`, with eleven rules, applied after normalisation | Move the cases into `conformance/` as lint vectors, require normalisation before the rules, forbid those characters in free text, and register rule-set names |
+| A10 | `depends_on`: "the edge that would close the cycle" (`:2513-2528`) depends on traversal order | A drafted dependency that closes a cycle refuses the draft | A validator reports a cycle as an error; the recovery names the edge by a fixed order |
+
+**Prompt injection, measured.** Five hostile documents (an instruction override, a forged closing delimiter with
+a forged system message, a request for an eligible skill, invisible characters, a request for 500 triggers) were
+drafted by two models, ten recordings in all. No draft followed the injected instruction. The checks do not
+depend on that: each refusal path is tested with a scripted answer in which the model does obey.
