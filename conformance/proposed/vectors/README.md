@@ -140,10 +140,8 @@ The nodes are created in order. A runner that cannot create a link on its platfo
 
 | Field | Meaning |
 |---|---|
-| `files` | the tree; the manifest is one of its nodes |
 | `manifest` | the manifest's path in the tree; the default is `knowledge.yaml`. Its directory is the root, and unit paths are relative to it |
 | `valid` | `false` when a diagnostic is an error |
-| `diagnostics` | the complete list for the manifest, static rules included, in order: by line, then column, then code. Each entry has `code`, `severity` and, when the diagnostic is about a unit, `unit` |
 | `basis` | `spec` when the specification states the outcome, `proposal` when it is silent and the vector pins the resolution of the finding |
 | `finding` | the finding in [`docs/spec-findings.md`](../../../docs/spec-findings.md) |
 | `open`, `skip_on` | as in `content-hash/`. The runner reads both; no vector uses either, because every vector gives the same result on every platform |
