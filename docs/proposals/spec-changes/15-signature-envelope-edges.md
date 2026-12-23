@@ -344,11 +344,3 @@ public key that is a small-order point, in its canonical or a non-canonical enco
    libraries probed decode them. Does the specification require the check?
 3. D: is 32 the number?
 4. G: should a verifier refuse (RFC-0033 open question 4)?
-
-## Corrections to the register
-
-- **The "reused component key" point cites "§16.2a and §16.2b (`SPEC.md:4622-4672`)".** §16.2a is
-  `SPEC.md:4569-4662` and §16.2b starts at `SPEC.md:4663`. The claim itself holds: neither section has the rule.
-- **The "only what verified" point says neither the text nor a fixture states the case.** The text does imply it:
-  `SPEC.md:4634` gives allowlist standing to a "verified candidate" only, and `SPEC.md:4639-4640` chooses among
-  "verified" candidates. Change F makes explicit what is implied; it does not fill a hole in the rule.

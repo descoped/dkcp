@@ -34,9 +34,9 @@ Units without `hints.token_estimate` are treated as having an estimate of 0 — 
 included, since their cost is unknown and presumed small.
 ```
 
-**A unit of unknown size passes every budget.** The cost is "presumed small", which is a guess. `hints.size_bytes` exists for the
-case where no token count is known (`SPEC.md:2581`: "Model-agnostic; useful for non-text assets (PDFs, images,
-audio)") and §15.5 does not use it. The caller cannot see that a returned unit had no estimate.
+**A unit of unknown size passes every budget.** The cost is "presumed small", which is a guess. `hints.size_bytes`
+exists for the case where no token count is known (`SPEC.md:2581`: "Model-agnostic; useful for non-text assets
+(PDFs, images, audio)") and §15.5 does not use it. The caller cannot see that a returned unit had no estimate.
 
 **Step 3 and the last paragraph disagree.** Step 3 stops the walk "when the budget is exhausted". The last
 paragraph says a unit without an estimate is "always included". A unit of cost 0 that comes after the budget is

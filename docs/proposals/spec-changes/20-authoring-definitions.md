@@ -5,7 +5,7 @@
 | Register ids | A4, A5, A6, A10, and the parts of A7 that proposal 06 does not cover |
 | Priority | The A ids have no priority in the register |
 | Sections of SPEC.md | §4.18; §4.3a (`kind` table); §4.6; §4.7; §4.6c |
-| Breaks a valid manifest | No. Change D adds a warning; Change E makes two shorthand values stricter for two permissions |
+| Breaks a valid manifest | No. Change D reports a cycle as an info; Change E makes two shorthand values stricter for two permissions |
 | Breaks an implementation | Small; see section 5 |
 | Adoption | Changes B and C: patch release (clarification). A, D, E: minor version |
 
@@ -89,7 +89,8 @@ without cycle detection. No error or warning is required.
 
 "The edge that would close the cycle" depends on where the traversal starts. For `a -> b -> a`, a parser that
 starts at `a` ignores `b -> a`; one that starts at `b` ignores `a -> b`. Two consumers then load the two units in
-opposite orders. "No error or warning is required" also means an author is never told.
+opposite orders. "No error or warning is required" also means an author is never told. The upstream fixture
+`level2/invalid-circular-dependency` pins that sentence: it expects `valid: true` with `warnings: []`.
 
 **E. `indexing`.**
 
@@ -188,9 +189,16 @@ without cycle detection. No error or warning is required.
 edge of each cycle, chosen by this fixed order: visit the units in manifest order; from each
 unit not yet visited, follow its `depends_on` entries depth-first in list order; an edge to a
 unit that is on the current path closes a cycle and is ignored. A unit that names itself is a
-cycle of one edge. A graph with cycles does not make a manifest invalid. A validator SHOULD
-warn about each ignored edge and name the cycle.
+cycle of one edge. A graph with cycles does not make a manifest invalid. A validator MUST
+report each ignored edge, with the cycle it closes, as an info (§7). It is not a warning.
 ```
+
+"Info" is the third severity that proposal 05 (Change F) adds to §7; this is the register's P2. Without that
+change the last two sentences are left out, the fixed order stays, and the author is still not told.
+
+The alternative is a warning: "A validator SHOULD warn about each ignored edge and name the cycle." It tells the
+author more loudly and it costs one upstream fixture: `level2/invalid-circular-dependency` expects no warnings
+and would have to list one. See section 6.
 
 ### Change E. `indexing`
 
@@ -231,13 +239,16 @@ Sending a unit's content to a model or service operated by another party require
 - **Upstream fixtures that already agree.** A: the discovery pairs in `conformance/upstream/fixtures/level3/`
   (for example `valid-discovery-declared`) test the confidence rules and keep their verdict. B: none. C: none uses
   `devops`. E: none evaluates a permission.
-- **Upstream fixture that would change.** D: `conformance/upstream/fixtures/level2/invalid-circular-dependency`
-  expects `valid: true` with no warning. Under Change D it stays valid and gains one warning.
+- **Upstream fixtures that change.** None. D: `conformance/upstream/fixtures/level2/invalid-circular-dependency`
+  expects `valid: true` with no warning, and an info is not a warning. Under the alternative (a warning) that
+  fixture would have to list one.
 - **Proposed fixtures.**
   - D: `conformance/proposed/fixtures/depends-on/cycle-of-two` and
-    `conformance/proposed/fixtures/depends-on/self-dependency`. Both are marked open and expect `valid: false`
-    (the stricter rule of `docs/findings-inbox/author.md`, A10). Under Change D they expect `valid: true` with a
-    warning. Their notes already state the fixed order and the ignored edge.
+    `conformance/proposed/fixtures/depends-on/self-dependency`. Under Change D each expects a valid manifest with
+    no warning, and its note names the ignored edge by the fixed order (`bravo -> alpha`, and `alpha -> alpha`).
+    The pairs were written to expect an error and are being corrected. The fixture format has no key for an
+    info, so a pair cannot require the report itself; this implementation pins its code (`depends_on_cycle`,
+    info) in `conformance/testdata/fixture-verdicts.golden`.
   - C: `conformance/proposed/query/filter-audience-devops-operator` is marked open and expects the literal
     comparison (a filter on `operator` does not return a unit with `devops`). Under Change C the unit is returned.
     `conformance/proposed/query/filter-audience` agrees as it is.
@@ -256,14 +267,14 @@ Sending a unit's content to a model or service operated by another party require
     better marked `knowledge`.
   - C: a unit with `devops` is found by a filter on `operator`. Seven of the 26 upstream example manifests use an
     audience value outside the vocabulary (`docs/findings-inbox/interop.md`, N10); they are not affected.
-  - D: a manifest with a cycle gets a warning.
+  - D: none changes validity or gains a warning.
   - E: `read-only` and `no-train` are unchanged for the four operations the text names. `read-only` now also
     denies `cache-permanently`, `share-externally` and `summarise`. A structured form denies what it does not
     list.
 - **Parser.** C: folds `devops`. D: uses the fixed order.
-- **Validator.** A and D: one new warning each.
+- **Validator.** A: one new warning. D: one info per ignored edge.
 - **Bridge and agents.** E: a tool that sends content to a hosted model checks `share-externally`.
-- **Migration.** D: an author removes one edge of the cycle or accepts the warning.
+- **Migration.** D: none. An author who sees the info may remove one edge of the cycle.
 
 ## 6. Alternatives considered
 
@@ -275,11 +286,14 @@ Sending a unit's content to a model or service operated by another party require
 - **C: remove `devops`.** Not chosen: it is in manifests today. An alias that a parser folds costs nothing.
 - **C: a filter on a role also matches `human`** (my analysis). Not chosen: the text gives no rule for it, and
   `SPEC.md:4075` defines the filter on the listed values.
-- **D: a cycle is a validation error.** This is the wording of `docs/findings-inbox/author.md` (A10) and what the
-  open proposed pairs expect. Not chosen here: `SPEC.md:2526-2527` says a cycle "does not indicate invalid
-  knowledge", and the upstream fixture requires such a manifest to be valid. The register's table asks only that
-  "A validator reports a cycle". A warning does that and keeps every manifest valid. The choice between warning
-  and error is mine.
+- **D: a cycle is a validation error.** Not chosen: `SPEC.md:2526-2527` says a cycle "does not indicate invalid
+  knowledge", and the upstream fixture requires such a manifest to be valid.
+- **D: a warning.** Not chosen as the primary change, for its cost: the upstream fixture
+  `level2/invalid-circular-dependency` expects `warnings: []`, so every implementation that passes the suite
+  today would fail it until the fixture lists the warning. If the maintainer wants authors told more loudly, the
+  change is the sentence given under Change D plus that fixture.
+- **D: say nothing, as today** ("No error or warning is required"). Not chosen: with a fixed order the ignored
+  edge is a fact about the manifest, and an author who is never told cannot remove it.
 - **E: a permission in neither list is allowed.** Not chosen (rule R3): the field limits, and an author who lists
   `allow: [read]` does not expect training to be permitted.
 - **E: sending to a hosted model also requires `train`**, because the sender cannot prove what the receiver does
@@ -296,11 +310,4 @@ Sending a unit's content to a model or service operated by another party require
    hosted model? The register (A8) concludes the specification cannot know whether a provider is an external
    party and proposes no change.
 4. C: should `devops` produce a deprecation warning?
-
-## Corrections to the register
-
-- **A10 is stated in two strengths.** The register's table says "A validator reports a cycle";
-  `docs/findings-inbox/author.md` (A10) says "reports a cycle as an error", and the proposed pairs expect
-  `valid: false`. The register also records that this implementation reports a cycle "as information" by default,
-  because of the upstream fixture. Change D takes the middle: a warning.
-- **A10 cites `:2513-2528`.** The cycle rule itself is `SPEC.md:2525-2528`.
+5. D: info or warning for a cycle? Change D proposes info, because of the upstream fixture.

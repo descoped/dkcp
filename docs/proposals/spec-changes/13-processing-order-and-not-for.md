@@ -81,11 +81,11 @@ against the query `terms` (case-insensitive substring, the same matching basis a
   is **excluded** from results entirely, exactly as if it had not matched the query.
 ```
 
-- **Direction.** The processor "compares each `not_for` entry against the query `terms`"; that does not say whether the entry must
-  contain the term or the term the entry. The example (`SPEC.md:4386`, `SPEC.md:4394`) has an entry that contains
-  the term.
-- **Weight.** It is "implementation-defined", here and in §4.20 (`SPEC.md:3461-3462`), and "a stronger `not_for` match" is
-  not defined.
+- **Direction.** The processor "compares each `not_for` entry against the query `terms`"; that does not say
+  whether the entry must contain the term or the term the entry. The example (`SPEC.md:4386`, `SPEC.md:4394`) has
+  an entry that contains the term.
+- **Weight.** It is "implementation-defined", here and in §4.20 (`SPEC.md:3461-3462`), and "a stronger `not_for`
+  match" is not defined.
 - **Several entries.** Not stated: which entry the `caution` names, and whether the demotion is applied once.
 - **The `caution` text.** The response table shows the term (`SPEC.md:4119`: `"not_for match: 'end-user login'"`);
   the example shows the entry (`SPEC.md:4394`: `"not_for match: 'End-user login and session management'"`).
@@ -285,12 +285,12 @@ first matching `not_for` entry as written".
   | `include_all_temporal` | `temporal-include-all`, `temporal-include-all-superseded`, `temporal-query-conflict` |
   | A unit is removed by the first step that removes it | `pipeline-exclusion-code-first-step` |
 
-- **Proposed fixtures that this proposal would change.**
-  - `conformance/proposed/query/temporal-superseded-successor-no-match` (marked open). It expects the old unit to
-    be returned when the query matches the old unit and not its successor. Under Change B the old unit is
-    superseded and nothing is returned. See "Corrections to the register".
-  - `conformance/proposed/query/spec-15-11-not-for-example` reconstructs the example as printed (no result).
-    After Change E it needs the second term.
+- **The case of a successor that does not match the query.** dkcp follows the text: a unit is superseded when
+  its successor is selectable, whether or not the successor matches the terms. The open case
+  `conformance/proposed/query/temporal-superseded-successor-no-match` gets that answer (nothing is returned),
+  and the query engine is being changed to give it.
+- **A proposed fixture that Change E changes.** `conformance/proposed/query/spec-15-11-not-for-example`
+  reconstructs the example as printed (no result). After Change E it needs the second term.
 
 ## 5. Compatibility
 
@@ -308,11 +308,11 @@ first matching `not_for` entry as written".
 - **Keep the printed order and add the missing steps to it.** Not chosen. The register's rule R5: order only what
   does not commute. A fixed order for independent filters makes two correct implementations look different.
 - **A successor counts only if it is still a candidate** (matched the terms, not removed by `not_for`). This is
-  the register's reading (Q6) and what the open proposed fixture pins. Not chosen: `SPEC.md:3563-3566` defines a
-  selectable successor by time, audience and access, not by the query, and §3.6 does the same for sub-manifests
-  (`SPEC.md:814-818`: "Once a successor is live, the superseded source is dropped rather than co-served"). Under
-  the register's reading a query that matches only the old unit returns content that its publisher has replaced.
-  The choice is mine; see open question 1.
+  the reading of the register's Q6 as it stands. Not chosen: `SPEC.md:3563-3566` defines a selectable successor
+  by time, audience and access, not by the query, and §3.6 does the same for sub-manifests (`SPEC.md:814-818`:
+  "Once a successor is live, the superseded source is dropped rather than co-served"). Under the other reading a
+  query that matches only the old unit returns content that its publisher has replaced. Open question 1 states
+  what the chosen rule costs.
 - **Leave the demotion implementation-defined.** Not chosen: a normative baseline cannot have an undefined step
   (register Q9), and both reference tools already agree on the value.
 - **Demote more for "a stronger match".** Dropped from the text: strength is not defined, and one demotion with
@@ -322,8 +322,11 @@ first matching `not_for` entry as written".
 
 ## 7. Open questions
 
-1. Supersession when the successor does not match the query: return nothing (Change B, the specification's
-   definition) or return the old unit (the register's reading)?
+1. Under Change B a query can return nothing although a unit matches it: the only match is superseded, and
+   its successor is selectable and does not match the terms. The caller asked a question the old unit answers
+   and gets no result and no pointer. Should the text let, or require, a bridge to return the successor in the
+   place of the superseded unit, marked as a substitution (as `summary_unit` is substituted under a budget,
+   §15.5)? Change B does not do this; it only removes the superseded unit.
 2. Short terms. With one-word terms a single shared word fires `not_for`, and under `not_for_strict` the unit is
    removed for a question it should answer (`testdata/interop/queries/probe-not-for-strict`). The guard is to be
    measured (register Q9, Q12): a minimum term length for this step, or whole-word matching.

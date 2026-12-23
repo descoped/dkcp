@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Register ids | T6, T7 (with the fetch points of P7) |
+| Register ids | T6, T7 (with the fetch points of P7); the federation points of V6 and V10 |
 | Priority | 1 |
 | Sections of SPEC.md | §3.6 (transitive resolution, fetch limits); §14.3; §15.8; §16.4 |
 | Breaks a valid manifest | No |
@@ -96,7 +96,7 @@ RECOMMENDED default: 10 seconds. A timed-out fetch is treated as a network error
 
 The limit of 50 manifests is a MUST, a "RECOMMENDED default" and, when exceeded, a SHOULD warn, in one sentence.
 The timeout is a MUST in §3.6 and a recommendation in §14.3. The depth limit is a SHOULD. "1 MB" has no defined
-size and no rule for a compressed body. Composition (§3.12) has no depth limit.
+size and no rule for a compressed body. Composition (§3.11) has no depth limit.
 
 ### 2.3 The address rule (T7)
 
@@ -171,7 +171,7 @@ manifest stays usable.
 |-------|-------|
 | Unique manifests per resolution session | 50 |
 | Depth of the chain of manifest references | 5 |
-| Depth of `composition.includes` (§3.12) | 5 |
+| Depth of `composition.includes` (§3.11) | 5 |
 | Size of one remote manifest | 1 048 576 bytes, counted on the bytes as served. A fetcher MUST NOT request a compressed transfer and MUST NOT hand over a truncated body. |
 | Units in one remote manifest | 10 000 |
 | Time for one fetch, redirects and body included | 10 seconds |
@@ -236,6 +236,10 @@ default.
   check. A fetcher MUST NOT follow more redirects than §3.6 allows.
 - A fetcher that reaches its target through a proxy cannot make this check. It MUST NOT
   fetch remote manifests through a proxy unless the proxy applies the same rule.
+- A validator SHOULD warn when the host of a `manifests[].url` is `localhost`, or an address
+  literal that this rule refuses, or an IPv4 address in any spelling other than four decimal
+  numbers (`127.1`, `2130706433`, `0x7f.0.0.1`). This warning tells the author; it is not the
+  control. The control is the check at connect time.
 ```
 
 ## 4. Conformance
@@ -246,6 +250,11 @@ default.
   addresses, each with `allowed`, a reason code and the range that decides it. It has at least one address on
   each side of every boundary (for example `100.63.255.255` and `100.64.0.0`), the embedded forms
   (`::ffff:10.0.0.1`, `64:ff9b::a00:1`), an address with a zone, and allowed addresses in `2000::/3`.
+- **An upstream fixture with no expected file.** `level3/valid-with-freshness-and-capabilities` has
+  `manifests[].url: /security/knowledge.yaml`, which is not an HTTPS URL. By the rule that
+  `edge-cases/invalid-federation-http-url` tests (`SPEC.md:4010`) it is invalid, against its name; no runner
+  sees this because the pair has no `.expected.json` (register V6). The fixture needs an HTTPS URL or an
+  expected file that says invalid.
 - **Needed.**
   - Traversal: a hub whose sub-manifest declares a further manifest; expected: the request fetches one hop.
   - A hub below `trusted` with `federation_scope: declared`; expected: no fetch, and the response says so.
@@ -294,6 +303,13 @@ default.
    bridge returns from an `unsigned` sub-manifest.
 4. `local_mirror`: is a mirror file tiered by its own signature, as a fetched manifest is? The register
    recommends it (T6).
+5. What does a bridge serve when a sub-manifest's tier is `failed` and the declaring manifest is good? §16.2
+   gives the tiers and not this case. This implementation serves the declaring manifest, serves no unit of the
+   failed sub-manifest, and names it only by its id in the `manifests` block, with its tier
+   (`docs/findings-inbox/mcp.md`, open point 5).
+6. May a sub-manifest define a unit id that the declaring manifest also defines? The text does not forbid it,
+   and it does not say which unit an id then names. `source_manifest` (§15.3) tells the two apart in a result
+   and not in a lookup by id.
 
 ## Corrections to the register
 

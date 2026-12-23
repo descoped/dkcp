@@ -14,7 +14,7 @@
 §8 defines three levels by the fields a manifest contains, and the conformance suite lets an implementation
 claim the same levels. This proposal keeps the levels for manifests, as adoption levels, and adds conformance
 classes for implementations, one per role the text already names: parser, validator, query processor, verifier,
-renderer, bridge, runtime. Every MUST then names the class it binds.
+renderer, bridge, checker, runtime. Every MUST then names the class it binds.
 
 ## 2. Problem
 
@@ -111,7 +111,7 @@ The key words "MUST", "MUST NOT", "REQUIRED", "SHALL", "SHALL NOT", "SHOULD", "S
 [RFC 8174](https://www.rfc-editor.org/rfc/rfc8174): only when they appear in capitals.
 
 Every requirement in capitals binds one conformance class of §8.2 and names it (a parser, a
-validator, a query processor, a verifier, a renderer, a bridge, a runtime). A statement about
+validator, a query processor, a verifier, a renderer, a bridge, a checker, a runtime). A statement about
 what an author or an agent ought to do is guidance and is written in lower case.
 ```
 
@@ -166,7 +166,8 @@ the fixtures of the class.
 | Verifier | Manifest bytes, a signature envelope, unit content and an allowlist in; a trust tier and a result per unit out. | §3.2, §3.12, §4.21, §16.2, §16.2a, §16.2b; C11, C13, C22 to C28 | `conformance/vectors/`, `conformance/fixtures/serving/` |
 | Renderer | A manifest and a verifier's result in; a rendered artifact out. | §16.1, §16.3, §16.4; C1 to C10, C14, C15, C17, C19 | The render corpus |
 | Bridge | Serves units and query responses to an agent. A bridge includes a parser and a query processor. | C16, C18, C20; the "bridge" requirements of §3.6, §4.20, §4.22 and §15 | Query fixtures, `conformance/fixtures/serving/` |
-| Runtime | Loads unit content into an agent and enacts governed procedures. | C12, C21; the enforcement requirements of §3.13, §3.14, §4.3a to §4.3c and §4.17 (§14.1) | Decision vectors |
+| Checker | A manifest and a request in; a decision out (§14.1). It enacts nothing. | The decisions of §3.13, §3.14, §4.3a to §4.3c and §4.17 | Decision vectors |
+| Runtime | Loads unit content into an agent and enacts governed procedures. A runtime includes a checker. | C12, C21; the enforcement requirements of §3.13, §3.14, §4.3a to §4.3c and §4.17 (§14.1) | A runtime harness |
 
 An implementation MUST NOT claim a class it implements in part. It MAY state which
 Provisional sections of a class it implements (see Status of This Document).
@@ -229,8 +230,8 @@ contain; passing them is part of the Parser and Validator classes.
 - Fixtures by class today: Parser and Validator have the 67 validation pairs of `conformance/upstream/fixtures/`.
   Verifier has `conformance/upstream/vectors/envelope/strict-parsing.json`, the files in
   `conformance/upstream/vectors/signature/` and the `serving/` fixtures. Query processor has none upstream
-  (register C1); `conformance/proposed/query/` has 112 cases in a proposed format. Runtime has none; proposal 03
-  lists the vectors needed.
+  (register C1); `conformance/proposed/query/` has 112 cases in a proposed format. Checker has none upstream;
+  `conformance/proposed/vectors/governance/` has 282 cases (proposal 03). Runtime has none.
 
 ## 5. Compatibility
 

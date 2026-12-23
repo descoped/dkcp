@@ -214,9 +214,3 @@ subsection conforms; it ignores `charter` as an unknown field (§2).
    intended reading?
 3. May a Stable section change before version 1.0, or does "a new major version" include the step from 0.x to 1.0
    only?
-
-## Corrections to the register
-
-- **S1, the interim core.** The register treats "§15.1 to §15.7" as part of the core. Under the register's own
-  rule (Stable when two independent implementations pass shared fixtures) the query sections cannot be Stable:
-  the upstream suite has no query fixture (register C1). Change B lists them as Provisional.

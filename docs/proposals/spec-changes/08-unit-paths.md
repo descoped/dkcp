@@ -5,7 +5,7 @@
 | Register ids | P6 (with the `local_mirror` point of T6) |
 | Priority | 1 |
 | Sections of SPEC.md | §4.3; §7; §14 (path traversal); §3.6 (`local_mirror`) |
-| Breaks a valid manifest | Yes: a `path` that is a URL, has a drive letter, a backslash, or a percent-encoded dot segment |
+| Breaks a valid manifest | Yes: a `path` that is a URL, has a drive letter, a backslash, a control character, or percent-encoded structure (a separator or a dot segment) |
 | Breaks an implementation | Yes: each reference parser accepts some of these today |
 | Adoption | Minor version. The part the fixtures already expect (traversal and absolute paths reject) can go into a patch release |
 
@@ -98,9 +98,16 @@ A parser MUST reject a manifest (§7) in which a unit `path`:
 - starts with `/`;
 - has a `:` in its first segment (a scheme such as `https:` or `file:`, or a drive letter);
 - contains a backslash;
-- has a segment that is `.` or `..` only after percent-decoding (for example `%2e%2e`);
+- contains a control character (U+0000 to U+001F, or U+007F);
+- contains a percent-encoded `/` or `\` (`%2F`, `%5C`), or has a segment that is `.` or
+  `..` once its percent-encoded dots (`%2E`) are decoded, in either letter case;
 - resolves, after dot segments are removed (RFC 3986 §5.2.4), outside the manifest's
   directory.
+
+A parser MUST NOT decode a path in order to judge it. A path with percent-encoded structure
+is rejected as written, also when the decoded path would stay inside the directory
+(`a/%2e%2e/b.md`): a path that a reader must decode to judge has two readings. Any other
+percent-encoded octet is part of the name.
 
 A `..` segment that stays inside the manifest's directory is allowed: `docs/../guide.md`
 names `guide.md`.
@@ -165,20 +172,24 @@ symbolic link out of that directory.
   | `rejected-backslash` | has a backslash | parse error |
   | `rejected-url` | a URL | parse error |
   | `rejected-windows-drive` | a drive letter | parse error |
-  | `rejected-percent-encoded-dot-segment` | `%2e%2e` as a segment | parse error (marked open in the fixture) |
+  | `rejected-percent-encoded-dot-segment` | `a/%2e%2e/b.md`, which would stay inside if decoded | parse error (still marked open in the fixture; this implementation now refuses it with `path_percent_encoded`) |
 
   The symbolic link rule is pinned by vectors in `conformance/proposed/vectors/content-hash/content-hash.json`:
   `unit-path-is-symlink-to-file`, `unit-path-is-symlink-to-directory`, `unit-path-symlink-leaves-root`,
   `unit-path-symlink-absolute`.
 - **Cases needed.** An empty `path`; a first segment with a colon that is not a scheme in use
-  (`notes:2026/x.md`: rejected; `./notes:2026/x.md`: valid); a `local_mirror` that leaves the directory.
+  (`notes:2026/x.md`: rejected; `./notes:2026/x.md`: valid); a `local_mirror` that leaves the directory; a
+  percent-encoded separator (`a%2f..%2f..%2fb`, `a%5Cb`); an encoded dot segment in upper case (`%2E%2E`) and
+  mixed with a written dot (`.%2e`); a control character; a percent-encoded octet that is not structure
+  (`report%20final.md`: valid).
 
 ## 5. Compatibility
 
 - **Manifests that become invalid.** A manifest whose unit `path` is a URL, starts with a drive letter, contains a
-  backslash, or has a percent-encoded dot segment. All three reference validators accept the URL, drive letter and
-  percent-encoded forms today; the Python and Java parsers also accept the backslash form. A search of the
-  upstream manifest and its example manifests in `testdata/corpus/upstream/` for these forms found none.
+  backslash or a control character, or has a percent-encoded separator or dot segment. All three reference
+  validators accept the URL, drive letter and percent-encoded forms today; the Python and Java parsers also accept
+  the backslash form. A search of the upstream manifest and its example manifests in `testdata/corpus/upstream/`
+  for these forms found none.
 - **Parser.** Each reference parser adds the checks of Change A. The CLI already refuses the backslash form.
 - **Validator.** No change beyond the parser.
 - **Bridge.** Reads content only inside the manifest's directory, after symbolic links are resolved.
@@ -196,10 +207,14 @@ symbolic link out of that directory.
 - **Treat a percent-encoded dot segment as RFC 3986 §6.2.2 does, as equivalent to the dot segment.** Not chosen.
   As a file path the segment `%2e%2e` is a directory with that literal name; as a URL reference a server may
   decode it to `..`. One string must not name two targets (`docs/findings-inbox/fixtures.md`, P6).
-- **Reject the manifest when a unit path is a symbolic link that leaves the directory** (the register's wording:
-  "a violation rejects the manifest"). Not chosen for links, by my analysis: a parser that validates a manifest
-  without a file system cannot see a link, so the result would depend on where the manifest is parsed. The unit
-  fails when its content is opened.
+- **Decode percent-encoding first, then apply the other rules.** Not chosen. This implementation did so at
+  first and found the fault (`docs/findings-inbox/core-read.md`, P6): in `a%2f..%2f..%2fb` the encoded separators
+  hide directory levels from the depth count, so whether the path leaves the directory depends on whether the
+  consumer decodes.
+- **Reject the manifest when a unit path is a symbolic link that leaves the directory.** Not chosen: a parser
+  that validates a manifest without a file system cannot see a link, so the result would depend on where the
+  manifest is parsed. The unit fails when its content is read (`content_escapes_root`); the register (P6) says
+  the same.
 
 ## 7. Open questions
 
@@ -207,11 +222,10 @@ symbolic link out of that directory.
    a relative path? A shared base manifest in a sibling directory (`../base/knowledge.yaml`) would be rejected.
 2. Is a trailing slash significant (`docs/` against `docs`)? Proposal 16 proposes that the type of the file
    system entry decides, for content hashes.
-
-## Corrections to the register
-
-- **P6 makes a statement about how the reference bridge handles symbolic links.** The interop record marks it
-  "not tested" and "Read, not run" (`docs/findings-inbox/interop.md`, P6). This proposal does not use it.
-- **P6 says "A violation rejects the manifest", for the symbolic link case too.** dkcp's own resolution is
-  different: the leaf-package findings give the error `content_escapes_root` for the unit when its content is
-  read (`docs/findings-inbox/leaf-packages.md`, I4). Change A follows that.
+3. Change A says the form has no query and no fragment, and the list of rejected forms has no entry for `?` or
+   `#`. Both are legal in a file name and both end the path of a URL reference. Should a `path` that contains
+   one be rejected? This implementation accepts it today.
+4. The rule refuses a file whose name really contains `%2e%2e` or `%2f`. Is that acceptable? No manifest of the
+   upstream corpus has such a name.
+5. Proposal 26 gives the entries of `action_scope.paths` and `deny.paths` the same form, with every
+   percent-encoded octet refused there. Should the two rules be one?

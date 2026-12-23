@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Register ids | Q7; T9 (the null `valid_from` point) |
+| Register ids | Q7; T9 (the null `valid_from` point); M9, M10; V12 |
 | Priority | 2 |
 | Sections of SPEC.md | §4.1.1; §4.22; §15.2; §15.7; §15.12; §15.13; §3.6; C18 |
 | Breaks a valid manifest | A bound that is not an RFC 3339 date or datetime makes its unit never active |
@@ -91,6 +91,26 @@ not stated.
 unit is excluded on its first day, because the shorter string sorts first
 (`docs/findings-inbox/interop.md`, Q7; `testdata/interop/queries/probe-temporal-date-datetime`). C18 (f) forbids
 exactly this for federation: "rather than comparing it lexically" (`SPEC.md:4780-4781`).
+
+**`as_of` has two types and "today" has no time zone.** The request table types `as_of` as "ISO 8601 date"
+(`SPEC.md:4084`); C18 (f) requires "a valid ISO-8601 date/datetime" (`SPEC.md:4780`). The conflict rule depends
+on the day:
+
+`SPEC.md:4463-4465`
+
+```text
+If both `as_of` (a date other than today) and `include_all_temporal: true` are
+present in the same request, the bridge MUST return an error with code
+`temporal_query_conflict`. It MUST NOT silently ignore either parameter.
+```
+
+"Today" needs a time zone, and only C18 (a) names one, for federation: "today **in UTC**"
+(`SPEC.md:4774-4775`). Two bridges in two time zones answer the same request differently for some hours of each
+day (register M9, M10).
+
+**A root `superseded_by` makes a unit supersede itself.** Root-level `temporal` "provides defaults"
+(`SPEC.md:3567`), field by field. A root `temporal.superseded_by: alpha` is then inherited by every unit that
+declares none, and by `alpha` itself (register V12).
 
 ## 3. Proposed text
 
@@ -210,15 +230,35 @@ When `as_of` is set, it is the evaluation time: a unit is **temporally included*
 if it is active (§4.22) at `as_of`. A date `as_of` is the whole UTC day; a datetime `as_of`
 is one instant.
 
-A bridge MUST reject a request whose `as_of` is not a valid date or datetime (§4.1.1). It
-MUST NOT fall back to today.
+A bridge MUST reject a request whose `as_of` is not a valid date or datetime (§4.1.1), with
+the error code `invalid_as_of`. It MUST NOT fall back to today.
 ```
+
+and in the conflict rule (`SPEC.md:4463`) "a date other than today" becomes "a value other than today's UTC
+date". An `as_of` that is a datetime is always a value other than today's date, also when its instant is today.
 
 In the request table (`SPEC.md:4084`) the type "ISO 8601 date" becomes "date or datetime" and the default becomes
 "today (UTC)". In §3.6 (`SPEC.md:811-813`) the three lines that restate the comparison become "A sub-manifest is
 *temporally included* iff it is active (§4.22) at the effective date."
 
-### Change F. Staleness
+### Change F. Root-level `superseded_by`
+
+**Before** (`SPEC.md:3567`):
+
+```text
+- Root-level `temporal` provides defaults. Unit-level overrides are field-by-field (not block-level).
+```
+
+**After:**
+
+```text
+- Root-level `temporal` provides defaults for `valid_from`, `valid_until` and `recorded_at`.
+  Unit-level overrides are field-by-field (not block-level). `superseded_by` is not
+  inherited: a unit is superseded only by a `superseded_by` of its own. A root-level
+  `temporal.superseded_by` has no effect, and a validator SHOULD warn about it.
+```
+
+### Change G. Staleness
 
 **Before** (`SPEC.md:4181`):
 
@@ -260,6 +300,9 @@ A `validated` value that is present and is not a valid date is an error on the u
     `temporal-valid-from-explicit-null`, `temporal-root-default-field-by-field`, `filter-stale`,
     `filter-stale-no-policy`.
 - **Would change verdict.** None upstream.
+- **Needed.** A request with a datetime `as_of` of today and `include_all_temporal: true` (the conflict); the
+  same with a date `as_of` equal to today's UTC date (no conflict), which needs a harness that sets the clock;
+  a manifest with a root `temporal.superseded_by` (Change F).
 
 ## 5. Compatibility
 
@@ -272,7 +315,10 @@ A `validated` value that is present and is not a valid date is an error on the u
   - Unquoted dates are covered by proposal 05.
 - **Parser.** Exposes the bounds as strings, as now.
 - **Validator.** Checks the grammar. The warning for an empty window (`SPEC.md:3573`) compares times, not strings.
-- **Bridge.** Parses bounds and `as_of`, evaluates in UTC, and returns an error for an invalid `as_of`.
+- **Bridge.** Parses bounds and `as_of`, evaluates in UTC, and returns an error for an invalid `as_of`. This
+  implementation's MCP server does so (register M9, M10). Change F: this implementation inherits the root
+  `superseded_by` today and reports the result as `temporal_superseded_cycle` (register V12); it would stop
+  inheriting it.
 - **Migration.** A datetime without an offset gets `Z` appended if UTC was meant.
 
 ## 6. Alternatives considered
@@ -297,11 +343,12 @@ A `validated` value that is present and is not a valid date is an error on the u
 2. `updated`, `validated` and `recorded_at`: the first two "MUST" be `YYYY-MM-DD` (`SPEC.md:1664-1665`) and
    `recorded_at` is "date or datetime" (`SPEC.md:3546`). Is a datetime in `validated` an error or accepted?
 3. Is a fractional second allowed in a datetime? RFC 3339 allows it; the proposed vectors accept it.
+4. Change F: should a root `temporal.superseded_by` be an error instead of a warning? §4.22 lists the field
+   for a unit and §3.6 for a `manifests[]` entry; the text gives it no meaning at the root.
+5. Is a datetime `as_of` without an offset an error or UTC? Change A makes it an error, as it does for a bound.
 
 ## Corrections to the register
 
 - **Q7 says an invalid `validated` "counts as stale".** That goes against `SPEC.md:1081` only in appearance:
   line 1081 covers an absent `validated`. The proposal keeps both: absent is never stale; present and invalid is
   an error and is excluded under `exclude_stale`.
-- **T9, third point.** The register says the filter at `:3557` omits a null `valid_from`. Correct, and §15.12 has
-  the same omission (`SPEC.md:4422`). §15.13 (`SPEC.md:4445`) and §3.6 (`SPEC.md:812`) handle it.

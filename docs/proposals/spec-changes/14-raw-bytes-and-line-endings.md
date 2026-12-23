@@ -36,7 +36,7 @@ canonicalization step. [...]
 | `manifest_hash.value` | REQUIRED if `manifest_hash` present | string | Hex-encoded hash of the canonical manifest YAML. |
 ```
 
-There is no canonical form of YAML, and §3.12 says the same hash is "computed over the included source's raw file
+There is no canonical form of YAML, and §3.11 says the same hash is "computed over the included source's raw file
 bytes" (`SPEC.md:1266`).
 
 `SPEC.md:3471-3472`
@@ -190,19 +190,9 @@ the likely cause. Neither hint changes the tier.
 
 ## 7. Open questions
 
-1. Is a byte order mark in the manifest an error? §2 says "UTF-8 encoded without a BOM" (`SPEC.md:135`), and the strict
+1. A byte order mark in the manifest. §2 says "UTF-8 encoded without a BOM" (`SPEC.md:135`), and the strict
    rules refuse one in the envelope (`SPEC.md:4600`). A manifest with a BOM and a matching signature is not
-   covered.
+   covered by this proposal; proposal 05 (Change E) makes it a parse error, so its signature is never reached.
 2. Where is "together" for a manifest served over HTTPS? The envelope is fetched from the manifest URL with
    `.sig` appended (`SPEC.md:4579-4580`), in a second request, so a deployment between the two requests gives a
    mismatch. A verifier could retry once; the text does not say.
-
-## Corrections to the register
-
-- **T1 cites "no canonicalization step" as `:4591`.** The sentence starts on `SPEC.md:4591` and ends on
-  `SPEC.md:4592`.
-- **SG1, the commit of the signed manifest.** `docs/findings-inbox/signature.md` says the tag's envelope is the
-  valid signature of the manifest of the parent commit `6d3d5a7`. `docs/findings-inbox/interop.md` (N1) says it
-  verifies the manifest at `89150c9`, "the previous commit that changed it". Both are true: `knowledge.yaml` did
-  not change between `89150c9` and `6d3d5a7`. The register's summary line ("one commit after the manifest") is
-  right for the envelope that matches the tag's manifest (`8cf71c8`).

@@ -149,8 +149,8 @@ and `SPEC.md:4494` "T1–T12" becomes "T1–T15".
 
 ## 6. Alternatives considered
 
-- **Leave it to "consumer-side version/temporal pinning" without defining it.** Not chosen: `SPEC.md:1382` already points at a
-  definition that does not exist.
+- **Leave it to "consumer-side version/temporal pinning" without defining it.** Not chosen: `SPEC.md:1382` already
+  points at a definition that does not exist.
 - **A separate signed timestamp or snapshot file**, as The Update Framework has. Not chosen. The register's
   grounding: TUF's remedies are a version inside the signed metadata that consumers never accept going backwards,
   and an expiry inside the signed metadata. KCP has both fields inside the signed bytes already; a second signed
@@ -172,8 +172,3 @@ and `SPEC.md:4494` "T1–T12" becomes "T1–T15".
    history.
 4. `version` is RECOMMENDED and "Increment when units are added or removed" (`SPEC.md:207`). Does it become
    REQUIRED for a signed manifest, and must it increase on every signed change?
-
-## Corrections to the register
-
-- **T3 says "The threat list T1 to T14".** RFC-0018 §2 has T1 to T14 (`RFC-0018:95-114`); `SPEC.md:4494` refers
-  to "T1–T12". The register is right, and the specification's own reference is out of date.

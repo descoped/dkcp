@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Register ids | P3, Q8, A7 (rule R3) |
+| Register ids | P3, Q8, A7 (rule R3); the correction to P1 in section 13 of the register; GA-2, GA-18, M4 to M6 |
 | Priority | 2 |
 | Sections of SPEC.md | §2 (new §2.2); §3.5; §4.3a; §4.6c; §4.11; §4.12; §7; §15.2 |
 | Breaks a valid manifest | None becomes invalid. Some change meaning, always towards the stricter value |
@@ -15,8 +15,9 @@ The field sections say an unknown value "MUST be silently ignored"; §7 says the
 warnings". What "ignored" does to processing is not stated, and for several fields the literal reading is the
 permissive one: a misspelled `access` becomes `public`. This proposal defines "ignore" once, and states the effect
 of an unknown value by what the field does: in a field that describes, the value is absent; in a field that limits
-or grants, it is the most restrictive value. It applies the same rule to a unit with no sensitivity under a
-`sensitivity_max` ceiling, and removes a contradiction about which sensitivity declaration wins.
+or grants, it is the most restrictive value. A value of the wrong type in such a field is read the same way. The
+proposal applies the same rule to a unit with no sensitivity under a `sensitivity_max` ceiling, and removes a
+contradiction about which sensitivity declaration wins.
 
 ## 2. Problem
 
@@ -66,7 +67,27 @@ The suite is stricter than "ignore" for two limiting values, and not for a third
 while an unknown unit-level `sensitivity` is valid with a warning in all three reference validators (same interop
 record).
 
-### 2.3 Sensitivity: which declaration wins
+### 2.3 A value of the wrong type in a limiting field
+
+§2.1 makes a non-boolean value in a boolean field "undeclared", so that the field takes its default
+(`SPEC.md:150-151`), and proposal 05 extends that rule to every type. For a field that limits, undeclared is the
+permissive reading (`docs/findings-inbox/core-read.md`, P1):
+
+| Written | Read as undeclared | What the author meant |
+|---|---|---|
+| `access: [restricted]` | `public`, the default | restricted |
+| `sensitivity: [restricted]`, with a root `compliance.sensitivity: public` | `public`, the root value | restricted |
+| `indexing: [none]`, with a root `indexing: open` | `open` | no indexing |
+| `authority: denied` (a scalar where a mapping belongs), with a root `execute: initiative` | the root's grant | nothing permitted |
+| `delegation: {max_depth: unlimited}`, with a root `max_depth: 3` | 3 | not known |
+
+This implementation holds the limiting fields in one table (`manifest/limiting.go`, `LimitingFields()`) and reads
+each of them at its most restrictive value when it is written and cannot be read. That reading goes against three
+sentences of the specification, the ones quoted in the table of 2.2 for `access` (`SPEC.md:2769`), `sensitivity`
+(`SPEC.md:2816`) and `indexing` (`SPEC.md:2511`). No upstream fixture pins the effective value of an unknown
+`access` or `sensitivity`, so the suite does not decide it.
+
+### 2.4 Sensitivity: which declaration wins
 
 The `compliance` table says the root value overrides the unit's, and cites the wrong section (§4.11 is `access`;
 `sensitivity` is §4.12):
@@ -112,7 +133,7 @@ root compliance.sensitivity (§3.5)         (lowest)
 ```
 ````
 
-### 2.4 Sensitivity: a unit that declares none, under a ceiling
+### 2.5 Sensitivity: a unit that declares none, under a ceiling
 
 `SPEC.md:2813-2814`
 
@@ -156,8 +177,10 @@ Where this specification says an unknown field or value is "ignored", it means t
 value has the effect stated in this section. It does not mean that no diagnostic is given.
 
 **Unknown fields.** An unknown field does not change the meaning of any known field. A
-validator SHOULD warn about an unknown field whose name is within two edits of a known field
-name, and SHOULD NOT report other unknown fields.
+validator SHOULD warn about an unknown field whose name is close to a known field name, and
+SHOULD NOT report other unknown fields. "Close" is: one edit for a name of 4 to 7 characters,
+one or two edits for a longer name; a name shorter than 4 characters and a name that starts
+with `x-` are never close.
 
 **Unknown values.** The effect of a value outside the vocabulary of a field depends on what
 the field does.
@@ -166,21 +189,41 @@ the field does.
   `content_structure`, `discovery.source`, a relationship `type`, a `regulations` entry),
   the value is treated as absent.
 - In a field that **limits or grants**, the value is treated as the most restrictive value of
-  the field:
+  the field. The same holds for a value of the wrong type in such a field (§2.1). Only a
+  field that is not written takes its default or the root value.
 
-| Field | An unknown value is treated as |
-|-------|--------------------------------|
+| Field | A value that is unknown or of the wrong type is treated as |
+|-------|------------------------------------------------------------|
 | `kind` | a kind that is never load-eligible (§4.3c, §16.3) |
 | `access` | `restricted` |
-| `sensitivity`, and each sensitivity value inside `visibility` | undeclared, which a sensitivity ceiling excludes (§15.2) |
+| `sensitivity`, `compliance.sensitivity`, and each sensitivity value inside `visibility` | `restricted`; and above every `sensitivity_max` ceiling (§15.2), because a value of a later version may rank above `restricted` |
+| `authority` (the block) | every action `denied` |
 | an `authority` action value | `denied` |
-| `authority_level` | the lowest level of `authority_level_scale` |
-| an `indexing` shorthand value; an entry of `indexing.deny` | `indexing: none` for the unit |
+| `authority_level` | below every level of `authority_level_scale`: the effective level is none and every action is `denied` (§3.13) |
+| `indexing` (the shorthand, or the block) | `none` |
+| an entry of `indexing.allow` | absent: it allows nothing |
+| an entry of `indexing.deny` | `indexing: none` for the unit |
+| `delegation` (the block) | `max_depth: 0` and every flag required |
+| `delegation.max_depth` | 0 |
+| `delegation.require_capability_attenuation`, `require_delegation_proof`, `audit_chain`, `human_in_the_loop.required` | `true` |
+| `temporal.valid_from`, `temporal.valid_until` | a bound that is never satisfied: the unit is never active (§4.22) |
 
-An unknown `scope` and an unknown `compliance.sensitivity` are errors (§7).
+Five fields limit and have no most restrictive value: `requires_capabilities`,
+`visibility.conditions`, `compliance.data_residency`, `compliance.restrictions` and
+`auth_scope`. When one of them is written and cannot be read, it is undeclared, and a
+consumer that enforces the field MUST NOT serve or load the unit.
 
-A validator SHOULD warn about every unknown value.
+An unknown `scope`, an unknown `compliance.sensitivity` and an unknown
+`delegation.human_in_the_loop.approval_mechanism` are errors (§7).
+
+A validator SHOULD warn about every unknown value and every value of the wrong type.
 ```
+
+`load_eligible` needs no row: an absent value means "not eligible" (`SPEC.md:2156`) and a value that is not a
+boolean is undeclared (§2.1), so anything but the boolean `true` is no grant. `rate_limits` is not
+in the table because §4.15 makes it advisory. The rows from `authority` (the block) down to `temporal` are the
+table of `manifest/limiting.go`; the rows for `kind` and `authority_level` are stated by the text elsewhere
+(`SPEC.md:2169-2170`; `RFC-0029:48`: "it ranks below everything (blocks every action)").
 
 ### Change B. The field sentences
 
@@ -188,10 +231,10 @@ A validator SHOULD warn about every unknown value.
 |---|---|---|
 | `SPEC.md:1782` | "Unknown `kind` values MUST be silently ignored by parsers." | "A parser MUST accept an unknown `kind` value. A unit with an unknown `kind` is never load-eligible (§2.2)." |
 | `SPEC.md:2769` | "Unknown `access` values MUST be silently ignored by parsers." | "A parser MUST accept an unknown `access` value and MUST treat it as `restricted` (§2.2)." |
-| `SPEC.md:2816` | "Unknown `sensitivity` values MUST be silently ignored by parsers." | "A parser MUST accept an unknown `sensitivity` value and MUST treat it as undeclared (§2.2)." |
+| `SPEC.md:2816` | "Unknown `sensitivity` values MUST be silently ignored by parsers." | "A parser MUST accept an unknown `sensitivity` value and MUST treat it as `restricted`; it is above every `sensitivity_max` ceiling (§2.2)." |
 | `SPEC.md:2511` | "Unknown permission values MUST be silently ignored." | "An unknown permission value in `allow` is treated as absent. An unknown value in `deny`, and an unknown shorthand value, make the unit `indexing: none` (§2.2)." |
 | `SPEC.md:3687` | "(unknown values MUST be silently ignored at runtime but SHOULD warn at validation time)" | "(an unknown value is treated as `denied`, §2.2; a validator SHOULD warn)" |
-| `SPEC.md:3693` | "(unknown values MUST be silently ignored at runtime but SHOULD warn at validation time)" | "(an unknown value is treated as the lowest level of the scale, §2.2; a validator SHOULD warn)" |
+| `SPEC.md:3693` | "(unknown values MUST be silently ignored at runtime but SHOULD warn at validation time)" | "(an unknown value ranks below every level of the scale, §2.2; a validator SHOULD warn)" |
 
 The sentences for `format` (`SPEC.md:2341`), `language` (`SPEC.md:2376`), `audience` (`SPEC.md:2403`) and
 `update_frequency` (`SPEC.md:2466`) keep their meaning. "silently ignored" becomes "treated as absent (§2.2)".
@@ -221,7 +264,7 @@ The sentences for `format` (`SPEC.md:2341`), `language` (`SPEC.md:2376`), `audie
 **After:**
 
 ```text
-| `sensitivity_max` | `string` | absent | Maximum sensitivity ceiling. Ordering: `public` < `internal` < `confidential` < `restricted`. A unit whose effective sensitivity (§4.16, Precedence) is above the ceiling is excluded. A unit whose effective sensitivity is undeclared is excluded too: its sensitivity is unknown, not `public` (§4.12). A query processor MUST reject a request whose `sensitivity_max` is not one of the four values; it MUST NOT answer as if no ceiling were set. |
+| `sensitivity_max` | `string` | absent | Maximum sensitivity ceiling. Ordering: `public` < `internal` < `confidential` < `restricted`. A unit whose effective sensitivity (§4.16, Precedence) is above the ceiling is excluded. A unit whose effective sensitivity is undeclared is excluded too: its sensitivity is unknown, not `public` (§4.12). So is a unit whose sensitivity is written and cannot be read (§2.2). A query processor MUST reject a request whose `sensitivity_max` is not one of the four values; it MUST NOT answer as if no ceiling were set. |
 ```
 
 **Before** (`SPEC.md:2813-2814`):
@@ -245,7 +288,25 @@ effective sensitivity is undeclared (§15.2).
   valid with a warning), `level1/invalid-bad-scope-value` and `level3/invalid-compliance-sensitivity-bad-value`
   (errors, kept as errors by Change A), `diagnostics/near-miss-and-malformed` (a near-miss field name warns). No
   upstream fixture changes verdict.
-- **Proposed fixtures that pin the new text**, in `conformance/proposed/query/`:
+- **Proposed fixtures that pin the table of Change A**, in `conformance/proposed/fixtures/limiting-fields/`.
+  Each pair has one unit that writes the field wrongly and one that does not write it, and uses the `effective`
+  key to show the value that applies:
+
+  | Pair | Pins |
+  |---|---|
+  | `access-unknown-value` | `access: secret` is `restricted`, with a warning |
+  | `access-wrong-type` | `access: [restricted]` is `restricted`; the unit that writes none is `public` |
+  | `sensitivity-wrong-type` | `sensitivity: [restricted]` is `restricted`; the root value applies only to the unit that writes none |
+  | `authority-wrong-type` | `authority: denied` is every action `denied`; it does not take the root block |
+  | `authority-action-wrong-type` | `execute: [initiative]` is `denied`; the other actions keep their values |
+  | `indexing-wrong-type` | `indexing: [none]` is `none`; it does not take the root's `open` |
+  | `delegation-constraint-wrong-type` | `max_depth: unlimited` is 0 and a flag written `yes` is `true` |
+
+- **Proposed vectors**, in `conformance/proposed/vectors/governance/`: `unknown-level-inline`,
+  `unknown-level-on-a-referenced-unit`, `empty-level-is-declared-not-absent` and `step-with-an-unknown-level` in
+  `authority-level.json` (an unknown `authority_level` gives none), and the cases of `authority-cap.json` (an
+  unknown `authority` value is `denied`).
+- **Proposed fixtures for the sensitivity ceiling**, in `conformance/proposed/query/`:
 
   | Case | Pins |
   |---|---|
@@ -255,23 +316,29 @@ effective sensitivity is undeclared (§15.2).
   | `filter-sensitivity-root-default`, `filter-sensitivity-root-default-above` | the root `compliance.sensitivity` is the default |
   | `filter-sensitivity-unit-overrides-root` | the unit's value wins over the root's (marked open in the fixture, because of `SPEC.md:641`) |
 
-- **Needed.** No fixture exists for: an unknown `access` value; an unknown `authority` action value; an unknown
-  `authority_level`; an unknown entry in `indexing.deny`; a request with an unknown `sensitivity_max`; a unit that
-  declares both `sensitivity` and `compliance.sensitivity`; a unit whose sensitivity comes from
-  `visibility.default`; validation pairs that require the warning for each unknown value.
+- **Needed.** No fixture exists for: an unknown entry in `indexing.deny`; a `temporal` bound that cannot be read
+  (the vectors of `conformance/proposed/vectors/temporal-window.json` cover the window, not the manifest); a
+  request with an unknown `sensitivity_max`; a unit that declares both `sensitivity` and
+  `compliance.sensitivity`; a unit whose sensitivity comes from `visibility.default`; one of the five fields
+  with no most restrictive value.
 
 ## 5. Compatibility
 
 - **Manifests that change meaning.** None becomes invalid. Each of these gets the stricter reading:
   - an unknown `access` value: was `public` by the text, becomes `restricted`;
+  - an unknown `sensitivity` value: was undeclared, becomes `restricted`;
   - an unknown `authority` action value: was the default of the action, becomes `denied`;
-  - an unknown `authority_level`: was no ceiling, becomes the lowest level;
+  - an unknown `authority_level`: was no ceiling, becomes none (every action `denied`);
   - an unknown entry in `indexing.deny`: was no denial, becomes `indexing: none`;
+  - a value of the wrong type in any field of the table: was undeclared (the default or the root value), becomes
+    the value of the table;
   - a unit with no effective sensitivity: was returned under a ceiling by the reference bridge, is excluded.
 - **Validator.** The TypeScript CLI adds warnings for unknown `audience`, `format` and `update_frequency`; the
   Python and Java validators have them. The CLI already treats an unknown `access` as `restricted`.
 - **Bridge.** The sensitivity filter excludes undeclared units, uses the root `compliance.sensitivity` as the
-  default, and rejects an unknown ceiling. The interop records show all three differ today.
+  default, and rejects an unknown ceiling. The interop records show all three differ today. A bridge that gates
+  content by `access`, `sensitivity` or `kind` applies the readings of the table when it gates (register M4 to
+  M6; proposal 28).
 - **Migration.** A publisher who serves agents that set `sensitivity_max` declares a sensitivity, on each unit or
   once in the root `compliance` block. A validator SHOULD warn when a manifest declares sensitivity on some units
   and not on others.
@@ -291,16 +358,27 @@ effective sensitivity is undeclared (§15.2).
   `SPEC.md:729` and `SPEC.md:3104-3112` say the opposite, and every other root default in the specification can
   be overridden by a unit.
 
+- **An unreadable `sensitivity` is simply `restricted`, also under a ceiling** (the table of
+  `manifest/limiting.go` read alone). Not chosen for the ceiling. The proposed query fixture
+  `filter-sensitivity-unknown-value` and this implementation's MCP server (register M5) exclude such a unit under
+  `sensitivity_max: restricted`, and a value from a later version of the vocabulary may rank above `restricted`.
+  The two readings differ in that one case. See open question 5.
+
 ## 7. Open questions
 
 1. An unknown `compliance.sensitivity` is an error in the suite and an unknown unit `sensitivity` is a warning.
-   Should both be warnings (forward compatible) or both errors?
+   Should both be warnings (forward compatible) or both errors? The same question holds for
+   `approval_mechanism`: the suite makes an unknown value an error (`level3/invalid-hitl-bad-value`) and
+   `SPEC.md:540` lists three values and says nothing about others.
 2. For a unit with a `visibility` block, a query processor that does not know the agent's environment uses
    `visibility.default` (`SPEC.md:3099-3100`). Is that the value `sensitivity_max` filters on?
 3. An unknown entry in `compliance.restrictions` is ignored (`SPEC.md:642`). A misspelled `no-external-llm`
    then restricts nothing. There is no "most restrictive" restriction to fall back to. Should a validator treat
    an unknown restriction as an error? (My question; the register does not raise it.)
-4. Should an omitted `indexing` hold a unit back from a hosted model? `SPEC.md:2508-2509` says agents "SHOULD
+4. For the five limiting fields with no most restrictive value, is "a consumer that enforces the field MUST
+   NOT serve or load the unit" the right rule, or should the manifest be invalid?
+5. Is a unit with an unreadable `sensitivity` returned under `sensitivity_max: restricted`? Change A says no.
+6. Should an omitted `indexing` hold a unit back from a hosted model? `SPEC.md:2508-2509` says agents "SHOULD
    apply conservative defaults" and does not define them (register A7, point d). Proposal 20 covers the other
    parts of A7.
 
@@ -312,6 +390,3 @@ effective sensitivity is undeclared (§15.2).
   unit only") and the precedence list of §4.16 (`SPEC.md:3104-3112`).
 - **Q8, the effective sensitivity, leaves out `visibility`.** The register gives "the unit's, else the root
   `compliance.sensitivity`, else unknown". By `SPEC.md:3104-3115` a unit's `visibility` block comes before both.
-- **R3, the example.** The register says "an unknown `authority` action is `denied`". That holds for an unknown
-  action name, as a SHOULD on agents (`SPEC.md:3216-3217`). An unknown action value is "silently ignored at
-  runtime" (`SPEC.md:3687`), which is the permissive case this proposal changes.
