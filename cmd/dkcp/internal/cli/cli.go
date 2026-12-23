@@ -59,6 +59,7 @@ func commands() []*Command {
 	return []*Command{
 		explainCommand(),
 		hashCommand(),
+		keygenCommand(),
 		mcpCommand(),
 		statsCommand(),
 		validateCommand(),
