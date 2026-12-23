@@ -1,7 +1,7 @@
-# A demoted unit and an untouched unit with the same score keep declaration order.
+# At equal score a unit without a caution ranks before a demoted unit, whatever the declaration order.
 # Proposed query fixture (Q9). The format is in ../README.md.
 kcp_version: "0.34"
-project: not-for-soft-tie-declaration-order
+project: not-for-soft-tie-uncautioned-first
 version: "1.0.0"
 
 units:

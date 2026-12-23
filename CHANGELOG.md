@@ -11,3 +11,5 @@ All notable changes to this project are recorded here. The format follows
 - Repository layout: the core, `author` and `cmd/dkcp` modules.
 - The upstream conformance suite and example manifests at spec tag `v0.34.0`, vendored unchanged with checksums.
 - The spec findings register (`docs/spec-findings.md`) and the folder for proposed fixtures.
+- Proposed conformance fixtures in upstream's formats: 112 query cases (`conformance/proposed/query/`, a family the
+  upstream suite does not have) and 31 validation pairs (`conformance/proposed/fixtures/`).

@@ -244,6 +244,13 @@ rewriting them.
   the `k1` term of BM25 does, and fields are weighted, as in BM25F. The table's rule (one award per term and
   field, weights 5, 3, 1) is the bounded, field-weighted form. It is also the only one of the two that a per-term
   maximum can be stated for (9 points), which makes scores comparable across units.
+- **More evidence, found while writing the query fixtures.** §15.3 (`:4101-4105`) shows `score: 8` with
+  `match_reason: [intent]`, but an intent-only score is a multiple of 3. §15.11 (`:4386-4394`) returns the §4.20
+  unit (`:3419-3425`) for the term `end-user login`, though its intent contains neither the term nor its words, so
+  it scores 0. In §15.10.1 the printed response is reachable when the intent contains the whole term
+  `expense report`; what is wrong there is the comment `intent("expense")`. The examples in §15.10.2 and §15.10.3
+  both count 1 where `id` and `path` both match, which supports the table against the reference code; they differ
+  on the reason (`:4313` says path, `:4345` says id). Cases `spec-*` in `conformance/proposed/query/`.
 - **Recommendation.** The table is right; the reference code and the three examples change. State explicitly:
   one award per term per field; `id` and `path` are one field; a term is matched whole, with no splitting; a unit
   with score 0 is not returned when terms were given; an alias match scores 1 with reason `alias`.
@@ -291,6 +298,9 @@ rewriting them.
 - **Recommendation.** The budget walk runs over all candidates; the cap applies after it and only when the caller
   sets one, since the budget is already a limit. A substituted summary keeps the original's score and carries
   `substituted_for: <unit id>`. A dangling or already-included summary means the original is skipped.
+- **dkcp until then.** With `max_token_budget` set and no explicit limit there is no cap; the default of 5
+  (`:4138`) applies only without a budget. Pinned by `budget-no-default-limit`. A budget of 0 is the most
+  restrictive budget, not "no budget" (`budget-zero`).
 
 ### Q6. Filter order (priority 2)
 
@@ -301,6 +311,9 @@ rewriting them.
   capabilities, staleness, validity window), then the ordered steps: score, `not_for`, supersession, sort, budget,
   cap. The validity window is a predicate and belongs with the others. Supersession is order-sensitive (it asks
   whether the successor is selectable) and gets its own step after `not_for`.
+- **Supersession under `include_all_temporal`.** `:4456-4457` says all units are returned "regardless of
+  `valid_from`, `valid_until`, or `superseded_by`", so the supersession step is bypassed too. Pinned by
+  `temporal-include-all-superseded`.
 
 ### Q7. Dates and time (priority 2)
 
@@ -316,8 +329,12 @@ rewriting them.
 
 - **Evidence.** `:2813`: undeclared sensitivity is "unknown rather than ... `public`". The reference bridge treats
   it as `public` under `sensitivity_max`.
+  The spec also contradicts itself on precedence: `:641` says the root `compliance.sensitivity` "overrides
+  `sensitivity` declared at the unit level" (and cites §4.11 where the field is §4.12), while the example at
+  `:703-709` shows a unit overriding the root default.
 - **Recommendation (R3).** Effective sensitivity is the unit's, else the root `compliance.sensitivity`, else
-  unknown. Unknown is excluded when a ceiling is set, and the response says so.
+  unknown, as with every other root default. Unknown is excluded when a ceiling is set, and the response says so.
+  Pinned by `filter-sensitivity-unit-overrides-root`.
 
 ### Q9. `not_for` matching (priority 2)
 
@@ -329,6 +346,11 @@ rewriting them.
 - **Recommendation.** State the direction. Fix the demotion (halve, minimum 1, as the reference code does),
   because a normative baseline cannot have an undefined step. Measure the alternative (fire only when every word
   of the entry is among the terms) with the evaluation harness before changing the rule.
+- **The tie.** Halving with a floor of 1 leaves a unit that scored 1 at 1, level with an untouched unit that
+  scores 1, and the sort of `:4135-4136` (score, then declaration order) can then put the demoted unit first,
+  against the SHOULD at `:4379-4380`. Resolution: the sort gets a middle key. At equal score a unit without a
+  `caution` ranks before a unit with one; declaration order breaks the remaining ties. Pinned by
+  `not-for-soft-tie-uncautioned-first`.
 
 ### Q10. Response shape and errors (priority 2)
 

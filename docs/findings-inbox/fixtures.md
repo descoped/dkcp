@@ -150,8 +150,8 @@ offsets, `as_of` in the past, staleness at exactly `max_age_days` and one day ov
   shows the entry (`'End-user login and session management'`). The entry is used.
 - **Conflict with a SHOULD.** Halving with a floor of 1 leaves a unit that scored 1 at 1. With the sort of
   `SPEC.md:4135-4136` it can then rank above an equal unit with no `not_for` match, which `SPEC.md:4379-4380` says
-  it SHOULD NOT. Open case `not-for-soft-tie-uncautioned-first` pins the design's sort. The fix is a middle sort
-  key (no caution before caution) or dropping the SHOULD.
+  it SHOULD NOT. Settled: the sort has a middle key (at equal score, no caution before caution), pinned by
+  `not-for-soft-tie-uncautioned-first` and recorded in finding Q9.
 
 ### Q10. Response shape: confirmed where covered
 
@@ -233,7 +233,6 @@ Each has `_open: true` and a `_note`.
 | `filter-sensitivity-unit-overrides-root` | Unit against root sensitivity | The unit wins (Q8, against `SPEC.md:641`) |
 | `filter-capabilities-empty-list` | `has_capabilities: []` | A set filter with no capabilities (R3) |
 | `not-for-first-matching-entry` | Several entries match | First in list order, one demotion |
-| `not-for-soft-tie-uncautioned-first` | Demoted unit tied with an untouched one | Declaration order (the design, against `SPEC.md:4380`) |
 | `temporal-valid-from-explicit-null` | `valid_from: null` | Absent |
 | `temporal-as-of-datetime` | `as_of` with a time | An instant |
 | `temporal-include-all-superseded` | Supersession under `include_all_temporal` | Not applied (`SPEC.md:4456-4457`) |
