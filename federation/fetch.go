@@ -46,6 +46,20 @@ type Response struct {
 // An error should be a *FetchError, which says which State the source ends
 // in; any other error is StateFetchFailed.
 //
+// A response returned when ctx is already done is not used: the walk checks
+// the context after Fetch returns, so a body that is complete after its
+// deadline is StateTimedOut, and one that arrives as the session is
+// cancelled is StateCancelled. An implementation should check too, as
+// HTTPFetcher does.
+//
+// "The whole body" is what HTTP can tell. A body shorter than its
+// Content-Length, and a chunked body without its last chunk, are errors
+// (StateFetchFailed, CauseBodyIncomplete). A server that sends no
+// Content-Length and ends a short body cleanly has sent a complete response
+// as far as the protocol goes, and a Fetcher cannot tell it from the body
+// that was meant. A signature over the bytes, or a pinned digest, is what
+// detects it; Source.Digest and Source.Signature are returned for that.
+//
 // The implementation for production is HTTPFetcher. Anything else that
 // opens a network connection gives up the guard of package netguard.
 type Fetcher interface {
@@ -106,7 +120,8 @@ type FetchOptions struct {
 	// asks for. Zero means DefaultMaxBytes.
 	MaxBytes int64
 	// Timeout bounds one fetch: connecting, every redirect and reading the
-	// body. Zero means DefaultFetchTimeout.
+	// body to its last byte. A body that is complete after it is not
+	// returned. Zero means DefaultFetchTimeout.
 	Timeout time.Duration
 	// MaxRedirects is the number of redirects followed. Zero means
 	// netguard.DefaultMaxRedirects; a negative value refuses every
@@ -118,11 +133,19 @@ type FetchOptions struct {
 // the client of package netguard: the address is checked when the
 // connection is made, on every redirect hop; only https is requested, with
 // TLS 1.3; no proxy is used; and the size and time of a fetch are bounded.
+// The time is that of the context or FetchOptions.Timeout, whichever ends
+// first, and it is checked once more when the body has been read: a body
+// that is complete after its time is StateTimedOut, or StateCancelled when
+// the context was cancelled, and is not returned.
 //
 // It sends a GET with the fixed UserAgent and no other header of its own:
 // no credentials, no cookies, no conditional request. It keeps no cache.
 type HTTPFetcher struct {
 	client *http.Client
+	// timeout bounds one fetch. Fetch puts it in the context of the
+	// request, so that there is one place to ask whether the time of a
+	// fetch has passed.
+	timeout time.Duration
 }
 
 // NewHTTPFetcher returns an HTTPFetcher. Call Close when it is no longer
@@ -172,7 +195,7 @@ func newHTTPFetcher(client *http.Client, maxRedirects int) *HTTPFetcher {
 	}
 	// No cookie is kept between requests, whatever the wrapped client does.
 	guarded.Jar = nil
-	return &HTTPFetcher{client: &guarded}
+	return &HTTPFetcher{client: &guarded, timeout: client.Timeout}
 }
 
 // Close closes the idle connections of the fetcher.
@@ -187,6 +210,15 @@ func (f *HTTPFetcher) Fetch(ctx context.Context, req Request) (*Response, error)
 	max := req.MaxBytes
 	if max <= 0 {
 		max = DefaultMaxBytes
+	}
+	// The timeout of the fetcher goes into the context, and the context is
+	// asked again when the body is complete (below). The timeout of the
+	// client does not hold that rule alone: it turns a read that fails
+	// into a timeout, and a read that ends cleanly has not failed.
+	if f.timeout > 0 {
+		var stop context.CancelFunc
+		ctx, stop = context.WithTimeout(ctx, f.timeout)
+		defer stop()
 	}
 	hreq, err := http.NewRequestWithContext(ctx, http.MethodGet, identity, nil)
 	if err != nil {
@@ -224,6 +256,15 @@ func (f *HTTPFetcher) Fetch(ctx context.Context, req Request) (*Response, error)
 	}
 	if int64(len(body)) > max {
 		return nil, &FetchError{State: StateTooLarge, Cause: netguard.CodeResponseTooLarge, Status: resp.StatusCode}
+	}
+	// A read that ends without an error is not proof that the body came in
+	// time. When a request is cancelled the client tells the server that it
+	// is closing before it closes the socket, and a server that ends its
+	// body at that moment can get a clean end to the reader first. The
+	// context decides, after the last byte: a body that is complete when
+	// its time has passed was not fetched.
+	if err := ctx.Err(); err != nil {
+		return nil, classify(err)
 	}
 	final := identity
 	if resp.Request != nil && resp.Request.URL != nil {

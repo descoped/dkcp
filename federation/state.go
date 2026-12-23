@@ -84,7 +84,8 @@ const (
 	StateRefusedTLS State = "refused_tls"
 	// StateTooLarge: the manifest is larger than Limits.MaxBytes.
 	StateTooLarge State = "too_large"
-	// StateTimedOut: the fetch took longer than Limits.FetchTimeout.
+	// StateTimedOut: the fetch took longer than Limits.FetchTimeout. A
+	// response that was complete after it is in this state too.
 	StateTimedOut State = "timed_out"
 	// StateNotFound: the server answered 404 or 410.
 	StateNotFound State = "not_found"

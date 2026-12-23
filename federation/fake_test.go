@@ -25,6 +25,9 @@ type answer struct {
 	final string
 	// hold makes the fetch wait until the context is done.
 	hold bool
+	// late makes the fetch wait until the context is done and then return
+	// its body with no error: a response that is complete after its time.
+	late bool
 }
 
 // fake is a Fetcher that answers from a table and opens no connection. It
@@ -90,6 +93,8 @@ func (f *fake) Fetch(ctx context.Context, req Request) (*Response, error) {
 		return nil, ctx.Err()
 	case a.err != nil:
 		return nil, a.err
+	case a.late:
+		<-ctx.Done()
 	}
 	switch status := a.status; {
 	case status == 0 || status == 200:

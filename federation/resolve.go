@@ -97,7 +97,8 @@ type Limits struct {
 	// from a mirror or from a URL.
 	MaxUnits int
 	// FetchTimeout bounds each fetch: the manifest, and separately its
-	// signature file.
+	// signature file. It runs to the last byte of the body: a response
+	// that is complete after it is not used.
 	FetchTimeout time.Duration
 	// MaxEntries is the largest number of sources listed. Entries past it
 	// are counted in Result.Omitted.
@@ -775,14 +776,26 @@ func (w *walk) fromURL(ctx context.Context, s *Source) {
 	}
 }
 
-// fetch runs one fetch under the per-fetch timeout. An error that is due
-// to that timeout comes back as StateTimedOut whatever the Fetcher made of
-// it.
+// fetch runs one fetch under the per-fetch timeout.
+//
+// The deadline is judged here, after the Fetcher has returned, and not left
+// to the Fetcher: a response that is complete when its time has passed is
+// not a response in time, and a Fetcher can come back with one. A cancelled
+// session wins over a response that arrived at the same moment, and a
+// passed deadline over a response. An error that is due to the timeout
+// comes back as StateTimedOut whatever the Fetcher made of it; an error
+// that says more than that (a refusal, a status) is kept.
 func (w *walk) fetch(ctx context.Context, req Request) (*Response, error) {
 	fctx, stop := context.WithTimeout(ctx, w.lim.FetchTimeout)
 	defer stop()
 	resp, err := w.opts.Fetcher.Fetch(fctx, req)
+	late := errors.Is(fctx.Err(), context.DeadlineExceeded)
 	switch {
+	case err == nil && ctx.Err() != nil:
+		// The session ended. The caller reports the source as cancelled.
+		return nil, &FetchError{State: StateCancelled, Err: ctx.Err()}
+	case err == nil && late:
+		return nil, &FetchError{State: StateTimedOut, Cause: CauseTimeout, Err: errors.New("the response was complete after the deadline")}
 	case err == nil && resp == nil:
 		return nil, &FetchError{State: StateFetchFailed, Err: errors.New("the fetcher returned nothing")}
 	case err == nil:
@@ -790,7 +803,7 @@ func (w *walk) fetch(ctx context.Context, req Request) (*Response, error) {
 	}
 	f := failure(err)
 	generic := f.State == StateFetchFailed || f.State == StateCancelled
-	if generic && ctx.Err() == nil && errors.Is(fctx.Err(), context.DeadlineExceeded) {
+	if generic && ctx.Err() == nil && late {
 		return nil, &FetchError{State: StateTimedOut, Cause: CauseTimeout, Err: err}
 	}
 	return nil, f

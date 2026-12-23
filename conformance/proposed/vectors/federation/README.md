@@ -18,7 +18,7 @@ as their tables and assert the number of cases and the number of open ones.
 | `version-pin.json` | 62 | 14 | Whether a version satisfies a pin under a policy |
 | `url-identity.json` | 42 | 30 | The identity of a manifest URL, and the URL of its signature envelope |
 | `declared-entries.json` | 45 | 14 | The state of each entry of a `manifests` block at an instant |
-| `resolution.json` | 36 | 16 | The state of every source of a session, and the requests it made |
+| `resolution.json` | 38 | 18 | The state of every source of a session, and the requests it made |
 
 ## `version-pin.json`
 
@@ -63,7 +63,7 @@ States: `active`, `inactive_window`, `inactive_superseded`, `skipped_context`, `
 | `limits` | `max_depth`, `max_manifests`, `max_requests` (every request, signature envelopes included), `max_units`; absent means the default |
 | `enforce_pins`, `environment` | Options of the caller |
 | `files` | Local files by path relative to the primary manifest's directory, each `{manifest}` or `{body}` |
-| `remote` | What a `GET` returns, by URL: `{status, manifest}` or `{status, body}`, `{redirect}` (the URL the request ends at), `{status, body_is_primary}` (the bytes of the primary manifest). A URL that is not listed answers 404 |
+| `remote` | What a `GET` returns, by URL: `{status, manifest}` or `{status, body}`, `{redirect}` (the URL the request ends at), `{status, body_is_primary}` (the bytes of the primary manifest). `late: true` on an answer: the response is complete only after the fetch timeout has passed. A URL that is not listed answers 404 |
 | `expected` | One object per source, in the order of the result |
 | `requests` | Every URL requested in the session, sorted. Signature envelopes are requests too |
 | `primary_unit_ids` | The unit ids of the primary manifest after the session |

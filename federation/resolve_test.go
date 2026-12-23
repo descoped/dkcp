@@ -22,7 +22,7 @@ import (
 )
 
 // Rule: whole sessions, as the specification describes them (SPEC §3.6,
-// §14.3, §16.2a, §16.4; findings FD1 to FD15).
+// §14.3, §16.2a, §16.4; findings FD1 to FD18).
 func TestConformanceResolutionVectors(t *testing.T) {
 	type content struct {
 		Manifest json.RawMessage `json:"manifest"`
@@ -55,6 +55,7 @@ func TestConformanceResolutionVectors(t *testing.T) {
 				Status        int    `json:"status"`
 				Redirect      string `json:"redirect"`
 				BodyIsPrimary bool   `json:"body_is_primary"`
+				Late          bool   `json:"late"`
 			} `json:"remote"`
 			Expected []struct {
 				ID            string          `json:"id"`
@@ -85,14 +86,15 @@ func TestConformanceResolutionVectors(t *testing.T) {
 	}
 	ran, open := 0, 0
 	for _, v := range file.Vectors {
-		t.Run(v.Name, func(t *testing.T) {
+		late := false
+		session := func(t *testing.T) {
 			files := map[string]string{"knowledge.yaml": string(v.Primary)}
 			for name, c := range v.Files {
 				files[name] = text(c)
 			}
 			remote := map[string]answer{}
 			for url, r := range v.Remote {
-				a := answer{status: r.Status, redirect: r.Redirect, body: text(r.content)}
+				a := answer{status: r.Status, redirect: r.Redirect, body: text(r.content), late: r.Late}
 				if r.BodyIsPrimary {
 					a.body = string(v.Primary)
 				}
@@ -179,6 +181,18 @@ func TestConformanceResolutionVectors(t *testing.T) {
 					t.Errorf("the units of the primary manifest are %v, want %v", ids, v.PrimaryUnitIDs)
 				}
 			}
+		}
+		for _, r := range v.Remote {
+			late = late || r.Late
+		}
+		t.Run(v.Name, func(t *testing.T) {
+			if late {
+				// A response that comes after the timeout: the session
+				// runs on the clock of synctest and waits no real time.
+				synctest.Test(t, session)
+				return
+			}
+			session(t)
 		})
 		ran++
 		if v.Open {
@@ -464,6 +478,98 @@ func TestResolveTimesOutEachFetch(t *testing.T) {
 		if fast.State != StateResolvedURL || fast.SignatureState != SignatureUnavailable || fast.SignatureCause != string(StateTimedOut) {
 			t.Errorf("fast: %s, signature %s (%s)", fast.State, fast.SignatureState, fast.SignatureCause)
 		}
+	})
+}
+
+// Rule: a response that is complete when the deadline of its fetch has
+// passed is not used: the source is timed_out, as if nothing had come. The
+// deadline is judged when the Fetcher returns, so a Fetcher that comes back
+// late with a body and no error cannot resolve a source. The same holds for
+// a signature envelope: one that arrives late is not handed over.
+func TestResolveLateResponseIsNotUsed(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		f := newFake(map[string]answer{
+			site("late"):          {body: doc("late", ref("below")), late: true},
+			site("fast"):          {body: doc("fast")},
+			site("fast") + ".sig": {body: `{"signature":"late"}`, late: true},
+			site("below"):         {body: doc("below")},
+		})
+		start := time.Now()
+		res := resolve(t, doc("hub", ref("late"), ref("fast")), Options{Fetcher: f, Follow: FollowAll})
+		if got := time.Since(start); got != DefaultFetchTimeout {
+			t.Errorf("the session took %v of the bubble's clock, want %v", got, DefaultFetchTimeout)
+		}
+		late := only(t, res, "late")
+		if late.State != StateTimedOut || late.Cause != CauseTimeout {
+			t.Errorf("late: %s (%s)", late.State, late.Cause)
+		}
+		// Nothing of the late body is kept, and nothing it declares is
+		// followed.
+		if late.Manifest != nil || late.Bytes() != nil || late.Units() != nil || !late.Digest.IsZero() || late.RetrievedFrom != "" {
+			t.Errorf("late: kept %d bytes, digest %v, from %q", len(late.Bytes()), late.Digest, late.RetrievedFrom)
+		}
+		if len(res.Sources) != 2 {
+			t.Errorf("the entries of a late manifest were read:\n%s", states(res))
+		}
+		fast := only(t, res, "fast")
+		if fast.State != StateResolvedURL || fast.SignatureState != SignatureUnavailable ||
+			fast.SignatureCause != string(StateTimedOut) || fast.Signature != nil {
+			t.Errorf("fast: %s, signature %s (%s), %d bytes", fast.State, fast.SignatureState, fast.SignatureCause, len(fast.Signature))
+		}
+	})
+}
+
+// Rule: the end of the session wins over a response that arrives at the
+// same moment. A Fetcher that returns a body as the context is cancelled,
+// or as the session's deadline passes, leaves the source cancelled, for
+// the manifest and for its signature envelope.
+func TestResolveCancelWinsOverALateResponse(t *testing.T) {
+	remote := func() map[string]answer {
+		return map[string]answer{
+			site("a"):          {body: doc("a"), late: true},
+			site("b"):          {body: doc("b")},
+			site("b") + ".sig": {body: `{"signature":"late"}`, late: true},
+		}
+	}
+	check := func(t *testing.T, res *Result, cause string) {
+		t.Helper()
+		for _, id := range []string{"a", "b"} {
+			s := only(t, res, id)
+			if s.State != StateCancelled || s.Cause != cause {
+				t.Errorf("%s: %s (%s), want cancelled (%s)", id, s.State, s.Cause, cause)
+			}
+			if s.Manifest != nil || s.Units() != nil || s.Signature != nil || s.SignatureState == SignatureFound {
+				t.Errorf("%s: manifest %v, signature %s", id, s.Manifest != nil, s.SignatureState)
+			}
+		}
+	}
+	t.Run("cancel", func(t *testing.T) {
+		synctest.Test(t, func(t *testing.T) {
+			f := newFake(remote())
+			ctx, cancel := context.WithCancel(t.Context())
+			var res *Result
+			returned := make(chan struct{})
+			go func() {
+				defer close(returned)
+				res, _ = Resolve(ctx, Primary{Manifest: parse(t, doc("hub", ref("a"), ref("b")))}, Options{At: day, Fetcher: f})
+			}()
+			synctest.Wait()
+			cancel()
+			<-returned
+			check(t, res, CauseContextCanceled)
+		})
+	})
+	t.Run("deadline of the session", func(t *testing.T) {
+		synctest.Test(t, func(t *testing.T) {
+			f := newFake(remote())
+			ctx, stop := context.WithTimeout(t.Context(), 3*time.Second)
+			defer stop()
+			res, err := Resolve(ctx, Primary{Manifest: parse(t, doc("hub", ref("a"), ref("b")))}, Options{At: day, Fetcher: f})
+			if err != nil {
+				t.Fatal(err)
+			}
+			check(t, res, CauseContextDeadline)
+		})
 	})
 }
 
