@@ -46,3 +46,12 @@ func TestNamedPipeIsNotOpened(t *testing.T) {
 		t.Fatal("hashing blocked on the named pipe")
 	}
 }
+
+// Rule: a path the operating system refuses is an error with a code.
+func TestPathWithNUL(t *testing.T) {
+	root, _ := newTree(t, map[string]string{"a.md": "a\n"})
+	r := Verify(root, "a\x00.md", Digest{SHA256, emptySHA256})
+	if r.Status != StatusError || r.Code != CodeUnreadable {
+		t.Fatalf("%+v, want code %s", r, CodeUnreadable)
+	}
+}

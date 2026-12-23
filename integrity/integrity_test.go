@@ -312,10 +312,16 @@ func TestSymlinksInsideADirectory(t *testing.T) {
 	if withLinks != plain {
 		t.Errorf("the links changed the digest: %s, want %s", withLinks, plain)
 	}
-	for _, p := range []string{"escape", "escape/outside.txt", "unit/to-outside", "unit/to-absolute", "unit/to-parent/../outside.txt"} {
+	for _, p := range []string{"escape", "escape/outside.txt", "unit/to-outside", "unit/to-absolute"} {
 		if _, err := Hash(root, p, SHA256); codeOf(err) != CodeEscapesRoot {
 			t.Errorf("%s: %v, want code %s", p, err, CodeEscapesRoot)
 		}
+	}
+	// ".." after a link: Unix resolves the link first and the path leaves the
+	// root; Windows cleans the path first and finds nothing at unit/outside.txt.
+	// Neither reads the file outside.
+	if _, err := Hash(root, "unit/to-parent/../outside.txt", SHA256); codeOf(err) != CodeEscapesRoot && codeOf(err) != CodeNotFound {
+		t.Errorf("a path through a link to the parent: %v", err)
 	}
 	// A link that stays inside the root is followed when it is the unit path.
 	if d, err := Hash(root, "unit/to-sibling", SHA256); err != nil || d.Value == "" {
@@ -381,7 +387,6 @@ func TestBadArguments(t *testing.T) {
 		{"empty path", root, "", good, CodeNotFound},
 		{"zero digest", root, "a.md", Digest{}, CodeAlgorithmUnsupported},
 		{"digest without a value", root, "a.md", Digest{Algorithm: SHA256}, CodeValueMalformed},
-		{"nul in the path", root, "a\x00.md", good, CodeUnreadable},
 		{"missing", root, "nope/nope.md", good, CodeNotFound},
 		{"file with a trailing slash", root, "a.md/", good, CodeNotFound},
 		{"parent", root, "..", good, CodeEscapesRoot},
@@ -484,4 +489,61 @@ func FuzzVerify(f *testing.F) {
 			t.Fatalf("status %q", r.Status)
 		}
 	})
+}
+
+// Rule: inside a directory unit a file is hashed only when the opened file
+// is the directory entry itself. An entry that is replaced by a symbolic
+// link after the directory was listed is refused, not followed.
+func TestEntryReplacedByLink(t *testing.T) {
+	root, dir := newTree(t, map[string]string{"a.md": "a\n", "b.md": "b\n", "d/x.md": "x\n"})
+	if err := os.Symlink("a.md", filepath.Join(dir, "link.md")); err != nil {
+		t.Skipf("cannot create a symbolic link here: %v", err)
+	}
+	if err := os.Symlink("d", filepath.Join(dir, "linkdir")); err != nil {
+		t.Skip(err)
+	}
+	w := &walker{root: root, unit: "."}
+	stat := func(name string) os.FileInfo {
+		f, err := root.Open(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer f.Close()
+		info, err := f.Stat()
+		if err != nil {
+			t.Fatal(err)
+		}
+		return info
+	}
+	if err := w.sameEntry("a.md", "a.md", stat("a.md")); err != nil {
+		t.Errorf("the entry itself: %v", err)
+	}
+	if err := w.sameEntry("d", "d", stat("d")); err != nil {
+		t.Errorf("a directory entry itself: %v", err)
+	}
+	// Opening link.md gives a.md: what a walk would get had a.md's entry
+	// been replaced by a link after it was listed.
+	for name, opened := range map[string]string{"link.md": "link.md", "linkdir": "linkdir", "b.md": "a.md"} {
+		if err := w.sameEntry(name, name, stat(opened)); codeOf(err) != CodeUnreadable {
+			t.Errorf("%s opened as %s: %v, want code %s", name, opened, err, CodeUnreadable)
+		}
+	}
+	if err := w.sameEntry("gone.md", "gone.md", stat("a.md")); codeOf(err) != CodeNotFound {
+		t.Errorf("an entry that vanished: %v, want code %s", err, CodeNotFound)
+	}
+	// The same checks hold through the walk: file and readDir refuse a link
+	// when told the path came from a listing.
+	w = &walker{lim: Hasher{}.withDefaults(), root: root, algorithm: SHA256, unit: ".", buf: make([]byte, 1024)}
+	if _, err := w.file("link.md", "link.md", true); codeOf(err) != CodeUnreadable {
+		t.Errorf("file through a link: %v", err)
+	}
+	if _, err := w.file("link.md", "link.md", false); err != nil {
+		t.Errorf("a unit path may be a link: %v", err)
+	}
+	if _, err := w.readDir("linkdir", "linkdir", true); codeOf(err) != CodeUnreadable {
+		t.Errorf("readDir through a link: %v", err)
+	}
+	if _, err := w.readDir("linkdir", "linkdir", false); err != nil {
+		t.Errorf("a unit path may be a link to a directory: %v", err)
+	}
 }

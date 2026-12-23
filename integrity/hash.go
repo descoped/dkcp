@@ -209,7 +209,7 @@ func (h Hasher) hash(root *os.Root, name string, algorithm Algorithm, wanted wan
 		if wanted == wantDir {
 			return Digest{}, facts{}, &Error{Code: CodeNotDirectory, Path: w.unit, Detail: "a file, not a directory"}
 		}
-		if value, err = w.file(osName, w.unit); err != nil {
+		if value, err = w.file(osName, w.unit, false); err != nil {
 			return Digest{}, facts{}, err
 		}
 	default:
@@ -235,7 +235,9 @@ func (w *walker) walk(osDir, rel string, depth int) error {
 	if depth > w.lim.MaxDepth {
 		return &Error{Code: CodeTreeTooDeep, Path: path.Join(w.unit, rel), Detail: fmt.Sprintf("nested deeper than %d directories", w.lim.MaxDepth)}
 	}
-	entries, err := w.readDir(osDir, rel)
+	// The unit path itself may be a symbolic link; a directory below it may
+	// not.
+	entries, err := w.readDir(osDir, rel, depth > 0)
 	if err != nil {
 		return err
 	}
@@ -261,7 +263,7 @@ func (w *walker) walk(osDir, rel string, depth int) error {
 			}
 			continue
 		}
-		value, err := w.file(osChild, path.Join(w.unit, childRel))
+		value, err := w.file(osChild, path.Join(w.unit, childRel), true)
 		if err != nil {
 			return err
 		}
@@ -272,14 +274,24 @@ func (w *walker) walk(osDir, rel string, depth int) error {
 
 // readDir reads the entries of one directory, within what is left of
 // MaxEntries. The directory is closed before the walk goes deeper, so the
-// number of open files does not grow with the depth.
-func (w *walker) readDir(osDir, rel string) ([]fs.DirEntry, error) {
+// number of open files does not grow with the depth. noLink is true for a
+// directory below the unit path, which must not be reached through a link.
+func (w *walker) readDir(osDir, rel string, noLink bool) ([]fs.DirEntry, error) {
 	dirPath := path.Join(w.unit, rel)
 	dir, err := w.root.Open(osDir)
 	if err != nil {
 		return nil, w.failure(err, dirPath)
 	}
 	defer dir.Close()
+	if noLink {
+		info, err := dir.Stat()
+		if err != nil {
+			return nil, w.failure(err, dirPath)
+		}
+		if err := w.sameEntry(osDir, dirPath, info); err != nil {
+			return nil, err
+		}
+	}
 	room := w.lim.MaxEntries - w.entries
 	var all []fs.DirEntry
 	for {
@@ -301,10 +313,26 @@ func (w *walker) readDir(osDir, rel string) ([]fs.DirEntry, error) {
 	return all, nil
 }
 
+// sameEntry checks that the file just opened at osName is the directory
+// entry of that name itself and was not reached through a symbolic link.
+// Open follows links, and an entry that was a file or a directory when the
+// directory was listed can be replaced by a link before it is opened.
+func (w *walker) sameEntry(osName, rootPath string, opened fs.FileInfo) error {
+	entry, err := w.root.Lstat(osName)
+	if err != nil {
+		return w.failure(err, rootPath)
+	}
+	if entry.Mode()&fs.ModeSymlink != 0 || !os.SameFile(entry, opened) {
+		return &Error{Code: CodeUnreadable, Path: rootPath, Detail: "the entry changed while the directory was being hashed"}
+	}
+	return nil
+}
+
 // file streams one regular file through the hash and returns the digest in
 // hex. rootPath is the file's path relative to the root, with forward
-// slashes.
-func (w *walker) file(osName, rootPath string) (string, error) {
+// slashes. noLink is true for a file found in a directory walk, which must
+// not be reached through a link.
+func (w *walker) file(osName, rootPath string, noLink bool) (string, error) {
 	f, err := w.root.Open(osName)
 	if err != nil {
 		return "", w.failure(err, rootPath)
@@ -317,6 +345,11 @@ func (w *walker) file(osName, rootPath string) (string, error) {
 	if !info.Mode().IsRegular() {
 		// It was a regular file a moment ago; the tree is changing.
 		return "", &Error{Code: CodeNotRegular, Path: rootPath, Detail: "not a regular file"}
+	}
+	if noLink {
+		if err := w.sameEntry(osName, rootPath, info); err != nil {
+			return "", err
+		}
 	}
 	if info.Size() > w.lim.MaxFileSize {
 		return "", w.tooLarge(rootPath, "the file", w.lim.MaxFileSize)
