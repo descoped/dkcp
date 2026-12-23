@@ -161,7 +161,8 @@ func (d *decoder) report(sev diag.Severity, code diag.Code, n *document.Node, fo
 
 func (d *decoder) wrongType(n *document.Node, want string) {
 	d.report(diag.SeverityWarning, diag.WrongType, n,
-		"expected %s, got %s; the field is treated as not declared", want, describe(n))
+		"expected %s, got %s; the value is not read: a field that limits takes its most restrictive value, any other field counts as not declared",
+		want, describe(n))
 }
 
 // describe says what a node is, for a message.

@@ -499,3 +499,87 @@ func TestEffectiveTriggers(t *testing.T) {
 		t.Errorf("triggers that were not written stay nil in Map, got %v", got)
 	}
 }
+
+// TestMapAppliesTheLimitingRule: the plain form is what a consumer that
+// does not use the typed model reads, so it must not be more permissive
+// than the Effective methods.
+func TestMapAppliesTheLimitingRule(t *testing.T) {
+	src := `kcp_version: "0.34"
+project: p
+version: 1.0.0
+indexing: [open]
+authority: allow-all
+delegation: {max_depth: many, human_in_the_loop: {required: sometimes}}
+compliance: {sensitivity: [public]}
+units:
+  - id: a
+    path: a.md
+    intent: i
+    scope: global
+    audience: [agent]
+    access: [restricted]
+    sensitivity: secret
+    indexing: {allow: read, deny: [train]}
+    authority: {read: [initiative], modify: initiative, deploy: [x]}
+    delegation: {audit_chain: yes}
+  - id: b
+    path: b.md
+    intent: i
+    scope: global
+    audience: [agent]
+    access: authenticated
+    sensitivity: internal
+`
+	m, _ := manifest.Parse([]byte(src), document.Limits{})
+	if m == nil {
+		t.Fatal("no manifest")
+	}
+	root := m.Map()
+	get := func(path ...any) any {
+		t.Helper()
+		var current any = root
+		for _, hop := range path {
+			switch h := hop.(type) {
+			case string:
+				current = current.(map[string]any)[h]
+			case int:
+				current = current.([]any)[h]
+			}
+		}
+		return current
+	}
+	for _, tt := range []struct {
+		path []any
+		want any
+	}{
+		{[]any{"indexing"}, "none"},
+		{[]any{"authority", "read"}, "denied"},
+		{[]any{"authority", "execute"}, "denied"},
+		{[]any{"delegation", "max_depth"}, int64(0)},
+		{[]any{"delegation", "human_in_the_loop", "required"}, true},
+		{[]any{"compliance", "sensitivity"}, "restricted"},
+		{[]any{"units", 0, "access"}, "restricted"},
+		{[]any{"units", 0, "sensitivity"}, "restricted"},
+		{[]any{"units", 0, "authority", "read"}, "denied"},
+		{[]any{"units", 0, "authority", "modify"}, "initiative"},
+		{[]any{"units", 0, "delegation", "audit_chain"}, true},
+		// What can be read is left as written.
+		{[]any{"units", 1, "access"}, "authenticated"},
+		{[]any{"units", 1, "sensitivity"}, "internal"},
+		{[]any{"units", 1, "authority"}, nil},
+		{[]any{"units", 1, "delegation"}, nil},
+		{[]any{"units", 1, "indexing"}, nil},
+	} {
+		if got := get(tt.path...); !reflect.DeepEqual(got, tt.want) {
+			t.Errorf("%v = %#v, want %#v", tt.path, got, tt.want)
+		}
+	}
+	// The unit's indexing block: allow cannot be read, so nothing is allowed.
+	if got := get("units", 0, "indexing"); got != "none" {
+		t.Errorf("indexing = %#v, want none", got)
+	}
+	// The model itself keeps what was written.
+	if !m.Units.Value()[0].Access.IsInvalid() || !m.Indexing.IsInvalid() {
+		t.Error("the fields of the model must stay as written")
+	}
+}

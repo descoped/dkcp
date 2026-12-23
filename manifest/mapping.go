@@ -20,11 +20,21 @@ type plainer interface {
 // conformance suite's `values` assertions check by dotted path. A block that
 // was not written is nil as a whole.
 //
-// The recoveries the specification defines for malformed input are applied:
-// units is EffectiveUnits, so a later unit that repeats an id is left out,
-// and the triggers of a unit are EffectiveTriggers. Nothing else is changed:
-// no default and no root value is filled in. The fields of the model hold
-// what was written.
+// The recoveries for malformed input are applied, so that the plain form
+// never reads more permissive than the model:
+//
+//   - units is EffectiveUnits: a later unit that repeats an id is left out;
+//   - the triggers of a unit are EffectiveTriggers;
+//   - a limiting field that is written and cannot be read holds its most
+//     restrictive value, at the root and on a unit: access, sensitivity,
+//     compliance.sensitivity, the five actions of authority, indexing and
+//     the constraints of delegation (see LimitingFields). A custom action
+//     of an authority block is kept as written; Authority.Permission reads
+//     it.
+//
+// Nothing else is changed: no default and no root value is filled in, so a
+// field that was not written is nil. The fields of the model hold what was
+// written.
 //
 // Fields the model does not know are included under their own name,
 // converted by the YAML 1.2 core schema.
@@ -52,6 +62,7 @@ func structToMap(v reflect.Value, compact bool) map[string]any {
 		addressable.Set(v)
 		v = addressable
 	}
+	v = consumerView(v)
 	info := infoFor(v.Type())
 	out := make(map[string]any, len(info.names))
 	if info.block >= 0 {
@@ -64,7 +75,7 @@ func structToMap(v reflect.Value, compact bool) map[string]any {
 		var value any
 		if opt, ok := v.Field(info.fields[name].index).Addr().Interface().(optional); ok {
 			if inner, set := opt.get(); set {
-				value = plainValue(recovered(v, name, inner), compact)
+				value = plainValue(inner, compact)
 			}
 		}
 		if value == nil && compact {
@@ -76,20 +87,37 @@ func structToMap(v reflect.Value, compact bool) map[string]any {
 	return out
 }
 
-// recovered returns the value of a field after the recovery a consumer
-// applies to it, for the two fields that have one.
-func recovered(parent reflect.Value, name string, value reflect.Value) reflect.Value {
-	switch owner := parent.Addr().Interface().(type) {
+// consumerView returns the struct as a consumer reads it: a copy of a
+// manifest or of a unit with the recoveries of Map applied. Any other
+// struct is returned as it is.
+func consumerView(v reflect.Value) reflect.Value {
+	switch written := v.Addr().Interface().(type) {
 	case *Manifest:
-		if name == "units" {
-			return reflect.ValueOf(owner.EffectiveUnits())
+		view := *written
+		if view.Units.IsSet() {
+			view.Units = view.Units.with(written.EffectiveUnits())
 		}
+		view.Indexing = restrictIndexing(view.Indexing)
+		view.Authority = restrictAuthority(view.Authority)
+		view.Delegation = restrictDelegation(view.Delegation)
+		view.Compliance = restrictCompliance(view.Compliance)
+		return reflect.ValueOf(&view).Elem()
 	case *Unit:
-		if name == "triggers" {
-			return reflect.ValueOf(owner.EffectiveTriggers())
+		view := *written
+		if view.Triggers.IsSet() {
+			view.Triggers = view.Triggers.with(written.EffectiveTriggers())
 		}
+		if !view.Access.IsAbsent() {
+			view.Access = view.Access.with(written.EffectiveAccess())
+		}
+		view.Sensitivity = restrictText(view.Sensitivity, isSensitivity, SensitivityRestricted)
+		view.Indexing = restrictIndexing(view.Indexing)
+		view.Authority = restrictAuthority(view.Authority)
+		view.Delegation = restrictDelegation(view.Delegation)
+		view.Compliance = restrictCompliance(view.Compliance)
+		return reflect.ValueOf(&view).Elem()
 	}
-	return value
+	return v
 }
 
 func plainValue(v reflect.Value, compact bool) any {

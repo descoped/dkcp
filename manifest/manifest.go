@@ -8,9 +8,12 @@
 // reads yes as not declared, and a date stays the text that was written.
 //
 // Each field is an Opt with three states: absent, set, and invalid (written
-// with a value of the wrong type). An invalid field counts as not declared
-// and is reported with a warning; whether a missing required field makes the
-// manifest invalid is decided by package validate.
+// with a value of the wrong type). An invalid field is reported with a
+// warning. It counts as not declared, with one exception: a field that
+// limits what a consumer may do (LimitingFields) is read as its most
+// restrictive value by the Effective methods and by Map, so that a slip of
+// the author's hand never opens what they meant to close. Whether a missing
+// required field makes the manifest invalid is decided by package validate.
 //
 // Fields the model does not know are kept in Block.Extra and never reported,
 // except a name that is a likely misspelling of a known field.
