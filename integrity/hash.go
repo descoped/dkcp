@@ -191,7 +191,11 @@ type walker struct {
 	total   int64
 	// read counts every byte read from a file, also in a run that fails.
 	// total counts only the files that were read to their end.
-	read   int64
+	read int64
+	// opened describes the unit as it was opened: the handle of the unit
+	// directory or of the unit file. Everything the run reads comes through
+	// that handle.
+	opened fs.FileInfo
 	crlf   bool
 	covers bool
 	buf    []byte
@@ -303,6 +307,10 @@ func (w *walker) run(name string, wanted want) (Digest, facts, error) {
 		dir, err := w.openDir(w.root, osName, "")
 		if err != nil {
 			return Digest{}, facts{}, err
+		}
+		if w.opened, err = dir.Stat("."); err != nil {
+			dir.Close()
+			return Digest{}, facts{}, w.failure(err, w.unit)
 		}
 		err = w.walk(dir, "", 0)
 		dir.Close()
@@ -545,6 +553,9 @@ func (w *walker) file(dir *os.Root, name, rel string, noLink bool) (string, erro
 		if err := w.sameEntry(dir, name, rel, info); err != nil {
 			return "", err
 		}
+	} else {
+		// The unit file itself.
+		w.opened = info
 	}
 	if info.Size() > w.lim.MaxFileSize {
 		return "", w.tooLarge(rootPath, "the file", w.lim.MaxFileSize)

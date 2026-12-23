@@ -785,3 +785,59 @@ func TestResultCountsBytesRead(t *testing.T) {
 		t.Fatalf("a verified file: %+v", r)
 	}
 }
+
+// Rule: Result.Opened is the file or the directory the run read, so a
+// caller that looked at the path itself can tell whether both saw the same
+// one. For a path that is a symbolic link it is the target. It is nil when
+// nothing was opened.
+func TestResultOpenedIsWhatWasHashed(t *testing.T) {
+	root, dir := newTree(t, map[string]string{"a.md": "abc", "b.md": "abc", "unit/x.md": "1", "other/x.md": "1"})
+	links := true
+	if err := os.Symlink("a.md", filepath.Join(dir, "link.md")); err != nil {
+		links = false
+	} else if err := os.Symlink("unit", filepath.Join(dir, "linkdir")); err != nil {
+		t.Fatal(err)
+	}
+	cases := []struct {
+		name, path, same, other string
+		link                    bool
+	}{
+		{"file", "a.md", "a.md", "b.md", false},
+		{"directory", "unit", "unit", "other", false},
+		{"directory with a slash", "unit/", "unit", "other", false},
+		{"link to a file", "link.md", "a.md", "b.md", true},
+		{"link to a directory", "linkdir", "unit", "other", true},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			if c.link && !links {
+				t.Skip("cannot create a symbolic link here")
+			}
+			r := Verify(bg, root, c.path, Digest{SHA256, emptySHA256})
+			if r.Status != StatusMismatch || r.Opened == nil {
+				t.Fatalf("status %s (%s), opened %v", r.Status, r.Code, r.Opened)
+			}
+			same, err := root.Stat(c.same)
+			if err != nil {
+				t.Fatal(err)
+			}
+			other, err := root.Stat(c.other)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !os.SameFile(r.Opened, same) {
+				t.Errorf("Opened is not %s", c.same)
+			}
+			if os.SameFile(r.Opened, other) {
+				t.Errorf("Opened is %s", c.other)
+			}
+		})
+	}
+	if r := Verify(bg, root, "none.md", Digest{SHA256, emptySHA256}); r.Status != StatusError || r.Opened != nil {
+		t.Errorf("a missing path: status %s, opened %v", r.Status, r.Opened)
+	}
+	// A run that fails after the open still says what it opened.
+	if r := (Hasher{MaxFileSize: 2}).Verify(bg, root, "a.md", Digest{SHA256, emptySHA256}); r.Code != CodeTooLarge || r.Opened == nil {
+		t.Errorf("a file over the limit: code %s, opened %v", r.Code, r.Opened)
+	}
+}
