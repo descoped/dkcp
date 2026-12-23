@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"unicode/utf8"
 )
 
 // newTree creates files under a new root directory and opens it. A name
@@ -359,8 +360,23 @@ func TestManifestFoundByIdentity(t *testing.T) {
 func TestNameNotUTF8(t *testing.T) {
 	root, dir := newTree(t, map[string]string{"unit/ok.md": "ok\n"})
 	if err := os.WriteFile(filepath.Join(dir, "unit", "bad-\xff.md"), nil, 0o644); err != nil {
-		// APFS and NTFS refuse such a name; ext4 and most others accept it.
+		// APFS refuses such a name; ext4 and most others accept it.
 		t.Skipf("this file system refuses a name that is not UTF-8: %v", err)
+	}
+	// Windows stores names as UTF-16, so the invalid byte is replaced when the
+	// file is created and no name that is not UTF-8 can exist there.
+	entries, err := os.ReadDir(filepath.Join(dir, "unit"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	stored := false
+	for _, e := range entries {
+		if !utf8.ValidString(e.Name()) {
+			stored = true
+		}
+	}
+	if !stored {
+		t.Skip("this file system rewrote the name into valid UTF-8")
 	}
 	_, err := HashDir(root, "unit", SHA256)
 	if codeOf(err) != CodeNameNotUTF8 {
