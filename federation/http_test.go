@@ -195,6 +195,18 @@ func (v *victim) port() string {
 	return strconv.Itoa(v.listener.Addr().(*net.TCPAddr).Port)
 }
 
+// hasIPv6Loopback reports whether this machine has ::1. Where it has not, a
+// connection to ::1 fails before the guard is asked, and the entries that
+// name it would test the machine and not the guard.
+func hasIPv6Loopback() bool {
+	l, err := net.Listen("tcp6", "[::1]:0")
+	if err != nil {
+		return false
+	}
+	l.Close()
+	return true
+}
+
 // untouched fails the test when the victim accepted a connection. It then
 // connects once itself and waits for that to be counted, which shows that
 // the counter works and that an earlier connection would have been seen:
@@ -272,9 +284,14 @@ func TestHTTPRedirectToARefusedAddress(t *testing.T) {
 		})
 		serve(mux, "/fine", doc("fine"))
 	})
-	res := resolve(t, doc("hub", s.link("by-address", "/by-address"), s.link("by-name", "/by-name"),
-		s.link("by-ipv6", "/by-ipv6"), s.link("fine", "/fine")), Options{Fetcher: loopbackFetcher(t, s.Server)})
-	for _, id := range []string{"by-address", "by-name", "by-ipv6"} {
+	ids := []string{"by-address", "by-name"}
+	entries := []string{s.link("by-address", "/by-address"), s.link("by-name", "/by-name"), s.link("fine", "/fine")}
+	if hasIPv6Loopback() {
+		ids = append(ids, "by-ipv6")
+		entries = append(entries, s.link("by-ipv6", "/by-ipv6"))
+	}
+	res := resolve(t, doc("hub", entries...), Options{Fetcher: loopbackFetcher(t, s.Server)})
+	for _, id := range ids {
 		got := only(t, res, id)
 		if got.State != StateRefusedAddress || got.Cause != netguard.ReasonLoopback || got.Manifest != nil {
 			t.Errorf("%s: %s (%s) %s", id, got.State, got.Cause, got.Detail)
@@ -294,12 +311,17 @@ func TestHTTPProductionFetcherRefusesLoopback(t *testing.T) {
 	v := newVictim(t)
 	f := NewHTTPFetcher(FetchOptions{})
 	defer f.Close()
-	res := resolve(t, doc("hub",
-		`{id: by-address, url: "https://127.0.0.1:`+v.port()+`/knowledge.yaml"}`,
-		`{id: by-name, url: "https://localhost:`+v.port()+`/knowledge.yaml"}`,
-		`{id: by-ipv6, url: "https://[::1]:`+v.port()+`/knowledge.yaml"}`,
-	), Options{Fetcher: f})
-	for _, id := range []string{"by-address", "by-name", "by-ipv6"} {
+	ids := []string{"by-address", "by-name"}
+	entries := []string{
+		`{id: by-address, url: "https://127.0.0.1:` + v.port() + `/knowledge.yaml"}`,
+		`{id: by-name, url: "https://localhost:` + v.port() + `/knowledge.yaml"}`,
+	}
+	if hasIPv6Loopback() {
+		ids = append(ids, "by-ipv6")
+		entries = append(entries, `{id: by-ipv6, url: "https://[::1]:`+v.port()+`/knowledge.yaml"}`)
+	}
+	res := resolve(t, doc("hub", entries...), Options{Fetcher: f})
+	for _, id := range ids {
 		got := only(t, res, id)
 		if got.State != StateRefusedAddress || got.Cause != netguard.ReasonLoopback {
 			t.Errorf("%s: %s (%s) %s", id, got.State, got.Cause, got.Detail)
