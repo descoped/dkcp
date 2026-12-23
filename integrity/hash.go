@@ -1,0 +1,417 @@
+package integrity
+
+import (
+	"bytes"
+	"encoding/hex"
+	"errors"
+	"fmt"
+	"io"
+	"io/fs"
+	"os"
+	"path"
+	"path/filepath"
+	"sort"
+	"syscall"
+	"unicode/utf8"
+)
+
+// The limits a zero Hasher applies. The spec gives none for local files
+// (finding P7).
+const (
+	// DefaultMaxFileSize is the largest file hashed, 64 MiB.
+	DefaultMaxFileSize int64 = 64 << 20
+	// DefaultMaxTotalSize is the largest sum of file sizes under one
+	// directory unit, 1 GiB.
+	DefaultMaxTotalSize int64 = 1 << 30
+	// DefaultMaxEntries is the largest number of entries (files,
+	// directories and anything else) under one directory unit.
+	DefaultMaxEntries = 10000
+	// DefaultMaxDepth is the deepest nesting of directories under one
+	// directory unit.
+	DefaultMaxDepth = 64
+	// DefaultManifest is the manifest's file name.
+	DefaultManifest = "knowledge.yaml"
+)
+
+// Hasher computes and verifies content hashes within limits. The zero value
+// is ready to use and applies the defaults; a zero or negative limit means
+// the default.
+type Hasher struct {
+	// MaxFileSize is the largest file hashed, in bytes.
+	MaxFileSize int64
+	// MaxTotalSize is the largest sum of file sizes under one directory
+	// unit, in bytes.
+	MaxTotalSize int64
+	// MaxEntries is the largest number of entries under one directory unit,
+	// counted through all its subdirectories. Files, directories and
+	// entries that are skipped (symbolic links, devices) all count, so a
+	// tree of empty directories is bounded too.
+	MaxEntries int
+	// MaxDepth is the deepest nesting of directories under one directory
+	// unit. The unit's own directory is depth 0.
+	MaxDepth int
+	// Manifest is the path of the manifest relative to the root, with
+	// forward slashes. Empty means DefaultManifest. It and its signature
+	// file (the same path with ".sig" added) are what CodeCoversManifest
+	// looks for.
+	Manifest string
+}
+
+func (h Hasher) withDefaults() Hasher {
+	if h.MaxFileSize <= 0 {
+		h.MaxFileSize = DefaultMaxFileSize
+	}
+	if h.MaxTotalSize <= 0 {
+		h.MaxTotalSize = DefaultMaxTotalSize
+	}
+	if h.MaxEntries <= 0 {
+		h.MaxEntries = DefaultMaxEntries
+	}
+	if h.MaxDepth <= 0 {
+		h.MaxDepth = DefaultMaxDepth
+	}
+	if h.Manifest == "" {
+		h.Manifest = DefaultManifest
+	}
+	return h
+}
+
+// HashFile returns the digest of the regular file at name: the hash of its
+// raw bytes (SPEC §4.21.1). name is relative to root, with forward slashes.
+// A symbolic link is followed while it stays inside root.
+//
+// The file is streamed, never held in memory. The error is an *Error.
+func (h Hasher) HashFile(root *os.Root, name string, algorithm Algorithm) (Digest, error) {
+	d, _, err := h.hash(root, name, algorithm, wantFile)
+	return d, err
+}
+
+// HashDir returns the digest of the directory at name (SPEC §4.21.1): for
+// every regular file under it, through all subdirectories, the entry
+//
+//	relative_path + "\0" + lowercase_hex(hash(file_bytes)) + "\n"
+//
+// with relative_path relative to name and separated by "/". The entries are
+// sorted bytewise and the digest is the hash of their concatenation.
+// Symbolic links inside the directory are not followed and contribute
+// nothing; nor do empty directories. Nothing is excluded.
+//
+// When the directory holds the manifest or its signature file the error has
+// CodeCoversManifest; see Error.Observed. The error is always an *Error.
+func (h Hasher) HashDir(root *os.Root, name string, algorithm Algorithm) (Digest, error) {
+	d, _, err := h.hash(root, name, algorithm, wantDir)
+	return d, err
+}
+
+// Hash returns the digest of the unit content at name: HashFile for a
+// regular file and HashDir for a directory. What is on disk decides, not a
+// trailing slash in the path.
+func (h Hasher) Hash(root *os.Root, name string, algorithm Algorithm) (Digest, error) {
+	d, _, err := h.hash(root, name, algorithm, wantEither)
+	return d, err
+}
+
+// HashFile is Hasher.HashFile with the default limits.
+func HashFile(root *os.Root, name string, algorithm Algorithm) (Digest, error) {
+	return Hasher{}.HashFile(root, name, algorithm)
+}
+
+// HashDir is Hasher.HashDir with the default limits.
+func HashDir(root *os.Root, name string, algorithm Algorithm) (Digest, error) {
+	return Hasher{}.HashDir(root, name, algorithm)
+}
+
+// Hash is Hasher.Hash with the default limits.
+func Hash(root *os.Root, name string, algorithm Algorithm) (Digest, error) {
+	return Hasher{}.Hash(root, name, algorithm)
+}
+
+type want uint8
+
+const (
+	wantEither want = iota
+	wantFile
+	wantDir
+)
+
+// facts is what a hash run saw beside the digest.
+type facts struct {
+	// crlf: a text file with CRLF line endings was read.
+	crlf bool
+}
+
+// walker is the state of one hash run.
+type walker struct {
+	lim       Hasher
+	root      *os.Root
+	algorithm Algorithm
+	unit      string // the unit path, cleaned, with forward slashes
+
+	manifest, signature         string      // root-relative, cleaned
+	manifestInfo, signatureInfo fs.FileInfo // nil when the file does not exist
+
+	entries int
+	total   int64
+	crlf    bool
+	covers  bool
+	buf     []byte
+	lines   []string
+}
+
+func (h Hasher) hash(root *os.Root, name string, algorithm Algorithm, wanted want) (Digest, facts, error) {
+	if !algorithm.Supported() {
+		return Digest{}, facts{}, unsupported(algorithm)
+	}
+	if root == nil {
+		return Digest{}, facts{}, &Error{Code: CodeUnreadable, Path: name, Detail: "no root directory"}
+	}
+	if name == "" {
+		return Digest{}, facts{}, &Error{Code: CodeNotFound, Detail: "the path is empty"}
+	}
+	w := &walker{
+		lim:       h.withDefaults(),
+		root:      root,
+		algorithm: algorithm,
+		unit:      path.Clean(name),
+		buf:       make([]byte, 64<<10),
+	}
+	w.manifest = path.Clean(w.lim.Manifest)
+	w.signature = w.manifest + ".sig"
+	// A manifest or signature that does not exist cannot be under the unit;
+	// the error is not one.
+	w.manifestInfo, _ = root.Stat(filepath.FromSlash(w.manifest))
+	w.signatureInfo, _ = root.Stat(filepath.FromSlash(w.signature))
+
+	osName := filepath.FromSlash(name)
+	info, err := root.Stat(osName)
+	if err != nil {
+		return Digest{}, facts{}, w.failure(err, w.unit)
+	}
+	var value string
+	switch {
+	case info.IsDir():
+		if wanted == wantFile {
+			return Digest{}, facts{}, &Error{Code: CodeNotRegular, Path: w.unit, Detail: "a directory, not a file"}
+		}
+		if err := w.walk(osName, "", 0); err != nil {
+			return Digest{}, facts{}, err
+		}
+		// Sorting the whole entries bytewise is what the spec says. It gives
+		// the order of the paths, because "\0" sorts before every byte a
+		// path can hold.
+		sort.Strings(w.lines)
+		sum := algorithm.newHash()
+		for _, line := range w.lines {
+			io.WriteString(sum, line)
+		}
+		value = hex.EncodeToString(sum.Sum(nil))
+	case info.Mode().IsRegular():
+		if wanted == wantDir {
+			return Digest{}, facts{}, &Error{Code: CodeNotDirectory, Path: w.unit, Detail: "a file, not a directory"}
+		}
+		if value, err = w.file(osName, w.unit); err != nil {
+			return Digest{}, facts{}, err
+		}
+	default:
+		// Never opened: opening a named pipe would block.
+		return Digest{}, facts{}, &Error{Code: CodeNotRegular, Path: w.unit, Detail: "neither a regular file nor a directory"}
+	}
+	digest := Digest{Algorithm: algorithm, Value: value}
+	if w.covers {
+		return Digest{}, facts{}, &Error{
+			Code:     CodeCoversManifest,
+			Path:     w.unit,
+			Detail:   "the content includes the manifest or its signature file, so the declared hash would have to cover itself",
+			Observed: digest,
+		}
+	}
+	return digest, facts{crlf: w.crlf}, nil
+}
+
+// walk adds an entry line for every regular file under the directory.
+// osDir is the directory as a path for the root; rel is the same directory
+// relative to the unit, with forward slashes, "" for the unit itself.
+func (w *walker) walk(osDir, rel string, depth int) error {
+	if depth > w.lim.MaxDepth {
+		return &Error{Code: CodeTreeTooDeep, Path: path.Join(w.unit, rel), Detail: fmt.Sprintf("nested deeper than %d directories", w.lim.MaxDepth)}
+	}
+	entries, err := w.readDir(osDir, rel)
+	if err != nil {
+		return err
+	}
+	for _, entry := range entries {
+		name := entry.Name()
+		childRel := name
+		if rel != "" {
+			childRel = rel + "/" + name
+		}
+		regular := entry.Type()&fs.ModeType == 0
+		if !regular && !entry.IsDir() {
+			// A symbolic link, a device, a pipe or a socket: not a regular
+			// file, so not part of the digest (SPEC §4.21.1).
+			continue
+		}
+		if !utf8.ValidString(name) {
+			return &Error{Code: CodeNameNotUTF8, Path: path.Join(w.unit, rel), Detail: fmt.Sprintf("the name %q is not valid UTF-8", name)}
+		}
+		osChild := filepath.Join(osDir, name)
+		if entry.IsDir() {
+			if err := w.walk(osChild, childRel, depth+1); err != nil {
+				return err
+			}
+			continue
+		}
+		value, err := w.file(osChild, path.Join(w.unit, childRel))
+		if err != nil {
+			return err
+		}
+		w.lines = append(w.lines, childRel+"\x00"+value+"\n")
+	}
+	return nil
+}
+
+// readDir reads the entries of one directory, within what is left of
+// MaxEntries. The directory is closed before the walk goes deeper, so the
+// number of open files does not grow with the depth.
+func (w *walker) readDir(osDir, rel string) ([]fs.DirEntry, error) {
+	dirPath := path.Join(w.unit, rel)
+	dir, err := w.root.Open(osDir)
+	if err != nil {
+		return nil, w.failure(err, dirPath)
+	}
+	defer dir.Close()
+	room := w.lim.MaxEntries - w.entries
+	var all []fs.DirEntry
+	for {
+		// One more than there is room for, to tell a full tree from one
+		// that is too large without reading all of a huge directory.
+		batch, err := dir.ReadDir(min(room-len(all)+1, 1024))
+		all = append(all, batch...)
+		if len(all) > room {
+			return nil, &Error{Code: CodeTooManyFiles, Path: w.unit, Detail: fmt.Sprintf("more than %d entries", w.lim.MaxEntries)}
+		}
+		if err == io.EOF {
+			break
+		}
+		if err != nil {
+			return nil, w.failure(err, dirPath)
+		}
+	}
+	w.entries += len(all)
+	return all, nil
+}
+
+// file streams one regular file through the hash and returns the digest in
+// hex. rootPath is the file's path relative to the root, with forward
+// slashes.
+func (w *walker) file(osName, rootPath string) (string, error) {
+	f, err := w.root.Open(osName)
+	if err != nil {
+		return "", w.failure(err, rootPath)
+	}
+	defer f.Close()
+	info, err := f.Stat()
+	if err != nil {
+		return "", w.failure(err, rootPath)
+	}
+	if !info.Mode().IsRegular() {
+		// It was a regular file a moment ago; the tree is changing.
+		return "", &Error{Code: CodeNotRegular, Path: rootPath, Detail: "not a regular file"}
+	}
+	if info.Size() > w.lim.MaxFileSize {
+		return "", w.tooLarge(rootPath, "the file", w.lim.MaxFileSize)
+	}
+	if rootPath == w.manifest || rootPath == w.signature ||
+		(w.manifestInfo != nil && os.SameFile(info, w.manifestInfo)) ||
+		(w.signatureInfo != nil && os.SameFile(info, w.signatureInfo)) {
+		w.covers = true
+	}
+	sum := w.algorithm.newHash()
+	var scan textScan
+	// One byte more than the limit, in case the file grew after Stat.
+	n, err := io.CopyBuffer(io.MultiWriter(sum, &scan), io.LimitReader(f, w.lim.MaxFileSize+1), w.buf)
+	if err != nil {
+		return "", w.failure(err, rootPath)
+	}
+	if n > w.lim.MaxFileSize {
+		return "", w.tooLarge(rootPath, "the file", w.lim.MaxFileSize)
+	}
+	if w.total += n; w.total > w.lim.MaxTotalSize {
+		return "", w.tooLarge(w.unit, "the directory", w.lim.MaxTotalSize)
+	}
+	if scan.crlfText() {
+		w.crlf = true
+	}
+	return hex.EncodeToString(sum.Sum(nil)), nil
+}
+
+func (w *walker) tooLarge(name, what string, limit int64) *Error {
+	return &Error{Code: CodeTooLarge, Path: name, Detail: fmt.Sprintf("%s is larger than %d bytes", what, limit)}
+}
+
+// failure turns an error of the operating system into an *Error with a code.
+func (w *walker) failure(err error, name string) *Error {
+	e := &Error{Path: name, Err: err}
+	switch {
+	case errors.Is(err, fs.ErrNotExist), errors.Is(err, syscall.ENOTDIR):
+		// ENOTDIR: a component of the path is a file, so nothing is there.
+		e.Code = CodeNotFound
+	case escapes(w.root, err):
+		e.Code = CodeEscapesRoot
+	default:
+		e.Code = CodeUnreadable
+	}
+	return e
+}
+
+// escapes reports whether err is the error os.Root gives for a path or a
+// symbolic link that leaves the root. The standard library does not export
+// that error, so it is obtained from the root itself: ".." always escapes.
+func escapes(root *os.Root, err error) bool {
+	_, probe := root.Lstat("..")
+	var pathErr *fs.PathError
+	if !errors.As(probe, &pathErr) {
+		return false
+	}
+	// If a platform reported the probe as a plain system error, comparing
+	// with it would match unrelated failures.
+	var errno syscall.Errno
+	if errors.As(pathErr.Err, &errno) {
+		return false
+	}
+	return errors.Is(err, pathErr.Err)
+}
+
+// textHead is the number of bytes Git examines to decide whether a file is
+// text: a NUL byte within them makes it binary, and Git converts the line
+// endings of text files only.
+const textHead = 8000
+
+// textScan watches the bytes of a file for CRLF line endings.
+type textScan struct {
+	seen   int64
+	binary bool
+	crlf   bool
+	lastCR bool
+}
+
+// Write implements io.Writer. It never fails.
+func (s *textScan) Write(p []byte) (int, error) {
+	if !s.binary && s.seen < textHead {
+		head := p[:min(int64(len(p)), textHead-s.seen)]
+		if bytes.IndexByte(head, 0) >= 0 {
+			s.binary = true
+		}
+	}
+	if !s.crlf && len(p) > 0 {
+		if (s.lastCR && p[0] == '\n') || bytes.Contains(p, []byte("\r\n")) {
+			s.crlf = true
+		}
+		s.lastCR = p[len(p)-1] == '\r'
+	}
+	s.seen += int64(len(p))
+	return len(p), nil
+}
+
+// crlfText reports whether the file is text, by Git's test, and has a CRLF.
+func (s *textScan) crlfText() bool { return s.crlf && !s.binary }

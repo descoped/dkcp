@@ -1,0 +1,735 @@
+{
+  "_note": "Findings T4 (content_hash gaps), T2 (line endings) and C2 (pure functions have no vectors) in docs/spec-findings.md. Each vector names a unit path and an algorithm and gives the digest SPEC §4.21.1 defines, or the outcome of verifying a declared value. A vector without `files` reads the committed directory `tree/`, whose bytes must not change (it holds a file with CRLF line endings and an empty file). A vector with `files` describes a small tree to create first: `content` is UTF-8 text written as is, `symlink` a link target, `directory` an empty directory. The manifest's directory is the root of the tree, and a path may not leave it. Every `digest` was computed with find, sort and shasum (expected.sh in this directory), not with the code under test.",
+  "finding": "T4, T2",
+  "spec": "SPEC.md §4.21; RFC-0019 §3",
+  "tree": "tree",
+  "tree_paths": [
+    "README.md",
+    "Zebra.txt",
+    "binary.bin",
+    "blåbær.md",
+    "crlf.txt",
+    "empty.txt",
+    "nested/a.txt",
+    "nested/deep/note.md",
+    "no-newline.txt",
+    "sub.txt",
+    "sub/x.txt",
+    "with space.txt"
+  ],
+  "vectors": [
+    {
+      "name": "file-empty-sha256",
+      "path": "empty.txt",
+      "algorithm": "sha256",
+      "expect": "digest",
+      "digest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "note": "An empty file: the hash of no bytes."
+    },
+    {
+      "name": "file-empty-sha384",
+      "path": "empty.txt",
+      "algorithm": "sha384",
+      "expect": "digest",
+      "digest": "38b060a751ac96384cd9327eb1b1e36a21fdb71114be07434c0cc7bf63f6e1da274edebfe76f65fbd51ad2f14898b95b",
+      "note": "The same with SHA-384."
+    },
+    {
+      "name": "file-empty-sha512",
+      "path": "empty.txt",
+      "algorithm": "sha512",
+      "expect": "digest",
+      "digest": "cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e",
+      "note": "The same with SHA-512."
+    },
+    {
+      "name": "file-text",
+      "path": "README.md",
+      "algorithm": "sha256",
+      "expect": "digest",
+      "digest": "3852a9f05a0ef32dac9e803f7aedcdbfe747791d9568390c8cca54af238a4c63",
+      "note": "A file is the hash of its raw bytes."
+    },
+    {
+      "name": "file-crlf",
+      "path": "crlf.txt",
+      "algorithm": "sha256",
+      "expect": "digest",
+      "digest": "a6ad0f6d0647ff79b6c9fbce44e1f9955b395b563f661705a691949bf6e0a75e",
+      "note": "CRLF line endings are part of the bytes: nothing is converted (rule R6)."
+    },
+    {
+      "name": "file-no-final-newline",
+      "path": "no-newline.txt",
+      "algorithm": "sha256",
+      "expect": "digest",
+      "digest": "e421985de8560d2d2847361afd20f82baf462e4ae68b199b19d664a7e4c2428d",
+      "note": "No newline is added."
+    },
+    {
+      "name": "file-non-ascii-name",
+      "path": "blåbær.md",
+      "algorithm": "sha256",
+      "expect": "digest",
+      "digest": "3dd2850f452238f4fc44f395d6a470916b757fe4577ff1bcde88f68a5a55cb6f",
+      "note": "The name is UTF-8 in NFC; a file digest does not cover the name."
+    },
+    {
+      "name": "file-binary",
+      "path": "binary.bin",
+      "algorithm": "sha256",
+      "expect": "digest",
+      "digest": "9d0c38e7aafe062c3a6dfc561e42771ec997d9359bb3d417ac4775a303292964",
+      "note": "Every byte value."
+    },
+    {
+      "name": "file-nested",
+      "path": "nested/deep/note.md",
+      "algorithm": "sha256",
+      "expect": "digest",
+      "digest": "a451c4602e428032b704716f7a2ef3a4518bc23b75af32d16a8e17b73a14a577",
+      "note": "A file three levels down."
+    },
+    {
+      "name": "file-through-dot-dot",
+      "path": "nested/../README.md",
+      "algorithm": "sha256",
+      "expect": "digest",
+      "digest": "3852a9f05a0ef32dac9e803f7aedcdbfe747791d9568390c8cca54af238a4c63",
+      "note": "A path that stays inside the manifest's directory."
+    },
+    {
+      "name": "directory-root-sha256",
+      "path": ".",
+      "algorithm": "sha256",
+      "expect": "digest",
+      "digest": "d801de1a818a250e101a82a7d6af2510bfa593d8e493e92b22f76c5a98d1cbb4",
+      "note": "The whole tree. The entries are sorted bytewise: README.md and Zebra.txt before the lower-case names, sub.txt before sub/x.txt, the empty file included, the non-ASCII name by its UTF-8 bytes."
+    },
+    {
+      "name": "directory-root-sha384",
+      "path": ".",
+      "algorithm": "sha384",
+      "expect": "digest",
+      "digest": "0d5e4edbd5557d33fc45f948d7dcaf64a6fd4cb67bae9f90fc93b5e7add21a1112745cd7faacd7d22fd3516955275bd0",
+      "note": "The same with SHA-384: the file digests inside the entries are SHA-384 too."
+    },
+    {
+      "name": "directory-root-sha512",
+      "path": ".",
+      "algorithm": "sha512",
+      "expect": "digest",
+      "digest": "efc3e14da7caf2a7d1dd2dd4993d986e19e4c676e735019eda5f0ffb5835ce016cd61df636d333afe1bc6bf021990a3d336ed07ccb3cb630bdf20f89ef79934f",
+      "note": "The same with SHA-512."
+    },
+    {
+      "name": "directory-nested",
+      "path": "nested",
+      "algorithm": "sha256",
+      "expect": "digest",
+      "digest": "250e263f2c5c3a8a56f5046a7bcfe3b9a8bc685f69ba958d8cb48ae81eaa9381",
+      "note": "Paths in the entries are relative to the unit path: a.txt and deep/note.md."
+    },
+    {
+      "name": "directory-trailing-slash",
+      "path": "nested/",
+      "algorithm": "sha256",
+      "expect": "digest",
+      "digest": "250e263f2c5c3a8a56f5046a7bcfe3b9a8bc685f69ba958d8cb48ae81eaa9381",
+      "note": "A trailing slash changes nothing."
+    },
+    {
+      "name": "directory-deep",
+      "path": "nested/deep",
+      "algorithm": "sha256",
+      "expect": "digest",
+      "digest": "6035272431f4f1832f97737a98ab18edd24b27afa47180537ccf1252d9bce374",
+      "note": "One entry."
+    },
+    {
+      "name": "directory-sub",
+      "path": "sub",
+      "algorithm": "sha256",
+      "expect": "digest",
+      "digest": "ffd4440a5a6eee8d60c58ff6653c5ffa5129adfca03cb14fd65f1b236e333bbf",
+      "note": "One entry: x.txt."
+    },
+    {
+      "name": "verify-match",
+      "path": "README.md",
+      "algorithm": "sha256",
+      "declared": "3852a9f05a0ef32dac9e803f7aedcdbfe747791d9568390c8cca54af238a4c63",
+      "expect": "verified",
+      "digest": "3852a9f05a0ef32dac9e803f7aedcdbfe747791d9568390c8cca54af238a4c63",
+      "note": "The declared value equals the digest."
+    },
+    {
+      "name": "verify-upper-case-hex",
+      "path": "README.md",
+      "algorithm": "sha256",
+      "declared": "3852A9F05A0EF32DAC9E803F7AEDCDBFE747791D9568390C8CCA54AF238A4C63",
+      "expect": "verified",
+      "digest": "3852a9f05a0ef32dac9e803f7aedcdbfe747791d9568390c8cca54af238a4c63",
+      "note": "Declared hex is compared without regard to case (finding T4). `digest` is always lower case."
+    },
+    {
+      "name": "verify-mixed-case-hex",
+      "path": "README.md",
+      "algorithm": "sha256",
+      "declared": "3852A9F05A0EF32DAC9E803F7AEDCDBFe747791d9568390c8cca54af238a4c63",
+      "expect": "verified",
+      "digest": "3852a9f05a0ef32dac9e803f7aedcdbfe747791d9568390c8cca54af238a4c63",
+      "note": "Mixed case."
+    },
+    {
+      "name": "verify-directory-match",
+      "path": ".",
+      "algorithm": "sha256",
+      "declared": "d801de1a818a250e101a82a7d6af2510bfa593d8e493e92b22f76c5a98d1cbb4",
+      "expect": "verified",
+      "digest": "d801de1a818a250e101a82a7d6af2510bfa593d8e493e92b22f76c5a98d1cbb4",
+      "note": "A directory unit."
+    },
+    {
+      "name": "mismatch-file",
+      "path": "README.md",
+      "algorithm": "sha256",
+      "declared": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "expect": "mismatch",
+      "digest": "3852a9f05a0ef32dac9e803f7aedcdbfe747791d9568390c8cca54af238a4c63",
+      "code": "content_hash_mismatch",
+      "hints": [],
+      "note": "The observed digest is reported (SPEC §4.21.2). No CRLF in the file, so no hint."
+    },
+    {
+      "name": "mismatch-crlf-file",
+      "path": "crlf.txt",
+      "algorithm": "sha256",
+      "declared": "c2097f55f01fc297fc7f4acf21438123e06e4d409a818524428534e850642f4f",
+      "expect": "mismatch",
+      "digest": "a6ad0f6d0647ff79b6c9fbce44e1f9955b395b563f661705a691949bf6e0a75e",
+      "code": "content_hash_mismatch",
+      "hints": [
+        "crlf_suspected"
+      ],
+      "note": "The declared value is the digest of the same text with LF line endings, as on the machine that signed. The checkout has CRLF. The hint names the likely cause (finding T2)."
+    },
+    {
+      "name": "mismatch-directory-with-crlf-file",
+      "path": ".",
+      "algorithm": "sha256",
+      "declared": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "expect": "mismatch",
+      "digest": "d801de1a818a250e101a82a7d6af2510bfa593d8e493e92b22f76c5a98d1cbb4",
+      "code": "content_hash_mismatch",
+      "hints": [
+        "crlf_suspected"
+      ],
+      "note": "A directory digest cannot say which file differs; the hint is given because a text file under the directory has CRLF."
+    },
+    {
+      "name": "mismatch-directory-without-crlf",
+      "path": "sub",
+      "algorithm": "sha256",
+      "declared": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "expect": "mismatch",
+      "digest": "ffd4440a5a6eee8d60c58ff6653c5ffa5129adfca03cb14fd65f1b236e333bbf",
+      "code": "content_hash_mismatch",
+      "hints": [],
+      "note": "No file under sub has CRLF."
+    },
+    {
+      "name": "mismatch-binary-with-crlf-bytes",
+      "path": "binary.bin",
+      "algorithm": "sha256",
+      "declared": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "expect": "mismatch",
+      "digest": "9d0c38e7aafe062c3a6dfc561e42771ec997d9359bb3d417ac4775a303292964",
+      "code": "content_hash_mismatch",
+      "hints": [],
+      "note": "The file holds the bytes CR LF but also a NUL in its first 8000 bytes: version control treats it as binary and does not convert it, so no hint."
+    },
+    {
+      "name": "error-algorithm-md5",
+      "path": "README.md",
+      "algorithm": "md5",
+      "declared": "d41d8cd98f00b204e9800998ecf8427e",
+      "expect": "error",
+      "code": "content_hash_algorithm_unsupported",
+      "note": "Only sha256, sha384 and sha512 (SPEC §4.21)."
+    },
+    {
+      "name": "error-algorithm-upper-case",
+      "path": "README.md",
+      "algorithm": "SHA256",
+      "declared": "3852a9f05a0ef32dac9e803f7aedcdbfe747791d9568390c8cca54af238a4c63",
+      "expect": "error",
+      "code": "content_hash_algorithm_unsupported",
+      "note": "The algorithm name is an enumeration value and is matched exactly."
+    },
+    {
+      "name": "error-algorithm-empty",
+      "path": "README.md",
+      "algorithm": "",
+      "declared": "3852a9f05a0ef32dac9e803f7aedcdbfe747791d9568390c8cca54af238a4c63",
+      "expect": "error",
+      "code": "content_hash_algorithm_unsupported",
+      "note": "No algorithm."
+    },
+    {
+      "name": "error-value-too-short",
+      "path": "README.md",
+      "algorithm": "sha256",
+      "declared": "3852a9f05a0ef32dac9e803f7aedcdbfe747791d",
+      "expect": "error",
+      "code": "content_hash_value_malformed",
+      "note": "A SHA-256 digest has 64 hex digits. A cut value is malformed, not a mismatch."
+    },
+    {
+      "name": "error-value-wrong-length-for-algorithm",
+      "path": "README.md",
+      "algorithm": "sha512",
+      "declared": "3852a9f05a0ef32dac9e803f7aedcdbfe747791d9568390c8cca54af238a4c63",
+      "expect": "error",
+      "code": "content_hash_value_malformed",
+      "note": "64 hex digits declared as sha512."
+    },
+    {
+      "name": "error-value-not-hex",
+      "path": "README.md",
+      "algorithm": "sha256",
+      "declared": "z852a9f05a0ef32dac9e803f7aedcdbfe747791d9568390c8cca54af238a4c63",
+      "expect": "error",
+      "code": "content_hash_value_malformed",
+      "note": "Not hex."
+    },
+    {
+      "name": "error-value-with-prefix",
+      "path": "README.md",
+      "algorithm": "sha256",
+      "declared": "sha256:3852a9f05a0ef32dac9e803f7aedcdbfe747791d9568390c8cca54af238a4c63",
+      "expect": "error",
+      "code": "content_hash_value_malformed",
+      "note": "The algorithm has its own field."
+    },
+    {
+      "name": "error-value-empty",
+      "path": "README.md",
+      "algorithm": "sha256",
+      "declared": "",
+      "expect": "error",
+      "code": "content_hash_value_malformed",
+      "note": "No value."
+    },
+    {
+      "name": "error-missing-file",
+      "path": "missing.md",
+      "algorithm": "sha256",
+      "declared": "3852a9f05a0ef32dac9e803f7aedcdbfe747791d9568390c8cca54af238a4c63",
+      "expect": "error",
+      "code": "content_not_found",
+      "note": "Nothing at the path."
+    },
+    {
+      "name": "error-file-used-as-directory",
+      "path": "README.md/x",
+      "algorithm": "sha256",
+      "declared": "3852a9f05a0ef32dac9e803f7aedcdbfe747791d9568390c8cca54af238a4c63",
+      "expect": "error",
+      "code": "content_not_found",
+      "note": "A file is not a directory, so nothing is at the path."
+    },
+    {
+      "name": "error-parent-directory",
+      "path": "../content-hash.json",
+      "algorithm": "sha256",
+      "declared": "3852a9f05a0ef32dac9e803f7aedcdbfe747791d9568390c8cca54af238a4c63",
+      "expect": "error",
+      "code": "content_escapes_root",
+      "note": "The path leaves the manifest's directory."
+    },
+    {
+      "name": "error-absolute-path",
+      "path": "/etc/hosts",
+      "algorithm": "sha256",
+      "declared": "3852a9f05a0ef32dac9e803f7aedcdbfe747791d9568390c8cca54af238a4c63",
+      "expect": "error",
+      "code": "content_escapes_root",
+      "note": "An absolute path leaves the manifest's directory."
+    },
+    {
+      "name": "error-dot-dot-through-directory",
+      "path": "nested/../../content-hash.json",
+      "algorithm": "sha256",
+      "declared": "3852a9f05a0ef32dac9e803f7aedcdbfe747791d9568390c8cca54af238a4c63",
+      "expect": "error",
+      "code": "content_escapes_root",
+      "note": "Leaves the directory after entering a subdirectory."
+    },
+    {
+      "name": "manifest-in-directory-unit",
+      "files": [
+        {
+          "path": "knowledge.yaml",
+          "content": "kcp_version: \"0.34\"\nproject: content-hash-fixture\nversion: 1.0.0\nunits:\n  - id: everything\n    path: .\n    intent: \"A directory unit that contains its own manifest\"\n    content_hash:\n      algorithm: sha256\n      value: \"0000000000000000000000000000000000000000000000000000000000000000\"\n"
+        },
+        {
+          "path": "knowledge.yaml.sig",
+          "content": "{\"key_id\":\"example\",\"algorithm\":\"EdDSA\",\"public_key\":\"\",\"signature\":\"\"}\n"
+        },
+        {
+          "path": "docs/guide.md",
+          "content": "# Guide\n"
+        }
+      ],
+      "path": ".",
+      "algorithm": "sha256",
+      "expect": "error",
+      "code": "hash_covers_manifest",
+      "digest": "2255e940834111f27b7e337c6231c271290ce4e831099dd0d2b6b46d6123d4c6",
+      "note": "The unit's directory holds the manifest and its signature file. The manifest holds the hash, so the hash would have to cover itself: no value can be written that verifies (finding T4). `digest` is the digest with no exclusion, as SPEC §4.21.1 defines it, which is what an implementation without this check observes."
+    },
+    {
+      "name": "manifest-outside-directory-unit",
+      "files": [
+        {
+          "path": "knowledge.yaml",
+          "content": "kcp_version: \"0.34\"\nproject: content-hash-fixture\nversion: 1.0.0\nunits:\n  - id: everything\n    path: .\n    intent: \"A directory unit that contains its own manifest\"\n    content_hash:\n      algorithm: sha256\n      value: \"0000000000000000000000000000000000000000000000000000000000000000\"\n"
+        },
+        {
+          "path": "knowledge.yaml.sig",
+          "content": "{\"key_id\":\"example\",\"algorithm\":\"EdDSA\",\"public_key\":\"\",\"signature\":\"\"}\n"
+        },
+        {
+          "path": "docs/guide.md",
+          "content": "# Guide\n"
+        }
+      ],
+      "path": "docs",
+      "algorithm": "sha256",
+      "expect": "digest",
+      "digest": "725789117d271646f253dc710caf9d517b64aba5ba5e88eebaf46405d4465a94",
+      "note": "The same files with the unit one level down: the manifest is not under it."
+    },
+    {
+      "name": "manifest-only-signature-missing",
+      "files": [
+        {
+          "path": "knowledge.yaml",
+          "content": "kcp_version: \"0.34\"\nproject: content-hash-fixture\nversion: 1.0.0\nunits:\n  - id: everything\n    path: .\n    intent: \"A directory unit that contains its own manifest\"\n    content_hash:\n      algorithm: sha256\n      value: \"0000000000000000000000000000000000000000000000000000000000000000\"\n"
+        },
+        {
+          "path": "docs/guide.md",
+          "content": "# Guide\n"
+        }
+      ],
+      "path": ".",
+      "algorithm": "sha256",
+      "expect": "error",
+      "code": "hash_covers_manifest",
+      "digest": "22b39dbaaf1591fa620ef5903c2703958d386887e1385547e69a306778460f45",
+      "note": "An unsigned manifest in the unit's directory is refused as well."
+    },
+    {
+      "name": "file-unit-is-the-manifest",
+      "files": [
+        {
+          "path": "knowledge.yaml",
+          "content": "kcp_version: \"0.34\"\nproject: content-hash-fixture\nversion: 1.0.0\nunits:\n  - id: everything\n    path: .\n    intent: \"A directory unit that contains its own manifest\"\n    content_hash:\n      algorithm: sha256\n      value: \"0000000000000000000000000000000000000000000000000000000000000000\"\n"
+        },
+        {
+          "path": "knowledge.yaml.sig",
+          "content": "{\"key_id\":\"example\",\"algorithm\":\"EdDSA\",\"public_key\":\"\",\"signature\":\"\"}\n"
+        },
+        {
+          "path": "docs/guide.md",
+          "content": "# Guide\n"
+        }
+      ],
+      "path": "knowledge.yaml",
+      "algorithm": "sha256",
+      "expect": "error",
+      "code": "hash_covers_manifest",
+      "digest": "c78681aced5f0d0174b35e4f652f705abef6e2083f380859156fb0871d0f3150",
+      "note": "A file unit that is the manifest itself."
+    },
+    {
+      "name": "file-unit-is-the-signature",
+      "files": [
+        {
+          "path": "knowledge.yaml",
+          "content": "kcp_version: \"0.34\"\nproject: content-hash-fixture\nversion: 1.0.0\nunits:\n  - id: everything\n    path: .\n    intent: \"A directory unit that contains its own manifest\"\n    content_hash:\n      algorithm: sha256\n      value: \"0000000000000000000000000000000000000000000000000000000000000000\"\n"
+        },
+        {
+          "path": "knowledge.yaml.sig",
+          "content": "{\"key_id\":\"example\",\"algorithm\":\"EdDSA\",\"public_key\":\"\",\"signature\":\"\"}\n"
+        },
+        {
+          "path": "docs/guide.md",
+          "content": "# Guide\n"
+        }
+      ],
+      "path": "knowledge.yaml.sig",
+      "algorithm": "sha256",
+      "expect": "error",
+      "code": "hash_covers_manifest",
+      "digest": "532837336dd979db082d843cdffb8367f2c87769ed05660819114c9954d06041",
+      "note": "The signature covers the manifest and the manifest would cover the signature."
+    },
+    {
+      "name": "manifest-reached-through-symlink",
+      "files": [
+        {
+          "path": "knowledge.yaml",
+          "content": "kcp_version: \"0.34\"\nproject: content-hash-fixture\nversion: 1.0.0\nunits:\n  - id: everything\n    path: .\n    intent: \"A directory unit that contains its own manifest\"\n    content_hash:\n      algorithm: sha256\n      value: \"0000000000000000000000000000000000000000000000000000000000000000\"\n"
+        },
+        {
+          "path": "knowledge.yaml.sig",
+          "content": "{\"key_id\":\"example\",\"algorithm\":\"EdDSA\",\"public_key\":\"\",\"signature\":\"\"}\n"
+        },
+        {
+          "path": "docs/guide.md",
+          "content": "# Guide\n"
+        },
+        {
+          "path": "all",
+          "symlink": "."
+        }
+      ],
+      "path": "all",
+      "algorithm": "sha256",
+      "expect": "error",
+      "code": "hash_covers_manifest",
+      "digest": "2255e940834111f27b7e337c6231c271290ce4e831099dd0d2b6b46d6123d4c6",
+      "note": "The unit path is a symbolic link to the manifest's directory. The check is on the file, not on the spelling of the path."
+    },
+    {
+      "name": "manifest-in-subdirectory",
+      "files": [
+        {
+          "path": "docs/kcp.yaml",
+          "content": "kcp_version: \"0.34\"\nproject: content-hash-fixture\nversion: 1.0.0\nunits:\n  - id: everything\n    path: .\n    intent: \"A directory unit that contains its own manifest\"\n    content_hash:\n      algorithm: sha256\n      value: \"0000000000000000000000000000000000000000000000000000000000000000\"\n"
+        },
+        {
+          "path": "docs/guide.md",
+          "content": "# Guide\n"
+        }
+      ],
+      "manifest": "docs/kcp.yaml",
+      "path": "docs",
+      "algorithm": "sha256",
+      "expect": "error",
+      "code": "hash_covers_manifest",
+      "digest": "66964dd6f3a1f356d5da45df33151cf6c63c5fed7dfce9b221feb2f2f845ebb1",
+      "note": "The manifest may have another name and place; here the root is the project directory and the manifest is docs/kcp.yaml (SPEC §1.2 allows a manifest in docs/)."
+    },
+    {
+      "name": "other-manifest-is-content",
+      "files": [
+        {
+          "path": "knowledge.yaml",
+          "content": "kcp_version: \"0.34\"\nproject: content-hash-fixture\nversion: 1.0.0\nunits:\n  - id: everything\n    path: .\n    intent: \"A directory unit that contains its own manifest\"\n    content_hash:\n      algorithm: sha256\n      value: \"0000000000000000000000000000000000000000000000000000000000000000\"\n"
+        },
+        {
+          "path": "services/api/knowledge.yaml",
+          "content": "kcp_version: \"0.34\"\nproject: api\nversion: 1.0.0\nunits: []\n"
+        },
+        {
+          "path": "services/api/README.md",
+          "content": "# API\n"
+        }
+      ],
+      "path": "services",
+      "algorithm": "sha256",
+      "expect": "digest",
+      "digest": "4f4653c0bc27445e9504f713c992b8368d99c1b5937fbd58685e0dc5a2a20a26",
+      "note": "A file named knowledge.yaml deeper in the tree is the manifest of another directory and ordinary content here."
+    },
+    {
+      "name": "symlinks-not-followed",
+      "files": [
+        {
+          "path": "a.md",
+          "content": "a\n"
+        },
+        {
+          "path": "sub/b.md",
+          "content": "b\n"
+        },
+        {
+          "path": "link-to-file.md",
+          "symlink": "a.md"
+        },
+        {
+          "path": "link-to-directory",
+          "symlink": "sub"
+        },
+        {
+          "path": "dangling",
+          "symlink": "nowhere"
+        }
+      ],
+      "path": ".",
+      "algorithm": "sha256",
+      "expect": "digest",
+      "digest": "6b8866b2bb4ab259d25ca41e8a65a80d8104c35d11772ce474d40d8a368838f7",
+      "note": "Symbolic links inside a directory unit are not regular files: the entries are a.md and sub/b.md only (SPEC §4.21.1)."
+    },
+    {
+      "name": "unit-path-is-symlink-to-directory",
+      "files": [
+        {
+          "path": "v2/doc.md",
+          "content": "version 2\n"
+        },
+        {
+          "path": "current",
+          "symlink": "v2"
+        }
+      ],
+      "path": "current",
+      "algorithm": "sha256",
+      "expect": "digest",
+      "digest": "fe79daabef194e18be1b587db4d99be6de29eeacc473985dc0868a5c03a97269",
+      "note": "The unit path itself is a symbolic link that stays inside the manifest's directory: it is followed (finding T4). The digest is that of v2."
+    },
+    {
+      "name": "unit-path-is-symlink-to-file",
+      "files": [
+        {
+          "path": "v2/doc.md",
+          "content": "version 2\n"
+        },
+        {
+          "path": "latest.md",
+          "symlink": "v2/doc.md"
+        }
+      ],
+      "path": "latest.md",
+      "algorithm": "sha256",
+      "expect": "digest",
+      "digest": "b03d44cd60d71de68a4aca7808c6f768802f6d6c414430ff8ccea10c1aa57b4c",
+      "note": "A file unit through a symbolic link inside the manifest's directory."
+    },
+    {
+      "name": "unit-path-symlink-leaves-root",
+      "files": [
+        {
+          "path": "a.md",
+          "content": "a\n"
+        },
+        {
+          "path": "out",
+          "symlink": "../outside"
+        }
+      ],
+      "path": "out",
+      "algorithm": "sha256",
+      "expect": "error",
+      "code": "content_escapes_root",
+      "note": "A symbolic link that leaves the manifest's directory is refused, whatever it points at."
+    },
+    {
+      "name": "unit-path-symlink-absolute",
+      "files": [
+        {
+          "path": "a.md",
+          "content": "a\n"
+        },
+        {
+          "path": "hosts",
+          "symlink": "/etc/hosts"
+        }
+      ],
+      "path": "hosts",
+      "algorithm": "sha256",
+      "expect": "error",
+      "code": "content_escapes_root",
+      "note": "An absolute symbolic link leaves the manifest's directory."
+    },
+    {
+      "name": "empty-directory",
+      "files": [
+        {
+          "path": "empty",
+          "directory": true
+        }
+      ],
+      "path": "empty",
+      "algorithm": "sha256",
+      "expect": "digest",
+      "digest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "note": "A directory with no files has the digest of no bytes, the same as an empty file. The spec does not say so in words; it follows from the definition."
+    },
+    {
+      "name": "empty-subdirectories-leave-no-trace",
+      "files": [
+        {
+          "path": "a.md",
+          "content": "a\n"
+        },
+        {
+          "path": "empty/inner",
+          "directory": true
+        }
+      ],
+      "path": ".",
+      "algorithm": "sha256",
+      "expect": "digest",
+      "digest": "4cbddb0011b1b98e11f8d1ec3538e3f522e05b95f1d782d6c84262518ee41269",
+      "note": "Only regular files make entries. The digest equals that of a directory with a.md alone."
+    },
+    {
+      "name": "only-a",
+      "files": [
+        {
+          "path": "a.md",
+          "content": "a\n"
+        }
+      ],
+      "path": ".",
+      "algorithm": "sha256",
+      "expect": "digest",
+      "digest": "4cbddb0011b1b98e11f8d1ec3538e3f522e05b95f1d782d6c84262518ee41269",
+      "note": "The directory of the vector above without its empty subdirectories: the same digest."
+    },
+    {
+      "name": "entry-order-is-bytewise",
+      "files": [
+        {
+          "path": "a/b",
+          "content": "1\n"
+        },
+        {
+          "path": "a.b",
+          "content": "2\n"
+        },
+        {
+          "path": "a-b",
+          "content": "3\n"
+        },
+        {
+          "path": "a b",
+          "content": "4\n"
+        },
+        {
+          "path": "B",
+          "content": "5\n"
+        },
+        {
+          "path": "é",
+          "content": "6\n"
+        },
+        {
+          "path": "z",
+          "content": "7\n"
+        }
+      ],
+      "path": ".",
+      "algorithm": "sha256",
+      "expect": "digest",
+      "digest": "64dd3544cbad0728d57cf01e7a47f060296fc5c04b84905f7566ff1a18ebd074",
+      "note": "Bytewise order of the entries: 'B', 'a b', 'a-b', 'a.b', 'a/b', 'z', 'é'. A sort by locale, or one that sorts directories first, gives another digest."
+    }
+  ]
+}

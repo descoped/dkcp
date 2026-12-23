@@ -1,0 +1,91 @@
+package integrity
+
+import (
+	"errors"
+	"os"
+)
+
+// Status is the outcome of Verify.
+type Status string
+
+const (
+	// StatusVerified: the content has the declared digest.
+	StatusVerified Status = "verified"
+	// StatusMismatch: the content has another digest, in Result.Observed.
+	StatusMismatch Status = "mismatch"
+	// StatusError: the content could not be verified. Result.Code says why.
+	// A caller treats it as it treats a mismatch: the unit is not verified.
+	StatusError Status = "error"
+)
+
+// Result is what Verify found.
+type Result struct {
+	// Status is the outcome.
+	Status Status
+	// Code is "" when verified, CodeMismatch for a mismatch, and the code
+	// of the error otherwise.
+	Code string
+	// Declared is the declared digest, with its value in lower case. It is
+	// the zero Digest when the declaration itself was refused.
+	Declared Digest
+	// Observed is the digest of the content: equal to Declared when
+	// verified, the other digest for a mismatch, and for
+	// CodeCoversManifest the digest with no exclusion. It is the zero
+	// Digest for every other error.
+	Observed Digest
+	// Hints are codes that name a likely cause of a mismatch, such as
+	// HintCRLFSuspected.
+	Hints []string
+	// Err is the *Error when Status is StatusError, and nil otherwise.
+	Err error
+}
+
+// Verified reports whether the content has the declared digest.
+func (r Result) Verified() bool { return r.Status == StatusVerified }
+
+// Verify computes the digest of the unit content at unitPath, a regular file
+// or a directory, and compares it with the declared digest. unitPath is
+// relative to root, with forward slashes.
+//
+// It returns StatusError, never a wrong StatusVerified, when the declared
+// digest is not well formed, when the content is missing, leaves the root or
+// exceeds a limit, and when the content includes the manifest or its
+// signature file (CodeCoversManifest). It does not panic on any input.
+//
+// A mismatch carries HintCRLFSuspected when the content holds a text file
+// with CRLF line endings. For a directory the hint means some file under it
+// does; the digest cannot tell which file changed.
+func (h Hasher) Verify(root *os.Root, unitPath string, declared Digest) Result {
+	// A Digest may have been built by hand; read it again as a declaration.
+	declared, err := Parse(string(declared.Algorithm), declared.Value)
+	if err != nil {
+		return failed(Digest{}, err)
+	}
+	observed, seen, err := h.hash(root, unitPath, declared.Algorithm, wantEither)
+	if err != nil {
+		return failed(declared, err)
+	}
+	if observed == declared {
+		return Result{Status: StatusVerified, Declared: declared, Observed: observed}
+	}
+	r := Result{Status: StatusMismatch, Code: CodeMismatch, Declared: declared, Observed: observed}
+	if seen.crlf {
+		r.Hints = append(r.Hints, HintCRLFSuspected)
+	}
+	return r
+}
+
+// Verify is Hasher.Verify with the default limits.
+func Verify(root *os.Root, unitPath string, declared Digest) Result {
+	return Hasher{}.Verify(root, unitPath, declared)
+}
+
+func failed(declared Digest, err error) Result {
+	r := Result{Status: StatusError, Code: CodeUnreadable, Declared: declared, Err: err}
+	var e *Error
+	if errors.As(err, &e) {
+		r.Code = e.Code
+		r.Observed = e.Observed
+	}
+	return r
+}
