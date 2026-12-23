@@ -15,7 +15,7 @@ beside it may. Tests, CI scripts and other programs match the code.
   in [`spec-findings.md`](spec-findings.md).
 - Two packages may use one word for the same thing; such a code is listed under each.
 
-312 codes in 8 packages.
+316 codes in 8 packages.
 
 ## Reading and validating a manifest
 
@@ -38,6 +38,8 @@ The diagnostics of `dkcp validate`, from the packages `document`, `manifest` and
 | `too_deep` | error | The document nests deeper than the depth limit. |  |
 | `expanded_too_large` | error | The document holds more scalar text than the limit once its aliases are expanded. |  |
 | `unsupported_line_break` | error | The file contains NEL (U+0085), LS (U+2028) or PS (U+2029). YAML 1.1 reads them as line breaks and YAML 1.2 does not, so loaders of the two versions would read different documents. |  |
+| `yaml_version_unsupported` | error | The file has a %YAML directive that names a version other than 1.2. A manifest is YAML 1.2 (SPEC §2); a file that declares 1.1 asks to be read by other rules, and no later version exists to read it by. | SPEC §2 |
+| `tag_directive_unsupported` | error | The file has a %TAG directive. Its only use is to shorten tags outside the YAML 1.2 core schema, which are refused themselves (UnsupportedTag). |  |
 | `root_not_mapping` | error | The top level of the file is not a mapping. |  |
 | `wrong_type` | warning | A field has a value of the wrong type, such as "yes" in a boolean field. The field is treated as not declared (SPEC §2.1, applied to every type). | SPEC §2.1 |
 | `near_miss_field` | warning | An unknown field name is one or two edits from a known one and is probably a misspelling. The field is ignored. |  |
@@ -69,7 +71,9 @@ The diagnostics of `dkcp validate`, from the packages `document`, `manifest` and
 | `alias_collision` | warning (error with `--strict`) | An alias equals a unit id or an alias declared earlier. | SPEC §4 |
 | `too_many_aliases` | warning | A unit declares more than 100 aliases. | SPEC §4 |
 | `trigger_too_long` | warning (error with `--strict`) | A trigger is longer than 60 Unicode code points. A consumer cuts it. | SPEC §4 |
-| `too_many_triggers` | warning (error with `--strict`) | A unit declares more than 20 triggers. A consumer ignores the rest. | SPEC §4 |
+| `too_many_triggers` | warning (error with `--strict`) | A unit declares more than 20 triggers. A consumer reads the first 20 that are not empty and not repeated. | SPEC §4 |
+| `trigger_empty` | warning | A trigger holds nothing but white space (the Unicode White_Space property, so U+00A0 and U+3000 count). A consumer leaves it out. | SPEC §4 |
+| `trigger_duplicate` | warning | A trigger equals an earlier trigger of the same unit without regard to letter case. A consumer reads the first. | SPEC §4 |
 | `not_for_strict_without_not_for` | warning | not_for_strict is set on a unit with no not_for entries. | SPEC §4 |
 | `deprecated_without_successor` | warning | A unit is deprecated and no unit supersedes it. | SPEC §4 |
 | `content_hash_malformed` | error | A hash is not a mapping of algorithm and a hexadecimal value. | SPEC §4 |
