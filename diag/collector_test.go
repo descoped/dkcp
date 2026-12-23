@@ -147,3 +147,46 @@ func TestCollectorOmittedCountDoesNotOverflow(t *testing.T) {
 		t.Errorf("the notice: %v", notice)
 	}
 }
+
+// TestCollectorAddNotice: a diagnostic about the run as a whole is listed
+// for every limit of 3 or more and every number of diagnostics before it,
+// the first error stays listed beside it, and the limit and the count of
+// what is not listed hold.
+func TestCollectorAddNotice(t *testing.T) {
+	for _, severity := range []diag.Severity{diag.SeverityInfo, diag.SeverityError} {
+		about := diag.Diagnostic{Code: "about", Severity: severity}
+		for limit := diag.MinLimit; limit <= 6; limit++ {
+			for n := 0; n <= 12; n++ {
+				for errorAt := -1; errorAt < n; errorAt++ {
+					c := diag.NewCollector(limit)
+					for i := 0; i < n; i++ {
+						if i == errorAt {
+							c.Add(problem(i))
+						} else {
+							c.Add(warning(i))
+						}
+					}
+					c.AddNotice(about)
+					c.Sort()
+					got := c.Diagnostics()
+					name := fmt.Sprintf("severity %s, limit %d, %d before, error at %d", severity, limit, n, errorAt)
+					if len(got) != min(n+1, limit) {
+						t.Fatalf("%s: %d entries returned", name, len(got))
+					}
+					if errorAt >= 0 && !diag.Has(got, "e") {
+						t.Fatalf("%s: the first error is not listed: %v", name, got)
+					}
+					if (limit > diag.MinLimit || errorAt < 0) && !diag.Has(got, "about") {
+						t.Fatalf("%s: the notice is not listed: %v", name, got)
+					}
+					if n+1 > limit {
+						want := fmt.Sprintf("%d more diagnostics are not listed", n+1-(limit-1))
+						if last := got[len(got)-1]; last.Message != want {
+							t.Fatalf("%s: last %v, want %q", name, last, want)
+						}
+					}
+				}
+			}
+		}
+	}
+}

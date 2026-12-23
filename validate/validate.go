@@ -56,7 +56,10 @@ type Options struct {
 	// in the order of the rules are listed, and the last entry, with the
 	// code diagnostics_truncated, says how many are not. If any diagnostic
 	// is an error, an error is among those listed, so the verdict does not
-	// depend on the limit. The same manifest always gives the same list.
+	// depend on the limit. With a limit of 3 or more, the diagnostics that
+	// say the file system rules did not run or did not check everything
+	// (root_unusable, file_checks_skipped) are always listed too. The same
+	// manifest always gives the same list.
 	MaxDiagnostics int
 
 	// QualifiedIDs accepts a unit id that composition has put prefixes on:
@@ -291,13 +294,24 @@ func (c *checker) add(sev diag.Severity, code diag.Code, p pos, path loc, format
 		c.diags.Omit(1)
 		return
 	}
+	c.diags.Add(c.build(sev, code, p, path, format, args...))
+}
+
+// notice adds a diagnostic that says what the run as a whole did not do. It
+// is listed also when Options.MaxDiagnostics left out others: without it the
+// list would read as the result of a complete run.
+func (c *checker) notice(sev diag.Severity, code diag.Code, p pos, path loc, format string, args ...any) {
+	c.diags.AddNotice(c.build(sev, code, p, path, format, args...))
+}
+
+func (c *checker) build(sev diag.Severity, code diag.Code, p pos, path loc, format string, args ...any) diag.Diagnostic {
 	// A value from the manifest is cut before it is repeated in a message.
 	for i, arg := range args {
 		if text, ok := arg.(string); ok {
 			args[i] = diag.Clip(text, diag.MaxValueLength)
 		}
 	}
-	c.diags.Add(diag.Diagnostic{
+	return diag.Diagnostic{
 		Code:     code,
 		Severity: sev,
 		Message:  fmt.Sprintf(format, args...),
@@ -305,7 +319,7 @@ func (c *checker) add(sev diag.Severity, code diag.Code, p pos, path loc, format
 		Unit:     diag.Clip(c.unit, diag.MaxValueLength),
 		Line:     p.line,
 		Column:   p.column,
-	})
+	}
 }
 
 func (c *checker) errorf(code diag.Code, p pos, path loc, format string, args ...any) {

@@ -185,7 +185,7 @@ func checkFiles(c *checker) {
 	if problem != "" {
 		// The caller asked for the rules and none could run. Saying nothing
 		// would read as "the tree agrees with the manifest".
-		c.errorf(diag.RootUnusable, pos{}, loc{}, "the file system rules did not run: %s", problem)
+		c.notice(diag.SeverityError, diag.RootUnusable, pos{}, loc{}, "the file system rules did not run: %s", problem)
 		return
 	}
 	if f.root != c.opts.Root {
@@ -635,7 +635,7 @@ func (f *fileChecker) reportSkipped() {
 	if len(counts) == 0 {
 		return
 	}
-	f.c.infof(diag.FileChecksSkipped, pos{}, field("units"), "%s; %s",
+	f.c.notice(diag.SeverityInfo, diag.FileChecksSkipped, pos{}, field("units"), "%s; %s",
 		ownText(strings.Join(f.reasons, ", ")), ownText(strings.Join(counts, ", ")))
 }
 
