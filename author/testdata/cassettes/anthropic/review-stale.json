@@ -1,0 +1,43 @@
+{
+  "scenario": "anthropic/review-stale",
+  "capabilities": [
+    "code_execution",
+    "computer_use",
+    "mcp",
+    "prompt_caching",
+    "streaming",
+    "structured_outputs",
+    "tool_search",
+    "tool_use",
+    "web_fetch",
+    "web_search"
+  ],
+  "entries": [
+    {
+      "request_digest": "4a024dd4bd41dc96b9c599bacad7b3fa57aa6bb5f605ad6aaca8d68783db29a2",
+      "response": {
+        "content": [
+          {
+            "kind": "thinking",
+            "text": "",
+            "signature": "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",
+            "provider": "anthropic"
+          },
+          {
+            "kind": "text",
+            "text": "{\"reason\":\"The current metadata describes database connection pool configuration, which the document does not cover. The document is about how parcel-api retries failed carrier HTTP calls, backoff limits, and the circuit breaker.\",\"accurate\":false,\"draft\":{\"rationale\":\"The document explains which failed carrier calls parcel-api retries, the backoff and time limits on retries, and the circuit breaker that fails calls fast. Developers and operators need these rules to tune or debug outbound call behaviour.\",\"intent\":\"How does parcel-api retry failed carrier calls, and when does it stop retrying?\",\"triggers\":[\"retry\",\"backoff\",\"retry-after header\",\"circuit breaker\",\"carrier calls\",\"idempotency key\",\"429 response\",\"503 response\"],\"not_for\":[\"Error codes returned to API clients\",\"How API clients authenticate\",\"Database connection pool configuration\"],\"kind\":\"knowledge\",\"audience\":[\"developer\",\"operator\"],\"scope\":\"module\",\"depends_on\":[]}}"
+          }
+        ],
+        "finish_reason": {
+          "kind": "end_turn"
+        },
+        "usage": {
+          "input_tokens": 2820,
+          "output_tokens": 840,
+          "cached_tokens": 0
+        },
+        "model_id": "claude-haiku-5-5"
+      }
+    }
+  ]
+}

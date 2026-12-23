@@ -1,0 +1,37 @@
+{
+  "scenario": "anthropic/review-fitting",
+  "capabilities": [
+    "code_execution",
+    "computer_use",
+    "mcp",
+    "prompt_caching",
+    "streaming",
+    "structured_outputs",
+    "tool_search",
+    "tool_use",
+    "web_fetch",
+    "web_search"
+  ],
+  "entries": [
+    {
+      "request_digest": "bec840fd5aeb90b7332a8697daef4f8833da138d091b1d8538581860b4cc0a3d",
+      "response": {
+        "content": [
+          {
+            "kind": "text",
+            "text": "{\"reason\":\"The current intent, triggers, kind, audience, scope and depends_on still fit: the document describes how failed carrier calls are retried and when retrying stops. The not_for entries also still hold, since it covers no client error codes or client authentication.\",\"accurate\":true,\"draft\":null}"
+          }
+        ],
+        "finish_reason": {
+          "kind": "end_turn"
+        },
+        "usage": {
+          "input_tokens": 2874,
+          "output_tokens": 96,
+          "cached_tokens": 0
+        },
+        "model_id": "claude-haiku-5-5"
+      }
+    }
+  ]
+}

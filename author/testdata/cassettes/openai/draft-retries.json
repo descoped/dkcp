@@ -1,0 +1,44 @@
+{
+  "scenario": "openai/draft-retries",
+  "capabilities": [
+    "code_execution",
+    "computer_use",
+    "file_search",
+    "mcp",
+    "prompt_caching",
+    "streaming",
+    "structured_outputs",
+    "tool_search",
+    "tool_use",
+    "web_search"
+  ],
+  "entries": [
+    {
+      "request_digest": "b2595b339d2090444b5018d6e611cbab03d9c7cddd9ec1a9cc9f53f1767bc364",
+      "response": {
+        "content": [
+          {
+            "kind": "thinking",
+            "text": "",
+            "encrypted": "gAAAAABrLC-wYpu5peSDUw5S1-DrDdzHj-Uy-HFsg6OOr3cNnIEhINZx9bHAkPCSpicJ-fwiMIXWq1Bkyv2QCSJm640x9MVOLWRMg16HajNPitADpMzXBThYhhtwDDCJ6cwbLNmUn9sr8jZCae_KHBaix5ipfpMnK0kgTRvh-PFisIsyEHFFmyLD0FJ30Bi2xjtChXM-hmMYHjjeATVU9e9SHlVkaHJws5KPvme1Kr176qzHjVGNy1QSSAzBJBPHneEEhFN4uM_AmVGopUdylM85epNbsuoZ4jYT_j8MGmDzw2EiLY2Ih-SAR-BwEMgIf12Se9y3rUAT2yLdPz7llJ9DUXq4F7f7ZO3BO8LAwzVKrPUKl4Nu6FgtAaE6wA5laKKB9B0LnpwOggjYTFUsHeePddhcnEaE081MKj28GY2qTUZhcf7_TkSPklYI0xOvEynPCxZJgLdvrx38ilPdSJlVzFIARQMZfX1f38BN45KrgywQb8oN_n2Ws0CiqmcykwIRS1eqYm6b5F4BdBbCd1TunoM7W_Sfnt3AYcZQsufkdLXm5bu-0Uarln0vBFD6I39WyzARSefyD2Ybpe-u8-CvrfSJEzsUU1GfSV5_w2NqJXb1UQvd-5CUQMjZRDadeqjYrEmnjGCVishAPYSuAOQhVTkDwRvmawS-DB7VYvqzu1tCqSSx0N7qzq9yDCjzDneiNa3bAvQKwLxpNu3BG_fjpDT7KBlhLheUjfLLyJ9NisbWW2dGaNH2T9JgevGn6nhlH2G0HYqvNP-Cxq78-E4lIhpNlNhzscODZ81CI4KBCW8fDXwmyFBwV7_Zn6WFpC_2w04QyVA9r258qJP-3c3Y2KUUzwe8wgaujYSWFaQayKx2u-vIZPkuNntCfBS7TVNOMVvBAU-48XW3rQfCx4IMKTJqoF0-QJ9VKK6ZxNwo5Kdq1UFCz5Q586HG7iSieMYQMp1KwL8Ctlcu4j7hmHaASKEjtBnN_jhagEvB9R_FJ5EsN7Q5hUgYOcSJGH9XG0UQCp0WCeJshcKtJOVQaUDBWDFXIclE5l9f9u8V7Uq1tyH9t6Jg23y4PhyGR5iZw-GODlYgSUB1AkQfAZzYJkev-xeD4tjbZnDFw86pD-iJg4_Tt3-2yfe-N8g8uR088ZeYSDCcjZ2F6w8CF6POn4xfomcOBet9Fc64-7mF12GdZlyuG5cc1nZfLHI2jIUP6cEtWNazBvh11vSdQTIN-KeLZzRvMxwDXW8-4p_Cz4_mETd97ZgNL1cPlwzkvdHrCy6uSvKJaWYI_YOAKajJYnN_-udarrtJTnvz4B8j03oGeGrXrZO56Bd5DDvjIwvB0GUclwYBLbwTkzF8xkepm6E6J_IAHqkwgv3h4ZV_mdRvsZYRkQ_XFv7d2z9n4z6BKidpaCApm9NkPE2ahzEp37SAJ_0v_4khMwakTnaP7doiZdExFR-xZRzGxfQJHPmyJ92qnp_5IwsU0HhKmHZ4UXko0EaWYhOQIopp3RCBSHIruq9dGORpCewHvZobyApp7hVHGvrGLpmiUJB02HYlzHey9RUpcf7CR8ildwllTlRfsTsBiQjMfBolIBPGkuoM1i8p80DL_9A0Zn57QX4XYN-U1yO4GWNywmZAOuAJL-xTv6qUpNQkw5Ln5rftzYtpsroMW2DrNKnDqzhREYS8ZAJfOpfNkE4tK5lMYA5DW8BQP3ojJ7ekgsKu3hauMXM4i6dQ6mC3yBQgSYUiZmqxFBTWTtTvP41IesAUap3S9BFfcb72MWE4hPZDHcDgxfqjNIaqJmhKjDn--AGvr71NqzS-GP8-0fBBppLV7szqRw6RbXEj-l9cRQUKpyFtHgp004StxKhfc6K-efq1QW3O4m9zAS25RDAf2U8cit1CG0yc3uctNw0Q_8kQeEGHGfr_K8PHLBScMYduYj4m_8whLxCfS0eZIPVXT6CrsXcNOkoOjpmYYa94zcZOcSdhDgwcn11xkhamr9ZznvpTdEGfvaVFKUYCUNSwbme8QmXzvj2VvRqG_6Dy0GSRCEuvl4k141brGf60bxW65_afSRqPuV1-YdQbZnECVu4lrisbpsflQjP6Y7MXbD4vbs7WHqEw-M6g9ZOCtcsQfK4Swq_4rfpF5_BiQT2hPEBkl3fGjtWyLQgFp7fg8dxF0TwNCsj38XWorQqVWsR4X2oQOgHvyCGfv5S9Ae5VXcUDC3WWQndjgVsEL_QE59mwkL7cXZwcgS6uO2X4-U5eFVfISVHQKL0JqWeqe0WC3gjd1yglsQB7pksJ35yw_eGvshS6Edv91wYVLS_AmdvChlQvNgK3AfLg4pCNPYPIlRqAHuCcVv720FFTW5RsDj-0LpKowsRPoCb9QDgH_vY-LicEQRcX9VLUw3gG2oMZXr3zUHctv9pWx6k_DHYwNpAn5UwAbVYyzR9au5yN1BzozoZ5E6-62V1aXB7TUdk9m6DObTJFS11M8V-0n1Os9pppdTM1wruBQctiXDz6nFYFs94VPkWFm8DKl2smq5pTf-uZ3-DTB1V_xavzq4CAIKLLt4g6afBFIO7RW4XgtbPyzwh5kRK0o6B3Yix60spOSuvNpBQNyo6RyeChVbN3b8rQgfYQ7lqOz8TJF81PQeV4pSV3dEoRd-IiGMbo7bG_vEAI2hpCd_6KvnTmTcm5D163zzrYnqXn8fHuNM-WgWE6flQ1m5708TtPj717qmdEOmf_I80jUqDc5ZzjoVatXm18MYup7wRw-AW8c1f02cNoBVIw3Ek4j3DvyzIaAwftmJPKXNgBA1_UT6QXnZT3RMMTgbvhFuocl0JRX2Q3e1g9vycNL13MY37dnj0wZDf_SPZUVtafCXMUwqvIdpSBAy1LWForzjLonhFqSeEVXtCxQw7I-F6m2Bqs_BanKM8l28-Poq6u3vhuiQtLXhP4mAkNZeoQGQm7ZbC3YiHSpvAcyh-6MCBd3_8M4IGauJtqNytfuWKUPjiATuSDv5h2QyRJ0vWsWB2-I0xQsxnuoRFZFSYpDGdAnF44kTLnT0McdMLs8szCfZzS8f0RrCJiFH918pX-Gb7MX3B9fDH_JEes-xjJYBSEzeSkaLf1Aw8wSwnYHNSO9Vx031JJTl78nOqXg6PMQxeluBiZcqb8gDcpRJIThPbQeWFguz48_-FHj6uCWthuVvIfte5gf2N8sADrxa9B0XjUY0WO2BYoikAC6yCDapowaoJb_S8UHVnVvNkrTofxRLZC_w9L9pPV9h_O4z5Tu0ZCstOH9WeTy--NjBaMoFBakrVqfYZgla9T3DniyZjg-Dm76nDAiGcH81UXhCDkgMH7jWUe1cIOET2y6D7ND217vH44RuQw63_xLtHqnhDR-YasrmSvul_iWen6RUHEFqj7GGR46n-lcOp5gW-NqOl25QWPHzwKR7Q4e5pmv6b5Cs2ushNMC8Dt8TjeWfUnyF9Qcgtaf_TQNAAJaufc3ajftJ-HrZINgVdASskAu7okvFYrVATCt_jBC602KsQJ1qupV5sIPUz4gplyTJVz0LZRqNZGwQk9BYHFFbGSZnAbwEIysFayutwbE5biKS6cKElsaIXF2mOhcnWuDZ3fGgw7EJ1N0U59o8EVYrFGqgV4ask_8FLdMid4O3rCRF_o9jyC_UHSUgzm1cdiyFfnMbjJ7xYqYxWh4YnSbBFpZPaqXuQMxAlTzJOv7Id_MREU5lKBCwc2k7Yiqnury5PktPIC_1PyyAEc92g9RIRNZPL3WuzlK4SzZS-Mk0ETPp3pOatgyMWZxZ8-9sU1LIfMviEs8GDHpJ188Z_OTYTt6V6sqjkgz6vqUUP8WogT9SEPpsGTB2EqizDoSWuDl1jZAG2_XEz_wtp678Of5fA9M5Svm8c9MYwZVsPMbaOfnKVz6wYUFVxis5ICdoR2N_mdye8wuWSBrL6cyaqn5kd_EOHho9R__avMs36XsYI=",
+            "provider": "openai"
+          },
+          {
+            "kind": "text",
+            "text": "{\"rationale\":\"This page explains parcel-api’s retry and circuit-breaker behavior for calls to carrier services, including conditions, limits, and the resulting error. The metadata targets developers and operators who need to understand outbound request recovery, not the API’s broader error-code definitions.\",\"intent\":\"How does parcel-api retry failed carrier calls, and when does its circuit breaker stop calls?\",\"triggers\":[\"carrier retries\",\"retry conditions\",\"retry-after header\",\"exponential backoff\",\"idempotency key\",\"retry limits\",\"carrier circuit breaker\",\"carrier_unavailable\"],\"not_for\":[\"definitions of API error codes\"],\"kind\":\"knowledge\",\"audience\":[\"developer\",\"operator\"],\"scope\":\"project\",\"depends_on\":[]}",
+            "phase": "final_answer"
+          }
+        ],
+        "finish_reason": {
+          "kind": "end_turn"
+        },
+        "usage": {
+          "input_tokens": 1449,
+          "output_tokens": 259,
+          "cached_tokens": 0
+        },
+        "model_id": "gpt-6-luna"
+      }
+    }
+  ]
+}

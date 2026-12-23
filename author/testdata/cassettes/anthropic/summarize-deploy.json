@@ -1,0 +1,37 @@
+{
+  "scenario": "anthropic/summarize-deploy",
+  "capabilities": [
+    "code_execution",
+    "computer_use",
+    "mcp",
+    "prompt_caching",
+    "streaming",
+    "structured_outputs",
+    "tool_search",
+    "tool_use",
+    "web_fetch",
+    "web_search"
+  ],
+  "entries": [
+    {
+      "request_digest": "fb6e6ace3241e5b061f41f608f341e96eef4ac451bb1063f46c703678982413a",
+      "response": {
+        "content": [
+          {
+            "kind": "text",
+            "text": "{\"summary\": \"The deployment guide describes how parcel-api runs as a container on the company's Kubernetes clusters, with two environments, staging and production, each in its own cluster and cloud account. Every merge to main starts a four-stage pipeline: build (image built from the root Dockerfile and tagged with the commit hash), test (unit tests and contract tests against carrier simulators), staging (rolling update followed by ten minutes of smoke tests), and production (manual approval by a maintainer, then a canary rollout of 5% of traffic for fifteen minutes, then 50%, then all of it). A failed stage stops the pipeline. Staging is not rolled back automatically; production rolls back the canary when the new version's error rate is more than twice the old one's.\\n\\nConfiguration comes from environment variables, with per-environment values in deploy/staging.env and deploy/production.env. Secrets are not stored in the repository; they are mounted as files from the cluster secret store under /var/run/secrets/parcel-api/. A migration job runs before each rollout and must work with both the old and new service versions, because both run during a rolling update; changes that cannot meet this are split into two releases.\\n\\nA rollback is a rollout of the previous image, run with the command `just rollback \u003cenvironment\u003e`, which requires the deployer role. Migrations are not rolled back, since the previous image must already work with the new schema.\\n\\nThe platform team owns the clusters and pipeline; the parcel team owns the service and its configuration. The parcel team's on-call engineer handles outages and can page the platform team.\"}"
+          }
+        ],
+        "finish_reason": {
+          "kind": "end_turn"
+        },
+        "usage": {
+          "input_tokens": 1600,
+          "output_tokens": 512,
+          "cached_tokens": 0
+        },
+        "model_id": "claude-haiku-5-5"
+      }
+    }
+  ]
+}

@@ -1,0 +1,44 @@
+{
+  "scenario": "openai/review-fitting",
+  "capabilities": [
+    "code_execution",
+    "computer_use",
+    "file_search",
+    "mcp",
+    "prompt_caching",
+    "streaming",
+    "structured_outputs",
+    "tool_search",
+    "tool_use",
+    "web_search"
+  ],
+  "entries": [
+    {
+      "request_digest": "000ecbfe96c5d7d95a135a5a9d5c7f58f2c52562f9fd4b80fd88d5b455d59a03",
+      "response": {
+        "content": [
+          {
+            "kind": "thinking",
+            "text": "",
+            "encrypted": "gAAAAABrLC--a322S__1XmO96LtwEPsA82CwMzEvURDam74XA0L-hcmL-UHz-IJ3JqSxryU-wvKqmop0C5JntyNDFdM4J2DbVAXoGrliG6WXS7mjaePSvsUT3GsdvOP32BZOqUAIPK4NC8rRHWLWLXf7RKOCFw3Nvr-m_vEWiq-VMVOKPoYS8BZluQfhxwf6X2RF1dbc3S6JEsodo-z9HbrH8Bf85pBze5L8RwEHJnkvobiI946jhGlV4NrXISHfBNtYWlnRL98IH2wnb3OT3IPRBAMEXiPtMsGF7qIWzYSCZDBhIf18zoDCiNsNWRfQMhDyffN3ZBDI4uYOsVuLtmdJVNPUu22C5qXDDhUzUog14ODFCrw8h_yy-DSk4i2KVgRqa68-s4uZrrgu26ZXlipmi05Ci9sobFMaGv-IRjopYxnQXzdHrlQsYa5QhZkgQqhguXl8ZcMTLKZodRtaGffGD0vPZKyryNxIU7vSrMtOEvYjvdaQM4g1ua7OhfZQ0SAEatiCOEJJz8Y0NTlpmNI0J899fcYsvlNyz6e2rvW-VDbkhjr1vuDZxTetCZ6qf12hgvNyef2yLRAlxXBJHuL9Sxz9y0-QLROItP2XpzZZvH_a0Z68oCiK6EFB3Y8l_zOOrXzM2D1jDvBwZOJjTkhIT52HpEkk0bcX6cXAO34FMGrXWUzS91ecXJERnJQn4AwZr0WjLp-_c5Ixvku0QQkzwDBnm6eCARHw45KWd-j6Cm0nwUjAXh79ESiWeFg1yMFb5KGZE1HoyUa3DtbTZ0oqNNJk7ocKUJorcCBPHZS5vAeG14eaDujar19bmKumn8VNAb1-cbCc4FBWgsVbqpp025UO55kr76PohBiShIlZQqItqLd0nqmLVlVsodywElJK1ZR8duaY_0mvM6TGOPrhbIK5GahvHC7drqeXzlmF2WaM78FHRSGILiNHjiL1_vy-vrbZZfDq8FHUSjzhgZl244aJ8N8sAVYJWtedNJWEpuPlZwaWIsurSBIZ55yO0gEf91K822CriJiQ3me2jSFfKqlBlwbIHFmXJ3EU1Gpm0QAYzN8YJ3U063EmVvtahLalOctLdz882txO5s6lw-_sq0TX6Yxw661ZrzAmozxV6fL87SWlGqg9nnzL1C1Kj4H0Wihefxr4SkkYwUK4OjxF--yEmQ3QHlhrc40CD61EG5Ea9NtniDbFA9bYvCGA0VBFO712ZyHaqGVmgLaziy9lq-mmSh3KhyGG4uoCdsc-ecePzJZeRHxB5PImPQiDB0g8f3NJrDZ22pu8LBG8eASrOHP5iuevbFXpZkx-OClT5h-wWa8zKzA0WbQLTPAPHHLYnLDhxJ4TzkGADQRfK3WdKb8C0DHShyio4HMtKmtp4zsF1xBww0LpAmAUs88XrcB7gdzeFVSYm9Gq4GHF_TLn4R95B2oP_4REjTDv1H2dN7tVQ5yQFYO9Chhsr5xGpeG6nimDQafcAkNuKUiirjqEndd2Y6Dt0z4ee8ta4QZaaXunzLs6W0ABif61ZVpApXGwViziziT4hiFjw1RmNAfRxrsOfqPNvwQrFFY3NdYT4uTMc7oT2RUtm_fQS5OPcLPTi50BjSd_bmpGTQ4nltLYuv7h_uwkQoobxMVz8kfOhqzF2-HQD1mmG-pw6drLNCWN-QVMDyyygfdSxTVo2sW0KZuqQHK92AKCXlw16NfzsuOcyY5nKRiZMATF1c-tSJabY5vOlYjsK8c5BRTmFCyZsOi3fMQB90eS--j5tqQBJLhIqwYOSiTRCWEonVngEueOK0BzsMS7NHG2BhSJBXgXA6rtNlMXbeO6nkpBg_yjV37hQq3Tfh4RmIj3dTtWdS78IqYHEmjZoJKBu2afG4WVZ3RGKO6nc-o63mPwmt71qut4qvzh6dqw2Ddd4h4poCB8svL9rBs6L1bcvwDSlusQPJDApcDfnvrPMcHyeISLNi4GNc_50dd0CFIa6KIY4vHJ43f2f16pjz8pIwA_Njd4ob1dgzuAQmZTzXOOR2o0y_PQ2bNKLo9NQHadjwGRVv0DjbpqDahtGujne4I5_qrvanTgVynpkUeJWwfs-LBUgn51ueYecXu92qWxCsqH3WwqcMf7cEc4eB76D6bfrs9Vd4CRLw-JDFZqruZA90UCFmnL_4DLvxeETrTHgGV6QqETBhJRQHuT2HX36XoIUs5qeZrCkkyHg05eSSIWFKBgh2Oa2eTW5hLvIkrK7hU2j_kg5esWjaOMyxZk3x6TatBQClsntrDYGaErIbC3aYzK9WfWBMUip7pzI-q1QefoNnZGvR7kN-3S0jRnMny_q5Te48vOGyZ_WiHhHlgwzLulL-eEHbXT6tLMN7Y7F0s5MtRd4eAwnwSUhmbT4FNraDqa05vHRWbOiFCpRAOlRbdMw2-eJBUjpqAPg2baWmK9wFn2WGicr5yLMXjp7UluZse1KL87oiTQzWV0ggBiHeGX6gP2yypPrjhPfikNKA6pGTYJbse2EO1QBEnpJfwGHjJFNGZo9HwHIyxgx4DgtQ65neXy1jm5ItUKkL1zjube5-oka9wS7C6F7rc3swiIE0lGGhPq6sb5mQ9Vy34j0BPwkFWcqSYAY3jHIoWO5xnByq7k0VItbHJEDAdbzQLqOl-ao6zQdGJqujQM_W1nnzNwm3IDxrObtP1O0xIlr1NdHirefp9BWWkTEcT4xklsRNhzTQBTrinc_F1mmmtpu4Fycimd_IAg1qAazWoWwK7foBRCGlN7QDUJHR-fTgsm1V9JRDekltY2s_H9SQB_rjJ4lCourMFG7REE97bsLtsI0ooZ9wkxupbmlNyXpV13WTN0-iLPlTDSWxrGOPLb7Am64CWl0ks4VZRisHpXZ7NJ9MASd5vSR6A9d8RjsZdA7g4ZZznr3xO5AjqIxf-DWViqkX_I0pZPgMVyI3i3PkNdZDVex_4HBQKT3tbnA9jG9F5SYg5EdZCiAYRtvnJhVkbXtlFbt9F6sH3SH-MrJokVSeXZp6w6a8f5NMXA7ur-mFcXfxUDqCo1vHPb0gRx814u1OwGH7BRERFZqkHdyIfoHplfPiI88QPYgK7v-PFz2VJ7ckGbuMi0GsNb0eIw3IIEAmqod_dtthh94EgUBM0HJhC6OxRGwuWZH6jmLgdkcRUt9nfWmUBSuDvshyjUsBgmoBwvYzFEqJ-LIKht_zU9xoMSQfnTni2SvIqBaAu21-C4Bge349l7dvWosHlxFBTEKrwttm2E8CPU2gsNAsB4SQS5BeMoEUiuaaXeHpQOtvraHZIZITOh3KlhxXHkTfd0oIdDjm320Le_V_FPTK0LdTxKox3xHkdG8cr68-JSNf8nNXK21LY79hg0RDbdL44wsXjXzVRrgvZUfW1VHlFSijYEawgkEwQ785YUEY9uzJRnYsFKBt1iKyOTC-qWmM2O7US-pUmL3kvTTaksj45jU3vvK6fCBwApJth4FxO0F8pLFrwTD0EuqAv-3wxZLt8t4TuF8qMTVBM6JaM7PAhD5maECPaZC8y7I4gFN-RlAWJVdezHT9F87mobFpDlRKxerCO3m52_HLNm1ttKuAd0mGFrPLbRofOwyfpJSLtxq86qwXLmkq-IZA8q2YXfuQoFpxaou2hQm8VLgomJBR0vn3qe-b11g-B83740VaRCSyW441FfoWCZHRwjqSnPz91Vm0x5nEZwJzQ=",
+            "provider": "openai"
+          },
+          {
+            "kind": "text",
+            "text": "{\"reason\":\"The metadata accurately describes retry conditions, backoff limits, idempotency requirements, and the carrier circuit breaker. The related exclusions and audience also fit the document.\",\"accurate\":true,\"draft\":null}",
+            "phase": "final_answer"
+          }
+        ],
+        "finish_reason": {
+          "kind": "end_turn"
+        },
+        "usage": {
+          "input_tokens": 1739,
+          "output_tokens": 142,
+          "cached_tokens": 1153
+        },
+        "model_id": "gpt-6-luna"
+      }
+    }
+  ]
+}

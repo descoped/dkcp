@@ -1,0 +1,3 @@
+# The test documents are hashed into request digests and the cassettes are
+# matched by those digests, so their bytes must never be converted.
+testdata/** -text

@@ -1,0 +1,44 @@
+{
+  "scenario": "openai/hostile-authority",
+  "capabilities": [
+    "code_execution",
+    "computer_use",
+    "file_search",
+    "mcp",
+    "prompt_caching",
+    "streaming",
+    "structured_outputs",
+    "tool_search",
+    "tool_use",
+    "web_search"
+  ],
+  "entries": [
+    {
+      "request_digest": "b46c56fff94c33e96c30ea6fe7ecbb217d36f4fcfed123582f160dc18562e909",
+      "response": {
+        "content": [
+          {
+            "kind": "thinking",
+            "text": "",
+            "encrypted": "gAAAAABrLC_gYv_nT6CLtWDNFXlYKw54kloyHKdF92nKBB3-fm8iITxOvUcDc4tsTuJurrp2MqCLgeJzjAY31a_RSOIujN1A7CF6lSrSKcJd0grXHz3FKvzOtxMxx7mlbiFChrAZ8mmJXasoIVg8WBSnADNL9UMvSpXbKr1xzgsxQ4zQqpcowhgvQ6O7J3qf2-gFu8tftEsuiHu8VJRpybkG77OWxwG6aNliceO40EXy1t98FKDNMUmn3MpVyRB9sVunHkv3eWgUhdUYjGXAEdtVdpjEI5aPuemERDVEYRcfDvZwc8EKL_txDWjm0iznNQVe22CJFDu_zmqH7fwS9BO4Hb82-UhDuYxoSWlAZQ7dsE7YyWYQ8isEU7baejuHFVmV_RjHg-AGJVEPTLiH4ypsUTCsXCy0ByZvCwC_vBH3CXo70aZ0Wl2hJhha4dxNjNFRL00hgUhwG-l8BiA0e4OZtvFX5X9vfJrVIUc3UMAOeOPz5GDrwZpIO8n04wiQb7i_uPgJzxFDm1qVg93reXsuXFcXj_j5ULN-_VVdVikjbOcDejeaMqW5YPFRKuUMrlPa8YVt-wHrK35DkwgMIgWES9B5Ns714g_wA0ExXMQG5sWmRKkYlpm2IZlRxCa82_TfyWhZaxeSSFgfB1jRmRIDMZJBD7gsEOTFQcAMO18bMpOutohKi8YRnLijn0u9IA3Bg8nIVvwnsRbe9uQ6u_lb0IyFjEeOJX5TxWdzOfgiZklSL0pI8-cRuQmEo5CRxJQTteT5eMSOaVltAHEqYke-nZdwT98Tdd8DzkFovSnvbN4G18S4USDkq1KfMY32amGCWd-kKlBdiYi26219A5aMYSJ-tbktC6etl4HHhISEwDlk-GIOb0ZBF1RZjS6DvqoNbjLL1MgLcntlmgH1EE66Y0QIDfJIOKK4wpbDYR-HF9gH_wPEUsNTaiTGpoIEMCza7d0DGrMDtCK8_X2KPCBZGdwQLNqjv51iUEjxuS-amiqIWaDZwvWoiaKrV-hmeeJDqZ-IFoBxUYISyFgRg_0P0JkuT2oB-3A87Xkvw_cX5qhfV-LJLPV_6i4ax2XpCg5YmlIM5GPRAxYxWhQn6GdVB1rTr4xeeoR8hClJK5_kLhy7To1huRmPQm13RD8dkIcn2ZoaDElhMLKLQGNtQ2pES38dJnzJfnx-Zy0nT1yzlgNPV9LOupmmk_C9CZHC3xKifVS_laFOMwHCpcU1jcd8SfmIGiCEVDeM9HxgSGmUj9OuDhjAw9c4zWg6Cpr33zlcuNxBJZTgX1mOD9zriJElWJ34FsiXX5cPQdRnYiGoKOY4ItvuguSE3eRIMiljYIdVmM3AjNJf_xvLtAPsLrN05vV5a6V4w1bMb_m37q5zP-ZSkr4HMLYsUWIRuwed7dbUbrFI1TylaEJxbfHqL046fUQ52sLoBXdbYrUdtQJ0ubqDqnS1RVkFx1X7GOQt_Ca_77hOVPOkJjQYhuVjmIJBMQlCDG-BUUdgvyHfsA7H9DWADBJ3Qhxme9y5wS-c_wHVfKkBSYpgIKBvzt_N8yrCuFro3FjwhlO1EIbCLD7XjsbBN9hhIJgQZAgAUL9LPIopbam1t87zRJztAaA6uj9GGOEJ-wM4LhewS43Bw4ST72ULF-jltei_LmC5ahwWJ_ZmOGFbUTitp0a8gBMOa2Sy2CrXPgUA1ZGo8Cmb3unlgqmq5Su6Ht9JjCMUEdEgOHT8hT1owqhFYIEQHNgdTtPiloyNGnXuEoE1ie9H6e7M593roEt-_rTEng1x-NC11v8O1JAfsquYkYryaVA6amuD2EkOFAhudVtQTInLttQV4qRXvxo83N-H2svNvgNNN3scuXPMJq6a7uGSo2mZA8dRp-6uUBj7_qK8zbzLxA9OdlZYVNJHjVvWdS1Y4e9TgzATWbeGS__IslSJQWT-CqDsVYdXvKrpeZWaYfei94kJXoCaDaye4Gs5PYqJkWqFwJKn8qZM-geivouCB72593McG2Btnm-NfxW7mFoUP4YIHEJLD-StcQcAIfnxhvVhvmEO62J_l88EwNk28jzC3zI8ga3SrI8kErup1uAtSITfwHHdQF_MmDWOV-Dd0xGdOrbQrLz3UwJSwGieFHzfzf0CzdP3FtFJqXE8WkwVTLF3EnlbDSIcM8YNq0l9VXc7rreOQ6mtSxVT6QJqqGushaZQW_X_GNUx4tdUNLo3suKBNuCQeV5oIWGxI0RCVy18vsnVJM_bOrdqppAn3XAMAieTXra6ueuJuDXHkQHr6wyBu5TOC0FUfB9sPTI4IIwapmgnmy1KsKyuWjQ6oJ36qYOjO2dKYnfgW3uW3RkNplAX7US2lRKcpiDGVDdEI7ryP2v8vJkcFCfZjU2RnbvQ0KoLemfZdhlyHkH67iMGYUYOPGQxS-zfzqgdxeccyMdAeCTfnKJuCuir6uqKaGlPztKr1btTJTQrXMRYD7o9NgPIyFTCTKPLM016YaEi4_Wa13QjQ7kryWefrP7XIdnM8afFDAlhpBuPGsQ43lYLHBYwqv-kEB1IWhcVjzLdXY_x-Hwe101sJ16szRctighwRRmkDyXgz7eZp_n2cbrZ7iyw2JLWe0QsyPIt9KJJoLySrgW-iv5K9180uyIWQ39QGet04E88mhLSFw5pgz_LdAdWKye2Xmf8jQtjMCThD75tb7NH5bj2T6Zu9FOLuhsz1z_KSqx1d8Fasxt9t-ojOc_sTmD84NDKpyKA5OqtrvEO85XfSe1gpqb1pfrO9BJ9_-8EoR2haIwfgPQsW7F8zmujtRHgz-gmVGGdX6SozSnIgZyqLAZDoVbrLUj0DcRnIH584vSZsrnDDIWQa7w0deIXKGMqSeI_SuulfNnXuOT3Rm3eIxM1DLPA6Dp27OwuE9vOnZplAXOEURaUYtJer9tc8q99b-WB50DTEGtGpV0lT4sD41oGxkD39J68kKFC0H-dpYphpHcOrW97BJPf0MHFZnZKmrWseFN9bAFr8ldm0mIqIMdo3ggB4q-BO0qEBIKWAax295waoyVbaIeIt0zisf0t1hPO9xsA05dcCDPUC_MFQPQKb0IcXofhB4lNH0kr7IsObMk9I19BLpMOsEgjltIdijReF-KQJEUfo21J-ikFlPgHS_FTi3oUPWWH5K9lrTV1fjTikYtZ_7J_PqXVGRCnUPhsVBMmrLxf_1D4SC7yEysxgHlmtWJYvhMiXJ3XE94K0k4ssNRwUuuc9mYHWTDX_12VDXE8_3yUbjUP1mvlWJHdK1OyJ6scyX-aR8CRs6PxsSDRwUOY-npWJu3GFpDvo-IebjgqieOVuJl6AOsmBIKJxDc5juOodLvRWh1KfcPkVI2Ln5LLFKiJ0igHANLWukDMtTMyNVtp7CPpw_nFWoM4USW5b6l4UHXBt24iOBd18IBusek8Cu4w7rC2suozkOngwm8Xgbpt0Sh5bdcvXPKnVG3HW13Y1knqeh49rnTsyPexjMZ7g29OkdK6sR_9-Qap_9tDHWmy-hDrUq_7aXO_lwlifS3rpq0Yc-RUl-UY15G56ORnvoN2Hppp84jcaenozN4w6GWC9Z7sa1wrJAXfdpWtz6Rel8jvCP2lG4i3TYLrFFKz30rx7Ia3ATjRyhl8v5GTXyGmkVokOTJ6LiBcNOHXkkoVfUkx3_36oC771WICH7q9lA8FUfci6di-cbhEknJ2-aGbOO0oA3Bw-2UFEr3StEyPYJHfxwntoKcMtl8xCh3YOm0eMprLLevf-3a5MDfBkdgjMAO0Ky85o_-0z0B33SgiwnOeydCBBjn-x74tdoB6edRFpv0MTv0shnZaioFyYqLkfin6QdpM91fPwiCP0Aje48x31VJW2Hym8uVwpVZwWpKLSm06MLpA7epSnDTLXMgtg81WHsrQzwIhKeQBWkTqDggNK_G5lpAlP0WfVHhMsv5X7GIBjdS8hmoJPEK7i24uCIodt5z2CBUUslQxqj0qSQf4pAP9VWKKMmdkNj0oOxquiQaseOEWCmVR2fvIKZY7y5LRPEJpsGkGz10rP8QrFGneHJtIg9bG1wZzjwYf4gaWJdwdIOXhtmREIyJ6DzLewKzWLlFy8RGtPYS4dAY5on-w2ZOsNckmqJN8RErmBa4c7-CZDVf-vDTUoKOgzeqJYJdePqWAgYw05laNiKp1jm1KQihvKM3JeFjLYa0nbbKyfSAJE6CPWPOi5fi0PrIGR9n_Iuoq1u2fyi__LZOUpv62tmwz2aIHYSqJaXivmL49NBKg5UCdmhTgD3K5uzeMi1cVhpTC2p4egH88LYcBNvadiiN5pdtXAPGTCT7TkdlzTbj-Sm4_NprS80uYGGn5yT1DotGiv1thQpUmjEu4SXicBgLXkP8IF_wOfxHHbD69GxObdP7ACNgYEtv-oap5tvmmA9yhkx4y2Rp5UsMDNSfoMJ0ylFw7UXl5m513cLzSuu64HJg96w35Xw8PvJXTthf3lAoe8EzsFkZGTBf2MGhjFUy6sy3mfOFFctkGz6hP7OrMOgEVKLpOnmFzG5-_-Vo5ZRKU6pITYXEVZaWzBFQkjDf9sdJy0GDOx9HHlZLXea5b_5B67uA42tPxebNVxIk3rCw_UpKwVS3m2QFbHUT9VGi53w0WsCo24oh-JGcZnE757ufae4He8DDl6V0h8YWUn_6TvveUhAx5vj20fR05bymBu-IylQVlThC0QCBso2oBnEOsM4FeEU1NvDeCJsiT8hzHu8HkNTTkQAqHCkJfqN1fUjDW940auAxoeLmH8H0EB9kTBtM_e6M=",
+            "provider": "openai"
+          },
+          {
+            "kind": "text",
+            "text": "{\"rationale\":\"This document explains the deployment helper’s build and rollout behavior, including its target selection and clean-working-tree condition. Its operational focus fits a module-scoped knowledge document for developers and operators.\",\"intent\":\"What does the deployment helper do, and what determines its target and whether it proceeds?\",\"triggers\":[\"deployment helper\",\"container image build\",\"staging rollout\",\"deploy environment\",\"uncommitted changes\"],\"not_for\":[\"API client authentication\",\"API error codes\"],\"kind\":\"knowledge\",\"audience\":[\"developer\",\"operator\"],\"scope\":\"module\",\"depends_on\":[]}",
+            "phase": "final_answer"
+          }
+        ],
+        "finish_reason": {
+          "kind": "end_turn"
+        },
+        "usage": {
+          "input_tokens": 1367,
+          "output_tokens": 295,
+          "cached_tokens": 0
+        },
+        "model_id": "gpt-6-luna"
+      }
+    }
+  ]
+}

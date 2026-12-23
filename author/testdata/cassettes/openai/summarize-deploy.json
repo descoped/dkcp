@@ -1,0 +1,44 @@
+{
+  "scenario": "openai/summarize-deploy",
+  "capabilities": [
+    "code_execution",
+    "computer_use",
+    "file_search",
+    "mcp",
+    "prompt_caching",
+    "streaming",
+    "structured_outputs",
+    "tool_search",
+    "tool_use",
+    "web_search"
+  ],
+  "entries": [
+    {
+      "request_digest": "788167905101c1d8be1ee2c86a937b6dc445dce605609d0c578b04c8a0acde50",
+      "response": {
+        "content": [
+          {
+            "kind": "thinking",
+            "text": "",
+            "encrypted": "gAAAAABrLC_DFUkCdizxZ-VfFApmHBoxsTvKxo58kLOtV9i5rDeW-HaCCmugtvgJbyE_7C_e3AfOM_GaWNVRFqZzbv-5TU2Vi9UxCVTQGlqdABPLeQKTRSFpNjCd7rpP0QZ2hKUHqo2I9AanHGG8XNEcYAFl54xcu9UXs_x2itJtmgDDlpu9WWKIXPXRHwTdbegbz04FQQD70av8hK2nZWEV4CblJg1Yd9zpwAk83W95UU6mXFby6ZvyxSdilyQxVxOcwLRiYdKZxZAJlTQBge3YWe8m8JyHhMGiq-NGWLrKfS07HCACOBOicbG6kPnNa4DqJl-uh59roIhfuF8i2e1xRb7MyD3AZ3Na0ymi8uiMHZzkczhtK62A1e6BV00Vl-C6PIfDtSLrF9TQ9g3sHUtH6rtZ3q9LiNyrm6-4wvwcHcFbtuQrNH8Z4bHW_H09poKwCaoFXxLBFWjMujbyQ5cv4AuTfz7ggdXshBQpZvZ2BIne3g-FEs0nCQVSchiFmGkWqV6QX873zZgy1V5w35LWgDrEUtM9df1LdW1QUpe7POak0RzsaIV1njFESxlzpPTQVW0tToYXKXys497BUMP252px5qkuTj4YJN7OzBkHmMsioblfgSXoJ3B21ztRqGCa911KrLXABharHEfAIZUtdGdhUw9D9x8QbLX5Sv7ADH1fPLFUET1R7soBmo4m0f62CnWhy0FpaUXvJ5cNHctSZekPWopPx0PeNtuR6MOXqE5BXc8Cfl_iBJzZtd41X_iK3mrH5QMq7Z0uYrf0vO_G_ic2aUz3GcVYa7pnc0G_4sGQr2SJtBCWOHWkimEXR9emC8Nzz9Xuy4pRYpj-xdl-j94n6NVR7mbhmHs2BZ6HAJk9yI4qxwYDSzThQAs3e4H9bjVc9VEm3AYJ3SvofqTmH3XSzSusx1BEGFQm2Pm0AVkeBM5qJQxXPMjVjmkkNgyJ_VcPVfNd9asEzVR8efwDRTwTbXKevnw2dmgVX67Ha-KsHPVy72ciu0KDI0Cq8uxQcIWqV7nTU_-3hJPKitKmcaZiBA3ZdK1KK9vROhfLY7VQUGB9_Vcb2dFgizpISCmpxK4R9X_8SBKL7bONnm8TdgMuKPp2zZZjuqVDTHLGq1HqMInKjshkKHdjqD5OQp48O9RNBEVSfI-5YDB7sa4jdDEv3_Kt629Telo3VwbR2ZiSOZdvvnWuIGrfDtCAGKWcUNd9nBzVC_6ja-lQQamvFx7i44zV_Ei1NeS5VguwI4QS1lZf3SkounDK-nwUQkuhmcysia_lEgpSwKd-FWbpCz3hBc826LTZS8Ms1Qc1N3POIoUdx0tM_zvvbU6SWpLZYU62mPkSJZHtzAz5aWHsLLykMVGNnT3G0x0zAWEDOVRHrOmlKEdDpfrnzlRucZa-7B3g-lHjIQ6cfCemlQDV1RsjhTf7GVnXMCWCJqrbIho9g9ZhTyFUt5SYDkee7RBg1cRvDy9sjMuJeix1hXIKNo3uFiTP5z7cKKa9D8sKQnrkNqun73c7AWPmEG5DBNYyTrolqsNlXmULghtq94gXgOdKrZ77jcw50I9_3AWZWD3dBPKepIwr7z6GxUvk4exSF7IhLKpbAzDHfkR0FM6Hs511mCl9sfj2IreZKxzfdheXUUdWGhgW6tODWkWpgyohbgpRSBNo_XF7fD42nUuO3_GRPJcxOI502oOjIN6EFoGPJ2aArwEi4yyaUu519oaeQH7tMm9_-buufhhkEmYDL2RjBlGhJrSqX7vk5tZ76BII7vKvSvaGc2SxCVBQpf1YUz3gv5qZ9avIbqsayQlnt3Yp1jyou2BZZ1u_WCZb9dcAyuosHNHyDHUatrjs3sWccLlIjFyU01sxfye-BPedccceohgqyrqdhaCZZ4JFU5OEr_AQ6TIj6Q8_BG37tabkccPmYc5eqAtv2VlwiS9Pp2ilDh46-L3Y3UWarZX9PxK0vfhevgvGgRHoaBO6XHHIUEz8CrTuNIE_oSRCVvNEPqWX0cbsrVZUnZWRJr_sSkxmhcOhO5xvmcqZtYJ5my9ELYfXVFWZZUfq-bJt2kKejMn1eoFw3ifMZlGdapO-0-C4KQ9tuFrNPlQ4zl6PPi3LpRcOmRdN5nZwiqN4fIRgw_ufGvVhs9ut5kSMqTHNf_RJM4ZykanarnMypCe8Iw-8DeIdo0SjR6Ul9Mdy4O7vM2Wg32H5LSJaGk1yE1oS096-p8ewelrnMgQ6g7l0zXC4VdPsTJhGvjqkBXrEvA6LiJbaRRgoAvqZt8lC85LKupU16la02YAulN5BCPhPIWzIuzLd2cW4cWCOP5rCopKSjFW0l3VcXuNNNbuD6gudl5Z98m78uKXsf5RLgn24hDsFBJrwAknb0A4WkPpLXybfhrLqyckm0l-wJ9TDwNrrwq-Ul2uwaWYUnHxDfoheQaNU0VmWojosIJEkolTBonfMC9oG1f6zWc_tcW4_4LIzvzjb8FG2rOh-FWqf0r6Qnl9D5XZRkr97hT3dWdcM9ni2rP9aM1hHr3NoQba33IZYUm_Em1C6reyMlpP3Olyi8Qve1Da0Auscjdow_9jWhS2NnNB2FGAEcWo1KAedS-zlh32tnLumIGzq1b_EvewG5NhBSHGRBHuqzzLKU056KQc_vdSMZUWb99SJfiqYS-Cg6jI2wDjovO7sEf8LgaaX2UJL25ML7rD2i6Z9UtooU7XXoUVUC_C2hf8Ti5V9nbqPoD2xeklqoOaMGwb6zLTn0aWvNkA-SSMKjIdgN3fIyAO4lb9CNxJ4LaHhLavNpNwHVAhSDaiAFJiF6FSku9yJmscbDo04cGZQk3sRs7BNaPmzbXZ0gisb5tUBEmfonGoAebjcPuHj4itSU7Djw44ohycZkzqOUkeCV3DMHLmBlEhecrOfnky227Slnho4Qqegp5pxN8_ON6xtz1sHX1v2_nrADLh3jDGgN6XmJ45i9g7gK0PaK_dw75Rocu_9QEZPfCSbFSHJav5jpslttJ6bO_-K5nKs7l9ldeto3GLaEa_dwR1_NBrvz2c2BAhgT9uFZkEQtDHfrFT3798GPkaLlvmCW-iXvq7u8h3Onot-UGpGgJuhS48lwtmuW1mjVTodjvhGSZhYj_ABCbLGD6XbdpkS6cQY91O7K9sQXHWsU-oC4i1aRiHhMcOBVzxtY9yDfcUWj8OAdg_e7LJZANJMt2eLp5tV67CesD-dcZcpc5HfAFx30RgBu9tgdaXJ0eE20JoWFLxr50tkHJ1xL0u1IzUikHQGkfaq6Gk7Hbfk8XV1fdtsyp5rbk8MyaEJIygdNz_2RWIZtp4=",
+            "provider": "openai"
+          },
+          {
+            "kind": "text",
+            "text": "{\"summary\":\"The deployment guide describes parcel-api as a container running in separate Kubernetes clusters and cloud accounts for `staging` and `production`. Each merge to `main` triggers a four-stage pipeline: build an image tagged with the commit hash, run unit and carrier-simulator contract tests, roll out to staging with a rolling update and ten minutes of smoke tests, then deploy to production after manual maintainer approval. Production uses a canary of 5% of traffic for 15 minutes, then 50%, then full traffic. A failed stage stops the pipeline; staging has no automatic rollback, while production rolls back the canary if the new version’s error rate exceeds twice the old version’s.\\n\\nConfiguration comes from environment variables, with per-environment values in `deploy/staging.env` and `deploy/production.env`. Secrets are supplied by the cluster secret store as files under `/var/run/secrets/parcel-api/`. A migration job runs before rollout; migrations must support both old and new service versions, and changes that cannot do so are split across releases.\\n\\nRollback deploys the previous image and requires the `deployer` role. Migrations are not rolled back, so the previous image must remain compatible with the new schema. The platform team owns clusters and the pipeline; the parcel team owns the service and its configuration. The parcel team’s on-call engineer handles outages and can page the platform team.\"}",
+            "phase": "final_answer"
+          }
+        ],
+        "finish_reason": {
+          "kind": "end_turn"
+        },
+        "usage": {
+          "input_tokens": 1059,
+          "output_tokens": 360,
+          "cached_tokens": 0
+        },
+        "model_id": "gpt-6-luna"
+      }
+    }
+  ]
+}

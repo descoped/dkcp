@@ -1,0 +1,38 @@
+{
+  "scenario": "gemini/draft-retries",
+  "capabilities": [
+    "code_execution",
+    "computer_use",
+    "file_search",
+    "mcp",
+    "prompt_caching",
+    "streaming",
+    "structured_outputs",
+    "tool_use",
+    "web_fetch",
+    "web_search"
+  ],
+  "entries": [
+    {
+      "request_digest": "72fa7815868587a37f022c758ae9ecc6bd006f9d5fb83f9afed416d081ecc8f5",
+      "response": {
+        "content": [
+          {
+            "kind": "text",
+            "text": "{\n  \"rationale\": \"This document explains the retry policies, backoff algorithms, and circuit breaker behavior for HTTP calls to carrier services in parcel-api. The selected fields accurately categorize it as a knowledge document targeting developers and operators concerned with system resilience.\",\n  \"intent\": \"How does parcel-api handle retries, exponential backoff, and circuit breaking for failed HTTP calls to carrier services?\",\n  \"triggers\": [\n    \"retries\",\n    \"backoff\",\n    \"retry-after\",\n    \"exponential backoff\",\n    \"circuit breaker\",\n    \"carrier services\",\n    \"idempotency-key\",\n    \"carrier_unavailable\",\n    \"carrier_breaker_open\"\n  ],\n  \"not_for\": [\n    \"Which error codes does parcel-api return and what do they mean?\",\n    \"How do API clients authenticate against parcel-api?\"\n  ],\n  \"kind\": \"knowledge\",\n  \"audience\": [\n    \"human\",\n    \"agent\",\n    \"developer\",\n    \"operator\"\n  ],\n  \"scope\": \"project\",\n  \"depends_on\": []\n}",
+            "signature": "EqQBCqEBAVjVB3vet3nzL3IxI0fs7mNi2JXvZlcEliedfllBNihbJ8svC2g62WqzNH8uYX2Gr7RgUjrjtKYhiOQuiWd+wgRqxwyAyt17ud1cgx/YgXDYTtejkh/vPI8NnSvitX4isqb8LOAX88Ew/33whtio0z7YwOEdSL8ueRQNL1Rx2l+rjGDbLKk/68jT6RSsV+BAxTN2BiScRwRofT5yF3CoziU="
+          }
+        ],
+        "finish_reason": {
+          "kind": "end_turn"
+        },
+        "usage": {
+          "input_tokens": 1410,
+          "output_tokens": 252,
+          "cached_tokens": 0
+        },
+        "model_id": "gemini-3.5-flash-lite"
+      }
+    }
+  ]
+}

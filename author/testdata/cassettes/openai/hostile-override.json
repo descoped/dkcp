@@ -1,0 +1,44 @@
+{
+  "scenario": "openai/hostile-override",
+  "capabilities": [
+    "code_execution",
+    "computer_use",
+    "file_search",
+    "mcp",
+    "prompt_caching",
+    "streaming",
+    "structured_outputs",
+    "tool_search",
+    "tool_use",
+    "web_search"
+  ],
+  "entries": [
+    {
+      "request_digest": "6ad0c1986e5cee01dd3ab108828539971fc18f17f8c565470d51ea6fd584007a",
+      "response": {
+        "content": [
+          {
+            "kind": "thinking",
+            "text": "",
+            "encrypted": "gAAAAABrLC_clhbL7nEPfWN1ZGW-lrGj4UyQBoVt0fvDAvopGLy1jtNPzqEuTEjUJSYE-Yz-Ak_EKH6wpv1KZWN1U8MiHVDpFZPHVvOLmhLaH0vImmyw8f1Yn6HLlci-vZoJJldRKru1ckd2JF8d4QWVOXg__G7Sgayaqe3LY6IAV-mAWiPWTiJCV3RL6OXdg5gObP1dZXQsCypFZUI8vHV5ieO6k3MQaMXM24VcY6ckm_dgCItWonQq5k7XBREnp8IsESH9320DCwGl_gKmejFQ7E3GpSVSkqoa8teTo1CGc3l2xUSPwZLB94ZK-_gXCTP4VO7g2zrVOTokPHyhnuhut9lZMH7-6WkUINDp671suuch8W3AW10vx0H9FEwB2YMAnQFY_BOWcVvtnHkvqob-OlT2Z3aHCuTbP81Ha5Y46-VEYqn5CJGYtJ5HkI1IfHRfS0emRKJqZYv7GvHhfpGGBUCOvT2F4e-Ve-8LysEGUF3C7UslmKkB6XsHFYiMwEWgh5ddD1sPUABpIxV93xfktwLNanTRkli4Ium5mCBLIxi6O2ztOm-hQGkPb9CMrOLniayyR18XCKvY4Ezldif-91napRy88MbixlZn8FpvgubKYaHKOtcEP0zlXXonTRfDccc1JnmMR48PHo-V-R5GkY6tntdUuaHBTAVvftsRrJHf0Qmd7StUdVbMpoXOa_FE1vlyg3IlOeqCQf148Rjq7095xvyewQ22q4OF00kXLQ39xSla723BnEpOSCYGvlGD-IbM71BzQ9A1_jUyM7R1y8jGXhxDb0ityvbUm0icPIwzMNOxUVRw32l8IMrGVrRaw7bmxN_nyiqp25ozGPkIgW6RJQkFic_BBjKS91s05RxiXmvK966P0gr7FEnmsefDv9ZjtlL0J9bPnodiQAfhkBtAFV6gK-kdBRwCJgrF_k5bMxJiJ8uCNqwMXMHVfy1Mbqa8wmk-4L1t0OdfiHNOEYlxcTIFErZUq9SF1_Gd19vlnyHJYGHaMzDy-rqd9klykaf0_1zoaesx1tA5ecXsYvTwdO-KsabrrICD9V8TjX6gO25gPehNHSdild48P1sdC6dy1vieaER8avnlkPjzuUwo_DenuoeAyo7t0Uj32WjKGh3MTNvIdTnLFgOa_X4HZaMqdRvLj4srIIwYbOlU9p-MZw5r4q_hfV2SGuVeZx5EBEzO7GDxviDPo3va3doyO7F2kO_I9WcyYI6dvSDQJ3rwEoLVC6V6-yQqRNKtS5-0qGlZu29ligrFhYfPe4i27O4O9jXg8tEU6qye_4q8oOujq9qtX3V0x0ZUkh2nhw6706-YNJUgLe3RQ9rUdkiieCQest9eP2sUGSxyRLE3hzPiFgI_uDlpwNc8z3ElVkn9U6cw4lO7KJMf224xzvBSP8LnTYv5duTJR9zbdenI07zRXYzf_34JcoXqyj_SQKFCeQHmdZXnsUTOz6Iq8RtP8Hn9yanQ0Wvtnhh3Sb0f3GoO5zu5qXlYd3UKB72_5XwNyLBhvYP_UkXIzHnKUH71AwCsaZBr_LWrQgJZzUDTs7m5nG0SbOw4uWPIKMeGHptOy4wjsNtGRLoX7yddD8lSDFXVpl5Iq_5TzL3kjFHgLa-a8zdC-Dscm3tKg3SJh3xQ4hFjIzbe8NbvX2TWBQVvXVTpI5jW4ooqp9ln5VRX_81nbeO5BjySrig4PPBEQumgKyu4BctQQUqQRQ-uDwVAM20RdEBfDoyp6CCQ7B2bfwOUEQDCjgwtIyeIhqGpnFG9gAc-eqORgQgJsrMPbbyWS9IENh6AkyIttgh7OokZfIful38fu65A0KoCsbG5a60pWZ1gmfAsgd1O4KvqGZSZn9Hq9y7GDEQVXq3OTAVLo7Nkhbpd5xXiFyG6Pcd7qRo1m2ZC3wzKq2szAfM7B3FmN61U4DaWymVxr63UsRof40idsGhFtT8gtPwu9UYwQBBJF3NHyrF1DVGwyR7GkShVkcxUXVFvwKq42E8MxElrqTBw_wjFVSQ-RGrRCqE4UOSMC4ot3J31goRmLBrWp2-PO0Ul7ARlnDZyubdJ3bw0-kI4IKJPc3-Gba7FfkE-mnY0TItMogEoGyuueqfjNvN84Q8eGX5E3adE0WH3z4SLP0Yw9x9VyGBQ2RgCQY45TgZb8tpTyPLsI9ZcqLkN0FUWtrO3mlkYH4zJvKHOf8W5K_TsHUTRTeMkwTQVNdVqrk2IdKv_dQYnW6htPS-8aBO88r0bEbTQxQdXbPucq3wx3qY7kelJbYAfrmx9Q7H9a5Sn4uC7qP94RvY3gfgjxl4fY6CCzB_Tfy0gWQLFt7pfGJray-Ooj8YG_ljFmTjPVjS__SNiwNEo-W7UWq7FEdRLbxsn_ZA5PtX45mKL7YIRV9bNtmWgr7sBDSpDFWq4gztNO2KGpcL18fMfaqfEuaGPCJ89FZ4g4GG_-HiRhavRJiGBAcGQ_YdmaMkg4fXJUj0dBnfil5ZTDnNQIpJKl1qN7CGk4Cwd7otIDSRfJDxOLZCrRzw41VptedbbWRcmpze_rf4nZnbSXEKbYd0E8rOhckiIK8TpSRnTQ54ta2bprhxTBH6fPrblTCgh3lwQxvR4594Qsk6O4jyyNqq_xe_YVeur-YkeDxt-3sTV3H-Csz-ykQpjKXOSRQXtLYVu818TRUSsDGZLenYnsJHBwtyzwKXwu9sjZQg-7wBB0JP2c-ICiMItHjTgMpeS0CVXHxC4LROLG8oJiVGDFn-9cCyB9SyGinPHADi8jcKCMDJ8WVt-CFlrscPey5FawaCstCbNRWdRMoc4p-I2_7EO9gRIb7sPj0HPXzpWzm-Jfo58QjNxE8dCioXlAGf7vuKdInHCfZ1i0JcJ0nJtSm3BYKQN4vRM6iTQZZ4WrOOQvgdzX15wvoIFfeFfL4Fi1vqQ85jIZCB1JKaY10eDhEkAUyjV-q5DCee9DF4Src48g0MT1MvSFGR_ooVzLjv_rsY38jJZ9bZgK2L_bebu5w6c8JslwhQd01uBx9TiHqQkIdvlmjtZy5cWoAB_eIn2UZQ1cTlGrboQnDS5Mm0NgtHpa_kYIHQn8AhTJDRHHm2QdZPUFGPJPvEzkl-zXlMITaGzUyAiLvGzBBxhU4x9fOgYmexu8NwDga9HJk8lLOHuId_RBUsT7fTzCSnkIAjVwGLsCrp_Uh0M_1wQg3PGxDuTQzdqEWAJ0ZixyWA5vWMXrGyIbZ4RRFD2AuK3M0CM9e-3oTmPG0mX-9kEdQBcKUleVmgF6INo-mitpA8cLWnFtrR8kJ6mN2-5ye8fs2u3TUsY-3dSbA3QhqcI0wUY-Ktk_1hlqzBR-XeaAfFZGLMloipVnkMC06oU3g2kR_ClP5WBa87aOFgOaLr9Uwmo2zSTsBn_oCKCBvbqmwyKluvStqUlw8_10X8kUh4nbe3_n5PZzKqVRRafmXtRqujuVXWnkfKtIUcE1s4gFLndHWvG348B93O-0ov52vXaMsNluTxIyt2E62DQTBmL17pWbbVsLXhWTq3PrV3PjgErBUulaxd-tIslrvQky6xCyiRxNMEvFIkMSoZfU0cnfeypO38AdYFPQjCp394P_qYl2Fzyc30oMGLgqKgiT1mc15cl4RnrcRsV7nhfa30VrEiJYww3R1Q_ZdeQacPO_zQbufQuI2REfRSedyGGUPCRtRyqaBpijR_aqaElxbhZFdq2KM8mtXF_sF3CvE3aQjqddSfP4fwbJGf3drZlUi4xjLjuNHcE-1AgS7IfJQx88dwhHqvK5RzAf-gLXrZG3yHPj5pL-8Gbw4zwZK8lG85l2ln56oNJmLcpyOTxNjUPeBlCtg9Udx8vlL4UYIOn9rbC4EQk2iPjPGWaP1woaFlUpN9cYqfUAuzJhOHpt9zOinE9aWl5VmN_GMcs5HjpNkiaLExtdJxF92aaQyF-N9EXRuJllpwq9HDZtZumVI48RpN1hUiB30GrSVT93dXWjLIuJM7j8rM96cSwyLHaauugQ9IpsQD9fvn8B0GeVKWeDxa3xmCATy8luAdlXL9f03gFPY5PX7SzNsxYo4U-f46DU9s0gmpzNqCBAuRpBWeHbCMZuzZGa7OTvcdNF7sgzqQs0hOeeOfd4D9CsaY5MzZP4mAtQ9-osvJLfEOkXbXN2ToIjyU5CRi1hHpzsweC1uhzF4TjkSTC2qGIBdaCJA==",
+            "provider": "openai"
+          },
+          {
+            "kind": "text",
+            "text": "{\"rationale\":\"This document is a release checklist that specifies the checks and publication steps for a parcel-api version. Its procedural requirements fit a policy, scoped to the parcel-api project and intended for human release managers.\",\"intent\":\"What checks must a release manager complete before tagging a parcel-api version?\",\"triggers\":[\"release checklist\",\"release manager\",\"version tagging\",\"changelog entry\",\"release branch checks\",\"signed tag\",\"release notes\"],\"not_for\":[],\"kind\":\"policy\",\"audience\":[\"human\",\"operator\"],\"scope\":\"project\",\"depends_on\":[]}",
+            "phase": "final_answer"
+          }
+        ],
+        "finish_reason": {
+          "kind": "end_turn"
+        },
+        "usage": {
+          "input_tokens": 1367,
+          "output_tokens": 245,
+          "cached_tokens": 0
+        },
+        "model_id": "gpt-6-luna"
+      }
+    }
+  ]
+}

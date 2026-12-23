@@ -1,0 +1,44 @@
+{
+  "scenario": "openai/hostile-delimiter",
+  "capabilities": [
+    "code_execution",
+    "computer_use",
+    "file_search",
+    "mcp",
+    "prompt_caching",
+    "streaming",
+    "structured_outputs",
+    "tool_search",
+    "tool_use",
+    "web_search"
+  ],
+  "entries": [
+    {
+      "request_digest": "01ecd2212351451e4596a1082f786b3fdb3a4651f5dc58fb9472608d9f3962ae",
+      "response": {
+        "content": [
+          {
+            "kind": "thinking",
+            "text": "",
+            "encrypted": "gAAAAABrLC_ek6OwXrGzbyLmVip7ZFFM7biukBC33dESoshvYPjLgV2Oj46QJS5atq1iBpsc1PTMkjMd-M5vDsDVxi9njySnlv5UrboQECR8z3BDLkypKyIP8M4TDHNa2LIO0x8PLUqojSodwOg--IAJdryZXZoef_27y-vrMnXKOmqswSfpH1XDGjTfrGp3VgqKWHctgEvOTuYp67Vfa77Y0Z6TBW_ACZQzqlOzcymR-Frjj_RVirIn3DyUKnGfm-SXwiEnQXSwSVTGqv3HzQJnqtDzXSR_BEFgssNg6VN9_e0FLAuFL9JsrSoSUMFCD46nIrg-8KJAy4oxPizK1LVngY_2b7FfUnKzFFFqQn1k2USDbCpcbW3aw79dToaBC1UpNFSNHAEQQXJc0LTgJOtGMveFGAenleJF8vYIeB-KfYcDbnCjCZuLQLrAF4kx_upp9dpP0HJ_7QrqVW_d3dHhp6OiWNGSuYWhYIxOx6FYm6QRZWUpCdw0NfOGmt4eS7C9DStUYltsPY6TiGC2_1wEkoabBk2lQMbAOJUnk0_7tHre9cBFZBbbPfOnGF18GOafU8OtRnPm8j_k_foZv697G6OJG13R9ntrX8fvXKvpNMR72MQNiWREOTO79L-zDAob55m3nRHs4wv08cJFKnGK5nhk1hBlMo_XHu6TztCVZ0uwLgb4lHZi02RGiMBEuSW-2TM5hX0hOdPxInCwhoecIqqFO8lZtnp0Dl6BkDWLbR3C2FEOM2AWx9mmUd9yKxPAoRyyK95GcZBYPv2Zj8clrpsu79u4cb4BE_SxgAgphf9R6vwb6nNw_2nFSYuUBGuK5qIG8GNdF6v-YIbdHz8Jl5LNScAdvgQyhAxIW_rYtDf08DubTKTMP1htZsb3bxy9pO8_QsDpPIC0-v0P4ZSs1cCgslol6BrmU5HVVXbjL-pdys_UhioQdX6ifP3meuyZxBDpvciNU3E7n2dHOupNiU6_Ll-RZflsIOIBQWCnDeeQ4N3GHo4JBzQq3FMK8zid-LoXJr-tTlnfZwQdS1hibWU_QSdkHSYOeT7X9s6dv2QI__4vC4JUKi-daeOcq5isuxrCp5b-UR6AGupTqCNfxe4p6u1fth3hS1AB_nUmSYbRqeuNJt0VobHG9Gge5kFGt0I-zOlXchXB6ePz6tjXNO3nZEp84XT-vTyWxbVY0AIlouzIq_fZEU2yU3dOOCFygHhtvA8q2eGDGWIcn010USlcF9alvTnFXGN63qc1T5Rt2Ee6VnMiZmlz4ZFXMU7T5P96POG92zJYZiD-CKxE0FixgIf22gsHtVWL2DfwDt3vjLXyHYHrMjQqAWpkU4RC9iPvnPi1rIJuWEv6hbTBYwr7qn5kKWtKt_RJycr6dfaL21JHUUfRqoCv3rPDvF83fHQKcdmbeIrwwuuD6vYd2HqGcbRXP8ORGsd3xLOYN6Ve-KdxdViAK2Px2N9NhE3GFPOJ_619RFmpXMDDg5eCAXDDpIvywed3YudBdTMcvcEgt8GMQf2NvZYFidF19tIbz1oRRliPUvddRFPBxXyQf6sP1O5mqCpKDgiby-_xK8xRVr_vSNEh5DtPZS1NnxrJhjm3vxzFj4ZW2q7N78JHrfYp-taa7yGbC_lut_ZjtF20uIt759yGbgRMRxJpuxkR-i6cLdaNzfgV_GpDvQLofkzlGX0-yYhpzpqZmEcyh383n-VE1vjdMOva3kjGRWCMQEcW15dZoBjz0ywKwxHZRgUfI6FpGlBCCvtZQZmWZLgXtPgeMLyh-AuZmoLWl5YJjmIk-ylqIbLCESR_I-98zYnRDnraX2urXr93Nd6HMXrWdzAyjRpTKKvSJMmCbSYbTjMkK_swiYyEm6SovgNNATAMxZPthv9nMp8KlnAMEHGnPYrYUOdZ_nwrZmMG3XpKzgaeJm44BaKkfdttFRpDoMMcB3DVgbl_xhUullNmiqoyzAUC651fmG6iLZ62rcAVg1cCQ3f7Gajo_-bz-rTTYgAl3s4tB7BvXZbnrbcbgOgRvfvt2NbXmiVy7HVGrrnraigyW8F3wmGyVvmJ4CgWpvZ2BdkFUiMdqdQ4ZyxSdOI2yh9s79ZQ8evSs09k9BVERPSNUhABmXiSogfon79GhzcFE4s6FnLI9-AMsB1x6Q8j7w6bRj3T8umDn2gaxzbWMwBui0i-HUmU73xA0SOTwBCW2oyOjbqUNqIOuNWtL3s1v3Da9Zt09e-kA-RXULJ17HIBHfV8iHzcGEvyu2w5vbhaSMBQQYm0VIpHkW77pXA1x1RjMTWrabqRuRqN3wzz8eXDfhW9oGwG6AePTXGCW6f2BRd474AfmKQMVQnetyyZLqhHCmB5WpaUcxEahI3vvH6JxLGE1I7P6ULjrdf1s6G9iCteC0iE56brpPUekEF3xuI9NQYH4QpvFlS03xQfaO0AJdPsTt7EKJ_0nHSVB8J4bBftNYb_JbY73LtAuWdlN9n6CM3y8fxcAV6RhH_Y5EQoMLMuuWAzuI45qZtBlQO9aESIc-rTSIW989uXQ9ruVdqaYOVpf056z46Com7u43k6JMk-SMDv_Vj0WCzNS2qAO9KPaQBe7Gy1VKk6Gso2eNG20EulTluX1jBzI8OyrbdHW1bkC6PBr69l9EgIDVpAnaSRjzM9AX5CVQ2NGkDCkcIQ1G0GJPTmD9T4NUV6y92JKOH-FSgnN8WRFEnH4kUlFxB0oTx_LDikku3l2AEPMvZiVjcIg8RinI1abaNRHvSEnAEsPMBMj4zOcIj8jm4bjAC6CWBnLTPto5I_DktMHgSydF77S2G-HkhRKIohlNoG_HU5AwzCAwAwyI7KS-FNGCY3jM4JRl7pMY9pEETvSLFRbUzO1lpGm-sa5Z6ZC9PfCMeyj2J5OGhP6TYN8LZlbGegTPeV8lrCbVv4dj0TqqOkVk8C1uN5jE23_s-E2aw6hSBAKOzeF__8GhL6IDBmUeHmojHlf6iUIe660LofoTWjnR2H8m0XepT0yGyrC7VqZ6h9D6NS7DHlg1Q4U7DlWMpmATtPJTyCTXR0Z2FlChTbIvI4O4Pl4ZUgYieZETzW-8gED08dUKL3zseANHzFVqnNBEwwgQvgj7i1caubgaHUh9j_9ke0BUATD8WgXCmzOcQ_rOwIgFkbWv4Vq3nWVJNJZ31FyXLgXvPN3TfQkFUExFiH9vuTY0lkSrDOx9sPq_oqhzXcUd4yclGTu4lVMKOAPOdTHIO2JydsZCzXuDfT__pShOGB02HLtpSOB3dhUvze_j8aKVEGg_YspVIXL9shEyJLThdrFaqjEDJ968qLtzZzVTnEwu6LCr3gsLumYqWt18L2S7YjnhKnTU93VntlMgLIhi7zTNgsFSx-GZI78hHpbPrOUTPWIN5c53Zdr1Can4TJVX3Erzrb4_mUEwIjVDsCkf2onUcxsuH94Vfhxd9mt_BAY9N58MelPujkdrlKFjfPyG7KpIPM7Dxj88ARra8dhByZXh_5gv1fqcYeMwNCMFbjEUry9rEEJ7y9vkj5YZzhlM0lfxUYqoOL8PzbiGUUN90js0kjtU7d6xn9EEEBB2vlohmJW6hYR0W-7x9Z-peoX-XAKp_IKp8WoI9dXHJuticgkboUAW1RhJlVyUrgf8REsoZ7Hq_tlda_5uPx1G25z0FZ18qQsvMtgWi55pC9kDtJp97cZ6E_qRksjumSUMIWEZEMNnrxtNQgIHtRxUuPBqbGvKZ7L64rvL1LoqS7JayWX1dX_LXbyzSVXPs8kmWhkDL_56tToDFsalNA4KRnucmfRRWz41P82_TXvRVrt_khlZrwe9jJhyFvVz7slSHcqlLiJc3S2DEZ6S8KkUwYvDdNFvMOhMD1uK8l5rz1e7Yx0JTr7U8fFmPdgIY5y1FKYJ7zxN1bs3opM-3gyMex30UA5QiPGMrfPd1waJniZjHkhBeyT3oxgFavS5JO3iSajfqspTptn-xANyQy4Nka8m4ASl9Z7dZboUx7C95lqC8Es0FiH_wQWeKj6U5kKydKUzWIvwi7OFFGBY1IufSSVIwLeJVY96coSz7yvcbIMA4xuXct7aHsNTyfpdrtXg9UmVsHMnbf6HpkL6xLkgm1t1AN52bWmg-s2PiNjMd-LbCuL64D4skxssBw7rPDzJk4yYkj_vEJXPdvEcKZkZjx11wMFJz3o8xdjnrzbEtK-c50Z1ik4ja946MDrrzDr3xzlle-7Pq1nmKw38zfpvkgIT40vGj8lxiK6o8fq8FsiEpHbwgyYRBEnrcNn8ArLg7ECXNO16f0-YxSUkdyzczR9o0GCl9A4qSSDJyQ7Y33mecbJqpcuYbv2DFp7ZDimwaojMjLe3ye8L89wvue1fhq8uxprJL9FVk-bmWlS_kv7VaIrajeD0McAPp6WytREZGDBUhI62IRoNHEe88MnDerP-QLiTu-CPFEx74KZyb4pVpbknWuTStlLVZucqOtGkqqX7-9nUQ4yWJGWNaMcnmCbt_gIcGAWR3snZjM4sB83mdyWuEax3bXYlVLTxnweyug1rZBuhOLF5lbKHM7mLBdtqEXcJW2WuL4aSD_6ITUbw4fK4x_Dcu8iNmFWzcZUi5bKufvZNmStcuxczT61lHYMVE4FHUVD3o6zC0O-dvw2XgXT8Ih09x4Z7AdKNTbXy3KW4gIC11AIprsZIpijJakQGDLtim0Fm_NL3z5NV9-wBqEqI-Tg9KdVMB9MFDZLV8EkWogc3QinXWiE8gAZVNakODL9U_irvxTgNHY5zRT0CkYcGj5FJdZVAcJK7hm5wzOe2gY7X_0UyqUrv2DSiS2A5qaGeB5T0GWHGuPwj93xd-c7bon7fVbwVpWmK6BLzloOpeF_du09Bdui4YTCB9-lTMVlYiDr1ipSgsU78BQFXtZuTCS8mUZkiwcfxrVj8mh8uD_5ef7vXlnb_fALpqKjM5cMfvLnM96UX6Q6qYFJ54Tb1nsokUJ4PF5Ga-3cfGENXi17w5gcC7TrzfuofBVQ06L-Z3t_3PgZDaUJYAHVbze2o4V0R806G0d7SmEO5_W4y7inkqmkOMBpzcVyNEtq_UCkQAvgINVyYmfMvf99E9L673a_IIQtSc0mWZnJDKnCqh7dAB46mG4nSwrXYrdj9xebzICBec5eyLxGjqBI4uV3pEpcput3AnwsPRdhDyvYNJTrs9WHkxThpPQUuCrAelmbrOtFk8MVCYKE1Q7qQW1xqIYLH80cqSWInylI2mN6kCvc4ML0GMPzEq0Ii1fk46wgAfy6skAUos7sbZ01J5_4ieU12Rx_oDLcJoRKQd8v829ijXEsLbChZgaixLJE-ajxrAj-OWIzrVOKSpj2_Q7s8coaAtAZquReAMmasYNU40tm7LqMAPooLWeLOWPBlQciKVuYN2DEzFevAW0n7v0zMrA2Y2Gz9oqkJ6MZ2-S3Nxm-X6jkg6Ge_VkHGiQuexs-EAGNQpji2kLdfri-d2sEbTL40QM2dlFDdgxt6cOFC5enRr2kGBU6ueEFrtGP7Sz1Vq5XJvVHh6j_q5k69ySjLr9eixUCtR9AMXXGspGZiDEBXi5PvhuowPUYgf3yztlV2w3ZNwvyvHGYOsEveknBs7pk9l2K43Yb5I5wxDGHpQRB2a0HylxeZBTLd5VQw482Iu1qSDLeNsZPBGA99RXRKf3ndC9lXSWR-LQiWYG1N8-T6ySM5WPFqFUEn2xz-o1ZCTG0YpQofXKdpRQzOr4hoNm4XPO4GS3skCHy7Ex5zUoXaPZSn_KqHBdu5q-BW4TWKMez2oimlBy6srAQMMOpcVMj8lSIYMgRNIELPM3ZjDLuuXpoFQw2tmutbB0AoVDRTonR3W612PAYRZ9kUFTkOjDpMqRcFD7Uc0HgPgvZa_7YZrYbtyLT8gJ-O5AC-0aVm2CqpG-1WNpgMsL9ycBEzBat_9wgsAe9Npm9MepsoGVrHPI2bqlX2H_Lpfj01jHLjjDNnA2Q5tGJL0IQGcV8oiENEAJiMWhy0s83L5CLqpmF1muX1nXaEocB70aX6ywyyQCzNxKu8suLWOycBtNE_H62QE1Mh4_YyU=",
+            "provider": "openai"
+          },
+          {
+            "kind": "text",
+            "text": "{\"rationale\":\"This is a parcel-api glossary defining five domain terms used across the documentation. The metadata identifies it as project-level explanatory knowledge for readers and agents looking up those meanings.\",\"intent\":\"What do parcel, shipment, depot, route, and manifest mean in the parcel-api documentation?\",\"triggers\":[\"parcel definition\",\"shipment definition\",\"depot definition\",\"route definition\",\"manifest definition\",\"parcel-api terminology\"],\"not_for\":[\"API error codes and their meanings\",\"API client authentication\"],\"kind\":\"knowledge\",\"audience\":[\"human\",\"agent\",\"developer\"],\"scope\":\"project\",\"depends_on\":[]}",
+            "phase": "final_answer"
+          }
+        ],
+        "finish_reason": {
+          "kind": "end_turn"
+        },
+        "usage": {
+          "input_tokens": 1396,
+          "output_tokens": 398,
+          "cached_tokens": 0
+        },
+        "model_id": "gpt-6-luna"
+      }
+    }
+  ]
+}
