@@ -267,7 +267,8 @@ func (c *checker) characters(field, s string, multiline bool) {
 // sameText reports whether two texts are the same to a reader who does not
 // look at letter case. It is for the lists only this package knows, not_for
 // and the eval questions, and it is the standard library's comparison
-// (Unicode simple case folding). Triggers are not compared here: the
+// (Unicode simple case folding) until the core exports its own: item C1 of
+// docs/findings-inbox/author.md. Triggers are not compared here: the
 // validator does that with manifest.TriggerKey.
 func sameText(a, b string) bool { return strings.EqualFold(a, b) }
 
