@@ -347,15 +347,16 @@ func (m *MCP) open(ctx context.Context, manifestPath string) (*mcpSession, error
 	}
 	stderr := &limitedBuffer{}
 	cmd.Stderr = stderr
-	if err := cmd.Start(); err != nil {
-		cancel()
-		return nil, err
-	}
 	lines := bufio.NewScanner(stdout)
 	lines.Buffer(make([]byte, 0, min(1<<16, m.maxLine)), m.maxLine)
 	sess := &mcpSession{
 		ctx: ctx, cancel: cancel, timeout: timeout, cmd: cmd,
 		stdin: stdin, stdout: lines, maxLine: m.maxLine, stderr: stderr,
+	}
+	if err := cmd.Start(); err != nil {
+		cancel()
+		// A time limit that passes before the process exists is still the time limit.
+		return nil, sess.ended(err)
 	}
 
 	line, err := sess.call("initialize", map[string]any{

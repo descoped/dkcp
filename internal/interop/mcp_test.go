@@ -36,7 +36,12 @@ const fakeLongLine = 1 << 20
 //	silent          never answers
 //	hang-on-search  completes the handshake and tools/list, then never answers a tools/call
 //	flood           answers the first request with one endless line
+//	sleep           reads nothing and stays for a minute: a command-line tool that hangs
 func fakeMCP(mode string) {
+	if mode == "sleep" {
+		time.Sleep(time.Minute)
+		return
+	}
 	if mode == "refuse" {
 		fmt.Fprintln(os.Stderr, "  [kcp-mcp] warning: something minor")
 		fmt.Fprintln(os.Stderr, "Error: Invalid manifest m.yaml:\nUnit 'a': missing required field 'audience'")
@@ -154,10 +159,12 @@ func TestMCPQueryAgainstAServerThatHangs(t *testing.T) {
 		notAccepted []string
 	}{
 		{"silent", fakeShort, []string{}},
+		// So short that it has passed before the process is started.
+		{"silent", time.Nanosecond, []string{}},
 		// Long enough for the handshake to complete on a slow machine before the search hangs.
 		{"hang-on-search", 3 * time.Second, []string{"max_token_budget"}},
 	} {
-		t.Run(tc.mode, func(t *testing.T) {
+		t.Run(tc.mode+" "+tc.timeout.String(), func(t *testing.T) {
 			t.Parallel()
 			out, raw, err := fakeSubject(t, tc.mode, tc.timeout).Query(context.Background(), "m.yaml", fakeRequest())
 			if err != nil {
@@ -222,5 +229,41 @@ func TestMCPHandshake(t *testing.T) {
 	}
 	if !reflect.DeepEqual(fields, []string{"as_of", "query"}) {
 		t.Errorf("fields %v", fields)
+	}
+}
+
+// A command-line tool that hangs is stopped at the time limit, and that is a result with no exit code. One that
+// exits is a result with its exit code and output.
+func TestRunTimeLimit(t *testing.T) {
+	t.Parallel()
+	self, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	env := Env{Root: t.TempDir(), Home: t.TempDir(), Timeout: fakeShort}
+	raw, err := env.run(context.Background(), self, fakeMCPArg, "sleep")
+	if err != nil {
+		t.Fatalf("a hang is a result, got the error %v", err)
+	}
+	if raw.TimedOut != fakeShort || raw.ExitCode != nil {
+		t.Errorf("raw %+v", raw)
+	}
+	for _, normalise := range []func(Raw) error{
+		func(r Raw) error { _, err := normaliseCLIValidate(r); return err },
+		func(r Raw) error { _, err := normaliseCLIQuery(r); return err },
+		func(r Raw) error { _, err := normaliseParserValidate("tool", r); return err },
+	} {
+		if err := normalise(raw); err != nil {
+			t.Errorf("the timeout does not normalise: %v", err)
+		}
+	}
+
+	env.Timeout = fakeGenerous
+	raw, err = env.run(context.Background(), self, fakeMCPArg, "refuse")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if raw.TimedOut != 0 || raw.ExitCode == nil || *raw.ExitCode != 1 || !strings.Contains(string(raw.Stderr), "Invalid manifest") {
+		t.Errorf("raw %+v", raw)
 	}
 }
