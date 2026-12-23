@@ -60,6 +60,7 @@ only `document`, `diag` and `internal/textform` (the one normal form for compari
 just check        # gofmt, go vet, staticcheck, go test -race in every module
 just conformance  # upstream suite and proposed fixtures
 just fmt          # format
+just generate     # the list of diagnostic codes, after a code is added or its comment changes
 ```
 
 Run `just check` before every commit.

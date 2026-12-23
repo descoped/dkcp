@@ -64,7 +64,7 @@ just check        # format, vet, lint, tests with the race detector
 just conformance  # the upstream suite and the proposed fixtures
 ```
 
-`docs/diagnostics.md` is generated from the declarations of the codes: run `go generate ./...` in `cmd/dkcp` after
+`docs/diagnostics.md` is generated from the declarations of the codes: run `just generate` after
 a code is added or its comment changes. A test fails when the file is stale.
 
 ## Licence
