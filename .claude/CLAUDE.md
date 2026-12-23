@@ -45,11 +45,11 @@ Three Go modules. The split is by what may be imported.
 | command | `cmd/dkcp/` | core, author, the MCP Go SDK, SQLite |
 
 Core packages, one feature each: `diag` (the diagnostic type and every code), `document` (bytes, YAML nodes,
-positions), `manifest` (typed model), `validate`,
-`query`, `temporal`, `integrity` (content hashes), `signature` (envelope, registry, verify, sign), `trust`
-(allowlist, tiers), `governance`, `compose`, `render`, `federation`, `sync`. Dependencies point one way:
-`diag`, `integrity`, `temporal`, `governance` and `signature` know nothing above them; `document` knows only `diag`;
-`manifest` knows only `document` and `diag`; `validate` adds `temporal` and `federation/netguard`.
+positions), `manifest` (typed model), `validate`, `query`, `temporal`, `integrity` (content hashes), `signature`
+(envelope, registry, verify, sign), `trust` (allowlist, tiers), `governance`, `compose`, `render`, `federation`,
+`yamledit` (byte-exact edits of a YAML file), `sync`. Dependencies point one way: `diag`, `integrity`, `temporal`,
+`governance`, `signature` and `yamledit` know nothing above them; `document` knows only `diag`; `manifest` knows
+only `document` and `diag`; `validate` adds `temporal` and `federation/netguard`.
 
 ## Commands
 
