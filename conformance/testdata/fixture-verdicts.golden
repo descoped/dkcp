@@ -1,0 +1,119 @@
+diagnostics/near-miss-and-malformed.yaml: valid
+  warning  near_miss_field, wrong_type
+edge-cases/duplicate-task-type-and-agent-ids.yaml: invalid
+  error    duplicate_agent_id, duplicate_task_type_id
+edge-cases/federation-cycle.yaml: valid
+edge-cases/federation-diamond.yaml: valid
+edge-cases/federation-on-failure-degrade.yaml: valid
+edge-cases/invalid-absolute-path.yaml: refused
+  error    path_absolute
+edge-cases/invalid-bad-relationship-type.yaml: valid
+  warning  unknown_relationship_type
+edge-cases/invalid-federation-bad-manifest-id.yaml: invalid
+  error    manifest_ref_id_invalid
+edge-cases/invalid-federation-dangling-manifest-ref.yaml: valid
+  warning  unknown_manifest_ref
+edge-cases/invalid-federation-duplicate-manifest-id.yaml: invalid
+  error    manifest_ref_id_duplicate
+edge-cases/invalid-federation-http-url.yaml: invalid
+  error    manifest_ref_url_invalid
+edge-cases/invalid-kcp-version-unknown.yaml: valid
+  warning  kcp_version_unknown
+edge-cases/invalid-path-traversal.yaml: refused
+  error    path_escapes_root
+edge-cases/valid-empty-units.yaml: invalid
+  error    units_empty
+edge-cases/valid-federation-version-pin-mismatch.yaml: valid
+edge-cases/valid-unicode-ids.yaml: valid
+eligibility/composition.yaml: invalid
+  error    eligible_playbook_ineligible_step
+level1/invalid-bad-audience-value.yaml: valid
+  warning  unknown_audience
+level1/invalid-bad-scope-value.yaml: invalid
+  error    unit_scope_invalid
+level1/invalid-missing-id.yaml: invalid
+  error    unit_id_missing
+level1/invalid-missing-intent.yaml: invalid
+  error    unit_intent_missing
+level1/invalid-missing-scope.yaml: invalid
+  error    unit_scope_invalid
+level1/valid-full-fields.yaml: valid
+level1/valid-minimal.yaml: valid
+level2/invalid-circular-dependency.yaml: valid
+  info     depends_on_cycle
+level2/invalid-content-hash-algorithm.yaml: invalid
+  error    content_hash_algorithm
+level2/invalid-content-structure-bad-primary.yaml: valid
+  warning  unknown_content_structure_value
+level2/invalid-dangling-depends-on.yaml: valid
+  warning  dangling_depends_on
+level2/invalid-rumored-high-confidence.yaml: invalid
+  error    rumored-confidence-ceiling
+level2/invalid-skill-missing-intent.yaml: invalid
+  error    unit_intent_missing
+level2/invalid-summary-unit-missing.yaml: valid
+  warning  dangling_reference
+level2/invalid-temporal-superseded-cycle.yaml: invalid
+  error    temporal_superseded_cycle
+level2/valid-authority-ceiling-undeclared-warning.yaml: valid
+  warning  authority_ceiling_undeclared
+level2/valid-authority-level-inline.yaml: valid
+level2/valid-content-hash.yaml: valid
+  warning  content_hash_length
+level2/valid-content-structure.yaml: valid
+level2/valid-not-for-root.yaml: valid
+level2/valid-not-for-strict-alone.yaml: valid
+  warning  not_for_strict_without_not_for
+level2/valid-not-for-strict.yaml: valid
+level2/valid-not-for.yaml: valid
+level2/valid-skill-action-scope-spend.yaml: valid
+level2/valid-skill-action-scope.yaml: valid
+level2/valid-temporal.yaml: valid
+level2/valid-with-auth-scope.yaml: valid
+level2/valid-with-dependencies.yaml: valid
+level2/valid-with-discovery.yaml: valid
+  warning  verified_without_verified_by
+level2/valid-with-freshness-policy.yaml: valid
+level2/valid-with-hints.yaml: valid
+level2/valid-with-requires-capabilities.yaml: valid
+level3/invalid-compliance-sensitivity-bad-value.yaml: invalid
+  error    compliance_sensitivity_invalid
+level3/invalid-delegation-depth-unit-exceeds-root.yaml: invalid
+  error    delegation_depth_exceeds_root
+level3/invalid-discovery-rumored-high-confidence.yaml: invalid
+  error    rumored-confidence-ceiling
+level3/invalid-grant-ceiling-missing-mandatory-source.yaml: invalid
+  error    grant_ceiling_mandatory_source_missing
+level3/invalid-grant-ceiling-mutually-exclusive.yaml: invalid
+  error    grant_source_not_exactly_one
+level3/invalid-grant-ceiling-unknown-refs.yaml: invalid
+  error    grant_source_unknown_ref x3
+level3/invalid-hitl-bad-value.yaml: invalid
+  error    approval_mechanism_invalid
+level3/valid-discovery-declared-high-confidence.yaml: valid
+  warning  confidence_outside_band
+level3/valid-discovery-declared.yaml: valid
+level3/valid-federation-archive.yaml: valid
+level3/valid-federation-basic.yaml: valid
+level3/valid-federation-default-on-failure.yaml: valid
+level3/valid-federation-external-relationships.yaml: valid
+level3/valid-federation-local-mirror.yaml: valid
+level3/valid-federation-version-pin.yaml: valid
+level3/valid-grant-ceiling-refs.yaml: valid
+level3/valid-with-authority.yaml: valid
+level3/valid-with-compliance.yaml: valid
+level3/valid-with-delegation.yaml: valid
+level3/valid-with-discovery.yaml: valid
+  warning  deprecated_without_successor, verified_without_verified_by
+level3/valid-with-freshness-and-capabilities.yaml: invalid
+  error    manifest_ref_url_invalid
+level3/valid-with-freshness-policy-root-default.yaml: valid
+  warning  unknown_update_frequency
+level3/valid-with-governs.yaml: valid
+level3/valid-with-payment.yaml: valid
+  warning  auth_block_missing
+level3/valid-with-rate-limits.yaml: valid
+level3/valid-with-trust-audit.yaml: valid
+level3/valid-with-visibility.yaml: valid
+value-semantics/boolean-coercion.yaml: valid
+  warning  not_for_strict_without_not_for, wrong_type x7

@@ -1,0 +1,38 @@
+examples/a2a-agent-card/knowledge.yaml: valid
+  warning  required_field_missing, unknown_audience x3
+examples/api-platform-rate-limits/knowledge.yaml: valid
+  warning  auth_scope_without_restricted, unknown_audience
+examples/attestation/knowledge.yaml: valid
+examples/automated-generator/knowledge.yaml: valid
+  warning  verified_without_verified_by
+examples/compliance-audit/knowledge.yaml: valid
+examples/dependency-graph/knowledge.yaml: valid
+examples/environment-visibility/knowledge.yaml: valid
+examples/federation/knowledge.yaml: valid
+examples/hints-and-chunking/knowledge.yaml: valid
+examples/minimal/knowledge.yaml: valid
+examples/open-source-wiki/knowledge.yaml: valid
+examples/org-federation/knowledge.yaml: valid
+examples/paid-knowledge-api/knowledge.yaml: valid
+examples/personal-site/knowledge.yaml: valid
+examples/regulated-data/knowledge.yaml: valid
+  warning  unknown_audience
+examples/scenario1-energy-metering/knowledge.yaml: valid
+  warning  auth_scope_without_restricted x2, required_field_missing, unknown_audience
+examples/scenario2-legal-delegation/knowledge.yaml: valid
+  warning  auth_scope_without_restricted, required_field_missing x2, unknown_audience
+examples/scenario3-financial-aml/knowledge.yaml: valid
+  warning  auth_scope_without_restricted, required_field_missing x2, unknown_audience x3, wrong_type x2
+examples/scenario4-rate-limit-aware/knowledge.yaml: valid
+  warning  auth_scope_without_restricted
+examples/scenario5-dependency-ordering/knowledge.yaml: valid
+  warning  auth_block_missing
+examples/scenario6-federation-resolution/knowledge.yaml: valid
+examples/scenario7-governed-api-platform/knowledge.yaml: valid
+  warning  verified_without_verified_by x2
+examples/serving-and-aliases/knowledge.yaml: valid
+examples/skill-negative-scope/knowledge.yaml: valid
+examples/temporal-validity/knowledge.yaml: valid
+  warning  unknown_audience
+knowledge.yaml: valid
+  warning  unknown_authority_value x5, version_not_semver, wrong_type
