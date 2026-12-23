@@ -5,7 +5,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"golang.org/x/text/unicode/norm"
+	"github.com/descoped/dkcp/internal/textform"
 )
 
 // Normalize returns text in the form every comparison of this package is made
@@ -19,85 +19,12 @@ import (
 // "ss", and the dotted capital I and the dotless small i of Turkish fold to
 // nothing else (finding Q2 in docs/spec-findings.md).
 //
-// The second pass of Form C is needed because folding can produce a sequence
-// that composes: a capital J followed by a combining caron has no composed
-// form, the small j with a caron does (U+01F0), and without the second pass
-// the two would not match.
+// It is the one normal form of the core, kept in internal/textform:
+// manifest.TriggerKey compares the triggers of a unit in the same form, so
+// two triggers that a term cannot tell apart are one trigger of the unit.
 //
 // Normalize is idempotent. Bytes that are not valid UTF-8 become U+FFFD.
-func Normalize(text string) string {
-	if isLowerASCII(text) {
-		return text
-	}
-	composed := norm.NFC.String(text)
-	var b strings.Builder
-	b.Grow(len(composed))
-	changed := false
-	for _, r := range composed {
-		f := foldRune(r)
-		if f != r {
-			changed = true
-		}
-		b.WriteRune(f)
-	}
-	if !changed && utf8.ValidString(composed) {
-		return composed
-	}
-	return norm.NFC.String(b.String())
-}
-
-// isLowerASCII reports whether text is ASCII with no capital letter. Such
-// text is its own normal form, which is the common case for ids, paths and
-// triggers.
-func isLowerASCII(text string) bool {
-	for i := 0; i < len(text); i++ {
-		c := text[i]
-		if c >= utf8.RuneSelf || ('A' <= c && c <= 'Z') {
-			return false
-		}
-	}
-	return true
-}
-
-// foldRune returns the simple case folding of r: the mapping of status C and
-// S in the Unicode file CaseFolding.txt.
-//
-// The standard library does not give that mapping directly. It gives the set
-// of code points that fold together (unicode.SimpleFold walks it), and the
-// folding is one member of that set: the lower case of the upper case of any
-// member, except for Cherokee, where Unicode folds to the capital letter.
-// The result is computed from the smallest member, so every member of a set
-// has the same folding whatever the case tables say about each of them.
-func foldRune(r rune) rune {
-	if r < utf8.RuneSelf {
-		if 'A' <= r && r <= 'Z' {
-			return r + ('a' - 'A')
-		}
-		return r
-	}
-	smallest := r
-	for f := unicode.SimpleFold(r); f != r; f = unicode.SimpleFold(f) {
-		if f < smallest {
-			smallest = f
-		}
-	}
-	if unicode.Is(unicode.Cherokee, smallest) {
-		return smallest
-	}
-	candidate := unicode.ToLower(unicode.ToUpper(smallest))
-	if candidate == smallest {
-		return smallest
-	}
-	// The case tables also hold mappings that are not foldings, such as the
-	// dotted capital I to "i". Such a result is outside the set and is not
-	// used.
-	for f := unicode.SimpleFold(smallest); f != smallest; f = unicode.SimpleFold(f) {
-		if f == candidate {
-			return candidate
-		}
-	}
-	return smallest
-}
+func Normalize(text string) string { return textform.Normalize(text) }
 
 // contains reports whether field contains term. Both are in normal form.
 // An empty term is contained in nothing: read literally it is a substring of

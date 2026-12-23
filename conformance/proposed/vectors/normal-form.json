@@ -1,0 +1,217 @@
+{
+  "_note": "Finding Q2 in docs/spec-findings.md. The normal form in which text is compared without regard to letter case: Unicode Normalization Form C, then simple case folding (the mappings of status C and S in CaseFolding.txt, one code point for one), then Form C again. It is the form a query term is matched in (SPEC §15.4) and the form in which two triggers of a unit are the same trigger (finding A2). `text` and `normal` are sequences of code points written as U+XXXX and separated by one space, so that no editor or JSON library changes the encoding under test; the empty sequence is the empty string. Every expected value was derived by hand from UnicodeData.txt and CaseFolding.txt of Unicode 17.0.0; none was produced by the code under test.",
+  "finding": "Q2",
+  "spec": "SPEC.md §15.4, §4.9",
+  "vectors": [
+    {
+      "name": "ascii-capitals",
+      "text": "U+0044 U+0065 U+0050 U+006C U+006F U+0059",
+      "normal": "U+0064 U+0065 U+0070 U+006C U+006F U+0079",
+      "note": "ASCII capital letters fold to small letters."
+    },
+    {
+      "name": "ascii-already-normal",
+      "text": "U+0064 U+0065 U+0070 U+006C U+006F U+0079 U+002D U+0067 U+0075 U+0069 U+0064 U+0065 U+002F U+0076 U+0032 U+002E U+006D U+0064",
+      "normal": "U+0064 U+0065 U+0070 U+006C U+006F U+0079 U+002D U+0067 U+0075 U+0069 U+0064 U+0065 U+002F U+0076 U+0032 U+002E U+006D U+0064",
+      "note": "Small ASCII letters, digits and punctuation are their own normal form."
+    },
+    {
+      "name": "empty",
+      "text": "",
+      "normal": "",
+      "note": "The empty text is its own normal form."
+    },
+    {
+      "name": "white-space-kept",
+      "text": "U+0020 U+0041 U+0020 U+0020 U+0062 U+0009",
+      "normal": "U+0020 U+0061 U+0020 U+0020 U+0062 U+0009",
+      "note": "White space is neither trimmed nor collapsed."
+    },
+    {
+      "name": "latin-1",
+      "text": "U+00C5 U+0050 U+004E U+0049 U+004E U+0047 U+0053 U+0054 U+0049 U+0044 U+0045 U+0052",
+      "normal": "U+00E5 U+0070 U+006E U+0069 U+006E U+0067 U+0073 U+0074 U+0069 U+0064 U+0065 U+0072",
+      "note": "A capital letter outside ASCII folds."
+    },
+    {
+      "name": "composed-stays",
+      "text": "U+0063 U+0061 U+0066 U+00E9",
+      "normal": "U+0063 U+0061 U+0066 U+00E9",
+      "note": "A composed letter is in Form C already."
+    },
+    {
+      "name": "decomposed-composes",
+      "text": "U+0063 U+0061 U+0066 U+0065 U+0301",
+      "normal": "U+0063 U+0061 U+0066 U+00E9",
+      "note": "A base letter and a combining acute compose (Form C)."
+    },
+    {
+      "name": "decomposed-capital",
+      "text": "U+0043 U+0041 U+0046 U+0045 U+0301",
+      "normal": "U+0063 U+0061 U+0066 U+00E9",
+      "note": "Form C first composes E and the acute to U+00C9, which folds to U+00E9."
+    },
+    {
+      "name": "mark-order",
+      "text": "U+0061 U+0301 U+0323",
+      "normal": "U+1EA1 U+0301",
+      "note": "Two marks of different combining classes are put in canonical order (dot below, class 220, before acute, class 230); the letter composes with the dot below."
+    },
+    {
+      "name": "mark-order-already",
+      "text": "U+0061 U+0323 U+0301",
+      "normal": "U+1EA1 U+0301",
+      "note": "The same letter with the marks in canonical order: the same normal form as mark-order."
+    },
+    {
+      "name": "composes-after-folding",
+      "text": "U+004A U+030C",
+      "normal": "U+01F0",
+      "note": "A capital J with a combining caron has no composed form, so Form C leaves it. Folding gives j and the caron, which compose to U+01F0. This is why Form C is applied a second time."
+    },
+    {
+      "name": "composed-j-caron",
+      "text": "U+01F0",
+      "normal": "U+01F0",
+      "note": "The composed small j with caron: equal to composes-after-folding."
+    },
+    {
+      "name": "kelvin-sign",
+      "text": "U+212A",
+      "normal": "U+006B",
+      "note": "The Kelvin sign has a singleton decomposition to K (Form C), which folds to k."
+    },
+    {
+      "name": "angstrom-sign",
+      "text": "U+212B",
+      "normal": "U+00E5",
+      "note": "The Angstrom sign decomposes to A with ring, composes to U+00C5 and folds to U+00E5."
+    },
+    {
+      "name": "ohm-sign",
+      "text": "U+2126",
+      "normal": "U+03C9",
+      "note": "The ohm sign has a singleton decomposition to the capital omega, which folds to the small omega."
+    },
+    {
+      "name": "long-s",
+      "text": "U+017F",
+      "normal": "U+0073",
+      "note": "The long s folds to s (CaseFolding.txt, status C)."
+    },
+    {
+      "name": "micro-sign",
+      "text": "U+00B5",
+      "normal": "U+03BC",
+      "note": "The micro sign folds to the Greek small mu (status C). Form C does not change it: its decomposition is a compatibility one."
+    },
+    {
+      "name": "capital-sigma",
+      "text": "U+039F U+0394 U+039F U+03A3",
+      "normal": "U+03BF U+03B4 U+03BF U+03C3",
+      "note": "Capital sigma folds to the small sigma."
+    },
+    {
+      "name": "final-sigma",
+      "text": "U+03BF U+03B4 U+03CC U+03C2",
+      "normal": "U+03BF U+03B4 U+03CC U+03C3",
+      "note": "The final sigma folds to the sigma, so a word matches whatever follows it. The accented omicron U+03CC is unchanged."
+    },
+    {
+      "name": "sharp-s",
+      "text": "U+0073 U+0074 U+0072 U+0061 U+00DF U+0065",
+      "normal": "U+0073 U+0074 U+0072 U+0061 U+00DF U+0065",
+      "note": "The sharp s has no simple case folding. It does not become ss: that is full folding (status F)."
+    },
+    {
+      "name": "capital-sharp-s",
+      "text": "U+0053 U+0054 U+0052 U+0041 U+1E9E U+0045",
+      "normal": "U+0073 U+0074 U+0072 U+0061 U+00DF U+0065",
+      "note": "The capital sharp s U+1E9E folds to the sharp s (status S), not to ss."
+    },
+    {
+      "name": "dotted-capital-i",
+      "text": "U+0130",
+      "normal": "U+0130",
+      "note": "The dotted capital I has no simple folding; its folding to i and a combining dot is full folding (F), and its folding to i is Turkic (T). Neither is applied."
+    },
+    {
+      "name": "dotless-small-i",
+      "text": "U+0131",
+      "normal": "U+0131",
+      "note": "The dotless small i has no folding outside the Turkic mappings."
+    },
+    {
+      "name": "capital-i",
+      "text": "U+0054 U+0049 U+0054 U+004C U+0045",
+      "normal": "U+0074 U+0069 U+0074 U+006C U+0065",
+      "note": "The capital I folds to i whatever the locale."
+    },
+    {
+      "name": "titlecase-digraph",
+      "text": "U+01C5",
+      "normal": "U+01C6",
+      "note": "The titlecase digraph folds to the small digraph."
+    },
+    {
+      "name": "cherokee-small",
+      "text": "U+AB70",
+      "normal": "U+13A0",
+      "note": "A small Cherokee letter folds to the capital letter: for Cherokee the folding is the capital."
+    },
+    {
+      "name": "cherokee-capital",
+      "text": "U+13A0",
+      "normal": "U+13A0",
+      "note": "A capital Cherokee letter is its own folding."
+    },
+    {
+      "name": "georgian-mtavruli",
+      "text": "U+1C90",
+      "normal": "U+10D0",
+      "note": "Georgian Mtavruli folds to Mkhedruli."
+    },
+    {
+      "name": "cyrillic",
+      "text": "U+041F U+0420 U+0418 U+0412 U+0415 U+0422",
+      "normal": "U+043F U+0440 U+0438 U+0432 U+0435 U+0442",
+      "note": "Cyrillic capitals fold."
+    },
+    {
+      "name": "ypogegrammeni",
+      "text": "U+0345",
+      "normal": "U+03B9",
+      "note": "The combining ypogegrammeni folds to the small iota (status C)."
+    },
+    {
+      "name": "ligature-not-expanded",
+      "text": "U+FB01",
+      "normal": "U+FB01",
+      "note": "The ligature fi keeps its code point: its decomposition is a compatibility one (Form KC, not Form C), and its folding to f and i is full folding."
+    },
+    {
+      "name": "fullwidth-letter",
+      "text": "U+FF21",
+      "normal": "U+FF41",
+      "note": "A fullwidth capital A folds to the fullwidth small a and does not become the ASCII a: compatibility forms are kept."
+    },
+    {
+      "name": "no-case",
+      "text": "U+65E5 U+672C U+8A9E U+0020 U+0031 U+0032 U+0033",
+      "normal": "U+65E5 U+672C U+8A9E U+0020 U+0031 U+0032 U+0033",
+      "note": "Text without case is unchanged."
+    },
+    {
+      "name": "hangul-jamo",
+      "text": "U+1112 U+1161 U+11AB",
+      "normal": "U+D55C",
+      "note": "Three conjoining jamo compose to one Hangul syllable (Form C)."
+    },
+    {
+      "name": "astral-capital",
+      "text": "U+10400",
+      "normal": "U+10428",
+      "note": "A capital letter outside the Basic Multilingual Plane (Deseret) folds."
+    }
+  ]
+}
