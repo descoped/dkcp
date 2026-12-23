@@ -48,7 +48,7 @@ T3 (freshness, rollback, revocation) and T4 (`content_hash`) are outside this pa
   tier `failed`, for an untouched tree. Every release tagged on a commit that changes the manifest has this
   defect. It is the same failure as T2 from another cause: bytes and signature that do not belong together, with
   no hint why.
-- **What descoped-kcp does.** The corpus is unchanged. `TestCorpusUpstreamSignatureAtTagIsStale` pins the defect
+- **What dkcp does.** The corpus is unchanged. `TestCorpusUpstreamSignatureAtTagIsStale` pins the defect
   (reason `signature_invalid`), and `TestCorpusUpstreamManifestVerifies` verifies the same manifest with the
   envelope of `8cf71c8`, copied to `signature/testdata/upstream-resigned/` with its provenance.
 - **Proposed change.** Process: sign in the pull request or tag the signing commit, and run `kcp verify` on the
@@ -168,7 +168,7 @@ T3 (freshness, rollback, revocation) and T4 (`content_hash`) are outside this pa
   `TestCompositeKeyFromRFC10073` reads the RFC's own `sk_pkcs8`, derives the RFC's public key from it and writes
   the same bytes back. An `EdDSA` key file is the RFC 8410 encoding; a test reads a key made by OpenSSL and
   reproduces OpenSSL's signature.
-- **Consequence.** Envelopes and public keys are interchangeable between `kcp` and descoped-kcp, in both
+- **Consequence.** Envelopes and public keys are interchangeable between `kcp` and dkcp, in both
   directions and for both algorithms. A hybrid private key file is not: `kcp keygen` writes its JSON container,
   which this package refuses with `key_malformed`.
 - **Proposed change.** Name RFC 10073 §5.3 in RFC-0033 §4.6 as the private key format, and correct the comment in
