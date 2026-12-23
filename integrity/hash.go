@@ -451,7 +451,14 @@ func (w *walker) readDir(dir *os.Root, rel string) ([]fs.DirEntry, error) {
 		}
 		// One more than there is room for, to tell a full tree from one
 		// that is too large without reading all of a huge directory.
-		batch, err := list.ReadDir(min(room-len(all)+1, 1024))
+		// Written so that a limit of the largest int does not overflow: a
+		// count of zero or less would make ReadDir return every entry and
+		// never io.EOF, and an empty directory would be read for ever.
+		want := 1024
+		if left := room - len(all); left < want {
+			want = left + 1
+		}
+		batch, err := list.ReadDir(want)
 		all = append(all, batch...)
 		if len(all) > room {
 			return nil, &Error{Code: CodeTooManyFiles, Path: w.unit, Detail: fmt.Sprintf("more than %d entries", w.lim.MaxEntries)}
@@ -570,9 +577,11 @@ func (w *walker) file(dir *os.Root, name, rel string, noLink bool) (string, erro
 	if n > w.lim.MaxFileSize {
 		return "", w.tooLarge(rootPath, "the file", w.lim.MaxFileSize)
 	}
-	if w.total += n; w.total > w.lim.MaxTotalSize {
+	// Compared before the sum is made, so that the sum cannot overflow.
+	if n > w.lim.MaxTotalSize-w.total {
 		return "", w.tooLarge(w.unit, "the directory", w.lim.MaxTotalSize)
 	}
+	w.total += n
 	if scan.crlfText() {
 		w.crlf = true
 	}

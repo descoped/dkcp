@@ -723,14 +723,33 @@ func TestCancellation(t *testing.T) {
 }
 
 // Rule: a limit of the largest value means no limit and does not overflow.
+// An entry limit of the largest int made the batch size of the directory
+// read negative; ReadDir then never reports the end of a directory, and an
+// empty directory was read for ever.
 func TestLargestLimits(t *testing.T) {
-	root, _ := newTree(t, map[string]string{"unit/a.md": "abc"})
+	root, _ := newTree(t, map[string]string{"unit/a.md": "abc", "unit/hollow/": "", "empty/": ""})
 	h := Hasher{MaxFileSize: math.MaxInt64, MaxTotalSize: math.MaxInt64, MaxEntries: math.MaxInt, MaxDepth: math.MaxInt}
 	d, err := h.HashFile(bg, root, "unit/a.md", SHA256)
 	if err != nil || d.Value != abcSHA256 {
 		t.Fatalf("HashFile = %v, %v", d, err)
 	}
-	if _, err := h.HashDir(bg, root, "unit", SHA256); err != nil {
+	// A deadline, so that a walk that never ends fails the test instead of
+	// hanging it.
+	ctx, cancel := context.WithTimeout(bg, 30*time.Second)
+	defer cancel()
+	want, err := HashDir(bg, root, "unit", SHA256)
+	if err != nil {
 		t.Fatal(err)
+	}
+	if got, err := h.HashDir(ctx, root, "unit", SHA256); err != nil || got != want {
+		t.Fatalf("HashDir(unit) = %v, %v, want %v", got, err, want)
+	}
+	if got, err := h.HashDir(ctx, root, "empty", SHA256); err != nil || got.Value != emptySHA256 {
+		t.Fatalf("HashDir(empty) = %v, %v", got, err)
+	}
+	// One below the largest value is a limit like any other.
+	h = Hasher{MaxFileSize: math.MaxInt64 - 1, MaxTotalSize: math.MaxInt64 - 1, MaxEntries: math.MaxInt - 1, MaxDepth: math.MaxInt - 1}
+	if got, err := h.HashDir(ctx, root, ".", SHA256); err != nil || got.IsZero() {
+		t.Fatalf("HashDir(.) = %v, %v", got, err)
 	}
 }
