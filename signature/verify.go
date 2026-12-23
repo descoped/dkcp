@@ -69,6 +69,39 @@ func (r Result) Unsupported() []Candidate {
 	return unsupported
 }
 
+// VerifiedCandidates returns the candidates whose signature verified, and none at all when the result is not
+// verified. It is what a caller matches against an allowlist. Candidates itself also holds entries that were not
+// checked: an unsupported entry still carries the key id and public key its author wrote, so matching every
+// candidate would let anyone claim an allowlisted key by copying its two strings beside a garbage signature.
+func (r Result) VerifiedCandidates() []Candidate {
+	if !r.Verified {
+		return nil
+	}
+	var verified []Candidate
+	for _, c := range r.Candidates {
+		if c.Status == StatusVerified {
+			verified = append(verified, c)
+		}
+	}
+	return verified
+}
+
+// SharedComponentKey reports whether two verified candidates of the envelope hold the same Ed25519 key or the same
+// ML-DSA key, as a whole key or as a component of a hybrid key. Such an envelope verifies; a caller should warn,
+// because one compromised key then counts twice (RFC-0033 §5.3). Like [Result.VerifiedCandidates] it looks only at
+// what verified, so it is false for a result that is not verified and for an entry that was not checked.
+func (r Result) SharedComponentKey() bool {
+	verified := r.VerifiedCandidates()
+	for i, a := range verified {
+		for _, b := range verified[i+1:] {
+			if SharesComponentKey(a.Algorithm, a.PublicKey, b.Algorithm, b.PublicKey) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
 // Verify parses envelope, the content of a <manifest>.sig file, and checks every signature in it against manifest,
 // the exact bytes of the manifest file. It never panics and has no error return: every problem, from a malformed
 // envelope to an error in the cryptographic library, is a Result that is not verified, with a reason.
