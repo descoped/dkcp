@@ -1,0 +1,39 @@
+# Probe: a unit with no sensitivity under a sensitivity ceiling.
+kcp_version: "0.34"
+project: probe-sensitivity
+version: 1.0.0
+units:
+  - id: undeclared-doc
+    path: docs/undeclared.md
+    intent: "Page."
+    scope: global
+    audience: [agent]
+    triggers: [handbook]
+  - id: public-doc
+    path: docs/public.md
+    intent: "Page."
+    scope: global
+    audience: [agent]
+    sensitivity: public
+    triggers: [handbook]
+  - id: internal-doc
+    path: docs/internal.md
+    intent: "Page."
+    scope: global
+    audience: [agent]
+    sensitivity: internal
+    triggers: [handbook]
+  - id: confidential-doc
+    path: docs/confidential.md
+    intent: "Page."
+    scope: global
+    audience: [agent]
+    sensitivity: confidential
+    triggers: [handbook]
+  - id: restricted-doc
+    path: docs/restricted.md
+    intent: "Page."
+    scope: global
+    audience: [agent]
+    sensitivity: restricted
+    triggers: [handbook]

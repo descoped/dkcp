@@ -1,0 +1,18 @@
+{
+  "description": "One term, 'billing'. It is in the id and the path of the first unit, in the id only of the second and in the path only of the third; no trigger or intent contains it. SPEC §15.4 has one rule, 'ID/path match', worth 1.",
+  "source": "SPEC.md:4133",
+  "cases": [
+    {
+      "name": "one-term",
+      "description": "One term against id and path.",
+      "findings": [
+        "Q1",
+        "X7"
+      ],
+      "request": {
+        "question": "billing",
+        "as_of": "2026-06-15"
+      }
+    }
+  ]
+}

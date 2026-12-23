@@ -1,0 +1,20 @@
+
+[1mSearch: "Something broke after deploying, how do I fix it?"[0m
+[2mProject: novaplatform-migration | 4 result(s)
+
+[0m[1m1.[0m [36mtroubleshooting[0m[2m [intent, trigger][0m
+   How do I diagnose and fix common issues after deploying NovaPlatform v2?
+[2m   docs/ops/troubleshooting.md | score: 14 | audience: human, agent, developer, operator
+[0m
+[1m2.[0m [36mplatform-overview[0m[2m [intent][0m
+   What is the current NovaPlatform v1 architecture, its components, and how do they interact?
+[2m   docs/overview/platform-v1.md | score: 3 | audience: human, agent, developer, architect
+[0m
+[1m3.[0m [36mmigration-guide[0m[2m [intent][0m
+   How do I migrate from NovaPlatform v1 to v2, step by step?
+[2m   docs/migration/v1-to-v2.md | score: 3 | audience: human, agent, developer
+[0m
+[1m4.[0m [36mdeployment-guide[0m[2m [intent][0m
+   How do I deploy NovaPlatform v2 to production, including infrastructure requirements and rollback procedures?
+[2m   docs/ops/deployment-v2.md | score: 3 | audience: human, agent, developer, operator
+[0m

@@ -1,0 +1,6 @@
+[kcp-mcp] warning: manifest <root>/testdata/interop/queries/spec-15-10-2/knowledge.yaml is unsigned (RFC-0018)
+  [kcp-mcp] warning: Unit 'deploy-to-prod': file not found on disk: 'runbooks/deploy-prod.md'
+  [kcp-mcp] warning: Unit 'deploy-overview': file not found on disk: 'docs/deploy-overview.md'
+Error: Invalid manifest <root>/testdata/interop/queries/spec-15-10-2/knowledge.yaml:
+Unit 'deploy-to-prod': missing required field 'audience'
+Unit 'deploy-overview': missing required field 'audience'

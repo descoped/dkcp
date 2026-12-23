@@ -1,0 +1,34 @@
+{
+  "description": "The worked example of SPEC §15.10.2: the capability filter. The spec's response is one result, deploy-overview with score 6 and match_reason [trigger, path]; deploy-to-prod is excluded because the agent lacks permission:deploy-prod.",
+  "source": "SPEC.md:4279-4317",
+  "cases": [
+    {
+      "name": "as-printed",
+      "description": "The request of the example.",
+      "findings": [
+        "Q1",
+        "X7",
+        "X8",
+        "P4"
+      ],
+      "request": {
+        "question": "deploy",
+        "as_of": "2026-06-15",
+        "has_capabilities": [
+          "tool:kubectl"
+        ]
+      }
+    },
+    {
+      "name": "no-filter",
+      "description": "The same question without has_capabilities, to see whether the filter changes anything.",
+      "findings": [
+        "X8"
+      ],
+      "request": {
+        "question": "deploy",
+        "as_of": "2026-06-15"
+      }
+    }
+  ]
+}

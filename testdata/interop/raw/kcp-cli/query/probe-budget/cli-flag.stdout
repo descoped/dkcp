@@ -1,0 +1,16 @@
+
+[1mSearch: "handbook 1000"[0m
+[2mProject: probe-budget | 3 result(s)
+
+[0m[1m1.[0m [36mlarge[0m[2m [trigger][0m
+   Page.
+[2m   docs/large.md | score: 10 | audience: agent
+[0m
+[1m2.[0m [36mmedium[0m[2m [trigger][0m
+   Page.
+[2m   docs/medium.md | score: 5 | audience: agent
+[0m
+[1m3.[0m [36mno-estimate[0m[2m [intent][0m
+   Where is the handbook?
+[2m   docs/none.md | score: 3 | audience: agent
+[0m

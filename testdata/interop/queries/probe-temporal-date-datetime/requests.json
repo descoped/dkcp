@@ -1,0 +1,85 @@
+{
+  "description": "Five units with the same trigger. One starts at noon UTC on 2026-06-01, one ends at that instant, two are valid on that one day (the bounds quoted in one, plain YAML dates in the other) and one has no window.",
+  "source": "SPEC.md:4422-4470",
+  "cases": [
+    {
+      "name": "date-same-day",
+      "description": "as_of is the date of that day.",
+      "findings": [
+        "Q7"
+      ],
+      "request": {
+        "question": "policy",
+        "as_of": "2026-06-01"
+      }
+    },
+    {
+      "name": "datetime-afternoon",
+      "description": "as_of is 13:00 UTC on that day.",
+      "findings": [
+        "Q7"
+      ],
+      "request": {
+        "question": "policy",
+        "as_of": "2026-06-01T13:00:00Z"
+      }
+    },
+    {
+      "name": "datetime-morning",
+      "description": "as_of is 09:00 UTC on that day.",
+      "findings": [
+        "Q7"
+      ],
+      "request": {
+        "question": "policy",
+        "as_of": "2026-06-01T09:00:00Z"
+      }
+    },
+    {
+      "name": "day-before",
+      "description": "as_of is the day before.",
+      "findings": [
+        "Q7"
+      ],
+      "request": {
+        "question": "policy",
+        "as_of": "2026-05-31"
+      }
+    },
+    {
+      "name": "day-after",
+      "description": "as_of is the day after.",
+      "findings": [
+        "Q7"
+      ],
+      "request": {
+        "question": "policy",
+        "as_of": "2026-06-02"
+      }
+    },
+    {
+      "name": "all-temporal",
+      "description": "include_all_temporal, no date.",
+      "findings": [
+        "Q7",
+        "Q10"
+      ],
+      "request": {
+        "question": "policy",
+        "include_all_temporal": true
+      }
+    },
+    {
+      "name": "conflict",
+      "description": "as_of and include_all_temporal together, which SPEC §15.13 calls temporal_query_conflict.",
+      "findings": [
+        "Q10"
+      ],
+      "request": {
+        "question": "policy",
+        "as_of": "2026-06-01",
+        "include_all_temporal": true
+      }
+    }
+  ]
+}

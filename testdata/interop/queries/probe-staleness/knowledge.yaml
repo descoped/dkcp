@@ -1,0 +1,27 @@
+# Probe: is there a staleness filter?
+kcp_version: "0.34"
+project: probe-staleness
+version: 1.0.0
+freshness_policy:
+  max_age_days: 90
+units:
+  - id: stale
+    path: docs/stale.md
+    intent: "Page."
+    scope: global
+    audience: [agent]
+    triggers: [handbook]
+    validated: "2020-01-01"
+  - id: fresh
+    path: docs/fresh.md
+    intent: "Page."
+    scope: global
+    audience: [agent]
+    triggers: [handbook]
+    validated: "2026-06-01"
+  - id: undated
+    path: docs/undated.md
+    intent: "Page."
+    scope: global
+    audience: [agent]
+    triggers: [handbook]

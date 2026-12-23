@@ -35,9 +35,19 @@ vuln:
 conformance:
     go test -count=1 -run 'Conformance|VendoredUpstream' ./...
 
-# Compare with the reference implementations at the pinned version. Needs Node; see docs/interop.md.
-interop:
-    @echo "interop: not implemented yet"; exit 1
+# Build the reference implementations at the pinned upstream tag under .interop/. Needs Node and npm; builds the
+# Python and Java parsers too when python3, java and mvn are present. See docs/interop.md.
+interop-setup:
+    ./internal/interop/setup.sh
+
+# Run the reference implementations over every input and rewrite the records under testdata/interop. Fails when
+# the result differs from the committed records. Needs `just interop-setup` first; see docs/interop.md.
+interop *args:
+    go run ./internal/interop/cmd/interop run {{args}}
+    @if [ -n "$(git status --porcelain -- testdata/interop)" ]; then \
+        echo "interop: the records differ from the committed ones:"; git status --short -- testdata/interop; exit 1; \
+    fi
+    @echo "interop: the committed records are reproduced"
 
 # Build the command-line tool into bin/.
 build:

@@ -1,0 +1,52 @@
+{
+  "description": "Four units with the same trigger: one for agents, one for humans, one with module scope and one deprecated.",
+  "cases": [
+    {
+      "name": "default",
+      "description": "No filter. SPEC §15.2: exclude_deprecated defaults to true.",
+      "findings": [
+        "Q6"
+      ],
+      "request": {
+        "question": "handbook",
+        "as_of": "2026-06-15"
+      }
+    },
+    {
+      "name": "audience-agent",
+      "description": "audience: agent.",
+      "findings": [
+        "Q6"
+      ],
+      "request": {
+        "question": "handbook",
+        "as_of": "2026-06-15",
+        "audience": "agent"
+      }
+    },
+    {
+      "name": "scope-module",
+      "description": "scope: module.",
+      "findings": [
+        "Q6"
+      ],
+      "request": {
+        "question": "handbook",
+        "as_of": "2026-06-15",
+        "scope": "module"
+      }
+    },
+    {
+      "name": "include-deprecated",
+      "description": "exclude_deprecated: false.",
+      "findings": [
+        "Q6"
+      ],
+      "request": {
+        "question": "handbook",
+        "as_of": "2026-06-15",
+        "exclude_deprecated": false
+      }
+    }
+  ]
+}

@@ -1,0 +1,27 @@
+{
+  "description": "The question 'how do I rotate an API key' has seven words. Unit key-rotation has the one trigger 'api key rotation'. Unit notes matches no content word: its intent contains only the letter sequences 'do', 'i' and 'an' of the short words.",
+  "cases": [
+    {
+      "name": "seven-words",
+      "description": "A natural question with short words in it.",
+      "findings": [
+        "Q1"
+      ],
+      "request": {
+        "question": "how do I rotate an API key",
+        "as_of": "2026-06-15"
+      }
+    },
+    {
+      "name": "short-words-only",
+      "description": "A question of words of one and two letters only.",
+      "findings": [
+        "Q1"
+      ],
+      "request": {
+        "question": "do I an",
+        "as_of": "2026-06-15"
+      }
+    }
+  ]
+}

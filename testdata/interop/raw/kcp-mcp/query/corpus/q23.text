@@ -1,0 +1,110 @@
+[
+  {
+    "id": "migration-guide",
+    "intent": "How do I migrate from NovaPlatform v1 to v2, step by step?",
+    "path": "docs/migration/v1-to-v2.md",
+    "audience": [
+      "human",
+      "agent",
+      "developer"
+    ],
+    "uri": "knowledge://novaplatform-migration/migration-guide",
+    "score": 51,
+    "match_reason": [
+      "intent",
+      "path",
+      "trigger",
+      "id"
+    ],
+    "token_estimate": null,
+    "summary_unit": null,
+    "caution": null
+  },
+  {
+    "id": "platform-overview",
+    "intent": "What is the current NovaPlatform v1 architecture, its components, and how do they interact?",
+    "path": "docs/overview/platform-v1.md",
+    "audience": [
+      "human",
+      "agent",
+      "developer",
+      "architect"
+    ],
+    "uri": "knowledge://novaplatform-migration/platform-overview",
+    "score": 36,
+    "match_reason": [
+      "intent",
+      "path",
+      "trigger",
+      "id"
+    ],
+    "token_estimate": null,
+    "summary_unit": null,
+    "caution": null
+  },
+  {
+    "id": "troubleshooting",
+    "intent": "How do I diagnose and fix common issues after deploying NovaPlatform v2?",
+    "path": "docs/ops/troubleshooting.md",
+    "audience": [
+      "human",
+      "agent",
+      "developer",
+      "operator"
+    ],
+    "uri": "knowledge://novaplatform-migration/troubleshooting",
+    "score": 30,
+    "match_reason": [
+      "intent",
+      "path",
+      "trigger",
+      "id"
+    ],
+    "token_estimate": null,
+    "summary_unit": null,
+    "caution": null
+  },
+  {
+    "id": "deployment-guide",
+    "intent": "How do I deploy NovaPlatform v2 to production, including infrastructure requirements and rollback procedures?",
+    "path": "docs/ops/deployment-v2.md",
+    "audience": [
+      "human",
+      "agent",
+      "developer",
+      "operator"
+    ],
+    "uri": "knowledge://novaplatform-migration/deployment-guide",
+    "score": 24,
+    "match_reason": [
+      "intent",
+      "path",
+      "trigger",
+      "id"
+    ],
+    "token_estimate": null,
+    "summary_unit": null,
+    "caution": null
+  },
+  {
+    "id": "api-v2-reference",
+    "intent": "What are the NovaPlatform v2 API endpoints, request formats, and response schemas?",
+    "path": "docs/api/v2-reference.md",
+    "audience": [
+      "human",
+      "agent",
+      "developer"
+    ],
+    "uri": "knowledge://novaplatform-migration/api-v2-reference",
+    "score": 21,
+    "match_reason": [
+      "path",
+      "trigger",
+      "intent",
+      "id"
+    ],
+    "token_estimate": null,
+    "summary_unit": null,
+    "caution": null
+  }
+]

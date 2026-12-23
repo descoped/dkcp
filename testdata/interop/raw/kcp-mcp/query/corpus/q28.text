@@ -1,0 +1,99 @@
+[
+  {
+    "id": "payments-api",
+    "intent": "How do I initiate and track payments via the Nova payments API?",
+    "path": "docs/api/payments.md",
+    "audience": [
+      "agent",
+      "developer"
+    ],
+    "uri": "knowledge://nova-api-platform/payments-api",
+    "score": 28,
+    "match_reason": [
+      "trigger",
+      "intent",
+      "id",
+      "path"
+    ],
+    "token_estimate": null,
+    "summary_unit": null,
+    "caution": null
+  },
+  {
+    "id": "inventory-api",
+    "intent": "How do I query and update inventory via the Nova inventory API?",
+    "path": "docs/api/inventory.md",
+    "audience": [
+      "agent",
+      "developer"
+    ],
+    "uri": "knowledge://nova-api-platform/inventory-api",
+    "score": 20,
+    "match_reason": [
+      "trigger",
+      "intent",
+      "id",
+      "path"
+    ],
+    "token_estimate": null,
+    "summary_unit": null,
+    "caution": null
+  },
+  {
+    "id": "analytics-export-api",
+    "intent": "Does Nova API Platform expose a bulk analytics export endpoint?",
+    "path": "unknowns/analytics-export.md",
+    "audience": [
+      "developer"
+    ],
+    "uri": "knowledge://nova-api-platform/analytics-export-api",
+    "score": 18,
+    "match_reason": [
+      "intent",
+      "id",
+      "path"
+    ],
+    "token_estimate": null,
+    "summary_unit": null,
+    "caution": null
+  },
+  {
+    "id": "authentication-guide",
+    "intent": "How does an agent authenticate with Nova API Platform?",
+    "path": "docs/auth/README.md",
+    "audience": [
+      "agent",
+      "developer"
+    ],
+    "uri": "knowledge://nova-api-platform/authentication-guide",
+    "score": 14,
+    "match_reason": [
+      "trigger",
+      "intent",
+      "id"
+    ],
+    "token_estimate": null,
+    "summary_unit": null,
+    "caution": null
+  },
+  {
+    "id": "order-api",
+    "intent": "How do I create and manage orders via the Nova order API?",
+    "path": "docs/api/orders.md",
+    "audience": [
+      "agent",
+      "developer"
+    ],
+    "uri": "knowledge://nova-api-platform/order-api",
+    "score": 10,
+    "match_reason": [
+      "trigger",
+      "intent",
+      "id",
+      "path"
+    ],
+    "token_estimate": null,
+    "summary_unit": null,
+    "caution": null
+  }
+]

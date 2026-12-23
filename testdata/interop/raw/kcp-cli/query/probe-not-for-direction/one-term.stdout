@@ -1,0 +1,17 @@
+
+[1mSearch: "login"[0m
+[2mProject: probe-not-for-direction | 3 result(s)
+
+[0m[1m1.[0m [36mterm-contains-entry[0m[2m [trigger][0m
+   Page two.
+[2m   docs/b.md | score: 5 | audience: agent
+[0m
+[1m2.[0m [36mno-not-for[0m[2m [trigger][0m
+   Page three.
+[2m   docs/c.md | score: 5 | audience: agent
+[0m
+[1m3.[0m [36mentry-contains-term[0m[2m [trigger][0m
+   Page one.
+[2m   docs/a.md | score: 2 | audience: agent
+[0m   [33m⚠ not_for match: 'login page styling'[0m
+

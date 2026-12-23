@@ -1,0 +1,24 @@
+
+[1mSearch: "How do I install the Python parser?"[0m
+[2mProject: knowledge-context-protocol | 5 result(s)
+
+[0m[1m1.[0m [36mparser-python[0m[2m [intent, trigger, id, path][0m
+   How do I install, use, and extend the Python reference parser for knowledge.yaml?
+[2m   parsers/python/README.md | score: 19 | audience: developer, agent
+[0m
+[1m2.[0m [36mexample-a2a-agent-card[0m[2m [intent, trigger][0m
+   How do A2A Agent Cards and KCP manifests work together in a multi-agent system?
+[2m   examples/a2a-agent-card/README.md | score: 11 | audience: agent, developer, architect
+[0m
+[1m3.[0m [36mrfc-0002[0m[2m [intent, trigger][0m
+   How should KCP manifest auth requirements and multi-agent delegation constraints? `access` promoted in v0.5; `auth_scope` and `auth` block promoted in v0.6; `delegation` block promoted in v0.7.
+[2m   RFC-0002-Auth-and-Delegation.md | score: 8 | audience: human, agent, architect, developer
+[0m
+[1m4.[0m [36mrfc-0003[0m[2m [intent, trigger][0m
+   How should KCP support cross-manifest federation — linking knowledge across repositories and teams via a DAG manifests block with local authority?
+[2m   RFC-0003-Federation.md | score: 8 | audience: human, agent, architect, developer
+[0m
+[1m5.[0m [36mscenario1-energy-metering[0m[2m [intent, trigger][0m
+   How does a 2-agent energy metering system navigate access levels, HITL gates, and audit trails? (Happy path simulation)
+[2m   examples/scenario1-energy-metering/README.md | score: 8 | audience: developer, agent, architect
+[0m

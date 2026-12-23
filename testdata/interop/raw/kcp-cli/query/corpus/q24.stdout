@@ -1,0 +1,24 @@
+
+[1mSearch: "What is the security policy?"[0m
+[2mProject: novaplatform-migration | 5 result(s)
+
+[0m[1m1.[0m [36mlegacy-security-policy[0m[2m [intent, trigger, id, path][0m
+   What was the NovaPlatform v1 perimeter-based security policy and its network trust assumptions?
+[2m   docs/security/legacy-perimeter.md | score: 26 | audience: human, agent, architect
+[0m
+[1m2.[0m [36mzero-trust-policy[0m[2m [intent, trigger, path][0m
+   What is the NovaPlatform v2 zero-trust security policy, mTLS requirements, and identity verification model?
+[2m   docs/security/zero-trust.md | score: 15 | audience: human, agent, architect
+[0m
+[1m3.[0m [36mplatform-overview[0m[2m [intent][0m
+   What is the current NovaPlatform v1 architecture, its components, and how do they interact?
+[2m   docs/overview/platform-v1.md | score: 6 | audience: human, agent, developer, architect
+[0m
+[1m4.[0m [36mapi-v1-reference[0m[2m [intent][0m
+   What are the NovaPlatform v1 API endpoints, request formats, and response schemas?
+[2m   docs/api/v1-reference.md | score: 6 | audience: human, agent, developer
+[0m
+[1m5.[0m [36mapi-v2-reference[0m[2m [intent][0m
+   What are the NovaPlatform v2 API endpoints, request formats, and response schemas?
+[2m   docs/api/v2-reference.md | score: 6 | audience: human, agent, developer
+[0m

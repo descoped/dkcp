@@ -1,0 +1,21 @@
+# SPEC.md §15.10.2 (lines 4279-4317 at v0.34.0). The two units are copied from the example character for
+# character. The example is an excerpt, so the three root fields are added; nothing is added to the units, which
+# therefore have no scope and no audience, exactly as printed.
+kcp_version: "0.34"
+project: deploy-docs
+version: 1.0.0
+units:
+  - id: deploy-to-prod
+    path: runbooks/deploy-prod.md
+    intent: "How do I deploy the service to the production Kubernetes cluster?"
+    triggers: [deploy, production, kubernetes, rollout]
+    requires_capabilities: [tool:kubectl, permission:deploy-prod]
+    hints:
+      token_estimate: 3200
+
+  - id: deploy-overview
+    path: docs/deploy-overview.md
+    intent: "What is the deployment architecture and release process?"
+    triggers: [deploy, release, architecture]
+    hints:
+      token_estimate: 1400

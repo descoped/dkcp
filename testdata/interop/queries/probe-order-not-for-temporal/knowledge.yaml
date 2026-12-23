@@ -1,0 +1,45 @@
+# Probe: does the order of the not_for step and the temporal step change a result?
+kcp_version: "0.34"
+project: probe-order
+version: 1.0.0
+units:
+  - id: soft-and-expired
+    path: docs/a.md
+    intent: "Page."
+    scope: global
+    audience: [agent]
+    triggers: [ledger]
+    not_for: ["ledger archive"]
+    temporal:
+      valid_until: "2020-12-31"
+  - id: strict-and-expired
+    path: docs/b.md
+    intent: "Page."
+    scope: global
+    audience: [agent]
+    triggers: [ledger]
+    not_for: ["ledger archive"]
+    not_for_strict: true
+    temporal:
+      valid_until: "2020-12-31"
+  - id: soft-and-active
+    path: docs/c.md
+    intent: "Page."
+    scope: global
+    audience: [agent]
+    triggers: [ledger]
+    not_for: ["ledger archive"]
+  - id: expired-only
+    path: docs/d.md
+    intent: "Page."
+    scope: global
+    audience: [agent]
+    triggers: [ledger]
+    temporal:
+      valid_until: "2020-12-31"
+  - id: plain
+    path: docs/e.md
+    intent: "Page."
+    scope: global
+    audience: [agent]
+    triggers: [ledger]

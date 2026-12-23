@@ -1,0 +1,18 @@
+{
+  "description": "The three units of the response of SPEC §15.10.3 in one local manifest. The spec's scores are api-key-rotation 6 [trigger, id], oauth2-token-exchange 5 [trigger], portal-getting-started 1 [path].",
+  "source": "SPEC.md:4337-4361",
+  "cases": [
+    {
+      "name": "as-printed",
+      "description": "The terms of the example.",
+      "findings": [
+        "Q1",
+        "X7"
+      ],
+      "request": {
+        "question": "api-key authentication",
+        "as_of": "2026-06-15"
+      }
+    }
+  ]
+}

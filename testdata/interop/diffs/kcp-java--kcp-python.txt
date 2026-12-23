@@ -1,0 +1,29 @@
+# kcp-java against kcp-python
+
+validate conformance/upstream/fixtures/level1/invalid-missing-id.yaml
+  parse_error
+    kcp-java    false
+    kcp-python  true
+
+validate conformance/upstream/fixtures/level1/invalid-missing-intent.yaml
+  parse_error
+    kcp-java    false
+    kcp-python  true
+  warning_count
+    kcp-java    1
+    kcp-python  0
+
+validate conformance/upstream/fixtures/level2/invalid-skill-missing-intent.yaml
+  parse_error
+    kcp-java    false
+    kcp-python  true
+  warning_count
+    kcp-java    1
+    kcp-python  0
+
+validate testdata/interop/queries/probe-trigger-limits/knowledge.yaml
+  warning_count
+    kcp-java    6
+    kcp-python  5
+
+6 differences in 4 inputs

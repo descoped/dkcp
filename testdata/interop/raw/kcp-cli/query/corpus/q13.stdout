@@ -1,0 +1,24 @@
+
+[1mSearch: "How do I safely load an untrusted third-party manifest?"[0m
+[2mProject: knowledge-context-protocol | 5 result(s)
+
+[0m[1m1.[0m [36mskill-kcp-render[0m[2m [intent, trigger][0m
+   How does an agent safely ingest a third-party or untrusted knowledge.yaml, running the trusted render pipeline before any of its content reaches the model?
+[2m   skills/kcp-render/SKILL.md | score: 22 | audience: agent
+[0m
+[1m2.[0m [36mexample-hints-and-chunking[0m[2m [intent, trigger][0m
+   How do I declare token estimates, load strategies, and chunking relationships to help agents manage context windows?
+[2m   examples/hints-and-chunking/knowledge.yaml | score: 11 | audience: developer, agent
+[0m
+[1m3.[0m [36mskill-kcp-navigate[0m[2m [intent, trigger][0m
+   How does an agent use an existing knowledge.yaml to load only what a task needs, instead of exploring a repository blind?
+[2m   skills/kcp-navigate/SKILL.md | score: 11 | audience: agent
+[0m
+[1m4.[0m [36mrfc-0006[0m[2m [trigger, intent][0m
+   RFC-0006 (accepted): context window hints — token estimates, load strategies, summary relationships, and chunking — fully promoted to SPEC.md §4.10 in v0.4.
+[2m   RFC-0006-Context-Window-Hints.md | score: 8 | audience: human, agent, architect, developer
+[0m
+[1m5.[0m [36mexample-compliance-audit[0m[2m [intent][0m
+   How do I declare GDPR and NIS2 compliance constraints, data residency, and audit requirements in a knowledge manifest?
+[2m   examples/compliance-audit/knowledge.yaml | score: 6 | audience: developer, agent, architect
+[0m

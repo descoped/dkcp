@@ -1,0 +1,18 @@
+[
+  {
+    "id": "street-guide",
+    "intent": "Page two.",
+    "path": "docs/b.md",
+    "audience": [
+      "agent"
+    ],
+    "uri": "knowledge://probe-case-folding/street-guide",
+    "score": 5,
+    "match_reason": [
+      "trigger"
+    ],
+    "token_estimate": null,
+    "summary_unit": null,
+    "caution": null
+  }
+]

@@ -1,0 +1,4146 @@
+[
+  {
+    "case": "corpus/q23",
+    "exit_code": 0,
+    "input": "testdata/corpus/upstream/examples/dependency-graph/knowledge.yaml",
+    "input_sha256": "3ba0ab568242cc0a0a7f5258ec9500368aa9a1069702cf4ab66537d79cc7ebdb",
+    "operation": "query",
+    "query": {
+      "question_echoed": "How do I migrate from v1 to v2?",
+      "request": {
+        "as_of": "2026-12-01",
+        "question": "How do I migrate from v1 to v2?"
+      },
+      "request_fields_not_accepted": [],
+      "results": [
+        {
+          "id": "migration-guide",
+          "match_reason": [
+            "intent"
+          ],
+          "path": "docs/migration/v1-to-v2.md",
+          "rank": 1,
+          "score": 9
+        },
+        {
+          "id": "troubleshooting",
+          "match_reason": [
+            "intent"
+          ],
+          "path": "docs/ops/troubleshooting.md",
+          "rank": 2,
+          "score": 6
+        },
+        {
+          "id": "platform-overview",
+          "match_reason": [
+            "intent"
+          ],
+          "path": "docs/overview/platform-v1.md",
+          "rank": 3,
+          "score": 3
+        },
+        {
+          "id": "deployment-guide",
+          "match_reason": [
+            "intent"
+          ],
+          "path": "docs/ops/deployment-v2.md",
+          "rank": 4,
+          "score": 3
+        }
+      ]
+    },
+    "subject": "kcp-cli",
+    "subject_version": "0.34.0"
+  },
+  {
+    "case": "corpus/q24",
+    "exit_code": 0,
+    "input": "testdata/corpus/upstream/examples/dependency-graph/knowledge.yaml",
+    "input_sha256": "3ba0ab568242cc0a0a7f5258ec9500368aa9a1069702cf4ab66537d79cc7ebdb",
+    "operation": "query",
+    "query": {
+      "question_echoed": "What is the security policy?",
+      "request": {
+        "as_of": "2026-12-01",
+        "question": "What is the security policy?"
+      },
+      "request_fields_not_accepted": [],
+      "results": [
+        {
+          "id": "legacy-security-policy",
+          "match_reason": [
+            "intent",
+            "trigger",
+            "id",
+            "path"
+          ],
+          "path": "docs/security/legacy-perimeter.md",
+          "rank": 1,
+          "score": 26
+        },
+        {
+          "id": "zero-trust-policy",
+          "match_reason": [
+            "intent",
+            "trigger",
+            "path"
+          ],
+          "path": "docs/security/zero-trust.md",
+          "rank": 2,
+          "score": 15
+        },
+        {
+          "id": "platform-overview",
+          "match_reason": [
+            "intent"
+          ],
+          "path": "docs/overview/platform-v1.md",
+          "rank": 3,
+          "score": 6
+        },
+        {
+          "id": "api-v1-reference",
+          "match_reason": [
+            "intent"
+          ],
+          "path": "docs/api/v1-reference.md",
+          "rank": 4,
+          "score": 6
+        },
+        {
+          "id": "api-v2-reference",
+          "match_reason": [
+            "intent"
+          ],
+          "path": "docs/api/v2-reference.md",
+          "rank": 5,
+          "score": 6
+        }
+      ]
+    },
+    "subject": "kcp-cli",
+    "subject_version": "0.34.0"
+  },
+  {
+    "case": "corpus/q25",
+    "exit_code": 0,
+    "input": "testdata/corpus/upstream/examples/dependency-graph/knowledge.yaml",
+    "input_sha256": "3ba0ab568242cc0a0a7f5258ec9500368aa9a1069702cf4ab66537d79cc7ebdb",
+    "operation": "query",
+    "query": {
+      "question_echoed": "Something broke after deploying, how do I fix it?",
+      "request": {
+        "as_of": "2026-12-01",
+        "question": "Something broke after deploying, how do I fix it?"
+      },
+      "request_fields_not_accepted": [],
+      "results": [
+        {
+          "id": "troubleshooting",
+          "match_reason": [
+            "intent",
+            "trigger"
+          ],
+          "path": "docs/ops/troubleshooting.md",
+          "rank": 1,
+          "score": 14
+        },
+        {
+          "id": "platform-overview",
+          "match_reason": [
+            "intent"
+          ],
+          "path": "docs/overview/platform-v1.md",
+          "rank": 2,
+          "score": 3
+        },
+        {
+          "id": "migration-guide",
+          "match_reason": [
+            "intent"
+          ],
+          "path": "docs/migration/v1-to-v2.md",
+          "rank": 3,
+          "score": 3
+        },
+        {
+          "id": "deployment-guide",
+          "match_reason": [
+            "intent"
+          ],
+          "path": "docs/ops/deployment-v2.md",
+          "rank": 4,
+          "score": 3
+        }
+      ]
+    },
+    "subject": "kcp-cli",
+    "subject_version": "0.34.0"
+  },
+  {
+    "case": "corpus/q17",
+    "exit_code": 0,
+    "input": "testdata/corpus/upstream/examples/open-source-wiki/knowledge.yaml",
+    "input_sha256": "b8fd5c214cd5828e5bdeaf57e201afbc6d75af6fd438571a2b75343523b599a2",
+    "operation": "query",
+    "query": {
+      "question_echoed": "How do I set up single sign-on?",
+      "request": {
+        "as_of": "2026-12-01",
+        "question": "How do I set up single sign-on?"
+      },
+      "request_fields_not_accepted": [],
+      "results": [
+        {
+          "id": "iam-sso",
+          "match_reason": [
+            "intent",
+            "trigger"
+          ],
+          "path": "whydah/Getting-started.md",
+          "rank": 1,
+          "score": 8
+        },
+        {
+          "id": "home",
+          "match_reason": [
+            "intent"
+          ],
+          "path": "index.md",
+          "rank": 2,
+          "score": 3
+        },
+        {
+          "id": "iam-architecture",
+          "match_reason": [
+            "intent"
+          ],
+          "path": "whydah/Architecture-Overview.md",
+          "rank": 3,
+          "score": 3
+        },
+        {
+          "id": "config-and-update",
+          "match_reason": [
+            "intent"
+          ],
+          "path": "JAU/index.md",
+          "rank": 4,
+          "score": 3
+        },
+        {
+          "id": "reactive-framework",
+          "match_reason": [
+            "intent"
+          ],
+          "path": "xorcery/index.md",
+          "rank": 5,
+          "score": 3
+        }
+      ]
+    },
+    "subject": "kcp-cli",
+    "subject_version": "0.34.0"
+  },
+  {
+    "case": "corpus/q18",
+    "exit_code": 0,
+    "input": "testdata/corpus/upstream/examples/open-source-wiki/knowledge.yaml",
+    "input_sha256": "b8fd5c214cd5828e5bdeaf57e201afbc6d75af6fd438571a2b75343523b599a2",
+    "operation": "query",
+    "query": {
+      "question_echoed": "Which messaging providers are supported?",
+      "request": {
+        "as_of": "2026-12-01",
+        "question": "Which messaging providers are supported?"
+      },
+      "request_fields_not_accepted": [],
+      "results": [
+        {
+          "id": "messaging",
+          "match_reason": [
+            "trigger",
+            "intent",
+            "id"
+          ],
+          "path": "messi/index.md",
+          "rank": 1,
+          "score": 9
+        },
+        {
+          "id": "projects-index",
+          "match_reason": [
+            "trigger"
+          ],
+          "path": "projects/index.md",
+          "rank": 2,
+          "score": 5
+        },
+        {
+          "id": "knowledge-hub",
+          "match_reason": [
+            "intent"
+          ],
+          "path": "knowledge/index.md",
+          "rank": 3,
+          "score": 3
+        },
+        {
+          "id": "llms-index",
+          "match_reason": [
+            "intent"
+          ],
+          "path": "llms.txt",
+          "rank": 4,
+          "score": 3
+        },
+        {
+          "id": "iam-architecture",
+          "match_reason": [
+            "intent"
+          ],
+          "path": "whydah/Architecture-Overview.md",
+          "rank": 5,
+          "score": 3
+        }
+      ]
+    },
+    "subject": "kcp-cli",
+    "subject_version": "0.34.0"
+  },
+  {
+    "case": "corpus/q19",
+    "exit_code": 0,
+    "input": "testdata/corpus/upstream/examples/open-source-wiki/knowledge.yaml",
+    "input_sha256": "b8fd5c214cd5828e5bdeaf57e201afbc6d75af6fd438571a2b75343523b599a2",
+    "operation": "query",
+    "query": {
+      "question_echoed": "How do we release software with zero downtime?",
+      "request": {
+        "as_of": "2026-12-01",
+        "question": "How do we release software with zero downtime?"
+      },
+      "request_fields_not_accepted": [],
+      "results": [
+        {
+          "id": "release-strategies",
+          "match_reason": [
+            "trigger",
+            "id",
+            "intent"
+          ],
+          "path": "ARS/index.md",
+          "rank": 1,
+          "score": 14
+        },
+        {
+          "id": "config-and-update",
+          "match_reason": [
+            "intent",
+            "trigger"
+          ],
+          "path": "JAU/index.md",
+          "rank": 2,
+          "score": 11
+        },
+        {
+          "id": "iam-sso",
+          "match_reason": [
+            "intent"
+          ],
+          "path": "whydah/Getting-started.md",
+          "rank": 3,
+          "score": 6
+        },
+        {
+          "id": "reactive-framework",
+          "match_reason": [
+            "intent"
+          ],
+          "path": "xorcery/index.md",
+          "rank": 4,
+          "score": 6
+        },
+        {
+          "id": "enterprise-architecture",
+          "match_reason": [
+            "intent"
+          ],
+          "path": "EA/index.md",
+          "rank": 5,
+          "score": 6
+        }
+      ]
+    },
+    "subject": "kcp-cli",
+    "subject_version": "0.34.0"
+  },
+  {
+    "case": "corpus/q20",
+    "exit_code": 0,
+    "input": "testdata/corpus/upstream/examples/open-source-wiki/knowledge.yaml",
+    "input_sha256": "b8fd5c214cd5828e5bdeaf57e201afbc6d75af6fd438571a2b75343523b599a2",
+    "operation": "query",
+    "query": {
+      "question_echoed": "What are the recommended architecture patterns for microservices?",
+      "request": {
+        "as_of": "2026-12-01",
+        "question": "What are the recommended architecture patterns for microservices?"
+      },
+      "request_fields_not_accepted": [],
+      "results": [
+        {
+          "id": "iam-architecture",
+          "match_reason": [
+            "intent",
+            "trigger",
+            "id",
+            "path"
+          ],
+          "path": "whydah/Architecture-Overview.md",
+          "rank": 1,
+          "score": 19
+        },
+        {
+          "id": "software-architecture",
+          "match_reason": [
+            "intent",
+            "id",
+            "trigger",
+            "path"
+          ],
+          "path": "architecture/index.md",
+          "rank": 2,
+          "score": 19
+        },
+        {
+          "id": "release-strategies",
+          "match_reason": [
+            "intent",
+            "trigger"
+          ],
+          "path": "ARS/index.md",
+          "rank": 3,
+          "score": 17
+        },
+        {
+          "id": "enterprise-architecture",
+          "match_reason": [
+            "intent",
+            "trigger",
+            "id"
+          ],
+          "path": "EA/index.md",
+          "rank": 4,
+          "score": 12
+        },
+        {
+          "id": "llms-index",
+          "match_reason": [
+            "intent"
+          ],
+          "path": "llms.txt",
+          "rank": 5,
+          "score": 9
+        }
+      ]
+    },
+    "subject": "kcp-cli",
+    "subject_version": "0.34.0"
+  },
+  {
+    "case": "corpus/q21",
+    "exit_code": 0,
+    "input": "testdata/corpus/upstream/examples/open-source-wiki/knowledge.yaml",
+    "input_sha256": "b8fd5c214cd5828e5bdeaf57e201afbc6d75af6fd438571a2b75343523b599a2",
+    "operation": "query",
+    "query": {
+      "question_echoed": "How should I design a REST API?",
+      "request": {
+        "as_of": "2026-12-01",
+        "question": "How should I design a REST API?"
+      },
+      "request_fields_not_accepted": [],
+      "results": [
+        {
+          "id": "soa-and-rest",
+          "match_reason": [
+            "intent",
+            "trigger",
+            "id"
+          ],
+          "path": "OWSOA/index.md",
+          "rank": 1,
+          "score": 23
+        },
+        {
+          "id": "security",
+          "match_reason": [
+            "intent"
+          ],
+          "path": "security/index.md",
+          "rank": 2,
+          "score": 6
+        },
+        {
+          "id": "home",
+          "match_reason": [
+            "intent"
+          ],
+          "path": "index.md",
+          "rank": 3,
+          "score": 3
+        },
+        {
+          "id": "iam-sso",
+          "match_reason": [
+            "intent"
+          ],
+          "path": "whydah/Getting-started.md",
+          "rank": 4,
+          "score": 3
+        },
+        {
+          "id": "iam-architecture",
+          "match_reason": [
+            "intent"
+          ],
+          "path": "whydah/Architecture-Overview.md",
+          "rank": 5,
+          "score": 3
+        }
+      ]
+    },
+    "subject": "kcp-cli",
+    "subject_version": "0.34.0"
+  },
+  {
+    "case": "corpus/q22",
+    "exit_code": 0,
+    "input": "testdata/corpus/upstream/examples/open-source-wiki/knowledge.yaml",
+    "input_sha256": "b8fd5c214cd5828e5bdeaf57e201afbc6d75af6fd438571a2b75343523b599a2",
+    "operation": "query",
+    "query": {
+      "question_echoed": "How do I do threat modelling?",
+      "request": {
+        "as_of": "2026-12-01",
+        "question": "How do I do threat modelling?"
+      },
+      "request_fields_not_accepted": [],
+      "results": [
+        {
+          "id": "security",
+          "match_reason": [
+            "intent",
+            "trigger"
+          ],
+          "path": "security/index.md",
+          "rank": 1,
+          "score": 11
+        },
+        {
+          "id": "home",
+          "match_reason": [
+            "intent"
+          ],
+          "path": "index.md",
+          "rank": 2,
+          "score": 3
+        },
+        {
+          "id": "iam-sso",
+          "match_reason": [
+            "intent"
+          ],
+          "path": "whydah/Getting-started.md",
+          "rank": 3,
+          "score": 3
+        },
+        {
+          "id": "iam-architecture",
+          "match_reason": [
+            "intent"
+          ],
+          "path": "whydah/Architecture-Overview.md",
+          "rank": 4,
+          "score": 3
+        },
+        {
+          "id": "config-and-update",
+          "match_reason": [
+            "intent"
+          ],
+          "path": "JAU/index.md",
+          "rank": 5,
+          "score": 3
+        }
+      ]
+    },
+    "subject": "kcp-cli",
+    "subject_version": "0.34.0"
+  },
+  {
+    "case": "corpus/q26",
+    "exit_code": 0,
+    "input": "testdata/corpus/upstream/examples/scenario7-governed-api-platform/knowledge.yaml",
+    "input_sha256": "b237d916f07be6a61d674a7afa4d47f9f6e1cb70c23c270f3798312af1967b98",
+    "operation": "query",
+    "query": {
+      "question_echoed": "How do I authenticate with an API key?",
+      "request": {
+        "as_of": "2026-12-01",
+        "question": "How do I authenticate with an API key?"
+      },
+      "request_fields_not_accepted": [],
+      "results": [
+        {
+          "id": "authentication-guide",
+          "match_reason": [
+            "intent",
+            "trigger"
+          ],
+          "path": "docs/auth/README.md",
+          "rank": 1,
+          "score": 22
+        },
+        {
+          "id": "platform-overview",
+          "match_reason": [
+            "intent"
+          ],
+          "path": "docs/overview.md",
+          "rank": 2,
+          "score": 9
+        },
+        {
+          "id": "order-api",
+          "match_reason": [
+            "intent",
+            "id",
+            "path"
+          ],
+          "path": "docs/api/orders.md",
+          "rank": 3,
+          "score": 8
+        },
+        {
+          "id": "inventory-api",
+          "match_reason": [
+            "intent",
+            "id",
+            "path"
+          ],
+          "path": "docs/api/inventory.md",
+          "rank": 4,
+          "score": 8
+        },
+        {
+          "id": "payments-api",
+          "match_reason": [
+            "intent",
+            "id",
+            "path"
+          ],
+          "path": "docs/api/payments.md",
+          "rank": 5,
+          "score": 8
+        }
+      ]
+    },
+    "subject": "kcp-cli",
+    "subject_version": "0.34.0"
+  },
+  {
+    "case": "corpus/q27",
+    "exit_code": 0,
+    "input": "testdata/corpus/upstream/examples/scenario7-governed-api-platform/knowledge.yaml",
+    "input_sha256": "b237d916f07be6a61d674a7afa4d47f9f6e1cb70c23c270f3798312af1967b98",
+    "operation": "query",
+    "query": {
+      "question_echoed": "How do I refund a payment?",
+      "request": {
+        "as_of": "2026-12-01",
+        "question": "How do I refund a payment?"
+      },
+      "request_fields_not_accepted": [],
+      "results": [
+        {
+          "id": "payments-api",
+          "match_reason": [
+            "intent",
+            "trigger"
+          ],
+          "path": "docs/api/payments.md",
+          "rank": 1,
+          "score": 8
+        },
+        {
+          "id": "platform-overview",
+          "match_reason": [
+            "intent"
+          ],
+          "path": "docs/overview.md",
+          "rank": 2,
+          "score": 3
+        },
+        {
+          "id": "authentication-guide",
+          "match_reason": [
+            "intent"
+          ],
+          "path": "docs/auth/README.md",
+          "rank": 3,
+          "score": 3
+        },
+        {
+          "id": "order-api",
+          "match_reason": [
+            "intent"
+          ],
+          "path": "docs/api/orders.md",
+          "rank": 4,
+          "score": 3
+        },
+        {
+          "id": "inventory-api",
+          "match_reason": [
+            "intent"
+          ],
+          "path": "docs/api/inventory.md",
+          "rank": 5,
+          "score": 3
+        }
+      ]
+    },
+    "subject": "kcp-cli",
+    "subject_version": "0.34.0"
+  },
+  {
+    "case": "corpus/q28",
+    "exit_code": 0,
+    "input": "testdata/corpus/upstream/examples/scenario7-governed-api-platform/knowledge.yaml",
+    "input_sha256": "b237d916f07be6a61d674a7afa4d47f9f6e1cb70c23c270f3798312af1967b98",
+    "operation": "query",
+    "query": {
+      "question_echoed": "Can I export analytics in bulk?",
+      "request": {
+        "as_of": "2026-12-01",
+        "question": "Can I export analytics in bulk?"
+      },
+      "request_fields_not_accepted": [],
+      "results": [
+        {
+          "id": "analytics-export-api",
+          "match_reason": [
+            "intent",
+            "id",
+            "path"
+          ],
+          "path": "unknowns/analytics-export.md",
+          "rank": 1,
+          "score": 10
+        }
+      ]
+    },
+    "subject": "kcp-cli",
+    "subject_version": "0.34.0"
+  },
+  {
+    "case": "corpus/q29",
+    "exit_code": 0,
+    "input": "testdata/corpus/upstream/examples/temporal-validity/knowledge.yaml",
+    "input_sha256": "d00a00b15336a6edbd0df45cfdda44a4faef7e04b5e09ee4c1f5254d88cd8a52",
+    "operation": "query",
+    "query": {
+      "question_echoed": "What are the MFA requirements for authentication?",
+      "request": {
+        "as_of": "2026-12-01",
+        "question": "What are the MFA requirements for authentication?"
+      },
+      "request_fields_not_accepted": [],
+      "results": [
+        {
+          "id": "mfa-policy-2026",
+          "match_reason": [
+            "intent",
+            "trigger",
+            "id",
+            "path"
+          ],
+          "path": "policies/mfa-2026.md",
+          "rank": 1,
+          "score": 24
+        },
+        {
+          "id": "gdpr-retention",
+          "match_reason": [
+            "intent"
+          ],
+          "path": "compliance/gdpr-retention.md",
+          "rank": 2,
+          "score": 12
+        },
+        {
+          "id": "overview",
+          "match_reason": [
+            "intent"
+          ],
+          "path": "README.md",
+          "rank": 3,
+          "score": 9
+        },
+        {
+          "id": "db-runbook-postmigration",
+          "match_reason": [
+            "intent"
+          ],
+          "path": "ops/deploy-postmigration.md",
+          "rank": 4,
+          "score": 3
+        }
+      ]
+    },
+    "subject": "kcp-cli",
+    "subject_version": "0.34.0"
+  },
+  {
+    "case": "corpus/q30",
+    "exit_code": 0,
+    "input": "testdata/corpus/upstream/examples/temporal-validity/knowledge.yaml",
+    "input_sha256": "d00a00b15336a6edbd0df45cfdda44a4faef7e04b5e09ee4c1f5254d88cd8a52",
+    "operation": "query",
+    "query": {
+      "question_echoed": "How do I run the database migration?",
+      "request": {
+        "as_of": "2026-12-01",
+        "question": "How do I run the database migration?"
+      },
+      "request_fields_not_accepted": [],
+      "results": [
+        {
+          "id": "db-runbook-postmigration",
+          "match_reason": [
+            "intent",
+            "trigger",
+            "id"
+          ],
+          "path": "ops/deploy-postmigration.md",
+          "rank": 1,
+          "score": 20
+        },
+        {
+          "id": "mfa-policy-2026",
+          "match_reason": [
+            "trigger",
+            "intent"
+          ],
+          "path": "policies/mfa-2026.md",
+          "rank": 2,
+          "score": 8
+        },
+        {
+          "id": "overview",
+          "match_reason": [
+            "intent"
+          ],
+          "path": "README.md",
+          "rank": 3,
+          "score": 6
+        },
+        {
+          "id": "gdpr-retention",
+          "match_reason": [
+            "intent"
+          ],
+          "path": "compliance/gdpr-retention.md",
+          "rank": 4,
+          "score": 3
+        }
+      ]
+    },
+    "subject": "kcp-cli",
+    "subject_version": "0.34.0"
+  },
+  {
+    "case": "corpus/q01",
+    "exit_code": 0,
+    "input": "testdata/corpus/upstream/knowledge.yaml",
+    "input_sha256": "6758d03d37f75e1bf7e8d94d89be6f46d25579d6b375fdffdc4542a5c7b849e9",
+    "operation": "query",
+    "query": {
+      "question_echoed": "How do I get started with KCP?",
+      "request": {
+        "as_of": "2026-12-01",
+        "question": "How do I get started with KCP?"
+      },
+      "request_fields_not_accepted": [],
+      "results": [
+        {
+          "id": "rfc-0008",
+          "match_reason": [
+            "intent",
+            "trigger"
+          ],
+          "path": "RFC-0008-Agent-Readiness.md",
+          "rank": 1,
+          "score": 29
+        },
+        {
+          "id": "readme",
+          "match_reason": [
+            "intent",
+            "trigger"
+          ],
+          "path": "README.md",
+          "rank": 2,
+          "score": 19
+        },
+        {
+          "id": "adoption-guide",
+          "match_reason": [
+            "intent",
+            "trigger"
+          ],
+          "path": "guides/adopting-kcp-in-existing-projects.md",
+          "rank": 3,
+          "score": 16
+        },
+        {
+          "id": "rfc-0007",
+          "match_reason": [
+            "intent",
+            "trigger"
+          ],
+          "path": "RFC-0007-Query-Vocabulary.md",
+          "rank": 4,
+          "score": 11
+        },
+        {
+          "id": "example-open-source-wiki",
+          "match_reason": [
+            "intent"
+          ],
+          "path": "examples/open-source-wiki/knowledge.yaml",
+          "rank": 5,
+          "score": 9
+        }
+      ]
+    },
+    "subject": "kcp-cli",
+    "subject_version": "0.34.0"
+  },
+  {
+    "case": "corpus/q02",
+    "exit_code": 0,
+    "input": "testdata/corpus/upstream/knowledge.yaml",
+    "input_sha256": "6758d03d37f75e1bf7e8d94d89be6f46d25579d6b375fdffdc4542a5c7b849e9",
+    "operation": "query",
+    "query": {
+      "question_echoed": "What fields are required in a knowledge.yaml manifest?",
+      "request": {
+        "as_of": "2026-12-01",
+        "question": "What fields are required in a knowledge.yaml manifest?"
+      },
+      "request_fields_not_accepted": [],
+      "results": [
+        {
+          "id": "spec",
+          "match_reason": [
+            "intent",
+            "trigger"
+          ],
+          "path": "SPEC.md",
+          "rank": 1,
+          "score": 14
+        },
+        {
+          "id": "example-compliance-audit",
+          "match_reason": [
+            "trigger",
+            "intent",
+            "path"
+          ],
+          "path": "examples/compliance-audit/knowledge.yaml",
+          "rank": 2,
+          "score": 12
+        },
+        {
+          "id": "examples-index",
+          "match_reason": [
+            "intent"
+          ],
+          "path": "examples/README.md",
+          "rank": 3,
+          "score": 9
+        },
+        {
+          "id": "rfc-0008",
+          "match_reason": [
+            "trigger",
+            "intent"
+          ],
+          "path": "RFC-0008-Agent-Readiness.md",
+          "rank": 4,
+          "score": 8
+        },
+        {
+          "id": "skill-kcp-adopt",
+          "match_reason": [
+            "trigger",
+            "intent"
+          ],
+          "path": "skills/kcp-adopt/SKILL.md",
+          "rank": 5,
+          "score": 8
+        }
+      ]
+    },
+    "subject": "kcp-cli",
+    "subject_version": "0.34.0"
+  },
+  {
+    "case": "corpus/q03",
+    "exit_code": 0,
+    "input": "testdata/corpus/upstream/knowledge.yaml",
+    "input_sha256": "6758d03d37f75e1bf7e8d94d89be6f46d25579d6b375fdffdc4542a5c7b849e9",
+    "operation": "query",
+    "query": {
+      "question_echoed": "How does federation across repositories work?",
+      "request": {
+        "as_of": "2026-12-01",
+        "question": "How does federation across repositories work?"
+      },
+      "request_fields_not_accepted": [],
+      "results": [
+        {
+          "id": "rfc-0003",
+          "match_reason": [
+            "intent",
+            "trigger",
+            "path"
+          ],
+          "path": "RFC-0003-Federation.md",
+          "rank": 1,
+          "score": 18
+        },
+        {
+          "id": "example-federation",
+          "match_reason": [
+            "intent",
+            "trigger",
+            "id",
+            "path"
+          ],
+          "path": "examples/federation/knowledge.yaml",
+          "rank": 2,
+          "score": 16
+        },
+        {
+          "id": "rfc-0011",
+          "match_reason": [
+            "trigger",
+            "intent",
+            "path"
+          ],
+          "path": "RFC-0011-Org-Federation.md",
+          "rank": 3,
+          "score": 14
+        },
+        {
+          "id": "rfc-0021",
+          "match_reason": [
+            "trigger",
+            "intent",
+            "path"
+          ],
+          "path": "RFC-0021-Federation-Temporal.md",
+          "rank": 4,
+          "score": 9
+        },
+        {
+          "id": "example-well-known-discovery",
+          "match_reason": [
+            "intent"
+          ],
+          "path": "examples/well-known-discovery/README.md",
+          "rank": 5,
+          "score": 9
+        }
+      ]
+    },
+    "subject": "kcp-cli",
+    "subject_version": "0.34.0"
+  },
+  {
+    "case": "corpus/q04",
+    "exit_code": 0,
+    "input": "testdata/corpus/upstream/knowledge.yaml",
+    "input_sha256": "6758d03d37f75e1bf7e8d94d89be6f46d25579d6b375fdffdc4542a5c7b849e9",
+    "operation": "query",
+    "query": {
+      "question_echoed": "How do I declare rate limits for my API?",
+      "request": {
+        "as_of": "2026-12-01",
+        "question": "How do I declare rate limits for my API?"
+      },
+      "request_fields_not_accepted": [],
+      "results": [
+        {
+          "id": "example-api-platform-rate-limits",
+          "match_reason": [
+            "intent",
+            "trigger",
+            "id",
+            "path"
+          ],
+          "path": "examples/api-platform-rate-limits/knowledge.yaml",
+          "rank": 1,
+          "score": 36
+        },
+        {
+          "id": "rfc-0005",
+          "match_reason": [
+            "intent",
+            "trigger",
+            "path"
+          ],
+          "path": "RFC-0005-Payment-and-Rate-Limits.md",
+          "rank": 2,
+          "score": 27
+        },
+        {
+          "id": "scenario4-rate-limit-aware",
+          "match_reason": [
+            "intent",
+            "trigger",
+            "id",
+            "path"
+          ],
+          "path": "examples/scenario4-rate-limit-aware/README.md",
+          "rank": 3,
+          "score": 21
+        },
+        {
+          "id": "rfc-0015",
+          "match_reason": [
+            "intent",
+            "trigger"
+          ],
+          "path": "RFC-0015-Negative-Space-Declarations.md",
+          "rank": 4,
+          "score": 16
+        },
+        {
+          "id": "rfc-0021",
+          "match_reason": [
+            "intent",
+            "trigger"
+          ],
+          "path": "RFC-0021-Federation-Temporal.md",
+          "rank": 5,
+          "score": 14
+        }
+      ]
+    },
+    "subject": "kcp-cli",
+    "subject_version": "0.34.0"
+  },
+  {
+    "case": "corpus/q05",
+    "exit_code": 0,
+    "input": "testdata/corpus/upstream/knowledge.yaml",
+    "input_sha256": "6758d03d37f75e1bf7e8d94d89be6f46d25579d6b375fdffdc4542a5c7b849e9",
+    "operation": "query",
+    "query": {
+      "question_echoed": "How do I validate my manifest against the JSON schema?",
+      "request": {
+        "as_of": "2026-12-01",
+        "question": "How do I validate my manifest against the JSON schema?"
+      },
+      "request_fields_not_accepted": [],
+      "results": [
+        {
+          "id": "rfc-0003",
+          "match_reason": [
+            "intent",
+            "trigger"
+          ],
+          "path": "RFC-0003-Federation.md",
+          "rank": 1,
+          "score": 21
+        },
+        {
+          "id": "json-schema",
+          "match_reason": [
+            "intent",
+            "trigger",
+            "id",
+            "path"
+          ],
+          "path": "schema/knowledge-schema.json",
+          "rank": 2,
+          "score": 19
+        },
+        {
+          "id": "example-federation",
+          "match_reason": [
+            "intent",
+            "trigger"
+          ],
+          "path": "examples/federation/knowledge.yaml",
+          "rank": 3,
+          "score": 19
+        },
+        {
+          "id": "example-well-known-discovery",
+          "match_reason": [
+            "intent",
+            "trigger"
+          ],
+          "path": "examples/well-known-discovery/README.md",
+          "rank": 4,
+          "score": 19
+        },
+        {
+          "id": "rfc-0014",
+          "match_reason": [
+            "intent",
+            "trigger",
+            "path"
+          ],
+          "path": "RFC-0014-Manifest-Composition.md",
+          "rank": 5,
+          "score": 17
+        }
+      ]
+    },
+    "subject": "kcp-cli",
+    "subject_version": "0.34.0"
+  },
+  {
+    "case": "corpus/q06",
+    "exit_code": 0,
+    "input": "testdata/corpus/upstream/knowledge.yaml",
+    "input_sha256": "6758d03d37f75e1bf7e8d94d89be6f46d25579d6b375fdffdc4542a5c7b849e9",
+    "operation": "query",
+    "query": {
+      "question_echoed": "How is a manifest signed and how are signatures verified?",
+      "request": {
+        "as_of": "2026-12-01",
+        "question": "How is a manifest signed and how are signatures verified?"
+      },
+      "request_fields_not_accepted": [],
+      "results": [
+        {
+          "id": "rfc-0014",
+          "match_reason": [
+            "intent",
+            "trigger",
+            "path"
+          ],
+          "path": "RFC-0014-Manifest-Composition.md",
+          "rank": 1,
+          "score": 23
+        },
+        {
+          "id": "rfc-0003",
+          "match_reason": [
+            "intent",
+            "trigger"
+          ],
+          "path": "RFC-0003-Federation.md",
+          "rank": 2,
+          "score": 22
+        },
+        {
+          "id": "rfc-0008",
+          "match_reason": [
+            "intent",
+            "trigger"
+          ],
+          "path": "RFC-0008-Agent-Readiness.md",
+          "rank": 3,
+          "score": 20
+        },
+        {
+          "id": "example-compliance-audit",
+          "match_reason": [
+            "intent",
+            "trigger"
+          ],
+          "path": "examples/compliance-audit/knowledge.yaml",
+          "rank": 4,
+          "score": 20
+        },
+        {
+          "id": "example-federation",
+          "match_reason": [
+            "intent",
+            "trigger"
+          ],
+          "path": "examples/federation/knowledge.yaml",
+          "rank": 5,
+          "score": 19
+        }
+      ]
+    },
+    "subject": "kcp-cli",
+    "subject_version": "0.34.0"
+  },
+  {
+    "case": "corpus/q07",
+    "exit_code": 0,
+    "input": "testdata/corpus/upstream/knowledge.yaml",
+    "input_sha256": "6758d03d37f75e1bf7e8d94d89be6f46d25579d6b375fdffdc4542a5c7b849e9",
+    "operation": "query",
+    "query": {
+      "question_echoed": "What is the difference between KCP and llms.txt?",
+      "request": {
+        "as_of": "2026-12-01",
+        "question": "What is the difference between KCP and llms.txt?"
+      },
+      "request_fields_not_accepted": [],
+      "results": [
+        {
+          "id": "example-a2a-agent-card",
+          "match_reason": [
+            "trigger",
+            "intent"
+          ],
+          "path": "examples/a2a-agent-card/README.md",
+          "rank": 1,
+          "score": 14
+        },
+        {
+          "id": "proposal",
+          "match_reason": [
+            "intent"
+          ],
+          "path": "PROPOSAL.md",
+          "rank": 2,
+          "score": 12
+        },
+        {
+          "id": "rfc-0002",
+          "match_reason": [
+            "trigger",
+            "intent",
+            "path"
+          ],
+          "path": "RFC-0002-Auth-and-Delegation.md",
+          "rank": 3,
+          "score": 12
+        },
+        {
+          "id": "license",
+          "match_reason": [
+            "intent"
+          ],
+          "path": "LICENSE",
+          "rank": 4,
+          "score": 12
+        },
+        {
+          "id": "rfc-0003",
+          "match_reason": [
+            "trigger",
+            "intent"
+          ],
+          "path": "RFC-0003-Federation.md",
+          "rank": 5,
+          "score": 11
+        }
+      ]
+    },
+    "subject": "kcp-cli",
+    "subject_version": "0.34.0"
+  },
+  {
+    "case": "corpus/q08",
+    "exit_code": 0,
+    "input": "testdata/corpus/upstream/knowledge.yaml",
+    "input_sha256": "6758d03d37f75e1bf7e8d94d89be6f46d25579d6b375fdffdc4542a5c7b849e9",
+    "operation": "query",
+    "query": {
+      "question_echoed": "How do agents select units within a token budget?",
+      "request": {
+        "as_of": "2026-12-01",
+        "question": "How do agents select units within a token budget?"
+      },
+      "request_fields_not_accepted": [],
+      "results": [
+        {
+          "id": "rfc-0008",
+          "match_reason": [
+            "intent",
+            "trigger"
+          ],
+          "path": "RFC-0008-Agent-Readiness.md",
+          "rank": 1,
+          "score": 30
+        },
+        {
+          "id": "rfc-0007",
+          "match_reason": [
+            "intent",
+            "trigger"
+          ],
+          "path": "RFC-0007-Query-Vocabulary.md",
+          "rank": 2,
+          "score": 20
+        },
+        {
+          "id": "example-hints-and-chunking",
+          "match_reason": [
+            "intent",
+            "trigger"
+          ],
+          "path": "examples/hints-and-chunking/knowledge.yaml",
+          "rank": 3,
+          "score": 14
+        },
+        {
+          "id": "rfc-0006",
+          "match_reason": [
+            "trigger",
+            "intent"
+          ],
+          "path": "RFC-0006-Context-Window-Hints.md",
+          "rank": 4,
+          "score": 8
+        },
+        {
+          "id": "rfc-0005",
+          "match_reason": [
+            "intent"
+          ],
+          "path": "RFC-0005-Payment-and-Rate-Limits.md",
+          "rank": 5,
+          "score": 6
+        }
+      ]
+    },
+    "subject": "kcp-cli",
+    "subject_version": "0.34.0"
+  },
+  {
+    "case": "corpus/q09",
+    "exit_code": 0,
+    "input": "testdata/corpus/upstream/knowledge.yaml",
+    "input_sha256": "6758d03d37f75e1bf7e8d94d89be6f46d25579d6b375fdffdc4542a5c7b849e9",
+    "operation": "query",
+    "query": {
+      "question_echoed": "How do I tell an agent what a unit is not for?",
+      "request": {
+        "as_of": "2026-12-01",
+        "question": "How do I tell an agent what a unit is not for?"
+      },
+      "request_fields_not_accepted": [],
+      "results": [
+        {
+          "id": "example-a2a-agent-card",
+          "match_reason": [
+            "intent",
+            "trigger",
+            "id",
+            "path"
+          ],
+          "path": "examples/a2a-agent-card/README.md",
+          "rank": 1,
+          "score": 23
+        },
+        {
+          "id": "skill-kcp-author",
+          "match_reason": [
+            "intent",
+            "trigger"
+          ],
+          "path": "skills/kcp-author/SKILL.md",
+          "rank": 2,
+          "score": 22
+        },
+        {
+          "id": "rfc-0015",
+          "match_reason": [
+            "intent",
+            "trigger"
+          ],
+          "path": "RFC-0015-Negative-Space-Declarations.md",
+          "rank": 3,
+          "score": 19
+        },
+        {
+          "id": "scenario4-rate-limit-aware",
+          "match_reason": [
+            "intent",
+            "trigger"
+          ],
+          "path": "examples/scenario4-rate-limit-aware/README.md",
+          "rank": 4,
+          "score": 16
+        },
+        {
+          "id": "rfc-0002",
+          "match_reason": [
+            "intent",
+            "trigger"
+          ],
+          "path": "RFC-0002-Auth-and-Delegation.md",
+          "rank": 5,
+          "score": 11
+        }
+      ]
+    },
+    "subject": "kcp-cli",
+    "subject_version": "0.34.0"
+  },
+  {
+    "case": "corpus/q10",
+    "exit_code": 0,
+    "input": "testdata/corpus/upstream/knowledge.yaml",
+    "input_sha256": "6758d03d37f75e1bf7e8d94d89be6f46d25579d6b375fdffdc4542a5c7b849e9",
+    "operation": "query",
+    "query": {
+      "question_echoed": "How does temporal validity of units work?",
+      "request": {
+        "as_of": "2026-12-01",
+        "question": "How does temporal validity of units work?"
+      },
+      "request_fields_not_accepted": [],
+      "results": [
+        {
+          "id": "rfc-0021",
+          "match_reason": [
+            "trigger",
+            "intent",
+            "path"
+          ],
+          "path": "RFC-0021-Federation-Temporal.md",
+          "rank": 1,
+          "score": 22
+        },
+        {
+          "id": "skill-kcp-author",
+          "match_reason": [
+            "intent",
+            "trigger"
+          ],
+          "path": "skills/kcp-author/SKILL.md",
+          "rank": 2,
+          "score": 20
+        },
+        {
+          "id": "rfc-0010",
+          "match_reason": [
+            "trigger",
+            "intent",
+            "path"
+          ],
+          "path": "RFC-0010-Bi-Temporal-Unit-Validity.md",
+          "rank": 3,
+          "score": 18
+        },
+        {
+          "id": "rfc-0020",
+          "match_reason": [
+            "trigger",
+            "intent",
+            "path"
+          ],
+          "path": "RFC-0020-Temporal-Composition.md",
+          "rank": 4,
+          "score": 9
+        },
+        {
+          "id": "example-well-known-discovery",
+          "match_reason": [
+            "intent"
+          ],
+          "path": "examples/well-known-discovery/README.md",
+          "rank": 5,
+          "score": 9
+        }
+      ]
+    },
+    "subject": "kcp-cli",
+    "subject_version": "0.34.0"
+  },
+  {
+    "case": "corpus/q11",
+    "exit_code": 0,
+    "input": "testdata/corpus/upstream/knowledge.yaml",
+    "input_sha256": "6758d03d37f75e1bf7e8d94d89be6f46d25579d6b375fdffdc4542a5c7b849e9",
+    "operation": "query",
+    "query": {
+      "question_echoed": "How do I install the Python parser?",
+      "request": {
+        "as_of": "2026-12-01",
+        "question": "How do I install the Python parser?"
+      },
+      "request_fields_not_accepted": [],
+      "results": [
+        {
+          "id": "parser-python",
+          "match_reason": [
+            "intent",
+            "trigger",
+            "id",
+            "path"
+          ],
+          "path": "parsers/python/README.md",
+          "rank": 1,
+          "score": 19
+        },
+        {
+          "id": "example-a2a-agent-card",
+          "match_reason": [
+            "intent",
+            "trigger"
+          ],
+          "path": "examples/a2a-agent-card/README.md",
+          "rank": 2,
+          "score": 11
+        },
+        {
+          "id": "rfc-0002",
+          "match_reason": [
+            "intent",
+            "trigger"
+          ],
+          "path": "RFC-0002-Auth-and-Delegation.md",
+          "rank": 3,
+          "score": 8
+        },
+        {
+          "id": "rfc-0003",
+          "match_reason": [
+            "intent",
+            "trigger"
+          ],
+          "path": "RFC-0003-Federation.md",
+          "rank": 4,
+          "score": 8
+        },
+        {
+          "id": "scenario1-energy-metering",
+          "match_reason": [
+            "intent",
+            "trigger"
+          ],
+          "path": "examples/scenario1-energy-metering/README.md",
+          "rank": 5,
+          "score": 8
+        }
+      ]
+    },
+    "subject": "kcp-cli",
+    "subject_version": "0.34.0"
+  },
+  {
+    "case": "corpus/q12",
+    "exit_code": 0,
+    "input": "testdata/corpus/upstream/knowledge.yaml",
+    "input_sha256": "6758d03d37f75e1bf7e8d94d89be6f46d25579d6b375fdffdc4542a5c7b849e9",
+    "operation": "query",
+    "query": {
+      "question_echoed": "Is there a Java implementation?",
+      "request": {
+        "as_of": "2026-12-01",
+        "question": "Is there a Java implementation?"
+      },
+      "request_fields_not_accepted": [],
+      "results": [
+        {
+          "id": "parser-java",
+          "match_reason": [
+            "trigger",
+            "intent",
+            "id",
+            "path"
+          ],
+          "path": "parsers/java/README.md",
+          "rank": 1,
+          "score": 10
+        }
+      ]
+    },
+    "subject": "kcp-cli",
+    "subject_version": "0.34.0"
+  },
+  {
+    "case": "corpus/q13",
+    "exit_code": 0,
+    "input": "testdata/corpus/upstream/knowledge.yaml",
+    "input_sha256": "6758d03d37f75e1bf7e8d94d89be6f46d25579d6b375fdffdc4542a5c7b849e9",
+    "operation": "query",
+    "query": {
+      "question_echoed": "How do I safely load an untrusted third-party manifest?",
+      "request": {
+        "as_of": "2026-12-01",
+        "question": "How do I safely load an untrusted third-party manifest?"
+      },
+      "request_fields_not_accepted": [],
+      "results": [
+        {
+          "id": "skill-kcp-render",
+          "match_reason": [
+            "intent",
+            "trigger"
+          ],
+          "path": "skills/kcp-render/SKILL.md",
+          "rank": 1,
+          "score": 22
+        },
+        {
+          "id": "example-hints-and-chunking",
+          "match_reason": [
+            "intent",
+            "trigger"
+          ],
+          "path": "examples/hints-and-chunking/knowledge.yaml",
+          "rank": 2,
+          "score": 11
+        },
+        {
+          "id": "skill-kcp-navigate",
+          "match_reason": [
+            "intent",
+            "trigger"
+          ],
+          "path": "skills/kcp-navigate/SKILL.md",
+          "rank": 3,
+          "score": 11
+        },
+        {
+          "id": "rfc-0006",
+          "match_reason": [
+            "trigger",
+            "intent"
+          ],
+          "path": "RFC-0006-Context-Window-Hints.md",
+          "rank": 4,
+          "score": 8
+        },
+        {
+          "id": "example-compliance-audit",
+          "match_reason": [
+            "intent"
+          ],
+          "path": "examples/compliance-audit/knowledge.yaml",
+          "rank": 5,
+          "score": 6
+        }
+      ]
+    },
+    "subject": "kcp-cli",
+    "subject_version": "0.34.0"
+  },
+  {
+    "case": "corpus/q14",
+    "exit_code": 0,
+    "input": "testdata/corpus/upstream/knowledge.yaml",
+    "input_sha256": "6758d03d37f75e1bf7e8d94d89be6f46d25579d6b375fdffdc4542a5c7b849e9",
+    "operation": "query",
+    "query": {
+      "question_echoed": "What licence is the specification under?",
+      "request": {
+        "as_of": "2026-12-01",
+        "question": "What licence is the specification under?"
+      },
+      "request_fields_not_accepted": [],
+      "results": [
+        {
+          "id": "spec",
+          "match_reason": [
+            "intent",
+            "trigger"
+          ],
+          "path": "SPEC.md",
+          "rank": 1,
+          "score": 11
+        },
+        {
+          "id": "license",
+          "match_reason": [
+            "intent"
+          ],
+          "path": "LICENSE",
+          "rank": 2,
+          "score": 9
+        },
+        {
+          "id": "example-a2a-agent-card",
+          "match_reason": [
+            "trigger",
+            "intent"
+          ],
+          "path": "examples/a2a-agent-card/README.md",
+          "rank": 3,
+          "score": 8
+        },
+        {
+          "id": "proposal",
+          "match_reason": [
+            "intent"
+          ],
+          "path": "PROPOSAL.md",
+          "rank": 4,
+          "score": 6
+        },
+        {
+          "id": "rfc-0001",
+          "match_reason": [
+            "intent"
+          ],
+          "path": "RFC-0001-KCP-Extended.md",
+          "rank": 5,
+          "score": 6
+        }
+      ]
+    },
+    "subject": "kcp-cli",
+    "subject_version": "0.34.0"
+  },
+  {
+    "case": "corpus/q15",
+    "exit_code": 0,
+    "input": "testdata/corpus/upstream/knowledge.yaml",
+    "input_sha256": "6758d03d37f75e1bf7e8d94d89be6f46d25579d6b375fdffdc4542a5c7b849e9",
+    "operation": "query",
+    "query": {
+      "question_echoed": "How do I retrofit KCP onto an existing project?",
+      "request": {
+        "as_of": "2026-12-01",
+        "question": "How do I retrofit KCP onto an existing project?"
+      },
+      "request_fields_not_accepted": [],
+      "results": [
+        {
+          "id": "adoption-guide",
+          "match_reason": [
+            "intent",
+            "trigger",
+            "path"
+          ],
+          "path": "guides/adopting-kcp-in-existing-projects.md",
+          "rank": 1,
+          "score": 27
+        },
+        {
+          "id": "example-well-known-discovery",
+          "match_reason": [
+            "intent",
+            "trigger"
+          ],
+          "path": "examples/well-known-discovery/README.md",
+          "rank": 2,
+          "score": 11
+        },
+        {
+          "id": "skill-kcp-adopt",
+          "match_reason": [
+            "intent",
+            "trigger",
+            "id",
+            "path"
+          ],
+          "path": "skills/kcp-adopt/SKILL.md",
+          "rank": 3,
+          "score": 10
+        },
+        {
+          "id": "rfc-0018",
+          "match_reason": [
+            "trigger",
+            "intent"
+          ],
+          "path": "RFC-0018-Trusted-Render-Pipeline.md",
+          "rank": 4,
+          "score": 8
+        },
+        {
+          "id": "skill-kcp-navigate",
+          "match_reason": [
+            "intent",
+            "id",
+            "path"
+          ],
+          "path": "skills/kcp-navigate/SKILL.md",
+          "rank": 5,
+          "score": 8
+        }
+      ]
+    },
+    "subject": "kcp-cli",
+    "subject_version": "0.34.0"
+  },
+  {
+    "case": "corpus/q16",
+    "exit_code": 0,
+    "input": "testdata/corpus/upstream/knowledge.yaml",
+    "input_sha256": "6758d03d37f75e1bf7e8d94d89be6f46d25579d6b375fdffdc4542a5c7b849e9",
+    "operation": "query",
+    "query": {
+      "question_echoed": "Where is the MCP bridge?",
+      "request": {
+        "as_of": "2026-12-01",
+        "question": "Where is the MCP bridge?"
+      },
+      "request_fields_not_accepted": [],
+      "results": [
+        {
+          "id": "webmcp-comparison",
+          "match_reason": [
+            "intent",
+            "trigger",
+            "id",
+            "path"
+          ],
+          "path": "docs/ecosystem/webmcp-comparison.md",
+          "rank": 1,
+          "score": 18
+        },
+        {
+          "id": "bridge-typescript",
+          "match_reason": [
+            "intent",
+            "trigger"
+          ],
+          "path": "bridge/typescript/src/parser.ts",
+          "rank": 2,
+          "score": 14
+        },
+        {
+          "id": "readme",
+          "match_reason": [
+            "trigger",
+            "intent"
+          ],
+          "path": "README.md",
+          "rank": 3,
+          "score": 8
+        },
+        {
+          "id": "example-a2a-agent-card",
+          "match_reason": [
+            "trigger",
+            "intent"
+          ],
+          "path": "examples/a2a-agent-card/README.md",
+          "rank": 4,
+          "score": 8
+        },
+        {
+          "id": "site",
+          "match_reason": [
+            "intent"
+          ],
+          "path": "docs/index.html",
+          "rank": 5,
+          "score": 6
+        }
+      ]
+    },
+    "subject": "kcp-cli",
+    "subject_version": "0.34.0"
+  },
+  {
+    "case": "probe-alias/alias-term",
+    "exit_code": 0,
+    "input": "testdata/interop/queries/probe-alias/knowledge.yaml",
+    "input_sha256": "db2e1b9b2c2e347feb4ac32a8102bbcce2e7c9c5b2302c957a1d6cbf459daba5",
+    "operation": "query",
+    "query": {
+      "message": "No units matched \"login-howto\".",
+      "request": {
+        "as_of": "2026-06-15",
+        "question": "login-howto"
+      },
+      "request_fields_not_accepted": [],
+      "results": []
+    },
+    "subject": "kcp-cli",
+    "subject_version": "0.34.0"
+  },
+  {
+    "case": "probe-budget/budget-0",
+    "exit_code": 0,
+    "input": "testdata/interop/queries/probe-budget/knowledge.yaml",
+    "input_sha256": "bf09d70f8c5da2d4b06510cf1135986191393b22630bc0bb8c675c0f4cdbba0b",
+    "operation": "query",
+    "query": {
+      "question_echoed": "handbook",
+      "request": {
+        "as_of": "2026-06-15",
+        "max_token_budget": 0,
+        "question": "handbook"
+      },
+      "request_fields_not_accepted": [
+        "max_token_budget"
+      ],
+      "results": [
+        {
+          "id": "large",
+          "match_reason": [
+            "trigger"
+          ],
+          "path": "docs/large.md",
+          "rank": 1,
+          "score": 10
+        },
+        {
+          "id": "medium",
+          "match_reason": [
+            "trigger"
+          ],
+          "path": "docs/medium.md",
+          "rank": 2,
+          "score": 5
+        },
+        {
+          "id": "no-estimate",
+          "match_reason": [
+            "intent"
+          ],
+          "path": "docs/none.md",
+          "rank": 3,
+          "score": 3
+        }
+      ]
+    },
+    "subject": "kcp-cli",
+    "subject_version": "0.34.0"
+  },
+  {
+    "case": "probe-budget/budget-1000",
+    "exit_code": 0,
+    "input": "testdata/interop/queries/probe-budget/knowledge.yaml",
+    "input_sha256": "bf09d70f8c5da2d4b06510cf1135986191393b22630bc0bb8c675c0f4cdbba0b",
+    "operation": "query",
+    "query": {
+      "question_echoed": "handbook",
+      "request": {
+        "as_of": "2026-06-15",
+        "include_summaries": true,
+        "max_token_budget": 1000,
+        "question": "handbook"
+      },
+      "request_fields_not_accepted": [
+        "include_summaries",
+        "max_token_budget"
+      ],
+      "results": [
+        {
+          "id": "large",
+          "match_reason": [
+            "trigger"
+          ],
+          "path": "docs/large.md",
+          "rank": 1,
+          "score": 10
+        },
+        {
+          "id": "medium",
+          "match_reason": [
+            "trigger"
+          ],
+          "path": "docs/medium.md",
+          "rank": 2,
+          "score": 5
+        },
+        {
+          "id": "no-estimate",
+          "match_reason": [
+            "intent"
+          ],
+          "path": "docs/none.md",
+          "rank": 3,
+          "score": 3
+        }
+      ]
+    },
+    "subject": "kcp-cli",
+    "subject_version": "0.34.0"
+  },
+  {
+    "case": "probe-budget/cli-flag",
+    "exit_code": 0,
+    "input": "testdata/interop/queries/probe-budget/knowledge.yaml",
+    "input_sha256": "bf09d70f8c5da2d4b06510cf1135986191393b22630bc0bb8c675c0f4cdbba0b",
+    "operation": "query",
+    "query": {
+      "question_echoed": "handbook 1000",
+      "request": {
+        "as_of": "2026-06-15",
+        "question": "handbook",
+        "raw_cli_args": [
+          "--max-token-budget",
+          "1000"
+        ]
+      },
+      "request_fields_not_accepted": [],
+      "results": [
+        {
+          "id": "large",
+          "match_reason": [
+            "trigger"
+          ],
+          "path": "docs/large.md",
+          "rank": 1,
+          "score": 10
+        },
+        {
+          "id": "medium",
+          "match_reason": [
+            "trigger"
+          ],
+          "path": "docs/medium.md",
+          "rank": 2,
+          "score": 5
+        },
+        {
+          "id": "no-estimate",
+          "match_reason": [
+            "intent"
+          ],
+          "path": "docs/none.md",
+          "rank": 3,
+          "score": 3
+        }
+      ]
+    },
+    "subject": "kcp-cli",
+    "subject_version": "0.34.0"
+  },
+  {
+    "case": "probe-budget/no-budget",
+    "exit_code": 0,
+    "input": "testdata/interop/queries/probe-budget/knowledge.yaml",
+    "input_sha256": "bf09d70f8c5da2d4b06510cf1135986191393b22630bc0bb8c675c0f4cdbba0b",
+    "operation": "query",
+    "query": {
+      "question_echoed": "handbook",
+      "request": {
+        "as_of": "2026-06-15",
+        "question": "handbook"
+      },
+      "request_fields_not_accepted": [],
+      "results": [
+        {
+          "id": "large",
+          "match_reason": [
+            "trigger"
+          ],
+          "path": "docs/large.md",
+          "rank": 1,
+          "score": 10
+        },
+        {
+          "id": "medium",
+          "match_reason": [
+            "trigger"
+          ],
+          "path": "docs/medium.md",
+          "rank": 2,
+          "score": 5
+        },
+        {
+          "id": "no-estimate",
+          "match_reason": [
+            "intent"
+          ],
+          "path": "docs/none.md",
+          "rank": 3,
+          "score": 3
+        }
+      ]
+    },
+    "subject": "kcp-cli",
+    "subject_version": "0.34.0"
+  },
+  {
+    "case": "probe-case-folding/ascii",
+    "exit_code": 0,
+    "input": "testdata/interop/queries/probe-case-folding/knowledge.yaml",
+    "input_sha256": "d83303ba57e5c1a9f78c44f2df5a3bc8879d82abfac3136d62531cff566271a5",
+    "operation": "query",
+    "query": {
+      "question_echoed": "DEPLOY",
+      "request": {
+        "as_of": "2026-06-15",
+        "question": "DEPLOY"
+      },
+      "request_fields_not_accepted": [],
+      "results": [
+        {
+          "id": "ascii-guide",
+          "match_reason": [
+            "trigger"
+          ],
+          "path": "docs/d.md",
+          "rank": 1,
+          "score": 5
+        }
+      ]
+    },
+    "subject": "kcp-cli",
+    "subject_version": "0.34.0"
+  },
+  {
+    "case": "probe-case-folding/dotted-capital-i",
+    "exit_code": 0,
+    "input": "testdata/interop/queries/probe-case-folding/knowledge.yaml",
+    "input_sha256": "d83303ba57e5c1a9f78c44f2df5a3bc8879d82abfac3136d62531cff566271a5",
+    "operation": "query",
+    "query": {
+      "message": "No units matched \"istanbul\".",
+      "request": {
+        "as_of": "2026-06-15",
+        "question": "istanbul"
+      },
+      "request_fields_not_accepted": [],
+      "results": []
+    },
+    "subject": "kcp-cli",
+    "subject_version": "0.34.0"
+  },
+  {
+    "case": "probe-case-folding/final-sigma",
+    "exit_code": 0,
+    "input": "testdata/interop/queries/probe-case-folding/knowledge.yaml",
+    "input_sha256": "d83303ba57e5c1a9f78c44f2df5a3bc8879d82abfac3136d62531cff566271a5",
+    "operation": "query",
+    "query": {
+      "question_echoed": "οδος",
+      "request": {
+        "as_of": "2026-06-15",
+        "question": "οδος"
+      },
+      "request_fields_not_accepted": [],
+      "results": [
+        {
+          "id": "road-guide",
+          "match_reason": [
+            "trigger"
+          ],
+          "path": "docs/c.md",
+          "rank": 1,
+          "score": 5
+        }
+      ]
+    },
+    "subject": "kcp-cli",
+    "subject_version": "0.34.0"
+  },
+  {
+    "case": "probe-case-folding/sharp-s-lower",
+    "exit_code": 0,
+    "input": "testdata/interop/queries/probe-case-folding/knowledge.yaml",
+    "input_sha256": "d83303ba57e5c1a9f78c44f2df5a3bc8879d82abfac3136d62531cff566271a5",
+    "operation": "query",
+    "query": {
+      "question_echoed": "straße",
+      "request": {
+        "as_of": "2026-06-15",
+        "question": "straße"
+      },
+      "request_fields_not_accepted": [],
+      "results": [
+        {
+          "id": "street-guide",
+          "match_reason": [
+            "trigger"
+          ],
+          "path": "docs/b.md",
+          "rank": 1,
+          "score": 5
+        }
+      ]
+    },
+    "subject": "kcp-cli",
+    "subject_version": "0.34.0"
+  },
+  {
+    "case": "probe-case-folding/sharp-s-upper",
+    "exit_code": 0,
+    "input": "testdata/interop/queries/probe-case-folding/knowledge.yaml",
+    "input_sha256": "d83303ba57e5c1a9f78c44f2df5a3bc8879d82abfac3136d62531cff566271a5",
+    "operation": "query",
+    "query": {
+      "message": "No units matched \"STRASSE\".",
+      "request": {
+        "as_of": "2026-06-15",
+        "question": "STRASSE"
+      },
+      "request_fields_not_accepted": [],
+      "results": []
+    },
+    "subject": "kcp-cli",
+    "subject_version": "0.34.0"
+  },
+  {
+    "case": "probe-case-folding/sigma",
+    "exit_code": 0,
+    "input": "testdata/interop/queries/probe-case-folding/knowledge.yaml",
+    "input_sha256": "d83303ba57e5c1a9f78c44f2df5a3bc8879d82abfac3136d62531cff566271a5",
+    "operation": "query",
+    "query": {
+      "message": "No units matched \"οδοσ\".",
+      "request": {
+        "as_of": "2026-06-15",
+        "question": "οδοσ"
+      },
+      "request_fields_not_accepted": [],
+      "results": []
+    },
+    "subject": "kcp-cli",
+    "subject_version": "0.34.0"
+  },
+  {
+    "case": "probe-id-and-path/one-term",
+    "exit_code": 0,
+    "input": "testdata/interop/queries/probe-id-and-path/knowledge.yaml",
+    "input_sha256": "04f3840b82cee1d7a63195cab05beceddd2bf9985aeaf818e5d62d64b5336ee2",
+    "operation": "query",
+    "query": {
+      "question_echoed": "billing",
+      "request": {
+        "as_of": "2026-06-15",
+        "question": "billing"
+      },
+      "request_fields_not_accepted": [],
+      "results": [
+        {
+          "id": "billing-guide",
+          "match_reason": [
+            "id",
+            "path"
+          ],
+          "path": "docs/billing.md",
+          "rank": 1,
+          "score": 2
+        },
+        {
+          "id": "billing-faq",
+          "match_reason": [
+            "id"
+          ],
+          "path": "docs/faq.md",
+          "rank": 2,
+          "score": 1
+        },
+        {
+          "id": "payments",
+          "match_reason": [
+            "path"
+          ],
+          "path": "docs/billing-overview.md",
+          "rank": 3,
+          "score": 1
+        }
+      ]
+    },
+    "subject": "kcp-cli",
+    "subject_version": "0.34.0"
+  },
+  {
+    "case": "probe-multi-word/seven-words",
+    "exit_code": 0,
+    "input": "testdata/interop/queries/probe-multi-word/knowledge.yaml",
+    "input_sha256": "3bfbaefc809dd25069a7c8e0ef4636b16138f4a00e0da91764a9b8b882bef5bd",
+    "operation": "query",
+    "query": {
+      "question_echoed": "how do I rotate an API key",
+      "request": {
+        "as_of": "2026-06-15",
+        "question": "how do I rotate an API key"
+      },
+      "request_fields_not_accepted": [],
+      "results": [
+        {
+          "id": "key-rotation",
+          "match_reason": [
+            "intent",
+            "trigger",
+            "id"
+          ],
+          "path": "docs/rotation.md",
+          "rank": 1,
+          "score": 14
+        }
+      ]
+    },
+    "subject": "kcp-cli",
+    "subject_version": "0.34.0"
+  },
+  {
+    "case": "probe-multi-word/short-words-only",
+    "exit_code": 1,
+    "input": "testdata/interop/queries/probe-multi-word/knowledge.yaml",
+    "input_sha256": "3bfbaefc809dd25069a7c8e0ef4636b16138f4a00e0da91764a9b8b882bef5bd",
+    "operation": "query",
+    "query": {
+      "error": "Query too short — use at least one word with 3+ characters.",
+      "request": {
+        "as_of": "2026-06-15",
+        "question": "do I an"
+      },
+      "request_fields_not_accepted": [],
+      "results": []
+    },
+    "subject": "kcp-cli",
+    "subject_version": "0.34.0"
+  },
+  {
+    "case": "probe-not-for-direction/one-term",
+    "exit_code": 0,
+    "input": "testdata/interop/queries/probe-not-for-direction/knowledge.yaml",
+    "input_sha256": "5a4e1d3ff54513b9737396373e43bc54fef824f7cd5ff662742bb577b70fd7e4",
+    "operation": "query",
+    "query": {
+      "question_echoed": "login",
+      "request": {
+        "as_of": "2026-06-15",
+        "question": "login"
+      },
+      "request_fields_not_accepted": [],
+      "results": [
+        {
+          "id": "term-contains-entry",
+          "match_reason": [
+            "trigger"
+          ],
+          "path": "docs/b.md",
+          "rank": 1,
+          "score": 5
+        },
+        {
+          "id": "no-not-for",
+          "match_reason": [
+            "trigger"
+          ],
+          "path": "docs/c.md",
+          "rank": 2,
+          "score": 5
+        },
+        {
+          "caution": "not_for match: 'login page styling'",
+          "id": "entry-contains-term",
+          "match_reason": [
+            "trigger"
+          ],
+          "path": "docs/a.md",
+          "rank": 3,
+          "score": 2
+        }
+      ]
+    },
+    "subject": "kcp-cli",
+    "subject_version": "0.34.0"
+  },
+  {
+    "case": "probe-not-for-soft/demotion",
+    "exit_code": 0,
+    "input": "testdata/interop/queries/probe-not-for-soft/knowledge.yaml",
+    "input_sha256": "a768da7939dc1b6f31597699d5aee2cbdc19272fecf8f4d25a844099d0130396",
+    "operation": "query",
+    "query": {
+      "question_echoed": "ledger",
+      "request": {
+        "as_of": "2026-06-15",
+        "question": "ledger"
+      },
+      "request_fields_not_accepted": [],
+      "results": [
+        {
+          "caution": "not_for match: 'ledger archive requests'",
+          "id": "score-ten",
+          "match_reason": [
+            "trigger"
+          ],
+          "path": "docs/a.md",
+          "rank": 1,
+          "score": 5
+        },
+        {
+          "caution": "not_for match: 'ledger archive requests'",
+          "id": "score-five",
+          "match_reason": [
+            "trigger"
+          ],
+          "path": "docs/b.md",
+          "rank": 2,
+          "score": 2
+        },
+        {
+          "caution": "not_for match: 'ledger archive requests'",
+          "id": "score-three",
+          "match_reason": [
+            "intent"
+          ],
+          "path": "docs/c.md",
+          "rank": 3,
+          "score": 1
+        },
+        {
+          "caution": "not_for match: 'ledger archive requests'",
+          "id": "ledger",
+          "match_reason": [
+            "id"
+          ],
+          "path": "docs/d.md",
+          "rank": 4,
+          "score": 1
+        },
+        {
+          "id": "control",
+          "match_reason": [
+            "path"
+          ],
+          "path": "docs/ledger.md",
+          "rank": 5,
+          "score": 1
+        }
+      ]
+    },
+    "subject": "kcp-cli",
+    "subject_version": "0.34.0"
+  },
+  {
+    "case": "probe-not-for-strict/shared-word",
+    "exit_code": 0,
+    "input": "testdata/interop/queries/probe-not-for-strict/knowledge.yaml",
+    "input_sha256": "46ad68c21c42a79b0a661fd6437d546b87b35c1ae107ba2160593a57f03ac4cf",
+    "operation": "query",
+    "query": {
+      "question_echoed": "how do I configure api login tokens",
+      "request": {
+        "as_of": "2026-06-15",
+        "question": "how do I configure api login tokens"
+      },
+      "request_fields_not_accepted": [],
+      "results": [
+        {
+          "caution": "not_for match: 'End-user login and session management'",
+          "id": "api-authentication-soft",
+          "match_reason": [
+            "intent",
+            "trigger",
+            "id",
+            "path"
+          ],
+          "path": "docs/api-auth-soft.md",
+          "rank": 1,
+          "score": 10
+        },
+        {
+          "id": "user-login",
+          "match_reason": [
+            "intent",
+            "trigger",
+            "id",
+            "path"
+          ],
+          "path": "docs/login.md",
+          "rank": 2,
+          "score": 10
+        }
+      ]
+    },
+    "subject": "kcp-cli",
+    "subject_version": "0.34.0"
+  },
+  {
+    "case": "probe-not-for-strict/without-the-word",
+    "exit_code": 0,
+    "input": "testdata/interop/queries/probe-not-for-strict/knowledge.yaml",
+    "input_sha256": "46ad68c21c42a79b0a661fd6437d546b87b35c1ae107ba2160593a57f03ac4cf",
+    "operation": "query",
+    "query": {
+      "question_echoed": "how do I configure api tokens",
+      "request": {
+        "as_of": "2026-06-15",
+        "question": "how do I configure api tokens"
+      },
+      "request_fields_not_accepted": [],
+      "results": [
+        {
+          "id": "api-authentication",
+          "match_reason": [
+            "intent",
+            "trigger",
+            "id",
+            "path"
+          ],
+          "path": "docs/api-auth.md",
+          "rank": 1,
+          "score": 21
+        },
+        {
+          "id": "api-authentication-soft",
+          "match_reason": [
+            "intent",
+            "trigger",
+            "id",
+            "path"
+          ],
+          "path": "docs/api-auth-soft.md",
+          "rank": 2,
+          "score": 21
+        },
+        {
+          "id": "user-login",
+          "match_reason": [
+            "intent"
+          ],
+          "path": "docs/login.md",
+          "rank": 3,
+          "score": 3
+        }
+      ]
+    },
+    "subject": "kcp-cli",
+    "subject_version": "0.34.0"
+  },
+  {
+    "case": "probe-order-not-for-temporal/all-temporal",
+    "exit_code": 0,
+    "input": "testdata/interop/queries/probe-order-not-for-temporal/knowledge.yaml",
+    "input_sha256": "faa28ff90a9ce08576591b255ef88a689b53694694f860628175aacfa9d4a4c1",
+    "operation": "query",
+    "query": {
+      "question_echoed": "ledger",
+      "request": {
+        "include_all_temporal": true,
+        "question": "ledger"
+      },
+      "request_fields_not_accepted": [],
+      "results": [
+        {
+          "id": "expired-only",
+          "match_reason": [
+            "trigger"
+          ],
+          "path": "docs/d.md",
+          "rank": 1,
+          "score": 5
+        },
+        {
+          "id": "plain",
+          "match_reason": [
+            "trigger"
+          ],
+          "path": "docs/e.md",
+          "rank": 2,
+          "score": 5
+        },
+        {
+          "caution": "not_for match: 'ledger archive'",
+          "id": "soft-and-expired",
+          "match_reason": [
+            "trigger"
+          ],
+          "path": "docs/a.md",
+          "rank": 3,
+          "score": 2
+        },
+        {
+          "caution": "not_for match: 'ledger archive'",
+          "id": "soft-and-active",
+          "match_reason": [
+            "trigger"
+          ],
+          "path": "docs/c.md",
+          "rank": 4,
+          "score": 2
+        }
+      ]
+    },
+    "subject": "kcp-cli",
+    "subject_version": "0.34.0"
+  },
+  {
+    "case": "probe-order-not-for-temporal/dated",
+    "exit_code": 0,
+    "input": "testdata/interop/queries/probe-order-not-for-temporal/knowledge.yaml",
+    "input_sha256": "faa28ff90a9ce08576591b255ef88a689b53694694f860628175aacfa9d4a4c1",
+    "operation": "query",
+    "query": {
+      "question_echoed": "ledger",
+      "request": {
+        "as_of": "2026-06-15",
+        "question": "ledger"
+      },
+      "request_fields_not_accepted": [],
+      "results": [
+        {
+          "id": "plain",
+          "match_reason": [
+            "trigger"
+          ],
+          "path": "docs/e.md",
+          "rank": 1,
+          "score": 5
+        },
+        {
+          "caution": "not_for match: 'ledger archive'",
+          "id": "soft-and-active",
+          "match_reason": [
+            "trigger"
+          ],
+          "path": "docs/c.md",
+          "rank": 2,
+          "score": 2
+        }
+      ]
+    },
+    "subject": "kcp-cli",
+    "subject_version": "0.34.0"
+  },
+  {
+    "case": "probe-punctuation/comma",
+    "exit_code": 0,
+    "input": "testdata/interop/queries/probe-punctuation/knowledge.yaml",
+    "input_sha256": "d37f9fd348ce7c1ec647aa5fac14df7eab44f29047a1b9e81be4cb3ab2f63e94",
+    "operation": "query",
+    "query": {
+      "message": "No units matched \"deploy, then verify\".",
+      "request": {
+        "as_of": "2026-06-15",
+        "question": "deploy, then verify"
+      },
+      "request_fields_not_accepted": [],
+      "results": []
+    },
+    "subject": "kcp-cli",
+    "subject_version": "0.34.0"
+  },
+  {
+    "case": "probe-punctuation/no-punctuation",
+    "exit_code": 0,
+    "input": "testdata/interop/queries/probe-punctuation/knowledge.yaml",
+    "input_sha256": "d37f9fd348ce7c1ec647aa5fac14df7eab44f29047a1b9e81be4cb3ab2f63e94",
+    "operation": "query",
+    "query": {
+      "question_echoed": "how do I deploy",
+      "request": {
+        "as_of": "2026-06-15",
+        "question": "how do I deploy"
+      },
+      "request_fields_not_accepted": [],
+      "results": [
+        {
+          "id": "release-runbook",
+          "match_reason": [
+            "trigger"
+          ],
+          "path": "docs/runbook.md",
+          "rank": 1,
+          "score": 5
+        }
+      ]
+    },
+    "subject": "kcp-cli",
+    "subject_version": "0.34.0"
+  },
+  {
+    "case": "probe-punctuation/question-mark",
+    "exit_code": 0,
+    "input": "testdata/interop/queries/probe-punctuation/knowledge.yaml",
+    "input_sha256": "d37f9fd348ce7c1ec647aa5fac14df7eab44f29047a1b9e81be4cb3ab2f63e94",
+    "operation": "query",
+    "query": {
+      "message": "No units matched \"how do I deploy?\".",
+      "request": {
+        "as_of": "2026-06-15",
+        "question": "how do I deploy?"
+      },
+      "request_fields_not_accepted": [],
+      "results": []
+    },
+    "subject": "kcp-cli",
+    "subject_version": "0.34.0"
+  },
+  {
+    "case": "probe-request-filters/audience-agent",
+    "exit_code": 0,
+    "input": "testdata/interop/queries/probe-request-filters/knowledge.yaml",
+    "input_sha256": "95693caeb4d899ebaea6e058db61252a2b32a9d330d9e1910852557c6b7da9e7",
+    "operation": "query",
+    "query": {
+      "question_echoed": "handbook",
+      "request": {
+        "as_of": "2026-06-15",
+        "audience": "agent",
+        "question": "handbook"
+      },
+      "request_fields_not_accepted": [
+        "audience"
+      ],
+      "results": [
+        {
+          "id": "for-agents",
+          "match_reason": [
+            "trigger"
+          ],
+          "path": "docs/a.md",
+          "rank": 1,
+          "score": 5
+        },
+        {
+          "id": "for-humans",
+          "match_reason": [
+            "trigger"
+          ],
+          "path": "docs/b.md",
+          "rank": 2,
+          "score": 5
+        },
+        {
+          "id": "module-scope",
+          "match_reason": [
+            "trigger"
+          ],
+          "path": "docs/c.md",
+          "rank": 3,
+          "score": 5
+        },
+        {
+          "id": "retired",
+          "match_reason": [
+            "trigger"
+          ],
+          "path": "docs/d.md",
+          "rank": 4,
+          "score": 5
+        }
+      ]
+    },
+    "subject": "kcp-cli",
+    "subject_version": "0.34.0"
+  },
+  {
+    "case": "probe-request-filters/default",
+    "exit_code": 0,
+    "input": "testdata/interop/queries/probe-request-filters/knowledge.yaml",
+    "input_sha256": "95693caeb4d899ebaea6e058db61252a2b32a9d330d9e1910852557c6b7da9e7",
+    "operation": "query",
+    "query": {
+      "question_echoed": "handbook",
+      "request": {
+        "as_of": "2026-06-15",
+        "question": "handbook"
+      },
+      "request_fields_not_accepted": [],
+      "results": [
+        {
+          "id": "for-agents",
+          "match_reason": [
+            "trigger"
+          ],
+          "path": "docs/a.md",
+          "rank": 1,
+          "score": 5
+        },
+        {
+          "id": "for-humans",
+          "match_reason": [
+            "trigger"
+          ],
+          "path": "docs/b.md",
+          "rank": 2,
+          "score": 5
+        },
+        {
+          "id": "module-scope",
+          "match_reason": [
+            "trigger"
+          ],
+          "path": "docs/c.md",
+          "rank": 3,
+          "score": 5
+        },
+        {
+          "id": "retired",
+          "match_reason": [
+            "trigger"
+          ],
+          "path": "docs/d.md",
+          "rank": 4,
+          "score": 5
+        }
+      ]
+    },
+    "subject": "kcp-cli",
+    "subject_version": "0.34.0"
+  },
+  {
+    "case": "probe-request-filters/include-deprecated",
+    "exit_code": 0,
+    "input": "testdata/interop/queries/probe-request-filters/knowledge.yaml",
+    "input_sha256": "95693caeb4d899ebaea6e058db61252a2b32a9d330d9e1910852557c6b7da9e7",
+    "operation": "query",
+    "query": {
+      "question_echoed": "handbook",
+      "request": {
+        "as_of": "2026-06-15",
+        "exclude_deprecated": false,
+        "question": "handbook"
+      },
+      "request_fields_not_accepted": [
+        "exclude_deprecated"
+      ],
+      "results": [
+        {
+          "id": "for-agents",
+          "match_reason": [
+            "trigger"
+          ],
+          "path": "docs/a.md",
+          "rank": 1,
+          "score": 5
+        },
+        {
+          "id": "for-humans",
+          "match_reason": [
+            "trigger"
+          ],
+          "path": "docs/b.md",
+          "rank": 2,
+          "score": 5
+        },
+        {
+          "id": "module-scope",
+          "match_reason": [
+            "trigger"
+          ],
+          "path": "docs/c.md",
+          "rank": 3,
+          "score": 5
+        },
+        {
+          "id": "retired",
+          "match_reason": [
+            "trigger"
+          ],
+          "path": "docs/d.md",
+          "rank": 4,
+          "score": 5
+        }
+      ]
+    },
+    "subject": "kcp-cli",
+    "subject_version": "0.34.0"
+  },
+  {
+    "case": "probe-request-filters/scope-module",
+    "exit_code": 0,
+    "input": "testdata/interop/queries/probe-request-filters/knowledge.yaml",
+    "input_sha256": "95693caeb4d899ebaea6e058db61252a2b32a9d330d9e1910852557c6b7da9e7",
+    "operation": "query",
+    "query": {
+      "question_echoed": "handbook",
+      "request": {
+        "as_of": "2026-06-15",
+        "question": "handbook",
+        "scope": "module"
+      },
+      "request_fields_not_accepted": [
+        "scope"
+      ],
+      "results": [
+        {
+          "id": "for-agents",
+          "match_reason": [
+            "trigger"
+          ],
+          "path": "docs/a.md",
+          "rank": 1,
+          "score": 5
+        },
+        {
+          "id": "for-humans",
+          "match_reason": [
+            "trigger"
+          ],
+          "path": "docs/b.md",
+          "rank": 2,
+          "score": 5
+        },
+        {
+          "id": "module-scope",
+          "match_reason": [
+            "trigger"
+          ],
+          "path": "docs/c.md",
+          "rank": 3,
+          "score": 5
+        },
+        {
+          "id": "retired",
+          "match_reason": [
+            "trigger"
+          ],
+          "path": "docs/d.md",
+          "rank": 4,
+          "score": 5
+        }
+      ]
+    },
+    "subject": "kcp-cli",
+    "subject_version": "0.34.0"
+  },
+  {
+    "case": "probe-sensitivity-root/ceiling-public",
+    "exit_code": 0,
+    "input": "testdata/interop/queries/probe-sensitivity-root/knowledge.yaml",
+    "input_sha256": "52f305f1af332c3feec1c031a33f83ca0f87ef291a4ae7adeff2b642be571945",
+    "operation": "query",
+    "query": {
+      "question_echoed": "handbook",
+      "request": {
+        "as_of": "2026-06-15",
+        "question": "handbook",
+        "sensitivity_max": "public"
+      },
+      "request_fields_not_accepted": [
+        "sensitivity_max"
+      ],
+      "results": [
+        {
+          "id": "undeclared-doc",
+          "match_reason": [
+            "trigger"
+          ],
+          "path": "docs/undeclared.md",
+          "rank": 1,
+          "score": 5
+        },
+        {
+          "id": "public-doc",
+          "match_reason": [
+            "trigger"
+          ],
+          "path": "docs/public.md",
+          "rank": 2,
+          "score": 5
+        }
+      ]
+    },
+    "subject": "kcp-cli",
+    "subject_version": "0.34.0"
+  },
+  {
+    "case": "probe-sensitivity/ceiling-internal",
+    "exit_code": 0,
+    "input": "testdata/interop/queries/probe-sensitivity/knowledge.yaml",
+    "input_sha256": "4299dd77ed611a94409e1012df3da5a634eb2d16053019475f7e40e4c0c697a8",
+    "operation": "query",
+    "query": {
+      "question_echoed": "handbook",
+      "request": {
+        "as_of": "2026-06-15",
+        "question": "handbook",
+        "sensitivity_max": "internal"
+      },
+      "request_fields_not_accepted": [
+        "sensitivity_max"
+      ],
+      "results": [
+        {
+          "id": "undeclared-doc",
+          "match_reason": [
+            "trigger"
+          ],
+          "path": "docs/undeclared.md",
+          "rank": 1,
+          "score": 5
+        },
+        {
+          "id": "public-doc",
+          "match_reason": [
+            "trigger"
+          ],
+          "path": "docs/public.md",
+          "rank": 2,
+          "score": 5
+        },
+        {
+          "id": "internal-doc",
+          "match_reason": [
+            "trigger"
+          ],
+          "path": "docs/internal.md",
+          "rank": 3,
+          "score": 5
+        },
+        {
+          "id": "confidential-doc",
+          "match_reason": [
+            "trigger"
+          ],
+          "path": "docs/confidential.md",
+          "rank": 4,
+          "score": 5
+        },
+        {
+          "id": "restricted-doc",
+          "match_reason": [
+            "trigger"
+          ],
+          "path": "docs/restricted.md",
+          "rank": 5,
+          "score": 5
+        }
+      ]
+    },
+    "subject": "kcp-cli",
+    "subject_version": "0.34.0"
+  },
+  {
+    "case": "probe-sensitivity/ceiling-public",
+    "exit_code": 0,
+    "input": "testdata/interop/queries/probe-sensitivity/knowledge.yaml",
+    "input_sha256": "4299dd77ed611a94409e1012df3da5a634eb2d16053019475f7e40e4c0c697a8",
+    "operation": "query",
+    "query": {
+      "question_echoed": "handbook",
+      "request": {
+        "as_of": "2026-06-15",
+        "question": "handbook",
+        "sensitivity_max": "public"
+      },
+      "request_fields_not_accepted": [
+        "sensitivity_max"
+      ],
+      "results": [
+        {
+          "id": "undeclared-doc",
+          "match_reason": [
+            "trigger"
+          ],
+          "path": "docs/undeclared.md",
+          "rank": 1,
+          "score": 5
+        },
+        {
+          "id": "public-doc",
+          "match_reason": [
+            "trigger"
+          ],
+          "path": "docs/public.md",
+          "rank": 2,
+          "score": 5
+        },
+        {
+          "id": "internal-doc",
+          "match_reason": [
+            "trigger"
+          ],
+          "path": "docs/internal.md",
+          "rank": 3,
+          "score": 5
+        },
+        {
+          "id": "confidential-doc",
+          "match_reason": [
+            "trigger"
+          ],
+          "path": "docs/confidential.md",
+          "rank": 4,
+          "score": 5
+        },
+        {
+          "id": "restricted-doc",
+          "match_reason": [
+            "trigger"
+          ],
+          "path": "docs/restricted.md",
+          "rank": 5,
+          "score": 5
+        }
+      ]
+    },
+    "subject": "kcp-cli",
+    "subject_version": "0.34.0"
+  },
+  {
+    "case": "probe-sensitivity/ceiling-unknown",
+    "exit_code": 0,
+    "input": "testdata/interop/queries/probe-sensitivity/knowledge.yaml",
+    "input_sha256": "4299dd77ed611a94409e1012df3da5a634eb2d16053019475f7e40e4c0c697a8",
+    "operation": "query",
+    "query": {
+      "question_echoed": "handbook",
+      "request": {
+        "as_of": "2026-06-15",
+        "question": "handbook",
+        "sensitivity_max": "secret"
+      },
+      "request_fields_not_accepted": [
+        "sensitivity_max"
+      ],
+      "results": [
+        {
+          "id": "undeclared-doc",
+          "match_reason": [
+            "trigger"
+          ],
+          "path": "docs/undeclared.md",
+          "rank": 1,
+          "score": 5
+        },
+        {
+          "id": "public-doc",
+          "match_reason": [
+            "trigger"
+          ],
+          "path": "docs/public.md",
+          "rank": 2,
+          "score": 5
+        },
+        {
+          "id": "internal-doc",
+          "match_reason": [
+            "trigger"
+          ],
+          "path": "docs/internal.md",
+          "rank": 3,
+          "score": 5
+        },
+        {
+          "id": "confidential-doc",
+          "match_reason": [
+            "trigger"
+          ],
+          "path": "docs/confidential.md",
+          "rank": 4,
+          "score": 5
+        },
+        {
+          "id": "restricted-doc",
+          "match_reason": [
+            "trigger"
+          ],
+          "path": "docs/restricted.md",
+          "rank": 5,
+          "score": 5
+        }
+      ]
+    },
+    "subject": "kcp-cli",
+    "subject_version": "0.34.0"
+  },
+  {
+    "case": "probe-sensitivity/no-ceiling",
+    "exit_code": 0,
+    "input": "testdata/interop/queries/probe-sensitivity/knowledge.yaml",
+    "input_sha256": "4299dd77ed611a94409e1012df3da5a634eb2d16053019475f7e40e4c0c697a8",
+    "operation": "query",
+    "query": {
+      "question_echoed": "handbook",
+      "request": {
+        "as_of": "2026-06-15",
+        "question": "handbook"
+      },
+      "request_fields_not_accepted": [],
+      "results": [
+        {
+          "id": "undeclared-doc",
+          "match_reason": [
+            "trigger"
+          ],
+          "path": "docs/undeclared.md",
+          "rank": 1,
+          "score": 5
+        },
+        {
+          "id": "public-doc",
+          "match_reason": [
+            "trigger"
+          ],
+          "path": "docs/public.md",
+          "rank": 2,
+          "score": 5
+        },
+        {
+          "id": "internal-doc",
+          "match_reason": [
+            "trigger"
+          ],
+          "path": "docs/internal.md",
+          "rank": 3,
+          "score": 5
+        },
+        {
+          "id": "confidential-doc",
+          "match_reason": [
+            "trigger"
+          ],
+          "path": "docs/confidential.md",
+          "rank": 4,
+          "score": 5
+        },
+        {
+          "id": "restricted-doc",
+          "match_reason": [
+            "trigger"
+          ],
+          "path": "docs/restricted.md",
+          "rank": 5,
+          "score": 5
+        }
+      ]
+    },
+    "subject": "kcp-cli",
+    "subject_version": "0.34.0"
+  },
+  {
+    "case": "probe-staleness/default",
+    "exit_code": 0,
+    "input": "testdata/interop/queries/probe-staleness/knowledge.yaml",
+    "input_sha256": "2d3f40c98dbc4b021c1e136d58f634d355cf8453880001a2ed1bf0d50a5d49c7",
+    "operation": "query",
+    "query": {
+      "question_echoed": "handbook",
+      "request": {
+        "as_of": "2026-06-15",
+        "question": "handbook"
+      },
+      "request_fields_not_accepted": [],
+      "results": [
+        {
+          "id": "stale",
+          "match_reason": [
+            "trigger"
+          ],
+          "path": "docs/stale.md",
+          "rank": 1,
+          "score": 5
+        },
+        {
+          "id": "fresh",
+          "match_reason": [
+            "trigger"
+          ],
+          "path": "docs/fresh.md",
+          "rank": 2,
+          "score": 5
+        },
+        {
+          "id": "undated",
+          "match_reason": [
+            "trigger"
+          ],
+          "path": "docs/undated.md",
+          "rank": 3,
+          "score": 5
+        }
+      ]
+    },
+    "subject": "kcp-cli",
+    "subject_version": "0.34.0"
+  },
+  {
+    "case": "probe-staleness/exclude-stale",
+    "exit_code": 0,
+    "input": "testdata/interop/queries/probe-staleness/knowledge.yaml",
+    "input_sha256": "2d3f40c98dbc4b021c1e136d58f634d355cf8453880001a2ed1bf0d50a5d49c7",
+    "operation": "query",
+    "query": {
+      "question_echoed": "handbook",
+      "request": {
+        "as_of": "2026-06-15",
+        "exclude_stale": true,
+        "question": "handbook"
+      },
+      "request_fields_not_accepted": [
+        "exclude_stale"
+      ],
+      "results": [
+        {
+          "id": "stale",
+          "match_reason": [
+            "trigger"
+          ],
+          "path": "docs/stale.md",
+          "rank": 1,
+          "score": 5
+        },
+        {
+          "id": "fresh",
+          "match_reason": [
+            "trigger"
+          ],
+          "path": "docs/fresh.md",
+          "rank": 2,
+          "score": 5
+        },
+        {
+          "id": "undated",
+          "match_reason": [
+            "trigger"
+          ],
+          "path": "docs/undated.md",
+          "rank": 3,
+          "score": 5
+        }
+      ]
+    },
+    "subject": "kcp-cli",
+    "subject_version": "0.34.0"
+  },
+  {
+    "case": "probe-temporal-date-datetime/all-temporal",
+    "exit_code": 0,
+    "input": "testdata/interop/queries/probe-temporal-date-datetime/knowledge.yaml",
+    "input_sha256": "cb133a0e13ddb44e60d6fe028821366a1e0355b871e370ef209e6f4c283c72c4",
+    "operation": "query",
+    "query": {
+      "question_echoed": "policy",
+      "request": {
+        "include_all_temporal": true,
+        "question": "policy"
+      },
+      "request_fields_not_accepted": [],
+      "results": [
+        {
+          "id": "starts-at-noon",
+          "match_reason": [
+            "trigger"
+          ],
+          "path": "docs/starts-at-noon.md",
+          "rank": 1,
+          "score": 5
+        },
+        {
+          "id": "ends-at-noon",
+          "match_reason": [
+            "trigger"
+          ],
+          "path": "docs/ends-at-noon.md",
+          "rank": 2,
+          "score": 5
+        },
+        {
+          "id": "one-day",
+          "match_reason": [
+            "trigger"
+          ],
+          "path": "docs/one-day.md",
+          "rank": 3,
+          "score": 5
+        },
+        {
+          "id": "unquoted-dates",
+          "match_reason": [
+            "trigger"
+          ],
+          "path": "docs/unquoted-dates.md",
+          "rank": 4,
+          "score": 5
+        },
+        {
+          "id": "no-window",
+          "match_reason": [
+            "trigger"
+          ],
+          "path": "docs/no-window.md",
+          "rank": 5,
+          "score": 5
+        }
+      ]
+    },
+    "subject": "kcp-cli",
+    "subject_version": "0.34.0"
+  },
+  {
+    "case": "probe-temporal-date-datetime/conflict",
+    "exit_code": 0,
+    "input": "testdata/interop/queries/probe-temporal-date-datetime/knowledge.yaml",
+    "input_sha256": "cb133a0e13ddb44e60d6fe028821366a1e0355b871e370ef209e6f4c283c72c4",
+    "operation": "query",
+    "query": {
+      "question_echoed": "policy",
+      "request": {
+        "as_of": "2026-06-01",
+        "include_all_temporal": true,
+        "question": "policy"
+      },
+      "request_fields_not_accepted": [],
+      "results": [
+        {
+          "id": "starts-at-noon",
+          "match_reason": [
+            "trigger"
+          ],
+          "path": "docs/starts-at-noon.md",
+          "rank": 1,
+          "score": 5
+        },
+        {
+          "id": "ends-at-noon",
+          "match_reason": [
+            "trigger"
+          ],
+          "path": "docs/ends-at-noon.md",
+          "rank": 2,
+          "score": 5
+        },
+        {
+          "id": "one-day",
+          "match_reason": [
+            "trigger"
+          ],
+          "path": "docs/one-day.md",
+          "rank": 3,
+          "score": 5
+        },
+        {
+          "id": "unquoted-dates",
+          "match_reason": [
+            "trigger"
+          ],
+          "path": "docs/unquoted-dates.md",
+          "rank": 4,
+          "score": 5
+        },
+        {
+          "id": "no-window",
+          "match_reason": [
+            "trigger"
+          ],
+          "path": "docs/no-window.md",
+          "rank": 5,
+          "score": 5
+        }
+      ]
+    },
+    "subject": "kcp-cli",
+    "subject_version": "0.34.0"
+  },
+  {
+    "case": "probe-temporal-date-datetime/date-same-day",
+    "exit_code": 0,
+    "input": "testdata/interop/queries/probe-temporal-date-datetime/knowledge.yaml",
+    "input_sha256": "cb133a0e13ddb44e60d6fe028821366a1e0355b871e370ef209e6f4c283c72c4",
+    "operation": "query",
+    "query": {
+      "question_echoed": "policy",
+      "request": {
+        "as_of": "2026-06-01",
+        "question": "policy"
+      },
+      "request_fields_not_accepted": [],
+      "results": [
+        {
+          "id": "ends-at-noon",
+          "match_reason": [
+            "trigger"
+          ],
+          "path": "docs/ends-at-noon.md",
+          "rank": 1,
+          "score": 5
+        },
+        {
+          "id": "one-day",
+          "match_reason": [
+            "trigger"
+          ],
+          "path": "docs/one-day.md",
+          "rank": 2,
+          "score": 5
+        },
+        {
+          "id": "no-window",
+          "match_reason": [
+            "trigger"
+          ],
+          "path": "docs/no-window.md",
+          "rank": 3,
+          "score": 5
+        }
+      ]
+    },
+    "subject": "kcp-cli",
+    "subject_version": "0.34.0"
+  },
+  {
+    "case": "probe-temporal-date-datetime/datetime-afternoon",
+    "exit_code": 0,
+    "input": "testdata/interop/queries/probe-temporal-date-datetime/knowledge.yaml",
+    "input_sha256": "cb133a0e13ddb44e60d6fe028821366a1e0355b871e370ef209e6f4c283c72c4",
+    "operation": "query",
+    "query": {
+      "question_echoed": "policy",
+      "request": {
+        "as_of": "2026-06-01T13:00:00Z",
+        "question": "policy"
+      },
+      "request_fields_not_accepted": [],
+      "results": [
+        {
+          "id": "starts-at-noon",
+          "match_reason": [
+            "trigger"
+          ],
+          "path": "docs/starts-at-noon.md",
+          "rank": 1,
+          "score": 5
+        },
+        {
+          "id": "no-window",
+          "match_reason": [
+            "trigger"
+          ],
+          "path": "docs/no-window.md",
+          "rank": 2,
+          "score": 5
+        }
+      ]
+    },
+    "subject": "kcp-cli",
+    "subject_version": "0.34.0"
+  },
+  {
+    "case": "probe-temporal-date-datetime/datetime-morning",
+    "exit_code": 0,
+    "input": "testdata/interop/queries/probe-temporal-date-datetime/knowledge.yaml",
+    "input_sha256": "cb133a0e13ddb44e60d6fe028821366a1e0355b871e370ef209e6f4c283c72c4",
+    "operation": "query",
+    "query": {
+      "question_echoed": "policy",
+      "request": {
+        "as_of": "2026-06-01T09:00:00Z",
+        "question": "policy"
+      },
+      "request_fields_not_accepted": [],
+      "results": [
+        {
+          "id": "ends-at-noon",
+          "match_reason": [
+            "trigger"
+          ],
+          "path": "docs/ends-at-noon.md",
+          "rank": 1,
+          "score": 5
+        },
+        {
+          "id": "no-window",
+          "match_reason": [
+            "trigger"
+          ],
+          "path": "docs/no-window.md",
+          "rank": 2,
+          "score": 5
+        }
+      ]
+    },
+    "subject": "kcp-cli",
+    "subject_version": "0.34.0"
+  },
+  {
+    "case": "probe-temporal-date-datetime/day-after",
+    "exit_code": 0,
+    "input": "testdata/interop/queries/probe-temporal-date-datetime/knowledge.yaml",
+    "input_sha256": "cb133a0e13ddb44e60d6fe028821366a1e0355b871e370ef209e6f4c283c72c4",
+    "operation": "query",
+    "query": {
+      "question_echoed": "policy",
+      "request": {
+        "as_of": "2026-06-02",
+        "question": "policy"
+      },
+      "request_fields_not_accepted": [],
+      "results": [
+        {
+          "id": "starts-at-noon",
+          "match_reason": [
+            "trigger"
+          ],
+          "path": "docs/starts-at-noon.md",
+          "rank": 1,
+          "score": 5
+        },
+        {
+          "id": "no-window",
+          "match_reason": [
+            "trigger"
+          ],
+          "path": "docs/no-window.md",
+          "rank": 2,
+          "score": 5
+        }
+      ]
+    },
+    "subject": "kcp-cli",
+    "subject_version": "0.34.0"
+  },
+  {
+    "case": "probe-temporal-date-datetime/day-before",
+    "exit_code": 0,
+    "input": "testdata/interop/queries/probe-temporal-date-datetime/knowledge.yaml",
+    "input_sha256": "cb133a0e13ddb44e60d6fe028821366a1e0355b871e370ef209e6f4c283c72c4",
+    "operation": "query",
+    "query": {
+      "question_echoed": "policy",
+      "request": {
+        "as_of": "2026-05-31",
+        "question": "policy"
+      },
+      "request_fields_not_accepted": [],
+      "results": [
+        {
+          "id": "ends-at-noon",
+          "match_reason": [
+            "trigger"
+          ],
+          "path": "docs/ends-at-noon.md",
+          "rank": 1,
+          "score": 5
+        },
+        {
+          "id": "no-window",
+          "match_reason": [
+            "trigger"
+          ],
+          "path": "docs/no-window.md",
+          "rank": 2,
+          "score": 5
+        }
+      ]
+    },
+    "subject": "kcp-cli",
+    "subject_version": "0.34.0"
+  },
+  {
+    "case": "probe-tie-order/six-equal",
+    "exit_code": 0,
+    "input": "testdata/interop/queries/probe-tie-order/knowledge.yaml",
+    "input_sha256": "6297ecfea481d20c61ee25976e00519fdaf604d45a2d089725bf382bdb96b8ee",
+    "operation": "query",
+    "query": {
+      "question_echoed": "handbook",
+      "request": {
+        "as_of": "2026-06-15",
+        "question": "handbook"
+      },
+      "request_fields_not_accepted": [],
+      "results": [
+        {
+          "id": "unit-a",
+          "match_reason": [
+            "trigger"
+          ],
+          "path": "docs/a.md",
+          "rank": 1,
+          "score": 5
+        },
+        {
+          "id": "unit-b",
+          "match_reason": [
+            "trigger"
+          ],
+          "path": "docs/b.md",
+          "rank": 2,
+          "score": 5
+        },
+        {
+          "id": "unit-c",
+          "match_reason": [
+            "trigger"
+          ],
+          "path": "docs/c.md",
+          "rank": 3,
+          "score": 5
+        },
+        {
+          "id": "unit-d",
+          "match_reason": [
+            "trigger"
+          ],
+          "path": "docs/d.md",
+          "rank": 4,
+          "score": 5
+        },
+        {
+          "id": "unit-e",
+          "match_reason": [
+            "trigger"
+          ],
+          "path": "docs/e.md",
+          "rank": 5,
+          "score": 5
+        }
+      ]
+    },
+    "subject": "kcp-cli",
+    "subject_version": "0.34.0"
+  },
+  {
+    "case": "probe-trigger-limits/past-sixty",
+    "exit_code": 0,
+    "input": "testdata/interop/queries/probe-trigger-limits/knowledge.yaml",
+    "input_sha256": "ad39ed4f3badec3e5a574d1abade7c7fff304f1db30071d422d152e8f7559b3c",
+    "operation": "query",
+    "query": {
+      "question_echoed": "zanzibar",
+      "request": {
+        "as_of": "2026-06-15",
+        "question": "zanzibar"
+      },
+      "request_fields_not_accepted": [],
+      "results": [
+        {
+          "id": "long-trigger",
+          "match_reason": [
+            "trigger"
+          ],
+          "path": "docs/a.md",
+          "rank": 1,
+          "score": 5
+        }
+      ]
+    },
+    "subject": "kcp-cli",
+    "subject_version": "0.34.0"
+  },
+  {
+    "case": "probe-trigger-limits/twenty-first",
+    "exit_code": 0,
+    "input": "testdata/interop/queries/probe-trigger-limits/knowledge.yaml",
+    "input_sha256": "ad39ed4f3badec3e5a574d1abade7c7fff304f1db30071d422d152e8f7559b3c",
+    "operation": "query",
+    "query": {
+      "question_echoed": "quokka",
+      "request": {
+        "as_of": "2026-06-15",
+        "question": "quokka"
+      },
+      "request_fields_not_accepted": [],
+      "results": [
+        {
+          "id": "many-triggers",
+          "match_reason": [
+            "trigger"
+          ],
+          "path": "docs/b.md",
+          "rank": 1,
+          "score": 5
+        }
+      ]
+    },
+    "subject": "kcp-cli",
+    "subject_version": "0.34.0"
+  },
+  {
+    "case": "probe-trigger-pairs/one-term",
+    "exit_code": 0,
+    "input": "testdata/interop/queries/probe-trigger-pairs/knowledge.yaml",
+    "input_sha256": "a68551a9bfc18a41ed088aa412cdcb99077965b6549495e97c71bf82e28aef54",
+    "operation": "query",
+    "query": {
+      "question_echoed": "deploy",
+      "request": {
+        "as_of": "2026-06-15",
+        "question": "deploy"
+      },
+      "request_fields_not_accepted": [],
+      "results": [
+        {
+          "id": "alpha",
+          "match_reason": [
+            "trigger"
+          ],
+          "path": "docs/alpha.md",
+          "rank": 1,
+          "score": 15
+        },
+        {
+          "id": "beta",
+          "match_reason": [
+            "trigger"
+          ],
+          "path": "docs/beta.md",
+          "rank": 2,
+          "score": 5
+        }
+      ]
+    },
+    "subject": "kcp-cli",
+    "subject_version": "0.34.0"
+  },
+  {
+    "case": "probe-zero-score/none",
+    "exit_code": 0,
+    "input": "testdata/interop/queries/probe-zero-score/knowledge.yaml",
+    "input_sha256": "6ed4d653460bcee156bff17f1aef92566cfbfb59ba4469c5a1463c18bd3f0d20",
+    "operation": "query",
+    "query": {
+      "message": "No units matched \"zebra\".",
+      "request": {
+        "as_of": "2026-06-15",
+        "question": "zebra"
+      },
+      "request_fields_not_accepted": [],
+      "results": []
+    },
+    "subject": "kcp-cli",
+    "subject_version": "0.34.0"
+  },
+  {
+    "case": "probe-zero-score/one-of-two",
+    "exit_code": 0,
+    "input": "testdata/interop/queries/probe-zero-score/knowledge.yaml",
+    "input_sha256": "6ed4d653460bcee156bff17f1aef92566cfbfb59ba4469c5a1463c18bd3f0d20",
+    "operation": "query",
+    "query": {
+      "question_echoed": "restore",
+      "request": {
+        "as_of": "2026-06-15",
+        "question": "restore"
+      },
+      "request_fields_not_accepted": [],
+      "results": [
+        {
+          "id": "match",
+          "match_reason": [
+            "trigger",
+            "intent"
+          ],
+          "path": "docs/a.md",
+          "rank": 1,
+          "score": 8
+        }
+      ]
+    },
+    "subject": "kcp-cli",
+    "subject_version": "0.34.0"
+  },
+  {
+    "case": "spec-15-10-1/as-printed",
+    "exit_code": 0,
+    "input": "testdata/interop/queries/spec-15-10-1/knowledge.yaml",
+    "input_sha256": "a1865af4b23505c946f2d8d00754178efdc9c05d52d4b9f9c76c666bbd5e938e",
+    "operation": "query",
+    "query": {
+      "question_echoed": "expense report reimbursement",
+      "request": {
+        "as_of": "2026-06-15",
+        "audience": "agent",
+        "exclude_deprecated": true,
+        "exclude_stale": true,
+        "include_summaries": true,
+        "max_token_budget": 4000,
+        "question": "expense report reimbursement",
+        "sensitivity_max": "internal"
+      },
+      "request_fields_not_accepted": [
+        "audience",
+        "exclude_deprecated",
+        "exclude_stale",
+        "include_summaries",
+        "max_token_budget",
+        "sensitivity_max"
+      ],
+      "results": [
+        {
+          "id": "submit-expense-report",
+          "match_reason": [
+            "trigger",
+            "id",
+            "path"
+          ],
+          "path": "capabilities/expense-submit.md",
+          "rank": 1,
+          "score": 18
+        },
+        {
+          "id": "expense-policy-eu",
+          "match_reason": [
+            "trigger",
+            "id",
+            "path"
+          ],
+          "path": "policies/expense-eu.md",
+          "rank": 2,
+          "score": 12
+        },
+        {
+          "id": "expense-approval-workflow",
+          "match_reason": [
+            "intent",
+            "id"
+          ],
+          "path": "workflows/approval.md",
+          "rank": 3,
+          "score": 4
+        },
+        {
+          "id": "expense-approval-workflow-tldr",
+          "match_reason": [
+            "id"
+          ],
+          "path": "workflows/approval-tldr.md",
+          "rank": 4,
+          "score": 1
+        }
+      ]
+    },
+    "subject": "kcp-cli",
+    "subject_version": "0.34.0"
+  },
+  {
+    "case": "spec-15-10-2/as-printed",
+    "exit_code": 0,
+    "input": "testdata/interop/queries/spec-15-10-2/knowledge.yaml",
+    "input_sha256": "90545036ff1d28bec89afb0ab31c8f1fa713fff273ec4f0bad52e720ab2ca6e6",
+    "operation": "query",
+    "query": {
+      "question_echoed": "deploy",
+      "request": {
+        "as_of": "2026-06-15",
+        "has_capabilities": [
+          "tool:kubectl"
+        ],
+        "question": "deploy"
+      },
+      "request_fields_not_accepted": [
+        "has_capabilities"
+      ],
+      "results": [
+        {
+          "id": "deploy-to-prod",
+          "match_reason": [
+            "trigger",
+            "intent",
+            "id",
+            "path"
+          ],
+          "path": "runbooks/deploy-prod.md",
+          "rank": 1,
+          "score": 10
+        },
+        {
+          "id": "deploy-overview",
+          "match_reason": [
+            "trigger",
+            "intent",
+            "id",
+            "path"
+          ],
+          "path": "docs/deploy-overview.md",
+          "rank": 2,
+          "score": 10
+        }
+      ]
+    },
+    "subject": "kcp-cli",
+    "subject_version": "0.34.0"
+  },
+  {
+    "case": "spec-15-10-2/no-filter",
+    "exit_code": 0,
+    "input": "testdata/interop/queries/spec-15-10-2/knowledge.yaml",
+    "input_sha256": "90545036ff1d28bec89afb0ab31c8f1fa713fff273ec4f0bad52e720ab2ca6e6",
+    "operation": "query",
+    "query": {
+      "question_echoed": "deploy",
+      "request": {
+        "as_of": "2026-06-15",
+        "question": "deploy"
+      },
+      "request_fields_not_accepted": [],
+      "results": [
+        {
+          "id": "deploy-to-prod",
+          "match_reason": [
+            "trigger",
+            "intent",
+            "id",
+            "path"
+          ],
+          "path": "runbooks/deploy-prod.md",
+          "rank": 1,
+          "score": 10
+        },
+        {
+          "id": "deploy-overview",
+          "match_reason": [
+            "trigger",
+            "intent",
+            "id",
+            "path"
+          ],
+          "path": "docs/deploy-overview.md",
+          "rank": 2,
+          "score": 10
+        }
+      ]
+    },
+    "subject": "kcp-cli",
+    "subject_version": "0.34.0"
+  },
+  {
+    "case": "spec-15-10-3-flat/as-printed",
+    "exit_code": 0,
+    "input": "testdata/interop/queries/spec-15-10-3-flat/knowledge.yaml",
+    "input_sha256": "b93d17f25be7cb0e20ddc64fe9c6d1eaa4293e82ca04e8bdc865b822fdd774ae",
+    "operation": "query",
+    "query": {
+      "question_echoed": "api-key authentication",
+      "request": {
+        "as_of": "2026-06-15",
+        "question": "api-key authentication"
+      },
+      "request_fields_not_accepted": [],
+      "results": [
+        {
+          "id": "api-key-rotation",
+          "match_reason": [
+            "trigger",
+            "id",
+            "path"
+          ],
+          "path": "docs/api-keys.md",
+          "rank": 1,
+          "score": 7
+        },
+        {
+          "id": "oauth2-token-exchange",
+          "match_reason": [
+            "trigger"
+          ],
+          "path": "docs/oauth2.md",
+          "rank": 2,
+          "score": 5
+        }
+      ]
+    },
+    "subject": "kcp-cli",
+    "subject_version": "0.34.0"
+  },
+  {
+    "case": "spec-15-10-3/as-printed",
+    "exit_code": 0,
+    "input": "testdata/interop/queries/spec-15-10-3/knowledge.yaml",
+    "input_sha256": "d45a4888185dbce453a86edbf79e79d365b3a58f24852de6e3528be34a3bf8cd",
+    "operation": "query",
+    "query": {
+      "message": "No units matched \"api-key authentication\".",
+      "request": {
+        "as_of": "2026-06-15",
+        "federation_scope": "declared",
+        "question": "api-key authentication"
+      },
+      "request_fields_not_accepted": [
+        "federation_scope"
+      ],
+      "results": []
+    },
+    "subject": "kcp-cli",
+    "subject_version": "0.34.0"
+  }
+]

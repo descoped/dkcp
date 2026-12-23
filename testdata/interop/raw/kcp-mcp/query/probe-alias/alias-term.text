@@ -1,0 +1,19 @@
+[
+  {
+    "id": "sign-in-guide",
+    "intent": "How do people get into the system?",
+    "path": "docs/sign-in.md",
+    "audience": [
+      "agent"
+    ],
+    "uri": "knowledge://probe-alias/sign-in-guide",
+    "score": 1,
+    "match_reason": [
+      "alias"
+    ],
+    "token_estimate": null,
+    "summary_unit": null,
+    "caution": null,
+    "matched_alias": "login-howto"
+  }
+]

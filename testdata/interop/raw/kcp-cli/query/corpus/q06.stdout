@@ -1,0 +1,24 @@
+
+[1mSearch: "How is a manifest signed and how are signatures verified?"[0m
+[2mProject: knowledge-context-protocol | 5 result(s)
+
+[0m[1m1.[0m [36mrfc-0014[0m[2m [intent, trigger, path][0m
+   RFC-0014 (open RFC): manifest composition — how teams inherit base manifests without forking, using includes, overrides, and excludes primitives. Open for community input; not yet promoted to SPEC.md.
+[2m   RFC-0014-Manifest-Composition.md | score: 23 | audience: human, agent, architect, developer
+[0m
+[1m2.[0m [36mrfc-0003[0m[2m [intent, trigger][0m
+   How should KCP support cross-manifest federation — linking knowledge across repositories and teams via a DAG manifests block with local authority?
+[2m   RFC-0003-Federation.md | score: 22 | audience: human, agent, architect, developer
+[0m
+[1m3.[0m [36mrfc-0008[0m[2m [intent, trigger][0m
+   RFC-0008 (accepted): agent readiness and budget-constrained selection — how manifest responses rank and filter units by score within a declared token budget, plus freshness_policy. Promoted to SPEC.md §15 in v0.14.
+[2m   RFC-0008-Agent-Readiness.md | score: 20 | audience: human, agent, architect, developer
+[0m
+[1m4.[0m [36mexample-compliance-audit[0m[2m [intent, trigger][0m
+   How do I declare GDPR and NIS2 compliance constraints, data residency, and audit requirements in a knowledge manifest?
+[2m   examples/compliance-audit/knowledge.yaml | score: 20 | audience: developer, agent, architect
+[0m
+[1m5.[0m [36mexample-federation[0m[2m [intent, trigger][0m
+   How do I federate multiple knowledge manifests across repositories using the DAG manifests block?
+[2m   examples/federation/knowledge.yaml | score: 19 | audience: developer, agent, architect
+[0m

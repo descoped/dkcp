@@ -1,0 +1,26 @@
+# Probe: a strict not_for match, on the example of finding Q9.
+kcp_version: "0.34"
+project: probe-not-for-strict
+version: 1.0.0
+units:
+  - id: api-authentication
+    path: docs/api-auth.md
+    intent: "How do services authenticate to the API with tokens?"
+    scope: global
+    audience: [agent]
+    triggers: [api tokens, authentication]
+    not_for: ["End-user login and session management"]
+    not_for_strict: true
+  - id: api-authentication-soft
+    path: docs/api-auth-soft.md
+    intent: "How do services authenticate to the API with tokens?"
+    scope: global
+    audience: [agent]
+    triggers: [api tokens, authentication]
+    not_for: ["End-user login and session management"]
+  - id: user-login
+    path: docs/login.md
+    intent: "How do people sign in and stay signed in?"
+    scope: global
+    audience: [agent]
+    triggers: [login, session]

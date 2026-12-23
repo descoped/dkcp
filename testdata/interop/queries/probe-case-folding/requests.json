@@ -1,0 +1,71 @@
+{
+  "description": "Four units, one trigger each: 'İstanbul' (capital I with dot, U+0130), 'Straße' (sharp s), 'ΟΔΟΣ' (Greek capitals ending in sigma) and 'Deploy'.",
+  "cases": [
+    {
+      "name": "ascii",
+      "description": "ASCII upper case against mixed case.",
+      "findings": [
+        "Q2"
+      ],
+      "request": {
+        "question": "DEPLOY",
+        "as_of": "2026-06-15"
+      }
+    },
+    {
+      "name": "dotted-capital-i",
+      "description": "The plain lower-case spelling against a trigger that starts with U+0130.",
+      "findings": [
+        "Q2"
+      ],
+      "request": {
+        "question": "istanbul",
+        "as_of": "2026-06-15"
+      }
+    },
+    {
+      "name": "sharp-s-upper",
+      "description": "The upper-case spelling STRASSE against a trigger with a sharp s.",
+      "findings": [
+        "Q2"
+      ],
+      "request": {
+        "question": "STRASSE",
+        "as_of": "2026-06-15"
+      }
+    },
+    {
+      "name": "sharp-s-lower",
+      "description": "The same word typed with a sharp s.",
+      "findings": [
+        "Q2"
+      ],
+      "request": {
+        "question": "straße",
+        "as_of": "2026-06-15"
+      }
+    },
+    {
+      "name": "sigma",
+      "description": "Greek lower case with a medial sigma at the end (οδοσ) against capitals.",
+      "findings": [
+        "Q2"
+      ],
+      "request": {
+        "question": "οδοσ",
+        "as_of": "2026-06-15"
+      }
+    },
+    {
+      "name": "final-sigma",
+      "description": "Greek lower case with a final sigma (οδος) against capitals.",
+      "findings": [
+        "Q2"
+      ],
+      "request": {
+        "question": "οδος",
+        "as_of": "2026-06-15"
+      }
+    }
+  ]
+}

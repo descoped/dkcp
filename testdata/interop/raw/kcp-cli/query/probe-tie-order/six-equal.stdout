@@ -1,0 +1,24 @@
+
+[1mSearch: "handbook"[0m
+[2mProject: probe-tie-order | 5 result(s)
+
+[0m[1m1.[0m [36munit-a[0m[2m [trigger][0m
+   Page a.
+[2m   docs/a.md | score: 5 | audience: agent
+[0m
+[1m2.[0m [36munit-b[0m[2m [trigger][0m
+   Page b.
+[2m   docs/b.md | score: 5 | audience: agent
+[0m
+[1m3.[0m [36munit-c[0m[2m [trigger][0m
+   Page c.
+[2m   docs/c.md | score: 5 | audience: agent
+[0m
+[1m4.[0m [36munit-d[0m[2m [trigger][0m
+   Page d.
+[2m   docs/d.md | score: 5 | audience: agent
+[0m
+[1m5.[0m [36munit-e[0m[2m [trigger][0m
+   Page e.
+[2m   docs/e.md | score: 5 | audience: agent
+[0m

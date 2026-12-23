@@ -1,0 +1,24 @@
+
+[1mSearch: "How do I tell an agent what a unit is not for?"[0m
+[2mProject: knowledge-context-protocol | 5 result(s)
+
+[0m[1m1.[0m [36mexample-a2a-agent-card[0m[2m [intent, trigger, id, path][0m
+   How do A2A Agent Cards and KCP manifests work together in a multi-agent system?
+[2m   examples/a2a-agent-card/README.md | score: 23 | audience: agent, developer, architect
+[0m
+[1m2.[0m [36mskill-kcp-author[0m[2m [intent, trigger][0m
+   How does an agent write or improve manifest units — intents, triggers, relationships, audience, not_for, temporal validity — and validate the result?
+[2m   skills/kcp-author/SKILL.md | score: 22 | audience: agent
+[0m
+[1m3.[0m [36mrfc-0015[0m[2m [intent, trigger][0m
+   RFC-0015 (accepted): negative space declarations — not_for and not_for_strict declare what a unit does NOT address; the spec's first subtractive field, with soft demotion and strict exclusion query semantics. Promoted to SPEC.md section 4.20 in v0.17.
+[2m   RFC-0015-Negative-Space-Declarations.md | score: 19 | audience: human, agent, architect, developer
+[0m
+[1m4.[0m [36mscenario4-rate-limit-aware[0m[2m [intent, trigger][0m
+   How does a rate-limit-aware agent self-throttle using advisory rate_limits? PoliteAgent vs GreedyAgent comparison.
+[2m   examples/scenario4-rate-limit-aware/README.md | score: 16 | audience: developer, agent
+[0m
+[1m5.[0m [36mrfc-0002[0m[2m [intent, trigger][0m
+   How should KCP manifest auth requirements and multi-agent delegation constraints? `access` promoted in v0.5; `auth_scope` and `auth` block promoted in v0.6; `delegation` block promoted in v0.7.
+[2m   RFC-0002-Auth-and-Delegation.md | score: 11 | audience: human, agent, architect, developer
+[0m

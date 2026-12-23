@@ -1,0 +1,16 @@
+# Probe: how is a question of several words split into terms, and which words are dropped?
+kcp_version: "0.34"
+project: probe-multi-word
+version: 1.0.0
+units:
+  - id: key-rotation
+    path: docs/rotation.md
+    intent: "When and how are credentials replaced?"
+    scope: global
+    audience: [agent]
+    triggers: [api key rotation]
+  - id: notes
+    path: docs/misc.md
+    intent: "Random ideas and odd bits."
+    scope: global
+    audience: [agent]

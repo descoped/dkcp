@@ -1,0 +1,19 @@
+[
+  {
+    "id": "release-runbook",
+    "intent": "Steps for shipping a new version.",
+    "path": "docs/runbook.md",
+    "audience": [
+      "agent"
+    ],
+    "uri": "knowledge://probe-punctuation/release-runbook",
+    "score": 4,
+    "match_reason": [
+      "path",
+      "intent"
+    ],
+    "token_estimate": null,
+    "summary_unit": null,
+    "caution": null
+  }
+]

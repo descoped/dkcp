@@ -1,0 +1,17 @@
+# Probe: does a term that several triggers of one unit contain score once, or once per trigger?
+kcp_version: "0.34"
+project: probe-trigger-pairs
+version: 1.0.0
+units:
+  - id: alpha
+    path: docs/alpha.md
+    intent: "How is a new version brought into service?"
+    scope: global
+    audience: [agent]
+    triggers: [deploy, deployment, redeploy]
+  - id: beta
+    path: docs/beta.md
+    intent: "How is a change taken back out of service?"
+    scope: global
+    audience: [agent]
+    triggers: [deploy]

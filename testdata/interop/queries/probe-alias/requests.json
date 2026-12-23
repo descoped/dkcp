@@ -1,0 +1,18 @@
+{
+  "description": "One unit with the alias 'login-howto'. The term 'login-howto' is nowhere else in the unit.",
+  "source": "SPEC.md:1747",
+  "cases": [
+    {
+      "name": "alias-term",
+      "description": "A term equal to the alias.",
+      "findings": [
+        "Q1",
+        "Q10"
+      ],
+      "request": {
+        "question": "login-howto",
+        "as_of": "2026-06-15"
+      }
+    }
+  ]
+}

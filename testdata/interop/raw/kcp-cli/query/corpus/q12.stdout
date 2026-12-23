@@ -1,0 +1,8 @@
+
+[1mSearch: "Is there a Java implementation?"[0m
+[2mProject: knowledge-context-protocol | 1 result(s)
+
+[0m[1m1.[0m [36mparser-java[0m[2m [trigger, intent, id, path][0m
+   How do I build, use, and extend the Java reference parser for knowledge.yaml?
+[2m   parsers/java/README.md | score: 10 | audience: developer, agent
+[0m

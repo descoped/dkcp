@@ -1,0 +1,24 @@
+
+[1mSearch: "How do I retrofit KCP onto an existing project?"[0m
+[2mProject: knowledge-context-protocol | 5 result(s)
+
+[0m[1m1.[0m [36madoption-guide[0m[2m [intent, trigger, path][0m
+   How do I retrofit KCP onto an existing project with documentation, skill files, and agent definitions?
+[2m   guides/adopting-kcp-in-existing-projects.md | score: 27 | audience: human, developer
+[0m
+[1m2.[0m [36mexample-well-known-discovery[0m[2m [intent, trigger][0m
+   How does /.well-known/kcp.json discovery work? How do agents find a project's knowledge manifest automatically?
+[2m   examples/well-known-discovery/README.md | score: 11 | audience: developer, agent
+[0m
+[1m3.[0m [36mskill-kcp-adopt[0m[2m [intent, trigger, id, path][0m
+   How does an agent add a knowledge.yaml to a codebase or docs set so agents navigate by intent instead of exploring blindly?
+[2m   skills/kcp-adopt/SKILL.md | score: 10 | audience: agent
+[0m
+[1m4.[0m [36mrfc-0018[0m[2m [trigger, intent][0m
+   RFC-0018 (accepted): trusted render pipeline — kcp render emits a sanitized, trust-tiered artifact so execution-capable agents never ingest raw manifest prose. Threat model T1-T8, trust tiers, scope pinning, imperative-mood lint. Promoted to SPEC.md section 16 in v0.16.
+[2m   RFC-0018-Trusted-Render-Pipeline.md | score: 8 | audience: human, agent, architect, developer
+[0m
+[1m5.[0m [36mskill-kcp-navigate[0m[2m [intent, id, path][0m
+   How does an agent use an existing knowledge.yaml to load only what a task needs, instead of exploring a repository blind?
+[2m   skills/kcp-navigate/SKILL.md | score: 8 | audience: agent
+[0m

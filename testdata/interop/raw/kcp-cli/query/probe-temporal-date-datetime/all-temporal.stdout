@@ -1,0 +1,24 @@
+
+[1mSearch: "policy"[0m
+[2mProject: probe-temporal | 5 result(s)
+
+[0m[1m1.[0m [36mstarts-at-noon[0m[2m [trigger][0m
+   Page.
+[2m   docs/starts-at-noon.md | score: 5 | audience: agent
+[0m
+[1m2.[0m [36mends-at-noon[0m[2m [trigger][0m
+   Page.
+[2m   docs/ends-at-noon.md | score: 5 | audience: agent
+[0m
+[1m3.[0m [36mone-day[0m[2m [trigger][0m
+   Page.
+[2m   docs/one-day.md | score: 5 | audience: agent
+[0m
+[1m4.[0m [36munquoted-dates[0m[2m [trigger][0m
+   Page.
+[2m   docs/unquoted-dates.md | score: 5 | audience: agent
+[0m
+[1m5.[0m [36mno-window[0m[2m [trigger][0m
+   Page.
+[2m   docs/no-window.md | score: 5 | audience: agent
+[0m

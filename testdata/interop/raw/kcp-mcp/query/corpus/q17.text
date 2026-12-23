@@ -1,0 +1,110 @@
+[
+  {
+    "id": "config-and-update",
+    "intent": "How does runtime configuration management and zero-downtime auto-update work?",
+    "path": "JAU/index.md",
+    "audience": [
+      "human",
+      "agent",
+      "developer",
+      "operator"
+    ],
+    "uri": "knowledge://community-wiki/config-and-update",
+    "score": 45,
+    "match_reason": [
+      "intent",
+      "trigger",
+      "id",
+      "path"
+    ],
+    "token_estimate": null,
+    "summary_unit": null,
+    "caution": null
+  },
+  {
+    "id": "messaging",
+    "intent": "How do I decouple microservices from messaging infrastructure using the abstraction layer?",
+    "path": "messi/index.md",
+    "audience": [
+      "human",
+      "agent",
+      "developer"
+    ],
+    "uri": "knowledge://community-wiki/messaging",
+    "score": 44,
+    "match_reason": [
+      "intent",
+      "trigger",
+      "id",
+      "path"
+    ],
+    "token_estimate": null,
+    "summary_unit": null,
+    "caution": null
+  },
+  {
+    "id": "iam-sso",
+    "intent": "How do I get started with this community's production IAM and SSO platform?",
+    "path": "whydah/Getting-started.md",
+    "audience": [
+      "human",
+      "agent",
+      "developer",
+      "operator"
+    ],
+    "uri": "knowledge://community-wiki/iam-sso",
+    "score": 41,
+    "match_reason": [
+      "intent",
+      "trigger",
+      "id",
+      "path"
+    ],
+    "token_estimate": null,
+    "summary_unit": null,
+    "caution": null
+  },
+  {
+    "id": "agile-development",
+    "intent": "What development practices, CI/CD patterns, and quality standards does this community follow?",
+    "path": "dev/index.md",
+    "audience": [
+      "human",
+      "agent",
+      "developer"
+    ],
+    "uri": "knowledge://community-wiki/agile-development",
+    "score": 38,
+    "match_reason": [
+      "trigger",
+      "intent",
+      "id",
+      "path"
+    ],
+    "token_estimate": null,
+    "summary_unit": null,
+    "caution": null
+  },
+  {
+    "id": "security",
+    "intent": "How should microservice security and threat modelling be approached?",
+    "path": "security/index.md",
+    "audience": [
+      "human",
+      "agent",
+      "architect",
+      "developer"
+    ],
+    "uri": "knowledge://community-wiki/security",
+    "score": 28,
+    "match_reason": [
+      "intent",
+      "trigger",
+      "id",
+      "path"
+    ],
+    "token_estimate": null,
+    "summary_unit": null,
+    "caution": null
+  }
+]

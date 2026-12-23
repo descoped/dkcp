@@ -1,0 +1,20 @@
+
+[1mSearch: "expense report reimbursement"[0m
+[2mProject: hr-knowledge | 4 result(s)
+
+[0m[1m1.[0m [36msubmit-expense-report[0m[2m [trigger, id, path][0m
+   How does an employee file a claim for costs paid out of pocket?
+[2m   capabilities/expense-submit.md | score: 18 | audience: agent
+[0m
+[1m2.[0m [36mexpense-policy-eu[0m[2m [trigger, id, path][0m
+   Which costs may staff in the European Union claim, and up to what amount?
+[2m   policies/expense-eu.md | score: 12 | audience: agent
+[0m
+[1m3.[0m [36mexpense-approval-workflow[0m[2m [intent, id][0m
+   Who approves an expense claim, and in what order?
+[2m   workflows/approval.md | score: 4 | audience: agent
+[0m
+[1m4.[0m [36mexpense-approval-workflow-tldr[0m[2m [id][0m
+   Short summary of the approval chain.
+[2m   workflows/approval-tldr.md | score: 1 | audience: agent
+[0m

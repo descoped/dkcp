@@ -1,0 +1,24 @@
+
+[1mSearch: "What licence is the specification under?"[0m
+[2mProject: knowledge-context-protocol | 5 result(s)
+
+[0m[1m1.[0m [36mspec[0m[2m [intent, trigger][0m
+   What are the normative rules for a knowledge.yaml manifest — field definitions, validation, conformance levels?
+[2m   SPEC.md | score: 11 | audience: human, agent, developer, architect
+[0m
+[1m2.[0m [36mlicense[0m[2m [intent][0m
+   Under what license is the KCP specification and reference implementation released?
+[2m   LICENSE | score: 9 | audience: human, agent
+[0m
+[1m3.[0m [36mexample-a2a-agent-card[0m[2m [trigger, intent][0m
+   How do A2A Agent Cards and KCP manifests work together in a multi-agent system?
+[2m   examples/a2a-agent-card/README.md | score: 8 | audience: agent, developer, architect
+[0m
+[1m4.[0m [36mproposal[0m[2m [intent][0m
+   Why does KCP exist and what problem does it solve? The business case for a knowledge architecture standard.
+[2m   PROPOSAL.md | score: 6 | audience: human, agent, architect
+[0m
+[1m5.[0m [36mrfc-0001[0m[2m [intent][0m
+   What extended capabilities are proposed beyond the core spec — payments, compliance, federation, context hints, and other proposals? Many have been promoted to core; the RFC tracks the full history.
+[2m   RFC-0001-KCP-Extended.md | score: 6 | audience: human, agent, architect, developer
+[0m

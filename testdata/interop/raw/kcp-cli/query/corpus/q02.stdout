@@ -1,0 +1,24 @@
+
+[1mSearch: "What fields are required in a knowledge.yaml manifest?"[0m
+[2mProject: knowledge-context-protocol | 5 result(s)
+
+[0m[1m1.[0m [36mspec[0m[2m [intent, trigger][0m
+   What are the normative rules for a knowledge.yaml manifest — field definitions, validation, conformance levels?
+[2m   SPEC.md | score: 14 | audience: human, agent, developer, architect
+[0m
+[1m2.[0m [36mexample-compliance-audit[0m[2m [trigger, intent, path][0m
+   How do I declare GDPR and NIS2 compliance constraints, data residency, and audit requirements in a knowledge manifest?
+[2m   examples/compliance-audit/knowledge.yaml | score: 12 | audience: developer, agent, architect
+[0m
+[1m3.[0m [36mexamples-index[0m[2m [intent][0m
+   What example knowledge.yaml files are available and what adoption level does each demonstrate?
+[2m   examples/README.md | score: 9 | audience: human, agent, developer
+[0m
+[1m4.[0m [36mrfc-0008[0m[2m [trigger, intent][0m
+   RFC-0008 (accepted): agent readiness and budget-constrained selection — how manifest responses rank and filter units by score within a declared token budget, plus freshness_policy. Promoted to SPEC.md §15 in v0.14.
+[2m   RFC-0008-Agent-Readiness.md | score: 8 | audience: human, agent, architect, developer
+[0m
+[1m5.[0m [36mskill-kcp-adopt[0m[2m [trigger, intent][0m
+   How does an agent add a knowledge.yaml to a codebase or docs set so agents navigate by intent instead of exploring blindly?
+[2m   skills/kcp-adopt/SKILL.md | score: 8 | audience: agent
+[0m

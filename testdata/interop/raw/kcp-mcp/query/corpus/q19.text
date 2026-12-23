@@ -1,0 +1,99 @@
+[
+  {
+    "id": "config-and-update",
+    "intent": "How does runtime configuration management and zero-downtime auto-update work?",
+    "path": "JAU/index.md",
+    "audience": [
+      "human",
+      "agent",
+      "developer",
+      "operator"
+    ],
+    "uri": "knowledge://community-wiki/config-and-update",
+    "score": 19,
+    "match_reason": [
+      "intent",
+      "trigger"
+    ],
+    "token_estimate": null,
+    "summary_unit": null,
+    "caution": null
+  },
+  {
+    "id": "release-strategies",
+    "intent": "What patterns exist for releasing software safely and continuously?",
+    "path": "ARS/index.md",
+    "audience": [
+      "human",
+      "agent",
+      "developer",
+      "operator"
+    ],
+    "uri": "knowledge://community-wiki/release-strategies",
+    "score": 19,
+    "match_reason": [
+      "trigger",
+      "id",
+      "intent"
+    ],
+    "token_estimate": null,
+    "summary_unit": null,
+    "caution": null
+  },
+  {
+    "id": "iam-sso",
+    "intent": "How do I get started with this community's production IAM and SSO platform?",
+    "path": "whydah/Getting-started.md",
+    "audience": [
+      "human",
+      "agent",
+      "developer",
+      "operator"
+    ],
+    "uri": "knowledge://community-wiki/iam-sso",
+    "score": 9,
+    "match_reason": [
+      "intent"
+    ],
+    "token_estimate": null,
+    "summary_unit": null,
+    "caution": null
+  },
+  {
+    "id": "reactive-framework",
+    "intent": "How do I build reactive event-sourced microservices with this framework?",
+    "path": "xorcery/index.md",
+    "audience": [
+      "human",
+      "agent",
+      "developer",
+      "architect"
+    ],
+    "uri": "knowledge://community-wiki/reactive-framework",
+    "score": 9,
+    "match_reason": [
+      "intent"
+    ],
+    "token_estimate": null,
+    "summary_unit": null,
+    "caution": null
+  },
+  {
+    "id": "enterprise-architecture",
+    "intent": "How does enterprise architecture relate to software architecture in this community's practice?",
+    "path": "EA/index.md",
+    "audience": [
+      "human",
+      "agent",
+      "architect"
+    ],
+    "uri": "knowledge://community-wiki/enterprise-architecture",
+    "score": 9,
+    "match_reason": [
+      "intent"
+    ],
+    "token_estimate": null,
+    "summary_unit": null,
+    "caution": null
+  }
+]

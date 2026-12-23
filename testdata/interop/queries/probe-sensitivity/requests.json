@@ -1,0 +1,53 @@
+{
+  "description": "Five units with the same trigger: one declares no sensitivity, the others declare public, internal, confidential and restricted. The manifest has no root compliance block.",
+  "source": "SPEC.md:2813",
+  "cases": [
+    {
+      "name": "no-ceiling",
+      "description": "No sensitivity_max.",
+      "findings": [
+        "Q8"
+      ],
+      "request": {
+        "question": "handbook",
+        "as_of": "2026-06-15"
+      }
+    },
+    {
+      "name": "ceiling-public",
+      "description": "sensitivity_max: public.",
+      "findings": [
+        "Q8"
+      ],
+      "request": {
+        "question": "handbook",
+        "as_of": "2026-06-15",
+        "sensitivity_max": "public"
+      }
+    },
+    {
+      "name": "ceiling-internal",
+      "description": "sensitivity_max: internal.",
+      "findings": [
+        "Q8"
+      ],
+      "request": {
+        "question": "handbook",
+        "as_of": "2026-06-15",
+        "sensitivity_max": "internal"
+      }
+    },
+    {
+      "name": "ceiling-unknown",
+      "description": "sensitivity_max with a value outside the vocabulary.",
+      "findings": [
+        "Q8"
+      ],
+      "request": {
+        "question": "handbook",
+        "as_of": "2026-06-15",
+        "sensitivity_max": "secret"
+      }
+    }
+  ]
+}

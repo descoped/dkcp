@@ -1,0 +1,20 @@
+# Probe: does the root compliance.sensitivity apply to a unit that declares none?
+kcp_version: "0.34"
+project: probe-sensitivity-root
+version: 1.0.0
+compliance:
+  sensitivity: restricted
+units:
+  - id: undeclared-doc
+    path: docs/undeclared.md
+    intent: "Page."
+    scope: global
+    audience: [agent]
+    triggers: [handbook]
+  - id: public-doc
+    path: docs/public.md
+    intent: "Page."
+    scope: global
+    audience: [agent]
+    sensitivity: public
+    triggers: [handbook]

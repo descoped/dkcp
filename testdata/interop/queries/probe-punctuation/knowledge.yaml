@@ -1,0 +1,11 @@
+# Probe: what happens to punctuation at the end of a word of the question?
+kcp_version: "0.34"
+project: probe-punctuation
+version: 1.0.0
+units:
+  - id: release-runbook
+    path: docs/runbook.md
+    intent: "Steps for shipping a new version."
+    scope: global
+    audience: [agent]
+    triggers: [deploy]

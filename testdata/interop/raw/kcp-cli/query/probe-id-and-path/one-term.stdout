@@ -1,0 +1,16 @@
+
+[1mSearch: "billing"[0m
+[2mProject: probe-id-and-path | 3 result(s)
+
+[0m[1m1.[0m [36mbilling-guide[0m[2m [id, path][0m
+   How are customers charged each month?
+[2m   docs/billing.md | score: 2 | audience: agent
+[0m
+[1m2.[0m [36mbilling-faq[0m[2m [id][0m
+   Which questions do customers ask most often?
+[2m   docs/faq.md | score: 1 | audience: agent
+[0m
+[1m3.[0m [36mpayments[0m[2m [path][0m
+   How does money move through the system?
+[2m   docs/billing-overview.md | score: 1 | audience: agent
+[0m

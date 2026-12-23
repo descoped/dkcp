@@ -1,0 +1,82 @@
+[
+  {
+    "id": "score-ten",
+    "intent": "Page one.",
+    "path": "docs/a.md",
+    "audience": [
+      "agent"
+    ],
+    "uri": "knowledge://probe-not-for-soft/score-ten",
+    "score": 5,
+    "match_reason": [
+      "trigger"
+    ],
+    "token_estimate": null,
+    "summary_unit": null,
+    "caution": "not_for match: 'ledger archive requests'"
+  },
+  {
+    "id": "score-five",
+    "intent": "Page two.",
+    "path": "docs/b.md",
+    "audience": [
+      "agent"
+    ],
+    "uri": "knowledge://probe-not-for-soft/score-five",
+    "score": 2,
+    "match_reason": [
+      "trigger"
+    ],
+    "token_estimate": null,
+    "summary_unit": null,
+    "caution": "not_for match: 'ledger archive requests'"
+  },
+  {
+    "id": "score-three",
+    "intent": "Where is the ledger kept?",
+    "path": "docs/c.md",
+    "audience": [
+      "agent"
+    ],
+    "uri": "knowledge://probe-not-for-soft/score-three",
+    "score": 1,
+    "match_reason": [
+      "intent"
+    ],
+    "token_estimate": null,
+    "summary_unit": null,
+    "caution": "not_for match: 'ledger archive requests'"
+  },
+  {
+    "id": "ledger",
+    "intent": "Page four.",
+    "path": "docs/d.md",
+    "audience": [
+      "agent"
+    ],
+    "uri": "knowledge://probe-not-for-soft/ledger",
+    "score": 1,
+    "match_reason": [
+      "id"
+    ],
+    "token_estimate": null,
+    "summary_unit": null,
+    "caution": "not_for match: 'ledger archive requests'"
+  },
+  {
+    "id": "control",
+    "intent": "Page five.",
+    "path": "docs/ledger.md",
+    "audience": [
+      "agent"
+    ],
+    "uri": "knowledge://probe-not-for-soft/control",
+    "score": 1,
+    "match_reason": [
+      "path"
+    ],
+    "token_estimate": null,
+    "summary_unit": null,
+    "caution": null
+  }
+]

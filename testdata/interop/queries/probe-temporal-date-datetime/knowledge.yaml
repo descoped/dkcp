@@ -1,0 +1,45 @@
+# Probe: a date against a datetime on the same day.
+kcp_version: "0.34"
+project: probe-temporal
+version: 1.0.0
+units:
+  - id: starts-at-noon
+    path: docs/starts-at-noon.md
+    intent: "Page."
+    scope: global
+    audience: [agent]
+    triggers: [policy]
+    temporal:
+      valid_from: "2026-06-01T12:00:00Z"
+  - id: ends-at-noon
+    path: docs/ends-at-noon.md
+    intent: "Page."
+    scope: global
+    audience: [agent]
+    triggers: [policy]
+    temporal:
+      valid_until: "2026-06-01T12:00:00Z"
+  - id: one-day
+    path: docs/one-day.md
+    intent: "Page."
+    scope: global
+    audience: [agent]
+    triggers: [policy]
+    temporal:
+      valid_from: "2026-06-01"
+      valid_until: "2026-06-01"
+  - id: unquoted-dates
+    path: docs/unquoted-dates.md
+    intent: "Page."
+    scope: global
+    audience: [agent]
+    triggers: [policy]
+    temporal:
+      valid_from: 2026-06-01
+      valid_until: 2026-06-01
+  - id: no-window
+    path: docs/no-window.md
+    intent: "Page."
+    scope: global
+    audience: [agent]
+    triggers: [policy]

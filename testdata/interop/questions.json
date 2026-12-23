@@ -1,0 +1,156 @@
+{
+  "description": "Thirty natural questions over the larger manifests of the upstream corpus, written as a person would type them. Each is one query case named corpus/<name>. They are not probes of one rule; they show what the reference tools return for ordinary input.",
+  "as_of": "2026-12-01",
+  "questions": [
+    {
+      "name": "q01",
+      "manifest": "testdata/corpus/upstream/knowledge.yaml",
+      "question": "How do I get started with KCP?"
+    },
+    {
+      "name": "q02",
+      "manifest": "testdata/corpus/upstream/knowledge.yaml",
+      "question": "What fields are required in a knowledge.yaml manifest?"
+    },
+    {
+      "name": "q03",
+      "manifest": "testdata/corpus/upstream/knowledge.yaml",
+      "question": "How does federation across repositories work?"
+    },
+    {
+      "name": "q04",
+      "manifest": "testdata/corpus/upstream/knowledge.yaml",
+      "question": "How do I declare rate limits for my API?"
+    },
+    {
+      "name": "q05",
+      "manifest": "testdata/corpus/upstream/knowledge.yaml",
+      "question": "How do I validate my manifest against the JSON schema?"
+    },
+    {
+      "name": "q06",
+      "manifest": "testdata/corpus/upstream/knowledge.yaml",
+      "question": "How is a manifest signed and how are signatures verified?"
+    },
+    {
+      "name": "q07",
+      "manifest": "testdata/corpus/upstream/knowledge.yaml",
+      "question": "What is the difference between KCP and llms.txt?"
+    },
+    {
+      "name": "q08",
+      "manifest": "testdata/corpus/upstream/knowledge.yaml",
+      "question": "How do agents select units within a token budget?"
+    },
+    {
+      "name": "q09",
+      "manifest": "testdata/corpus/upstream/knowledge.yaml",
+      "question": "How do I tell an agent what a unit is not for?"
+    },
+    {
+      "name": "q10",
+      "manifest": "testdata/corpus/upstream/knowledge.yaml",
+      "question": "How does temporal validity of units work?"
+    },
+    {
+      "name": "q11",
+      "manifest": "testdata/corpus/upstream/knowledge.yaml",
+      "question": "How do I install the Python parser?"
+    },
+    {
+      "name": "q12",
+      "manifest": "testdata/corpus/upstream/knowledge.yaml",
+      "question": "Is there a Java implementation?"
+    },
+    {
+      "name": "q13",
+      "manifest": "testdata/corpus/upstream/knowledge.yaml",
+      "question": "How do I safely load an untrusted third-party manifest?"
+    },
+    {
+      "name": "q14",
+      "manifest": "testdata/corpus/upstream/knowledge.yaml",
+      "question": "What licence is the specification under?"
+    },
+    {
+      "name": "q15",
+      "manifest": "testdata/corpus/upstream/knowledge.yaml",
+      "question": "How do I retrofit KCP onto an existing project?"
+    },
+    {
+      "name": "q16",
+      "manifest": "testdata/corpus/upstream/knowledge.yaml",
+      "question": "Where is the MCP bridge?"
+    },
+    {
+      "name": "q17",
+      "manifest": "testdata/corpus/upstream/examples/open-source-wiki/knowledge.yaml",
+      "question": "How do I set up single sign-on?"
+    },
+    {
+      "name": "q18",
+      "manifest": "testdata/corpus/upstream/examples/open-source-wiki/knowledge.yaml",
+      "question": "Which messaging providers are supported?"
+    },
+    {
+      "name": "q19",
+      "manifest": "testdata/corpus/upstream/examples/open-source-wiki/knowledge.yaml",
+      "question": "How do we release software with zero downtime?"
+    },
+    {
+      "name": "q20",
+      "manifest": "testdata/corpus/upstream/examples/open-source-wiki/knowledge.yaml",
+      "question": "What are the recommended architecture patterns for microservices?"
+    },
+    {
+      "name": "q21",
+      "manifest": "testdata/corpus/upstream/examples/open-source-wiki/knowledge.yaml",
+      "question": "How should I design a REST API?"
+    },
+    {
+      "name": "q22",
+      "manifest": "testdata/corpus/upstream/examples/open-source-wiki/knowledge.yaml",
+      "question": "How do I do threat modelling?"
+    },
+    {
+      "name": "q23",
+      "manifest": "testdata/corpus/upstream/examples/dependency-graph/knowledge.yaml",
+      "question": "How do I migrate from v1 to v2?"
+    },
+    {
+      "name": "q24",
+      "manifest": "testdata/corpus/upstream/examples/dependency-graph/knowledge.yaml",
+      "question": "What is the security policy?"
+    },
+    {
+      "name": "q25",
+      "manifest": "testdata/corpus/upstream/examples/dependency-graph/knowledge.yaml",
+      "question": "Something broke after deploying, how do I fix it?"
+    },
+    {
+      "name": "q26",
+      "manifest": "testdata/corpus/upstream/examples/scenario7-governed-api-platform/knowledge.yaml",
+      "question": "How do I authenticate with an API key?"
+    },
+    {
+      "name": "q27",
+      "manifest": "testdata/corpus/upstream/examples/scenario7-governed-api-platform/knowledge.yaml",
+      "question": "How do I refund a payment?"
+    },
+    {
+      "name": "q28",
+      "manifest": "testdata/corpus/upstream/examples/scenario7-governed-api-platform/knowledge.yaml",
+      "question": "Can I export analytics in bulk?"
+    },
+    {
+      "name": "q29",
+      "manifest": "testdata/corpus/upstream/examples/temporal-validity/knowledge.yaml",
+      "question": "What are the MFA requirements for authentication?"
+    },
+    {
+      "name": "q30",
+      "manifest": "testdata/corpus/upstream/examples/temporal-validity/knowledge.yaml",
+      "question": "How do I run the database migration?"
+    }
+  ]
+}

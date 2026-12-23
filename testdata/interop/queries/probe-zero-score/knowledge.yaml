@@ -1,0 +1,17 @@
+# Probe: is a unit that scores 0 returned?
+kcp_version: "0.34"
+project: probe-zero-score
+version: 1.0.0
+units:
+  - id: match
+    path: docs/a.md
+    intent: "How are backups restored?"
+    scope: global
+    audience: [agent]
+    triggers: [restore]
+  - id: no-match
+    path: docs/b.md
+    intent: "How are invoices numbered?"
+    scope: global
+    audience: [agent]
+    triggers: [invoice]

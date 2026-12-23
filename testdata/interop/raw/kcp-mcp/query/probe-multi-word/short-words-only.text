@@ -1,0 +1,38 @@
+[
+  {
+    "id": "key-rotation",
+    "intent": "When and how are credentials replaced?",
+    "path": "docs/rotation.md",
+    "audience": [
+      "agent"
+    ],
+    "uri": "knowledge://probe-multi-word/key-rotation",
+    "score": 14,
+    "match_reason": [
+      "path",
+      "trigger",
+      "intent",
+      "id"
+    ],
+    "token_estimate": null,
+    "summary_unit": null,
+    "caution": null
+  },
+  {
+    "id": "notes",
+    "intent": "Random ideas and odd bits.",
+    "path": "docs/misc.md",
+    "audience": [
+      "agent"
+    ],
+    "uri": "knowledge://probe-multi-word/notes",
+    "score": 11,
+    "match_reason": [
+      "intent",
+      "path"
+    ],
+    "token_estimate": null,
+    "summary_unit": null,
+    "caution": null
+  }
+]

@@ -1,0 +1,66 @@
+[
+  {
+    "id": "for-agents",
+    "intent": "Page.",
+    "path": "docs/a.md",
+    "audience": [
+      "agent"
+    ],
+    "uri": "knowledge://probe-request-filters/for-agents",
+    "score": 5,
+    "match_reason": [
+      "trigger"
+    ],
+    "token_estimate": null,
+    "summary_unit": null,
+    "caution": null
+  },
+  {
+    "id": "for-humans",
+    "intent": "Page.",
+    "path": "docs/b.md",
+    "audience": [
+      "human"
+    ],
+    "uri": "knowledge://probe-request-filters/for-humans",
+    "score": 5,
+    "match_reason": [
+      "trigger"
+    ],
+    "token_estimate": null,
+    "summary_unit": null,
+    "caution": null
+  },
+  {
+    "id": "module-scope",
+    "intent": "Page.",
+    "path": "docs/c.md",
+    "audience": [
+      "agent"
+    ],
+    "uri": "knowledge://probe-request-filters/module-scope",
+    "score": 5,
+    "match_reason": [
+      "trigger"
+    ],
+    "token_estimate": null,
+    "summary_unit": null,
+    "caution": null
+  },
+  {
+    "id": "retired",
+    "intent": "Page.",
+    "path": "docs/d.md",
+    "audience": [
+      "agent"
+    ],
+    "uri": "knowledge://probe-request-filters/retired",
+    "score": 5,
+    "match_reason": [
+      "trigger"
+    ],
+    "token_estimate": null,
+    "summary_unit": null,
+    "caution": null
+  }
+]

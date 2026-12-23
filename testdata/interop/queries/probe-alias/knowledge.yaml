@@ -1,0 +1,11 @@
+# Probe: does a query term that matches an alias score?
+kcp_version: "0.34"
+project: probe-alias
+version: 1.0.0
+units:
+  - id: sign-in-guide
+    path: docs/sign-in.md
+    intent: "How do people get into the system?"
+    scope: global
+    audience: [agent]
+    aliases: [login-howto]

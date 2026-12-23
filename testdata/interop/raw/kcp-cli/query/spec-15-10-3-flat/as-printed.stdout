@@ -1,0 +1,12 @@
+
+[1mSearch: "api-key authentication"[0m
+[2mProject: developer-portal | 2 result(s)
+
+[0m[1m1.[0m [36mapi-key-rotation[0m[2m [trigger, id, path][0m
+   How are credentials replaced on a schedule?
+[2m   docs/api-keys.md | score: 7 | audience: agent
+[0m
+[1m2.[0m [36moauth2-token-exchange[0m[2m [trigger][0m
+   How does one service obtain a token on behalf of another?
+[2m   docs/oauth2.md | score: 5 | audience: agent
+[0m

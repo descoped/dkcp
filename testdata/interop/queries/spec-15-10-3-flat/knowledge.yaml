@@ -1,0 +1,33 @@
+# SPEC.md §15.10.3 with federation taken out of the picture: the three units of the response in one manifest,
+# so that the scores the example prints for the two federated units can be checked.
+# Ids, paths and token estimates are the ones in the response. Each unit has the one trigger its score breakdown
+# names; the intents are invented and contain neither query term.
+kcp_version: "0.34"
+project: developer-portal
+version: 1.0.0
+units:
+  - id: api-key-rotation
+    path: docs/api-keys.md
+    intent: "How are credentials replaced on a schedule?"
+    scope: global
+    audience: [agent]
+    triggers: [api-key]
+    hints:
+      token_estimate: 2100
+
+  - id: oauth2-token-exchange
+    path: docs/oauth2.md
+    intent: "How does one service obtain a token on behalf of another?"
+    scope: global
+    audience: [agent]
+    triggers: [authentication]
+    hints:
+      token_estimate: 3800
+
+  - id: portal-getting-started
+    path: docs/getting-started.md
+    intent: "How do I take my first steps in the developer portal?"
+    scope: global
+    audience: [agent]
+    hints:
+      token_estimate: 900

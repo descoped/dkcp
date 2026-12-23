@@ -1,0 +1,36 @@
+[
+  {
+    "id": "api-key-rotation",
+    "intent": "How are credentials replaced on a schedule?",
+    "path": "docs/api-keys.md",
+    "audience": [
+      "agent"
+    ],
+    "uri": "knowledge://developer-portal/api-key-rotation",
+    "score": 7,
+    "match_reason": [
+      "trigger",
+      "id",
+      "path"
+    ],
+    "token_estimate": 2100,
+    "summary_unit": null,
+    "caution": null
+  },
+  {
+    "id": "oauth2-token-exchange",
+    "intent": "How does one service obtain a token on behalf of another?",
+    "path": "docs/oauth2.md",
+    "audience": [
+      "agent"
+    ],
+    "uri": "knowledge://developer-portal/oauth2-token-exchange",
+    "score": 5,
+    "match_reason": [
+      "trigger"
+    ],
+    "token_estimate": 3800,
+    "summary_unit": null,
+    "caution": null
+  }
+]
