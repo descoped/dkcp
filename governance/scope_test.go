@@ -61,6 +61,17 @@ func TestDecideLimits(t *testing.T) {
 	if d := Decide(&Scope{Allow: Tokens{Tools: atLimit, Paths: many}}, git); d.Verdict != VerdictAllowed {
 		t.Errorf("%+v", d)
 	}
+	// A token of exactly MaxTokenLength bytes is adjudicated in every
+	// dimension.
+	exact := strings.Repeat("a", MaxTokenLength)
+	if d := Decide(&Scope{Allow: Tokens{Paths: []string{"**"}}}, Attempt{DimensionPaths, exact}); d.Verdict != VerdictAllowed {
+		t.Errorf("a path of MaxTokenLength bytes: %+v", d)
+	}
+	for _, dim := range []Dimension{DimensionTools, DimensionCapabilities} {
+		if d := Decide(&Scope{}, Attempt{dim, exact}); d.Code != CodeScopeNoMatch {
+			t.Errorf("%s of MaxTokenLength bytes: %+v", dim, d)
+		}
+	}
 	// An attempted token over the limit is refused, also by "**".
 	token := strings.Repeat("a", MaxTokenLength+1)
 	if d := Decide(&Scope{Allow: Tokens{Paths: []string{"**"}}}, Attempt{DimensionPaths, token}); d.Code != CodeScopeTokenInvalid {
@@ -141,13 +152,13 @@ func TestDecideRefusesAnEntryThatCanNeverMatch(t *testing.T) {
 			t.Errorf("%s: %+v", name, d)
 		}
 	}
-	// The entries of another dimension are names, not paths, and an inline
-	// step does not read the skill's lists.
+	// The entries of another dimension are names, not paths. The lists of a
+	// skill apply to an inline step that has one.
 	odd := &Scope{Allow: Tokens{Tools: []string{"/usr/bin/git"}, Paths: []string{"/x"}}}
 	if d := Decide(odd, Attempt{DimensionTools, "/usr/bin/git"}); d.Verdict != VerdictAllowed {
 		t.Errorf("%+v", d)
 	}
-	if d := DecideStep(Step{Inline: true, Skill: odd}, key); d.Verdict != VerdictUnbounded {
+	if d := DecideStep(Step{Inline: true, Skill: odd}, key); d.Code != CodeScopePathNotCanonical {
 		t.Errorf("%+v", d)
 	}
 	// A limit is reported before the form of an entry.
@@ -229,13 +240,64 @@ func lower(c byte) byte {
 	return c
 }
 
-// TestDecideStepInlineIgnoresSkill: an inline step names no unit, so a
-// scope passed with it is not read.
-func TestDecideStepInlineIgnoresSkill(t *testing.T) {
-	skill := &Scope{Allow: Tokens{Tools: []string{"git"}}, Deny: Tokens{Tools: []string{"git"}}}
-	d := DecideStep(Step{Inline: true, Skill: skill}, Attempt{DimensionTools, "git"})
-	if d.Verdict != VerdictUnbounded || d.Code != CodeScopeUnbounded {
-		t.Errorf("%+v", d)
+// TestDecideStepInlineWithASkill: a step that is marked inline and has a
+// skill's scope is bounded by that scope, its deny list and its allowlist
+// alike. Only a step with no scope at all is unbounded.
+func TestDecideStepInlineWithASkill(t *testing.T) {
+	skill := &Scope{Allow: Tokens{Tools: []string{"git", "shell"}}, Deny: Tokens{Tools: []string{"shell"}}}
+	for _, c := range []struct {
+		skill   *Scope
+		tool    string
+		verdict Verdict
+		code    Code
+	}{
+		{skill, "git", VerdictAllowed, CodeScopeAllow},
+		{skill, "shell", VerdictDenied, CodeScopeDeny},
+		{skill, "curl", VerdictDenied, CodeScopeNoMatch},
+		{&Scope{}, "git", VerdictDenied, CodeScopeNoMatch},
+		{nil, "git", VerdictUnbounded, CodeScopeUnbounded},
+	} {
+		got := DecideStep(Step{Inline: true, Skill: c.skill}, Attempt{DimensionTools, c.tool})
+		if got.Verdict != c.verdict || got.Code != c.code {
+			t.Errorf("%s with %+v: %+v", c.tool, c.skill, got)
+		}
+		if used := DecideStep(Step{Skill: c.skill}, Attempt{DimensionTools, c.tool}); c.skill != nil && (used.Verdict != got.Verdict || used.Code != got.Code) {
+			t.Errorf("%s: inline %+v, not inline %+v", c.tool, got, used)
+		}
+	}
+}
+
+// TestDecideDenyBesideAFault: a deny entry that matches is reported whatever
+// is wrong with the lists, with the fault beside it. A fault with no match
+// still refuses, and is then the code.
+func TestDecideDenyBesideAFault(t *testing.T) {
+	many := slices.Repeat([]string{"x"}, MaxPatterns+1)
+	long := strings.Repeat("x", MaxPatternLength+1)
+	secrets := Tokens{Paths: []string{"secrets/**"}}
+	for name, c := range map[string]struct {
+		step   Step
+		source DenySource
+		fault  Code
+		entry  string
+	}{
+		"allow entry not canonical":             {Step{Skill: &Scope{Allow: Tokens{Paths: []string{"/public/**"}}, Deny: secrets}}, DenySkill, CodeScopePathNotCanonical, "/public/**"},
+		"allowlist too long":                    {Step{Skill: &Scope{Allow: Tokens{Paths: many}, Deny: secrets}}, DenySkill, CodeScopeLimit, ""},
+		"entry before it in the same deny list": {Step{Skill: &Scope{Deny: Tokens{Paths: []string{"/x", long, "secrets/**"}}}}, DenySkill, CodeScopeLimit, ""},
+		"entry after it in the same deny list":  {Step{PlaybookDeny: &Tokens{Paths: []string{"secrets/**", "a//b"}}, Inline: true}, DenyPlaybook, CodeScopePathNotCanonical, "a//b"},
+		"the other deny list too long":          {Step{PlaybookDeny: &Tokens{Paths: many}, Skill: &Scope{Deny: secrets}}, DenySkill, CodeScopeLimit, ""},
+		"no fault":                              {Step{PlaybookDeny: &secrets, Skill: &Scope{Deny: secrets}}, DenyBoth, "", ""},
+	} {
+		d := DecideStep(c.step, Attempt{DimensionPaths, "secrets/key"})
+		if d.Verdict != VerdictDenied || !d.Prohibited() || d.Source != c.source || d.Pattern != "secrets/**" || d.Fault != c.fault || d.FaultPattern != c.entry {
+			t.Errorf("%s: %+v", name, d)
+		}
+		if c.fault == "" {
+			continue
+		}
+		d = DecideStep(c.step, Attempt{DimensionPaths, "docs/readme.md"})
+		if d.Verdict != VerdictDenied || d.Prohibited() || d.Code != c.fault || d.Pattern != c.entry || d.Fault != c.fault || d.FaultPattern != c.entry {
+			t.Errorf("%s, no deny match: %+v", name, d)
+		}
 	}
 }
 
