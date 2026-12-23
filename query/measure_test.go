@@ -471,3 +471,151 @@ func TestQuestionsAgainstReference(t *testing.T) {
 		}
 	}
 }
+
+// interopCase is one request of the interoperability harness, in the form
+// the harness gives to the reference tools.
+type interopCase struct {
+	Name    string `json:"name"`
+	Request struct {
+		Question           string   `json:"question"`
+		AsOf               string   `json:"as_of"`
+		Audience           string   `json:"audience"`
+		Scope              string   `json:"scope"`
+		SensitivityMax     string   `json:"sensitivity_max"`
+		MaxTokenBudget     *int64   `json:"max_token_budget"`
+		IncludeSummaries   *bool    `json:"include_summaries"`
+		ExcludeDeprecated  *bool    `json:"exclude_deprecated"`
+		ExcludeStale       bool     `json:"exclude_stale"`
+		HasCapabilities    []string `json:"has_capabilities"`
+		FederationScope    string   `json:"federation_scope"`
+		IncludeAllTemporal bool     `json:"include_all_temporal"`
+		RawCLIArgs         []string `json:"raw_cli_args"`
+	} `json:"request"`
+}
+
+// outcome writes a response or a reference record as one line: the error, or
+// "id score" for each result in order, with "!" after a cautioned one.
+func outcome(resp Response) string {
+	if resp.Error != nil {
+		return "error " + resp.Error.Code
+	}
+	parts := make([]string, len(resp.Results))
+	for i, r := range resp.Results {
+		parts[i] = r.UnitID + " " + strconv.Itoa(r.Score)
+		if r.Caution != "" {
+			parts[i] += "!"
+		}
+	}
+	return strings.Join(parts, ", ")
+}
+
+func (r referenceRecord) outcome() string {
+	if r.Query.Error != "" {
+		return "error"
+	}
+	parts := make([]string, len(r.Query.Results))
+	for i, res := range r.Query.Results {
+		parts[i] = res.ID + " " + strconv.Itoa(res.Score)
+		if res.Caution != "" {
+			parts[i] += "!"
+		}
+	}
+	return strings.Join(parts, ", ")
+}
+
+func (r referenceRecord) ids() string {
+	if r.Query.Error != "" {
+		return "error"
+	}
+	return strings.Join(r.top(len(r.Query.Results)), ",")
+}
+
+// TestProbesAgainstReference runs every probe and worked example of the
+// interoperability harness through SplitQuestion and the engine, and counts
+// how often the answer is the one a reference tool recorded: the same units
+// in the same order, and those with the same scores too. The test logs every
+// case, so "go test -v -run TestProbesAgainstReference" prints the whole
+// comparison; docs/findings-inbox/query.md explains the differences by
+// family.
+//
+// The reference tools read the wall clock for "today", so the harness gives
+// each probe its evaluation date as as_of. The engine takes that date as
+// Request.Now, which also sets the day staleness is judged on. A probe with
+// include_all_temporal has no evaluation date, or names one to provoke the
+// conflict; there the engine is given 23 December 2026, after every date in
+// the probes.
+func TestProbesAgainstReference(t *testing.T) {
+	cli, bridge := readRecords(t, "kcp-cli"), readRecords(t, "kcp-mcp")
+	dirs, err := os.ReadDir("../testdata/interop/queries")
+	if err != nil {
+		t.Fatal(err)
+	}
+	type tally struct{ cases, sameUnits, sameScores int }
+	var withCLI, withBridge tally
+	compare := func(tl *tally, mine Response, ref referenceRecord) string {
+		tl.cases++
+		myIDs := strings.Join(ids(mine), ",")
+		if mine.Error != nil {
+			myIDs = "error"
+		}
+		switch {
+		case myIDs != ref.ids():
+			return "differs"
+		case outcome(mine) != ref.outcome() && mine.Error == nil:
+			tl.sameUnits++
+			return "same units"
+		}
+		tl.sameUnits++
+		tl.sameScores++
+		return "same"
+	}
+	for _, dir := range dirs {
+		data, err := os.ReadFile("../testdata/interop/queries/" + dir.Name() + "/requests.json")
+		if err != nil {
+			t.Fatal(err)
+		}
+		var file struct {
+			Cases []interopCase `json:"cases"`
+		}
+		if err := json.Unmarshal(data, &file); err != nil {
+			t.Fatal(err)
+		}
+		m := interopManifest(t, dir.Name())
+		for _, c := range file.Cases {
+			if c.Request.RawCLIArgs != nil {
+				continue // a probe of the CLI's argument parsing, not a query
+			}
+			name := dir.Name() + "/" + c.Name
+			in := c.Request
+			now := time.Date(2026, 12, 23, 12, 0, 0, 0, time.UTC)
+			if len(in.AsOf) >= 10 && !in.IncludeAllTemporal {
+				if now, err = time.Parse(time.RFC3339, in.AsOf[:10]+"T12:00:00Z"); err != nil {
+					t.Fatalf("%s: %v", name, err)
+				}
+			}
+			resp := Run(m, Request{
+				Terms: SplitQuestion(in.Question), Audience: in.Audience, Scope: in.Scope,
+				SensitivityMax: in.SensitivityMax, MaxTokenBudget: in.MaxTokenBudget,
+				IncludeSummaries: in.IncludeSummaries, ExcludeDeprecated: in.ExcludeDeprecated,
+				ExcludeStale: in.ExcludeStale, HasCapabilities: in.HasCapabilities,
+				FederationScope: in.FederationScope, AsOf: in.AsOf,
+				IncludeAllTemporal: in.IncludeAllTemporal, Now: now,
+			})
+			c1, ok1 := cli[name]
+			c2, ok2 := bridge[name]
+			if !ok1 || !ok2 {
+				t.Fatalf("%s: no record", name)
+			}
+			t.Logf("%s\n      dkcp   %s\n      CLI    %s (%s)\n      bridge %s (%s)", name,
+				outcome(resp), c1.outcome(), compare(&withCLI, resp, c1), c2.outcome(), compare(&withBridge, resp, c2))
+		}
+	}
+	t.Logf("CLI: %d cases, the same units in order in %d, with the same scores in %d", withCLI.cases, withCLI.sameUnits, withCLI.sameScores)
+	t.Logf("bridge: %d cases, the same units in order in %d, with the same scores in %d", withBridge.cases, withBridge.sameUnits, withBridge.sameScores)
+	if want := (tally{57, 27, 19}); withCLI != want {
+		t.Errorf("CLI: %+v, want %+v", withCLI, want)
+	}
+	if want := (tally{57, 34, 23}); withBridge != want {
+		t.Errorf("bridge: %+v, want %+v", withBridge, want)
+	}
+}
