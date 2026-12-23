@@ -324,6 +324,16 @@ rewriting them.
   active on `as_of` when its window and the `as_of` day intersect. Comparison is on RFC 3339 values, never on
   strings. Staleness is the count of whole UTC days between `validated` and the evaluation date.
 - **Fixture.** Temporal vectors with a date against a datetime on the same day, and a window that ends today.
+- **State: confirmed in code** (`temporal`, vectors `conformance/proposed/vectors/temporal-window.json` and
+  `temporal-staleness.json`). Writing it showed four more points:
+  - The comparison must be one interval intersection. Two separate bound comparisons accept an empty window whose
+    bounds both fall inside the `as_of` day.
+  - `as_of` is a date (`:4440`) while bounds may be datetimes, so with the default "today" a bound's time of day has
+    no effect. An `as_of` datetime is accepted and evaluated as an instant.
+  - "ISO 8601" is too wide to implement alike. Accepted: RFC 3339 `full-date`, and `date-time` with a required
+    offset. Nothing else (no week dates, no missing offset, no comma fraction).
+  - Fail-safe (R3): an invalid bound makes the unit never active; an invalid `as_of` is an error; a `validated`
+    that is present but unparseable counts as stale.
 
 ### Q8. Undeclared sensitivity under a ceiling (priority 2)
 
@@ -394,6 +404,9 @@ closed registry, vectors with oracle cases. The findings are at its edges.
   not subject to end-of-line conversion (`.gitattributes`: `knowledge.yaml -text`, and the same for hashed paths).
   Verifiers SHOULD name the likely cause when a mismatching file contains CRLF.
 - **dkcp until then.** `dkcp init` writes the `.gitattributes` lines; `dkcp verify` and `check` add the hint.
+- **State: confirmed in code** (`integrity`). A file checked out with `core.autocrlf=true` mismatches its declared
+  hash, and the result carries the hint `crlf_suspected`. The hint uses Git's own test for text (no NUL byte in the
+  first 8,000 bytes), otherwise every binary file with the bytes `0d 0a` would trigger it.
 
 ### T3. No freshness, no rollback protection, no revocation (priority 1)
 
@@ -426,6 +439,19 @@ closed registry, vectors with oracle cases. The findings are at its edges.
   manifest inside the tree.
 - **dkcp until then.** Hashes with no exclusions, as the spec says, so its digests equal upstream's, and
   reports a directory unit that contains the manifest or its signature as the error `hash_covers_manifest`.
+- **State: confirmed in code** (`integrity`, 56 vectors in `conformance/proposed/vectors/content-hash/`, each
+  digest also computed by a shell pipeline). More gaps found:
+  - The self-covering case also applies to a **file** unit that is the manifest or its `.sig`, and to a unit path
+    that reaches the manifest through a symbolic or hard link. The manifest is recognised by file identity.
+  - "Directory path" is not defined: a trailing slash, or what is on disk? dkcp lets the file system decide.
+  - An empty directory has the digest of an empty file, and empty subdirectories leave no trace in a digest.
+  - A declared value of the wrong length is malformed, not a mismatch. The algorithm name is matched exactly.
+  - **Correction to the recommendation above:** names are required to be valid UTF-8, but NFC is not enforced.
+    Refusing NFD names would make a tree unhashable on file systems that store them that way, and normalising
+    them would break equality with upstream's digests. The spec should say that names are hashed as stored.
+  - The spec sets no limits for hashing (see P7). dkcp's defaults: 64 MiB per file, 1 GiB and 10,000 entries per
+    unit, depth 64.
+  - "No exclusions" includes files such as `.DS_Store`; a directory unit is only stable on a clean checkout.
 
 ### T5. The allowlist format is not in the spec (priority 2)
 
@@ -457,6 +483,18 @@ closed registry, vectors with oracle cases. The findings are at its edges.
 - **Recommendation.** Refer to the IANA special-purpose registries (RFC 6890) for the address set. The check
   applies to the address the connection is made to, at connect time, on every redirect hop.
 - **Fixture.** Address classification vectors (address, expected allowed or refused).
+- **State: confirmed in code** (`federation/netguard`, 105 vectors in
+  `conformance/proposed/vectors/address-classification.json`; a test with a fake DNS server shows a rebound name is
+  refused at connect time).
+- **Correction to the recommendation above:** the IANA registries alone are not enough. They mark NAT64
+  (`64:ff9b::/96`) as globally reachable, yet `64:ff9b::a00:1` reaches `10.0.0.1` through a translator; and they
+  omit multicast and undelegated IPv6 space. The rule that works: IPv4 is refused when it is in a special-purpose
+  range; IPv6 is allowed only inside `2000::/3` and outside its special-purpose ranges; an IPv4-mapped,
+  IPv4-compatible or NAT64 address takes the verdict of the IPv4 address it embeds.
+- **More gaps in §14.3:** it says nothing about redirects (dkcp: at most 5, each hop checked, `https` only); a
+  fetcher behind an HTTP proxy cannot check the address it reaches (dkcp ignores proxy settings); "1 MB" has no
+  defined unit and no rule for compressed bodies (dkcp: 1 MiB of bytes as served, compression off, and a truncated
+  body is never handed over); HTTPS has no minimum TLS version (dkcp: TLS 1.3).
 
 ### T8. Attestation gating checks presence (priority 2)
 
