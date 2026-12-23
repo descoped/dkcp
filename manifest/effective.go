@@ -3,6 +3,8 @@ package manifest
 import (
 	"reflect"
 	"slices"
+	"strings"
+	"unicode"
 )
 
 // The values of the closed vocabularies that have a default or an order.
@@ -62,32 +64,90 @@ const (
 )
 
 // EffectiveTriggers returns the triggers of the unit as a consumer reads
-// them, after the recovery the specification defines: the first MaxTriggers
-// entries, each cut to its first MaxTriggerLength code points (SPEC §4.9:
-// "truncate ... rather than rejecting", "ignore triggers beyond the 20th").
-// A cut is never made inside a code point. u.Triggers holds the triggers as
-// written, and validation reports each one that is over a limit.
+// them. u.Triggers holds the triggers as written, and validation reports
+// each entry that is changed or left out here.
 //
-// The returned slice is shared with the model when nothing was cut, and
+// The recovery is applied to the entries in the order they were written,
+// and each step sees the result of the one before:
+//
+//  1. An entry is cut to its first MaxTriggerLength code points, never
+//     inside a code point (SPEC §4.9: "truncate ... rather than rejecting").
+//  2. An entry that is empty is left out. Empty means that it holds nothing
+//     but white space, after the cut: a consumer that reads 60 characters
+//     of white space has read no trigger.
+//  3. An entry that equals an earlier one without regard to letter case is
+//     left out, and the earlier spelling stays as written (SPEC §4.9:
+//     "Trigger values are case-insensitive for matching"). Entries that
+//     differ only after the cut are one trigger to a consumer, so this
+//     comes after the cut.
+//  4. The first MaxTriggers entries that remain are the triggers of the
+//     unit (SPEC §4.9: "ignore triggers beyond the 20th").
+//
+// The limit comes last on purpose. Counted on the list as written, an empty
+// entry or a repeated one in the first twenty would push a real trigger out
+// of the unit, and a list of twenty-one would lose its last trigger to an
+// entry no consumer reads.
+//
+// The returned slice is shared with the model when nothing was changed, and
 // must not be changed.
 func (u *Unit) EffectiveTriggers() []string {
 	written := u.Triggers.Value()
-	kept := written[:min(len(written), MaxTriggers)]
-	var out []string
-	for i, trigger := range kept {
+	out := make([]string, 0, min(len(written), MaxTriggers))
+	seen := make(map[string]struct{}, cap(out))
+	changed := false
+	for _, trigger := range written {
+		if len(out) == MaxTriggers {
+			changed = true
+			break
+		}
 		cut := cutCodePoints(trigger, MaxTriggerLength)
-		if len(cut) == len(trigger) {
+		key := triggerKey(cut)
+		if _, repeated := seen[key]; repeated || key == "" {
+			changed = true
 			continue
 		}
-		if out == nil {
-			out = append([]string(nil), kept...)
-		}
-		out[i] = cut
+		seen[key] = struct{}{}
+		changed = changed || len(cut) != len(trigger)
+		out = append(out, cut)
 	}
-	if out == nil {
-		return kept[:len(kept):len(kept)]
+	if !changed {
+		return written[:len(written):len(written)]
 	}
 	return out
+}
+
+// TriggerKey returns the form in which the triggers of a unit are compared
+// with each other: the trigger cut to MaxTriggerLength code points and case
+// folded. It is "" for an empty trigger, one that holds nothing but white
+// space once it is cut. Two triggers with the same key are one trigger to a
+// consumer. EffectiveTriggers and the validator both use it, so that what
+// is reported is what is left out.
+//
+// The folding is Unicode simple case folding from the standard library:
+// one code point for one, so "OAuth2" equals "oauth2" and "ſ" equals "s",
+// while "ß" and "ss", and "İ" and "i", stay different (finding Q2). The
+// reference is the normal form the query engine matches on (NFC, case
+// fold, NFC). When that lands in the core, this function takes it over.
+func TriggerKey(trigger string) string {
+	return triggerKey(cutCodePoints(trigger, MaxTriggerLength))
+}
+
+// triggerKey is TriggerKey for a trigger that is cut already. An entry of
+// nothing but white space has the empty key; white space is the Unicode
+// White_Space property (unicode.IsSpace), so U+00A0 and U+3000 count.
+func triggerKey(cut string) string {
+	if strings.TrimSpace(cut) == "" {
+		return ""
+	}
+	return strings.Map(func(r rune) rune {
+		// The smallest code point of the case orbit that
+		// unicode.SimpleFold walks stands for all of them.
+		smallest := r
+		for next := unicode.SimpleFold(r); next != r; next = unicode.SimpleFold(next) {
+			smallest = min(smallest, next)
+		}
+		return smallest
+	}, cut)
 }
 
 // cutCodePoints returns the first n code points of s.

@@ -480,3 +480,54 @@ func TestUnknownDenyEntryOfIndexingIsReported(t *testing.T) {
 		t.Errorf("diagnostics: %v", diags)
 	}
 }
+
+// TestTriggersAreReportedAsWrittenAndReadAsRecovered: the validator reports
+// every entry a consumer cuts or leaves out, at its place in the list as
+// written, and the model keeps that list. Only the two limits of the
+// specification become errors in strict mode; an empty trigger and a
+// repeated one are finding A2, which the specification does not rule on.
+func TestTriggersAreReportedAsWrittenAndReadAsRecovered(t *testing.T) {
+	long := strings.Repeat("x", 61)
+	src := one(`triggers: [OAuth2, "", oauth2, ` + long + `, " ", OAUTH2]`)
+	type report struct {
+		code diag.Code
+		path string
+	}
+	// The model keeps one position for the list, so the diagnostics of its
+	// entries come in the order of their codes.
+	want := []report{
+		{diag.TriggerDuplicate, "units[0].triggers[2]"},
+		{diag.TriggerDuplicate, "units[0].triggers[5]"},
+		{diag.TriggerEmpty, "units[0].triggers[1]"},
+		{diag.TriggerEmpty, "units[0].triggers[4]"},
+		{diag.TriggerTooLong, "units[0].triggers[3]"},
+	}
+	for _, strict := range []bool{false, true} {
+		var got []report
+		for _, d := range run(t, src, validate.Options{Strict: strict}) {
+			got = append(got, report{d.Code, d.Path})
+			wantSeverity := diag.SeverityWarning
+			if strict && d.Code == diag.TriggerTooLong {
+				wantSeverity = diag.SeverityError
+			}
+			if d.Severity != wantSeverity {
+				t.Errorf("strict=%v: %s is %s, want %s", strict, d.Code, d.Severity, wantSeverity)
+			}
+			if d.Code == diag.TriggerDuplicate && !strings.Contains(d.Message, "triggers[0]") {
+				t.Errorf("the message must name the first of the two: %s", d.Message)
+			}
+		}
+		if !reflect.DeepEqual(got, want) {
+			t.Errorf("strict=%v: got %v\nwant %v", strict, got, want)
+		}
+	}
+
+	m, _ := manifest.Parse([]byte(src), document.Limits{})
+	u := &m.Units.Value()[0]
+	if got := u.Triggers.Value(); len(got) != 6 || got[2] != "oauth2" || got[3] != long {
+		t.Errorf("the triggers as written: %q", got)
+	}
+	if got := u.EffectiveTriggers(); !reflect.DeepEqual(got, []string{"OAuth2", long[:60]}) {
+		t.Errorf("the triggers a consumer reads: %q", got)
+	}
+}

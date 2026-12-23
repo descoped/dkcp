@@ -38,6 +38,15 @@ const (
 	// PS (U+2029). YAML 1.1 reads them as line breaks and YAML 1.2 does not,
 	// so loaders of the two versions would read different documents.
 	UnsupportedLineBreak Code = "unsupported_line_break"
+	// YAMLVersionUnsupported: the file has a %YAML directive that names a
+	// version other than 1.2. A manifest is YAML 1.2 (SPEC §2); a file that
+	// declares 1.1 asks to be read by other rules, and no later version
+	// exists to read it by.
+	YAMLVersionUnsupported Code = "yaml_version_unsupported"
+	// TagDirectiveUnsupported: the file has a %TAG directive. Its only use
+	// is to shorten tags outside the YAML 1.2 core schema, which are refused
+	// themselves (UnsupportedTag).
+	TagDirectiveUnsupported Code = "tag_directive_unsupported"
 )
 
 // Codes of the manifest package: findings made while the typed model is
@@ -134,8 +143,16 @@ const (
 	// code points. A consumer cuts it.
 	TriggerTooLong Code = "trigger_too_long"
 	// TooManyTriggers (warning, strict): a unit declares more than 20
-	// triggers. A consumer ignores the rest.
+	// triggers. A consumer reads the first 20 that are not empty and not
+	// repeated.
 	TooManyTriggers Code = "too_many_triggers"
+	// TriggerEmpty (warning): a trigger holds nothing but white space (the
+	// Unicode White_Space property, so U+00A0 and U+3000 count). A consumer
+	// leaves it out.
+	TriggerEmpty Code = "trigger_empty"
+	// TriggerDuplicate (warning): a trigger equals an earlier trigger of the
+	// same unit without regard to letter case. A consumer reads the first.
+	TriggerDuplicate Code = "trigger_duplicate"
 	// NotForStrictWithoutNotFor (warning): not_for_strict is set on a unit
 	// with no not_for entries.
 	NotForStrictWithoutNotFor Code = "not_for_strict_without_not_for"

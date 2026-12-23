@@ -1,6 +1,7 @@
 package document_test
 
 import (
+	"bytes"
 	"os"
 	"path/filepath"
 	"testing"
@@ -19,6 +20,10 @@ func FuzzParse(f *testing.F) {
 		"? [a]\n: 1\n", "<<: {a: 1}\n", "a: |\n  x\n", "a: >-\n  x\n", "{a: [1, {b: ~}]}", "a: \"\\u00e9\\x41\"\n",
 		"%YAML 1.1\n---\na: yes\n", "- a\n- b\n", "a:\n\tb: 1\n", "&a [*a]\n", "a: 'it''s'\n", "\x00",
 		"a: [[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[1]]]]]]]",
+		// Directives (YAML 1.2.2 §6.8) and files with nothing in them.
+		"%YAML 1.2\n---\na: 1\n", "# c\n\n%YAML 1.2 # d\n---\na: 1\n", "%YAML 1.2\r\n---\r\na: 1\r\n", "%YAML 1.3\n---\na: 1\n",
+		"%TAG !e! tag:example.com,2000:\n---\na: !e!x 1\n", "%YAML 1.2\n%YAML 1.2\n---\na: 1\n", "...\n%YAML 1.1\n---\na: 1\n",
+		"--- |\n%YAML 1.2\n", "a: \"x\n%YAML 1.2\n  y\"\n", "%YAML 1.2\n", "%YAML 1.2\n---\n", "---\n", "---", "# c\n", "...\n", "%FOO bar\n---\n",
 	}
 	for _, s := range seeds {
 		f.Add([]byte(s))
@@ -38,7 +43,13 @@ func FuzzParse(f *testing.F) {
 
 	lim := document.Limits{MaxBytes: 64 << 10, MaxNodes: 20_000, MaxDepth: 32}
 	f.Fuzz(func(t *testing.T, data []byte) {
+		kept := bytes.Clone(data)
 		doc, ds := document.Parse(data, lim)
+		// A signature covers the bytes of the file, so Parse never writes
+		// to them, also when it reads a "%YAML 1.2" directive.
+		if !bytes.Equal(data, kept) {
+			t.Fatalf("Parse changed its input")
+		}
 		if (doc == nil) == (len(ds) == 0) {
 			t.Fatalf("want a document or diagnostics, got doc=%v diagnostics=%v", doc != nil, ds)
 		}
@@ -49,6 +60,9 @@ func FuzzParse(f *testing.F) {
 				}
 			}
 			return
+		}
+		if !bytes.Equal(doc.Bytes(), kept) {
+			t.Fatalf("Bytes is not the input")
 		}
 		nodes, depth := measure(doc.Root(), 0)
 		if nodes > lim.MaxNodes || depth > lim.MaxDepth {

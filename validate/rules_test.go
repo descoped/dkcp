@@ -206,6 +206,30 @@ var rules = []rule{
 		hit("21", one("triggers: ["+numbered("t", 21)+"]")),
 		miss("20", one("triggers: ["+numbered("t", 20)+"]")),
 	}},
+	{diag.TriggerEmpty, isWarning, []ruleCase{
+		hit("the empty string", one(`triggers: [overview, "", summary]`)),
+		hit("white space", one(`triggers: ["  "]`)),
+		hit("a tab and a no-break space", one(`triggers: ["\t\u00A0"]`)),
+		hit("white space up to the cut", one(`triggers: ["`+strings.Repeat(" ", 60)+`x"]`)),
+		miss("a character", one(`triggers: ["-"]`)),
+		miss("white space around a word", one(`triggers: [" a "]`)),
+		miss("no triggers", one(`triggers: []`)),
+		// A YAML null is a value of the wrong type for a text, not an
+		// empty trigger: the entry is left out when the list is read.
+		miss("a null entry", one(`triggers: [a, ~]`)),
+	}},
+	{diag.TriggerDuplicate, isWarning, []ruleCase{
+		hit("twice", one(`triggers: [oauth2, bearer-token, oauth2]`)),
+		hit("another letter case", one(`triggers: [OAuth2, bearer-token, oauth2]`)),
+		hit("a long s", one(`triggers: [ſtatus, status]`)),
+		hit("a final sigma", one(`triggers: [ΟΔΟΣ, οδος]`)),
+		hit("the same up to the cut", one(`triggers: [`+strings.Repeat("x", 60)+`a, `+strings.Repeat("x", 60)+`b]`)),
+		miss("distinct", one(`triggers: [oauth2, oauth]`)),
+		miss("sharp s and two s", one(`triggers: [straße, strasse]`)),
+		miss("a dotted capital I", one(`triggers: [İstanbul, istanbul]`)),
+		miss("white space counts", one(`triggers: ["a b", "ab"]`)),
+		miss("in two units", doc("", unit("a", "triggers: [x]"), unit("b", "triggers: [X]"))),
+	}},
 	{diag.NotForStrictWithoutNotFor, isWarning, []ruleCase{
 		hit("alone", one("not_for_strict: true")),
 		hit("false is still declared", one("not_for_strict: false")),
