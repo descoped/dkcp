@@ -1,0 +1,87 @@
+package diag
+
+// Codes of the compose package: findings made while the includes, overrides
+// and excludes of a manifest are resolved (SPEC §3.11). An override or an
+// exclude that names no unit is reported with composition_target_unknown,
+// and a source that is not a usable reference with one of the path codes.
+const (
+	// CompositionCycle (error): the includes lead back to a manifest that is
+	// being resolved (SPEC §3.11).
+	CompositionCycle Code = "composition_cycle"
+	// CompositionTooDeep (error): a chain of includes is longer than the
+	// depth limit.
+	CompositionTooDeep Code = "composition_too_deep"
+	// CompositionTooManyIncludes (error): the manifests of the composition
+	// declare more include entries than the limit.
+	CompositionTooManyIncludes Code = "composition_too_many_includes"
+	// CompositionTooManyUnits (error): resolving the composition handles
+	// more units than the limit.
+	CompositionTooManyUnits Code = "composition_too_many_units"
+	// CompositionTooManyReferences (error): resolving the composition
+	// handles more relationships and references between units than the
+	// limit.
+	CompositionTooManyReferences Code = "composition_too_many_references"
+	// CompositionTooLarge (error): the manifests read are together larger
+	// than the limit.
+	CompositionTooLarge Code = "composition_too_large"
+	// CompositionCancelled (error): the context of the run was cancelled.
+	CompositionCancelled Code = "composition_cancelled"
+	// CompositionRemoteUnsupported (error): a source is a URL and the loader
+	// does not fetch remote manifests.
+	CompositionRemoteUnsupported Code = "composition_remote_unsupported"
+	// CompositionSourceNotFound (error): nothing exists at the source.
+	CompositionSourceNotFound Code = "composition_source_not_found"
+	// CompositionSourceUnreadable (error): the source exists and cannot be
+	// read, or is not a regular file.
+	CompositionSourceUnreadable Code = "composition_source_unreadable"
+	// CompositionSourceInvalid (error): the bytes of a source cannot be read
+	// as a manifest.
+	CompositionSourceInvalid Code = "composition_source_invalid"
+	// CompositionEntryMalformed (error): an include has no source, an
+	// override or an exclude has no id, or an entry of one of the three
+	// lists has the wrong type.
+	CompositionEntryMalformed Code = "composition_entry_malformed"
+	// CompositionPrefixInvalid (error): the "as" prefix of an include is
+	// empty, is not text, is longer than 64 characters, or contains a
+	// character outside lowercase letters, digits, dots and hyphens.
+	CompositionPrefixInvalid Code = "composition_prefix_invalid"
+	// CompositionIntegrityFailed (error): a declared pin of an include does
+	// not match the bytes read, or cannot be read (SPEC §3.11, "failed").
+	CompositionIntegrityFailed Code = "composition_integrity_failed"
+	// CompositionIncludeUnverified (info): an include declares no pin
+	// (SPEC §3.11, "unverified").
+	CompositionIncludeUnverified Code = "composition_include_unverified"
+	// CompositionSignerNotChecked (warning): an include declares
+	// expected_signer and no signer check is configured; the include stays
+	// unverified.
+	CompositionSignerNotChecked Code = "composition_signer_not_checked"
+	// CompositionIDCollision (warning): two includes supply a unit with the
+	// same id; the later include wins (SPEC §3.11).
+	CompositionIDCollision Code = "composition_id_collision"
+	// CompositionLocalReplaces (info): a unit of the composing manifest has
+	// the id of an included unit and replaces it (SPEC §3.11).
+	CompositionLocalReplaces Code = "composition_local_replaces"
+	// CompositionOverrideWidens (warning): an override makes a field that
+	// limits more permissive than the included unit declared it, or
+	// replaces a bound of the unit whose values have no order to compare
+	// (action_scope, authority_level, charter, steps, visibility, auth,
+	// auth_scope, requires_capabilities).
+	CompositionOverrideWidens Code = "composition_override_widens"
+	// CompositionExcludeReferenced (warning): an excluded unit is still
+	// named by a unit or a relationship of the composed manifest.
+	CompositionExcludeReferenced Code = "composition_exclude_referenced"
+	// CompositionAttestationLost (error): an included manifest requires
+	// attestation for its restricted units and the composing manifest does
+	// not, or accepts an attester the included manifest does not; the
+	// requirement has no place on a unit.
+	CompositionAttestationLost Code = "composition_attestation_lost"
+	// CompositionRootNotCarried (warning): an included manifest declares a
+	// root block that binds an agent, or relates its units to other
+	// manifests, and has no place on a unit; the composed manifest does not
+	// carry it.
+	CompositionRootNotCarried Code = "composition_root_not_carried"
+	// CompositionExternalDropped (warning): units of an included manifest
+	// declare external_depends_on; the manifests block it refers to is not
+	// carried, so the entries are dropped.
+	CompositionExternalDropped Code = "composition_external_dropped"
+)

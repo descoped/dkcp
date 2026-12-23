@@ -144,7 +144,7 @@ var codeCases = map[diag.Code]struct {
 // added without a test. Each diagnostic names its file, its field and, for
 // a field of a file, its position.
 func TestEveryCodeHasARule(t *testing.T) {
-	file, err := parser.ParseFile(token.NewFileSet(), "../diag/codes.go", nil, parser.ParseComments)
+	file, err := parser.ParseFile(token.NewFileSet(), "../diag/codes_composition.go", nil, parser.ParseComments)
 	if err != nil {
 		t.Fatal(err)
 	}
