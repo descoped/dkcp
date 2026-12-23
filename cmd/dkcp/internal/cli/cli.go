@@ -60,6 +60,7 @@ func commands() []*Command {
 		explainCommand(),
 		mcpCommand(),
 		statsCommand(),
+		validateCommand(),
 		versionCommand(),
 	}
 }

@@ -1,0 +1,10 @@
+kcp_version: "0.34"
+project: cli-test
+version: 1.0.0
+units:
+  - id: "gu\e[2Jide\u202E"
+    path: docs/guide.md
+    intent: "How do I deploy?"
+    scope: global
+    audience: [agent]
+    kind: "\e[31mred\nline"
