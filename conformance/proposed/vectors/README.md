@@ -29,7 +29,6 @@ The Go tests of the package named below read each file as their test table and a
 | `usage/timestamp-compare.json` | `cmd/dkcp/internal/usage` (run by `just check`) | 18 |
 | `usage/tie-order.json` | `cmd/dkcp/internal/usage` (run by `just check`) | 13 |
 | `file-system/file-system.json` | `validate` (the test is in `conformance/`) | 52 |
-| `governance/` (six files, see its `README.md`) | `governance` | 282 |
 | `question-terms.json` | `query` | 29 |
 | `normal-form.json` | `internal/textform` | 35 |
 
