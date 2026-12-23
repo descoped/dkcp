@@ -56,8 +56,9 @@
 // vocabulary is left out, and the sensitivity compared is visibility.default
 // when the unit has one (SPEC §4.16): a request names no environment and no
 // role, so no visibility condition applies. A requires_capabilities of a
-// wrong type fails every capability filter, and a temporal bound of a wrong
-// type makes the unit never active.
+// wrong type fails every capability filter, a temporal bound of a wrong type
+// makes the unit never active, and a validated date or a max_age_days that
+// cannot be read makes a dated unit stale.
 //
 // # Bounds
 //

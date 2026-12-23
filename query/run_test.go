@@ -198,6 +198,47 @@ units:
 	if len(resp.Excluded) != 0 {
 		t.Errorf("excluded under include_all_temporal: %v", resp.Excluded)
 	}
+
+	// A validated date that cannot be read does not prove freshness. Nor
+	// does a policy that cannot be read: a unit with a validated date under
+	// an unreadable max_age_days is stale, and the root policy does not
+	// stand in for the unit's. A unit without a validated date is never
+	// stale (SPEC §15.7).
+	m = parse(t, `
+freshness_policy: {max_age_days: 30}
+units:
+  - {id: fresh, path: a.md, intent: "x", validated: "2026-06-20"}
+  - {id: list, path: b.md, intent: "x", validated: [2026]}
+  - {id: words, path: c.md, intent: "x", validated: "last week"}
+  - {id: undated, path: d.md, intent: "x"}
+  - {id: days, path: e.md, intent: "x", validated: "2026-06-20", freshness_policy: {max_age_days: soon}}
+  - {id: policy, path: f.md, intent: "x", validated: "2026-06-20", freshness_policy: 30}
+  - {id: undated-policy, path: g.md, intent: "x", freshness_policy: 30}
+  - {id: own, path: h.md, intent: "x", validated: "2020-01-01", freshness_policy: {on_stale: warn}}
+`)
+	resp = mustRun(t, m, Request{ExcludeStale: true, Limit: new(0)})
+	wantIDs(t, resp, "fresh", "undated", "undated-policy", "own")
+	for _, id := range []string{"list", "words", "days", "policy"} {
+		wantExcluded(t, resp, id, ExcludedStale)
+	}
+	if resp = mustRun(t, m, Request{Limit: new(0)}); len(resp.Excluded) != 0 {
+		t.Errorf("excluded without exclude_stale: %v", resp.Excluded)
+	}
+
+	// A cost that cannot be read is an unknown cost.
+	m = parse(t, `
+units:
+  - {id: words, path: a.md, intent: "x", hints: {token_estimate: many}}
+  - {id: block, path: b.md, intent: "x", hints: large}
+`)
+	resp = mustRun(t, m, Request{MaxTokenBudget: new(int64(10))})
+	wantIDs(t, resp, "words", "block")
+	if *resp.BudgetExact || *resp.BudgetUsed != 0 {
+		t.Errorf("budget_exact %v, budget_used %d", *resp.BudgetExact, *resp.BudgetUsed)
+	}
+	resp = mustRun(t, m, Request{MaxTokenBudget: new(int64(10)), OnMissingEstimate: EstimateExclude})
+	wantExcluded(t, resp, "words", ExcludedEstimateMissing)
+	wantExcluded(t, resp, "block", ExcludedEstimateMissing)
 }
 
 // TestRootTemporalOfWrongType checks that an unreadable root bound applies

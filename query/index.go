@@ -67,10 +67,14 @@ type unit struct {
 
 	// validated and maxAge decide staleness. maxAgeSet is false when no
 	// freshness policy gives a max_age_days, and the unit is then never
-	// stale.
-	validated temporal.Bound
-	maxAge    int
-	maxAgeSet bool
+	// stale. maxAgeUnreadable is set when the policy in force, or its
+	// max_age_days, is written with a wrong type: a unit with a validated
+	// date is then stale, because nothing shows it is fresh (rule R3).
+	validated        temporal.Bound
+	validatedWritten bool
+	maxAge           int
+	maxAgeSet        bool
+	maxAgeUnreadable bool
 
 	// window is the effective validity window. neverActive is set when a
 	// bound is written with a wrong type (rule R3).
@@ -251,10 +255,20 @@ func newUnit(m *manifest.Manifest, src *manifest.Unit, id string, position int) 
 		// string is not a date, so this is the invalid bound.
 		u.validated, _ = temporal.ParseBound("")
 	}
-	if policy, ok := m.EffectiveFreshnessPolicy(src).Get(); ok {
-		if days, ok := policy.MaxAgeDays.Get(); ok {
+	u.validatedWritten = !src.Validated.IsAbsent()
+	// The unit's policy replaces the root's as a whole (SPEC §3.7), also
+	// when it cannot be read.
+	policy := src.FreshnessPolicy
+	if policy.IsAbsent() {
+		policy = m.FreshnessPolicy
+	}
+	if block, ok := policy.Get(); ok {
+		if days, ok := block.MaxAgeDays.Get(); ok {
 			u.maxAge, u.maxAgeSet = clampInt(days), true
 		}
+		u.maxAgeUnreadable = block.MaxAgeDays.IsInvalid()
+	} else {
+		u.maxAgeUnreadable = policy.IsInvalid()
 	}
 
 	u.setTemporal(m, src)
@@ -500,4 +514,14 @@ func stricter(a, b int) int {
 		return unknownSensitivity
 	}
 	return max(a, b)
+}
+
+// stale reports whether the unit is stale today (SPEC §15.7). A unit
+// without a validated date is never stale, and neither is a unit under no
+// freshness policy.
+func (u *unit) stale(today temporal.Bound) bool {
+	if u.maxAgeUnreadable {
+		return u.validatedWritten
+	}
+	return u.maxAgeSet && temporal.Stale(u.validated, today, u.maxAge)
 }

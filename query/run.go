@@ -261,7 +261,7 @@ func (u *unit) failsPredicate(s *settings, today, asOf temporal.Bound) string {
 			}
 		}
 	}
-	if s.excludeStale && u.maxAgeSet && temporal.Stale(u.validated, today, u.maxAge) {
+	if s.excludeStale && u.stale(today) {
 		return ExcludedStale
 	}
 	if !s.includeAllTemporal && (u.neverActive || !u.window.ActiveOn(asOf)) {
