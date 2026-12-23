@@ -129,7 +129,6 @@ What an ignored `kind` or `sensitivity` does to processing is **not testable fro
 |---|---|---|
 | Traversal is a parse error, as the fixtures expect | **confirmed** | `conformance/upstream/fixtures/edge-cases/invalid-path-traversal.yaml`: parse error in all three; `kcp-cli`: `Unit path escapes manifest root: "../../etc/passwd"`. `edge-cases/invalid-absolute-path.yaml`: parse error in all three. |
 | Backslashes, URLs and encoded segments are not covered | **confirmed** | `validation/path-backslash.yaml` (`docs\..\..\secret.md`): `kcp-cli` **parse error** (`Unit path escapes manifest root`), `kcp-python` and `kcp-java` **valid**, with only the missing-file warning. `path-url.yaml` (`https://example.com/guide.md`), `path-file-url.yaml` (`file:///etc/passwd`), `path-windows-drive.yaml` (`C:\Users\guide.md`), `path-percent-encoded.yaml` (`docs/%2e%2e/%2e%2e/secret.md`): valid in all three, with only the missing-file warning. `path-dot-dot-inside.yaml` (`docs/../guide.md`): valid in all three. |
-| The reference bridge follows symbolic links | **not tested** | It needs a symbolic link in the repository, which this harness does not commit. Read, not run. |
 
 ### P7 and X6. Limits
 
@@ -453,7 +452,7 @@ This is finding C1 measured: the suite passes for all three, and they differ on 
 - The Python and Java **bridges** were not built or run.
 - `content_hash`, signatures other than N1, `kcp render`, federation with local mirrors and `get_unit` were not
   probed.
-- The symbolic-link claim of P6 and the staleness arithmetic of Q7 were not run.
+- The staleness arithmetic of Q7 was not run.
 - Parsed values (`values` in three fixtures; what `language: no` or an unknown `kind` becomes) cannot be seen from
   any reference command line. A small script that calls each parser's library and prints the model would show
   them; the harness does not do that today, because it runs the tools only as a user would.

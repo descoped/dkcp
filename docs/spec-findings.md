@@ -34,9 +34,10 @@ schema-directed typing: a parser reads every scalar as its source text (the YAML
 by the type KCP declares for that field. Loader version then stops mattering, in every language.
 
 **R3. Fail-safe defaults for fields that grant.** Saltzer and Schroeder's principle (1975): base decisions on
-permission, so that a mistake denies. The spec already does this in places (an unknown `authority` action is
-`denied`, a misspelled `load_eligible` is no grant) and does the opposite in others (a unit with no token estimate
-costs 0 under a budget; a unit with no sensitivity passes a sensitivity ceiling in the reference code). One rule:
+permission, so that a mistake denies. The spec already does this in places (an agent SHOULD treat a custom
+`authority` action it does not recognise as `denied`, `:3216-3217`; a misspelled `load_eligible` is no grant) and
+does the opposite in others (an unknown value of an `authority` action is ignored, `:3687`; a unit with no token
+estimate costs 0 under a budget; a unit with no sensitivity passes a sensitivity ceiling in the reference code). One rule:
 an absent, unknown or invalid value in a field that **describes** is treated as absent; in a field that **grants or
 limits**, as the most restrictive value.
 
@@ -74,13 +75,15 @@ rewriting them.
   and the same idea as alpha, beta and GA in the Kubernetes API. Conformance claims cover Stable sections only.
 - **Spec change.** A status table at the top; a status line under each section heading. No change to any field.
 - **dkcp until then.** Treats §1, §2, §4.1 to §4.10, §5, §7 and §15.1 to §15.7 as the core and reports
-  everything else as provisional in its own documentation.
+  everything else as provisional in its own documentation. By the rule above §15.1 to §15.7 cannot become Stable
+  until upstream has query fixtures (C1).
 
 ### S2. Version text contradicts itself (priority 1)
 
 - **Evidence.** The header says 0.34 (`:3`), dated 2026-07-24, while 0.34 was released 2026-12-09. `kcp_version`
   "MUST be `"0.20"`" (`:205`); "Current valid value: `"0.20"`" (`:3645`). The schema's enum rejects any version it
-  does not list, while §6.1 says to accept an unknown version with a warning. "The closest known version" is not
+  does not list and describes the field with `Current value: "0.31"`, a third current value, while §6.1 says to
+  accept an unknown version with a warning. "The closest known version" is not
   defined. `CHANGELOG.md` has no entry for 0.31 or 0.32. The repository's own manifest has `version: "0.21"`,
   `kcp_version: "0.34"` and an undefined `spec_version: 0.21.0`.
 - **Recommendation.** One source for the current version, checked by CI (the lockstep gate that exists for the
@@ -134,8 +137,8 @@ rewriting them.
 - **Evidence.** §2.1 covers booleans. Nothing covers a numeric `version`, a date in `temporal.*` (native dates are
   tolerated only for `validated` and `updated`, `:1675`), `token_estimate: "1200"`, or a scalar where a list is
   expected. `language: no` is listed as a common value (`:2371`) and is the string "no" only under YAML 1.2.
-- **Recommendation (R2, R1).** Schema-directed typing, stated once: a parser takes the source text of every scalar
-  and converts by the field's declared type. A value that does not convert is **undeclared**; a validator warns
+- **Recommendation (R2, R1).** Schema-directed typing, stated once: a parser takes the source text of every scalar,
+  and whether it was quoted, and converts by the field's declared type. A value that does not convert is **undeclared**; a validator warns
   (`wrong_type`), and for a REQUIRED field undeclared means missing.
 - **Fixture.** Extend `value-semantics/` with `version: 1.10` (expects the string `1.10`), `validated: 2026-02-28`
   unquoted (the string), `token_estimate: "12"` (undeclared), `audience: agent` (undeclared, so an error).
@@ -182,8 +185,9 @@ rewriting them.
 
 ### P5. Identifier grammar (priority 2)
 
-- **Evidence.** `id` "MUST" match `^[a-z0-9.\-]+$` (`:1681`), but an id outside the pattern is in neither list of
-  §7 and a fixture comment calls it a warning. `temporal.superseded_by` allows `namespace:id` (`:1265`) and
+- **Evidence.** `id` "MUST contain only" lowercase letters, digits, hyphens and dots (`:1681-1682`; the pattern
+  `^[a-z0-9.\-]+$` is written for `manifests[].id` at `:755` and in the schema), but an id outside the pattern is
+  in neither list of §7 and a fixture comment calls it a warning. `temporal.superseded_by` allows `namespace:id` (`:1265`) and
   composition gives `<prefix>:<id>` (`:1244`), both outside the pattern. Duplicate unit ids warn and the first
   wins; duplicate `task_types` or `agents` ids reject.
 - **Recommendation (R1).** Two productions: `local-id` (the pattern, starting with a letter or digit) and
@@ -200,8 +204,8 @@ rewriting them.
 - **Recommendation.** Define `path` as a relative reference in the sense of RFC 3986 §4.2 with no scheme, no
   authority, no query and no fragment, resolved against the manifest's own location (§5 of that RFC), so one rule
   covers files and URLs. For files: the resolved target, after symbolic links, MUST be inside the manifest's
-  directory (CWE-22 and CWE-59; the reference bridge follows links today). A violation rejects the manifest, as
-  the fixtures already expect.
+  directory (CWE-22 and CWE-59). A lexical violation rejects the manifest, as the fixtures already expect; a
+  symbolic link that leaves the directory fails the unit when its content is read (`content_escapes_root`).
 - **Fixture.** Path vectors: `a/../b` (allowed), `../x`, `/x`, `C:\x`, `a\b`, `http://h/x`, `a/%2e%2e/b`, and a
   symlink case for implementations with a file system.
 - **dkcp until then.** Refuses all of these at parse, and reads files only through `os.Root`.
@@ -397,7 +401,7 @@ closed registry, vectors with oracle cases. The findings are at its edges.
 ### T1. "Canonical" where there is no canonical form (priority 2)
 
 - **Evidence.** `manifest_hash` is "the canonical manifest YAML" (`:298`); RFC-0019 §4.3 compares "canonical
-  bytes"; §16.2a says "there is no canonicalization step" (`:4591`); include hashes are over "raw bytes" (`:1266`).
+  bytes"; §16.2a says "there is no canonicalization step" (`:4591-4592`); include hashes are over "raw bytes" (`:1266`).
   `:3471` still says "detached JWS".
 - **Recommendation (R6).** Raw bytes is the right design: YAML has no standard canonical form, and
   canonicalisation before verification is a known source of signature bypasses (the reason DSSE, the envelope used
@@ -421,7 +425,7 @@ closed registry, vectors with oracle cases. The findings are at its edges.
 ### T3. No freshness, no rollback protection, no revocation (priority 1)
 
 - **Evidence.** "A KCP signature over old bytes remains valid indefinitely" (`:1379`). The threat list T1 to T14
-  has no rollback or freeze entry.
+  (RFC-0018 §2; `:4494` still refers to "T1–T12") has no rollback or freeze entry.
 - **Why it matters.** An attacker who controls a mirror serves last year's signed manifest: before a `deny` was
   added, before a unit was deprecated, with the hashes of a document since corrected. It verifies as `trusted`.
 - **Grounding.** This is the rollback and freeze attack of The Update Framework, and TUF's remedies fit: a version
@@ -439,7 +443,7 @@ closed registry, vectors with oracle cases. The findings are at its edges.
 
 - **Evidence.** A directory unit that contains the manifest can never have a stable hash, and §1.2 allows the
   manifest to live in `/docs/`, where `path: docs/` is natural. Not specified: a file path that is a symlink, file
-  names that are not UTF-8, hex case of the declared value, units with remote content. "No exclusions" (`:3490`)
+  names that are not UTF-8, hex case of the declared value, units with remote content. "No exclusions" (`:3491`)
   means a directory unit at a repository root hashes `.git/`.
 - **Recommendation.** Exclude exactly two files from a directory hash, by path: the manifest and its `.sig` (both
   are covered by the signature). File names are UTF-8 in NFC with `/`; anything else is an error. Declared hex is
@@ -480,8 +484,8 @@ closed registry, vectors with oracle cases. The findings are at its edges.
   as "§9" (`:1218`, `:1246`, `:4689`), which is "Relationship to llms.txt". `discovery.verified_by` cites
   `signing.public_key` (`:3268`), which does not exist.
 - **Recommendation.** Move the format into the spec as its own section with a schema and fixtures. Decide the
-  scope-less key by a fixture: the text gives it standing for every origin and no evidence requirement (`:4559`),
-  the reference code caps it. A signature binds content, not location, so the text is consistent; a validator
+  scope-less key by a fixture: the text gives it standing for every origin (`:4636-4637`) and no evidence requirement,
+  because evidence is asked only for the "origin within key scope" condition (`:4559`); the reference code caps it. A signature binds content, not location, so the text is consistent; a validator
   should warn on a scope-less entry because it is a grant for every origin.
 
 ### T6. Federation: four statements about traversal (priority 1)
@@ -538,7 +542,8 @@ closed registry, vectors with oracle cases. The findings are at its edges.
 - The RFC-0018 §5.2 example shows `tier: trusted` with `confidence: 0.6`; the mapping says 0.7 (`:4724`).
 - `load_eligible` means a producer's grant in a manifest and a renderer's decision in its output. Name the output
   differently.
-- The unit temporal filter at `:3557` omits a null `valid_from`.
+- The unit temporal filter at `:3557` omits a null `valid_from`, and so does §15.12 (`:4422`); §15.13 (`:4445`)
+  and §3.6 (`:812`) handle it.
 
 ### Signature envelope: SG1 to SG11
 
@@ -579,7 +584,8 @@ are now part of the API:
 - **Only what verified is matched against the allowlist.** §16.2a says an entry whose algorithm the verifier does
   not implement "is recorded as unsupported and surfaced ... and it never contributes to the tier"
   (`SPEC.md:4657-4659`), and the upstream fixture `serving/additional-signature-unsupported-algorithm-recorded`
-  tests that such an entry is neither fatal nor needed. Neither says the converse case: an unsupported entry that
+  tests that such an entry is neither fatal nor needed. The text implies the converse case, by giving allowlist
+  standing only to a "verified candidate" (`SPEC.md:4634-4640`), and neither states it: an unsupported entry that
   copies the `key_id` and `public_key` of an allowlisted key, beside a top-level signature from a key that is not
   on the list. A consumer that looks keys up in its allowlist across every recorded entry gives that envelope the
   standing of the copied key. The text "never contributes to the tier" covers it only for a reader who already
@@ -590,7 +596,7 @@ are now part of the API:
   result depends on an allowlist.
 - **A reused component key.** A dual envelope whose hybrid key holds the same Ed25519 key as the top-level `EdDSA`
   signature verifies. RFC-0033 §5.3 forbids the reuse for a signer and gives the verifier a SHOULD to warn; the
-  promoted text in §16.2a and §16.2b (`SPEC.md:4622-4672`) does not carry the rule at all, and clause C26
+  promoted text in §16.2a and §16.2b (`SPEC.md:4569-4700`) does not carry the rule at all, and clause C26
   (`:4828-4835`) does not test it. `Result.SharedComponentKey` reports it for verified candidates. **Proposed spec
   change:** carry the rule into §16.2a with the verifier's part stated. **Fixture:** pending with the `trust`
   package, for the same reason: the expected result is "verifies, with a warning", which the vector format has no
@@ -874,7 +880,7 @@ the difference shows what the spec leaves open. The full evidence is in
 | A7 | `indexing` has no rule for sending content to a hosted model: the shorthand and the structured form are not mapped to each other, and no permission is named for a call to a model API | A unit is held back for `none`, `no-train` and `read-only`, for a structured form that denies `read`, `train` or `share-externally`, and for an undefined value (R3). An undefined entry in a `deny` list also holds the unit back: `deny: [trian]` is a misspelled denial, and ignoring it, as `:2511` requires for unknown permission values, would send the content. An `allow` list is not read | Define the shorthand values as fixed allow and deny sets; name the permission that sending content to an external model needs; say that an unknown value in a `deny` list is not ignored |
 | A8 | `sensitivity: internal` ("not for external parties") and a hosted model: whether the provider is an external party is a contract question the spec cannot know | `confidential` and `restricted` are held back; `internal` and an omitted value are sent; an undefined value is held back. `access: restricted`, and an undefined `access`, hold a unit back too: the spec ties `access` to who may read a unit and says nothing about a tool that sends it on | None. dkcp gets a setting for the lowest sensitivity that is held back |
 | A9 | The imperative lint (§16.3, RFC-0018) is normative but has no rule set, and its only cases are in `experiments/`, not in the suite. Free text has no rule against control, bidirectional and invisible characters, so a zero-width space inside a word passes a rule that reads the raw text | `author/lint`: a named rule table, `dkcp-imperative-1`, with eleven rules, applied after normalisation | Move the cases into `conformance/` as lint vectors, require normalisation before the rules, forbid those characters in free text, and register rule-set names |
-| A10 | `depends_on`: "the edge that would close the cycle" (`:2513-2528`) depends on traversal order | A drafted dependency that closes a cycle refuses the draft. The validator reports an existing cycle as information, because an upstream fixture requires such a manifest to be valid with no warning, and as an error in strict mode | A validator reports a cycle; the recovery names the edge by a fixed order (units in manifest order, then list order) |
+| A10 | `depends_on`: "the edge that would close the cycle" (`:2525-2528`) depends on traversal order | A drafted dependency that closes a cycle refuses the draft. The validator reports an existing cycle as information, because an upstream fixture requires such a manifest to be valid with no warning, and as an error in strict mode | A cycle is not invalid (`:2526-2527`). A validator reports it at a third severity, info (P2); a warning is the alternative and needs the upstream fixture `level2/invalid-circular-dependency` changed. The recovery names the edge by a fixed order (units in manifest order, then list order, depth first) |
 
 **Fixtures.** A9 is pinned by 76 lint vectors in `conformance/proposed/vectors/lint/imperative.json` (8 open, where
 the rule table and the boundary "describing against instructing" disagree). A2 and A10 are pinned by four
