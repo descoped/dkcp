@@ -32,7 +32,11 @@ type Catalog interface {
 	// else. The server has already passed every candidate through its gates.
 	//
 	// An error that the client caused is returned as an *Error with a code;
-	// any other error is reported to the client as an internal error.
+	// any other error is reported to the client as an internal error. The
+	// client gets the code; the message goes to the server's log.
+	//
+	// The server shows of the response only what it can check against its own
+	// unit list (see gate.checkResult).
 	Search(ctx context.Context, req SearchRequest) (SearchResponse, error)
 
 	// Read returns the bytes of a unit's file, read through the root of the
@@ -53,8 +57,9 @@ var (
 	ErrNoContent = errors.New("unit has no readable file")
 )
 
-// Error is an error with a stable code that the server may show to the
-// client, such as temporal_query_conflict. Message is for people.
+// Error is an error with a stable code that the server shows to the client,
+// such as temporal_query_conflict. The code is lower-case letters, digits,
+// "_", "-" and ".". Message is for the operator.
 type Error struct {
 	Code    string
 	Message string
@@ -277,7 +282,8 @@ type SearchResult struct {
 	MatchReason []string
 	// MatchedAlias is the alias a term matched, or empty.
 	MatchedAlias string
-	// Caution is the not_for caution, or empty.
+	// Caution is the not_for caution of SPEC.md §15.3, "not_for match: "
+	// followed by an entry of the unit's NotFor in single quotes, or empty.
 	Caution string
 	// SubstitutedFor is the id of the unit this summary unit stands in for
 	// under a token budget, or empty.

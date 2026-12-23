@@ -122,6 +122,7 @@ func (s *Server) unitResource(e *entry) *mcp.Resource {
 		Description: strings.Join(lines, "\n"),
 		MIMEType:    mimeOf(u),
 		Annotations: &mcp.Annotations{Audience: audienceRoles(u.Audience), Priority: scopePriority(u.Scope)},
+		Meta:        mcp.Meta{metaPrefix + "trust_tier": e.trustTier()},
 	}
 }
 
@@ -223,6 +224,7 @@ type indexUnit struct {
 	ContentHash         *HashInfo     `json:"content_hash,omitempty"`
 	URI                 string        `json:"uri,omitempty"`
 	SourceManifest      string        `json:"source_manifest,omitempty"`
+	TrustTier           string        `json:"trust_tier"`
 	RequiresAttestation bool          `json:"requires_attestation,omitempty"`
 	ContentRefusal      string        `json:"content_refusal,omitempty"`
 }
@@ -287,6 +289,7 @@ func (s *Server) readIndex(ctx context.Context, req *mcp.ReadResourceRequest) (*
 			Temporal:            s.temporalFor(u.Temporal),
 			URI:                 l.e.uri,
 			SourceManifest:      l.e.ref.Manifest,
+			TrustTier:           l.e.trustTier(),
 			RequiresAttestation: l.v.needsAttestation,
 		}
 		if l.v.refusal != nil {
@@ -324,7 +327,7 @@ func (s *Server) readIndex(ctx context.Context, req *mcp.ReadResourceRequest) (*
 		URI:      s.indexURI,
 		MIMEType: "application/json",
 		Text:     string(text),
-		Meta:     mcp.Meta{metaPrefix + "trust_tier": m.Trust.Tier},
+		Meta:     mcp.Meta{metaPrefix + "trust_tier": tierWord(m.Trust.Tier)},
 	}}}, nil
 }
 
@@ -358,7 +361,7 @@ func (s *Server) readUnit(ctx context.Context, req *mcp.ReadResourceRequest) (*m
 			metaPrefix + "unit_id":          sv.e.unit.ID,
 			metaPrefix + "content_hash":     sv.digest.Algorithm + ":" + sv.digest.Value,
 			metaPrefix + "content_verified": contentVerified(sv.verified),
-			metaPrefix + "trust_tier":       tierWord(sv.e.source.manifest.Trust.Tier),
+			metaPrefix + "trust_tier":       sv.e.trustTier(),
 		},
 	}
 	if len(sv.warnings) > 0 {

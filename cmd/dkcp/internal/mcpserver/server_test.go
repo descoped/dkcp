@@ -486,7 +486,7 @@ func TestGetUnit(t *testing.T) {
 		}
 		want := UnitContent{
 			ID: "deploy-guide", UnitID: "deploy-guide", URI: "knowledge://acme-docs/deploy-guide",
-			MIMEType: "text/markdown", SizeBytes: 9, ContentHash: HashInfo(*sha256Hex("# Deploy\n")),
+			TrustTier: TierUnsigned, MIMEType: "text/markdown", SizeBytes: 9, ContentHash: HashInfo(*sha256Hex("# Deploy\n")),
 			ContentVerified: "verified", Encoding: "utf-8", Content: "# Deploy\n",
 		}
 		if !reflect.DeepEqual(out.Results, []UnitContent{want}) {

@@ -169,6 +169,10 @@ type entry struct {
 	uri    string
 }
 
+// trustTier is the tier of the manifest the unit comes from: the one value
+// that every path reports.
+func (e *entry) trustTier() string { return tierWord(e.source.manifest.Trust.Tier) }
+
 // ask is what a request brings to the gate.
 type ask struct {
 	// at is the time the request is evaluated at.
@@ -195,6 +199,9 @@ type verdict struct {
 	// needsAttestation marks a restricted unit whose content this request
 	// would not get.
 	needsAttestation bool
+	// outsideWindow marks a unit that a search with include_all_temporal
+	// returns although it is outside its validity window.
+	outsideWindow bool
 	// warnings accompany the unit when it is returned.
 	warnings []Warning
 }
@@ -344,9 +351,24 @@ func (g *gate) decide(ctx context.Context, p Path, e *entry, a ask) verdict {
 		})
 	}
 
+	// Trust passes from no manifest to another (SPEC.md §16.4), so every
+	// result names the tier of the unit's own manifest. When that tier is
+	// below the primary manifest's, a warning says so too: a client that
+	// looks only at the tier of the served manifest would read more into the
+	// unit than its publisher proved.
+	if own := e.source.manifest.Trust.Tier; tierRank(own) < tierRank(g.primary.Trust.Tier) {
+		v.warnings = append(v.warnings, Warning{
+			Code: WarnSourceTrustLower,
+			Message: "the unit is from another manifest, whose trust tier is " + tierWord(own) +
+				" and not " + tierWord(g.primary.Trust.Tier),
+			UnitID: u.ID,
+		})
+	}
+
 	// 5. Validity: the federation source first, then the unit (C18).
 	if !g.sourceActive(e.ref.Manifest, a.at) || !u.Temporal.activeIn(a.at) {
 		if p == PathSearch && a.allTemporal {
+			v.outsideWindow = true
 			v.warnings = append(v.warnings, Warning{
 				Code:    WarnTemporalFilterBypassed,
 				Message: "the unit is outside its validity window; its content is not served",
@@ -641,11 +663,116 @@ type searchOutcome struct {
 	budgetInexact bool
 }
 
+// matchReasons are the scoring rules a result may name.
+var matchReasons = []string{"trigger", "intent", "id", "path", "alias", "semantic"}
+
+// cautionPrefix starts the caution of SPEC.md §15.3. The not_for entry
+// follows it in single quotes.
+const cautionPrefix = "not_for match: "
+
+// maxCautionRunes bounds the not_for entry in a caution.
+const maxCautionRunes = 200
+
+// maxWordBytes bounds a word of the query engine.
+const maxWordBytes = 64
+
+// engineWords are the scorers and the codes of dkcp's own query engine.
+// They pass whatever the ids of the hidden units are: if a hidden unit with
+// the id "limit" changed how the code limit is shown, the change would tell
+// that the unit exists.
+var engineWords = map[string]bool{
+	"baseline": true, "guarded": true,
+
+	"audience": true, "scope": true, "kind": true, "format": true, "deprecated": true, "sensitivity": true,
+	"sensitivity_unknown": true, "capabilities": true, "stale": true, "outside_validity": true, "no_match": true,
+	"not_for_strict": true, "superseded": true, "estimate_missing": true, "over_budget": true, "limit": true,
+
+	CodeTemporalQueryConflict: true, CodeInvalidAsOf: true, "as_of_invalid": true, "too_many_terms": true,
+	"term_too_long": true, "term_invalid": true, "sensitivity_max_unknown": true, "max_token_budget_negative": true,
+	"limit_negative": true, "too_many_capabilities": true, "question_too_long": true, "question_invalid": true,
+}
+
+// engineWord returns s when it is a word the engine may put in a response
+// on its own: the name of a scorer, an exclusion code or an error code. That
+// is one of engineWords, or any other word of lower-case letters, digits,
+// "_", "-" and ".", at most maxWordBytes long, that is not the id of a
+// hidden unit. Anything else becomes "".
+func (g *gate) engineWord(s string) string {
+	if engineWords[s] {
+		return s
+	}
+	if s == "" || len(s) > maxWordBytes || g.hiddenIDs[s] {
+		return ""
+	}
+	for i := 0; i < len(s); i++ {
+		c := s[i]
+		if (c < 'a' || c > 'z') && (c < '0' || c > '9') && c != '_' && c != '-' && c != '.' {
+			return ""
+		}
+	}
+	return s
+}
+
+// satisfies reports whether a unit passes the filters of the request that
+// the server can check itself: audience, scope and the sensitivity ceiling.
+// The engine applies them; a result that does not pass is its mistake.
+func (r *SearchRequest) satisfies(u *Unit) bool {
+	if r.Audience != "" && !slices.Contains(u.Audience, r.Audience) {
+		return false
+	}
+	if r.Scope != "" && u.Scope != r.Scope {
+		return false
+	}
+	if r.SensitivityMax != "" {
+		ceiling, known := sensitivityRank(r.SensitivityMax)
+		rank, declared := sensitivityRank(u.Sensitivity)
+		return known && declared && rank <= ceiling
+	}
+	return true
+}
+
+// checkResult returns a result with only what the server can vouch for.
+// The engine reads whole manifests, hidden units included, so every text it
+// returns could name one:
+//
+//   - MatchReason keeps the known reasons, each once;
+//   - MatchedAlias is kept when it is an alias by which a client gets this
+//     very unit;
+//   - Caution is kept when it quotes an entry of this unit's own not_for;
+//   - SubstitutedFor is kept when it names a candidate of the same manifest.
+func (g *gate) checkResult(e *entry, r SearchResult, allowed map[UnitRef]listed) SearchResult {
+	out := SearchResult{Ref: r.Ref, Score: r.Score}
+	for _, known := range matchReasons {
+		if slices.Contains(r.MatchReason, known) {
+			out.MatchReason = append(out.MatchReason, known)
+		}
+	}
+	if found, alias := g.lookup(r.MatchedAlias); found == e && alias != "" {
+		out.MatchedAlias = alias
+	}
+	if quoted, ok := strings.CutPrefix(r.Caution, cautionPrefix); ok {
+		for _, entry := range e.unit.NotFor {
+			if quoted == "'"+entry+"'" {
+				out.Caution = cautionPrefix + "'" + clean(entry, maxCautionRunes) + "'"
+				break
+			}
+		}
+	}
+	if _, ok := allowed[UnitRef{Manifest: r.Ref.Manifest, Unit: r.SubstitutedFor}]; ok {
+		out.SubstitutedFor = r.SubstitutedFor
+	}
+	if out.MatchedAlias != r.MatchedAlias || out.SubstitutedFor != r.SubstitutedFor || (out.Caution == "") != (r.Caution == "") {
+		g.log.Error("the query engine returned text that is not about the unit; it was dropped", "unit", r.Ref.Unit)
+	}
+	return out
+}
+
 // search is the only caller of Catalog.Search. It gives the engine the
 // units that passed decide as its only candidates, and then checks every
 // unit the engine names against the same set, so a hidden unit cannot come
 // back in a result, in a substitution, in the exclusions or in the load
-// order, whatever the engine does.
+// order, whatever the engine does. checkResult and engineWord do the same
+// for the texts in the response.
 func (g *gate) search(ctx context.Context, a ask, req SearchRequest) (searchOutcome, error) {
 	candidates := g.list(ctx, PathSearch, a)
 	allowed := make(map[UnitRef]listed, len(candidates))
@@ -660,31 +787,39 @@ func (g *gate) search(ctx context.Context, a ask, req SearchRequest) (searchOutc
 		return searchOutcome{}, err
 	}
 
-	out := searchOutcome{scoring: resp.Scoring, budgetInexact: resp.BudgetInexact}
-	seen := make(map[UnitRef]bool, len(resp.Results))
+	out := searchOutcome{scoring: g.engineWord(resp.Scoring), budgetInexact: resp.BudgetInexact}
+	seen := make(map[UnitRef]bool, len(candidates))
 	for _, r := range resp.Results {
 		c, ok := allowed[r.Ref]
-		if !ok || seen[r.Ref] {
-			g.log.Error("the query engine returned a unit that was not a candidate", "unit", r.Ref.Unit)
+		if !ok || seen[r.Ref] || !req.satisfies(&c.e.unit) {
+			g.log.Error("the query engine returned a unit that was not a candidate, or returned one twice", "unit", r.Ref.Unit)
 			continue
 		}
 		seen[r.Ref] = true
-		if r.SubstitutedFor != "" {
-			if _, ok := allowed[UnitRef{Manifest: r.Ref.Manifest, Unit: r.SubstitutedFor}]; !ok {
-				r.SubstitutedFor = ""
-			}
-		}
-		out.hits = append(out.hits, hit{listed: c, result: r})
+		out.hits = append(out.hits, hit{listed: c, result: g.checkResult(c.e, r, allowed)})
 	}
+	// Each list names a unit once, so the answer is bounded by the number of
+	// candidates and not by the engine.
+	excluded := map[UnitRef]bool{}
 	for _, x := range resp.Excluded {
-		if _, ok := allowed[x.Ref]; ok {
+		if _, ok := allowed[x.Ref]; ok && !excluded[x.Ref] {
+			excluded[x.Ref] = true
+			if x.Code = g.engineWord(x.Code); x.Code == "" {
+				x.Code = excludedUnnamed
+			}
 			out.excluded = append(out.excluded, x)
 		}
 	}
+	ordered := map[UnitRef]bool{}
 	for _, ref := range resp.LoadOrder {
-		if seen[ref] {
+		if seen[ref] && !ordered[ref] {
+			ordered[ref] = true
 			out.loadOrder = append(out.loadOrder, ref)
 		}
 	}
 	return out, nil
 }
+
+// excludedUnnamed is the code of an exclusion for which the engine gave no
+// usable code.
+const excludedUnnamed = "excluded"
