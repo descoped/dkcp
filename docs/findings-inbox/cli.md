@@ -1,8 +1,8 @@
 # Findings from the commands `validate`, `hash`, `keygen`, `sign` and `verify`
 
 Found while building the first commands of `dkcp` on the packages `manifest`, `validate`, `integrity` and
-`signature`. Summarised in section 19 of [`../spec-findings.md`](../spec-findings.md); CL1 to CL5 and CL9 belong
-with "5. Integrity and trust" there, CL6 to CL8 with "2. Stability and process".
+`signature`. Summarised in section 19 of [`../spec-findings.md`](../spec-findings.md); CL1 to CL5, CL9 and CL10
+belong with "5. Integrity and trust" there, CL6 to CL8 with "2. Stability and process".
 
 Line numbers are those of `SPEC.md` at tag `v0.34.0`. `RFC-0019` is
 `RFC-0019-Unit-Content-Integrity-and-Origin-Evidence.md`. "The reference CLI" is upstream's `cli/src/cli.ts`; it was
@@ -24,6 +24,7 @@ renderer may answer.
 | CL7 | Strict validation is in the tools and not in the spec | silent | instance of R1, C3 |
 | CL8 | A manifest that says it is signed, with no envelope beside it | silent | relates to T3 |
 | CL9 | `manifest_hash` is a hash of the file that contains it | spec cannot be implemented | adds to T1 |
+| CL10 | A key id may hold any character and has no longest length | silent | adds to CL5 |
 
 Section 2 lists where the API of a core package made a command awkward.
 
@@ -183,38 +184,72 @@ Section 2 lists where the API of a core package made a command awkward.
 
 ---
 
+### CL10. A key id may hold any character and has no longest length (priority 3, adds to CL5)
+
+- **Evidence.** The envelope's `key_id` is a "string, non-empty" (`SPEC.md:4584`), and strict parsing rule 5
+  refuses only an empty one (`SPEC.md:4605-4606`). `signing.key_id` is a "string" (`SPEC.md:302`). Nothing limits
+  the length or the characters, so a line feed, an escape character, a right-to-left override and white space at
+  either end are all allowed. The key id is "not covered by the signature" (`SPEC.md:4584`), so whoever can
+  change the envelope file can change it without breaking the signature.
+- **Why it matters.** A key id is the join key of the allowlist (`SPEC.md:4634-4636`) and the name a pin's failure
+  reason must show (`SPEC.md:4681`). It is typed into allowlists by people and printed by every verifier. Two key
+  ids that look the same and differ in a character that is not shown do not join; one with a control character
+  acts on the terminal of a tool that prints it as it is.
+- **What dkcp does.** One rule, `signature.CheckKeyID`, for a key id that dkcp writes (`signature.Sign`,
+  `dkcp keygen --key-id`, `dkcp sign --key-id` and the manifest's `signing.key_id` when `sign` takes the id from
+  it): 1 to 256 bytes of valid UTF-8, no control character, no bidirectional control, no line or paragraph
+  separator, no white space at either end; refused with `key_id_invalid`. Reading follows the specification:
+  `signature.ParseEnvelope` accepts every non-empty key id, because refusing one would turn a valid signature into
+  a failed one that every other verifier accepts. Every command escapes a key id it prints.
+- **Proposed change.** Give `key_id` a form in §16.2a and in §4 alike, for example 1 to 256 characters with no
+  control character and no white space at either end, as a MUST for a signer and a SHOULD-warn for a verifier, so
+  that existing envelopes stay valid. Add a strict parsing fixture for each side of the limit.
+- **Pinned by.** `TestCheckKeyID` and `TestSignAppliesTheKeyIDRuleAndTheParserDoesNot` in `signature`. A vector
+  in `conformance/proposed/vectors/signature/envelope-strict-parsing.json` (an envelope whose key id holds a
+  control character parses) belongs with that file's owner.
+
+---
+
 ## 2. Where a core package made a command awkward
 
-None of these blocked a command. Each is a place where the command had to do work that belongs in the package, or
-could not offer what its flag promises.
+None of these blocked a command. Each was a place where the command had to do work that belongs in the package, or
+could not offer what its flag promises. Most are closed now; the last column says how.
 
-| # | Package | What the command needed | What it did instead |
+| # | Package | What the command needed | Now |
 |---|---|---|---|
-| A1 | `manifest` | A limit on the diagnostics of `Parse`, as `validate.Options.MaxDiagnostics` | `--max-diagnostics` bounds the rules only; the reader keeps its own limit of 1,000, and the help says so |
-| A2 | `diag` | The default severity of a code, and whether strict validation raises it, as data | The generator of `docs/diagnostics.md` reads them from the doc comments. `PathPercentEncoded` states no severity in its comment; the generator has one override for it and fails when the override is no longer needed |
-| A3 | `diag` | `Severity.UnmarshalText`, the inverse of `MarshalText` | A Go program cannot decode the `--json` output of `validate` into `diag.Diagnostic`; the tests decode into their own type |
-| A4 | `validate` | The list of codes that `Options.Strict` raises (`strictCodes` is not exported) | The help of `--strict` names them by hand |
-| A5 | `integrity` | The list of supported algorithms, as `signature.Registry` gives it for signatures | `dkcp hash` names the three constants |
-| A6 | `integrity` | An error text without the code in front and the operating system's text behind | The command builds the message from `Error.Detail`, or else from the entry of the code in the generated list, so that output is the same on every system |
-| A7 | `integrity` | JSON member names on `Digest` | The command has its own `digestJSON` |
-| A8 | `signature` | Reading and writing a public key file, and a fingerprint of a public key | In the command (`keys.go`): a PEM block of type `PUBLIC KEY` or the bare base64 string; SHA-256 of the DER. The `trust` package will need the same |
-| A9 | `signature` | `Result.Detail` without the package name and the reason in front, for a malformed envelope | The command cuts the prefix off |
-| A10 | `signature` | A rule for which key ids a signer accepts | The envelope allows any non-empty string. The command refuses a key id with a control character, in `--key-id` and in the manifest's `signing.key_id` |
-| A11 | `cli` | `tokenFileIsPrivate` under a name that covers a key file | Used as it is for the private key file; the rename belongs with the file's owner |
+| A1 | `manifest` | A limit on the diagnostics of `Parse`, as `validate.Options.MaxDiagnostics` | Closed: `manifest.ParseWith` and `FromDocumentWith` take `Options.MaxDiagnostics`; `--max-diagnostics` bounds both stages |
+| A2 | `diag` | The default severity of a code, and whether strict validation raises it, as data | Closed: one table in `diag/severity.go` (`DefaultSeverity`, `RaisedByStrict`, `StrictSeverity`, `Codes`). The validator and the generator of `docs/diagnostics.md` read it; a doc comment that states another severity fails the generator, and a test fails for a code without a row |
+| A3 | `diag` | `Severity.UnmarshalText`, the inverse of `MarshalText` | Closed: `ParseSeverity` and `UnmarshalText`; a `diag.Diagnostic` round-trips through JSON |
+| A4 | `validate` | The list of codes that `Options.Strict` raises | Closed with A2: `diag.RaisedByStrict`; `strictCodes` is gone |
+| A5 | `integrity` | The list of supported algorithms, as `signature.Registry` gives it for signatures | Closed: `integrity.Algorithms` |
+| A6 | `integrity` | An error text without the code in front and the operating system's text behind | Open: the command builds the message from `Error.Detail`, or else from the entry of the code in the generated list, so that output is the same on every system |
+| A7 | `integrity` | JSON member names on `Digest` | Closed: `Digest` has them; the command's own type is gone |
+| A8 | `signature` | Reading and writing a public key file, and a fingerprint of a public key | Closed: `signature.ParsePublicKeyFile`, `MarshalPublicKeyPEM` and `Fingerprint` (`signature/keyfile.go`), with `MaxPublicKeyFileSize` and a reason for each refusal. The `trust` package can use the same |
+| A9 | `signature` | `Result.Detail` without the package name and the reason in front, for a malformed envelope | Open: the command cuts the prefix off |
+| A10 | `signature` | A rule for which key ids a signer accepts | Closed: `signature.CheckKeyID`, applied by `Sign` and by both commands. The envelope parser keeps the rule of the specification (finding CL10) |
+| A11 | `cli` | `tokenFileIsPrivate` under a name that covers a key file | Open: used as it is for the private key file; the rename belongs with the file's owner |
+| A12 | `usage` | A refusal for a database with a newer schema when it is read | Open: `usage.ReadStats` reads such a database as far as its tables allow, so `dkcp stats` exits 0 for it; `usage_schema_newer` is a refusal of the recorder only |
 
-The command module now names `go.yaml.in/yaml/v4` in its `go.mod` as an indirect requirement. It is the core
+The command module names `go.yaml.in/yaml/v4` in its `go.mod` as an indirect requirement. It is the core
 module's one dependency, at the core's version, and is needed by any module that imports `manifest`.
 
 ## 3. Decisions that are not findings
 
 - **One rule for exit codes.** Exit code 1 is the answer "no" about the input a command was asked about: the
-  manifest, its envelope, the content its hashes cover, a code. Exit code 2 is no answer: wrong arguments, a file
+  manifest, its envelope, the content its hashes cover, the usage log, a code. Exit code 2 is no answer: wrong arguments, a file
   that is missing or cannot be read at all, a key file that cannot be used, a file that cannot be written. A
   manifest over the size limit is a manifest that is refused, so it is exit 1 with `too_large` in `validate`,
   `hash --check`, `sign` and `verify` alike; an envelope over its limit is exit 1 with `envelope_too_large`. A key
   file over its limit is exit 2 (`file_too_large`): the key is a tool of the command, not what it is asked about.
-  `hash` without `--check` asks no question, so a path it cannot hash is exit 2. `TestExitCodeRule` has one row for
-  each case.
+  `hash` without `--check` asks no question, so a path it cannot hash is exit 2. `dkcp stats` has one "no": there
+  is no usage database, so nothing has been recorded (`no_data`, exit 1, as upstream's `kcp stats` exits). That is
+  an answer about the usage log, as "no envelope" is an answer about a manifest. A database that exists and
+  cannot be used, a symbolic link to nothing at its place, a wrong period and wrong arguments are exit 2. A
+  database without events is exit 0. `TestExitCodeRule` has one row for each case.
+- **One way to a terminal.** Every command writes text through `terminal.printf`, which escapes each argument
+  (`printable`), and JSON through `App.writeJSON`. A test reads the package and fails on a write to a stream
+  anywhere else; `TestNoCommandWritesAHostileValue` runs every command with a value that forges a line in each
+  place it reads one. The one exception is the protocol stream of `dkcp mcp` on stdio.
 - **No file is written into hashed content.** `dkcp sign` refuses an envelope file that lies in a directory unit
   with a `content_hash`, or that is a file unit with one (`output_in_hashed_unit`, exit 2). The place is compared by
   file identity, with symbolic links resolved, never by the text of the path. `--out` that names the manifest or

@@ -279,3 +279,24 @@ All notable changes to this project are recorded here. The format follows
   `--out` and `--public-out` that name one place by different spellings.
 - A symbolic link to a file that does not exist is `file_unreadable`; at the place of an envelope `dkcp verify`
   no longer answers `envelope_missing` for it.
+- `dkcp stats` follows the exit code rule and states it in its help: exit 1 only when there is no usage database
+  (`no_data`), exit 2 for a database that cannot be used, a wrong period or wrong arguments. Every refusal ends in
+  its code (`usage_error`, `stats_period_invalid`, `file_unreadable`, the `usage_*` codes) and with `--json` is one
+  JSON document on standard output. Flags may stand after an argument, as in the other commands.
+- Every command writes to the terminal through one escaping step. The directional marks U+061C, U+200E and
+  U+200F are now escaped too, in text and in JSON; a byte that is not valid UTF-8 is written as `\xNN` by every
+  command; an argument the flag package could not read is printed on one line.
+- `dkcp validate --max-diagnostics` bounds the reader of the file as well as the rules.
+- A key id that `dkcp keygen` or `dkcp sign` writes is 1 to 256 bytes of text with no control character, no
+  bidirectional control and no white space at either end (`key_id_invalid`). An envelope from another tool is still
+  read with any non-empty key id.
+- `dkcp verify --key`: a file that is not a public key file is `public_key_malformed`; one whose key has the
+  encoding of no registered algorithm is `signature_public_key_encoding`; one over 16,384 bytes is
+  `file_too_large`.
+- [`docs/diagnostics.md`](docs/diagnostics.md) and `dkcp explain` now cover the codes of the usage log, and take
+  each severity from the `diag` package.
+- Library: `diag.DefaultSeverity`, `diag.RaisedByStrict`, `diag.StrictSeverity`, `diag.Codes`, `diag.ParseSeverity`
+  and `Severity.UnmarshalText` (a `diag.Diagnostic` now round-trips through JSON); `integrity.Algorithms` and JSON
+  member names on `integrity.Digest`; `signature.ParsePublicKeyFile`, `signature.MarshalPublicKeyPEM`,
+  `signature.Fingerprint` and `signature.CheckKeyID`, which `signature.Sign` applies; `manifest.ParseWith` and
+  `manifest.FromDocumentWith` with `manifest.Options.MaxDiagnostics`.

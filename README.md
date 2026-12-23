@@ -36,10 +36,12 @@ It implements the upstream format and does not fork it: a manifest written by dk
 | `dkcp sign [file] --key <file>` | Writes the signature envelope `<file>.sig`. Refuses an invalid manifest and a stale `content_hash`. |
 | `dkcp verify [file] --key <file>` | Verifies the signature envelope against the public keys given. |
 | `dkcp explain <code>` | Says what a diagnostic code means. |
+| `dkcp stats` | Shows usage statistics from the usage log. |
 | `dkcp mcp` | Serves a manifest's units to MCP clients. |
 
 The file defaults to `knowledge.yaml`. Exit code 0 means yes, 1 means no (invalid, not verified, refused) and 2
-means the command could not do what was asked. `validate`, `hash` and `verify` print one JSON document with `--json`.
+means the command could not do what was asked. `validate`, `hash`, `verify` and `stats` print one JSON document with
+`--json`.
 `dkcp help <command>` describes the flags and the output; [`docs/diagnostics.md`](docs/diagnostics.md) lists every
 code.
 

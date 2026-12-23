@@ -1516,7 +1516,7 @@ tests (295 named cases); proposed vectors for writing a scalar follow with `sync
 
 ---
 
-## 19. Findings from the commands (CL1 to CL9)
+## 19. Findings from the commands (CL1 to CL10)
 
 Found while building `dkcp validate`, `hash`, `keygen`, `sign` and `verify` on the packages `manifest`,
 `validate`, `integrity` and `signature`. The full evidence, the decisions that are not findings and the places
@@ -1535,6 +1535,7 @@ are about what stands around it.
 | CL7 | Strict validation, diagnostic codes, positions and exit codes exist in the tools and not in §7, which has two lists (`SPEC.md:3664`, `SPEC.md:3695`) and no output form (instance of R1, C3) | Exit code 0 valid, 1 invalid, 2 could not run. `--strict` raises the six warnings for input that breaks a MUST and fails on any other warning. Every diagnostic has a code; [`diagnostics.md`](diagnostics.md) lists them | Define strict validation in §7, and give each condition of §7 a reason code |
 | CL8 | A manifest that declares `signing.enabled: true` (`SPEC.md:299`) with no envelope beside it is `unsigned` unless the consumer pinned its origin (`SPEC.md:4530`, `SPEC.md:4534-4537`). Removing the `.sig` file downgrades it silently (relates to T3) | `verify` answers `not_verified` with `envelope_missing` (exit 1) whenever there is no envelope; a symbolic link to nothing at the envelope's place is `file_unreadable` (exit 2), not "no envelope" | A verifier that finds no envelope for a manifest that declares `signing.enabled: true` SHOULD warn. The tier rule stays |
 | CL9 | Adds one point to T1, which has the word "canonical" in `manifest_hash` (`SPEC.md:298`): the value is written inside the manifest (`SPEC.md:283-285`), so it is part of the bytes it would have to cover, and no tool can compute or verify it with raw bytes either | No command computes or checks `manifest_hash`. `dkcp hash knowledge.yaml` prints the digest of the file's bytes, which is another thing | With T1: remove the field, or define it as carried outside the manifest and as the hash of the raw bytes |
+| CL10 | A key id may hold any character and has no longest length: the envelope's `key_id` is a "string, non-empty" (`SPEC.md:4584`), strict parsing rule 5 refuses only an empty one (`SPEC.md:4605-4606`), and the value is "not covered by the signature" (`SPEC.md:4584`). It is the join key of the allowlist (`SPEC.md:4634-4636`) and is shown to people (`SPEC.md:4681`) (adds to CL5) | `signature.CheckKeyID` is the rule for a key id dkcp writes: 1 to 256 bytes of valid UTF-8, no control character, no bidirectional control, no white space at either end (`key_id_invalid`). `signature.ParseEnvelope` still reads every non-empty key id, as rule 5 has it. Every command escapes a key id it prints | Give `key_id` a form in §16.2a and §4: a MUST for a signer, a SHOULD-warn for a verifier, so existing envelopes stay valid |
 
 **Exit codes (adds to CL7).** The commands follow one rule: exit code 1 is the answer "no" about the input the
 command was asked about (the manifest, its envelope, the content its hashes cover), and an input over its size
@@ -1544,4 +1545,5 @@ output should state the same split.
 
 **Fixtures.** None in `conformance/proposed/`: each of these needs unit files or key files beside the manifest,
 which the validation pairs cannot carry. The cases are the rows of `TestExitCodeRule`, the round trips of
-`TestRoundTripEveryAlgorithm` and the golden files under `cmd/dkcp/internal/cli/testdata/`.
+`TestRoundTripEveryAlgorithm` and the golden files under `cmd/dkcp/internal/cli/testdata/`. CL10 is pinned by
+`TestCheckKeyID` and `TestSignAppliesTheKeyIDRuleAndTheParserDoesNot` in `signature`.
