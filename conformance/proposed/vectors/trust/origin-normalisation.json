@@ -130,11 +130,11 @@
       "note": "A port is part of the origin. The specification does not mention ports."
     },
     {
-      "name": "default-https-port-kept",
+      "name": "default-https-port-removed",
       "remote": "https://github.com:443/Acme/lib.git",
-      "origin": "github.com:443/Acme/lib",
+      "origin": "github.com/Acme/lib",
       "basis": "proposed",
-      "note": "Port 443 is not removed. An origin has no scheme, so github.com:443/Acme/lib may be this URL or ssh://git@github.com:443/Acme/lib, and only one of them names the place that github.com/Acme/lib names. The origin stays a different one, outside a scope written without the port. A consumer refuses to judge a manifest at such an origin and says why (the case origin-default-https-port), instead of leaving it unpinned without a word."
+      "note": "The default port of the URL's own scheme names the same place as the URL without it (RFC 3986 6.2.3), and the scheme is known here, so the port is removed and the origin is inside a scope written for github.com/Acme. Kept, this spelling of a pinned place would be outside its pin."
     },
     {
       "name": "normalised-origin-with-port",
@@ -258,9 +258,9 @@
     {
       "name": "kelvin-sign-in-host",
       "remote": "https://\u212aCP.example/lib",
-      "origin": "\u212acp.example/lib",
+      "origin": "",
       "basis": "proposed",
-      "note": "Only ASCII letters are lower-cased. Unicode lower-casing turns U+212A KELVIN SIGN into k, which would make this host equal to kcp.example."
+      "note": "No origin is derived from a host with a character outside ASCII. Clients map such a name before they connect (IDNA): U+212A KELVIN SIGN becomes k, so this URL reaches kcp.example. A reader that keeps the name as written gives an origin outside every scope of kcp.example, and so outside its pin. An internationalised name is given in its xn-- form."
     },
     {
       "name": "fragment-removed",
@@ -373,6 +373,300 @@
       "origin": "",
       "basis": "proposed",
       "note": "Without a scheme there is no query. git reads this as the user 'evil.example?' at the host github.com; a reader of URLs reads evil.example as the host. No origin is derived from a text that names two places."
+    },
+    {
+      "name": "ipv6-expanded",
+      "remote": "https://[2001:DB8:0:0:0:0:0:1]/Acme/lib",
+      "origin": "[2001:db8::1]/Acme/lib",
+      "basis": "proposed",
+      "note": "An IPv6 address has one text form, that of RFC 5952: lower case, the longest run of zero groups compressed. Kept as written, two spellings of one address are two origins, and a scope written in one does not cover the other."
+    },
+    {
+      "name": "ipv6-mapped-ipv4",
+      "remote": "https://[::ffff:192.0.2.1]/x",
+      "origin": "[::ffff:192.0.2.1]/x",
+      "basis": "proposed",
+      "note": "An IPv4-mapped address keeps its RFC 5952 form."
+    },
+    {
+      "name": "ipv6-zone",
+      "remote": "https://[fe80::1%25eth0]/x",
+      "origin": "",
+      "basis": "proposed",
+      "note": "An address with a zone names an interface of one machine. No origin is derived."
+    },
+    {
+      "name": "ipv4-in-brackets",
+      "remote": "https://[192.0.2.1]/x",
+      "origin": "",
+      "basis": "proposed",
+      "note": "Brackets hold an IPv6 address."
+    },
+    {
+      "name": "ipv4",
+      "remote": "https://192.0.2.1/x",
+      "origin": "192.0.2.1/x",
+      "basis": "proposed",
+      "note": "An IPv4 address in four decimal numbers is a host."
+    },
+    {
+      "name": "ipv4-trailing-dot",
+      "remote": "https://192.0.2.1./x",
+      "origin": "192.0.2.1/x",
+      "basis": "proposed",
+      "note": "The trailing dot is removed, as for a host name."
+    },
+    {
+      "name": "ipv4-short-form",
+      "remote": "https://127.1/x",
+      "origin": "",
+      "basis": "proposed",
+      "note": "A host whose last label is a number is an IPv4 address to a client: 127.1 is 127.0.0.1 for curl and for a browser. Only the form with four decimal numbers is an origin; the others are refused, not rewritten."
+    },
+    {
+      "name": "ipv4-hexadecimal",
+      "remote": "https://0x7f.0.0.1/x",
+      "origin": "",
+      "basis": "proposed",
+      "note": "The same: a browser reads 0x7f as 127."
+    },
+    {
+      "name": "ipv4-one-number",
+      "remote": "https://2130706433/x",
+      "origin": "",
+      "basis": "proposed",
+      "note": "The same: one number is the whole address, 127.0.0.1."
+    },
+    {
+      "name": "ipv4-leading-zero",
+      "remote": "https://192.0.2.01/x",
+      "origin": "",
+      "basis": "proposed",
+      "note": "A leading zero is octal to some clients and decimal to others."
+    },
+    {
+      "name": "numeric-last-label",
+      "remote": "https://example.123/x",
+      "origin": "",
+      "basis": "proposed",
+      "note": "A host whose last label is a number and that is not an IPv4 address is not a host (WHATWG URL)."
+    },
+    {
+      "name": "digits-inside-a-name",
+      "remote": "https://v1.2.example/x",
+      "origin": "v1.2.example/x",
+      "basis": "proposed",
+      "note": "Only the last label decides. This is a host name."
+    },
+    {
+      "name": "port-leading-zeros",
+      "remote": "https://git.acme.example:08443/team",
+      "origin": "git.acme.example:8443/team",
+      "basis": "proposed",
+      "note": "A port is a number, so it has one spelling."
+    },
+    {
+      "name": "port-zero",
+      "remote": "https://git.acme.example:0/team",
+      "origin": "",
+      "basis": "proposed",
+      "note": "Port 0 is no port."
+    },
+    {
+      "name": "port-out-of-range",
+      "remote": "https://git.acme.example:65536/team",
+      "origin": "",
+      "basis": "proposed",
+      "note": "A port is at most 65535."
+    },
+    {
+      "name": "port-highest",
+      "remote": "https://git.acme.example:65535/team",
+      "origin": "git.acme.example:65535/team",
+      "basis": "proposed",
+      "note": "The highest port."
+    },
+    {
+      "name": "default-https-port-leading-zero",
+      "remote": "https://github.com:0443/Acme/lib",
+      "origin": "github.com/Acme/lib",
+      "basis": "proposed",
+      "note": "0443 is port 443, the default port of https, and is removed as in the vector default-https-port-removed."
+    },
+    {
+      "name": "default-http-port-removed",
+      "remote": "http://github.com:80/Acme/lib.git",
+      "origin": "github.com/Acme/lib",
+      "basis": "proposed",
+      "note": "Port 80 is the default port of http."
+    },
+    {
+      "name": "default-ssh-port-removed",
+      "remote": "ssh://git@github.com:22/Acme/lib.git",
+      "origin": "github.com/Acme/lib",
+      "basis": "proposed",
+      "note": "Port 22 is the default port of ssh. The origin is that of git@github.com:Acme/lib.git."
+    },
+    {
+      "name": "default-git-port-removed",
+      "remote": "git://github.com:9418/Acme/lib.git",
+      "origin": "github.com/Acme/lib",
+      "basis": "proposed",
+      "note": "Port 9418 is the default port of the git protocol."
+    },
+    {
+      "name": "default-port-of-another-scheme",
+      "remote": "https://github.com:22/Acme/lib.git",
+      "origin": "github.com:22/Acme/lib",
+      "basis": "proposed",
+      "note": "Port 22 is not the default port of https, so it stays. An origin has no scheme, so this origin cannot be told from ssh on its default port; a consumer refuses to judge a manifest at an origin that names port 443, 80, 22 or 9418, and says why (the case origin-default-https-port)."
+    },
+    {
+      "name": "scheme-in-upper-case",
+      "remote": "HTTPS://GitHub.com:443/Acme/lib",
+      "origin": "github.com/Acme/lib",
+      "basis": "proposed",
+      "note": "A scheme is not case sensitive."
+    },
+    {
+      "name": "percent-encoded-unreserved",
+      "remote": "https://github.com/%41cme/lib.git",
+      "origin": "github.com/Acme/lib",
+      "basis": "proposed",
+      "note": "%41 is A. An unreserved character is never percent-encoded in an origin (RFC 3986 6.2.2.2). Kept as written, this spelling of github.com/Acme is outside a scope for it, and so outside its pin."
+    },
+    {
+      "name": "percent-encoded-unreserved-lower-hex",
+      "remote": "https://github.com/Acme/%6cib",
+      "origin": "github.com/Acme/lib",
+      "basis": "proposed",
+      "note": "%6c is l, with either case of the hexadecimal digit."
+    },
+    {
+      "name": "percent-encoded-slash",
+      "remote": "https://github.com/Acme%2flib",
+      "origin": "",
+      "basis": "proposed",
+      "note": "An encoded slash is one segment to RFC 3986 and a separator to a server that decodes the path first. Acme%2f../Evil is then inside a scope of Acme for one reader and outside it for the other. No origin is derived."
+    },
+    {
+      "name": "percent-encoded-space",
+      "remote": "https://github.com/Acme/my%20lib",
+      "origin": "github.com/Acme/my%20lib",
+      "basis": "proposed",
+      "note": "A character that is not unreserved stays encoded."
+    },
+    {
+      "name": "space-in-path",
+      "remote": "https://github.com/Acme/my lib",
+      "origin": "github.com/Acme/my%20lib",
+      "basis": "proposed",
+      "note": "A byte a URL cannot hold as it is, is encoded, as a client encodes it before it sends the request."
+    },
+    {
+      "name": "non-ascii-path",
+      "remote": "https://github.com/Acme/caf\u00e9",
+      "origin": "github.com/Acme/caf%C3%A9",
+      "basis": "proposed",
+      "note": "The path is encoded as UTF-8 bytes. The path is not Unicode normalised: a decomposed e with U+0301 is another path."
+    },
+    {
+      "name": "non-ascii-path-encoded-lower-hex",
+      "remote": "https://github.com/Acme/caf%c3%a9",
+      "origin": "github.com/Acme/caf%C3%A9",
+      "basis": "proposed",
+      "note": "The same path, already encoded, in lower-case digits."
+    },
+    {
+      "name": "percent-encoded-dot-git",
+      "remote": "https://github.com/Acme/lib%2Egit",
+      "origin": "github.com/Acme/lib",
+      "basis": "proposed",
+      "note": "%2E is a dot, so the suffix is .git."
+    },
+    {
+      "name": "percent-malformed",
+      "remote": "https://github.com/Acme/100%",
+      "origin": "",
+      "basis": "proposed",
+      "note": "A percent sign that two hexadecimal digits do not follow. Clients disagree on it; no origin is derived."
+    },
+    {
+      "name": "percent-malformed-digits",
+      "remote": "https://github.com/Acme/%zzlib",
+      "origin": "",
+      "basis": "proposed",
+      "note": "The same."
+    },
+    {
+      "name": "percent-in-host",
+      "remote": "https://git%68ub.com/Acme/lib",
+      "origin": "",
+      "basis": "proposed",
+      "note": "A host name has no percent sign. Some clients decode it, to github.com here, and some refuse it."
+    },
+    {
+      "name": "scp-like-percent",
+      "remote": "git@github.com:%41cme/lib.git",
+      "origin": "",
+      "basis": "proposed",
+      "note": "git sends the path of the scp-like form as it is written, so %41 is three characters there and an A in a URL. No origin is derived from the form whose reading of % differs from the URL's."
+    },
+    {
+      "name": "host-full-width-letter",
+      "remote": "https://\uff47ithub.com/Acme/lib.git",
+      "origin": "",
+      "basis": "proposed",
+      "note": "U+FF47 FULLWIDTH LATIN SMALL LETTER G. Clients map the name to github.com before they connect (IDNA, UTS 46)."
+    },
+    {
+      "name": "host-ideographic-full-stop",
+      "remote": "https://github\u3002com/Acme/lib.git",
+      "origin": "",
+      "basis": "proposed",
+      "note": "U+3002 IDEOGRAPHIC FULL STOP is a label separator for IDNA, so this name is github.com to a client."
+    },
+    {
+      "name": "host-idn-u-label",
+      "remote": "https://b\u00fccher.example/lib",
+      "origin": "",
+      "basis": "proposed",
+      "note": "An internationalised name is given in its xn-- form. The mapping from this form needs the IDNA tables; a reader without them does not guess."
+    },
+    {
+      "name": "host-idn-a-label",
+      "remote": "https://xn--bcher-kva.example/lib",
+      "origin": "xn--bcher-kva.example/lib",
+      "basis": "proposed",
+      "note": "The xn-- form of the same name is a host name of ASCII letters."
+    },
+    {
+      "name": "percent-encoded-slash-dot-segment",
+      "remote": "https://github.com/Acme%2F../Evil/lib",
+      "origin": "",
+      "basis": "proposed",
+      "note": "The case the vector percent-encoded-slash is about."
+    },
+    {
+      "name": "percent-encoded-backslash",
+      "remote": "https://github.com/Acme%5C..%5CEvil",
+      "origin": "",
+      "basis": "proposed",
+      "note": "An encoded backslash, which some servers read as a separator. A backslash written as it is gives no origin either."
+    },
+    {
+      "name": "percent-encoded-control",
+      "remote": "https://github.com/Acme/lib%00",
+      "origin": "",
+      "basis": "proposed",
+      "note": "An encoded control character. A control character written as it is gives no origin either."
+    },
+    {
+      "name": "percent-encoded-reserved",
+      "remote": "https://github.com/Acme/a%3ab",
+      "origin": "github.com/Acme/a%3Ab",
+      "basis": "proposed",
+      "note": "An encoded character that is not unreserved stays encoded, with upper-case digits (RFC 3986 6.2.2.1)."
     }
   ]
 }

@@ -50,8 +50,9 @@ const (
 	// ReasonAllowlistInvalid: the allowlist was refused when it was read. The second reason of the decision is
 	// the code of the error, such as allowlist_duplicate_key_id.
 	ReasonAllowlistInvalid Reason = "allowlist_invalid"
-	// ReasonOriginNotNormalized: Input.Origin.Value is not an origin in normal form, or names port 443. A scope is
-	// compared with the origin as text, so such an origin would be outside every scope and every pin.
+	// ReasonOriginNotNormalized: Input.Origin.Value is not an origin in normal form, or names a default port
+	// (443, 80, 22, 9418). A scope is compared with the origin as text, so such an origin would be outside every
+	// scope and every pin.
 	ReasonOriginNotNormalized Reason = "origin_not_normalized"
 	// ReasonEnvelopeNotProvided: the Input does not say whether a signature envelope exists. A caller sets
 	// Envelope with [NoEnvelope], [EnvelopeBytes] or [ReadEnvelope]; a missing answer is never read as unsigned.

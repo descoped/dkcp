@@ -671,7 +671,7 @@ func (a Allowlist) finish(ds []diag.Diagnostic) (Allowlist, []diag.Diagnostic) {
 
 // domainProblem says why a scope domain can cover no origin, or returns "" for a domain that can. A domain is
 // compared with origins as text, and Decide accepts an origin only in the form [NormalizeOrigin] gives and without
-// port 443, so a domain has to be in that form too: no scheme, no credentials, a lower-case host, no trailing
+// a default port, so a domain has to be in that form too: no scheme, no credentials, a lower-case host, no trailing
 // slash, no .git suffix, no white space (SPEC.md §16.2, origin derivation).
 func domainProblem(domain string) string {
 	if strings.ContainsAny(domain, asciiSpace) {

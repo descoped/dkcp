@@ -1,8 +1,11 @@
 package trust
 
 import (
+	"strconv"
 	"strings"
 	"testing"
+
+	"github.com/descoped/dkcp/signature"
 )
 
 // TestNormalizeOrigin: the scheme and the credentials go, the host is put in lower case, trailing slashes and a
@@ -66,7 +69,8 @@ func TestNormalizeOrigin(t *testing.T) {
 		"https://[2001:db8::1/Acme":                    "",
 		"https://github.com/Acme/lib.git.git/":         "github.com/Acme/lib",
 		"https://acme.git":                             "acme.git",
-		"https://K\u212aS\u017f.example/Path":          "k\u212as\u017f.example/Path",
+		// A host outside ASCII gives no origin: a client maps it (here to kks.example) before it connects.
+		"https://K\u212aS\u017f.example/Path": "",
 	}
 	for remote, want := range cases {
 		if got := NormalizeOrigin(remote); got != want {
@@ -149,10 +153,12 @@ func TestOriginEscalates(t *testing.T) {
 }
 
 // TestOriginProblem: an origin value is compared with scopes only in the form NormalizeOrigin gives, and never
-// with port 443. Every other value has a text that says what is wrong and, where there is one, the form to use.
+// with a default port. Every other value has a text that says what is wrong and, where there is one, the form to
+// use, and that form is itself accepted.
 func TestOriginProblem(t *testing.T) {
-	for _, value := range []string{"github.com/Acme/lib", "github.com", "git.acme.example:8443/team/lib", "git.acme.example:22/team",
-		"[2001:db8::1]:8443/Acme", "[2001:db8::443]/Acme", "github.com/Acme/port:443", "github.com//Acme", "github.com/ACME"} {
+	for _, value := range []string{"github.com/Acme/lib", "github.com", "git.acme.example:8443/team/lib", "git.acme.example:2222/team",
+		"[2001:db8::1]:8443/Acme", "[2001:db8::443]/Acme", "github.com/Acme/port:443", "github.com//Acme", "github.com/ACME",
+		"github.com/Acme/my%20lib", "github.com/Acme/a%3Ab", "xn--bcher-kva.example/lib", "192.0.2.1/x"} {
 		if problem := originProblem(value); problem != "" {
 			t.Errorf("%q is refused: %s", value, problem)
 		}
@@ -172,6 +178,23 @@ func TestOriginProblem(t *testing.T) {
 		"github.com:443/Acme/lib":     `give the origin as "github.com/Acme/lib"`,
 		"github.com:443":              `give the origin as "github.com"`,
 		"[2001:db8::443:1]:443/Acme":  `give the origin as "[2001:db8::443:1]/Acme"`,
+		"github.com:80/Acme":          `port 80, the default port of http`,
+		"git.acme.example:22/team":    `give the origin as "git.acme.example/team"`,
+		"github.com:9418/Acme":        `port 9418, the default port of git`,
+		"GitHub.com:443/Acme":         `give the origin as "github.com/Acme"`,
+		"github.com:0443/Acme":        `give the origin as "github.com/Acme"`,
+		"github.com/%41cme":           `"github.com/Acme"`,
+		"github.com/Acme/my lib":      `"github.com/Acme/my%20lib"`,
+		"github.com/Acme/caf\u00e9":   `"github.com/Acme/caf%C3%A9"`,
+		"github.com/Acme/a%3ab":       `"github.com/Acme/a%3Ab"`,
+		"github.com/Acme%2flib":       "no origin can be read",
+		"github.com/Acme%5C..%5CEvil": "no origin can be read",
+		"github.com/Acme/a%00":        "no origin can be read",
+		"github.com/Acme/100%":        "no origin can be read",
+		"\uff47ithub.com/Acme":        "no origin can be read",
+		"github\u3002com/Acme":        "no origin can be read",
+		"127.1/x":                     "no origin can be read",
+		"github.com:0/Acme":           "no origin can be read",
 		"github.com/Acme?ref=main":    "no origin can be read",
 		"git hub.com/Acme":            "no origin can be read",
 		"github.com\\Acme":            "no origin can be read",
@@ -182,9 +205,105 @@ func TestOriginProblem(t *testing.T) {
 			t.Errorf("%q: %q, want a text with %s", value, problem, want)
 		}
 	}
-	// What NormalizeOrigin gives for a URL with the default port written out is kept as its own origin, and is
-	// the one result of NormalizeOrigin that Decide refuses.
-	if got := NormalizeOrigin("https://github.com:443/Acme/lib.git"); got != "github.com:443/Acme/lib" || originProblem(got) == "" {
-		t.Errorf("%q, problem %q", got, originProblem(got))
+	// The form a text names is one that is accepted.
+	for _, value := range []string{"https://github.com:22/Acme/lib.git", "GitHub.com:443/Acme", "github.com:0443/Acme", "github.com./%41cme/"} {
+		problem := originProblem(value)
+		_, after, found := strings.Cut(problem, "give the origin as ")
+		if !found {
+			_, after, found = strings.Cut(problem, "its normal form is ")
+		}
+		named, err := strconv.Unquote(after)
+		if !found || err != nil || originProblem(named) != "" {
+			t.Errorf("%q: the text %q names %q, which is refused too: %s", value, problem, named, originProblem(named))
+		}
+	}
+	// NormalizeOrigin removes the default port of the URL's own scheme. The default port of another scheme
+	// stays, and that origin is the one result of NormalizeOrigin that Decide refuses.
+	for remote, want := range map[string]string{
+		"https://github.com:443/Acme/lib.git":   "github.com/Acme/lib",
+		"http://github.com:80/Acme/lib.git":     "github.com/Acme/lib",
+		"ssh://git@github.com:22/Acme/lib.git":  "github.com/Acme/lib",
+		"git://github.com:9418/Acme/lib.git":    "github.com/Acme/lib",
+		"HTTPS://github.com:0443/Acme/lib.git":  "github.com/Acme/lib",
+		"https://[2001:db8::1]:443/Acme":        "[2001:db8::1]/Acme",
+		"https://github.com:8443/Acme/lib.git":  "github.com:8443/Acme/lib",
+		"https://github.com:4430/Acme/lib.git":  "github.com:4430/Acme/lib",
+		"gopher://github.com:443/Acme/lib.git":  "github.com:443/Acme/lib",
+		"https://github.com:22/Acme/lib.git":    "github.com:22/Acme/lib",
+		"ssh://git@github.com:443/Acme/lib.git": "github.com:443/Acme/lib",
+	} {
+		got := NormalizeOrigin(remote)
+		if got != want {
+			t.Errorf("NormalizeOrigin(%q) = %q, want %q", remote, got, want)
+		}
+		if refused := originProblem(got) != ""; refused != (strings.Count(want, ":") == 1 && !strings.Contains(want, ":8443") && !strings.Contains(want, ":4430")) {
+			t.Errorf("%q: refused %v: %s", got, refused, originProblem(got))
+		}
+	}
+}
+
+// TestPinSurvivesSpelling: every way to write the URL of a pinned place gives an origin the pin applies to, or
+// an origin Decide refuses. An unsigned manifest there is failed, never unsigned: a second spelling that left the
+// pin would let anyone serve unsigned content for a place the consumer pinned (found by review).
+func TestPinSurvivesSpelling(t *testing.T) {
+	k := newKey(t, signature.EdDSA, "acme")
+	a := allow(t, Policy{}, k.entry("github.com/Acme"))
+	for _, remote := range []string{
+		"https://github.com/Acme/lib.git",
+		"git@github.com:Acme/lib.git",
+		"https://github.com/%41cme/lib.git",
+		"https://github.com/Acme/%6Cib.git",
+		"https://github.com/%41%63%6d%65/lib",
+		"https://github.com/Acme%2f../Acme/lib",
+		"https://\uff47ithub.com/Acme/lib.git",
+		"https://github\u3002com/Acme/lib.git",
+		"https://GITHUB.COM./Acme/lib.git",
+		"https://github.com:443/Acme/lib.git",
+		"https://github.com:0443/Acme/lib.git",
+		"http://github.com:80/Acme/lib.git",
+		"http://github.com:443/Acme/lib.git",
+		"ssh://git@github.com:22/Acme/lib.git",
+		"git://github.com:9418/Acme/lib.git",
+		"https://git%68ub.com/Acme/lib.git",
+		"git@github.com:%41cme/lib.git",
+		"https://github.com/./Acme/x/%2e%2e/lib",
+	} {
+		for _, evidence := range []Evidence{EvidenceFetched, EvidenceDerived, EvidenceAsserted} {
+			origin := OriginOf(remote, evidence)
+			d := Decide(Input{Manifest: []byte(plain), Envelope: NoEnvelope(), Allowlist: a, Origin: origin})
+			if d.Tier != TierFailed {
+				t.Errorf("%s (%s): the origin %q is tier %s, pinned %v; want failed", remote, evidence, origin.Value, d.Tier, d.Pinned)
+			}
+			// A spelling that is read gives the pinned origin; one that is not read is refused by name.
+			if normal := NormalizeOrigin(remote); (normal == "") != d.HasReason(ReasonOriginNotNormalized) && !strings.Contains(normal, ":") {
+				t.Errorf("%s (%s): normal form %q, reasons %v", remote, evidence, normal, d.Reasons)
+			}
+		}
+	}
+	// Away from the pinned place the manifest is unsigned, so the test above does not pass by refusing everything.
+	if d := Decide(Input{Manifest: []byte(plain), Envelope: NoEnvelope(), Allowlist: a, Origin: OriginOf("https://github.com/Other/lib.git", EvidenceFetched)}); d.Tier != TierUnsigned {
+		t.Errorf("another place: %s %v", d.Tier, d.Reasons)
+	}
+}
+
+// TestOriginOf: a URL gives its origin, no URL gives the unknown origin, and a URL that cannot be read stays as
+// the value so that Decide refuses it instead of treating the manifest as one with no origin.
+func TestOriginOf(t *testing.T) {
+	if got := OriginOf(" https://GitHub.com/Acme/lib.git\n", EvidenceDerived); got != (Origin{Value: "github.com/Acme/lib", Evidence: EvidenceDerived}) {
+		t.Errorf("a URL: %+v", got)
+	}
+	for _, remote := range []string{"", " \t", "unknown"} {
+		if got := OriginOf(remote, EvidenceFetched); got.Known() {
+			t.Errorf("%q: %+v is a known origin", remote, got)
+		}
+	}
+	for _, remote := range []string{"https://\uff47ithub.com/Acme", "https://github.com/Acme/100%", "git@github.com:%41cme/lib", "https://unknown", "https://127.1/x", "a\\b"} {
+		got := OriginOf(remote, EvidenceFetched)
+		if !got.Known() || got.Value != remote {
+			t.Errorf("%q: %+v, want the URL kept as the value", remote, got)
+		}
+		if d := Decide(Input{Manifest: []byte(plain), Envelope: NoEnvelope(), Origin: got}); !d.HasReason(ReasonOriginNotNormalized) {
+			t.Errorf("%q: %s %v", remote, d.Tier, d.Reasons)
+		}
 	}
 }
