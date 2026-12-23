@@ -23,7 +23,8 @@ const (
 	CodeTooManyRedirects = "too_many_redirects"
 	// CodeResponseTooLarge: the body is larger than Options.MaxResponseBytes.
 	CodeResponseTooLarge = "response_too_large"
-	// CodeTimeout: the exchange took longer than Options.Timeout.
+	// CodeTimeout: the exchange took longer than Options.Timeout. A TLS
+	// handshake that runs out of time lands here too, not in CodeTLS.
 	CodeTimeout = "fetch_timeout"
 	// CodeTLS: the TLS handshake failed for any reason but time: a
 	// certificate that does not verify, a name the certificate does not
