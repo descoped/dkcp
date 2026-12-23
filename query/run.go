@@ -420,7 +420,7 @@ func (ix *Index) responseWarnings(s *settings) []diag.Diagnostic {
 	if entry := s.notFor.firstMatch(ix.rootNotForNormal, s.terms); entry >= 0 {
 		line, column := ix.manifest.NotFor.Pos()
 		out = append(out, diag.Diagnostic{
-			Code:     CodeManifestNotFor,
+			Code:     diag.ManifestNotForMatch,
 			Severity: diag.SeverityWarning,
 			Message: "the manifest says it is not for '" + diag.Clip(ix.rootNotFor[entry], diag.MaxValueLength) +
 				"'; another manifest may be the place to search",

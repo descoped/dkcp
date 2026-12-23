@@ -149,15 +149,17 @@ const (
 	CodeQuestionInvalid = "question_invalid"
 )
 
-// The codes of the warnings of a response.
+// The codes of the warnings of a response. A warning is a diag.Diagnostic,
+// so every one of its codes is declared in the diag package; the names here
+// are the same codes as text, for a caller that compares with the JSON.
 const (
 	// CodeFederationScopeLocal: federation_scope: declared was answered as
 	// local.
-	CodeFederationScopeLocal = "federation_scope_local"
-	// CodeManifestNotFor: an entry of the manifest's own not_for contains a
+	CodeFederationScopeLocal = string(diag.FederationScopeLocal)
+	// CodeManifestNotFor: an entry of the manifest's own not_for matches a
 	// term. The whole manifest may be the wrong place to search; no unit is
 	// demoted or left out for it (SPEC §15.11).
-	CodeManifestNotFor = "manifest_not_for_match"
+	CodeManifestNotFor = string(diag.ManifestNotForMatch)
 	// CodeUnitIDMissing: a unit has no id and cannot be returned. It is in
 	// neither the results nor the excluded list. The same code as the
 	// validator's.

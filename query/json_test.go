@@ -4,9 +4,17 @@ import (
 	"bytes"
 	"encoding/json"
 	"flag"
+	"go/ast"
+	"go/parser"
+	"go/token"
 	"os"
 	"path/filepath"
+	"strconv"
 	"testing"
+
+	"github.com/descoped/dkcp/diag"
+	"github.com/descoped/dkcp/document"
+	"github.com/descoped/dkcp/manifest"
 )
 
 var update = flag.Bool("update", false, "rewrite the golden files in testdata")
@@ -141,6 +149,82 @@ func TestRequestJSONRoundTrip(t *testing.T) {
 		second, _ := json.Marshal(Run(m, back))
 		if !bytes.Equal(first, second) {
 			t.Errorf("the request read back gives another response:\n%s\n%s", first, second)
+		}
+	}
+}
+
+// TestWarningCodesAreDeclaredInDiag: a warning of a response is a
+// diag.Diagnostic, so its code must be one the diag package declares and
+// documents. The test reads the registry and checks the five codes of this
+// package against it, and then every warning that any fixture case and any
+// request of the table below produces.
+func TestWarningCodesAreDeclaredInDiag(t *testing.T) {
+	file, err := parser.ParseFile(token.NewFileSet(), "../diag/codes.go", nil, parser.ParseComments)
+	if err != nil {
+		t.Fatal(err)
+	}
+	declared := map[string]bool{}
+	for _, decl := range file.Decls {
+		gen, ok := decl.(*ast.GenDecl)
+		if !ok || gen.Tok != token.CONST {
+			continue
+		}
+		for _, spec := range gen.Specs {
+			vs := spec.(*ast.ValueSpec)
+			value, err := strconv.Unquote(vs.Values[0].(*ast.BasicLit).Value)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if vs.Doc == nil {
+				t.Errorf("code %s has no documentation", vs.Names[0].Name)
+			}
+			declared[value] = true
+		}
+	}
+	for _, code := range []string{
+		CodeFederationScopeLocal, CodeManifestNotFor, CodeUnitIDMissing, CodeDuplicateUnitID, CodeSupersededCycle,
+	} {
+		if !declared[code] {
+			t.Errorf("the warning code %q is not declared in diag/codes.go", code)
+		}
+	}
+
+	seen := map[string]bool{}
+	check := func(name string, resp Response) {
+		for _, w := range resp.Warnings {
+			seen[string(w.Code)] = true
+			if !declared[string(w.Code)] {
+				t.Errorf("%s: the warning code %q is not declared in diag/codes.go", name, w.Code)
+			}
+			if w.Severity != diag.SeverityWarning || w.Message == "" {
+				t.Errorf("%s: a warning needs the severity warning and a message: %+v", name, w)
+			}
+		}
+	}
+	for _, c := range fixtureCases(t) {
+		req, ok := c.parseRequest(t)
+		if !ok {
+			continue
+		}
+		m, _ := manifest.Parse(c.manifest, document.Limits{})
+		check(c.name, Run(m, req))
+		req.FederationScope = FederationDeclared
+		check(c.name+" (declared)", Run(m, req))
+	}
+	m := parse(t, `
+not_for: ["Billing questions"]
+units:
+  - {path: a.md, intent: "no id"}
+  - {id: a, path: a.md, intent: "billing", temporal: {superseded_by: b}}
+  - {id: a, path: a.md, intent: "again"}
+  - {id: b, path: b.md, intent: "billing", temporal: {superseded_by: a}}
+`)
+	check("every warning", mustRun(t, m, Request{Terms: []string{"billing"}, FederationScope: FederationDeclared}))
+	for _, code := range []string{
+		CodeFederationScopeLocal, CodeManifestNotFor, CodeUnitIDMissing, CodeDuplicateUnitID, CodeSupersededCycle,
+	} {
+		if !seen[code] {
+			t.Errorf("no response of this test carried the warning %q", code)
 		}
 	}
 }
