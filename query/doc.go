@@ -25,9 +25,9 @@
 //     award is given once per term, so a term gives at most 9 points. With
 //     terms given, a unit that scores 0 is left out; with none, every unit
 //     matches with score 0.
-//  3. not_for: when an entry of the unit's not_for contains a term, a unit
-//     with not_for_strict is left out, and any other gets the score
-//     max(1, score/2) and a caution.
+//  3. not_for: when an entry of the unit's not_for contains a term as whole
+//     words, a unit with not_for_strict is left out, and any other gets the
+//     score max(1, score/2) and a caution.
 //  4. Supersession: a unit whose superseded_by successor is still a
 //     candidate is left out. Skipped under include_all_temporal.
 //  5. Sort: score, highest first; at equal score a unit without a caution
@@ -44,7 +44,20 @@
 // Terms are taken as given and never split into words. All matching is "the
 // field contains the term" on text in the normal form of Normalize: Unicode
 // Normalization Form C and simple case folding, the same in every locale.
-// SplitQuestion turns a question in free text into terms.
+// For not_for the term must also begin and end at word boundaries of the
+// entry, so that the word "I" of a question does not fire every entry with
+// the letter i in it. SplitQuestion turns a question in free text into terms.
+//
+// # Fields that limit
+//
+// A field that limits what is returned is read to deny when it is wrong
+// (rule R3 of docs/spec-findings.md). Under sensitivity_max a unit whose
+// sensitivity is not declared, is of a wrong type or is outside the
+// vocabulary is left out, and the sensitivity compared is visibility.default
+// when the unit has one (SPEC §4.16): a request names no environment and no
+// role, so no visibility condition applies. A requires_capabilities of a
+// wrong type fails every capability filter, and a temporal bound of a wrong
+// type makes the unit never active.
 //
 // # Bounds
 //

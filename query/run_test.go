@@ -538,3 +538,80 @@ units:
 	newYork := time.FixedZone("EST", -5*3600)
 	wantIDs(t, mustRun(t, m, Request{Now: time.Date(2026, 12, 31, 23, 30, 0, 0, newYork)}), "y2027")
 }
+
+// TestSensitivityUnderACeiling checks which sensitivity a ceiling is compared
+// with: the visibility default before the flat field, the unit before the
+// root, and unknown whenever a written value is not a level.
+func TestSensitivityUnderACeiling(t *testing.T) {
+	cases := []struct {
+		name, root, unit string
+		// want is the lowest ceiling that returns the unit; "" when no
+		// ceiling does, because the sensitivity is unknown.
+		want string
+	}{
+		{"nothing declared", ``, ``, ""},
+		{"unit sensitivity", ``, `sensitivity: internal`, "internal"},
+		{"root compliance", `compliance: {sensitivity: confidential}`, ``, "confidential"},
+		{"unit before root compliance", `compliance: {sensitivity: restricted}`, `sensitivity: public`, "public"},
+		{"unit compliance block", ``, `compliance: {sensitivity: internal}`, "internal"},
+		{"unit sensitivity and compliance differ", ``, `sensitivity: public, compliance: {sensitivity: confidential}`, "confidential"},
+		{"unit compliance without sensitivity", `compliance: {sensitivity: internal}`, `compliance: {regulations: [GDPR]}`, "internal"},
+		{"unit compliance of a wrong type", `compliance: {sensitivity: public}`, `compliance: [public]`, ""},
+		{"unit compliance sensitivity of a wrong type", `compliance: {sensitivity: public}`, `compliance: {sensitivity: [public]}`, ""},
+		{"unit sensitivity outside the vocabulary", `compliance: {sensitivity: public}`, `sensitivity: secret`, ""},
+		{"root sensitivity outside the vocabulary", `compliance: {sensitivity: open}`, ``, ""},
+
+		{"own visibility default raises", ``, `sensitivity: public, visibility: {default: confidential}`, "confidential"},
+		{"own visibility default lowers", ``, `sensitivity: restricted, visibility: {default: internal}`, "internal"},
+		{"own visibility without default", ``, `sensitivity: internal, visibility: {conditions: []}`, "internal"},
+		{"own visibility default alone", ``, `visibility: {default: internal}`, "internal"},
+		{"own visibility of a wrong type", ``, `sensitivity: public, visibility: confidential`, ""},
+		{"own visibility default of a wrong type", ``, `sensitivity: public, visibility: {default: [public]}`, ""},
+		{"own visibility default outside the vocabulary", ``, `sensitivity: public, visibility: {default: hidden}`, ""},
+		{"a condition is not read",
+			``, `visibility: {default: internal, conditions: [{when: {environment: dev}, then: {sensitivity: public}}]}`, "internal"},
+
+		{"root visibility default", `visibility: {default: confidential}`, ``, "confidential"},
+		{"root visibility before root compliance",
+			"visibility: {default: internal}\ncompliance: {sensitivity: restricted}", ``, "internal"},
+		{"root visibility and a higher unit sensitivity", `visibility: {default: public}`, `sensitivity: restricted`, "restricted"},
+		{"root visibility and a lower unit sensitivity", `visibility: {default: restricted}`, `sensitivity: public`, "restricted"},
+		{"own visibility replaces the root block",
+			`visibility: {default: restricted}`, `sensitivity: internal, visibility: {conditions: []}`, "internal"},
+		{"own visibility default before the root block",
+			`visibility: {default: restricted}`, `visibility: {default: public}`, "public"},
+		{"root visibility of a wrong type", `visibility: public`, `sensitivity: public`, ""},
+	}
+	levels := []string{"public", "internal", "confidential", "restricted"}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			unit := "  - {id: a, path: a.md, intent: x"
+			if tc.unit != "" {
+				unit += ", " + tc.unit
+			}
+			m := parse(t, tc.root+"\nunits:\n"+unit+"}\n")
+			lowest := ""
+			for i := len(levels) - 1; i >= 0; i-- {
+				resp := mustRun(t, m, Request{SensitivityMax: levels[i]})
+				switch code := excluded(resp)["a"]; {
+				case len(resp.Results) == 1:
+					if lowest != "" && i+1 < len(levels) && lowest != levels[i+1] {
+						t.Fatalf("returned under %s but not under a higher ceiling", levels[i])
+					}
+					lowest = levels[i]
+				case tc.want == "" && code != ExcludedSensitivityUnknown:
+					t.Errorf("under %s: code %q, want %q", levels[i], code, ExcludedSensitivityUnknown)
+				case tc.want != "" && code != ExcludedSensitivity:
+					t.Errorf("under %s: code %q, want %q", levels[i], code, ExcludedSensitivity)
+				}
+			}
+			if lowest != tc.want {
+				t.Errorf("the lowest ceiling that returns the unit is %q, want %q", lowest, tc.want)
+			}
+			// Without a ceiling the sensitivity is not looked at.
+			if resp := mustRun(t, m, Request{}); len(resp.Results) != 1 {
+				t.Errorf("without a ceiling the unit is left out: %v", excluded(resp))
+			}
+		})
+	}
+}

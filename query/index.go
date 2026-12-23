@@ -55,8 +55,8 @@ type unit struct {
 	audience            []string
 	scope, kind, format string
 	deprecated          bool
-	// sensitivity is the rank of the effective sensitivity, -1 when it is
-	// not declared or outside the vocabulary.
+	// sensitivity is the rank of the sensitivity a ceiling is compared
+	// with, -1 when it is unknown. See ceilingRank.
 	sensitivity int
 	// requires is the capabilities the unit requires, as capability keys.
 	// requiresInvalid is set when the field is written with a wrong type:
@@ -232,15 +232,7 @@ func newUnit(m *manifest.Manifest, src *manifest.Unit, id string, position int) 
 		u.triggers[i] = Normalize(cutRunes(trigger, maxTriggerLength))
 	}
 
-	// A sensitivity written with a wrong type is not a declaration, and the
-	// root default does not stand in for it: the author meant to say
-	// something about this unit, and what is not known (rule R3).
-	u.sensitivity = -1
-	if !src.Sensitivity.IsInvalid() {
-		if level, ok := m.EffectiveSensitivity(src).Get(); ok {
-			u.sensitivity = sensitivityRank(level)
-		}
-	}
+	u.sensitivity = ceilingRank(m, src)
 
 	if required, ok := src.RequiresCapabilities.Get(); ok {
 		u.requires = make([]string, len(required))
@@ -408,4 +400,104 @@ func clampInt(v int64) int {
 		return math.MinInt32
 	}
 	return int(v)
+}
+
+// unknownSensitivity is the rank of a sensitivity that is not declared, is
+// written with a wrong type or is outside the vocabulary. Under a ceiling a
+// unit of unknown sensitivity is left out (SPEC §4.12: undeclared is unknown,
+// never public).
+const unknownSensitivity = -1
+
+// ceilingRank is the rank of the sensitivity that sensitivity_max is compared
+// with. The request names no environment and no agent role, so no visibility
+// condition can match and visibility.default stands for the block (SPEC
+// §4.16, evaluation semantics). The order is that of SPEC §4.16, precedence:
+//
+//  1. visibility.default of the unit's own visibility block;
+//  2. the unit's sensitivity and the sensitivity of its compliance block,
+//     which SPEC §3.5 calls equivalent: when both are written, the higher;
+//  3. visibility.default of the root block, when the unit has no visibility
+//     block of its own, then the root compliance.sensitivity.
+//
+// Three choices follow rule R3, that a mistake in a field that limits must
+// deny. A value that is written but is not a level (a wrong type, a word
+// outside the vocabulary) makes the sensitivity unknown, and nothing lower
+// in the order stands in for it. A unit that states its own sensitivity
+// under a root visibility default gets the higher of the two, because the
+// specification orders them both ways (the precedence list puts
+// visibility.default first; every other root default yields to the unit).
+// The levels of visibility conditions are not read at all: they apply in an
+// environment the request does not name.
+func ceilingRank(m *manifest.Manifest, src *manifest.Unit) int {
+	if !src.Visibility.IsAbsent() {
+		if rank, written := visibilityDefault(src.Visibility); written {
+			return rank
+		}
+	}
+
+	flat, flatWritten := level(src.Sensitivity)
+	if !src.Compliance.IsAbsent() {
+		block, ok := src.Compliance.Get()
+		if !ok {
+			return unknownSensitivity
+		}
+		if rank, written := level(block.Sensitivity); written {
+			if flatWritten {
+				rank = stricter(flat, rank)
+			}
+			flat, flatWritten = rank, true
+		}
+	}
+
+	if src.Visibility.IsAbsent() {
+		if root, written := visibilityDefault(m.Visibility); written {
+			if flatWritten {
+				return stricter(flat, root)
+			}
+			return root
+		}
+	}
+	if flatWritten {
+		return flat
+	}
+	if block, ok := m.Compliance.Get(); ok {
+		if rank, written := level(block.Sensitivity); written {
+			return rank
+		}
+	}
+	return unknownSensitivity
+}
+
+// level reads one sensitivity field. written is false when the field is
+// absent; a field that is written but is not a level has the unknown rank.
+func level(field manifest.Opt[string]) (rank int, written bool) {
+	if field.IsAbsent() {
+		return 0, false
+	}
+	value, ok := field.Get()
+	if !ok {
+		return unknownSensitivity, true
+	}
+	return sensitivityRank(value), true
+}
+
+// visibilityDefault reads visibility.default of a block. A block of a wrong
+// type counts as written and unknown: it was meant to limit.
+func visibilityDefault(block manifest.Opt[manifest.Visibility]) (rank int, written bool) {
+	if block.IsAbsent() {
+		return 0, false
+	}
+	visibility, ok := block.Get()
+	if !ok {
+		return unknownSensitivity, true
+	}
+	return level(visibility.Default)
+}
+
+// stricter is the higher of two ranks, and unknown when either is unknown.
+func stricter(a, b int) int {
+	if a == unknownSensitivity || b == unknownSensitivity {
+		return unknownSensitivity
+	}
+	return max(a, b)
 }
