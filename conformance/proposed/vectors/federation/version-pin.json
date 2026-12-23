@@ -1,0 +1,522 @@
+{
+  "_note": "Findings FD5 and FD6 in docs/spec-findings.md. A manifests entry may pin the version of the manifest it names (SPEC §3.6 \"Version pinning\"). Each vector gives `version_pin`, `version_policy` (null when absent), the `version` field of the manifest that was read (null when absent) and the `result`: `satisfied`, `not_satisfied`, `pin_invalid` (the pin is not a Semantic Versioning 2.0.0 version) or `unverifiable` (the manifest's version is absent or is not one). Everything but `satisfied` is the warning of SPEC.md:1041 and never an error. A vector with `enforced: true` is read by a consumer that enforces pins: a `version_policy` that was written and is not one of the three values is then `exact` (finding FD6); without `enforced` the policy is read as SPEC.md:763 says. Versions are read by the SemVer 2.0.0 grammar and compared by its precedence rule (semver.org section 11) under all three policies. A vector with `_open: true` pins a reading the spec text does not settle; its note names the alternative. The expected values were written from SPEC.md and semver.org, not produced by the code under test.",
+  "finding": "FD5, FD6",
+  "spec": "SPEC.md §3.6 (lines 762-763, 1025-1047); Semantic Versioning 2.0.0",
+  "vectors": [
+    {
+      "name": "compatible-spec-example-same-major",
+      "pin": "2.1.0",
+      "policy": "compatible",
+      "version": "2.3.0",
+      "result": "satisfied",
+      "note": "SPEC.md:1037: \"pin 2.1.0 is compatible with 2.3.0\"."
+    },
+    {
+      "name": "compatible-spec-example-next-major",
+      "pin": "2.1.0",
+      "policy": "compatible",
+      "version": "3.0.0",
+      "result": "not_satisfied",
+      "note": "SPEC.md:1037: \"but not 3.0.0\"."
+    },
+    {
+      "name": "compatible-is-the-default",
+      "pin": "2.1.0",
+      "policy": null,
+      "version": "2.3.0",
+      "result": "satisfied",
+      "note": "SPEC.md:763: compatible is the default when version_policy is absent. Upstream fixture edge-cases/valid-federation-version-pin-mismatch.yaml omits the policy."
+    },
+    {
+      "name": "compatible-default-next-major",
+      "pin": "2.1.0",
+      "policy": null,
+      "version": "3.0.0",
+      "result": "not_satisfied",
+      "note": "The default policy refuses another major version."
+    },
+    {
+      "name": "compatible-lower-major",
+      "pin": "2.1.0",
+      "policy": "compatible",
+      "version": "1.9.0",
+      "result": "not_satisfied",
+      "note": "Another major version, lower."
+    },
+    {
+      "name": "compatible-same-version",
+      "pin": "2.1.0",
+      "policy": "compatible",
+      "version": "2.1.0",
+      "result": "satisfied",
+      "note": "The pinned version itself."
+    },
+    {
+      "name": "unknown-policy-is-compatible",
+      "pin": "2.1.0",
+      "policy": "strict",
+      "version": "2.9.9",
+      "result": "satisfied",
+      "note": "SPEC.md:763: \"Unknown values MUST be treated as compatible\"."
+    },
+    {
+      "name": "unknown-policy-next-major",
+      "pin": "2.1.0",
+      "policy": "strict",
+      "version": "3.0.0",
+      "result": "not_satisfied",
+      "note": "An unknown policy is compatible, and compatible refuses another major version."
+    },
+    {
+      "name": "unknown-policy-misspelt-exact",
+      "pin": "2.1.0",
+      "policy": "exakt",
+      "version": "2.3.0",
+      "result": "satisfied",
+      "_open": true,
+      "note": "SPEC.md:763 read literally: a misspelt `exact` is `compatible`, so a version the author meant to refuse is accepted. This is the reading of a consumer for which a pin is a warning. The next vector is the same entry read by a consumer that enforces pins. Finding FD6."
+    },
+    {
+      "name": "unknown-policy-misspelt-exact-enforced",
+      "pin": "2.1.0",
+      "policy": "exakt",
+      "version": "2.3.0",
+      "enforced": true,
+      "result": "not_satisfied",
+      "_open": true,
+      "note": "The same entry for a consumer that enforces pins. A pin then limits what is loaded, and a limiting value that is written and cannot be read takes its most restrictive reading (rule R3): the policy is `exact`, and 2.3.0 is not 2.1.0. Against SPEC.md:763. Finding FD6."
+    },
+    {
+      "name": "unknown-policy-enforced-same-version",
+      "pin": "2.1.0",
+      "policy": "exakt",
+      "version": "2.1.0",
+      "enforced": true,
+      "result": "satisfied",
+      "_open": true,
+      "note": "Read as `exact`, the pinned version itself satisfies the pin. Finding FD6."
+    },
+    {
+      "name": "unknown-policy-wrong-case-enforced",
+      "pin": "2.1.0",
+      "policy": "Minimum",
+      "version": "3.0.0",
+      "enforced": true,
+      "result": "not_satisfied",
+      "_open": true,
+      "note": "The vocabulary is lower case. `Minimum` is not `minimum`, so under enforcement it is `exact`; without enforcement it is `compatible` and 3.0.0 is refused as well, for another reason. Finding FD6."
+    },
+    {
+      "name": "absent-policy-enforced-is-the-default",
+      "pin": "2.1.0",
+      "policy": null,
+      "version": "2.3.0",
+      "enforced": true,
+      "result": "satisfied",
+      "_open": true,
+      "note": "An absent version_policy was not written, so nothing is unreadable: the default `compatible` applies under enforcement too (SPEC.md:763). Finding FD6."
+    },
+    {
+      "name": "known-policy-enforced-unchanged",
+      "pin": "2.1.0",
+      "policy": "minimum",
+      "version": "3.0.0",
+      "enforced": true,
+      "result": "satisfied",
+      "_open": true,
+      "note": "Enforcement changes the consequence of a pin that is not satisfied, not the comparison of a policy that can be read."
+    },
+    {
+      "name": "compatible-lower-minor",
+      "pin": "2.1.0",
+      "policy": "compatible",
+      "version": "2.0.0",
+      "result": "satisfied",
+      "_open": true,
+      "note": "SPEC.md:1037: \"Remote major version must match version_pin's major version\" and nothing more, so a version older than the pin is compatible. Finding FD5 proposes: same major and not lower than the pin."
+    },
+    {
+      "name": "compatible-major-zero",
+      "pin": "0.1.0",
+      "policy": "compatible",
+      "version": "0.9.0",
+      "result": "satisfied",
+      "_open": true,
+      "note": "The same rule in major version zero, where SemVer 2.0.0 section 4 says \"Anything MAY change at any time\". Finding FD5."
+    },
+    {
+      "name": "compatible-prerelease-same-major",
+      "pin": "2.1.0",
+      "policy": "compatible",
+      "version": "2.5.0-rc.1",
+      "result": "satisfied",
+      "_open": true,
+      "note": "A pre-release has a major version too. Finding FD5."
+    },
+    {
+      "name": "compatible-prerelease-of-the-pin",
+      "pin": "2.0.0",
+      "policy": "compatible",
+      "version": "2.0.0-alpha",
+      "result": "satisfied",
+      "_open": true,
+      "note": "A pre-release of the pinned version has lower precedence and the same major version. Finding FD5."
+    },
+    {
+      "name": "exact-equal",
+      "pin": "1.0.0",
+      "policy": "exact",
+      "version": "1.0.0",
+      "result": "satisfied",
+      "note": "SPEC.md:1035: \"Remote version MUST equal version_pin\"."
+    },
+    {
+      "name": "exact-patch-differs",
+      "pin": "1.0.0",
+      "policy": "exact",
+      "version": "1.0.1",
+      "result": "not_satisfied",
+      "note": "Not equal."
+    },
+    {
+      "name": "exact-minor-differs",
+      "pin": "1.0.0",
+      "policy": "exact",
+      "version": "1.1.0",
+      "result": "not_satisfied",
+      "note": "Not equal."
+    },
+    {
+      "name": "exact-prerelease-differs",
+      "pin": "1.0.0",
+      "policy": "exact",
+      "version": "1.0.0-rc.1",
+      "result": "not_satisfied",
+      "note": "A pre-release is not its release."
+    },
+    {
+      "name": "exact-prerelease-equal",
+      "pin": "1.0.0-rc.1",
+      "policy": "exact",
+      "version": "1.0.0-rc.1",
+      "result": "satisfied",
+      "note": "Equal pre-releases."
+    },
+    {
+      "name": "exact-build-metadata-differs",
+      "pin": "1.0.0+build.1",
+      "policy": "exact",
+      "version": "1.0.0+build.2",
+      "result": "satisfied",
+      "_open": true,
+      "note": "SemVer 2.0.0 section 10: \"two versions that differ only in the build metadata, have the same precedence\". The spec says \"equal\" and does not say whether that is precedence or text. Finding FD5."
+    },
+    {
+      "name": "exact-build-metadata-on-one-side",
+      "pin": "1.0.0",
+      "policy": "exact",
+      "version": "1.0.0+20260101",
+      "result": "satisfied",
+      "_open": true,
+      "note": "As above. Finding FD5."
+    },
+    {
+      "name": "minimum-equal",
+      "pin": "1.0.0",
+      "policy": "minimum",
+      "version": "1.0.0",
+      "result": "satisfied",
+      "note": "SPEC.md:1036: \"Remote version MUST be >= version_pin (semver comparison)\"."
+    },
+    {
+      "name": "minimum-higher-patch",
+      "pin": "1.0.0",
+      "policy": "minimum",
+      "version": "1.0.1",
+      "result": "satisfied",
+      "note": "Higher."
+    },
+    {
+      "name": "minimum-higher-major",
+      "pin": "1.0.0",
+      "policy": "minimum",
+      "version": "2.0.0",
+      "result": "satisfied",
+      "note": "minimum has no upper bound."
+    },
+    {
+      "name": "minimum-lower",
+      "pin": "1.2.0",
+      "policy": "minimum",
+      "version": "1.1.9",
+      "result": "not_satisfied",
+      "note": "Lower."
+    },
+    {
+      "name": "minimum-numeric-not-lexical-minor",
+      "pin": "1.9.0",
+      "policy": "minimum",
+      "version": "1.10.0",
+      "result": "satisfied",
+      "note": "SemVer 2.0.0 section 11.2: major, minor and patch are compared numerically. As text, \"1.10.0\" sorts before \"1.9.0\"."
+    },
+    {
+      "name": "minimum-numeric-not-lexical-major",
+      "pin": "9.0.0",
+      "policy": "minimum",
+      "version": "10.0.0",
+      "result": "satisfied",
+      "note": "As above, for the major version."
+    },
+    {
+      "name": "minimum-numeric-not-lexical-refused",
+      "pin": "1.10.0",
+      "policy": "minimum",
+      "version": "1.9.0",
+      "result": "not_satisfied",
+      "note": "The reverse."
+    },
+    {
+      "name": "minimum-prerelease-below-its-release",
+      "pin": "2.1.0",
+      "policy": "minimum",
+      "version": "2.1.0-rc.1",
+      "result": "not_satisfied",
+      "note": "SemVer 2.0.0 section 11.3: \"a pre-release version has lower precedence than the associated normal version\"."
+    },
+    {
+      "name": "minimum-prerelease-above-lower-release",
+      "pin": "2.0.0",
+      "policy": "minimum",
+      "version": "2.1.0-rc.1",
+      "result": "satisfied",
+      "note": "2.1.0-rc.1 is higher than 2.0.0."
+    },
+    {
+      "name": "minimum-build-metadata-ignored",
+      "pin": "1.0.0+b",
+      "policy": "minimum",
+      "version": "1.0.0+a",
+      "result": "satisfied",
+      "note": "SemVer 2.0.0 section 10: build metadata is ignored in precedence."
+    },
+    {
+      "name": "minimum-number-beyond-64-bits",
+      "pin": "1.0.0",
+      "policy": "minimum",
+      "version": "99999999999999999999999.0.0",
+      "result": "satisfied",
+      "note": "The grammar sets no upper bound on a numeric identifier, so the comparison must not overflow."
+    },
+    {
+      "name": "precedence-1.0.0-alpha-below-1.0.0-alpha.1",
+      "pin": "1.0.0-alpha",
+      "policy": "minimum",
+      "version": "1.0.0-alpha.1",
+      "result": "satisfied",
+      "note": "SemVer 2.0.0 section 11.4, the example chain: 1.0.0-alpha < 1.0.0-alpha.1."
+    },
+    {
+      "name": "precedence-1.0.0-alpha.1-not-below-1.0.0-alpha",
+      "pin": "1.0.0-alpha.1",
+      "policy": "minimum",
+      "version": "1.0.0-alpha",
+      "result": "not_satisfied",
+      "note": "The reverse of the pair above."
+    },
+    {
+      "name": "precedence-1.0.0-alpha.1-below-1.0.0-alpha.beta",
+      "pin": "1.0.0-alpha.1",
+      "policy": "minimum",
+      "version": "1.0.0-alpha.beta",
+      "result": "satisfied",
+      "note": "SemVer 2.0.0 section 11.4, the example chain: 1.0.0-alpha.1 < 1.0.0-alpha.beta."
+    },
+    {
+      "name": "precedence-1.0.0-alpha.beta-not-below-1.0.0-alpha.1",
+      "pin": "1.0.0-alpha.beta",
+      "policy": "minimum",
+      "version": "1.0.0-alpha.1",
+      "result": "not_satisfied",
+      "note": "The reverse of the pair above."
+    },
+    {
+      "name": "precedence-1.0.0-alpha.beta-below-1.0.0-beta",
+      "pin": "1.0.0-alpha.beta",
+      "policy": "minimum",
+      "version": "1.0.0-beta",
+      "result": "satisfied",
+      "note": "SemVer 2.0.0 section 11.4, the example chain: 1.0.0-alpha.beta < 1.0.0-beta."
+    },
+    {
+      "name": "precedence-1.0.0-beta-not-below-1.0.0-alpha.beta",
+      "pin": "1.0.0-beta",
+      "policy": "minimum",
+      "version": "1.0.0-alpha.beta",
+      "result": "not_satisfied",
+      "note": "The reverse of the pair above."
+    },
+    {
+      "name": "precedence-1.0.0-beta-below-1.0.0-beta.2",
+      "pin": "1.0.0-beta",
+      "policy": "minimum",
+      "version": "1.0.0-beta.2",
+      "result": "satisfied",
+      "note": "SemVer 2.0.0 section 11.4, the example chain: 1.0.0-beta < 1.0.0-beta.2."
+    },
+    {
+      "name": "precedence-1.0.0-beta.2-not-below-1.0.0-beta",
+      "pin": "1.0.0-beta.2",
+      "policy": "minimum",
+      "version": "1.0.0-beta",
+      "result": "not_satisfied",
+      "note": "The reverse of the pair above."
+    },
+    {
+      "name": "precedence-1.0.0-beta.2-below-1.0.0-beta.11",
+      "pin": "1.0.0-beta.2",
+      "policy": "minimum",
+      "version": "1.0.0-beta.11",
+      "result": "satisfied",
+      "note": "SemVer 2.0.0 section 11.4, the example chain: 1.0.0-beta.2 < 1.0.0-beta.11."
+    },
+    {
+      "name": "precedence-1.0.0-beta.11-not-below-1.0.0-beta.2",
+      "pin": "1.0.0-beta.11",
+      "policy": "minimum",
+      "version": "1.0.0-beta.2",
+      "result": "not_satisfied",
+      "note": "The reverse of the pair above."
+    },
+    {
+      "name": "precedence-1.0.0-beta.11-below-1.0.0-rc.1",
+      "pin": "1.0.0-beta.11",
+      "policy": "minimum",
+      "version": "1.0.0-rc.1",
+      "result": "satisfied",
+      "note": "SemVer 2.0.0 section 11.4, the example chain: 1.0.0-beta.11 < 1.0.0-rc.1."
+    },
+    {
+      "name": "precedence-1.0.0-rc.1-not-below-1.0.0-beta.11",
+      "pin": "1.0.0-rc.1",
+      "policy": "minimum",
+      "version": "1.0.0-beta.11",
+      "result": "not_satisfied",
+      "note": "The reverse of the pair above."
+    },
+    {
+      "name": "precedence-1.0.0-rc.1-below-1.0.0",
+      "pin": "1.0.0-rc.1",
+      "policy": "minimum",
+      "version": "1.0.0",
+      "result": "satisfied",
+      "note": "SemVer 2.0.0 section 11.4, the example chain: 1.0.0-rc.1 < 1.0.0."
+    },
+    {
+      "name": "precedence-1.0.0-not-below-1.0.0-rc.1",
+      "pin": "1.0.0",
+      "policy": "minimum",
+      "version": "1.0.0-rc.1",
+      "result": "not_satisfied",
+      "note": "The reverse of the pair above."
+    },
+    {
+      "name": "pin-two-parts",
+      "pin": "2.1",
+      "policy": "compatible",
+      "version": "2.1.0",
+      "result": "pin_invalid",
+      "note": "SPEC.md:762: version_pin is a \"Semver version\". 2.1 is not one, so nothing satisfies it."
+    },
+    {
+      "name": "pin-v-prefix",
+      "pin": "v2.1.0",
+      "policy": "compatible",
+      "version": "2.1.0",
+      "result": "pin_invalid",
+      "note": "SemVer 2.0.0 FAQ: \"v1.2.3\" is not a semantic version."
+    },
+    {
+      "name": "pin-leading-zero",
+      "pin": "02.1.0",
+      "policy": "compatible",
+      "version": "2.1.0",
+      "result": "pin_invalid",
+      "note": "A numeric identifier has no leading zero (section 2)."
+    },
+    {
+      "name": "pin-range-syntax",
+      "pin": "^2.1.0",
+      "policy": "compatible",
+      "version": "2.1.0",
+      "result": "pin_invalid",
+      "note": "A range is not a version; the policy is the range."
+    },
+    {
+      "name": "pin-empty-prerelease",
+      "pin": "2.1.0-",
+      "policy": "exact",
+      "version": "2.1.0",
+      "result": "pin_invalid",
+      "note": "An identifier is never empty (section 9)."
+    },
+    {
+      "name": "pin-not-semver-same-text",
+      "pin": "2024.1",
+      "policy": "exact",
+      "version": "2024.1",
+      "result": "pin_invalid",
+      "_open": true,
+      "note": "The two texts are equal and neither is a version. SPEC.md:1035 says \"equal\"; SPEC.md:762 says the pin is a Semver version. Finding FD5."
+    },
+    {
+      "name": "version-absent",
+      "pin": "1.0.0",
+      "policy": "compatible",
+      "version": null,
+      "result": "unverifiable",
+      "note": "The manifest declares no version, so the pin cannot be shown to hold. It is a warning like any mismatch (SPEC.md:1041) and is never read as satisfied."
+    },
+    {
+      "name": "version-two-parts",
+      "pin": "1.0.0",
+      "policy": "compatible",
+      "version": "1.0",
+      "result": "unverifiable",
+      "note": "The manifest's version is not a SemVer version."
+    },
+    {
+      "name": "version-v-prefix",
+      "pin": "1.0.0",
+      "policy": "exact",
+      "version": "v1.0.0",
+      "result": "unverifiable",
+      "note": "As above."
+    },
+    {
+      "name": "version-leading-zero-in-prerelease",
+      "pin": "1.0.0",
+      "policy": "minimum",
+      "version": "1.0.0-01",
+      "result": "unverifiable",
+      "note": "A numeric pre-release identifier has no leading zero (section 9)."
+    },
+    {
+      "name": "version-surrounding-space",
+      "pin": "1.0.0",
+      "policy": "exact",
+      "version": " 1.0.0",
+      "result": "unverifiable",
+      "note": "No trimming: the field is compared as written."
+    },
+    {
+      "name": "version-build-leading-zero-allowed",
+      "pin": "1.0.0",
+      "policy": "exact",
+      "version": "1.0.0+001",
+      "result": "satisfied",
+      "_open": true,
+      "note": "A build identifier may have leading zeros (section 10), so this is a version, and its precedence is that of 1.0.0."
+    }
+  ]
+}

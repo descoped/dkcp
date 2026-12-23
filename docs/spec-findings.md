@@ -1450,6 +1450,51 @@ of the validator, so no vector pins one.
 
 ---
 
+## 17. Findings from federation (FD1 to FD18)
+
+Found while writing `federation`: the declared graph of a `manifests` block and its resolution from local mirrors
+and over HTTPS, through `federation/netguard`. The full evidence is in
+[`findings-inbox/federation.md`](findings-inbox/federation.md). The 15 upstream fixtures with a `manifests` block
+hold 19 entries, which read as 15 active, 1 `id_invalid`, 1 `duplicate_id` and 2 `url_not_https`
+(`conformance/federation_test.go`). No upstream fixture resolves a federation, so the decisions are pinned by 187
+proposed vectors in `conformance/proposed/vectors/federation/`, 76 of them marked open.
+
+### State of the earlier findings after implementation
+
+| Finding | State | What the implementation added or corrected |
+|---|---|---|
+| T6 | confirmed | The tier of a fetched manifest is not known when its entries are read, so the default is one hop and the caller decides per source (FD1). A second number for the depth exists in RFC-0003 (FD2). Trust is not read or changed here: the package returns the digest, the origin and the signature envelope |
+| T7 | confirmed | Every request, each redirect included, goes through `federation/netguard`. A test counts the connections a loopback listener accepts when an entry or a redirect names it: none |
+| P7 | extended | Bounds on the walk as well as on a file: requests per session with signature envelopes included (100), entries listed per session (1,000), concurrent fetches (4), the signature envelope (64 KiB). The limit of 50 counts attempts (FD4) |
+| Q7 | confirmed | The effective date is a parameter and is required; a date is the whole UTC day. An unreadable bound on an entry is never active (FD9) |
+| V6 | confirmed | Two of the fixtures without an expected file are federation fixtures; `level3/valid-with-freshness-and-capabilities` reads as `url_not_https` (FD16) |
+| R1, R3 | applied | R1: of two entries with one id the first is used (FD10). R3: an unknown `relationship` grants nothing and keeps the floor of C21 (FD13); an unknown `version_policy` is `exact` for a consumer that enforces pins (FD6) |
+
+### New findings
+
+| # | Finding | Resolution in dkcp | Proposed spec change |
+|---|---|---|---|
+| FD1 | How far a resolver follows the graph has three answers: "the full transitive graph" (`:935`), no traversal below `trusted` (`:4730`), one hop for `declared` scope (`:4196`). Confirms T6 | One hop. The entries of a fetched manifest end in `not_followed` until the caller decides for that source (`Options.Follow`) | A resolver MUST NOT fetch the entries of a manifest it has not rendered at `trusted`; `:935` applies to trusted manifests |
+| FD2 | The depth limit is 5 in `SPEC.md:4018` and 3 in `RFC-0003:220`, and neither says how depth is counted | Depth is the number of edges from the primary manifest; default 5; depth 6 is `limit_depth` | One number in §3.6 with the counting rule |
+| FD3 | "A visited set of resolved manifest URLs" (`:940`) does not say when two URLs are one manifest, what a redirect adds, or how a primary manifest read from a file enters the set | One identity (lower-case scheme and host, no `:443`, no fragment, path and query as written; an escape is not decoded and its case not changed, a space in the path is encoded); the redirect target is added after its level; without a primary URL, a source with the primary's digest is a `cycle`. Userinfo, a zone, a bad port and a query that cannot be sent are refused | Define the resolved URL, with or without the equivalences of RFC 3986 §6.2.2; forbid userinfo in `url` |
+| FD4 | The limit of 50 does not say whether the primary, a failed fetch or a mirror counts; the size and unit limits name "remote manifests" only; "1 MB" has no byte count; no limit names the requests for signature envelopes (adds to P7) | The primary is not counted, every attempt is; a mirror has the same limits; 1 MB is 1,048,576 bytes. One number bounds the requests, envelopes included: `Limits.MaxRequests`, 100 by default | State each, and a limit on requests |
+| FD5 | The pin comparison is underspecified: `exact` (text or precedence), `compatible` (a lower minor, major 0), a value that is not a version, an absent `version` | Semantic Versioning 2.0.0 precedence; `compatible` is the same major and no more; `version_pin_invalid` and `version_pin_unverifiable` are not satisfied | Precedence by Semantic Versioning; `compatible` as the caret rule |
+| FD6 | A pin is a warning by rule (`:1041`), and an unknown policy is `compatible` (`:763`), so a misspelt `exact` accepts more | Default: the source resolves and carries the outcome; an unknown policy is `compatible`. `Options.EnforcePins`: `version_pin_not_satisfied`, manifest withheld, and an unknown policy is read as `exact` (R3, against `:763`) | A consumer MAY enforce; one that does reads an unknown policy as `exact` |
+| FD7 | `local_mirror` has four open cases: the file exists and cannot be used; the entry is in a fetched manifest; the entry is in a mirror; the path leaves the directory | An unusable mirror is not replaced by the `url`, and neither is a `local_mirror` that breaks the path rule or is not text (`mirror_refused`, the same on every system); a fetched manifest's mirror is never read; a mirror's own mirror is relative to it; the path is checked and opened through `os.Root` | Add the cases to the resolution order |
+| FD8 | "The manifest URL with `.sig` appended" (`:4580`) breaks with a query or an empty path, and does not say which URL after a redirect or what a failed request means | `.sig` on the path of the final URL. Three states: found, absent (404, 410), unavailable (anything else) | Append to the path of the final URL; an unknown signature state is not `unsigned` |
+| FD9 | Supersession: whether a chain is followed, what a consumer does with a cycle, what an unreadable bound means | Only the successor's own window is asked; every entry on a cycle is excluded; an unreadable bound is never active | State each |
+| FD10 | The rules for `id` and `url` are validator rules; nothing says what a resolver does with an entry that breaks them | The entry is not fetched and has its own state; the first entry with an id keeps it (R1); the others resolve | A resolver MUST NOT fetch an invalid entry; first id wins |
+| FD11 | The spec defines no cache: no directory, no lifetime per `update_frequency`, no conditional request. No media type, no request header | No cache. `GET` with `User-Agent: kcp-client` only. `Content-Type` is recorded, not judged; an unrequested `Content-Encoding` is refused (R6) | Define the cache or call the field a hint; name a media type |
+| FD12 | Nothing says which answers are a failure, how many redirects are followed, or where an entry's `auth` credential may be sent | 200 only; 404 and 410 `not_found`; 401 and 403 `unauthorized`; five redirects, each HTTPS and address-checked; no credential is sent; `on_failure` is left to the units | A short list in §14.3 |
+| FD13 | An unknown `relationship` is ignored (`:778`), which drops the floor C21 puts on a `governs` edge | Relation `unknown`: `Governs()` is false, `MayGovern()` is true (R3 in both directions) | Treat an undefined value as `governs` for C21, or make it a validator error |
+| FD14 | `context` labels: letter case and a list of the wrong type are not covered | Compared exactly; a `context` that is not a list of strings matches no environment; skipping by `context` or `archive` is the caller's option | State the comparison |
+| FD15 | An id is local to one `manifests` block, and `source_manifest` (`:4120`) is one id: past one hop it does not name a source | A source is its position in the result and its parent's; units stay with their source and are never merged | `source_manifest` as a path of ids, or defined for one hop only |
+| FD16 | The suite judges its 15 federation fixtures as documents. The cycle and diamond fixtures hold only the hub; two have no expected file (adds to C1, C5, V6) | A conformance test with asserted totals, and resolution against the manifests the fixtures' comments describe | A resolution family; the format of `resolution.json` is offered |
+| FD17 | No order of resolution is given; the corpus example orders by relationship. With a limit of 50 the order decides what is read | Declaration order, breadth first; results in that order | State the order |
+| FD18 | The fetch timeout (`:951-952`) does not say what it covers, and nothing says that a manifest must arrive whole. A response can be complete after the timeout, and a body without a declared length can end early and cleanly | The timeout runs to the last byte of the body; a response complete after it is `timed_out`, a session that ended is `cancelled`, for the manifest and its signature file. A body shorter than its declared length is `fetch_failed`. A clean short body is not detected by the fetch: the digest and the signature are what detect it | State what the timeout covers and that a late response is not used |
+
+---
+
 ## 18. Findings from minimal YAML edits (Y1 to Y5)
 
 Found while writing `yamledit`, the engine that changes one value in a manifest and leaves every other byte as it
@@ -1468,4 +1513,3 @@ by parsing the result again, and an edit that cannot be made exactly is refused 
 
 **Fixtures.** Y1 is pinned by the four pairs in `conformance/proposed/fixtures/yaml/` (V15). Y2 and Y4 are pinned by `yamledit`'s
 tests (295 named cases); proposed vectors for writing a scalar follow with `sync`.
-

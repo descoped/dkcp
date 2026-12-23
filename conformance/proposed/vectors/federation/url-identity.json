@@ -1,0 +1,373 @@
+{
+  "_note": "Findings FD3 and FD8 in docs/spec-findings.md. SPEC §3.6 requires \"a visited set of resolved manifest URLs\" and gives no rule for when two URLs are the same manifest. Each vector gives a `url` as written in a manifests entry, its `identity` (the text the visited set compares and the URL that is requested; null when the URL is refused), the `state` of a refusal (`url_not_https`, `url_invalid`, empty when accepted) and the `signature_url` where the signature envelope is looked for (SPEC §16.2a; null when refused). The identity rule is the one SPEC §3.12 gives for serving.manifest, except that the query is kept. A vector with `_open: true` pins a choice the spec text does not settle. The expected values were written from SPEC.md and RFC 3986, not produced by the code under test.",
+  "finding": "FD3, FD8",
+  "spec": "SPEC.md §3.6 (940-943), §3.12 (1324-1327), §14.3 (4010-4017), §16.2a (4578-4580); RFC 3986",
+  "vectors": [
+    {
+      "name": "plain",
+      "url": "https://example.com/knowledge.yaml",
+      "identity": "https://example.com/knowledge.yaml",
+      "state": "",
+      "signature_url": "https://example.com/knowledge.yaml.sig",
+      "note": "SPEC.md:4579-4580: the envelope is \"at the manifest URL with .sig appended\"."
+    },
+    {
+      "name": "scheme-and-host-lower-cased",
+      "url": "HTTPS://Example.COM/Team/Knowledge.yaml",
+      "identity": "https://example.com/Team/Knowledge.yaml",
+      "state": "",
+      "signature_url": "https://example.com/Team/Knowledge.yaml.sig",
+      "_open": true,
+      "note": "Scheme and host are case-insensitive (RFC 3986 section 6.2.2.1); the path is kept as written. The rule of SPEC.md:1324-1327 for serving.manifest, applied to the visited set."
+    },
+    {
+      "name": "default-port-removed",
+      "url": "https://example.com:443/knowledge.yaml",
+      "identity": "https://example.com/knowledge.yaml",
+      "state": "",
+      "signature_url": "https://example.com/knowledge.yaml.sig",
+      "_open": true,
+      "note": "SPEC.md:1325: \"removing a default :443 port\"."
+    },
+    {
+      "name": "empty-port-removed",
+      "url": "https://example.com:/knowledge.yaml",
+      "identity": "https://example.com/knowledge.yaml",
+      "state": "",
+      "signature_url": "https://example.com/knowledge.yaml.sig",
+      "_open": true,
+      "note": "An empty port is the default port (RFC 3986 section 3.2.3)."
+    },
+    {
+      "name": "other-port-kept",
+      "url": "https://example.com:8443/knowledge.yaml",
+      "identity": "https://example.com:8443/knowledge.yaml",
+      "state": "",
+      "signature_url": "https://example.com:8443/knowledge.yaml.sig",
+      "note": "Another port is another server."
+    },
+    {
+      "name": "port-leading-zeros",
+      "url": "https://example.com:08443/knowledge.yaml",
+      "identity": "https://example.com:8443/knowledge.yaml",
+      "state": "",
+      "signature_url": "https://example.com:8443/knowledge.yaml.sig",
+      "_open": true,
+      "note": "A port is a number (RFC 3986 section 3.2.3), so 08443 and 8443 are one server."
+    },
+    {
+      "name": "port-out-of-range",
+      "url": "https://example.com:99999/knowledge.yaml",
+      "identity": null,
+      "state": "url_invalid",
+      "signature_url": null,
+      "_open": true,
+      "note": "No server listens on a port above 65535. The entry is refused when it is read, not when it is fetched."
+    },
+    {
+      "name": "port-zero",
+      "url": "https://example.com:0/knowledge.yaml",
+      "identity": null,
+      "state": "url_invalid",
+      "signature_url": null,
+      "_open": true,
+      "note": "Port 0 is not a port a client can connect to."
+    },
+    {
+      "name": "fragment-removed",
+      "url": "https://example.com/knowledge.yaml#units",
+      "identity": "https://example.com/knowledge.yaml",
+      "state": "",
+      "signature_url": "https://example.com/knowledge.yaml.sig",
+      "_open": true,
+      "note": "A fragment is never sent to the server, so it cannot name another manifest."
+    },
+    {
+      "name": "query-kept",
+      "url": "https://example.com/knowledge.yaml?ref=v2",
+      "identity": "https://example.com/knowledge.yaml?ref=v2",
+      "state": "",
+      "signature_url": "https://example.com/knowledge.yaml.sig?ref=v2",
+      "_open": true,
+      "note": "SPEC.md:1326 strips the query for serving.manifest. For the visited set it is kept: two queries can name two manifests. The suffix .sig goes on the path; appended to the URL text it would become part of the query value."
+    },
+    {
+      "name": "empty-path-is-root",
+      "url": "https://example.com",
+      "identity": "https://example.com/",
+      "state": "",
+      "signature_url": "https://example.com/.sig",
+      "_open": true,
+      "note": "An empty path and / are the same request (RFC 3986 section 6.2.3). Appending .sig to the URL text would give https://example.com.sig, which is another host."
+    },
+    {
+      "name": "dot-segments-kept",
+      "url": "https://example.com/a/../knowledge.yaml",
+      "identity": "https://example.com/a/../knowledge.yaml",
+      "state": "",
+      "signature_url": "https://example.com/a/../knowledge.yaml.sig",
+      "_open": true,
+      "note": "SPEC.md:1326-1327: \"The path is compared exactly (no percent-decoding, no trailing-slash or dot-segment normalization)\"."
+    },
+    {
+      "name": "percent-encoding-kept",
+      "url": "https://example.com/%7Eteam/knowledge.yaml",
+      "identity": "https://example.com/%7Eteam/knowledge.yaml",
+      "state": "",
+      "signature_url": "https://example.com/%7Eteam/knowledge.yaml.sig",
+      "_open": true,
+      "note": "As above: %7E is not decoded to ~."
+    },
+    {
+      "name": "percent-encoding-lower-case-hex-kept",
+      "url": "https://example.com/a%2fb/knowledge.yaml",
+      "identity": "https://example.com/a%2fb/knowledge.yaml",
+      "state": "",
+      "signature_url": "https://example.com/a%2fb/knowledge.yaml.sig",
+      "_open": true,
+      "note": "The letter case of an escape is not changed. RFC 3986 section 6.2.2.1 calls %2f and %2F equivalent; SPEC.md:1326-1327 compares the path exactly. Kept apart: a server may answer the two differently, and reading one manifest twice costs one fetch within the limits, where reading two manifests as one would lose one. Finding FD3."
+    },
+    {
+      "name": "percent-encoding-upper-case-hex-kept",
+      "url": "https://example.com/a%2Fb/knowledge.yaml",
+      "identity": "https://example.com/a%2Fb/knowledge.yaml",
+      "state": "",
+      "signature_url": "https://example.com/a%2Fb/knowledge.yaml.sig",
+      "_open": true,
+      "note": "The other spelling of the previous vector. The two are two identities. Finding FD3."
+    },
+    {
+      "name": "encoded-unreserved-character-kept",
+      "url": "https://example.com/%41cme/knowledge.yaml",
+      "identity": "https://example.com/%41cme/knowledge.yaml",
+      "state": "",
+      "signature_url": "https://example.com/%41cme/knowledge.yaml.sig",
+      "_open": true,
+      "note": "%41 is the letter A, an unreserved character, and RFC 3986 section 6.2.2.2 would decode it. SPEC.md:1326: \"no percent-decoding\". Not decoded: this is not the identity of the next vector. Finding FD3."
+    },
+    {
+      "name": "unreserved-character-as-written",
+      "url": "https://example.com/Acme/knowledge.yaml",
+      "identity": "https://example.com/Acme/knowledge.yaml",
+      "state": "",
+      "signature_url": "https://example.com/Acme/knowledge.yaml.sig",
+      "_open": true,
+      "note": "The other spelling of the previous vector. The two are two identities. Finding FD3."
+    },
+    {
+      "name": "space-in-path-is-encoded",
+      "url": "https://example.com/team docs/knowledge.yaml",
+      "identity": "https://example.com/team%20docs/knowledge.yaml",
+      "state": "",
+      "signature_url": "https://example.com/team%20docs/knowledge.yaml.sig",
+      "_open": true,
+      "note": "A space cannot stand in a request line. It is percent-encoded, which is the request an HTTP client sends for this text, so the identity is the URL that is requested. Finding FD3."
+    },
+    {
+      "name": "encoded-space-in-path-kept",
+      "url": "https://example.com/team%20docs/knowledge.yaml",
+      "identity": "https://example.com/team%20docs/knowledge.yaml",
+      "state": "",
+      "signature_url": "https://example.com/team%20docs/knowledge.yaml.sig",
+      "_open": true,
+      "note": "The previous vector written in URL form: the same identity, one fetch. Finding FD3."
+    },
+    {
+      "name": "non-ascii-in-path-is-encoded",
+      "url": "https://example.com/blåbær/knowledge.yaml",
+      "identity": "https://example.com/bl%C3%A5b%C3%A6r/knowledge.yaml",
+      "state": "",
+      "signature_url": "https://example.com/bl%C3%A5b%C3%A6r/knowledge.yaml.sig",
+      "_open": true,
+      "note": "A byte outside ASCII is percent-encoded as its UTF-8 bytes, with upper-case hexadecimal digits (RFC 3986 section 2.5). Finding FD3."
+    },
+    {
+      "name": "invalid-escape-in-path-refused",
+      "url": "https://example.com/a%zz/knowledge.yaml",
+      "identity": null,
+      "state": "url_invalid",
+      "signature_url": null,
+      "_open": true,
+      "note": "A % that does not start an escape: the text is not a URL. It is refused when the entry is read, not repaired. Finding FD3."
+    },
+    {
+      "name": "space-in-query-refused",
+      "url": "https://example.com/knowledge.yaml?ref=release 2",
+      "identity": null,
+      "state": "url_invalid",
+      "signature_url": null,
+      "_open": true,
+      "note": "The query is kept exactly as written, and it is sent as written. A query with a space cannot be sent, and encoding it would be a guess (%20 or +). Refused. Finding FD3."
+    },
+    {
+      "name": "non-ascii-in-query-refused",
+      "url": "https://example.com/knowledge.yaml?team=blåbær",
+      "identity": null,
+      "state": "url_invalid",
+      "signature_url": null,
+      "_open": true,
+      "note": "As above for a byte outside ASCII in the query. Finding FD3."
+    },
+    {
+      "name": "invalid-escape-in-query-refused",
+      "url": "https://example.com/knowledge.yaml?ref=%zz",
+      "identity": null,
+      "state": "url_invalid",
+      "signature_url": null,
+      "_open": true,
+      "note": "As for the path: a % that does not start an escape. Finding FD3."
+    },
+    {
+      "name": "internationalised-host-kept",
+      "url": "https://blåbær.example/knowledge.yaml",
+      "identity": "https://blåbær.example/knowledge.yaml",
+      "state": "",
+      "signature_url": "https://blåbær.example/knowledge.yaml.sig",
+      "_open": true,
+      "note": "A host is compared as text. The same name written with xn-- labels (https://xn--blbr-roah.example/) is another identity, although both reach one server: one manifest may be fetched twice, within the limits. Finding FD3."
+    },
+    {
+      "name": "trailing-slash-kept",
+      "url": "https://example.com/team/",
+      "identity": "https://example.com/team/",
+      "state": "",
+      "signature_url": "https://example.com/team/.sig",
+      "_open": true,
+      "note": "As above."
+    },
+    {
+      "name": "host-trailing-dot-kept",
+      "url": "https://example.com./knowledge.yaml",
+      "identity": "https://example.com./knowledge.yaml",
+      "state": "",
+      "signature_url": "https://example.com./knowledge.yaml.sig",
+      "_open": true,
+      "note": "Only the letter case of the host is normalised."
+    },
+    {
+      "name": "ipv6-literal",
+      "url": "https://[2001:DB8::1]/knowledge.yaml",
+      "identity": "https://[2001:db8::1]/knowledge.yaml",
+      "state": "",
+      "signature_url": "https://[2001:db8::1]/knowledge.yaml.sig",
+      "_open": true,
+      "note": "An IPv6 literal keeps its brackets and is lower-cased."
+    },
+    {
+      "name": "ipv6-literal-default-port",
+      "url": "https://[2001:db8::1]:443/knowledge.yaml",
+      "identity": "https://[2001:db8::1]/knowledge.yaml",
+      "state": "",
+      "signature_url": "https://[2001:db8::1]/knowledge.yaml.sig",
+      "_open": true,
+      "note": "The default port is removed here too."
+    },
+    {
+      "name": "http-refused",
+      "url": "http://example.com/knowledge.yaml",
+      "identity": null,
+      "state": "url_not_https",
+      "signature_url": null,
+      "note": "SPEC.md:4010: \"Plain HTTP URLs MUST be rejected\". Upstream fixture edge-cases/invalid-federation-http-url."
+    },
+    {
+      "name": "no-scheme-refused",
+      "url": "/security/knowledge.yaml",
+      "identity": null,
+      "state": "url_not_https",
+      "signature_url": null,
+      "note": "A relative reference has no scheme. Upstream fixture level3/valid-with-freshness-and-capabilities.yaml declares this url."
+    },
+    {
+      "name": "scheme-relative-refused",
+      "url": "//example.com/knowledge.yaml",
+      "identity": null,
+      "state": "url_not_https",
+      "signature_url": null,
+      "note": "No scheme."
+    },
+    {
+      "name": "file-scheme-refused",
+      "url": "file:///etc/knowledge.yaml",
+      "identity": null,
+      "state": "url_not_https",
+      "signature_url": null,
+      "note": "Only https."
+    },
+    {
+      "name": "ftp-scheme-refused",
+      "url": "ftp://example.com/knowledge.yaml",
+      "identity": null,
+      "state": "url_not_https",
+      "signature_url": null,
+      "note": "Only https."
+    },
+    {
+      "name": "empty-refused",
+      "url": "",
+      "identity": null,
+      "state": "url_invalid",
+      "signature_url": null,
+      "note": "SPEC.md:756: url is REQUIRED."
+    },
+    {
+      "name": "no-host-refused",
+      "url": "https:///knowledge.yaml",
+      "identity": null,
+      "state": "url_invalid",
+      "signature_url": null,
+      "note": "No host to connect to."
+    },
+    {
+      "name": "opaque-refused",
+      "url": "https:example.com/knowledge.yaml",
+      "identity": null,
+      "state": "url_invalid",
+      "signature_url": null,
+      "note": "No authority part."
+    },
+    {
+      "name": "user-information-refused",
+      "url": "https://user:secret@example.com/knowledge.yaml",
+      "identity": null,
+      "state": "url_invalid",
+      "signature_url": null,
+      "_open": true,
+      "note": "The spec does not mention user information in a manifest URL. It would send a credential the manifest author chose."
+    },
+    {
+      "name": "host-disguised-by-user-information",
+      "url": "https://example.com@other.example/knowledge.yaml",
+      "identity": null,
+      "state": "url_invalid",
+      "signature_url": null,
+      "_open": true,
+      "note": "The host is other.example; example.com is user information."
+    },
+    {
+      "name": "space-in-host-refused",
+      "url": "https://exa mple.com/knowledge.yaml",
+      "identity": null,
+      "state": "url_invalid",
+      "signature_url": null,
+      "note": "Not a URL."
+    },
+    {
+      "name": "control-character-refused",
+      "url": "https://example.com/know\nledge.yaml",
+      "identity": null,
+      "state": "url_invalid",
+      "signature_url": null,
+      "note": "Not a URL."
+    },
+    {
+      "name": "zone-refused",
+      "url": "https://[fe80::1%25eth0]/knowledge.yaml",
+      "identity": null,
+      "state": "url_invalid",
+      "signature_url": null,
+      "_open": true,
+      "note": "A zone selects an interface of the fetching machine."
+    }
+  ]
+}
