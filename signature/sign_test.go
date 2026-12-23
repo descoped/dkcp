@@ -166,10 +166,12 @@ func TestSignRefusals(t *testing.T) {
 	}
 }
 
-// TestSignedKeyIDSurvives: a key id with characters that need escaping in JSON comes back exactly.
+// TestSignedKeyIDSurvives: a key id with characters that need escaping in JSON comes back exactly. A key id with a
+// control character or white space at an end is not written at all (CheckKeyID); how the parser reads one that
+// another tool wrote is in the envelope tests.
 func TestSignedKeyIDSurvives(t *testing.T) {
 	key := mustGenerate(t, EdDSA)
-	for _, keyID := range []string{`a"b\c`, "tab\there", "<org>&co", "nøkkel-鍵-🔑", " spaced ", "line\u2028sep", "\x00"} {
+	for _, keyID := range []string{`a"b\c`, "<org>&co", "nøkkel-鍵-🔑", "spaced inside", "a/b\u00e9"} {
 		sigFile, err := Sign(testManifest, Signer{keyID, key})
 		if err != nil {
 			t.Fatalf("%q: %v", keyID, err)
