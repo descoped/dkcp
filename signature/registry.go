@@ -154,6 +154,18 @@ func SharesComponentKey(algorithmA, publicKeyA, algorithmB, publicKeyB string) b
 	return bytes.Equal(edA, edB) || (mldsaA != nil && bytes.Equal(mldsaA, mldsaB))
 }
 
+// ComponentKeys returns the raw component keys of a public key, given as an envelope or an allowlist carries it:
+// the Ed25519 key, and for a hybrid key also the ML-DSA key, which is nil for an EdDSA key. ok is false, and both
+// keys are nil, unless publicKey is the canonical base64 of a key in exactly the encoding the registry gives for
+// the algorithm ([ValidPublicKey]).
+//
+// It is the list form of [SharesComponentKey]: two keys share a component key exactly when their Ed25519 keys are
+// equal or their ML-DSA keys are equal. A reader of many keys, such as an allowlist, indexes the components once
+// and finds a shared one in linear time. It checks the encoding only, not the key.
+func ComponentKeys(algorithm, publicKey string) (ed25519Key, mldsaKey []byte, ok bool) {
+	return componentKeys(algorithm, publicKey)
+}
+
 // componentKeys splits a public key string into its Ed25519 key and, for a hybrid key, its ML-DSA key. ok is false
 // unless the string is canonical base64 of a key with the row's prefix and exact length.
 func componentKeys(algorithm, publicKey string) (ed, mldsaKey []byte, ok bool) {
