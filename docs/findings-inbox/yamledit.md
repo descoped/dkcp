@@ -194,7 +194,7 @@ The properties:
 - **Delete.** For every mapping entry and sequence item, the structure after the delete is the original
   without it.
 
-Full run (`YAMLEDIT_FULL=1 go test ./yamledit/ -run 'TestCorpus|TestGenerated'`, two minutes):
+Full run (`YAMLEDIT_FULL=1 go test ./yamledit/ -run 'TestCorpus|TestGenerated'`, about four minutes):
 
 | Set | Files | Scalars | Scalar edits verified | Refused | Insert/delete round trips | Append/delete round trips | Deletes verified | Deletes refused |
 |---|---|---|---|---|---|---|---|---|
@@ -221,9 +221,9 @@ What the default sizes run, and their asserted floors:
 
 | Mode | Upstream scalars | Upstream collections | Restyled | Generated | Time |
 |---|---|---|---|---|---|
-| `go test` | every scalar, one marker (floor 10,000) | every one, all probes (floors 1,000 mappings, 3,000 and 1,000 round trips, 5,000 deletes) | one scalar in eight, rare styles always; every collection, one probe (floors 4,000 and 4,000 round trips) | 400 documents | 23 s |
-| `go test -race` (`just check`) | one in 16, rare styles always (floor 600) | one in four (floors 200, and 1,000 deletes) | skipped | 60 documents | 30 s |
-| `YAMLEDIT_FULL=1` | every scalar, four markers (floor 40,000 edits) | as default | everything | 4,000 documents | 2 min |
+| `go test` | every scalar, one marker (floor 10,000) | every one, all probes (floors 1,000 mappings, 3,000 and 1,000 round trips, 5,000 deletes) | one scalar in eight, rare styles always; every collection, one probe (floors 4,000 and 4,000 round trips) | 400 documents | 28 s |
+| `go test -race` (`just check`) | one in 16, rare styles always (floor 600) | collections one in four (floors 200), deletes one in eight (floor 800) | skipped | 60 documents | 50 to 80 s |
+| `YAMLEDIT_FULL=1` | every scalar, four markers (floor 40,000 edits) | as default | everything | 4,000 documents | 4 min |
 
 Named tests: 28 tests with 329 cases, every hard case of the brief among them with its exact bytes or its
 code. `TestOutputSize` and `TestDepthLimit` sit on the two limits: exactly at them and one over.
