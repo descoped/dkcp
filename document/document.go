@@ -20,6 +20,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"strings"
 	"unicode/utf8"
 
@@ -80,7 +81,12 @@ func (l Limits) withDefaults() Limits {
 		l.MaxDepth = DefaultMaxDepth
 	}
 	if l.MaxExpandedBytes <= 0 {
-		l.MaxExpandedBytes = 4 * l.MaxBytes
+		// A MaxBytes of the largest int means no limit, and four times it
+		// would overflow to a negative limit that refuses every file.
+		l.MaxExpandedBytes = math.MaxInt
+		if l.MaxBytes <= math.MaxInt/4 {
+			l.MaxExpandedBytes = 4 * l.MaxBytes
+		}
 	}
 	return l
 }
@@ -592,12 +598,14 @@ func (c *converter) convert(n *yaml.Node) (*converted, *diag.Diagnostic) {
 
 // add accounts for a child in its parent's expanded size and depth.
 func (c *converter) add(parent, child *converted, at *yaml.Node) *diag.Diagnostic {
-	parent.size += child.size
+	// Each side is at most its limit, but a limit may be larger than half
+	// the largest int, so the sums stop at that value instead of wrapping
+	// to a negative count that would pass the limit.
+	parent.size = addCapped(parent.size, child.size)
 	if parent.size > c.lim.MaxNodes {
 		return fail(diag.TooManyNodes, at, "the document has more than %d nodes once its aliases are expanded", c.lim.MaxNodes)
 	}
-	// Each side is at most the limit, so the sum cannot overflow.
-	parent.bytes += child.bytes
+	parent.bytes = addCapped(parent.bytes, child.bytes)
 	if parent.bytes > c.lim.MaxExpandedBytes {
 		return c.tooMuchText(at)
 	}
@@ -608,6 +616,15 @@ func (c *converter) add(parent, child *converted, at *yaml.Node) *diag.Diagnosti
 		return fail(diag.TooDeep, at, "the document nests deeper than %d levels once its aliases are expanded", c.lim.MaxDepth)
 	}
 	return nil
+}
+
+// addCapped returns a+b for two counts that are not negative, and the
+// largest int when the sum would be larger.
+func addCapped(a, b int) int {
+	if a > math.MaxInt-b {
+		return math.MaxInt
+	}
+	return a + b
 }
 
 func (c *converter) tooMuchText(at *yaml.Node) *diag.Diagnostic {
