@@ -50,6 +50,18 @@ func loopbackFetcher(t *testing.T, servers ...*httptest.Server) *HTTPFetcher {
 // and the servers whose certificates it trusts given apart.
 func loopbackFetcherTrusting(t *testing.T, reach, trust []*httptest.Server) *HTTPFetcher {
 	t.Helper()
+	return loopbackFetcherWith(t, reach, trust, 0, nil)
+}
+
+// loopbackFetcherWith is loopbackFetcherTrusting with the timeout of the
+// client (zero means 10 seconds) and a hook on every connection the client
+// makes: wrap, when it is not nil, stands between the client and the
+// network.
+func loopbackFetcherWith(t *testing.T, reach, trust []*httptest.Server, timeout time.Duration, wrap func(net.Conn) net.Conn) *HTTPFetcher {
+	t.Helper()
+	if timeout <= 0 {
+		timeout = 10 * time.Second
+	}
 	allowed := map[string]bool{}
 	for _, s := range reach {
 		allowed[s.Listener.Addr().String()] = true
@@ -69,17 +81,27 @@ func loopbackFetcherTrusting(t *testing.T, reach, trust []*httptest.Server) *HTT
 			return netguard.Control(network, address, conn)
 		},
 	}
+	dial := dialer.DialContext
+	if wrap != nil {
+		dial = func(ctx context.Context, network, address string) (net.Conn, error) {
+			conn, err := dialer.DialContext(ctx, network, address)
+			if err != nil {
+				return nil, err
+			}
+			return wrap(conn), nil
+		}
+	}
 	client := &http.Client{
 		Transport: &http.Transport{
 			// No proxy: the address that is checked is the address that
 			// is connected to.
 			Proxy:              nil,
-			DialContext:        dialer.DialContext,
+			DialContext:        dial,
 			TLSClientConfig:    &tls.Config{MinVersion: tls.VersionTLS13, RootCAs: pool},
 			DisableCompression: true,
 			MaxIdleConns:       8,
 		},
-		Timeout: 10 * time.Second,
+		Timeout: timeout,
 	}
 	f := newHTTPFetcher(client, 0)
 	t.Cleanup(f.Close)
@@ -382,38 +404,57 @@ func TestHTTPRedirectLimit(t *testing.T) {
 }
 
 // Rule: a server that does not answer in time fails its own source and no
-// other. The test waits for the timeout it sets and no longer.
+// other, whether it sends nothing or stops in the middle of a body. The
+// test waits for the timeout it sets and no longer.
+//
+// The handlers here hold their response open until the test ends. What
+// happens when a server instead ends its response as the client gives up
+// is the subject of TestHTTPCleanEndAfterTheDeadline.
 func TestHTTPSlowServer(t *testing.T) {
 	s := newSite(t, nil, func(s *testSite, mux *http.ServeMux) {
-		mux.HandleFunc("/slow", func(_ http.ResponseWriter, r *http.Request) {
-			select {
-			case <-r.Context().Done():
-			case <-s.released:
-			}
+		mux.HandleFunc("/slow", func(http.ResponseWriter, *http.Request) {
+			<-s.released
 		})
-		mux.HandleFunc("/slow-body", func(w http.ResponseWriter, r *http.Request) {
+		mux.HandleFunc("/slow-body", func(w http.ResponseWriter, _ *http.Request) {
 			io.WriteString(w, "kcp_version: \"0.34\"\n")
 			w.(http.Flusher).Flush()
-			select {
-			case <-r.Context().Done():
-			case <-s.released:
-			}
+			<-s.released
 		})
 		serve(mux, "/fine", doc("fine"))
 	})
-	start := time.Now()
-	res := resolve(t, doc("hub", s.link("slow", "/slow"), s.link("slow-body", "/slow-body"), s.link("fine", "/fine")),
-		Options{Fetcher: loopbackFetcher(t, s.Server), Limits: Limits{FetchTimeout: 150 * time.Millisecond}})
-	if took := time.Since(start); took > 5*time.Second {
-		t.Errorf("the session took %v with a timeout of 150ms", took)
-	}
-	for _, id := range []string{"slow", "slow-body"} {
-		if got := only(t, res, id); got.State != StateTimedOut || got.Manifest != nil {
-			t.Errorf("%s: %s (%s) %s", id, got.State, got.Cause, got.Detail)
+	f := loopbackFetcher(t, s.Server)
+	shortTimeouts(t, func(timeout time.Duration) bool {
+		start := time.Now()
+		res := resolve(t, doc("hub", s.link("slow", "/slow"), s.link("slow-body", "/slow-body"), s.link("fine", "/fine")),
+			Options{Fetcher: f, Limits: Limits{FetchTimeout: timeout}})
+		if took := time.Since(start); took > timeout+5*time.Second {
+			t.Errorf("the session took %v with a timeout of %v", took, timeout)
 		}
-	}
-	if got := only(t, res, "fine").State; got != StateResolvedURL {
-		t.Errorf("fine: %s", got)
+		for _, id := range []string{"slow", "slow-body"} {
+			if got := only(t, res, id); got.State != StateTimedOut || got.Manifest != nil {
+				t.Errorf("%s: %s (%s) %s", id, got.State, got.Cause, got.Detail)
+			}
+		}
+		return only(t, res, "fine").State == StateResolvedURL
+	})
+}
+
+// shortTimeouts runs a session under a short fetch timeout. A source that
+// is meant to resolve has to beat that timeout, and on a machine under load
+// it may not at the first value. The session reports whether it did; when
+// it did not, the session is run again with four times the timeout. What a
+// session asserts about its stalled sources holds at every value, so a
+// test that uses this does not depend on how fast the machine is.
+func shortTimeouts(t *testing.T, session func(timeout time.Duration) (healthy bool)) {
+	t.Helper()
+	for timeout := 150 * time.Millisecond; ; timeout *= 4 {
+		if session(timeout) {
+			return
+		}
+		if timeout > 5*time.Second {
+			t.Fatalf("a source that should resolve did not within %v", timeout)
+		}
+		t.Logf("a healthy fetch did not finish within %v; the session runs again with a longer timeout", timeout)
 	}
 }
 
@@ -509,41 +550,56 @@ func TestHTTPOtherContentType(t *testing.T) {
 
 // Rule: a body that ends before its declared length is a failed fetch. The
 // part that arrived is never parsed: a cut YAML file can still be a valid
-// one.
+// one. HTTP has two ways to declare the length, a Content-Length and the
+// last chunk of a chunked body, and both are held: the read ends in
+// io.ErrUnexpectedEOF and that error is the result.
 func TestHTTPBodyCutMidway(t *testing.T) {
 	whole := doc("cut", ref("never-declared"))
 	half := whole[:strings.Index(whole, "manifests:")]
-	s := newSite(t, nil, func(s *testSite, mux *http.ServeMux) {
-		mux.HandleFunc("/cut", func(w http.ResponseWriter, _ *http.Request) {
+	// Twenty bytes that are a manifest by themselves, sent as the start
+	// of a body of a hundred.
+	const twenty = "kcp_version: \"0.34\"\n"
+	if len(twenty) != 20 {
+		t.Fatalf("the short body is %d bytes", len(twenty))
+	}
+	hijack := func(response string) http.HandlerFunc {
+		return func(w http.ResponseWriter, _ *http.Request) {
 			conn, buf, err := w.(http.Hijacker).Hijack()
 			if err != nil {
 				return
 			}
-			fmt.Fprintf(buf, "HTTP/1.1 200 OK\r\nContent-Type: application/yaml\r\nContent-Length: %d\r\n\r\n%s", len(whole), half)
+			buf.WriteString(response)
 			buf.Flush()
 			conn.Close()
-		})
-		mux.HandleFunc("/cut-chunked", func(w http.ResponseWriter, _ *http.Request) {
-			conn, buf, err := w.(http.Hijacker).Hijack()
-			if err != nil {
-				return
-			}
-			fmt.Fprintf(buf, "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n%x\r\n%s\r\n", len(half), half)
-			buf.Flush()
-			conn.Close()
-		})
-	})
-	res := resolve(t, doc("hub", s.link("cut", "/cut"), s.link("cut-chunked", "/cut-chunked")),
-		Options{Fetcher: loopbackFetcher(t, s.Server), Follow: FollowAll})
-	for _, id := range []string{"cut", "cut-chunked"} {
-		got := only(t, res, id)
-		if got.State != StateFetchFailed || got.Manifest != nil || got.Bytes() != nil {
-			t.Errorf("%s: %s (%s) %s", id, got.State, got.Cause, got.Detail)
 		}
 	}
-	// The half that arrived parses as a manifest. It must not have been.
+	s := newSite(t, nil, func(s *testSite, mux *http.ServeMux) {
+		mux.HandleFunc("/cut", hijack(fmt.Sprintf(
+			"HTTP/1.1 200 OK\r\nContent-Type: application/yaml\r\nContent-Length: %d\r\n\r\n%s", len(whole), half)))
+		mux.HandleFunc("/cut-short", hijack(
+			"HTTP/1.1 200 OK\r\nContent-Type: application/yaml\r\nContent-Length: 100\r\n\r\n"+twenty))
+		mux.HandleFunc("/cut-chunked", hijack(fmt.Sprintf(
+			"HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n%x\r\n%s\r\n", len(half), half)))
+	})
+	f := loopbackFetcher(t, s.Server)
+	ids := []string{"cut", "cut-short", "cut-chunked"}
+	res := resolve(t, doc("hub", s.link("cut", "/cut"), s.link("cut-short", "/cut-short"), s.link("cut-chunked", "/cut-chunked")),
+		Options{Fetcher: f, Follow: FollowAll})
+	for _, id := range ids {
+		got := only(t, res, id)
+		if got.State != StateFetchFailed || got.Cause != CauseBodyIncomplete || got.Manifest != nil || got.Bytes() != nil {
+			t.Errorf("%s: %s (%s) %s", id, got.State, got.Cause, got.Detail)
+		}
+		// The fetcher by itself: no bytes, and the error of the read.
+		resp, err := f.Fetch(t.Context(), Request{URL: s.at("/" + id)})
+		if resp != nil || !errors.Is(err, io.ErrUnexpectedEOF) {
+			t.Errorf("%s: Fetch returned %v, %v", id, resp, err)
+		}
+	}
+	// What arrived parses as a manifest. It must not have been.
 	parse(t, half)
-	if len(res.Sources) != 2 {
+	parse(t, twenty)
+	if len(res.Sources) != len(ids) {
 		t.Errorf("sources:\n%s", states(res))
 	}
 }
