@@ -123,3 +123,5 @@ All notable changes to this project are recorded here. The format follows
 - Specification change proposals (`docs/proposals/spec-changes/`): 30 proposals against `SPEC.md` at tag
   `v0.34.0`, each with the current text quoted by line, the replacement text, the fixtures that pin it and the
   effect on valid manifests. The findings register is corrected where a citation or a claim did not match the tag.
+- `dkcp mcp`: an `as_of` datetime without an offset is refused with `invalid_as_of`, as the core does; it was read
+  as UTC.

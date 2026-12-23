@@ -61,7 +61,7 @@ into [`docs/spec-findings.md`](../spec-findings.md).
   sensitivity, and a unit with a value outside the vocabulary, rank as `public`. An unknown `sensitivity_max`
   ranks 99 (`server.ts:704`) and lets everything through. The ceiling exists only as a search argument; the
   resource list, the resource read, the index and `get_unit` have none.
-- **Specification:** "Units above the ceiling are excluded" (`SPEC.md:4076`); unknown `sensitivity` values "MUST be
+- **Specification:** "Units above the ceiling are excluded" (`SPEC.md:4077`); unknown `sensitivity` values "MUST be
   silently ignored by parsers" (`SPEC.md:2816`). Finding Q8 already covers the undeclared case for queries.
 - **dkcp:** `--sensitivity-max` is a server ceiling on every path. A unit with no declared sensitivity or an
   unknown one is above every ceiling and is hidden. An unknown `sensitivity_max` argument is `invalid_arguments`;
@@ -120,7 +120,7 @@ into [`docs/spec-findings.md`](../spec-findings.md).
   ISO-8601 date/datetime" (`SPEC.md:4780`).
 - **Reference:** accepts a date followed by anything made of digits and `:.+-Z` (`server.ts:177`), then lets
   `Date` parse it. Its error message says "must be an ISO-8601 date (YYYY-MM-DD)" (`server.ts:663`).
-- **dkcp:** a date is the whole UTC day; an RFC 3339 datetime, or one without a zone read as UTC, is an instant
+- **dkcp:** a date is the whole UTC day; an RFC 3339 datetime with an offset is an instant, and one without an offset is refused
   (finding Q7). Anything else, including `2026-02-30`, is `invalid_as_of`. Test: `TestSearchErrors`,
   `TestSearchAsOfMovesTheWindow`.
 
@@ -200,7 +200,7 @@ It sees a difference here:
 |---|---|---|---|
 | Structured content | none | the envelope `{results, warnings, error}` of finding Q10, with `trust` | Q10; the text content keeps the reference shape |
 | A search result | `id` | `id` and `unit_id`, `source_manifest` | Q10: the specification says `unit_id` (`SPEC.md:4101`), the reference says `id` (`server.ts:141`) |
-| Empty `query` | text "Please provide a search query." (`server.ts:668-677`), `query` required (`server.ts:555`) | every candidate is returned, `query` optional | §15.2: `terms` defaults to `[]` (`SPEC.md:4073`) |
+| Empty `query` | text "Please provide a search query." (`server.ts:668-677`), `query` required (`server.ts:555`) | every candidate is returned, `query` optional | §15.2: `terms` defaults to `[]` (`SPEC.md:4074`) |
 | No match | a sentence | `[]` | M2 |
 | Unknown argument | ignored | ignored, with a warning `unknown_argument` | a client learns that `federation_scope` did nothing |
 | Wrong argument type | coerced (`String(args.query)`, `server.ts:645`) | `invalid_arguments` | a stable code, no guess |
@@ -226,12 +226,12 @@ instead, because the text is what an existing client parses. When there are warn
    The surface a client depends on is defined only by the reference code. A second server cannot be checked for
    compatibility against a text. Proposed: a normative annex with the resource URIs, the three tools, their
    arguments and their result shapes.
-2. **`query` against `terms`.** The specification's request has `terms`, a list (`SPEC.md:4073`). The reference
+2. **`query` against `terms`.** The specification's request has `terms`, a list (`SPEC.md:4074`). The reference
    tool has `query`, a string split on white space (`server.ts:680`). This is finding Q12. dkcp accepts both and
    passes both to the engine; the engine applies `query.SplitQuestion`.
 3. **Which paths a filter binds.** C18 and C20 name "every retrieval path" (`SPEC.md:4778-4779`,
    `SPEC.md:4792-4793`). The sensitivity ceiling, the deprecated filter and the audience filter are defined only as
-   query fields (`SPEC.md:4074-4079`). Whether a server-wide ceiling exists, and whether it binds a point lookup,
+   query fields (`SPEC.md:4075-4080`). Whether a server-wide ceiling exists, and whether it binds a point lookup,
    is not said. dkcp: a server setting binds every path; a query argument narrows a search further.
 4. **What a refusal may reveal.** No rule says whether a server may confirm that a unit exists when it refuses
    its content. dkcp splits the gates in two: a unit hidden by audience, by the ceiling, by a refused manifest or
