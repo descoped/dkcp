@@ -8,11 +8,11 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"math"
 	"math/big"
 	"strconv"
 	"strings"
 	"time"
-	"unicode"
 	"unicode/utf16"
 
 	"github.com/descoped/dkcp/cmd/dkcp/internal/usage"
@@ -29,8 +29,8 @@ func statsCommand() *Command { return newStatsCommand(time.Now) }
 //
 // The command reports what upstream's kcp stats reports, from the same
 // database: with --days its --json output is the same text, and its plain
-// output is the same lines without the terminal colours and with control
-// characters in stored values escaped.
+// output is the same lines without the terminal colours. Characters in
+// stored values that act on a terminal are escaped in both, see [printable].
 func newStatsCommand(now func() time.Time) *Command {
 	return &Command{
 		Name:    "stats",
@@ -88,16 +88,37 @@ type statsPeriod struct {
 	days int
 }
 
+// codePeriodInvalid is the stable code of a --days or --since value that
+// names no usable period. It is printed in brackets after the message.
+const codePeriodInvalid = "stats_period_invalid"
+
+// maxPeriodDays is the longest period in days. A time.Duration holds about
+// 292 years; a larger day count would wrap around when it is multiplied
+// out, and give a start in the future.
+const maxPeriodDays = int(math.MaxInt64 / (24 * time.Hour))
+
+// periodError is a refused --days or --since value.
+func periodError(format string, a ...any) error {
+	return fmt.Errorf(format+" ["+codePeriodInvalid+"]", a...)
+}
+
 func periodOf(now time.Time, days int, daysSet bool, since string) (statsPeriod, error) {
 	if since == "" {
 		if days < 1 {
-			return statsPeriod{}, fmt.Errorf("--days must be 1 or more, got %d", days)
+			return statsPeriod{}, periodError("--days must be 1 or more, got %d", days)
+		}
+		if days > maxPeriodDays {
+			return statsPeriod{}, periodError("--days %d is more than %d days", days, maxPeriodDays)
 		}
 		// Calendar days in the local time zone, as upstream counts them.
-		return statsPeriod{since: now.AddDate(0, 0, -days), days: days}, nil
+		start := now.AddDate(0, 0, -days)
+		if err := checkStart(now, start); err != nil {
+			return statsPeriod{}, periodError("--days %d %v", days, err)
+		}
+		return statsPeriod{since: start, days: days}, nil
 	}
 	if daysSet {
-		return statsPeriod{}, errors.New("--days and --since cannot be used together")
+		return statsPeriod{}, periodError("--days and --since cannot be used together")
 	}
 	t, err := parseSince(now, since)
 	if err != nil {
@@ -106,9 +127,22 @@ func periodOf(now time.Time, days int, daysSet bool, since string) (statsPeriod,
 	return statsPeriod{since: t}, nil
 }
 
+// checkStart refuses a start computed from an age that is not a time between
+// year 1 and now: the sign that the arithmetic left the range of time.Time,
+// or that the stored form of the timestamp could not hold it.
+func checkStart(now, start time.Time) error {
+	switch {
+	case start.After(now):
+		return errors.New("starts after the present time")
+	case start.UTC().Year() < 1:
+		return errors.New("starts before the year 1")
+	}
+	return nil
+}
+
 // parseSince reads the value of --since: an RFC 3339 time, a date (midnight
 // UTC, the zone of the stored timestamps), or an age such as 90m, 36h or 7d,
-// where a day is 24 hours.
+// where a day is 24 hours. An age is at most [maxPeriodDays] days.
 func parseSince(now time.Time, s string) (time.Time, error) {
 	if t, err := time.Parse(time.RFC3339Nano, s); err == nil {
 		return t, nil
@@ -116,15 +150,30 @@ func parseSince(now time.Time, s string) (time.Time, error) {
 	if t, err := time.Parse(time.DateOnly, s); err == nil {
 		return t, nil
 	}
+	age, isAge := time.Duration(0), false
 	if n, ok := strings.CutSuffix(s, "d"); ok {
-		if d, err := strconv.Atoi(n); err == nil && d >= 0 {
-			return now.Add(-time.Duration(d) * 24 * time.Hour), nil
+		// Digits only: Atoi would also take a sign.
+		if d, err := strconv.Atoi(n); err == nil && d >= 0 && !strings.ContainsAny(n, "+-") {
+			if d > maxPeriodDays {
+				return time.Time{}, periodError("--since %q is more than %d days", s, maxPeriodDays)
+			}
+			age, isAge = time.Duration(d)*24*time.Hour, true
 		}
 	}
-	if d, err := time.ParseDuration(s); err == nil && d >= 0 {
-		return now.Add(-d), nil
+	if !isAge {
+		// ParseDuration refuses a value that does not fit a time.Duration.
+		if d, err := time.ParseDuration(s); err == nil && d >= 0 {
+			age, isAge = d, true
+		}
 	}
-	return time.Time{}, fmt.Errorf("--since %q is not a time (2026-12-01T08:00:00Z), a date (2026-12-01) or an age (36h, 7d)", s)
+	if !isAge {
+		return time.Time{}, periodError("--since %q is not a time (2026-12-01T08:00:00Z), a date (2026-12-01) or an age (36h, 7d)", s)
+	}
+	start := now.Add(-age)
+	if err := checkStart(now, start); err != nil {
+		return time.Time{}, periodError("--since %q %v", s, err)
+	}
+	return start, nil
 }
 
 // statsError is the JSON printed when there is nothing to report. Its keys
@@ -185,7 +234,8 @@ func writeStatsJSON(app *App, period statsPeriod, stats usage.Stats) int {
 }
 
 // marshalJSON encodes v followed by a newline, without escaping <, > and &,
-// which JavaScript's JSON.stringify leaves as they are.
+// which JavaScript's JSON.stringify leaves as they are. Characters that act
+// on a terminal are written as JSON escapes, see [terminalSafeJSON].
 func marshalJSON(v any, indent string) ([]byte, error) {
 	var buf bytes.Buffer
 	enc := json.NewEncoder(&buf)
@@ -194,7 +244,7 @@ func marshalJSON(v any, indent string) ([]byte, error) {
 	if err := enc.Encode(v); err != nil {
 		return nil, err
 	}
-	return buf.Bytes(), nil
+	return terminalSafeJSON(buf.Bytes()), nil
 }
 
 func writeStatsText(w io.Writer, period statsPeriod, s usage.Stats) {
@@ -235,26 +285,11 @@ func writeStatsText(w io.Writer, period statsPeriod, s usage.Stats) {
 			fmt.Fprintf(w, "  %sx \"%s\"\n", padStart(strconv.FormatInt(q.Count, 10), 4), printable(q.Query))
 		}
 	}
+	if len(s.Truncated) > 0 {
+		fmt.Fprintf(w, "\nIncomplete: %s (more than %d entries, or a value longer than %d characters)\n",
+			strings.Join(s.Truncated, ", "), usage.MaxListRows, usage.MaxValueChars)
+	}
 	fmt.Fprint(w, "\n")
-}
-
-// printable returns s with its control characters written as \xNN. A query
-// is what a client sent; printed as stored, an escape sequence in it would
-// reach the terminal of whoever runs the command. JSON output needs no such
-// step, because JSON escapes control characters itself.
-func printable(s string) string {
-	if !strings.ContainsFunc(s, unicode.IsControl) {
-		return s
-	}
-	var b strings.Builder
-	for _, r := range s {
-		if unicode.IsControl(r) {
-			fmt.Fprintf(&b, `\x%02x`, r)
-		} else {
-			b.WriteRune(r)
-		}
-	}
-	return b.String()
 }
 
 // shortCount prints n as upstream does: 1234 as "1.2k", 2300000 as "2.3M",

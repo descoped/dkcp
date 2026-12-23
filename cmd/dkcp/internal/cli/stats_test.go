@@ -7,6 +7,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"flag"
+	"math"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -338,8 +339,10 @@ func TestPadding(t *testing.T) {
 
 func TestStatsPeriod(t *testing.T) {
 	now := time.Date(2026, 12, 23, 12, 0, 0, 0, time.UTC)
+	earlyClock := time.Date(100, 6, 1, 0, 0, 0, 0, time.UTC)
 	cases := []struct {
 		name    string
+		clock   time.Time // zero means now
 		days    int
 		daysSet bool
 		since   string
@@ -358,15 +361,45 @@ func TestStatsPeriod(t *testing.T) {
 		{name: "both", days: 7, daysSet: true, since: "7d", wantErr: "cannot be used together"},
 		{name: "nonsense", days: 30, since: "yesterday", wantErr: "is not a time"},
 		{name: "negative age", days: 30, since: "-5h", wantErr: "is not a time"},
+		{name: "signed day age", days: 30, since: "+7d", wantErr: "is not a time"},
+
+		// The longest age is what a time.Duration holds, 106751 days. One
+		// day more would wrap around to a start in the future.
+		{name: "longest day age", days: 30, since: "106751d", want: now.Add(-106751 * 24 * time.Hour)},
+		{name: "day age one too many", days: 30, since: "106752d", wantErr: "is more than 106751 days"},
+		{name: "day age that wraps to the future", days: 30, since: "200000d", wantErr: "is more than 106751 days"},
+		{name: "day age beyond int64", days: 30, since: "99999999999999999999d", wantErr: "is not a time"},
+		{name: "longest hour age", days: 30, since: "2562047h", want: now.Add(-2562047 * time.Hour)},
+		{name: "hour age one too many", days: 30, since: "2562048h", wantErr: "is not a time"},
+		{name: "longest days", days: 106751, daysSet: true, want: now.AddDate(0, 0, -106751)},
+		{name: "days one too many", days: 106752, daysSet: true, wantErr: "is more than 106751 days"},
+		{name: "days at the largest int", days: math.MaxInt, daysSet: true, wantErr: "is more than 106751 days"},
+
+		// With a clock in an early year, an age that fits still lands before
+		// the year 1, which the stored form of a timestamp cannot hold.
+		{name: "day age before year 1", clock: earlyClock, days: 30, since: "106751d", wantErr: "starts before the year 1"},
+		{name: "hour age before year 1", clock: earlyClock, days: 30, since: "2562047h", wantErr: "starts before the year 1"},
+		{name: "days before year 1", clock: earlyClock, days: 106751, daysSet: true, wantErr: "starts before the year 1"},
+		{name: "days inside the early years", clock: earlyClock, days: 365, daysSet: true, want: earlyClock.AddDate(0, 0, -365)},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			got, err := periodOf(now, tc.days, tc.daysSet, tc.since)
+			clock := now
+			if !tc.clock.IsZero() {
+				clock = tc.clock
+			}
+			got, err := periodOf(clock, tc.days, tc.daysSet, tc.since)
 			if tc.wantErr != "" {
 				if err == nil || !strings.Contains(err.Error(), tc.wantErr) {
 					t.Fatalf("error %v, want one with %q", err, tc.wantErr)
 				}
+				if !strings.HasSuffix(err.Error(), "["+codePeriodInvalid+"]") {
+					t.Errorf("error %q does not end with its code", err)
+				}
 				return
+			}
+			if got.since.After(clock) || got.since.Year() < 1 {
+				t.Errorf("since %v is not between the year 1 and the clock", got.since)
 			}
 			if err != nil {
 				t.Fatal(err)
@@ -490,6 +523,8 @@ func TestStatsErrors(t *testing.T) {
 		{"zero days", []string{"--days", "0"}, "--days must be 1 or more"},
 		{"days and since", []string{"--days", "3", "--since", "1h"}, "cannot be used together"},
 		{"bad since", []string{"--since", "soon"}, "is not a time"},
+		{"since too long ago", []string{"--since", "200000d"}, "[stats_period_invalid]"},
+		{"days too many", []string{"--days", "200000"}, "[stats_period_invalid]"},
 		{"not a database", []string{"--db", notDB}, "[usage_database_unusable]"},
 	}
 	for _, tc := range cases {
@@ -549,5 +584,56 @@ func TestStatsTextEscapesControlCharacters(t *testing.T) {
 	}
 	if strings.ContainsAny(out, "\x1b\x07") || got.TopQueries[0].Query != "red\x1b[31m alert\nsecond line\u0085" || got.TopUnits[0].UnitID != "unit\x07bell" {
 		t.Errorf("JSON output %q", out)
+	}
+}
+
+// A list that was cut is named: in the JSON by the key "truncated", which
+// is absent otherwise, and in the text by a last line.
+func TestStatsMarksWhatWasCut(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "usage.db")
+	db, err := sql.Open("sqlite", path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, stmt := range []string{
+		usage.SchemaSQL(),
+		// 1001 projects, one more than a list holds.
+		`WITH RECURSIVE seq(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM seq WHERE i < 1001)
+		 INSERT INTO usage_events (timestamp, event_type, project, query)
+		 SELECT '2026-12-20T10:00:00.000Z', 'search', printf('p%04d', i), 'q' FROM seq`,
+	} {
+		if _, err := db.Exec(stmt); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := db.Close(); err != nil {
+		t.Fatal(err)
+	}
+	now := time.Date(2026, 12, 23, 12, 0, 0, 0, time.UTC)
+
+	code, out, errOut := runStats(t, now, "--db", path, "--json")
+	if code != ExitOK || errOut != "" {
+		t.Fatalf("code %d, stderr %q", code, errOut)
+	}
+	var got statsJSON
+	if err := json.Unmarshal([]byte(out), &got); err != nil {
+		t.Fatal(err)
+	}
+	if len(got.Projects) != usage.MaxListRows || len(got.Truncated) != 1 || got.Truncated[0] != usage.ListProjects {
+		t.Errorf("%d projects, truncated %v", len(got.Projects), got.Truncated)
+	}
+	if !strings.Contains(out, "\"truncated\": [\n    \"projects\"\n  ]") {
+		t.Errorf("the JSON does not end with the truncated list:\n%s", out[max(0, len(out)-200):])
+	}
+
+	_, out, _ = runStats(t, now, "--db", path)
+	if want := "\nIncomplete: projects (more than 1000 entries, or a value longer than 4096 characters)\n\n"; !strings.HasSuffix(out, want) {
+		t.Errorf("the text does not end with the note:\n%s", out[max(0, len(out)-300):])
+	}
+
+	// One project: nothing is cut, and the key is absent.
+	_, out, _ = runStats(t, now, "--db", path, "--project", "p0001", "--json")
+	if strings.Contains(out, "truncated") {
+		t.Errorf("the JSON has a truncated key with nothing cut:\n%s", out)
 	}
 }
