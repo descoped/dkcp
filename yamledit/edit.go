@@ -1017,6 +1017,10 @@ func (f *File) planDeleteItem(n *yaml.Node) (*plan, *Error) {
 		return nil, refuse(CodeAnchored, "the item holds an anchored node")
 	case in.err != nil:
 		return nil, in.err
+	case si.err != nil:
+		// A later item could not be placed: its dash is not known, and
+		// removing an item needs the one after it.
+		return nil, si.err
 	}
 	p := &plan{mutate: func(md *model) *Error {
 		sm, nm := md.of[s], md.of[n]

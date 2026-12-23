@@ -812,6 +812,14 @@ func TestDeleteItem(t *testing.T) {
 			want:  "units:\n  # the first\n  - id: a\n    path: a.md\n\n  - id: b\n    path: b.md\n    # inside b\n\nnext: 1\n",
 		},
 		{
+			// Found by the fuzzer: the scanner cannot place the item after
+			// the bare tag, so the sequence's dashes are not all known.
+			name:  "first item of a sequence whose next item the scanner cannot place",
+			src:   "-\n- -\n   !\n  -",
+			edits: []Edit{Delete(path(Index(1), Index(0)))},
+			code:  CodePositionMismatch,
+		},
+		{
 			name:  "the only item of a flow sequence, on a line of its own",
 			src:   "triggers: [\n  one\n]\nnext: 1\n",
 			edits: []Edit{Delete(path(Key("triggers"), Index(0)))},
