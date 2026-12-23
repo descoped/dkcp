@@ -1,6 +1,9 @@
 package diag
 
-import "fmt"
+import (
+	"fmt"
+	"math"
+)
 
 // MinLimit is the smallest limit a Collector accepts: one diagnostic and the
 // notice that others were left out.
@@ -61,7 +64,7 @@ func (c *Collector) Add(d Diagnostic) {
 		c.kept[len(c.kept)-1] = d
 		c.firstError = len(c.kept) - 1
 	}
-	c.omitted++
+	c.omit(1)
 }
 
 // Omit counts n diagnostics as not listed without building them. It is for a
@@ -72,6 +75,18 @@ func (c *Collector) Omit(n int) {
 		return
 	}
 	c.reserveNotice()
+	c.omit(n)
+}
+
+// omit adds n, which is positive, to the count of diagnostics not listed.
+// The count stops at the largest int: a rule may omit the product of two
+// counts at a time, and a count that wrapped to a negative number would
+// make the Collector read as not full.
+func (c *Collector) omit(n int) {
+	if n > math.MaxInt-c.omitted {
+		c.omitted = math.MaxInt
+		return
+	}
 	c.omitted += n
 }
 
@@ -90,7 +105,7 @@ func (c *Collector) reserveNotice() {
 	if c.firstError > victim {
 		c.firstError--
 	}
-	c.omitted++
+	c.omit(1)
 }
 
 // Sort orders the kept diagnostics by source position, as Sort does.

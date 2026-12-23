@@ -2,6 +2,8 @@ package diag_test
 
 import (
 	"fmt"
+	"math"
+	"strings"
 	"testing"
 
 	"github.com/descoped/dkcp/diag"
@@ -116,5 +118,32 @@ func TestCollectorSort(t *testing.T) {
 	}
 	if empty := diag.NewCollector(10).Diagnostics(); empty != nil {
 		t.Fatalf("an empty collector returns nil, got %v", empty)
+	}
+}
+
+// TestCollectorOmittedCountDoesNotOverflow: the count of diagnostics not
+// listed was a plain sum. A rule may omit the product of two counts in one
+// call, and a sum that wrapped to a negative number made the Collector read
+// as not full and the notice name a negative number.
+//
+// Rule: the count stops at the largest int.
+func TestCollectorOmittedCountDoesNotOverflow(t *testing.T) {
+	c := diag.NewCollector(3)
+	for i := 0; i < 3; i++ {
+		c.Add(warning(i))
+	}
+	c.Omit(math.MaxInt)
+	c.Omit(math.MaxInt)
+	c.Add(warning(4))
+	if !c.Full() {
+		t.Error("the Collector is not full after more than it can list")
+	}
+	got := c.Diagnostics()
+	if len(got) != 3 {
+		t.Fatalf("%d diagnostics, want the limit of 3", len(got))
+	}
+	notice := got[len(got)-1]
+	if notice.Code != diag.DiagnosticsTruncated || !strings.HasPrefix(notice.Message, fmt.Sprint(math.MaxInt)+" ") {
+		t.Errorf("the notice: %v", notice)
 	}
 }
