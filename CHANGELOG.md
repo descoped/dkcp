@@ -136,7 +136,11 @@ All notable changes to this project are recorded here. The format follows
 - A declared `content_hash` is verified, a `content_hash_mismatch`, or reported as `content_hash_not_verified`;
   both are errors. The validator reads every file through the root and never follows a link out of it.
 - `validate.FileLimits` bounds the work: entries examined, directory entries listed, bytes hashed, and a context
-  for time. A run that a limit ended reports `file_checks_skipped` (info) with what it did not check.
+  for time. A run that a limit ended reports `file_checks_skipped` (info) with what it did not check. A limit skips
+  and never changes an answer: content over the limit for one unit is `content_hash_not_verified` in every order of
+  the units. Units are checked in declaration order, so that order decides which units a spent limit skips.
+- `integrity` walks a directory unit in name order, so a run that fails gives the same error after the same bytes
+  on every file system.
 - A unit path that goes up (`..`) from a symbolic link, a file or a name that does not exist is `path_ambiguous`:
   the file system and a reader that removes `..` as text name different files. Such a path is not looked up, and
   its declared hash is `content_hash_not_verified`.

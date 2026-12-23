@@ -37,8 +37,8 @@ Everything else below is a case these sentences leave open.
   a file that is there and that this user may not read.
 - **dkcp.** `path_not_found` (warning) when nothing is at the path, when a component of it is a file, and when it
   is a link whose target is missing. `path_unreadable` (warning) when the entry exists and the operating system
-  refuses to examine or open it: for this reader the file is as absent as a missing one, and the cause belongs to
-  the machine, not to the manifest. The manifest stays valid in both cases, as the spec requires. A path with a
+  refuses to examine or open it, or to list its directory: for this reader the file is as absent as a missing one,
+  and the cause belongs to the machine, not to the manifest. The manifest stays valid in both cases, as the spec requires. A path with a
   `..` segment is covered by F11.
 - **Rule.** The spec text; R1 for the cases it does not name.
 - **Proposed spec change.** "A path exists when it resolves, inside the manifest's directory, to a regular file,
@@ -178,7 +178,9 @@ Everything else below is a case these sentences leave open.
 - **dkcp.** `duplicate_unit_path` (warning) on the later unit, when the two paths are equal after cleaning
   (`a.md` and `./x/../a.md`, `docs` and `docs/`), and when two different paths lead to one file: a hard link, or a
   symbolic link to a file another unit names. The file is recognised by what `os.SameFile` compares, which Linux,
-  macOS and Windows all give. A directory unit and a unit for a file inside it are not reported.
+  macOS and Windows all give. Which unit is "the later" is the order of the manifest: the first unit that names a
+  file is not reported, and every later one points at an earlier unit
+  (`TestDuplicateUnitPathFollowsDeclarationOrder`). A directory unit and a unit for a file inside it are not reported.
 - **Rule.** R3.
 - **Proposed spec change.** "Two units SHOULD NOT name the same file. Where they do, a consumer applies the most
   restrictive `access` and `sensitivity` of the two."
@@ -250,15 +252,33 @@ Everything else below is a case these sentences leave open.
   - The work follows the tree, not the unit list: an entry is examined once, a directory listed once, and content
     hashed once for each algorithm.
   - When a limit is reached or the context ends, the rest is not checked, and one info diagnostic,
-    `file_checks_skipped`, counts the unit paths not examined, the names not compared and the hashes not verified.
-    The manifest is not made invalid by it. So "valid" always comes with how far the validator looked.
+    `file_checks_skipped`, counts the units whose path was not examined, the units whose path could not be compared
+    with the names on disk, and the hashes not verified. So "valid" always comes with how far the validator looked.
+  - A limit skips; it never changes an answer. The limit for one unit is a fact about the unit and is decided
+    first, without the budget: a file over it is `content_hash_not_verified` wherever its unit stands in the list,
+    because its size is known before anything is read. A directory unit is that error when a file in it is over the
+    limit or more than the limit was read; when the budget ends the walk before that is known, the unit is skipped.
+    Every diagnostic a run with limits gives for a unit is one the run without limits gives, with the same code
+    and severity. A skipped check is counted, is never taken as verified, and makes the manifest neither valid nor
+    invalid.
+  - **One dependence on the order of the units remains, by design: which units a spent limit skips.** Units are
+    checked in declaration order. The entries limits are used up by the paths of the earlier units, and the budget
+    of bytes by their content: units are hashed up to the first whose content does not fit in what is left, and no
+    later content is hashed. A unit that would be an error can be among the skipped, so two orders of the same units
+    can give a valid and an invalid manifest; the one with skipped units says so in its notice. With no limit
+    reached, every order gives the same diagnostics.
+  - Nothing depends on the order a file system lists a directory in: `integrity` walks a directory in name order,
+    so a run that fails reads the same bytes everywhere, and the validator compares names through a set. A unit
+    whose path passes through a directory that was not listed (the limit on directory entries) is skipped and not
+    looked up: without the names, one file system finds a name in another letter case and another does not.
   - A root that cannot be used at all is `root_unusable` (error): the rules were asked for and none ran.
 - **Rule.** R4 for the floor and ceiling of P7; project rule 5 (bounded input).
 - **Proposed spec change.** As P7, and: "A validator that did not check every path and every declared hash MUST
   say so in its result."
 - **Tests.** `TestFileLimits`, `TestOneFileNamedManyTimesIsReadOnce`, `TestHashLimitOfOneUnitIsAnError`,
-  `TestManifestInASubdirectory`, `TestLargestFileLimits`. A limit is a setting of the validator, so no vector pins
-  one.
+  `TestLimitsSkipAndNeverChangeAnAnswer` (every order of generated manifests, under each limit),
+  `TestPerUnitLimitDoesNotDependOnTheBudget`, `TestManifestInASubdirectory`, `TestLargestFileLimits`. A limit is a
+  setting of the validator, so no vector pins one.
 
 ### F11. A path that goes up from a link, a file or a missing name names two files. Adds to L1 and P6
 
