@@ -4,7 +4,7 @@ Fixtures written by this project, in the formats of the upstream conformance sui
 upstream unchanged. Each one pins the resolution of a finding in [`docs/spec-findings.md`](../../docs/spec-findings.md)
 and names that finding.
 
-- Validation pairs: `<family>/<name>.yaml` with `<name>.expected.json`, as in `conformance/upstream/fixtures/`.
+- Validation pairs: `fixtures/<family>/<name>.yaml` with `<name>.expected.json`, as in `conformance/upstream/fixtures/`.
 - Vector files: one JSON file per pure function, as in `conformance/upstream/vectors/`.
 - Query cases: `query/<name>/` with `knowledge.yaml`, `request.json` and `expected.json`. Upstream has no query
   fixtures; the format is defined in `query/README.md`.

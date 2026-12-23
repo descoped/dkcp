@@ -101,7 +101,8 @@ folding, the same in every locale.
    `max(1, floor(score / 2))` and a `caution`. A root-level `not_for` changes nothing.
 4. **Supersession**: a unit whose `superseded_by` names a unit that is still a candidate is left out. Skipped under
    `include_all_temporal`.
-5. **Sort**: score, highest first; ties in declaration order.
+5. **Sort**: score, highest first; at equal score a unit without a `caution` before a unit with one
+   (`SPEC.md:4379-4380`); remaining ties in declaration order.
 6. **Budget**, when `max_token_budget` is set: walk the whole sorted list. A unit is taken when its cost fits what
    is left. Otherwise its `summary_unit` is taken in its place, when `include_summaries` is true and the summary
    exists, passed the predicates, is not already taken and fits. Otherwise the unit is skipped. The cost is
