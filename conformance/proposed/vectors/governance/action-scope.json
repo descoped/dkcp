@@ -253,6 +253,158 @@
       "why": "An empty last segment: a second spelling of `schema/secrets`."
     },
     {
+      "name": "leading-slash-around-a-deny",
+      "rule": "GA-5",
+      "step": {"action_scope": {"paths": ["**"], "deny": {"paths": ["secrets/**"]}}},
+      "attempt": {"dimension": "paths", "token": "/secrets/key"},
+      "expect": {"verdict": "denied", "code": "action_scope_path_not_canonical"},
+      "why": "By the pattern rule alone the deny entry does not match: its first character is `s` and the path's is `/`. `**` matches. The path names the file `secrets/key` at the root. A path is relative to the manifest's directory, so a leading `/` is a second spelling and is refused."
+    },
+    {
+      "name": "leading-slash-without-a-deny",
+      "rule": "GA-5",
+      "step": {"action_scope": {"paths": ["**"]}},
+      "attempt": {"dimension": "paths", "token": "/etc/passwd"},
+      "expect": {"verdict": "denied", "code": "action_scope_path_not_canonical"},
+      "why": "The form of the path is refused whatever the lists hold. Read as text `**` matches; read by a file system the path leaves the manifest's directory."
+    },
+    {
+      "name": "lone-slash",
+      "rule": "GA-5",
+      "step": {"action_scope": {"paths": ["**"]}},
+      "attempt": {"dimension": "paths", "token": "/"},
+      "expect": {"verdict": "denied", "code": "action_scope_path_not_canonical"},
+      "why": "A leading `/` and nothing after it: no file is named."
+    },
+    {
+      "name": "percent-encoding-around-a-deny",
+      "rule": "GA-5",
+      "step": {"action_scope": {"paths": ["**"], "deny": {"paths": ["secrets/**"]}}},
+      "attempt": {"dimension": "paths", "token": "%73ecrets/key"},
+      "expect": {"verdict": "denied", "code": "action_scope_path_not_canonical"},
+      "why": "`%73` is `s` to a reader that decodes (RFC 3986 section 2.1) and three characters of a directory name to one that does not. The deny entry does not match the text and `**` does. One string must not name two files, so a percent-encoded byte is refused."
+    },
+    {
+      "name": "percent-encoded-separator-around-a-deny",
+      "rule": "GA-5",
+      "step": {"action_scope": {"paths": ["*"], "deny": {"paths": ["secrets/**"]}}},
+      "attempt": {"dimension": "paths", "token": "secrets%2Fkey"},
+      "expect": {"verdict": "denied", "code": "action_scope_path_not_canonical"},
+      "why": "As text the path is one segment, which `*` matches and `secrets/**` does not (its eighth character is `/`, the path's is `%`). Decoded it is `secrets/key`."
+    },
+    {
+      "name": "drive-letter-around-a-deny",
+      "rule": "GA-5",
+      "step": {"action_scope": {"paths": ["**"], "deny": {"paths": ["secrets/**"]}}},
+      "attempt": {"dimension": "paths", "token": "C:/secrets/key"},
+      "expect": {"verdict": "denied", "code": "action_scope_path_not_canonical"},
+      "why": "An absolute path on Windows, with the same effect as a leading `/`. A `:` in the first segment is refused; RFC 3986 section 4.2 forbids it in a relative reference."
+    },
+    {
+      "name": "url-scheme-around-a-deny",
+      "rule": "GA-5",
+      "step": {"action_scope": {"paths": ["**"], "deny": {"paths": ["secrets/**"]}}},
+      "attempt": {"dimension": "paths", "token": "file:secrets/key"},
+      "expect": {"verdict": "denied", "code": "action_scope_path_not_canonical"},
+      "why": "The same rule: the first segment is `file:secrets`, which a URL reader takes as a scheme and a path."
+    },
+    {
+      "name": "nul-byte-around-a-deny",
+      "rule": "GA-5",
+      "step": {"action_scope": {"paths": ["**/*.txt"], "deny": {"paths": ["secrets/key"]}}},
+      "attempt": {"dimension": "paths", "token": "secrets/key\u0000.txt"},
+      "expect": {"verdict": "denied", "code": "action_scope_path_not_canonical"},
+      "why": "The text ends in `.txt`, so the allow entry matches and the exact deny entry does not. A C interface stops reading at the NUL byte and opens `secrets/key`."
+    },
+    {
+      "name": "deny-entry-with-a-leading-slash",
+      "rule": "GA-5",
+      "step": {"action_scope": {"paths": ["**"], "deny": {"paths": ["/secrets/**"]}}},
+      "attempt": {"dimension": "paths", "token": "secrets/key"},
+      "expect": {"verdict": "denied", "code": "action_scope_path_not_canonical", "pattern": "/secrets/**"},
+      "why": "The entry needs a path that starts with `/`, and no such path is accepted, so the entry can match nothing: by the pattern rule alone this attempt is allowed by `**`. The author wrote a prohibition that does not exist. The checker refuses, and names the entry. It is not a deny match: no source and no prohibited-attempt event."
+    },
+    {
+      "name": "deny-entry-with-a-leading-slash-refuses-every-path",
+      "rule": "GA-5",
+      "step": {"action_scope": {"paths": ["**"], "deny": {"paths": ["/secrets/**"]}}},
+      "attempt": {"dimension": "paths", "token": "public/readme.md"},
+      "expect": {"verdict": "denied", "code": "action_scope_path_not_canonical", "pattern": "/secrets/**"},
+      "why": "The same scope and a path far from the entry. A checker cannot know which paths the unusable entry was meant to cover, so the list adjudicates no path."
+    },
+    {
+      "name": "allow-entry-with-a-leading-slash",
+      "rule": "GA-5",
+      "step": {"action_scope": {"paths": ["docs/**", "/public/**"]}},
+      "attempt": {"dimension": "paths", "token": "docs/a.md"},
+      "expect": {"verdict": "denied", "code": "action_scope_path_not_canonical", "pattern": "/public/**"},
+      "why": "One rule for the three lists. `docs/**` matches, and the second entry could only fail to grant; the scope is still refused, so that the same manifest gets the same answer for every path until the entry is corrected."
+    },
+    {
+      "name": "deny-entry-with-a-trailing-slash",
+      "rule": "GA-5",
+      "step": {"action_scope": {"paths": ["**"], "deny": {"paths": ["secrets/"]}}},
+      "attempt": {"dimension": "paths", "token": "secrets/key"},
+      "expect": {"verdict": "denied", "code": "action_scope_path_not_canonical", "pattern": "secrets/"},
+      "why": "An entry without a wildcard matches only its own text, and `secrets/` is refused as a path for its trailing `/`. The author meant the directory, which is `secrets/**`."
+    },
+    {
+      "name": "inline-step-deny-entry-with-a-leading-slash",
+      "rule": "GA-5; SPEC.md:2119-2121",
+      "step": {"playbook_deny": {"paths": ["/legal/hold/**"]}, "inline": true},
+      "attempt": {"dimension": "paths", "token": "legal/hold/a.pdf"},
+      "expect": {"verdict": "denied", "code": "action_scope_path_not_canonical", "pattern": "/legal/hold/**"},
+      "why": "The playbook's deny is the only bound on an inline step. With the entry read as text nothing matches and the step would be unbounded."
+    },
+    {
+      "name": "path-entry-form-does-not-touch-tools",
+      "rule": "GA-5; SPEC.md:1857-1858 each tool, path and capability against its own lists",
+      "step": {"action_scope": {"tools": ["git"], "paths": ["/x"]}},
+      "attempt": {"dimension": "tools", "token": "git"},
+      "expect": {"verdict": "allowed", "code": "action_scope_allow_match", "pattern": "git"},
+      "why": "The paths list does not adjudicate a tool."
+    },
+    {
+      "name": "colon-after-the-first-segment",
+      "rule": "GA-5",
+      "step": {"action_scope": {"paths": ["logs/**"]}},
+      "attempt": {"dimension": "paths", "token": "logs/2026-01-01T10:00:00.log"},
+      "expect": {"verdict": "allowed", "code": "action_scope_allow_match", "pattern": "logs/**"},
+      "why": "A `:` is refused in the first segment only, where it can be a drive letter or a scheme. Later it is a character of a file name."
+    },
+    {
+      "name": "colon-after-doublestar-in-an-entry",
+      "rule": "GA-5",
+      "step": {"action_scope": {"paths": ["**:latest"]}},
+      "attempt": {"dimension": "paths", "token": "images/app:latest"},
+      "expect": {"verdict": "allowed", "code": "action_scope_allow_match", "pattern": "**:latest"},
+      "why": "The entry has no `/`, so its `:` is in its first segment as text; but `**` crosses `/`, here it takes `images/app`, and the colon falls in the path's second segment. The entry can match an accepted path and is not refused."
+    },
+    {
+      "name": "percent-sign-that-encodes-nothing",
+      "rule": "GA-5",
+      "step": {"action_scope": {"paths": ["reports/*"]}},
+      "attempt": {"dimension": "paths", "token": "reports/100%.md"},
+      "expect": {"verdict": "allowed", "code": "action_scope_allow_match", "pattern": "reports/*"},
+      "why": "`%.m` is not `%` and two hexadecimal digits, so no reader decodes it."
+    },
+    {
+      "name": "path-case-is-not-folded",
+      "rule": "GA-8",
+      "step": {"action_scope": {"paths": ["**"], "deny": {"paths": ["secrets/**"]}}},
+      "attempt": {"dimension": "paths", "token": "Secrets/key"},
+      "expect": {"verdict": "allowed", "code": "action_scope_allow_match", "pattern": "**"},
+      "why": "`S` is not `s` (SPEC.md:1872-1873, every other character literally). On a file system that folds case this is the denied directory; on one that does not it is another directory. The text cannot say which, so the runtime folds the path and the entries before it asks (GA-8). The vector pins the checker's half and records the gap."
+    },
+    {
+      "name": "path-unicode-form-is-not-folded",
+      "rule": "GA-8",
+      "step": {"action_scope": {"paths": ["**"], "deny": {"paths": ["caf\u00e9/**"]}}},
+      "attempt": {"dimension": "paths", "token": "cafe\u0301/menu.md"},
+      "expect": {"verdict": "allowed", "code": "action_scope_allow_match", "pattern": "**"},
+      "why": "The entry has U+00E9 (NFC); the path has `e` and U+0301 (NFD). They are different bytes, and one name on a file system that compares by normal form. As for case, the runtime's part."
+    },
+    {
       "name": "playbook-deny-over-skill-allow",
       "rule": "RFC-0030 Acceptance 1; SPEC.md:2098-2111",
       "step": {"playbook_deny": {"tools": ["transfer_ownership"]}, "action_scope": {"tools": ["transfer_ownership", "read"]}},

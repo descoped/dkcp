@@ -287,7 +287,7 @@ func TestConformanceActionScopeDecision(t *testing.T) {
 		} `json:"decisions"`
 	}
 	loadVectors(t, "action-scope.json", &file)
-	wantCount(t, "decisions", len(file.Decisions), 34)
+	wantCount(t, "decisions", len(file.Decisions), 53)
 	for _, v := range file.Decisions {
 		t.Run(v.Name, func(t *testing.T) {
 			step := Step{PlaybookDeny: v.Step.PlaybookDeny.build(), Inline: v.Step.Inline}

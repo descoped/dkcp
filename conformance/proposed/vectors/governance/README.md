@@ -15,7 +15,7 @@ tests in `governance/conformance_test.go` use the files as their tables and asse
 | File | Cases | Function |
 |---|---|---|
 | `authority-level.json` | 44 | Effective authority level and its binding sources |
-| `action-scope.json` | 47 + 34 | Path pattern matching; the decision for one attempt |
+| `action-scope.json` | 47 + 53 | Path pattern matching; the decision for one attempt |
 | `authority-cap.json` | 25 + 16 | The capping table; the effective §4.17 permission |
 | `escalation.json` | 8 + 10 + 33 | Whether a level needs escalation; the level after a grant; small tables |
 | `eligibility.json` | 10 + 14 | The eligibility grant on a unit and on a playbook step |
@@ -39,6 +39,11 @@ tests in `governance/conformance_test.go` use the files as their tables and asse
 `match[]`: `pattern`, `path` and `expect` (true or false) for the pattern language alone. No check of the path's form
 is applied here.
 
+`decisions[]` also pin the form of a path. A path is relative to the manifest's directory and has one spelling: a
+leading `/`, an empty, `.` or `..` segment, a backslash, a NUL byte, a percent-encoded byte or a `:` in the first
+segment is refused, in an attempted path and in a `paths` entry alike (GA-5). Case and Unicode normal forms are not
+folded (GA-8).
+
 `decisions[]`, each with:
 
 | Key | Meaning |
@@ -49,7 +54,7 @@ is applied here.
 | `attempt` | `dimension` (`tools`, `paths` or `capabilities`) and `token`. |
 | `expect.verdict` | `allowed`, `denied` or `unbounded` (an inline step that no deny entry refuses). |
 | `expect.code` | The reason. `action_scope_deny_match` is the final refusal of a prohibition. |
-| `expect.pattern` | The entry that decided; absent when none did. |
+| `expect.pattern` | The entry that decided; absent when none did. With `action_scope_path_not_canonical` it is the `paths` entry whose form is refused, and absent when the attempted path is the one refused. |
 | `expect.source` | For a deny match: `skill`, `playbook` or `both`, the `binding_source` of `prohibited_attempt_events`. |
 | `expect.matches` | For a deny match: the first matching entry of each source, the playbook's first. |
 
