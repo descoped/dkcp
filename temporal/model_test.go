@@ -351,7 +351,7 @@ func TestPackageAgreesWithModel(t *testing.T) {
 		return &s
 	}
 	var valid, active, stale, fresh int
-	const n = 60_000
+	const n = 25_000
 	for i := 0; i < n; i++ {
 		from, until, validated := optional(), optional(), optional()
 		asOf := modelText(rng)

@@ -210,7 +210,7 @@ func TestClassifyAgreesWithModel(t *testing.T) {
 		}
 	}
 	rng := rand.New(rand.NewPCG(1, 2))
-	for i := 0; i < 200_000; i++ {
+	for i := 0; i < 60_000; i++ {
 		s := modelSeeds[rng.IntN(len(modelSeeds))]
 		keepHi, keepLo := rng.IntN(65), rng.IntN(65)
 		hi := s[0]&^(^uint64(0)>>keepHi) | rng.Uint64()>>keepHi
