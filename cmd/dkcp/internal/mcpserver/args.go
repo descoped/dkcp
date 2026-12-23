@@ -3,7 +3,9 @@ package mcpserver
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"io"
 	"sort"
 	"strconv"
 	"time"
@@ -24,18 +26,98 @@ type arguments struct {
 	err  *ErrorInfo
 }
 
+// maxArgumentDepth bounds how deeply the arguments may be nested. The
+// deepest value a tool reads is a list of strings, at depth two.
+const maxArgumentDepth = 32
+
 // parseArgs reads the arguments object of a call. No arguments at all is
 // an empty object.
+//
+// A key that occurs twice in one object is refused, at every depth. The
+// JSON decoder would keep the last value and say nothing, and a client,
+// a proxy or a log in front of the server may read the first: the two
+// would then disagree about what was asked.
 func parseArgs(raw json.RawMessage) (*arguments, *ErrorInfo) {
 	a := &arguments{raw: map[string]json.RawMessage{}, used: map[string]bool{}}
 	raw = bytes.TrimSpace(raw)
 	if len(raw) == 0 || bytes.Equal(raw, []byte("null")) {
 		return a, nil
 	}
+	if raw[0] != '{' {
+		return nil, failure(CodeInvalidArguments, "the arguments must be a JSON object", nil)
+	}
+	if info := checkKeys(raw); info != nil {
+		return nil, info
+	}
 	if err := json.Unmarshal(raw, &a.raw); err != nil {
 		return nil, failure(CodeInvalidArguments, "the arguments must be a JSON object", nil)
 	}
 	return a, nil
+}
+
+// checkKeys reads a JSON document token by token and returns an error when
+// an object has the same key twice, or when the document is nested deeper
+// than maxArgumentDepth. Keys are compared as decoded strings, so "a" and
+// "\u0061" are one key. The work is bounded by the size of the document,
+// which the transport has already limited.
+func checkKeys(raw []byte) *ErrorInfo {
+	// frame is one open object or array. keys is nil for an array. wantKey
+	// says that the next token of an object is a key.
+	type frame struct {
+		keys    map[string]bool
+		wantKey bool
+	}
+	var stack []frame
+	// closed marks that a value has ended: in an object, a key comes next.
+	closed := func() {
+		if n := len(stack); n > 0 && stack[n-1].keys != nil {
+			stack[n-1].wantKey = true
+		}
+	}
+
+	dec := json.NewDecoder(bytes.NewReader(raw))
+	dec.UseNumber() // a number is not parsed here, so its size cannot fail the walk
+	for {
+		tok, err := dec.Token()
+		if errors.Is(err, io.EOF) {
+			return nil
+		}
+		if err != nil {
+			return failure(CodeInvalidArguments, "the arguments must be a JSON object", nil)
+		}
+		if d, ok := tok.(json.Delim); ok {
+			switch d {
+			case '{', '[':
+				if len(stack) == maxArgumentDepth {
+					return failure(CodeInvalidArguments,
+						fmt.Sprintf("the arguments are nested more than %d levels deep", maxArgumentDepth), nil)
+				}
+				f := frame{}
+				if d == '{' {
+					f = frame{keys: map[string]bool{}, wantKey: true}
+				}
+				stack = append(stack, f)
+			default:
+				if len(stack) > 0 {
+					stack = stack[:len(stack)-1]
+				}
+				closed()
+			}
+			continue
+		}
+		if n := len(stack); n > 0 && stack[n-1].wantKey {
+			key, _ := tok.(string)
+			if stack[n-1].keys[key] {
+				name := clean(key, 64)
+				return failure(CodeInvalidArguments, fmt.Sprintf("the key %q is given more than once", name),
+					map[string]any{"argument": name})
+			}
+			stack[n-1].keys[key] = true
+			stack[n-1].wantKey = false
+			continue
+		}
+		closed()
+	}
 }
 
 // get returns the raw value of an argument. A null value is the same as no
