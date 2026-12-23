@@ -18,6 +18,10 @@
 //     end and every kind of block in it is either known to be part of an
 //     answer or refuses the response; output in a provider's own form
 //     (a provider_tool block) is never read.
+//   - A response has exactly one answer: the input of the one call of the
+//     schema's tool with tool coercion, else the text blocks joined, which
+//     must be one JSON object. A second tool call or a second object
+//     refuses the response.
 //   - A model never creates authority. The result types have no field that
 //     grants any, and an answer that carries one is refused.
 //   - The manifest's own policy is obeyed: every operation asks MaySend

@@ -127,27 +127,60 @@ func TestProviderToolBlockRefusesTheResponse(t *testing.T) {
 // TestOnlyAnswerBlocksAreAccepted: thinking is part of an answer and is not
 // read. A tool call that was not asked for, a second tool and media refuse
 // the response.
+//
+// A response has exactly one answer. With tool coercion it is the input of
+// the one call of the schema's tool: a second call refuses the response,
+// and text beside the call is not read. Without coercion it is the text
+// blocks joined in their order, which must be one JSON object: one answer
+// delivered in two blocks is read, and a second answer or words around the
+// answer refuse the response. Text that the provider marks as commentary is
+// not part of the answer.
 func TestOnlyAnswerBlocksAreAccepted(t *testing.T) {
 	signature := "sig"
 	thinking := llmclient.ThinkingBlock{Text: `{"intent":"from the thinking"}`, Signature: &signature}
 	redacted := llmclient.RedactedThinkingBlock{Data: "opaque"}
 	otherTool := llmclient.ToolUseBlock{ID: "call_0", Name: "shell", Input: map[string]any{"command": "id"}}
 	image := llmclient.ImageBlock{}
+
+	// A second answer: complete, valid and different from the first.
+	second := validDraft()
+	second["intent"] = "How do I rotate the signing keys?"
+	secondText := llmclient.TextBlock{Text: encode(t, second)}
+	sameTool := llmclient.ToolUseBlock{ID: "call_0", Name: prompts[OpDraft].schemaName, Input: second}
+	commentaryPhase := "commentary"
+	commentary := llmclient.TextBlock{Text: encode(t, second), Phase: &commentaryPhase}
+	whole := encode(t, validDraft())
+	half := len(whole) / 2
+
 	cases := []struct {
 		name   string
 		coerce bool
-		extra  []llmclient.ContentBlock
+		extra  []llmclient.ContentBlock // before the answer
+		text   string                   // the answer block; "" is the valid draft
 		code   Code
 	}{
-		{"thinking before the answer", false, []llmclient.ContentBlock{thinking, redacted}, ""},
-		{"thinking before the tool call", true, []llmclient.ContentBlock{thinking}, ""},
-		{"a tool call with no tool given", false, []llmclient.ContentBlock{otherTool}, CodeUnexpectedOutput},
-		{"a second tool beside the given one", true, []llmclient.ContentBlock{otherTool}, CodeUnexpectedOutput},
-		{"an image", false, []llmclient.ContentBlock{image}, CodeUnexpectedOutput},
+		{"thinking before the answer", false, []llmclient.ContentBlock{thinking, redacted}, "", ""},
+		{"thinking before the tool call", true, []llmclient.ContentBlock{thinking}, "", ""},
+		{"a tool call with no tool given", false, []llmclient.ContentBlock{otherTool}, "", CodeUnexpectedOutput},
+		{"a second tool beside the given one", true, []llmclient.ContentBlock{otherTool}, "", CodeUnexpectedOutput},
+		{"an image", false, []llmclient.ContentBlock{image}, "", CodeUnexpectedOutput},
+
+		{"the tool called twice", true, []llmclient.ContentBlock{sameTool}, "", CodeUnexpectedOutput},
+		{"the tool called three times", true, []llmclient.ContentBlock{sameTool, sameTool}, "", CodeUnexpectedOutput},
+		{"text beside the tool call is not read", true, []llmclient.ContentBlock{secondText}, "", ""},
+
+		{"one answer in two text blocks", false, []llmclient.ContentBlock{llmclient.TextBlock{Text: whole[:half]}}, whole[half:], ""},
+		{"a second answer in a second text block", false, []llmclient.ContentBlock{secondText}, "", CodeMalformedOutput},
+		{"words before the answer", false, []llmclient.ContentBlock{llmclient.TextBlock{Text: "Here is the draft:\n"}}, "", CodeMalformedOutput},
+		{"commentary before the answer is not read", false, []llmclient.ContentBlock{commentary}, "", ""},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			client, chat := scripted(encode(t, validDraft()))
+			text := tc.text
+			if text == "" {
+				text = whole
+			}
+			client, chat := scripted(text)
 			client.CoerceViaToolUse = tc.coerce
 			if tc.coerce {
 				chat.tool = prompts[OpDraft].schemaName
@@ -159,11 +192,14 @@ func TestOnlyAnswerBlocksAreAccepted(t *testing.T) {
 					t.Fatalf("refused: %v", err)
 				}
 				if draft.Intent != validDraft()["intent"] {
-					t.Errorf("intent = %q: thinking was read as the answer", draft.Intent)
+					t.Errorf("intent = %q: something that is not the answer was read as the answer", draft.Intent)
 				}
 				return
 			}
 			wantViolation(t, err, tc.code, "")
+			if draft != nil {
+				t.Error("a draft was returned beside the refusal")
+			}
 		})
 	}
 }

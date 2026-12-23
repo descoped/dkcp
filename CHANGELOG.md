@@ -117,3 +117,6 @@ All notable changes to this project are recorded here. The format follows
 - `author`: a response that the provider calls malformed is refused (`malformed_output`), and so is a response
   that holds anything but the answer, such as a `provider_tool` block or a tool call that no tool was given for
   (`unexpected_output`).
+- `author`: a response has exactly one answer. With tool coercion a second call of the schema's tool refuses the
+  response (`unexpected_output`); before, the first call was used. Without it, the text blocks are joined and must
+  be one JSON object.

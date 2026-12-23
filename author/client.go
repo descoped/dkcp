@@ -499,12 +499,27 @@ func (c *Client) answer(resp *llmclient.LlmResponse, p prompt) ([]byte, []Violat
 	default:
 		return nil, []Violation{{Code: CodeUnexpectedOutput, Message: "the response ends in a way this version does not know"}}
 	}
+	// A response has exactly one answer.
+	//
+	// With tool coercion it is the input of the one call of the schema's
+	// tool. A second call refuses the response: ExtractCoercedResponse
+	// would take the first, and which of two answers is meant is not for
+	// this package to choose. Text beside the call is not read.
+	//
+	// Without coercion it is the text blocks joined in their order, as
+	// DecodeJSON reads them: a provider may deliver one text in parts. The
+	// joined text must be one JSON object, so two answers, or words around
+	// an answer, are refused below as malformed. Thinking is never read.
+	answers := 0
 	for _, block := range resp.Content {
 		switch b := block.(type) {
 		case llmclient.TextBlock, llmclient.ThinkingBlock, llmclient.RedactedThinkingBlock:
 		case llmclient.ToolUseBlock:
 			if !c.CoerceViaToolUse || b.Name != p.schemaName {
 				return nil, []Violation{{Code: CodeUnexpectedOutput, Message: "the response calls a tool that was not given"}}
+			}
+			if answers++; answers > 1 {
+				return nil, []Violation{{Code: CodeUnexpectedOutput, Message: "the response calls the tool more than once"}}
 			}
 		default:
 			// A provider_tool block is output of a kind llm-client does not

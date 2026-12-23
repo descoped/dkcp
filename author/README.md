@@ -48,6 +48,7 @@ names another) and handed to llm-client. It is not stored, logged or printed.
 | The answer is bound by a JSON Schema that OpenAI, Anthropic and Gemini all take | `Schema` in `prompt.go` |
 | The answer is decoded strictly and checked; a failed check refuses the whole answer | `check.go`, `RefusedError` |
 | A response is an answer or it is refused: every ending and every kind of block is known, and output in a provider's own form (`provider_tool`) is never read | `Client.answer` in `client.go`, `unexpected_output` |
+| A response has exactly one answer. With tool coercion it is the input of the one call of the schema's tool; a second call refuses the response, and text beside the call is not read. Without it, it is the text blocks joined in their order, which must be one JSON object; a second object, or text around the object, refuses the response | `Client.answer`, `unexpected_output`, `malformed_output` |
 | Every text that would be written to the manifest passes the imperative lint | package `lint` |
 | A model never writes a field that grants authority | `Fields` has none; `authority_field` |
 | A unit's own `indexing`, `access` and `sensitivity` decide whether it may be sent; every operation asks | `MaySend` in `policy.go`, `Unit.Policy`, `Client.IncludeSensitive` |
