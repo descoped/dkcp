@@ -248,7 +248,7 @@ func TestConformanceStepIndependence(t *testing.T) {
 
 func TestConformanceRunState(t *testing.T) {
 	file, graphs := loadSteps(t)
-	wantCount(t, "runs", len(file.Runs), 47)
+	wantCount(t, "runs", len(file.Runs), 54)
 	names := map[string]bool{}
 	for _, v := range file.Runs {
 		t.Run(v.Name, func(t *testing.T) {

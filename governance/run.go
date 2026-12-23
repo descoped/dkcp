@@ -196,7 +196,9 @@ type RunState struct {
 	// escalation, scope) is decided by [Plan.Enactment].
 	Enactable []string
 	// WaitingOn lists the steps the run waits on: those running, suspended
-	// or unverified, in the order of enactment.
+	// or unverified, in the order of enactment. Without concurrency it
+	// holds at most one step, the one the run has reached, and it is empty
+	// when Enactable is not.
 	WaitingOn []string
 }
 
@@ -218,8 +220,11 @@ const (
 // concurrent says whether the implementation enacts independent steps
 // concurrently. If it does, every step whose dependencies completed
 // successfully may begin (SPEC.md:2014-2015). If it does not, steps are
-// enacted one at a time in the order of [StepGraph.Order], and the run does
-// not go past a step that is running, suspended or unverified.
+// enacted one at a time in the order of [StepGraph.Order]
+// (SPEC.md:2015-2016), and the run does not go past a step that is running,
+// suspended or unverified. That step is then the only one in Enactable or
+// WaitingOn: every later step is pending behind it, also one whose own
+// grant request is pending.
 //
 // The rules, each from SPEC §4.3b:
 //
@@ -244,6 +249,8 @@ const (
 // vocabulary, or the records show a step enacted against the rules: begun
 // before its dependencies completed, begun while its grant request was
 // pending, denied or expired, or cancelled or superseded with no abort.
+// Without concurrency the run is also refused when a step has begun while
+// an earlier step in the order of enactment is not settled.
 func (g StepGraph) Progress(run []StepRecord, concurrent bool) RunState {
 	refuse := func(code Code, subject string) RunState {
 		return RunState{Status: RunRefused, Code: code, Subject: subject}
@@ -452,18 +459,37 @@ func (g StepGraph) Progress(run []StepRecord, concurrent bool) RunState {
 		}
 	}
 
-	// Without concurrency the run takes one step at a time and does not go
-	// past a step that is not settled.
+	// Without concurrency the run takes one step at a time, in the order of
+	// enactment (SPEC.md:2015-2016), and does not go past a step that is not
+	// settled. The first such step is the head, and it is the only step the
+	// run acts on or waits on. Every step after it has not begun, and waits
+	// for the head whatever else holds for it: a step that would be ready,
+	// and a step whose grant request is already pending, are both pending.
+	// A step after the head that has begun was enacted out of turn, and the
+	// records are not those of a run without concurrency.
 	if !concurrent {
 		head := -1
 		for _, i := range g.order {
 			s := &st.Steps[i]
 			settled := s.Status == StepCompleted || s.Status == StepFailed || s.Status == StepBlocked
 			switch {
-			case settled:
+			case head < 0 && settled:
 			case head < 0:
 				head = i
-			case s.Status == StepReady:
+			case base[i] != baseNotBegun:
+				return refuse(CodeRunNotSequential, g.ids[i])
+			case s.Status == StepReady || s.Status == StepSuspended:
+				if s.Status == StepSuspended {
+					// The steps that depend on it wait for a step that has
+					// not completed, not for a suspended one.
+					for _, j := range g.dependents[i] {
+						for k, b := range st.Steps[j].BlockedBy {
+							if b.Step == s.ID && b.Code == CodeStepDependencySuspended {
+								st.Steps[j].BlockedBy[k].Code = CodeStepDependencyNotComplete
+							}
+						}
+					}
+				}
 				s.Status, s.Code = StepPending, ""
 				s.BlockedBy = []Blocker{{Step: g.ids[head], Code: CodeStepNotNext}}
 			}

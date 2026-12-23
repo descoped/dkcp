@@ -689,7 +689,16 @@ func checkRun(t *testing.T, steps []StepDecl, g StepGraph, m modelGraph, run []S
 		if st.Code == "" || st.Steps != nil || st.Enactable != nil || st.WaitingOn != nil {
 			t.Fatalf("a refused run without a code, or with content: %+v", st)
 		}
+		// Only a run without concurrency is refused for its order, and the
+		// same records are then a valid run with concurrency.
+		if st.Code == CodeRunNotSequential && (concurrent || g.Progress(run, true).Status == RunRefused) {
+			t.Fatalf("refused as not sequential: concurrent %v, %+v", concurrent, st)
+		}
 		return
+	}
+	// A run without concurrency is the stricter reading of the same records.
+	if !concurrent && g.Progress(run, true).Status == RunRefused {
+		t.Fatalf("records refused with concurrency and read without: %+v", st)
 	}
 	if len(st.Steps) != len(steps) {
 		t.Fatalf("%d step states for %d steps", len(st.Steps), len(steps))
@@ -733,8 +742,45 @@ func checkRun(t *testing.T, steps []StepDecl, g StepGraph, m modelGraph, run []S
 			t.Fatalf("step %q is %q and nothing says why", s.ID, s.Status)
 		}
 		for _, b := range s.BlockedBy {
-			if _, ok := g.index[b.Step]; !ok || b.Code == "" {
+			j, ok := g.index[b.Step]
+			if !ok || b.Code == "" {
 				t.Fatalf("step %q: blocker %+v", s.ID, b)
+			}
+			// What a blocker says about a step is what the step's own state
+			// says.
+			want := map[Code]StepStatus{
+				CodeStepDependencySuspended: StepSuspended, CodeStepDependencyNotEvaluated: StepUnverified,
+				CodeStepDependencyFailed: StepFailed, CodeStepDependencyBlocked: StepBlocked,
+			}
+			if w, ok := want[b.Code]; ok && st.Steps[j].Status != w {
+				t.Fatalf("step %q: blocker %+v, and that step is %q", s.ID, b, st.Steps[j].Status)
+			}
+		}
+	}
+	// Without concurrency the run acts on one step or waits on one step,
+	// never both and never two (SPEC.md:2015-2016). Every other step has
+	// not begun or is settled.
+	if !concurrent && st.Status != RunAborted {
+		open := 0
+		for _, s := range st.Steps {
+			switch s.Status {
+			case StepReady, StepRunning, StepSuspended, StepUnverified:
+				open++
+			}
+		}
+		if open > 1 || len(st.Enactable)+len(st.WaitingOn) != open {
+			t.Fatalf("a run without concurrency with %d open steps: enactable %v, waiting on %v", open, st.Enactable, st.WaitingOn)
+		}
+		// No step has begun after a step, in the order of enactment, that
+		// is not settled.
+		reached := ""
+		for _, id := range g.Order() {
+			r, s := record[id], st.Steps[g.index[id]]
+			if reached != "" && r.Phase != "" && r.Phase != PhaseNotBegun {
+				t.Fatalf("a run without concurrency: %q has begun (%q) and %q before it is not settled", id, r.Phase, reached)
+			}
+			if reached == "" && s.Status != StepCompleted && s.Status != StepFailed && s.Status != StepBlocked {
+				reached = id
 			}
 		}
 	}
@@ -828,6 +874,75 @@ func TestStepGraphModelOnAllSmallGraphs(t *testing.T) {
 	}
 	if count != 729 {
 		t.Fatalf("%d graphs", count)
+	}
+}
+
+// The state of a run against the model, for every combination of records
+// from a small alphabet on three-step graphs, with and without concurrency.
+// It is the walk the fuzz target makes at random, made in full where it is
+// small enough. Of the twelve shapes two have a cycle (b names c, and c
+// names b by default or by name), which leaves ten, each with sixteen
+// choices of on_failure.
+func TestRunModelOnAllSmallRuns(t *testing.T) {
+	ids := []string{"a", "b", "c"}
+	shapes := [][3]OptList{}
+	for _, b := range []OptList{{}, List(), List("c")} {
+		for _, c := range []OptList{{}, List(), List("a"), List("a", "b")} {
+			shapes = append(shapes, [3]OptList{{}, b, c})
+		}
+	}
+	failures := []string{"abort", "continue", "escalate"}
+	alphabet := []StepRecord{
+		{},
+		{Phase: PhaseRunning},
+		{Phase: PhaseTerminated, Condition: ConditionConfirmed},
+		{Phase: PhaseTerminated, Condition: ConditionNotEvaluated},
+		{Phase: PhaseAbnormal},
+		{Phase: PhaseTimedOut, FailureGrant: GrantPending},
+		{Phase: PhaseAbnormal, FailureGrant: GrantGranted},
+		{Approval: GrantPending},
+		{Approval: GrantGranted},
+	}
+	graphs, runs, refused, sequential := 0, 0, 0, 0
+	for _, shape := range shapes {
+		for f := range 16 {
+			steps := make([]StepDecl, 3)
+			for i, id := range ids {
+				steps[i] = next(id)
+				steps[i].DependsOn = shape[i]
+				// Two bits a step pick its on_failure; the fourth value
+				// leaves it absent.
+				if k := (f >> (2 * i)) & 3; k < 3 && i < 2 {
+					steps[i].OnFailure = String(failures[k])
+				}
+			}
+			g, m := checkAgainstModel(t, steps)
+			if !g.Usable() {
+				continue
+			}
+			graphs++
+			for combo := range len(alphabet) * len(alphabet) * len(alphabet) {
+				var run []StepRecord
+				for i, k := 0, combo; i < 3; i, k = i+1, k/len(alphabet) {
+					if r := alphabet[k%len(alphabet)]; r != (StepRecord{}) {
+						r.Step = ids[i]
+						run = append(run, r)
+					}
+				}
+				checkRun(t, steps, g, m, run, false)
+				checkRun(t, steps, g, m, run, true)
+				runs++
+				switch st := g.Progress(run, false); {
+				case st.Code == CodeRunNotSequential:
+					sequential++
+				case st.Status == RunRefused:
+					refused++
+				}
+			}
+		}
+	}
+	if graphs != 160 || runs != 160*729 || refused < 1_000 || sequential < 1_000 {
+		t.Fatalf("%d graphs, %d runs, %d refused, %d of them for their order: the walk is too small to mean anything", graphs, runs, refused, sequential)
 	}
 }
 
@@ -992,6 +1107,116 @@ func TestStepGraphStaysLinear(t *testing.T) {
 		if ops > size+edges {
 			t.Errorf("%d steps: one walk made %d visits", size, ops)
 		}
+	}
+}
+
+// SPEC.md:2015-2016: without concurrency, steps are enacted in declaration
+// order. The run then acts on one step or waits on one step: the first that
+// is not settled. Every later step is pending behind it, also one whose own
+// grant request is pending, and a later step that has begun makes the
+// records those of another kind of run.
+func TestSequentialRunActsOnOneStep(t *testing.T) {
+	g := NewStepGraph([]StepDecl{
+		next("a"),
+		{ID: "b", Uses: String("u"), SuccessCondition: true, DependsOn: List("a"), OnFailure: String("escalate")},
+		step("c", "a"),
+		step("d", "c"),
+	})
+	done := StepRecord{Step: "a", Phase: PhaseTerminated, Condition: ConditionConfirmed}
+	status := func(st RunState, id string) StepState {
+		for _, s := range st.Steps {
+			if s.ID == id {
+				return s
+			}
+		}
+		return StepState{}
+	}
+	behind := func(st RunState, id, head string) bool {
+		s := status(st, id)
+		return s.Status == StepPending && s.Code == "" && slices.Equal(s.BlockedBy, []Blocker{{Step: head, Code: CodeStepNotNext}})
+	}
+	for _, c := range []struct {
+		name               string
+		run                []StepRecord
+		enactable, waiting []string
+		status             RunStatus
+		// concurrentWaiting is WaitingOn for the same records with
+		// concurrency.
+		concurrentEnactable, concurrentWaiting []string
+	}{
+		{
+			"a later step has its request pending", []StepRecord{done, {Step: "c", Approval: GrantPending}},
+			[]string{"b"}, nil, RunActive, []string{"b"}, []string{"c"},
+		},
+		{
+			"the head has its request pending", []StepRecord{done, {Step: "b", Approval: GrantPending}},
+			nil, []string{"b"}, RunWaiting, []string{"c"}, []string{"b"},
+		},
+		{
+			"both have a request pending", []StepRecord{done, {Step: "b", Approval: GrantPending}, {Step: "c", Approval: GrantPending}},
+			nil, []string{"b"}, RunWaiting, nil, []string{"b", "c"},
+		},
+		{
+			"the head failed and escalates, a later request is pending",
+			[]StepRecord{done, {Step: "b", Phase: PhaseAbnormal}, {Step: "c", Approval: GrantPending}},
+			nil, []string{"b"}, RunWaiting, nil, []string{"b", "c"},
+		},
+		{
+			"the head is unverified", []StepRecord{done, {Step: "b", Phase: PhaseTerminated, Condition: ConditionNotEvaluated}},
+			nil, []string{"b"}, RunWaiting, []string{"c"}, []string{"b"},
+		},
+	} {
+		st := g.Progress(c.run, false)
+		if st.Status != c.status || !slices.Equal(st.Enactable, c.enactable) || !slices.Equal(st.WaitingOn, c.waiting) {
+			t.Errorf("%s: %q, enactable %v, waiting on %v", c.name, st.Status, st.Enactable, st.WaitingOn)
+		}
+		if !behind(st, "c", "b") {
+			t.Errorf("%s: c is %+v, want pending behind b", c.name, status(st, "c"))
+		}
+		// d waits for c, which has not completed: it is told nothing else.
+		if d := status(st, "d"); d.Status != StepPending || !slices.Equal(d.BlockedBy, []Blocker{{Step: "c", Code: CodeStepDependencyNotComplete}}) {
+			t.Errorf("%s: d is %+v", c.name, d)
+		}
+		with := g.Progress(c.run, true)
+		if !slices.Equal(with.Enactable, c.concurrentEnactable) || !slices.Equal(with.WaitingOn, c.concurrentWaiting) {
+			t.Errorf("%s, with concurrency: enactable %v, waiting on %v", c.name, with.Enactable, with.WaitingOn)
+		}
+	}
+
+	// A later step that has begun: the records are refused without
+	// concurrency and read with it.
+	for name, later := range map[string]StepRecord{
+		"running":    {Step: "c", Phase: PhaseRunning},
+		"completed":  {Step: "c", Phase: PhaseTerminated, Condition: ConditionConfirmed},
+		"unverified": {Step: "c", Phase: PhaseTerminated},
+	} {
+		for head, record := range map[string][]StepRecord{
+			"not begun":       nil,
+			"running":         {{Step: "b", Phase: PhaseRunning}},
+			"unverified":      {{Step: "b", Phase: PhaseTerminated}},
+			"suspended":       {{Step: "b", Phase: PhaseTimedOut}},
+			"request pending": {{Step: "b", Approval: GrantPending}},
+		} {
+			run := append([]StepRecord{done}, record...)
+			run = append(run, later)
+			if st := g.Progress(run, false); st.Status != RunRefused || st.Code != CodeRunNotSequential || st.Subject != "c" {
+				t.Errorf("c %s while b is %s: %+v", name, head, st)
+			}
+			if st := g.Progress(run, true); st.Status == RunRefused {
+				t.Errorf("c %s while b is %s, with concurrency: %+v", name, head, st)
+			}
+		}
+	}
+	// A step that is settled is passed: completed, failed with continue,
+	// or blocked.
+	passed := NewStepGraph([]StepDecl{
+		{ID: "a", Uses: String("u"), SuccessCondition: true, OnFailure: String("continue")},
+		next("b"),
+		step("c"),
+	})
+	st := passed.Progress([]StepRecord{{Step: "a", Phase: PhaseAbnormal}, {Step: "c", Phase: PhaseRunning}}, false)
+	if st.Status != RunActive || len(st.Enactable) != 0 || !slices.Equal(st.WaitingOn, []string{"c"}) {
+		t.Errorf("a failed with continue, b blocked, c running: %+v", st)
 	}
 }
 

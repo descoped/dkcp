@@ -289,6 +289,10 @@ const (
 	// CodeRunEnactedWithoutGrant: a record shows a step enacted while its
 	// grant request was pending, denied or expired.
 	CodeRunEnactedWithoutGrant Code = "playbook_run_enacted_without_grant"
+	// CodeRunNotSequential: the caller says the run has no concurrency, and
+	// a record shows a step begun while an earlier step in the order of
+	// enactment was not settled (SPEC.md:2015-2016).
+	CodeRunNotSequential Code = "playbook_run_not_sequential"
 	// CodeRunAborted: the run aborted. No further step may begin.
 	CodeRunAborted Code = "playbook_run_aborted"
 

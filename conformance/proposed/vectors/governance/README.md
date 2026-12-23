@@ -22,7 +22,7 @@ and assert the number of cases.
 | `escalation.json` | 11 + 10 + 33 | Whether a level needs escalation; the level after a grant; small tables |
 | `eligibility.json` | 10 + 14 | The eligibility grant on a unit and on a playbook step |
 | `spend.json` | 13 | Whether a purchase is held |
-| `steps.json` | 34 + 11 + 47 + 35 | The `depends_on` graph; which steps are independent; the state of a run; small tables |
+| `steps.json` | 34 + 11 + 54 + 35 | The `depends_on` graph; which steps are independent; the state of a run; small tables |
 | `step-enactment.json` | 21 + 50 | What a validator reports on a playbook; whether one step may be enacted now |
 
 ## `authority-level.json`
@@ -136,10 +136,10 @@ it does not) and `records`, what a runtime recorded about each step that has one
 
 | Key | Meaning |
 |---|---|
-| `status` | `active` (a step may begin or is running), `waiting` (nothing may begin, and a grant or an evaluation is outstanding), `completed` (every step completed successfully), `incomplete` (nothing more can happen and not every step completed), `aborted`, or `refused` (the graph is not usable, or the records cannot be read or show a step enacted against the rules). |
+| `status` | `active` (a step may begin or is running), `waiting` (nothing may begin, and a grant or an evaluation is outstanding), `completed` (every step completed successfully), `incomplete` (nothing more can happen and not every step completed), `aborted`, or `refused` (the graph is not usable, or the records cannot be read or show a step enacted against the rules; without concurrency also a step that has begun while an earlier step in the order of enactment is not settled, `playbook_run_not_sequential`). |
 | `code`, `subject` | For `aborted`: `playbook_run_aborted` and the step that aborted the run. For `refused`: why, and the step whose record is refused. |
 | `enactable` | The steps that may begin now, in the order of enactment. What else must hold (eligibility, authority, triggers, scope) is in `step-enactment.json`. |
-| `waiting_on` | The steps that are running, suspended or unverified. |
+| `waiting_on` | The steps that are running, suspended or unverified. Without concurrency the run acts on one step or waits on one step, the first in the order of enactment that is not settled (`SPEC.md:2015-2016`): `enactable` and `waiting_on` hold one step between them, and every later step is `pending` behind it with `playbook_step_not_next`, also a step whose own grant request is pending. |
 | `steps` | For each step: `status` (`completed`, `ready`, `pending`, `running`, `suspended`, `unverified`, `failed`, `blocked`, `cancelled`, `superseded`), `failure` (`abnormal_termination`, `success_condition_not_confirmed`, `timeout`), a `code` that refines the status, and `blocked_by`: each `{step, code}` naming what holds a pending or blocked step. Absent for a refused run. |
 
 `on_failure[]`: `declared` (absent for an absent field), `expect` and `known`. `timeouts[]`: `value` and `valid`
