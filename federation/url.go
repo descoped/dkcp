@@ -20,15 +20,33 @@ import (
 //     leading zeros;
 //   - the fragment is removed, because it is never sent to a server;
 //   - an empty path is "/";
-//   - the path and the query are kept exactly as written: no
-//     percent-decoding, no dot-segment or trailing-slash normalisation.
-//     A query is kept because two queries can name two manifests.
+//   - a path in URL form is kept as written: no percent-decoding, no change
+//     to the letter case of an escape, no dot-segment or trailing-slash
+//     normalisation. So /a%2fb and /a%2Fb are two identities, and so are
+//     /%41 and /A, although RFC 3986 calls each pair equivalent: a server
+//     may answer them differently, and reading one manifest twice costs one
+//     fetch within the limits, where reading two manifests as one would
+//     lose one of them;
+//   - a byte that cannot stand in a URL path as written (a space, a
+//     quotation mark, "<", ">", a byte outside ASCII and the like) is
+//     percent-encoded with upper-case hexadecimal digits. That is the
+//     request an HTTP client sends for it, so "/a b" and "/a%20b" are one
+//     identity;
+//   - the query is kept exactly as written, because two queries can name
+//     two manifests. It is sent as written, so a query that could not be is
+//     refused: one with a space, a byte outside ASCII or a "%" that does
+//     not start an escape.
+//
+// A host is compared as text. An internationalised name written in Unicode
+// and the same name written with "xn--" labels are two identities.
 //
 // The state is "" for a URL that can be fetched. Otherwise it is
 // StateURLNotHTTPS for a URL with any other scheme or with none, and
 // StateURLInvalid for an empty URL, one that cannot be parsed, one with no
-// host, and one that carries user information: this package sends no
-// credentials, and a name before "@" is a common way to disguise a host.
+// host, one with a port outside 1 to 65535, one with a query that cannot be
+// sent as written, and one that carries user information: this package
+// sends no credentials, and a name before "@" is a common way to disguise a
+// host.
 func Identity(raw string) (identity string, state State, detail string) {
 	if raw == "" {
 		return "", StateURLInvalid, "no url"
@@ -81,10 +99,35 @@ func Identity(raw string) (identity string, state State, detail string) {
 		b.WriteString(path)
 	}
 	if u.RawQuery != "" || u.ForceQuery {
+		if !sendable(u.RawQuery) {
+			return "", StateURLInvalid, "the query cannot be sent as written"
+		}
 		b.WriteByte('?')
 		b.WriteString(u.RawQuery)
 	}
 	return b.String(), "", ""
+}
+
+// sendable reports whether a query can go into a request line as written:
+// printable ASCII with no space, and every "%" followed by two hexadecimal
+// digits. The path needs no such check: it is encoded where it must be.
+func sendable(query string) bool {
+	for i := 0; i < len(query); i++ {
+		switch c := query[i]; {
+		case c <= ' ' || c >= 0x7f:
+			return false
+		case c == '%':
+			if i+2 >= len(query) || !isHex(query[i+1]) || !isHex(query[i+2]) {
+				return false
+			}
+			i += 2
+		}
+	}
+	return true
+}
+
+func isHex(c byte) bool {
+	return '0' <= c && c <= '9' || 'a' <= c && c <= 'f' || 'A' <= c && c <= 'F'
 }
 
 // SignatureURL returns where the signature envelope of a manifest fetched

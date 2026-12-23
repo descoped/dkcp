@@ -58,18 +58,26 @@ bytes: what is hashed and signed is what was received).
   `SPEC.md:1324-1327` defines a comparison for `serving.manifest` only: lower-case scheme and host, no `:443`, no
   query and no fragment, the path compared exactly.
 - **dkcp.** One identity for an entry's `url`, which is also the URL requested: scheme and host in lower case; no
-  `:443`, an empty port removed, a port written as a number; no fragment; an empty path is `/`; the path and the
-  query are kept exactly as written. The query is kept, against `:1326`, because two queries can name two
-  manifests. A URL with user information, with a zone, with a port outside 1 to 65535, without a host or with a
+  `:443`, an empty port removed, a port written as a number; no fragment; an empty path is `/`. A path in URL form
+  is kept as written: an escape is not decoded and its letter case is not changed, so `/a%2fb` and `/a%2Fb` are
+  two identities, and so are `/%41cme` and `/Acme`. RFC 3986 §6.2.2 calls each pair equivalent, and `:1326-1327`
+  says "no percent-decoding"; kept apart, one manifest may be fetched twice within the limits, where joined, two
+  manifests a server answers differently would be read as one. A byte that cannot stand in a path as written (a
+  space, a byte outside ASCII) is percent-encoded, which is the request a client sends for it, so `/a b` and
+  `/a%20b` are one identity. The query is kept exactly as written, against `:1326`, because two queries can name
+  two manifests; a query that cannot be sent as written (a space, a byte outside ASCII, a `%` that starts no
+  escape) is refused. A host is compared as text: a name in Unicode and the same name in `xn--` labels are two
+  identities. A URL with user information, with a zone, with a port outside 1 to 65535, without a host or with a
   scheme other than `https` is refused when the entry is read (`url_invalid`, `url_not_https`). The URL a redirect
   ends at is added to the set, so an entry that names the target is not fetched again. The primary manifest enters
   the set through `Primary.URL`; when that is not known, a source whose bytes have the primary's SHA-256 digest is
   a `cycle`. A URL on the entry's own fetch chain is a `cycle`; a URL read elsewhere in the session is
   `already_resolved` and points at the source that holds the manifest.
 - **Rule.** R6 for the digest; RFC 3986 §6.2.2 and §6.2.3 for the normal form; `:1324-1327` for the path.
-- **Proposed spec change.** Define "resolved manifest URL" in §3.6 with the rule above; say that the URL after
-  redirects is added; say that userinfo is not allowed in a `url`; say how a locally loaded primary manifest is
-  identified.
+- **Proposed spec change.** Define "resolved manifest URL" in §3.6 with the rule above, and say whether the
+  equivalences of RFC 3986 §6.2.2 (the case of an escape, an escaped unreserved character) and of IDNA apply; say
+  that the URL after redirects is added; say that userinfo is not allowed in a `url`; say how a locally loaded
+  primary manifest is identified.
 - **Vectors.** `url-identity.json` (all); `declared-entries.json`: `names-the-declaring-manifest`,
   `names-the-declaring-manifest-other-spelling`; `resolution.json`: `two-ids-one-url`, `two-spellings-one-url`,
   `redirect-target-is-visited`, `cycle-when-the-primary-url-is-not-known`, `cycle-through-an-ancestor`,

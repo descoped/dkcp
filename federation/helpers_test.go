@@ -21,8 +21,8 @@ const vectorDir = "../conformance/proposed/vectors/federation/"
 const (
 	wantPinVectors        = 62
 	wantPinOpen           = 14
-	wantURLVectors        = 30
-	wantURLOpen           = 18
+	wantURLVectors        = 42
+	wantURLOpen           = 30
 	wantDeclaredVectors   = 45
 	wantDeclaredOpen      = 14
 	wantResolutionVectors = 34

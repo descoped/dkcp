@@ -52,3 +52,34 @@ func TestConformanceURLIdentityVectors(t *testing.T) {
 		t.Fatalf("ran %d vectors, %d open; want %d and %d", ran, open, wantURLVectors, wantURLOpen)
 	}
 }
+
+// Rule: a query is sent as written, so one that cannot be is refused, and
+// the check has no off-by-one at the end of the text.
+func TestQueryThatCannotBeSent(t *testing.T) {
+	for query, ok := range map[string]bool{
+		"":               true,
+		"ref=v2":         true,
+		"a=%20b":         true,
+		"a=%2f&b=%C3%B8": true,
+		"x=[1]|{2}":      true, // not RFC 3986, and sendable
+		"a=\"x\"":        true,
+		"a=%41":          true,
+		"%41":            true,
+		"a b":            false,
+		"a=ø":            false,
+		"a=%zz":          false,
+		"a=%4":           false,
+		"a=%":            false,
+		"%":              false,
+		"%4":             false,
+		"a=%4g":          false,
+	} {
+		if got := sendable(query); got != ok {
+			t.Errorf("sendable(%q) = %v", query, got)
+		}
+		identity, state, _ := Identity("https://example.com/knowledge.yaml?" + query)
+		if ok != (state == "") || ok != (identity != "") {
+			t.Errorf("Identity with the query %q: %q, %q", query, identity, state)
+		}
+	}
+}
