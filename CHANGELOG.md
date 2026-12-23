@@ -230,3 +230,43 @@ All notable changes to this project are recorded here. The format follows
   not detected by a fetch; the digest and the signature envelope that `federation` returns are what detect it.
 - Proposed vectors for federation (187 cases in four files), and a conformance test over the 15 upstream fixtures
   with a `manifests` block (19 entries).
+- `author`: a drafted unit is read as a manifest file is read. It is written as YAML, parsed by `document` and
+  `manifest` under the normal limits and validated; a diagnostic it adds refuses the draft with the validator's
+  code (`Violation.Validator`), a warning and a notice included. `unknown_dependency` and `dependency_cycle` are
+  gone: the codes are now `dangling_depends_on` and `depends_on_cycle`, and the limits on triggers, an unknown
+  audience or scope and a missing intent carry the validator's codes too.
+- `author`: a draft carries its unit as YAML (`Draft.YAML`) and as a `manifest.Unit` (`Draft.Parsed`), with
+  `x-dkcp-review: draft` and no field that grants. An answer that names `indexing`, `sensitivity`, `visibility`,
+  `delegation`, `signature` or the review marker is refused as `authority_field`, as `access`, `load_eligible`,
+  `authority`, `action_scope` and `trust` were.
+- `author`: `Draft` and `Review` need a unit with an id and a path and a manifest around it that can be read;
+  otherwise nothing is sent (`manifest_unreadable`).
+- Four proposed validation pairs, all open: a name twice in `depends_on` or `audience` (finding A11), and a
+  required text that holds only white space (A12). The proposed pairs are now 69: 57 pass, 8 are open and agree,
+  4 are open and differ.
+  required text that holds only white space (A12). The proposed pairs are now 69: 55 pass, 8 are open and agree,
+  6 are open and differ.
+- `author`: an empty trigger and a trigger that repeats another without regard to letter case refuse a draft with
+  the validator's codes, `trigger_empty` and `trigger_duplicate`; before, the codes were `empty` and `duplicate`.
+  `author` no longer compares triggers itself: `manifest.TriggerKey` is the one definition.
+- `dkcp validate [file]`: every static rule, one diagnostic per line as `file:line:column: severity code: message`
+  and a summary line, or one JSON document with `--json`. `--strict` fails on a warning too. `--now` sets the time
+  validity windows are judged against. Exit code 0 for a valid manifest, 1 for an invalid one, 2 when the command
+  could not run. It reads the named file only; checking unit files (`--check-files`) is not built yet.
+- `dkcp hash <path>...`: the content hash of files and directories as `algorithm:hex  path`, computed as a unit's
+  `content_hash` is. No read leaves `--root`. `dkcp hash --check [file]` verifies every `content_hash` a manifest
+  declares and exits 1 when one does not verify.
+- `dkcp keygen --algorithm <name> --out <file>`: a key pair in any algorithm of the registry that is built in
+  (`EdDSA`, `ML-DSA-65-Ed25519`). The private key file is created with mode 0600 and is never overwritten; the
+  private key is printed nowhere. Standard output is the key id, the algorithm and the public key.
+- `dkcp sign [file] --key <file>`: writes the signature envelope to `<file>.sig`. It refuses an invalid manifest
+  (unless `--allow-invalid`) and a manifest with a declared `content_hash` that does not verify
+  (`content_hash_not_fresh`). It never changes the manifest.
+- `dkcp verify [file] --key <public key file>`: says for each signature of the envelope whether it verified, with
+  a reason code when not. Only a valid signature by a key given with `--key` is called verified; without `--key`
+  the command gives no verdict and exits 1. It reports no trust tier.
+- `dkcp explain <code>` and [`docs/diagnostics.md`](docs/diagnostics.md): every diagnostic, refusal and warning
+  code with its severity, its meaning and the section of the specification it cites. The list is generated from the
+  code and a test fails when it is stale.
+- Every refusal of these commands carries a code, on standard error as `[code]` and with `--json` as
+  `{"error": code, "message": ...}`. Text from a manifest is printed with control characters escaped.

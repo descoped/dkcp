@@ -26,6 +26,23 @@ It implements the upstream format and does not fork it: a manifest written by dk
   change to the file. No model is ever part of validation, selection or a trust decision.
 - **One static binary and one Go library.**
 
+## Commands
+
+| Command | What it does |
+|---|---|
+| `dkcp validate [file]` | Applies every static rule of the specification. `--strict` fails on a warning too. |
+| `dkcp hash <path>...` | Prints the content hash of files and directories. `--check [file]` verifies every `content_hash` a manifest declares. |
+| `dkcp keygen --algorithm <name> --out <file>` | Generates a signing key pair. |
+| `dkcp sign [file] --key <file>` | Writes the signature envelope `<file>.sig`. Refuses an invalid manifest and a stale `content_hash`. |
+| `dkcp verify [file] --key <file>` | Verifies the signature envelope against the public keys given. |
+| `dkcp explain <code>` | Says what a diagnostic code means. |
+| `dkcp mcp` | Serves a manifest's units to MCP clients. |
+
+The file defaults to `knowledge.yaml`. Exit code 0 means yes, 1 means no (invalid, not verified, refused) and 2
+means the command could not run. `validate`, `hash` and `verify` print one JSON document with `--json`.
+`dkcp help <command>` describes the flags and the output; [`docs/diagnostics.md`](docs/diagnostics.md) lists every
+code.
+
 ## Layout
 
 | Module | Path | Holds |
@@ -44,6 +61,9 @@ Requires Go 1.27 and [`just`](https://just.systems).
 just check        # format, vet, lint, tests with the race detector
 just conformance  # the upstream suite and the proposed fixtures
 ```
+
+`docs/diagnostics.md` is generated from the declarations of the codes: run `go generate ./...` in `cmd/dkcp` after
+a code is added or its comment changes. A test fails when the file is stale.
 
 ## Licence
 
