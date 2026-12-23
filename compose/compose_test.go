@@ -164,7 +164,7 @@ func TestPrefix(t *testing.T) {
 // else fails the composition; a prefix with a colon could make two ids of
 // different includes collide.
 func TestPrefixInvalid(t *testing.T) {
-	for _, as := range []string{`""`, `"a:b"`, "Upper", `"a b"`, "a/b", "[x]", "under_score"} {
+	for _, as := range []string{`""`, `"a:b"`, "Upper", `"a b"`, "a/b", "[x]", "under_score", strings.Repeat("a", 65)} {
 		t.Run(as, func(t *testing.T) {
 			files := map[string]string{
 				"knowledge.yaml": doc(includes("source: base.yaml\nas: " + as)),
@@ -176,7 +176,7 @@ func TestPrefixInvalid(t *testing.T) {
 			}
 		})
 	}
-	for _, as := range []string{"a", "a.b-c", "9", "~"} {
+	for _, as := range []string{"a", "a.b-c", "9", strings.Repeat("a", 64)} {
 		files := map[string]string{
 			"knowledge.yaml": doc(includes("source: base.yaml\nas: " + as)),
 			"base.yaml":      doc("", u("a")),
@@ -329,6 +329,18 @@ func TestOverrideWidens(t *testing.T) {
 			"temporal:\n  valid_from: \"2025-06-01\"\n  valid_until: \"2028-01-01\"", []string{"temporal.valid_from", "temporal.valid_until"}},
 		{"bound removed", []string{"temporal:\n  valid_until: \"2027-01-01\""}, "temporal:\n  recorded_at: \"2026-01-01\"", []string{"temporal.valid_until"}},
 		{"describing fields only", []string{"access: restricted"}, "intent: \"Other\"\ntriggers: [x]", nil},
+		{"restriction removed", []string{"compliance:\n  sensitivity: restricted\n  restrictions: [no-external-llm, no-logging]"},
+			"compliance:\n  sensitivity: restricted\n  restrictions: [no-logging]", []string{"compliance.restrictions"}},
+		{"restriction added", []string{"compliance:\n  restrictions: [no-logging]"},
+			"compliance:\n  restrictions: [no-logging, no-external-llm]", nil},
+		{"compliance block replaced", []string{"compliance:\n  regulations: [GDPR]\n  data_residency: [EEA]\n  restrictions: [no-logging]"},
+			"compliance:\n  data_residency: [US]",
+			[]string{"compliance.regulations", "compliance.restrictions", "compliance.data_residency"}},
+		{"residency region added", []string{"compliance:\n  data_residency: [EEA]"}, "compliance:\n  data_residency: [EEA, US]",
+			[]string{"compliance.data_residency"}},
+		{"residency unchanged", []string{"compliance:\n  data_residency: [EEA, CH]"}, "compliance:\n  data_residency: [CH, EEA]", nil},
+		{"not_for_strict switched off", []string{"not_for: [x]", "not_for_strict: true"}, "not_for_strict: false", []string{"not_for_strict"}},
+		{"not_for_strict switched on", []string{"not_for: [x]"}, "not_for_strict: true", nil},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -379,6 +391,11 @@ func TestOverrideReplacesGovernanceBound(t *testing.T) {
 		{"steps replaced", []string{"kind: playbook", "steps:\n  - id: one\n    action: \"Look\""},
 			"steps:\n  - id: one\n    action: \"Act\"", []string{"steps"}},
 		{"scope kept, triggers replaced", []string{"kind: skill", scope}, "triggers: [x]", nil},
+		{"visibility replaced", []string{"visibility:\n  default: restricted"}, "visibility:\n  default: public", []string{"visibility"}},
+		{"auth replaced", []string{"auth:\n  methods:\n    - type: oauth2\n      issuer: \"https://issuer.example\""},
+			"auth:\n  methods:\n    - type: none", []string{"auth"}},
+		{"auth scope and capabilities replaced", []string{"auth_scope: admin", "requires_capabilities: [tool:shell]"},
+			"auth_scope: everyone\nrequires_capabilities: []", []string{"auth_scope, requires_capabilities"}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

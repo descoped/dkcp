@@ -30,7 +30,7 @@ checked is treated as the restrictive case.
 | K7 | Root statements of an included manifest that bind an agent | Lost attestation is an error; the rest is named in a warning | new |
 | K8 | What a "field" of an override is, and whether an override may widen | A top-level field, replaced whole; widening is applied and reported | new |
 | K9 | References to an excluded unit | Left dangling, with a warning | new |
-| K10 | No limit on depth, count or size | Depth 5, 50 include entries, 100,000 units, 16 MiB | adds to T6, P7 |
+| K10 | No limit on depth, count or size | Depth 5, 50 include entries, 100,000 units, 1,000,000 references, 16 MiB | adds to T6, P7 |
 | K11 | A cycle is an error in the rule and a warning in C15 | An error, with the members in a stable order | new |
 | K12 | The base of a `source` and of an included unit's `path` | The declaring manifest; inside the root the consumer opened | settles P6 |
 | K13 | Remote sources, and three grammars for `source` | Not fetched by this package; refused with a code | adds to T6, T7 |
@@ -66,13 +66,14 @@ checked is treated as the restrictive case.
   prefixed id is outside it. Nothing says what `as` may contain, or how the prefixes of an include inside an
   include combine (recursion is Level 2, `SPEC.md:1286-1287`).
 - **What dkcp does.** The colon, as the spec says. `as` must match the id pattern, lowercase letters, digits, dots
-  and hyphens; anything else is the error `composition_prefix_invalid`. Prefixes stack, the outermost first:
+  and hyphens, and be at most 64 characters, because it is written onto every id and reference of the include;
+  anything else is the error `composition_prefix_invalid`. Prefixes stack, the outermost first:
   `b:c:xray`. `validate.Options.QualifiedIDs` accepts such an id in a composed manifest; in a manifest as written
   a colon in a unit id stays outside the pattern.
 - **Rule.** Without a grammar a prefix may hold a colon, and then prefixing is not injective: `a:b` on unit `c`
   and `a` on unit `b:c` are both `a:b:c`. With the id pattern for `as`, two different prefixes can never produce
   one id from two different ids that follow the pattern.
-- **Proposed spec change.** One separator in the spec and the RFC. "`as` MUST match `^[a-z0-9.\-]+$`." "The id of
+- **Proposed spec change.** One separator in the spec and the RFC. "`as` MUST match `^[a-z0-9.\-]{1,64}$`." "The id of
   a unit in a composed manifest is one or more prefixes and an id, joined by colons, the outermost prefix first."
 - **Cases.** `prefix-applied-to-ids`, `prefix-with-colon-refused`, `prefix-nested`.
 
@@ -158,8 +159,11 @@ checked is treated as the restrictive case.
   `authority_level` is read on (§3.13), and the `manifests` block that `external_depends_on` and
   `external_relationships` refer to. The text says nothing of them.
 - **What dkcp does.** If an included manifest requires attestation, a restricted unit of it is in the result, and
-  the composing manifest does not require attestation, the composition fails: `composition_attestation_lost`. The
-  author states the requirement in the composing manifest, or excludes the unit. The other statements are named in
+  the composing manifest does not keep the requirement, the composition fails: `composition_attestation_lost`.
+  The composing manifest keeps it when it requires attestation itself, with a flag that can be read, and admits no
+  attester the included manifest does not: each of its `trusted_providers` is one of the included manifest's, and
+  its `attestation_url`, if it has one, is the same. The author states the requirement in the composing manifest,
+  or excludes the unit. The other statements are named in
   one warning for each manifest that still has a unit in the result (`composition_root_not_carried`); an audit
   flag that the composing manifest also sets, and a scale equal to the composing manifest's, are not lost and are
   not named. `external_depends_on` of an included
@@ -186,11 +190,13 @@ checked is treated as the restrictive case.
   the override is in. When an override makes a unit more permissive than its manifest declares it, the override is
   applied and the warning `composition_override_widens` names the unit, the fields and the declaring manifest. The
   fields compared are `access`, `sensitivity`, each `authority` action, `load_eligible`, `indexing`, the
-  `delegation` constraints and the validity window. A sensitivity or an indexing permission declared where the
+  `delegation` constraints, the `compliance` lists (a regulation or restriction removed, any change to
+  `data_residency`), `not_for_strict` and the validity window. A sensitivity or an indexing permission declared where the
   unit had none counts as wider: a unit without them is of unknown sensitivity and declares no permission
-  (`SPEC.md:2813-2814`, `:2508-2509`). A governance bound that the unit declared and the override replaces
-  (`action_scope`, `authority_level`, `charter`, `steps`) is named in the same warning without a verdict: a
-  scope and a level have no order that composition can compare.
+  (`SPEC.md:2813-2814`, `:2508-2509`). A bound that the unit declared and the override replaces
+  (`action_scope`, `authority_level`, `charter`, `steps`, `visibility`, `auth`, `auth_scope`,
+  `requires_capabilities`) is named in the same warning without a verdict: a scope, a level, a list of conditions
+  and a list of methods have no order that composition can compare.
 - **Rule.** The text allows it, and refusing it would protect nothing: the composing author can write a local unit
   with the same id, path and any access (K5). What R3 requires is that it never happens in silence. Replacing a
   block whole can also drop a constraint (`delegation: {max_depth: 1}` over a block that had `audit_chain: true`);
@@ -218,12 +224,15 @@ checked is treated as the restrictive case.
 - **Evidence.** Recursive composition is Level 2 (`SPEC.md:1286-1287`). Cycle detection is required
   (`SPEC.md:1263`, `:1476`). No depth, no count of includes and no total size is given. T6 found the same for
   federation and proposed depth 5.
-- **What dkcp does.** Four limits, each an error with its own code: a chain of at most 5 includes
+- **What dkcp does.** Five limits, each an error with its own code: a chain of at most 5 includes
   (`composition_too_deep`), at most 50 include entries over all manifests (`composition_too_many_includes`), at
-  most 100,000 units handled (`composition_too_many_units`), at most 16 MiB read in total
-  (`composition_too_large`), besides the document limits on each file. A manifest reached by two paths is read and
-  composed once. Ten thousand includes of one file are refused at the fifty-first entry; a diamond twenty wide over
-  a file of 300 units composes in milliseconds.
+  most 100,000 units handled (`composition_too_many_units`), at most 1,000,000 relationships and references
+  between units handled (`composition_too_many_references`), at most 16 MiB read in total
+  (`composition_too_large`), besides the document limits on each file. A unit, a relationship and a reference
+  count every time they are merged into a manifest: ten includes per level over five levels multiply a leaf by
+  100,000, so a count of files or of bytes read does not bound the result. A manifest reached by two paths is read and
+  composed once. Ten thousand includes of one file are refused at the fifty-first entry; a diamond twenty wide reads
+  the shared file once.
 - **Rule.** Bounded input (P7). A limit that is passed in silence would give a manifest without the
   deeper files, and with them their excludes and overrides, so each limit is an error.
 - **Proposed spec change.** "A consumer MUST support a depth of 5 and MAY refuse more; it MUST report a refusal as
@@ -257,7 +266,8 @@ checked is treated as the restrictive case.
   is rewritten to be relative to the composing manifest, which gives `../platform/docs/deploy.md` for a sibling
   include and an absolute URL for a remote one: neither can be opened as a file under the composing manifest's
   directory by a consumer that does not know about composition. `Provenance` keeps the path as written and the
-  manifest it is relative to, and `Result.Location` gives the file.
+  manifest it is relative to, and `Result.Location` gives the file. A remote manifest cannot include a local file,
+  whatever the loader would resolve the reference to.
 - **Rule.** P6 and R3: the boundary is the root the consumer was given, and a consumer that does not know about
   composition must fail to open a file rather than open another one.
 - **Proposed spec change.** "A relative `source` is resolved against the manifest that declares it. A consumer

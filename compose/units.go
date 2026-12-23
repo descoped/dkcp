@@ -72,12 +72,17 @@ func clearContentDefaults(m *manifest.Manifest) {
 	m.Compliance = manifest.Opt[manifest.Compliance]{}
 }
 
+// maxPrefixLength is the longest "as" prefix. The prefix is written onto
+// every id and every reference of the include, so without a limit a small
+// file could be multiplied into any amount of memory.
+const maxPrefixLength = 64
+
 // validPrefix reports whether s can be the "as" prefix of an include:
 // lowercase letters, digits, dots and hyphens, the characters of a unit id
 // (SPEC §4.2). A prefix without a colon keeps the mapping from a prefix and
 // an id to "prefix:id" free of collisions between two prefixes.
 func validPrefix(s string) bool {
-	if s == "" {
+	if s == "" || len(s) > maxPrefixLength {
 		return false
 	}
 	for i := 0; i < len(s); i++ {
@@ -157,6 +162,12 @@ func prefixRelationship(r manifest.Relationship, prefix string) manifest.Relatio
 	return r
 }
 
+// references counts the references of a unit that prefixing copies: the
+// lists, which have no fixed size.
+func references(u *manifest.Unit) int {
+	return len(u.DependsOn.Value()) + len(u.Steps.Value())
+}
+
 // eachReference calls fn with every unit id the unit refers to.
 func eachReference(u *manifest.Unit, fn func(id string)) {
 	call := func(id string) {
@@ -179,47 +190,41 @@ func eachReference(u *manifest.Unit, fn func(id string)) {
 	}
 }
 
-// rebaser returns the function that rewrites the path of a unit of source
-// child so that it is relative to source parent. A path is relative to the
-// file it is written in, and a consumer of the composed manifest resolves
-// every path against the composing manifest.
+// rebase returns the unit with its path rewritten to be relative to source
+// parent. A path is relative to the file it is written in, and a consumer
+// of the composed manifest resolves every path against the composing
+// manifest. The path is computed from the path as written and the manifest
+// it is relative to, which the provenance holds, so it does not depend on
+// the chain of includes the unit came through.
 //
 // The result leaves the directory of the composing manifest when the
-// included manifest lies outside it, and is an absolute URL when the
-// included manifest is remote. Neither can be opened as a file under the
+// declaring manifest lies outside it, and is an absolute URL when the
+// declaring manifest is remote. Neither can be opened as a file under the
 // composing manifest's directory, which is the point: such a unit is found
-// through its Provenance.
-func (c *composer) rebaser(parent, child int) func(manifest.Unit) manifest.Unit {
-	from, to := c.res.Sources[parent].ID, c.res.Sources[child].ID
-	if to.Remote {
-		base, err := url.Parse(to.Name)
-		return func(u manifest.Unit) manifest.Unit {
-			p, ok := u.Path.Get()
-			if !ok || p == "" || err != nil {
-				return u
-			}
-			ref, err := url.Parse(p)
-			if err != nil {
-				return u
-			}
-			u.Path = u.Path.With(base.ResolveReference(ref).String())
-			return u
-		}
-	}
-	rel := relDir(path.Dir(from.Name), path.Dir(to.Name))
-	return func(u manifest.Unit) manifest.Unit {
-		p, ok := u.Path.Get()
-		// A URL came from a remote manifest further down and is absolute.
-		if !ok || p == "" || rel == "." || strings.Contains(p, "://") {
-			return u
-		}
-		joined := path.Join(rel, p)
-		if strings.HasSuffix(p, "/") && !strings.HasSuffix(joined, "/") {
-			joined += "/"
-		}
-		u.Path = u.Path.With(joined)
+// through Result.Location.
+func (c *composer) rebase(parent int, u manifest.Unit, p Provenance) manifest.Unit {
+	if p.DeclaredPath == "" || !u.Path.IsSet() {
 		return u
 	}
+	base := c.res.Sources[p.PathBase].ID
+	if base.Remote {
+		at, err := url.Parse(base.Name)
+		if err != nil {
+			return u
+		}
+		ref, err := url.Parse(p.DeclaredPath)
+		if err != nil {
+			return u
+		}
+		u.Path = u.Path.With(at.ResolveReference(ref).String())
+		return u
+	}
+	joined := path.Join(relDir(path.Dir(c.res.Sources[parent].ID.Name), path.Dir(base.Name)), p.DeclaredPath)
+	if strings.HasSuffix(p.DeclaredPath, "/") && !strings.HasSuffix(joined, "/") {
+		joined += "/"
+	}
+	u.Path = u.Path.With(joined)
+	return u
 }
 
 // relDir returns the path from directory from to directory to. Both are

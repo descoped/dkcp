@@ -47,9 +47,10 @@ type composer struct {
 	// stack holds the manifests being resolved, the entry manifest first.
 	stack []int
 
-	includes int
-	units    int
-	bytes    int64
+	includes   int
+	units      int
+	references int
+	bytes      int64
 	// halted is set when a limit is reached or the run is cancelled. No
 	// further work is done; the error that set it is already reported.
 	halted bool
@@ -246,6 +247,24 @@ func (c *composer) spend(n int, at where) bool {
 	return true
 }
 
+// spendReferences counts n relationships or references between units
+// against their budget. Units alone do not bound the work: a unit can hold
+// a long depends_on list and a manifest many relationships, and both are
+// copied each time they are merged under a prefix.
+func (c *composer) spendReferences(n int, at where) bool {
+	if c.halted {
+		return false
+	}
+	c.references += n
+	if c.references > c.lim.MaxReferences {
+		c.halted = true
+		c.errorf(diag.CompositionTooManyReferences, at,
+			"the composition handles more than %d relationships and references between units", c.lim.MaxReferences)
+		return false
+	}
+	return true
+}
+
 // cancelled reports, once, that the context of the run is done.
 func (c *composer) cancelled(at where) bool {
 	if c.halted {
@@ -363,7 +382,7 @@ func (c *composer) include(parent, i int, inc *manifest.Include, depth int) (chi
 		if !set || !validPrefix(prefix) {
 			line, column := inc.As.Pos()
 			c.errorf(diag.CompositionPrefixInvalid, where{source: parent, path: path + ".as", line: line, column: column},
-				"the prefix %q is not usable: it must be lowercase letters, digits, dots and hyphens, and not empty",
+				"the prefix %q is not usable: it must be 1 to 64 lowercase letters, digits, dots and hyphens",
 				inc.As.Or(inc.As.Raw()))
 			return 0, 0, "", false
 		}
@@ -374,6 +393,14 @@ func (c *composer) include(parent, i int, inc *manifest.Include, depth int) (chi
 	id, err := c.loader.Resolve(parentID, ref)
 	if err != nil {
 		c.loadFailure(Identity{Name: ref}, c.entryDiagnostic(at), err)
+		return 0, 0, "", false
+	}
+
+	if parentID.Remote && !id.Remote {
+		// Whatever the loader allows, a manifest that was fetched does not
+		// get to name a file of this machine.
+		c.loadFailure(Identity{Name: ref}, c.entryDiagnostic(at), &LoadError{Code: diag.PathEscapesRoot, Ref: ref,
+			Detail: "a remote manifest cannot include a local file"})
 		return 0, 0, "", false
 	}
 
@@ -410,7 +437,9 @@ func (c *composer) include(parent, i int, inc *manifest.Include, depth int) (chi
 	state = c.checkPins(parent, i, inc, child, record)
 	c.res.Includes[record].Integrity = state
 	c.res.Sources[child].Integrity = weakest(c.res.Sources[child].Integrity, state)
-	if state == Failed {
+	if c.res.Sources[child].Integrity == Failed {
+		// Failed by this entry or by an earlier one: the bytes are not
+		// what an author pinned, and they are not parsed.
 		return 0, 0, "", false
 	}
 	if !c.parse(child, at) {
@@ -486,6 +515,8 @@ type merge struct {
 	dead  []bool
 	index map[string]int
 	rels  []manifest.Relationship
+	// owned marks the units whose Overridden list this merge has copied.
+	owned map[int]bool
 	// relSeen keeps a relationship that arrives twice, through two paths to
 	// one manifest, from being listed twice.
 	relSeen map[[3]string]bool
@@ -532,9 +563,8 @@ func (m *merge) compact() ([]manifest.Unit, []Provenance) {
 // of parent, as include entry i with the given prefix and state.
 func (c *composer) mergeInclude(mg *merge, parent, child int, cr *resolved, prefix string, state Integrity, i int) {
 	at := where{source: parent, path: fmt.Sprintf("composition.includes[%d]", i)}
-	rebase := c.rebaser(parent, child)
 	for k := range cr.units {
-		if !c.spend(1, at) {
+		if !c.spend(1, at) || !c.spendReferences(references(&cr.units[k]), at) {
 			return
 		}
 		u, p := cr.units[k], cr.prov[k]
@@ -543,7 +573,7 @@ func (c *composer) mergeInclude(mg *merge, parent, child int, cr *resolved, pref
 		} else {
 			p.Included, p.Integrity = true, state
 		}
-		u = rebase(u)
+		u = c.rebase(parent, u, p)
 		if prefix != "" {
 			u = prefixUnit(u, prefix)
 		}
@@ -563,6 +593,9 @@ func (c *composer) mergeInclude(mg *merge, parent, child int, cr *resolved, pref
 			mg.kill(earlier)
 		}
 		mg.add(u, p)
+	}
+	if !c.spendReferences(len(cr.rels), at) {
+		return
 	}
 	for _, rel := range cr.rels {
 		if prefix != "" {
@@ -599,9 +632,16 @@ func (c *composer) applyOverrides(mg *merge, idx int, overrides []manifest.Unit)
 		}
 		mg.units[target] = after
 		p := &mg.prov[target]
-		// A new slice: the provenance of a manifest that is included twice
-		// is shared between its uses.
-		p.Overridden = append(append([]string(nil), p.Overridden...), fields...)
+		// The list is shared with every other use of the included manifest,
+		// so it is copied before the first field is added, once.
+		if !mg.owned[target] {
+			if mg.owned == nil {
+				mg.owned = map[int]bool{}
+			}
+			mg.owned[target] = true
+			p.Overridden = slices.Clone(p.Overridden)
+		}
+		p.Overridden = append(p.Overridden, fields...)
 		for _, field := range fields {
 			if field == "path" {
 				// A path is relative to the file it is written in.
@@ -662,7 +702,7 @@ func (c *composer) mergeLocal(mg *merge, idx int, m *manifest.Manifest, isEntry 
 	seal := !isEntry || hasIncludes(m)
 	dropped, firstDropped := 0, ""
 	for _, u := range m.EffectiveUnits() {
-		if !c.spend(1, at) {
+		if !c.spend(1, at) || !c.spendReferences(references(&u), at) {
 			return
 		}
 		p := Provenance{Source: idx, PathBase: idx, DeclaredID: u.ID.Value(), DeclaredPath: u.Path.Value()}
@@ -693,6 +733,9 @@ func (c *composer) mergeLocal(mg *merge, idx int, m *manifest.Manifest, isEntry 
 		c.warnf(diag.CompositionExternalDropped, where{source: idx, path: "units", unit: firstDropped},
 			"%d units declare external_depends_on, which refers to the manifests block of this file; "+
 				"that block is not carried into a composing manifest, so the entries are dropped", dropped)
+	}
+	if !c.spendReferences(len(m.Relationships.Value()), where{source: idx, path: "relationships"}) {
+		return
 	}
 	for _, rel := range m.Relationships.Value() {
 		mg.addRelationship(rel)
@@ -767,7 +810,6 @@ func (c *composer) checkExcluded(mg *merge, idx int, excludes []manifest.Exclude
 // have a unit in the result.
 func (c *composer) checkRootStatements(r *resolved) {
 	entry := c.res.Sources[0].Manifest
-	entryAttests := requiresAttestation(entry)
 	entryAudit := entry.Trust.Value().Audit
 
 	type contribution struct {
@@ -790,17 +832,19 @@ func (c *composer) checkRootStatements(r *resolved) {
 		if m == nil || by[idx].units == 0 {
 			continue
 		}
-		if requiresAttestation(m) && !entryAttests && len(by[idx].restricted) > 0 {
-			line, column := m.Trust.Pos()
-			ids, more := by[idx].restricted, ""
-			if len(ids) == 4 {
-				ids, more = ids[:3], " and more"
+		if requiresAttestation(m) && len(by[idx].restricted) > 0 {
+			if why := attestationKept(entry, m); why != "" {
+				line, column := m.Trust.Pos()
+				ids, more := by[idx].restricted, ""
+				if len(ids) == 4 {
+					ids, more = ids[:3], " and more"
+				}
+				c.errorf(diag.CompositionAttestationLost,
+					where{source: idx, path: "trust.agent_requirements.require_attestation", unit: ids[0], line: line, column: column},
+					"this manifest requires attestation for its restricted units (%s%s) and %s; "+
+						"state the same requirement in the composing manifest or exclude the units",
+					strings.Join(ids, ", "), more, fixed(why))
 			}
-			c.errorf(diag.CompositionAttestationLost,
-				where{source: idx, path: "trust.agent_requirements.require_attestation", unit: ids[0], line: line, column: column},
-				"this manifest requires attestation for its restricted units (%s%s) and the composing manifest does not; "+
-					"declare the requirement in the composing manifest or exclude the units",
-				strings.Join(ids, ", "), more)
 		}
 		var lost []string
 		audit := m.Trust.Value().Audit
@@ -848,6 +892,43 @@ func requiresAttestation(m *manifest.Manifest) bool {
 		return true
 	}
 	return flagOn(requirements.Value().RequireAttestation)
+}
+
+// attestationKept judges whether the composing manifest keeps the
+// attestation requirement of an included manifest. It returns "" when it
+// does, and otherwise what is lost.
+//
+// The composed manifest carries the composing manifest's trust block, so
+// that block must itself require attestation, readably: a flag that cannot
+// be read binds in the manifest that wrote it and promises nothing for
+// another. And it must admit no attester the included manifest does not:
+// the requirement is met by a trusted provider or by the attestation URL
+// (SPEC §3.2), so every provider of the composing manifest must be one of
+// the included manifest's, and its URL, when it has one, the same.
+func attestationKept(entry, included *manifest.Manifest) string {
+	ours := entry.Trust.Value().AgentRequirements.Value()
+	if !ours.RequireAttestation.Or(false) {
+		return "the composing manifest does not"
+	}
+	theirs := included.Trust.Value().AgentRequirements.Value()
+	if ours.TrustedProviders.IsInvalid() || ours.AttestationURL.IsInvalid() {
+		return "the composing manifest's own requirement cannot be read"
+	}
+	if theirs.TrustedProviders.IsInvalid() || theirs.AttestationURL.IsInvalid() || included.Trust.IsInvalid() ||
+		included.Trust.Value().AgentRequirements.IsInvalid() {
+		// What this manifest admits cannot be read, so nothing is known to
+		// be admitted by it.
+		return "what it accepts as attestation cannot be read"
+	}
+	for _, provider := range ours.TrustedProviders.Value() {
+		if !slices.Contains(theirs.TrustedProviders.Value(), provider) {
+			return "the composing manifest trusts a provider that this manifest does not"
+		}
+	}
+	if url, set := ours.AttestationURL.Get(); set && url != theirs.AttestationURL.Value() {
+		return "the composing manifest names another attestation URL"
+	}
+	return ""
 }
 
 // flagOn reads a flag that binds when true: a value that is not a boolean

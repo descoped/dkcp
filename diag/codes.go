@@ -611,6 +611,10 @@ const (
 	// CompositionTooManyUnits (error): resolving the composition handles
 	// more units than the limit.
 	CompositionTooManyUnits Code = "composition_too_many_units"
+	// CompositionTooManyReferences (error): resolving the composition
+	// handles more relationships and references between units than the
+	// limit.
+	CompositionTooManyReferences Code = "composition_too_many_references"
 	// CompositionTooLarge (error): the manifests read are together larger
 	// than the limit.
 	CompositionTooLarge Code = "composition_too_large"
@@ -632,8 +636,8 @@ const (
 	// lists has the wrong type.
 	CompositionEntryMalformed Code = "composition_entry_malformed"
 	// CompositionPrefixInvalid (error): the "as" prefix of an include is
-	// empty, is not text, or contains a character outside lowercase
-	// letters, digits, dots and hyphens.
+	// empty, is not text, is longer than 64 characters, or contains a
+	// character outside lowercase letters, digits, dots and hyphens.
 	CompositionPrefixInvalid Code = "composition_prefix_invalid"
 	// CompositionIntegrityFailed (error): a declared pin of an include does
 	// not match the bytes read, or cannot be read (SPEC §3.11, "failed").
@@ -653,15 +657,17 @@ const (
 	CompositionLocalReplaces Code = "composition_local_replaces"
 	// CompositionOverrideWidens (warning): an override makes a field that
 	// limits more permissive than the included unit declared it, or
-	// replaces a governance bound of the unit (action_scope,
-	// authority_level, charter, steps), which is not compared.
+	// replaces a bound of the unit whose values have no order to compare
+	// (action_scope, authority_level, charter, steps, visibility, auth,
+	// auth_scope, requires_capabilities).
 	CompositionOverrideWidens Code = "composition_override_widens"
 	// CompositionExcludeReferenced (warning): an excluded unit is still
 	// named by a unit or a relationship of the composed manifest.
 	CompositionExcludeReferenced Code = "composition_exclude_referenced"
 	// CompositionAttestationLost (error): an included manifest requires
 	// attestation for its restricted units and the composing manifest does
-	// not; the requirement has no place on a unit.
+	// not, or accepts an attester the included manifest does not; the
+	// requirement has no place on a unit.
 	CompositionAttestationLost Code = "composition_attestation_lost"
 	// CompositionRootNotCarried (warning): an included manifest declares a
 	// root block that binds an agent, or relates its units to other

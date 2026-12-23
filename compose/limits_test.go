@@ -3,6 +3,7 @@ package compose
 import (
 	"context"
 	"fmt"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -181,6 +182,27 @@ func TestUnitLimit(t *testing.T) {
 	}
 }
 
+// Rule: the relationships and the references between units that the
+// resolution handles are bounded, each counted every time it is merged.
+func TestReferenceLimit(t *testing.T) {
+	files := map[string]string{
+		"knowledge.yaml": doc("relationships:\n  - from: local\n    to: one:a\n    type: context\n"+
+			includes("source: base.yaml\nas: one", "source: base.yaml\nas: two"), u("local", "depends_on: [one:a]")),
+		"base.yaml": doc("relationships:\n  - from: a\n    to: b\n    type: enables\n",
+			u("a", "depends_on: [b]"), u("b", "kind: playbook", "steps:\n  - id: s\n    uses: a\n  - id: t\n    action: \"x\"")),
+	}
+	// base.yaml: one depends_on entry, two steps and one relationship,
+	// handled once when it is composed and once for each of the two
+	// includes; the composing manifest adds one of each.
+	if res := run(t, files, Options{Limits: Limits{MaxReferences: 14}}); res.Manifest == nil {
+		t.Errorf("fourteen references under a limit of fourteen: %v", res.Diagnostics)
+	}
+	res := run(t, files, Options{Limits: Limits{MaxReferences: 13}})
+	if got := find(res.Diagnostics, diag.CompositionTooManyReferences); len(got) != 1 || got[0].Severity != diag.SeverityError {
+		t.Errorf("diagnostics = %v", res.Diagnostics)
+	}
+}
+
 // Rule: the bytes read over all manifests are bounded.
 func TestByteLimit(t *testing.T) {
 	files := map[string]string{
@@ -276,6 +298,81 @@ func TestHostileWideDiamond(t *testing.T) {
 	checkInvariants(t, res)
 	if !diag.Has(res.Diagnostics, diag.CompositionTooManyUnits) {
 		t.Errorf("diagnostics = %v", codesOf(res.Diagnostics))
+	}
+}
+
+// Hostile input: a few kilobytes that multiply. Every level includes the
+// next ten times under ten prefixes, over a leaf with relationships and no
+// units, so the relationships grow tenfold per level while no unit is ever
+// counted. The reference limit stops it.
+func TestHostileRelationshipsMultiply(t *testing.T) {
+	files := map[string]string{}
+	for level := 0; level < 5; level++ {
+		entries := make([]string, 10)
+		for i := range entries {
+			entries[i] = fmt.Sprintf("source: n%d.yaml\nas: p%d", level+1, i)
+		}
+		files[fmt.Sprintf("n%d.yaml", level)] = doc(includes(entries...))
+	}
+	var rels strings.Builder
+	rels.WriteString("relationships:\n")
+	for i := 0; i < 20; i++ {
+		fmt.Fprintf(&rels, "  - from: a%d\n    to: b%d\n    type: context\n", i, i)
+	}
+	files["n5.yaml"] = doc(rels.String())
+	res := Compose(bg, newMem(files), "n0.yaml", Options{})
+	checkInvariants(t, res)
+	if !diag.Has(res.Diagnostics, diag.CompositionTooManyReferences) {
+		t.Errorf("diagnostics = %v", codesOf(res.Diagnostics))
+	}
+}
+
+// Hostile input: one unit with a long depends_on list, multiplied through
+// prefixed includes. Each merge copies the list, so the entries are counted.
+func TestHostileReferenceListsMultiply(t *testing.T) {
+	files := map[string]string{}
+	for level := 0; level < 5; level++ {
+		entries := make([]string, 6)
+		for i := range entries {
+			entries[i] = fmt.Sprintf("source: n%d.yaml\nas: p%d", level+1, i)
+		}
+		files[fmt.Sprintf("n%d.yaml", level)] = doc(includes(entries...))
+	}
+	deps := make([]string, 1000)
+	for i := range deps {
+		deps[i] = fmt.Sprintf("d%d", i)
+	}
+	files["n5.yaml"] = doc("", u("a", "depends_on: ["+strings.Join(deps, ", ")+"]"))
+	res := Compose(bg, newMem(files), "n0.yaml", Options{})
+	checkInvariants(t, res)
+	if !diag.Has(res.Diagnostics, diag.CompositionTooManyReferences) {
+		t.Errorf("diagnostics = %v", codesOf(res.Diagnostics))
+	}
+}
+
+// Hostile input: thirty-five thousand overrides of one unit, about what
+// fits in a file of the default size. The list of
+// overridden fields grows by one entry for each, and is not copied for
+// each.
+func TestHostileManyOverridesOfOneUnit(t *testing.T) {
+	const n = 35000
+	var b strings.Builder
+	b.WriteString("composition:\n  includes:\n    - source: base.yaml\n  overrides:\n")
+	for i := 0; i < n; i++ {
+		b.WriteString("    - {id: a, scope: global}\n")
+	}
+	files := map[string]string{"knowledge.yaml": doc(b.String()), "base.yaml": doc("", u("a"))}
+	var before, after runtime.MemStats
+	runtime.ReadMemStats(&before)
+	res := ok(t, files)
+	runtime.ReadMemStats(&after)
+	if _, p := unitOf(t, res, "a"); len(p.Overridden) != n {
+		t.Errorf("%d overridden fields, want %d", len(p.Overridden), n)
+	}
+	// Copying the list for every override allocates n*n/2 strings, more
+	// than 9 GiB here.
+	if allocated := after.TotalAlloc - before.TotalAlloc; allocated > 2<<30 {
+		t.Errorf("%d MiB allocated", allocated>>20)
 	}
 }
 

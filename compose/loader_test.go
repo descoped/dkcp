@@ -248,7 +248,11 @@ func TestPathsAreRebased(t *testing.T) {
 	root, _ := tree(t, map[string]string{
 		"eu/knowledge.yaml": doc(includes("source: ./base/knowledge.yaml\nas: base", "source: ../platform/knowledge.yaml\nas: platform")+
 			"  overrides:\n    - id: platform:moved\n      path: local/moved.md\n", u("local")),
-		"eu/base/knowledge.yaml":        doc(includes("source: deep/k.yaml"), "  - id: a\n    path: docs/a.md\n    intent: i\n", "  - id: dir\n    path: docs/\n    intent: i\n"),
+		"eu/base/knowledge.yaml": doc(includes("source: deep/k.yaml"), "  - id: a\n    path: docs/a.md\n    intent: i\n", "  - id: dir\n    path: docs/\n    intent: i\n",
+			// Not a URL: a path whose second segment ends in a colon. It is
+			// rebased like any other, so it cannot name a file of the
+			// composing manifest's own tree.
+			"  - id: odd\n    path: \"d/a://../../keys.md\"\n    intent: i\n"),
 		"eu/base/deep/k.yaml":           doc("", "  - id: d\n    path: x/../d.md\n    intent: i\n"),
 		"platform/knowledge.yaml":       doc(includes("source: shared/k.yaml"), "  - id: p\n    path: p.md\n    intent: i\n", "  - id: moved\n    path: old.md\n    intent: i\n"),
 		"platform/shared/k.yaml":        doc("", "  - id: s\n    path: s.md\n    intent: i\n", "  - id: nopath\n    intent: i\n"),
@@ -265,6 +269,7 @@ func TestPathsAreRebased(t *testing.T) {
 		{"base:a", "base/docs/a.md", "docs/a.md", "eu/base/knowledge.yaml", "eu/base/docs/a.md"},
 		{"base:dir", "base/docs/", "docs/", "eu/base/knowledge.yaml", "eu/base/docs/"},
 		{"base:d", "base/deep/d.md", "x/../d.md", "eu/base/deep/k.yaml", "eu/base/deep/d.md"},
+		{"base:odd", "base/keys.md", "d/a://../../keys.md", "eu/base/knowledge.yaml", "eu/base/keys.md"},
 		{"platform:p", "../platform/p.md", "p.md", "platform/knowledge.yaml", "platform/p.md"},
 		{"platform:s", "../platform/shared/s.md", "s.md", "platform/shared/k.yaml", "platform/shared/s.md"},
 		{"platform:nopath", "", "", "platform/shared/k.yaml", ""},
@@ -332,6 +337,34 @@ func TestRemoteSourceThroughALoader(t *testing.T) {
 	if res.Sources[1].ID != (Identity{Name: platform, Remote: true}) || res.Sources[1].ID.String() != platform {
 		t.Errorf("source = %+v", res.Sources[1].ID)
 	}
+}
+
+// Rule: a remote manifest cannot include a local file, whatever the loader
+// would resolve the reference to.
+func TestRemoteManifestCannotIncludeALocalFile(t *testing.T) {
+	const remote = "https://example.com/knowledge.yaml"
+	loader := localizingLoader{newMem(map[string]string{
+		"knowledge.yaml": doc(includes("source: " + remote)),
+		remote:           doc(includes("source: secrets.yaml")),
+		"secrets.yaml":   doc("", u("secret")),
+	})}
+	res := Compose(bg, loader, "knowledge.yaml", Options{})
+	checkInvariants(t, res)
+	got := find(res.Diagnostics, diag.PathEscapesRoot)
+	if len(got) != 1 || got[0].Source != remote || res.Manifest != nil || loader.reads["secrets.yaml"] != 0 {
+		t.Errorf("diagnostics = %v, reads = %v", res.Diagnostics, loader.reads)
+	}
+}
+
+// localizingLoader resolves the references of a remote manifest to local
+// names, which no sound loader does.
+type localizingLoader struct{ *memLoader }
+
+func (l localizingLoader) Resolve(from Identity, ref string) (Identity, error) {
+	if from.Remote {
+		return Identity{Name: ref}, nil
+	}
+	return l.memLoader.Resolve(from, ref)
 }
 
 // Rule: a loader error that carries no code is reported as unreadable.

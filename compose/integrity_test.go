@@ -203,6 +203,18 @@ func TestPinsOfTwoEntriesForOneSource(t *testing.T) {
 	}
 }
 
+// Rule: the bytes of a source that failed a pin are never parsed, also when
+// a later entry names the same source without a pin.
+func TestFailedSourceIsNotParsedByALaterEntry(t *testing.T) {
+	res := run(t, map[string]string{
+		"knowledge.yaml": doc(includes("source: base.yaml\nas: one\n"+pin("sha256", sha256Of("x")), "source: base.yaml\nas: two")),
+		"base.yaml":      doc("", u("a")),
+	})
+	if res.Manifest != nil || res.Sources[1].Integrity != Failed || res.Sources[1].Manifest != nil {
+		t.Errorf("source state %s, parsed %v", res.Sources[1].Integrity, res.Sources[1].Manifest != nil)
+	}
+}
+
 func TestIntegrityNames(t *testing.T) {
 	for state, want := range map[Integrity]string{Unverified: "unverified", Verified: "verified", Failed: "failed", Integrity(9): "unverified"} {
 		if state.String() != want {

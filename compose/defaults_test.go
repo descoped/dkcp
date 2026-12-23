@@ -320,6 +320,24 @@ func TestAttestationLost(t *testing.T) {
 		{"a requirement that cannot be read binds", "", "trust:\n  agent_requirements:\n    require_attestation: sometimes\n",
 			[]string{u("gated", "access: restricted")}, "", true},
 		{"not required", "", "trust:\n  agent_requirements:\n    require_attestation: false\n", []string{u("gated", "access: restricted")}, "", false},
+		// The composing manifest keeps the requirement only by stating it
+		// readably and by admitting no attester the included one does not.
+		{"the composer's flag cannot be read", "trust:\n  agent_requirements:\n    require_attestation: nope\n", requires,
+			[]string{u("gated", "access: restricted")}, "", true},
+		{"the composer's trust block cannot be read", "trust: 7\n", requires, []string{u("gated", "access: restricted")}, "", true},
+		{"the composer trusts another provider", "trust:\n  agent_requirements:\n    require_attestation: true\n    trusted_providers: [x, anyone]\n",
+			requires, []string{u("gated", "access: restricted")}, "", true},
+		{"the composer trusts fewer providers", "trust:\n  agent_requirements:\n    require_attestation: true\n    trusted_providers: [x]\n",
+			"trust:\n  agent_requirements:\n    require_attestation: true\n    trusted_providers: [x, y]\n",
+			[]string{u("gated", "access: restricted")}, "", false},
+		{"the composer names another attestation URL",
+			"trust:\n  agent_requirements:\n    require_attestation: true\n    attestation_url: \"https://a.example/attest\"\n",
+			"trust:\n  agent_requirements:\n    require_attestation: true\n    attestation_url: \"https://b.example/attest\"\n",
+			[]string{u("gated", "access: restricted")}, "", true},
+		{"the same attestation URL",
+			"trust:\n  agent_requirements:\n    require_attestation: true\n    attestation_url: \"https://a.example/attest\"\n",
+			"trust:\n  agent_requirements:\n    require_attestation: true\n    attestation_url: \"https://a.example/attest\"\n",
+			[]string{u("gated", "access: restricted")}, "", false},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

@@ -354,9 +354,10 @@ All notable changes to this project are recorded here. The format follows
   nothing. Deterministic: no clock, no network, no model.
 - Composition fails closed, each case with its own code: an include cycle, a pin that does not match or cannot be
   read (the bytes are not parsed), a remote source that no loader accepts, a source outside the root, an entry that
-  cannot be read, an unusable `as` prefix, and a restricted unit that would lose its manifest's
-  `require_attestation`.
-- Composition limits: a chain of 5 includes, 50 include entries, 100,000 units, 16 MiB in total.
+  cannot be read, an unusable `as` prefix, a remote manifest that includes a local file, and a restricted unit
+  that would lose its manifest's `require_attestation` or get a wider set of attesters.
+- Composition limits: a chain of 5 includes, 50 include entries, 100,000 units, 1,000,000 relationships and
+  references between units, 16 MiB in total, and an `as` prefix of at most 64 characters.
 - Composition warnings: a collision between two includes, an override that makes a unit more permissive or
   replaces a governance bound, an exclude of a unit that others still name, a root block of an included manifest
   that is not carried, and an `expected_signer` that was not checked.

@@ -27,6 +27,10 @@ const (
 	// counts each time it is merged into a manifest, so the composed
 	// manifest never holds more.
 	DefaultMaxUnits = manifest.MaxUnits
+	// DefaultMaxReferences is the most relationships and references
+	// between units the resolution handles. Each counts every time it is
+	// merged into a manifest, as a unit does.
+	DefaultMaxReferences = 1_000_000
 	// DefaultMaxBytes is the most bytes read, over every manifest of the
 	// composition.
 	DefaultMaxBytes = 16 << 20
@@ -40,6 +44,10 @@ type Limits struct {
 	MaxIncludes int
 	// MaxUnits is the most units handled; see DefaultMaxUnits.
 	MaxUnits int
+	// MaxReferences is the most relationships and references between
+	// units (depends_on entries and steps) handled; see
+	// DefaultMaxReferences.
+	MaxReferences int
 	// MaxBytes is the most bytes read in all manifests together.
 	MaxBytes int64
 }
@@ -53,6 +61,9 @@ func (l Limits) withDefaults() Limits {
 	}
 	if l.MaxUnits <= 0 {
 		l.MaxUnits = DefaultMaxUnits
+	}
+	if l.MaxReferences <= 0 {
+		l.MaxReferences = DefaultMaxReferences
 	}
 	if l.MaxBytes <= 0 {
 		l.MaxBytes = DefaultMaxBytes
@@ -137,7 +148,8 @@ type Source struct {
 	// include names.
 	Integrity Integrity
 	// Manifest is the manifest as written. It is nil when the bytes were
-	// not parsed: a pin failed, or they are not a manifest.
+	// not parsed: a pin had failed before they were needed, or they are
+	// not a manifest.
 	Manifest *manifest.Manifest
 	// Diagnostics are the diagnostics of reading this file. Their
 	// positions are positions in this file.

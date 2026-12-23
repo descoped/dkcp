@@ -28,6 +28,9 @@ import (
 //     there was none, because a unit without the field declares no
 //     permission (SPEC §4.6c);
 //   - delegation: a higher max_depth or a constraint switched off;
+//   - compliance: a regulation or a restriction removed, or any change to a
+//     declared data_residency list;
+//   - not_for_strict: switched off;
 //   - temporal: a bound of the validity window removed or moved outwards.
 func widened(before, after *manifest.Unit) []string {
 	// Both units carry their own values, so the root has nothing to add.
@@ -96,6 +99,26 @@ func widened(before, after *manifest.Unit) []string {
 		}
 	}
 
+	// Compliance: a regulation or a restriction that is gone. The regions
+	// of data_residency have no order, so any change to a declared list
+	// counts.
+	wasCompliance, nowCompliance := flat.EffectiveCompliance(before), flat.EffectiveCompliance(after)
+	if lacks(nowCompliance.Regulations.Value(), wasCompliance.Regulations.Value()) {
+		out = append(out, "compliance.regulations")
+	}
+	if lacks(nowCompliance.Restrictions.Value(), wasCompliance.Restrictions.Value()) {
+		out = append(out, "compliance.restrictions")
+	}
+	if was := wasCompliance.DataResidency.Value(); len(was) > 0 {
+		now := nowCompliance.DataResidency.Value()
+		if lacks(now, was) || lacks(was, now) {
+			out = append(out, "compliance.data_residency")
+		}
+	}
+	if before.NotForStrict.Or(false) && !after.NotForStrict.Or(false) {
+		out = append(out, "not_for_strict")
+	}
+
 	wasWindow, nowWindow := flat.EffectiveTemporal(before), flat.EffectiveTemporal(after)
 	if boundWidened(wasWindow.ValidFrom, nowWindow.ValidFrom, false) {
 		out = append(out, "temporal.valid_from")
@@ -104,6 +127,23 @@ func widened(before, after *manifest.Unit) []string {
 		out = append(out, "temporal.valid_until")
 	}
 	return out
+}
+
+// lacks reports whether list is missing an entry of want.
+func lacks(list, want []string) bool {
+	if len(want) == 0 {
+		return false
+	}
+	have := make(map[string]bool, len(list))
+	for _, entry := range list {
+		have[entry] = true
+	}
+	for _, entry := range want {
+		if !have[entry] {
+			return true
+		}
+	}
+	return false
 }
 
 func accessRank(v string) int {
@@ -166,25 +206,33 @@ func boundWidened(was, now manifest.Opt[string], until bool) bool {
 	return after.First().Before(before.First())
 }
 
-// governanceBounds are the unit fields that bound what an agent may do with
-// a skill, a playbook or a charter (SPEC §4.3a, §4.3b, §4.3d, §4.23). Their
-// values have no order this package can compare: a scope is a set of
-// patterns, a level is a place on a scale the manifest may declare.
-var governanceBounds = []string{"action_scope", "authority_level", "charter", "steps"}
+// uncompared are the unit fields that bound what an agent may do or who
+// may reach the unit, and whose values have no order this package can
+// compare: a scope is a set of patterns, a level is a place on a scale the
+// manifest may declare, a visibility block is a list of conditions, an auth
+// block a list of methods (SPEC §4.3a, §4.3b, §4.3d, §4.23, §4.16, §4.11).
+var uncompared = []string{
+	"action_scope", "authority_level", "charter", "steps",
+	"visibility", "auth", "auth_scope", "requires_capabilities",
+}
 
-// replacedBounds names the governance bounds that the unit declared and
-// that an override replaced. fields are the names applyOverride returned.
-// Whether the new bound is wider is not judged here; the governance package
-// evaluates the composed unit.
+// replacedBounds names the fields of uncompared that the unit declared, or
+// took from the root of its manifest, and that an override replaced. fields
+// are the names applyOverride returned. Whether the new value is wider is
+// not judged here.
 func replacedBounds(before *manifest.Unit, fields []string) []string {
 	declared := map[string]bool{
-		"action_scope":    !before.ActionScope.IsAbsent(),
-		"authority_level": !before.AuthorityLevel.IsAbsent(),
-		"charter":         !before.Charter.IsAbsent(),
-		"steps":           !before.Steps.IsAbsent(),
+		"action_scope":          !before.ActionScope.IsAbsent(),
+		"authority_level":       !before.AuthorityLevel.IsAbsent(),
+		"charter":               !before.Charter.IsAbsent(),
+		"steps":                 !before.Steps.IsAbsent(),
+		"visibility":            !before.Visibility.IsAbsent(),
+		"auth":                  !before.Auth.IsAbsent(),
+		"auth_scope":            !before.AuthScope.IsAbsent(),
+		"requires_capabilities": !before.RequiresCapabilities.IsAbsent(),
 	}
 	var out []string
-	for _, name := range governanceBounds {
+	for _, name := range uncompared {
 		if declared[name] && slices.Contains(fields, name) {
 			out = append(out, name)
 		}
