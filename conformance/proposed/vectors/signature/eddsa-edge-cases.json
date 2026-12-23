@@ -1,0 +1,30 @@
+{
+  "$schema_note": "Ed25519 ('EdDSA' / construction 'ed25519-pure') verification vectors in the format of conformance/vectors/signature/eddsa.json, with the meaning that file gives `expect`. Decode public_key/signature/message_b64 as base64 before use. The one addition to that format is the member `_note`.",
+  "_note": "Proposed vectors, not part of the conformance suite. They cover the Ed25519 inputs on which libraries differ, which RFC-0032 §13 lists as a limit and does not decide. Each vector's `_note` names the finding and says where the expected result is a proposed answer and not what the spec says today.",
+  "generated": "2026-12-23",
+  "rfc": "RFC-0032 (Signature Envelope and Algorithm Registry) §4.3, §4.4",
+  "vectors": [
+    {
+      "name": "eddsa-small-order-public-key",
+      "algorithm": "EdDSA",
+      "construction": "ed25519-pure",
+      "message_b64": "a2NwX3ZlcnNpb246ICIwLjYiCnByb2plY3Q6IGNvbmZvcm1hbmNlLXNlcnZpbmctY2xlYW4tc2lnbmVkCnZlcnNpb246IDEuMC4wCnVwZGF0ZWQ6ICIyMDI2LTEyLTAzIgpsYW5ndWFnZTogZW4KbGljZW5zZTogIkFwYWNoZS0yLjAiCmluZGV4aW5nOiBvcGVuCgp1bml0czoKICAtIGlkOiBoYXNoZWQtZG9jCiAgICBwYXRoOiBkb2MubWQKICAgIGludGVudDogIkEga25vd2xlZGdlIHVuaXQgd2l0aCBhIGNvcnJlY3QgY29udGVudF9oYXNoLCB1bmRlciBhIHZhbGlkbHkgc2lnbmVkIG1hbmlmZXN0LiIKICAgIHNjb3BlOiBnbG9iYWwKICAgIGF1ZGllbmNlOiBbaHVtYW4sIGFnZW50XQogICAgdHJpZ2dlcnM6IFtoYXNoZWRdCiAgICBraW5kOiBrbm93bGVkZ2UKICAgIGNvbnRlbnRfaGFzaDoKICAgICAgYWxnb3JpdGhtOiBzaGEyNTYKICAgICAgdmFsdWU6ICIzYjZlMDM0ZTk3Zjc2NjA2NDY3ZWVkMDRjMzg0MTZhNDEzNjk2MjA3M2YxODk3OWZhZWVlZjk4MTE4ZTBiZGRhIgo=",
+      "public_key": "MCowBQYDK2VwAyEAAQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
+      "signature": "AQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==",
+      "expect": "valid",
+      "source": "Built by hand, no private key: the public key is the identity point of the curve (the byte 01 and 31 zero bytes) in the registry's SubjectPublicKeyInfo encoding, and the signature is R = the same point and S = 0. The message is eddsa-valid's. RFC 8032 §5.1.7 does not refuse a small-order public key, and with these values its equation [S]B = R + [k]A holds for every message.",
+      "_note": "Finding SG7 (Ed25519 inputs on which libraries differ). The spec names RFC 8032 pure Ed25519 and does not say whether a small-order public key is refused. Libraries differ: Go's crypto/ed25519 and the OpenSSL command line accept this signature, Node's crypto refuses it. The expected result is the proposed answer: exactly RFC 8032 §5.1.7, with no further check of the key. If the spec decides to refuse small-order keys, this vector stays and its expected result becomes invalid."
+    },
+    {
+      "name": "eddsa-non-canonical-s",
+      "algorithm": "EdDSA",
+      "construction": "ed25519-pure",
+      "message_b64": "a2NwX3ZlcnNpb246ICIwLjYiCnByb2plY3Q6IGNvbmZvcm1hbmNlLXNlcnZpbmctY2xlYW4tc2lnbmVkCnZlcnNpb246IDEuMC4wCnVwZGF0ZWQ6ICIyMDI2LTEyLTAzIgpsYW5ndWFnZTogZW4KbGljZW5zZTogIkFwYWNoZS0yLjAiCmluZGV4aW5nOiBvcGVuCgp1bml0czoKICAtIGlkOiBoYXNoZWQtZG9jCiAgICBwYXRoOiBkb2MubWQKICAgIGludGVudDogIkEga25vd2xlZGdlIHVuaXQgd2l0aCBhIGNvcnJlY3QgY29udGVudF9oYXNoLCB1bmRlciBhIHZhbGlkbHkgc2lnbmVkIG1hbmlmZXN0LiIKICAgIHNjb3BlOiBnbG9iYWwKICAgIGF1ZGllbmNlOiBbaHVtYW4sIGFnZW50XQogICAgdHJpZ2dlcnM6IFtoYXNoZWRdCiAgICBraW5kOiBrbm93bGVkZ2UKICAgIGNvbnRlbnRfaGFzaDoKICAgICAgYWxnb3JpdGhtOiBzaGEyNTYKICAgICAgdmFsdWU6ICIzYjZlMDM0ZTk3Zjc2NjA2NDY3ZWVkMDRjMzg0MTZhNDEzNjk2MjA3M2YxODk3OWZhZWVlZjk4MTE4ZTBiZGRhIgo=",
+      "public_key": "MCowBQYDK2VwAyEA1owoXph9a83snWq/yEKQu8tM8WkD9tgy6qVzFUC1wOM=",
+      "signature": "bl78wtBvHqC5JLPwKdmpabbd/NMVaH5GXhkVfNOM4Uahz78Y31VEBPg5vFMAvN4hbtCISGnKEcVhZQn5wJXUFA==",
+      "expect": "invalid",
+      "source": "eddsa-valid with the group order L added to S, the second half of the signature. S + L is the same scalar modulo L and still fits 32 bytes, so a verifier that does not check 0 <= S < L accepts it. RFC 8032 §5.1.7 requires the check.",
+      "_note": "Finding SG7 (Ed25519 inputs on which libraries differ). The expected result is what RFC 8032 requires; the vector is proposed because the suite has no case for it and RFC-0032 names it as an input on which libraries differ."
+    }
+  ]
+}

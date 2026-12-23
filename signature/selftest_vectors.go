@@ -1,0 +1,146 @@
+package signature
+
+// The known-answer vectors of the self-test for ML-DSA-65-Ed25519 (RFC-0033 §4.5). They are constants in the code,
+// for the reason the registry is: a vector that can be edited where the verifier runs could switch an algorithm on.
+//
+// They are the vectors "kcp-valid" and "mldsa-primitive-context-empty" of
+// conformance/upstream/vectors/signature/ml-dsa-65-ed25519.json, made by upstream with pyca/cryptography, so the
+// answer was not computed by the code it tests. A test proves the constants equal the vector file.
+
+// selfTestHybridMessage is the signed message, in base64.
+const selfTestHybridMessage = "" +
+	"a2NwX3ZlcnNpb246ICIwLjYiCnByb2plY3Q6IGNvbmZvcm1hbmNlLXNlcnZpbmctY2xlYW4tc2lnbmVkCnZlcnNpb246IDEuMC4w" +
+	"CnVwZGF0ZWQ6ICIyMDI2LTEyLTAzIgpsYW5ndWFnZTogZW4KbGljZW5zZTogIkFwYWNoZS0yLjAiCmluZGV4aW5nOiBvcGVuCgp1" +
+	"bml0czoKICAtIGlkOiBoYXNoZWQtZG9jCiAgICBwYXRoOiBkb2MubWQKICAgIGludGVudDogIkEga25vd2xlZGdlIHVuaXQgd2l0" +
+	"aCBhIGNvcnJlY3QgY29udGVudF9oYXNoLCB1bmRlciBhIHZhbGlkbHkgc2lnbmVkIG1hbmlmZXN0LiIKICAgIHNjb3BlOiBnbG9i" +
+	"YWwKICAgIGF1ZGllbmNlOiBbaHVtYW4sIGFnZW50XQogICAgdHJpZ2dlcnM6IFtoYXNoZWRdCiAgICBraW5kOiBrbm93bGVkZ2UK" +
+	"ICAgIGNvbnRlbnRfaGFzaDoKICAgICAgYWxnb3JpdGhtOiBzaGEyNTYKICAgICAgdmFsdWU6ICIzYjZlMDM0ZTk3Zjc2NjA2NDY3" +
+	"ZWVkMDRjMzg0MTZhNDEzNjk2MjA3M2YxODk3OWZhZWVlZjk4MTE4ZTBiZGRhIgo="
+
+// selfTestHybridPublicKey is the composite public key, as in an envelope.
+const selfTestHybridPublicKey = "" +
+	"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"
+
+// selfTestHybridSignature is a valid signature of the message under the key.
+const selfTestHybridSignature = "" +
+	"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"
+
+// selfTestHybridEmptyPrimitiveContext is a signature of the same message under the same key whose message
+// representative and Ed25519 component are right, and whose ML-DSA component was made with an empty primitive
+// context instead of the Label. A library that ignores the context option accepts it.
+const selfTestHybridEmptyPrimitiveContext = "" +
+	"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"

@@ -13,3 +13,7 @@ All notable changes to this project are recorded here. The format follows
 - The spec findings register (`docs/spec-findings.md`) and the folder for proposed fixtures.
 - Proposed conformance fixtures in upstream's formats: 112 query cases (`conformance/proposed/query/`, a family the
   upstream suite does not have) and 31 validation pairs (`conformance/proposed/fixtures/`).
+- `signature`: the signature envelope with its seven strict parsing rules, the algorithm registry (`EdDSA` and
+  the hybrid `ML-DSA-65-Ed25519`), verification with a result per candidate, key generation and signing. All 59
+  upstream vectors pass; every refusal has a reason code.
+- Proposed vectors for the signature envelope and Ed25519 edge cases (9 cases).
