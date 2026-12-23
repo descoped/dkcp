@@ -166,14 +166,24 @@ func (a *arguments) texts(name string, maxCount, maxLen int, dst *[]string) bool
 	if !ok {
 		return false
 	}
-	var list []string
-	if err := json.Unmarshal(v, &list); err != nil {
+	// The items are pointers because the decoder writes nothing for a null
+	// and reports no error: in a []string a null would be an empty string.
+	var items []*string
+	if err := json.Unmarshal(v, &items); err != nil {
 		a.fail(name, "a list of strings")
 		return false
 	}
-	if len(list) > maxCount {
+	if len(items) > maxCount {
 		a.fail(name, fmt.Sprintf("a list of at most %d strings", maxCount))
 		return false
+	}
+	list := make([]string, 0, len(items))
+	for _, item := range items {
+		if item == nil {
+			a.fail(name, "a list of strings with no null in it")
+			return false
+		}
+		list = append(list, *item)
 	}
 	for _, s := range list {
 		if len(s) > maxLen || !utf8.ValidString(s) {
@@ -181,7 +191,7 @@ func (a *arguments) texts(name string, maxCount, maxLen int, dst *[]string) bool
 			return false
 		}
 	}
-	*dst = nonNil(list)
+	*dst = list
 	return true
 }
 
