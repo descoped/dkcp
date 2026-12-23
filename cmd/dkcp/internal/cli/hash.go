@@ -143,7 +143,11 @@ func runHash(app *App, fs *flag.FlagSet, args []string) int {
 // hashAlgorithmList names the algorithms of a content hash, from the
 // package that implements them.
 func hashAlgorithmList() string {
-	return strings.Join([]string{string(integrity.SHA256), string(integrity.SHA384), string(integrity.SHA512)}, ", ")
+	var names []string
+	for _, a := range integrity.Algorithms() {
+		names = append(names, string(a))
+	}
+	return strings.Join(names, ", ")
 }
 
 // integrityCode returns the stable code of an error of package integrity.
@@ -216,17 +220,13 @@ type hashCheckJSON struct {
 	Units []unitHash `json:"units"`
 }
 
-// digestJSON is a digest in the two fields of a content_hash block.
-type digestJSON struct {
-	Algorithm string `json:"algorithm"`
-	Value     string `json:"value"`
-}
-
-func digestOf(d integrity.Digest) *digestJSON {
+// digestOf returns the digest for the JSON output, or nil for no digest, so
+// that the member is left out.
+func digestOf(d integrity.Digest) *integrity.Digest {
 	if d.IsZero() {
 		return nil
 	}
-	return &digestJSON{Algorithm: string(d.Algorithm), Value: d.Value}
+	return &d
 }
 
 // unitHash is the result of verifying the content_hash of one unit.
@@ -244,9 +244,9 @@ type unitHash struct {
 	Code    string `json:"code,omitempty"`
 	Message string `json:"message,omitempty"`
 	// Declared is the digest the manifest declares, when it is well formed.
-	Declared *digestJSON `json:"declared,omitempty"`
+	Declared *integrity.Digest `json:"declared,omitempty"`
 	// Observed is the digest of the content, when one could be computed.
-	Observed *digestJSON `json:"observed,omitempty"`
+	Observed *integrity.Digest `json:"observed,omitempty"`
 	// Hints name a likely cause of a mismatch, such as crlf_suspected.
 	Hints []string `json:"hints,omitempty"`
 }
