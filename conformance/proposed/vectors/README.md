@@ -16,6 +16,8 @@ The Go tests of the package named below read each file as their test table and a
 | `temporal-window.json` | `temporal` | 43 |
 | `temporal-staleness.json` | `temporal` | 16 |
 | `address-classification.json` | `federation/netguard` | 105 |
+| `signature/envelope-strict-parsing.json` | `signature` | 7 |
+| `signature/eddsa-edge-cases.json` | `signature` | 2 |
 
 ## `content-hash/` (findings T4 and T2)
 
