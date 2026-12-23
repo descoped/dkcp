@@ -53,14 +53,21 @@ as the most restrictive value.
 - **Chosen.** The declared list is the scale, compared as exact strings. An undeclared, empty or over-long scale,
   or one with an empty or repeated name, is unusable: no level is known on it, so every declared level ranks below
   everything (`authority_scale_undeclared`, `_empty`, `_invalid_level`, `_duplicate_level`, `_too_long`). A usable
-  scale that is not the fixed five is evaluated in its own order and reported as `authority_scale_nonstandard`; a
-  level outside the five gets no cap from the table, so nothing is granted under it (`authority_cap_undefined`).
+  scale that is not the fixed five is evaluated in its own order and reported as `authority_scale_nonstandard`.
+- **The capping table is read on the fixed scale only.** The table is keyed by level name and knows no order. On
+  any other scale (reordered, shorter, longer, other names) no level has a cap, whatever its name, and nothing is
+  granted under it (`authority_cap_undefined`); `CapFor` and `EffectivePermission` take the scale and check
+  `Scale.Standard`. An earlier version looked the cap up by name alone: on `[commit, ..., observe]` the minimum
+  was `commit`, the lowest level, and its row gave `initiative` on every action. This is the reordering described
+  above, found in review. With no ceiling no row is looked up, so the scale does not matter there.
 - **Proposed spec change.** Say one thing. Either the scale is fixed, then drop the field (or keep it as a
   declaration that MUST equal the five, an error otherwise); or it is per manifest, then give the capping table a
   rule for other names and forbid comparing levels across manifests.
 - **Vectors.** `authority-level.json`: `levels-without-a-scale`, `empty-scale`, `scale-with-a-repeated-level`,
   `declared-scale-of-two-levels`, `standard-name-off-a-declared-scale`, `level-names-are-case-sensitive`;
-  `authority-cap.json`: `level-outside-the-table`.
+  `authority-cap.json`: `level-outside-the-table`, `reordered-scale-lowest-level-is-named-commit`,
+  `reordered-scale-highest-level-is-named-observe`, `scale-with-a-sixth-level`, `scale-with-fewer-levels`,
+  `other-scale-no-ceiling`, `other-scale-no-authority`.
 
 ### GA-2. An unknown `authority_level`
 
@@ -184,10 +191,11 @@ as the most restrictive value.
   other levels.
 - **Chosen.** An unknown value is `denied` (`authority_permission_unknown`); this confirms P3. A custom action the
   unit does not declare is `denied` (`SPEC.md:3216-3217`). Under a standard level a custom action is capped by the
-  lowest value of that level's row, which is the `execute` column. A level outside the table caps everything to
-  `denied`. With no ceiling the unit's own value stands; with a result of none everything is `denied` (RFC-0029:48,
+  lowest value of that level's row, which is the `execute` column. A level outside the table, and every level of
+  a scale that is not the fixed one (GA-1), caps everything to `denied`. With no ceiling the unit's own value
+  stands; with a result of none everything is `denied` (RFC-0029:48,
   "blocks every action").
-- **Vectors.** `authority-cap.json`, all 25 cells and 16 cases.
+- **Vectors.** `authority-cap.json`, all 25 cells and 22 cases.
 
 ## 3. `action_scope`
 
