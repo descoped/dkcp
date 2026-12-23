@@ -1,0 +1,34 @@
+{
+  "results": [
+    {
+      "unit_id": "bravo",
+      "score": 0,
+      "match_reason": []
+    },
+    {
+      "unit_id": "charlie",
+      "score": 0,
+      "match_reason": []
+    }
+  ],
+  "excluded": [
+    {
+      "unit_id": "alpha",
+      "code": "superseded"
+    }
+  ],
+  "warnings": [
+    "temporal_superseded_cycle"
+  ],
+  "_finding": [
+    "Q6"
+  ],
+  "_derivation": [
+    "alpha names bravo and bravo names alpha: a cycle, which a validator reports as an error (SPEC.md:3568).",
+    "A query engine still has to answer. The units are walked in declaration order: from alpha to bravo, and bravo's entry leads back to alpha and closes the cycle. That entry is ignored.",
+    "alpha: its successor bravo is active and no audience is asked for, so alpha is left out. bravo: no successor is left; kept. charlie: kept.",
+    "No terms: score 0, declaration order."
+  ],
+  "_open": true,
+  "_note": "Without a recovery both units have a selectable successor and both are left out: the cycle removes its own content. Refusing the whole query is the other choice. Ignoring the closing entry keeps one unit of each cycle, the same on every run, and the warning temporal_superseded_cycle says that it happened."
+}

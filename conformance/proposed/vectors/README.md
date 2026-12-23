@@ -29,6 +29,8 @@ The Go tests of the package named below read each file as their test table and a
 | `usage/timestamp-compare.json` | `cmd/dkcp/internal/usage` (run by `just check`) | 18 |
 | `usage/tie-order.json` | `cmd/dkcp/internal/usage` (run by `just check`) | 13 |
 | `file-system/file-system.json` | `validate` (the test is in `conformance/`) | 52 |
+| `governance/` (six files, see its `README.md`) | `governance` | 282 |
+| `question-terms.json` | `query` | 29 |
 
 ## `content-hash/` (findings T4 and T2)
 
@@ -146,3 +148,15 @@ platform cannot make them. Every digest was computed with Python's `hashlib`; th
 by hand from the rules.
 
 `TestConformanceProposedFileSystem` in `conformance/proposed_file_system_test.go` runs them.
+## `question-terms.json` (finding Q12)
+
+A question in free `text` and the `terms` it becomes, in order: the step before a query that SPEC §15.2 does not
+define and the two reference tools do differently. The rule: put the text in the normal form of matching (NFC,
+Unicode simple case folding, NFC again; finding Q2); split on Unicode white space; trim every character of general
+category P or S from both ends of each word; drop a word with nothing left and a word that repeats an earlier one.
+No word is dropped for being short or common. The expected terms were derived by hand from the rule.
+
+The function is bounded and refuses what is over a bound: a text of more than 8192 bytes (`question_too_long`),
+text that is not UTF-8 (`question_invalid`), more than 64 different terms (`too_many_terms`) and a term of more
+than 256 code points (`term_too_long`). The vectors have no case for the bounds; the tests of the `query` package
+do.

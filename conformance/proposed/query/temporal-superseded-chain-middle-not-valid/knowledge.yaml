@@ -1,0 +1,29 @@
+# A chain whose middle unit is no longer valid: the first unit is not superseded.
+# Proposed query fixture (Q6). The format is in ../README.md.
+kcp_version: "0.34"
+project: temporal-superseded-chain-middle-not-valid
+version: "1.0.0"
+
+units:
+  - id: alpha
+    path: docs/alpha.md
+    intent: "What was the travel policy in 2024?"
+    scope: global
+    audience: [agent]
+    temporal:
+      superseded_by: bravo
+
+  - id: bravo
+    path: docs/bravo.md
+    intent: "What was the travel policy in 2025?"
+    scope: global
+    audience: [agent]
+    temporal:
+      valid_until: "2025-12-31"
+      superseded_by: charlie
+
+  - id: charlie
+    path: docs/charlie.md
+    intent: "What is the travel policy?"
+    scope: global
+    audience: [agent]

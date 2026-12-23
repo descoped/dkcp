@@ -2,7 +2,7 @@
 
 Fixtures for the query engine of SPEC §15: scoring, the predicates, `not_for`, temporal filtering, budget selection
 and the limit. Upstream's suite has none ([finding C1](../../../docs/spec-findings.md)). Each case pins one rule of
-the baseline that [`docs/spec-findings.md`](../../../docs/spec-findings.md) proposes (findings Q1 to Q11), and says
+the baseline that [`docs/spec-findings.md`](../../../docs/spec-findings.md) proposes (findings Q1 to Q12), and says
 where the spec's own text or examples give a different answer.
 
 Every expected value was derived by hand from a stated rule, and the derivation is in the file. No KCP
@@ -18,15 +18,22 @@ A small, valid manifest. Units are named `alpha`, `bravo`, ... unless the case i
 
 ### `request.json`
 
-The request of SPEC §15.2 with the same field names, and two more fields:
+The request of SPEC §15.2 with the same field names, and six more fields. A request with none of the six, apart
+from `now`, is the spec's request.
 
 | Field | Meaning |
 |---|---|
 | `terms`, `audience`, `scope`, `sensitivity_max`, `max_token_budget`, `include_summaries`, `exclude_deprecated`, `has_capabilities`, `exclude_stale`, `as_of`, `include_all_temporal` | As in SPEC §15.2. A field that is absent has its default. |
-| `now` | The evaluation time, an RFC 3339 instant in UTC. Always present. "Today" is its UTC date. The engine never reads a clock. |
+| `now` | The evaluation time, an RFC 3339 instant in UTC. "Today" is its UTC date. The engine never reads a clock. Present in every case but `error-now-missing`. |
 | `limit` | The top-N limit. Absent means the default (5). `0` means no cap. |
+| `scorer` | `baseline` (the default) or `guarded`. See [The two scorers](#the-two-scorers). Only the `guarded-` cases and `error-scorer-unknown` set it. |
+| `on_missing_estimate` | `include` (the default: a unit with no estimate costs 0, as SPEC §15.5 says) or `exclude` (such a unit is left out of a budget). |
+| `kind`, `format` | Filters on a unit's `kind` and `format`. They are dkcp extensions that the spec does not define, and no case sets them. |
 
-`federation_scope` is never set: every case is local.
+`federation_scope` is set only in `error-federation-scope-unknown`: every other case is local.
+
+A request is read strictly. A field that is not in this table, a value of the wrong type and a name written twice
+are the error `request_invalid`.
 
 ### `expected.json`
 
@@ -35,6 +42,9 @@ The request of SPEC §15.2 with the same field names, and two more fields:
 | `results` | The results in order. Each has `unit_id`, `score` and `match_reason`, plus `caution` and `substituted_for` when they apply. |
 | `excluded` | One `{unit_id, code}` for every unit of the manifest that is not in `results`, in declaration order. |
 | `budget_exact` | Present when the request sets `max_token_budget`. `false` when a unit was taken that declares neither `token_estimate` nor `size_bytes`. |
+| `budget_used` | Optional. The summed cost of the results under a budget. A lower bound when `budget_exact` is `false`. |
+| `load_order` | Optional. The ids of the results, ordered so that every unit comes after the units it depends on. |
+| `warnings` | Optional. The codes of the warnings of the response, in any order. |
 | `error` | The error code when the request must fail. Then there is no `results` and no `excluded`. |
 | `_finding` | The findings the case pins. |
 | `_derivation` | The arithmetic and the reason for every score and every exclusion, in plain words. |
@@ -51,7 +61,7 @@ Keys that start with `_` are for readers. A runner ignores them.
 - `caution` is `not_for match: '<entry>'`, with the first matching `not_for` entry as written in the manifest. This
   is the form of the example at `SPEC.md:4394`.
 - `substituted_for` is the id of the unit a summary replaced. The result then has the summary's `unit_id` and the
-  original's `score` and `match_reason`.
+  original's `score`, `match_reason` and `caution`.
 
 **Exclusion codes.** A unit gets the code of the first step of the pipeline that removes it.
 
@@ -59,21 +69,34 @@ Keys that start with `_` are for readers. A runner ignores them.
 |---|---|---|
 | `audience` | predicate | its `audience` does not include the request's |
 | `scope` | predicate | its `scope` is not the request's |
+| `kind` | predicate | its `kind` is not the request's (a dkcp extension; no case) |
+| `format` | predicate | its `format` is not the request's (a dkcp extension; no case) |
 | `deprecated` | predicate | it is deprecated and `exclude_deprecated` is true |
 | `sensitivity` | predicate | its sensitivity is above `sensitivity_max` |
-| `sensitivity_unknown` | predicate | it has no sensitivity and `sensitivity_max` is set |
-| `capabilities` | predicate | it requires a capability that `has_capabilities` lacks |
+| `sensitivity_unknown` | predicate | it has no sensitivity, or one that cannot be read, and `sensitivity_max` is set |
+| `capabilities` | predicate | it requires a capability that `has_capabilities` lacks, or what it requires cannot be read |
 | `stale` | predicate | it is stale and `exclude_stale` is true |
 | `outside_validity` | predicate | the evaluation date is outside its validity window |
 | `no_match` | score | terms were given and it scored 0 |
 | `not_for_strict` | `not_for` | a `not_for` entry matched and `not_for_strict` is true |
-| `superseded` | supersession | its `superseded_by` successor is a candidate |
+| `superseded` | supersession | its `superseded_by` successor is selectable: active at the evaluation instant and for the request's audience |
+| `estimate_missing` | budget | it declares no cost and `on_missing_estimate` is `exclude` |
 | `over_budget` | budget | it did not fit the remaining budget; this includes a unit replaced by its summary |
 | `limit` | cap | it ranked below the limit |
 
 The design names `audience`, `deprecated`, `stale`, `not_for_strict`, `outside_validity`, `superseded`,
-`over_budget` and `sensitivity_unknown`. This suite adds `scope`, `sensitivity`, `capabilities`, `no_match` and
-`limit`.
+`over_budget` and `sensitivity_unknown`. This suite adds `scope`, `sensitivity`, `capabilities`, `no_match`,
+`limit`, `estimate_missing`, `kind` and `format`.
+
+**Error codes.** The spec names one, `temporal_query_conflict`. The others are this suite's, one `error-` case
+each: `now_missing`, `request_invalid`, `too_many_terms`, `term_too_long`, `scorer_unknown`,
+`sensitivity_max_unknown`, `max_token_budget_negative`, `limit_negative`, `on_missing_estimate_unknown`,
+`federation_scope_unknown` and `as_of_invalid`. Two have no case: `term_invalid` (a term that is not UTF-8 cannot
+be written in JSON) and `too_many_capabilities` (more than 1024 entries).
+
+**Warning codes.** `manifest_not_for_match` (a root-level `not_for` entry matched), `temporal_superseded_cycle`
+(a `superseded_by` cycle was broken), `federation_scope_local` (`federation_scope: declared` was answered from the
+local manifest), `unit_id_missing` and `duplicate_unit_id`.
 
 The predicates commute, so their order is not specified (rule R5). No case therefore has a unit that fails two
 predicates: its code would depend on an order nobody fixed.
@@ -86,44 +109,89 @@ predicates: its code would depend on an order nobody fixed.
 3. `excluded`: the same set of `{unit_id, code}` pairs. Every unit of the manifest is in `results` under its own id
    or in `excluded`, never both and never neither.
 4. `budget_exact`: equal when present.
+5. `budget_used`, `load_order` and `warnings`: each is compared only when the case has the key. `budget_used` and
+   `load_order` must be equal; `warnings` must be the same codes, each as many times, in any order.
 
 ## The baseline in one page
 
 Terms are taken as given and never split into words. An empty term and a repeated term are dropped.
-All matching is "the field contains the term", on text normalised to NFC and folded with Unicode simple case
-folding, the same in every locale.
+All matching is "the field contains the term", on text in one normal form: NFC, Unicode simple case folding, NFC
+again, the same in every locale.
 
 1. **Predicates**, in any order: audience, scope, deprecated, sensitivity, capabilities, staleness, validity window.
 2. **Score**, per term: +5 if any trigger contains it, +3 if the intent contains it, +1 if the id, the path or an
    alias contains it. At most 9 per term. With terms given, a unit that scores 0 is left out. Without terms every
    unit matches with score 0.
-3. **`not_for`**: when an entry contains a term, a strict unit is left out; any other unit gets the score
-   `max(1, floor(score / 2))` and a `caution`. A root-level `not_for` changes nothing.
-4. **Supersession**: a unit whose `superseded_by` names a unit that is still a candidate is left out. Skipped under
-   `include_all_temporal`.
+3. **`not_for`**: when an entry contains a term as whole words, a strict unit is left out; any other unit gets the
+   score `max(1, floor(score / 2))` and a `caution`. A root-level `not_for` changes no unit; a match is reported as
+   a warning. See [Whole words](#whole-words).
+4. **Supersession**: a unit is left out when the unit its `superseded_by` names is selectable: "active as of the
+   evaluation date and audience/access-eligible" (`SPEC.md:3563-3566`). The successor's window and the request's
+   audience count. Its score and every other filter do not, and neither does it count that the successor is
+   itself superseded. A query can therefore return nothing where the one matching unit is superseded. Skipped
+   under `include_all_temporal`.
 5. **Sort**: score, highest first; at equal score a unit without a `caution` before a unit with one
    (`SPEC.md:4379-4380`); remaining ties in declaration order.
 6. **Budget**, when `max_token_budget` is set: walk the whole sorted list. A unit is taken when its cost fits what
    is left. Otherwise its `summary_unit` is taken in its place, when `include_summaries` is true and the summary
-   exists, passed the predicates, is not already taken and fits. Otherwise the unit is skipped. The cost is
-   `token_estimate`; without it `size_bytes / 4` rounded up; without both 0.
+   may stand in and fits. Otherwise the unit is skipped. The cost is `token_estimate`; without it `size_bytes / 4`
+   rounded up; without both 0. A negative figure is not a cost and reads as not declared.
+
+   **The summary rule.** A summary may stand in for its original when it exists, is not already a result, and no
+   filter of this request removed it: it passed the predicates, it is not superseded, and it is not strict with a
+   `not_for` entry that matches the terms. It need not match the terms itself. It is returned at the original's
+   rank with the original's `score`, `match_reason` and `caution`, and `substituted_for` names the original.
 7. **Cap** at `limit`. The default of 5 applies only when no budget is set.
 
 Dates: all evaluation is in UTC. A date is the whole UTC day and a datetime is an instant; bounds are inclusive. A
 unit is valid when its window and the evaluation day intersect. A unit is stale when the whole days from
-`validated` to today exceed `max_age_days`.
+`validated` to today exceed `max_age_days`; staleness is judged on today's date, also under `as_of`.
+
+A field that limits and cannot be read denies (rule R3): a sensitivity that is not a level is unknown and above
+every ceiling, a validity bound that is not a date makes the unit never active, a `max_age_days` that is not an
+integer is 0 days, and a `requires_capabilities` that is not a list fails every capability filter. Under a
+ceiling a unit's `visibility.default` comes before its flat `sensitivity` (SPEC §4.16).
+
+### Whole words
+
+A `not_for` entry matches a term when the entry contains the term and the term begins and ends at word boundaries
+of the entry. A word is the longest run of letters, digits and combining marks. Every other character ends a
+word, so `end-user` is two words and `v2` is one. A character of a script written without spaces between words
+(Han, Hiragana, Thai, Lao, Khmer, Myanmar) is a word of its own. A term of several words matches when it begins
+at the start of a word and ends at the end of one.
+
+The spec says substring (`SPEC.md:4372-4373`). By substring the one-letter word "I" of a question fires every
+entry with the letter in it: over the 30 questions of the interoperability harness and 19 `not_for` entries of the
+upstream corpus, 345 of the 570 pairs fire, in 29 of the 30 questions. By whole words 43 do.
+
+### The two scorers
+
+`baseline` is the table of step 2 as the spec writes it, whatever the length of a term. It is the default, and
+the scorer of every case that names none.
+
+`guarded` is the same table with one change: a term of fewer than three code points matches a field only as a
+whole word, by the rule above. It is for terms that come from a question in free text, where the short words
+("a", "I", "is") are contained in almost every field. The response names the scorer it used in `scoring`. The
+`guarded-` cases are proposals and are marked `_open`: the spec defines no such scorer.
 
 ## The cases
 
 | Prefix | What | Findings |
 |---|---|---|
-| `score-` | The scoring table, matching, order, the limit | Q1, Q2, Q10 |
-| `spec-` | The worked examples of SPEC §15.10.1 to §15.10.3 and §15.11, reconstructed | Q1, Q5, Q9 |
+| `score-` | The scoring table, matching, order, the limit, the trigger limits | Q1, Q2, Q10, P8 |
+| `guarded-` | The scorer `guarded` | Q1, Q12 |
+| `spec-` | The worked examples of SPEC §15.10.1 to §15.10.3 and §15.11, reconstructed, and the strict example of §4.20 as printed | Q1, Q5, Q9 |
 | `filter-` | The predicates | Q6, Q7, Q8, Q11, P1, P3 |
 | `not-for-` | `not_for` and `not_for_strict` | Q9 |
 | `temporal-` | Validity windows, `as_of`, `include_all_temporal`, supersession | Q6, Q7, Q10 |
 | `budget-` | Budget selection and summary substitution | Q4, Q5 |
 | `pipeline-`, `duplicate-` | The exclusion code rule; a duplicate unit id | Q6, P5 |
+| `error-` | One request error each | Q10 |
+| `load-order-` | `load_order` | Q3 |
 
-The open cases and what each one chose are listed in
-[`docs/findings-inbox/fixtures.md`](../../../docs/findings-inbox/fixtures.md).
+157 cases, 54 of them open.
+
+The first 21 open cases and what each one chose are listed in
+[`docs/findings-inbox/fixtures.md`](../../../docs/findings-inbox/fixtures.md); the 33 added with the engine are in
+[`docs/findings-inbox/query.md`](../../../docs/findings-inbox/query.md). Every open case says in its `_note` what
+was chosen and why.

@@ -1,0 +1,28 @@
+# A superseded_by cycle: the entry that closes it is ignored, and the response carries a warning.
+# Proposed query fixture (Q6). The format is in ../README.md.
+kcp_version: "0.34"
+project: temporal-superseded-cycle
+version: "1.0.0"
+
+units:
+  - id: alpha
+    path: docs/alpha.md
+    intent: "What was the travel policy before?"
+    scope: global
+    audience: [agent]
+    temporal:
+      superseded_by: bravo
+
+  - id: bravo
+    path: docs/bravo.md
+    intent: "What is the travel policy?"
+    scope: global
+    audience: [agent]
+    temporal:
+      superseded_by: alpha
+
+  - id: charlie
+    path: docs/charlie.md
+    intent: "Where is the office?"
+    scope: global
+    audience: [agent]

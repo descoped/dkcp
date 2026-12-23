@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"strings"
 	"sync"
 	"testing"
 
@@ -53,15 +54,30 @@ func fixtureCases(t testing.TB) []fixtureCase {
 	return cases
 }
 
+// parseRequest reads the request of the case. ok is false for a case that is
+// about a request that cannot be read, which the conformance runner covers;
+// any other failure to read a request fails the test.
+func (c fixtureCase) parseRequest(t testing.TB) (req Request, ok bool) {
+	t.Helper()
+	req, err := ParseRequest(c.request)
+	if err == nil {
+		return req, true
+	}
+	if !strings.HasPrefix(c.name, "error-request-") {
+		t.Fatalf("%s: %v", c.name, err)
+	}
+	return Request{}, false
+}
+
 // TestRunIsDeterministic runs every fixture case several times, on one Index
 // and on a second Index built from a second parse of the same bytes, from
 // several goroutines at once, and requires the same bytes of JSON each time.
 // Under the race detector it also shows that an Index is safe to share.
 func TestRunIsDeterministic(t *testing.T) {
 	for _, c := range fixtureCases(t) {
-		req, rerr := ParseRequest(c.request)
-		if rerr != nil {
-			t.Fatalf("%s: %v", c.name, rerr)
+		req, ok := c.parseRequest(t)
+		if !ok {
+			continue
 		}
 		first, _ := manifest.Parse(c.manifest, document.Limits{})
 		second, _ := manifest.Parse(c.manifest, document.Limits{})
@@ -156,9 +172,9 @@ func TestInvariantsOnFixtures(t *testing.T) {
 	}
 	for _, c := range fixtureCases(t) {
 		m, _ := manifest.Parse(c.manifest, document.Limits{})
-		req, rerr := ParseRequest(c.request)
-		if rerr != nil {
-			t.Fatalf("%s: %v", c.name, rerr)
+		req, ok := c.parseRequest(t)
+		if !ok {
+			req = Request{Now: testNow}
 		}
 		for i, r := range append([]Request{req}, others...) {
 			if problem := checkInvariants(m, r, Run(m, r)); problem != "" {

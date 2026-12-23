@@ -1,0 +1,28 @@
+{
+  "results": [
+    {
+      "unit_id": "alpha",
+      "score": 3,
+      "match_reason": [
+        "intent"
+      ]
+    }
+  ],
+  "excluded": [],
+  "_finding": [
+    "Q1"
+  ],
+  "_derivation": [
+    "alpha, term 'i', one character: it matches whole words only.",
+    "The trigger 'rotation' has the letter and not the word: nothing. The intent 'How do I rotate a key?' has the word 'I' +3. The id 'alpha' and the path 'docs/alpha.md' have neither = 3."
+  ],
+  "_spec_differs": [
+    {
+      "line": "SPEC.md:4129-4133",
+      "quote": "any trigger contains the term",
+      "difference": "By the table as written the trigger 'rotation' contains 'i' as well: 5 + 3 = 8."
+    }
+  ],
+  "_open": true,
+  "_note": "The scorer 'guarded' is a proposal (finding Q1): the scoring table as written, with one change: a term of fewer than three code points matches a field only as a whole word. The spec does not define it. Over the 30 questions of the interoperability harness it puts a unit that answers the question first for 28, where the table as written does for 23."
+}

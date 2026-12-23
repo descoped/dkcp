@@ -1,0 +1,35 @@
+# A max_age_days that cannot be read is an age limit of 0 days, and does not fall back to the root policy.
+# Proposed query fixture (Q7, P1). The format is in ../README.md.
+kcp_version: "0.34"
+project: filter-stale-policy-wrong-type
+version: "1.0.0"
+
+freshness_policy:
+  max_age_days: 365
+
+units:
+  - id: alpha
+    path: docs/alpha.md
+    intent: "What is the on-call rota?"
+    scope: global
+    audience: [agent]
+    validated: "2026-06-30"
+    freshness_policy:
+      max_age_days: soon
+
+  - id: bravo
+    path: docs/bravo.md
+    intent: "What is the escalation path?"
+    scope: global
+    audience: [agent]
+    validated: "2026-06-30"
+    freshness_policy:
+      max_age_days: 30
+
+  - id: charlie
+    path: docs/charlie.md
+    intent: "Where is the office?"
+    scope: global
+    audience: [agent]
+    freshness_policy:
+      max_age_days: soon

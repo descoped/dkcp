@@ -1,0 +1,36 @@
+{
+  "results": [
+    {
+      "unit_id": "bravo",
+      "score": 18,
+      "match_reason": [
+        "id",
+        "intent",
+        "path",
+        "trigger"
+      ]
+    },
+    {
+      "unit_id": "alpha",
+      "score": 17,
+      "match_reason": [
+        "id",
+        "intent",
+        "path",
+        "trigger"
+      ]
+    }
+  ],
+  "excluded": [],
+  "_finding": [
+    "Q1",
+    "Q12"
+  ],
+  "_derivation": [
+    "The terms are the words of the question 'Is there a Java implementation?'.",
+    "alpha, 'is': no field contains it = 0. 'there': none = 0. 'a': the trigger 'java' +5, the intent +3, the id 'alpha' and the path 'docs/alpha.md' +1 = 9. 'java': the trigger +5, the intent +3 = 8. 'implementation': none. Score 17.",
+    "bravo, 'is': the trigger 'serialisation' +5, the intent +3, the path 'docs/basis.md' +1 = 9. 'there': none. 'a': the trigger 'serialisation' +5, the intent +3, the id 'bravo' and the path +1 = 9. 'java' and 'implementation': none. Score 18.",
+    "Sort: bravo 18, alpha 17. The unit about the Java parser comes second, behind a unit that shares only the letters of 'is' and 'a' with the question."
+  ],
+  "_note": "This is the scorer 'baseline': SPEC.md:4129-4133 says 'contains', and an implementation asked with explicit terms scores as the text says. The case guarded-question-short-words has the same manifest and terms under the scorer 'guarded'."
+}

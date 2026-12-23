@@ -1,0 +1,44 @@
+# Under a ceiling, a unit's visibility.default comes before its flat sensitivity.
+# Proposed query fixture (Q8). The format is in ../README.md.
+kcp_version: "0.34"
+project: filter-sensitivity-visibility-default
+version: "1.0.0"
+
+units:
+  - id: alpha
+    path: docs/alpha.md
+    intent: "What is the incident log?"
+    scope: global
+    audience: [agent]
+    sensitivity: public
+    visibility:
+      default: confidential
+
+  - id: bravo
+    path: docs/bravo.md
+    intent: "What is the release calendar?"
+    scope: global
+    audience: [agent]
+    sensitivity: restricted
+    visibility:
+      default: internal
+
+  - id: charlie
+    path: docs/charlie.md
+    intent: "Where is the office?"
+    scope: global
+    audience: [agent]
+    sensitivity: internal
+
+  - id: delta
+    path: docs/delta.md
+    intent: "What is the service status?"
+    scope: global
+    audience: [agent]
+    visibility:
+      default: public
+      conditions:
+        - when:
+            environment: [production]
+          then:
+            sensitivity: restricted

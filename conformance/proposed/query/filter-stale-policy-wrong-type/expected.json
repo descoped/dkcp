@@ -1,0 +1,32 @@
+{
+  "results": [
+    {
+      "unit_id": "bravo",
+      "score": 0,
+      "match_reason": []
+    },
+    {
+      "unit_id": "charlie",
+      "score": 0,
+      "match_reason": []
+    }
+  ],
+  "excluded": [
+    {
+      "unit_id": "alpha",
+      "code": "stale"
+    }
+  ],
+  "_finding": [
+    "Q7",
+    "P1"
+  ],
+  "_derivation": [
+    "Today is 2026-07-01. The root policy allows 365 days. A unit-level freshness_policy replaces the root's (SPEC.md:1080).",
+    "alpha: its own policy has max_age_days 'soon', which is not an integer. The field limits what exclude_stale returns, so it is read as its most restrictive value, 0 days, and the root's 365 does not stand in for it. Validated one day ago: 1 > 0, stale.",
+    "bravo: validated one day ago, limit 30: not stale.",
+    "charlie: the same unreadable limit and no validated date. 'If validated is absent, agents MUST NOT treat the unit as stale' (SPEC.md:1081): kept.",
+    "No terms: score 0."
+  ],
+  "_note": "Reading the unreadable limit as 'no limit', or falling back to the root's 365 days, returns alpha, whose author wrote a limit of its own."
+}

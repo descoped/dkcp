@@ -1,0 +1,35 @@
+{
+  "results": [
+    {
+      "unit_id": "ci-pipeline",
+      "score": 1,
+      "match_reason": [
+        "id",
+        "path"
+      ]
+    }
+  ],
+  "excluded": [
+    {
+      "unit_id": "pricing",
+      "code": "no_match"
+    }
+  ],
+  "_finding": [
+    "Q1"
+  ],
+  "_derivation": [
+    "The term 'ci' has two characters and matches whole words only. A word is a run of letters, digits and marks; a hyphen, a slash and a full stop end one.",
+    "ci-pipeline: the words of the id are ci and pipeline; the words of the path 'docs/ci-pipeline.md' are docs, ci, pipeline, md. Both have the word: +1, one award for id and path together. The intent does not have it = 1.",
+    "pricing: the id and the path have the letters 'ci' inside 'pricing', not the word = 0, left out."
+  ],
+  "_spec_differs": [
+    {
+      "line": "SPEC.md:4129-4133",
+      "quote": "any trigger contains the term",
+      "difference": "By the table as written pricing scores 1 as well, and both units are returned."
+    }
+  ],
+  "_open": true,
+  "_note": "The scorer 'guarded' is a proposal (finding Q1): the scoring table as written, with one change: a term of fewer than three code points matches a field only as a whole word. The spec does not define it. Over the 30 questions of the interoperability harness it puts a unit that answers the question first for 28, where the table as written does for 23."
+}

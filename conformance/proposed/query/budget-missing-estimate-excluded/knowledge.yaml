@@ -1,0 +1,20 @@
+# With on_missing_estimate 'exclude', a unit of unknown cost is left out of a budget.
+# Proposed query fixture (Q4). The format is in ../README.md.
+kcp_version: "0.34"
+project: budget-missing-estimate-excluded
+version: "1.0.0"
+
+units:
+  - id: alpha
+    path: docs/alpha.md
+    intent: "What is the overview?"
+    scope: global
+    audience: [agent]
+
+  - id: bravo
+    path: docs/bravo.md
+    intent: "What is the architecture?"
+    scope: global
+    audience: [agent]
+    hints:
+      token_estimate: 400

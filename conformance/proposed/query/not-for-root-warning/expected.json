@@ -1,0 +1,24 @@
+{
+  "results": [
+    {
+      "unit_id": "alpha",
+      "score": 3,
+      "match_reason": [
+        "intent"
+      ]
+    }
+  ],
+  "excluded": [],
+  "warnings": [
+    "manifest_not_for_match"
+  ],
+  "_finding": [
+    "Q9"
+  ],
+  "_derivation": [
+    "alpha, term 'billing': the trigger 'payments' does not contain it; the intent 'How is billing configured?' does +3; id and path do not = 3.",
+    "The root not_for entry 'Billing and invoicing questions' has the word 'billing'. A manifest-level match is advisory only (SPEC.md:4401-4404): no unit is demoted or left out, and there is no caution. The response says so with the warning manifest_not_for_match."
+  ],
+  "_open": true,
+  "_note": "The spec says a root-level match 'signals to the agent that the whole manifest may be the wrong place to search' and names no response field for the signal. A warning with the code manifest_not_for_match is what this suite uses."
+}

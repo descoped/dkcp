@@ -1,0 +1,22 @@
+# A successor above the sensitivity ceiling still supersedes: neither unit is returned.
+# Proposed query fixture (Q6, Q8). The format is in ../README.md.
+kcp_version: "0.34"
+project: temporal-superseded-successor-above-ceiling
+version: "1.0.0"
+
+units:
+  - id: alpha
+    path: docs/alpha.md
+    intent: "What was the travel policy before?"
+    scope: global
+    audience: [agent]
+    sensitivity: public
+    temporal:
+      superseded_by: bravo
+
+  - id: bravo
+    path: docs/bravo.md
+    intent: "What is the travel policy?"
+    scope: global
+    audience: [agent]
+    sensitivity: restricted

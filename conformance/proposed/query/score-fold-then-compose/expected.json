@@ -1,0 +1,21 @@
+{
+  "results": [
+    {
+      "unit_id": "alpha",
+      "score": 5,
+      "match_reason": [
+        "trigger"
+      ]
+    }
+  ],
+  "excluded": [],
+  "_finding": [
+    "Q2"
+  ],
+  "_derivation": [
+    "The term is a capital J (U+004A), a combining caron (U+030C) and 'ezik'. NFC leaves the first two alone: Unicode has no capital J with caron. Simple case folding gives a small j (U+006A) and the caron. A second NFC composes them to U+01F0, small j with caron.",
+    "The trigger is U+01F0 and 'ezik', written with a YAML escape. Its normal form is itself.",
+    "The trigger contains the term +5; the intent 'Notation', the id and the path do not = 5."
+  ],
+  "_note": "Without the second NFC pass the term would be j, U+030C, 'ezik' and the trigger U+01F0, 'ezik': no match. The term is written with JSON escapes and the trigger with a YAML escape so that the bytes of the two files are plain."
+}

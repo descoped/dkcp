@@ -1,0 +1,23 @@
+{
+  "results": [],
+  "excluded": [
+    {
+      "unit_id": "alpha",
+      "code": "superseded"
+    },
+    {
+      "unit_id": "bravo",
+      "code": "deprecated"
+    }
+  ],
+  "_finding": [
+    "Q6"
+  ],
+  "_derivation": [
+    "bravo is deprecated and exclude_deprecated defaults to true: left out.",
+    "alpha: its successor bravo is active and no audience is asked for. That is all 'selectable' asks (SPEC.md:3563-3566: 'active as of the evaluation date and audience/access-eligible'), so alpha is left out.",
+    "Nothing is returned."
+  ],
+  "_open": true,
+  "_note": "The text names two things that make a successor selectable, and deprecation is neither. The query returns nothing; with 'selectable' read as 'passes every filter of the request' it would return alpha, the unit its author replaced."
+}

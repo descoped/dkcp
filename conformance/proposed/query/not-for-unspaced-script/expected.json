@@ -1,0 +1,29 @@
+{
+  "results": [
+    {
+      "unit_id": "bravo",
+      "score": 8,
+      "match_reason": [
+        "intent",
+        "trigger"
+      ]
+    }
+  ],
+  "excluded": [
+    {
+      "unit_id": "alpha",
+      "code": "not_for_strict"
+    }
+  ],
+  "_finding": [
+    "Q9",
+    "Q2"
+  ],
+  "_derivation": [
+    "alpha and bravo, term '认证': the trigger '认证' contains it +5; the intent contains it +3; ids and paths do not = 8. Term '登录': no field contains it.",
+    "alpha: the entry '不适用于前端登录流程' contains '登录'. Han characters are not joined into words, so every character is a word and the term begins and ends at word boundaries. The entry matches and the unit is strict: left out.",
+    "bravo has no not_for."
+  ],
+  "_open": true,
+  "_note": "The whole-word rule needs a definition of a word. The one used: the longest run of letters, digits and marks, except that a character of a script written without spaces between words (Han, Hiragana, Thai, Lao, Khmer, Myanmar) is a word of its own. With runs of Han as words, the entry here would be one word and no term shorter than the entry could ever fire it."
+}

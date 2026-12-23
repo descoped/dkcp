@@ -1,0 +1,18 @@
+# Under 'guarded' a short term matches an id or a path where it is a word between separators.
+# Proposed query fixture (Q1). The format is in ../README.md.
+kcp_version: "0.34"
+project: guarded-short-term-in-id-and-path
+version: "1.0.0"
+
+units:
+  - id: ci-pipeline
+    path: docs/ci-pipeline.md
+    intent: "How does the pipeline run?"
+    scope: global
+    audience: [agent]
+
+  - id: pricing
+    path: docs/pricing.md
+    intent: "What does the service cost?"
+    scope: global
+    audience: [agent]

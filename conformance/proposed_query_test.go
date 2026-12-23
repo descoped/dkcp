@@ -17,8 +17,10 @@ import (
 )
 
 // The totals for the proposed query fixtures in conformance/proposed/query:
-// 112 cases, of which 21 are marked "_open": true because the findings and
-// the design did not settle them when the fixtures were written.
+// 157 cases, of which 54 are marked "_open": true because the findings and
+// the design do not settle them: the spec is silent or reads two ways, or
+// the case is about something this implementation adds (the scorer
+// "guarded", load_order, the request errors).
 //
 // A case that is not open must pass. An open case is run and reported, and
 // does not fail the test: it either agrees with the choice its _note records
@@ -26,8 +28,8 @@ import (
 // seen. A change in these numbers means the fixtures or the engine changed.
 // Find out which; never adjust the numbers to make the test pass.
 const (
-	wantQueryPassed        = 91
-	wantQueryOpenAgreeing  = 21
+	wantQueryPassed        = 103
+	wantQueryOpenAgreeing  = 54
 	wantQueryOpenDiffering = 0
 	wantQueryFailed        = 0
 )
@@ -49,10 +51,12 @@ type queryExpected struct {
 		UnitID string `json:"unit_id"`
 		Code   string `json:"code"`
 	} `json:"excluded"`
-	BudgetExact  *bool   `json:"budget_exact"`
-	Error        *string `json:"error"`
-	WarningCount *int    `json:"warning_count"`
-	Open         bool    `json:"_open"`
+	BudgetExact *bool     `json:"budget_exact"`
+	BudgetUsed  *int64    `json:"budget_used"`
+	LoadOrder   *[]string `json:"load_order"`
+	Warnings    *[]string `json:"warnings"`
+	Error       *string   `json:"error"`
+	Open        bool      `json:"_open"`
 }
 
 // TestConformanceProposedQuery runs every case under
@@ -67,6 +71,13 @@ type queryExpected struct {
 //  3. The excluded list is the same set of unit and code pairs, and every
 //     unit of the manifest is in the results or in the excluded list, once.
 //  4. budget_exact is equal when expected, and absent when not.
+//  5. budget_used, load_order and warnings are optional: each is compared
+//     only when the case has the key. budget_used is the summed cost of the
+//     results, load_order the ids of the results in load order, and
+//     warnings the codes of the warnings, compared as a multiset.
+//
+// A request that cannot be read is compared by its error code as well: the
+// case expects request_invalid.
 //
 // Every case is run twice, and the two responses must be the same bytes of
 // JSON.
@@ -132,7 +143,9 @@ func runQueryCase(t *testing.T, dir string) (open bool, problems []string) {
 	}
 	req, reqErr := query.ParseRequest(read("request.json"))
 	if reqErr != nil {
-		fail("the request does not parse: %v", reqErr)
+		if want.Error == nil || *want.Error != reqErr.Code {
+			fail("the request does not parse: %v", reqErr)
+		}
 		return open, problems
 	}
 
@@ -252,8 +265,29 @@ func runQueryCase(t *testing.T, dir string) (open bool, problems []string) {
 		fail("budget_exact: got %v, want %v", *got.BudgetExact, *want.BudgetExact)
 	}
 
-	if want.WarningCount != nil && len(got.Warnings) != *want.WarningCount {
-		fail("warnings: got %d, want %d: %v", len(got.Warnings), *want.WarningCount, got.Warnings)
+	// The optional keys.
+	if want.BudgetUsed != nil {
+		switch {
+		case got.BudgetUsed == nil:
+			fail("budget_used: got absent, want %d", *want.BudgetUsed)
+		case *got.BudgetUsed != *want.BudgetUsed:
+			fail("budget_used: got %d, want %d", *got.BudgetUsed, *want.BudgetUsed)
+		}
+	}
+	if want.LoadOrder != nil && strings.Join(got.LoadOrder, ",") != strings.Join(*want.LoadOrder, ",") {
+		fail("load_order: got %v, want %v", got.LoadOrder, *want.LoadOrder)
+	}
+	if want.Warnings != nil {
+		codes := make([]string, len(got.Warnings))
+		for i, w := range got.Warnings {
+			codes[i] = string(w.Code)
+		}
+		wantCodes := append([]string(nil), *want.Warnings...)
+		sort.Strings(codes)
+		sort.Strings(wantCodes)
+		if strings.Join(codes, ",") != strings.Join(wantCodes, ",") {
+			fail("warnings: got %v, want %v", codes, wantCodes)
+		}
 	}
 	return open, problems
 }

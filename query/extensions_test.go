@@ -45,9 +45,9 @@ units:
 func TestRequestWithoutExtensionsIsTheSpecRequest(t *testing.T) {
 	ran := 0
 	for _, c := range fixtureCases(t) {
-		req, rerr := ParseRequest(c.request)
-		if rerr != nil {
-			continue // a case about a request that cannot be read
+		req, ok := c.parseRequest(t)
+		if !ok {
+			continue
 		}
 		if req.Kind != "" || req.Format != "" || req.Scorer != "" || req.OnMissingEstimate != "" {
 			continue

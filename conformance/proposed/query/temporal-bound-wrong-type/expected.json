@@ -1,0 +1,31 @@
+{
+  "results": [
+    {
+      "unit_id": "charlie",
+      "score": 0,
+      "match_reason": []
+    }
+  ],
+  "excluded": [
+    {
+      "unit_id": "alpha",
+      "code": "outside_validity"
+    },
+    {
+      "unit_id": "bravo",
+      "code": "outside_validity"
+    }
+  ],
+  "_finding": [
+    "Q7",
+    "P1"
+  ],
+  "_derivation": [
+    "The root declares valid_from 2020-01-01. Unit-level temporal overrides the root field by field (SPEC.md:3567).",
+    "alpha: valid_from is a list. The bound limits when the unit is active, so it is read to deny (rule R3): the unit is never active, and the root's valid_from does not stand in for it.",
+    "bravo: valid_until is text that is not a date. The same: never active.",
+    "charlie: valid_from 2020-01-01 from the root; active today.",
+    "No terms: score 0."
+  ],
+  "_note": "Reading an unreadable bound as absent makes alpha and bravo valid indefinitely."
+}

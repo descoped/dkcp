@@ -1,0 +1,22 @@
+{
+  "results": [
+    {
+      "unit_id": "alpha",
+      "score": 5,
+      "match_reason": [
+        "trigger"
+      ]
+    }
+  ],
+  "excluded": [],
+  "_finding": [
+    "Q1",
+    "P8"
+  ],
+  "_derivation": [
+    "The trigger has 66 characters. A trigger longer than 60 characters is cut to its first 60 (SPEC.md:2550, 2553).",
+    "Its characters 56 to 60 are 'north' and 62 to 66 are 'south'. After the cut the trigger ends with 'north'.",
+    "alpha, term 'north': the trigger contains it +5. Term 'south': the part of the trigger that had it is not read. Intent, id and path contain neither = 5."
+  ],
+  "_note": "The trigger has one character of two bytes in UTF-8 ('ø'), so it is 67 bytes long and its first 60 bytes end with 'nort'. An implementation that cuts by bytes scores 0 here. The spec says 'characters' and does not say which unit; code points are used."
+}

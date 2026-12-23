@@ -1,0 +1,13 @@
+# Under 'guarded' a short term scores where it is a whole word, and only there.
+# Proposed query fixture (Q1). The format is in ../README.md.
+kcp_version: "0.34"
+project: guarded-short-term-whole-word
+version: "1.0.0"
+
+units:
+  - id: alpha
+    path: docs/alpha.md
+    intent: "How do I rotate a key?"
+    scope: global
+    audience: [agent]
+    triggers: [rotation]

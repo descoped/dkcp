@@ -1,0 +1,34 @@
+{
+  "results": [
+    {
+      "unit_id": "alpha-tldr",
+      "score": 2,
+      "match_reason": [
+        "trigger"
+      ],
+      "caution": "not_for match: 'Legacy pipeline'",
+      "substituted_for": "alpha"
+    }
+  ],
+  "excluded": [
+    {
+      "unit_id": "alpha",
+      "code": "over_budget"
+    }
+  ],
+  "budget_exact": true,
+  "budget_used": 300,
+  "_finding": [
+    "Q5",
+    "Q9"
+  ],
+  "_derivation": [
+    "alpha, term 'deploy': the trigger 'deploy' contains it +5. Term 'legacy': nothing = 5.",
+    "not_for: alpha's entry 'Legacy pipeline' has the word 'legacy'. alpha is not strict: max(1, floor(5 / 2)) = 2, with a caution.",
+    "alpha-tldr: no field contains a term = 0; on its own it is not a candidate.",
+    "Budget 1000: alpha costs 6000 and does not fit. Its summary alpha-tldr costs 300 and fits, 700 left. It is returned with alpha's score 2 and reason trigger, substituted_for names alpha, and it carries alpha's caution: the caution is about the question and the unit it stands for.",
+    "budget_used 300. Every unit that was taken has a declared estimate, so budget_exact is true."
+  ],
+  "_open": true,
+  "_note": "The spec does not say what a substituted summary carries (SPEC.md:4150). Finding Q5 gives it the original's score and reasons. Dropping the caution would return the demoted score with no word of why."
+}

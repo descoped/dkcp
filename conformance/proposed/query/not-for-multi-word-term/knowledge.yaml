@@ -1,0 +1,24 @@
+# A term of several words fires a not_for entry when it begins and ends at word boundaries of the entry.
+# Proposed query fixture (Q9). The format is in ../README.md.
+kcp_version: "0.34"
+project: not-for-multi-word-term
+version: "1.0.0"
+
+units:
+  - id: alpha
+    path: docs/alpha.md
+    intent: "How do we authenticate API clients?"
+    scope: global
+    audience: [agent]
+    triggers: [authentication]
+    not_for:
+      - "End-user login and session management"
+
+  - id: bravo
+    path: docs/bravo.md
+    intent: "How do services authenticate each other?"
+    scope: global
+    audience: [agent]
+    triggers: [authentication]
+    not_for:
+      - "Obsession management for collectors"

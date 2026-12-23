@@ -1,0 +1,29 @@
+{
+  "results": [
+    {
+      "unit_id": "bravo",
+      "score": 5,
+      "match_reason": [
+        "trigger"
+      ]
+    },
+    {
+      "unit_id": "alpha",
+      "score": 2,
+      "match_reason": [
+        "trigger"
+      ],
+      "caution": "not_for match: 'End-user login and session management'"
+    }
+  ],
+  "excluded": [],
+  "_finding": [
+    "Q9"
+  ],
+  "_derivation": [
+    "alpha and bravo, term 'authentication': the trigger 'authentication' contains it +5; the intents have 'authenticate', not 'authentication'; ids and paths do not. Term 'session management': nothing contains it. Both score 5.",
+    "alpha: the entry 'End-user login and session management' contains 'session management', which begins after a space and ends at the end of the entry. The entry matches: max(1, floor(5 / 2)) = 2, with a caution.",
+    "bravo: the entry 'Obsession management for collectors' contains the letters 'session management', but they begin inside the word 'Obsession'. The entry does not match.",
+    "Sort: bravo 5, alpha 2."
+  ]
+}

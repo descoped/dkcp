@@ -1,0 +1,24 @@
+# Staleness is judged on today's date, also when as_of names another date.
+# Proposed query fixture (Q7, Q10). The format is in ../README.md.
+kcp_version: "0.34"
+project: filter-stale-with-as-of
+version: "1.0.0"
+
+units:
+  - id: alpha
+    path: docs/alpha.md
+    intent: "What is the on-call rota?"
+    scope: global
+    audience: [agent]
+    validated: "2026-05-01"
+    freshness_policy:
+      max_age_days: 30
+
+  - id: bravo
+    path: docs/bravo.md
+    intent: "What is the escalation path?"
+    scope: global
+    audience: [agent]
+    validated: "2026-06-20"
+    freshness_policy:
+      max_age_days: 30
