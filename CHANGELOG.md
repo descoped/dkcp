@@ -18,8 +18,9 @@ All notable changes to this project are recorded here. The format follows
   upstream vectors pass; every refusal has a reason code.
 - Proposed vectors for the signature envelope and Ed25519 edge cases (9 cases).
 - `integrity`: `content_hash` of files and directories as SPEC §4.21 defines it, read through `os.Root`, with
-  limits and stable codes; a self-covering hash is reported as `hash_covers_manifest`.
+  limits and stable codes; a self-covering hash is reported as `hash_covers_manifest`. A run takes a context and
+  can be cancelled (`content_hash_cancelled`).
 - `temporal`: validity windows and staleness, evaluated in UTC with a date as a whole day.
 - `federation/netguard`: the address guard for remote fetches, applied at connect time on every redirect hop, and
-  an HTTP client with `https` only, a redirect cap, a size cap and a timeout.
+  an HTTP client with `https` only, a redirect cap, a size cap, a timeout and idle connections that are closed.
 - Proposed vectors for content hashes, validity windows, staleness and address classification (220 cases).
