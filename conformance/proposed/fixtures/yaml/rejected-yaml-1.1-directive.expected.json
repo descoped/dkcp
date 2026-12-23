@@ -1,0 +1,7 @@
+{
+  "_note": "Finding V15 (also Y1). A proposal: SPEC.md:135 requires YAML 1.2 and says nothing about a file that declares another version. YAML 1.2.2 section 6.8.1 has a 1.2 processor accept such a file ('must also accept documents with an explicit \"%YAML 1.1\" directive') and 'process version 1.1 documents as if they were version 1.2, giving a warning on points of incompatibility'. Those points are the ones KCP has rules for: here `deprecated: yes` is true to a 1.1 reader and undeclared under SPEC.md:143-151. A file that declares 1.1 asks for the reading the spec forbids, so it is not a manifest: a parse error. A parser built on a YAML 1.1 library reads this file without a word unless it checks the directive itself.",
+  "parse_error": true,
+  "errors": [
+    "the file declares YAML 1.1; a manifest is YAML 1.2"
+  ]
+}

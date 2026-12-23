@@ -1,0 +1,13 @@
+{
+  "_note": "Finding V15 (also Y1). SPEC.md:135: 'KCP manifests MUST be valid YAML 1.2.' YAML 1.2.2 section 6.8.1: 'The \"YAML\" directive specifies the version of YAML the document conforms to', and section 9.1.5 lets a document begin with directives followed by `---`. So a manifest that begins with `%YAML 1.2` is valid YAML 1.2 and says so: the spec's own text, although the spec never mentions the directive. A parser built on a YAML 1.1 library (libyaml and its ports) rejects this file as an incompatible document unless it handles the directive itself; this pair pins that it must. The comment line before the directive is allowed by YAML 1.2.2 productions 202 and 211.",
+  "valid": true,
+  "errors": [],
+  "warning_count": 0,
+  "unit_count": 1,
+  "relationship_count": 0,
+  "values": {
+    "kcp_version": "0.34",
+    "project": "yaml-1-2-directive",
+    "units.0.id": "alpha"
+  }
+}

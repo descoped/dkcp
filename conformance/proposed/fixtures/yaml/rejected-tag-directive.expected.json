@@ -1,0 +1,7 @@
+{
+  "_note": "Finding V15 (also Y1), with finding P1. A proposal: the spec does not mention the `%TAG` directive. YAML 1.2.2 section 6.8.2: 'The \"TAG\" directive establishes a tag shorthand notation for specifying node tags.' A manifest has no use for one: every value takes its type from the KCP field (finding P1), and a tag outside the YAML 1.2 core schema is refused (yaml/rejected-tag-outside-core-schema). A handle can also redefine `!!`, so that `!!str` names another tag than the one a reader sees. The directive is a parse error whether or not a node uses the handle; one rule is simpler to state than 'tolerated when unused'.",
+  "parse_error": true,
+  "errors": [
+    "the file has a %TAG directive"
+  ]
+}

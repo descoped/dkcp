@@ -1,0 +1,13 @@
+# YAML (finding V15). The file states the YAML version the specification requires.
+%YAML 1.2
+---
+kcp_version: "0.34"
+project: yaml-1-2-directive
+version: "1.0.0"
+
+units:
+  - id: alpha
+    path: docs/alpha.md
+    intent: "What is the overview?"
+    scope: global
+    audience: [agent]

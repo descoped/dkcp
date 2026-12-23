@@ -217,6 +217,22 @@ Each entry says what the evidence is, what the code does and why, and how it rel
   entries past the twentieth are ignored. `Unit.EffectiveTriggers` and `Manifest.Map` return the triggers after
   that recovery, cut by code points and never inside one; `Unit.Triggers` keeps what was written. The
   validator reports the same diagnostics as before. Proposed pairs: `triggers/trigger-61-*`, `triggers/triggers-21`.
+- **Adds: an empty trigger and a repeated trigger (A2).** The recovery also leaves out a trigger that holds
+  nothing but white space, and a trigger that equals an earlier one of the same unit without regard to letter
+  case; the first spelling stays as written. The order is: cut to 60 code points, leave out the empty, leave
+  out the repeated, then the first 20 that remain. The limit comes last so that an entry no consumer reads
+  cannot push a real trigger out: with `[t0, "", T0, t1, …, t19]` counted as written, `t18` and `t19` are
+  entries 21 and 22 and would be lost (`manifest.TestEffectiveTriggersOrder`). The cut comes first because two
+  entries that differ only after character 60 are one trigger to a consumer, and sixty characters of white
+  space are none. The comparison is `manifest.TriggerKey`: Unicode simple case folding from the standard
+  library, one code point for one, so `ſ` equals `s` and the three sigmas are one, while `ß` and `ss`, `İ` and
+  `i`, and a composed and a decomposed `é` stay different (Q2). The normal form of the query engine (NFC, case
+  fold, NFC) is the reference and replaces it when it is in the core. The validator reports the entries as
+  written: `trigger_empty` and `trigger_duplicate`, warnings also with `Options.Strict`, because the spec does
+  not rule on either. `too_many_triggers` still counts the list as written (`SPEC.md:3670`). This reading of
+  "the 20th" differs from the letter of §4.9, which counts written entries; the spec should say that the
+  limit counts triggers, not list entries. Proposed pairs: `triggers/trigger-empty`,
+  `triggers/triggers-differ-only-in-case` (open, now agreeing).
 
 ### S2. `kcp_version`: confirmed
 
@@ -431,6 +447,36 @@ error is applied to every playbook, eligible or not, as the sentence is written.
 - **For the spec.** The limits of P7 should be stated as limits on the document after alias expansion, with
   the note that the memory of a typed model is a multiple of the node limit.
 
+### N15. A `%YAML` directive (new; adds to P1; V15 in the register)
+
+- **Evidence.** `SPEC.md:135` requires YAML 1.2. YAML 1.2.2 §6.8.1: "The YAML directive specifies the version of
+  YAML the document conforms to." Measured before the correction: `%YAML 1.2` was refused as `invalid_yaml`
+  ("found incompatible YAML document"), `%YAML 1.1` and `%TAG` were read, `%YAML 1.3` was refused. The library
+  is a YAML 1.1 parser and compares the version with 1.1.
+- **Resolution.** `%YAML 1.2` at the start of the file is read; any other version is
+  `yaml_version_unsupported`; `%TAG` is `tag_directive_unsupported`. This is narrower than §6.8.1 allows a
+  YAML processor, which "must also accept documents with an explicit `%YAML 1.1` directive" and should
+  process a higher minor version with a warning: a manifest has one version.
+- **How it is read.** The library cannot be told to accept 1.2. It gets a copy of the file in which the
+  directive says 1.1: one byte, the digit after the point. Lines and columns are unchanged
+  (`document.TestDirectiveKeepsEveryPosition`, `TestDirectiveKeepsThePositionOfEveryDiagnostic`, and
+  `TestDirectiveOnEveryUpstreamFile`, which reads all 219 fixture, corpus and proposed files behind the
+  directive and behind a comment line of the same length and requires the same tree or the same refusal).
+  `Document.Bytes` is the caller's slice (`TestDirectiveNeverChangesTheBytes`).
+- **Where a directive is recognised.** At the start of the stream only: among blank lines and comment lines
+  before the first `---` (YAML 1.2.2 productions 82, 202 and 209). Nothing but those lines has been read
+  there, so a block scalar or a quoted scalar cannot have begun, and `%YAML 1.2` at a line start inside one is
+  content (`TestDirectiveOnlyAtTheStartOfTheStream`). The library itself looks further: it skips a leading
+  `...` line and then honours a directive. It now returns stream nodes, which name the directives it read, and
+  a directive that the scan did not allow is refused from that report
+  (`TestDirectiveTheParserFindsElsewhereIsRefused`). `%YAML 1.2` after a leading `...` is valid YAML 1.2
+  (production 211) and is refused here as `invalid_yaml`: the rule is "a manifest MAY begin with `%YAML 1.2`".
+- **Found by the fuzzer.** In `#<U+2029>0`, then a line `%YAML 1.2`, the library ends the comment at U+2029
+  and reads `0` as content. The scan for directives therefore runs after the refusal of U+0085, U+2028 and
+  U+2029 (N11), never before.
+- **Proposed spec sentences**, after `SPEC.md:135`: "A manifest MAY begin with `%YAML 1.2`. A parser MUST
+  reject any other `%YAML` version." And: "A manifest MUST NOT contain a `%TAG` directive."
+
 ## 3. About the suite itself (adds to C3)
 
 - The three upstream runners differ: the TypeScript runner has file-name exceptions and waives the warnings
@@ -444,12 +490,11 @@ error is applied to every playbook, eligible or not, as the sentence is written.
 
 ## 4. Proposed pairs for these findings
 
-`TestConformanceProposedFixtures` runs all pairs under `conformance/proposed/fixtures/`: 51 passed, 6 open and
-agreeing, 4 open and differing, 0 failed. The four that differ are open pairs from the author module that this
-milestone does not implement: `depends-on/cycle-of-two` and `depends-on/self-dependency` expect a `depends_on`
-cycle to be an error, where upstream's `level2/invalid-circular-dependency` expects `valid: true` and the code
-reports the cycle as info (see P2); `triggers/trigger-empty` and `triggers/triggers-differ-only-in-case` expect
-an empty trigger and a trigger that differs only in letter case to be removed with a warning.
+`TestConformanceProposedFixtures` runs all 65 pairs under `conformance/proposed/fixtures/`: 55 passed, 8 open and
+agreeing, 2 open and differing, 0 failed. The two that differ are open pairs from the author module:
+`depends-on/cycle-of-two` and `depends-on/self-dependency` expect a `depends_on` cycle to be an error, where
+upstream's `level2/invalid-circular-dependency` expects `valid: true` and the code reports the cycle as info
+(see P2).
 
 The format has one addition beyond `warning_count` and `_open`: the key `effective`, for the values that apply
 to a unit after the merge with the root. Without it no pair can pin a merge rule (V10) or the fail-safe reading

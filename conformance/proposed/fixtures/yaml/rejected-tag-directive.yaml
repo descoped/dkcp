@@ -1,0 +1,15 @@
+# YAML (finding V15). The file declares a tag handle.
+%TAG !e! tag:example.com,2000:app/
+---
+kcp_version: "0.34"
+project: yaml-tag-directive
+version: "1.0.0"
+
+units:
+  - id: alpha
+    path: docs/alpha.md
+    intent: "What is the overview?"
+    scope: global
+    audience: [agent]
+    hints:
+      token_estimate: !e!estimate 1200

@@ -64,3 +64,11 @@ All notable changes to this project are recorded here. The format follows
   A unit a gate hides has no id, alias or resource URI. `list_manifests` shows no text of a refused manifest. Tool
   arguments with a repeated key are refused with `invalid_arguments`. Lists and resource reads are marked
   `cacheScope: private`. On Windows the mode of the bearer token file is not checked; protect it with an ACL.
+- A manifest that begins with a `%YAML 1.2` directive is read; it was refused as invalid YAML. Any other `%YAML`
+  version is refused with `yaml_version_unsupported` (`%YAML 1.1` was read before), and a `%TAG` directive with
+  `tag_directive_unsupported` (it was read before).
+- The triggers a consumer reads (`Unit.EffectiveTriggers`, `Manifest.Map`) leave out an empty trigger and a
+  trigger that repeats an earlier one without regard to letter case. The limit of 20 counts the triggers that
+  remain. The validator reports them as written: `trigger_empty` and `trigger_duplicate`, both warnings.
+  `manifest.TriggerKey` is the form two triggers are compared in.
+- Four more proposed pairs, for the YAML directives (65 pairs in all).

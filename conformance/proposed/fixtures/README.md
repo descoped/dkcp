@@ -13,10 +13,11 @@ judges the upstream suite.
 | `scalar-typing/` | P1 | A field's type comes from KCP, not from YAML: `version: 1.10` is the string `1.10`, an unquoted date is a string, a quoted number in an integer field is undeclared |
 | `identifiers/` | P5 | An id outside the pattern, a duplicate unit id (the first wins), a `namespace:id` in `superseded_by` |
 | `paths/` | P6 | Which `path` values are refused at parse, and that `..` inside the directory is allowed |
-| `triggers/` | P8, A2 | The limit of 60 is counted in Unicode code points; the limit of 20 entries; an empty trigger; two triggers that differ only in letter case |
+| `triggers/` | P8, A2 | The limit of 60 is counted in Unicode code points; the limit of 20 entries; an empty trigger is not a trigger; two triggers that differ only in letter case are one, in the first spelling |
 | `depends-on/` | A10 | A cycle in `depends_on` is a validator error: a cycle of two units, and a unit that depends on itself |
 | `versions/` | S2 | `kcp_version` unknown, absent and current |
 | `yaml/` | P1 | What is refused when the file is read: a duplicate key, the merge key `<<`, a key that is not a scalar, two documents, a byte order mark, a tag outside the YAML 1.2 core schema, and the three characters that break a line in YAML 1.1 only (U+0085, U+2028, U+2029). A YAML null is a field that is not written |
+| `yaml/` | V15 | The directives: a manifest that begins with `%YAML 1.2` is read (`yaml-1.2-directive`); any other `%YAML` version (`rejected-yaml-1.1-directive`, `rejected-yaml-1.3-directive`) and a `%TAG` directive (`rejected-tag-directive`) are parse errors |
 | `limiting-fields/` | P1 | A field that limits (`access`, `sensitivity`, `authority` and one of its actions, `indexing`, a `delegation` constraint) and is written with a value that cannot be read takes its most restrictive value. It is never read as undeclared, and never takes the root value |
 | `list-entries/` | P1 | An entry of the wrong type in `units`, `grant_ceiling.sources`, `steps`, `manifests`, `serving.manifest` and a playbook's `deny` list is an error, as an empty entry in its place is |
 | `grant-ceiling/` | V3 | A `grant_ceiling` block on a task type that leaves out a mandatory source is an error |
@@ -49,8 +50,9 @@ undeclared. Paths used here: `version`, `kcp_version`, `updated`, `language`, an
 `delegation.human_in_the_loop.approval_mechanism`.
 
 The parsed manifest is the one a consumer reads. A later unit that repeats an id is not in `units`; `triggers` holds
-the triggers after the recovery of SPEC section 4.9; and a limiting field that is written and cannot be read holds
-its most restrictive value (the `limiting-fields/` family).
+the triggers after the recovery of SPEC section 4.9 and of finding A2 (an empty or a repeated trigger is left out);
+and a limiting field that is written and cannot be read holds its most restrictive value (the `limiting-fields/`
+family).
 
 ## `effective`
 

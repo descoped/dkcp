@@ -1,0 +1,7 @@
+{
+  "_note": "Finding V15 (also Y1). A proposal. YAML 1.2.2 section 6.8.1: a document with a higher minor version 'should be processed with an appropriate warning'. For a manifest that is not enough: SPEC.md:135 fixes the version at 1.2, a later version may read the same bytes another way, and a signature covers the bytes and not the reading. Any `%YAML` version other than 1.2 is a parse error; a higher major version (`%YAML 2.0`) is rejected by YAML itself.",
+  "parse_error": true,
+  "errors": [
+    "the file declares YAML 1.3; a manifest is YAML 1.2"
+  ]
+}
