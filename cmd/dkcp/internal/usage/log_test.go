@@ -873,3 +873,32 @@ func TestFailedOpenLeavesTheFileItCreated(t *testing.T) {
 		t.Errorf("user_version %d", v)
 	}
 }
+
+// The writer's connection runs with synchronous = NORMAL and waits for a
+// lock, for a new file and for one that exists. The setting is made by the
+// opening and not by the data source name, so a test holds it in place.
+func TestWriterConnectionSettings(t *testing.T) {
+	path := tempPath(t)
+	for _, name := range []string{"new file", "existing file"} {
+		t.Run(name, func(t *testing.T) {
+			l, err := Open(context.Background(), Config{Path: path, Now: fixedClock, BusyTimeout: 1500 * time.Millisecond})
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer l.Close()
+			for pragma, want := range map[string]string{
+				"synchronous":  "1", // NORMAL
+				"busy_timeout": "1500",
+				"journal_mode": "wal",
+			} {
+				var got string
+				if err := l.db.QueryRow("PRAGMA " + pragma).Scan(&got); err != nil {
+					t.Fatal(err)
+				}
+				if got != want {
+					t.Errorf("PRAGMA %s is %s, want %s", pragma, got, want)
+				}
+			}
+		})
+	}
+}
