@@ -328,10 +328,10 @@ func TestValidPublicKey(t *testing.T) {
 	}
 }
 
-// TestEd25519EdgeCasesFollowRFC8032 pins what this build does with the two Ed25519 inputs on which libraries
-// differ (RFC-0032 §13), so that a change in the library is seen. The spec gives no vectors for them; see the
-// findings.
-func TestEd25519EdgeCasesFollowRFC8032(t *testing.T) {
+// TestEd25519EdgeCasesArePinned pins what this build does with the Ed25519 inputs on which libraries differ
+// (RFC-0032 §13), so that a change in the library is seen. The spec gives no vectors for them; the proposed ones
+// are in conformance/proposed/vectors/signature/eddsa-edge-cases.json.
+func TestEd25519EdgeCasesArePinned(t *testing.T) {
 	row, _ := Lookup(EdDSA)
 	prefix, _ := row.spkiPrefix()
 	message, _ := eddsaVectorMessages(t)
@@ -365,6 +365,21 @@ func TestEd25519EdgeCasesFollowRFC8032(t *testing.T) {
 	for _, m := range [][]byte{message, []byte("any other manifest"), nil} {
 		if valid, _ := runConstruction(row, weakKey, m, weakSig); !valid {
 			t.Error("the library now refuses the identity key: update the finding on Ed25519 edge cases")
+		}
+	}
+
+	// A non-canonical encoding of that key is where the library leaves RFC 8032. §5.1.3 says that decoding fails
+	// when y is not below p = 2^255 - 19, and when x is 0 and the sign bit is 1. Go decodes both as the identity,
+	// and so does the OpenSSL command line. Only small-order points have such an encoding and a known signature,
+	// and no allowlist holds one, so the result cannot rise above known. It is pinned here so that a change in the
+	// library is seen.
+	for name, encoding := range map[string]string{
+		"y = p + 1":                   "eeffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff7f",
+		"x = 0 with the sign bit set": "0100000000000000000000000000000000000000000000000000000000000080",
+	} {
+		nonCanonicalKey := append(append([]byte{}, prefix...), mustHex(t, encoding)...)
+		if valid, _ := runConstruction(row, nonCanonicalKey, message, weakSig); !valid {
+			t.Errorf("the library now refuses the identity encoded as %s: update the finding on Ed25519 edge cases", name)
 		}
 	}
 }

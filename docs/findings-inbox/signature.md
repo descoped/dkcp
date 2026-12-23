@@ -89,6 +89,7 @@ T3 (freshness, rollback, revocation) and T4 (`content_hash`) are outside this pa
 - **Proposed change.** One sentence in rule 4 ("in the envelope object; names are compared after JSON string
   decoding") and three vectors: a repeated name inside an ignored member (valid), a name repeated through an
   escape (malformed), an element member repeated through an escape (malformed).
+- **Proposed vectors.** The three, in `conformance/proposed/vectors/signature/envelope-strict-parsing.json`.
 
 ## SG4. An escaped unpaired surrogate in a compared member (priority 2)
 
@@ -106,6 +107,8 @@ T3 (freshness, rollback, revocation) and T4 (`content_hash`) are outside this pa
   so two different ones are two names.
 - **Proposed change.** Say "Unicode scalar values" in `SPEC.md:4611`, and add to rule 5: a required member whose
   string has an unpaired surrogate is malformed. One vector.
+- **Proposed vectors.** `malformed-lone-surrogate-key-id` in
+  `conformance/proposed/vectors/signature/envelope-strict-parsing.json`.
 
 ## SG5. An empty `additional_signatures` under a top level that is not `EdDSA` (priority 3)
 
@@ -120,6 +123,8 @@ T3 (freshness, rollback, revocation) and T4 (`content_hash`) are outside this pa
   candidate. `Sign` never writes the member for one signature.
 - **Proposed change.** Carry the sentence into `SPEC.md` §16.2a, worded so that the order is plain ("an empty
   array is the same as an absent member; the rules below apply to a non-empty value"), and add the vector.
+- **Proposed vectors.** `valid-additional-signatures-empty-under-non-eddsa-top` in
+  `conformance/proposed/vectors/signature/envelope-strict-parsing.json`.
 
 ## SG6. Nesting depth has no limit (priority 3, adds to P7)
 
@@ -134,6 +139,9 @@ T3 (freshness, rollback, revocation) and T4 (`content_hash`) are outside this pa
   levels parse and 20,000 do not.
 - **Proposed change.** A depth limit among the strict rules, small enough for every parser (32 would do: the
   envelope itself needs 3), with a vector on each side.
+- **Proposed vectors.** `valid-nesting-depth-32` and `malformed-nesting-depth-20000` in
+  `conformance/proposed/vectors/signature/envelope-strict-parsing.json`. They are far apart because this package has the
+  reader's limit and not the proposed one; a vector at 33 levels belongs there once the number is decided.
 
 ## SG7. Ed25519 inputs on which libraries differ (priority 2)
 
@@ -143,17 +151,23 @@ T3 (freshness, rollback, revocation) and T4 (`content_hash`) are outside this pa
   bytes) and whose signature is that same point followed by 32 zero bytes. RFC 8032 §5.1.7 does not refuse a
   small-order key, and its verification equation then holds for every message. Go 1.27.5 `crypto/ed25519` and the
   OpenSSL 4.1.1 command line accept it for any message; Node 26.15.0, on the same OpenSSL, refuses it. A signature
-  with `S` at or above the group order is refused by Go, as RFC 8032 requires.
+  with `S` at or above the group order is refused by Go, as RFC 8032 requires. A non-canonical encoding of the
+  identity as the key (`y = p + 1`, or `x = 0` with the sign bit set) is decoded by Go and by the OpenSSL command
+  line, where RFC 8032 §5.1.3 says that decoding fails.
 - **Why it matters.** The same envelope is a valid signature, tier `known`, in one verifier and `failed` in
   another, which breaks the determinism the section is written for. It cannot reach `trusted`: nobody allowlists
   that key. In a hybrid key, a small-order Ed25519 component makes the Ed25519 half of the AND hold for every
   message; only the key's owner can choose that, and the ML-DSA half still has to verify.
 - **Chosen.** RFC 8032 §5.1.7 as the standard library implements it, with no extra key checks, because that is what
-  the registry row says (`SPEC.md:4621`). `TestEd25519EdgeCasesFollowRFC8032` pins both behaviours, so a change in
-  the library is seen.
+  the registry row says (`SPEC.md:4621`). `TestEd25519EdgeCasesArePinned` pins these behaviours, so a change in
+  the library is seen. The library's reading of a non-canonical key encoding is kept too: it differs from
+  RFC 8032 §5.1.3 only for small-order keys, which the library accepts in their canonical encoding anyway.
 - **Proposed change.** Decide it in the `ed25519-pure` construction: either "a verifier MUST refuse a public key
-  that is a small-order point" with the list of encodings, or "exactly RFC 8032 §5.1.7, no further checks". Add
-  the two vectors to `eddsa.json` either way.
+  that is a small-order point" with the list of encodings, canonical and not, or "exactly RFC 8032 §5.1.7, no
+  further checks", with a sentence on non-canonical point encodings. Add the two vectors to `eddsa.json` either
+  way.
+- **Proposed vectors.** `conformance/proposed/vectors/signature/eddsa-edge-cases.json`, with the second answer as
+  the expected result of the small-order vector.
 
 ## SG8. The private key format of the hybrid algorithm (priority 2)
 
