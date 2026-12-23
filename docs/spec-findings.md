@@ -601,6 +601,41 @@ These sections are the newest, and they are where the spec is least settled, so 
 - **Recommendation.** Vector files for each: inputs and the expected level with its binding sources; an attempt
   against a scope with the expected verdict and matched pattern. Several implementations exist or are planned for these clauses; shared vectors are how they stay equal.
 
+### Governance evaluation: GA-1 to GA-21
+
+Found while writing the `governance` package: the pure evaluation of the authority scale, `grant_ceiling`,
+`action_scope`, eligibility, escalation and spend. G3 and C2 asked for vectors; they exist now, 282 cases in six
+files in `conformance/proposed/vectors/governance/`, every expected value derived by hand from the spec text. The
+full evidence is in [`findings-inbox/governance.md`](findings-inbox/governance.md).
+
+| # | Finding | Resolution in dkcp | Relation |
+|---|---|---|---|
+| GA-1 | The authority scale is called "fixed" and is also a manifest field | The declared scale is the scale, evaluated in its own order and flagged when it is not the standard one. No scale means no known level. The capping table is read on the fixed scale only: on any other scale no level has a cap and nothing is granted (`authority_cap_undefined`), since the table is keyed by name and a reordered scale would give the lowest level the `commit` row | adds to G3 |
+| GA-2 | An unknown `authority_level`: `SPEC.md:3693` says ignore, `RFC-0029:48` says it ranks below everything | Below everything: the result is none (R3) | confirms P3 |
+| GA-3 | The minimum over no source is undefined | A declared `grant_ceiling` with no binding source is an error and the result is none. Reading it as none without an error breaks "a minimum cannot be raised by any single input"; a property test showed that | adds to G3 |
+| GA-4 | The REQUIRED cycle detection has no cycle to detect in the grammar the spec gives: one root block, and a source that points at an entity's own level and stops. Three sentences assume blocks on entities, and RFC-0025 demands a cycle fixture that upstream does not have | Entities may carry a block; cycles are detected across units, task types and agents; depth limit 8 | corrects G3; same gap as V3 |
+| GA-5 | A path in `action_scope` is matched as text and never normalised, so `schema/**` matches `schema/../etc/passwd` and `secrets/**` does not match `/secrets/key`. The schema forbids a leading `/` in `path` (P6) and does not constrain `action_scope.paths` at all | One spelling is accepted: a path relative to the manifest's directory. Refused in an attempted path and in a `paths` entry alike: a leading `/`, `..`, `.`, `//`, a trailing `/`, a backslash, NUL, a percent-encoded byte, a `:` in the first segment. An entry in such a form can match nothing, so every path attempt against its list is refused | adds to G3 |
+| GA-6 | Wildcards in `tools` and `capabilities` are not defined | Exact strings; a validator can warn on a `*` | adds to G3 |
+| GA-7 | The pattern language is one sentence. Read literally, `a/**/b` does not match `a/b`, `**/x.md` does not match `x.md`, and `?`, `[`, `{`, `\` are literal, which differs from every common glob library | The literal reading, pinned by vectors. The matcher is one pass with no backtracking | corrects G3 |
+| GA-8 | Case, Unicode normal form, links and the base directory of a path are not stated | Bytes, case-sensitive, relative to the manifest's directory. Case, normal forms, links and platform-equal names cannot be decided from the text: the runtime resolves and folds the path and the entries before it asks, or denies. Two vectors pin the gap as it is decided today (allowed) | adds to G1 |
+| GA-9 to GA-11 | What a decision reports: which entry when several match; `binding_source: both` with one `matched_pattern`; an inline step that no deny refuses | The first in declaration order; the playbook's entry with both listed; a third verdict, `unbounded` | adds to G3 |
+| GA-12 | Which sources apply to a request is not said | The caller names the subjects; every root source and each subject's own level take part | adds to G3 |
+| GA-13 | Source rules that only fixtures state: an unknown reference, two reference fields, no field | Each gives none | confirms R4, C3 |
+| GA-14 | Tie order and duplicate source ids | Declaration order; both sources take part | adds to G3 |
+| GA-15 | **An error in RFC-0026's worked example** (lines 261-269): it says two sources are tied after the first grant; by its own list three are, so a grant that names the two leaves the level unchanged | Three vectors pin the correct count | new |
+| GA-16 | Gaps in the §3.14 vocabulary: three triggers are called four, no trigger exists for a held purchase, and a forced expiry has no field | Three triggers; expiry and confidence ranges decided and recorded | adds to G2 |
+| GA-17 | What a grant cannot raise | Only `grant_ceiling` sources with a level; never a subject's own level, never an error | adds to G3 |
+| GA-18 | §4.17: an unknown permission value is "ignored", so `read: deny` (a misspelling of `denied`) grants `initiative` | An unknown value reads as `denied` (R3). A custom action takes the lowest cap of the level's row; every level of a scale that is not the fixed one caps to `denied` (GA-1) | confirms P3 |
+| GA-19 | `SPEC.md:2207` lost RFC-0028's list of kinds that can never be eligible, so it swallows the SHOULD-warn at `:2088` | RFC-0028's list: `executable`, `service`, unknown | adds to G2; same gap as V9 |
+| GA-20 | `spend` with absent sub-fields | An absent sub-field permits nothing | adds to G3 |
+| GA-21 | A level check with no ceiling declared: every level is "within" a ceiling that does not exist, and "absence of a declared ceiling is not itself a grant" (`SPEC.md:1466-1467`) | `within_ceiling` is kept and marked `escalation_no_ceiling_declared`. The outcome means the ceiling does not refuse, never that the task is authorised | adds to G1 |
+
+**G1, sharpened.** Fifteen MUST clauses in these sections bind an actor a validator never sees (the list, with
+lines, is in section 6 of the inbox file). Each has a static half, which the package returns, and a runtime
+half, which it does not touch. Today both are written as one MUST. **Proposed spec change:** split each governing
+MUST into the decision, a pure function that belongs to a "Checker" conformance class with vectors, and the
+enforcement, which belongs to the Runtime class.
+
 ---
 
 ## 7. Observability

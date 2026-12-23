@@ -1,0 +1,157 @@
+{
+  "_note": "Proposed vectors for findings G3 and C2 (docs/spec-findings.md): the static part of SPEC §3.14. `level_checks` answer whether a requested level needs a grant request and what binding_source_refs it must carry. `recompute` pins SPEC.md:1585-1591: the effective level is taken again as the minimum over all sources with the named sources raised, so a grant of part of a tie changes nothing. The small tables pin SPEC.md:1592-1599. Every expected value was derived by hand from the spec text at tag v0.34.0 and the derivation is in `why`; no implementation produced any of them. `expect` in `recompute` has the shape of authority-level.json. A case that corrects an example of RFC-0026 or decides what the spec leaves open names its entry in docs/findings-inbox/governance.md.",
+  "_finding": ["G3", "C2"],
+  "spec": "SPEC.md §3.14; RFC-0026",
+  "manifests": {
+    "rfc-0025": {
+      "authority_level_scale": ["observe", "explain", "suggest", "prepare", "commit"],
+      "task_types": [{"id": "change-formal-status", "authority_level": "explain"}],
+      "agents": [{"id": "lara-compliance", "authority_level": "prepare"}],
+      "units": [{"id": "gdpr-art-30-processing-log", "authority_level": "suggest"}],
+      "grant_ceiling": {
+        "sources": [
+          {"id": "org-risk-policy", "authority_level": "prepare"},
+          {"id": "org-data-policy", "authority_level": "suggest"},
+          {"id": "regulatory-constraint", "unit_ref": "gdpr-art-30-processing-log"},
+          {"id": "task-type-ceiling", "task_type_ref": "change-formal-status"},
+          {"id": "agent-capability-ceiling", "agent_ref": "lara-compliance"},
+          {"id": "customer-setting", "authority_level": "prepare"}
+        ],
+        "mandatory_sources": ["org-risk-policy", "org-data-policy"]
+      }
+    },
+    "missing-mandatory": {
+      "authority_level_scale": ["observe", "explain", "suggest", "prepare", "commit"],
+      "grant_ceiling": {"sources": [{"id": "org-risk-policy", "authority_level": "prepare"}], "mandatory_sources": ["org-risk-policy", "org-data-policy"]}
+    },
+    "skill-ceiling": {
+      "authority_level_scale": ["observe", "explain", "suggest", "prepare", "commit"],
+      "units": [{"id": "regelverksagent", "authority_level": "suggest"}],
+      "grant_ceiling": {"sources": [{"id": "org-policy", "authority_level": "suggest"}]}
+    },
+    "unknown-level": {
+      "authority_level_scale": ["observe", "explain", "suggest", "prepare", "commit"],
+      "grant_ceiling": {"sources": [{"id": "customer-setting", "authority_level": "approve"}]}
+    },
+    "non-binding-agent": {
+      "authority_level_scale": ["observe", "explain", "suggest", "prepare", "commit"],
+      "agents": [{"id": "bot"}],
+      "grant_ceiling": {"sources": [{"id": "org-policy", "authority_level": "observe"}, {"id": "agent-ceiling", "agent_ref": "bot"}]}
+    },
+    "nothing": {"authority_level_scale": ["observe", "explain", "suggest", "prepare", "commit"]},
+    "agent-without-a-level": {
+      "authority_level_scale": ["observe", "explain", "suggest", "prepare", "commit"],
+      "agents": [{"id": "bot"}]
+    }
+  },
+  "level_checks": [
+    {"name": "rfc-example-needs-suggest", "manifest": "rfc-0025", "requested": "suggest",
+     "expect": {"outcome": "escalate", "trigger": "insufficient_authority_level", "current_level": "explain", "binding_source_refs": ["task-type-ceiling"]},
+     "why": "RFC-0026 'Complete Example': the effective level is explain, held by task-type-ceiling alone; the task needs suggest."},
+    {"name": "requested-equals-effective", "manifest": "rfc-0025", "requested": "explain",
+     "expect": {"outcome": "within_ceiling", "current_level": "explain"},
+     "why": "A ceiling means 'at most this level' (SPEC.md:1412-1413); explain is within it."},
+    {"name": "requested-below-effective", "manifest": "rfc-0025", "requested": "observe",
+     "expect": {"outcome": "within_ceiling", "current_level": "explain"},
+     "why": "observe is below explain."},
+    {"name": "after-the-first-grant-three-sources-are-tied", "manifest": "rfc-0025", "grants": [{"sources": ["task-type-ceiling"], "level": "suggest"}], "requested": "prepare",
+     "expect": {"outcome": "escalate", "trigger": "insufficient_authority_level", "current_level": "suggest", "binding_source_refs": ["org-data-policy", "regulatory-constraint", "task-type-ceiling"]},
+     "why": "With task-type-ceiling raised to suggest the sources are prepare, suggest, suggest, suggest, prepare, prepare. Three sources hold suggest. RFC-0026 says the next request 'must name both tied sources' and lists two; the raised source is the third (GA-15)."},
+    {"name": "requested-level-not-on-the-scale", "manifest": "rfc-0025", "requested": "execute",
+     "expect": {"outcome": "refused", "current_level": "explain", "code": "escalation_requested_level_unknown"},
+     "why": "A request for a level that does not exist cannot be granted."},
+    {"name": "manifest-error-is-not-grantable", "manifest": "missing-mandatory", "requested": "observe",
+     "expect": {"outcome": "refused", "current_level": "", "code": "escalation_not_grantable"},
+     "why": "The grant_ceiling is in error and the result is none. A grant raises a source; it does not repair a manifest (GA-17)."},
+    {"name": "binding-source-outside-the-grant-ceiling", "manifest": "skill-ceiling", "subjects": [{"kind": "unit", "id": "regelverksagent"}], "requested": "commit",
+     "expect": {"outcome": "refused", "current_level": "suggest", "code": "escalation_binding_source_not_grantable"},
+     "why": "The skill's own suggest and org-policy's suggest are tied. binding_source_refs names grant_ceiling sources only (SPEC.md:1555), and a grant that cannot name the skill's ceiling leaves it holding the minimum. RFC-0029: such a skill 'can never be driven to commit' (GA-17)."},
+    {"name": "no-ceiling-nothing-to-escalate", "manifest": "nothing", "requested": "commit",
+     "expect": {"outcome": "within_ceiling", "current_level": "", "code": "escalation_no_ceiling_declared"},
+     "why": "No ceiling applies, so there is nothing a grant request could name and nothing to escalate. `within_ceiling` means that this mechanism does not refuse; it is not an authorisation, and with no ceiling it is not a grant of commit either (SPEC.md:1465-1467: absence of a declared ceiling is not itself a grant). The code marks the case, so that it cannot be read as 'checked against a ceiling and within it' (GA-21). Compare `requested-equals-effective`, which has no code."},
+    {"name": "no-ceiling-at-the-lowest-level", "manifest": "nothing", "requested": "observe",
+     "expect": {"outcome": "within_ceiling", "current_level": "", "code": "escalation_no_ceiling_declared"},
+     "why": "The marker says that no ceiling was found; it does not depend on the level asked for."},
+    {"name": "subject-without-a-level-sets-no-ceiling", "manifest": "agent-without-a-level", "subjects": [{"kind": "agent", "id": "bot"}], "requested": "prepare",
+     "expect": {"outcome": "within_ceiling", "current_level": "", "code": "escalation_no_ceiling_declared"},
+     "why": "The agent declares no authority_level (it is OPTIONAL, SPEC.md:1436) and the manifest has no grant_ceiling. An entity with no level sets no bound, so the result is unconstrained (GA-3) and the check is marked. A runtime that took the bare outcome for permission would let an agent with no declared authority prepare a change."},
+    {"name": "no-ceiling-level-not-on-the-scale", "manifest": "nothing", "requested": "execute",
+     "expect": {"outcome": "refused", "current_level": "", "code": "escalation_requested_level_unknown"},
+     "why": "`execute` is not a level. A request for it is refused before the ceiling is read, also when there is none."}
+  ],
+  "recompute": [
+    {"name": "rfc-example-first-grant", "manifest": "rfc-0025", "grants": [{"sources": ["task-type-ceiling"], "level": "suggest"}],
+     "expect": {"status": "level", "level": "suggest", "binding": [{"origin": "grant_ceiling", "id": "org-data-policy"}, {"origin": "grant_ceiling", "id": "regulatory-constraint"}, {"origin": "grant_ceiling", "id": "task-type-ceiling"}], "codes": []},
+     "why": "RFC-0026 'Recomputation' lists the six levels after the grant: prepare, suggest, suggest, suggest (raised), prepare, prepare. The minimum is suggest. The RFC names two binding sources; by its own list three are at suggest (GA-15)."},
+    {"name": "partial-grant-of-a-tie-changes-nothing", "manifest": "rfc-0025", "grants": [{"sources": ["task-type-ceiling"], "level": "suggest"}, {"sources": ["org-data-policy"], "level": "prepare"}],
+     "expect": {"status": "level", "level": "suggest", "binding": [{"origin": "grant_ceiling", "id": "regulatory-constraint"}, {"origin": "grant_ceiling", "id": "task-type-ceiling"}], "codes": []},
+     "why": "SPEC.md:1585-1588. org-data-policy is raised to prepare; the two untouched tied sources still hold suggest."},
+    {"name": "the-two-sources-the-rfc-names-are-not-enough", "manifest": "rfc-0025", "grants": [{"sources": ["task-type-ceiling"], "level": "suggest"}, {"sources": ["org-data-policy", "regulatory-constraint"], "level": "prepare"}],
+     "expect": {"status": "level", "level": "suggest", "binding": [{"origin": "grant_ceiling", "id": "task-type-ceiling"}], "codes": []},
+     "why": "The second request as RFC-0026 words it. task-type-ceiling was raised to suggest and no further, so it holds the level at suggest (GA-15)."},
+    {"name": "whole-tie-raised-together", "manifest": "rfc-0025", "grants": [{"sources": ["task-type-ceiling"], "level": "suggest"}, {"sources": ["org-data-policy", "regulatory-constraint", "task-type-ceiling"], "level": "prepare"}],
+     "expect": {"status": "level", "level": "prepare", "binding": [{"origin": "grant_ceiling", "id": "org-risk-policy"}, {"origin": "grant_ceiling", "id": "org-data-policy"}, {"origin": "grant_ceiling", "id": "regulatory-constraint"}, {"origin": "grant_ceiling", "id": "task-type-ceiling"}, {"origin": "grant_ceiling", "id": "agent-capability-ceiling"}, {"origin": "grant_ceiling", "id": "customer-setting"}], "codes": []},
+     "why": "All three tied sources are raised to prepare. Every source is now at prepare and all six bind."},
+    {"name": "grant-raises-the-source-not-the-ceiling", "manifest": "rfc-0025", "grants": [{"sources": ["task-type-ceiling"], "level": "commit"}],
+     "expect": {"status": "level", "level": "suggest", "binding": [{"origin": "grant_ceiling", "id": "org-data-policy"}, {"origin": "grant_ceiling", "id": "regulatory-constraint"}], "codes": []},
+     "why": "SPEC.md:1589-1591. task-type-ceiling at commit: prepare, suggest, suggest, commit, prepare, prepare. The level is suggest, not commit; a different pair now binds."},
+    {"name": "grant-never-lowers", "manifest": "rfc-0025", "grants": [{"sources": ["org-risk-policy"], "level": "observe"}],
+     "expect": {"status": "level", "level": "explain", "binding": [{"origin": "grant_ceiling", "id": "task-type-ceiling"}], "codes": []},
+     "why": "A grant raises a source to at most the requested level (RFC-0026 'Resolution semantics'). org-risk-policy is at prepare, above observe, and stays there."},
+    {"name": "grant-names-a-source-that-does-not-exist", "manifest": "rfc-0025", "grants": [{"sources": ["no-such-source"], "level": "commit"}],
+     "expect": {"status": "level", "level": "explain", "binding": [{"origin": "grant_ceiling", "id": "task-type-ceiling"}], "codes": ["grant_unknown_source"]},
+     "why": "Nothing is raised."},
+    {"name": "grant-to-a-level-not-on-the-scale", "manifest": "rfc-0025", "grants": [{"sources": ["task-type-ceiling"], "level": "execute"}],
+     "expect": {"status": "level", "level": "explain", "binding": [{"origin": "grant_ceiling", "id": "task-type-ceiling"}], "codes": ["grant_unknown_level"]},
+     "why": "Nothing is raised."},
+    {"name": "grant-does-not-repair-an-unreadable-source", "manifest": "unknown-level", "grants": [{"sources": ["customer-setting"], "level": "commit"}],
+     "expect": {"status": "none", "binding": [{"origin": "grant_ceiling", "id": "customer-setting"}], "codes": ["authority_level_unknown"]},
+     "why": "The source's level is not on the scale. There is no level to raise (GA-17)."},
+    {"name": "grant-does-not-bind-an-excluded-source", "manifest": "non-binding-agent", "grants": [{"sources": ["agent-ceiling"], "level": "commit"}],
+     "expect": {"status": "level", "level": "observe", "binding": [{"origin": "grant_ceiling", "id": "org-policy"}], "codes": []},
+     "why": "agent-ceiling is excluded from the minimum because the agent declares no level. A grant does not give it one."}
+  ],
+  "request_validity": [
+    {"current": "explain", "requested": "suggest", "valid": true, "why": "SPEC.md:1592-1593: requested_level exceeds current_effective_level."},
+    {"current": "suggest", "requested": "suggest", "valid": false, "why": "Equal does not exceed."},
+    {"current": "prepare", "requested": "explain", "valid": false, "why": "Lower."},
+    {"current": "explain", "requested": "execute", "valid": false, "why": "The requested level is not on the scale."},
+    {"current": "approve", "requested": "commit", "valid": false, "why": "The current level is not on the scale, so 'exceeds' cannot be established."}
+  ],
+  "grant_scopes": [
+    {"trigger": "confidence_below_threshold", "scope": "single_use", "allowed": true, "why": "SPEC.md:1598-1599."},
+    {"trigger": "confidence_below_threshold", "scope": "time_bound", "allowed": false, "why": "SPEC.md:1598-1599: MUST be single_use."},
+    {"trigger": "confidence_below_threshold", "scope": "standing", "allowed": false, "why": "SPEC.md:1598-1599."},
+    {"trigger": "insufficient_authority_level", "scope": "single_use", "allowed": true, "why": "SPEC.md:1563."},
+    {"trigger": "insufficient_authority_level", "scope": "time_bound", "allowed": true, "why": "SPEC.md:1563."},
+    {"trigger": "insufficient_authority_level", "scope": "standing", "allowed": true, "why": "SPEC.md:1563; an expiry may be forced, see `expiry`."},
+    {"trigger": "requires_approval", "scope": "standing", "allowed": true, "why": "SPEC.md:1563."},
+    {"trigger": "requires_approval", "scope": "forever", "allowed": false, "why": "Not a grant scope."},
+    {"trigger": "low_confidence", "scope": "single_use", "allowed": false, "why": "Not a trigger."}
+  ],
+  "expiry": [
+    {"scope": "standing", "binding_source_refs": ["org-data-policy"], "mandatory_sources": ["org-risk-policy", "org-data-policy"], "needs_expiry": true, "why": "SPEC.md:1594-1597: standing against a mandatory source."},
+    {"scope": "standing", "binding_source_refs": ["task-type-ceiling", "org-data-policy"], "mandatory_sources": ["org-risk-policy", "org-data-policy"], "needs_expiry": true, "why": "One of the raised sources is mandatory."},
+    {"scope": "standing", "binding_source_refs": ["task-type-ceiling"], "mandatory_sources": ["org-risk-policy", "org-data-policy"], "needs_expiry": false, "why": "RFC-0026: standing grants against non-mandatory sources are unaffected."},
+    {"scope": "standing", "binding_source_refs": ["task-type-ceiling"], "mandatory_sources": [], "needs_expiry": false, "why": "No mandatory sources."},
+    {"scope": "single_use", "binding_source_refs": ["org-data-policy"], "mandatory_sources": ["org-data-policy"], "needs_expiry": false, "why": "The rule is about standing grants; a single use ends by itself."},
+    {"scope": "time_bound", "binding_source_refs": ["task-type-ceiling"], "mandatory_sources": [], "needs_expiry": true, "why": "RFC-0026 field table: expires_at is REQUIRED if grant_scope is time_bound. SPEC.md has no such field (GA-16)."}
+  ],
+  "confidence": [
+    {"threshold": 0.70, "observed": 0.69, "escalates": true, "why": "SPEC.md:1579-1581: below the threshold."},
+    {"threshold": 0.70, "observed": 0.70, "escalates": false, "why": "Equal is not below."},
+    {"threshold": 0.70, "observed": 0.95, "escalates": false, "why": "Above."},
+    {"observed": 0.10, "escalates": false, "why": "SPEC.md:1581-1582: absence means no confidence-based escalation applies."},
+    {"threshold": 1.5, "observed": 0.99, "escalates": true, "why": "The threshold is outside 0.0 to 1.0. A limit that cannot be read is the strictest limit (GA-16)."},
+    {"threshold": 0.70, "observed": 1.2, "escalates": true, "why": "The observed value is outside 0.0 to 1.0 and so is not a confidence (GA-16)."},
+    {"threshold": 0.0, "observed": 0.0, "escalates": false, "why": "Nothing is below 0.0."}
+  ],
+  "triggers": [
+    {"name": "requires_approval", "known": true, "why": "SPEC.md:1572."},
+    {"name": "insufficient_authority_level", "known": true, "why": "SPEC.md:1572."},
+    {"name": "confidence_below_threshold", "known": true, "why": "SPEC.md:1574."},
+    {"name": "human_in_the_loop", "known": false, "why": "§3.14 opens with three mechanisms that need a human and gives no trigger for delegation.human_in_the_loop (GA-16)."},
+    {"name": "Requires_Approval", "known": false, "why": "Exact strings."},
+    {"name": "", "known": false, "why": "Empty."}
+  ]
+}
