@@ -97,8 +97,13 @@ From building the model-backed drafting of `intent`, `triggers`, `not_for`, `kin
   when the structured form denies `read`, `train` or `share-externally`, and when the value is not one the spec
   defines (rule R3). An omitted field does not hold a unit back; an `allow` list is not read. The design named only
   `none` and `no-train`; `read-only` was added because it forbids training in the same words (`SPEC.md:2478`).
+  An entry of the `deny` list that the spec does not define also holds the unit back. `SPEC.md:2511` says "Unknown
+  permission values MUST be silently ignored", which for a deny list means that `deny: [trian]` denies nothing:
+  the rule is fail-open for the one list whose purpose is to limit (R3). dkcp does not follow it there.
 - **Proposed change.** Define the shorthand values as fixed allow and deny sets, say that a structured form denies
-  what it does not allow, and name the permission that sending content to an external model needs.
+  what it does not allow, name the permission that sending content to an external model needs, and limit "ignore
+  an unknown permission" to the `allow` list: a validator warns about an unknown entry of `deny`, and a consumer
+  treats the unit as it treats `none`.
 
 ### A8. `sensitivity: internal` and a hosted model
 

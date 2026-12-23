@@ -54,6 +54,30 @@ names another) and handed to llm-client. It is not stored, logged or printed.
 | A dry run counts the calls and bytes of a batch and sends nothing | `Client.DryRun`, `Client.Usage` |
 | A prompt has a version that is part of the request | `prompt.go`, `TestPromptPins` |
 
+## Which units are held back
+
+`MaySend` decides from a unit's `indexing`, `access` and `sensitivity` whether its content may be sent to a model.
+The caller passes the effective values: the unit's own, or the manifest's root default. This is the whole rule. A
+unit is held back when one or more rows apply:
+
+| Field | Held back for | Not held back for |
+|---|---|---|
+| `indexing`, shorthand form | `none`, `no-train`, `read-only` | `open` |
+| `indexing`, structured form | a `deny` list that names `read`, `train` or `share-externally` | a `deny` list with only `index`, `reproduce-in-response`, `cache-permanently` or `summarise` |
+| `access` | `restricted` | `public`, `authenticated` |
+| `sensitivity` | `confidential`, `restricted` | `public`, `internal` |
+| any of the three | a value the spec does not define: the shorthand of `indexing`, an entry of its `deny` list, `access` or `sensitivity` | |
+
+- The `allow` list of the structured form is not read. A unit is held back for what it denies, never for what it
+  leaves out of `allow`.
+- Values are compared exactly. A misspelling (`restrcted`) and another letter case (`None`) are undefined values, and
+  an undefined value holds the unit back: a typing error in a limit must not open what the author meant to close.
+  For an entry of the `deny` list this is stricter than the spec, which tells a reader to ignore an unknown
+  permission.
+- A field that is not declared does not hold a unit back.
+- `Client.IncludeSensitive` is the explicit override. `Decision.Reasons` and `NotSentError.Reasons` carry a code for
+  every row that applied, also under the override.
+
 ## Refusal codes
 
 A code is stable; a message may change.

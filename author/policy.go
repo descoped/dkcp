@@ -1,7 +1,5 @@
 package author
 
-import "slices"
-
 // Policy is what a unit declares about who may read its content, as plain
 // strings from the manifest. The caller gives the effective values: a unit's
 // own, or the manifest's root default when the unit has none. "" means the
@@ -11,6 +9,8 @@ type Policy struct {
 	// read-only, no-train or none.
 	Indexing string
 	// IndexingDeny is the deny list of the structured form of indexing.
+	// The allow list of that form has no field here: MaySend does not read
+	// it.
 	IndexingDeny []string
 	// Access is public, authenticated or restricted (SPEC.md §4.11).
 	Access string
@@ -32,7 +32,8 @@ const (
 	// CodeIndexingDenied: the structured form denies read, train or
 	// share-externally.
 	CodeIndexingDenied Code = "indexing_denied"
-	// CodeIndexingUnknown: indexing has a value the spec does not define.
+	// CodeIndexingUnknown: indexing has a value, or its deny list an entry,
+	// that the spec does not define.
 	CodeIndexingUnknown Code = "indexing_unknown"
 	// CodeAccessRestricted: access is restricted.
 	CodeAccessRestricted Code = "access_restricted"
@@ -62,12 +63,37 @@ type Decision struct {
 
 // MaySend decides from a unit's declared policy whether its content may be
 // sent to a model. Every operation of a Client applies it to Unit.Policy; a
-// command calls it itself to report in advance which units a run skips. A field that limits and has a value the spec does not
-// define is read as its most restrictive value: a typing error in a limit
-// must not open what the author meant to close. A field that is not declared
-// does not limit. includeSensitive is the explicit override.
+// command calls it itself to report in advance which units a run skips.
+//
+// This is the whole rule. A unit is held back when one or more of these
+// lines apply, and Reasons has the code of each:
+//
+//   - indexing, shorthand form: none (indexing_none), no-train
+//     (indexing_no_train) or read-only (indexing_read_only). open does not
+//     hold back.
+//   - indexing, structured form: the deny list names read, train or
+//     share-externally (indexing_denied). The other permissions of the
+//     spec (index, reproduce-in-response, cache-permanently, summarise) do
+//     not hold back when denied. The allow list is not read, and Policy has
+//     no field for it: a unit is held back for what it denies, never for
+//     what it leaves out of allow.
+//   - access: restricted (access_restricted). public and authenticated do
+//     not hold back.
+//   - sensitivity: confidential (sensitivity_confidential) or restricted
+//     (sensitivity_restricted). public and internal do not hold back.
+//   - a value the spec does not define, in any of the three fields: the
+//     shorthand of indexing or an entry of its deny list
+//     (indexing_unknown), access (access_unknown), sensitivity
+//     (sensitivity_unknown). Values are compared exactly, so a misspelling
+//     and another letter case are undefined values. A typing error in a
+//     limit must not open what the author meant to close.
+//
+// A field that is not declared ("" or an empty deny list) does not hold
+// back. includeSensitive is the explicit override: the content is sent, and
+// Reasons still says what was overridden.
 func MaySend(p Policy, includeSensitive bool) Decision {
 	var reasons []Code
+	unknownIndexing := false
 	switch p.Indexing {
 	case "", "open":
 	case "none":
@@ -77,13 +103,26 @@ func MaySend(p Policy, includeSensitive bool) Decision {
 	case "read-only":
 		reasons = append(reasons, CodeIndexingReadOnly)
 	default:
-		reasons = append(reasons, CodeIndexingUnknown)
+		unknownIndexing = true
 	}
-	for _, permission := range []string{"read", "train", "share-externally"} {
-		if slices.Contains(p.IndexingDeny, permission) {
-			reasons = append(reasons, CodeIndexingDenied)
-			break
+	denied := false
+	for _, permission := range p.IndexingDeny {
+		switch permission {
+		case "read", "train", "share-externally":
+			denied = true
+		case "index", "reproduce-in-response", "cache-permanently", "summarise":
+		default:
+			// SPEC.md §4.6c tells a reader to ignore an unknown permission.
+			// In a deny list that would send what "deny: [trian]" meant to
+			// keep, so here it holds the unit back.
+			unknownIndexing = true
 		}
+	}
+	if denied {
+		reasons = append(reasons, CodeIndexingDenied)
+	}
+	if unknownIndexing {
+		reasons = append(reasons, CodeIndexingUnknown)
 	}
 	switch p.Access {
 	case "", "public", "authenticated":
