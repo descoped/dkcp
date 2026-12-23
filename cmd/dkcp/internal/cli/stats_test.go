@@ -393,7 +393,7 @@ func TestStatsPeriod(t *testing.T) {
 				if err == nil || !strings.Contains(err.Error(), tc.wantErr) {
 					t.Fatalf("error %v, want one with %q", err, tc.wantErr)
 				}
-				if !strings.HasSuffix(err.Error(), "["+codePeriodInvalid+"]") {
+				if !strings.HasSuffix(err.Error(), "["+CodePeriodInvalid+"]") {
 					t.Errorf("error %q does not end with its code", err)
 				}
 				return

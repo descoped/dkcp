@@ -15,7 +15,7 @@ beside it may. Tests, CI scripts and other programs match the code.
   in [`spec-findings.md`](spec-findings.md).
 - Two packages may use one word for the same thing; such a code is listed under each.
 
-317 codes in 8 packages.
+329 codes in 9 packages.
 
 ## Reading and validating a manifest
 
@@ -108,7 +108,7 @@ The diagnostics of `dkcp validate`, from the packages `document`, `manifest` and
 | `temporal_superseded_cycle` | error | A superseded_by chain leads back to its start. | SPEC §4.22 |
 | `temporal_window_empty` | warning | valid_until is earlier than valid_from. | SPEC §4.22 |
 | `temporal_expired` | warning | valid_until is in the past and no superseded_by is set. Reported only when the caller gives the time. | SPEC §4.22 |
-| `temporal_expiry_not_checked` | info | The rule for temporal_expired did not run because the caller gave no evaluation time, and the manifest has a valid_until the rule would have judged. | SPEC §4.22 |
+| `temporal_expiry_not_checked` | info | The rule for temporal_expired did not run because the caller gave no evaluation time, or one outside the years 0000 to 9999, and the manifest has a valid_until the rule would have judged. | SPEC §4.22 |
 | `rumored-confidence-ceiling` | error | A rumored unit does not declare a confidence below 0.5. The code is upstream's, hyphens included. | SPEC §4.18 |
 | `confidence_outside_band` | warning | The confidence does not fit the verification_status. | SPEC §4.18 |
 | `confidence_out_of_range` | warning | A confidence is outside 0.0 to 1.0. | SPEC §4.18 |
@@ -254,6 +254,7 @@ Refusals and warnings of the commands themselves. Declared in `cmd/dkcp/internal
 | `envelope_not_verified` | - | This signature is valid, and another signature of the same envelope failed, so no signature of the envelope counts (SPEC §16.2a, "Additional signatures"). | SPEC §16.2a |
 | `shared_component_key` | warning | Two verified signatures of one envelope share an Ed25519 key or an ML-DSA key, so one key counts twice (RFC-0033 §5.3). | RFC-0033 §5.3 |
 | `unknown_code` | - | The explain command was asked for a code that no package declares. |  |
+| `stats_period_invalid` | - | The --days or --since value of the stats command names no usable period: not a time, a date or an age, a start in the future or before the year 1, or both flags at once. |  |
 
 ## Governance
 
@@ -322,7 +323,8 @@ The `temporal` package. No command prints its code yet. Declared in `temporal`.
 
 | Code | Severity | Meaning | See |
 |---|---|---|---|
-| `temporal_bound_invalid` | - | CodeBoundInvalid is the code of a value that is neither a date (YYYY-MM-DD) nor an RFC 3339 datetime. |  |
+| `temporal_bound_invalid` | - | A written value that is neither a date (YYYY-MM-DD) nor an RFC 3339 datetime. |  |
+| `temporal_clock_invalid` | - | A time.Time that cannot be an evaluation date: the zero time.Time, which is what a forgotten clock parameter holds, or a time outside the years 0000 to 9999. |  |
 
 ## Remote addresses and fetches
 
@@ -348,8 +350,8 @@ Why an address or a fetch is refused. No command fetches yet. Declared in `feder
 | `scheme_not_https` | - | The URL, or a redirect target, is not https. |  |
 | `too_many_redirects` | - | More redirects than Options.MaxRedirects. |  |
 | `response_too_large` | - | The body is larger than Options.MaxResponseBytes. |  |
-| `fetch_timeout` | - | The exchange took longer than Options.Timeout. |  |
-| `tls_failed` | - | The TLS handshake failed: a certificate that does not verify, or a server that offers no TLS 1.3. |  |
+| `fetch_timeout` | - | The exchange took longer than Options.Timeout. A TLS handshake that runs out of time lands here too, not in CodeTLS. |  |
+| `tls_failed` | - | The TLS handshake failed for any reason but time: a certificate that does not verify, a name the certificate does not cover, a server that offers no TLS 1.3, a server that does not speak TLS, a connection that ends during the handshake. |  |
 | `fetch_failed` | - | Any other failure of the exchange, such as a name that does not resolve or a connection that is reset. |  |
 
 ## The MCP server
@@ -369,19 +371,19 @@ Refusals and warnings of `dkcp mcp`, in a tool result, an HTTP response or a sta
 | `content_too_large` | - | CodeContentTooLarge refuses content above the size limit. |  |
 | `path_outside_root` | - | CodePathOutsideRoot refuses a unit whose path leaves the manifest's directory. |  |
 | `content_unavailable` | - | CodeContentUnavailable refuses a unit whose file cannot be read. |  |
-| `manifest_refused` | - | CodeManifestRefused means a manifest has trust tier failed and is not served. For the primary manifest the server does not start. |  |
-| `manifest_untrusted` | - | CodeManifestUntrusted means the server requires the tier trusted and the manifest has a lower one. |  |
+| `manifest_refused` | - | A manifest has trust tier failed and is not served. For the primary manifest the server does not start. |  |
+| `manifest_untrusted` | - | The server requires the tier trusted and the manifest has a lower one. |  |
 | `temporal_query_conflict` | - | CodeTemporalQueryConflict answers a query with both include_all_temporal and an as_of other than today (SPEC.md §15.13). | SPEC §15.13 |
 | `invalid_as_of` | - | CodeInvalidAsOf answers an as_of that is not a date or a datetime. |  |
 | `invalid_arguments` | - | CodeInvalidArguments answers tool arguments of the wrong type or size. |  |
 | `internal_error` | - | CodeInternalError answers a failure inside the server. The detail goes to the server's log, never to the client. |  |
-| `catalog_not_available` | - | CodeCatalogNotAvailable is the code of the StartError a build returns when it has no catalog to serve: no manifest parser and no query engine. |  |
-| `listen_invalid` | - | CodeListenInvalid means the listen address is not host:port. |  |
-| `listen_failed` | - | CodeListenFailed means the listen address could not be bound. |  |
-| `bearer_token_required` | - | CodeBearerTokenRequired means the listen address is not loopback and no bearer token is configured. |  |
-| `bearer_token_weak` | - | CodeBearerTokenWeak means the configured bearer token is too short, too long or not visible ASCII. |  |
-| `origin_invalid` | - | CodeOriginInvalid means a configured allowed origin is not an origin. |  |
-| `host_invalid` | - | CodeHostInvalid means a configured allowed host is not a host. |  |
+| `catalog_not_available` | - | The StartError a build returns when it has no catalog to serve: no manifest parser and no query engine. |  |
+| `listen_invalid` | - | The listen address is not host:port. |  |
+| `listen_failed` | - | The listen address could not be bound. |  |
+| `bearer_token_required` | - | The listen address is not loopback and no bearer token is configured. |  |
+| `bearer_token_weak` | - | The configured bearer token is too short, too long or not visible ASCII. |  |
+| `origin_invalid` | - | A configured allowed origin is not an origin. |  |
+| `host_invalid` | - | A configured allowed host is not a host. |  |
 | `host_not_allowed` | - | CodeHostNotAllowed answers, with status 403, a request whose Host header does not name this server. |  |
 | `origin_not_allowed` | - | CodeOriginNotAllowed answers, with status 403, a request whose Origin header is not an allowed origin. |  |
 | `unauthorized` | - | CodeUnauthorized answers, with status 401, a request without the bearer token. |  |
@@ -389,3 +391,20 @@ Refusals and warnings of `dkcp mcp`, in a tool result, an HTTP response or a sta
 | `temporal_filter_bypassed` | warning | WarnTemporalFilterBypassed says include_all_temporal returned units that may be outside their validity window. |  |
 | `unknown_argument` | warning | WarnUnknownArgument says the client sent an argument the tool does not declare; it was ignored. |  |
 | `budget_inexact` | warning | WarnBudgetInexact says a token budget was applied to at least one unit without a token estimate. |  |
+
+## The usage log
+
+Why the usage database cannot be read or written, or an event is not recorded: `dkcp stats` and the recorder of `dkcp mcp`. Declared in `cmd/dkcp/internal/usage`.
+
+| Code | Severity | Meaning | See |
+|---|---|---|---|
+| `no_data` | - | The database file does not exist. It is the word upstream's kcp stats uses in its JSON output. |  |
+| `usage_config_invalid` | - | The configuration cannot be used: the log is enabled without a path, or a size is negative. |  |
+| `usage_schema_newer` | - | The database has a user_version above [SchemaVersion]. The recorder does not write to it. |  |
+| `usage_schema_mismatch` | - | An existing table cannot be brought to the schema by adding columns. |  |
+| `usage_database_unusable` | - | The file cannot be opened, read or written as a usage database. |  |
+| `usage_database_busy` | - | Another program held the database locked for longer than the busy timeout. Trying again later can succeed. |  |
+| `usage_cancelled` | - | The caller's context ended, by cancellation or by its deadline, before the operation finished. The error wraps the context's error. |  |
+| `usage_event_invalid` | - | An event lacks a required value or holds a value outside its range. |  |
+| `usage_queue_full` | - | The event was dropped because the queue was full. |  |
+| `usage_closed` | - | The recorder was closed before the event arrived. |  |

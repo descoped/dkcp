@@ -111,6 +111,11 @@ const (
 
 // HintCRLF is attached to a mismatch (finding T2).
 const HintCRLF = "crlf"
+
+const (
+	// CodeNoData means the database file does not exist.
+	CodeNoData Code = "no_data"
+)
 `
 	want := []codes.Entry{
 		{Code: "too_large", Name: "TooLarge", Severity: "error", Text: "The file is larger than the limit."},
@@ -121,6 +126,7 @@ const HintCRLF = "crlf"
 		{Code: "mismatch", Name: "CodeMismatch", Text: "content_hash.value is not the digest (RFC-0019 §3).", Refs: []string{"RFC-0019 §3"}},
 		{Code: "inexact", Name: "WarnInexact", Severity: "warning", Text: "WarnInexact says a budget was inexact."},
 		{Code: "crlf", Name: "HintCRLF", Severity: "hint", Text: "HintCRLF is attached to a mismatch (finding T2).", Refs: []string{"finding T2"}},
+		{Code: "no_data", Name: "CodeNoData", Text: "The database file does not exist."},
 	}
 	got := parse(t, src)
 	if len(got) != len(want) {

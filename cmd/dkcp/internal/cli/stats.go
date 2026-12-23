@@ -88,10 +88,6 @@ type statsPeriod struct {
 	days int
 }
 
-// codePeriodInvalid is the stable code of a --days or --since value that
-// names no usable period. It is printed in brackets after the message.
-const codePeriodInvalid = "stats_period_invalid"
-
 // maxPeriodDays is the longest period in days. A time.Duration holds about
 // 292 years; a larger day count would wrap around when it is multiplied
 // out, and give a start in the future.
@@ -99,7 +95,7 @@ const maxPeriodDays = int(math.MaxInt64 / (24 * time.Hour))
 
 // periodError is a refused --days or --since value.
 func periodError(format string, a ...any) error {
-	return fmt.Errorf(format+" ["+codePeriodInvalid+"]", a...)
+	return fmt.Errorf(format+" ["+CodePeriodInvalid+"]", a...)
 }
 
 func periodOf(now time.Time, days int, daysSet bool, since string) (statsPeriod, error) {

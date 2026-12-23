@@ -78,4 +78,8 @@ const (
 	// CodeUnknownCode: the explain command was asked for a code that no
 	// package declares.
 	CodeUnknownCode = "unknown_code"
+	// CodePeriodInvalid: the --days or --since value of the stats command
+	// names no usable period: not a time, a date or an age, a start in the
+	// future or before the year 1, or both flags at once.
+	CodePeriodInvalid = "stats_period_invalid"
 )

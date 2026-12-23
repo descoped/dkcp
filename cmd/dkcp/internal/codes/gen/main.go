@@ -3,7 +3,9 @@
 // docs/diagnostics.md at the root of the repository.
 //
 // It reads the Go source of the packages that declare codes and takes each
-// code, its severity and its meaning from the doc comment of the constant.
+// code and its meaning from the doc comment of the constant. The severity
+// of a diagnostic comes from the table of package diag, the one the
+// validator uses; a doc comment that states another is an error here.
 // Nothing is listed by hand, so the list cannot drift from the code.
 //
 // Run it with "go generate ./..." in cmd/dkcp.
@@ -24,6 +26,7 @@ import (
 	"strings"
 
 	"github.com/descoped/dkcp/cmd/dkcp/internal/codes"
+	"github.com/descoped/dkcp/diag"
 )
 
 // source is one package whose constants declare codes.
@@ -32,15 +35,23 @@ type source struct {
 	dir string
 	// title and about head the package's section of the document.
 	title, about string
-	// severities says the package's codes are diagnostics, so every one of
-	// them must have a severity.
-	severities bool
+	// severity, when set, gives the severity of each code of the package
+	// and whether strict validation raises it. The package's codes are then
+	// diagnostics: every one must be known to it, and a doc comment that
+	// states a severity must state the same.
+	severity func(code string) (severity string, strict, known bool)
+}
+
+// diagSeverity reads the table of package diag.
+func diagSeverity(code string) (severity string, strict, known bool) {
+	s, known := diag.DefaultSeverity(diag.Code(code))
+	return s.String(), diag.RaisedByStrict(diag.Code(code)), known
 }
 
 // sources are the packages read, in the order of the document. The author
 // module is not here: no command prints its codes yet.
 var sources = []source{
-	{dir: "diag", title: "Reading and validating a manifest", severities: true,
+	{dir: "diag", title: "Reading and validating a manifest", severity: diagSeverity,
 		about: "The diagnostics of `dkcp validate`, from the packages `document`, `manifest` and `validate`."},
 	{dir: "integrity", title: "Content hashes",
 		about: "Why a `content_hash` could not be computed or did not verify: `dkcp hash` and `dkcp sign`."},
@@ -56,14 +67,8 @@ var sources = []source{
 		about: "Why an address or a fetch is refused. No command fetches yet."},
 	{dir: "cmd/dkcp/internal/mcpserver", title: "The MCP server",
 		about: "Refusals and warnings of `dkcp mcp`, in a tool result, an HTTP response or a start error."},
-}
-
-// severityNotInComment gives the severity of a diag code whose doc comment
-// does not state one. The generator fails when an entry here is no longer
-// needed, so the table shrinks as the comments are completed.
-var severityNotInComment = map[string]string{
-	// manifest/path.go reports it as an error, like the other path codes.
-	"path_percent_encoded": "error",
+	{dir: "cmd/dkcp/internal/usage", title: "The usage log",
+		about: "Why the usage database cannot be read or written, or an event is not recorded: `dkcp stats` and the recorder of `dkcp mcp`."},
 }
 
 const (
@@ -114,9 +119,8 @@ func repositoryRoot() (string, error) {
 // relative to the root of the repository, with forward slashes.
 func generate(root string) (map[string][]byte, error) {
 	var all []codes.Entry
-	used := map[string]bool{}
 	for _, src := range sources {
-		entries, err := readPackage(root, src, used)
+		entries, err := readPackage(root, src)
 		if err != nil {
 			return nil, err
 		}
@@ -124,11 +128,6 @@ func generate(root string) (map[string][]byte, error) {
 			return nil, fmt.Errorf("%s declares no code: the package moved, or its constants were renamed", src.dir)
 		}
 		all = append(all, entries...)
-	}
-	for code := range severityNotInComment {
-		if !used[code] {
-			return nil, fmt.Errorf("severityNotInComment has an entry for %q that is not needed: remove it", code)
-		}
 	}
 	table, err := tableSource(all)
 	if err != nil {
@@ -138,9 +137,8 @@ func generate(root string) (map[string][]byte, error) {
 }
 
 // readPackage returns the codes that the package in src.dir declares, in
-// the order of its files and of the declarations in each. It records in
-// used every entry of severityNotInComment it needed.
-func readPackage(root string, src source, used map[string]bool) ([]codes.Entry, error) {
+// the order of its files and of the declarations in each.
+func readPackage(root string, src source) ([]codes.Entry, error) {
 	names, err := filepath.Glob(filepath.Join(root, filepath.FromSlash(src.dir), "*.go"))
 	if err != nil {
 		return nil, err
@@ -159,13 +157,16 @@ func readPackage(root string, src source, used map[string]bool) ([]codes.Entry, 
 		}
 		for _, e := range readFile(file) {
 			e.Package = src.dir
-			if e.Severity == "" && src.severities {
-				sev, ok := severityNotInComment[e.Code]
-				if !ok {
-					return nil, fmt.Errorf("%s: the doc comment of %s states no severity", src.dir, e.Name)
+			if src.severity != nil {
+				severity, strict, known := src.severity(e.Code)
+				if !known {
+					return nil, fmt.Errorf("%s: %s has no severity in the package's table", src.dir, e.Name)
 				}
-				e.Severity = sev
-				used[e.Code] = true
+				if e.Severity != "" && (e.Severity != severity || e.Strict != strict) {
+					return nil, fmt.Errorf("%s: the doc comment of %s says %q (strict: %v), the package's table says %q (strict: %v)",
+						src.dir, e.Name, e.Severity, e.Strict, severity, strict)
+				}
+				e.Severity, e.Strict = severity, strict
 			}
 			if other, dup := seen[e.Code]; dup {
 				return nil, fmt.Errorf("%s: %s and %s declare the same code %q", src.dir, other, e.Name, e.Code)
@@ -254,6 +255,9 @@ func readFile(file *ast.File) []codes.Entry {
 var (
 	// docForm matches "Name: text" and "Name (severity): text".
 	docForm = regexp.MustCompile(`^(\w+)(?: \(([^)]*)\))?: (.*)$`)
+	// meansForm matches "Name means text" and "Name is the code of text",
+	// the other ways a package words the comment of a code.
+	meansForm = regexp.MustCompile(`^(\w+) (?:means|is the code of) (.*)$`)
 	// section and line references to the specification, KCP RFCs with
 	// their four digits, and findings of docs/spec-findings.md.
 	refForms = []*regexp.Regexp{
@@ -271,6 +275,8 @@ func describe(name, code, doc, heading string) codes.Entry {
 	note := ""
 	if m := docForm.FindStringSubmatch(e.Text); m != nil && m[1] == name {
 		note, e.Text = m[2], m[3]
+	} else if m := meansForm.FindStringSubmatch(e.Text); m != nil && m[1] == name {
+		e.Text = m[2]
 	}
 	// A severity is stated for the constant, or once for its whole group
 	// ("All are errors.", "(all warnings)").
