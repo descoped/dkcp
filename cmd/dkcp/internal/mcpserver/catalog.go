@@ -16,11 +16,16 @@ import (
 type Catalog interface {
 	// Manifests returns the manifests to serve. The first is the primary
 	// manifest; the others are federation sources loaded from a local mirror.
+	// No two have the same id, and each source has one entry in the primary
+	// manifest's manifests block. The server does not serve a manifest that
+	// breaks this.
 	Manifests(ctx context.Context) ([]Manifest, error)
 
 	// Units returns the units of the manifest with the given id, in
-	// declaration order. Duplicate unit ids are already resolved (the first
-	// wins) and root defaults are already merged into each unit.
+	// declaration order, with the root defaults merged into each unit. No two
+	// units have the same id: a duplicate is resolved before (the first wins).
+	// The server does not serve a manifest that has an id twice, because Read
+	// names a unit by its id.
 	Units(ctx context.Context, manifestID string) ([]Unit, error)
 
 	// Search runs the query of SPEC.md §15 over req.Candidates and nothing
@@ -147,7 +152,8 @@ type Temporal struct {
 	NotAfter  time.Time
 	// Invalid means a bound was declared and could not be read. Such a
 	// window never holds, because a field that limits is read as its most
-	// restrictive value.
+	// restrictive value. A declared text without its instant is read the
+	// same way.
 	Invalid bool
 }
 
@@ -186,6 +192,9 @@ type Unit struct {
 	SummaryUnit string
 	// Temporal is the effective validity window, or nil for always valid.
 	Temporal *Temporal
+	// NotFor is the declared not_for list. The server shows none of it; it
+	// checks a caution of the query engine against it.
+	NotFor []string
 	// Hash is the declared content_hash, or nil.
 	Hash *Hash
 	// MIMEType is resolved from content_type, format and the file extension.

@@ -1,6 +1,7 @@
 package mcpserver
 
 import (
+	"bytes"
 	"context"
 	"crypto/sha256"
 	"crypto/sha512"
@@ -120,12 +121,18 @@ func dayWindow(t time.Time) window {
 func (w window) equal(o window) bool { return w.start.Equal(o.start) && w.end.Equal(o.end) }
 
 // activeIn reports whether the validity window and w overlap. A nil window
-// always holds; an invalid one never does.
+// always holds; an invalid one never does. A bound that is declared and has
+// no instant is read as invalid, and a window that ends before it starts
+// holds for no time at all, so it does not overlap a day that contains both
+// ends.
 func (t *Temporal) activeIn(w window) bool {
 	if t == nil {
 		return true
 	}
-	if t.Invalid {
+	if t.Invalid ||
+		(t.ValidFrom != "" && t.NotBefore.IsZero()) ||
+		(t.ValidUntil != "" && t.NotAfter.IsZero()) ||
+		(!t.NotBefore.IsZero() && !t.NotAfter.IsZero() && t.NotAfter.Before(t.NotBefore)) {
 		return false
 	}
 	if !t.NotBefore.IsZero() && t.NotBefore.After(w.end) {
@@ -156,10 +163,10 @@ func sensitivityRank(s string) (rank int, ok bool) {
 
 // entry is one unit as the server holds it.
 type entry struct {
-	ref      UnitRef
-	unit     Unit
-	manifest *Manifest
-	uri      string
+	ref    UnitRef
+	unit   Unit
+	source *source
+	uri    string
 }
 
 // ask is what a request brings to the gate.
@@ -225,8 +232,10 @@ type gate struct {
 	// hiddenIDs holds the ids of hidden units, so that a reference to one
 	// (a dependency, a summary unit, a successor) is not shown.
 	hiddenIDs map[string]bool
-	sources   map[string]*FederationEntry
-	refusals  map[string]*Refusal // by manifest id; only refused manifests
+	// federation is the primary manifest's manifests block by id, and
+	// ambiguousID the ids that two entries of the block have.
+	federation  map[string]*FederationEntry
+	ambiguousID map[string]bool
 }
 
 // manifestRefusal returns why a manifest is not served, or nil. An unknown
@@ -256,10 +265,15 @@ func (p policy) manifestRefusal(m *Manifest) *Refusal {
 
 // sourceActive reports whether the federation source a manifest was loaded
 // from is servable in w: inside its own window and not superseded by a
-// source that is inside its window (C18). The primary manifest and a source
-// with no declared entry have no window.
+// source that is inside its window (C18). The primary manifest has no
+// window. An id that two entries of the manifests block have names no one
+// window, so it is never active, and what it supersedes or succeeds is read
+// the restrictive way.
 func (g *gate) sourceActive(manifestID string, w window) bool {
-	src := g.sources[manifestID]
+	if g.ambiguousID[manifestID] {
+		return false
+	}
+	src := g.federation[manifestID]
 	if src == nil || src.Temporal == nil {
 		return true
 	}
@@ -267,7 +281,7 @@ func (g *gate) sourceActive(manifestID string, w window) bool {
 		return false
 	}
 	if next := src.Temporal.SupersededBy; next != "" && next != manifestID {
-		if succ, ok := g.sources[next]; ok && succ.Temporal.activeIn(w) {
+		if succ, ok := g.federation[next]; ok && (g.ambiguousID[next] || succ.Temporal.activeIn(w)) {
 			return false
 		}
 	}
@@ -284,7 +298,7 @@ func (g *gate) sourceActive(manifestID string, w window) bool {
 func (g *gate) hiddenByPolicy(e *entry) bool {
 	u := &e.unit
 	// 1. A refused manifest serves nothing.
-	if g.refusals[e.ref.Manifest] != nil {
+	if e.source.refusal != nil {
 		return true
 	}
 	// 2. Audience: with agent-only, a unit not written for agents does not
@@ -351,7 +365,7 @@ func (g *gate) decide(ctx context.Context, p Path, e *entry, a ask) verdict {
 
 	// 7. Restricted access. An unknown access value is read as restricted.
 	if isRestricted(u.Access) {
-		req := e.manifest.Attestation
+		req := e.source.manifest.Attestation
 		switch {
 		case g.policy.credential == nil:
 			v.needsAttestation = true
@@ -540,15 +554,18 @@ func (g *gate) read(ctx context.Context, p Path, e *entry, alias string, a ask) 
 	if int64(len(content.Data)) > limit {
 		return nil, tooLarge(limit), nil
 	}
+	// The bytes are copied before they are hashed: what is served is then
+	// what was hashed, also when the catalog writes to its buffer again.
+	data := bytes.Clone(content.Data)
 
-	digest, verified, refusal := verifyHash(e.unit.Hash, content.Data)
+	digest, verified, refusal := verifyHash(e.unit.Hash, data)
 	if refusal != nil {
 		return nil, refusal, nil
 	}
 	return &served{
 		e:        e,
 		alias:    alias,
-		data:     content.Data,
+		data:     data,
 		mime:     mimeOf(e.unit),
 		digest:   digest,
 		verified: verified,

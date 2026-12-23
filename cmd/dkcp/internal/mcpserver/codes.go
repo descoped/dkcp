@@ -53,9 +53,33 @@ const (
 	CodeInternalError = "internal_error"
 )
 
-// CodeCatalogNotAvailable is the code of the StartError a build returns
-// when it has no catalog to serve: no manifest parser and no query engine.
-const CodeCatalogNotAvailable = "catalog_not_available"
+// Codes of a StartError, besides CodeManifestRefused and
+// CodeManifestUntrusted. The last three are also the code of a federation
+// source that is not served while the server runs.
+const (
+	// CodeCatalogNotAvailable means the build has no catalog to serve: no
+	// manifest parser and no query engine.
+	CodeCatalogNotAvailable = "catalog_not_available"
+	// CodeConfigInvalid means a value of the Config is not usable.
+	CodeConfigInvalid = "config_invalid"
+	// CodeCatalogFailed means the catalog returned an error, gave no answer
+	// in time or panicked while the server read the manifests and the units.
+	CodeCatalogFailed = "catalog_failed"
+	// CodeCatalogInvalid means the catalog has no manifest, or its first
+	// manifest is not the primary one.
+	CodeCatalogInvalid = "catalog_invalid"
+	// CodeCatalogTooLarge means the catalog has more manifests or more units
+	// than the server holds.
+	CodeCatalogTooLarge = "catalog_too_large"
+	// CodeDuplicateUnitID means two units of one manifest have the same id.
+	CodeDuplicateUnitID = "duplicate_unit_id"
+	// CodeDuplicateManifestID means two manifests, or two entries of the
+	// manifests block, have the same id.
+	CodeDuplicateManifestID = "duplicate_manifest_id"
+	// CodeManifestUndeclared means a federation source has no entry in the
+	// primary manifest's manifests block.
+	CodeManifestUndeclared = "manifest_undeclared"
+)
 
 // Codes of the HTTP transport. The first six are in a StartError; the last
 // three are in the body of an HTTP response.

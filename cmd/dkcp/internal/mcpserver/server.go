@@ -2,7 +2,6 @@ package mcpserver
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"io"
 	"log/slog"
@@ -54,12 +53,23 @@ type Config struct {
 	pageSize int
 }
 
-// StartError is returned by New when the server refuses to start. Code is
-// stable; Reasons are those of the trust verdict, when it is the cause.
+// StartError is returned when the server refuses to start. Code is stable;
+// Reasons are those of the trust verdict, when it is the cause.
 type StartError struct {
 	Code    string
 	Message string
 	Reasons []string
+
+	cause error
+}
+
+// Unwrap returns the error of the catalog that kept the server from
+// starting, or nil.
+func (e *StartError) Unwrap() error {
+	if e == nil {
+		return nil
+	}
+	return e.cause
 }
 
 // Error implements the error interface.
@@ -81,16 +91,17 @@ type Server struct {
 	log      *slog.Logger
 	slug     string
 	indexURI string
-	// manifests is every manifest of the catalog, served or not.
-	manifests []Manifest
+	// sources is every manifest of the catalog, served or not.
+	sources []*source
 }
 
-// New reads the catalog and builds the server. It returns a *StartError
-// when the primary manifest is refused: a trust tier of failed, or a tier
-// below trusted when the configuration requires trusted.
+// New reads the catalog and builds the server. Every error is a *StartError
+// with a stable code. New refuses a primary manifest with the trust tier
+// failed, one below trusted when the configuration requires trusted, and a
+// catalog that breaks its contract (see readCatalog).
 func New(ctx context.Context, catalog Catalog, cfg Config) (*Server, error) {
 	if catalog == nil {
-		return nil, errors.New("mcpserver: no catalog")
+		return nil, &StartError{Code: CodeConfigInvalid, Message: "there is no catalog"}
 	}
 	pol := policy{
 		agentOnly:      cfg.AgentOnly,
@@ -102,7 +113,8 @@ func New(ctx context.Context, catalog Catalog, cfg Config) (*Server, error) {
 	if cfg.SensitivityMax != "" {
 		rank, ok := sensitivityRank(cfg.SensitivityMax)
 		if !ok {
-			return nil, fmt.Errorf("mcpserver: unknown sensitivity ceiling %q (want public, internal, confidential or restricted)", cfg.SensitivityMax)
+			return nil, &StartError{Code: CodeConfigInvalid, Message: fmt.Sprintf(
+				"unknown sensitivity ceiling %q (want public, internal, confidential or restricted)", clean(cfg.SensitivityMax, 40))}
 		}
 		pol.hasCeiling, pol.ceiling = true, rank
 	}
@@ -110,7 +122,7 @@ func New(ctx context.Context, catalog Catalog, cfg Config) (*Server, error) {
 	case pol.maxBytes == 0:
 		pol.maxBytes = DefaultMaxContentBytes
 	case pol.maxBytes < 0:
-		return nil, errors.New("mcpserver: the content limit must not be negative")
+		return nil, &StartError{Code: CodeConfigInvalid, Message: "the content limit must not be negative"}
 	}
 	log := cfg.Logger
 	if log == nil {
@@ -121,36 +133,25 @@ func New(ctx context.Context, catalog Catalog, cfg Config) (*Server, error) {
 		now = time.Now
 	}
 
-	manifests, err := catalog.Manifests(ctx)
-	if err != nil {
-		return nil, fmt.Errorf("mcpserver: reading the manifests: %w", err)
-	}
-	if len(manifests) == 0 {
-		return nil, errors.New("mcpserver: the catalog has no manifest")
-	}
-	manifests = uniqueManifests(manifests, log)
-	if r := pol.manifestRefusal(&manifests[0]); r != nil {
-		return nil, &StartError{Code: r.Code, Message: r.Message, Reasons: manifests[0].Trust.Reasons}
-	}
-
-	slug := projectSlug(manifests[0].Project)
-	g, err := newGate(ctx, catalog, pol, log, manifests, slug)
+	sources, err := readCatalog(ctx, catalog, pol, log)
 	if err != nil {
 		return nil, err
 	}
+	primary := &sources[0].manifest
+	slug := projectSlug(primary.Project)
 
 	s := &Server{
-		gate:      g,
-		now:       now,
-		log:       log,
-		slug:      slug,
-		indexURI:  indexURI(slug),
-		manifests: manifests,
+		gate:     newGate(catalog, pol, log, sources, slug),
+		now:      now,
+		log:      log,
+		slug:     slug,
+		indexURI: indexURI(slug),
+		sources:  sources,
 	}
 	s.mcp = mcp.NewServer(
 		&mcp.Implementation{Name: serverName, Title: "dkcp knowledge server", Version: cfg.Version},
 		&mcp.ServerOptions{
-			Instructions: instructions(manifests[0].Trust.Tier),
+			Instructions: instructions(primary.Trust.Tier),
 			Logger:       log,
 			PageSize:     cfg.pageSize,
 			// The SDK marks every list and every resource read as cacheable
@@ -186,52 +187,41 @@ func New(ctx context.Context, catalog Catalog, cfg Config) (*Server, error) {
 // not change what is served, and a URI that is never registered cannot
 // appear in anything the SDK builds from its own state, such as the page
 // cursor of resources/list.
-func newGate(ctx context.Context, catalog Catalog, pol policy, log *slog.Logger, manifests []Manifest, slug string) (*gate, error) {
+func newGate(catalog Catalog, pol policy, log *slog.Logger, sources []*source, slug string) *gate {
 	g := &gate{
-		catalog:   catalog,
-		policy:    pol,
-		log:       log,
-		primary:   &manifests[0],
-		byID:      map[string]*entry{},
-		byURI:     map[string]*entry{},
-		byAlias:   map[string]*entry{},
-		hiddenIDs: map[string]bool{},
-		sources:   map[string]*FederationEntry{},
-		refusals:  map[string]*Refusal{},
+		catalog:     catalog,
+		policy:      pol,
+		log:         log,
+		primary:     &sources[0].manifest,
+		byID:        map[string]*entry{},
+		byURI:       map[string]*entry{},
+		byAlias:     map[string]*entry{},
+		hiddenIDs:   map[string]bool{},
+		federation:  map[string]*FederationEntry{},
+		ambiguousID: map[string]bool{},
 	}
 	for i := range g.primary.Federation {
 		f := &g.primary.Federation[i]
-		if _, dup := g.sources[f.ID]; !dup {
-			g.sources[f.ID] = f
+		if g.federation[f.ID] != nil {
+			g.ambiguousID[f.ID] = true
 		}
-	}
-
-	for i := range manifests {
-		m := &manifests[i]
-		if r := pol.manifestRefusal(m); r != nil {
-			g.refusals[m.ID] = r
-			log.Warn("manifest refused", "manifest", m.ID, "code", r.Code, "reasons", m.Trust.Reasons)
-			continue
-		}
-		if m.ID != "" && g.sources[m.ID] == nil {
-			log.Warn("manifest matches no federation entry; no source validity window applies", "manifest", m.ID)
-		}
+		g.federation[f.ID] = f
 	}
 
 	index := indexURI(slug)
 	var claimed []*entry
-	for i := range manifests {
-		m := &manifests[i]
-		units, err := catalog.Units(ctx, m.ID)
-		if err != nil {
-			return nil, fmt.Errorf("mcpserver: reading the units of manifest %q: %w", m.ID, err)
-		}
-		for _, u := range units {
-			if u.ID == "" {
-				log.Warn("unit without an id is not served", "manifest", m.ID)
+	for _, src := range sources {
+		m := &src.manifest
+		for _, u := range src.units {
+			if !usableID(u.ID) {
+				// No request can name the unit, so no listing does either.
+				log.Warn("unit with an unusable id is not served", "manifest", m.ID, "unit", u.ID)
+				if u.ID != "" {
+					g.hiddenIDs[u.ID] = true
+				}
 				continue
 			}
-			e := &entry{ref: UnitRef{Manifest: m.ID, Unit: u.ID}, unit: u, manifest: m}
+			e := &entry{ref: UnitRef{Manifest: m.ID, Unit: u.ID}, unit: u, source: src}
 			if g.hiddenByPolicy(e) {
 				// The unit stays in the list, where decide hides it on every
 				// listing path, and claims nothing.
@@ -240,7 +230,7 @@ func newGate(ctx context.Context, catalog Catalog, pol policy, log *slog.Logger,
 				continue
 			}
 			if g.byID[u.ID] != nil {
-				log.Warn("unit id is not unique; the first unit wins", "unit", u.ID, "manifest", m.ID)
+				log.Warn("unit id is not unique; the unit of the earlier manifest wins", "unit", u.ID, "manifest", m.ID)
 				continue
 			}
 			g.entries = append(g.entries, e)
@@ -263,22 +253,7 @@ func newGate(ctx context.Context, catalog Catalog, pol policy, log *slog.Logger,
 			g.byAlias[alias] = e
 		}
 	}
-	return g, nil
-}
-
-// uniqueManifests drops every manifest whose id an earlier one already has.
-func uniqueManifests(manifests []Manifest, log *slog.Logger) []Manifest {
-	seen := map[string]bool{}
-	out := make([]Manifest, 0, len(manifests))
-	for _, m := range manifests {
-		if seen[m.ID] {
-			log.Warn("manifest id is not unique; the later manifest is not served", "manifest", m.ID)
-			continue
-		}
-		seen[m.ID] = true
-		out = append(out, m)
-	}
-	return out
+	return g
 }
 
 // instructions is the text the server gives a client at initialisation. It

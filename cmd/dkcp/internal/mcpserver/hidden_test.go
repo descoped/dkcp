@@ -33,7 +33,7 @@ func agentUnit(id string) Unit {
 func TestResourceListCursorsNameNoHiddenUnit(t *testing.T) {
 	const total = 2500
 	f := newFake("Paging")
-	f.manifests = append(f.manifests, Manifest{ID: "bad", Project: "Bad", Trust: Trust{Tier: TierFailed}})
+	f.source(Manifest{ID: "bad", Project: "Bad", Trust: Trust{Tier: TierFailed}})
 	cfg := testConfig()
 	cfg.AgentOnly = true
 	cfg.SensitivityMax = "internal"
@@ -182,7 +182,7 @@ func TestHiddenUnitClaimsNoName(t *testing.T) {
 		{
 			name: "the id of a unit in a refused manifest against a served alias",
 			build: func(f *fakeCatalog) {
-				f.manifests = append(f.manifests, Manifest{ID: "bad", Trust: Trust{Tier: TierFailed}})
+				f.source(Manifest{ID: "bad", Trust: Trust{Tier: TierFailed}})
 				f.add("bad", served("ship-it"), "refused")
 				f.add("", served("deploy-guide", "ship-it"), "served")
 			},
@@ -207,8 +207,8 @@ func TestHiddenUnitClaimsNoName(t *testing.T) {
 		{
 			name: "the alias of a unit in a refused manifest, loaded first, against a served alias",
 			build: func(f *fakeCatalog) {
-				f.manifests = []Manifest{f.manifests[0], {ID: "bad", Trust: Trust{Tier: TierFailed}},
-					{ID: "good", Trust: Trust{Tier: TierUnsigned}}}
+				f.source(Manifest{ID: "bad", Trust: Trust{Tier: TierFailed}})
+				f.source(Manifest{ID: "good", Trust: Trust{Tier: TierUnsigned}})
 				f.add("bad", served("handbook", "howto"), "refused")
 				f.add("good", served("deploy-guide", "howto"), "served")
 			},
@@ -217,7 +217,7 @@ func TestHiddenUnitClaimsNoName(t *testing.T) {
 		{
 			name: "the id of a hidden unit against the same id in a later manifest",
 			build: func(f *fakeCatalog) {
-				f.manifests = append(f.manifests, Manifest{ID: "platform", Trust: Trust{Tier: TierUnsigned}})
+				f.source(Manifest{ID: "platform", Trust: Trust{Tier: TierUnsigned}})
 				f.add("", forPeople("guide"), "hidden")
 				f.add("platform", served("guide"), "served")
 			},
@@ -273,7 +273,7 @@ func TestHiddenUnitClaimsNoName(t *testing.T) {
 func TestHiddenReferenceIsNotShown(t *testing.T) {
 	build := func(withServed bool) *mcp.ClientSession {
 		f := newFake("Refs")
-		f.manifests = append(f.manifests, Manifest{ID: "platform", Trust: Trust{Tier: TierUnsigned}})
+		f.source(Manifest{ID: "platform", Trust: Trust{Tier: TierUnsigned}})
 		hiddenUnit := agentUnit("shared-id")
 		hiddenUnit.Audience = []string{"human"}
 		f.add("", hiddenUnit, "hidden")

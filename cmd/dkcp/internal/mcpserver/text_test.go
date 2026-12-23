@@ -77,8 +77,7 @@ func TestTrustReasonsAreCleaned(t *testing.T) {
 	f := newFake("p")
 	reason := "bad key \u202e\x1b[31m\U000e0041" + strings.Repeat("x", 5000)
 	f.manifests[0].Trust.Reasons = []string{reason}
-	f.manifests[0].Federation = []FederationEntry{{ID: "bad"}}
-	f.manifests = append(f.manifests, Manifest{ID: "bad", Trust: Trust{Tier: TierFailed, Reasons: []string{reason}}})
+	f.source(Manifest{ID: "bad", Trust: Trust{Tier: TierFailed, Reasons: []string{reason}}})
 	f.add("", agentUnit("u"), "c")
 	cs := connect(t, f, testConfig())
 	var out ManifestsOutput

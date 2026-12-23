@@ -381,14 +381,14 @@ func (s *Server) handleListManifests(_ context.Context, req *mcp.CallToolRequest
 			TemporallyActive: s.gate.sourceActive(f.ID, at),
 		})
 	}
-	for i := range s.manifests {
-		m := &s.manifests[i]
+	for _, src := range s.sources {
+		m := &src.manifest
 		sm := ServedManifest{
 			ID:     m.ID,
 			Trust:  *trustInfo(m.Trust),
 			Served: true,
 		}
-		if r := s.gate.policy.manifestRefusal(m); r != nil {
+		if r := src.refusal; r != nil {
 			// A refused manifest is named by what the primary manifest and
 			// the verifier say about it: its id in the manifests block, its
 			// tier and the reasons. Nothing read from the refused manifest

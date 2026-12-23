@@ -732,16 +732,21 @@ func TestReviewLogLinesHoldNoRawControlCharacters(t *testing.T) {
 	evil := reviewHostileText
 	f := newFake("P" + evil)
 	f.manifests[0].Trust = Trust{Tier: TierUnsigned, Reasons: []string{"r" + evil}}
-	f.manifests[0].Federation = []FederationEntry{{ID: "src" + evil, URL: "https://x/" + evil, Label: evil}}
+	f.manifests[0].Federation = []FederationEntry{{ID: "src" + evil, URL: "https://x/" + evil, Label: evil}, {ID: "twice" + evil}}
 	f.manifests = append(f.manifests,
 		Manifest{ID: "src" + evil, Project: evil, Trust: Trust{Tier: "weird" + evil, Reasons: []string{evil}}},
 		Manifest{ID: "other" + evil, Project: evil, Trust: Trust{Tier: TierUnsigned}},
 		Manifest{ID: "other" + evil, Project: evil, Trust: Trust{Tier: TierUnsigned}},
+		Manifest{ID: "twice" + evil, Project: evil, Trust: Trust{Tier: TierUnsigned}},
+		Manifest{ID: "undeclared" + evil, Project: evil, Trust: Trust{Tier: TierUnsigned}},
 	)
 	u := Unit{ID: "id" + evil, Aliases: []string{"al" + evil}, Path: "p" + evil, Intent: "in" + evil, Kind: evil, Scope: evil,
 		Audience: []string{"agent", evil}, Triggers: []string{evil}, DependsOn: []string{evil}, Sensitivity: "public"}
 	f.add("", u, "content")
-	f.add("", u, "content")                   // the same id twice
+	// Adapted with R11: the same id twice in one manifest. In the primary
+	// manifest it stops the server from starting, so it is in a source here.
+	f.add("twice"+evil, u, "content")
+	f.add("twice"+evil, u, "content")
 	f.add("", Unit{ID: "", Intent: evil}, "") // no id
 	f.add("", Unit{ID: "manifest", Audience: []string{"agent"}}, "x")
 	f.add("src"+evil, Unit{ID: "s" + evil, Audience: []string{"agent"}}, "x")
@@ -1389,13 +1394,15 @@ func TestReviewRegisterBehaviours(t *testing.T) {
 			args map[string]any
 			want string
 		}{
-			"today by default":                     {map[string]any{}, "ends-today"},
-			"a date is the whole UTC day":          {map[string]any{"as_of": "2026-06-14"}, "ends-today expired"},
-			"the last instant of a day":            {map[string]any{"as_of": "2026-06-14T23:59:59.999999999Z"}, "ends-today expired"},
-			"the first instant of the next day":    {map[string]any{"as_of": "2026-06-15T00:00:00Z"}, "ends-today"},
-			"an instant with an offset":            {map[string]any{"as_of": "2026-06-15T01:00:00+02:00"}, "ends-today expired"},
-			"the day a window opens":               {map[string]any{"as_of": "2026-06-16"}, "future"},
-			"a datetime without a zone is UTC":     {map[string]any{"as_of": "2026-06-16T00:00:00"}, "future"},
+			"today by default":                  {map[string]any{}, "ends-today"},
+			"a date is the whole UTC day":       {map[string]any{"as_of": "2026-06-14"}, "ends-today expired"},
+			"the last instant of a day":         {map[string]any{"as_of": "2026-06-14T23:59:59.999999999Z"}, "ends-today expired"},
+			"the first instant of the next day": {map[string]any{"as_of": "2026-06-15T00:00:00Z"}, "ends-today"},
+			"an instant with an offset":         {map[string]any{"as_of": "2026-06-15T01:00:00+02:00"}, "ends-today expired"},
+			"the day a window opens":            {map[string]any{"as_of": "2026-06-16"}, "future"},
+			// Adapted: the review pinned that such a datetime is read as UTC.
+			// main refuses it since then (findings Q7 and M10).
+			"a datetime without a zone":            {map[string]any{"as_of": "2026-06-16T00:00:00"}, CodeInvalidAsOf},
 			"a year far away":                      {map[string]any{"as_of": "9999-12-31"}, "future"},
 			"not a date":                           {map[string]any{"as_of": "yesterday"}, CodeInvalidAsOf},
 			"a date that does not exist":           {map[string]any{"as_of": "2026-02-30"}, CodeInvalidAsOf},
@@ -2543,25 +2550,51 @@ func (c *reviewFirstWins) Read(_ context.Context, ref UnitRef, _ int64) (Content
 // is right about it. The Catalog contract says Units returns no duplicate,
 // so a correct catalog never gives this input; the brief of the review
 // asks what a catalog that returns a unit twice can do, and this is it.
+//
+// Adapted with R11: the fix is stricter than the review asked. A manifest
+// with an id twice is not served at all, so New refuses it when it is the
+// primary manifest. The assertions of the review are kept and run where a
+// server still starts: with the two units in a federation source.
 func TestReviewSecondUnitWithTheIdOfAHiddenUnit(t *testing.T) {
-	f := newFake("Twice")
-	f.add("", Unit{ID: "notes", Path: "people.md", Intent: "for people " + reviewMarker, Audience: []string{"human"}}, "")
-	f.add("", Unit{ID: "notes", Path: "agents.md", Intent: "for agents", Audience: []string{"agent"}}, "")
-	cat := &reviewFirstWins{fakeCatalog: f, byPath: map[string]string{
-		"people.md": "content for people " + reviewMarker,
-		"agents.md": "content for agents",
-	}}
-	cfg := testConfig()
-	cfg.AgentOnly = true
-	cs := connect(t, cat, cfg)
+	for _, manifest := range []string{"", "src"} {
+		t.Run("manifest "+manifest, func(t *testing.T) {
+			f := newFake("Twice")
+			if manifest != "" {
+				f.source(Manifest{ID: manifest, Trust: Trust{Tier: TierUnsigned}})
+			}
+			f.add(manifest, Unit{ID: "notes", Path: "people.md", Intent: "for people " + reviewMarker, Audience: []string{"human"}}, "")
+			f.add(manifest, Unit{ID: "notes", Path: "agents.md", Intent: "for agents", Audience: []string{"agent"}}, "")
+			cat := &reviewFirstWins{fakeCatalog: f, byPath: map[string]string{
+				"people.md": "content for people " + reviewMarker,
+				"agents.md": "content for agents",
+			}}
+			cfg := testConfig()
+			cfg.AgentOnly = true
+			if manifest == "" {
+				srv, err := New(context.Background(), cat, cfg)
+				var start *StartError
+				if srv != nil || !errors.As(err, &start) || start.Code != CodeDuplicateUnitID {
+					t.Errorf("New: server %v, error %v, want the code %s", srv != nil, err, CodeDuplicateUnitID)
+				}
+				if srv == nil {
+					return
+				}
+			}
+			cs := connect(t, cat, cfg)
 
-	res := call(t, cs, ToolGetUnit, map[string]any{"unit_id": "notes"}, nil)
-	if text := raw(t, res); strings.Contains(text, reviewMarker) {
-		t.Errorf("get_unit returns the content of the hidden unit: %s", text)
-	}
-	rr, err := cs.ReadResource(context.Background(), &mcp.ReadResourceParams{URI: "knowledge://twice/notes"})
-	if err == nil && strings.Contains(raw(t, rr), reviewMarker) {
-		t.Errorf("the resource read returns the content of the hidden unit: %s", raw(t, rr))
+			res := call(t, cs, ToolGetUnit, map[string]any{"unit_id": "notes"}, nil)
+			if text := raw(t, res); strings.Contains(text, reviewMarker) {
+				t.Errorf("get_unit returns the content of the hidden unit: %s", text)
+			}
+			rr, err := cs.ReadResource(context.Background(), &mcp.ReadResourceParams{URI: "knowledge://twice/notes"})
+			if err == nil && strings.Contains(raw(t, rr), reviewMarker) {
+				t.Errorf("the resource read returns the content of the hidden unit: %s", raw(t, rr))
+			}
+			// Not served at all, not by the first unit of the two either.
+			if !res.IsError || err == nil {
+				t.Errorf("the manifest with an id twice is served: %s", raw(t, res))
+			}
+		})
 	}
 }
 

@@ -358,7 +358,7 @@ func (s *Server) readUnit(ctx context.Context, req *mcp.ReadResourceRequest) (*m
 			metaPrefix + "unit_id":          sv.e.unit.ID,
 			metaPrefix + "content_hash":     sv.digest.Algorithm + ":" + sv.digest.Value,
 			metaPrefix + "content_verified": contentVerified(sv.verified),
-			metaPrefix + "trust_tier":       sv.e.manifest.Trust.Tier,
+			metaPrefix + "trust_tier":       tierWord(sv.e.source.manifest.Trust.Tier),
 		},
 	}
 	if len(sv.warnings) > 0 {
