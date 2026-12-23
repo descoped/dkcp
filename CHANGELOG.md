@@ -159,4 +159,5 @@ All notable changes to this project are recorded here. The format follows
   when its own grant request is pending, and records in which a later step has begun are refused with
   `playbook_run_not_sequential`. Seven run vectors pin it.
 - `governance`: no zero value means allowed. `SpendDecision.Within` replaces the field `Held`, which is now a
-  method, and `GrantNeedsExpiry` answers true for a scope outside the vocabulary.
+  method; `GrantNeedsExpiry` answers true for a scope outside the vocabulary; `CheckLevel` refuses a `Result`
+  that is not in a form `Evaluate` returns.
