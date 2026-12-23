@@ -732,9 +732,11 @@ spelling: `caf\u00E9` and `cafe\u0301`, and `J\u030C` and `\u01F0`, which compos
 they were two triggers that no query could tell apart. Compatibility forms stay apart (`\uFB01` is not `fi`): the
 form is Form C, not Form KC.
 
-**What is affected:** nothing that existed. A scan of the 418 manifests under `conformance/`, `testdata/` and the
-package test data (829 units, 1142 triggers) found one trigger that is not in Form C, in the query case
-`score-nfc-normalisation`, and no unit where the two rules differ. The upstream suite stays at 67 passed. New:
+**What is affected:** nothing that existed. `TestConformanceTriggerNormalFormTouchesOnlyItsOwnCases` reads every
+manifest under `conformance/` and `testdata/` (429 manifests, 847 units, 1218 triggers) and lists the units with
+two triggers that have one key and differ by more than letter case: the two fixtures written for this change, and
+no other. One existing trigger is not in Form C, in the query case `score-nfc-normalisation`, and it has no
+second spelling beside it. The upstream suite stays at 67 passed. New:
 the validation pair `triggers/triggers-differ-only-in-normal-form` (open with A2), the query case
 `score-trigger-repeated-normal-form`, and 35 vectors of the form itself, derived by hand from the Unicode data
 files (`conformance/proposed/vectors/normal-form.json`, `TestConformanceProposedNormalForm`).

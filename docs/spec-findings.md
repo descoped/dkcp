@@ -335,9 +335,10 @@ rewriting them.
     equal in it (A2, P8), so two triggers with one key match the same terms, and two triggers with different keys
     are told apart by one of them used as a term (`TestTriggersWithOneKeyMatchTheSameTerms`). With case folding
     alone for the triggers, `caf\u00E9` and `cafe\u0301` stayed two triggers that no query could tell apart, and
-    one word took two of the 20 triggers a consumer reads. Pair `triggers/triggers-differ-only-in-normal-form` (open with
-    A2). No upstream fixture and no other proposed pair or case has two such triggers. Proposed: §4.9 says that
-    triggers are compared in the normal form §15 names.
+    one word took two of the 20 triggers a consumer reads. Pair `triggers/triggers-differ-only-in-normal-form`
+    and case `score-trigger-repeated-normal-form` (open with A2). No upstream fixture and no other proposed pair
+    or case has two such triggers (`TestConformanceTriggerNormalFormTouchesOnlyItsOwnCases`). Proposed: §4.9 says
+    that triggers are compared in the normal form §15 names.
 
 ### Q3. "Alternative scoring algorithms are permitted" (priority 1)
 
