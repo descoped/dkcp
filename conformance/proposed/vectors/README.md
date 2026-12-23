@@ -28,7 +28,6 @@ The Go tests of the package named below read each file as their test table and a
 | `usage/timestamp-format.json` | `cmd/dkcp/internal/usage` (run by `just check`) | 15 |
 | `usage/timestamp-compare.json` | `cmd/dkcp/internal/usage` (run by `just check`) | 18 |
 | `usage/tie-order.json` | `cmd/dkcp/internal/usage` (run by `just check`) | 13 |
-| `file-system/file-system.json` | `validate` (the test is in `conformance/`) | 46 |
 | `file-system/file-system.json` | `validate` (the test is in `conformance/`) | 52 |
 
 ## `content-hash/` (findings T4 and T2)
@@ -119,7 +118,7 @@ Four pure rules of the usage log (SPEC §17). The package that runs them is in t
 - `tie-order.json` (U9): `counts` (keys and how often each occurs, in the order the rows are written), a `limit`
   and the full expected order (`ranking`): count descending, then the key's UTF-8 bytes ascending. A list with a
   limit is the first `limit` entries. The test runs each vector as units, as queries and as grant triggers.
-## `file-system/` (findings F1 to F10)
+
 ## `file-system/` (findings F1 to F11)
 
 What a validator reports when it compares a manifest with the directory it sits in: a path that names no file, a
