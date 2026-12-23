@@ -36,6 +36,7 @@ The Go tests of the package named below read each file as their test table and a
 | `trust/scope-matching.json` | `trust` | 15 |
 | `trust/serving-url-matching.json` | `trust` | 32 |
 | `trust/` (42 case directories in the layout of upstream's serving fixtures, see its `README.md`) | `trust`, run by `TestConformanceProposedTrust` in `conformance/serving_test.go` | 42 |
+| `sync/sync.json` | `sync` (the test is in `conformance/`) | 27 |
 
 ## `content-hash/` (findings T4 and T2)
 
@@ -196,3 +197,27 @@ Two kinds of files, described in [`trust/README.md`](trust/README.md).
   They cover what the 28 upstream serving cases do not: a pin for an ordinary key, origin evidence, the policy,
   the serving binding, the granted kinds, the allowlist file itself, an entry that was not checked and copies an
   allowlisted key (TR7), two signatures in both orders (TR3) and a key rotation with a revoked key (T3).
+
+## `sync/` (findings SY1 to SY10)
+
+What a tool changes when it makes the computed fields of a manifest agree with the files: `content_hash`,
+`hints.size_bytes`, `hints.token_estimate` with its method, the two sums in the root `hints`, and `updated`. The
+upstream suite has no such family.
+
+A vector is a small tree with the manifest in it, in the node format of `file-system/`.
+
+| Field | Meaning |
+|---|---|
+| `files` | the tree; the manifest is `knowledge.yaml` |
+| `now` | the clock, RFC 3339 with an offset |
+| `hashes` | `all`: every local unit gets a `content_hash`; `existing`: only declared ones are refreshed |
+| `changes` | the complete list: the units in declaration order, then the root. Each has `field`, `old` (empty when the field is not declared), `new`, and `unit` when it is a field of a unit. A `content_hash` is written `algorithm:value` |
+| `diagnostics` | the complete list, as in `file-system/` |
+| `error` | in place of the two: the code of a manifest that is not synced at all |
+| `basis`, `finding` | as in `file-system/` |
+
+The runner also makes the changes and runs again a day later: the second run must have none. How a change is written
+in YAML is not part of a vector; `sync/testdata/golden/` holds the exact bytes this implementation writes.
+`x-dkcp-review` is an extension field of this implementation; SY1 proposes a field of the specification for it.
+
+`TestConformanceProposedSync` in `conformance/proposed_sync_test.go` runs them.
