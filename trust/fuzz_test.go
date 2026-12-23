@@ -1,6 +1,7 @@
 package trust
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/descoped/dkcp/diag"
@@ -88,7 +89,7 @@ func FuzzParseAllowlist(f *testing.F) {
 // stable under a second normalisation.
 func FuzzNormalizeOrigin(f *testing.F) {
 	for _, seed := range []string{"https://github.com/Acme/lib.git", "git@github.com:Acme/lib.git", "", "a:b", "://", "x://y@z:1/p/",
-		"host:8443/p", "A.B/c.GIT/", "x://y://z", "https://https://github.com/Acme", "[::1]:8443/p", "a/b.git/.git", "\x99"} {
+		"host:8443/p", "A.B/c.GIT/", "x://y://z", "https://https://github.com/Acme", "[::1]:8443/p", "a/b.git/.git", "\x99", "https://e?@h/p", "h/a/..git", "h/a/%2e%2E/b", "h./p", "h/a\\..\\b"} {
 		f.Add(seed)
 	}
 	f.Fuzz(func(t *testing.T, remote string) {
@@ -98,6 +99,14 @@ func FuzzNormalizeOrigin(f *testing.F) {
 		}
 		if once != "" && once[len(once)-1] == '/' {
 			t.Fatalf("%q ends with a slash", once)
+		}
+		if strings.ContainsAny(once, "\\?#\t\r\n") || strings.HasPrefix(once, "/") {
+			t.Fatalf("%q gives %q, which is not a host and a path", remote, once)
+		}
+		for _, segment := range strings.Split(once, "/")[1:] {
+			if segment == "." || segment == ".." {
+				t.Fatalf("%q gives %q, which has a dot segment", remote, once)
+			}
 		}
 		if twice := NormalizeOrigin(once); twice != once {
 			t.Fatalf("%q gives %q, and that gives %q", remote, once, twice)

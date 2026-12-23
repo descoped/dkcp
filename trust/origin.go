@@ -73,22 +73,46 @@ func (o Origin) escalates(allowDerived bool) bool {
 	return false
 }
 
-// NormalizeOrigin turns the URL of a git remote, or of a fetched manifest's repository, into an origin string:
-// the scheme and the credentials are removed, the host is put in lower case, and trailing slashes and a .git
-// suffix are removed from the path (SPEC.md §16.2, RFC-0018 §4.1). The path keeps its case.
+// NormalizeOrigin turns the URL of a git remote, or of a fetched manifest, into an origin string: the host and
+// the path, as the place a client of that URL contacts (SPEC.md §16.2, RFC-0018 §4.1).
 //
-// The scp-like remote form "git@github.com:Acme/lib.git" has no scheme; its host and path are joined with a
-// slash, so it gives the same origin as the https form, "github.com/Acme/lib". A port is kept as written, and an
-// empty port is removed. Only ASCII letters are put in lower case, so no other byte of the input changes.
+//   - The scheme and the credentials are removed. The scp-like remote form "git@github.com:Acme/lib.git" has no
+//     scheme; its host and path are joined with a slash, so it gives the origin of the https form.
+//   - The host ends at the first "/", "?" or "#" (RFC 3986). Its ASCII letters are put in lower case and a
+//     trailing dot is removed. A port is kept as written, and an empty port is removed.
+//   - The query and the fragment are removed: an origin is a host and a path.
+//   - Dot segments of the path, also written as "%2e", are resolved as a client resolves them before it sends
+//     the request, so "github.com/Acme/../Evil/lib" is the origin "github.com/Evil/lib" and no scope of Acme
+//     covers it.
+//   - Trailing slashes and a ".git" suffix are removed from the path. The path keeps its case.
 //
-// The result is empty when the input has no host, or a host with white space, a control character or a port
-// that is not a number. Normalising an origin again gives the same origin.
+// The result is empty, which means no origin, when the input has no host, when the host has a character that
+// no host name has or a port that is not a number, when the input holds a backslash or an ASCII control
+// character anywhere, and when an input without a scheme holds "?" or "#": clients disagree on what such a URL
+// names. Normalising an origin again gives the same
+// origin.
 func NormalizeOrigin(remote string) string {
 	s := strings.Trim(remote, asciiSpace)
+	for i := 0; i < len(s); i++ {
+		if s[i] < ' ' || s[i] == 0x7f || s[i] == '\\' {
+			return ""
+		}
+	}
 	if i := schemeEnd(s); i >= 0 {
+		// The query and the fragment end the authority and are no part of the origin.
 		s = s[i:]
-	} else if host, path, ok := scpLike(s); ok {
-		s = host + "/" + path
+		if cut := strings.IndexAny(s, "?#"); cut >= 0 {
+			s = s[:cut]
+		}
+	} else {
+		// Without a scheme there is no query: git reads "a?@host:path" as the user "a?" at the host, and a
+		// reader of URLs reads "a" as the host. No origin is derived from a text that names two places.
+		if strings.ContainsAny(s, "?#") {
+			return ""
+		}
+		if host, path, ok := scpLike(s); ok {
+			s = host + "/" + path
+		}
 	}
 	authority, path, _ := strings.Cut(s, "/")
 	if at := strings.LastIndex(authority, "@"); at >= 0 {
@@ -99,14 +123,14 @@ func NormalizeOrigin(remote string) string {
 		return ""
 	}
 	for {
-		trimmed := strings.TrimRight(path, "/"+asciiSpace)
-		if len(trimmed) >= 4 && asciiLower(trimmed[len(trimmed)-4:]) == ".git" {
-			trimmed = trimmed[:len(trimmed)-4]
+		next := strings.TrimRight(removeDotSegments(path), "/"+asciiSpace)
+		if len(next) >= 4 && asciiLower(next[len(next)-4:]) == ".git" {
+			next = next[:len(next)-4]
 		}
-		if trimmed == path {
+		if next == path {
 			break
 		}
-		path = trimmed
+		path = next
 	}
 	if path == "" {
 		return authority
@@ -116,14 +140,51 @@ func NormalizeOrigin(remote string) string {
 
 const asciiSpace = " \t\r\n"
 
-// hostPort checks the host and the optional port of a URL and returns them with the host in lower case. An
-// IPv6 address is written in brackets.
-func hostPort(authority string) (string, bool) {
-	for i := 0; i < len(authority); i++ {
-		if authority[i] <= ' ' || authority[i] == 0x7f {
-			return "", false
+// removeDotSegments resolves the "." and ".." segments of a path as RFC 3986 §5.2.4 does. A segment written with
+// "%2e" for a dot is a dot segment too, as it is for a browser. A ".." at the top stays at the top.
+func removeDotSegments(path string) string {
+	if !strings.Contains(path, ".") && !strings.Contains(path, "%2") {
+		return path
+	}
+	segments := strings.Split(path, "/")
+	out := segments[:0]
+	for _, segment := range segments {
+		switch dots(segment) {
+		case 1:
+		case 2:
+			if len(out) > 0 {
+				out = out[:len(out)-1]
+			}
+		default:
+			out = append(out, segment)
 		}
 	}
+	return strings.Join(out, "/")
+}
+
+// dots returns 1 for the segment "." and 2 for "..", with each dot written as "." or "%2e", and 0 for any other
+// segment.
+func dots(segment string) int {
+	n := 0
+	for len(segment) > 0 {
+		switch {
+		case segment[0] == '.':
+			segment = segment[1:]
+		case len(segment) >= 3 && segment[0] == '%' && segment[1] == '2' && (segment[2] == 'e' || segment[2] == 'E'):
+			segment = segment[3:]
+		default:
+			return 0
+		}
+		if n++; n > 2 {
+			return 0
+		}
+	}
+	return n
+}
+
+// hostPort checks the host and the optional port of a URL and returns them with the host in lower case. A host
+// name holds letters, digits, "-", "." and "_", and bytes outside ASCII; an IPv6 address is written in brackets.
+func hostPort(authority string) (string, bool) {
 	host, port := authority, ""
 	if strings.HasPrefix(authority, "[") {
 		end := strings.Index(authority, "]")
@@ -135,16 +196,35 @@ func hostPort(authority string) (string, bool) {
 			return "", false
 		}
 		port = strings.TrimPrefix(port, ":")
-	} else if i := strings.Index(authority, ":"); i >= 0 {
-		host, port = authority[:i], authority[i+1:]
+		for i := 1; i < len(host)-1; i++ {
+			if c := host[i]; !(isHostByte(c) || c == ':') {
+				return "", false
+			}
+		}
+	} else {
+		if i := strings.Index(authority, ":"); i >= 0 {
+			host, port = authority[:i], authority[i+1:]
+		}
+		// A trailing dot names the same host in the DNS.
+		host = strings.TrimRight(host, ".")
+		for i := 0; i < len(host); i++ {
+			if !isHostByte(host[i]) {
+				return "", false
+			}
+		}
 	}
-	if host == "" || strings.Trim(port, "0123456789") != "" {
+	if host == "" || host == "[]" || strings.Trim(port, "0123456789") != "" {
 		return "", false
 	}
 	if port == "" {
 		return asciiLower(host), true
 	}
 	return asciiLower(host) + ":" + port, true
+}
+
+func isHostByte(c byte) bool {
+	return c >= 0x80 || c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9' ||
+		c == '-' || c == '.' || c == '_'
 }
 
 // asciiLower puts the ASCII letters of s in lower case and leaves every other byte as it is. Host names and

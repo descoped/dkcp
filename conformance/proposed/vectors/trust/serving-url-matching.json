@@ -1,0 +1,326 @@
+{
+  "_note": "Finding TR14 in docs/findings-inbox/trust.md, with C2 in docs/spec-findings.md. Whether the final URL a manifest was retrieved from is in its serving.manifest list. SPEC.md \u00a73.12 (:1324): 'Match on scheme, host, and path after: lowercasing scheme and host, removing a default :443 port, and stripping any query string and fragment. The path is compared exactly (no percent-decoding, no trailing-slash or dot-segment normalization); no wildcard or prefix matching.' The rule is a pure function and has no upstream vectors. A vector with basis 'spec' follows from that text; one with basis 'proposed' decides a case it does not cover. Every expected value was decided by hand; no value was produced by the code under test.",
+  "finding": "TR14",
+  "spec": "SPEC.md \u00a73.12, \u00a716.5 C22",
+  "vectors": [
+    {
+      "name": "equal",
+      "retrieved": "https://docs.acme.example/kcp/knowledge.yaml",
+      "declared": [
+        "https://docs.acme.example/kcp/knowledge.yaml"
+      ],
+      "match": true,
+      "basis": "spec",
+      "note": "The URL is in the list."
+    },
+    {
+      "name": "second-entry",
+      "retrieved": "https://docs.acme.example/kcp/knowledge.yaml",
+      "declared": [
+        "https://other.example/knowledge.yaml",
+        "https://docs.acme.example/kcp/knowledge.yaml"
+      ],
+      "match": true,
+      "basis": "spec",
+      "note": "Any entry may match."
+    },
+    {
+      "name": "scheme-upper-case",
+      "retrieved": "HTTPS://docs.acme.example/kcp/knowledge.yaml",
+      "declared": [
+        "https://docs.acme.example/kcp/knowledge.yaml"
+      ],
+      "match": true,
+      "basis": "spec",
+      "note": "The scheme is lower-cased."
+    },
+    {
+      "name": "host-upper-case",
+      "retrieved": "https://Docs.ACME.example/kcp/knowledge.yaml",
+      "declared": [
+        "https://docs.acme.example/kcp/knowledge.yaml"
+      ],
+      "match": true,
+      "basis": "spec",
+      "note": "The host is lower-cased."
+    },
+    {
+      "name": "default-port",
+      "retrieved": "https://docs.acme.example:443/kcp/knowledge.yaml",
+      "declared": [
+        "https://docs.acme.example/kcp/knowledge.yaml"
+      ],
+      "match": true,
+      "basis": "spec",
+      "note": "A default :443 port is removed."
+    },
+    {
+      "name": "default-port-in-entry",
+      "retrieved": "https://docs.acme.example/kcp/knowledge.yaml",
+      "declared": [
+        "https://docs.acme.example:443/kcp/knowledge.yaml"
+      ],
+      "match": true,
+      "basis": "spec",
+      "note": "The entry is normalised the same way."
+    },
+    {
+      "name": "query",
+      "retrieved": "https://docs.acme.example/kcp/knowledge.yaml?ref=main",
+      "declared": [
+        "https://docs.acme.example/kcp/knowledge.yaml"
+      ],
+      "match": true,
+      "basis": "spec",
+      "note": "The query string is stripped."
+    },
+    {
+      "name": "fragment",
+      "retrieved": "https://docs.acme.example/kcp/knowledge.yaml#units",
+      "declared": [
+        "https://docs.acme.example/kcp/knowledge.yaml"
+      ],
+      "match": true,
+      "basis": "spec",
+      "note": "The fragment is stripped."
+    },
+    {
+      "name": "query-with-slash",
+      "retrieved": "https://docs.acme.example/kcp/knowledge.yaml?next=/other",
+      "declared": [
+        "https://docs.acme.example/kcp/knowledge.yaml"
+      ],
+      "match": true,
+      "basis": "spec",
+      "note": "The query starts at the first ? and may hold a slash."
+    },
+    {
+      "name": "query-in-entry",
+      "retrieved": "https://docs.acme.example/kcp/knowledge.yaml",
+      "declared": [
+        "https://docs.acme.example/kcp/knowledge.yaml?a=b#c"
+      ],
+      "match": true,
+      "basis": "spec",
+      "note": "The entry's query and fragment are stripped too."
+    },
+    {
+      "name": "no-path-both",
+      "retrieved": "https://docs.acme.example?x=1",
+      "declared": [
+        "https://docs.acme.example"
+      ],
+      "match": true,
+      "basis": "spec",
+      "note": "Two URLs with no path."
+    },
+    {
+      "name": "other-port",
+      "retrieved": "https://docs.acme.example:8443/kcp/knowledge.yaml",
+      "declared": [
+        "https://docs.acme.example/kcp/knowledge.yaml"
+      ],
+      "match": false,
+      "basis": "spec",
+      "note": "Only :443 is a default port."
+    },
+    {
+      "name": "other-host",
+      "retrieved": "https://mirror.example/kcp/knowledge.yaml",
+      "declared": [
+        "https://docs.acme.example/kcp/knowledge.yaml"
+      ],
+      "match": false,
+      "basis": "spec",
+      "note": "Another host."
+    },
+    {
+      "name": "host-suffix",
+      "retrieved": "https://docs.acme.example.evil.example/kcp/knowledge.yaml",
+      "declared": [
+        "https://docs.acme.example/kcp/knowledge.yaml"
+      ],
+      "match": false,
+      "basis": "spec",
+      "note": "A longer host is another host."
+    },
+    {
+      "name": "path-case",
+      "retrieved": "https://docs.acme.example/kcp/Knowledge.yaml",
+      "declared": [
+        "https://docs.acme.example/kcp/knowledge.yaml"
+      ],
+      "match": false,
+      "basis": "spec",
+      "note": "The path is compared exactly."
+    },
+    {
+      "name": "trailing-slash",
+      "retrieved": "https://docs.acme.example/kcp/knowledge.yaml/",
+      "declared": [
+        "https://docs.acme.example/kcp/knowledge.yaml"
+      ],
+      "match": false,
+      "basis": "spec",
+      "note": "No trailing-slash normalization."
+    },
+    {
+      "name": "percent-encoded",
+      "retrieved": "https://docs.acme.example/kcp/knowledge%2Eyaml",
+      "declared": [
+        "https://docs.acme.example/kcp/knowledge.yaml"
+      ],
+      "match": false,
+      "basis": "spec",
+      "note": "No percent-decoding."
+    },
+    {
+      "name": "dot-segment",
+      "retrieved": "https://docs.acme.example/kcp/./knowledge.yaml",
+      "declared": [
+        "https://docs.acme.example/kcp/knowledge.yaml"
+      ],
+      "match": false,
+      "basis": "spec",
+      "note": "No dot-segment normalization."
+    },
+    {
+      "name": "prefix-of-entry",
+      "retrieved": "https://docs.acme.example/kcp/",
+      "declared": [
+        "https://docs.acme.example/kcp/knowledge.yaml"
+      ],
+      "match": false,
+      "basis": "spec",
+      "note": "No prefix matching."
+    },
+    {
+      "name": "entry-is-prefix",
+      "retrieved": "https://docs.acme.example/kcp/knowledge.yaml",
+      "declared": [
+        "https://docs.acme.example/kcp/"
+      ],
+      "match": false,
+      "basis": "spec",
+      "note": "No prefix matching, in either direction."
+    },
+    {
+      "name": "wildcard-entry",
+      "retrieved": "https://docs.acme.example/kcp/knowledge.yaml",
+      "declared": [
+        "https://docs.acme.example/kcp/*"
+      ],
+      "match": false,
+      "basis": "spec",
+      "note": "No wildcard matching."
+    },
+    {
+      "name": "empty-list",
+      "retrieved": "https://docs.acme.example/kcp/knowledge.yaml",
+      "declared": [],
+      "match": false,
+      "basis": "spec",
+      "note": "SPEC.md \u00a73.12: a present, empty list is the exhaustive-empty assertion. Nothing matches it."
+    },
+    {
+      "name": "http",
+      "retrieved": "http://docs.acme.example/kcp/knowledge.yaml",
+      "declared": [
+        "https://docs.acme.example/kcp/knowledge.yaml"
+      ],
+      "match": false,
+      "basis": "spec",
+      "note": "The scheme is part of the match."
+    },
+    {
+      "name": "http-both",
+      "retrieved": "http://docs.acme.example/k.yaml",
+      "declared": [
+        "http://docs.acme.example/k.yaml"
+      ],
+      "match": false,
+      "basis": "proposed",
+      "note": "An http entry is a manifest validation error (SPEC.md \u00a73.12), so it authorises nothing, also not the same http URL."
+    },
+    {
+      "name": "empty-path-against-slash",
+      "retrieved": "https://docs.acme.example",
+      "declared": [
+        "https://docs.acme.example/"
+      ],
+      "match": false,
+      "basis": "proposed",
+      "note": "An empty path and / are one resource in HTTP and two strings. 'The path is compared exactly', so they differ. The specification should say so, or say the opposite."
+    },
+    {
+      "name": "credentials",
+      "retrieved": "https://user@docs.acme.example/kcp/knowledge.yaml",
+      "declared": [
+        "https://docs.acme.example/kcp/knowledge.yaml"
+      ],
+      "match": false,
+      "basis": "proposed",
+      "note": "A URL with credentials matches nothing: user@ in front of a host is how a URL is made to look like another."
+    },
+    {
+      "name": "host-in-path",
+      "retrieved": "https://evil.example/docs.acme.example/kcp/knowledge.yaml",
+      "declared": [
+        "https://docs.acme.example/kcp/knowledge.yaml"
+      ],
+      "match": false,
+      "basis": "spec",
+      "note": "The host is the authority, not a part of the path."
+    },
+    {
+      "name": "no-scheme",
+      "retrieved": "docs.acme.example/kcp/knowledge.yaml",
+      "declared": [
+        "docs.acme.example/kcp/knowledge.yaml"
+      ],
+      "match": false,
+      "basis": "proposed",
+      "note": "Without a scheme there is no URL to match."
+    },
+    {
+      "name": "no-host",
+      "retrieved": "https:///kcp/knowledge.yaml",
+      "declared": [
+        "https:///kcp/knowledge.yaml"
+      ],
+      "match": false,
+      "basis": "proposed",
+      "note": "Without a host there is no URL to match."
+    },
+    {
+      "name": "empty-retrieval-url",
+      "retrieved": "",
+      "declared": [
+        "https://docs.acme.example/kcp/knowledge.yaml"
+      ],
+      "match": false,
+      "basis": "proposed",
+      "note": "No retrieval URL."
+    },
+    {
+      "name": "long-s-in-scheme",
+      "retrieved": "http\u017f://docs.acme.example/kcp/knowledge.yaml",
+      "declared": [
+        "https://docs.acme.example/kcp/knowledge.yaml"
+      ],
+      "match": false,
+      "basis": "proposed",
+      "note": "Lower-casing covers ASCII letters only. Unicode case folding makes U+017F LATIN SMALL LETTER LONG S equal to s."
+    },
+    {
+      "name": "kelvin-sign-in-host",
+      "retrieved": "https://docs.\u212aCP.example/k",
+      "declared": [
+        "https://docs.kcp.example/k"
+      ],
+      "match": false,
+      "basis": "proposed",
+      "note": "Unicode lower-casing turns U+212A KELVIN SIGN into k. The hosts differ."
+    }
+  ]
+}

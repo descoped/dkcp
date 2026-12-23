@@ -1,4 +1,4 @@
-# Proposed cases: trust tier and serving
+# Proposed cases and vectors: trust tier and serving
 
 Cases for the trust tier (SPEC.md §16.2, §16.2a, §16.2b, RFC-0018 §4.1 and §9) and for what a server may serve
 (§16.3, §4.21.2). The upstream suite has 28 serving cases; they cover the signature envelope well and the rest
@@ -9,6 +9,18 @@ project proposes where the specification is silent. The findings are described i
 
 `TestConformanceProposedTrust` in `conformance/serving_test.go` runs every case with the code that runs upstream's
 serving cases, and asserts the number of cases. `just conformance` runs it.
+
+The directory also holds three vector files for the pure functions these rules rest on, in the format of the other
+files of `conformance/proposed/vectors/`. The tests in `trust/vectors_test.go` read them and assert their counts.
+
+| File | Function | Finding | Vectors |
+|---|---|---|---|
+| `origin-normalisation.json` | the origin of a git remote or fetch URL (`trust.NormalizeOrigin`) | TR6 | 52 |
+| `scope-matching.json` | whether a scope domain covers an origin (`trust.ScopeCovers`) | TR17 | 15 |
+| `serving-url-matching.json` | whether a retrieval URL is in `serving.manifest` (`trust.MatchServingURL`) | TR14 | 32 |
+
+Each vector has a `basis`: `spec` when the expected value follows from the specification text, `proposed` when it
+decides a case the text does not cover.
 
 ## Format
 

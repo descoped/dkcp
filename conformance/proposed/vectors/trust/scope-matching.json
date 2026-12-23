@@ -1,0 +1,127 @@
+{
+  "_note": "Finding TR17 in docs/findings-inbox/trust.md, with C2 in docs/spec-findings.md. Whether a scope domain of the allowlist covers an origin. SPEC.md \u00a716.2 (:4538): 'Scope matching is exact per path segment (github.com/Acme matches github.com/Acme/lib, never github.com/AcmeEvil).' No upstream fixture tests the rule. A vector with basis 'spec' follows from that sentence; one with basis 'proposed' decides a case it does not cover. Every expected value was decided by hand; no value was produced by the code under test.",
+  "finding": "TR17",
+  "spec": "SPEC.md \u00a716.2; RFC-0018 \u00a79",
+  "vectors": [
+    {
+      "name": "equal",
+      "domain": "github.com/Acme",
+      "origin": "github.com/Acme",
+      "covers": true,
+      "basis": "spec",
+      "note": "A domain covers the origin that equals it."
+    },
+    {
+      "name": "child",
+      "domain": "github.com/Acme",
+      "origin": "github.com/Acme/lib",
+      "covers": true,
+      "basis": "spec",
+      "note": "SPEC.md \u00a716.2: github.com/Acme matches github.com/Acme/lib."
+    },
+    {
+      "name": "grandchild",
+      "domain": "github.com/Acme",
+      "origin": "github.com/Acme/lib/docs",
+      "covers": true,
+      "basis": "spec",
+      "note": "Any number of further segments."
+    },
+    {
+      "name": "segment-prefix",
+      "domain": "github.com/Acme",
+      "origin": "github.com/AcmeEvil",
+      "covers": false,
+      "basis": "spec",
+      "note": "SPEC.md \u00a716.2: never github.com/AcmeEvil."
+    },
+    {
+      "name": "segment-prefix-child",
+      "domain": "github.com/Acme",
+      "origin": "github.com/AcmeEvil/lib",
+      "covers": false,
+      "basis": "spec",
+      "note": "The first differing segment decides."
+    },
+    {
+      "name": "case-differs",
+      "domain": "github.com/Acme",
+      "origin": "github.com/acme",
+      "covers": false,
+      "basis": "spec",
+      "note": "Exact means byte for byte."
+    },
+    {
+      "name": "parent",
+      "domain": "github.com/Acme",
+      "origin": "github.com",
+      "covers": false,
+      "basis": "spec",
+      "note": "A domain does not cover its parent."
+    },
+    {
+      "name": "longer-domain",
+      "domain": "github.com/Acme/lib",
+      "origin": "github.com/Acme",
+      "covers": false,
+      "basis": "spec",
+      "note": "A domain does not cover a shorter origin."
+    },
+    {
+      "name": "domain-inside-path",
+      "domain": "github.com/Acme",
+      "origin": "evil.example/github.com/Acme",
+      "covers": false,
+      "basis": "spec",
+      "note": "The match starts at the host."
+    },
+    {
+      "name": "host",
+      "domain": "acme.example",
+      "origin": "acme.example/docs",
+      "covers": true,
+      "basis": "spec",
+      "note": "A host alone is a domain."
+    },
+    {
+      "name": "host-suffix",
+      "domain": "acme.example",
+      "origin": "acme.example.evil.example",
+      "covers": false,
+      "basis": "spec",
+      "note": "A longer host is another host."
+    },
+    {
+      "name": "subdomain",
+      "domain": "acme.example",
+      "origin": "docs.acme.example",
+      "covers": false,
+      "basis": "spec",
+      "note": "A domain does not cover its subdomains: segments are path segments, and the host is one segment."
+    },
+    {
+      "name": "domain-trailing-slash",
+      "domain": "github.com/Acme/",
+      "origin": "github.com/Acme/lib",
+      "covers": false,
+      "basis": "proposed",
+      "note": "Nothing is normalised at match time. A domain with a trailing slash covers no derived origin, and a reader of the allowlist warns about it."
+    },
+    {
+      "name": "empty-domain",
+      "domain": "",
+      "origin": "github.com/Acme",
+      "covers": false,
+      "basis": "proposed",
+      "note": "An empty domain covers nothing. Read as a prefix it would cover every origin that starts with a slash."
+    },
+    {
+      "name": "empty-origin",
+      "domain": "github.com/Acme",
+      "origin": "",
+      "covers": false,
+      "basis": "proposed",
+      "note": "No origin, no match."
+    }
+  ]
+}
