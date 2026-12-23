@@ -26,5 +26,11 @@
     "Budget 500: alpha costs 500, fits, 0 left. bravo has no token_estimate and no size_bytes: it costs 0 (SPEC.md:4154-4155) and is taken. charlie costs 100, does not fit, skipped.",
     "bravo was taken at an unknown cost, so budget_exact is false."
   ],
-  "_note": "SPEC.md:4152 says to stop 'when the budget is exhausted'. The walk here goes on after the budget reaches 0, which is what lets bravo in, as SPEC.md:4154 requires ('always included')."
+  "_spec_differs": [
+    {
+      "line": "SPEC.md:4152",
+      "quote": "3. Stop when the budget is exhausted or all candidates have been evaluated.",
+      "difference": "After alpha the budget is exhausted, so by this step the walk stops and bravo is never looked at. SPEC.md:4154-4155 says a unit without an estimate is 'always included'. The two sentences contradict each other; the walk here goes on at 0, which satisfies the second."
+    }
+  ]
 }

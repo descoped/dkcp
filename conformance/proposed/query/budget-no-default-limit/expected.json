@@ -42,6 +42,13 @@
     "The request sets no limit. Under a budget the cap applies only when the caller sets one, so all six are returned.",
     "Every unit that was taken has a declared estimate, so budget_exact is true."
   ],
+  "_spec_differs": [
+    {
+      "line": "SPEC.md:4138",
+      "quote": "**Top-N:** Implementations SHOULD return the top 5 results by default.",
+      "difference": "The spec has one default and no exception under a budget, and does not say whether the cut comes before or after the budget walk. Read with the cut last, foxtrot is cut."
+    }
+  ],
   "_open": true,
   "_note": "Finding Q5: 'the cap applies after it and only when the caller sets one, since the budget is already a limit'. The design's pipeline has an unconditional 'Cap at Limit' with a default of 5, which would cut foxtrot. The finding is pinned here; the two documents must be made to agree."
 }
