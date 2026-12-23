@@ -14,6 +14,8 @@ import (
 	"path/filepath"
 	"strings"
 	"unicode"
+
+	"github.com/descoped/dkcp/diag"
 )
 
 // refusal is why a command stops without its result: the exit code, a
@@ -108,15 +110,31 @@ func withHelp(flags *flag.FlagSet, text string) {
 	}
 }
 
+// exitCodeRule is the rule every command follows, printed in the help of
+// each. A script relies on it: 1 always says something about the input, 2
+// never does.
+const exitCodeRule = `
+Exit code 1 is the answer "no" to what the command was asked about: the
+manifest, its signature envelope, the content its hashes cover, a code. A
+manifest or an envelope that is over its size limit is refused as such, so
+it is a "no" too, with the code too_large or envelope_too_large. Exit code 2
+is no answer: the arguments are wrong, a file is missing or cannot be read
+at all, a key file cannot be used, or a file cannot be written.
+`
+
 // exitCodesHelp is the paragraph on exit codes in the help of a command.
 // found says what exit code 1 means for the command; it is empty for a
-// command that has no negative answer.
+// command that asks no question of its input and so never answers "no".
 func exitCodesHelp(ok, found string) string {
 	text := "exit codes:\n  0  " + ok + "\n"
 	if found != "" {
 		text += "  1  " + found + "\n"
 	}
-	return text + "  2  the command could not run: wrong arguments, or a file that cannot be read or written\n"
+	text += "  2  the command could not do what was asked: wrong arguments, or a file that cannot be read or written\n"
+	if found == "" {
+		return text + "\nThis command asks no question of its input, so it never exits with 1.\n"
+	}
+	return text + exitCodeRule
 }
 
 // safeText returns s with its control characters written as \xNN (and as
@@ -224,6 +242,22 @@ func readBounded(path string, limit int64) (data []byte, over bool, r *refusal) 
 		return nil, false, unreadable(err)
 	}
 	return data, int64(len(data)) > limit, nil
+}
+
+// readManifest reads a manifest file for a command that cannot work on
+// part of one. A file over the limit is refused with the code the reader of
+// package document gives it, too_large, and exit code 1: it is a manifest
+// that every reader refuses, which is a verdict about the manifest and not
+// a failure to read it.
+func readManifest(path string) ([]byte, *refusal) {
+	data, over, r := readBounded(path, maxManifestBytes)
+	if r != nil {
+		return nil, r
+	}
+	if over {
+		return nil, refuse(ExitFindings, string(diag.TooLarge), "%s is larger than %d bytes, the limit for a manifest", path, maxManifestBytes)
+	}
+	return data, nil
 }
 
 // sameTarget reports whether a file written at a would take the place of

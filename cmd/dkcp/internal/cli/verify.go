@@ -114,7 +114,7 @@ func runVerify(app *App, fs *flag.FlagSet, args []string) int {
 	fs.Var(&keyFiles, "key", "a public key `file` a signature may be by; may be repeated")
 	withHelp(fs, verifyHelp+exitCodesHelp(
 		"verified: the envelope is valid and a signature is by a key given with --key",
-		"not verified, or no verdict because no --key was given"))
+		"not verified (also: no envelope, a manifest or an envelope over its size limit), or no verdict because no --key was given"))
 	positional, exit, stop := app.parseInterleaved(fs, args)
 	if stop {
 		return exit
@@ -139,24 +139,30 @@ func runVerify(app *App, fs *flag.FlagSet, args []string) int {
 		if r != nil {
 			return fail(r)
 		}
+		if over {
+			return fail(refuse(ExitUsage, CodeFileTooLarge, "%s is larger than %d bytes, the limit for a key file", file, maxKeyFileBytes))
+		}
 		key, ok := parsePublicKeyFile(data)
-		if over || !ok {
+		if !ok {
 			return fail(refuse(ExitUsage, CodePublicKeyMalformed,
 				"%s is not a public key file: one PEM block of type PUBLIC KEY, or one line of base64, with a key of a registered algorithm", file))
 		}
 		keys = append(keys, key)
 	}
 
-	manifestBytes, over, r := readBounded(path, maxManifestBytes)
+	out := verifyJSON{File: path, Envelope: sigPath, KeysGiven: len(keys), Signatures: []signatureJSON{}}
+	manifestBytes, r := readManifest(path)
 	if r != nil {
-		return fail(r)
-	}
-	if over {
-		// Only part of the file was read, and a signature covers all of it.
-		return fail(refuse(ExitUsage, CodeFileTooLarge, "%s is larger than %d bytes, the limit for a manifest", path, maxManifestBytes))
+		if r.exit != ExitFindings {
+			return fail(r)
+		}
+		// A manifest over the limit: only part of it was read, and a
+		// signature covers all of it. That is an answer about the manifest,
+		// so it is given as every other "not verified" is.
+		out.Verdict, out.Reason, out.Message = verdictNotVerified, r.code, r.message
+		return writeVerify(app, *asJSON, out)
 	}
 
-	out := verifyJSON{File: path, Envelope: sigPath, KeysGiven: len(keys), Signatures: []signatureJSON{}}
 	// Lstat, not Stat: a symbolic link to a file that is gone is something
 	// at the envelope's place that cannot be read, and must not be answered
 	// as "this manifest has no envelope".

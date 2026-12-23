@@ -18,8 +18,9 @@ const (
 	// CodeFileNotRegular: a path the command was told to read names a
 	// directory, a device or a pipe, not a regular file.
 	CodeFileNotRegular = "file_not_regular"
-	// CodeFileTooLarge: a file is larger than the limit of its kind: 1 MiB
-	// for a manifest, 16 KiB for a key file.
+	// CodeFileTooLarge: a key file is larger than 16 KiB, so it is not
+	// read. A manifest over its limit has the code too_large of diag, and
+	// an envelope over its limit envelope_too_large of signature.
 	CodeFileTooLarge = "file_too_large"
 	// CodeFileExists: a file the command must create exists already. A key
 	// file is never overwritten.

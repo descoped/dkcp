@@ -54,7 +54,7 @@ func runSign(app *App, fs *flag.FlagSet, args []string, now func() time.Time) in
 	allowInvalid := fs.Bool("allow-invalid", false, "sign a manifest that has validation errors")
 	withHelp(fs, signHelp+exitCodesHelp(
 		"the envelope was written",
-		"refused: the manifest is invalid, or a declared content_hash does not verify"))
+		"refused: the manifest is invalid or over its size limit, or a declared content_hash does not verify"))
 	positional, exit, stop := app.parseInterleaved(fs, args)
 	if stop {
 		return exit
@@ -89,15 +89,12 @@ func runSign(app *App, fs *flag.FlagSet, args []string, now func() time.Time) in
 		return fail(r)
 	}
 
-	data, over, r := readBounded(path, maxManifestBytes)
+	// A signature covers every byte of the file, and of a manifest over the
+	// limit only the first megabyte is read. No flag lifts this: a manifest
+	// above the limit is refused by every reader.
+	data, r := readManifest(path)
 	if r != nil {
 		return fail(r)
-	}
-	if over {
-		// A signature covers every byte of the file, and only the first
-		// megabyte was read. No flag lifts this: a manifest above the limit
-		// is refused by every reader.
-		return fail(refuse(ExitFindings, string(diag.TooLarge), "%s is larger than %d bytes, the limit for a manifest", path, maxManifestBytes))
 	}
 
 	c := checkManifest(data, validate.Options{Now: now()})
@@ -204,7 +201,8 @@ func signingKeyID(app *App, given string, m *manifest.Manifest, key *signature.P
 		return given, nil
 	case declared != "":
 		if !validKeyID(declared) {
-			return "", refuse(ExitUsage, string(signature.ReasonKeyIDInvalid),
+			// The manifest is refused, not the command line: exit code 1.
+			return "", refuse(ExitFindings, string(signature.ReasonKeyIDInvalid),
 				"the signing.key_id of the manifest holds control characters; give a key id with --key-id")
 		}
 		return declared, nil

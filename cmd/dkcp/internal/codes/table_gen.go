@@ -522,7 +522,7 @@ var table = []Entry{
 	{Code: "file_not_regular", Package: "cmd/dkcp/internal/cli", Name: "CodeFileNotRegular",
 		Text: "A path the command was told to read names a directory, a device or a pipe, not a regular file."},
 	{Code: "file_too_large", Package: "cmd/dkcp/internal/cli", Name: "CodeFileTooLarge",
-		Text: "A file is larger than the limit of its kind: 1 MiB for a manifest, 16 KiB for a key file."},
+		Text: "A key file is larger than 16 KiB, so it is not read. A manifest over its limit has the code too_large of diag, and an envelope over its limit envelope_too_large of signature."},
 	{Code: "file_exists", Package: "cmd/dkcp/internal/cli", Name: "CodeFileExists",
 		Text: "A file the command must create exists already. A key file is never overwritten."},
 	{Code: "write_failed", Package: "cmd/dkcp/internal/cli", Name: "CodeWriteFailed",

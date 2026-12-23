@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/descoped/dkcp/diag"
 	"github.com/descoped/dkcp/integrity"
 	"github.com/descoped/dkcp/signature"
 )
@@ -350,7 +351,7 @@ func TestVerifyExitCodes(t *testing.T) {
 		{"1: no envelope", []string{"--key", "key.pub", "--sig", "absent.sig"}, ExitFindings, CodeEnvelopeMissing},
 		{"1: the envelope of another manifest", []string{"--key", "key.pub", "--sig", "knowledge.yaml"}, ExitFindings, string(signature.ReasonEnvelopeNotJSON)},
 		{"2: a manifest that does not exist", []string{"--key", "key.pub", "absent.yaml"}, ExitUsage, CodeFileUnreadable},
-		{"2: a manifest over the size limit", []string{"--key", "key.pub", "large.yaml"}, ExitUsage, CodeFileTooLarge},
+		{"1: a manifest over the size limit", []string{"--key", "key.pub", "large.yaml"}, ExitFindings, string(diag.TooLarge)},
 		{"2: a key file that does not exist", []string{"--key", "absent.pub"}, ExitUsage, CodeFileUnreadable},
 		{"2: a key file that is not a key", []string{"--key", "garbage.pub"}, ExitUsage, CodePublicKeyMalformed},
 		{"2: a private key given as the key", []string{"--key", "key.pem"}, ExitUsage, CodePublicKeyMalformed},

@@ -54,7 +54,7 @@ func newValidateCommand(now func() time.Time) *Command {
 			nowFlag := fs.String("now", "", "the `time` validity windows are judged against, in RFC 3339 (2026-12-01T08:00:00Z); default: the current time")
 			withHelp(fs, validateHelp+exitCodesHelp(
 				"the manifest is valid",
-				"the manifest is invalid: it has an error, or with --strict a warning"))
+				"the manifest is invalid: it has an error (a file over the size limit is one), or with --strict a warning"))
 			positional, exit, stop := app.parseInterleaved(fs, args)
 			if stop {
 				return exit

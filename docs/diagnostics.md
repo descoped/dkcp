@@ -237,7 +237,7 @@ Refusals and warnings of the commands themselves. Declared in `cmd/dkcp/internal
 | `usage_error` | - | The arguments of the command are wrong: an unknown value of a flag, a flag that is missing, too many arguments. |  |
 | `file_unreadable` | - | A file the command was told to read does not exist or cannot be opened or read. |  |
 | `file_not_regular` | - | A path the command was told to read names a directory, a device or a pipe, not a regular file. |  |
-| `file_too_large` | - | A file is larger than the limit of its kind: 1 MiB for a manifest, 16 KiB for a key file. |  |
+| `file_too_large` | - | A key file is larger than 16 KiB, so it is not read. A manifest over its limit has the code too_large of diag, and an envelope over its limit envelope_too_large of signature. |  |
 | `file_exists` | - | A file the command must create exists already. A key file is never overwritten. |  |
 | `write_failed` | - | A file could not be created, written or renamed. |  |
 | `output_in_hashed_unit` | - | The file the sign command would write lies inside the content of a unit that declares a content_hash, or is that content. Writing it would make the hash wrong straight after signing. |  |

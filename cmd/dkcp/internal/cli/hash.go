@@ -63,7 +63,7 @@ func runHash(app *App, fs *flag.FlagSet, args []string) int {
 	asJSON := fs.Bool("json", false, "print one JSON document")
 	withHelp(fs, hashHelp+exitCodesHelp(
 		"every hash was computed; with --check, every declared content_hash verified",
-		"with --check: a declared content_hash did not verify, or the manifest cannot be read as one"))
+		"with --check: a declared content_hash did not verify, or the manifest is refused. Never without --check, which asks no question: a path that cannot be hashed is exit code 2"))
 	positional, exit, stop := app.parseInterleaved(fs, args)
 	if stop {
 		return exit
@@ -348,7 +348,7 @@ func writeHashFailures(w io.Writer, file string, units []unitHash) (verified int
 }
 
 func runHashCheck(ctx context.Context, app *App, path string, asJSON bool) int {
-	data, _, r := readBounded(path, maxManifestBytes)
+	data, r := readManifest(path)
 	if r != nil {
 		return app.fail("hash", asJSON, r)
 	}
