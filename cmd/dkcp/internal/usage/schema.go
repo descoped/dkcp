@@ -4,7 +4,6 @@ import (
 	"context"
 	"database/sql"
 	_ "embed"
-	"errors"
 	"fmt"
 	"net/url"
 	"path/filepath"
@@ -12,7 +11,7 @@ import (
 	"strings"
 	"time"
 
-	"modernc.org/sqlite" // registers the "sqlite" database/sql driver, pure Go
+	_ "modernc.org/sqlite" // the "sqlite" database/sql driver, pure Go
 )
 
 // SchemaVersion is the user_version this package writes, and the newest it
@@ -56,18 +55,6 @@ func uriPath(slashed string) string {
 	}
 	u := url.URL{Path: slashed}
 	return u.EscapedPath()
-}
-
-// sqliteBusy is SQLITE_BUSY, the primary result code for "another connection
-// holds a lock". The extended codes (SQLITE_BUSY_RECOVERY, _SNAPSHOT,
-// _TIMEOUT) carry it in their low byte.
-const sqliteBusy = 5
-
-// isBusy reports whether err is, or wraps, SQLite's answer that another
-// connection holds a lock.
-func isBusy(err error) bool {
-	var se *sqlite.Error
-	return errors.As(err, &se) && se.Code()&0xff == sqliteBusy
 }
 
 func busyParam(d time.Duration) string {

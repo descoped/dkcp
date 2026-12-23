@@ -11,7 +11,8 @@ import (
 //
 // Record never waits for the disk. Its error is information for a log line:
 // a caller must not fail or delay its request because of it. The errors are
-// [ErrEventInvalid], [ErrQueueFull], [ErrClosed] and the context's error.
+// [ErrEventInvalid], [ErrQueueFull], [ErrClosed] and, with [CodeCancelled],
+// the context's error.
 //
 // Close writes what is still queued and releases the database. It is safe to
 // call more than once.
@@ -44,6 +45,18 @@ const (
 	DefaultMaxQueryBytes = 2048
 )
 
+// Limits of a [Config]. A value above one of them is refused with
+// [CodeConfigInvalid].
+const (
+	// MaxQueueSize is the largest QueueSize.
+	MaxQueueSize = 1 << 14
+	// MaxQueryBytesLimit is the largest MaxQueryBytes.
+	MaxQueryBytesLimit = 64 << 10
+	// MaxBusyTimeout is the longest BusyTimeout, of a [Config] and of a
+	// [StatsQuery].
+	MaxBusyTimeout = time.Hour
+)
+
 // Config configures the usage log. The zero value is a log that is off.
 type Config struct {
 	// Enabled turns the log on. It is false unless the user asked for the
@@ -57,18 +70,22 @@ type Config struct {
 	HashQueries bool
 	// Salt is the key of the query hash, at least 16 bytes. When it is
 	// empty and HashQueries is set, the salt is read from the file Path +
-	// [SaltSuffix], which is created with random bytes on first use.
+	// [SaltSuffix], which is created with random bytes on first use. A salt
+	// file holds hex digits and ends with a line end.
 	Salt []byte
 	// MaxQueryBytes is the longest query stored as text; zero means
-	// [DefaultMaxQueryBytes]. A hash is always of the whole query.
+	// [DefaultMaxQueryBytes], and [MaxQueryBytesLimit] is the most. A hash
+	// is always of the whole query.
 	MaxQueryBytes int
 	// QueueSize is the number of events that can wait to be written; zero
-	// means [DefaultQueueSize]. The writer moves the queue into one batch,
-	// so at most twice this many events are in memory.
+	// means [DefaultQueueSize], and [MaxQueueSize] is the most. The writer
+	// moves the queue into one batch, so at most twice this many events are
+	// in memory.
 	QueueSize int
 	// BusyTimeout is how long a write waits for another process's lock;
-	// zero means [DefaultBusyTimeout]. Opening waits less than twice as
-	// long before it fails with [CodeDatabaseBusy].
+	// zero means [DefaultBusyTimeout], and [MaxBusyTimeout] is the most.
+	// Opening waits less than twice as long before it fails with
+	// [CodeDatabaseBusy].
 	BusyTimeout time.Duration
 	// Now is the clock for events without a time; nil means time.Now.
 	Now func() time.Time

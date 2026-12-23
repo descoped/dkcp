@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"fmt"
 	"io/fs"
 	"os"
 	"time"
@@ -12,6 +13,25 @@ import (
 // TopLimit is the number of units and of queries in a [Stats], unless the
 // query asks for another.
 const TopLimit = 10
+
+// Limits of what [ReadStats] reads. The file may have been written by any
+// program, so nothing read from it is unbounded.
+const (
+	// MaxListRows is the most entries of any list in a [Stats].
+	MaxListRows = 1000
+	// MaxValueChars is the most characters read of one stored text value (a
+	// unit id, a query, a project, a trigger). Longer values are cut there,
+	// and values with the same first MaxValueChars characters count as one.
+	MaxValueChars = 4096
+)
+
+// The names [Stats.Truncated] uses for the lists.
+const (
+	ListTopUnits   = "top_units"
+	ListTopQueries = "top_queries"
+	ListProjects   = "projects"
+	ListByTrigger  = "grant_requests.by_trigger"
+)
 
 // StatsQuery selects the events a [Stats] counts.
 type StatsQuery struct {
@@ -22,10 +42,14 @@ type StatsQuery struct {
 	// It does not limit the grant requests, which carry no project.
 	Project string
 	// Limit is the number of units and of queries to list; zero means
-	// [TopLimit] and a negative number means all of them.
+	// [TopLimit]. A negative number, or one above [MaxListRows], means
+	// MaxListRows; when there are more, the list is named in
+	// [Stats.Truncated].
 	Limit int
 	// BusyTimeout is how long a read waits for a writer's lock; zero means
-	// [DefaultBusyTimeout].
+	// [DefaultBusyTimeout], and [MaxBusyTimeout] is the most. A file that
+	// stays locked is given up after less than twice this, with
+	// [CodeDatabaseBusy].
 	BusyTimeout time.Duration
 }
 
@@ -47,10 +71,16 @@ type Stats struct {
 	// TopQueries are the most repeated queries: most repeated first, and
 	// queries repeated equally often in ascending order of their bytes.
 	TopQueries []QueryCount `json:"top_queries"`
-	// Projects are the distinct projects of the counted events, sorted.
+	// Projects are the distinct projects of the counted events, in
+	// ascending order of their bytes; at most [MaxListRows].
 	Projects []string `json:"projects"`
 	// Grants summarises grant_request_events.
 	Grants GrantStats `json:"grant_requests"`
+	// Truncated names the lists that are not complete, by the List
+	// constants: a list that had more entries than [MaxListRows] (the first
+	// MaxListRows in its order are kept), or one with a value that was cut
+	// at [MaxValueChars]. It is absent from the JSON when nothing was cut.
+	Truncated []string `json:"truncated,omitempty"`
 }
 
 // UnitCount is one unit's share of the get_unit events.
@@ -85,7 +115,7 @@ type GrantStats struct {
 	// Pending is Requests minus the three resolutions.
 	Pending int64 `json:"pending"`
 	// ByTrigger counts distinct request ids per trigger, most first, then
-	// by trigger.
+	// in ascending order of the trigger's bytes; at most [MaxListRows].
 	ByTrigger []TriggerCount `json:"by_trigger"`
 }
 
@@ -102,16 +132,24 @@ type TriggerCount struct {
 // gives [ErrNoData]. All numbers come from one snapshot, so they agree with
 // each other while a server is writing. A database without a usage_events
 // or grant_request_events table counts as having no such events.
+//
+// Every list is bounded by [MaxListRows] and every text value by
+// [MaxValueChars]; what was cut is named in [Stats.Truncated]. A file that
+// another program keeps locked is waited for and then refused with
+// [CodeDatabaseBusy]; a server that writes in WAL mode never locks a reader
+// out.
 func ReadStats(ctx context.Context, path string, q StatsQuery) (Stats, error) {
-	// Slices are never nil, so that they encode as [] like upstream's.
-	s := Stats{TopUnits: []UnitCount{}, TopQueries: []QueryCount{}, Projects: []string{}}
-	s.Grants.ByTrigger = []TriggerCount{}
-
+	if q.BusyTimeout < 0 || q.BusyTimeout > MaxBusyTimeout {
+		return emptyStats(), errorf(CodeConfigInvalid, nil, fmt.Sprintf("the busy timeout is not between 0 and %s", MaxBusyTimeout))
+	}
+	if err := ctx.Err(); err != nil {
+		return emptyStats(), cancelled(err)
+	}
 	if _, err := os.Stat(path); err != nil {
 		if errors.Is(err, fs.ErrNotExist) {
-			return s, &Error{Code: CodeNoData, Msg: "no usage database at " + path}
+			return emptyStats(), &Error{Code: CodeNoData, Msg: "no usage database at " + path}
 		}
-		return s, errorf(CodeDatabaseUnusable, err, "cannot read the usage database")
+		return emptyStats(), errorf(CodeDatabaseUnusable, err, "cannot read the usage database")
 	}
 	timeout := q.BusyTimeout
 	if timeout == 0 {
@@ -120,13 +158,38 @@ func ReadStats(ctx context.Context, path string, q StatsQuery) (Stats, error) {
 	// mode=ro makes SQLite refuse to create the file and refuse every write.
 	name, err := dsn(path, "mode=ro", busyParam(timeout))
 	if err != nil {
-		return s, err
+		return emptyStats(), err
 	}
 	db, err := sql.Open(driverName, name)
 	if err != nil {
-		return s, errorf(CodeDatabaseUnusable, err, "cannot open the usage database")
+		return emptyStats(), errorf(CodeDatabaseUnusable, err, "cannot open the usage database")
 	}
 	defer db.Close()
+
+	// A read changes nothing, so it is safe to repeat when SQLite answers
+	// "busy" without waiting; see retryBusy.
+	var s Stats
+	err = retryBusy(ctx, timeout, func() (err error) {
+		s, err = readSnapshot(ctx, db, q)
+		return err
+	})
+	if err != nil {
+		return emptyStats(), err
+	}
+	return s, nil
+}
+
+// emptyStats returns a Stats without events. Its slices are not nil, so
+// that they encode as [] like upstream's.
+func emptyStats() Stats {
+	s := Stats{TopUnits: []UnitCount{}, TopQueries: []QueryCount{}, Projects: []string{}}
+	s.Grants.ByTrigger = []TriggerCount{}
+	return s
+}
+
+// readSnapshot reads every number in one read transaction.
+func readSnapshot(ctx context.Context, db *sql.DB, q StatsQuery) (Stats, error) {
+	s := emptyStats()
 	tx, err := db.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
 	if err != nil {
 		return s, errorf(CodeDatabaseUnusable, err, "cannot read the usage database")
@@ -134,17 +197,20 @@ func ReadStats(ctx context.Context, path string, q StatsQuery) (Stats, error) {
 	defer tx.Rollback() // a read transaction has nothing to commit
 
 	since := FormatTimestamp(q.Since)
-	limit := q.Limit
+	// The top lists are cut at the caller's limit without a mark: that is
+	// what was asked for. A caller that asks for everything is told when
+	// everything was more than MaxListRows.
+	limit, mark := q.Limit, false
 	switch {
 	case limit == 0:
 		limit = TopLimit
-	case limit < 0:
-		limit = -1 // SQLite reads a negative LIMIT as no limit
+	case limit < 0 || limit > MaxListRows:
+		limit, mark = MaxListRows, true
 	}
-	if err := readUsage(ctx, tx, since, q.Project, limit, &s); err != nil {
+	if err := readUsage(ctx, tx, since, q.Project, limit, mark, &s); err != nil {
 		return s, errorf(CodeDatabaseUnusable, err, "cannot read usage_events")
 	}
-	if err := readGrants(ctx, tx, since, &s.Grants); err != nil {
+	if err := readGrants(ctx, tx, since, &s); err != nil {
 		return s, errorf(CodeDatabaseUnusable, err, "cannot read grant_request_events")
 	}
 	return s, nil
@@ -156,7 +222,16 @@ func tableExists(ctx context.Context, q queryer, name string) (bool, error) {
 	return n > 0, err
 }
 
-func readUsage(ctx context.Context, tx *sql.Tx, since, project string, limit int, s *Stats) error {
+// The list queries below share one shape. The first column is the entry's
+// text value cut to [MaxValueChars] with substr, and the rows are grouped
+// by that cut value; the last column says whether a value of the group was
+// longer. The LIMIT is one more than the rows wanted, which is how a longer
+// list is noticed without reading it.
+
+// readUsage fills the numbers that come from usage_events. markTop says
+// that the caller asked for every unit and query, so that a top list cut at
+// limit is named in s.Truncated.
+func readUsage(ctx context.Context, tx *sql.Tx, since, project string, limit int, markTop bool, s *Stats) error {
 	if ok, err := tableExists(ctx, tx, "usage_events"); err != nil || !ok {
 		return err
 	}
@@ -164,6 +239,13 @@ func readUsage(ctx context.Context, tx *sql.Tx, since, project string, limit int
 	if project != "" {
 		where += " AND project = ?"
 		args = append(args, project)
+	}
+	// listArgs are the arguments of a list query: the two for the cut, the
+	// period and project, and the LIMIT.
+	listArgs := func(rows int) []any {
+		a := []any{MaxValueChars, MaxValueChars}
+		a = append(a, args...)
+		return append(a, rows+1)
 	}
 
 	err := tx.QueryRowContext(ctx, `
@@ -178,6 +260,8 @@ func readUsage(ctx context.Context, tx *sql.Tx, since, project string, limit int
 
 	// A get_unit event counts towards the saving only when both numbers are
 	// known; a unit without a declared estimate saves an unknown amount.
+	// SQLite refuses a sum that does not fit 64 bits, so a file with absurd
+	// numbers is an error and never a wrapped total.
 	const saved = `COALESCE(SUM(CASE WHEN token_estimate IS NOT NULL AND manifest_token_total IS NOT NULL
 	                              THEN manifest_token_total - token_estimate END), 0)`
 	err = tx.QueryRowContext(ctx, `
@@ -193,72 +277,103 @@ func readUsage(ctx context.Context, tx *sql.Tx, since, project string, limit int
 	// whatever the query plan gives, and the plan depends on which indexes
 	// the file has.
 	units, err := tx.QueryContext(ctx, `
-		SELECT unit_id, COUNT(*) AS n, `+saved+`
+		SELECT substr(unit_id, 1, ?) AS k, COUNT(*) AS n, `+saved+`, MAX(length(unit_id)) > ?
 		  FROM usage_events
 		 WHERE event_type = 'get_unit' AND unit_id IS NOT NULL AND `+where+`
-		 GROUP BY unit_id
-		 ORDER BY n DESC, unit_id ASC
-		 LIMIT ?`, append(args[:len(args):len(args)], limit)...)
+		 GROUP BY k
+		 ORDER BY n DESC, k ASC
+		 LIMIT ?`, listArgs(limit)...)
 	if err != nil {
 		return err
 	}
 	defer units.Close()
+	cut := false
 	for units.Next() {
+		if len(s.TopUnits) == limit {
+			cut = cut || markTop
+			break
+		}
 		var u UnitCount
-		if err := units.Scan(&u.UnitID, &u.AccessCount, &u.TokensSaved); err != nil {
+		var long bool
+		if err := units.Scan(&u.UnitID, &u.AccessCount, &u.TokensSaved, &long); err != nil {
 			return err
 		}
 		s.TopUnits = append(s.TopUnits, u)
+		cut = cut || long
 	}
 	if err := units.Err(); err != nil {
 		return err
 	}
+	s.markTruncated(ListTopUnits, cut)
 
 	queries, err := tx.QueryContext(ctx, `
-		SELECT query, COUNT(*) AS n
+		SELECT substr(query, 1, ?) AS k, COUNT(*) AS n, MAX(length(query)) > ?
 		  FROM usage_events
 		 WHERE event_type = 'search' AND query IS NOT NULL AND `+where+`
-		 GROUP BY query
-		 ORDER BY n DESC, query ASC
-		 LIMIT ?`, append(args[:len(args):len(args)], limit)...)
+		 GROUP BY k
+		 ORDER BY n DESC, k ASC
+		 LIMIT ?`, listArgs(limit)...)
 	if err != nil {
 		return err
 	}
 	defer queries.Close()
+	cut = false
 	for queries.Next() {
+		if len(s.TopQueries) == limit {
+			cut = cut || markTop
+			break
+		}
 		var c QueryCount
-		if err := queries.Scan(&c.Query, &c.Count); err != nil {
+		var long bool
+		if err := queries.Scan(&c.Query, &c.Count, &long); err != nil {
 			return err
 		}
 		s.TopQueries = append(s.TopQueries, c)
+		cut = cut || long
 	}
 	if err := queries.Err(); err != nil {
 		return err
 	}
+	s.markTruncated(ListTopQueries, cut)
 
 	projects, err := tx.QueryContext(ctx, `
-		SELECT DISTINCT project
+		SELECT substr(project, 1, ?) AS k, MAX(length(project)) > ?
 		  FROM usage_events
 		 WHERE project IS NOT NULL AND `+where+`
-		 ORDER BY project`, args...)
+		 GROUP BY k
+		 ORDER BY k ASC
+		 LIMIT ?`, listArgs(MaxListRows)...)
 	if err != nil {
 		return err
 	}
 	defer projects.Close()
+	cut = false
 	for projects.Next() {
+		if len(s.Projects) == MaxListRows {
+			cut = true
+			break
+		}
 		var p string
-		if err := projects.Scan(&p); err != nil {
+		var long bool
+		if err := projects.Scan(&p, &long); err != nil {
 			return err
 		}
 		s.Projects = append(s.Projects, p)
+		cut = cut || long
 	}
-	return projects.Err()
+	if err := projects.Err(); err != nil {
+		return err
+	}
+	s.markTruncated(ListProjects, cut)
+	return nil
 }
 
-func readGrants(ctx context.Context, tx *sql.Tx, since string, g *GrantStats) error {
+// readGrants fills s.Grants from grant_request_events.
+func readGrants(ctx context.Context, tx *sql.Tx, since string, s *Stats) error {
 	if ok, err := tableExists(ctx, tx, "grant_request_events"); err != nil || !ok {
 		return err
 	}
+	g := &s.Grants
 	err := tx.QueryRowContext(ctx, `
 		SELECT COUNT(DISTINCT id),
 		       COUNT(CASE WHEN event_type = 'granted' THEN 1 END),
@@ -269,24 +384,44 @@ func readGrants(ctx context.Context, tx *sql.Tx, since string, g *GrantStats) er
 	if err != nil {
 		return err
 	}
+	// Four row counts of one table: the difference cannot leave 64 bits.
 	g.Pending = g.Requests - g.Granted - g.Denied - g.Expired
 
 	triggers, err := tx.QueryContext(ctx, `
-		SELECT trigger, COUNT(DISTINCT id) AS n
+		SELECT substr(trigger, 1, ?) AS k, COUNT(DISTINCT id) AS n, MAX(length(trigger)) > ?
 		  FROM grant_request_events
 		 WHERE timestamp >= ? AND trigger IS NOT NULL
-		 GROUP BY trigger
-		 ORDER BY n DESC, trigger ASC`, since)
+		 GROUP BY k
+		 ORDER BY n DESC, k ASC
+		 LIMIT ?`, MaxValueChars, MaxValueChars, since, MaxListRows+1)
 	if err != nil {
 		return err
 	}
 	defer triggers.Close()
+	cut := false
 	for triggers.Next() {
+		if len(g.ByTrigger) == MaxListRows {
+			cut = true
+			break
+		}
 		var c TriggerCount
-		if err := triggers.Scan(&c.Trigger, &c.Count); err != nil {
+		var long bool
+		if err := triggers.Scan(&c.Trigger, &c.Count, &long); err != nil {
 			return err
 		}
 		g.ByTrigger = append(g.ByTrigger, c)
+		cut = cut || long
 	}
-	return triggers.Err()
+	if err := triggers.Err(); err != nil {
+		return err
+	}
+	s.markTruncated(ListByTrigger, cut)
+	return nil
+}
+
+// markTruncated names list in s.Truncated when cut is set.
+func (s *Stats) markTruncated(list string, cut bool) {
+	if cut {
+		s.Truncated = append(s.Truncated, list)
+	}
 }

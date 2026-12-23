@@ -3,6 +3,7 @@ package usage
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -15,8 +16,15 @@ import (
 // openerProcess. Its value is the path of the database.
 const openerEnv = "DKCP_USAGE_TEST_OPENER"
 
+// noLinkEnv, when set beside openerEnv, makes that process work as on a file
+// system without hard links.
+const noLinkEnv = "DKCP_USAGE_TEST_NO_LINK"
+
 func TestMain(m *testing.M) {
 	if path := os.Getenv(openerEnv); path != "" {
+		if os.Getenv(noLinkEnv) != "" {
+			linkFile = func(string, string) error { return errors.ErrUnsupported }
+		}
 		os.Exit(openerProcess(path))
 	}
 	os.Exit(m.Run())

@@ -1,6 +1,9 @@
 package usage
 
-import "errors"
+import (
+	"context"
+	"errors"
+)
 
 // Code is a stable identifier of a refusal. Messages may change; codes may
 // not.
@@ -26,6 +29,10 @@ const (
 	// CodeDatabaseBusy means another program held the database locked for
 	// longer than the busy timeout. Trying again later can succeed.
 	CodeDatabaseBusy Code = "usage_database_busy"
+	// CodeCancelled means the caller's context ended, by cancellation or by
+	// its deadline, before the operation finished. The error wraps the
+	// context's error.
+	CodeCancelled Code = "usage_cancelled"
 	// CodeEventInvalid means an event lacks a required value or holds a
 	// value outside its range.
 	CodeEventInvalid Code = "usage_event_invalid"
@@ -89,6 +96,18 @@ func CodeOf(err error) Code {
 	return ""
 }
 
+// errorf returns an error with a code. When the cause is the end of the
+// caller's context, the code is [CodeCancelled] whatever step met it: the
+// step did not fail, it was stopped.
 func errorf(code Code, cause error, msg string) *Error {
+	if cause != nil && (errors.Is(cause, context.Canceled) || errors.Is(cause, context.DeadlineExceeded)) {
+		code = CodeCancelled
+	}
 	return &Error{Code: code, Msg: msg, Err: cause}
+}
+
+// cancelled wraps the error of a context that has ended. errors.Is still
+// finds context.Canceled or context.DeadlineExceeded in it.
+func cancelled(cause error) *Error {
+	return &Error{Code: CodeCancelled, Msg: "stopped", Err: cause}
 }

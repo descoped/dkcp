@@ -604,8 +604,11 @@ func TestSeparateProcessesOpenOneDatabase(t *testing.T) {
 		name    string
 		prepare func(t *testing.T, path string)
 		oldRows int64
+		env     string // one more variable for the processes
 	}{
 		{name: "no file", prepare: func(*testing.T, string) {}},
+		// The salt file is then created under its name and written after.
+		{name: "no file, no hard links", prepare: func(*testing.T, string) {}, env: noLinkEnv + "=1"},
 		{name: "empty file", prepare: func(t *testing.T, path string) {
 			if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 				t.Fatal(err)
@@ -639,6 +642,9 @@ func TestSeparateProcessesOpenOneDatabase(t *testing.T) {
 			for i := range children {
 				c := &child{cmd: exec.CommandContext(ctx, exe)}
 				c.cmd.Env = append(os.Environ(), openerEnv+"="+path)
+				if tc.env != "" {
+					c.cmd.Env = append(c.cmd.Env, tc.env)
+				}
 				c.cmd.Stderr = &c.stderr
 				if c.stdin, err = c.cmd.StdinPipe(); err != nil {
 					t.Fatal(err)
@@ -794,10 +800,11 @@ func TestOpenGivesUpOnALockedDatabase(t *testing.T) {
 }
 
 // A context that ends stops the wait for a locked database: the wait inside
-// SQLite (a reader keeps the file from being changed to WAL mode) and the
-// wait between two tries (a writer does).
+// SQLite (a reader keeps the file from being changed to WAL mode, and an
+// exclusive lock keeps it from being read at all) and the wait between two
+// tries (a writer does).
 func TestOpenOfALockedDatabaseHonoursItsContext(t *testing.T) {
-	for _, lock := range []string{"BEGIN", "BEGIN IMMEDIATE"} {
+	for _, lock := range []string{"BEGIN", "BEGIN IMMEDIATE", "BEGIN EXCLUSIVE"} {
 		t.Run(lock, func(t *testing.T) {
 			path := tempPath(t)
 			buildLegacyIn(t, path, "kcp-dashboard.sql", "DELETE")
@@ -819,8 +826,8 @@ func TestOpenOfALockedDatabaseHonoursItsContext(t *testing.T) {
 			defer cancel()
 			start := time.Now()
 			_, err = Open(limited, Config{Path: path, BusyTimeout: time.Minute})
-			if !errors.Is(err, context.DeadlineExceeded) {
-				t.Errorf("Open: %v, want the context's error", err)
+			if !errors.Is(err, context.DeadlineExceeded) || CodeOf(err) != CodeCancelled {
+				t.Errorf("Open: [%s] %v, want the context's error with code %s", CodeOf(err), err, CodeCancelled)
 			}
 			if elapsed := time.Since(start); elapsed > 20*time.Second {
 				t.Errorf("Open returned after %v", elapsed)

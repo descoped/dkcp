@@ -2,6 +2,7 @@ package usage
 
 import (
 	"bytes"
+	"context"
 	"crypto/hmac"
 	"crypto/rand"
 	"crypto/sha256"
@@ -11,6 +12,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"time"
 	"unicode/utf8"
 )
 
@@ -49,38 +51,117 @@ func truncateQuery(query string, limit int) string {
 	return query[:cut]
 }
 
+// linkFile makes a hard link. It is a variable so that a test can stand in
+// for a file system that has none.
+var linkFile = os.Link
+
+// saltWait is how long a salt file that another process is writing is
+// waited for, and saltPoll the pause between two looks.
+var (
+	saltWait = 2 * time.Second
+	saltPoll = 5 * time.Millisecond
+)
+
+// errSaltIncomplete is readSalt's answer for a file without its final line
+// end: another process is writing it, or it is damaged.
+var errSaltIncomplete = errors.New("the salt file does not end with a line end")
+
 // loadOrCreateSalt reads the salt file at path, or creates it with random
-// bytes and mode 0600. Two processes that start at once agree on one salt:
-// each writes its file under a temporary name and links it into place. A
-// link fails when the name exists, so one of them wins, and the file is
-// whole from the moment it has its name; the others read the winner's.
-func loadOrCreateSalt(path string) ([]byte, error) {
-	salt, err := readSalt(path)
-	if err == nil || !errors.Is(err, fs.ErrNotExist) {
+// bytes and mode 0600. Processes that start at once agree on one salt: the
+// file is created in a way that fails when the name exists, so one of them
+// wins and the others read the winner's file.
+func loadOrCreateSalt(ctx context.Context, path string) ([]byte, error) {
+	salt, err := readWholeSalt(ctx, path)
+	if !errors.Is(err, fs.ErrNotExist) {
 		return salt, err
 	}
 	fresh := make([]byte, saltBytes)
 	if _, err := rand.Read(fresh); err != nil {
 		return nil, errorf(CodeConfigInvalid, err, "cannot generate a salt")
 	}
+	if err := createSalt(path, hex.EncodeToString(fresh)+"\n"); err != nil {
+		return nil, err
+	}
+	salt, err = readWholeSalt(ctx, path)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil, errorf(CodeConfigInvalid, err, "the salt file "+path+" was removed while it was being created")
+	}
+	return salt, err
+}
+
+// createSalt puts line in a new file at path, unless a file is there. It
+// returns nil in both cases; the caller reads the file that is there.
+//
+// The file is written under a temporary name and linked to its name. A link
+// fails when the name exists, and the file is whole from the moment it has
+// its name. On a file system without hard links (FAT, some network shares)
+// the file is created under its name instead, exclusively, and written
+// then; readSalt tells a file that is still being written by its missing
+// line end.
+func createSalt(path, line string) error {
 	tmp, err := os.CreateTemp(filepath.Dir(path), filepath.Base(path)+".*")
 	if err != nil {
-		return nil, errorf(CodeConfigInvalid, err, "cannot create the salt file")
+		return errorf(CodeConfigInvalid, err, "cannot create the salt file")
 	}
 	defer os.Remove(tmp.Name())
-	_, werr := tmp.WriteString(hex.EncodeToString(fresh) + "\n")
+	_, werr := tmp.WriteString(line)
 	if cerr := tmp.Close(); werr == nil {
 		werr = cerr
 	}
 	if werr != nil {
-		return nil, errorf(CodeConfigInvalid, werr, "cannot write the salt file")
+		return errorf(CodeConfigInvalid, werr, "cannot write the salt file")
 	}
-	if err := os.Link(tmp.Name(), path); err != nil && !errors.Is(err, fs.ErrExist) {
-		return nil, errorf(CodeConfigInvalid, err, "cannot create the salt file")
+	if err := linkFile(tmp.Name(), path); err == nil || errors.Is(err, fs.ErrExist) {
+		return nil
 	}
-	return readSalt(path)
+
+	f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, fileMode)
+	switch {
+	case errors.Is(err, fs.ErrExist):
+		return nil
+	case err != nil:
+		return errorf(CodeConfigInvalid, err, "cannot create the salt file")
+	}
+	_, werr = f.WriteString(line)
+	if cerr := f.Close(); werr == nil {
+		werr = cerr
+	}
+	if werr != nil {
+		// The name is taken by a file that will never be whole; give the
+		// name back, so that the next start can create the salt.
+		os.Remove(path)
+		return errorf(CodeConfigInvalid, werr, "cannot write the salt file")
+	}
+	return nil
 }
 
+// readWholeSalt is readSalt that waits, for at most [saltWait], while the
+// file lacks its final line end. A missing file is fs.ErrNotExist, without a
+// code: the caller decides what that means.
+func readWholeSalt(ctx context.Context, path string) ([]byte, error) {
+	deadline, cancel := context.WithTimeout(ctx, saltWait)
+	defer cancel()
+	for {
+		salt, err := readSalt(path)
+		if !errors.Is(err, errSaltIncomplete) {
+			return salt, err
+		}
+		timer := time.NewTimer(saltPoll)
+		select {
+		case <-timer.C:
+		case <-deadline.Done():
+			timer.Stop()
+			if cerr := ctx.Err(); cerr != nil {
+				return nil, cancelled(cerr)
+			}
+			return nil, errorf(CodeConfigInvalid, err, "the salt file "+path+" is incomplete")
+		}
+	}
+}
+
+// readSalt reads the salt file at path: hex digits of at least 16 bytes,
+// then a line end. The line end is what tells a whole file from one that
+// another process has created and not yet written.
 func readSalt(path string) ([]byte, error) {
 	f, err := os.Open(path)
 	if err != nil {
@@ -97,6 +178,9 @@ func readSalt(path string) ([]byte, error) {
 	}
 	if len(buf) > maxSaltFileBytes {
 		return nil, errorf(CodeConfigInvalid, nil, "the salt file "+path+" is too long to be a salt")
+	}
+	if !bytes.HasSuffix(buf, []byte("\n")) {
+		return nil, errSaltIncomplete
 	}
 	salt, err := hex.DecodeString(string(bytes.TrimSpace(buf)))
 	if err != nil || len(salt) < minSaltBytes {

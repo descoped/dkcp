@@ -191,6 +191,7 @@ func TestErrorCodesAreStable(t *testing.T) {
 		CodeNoData: "no_data", CodeConfigInvalid: "usage_config_invalid", CodeSchemaNewer: "usage_schema_newer",
 		CodeSchemaMismatch: "usage_schema_mismatch", CodeDatabaseUnusable: "usage_database_unusable",
 		CodeEventInvalid: "usage_event_invalid", CodeQueueFull: "usage_queue_full", CodeClosed: "usage_closed",
+		CodeDatabaseBusy: "usage_database_busy", CodeCancelled: "usage_cancelled",
 	}
 	for code, text := range want {
 		if string(code) != text {

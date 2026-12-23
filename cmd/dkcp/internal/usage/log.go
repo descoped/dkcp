@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
-	"math/rand/v2"
 	"os"
 	"path/filepath"
 	"sync"
@@ -86,6 +85,14 @@ func Open(ctx context.Context, cfg Config) (*Log, error) {
 	if cfg.QueueSize < 0 || cfg.MaxQueryBytes < 0 || cfg.BusyTimeout < 0 {
 		return nil, errorf(CodeConfigInvalid, nil, "a size or timeout in the usage log configuration is negative")
 	}
+	// The sizes become allocations and the timeout a number of milliseconds
+	// in a 32-bit integer of SQLite's; an unbounded value from a flag would
+	// exhaust memory or wrap around to no timeout at all.
+	if cfg.QueueSize > MaxQueueSize || cfg.MaxQueryBytes > MaxQueryBytesLimit || cfg.BusyTimeout > MaxBusyTimeout {
+		return nil, errorf(CodeConfigInvalid, nil, fmt.Sprintf(
+			"the usage log configuration is out of range: at most %d queued events, %d bytes of a query and a timeout of %s",
+			MaxQueueSize, MaxQueryBytesLimit, MaxBusyTimeout))
+	}
 	if cfg.QueueSize == 0 {
 		cfg.QueueSize = DefaultQueueSize
 	}
@@ -99,7 +106,7 @@ func Open(ctx context.Context, cfg Config) (*Log, error) {
 		cfg.Now = time.Now
 	}
 	if err := ctx.Err(); err != nil {
-		return nil, err
+		return nil, cancelled(err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(cfg.Path), dirMode); err != nil {
@@ -107,7 +114,7 @@ func Open(ctx context.Context, cfg Config) (*Log, error) {
 	}
 	// The salt comes before the database file, so that a configuration that
 	// is refused leaves no database behind.
-	query, err := queryStore(cfg)
+	query, err := queryStore(ctx, cfg)
 	if err != nil {
 		return nil, err
 	}
@@ -141,7 +148,7 @@ func createFile(path string) error {
 func open(ctx context.Context, cfg Config, query func(string) string) (_ *Log, err error) {
 	// BEGIN IMMEDIATE takes the write lock at the start of a transaction, so
 	// a second writer waits for busy_timeout instead of failing halfway.
-	name, err := dsn(cfg.Path, busyParam(cfg.BusyTimeout), "_pragma=synchronous(NORMAL)", "_txlock=immediate")
+	name, err := dsn(cfg.Path, busyParam(cfg.BusyTimeout), "_txlock=immediate")
 	if err != nil {
 		return nil, err
 	}
@@ -174,7 +181,7 @@ func open(ctx context.Context, cfg Config, query func(string) string) (_ *Log, e
 }
 
 // queryStore returns the function that maps a query to its stored form.
-func queryStore(cfg Config) (func(string) string, error) {
+func queryStore(ctx context.Context, cfg Config) (func(string) string, error) {
 	if !cfg.HashQueries {
 		limit := cfg.MaxQueryBytes
 		return func(q string) string { return truncateQuery(q, limit) }, nil
@@ -182,7 +189,7 @@ func queryStore(cfg Config) (func(string) string, error) {
 	salt := cfg.Salt
 	if len(salt) == 0 {
 		var err error
-		if salt, err = loadOrCreateSalt(cfg.Path + SaltSuffix); err != nil {
+		if salt, err = loadOrCreateSalt(ctx, cfg.Path+SaltSuffix); err != nil {
 			return nil, err
 		}
 	} else if len(salt) < minSaltBytes {
@@ -192,57 +199,21 @@ func queryStore(cfg Config) (func(string) string, error) {
 	return func(q string) string { return hashQuery(salt, q) }, nil
 }
 
-// Pauses between two tries of [prepare] while another program holds a lock.
-const (
-	firstPause = time.Millisecond
-	maxPause   = 50 * time.Millisecond
-)
-
 // prepare brings the database to [SchemaVersion] and returns the insert
 // statement. It tries again while another program holds a lock that SQLite
-// does not wait for, until wait has passed; then it fails with
-// [CodeDatabaseBusy].
-//
-// The busy timeout of the connection makes a statement wait for a lock,
-// with one exception. A statement that has read the file and then needs to
-// write it does not wait when another connection holds the write lock: two
-// connections in that position would wait for each other, so SQLite answers
-// SQLITE_BUSY to the second at once. "PRAGMA journal_mode = WAL" on a file
-// that is not yet in WAL mode is such a statement: it reads the file header
-// and then changes it. Programs that open a new file at the same moment all
-// read "not WAL"; one changes the mode, and the others get SQLITE_BUSY
-// without any wait. The first read after another program's crash, which
-// must roll that program's journal back, is refused the same way.
-//
-// Every step of [tryPrepare] is safe to repeat and the schema is created in
-// one transaction, so a try that lost leaves nothing half done. A statement
-// that does wait is bounded by the busy timeout, which makes the whole
-// opening wait less than twice BusyTimeout for the locks of others.
+// does not wait for, see [retryBusy]. Every step of [tryPrepare] is safe to
+// repeat and the schema is created in one transaction, so a try that lost
+// leaves nothing half done.
 func prepare(ctx context.Context, db *sql.DB, wait time.Duration) (*sql.Stmt, error) {
-	deadline, cancel := context.WithTimeout(ctx, wait)
-	defer cancel()
-	pause := firstPause
-	for {
-		insert, err := tryPrepare(ctx, db)
-		if !isBusy(err) {
-			return insert, err
-		}
-		// Half the pause is random, so that programs that started together
-		// do not try again together.
-		timer := time.NewTimer(pause/2 + rand.N(pause/2+1))
-		select {
-		case <-timer.C:
-		case <-deadline.Done():
-			timer.Stop()
-			if cerr := ctx.Err(); cerr != nil {
-				return nil, cerr
-			}
-			return nil, errorf(CodeDatabaseBusy, err, "another program holds the usage database locked")
-		}
-		if pause < maxPause {
-			pause *= 2
-		}
+	var insert *sql.Stmt
+	err := retryBusy(ctx, wait, func() (err error) {
+		insert, err = tryPrepare(ctx, db)
+		return err
+	})
+	if err != nil {
+		return nil, err
 	}
+	return insert, nil
 }
 
 // tryPrepare is one try of [prepare].
@@ -278,6 +249,16 @@ func prepareSchema(ctx context.Context, db *sql.DB) error {
 	}
 	if mode != "wal" {
 		return errorf(CodeDatabaseUnusable, nil, "the usage database is in journal mode "+mode+", not WAL")
+	}
+	// In WAL mode "NORMAL" cannot damage the database; a power failure can
+	// lose the last transactions, which a usage log can afford, and a commit
+	// no longer waits for the disk. The setting belongs to the connection.
+	// It is made here and not in the data source name, where the driver
+	// would run it while connecting, without the context, and wait the
+	// whole busy timeout for a locked file. A connection that database/sql
+	// opens anew later has SQLite's default, which is the safer one.
+	if _, err := db.ExecContext(ctx, "PRAGMA synchronous = NORMAL"); err != nil {
+		return errorf(CodeDatabaseUnusable, err, "cannot configure the usage database")
 	}
 	if v == SchemaVersion {
 		return nil
@@ -318,7 +299,7 @@ func newer(found int) *Error {
 // [ErrQueueFull] is returned.
 func (l *Log) Record(ctx context.Context, e Event) error {
 	if err := ctx.Err(); err != nil {
-		return err
+		return cancelled(err)
 	}
 	r, err := e.toRow(l.now, l.query)
 	if err != nil {
@@ -423,7 +404,7 @@ func (l *Log) Close() error {
 			l.errMu.Unlock()
 		}
 		if err := l.insert.Close(); err != nil {
-			errs = append(errs, err)
+			errs = append(errs, errorf(CodeDatabaseUnusable, err, "cannot close the insert statement"))
 		}
 		if err := l.db.Close(); err != nil {
 			errs = append(errs, errorf(CodeDatabaseUnusable, err, "cannot close the usage database"))
