@@ -1,6 +1,6 @@
 {
-  "_note": "Finding Q7, with C2, in docs/spec-findings.md. Staleness for the exclude_stale filter (SPEC §15.7): `age_days` is the UTC calendar day of `on` minus the UTC calendar day of `validated`, and the unit is stale when `age_days > max_age_days`. The spec says `(today − validated_date) > max_age_days (using semver date comparison)`; a date has no semantic version, and the time zone of today is not given. `age_days` is null when it cannot be computed. The expected ages were computed with Python's datetime.date subtraction, not with the Go code under test.",
-  "finding": "Q7",
+  "_note": "Finding Q7, with C2, in docs/spec-findings.md. Staleness for the exclude_stale filter (SPEC §15.7): `age_days` is the UTC calendar day of `on` minus the UTC calendar day of `validated`, and the unit is stale when `age_days > max_age_days`. The spec says `(today − validated_date) > max_age_days (using semver date comparison)`; a date has no semantic version, and the time zone of today is not given. `age_days` is null when it cannot be computed. The expected ages were computed with Python's datetime.date subtraction, not with the Go code under test. A vector with `open: true` pins the answer the spec text gives today to a question it does not decide in words (L7 and L8 in docs/findings-inbox/leaf-review.md): a `validated` in the future, and a `max_age_days` of zero or less. The answer may change when the spec decides.",
+  "finding": "Q7; L7 and L8 of docs/findings-inbox/leaf-review.md",
   "spec": "SPEC.md §3.7, §15.7",
   "vectors": [
     {
@@ -73,7 +73,8 @@
       "max_age_days": 30,
       "age_days": -9,
       "stale": false,
-      "note": "A negative age is not stale."
+      "open": true,
+      "note": "The age is -9 days, which is not greater than 30: a unit validated in the future is fresh, and stays fresh until 30 days after that date (L7)."
     },
     {
       "name": "evaluation-instant-same-day",
@@ -128,6 +129,46 @@
       "age_days": 3652058,
       "stale": false,
       "note": "3652058 days: more than a 64-bit count of nanoseconds can hold, so the days must be counted from the calendar."
+    },
+    {
+      "name": "validated-at-the-end-of-the-calendar",
+      "validated": "9999-12-31",
+      "on": "2026-06-01",
+      "max_age_days": 0,
+      "age_days": -2912291,
+      "stale": false,
+      "open": true,
+      "note": "A validated of 9999-12-31 is never stale within any reader's lifetime: the formula has no rule against a date in the future (L7)."
+    },
+    {
+      "name": "max-age-days-zero",
+      "validated": "2026-06-01",
+      "on": "2026-06-01",
+      "max_age_days": 0,
+      "age_days": 0,
+      "stale": false,
+      "open": true,
+      "note": "max_age_days 0: fresh on the day of validation, stale from the next day. The formula gives it; the field's description does not say whether 0 is allowed (L8)."
+    },
+    {
+      "name": "max-age-days-negative",
+      "validated": "2026-06-01",
+      "on": "2026-06-01",
+      "max_age_days": -1,
+      "age_days": 0,
+      "stale": true,
+      "open": true,
+      "note": "max_age_days -1: the age 0 is greater than -1, so the unit is stale on the day it was validated, and always after (L8)."
+    },
+    {
+      "name": "max-age-days-negative-validated-in-the-future",
+      "validated": "2026-06-10",
+      "on": "2026-06-01",
+      "max_age_days": -30,
+      "age_days": -9,
+      "stale": true,
+      "open": true,
+      "note": "The age is -9 days and max_age_days is -30: -9 is greater than -30, so a unit validated in the future is stale (L7 with L8)."
     },
     {
       "name": "absent-validated",

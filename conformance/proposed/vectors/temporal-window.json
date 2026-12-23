@@ -1,5 +1,5 @@
 {
-  "_note": "Finding Q7 (dates and time), with C2 (pure functions have no vectors), in docs/spec-findings.md. Each vector gives a validity window (SPEC §4.22), an as_of value (§15.13) and whether the unit is active. A bound and an as_of are each a date (YYYY-MM-DD, the whole UTC day) or an RFC 3339 datetime (one instant). Both bounds are inclusive. The unit is active when the window and the as_of share at least one instant. null is an absent bound. `error`, when present, is the code of the value that cannot be parsed; such a vector is never active. The spec text gives `valid_from <= as_of <= valid_until` and no rule for comparing a date with a datetime or for the time zone; these vectors state the rule this project proposes.",
+  "_note": "Finding Q7 (dates and time), with C2 (pure functions have no vectors), in docs/spec-findings.md. Each vector gives a validity window (SPEC §4.22), an as_of value (§15.13) and whether the unit is active. A bound and an as_of are each a date (YYYY-MM-DD, the whole UTC day) or an RFC 3339 datetime (one instant). Both bounds are inclusive. The unit is active when the window and the as_of share at least one instant. null is an absent bound: that end is open. An empty string is a bound that was written and cannot be read, like any other text that is not a date; it is not an absent bound (L10 in docs/findings-inbox/leaf-review.md). `error`, when present, is the code of the value that cannot be parsed; such a vector is never active. The spec text gives `valid_from <= as_of <= valid_until` and no rule for comparing a date with a datetime or for the time zone; these vectors state the rule this project proposes.",
   "finding": "Q7",
   "spec": "SPEC.md §4.22, §15.12, §15.13; RFC-0010",
   "vectors": [
@@ -355,6 +355,24 @@
       "active": false,
       "error": "temporal_bound_invalid",
       "note": "An as_of that is not a date or a datetime is an error, not today."
+    },
+    {
+      "name": "written-empty-valid-until",
+      "valid_from": null,
+      "valid_until": "",
+      "as_of": "2026-06-01",
+      "active": false,
+      "error": "temporal_bound_invalid",
+      "note": "valid_until: \"\" was written and is not a date. The window is never active; read as an absent bound it would be open for ever."
+    },
+    {
+      "name": "written-empty-valid-from",
+      "valid_from": "",
+      "valid_until": "2099-12-31",
+      "as_of": "2026-06-01",
+      "active": false,
+      "error": "temporal_bound_invalid",
+      "note": "valid_from: \"\" was written and is not a date. The window is never active, although the as_of is before valid_until."
     }
   ]
 }

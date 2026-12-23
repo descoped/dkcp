@@ -13,8 +13,11 @@ const vectorDir = "../conformance/proposed/vectors/"
 // The numbers of vectors the files hold. A test that reads fewer has lost
 // cases, so each test asserts its count.
 const (
-	wantWindowVectors    = 43
-	wantStalenessVectors = 16
+	wantWindowVectors    = 45
+	wantStalenessVectors = 20
+	// The staleness vectors that pin today's answer to a question the
+	// spec leaves open (L7 and L8 in docs/findings-inbox/leaf-review.md).
+	wantOpenStalenessVectors = 5
 )
 
 func readVectors(t *testing.T, name string, into any) {
@@ -28,11 +31,13 @@ func readVectors(t *testing.T, name string, into any) {
 	}
 }
 
-func str(p *string) string {
+// field turns a vector's value into a Field: null is an absent field, and
+// a string, also the empty string, is a field written as text.
+func field(p *string) Field {
 	if p == nil {
-		return ""
+		return nil
 	}
-	return *p
+	return Text(*p)
 }
 
 func code(err error) string {
@@ -60,7 +65,7 @@ func TestConformanceWindowVectors(t *testing.T) {
 	ran := 0
 	for _, v := range file.Vectors {
 		t.Run(v.Name, func(t *testing.T) {
-			w, werr := ParseWindow(str(v.ValidFrom), str(v.ValidUntil))
+			w, werr := ParseWindow(field(v.ValidFrom), field(v.ValidUntil))
 			asOf, aerr := ParseBound(v.AsOf)
 			if got := code(errors.Join(werr, aerr)); got != v.Error {
 				t.Errorf("error code = %q, want %q", got, v.Error)
@@ -84,21 +89,21 @@ func TestConformanceStalenessVectors(t *testing.T) {
 			Name       string  `json:"name"`
 			Validated  *string `json:"validated"`
 			On         string  `json:"on"`
-			MaxAgeDays int     `json:"max_age_days"`
+			MaxAgeDays int64   `json:"max_age_days"`
 			AgeDays    *int64  `json:"age_days"`
 			Stale      bool    `json:"stale"`
 			Error      string  `json:"error"`
+			Open       bool    `json:"open"`
 		} `json:"vectors"`
 	}
 	readVectors(t, "temporal-staleness.json", &file)
-	ran := 0
+	ran, open := 0, 0
 	for _, v := range file.Vectors {
+		if v.Open {
+			open++
+		}
 		t.Run(v.Name, func(t *testing.T) {
-			var validated Bound
-			var verr error
-			if v.Validated != nil {
-				validated, verr = ParseBound(*v.Validated)
-			}
+			validated, verr := ParseField(field(v.Validated))
 			on, oerr := ParseBound(v.On)
 			if got := code(errors.Join(verr, oerr)); got != v.Error {
 				t.Errorf("error code = %q, want %q", got, v.Error)
@@ -116,8 +121,8 @@ func TestConformanceStalenessVectors(t *testing.T) {
 		})
 		ran++
 	}
-	if ran != wantStalenessVectors {
-		t.Fatalf("ran %d vectors, want %d", ran, wantStalenessVectors)
+	if ran != wantStalenessVectors || open != wantOpenStalenessVectors {
+		t.Fatalf("ran %d vectors, %d of them open, want %d and %d", ran, open, wantStalenessVectors, wantOpenStalenessVectors)
 	}
 }
 
@@ -243,13 +248,14 @@ func TestInvalidValuesFailClosed(t *testing.T) {
 	}
 }
 
-// Rule: ParseWindow reports both ends and leaves a failed end invalid.
+// Rule: ParseWindow reports both ends and leaves a failed end invalid. An
+// end that was not written is open.
 func TestParseWindow(t *testing.T) {
-	w, err := ParseWindow("", "")
+	w, err := ParseWindow(nil, nil)
 	if err != nil || !w.From.IsZero() || !w.Until.IsZero() {
-		t.Fatalf("empty strings must give open ends: %+v, %v", w, err)
+		t.Fatalf("absent fields must give open ends: %+v, %v", w, err)
 	}
-	w, err = ParseWindow("nope", "2026-13-40")
+	w, err = ParseWindow(Text("nope"), Text("2026-13-40"))
 	if err == nil {
 		t.Fatal("want an error")
 	}
@@ -260,9 +266,13 @@ func TestParseWindow(t *testing.T) {
 	if w.From.Valid() || w.Until.Valid() || w.From.IsZero() || w.Until.IsZero() {
 		t.Errorf("failed ends must be invalid: %+v", w)
 	}
-	w, err = ParseWindow("2026-04-01", "bad")
+	w, err = ParseWindow(Text("2026-04-01"), Text("bad"))
 	if code(err) != CodeBoundInvalid || !w.From.Valid() || w.Until.Valid() {
 		t.Errorf("one bad end: %+v, %v", w, err)
+	}
+	w, err = ParseWindow(Text("2026-04-01"), nil)
+	if err != nil || w.From.String() != "2026-04-01" || !w.Until.IsZero() {
+		t.Errorf("one end written: %+v, %v", w, err)
 	}
 }
 
@@ -301,8 +311,15 @@ func TestEmpty(t *testing.T) {
 		{"2026-06-01", "", false},
 		{"", "", false},
 	}
+	// In this table "" is an end that was not written.
+	written := func(s string) Field {
+		if s == "" {
+			return nil
+		}
+		return Text(s)
+	}
 	for _, c := range cases {
-		w, err := ParseWindow(c.from, c.until)
+		w, err := ParseWindow(written(c.from), written(c.until))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -380,7 +397,10 @@ func FuzzParseBound(f *testing.F) {
 		f.Add(s, s)
 	}
 	f.Fuzz(func(t *testing.T, a, b string) {
-		w, _ := ParseWindow(a, b)
+		w, werr := ParseWindow(Text(a), Text(b))
+		if (werr == nil) != (w.From.Valid() && w.Until.Valid()) {
+			t.Fatalf("ParseWindow(%q, %q): error %v, window %+v", a, b, werr, w)
+		}
 		asOf, err := ParseBound(b)
 		if err == nil && !asOf.Valid() {
 			t.Fatalf("no error and not valid: %q", b)

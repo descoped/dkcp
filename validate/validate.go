@@ -32,11 +32,11 @@ const SpecVersion = "0.34"
 // does not need the current time.
 type Options struct {
 	// Now is the time to judge validity windows against. When it is zero,
-	// the one rule that needs the current time (an expired valid_until with
-	// no successor) does not run, and an info notice with the code
-	// temporal_expiry_not_checked says so when the manifest has a
-	// valid_until that the rule would have judged. The library never reads
-	// the clock itself.
+	// or outside the years 0000 to 9999, the one rule that needs the
+	// current time (an expired valid_until with no successor) does not
+	// run, and an info notice with the code temporal_expiry_not_checked
+	// says so when the manifest has a valid_until that the rule would have
+	// judged. The library never reads the clock itself.
 	Now time.Time
 
 	// Strict raises to an error the warnings for input that breaks a MUST of
@@ -142,7 +142,7 @@ type checker struct {
 	// unit is the id of the unit being checked, for diagnostics.
 	unit string
 	// expiryNotChecked is set when a window that the expiry rule would
-	// judge was met and Options.Now is zero.
+	// judge was met and Options.Now is zero or not a usable time.
 	expiryNotChecked bool
 }
 

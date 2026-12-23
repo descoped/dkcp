@@ -711,3 +711,54 @@ units:
 		t.Error("the fields of the model must stay as written")
 	}
 }
+
+// TestFieldWrittenAsEmptyTextIsSet: the first step of the rule that a
+// validity window with an end written as "" is never active. The model must
+// keep the difference between a field that was not written and one written
+// as the empty string, and a unit's empty string must not give way to the
+// root's value: both would make the window open at that end.
+//
+// Rule: a text field written as "" is set, with the empty string as its
+// value. Only a field that is missing or written as null is absent.
+func TestFieldWrittenAsEmptyTextIsSet(t *testing.T) {
+	m, _ := parse(t, `
+project: p
+temporal: {valid_from: "2020-01-01", valid_until: "2099-01-01"}
+units:
+  - {id: quoted, validated: "", temporal: {valid_until: ""}}
+  - {id: single, temporal: {valid_from: ''}}
+  - {id: tilde, validated: ~, temporal: {valid_until: ~}}
+  - {id: bare, temporal: {valid_until: }}
+  - {id: none}
+`)
+	units := m.Units.Value()
+	written := func(o manifest.Opt[string]) bool {
+		text, ok := o.Get()
+		return ok && text == "" && o.IsSet() && !o.IsAbsent() && !o.IsInvalid()
+	}
+
+	quoted := m.EffectiveTemporal(&units[0])
+	if !written(quoted.ValidUntil) {
+		t.Errorf(`valid_until: "" must be set to the empty string, got %q (absent %v)`, quoted.ValidUntil.Value(), quoted.ValidUntil.IsAbsent())
+	}
+	if quoted.ValidFrom.Value() != "2020-01-01" {
+		t.Errorf("valid_from was not written and comes from the root, got %q", quoted.ValidFrom.Value())
+	}
+	if !written(units[0].Validated) {
+		t.Error(`validated: "" must be set to the empty string`)
+	}
+	single := m.EffectiveTemporal(&units[1])
+	if !written(single.ValidFrom) || single.ValidUntil.Value() != "2099-01-01" {
+		t.Errorf("valid_from: '' must be set to the empty string, got from %q until %q", single.ValidFrom.Value(), single.ValidUntil.Value())
+	}
+	// null in both spellings is absent, and the root's value applies.
+	for _, i := range []int{2, 3, 4} {
+		w := m.EffectiveTemporal(&units[i])
+		if w.ValidUntil.Value() != "2099-01-01" || w.ValidFrom.Value() != "2020-01-01" {
+			t.Errorf("unit %s: window %q to %q, want the root's", units[i].ID.Value(), w.ValidFrom.Value(), w.ValidUntil.Value())
+		}
+	}
+	if !units[2].Validated.IsAbsent() {
+		t.Error("validated: ~ is absent")
+	}
+}
