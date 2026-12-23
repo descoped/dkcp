@@ -951,3 +951,33 @@ func TestSensitivityForCeiling(t *testing.T) {
 		})
 	}
 }
+
+// TestUnreadableSensitivityHasTwoReadings pins the two readings of a
+// sensitivity that is written and cannot be read, side by side. The label
+// is restricted, the strictest label there is (EffectiveSensitivity, the
+// pair limiting-fields/sensitivity-wrong-type). The rank under a ceiling is
+// unknown, which is above every ceiling (SensitivityForCeiling): with the
+// label as the rank, a ceiling of restricted would let the unit through.
+// A unit that writes nothing is unknown in both.
+func TestUnreadableSensitivityHasTwoReadings(t *testing.T) {
+	for _, written := range []string{`[restricted]`, `secret`, `3`, `{level: public}`, `""`, `Restricted`} {
+		t.Run(written, func(t *testing.T) {
+			m, _ := parse(t, "project: p\ncompliance: {sensitivity: public}\nunits:\n  - {id: a, sensitivity: "+written+"}\n")
+			u := &m.Units.Value()[0]
+			if label, ok := m.EffectiveSensitivity(u).Get(); !ok || label != manifest.SensitivityRestricted {
+				t.Errorf("EffectiveSensitivity = %q, %v; want restricted", label, ok)
+			}
+			if level, known := m.SensitivityForCeiling(u); known || level != "" {
+				t.Errorf("SensitivityForCeiling = %q, %v; want unknown", level, known)
+			}
+		})
+	}
+	m, _ := parse(t, "project: p\nunits:\n  - {id: a}\n")
+	u := &m.Units.Value()[0]
+	if !m.EffectiveSensitivity(u).IsAbsent() {
+		t.Error("nothing written: the label must not be set")
+	}
+	if _, known := m.SensitivityForCeiling(u); known {
+		t.Error("nothing written: the rank must be unknown")
+	}
+}

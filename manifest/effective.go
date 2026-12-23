@@ -319,6 +319,13 @@ func (m *Manifest) EffectiveCompliance(u *Unit) Compliance {
 // wrong type or outside the vocabulary, reads as restricted. The
 // specification says to ignore an unknown value (SPEC §4.12), which would
 // let a misspelled "restricted" fall back to a lower root value.
+//
+// The result is the label to show and to gate a single unit on. It is not
+// the value to compare with a ceiling ("nothing above internal"): for that
+// use SensitivityForCeiling, which reads the visibility block first and
+// gives an unreadable value as unknown, above every ceiling. Under a
+// ceiling of restricted the label restricted would let the unit through,
+// although nobody could read its level.
 func (m *Manifest) EffectiveSensitivity(u *Unit) Opt[string] {
 	if !u.Sensitivity.IsAbsent() {
 		return restrictText(u.Sensitivity, isSensitivity, SensitivityRestricted)

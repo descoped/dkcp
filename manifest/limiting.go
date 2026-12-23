@@ -420,6 +420,13 @@ func SensitivityRank(level string) (rank int, ok bool) {
 // other root default yields to the unit's own value. And this reading is
 // stricter than EffectiveSensitivity, which gives an unreadable value as
 // restricted: under a ceiling of restricted that would return the unit.
+//
+// The two functions answer two questions and both are right for theirs.
+// EffectiveSensitivity is the label of the unit: what to show, and what to
+// gate one unit on, where restricted is the strictest answer there is.
+// SensitivityForCeiling is the rank under a ceiling, where the strictest
+// answer is "above every ceiling". Use this function for a ceiling and
+// never the label.
 func (m *Manifest) SensitivityForCeiling(u *Unit) (level string, known bool) {
 	rank := m.ceilingRank(u)
 	if rank < 0 {
