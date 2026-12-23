@@ -45,6 +45,16 @@ const (
 	// empty, is not text, is longer than 64 characters, or contains a
 	// character outside lowercase letters, digits, dots and hyphens.
 	CompositionPrefixInvalid Code = "composition_prefix_invalid"
+	// CompositionPrefixConflict (error): two manifests would have units
+	// under one prefix, by the same "as" value on two includes or through an
+	// include without a prefix that uses the prefix itself. A reference in
+	// one of them could then name a unit of the other.
+	CompositionPrefixConflict Code = "composition_prefix_conflict"
+	// CompositionIDInvalid (error): a manifest that takes part in a
+	// composition declares a unit id that contains a colon, the separator
+	// of a prefix and an id, and the unit does not replace a unit that an
+	// include of the same manifest supplies.
+	CompositionIDInvalid Code = "composition_id_invalid"
 	// CompositionIntegrityFailed (error): a declared pin of an include does
 	// not match the bytes read, or cannot be read (SPEC §3.11, "failed").
 	CompositionIntegrityFailed Code = "composition_integrity_failed"

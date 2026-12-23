@@ -377,24 +377,18 @@ func TestHostileManyOverridesOfOneUnit(t *testing.T) {
 }
 
 // Hostile input: an included manifest writes an id with a colon, so that it
-// equals the prefixed id of a unit of another include. The later include
-// wins, as for any collision, and the collision is reported with both
-// sources; the provenance says where the unit that remains came from.
+// equals the prefixed id of a unit of another include. The composition is
+// refused (finding K20): later wins is a rule for ids that are the author's
+// own, and this one lies in the namespace of another include.
 func TestHostilePrefixCollision(t *testing.T) {
 	files := map[string]string{
 		"knowledge.yaml": doc(includes("source: platform.yaml\nas: platform", "source: other.yaml")),
 		"platform.yaml":  doc("", u("deploy", "access: restricted")),
 		"other.yaml":     doc("", "  - id: \"platform:deploy\"\n    path: d.md\n    intent: \"x\"\n    scope: global\n    audience: [agent]\n"),
 	}
-	res := ok(t, files)
-	wantIDs(t, res, "platform:deploy")
-	_, p := unitOf(t, res, "platform:deploy")
-	if res.Sources[p.Source].ID.Name != "other.yaml" || p.DeclaredID != "platform:deploy" {
-		t.Errorf("provenance = %+v", p)
-	}
-	collisions := find(res.Diagnostics, diag.CompositionIDCollision)
-	if len(collisions) != 1 || !strings.Contains(collisions[0].Message, "platform.yaml") || !strings.Contains(collisions[0].Message, "other.yaml") {
-		t.Errorf("diagnostics = %v", res.Diagnostics)
+	refused := find(run(t, files).Diagnostics, diag.CompositionIDInvalid)
+	if len(refused) != 1 || refused[0].Unit != "platform:deploy" || refused[0].Source != "other.yaml" {
+		t.Errorf("diagnostics = %v", refused)
 	}
 	// Two valid prefixes can never collide: a prefix holds no colon.
 	files["knowledge.yaml"] = doc(includes("source: platform.yaml\nas: \"a:b\""))

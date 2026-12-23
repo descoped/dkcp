@@ -187,7 +187,7 @@ func wantCodes(t *testing.T, res *Result, want ...diag.Code) {
 // u is the YAML of a unit with the given id and extra lines, each a field.
 func u(id string, fields ...string) string {
 	var b strings.Builder
-	b.WriteString("  - id: " + id + "\n    path: " + id + ".md\n    intent: \"What is " + id + "?\"\n    scope: global\n    audience: [agent]\n")
+	b.WriteString("  - id: " + id + "\n    path: " + strings.ReplaceAll(id, ":", "-") + ".md\n    intent: \"What is " + id + "?\"\n    scope: global\n    audience: [agent]\n")
 	for _, f := range fields {
 		b.WriteString("    " + strings.ReplaceAll(f, "\n", "\n    ") + "\n")
 	}

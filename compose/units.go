@@ -73,6 +73,9 @@ func clearContentDefaults(m *manifest.Manifest) {
 	m.Compliance = manifest.Opt[manifest.Compliance]{}
 }
 
+// separator joins the prefix of an include and an id (SPEC §3.11).
+const separator = ":"
+
 // maxPrefixLength is the longest "as" prefix. The prefix is written onto
 // every id and every reference of the include, so without a limit a small
 // file could be multiplied into any amount of memory.
@@ -99,7 +102,7 @@ func validPrefix(s string) bool {
 // names nothing and is left alone.
 func qualify(o manifest.Opt[string], prefix string) manifest.Opt[string] {
 	if id, ok := o.Get(); ok && id != "" {
-		return o.With(prefix + ":" + id)
+		return o.With(prefix + separator + id)
 	}
 	return o
 }
@@ -107,9 +110,11 @@ func qualify(o manifest.Opt[string], prefix string) manifest.Opt[string] {
 // prefixUnit returns the unit with the prefix on its id and on every
 // reference to a unit id it holds: depends_on, supersedes,
 // temporal.superseded_by, discovery.contradicted_by, the summary and chunk
-// references of hints, and the uses of each step. Every reference gets the prefix, also one that names no
-// unit of the included manifest, so that it can never come to name a unit
-// of another manifest. Aliases are not ids and are not changed.
+// references of hints, and the uses of each step. Every reference gets the
+// prefix, also one that names no unit of the included manifest. Because the
+// prefix belongs to that manifest alone (claimPrefix, mergeLocal), such a
+// reference does not come to name a unit of another manifest. Aliases are
+// not ids and are not changed.
 func prefixUnit(u manifest.Unit, prefix string) manifest.Unit {
 	u.ID = qualify(u.ID, prefix)
 	u.Supersedes = qualify(u.Supersedes, prefix)
@@ -118,7 +123,7 @@ func prefixUnit(u manifest.Unit, prefix string) manifest.Unit {
 		for i, dep := range deps {
 			out[i] = dep
 			if dep != "" {
-				out[i] = prefix + ":" + dep
+				out[i] = prefix + separator + dep
 			}
 		}
 		u.DependsOn = u.DependsOn.With(out)

@@ -31,9 +31,16 @@ type resolved struct {
 	rels  []manifest.Relationship
 	// height is the longest chain of includes below this manifest.
 	height int
-	// kept are the id prefixes, each ending in a colon, under which the
-	// units of a failed include would have been, had it been read.
-	kept []string
+	// claims are the prefixes in the ids of its units, each with the
+	// manifest it belongs to.
+	claims []claim
+}
+
+// claim says which manifest a prefix belongs to. Every id and every
+// reference that begins with the prefix comes from that manifest.
+type claim struct {
+	prefix string
+	source int
 }
 
 // composer holds the state of one run.
@@ -323,13 +330,13 @@ func (c *composer) resolve(idx, depth int) *resolved {
 	if !c.halted {
 		c.applyOverrides(mg, idx, comp.Overrides.Value())
 		excluded := c.applyExcludes(mg, idx, comp.Excludes.Value())
-		c.mergeLocal(mg, idx, m, isEntry)
+		c.mergeLocal(mg, idx, m, isEntry, excluded)
 		c.checkExcluded(mg, idx, comp.Excludes.Value(), excluded)
 	}
 
 	r.units, r.prov = mg.compact()
 	r.rels = mg.rels
-	r.kept = mg.kept
+	r.claims = mg.claims
 	c.stack = c.stack[:len(c.stack)-1]
 	c.state[idx] = stateDone
 	c.done[idx] = r
@@ -444,7 +451,7 @@ func (c *composer) include(mg *merge, parent, i int, inc *manifest.Include, dept
 
 	// The pins are judged on the bytes that were read, before anything is
 	// parsed, and the same bytes are parsed afterwards.
-	keep, why := c.keepable(mg, child, prefix)
+	keep, why := c.keepable(child, prefix)
 	if c.res.Sources[child].Integrity == Failed && c.opts.KeepFailedIncludesAsPointers {
 		// The bytes failed the pin of an earlier entry, which was kept as
 		// a pointer. They are not what an author pinned, whatever this
@@ -460,7 +467,7 @@ func (c *composer) include(mg *merge, parent, i int, inc *manifest.Include, dept
 		c.warnf(diag.CompositionIncludeFailed, at,
 			"the bytes of %q fail the pin of another include; the manifest is not read, and the include is kept as a pointer with no units",
 			id.Name)
-		mg.kept = append(mg.kept, prefix+":")
+		c.claimPrefix(mg, at, parent, i, child, claim{prefix, child})
 		return 0, 0, "", false
 	}
 	state = c.checkPins(parent, i, inc, child, record, keep, why)
@@ -470,7 +477,7 @@ func (c *composer) include(mg *merge, parent, i int, inc *manifest.Include, dept
 		// Failed by this entry or by an earlier one: the bytes are not
 		// what an author pinned, and they are not parsed.
 		if c.res.Includes[record].Pointer {
-			mg.kept = append(mg.kept, prefix+":")
+			c.claimPrefix(mg, at, parent, i, child, claim{prefix, child})
 		}
 		return 0, 0, "", false
 	}
@@ -506,10 +513,11 @@ func (c *composer) include(mg *merge, parent, i int, inc *manifest.Include, dept
 // ids are unknown. Leaving them out must not change what another unit is.
 // Within one list a later include replaces a unit of an earlier one with
 // the same id, so the units left out could have replaced any earlier unit
-// whose id they could have had. With a prefix their ids all begin with it;
-// the include is kept only when no earlier unit has such an id. Without a
-// prefix they could have had any id, and the include is not kept.
-func (c *composer) keepable(mg *merge, child int, prefix string) (keep bool, why string) {
+// whose id they could have had. With a prefix their ids all begin with it,
+// and a prefix belongs to one manifest (claimPrefix), so no unit of another
+// manifest has such an id. Without a prefix they could have had any id, and
+// the include is not kept.
+func (c *composer) keepable(child int, prefix string) (keep bool, why string) {
 	switch {
 	case !c.opts.KeepFailedIncludesAsPointers:
 		return false, ""
@@ -517,21 +525,45 @@ func (c *composer) keepable(mg *merge, child int, prefix string) (keep bool, why
 		return false, "; it cannot be kept as a pointer: another include has already read these bytes into the composition"
 	case prefix == "":
 		return false, "; it cannot be kept as a pointer: it has no \"as\" prefix, so its units could have replaced units of earlier includes"
-	case mg.carries(prefix + ":"):
-		return false, "; it cannot be kept as a pointer: a unit of an earlier include carries its prefix and could have been replaced"
 	}
 	return true, ""
 }
 
-// carries reports whether a unit that is still part of the merge has an id
-// that begins with prefix.
-func (m *merge) carries(prefix string) bool {
-	for i := range m.units {
-		if !m.dead[i] && strings.HasPrefix(m.units[i].ID.Value(), prefix) {
+// claimPrefix records that a prefix belongs to a manifest in the merge of
+// source parent, for include entry i, which names source child. It reports
+// false, after an error, when the prefix already belongs to another
+// manifest.
+//
+// The prefix is what keeps a reference inside its own manifest. A reference
+// that names no unit there takes the prefix and still names no unit, but
+// only while no other manifest can supply an id under the same prefix. So a
+// prefix belongs to one manifest: a second include with the same "as" value
+// and another source is refused, and so is an include without a prefix that
+// brings units of another manifest under it. The same manifest reached by
+// two paths has the same units and the same references, and is no conflict.
+//
+// The claim is made for the prefix and not for the units: an include that
+// is kept as a pointer, or whose units are all excluded, holds its prefix.
+func (c *composer) claimPrefix(mg *merge, at where, parent, i, child int, cl claim) bool {
+	for _, held := range mg.claims {
+		if held.prefix != cl.prefix {
+			continue
+		}
+		if held.source == cl.source {
 			return true
 		}
+		at.path = fmt.Sprintf("composition.includes[%d]", i)
+		via := ""
+		if child != cl.source {
+			via = fmt.Sprintf(", which %q includes,", diag.Clip(c.res.Sources[child].ID.Name, diag.MaxValueLength))
+		}
+		c.errorf(diag.CompositionPrefixConflict, at,
+			"the prefix %q belongs to %q in this manifest; %q%s cannot use it too, because a reference in one of them could then name a unit of the other",
+			cl.prefix, c.res.Sources[held.source].ID.Name, c.res.Sources[cl.source].ID.Name, fixed(via))
+		return false
 	}
-	return false
+	mg.claims = append(mg.claims, cl)
+	return true
 }
 
 // entryDiagnostic is the frame of a diagnostic about an include entry.
@@ -584,9 +616,9 @@ type merge struct {
 	dead  []bool
 	index map[string]int
 	rels  []manifest.Relationship
-	// kept are the id prefixes of the failed includes kept as pointers, of
-	// this list and of the manifests it includes.
-	kept []string
+	// claims are the prefixes in use in this list, each with the manifest
+	// it belongs to.
+	claims []claim
 	// owned marks the units whose Overridden list this merge has copied.
 	owned map[int]bool
 	// relSeen keeps a relationship that arrives twice, through two paths to
@@ -634,22 +666,18 @@ func (m *merge) compact() ([]manifest.Unit, []Provenance) {
 // mergeInclude adds the units of the composed manifest child to the units
 // of parent, as include entry i with the given prefix and state.
 func (c *composer) mergeInclude(mg *merge, parent, child int, cr *resolved, prefix string, state Integrity, i int) {
-	at := where{source: parent, path: fmt.Sprintf("composition.includes[%d]", i)}
-	// A failed include that the included manifest kept as a pointer left
-	// units out. Under this entry they would have replaced the earlier
-	// units with the same ids, so the rule of keepable holds here too.
-	for _, kept := range cr.kept {
-		if prefix != "" {
-			kept = prefix + ":" + kept
-		}
-		if mg.carries(kept) {
-			c.errorf(diag.CompositionIntegrityFailed, at,
-				"%q keeps a failed include as a pointer, and here a unit of an earlier include has an id that begins with %q: "+
-					"a unit of the failed include could have replaced it, so the composition cannot go on",
-				c.res.Sources[child].ID.Name, kept)
+	entry := &c.res.Sources[parent].Manifest.Composition.Value().Includes.Value()[i]
+	at := where{source: parent, path: fmt.Sprintf("composition.includes[%d]", i), line: entry.Line, column: entry.Column}
+	// Under a prefix, the prefixes of the included manifest stand behind
+	// it and belong to it. Without one they become prefixes of this list.
+	claims := cr.claims
+	if prefix != "" {
+		claims = []claim{{prefix, child}}
+	}
+	for _, cl := range claims {
+		if !c.claimPrefix(mg, at, parent, i, child, cl) {
 			return
 		}
-		mg.kept = append(mg.kept, kept)
 	}
 	for k := range cr.units {
 		if !c.spend(1, at) || !c.spendReferences(references(&cr.units[k]), at) {
@@ -785,7 +813,16 @@ func (c *composer) applyExcludes(mg *merge, idx int, excludes []manifest.Exclude
 
 // mergeLocal adds the units and relationships that source idx declares
 // itself. A unit with the id of an included unit replaces it as a whole.
-func (c *composer) mergeLocal(mg *merge, idx int, m *manifest.Manifest, isEntry bool) {
+//
+// An id that contains the separator is an id under a prefix. It is allowed
+// on a declared unit for one purpose: to replace the unit that an include of
+// this manifest supplies under that id, also when an exclude of this
+// manifest has removed it (excluded). References that name the id were
+// written for that unit, and the replacement is what the author of this
+// manifest chose. With no such unit the declaration adds a name to a
+// namespace that belongs to another manifest, where a reference that names
+// no unit would come to name this one; that is an error.
+func (c *composer) mergeLocal(mg *merge, idx int, m *manifest.Manifest, isEntry bool, excluded map[string]int) {
 	at := where{source: idx, path: "units"}
 	seal := !isEntry || hasIncludes(m)
 	dropped, firstDropped := 0, ""
@@ -807,8 +844,15 @@ func (c *composer) mergeLocal(mg *merge, idx int, m *manifest.Manifest, isEntry 
 			dropped++
 		}
 		if id := u.ID.Value(); id != "" {
-			if earlier, taken := mg.index[id]; taken {
-				here := where{source: idx, path: "units", unit: id, line: u.Line, column: u.Column}
+			here := where{source: idx, path: "units", unit: id, line: u.Line, column: u.Column}
+			earlier, taken := mg.index[id]
+			if _, removed := excluded[id]; seal && !taken && !removed && strings.Contains(id, separator) {
+				c.errorf(diag.CompositionIDInvalid, here,
+					"the unit id %q contains %q, which joins a prefix and an id; a unit may be declared under such an id only to replace the unit that an include of this manifest supplies, and none does",
+					id, separator)
+				continue
+			}
+			if taken {
 				c.infof(diag.CompositionLocalReplaces, here,
 					"the unit %q replaces the unit of that id included from %q",
 					id, c.res.Sources[mg.prov[earlier].Source].ID.Name)

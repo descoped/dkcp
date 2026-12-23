@@ -102,9 +102,9 @@ type Options struct {
 	//
 	// An include is kept this way only when leaving its units out cannot
 	// bring back a unit that they would have replaced: it must have an
-	// "as" prefix that no unit of an earlier include carries, and its bytes
-	// must not be part of the composition through another entry. In every
-	// other case the composition fails as it does without the option.
+	// "as" prefix, which belongs to it alone, and its bytes must not be part
+	// of the composition through another entry. In every other case the
+	// composition fails as it does without the option.
 	KeepFailedIncludesAsPointers bool
 }
 
