@@ -32,6 +32,8 @@ just interop-setup
 
 This exports `cli`, `shared`, `parsers` and `bridge/typescript` from the upstream checkout at the tag with
 `git archive` into `.interop/ref`, and builds there. Nothing is built or written inside the upstream checkout.
+The setup script is for macOS and Linux: it is a Bash script and uses the layout of a POSIX virtual environment
+(`.interop/py/bin/python`). The tests and `interop compare` need only Go and the committed files.
 
 - The checkout is found through `KCP_UPSTREAM` (default `~/Code/cantara/knowledge-context-protocol`). The script
   stops if tag `v0.34.0` is not commit `b5d39abdcf7719c9145634c085b9ed5f3dfba514` there.
@@ -44,8 +46,9 @@ This exports `cli`, `shared`, `parsers` and `bridge/typescript` from the upstrea
   from Maven Central and no personal repository or credential is used. `INTEROP_SKIP_JAVA=1` leaves it out.
 
 Packages come from the public npm registry, PyPI and Maven Central. The script fetches nothing else. It writes
-`.interop/build.json` with what was built and the versions of Node, npm, Python, PyYAML, Java, Maven and SnakeYAML.
-A full setup takes about ten seconds with warm package caches.
+`.interop/build.json` with what was built, the versions of the two libraries the build fixes (PyYAML and
+SnakeYAML) and the versions of Node, npm, Python, Java and Maven on this machine. A full setup takes about ten
+seconds with warm package caches.
 
 ## Running
 
@@ -59,6 +62,26 @@ A run replaces the records and raw output of each subject it ran, regenerates th
 `interop: the committed records are reproduced`. After adding an input, the failure lists the files that changed;
 review and commit them. A subject that is not built is skipped and its committed records stay as they are.
 
+### On another machine
+
+The check covers the records and `reference.json`, which identifies the reference and is the same everywhere. It
+does not cover the machine. The committed records were made on macOS on arm64 (`darwin/arm64`) with Node 26.15.0,
+npm 11.21.3, Python 3.13.17, Java 27.0.1.1 and Maven 3.10.3; `testdata/interop/host.json` says so.
+
+A run on another machine leaves `host.json` as it is and prints where the machine differs:
+
+```
+interop: this machine is not the one the committed records were made on:
+  node      24.1.0 here, 26.15.0 for the committed records
+  If the records differ, that may be why. Pass -record-host when you commit records made here.
+```
+
+The records are expected to be the same there, but that is not guaranteed: the tools' output comes from the
+runtime too. Another Node can word a JavaScript error or print a date differently, and another JDK may word the
+`ClassCastException` messages that several Java records hold differently. When the check fails on a machine that differs,
+compare the runtime first. When you regenerate records and commit them, run `just interop -record-host` so that
+`host.json` names the machine that made them.
+
 Other commands:
 
 ```sh
@@ -69,6 +92,10 @@ go test ./internal/interop/...                                     # needs no re
 
 `INTEROP_DIR` names the build directory relative to the repository root (default `.interop`). The committed
 records are made with the default, because the path of a generated input is part of its record.
+
+`-timeout` sets the time limit of one run of a tool, and of one session with the bridge (default 60 s). A tool
+that gives no answer within it is not an error of the run: its record says `no result within 1m0s`, as a
+validation with the verdict `error` or as the `error` of a query.
 
 ## Inputs
 
@@ -122,11 +149,14 @@ argument, and lists the ones the tool's own input schema (from `tools/list`) doe
 
 ```
 testdata/interop/
-  reference.json                      upstream tag and commit, toolchain versions, version of each subject
+  reference.json                      what the records describe: upstream tag and commit, version of each subject,
+                                      versions of PyYAML and SnakeYAML
+  host.json                           the machine the records were made on: platform, Node, npm, Python, Java, Maven
   records/<subject>/validate.json     one record per manifest
   records/<subject>/query.json        one record per query case
   raw/<subject>/validate.json         what the tool printed for each validation: exit code, stdout, stderr
   raw/<subject>/query/<case>.stdout   what the tool printed for a query, byte for byte (.stderr when not empty)
+  raw/<subject>/query/<case>.timeout  in place of the others when the tool gave no answer: the time limit
   raw/kcp-mcp/query/<case>.response.json   the JSON-RPC response line, and <case>.text, the text inside it
   diffs/<a>--<b>.txt                  the comparison of every pair of subjects that share an operation
   reports/fixture-disagreements.txt   fixtures whose expected outcome a subject does not meet
@@ -182,7 +212,7 @@ A validation record:
 | Field | Meaning |
 |---|---|
 | `input`, `input_sha256` | the manifest, relative to the repository root, and the SHA-256 of its bytes |
-| `exit_code` | the tool's exit status; absent for `kcp-mcp`, which is not one process per operation |
+| `exit_code` | the tool's exit status; absent for `kcp-mcp`, which is not one process per operation, and for a tool that gave no answer within the time limit |
 | `validation.verdict` | `valid` (accepted, with or without warnings), `invalid` (rejected), or `error` (the tool failed without a verdict: an uncaught exception or no answer within the time limit) |
 | `validation.parse_error` | the tool rejected the manifest while parsing, before validation |
 | `validation.errors`, `warnings` | the tool's own messages, in its order, unedited |
