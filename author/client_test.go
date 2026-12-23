@@ -1,0 +1,355 @@
+package author
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"strings"
+	"testing"
+
+	llmclient "github.com/descoped/llm-client/go"
+)
+
+// fakeKey looks like a key and is none. The tests look for it in everything
+// a client prints or returns.
+const fakeKey = "sk-test-0123456789abcdefghijklmnopqrstuvwxyz"
+
+func env(vars map[string]string) func(string) string {
+	return func(name string) string { return vars[name] }
+}
+
+// TestOpenReadsTheUsualVariable: each provider's key comes from its usual
+// environment variable, and the client that results has a chat.
+func TestOpenReadsTheUsualVariable(t *testing.T) {
+	cases := []struct{ provider, variable string }{
+		{"openai", "OPENAI_API_KEY"},
+		{"anthropic", "ANTHROPIC_API_KEY"},
+		{"gemini", "GEMINI_API_KEY"},
+		{"gemini", "GOOGLE_API_KEY"},
+		{"openrouter", "OPENROUTER_API_KEY"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.provider+"/"+tc.variable, func(t *testing.T) {
+			client, err := Open(Config{Provider: tc.provider, Model: "some-model"}, env(map[string]string{tc.variable: fakeKey}))
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer client.Close()
+			if client.Chat == nil || client.Model != "some-model" {
+				t.Errorf("client = %+v", client)
+			}
+			if _, err := Open(Config{Provider: tc.provider, Model: "some-model"}, env(nil)); err == nil {
+				t.Error("opened without a key")
+			} else if !strings.Contains(err.Error(), tc.variable) {
+				t.Errorf("the error does not name %s: %v", tc.variable, err)
+			}
+		})
+	}
+}
+
+// TestOpenNeverRevealsTheKey: the key is in no field, no printed form and no
+// error of the client.
+func TestOpenNeverRevealsTheKey(t *testing.T) {
+	client, err := Open(Config{Provider: "anthropic", Model: "some-model", EmbedModel: "e"}, env(map[string]string{"ANTHROPIC_API_KEY": fakeKey}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer client.Close()
+	for _, printed := range []string{fmt.Sprintf("%v", client), fmt.Sprintf("%+v", client), fmt.Sprintf("%#v", client)} {
+		if strings.Contains(printed, fakeKey) {
+			t.Errorf("a printed client holds the key")
+		}
+	}
+	// A key llm-client refuses (a line break cannot go into a header).
+	_, err = Open(Config{Provider: "openai", Model: "m"}, env(map[string]string{"OPENAI_API_KEY": fakeKey + "\nx"}))
+	if err == nil {
+		t.Fatal("a key with a line break was accepted")
+	}
+	if strings.Contains(err.Error(), fakeKey) {
+		t.Errorf("the error holds the key: %v", err)
+	}
+}
+
+// TestOpenConfiguration: the model has no default, the provider must be
+// known, and a named key variable replaces the usual one.
+func TestOpenConfiguration(t *testing.T) {
+	keys := env(map[string]string{"OPENAI_API_KEY": fakeKey, "MY_KEY": fakeKey})
+	notConfigured := func(cfg Config, getenv func(string) string) {
+		t.Helper()
+		_, err := Open(cfg, getenv)
+		var notSent *NotSentError
+		if !errors.As(err, &notSent) || notSent.Code != CodeNotConfigured {
+			t.Errorf("Open(%+v) = %v, want not_configured", cfg, err)
+		}
+	}
+	notConfigured(Config{Provider: "openai"}, keys)
+	notConfigured(Config{Provider: "openai", Model: "  "}, keys)
+	notConfigured(Config{Provider: "", Model: "m"}, keys)
+	notConfigured(Config{Provider: "system_one", Model: "m"}, keys)
+	notConfigured(Config{Provider: "no-such-provider", Model: "m"}, keys)
+	notConfigured(Config{Provider: "openai", Model: "m", Reasoning: "extreme"}, keys)
+	notConfigured(Config{Provider: "openai", Model: "m", KeyEnv: "UNSET_KEY"}, keys)
+	notConfigured(Config{Provider: "openai_compatible", Model: "m", BaseURL: "http://127.0.0.1:11434", KeyEnv: "UNSET_KEY"}, keys)
+
+	client, err := Open(Config{Provider: "anthropic", Model: "m", KeyEnv: "MY_KEY", Reasoning: "low", MaxOutputTokens: 900, CoerceViaToolUse: true}, keys)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer client.Close()
+	if client.Reasoning == nil || *client.Reasoning != llmclient.ReasoningLow || client.MaxOutputTokens != 900 || !client.CoerceViaToolUse {
+		t.Errorf("configuration not carried over: %+v", client)
+	}
+
+	local, err := Open(Config{Provider: "openai_compatible", Model: "m", BaseURL: "http://127.0.0.1:11434"}, env(nil))
+	if err != nil {
+		t.Fatalf("a local server without a key: %v", err)
+	}
+	defer local.Close()
+	if _, err := Open(Config{Provider: "openai_compatible", Model: "m", BaseURL: "https://llm.example.com"}, env(nil)); err == nil {
+		t.Error("a remote server without a key was accepted")
+	}
+}
+
+// TestOpenGivesTheEmbedder: a provider with embeddings gives the client its
+// embedder; one without leaves it nil.
+func TestOpenGivesTheEmbedder(t *testing.T) {
+	with, err := Open(Config{Provider: "openai", Model: "m", EmbedModel: "e"}, env(map[string]string{"OPENAI_API_KEY": fakeKey}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer with.Close()
+	if with.Embedder == nil || with.EmbedModel != "e" {
+		t.Error("openai gave no embedder")
+	}
+	without, err := Open(Config{Provider: "anthropic", Model: "m"}, env(map[string]string{"ANTHROPIC_API_KEY": fakeKey}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer without.Close()
+	if without.Embedder != nil {
+		t.Error("anthropic gave an embedder")
+	}
+}
+
+// TestClientNeedsChatAndModel: a client without a chat or a model sends
+// nothing. No model name is a default anywhere.
+func TestClientNeedsChatAndModel(t *testing.T) {
+	for name, client := range map[string]*Client{
+		"no chat":  {Model: testModel},
+		"no model": {Chat: &scriptedChat{text: "{}"}},
+	} {
+		_, err := client.Draft(context.Background(), DraftInput{Unit: testUnit})
+		var notSent *NotSentError
+		if !errors.As(err, &notSent) || notSent.Code != CodeNotConfigured {
+			t.Errorf("%s: %v, want not_configured", name, err)
+		}
+	}
+}
+
+// TestRequestShape: one call is a system message and a user message. The
+// system message opens with the prompt version and ends with the framing
+// rule; the user message is the context block and the document block; the
+// answer is bound by the operation's schema through ResponseFormatJSONSchema.
+func TestRequestShape(t *testing.T) {
+	client, chat := scripted(encode(t, validDraft()))
+	client.MaxOutputTokens = 777
+	effort := llmclient.ReasoningLow
+	client.Reasoning = &effort
+	if _, err := client.Draft(context.Background(), DraftInput{Project: "demo", Unit: testUnit, Others: testOthers}); err != nil {
+		t.Fatal(err)
+	}
+	req := chat.requests[0]
+	frame := Frame(testUnit.Path, testUnit.Content)
+
+	if req.Model != testModel || req.MaxTokens != 777 || req.Reasoning == nil || *req.Reasoning != llmclient.ReasoningLow {
+		t.Errorf("model, token limit or reasoning not as configured: %+v", req)
+	}
+	if req.Sampling != (llmclient.Sampling{}) {
+		t.Error("the request sets sampling, which some models refuse")
+	}
+	if len(req.Messages) != 2 || req.Messages[0].Role != llmclient.RoleSystem || req.Messages[1].Role != llmclient.RoleUser {
+		t.Fatalf("messages = %+v", req.Messages)
+	}
+	system := req.Messages[0].Content[0].(llmclient.TextBlock).Text
+	user := req.Messages[1].Content[0].(llmclient.TextBlock).Text
+	if !strings.HasPrefix(system, "prompt: "+DraftPromptVersion+"\n\n") {
+		t.Errorf("the system message does not open with the prompt version:\n%s", system)
+	}
+	if !strings.HasSuffix(system, frame.Rule) {
+		t.Error("the system message does not end with the framing rule")
+	}
+	if strings.Contains(system, "OAuth 2.0 bearer tokens") {
+		t.Error("document text is in the system message")
+	}
+	wantUser := `<kcp-context-` + frame.Tag + `>` + "\n" +
+		`{"project":"demo","unit":{"id":"auth","path":"docs/auth.md"},"units":[{"id":"overview","intent":"What is this project?"},{"id":"glossary","intent":"What do the project's terms mean?"}]}` +
+		"\n</kcp-context-" + frame.Tag + ">\n\n" + frame.Block
+	if user != wantUser {
+		t.Errorf("user message:\n%s\nwant:\n%s", user, wantUser)
+	}
+	format, ok := req.ResponseFormat.(llmclient.ResponseFormatJSONSchema)
+	if !ok {
+		t.Fatalf("response format is %T", req.ResponseFormat)
+	}
+	if raw, isRaw := format.Schema.(json.RawMessage); !isRaw || string(raw) != string(Schema(OpDraft)) {
+		t.Error("the schema is not the draft schema as JSON text")
+	}
+	if len(req.Tools) != 0 || req.ToolChoice != nil {
+		t.Error("tool coercion is on without being asked for")
+	}
+}
+
+// TestDefaultOutputLimit: without a configured limit the request asks for
+// DefaultMaxOutputTokens.
+func TestDefaultOutputLimit(t *testing.T) {
+	client, chat := scripted(encode(t, validDraft()))
+	if _, err := client.Draft(context.Background(), DraftInput{Unit: testUnit, Others: testOthers}); err != nil {
+		t.Fatal(err)
+	}
+	if got := chat.requests[0].MaxTokens; got != DefaultMaxOutputTokens {
+		t.Errorf("MaxTokens = %d, want %d", got, DefaultMaxOutputTokens)
+	}
+}
+
+// TestToolCoercionIsExplicit: with CoerceViaToolUse the answer is bound by a
+// forced tool call and read from the tool input; the same checks apply.
+func TestToolCoercionIsExplicit(t *testing.T) {
+	client, chat := scripted(encode(t, validDraft()))
+	client.CoerceViaToolUse = true
+	chat.tool = "kcp_draft"
+	draft, err := client.Draft(context.Background(), DraftInput{Unit: testUnit, Others: testOthers})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if draft.Kind != "knowledge" {
+		t.Errorf("draft = %+v", draft)
+	}
+	req := chat.requests[0]
+	if _, auto := req.ResponseFormat.(llmclient.ResponseFormatJSONSchema); auto {
+		t.Error("the request has a response format beside the tool")
+	}
+	if len(req.Tools) != 1 || req.Tools[0].Name != "kcp_draft" || req.ToolChoice != (llmclient.ToolChoiceTool{Name: "kcp_draft"}) {
+		t.Errorf("tools = %+v, choice = %+v", req.Tools, req.ToolChoice)
+	}
+
+	bad := validDraft()
+	bad["kind"] = "executable"
+	chat.text = encode(t, bad)
+	_, err = client.Draft(context.Background(), DraftInput{Unit: testUnit, Others: testOthers})
+	wantViolation(t, err, CodeKindNotAllowed, "kind")
+
+	chat.tool = "another_tool"
+	_, err = client.Draft(context.Background(), DraftInput{Unit: testUnit, Others: testOthers})
+	wantViolation(t, err, CodeMalformedOutput, "")
+}
+
+// TestDryRunSendsNothing: a dry run counts the calls and bytes of a batch
+// and makes no call.
+func TestDryRunSendsNothing(t *testing.T) {
+	client, chat := scripted(encode(t, validDraft()))
+	client.DryRun = true
+	units := []Unit{
+		testUnit,
+		{ID: "big", Path: "docs/big.md", Content: []byte(strings.Repeat("word ", 20000))},
+	}
+	for _, unit := range units {
+		draft, err := client.Draft(context.Background(), DraftInput{Project: "demo", Unit: unit, Others: testOthers})
+		if !IsDryRun(err) || draft != nil {
+			t.Fatalf("Draft in a dry run = %v, %v", draft, err)
+		}
+	}
+	if _, err := client.Summarize(context.Background(), SummarizeInput{Project: "demo", Unit: testUnit}); !IsDryRun(err) {
+		t.Fatalf("Summarize in a dry run = %v", err)
+	}
+	if chat.calls() != 0 {
+		t.Errorf("%d calls in a dry run", chat.calls())
+	}
+	usage := client.Usage()
+	if usage.Calls != 3 {
+		t.Errorf("Calls = %d, want 3", usage.Calls)
+	}
+	// The two small requests are mostly prompt and schema; the big one also
+	// carries MaxContentBytes of the document.
+	if usage.Bytes < MaxContentBytes || usage.Bytes > MaxContentBytes+3*8000 {
+		t.Errorf("Bytes = %d", usage.Bytes)
+	}
+
+	// The count is what a real run then sends.
+	client.DryRun = false
+	client.usage = Usage{}
+	for _, unit := range units {
+		if _, err := client.Draft(context.Background(), DraftInput{Project: "demo", Unit: unit, Others: testOthers}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := client.Summarize(context.Background(), SummarizeInput{Project: "demo", Unit: testUnit}); err == nil {
+		t.Fatal("the scripted draft passed as a summary")
+	}
+	if real := client.Usage(); real.Calls != usage.Calls || real.Bytes != usage.Bytes {
+		t.Errorf("a real run sent %+v, the dry run said %+v", real, usage)
+	}
+}
+
+// TestDryRunCountsCachedAnswersApart: an answer that is in the cache is not
+// counted as a call that would be sent.
+func TestDryRunCountsCachedAnswersApart(t *testing.T) {
+	cache, _ := openCache(t)
+	client, _ := scripted(encode(t, validDraft()))
+	client.Cache = cache
+	in := DraftInput{Project: "demo", Unit: testUnit, Others: testOthers}
+	if _, err := client.Draft(context.Background(), in); err != nil {
+		t.Fatal(err)
+	}
+	client.DryRun = true
+	client.usage = Usage{}
+	if _, err := client.Draft(context.Background(), in); !IsDryRun(err) {
+		t.Fatalf("Draft in a dry run = %v", err)
+	}
+	if usage := client.Usage(); usage.Calls != 0 || usage.Bytes != 0 || usage.CacheHits != 1 {
+		t.Errorf("usage = %+v", usage)
+	}
+}
+
+// TestMaxCallsStopsTheClient: after MaxCalls calls the next one is not sent.
+func TestMaxCallsStopsTheClient(t *testing.T) {
+	client, chat := scripted(encode(t, validDraft()))
+	client.MaxCalls = 2
+	in := DraftInput{Unit: testUnit, Others: testOthers}
+	for i := range 4 {
+		_, err := client.Draft(context.Background(), in)
+		var notSent *NotSentError
+		stopped := errors.As(err, &notSent) && notSent.Code == CodeMaxCalls
+		if (i < 2) == stopped {
+			t.Errorf("call %d: %v", i+1, err)
+		}
+	}
+	if chat.calls() != 2 || client.Usage().Calls != 2 {
+		t.Errorf("%d calls sent, usage %+v", chat.calls(), client.Usage())
+	}
+}
+
+// TestProviderErrorPassesThrough: an error of llm-client reaches the caller
+// with its kind, so the command can tell a rate limit from a bad key.
+func TestProviderErrorPassesThrough(t *testing.T) {
+	client, chat := scripted("")
+	chat.err = llmclient.NewStatusError(401, "bad key")
+	_, err := client.Draft(context.Background(), DraftInput{Unit: testUnit})
+	var providerErr *llmclient.LlmProviderError
+	if !errors.As(err, &providerErr) || providerErr.Kind != llmclient.ErrKindStatus {
+		t.Errorf("err = %v", err)
+	}
+}
+
+// TestUsageCountsTokens: the provider's token counts are added up.
+func TestUsageCountsTokens(t *testing.T) {
+	client, _ := scripted(encode(t, validDraft()))
+	for range 2 {
+		if _, err := client.Draft(context.Background(), DraftInput{Unit: testUnit, Others: testOthers}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if usage := client.Usage(); usage.Calls != 2 || usage.InputTokens != 200 || usage.OutputTokens != 40 {
+		t.Errorf("usage = %+v", usage)
+	}
+}
