@@ -7,6 +7,9 @@ import (
 	"encoding/base64"
 	"encoding/hex"
 	"encoding/pem"
+	"fmt"
+	"io"
+	"log/slog"
 )
 
 // pemTypePrivateKey is the PEM label of an unencrypted PKCS#8 private key (RFC 7468 §10).
@@ -77,6 +80,11 @@ func ParsePrivateKey(pemData []byte) (*PrivateKey, error) {
 	if !bytes.HasPrefix(pemData, []byte("-----BEGIN ")) {
 		return bad("the file does not start with a PEM block")
 	}
+	// pem.Decode also skips a block it cannot decode and returns the next one. A file with a damaged block and
+	// then a second key would load the second key without a word, so more than one block start is refused.
+	if bytes.Count(pemData, []byte("-----BEGIN")) != 1 {
+		return bad("the file does not hold exactly one PEM block")
+	}
 	block, rest := pem.Decode(pemData)
 	if block == nil {
 		return bad("the file has no PEM block")
@@ -123,9 +131,39 @@ func (k *PrivateKey) Algorithm() string {
 }
 
 // PublicKey returns the public key as an envelope and an allowlist carry it: the canonical base64 of the DER
-// SubjectPublicKeyInfo, in the encoding the registry gives for the algorithm.
+// SubjectPublicKeyInfo, in the encoding the registry gives for the algorithm. A key that was not made by
+// [GenerateKey] or [ParsePrivateKey] has no public key, and the result is empty.
 func (k *PrivateKey) PublicKey() string {
+	if !k.usable() {
+		return ""
+	}
 	return base64.StdEncoding.EncodeToString(k.publicKeyDER())
+}
+
+// usable reports whether the key holds the seeds its algorithm needs. The zero value does not.
+func (k *PrivateKey) usable() bool {
+	if k == nil || len(k.ed) != ed25519.PrivateKeySize {
+		return false
+	}
+	switch k.algorithm {
+	case EdDSA:
+		return k.mldsa == nil
+	case MLDSA65Ed25519:
+		return k.mldsa != nil
+	default:
+		return false
+	}
+}
+
+// Format writes the algorithm name and nothing else, for every verb. Without it, fmt prints the fields of the
+// struct, and the Ed25519 seed with them: in a "%v", in an error that wraps the key, in a text log line.
+func (k PrivateKey) Format(f fmt.State, _ rune) {
+	_, _ = io.WriteString(f, "signature.PrivateKey("+k.algorithm+")")
+}
+
+// LogValue keeps the seeds out of structured logs, whatever the handler does with a struct.
+func (k PrivateKey) LogValue() slog.Value {
+	return slog.StringValue("signature.PrivateKey(" + k.algorithm + ")")
 }
 
 func (k *PrivateKey) publicKeyDER() []byte {
@@ -138,6 +176,9 @@ func (k *PrivateKey) publicKeyDER() []byte {
 }
 
 func (k *PrivateKey) edPublic() []byte {
+	if len(k.ed) != ed25519.PrivateKeySize {
+		return nil
+	}
 	public, _ := k.ed.Public().(ed25519.PublicKey)
 	return public
 }
@@ -150,7 +191,7 @@ func (k *PrivateKey) MarshalPEM() ([]byte, error) {
 		prefixHex = compositePKCS8PrefixHex
 	}
 	der, err := hex.DecodeString(prefixHex)
-	if err != nil || len(k.ed) != ed25519.PrivateKeySize {
+	if err != nil || !k.usable() {
 		return nil, &Error{Reason: ReasonKeyMalformed, Detail: "the key was not made by this package"}
 	}
 	if k.mldsa != nil {
@@ -163,7 +204,7 @@ func (k *PrivateKey) MarshalPEM() ([]byte, error) {
 // sign returns the signature bytes of message in the key's algorithm.
 func (k *PrivateKey) sign(message []byte) ([]byte, error) {
 	row, registered := Lookup(k.algorithm)
-	if !registered || len(k.ed) != ed25519.PrivateKeySize {
+	if !registered || !k.usable() {
 		return nil, &Error{Reason: ReasonKeyMalformed, Detail: "the key was not made by this package"}
 	}
 	switch row.Construction {

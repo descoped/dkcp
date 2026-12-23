@@ -539,6 +539,22 @@ the edges. The full evidence, with the probes that were run, is in
 at the tag `kcp render` refuses upstream's manifest (`tier=failed`) and the reference bridge refuses to serve it,
 so all 16 questions over that manifest fail (section 11).
 
+**Independent review of the package.** A second, adversarial pass found no envelope, key or signature that
+verifies where the spec says `failed`. It checked the hybrid construction against the text of RFC 10073 (prefix,
+label, message representative, component order, the Appendix E vector), ran a differential fuzz of the envelope
+parser against an independent port of the seven rules (94 million executions, no difference beyond SG4 and SG6),
+and confirmed that each of six deliberately wrong builds of the combiner fails the self-test. It found three
+defects in key handling, all fixed: a private key printed its Ed25519 seed through `fmt` and a text log; a key
+file with a damaged first block silently loaded a second one; a zero-value key panicked. Two points it raised
+are now part of the API, because the spec leaves both to the consumer and says so nowhere:
+
+- An entry that was not checked (an unregistered or unimplemented algorithm) still carries the `key_id` and
+  `public_key` its author wrote. A consumer that matches every entry against its allowlist lets anyone claim an
+  allowlisted key by copying two strings. `Result.VerifiedCandidates` returns only what verified. **Proposed spec
+  change:** §16.2a says that only a signature that verified takes part in the allowlist match.
+- A dual envelope whose hybrid key reuses the top-level Ed25519 key verifies. RFC-0033 §5.3 forbids the reuse for
+  a signer and gives the verifier a SHOULD. `Result.SharedComponentKey` reports it.
+
 **Confirmed: T1, T2 and R6.** The package has no canonicalisation step and needed none. A trailing newline, CRLF
 line endings, a byte order mark or one changed bit each make a signature fail, for both algorithms.
 

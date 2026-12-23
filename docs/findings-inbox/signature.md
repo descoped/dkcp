@@ -160,8 +160,10 @@ T3 (freshness, rollback, revocation) and T4 (`content_hash`) are outside this pa
   message; only the key's owner can choose that, and the ML-DSA half still has to verify.
 - **Chosen.** RFC 8032 §5.1.7 as the standard library implements it, with no extra key checks, because that is what
   the registry row says (`SPEC.md:4621`). `TestEd25519EdgeCasesArePinned` pins these behaviours, so a change in
-  the library is seen. The library's reading of a non-canonical key encoding is kept too: it differs from
-  RFC 8032 §5.1.3 only for small-order keys, which the library accepts in their canonical encoding anyway.
+  the library is seen. The library's reading of a non-canonical key encoding is kept too. It was shown for
+  the identity only; other points with a second encoding exist (a `y` below 19 that is on the curve), and no
+  signature can be made for them without their discrete logarithm, so the reading cannot be told apart from
+  outside.
 - **Proposed change.** Decide it in the `ed25519-pure` construction: either "a verifier MUST refuse a public key
   that is a small-order point" with the list of encodings, canonical and not, or "exactly RFC 8032 §5.1.7, no
   further checks", with a sentence on non-canonical point encodings. Add the two vectors to `eddsa.json` either

@@ -30,3 +30,5 @@ All notable changes to this project are recorded here. The format follows
   the document framed as untrusted data, a fixed output schema, checks on every answer, a policy gate that holds
   back units marked `no-train`, confidential or restricted, a cache, and tests that replay recorded answers
   without a key or a network. `author/lint` is the imperative lint as a named rule table.
+- `signature`: a private key never prints its seeds (`fmt`, wrapped errors, logs); a key file must hold exactly
+  one PEM block; `Result.VerifiedCandidates` and `Result.SharedComponentKey`.
