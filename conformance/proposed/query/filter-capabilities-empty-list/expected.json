@@ -1,0 +1,26 @@
+{
+  "results": [
+    {
+      "unit_id": "bravo",
+      "score": 0,
+      "match_reason": []
+    }
+  ],
+  "excluded": [
+    {
+      "unit_id": "alpha",
+      "code": "capabilities"
+    }
+  ],
+  "_finding": [
+    "Q6"
+  ],
+  "_derivation": [
+    "has_capabilities is present and empty.",
+    "alpha: requires permission:deploy-prod, which is not in the empty list, left out.",
+    "bravo: no requirements, kept.",
+    "No terms: every unit that passes the predicates matches with score 0, in declaration order."
+  ],
+  "_open": true,
+  "_note": "SPEC.md:4081 gives the default as 'absent' and SPEC.md:4161 says 'When has_capabilities is set'. Whether an empty list is set is not said. Rule R3: a field that limits takes the restrictive reading, so present and empty means an agent with no capabilities."
+}

@@ -1,0 +1,27 @@
+# Equal scores keep the declaration order of the manifest.
+# Proposed query fixture (Q1). The format is in ../README.md.
+kcp_version: "0.34"
+project: score-tie-declaration-order
+version: "1.0.0"
+
+units:
+  - id: zulu
+    path: docs/zulu.md
+    intent: "How is the service shipped?"
+    scope: global
+    audience: [agent]
+    triggers: [deploy]
+
+  - id: mike
+    path: docs/mike.md
+    intent: "How is a release built?"
+    scope: global
+    audience: [agent]
+    triggers: [deploy]
+
+  - id: alpha
+    path: docs/alpha.md
+    intent: "Who approves a release?"
+    scope: global
+    audience: [agent]
+    triggers: [deploy]

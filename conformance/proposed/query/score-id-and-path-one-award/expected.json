@@ -1,0 +1,21 @@
+{
+  "results": [
+    {
+      "unit_id": "deploy-guide",
+      "score": 1,
+      "match_reason": [
+        "id",
+        "path"
+      ]
+    }
+  ],
+  "excluded": [],
+  "_finding": [
+    "Q1"
+  ],
+  "_derivation": [
+    "deploy-guide: no triggers; the intent does not contain 'deploy'; the id 'deploy-guide' and the path 'runbooks/deploy.md' both contain it; id and path are one field, so one award +1 = 1. Both places are named in match_reason."
+  ],
+  "_open": true,
+  "_note": "The score is settled by finding Q1 (SPEC.md:4133 gives one point 'in id or path'). Open: which reasons to report when both contain the term. This suite names every place the term was found. The spec's own examples disagree with each other: SPEC.md:4313 reports only path, SPEC.md:4345 reports only id, and in both the term is in the id and in the path. The reference code gives 2 points here."
+}

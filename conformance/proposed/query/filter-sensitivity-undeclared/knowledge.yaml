@@ -1,0 +1,19 @@
+# Under a ceiling, a unit with no sensitivity is unknown and is left out.
+# Proposed query fixture (Q8). The format is in ../README.md.
+kcp_version: "0.34"
+project: filter-sensitivity-undeclared
+version: "1.0.0"
+
+units:
+  - id: alpha
+    path: docs/alpha.md
+    intent: "What is public?"
+    scope: global
+    audience: [agent]
+    sensitivity: public
+
+  - id: bravo
+    path: docs/bravo.md
+    intent: "What has no classification?"
+    scope: global
+    audience: [agent]

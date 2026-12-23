@@ -1,0 +1,30 @@
+# Datetimes with an offset are compared as instants in UTC, never as strings.
+# Proposed query fixture (Q7). The format is in ../README.md.
+kcp_version: "0.34"
+project: temporal-datetime-offset-utc
+version: "1.0.0"
+
+units:
+  - id: alpha
+    path: docs/alpha.md
+    intent: "What is the travel policy?"
+    scope: global
+    audience: [agent]
+    temporal:
+      valid_from: "2026-06-02T01:00:00+02:00"
+
+  - id: bravo
+    path: docs/bravo.md
+    intent: "What was the travel policy before?"
+    scope: global
+    audience: [agent]
+    temporal:
+      valid_until: "2026-05-31T23:30:00-02:00"
+
+  - id: charlie
+    path: docs/charlie.md
+    intent: "What will the travel policy be?"
+    scope: global
+    audience: [agent]
+    temporal:
+      valid_from: "2026-06-01T23:30:00-01:00"

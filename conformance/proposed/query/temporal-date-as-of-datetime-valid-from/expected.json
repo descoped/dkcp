@@ -1,0 +1,19 @@
+{
+  "results": [
+    {
+      "unit_id": "alpha",
+      "score": 0,
+      "match_reason": []
+    }
+  ],
+  "excluded": [],
+  "_finding": [
+    "Q7"
+  ],
+  "_derivation": [
+    "as_of 2026-06-01 is a date: the whole UTC day, from 2026-06-01T00:00:00Z up to 2026-06-02T00:00:00Z.",
+    "alpha: valid from the instant 2026-06-01T12:00:00Z, which lies inside that day. The window and the day intersect, kept.",
+    "No terms: every unit that passes the predicates matches with score 0, in declaration order."
+  ],
+  "_note": "The reference code compares the strings: '2026-06-01T12:00:00Z' sorts after '2026-06-01', so the unit is left out on its first day."
+}

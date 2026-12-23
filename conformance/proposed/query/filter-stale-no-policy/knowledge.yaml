@@ -1,0 +1,13 @@
+# Without a freshness_policy no unit is stale, however old its validation.
+# Proposed query fixture (Q7). The format is in ../README.md.
+kcp_version: "0.34"
+project: filter-stale-no-policy
+version: "1.0.0"
+
+units:
+  - id: alpha
+    path: docs/alpha.md
+    intent: "How is payroll run?"
+    scope: global
+    audience: [agent]
+    validated: "2020-01-01"

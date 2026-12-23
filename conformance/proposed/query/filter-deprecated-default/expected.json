@@ -1,0 +1,24 @@
+{
+  "results": [
+    {
+      "unit_id": "alpha",
+      "score": 0,
+      "match_reason": []
+    }
+  ],
+  "excluded": [
+    {
+      "unit_id": "bravo",
+      "code": "deprecated"
+    }
+  ],
+  "_finding": [
+    "Q6"
+  ],
+  "_derivation": [
+    "exclude_deprecated defaults to true (SPEC.md:4080).",
+    "alpha: not deprecated, kept.",
+    "bravo: deprecated: true, left out.",
+    "No terms: every unit that passes the predicates matches with score 0, in declaration order."
+  ]
+}

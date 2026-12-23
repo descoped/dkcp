@@ -1,0 +1,27 @@
+{
+  "results": [
+    {
+      "unit_id": "alpha",
+      "score": 0,
+      "match_reason": []
+    },
+    {
+      "unit_id": "bravo",
+      "score": 0,
+      "match_reason": []
+    },
+    {
+      "unit_id": "charlie",
+      "score": 0,
+      "match_reason": []
+    }
+  ],
+  "excluded": [],
+  "_finding": [
+    "Q7"
+  ],
+  "_derivation": [
+    "exclude_stale is absent and defaults to false (SPEC.md:4082). The predicate is off; all three units are kept.",
+    "No terms: every unit that passes the predicates matches with score 0, in declaration order."
+  ]
+}

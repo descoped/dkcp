@@ -1,0 +1,25 @@
+# SPEC 15.10.2 reconstructed: the capability filter.
+# Proposed query fixture (Q1). The format is in ../README.md.
+kcp_version: "0.34"
+project: spec-15-10-2-capabilities
+version: "1.0.0"
+
+units:
+  - id: deploy-to-prod
+    path: runbooks/deploy-prod.md
+    intent: "How do I deploy the service to the production Kubernetes cluster?"
+    scope: global
+    audience: [agent]
+    triggers: [deploy, production, kubernetes, rollout]
+    requires_capabilities: ["tool:kubectl", "permission:deploy-prod"]
+    hints:
+      token_estimate: 3200
+
+  - id: deploy-overview
+    path: docs/deploy-overview.md
+    intent: "What is the deployment architecture and release process?"
+    scope: global
+    audience: [agent]
+    triggers: [deploy, release, architecture]
+    hints:
+      token_estimate: 1400

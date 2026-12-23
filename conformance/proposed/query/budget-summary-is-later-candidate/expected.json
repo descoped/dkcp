@@ -1,0 +1,32 @@
+{
+  "results": [
+    {
+      "unit_id": "alpha-tldr",
+      "score": 8,
+      "match_reason": [
+        "intent",
+        "trigger"
+      ],
+      "substituted_for": "alpha"
+    }
+  ],
+  "excluded": [
+    {
+      "unit_id": "alpha",
+      "code": "over_budget"
+    }
+  ],
+  "budget_exact": true,
+  "_finding": [
+    "Q5"
+  ],
+  "_derivation": [
+    "alpha: the trigger 'deploy' contains 'deploy' +5; the intent 'How do I deploy the service?' contains it +3 = 8.",
+    "alpha-tldr: the trigger 'deploy' contains it +5; its intent, id and path do not = 5.",
+    "Sorted: alpha 8, alpha-tldr 5.",
+    "Budget 1000: alpha costs 6000, does not fit; its summary alpha-tldr is not taken yet, costs 600 and fits, 400 left. It is returned in alpha's place with alpha's score 8 and reasons. When the walk reaches alpha-tldr as a candidate of its own, it is already a result and is not added again.",
+    "Every unit that was taken has a declared estimate, so budget_exact is true."
+  ],
+  "_open": true,
+  "_note": "Finding Q5 covers a summary that is already in the results when its original is reached. This is the other order. A unit is returned once; here it keeps the higher position and score, and its own score of 5 is not reported."
+}

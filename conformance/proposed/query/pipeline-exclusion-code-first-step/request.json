@@ -1,0 +1,9 @@
+{
+  "terms": [
+    "deploy",
+    "legacy"
+  ],
+  "audience": "agent",
+  "max_token_budget": 100,
+  "now": "2026-07-01T12:00:00Z"
+}

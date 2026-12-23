@@ -1,0 +1,19 @@
+{
+  "results": [
+    {
+      "unit_id": "alpha",
+      "score": 5,
+      "match_reason": [
+        "trigger"
+      ]
+    }
+  ],
+  "excluded": [],
+  "_finding": [
+    "Q2"
+  ],
+  "_derivation": [
+    "The term is 'caf' followed by U+00E9. The trigger is written 'cafe' followed by the combining acute U+0301; NFC composes U+0065 U+0301 to U+00E9.",
+    "alpha: after NFC the trigger equals the term and contains it +5; intent, id and path do not = 5."
+  ]
+}

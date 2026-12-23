@@ -1,0 +1,20 @@
+# Simple case folding: 'SS' does not match the sharp s.
+# Proposed query fixture (Q2). The format is in ../README.md.
+kcp_version: "0.34"
+project: score-case-fold-simple-not-full
+version: "1.0.0"
+
+units:
+  - id: alpha
+    path: docs/alpha.md
+    intent: "Where is the office?"
+    scope: global
+    audience: [agent]
+    triggers: ["straße"]
+
+  - id: bravo
+    path: docs/bravo.md
+    intent: "Where is the warehouse?"
+    scope: global
+    audience: [agent]
+    triggers: [strasse]

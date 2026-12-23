@@ -1,0 +1,43 @@
+# A unit's freshness_policy replaces the root's as a whole.
+# Proposed query fixture (Q7). The format is in ../README.md.
+kcp_version: "0.34"
+project: filter-stale-unit-policy-replaces-root
+version: "1.0.0"
+
+freshness_policy:
+  max_age_days: 30
+
+units:
+  - id: alpha
+    path: docs/alpha.md
+    intent: "How is payroll run?"
+    scope: global
+    audience: [agent]
+    validated: "2026-01-01"
+    freshness_policy:
+      max_age_days: 365
+
+  - id: bravo
+    path: docs/bravo.md
+    intent: "How are invoices approved?"
+    scope: global
+    audience: [agent]
+    validated: "2026-01-01"
+    freshness_policy:
+      on_stale: warn
+
+  - id: charlie
+    path: docs/charlie.md
+    intent: "Who signs contracts?"
+    scope: global
+    audience: [agent]
+    validated: "2026-01-01"
+
+  - id: delta
+    path: docs/delta.md
+    intent: "Who is on call this week?"
+    scope: global
+    audience: [agent]
+    validated: "2026-06-20"
+    freshness_policy:
+      max_age_days: 7

@@ -1,0 +1,22 @@
+# Without token_estimate, size_bytes divided by 4 and rounded up is the cost.
+# Proposed query fixture (Q4). The format is in ../README.md.
+kcp_version: "0.34"
+project: budget-size-bytes-rounded-up
+version: "1.0.0"
+
+units:
+  - id: alpha
+    path: docs/alpha.md
+    intent: "What is in the annual report?"
+    scope: global
+    audience: [agent]
+    hints:
+      size_bytes: 1001
+
+  - id: bravo
+    path: docs/bravo.md
+    intent: "What is in the quarterly report?"
+    scope: global
+    audience: [agent]
+    hints:
+      size_bytes: 1000

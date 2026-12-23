@@ -1,0 +1,55 @@
+# A limit of 0 means no cap.
+# Proposed query fixture (Q1). The format is in ../README.md.
+kcp_version: "0.34"
+project: score-limit-zero-no-cap
+version: "1.0.0"
+
+units:
+  - id: alpha
+    path: docs/alpha.md
+    intent: "What does the alpha runbook describe?"
+    scope: global
+    audience: [agent]
+    triggers: [deploy]
+
+  - id: bravo
+    path: docs/bravo.md
+    intent: "What does the bravo runbook describe?"
+    scope: global
+    audience: [agent]
+    triggers: [deploy]
+
+  - id: charlie
+    path: docs/charlie.md
+    intent: "What does the charlie runbook describe?"
+    scope: global
+    audience: [agent]
+    triggers: [deploy]
+
+  - id: delta
+    path: docs/delta.md
+    intent: "What does the delta runbook describe?"
+    scope: global
+    audience: [agent]
+    triggers: [deploy]
+
+  - id: echo
+    path: docs/echo.md
+    intent: "What does the echo runbook describe?"
+    scope: global
+    audience: [agent]
+    triggers: [deploy]
+
+  - id: foxtrot
+    path: docs/foxtrot.md
+    intent: "What does the foxtrot runbook describe?"
+    scope: global
+    audience: [agent]
+    triggers: [deploy]
+
+  - id: golf
+    path: docs/golf.md
+    intent: "What does the golf runbook describe?"
+    scope: global
+    audience: [agent]
+    triggers: [deploy]

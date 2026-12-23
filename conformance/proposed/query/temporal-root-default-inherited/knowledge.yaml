@@ -1,0 +1,23 @@
+# A unit without a temporal block takes the root window.
+# Proposed query fixture (Q7). The format is in ../README.md.
+kcp_version: "0.34"
+project: temporal-root-default-inherited
+version: "1.0.0"
+
+temporal:
+  valid_until: "2026-06-30"
+
+units:
+  - id: alpha
+    path: docs/alpha.md
+    intent: "What is the campaign plan?"
+    scope: global
+    audience: [agent]
+
+  - id: bravo
+    path: docs/bravo.md
+    intent: "What is the follow-up plan?"
+    scope: global
+    audience: [agent]
+    temporal:
+      valid_until: "2026-12-31"

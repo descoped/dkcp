@@ -1,0 +1,32 @@
+{
+  "results": [
+    {
+      "unit_id": "bravo",
+      "score": 0,
+      "match_reason": []
+    }
+  ],
+  "excluded": [
+    {
+      "unit_id": "alpha",
+      "code": "audience"
+    }
+  ],
+  "_finding": [
+    "Q6"
+  ],
+  "_derivation": [
+    "alpha: audience [devops] does not include the string 'operator', left out.",
+    "bravo: audience [operator] includes it, kept.",
+    "No terms: every unit that passes the predicates matches with score 0, in declaration order."
+  ],
+  "_spec_differs": [
+    {
+      "line": "SPEC.md:2398",
+      "quote": "| `devops` | Equivalent to `operator` |",
+      "difference": "The audience table calls the two values equivalent. SPEC.md:4075 defines the filter as 'units whose audience list includes this value'. If the equivalence applies to the filter, alpha is returned too."
+    }
+  ],
+  "_open": true,
+  "_note": "No finding covers this. The literal reading of SPEC.md:4075 is used; the equivalence at SPEC.md:2398 is the only alias in any KCP vocabulary and no rule says a query processor applies it."
+}

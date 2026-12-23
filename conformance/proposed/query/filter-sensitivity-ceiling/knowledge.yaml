@@ -1,0 +1,34 @@
+# Units above the sensitivity ceiling are left out.
+# Proposed query fixture (Q8). The format is in ../README.md.
+kcp_version: "0.34"
+project: filter-sensitivity-ceiling
+version: "1.0.0"
+
+units:
+  - id: alpha
+    path: docs/alpha.md
+    intent: "What is public?"
+    scope: global
+    audience: [agent]
+    sensitivity: public
+
+  - id: bravo
+    path: docs/bravo.md
+    intent: "What is internal?"
+    scope: global
+    audience: [agent]
+    sensitivity: internal
+
+  - id: charlie
+    path: docs/charlie.md
+    intent: "What is confidential?"
+    scope: global
+    audience: [agent]
+    sensitivity: confidential
+
+  - id: delta
+    path: docs/delta.md
+    intent: "What is restricted?"
+    scope: global
+    audience: [agent]
+    sensitivity: restricted

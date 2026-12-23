@@ -1,0 +1,15 @@
+# not_for matching ignores case.
+# Proposed query fixture (Q9, Q2). The format is in ../README.md.
+kcp_version: "0.34"
+project: not-for-case-insensitive
+version: "1.0.0"
+
+units:
+  - id: alpha
+    path: docs/alpha.md
+    intent: "How do we authenticate API clients?"
+    scope: global
+    audience: [agent]
+    triggers: [authentication]
+    not_for:
+      - "End-user login and session management"

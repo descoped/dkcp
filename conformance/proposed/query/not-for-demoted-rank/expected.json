@@ -1,0 +1,32 @@
+{
+  "results": [
+    {
+      "unit_id": "bravo",
+      "score": 5,
+      "match_reason": [
+        "trigger"
+      ]
+    },
+    {
+      "unit_id": "alpha",
+      "score": 4,
+      "match_reason": [
+        "intent",
+        "trigger"
+      ],
+      "caution": "not_for match: 'End-user login and session management'"
+    }
+  ],
+  "excluded": [],
+  "_finding": [
+    "Q9",
+    "Q6"
+  ],
+  "_derivation": [
+    "alpha, term 'authentication': the trigger contains it +5; the intent 'How does authentication work for API clients?' contains it +3. Term 'login': nothing contains it. Score before not_for: 8.",
+    "alpha, not_for: the entry contains 'login'. Soft demotion: max(1, floor(8 / 2)) = 4.",
+    "bravo: the trigger contains 'authentication' +5; nothing else matches = 5.",
+    "Sorted after not_for: bravo 5, alpha 4. Before not_for alpha (8) was first."
+  ],
+  "_note": "caution has the form of the example at SPEC.md:4394: the words \"not_for match: \" and the matched entry as written, in single quotes."
+}

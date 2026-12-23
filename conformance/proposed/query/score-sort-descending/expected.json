@@ -1,0 +1,44 @@
+{
+  "results": [
+    {
+      "unit_id": "kilo",
+      "score": 8,
+      "match_reason": [
+        "intent",
+        "trigger"
+      ]
+    },
+    {
+      "unit_id": "zulu",
+      "score": 5,
+      "match_reason": [
+        "trigger"
+      ]
+    },
+    {
+      "unit_id": "alpha",
+      "score": 5,
+      "match_reason": [
+        "trigger"
+      ]
+    },
+    {
+      "unit_id": "mike",
+      "score": 3,
+      "match_reason": [
+        "intent"
+      ]
+    }
+  ],
+  "excluded": [],
+  "_finding": [
+    "Q1"
+  ],
+  "_derivation": [
+    "zulu: trigger +5 = 5.",
+    "mike: no triggers; the intent 'How do I deploy a hotfix?' contains 'deploy' +3 = 3.",
+    "alpha: trigger +5 = 5.",
+    "kilo: trigger +5; the intent 'How do I deploy the service?' contains it +3 = 8.",
+    "Order: kilo 8, then zulu and alpha at 5 in declaration order, then mike 3."
+  ]
+}

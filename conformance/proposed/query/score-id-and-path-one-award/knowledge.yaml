@@ -1,0 +1,12 @@
+# A term found in both the id and the path scores 1, not 2.
+# Proposed query fixture (Q1). The format is in ../README.md.
+kcp_version: "0.34"
+project: score-id-and-path-one-award
+version: "1.0.0"
+
+units:
+  - id: deploy-guide
+    path: runbooks/deploy.md
+    intent: "How is the service shipped?"
+    scope: global
+    audience: [agent]

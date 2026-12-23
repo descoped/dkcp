@@ -1,0 +1,23 @@
+{
+  "results": [
+    {
+      "unit_id": "alpha",
+      "score": 0,
+      "match_reason": []
+    }
+  ],
+  "excluded": [
+    {
+      "unit_id": "bravo",
+      "code": "sensitivity_unknown"
+    }
+  ],
+  "_finding": [
+    "Q8"
+  ],
+  "_derivation": [
+    "alpha: restricted is not above restricted, kept.",
+    "bravo: sensitivity unknown; a ceiling is set, so it is left out, whatever the ceiling is.",
+    "No terms: every unit that passes the predicates matches with score 0, in declaration order."
+  ]
+}

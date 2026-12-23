@@ -1,0 +1,25 @@
+{
+  "results": [
+    {
+      "unit_id": "alpha",
+      "score": 5,
+      "match_reason": [
+        "trigger"
+      ]
+    }
+  ],
+  "excluded": [
+    {
+      "unit_id": "bravo",
+      "code": "no_match"
+    }
+  ],
+  "_finding": [
+    "Q1"
+  ],
+  "_derivation": [
+    "alpha: the trigger 'expense report' contains 'expense report' +5; intent, id and path do not = 5.",
+    "bravo: neither the trigger 'expense' nor the trigger 'report' contains 'expense report'; the intent has both words but not the string 'expense report'; id and path do not = 0, so it is left out."
+  ],
+  "_note": "If the term were split into 'expense' and 'report', bravo would score 16 and rank first."
+}

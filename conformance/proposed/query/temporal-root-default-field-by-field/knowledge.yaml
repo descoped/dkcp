@@ -1,0 +1,25 @@
+# A unit overrides the root temporal block one field at a time.
+# Proposed query fixture (Q7). The format is in ../README.md.
+kcp_version: "0.34"
+project: temporal-root-default-field-by-field
+version: "1.0.0"
+
+temporal:
+  valid_from: "2026-08-01"
+
+units:
+  - id: alpha
+    path: docs/alpha.md
+    intent: "What is the campaign plan?"
+    scope: global
+    audience: [agent]
+    temporal:
+      valid_until: "2026-12-31"
+
+  - id: bravo
+    path: docs/bravo.md
+    intent: "What is the follow-up plan?"
+    scope: global
+    audience: [agent]
+    temporal:
+      valid_from: "2026-01-01"

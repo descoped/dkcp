@@ -1,0 +1,26 @@
+{
+  "results": [
+    {
+      "unit_id": "alpha",
+      "score": 0,
+      "match_reason": []
+    },
+    {
+      "unit_id": "bravo",
+      "score": 0,
+      "match_reason": []
+    }
+  ],
+  "excluded": [],
+  "_finding": [
+    "Q7",
+    "Q6"
+  ],
+  "_derivation": [
+    "include_all_temporal is true: units are returned 'regardless of valid_from, valid_until, or superseded_by' (SPEC.md:4456-4457), so the supersession step does not run.",
+    "alpha is superseded by bravo and both are selectable; both are kept.",
+    "No terms: every unit that passes the predicates matches with score 0, in declaration order."
+  ],
+  "_open": true,
+  "_note": "The design's supersession step has no exception for include_all_temporal. The spec text is followed here."
+}

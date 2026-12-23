@@ -1,0 +1,47 @@
+{
+  "results": [
+    {
+      "unit_id": "alpha",
+      "score": 0,
+      "match_reason": []
+    },
+    {
+      "unit_id": "bravo",
+      "score": 0,
+      "match_reason": []
+    },
+    {
+      "unit_id": "charlie",
+      "score": 0,
+      "match_reason": []
+    },
+    {
+      "unit_id": "delta",
+      "score": 0,
+      "match_reason": []
+    },
+    {
+      "unit_id": "echo",
+      "score": 0,
+      "match_reason": []
+    },
+    {
+      "unit_id": "foxtrot",
+      "score": 0,
+      "match_reason": []
+    }
+  ],
+  "excluded": [],
+  "budget_exact": true,
+  "_finding": [
+    "Q5"
+  ],
+  "_derivation": [
+    "No terms: every unit matches with score 0; the walk is in declaration order.",
+    "Budget 1000: six units of 100 each all fit, 400 left.",
+    "The request sets no limit. Under a budget the cap applies only when the caller sets one, so all six are returned.",
+    "Every unit that was taken has a declared estimate, so budget_exact is true."
+  ],
+  "_open": true,
+  "_note": "Finding Q5: 'the cap applies after it and only when the caller sets one, since the budget is already a limit'. The design's pipeline has an unconditional 'Cap at Limit' with a default of 5, which would cut foxtrot. The finding is pinned here; the two documents must be made to agree."
+}

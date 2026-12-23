@@ -1,0 +1,20 @@
+{
+  "results": [
+    {
+      "unit_id": "reg-art-021",
+      "score": 1,
+      "match_reason": [
+        "alias"
+      ]
+    }
+  ],
+  "excluded": [],
+  "_finding": [
+    "Q1",
+    "Q10"
+  ],
+  "_derivation": [
+    "reg-art-021: no triggers; the intent does not contain 'reg-art-21-2a'; the id 'reg-art-021' and the path 'articles/art-021.txt' do not; the alias 'reg-art-21-2a' contains it +1 = 1."
+  ],
+  "_note": "SPEC.md:1722 requires search to match declared aliases; SPEC.md:4118 has no reason for it. The result carries the canonical id."
+}

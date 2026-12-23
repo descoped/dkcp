@@ -1,0 +1,23 @@
+{
+  "results": [
+    {
+      "unit_id": "alpha",
+      "score": 0,
+      "match_reason": []
+    },
+    {
+      "unit_id": "bravo",
+      "score": 0,
+      "match_reason": []
+    }
+  ],
+  "excluded": [],
+  "_finding": [
+    "Q8"
+  ],
+  "_derivation": [
+    "Root: compliance.sensitivity is internal.",
+    "alpha and bravo declare no sensitivity; the effective value is the root's, internal, which is not above the ceiling internal. Both are kept.",
+    "No terms: every unit that passes the predicates matches with score 0, in declaration order."
+  ]
+}

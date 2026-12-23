@@ -1,0 +1,34 @@
+{
+  "results": [
+    {
+      "unit_id": "alpha",
+      "score": 5,
+      "match_reason": [
+        "trigger"
+      ]
+    }
+  ],
+  "excluded": [
+    {
+      "unit_id": "bravo",
+      "code": "no_match"
+    }
+  ],
+  "_finding": [
+    "Q6"
+  ],
+  "_derivation": [
+    "alpha: the trigger 'vpn' contains 'vpn' +5; intent, id and path do not = 5.",
+    "bravo: the trigger 'wireguard', the intent, the id and the path do not contain 'vpn' = 0, left out.",
+    "Supersession runs after scoring and not_for, on the units that are still candidates. bravo is not one, so alpha stays."
+  ],
+  "_spec_differs": [
+    {
+      "line": "SPEC.md:3563-3566",
+      "quote": "A unit whose declared `superseded_by` successor is itself selectable (active as of the evaluation date and audience/access-eligible) SHOULD NOT be selected",
+      "difference": "The spec defines selectable by the validity window and eligibility only. bravo meets both, so by this sentence alpha is left out and the query returns nothing."
+    }
+  ],
+  "_open": true,
+  "_note": "Finding Q6 places supersession after not_for and calls it order-sensitive, which holds only if 'selectable' means 'still a candidate at that step' (passed the predicates, scored above 0 when terms were given, not removed by a strict not_for). That reading is used here. With the spec's narrower definition the step would commute with scoring and could run with the predicates."
+}

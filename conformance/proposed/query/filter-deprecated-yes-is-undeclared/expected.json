@@ -1,0 +1,23 @@
+{
+  "results": [
+    {
+      "unit_id": "alpha",
+      "score": 0,
+      "match_reason": []
+    },
+    {
+      "unit_id": "bravo",
+      "score": 0,
+      "match_reason": []
+    }
+  ],
+  "excluded": [],
+  "_finding": [
+    "P1"
+  ],
+  "_derivation": [
+    "bravo: 'yes' is a string under the YAML 1.2 core schema (SPEC.md:143-145); a non-boolean value in a boolean field is undeclared and the field takes its default (SPEC.md:150-151), which is false (SPEC.md:2841). The unit is not deprecated and is kept.",
+    "No terms: every unit that passes the predicates matches with score 0, in declaration order."
+  ],
+  "_note": "A YAML 1.1 loader reads 'yes' as true and leaves bravo out."
+}

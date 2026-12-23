@@ -1,0 +1,13 @@
+# Folding does not depend on the locale of the process.
+# Proposed query fixture (Q2). The format is in ../README.md.
+kcp_version: "0.34"
+project: score-case-fold-locale-independent
+version: "1.0.0"
+
+units:
+  - id: alpha
+    path: docs/alpha.md
+    intent: "What is the page called?"
+    scope: global
+    audience: [agent]
+    triggers: [title]

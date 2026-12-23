@@ -1,0 +1,15 @@
+# The root default counts against the ceiling.
+# Proposed query fixture (Q8). The format is in ../README.md.
+kcp_version: "0.34"
+project: filter-sensitivity-root-default-above
+version: "1.0.0"
+
+compliance:
+  sensitivity: confidential
+
+units:
+  - id: alpha
+    path: docs/alpha.md
+    intent: "What is the acquisition plan?"
+    scope: global
+    audience: [agent]

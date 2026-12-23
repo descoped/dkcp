@@ -1,0 +1,38 @@
+{
+  "results": [
+    {
+      "unit_id": "alpha-tldr",
+      "score": 8,
+      "match_reason": [
+        "intent",
+        "trigger"
+      ],
+      "substituted_for": "alpha"
+    },
+    {
+      "unit_id": "bravo",
+      "score": 5,
+      "match_reason": [
+        "trigger"
+      ]
+    }
+  ],
+  "excluded": [
+    {
+      "unit_id": "alpha",
+      "code": "over_budget"
+    }
+  ],
+  "budget_exact": true,
+  "_finding": [
+    "Q5"
+  ],
+  "_derivation": [
+    "alpha: the trigger 'deploy' contains 'deploy' +5; the intent 'How do I deploy the service?' contains it +3 = 8.",
+    "alpha-tldr: no triggers; its intent 'What are the key points of shipping the service?', id and path do not contain 'deploy' = 0, so on its own it is not a candidate.",
+    "bravo: the trigger 'deploy' contains it +5; the intent does not = 5.",
+    "Sorted: alpha 8, bravo 5.",
+    "Budget 1000: alpha costs 6000, does not fit; its summary alpha-tldr costs 600, fits, 400 left, and takes alpha's place with score 8. bravo costs 300, fits, 100 left.",
+    "Every unit that was taken has a declared estimate, so budget_exact is true."
+  ]
+}

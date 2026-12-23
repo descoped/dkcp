@@ -1,0 +1,35 @@
+# A substituted summary takes the original's place in the order.
+# Proposed query fixture (Q5). The format is in ../README.md.
+kcp_version: "0.34"
+project: budget-summary-keeps-rank
+version: "1.0.0"
+
+units:
+  - id: alpha
+    path: docs/alpha.md
+    intent: "How do I deploy the service?"
+    scope: global
+    audience: [agent]
+    triggers: [deploy]
+    hints:
+      token_estimate: 6000
+      summary_available: true
+      summary_unit: alpha-tldr
+
+  - id: alpha-tldr
+    path: docs/alpha-tldr.md
+    intent: "What are the key points of shipping the service?"
+    scope: global
+    audience: [agent]
+    hints:
+      token_estimate: 600
+      summary_of: alpha
+
+  - id: bravo
+    path: docs/bravo.md
+    intent: "Who approves a release?"
+    scope: global
+    audience: [agent]
+    triggers: [deploy]
+    hints:
+      token_estimate: 300

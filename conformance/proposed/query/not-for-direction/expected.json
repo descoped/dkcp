@@ -1,0 +1,20 @@
+{
+  "results": [
+    {
+      "unit_id": "alpha",
+      "score": 5,
+      "match_reason": [
+        "trigger"
+      ]
+    }
+  ],
+  "excluded": [],
+  "_finding": [
+    "Q9"
+  ],
+  "_derivation": [
+    "alpha: the trigger 'end-user login' contains the term +5; intent, id and path do not = 5.",
+    "not_for: the entry 'login' does not contain 'end-user login' (the term is longer). The term contains the entry, which is the other direction and does not count. No demotion, no caution."
+  ],
+  "_note": "SPEC.md:4372-4373 does not state the direction. Finding Q9: the entry contains the term, as in the example at SPEC.md:4386-4394."
+}

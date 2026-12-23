@@ -1,0 +1,17 @@
+{
+  "results": [],
+  "excluded": [
+    {
+      "unit_id": "alpha",
+      "code": "sensitivity"
+    }
+  ],
+  "_finding": [
+    "Q8"
+  ],
+  "_derivation": [
+    "Root: compliance.sensitivity is confidential.",
+    "alpha declares no sensitivity; the effective value is the root's, confidential, which is above internal. Left out, with the code for a known sensitivity above the ceiling.",
+    "No terms: every unit that passes the predicates matches with score 0, in declaration order."
+  ]
+}

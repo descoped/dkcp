@@ -1,0 +1,26 @@
+# A request without terms is the same as one with an empty list.
+# Proposed query fixture (Q1). The format is in ../README.md.
+kcp_version: "0.34"
+project: score-terms-absent
+version: "1.0.0"
+
+units:
+  - id: alpha
+    path: docs/alpha.md
+    intent: "How is the service shipped?"
+    scope: global
+    audience: [agent]
+    triggers: [deploy]
+
+  - id: bravo
+    path: docs/bravo.md
+    intent: "How is the database backed up?"
+    scope: global
+    audience: [agent]
+    triggers: [backup]
+
+  - id: charlie
+    path: docs/charlie.md
+    intent: "Who is on call?"
+    scope: global
+    audience: [agent]

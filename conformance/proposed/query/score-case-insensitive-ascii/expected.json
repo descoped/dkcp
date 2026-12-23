@@ -1,0 +1,35 @@
+{
+  "results": [
+    {
+      "unit_id": "alpha",
+      "score": 5,
+      "match_reason": [
+        "trigger"
+      ]
+    },
+    {
+      "unit_id": "bravo",
+      "score": 3,
+      "match_reason": [
+        "intent"
+      ]
+    },
+    {
+      "unit_id": "charlie",
+      "score": 1,
+      "match_reason": [
+        "path"
+      ]
+    }
+  ],
+  "excluded": [],
+  "_finding": [
+    "Q2"
+  ],
+  "_derivation": [
+    "Folded term: 'deploy'.",
+    "alpha: the trigger 'Deploy' folds to 'deploy' and contains it +5; nothing else does = 5.",
+    "bravo: the intent 'How do I DEPLOY a hotfix?' folds to 'how do i deploy a hotfix?' and contains it +3 = 3.",
+    "charlie: the path 'runbooks/DEPLOY.md' folds to 'runbooks/deploy.md' and contains it +1 = 1."
+  ]
+}

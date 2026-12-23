@@ -1,0 +1,24 @@
+{
+  "results": [
+    {
+      "unit_id": "bravo",
+      "score": 0,
+      "match_reason": []
+    }
+  ],
+  "excluded": [
+    {
+      "unit_id": "alpha",
+      "code": "outside_validity"
+    }
+  ],
+  "_finding": [
+    "Q7"
+  ],
+  "_derivation": [
+    "now is 2026-07-01T12:00:00Z and as_of is absent, so the evaluation date is 2026-07-01 (UTC).",
+    "alpha: valid_from 2026-07-02 is after 2026-07-01, not yet valid, left out.",
+    "bravo: no temporal block, always valid (SPEC.md:4424), kept.",
+    "No terms: every unit that passes the predicates matches with score 0, in declaration order."
+  ]
+}

@@ -1,0 +1,20 @@
+{
+  "results": [
+    {
+      "unit_id": "alpha",
+      "score": 9,
+      "match_reason": [
+        "intent",
+        "path",
+        "trigger"
+      ]
+    }
+  ],
+  "excluded": [],
+  "_finding": [
+    "Q1"
+  ],
+  "_derivation": [
+    "alpha: the trigger 'deploy' contains 'deploy' +5; the intent contains it +3; the path 'runbooks/deploy.md' contains it +1 (the id 'alpha' does not) = 9."
+  ]
+}

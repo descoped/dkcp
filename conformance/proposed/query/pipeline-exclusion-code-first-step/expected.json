@@ -1,0 +1,40 @@
+{
+  "results": [
+    {
+      "unit_id": "delta",
+      "score": 5,
+      "match_reason": [
+        "trigger"
+      ]
+    }
+  ],
+  "excluded": [
+    {
+      "unit_id": "alpha",
+      "code": "audience"
+    },
+    {
+      "unit_id": "bravo",
+      "code": "not_for_strict"
+    },
+    {
+      "unit_id": "charlie",
+      "code": "over_budget"
+    }
+  ],
+  "budget_exact": true,
+  "_finding": [
+    "Q6",
+    "C1"
+  ],
+  "_derivation": [
+    "alpha: audience [human] does not include 'agent'. Left out by a predicate; that it would also score 0 is not reported.",
+    "bravo: the trigger 'deploy' contains 'deploy' +5; nothing contains 'legacy' = 5. Its not_for entry 'Legacy pipeline' contains 'legacy' and not_for_strict is true: left out by not_for; that its 5000 tokens would not fit either is not reported.",
+    "charlie: trigger +5 = 5. No not_for.",
+    "delta: trigger +5 = 5. No not_for.",
+    "Sorted: charlie, delta (tied at 5, declaration order).",
+    "Budget 100: charlie costs 5000, does not fit, no summary unit, skipped. delta costs 50, fits, 50 left.",
+    "Every unit that was taken has a declared estimate, so budget_exact is true."
+  ],
+  "_note": "Pins the rule of this suite's README: one code per unit, from the first step of the pipeline that removes it (predicates, then score, not_for, supersession, budget, limit)."
+}

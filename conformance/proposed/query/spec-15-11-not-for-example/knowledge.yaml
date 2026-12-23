@@ -1,0 +1,16 @@
+# SPEC 15.11 example with the unit of SPEC 4.20: the unit does not match at all.
+# Proposed query fixture (Q1, Q9). The format is in ../README.md.
+kcp_version: "0.34"
+project: spec-15-11-not-for-example
+version: "1.0.0"
+
+units:
+  - id: api-security
+    path: docs/security/api-auth.md
+    intent: "How do we authenticate API clients?"
+    scope: global
+    audience: [agent]
+    not_for:
+      - "Frontend authentication flows"
+      - "End-user login and session management"
+      - "Database access control"

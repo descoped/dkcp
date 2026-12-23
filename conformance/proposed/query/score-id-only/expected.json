@@ -1,0 +1,18 @@
+{
+  "results": [
+    {
+      "unit_id": "deploy-guide",
+      "score": 1,
+      "match_reason": [
+        "id"
+      ]
+    }
+  ],
+  "excluded": [],
+  "_finding": [
+    "Q1"
+  ],
+  "_derivation": [
+    "deploy-guide: no triggers; the intent does not contain 'deploy'; the id 'deploy-guide' contains it +1; the path 'docs/guide.md' does not = 1."
+  ]
+}

@@ -1,0 +1,25 @@
+{
+  "results": [],
+  "excluded": [
+    {
+      "unit_id": "api-security",
+      "code": "no_match"
+    }
+  ],
+  "_finding": [
+    "Q1",
+    "Q9"
+  ],
+  "_derivation": [
+    "Reconstruction: the unit is copied from SPEC.md:3419-3425, the unit that the response at SPEC.md:4390-4394 shows (same id, path and not_for phrase). scope and audience are added.",
+    "api-security: no triggers; the intent 'How do we authenticate API clients?' does not contain 'end-user login'; the id 'api-security' and the path 'docs/security/api-auth.md' do not = 0.",
+    "With terms given, a unit that scores 0 is left out before not_for is looked at. The not_for entry 'End-user login and session management' does contain the term, but the unit is not a candidate."
+  ],
+  "_spec_differs": [
+    {
+      "line": "SPEC.md:4390-4394",
+      "quote": "unit_id: api-security / score: 1                  # demoted from a higher pre-not_for score / match_reason: [intent] / caution: \"not_for match: 'End-user login and session management'\"",
+      "difference": "The example returns the unit with the reason intent. The only term is 'end-user login' (SPEC.md:4386) and the unit's intent, 'How do we authenticate API clients?' (SPEC.md:3421), does not contain it, nor either of its words. By SPEC.md:4129-4133 the unit scores 0, and SPEC.md:4369 evaluates not_for after scoring, on candidates."
+    }
+  ]
+}

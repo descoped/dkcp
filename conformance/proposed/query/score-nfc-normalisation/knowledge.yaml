@@ -1,0 +1,13 @@
+# Text is normalised to NFC before it is folded and compared.
+# Proposed query fixture (Q2). The format is in ../README.md.
+kcp_version: "0.34"
+project: score-nfc-normalisation
+version: "1.0.0"
+
+units:
+  - id: alpha
+    path: docs/alpha.md
+    intent: "Where can I get coffee?"
+    scope: global
+    audience: [agent]
+    triggers: ["cafe\u0301"]

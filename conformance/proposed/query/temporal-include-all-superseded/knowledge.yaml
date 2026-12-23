@@ -1,0 +1,20 @@
+# include_all_temporal also returns a superseded unit.
+# Proposed query fixture (Q7, Q6). The format is in ../README.md.
+kcp_version: "0.34"
+project: temporal-include-all-superseded
+version: "1.0.0"
+
+units:
+  - id: alpha
+    path: docs/alpha.md
+    intent: "What was the travel policy before?"
+    scope: global
+    audience: [agent]
+    temporal:
+      superseded_by: bravo
+
+  - id: bravo
+    path: docs/bravo.md
+    intent: "What is the travel policy?"
+    scope: global
+    audience: [agent]

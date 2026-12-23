@@ -1,0 +1,27 @@
+{
+  "results": [
+    {
+      "unit_id": "alpha",
+      "score": 5,
+      "match_reason": [
+        "trigger"
+      ]
+    },
+    {
+      "unit_id": "bravo",
+      "score": 3,
+      "match_reason": [
+        "intent"
+      ]
+    }
+  ],
+  "excluded": [],
+  "_finding": [
+    "Q2"
+  ],
+  "_derivation": [
+    "Folded term: 'åpningstider' (U+00C5 folds to U+00E5).",
+    "alpha: the trigger 'åpningstider' contains it +5; the intent 'Når er butikken åpen?' does not = 5.",
+    "bravo: the intent folds to 'hva er åpningstider i jula?' and contains it +3 = 3."
+  ]
+}

@@ -1,0 +1,20 @@
+# A demoted unit and an untouched unit with the same score keep declaration order.
+# Proposed query fixture (Q9). The format is in ../README.md.
+kcp_version: "0.34"
+project: not-for-soft-tie-declaration-order
+version: "1.0.0"
+
+units:
+  - id: alpha
+    path: docs/session.md
+    intent: "How do we authenticate API clients?"
+    scope: global
+    audience: [agent]
+    not_for:
+      - "Session management for end users"
+
+  - id: bravo
+    path: docs/session-store.md
+    intent: "Where is the token cache kept?"
+    scope: global
+    audience: [agent]

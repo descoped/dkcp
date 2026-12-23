@@ -1,0 +1,33 @@
+{
+  "results": [
+    {
+      "unit_id": "alpha",
+      "score": 0,
+      "match_reason": []
+    }
+  ],
+  "excluded": [
+    {
+      "unit_id": "bravo",
+      "code": "sensitivity"
+    }
+  ],
+  "_finding": [
+    "Q8"
+  ],
+  "_derivation": [
+    "Root: compliance.sensitivity is confidential.",
+    "alpha: declares sensitivity public; the unit's value wins; public is not above internal, kept.",
+    "bravo: no sensitivity; the root's confidential applies and is above internal, left out.",
+    "No terms: every unit that passes the predicates matches with score 0, in declaration order."
+  ],
+  "_spec_differs": [
+    {
+      "line": "SPEC.md:641",
+      "quote": "| `sensitivity` | OPTIONAL | string | Information sensitivity level. Overrides `sensitivity` declared at the unit level (§4.11) when used in a root compliance block; at unit level they are equivalent. |",
+      "difference": "Read literally, the root value overrides the unit's, so alpha is confidential and is left out. Every other root default in the spec is overridden by the unit, and SPEC.md:709 shows a unit loosening the root default ('override: less restrictive than root default')."
+    }
+  ],
+  "_open": true,
+  "_note": "Finding Q8 says the effective sensitivity is 'the unit's, else the root compliance.sensitivity'. It does not cite SPEC.md:641, which states the opposite precedence. The finding's order is used here."
+}

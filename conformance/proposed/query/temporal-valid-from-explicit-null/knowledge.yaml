@@ -1,0 +1,15 @@
+# valid_from written as null is the same as leaving it out.
+# Proposed query fixture (Q7, P1). The format is in ../README.md.
+kcp_version: "0.34"
+project: temporal-valid-from-explicit-null
+version: "1.0.0"
+
+units:
+  - id: alpha
+    path: docs/alpha.md
+    intent: "What is the travel policy?"
+    scope: global
+    audience: [agent]
+    temporal:
+      valid_from: null
+      valid_until: "2026-12-31"

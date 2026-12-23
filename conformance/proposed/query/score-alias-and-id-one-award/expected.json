@@ -1,0 +1,22 @@
+{
+  "results": [
+    {
+      "unit_id": "reg-art-021",
+      "score": 1,
+      "match_reason": [
+        "alias",
+        "id"
+      ]
+    }
+  ],
+  "excluded": [],
+  "_finding": [
+    "Q1",
+    "Q10"
+  ],
+  "_derivation": [
+    "reg-art-021: the id 'reg-art-021' contains the term, and so do both aliases; the path 'articles/twenty-one.txt' does not. Id, path and aliases share one award +1 = 1."
+  ],
+  "_open": true,
+  "_note": "Finding Q1 gives the alias 1 point and a maximum of 9 points per term (5 + 3 + 1). Both hold only if the alias shares the award of id and path. Neither the finding nor the design says so in words."
+}

@@ -1,0 +1,31 @@
+{
+  "results": [
+    {
+      "unit_id": "bravo",
+      "score": 0,
+      "match_reason": []
+    }
+  ],
+  "excluded": [
+    {
+      "unit_id": "alpha",
+      "code": "over_budget"
+    }
+  ],
+  "budget_exact": true,
+  "_finding": [
+    "Q4"
+  ],
+  "_derivation": [
+    "No terms: every unit matches with score 0; the walk is in declaration order.",
+    "Budget 250: alpha has size_bytes 1001 and no token_estimate; 1001 / 4 = 250.25, rounded up to 251, does not fit, skipped. bravo has size_bytes 1000; 1000 / 4 = 250, fits, 0 left.",
+    "Both costs come from a declared size, so budget_exact is true."
+  ],
+  "_spec_differs": [
+    {
+      "line": "SPEC.md:4154-4155",
+      "quote": "Units without `hints.token_estimate` are treated as having an estimate of 0 — they are always included, since their cost is unknown and presumed small.",
+      "difference": "By the spec both units cost 0 and both are returned. Finding Q4 uses the declared size_bytes before falling back to 0."
+    }
+  ]
+}

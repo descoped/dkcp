@@ -1,0 +1,24 @@
+{
+  "results": [
+    {
+      "unit_id": "alpha",
+      "score": 0,
+      "match_reason": []
+    }
+  ],
+  "excluded": [
+    {
+      "unit_id": "bravo",
+      "code": "outside_validity"
+    }
+  ],
+  "_finding": [
+    "Q7"
+  ],
+  "_derivation": [
+    "as_of 2026-06-01 is the whole UTC day from 2026-06-01T00:00:00Z.",
+    "alpha: valid until the instant 2026-06-01T08:00:00Z, inside that day. The window and the day intersect, kept.",
+    "bravo: valid until 2026-05-31T23:59:59Z, one second before the day begins. No intersection, left out.",
+    "No terms: every unit that passes the predicates matches with score 0, in declaration order."
+  ]
+}

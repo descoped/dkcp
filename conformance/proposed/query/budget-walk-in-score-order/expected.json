@@ -1,0 +1,28 @@
+{
+  "results": [
+    {
+      "unit_id": "bravo",
+      "score": 5,
+      "match_reason": [
+        "trigger"
+      ]
+    }
+  ],
+  "excluded": [
+    {
+      "unit_id": "alpha",
+      "code": "over_budget"
+    }
+  ],
+  "budget_exact": true,
+  "_finding": [
+    "Q5"
+  ],
+  "_derivation": [
+    "alpha: no triggers; the intent 'How do I deploy a hotfix?' contains 'deploy' +3 = 3.",
+    "bravo: the trigger 'deploy' contains it +5; the intent does not = 5.",
+    "Sorted: bravo 5, alpha 3.",
+    "Budget 1000: bravo costs 800, fits, 200 left. alpha costs 800, does not fit, no summary unit, skipped.",
+    "Every unit that was taken has a declared estimate, so budget_exact is true."
+  ]
+}

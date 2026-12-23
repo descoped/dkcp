@@ -1,0 +1,19 @@
+# An empty has_capabilities list is a set filter: the agent has nothing.
+# Proposed query fixture (Q6). The format is in ../README.md.
+kcp_version: "0.34"
+project: filter-capabilities-empty-list
+version: "1.0.0"
+
+units:
+  - id: alpha
+    path: docs/alpha.md
+    intent: "How do I roll out to production?"
+    scope: global
+    audience: [agent]
+    requires_capabilities: ["permission:deploy-prod"]
+
+  - id: bravo
+    path: docs/bravo.md
+    intent: "What is the cluster layout?"
+    scope: global
+    audience: [agent]

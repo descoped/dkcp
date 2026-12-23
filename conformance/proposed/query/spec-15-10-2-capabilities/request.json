@@ -1,0 +1,9 @@
+{
+  "terms": [
+    "deploy"
+  ],
+  "has_capabilities": [
+    "tool:kubectl"
+  ],
+  "now": "2026-07-01T12:00:00Z"
+}

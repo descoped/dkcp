@@ -1,0 +1,22 @@
+# A successor that does not match the terms is not selectable and does not suppress.
+# Proposed query fixture (Q6). The format is in ../README.md.
+kcp_version: "0.34"
+project: temporal-superseded-successor-no-match
+version: "1.0.0"
+
+units:
+  - id: alpha
+    path: docs/alpha.md
+    intent: "How do I connect to the office network from home?"
+    scope: global
+    audience: [agent]
+    triggers: [vpn]
+    temporal:
+      superseded_by: bravo
+
+  - id: bravo
+    path: docs/bravo.md
+    intent: "How do I connect to the new remote access service?"
+    scope: global
+    audience: [agent]
+    triggers: [wireguard]

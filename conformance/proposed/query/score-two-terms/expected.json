@@ -1,0 +1,19 @@
+{
+  "results": [
+    {
+      "unit_id": "alpha",
+      "score": 13,
+      "match_reason": [
+        "intent",
+        "trigger"
+      ]
+    }
+  ],
+  "excluded": [],
+  "_finding": [
+    "Q1"
+  ],
+  "_derivation": [
+    "alpha, term 'deploy': the trigger 'deploy' contains it +5; the intent 'How do I deploy the service?' contains it +3; id and path do not. Term 'rollback': the trigger 'rollback' contains it +5; the intent does not; id and path do not. 5 + 3 + 5 = 13."
+  ]
+}

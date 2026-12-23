@@ -1,0 +1,16 @@
+# When two not_for entries contain a term, caution names the first.
+# Proposed query fixture (Q9). The format is in ../README.md.
+kcp_version: "0.34"
+project: not-for-first-matching-entry
+version: "1.0.0"
+
+units:
+  - id: alpha
+    path: docs/alpha.md
+    intent: "How do we authenticate API clients?"
+    scope: global
+    audience: [agent]
+    triggers: [authentication]
+    not_for:
+      - "Frontend login flows"
+      - "End-user login and session management"

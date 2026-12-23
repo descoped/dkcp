@@ -1,0 +1,35 @@
+{
+  "results": [
+    {
+      "unit_id": "alpha",
+      "score": 0,
+      "match_reason": []
+    },
+    {
+      "unit_id": "charlie",
+      "score": 0,
+      "match_reason": []
+    }
+  ],
+  "excluded": [
+    {
+      "unit_id": "bravo",
+      "code": "over_budget"
+    },
+    {
+      "unit_id": "delta",
+      "code": "limit"
+    }
+  ],
+  "budget_exact": true,
+  "_finding": [
+    "Q5"
+  ],
+  "_derivation": [
+    "No terms: every unit matches with score 0; the walk is in declaration order.",
+    "Budget 1000: alpha costs 600, fits, 400 left. bravo costs 600, does not fit, skipped. charlie costs 300, fits, 100 left. delta costs 100, fits, 0 left. The walk keeps alpha, charlie, delta.",
+    "Limit 2, applied after the walk: alpha and charlie are returned, delta is cut.",
+    "Every unit that was taken has a declared estimate, so budget_exact is true."
+  ],
+  "_note": "With the limit applied first, the candidates are alpha and bravo and only alpha is returned. SPEC.md:4138-4155 does not say which comes first."
+}

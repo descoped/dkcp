@@ -1,0 +1,21 @@
+# A unit with no sensitivity takes the root compliance.sensitivity.
+# Proposed query fixture (Q8). The format is in ../README.md.
+kcp_version: "0.34"
+project: filter-sensitivity-root-default
+version: "1.0.0"
+
+compliance:
+  sensitivity: internal
+
+units:
+  - id: alpha
+    path: docs/alpha.md
+    intent: "What is the onboarding process?"
+    scope: global
+    audience: [agent]
+
+  - id: bravo
+    path: docs/bravo.md
+    intent: "What is the leave policy?"
+    scope: global
+    audience: [agent]

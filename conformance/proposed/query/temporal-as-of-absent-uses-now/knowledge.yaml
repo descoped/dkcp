@@ -1,0 +1,29 @@
+# Without as_of the evaluation date is the UTC date of now.
+# Proposed query fixture (Q7). The format is in ../README.md.
+kcp_version: "0.34"
+project: temporal-as-of-absent-uses-now
+version: "1.0.0"
+
+units:
+  - id: alpha
+    path: docs/alpha.md
+    intent: "What was the travel policy in 2025?"
+    scope: global
+    audience: [agent]
+    temporal:
+      valid_from: "2025-01-01"
+      valid_until: "2025-12-31"
+
+  - id: bravo
+    path: docs/bravo.md
+    intent: "What is the travel policy from 2026?"
+    scope: global
+    audience: [agent]
+    temporal:
+      valid_from: "2026-01-01"
+
+  - id: charlie
+    path: docs/charlie.md
+    intent: "Where is the office?"
+    scope: global
+    audience: [agent]

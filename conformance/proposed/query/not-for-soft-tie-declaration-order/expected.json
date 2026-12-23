@@ -1,0 +1,37 @@
+{
+  "results": [
+    {
+      "unit_id": "alpha",
+      "score": 1,
+      "match_reason": [
+        "path"
+      ],
+      "caution": "not_for match: 'Session management for end users'"
+    },
+    {
+      "unit_id": "bravo",
+      "score": 1,
+      "match_reason": [
+        "path"
+      ]
+    }
+  ],
+  "excluded": [],
+  "_finding": [
+    "Q9"
+  ],
+  "_derivation": [
+    "alpha: the path 'docs/session.md' contains 'session' +1; nothing else does. Score before not_for: 1. Its not_for entry contains 'session': max(1, floor(1 / 2)) = 1, with caution.",
+    "bravo: the path 'docs/session-store.md' contains 'session' +1; the intent 'Where is the token cache kept?' does not = 1. No not_for.",
+    "Both score 1. The sort is by score, then declaration order: alpha, bravo."
+  ],
+  "_spec_differs": [
+    {
+      "line": "SPEC.md:4379-4380",
+      "quote": "a stronger `not_for` match SHOULD demote more than a weaker one, and a demoted unit SHOULD rank below an otherwise-equal unit with no `not_for` match.",
+      "difference": "alpha and bravo are equal before not_for (score 1 each). The floor of 1 leaves alpha at 1, so by this SHOULD bravo ranks first. The design's sort (score, then declaration order) puts alpha first."
+    }
+  ],
+  "_open": true,
+  "_note": "The halving rule with a floor of 1 (finding Q9) and the sort of SPEC.md:4135-4136 together break the SHOULD at SPEC.md:4380 for a unit that scores 1. Either the tie-break gets a middle key (no caution before caution) or the SHOULD goes. The design's sort is pinned here until that is decided."
+}

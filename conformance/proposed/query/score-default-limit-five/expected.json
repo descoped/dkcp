@@ -1,0 +1,57 @@
+{
+  "results": [
+    {
+      "unit_id": "alpha",
+      "score": 5,
+      "match_reason": [
+        "trigger"
+      ]
+    },
+    {
+      "unit_id": "bravo",
+      "score": 5,
+      "match_reason": [
+        "trigger"
+      ]
+    },
+    {
+      "unit_id": "charlie",
+      "score": 5,
+      "match_reason": [
+        "trigger"
+      ]
+    },
+    {
+      "unit_id": "delta",
+      "score": 5,
+      "match_reason": [
+        "trigger"
+      ]
+    },
+    {
+      "unit_id": "echo",
+      "score": 5,
+      "match_reason": [
+        "trigger"
+      ]
+    }
+  ],
+  "excluded": [
+    {
+      "unit_id": "foxtrot",
+      "code": "limit"
+    },
+    {
+      "unit_id": "golf",
+      "code": "limit"
+    }
+  ],
+  "_finding": [
+    "Q1"
+  ],
+  "_derivation": [
+    "Each of the seven units has the trigger 'deploy' +5 and nothing else that contains the term = 5 each.",
+    "All are tied, so the order is the declaration order. The default limit is 5: alpha to echo are returned, foxtrot and golf are cut."
+  ],
+  "_note": "SPEC.md:4138: 'Implementations SHOULD return the top 5 results by default.'"
+}

@@ -1,0 +1,28 @@
+{
+  "results": [
+    {
+      "unit_id": "charlie",
+      "score": 0,
+      "match_reason": []
+    }
+  ],
+  "excluded": [
+    {
+      "unit_id": "alpha",
+      "code": "scope"
+    },
+    {
+      "unit_id": "bravo",
+      "code": "scope"
+    }
+  ],
+  "_finding": [
+    "Q6"
+  ],
+  "_derivation": [
+    "alpha: scope global is not module, left out.",
+    "bravo: scope project is not module, left out.",
+    "charlie: scope module, kept.",
+    "No terms: every unit that passes the predicates matches with score 0, in declaration order."
+  ]
+}

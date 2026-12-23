@@ -1,0 +1,31 @@
+{
+  "results": [
+    {
+      "unit_id": "alpha",
+      "score": 0,
+      "match_reason": []
+    },
+    {
+      "unit_id": "bravo",
+      "score": 0,
+      "match_reason": []
+    }
+  ],
+  "excluded": [
+    {
+      "unit_id": "charlie",
+      "code": "capabilities"
+    }
+  ],
+  "_finding": [
+    "Q11"
+  ],
+  "_derivation": [
+    "The request has tool:kubectl and helm, the same as kubectl and tool:helm (SPEC.md:4164-4165).",
+    "alpha: requires kubectl, which equals tool:kubectl, kept.",
+    "bravo: requires tool:helm, which equals helm, kept.",
+    "charlie: requires permission:kubectl; another prefix is an opaque string matched literally (SPEC.md:4165-4166) and it is not in the list, left out.",
+    "No terms: every unit that passes the predicates matches with score 0, in declaration order."
+  ],
+  "_note": "SPEC.md:4164 says SHOULD. Finding Q11 proposes MUST; this case needs it."
+}

@@ -1,0 +1,23 @@
+{
+  "results": [],
+  "excluded": [
+    {
+      "unit_id": "alpha",
+      "code": "no_match"
+    },
+    {
+      "unit_id": "bravo",
+      "code": "no_match"
+    }
+  ],
+  "_finding": [
+    "P5"
+  ],
+  "_derivation": [
+    "The second unit with the id 'alpha' is a duplicate; the first occurrence is used (SPEC.md:3678) and the second is not a unit of the manifest.",
+    "alpha (the first): the trigger 'deploy', the intent 'How is the service shipped?', the id and the path 'docs/alpha.md' do not contain 'backup' = 0, left out. The trigger 'backup' belongs to the dropped duplicate and is not seen.",
+    "bravo: nothing contains 'backup' = 0, left out."
+  ],
+  "_open": true,
+  "_note": "'First wins' is stated for parsers (SPEC.md:3678) and by finding P5 for consumers, but not what it means for a query. Rule R1: one recovery, so two consumers agree. Here the later duplicate is dropped when the manifest is read: it is not scored, not returned and not listed in excluded. A validator warns; the manifest is valid."
+}

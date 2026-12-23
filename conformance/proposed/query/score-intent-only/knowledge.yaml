@@ -1,0 +1,13 @@
+# A term found only in the intent scores 3.
+# Proposed query fixture (Q1). The format is in ../README.md.
+kcp_version: "0.34"
+project: score-intent-only
+version: "1.0.0"
+
+units:
+  - id: alpha
+    path: docs/alpha.md
+    intent: "How do I deploy the service?"
+    scope: global
+    audience: [agent]
+    triggers: [rollout]

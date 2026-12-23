@@ -1,0 +1,24 @@
+{
+  "results": [],
+  "excluded": [
+    {
+      "unit_id": "alpha",
+      "code": "over_budget"
+    },
+    {
+      "unit_id": "bravo",
+      "code": "over_budget"
+    }
+  ],
+  "budget_exact": true,
+  "_finding": [
+    "Q5"
+  ],
+  "_derivation": [
+    "No terms: every unit matches with score 0; the walk is in declaration order.",
+    "Budget 0: alpha costs 100, does not fit. bravo costs 50, does not fit. Neither has a summary unit.",
+    "No unit was taken at an unknown cost, so budget_exact is true."
+  ],
+  "_open": true,
+  "_note": "Finding Q5 lists the meaning of a budget of 0 as not stated. Rule R3: a limit of 0 is the most restrictive limit, not 'no limit'. A request states no budget by leaving the field out."
+}

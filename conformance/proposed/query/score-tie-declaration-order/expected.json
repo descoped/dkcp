@@ -1,0 +1,33 @@
+{
+  "results": [
+    {
+      "unit_id": "zulu",
+      "score": 5,
+      "match_reason": [
+        "trigger"
+      ]
+    },
+    {
+      "unit_id": "mike",
+      "score": 5,
+      "match_reason": [
+        "trigger"
+      ]
+    },
+    {
+      "unit_id": "alpha",
+      "score": 5,
+      "match_reason": [
+        "trigger"
+      ]
+    }
+  ],
+  "excluded": [],
+  "_finding": [
+    "Q1"
+  ],
+  "_derivation": [
+    "zulu, mike and alpha each have the trigger 'deploy' +5 and nothing else that contains the term = 5 each.",
+    "Three equal scores: declaration order zulu, mike, alpha (not the order of the ids)."
+  ]
+}

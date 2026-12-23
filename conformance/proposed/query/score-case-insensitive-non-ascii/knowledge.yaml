@@ -1,0 +1,19 @@
+# Case folding covers letters outside ASCII.
+# Proposed query fixture (Q2). The format is in ../README.md.
+kcp_version: "0.34"
+project: score-case-insensitive-non-ascii
+version: "1.0.0"
+
+units:
+  - id: alpha
+    path: docs/alpha.md
+    intent: "Når er butikken åpen?"
+    scope: global
+    audience: [agent]
+    triggers: ["åpningstider"]
+
+  - id: bravo
+    path: docs/bravo.md
+    intent: "Hva er Åpningstider i jula?"
+    scope: global
+    audience: [agent]

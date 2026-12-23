@@ -1,0 +1,22 @@
+# not_for runs before the sort: a demoted unit can fall below another.
+# Proposed query fixture (Q9, Q6). The format is in ../README.md.
+kcp_version: "0.34"
+project: not-for-demoted-rank
+version: "1.0.0"
+
+units:
+  - id: alpha
+    path: docs/alpha.md
+    intent: "How does authentication work for API clients?"
+    scope: global
+    audience: [agent]
+    triggers: [authentication]
+    not_for:
+      - "End-user login and session management"
+
+  - id: bravo
+    path: docs/bravo.md
+    intent: "How do service accounts sign in?"
+    scope: global
+    audience: [agent]
+    triggers: [authentication]

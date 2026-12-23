@@ -1,0 +1,25 @@
+{
+  "results": [
+    {
+      "unit_id": "bravo",
+      "score": 0,
+      "match_reason": []
+    }
+  ],
+  "excluded": [
+    {
+      "unit_id": "alpha",
+      "code": "outside_validity"
+    }
+  ],
+  "_finding": [
+    "Q7"
+  ],
+  "_derivation": [
+    "now is 2026-07-01T12:00:00Z and as_of is absent, so the evaluation date is 2026-07-01 (UTC).",
+    "Root: temporal.valid_until is 2026-06-30.",
+    "alpha: no temporal block of its own, so the root's valid_until 2026-06-30 applies (SPEC.md:4421); it is before the evaluation date, left out.",
+    "bravo: its own valid_until 2026-12-31 overrides the root's and is after the evaluation date, kept.",
+    "No terms: every unit that passes the predicates matches with score 0, in declaration order."
+  ]
+}

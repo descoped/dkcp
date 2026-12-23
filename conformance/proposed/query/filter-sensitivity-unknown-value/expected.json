@@ -1,0 +1,24 @@
+{
+  "results": [
+    {
+      "unit_id": "alpha",
+      "score": 0,
+      "match_reason": []
+    }
+  ],
+  "excluded": [
+    {
+      "unit_id": "bravo",
+      "code": "sensitivity_unknown"
+    }
+  ],
+  "_finding": [
+    "Q8",
+    "P3"
+  ],
+  "_derivation": [
+    "alpha: public is not above restricted, kept.",
+    "bravo: 'secret' is not one of the four values; unknown values are ignored (SPEC.md:2816), so the sensitivity is undeclared, unknown, and the unit is left out under a ceiling.",
+    "No terms: every unit that passes the predicates matches with score 0, in declaration order."
+  ]
+}

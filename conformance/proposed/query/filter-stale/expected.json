@@ -1,0 +1,31 @@
+{
+  "results": [
+    {
+      "unit_id": "alpha",
+      "score": 0,
+      "match_reason": []
+    },
+    {
+      "unit_id": "charlie",
+      "score": 0,
+      "match_reason": []
+    }
+  ],
+  "excluded": [
+    {
+      "unit_id": "bravo",
+      "code": "stale"
+    }
+  ],
+  "_finding": [
+    "Q7"
+  ],
+  "_derivation": [
+    "now is 2026-07-01T12:00:00Z, so today is 2026-07-01 in UTC. Root max_age_days is 30.",
+    "alpha: validated 2026-06-01, 30 days ago. 30 > 30 is false: not stale, kept.",
+    "bravo: validated 2026-05-31, 31 days ago. 31 > 30: stale, left out.",
+    "charlie: no validated, so never stale (SPEC.md:1081, 4183), kept.",
+    "No terms: every unit that passes the predicates matches with score 0, in declaration order."
+  ],
+  "_note": "SPEC.md:4181 calls this a 'semver date comparison'. Finding Q7: the count of whole UTC days between validated and the evaluation date."
+}

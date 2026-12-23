@@ -1,0 +1,26 @@
+# When two units have the same id, the query sees only the first.
+# Proposed query fixture (P5). The format is in ../README.md.
+kcp_version: "0.34"
+project: duplicate-id-first-wins
+version: "1.0.0"
+
+units:
+  - id: alpha
+    path: docs/alpha.md
+    intent: "How is the service shipped?"
+    scope: global
+    audience: [agent]
+    triggers: [deploy]
+
+  - id: alpha
+    path: docs/alpha-second.md
+    intent: "How is the database backed up?"
+    scope: global
+    audience: [agent]
+    triggers: [backup]
+
+  - id: bravo
+    path: docs/bravo.md
+    intent: "Who is on call?"
+    scope: global
+    audience: [agent]

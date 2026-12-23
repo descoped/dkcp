@@ -1,0 +1,24 @@
+{
+  "results": [
+    {
+      "unit_id": "bravo",
+      "score": 0,
+      "match_reason": []
+    }
+  ],
+  "excluded": [
+    {
+      "unit_id": "alpha",
+      "code": "superseded"
+    }
+  ],
+  "_finding": [
+    "Q6"
+  ],
+  "_derivation": [
+    "now is 2026-07-01T12:00:00Z and as_of is absent, so the evaluation date is 2026-07-01 (UTC).",
+    "alpha: valid until 2026-07-05, so inside its window. bravo: valid from 2026-06-27, so inside its window. The windows overlap.",
+    "No terms: every unit that passes the predicates matches with score 0, in declaration order. Both are candidates.",
+    "Supersession: alpha names bravo as its successor and bravo is a candidate, so alpha is left out (SPEC.md:3563-3566)."
+  ]
+}

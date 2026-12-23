@@ -1,0 +1,47 @@
+# SPEC 15.10.1 reconstructed: budget, audience, staleness and summary substitution.
+# Proposed query fixture (Q1, Q5). The format is in ../README.md.
+kcp_version: "0.34"
+project: spec-15-10-1-budget-summary
+version: "1.0.0"
+
+units:
+  - id: submit-expense-report
+    path: capabilities/expense-submit.md
+    intent: "How do I submit my expenses?"
+    scope: global
+    audience: [agent]
+    triggers: ["expense report", reimbursement]
+    sensitivity: internal
+    hints:
+      token_estimate: 1800
+
+  - id: expense-policy-eu
+    path: policies/expense-eu.md
+    intent: "What may EU employees claim as expenses?"
+    scope: global
+    audience: [agent]
+    triggers: ["expense report", "eu policy"]
+    sensitivity: internal
+    hints:
+      token_estimate: 1200
+
+  - id: expense-approval-workflow
+    path: workflows/approval.md
+    intent: "How is an expense report approved?"
+    scope: global
+    audience: [agent]
+    sensitivity: internal
+    hints:
+      token_estimate: 6000
+      summary_available: true
+      summary_unit: expense-approval-workflow-tldr
+
+  - id: expense-approval-workflow-tldr
+    path: workflows/approval-tldr.md
+    intent: "What are the key steps of the approval workflow?"
+    scope: global
+    audience: [agent]
+    sensitivity: internal
+    hints:
+      token_estimate: 600
+      summary_of: expense-approval-workflow

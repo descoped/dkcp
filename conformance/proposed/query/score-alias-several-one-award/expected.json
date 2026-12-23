@@ -1,0 +1,19 @@
+{
+  "results": [
+    {
+      "unit_id": "reg-art-021",
+      "score": 1,
+      "match_reason": [
+        "alias"
+      ]
+    }
+  ],
+  "excluded": [],
+  "_finding": [
+    "Q1",
+    "Q10"
+  ],
+  "_derivation": [
+    "reg-art-021: the id 'reg-art-021' and the path 'articles/art-021.txt' do not contain 'art-21-2' (both have 'art-021'); the aliases 'reg-art-21-2a' and 'reg-art-21-2b' both contain it; one award +1 = 1."
+  ]
+}

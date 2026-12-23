@@ -1,0 +1,27 @@
+# A summary that ranks below its original is used as the substitute and is not returned again.
+# Proposed query fixture (Q5). The format is in ../README.md.
+kcp_version: "0.34"
+project: budget-summary-is-later-candidate
+version: "1.0.0"
+
+units:
+  - id: alpha
+    path: docs/alpha.md
+    intent: "How do I deploy the service?"
+    scope: global
+    audience: [agent]
+    triggers: [deploy]
+    hints:
+      token_estimate: 6000
+      summary_available: true
+      summary_unit: alpha-tldr
+
+  - id: alpha-tldr
+    path: docs/alpha-tldr.md
+    intent: "What are the key points of shipping the service?"
+    scope: global
+    audience: [agent]
+    triggers: [deploy]
+    hints:
+      token_estimate: 600
+      summary_of: alpha

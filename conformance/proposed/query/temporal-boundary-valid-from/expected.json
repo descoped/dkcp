@@ -1,0 +1,18 @@
+{
+  "results": [
+    {
+      "unit_id": "alpha",
+      "score": 0,
+      "match_reason": []
+    }
+  ],
+  "excluded": [],
+  "_finding": [
+    "Q7"
+  ],
+  "_derivation": [
+    "now is 2026-07-01T00:00:00Z, the first instant of 2026-07-01 (UTC).",
+    "alpha: valid_from 2026-07-01 is the evaluation date; the bound is inclusive (SPEC.md:3559-3561), kept.",
+    "No terms: every unit that passes the predicates matches with score 0, in declaration order."
+  ]
+}

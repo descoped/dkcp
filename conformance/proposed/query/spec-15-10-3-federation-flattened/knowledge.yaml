@@ -1,0 +1,32 @@
+# SPEC 15.10.3 reconstructed with the three manifests flattened into one.
+# Proposed query fixture (Q1). The format is in ../README.md.
+kcp_version: "0.34"
+project: spec-15-10-3-federation-flattened
+version: "1.0.0"
+
+units:
+  - id: portal-getting-started
+    path: docs/getting-started.md
+    intent: "How do I get started with the developer portal?"
+    scope: global
+    audience: [agent]
+    hints:
+      token_estimate: 900
+
+  - id: api-key-rotation
+    path: docs/api-keys.md
+    intent: "How do I rotate a credential for the payments service?"
+    scope: global
+    audience: [agent]
+    triggers: [api-key, rotation]
+    hints:
+      token_estimate: 2100
+
+  - id: oauth2-token-exchange
+    path: docs/oauth2.md
+    intent: "How do I exchange an OAuth2 token?"
+    scope: global
+    audience: [agent]
+    triggers: [authentication, oauth2]
+    hints:
+      token_estimate: 3800

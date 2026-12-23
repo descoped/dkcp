@@ -1,0 +1,21 @@
+{
+  "results": [
+    {
+      "unit_id": "alpha",
+      "score": 0,
+      "match_reason": []
+    }
+  ],
+  "excluded": [],
+  "_finding": [
+    "Q7",
+    "P1"
+  ],
+  "_derivation": [
+    "now is 2026-07-01T12:00:00Z and as_of is absent, so the evaluation date is 2026-07-01 (UTC).",
+    "alpha: valid_from is the YAML null, which means absent, not the string 'null'; valid_until 2026-12-31 is after the evaluation date, kept.",
+    "No terms: every unit that passes the predicates matches with score 0, in declaration order."
+  ],
+  "_open": true,
+  "_note": "Finding P1 reads every scalar as its source text and converts it by the field's type. It does not say what a plain null (null, ~ or an empty value) is. SPEC.md:4445-4446 speaks of a null valid_from and valid_until, so null must mean absent in every field."
+}

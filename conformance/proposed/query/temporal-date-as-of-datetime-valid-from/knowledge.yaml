@@ -1,0 +1,14 @@
+# A date as_of meets a datetime valid_from later the same day.
+# Proposed query fixture (Q7). The format is in ../README.md.
+kcp_version: "0.34"
+project: temporal-date-as-of-datetime-valid-from
+version: "1.0.0"
+
+units:
+  - id: alpha
+    path: docs/alpha.md
+    intent: "What is the travel policy?"
+    scope: global
+    audience: [agent]
+    temporal:
+      valid_from: "2026-06-01T12:00:00Z"

@@ -1,0 +1,24 @@
+{
+  "results": [
+    {
+      "unit_id": "alpha",
+      "score": 5,
+      "match_reason": [
+        "trigger"
+      ]
+    }
+  ],
+  "excluded": [
+    {
+      "unit_id": "bravo",
+      "code": "no_match"
+    }
+  ],
+  "_finding": [
+    "Q1"
+  ],
+  "_derivation": [
+    "alpha: the trigger 'deploy' contains 'deploy' +5 = 5.",
+    "bravo: the trigger 'backup', the intent 'How is the database backed up?', the id 'bravo' and the path 'docs/bravo.md' do not contain it = 0, so it is left out."
+  ]
+}

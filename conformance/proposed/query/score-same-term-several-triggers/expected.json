@@ -1,0 +1,19 @@
+{
+  "results": [
+    {
+      "unit_id": "alpha",
+      "score": 5,
+      "match_reason": [
+        "trigger"
+      ]
+    }
+  ],
+  "excluded": [],
+  "_finding": [
+    "Q1"
+  ],
+  "_derivation": [
+    "alpha: the triggers 'deploy', 'deployment' and 'deploy to production' all contain 'deploy'; the award is per term, not per trigger, +5; intent, id and path do not contain it = 5."
+  ],
+  "_note": "SPEC.md:4131 says 'Per search term that matches any entry in triggers'. The reference code counts each (term, trigger) pair and gives 15."
+}

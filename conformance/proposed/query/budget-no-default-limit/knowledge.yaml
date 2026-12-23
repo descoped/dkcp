@@ -1,0 +1,54 @@
+# With a budget and no limit in the request, the default limit of 5 does not apply.
+# Proposed query fixture (Q5). The format is in ../README.md.
+kcp_version: "0.34"
+project: budget-no-default-limit
+version: "1.0.0"
+
+units:
+  - id: alpha
+    path: docs/alpha.md
+    intent: "What does the alpha runbook describe?"
+    scope: global
+    audience: [agent]
+    hints:
+      token_estimate: 100
+
+  - id: bravo
+    path: docs/bravo.md
+    intent: "What does the bravo runbook describe?"
+    scope: global
+    audience: [agent]
+    hints:
+      token_estimate: 100
+
+  - id: charlie
+    path: docs/charlie.md
+    intent: "What does the charlie runbook describe?"
+    scope: global
+    audience: [agent]
+    hints:
+      token_estimate: 100
+
+  - id: delta
+    path: docs/delta.md
+    intent: "What does the delta runbook describe?"
+    scope: global
+    audience: [agent]
+    hints:
+      token_estimate: 100
+
+  - id: echo
+    path: docs/echo.md
+    intent: "What does the echo runbook describe?"
+    scope: global
+    audience: [agent]
+    hints:
+      token_estimate: 100
+
+  - id: foxtrot
+    path: docs/foxtrot.md
+    intent: "What does the foxtrot runbook describe?"
+    scope: global
+    audience: [agent]
+    hints:
+      token_estimate: 100
