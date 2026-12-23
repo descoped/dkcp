@@ -41,11 +41,23 @@ type Options struct {
 	// applies the recovery and continues.
 	Strict bool
 
+	// MaxDiagnostics is the most diagnostics Validate returns; zero means
+	// DefaultMaxDiagnostics. When there are more, the rest are counted and
+	// not listed, and a final diagnostic with the code
+	// diagnostics_truncated says how many. If any diagnostic is an error,
+	// an error is among those listed, so the verdict does not depend on
+	// the limit.
+	MaxDiagnostics int
+
 	// File system rules are added here in a later version: a root directory
 	// handle that enables the checks for a missing path, a content hash that
 	// does not match and a directory unit that contains the manifest. With
 	// no such field set, Validate never touches the file system.
 }
+
+// DefaultMaxDiagnostics is the limit on the number of diagnostics when
+// Options.MaxDiagnostics is zero.
+const DefaultMaxDiagnostics = 1000
 
 // Validate returns the diagnostics for a manifest, sorted by source
 // position. The manifest is valid when none of them is an error.
@@ -57,7 +69,10 @@ func Validate(m *manifest.Manifest, opts Options) []diag.Diagnostic {
 	if m == nil {
 		return nil
 	}
-	c := &checker{m: m, opts: opts, units: m.Units.Value(), byID: map[string]int{}}
+	c := &checker{m: m, opts: opts, units: m.Units.Value(), byID: map[string]int{}, limit: opts.MaxDiagnostics}
+	if c.limit <= 0 {
+		c.limit = DefaultMaxDiagnostics
+	}
 	for i := range c.units {
 		if id, ok := c.units[i].ID.Get(); ok && id != "" {
 			if _, seen := c.byID[id]; !seen {
@@ -70,14 +85,13 @@ func Validate(m *manifest.Manifest, opts Options) []diag.Diagnostic {
 	}
 	// The seam for file system rules: a second list, run only when Options
 	// carries a root directory.
-	if opts.Strict {
-		for i := range c.out {
-			if c.out[i].Severity == diag.SeverityWarning && strictCodes[c.out[i].Code] {
-				c.out[i].Severity = diag.SeverityError
-			}
-		}
-	}
 	diag.Sort(c.out)
+	if c.dropped > 0 {
+		c.out = append(c.out, diag.Diagnostic{
+			Code: diag.DiagnosticsTruncated, Severity: diag.SeverityInfo,
+			Message: fmt.Sprintf("%d more diagnostics are not listed", c.dropped),
+		})
+	}
 	return c.out
 }
 
@@ -123,6 +137,10 @@ type checker struct {
 	byID map[string]int
 	// unit is the id of the unit being checked, for diagnostics.
 	unit string
+	// limit is the most diagnostics to keep; dropped counts the rest.
+	limit    int
+	dropped  int
+	hasError bool
 }
 
 // pos is a source position.
@@ -146,12 +164,30 @@ func (p pos) or(fallback pos) pos {
 }
 
 func (c *checker) add(sev diag.Severity, code diag.Code, p pos, path, format string, args ...any) {
+	if c.opts.Strict && sev == diag.SeverityWarning && strictCodes[code] {
+		sev = diag.SeverityError
+	}
+	if len(c.out) >= c.limit {
+		c.dropped++
+		// One error is kept past the limit, so that the verdict never
+		// depends on how many warnings came first.
+		if sev != diag.SeverityError || c.hasError {
+			return
+		}
+	}
+	c.hasError = c.hasError || sev == diag.SeverityError
+	// A value from the manifest is cut before it is repeated in a message.
+	for i, arg := range args {
+		if text, ok := arg.(string); ok {
+			args[i] = diag.Clip(text, diag.MaxValueLength)
+		}
+	}
 	c.out = append(c.out, diag.Diagnostic{
 		Code:     code,
 		Severity: sev,
 		Message:  fmt.Sprintf(format, args...),
-		Path:     path,
-		Unit:     c.unit,
+		Path:     diag.Clip(path, 2*diag.MaxValueLength),
+		Unit:     diag.Clip(c.unit, diag.MaxValueLength),
 		Line:     p.line,
 		Column:   p.column,
 	})

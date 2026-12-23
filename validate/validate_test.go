@@ -48,7 +48,7 @@ func run(t *testing.T, src string, opts validate.Options) []diag.Diagnostic {
 	t.Helper()
 	m, parseDiags := manifest.Parse([]byte(src), document.Limits{})
 	if m == nil {
-		t.Fatalf("the test manifest is refused: %v\n%s", parseDiags, src)
+		t.Fatalf("the test manifest is refused: %v\n%s", parseDiags, diag.Clip(src, 2000))
 	}
 	return validate.Validate(m, opts)
 }
@@ -165,7 +165,7 @@ func TestRules(t *testing.T) {
 						return
 					}
 					if len(found) == 0 {
-						t.Fatalf("not reported; got %v\n%s", diags, c.src)
+						t.Fatalf("not reported; got %v\n%s", diags, diag.Clip(c.src, 2000))
 					}
 					for _, d := range found {
 						if d.Severity != r.severity {
@@ -257,4 +257,93 @@ func FuzzValidate(f *testing.F) {
 		m.MapCompact()
 		m.Dependencies()
 	})
+}
+
+// TestDiagnosticsAreTruncated covers the limit on the number of diagnostics:
+// the rest are counted, and an error is kept so the verdict stays the same.
+func TestDiagnosticsAreTruncated(t *testing.T) {
+	var units []string
+	for i := 0; i < 50; i++ {
+		units = append(units, unit("u"+strconv.Itoa(i), "kind: robot"))
+	}
+	// The serving rule runs after the unit rules, so its error comes after
+	// fifty warnings.
+	src := doc("serving: {manifest: [\"http://example.com/knowledge.yaml\"]}", units...)
+
+	all := run(t, src, validate.Options{})
+	if len(all) != 51 || diag.Has(all, diag.DiagnosticsTruncated) {
+		t.Fatalf("with the default limit: %d diagnostics", len(all))
+	}
+
+	cut := run(t, src, validate.Options{MaxDiagnostics: 10})
+	if len(cut) != 12 {
+		t.Fatalf("%d diagnostics, want 12: the limit, the error and the notice", len(cut))
+	}
+	if !diag.Has(diag.WithSeverity(cut, diag.SeverityError), diag.ServingNotHTTPS) {
+		t.Error("the error after the limit must be kept")
+	}
+	last := cut[len(cut)-1]
+	if last.Code != diag.DiagnosticsTruncated || last.Severity != diag.SeverityInfo || !strings.Contains(last.Message, "41") {
+		t.Errorf("last diagnostic = %v", last)
+	}
+}
+
+// TestStrictErrorsSurviveTheLimit: a warning that strict raises to an error
+// counts as an error when the limit decides what to keep.
+func TestStrictErrorsSurviveTheLimit(t *testing.T) {
+	src := doc("", unit("a", "kind: robot"), unit("b", "kind: robot"), unit("b"))
+	diags := run(t, src, validate.Options{Strict: true, MaxDiagnostics: 1})
+	if !diag.Has(diag.WithSeverity(diags, diag.SeverityError), diag.DuplicateUnitID) {
+		t.Errorf("diagnostics: %v", diags)
+	}
+}
+
+// TestLongValuesAreCutInMessages covers one long value that many places
+// refer to through an alias: each diagnostic stays small.
+func TestLongValuesAreCutInMessages(t *testing.T) {
+	long := strings.Repeat("ø", 50_000)
+	src := head + "x-long: &long \"" + long + "\"\nunits:\n" +
+		"  - {id: *long, path: a.md, intent: i, scope: *long, audience: [*long, *long], kind: *long, authority: {*long : *long}}\n"
+	diags := run(t, src, validate.Options{})
+	if len(diags) < 5 {
+		t.Fatalf("diagnostics: %d", len(diags))
+	}
+	for _, d := range diags {
+		if len(d.Message) > 600 || len(d.Path) > 2*diag.MaxValueLength+3 || len(d.Unit) > diag.MaxValueLength+3 {
+			t.Errorf("%s: message of %d bytes, path of %d bytes, unit of %d bytes", d.Code, len(d.Message), len(d.Path), len(d.Unit))
+		}
+	}
+}
+
+// TestLargeListsStayFast feeds the rules that compare two lists with lists
+// of 20,000 entries, and a playbook of 2,000 steps that all use the same
+// skill. Each rule must stay linear in the size of the file; a rule that
+// compares every pair for every step would run for hours here.
+func TestLargeListsStayFast(t *testing.T) {
+	tokens := "[" + numberedLong("t", 20_000) + "]"
+	src := doc("authority_level_scale: "+tokens+"\ntask_types:\n"+strings.Repeat("  - {id: x, authority_level: nope}\n", 2000),
+		unit("s", "kind: skill", "action_scope: {tools: "+tokens+", deny: {tools: "+tokens+"}}"),
+		unit("c", "charter: {scope: {propose: "+tokens+", never: "+tokens+"}, authority: suggest}"),
+		playbook("action_scope: {deny: {tools: "+tokens+"}}", "steps: ["+strings.Repeat("{id: x, uses: s},", 2000)+"]"),
+	)
+	start := time.Now()
+	diags := run(t, src, validate.Options{})
+	if elapsed := time.Since(start); elapsed > 5*time.Second {
+		t.Errorf("validation took %v", elapsed)
+	}
+	if !diag.Has(diags, diag.DiagnosticsTruncated) {
+		t.Errorf("expected the diagnostics to reach the limit, got %d", len(diags))
+	}
+}
+
+func numberedLong(prefix string, n int) string {
+	var b strings.Builder
+	for i := 0; i < n; i++ {
+		if i > 0 {
+			b.WriteByte(',')
+		}
+		b.WriteString(prefix)
+		b.WriteString(strconv.Itoa(i))
+	}
+	return b.String()
 }

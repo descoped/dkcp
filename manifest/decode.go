@@ -72,22 +72,62 @@ func infoFor(t reflect.Type) *structInfo {
 	return info
 }
 
+// MaxUnits is the most units a manifest may declare. A file with more is
+// refused with the code too_many_units. The specification suggests 10,000
+// as the limit for a manifest fetched from elsewhere (SPEC §3.6); the
+// ceiling here is ten times that, and applies to every manifest.
+const MaxUnits = 100_000
+
+// MaxDiagnostics is the most diagnostics Parse and FromDocument return.
+// When there are more, the rest are counted and not listed, and a final
+// diagnostic with the code diagnostics_truncated says how many. If any
+// diagnostic is an error, an error is among those listed.
+const MaxDiagnostics = 1000
+
 type decoder struct {
 	diags []diag.Diagnostic
 	// unit is the id of the unit being decoded, for diagnostics.
 	unit string
+	// dropped counts the diagnostics over the limit.
+	dropped  int
+	hasError bool
 }
 
 func (d *decoder) report(sev diag.Severity, code diag.Code, n *document.Node, path, format string, args ...any) {
+	if len(d.diags) >= MaxDiagnostics {
+		d.dropped++
+		// One error is kept past the limit, so that the verdict never
+		// depends on how many warnings came first.
+		if sev != diag.SeverityError || d.hasError {
+			return
+		}
+	}
+	d.hasError = d.hasError || sev == diag.SeverityError
+	for i, arg := range args {
+		if text, ok := arg.(string); ok {
+			args[i] = diag.Clip(text, diag.MaxValueLength)
+		}
+	}
 	d.diags = append(d.diags, diag.Diagnostic{
 		Code:     code,
 		Severity: sev,
 		Message:  fmt.Sprintf(format, args...),
-		Path:     path,
-		Unit:     d.unit,
+		Path:     diag.Clip(path, 2*diag.MaxValueLength),
+		Unit:     diag.Clip(d.unit, diag.MaxValueLength),
 		Line:     n.Line,
 		Column:   n.Column,
 	})
+}
+
+// finish returns the diagnostics, with the notice for those left out.
+func (d *decoder) finish() []diag.Diagnostic {
+	if d.dropped > 0 {
+		d.diags = append(d.diags, diag.Diagnostic{
+			Code: diag.DiagnosticsTruncated, Severity: diag.SeverityInfo,
+			Message: fmt.Sprintf("%d more diagnostics are not listed", d.dropped),
+		})
+	}
+	return d.diags
 }
 
 func (d *decoder) wrongType(n *document.Node, path, want string) {
@@ -106,10 +146,7 @@ func describe(n *document.Node) string {
 	if n.IsNull() {
 		return "null"
 	}
-	text := n.Text
-	if len(text) > 40 {
-		text = text[:40] + "..."
-	}
+	text := diag.Clip(n.Text, 40)
 	if n.Quoted() {
 		return fmt.Sprintf("the quoted text %q", text)
 	}
@@ -225,6 +262,11 @@ func (d *decoder) decodeValue(v reflect.Value, n *document.Node, path string, f 
 // type is left out with a diagnostic; the rest of the list is kept.
 func (d *decoder) decodeList(v reflect.Value, n *document.Node, path string) bool {
 	elem := v.Type().Elem()
+	if elem == unitType && len(n.Items) > MaxUnits {
+		d.report(diag.SeverityError, diag.TooManyUnits, n, path,
+			"the manifest declares %d units; the limit is %d", len(n.Items), MaxUnits)
+		return false
+	}
 	out := reflect.MakeSlice(v.Type(), 0, len(n.Items))
 	for i, item := range n.Items {
 		itemPath := fmt.Sprintf("%s[%d]", path, i)

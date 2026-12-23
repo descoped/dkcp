@@ -60,7 +60,7 @@ func FromDocument(doc *document.Document) (*Manifest, []diag.Diagnostic) {
 	m := &Manifest{doc: doc}
 	var d decoder
 	d.decodeStruct(reflect.ValueOf(m).Elem(), root, "")
-	return m, d.diags
+	return m, d.finish()
 }
 
 // Document returns the document the manifest was built from, or nil for a

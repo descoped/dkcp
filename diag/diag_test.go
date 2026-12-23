@@ -63,3 +63,30 @@ func TestHelpers(t *testing.T) {
 		t.Errorf("Sort order = %s, want caab", order)
 	}
 }
+
+func TestClip(t *testing.T) {
+	tests := []struct {
+		text string
+		max  int
+		want string
+	}{
+		{"short", 10, "short"},
+		{"exactly10!", 10, "exactly10!"},
+		{"exactly10!x", 10, "exactly10!..."},
+		{"", 0, ""},
+		{"abc", 0, "..."},
+		// "ø" is two bytes: a cut inside it steps back to its start.
+		{"aøø", 2, "a..."},
+		{"aøø", 3, "aø..."},
+		// "𝒳" is four bytes.
+		{"𝒳𝒳", 5, "𝒳..."},
+		{"𝒳𝒳", 7, "𝒳..."},
+		// Bytes that are not UTF-8 are cut where they stand.
+		{"\x80\x80\x80\x80\x80\x80", 5, "\x80\x80..."},
+	}
+	for _, tt := range tests {
+		if got := diag.Clip(tt.text, tt.max); got != tt.want {
+			t.Errorf("Clip(%q, %d) = %q, want %q", tt.text, tt.max, got, tt.want)
+		}
+	}
+}

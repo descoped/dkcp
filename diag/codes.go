@@ -57,6 +57,14 @@ const (
 	PathHasScheme Code = "path_has_scheme"
 	// PathControlCharacter (error): a path contains a control character.
 	PathControlCharacter Code = "path_control_character"
+	// TooManyUnits (error): the manifest declares more units than the
+	// ceiling of this library. The file is refused.
+	TooManyUnits Code = "too_many_units"
+	// DiagnosticsTruncated (info): there were more diagnostics than the
+	// limit, and the rest are not listed. The verdict is not affected: when
+	// any diagnostic is an error, an error is among those listed. The
+	// validate package reports it too.
+	DiagnosticsTruncated Code = "diagnostics_truncated"
 )
 
 // Codes of the validate package. The severity given is the default; a rule

@@ -134,3 +134,26 @@ func Sort(ds []Diagnostic) {
 		return a.Code < b.Code
 	})
 }
+
+// MaxValueLength is the longest piece of text from a manifest that a
+// diagnostic repeats, in bytes.
+const MaxValueLength = 120
+
+// Clip shortens text taken from a manifest before it goes into a
+// diagnostic. Text of at most max bytes is returned unchanged; longer text
+// is cut at a character boundary and ends in "...".
+//
+// A diagnostic repeats what the author wrote, and a manifest can hold one
+// very long value and refer to it many times through YAML aliases. Without
+// the cut, the diagnostics for a small file could take any amount of memory.
+func Clip(text string, max int) string {
+	if len(text) <= max {
+		return text
+	}
+	cut := max
+	// Step back to the start of a UTF-8 sequence, at most three bytes.
+	for i := 0; i < 3 && cut > 0 && text[cut]&0xC0 == 0x80; i++ {
+		cut--
+	}
+	return text[:cut] + "..."
+}

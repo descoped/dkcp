@@ -60,8 +60,9 @@ func checkGovernedUnits(c *checker) {
 			{"paths", scope.Paths, deny.Paths},
 			{"capabilities", scope.Capabilities, deny.Capabilities},
 		} {
+			allowed := setOf(dim.allowed.Value())
 			for _, token := range dim.deny.Value() {
-				if contains(dim.allowed.Value(), token) {
+				if allowed[token] {
 					c.warnf(diag.DenyOverlapsAllow, at(dim.deny), path+".deny."+dim.name,
 						"%q is both allowed and denied; the deny wins", token)
 				}
@@ -88,7 +89,10 @@ func checkPlaybooks(c *checker) {
 			return
 		}
 		eligible := u.IsLoadEligible()
-		playbookDeny := u.ActionScope.Value().Deny.Value()
+		playbookDeny := denySets(u.ActionScope.Value().Deny.Value())
+		// A unit used by many steps is judged once per playbook, so the
+		// work stays linear in the size of the manifest.
+		nullified := map[*manifest.Unit][]string{}
 
 		ids := map[string]int{}
 		for j, step := range steps {
@@ -169,7 +173,15 @@ func checkPlaybooks(c *checker) {
 						"unit %q, which this step uses, is not eligible", uses)
 				}
 			}
-			checkSelfNullified(c, step, target, playbookDeny, stepPath)
+			dims, judged := nullified[target]
+			if !judged {
+				dims = selfNullified(target, playbookDeny)
+				nullified[target] = dims
+			}
+			for _, dim := range dims {
+				c.warnf(diag.StepSelfNullified, at(step.Uses), stepPath+".uses",
+					"every entry of %s that unit %q allows is denied for this step", dim, uses)
+			}
 		}
 
 		if cycle := stepCycle(steps, ids); cycle >= 0 {
@@ -189,36 +201,53 @@ func checkPlaybooks(c *checker) {
 	})
 }
 
-// checkSelfNullified warns when, on one dimension, everything the used unit
-// allows is forbidden for the step by the deny of the playbook or of the
-// unit itself, so the step can do nothing there (SPEC §4.3b).
-func checkSelfNullified(c *checker, step manifest.Step, target *manifest.Unit, playbookDeny manifest.ScopeDeny, stepPath string) {
+// dimensions are the three lists of an action_scope and of its deny block.
+var dimensions = [3]string{"tools", "paths", "capabilities"}
+
+func scopeLists(tools, paths, capabilities manifest.Opt[[]string]) [3][]string {
+	return [3][]string{tools.Value(), paths.Value(), capabilities.Value()}
+}
+
+func denySets(d manifest.ScopeDeny) [3]map[string]bool {
+	lists := scopeLists(d.Tools, d.Paths, d.Capabilities)
+	return [3]map[string]bool{setOf(lists[0]), setOf(lists[1]), setOf(lists[2])}
+}
+
+func setOf(values []string) map[string]bool {
+	if len(values) == 0 {
+		return nil
+	}
+	set := make(map[string]bool, len(values))
+	for _, v := range values {
+		set[v] = true
+	}
+	return set
+}
+
+// selfNullified returns the dimensions on which everything the used unit
+// allows is forbidden, by the deny of the playbook or of the unit itself,
+// so that a step using it can do nothing there (SPEC §4.3b).
+func selfNullified(target *manifest.Unit, playbookDeny [3]map[string]bool) []string {
 	scope := target.ActionScope.Value()
-	own := scope.Deny.Value()
-	for _, dim := range []struct {
-		name    string
-		allowed []string
-		denied  [2][]string
-	}{
-		{"tools", scope.Tools.Value(), [2][]string{playbookDeny.Tools.Value(), own.Tools.Value()}},
-		{"paths", scope.Paths.Value(), [2][]string{playbookDeny.Paths.Value(), own.Paths.Value()}},
-		{"capabilities", scope.Capabilities.Value(), [2][]string{playbookDeny.Capabilities.Value(), own.Capabilities.Value()}},
-	} {
-		if len(dim.allowed) == 0 {
+	allowed := scopeLists(scope.Tools, scope.Paths, scope.Capabilities)
+	own := denySets(scope.Deny.Value())
+	var out []string
+	for i, name := range dimensions {
+		if len(allowed[i]) == 0 {
 			continue
 		}
 		all := true
-		for _, token := range dim.allowed {
-			if !contains(dim.denied[0], token) && !contains(dim.denied[1], token) {
+		for _, token := range allowed[i] {
+			if !playbookDeny[i][token] && !own[i][token] {
 				all = false
 				break
 			}
 		}
 		if all {
-			c.warnf(diag.StepSelfNullified, at(step.Uses), stepPath+".uses",
-				"every entry of %s that unit %q allows is denied for this step", dim.name, step.Uses.Value())
+			out = append(out, name)
 		}
 	}
+	return out
 }
 
 // stepCycle returns the index of the first step whose depends_on is part of
@@ -294,8 +323,9 @@ func checkCharters(c *checker) {
 				c.errorf(diag.CharterNeverEmpty, at(scope.Never).or(atBlock(scope.Block)), path+".scope.never",
 					"the never list of a charter is required and must not be empty")
 			}
+			forbidden := setOf(never)
 			for _, entry := range scope.Propose.Value() {
-				if contains(never, entry) {
+				if forbidden[entry] {
 					c.errorf(diag.CharterProposeNeverOverlap, at(scope.Propose), path+".scope.propose",
 						"%q is listed under both propose and never", entry)
 				}
@@ -331,12 +361,14 @@ func checkAuthorityLevels(c *checker) {
 	m := c.m
 	// A level is checked against the scale the manifest declares, and
 	// against the five levels of the specification when it declares none.
-	scale := authorityLevels
+	scale, which := setOf(authorityLevels), "the scale of the specification"
 	if declared, ok := m.AuthorityLevelScale.Get(); ok {
-		scale = declared
+		scale, which = setOf(declared), "the declared authority_level_scale"
 	}
 	level := func(o manifest.Opt[string], path string) {
-		c.oneOf(o, scale, diag.UnknownAuthorityLevel, path)
+		if value, ok := o.Get(); ok && !scale[value] {
+			c.warnf(diag.UnknownAuthorityLevel, at(o), path, "the authority_level %q is not in %s", value, which)
+		}
 	}
 
 	seen := map[string]bool{}
