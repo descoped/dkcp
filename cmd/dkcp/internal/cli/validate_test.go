@@ -344,3 +344,34 @@ func TestValidateAgreesWithTheConformanceRunner(t *testing.T) {
 		t.Errorf("%d of the %d named fixtures were run", seen, len(named))
 	}
 }
+
+// Rule: a Go program reads the --json output of validate into the types
+// of the library: each diagnostic decodes into a diag.Diagnostic with its
+// severity, and encoding it again gives the same document.
+func TestValidateJSONDecodesIntoDiagnostics(t *testing.T) {
+	for _, file := range []string{"testdata/validate/errors.yaml", "testdata/validate/expired.yaml", "testdata/validate/control.yaml"} {
+		for _, args := range [][]string{{"validate", "--json", file}, {"validate", "--json", "--strict", file}} {
+			_, out, _ := run(t, args...)
+			var doc validateJSON
+			dec := json.NewDecoder(strings.NewReader(out))
+			dec.DisallowUnknownFields()
+			if err := dec.Decode(&doc); err != nil {
+				t.Fatalf("%v: %v\n%s", args, err, out)
+			}
+			if len(doc.Diagnostics) == 0 {
+				t.Fatalf("%v: no diagnostics to read", args)
+			}
+			plain := decodeValidate(t, out)
+			for i, d := range doc.Diagnostics {
+				if d.Severity.String() != plain.Diagnostics[i].Severity || string(d.Code) != plain.Diagnostics[i].Code {
+					t.Errorf("%v: diagnostic %d read as %s %s, the document says %s %s", args, i,
+						d.Severity, d.Code, plain.Diagnostics[i].Severity, plain.Diagnostics[i].Code)
+				}
+			}
+			again, err := marshalJSON(doc, "  ")
+			if err != nil || string(again) != out {
+				t.Errorf("%v: encoding what was read gives another document (%v):\n%s\nwant:\n%s", args, err, again, out)
+			}
+		}
+	}
+}
