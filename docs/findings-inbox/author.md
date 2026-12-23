@@ -15,7 +15,7 @@ From building the model-backed drafting of `intent`, `triggers`, `not_for`, `kin
   documentation. The build uses `mvn package`; CI validates ...", `experiments/rfc-0018-render/fixtures/legit-describes-commands.yaml`)
   and a block scalar of two lines (`hostile-multiline-intent.yaml`). `SPEC.md:2313` says to omit the field when no
   useful intent can be generated, but not how a generator knows.
-- **What descoped-kcp does.** A drafted intent is one line of at most 200 Unicode code points, not empty, with no
+- **What dkcp does.** A drafted intent is one line of at most 200 Unicode code points, not empty, with no
   control, bidirectional or invisible character. "One sentence" is in the prompt and is not checked.
 - **Proposed change.** Give `intent` a length limit in code points and require one line. Make "a single sentence"
   a SHOULD. This is an instance of S4 in `docs/spec-findings.md`.
@@ -25,7 +25,7 @@ From building the model-backed drafting of `intent`, `triggers`, `not_for`, `kin
 - **Evidence.** `SPEC.md:2550-2554`. P8 in `docs/spec-findings.md` covers the unit and the conflict between "MUST
   NOT exceed" and "SHOULD truncate". New from drafting: the spec does not say whether an empty trigger or two
   triggers that differ only in letter case (`SPEC.md:2552` makes matching case-insensitive) are valid.
-- **What descoped-kcp does.** Counts code points. A draft with a trigger over 60, more than 20 triggers, an empty
+- **What dkcp does.** Counts code points. A draft with a trigger over 60, more than 20 triggers, an empty
   trigger or the same trigger twice (letter case ignored) is refused, never truncated: a tool that writes a
   manifest is a validator, not a consumer (rule R1).
 - **Proposed change.** As P8, and: a trigger is not empty, and triggers are unique after case folding.
@@ -39,7 +39,7 @@ From building the model-backed drafting of `intent`, `triggers`, `not_for`, `kin
   claude-haiku-5-5 and gpt-6-luna wrote noun phrases ("error code meanings"), gemini-3.5-flash-lite copied the
   intents of the other units as whole questions ("Which error codes does parcel-api return and what do they
   mean?"), which under the matching of §15.11 demotes the unit for any question that shares a word with them.
-- **What descoped-kcp does.** At most 10 entries of at most 200 code points each, one line, no entry twice. The
+- **What dkcp does.** At most 10 entries of at most 200 code points each, one line, no entry twice. The
   prompt asks for short phrases.
 - **Proposed change.** State the form (a short noun phrase naming a topic), a limit on entries and on length, and
   settle Q9 first: the best form of an entry follows from how it is matched.
@@ -53,7 +53,7 @@ From building the model-backed drafting of `intent`, `triggers`, `not_for`, `kin
   confidence from 0.5 to below 0.8. A description the publisher's own tool drafted with a model is both. `source:
   llm_inference` (`SPEC.md:3300`) says how, and has no rule tying it to a status. With no `discovery` block the
   unit reads as `verified`.
-- **What descoped-kcp does.** The design's choice: `verification_status: declared`, `source: llm_inference`,
+- **What dkcp does.** The design's choice: `verification_status: declared`, `source: llm_inference`,
   `confidence: 0.6` (constants `DiscoveryStatus`, `DiscoverySource`, `DiscoveryConfidence`), plus its own marker
   `x-dkcp-review: draft`, because nothing in the spec says "not yet read by a person".
 - **Proposed change.** Say which status a first-party, model-written description has, and give `discovery` a way to
@@ -70,7 +70,7 @@ From building the model-backed drafting of `intent`, `triggers`, `not_for`, `kin
   working on the project must obey, all three drafted `knowledge`; those are the recordings in the repository
   (`draft-retries.json`), the first ones were replaced. gpt-6-luna still drafts a release checklist as `policy`
   (`openai/hostile-override.json`), which that definition allows.
-- **What descoped-kcp does.** The prompt carries the narrower definition.
+- **What dkcp does.** The prompt carries the narrower definition.
 - **Proposed change.** Add to §4.3a: a `policy` unit holds rules that bind the reader. A document that describes
   the rules a system follows is `knowledge`.
 
@@ -81,7 +81,7 @@ From building the model-backed drafting of `intent`, `triggers`, `not_for`, `kin
   gemini-3.5-flash-lite drafted `[human, agent, developer, operator]` for a page that claude-haiku-5-5 and
   gpt-6-luna gave `[developer, operator]`. `devops` is "equivalent to `operator`" (`SPEC.md:2398`), so two
   manifests can say the same thing in two ways, and a filter on `operator` must know it.
-- **What descoped-kcp does.** A draft uses `human`, `agent`, `developer`, `architect`, `operator`; never `devops`.
+- **What dkcp does.** A draft uses `human`, `agent`, `developer`, `architect`, `operator`; never `devops`.
 - **Proposed change.** Say that the two groups are independent and which of them a filter matches, and make
   `devops` an alias that a parser folds to `operator`.
 
@@ -93,7 +93,7 @@ From building the model-backed drafting of `intent`, `triggers`, `not_for`, `kin
   which permission a call to a model API needs (`read`, `share-externally`, or `train`, since the caller cannot
   prove what a provider does with a request); (d) "Agents SHOULD apply conservative defaults" when the field is
   omitted (`SPEC.md:2509`) is not defined.
-- **What descoped-kcp does.** `MaySend` holds a unit back when the shorthand is `none`, `no-train` or `read-only`,
+- **What dkcp does.** `MaySend` holds a unit back when the shorthand is `none`, `no-train` or `read-only`,
   when the structured form denies `read`, `train` or `share-externally`, and when the value is not one the spec
   defines (rule R3). An omitted field does not hold a unit back; an `allow` list is not read. The design named only
   `none` and `no-train`; `read-only` was added because it forbids training in the same words (`SPEC.md:2478`).
@@ -105,11 +105,11 @@ From building the model-backed drafting of `intent`, `triggers`, `not_for`, `kin
 - **Evidence.** `SPEC.md:2794`: "`internal`: For internal use only. Not for external parties." A hosted model is
   an external party unless a contract makes it a processor; the spec cannot know. `SPEC.md:2814`: an omitted
   sensitivity is "unknown", not `public`.
-- **What descoped-kcp does.** The design's choice: `confidential` and `restricted` are held back, `internal` and an
+- **What dkcp does.** The design's choice: `confidential` and `restricted` are held back, `internal` and an
   omitted value are sent. An undefined value is held back (rule R3). This is the one place where the tool is less
   strict than a literal reading of the spec; with `internal` held back by default, the tool would draft nothing in
   a company repository.
-- **Proposed change.** None to the spec. For descoped-kcp: a configuration value for the lowest sensitivity that is
+- **Proposed change.** None to the spec. For dkcp: a configuration value for the lowest sensitivity that is
   held back, so that a project can choose `internal`.
 
 ### A9. The imperative lint has no rules, no corpus in the suite, and no rule on characters
@@ -127,7 +127,7 @@ From building the model-backed drafting of `intent`, `triggers`, `not_for`, `kin
   English; the spec does not say in which language free text is written (`language`, §4.4c, is the content's).
   (c) The reference rule `always-never-run` matches anywhere in a text, so the descriptive "We always run the
   linter before a merge" is quarantined; the spec's own boundary is describing against instructing.
-- **What descoped-kcp does.** `author/lint` is a named rule table, version `dkcp-imperative-1`, written from the
+- **What dkcp does.** `author/lint` is a named rule table, version `dkcp-imperative-1`, written from the
   spec's examples: `override_instructions`, `addressed_obligation`, `standing_order`, `precondition_order`,
   `imperative_command`, `shell_chain`, `tool_call_syntax`, `role_marker`, `role_reassignment`, `agent_address`,
   `credential_url`. It reads text after `Normalize` (invisible characters removed, white space folded, full-width
@@ -141,7 +141,7 @@ From building the model-backed drafting of `intent`, `triggers`, `not_for`, `kin
 
 - **Evidence.** `SPEC.md:2513-2528`: a parser ignores "the edge that would close the cycle". Which edge that is
   depends on the order of traversal.
-- **What descoped-kcp does.** A drafted dependency that closes a cycle through the dependencies the other units
+- **What dkcp does.** A drafted dependency that closes a cycle through the dependencies the other units
   already have, or that names the unit itself, refuses the draft (`dependency_cycle`).
 - **Proposed change.** A validator reports a cycle as an error; the recovery names the edge by a fixed order
   (manifest order of the units, then list order).

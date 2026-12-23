@@ -1,6 +1,6 @@
 # author
 
-The `author` module is the only part of descoped-kcp that calls a model. It drafts the fields of a KCP unit that
+The `author` module is the only part of dkcp that calls a model. It drafts the fields of a KCP unit that
 take judgement (`intent`, `triggers`, `not_for`, `kind`, `audience`, `scope`, `depends_on`), reviews them when the
 document has changed, writes summaries and writes eval questions. The model client is
 [llm-client](https://github.com/descoped/llm-client); there is no interface in front of it.

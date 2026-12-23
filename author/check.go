@@ -11,7 +11,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"github.com/descoped/descoped-kcp/author/lint"
+	"github.com/descoped/dkcp/author/lint"
 )
 
 // Limits on a model's answer. The limits on intent and triggers are the
