@@ -57,6 +57,9 @@ const (
 	// CodeNameNotUTF8: a file or directory name under a directory unit is
 	// not valid UTF-8, so its entry in the directory digest is not defined.
 	CodeNameNotUTF8 = "content_name_not_utf8"
+	// CodeCancelled: the context of the run was cancelled or its deadline
+	// passed before the digest was complete. The error wraps ctx.Err().
+	CodeCancelled = "content_hash_cancelled"
 	// CodeUnreadable: any other failure to read the content.
 	CodeUnreadable = "content_unreadable"
 )

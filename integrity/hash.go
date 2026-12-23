@@ -2,6 +2,7 @@ package integrity
 
 import (
 	"bytes"
+	"context"
 	"encoding/hex"
 	"errors"
 	"fmt"
@@ -80,9 +81,11 @@ func (h Hasher) withDefaults() Hasher {
 // raw bytes (SPEC §4.21.1). name is relative to root, with forward slashes.
 // A symbolic link is followed while it stays inside root.
 //
-// The file is streamed, never held in memory. The error is an *Error.
-func (h Hasher) HashFile(root *os.Root, name string, algorithm Algorithm) (Digest, error) {
-	d, _, err := h.hash(root, name, algorithm, wantFile)
+// The file is streamed, never held in memory. ctx is checked between the
+// chunks read, and a run that is cancelled returns an error with
+// CodeCancelled that wraps ctx.Err(). The error is an *Error.
+func (h Hasher) HashFile(ctx context.Context, root *os.Root, name string, algorithm Algorithm) (Digest, error) {
+	d, _, err := h.hash(ctx, root, name, algorithm, wantFile)
 	return d, err
 }
 
@@ -97,33 +100,35 @@ func (h Hasher) HashFile(root *os.Root, name string, algorithm Algorithm) (Diges
 // nothing; nor do empty directories. Nothing is excluded.
 //
 // When the directory holds the manifest or its signature file the error has
-// CodeCoversManifest; see Error.Observed. The error is always an *Error.
-func (h Hasher) HashDir(root *os.Root, name string, algorithm Algorithm) (Digest, error) {
-	d, _, err := h.hash(root, name, algorithm, wantDir)
+// CodeCoversManifest; see Error.Observed. ctx is checked between files and
+// between the chunks of a file; a cancelled run has CodeCancelled. The error
+// is always an *Error.
+func (h Hasher) HashDir(ctx context.Context, root *os.Root, name string, algorithm Algorithm) (Digest, error) {
+	d, _, err := h.hash(ctx, root, name, algorithm, wantDir)
 	return d, err
 }
 
 // Hash returns the digest of the unit content at name: HashFile for a
 // regular file and HashDir for a directory. What is on disk decides, not a
 // trailing slash in the path.
-func (h Hasher) Hash(root *os.Root, name string, algorithm Algorithm) (Digest, error) {
-	d, _, err := h.hash(root, name, algorithm, wantEither)
+func (h Hasher) Hash(ctx context.Context, root *os.Root, name string, algorithm Algorithm) (Digest, error) {
+	d, _, err := h.hash(ctx, root, name, algorithm, wantEither)
 	return d, err
 }
 
 // HashFile is Hasher.HashFile with the default limits.
-func HashFile(root *os.Root, name string, algorithm Algorithm) (Digest, error) {
-	return Hasher{}.HashFile(root, name, algorithm)
+func HashFile(ctx context.Context, root *os.Root, name string, algorithm Algorithm) (Digest, error) {
+	return Hasher{}.HashFile(ctx, root, name, algorithm)
 }
 
 // HashDir is Hasher.HashDir with the default limits.
-func HashDir(root *os.Root, name string, algorithm Algorithm) (Digest, error) {
-	return Hasher{}.HashDir(root, name, algorithm)
+func HashDir(ctx context.Context, root *os.Root, name string, algorithm Algorithm) (Digest, error) {
+	return Hasher{}.HashDir(ctx, root, name, algorithm)
 }
 
 // Hash is Hasher.Hash with the default limits.
-func Hash(root *os.Root, name string, algorithm Algorithm) (Digest, error) {
-	return Hasher{}.Hash(root, name, algorithm)
+func Hash(ctx context.Context, root *os.Root, name string, algorithm Algorithm) (Digest, error) {
+	return Hasher{}.Hash(ctx, root, name, algorithm)
 }
 
 type want uint8
@@ -142,6 +147,7 @@ type facts struct {
 
 // walker is the state of one hash run.
 type walker struct {
+	ctx       context.Context
 	lim       Hasher
 	root      *os.Root
 	algorithm Algorithm
@@ -168,8 +174,8 @@ type walker struct {
 	lines   []string
 }
 
-func (h Hasher) hash(root *os.Root, name string, algorithm Algorithm, wanted want) (Digest, facts, error) {
-	w, err := h.newWalker(root, name, algorithm)
+func (h Hasher) hash(ctx context.Context, root *os.Root, name string, algorithm Algorithm, wanted want) (Digest, facts, error) {
+	w, err := h.newWalker(ctx, root, name, algorithm)
 	if err != nil {
 		return Digest{}, facts{}, err
 	}
@@ -177,7 +183,10 @@ func (h Hasher) hash(root *os.Root, name string, algorithm Algorithm, wanted wan
 }
 
 // newWalker checks the arguments of a hash run and prepares its state.
-func (h Hasher) newWalker(root *os.Root, name string, algorithm Algorithm) (*walker, error) {
+func (h Hasher) newWalker(ctx context.Context, root *os.Root, name string, algorithm Algorithm) (*walker, error) {
+	if ctx == nil {
+		ctx = context.Background()
+	}
 	if !algorithm.Supported() {
 		return nil, unsupported(algorithm)
 	}
@@ -188,6 +197,7 @@ func (h Hasher) newWalker(root *os.Root, name string, algorithm Algorithm) (*wal
 		return nil, &Error{Code: CodeNotFound, Detail: "the path is empty"}
 	}
 	w := &walker{
+		ctx:       ctx,
 		lim:       h.withDefaults(),
 		root:      root,
 		algorithm: algorithm,
@@ -205,6 +215,9 @@ func (h Hasher) newWalker(root *os.Root, name string, algorithm Algorithm) (*wal
 
 // run hashes the unit content at name.
 func (w *walker) run(name string, wanted want) (Digest, facts, error) {
+	if err := w.cancelled(w.unit); err != nil {
+		return Digest{}, facts{}, err
+	}
 	algorithm := w.algorithm
 	osName := filepath.FromSlash(name)
 	info, err := w.root.Stat(osName)
@@ -265,6 +278,9 @@ func (w *walker) walk(osDir, rel string, depth int) error {
 		return err
 	}
 	for _, entry := range entries {
+		if err := w.cancelled(path.Join(w.unit, rel)); err != nil {
+			return err
+		}
 		name := entry.Name()
 		childRel := name
 		if rel != "" {
@@ -322,6 +338,9 @@ func (w *walker) readDir(osDir, rel string, noLink bool) ([]fs.DirEntry, error) 
 	room := w.lim.MaxEntries - w.entries
 	var all []fs.DirEntry
 	for {
+		if err := w.cancelled(dirPath); err != nil {
+			return nil, err
+		}
 		// One more than there is room for, to tell a full tree from one
 		// that is too large without reading all of a huge directory.
 		batch, err := dir.ReadDir(min(room-len(all)+1, 1024))
@@ -399,10 +418,29 @@ func (w *walker) file(osName, rootPath string, noLink bool) (string, error) {
 	}
 	sum := w.algorithm.newHash()
 	var scan textScan
-	// One byte more than the limit, in case the file grew after Stat.
-	n, err := io.CopyBuffer(io.MultiWriter(sum, &scan), io.LimitReader(f, w.lim.MaxFileSize+1), w.buf)
-	if err != nil {
-		return "", w.failure(err, rootPath)
+	// Read one byte more than the limit, in case the file grew after Stat.
+	var n int64
+	for n <= w.lim.MaxFileSize {
+		if err := w.cancelled(rootPath); err != nil {
+			return "", err
+		}
+		chunk := w.buf
+		// Written so that a limit of the largest int64 does not overflow.
+		if left := w.lim.MaxFileSize - n; left < int64(len(chunk)) {
+			chunk = chunk[:left+1]
+		}
+		m, err := f.Read(chunk)
+		if m > 0 {
+			sum.Write(chunk[:m])
+			scan.Write(chunk[:m])
+			n += int64(m)
+		}
+		if err == io.EOF {
+			break
+		}
+		if err != nil {
+			return "", w.failure(err, rootPath)
+		}
 	}
 	if n > w.lim.MaxFileSize {
 		return "", w.tooLarge(rootPath, "the file", w.lim.MaxFileSize)
@@ -414,6 +452,15 @@ func (w *walker) file(osName, rootPath string, noLink bool) (string, error) {
 		w.crlf = true
 	}
 	return hex.EncodeToString(sum.Sum(nil)), nil
+}
+
+// cancelled returns the error of a run whose context is done, and nil while
+// the run may go on. name is what the run was working on.
+func (w *walker) cancelled(name string) error {
+	if err := w.ctx.Err(); err != nil {
+		return &Error{Code: CodeCancelled, Path: name, Err: err}
+	}
+	return nil
 }
 
 func (w *walker) tooLarge(name, what string, limit int64) *Error {

@@ -130,7 +130,7 @@ func TestConformanceContentHashVectors(t *testing.T) {
 				checkVerify(t, h, root, v, *v.Declared)
 				return
 			}
-			got, err := h.Hash(root, v.Path, Algorithm(v.Algorithm))
+			got, err := h.Hash(bg, root, v.Path, Algorithm(v.Algorithm))
 			switch v.Expect {
 			case "digest":
 				if err != nil {
@@ -170,7 +170,7 @@ func TestConformanceContentHashVectors(t *testing.T) {
 
 func checkVerify(t *testing.T, h Hasher, root *os.Root, v vector, declared string) {
 	t.Helper()
-	r := h.Verify(root, v.Path, Digest{Algorithm: Algorithm(v.Algorithm), Value: declared})
+	r := h.Verify(bg, root, v.Path, Digest{Algorithm: Algorithm(v.Algorithm), Value: declared})
 	wantStatus := map[string]Status{"verified": StatusVerified, "mismatch": StatusMismatch, "error": StatusError}[v.Expect]
 	if r.Status != wantStatus {
 		t.Fatalf("Verify status = %s (code %q, err %v), want %s", r.Status, r.Code, r.Err, wantStatus)
@@ -206,8 +206,8 @@ func checkFileOrDir(t *testing.T, h Hasher, root *os.Root, v vector, want Digest
 	if err != nil {
 		t.Fatal(err)
 	}
-	fileDigest, fileErr := h.HashFile(root, v.Path, want.Algorithm)
-	dirDigest, dirErr := h.HashDir(root, v.Path, want.Algorithm)
+	fileDigest, fileErr := h.HashFile(bg, root, v.Path, want.Algorithm)
+	dirDigest, dirErr := h.HashDir(bg, root, v.Path, want.Algorithm)
 	if info.IsDir() {
 		if dirErr != nil || dirDigest != want {
 			t.Errorf("HashDir = %s, %v", dirDigest, dirErr)
@@ -313,7 +313,7 @@ func TestMatchesShellComputation(t *testing.T) {
 					t.Fatalf("expected.sh: %v", err)
 				}
 				want := strings.TrimSpace(string(out))
-				got, err := Hash(root, target, algorithm)
+				got, err := Hash(bg, root, target, algorithm)
 				if err != nil {
 					t.Fatal(err)
 				}

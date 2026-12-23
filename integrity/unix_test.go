@@ -14,7 +14,7 @@ import (
 // opening one blocks until a writer appears.
 func TestNamedPipeIsNotOpened(t *testing.T) {
 	root, dir := newTree(t, map[string]string{"unit/a.md": "a\n"})
-	plain, err := HashDir(root, "unit", SHA256)
+	plain, err := HashDir(bg, root, "unit", SHA256)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -25,18 +25,18 @@ func TestNamedPipeIsNotOpened(t *testing.T) {
 	go func() {
 		defer close(done)
 		// As the unit path it is refused.
-		if _, err := Hash(root, "unit/pipe", SHA256); codeOf(err) != CodeNotRegular {
+		if _, err := Hash(bg, root, "unit/pipe", SHA256); codeOf(err) != CodeNotRegular {
 			t.Errorf("a named pipe as the unit path: %v, want code %s", err, CodeNotRegular)
 		}
-		if _, err := HashFile(root, "unit/pipe", SHA256); codeOf(err) != CodeNotRegular {
+		if _, err := HashFile(bg, root, "unit/pipe", SHA256); codeOf(err) != CodeNotRegular {
 			t.Errorf("HashFile of a named pipe: %v, want code %s", err, CodeNotRegular)
 		}
-		if r := Verify(root, "unit/pipe", Digest{SHA256, emptySHA256}); r.Code != CodeNotRegular {
+		if r := Verify(bg, root, "unit/pipe", Digest{SHA256, emptySHA256}); r.Code != CodeNotRegular {
 			t.Errorf("Verify of a named pipe: %+v", r)
 		}
 		// Inside a directory it is skipped, like every entry that is not a
 		// regular file.
-		got, err := HashDir(root, "unit", SHA256)
+		got, err := HashDir(bg, root, "unit", SHA256)
 		if err != nil || got != plain {
 			t.Errorf("a named pipe inside the directory: %v, %v, want %v", got, err, plain)
 		}
@@ -51,7 +51,7 @@ func TestNamedPipeIsNotOpened(t *testing.T) {
 // Rule: a path the operating system refuses is an error with a code.
 func TestPathWithNUL(t *testing.T) {
 	root, _ := newTree(t, map[string]string{"a.md": "a\n"})
-	r := Verify(root, "a\x00.md", Digest{SHA256, emptySHA256})
+	r := Verify(bg, root, "a\x00.md", Digest{SHA256, emptySHA256})
 	if r.Status != StatusError || r.Code != CodeUnreadable {
 		t.Fatalf("%+v, want code %s", r, CodeUnreadable)
 	}
@@ -79,7 +79,7 @@ func TestEntrySwappedForNamedPipe(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			root, dir := newTree(t, c.files)
 			pipe := filepath.Join(dir, filepath.FromSlash(c.swap))
-			w, err := Hasher{}.newWalker(root, c.unit, SHA256)
+			w, err := Hasher{}.newWalker(bg, root, c.unit, SHA256)
 			if err != nil {
 				t.Fatal(err)
 			}

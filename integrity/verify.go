@@ -1,6 +1,7 @@
 package integrity
 
 import (
+	"context"
 	"errors"
 	"os"
 )
@@ -49,19 +50,20 @@ func (r Result) Verified() bool { return r.Status == StatusVerified }
 //
 // It returns StatusError, never a wrong StatusVerified, when the declared
 // digest is not well formed, when the content is missing, leaves the root or
-// exceeds a limit, and when the content includes the manifest or its
-// signature file (CodeCoversManifest). It does not panic on any input.
+// exceeds a limit, when the content includes the manifest or its signature
+// file (CodeCoversManifest), and when ctx is cancelled before the digest is
+// complete (CodeCancelled). It does not panic on any input.
 //
 // A mismatch carries HintCRLFSuspected when the content holds a text file
 // with CRLF line endings. For a directory the hint means some file under it
 // does; the digest cannot tell which file changed.
-func (h Hasher) Verify(root *os.Root, unitPath string, declared Digest) Result {
+func (h Hasher) Verify(ctx context.Context, root *os.Root, unitPath string, declared Digest) Result {
 	// A Digest may have been built by hand; read it again as a declaration.
 	declared, err := Parse(string(declared.Algorithm), declared.Value)
 	if err != nil {
 		return failed(Digest{}, err)
 	}
-	observed, seen, err := h.hash(root, unitPath, declared.Algorithm, wantEither)
+	observed, seen, err := h.hash(ctx, root, unitPath, declared.Algorithm, wantEither)
 	if err != nil {
 		return failed(declared, err)
 	}
@@ -76,8 +78,8 @@ func (h Hasher) Verify(root *os.Root, unitPath string, declared Digest) Result {
 }
 
 // Verify is Hasher.Verify with the default limits.
-func Verify(root *os.Root, unitPath string, declared Digest) Result {
-	return Hasher{}.Verify(root, unitPath, declared)
+func Verify(ctx context.Context, root *os.Root, unitPath string, declared Digest) Result {
+	return Hasher{}.Verify(ctx, root, unitPath, declared)
 }
 
 func failed(declared Digest, err error) Result {

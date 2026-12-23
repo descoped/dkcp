@@ -2,12 +2,15 @@ package integrity
 
 import (
 	"bytes"
+	"context"
 	"errors"
 	"fmt"
+	"math"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 	"unicode/utf8"
 )
 
@@ -36,6 +39,9 @@ func newTree(t *testing.T, files map[string]string) (*os.Root, string) {
 	}
 	return openRoot(t, dir), dir
 }
+
+// bg is the context of the tests that are not about cancellation.
+var bg = context.Background()
 
 const (
 	emptySHA256 = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
@@ -116,7 +122,7 @@ func TestSumKnownAnswers(t *testing.T) {
 		if err != nil || d.Value != value || d.Algorithm != algorithm {
 			t.Errorf("Sum(%s) = %+v, %v", algorithm, d, err)
 		}
-		f, err := HashFile(root, "abc.txt", algorithm)
+		f, err := HashFile(bg, root, "abc.txt", algorithm)
 		if err != nil || f != d {
 			t.Errorf("HashFile(%s) = %+v, %v", algorithm, f, err)
 		}
@@ -128,8 +134,8 @@ func TestSumKnownAnswers(t *testing.T) {
 		t.Errorf("Sum(md5): %v", err)
 	}
 	for _, name := range []string{"HashFile", "HashDir", "Hash"} {
-		fn := map[string]func(*os.Root, string, Algorithm) (Digest, error){"HashFile": HashFile, "HashDir": HashDir, "Hash": Hash}[name]
-		if _, err := fn(root, "abc.txt", "sha1"); codeOf(err) != CodeAlgorithmUnsupported {
+		fn := map[string]func(context.Context, *os.Root, string, Algorithm) (Digest, error){"HashFile": HashFile, "HashDir": HashDir, "Hash": Hash}[name]
+		if _, err := fn(bg, root, "abc.txt", "sha1"); codeOf(err) != CodeAlgorithmUnsupported {
 			t.Errorf("%s(sha1): %v", name, err)
 		}
 	}
@@ -174,7 +180,7 @@ func TestLimits(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			d, err := c.h.Hash(root, c.path, SHA256)
+			d, err := c.h.Hash(bg, root, c.path, SHA256)
 			if codeOf(err) != c.code {
 				t.Fatalf("error = %v, want code %q", err, c.code)
 			}
@@ -182,7 +188,7 @@ func TestLimits(t *testing.T) {
 				t.Errorf("digest %q with error %v", d, err)
 			}
 			// Verify reports the same code.
-			r := c.h.Verify(root, c.path, Digest{SHA256, emptySHA256})
+			r := c.h.Verify(bg, root, c.path, Digest{SHA256, emptySHA256})
 			if c.code != "" && (r.Status != StatusError || r.Code != c.code) {
 				t.Errorf("Verify: %+v", r)
 			}
@@ -202,13 +208,13 @@ func TestEntryLimitOnALargeDirectory(t *testing.T) {
 		files[fmt.Sprintf("many/%04d", i)] = ""
 	}
 	root, _ := newTree(t, files)
-	if _, err := (Hasher{MaxEntries: 2500}).HashDir(root, "many", SHA256); err != nil {
+	if _, err := (Hasher{MaxEntries: 2500}).HashDir(bg, root, "many", SHA256); err != nil {
 		t.Fatalf("2500 entries with a limit of 2500: %v", err)
 	}
-	if _, err := (Hasher{MaxEntries: 2499}).HashDir(root, "many", SHA256); codeOf(err) != CodeTooManyFiles {
+	if _, err := (Hasher{MaxEntries: 2499}).HashDir(bg, root, "many", SHA256); codeOf(err) != CodeTooManyFiles {
 		t.Fatalf("2500 entries with a limit of 2499: %v", err)
 	}
-	if _, err := (Hasher{MaxEntries: 10}).HashDir(root, "many", SHA256); codeOf(err) != CodeTooManyFiles {
+	if _, err := (Hasher{MaxEntries: 10}).HashDir(bg, root, "many", SHA256); codeOf(err) != CodeTooManyFiles {
 		t.Fatalf("2500 entries with a limit of 10: %v", err)
 	}
 }
@@ -219,7 +225,7 @@ func TestLargeFileIsStreamed(t *testing.T) {
 	data := bytes.Repeat([]byte("0123456789abcdef"), 40000) // 640 kB, ten buffers
 	root, _ := newTree(t, map[string]string{"big.bin": string(data)})
 	want, _ := Sum(SHA256, data)
-	got, err := HashFile(root, "big.bin", SHA256)
+	got, err := HashFile(bg, root, "big.bin", SHA256)
 	if err != nil || got != want {
 		t.Fatalf("HashFile = %v, %v, want %v", got, err, want)
 	}
@@ -268,15 +274,15 @@ func TestCRLFHintOnBufferEdge(t *testing.T) {
 	const buffer = 64 << 10
 	edge := strings.Repeat("x", buffer-1) + "\r\n" + "tail\n"
 	root, _ := newTree(t, map[string]string{"edge.txt": edge, "lf.txt": "a\nb\n"})
-	r := Verify(root, "edge.txt", Digest{SHA256, emptySHA256})
+	r := Verify(bg, root, "edge.txt", Digest{SHA256, emptySHA256})
 	if r.Status != StatusMismatch || len(r.Hints) != 1 || r.Hints[0] != HintCRLFSuspected {
 		t.Fatalf("mismatch with CRLF on the buffer edge: %+v", r)
 	}
-	ok := Verify(root, "edge.txt", r.Observed)
+	ok := Verify(bg, root, "edge.txt", r.Observed)
 	if !ok.Verified() || len(ok.Hints) != 0 || ok.Code != "" {
 		t.Fatalf("a verified file has no hint: %+v", ok)
 	}
-	if r := Verify(root, "lf.txt", Digest{SHA256, emptySHA256}); r.Status != StatusMismatch || len(r.Hints) != 0 {
+	if r := Verify(bg, root, "lf.txt", Digest{SHA256, emptySHA256}); r.Status != StatusMismatch || len(r.Hints) != 0 {
 		t.Fatalf("mismatch without CRLF: %+v", r)
 	}
 }
@@ -288,7 +294,7 @@ func TestSymlinksInsideADirectory(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, "..", "outside.txt"), []byte("secret\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	plain, err := HashDir(root, "unit", SHA256)
+	plain, err := HashDir(bg, root, "unit", SHA256)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -306,7 +312,7 @@ func TestSymlinksInsideADirectory(t *testing.T) {
 			t.Skipf("cannot create a symbolic link here: %v", err)
 		}
 	}
-	withLinks, err := HashDir(root, "unit", SHA256)
+	withLinks, err := HashDir(bg, root, "unit", SHA256)
 	if err != nil {
 		t.Fatalf("links inside the directory must be skipped, not fail: %v", err)
 	}
@@ -314,21 +320,21 @@ func TestSymlinksInsideADirectory(t *testing.T) {
 		t.Errorf("the links changed the digest: %s, want %s", withLinks, plain)
 	}
 	for _, p := range []string{"escape", "escape/outside.txt", "unit/to-outside", "unit/to-absolute"} {
-		if _, err := Hash(root, p, SHA256); codeOf(err) != CodeEscapesRoot {
+		if _, err := Hash(bg, root, p, SHA256); codeOf(err) != CodeEscapesRoot {
 			t.Errorf("%s: %v, want code %s", p, err, CodeEscapesRoot)
 		}
 	}
 	// ".." after a link: Unix resolves the link first and the path leaves the
 	// root; Windows cleans the path first and finds nothing at unit/outside.txt.
 	// Neither reads the file outside.
-	if _, err := Hash(root, "unit/to-parent/../outside.txt", SHA256); codeOf(err) != CodeEscapesRoot && codeOf(err) != CodeNotFound {
+	if _, err := Hash(bg, root, "unit/to-parent/../outside.txt", SHA256); codeOf(err) != CodeEscapesRoot && codeOf(err) != CodeNotFound {
 		t.Errorf("a path through a link to the parent: %v", err)
 	}
 	// A link that stays inside the root is followed when it is the unit path.
-	if d, err := Hash(root, "unit/to-sibling", SHA256); err != nil || d.Value == "" {
+	if d, err := Hash(bg, root, "unit/to-sibling", SHA256); err != nil || d.Value == "" {
 		t.Errorf("a link inside the root: %v, %v", d, err)
 	}
-	if _, err := Hash(root, "unit/to-itself", SHA256); codeOf(err) != CodeUnreadable {
+	if _, err := Hash(bg, root, "unit/to-itself", SHA256); codeOf(err) != CodeUnreadable {
 		t.Errorf("a link to itself: %v, want code %s", err, CodeUnreadable)
 	}
 }
@@ -337,20 +343,20 @@ func TestSymlinksInsideADirectory(t *testing.T) {
 // link to it under another name is found too.
 func TestManifestFoundByIdentity(t *testing.T) {
 	root, dir := newTree(t, map[string]string{"knowledge.yaml": "units: []\n", "docs/a.md": "a\n"})
-	if _, err := HashDir(root, "docs", SHA256); err != nil {
+	if _, err := HashDir(bg, root, "docs", SHA256); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.Link(filepath.Join(dir, "knowledge.yaml"), filepath.Join(dir, "docs", "copy.yaml")); err != nil {
 		t.Skipf("cannot create a hard link here: %v", err)
 	}
-	_, err := HashDir(root, "docs", SHA256)
+	_, err := HashDir(bg, root, "docs", SHA256)
 	var e *Error
 	if !errors.As(err, &e) || e.Code != CodeCoversManifest || e.Observed.IsZero() {
 		t.Fatalf("a hard link to the manifest: %v", err)
 	}
 	// Without the manifest in the root there is nothing to find.
 	other, _ := newTree(t, map[string]string{"docs/a.md": "a\n"})
-	if _, err := HashDir(other, ".", SHA256); err != nil {
+	if _, err := HashDir(bg, other, ".", SHA256); err != nil {
 		t.Fatalf("no manifest in the root: %v", err)
 	}
 }
@@ -378,11 +384,11 @@ func TestNameNotUTF8(t *testing.T) {
 	if !stored {
 		t.Skip("this file system rewrote the name into valid UTF-8")
 	}
-	_, err = HashDir(root, "unit", SHA256)
+	_, err = HashDir(bg, root, "unit", SHA256)
 	if codeOf(err) != CodeNameNotUTF8 {
 		t.Fatalf("error = %v, want code %s", err, CodeNameNotUTF8)
 	}
-	if r := Verify(root, "unit", Digest{SHA256, emptySHA256}); r.Code != CodeNameNotUTF8 || r.Status != StatusError {
+	if r := Verify(bg, root, "unit", Digest{SHA256, emptySHA256}); r.Code != CodeNameNotUTF8 || r.Status != StatusError {
 		t.Fatalf("Verify: %+v", r)
 	}
 }
@@ -409,7 +415,7 @@ func TestBadArguments(t *testing.T) {
 		{"absolute", root, "/", good, CodeEscapesRoot},
 	}
 	for _, c := range cases {
-		r := Verify(c.root, c.path, c.declared)
+		r := Verify(bg, c.root, c.path, c.declared)
 		if r.Status != StatusError || r.Code != c.code || r.Err == nil || r.Verified() {
 			t.Errorf("%s: %+v, want code %s", c.name, r, c.code)
 		}
@@ -418,11 +424,11 @@ func TestBadArguments(t *testing.T) {
 			t.Errorf("%s: the message %q does not start with the code", c.name, r.Err)
 		}
 	}
-	if _, err := HashFile(nil, "a.md", SHA256); codeOf(err) != CodeUnreadable {
+	if _, err := HashFile(bg, nil, "a.md", SHA256); codeOf(err) != CodeUnreadable {
 		t.Errorf("HashFile with a nil root: %v", err)
 	}
 	// An error keeps the error of the operating system for errors.Is.
-	_, err := HashFile(root, "nope.md", SHA256)
+	_, err := HashFile(bg, root, "nope.md", SHA256)
 	if !errors.Is(err, os.ErrNotExist) {
 		t.Errorf("the cause is lost: %v", err)
 	}
@@ -446,7 +452,7 @@ func TestUnreadableFile(t *testing.T) {
 		t.Skip("permissions do not stop this user")
 	}
 	for _, p := range []string{"unit/locked.md", "unit"} {
-		if _, err := Hash(root, p, SHA256); codeOf(err) != CodeUnreadable {
+		if _, err := Hash(bg, root, p, SHA256); codeOf(err) != CodeUnreadable {
 			t.Errorf("%s: %v, want code %s", p, err, CodeUnreadable)
 		}
 	}
@@ -487,7 +493,7 @@ func FuzzVerify(f *testing.F) {
 				t.Fatalf("a parsed digest does not parse to itself: %+v", d)
 			}
 		}
-		r := Verify(root, name, Digest{Algorithm(algorithm), value})
+		r := Verify(bg, root, name, Digest{Algorithm(algorithm), value})
 		switch r.Status {
 		case StatusVerified:
 			if r.Observed != r.Declared || r.Code != "" || r.Err != nil || !strings.EqualFold(r.Declared.Value, value) {
@@ -518,7 +524,10 @@ func TestEntryReplacedByLink(t *testing.T) {
 	if err := os.Symlink("d", filepath.Join(dir, "linkdir")); err != nil {
 		t.Skip(err)
 	}
-	w := &walker{root: root, unit: "."}
+	w, err := Hasher{}.newWalker(bg, root, ".", SHA256)
+	if err != nil {
+		t.Fatal(err)
+	}
 	stat := func(name string) os.FileInfo {
 		f, err := root.Open(name)
 		if err != nil {
@@ -549,7 +558,6 @@ func TestEntryReplacedByLink(t *testing.T) {
 	}
 	// The same checks hold through the walk: file and readDir refuse a link
 	// when told the path came from a listing.
-	w = &walker{lim: Hasher{}.withDefaults(), root: root, algorithm: SHA256, unit: ".", buf: make([]byte, 1024)}
 	if _, err := w.file("link.md", "link.md", true); codeOf(err) != CodeUnreadable {
 		t.Errorf("file through a link: %v", err)
 	}
@@ -561,5 +569,149 @@ func TestEntryReplacedByLink(t *testing.T) {
 	}
 	if _, err := w.readDir("linkdir", "linkdir", false); err != nil {
 		t.Errorf("a unit path may be a link to a directory: %v", err)
+	}
+}
+
+// countdown is a context that reports cancellation from its nth call of Err
+// on, so a test can stop a run at an exact point.
+type countdown struct {
+	context.Context
+	left  int
+	calls int
+}
+
+func (c *countdown) Err() error {
+	c.calls++
+	if c.calls >= c.left {
+		return context.Canceled
+	}
+	return nil
+}
+
+// Rule: a hash run can be cancelled. It stops between files and between the
+// chunks of a large file, and the error has a code and wraps the context's
+// error.
+func TestCancellation(t *testing.T) {
+	big := strings.Repeat("0123456789abcdef", 64<<10) // 1 MiB: 16 chunks of the read buffer
+	root, _ := newTree(t, map[string]string{"big.bin": big, "unit/a.md": "a\n", "unit/b.md": "b\n", "unit/c/d.md": "d\n"})
+	good := Digest{SHA256, emptySHA256}
+
+	check := func(t *testing.T, err error, cause error) {
+		t.Helper()
+		var e *Error
+		if !errors.As(err, &e) || e.Code != CodeCancelled {
+			t.Fatalf("error = %v, want code %s", err, CodeCancelled)
+		}
+		if !errors.Is(err, cause) {
+			t.Fatalf("error %v does not wrap %v", err, cause)
+		}
+	}
+
+	t.Run("cancelled before the start", func(t *testing.T) {
+		ctx, cancel := context.WithCancel(context.Background())
+		cancel()
+		for name, fn := range map[string]func(context.Context, *os.Root, string, Algorithm) (Digest, error){
+			"HashFile": HashFile, "HashDir": HashDir, "Hash": Hash,
+			"Hasher.HashFile": Hasher{}.HashFile, "Hasher.HashDir": Hasher{}.HashDir, "Hasher.Hash": Hasher{}.Hash,
+		} {
+			target := "unit"
+			if strings.HasSuffix(name, "HashFile") {
+				target = "big.bin"
+			}
+			d, err := fn(ctx, root, target, SHA256)
+			check(t, err, context.Canceled)
+			if !d.IsZero() {
+				t.Errorf("%s returned a digest with the error", name)
+			}
+		}
+		for _, r := range []Result{Verify(ctx, root, "unit", good), Hasher{}.Verify(ctx, root, "big.bin", good)} {
+			if r.Status != StatusError || r.Code != CodeCancelled || r.Verified() {
+				t.Fatalf("Verify: %+v", r)
+			}
+			check(t, r.Err, context.Canceled)
+		}
+	})
+
+	t.Run("deadline passed", func(t *testing.T) {
+		ctx, cancel := context.WithDeadline(context.Background(), time.Unix(0, 0))
+		defer cancel()
+		_, err := Hash(ctx, root, "unit", SHA256)
+		check(t, err, context.DeadlineExceeded)
+	})
+
+	t.Run("between the chunks of a large file", func(t *testing.T) {
+		// Without cancellation the run asks the context once at the start,
+		// once before each of the 16 chunks and once more to find the end.
+		whole := &countdown{Context: context.Background(), left: math.MaxInt}
+		want, _ := Sum(SHA256, []byte(big))
+		got, err := HashFile(whole, root, "big.bin", SHA256)
+		if err != nil || got != want {
+			t.Fatalf("uncancelled: %v, %v", got, err)
+		}
+		// A read may return less than a chunk, so there may be more.
+		if whole.calls < 18 {
+			t.Fatalf("the context was asked %d times, want at least 18", whole.calls)
+		}
+		// Cancel when half the file is read.
+		half := &countdown{Context: context.Background(), left: 9}
+		_, err = HashFile(half, root, "big.bin", SHA256)
+		check(t, err, context.Canceled)
+		if half.calls != 9 {
+			t.Fatalf("the run went on after the cancellation: asked %d times", half.calls)
+		}
+	})
+
+	t.Run("between the files of a directory", func(t *testing.T) {
+		ctx, cancel := context.WithCancel(context.Background())
+		defer cancel()
+		w, err := Hasher{}.newWalker(ctx, root, "unit", SHA256)
+		if err != nil {
+			t.Fatal(err)
+		}
+		opened := 0
+		w.beforeOpen = func(string) {
+			// The first open is the directory, the second its first file.
+			if opened++; opened == 2 {
+				cancel()
+			}
+		}
+		_, _, err = w.run("unit", wantEither)
+		check(t, err, context.Canceled)
+		if opened != 2 || len(w.lines) != 0 {
+			t.Fatalf("the run went on: %d opens, %d entries", opened, len(w.lines))
+		}
+	})
+
+	t.Run("a context that is not cancelled changes nothing", func(t *testing.T) {
+		ctx, cancel := context.WithCancel(context.Background())
+		defer cancel()
+		a, err := Hash(ctx, root, "unit", SHA256)
+		b, err2 := Hash(bg, root, "unit", SHA256)
+		if err != nil || err2 != nil || a != b {
+			t.Fatalf("%v %v, %v %v", a, err, b, err2)
+		}
+	})
+
+	t.Run("a nil context does not panic", func(t *testing.T) {
+		var none context.Context
+		if _, err := Hash(none, root, "unit", SHA256); err != nil {
+			t.Fatal(err)
+		}
+		if r := Verify(none, root, "unit", good); r.Status != StatusMismatch {
+			t.Fatalf("%+v", r)
+		}
+	})
+}
+
+// Rule: a limit of the largest value means no limit and does not overflow.
+func TestLargestLimits(t *testing.T) {
+	root, _ := newTree(t, map[string]string{"unit/a.md": "abc"})
+	h := Hasher{MaxFileSize: math.MaxInt64, MaxTotalSize: math.MaxInt64, MaxEntries: math.MaxInt, MaxDepth: math.MaxInt}
+	d, err := h.HashFile(bg, root, "unit/a.md", SHA256)
+	if err != nil || d.Value != abcSHA256 {
+		t.Fatalf("HashFile = %v, %v", d, err)
+	}
+	if _, err := h.HashDir(bg, root, "unit", SHA256); err != nil {
+		t.Fatal(err)
 	}
 }
