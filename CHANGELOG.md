@@ -213,6 +213,7 @@ All notable changes to this project are recorded here. The format follows
   came from and the signature envelope found beside them.
 - `federation` keeps no cache and sends `User-Agent: kcp-client` and no other header, cookie or credential.
 - A version pin is compared by Semantic Versioning 2.0.0 (`CheckPin`). A pin that is not satisfied is a warning
-  on the source; `Options.EnforcePins` withholds the manifest.
+  on the source; `Options.EnforcePins` withholds the manifest, and then reads a `version_policy` outside the
+  vocabulary as `exact`.
 - Proposed vectors for federation (164 cases in four files), and a conformance test over the 15 upstream fixtures
   with a `manifests` block (19 entries).

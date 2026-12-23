@@ -22,17 +22,47 @@ const (
 type Pin struct {
 	// Version is version_pin as written, and "" when the entry has none.
 	Version string
-	// Policy is the policy that applies. An absent version_policy and a
-	// value outside the vocabulary are both PolicyCompatible, as the
-	// specification requires ("Unknown values MUST be treated as
-	// compatible").
+	// Policy is the policy that applies when a pin is a warning. An absent
+	// version_policy and a value outside the vocabulary are both
+	// PolicyCompatible, as the specification requires ("Unknown values MUST
+	// be treated as compatible"). Enforced gives the reading of a consumer
+	// that enforces pins.
 	Policy Policy
-	// Declared is version_policy as written, and "" when it is absent.
+	// Declared is version_policy as written, and "" when it is absent. For
+	// a value that is not text it is "sequence" or "mapping".
 	Declared string
 }
 
 // IsZero reports whether the entry has no version_pin.
 func (p Pin) IsZero() bool { return p.Version == "" }
+
+// PolicyKnown reports whether version_policy is absent or one of the three
+// values of the specification. It is false for a value that was written
+// and cannot be read as one of them.
+func (p Pin) PolicyKnown() bool {
+	switch Policy(p.Declared) {
+	case "", PolicyExact, PolicyMinimum, PolicyCompatible:
+		return true
+	}
+	return false
+}
+
+// Enforced returns the pin as a consumer that enforces pins reads it. A
+// version_policy that was written and is not one of the three values is
+// PolicyExact: a pin then limits what is loaded, and a limit that cannot be
+// read takes its most restrictive value (rule R3 of docs/spec-findings.md,
+// finding FD6). Read as compatible, a misspelt "exact" would let through
+// the versions its author meant to refuse. An absent version_policy is
+// still the default, PolicyCompatible: it was not written.
+//
+// Options.EnforcePins applies it. Without enforcement the specification's
+// reading stands, and Policy is used as it is.
+func (p Pin) Enforced() Pin {
+	if !p.IsZero() && !p.PolicyKnown() {
+		p.Policy = PolicyExact
+	}
+	return p
+}
 
 // PinCode is the outcome of comparing a pin with a version.
 type PinCode string
@@ -63,6 +93,10 @@ type PinResult struct {
 	// Version is the version field of the manifest that was read, as
 	// written, and "" when it has none.
 	Version string
+	// Policy is the policy the comparison used, and "" when there is no
+	// pin. Under Options.EnforcePins it is PolicyExact for an entry whose
+	// version_policy cannot be read.
+	Policy Policy
 }
 
 // Satisfied reports whether there is no pin, or the pin holds.
@@ -84,20 +118,29 @@ func (r PinResult) Satisfied() bool { return r.Code == PinNone || r.Code == PinS
 // A pin that is not a version satisfies nothing (PinInvalid). A manifest
 // with no version, or with one that is not a version, cannot be shown to
 // satisfy a pin (PinUnverifiable). Neither is ever read as satisfied.
+//
+// The policy is pin.Policy. A consumer that enforces pins passes
+// pin.Enforced().
 func CheckPin(pin Pin, version string) PinResult {
 	if pin.IsZero() {
 		return PinResult{Version: version}
 	}
+	result := PinResult{Version: version, Policy: PolicyCompatible}
+	if pin.Policy == PolicyExact || pin.Policy == PolicyMinimum {
+		result.Policy = pin.Policy
+	}
 	want, ok := parseVersion(pin.Version)
 	if !ok {
-		return PinResult{Code: PinInvalid, Version: version}
+		result.Code = PinInvalid
+		return result
 	}
 	got, ok := parseVersion(version)
 	if !ok {
-		return PinResult{Code: PinUnverifiable, Version: version}
+		result.Code = PinUnverifiable
+		return result
 	}
 	var holds bool
-	switch pin.Policy {
+	switch result.Policy {
 	case PolicyExact:
 		holds = got.compare(want) == 0
 	case PolicyMinimum:
@@ -105,13 +148,16 @@ func CheckPin(pin Pin, version string) PinResult {
 	default:
 		holds = got.major == want.major
 	}
+	result.Code = PinNotSatisfied
 	if holds {
-		return PinResult{Code: PinSatisfied, Version: version}
+		result.Code = PinSatisfied
 	}
-	return PinResult{Code: PinNotSatisfied, Version: version}
+	return result
 }
 
-// policyOf reads version_policy. Absent and unknown are both compatible.
+// policyOf reads version_policy as the specification does: absent and
+// unknown are both compatible (SPEC §3.6). Pin.Enforced is the other
+// reading.
 func policyOf(declared string) Policy {
 	switch Policy(declared) {
 	case PolicyExact:

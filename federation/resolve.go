@@ -152,6 +152,10 @@ type Options struct {
 	// in StatePinNotSatisfied, with its manifest withheld. The default is
 	// the specification's: the source resolves and Source.Pin carries the
 	// warning.
+	//
+	// Under EnforcePins a version_policy that was written and is not one
+	// of the three values is read as exact (Pin.Enforced). Without it such
+	// a value is compatible, as SPEC §3.6 says.
 	EnforcePins bool
 
 	// Limits bound the session.
@@ -791,7 +795,11 @@ func (w *walk) accept(s *Source, data []byte, resolved State) {
 		s.State, s.Detail = StateTooManyUnits, "more units than the limit"
 		return
 	}
-	s.Pin = CheckPin(s.Entry.Pin, m.Version.Value())
+	pin := s.Entry.Pin
+	if w.opts.EnforcePins {
+		pin = pin.Enforced()
+	}
+	s.Pin = CheckPin(pin, m.Version.Value())
 	if w.opts.EnforcePins && !s.Pin.Satisfied() {
 		s.State, s.Cause = StatePinNotSatisfied, string(s.Pin.Code)
 		s.Detail = "the version pin is not satisfied and pins are enforced"

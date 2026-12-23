@@ -19,14 +19,14 @@ const vectorDir = "../conformance/proposed/vectors/federation/"
 // the specification leaves open. A test that reads fewer has lost cases, so
 // each test asserts both.
 const (
-	wantPinVectors        = 57
-	wantPinOpen           = 9
+	wantPinVectors        = 62
+	wantPinOpen           = 14
 	wantURLVectors        = 30
 	wantURLOpen           = 18
 	wantDeclaredVectors   = 45
 	wantDeclaredOpen      = 14
-	wantResolutionVectors = 32
-	wantResolutionOpen    = 13
+	wantResolutionVectors = 34
+	wantResolutionOpen    = 14
 )
 
 func readVectors(t *testing.T, name string, into any) {

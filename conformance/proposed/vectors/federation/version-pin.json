@@ -1,5 +1,5 @@
 {
-  "_note": "Findings FD5 and FD6 in docs/spec-findings.md. A manifests entry may pin the version of the manifest it names (SPEC §3.6 \"Version pinning\"). Each vector gives `version_pin`, `version_policy` (null when absent), the `version` field of the manifest that was read (null when absent) and the `result`: `satisfied`, `not_satisfied`, `pin_invalid` (the pin is not a Semantic Versioning 2.0.0 version) or `unverifiable` (the manifest's version is absent or is not one). Everything but `satisfied` is the warning of SPEC.md:1041 and never an error. Versions are read by the SemVer 2.0.0 grammar and compared by its precedence rule (semver.org section 11) under all three policies. A vector with `_open: true` pins a reading the spec text does not settle; its note names the alternative. The expected values were written from SPEC.md and semver.org, not produced by the code under test.",
+  "_note": "Findings FD5 and FD6 in docs/spec-findings.md. A manifests entry may pin the version of the manifest it names (SPEC §3.6 \"Version pinning\"). Each vector gives `version_pin`, `version_policy` (null when absent), the `version` field of the manifest that was read (null when absent) and the `result`: `satisfied`, `not_satisfied`, `pin_invalid` (the pin is not a Semantic Versioning 2.0.0 version) or `unverifiable` (the manifest's version is absent or is not one). Everything but `satisfied` is the warning of SPEC.md:1041 and never an error. A vector with `enforced: true` is read by a consumer that enforces pins: a `version_policy` that was written and is not one of the three values is then `exact` (finding FD6); without `enforced` the policy is read as SPEC.md:763 says. Versions are read by the SemVer 2.0.0 grammar and compared by its precedence rule (semver.org section 11) under all three policies. A vector with `_open: true` pins a reading the spec text does not settle; its note names the alternative. The expected values were written from SPEC.md and semver.org, not produced by the code under test.",
   "finding": "FD5, FD6",
   "spec": "SPEC.md §3.6 (lines 762-763, 1025-1047); Semantic Versioning 2.0.0",
   "vectors": [
@@ -74,7 +74,57 @@
       "version": "2.3.0",
       "result": "satisfied",
       "_open": true,
-      "note": "SPEC.md:763 read literally: a misspelt `exact` is `compatible`, so a version the author meant to refuse is accepted. Finding FD6 proposes that a consumer that enforces pins reads an unknown policy as `exact` (rule R3)."
+      "note": "SPEC.md:763 read literally: a misspelt `exact` is `compatible`, so a version the author meant to refuse is accepted. This is the reading of a consumer for which a pin is a warning. The next vector is the same entry read by a consumer that enforces pins. Finding FD6."
+    },
+    {
+      "name": "unknown-policy-misspelt-exact-enforced",
+      "pin": "2.1.0",
+      "policy": "exakt",
+      "version": "2.3.0",
+      "enforced": true,
+      "result": "not_satisfied",
+      "_open": true,
+      "note": "The same entry for a consumer that enforces pins. A pin then limits what is loaded, and a limiting value that is written and cannot be read takes its most restrictive reading (rule R3): the policy is `exact`, and 2.3.0 is not 2.1.0. Against SPEC.md:763. Finding FD6."
+    },
+    {
+      "name": "unknown-policy-enforced-same-version",
+      "pin": "2.1.0",
+      "policy": "exakt",
+      "version": "2.1.0",
+      "enforced": true,
+      "result": "satisfied",
+      "_open": true,
+      "note": "Read as `exact`, the pinned version itself satisfies the pin. Finding FD6."
+    },
+    {
+      "name": "unknown-policy-wrong-case-enforced",
+      "pin": "2.1.0",
+      "policy": "Minimum",
+      "version": "3.0.0",
+      "enforced": true,
+      "result": "not_satisfied",
+      "_open": true,
+      "note": "The vocabulary is lower case. `Minimum` is not `minimum`, so under enforcement it is `exact`; without enforcement it is `compatible` and 3.0.0 is refused as well, for another reason. Finding FD6."
+    },
+    {
+      "name": "absent-policy-enforced-is-the-default",
+      "pin": "2.1.0",
+      "policy": null,
+      "version": "2.3.0",
+      "enforced": true,
+      "result": "satisfied",
+      "_open": true,
+      "note": "An absent version_policy was not written, so nothing is unreadable: the default `compatible` applies under enforcement too (SPEC.md:763). Finding FD6."
+    },
+    {
+      "name": "known-policy-enforced-unchanged",
+      "pin": "2.1.0",
+      "policy": "minimum",
+      "version": "3.0.0",
+      "enforced": true,
+      "result": "satisfied",
+      "_open": true,
+      "note": "Enforcement changes the consequence of a pin that is not satisfied, not the comparison of a policy that can be read."
     },
     {
       "name": "compatible-lower-minor",

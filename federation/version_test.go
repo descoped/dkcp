@@ -23,7 +23,9 @@ func TestConformanceVersionPinVectors(t *testing.T) {
 			Policy  *string `json:"policy"`
 			Version *string `json:"version"`
 			Result  string  `json:"result"`
-			Open    bool    `json:"_open"`
+			// Enforced: the consumer enforces pins (Options.EnforcePins).
+			Enforced bool `json:"enforced"`
+			Open     bool `json:"_open"`
 		} `json:"vectors"`
 	}
 	readVectors(t, "version-pin.json", &file)
@@ -39,6 +41,9 @@ func TestConformanceVersionPinVectors(t *testing.T) {
 				pin.Declared = *v.Policy
 			}
 			pin.Policy = policyOf(pin.Declared)
+			if v.Enforced {
+				pin = pin.Enforced()
+			}
 			version := ""
 			if v.Version != nil {
 				version = *v.Version
@@ -66,7 +71,7 @@ func TestConformanceVersionPinVectors(t *testing.T) {
 func TestNoPinIsSatisfied(t *testing.T) {
 	for _, version := range []string{"", "1.0.0", "not a version"} {
 		got := CheckPin(Pin{}, version)
-		if got.Code != PinNone || !got.Satisfied() || got.Version != version {
+		if got.Code != PinNone || !got.Satisfied() || got.Version != version || got.Policy != "" {
 			t.Errorf("CheckPin(no pin, %q) = %+v", version, got)
 		}
 	}
@@ -82,6 +87,49 @@ func TestPolicyDefault(t *testing.T) {
 		if got := policyOf(declared); got != want {
 			t.Errorf("policyOf(%q) = %q, want %q", declared, got, want)
 		}
+	}
+}
+
+// Rule: a consumer that enforces pins reads a version_policy it cannot read
+// as exact, the most restrictive policy (R3). An absent policy was not
+// written and stays the default. Without enforcement nothing changes.
+func TestPolicyUnderEnforcement(t *testing.T) {
+	cases := []struct {
+		declared string
+		known    bool
+		enforced Policy
+	}{
+		{"", true, PolicyCompatible},
+		{"compatible", true, PolicyCompatible},
+		{"minimum", true, PolicyMinimum},
+		{"exact", true, PolicyExact},
+		{"exakt", false, PolicyExact},
+		{"Exact", false, PolicyExact},
+		{"EXACT", false, PolicyExact},
+		{" exact", false, PolicyExact},
+		{"strict", false, PolicyExact},
+		{"sequence", false, PolicyExact}, // a value that is not text
+	}
+	for _, c := range cases {
+		pin := Pin{Version: "2.1.0", Declared: c.declared, Policy: policyOf(c.declared)}
+		if pin.PolicyKnown() != c.known {
+			t.Errorf("%q: PolicyKnown() = %v", c.declared, pin.PolicyKnown())
+		}
+		if !c.known && pin.Policy != PolicyCompatible {
+			t.Errorf("%q: without enforcement the policy is %s", c.declared, pin.Policy)
+		}
+		enforced := pin.Enforced()
+		if enforced.Policy != c.enforced || enforced.Declared != c.declared || enforced.Version != pin.Version {
+			t.Errorf("%q: Enforced() = %+v", c.declared, enforced)
+		}
+		// The result names the policy that was used.
+		if got := CheckPin(enforced, "2.3.0").Policy; got != c.enforced {
+			t.Errorf("%q: the result names %s", c.declared, got)
+		}
+	}
+	// An entry with no pin has nothing to enforce.
+	if got := (Pin{Declared: "exakt"}).Enforced(); got.Policy != "" || CheckPin(got, "1.0.0").Policy != "" {
+		t.Errorf("no pin: %+v", got)
 	}
 }
 

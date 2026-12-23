@@ -26,6 +26,7 @@ as their tables and assert the number of cases and the number of open ones.
 |---|---|
 | `pin`, `policy` | `version_pin` and `version_policy` of the entry; `policy` is `null` when absent |
 | `version` | The `version` field of the manifest that was read; `null` when absent |
+| `enforced` | `true`: the consumer enforces pins, and reads a `version_policy` outside the vocabulary as `exact`. Absent: a pin is a warning, and such a policy is `compatible` |
 | `result` | `satisfied`, `not_satisfied`, `pin_invalid` (the pin is not a Semantic Versioning 2.0.0 version) or `unverifiable` (the version is absent or not one) |
 
 ## `url-identity.json`

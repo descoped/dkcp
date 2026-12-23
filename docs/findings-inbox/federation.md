@@ -129,17 +129,25 @@ bytes: what is hashed and signed is what was received).
 ### FD6. A pin is advisory, and an unknown policy widens it
 
 - **Evidence.** `SPEC.md:1041-1042`: "Version pin mismatch produces a WARNING, never an error. KCP is advisory".
-  `SPEC.md:763`: "Unknown values MUST be treated as `compatible`."
-- **dkcp.** By default a source whose pin is not satisfied still resolves, and carries the outcome
-  (`Source.Pin`). `Options.EnforcePins` is for a consumer that wants more: the source ends in
-  `version_pin_not_satisfied` and its manifest is withheld. An unknown policy is `compatible`, as written. The
-  declared text is kept beside it (`Pin.Declared`), because a misspelt `exact` then accepts versions the author
-  meant to refuse.
-- **Rule.** `:1041-1042` for the default. R3 for the proposal: a pin limits what is loaded.
+  `SPEC.md:763`: "Unknown values MUST be treated as `compatible`." So `version_policy: exakt` with a pin of
+  `2.1.0` accepts `2.3.0`, which the author meant to refuse.
+- **dkcp.** Two readings, chosen by the consumer.
+  1. *A pin is a warning* (the default). The source resolves and carries the outcome (`Source.Pin`). An unknown
+     policy is `compatible`, as `:763` says.
+  2. *A pin is enforced* (`Options.EnforcePins`). A source whose pin is not satisfied ends in
+     `version_pin_not_satisfied` and its manifest is withheld. A `version_policy` that was written and is not one
+     of the three values is read as `exact` (`Pin.Enforced`). An absent policy was not written and stays
+     `compatible`. `PinResult.Policy` names the policy that was used, and `Pin.Declared` keeps the written text.
+- **Rule.** `:1041-1042` and `:763` for the first reading. R3 for the second: under enforcement a pin limits what
+  is loaded, and a limiting field that is written and cannot be read takes its most restrictive value. This goes
+  against `:763` for a consumer that enforces.
 - **Proposed spec change.** "A consumer MAY enforce a pin. A consumer that enforces pins MUST treat an unknown
   `version_policy` as `exact`." A validator already warns about the unknown value.
-- **Vectors.** `version-pin.json`: `unknown-policy-is-compatible`, `unknown-policy-misspelt-exact`;
+- **Vectors.** `version-pin.json`: `unknown-policy-is-compatible`, `unknown-policy-misspelt-exact` and its pair
+  `unknown-policy-misspelt-exact-enforced`, `unknown-policy-enforced-same-version`,
+  `unknown-policy-wrong-case-enforced`, `absent-policy-enforced-is-the-default`, `known-policy-enforced-unchanged`;
   `resolution.json`: `version-pin-mismatch-is-a-warning`, `version-pin-enforced-by-the-consumer`,
+  `version-pin-unknown-policy-is-compatible`, `version-pin-unknown-policy-enforced`,
   `version-pin-is-checked-against-the-mirror`.
 
 ---

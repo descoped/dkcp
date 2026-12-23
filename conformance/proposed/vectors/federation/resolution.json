@@ -1486,6 +1486,123 @@
       "note": "A consumer may ask for more than the spec does: with pins enforced, the source ends in its own state and its manifest is withheld. Finding FD6."
     },
     {
+      "name": "version-pin-unknown-policy-is-compatible",
+      "primary_url": "https://hub.example/knowledge.yaml",
+      "follow": "all",
+      "primary": {
+        "kcp_version": "0.34",
+        "project": "hub",
+        "version": "1.0.0",
+        "manifests": [
+          {
+            "id": "platform",
+            "url": "https://platform.example/knowledge.yaml",
+            "version_pin": "2.1.0",
+            "version_policy": "exakt"
+          }
+        ],
+        "units": [
+          {
+            "id": "hub-overview",
+            "path": "docs/hub-overview.md",
+            "intent": "What is hub-overview?"
+          }
+        ]
+      },
+      "remote": {
+        "https://platform.example/knowledge.yaml": {
+          "status": 200,
+          "manifest": {
+            "kcp_version": "0.34",
+            "project": "platform",
+            "version": "2.3.0",
+            "units": [
+              {
+                "id": "platform-overview",
+                "path": "docs/platform-overview.md",
+                "intent": "What is platform-overview?"
+              }
+            ]
+          }
+        }
+      },
+      "expected": [
+        {
+          "id": "platform",
+          "depth": 1,
+          "parent": null,
+          "state": "resolved_url",
+          "pin": "version_pin_satisfied",
+          "unit_ids": [
+            "platform-overview"
+          ]
+        }
+      ],
+      "requests": [
+        "https://platform.example/knowledge.yaml",
+        "https://platform.example/knowledge.yaml.sig"
+      ],
+      "note": "SPEC.md:763: \"Unknown values MUST be treated as compatible\". The entry writes `exakt`; 2.3.0 has the major version of the pin 2.1.0, so the pin holds and the source resolves."
+    },
+    {
+      "name": "version-pin-unknown-policy-enforced",
+      "primary_url": "https://hub.example/knowledge.yaml",
+      "follow": "all",
+      "enforce_pins": true,
+      "primary": {
+        "kcp_version": "0.34",
+        "project": "hub",
+        "version": "1.0.0",
+        "manifests": [
+          {
+            "id": "platform",
+            "url": "https://platform.example/knowledge.yaml",
+            "version_pin": "2.1.0",
+            "version_policy": "exakt"
+          }
+        ],
+        "units": [
+          {
+            "id": "hub-overview",
+            "path": "docs/hub-overview.md",
+            "intent": "What is hub-overview?"
+          }
+        ]
+      },
+      "remote": {
+        "https://platform.example/knowledge.yaml": {
+          "status": 200,
+          "manifest": {
+            "kcp_version": "0.34",
+            "project": "platform",
+            "version": "2.3.0",
+            "units": [
+              {
+                "id": "platform-overview",
+                "path": "docs/platform-overview.md",
+                "intent": "What is platform-overview?"
+              }
+            ]
+          }
+        }
+      },
+      "expected": [
+        {
+          "id": "platform",
+          "depth": 1,
+          "parent": null,
+          "state": "version_pin_not_satisfied",
+          "pin": "version_pin_not_satisfied",
+          "unit_ids": []
+        }
+      ],
+      "requests": [
+        "https://platform.example/knowledge.yaml"
+      ],
+      "_open": true,
+      "note": "The same session for a consumer that enforces pins: the policy that cannot be read is `exact` (rule R3), 2.3.0 is not 2.1.0, and the manifest is withheld. Finding FD6."
+    },
+    {
       "name": "version-pin-is-checked-against-the-mirror",
       "primary_url": "https://hub.example/knowledge.yaml",
       "follow": "all",
