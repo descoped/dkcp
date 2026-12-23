@@ -1,0 +1,10 @@
+version: 1
+keys:
+  - key_id: "acme-2026"
+    algorithm: EdDSA
+    public_key: "MCowBQYDK2VwAyEApFmT+UrKTTvn4IvFOcpEu1+3SXQXMxqTqCz30bpuX9c="
+    scope:
+      domains: ["github.com/Acme"]
+  - key_id: "release-2026"
+    algorithm: EdDSA
+    public_key: "MCowBQYDK2VwAyEAx8PD8gN912Tjb4wL6HTCrEyLA0OrqK2YusnFKvbnUIU="

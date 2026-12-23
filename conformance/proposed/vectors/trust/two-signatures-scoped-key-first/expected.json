@@ -1,0 +1,18 @@
+{
+  "_note": "Finding TR3: the envelope has two valid signatures. acme-2026 is allowlisted with the scope github.com/Acme, which covers the origin; release-2026 is allowlisted with no scope. The origin was read from the checkout's own git configuration, so its evidence is derived. By itself the first gives known with origin_evidence_derived (C13, SPEC.md :4750), and the second gives trusted, because an entry with no scope does not rest on the origin (:4636). Here acme-2026 is the top-level signature and release-2026 the additional one. SPEC.md §16.2a (:4639) says the first candidate with standing determines the tier, which gives known here and trusted in the case two-signatures-unscoped-key-first, for the same two signatures over the same manifest. The envelope is not signed, so whoever delivers the files chooses the order and can remove either signature. Proposed: the tier is the highest tier that any one verified candidate gives by itself, so both cases are trusted, determined by release-2026. The expected values are the proposed answer, decided by hand; no value was produced by the code under test.",
+  "origin": "github.com/Acme/handbook",
+  "origin_evidence": "derived",
+  "server_startup": "ok",
+  "signature_tier": "trusted",
+  "reasons": [],
+  "warnings": [],
+  "signature_status": "valid",
+  "trust_pinned": true,
+  "trust_signature_key_id": "release-2026",
+  "standing_context": {
+    "doc": true
+  },
+  "reads": {
+    "doc": "served"
+  }
+}
