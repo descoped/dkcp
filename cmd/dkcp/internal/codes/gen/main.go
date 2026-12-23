@@ -67,6 +67,8 @@ var sources = []source{
 		about: "Why the `yamledit` package refuses a file or an edit. No command prints them yet."},
 	{dir: "temporal", title: "Validity windows",
 		about: "The `temporal` package. No command prints its code yet."},
+	{dir: "federation", title: "Federation",
+		about: "The state each declared source ends in, the state of its signature file, and the cause of a refusal. No command prints them yet."},
 	{dir: "federation/netguard", title: "Remote addresses and fetches",
 		about: "Why an address or a fetch is refused. No command fetches yet."},
 	{dir: "cmd/dkcp/internal/mcpserver", title: "The MCP server",
@@ -184,11 +186,12 @@ func readPackage(root string, src source) ([]codes.Entry, error) {
 
 // codeName matches the name of a constant that holds a code in a package
 // whose codes are untyped strings.
-var codeName = regexp.MustCompile(`^(Code|Reason|Warn|Hint|Excluded)[A-Z]`)
+var codeName = regexp.MustCompile(`^(Code|Reason|Warn|Hint|Excluded|Cause)[A-Z]`)
 
 // readFile returns the codes declared in one file: every string constant
-// of the type Code or Reason, and every untyped string constant whose name
-// starts with Code, Reason, Warn, Hint or Excluded.
+// of the type Code, Reason, State or SignatureState, and every untyped
+// string constant whose name starts with Code, Reason, Warn, Hint, Excluded
+// or Cause.
 func readFile(file *ast.File) []codes.Entry {
 	var entries []codes.Entry
 	for _, decl := range file.Decls {
@@ -229,7 +232,7 @@ func readFile(file *ast.File) []codes.Entry {
 				typeName = ident.Name
 			}
 			switch {
-			case typeName == "Code" || typeName == "Reason":
+			case typeName == "Code" || typeName == "Reason" || typeName == "State" || typeName == "SignatureState":
 			case typeName == "" && codeName.MatchString(name):
 			default:
 				continue

@@ -15,7 +15,7 @@ beside it may. Tests, CI scripts and other programs match the code.
   in [`spec-findings.md`](spec-findings.md).
 - Two packages may use one word for the same thing; such a code is listed under each.
 
-474 codes in 11 packages.
+524 codes in 12 packages.
 
 ## Reading and validating a manifest
 
@@ -484,6 +484,63 @@ The `temporal` package. No command prints its code yet. Declared in `temporal`.
 |---|---|---|---|
 | `temporal_bound_invalid` | - | A written value that is neither a date (YYYY-MM-DD) nor an RFC 3339 datetime. |  |
 | `temporal_clock_invalid` | - | A time.Time that cannot be an evaluation date: the zero time.Time, which is what a forgotten clock parameter holds, or a time outside the years 0000 to 9999. |  |
+
+## Federation
+
+The state each declared source ends in, the state of its signature file, and the cause of a refusal. No command prints them yet. Declared in `federation`.
+
+| Code | Severity | Meaning | See |
+|---|---|---|---|
+| `content_coding` | - | The body was served in a content coding, such as gzip, that was not asked for. The bytes are then not the manifest's. |  |
+| `body_incomplete` | - | The connection ended before the body did. |  |
+| `context_canceled` | - | The source is StateCancelled because the context was cancelled. |  |
+| `context_deadline_exceeded` | - | The source is StateCancelled because the deadline of the context passed. |  |
+| `final_url_invalid` | - | A Fetcher reported a final URL that is not https. |  |
+| `path_escapes_root` | - | The path leaves the root directory, by its text or through a symbolic link. The operating system decides the second. |  |
+| `local_mirror_not_text` | - | local_mirror was written with a value that is not text, such as a list. |  |
+| `not_regular_file` | - | The path names a directory, a named pipe or a device. |  |
+| `read_failed` | - | Any other failure to open or read the file. |  |
+| `limit_requests` | - | CauseLimitRequests is the cause of a source in StateLimitCount that was not read because fewer than two requests were left of Limits.MaxRequests. |  |
+| `signature_found` | - | Source.Signature holds the bytes of the file. |  |
+| `signature_absent` | - | There is no signature file: no file beside the mirror, or a 404 or 410 at the signature URL. |  |
+| `signature_unavailable` | - | Whether there is a signature file could not be found out. It is not the same as absent: a caller must not tier such a source as unsigned on this evidence. |  |
+| `primary_path_invalid` | - | Primary.Path breaks the path rule. |  |
+| `resolved_mirror` | - | The manifest was read from the entry's local_mirror. The url was not fetched (SPEC §3.6). | SPEC §3.6 |
+| `resolved_url` | - | The manifest was fetched from the entry's url. |  |
+| `active` | - | Nothing rules the entry out. Only Declare returns it; Resolve moves every active entry to another state. |  |
+| `inactive_window` | - | The instant is outside the entry's validity window, or a bound of the window cannot be read. Never fetched (SPEC §3.6 manifests[].temporal, C18). | SPEC §3.6 |
+| `inactive_superseded` | - | The entry names a successor in superseded_by and the successor's window holds the instant. Never fetched (C18). |  |
+| `skipped_context` | - | The caller named an environment and the entry's context list does not hold it (SPEC §3.6 manifests[].context). | SPEC §3.6 |
+| `skipped_archive` | - | The entry's relationship is archive and the caller asked to skip archives (SPEC §3.6: "Agents MAY skip"). | SPEC §3.6 |
+| `duplicate_id` | - | An earlier entry has the same id. The first wins. |  |
+| `id_invalid` | - | The entry has no id, or one outside ^[a-z0-9.\-]+$. |  |
+| `url_invalid` | - | The entry has no url, or one that cannot be parsed, has no host or carries user information. |  |
+| `url_not_https` | - | The url does not use https (SPEC §14.3). | SPEC §14.3 |
+| `cycle` | - | The url is the primary manifest's, or that of a manifest on the path from the primary manifest to this entry, or the bytes read are the primary manifest's own. Not fetched again (SPEC §14.3). | SPEC §14.3 |
+| `already_resolved` | - | Another entry of the session has the same url, and that entry was given the one read of it (SPEC §3.6, the diamond). Source.SameAs points at that entry. The state says that this entry was not read, not that a manifest is there: the read it points at may have failed. Result.Holder follows the pointer and says which. | SPEC §3.6 |
+| `not_followed` | - | The entry is declared by a fetched manifest whose manifests block the caller did not ask to follow. It is a pointer and nothing more. |  |
+| `limit_depth` | - | The entry is deeper than Limits.MaxDepth. |  |
+| `limit_count` | - | The session already read Limits.MaxManifests manifests, or, with the cause CauseLimitRequests, has fewer than two requests left of Limits.MaxRequests. |  |
+| `not_fetched` | - | The entry has no usable local mirror and the caller gave no Fetcher. |  |
+| `refused_address` | - | The address the connection would go to is not a public one. No connection was made. Source.Cause is the reason code of package netguard. |  |
+| `refused_scheme` | - | A redirect led to a URL that is not https. |  |
+| `refused_redirects` | - | More redirects than the fetcher follows. |  |
+| `refused_tls` | - | The TLS handshake failed. |  |
+| `too_large` | - | The manifest is larger than Limits.MaxBytes. |  |
+| `timed_out` | - | The fetch took longer than Limits.FetchTimeout. A response that was complete after it is in this state too. |  |
+| `not_found` | - | The server answered 404 or 410. |  |
+| `unauthorized` | - | The server answered 401 or 403. This package sends no credentials. |  |
+| `fetch_failed` | - | Any other failure of the fetch: a name that does not resolve, a connection that is cut, a body that ends early, a status other than 200, a body in a content coding. |  |
+| `cancelled` | - | The context was cancelled, or its deadline passed, before the source was finished. |  |
+| `mirror_refused` | - | The local_mirror path breaks the path rule, or leaves the root directory through a symbolic link. The url is not fetched in its place. |  |
+| `mirror_unreadable` | - | Something exists at the local_mirror path and cannot be read as a file. The url is not fetched in its place. |  |
+| `malformed` | - | The bytes are not a manifest. Source.Diagnostics holds the errors. |  |
+| `too_many_units` | - | The manifest declares more units than Limits.MaxUnits. |  |
+| `version_pin_not_satisfied` | - | The entry's version_pin is not satisfied and the caller set Options.EnforcePins. Without that option the source resolves and Source.Pin carries the warning. |  |
+| `limit_entries` | - | CodeLimitEntries is the code for entries that are not listed because the session already holds Limits.MaxEntries sources. They are counted in Result.Omitted and never read. |  |
+| `primary_missing` | - | No primary manifest was given. |  |
+| `instant_invalid` | - | The instant is absent or is not a date or a datetime. A caller that wants no temporal filter says so with IncludeAllTemporal; a missing clock is never read as "now" (C18). |  |
+| `primary_url_invalid` | - | The URL given for the primary manifest is not an https URL. |  |
 
 ## Remote addresses and fetches
 
