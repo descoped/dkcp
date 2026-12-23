@@ -133,6 +133,13 @@ into [`docs/spec-findings.md`](../spec-findings.md).
 - **dkcp:** the same, stated in the result: a hit outside its window carries its `temporal` block,
   `content_refusal: temporally_unavailable` and a warning `temporal_filter_bypassed`. An audit can see that the
   unit exists and when it was valid, and cannot read it. Test: `TestSearchIncludeAllTemporalShowsTheWindow`.
+- **What follows for the other paths.** A unit outside its window is unlisted, not hidden: any client can see its
+  id, its URI and its metadata by searching with `include_all_temporal`. So a read of such a unit may answer
+  `temporally_unavailable` instead of "not found", and a page cursor of `resources/list` may hold its URI (the
+  SDK builds the cursor from the last registered resource of a page, before the list filter runs). Neither tells
+  a client anything the search does not. A hidden unit is different: it is never registered and has no id, alias
+  or URI in the server (section 4, item 10). Test: `TestResourceListCursorsNameNoHiddenUnit`, which checks that
+  the unit a cursor names is one the search shows.
 
 ### M12. The HTTP transport: loopback, Origin, Host and a token
 
@@ -146,6 +153,10 @@ into [`docs/spec-findings.md`](../spec-findings.md).
   `TestHTTPTokenRuleUsesTheBoundAddress`, `TestHTTPBearerToken`, `TestHTTPOrigin`, `TestHTTPHost`.
 - **Not covered:** the transport is plain HTTP. On another address than loopback the token crosses the network
   readable unless a proxy with TLS is in front. The command says so at start.
+- **The token file.** On Unix the command warns when the file given with `--bearer-token-file` can be read by
+  other users. On Windows the permission bits Go reports (0666 or 0444) do not say who can read a file, so the
+  command cannot tell and warns about nothing: the operator protects the file with an ACL. The help text says
+  so.
 
 ### M13. Manifest text in the server's name
 
@@ -229,11 +240,16 @@ instead, because the text is what an existing client parses. When there are warn
    and `include_all_temporal` shows it, so its refusal is `temporally_unavailable` and not "not found".
 5. **A failed federation source.** §16.2 gives the tiers; nothing says what a server does with a federation source
    whose tier is `failed` while the primary manifest is good. dkcp serves the primary manifest, hides every unit
-   of the failed source, and names the source with its reasons in `list_manifests`. A refused source is loaded
-   last, so it cannot take an id from a served manifest.
+   of the failed source, and names the source in `list_manifests` by its id in the primary manifest's `manifests`
+   block, its tier and the verifier's reasons. Nothing the refused manifest says about itself is shown, its
+   project name included. Its units claim no id and no alias, so they cannot take one from a served unit.
 6. **Ids across manifests.** The reference merges every manifest into one id namespace and the first loaded
    wins. The specification does not say that a federation source may not redefine an id of the primary manifest.
-   dkcp keeps the merged namespace for compatibility and returns `source_manifest` with every result.
+   dkcp keeps the merged namespace for compatibility and returns `source_manifest` with every result. Only a unit
+   that is not hidden claims an id or an alias, in load order; an id wins over an alias. So when the primary
+   manifest's unit `x` is hidden (by audience, by the ceiling, as deprecated) and a federation source has a
+   visible `x`, the client gets the source's `x`, marked with its `source_manifest`. The other choice, letting
+   the hidden unit keep the id, would tell a client who knows the source that the primary manifest hides an `x`.
 7. **Limits.** No size limit for served content, no limit on the number of results and none on the length of a
    query. dkcp: 1 MiB of content by default, 1 MiB per request, and bounds on every argument.
 8. **`Content-Type` of a unit.** The reference derives the MIME type from `content_type`, then `format`, then the
@@ -250,8 +266,8 @@ instead, because the text is what an existing client parses. When there are warn
 2. **`Server.AddResource` panics on a URI it cannot parse.** A unit id is manifest text. dkcp percent-encodes the
    id and checks the URI with `url.Parse` before registering.
 3. **The resource list is static.** Resources are registered once; `resources/list` cannot be filtered per
-   request. dkcp registers every unit and filters the list in a receiving middleware, which type-asserts the
-   result and answers with an error when the type is not the expected one.
+   request. dkcp registers every unit that is not hidden and filters the list for validity windows in a receiving
+   middleware, which type-asserts the result and answers with an error when the type is not the expected one.
 4. **No error code for a refused resource.** `ResourceNotFoundError` is the only helper. See M8.
 5. **A message nested deeper than 1000 levels ends a stdio session.** The JSON decoder's limit is reached before
    any handler runs, and `Server.Run` returns the error. It is not a crash and a new session works, but one bad
@@ -268,6 +284,26 @@ instead, because the text is what an existing client parses. When there are warn
 9. **A tool call is not cancelled when the HTTP request is**, for protocol versions before 2026-07-28
    (`PropagateRequestCancellation` applies from that version). The catalog's reads are bounded, so a call ends
    on its own.
+10. **A middleware filters a result after the SDK has built it from registered state.** The page cursor of
+    `resources/list` is base64 of a gob-encoded struct holding the URI of the last registered resource of the
+    page (`mcp/server.go:2530-2565`). A filter that removes a resource from a page does not remove it from the
+    cursor, and a page whose resources are all filtered out comes back empty with a cursor. The rule dkcp draws
+    from it: what must not be seen must not be registered. A filter at request time is only for what a client
+    may know and is not shown now. Every other answer the SDK builds from its own state was checked the same
+    way (the tool list, resource templates, prompts, `server/discover`, the `initialize` result, subscribe and
+    unsubscribe, completion, errors that repeat a URI or a name, and notifications):
+    `TestNothingTheSDKBuildsNamesAHiddenUnit`.
+11. **Every list and every resource read is marked cacheable by anyone.** From protocol version 2026-07-28 these
+    results carry `ttlMs` and `cacheScope`, and the SDK fills in `cacheScope: "public"`: "any client or
+    intermediary MAY cache and serve the response". For a server whose answers depend on gates, on the day and on
+    a bearer token that default is wrong. dkcp sets `cacheScope: "private"` and `ttlMs: 0` on all of them with
+    `ServerOptions.SetCacheable`. Test: `TestNoAnswerMayBeCachedForOthers`.
+12. **The in-memory client negotiates protocol 2026-07-28**, where `ping` is not supported and logging
+    (`logging/setLevel`, `notifications/message`) is deprecated. dkcp sends no log message to a client on any
+    version; its log is the operator's.
+13. **Tool arguments reach the handler as the bytes the client sent**, repeated keys included, and
+    `encoding/json` keeps the last value of a repeated key. dkcp reads the arguments token by token first and
+    refuses a repeated key at any depth with `invalid_arguments`. Test: `TestDuplicateKeysAreRefused`.
 
 ## 5. For `docs/spec-findings.md`
 
@@ -298,6 +334,10 @@ Fixtures for `conformance/proposed/` need the real catalog and are not written h
   unknown.
 - `Catalog.Read` reads through `os.Root`, stops at the limit and returns `ErrTooLarge`, `ErrOutsideRoot` or
   `ErrNoContent`. Any other error becomes `content_unavailable`; its text goes to the log only.
+- A unit that is hidden (its manifest is refused, or the audience, the ceiling or `--no-deprecated` hides it) is
+  decided once, when the server is built, from the unit, its manifest and the configuration. It gets no id, no
+  alias and no resource URI. The rules that hide must therefore never depend on the time or on a request; a
+  rule that does belongs after them in `gate.decide`.
 - `Catalog.Search` scores only `SearchRequest.Candidates`. The server drops every result, exclusion, substitution
   and load order entry that is not a candidate, and logs it as an error of the engine.
 - `Temporal.NotBefore` and `NotAfter` are inclusive instants; a date bound covers its whole UTC day; `Invalid`
