@@ -84,7 +84,13 @@ func federationFixtures(t *testing.T) []federationFixture {
 	t.Helper()
 	var out []federationFixture
 	for _, path := range fixtureFiles(t, fixturesDir) {
-		name := filepath.ToSlash(strings.TrimSuffix(strings.TrimPrefix(path, fixturesDir+string(filepath.Separator)), ".yaml"))
+		// The name is the key of wantDeclared, so it is built from the
+		// relative path and has forward slashes on every system.
+		rel, err := filepath.Rel(fixturesDir, path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		name := strings.TrimSuffix(filepath.ToSlash(rel), ".yaml")
 		if strings.HasPrefix(name, "serving/") {
 			continue
 		}
