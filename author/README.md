@@ -47,6 +47,8 @@ names another) and handed to llm-client. It is not stored, logged or printed.
 | At most 24,000 bytes of a document are sent, plus the headings of the rest of a Markdown file | `Frame` |
 | The answer is bound by a JSON Schema that OpenAI, Anthropic and Gemini all take | `Schema` in `prompt.go` |
 | The answer is decoded strictly and checked; a failed check refuses the whole answer | `check.go`, `RefusedError` |
+| A response is an answer or it is refused: every ending and every kind of block is known, and output in a provider's own form (`provider_tool`) is never read | `Client.answer` in `client.go`, `unexpected_output` |
+| A response has exactly one answer. With tool coercion it is the input of the one call of the schema's tool; a second call refuses the response, and text beside the call is not read. Without it, it is the text blocks joined in their order, which must be one JSON object; a second object, or text around the object, refuses the response | `Client.answer`, `unexpected_output`, `malformed_output` |
 | Every text that would be written to the manifest passes the imperative lint | package `lint` |
 | A model never writes a field that grants authority | `Fields` has none; `authority_field` |
 | A unit's own `indexing`, `access` and `sensitivity` decide whether it may be sent; every operation asks | `MaySend` in `policy.go`, `Unit.Policy`, `Client.IncludeSensitive` |
@@ -84,7 +86,8 @@ A code is stable; a message may change.
 
 | Code | Meaning |
 |---|---|
-| `malformed_output` | the answer is not the JSON object of the schema |
+| `malformed_output` | the answer is not the JSON object of the schema, or the provider itself says that the output broke the schema (finish reason `malformed_output`) |
+| `unexpected_output` | the response holds something that is not the answer: a `provider_tool` block (output in the provider's own form), a tool call that no tool was given for, media, or an ending that is not the end of an answer |
 | `output_truncated` | the model stopped at the output token limit |
 | `output_filtered` | the provider withheld the answer |
 | `unknown_field`, `missing_field` | the answer has a field the schema lacks, or lacks one it requires |
@@ -97,7 +100,29 @@ A code is stable; a message may change.
 | `imperative` | the imperative lint flagged a text; `Violation.Rule` names the rule |
 | `inconsistent` | a review calls the fields accurate and gives a draft, or the reverse |
 | `dry_run`, `max_calls`, `not_configured`, `held_back` | the call was not sent (`NotSentError`) |
+| `rate_limited`, `quota_exhausted`, `request_filtered`, `context_exceeded`, `provider_timeout`, `provider_transient`, `provider_status`, `provider_configuration`, `provider_parse`, `call_cancelled`, `provider_error` | the call failed at the provider or on the way to it (`CallError`) |
 | `indexing_none`, `indexing_no_train`, `indexing_read_only`, `indexing_denied`, `indexing_unknown`, `access_restricted`, `access_unknown`, `sensitivity_confidential`, `sensitivity_restricted`, `sensitivity_unknown` | why a unit's content is held back (`MaySend`, `NotSentError.Reasons`) |
+
+## When a call fails
+
+A failed call is a `CallError` with one of the codes above, so a caller needs no import of llm-client.
+
+- `rate_limited` is the provider's rate limit. llm-client has already retried it with its default policy;
+  `RetryAfterSeconds` is the wait the provider asked for, when it named one. A later call can succeed.
+- `quota_exhausted` is spent credit or a billing limit. It is never retried and no wait helps. A caller that makes
+  many calls should stop at this code: every later call fails the same way. `author` has no batch of its own, so
+  stopping is the caller's to do.
+- `Status` is the HTTP status when the provider gave one, and 0 when it gave none. An error inside an answer that
+  was delivered has no status, and its message prints no number.
+- `author` has no retry of its own.
+
+## Token counts
+
+`Usage.InputTokens` and `Usage.OutputTokens` are of type `TokenCount`: the sum over the calls that reported the
+count, the number of calls that reported it, and the number that did not. A provider may leave a count out. A
+count that was not reported is absent, never 0: `Known()` is false when no call reported it, and with `Unreported`
+above 0 the sum is a lower bound. A reported 0 is a count. An answer from the cache, a dry run and a call that
+failed add to neither side.
 
 ## Tests
 

@@ -161,16 +161,21 @@ From building the model-backed drafting of `intent`, `triggers`, `not_for`, `kin
 - **Pinned by.** `conformance/proposed/fixtures/depends-on/cycle-of-two` and `self-dependency`. Both expect an
   error, which is the proposed rule and not the spec's text today.
 
-## B. llm-client (feedback for 0.4.0)
+## B. llm-client (feedback)
 
-Against `github.com/descoped/llm-client/go` v0.3.2. What worked without friction: one schema passed
+Written against `github.com/descoped/llm-client/go` v0.3.2 and checked again against v0.4.0 (2026-12-23), which
+`author` now uses. Each item has its state in 0.4.0. B1 to B8 are still open: 0.4.0 changed none of them. B9 is
+resolved but for one sentence. B10 to B14 are new, met during the upgrade. What worked without friction: one schema passed
 `ValidateDialect` and was accepted by Anthropic, OpenAI and Gemini at the first call, including a nullable object
 as `anyOf` with `null`; `json.RawMessage` kept the property order; record and replay needed about 40 lines of test
 code; a cassette holds no request and no header, so no credential can reach it.
 
 ### B1. `DecodeJSON` cannot refuse unknown fields, and the final answer has no accessor
 
-- **Where.** `types.go:1960` (`DecodeJSON`), `types.go:1936` (`finalText`, not exported).
+- **State in 0.4.0: open.** `finalText` is still not exported and there is no strict variant. `DecodeJSON` now
+  also refuses a response that ended as `malformed_output`, which is welcome. See B12 for what `finalText` does
+  with the new `provider_tool` blocks.
+- **Where.** `types.go:1957` (`DecodeJSON`), `types.go:1932` (`finalText`, not exported), at `go/v0.4.0`.
 - **Problem.** `DecodeJSON` uses `json.Unmarshal`, which drops unknown fields. Code that treats the answer as
   hostile has to refuse them (`additionalProperties: false` is not enforced by every provider). The text of the
   final answer, without commentary and text before a provider tool, is only reachable through `DecodeJSON`.
@@ -181,6 +186,7 @@ code; a cassette holds no request and no header, so no credential can reach it.
 
 ### B2. No check of an answer against its schema
 
+- **State in 0.4.0: open.** Nothing checks a value against a schema.
 - **Where.** `schema.go`: `ValidateDialect` checks a schema; nothing checks a value against it.
 - **Problem.** The guide says that not every vendor enforces every keyword ("Check lengths in your own code").
   Every caller that needs the guarantee writes the same code: required keys, no extra keys, enum membership, types.
@@ -191,6 +197,8 @@ code; a cassette holds no request and no header, so no credential can reach it.
 
 ### B3. The dialect has no `maxItems`, so a list cannot be bounded
 
+- **State in 0.4.0: open.** `structured-output.md` still says "Check lengths in your own code" for strings only,
+  and lists `maxItems` among the refused keywords without saying how to bound a list.
 - **Where.** `schema.go`, array keywords (`minItems` of 0 or 1 only).
 - **Problem.** KCP allows at most 20 triggers. The limit is in the prompt and in the check after the call; the
   schema cannot carry it. A hostile document that asks for 500 triggers is stopped only after the tokens are paid
@@ -200,6 +208,7 @@ code; a cassette holds no request and no header, so no credential can reach it.
 
 ### B4. A caller that fills a schema from configuration has to build JSON text
 
+- **State in 0.4.0: open.**
 - **Where.** `ResponseFormatJSONSchema.Schema` (`types.go:1205`).
 - **Problem.** To keep the property order the schema must be a `json.RawMessage` or a struct. A schema with a
   shared part (here the draft object inside the review schema) is then built by joining string constants
@@ -208,6 +217,7 @@ code; a cassette holds no request and no header, so no credential can reach it.
 
 ### B5. No usual environment variable per provider kind
 
+- **State in 0.4.0: open.**
 - **Where.** The README and the guide use `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `GEMINI_API_KEY` and
   `OPENROUTER_API_KEY` in examples; the smoke test also takes `GOOGLE_API_KEY`. No function gives them.
 - **Problem.** A tool that is configured with a provider kind has to keep its own table (`KeyEnvFor` in
@@ -216,6 +226,8 @@ code; a cassette holds no request and no header, so no credential can reach it.
 
 ### B6. `CreateProvider` with a key takes three calls and a deferred close
 
+- **State in 0.4.0: open.** The new `IsClosed` on a credential helps a caller check its own handling; the number
+  of steps is the same.
 - **Where.** `adapter_common.go:26`, `credential.go:120`, `profile.go:145`.
 - **Problem.** The direct factories take a key but not a kind; the path that takes a kind needs a profile, a
   credential that the caller must close after the provider is made, and client options. A tool whose provider is
@@ -224,6 +236,8 @@ code; a cassette holds no request and no header, so no credential can reach it.
 
 ### B7. A cassette stores provider data that the test does not need and cannot read
 
+- **State in 0.4.0: open.** `IntoCassette` has no option. (The release fixes that a Go cassette shared a text's
+  signature with the caller's response; that is another matter.)
 - **Where.** `cassette.go:479` (`recordingChat.Dispatch` clones the whole response).
 - **Problem.** The OpenAI cassettes hold an encrypted reasoning block of about 4,000 characters per call and the
   Anthropic ones a thinking signature. They are opaque, they are most of the file, and a scan for
@@ -234,6 +248,11 @@ code; a cassette holds no request and no header, so no credential can reach it.
 
 ### B8. Replay does not run the preflight
 
+- **State in 0.4.0: open, and it now matters more.** `replayChat.Dispatch` (`cassette.go:545`) still only looks
+  the digest up. 0.4.0 adds two capabilities that the preflight checks, `multiple_opening_system_messages` and
+  `later_system_message`. A cassette recorded with 0.3 does not list them, and its replay chat advertises the
+  recorded set, so a caller that asks `Capabilities()` before it sends a later `system` message gets "no" from a
+  0.3 cassette and "yes" from the live provider, while a request with such a message replays either way.
 - **Where.** `cassette.go:539` (`replayChat.Dispatch` computes the digest and looks it up).
 - **Problem.** A request that a live provider would refuse before any call (a capability the chat lacks, a model
   name that is blank) replays without complaint if its digest is in the cassette, so a replayed test cannot catch
@@ -242,13 +261,69 @@ code; a cassette holds no request and no header, so no credential can reach it.
 
 ### B9. 0.4.0 changes that reach this module
 
-Tried against the working tree of llm-client at `52fd81e1` (15 commits after `go/v0.3.2`):
+- **State in 0.4.0: resolved, but for the sentence that was asked for.** What was tried against the working tree
+  before the release holds for the release:
+  - Token counts. The notes: "A token count that the provider did not report is absent. [...] In Go the counts and
+    `Usage` are pointers". One function reads them here (`tokensOf` in `author/client.go`). `author` now keeps an
+    absent count absent in what it reports (`TokenCount`), where a plain sum would have turned it into 0.
+  - `malformed_output`. The notes: "`parse_json` refuses it as `parse`, and `extract_coerced_response` with the
+    new `CoercionError` `malformed_output`." `author` refuses such a response before it reads any text.
+  - Cassettes. The notes: "A reported `0` stays `0`, and a cassette with a `0` still loads with it." All 22
+    cassettes recorded with v0.3.2 load and replay unchanged under v0.4.0: every request digest matches. 21 of
+    them hold a reported `cached_tokens` of 0.
+- **Still asked.** The notes do not say that the request digest of a 0.3 request is unchanged in 0.4. They say
+  that there is "one JSON form in every language" and that Go wrote some values differently before, which reads
+  as if digests could have moved. One sentence ("the digest of a request that 0.3 could build is the same in
+  0.4") would let a project upgrade without replaying everything to find out.
 
-- `LlmResponse.Usage` becomes `*TokenUsage` with `*uint64` counts. One function reads it here (`tokensOf` in
-  `author/client.go`) and one test helper builds it; with those two changed, every test passes.
-- `FinishReasonMalformedOutput` is new. `DecodeJSON` and `ExtractCoercedResponse` already fail on it, so
-  `author` refuses such an answer as `malformed_output` without a change.
-- All 22 cassettes recorded with v0.3.2 replay unchanged: the request digest and the cassette format are stable
-  across the two versions.
-- **Ask.** Keep that property in the release notes of 0.4.0: a statement that request digests of 0.3 requests are
-  unchanged lets a project upgrade without recording again.
+### B10. A caller has to know that spent credit hides inside `rate_limited`
+
+- **Where.** `errors.go:37-48` (`RateLimitReason`), `errors.go:102` (`LlmProviderError`), `retry.go:404-410`.
+- **Problem.** 0.4.0 makes spent credit `rate_limited` with reason `quota` on every provider. That is one kind
+  for two cases that an application must treat in opposite ways: wait and go on, or stop the batch. Which errors
+  a later call can get past is knowledge of `retry.go` and of the table in `errors.md`; the error itself cannot
+  say. A caller with a loop of its own that switches on `Kind` alone, as code written for 0.3 does, now waits
+  and tries a spent account again. `author` maps the reason to two codes of its own (`rate_limited`, `quota_exhausted`).
+- **Ask.** A method on the error, such as `Retryable() bool` (false for `quota`, `status`, `configuration`,
+  `filtered`, `context_exceeded`), that states the "Retryable" column of `errors.md` in code. The upgrade note
+  could also say that code which handled `rate_limited` without reading the reason must change.
+
+### B11. A type switch over `FinishReason` cannot be checked for a new variant
+
+- **Where.** `types.go:1659-1695`. Every other closed vocabulary has an `All...` function
+  (`AllLlmProviderErrorKinds`, `AllRateLimitReasons`, `AllChatCapabilities`); `FinishReason` and `ContentBlock`
+  have none.
+- **Problem.** The notes say: "A `match` or `switch` over all finish reasons needs it." In Go a type switch
+  without the new case compiles and runs. `author` had such a switch: `malformed_output` would have fallen
+  through to `DecodeJSON`, which refuses it, and `paused` fell through to it as well and was read as an answer.
+  Nothing told the upgrade about either.
+- **Ask.** `AllFinishReasonKinds() []string` and `AllContentBlockKinds() []string`, so a test can assert that a
+  switch names every kind, as a test can for error kinds today.
+
+### B12. A response with a `provider_tool` block still decodes as an answer
+
+- **Where.** `types.go:1932-1952` (`finalText`), `types.go:1957` (`DecodeJSON`).
+- **Problem.** 0.4.0 keeps output of an unknown type as a `provider_tool` block. `finalText` then drops the text
+  before the last such block and `DecodeJSON` returns the text after it, without a sign. For a request that gave
+  the model no provider tool, a block in the provider's own form is unexpected output, and the caller should
+  learn of it. `author` walks `Content` itself and refuses the response (`unexpected_output`).
+- **Ask.** An accessor for these blocks beside `ToolUses()` (`ProviderToolBlocks()`), and a sentence in
+  `responses.md` that a caller without provider tools should treat such a block as unexpected.
+
+### B13. Two forms of "absent" in one release
+
+- **Where.** `types.go:1771-1778` (counts are `*uint64`), `errors.go:113-115` (`Status uint16`, 0 for none).
+- **Problem.** An absent token count is a nil pointer and an absent status is 0. Both are documented. A caller
+  that copies the status into its own type has to remember that 0 is not a status; `author` documents the same
+  rule on `CallError.Status` for that reason.
+- **Ask.** None that is worth a breaking change. A sentence in `go.md` that names the two forms side by side.
+
+### B14. The release notes are long and the Go changes are not gathered
+
+- **Where.** `CHANGELOG.md`, "0.4.0 - 2026-12-23", about 240 lines.
+- **Problem.** The "Upgrading" list names five points. Three more reached this module and are only in the long
+  list: a `provider_tool` block can now appear in any response (B12), a `system` message stays where the caller
+  put it, and a later one needs a capability. None broke `author`, which sends one opening `system` message, but
+  each had to be found by reading everything.
+- **Ask.** In "Upgrading", one line for each change that can alter what a 0.3 program sees at run time without a
+  compile error.

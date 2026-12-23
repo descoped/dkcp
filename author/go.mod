@@ -4,7 +4,7 @@ go 1.27
 
 require (
 	github.com/descoped/dkcp v0.0.0
-	github.com/descoped/llm-client/go v0.3.2
+	github.com/descoped/llm-client/go v0.4.0
 )
 
 replace github.com/descoped/dkcp => ..
