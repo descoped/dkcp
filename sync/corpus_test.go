@@ -33,6 +33,10 @@ var corpusRoots = []string{"../testdata/corpus", "../conformance"}
 // cases.
 const minCorpusManifests = 250
 
+// maxUnitsChanged is about how many units of one manifest are changed, each
+// in a run of its own.
+const maxUnitsChanged = 6
+
 // eachCorpusManifest calls f for every manifest of the corpus that is
 // accepted, in a tree made for it: a file with content of its own for every
 // unit path, and a directory with two files for a path that ends in "/".
@@ -190,7 +194,8 @@ func TestCorpusOneFileChanges(t *testing.T) {
 		if len(units) == 0 || units[len(units)-1].Line-units[0].Line < len(units)-1 {
 			return // not one unit on each line
 		}
-		for i := range units {
+		// Each unit changed is a full run, so a long manifest is sampled.
+		for i := 0; i < len(units); i += 1 + len(units)/maxUnitsChanged {
 			name := units[i].Path.Value()
 			file := filepath.Join(dir, filepath.FromSlash(name))
 			if strings.HasSuffix(name, "/") {
@@ -225,8 +230,9 @@ func TestCorpusOneFileChanges(t *testing.T) {
 			compared++
 		}
 	})
-	if compared < 200 {
-		t.Errorf("%d units were changed, want at least 200", compared)
+	t.Logf("%d units were changed", compared)
+	if compared < 400 {
+		t.Errorf("%d units were changed, want at least 400", compared)
 	}
 }
 

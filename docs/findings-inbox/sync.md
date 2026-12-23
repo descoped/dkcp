@@ -194,7 +194,7 @@ Everything below is a case these sentences leave open.
   agree on which file a path names, on what is refused and on what is skipped. The content of every unit counts against
   the budget of bytes, not only that of units with a hash.
 - A manifest that the new fields would take over 1 MiB is refused with `sync_result_invalid`: dkcp would not read it.
-  A unit grows by about 230 bytes under policy `all`.
+  A unit grows by about 220 bytes under policy `all`.
 - The plan is in declaration order, units first and then the root. Nothing depends on the order a file system lists a
   directory in or on file times.
 
