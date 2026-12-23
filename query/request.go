@@ -4,6 +4,8 @@ import (
 	json "encoding/json/v2"
 	"time"
 	"unicode/utf8"
+
+	"github.com/descoped/dkcp/manifest"
 )
 
 // The limits of a request. They bound the work of one query: the cost of
@@ -165,22 +167,6 @@ type warning struct {
 	message string
 }
 
-// sensitivityRank orders the sensitivity levels (SPEC §15.2). It returns -1
-// for a value outside the vocabulary.
-func sensitivityRank(level string) int {
-	switch level {
-	case "public":
-		return 0
-	case "internal":
-		return 1
-	case "confidential":
-		return 2
-	case "restricted":
-		return 3
-	}
-	return -1
-}
-
 // check validates the request and applies the defaults. It refuses the first
 // problem it finds, in a fixed order, so the code of a request with two
 // problems is always the same.
@@ -226,11 +212,12 @@ func (req *Request) check() (*settings, *Error) {
 	}
 
 	if req.SensitivityMax != "" {
-		s.ceiling = sensitivityRank(req.SensitivityMax)
-		if s.ceiling < 0 {
+		rank, known := manifest.SensitivityRank(req.SensitivityMax)
+		if !known {
 			return nil, newError(CodeSensitivityMaxUnknown,
 				"sensitivity_max must be public, internal, confidential or restricted")
 		}
+		s.ceiling = rank
 	}
 
 	if req.MaxTokenBudget != nil {

@@ -9,14 +9,6 @@ import (
 	"github.com/descoped/dkcp/temporal"
 )
 
-// The trigger limits of SPEC §4.9. A trigger is cut to its first
-// maxTriggerLength code points and triggers after the first maxTriggers are
-// ignored: the recovery the specification asks of a parser (finding P8).
-const (
-	maxTriggers      = 20
-	maxTriggerLength = 60
-)
-
 // Index is a manifest prepared for queries: the text of every unit in normal
 // form, and everything about a unit that does not depend on the request.
 // Building it costs one pass over the manifest; a caller that answers many
@@ -56,7 +48,7 @@ type unit struct {
 	scope, kind, format string
 	deprecated          bool
 	// sensitivity is the rank of the sensitivity a ceiling is compared
-	// with, -1 when it is unknown. See ceilingRank.
+	// with, -1 when it is unknown (manifest.SensitivityForCeiling).
 	sensitivity int
 	// requires is the capabilities the unit requires, as capability keys.
 	// requiresInvalid is set when the field is written with a wrong type:
@@ -67,14 +59,11 @@ type unit struct {
 
 	// validated and maxAge decide staleness. maxAgeSet is false when no
 	// freshness policy gives a max_age_days, and the unit is then never
-	// stale. maxAgeUnreadable is set when the policy in force, or its
-	// max_age_days, is written with a wrong type: a unit with a validated
-	// date is then stale, because nothing shows it is fresh (rule R3).
-	validated        temporal.Bound
-	validatedWritten bool
-	maxAge           int
-	maxAgeSet        bool
-	maxAgeUnreadable bool
+	// stale. A policy that cannot be read is an age limit of 0 days
+	// (manifest.EffectiveFreshnessPolicy).
+	validated temporal.Bound
+	maxAge    int
+	maxAgeSet bool
 
 	// window is the effective validity window. neverActive is set when a
 	// bound is written with a wrong type (rule R3).
@@ -112,20 +101,26 @@ func NewIndex(m *manifest.Manifest) *Index {
 	if m == nil {
 		return ix
 	}
-	written := m.Units.Value()
-	ix.units = make([]unit, 0, len(written))
-	ix.byID = make(map[string]int, len(written))
+	// The units of a query are the consumer view of the model, which leaves
+	// out a later unit that repeats an id, less the units without an id.
+	// The walk over the list as written finds where each one stands in the
+	// file, for the warnings.
+	written, effective := m.Units.Value(), m.EffectiveUnits()
+	ix.units = make([]unit, 0, len(effective))
+	ix.byID = make(map[string]int, len(effective))
 
 	var noID, duplicate tally
+	next := 0
 	for i := range written {
 		src := &written[i]
 		id, ok := src.ID.Get()
-		if !ok || id == "" {
-			noID.add("", i, src)
+		if next == len(effective) || !sameUnit(src, &effective[next]) {
+			duplicate.add(id, i, src)
 			continue
 		}
-		if _, seen := ix.byID[id]; seen {
-			duplicate.add(id, i, src)
+		next++
+		if !ok || id == "" {
+			noID.add("", i, src)
 			continue
 		}
 		ix.byID[id] = len(ix.units)
@@ -227,16 +222,14 @@ func newUnit(m *manifest.Manifest, src *manifest.Unit, id string, position int) 
 	u.aliasesNormal = normalizeAll(u.aliases)
 	u.notForNormal = normalizeAll(u.notFor)
 
-	triggers := src.Triggers.Value()
-	if len(triggers) > maxTriggers {
-		triggers = triggers[:maxTriggers]
-	}
-	u.triggers = make([]string, len(triggers))
-	for i, trigger := range triggers {
-		u.triggers[i] = Normalize(cutRunes(trigger, maxTriggerLength))
-	}
+	// The triggers after the recovery of SPEC §4.9: the first 20, each cut
+	// to 60 code points.
+	u.triggers = normalizeAll(src.EffectiveTriggers())
 
-	u.sensitivity = ceilingRank(m, src)
+	u.sensitivity = -1
+	if level, known := m.SensitivityForCeiling(src); known {
+		u.sensitivity, _ = manifest.SensitivityRank(level)
+	}
 
 	if required, ok := src.RequiresCapabilities.Get(); ok {
 		u.requires = make([]string, len(required))
@@ -255,20 +248,10 @@ func newUnit(m *manifest.Manifest, src *manifest.Unit, id string, position int) 
 		// string is not a date, so this is the invalid bound.
 		u.validated, _ = temporal.ParseBound("")
 	}
-	u.validatedWritten = !src.Validated.IsAbsent()
-	// The unit's policy replaces the root's as a whole (SPEC §3.7), also
-	// when it cannot be read.
-	policy := src.FreshnessPolicy
-	if policy.IsAbsent() {
-		policy = m.FreshnessPolicy
-	}
-	if block, ok := policy.Get(); ok {
-		if days, ok := block.MaxAgeDays.Get(); ok {
+	if policy, ok := m.EffectiveFreshnessPolicy(src).Get(); ok {
+		if days, ok := policy.MaxAgeDays.Get(); ok {
 			u.maxAge, u.maxAgeSet = clampInt(days), true
 		}
-		u.maxAgeUnreadable = block.MaxAgeDays.IsInvalid()
-	} else {
-		u.maxAgeUnreadable = policy.IsInvalid()
 	}
 
 	u.setTemporal(m, src)
@@ -298,46 +281,39 @@ func newUnit(m *manifest.Manifest, src *manifest.Unit, id string, position int) 
 // setTemporal reads the effective temporal block: the unit's own fields, and
 // the root's for those the unit does not set (SPEC §4.22).
 //
-// A bound written with a wrong type limits nothing that can be read, so the
-// unit is never active (rule R3). The same holds when the block that should
-// give the bound is written as something other than a mapping.
+// A bound that is written and cannot be read stays invalid in the model, as
+// does every bound of a block that is not a mapping, and the unit is then
+// never active (rule R3, manifest.LimitingFields).
 func (u *unit) setTemporal(m *manifest.Manifest, src *manifest.Unit) {
-	own, root := src.Temporal, m.Temporal
-	from, fromBad := temporalField(own, root, func(t *manifest.Temporal) manifest.Opt[string] { return t.ValidFrom })
-	until, untilBad := temporalField(own, root, func(t *manifest.Temporal) manifest.Opt[string] { return t.ValidUntil })
-	recorded, _ := temporalField(own, root, func(t *manifest.Temporal) manifest.Opt[string] { return t.RecordedAt })
-	successor, _ := temporalField(own, root, func(t *manifest.Temporal) manifest.Opt[string] { return t.SupersededBy })
-
-	block := Temporal{ValidFrom: from, ValidUntil: until, RecordedAt: recorded, SupersededBy: successor}
+	effective := m.EffectiveTemporal(src)
+	block := Temporal{
+		ValidFrom:    effective.ValidFrom.Value(),
+		ValidUntil:   effective.ValidUntil.Value(),
+		RecordedAt:   effective.RecordedAt.Value(),
+		SupersededBy: effective.SupersededBy.Value(),
+	}
 	if block != (Temporal{}) {
 		u.temporal = &block
 	}
-	u.neverActive = fromBad || untilBad
+	u.neverActive = effective.ValidFrom.IsInvalid() || effective.ValidUntil.IsInvalid()
 	// A bound that cannot be parsed is invalid in the window, and such a
 	// window is never active.
-	u.window, _ = temporal.ParseWindow(from, until)
+	u.window, _ = temporal.ParseWindow(block.ValidFrom, block.ValidUntil)
 }
 
-// temporalField returns one field of the effective temporal block, and
-// whether what should give it cannot be read.
-func temporalField(own, root manifest.Opt[manifest.Temporal], field func(*manifest.Temporal) manifest.Opt[string]) (value string, unreadable bool) {
-	for _, block := range []manifest.Opt[manifest.Temporal]{own, root} {
-		if block.IsInvalid() {
-			return "", true
-		}
-		t, ok := block.Get()
-		if !ok {
-			continue
-		}
-		f := field(&t)
-		if f.IsInvalid() {
-			return "", true
-		}
-		if v, ok := f.Get(); ok {
-			return v, false
-		}
+// sameUnit reports whether a unit of the list as written is the given unit
+// of the consumer view. The view keeps the order and leaves out only later
+// units that repeat an id, so a unit that is not the next one of the view
+// is one of those. The source position tells two units apart; a manifest
+// built in code has none, and there the id does, because a unit that was
+// left out has the id of an earlier unit and never that of the next one.
+func sameUnit(written, kept *manifest.Unit) bool {
+	if written.Line != kept.Line || written.Column != kept.Column {
+		return false
 	}
-	return "", false
+	a, aok := written.ID.Get()
+	b, bok := kept.ID.Get()
+	return a == b && aok == bok
 }
 
 // dropSupersessionCycles removes the superseded_by entry that closes a
@@ -390,21 +366,6 @@ func normalizeAll(texts []string) []string {
 	return out
 }
 
-// cutRunes returns the first n code points of text.
-func cutRunes(text string, n int) string {
-	if len(text) <= n {
-		return text
-	}
-	count := 0
-	for i := range text {
-		if count == n {
-			return text[:i]
-		}
-		count++
-	}
-	return text
-}
-
 // clampInt converts a count of days to int without overflow.
 func clampInt(v int64) int {
 	switch {
@@ -416,112 +377,9 @@ func clampInt(v int64) int {
 	return int(v)
 }
 
-// unknownSensitivity is the rank of a sensitivity that is not declared, is
-// written with a wrong type or is outside the vocabulary. Under a ceiling a
-// unit of unknown sensitivity is left out (SPEC §4.12: undeclared is unknown,
-// never public).
-const unknownSensitivity = -1
-
-// ceilingRank is the rank of the sensitivity that sensitivity_max is compared
-// with. The request names no environment and no agent role, so no visibility
-// condition can match and visibility.default stands for the block (SPEC
-// §4.16, evaluation semantics). The order is that of SPEC §4.16, precedence:
-//
-//  1. visibility.default of the unit's own visibility block;
-//  2. the unit's sensitivity and the sensitivity of its compliance block,
-//     which SPEC §3.5 calls equivalent: when both are written, the higher;
-//  3. visibility.default of the root block, when the unit has no visibility
-//     block of its own, then the root compliance.sensitivity.
-//
-// Three choices follow rule R3, that a mistake in a field that limits must
-// deny. A value that is written but is not a level (a wrong type, a word
-// outside the vocabulary) makes the sensitivity unknown, and nothing lower
-// in the order stands in for it. A unit that states its own sensitivity
-// under a root visibility default gets the higher of the two, because the
-// specification orders them both ways (the precedence list puts
-// visibility.default first; every other root default yields to the unit).
-// The levels of visibility conditions are not read at all: they apply in an
-// environment the request does not name.
-func ceilingRank(m *manifest.Manifest, src *manifest.Unit) int {
-	if !src.Visibility.IsAbsent() {
-		if rank, written := visibilityDefault(src.Visibility); written {
-			return rank
-		}
-	}
-
-	flat, flatWritten := level(src.Sensitivity)
-	if !src.Compliance.IsAbsent() {
-		block, ok := src.Compliance.Get()
-		if !ok {
-			return unknownSensitivity
-		}
-		if rank, written := level(block.Sensitivity); written {
-			if flatWritten {
-				rank = stricter(flat, rank)
-			}
-			flat, flatWritten = rank, true
-		}
-	}
-
-	if src.Visibility.IsAbsent() {
-		if root, written := visibilityDefault(m.Visibility); written {
-			if flatWritten {
-				return stricter(flat, root)
-			}
-			return root
-		}
-	}
-	if flatWritten {
-		return flat
-	}
-	if block, ok := m.Compliance.Get(); ok {
-		if rank, written := level(block.Sensitivity); written {
-			return rank
-		}
-	}
-	return unknownSensitivity
-}
-
-// level reads one sensitivity field. written is false when the field is
-// absent; a field that is written but is not a level has the unknown rank.
-func level(field manifest.Opt[string]) (rank int, written bool) {
-	if field.IsAbsent() {
-		return 0, false
-	}
-	value, ok := field.Get()
-	if !ok {
-		return unknownSensitivity, true
-	}
-	return sensitivityRank(value), true
-}
-
-// visibilityDefault reads visibility.default of a block. A block of a wrong
-// type counts as written and unknown: it was meant to limit.
-func visibilityDefault(block manifest.Opt[manifest.Visibility]) (rank int, written bool) {
-	if block.IsAbsent() {
-		return 0, false
-	}
-	visibility, ok := block.Get()
-	if !ok {
-		return unknownSensitivity, true
-	}
-	return level(visibility.Default)
-}
-
-// stricter is the higher of two ranks, and unknown when either is unknown.
-func stricter(a, b int) int {
-	if a == unknownSensitivity || b == unknownSensitivity {
-		return unknownSensitivity
-	}
-	return max(a, b)
-}
-
 // stale reports whether the unit is stale today (SPEC §15.7). A unit
 // without a validated date is never stale, and neither is a unit under no
-// freshness policy.
+// freshness policy. A validated date that cannot be read is stale.
 func (u *unit) stale(today temporal.Bound) bool {
-	if u.maxAgeUnreadable {
-		return u.validatedWritten
-	}
 	return u.maxAgeSet && temporal.Stale(u.validated, today, u.maxAge)
 }

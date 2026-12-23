@@ -199,11 +199,11 @@ units:
 		t.Errorf("excluded under include_all_temporal: %v", resp.Excluded)
 	}
 
-	// A validated date that cannot be read does not prove freshness. Nor
-	// does a policy that cannot be read: a unit with a validated date under
-	// an unreadable max_age_days is stale, and the root policy does not
-	// stand in for the unit's. A unit without a validated date is never
-	// stale (SPEC §15.7).
+	// A validated date that cannot be read does not prove freshness. A
+	// policy that cannot be read is an age limit of 0 days in the model
+	// (manifest.EffectiveFreshnessPolicy): a unit validated before today is
+	// stale, and the root policy does not stand in for the unit's. A unit
+	// without a validated date is never stale (SPEC §15.7).
 	m = parse(t, `
 freshness_policy: {max_age_days: 30}
 units:
@@ -215,9 +215,10 @@ units:
   - {id: policy, path: f.md, intent: "x", validated: "2026-06-20", freshness_policy: 30}
   - {id: undated-policy, path: g.md, intent: "x", freshness_policy: 30}
   - {id: own, path: h.md, intent: "x", validated: "2020-01-01", freshness_policy: {on_stale: warn}}
+  - {id: today, path: i.md, intent: "x", validated: "2026-07-01", freshness_policy: 30}
 `)
 	resp = mustRun(t, m, Request{ExcludeStale: true, Limit: new(0)})
-	wantIDs(t, resp, "fresh", "undated", "undated-policy", "own")
+	wantIDs(t, resp, "fresh", "undated", "undated-policy", "own", "today")
 	for _, id := range []string{"list", "words", "days", "policy"} {
 		wantExcluded(t, resp, id, ExcludedStale)
 	}

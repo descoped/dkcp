@@ -51,14 +51,17 @@
 // # Fields that limit
 //
 // A field that limits what is returned is read to deny when it is wrong
-// (rule R3 of docs/spec-findings.md). Under sensitivity_max a unit whose
-// sensitivity is not declared, is of a wrong type or is outside the
-// vocabulary is left out, and the sensitivity compared is visibility.default
-// when the unit has one (SPEC §4.16): a request names no environment and no
-// role, so no visibility condition applies. A requires_capabilities of a
-// wrong type fails every capability filter, a temporal bound of a wrong type
-// makes the unit never active, and a validated date or a max_age_days that
-// cannot be read makes a dated unit stale.
+// (rule R3 of docs/spec-findings.md). The manifest package holds the rule
+// as one table, manifest.LimitingFields, and this package reads every such
+// field through it. Under sensitivity_max the sensitivity compared is
+// manifest.SensitivityForCeiling: visibility.default when the unit has one
+// (SPEC §4.16), because a request names no environment and no role, and
+// unknown, which no ceiling admits, when nothing declares a level or a
+// written value cannot be read. A temporal bound that cannot be read makes
+// the unit never active, and a validated date or a max_age_days that cannot
+// be read makes a dated unit stale. requires_capabilities has no most
+// restrictive value, so a unit that writes it with a wrong type fails every
+// capability filter.
 //
 // # Bounds
 //
