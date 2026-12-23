@@ -36,10 +36,34 @@ const (
 // limit means its default.
 //
 // When a limit is reached the rest is not checked, and one info notice with
-// the code file_checks_skipped counts the unit paths that were not
-// examined, the names that were not compared and the hashes that were not
-// verified. A manifest with that notice and no error is valid as far as it
-// was looked at, and the notice says how far.
+// the code file_checks_skipped counts the units it left out and the hashes
+// that were not verified. A manifest with that notice and no error is valid
+// as far as it was looked at, and the notice says how far.
+//
+// A limit skips; it never changes an answer. Every diagnostic a run with
+// limits gives for a unit is one the run without limits gives for it, with
+// the same code and severity, wherever the unit stands in the list. A check
+// that was skipped is counted in the notice: its unit is never taken as
+// verified, and the skipped check makes the manifest neither valid nor
+// invalid.
+//
+// What depends on the order of the units, by design:
+//
+//   - Which units a spent limit skips. Units are checked in the order they
+//     are declared. MaxEntries and MaxDirEntries are used up by the paths
+//     of the earlier units, and MaxHashBytes by their content: units are
+//     hashed up to the first whose content does not fit in what is left,
+//     and no later content is hashed. Because a unit that would be an
+//     error can be among the skipped, two orders of the same units can
+//     give a valid and an invalid manifest; the one with skipped units
+//     says so in its notice.
+//   - duplicate_unit_path is reported on every unit after the first, in
+//     declaration order, that names a path or a file, and names that first
+//     unit.
+//
+// Nothing depends on the order a file system lists a directory in, or on
+// the iteration order of a map. A context that ends is the one limit that
+// is not repeatable.
 type FileLimits struct {
 	// MaxEntries is the most file system entries examined: every distinct
 	// path a unit names and every directory on the way to it. Each is
@@ -48,16 +72,27 @@ type FileLimits struct {
 	MaxEntries int
 	// MaxDirEntries is the most directory entries listed, over all the
 	// directories that hold a unit path. The listings are what a path is
-	// compared with to find a name that differs only in letter case.
+	// compared with to find a name that differs only in letter case. A
+	// unit whose path passes through a directory that was not listed is
+	// skipped: without the names, one file system finds a name in another
+	// letter case and another does not.
 	MaxDirEntries int
-	// MaxHashBytes is the most bytes read to verify the declared hashes of
-	// all units together. A file or directory is hashed once for each
-	// algorithm, however many units declare a hash for it.
+	// MaxHashBytes is the budget of bytes read to verify the declared
+	// hashes of all units together. A file or directory is hashed once for
+	// each algorithm, however many units declare a hash for it. Nothing is
+	// read from a file unit that does not fit in what is left. A directory
+	// unit is read until its files no longer fit, so the run that spends
+	// the budget can read one file more: at most Hasher.MaxFileSize bytes
+	// over MaxHashBytes, once.
 	MaxHashBytes int64
 	// Hasher holds the limits for the content of one unit: the size of a
 	// file, and the size, the number of entries and the depth of a
 	// directory. Content beyond them is the error
-	// content_hash_not_verified. Its Manifest field is not read; the
+	// content_hash_not_verified, whatever is left of MaxHashBytes: the
+	// size of a file unit is compared before anything is read, and a
+	// directory unit is an error when a file in it is over the limit or
+	// more than the limit was read. A directory that the budget ends
+	// before that is known is skipped. Its Manifest field is not read; the
 	// manifest is the one Options.ManifestPath names.
 	Hasher integrity.Hasher
 }
@@ -301,12 +336,15 @@ func (f *fileChecker) checkUnit(i int, u *manifest.Unit, where loc) {
 		}
 		e = f.lookup(clean)
 	}
-	if e.nameUnknown {
-		f.skippedNames++
-	}
 	switch e.state {
 	case entrySkipped:
 		f.skipUnit(u)
+		return
+	case entryUncompared:
+		f.skippedNames++
+		if _, ok := declaredHash(u); ok {
+			f.skippedHashes++
+		}
 		return
 	case entryMissing:
 		// SPEC.md:1758: "Parsers SHOULD warn if a declared path does not
@@ -570,10 +608,10 @@ func (f *fileChecker) reportSkipped() {
 			counts = append(counts, fmt.Sprintf("%s: %d", what, n))
 		}
 	}
-	add("unit paths not examined", f.skippedPaths)
-	add("unit paths not compared with the names on disk", f.skippedNames)
+	add("units whose path was not examined", f.skippedPaths)
+	add("units whose path could not be compared with the names on disk and was not checked further", f.skippedNames)
 	add("declared hashes not verified", f.skippedHashes)
-	add("unit paths not compared with the other files", f.skippedIdentity)
+	add("units not compared with the files of the other units", f.skippedIdentity)
 	if len(counts) == 0 {
 		return
 	}

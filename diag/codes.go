@@ -483,7 +483,8 @@ const (
 	// It is never opened.
 	PathNotRegular Code = "path_not_regular"
 	// PathUnreadable (warning): a unit path exists and cannot be examined
-	// or opened for reading, or changed while it was examined.
+	// or opened for reading, its directory cannot be listed, or it changed
+	// while it was examined.
 	PathUnreadable Code = "path_unreadable"
 	// PathCaseMismatch (warning): a unit path differs from the name on
 	// disk only in letter case. It resolves on a file system that ignores
@@ -505,7 +506,8 @@ const (
 	PathNotPortable Code = "path_not_portable"
 	// DuplicateUnitPath (warning): two units name the same file or
 	// directory, by the same path once cleaned or by two paths to one
-	// file.
+	// file. It is reported on every unit after the first, in the order
+	// the manifest declares them.
 	DuplicateUnitPath Code = "duplicate_unit_path"
 
 	// Content hashes (SPEC §4.21).
@@ -520,7 +522,9 @@ const (
 	// ContentHashNotVerified (error): a declared hash could not be
 	// compared with the content: the path names no readable file or
 	// directory, the value is not a digest of the algorithm, or the
-	// content is beyond a limit for one unit.
+	// content is beyond a limit for one unit. It is a fact about the unit
+	// and does not depend on the limits of the run or on where the unit
+	// stands in the manifest.
 	ContentHashNotVerified Code = "content_hash_not_verified"
 	// HashCoversVCSMetadata (warning): a directory unit with a declared
 	// hash holds version control metadata (.git, .hg or .svn) at its top
@@ -560,7 +564,10 @@ const (
 	// not a relative path inside it.
 	RootUnusable Code = "root_unusable"
 	// FileChecksSkipped (info): the file system rules stopped before they
-	// had checked everything, because a limit was reached or the context
-	// ended. The message counts what was not checked.
+	// had checked everything, because a limit of the run was reached or
+	// the context ended. The message counts the units and the hashes that
+	// were not checked. Units are checked in the order the manifest
+	// declares them, so which ones a spent limit leaves out depends on
+	// that order; a check that was skipped gives no other diagnostic.
 	FileChecksSkipped Code = "file_checks_skipped"
 )

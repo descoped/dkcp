@@ -172,7 +172,7 @@ func TestNameFoundUnderAnotherSpelling(t *testing.T) {
 	}
 	// With the true listing the same lookups are plain.
 	g, _ := newTestChecker(t, map[string]string{"caf\u00e9.md": "c\n"}, FileLimits{})
-	if e := g.lookup("caf\u00e9.md"); e.state != entryFound || e.nameUnknown {
+	if e := g.lookup("caf\u00e9.md"); e.state != entryFound {
 		t.Fatalf("state %d, want found", e.state)
 	}
 }

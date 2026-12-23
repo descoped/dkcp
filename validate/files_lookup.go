@@ -42,6 +42,11 @@ const (
 	entryUnreadable
 	// entrySkipped: the limit on entries was reached before the lookup.
 	entrySkipped
+	// entryUncompared: the component could not be compared with the names
+	// in its directory, because the limit on directory entries was reached
+	// or the context ended. Whether the path names a file exactly is then
+	// not known, and nothing more is said about it.
+	entryUncompared
 )
 
 // entry is what was found at one path. An entry that is not found is shared
@@ -66,9 +71,6 @@ type entry struct {
 	dangling bool
 	// parentIsFile is true for a missing entry whose parent is a file.
 	parentIsFile bool
-	// nameUnknown is true when the component, or one before it, could not
-	// be compared with the names in its directory.
-	nameUnknown bool
 	// cause says why an entry is unreadable, or why a found entry could
 	// not be opened.
 	cause string
@@ -115,7 +117,7 @@ func (f *fileChecker) lookup(p string) *entry {
 
 // examine looks at one component, whose parent was found.
 func (f *fileChecker) examine(parent *entry, p string) *entry {
-	e := &entry{at: p, link: parent.link, linkAt: parent.linkAt, nameUnknown: parent.nameUnknown}
+	e := &entry{at: p, link: parent.link, linkAt: parent.linkAt}
 	if !parent.info.IsDir() {
 		e.state, e.parentIsFile = entryMissing, true
 		return e
@@ -126,6 +128,23 @@ func (f *fileChecker) examine(parent *entry, p string) *entry {
 		return e
 	}
 	f.examined++
+
+	// The names in the directory come first. Without them the component
+	// cannot be told from a name in another letter case: one file system
+	// finds such a name and another does not. Going on would give a result
+	// that depends on the platform, and on how much of the limit on
+	// directory entries the earlier units left.
+	dir, name := path.Split(p)
+	names := f.listing(path.Clean(dir))
+	switch {
+	case names == nil:
+		e.state = entryUncompared
+		return e
+	case names.cause != "":
+		// A fact about the tree, not about a limit: the same in every run.
+		e.state, e.cause = entryUnreadable, "its directory cannot be listed: "+names.cause
+		return e
+	}
 
 	osName := filepath.FromSlash(p)
 	// Lstat, so that a symbolic link is seen and not followed unseen.
@@ -147,10 +166,7 @@ func (f *fileChecker) examine(parent *entry, p string) *entry {
 	// under a name that is not the one stored, and one that compares bytes
 	// does not find it at all. The listing tells the two apart from a path
 	// that is right, on both kinds.
-	dir, name := path.Split(p)
-	switch names := f.listing(path.Clean(dir)); {
-	case names == nil:
-		e.nameUnknown = true
+	switch {
 	case names.has(name):
 	default:
 		if real, ok := names.caseVariant(name); ok {
@@ -239,6 +255,9 @@ func (f *fileChecker) escapes(err error) bool {
 // listing is the names in one directory.
 type listing struct {
 	names map[string]struct{}
+	// cause is set, and names is not, when the operating system refused to
+	// list the directory.
+	cause string
 	// folded maps the case-folded form of each name to the name, built at
 	// the first use. Of two names with one folded form the bytewise
 	// smaller is kept, so the answer does not depend on the order the
@@ -301,9 +320,10 @@ func foldKey(s string) string {
 	return b.String()
 }
 
-// listing returns the names in the directory at the cleaned path dir, or
-// nil when they are not available: the limit on directory entries was
-// reached, or the directory cannot be listed. Each directory is read once.
+// listing returns the names in the directory at the cleaned path dir. It
+// returns nil when the directory was not read, because the limit on
+// directory entries was reached or the context ended, and a listing with a
+// cause when the operating system refused. Each directory is read once.
 func (f *fileChecker) listing(dir string) *listing {
 	if names, ok := f.dirs[dir]; ok {
 		return names
@@ -322,8 +342,7 @@ func (f *fileChecker) readDir(dir string) *listing {
 	}
 	d, err := rootfs.OpenRead(f.root, filepath.FromSlash(dir))
 	if err != nil {
-		f.stop("a directory could not be listed")
-		return nil
+		return &listing{cause: cause(err)}
 	}
 	defer d.Close()
 	names := map[string]struct{}{}
@@ -354,8 +373,7 @@ func (f *fileChecker) readDir(dir string) *listing {
 			break
 		}
 		if err != nil {
-			f.stop("a directory could not be listed")
-			return nil
+			return &listing{cause: cause(err)}
 		}
 	}
 	f.listed += len(names)
