@@ -1,0 +1,24 @@
+{
+  "_note": "Every distinct not_for entry in the examples of SPEC.md and RFC-0015-Negative-Space-Declarations.md at upstream tag v0.34.0, copied as written. No manifest of the upstream corpus declares not_for, so these are the only entries written by the authors of the field. The measurement of the not_for rule (finding Q12, with Q9) fires the terms of the 30 interop questions against them.",
+  "entries": [
+    {"entry": "Identity and authentication", "source": "SPEC.md:1181"},
+    {"entry": "Notification delivery", "source": "SPEC.md:1182"},
+    {"entry": "Reporting and analytics", "source": "SPEC.md:1183"},
+    {"entry": "Frontend authentication flows", "source": "SPEC.md:3423"},
+    {"entry": "End-user login and session management", "source": "SPEC.md:3424"},
+    {"entry": "Database access control", "source": "SPEC.md:3425"},
+    {"entry": "Initial KCP adoption (no prior version)", "source": "SPEC.md:3455"},
+    {"entry": "Migration from v2 to v3", "source": "SPEC.md:3456"},
+    {"entry": "Service-to-service mTLS configuration", "source": "RFC-0015:64"},
+    {"entry": "UI component documentation", "source": "RFC-0015:110"},
+    {"entry": "Data pipeline architecture", "source": "RFC-0015:111"},
+    {"entry": "Business process workflows", "source": "RFC-0015:112"},
+    {"entry": "Cookie consent management", "source": "RFC-0015:176"},
+    {"entry": "Data subject access requests", "source": "RFC-0015:177"},
+    {"entry": "Cross-border transfer rules", "source": "RFC-0015:178"},
+    {"entry": "How to implement event sourcing (see implementation guide)", "source": "RFC-0015:188"},
+    {"entry": "Operational runbook for event store", "source": "RFC-0015:189"},
+    {"entry": "Frontend state management patterns", "source": "RFC-0015:190"},
+    {"entry": "Rollback procedures", "source": "RFC-0015:202"}
+  ]
+}

@@ -1,0 +1,231 @@
+package query
+
+import (
+	"fmt"
+
+	"github.com/descoped/dkcp/diag"
+)
+
+// ScoringBaseline is the name of the scorer of this package: the table of
+// SPEC §15.4 read strictly, one award per term and field. A response names
+// its scorer, so that a result can be reproduced (finding Q3).
+const ScoringBaseline = "baseline"
+
+// The match reasons: the places a term was found. A result lists them
+// sorted.
+const (
+	ReasonAlias   = "alias"
+	ReasonID      = "id"
+	ReasonIntent  = "intent"
+	ReasonPath    = "path"
+	ReasonTrigger = "trigger"
+)
+
+// The exclusion codes. A unit that is not in the results has the code of the
+// first step of the pipeline that removed it. A unit that fails more than one
+// predicate has the code of the first in the order of this list; that order
+// decides the code only, never the result.
+const (
+	// ExcludedAudience: the unit's audience does not include the request's.
+	ExcludedAudience = "audience"
+	// ExcludedScope: the unit's scope is not the request's.
+	ExcludedScope = "scope"
+	// ExcludedKind: the unit's kind is not the request's.
+	ExcludedKind = "kind"
+	// ExcludedFormat: the unit's format is not the request's.
+	ExcludedFormat = "format"
+	// ExcludedDeprecated: the unit is deprecated.
+	ExcludedDeprecated = "deprecated"
+	// ExcludedSensitivity: the unit's sensitivity is above the ceiling.
+	ExcludedSensitivity = "sensitivity"
+	// ExcludedSensitivityUnknown: a ceiling is set and the unit declares no
+	// sensitivity, or one outside the vocabulary.
+	ExcludedSensitivityUnknown = "sensitivity_unknown"
+	// ExcludedCapabilities: the unit requires a capability the agent lacks.
+	ExcludedCapabilities = "capabilities"
+	// ExcludedStale: the unit is stale by its freshness policy.
+	ExcludedStale = "stale"
+	// ExcludedOutsideValidity: the evaluation date is outside the unit's
+	// validity window.
+	ExcludedOutsideValidity = "outside_validity"
+	// ExcludedNoMatch: terms were given and the unit scored 0.
+	ExcludedNoMatch = "no_match"
+	// ExcludedNotForStrict: a not_for entry matched and not_for_strict is
+	// true.
+	ExcludedNotForStrict = "not_for_strict"
+	// ExcludedSuperseded: the unit's superseded_by successor is a candidate.
+	ExcludedSuperseded = "superseded"
+	// ExcludedEstimateMissing: a budget is set, on_missing_estimate is
+	// exclude, and the unit declares neither token_estimate nor size_bytes.
+	ExcludedEstimateMissing = "estimate_missing"
+	// ExcludedOverBudget: the unit did not fit the remaining budget. A unit
+	// that was replaced by its summary has this code too.
+	ExcludedOverBudget = "over_budget"
+	// ExcludedLimit: the unit ranked below the limit.
+	ExcludedLimit = "limit"
+)
+
+// The error codes of a request that is refused.
+const (
+	// CodeTemporalQueryConflict: include_all_temporal together with an as_of
+	// other than today (SPEC §15.13).
+	CodeTemporalQueryConflict = "temporal_query_conflict"
+	// CodeRequestInvalid: the request could not be read as JSON.
+	CodeRequestInvalid = "request_invalid"
+	// CodeManifestMissing: there is no manifest to query.
+	CodeManifestMissing = "manifest_missing"
+	// CodeNowMissing: the request has no evaluation time.
+	CodeNowMissing = "now_missing"
+	// CodeTooManyTerms: more than MaxTerms terms.
+	CodeTooManyTerms = "too_many_terms"
+	// CodeTermTooLong: a term longer than MaxTermLength.
+	CodeTermTooLong = "term_too_long"
+	// CodeTermInvalid: a term that is not valid UTF-8.
+	CodeTermInvalid = "term_invalid"
+	// CodeSensitivityMaxUnknown: sensitivity_max outside the vocabulary.
+	CodeSensitivityMaxUnknown = "sensitivity_max_unknown"
+	// CodeBudgetNegative: a negative max_token_budget.
+	CodeBudgetNegative = "max_token_budget_negative"
+	// CodeLimitNegative: a negative limit.
+	CodeLimitNegative = "limit_negative"
+	// CodeOnMissingEstimateUnknown: on_missing_estimate outside its two
+	// values.
+	CodeOnMissingEstimateUnknown = "on_missing_estimate_unknown"
+	// CodeTooManyCapabilities: more than MaxCapabilities capabilities.
+	CodeTooManyCapabilities = "too_many_capabilities"
+	// CodeFederationScopeUnknown: federation_scope outside its two values.
+	CodeFederationScopeUnknown = "federation_scope_unknown"
+	// CodeAsOfInvalid: as_of is neither a date nor an RFC 3339 datetime.
+	CodeAsOfInvalid = "as_of_invalid"
+)
+
+// The codes of the warnings of a response.
+const (
+	// CodeFederationScopeLocal: federation_scope: declared was answered as
+	// local.
+	CodeFederationScopeLocal = "federation_scope_local"
+	// CodeManifestNotFor: an entry of the manifest's own not_for contains a
+	// term. The whole manifest may be the wrong place to search; no unit is
+	// demoted or left out for it (SPEC §15.11).
+	CodeManifestNotFor = "manifest_not_for_match"
+	// CodeUnitIDMissing: a unit has no id and cannot be returned. It is in
+	// neither the results nor the excluded list. The same code as the
+	// validator's.
+	CodeUnitIDMissing = string(diag.UnitIDMissing)
+	// CodeDuplicateUnitID: a unit repeats the id of an earlier one. The
+	// first wins; the later unit is not a unit of the manifest. The same
+	// code as the validator's.
+	CodeDuplicateUnitID = string(diag.DuplicateUnitID)
+	// CodeSupersededCycle: a superseded_by chain leads back to its start.
+	// The entry that closes the cycle is ignored. The same code as the
+	// validator's.
+	CodeSupersededCycle = string(diag.TemporalSupersededCycle)
+)
+
+// Response is the answer to a query. Either Error is set and nothing else
+// is, or Error is nil and every unit of the manifest is in Results or in
+// Excluded, once.
+//
+// The same request on the same manifest always gives the same Response, and
+// the same JSON, byte for byte.
+type Response struct {
+	// Error is set when the request was refused.
+	Error *Error `json:"error,omitzero"`
+	// Scoring names the scorer: ScoringBaseline.
+	Scoring string `json:"scoring,omitzero"`
+	// Results are the selected units, best first.
+	Results []Result `json:"results,omitzero"`
+	// Excluded lists every other unit with the reason it was left out, in
+	// declaration order.
+	Excluded []Exclusion `json:"excluded,omitzero"`
+	// LoadOrder is the ids of the results in an order in which every unit
+	// comes after the units it depends on, directly or through others.
+	// Units that do not depend on each other keep their rank order.
+	LoadOrder []string `json:"load_order,omitzero"`
+	// BudgetExact and BudgetUsed are set when the request has a token
+	// budget. BudgetUsed is the summed cost of the results. BudgetExact is
+	// false when a result was taken at cost 0 because it declares neither
+	// token_estimate nor size_bytes; BudgetUsed is then a lower bound.
+	BudgetExact *bool  `json:"budget_exact,omitzero"`
+	BudgetUsed  *int64 `json:"budget_used,omitzero"`
+	// Warnings report what the caller should know and what does not change
+	// the result. They are warnings of the query, not of the manifest: run
+	// the validator for those.
+	Warnings []diag.Diagnostic `json:"warnings,omitzero"`
+}
+
+// Err returns the error of a refused request as an error value, or nil.
+func (r *Response) Err() error {
+	if r == nil || r.Error == nil {
+		return nil
+	}
+	return r.Error
+}
+
+// Result is one selected unit.
+type Result struct {
+	// UnitID is the id of the unit to load. When SubstitutedFor is set it is
+	// the id of the summary unit.
+	UnitID string `json:"unit_id"`
+	// Score is the relevance score. With SubstitutedFor set it is the score
+	// of the unit the summary replaced.
+	Score int `json:"score"`
+	// Path is the unit's path, relative to the manifest.
+	Path string `json:"path"`
+	// TokenEstimate is the unit's hints.token_estimate, nil when it declares
+	// none.
+	TokenEstimate *int64 `json:"token_estimate"`
+	// SummaryUnit is the unit's hints.summary_unit, nil when it declares
+	// none.
+	SummaryUnit *string `json:"summary_unit"`
+	// MatchReason is the set of places a term was found, sorted. It is
+	// empty when the request has no terms.
+	MatchReason []string `json:"match_reason"`
+	// MatchedAlias is the first alias of the unit that contains a term,
+	// when "alias" is among the reasons (SPEC §4.2a).
+	MatchedAlias string `json:"matched_alias,omitzero"`
+	// Caution is set when a not_for entry matched and the unit was demoted:
+	// "not_for match: '<entry>'", with the entry as written.
+	Caution string `json:"caution,omitzero"`
+	// SubstitutedFor is the id of the unit this summary was returned in
+	// place of, because that unit did not fit the budget.
+	SubstitutedFor string `json:"substituted_for,omitzero"`
+	// Temporal is the unit's effective temporal block. It is set only under
+	// include_all_temporal, and only for a unit that has one (SPEC §15.13).
+	Temporal *Temporal `json:"temporal,omitzero"`
+	// SourceManifest is the id of the federated manifest the unit came
+	// from. It is always nil: this engine queries one manifest.
+	SourceManifest *string `json:"source_manifest"`
+}
+
+// Temporal is the effective temporal block of a unit, as written: the unit's
+// own fields, and the root's for the fields the unit does not set.
+type Temporal struct {
+	ValidFrom    string `json:"valid_from,omitzero"`
+	ValidUntil   string `json:"valid_until,omitzero"`
+	RecordedAt   string `json:"recorded_at,omitzero"`
+	SupersededBy string `json:"superseded_by,omitzero"`
+}
+
+// Exclusion says why a unit is not in the results.
+type Exclusion struct {
+	UnitID string `json:"unit_id"`
+	// Code is one of the Excluded constants.
+	Code string `json:"code"`
+}
+
+// Error is a refused request. Code is stable and is what a program matches;
+// Message is for people and may change.
+type Error struct {
+	Code    string `json:"code"`
+	Message string `json:"message"`
+}
+
+// Error implements the error interface.
+func (e *Error) Error() string {
+	return "query: " + e.Code + ": " + e.Message
+}
+
+func newError(code, format string, args ...any) *Error {
+	return &Error{Code: code, Message: fmt.Sprintf(format, args...)}
+}

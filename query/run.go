@@ -1,0 +1,383 @@
+package query
+
+import (
+	"sort"
+
+	"github.com/descoped/dkcp/diag"
+	"github.com/descoped/dkcp/manifest"
+	"github.com/descoped/dkcp/temporal"
+)
+
+// Run answers one query over a manifest. It is NewIndex followed by
+// Index.Run; a caller with many queries over one manifest keeps the Index.
+//
+// Run never panics and never reads a clock, a file or the network. A request
+// that cannot be answered gives a Response with Error set and nothing else.
+func Run(m *manifest.Manifest, req Request) Response {
+	return NewIndex(m).Run(req)
+}
+
+// Run answers one query. See the package documentation for the pipeline.
+func (ix *Index) Run(req Request) Response {
+	return ix.run(req, defaultNotForRule)
+}
+
+// The bits of a set of match reasons, in the sorted order of their names.
+const (
+	bitAlias = 1 << iota
+	bitID
+	bitIntent
+	bitPath
+	bitTrigger
+)
+
+var reasonNames = [...]string{ReasonAlias, ReasonID, ReasonIntent, ReasonPath, ReasonTrigger}
+
+// candidate is the state of one unit during a query.
+type candidate struct {
+	// excluded is the code of the step that removed the unit, "" while it
+	// is a candidate.
+	excluded string
+	score    int
+	reasons  uint8
+	// alias is the index of the matched alias, -1 when none matched.
+	alias int
+	// notFor is the index of the first not_for entry that matched, -1 when
+	// none did.
+	notFor int
+}
+
+// taken is one result of the budget step: the unit that is returned, and
+// the unit whose rank, score and reasons it carries. The two differ when a
+// summary was substituted.
+type taken struct {
+	unit, rankedAs int
+}
+
+func (ix *Index) run(req Request, rule notForRule) Response {
+	if ix == nil || ix.manifest == nil {
+		return refuse(newError(CodeManifestMissing, "there is no manifest to query"))
+	}
+	s, err := req.check()
+	if err != nil {
+		return refuse(err)
+	}
+
+	// The evaluation dates. Staleness is always judged today; the validity
+	// window on as_of, which is today unless the request says otherwise.
+	today := temporal.Day(req.Now)
+	asOf := today
+	if req.AsOf != "" {
+		parsed, perr := temporal.ParseBound(req.AsOf)
+		if perr != nil {
+			return refuse(newError(CodeAsOfInvalid,
+				"as_of must be a date (YYYY-MM-DD) or an RFC 3339 datetime with an offset"))
+		}
+		isToday := parsed.IsDate() && parsed.String() == today.String()
+		if s.includeAllTemporal && !isToday {
+			return refuse(newError(CodeTemporalQueryConflict,
+				"include_all_temporal cannot be combined with an as_of other than today"))
+		}
+		asOf = parsed
+	}
+
+	state := make([]candidate, len(ix.units))
+
+	// Step 1, predicates. Each looks at one unit only, so their order
+	// cannot change which units pass; it decides only which code a unit
+	// that fails two of them gets.
+	for i := range ix.units {
+		state[i] = candidate{alias: -1, notFor: -1}
+		state[i].excluded = ix.units[i].failsPredicate(s, today, asOf)
+	}
+
+	// Step 2, score. With terms given, a unit that scores 0 is left out.
+	if len(s.terms) > 0 {
+		for i := range ix.units {
+			c := &state[i]
+			if c.excluded != "" {
+				continue
+			}
+			c.score, c.reasons, c.alias = ix.units[i].score(s.terms)
+			if c.score == 0 {
+				c.excluded = ExcludedNoMatch
+			}
+		}
+	}
+
+	// Step 3, not_for. A strict unit is left out; any other is demoted and
+	// carries a caution.
+	if len(s.terms) > 0 {
+		for i := range ix.units {
+			c := &state[i]
+			if c.excluded != "" {
+				continue
+			}
+			c.notFor = rule.firstMatch(ix.units[i].notForNormal, s.terms)
+			if c.notFor < 0 {
+				continue
+			}
+			if ix.units[i].strict {
+				c.excluded = ExcludedNotForStrict
+				continue
+			}
+			c.score = max(1, c.score/2)
+		}
+	}
+
+	// Step 4, supersession. Every unit is judged against the same list of
+	// candidates, before any is removed, so the outcome does not depend on
+	// the order the units are looked at.
+	if !s.includeAllTemporal {
+		var superseded []int
+		for i := range ix.units {
+			if state[i].excluded != "" {
+				continue
+			}
+			if next := ix.units[i].successor; next >= 0 && state[next].excluded == "" {
+				superseded = append(superseded, i)
+			}
+		}
+		for _, i := range superseded {
+			state[i].excluded = ExcludedSuperseded
+		}
+	}
+
+	// Step 5, sort: score, highest first; at equal score a unit without a
+	// caution before a unit with one; then declaration order, which the
+	// stable sort keeps.
+	order := make([]int, 0, len(ix.units))
+	for i := range ix.units {
+		if state[i].excluded == "" {
+			order = append(order, i)
+		}
+	}
+	sort.SliceStable(order, func(a, b int) bool {
+		ca, cb := &state[order[a]], &state[order[b]]
+		if ca.score != cb.score {
+			return ca.score > cb.score
+		}
+		return ca.notFor < 0 && cb.notFor >= 0
+	})
+
+	// Step 6, budget.
+	selected := make([]taken, 0, len(order))
+	resp := Response{Scoring: ScoringBaseline}
+	if s.budgetSet {
+		var used int64
+		exact := true
+		selected, used, exact = ix.applyBudget(s, rule, state, order)
+		resp.BudgetExact, resp.BudgetUsed = &exact, &used
+	} else {
+		for _, i := range order {
+			selected = append(selected, taken{unit: i, rankedAs: i})
+		}
+	}
+
+	// Step 7, cap. A unit below the limit gets the code "limit", unless it
+	// was only there as a substitute and had been left out before: then the
+	// earlier code stands, as the code of the first step that removed it.
+	if s.limit > 0 && len(selected) > s.limit {
+		for _, t := range selected[s.limit:] {
+			if state[t.unit].excluded == "" {
+				state[t.unit].excluded = ExcludedLimit
+			}
+		}
+		selected = selected[:s.limit]
+	}
+	returned := make([]bool, len(ix.units))
+	for _, t := range selected {
+		returned[t.unit] = true
+	}
+
+	resp.Results = make([]Result, len(selected))
+	ids := make([]string, len(selected))
+	for n, t := range selected {
+		resp.Results[n] = ix.result(s, rule, state, t)
+		ids[n] = ix.units[t.unit].id
+	}
+	resp.Excluded = make([]Exclusion, 0, len(ix.units)-len(selected))
+	for i := range ix.units {
+		if !returned[i] {
+			resp.Excluded = append(resp.Excluded, Exclusion{UnitID: ix.units[i].id, Code: state[i].excluded})
+		}
+	}
+
+	// Step 8, load order.
+	resp.LoadOrder = ix.loadOrder(ids)
+
+	resp.Warnings = ix.responseWarnings(s, rule)
+	return resp
+}
+
+// refuse returns the response of a request that is not answered.
+func refuse(err *Error) Response {
+	return Response{Error: err}
+}
+
+// failsPredicate returns the exclusion code of the first predicate the unit
+// fails, or "" when it passes all of them.
+func (u *unit) failsPredicate(s *settings, today, asOf temporal.Bound) string {
+	if s.audience != "" && !containsString(u.audience, s.audience) {
+		return ExcludedAudience
+	}
+	if s.scope != "" && u.scope != s.scope {
+		return ExcludedScope
+	}
+	if s.kind != "" && u.kind != s.kind {
+		return ExcludedKind
+	}
+	if s.format != "" && u.format != s.format {
+		return ExcludedFormat
+	}
+	if s.excludeDeprecated && u.deprecated {
+		return ExcludedDeprecated
+	}
+	if s.ceiling >= 0 {
+		if u.sensitivity < 0 {
+			return ExcludedSensitivityUnknown
+		}
+		if u.sensitivity > s.ceiling {
+			return ExcludedSensitivity
+		}
+	}
+	if s.capabilities != nil {
+		if u.requiresInvalid {
+			return ExcludedCapabilities
+		}
+		for _, c := range u.requires {
+			if _, has := s.capabilities[c]; !has {
+				return ExcludedCapabilities
+			}
+		}
+	}
+	if s.excludeStale && u.maxAgeSet && temporal.Stale(u.validated, today, u.maxAge) {
+		return ExcludedStale
+	}
+	if !s.includeAllTemporal && (u.neverActive || !u.window.ActiveOn(asOf)) {
+		return ExcludedOutsideValidity
+	}
+	return ""
+}
+
+// score applies the table of SPEC §15.4 to one unit: for each term, 5 points
+// when any trigger contains it, 3 when the intent does, and 1 when the id,
+// the path or an alias does. Each award is given once per term, however many
+// triggers or aliases contain the term, so a term gives at most 9 points.
+// It also returns the index of the first alias that contains a term, or -1.
+func (u *unit) score(terms []string) (score int, reasons uint8, alias int) {
+	alias = -1
+	for _, term := range terms {
+		for _, trigger := range u.triggers {
+			if contains(trigger, term) {
+				score += 5
+				reasons |= bitTrigger
+				break
+			}
+		}
+		if contains(u.intentNormal, term) {
+			score += 3
+			reasons |= bitIntent
+		}
+		named := false
+		if contains(u.idNormal, term) {
+			named = true
+			reasons |= bitID
+		}
+		if contains(u.pathNormal, term) {
+			named = true
+			reasons |= bitPath
+		}
+		for i, a := range u.aliasesNormal {
+			if contains(a, term) {
+				named = true
+				reasons |= bitAlias
+				if alias < 0 || i < alias {
+					alias = i
+				}
+				break
+			}
+		}
+		if named {
+			score++
+		}
+	}
+	return score, reasons, alias
+}
+
+// result builds the result for one taken unit.
+func (ix *Index) result(s *settings, rule notForRule, state []candidate, t taken) Result {
+	u := &ix.units[t.unit]
+	ranked := &state[t.rankedAs]
+	r := Result{
+		UnitID:        u.id,
+		Score:         ranked.score,
+		Path:          u.path,
+		TokenEstimate: u.tokenEstimate,
+		SummaryUnit:   u.summaryUnit,
+		MatchReason:   make([]string, 0, len(reasonNames)),
+	}
+	for bit, name := range reasonNames {
+		if ranked.reasons&(1<<bit) != 0 {
+			r.MatchReason = append(r.MatchReason, name)
+		}
+	}
+	if entry := ranked.notFor; entry >= 0 {
+		r.Caution = caution(ix.units[t.rankedAs].notFor[entry])
+	}
+	if t.unit != t.rankedAs {
+		r.SubstitutedFor = ix.units[t.rankedAs].id
+		// The summary is the unit that will be loaded. When the unit it
+		// replaces carries no caution and the summary's own not_for
+		// matches, the result says so; the score is not demoted again.
+		if r.Caution == "" {
+			if entry := rule.firstMatch(u.notForNormal, s.terms); entry >= 0 {
+				r.Caution = caution(u.notFor[entry])
+			}
+		}
+	} else if ranked.alias >= 0 {
+		r.MatchedAlias = u.aliases[ranked.alias]
+	}
+	if s.includeAllTemporal {
+		r.Temporal = u.temporal
+	}
+	return r
+}
+
+// caution is the annotation of a soft not_for match, in the form of the
+// example at SPEC.md:4394: the entry as written, in single quotes.
+func caution(entry string) string {
+	return "not_for match: '" + entry + "'"
+}
+
+// responseWarnings returns the warnings of a response: those of the index,
+// those of the request, and the advisory match of the manifest's own not_for.
+func (ix *Index) responseWarnings(s *settings, rule notForRule) []diag.Diagnostic {
+	out := make([]diag.Diagnostic, 0, len(ix.warnings)+len(s.warnings)+1)
+	out = append(out, ix.warnings...)
+	for _, w := range s.warnings {
+		out = append(out, diag.Diagnostic{Code: diag.Code(w.code), Severity: diag.SeverityWarning, Message: w.message})
+	}
+	if entry := rule.firstMatch(ix.rootNotForNormal, s.terms); entry >= 0 {
+		line, column := ix.manifest.NotFor.Pos()
+		out = append(out, diag.Diagnostic{
+			Code:     CodeManifestNotFor,
+			Severity: diag.SeverityWarning,
+			Message: "the manifest says it is not for '" + diag.Clip(ix.rootNotFor[entry], diag.MaxValueLength) +
+				"'; another manifest may be the place to search",
+			Path:   "not_for",
+			Line:   line,
+			Column: column,
+		})
+	}
+	return out
+}
+
+func containsString(list []string, value string) bool {
+	for _, v := range list {
+		if v == value {
+			return true
+		}
+	}
+	return false
+}

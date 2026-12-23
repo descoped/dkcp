@@ -1,0 +1,55 @@
+// Package query answers "which units should an agent load for this task":
+// the query engine of SPEC §15.
+//
+// A Request carries search terms, filters, a token budget and a limit. Run
+// returns the matching units ranked, each with its score and the reasons for
+// it, and every other unit with the code of the step that left it out. The
+// engine is deterministic: it reads no clock (the time is Request.Now), no
+// file and no network, and the same request on the same manifest gives the
+// same response byte for byte.
+//
+// The specification's text, its worked examples and the reference code do
+// not agree on the algorithm. This package implements the baseline that
+// docs/spec-findings.md proposes (findings Q1 to Q12), and the fixtures in
+// conformance/proposed/query pin it case by case.
+//
+// # The pipeline
+//
+// Predicates on one unit cannot affect each other, so their order is not
+// part of the algorithm. The steps after them are ordered.
+//
+//  1. Predicates: audience, scope, kind, format, deprecated, sensitivity,
+//     capabilities, staleness and the validity window.
+//  2. Score, for each term: 5 points when any trigger contains the term, 3
+//     when the intent does, 1 when the id, the path or an alias does. Each
+//     award is given once per term, so a term gives at most 9 points. With
+//     terms given, a unit that scores 0 is left out; with none, every unit
+//     matches with score 0.
+//  3. not_for: when an entry of the unit's not_for contains a term, a unit
+//     with not_for_strict is left out, and any other gets the score
+//     max(1, score/2) and a caution.
+//  4. Supersession: a unit whose superseded_by successor is still a
+//     candidate is left out. Skipped under include_all_temporal.
+//  5. Sort: score, highest first; at equal score a unit without a caution
+//     before a unit with one; then declaration order.
+//  6. Budget, when max_token_budget is set: walk the whole sorted list and
+//     take each unit that fits what is left; for a unit that does not fit,
+//     take its summary unit instead when that fits.
+//  7. Cap at the limit. The default of five applies only without a budget.
+//  8. Load order: the results again, ordered so that every unit comes after
+//     the units it depends on.
+//
+// # Matching
+//
+// Terms are taken as given and never split into words. All matching is "the
+// field contains the term" on text in the normal form of Normalize: Unicode
+// Normalization Form C and simple case folding, the same in every locale.
+// SplitQuestion turns a question in free text into terms.
+//
+// # Bounds
+//
+// A request carries at most MaxTerms terms of at most MaxTermLength code
+// points. The text of a manifest is put in normal form once, when the Index
+// is built; a query then costs the size of that text times the number of
+// terms, plus a sort of the candidates.
+package query

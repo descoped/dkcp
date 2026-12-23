@@ -1,0 +1,299 @@
+package query
+
+import (
+	json "encoding/json/v2"
+	"time"
+	"unicode/utf8"
+)
+
+// The limits of a request. They bound the work of one query: the cost of
+// scoring is the size of the manifest times the number of terms.
+const (
+	// MaxTerms is the most terms a request may carry, counted as given,
+	// before empty and repeated terms are dropped.
+	MaxTerms = 64
+	// MaxTermLength is the longest term, in Unicode code points.
+	MaxTermLength = 256
+	// MaxCapabilities is the most entries has_capabilities may carry.
+	MaxCapabilities = 1024
+	// MaxRequestBytes is the largest request ParseRequest reads.
+	MaxRequestBytes = 64 << 10
+	// DefaultLimit is the number of results returned when the request sets
+	// neither a limit nor a token budget (SPEC §15.4).
+	DefaultLimit = 5
+)
+
+// The values of Request.OnMissingEstimate.
+const (
+	// EstimateInclude takes a unit that declares no cost at cost 0, as the
+	// specification says (SPEC §15.5). It is the default.
+	EstimateInclude = "include"
+	// EstimateExclude leaves such a unit out when a budget is set.
+	EstimateExclude = "exclude"
+)
+
+// The values of Request.FederationScope (SPEC §15.8).
+const (
+	FederationLocal    = "local"
+	FederationDeclared = "declared"
+)
+
+// Request is a query: the request of SPEC §15.2 with the same field names in
+// JSON, and Now, Limit, Kind, Format and OnMissingEstimate added.
+//
+// The zero Request with Now set is the default query: no terms, no filter but
+// the defaults of the specification (deprecated units left out, units outside
+// their validity window left out), and the first five units.
+//
+// A field with a default other than its zero value is a pointer, and nil
+// means the default. In Go 1.26 and later new(true) and new(8000) write such
+// a value in one expression.
+type Request struct {
+	// Terms are the search terms. Each is matched whole, never split into
+	// words; use SplitQuestion to turn a question into terms. An empty term
+	// and a term that repeats an earlier one, compared in normal form, are
+	// dropped. With no terms every unit matches with score 0.
+	Terms []string `json:"terms,omitzero"`
+
+	// Audience keeps the units whose audience list includes this value.
+	// The comparison is literal.
+	Audience string `json:"audience,omitzero"`
+	// Scope keeps the units with this scope: global, project or module.
+	Scope string `json:"scope,omitzero"`
+	// Kind keeps the units of this kind, such as knowledge or skill. A unit
+	// that declares none is of kind knowledge. Not part of SPEC §15.2.
+	Kind string `json:"kind,omitzero"`
+	// Format keeps the units that declare this format, such as markdown.
+	// Not part of SPEC §15.2.
+	Format string `json:"format,omitzero"`
+	// SensitivityMax is the ceiling: public, internal, confidential or
+	// restricted. A unit above it is left out, and so is a unit whose
+	// sensitivity is not known (finding Q8).
+	SensitivityMax string `json:"sensitivity_max,omitzero"`
+
+	// MaxTokenBudget is the most tokens the results may cost together.
+	// Nil means no budget. Zero is a budget of zero, not "no budget".
+	MaxTokenBudget *int64 `json:"max_token_budget,omitzero"`
+	// IncludeSummaries lets the budget step return a unit's summary unit
+	// when the unit itself does not fit. Nil means true.
+	IncludeSummaries *bool `json:"include_summaries,omitzero"`
+	// OnMissingEstimate says what the budget step does with a unit that
+	// declares neither token_estimate nor size_bytes: EstimateInclude (the
+	// default) or EstimateExclude.
+	OnMissingEstimate string `json:"on_missing_estimate,omitzero"`
+
+	// ExcludeDeprecated leaves out deprecated units. Nil means true.
+	ExcludeDeprecated *bool `json:"exclude_deprecated,omitzero"`
+	// HasCapabilities is the set of capabilities the agent has. A unit that
+	// requires a capability outside it is left out. Nil means no filter.
+	// A list that is set and empty is an agent with no capabilities: it
+	// filters, and only units that require nothing pass.
+	HasCapabilities []string `json:"has_capabilities,omitzero"`
+	// ExcludeStale leaves out units that are stale by their freshness
+	// policy on the day of Now.
+	ExcludeStale bool `json:"exclude_stale,omitzero"`
+	// FederationScope is local or declared. This engine queries one
+	// manifest: declared is answered as local, with a warning, as SPEC
+	// §15.8 requires of an implementation without federation.
+	FederationScope string `json:"federation_scope,omitzero"`
+
+	// AsOf is the evaluation date of the validity windows: a date
+	// (YYYY-MM-DD, the whole UTC day) or an RFC 3339 datetime (an instant).
+	// Empty means the UTC day of Now.
+	AsOf string `json:"as_of,omitzero"`
+	// IncludeAllTemporal returns units whatever their validity window and
+	// whether or not they are superseded, each with its temporal block.
+	// Together with an AsOf other than today it is the error
+	// temporal_query_conflict.
+	IncludeAllTemporal bool `json:"include_all_temporal,omitzero"`
+
+	// Limit is the most results to return. Nil means DefaultLimit, or no
+	// limit when MaxTokenBudget is set, because the budget is then the
+	// limit (finding Q5). Zero means no limit.
+	Limit *int `json:"limit,omitzero"`
+
+	// Now is the evaluation time. It is required: the engine never reads a
+	// clock, so the same request always gives the same response.
+	Now time.Time `json:"now,omitzero"`
+}
+
+// ParseRequest reads a request from JSON. The field names are those of SPEC
+// §15.2, with now, limit, kind, format and on_missing_estimate added.
+//
+// Reading is strict, because a request field that is misspelled and ignored
+// is a filter that silently does not apply. All of these are refused with the
+// code request_invalid: an unknown field, a field name in another case, a
+// name given twice, a value of the wrong type, text that is not UTF-8, data
+// after the object, and input larger than MaxRequestBytes. A field written as
+// null is absent. The values themselves are checked by Run.
+func ParseRequest(data []byte) (Request, *Error) {
+	if len(data) > MaxRequestBytes {
+		return Request{}, newError(CodeRequestInvalid, "the request is larger than %d bytes", MaxRequestBytes)
+	}
+	var req Request
+	if err := json.Unmarshal(data, &req, json.RejectUnknownMembers(true)); err != nil {
+		return Request{}, newError(CodeRequestInvalid, "the request is not a valid request object: %v", err)
+	}
+	return req, nil
+}
+
+// settings is a request after its values are checked and its defaults are
+// applied.
+type settings struct {
+	terms []string // in normal form, without empty and repeated terms
+
+	audience, scope, kind, format string
+	ceiling                       int // rank of sensitivity_max, -1 when not set
+
+	budget           int64
+	budgetSet        bool
+	includeSummaries bool
+	excludeNoCost    bool
+
+	excludeDeprecated bool
+	capabilities      map[string]struct{} // nil when not set
+	excludeStale      bool
+
+	includeAllTemporal bool
+	limit              int // 0 means no limit
+
+	warnings []warning
+}
+
+type warning struct {
+	code    string
+	message string
+}
+
+// sensitivityRank orders the sensitivity levels (SPEC §15.2). It returns -1
+// for a value outside the vocabulary.
+func sensitivityRank(level string) int {
+	switch level {
+	case "public":
+		return 0
+	case "internal":
+		return 1
+	case "confidential":
+		return 2
+	case "restricted":
+		return 3
+	}
+	return -1
+}
+
+// check validates the request and applies the defaults. It refuses the first
+// problem it finds, in a fixed order, so the code of a request with two
+// problems is always the same.
+func (req *Request) check() (*settings, *Error) {
+	if req.Now.IsZero() {
+		return nil, newError(CodeNowMissing, "now is required: the engine does not read a clock")
+	}
+	s := &settings{
+		audience:           req.Audience,
+		scope:              req.Scope,
+		kind:               req.Kind,
+		format:             req.Format,
+		ceiling:            -1,
+		includeSummaries:   true,
+		excludeDeprecated:  true,
+		excludeStale:       req.ExcludeStale,
+		includeAllTemporal: req.IncludeAllTemporal,
+		limit:              DefaultLimit,
+	}
+
+	if len(req.Terms) > MaxTerms {
+		return nil, newError(CodeTooManyTerms, "%d terms; the limit is %d", len(req.Terms), MaxTerms)
+	}
+	seen := make(map[string]struct{}, len(req.Terms))
+	for i, term := range req.Terms {
+		if !utf8.ValidString(term) {
+			return nil, newError(CodeTermInvalid, "terms[%d] is not valid UTF-8", i)
+		}
+		// The byte length is at most four times the count, so the count is
+		// only taken for a term that could be within the limit.
+		if len(term) > 4*MaxTermLength || utf8.RuneCountInString(term) > MaxTermLength {
+			return nil, newError(CodeTermTooLong, "terms[%d] is longer than %d characters", i, MaxTermLength)
+		}
+		normal := Normalize(term)
+		if normal == "" {
+			continue
+		}
+		if _, repeated := seen[normal]; repeated {
+			continue
+		}
+		seen[normal] = struct{}{}
+		s.terms = append(s.terms, normal)
+	}
+
+	if req.SensitivityMax != "" {
+		s.ceiling = sensitivityRank(req.SensitivityMax)
+		if s.ceiling < 0 {
+			return nil, newError(CodeSensitivityMaxUnknown,
+				"sensitivity_max must be public, internal, confidential or restricted")
+		}
+	}
+
+	if req.MaxTokenBudget != nil {
+		if *req.MaxTokenBudget < 0 {
+			return nil, newError(CodeBudgetNegative, "max_token_budget is negative")
+		}
+		s.budget, s.budgetSet = *req.MaxTokenBudget, true
+		// The budget is the limit; the default of five applies only
+		// without one (finding Q5).
+		s.limit = 0
+	}
+	if req.IncludeSummaries != nil {
+		s.includeSummaries = *req.IncludeSummaries
+	}
+	switch req.OnMissingEstimate {
+	case "", EstimateInclude:
+	case EstimateExclude:
+		s.excludeNoCost = true
+	default:
+		return nil, newError(CodeOnMissingEstimateUnknown, "on_missing_estimate must be include or exclude")
+	}
+
+	if req.ExcludeDeprecated != nil {
+		s.excludeDeprecated = *req.ExcludeDeprecated
+	}
+	if req.HasCapabilities != nil {
+		if len(req.HasCapabilities) > MaxCapabilities {
+			return nil, newError(CodeTooManyCapabilities, "%d capabilities; the limit is %d",
+				len(req.HasCapabilities), MaxCapabilities)
+		}
+		s.capabilities = make(map[string]struct{}, len(req.HasCapabilities))
+		for _, c := range req.HasCapabilities {
+			s.capabilities[capabilityKey(c)] = struct{}{}
+		}
+	}
+
+	switch req.FederationScope {
+	case "", FederationLocal:
+	case FederationDeclared:
+		s.warnings = append(s.warnings, warning{
+			code:    CodeFederationScopeLocal,
+			message: "federation_scope: declared is answered as local; this engine queries one manifest",
+		})
+	default:
+		return nil, newError(CodeFederationScopeUnknown, "federation_scope must be local or declared")
+	}
+
+	if req.Limit != nil {
+		if *req.Limit < 0 {
+			return nil, newError(CodeLimitNegative, "limit is negative")
+		}
+		s.limit = *req.Limit
+	}
+	return s, nil
+}
+
+// capabilityKey is the form capabilities are compared in: a bare value and
+// the same value with the prefix "tool:" are one capability, and any other
+// prefix is part of the value (SPEC §15.6).
+func capabilityKey(c string) string {
+	const prefix = "tool:"
+	if len(c) > len(prefix) && c[:len(prefix)] == prefix {
+		return c[len(prefix):]
+	}
+	return c
+}
