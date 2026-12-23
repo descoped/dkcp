@@ -10,7 +10,7 @@ no model, and reads files only through a loader (`RootLoader`, over `os.Root`).
 
 Each entry below is a place where the text contradicts itself, an RFC and the text differ, or the text is silent
 and a choice had to be made. Each gives the evidence, what dkcp does, the rule it rests on, the proposed spec
-change and the case that pins it. They are K1 to K19 in section 16 of
+change and the case that pins it. They are K1 to K20 in section 16 of
 [`docs/spec-findings.md`](../spec-findings.md).
 
 The rule behind most choices is R3: a field that limits or grants must never become more permissive through
@@ -21,9 +21,9 @@ checked is treated as the restrictive case.
 
 | # | Finding | Chosen | Relation |
 |---|---|---|---|
-| K1 | The suite has no fixture for composition | A case format and 41 cases | adds to C1, C2 |
+| K1 | The suite has no fixture for composition | A case format and 53 cases | adds to C1, C2 |
 | K2 | The prefix separator is `:` in the spec and `/` in RFC-0014; `as` has no grammar; a prefixed id is outside the id pattern | `:`; the id pattern for `as`; prefixes stack | adds to P5 |
-| K3 | References inside an included manifest under a prefix | Every reference to a unit id takes the prefix; aliases do not | new |
+| K3 | References inside an included manifest under a prefix | Every reference to a unit id takes the prefix; aliases do not, and a collision of aliases is reported | new |
 | K4 | A collision between two includes: silent or not, and where the winner stands | Later wins, a warning, the later position; a diamond is silent | answers RFC-0014 open question 3 |
 | K5 | A local unit "wins" (spec) or is "an implicit override" (RFC) | It replaces the included unit as a whole | new |
 | K6 | Which root defaults apply to an included unit | Those of the file the unit is written in, and no others | answers RFC-0014 open question 1 |
@@ -40,6 +40,7 @@ checked is treated as the restrictive case.
 | K17 | An include, override or exclude that cannot be read | An error | adds to V13 |
 | K18 | A manifest that only composes | Needs no units of its own | settles P4 |
 | K19 | The computed root hints after composition | Carried only when they hold for the composed units | new |
+| K20 | Whether the namespace of a prefix is closed | A prefix belongs to one manifest; anything else is an error | adds to K2, K3 |
 
 ## 2. The entries
 
@@ -51,11 +52,11 @@ checked is treated as the restrictive case.
   `integrity` and recursion at Level 2, and C15 and C17 (`SPEC.md:4755-4760`, `:4767-4772`) are conformance
   requirements. None has a test in the suite.
 - **What dkcp does.** `TestConformanceUpstreamComposition` finds every upstream fixture with a root composition
-  block and asserts the totals: 0 passed, 0 failed, 0 skipped. `conformance/proposed/composition/` holds 41 cases
+  block and asserts the totals: 0 passed, 0 failed, 0 skipped. `conformance/proposed/composition/` holds 53 cases
   in a directory-per-case format that keeps the keys of the validation pairs (`valid`, `unit_count`, `values`,
   `warnings`), so a runner that composes before it validates can run them.
 - **Rule.** R4: every MUST a test.
-- **Proposed spec change.** Adopt the format and the nine cases that pin the text as it is; decide the 32 open
+- **Proposed spec change.** Adopt the format and the nine cases that pin the text as it is; decide the 44 open
   ones.
 - **Cases.** `order-includes-overrides-excludes-local`, `override-replaces-field-and-inherits`,
   `override-and-exclude-of-unknown-id-warn`.
@@ -88,14 +89,29 @@ checked is treated as the restrictive case.
 - **What dkcp does.** Every reference to a unit id in the included manifest takes the prefix with the id:
   `depends_on`, `supersedes`, `temporal.superseded_by`, `discovery.contradicted_by`, `hints.summary_unit`,
   `hints.summary_of`, `hints.chunk_of`, `steps[].uses`, and `from` and `to` of a relationship. A reference that names no unit takes it
-  too. Aliases are not prefixed: they are not unit ids and are not valid targets of an override or an exclude
-  (`SPEC.md:1724`); their uniqueness is judged after composition (`SPEC.md:1715`), by the validator. Relationships
-  of an included manifest are carried; one that arrives twice is one relationship.
+  too.
+- **Aliases.** They take no prefix: they are not unit ids, are not valid targets of a reference, an override or an
+  exclude (`SPEC.md:1724`), and may hold no colon (`SPEC.md:1709`). An alias must be unique "after composition
+  resolution" (`SPEC.md:1714-1715`), so two files that are right on their own can collide, and so can one file under
+  two prefixes. `composition_alias_collision`, a warning, names both units and the file of the first. The alias
+  stays on both.
+  A consumer that looks the alias up in the composed manifest finds, by the tie-break of `SPEC.md:1716-1719`, the
+  unit with that id if there is one, else the unit that declares the alias first. Included units stand in the order
+  of the includes and local units last, so for an alias the earlier include wins and the composing manifest loses,
+  where for an id it is the other way round. Two units of one file that share an alias are the validator's finding
+  (`alias_collision`), which also sees every collision of the composed manifest.
+- **Relationships** of an included manifest are carried. Two are one relationship when `from`, `to` and `type` are
+  equal and neither has a field outside the model, or when one declaration arrives by two paths. Two declarations
+  that write other fields are both kept, so that no field is dropped in silence.
 - **Rule.** No capture. A dangling `missing` in an included manifest must not come to name the unit `missing` of
-  the composing manifest: the author of the included file never referred to it. Without a prefix the ids are merged
-  flat and this cannot be prevented; RFC-0014:87 leaves it to the author.
-- **Proposed spec change.** List the fields that are rewritten with the id, and say that aliases are not.
-- **Case.** `prefix-references-rewritten`.
+  the composing manifest: the author of the included file never referred to it. **Correction.** An earlier version
+  of this entry said that the prefix on every reference is enough for that. It is not: another file could supply a
+  unit under the same prefix. K20 closes the prefix. Without a prefix the ids are merged flat and a dangling
+  reference may come to name a unit of another file; RFC-0014:86-87 leaves that to the author.
+- **Proposed spec change.** List the fields that are rewritten with the id, and say that aliases are not. Say that
+  the tie-break between colliding aliases follows the order of the units in the composed manifest. Say that the
+  relationships of an included manifest are carried.
+- **Cases.** `prefix-references-rewritten`, `alias-of-two-includes-warns`, `relationships-that-differ-are-kept`.
 
 ### K4. A collision between two includes
 
@@ -120,7 +136,8 @@ checked is treated as the restrictive case.
   (`SPEC.md:1253`), so the two sentences differ: by the first the included unit is gone, by the second the local
   unit inherits from it.
 - **What dkcp does.** The local unit replaces the included unit as a whole. The info `composition_local_replaces`
-  names the source of the unit that was replaced. Overrides and excludes are applied before the local units are
+  names the source of the unit that was replaced. A local unit may be declared under a prefixed id (`core:x`) for
+  this purpose and no other (K20). Overrides and excludes are applied before the local units are
   merged, so they never reach a local unit.
 - **Rule.** R3. With inheritance, a local unit that writes `id`, `path` and `intent` would silently take
   `kind: skill`, `load_eligible: true` and an `execute` permission from another file, for a path its author chose.
@@ -192,12 +209,15 @@ checked is treated as the restrictive case.
   applied and the warning `composition_override_widens` names the unit, the fields and the declaring manifest. The
   fields compared are `access`, `sensitivity`, each `authority` action, `load_eligible`, `indexing`, the
   `delegation` constraints, the `compliance` lists (a regulation or restriction removed, any change to
-  `data_residency`), `not_for_strict` and the validity window. A sensitivity or an indexing permission declared where the
+  `data_residency`), `not_for_strict` and the entries of a strict `not_for`, the age limit of `freshness_policy` and
+  the validity window. A sensitivity or an indexing permission declared where the
   unit had none counts as wider: a unit without them is of unknown sensitivity and declares no permission
   (`SPEC.md:2813-2814`, `:2508-2509`). A bound that the unit declared and the override replaces
   (`action_scope`, `authority_level`, `charter`, `steps`, `visibility`, `auth`, `auth_scope`,
-  `requires_capabilities`) is named in the same warning without a verdict: a scope, a level, a list of conditions
-  and a list of methods have no order that composition can compare.
+  `requires_capabilities`, `content_hash`, `validated`) is named in the same warning without a verdict: a scope, a
+  level, a list of conditions, a list of methods and a digest have no order that composition can compare.
+  `TestEveryUnitFieldIsClassified` fails for a unit field that is neither compared, nor named this way, nor listed
+  as describing with a reason.
 - **Rule.** The text allows it, and refusing it would protect nothing: the composing author can write a local unit
   with the same id, path and any access (K5). What R3 requires is that it never happens in silence. Replacing a
   block whole can also drop a constraint (`delegation: {max_depth: 1}` over a block that had `audit_chain: true`);
@@ -227,9 +247,9 @@ checked is treated as the restrictive case.
   federation and proposed depth 5.
 - **What dkcp does.** Five limits, each an error with its own code: a chain of at most 5 includes
   (`composition_too_deep`), at most 50 include entries over all manifests (`composition_too_many_includes`), at
-  most 100,000 units handled (`composition_too_many_units`), at most 1,000,000 relationships and references
-  between units handled (`composition_too_many_references`), at most 16 MiB read in total
-  (`composition_too_large`), besides the document limits on each file. A unit, a relationship and a reference
+  most 100,000 units handled (`composition_too_many_units`), at most 1,000,000 relationships, references
+  between units and aliases handled (`composition_too_many_references`), at most 16 MiB read in total
+  (`composition_too_large`), besides the document limits on each file. A unit, a relationship, a reference and an alias
   count every time they are merged into a manifest: ten includes per level over five levels multiply a leaf by
   100,000, so a count of files or of bytes read does not bound the result. A manifest reached by two paths is read and
   composed once. Ten thousand includes of one file are refused at the fifty-first entry; a diamond twenty wide reads
@@ -350,11 +370,11 @@ checked is treated as the restrictive case.
     the include is in the composed manifest, so no field of one can grant anything.
   Leaving units out can still change what another unit is: within one list a later include replaces an earlier
   unit with the same id, so without the failed include the earlier unit would come back. The option therefore
-  goes on only when that cannot happen: the include has an `as` prefix, no unit of an earlier include has an id
-  that begins with that prefix, and the bytes are not part of the composition through another entry. The same
-  check is made at each level above, with the prefixes of that level. In every other case the composition fails
-  with `composition_integrity_failed`, option or not. An override or exclude that names a unit of the include
-  finds none and reports `composition_target_unknown`.
+  goes on only when that cannot happen: the include has an `as` prefix, and the bytes are not part of the
+  composition through another entry. The prefix belongs to the include alone, at this level and at every level above
+  (K20), so no other unit has an id that a unit of the include could have had; an include that is kept as a pointer
+  holds its prefix. In every other case the composition fails, option or not. An override or exclude that names a
+  unit of the include finds none and reports `composition_target_unknown`.
   What the option does not give: the list of the units that failed. A caller that compares unit lists with an
   implementation of the text will find the units of the failed include absent here and present, not
   load-eligible, there.
@@ -434,6 +454,59 @@ checked is treated as the restrictive case.
 - **Proposed spec change.** "In a manifest with a `composition` block the computed root hints describe the
   composed manifest. A tool that writes a composed manifest MUST recompute them or leave them out."
 - **Cases.** `root-hints-recomputed`, `root-hints-that-hold-are-kept`.
+
+### K20. The namespace of a prefix
+
+- **Evidence.** `SPEC.md:1244`: `as` is the "namespace prefix for all unit ids from this source". Nothing says that
+  no other source may supply an id under it. Three routes were found, each reproduced with a composition that gave
+  no warning. In all of them `a.yaml` is included `as: core` and its unit `x` depends on a `y` that `a.yaml` does
+  not have, so the composed reference is `core:y`:
+  1. another included file declares `id: "core:y"`. An id with a colon is against `SPEC.md:1681-1682`; the
+     validator warns (`unit_id_pattern`), and the text gives no consequence for a composition;
+  2. a file included without a prefix itself includes a third file `as: core`, which has a unit `y`. No file writes
+     a colon. The same happens one level up, between two files included without a prefix;
+  3. a second include has the same `as: core`. The text does not say whether that is allowed. RFC-0014:136-137
+     assumes it is not: "Later includes win on collision (flat merge). Namespaced includes do not collide."
+  `depends_on`, `superseded_by`, `steps[].uses` and the `hints` references decide what an agent loads next, so a
+  captured one leads it into a file that the author of `a.yaml` never named.
+- **What dkcp does.** A prefix belongs to one manifest.
+  - A declared unit id that contains a colon is the error `composition_id_invalid`, one for each such id, in every
+    manifest that takes part in a composition of files. One use is allowed, at every level: the unit replaces a unit
+    that an include of the same manifest supplies under that id, also when an exclude of that manifest removed it.
+    A local unit "wins on all collisions" (`SPEC.md:1236-1237`), and under a prefix an id with a colon is the only
+    way to collide. This is how a deliberate replacement is told from a capture: a replacement takes the place of a
+    name that exists, and a capture adds one. To change a unit and keep its other fields, an author writes an
+    override.
+  - Two manifests under one prefix are the error `composition_prefix_conflict`, whether the prefix is written on
+    both includes or comes from below through an include without a prefix, and in either order. The prefix counts
+    and not the units: an include whose units are all excluded, or which is kept as a pointer (K15), holds it. One
+    manifest reached twice under one prefix, by two entries or two paths, is no conflict: its units and its
+    references are the same.
+  - Under a prefix the prefixes of the included manifest stand behind it and belong to that manifest, so
+    `one:core` and `two:core` are two namespaces.
+- **Other routes that were checked.** Nested prefixes that concatenate to one string: `a:b` as a single prefix is
+  refused (K2), and `a` then `b` from two parents is a conflict on `a`. A prefix equal to a unit id: no id begins
+  with `core:` except those under the prefix, so `core` and `core:x` never meet. Overrides and excludes: they are
+  applied in the manifest that writes them, on ids that its includes supply, and one that names nothing there is
+  reported and never applied higher up. Aliases: never the target of a reference (`SPEC.md:1725-1729`).
+- **What remains, by design.** An include without a prefix shares the ids of the manifest that includes it
+  (RFC-0014:86-87). A reference that names no unit in its own file may then name a unit of a sibling file or of the
+  including manifest. Splitting one knowledge base over files needs that. An author who does not want it writes a
+  prefix.
+- **Rule.** R3: a reference that names nothing must keep naming nothing. The composition fails instead of warning,
+  because the composed manifest does not show which references were captured.
+- **Proposed spec change.** "In a composed manifest a prefix belongs to one source. A consumer MUST report an error
+  when a second source would have units under it, by the same `as` value or through an include without a prefix. A
+  unit id that contains the separator is an error, unless the unit replaces a unit with that id that an include of
+  the same manifest supplies."
+- **Test.** `TestNoReferenceIsCaptured` composes random worlds and names, for every reference that names a unit, the
+  rule by which it does: the closure of the manifest that wrote it, an include without a prefix, or a local
+  replacement. `FuzzCompose` checks the same.
+- **Cases.** `namespace-declared-id-refused`, `namespace-nested-include-refused`,
+  `namespace-two-nested-includes-refused`, `namespace-two-includes-one-prefix-refused`,
+  `namespace-one-manifest-by-two-paths`, `namespace-same-string-from-two-parents-refused`,
+  `namespace-local-unit-added-refused`, `namespace-local-unit-replaces`, `namespace-prefix-equal-to-an-id`,
+  `namespace-flat-include-shares-ids`.
 
 ## 3. What was not decided here
 

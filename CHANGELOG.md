@@ -356,8 +356,8 @@ All notable changes to this project are recorded here. The format follows
   read (the bytes are not parsed), a remote source that no loader accepts, a source outside the root, an entry that
   cannot be read, an unusable `as` prefix, a remote manifest that includes a local file, and a restricted unit
   that would lose its manifest's `require_attestation` or get a wider set of attesters.
-- Composition limits: a chain of 5 includes, 50 include entries, 100,000 units, 1,000,000 relationships and
-  references between units, 16 MiB in total, and an `as` prefix of at most 64 characters.
+- Composition limits: a chain of 5 includes, 50 include entries, 100,000 units, 1,000,000 relationships,
+  references between units and aliases, 16 MiB in total, and an `as` prefix of at most 64 characters.
 - Composition warnings: a collision between two includes, an override that makes a unit more permissive or
   replaces a governance bound, an exclude of a unit that others still name, a root block of an included manifest
   that is not carried, and an `expected_signer` that was not checked.
@@ -367,8 +367,8 @@ All notable changes to this project are recorded here. The format follows
   least one include may leave out `units`; an override or exclude target is reported as unknown only when no
   include can supply it (an include without a prefix can supply a prefixed id).
 - `diag.Diagnostic.Source` names the file a diagnostic is about when a result covers more than one file.
-- Proposed composition cases (`conformance/proposed/composition/`, 41 cases, a family the upstream suite does not
-  have), run by the conformance tests; findings K1 to K19 in `docs/spec-findings.md`.
+- Proposed composition cases (`conformance/proposed/composition/`, 53 cases, a family the upstream suite does not
+  have), run by the conformance tests; findings K1 to K20 in `docs/spec-findings.md`.
 - `compose`: the composed manifest carries a computed root hint of the composing manifest (`unit_count`,
   `total_token_estimate`, `has_summaries`, `has_chunks`) only when it holds for the composed units. A value that
   does not hold is left out and named in the `composition_root_not_carried` warning.
@@ -376,4 +376,14 @@ All notable changes to this project are recorded here. The format follows
   whose pin does not hold. The include entry is carried as a pointer (`Include.Pointer`, warning
   `composition_include_failed`); its bytes are not parsed and none of its units is in the result. The composition
   still fails when a unit of the include could have replaced a unit of an earlier include.
+- `compose`: a prefix belongs to one manifest, so a reference under a prefix is never captured by a unit of another
+  include (finding K20). A second manifest under the same prefix is the error `composition_prefix_conflict`. A
+  declared unit id with a colon is the error `composition_id_invalid`, unless the unit replaces one that an include
+  of the same manifest supplies.
+- `compose`: an alias that two manifests of a composition use is reported (`composition_alias_collision`).
+- `compose`: two relationships with the same `from`, `to` and `type` and different other fields are both kept.
+- `compose`: `composition_override_widens` also reports a removed entry of a strict `not_for`, a higher age limit in
+  `freshness_policy`, and a replaced `content_hash` or `validated`. An override of `temporal`, `validated`,
+  `freshness_policy` or `visibility` with a value that cannot be read replaces the unit's own, and an unreadable
+  `temporal` block at the root of an included manifest limits its units in the composed manifest too.
 - `diag`: the composition codes are in `diag/codes_composition.go`.
