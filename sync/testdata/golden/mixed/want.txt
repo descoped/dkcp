@@ -1,0 +1,20 @@
+readme hints.size_bytes "" -> "29" (absent)
+readme hints.token_estimate "" -> "8" (absent)
+readme hints.token_estimate_method "" -> "estimated" (absent)
+guide content_hash "sha256:ca85e859db5c1f8ab39081106a1ccbe7e2a618fac858824eb09033b48ea7ce05" -> "sha256:d6587e95c1d628f61c6091e288b1b4e49318b64a9dff44f1f80023ea83cb3ddc" (content_changed)
+guide hints.size_bytes "16000" -> "32" (stale)
+guide x-dkcp-review "" -> "changed" (content_changed)
+api content_hash "" -> "sha256:8662822204623e3970c2515f29a6d09d5030c2a4ea5f2be8d5731a811bb383bc" (absent)
+api hints.size_bytes "" -> "17" (absent)
+api hints.token_estimate "" -> "5" (absent)
+api hints.token_estimate_method "" -> "estimated" (absent)
+notes content_hash "sha256:cba06b5736faf67e54b07b561eae94395e774c517a7d910a54369e1263ccfbd4" -> "sha256:00c8b9847e4b8f00284045b97150716f7ef7761d86f9e53f05d33d15cac45b18" (content_changed)
+notes hints.size_bytes "" -> "13" (absent)
+notes hints.token_estimate "" -> "4" (absent)
+notes hints.token_estimate_method "" -> "estimated" (absent)
+root hints.total_token_estimate "" -> "4027" (absent)
+root hints.unit_count "" -> "5" (absent)
+root updated "2026-02-01" -> "2026-12-24" (manifest_changed)
+warning sync_estimate_stale 24:5 units[1].hints.token_estimate (unit guide): the content changed, and the estimate was not computed by sync; it has to be counted again
+warning sync_unit_skipped 58:5 units[4] (unit gone): no computed field was written: the path does not exist
+warning path_not_found 59:11 units[4].path (unit gone): the path "docs/removed.md" does not exist: nothing is at "docs/removed.md"

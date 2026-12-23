@@ -1,0 +1,55 @@
+package diag
+
+// Codes of the sync package, which writes the computed fields of a manifest.
+//
+// The first group is on the error of a run that gives no plan or no result.
+// The rest are diagnostics of a plan: what was left as it is, and why.
+const (
+	// SyncManifestInvalid: the manifest has an error of the reading or the
+	// static rules, so nothing in it is synced. The diagnostics that say so
+	// are on the error.
+	SyncManifestInvalid Code = "sync_manifest_invalid"
+	// SyncClockInvalid: the time given is the zero time or lies outside
+	// the years 0000 to 9999, so it cannot be a value of "updated".
+	SyncClockInvalid Code = "sync_clock_invalid"
+	// SyncResultInvalid: the edited bytes are not the manifest the plan
+	// describes, or the validator refuses them. No bytes are returned.
+	SyncResultInvalid Code = "sync_result_invalid"
+
+	// SyncNotEditable: the file, or as a warning one unit or one root
+	// field, is written in a way that cannot be edited exactly, such as
+	// behind a YAML alias. The unit or the field is left as it is.
+	SyncNotEditable Code = "sync_not_editable"
+	// SyncUnitSkipped (warning): the unit got no computed field and keeps
+	// the values it has. Every such unit has this diagnostic; the message
+	// gives the reason, and a diagnostic of the file system rules about
+	// the same unit names the cause where there is one.
+	SyncUnitSkipped Code = "sync_unit_skipped"
+	// SyncEstimateKept (info): hints.token_estimate was not computed,
+	// because token_estimate_method says that it was measured or counted
+	// in a way other than the one sync uses.
+	SyncEstimateKept Code = "sync_estimate_kept"
+	// SyncEstimateStale (warning): as SyncEstimateKept, and the declared
+	// hash, the declared size or the marker x-dkcp-review: changed shows
+	// that the content changed. The estimate has to be measured again.
+	SyncEstimateStale Code = "sync_estimate_stale"
+	// SyncReviewMarkerUnknown (warning): the content of the unit changed,
+	// and x-dkcp-review has a value that is not one of scaffold, draft and
+	// changed. The value was not replaced.
+	SyncReviewMarkerUnknown Code = "sync_review_marker_unknown"
+	// SyncContentCRLF (warning): a hash was computed over a text file with
+	// CRLF line endings. If version control wrote them, the hash does not
+	// match on any other checkout.
+	SyncContentCRLF Code = "sync_content_crlf"
+	// SyncTotalIncomplete (info): hints.total_token_estimate is the sum of
+	// the estimates there are, and at least one unit has none.
+	SyncTotalIncomplete Code = "sync_total_incomplete"
+	// SyncTotalNotComputed (warning): hints.total_token_estimate was left
+	// as it is, because no unit has an estimate or the sum is out of
+	// range.
+	SyncTotalNotComputed Code = "sync_total_not_computed"
+	// SyncCompositionNotSynced (info): the manifest has a composition
+	// block. Only the units it declares itself were synced and counted,
+	// not the included units nor the overrides.
+	SyncCompositionNotSynced Code = "sync_composition_not_synced"
+)

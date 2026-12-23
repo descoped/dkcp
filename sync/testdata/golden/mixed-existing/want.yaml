@@ -1,0 +1,84 @@
+# The manifest of the demo project.
+kcp_version: "0.34"
+project: demo
+version: 1.2.0
+updated: '2026-12-24'   # by hand
+
+units:
+
+  # -- Start here ---------------------------------------------------------
+
+  - id: readme
+    path: README.md
+    intent: "What is this project?"
+    scope: global
+    audience: [human, agent]
+    validated: "2026-01-15"
+    content_hash:
+      algorithm: sha256
+      value: e1144557e29245b5450921f351d84dee9d8703441fb2c337038838969cdd49b3
+    hints:
+      load_strategy: eager   # always needed
+      priority: critical
+      size_bytes: 29
+      token_estimate: 8
+      token_estimate_method: estimated
+
+  - id: guide
+    path: docs/guide.md
+    intent: "How do I start?"
+    scope: global
+    audience: [human, agent]
+    validated: "2026-01-15"
+    content_hash:
+      algorithm: sha256
+      value: d6587e95c1d628f61c6091e288b1b4e49318b64a9dff44f1f80023ea83cb3ddc   # as reviewed
+    hints:
+      token_estimate: 4000
+      token_estimate_method: measured   # with the tokenizer of the team
+      size_bytes: 32
+    triggers:
+      - start
+      - install
+    x-dkcp-review: changed
+
+  # -- Reference ----------------------------------------------------------
+
+  - id: api
+    path: docs/api/
+    intent: "What does each endpoint do?"
+    scope: module
+    audience: [developer]
+    hints:
+      size_bytes: 17
+      token_estimate: 5
+      token_estimate_method: estimated
+
+  - id: notes
+    path: notes.md
+    intent: "What is still open?"
+    scope: project
+    audience: [human]
+    content_hash: {algorithm: sha256, value: "00c8b9847e4b8f00284045b97150716f7ef7761d86f9e53f05d33d15cac45b18"}
+    x-dkcp-review: draft
+    hints:
+      size_bytes: 13
+      token_estimate: 4
+      token_estimate_method: estimated
+    # The notes move every week.
+
+  - id: gone
+    path: docs/removed.md
+    intent: "What was removed?"
+    scope: project
+    audience: [human]
+    hints: {size_bytes: 40, token_estimate: 10}
+
+# How the units relate.
+relationships:
+  - from: readme
+    to: guide
+    type: context
+hints:
+  total_token_estimate: 4027
+  unit_count: 5
