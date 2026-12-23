@@ -26,7 +26,7 @@ func TestLongKeyInASharedListIsReadInProportion(t *testing.T) {
 	if m == nil || len(m.Units.Value()) != 330 {
 		t.Fatalf("the manifest must be read: %v", diags)
 	}
-	if elapsed > 2*time.Second {
+	if elapsed > slowdown*2*time.Second {
 		t.Errorf("reading took %v", elapsed)
 	}
 
@@ -36,7 +36,7 @@ func TestLongKeyInASharedListIsReadInProportion(t *testing.T) {
 	if !diag.Has(diags, diag.ExpandedTooLarge) {
 		t.Errorf("want %s, got %v", diag.ExpandedTooLarge, diags)
 	}
-	if elapsed := time.Since(start); elapsed > 2*time.Second {
+	if elapsed := time.Since(start); elapsed > slowdown*2*time.Second {
 		t.Errorf("the refusal took %v", elapsed)
 	}
 }

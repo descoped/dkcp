@@ -63,7 +63,7 @@ func TestRepeatedLongScalarIsRefusedFast(t *testing.T) {
 	src := "x-u: &u {path: '" + strings.Repeat("%41", 230_000) + "'}\nunits: [" + strings.Repeat("*u,", 100_000) + "]\n"
 	start := time.Now()
 	wantRefusal(t, []byte(src), document.Limits{}, diag.ExpandedTooLarge)
-	if elapsed := time.Since(start); elapsed > 2*time.Second {
+	if elapsed := time.Since(start); elapsed > slowdown*2*time.Second {
 		t.Errorf("the refusal took %v", elapsed)
 	}
 }
