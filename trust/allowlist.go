@@ -1,7 +1,6 @@
 package trust
 
 import (
-	"encoding/base64"
 	"errors"
 	"fmt"
 	"io"
@@ -608,7 +607,7 @@ func build(keys []Key, policy Policy, ds []diag.Diagnostic) (Allowlist, []diag.D
 				"the public key is not the canonical base64 of a "+k.Algorithm+" key: the entry matches nothing")
 		default:
 			k.usable = true
-			for _, component := range componentKeys(k.Algorithm, k.PublicKey) {
+			for _, component := range componentIndexKeys(k.Algorithm, k.PublicKey) {
 				if first, shared := components[component]; shared {
 					at(CodeAllowlistSharedComponentKey, diag.SeverityWarning, "public_key",
 						fmt.Sprintf("the key shares a component key with keys[%d]; a component key must not be used in "+
@@ -671,34 +670,20 @@ func domainNormalized(domain string) bool {
 	return NormalizeOrigin(domain) == domain && !strings.ContainsAny(domain, asciiSpace)
 }
 
-// componentKeys returns the component keys of a public key that has the encoding of its algorithm: the Ed25519
-// key of an EdDSA key, and the ML-DSA key and the Ed25519 key of a hybrid key. Each is returned with a prefix
-// naming its kind, so that keys of two kinds never compare equal. The layout comes from the registry row.
-//
-// It answers the question of signature.SharesComponentKey for many keys at once: two keys share a component
-// exactly when their results have a string in common. A test holds the two in agreement.
-func componentKeys(algorithm, publicKey string) []string {
-	row, ok := signature.Lookup(algorithm)
-	if !ok || !signature.ValidPublicKey(algorithm, publicKey) {
+// componentIndexKeys returns one map key for each component key of a public key that has the encoding of its
+// algorithm, as signature.ComponentKeys gives them. Each has a prefix naming its kind, so that keys of two kinds
+// never compare equal. Two public keys share a component key exactly when their results have a string in common,
+// which lets build find a shared key in one pass over the entries.
+func componentIndexKeys(algorithm, publicKey string) []string {
+	ed, mldsa, ok := signature.ComponentKeys(algorithm, publicKey)
+	if !ok {
 		return nil
 	}
-	der, err := base64.StdEncoding.DecodeString(publicKey)
-	prefix := len(row.SPKIPrefixHex) / 2
-	if err != nil || len(der) != row.PublicKeyLen || prefix >= len(der) {
-		return nil
+	keys := []string{"ed25519:" + string(ed)}
+	if mldsa != nil {
+		keys = append(keys, "mldsa:"+string(mldsa))
 	}
-	body := der[prefix:]
-	switch row.Construction {
-	case signature.ConstructionEd25519Pure:
-		return []string{"ed25519:" + string(body)}
-	case signature.ConstructionRFC10073MLDSAEd25519:
-		n := row.Params.MLDSAPublicKeyLen
-		if n <= 0 || n >= len(body) {
-			return nil
-		}
-		return []string{"mldsa:" + string(body[:n]), "ed25519:" + string(body[n:])}
-	}
-	return nil
+	return keys
 }
 
 // errorAt is a diagnostic of error severity at the position of a node.

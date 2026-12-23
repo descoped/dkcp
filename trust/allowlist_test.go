@@ -357,7 +357,7 @@ func TestComponentKeysAgreeWithSignaturePackage(t *testing.T) {
 	for i, a := range keys {
 		for j, b := range keys {
 			want := signature.SharesComponentKey(a.algorithm, a.publicKey, b.algorithm, b.publicKey)
-			got := shares(componentKeys(a.algorithm, a.publicKey), componentKeys(b.algorithm, b.publicKey))
+			got := shares(componentIndexKeys(a.algorithm, a.publicKey), componentIndexKeys(b.algorithm, b.publicKey))
 			if got != want {
 				t.Errorf("keys %d and %d: %v, and signature.SharesComponentKey says %v", i, j, got, want)
 			}
