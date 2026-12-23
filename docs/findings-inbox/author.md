@@ -162,6 +162,13 @@ and what `author` needs from the core.
   is the validator's, `depends_on_cycle`. The validator reports a cycle as information, because upstream's
   `level2/invalid-circular-dependency` requires such a manifest to be valid with no warning, and strict mode does
   not raise it; `author` refuses a draft for any diagnostic it adds, information included (A13).
+- **The dropped edge does not say which cycles there are.** One dropped edge can break two cycles. With `entry`
+  depending on `b` and `auth`, and `b` on `entry`, the edge of `b` is dropped; when `auth` then gets a dependency on
+  `b`, the new cycle runs over the same edge and the notice is the same as before. An added edge can also change the
+  order of the walk, so that an old cycle is reported at another edge. A tool that compares the notices before and
+  after its change is wrong both ways. `author` therefore asks the graph as written whether a drafted dependency
+  leads back to its unit (`TestDraftAnswersForItsOwnCycles`). No other code of the validator is affected: every
+  other finding that a draft can cause stands at a field of the drafted unit.
 - **Proposed change.** A cycle is not invalid (`SPEC.md:2526-2527`). A validator reports it at a third severity,
   info (finding P2); a warning is the alternative and needs the upstream fixture
   `level2/invalid-circular-dependency` changed, which expects no warning. The recovery names the edge by a fixed

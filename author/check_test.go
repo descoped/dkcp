@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
+	"math/rand/v2"
 	"reflect"
 	"slices"
 	"strings"
@@ -346,14 +348,39 @@ func TestDependsOnWithoutCycle(t *testing.T) {
 		}
 		wantDiagnostic(t, draft(others, "d", "a"), diag.DependsOnCycle, "depends_on[1]")
 	})
-	t.Run("reported at another unit's entry", func(t *testing.T) {
+	t.Run("the validator drops another unit's entry", func(t *testing.T) {
 		// The walk of the validator enters the cycle at "entry", so the
-		// entry it drops is the one of "b" that leads back there.
+		// entry it drops is the one of "b" that leads back there. The
+		// violation names the entry of the draft all the same.
 		others := []Other{
 			{ID: "entry", DependsOn: []string{"auth"}},
 			{ID: "b", DependsOn: []string{"entry"}},
 		}
-		wantDiagnostic(t, draft(others, "b"), diag.DependsOnCycle, "others[1].depends_on[0]")
+		wantDiagnostic(t, draft(others, "b"), diag.DependsOnCycle, "depends_on[0]")
+	})
+	t.Run("at an entry that was dropped before the draft", func(t *testing.T) {
+		// "entry" and "b" are a cycle already, and the entry the validator
+		// drops for it is b's. The draft closes a second one, auth to b to
+		// entry to auth, which that same entry breaks: the validator has
+		// nothing to add to what it said without the draft.
+		others := []Other{
+			{ID: "entry", DependsOn: []string{"b", "auth"}},
+			{ID: "b", DependsOn: []string{"entry"}},
+			{ID: "d"},
+		}
+		wantDiagnostic(t, draft(others, "d", "b"), diag.DependsOnCycle, "depends_on[1]")
+	})
+	t.Run("a cycle of the others reported at another entry", func(t *testing.T) {
+		// "a" and "b" are a cycle, and the draft is on none. It only makes
+		// the validator enter the cycle at "b" and drop the other entry.
+		others := []Other{
+			{ID: "entry", DependsOn: []string{"auth"}},
+			{ID: "a", DependsOn: []string{"b"}},
+			{ID: "b", DependsOn: []string{"a"}},
+		}
+		if err := draft(others, "b"); err != nil {
+			t.Errorf("refused for a cycle that does not run through the unit: %v", err)
+		}
 	})
 	t.Run("a cycle among the others does not hang or count", func(t *testing.T) {
 		others := []Other{
@@ -369,6 +396,85 @@ func TestDependsOnWithoutCycle(t *testing.T) {
 			t.Errorf("refused: %v", err)
 		}
 	})
+}
+
+// TestDraftAnswersForItsOwnCycles compares the check with the definition on
+// small random graphs: a draft is refused exactly when one of its
+// dependencies leads back to the unit, and each such entry is named.
+func TestDraftAnswersForItsOwnCycles(t *testing.T) {
+	random := rand.New(rand.NewPCG(1, 2))
+	ids := []string{"a", "b", "c", "d", testUnit.ID}
+	some := func() []string {
+		var out []string
+		for _, i := range random.Perm(len(ids)) {
+			if random.IntN(3) == 0 {
+				out = append(out, ids[i])
+			}
+		}
+		return out
+	}
+	hidden := 0
+	for range 3000 {
+		others := make([]Other, len(ids)-1)
+		graph := map[string][]string{}
+		for i := range others {
+			others[i] = Other{ID: ids[i], DependsOn: some()}
+			graph[ids[i]] = others[i].DependsOn
+		}
+		fields := testFields
+		fields.DependsOn = some()
+
+		var leadsBack func(id string, seen map[string]bool) bool
+		leadsBack = func(id string, seen map[string]bool) bool {
+			if id == testUnit.ID {
+				return true
+			}
+			if seen[id] {
+				return false
+			}
+			seen[id] = true
+			return slices.ContainsFunc(graph[id], func(next string) bool { return leadsBack(next, seen) })
+		}
+		var want []string
+		for i, id := range fields.DependsOn {
+			if leadsBack(id, map[string]bool{}) {
+				want = append(want, fmt.Sprintf("depends_on[%d]", i))
+			}
+		}
+
+		around, err := newSurround("demo", testUnit, others)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, violations := around.check("", fields)
+		var got []string
+		for _, v := range violations {
+			if v.Code != Code(diag.DependsOnCycle) || !v.Validator {
+				t.Fatalf("others %v, draft %v: %v", others, fields.DependsOn, v)
+			}
+			got = append(got, v.Field)
+		}
+		if !slices.Equal(got, want) {
+			t.Fatalf("others %v, draft %v: cycles at %v, want %v", others, fields.DependsOn, got, want)
+		}
+
+		// How often the validator's own list has nothing new, so that the
+		// test is known to reach the case.
+		if len(want) > 0 {
+			added := false
+			left := maps.Clone(around.before)
+			for _, d := range read(writeYAML(around.tree(around.drafted(fields)))).diags {
+				left[findingOf(d)]--
+				added = added || left[findingOf(d)] < 0
+			}
+			if !added {
+				hidden++
+			}
+		}
+	}
+	if hidden == 0 {
+		t.Error("no graph had a cycle of the draft that the validator reports nothing new for")
+	}
 }
 
 // TestKindOnlyDescribes: kind is knowledge, schema or policy. The kinds that

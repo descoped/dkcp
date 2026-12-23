@@ -127,7 +127,9 @@ A code is stable; a message may change.
    mode. Every diagnostic that the manifest with the draft has and the manifest without it has not refuses the
    draft, with the validator's code: an error, a warning and a notice alike. A reader recovers from a warning; a
    tool that writes does not write what a reader has to recover from. What the validator already reports about
-   the other units does not count against a draft.
+   the other units does not count against a draft. A dependency cycle is judged by the graph, because the validator
+   may report it at another unit's entry, or at one it has already reported: a draft answers for every cycle that
+   runs through its own unit and for no other, and `depends_on_cycle` names the entry of the draft that leads back.
 
 This module reads no manifest itself. It has a small YAML writer (`yaml.go`), because the core has none and only
 the core may import the YAML library: every text is a double-quoted scalar on one line with everything outside

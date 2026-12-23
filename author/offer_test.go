@@ -207,6 +207,28 @@ func TestDraftAnswersOnlyForWhatItAdds(t *testing.T) {
 	}
 }
 
+// TestNothingIsMaskedUnderTheUnit: the manifest without the draft has no
+// finding under the unit, whatever the other units are, so no finding the
+// draft earns there can be taken for one that was there before.
+func TestNothingIsMaskedUnderTheUnit(t *testing.T) {
+	for _, others := range [][]Other{
+		nil,
+		testOthers,
+		{{ID: "a", DependsOn: []string{"auth", "a", "gone", "gone"}}, {ID: "a"}, {ID: "Bad ID"}, {ID: ""}, {ID: " "}},
+		{{ID: "a", DependsOn: []string{"b", "auth"}}, {ID: "b", DependsOn: []string{"a", "b"}}},
+	} {
+		around, err := newSurround("", testUnit, others)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for key := range around.before {
+			if key.path == around.unitPath() || strings.HasPrefix(key.path, around.unitPath()+".") {
+				t.Errorf("others %v: %s at %s before the draft", others, key.code, key.path)
+			}
+		}
+	}
+}
+
 // TestUnitThatCannotBeCheckedIsNotSent: without an id or a path that the
 // manifest reader accepts, or with a manifest around it that cannot be
 // read, there is nothing to check a draft against, so no call is made.

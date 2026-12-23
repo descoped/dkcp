@@ -237,6 +237,9 @@ All notable changes to this project are recorded here. The format follows
 - `author`: a limit on the manifest around a unit, 10,000 other units and 50,000 `depends_on` entries in them,
   checked before anything is written. Over it nothing is sent: `manifest_unreadable` with the reason
   `surround_too_large`.
+- `author`: a draft answers for every dependency cycle that runs through its unit. A cycle that the validator breaks
+  at an entry it had already reported went unseen, and a draft could be refused for a cycle of other units that the
+  validator then reported at another entry. `depends_on_cycle` now names the entry of the draft.
 - Four proposed validation pairs, all open: a name twice in `depends_on` or `audience` (finding A11), and a
   required text that holds only white space (A12). The proposed pairs are now 69: 57 pass, 8 are open and agree,
   4 are open and differ.

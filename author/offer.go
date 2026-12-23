@@ -64,7 +64,8 @@ type surround struct {
 	unit    Unit
 	others  []Other
 	// before counts the diagnostics of the manifest with the unit as a stub.
-	// A draft answers only for what it adds to them.
+	// A draft answers only for what it adds to them, and for every cycle
+	// that runs through the unit.
 	before map[finding]int
 }
 
@@ -247,6 +248,13 @@ type offer struct {
 // recovers from a warning; a tool that writes does not write what a reader
 // has to recover from.
 //
+// The comparison is by code, severity and path. It is exact for every rule
+// whose finding stands at the field that caused it: the manifest without
+// the draft has no finding under the unit (newSurround refuses the errors,
+// and a stub earns nothing less), so none can hide one of the draft's. A
+// dependency cycle is the one finding that a draft can cause at another
+// unit, so it is judged by closingEntries and not by the comparison.
+//
 // prefix is "" for a draft and "draft." for the draft inside a review.
 func (s *surround) check(prefix string, f Fields) (*offer, []Violation) {
 	unit := s.drafted(f)
@@ -259,7 +267,17 @@ func (s *surround) check(prefix string, f Fields) (*offer, []Violation) {
 	for key, n := range s.before {
 		left[key] = n
 	}
+	add := func(v Violation) {
+		if len(violations) == maxDiagnosticViolations {
+			more++
+			return
+		}
+		violations = append(violations, v)
+	}
 	for _, d := range r.diags {
+		if d.Code == diag.DependsOnCycle {
+			continue
+		}
 		key := findingOf(d)
 		// A cut list of diagnostics may hide what the draft added, so the
 		// notice of the cut always counts as the draft's.
@@ -267,15 +285,19 @@ func (s *surround) check(prefix string, f Fields) (*offer, []Violation) {
 			left[key]--
 			continue
 		}
-		if len(violations) == maxDiagnosticViolations {
-			more++
-			continue
-		}
-		violations = append(violations, Violation{
+		add(Violation{
 			Code:      Code(d.Code),
 			Field:     s.field(prefix, d.Path),
 			Validator: true,
 			Message:   "the manifest validator reports this as " + severityWords[d.Severity],
+		})
+	}
+	for _, i := range s.closingEntries(r.model) {
+		add(Violation{
+			Code:      Code(diag.DependsOnCycle),
+			Field:     fmt.Sprintf("%sdepends_on[%d]", prefix, i),
+			Validator: true,
+			Message:   "the dependency leads back to the unit; the manifest validator reports a cycle as " + severityWords[diag.SeverityInfo],
 		})
 	}
 	if more > 0 {
@@ -312,6 +334,62 @@ func (s *surround) check(prefix string, f Fields) (*offer, []Violation) {
 	return &offer{yaml: entry.String(), unit: units[len(units)-1]}, nil
 }
 
+// closingEntries returns the indexes of the depends_on entries of the
+// drafted unit that lead back to it: each one closes a cycle that runs
+// through the unit.
+//
+// The validator reports a cycle at the entry a consumer drops, and that
+// entry depends on the order of its walk (finding A10). One dropped entry
+// can break two cycles, so a draft can close a cycle and add no notice; and
+// a draft can move the notice of a cycle it is not on to another entry. So
+// the notices say that there are cycles, and the graph as written says
+// which of them are the draft's. Ids are resolved as the validator does:
+// the first unit with an id has it, and an unknown id leads nowhere.
+func (s *surround) closingEntries(m *manifest.Manifest) []int {
+	if m == nil || len(m.Units.Value()) != len(s.others)+1 {
+		return nil // refused as a violation of its own
+	}
+	units, own := m.Units.Value(), len(s.others)
+	index := make(map[string]int, len(units))
+	for i := range units {
+		id := units[i].ID.Value()
+		if _, taken := index[id]; !taken && id != "" {
+			index[id] = i
+		}
+	}
+	// dependents[i] are the units that depend on units[i].
+	dependents := make([][]int, len(units))
+	for i := range units {
+		if first, known := index[units[i].ID.Value()]; !known || first != i {
+			continue
+		}
+		for _, id := range units[i].DependsOn.Value() {
+			if target, known := index[id]; known {
+				dependents[target] = append(dependents[target], i)
+			}
+		}
+	}
+	// leadsBack holds the unit and every unit that depends on it, directly
+	// or through others.
+	leadsBack := make([]bool, len(units))
+	leadsBack[own] = true
+	for queue := []int{own}; len(queue) > 0; queue = queue[1:] {
+		for _, i := range dependents[queue[0]] {
+			if !leadsBack[i] {
+				leadsBack[i] = true
+				queue = append(queue, i)
+			}
+		}
+	}
+	var closing []int
+	for i, id := range units[own].DependsOn.Value() {
+		if target, known := index[id]; known && leadsBack[target] {
+			closing = append(closing, i)
+		}
+	}
+	return closing
+}
+
 var severityWords = map[diag.Severity]string{
 	diag.SeverityError:   "an error",
 	diag.SeverityWarning: "a warning",
@@ -321,9 +399,8 @@ var severityWords = map[diag.Severity]string{
 // field turns a diagnostic path into a place in the answer. A path under
 // the drafted unit loses that prefix ("units[4].triggers[2]" becomes
 // "triggers[2]"). A path under another unit names it by its index in the
-// Others that were given ("others[1].depends_on[0]"): a dependency cycle
-// that a draft closes is reported at the entry the validator drops, which
-// may be another unit's. Any other path is about the manifest as a whole.
+// Others that were given ("others[1].depends_on[0]"). Any other path is
+// about the manifest as a whole.
 func (s *surround) field(prefix, path string) string {
 	own := s.unitPath()
 	switch {
