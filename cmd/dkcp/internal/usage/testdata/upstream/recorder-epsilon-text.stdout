@@ -1,0 +1,17 @@
+
+[1mKCP Usage Statistics[0m [2m(last 30 days)[0m
+
+  Queries served:  [1m6[0m
+  Units fetched:   [1m6[0m
+  Tokens saved:    [32m19.8k[0m
+
+[1mTop Units[0m
+  [36munit-x                          [0m   3 fetches[2m (9.0k tokens saved)[0m
+  [36munit-y                          [0m   2 fetches[2m (7.0k tokens saved)[0m
+  [36munit-z                          [0m   1 fetches[2m (3.8k tokens saved)[0m
+
+[1mTop Queries[0m
+  [2m   3x[0m "first question"
+  [2m   2x[0m "second question"
+  [2m   1x[0m "third question"
+

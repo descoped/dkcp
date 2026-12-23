@@ -1,0 +1,1406 @@
+Recorded 2026-12-23T21:13:41Z with @cantara.no/kcp 0.34.0, node v26.15.0.
+Colour codes are removed from the text below; the .stdout files hold upstream's bytes.
+kcp stats ran with HOME set to a temporary directory that holds the named database.
+
+== recorder-30-json: the "recorder" database
+$ kcp stats --json
+{
+  "period_days": 30,
+  "total_searches": 24,
+  "total_gets": 27,
+  "total_events": 55,
+  "tokens_saved": 2516850,
+  "top_units": [
+    {
+      "unit_id": "deploy-guide",
+      "access_count": 4,
+      "tokens_saved": 30000
+    },
+    {
+      "unit_id": "handbook",
+      "access_count": 3,
+      "tokens_saved": 2400000
+    },
+    {
+      "unit_id": "unit-x",
+      "access_count": 3,
+      "tokens_saved": 9000
+    },
+    {
+      "unit_id": "api-reference",
+      "access_count": 2,
+      "tokens_saved": 2300
+    },
+    {
+      "unit_id": "overview",
+      "access_count": 2,
+      "tokens_saved": 0
+    },
+    {
+      "unit_id": "unit-y",
+      "access_count": 2,
+      "tokens_saved": 7000
+    },
+    {
+      "unit_id": "a-unit-id-that-is-longer-than-thirty-two-characters",
+      "access_count": 1,
+      "tokens_saved": 8990
+    },
+    {
+      "unit_id": "blåbær-🫐",
+      "access_count": 1,
+      "tokens_saved": 10
+    },
+    {
+      "unit_id": "rounds-down-1150",
+      "access_count": 1,
+      "tokens_saved": 1150
+    },
+    {
+      "unit_id": "rounds-up-1250",
+      "access_count": 1,
+      "tokens_saved": 1250
+    }
+  ],
+  "top_queries": [
+    {
+      "query": "how do I deploy?",
+      "count": 4
+    },
+    {
+      "query": "first question",
+      "count": 3
+    },
+    {
+      "query": "second question",
+      "count": 2
+    },
+    {
+      "query": "error handling",
+      "count": 2
+    },
+    {
+      "query": "authentication setup",
+      "count": 2
+    },
+    {
+      "query": "third question",
+      "count": 1
+    },
+    {
+      "query": "single question 08",
+      "count": 1
+    },
+    {
+      "query": "single question 07",
+      "count": 1
+    },
+    {
+      "query": "single question 06",
+      "count": 1
+    },
+    {
+      "query": "single question 05",
+      "count": 1
+    }
+  ],
+  "projects": [
+    "alpha",
+    "beta",
+    "epsilon"
+  ],
+  "grant_requests": {
+    "requests": 0,
+    "granted": 0,
+    "denied": 0,
+    "expired": 0,
+    "pending": 0,
+    "by_trigger": []
+  }
+}
+$ dkcp stats --json    # the same numbers; entries with equal counts in another order
+{
+  "period_days": 30,
+  "total_searches": 24,
+  "total_gets": 27,
+  "total_events": 55,
+  "tokens_saved": 2516850,
+  "top_units": [
+    {
+      "unit_id": "deploy-guide",
+      "access_count": 4,
+      "tokens_saved": 30000
+    },
+    {
+      "unit_id": "handbook",
+      "access_count": 3,
+      "tokens_saved": 2400000
+    },
+    {
+      "unit_id": "unit-x",
+      "access_count": 3,
+      "tokens_saved": 9000
+    },
+    {
+      "unit_id": "api-reference",
+      "access_count": 2,
+      "tokens_saved": 2300
+    },
+    {
+      "unit_id": "overview",
+      "access_count": 2,
+      "tokens_saved": 0
+    },
+    {
+      "unit_id": "unit-y",
+      "access_count": 2,
+      "tokens_saved": 7000
+    },
+    {
+      "unit_id": "a-unit-id-that-is-longer-than-thirty-two-characters",
+      "access_count": 1,
+      "tokens_saved": 8990
+    },
+    {
+      "unit_id": "blåbær-🫐",
+      "access_count": 1,
+      "tokens_saved": 10
+    },
+    {
+      "unit_id": "rounds-down-1150",
+      "access_count": 1,
+      "tokens_saved": 1150
+    },
+    {
+      "unit_id": "rounds-up-1250",
+      "access_count": 1,
+      "tokens_saved": 1250
+    }
+  ],
+  "top_queries": [
+    {
+      "query": "how do I deploy?",
+      "count": 4
+    },
+    {
+      "query": "first question",
+      "count": 3
+    },
+    {
+      "query": "authentication setup",
+      "count": 2
+    },
+    {
+      "query": "error handling",
+      "count": 2
+    },
+    {
+      "query": "second question",
+      "count": 2
+    },
+    {
+      "query": "blåbærsyltetøy 🫐",
+      "count": 1
+    },
+    {
+      "query": "rate limits <100 & \"quoted\" \\ back/slash",
+      "count": 1
+    },
+    {
+      "query": "single question 01",
+      "count": 1
+    },
+    {
+      "query": "single question 02",
+      "count": 1
+    },
+    {
+      "query": "single question 03",
+      "count": 1
+    }
+  ],
+  "projects": [
+    "alpha",
+    "beta",
+    "epsilon"
+  ],
+  "grant_requests": {
+    "requests": 0,
+    "granted": 0,
+    "denied": 0,
+    "expired": 0,
+    "pending": 0,
+    "by_trigger": []
+  }
+}
+
+== recorder-30-text: the "recorder" database
+$ kcp stats 
+
+KCP Usage Statistics (last 30 days)
+
+  Queries served:  24
+  Units fetched:   27
+  Tokens saved:    2.5M
+  Projects:        alpha, beta, epsilon
+
+Top Units
+  deploy-guide                       4 fetches (30.0k tokens saved)
+  handbook                           3 fetches (2.4M tokens saved)
+  unit-x                             3 fetches (9.0k tokens saved)
+  api-reference                      2 fetches (2.3k tokens saved)
+  overview                           2 fetches
+  unit-y                             2 fetches (7.0k tokens saved)
+  a-unit-id-that-is-longer-than-thirty-two-characters   1 fetches (9.0k tokens saved)
+  blåbær-🫐                          1 fetches (10 tokens saved)
+  rounds-down-1150                   1 fetches (1.1k tokens saved)
+  rounds-up-1250                     1 fetches (1.3k tokens saved)
+
+Top Queries
+     4x "how do I deploy?"
+     3x "first question"
+     2x "second question"
+     2x "error handling"
+     2x "authentication setup"
+     1x "third question"
+     1x "single question 08"
+     1x "single question 07"
+     1x "single question 06"
+     1x "single question 05"
+
+$ dkcp stats     # the same numbers; entries with equal counts in another order
+
+KCP Usage Statistics (last 30 days)
+
+  Queries served:  24
+  Units fetched:   27
+  Tokens saved:    2.5M
+  Projects:        alpha, beta, epsilon
+
+Top Units
+  deploy-guide                       4 fetches (30.0k tokens saved)
+  handbook                           3 fetches (2.4M tokens saved)
+  unit-x                             3 fetches (9.0k tokens saved)
+  api-reference                      2 fetches (2.3k tokens saved)
+  overview                           2 fetches
+  unit-y                             2 fetches (7.0k tokens saved)
+  a-unit-id-that-is-longer-than-thirty-two-characters   1 fetches (9.0k tokens saved)
+  blåbær-🫐                          1 fetches (10 tokens saved)
+  rounds-down-1150                   1 fetches (1.1k tokens saved)
+  rounds-up-1250                     1 fetches (1.3k tokens saved)
+
+Top Queries
+     4x "how do I deploy?"
+     3x "first question"
+     2x "authentication setup"
+     2x "error handling"
+     2x "second question"
+     1x "blåbærsyltetøy 🫐"
+     1x "rate limits <100 & "quoted" \ back/slash"
+     1x "single question 01"
+     1x "single question 02"
+     1x "single question 03"
+
+
+== recorder-365-json: the "recorder" database
+$ kcp stats --days 365 --json
+{
+  "period_days": 365,
+  "total_searches": 25,
+  "total_gets": 28,
+  "total_events": 57,
+  "tokens_saved": 2517250,
+  "top_units": [
+    {
+      "unit_id": "deploy-guide",
+      "access_count": 4,
+      "tokens_saved": 30000
+    },
+    {
+      "unit_id": "handbook",
+      "access_count": 3,
+      "tokens_saved": 2400000
+    },
+    {
+      "unit_id": "unit-x",
+      "access_count": 3,
+      "tokens_saved": 9000
+    },
+    {
+      "unit_id": "api-reference",
+      "access_count": 2,
+      "tokens_saved": 2300
+    },
+    {
+      "unit_id": "overview",
+      "access_count": 2,
+      "tokens_saved": 0
+    },
+    {
+      "unit_id": "unit-y",
+      "access_count": 2,
+      "tokens_saved": 7000
+    },
+    {
+      "unit_id": "a-unit-id-that-is-longer-than-thirty-two-characters",
+      "access_count": 1,
+      "tokens_saved": 8990
+    },
+    {
+      "unit_id": "blåbær-🫐",
+      "access_count": 1,
+      "tokens_saved": 10
+    },
+    {
+      "unit_id": "old-unit",
+      "access_count": 1,
+      "tokens_saved": 400
+    },
+    {
+      "unit_id": "rounds-down-1150",
+      "access_count": 1,
+      "tokens_saved": 1150
+    }
+  ],
+  "top_queries": [
+    {
+      "query": "how do I deploy?",
+      "count": 4
+    },
+    {
+      "query": "first question",
+      "count": 3
+    },
+    {
+      "query": "second question",
+      "count": 2
+    },
+    {
+      "query": "error handling",
+      "count": 2
+    },
+    {
+      "query": "authentication setup",
+      "count": 2
+    },
+    {
+      "query": "third question",
+      "count": 1
+    },
+    {
+      "query": "single question 08",
+      "count": 1
+    },
+    {
+      "query": "single question 07",
+      "count": 1
+    },
+    {
+      "query": "single question 06",
+      "count": 1
+    },
+    {
+      "query": "single question 05",
+      "count": 1
+    }
+  ],
+  "projects": [
+    "alpha",
+    "beta",
+    "epsilon",
+    "gamma"
+  ],
+  "grant_requests": {
+    "requests": 0,
+    "granted": 0,
+    "denied": 0,
+    "expired": 0,
+    "pending": 0,
+    "by_trigger": []
+  }
+}
+$ dkcp stats --days 365 --json    # the same numbers; entries with equal counts in another order
+{
+  "period_days": 365,
+  "total_searches": 25,
+  "total_gets": 28,
+  "total_events": 57,
+  "tokens_saved": 2517250,
+  "top_units": [
+    {
+      "unit_id": "deploy-guide",
+      "access_count": 4,
+      "tokens_saved": 30000
+    },
+    {
+      "unit_id": "handbook",
+      "access_count": 3,
+      "tokens_saved": 2400000
+    },
+    {
+      "unit_id": "unit-x",
+      "access_count": 3,
+      "tokens_saved": 9000
+    },
+    {
+      "unit_id": "api-reference",
+      "access_count": 2,
+      "tokens_saved": 2300
+    },
+    {
+      "unit_id": "overview",
+      "access_count": 2,
+      "tokens_saved": 0
+    },
+    {
+      "unit_id": "unit-y",
+      "access_count": 2,
+      "tokens_saved": 7000
+    },
+    {
+      "unit_id": "a-unit-id-that-is-longer-than-thirty-two-characters",
+      "access_count": 1,
+      "tokens_saved": 8990
+    },
+    {
+      "unit_id": "blåbær-🫐",
+      "access_count": 1,
+      "tokens_saved": 10
+    },
+    {
+      "unit_id": "old-unit",
+      "access_count": 1,
+      "tokens_saved": 400
+    },
+    {
+      "unit_id": "rounds-down-1150",
+      "access_count": 1,
+      "tokens_saved": 1150
+    }
+  ],
+  "top_queries": [
+    {
+      "query": "how do I deploy?",
+      "count": 4
+    },
+    {
+      "query": "first question",
+      "count": 3
+    },
+    {
+      "query": "authentication setup",
+      "count": 2
+    },
+    {
+      "query": "error handling",
+      "count": 2
+    },
+    {
+      "query": "second question",
+      "count": 2
+    },
+    {
+      "query": "an old question",
+      "count": 1
+    },
+    {
+      "query": "blåbærsyltetøy 🫐",
+      "count": 1
+    },
+    {
+      "query": "rate limits <100 & \"quoted\" \\ back/slash",
+      "count": 1
+    },
+    {
+      "query": "single question 01",
+      "count": 1
+    },
+    {
+      "query": "single question 02",
+      "count": 1
+    }
+  ],
+  "projects": [
+    "alpha",
+    "beta",
+    "epsilon",
+    "gamma"
+  ],
+  "grant_requests": {
+    "requests": 0,
+    "granted": 0,
+    "denied": 0,
+    "expired": 0,
+    "pending": 0,
+    "by_trigger": []
+  }
+}
+
+== recorder-365-text: the "recorder" database
+$ kcp stats --days 365
+
+KCP Usage Statistics (last 365 days)
+
+  Queries served:  25
+  Units fetched:   28
+  Tokens saved:    2.5M
+  Projects:        alpha, beta, epsilon, gamma
+
+Top Units
+  deploy-guide                       4 fetches (30.0k tokens saved)
+  handbook                           3 fetches (2.4M tokens saved)
+  unit-x                             3 fetches (9.0k tokens saved)
+  api-reference                      2 fetches (2.3k tokens saved)
+  overview                           2 fetches
+  unit-y                             2 fetches (7.0k tokens saved)
+  a-unit-id-that-is-longer-than-thirty-two-characters   1 fetches (9.0k tokens saved)
+  blåbær-🫐                          1 fetches (10 tokens saved)
+  old-unit                           1 fetches (400 tokens saved)
+  rounds-down-1150                   1 fetches (1.1k tokens saved)
+
+Top Queries
+     4x "how do I deploy?"
+     3x "first question"
+     2x "second question"
+     2x "error handling"
+     2x "authentication setup"
+     1x "third question"
+     1x "single question 08"
+     1x "single question 07"
+     1x "single question 06"
+     1x "single question 05"
+
+$ dkcp stats --days 365    # the same numbers; entries with equal counts in another order
+
+KCP Usage Statistics (last 365 days)
+
+  Queries served:  25
+  Units fetched:   28
+  Tokens saved:    2.5M
+  Projects:        alpha, beta, epsilon, gamma
+
+Top Units
+  deploy-guide                       4 fetches (30.0k tokens saved)
+  handbook                           3 fetches (2.4M tokens saved)
+  unit-x                             3 fetches (9.0k tokens saved)
+  api-reference                      2 fetches (2.3k tokens saved)
+  overview                           2 fetches
+  unit-y                             2 fetches (7.0k tokens saved)
+  a-unit-id-that-is-longer-than-thirty-two-characters   1 fetches (9.0k tokens saved)
+  blåbær-🫐                          1 fetches (10 tokens saved)
+  old-unit                           1 fetches (400 tokens saved)
+  rounds-down-1150                   1 fetches (1.1k tokens saved)
+
+Top Queries
+     4x "how do I deploy?"
+     3x "first question"
+     2x "authentication setup"
+     2x "error handling"
+     2x "second question"
+     1x "an old question"
+     1x "blåbærsyltetøy 🫐"
+     1x "rate limits <100 & "quoted" \ back/slash"
+     1x "single question 01"
+     1x "single question 02"
+
+
+== recorder-all-json: the "recorder" database
+$ kcp stats --days 36500 --json
+{
+  "period_days": 36500,
+  "total_searches": 26,
+  "total_gets": 29,
+  "total_events": 59,
+  "tokens_saved": 2517650,
+  "top_units": [
+    {
+      "unit_id": "deploy-guide",
+      "access_count": 4,
+      "tokens_saved": 30000
+    },
+    {
+      "unit_id": "handbook",
+      "access_count": 3,
+      "tokens_saved": 2400000
+    },
+    {
+      "unit_id": "unit-x",
+      "access_count": 3,
+      "tokens_saved": 9000
+    },
+    {
+      "unit_id": "api-reference",
+      "access_count": 2,
+      "tokens_saved": 2300
+    },
+    {
+      "unit_id": "overview",
+      "access_count": 2,
+      "tokens_saved": 0
+    },
+    {
+      "unit_id": "unit-y",
+      "access_count": 2,
+      "tokens_saved": 7000
+    },
+    {
+      "unit_id": "a-unit-id-that-is-longer-than-thirty-two-characters",
+      "access_count": 1,
+      "tokens_saved": 8990
+    },
+    {
+      "unit_id": "ancient-unit",
+      "access_count": 1,
+      "tokens_saved": 400
+    },
+    {
+      "unit_id": "blåbær-🫐",
+      "access_count": 1,
+      "tokens_saved": 10
+    },
+    {
+      "unit_id": "old-unit",
+      "access_count": 1,
+      "tokens_saved": 400
+    }
+  ],
+  "top_queries": [
+    {
+      "query": "how do I deploy?",
+      "count": 4
+    },
+    {
+      "query": "first question",
+      "count": 3
+    },
+    {
+      "query": "second question",
+      "count": 2
+    },
+    {
+      "query": "error handling",
+      "count": 2
+    },
+    {
+      "query": "authentication setup",
+      "count": 2
+    },
+    {
+      "query": "third question",
+      "count": 1
+    },
+    {
+      "query": "single question 08",
+      "count": 1
+    },
+    {
+      "query": "single question 07",
+      "count": 1
+    },
+    {
+      "query": "single question 06",
+      "count": 1
+    },
+    {
+      "query": "single question 05",
+      "count": 1
+    }
+  ],
+  "projects": [
+    "alpha",
+    "beta",
+    "delta",
+    "epsilon",
+    "gamma"
+  ],
+  "grant_requests": {
+    "requests": 0,
+    "granted": 0,
+    "denied": 0,
+    "expired": 0,
+    "pending": 0,
+    "by_trigger": []
+  }
+}
+$ dkcp stats --days 36500 --json    # the same numbers; entries with equal counts in another order
+{
+  "period_days": 36500,
+  "total_searches": 26,
+  "total_gets": 29,
+  "total_events": 59,
+  "tokens_saved": 2517650,
+  "top_units": [
+    {
+      "unit_id": "deploy-guide",
+      "access_count": 4,
+      "tokens_saved": 30000
+    },
+    {
+      "unit_id": "handbook",
+      "access_count": 3,
+      "tokens_saved": 2400000
+    },
+    {
+      "unit_id": "unit-x",
+      "access_count": 3,
+      "tokens_saved": 9000
+    },
+    {
+      "unit_id": "api-reference",
+      "access_count": 2,
+      "tokens_saved": 2300
+    },
+    {
+      "unit_id": "overview",
+      "access_count": 2,
+      "tokens_saved": 0
+    },
+    {
+      "unit_id": "unit-y",
+      "access_count": 2,
+      "tokens_saved": 7000
+    },
+    {
+      "unit_id": "a-unit-id-that-is-longer-than-thirty-two-characters",
+      "access_count": 1,
+      "tokens_saved": 8990
+    },
+    {
+      "unit_id": "ancient-unit",
+      "access_count": 1,
+      "tokens_saved": 400
+    },
+    {
+      "unit_id": "blåbær-🫐",
+      "access_count": 1,
+      "tokens_saved": 10
+    },
+    {
+      "unit_id": "old-unit",
+      "access_count": 1,
+      "tokens_saved": 400
+    }
+  ],
+  "top_queries": [
+    {
+      "query": "how do I deploy?",
+      "count": 4
+    },
+    {
+      "query": "first question",
+      "count": 3
+    },
+    {
+      "query": "authentication setup",
+      "count": 2
+    },
+    {
+      "query": "error handling",
+      "count": 2
+    },
+    {
+      "query": "second question",
+      "count": 2
+    },
+    {
+      "query": "an ancient question",
+      "count": 1
+    },
+    {
+      "query": "an old question",
+      "count": 1
+    },
+    {
+      "query": "blåbærsyltetøy 🫐",
+      "count": 1
+    },
+    {
+      "query": "rate limits <100 & \"quoted\" \\ back/slash",
+      "count": 1
+    },
+    {
+      "query": "single question 01",
+      "count": 1
+    }
+  ],
+  "projects": [
+    "alpha",
+    "beta",
+    "delta",
+    "epsilon",
+    "gamma"
+  ],
+  "grant_requests": {
+    "requests": 0,
+    "granted": 0,
+    "denied": 0,
+    "expired": 0,
+    "pending": 0,
+    "by_trigger": []
+  }
+}
+
+== recorder-all-text: the "recorder" database
+$ kcp stats --days 36500
+
+KCP Usage Statistics (last 36500 days)
+
+  Queries served:  26
+  Units fetched:   29
+  Tokens saved:    2.5M
+  Projects:        alpha, beta, delta, epsilon, gamma
+
+Top Units
+  deploy-guide                       4 fetches (30.0k tokens saved)
+  handbook                           3 fetches (2.4M tokens saved)
+  unit-x                             3 fetches (9.0k tokens saved)
+  api-reference                      2 fetches (2.3k tokens saved)
+  overview                           2 fetches
+  unit-y                             2 fetches (7.0k tokens saved)
+  a-unit-id-that-is-longer-than-thirty-two-characters   1 fetches (9.0k tokens saved)
+  ancient-unit                       1 fetches (400 tokens saved)
+  blåbær-🫐                          1 fetches (10 tokens saved)
+  old-unit                           1 fetches (400 tokens saved)
+
+Top Queries
+     4x "how do I deploy?"
+     3x "first question"
+     2x "second question"
+     2x "error handling"
+     2x "authentication setup"
+     1x "third question"
+     1x "single question 08"
+     1x "single question 07"
+     1x "single question 06"
+     1x "single question 05"
+
+$ dkcp stats --days 36500    # the same numbers; entries with equal counts in another order
+
+KCP Usage Statistics (last 36500 days)
+
+  Queries served:  26
+  Units fetched:   29
+  Tokens saved:    2.5M
+  Projects:        alpha, beta, delta, epsilon, gamma
+
+Top Units
+  deploy-guide                       4 fetches (30.0k tokens saved)
+  handbook                           3 fetches (2.4M tokens saved)
+  unit-x                             3 fetches (9.0k tokens saved)
+  api-reference                      2 fetches (2.3k tokens saved)
+  overview                           2 fetches
+  unit-y                             2 fetches (7.0k tokens saved)
+  a-unit-id-that-is-longer-than-thirty-two-characters   1 fetches (9.0k tokens saved)
+  ancient-unit                       1 fetches (400 tokens saved)
+  blåbær-🫐                          1 fetches (10 tokens saved)
+  old-unit                           1 fetches (400 tokens saved)
+
+Top Queries
+     4x "how do I deploy?"
+     3x "first question"
+     2x "authentication setup"
+     2x "error handling"
+     2x "second question"
+     1x "an ancient question"
+     1x "an old question"
+     1x "blåbærsyltetøy 🫐"
+     1x "rate limits <100 & "quoted" \ back/slash"
+     1x "single question 01"
+
+
+== recorder-beta-json: the "recorder" database
+$ kcp stats --project beta --json
+{
+  "period_days": 30,
+  "total_searches": 3,
+  "total_gets": 4,
+  "total_events": 7,
+  "tokens_saved": 4700,
+  "top_units": [
+    {
+      "unit_id": "api-reference",
+      "access_count": 2,
+      "tokens_saved": 2300
+    },
+    {
+      "unit_id": "rounds-up-1250",
+      "access_count": 1,
+      "tokens_saved": 1250
+    },
+    {
+      "unit_id": "rounds-down-1150",
+      "access_count": 1,
+      "tokens_saved": 1150
+    }
+  ],
+  "top_queries": [
+    {
+      "query": "error handling",
+      "count": 2
+    },
+    {
+      "query": "rate limits <100 & \"quoted\" \\ back/slash",
+      "count": 1
+    }
+  ],
+  "projects": [
+    "beta"
+  ],
+  "grant_requests": {
+    "requests": 0,
+    "granted": 0,
+    "denied": 0,
+    "expired": 0,
+    "pending": 0,
+    "by_trigger": []
+  }
+}
+$ dkcp stats --project beta --json    # the same numbers; entries with equal counts in another order
+{
+  "period_days": 30,
+  "total_searches": 3,
+  "total_gets": 4,
+  "total_events": 7,
+  "tokens_saved": 4700,
+  "top_units": [
+    {
+      "unit_id": "api-reference",
+      "access_count": 2,
+      "tokens_saved": 2300
+    },
+    {
+      "unit_id": "rounds-down-1150",
+      "access_count": 1,
+      "tokens_saved": 1150
+    },
+    {
+      "unit_id": "rounds-up-1250",
+      "access_count": 1,
+      "tokens_saved": 1250
+    }
+  ],
+  "top_queries": [
+    {
+      "query": "error handling",
+      "count": 2
+    },
+    {
+      "query": "rate limits <100 & \"quoted\" \\ back/slash",
+      "count": 1
+    }
+  ],
+  "projects": [
+    "beta"
+  ],
+  "grant_requests": {
+    "requests": 0,
+    "granted": 0,
+    "denied": 0,
+    "expired": 0,
+    "pending": 0,
+    "by_trigger": []
+  }
+}
+
+== recorder-beta-text: the "recorder" database
+$ kcp stats --project beta
+
+KCP Usage Statistics (last 30 days)
+
+  Queries served:  3
+  Units fetched:   4
+  Tokens saved:    4.7k
+
+Top Units
+  api-reference                      2 fetches (2.3k tokens saved)
+  rounds-up-1250                     1 fetches (1.3k tokens saved)
+  rounds-down-1150                   1 fetches (1.1k tokens saved)
+
+Top Queries
+     2x "error handling"
+     1x "rate limits <100 & "quoted" \ back/slash"
+
+$ dkcp stats --project beta    # the same numbers; entries with equal counts in another order
+
+KCP Usage Statistics (last 30 days)
+
+  Queries served:  3
+  Units fetched:   4
+  Tokens saved:    4.7k
+
+Top Units
+  api-reference                      2 fetches (2.3k tokens saved)
+  rounds-down-1150                   1 fetches (1.1k tokens saved)
+  rounds-up-1250                     1 fetches (1.3k tokens saved)
+
+Top Queries
+     2x "error handling"
+     1x "rate limits <100 & "quoted" \ back/slash"
+
+
+== recorder-epsilon-json: the "recorder" database
+$ kcp stats --project epsilon --json
+{
+  "period_days": 30,
+  "total_searches": 6,
+  "total_gets": 6,
+  "total_events": 12,
+  "tokens_saved": 19750,
+  "top_units": [
+    {
+      "unit_id": "unit-x",
+      "access_count": 3,
+      "tokens_saved": 9000
+    },
+    {
+      "unit_id": "unit-y",
+      "access_count": 2,
+      "tokens_saved": 7000
+    },
+    {
+      "unit_id": "unit-z",
+      "access_count": 1,
+      "tokens_saved": 3750
+    }
+  ],
+  "top_queries": [
+    {
+      "query": "first question",
+      "count": 3
+    },
+    {
+      "query": "second question",
+      "count": 2
+    },
+    {
+      "query": "third question",
+      "count": 1
+    }
+  ],
+  "projects": [
+    "epsilon"
+  ],
+  "grant_requests": {
+    "requests": 0,
+    "granted": 0,
+    "denied": 0,
+    "expired": 0,
+    "pending": 0,
+    "by_trigger": []
+  }
+}
+$ dkcp stats --project epsilon --json    # identical
+
+== recorder-epsilon-text: the "recorder" database
+$ kcp stats --project epsilon
+
+KCP Usage Statistics (last 30 days)
+
+  Queries served:  6
+  Units fetched:   6
+  Tokens saved:    19.8k
+
+Top Units
+  unit-x                             3 fetches (9.0k tokens saved)
+  unit-y                             2 fetches (7.0k tokens saved)
+  unit-z                             1 fetches (3.8k tokens saved)
+
+Top Queries
+     3x "first question"
+     2x "second question"
+     1x "third question"
+
+$ dkcp stats --project epsilon    # identical
+
+== recorder-1-json: the "recorder" database
+$ kcp stats --days 1 --json
+{
+  "period_days": 1,
+  "total_searches": 0,
+  "total_gets": 0,
+  "total_events": 0,
+  "tokens_saved": 0,
+  "top_units": [],
+  "top_queries": [],
+  "projects": [],
+  "grant_requests": {
+    "requests": 0,
+    "granted": 0,
+    "denied": 0,
+    "expired": 0,
+    "pending": 0,
+    "by_trigger": []
+  }
+}
+$ dkcp stats --days 1 --json    # identical
+
+== recorder-1-text: the "recorder" database
+$ kcp stats --days 1
+
+KCP Usage Statistics (last 1 day)
+
+  No usage events in this period.
+
+$ dkcp stats --days 1    # identical
+
+== java-json: the "java" database
+$ kcp stats --json
+{
+  "period_days": 30,
+  "total_searches": 1,
+  "total_gets": 2,
+  "total_events": 3,
+  "tokens_saved": 7500,
+  "top_units": [
+    {
+      "unit_id": "deploy-guide",
+      "access_count": 1,
+      "tokens_saved": 7500
+    },
+    {
+      "unit_id": "overview",
+      "access_count": 1,
+      "tokens_saved": 0
+    }
+  ],
+  "top_queries": [
+    {
+      "query": "how do I deploy?",
+      "count": 1
+    }
+  ],
+  "projects": [
+    "alpha"
+  ],
+  "grant_requests": {
+    "requests": 2,
+    "granted": 1,
+    "denied": 0,
+    "expired": 0,
+    "pending": 1,
+    "by_trigger": [
+      {
+        "trigger": "requires_approval",
+        "count": 1
+      },
+      {
+        "trigger": "insufficient_authority_level",
+        "count": 1
+      }
+    ]
+  }
+}
+$ dkcp stats --json    # the same numbers; entries with equal counts in another order
+{
+  "period_days": 30,
+  "total_searches": 1,
+  "total_gets": 2,
+  "total_events": 3,
+  "tokens_saved": 7500,
+  "top_units": [
+    {
+      "unit_id": "deploy-guide",
+      "access_count": 1,
+      "tokens_saved": 7500
+    },
+    {
+      "unit_id": "overview",
+      "access_count": 1,
+      "tokens_saved": 0
+    }
+  ],
+  "top_queries": [
+    {
+      "query": "how do I deploy?",
+      "count": 1
+    }
+  ],
+  "projects": [
+    "alpha"
+  ],
+  "grant_requests": {
+    "requests": 2,
+    "granted": 1,
+    "denied": 0,
+    "expired": 0,
+    "pending": 1,
+    "by_trigger": [
+      {
+        "trigger": "insufficient_authority_level",
+        "count": 1
+      },
+      {
+        "trigger": "requires_approval",
+        "count": 1
+      }
+    ]
+  }
+}
+
+== java-text: the "java" database
+$ kcp stats 
+
+KCP Usage Statistics (last 30 days)
+
+  Queries served:  1
+  Units fetched:   2
+  Tokens saved:    7.5k
+
+Top Units
+  deploy-guide                       1 fetches (7.5k tokens saved)
+  overview                           1 fetches
+
+Top Queries
+     1x "how do I deploy?"
+
+$ dkcp stats     # identical
+
+== java-migrated-json: the "java-migrated" database
+$ kcp stats --json
+{
+  "period_days": 30,
+  "total_searches": 1,
+  "total_gets": 3,
+  "total_events": 4,
+  "tokens_saved": 15000,
+  "top_units": [
+    {
+      "unit_id": "deploy-guide",
+      "access_count": 2,
+      "tokens_saved": 15000
+    },
+    {
+      "unit_id": "overview",
+      "access_count": 1,
+      "tokens_saved": 0
+    }
+  ],
+  "top_queries": [
+    {
+      "query": "how do I deploy?",
+      "count": 1
+    }
+  ],
+  "projects": [
+    "alpha"
+  ],
+  "grant_requests": {
+    "requests": 2,
+    "granted": 1,
+    "denied": 0,
+    "expired": 0,
+    "pending": 1,
+    "by_trigger": [
+      {
+        "trigger": "requires_approval",
+        "count": 1
+      },
+      {
+        "trigger": "insufficient_authority_level",
+        "count": 1
+      }
+    ]
+  }
+}
+$ dkcp stats --json    # the same numbers; entries with equal counts in another order
+{
+  "period_days": 30,
+  "total_searches": 1,
+  "total_gets": 3,
+  "total_events": 4,
+  "tokens_saved": 15000,
+  "top_units": [
+    {
+      "unit_id": "deploy-guide",
+      "access_count": 2,
+      "tokens_saved": 15000
+    },
+    {
+      "unit_id": "overview",
+      "access_count": 1,
+      "tokens_saved": 0
+    }
+  ],
+  "top_queries": [
+    {
+      "query": "how do I deploy?",
+      "count": 1
+    }
+  ],
+  "projects": [
+    "alpha"
+  ],
+  "grant_requests": {
+    "requests": 2,
+    "granted": 1,
+    "denied": 0,
+    "expired": 0,
+    "pending": 1,
+    "by_trigger": [
+      {
+        "trigger": "insufficient_authority_level",
+        "count": 1
+      },
+      {
+        "trigger": "requires_approval",
+        "count": 1
+      }
+    ]
+  }
+}
+
+== java-migrated-text: the "java-migrated" database
+$ kcp stats 
+
+KCP Usage Statistics (last 30 days)
+
+  Queries served:  1
+  Units fetched:   3
+  Tokens saved:    15.0k
+
+Top Units
+  deploy-guide                       2 fetches (15.0k tokens saved)
+  overview                           1 fetches
+
+Top Queries
+     1x "how do I deploy?"
+
+$ dkcp stats     # identical
+
+== dashboard-json: the "dashboard" database
+$ kcp stats --json
+{
+  "period_days": 30,
+  "total_searches": 0,
+  "total_gets": 0,
+  "total_events": 2,
+  "tokens_saved": 0,
+  "top_units": [],
+  "top_queries": [],
+  "projects": [
+    "beta"
+  ],
+  "grant_requests": {
+    "requests": 0,
+    "granted": 0,
+    "denied": 0,
+    "expired": 0,
+    "pending": 0,
+    "by_trigger": []
+  }
+}
+$ dkcp stats --json    # identical
+
+== dashboard-text: the "dashboard" database
+$ kcp stats 
+
+KCP Usage Statistics (last 30 days)
+
+  Queries served:  0
+  Units fetched:   0
+  Tokens saved:    N/A (add hints.token_estimate to knowledge.yaml)
+
+$ dkcp stats     # identical
+
+== go test -run TestStatsMatchesRecordedUpstreamOutput ./internal/cli
+ok  	github.com/descoped/dkcp/cmd/dkcp/internal/cli	0.110s

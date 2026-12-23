@@ -1,0 +1,114 @@
+{
+  "period_days": 30,
+  "total_searches": 24,
+  "total_gets": 27,
+  "total_events": 55,
+  "tokens_saved": 2516850,
+  "top_units": [
+    {
+      "unit_id": "deploy-guide",
+      "access_count": 4,
+      "tokens_saved": 30000
+    },
+    {
+      "unit_id": "handbook",
+      "access_count": 3,
+      "tokens_saved": 2400000
+    },
+    {
+      "unit_id": "unit-x",
+      "access_count": 3,
+      "tokens_saved": 9000
+    },
+    {
+      "unit_id": "api-reference",
+      "access_count": 2,
+      "tokens_saved": 2300
+    },
+    {
+      "unit_id": "overview",
+      "access_count": 2,
+      "tokens_saved": 0
+    },
+    {
+      "unit_id": "unit-y",
+      "access_count": 2,
+      "tokens_saved": 7000
+    },
+    {
+      "unit_id": "a-unit-id-that-is-longer-than-thirty-two-characters",
+      "access_count": 1,
+      "tokens_saved": 8990
+    },
+    {
+      "unit_id": "blåbær-🫐",
+      "access_count": 1,
+      "tokens_saved": 10
+    },
+    {
+      "unit_id": "rounds-down-1150",
+      "access_count": 1,
+      "tokens_saved": 1150
+    },
+    {
+      "unit_id": "rounds-up-1250",
+      "access_count": 1,
+      "tokens_saved": 1250
+    }
+  ],
+  "top_queries": [
+    {
+      "query": "how do I deploy?",
+      "count": 4
+    },
+    {
+      "query": "first question",
+      "count": 3
+    },
+    {
+      "query": "second question",
+      "count": 2
+    },
+    {
+      "query": "error handling",
+      "count": 2
+    },
+    {
+      "query": "authentication setup",
+      "count": 2
+    },
+    {
+      "query": "third question",
+      "count": 1
+    },
+    {
+      "query": "single question 08",
+      "count": 1
+    },
+    {
+      "query": "single question 07",
+      "count": 1
+    },
+    {
+      "query": "single question 06",
+      "count": 1
+    },
+    {
+      "query": "single question 05",
+      "count": 1
+    }
+  ],
+  "projects": [
+    "alpha",
+    "beta",
+    "epsilon"
+  ],
+  "grant_requests": {
+    "requests": 0,
+    "granted": 0,
+    "denied": 0,
+    "expired": 0,
+    "pending": 0,
+    "by_trigger": []
+  }
+}

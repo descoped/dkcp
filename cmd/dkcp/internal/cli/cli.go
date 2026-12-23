@@ -58,6 +58,7 @@ func New(version string, stdin io.Reader, stdout, stderr io.Writer) *App {
 func commands() []*Command {
 	return []*Command{
 		mcpCommand(),
+		statsCommand(),
 		versionCommand(),
 	}
 }

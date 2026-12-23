@@ -1,0 +1,23 @@
+# name<TAB>database<TAB>comparison<TAB>arguments of "kcp stats" and of "dkcp stats".
+# Read by record.sh and by TestStatsMatchesRecordedUpstreamOutput.
+# comparison "exact": dkcp prints the same bytes (the text without colour codes).
+# comparison "ties": the same, except the order among entries with equal counts,
+# which upstream leaves to the query plan; see README.md.
+recorder-30-json	recorder	ties	--json
+recorder-30-text	recorder	ties	
+recorder-365-json	recorder	ties	--days 365 --json
+recorder-365-text	recorder	ties	--days 365
+recorder-all-json	recorder	ties	--days 36500 --json
+recorder-all-text	recorder	ties	--days 36500
+recorder-beta-json	recorder	ties	--project beta --json
+recorder-beta-text	recorder	ties	--project beta
+recorder-epsilon-json	recorder	exact	--project epsilon --json
+recorder-epsilon-text	recorder	exact	--project epsilon
+recorder-1-json	recorder	exact	--days 1 --json
+recorder-1-text	recorder	exact	--days 1
+java-json	java	ties	--json
+java-text	java	exact	
+java-migrated-json	java-migrated	ties	--json
+java-migrated-text	java-migrated	exact	
+dashboard-json	dashboard	exact	--json
+dashboard-text	dashboard	exact	

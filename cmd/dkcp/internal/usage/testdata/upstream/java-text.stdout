@@ -1,0 +1,14 @@
+
+[1mKCP Usage Statistics[0m [2m(last 30 days)[0m
+
+  Queries served:  [1m1[0m
+  Units fetched:   [1m2[0m
+  Tokens saved:    [32m7.5k[0m
+
+[1mTop Units[0m
+  [36mdeploy-guide                    [0m   1 fetches[2m (7.5k tokens saved)[0m
+  [36moverview                        [0m   1 fetches
+
+[1mTop Queries[0m
+  [2m   1x[0m "how do I deploy?"
+
