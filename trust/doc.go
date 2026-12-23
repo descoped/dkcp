@@ -15,13 +15,16 @@
 //   - [Decision.ForUnit] and [Decision.Load] decide for one unit whether its content may be served, and Load
 //     returns exactly the bytes that passed the content hash check.
 //
-// Three rules hold everywhere in the package.
+// Four rules hold everywhere in the package.
 //
 //   - Fail closed. Every refusal has a stable code. No input makes a function panic or return a tier above what
 //     the rules give; an input that cannot be read is read as the most restrictive value.
 //   - Only a verified signature is matched against the allowlist. An envelope entry that was not checked, because
 //     its algorithm is not registered or not implemented, still carries the key id and the public key its author
 //     wrote. It never has standing, whatever the allowlist holds.
+//   - The order of signatures decides nothing. An envelope is not itself signed, so whoever delivers it can
+//     reorder its signatures and remove any of them. Each verified signature is judged by itself and the tier is
+//     the highest that any one gives: a valid signature more never lowers a tier.
 //   - No clock and no network. The time is a field of [Input], and nothing here opens a connection or calls a
 //     model. Files are read only through an [os.Root], with a size limit.
 //

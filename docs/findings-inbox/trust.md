@@ -2,8 +2,8 @@
 
 Found while implementing the allowlist, the trust tier and the serving decision from `SPEC.md` §16.2, §16.2a,
 §16.2b, §16.3, §3.12 and §4.21.2, RFC-0018 §4.1 and §9, RFC-0019, RFC-0032 §5 and RFC-0033 §5 to §8, at tag
-`v0.34.0`. To be merged into [`../spec-findings.md`](../spec-findings.md) under "5. Integrity and trust" and
-"8. The conformance suite".
+`v0.34.0`. The findings are in the register, [`../spec-findings.md`](../spec-findings.md), section 5, as the table
+"Trust tier and serving: TR1 to TR17". This file keeps the full evidence for each.
 
 Line numbers are those of the tag. `RFC-0018`, `RFC-0032` and `RFC-0033` are the files
 `RFC-0018-Agent-Safe-Manifest-Rendering.md`, `RFC-0032-Signature-Envelope-and-Algorithm-Registry.md` and
@@ -22,7 +22,7 @@ and most of the MUSTs of these sections have no fixture.
 |---|---|---|---|
 | TR1 | The allowlist has no schema: unknown members, value types, `version`, limits | silent | the content of T5 |
 | TR2 | `scope` is written two ways, and a lenient reader turns the wrong one into a key for every origin | RFC example and RFC format disagree | adds to T5 |
-| TR3 | A key with no scope and the origin evidence cap | text and reference disagree; the fixtures are read two ways | confirms T5, decides it |
+| TR3 | A key with no scope and the origin evidence cap; the order of signatures decides the tier | text and reference disagree; the fixtures are read two ways; the determining rule follows the envelope's order | confirms T5, decides it |
 | TR4 | The pin asks for "a key scoped to that origin"; the binding rule and RFC-0033 ask for standing | spec states two things | new |
 | TR5 | Unknown origin: three statements, and `unknown` is a value an origin can also have | spec and RFC disagree | new |
 | TR6 | Origin normalisation is one parenthesis | silent | new |
@@ -40,8 +40,8 @@ and most of the MUSTs of these sections have no fixture.
 | — | Raw bytes; a hint for the two usual causes of a failed signature | confirmed by tests | confirms T1, T2, R6 and SG1 |
 | — | Expiry and revocation as opt-in policy | implemented | implements two of the three parts of T3 |
 
-Proposed cases for the findings are in `conformance/proposed/vectors/trust/`: 36 cases in the layout of the
-serving fixtures, run by `TestConformanceProposedTrust`, and three vector files for pure functions (99 vectors),
+Proposed cases for the findings are in `conformance/proposed/vectors/trust/`: 42 cases in the layout of the
+serving fixtures, run by `TestConformanceProposedTrust`, and three vector files for pure functions (100 vectors),
 run by the tests in `trust/vectors_test.go`. T4 (content hash), T6 and T7 (federation) and T8 (attestation) are outside this
 package, except that the serving decision uses the `integrity` package and adds one point to T4 (below).
 
@@ -82,7 +82,7 @@ duplicate keys, no byte order mark, bounded aliases).
 | `key_id` twice | refused | `allowlist_duplicate_key_id` | TR9 |
 | `scope` null, a list or text; `domains` not a list; a domain empty or not text | refused | `allowlist_scope_invalid` | TR2 |
 | `scope` with no domains (`scope: {}`, `domains: []`) | warning; the entry has standing nowhere and pins nothing | `allowlist_scope_empty` | TR2 |
-| A domain in a form no derived origin has (scheme, credentials, upper-case host, trailing slash, `.git`) | warning; compared exactly all the same | `allowlist_scope_not_normalized` | TR6 |
+| A domain in a form no origin has (scheme, credentials, upper-case host, trailing dot or slash, `.git`, dot segments, port 443) | warning; it covers nothing and pins nothing, because an origin in that form is refused | `allowlist_scope_not_normalized` | TR6 |
 | `require_quantum_safe` not a boolean (also null, `yes`, `"true"`, `1`) | refused | `allowlist_require_quantum_safe_not_boolean` | `SPEC.md:4693`: MUST assign `failed`, MUST NOT guess |
 | No `key_id` or no `public_key`, or one that is not a scalar | warning; the entry matches nothing, its scope still pins | `allowlist_entry_incomplete` | `SPEC.md:4637`: matches nothing |
 | `algorithm` not a registered name | warning; matches nothing, its scope still pins | `allowlist_algorithm_unregistered` | `SPEC.md:4638`: matches nothing, SHOULD warn |
@@ -136,7 +136,7 @@ A text member takes the source text of any scalar (rule R2): `key_id: 2026` is t
   scope that covers no origin gives the key standing nowhere.
 - **Fixture.** `allowlist-scope-as-list`.
 
-## TR3. A key with no scope and the origin evidence cap (priority 2, confirms and decides T5)
+## TR3. A key with no scope, the origin evidence cap, and the order of signatures (priority 1, confirms and decides T5)
 
 - **Evidence.** The text ties the cap to the scope condition: "the `trusted` tier's 'origin within key scope'
   condition is satisfiable only by `asserted` or `fetched` evidence" (`SPEC.md:4558`), and C13 speaks of "the
@@ -152,16 +152,52 @@ A text member takes the source text of any scalar (rule R2): `key_id: 2026` is t
   with no scope gives `trusted` at any origin, the unknown origin included. Fixtures come before reference code,
   and the bridge reading is the one that matches the field's name. `Decision.Tier` equals `signature_tier` in all
   28 cases, and the runner also checks the CLI runner's reading against `Decision.SignatureStatus`, so both hold.
-- **An open corner.** An envelope has two verified candidates with standing: the first through an entry with a
-  scope, the second through an entry with no scope. The origin evidence is derived. The determining candidate is
-  the first (`SPEC.md:4639-4643`), its standing rests on the origin, and dkcp caps the tier at `known`. With the
-  two signatures in the other order the tier is `trusted`. The order of two valid signatures decides the tier.
-  The rule that would avoid it, "a candidate whose standing needs evidence the origin does not have has no
-  standing for the trusted tier", changes which candidate determines, so it is a spec decision and not made here.
-  Test: `TestDecideEvidenceCapFollowsTheDeterminingCandidate`.
+- **The order of signatures (decided).** The determining candidate is "the first verified candidate with
+  allowlist standing" (`SPEC.md:4639-4643`). Take an envelope with two valid signatures, one from a key
+  allowlisted with a scope that covers the origin and one from a key allowlisted with no scope, and derived
+  origin evidence. With the scoped key first the determining candidate rests on the origin and C13 caps the tier
+  at `known`. With the other key first the tier is `trusted`. The same two signatures over the same bytes give
+  two tiers.
+  - The envelope is not itself signed. Whoever delivers the files can reorder its signatures and remove any of
+    them. A rule that depends on the order is decided by the party being judged, and a rule that gives a lower
+    tier because a second valid signature is present only invites dropping it.
+  - **Rule in dkcp.** Every verified candidate is judged by itself: against the allowlist, the pins, the caps and
+    the consumer's settings. The tier of the manifest is the highest tier that any one of them gives. Adding a
+    valid signature never lowers the tier; removing one never raises it; every order gives the same tier, the
+    same reasons and the same determining candidate.
+  - **The determining candidate** is the one that gave the tier. Among several that give the same tier it is
+    chosen by a preference that does not look at the position: standing before an allowlisted key out of scope
+    before a key that is not allowlisted before a revoked key; then a quantum-safe algorithm (the preference of
+    `SPEC.md:4640`); then fewer reasons; then standing that does not rest on the origin, so a signature more
+    never adds the unit hash rule of C14; then the reasons, the `key_id`, the algorithm and the public key in
+    byte order. "The lowest position among equals" was not used: it would make the reported `key_id` follow the
+    order again.
+  - **A revoked key** (T3) follows the same rule. Its signature gives no standing; alone it gives `failed`;
+    beside another signature the other one decides and the revoked one is reported (`revoked_key_signature`). A
+    publisher that signs with the old key and the new one during a rotation stays `trusted` for a consumer that
+    has revoked the old key.
+  - **What still follows an order,** each stated in the doc comment of `Decide` and none of it a tier: the list
+    of candidates mirrors the envelope; a failing envelope is reported by its first failing signature
+    (`signature.Result`); a pin is named by the first pinning entry of the consumer's own allowlist; of two units
+    with one id the first is the unit (`SPEC.md` §7).
+  - **Tests.** `TestDecideTierIsTheBestOfTheCandidates`, `TestDecideDeterminingCandidate`,
+    `TestDecideRevokedKeyBesideAnotherSignature`, and the property test
+    `TestDecideDoesNotDependOnSignatureOrder`: 600 random allowlists, origins, settings and sets of one to five
+    signatures, 17,820 orders. Every order gives the same decision, the tier is the best single signature, no
+    removal raises it, and the reversed allowlist changes only the name of the pinning entry. A build with the
+    rule "first with standing" fails it on 3,410 of the orders.
 - **Proposed spec change.** One sentence in §16.2: "An entry with no scope makes no claim about the origin, so
-  origin evidence does not limit it." Then fix the reference, and let the CLI runner compare the tier.
-- **Fixtures.** `scoped-key-derived-origin`, `scoped-key-derived-origin-allowed`, and upstream's own cases.
+  origin evidence does not limit it." Then fix the reference, and let the CLI runner compare the tier. And in
+  §16.2a, in place of "the first verified candidate with allowlist standing" (`SPEC.md:4639-4643`): "Each
+  verified candidate is evaluated by itself. The tier of the manifest is the highest tier that any one verified
+  candidate gives. A verifier MUST NOT give a lower tier because another valid signature is present, and MUST
+  NOT let the position of a signature in the envelope change the tier: the envelope is not signed, so its
+  signatures can be reordered and removed by whoever delivers it. The determining candidate is a candidate that
+  gives that tier: a quantum-safe one when there is one, and among equals the one with the smallest `key_id` in
+  byte order."
+- **Fixtures.** `scoped-key-derived-origin`, `scoped-key-derived-origin-allowed`, upstream's own cases, and for
+  the order `two-signatures-scoped-key-first`, `two-signatures-unscoped-key-first`,
+  `revoked-key-before-current-key`, `revoked-key-after-current-key`.
 
 ## TR4. "A key scoped to that origin" against "standing" (priority 2)
 
@@ -216,7 +252,8 @@ A text member takes the source text of any scalar (rule R2): `key_id: 2026` is t
      and on the unsafe side for the pin: an attacker who strips the signature gets `unsigned`, not `failed`.
   4. Which letters "lowercased" covers. Unicode lower-casing turns U+212A (Kelvin sign) into `k`; the reference
      uses it.
-  5. Whether an explicit origin is normalised. The reference takes it as written (`render.ts:318`).
+  5. Whether an explicit origin is normalised. The reference takes it as written (`render.ts:318`), so
+     `--origin GitHub.com/Acme` is outside the scope `github.com/Acme`: not pinned, with nothing to say why.
   6. Trailing slashes, a repeated `.git`, and whether normalising twice changes the result.
   7. Where the host ends, and what happens to a query and a fragment. An implementation that takes "the text
      after the last `@`" as the host reads `https://evil.example?@github.com/Acme/lib` as the origin
@@ -239,16 +276,31 @@ A text member takes the source text of any scalar (rule R2): `key_id: 2026` is t
   The function is stable under a second pass, and its result never holds a dot segment, a query or a backslash
   (both fuzzed). A scope domain that is not in this form gets a warning when the allowlist is read. Test:
   `TestOriginIsTheHostThatWasContacted`.
-- **Not resolved.** A port is kept, so `github.com:443/Acme/lib` is another origin than `github.com/Acme/lib`; an
-  empty path segment is kept (`github.com//Acme`). Both put a fetched origin outside the scope: no standing, and
-  no pin either, so a stripped signature gives `unsigned`. That is the general weakness of a pin that is a
-  string prefix, and the caller's defence is to derive the origin from the URL it requested, not from one it
-  was handed.
+- **An origin given by the caller (decided).** `Decide` compares nothing with an origin that is not in the form
+  above. It refuses the manifest with `origin_not_normalized` and a text that names the form to use. This covers
+  an upper-case host and a trailing dot (both are normalised when an origin is derived from a URL, and refused
+  when an origin is given with them), a scheme, credentials, a `.git` suffix, a trailing slash and dot segments.
+  Compared as written, each of them is silently outside every scope and every pin.
+- **Ports and empty segments (decided).** A port is a part of the origin. `git.acme.example:8443/team` and
+  `git.acme.example/team` are two origins, and a scope written without a port does not cover an origin with one:
+  fail closed, since another port is another service. An empty path segment is kept too (`github.com//Acme`),
+  because whether `//Acme` is `/Acme` is the server's decision. Port 443 is the one exception to "kept and
+  compared": an origin has no scheme, so `github.com:443/Acme` may be `https://github.com:443/Acme`, which names
+  the place `github.com/Acme` names, or `ssh://git@github.com:443/Acme`, which need not. It is neither rewritten
+  nor compared. `NormalizeOrigin` keeps it as its own origin, and `Decide` refuses it as not normalised, with a
+  text that says to give the origin without the port, so an operator sees why the manifest is not pinned instead
+  of a silent "outside scope". A scope domain with port 443 gets the same text as a warning when the allowlist
+  is read.
 - **Proposed spec change.** Move the rule into §16.2 as a numbered procedure with vectors (finding C2 of the
-  findings: pure functions have no vectors). Decide the path's case for hosts that fold it, or say that a pin
-  should be written in the spelling the host reports.
-- **Vectors.** `conformance/proposed/vectors/trust/origin-normalisation.json`, 52 vectors: 10 follow from the
-  parenthesis, 42 decide a case it does not cover.
+  findings: pure functions have no vectors), with these sentences: "A port is part of the origin. A scope
+  written without a port does not cover an origin with one. An origin MUST NOT name port 443; a consumer given
+  one MUST refuse it and say why, and MUST NOT rewrite it. An empty path segment is kept. An origin that a
+  caller gives MUST be in this form; a consumer MUST refuse one that is not, and MUST NOT compare it with a
+  scope." Decide the path's case for hosts that fold it, or say that a pin should be written in the spelling
+  the host reports.
+- **Vectors and fixtures.** `conformance/proposed/vectors/trust/origin-normalisation.json`, 53 vectors: 10 follow
+  from the parenthesis, 43 decide a case it does not cover. The cases `origin-default-https-port` and
+  `origin-not-normalized-host`. Tests: `TestDecideOriginNotNormalized`, `TestOriginProblem`.
 
 ## TR7. Nothing tests the entry that was not checked (priority 1)
 
@@ -304,13 +356,14 @@ A text member takes the source text of any scalar (rule R2): `key_id: 2026` is t
   (`SPEC.md:4691`). It requires that a pin failure "name the `key_id`" (`SPEC.md:4681`) and that C22 "emit a
   warning naming both" (`SPEC.md:4806`), and gives neither a code. A fixture can say `failed` and never why, so a
   verifier that refuses a pinned origin for the wrong reason passes.
-- **Resolution in dkcp.** Stable codes for every outcome. Failed: `allowlist_invalid`, `envelope_not_provided`,
+- **Resolution in dkcp.** Stable codes for every outcome. Failed: `allowlist_invalid`, `origin_not_normalized`,
+  `envelope_not_provided`,
   `envelope_unreadable`, `manifest_model_mismatch`, `pinned_origin_unsigned`, `pinned_origin_key_not_allowlisted`,
   `pinned_origin_key_out_of_scope`, `quantum_safe_signature_required`, `origin_unknown`,
   `declared_signature_missing`, `key_revoked`, `no_verified_candidate`, and the 21 codes of the signature package passed through. Known:
   `key_not_allowlisted`, `key_out_of_scope`, `origin_evidence_derived`, `serving_url_not_declared`,
   `serving_binding_unchecked`, `signature_not_quantum_safe`, `manifest_expired`. Per unit: `manifest_tier_failed`,
-  `kind_never_served`, `kind_unknown`, `kind_requires_grant`, `grant_without_action_scope`,
+  `unit_duplicate_id`, `unit_not_in_manifest`, `kind_never_served`, `kind_unknown`, `kind_requires_grant`, `grant_without_action_scope`,
   `grant_requires_trusted_tier`, `unit_path_missing`, and the codes of the integrity package.
 - **Proposed spec change.** With SG10: a short normative list of reason codes for the tier, and a `reasons` member
   in the serving fixtures. Every cap that applies is named, not only the first (the caps are independent).
@@ -333,6 +386,9 @@ A text member takes the source text of any scalar (rule R2): `key_id: 2026` is t
   `playbook` is served only with `load_eligible: true`; a skill also needs a readable `action_scope`, because
   "bounded by its declared `action_scope`" has no meaning without one. A `kind` that is not text is an unknown
   kind (R3: a field that limits is not read as its default when it is unreadable). The fixture passes either way.
+  The grant itself is read by the `governance` package (`Unit.Granted`, `Unit.Eligible`), which owns §4.3c; `trust`
+  adds the tier (TR12). The answer is an upper bound: dkcp's MCP server does not serve the content of a skill at
+  all, and `ForUnit` says so in its doc comment.
 - **Proposed spec change.** Decide which is the rule and make the other two follow. If the grant stands, the
   reference is wrong twice (skill, playbook) and the fixture note is wrong; add the cases. Say in §16.3 that the
   gate applies to a bridge's read as well as to a render.
@@ -365,8 +421,10 @@ A text member takes the source text of any scalar (rule R2): `key_id: 2026` is t
   wrong string.
 - **Resolution in dkcp.** The tier follows §16.2a. A declared `signing.key_id` that no verified signature has is
   the warning `declared_key_id_mismatch`. A manifest that declares signing and has no envelope is `unsigned` with
-  the warning `signing_declared_envelope_absent`; `Options.RequireDeclaredSignature` makes it `failed`. The
-  declaration cannot be relied on for more: whoever strips the envelope can strip the declaration.
+  the warning `signing_declared_envelope_absent`; `Options.RequireDeclaredSignature` makes it `failed`. A
+  declaration that is written and cannot be read (`trust: [1]`, `enabled: "true"`) is read as declaring signing,
+  the restrictive value (R3). The declaration cannot be relied on for more: whoever strips the envelope can
+  strip the declaration.
 - **Proposed spec change.** Correct `:302` to name the envelope's `key_id`, or remove the sentence. Say what
   `enabled: true` without an envelope means (proposed: a warning). Replace `jws` in `:300`.
 - **Fixtures.** `declared-key-id-mismatch`, `signing-declared-envelope-absent`,
@@ -471,9 +529,14 @@ Two of the three checks T3 proposes exist as consumer options, off by default, s
 - `Options.CapExpired` with `Input.Now`: a root `temporal.valid_until` before that day, or one that cannot be
   read, caps `trusted` at `known` (`manifest_expired`). The time is an input; the package reads no clock.
   Fixture: `manifest-expired`.
-- `Options.RevokedKeys`: a verified signature from a listed key id or public key, at any position, gives `failed`
-  (`key_revoked`). Fixture: `revoked-key`. The list is the caller's; the allowlist file has no `revoked_keys`
-  member, and adding one is the spec change T3 proposes.
+- `Options.RevokedKeys`: a verified signature from a listed key id or public key gives no standing. By itself it
+  gives `failed` (`key_revoked`); beside another signature the other one decides, by the rule of TR3, and the
+  revoked one is reported with the warning `revoked_key_signature`. Fixtures: `revoked-key`,
+  `revoked-key-before-current-key`, `revoked-key-after-current-key`. The list is the caller's; the allowlist file
+  has no `revoked_keys` member, and adding one is the spec change T3 proposes. **Correction to T3:** "a signature
+  by a revoked key is `failed`" holds for a manifest that has no other signature. With another one it would
+  refuse every manifest signed during a key rotation, and whoever delivers the files can remove the revoked
+  signature anyway.
 - **Not implemented:** the rollback check (`rollback_suspected`). It needs state: the last `version` and `updated`
   seen for an origin and a key. A pure function cannot hold it. It belongs to the command, which can keep it in
   its database and pass the last seen values in.
@@ -510,7 +573,13 @@ mismatch`; none is read as "no hash declared". Fixture: `content-hash-declaratio
   An error is never dropped in favour of a warning, so a refused allowlist stays refused. Without the limit, a
   30 KB file with an aliased domain list gave a million diagnostics.
 - **`CapExpired` and a `temporal` block that cannot be read.** The block is read as expired, as a `valid_until`
-  that cannot be read is.
+  that cannot be read is. The check is made in `trust`, because `manifest.EffectiveTemporal` answers for a unit:
+  a root `temporal` block that is not a mapping merges into a unit as nothing, so the unit reads as always
+  active. `temporal` as a whole block is not in `manifest.LimitingFields()`, where `compliance`, `authority` and
+  `delegation` are. That is a gap in the model, noted here for the `manifest` package.
+- **The units of the judged manifest.** A decision made with the parsed manifest serves only that manifest's
+  units as a consumer reads it (`manifest.EffectiveUnits`, `UnitByID`): a later unit that repeats an id is
+  refused (`unit_duplicate_id`), and so is a unit of another manifest (`unit_not_in_manifest`).
 - **Review.** A second agent reviewed the package adversarially before the last commits. It found one major
   defect (TR6, points 7 and 8) and six minor ones; all are fixed, each with a named test in
   `trust/review_test.go`.

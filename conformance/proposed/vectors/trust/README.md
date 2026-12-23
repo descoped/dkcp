@@ -3,7 +3,7 @@
 Cases for the trust tier (SPEC.md §16.2, §16.2a, §16.2b, RFC-0018 §4.1 and §9) and for what a server may serve
 (§16.3, §4.21.2). The upstream suite has 28 serving cases; they cover the signature envelope well and the rest
 thinly: one case for the quantum-safe pin, none for an ordinary pin, origin evidence, the policy, the serving
-binding, a granted skill or the allowlist file itself. These 36 cases fill that in, and pin the answers this
+binding, a granted skill or the allowlist file itself. These 42 cases fill that in, and pin the answers this
 project proposes where the specification is silent. The findings are described in
 [`docs/findings-inbox/trust.md`](../../../../docs/findings-inbox/trust.md).
 
@@ -15,7 +15,7 @@ files of `conformance/proposed/vectors/`. The tests in `trust/vectors_test.go` r
 
 | File | Function | Finding | Vectors |
 |---|---|---|---|
-| `origin-normalisation.json` | the origin of a git remote or fetch URL (`trust.NormalizeOrigin`) | TR6 | 52 |
+| `origin-normalisation.json` | the origin of a git remote or fetch URL (`trust.NormalizeOrigin`) | TR6 | 53 |
 | `scope-matching.json` | whether a scope domain covers an origin (`trust.ScopeCovers`) | TR17 | 15 |
 | `serving-url-matching.json` | whether a retrieval URL is in `serving.manifest` (`trust.MatchServingURL`) | TR14 | 32 |
 
@@ -58,8 +58,9 @@ others (finding TR10). A case offered upstream would keep the codes only if the 
 The expected values were written by hand from the specification text before the code was run against them; each
 `_note` cites the text. No expected value was produced by the code under test.
 
-The envelopes were written with this implementation's signer, from six keys generated for the purpose and not
-kept, so the signed cases cannot be made again byte for byte. Two envelopes cannot be written by a conforming
+The envelopes were written with this implementation's signer, from keys generated for the purpose and not kept
+(six for the first 36 cases, four for the cases about the order of signatures), so the signed cases cannot be
+made again byte for byte. Two envelopes cannot be written by a conforming
 signer and were assembled from separately signed entries: the unchecked additional entry (its signature is 64
 random bytes) and the pair that shares a component key (the EdDSA key was built from the Ed25519 seed of the
 hybrid key). Every `EdDSA` signature in the cases was also checked with OpenSSL 4.1.1
@@ -90,6 +91,8 @@ Signature candidates and the allowlist:
 | `declared-key-id-mismatch` | TR13: the manifest's `signing.key_id` is not the envelope's | `trusted`, with a warning |
 | `signing-declared-envelope-absent` | TR13: the manifest says it is signed and has no envelope | `unsigned`, with a warning |
 | `signing-declared-envelope-absent-refused` | TR13: the same for a consumer that refuses it | `failed` |
+| `two-signatures-scoped-key-first` | TR3: two valid signatures, the one through a scoped entry first, derived origin | `trusted`, determined by the key with no scope |
+| `two-signatures-unscoped-key-first` | TR3: the same two signatures in the other order | the same decision |
 
 Bytes:
 
@@ -115,6 +118,8 @@ Origins and pins:
 | `quantum-safe-pin-hybrid-not-allowlisted` | TR17: one candidate has standing, another is quantum-safe | `failed` |
 | `policy-require-quantum-safe-caps-eddsa` | TR17: C28 | `known`, `signature_not_quantum_safe` |
 | `policy-require-quantum-safe-not-boolean` | TR17: the configuration error of §16.2b | `failed` |
+| `origin-default-https-port` | TR6: the origin `github.com:443/Acme/handbook` | `failed`, `origin_not_normalized` |
+| `origin-not-normalized-host` | TR6: the origin `GitHub.com/Acme/handbook` | `failed`, `origin_not_normalized` |
 
 Caps from the manifest and the consumer:
 
@@ -126,6 +131,8 @@ Caps from the manifest and the consumer:
 | `serving-url-empty-list` | TR17: a present, empty list | `known` |
 | `manifest-expired` | T3: `temporal.valid_until` in the past, opt-in | `known`, `manifest_expired` |
 | `revoked-key` | T3: a revoked key, opt-in | `failed`, `key_revoked` |
+| `revoked-key-before-current-key` | T3 and TR3: signed with a revoked key and a current one, the revoked one first | `trusted` through the current key, with a warning |
+| `revoked-key-after-current-key` | T3 and TR3: the same in the other order | the same decision |
 
 Units:
 
