@@ -1,0 +1,25 @@
+# Probe: the direction of a not_for match.
+kcp_version: "0.34"
+project: probe-not-for-direction
+version: 1.0.0
+units:
+  - id: entry-contains-term
+    path: docs/a.md
+    intent: "Page one."
+    scope: global
+    audience: [agent]
+    triggers: [login]
+    not_for: ["login page styling"]
+  - id: term-contains-entry
+    path: docs/b.md
+    intent: "Page two."
+    scope: global
+    audience: [agent]
+    triggers: [login]
+    not_for: ["log"]
+  - id: no-not-for
+    path: docs/c.md
+    intent: "Page three."
+    scope: global
+    audience: [agent]
+    triggers: [login]

@@ -1,0 +1,34 @@
+[
+  {
+    "id": "ends-at-noon",
+    "intent": "Page.",
+    "path": "docs/ends-at-noon.md",
+    "audience": [
+      "agent"
+    ],
+    "uri": "knowledge://probe-temporal/ends-at-noon",
+    "score": 5,
+    "match_reason": [
+      "trigger"
+    ],
+    "token_estimate": null,
+    "summary_unit": null,
+    "caution": null
+  },
+  {
+    "id": "no-window",
+    "intent": "Page.",
+    "path": "docs/no-window.md",
+    "audience": [
+      "agent"
+    ],
+    "uri": "knowledge://probe-temporal/no-window",
+    "score": 5,
+    "match_reason": [
+      "trigger"
+    ],
+    "token_estimate": null,
+    "summary_unit": null,
+    "caution": null
+  }
+]

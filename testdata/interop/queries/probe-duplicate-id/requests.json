@@ -1,0 +1,39 @@
+{
+  "description": "Two units share the id 'guide'. The first has the trigger 'alpha' and the path docs/first.md, the second the trigger 'beta' and the path docs/second.md. SPEC §4.2: a duplicate id is a warning and the first occurrence takes precedence.",
+  "source": "SPEC.md:1679-1687",
+  "cases": [
+    {
+      "name": "first",
+      "description": "A term only the first unit has.",
+      "findings": [
+        "P5"
+      ],
+      "request": {
+        "question": "alpha",
+        "as_of": "2026-06-15"
+      }
+    },
+    {
+      "name": "second",
+      "description": "A term only the second unit has.",
+      "findings": [
+        "P5"
+      ],
+      "request": {
+        "question": "beta",
+        "as_of": "2026-06-15"
+      }
+    },
+    {
+      "name": "both",
+      "description": "Both terms.",
+      "findings": [
+        "P5"
+      ],
+      "request": {
+        "question": "alpha beta",
+        "as_of": "2026-06-15"
+      }
+    }
+  ]
+}

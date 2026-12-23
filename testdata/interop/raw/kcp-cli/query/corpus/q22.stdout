@@ -1,0 +1,24 @@
+
+[1mSearch: "How do I do threat modelling?"[0m
+[2mProject: community-wiki | 5 result(s)
+
+[0m[1m1.[0m [36msecurity[0m[2m [intent, trigger][0m
+   How should microservice security and threat modelling be approached?
+[2m   security/index.md | score: 11 | audience: human, agent, architect, developer
+[0m
+[1m2.[0m [36mhome[0m[2m [intent][0m
+   What is this community and how is the wiki organised?
+[2m   index.md | score: 3 | audience: human, agent, developer, architect
+[0m
+[1m3.[0m [36miam-sso[0m[2m [intent][0m
+   How do I get started with this community's production IAM and SSO platform?
+[2m   whydah/Getting-started.md | score: 3 | audience: human, agent, developer, operator
+[0m
+[1m4.[0m [36miam-architecture[0m[2m [intent][0m
+   How is the IAM platform architected and what are its core components?
+[2m   whydah/Architecture-Overview.md | score: 3 | audience: human, agent, architect, developer
+[0m
+[1m5.[0m [36mconfig-and-update[0m[2m [intent][0m
+   How does runtime configuration management and zero-downtime auto-update work?
+[2m   JAU/index.md | score: 3 | audience: human, agent, developer, operator
+[0m

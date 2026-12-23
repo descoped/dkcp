@@ -1,0 +1,10 @@
+# Probe for finding S2: SPEC.md:205 says kcp_version MUST be "0.20".
+kcp_version: "0.20"
+project: probe
+version: 1.0.0
+units:
+  - id: guide
+    path: docs/guide.md
+    intent: "What does the guide say?"
+    scope: global
+    audience: [agent]

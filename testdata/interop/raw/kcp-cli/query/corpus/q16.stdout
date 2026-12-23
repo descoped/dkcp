@@ -1,0 +1,24 @@
+
+[1mSearch: "Where is the MCP bridge?"[0m
+[2mProject: knowledge-context-protocol | 5 result(s)
+
+[0m[1m1.[0m [36mwebmcp-comparison[0m[2m [intent, trigger, id, path][0m
+   How does WebMCP (Google+Microsoft browser action protocol) compare to KCP? Are they competing or complementary?
+[2m   docs/ecosystem/webmcp-comparison.md | score: 18 | audience: human, agent, architect, developer
+[0m
+[1m2.[0m [36mbridge-typescript[0m[2m [intent, trigger][0m
+   Where is the TypeScript KCP parser, validator, and MCP mapper? How do I parse, validate, and serve knowledge.yaml from TypeScript?
+[2m   bridge/typescript/src/parser.ts | score: 14 | audience: developer, agent
+[0m
+[1m3.[0m [36mreadme[0m[2m [trigger, intent][0m
+   What is KCP, how does it relate to MCP and llms.txt, and how do I get started?
+[2m   README.md | score: 8 | audience: human, agent
+[0m
+[1m4.[0m [36mexample-a2a-agent-card[0m[2m [trigger, intent][0m
+   How do A2A Agent Cards and KCP manifests work together in a multi-agent system?
+[2m   examples/a2a-agent-card/README.md | score: 8 | audience: agent, developer, architect
+[0m
+[1m5.[0m [36msite[0m[2m [intent][0m
+   Where is the public-facing documentation site for KCP hosted on GitHub Pages?
+[2m   docs/index.html | score: 6 | audience: human, agent
+[0m

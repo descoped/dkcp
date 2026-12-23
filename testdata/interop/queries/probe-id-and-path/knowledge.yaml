@@ -1,0 +1,20 @@
+# Probe: is a term that both the id and the path contain worth 1 point or 2?
+kcp_version: "0.34"
+project: probe-id-and-path
+version: 1.0.0
+units:
+  - id: billing-guide
+    path: docs/billing.md
+    intent: "How are customers charged each month?"
+    scope: global
+    audience: [agent]
+  - id: billing-faq
+    path: docs/faq.md
+    intent: "Which questions do customers ask most often?"
+    scope: global
+    audience: [agent]
+  - id: payments
+    path: docs/billing-overview.md
+    intent: "How does money move through the system?"
+    scope: global
+    audience: [agent]

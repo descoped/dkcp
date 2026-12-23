@@ -1,0 +1,18 @@
+[
+  {
+    "id": "long-trigger",
+    "intent": "Page.",
+    "path": "docs/a.md",
+    "audience": [
+      "agent"
+    ],
+    "uri": "knowledge://probe-trigger-limits/long-trigger",
+    "score": 5,
+    "match_reason": [
+      "trigger"
+    ],
+    "token_estimate": null,
+    "summary_unit": null,
+    "caution": null
+  }
+]

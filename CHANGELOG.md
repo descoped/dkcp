@@ -24,3 +24,5 @@ All notable changes to this project are recorded here. The format follows
 - `federation/netguard`: the address guard for remote fetches, applied at connect time on every redirect hop, and
   an HTTP client with `https` only, a redirect cap, a size cap, a timeout and idle connections that are closed.
 - Proposed vectors for content hashes, validity windows, staleness and address classification (220 cases).
+- The interoperability harness (`internal/interop`, `just interop-setup`, `just interop`): builds the reference
+  implementations at the pinned upstream tag and records what they do, for comparison (`docs/interop.md`).

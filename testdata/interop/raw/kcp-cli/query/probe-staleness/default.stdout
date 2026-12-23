@@ -1,0 +1,16 @@
+
+[1mSearch: "handbook"[0m
+[2mProject: probe-staleness | 3 result(s)
+
+[0m[1m1.[0m [36mstale[0m[2m [trigger][0m
+   Page.
+[2m   docs/stale.md | score: 5 | audience: agent
+[0m
+[1m2.[0m [36mfresh[0m[2m [trigger][0m
+   Page.
+[2m   docs/fresh.md | score: 5 | audience: agent
+[0m
+[1m3.[0m [36mundated[0m[2m [trigger][0m
+   Page.
+[2m   docs/undated.md | score: 5 | audience: agent
+[0m

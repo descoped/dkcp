@@ -1,0 +1,82 @@
+[
+  {
+    "id": "starts-at-noon",
+    "intent": "Page.",
+    "path": "docs/starts-at-noon.md",
+    "audience": [
+      "agent"
+    ],
+    "uri": "knowledge://probe-temporal/starts-at-noon",
+    "score": 5,
+    "match_reason": [
+      "trigger"
+    ],
+    "token_estimate": null,
+    "summary_unit": null,
+    "caution": "temporal filtering bypassed (include_all_temporal)"
+  },
+  {
+    "id": "ends-at-noon",
+    "intent": "Page.",
+    "path": "docs/ends-at-noon.md",
+    "audience": [
+      "agent"
+    ],
+    "uri": "knowledge://probe-temporal/ends-at-noon",
+    "score": 5,
+    "match_reason": [
+      "trigger"
+    ],
+    "token_estimate": null,
+    "summary_unit": null,
+    "caution": "temporal filtering bypassed (include_all_temporal)"
+  },
+  {
+    "id": "one-day",
+    "intent": "Page.",
+    "path": "docs/one-day.md",
+    "audience": [
+      "agent"
+    ],
+    "uri": "knowledge://probe-temporal/one-day",
+    "score": 5,
+    "match_reason": [
+      "trigger"
+    ],
+    "token_estimate": null,
+    "summary_unit": null,
+    "caution": "temporal filtering bypassed (include_all_temporal)"
+  },
+  {
+    "id": "unquoted-dates",
+    "intent": "Page.",
+    "path": "docs/unquoted-dates.md",
+    "audience": [
+      "agent"
+    ],
+    "uri": "knowledge://probe-temporal/unquoted-dates",
+    "score": 5,
+    "match_reason": [
+      "trigger"
+    ],
+    "token_estimate": null,
+    "summary_unit": null,
+    "caution": "temporal filtering bypassed (include_all_temporal)"
+  },
+  {
+    "id": "no-window",
+    "intent": "Page.",
+    "path": "docs/no-window.md",
+    "audience": [
+      "agent"
+    ],
+    "uri": "knowledge://probe-temporal/no-window",
+    "score": 5,
+    "match_reason": [
+      "trigger"
+    ],
+    "token_estimate": null,
+    "summary_unit": null,
+    "caution": "temporal filtering bypassed (include_all_temporal)"
+  }
+]

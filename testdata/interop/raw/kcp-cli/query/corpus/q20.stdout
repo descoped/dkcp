@@ -1,0 +1,24 @@
+
+[1mSearch: "What are the recommended architecture patterns for microservices?"[0m
+[2mProject: community-wiki | 5 result(s)
+
+[0m[1m1.[0m [36miam-architecture[0m[2m [intent, trigger, id, path][0m
+   How is the IAM platform architected and what are its core components?
+[2m   whydah/Architecture-Overview.md | score: 19 | audience: human, agent, architect, developer
+[0m
+[1m2.[0m [36msoftware-architecture[0m[2m [intent, id, trigger, path][0m
+   What architectural patterns, principles, and decision frameworks does this community recommend?
+[2m   architecture/index.md | score: 19 | audience: human, agent, architect, developer
+[0m
+[1m3.[0m [36mrelease-strategies[0m[2m [intent, trigger][0m
+   What patterns exist for releasing software safely and continuously?
+[2m   ARS/index.md | score: 17 | audience: human, agent, developer, operator
+[0m
+[1m4.[0m [36menterprise-architecture[0m[2m [intent, trigger, id][0m
+   How does enterprise architecture relate to software architecture in this community's practice?
+[2m   EA/index.md | score: 12 | audience: human, agent, architect
+[0m
+[1m5.[0m [36mllms-index[0m[2m [intent][0m
+   What does this wiki contain and where are the key sections? (machine-readable index)
+[2m   llms.txt | score: 9 | audience: agent
+[0m

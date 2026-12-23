@@ -1,0 +1,12 @@
+
+[1mSearch: "handbook"[0m
+[2mProject: probe-sensitivity-root | 2 result(s)
+
+[0m[1m1.[0m [36mundeclared-doc[0m[2m [trigger][0m
+   Page.
+[2m   docs/undeclared.md | score: 5 | audience: agent
+[0m
+[1m2.[0m [36mpublic-doc[0m[2m [trigger][0m
+   Page.
+[2m   docs/public.md | score: 5 | audience: agent
+[0m

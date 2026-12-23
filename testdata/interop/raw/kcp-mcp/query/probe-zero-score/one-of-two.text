@@ -1,0 +1,19 @@
+[
+  {
+    "id": "match",
+    "intent": "How are backups restored?",
+    "path": "docs/a.md",
+    "audience": [
+      "agent"
+    ],
+    "uri": "knowledge://probe-zero-score/match",
+    "score": 8,
+    "match_reason": [
+      "trigger",
+      "intent"
+    ],
+    "token_estimate": null,
+    "summary_unit": null,
+    "caution": null
+  }
+]

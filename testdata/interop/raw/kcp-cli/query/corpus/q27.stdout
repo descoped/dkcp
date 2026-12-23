@@ -1,0 +1,24 @@
+
+[1mSearch: "How do I refund a payment?"[0m
+[2mProject: nova-api-platform | 5 result(s)
+
+[0m[1m1.[0m [36mpayments-api[0m[2m [intent, trigger][0m
+   How do I initiate and track payments via the Nova payments API?
+[2m   docs/api/payments.md | score: 8 | audience: agent, developer
+[0m
+[1m2.[0m [36mplatform-overview[0m[2m [intent][0m
+   What is Nova API Platform and how do teams integrate with it?
+[2m   docs/overview.md | score: 3 | audience: agent, developer, human
+[0m
+[1m3.[0m [36mauthentication-guide[0m[2m [intent][0m
+   How does an agent authenticate with Nova API Platform?
+[2m   docs/auth/README.md | score: 3 | audience: agent, developer
+[0m
+[1m4.[0m [36morder-api[0m[2m [intent][0m
+   How do I create and manage orders via the Nova order API?
+[2m   docs/api/orders.md | score: 3 | audience: agent, developer
+[0m
+[1m5.[0m [36minventory-api[0m[2m [intent][0m
+   How do I query and update inventory via the Nova inventory API?
+[2m   docs/api/inventory.md | score: 3 | audience: agent, developer
+[0m

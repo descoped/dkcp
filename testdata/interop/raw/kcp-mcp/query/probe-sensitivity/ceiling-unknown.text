@@ -1,0 +1,82 @@
+[
+  {
+    "id": "undeclared-doc",
+    "intent": "Page.",
+    "path": "docs/undeclared.md",
+    "audience": [
+      "agent"
+    ],
+    "uri": "knowledge://probe-sensitivity/undeclared-doc",
+    "score": 5,
+    "match_reason": [
+      "trigger"
+    ],
+    "token_estimate": null,
+    "summary_unit": null,
+    "caution": null
+  },
+  {
+    "id": "public-doc",
+    "intent": "Page.",
+    "path": "docs/public.md",
+    "audience": [
+      "agent"
+    ],
+    "uri": "knowledge://probe-sensitivity/public-doc",
+    "score": 5,
+    "match_reason": [
+      "trigger"
+    ],
+    "token_estimate": null,
+    "summary_unit": null,
+    "caution": null
+  },
+  {
+    "id": "internal-doc",
+    "intent": "Page.",
+    "path": "docs/internal.md",
+    "audience": [
+      "agent"
+    ],
+    "uri": "knowledge://probe-sensitivity/internal-doc",
+    "score": 5,
+    "match_reason": [
+      "trigger"
+    ],
+    "token_estimate": null,
+    "summary_unit": null,
+    "caution": null
+  },
+  {
+    "id": "confidential-doc",
+    "intent": "Page.",
+    "path": "docs/confidential.md",
+    "audience": [
+      "agent"
+    ],
+    "uri": "knowledge://probe-sensitivity/confidential-doc",
+    "score": 5,
+    "match_reason": [
+      "trigger"
+    ],
+    "token_estimate": null,
+    "summary_unit": null,
+    "caution": null
+  },
+  {
+    "id": "restricted-doc",
+    "intent": "Page.",
+    "path": "docs/restricted.md",
+    "audience": [
+      "agent"
+    ],
+    "uri": "knowledge://probe-sensitivity/restricted-doc",
+    "score": 5,
+    "match_reason": [
+      "trigger"
+    ],
+    "token_estimate": null,
+    "summary_unit": null,
+    "caution": null
+  }
+]

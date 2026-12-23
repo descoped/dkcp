@@ -1,0 +1,22 @@
+# SPEC.md §15.10.3 (lines 4319-4361 at v0.34.0), reconstructed.
+# The manifests block is copied from the example. The local unit is the third result of the response: its id,
+# path and token estimate are the ones printed there; the intent is invented and contains neither query term.
+# The two sub-manifests are remote and are not fetched by the harness.
+kcp_version: "0.34"
+project: developer-portal
+version: 1.0.0
+units:
+  - id: portal-getting-started
+    path: docs/getting-started.md
+    intent: "How do I take my first steps in the developer portal?"
+    scope: global
+    audience: [agent]
+    hints:
+      token_estimate: 900
+manifests:
+  - id: payments-service
+    url: "https://payments.acme.internal/knowledge.yaml"
+    relationship: component
+  - id: identity-service
+    url: "https://identity.acme.internal/knowledge.yaml"
+    relationship: component

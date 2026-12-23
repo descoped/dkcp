@@ -1,0 +1,1 @@
+Error: Manifest <root>/testdata/corpus/upstream/knowledge.yaml failed signature verification: signature verification failed (RFC-0018 §4.2) — refusing to serve any unit from it

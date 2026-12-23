@@ -1,0 +1,24 @@
+
+[1mSearch: "How does temporal validity of units work?"[0m
+[2mProject: knowledge-context-protocol | 5 result(s)
+
+[0m[1m1.[0m [36mrfc-0021[0m[2m [trigger, intent, path][0m
+   RFC-0021 (accepted): federation-level temporal validity — manifests[].temporal lets a hub declare when a federated source is relevant; bridges skip out-of-window sub-manifests before fetching. Promoted to SPEC.md section 3.6 in v0.21; conformance C18.
+[2m   RFC-0021-Federation-Temporal.md | score: 22 | audience: human, agent, architect, developer
+[0m
+[1m2.[0m [36mskill-kcp-author[0m[2m [intent, trigger][0m
+   How does an agent write or improve manifest units — intents, triggers, relationships, audience, not_for, temporal validity — and validate the result?
+[2m   skills/kcp-author/SKILL.md | score: 20 | audience: agent
+[0m
+[1m3.[0m [36mrfc-0010[0m[2m [trigger, intent, path][0m
+   RFC-0010 (accepted): bi-temporal unit validity — the temporal block declares valid-time (valid_from/valid_until) and transaction-time (recorded_at/superseded_by), plus as_of point-in-time queries. Schema promoted to SPEC.md section 4.22 in v0.19; query layer section 15.13 in v0.20.
+[2m   RFC-0010-Bi-Temporal-Unit-Validity.md | score: 18 | audience: human, agent, architect, developer
+[0m
+[1m4.[0m [36mrfc-0020[0m[2m [trigger, intent, path][0m
+   RFC-0020 (accepted): temporal composition — promotes the bi-temporal schema and manifest composition (includes/overrides/excludes) together, with integrity-pinned includes and discovery.verified_by/evidence. Promoted to SPEC.md section 3.11/4.22 in v0.19; conformance C15.
+[2m   RFC-0020-Temporal-Composition.md | score: 9 | audience: human, agent, architect, developer
+[0m
+[1m5.[0m [36mexample-well-known-discovery[0m[2m [intent][0m
+   How does /.well-known/kcp.json discovery work? How do agents find a project's knowledge manifest automatically?
+[2m   examples/well-known-discovery/README.md | score: 9 | audience: developer, agent
+[0m

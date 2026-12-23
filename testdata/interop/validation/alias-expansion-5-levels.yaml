@@ -1,0 +1,17 @@
+# Probe for findings P7 and X6: YAML alias expansion, the "billion laughs" shape at a size that is safe to run.
+# Each level holds nine references to the level below: 36 references to collections in all, and level 5
+# stands for 59049 strings. Nothing in the manifest proper refers to the structure.
+kcp_version: "0.34"
+project: probe
+version: 1.0.0
+x-l1: &l1 [lol, lol, lol, lol, lol, lol, lol, lol, lol]
+x-l2: &l2 [*l1, *l1, *l1, *l1, *l1, *l1, *l1, *l1, *l1]
+x-l3: &l3 [*l2, *l2, *l2, *l2, *l2, *l2, *l2, *l2, *l2]
+x-l4: &l4 [*l3, *l3, *l3, *l3, *l3, *l3, *l3, *l3, *l3]
+x-l5: &l5 [*l4, *l4, *l4, *l4, *l4, *l4, *l4, *l4, *l4]
+units:
+  - id: guide
+    path: docs/guide.md
+    intent: "What does the guide say?"
+    scope: global
+    audience: [agent]

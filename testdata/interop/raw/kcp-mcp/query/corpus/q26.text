@@ -1,0 +1,102 @@
+[
+  {
+    "id": "authentication-guide",
+    "intent": "How does an agent authenticate with Nova API Platform?",
+    "path": "docs/auth/README.md",
+    "audience": [
+      "agent",
+      "developer"
+    ],
+    "uri": "knowledge://nova-api-platform/authentication-guide",
+    "score": 43,
+    "match_reason": [
+      "intent",
+      "path",
+      "trigger",
+      "id"
+    ],
+    "token_estimate": null,
+    "summary_unit": null,
+    "caution": null
+  },
+  {
+    "id": "payments-api",
+    "intent": "How do I initiate and track payments via the Nova payments API?",
+    "path": "docs/api/payments.md",
+    "audience": [
+      "agent",
+      "developer"
+    ],
+    "uri": "knowledge://nova-api-platform/payments-api",
+    "score": 30,
+    "match_reason": [
+      "intent",
+      "path",
+      "trigger",
+      "id"
+    ],
+    "token_estimate": null,
+    "summary_unit": null,
+    "caution": null
+  },
+  {
+    "id": "order-api",
+    "intent": "How do I create and manage orders via the Nova order API?",
+    "path": "docs/api/orders.md",
+    "audience": [
+      "agent",
+      "developer"
+    ],
+    "uri": "knowledge://nova-api-platform/order-api",
+    "score": 25,
+    "match_reason": [
+      "intent",
+      "path",
+      "trigger",
+      "id"
+    ],
+    "token_estimate": null,
+    "summary_unit": null,
+    "caution": null
+  },
+  {
+    "id": "inventory-api",
+    "intent": "How do I query and update inventory via the Nova inventory API?",
+    "path": "docs/api/inventory.md",
+    "audience": [
+      "agent",
+      "developer"
+    ],
+    "uri": "knowledge://nova-api-platform/inventory-api",
+    "score": 25,
+    "match_reason": [
+      "intent",
+      "path",
+      "trigger",
+      "id"
+    ],
+    "token_estimate": null,
+    "summary_unit": null,
+    "caution": null
+  },
+  {
+    "id": "platform-overview",
+    "intent": "What is Nova API Platform and how do teams integrate with it?",
+    "path": "docs/overview.md",
+    "audience": [
+      "agent",
+      "developer",
+      "human"
+    ],
+    "uri": "knowledge://nova-api-platform/platform-overview",
+    "score": 21,
+    "match_reason": [
+      "intent",
+      "path",
+      "id"
+    ],
+    "token_estimate": null,
+    "summary_unit": null,
+    "caution": null
+  }
+]

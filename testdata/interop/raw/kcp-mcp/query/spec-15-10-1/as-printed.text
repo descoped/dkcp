@@ -1,0 +1,71 @@
+[
+  {
+    "id": "submit-expense-report",
+    "intent": "How does an employee file a claim for costs paid out of pocket?",
+    "path": "capabilities/expense-submit.md",
+    "audience": [
+      "agent"
+    ],
+    "uri": "knowledge://hr-knowledge/submit-expense-report",
+    "score": 18,
+    "match_reason": [
+      "trigger",
+      "id",
+      "path"
+    ],
+    "token_estimate": 1800,
+    "summary_unit": null,
+    "caution": null
+  },
+  {
+    "id": "expense-policy-eu",
+    "intent": "Which costs may staff in the European Union claim, and up to what amount?",
+    "path": "policies/expense-eu.md",
+    "audience": [
+      "agent"
+    ],
+    "uri": "knowledge://hr-knowledge/expense-policy-eu",
+    "score": 12,
+    "match_reason": [
+      "trigger",
+      "id",
+      "path"
+    ],
+    "token_estimate": 1200,
+    "summary_unit": null,
+    "caution": null
+  },
+  {
+    "id": "expense-approval-workflow",
+    "intent": "Who approves an expense claim, and in what order?",
+    "path": "workflows/approval.md",
+    "audience": [
+      "agent"
+    ],
+    "uri": "knowledge://hr-knowledge/expense-approval-workflow",
+    "score": 4,
+    "match_reason": [
+      "intent",
+      "id"
+    ],
+    "token_estimate": 6000,
+    "summary_unit": "expense-approval-workflow-tldr",
+    "caution": null
+  },
+  {
+    "id": "expense-approval-workflow-tldr",
+    "intent": "Short summary of the approval chain.",
+    "path": "workflows/approval-tldr.md",
+    "audience": [
+      "agent"
+    ],
+    "uri": "knowledge://hr-knowledge/expense-approval-workflow-tldr",
+    "score": 1,
+    "match_reason": [
+      "id"
+    ],
+    "token_estimate": 600,
+    "summary_unit": null,
+    "caution": null
+  }
+]

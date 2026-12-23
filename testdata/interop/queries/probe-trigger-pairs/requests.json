@@ -1,0 +1,18 @@
+{
+  "description": "One term, 'deploy'. Unit alpha has three triggers that contain it, unit beta has one. Nothing else in either unit contains the term. By the table of SPEC §15.4 both score 5; counting (term, trigger) pairs gives alpha 15.",
+  "source": "SPEC.md:4129-4133",
+  "cases": [
+    {
+      "name": "one-term",
+      "description": "One term against three triggers of one unit.",
+      "findings": [
+        "Q1",
+        "X7"
+      ],
+      "request": {
+        "question": "deploy",
+        "as_of": "2026-06-15"
+      }
+    }
+  ]
+}

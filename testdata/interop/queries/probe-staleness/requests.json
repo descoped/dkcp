@@ -1,0 +1,30 @@
+{
+  "description": "The root declares freshness_policy.max_age_days: 90. One unit was validated in 2020, one on 2026-06-01 and one has no validated date. Under exclude_stale, SPEC §15.7 excludes the first.",
+  "source": "SPEC.md:4173-4184",
+  "cases": [
+    {
+      "name": "default",
+      "description": "No exclude_stale.",
+      "findings": [
+        "X8"
+      ],
+      "request": {
+        "question": "handbook",
+        "as_of": "2026-06-15"
+      }
+    },
+    {
+      "name": "exclude-stale",
+      "description": "exclude_stale: true.",
+      "findings": [
+        "X8",
+        "Q7"
+      ],
+      "request": {
+        "question": "handbook",
+        "as_of": "2026-06-15",
+        "exclude_stale": true
+      }
+    }
+  ]
+}

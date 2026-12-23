@@ -1,0 +1,352 @@
+# kcp-cli against kcp-mcp
+
+query testdata/corpus/upstream/examples/dependency-graph/knowledge.yaml [corpus/q23]
+  results
+    kcp-cli  migration-guide=9[intent] troubleshooting=6[intent] platform-overview=3[intent] deployment-guide=3[intent]
+    kcp-mcp  migration-guide=51[intent,path,trigger,id] platform-overview=36[intent,path,trigger,id] troubleshooting=30[intent,path,trigger,id] deployment-guide=24[intent,path,trigger,id] api-v2-reference=21[path,trigger,intent,id]
+
+query testdata/corpus/upstream/examples/dependency-graph/knowledge.yaml [corpus/q24]
+  results
+    kcp-cli  legacy-security-policy=26[intent,trigger,id,path] zero-trust-policy=15[intent,trigger,path] platform-overview=6[intent] api-v1-reference=6[intent] api-v2-reference=6[intent]
+    kcp-mcp  zero-trust-policy=18[intent,trigger,path] platform-overview=9[intent] troubleshooting=8[trigger,intent] api-v2-reference=6[intent]
+
+query testdata/corpus/upstream/examples/dependency-graph/knowledge.yaml [corpus/q25]
+  results
+    kcp-cli  troubleshooting=14[intent,trigger] platform-overview=3[intent] migration-guide=3[intent] deployment-guide=3[intent]
+    kcp-mcp  troubleshooting=38[intent,path,trigger,id] platform-overview=27[intent,path,trigger,id] migration-guide=27[intent,path,trigger,id] api-v2-reference=21[path,trigger,intent,id] deployment-guide=21[intent,path,trigger,id]
+
+query testdata/corpus/upstream/examples/open-source-wiki/knowledge.yaml [corpus/q17]
+  results
+    kcp-cli  iam-sso=8[intent,trigger] home=3[intent] iam-architecture=3[intent] config-and-update=3[intent] reactive-framework=3[intent]
+    kcp-mcp  config-and-update=45[intent,trigger,id,path] messaging=44[intent,trigger,id,path] iam-sso=41[intent,trigger,id,path] agile-development=38[trigger,intent,id,path] security=28[intent,trigger,id,path]
+
+query testdata/corpus/upstream/examples/open-source-wiki/knowledge.yaml [corpus/q19]
+  results
+    kcp-cli  release-strategies=14[trigger,id,intent] config-and-update=11[intent,trigger] iam-sso=6[intent] reactive-framework=6[intent] enterprise-architecture=6[intent]
+    kcp-mcp  config-and-update=19[intent,trigger] release-strategies=19[trigger,id,intent] iam-sso=9[intent] reactive-framework=9[intent] enterprise-architecture=9[intent]
+
+query testdata/corpus/upstream/examples/open-source-wiki/knowledge.yaml [corpus/q21]
+  results
+    kcp-cli  soa-and-rest=23[intent,trigger,id] security=6[intent] home=3[intent] iam-sso=3[intent] iam-architecture=3[intent]
+    kcp-mcp  soa-and-rest=72[intent,trigger,path,id] messaging=67[intent,trigger,id,path] iam-sso=58[intent,trigger,id,path] agile-development=49[trigger,intent,id,path] security=49[intent,trigger,id,path]
+
+query testdata/corpus/upstream/examples/open-source-wiki/knowledge.yaml [corpus/q22]
+  results
+    kcp-cli  security=11[intent,trigger] home=3[intent] iam-sso=3[intent] iam-architecture=3[intent] config-and-update=3[intent]
+    kcp-mcp  agile-development=46[trigger,intent,id,path] messaging=44[intent,trigger,id,path] iam-sso=39[intent,trigger,id,path] config-and-update=39[intent,trigger,id,path] security=36[intent,trigger,id,path]
+
+query testdata/corpus/upstream/examples/scenario7-governed-api-platform/knowledge.yaml [corpus/q26]
+  results
+    kcp-cli  authentication-guide=22[intent,trigger] platform-overview=9[intent] order-api=8[intent,id,path] inventory-api=8[intent,id,path] payments-api=8[intent,id,path]
+    kcp-mcp  authentication-guide=43[intent,path,trigger,id] payments-api=30[intent,path,trigger,id] order-api=25[intent,path,trigger,id] inventory-api=25[intent,path,trigger,id] platform-overview=21[intent,path,id]
+
+query testdata/corpus/upstream/examples/scenario7-governed-api-platform/knowledge.yaml [corpus/q27]
+  results
+    kcp-cli  payments-api=8[intent,trigger] platform-overview=3[intent] authentication-guide=3[intent] order-api=3[intent] inventory-api=3[intent]
+    kcp-mcp  authentication-guide=46[intent,path,trigger,id] payments-api=42[intent,path,trigger,id] order-api=32[intent,path,trigger,id] inventory-api=27[intent,path,trigger,id] platform-overview=16[intent,path,id]
+
+query testdata/corpus/upstream/examples/scenario7-governed-api-platform/knowledge.yaml [corpus/q28]
+  results
+    kcp-cli  analytics-export-api=10[intent,id,path]
+    kcp-mcp  payments-api=28[trigger,intent,id,path] inventory-api=20[trigger,intent,id,path] analytics-export-api=18[intent,id,path] authentication-guide=14[trigger,intent,id] order-api=10[trigger,intent,id,path]
+
+query testdata/corpus/upstream/examples/temporal-validity/knowledge.yaml [corpus/q30]
+  results
+    kcp-cli  db-runbook-postmigration=20[intent,trigger,id] mfa-policy-2026=8[trigger,intent] overview=6[intent] gdpr-retention=3[intent]
+    kcp-mcp  db-runbook-postmigration=28[intent,id,path,trigger] mfa-policy-2026=23[trigger,intent,id,path] gdpr-retention=23[trigger,intent,id,path] overview=20[intent,trigger,id]
+
+query testdata/corpus/upstream/knowledge.yaml [corpus/q01]
+  error
+    kcp-cli  
+    kcp-mcp  Error: Manifest <root>/testdata/corpus/upstream/knowledge.yaml failed signature verification: signature verification failed (RFC-0018 §4.2) — refusing to serve any unit from it
+  results
+    kcp-cli  rfc-0008=29[intent,trigger] readme=19[intent,trigger] adoption-guide=16[intent,trigger] rfc-0007=11[intent,trigger] example-open-source-wiki=9[intent]
+    kcp-mcp  (none)
+
+query testdata/corpus/upstream/knowledge.yaml [corpus/q02]
+  error
+    kcp-cli  
+    kcp-mcp  Error: Manifest <root>/testdata/corpus/upstream/knowledge.yaml failed signature verification: signature verification failed (RFC-0018 §4.2) — refusing to serve any unit from it
+  results
+    kcp-cli  spec=14[intent,trigger] example-compliance-audit=12[trigger,intent,path] examples-index=9[intent] rfc-0008=8[trigger,intent] skill-kcp-adopt=8[trigger,intent]
+    kcp-mcp  (none)
+
+query testdata/corpus/upstream/knowledge.yaml [corpus/q03]
+  error
+    kcp-cli  
+    kcp-mcp  Error: Manifest <root>/testdata/corpus/upstream/knowledge.yaml failed signature verification: signature verification failed (RFC-0018 §4.2) — refusing to serve any unit from it
+  results
+    kcp-cli  rfc-0003=18[intent,trigger,path] example-federation=16[intent,trigger,id,path] rfc-0011=14[trigger,intent,path] rfc-0021=9[trigger,intent,path] example-well-known-discovery=9[intent]
+    kcp-mcp  (none)
+
+query testdata/corpus/upstream/knowledge.yaml [corpus/q04]
+  error
+    kcp-cli  
+    kcp-mcp  Error: Manifest <root>/testdata/corpus/upstream/knowledge.yaml failed signature verification: signature verification failed (RFC-0018 §4.2) — refusing to serve any unit from it
+  results
+    kcp-cli  example-api-platform-rate-limits=36[intent,trigger,id,path] rfc-0005=27[intent,trigger,path] scenario4-rate-limit-aware=21[intent,trigger,id,path] rfc-0015=16[intent,trigger] rfc-0021=14[intent,trigger]
+    kcp-mcp  (none)
+
+query testdata/corpus/upstream/knowledge.yaml [corpus/q05]
+  error
+    kcp-cli  
+    kcp-mcp  Error: Manifest <root>/testdata/corpus/upstream/knowledge.yaml failed signature verification: signature verification failed (RFC-0018 §4.2) — refusing to serve any unit from it
+  results
+    kcp-cli  rfc-0003=21[intent,trigger] json-schema=19[intent,trigger,id,path] example-federation=19[intent,trigger] example-well-known-discovery=19[intent,trigger] rfc-0014=17[intent,trigger,path]
+    kcp-mcp  (none)
+
+query testdata/corpus/upstream/knowledge.yaml [corpus/q06]
+  error
+    kcp-cli  
+    kcp-mcp  Error: Manifest <root>/testdata/corpus/upstream/knowledge.yaml failed signature verification: signature verification failed (RFC-0018 §4.2) — refusing to serve any unit from it
+  results
+    kcp-cli  rfc-0014=23[intent,trigger,path] rfc-0003=22[intent,trigger] rfc-0008=20[intent,trigger] example-compliance-audit=20[intent,trigger] example-federation=19[intent,trigger]
+    kcp-mcp  (none)
+
+query testdata/corpus/upstream/knowledge.yaml [corpus/q07]
+  error
+    kcp-cli  
+    kcp-mcp  Error: Manifest <root>/testdata/corpus/upstream/knowledge.yaml failed signature verification: signature verification failed (RFC-0018 §4.2) — refusing to serve any unit from it
+  results
+    kcp-cli  example-a2a-agent-card=14[trigger,intent] proposal=12[intent] rfc-0002=12[trigger,intent,path] license=12[intent] rfc-0003=11[trigger,intent]
+    kcp-mcp  (none)
+
+query testdata/corpus/upstream/knowledge.yaml [corpus/q08]
+  error
+    kcp-cli  
+    kcp-mcp  Error: Manifest <root>/testdata/corpus/upstream/knowledge.yaml failed signature verification: signature verification failed (RFC-0018 §4.2) — refusing to serve any unit from it
+  results
+    kcp-cli  rfc-0008=30[intent,trigger] rfc-0007=20[intent,trigger] example-hints-and-chunking=14[intent,trigger] rfc-0006=8[trigger,intent] rfc-0005=6[intent]
+    kcp-mcp  (none)
+
+query testdata/corpus/upstream/knowledge.yaml [corpus/q09]
+  error
+    kcp-cli  
+    kcp-mcp  Error: Manifest <root>/testdata/corpus/upstream/knowledge.yaml failed signature verification: signature verification failed (RFC-0018 §4.2) — refusing to serve any unit from it
+  results
+    kcp-cli  example-a2a-agent-card=23[intent,trigger,id,path] skill-kcp-author=22[intent,trigger] rfc-0015=19[intent,trigger] scenario4-rate-limit-aware=16[intent,trigger] rfc-0002=11[intent,trigger]
+    kcp-mcp  (none)
+
+query testdata/corpus/upstream/knowledge.yaml [corpus/q10]
+  error
+    kcp-cli  
+    kcp-mcp  Error: Manifest <root>/testdata/corpus/upstream/knowledge.yaml failed signature verification: signature verification failed (RFC-0018 §4.2) — refusing to serve any unit from it
+  results
+    kcp-cli  rfc-0021=22[trigger,intent,path] skill-kcp-author=20[intent,trigger] rfc-0010=18[trigger,intent,path] rfc-0020=9[trigger,intent,path] example-well-known-discovery=9[intent]
+    kcp-mcp  (none)
+
+query testdata/corpus/upstream/knowledge.yaml [corpus/q11]
+  error
+    kcp-cli  
+    kcp-mcp  Error: Manifest <root>/testdata/corpus/upstream/knowledge.yaml failed signature verification: signature verification failed (RFC-0018 §4.2) — refusing to serve any unit from it
+  results
+    kcp-cli  parser-python=19[intent,trigger,id,path] example-a2a-agent-card=11[intent,trigger] rfc-0002=8[intent,trigger] rfc-0003=8[intent,trigger] scenario1-energy-metering=8[intent,trigger]
+    kcp-mcp  (none)
+
+query testdata/corpus/upstream/knowledge.yaml [corpus/q12]
+  error
+    kcp-cli  
+    kcp-mcp  Error: Manifest <root>/testdata/corpus/upstream/knowledge.yaml failed signature verification: signature verification failed (RFC-0018 §4.2) — refusing to serve any unit from it
+  results
+    kcp-cli  parser-java=10[trigger,intent,id,path]
+    kcp-mcp  (none)
+
+query testdata/corpus/upstream/knowledge.yaml [corpus/q13]
+  error
+    kcp-cli  
+    kcp-mcp  Error: Manifest <root>/testdata/corpus/upstream/knowledge.yaml failed signature verification: signature verification failed (RFC-0018 §4.2) — refusing to serve any unit from it
+  results
+    kcp-cli  skill-kcp-render=22[intent,trigger] example-hints-and-chunking=11[intent,trigger] skill-kcp-navigate=11[intent,trigger] rfc-0006=8[trigger,intent] example-compliance-audit=6[intent]
+    kcp-mcp  (none)
+
+query testdata/corpus/upstream/knowledge.yaml [corpus/q14]
+  error
+    kcp-cli  
+    kcp-mcp  Error: Manifest <root>/testdata/corpus/upstream/knowledge.yaml failed signature verification: signature verification failed (RFC-0018 §4.2) — refusing to serve any unit from it
+  results
+    kcp-cli  spec=11[intent,trigger] license=9[intent] example-a2a-agent-card=8[trigger,intent] proposal=6[intent] rfc-0001=6[intent]
+    kcp-mcp  (none)
+
+query testdata/corpus/upstream/knowledge.yaml [corpus/q15]
+  error
+    kcp-cli  
+    kcp-mcp  Error: Manifest <root>/testdata/corpus/upstream/knowledge.yaml failed signature verification: signature verification failed (RFC-0018 §4.2) — refusing to serve any unit from it
+  results
+    kcp-cli  adoption-guide=27[intent,trigger,path] example-well-known-discovery=11[intent,trigger] skill-kcp-adopt=10[intent,trigger,id,path] rfc-0018=8[trigger,intent] skill-kcp-navigate=8[intent,id,path]
+    kcp-mcp  (none)
+
+query testdata/corpus/upstream/knowledge.yaml [corpus/q16]
+  error
+    kcp-cli  
+    kcp-mcp  Error: Manifest <root>/testdata/corpus/upstream/knowledge.yaml failed signature verification: signature verification failed (RFC-0018 §4.2) — refusing to serve any unit from it
+  results
+    kcp-cli  webmcp-comparison=18[intent,trigger,id,path] bridge-typescript=14[intent,trigger] readme=8[trigger,intent] example-a2a-agent-card=8[trigger,intent] site=6[intent]
+    kcp-mcp  (none)
+
+query testdata/interop/queries/probe-alias/knowledge.yaml [probe-alias/alias-term]
+  message_in_place_of_results
+    kcp-cli  true
+    kcp-mcp  false
+  results
+    kcp-cli  (none)
+    kcp-mcp  sign-in-guide=1[alias]
+
+query testdata/interop/queries/probe-duplicate-id/knowledge.yaml [probe-duplicate-id/both]
+  results
+    kcp-cli  guide=5[trigger] guide=5[trigger]
+    kcp-mcp  guide=5[trigger]
+
+query testdata/interop/queries/probe-duplicate-id/knowledge.yaml [probe-duplicate-id/first]
+  message_in_place_of_results
+    kcp-cli  false
+    kcp-mcp  true
+  results
+    kcp-cli  guide=5[trigger]
+    kcp-mcp  (none)
+
+query testdata/interop/queries/probe-empty-query/knowledge.yaml [probe-empty-query/no-terms]
+  error
+    kcp-cli  Error: query requires a question, e.g.: kcp query "how do I deploy?"
+    kcp-mcp  
+  message_in_place_of_results
+    kcp-cli  false
+    kcp-mcp  true
+
+query testdata/interop/queries/probe-multi-word/knowledge.yaml [probe-multi-word/seven-words]
+  results
+    kcp-cli  key-rotation=14[intent,trigger,id]
+    kcp-mcp  key-rotation=28[intent,path,trigger,id] notes=11[intent,path]
+
+query testdata/interop/queries/probe-multi-word/knowledge.yaml [probe-multi-word/short-words-only]
+  error
+    kcp-cli  Query too short — use at least one word with 3+ characters.
+    kcp-mcp  
+  results
+    kcp-cli  (none)
+    kcp-mcp  key-rotation=14[path,trigger,intent,id] notes=11[intent,path]
+
+query testdata/interop/queries/probe-not-for-strict/knowledge.yaml [probe-not-for-strict/shared-word]
+  results
+    kcp-cli  api-authentication-soft=10[intent,trigger,id,path]!"not_for match: 'End-user login and session management'" user-login=10[intent,trigger,id,path]
+    kcp-mcp  user-login=29[intent,path,trigger,id] api-authentication-soft=20[intent,path,trigger,id]!"not_for match: 'End-user login and session management'"
+
+query testdata/interop/queries/probe-not-for-strict/knowledge.yaml [probe-not-for-strict/without-the-word]
+  results
+    kcp-cli  api-authentication=21[intent,trigger,id,path] api-authentication-soft=21[intent,trigger,id,path] user-login=3[intent]
+    kcp-mcp  user-login=22[intent,path,trigger,id] api-authentication-soft=20[intent,path,trigger,id]!"not_for match: 'End-user login and session management'"
+
+query testdata/interop/queries/probe-order-not-for-temporal/knowledge.yaml [probe-order-not-for-temporal/all-temporal]
+  results
+    kcp-cli  expired-only=5[trigger] plain=5[trigger] soft-and-expired=2[trigger]!"not_for match: 'ledger archive'" soft-and-active=2[trigger]!"not_for match: 'ledger archive'"
+    kcp-mcp  expired-only=5[trigger]!"temporal filtering bypassed (include_all_temporal)" plain=5[trigger]!"temporal filtering bypassed (include_all_temporal)" soft-and-expired=2[trigger]!"not_for match: 'ledger archive'; temporal filtering bypassed" soft-and-active=2[trigger]!"not_for match: 'ledger archive'; temporal filtering bypassed"
+
+query testdata/interop/queries/probe-punctuation/knowledge.yaml [probe-punctuation/no-punctuation]
+  results
+    kcp-cli  release-runbook=5[trigger]
+    kcp-mcp  release-runbook=9[path,intent,trigger]
+
+query testdata/interop/queries/probe-punctuation/knowledge.yaml [probe-punctuation/question-mark]
+  message_in_place_of_results
+    kcp-cli  true
+    kcp-mcp  false
+  results
+    kcp-cli  (none)
+    kcp-mcp  release-runbook=4[path,intent]
+
+query testdata/interop/queries/probe-request-filters/knowledge.yaml [probe-request-filters/audience-agent]
+  request_fields_not_accepted
+    kcp-cli  audience
+    kcp-mcp  
+  results
+    kcp-cli  for-agents=5[trigger] for-humans=5[trigger] module-scope=5[trigger] retired=5[trigger]
+    kcp-mcp  for-agents=5[trigger] module-scope=5[trigger]
+
+query testdata/interop/queries/probe-request-filters/knowledge.yaml [probe-request-filters/default]
+  results
+    kcp-cli  for-agents=5[trigger] for-humans=5[trigger] module-scope=5[trigger] retired=5[trigger]
+    kcp-mcp  for-agents=5[trigger] for-humans=5[trigger] module-scope=5[trigger]
+
+query testdata/interop/queries/probe-request-filters/knowledge.yaml [probe-request-filters/include-deprecated]
+  request_fields_not_accepted
+    kcp-cli  exclude_deprecated
+    kcp-mcp  
+
+query testdata/interop/queries/probe-request-filters/knowledge.yaml [probe-request-filters/scope-module]
+  request_fields_not_accepted
+    kcp-cli  scope
+    kcp-mcp  
+  results
+    kcp-cli  for-agents=5[trigger] for-humans=5[trigger] module-scope=5[trigger] retired=5[trigger]
+    kcp-mcp  module-scope=5[trigger]
+
+query testdata/interop/queries/probe-sensitivity-root/knowledge.yaml [probe-sensitivity-root/ceiling-public]
+  request_fields_not_accepted
+    kcp-cli  sensitivity_max
+    kcp-mcp  
+
+query testdata/interop/queries/probe-sensitivity/knowledge.yaml [probe-sensitivity/ceiling-internal]
+  request_fields_not_accepted
+    kcp-cli  sensitivity_max
+    kcp-mcp  
+  results
+    kcp-cli  undeclared-doc=5[trigger] public-doc=5[trigger] internal-doc=5[trigger] confidential-doc=5[trigger] restricted-doc=5[trigger]
+    kcp-mcp  undeclared-doc=5[trigger] public-doc=5[trigger] internal-doc=5[trigger]
+
+query testdata/interop/queries/probe-sensitivity/knowledge.yaml [probe-sensitivity/ceiling-public]
+  request_fields_not_accepted
+    kcp-cli  sensitivity_max
+    kcp-mcp  
+  results
+    kcp-cli  undeclared-doc=5[trigger] public-doc=5[trigger] internal-doc=5[trigger] confidential-doc=5[trigger] restricted-doc=5[trigger]
+    kcp-mcp  undeclared-doc=5[trigger] public-doc=5[trigger]
+
+query testdata/interop/queries/probe-sensitivity/knowledge.yaml [probe-sensitivity/ceiling-unknown]
+  request_fields_not_accepted
+    kcp-cli  sensitivity_max
+    kcp-mcp  
+
+query testdata/interop/queries/probe-temporal-date-datetime/knowledge.yaml [probe-temporal-date-datetime/all-temporal]
+  results
+    kcp-cli  starts-at-noon=5[trigger] ends-at-noon=5[trigger] one-day=5[trigger] unquoted-dates=5[trigger] no-window=5[trigger]
+    kcp-mcp  starts-at-noon=5[trigger]!"temporal filtering bypassed (include_all_temporal)" ends-at-noon=5[trigger]!"temporal filtering bypassed (include_all_temporal)" one-day=5[trigger]!"temporal filtering bypassed (include_all_temporal)" unquoted-dates=5[trigger]!"temporal filtering bypassed (include_all_temporal)" no-window=5[trigger]!"temporal filtering bypassed (include_all_temporal)"
+
+query testdata/interop/queries/probe-temporal-date-datetime/knowledge.yaml [probe-temporal-date-datetime/conflict]
+  error
+    kcp-cli  
+    kcp-mcp  temporal_query_conflict
+  message_in_place_of_results
+    kcp-cli  false
+    kcp-mcp  true
+  results
+    kcp-cli  starts-at-noon=5[trigger] ends-at-noon=5[trigger] one-day=5[trigger] unquoted-dates=5[trigger] no-window=5[trigger]
+    kcp-mcp  (none)
+
+query testdata/interop/queries/spec-15-10-1/knowledge.yaml [spec-15-10-1/as-printed]
+  request_fields_not_accepted
+    kcp-cli  audience,exclude_deprecated,exclude_stale,include_summaries,max_token_budget,sensitivity_max
+    kcp-mcp  exclude_stale,include_summaries,max_token_budget
+
+query testdata/interop/queries/spec-15-10-2/knowledge.yaml [spec-15-10-2/as-printed]
+  request_fields_not_accepted
+    kcp-cli  has_capabilities
+    kcp-mcp  
+  error
+    kcp-cli  
+    kcp-mcp  Error: Invalid manifest <root>/testdata/interop/queries/spec-15-10-2/knowledge.yaml:
+Unit 'deploy-to-prod': missing required field 'audience'
+Unit 'deploy-overview': missing required field 'audience'
+  results
+    kcp-cli  deploy-to-prod=10[trigger,intent,id,path] deploy-overview=10[trigger,intent,id,path]
+    kcp-mcp  (none)
+
+query testdata/interop/queries/spec-15-10-2/knowledge.yaml [spec-15-10-2/no-filter]
+  error
+    kcp-cli  
+    kcp-mcp  Error: Invalid manifest <root>/testdata/interop/queries/spec-15-10-2/knowledge.yaml:
+Unit 'deploy-to-prod': missing required field 'audience'
+Unit 'deploy-overview': missing required field 'audience'
+  results
+    kcp-cli  deploy-to-prod=10[trigger,intent,id,path] deploy-overview=10[trigger,intent,id,path]
+    kcp-mcp  (none)
+
+81 differences in 51 inputs

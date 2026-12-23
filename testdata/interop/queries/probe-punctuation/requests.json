@@ -1,0 +1,38 @@
+{
+  "description": "One unit with the trigger 'deploy'. Its intent, id and path contain none of the question's words.",
+  "cases": [
+    {
+      "name": "question-mark",
+      "description": "The question ends with a question mark, as the CLI's own usage example does.",
+      "findings": [
+        "Q1"
+      ],
+      "request": {
+        "question": "how do I deploy?",
+        "as_of": "2026-06-15"
+      }
+    },
+    {
+      "name": "no-punctuation",
+      "description": "The same question without the question mark.",
+      "findings": [
+        "Q1"
+      ],
+      "request": {
+        "question": "how do I deploy",
+        "as_of": "2026-06-15"
+      }
+    },
+    {
+      "name": "comma",
+      "description": "A comma after the word.",
+      "findings": [
+        "Q1"
+      ],
+      "request": {
+        "question": "deploy, then verify",
+        "as_of": "2026-06-15"
+      }
+    }
+  ]
+}

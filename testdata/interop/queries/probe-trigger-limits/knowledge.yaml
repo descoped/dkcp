@@ -1,0 +1,23 @@
+# Probe: triggers over the limits of SPEC §4.9 (60 characters, 20 triggers).
+kcp_version: "0.34"
+project: probe-trigger-limits
+version: 1.0.0
+units:
+  - id: long-trigger
+    path: docs/a.md
+    intent: "Page."
+    scope: global
+    audience: [agent]
+    triggers: ["a trigger that runs on well beyond the sixty character limit zanzibar"]
+  - id: many-triggers
+    path: docs/b.md
+    intent: "Page."
+    scope: global
+    audience: [agent]
+    triggers: [filler01, filler02, filler03, filler04, filler05, filler06, filler07, filler08, filler09, filler10, filler11, filler12, filler13, filler14, filler15, filler16, filler17, filler18, filler19, filler20, quokka]
+  - id: wide-trigger
+    path: docs/c.md
+    intent: "Page."
+    scope: global
+    audience: [agent]
+    triggers: ["🧭🧭🧭🧭🧭🧭🧭🧭🧭🧭🧭🧭🧭🧭🧭🧭🧭🧭🧭🧭🧭🧭🧭🧭🧭🧭🧭🧭🧭🧭🧭"]

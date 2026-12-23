@@ -1,0 +1,34 @@
+# Probe: is there a token budget?
+kcp_version: "0.34"
+project: probe-budget
+version: 1.0.0
+units:
+  - id: large
+    path: docs/large.md
+    intent: "Page."
+    scope: global
+    audience: [agent]
+    triggers: [handbook, handbook index]
+    hints:
+      token_estimate: 9000
+      summary_unit: large-tldr
+  - id: medium
+    path: docs/medium.md
+    intent: "Page."
+    scope: global
+    audience: [agent]
+    triggers: [handbook]
+    hints:
+      token_estimate: 3000
+  - id: no-estimate
+    path: docs/none.md
+    intent: "Where is the handbook?"
+    scope: global
+    audience: [agent]
+  - id: large-tldr
+    path: docs/large-tldr.md
+    intent: "Summary."
+    scope: global
+    audience: [agent]
+    hints:
+      token_estimate: 400

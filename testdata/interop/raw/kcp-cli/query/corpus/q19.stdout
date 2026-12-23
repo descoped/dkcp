@@ -1,0 +1,24 @@
+
+[1mSearch: "How do we release software with zero downtime?"[0m
+[2mProject: community-wiki | 5 result(s)
+
+[0m[1m1.[0m [36mrelease-strategies[0m[2m [trigger, id, intent][0m
+   What patterns exist for releasing software safely and continuously?
+[2m   ARS/index.md | score: 14 | audience: human, agent, developer, operator
+[0m
+[1m2.[0m [36mconfig-and-update[0m[2m [intent, trigger][0m
+   How does runtime configuration management and zero-downtime auto-update work?
+[2m   JAU/index.md | score: 11 | audience: human, agent, developer, operator
+[0m
+[1m3.[0m [36miam-sso[0m[2m [intent][0m
+   How do I get started with this community's production IAM and SSO platform?
+[2m   whydah/Getting-started.md | score: 6 | audience: human, agent, developer, operator
+[0m
+[1m4.[0m [36mreactive-framework[0m[2m [intent][0m
+   How do I build reactive event-sourced microservices with this framework?
+[2m   xorcery/index.md | score: 6 | audience: human, agent, developer, architect
+[0m
+[1m5.[0m [36menterprise-architecture[0m[2m [intent][0m
+   How does enterprise architecture relate to software architecture in this community's practice?
+[2m   EA/index.md | score: 6 | audience: human, agent, architect
+[0m

@@ -1,0 +1,41 @@
+# Probe: the order of units with equal scores, and the cut at five results.
+kcp_version: "0.34"
+project: probe-tie-order
+version: 1.0.0
+units:
+  - id: unit-a
+    path: docs/a.md
+    intent: "Page a."
+    scope: global
+    audience: [agent]
+    triggers: [handbook]
+  - id: unit-b
+    path: docs/b.md
+    intent: "Page b."
+    scope: global
+    audience: [agent]
+    triggers: [handbook]
+  - id: unit-c
+    path: docs/c.md
+    intent: "Page c."
+    scope: global
+    audience: [agent]
+    triggers: [handbook]
+  - id: unit-d
+    path: docs/d.md
+    intent: "Page d."
+    scope: global
+    audience: [agent]
+    triggers: [handbook]
+  - id: unit-e
+    path: docs/e.md
+    intent: "Page e."
+    scope: global
+    audience: [agent]
+    triggers: [handbook]
+  - id: unit-f
+    path: docs/f.md
+    intent: "Page f."
+    scope: global
+    audience: [agent]
+    triggers: [handbook]

@@ -1,0 +1,29 @@
+# Probe: what does 'case-insensitive' mean outside ASCII?
+kcp_version: "0.34"
+project: probe-case-folding
+version: 1.0.0
+units:
+  - id: city-guide
+    path: docs/a.md
+    intent: "Page one."
+    scope: global
+    audience: [agent]
+    triggers: ["İstanbul"]
+  - id: street-guide
+    path: docs/b.md
+    intent: "Page two."
+    scope: global
+    audience: [agent]
+    triggers: ["Straße"]
+  - id: road-guide
+    path: docs/c.md
+    intent: "Page three."
+    scope: global
+    audience: [agent]
+    triggers: ["ΟΔΟΣ"]
+  - id: ascii-guide
+    path: docs/d.md
+    intent: "Page four."
+    scope: global
+    audience: [agent]
+    triggers: [Deploy]

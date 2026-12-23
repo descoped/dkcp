@@ -1,0 +1,15 @@
+# Probe: a query with no terms.
+kcp_version: "0.34"
+project: probe-empty-query
+version: 1.0.0
+units:
+  - id: one
+    path: docs/a.md
+    intent: "Page one."
+    scope: global
+    audience: [agent]
+  - id: two
+    path: docs/b.md
+    intent: "Page two."
+    scope: global
+    audience: [agent]

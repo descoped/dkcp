@@ -1,0 +1,28 @@
+{
+  "description": "Five units with the same trigger, covering the combinations of a not_for match (soft or strict) and a validity window that ended in 2020. The CLI applies not_for and then the temporal filter; the bridge applies them in the other order.",
+  "source": "SPEC.md:4417",
+  "cases": [
+    {
+      "name": "dated",
+      "description": "Both steps apply.",
+      "findings": [
+        "Q6"
+      ],
+      "request": {
+        "question": "ledger",
+        "as_of": "2026-06-15"
+      }
+    },
+    {
+      "name": "all-temporal",
+      "description": "The temporal step is switched off.",
+      "findings": [
+        "Q6"
+      ],
+      "request": {
+        "question": "ledger",
+        "include_all_temporal": true
+      }
+    }
+  ]
+}

@@ -1,0 +1,10 @@
+# Probe for finding P6: a Windows absolute path.
+kcp_version: "0.34"
+project: probe
+version: 1.0.0
+units:
+  - id: guide
+    path: 'C:\Users\guide.md'
+    intent: "What does the guide say?"
+    scope: global
+    audience: [agent]

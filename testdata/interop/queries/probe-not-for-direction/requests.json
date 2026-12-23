@@ -1,0 +1,16 @@
+{
+  "description": "One term, 'login'. The not_for entry of the first unit contains the term; the not_for entry of the second, 'log', is contained in the term.",
+  "cases": [
+    {
+      "name": "one-term",
+      "description": "Which of the two entries fires?",
+      "findings": [
+        "Q9"
+      ],
+      "request": {
+        "question": "login",
+        "as_of": "2026-06-15"
+      }
+    }
+  ]
+}

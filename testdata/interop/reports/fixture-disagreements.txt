@@ -1,0 +1,12 @@
+# Conformance fixtures on which a subject and the suite's expected outcome disagree
+# Rules: conformance/upstream/README.md, applied as written; see docs/interop.md.
+
+kcp-cli: 2 of 67 fixtures disagree
+  edge-cases/valid-empty-units.yaml (VERDICT DIFFERS)
+    valid: expected false, got verdict valid
+  level1/invalid-bad-audience-value.yaml (verdict agrees)
+    warnings: expected at least one, got none besides 1 about a file that does not exist
+
+kcp-java: 0 of 67 fixtures disagree
+
+kcp-python: 0 of 67 fixtures disagree

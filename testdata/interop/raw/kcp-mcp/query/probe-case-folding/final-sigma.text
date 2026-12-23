@@ -1,0 +1,18 @@
+[
+  {
+    "id": "road-guide",
+    "intent": "Page three.",
+    "path": "docs/c.md",
+    "audience": [
+      "agent"
+    ],
+    "uri": "knowledge://probe-case-folding/road-guide",
+    "score": 5,
+    "match_reason": [
+      "trigger"
+    ],
+    "token_estimate": null,
+    "summary_unit": null,
+    "caution": null
+  }
+]

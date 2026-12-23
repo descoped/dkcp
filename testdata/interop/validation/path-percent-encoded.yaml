@@ -1,0 +1,10 @@
+# Probe for finding P6: ".." written as %2e%2e.
+kcp_version: "0.34"
+project: probe
+version: 1.0.0
+units:
+  - id: guide
+    path: docs/%2e%2e/%2e%2e/secret.md
+    intent: "What does the guide say?"
+    scope: global
+    audience: [agent]

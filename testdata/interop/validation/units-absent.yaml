@@ -1,0 +1,4 @@
+# Probe for finding P4: a manifest with no units field at all.
+kcp_version: "0.34"
+project: probe
+version: 1.0.0

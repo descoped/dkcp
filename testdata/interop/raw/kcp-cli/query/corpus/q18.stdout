@@ -1,0 +1,24 @@
+
+[1mSearch: "Which messaging providers are supported?"[0m
+[2mProject: community-wiki | 5 result(s)
+
+[0m[1m1.[0m [36mmessaging[0m[2m [trigger, intent, id][0m
+   How do I decouple microservices from messaging infrastructure using the abstraction layer?
+[2m   messi/index.md | score: 9 | audience: human, agent, developer
+[0m
+[1m2.[0m [36mprojects-index[0m[2m [trigger][0m
+   What open source projects does this community develop and maintain?
+[2m   projects/index.md | score: 5 | audience: human, agent, developer
+[0m
+[1m3.[0m [36mknowledge-hub[0m[2m [intent][0m
+   Which knowledge base sections exist and what does each cover?
+[2m   knowledge/index.md | score: 3 | audience: human, agent, developer, architect
+[0m
+[1m4.[0m [36mllms-index[0m[2m [intent][0m
+   What does this wiki contain and where are the key sections? (machine-readable index)
+[2m   llms.txt | score: 3 | audience: agent
+[0m
+[1m5.[0m [36miam-architecture[0m[2m [intent][0m
+   How is the IAM platform architected and what are its core components?
+[2m   whydah/Architecture-Overview.md | score: 3 | audience: human, agent, architect, developer
+[0m

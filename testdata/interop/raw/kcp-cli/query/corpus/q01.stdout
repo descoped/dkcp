@@ -1,0 +1,24 @@
+
+[1mSearch: "How do I get started with KCP?"[0m
+[2mProject: knowledge-context-protocol | 5 result(s)
+
+[0m[1m1.[0m [36mrfc-0008[0m[2m [intent, trigger][0m
+   RFC-0008 (accepted): agent readiness and budget-constrained selection — how manifest responses rank and filter units by score within a declared token budget, plus freshness_policy. Promoted to SPEC.md §15 in v0.14.
+[2m   RFC-0008-Agent-Readiness.md | score: 29 | audience: human, agent, architect, developer
+[0m
+[1m2.[0m [36mreadme[0m[2m [intent, trigger][0m
+   What is KCP, how does it relate to MCP and llms.txt, and how do I get started?
+[2m   README.md | score: 19 | audience: human, agent
+[0m
+[1m3.[0m [36madoption-guide[0m[2m [intent, trigger][0m
+   How do I retrofit KCP onto an existing project with documentation, skill files, and agent definitions?
+[2m   guides/adopting-kcp-in-existing-projects.md | score: 16 | audience: human, developer
+[0m
+[1m4.[0m [36mrfc-0007[0m[2m [intent, trigger][0m
+   RFC-0007 (accepted): query vocabulary — how agents declare task, audience, token budget, capability requirements, and staleness filters to select units from a manifest. Promoted to SPEC.md §15 in v0.14.
+[2m   RFC-0007-Query-Vocabulary.md | score: 11 | audience: human, agent, architect, developer
+[0m
+[1m5.[0m [36mexample-open-source-wiki[0m[2m [intent][0m
+   How do I structure a large community wiki with topology, dependency chains, and role-based audience targeting?
+[2m   examples/open-source-wiki/knowledge.yaml | score: 9 | audience: developer, agent
+[0m

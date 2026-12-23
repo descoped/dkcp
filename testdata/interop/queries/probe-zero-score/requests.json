@@ -1,0 +1,27 @@
+{
+  "description": "Two units. The term 'restore' is in the first only; the term 'zebra' is in neither.",
+  "cases": [
+    {
+      "name": "one-of-two",
+      "description": "One unit matches, one scores 0.",
+      "findings": [
+        "Q1"
+      ],
+      "request": {
+        "question": "restore",
+        "as_of": "2026-06-15"
+      }
+    },
+    {
+      "name": "none",
+      "description": "No unit matches.",
+      "findings": [
+        "Q1"
+      ],
+      "request": {
+        "question": "zebra",
+        "as_of": "2026-06-15"
+      }
+    }
+  ]
+}

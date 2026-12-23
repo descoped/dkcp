@@ -1,0 +1,10 @@
+# Probe for finding P6: a URL in path.
+kcp_version: "0.34"
+project: probe
+version: 1.0.0
+units:
+  - id: guide
+    path: "https://example.com/guide.md"
+    intent: "What does the guide say?"
+    scope: global
+    audience: [agent]

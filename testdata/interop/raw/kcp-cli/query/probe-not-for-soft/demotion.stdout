@@ -1,0 +1,28 @@
+
+[1mSearch: "ledger"[0m
+[2mProject: probe-not-for-soft | 5 result(s)
+
+[0m[1m1.[0m [36mscore-ten[0m[2m [trigger][0m
+   Page one.
+[2m   docs/a.md | score: 5 | audience: agent
+[0m   [33m⚠ not_for match: 'ledger archive requests'[0m
+
+[1m2.[0m [36mscore-five[0m[2m [trigger][0m
+   Page two.
+[2m   docs/b.md | score: 2 | audience: agent
+[0m   [33m⚠ not_for match: 'ledger archive requests'[0m
+
+[1m3.[0m [36mscore-three[0m[2m [intent][0m
+   Where is the ledger kept?
+[2m   docs/c.md | score: 1 | audience: agent
+[0m   [33m⚠ not_for match: 'ledger archive requests'[0m
+
+[1m4.[0m [36mledger[0m[2m [id][0m
+   Page four.
+[2m   docs/d.md | score: 1 | audience: agent
+[0m   [33m⚠ not_for match: 'ledger archive requests'[0m
+
+[1m5.[0m [36mcontrol[0m[2m [path][0m
+   Page five.
+[2m   docs/ledger.md | score: 1 | audience: agent
+[0m

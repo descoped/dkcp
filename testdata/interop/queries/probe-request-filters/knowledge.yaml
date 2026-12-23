@@ -1,0 +1,30 @@
+# Probe: the audience, scope and deprecated filters.
+kcp_version: "0.34"
+project: probe-request-filters
+version: 1.0.0
+units:
+  - id: for-agents
+    path: docs/a.md
+    intent: "Page."
+    scope: global
+    audience: [agent]
+    triggers: [handbook]
+  - id: for-humans
+    path: docs/b.md
+    intent: "Page."
+    scope: global
+    audience: [human]
+    triggers: [handbook]
+  - id: module-scope
+    path: docs/c.md
+    intent: "Page."
+    scope: module
+    audience: [agent]
+    triggers: [handbook]
+  - id: retired
+    path: docs/d.md
+    intent: "Page."
+    scope: global
+    audience: [agent]
+    deprecated: true
+    triggers: [handbook]

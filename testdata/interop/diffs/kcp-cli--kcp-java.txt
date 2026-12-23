@@ -1,0 +1,217 @@
+# kcp-cli against kcp-java
+
+validate conformance/upstream/fixtures/edge-cases/valid-empty-units.yaml
+  verdict
+    kcp-cli   valid
+    kcp-java  invalid
+  error_count
+    kcp-cli   0
+    kcp-java  1
+  warning_count
+    kcp-cli   1
+    kcp-java  0
+
+validate conformance/upstream/fixtures/level1/invalid-bad-audience-value.yaml
+  warning_count
+    kcp-cli   1
+    kcp-java  2
+
+validate conformance/upstream/fixtures/level1/invalid-missing-id.yaml
+  warning_count
+    kcp-cli   1
+    kcp-java  0
+
+validate conformance/upstream/fixtures/level2/valid-with-discovery.yaml
+  warning_count
+    kcp-cli   9
+    kcp-java  8
+
+validate conformance/upstream/fixtures/level2/valid-with-hints.yaml
+  warning_count
+    kcp-cli   3
+    kcp-java  2
+
+validate testdata/corpus/upstream/examples/a2a-agent-card/knowledge.yaml
+  warning_count
+    kcp-cli   3
+    kcp-java  6
+
+validate testdata/corpus/upstream/examples/api-platform-rate-limits/knowledge.yaml
+  warning_count
+    kcp-cli   6
+    kcp-java  7
+
+validate testdata/corpus/upstream/examples/hints-and-chunking/knowledge.yaml
+  warning_count
+    kcp-cli   7
+    kcp-java  6
+
+validate testdata/corpus/upstream/examples/regulated-data/knowledge.yaml
+  warning_count
+    kcp-cli   5
+    kcp-java  6
+
+validate testdata/corpus/upstream/examples/scenario1-energy-metering/knowledge.yaml
+  warning_count
+    kcp-cli   6
+    kcp-java  7
+
+validate testdata/corpus/upstream/examples/scenario2-legal-delegation/knowledge.yaml
+  warning_count
+    kcp-cli   5
+    kcp-java  6
+
+validate testdata/corpus/upstream/examples/scenario3-financial-aml/knowledge.yaml
+  warning_count
+    kcp-cli   6
+    kcp-java  9
+
+validate testdata/corpus/upstream/examples/temporal-validity/knowledge.yaml
+  warning_count
+    kcp-cli   0
+    kcp-java  1
+
+validate testdata/interop/queries/probe-budget/knowledge.yaml
+  warning_count
+    kcp-cli   5
+    kcp-java  4
+
+validate testdata/interop/queries/probe-temporal-date-datetime/knowledge.yaml
+  warning_count
+    kcp-cli   7
+    kcp-java  8
+
+validate testdata/interop/queries/probe-trigger-limits/knowledge.yaml
+  warning_count
+    kcp-cli   3
+    kcp-java  6
+
+validate testdata/interop/queries/spec-15-10-1/knowledge.yaml
+  warning_count
+    kcp-cli   5
+    kcp-java  4
+
+validate testdata/interop/queries/spec-15-10-2/knowledge.yaml
+  verdict
+    kcp-cli   invalid
+    kcp-java  valid
+  error_count
+    kcp-cli   2
+    kcp-java  0
+
+validate testdata/interop/validation/alias-expansion-7-levels.yaml
+  verdict
+    kcp-cli   valid
+    kcp-java  invalid
+  parse_error
+    kcp-cli   false
+    kcp-java  true
+  error_count
+    kcp-cli   0
+    kcp-java  1
+  warning_count
+    kcp-cli   1
+    kcp-java  0
+
+validate testdata/interop/validation/id-outside-pattern.yaml
+  warning_count
+    kcp-cli   1
+    kcp-java  2
+
+validate testdata/interop/validation/path-backslash.yaml
+  verdict
+    kcp-cli   invalid
+    kcp-java  valid
+  parse_error
+    kcp-cli   true
+    kcp-java  false
+  error_count
+    kcp-cli   1
+    kcp-java  0
+  warning_count
+    kcp-cli   0
+    kcp-java  1
+
+validate testdata/interop/validation/scalar-audience-not-a-list.yaml
+  verdict
+    kcp-cli   valid
+    kcp-java  invalid
+  parse_error
+    kcp-cli   false
+    kcp-java  true
+  error_count
+    kcp-cli   0
+    kcp-java  1
+  warning_count
+    kcp-cli   1
+    kcp-java  0
+
+validate testdata/interop/validation/scalar-dates-unquoted.yaml
+  warning_count
+    kcp-cli   2
+    kcp-java  1
+
+validate testdata/interop/validation/scalar-kcp-version-number.yaml
+  verdict
+    kcp-cli   valid
+    kcp-java  invalid
+  parse_error
+    kcp-cli   false
+    kcp-java  true
+  error_count
+    kcp-cli   0
+    kcp-java  1
+  warning_count
+    kcp-cli   1
+    kcp-java  0
+
+validate testdata/interop/validation/scalar-version-number.yaml
+  verdict
+    kcp-cli   valid
+    kcp-java  invalid
+  parse_error
+    kcp-cli   false
+    kcp-java  true
+  error_count
+    kcp-cli   0
+    kcp-java  1
+  warning_count
+    kcp-cli   1
+    kcp-java  0
+
+validate testdata/interop/validation/triggers-nested-list.yaml
+  verdict
+    kcp-cli   valid
+    kcp-java  error
+  error_count
+    kcp-cli   0
+    kcp-java  1
+  warning_count
+    kcp-cli   1
+    kcp-java  0
+
+validate testdata/interop/validation/unit-without-audience.yaml
+  verdict
+    kcp-cli   invalid
+    kcp-java  valid
+  error_count
+    kcp-cli   1
+    kcp-java  0
+
+validate testdata/interop/validation/units-absent.yaml
+  verdict
+    kcp-cli   valid
+    kcp-java  invalid
+  error_count
+    kcp-cli   0
+    kcp-java  1
+  warning_count
+    kcp-cli   1
+    kcp-java  0
+
+validate testdata/interop/validation/unknown-values.yaml
+  warning_count
+    kcp-cli   4
+    kcp-java  6
+
+52 differences in 29 inputs

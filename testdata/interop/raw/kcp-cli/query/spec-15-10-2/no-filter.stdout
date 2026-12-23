@@ -1,0 +1,12 @@
+
+[1mSearch: "deploy"[0m
+[2mProject: deploy-docs | 2 result(s)
+
+[0m[1m1.[0m [36mdeploy-to-prod[0m[2m [trigger, intent, id, path][0m
+   How do I deploy the service to the production Kubernetes cluster?
+[2m   runbooks/deploy-prod.md | score: 10 | audience: all
+[0m
+[1m2.[0m [36mdeploy-overview[0m[2m [trigger, intent, id, path][0m
+   What is the deployment architecture and release process?
+[2m   docs/deploy-overview.md | score: 10 | audience: all
+[0m

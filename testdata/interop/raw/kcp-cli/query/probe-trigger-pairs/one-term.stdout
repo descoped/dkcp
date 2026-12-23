@@ -1,0 +1,12 @@
+
+[1mSearch: "deploy"[0m
+[2mProject: probe-trigger-pairs | 2 result(s)
+
+[0m[1m1.[0m [36malpha[0m[2m [trigger][0m
+   How is a new version brought into service?
+[2m   docs/alpha.md | score: 15 | audience: agent
+[0m
+[1m2.[0m [36mbeta[0m[2m [trigger][0m
+   How is a change taken back out of service?
+[2m   docs/beta.md | score: 5 | audience: agent
+[0m

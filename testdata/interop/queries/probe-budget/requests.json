@@ -1,0 +1,62 @@
+{
+  "description": "Units of 9000 tokens (with a 400-token summary unit), 3000 tokens and no estimate, scoring 10, 5 and 3 for the term 'handbook'. Under max_token_budget 1000 with include_summaries, SPEC §15.5 selects the summary in place of the large unit, skips the medium unit and includes the unit with no estimate.",
+  "source": "SPEC.md:4143-4155",
+  "cases": [
+    {
+      "name": "no-budget",
+      "description": "No budget.",
+      "findings": [
+        "Q4",
+        "Q5",
+        "X8"
+      ],
+      "request": {
+        "question": "handbook",
+        "as_of": "2026-06-15"
+      }
+    },
+    {
+      "name": "budget-1000",
+      "description": "max_token_budget 1000 with include_summaries.",
+      "findings": [
+        "Q4",
+        "Q5",
+        "X8"
+      ],
+      "request": {
+        "question": "handbook",
+        "as_of": "2026-06-15",
+        "max_token_budget": 1000,
+        "include_summaries": true
+      }
+    },
+    {
+      "name": "budget-0",
+      "description": "max_token_budget 0.",
+      "findings": [
+        "Q5",
+        "X8"
+      ],
+      "request": {
+        "question": "handbook",
+        "as_of": "2026-06-15",
+        "max_token_budget": 0
+      }
+    },
+    {
+      "name": "cli-flag",
+      "description": "The CLI given a --max-token-budget flag that its usage text does not list.",
+      "findings": [
+        "X8"
+      ],
+      "request": {
+        "question": "handbook",
+        "as_of": "2026-06-15",
+        "raw_cli_args": [
+          "--max-token-budget",
+          "1000"
+        ]
+      }
+    }
+  ]
+}

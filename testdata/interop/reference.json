@@ -1,0 +1,17 @@
+{
+  "libraries": {
+    "pyyaml": "6.0.5",
+    "snakeyaml": "2.7"
+  },
+  "subjects": {
+    "kcp-cli": "0.34.0",
+    "kcp-java": "0.34.0",
+    "kcp-mcp": "0.34.0",
+    "kcp-python": "0.34.0"
+  },
+  "upstream": {
+    "commit": "b5d39abdcf7719c9145634c085b9ed5f3dfba514",
+    "repository": "https://github.com/Cantara/knowledge-context-protocol",
+    "tag": "v0.34.0"
+  }
+}

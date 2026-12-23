@@ -1,0 +1,75 @@
+[
+  {
+    "id": "mfa-policy-2026",
+    "intent": "What MFA requirements apply to agent authentication (current policy)?",
+    "path": "policies/mfa-2026.md",
+    "audience": [
+      "developer",
+      "operator",
+      "agent"
+    ],
+    "uri": "knowledge://platform-security/mfa-policy-2026",
+    "score": 24,
+    "match_reason": [
+      "intent",
+      "trigger",
+      "id",
+      "path"
+    ],
+    "token_estimate": null,
+    "summary_unit": null,
+    "caution": null
+  },
+  {
+    "id": "gdpr-retention",
+    "intent": "What are the GDPR data retention rules for this platform?",
+    "path": "compliance/gdpr-retention.md",
+    "audience": [
+      "operator",
+      "agent",
+      "security_auditor"
+    ],
+    "uri": "knowledge://platform-security/gdpr-retention",
+    "score": 12,
+    "match_reason": [
+      "intent"
+    ],
+    "token_estimate": null,
+    "summary_unit": null,
+    "caution": null
+  },
+  {
+    "id": "overview",
+    "intent": "What is the platform security knowledge base and how is it versioned over time?",
+    "path": "README.md",
+    "audience": [
+      "human",
+      "agent"
+    ],
+    "uri": "knowledge://platform-security/overview",
+    "score": 9,
+    "match_reason": [
+      "intent"
+    ],
+    "token_estimate": null,
+    "summary_unit": null,
+    "caution": null
+  },
+  {
+    "id": "db-runbook-postmigration",
+    "intent": "How do I deploy to the database after the Q2 migration completes?",
+    "path": "ops/deploy-postmigration.md",
+    "audience": [
+      "operator",
+      "agent"
+    ],
+    "uri": "knowledge://platform-security/db-runbook-postmigration",
+    "score": 3,
+    "match_reason": [
+      "intent"
+    ],
+    "token_estimate": null,
+    "summary_unit": null,
+    "caution": null
+  }
+]

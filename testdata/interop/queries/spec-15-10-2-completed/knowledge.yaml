@@ -1,0 +1,25 @@
+# SPEC.md §15.10.2 (lines 4279-4317 at v0.34.0) with the two fields a unit needs to be valid, scope and audience,
+# added to each unit. Everything else is as printed in the example. The TypeScript bridge refuses to serve the
+# example as printed, because its validator requires audience.
+kcp_version: "0.34"
+project: deploy-docs
+version: 1.0.0
+units:
+  - id: deploy-to-prod
+    path: runbooks/deploy-prod.md
+    intent: "How do I deploy the service to the production Kubernetes cluster?"
+    scope: global
+    audience: [agent]
+    triggers: [deploy, production, kubernetes, rollout]
+    requires_capabilities: [tool:kubectl, permission:deploy-prod]
+    hints:
+      token_estimate: 3200
+
+  - id: deploy-overview
+    path: docs/deploy-overview.md
+    intent: "What is the deployment architecture and release process?"
+    scope: global
+    audience: [agent]
+    triggers: [deploy, release, architecture]
+    hints:
+      token_estimate: 1400

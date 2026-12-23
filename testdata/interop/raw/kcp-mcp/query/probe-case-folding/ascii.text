@@ -1,0 +1,18 @@
+[
+  {
+    "id": "ascii-guide",
+    "intent": "Page four.",
+    "path": "docs/d.md",
+    "audience": [
+      "agent"
+    ],
+    "uri": "knowledge://probe-case-folding/ascii-guide",
+    "score": 5,
+    "match_reason": [
+      "trigger"
+    ],
+    "token_estimate": null,
+    "summary_unit": null,
+    "caution": null
+  }
+]

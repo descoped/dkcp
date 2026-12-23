@@ -1,0 +1,24 @@
+
+[1mSearch: "How does federation across repositories work?"[0m
+[2mProject: knowledge-context-protocol | 5 result(s)
+
+[0m[1m1.[0m [36mrfc-0003[0m[2m [intent, trigger, path][0m
+   How should KCP support cross-manifest federation — linking knowledge across repositories and teams via a DAG manifests block with local authority?
+[2m   RFC-0003-Federation.md | score: 18 | audience: human, agent, architect, developer
+[0m
+[1m2.[0m [36mexample-federation[0m[2m [intent, trigger, id, path][0m
+   How do I federate multiple knowledge manifests across repositories using the DAG manifests block?
+[2m   examples/federation/knowledge.yaml | score: 16 | audience: developer, agent, architect
+[0m
+[1m3.[0m [36mrfc-0011[0m[2m [trigger, intent, path][0m
+   RFC-0011 (RFC): organisational federation patterns — hub-and-spoke and multi-org topologies layered over the section 3.6 federation core.
+[2m   RFC-0011-Org-Federation.md | score: 14 | audience: human, agent, architect
+[0m
+[1m4.[0m [36mrfc-0021[0m[2m [trigger, intent, path][0m
+   RFC-0021 (accepted): federation-level temporal validity — manifests[].temporal lets a hub declare when a federated source is relevant; bridges skip out-of-window sub-manifests before fetching. Promoted to SPEC.md section 3.6 in v0.21; conformance C18.
+[2m   RFC-0021-Federation-Temporal.md | score: 9 | audience: human, agent, architect, developer
+[0m
+[1m5.[0m [36mexample-well-known-discovery[0m[2m [intent][0m
+   How does /.well-known/kcp.json discovery work? How do agents find a project's knowledge manifest automatically?
+[2m   examples/well-known-discovery/README.md | score: 9 | audience: developer, agent
+[0m

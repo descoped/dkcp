@@ -1,0 +1,18 @@
+{
+  "description": "The worked example of SPEC §15.10.3: federation scope. Only the hub is local. The spec's response gives the local unit portal-getting-started a score of 1 for path(\"api-key\") on docs/getting-started.md.",
+  "source": "SPEC.md:4319-4361",
+  "cases": [
+    {
+      "name": "as-printed",
+      "description": "The request of the example.",
+      "findings": [
+        "Q1"
+      ],
+      "request": {
+        "question": "api-key authentication",
+        "as_of": "2026-06-15",
+        "federation_scope": "declared"
+      }
+    }
+  ]
+}

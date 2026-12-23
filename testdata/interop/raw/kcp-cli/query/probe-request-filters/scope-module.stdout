@@ -1,0 +1,20 @@
+
+[1mSearch: "handbook"[0m
+[2mProject: probe-request-filters | 4 result(s)
+
+[0m[1m1.[0m [36mfor-agents[0m[2m [trigger][0m
+   Page.
+[2m   docs/a.md | score: 5 | audience: agent
+[0m
+[1m2.[0m [36mfor-humans[0m[2m [trigger][0m
+   Page.
+[2m   docs/b.md | score: 5 | audience: human
+[0m
+[1m3.[0m [36mmodule-scope[0m[2m [trigger][0m
+   Page.
+[2m   docs/c.md | score: 5 | audience: agent
+[0m
+[1m4.[0m [36mretired[0m[2m [trigger][0m
+   Page.
+[2m   docs/d.md | score: 5 | audience: agent
+[0m

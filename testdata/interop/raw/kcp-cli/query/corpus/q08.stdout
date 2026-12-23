@@ -1,0 +1,24 @@
+
+[1mSearch: "How do agents select units within a token budget?"[0m
+[2mProject: knowledge-context-protocol | 5 result(s)
+
+[0m[1m1.[0m [36mrfc-0008[0m[2m [intent, trigger][0m
+   RFC-0008 (accepted): agent readiness and budget-constrained selection — how manifest responses rank and filter units by score within a declared token budget, plus freshness_policy. Promoted to SPEC.md §15 in v0.14.
+[2m   RFC-0008-Agent-Readiness.md | score: 30 | audience: human, agent, architect, developer
+[0m
+[1m2.[0m [36mrfc-0007[0m[2m [intent, trigger][0m
+   RFC-0007 (accepted): query vocabulary — how agents declare task, audience, token budget, capability requirements, and staleness filters to select units from a manifest. Promoted to SPEC.md §15 in v0.14.
+[2m   RFC-0007-Query-Vocabulary.md | score: 20 | audience: human, agent, architect, developer
+[0m
+[1m3.[0m [36mexample-hints-and-chunking[0m[2m [intent, trigger][0m
+   How do I declare token estimates, load strategies, and chunking relationships to help agents manage context windows?
+[2m   examples/hints-and-chunking/knowledge.yaml | score: 14 | audience: developer, agent
+[0m
+[1m4.[0m [36mrfc-0006[0m[2m [trigger, intent][0m
+   RFC-0006 (accepted): context window hints — token estimates, load strategies, summary relationships, and chunking — fully promoted to SPEC.md §4.10 in v0.4.
+[2m   RFC-0006-Context-Window-Hints.md | score: 8 | audience: human, agent, architect, developer
+[0m
+[1m5.[0m [36mrfc-0005[0m[2m [intent][0m
+   How should KCP declare payment methods and rate limits so agents can plan resource costs before attempting access? The `payment.default_tier` field was promoted to SPEC.md §4.14 in v0.5; `rate_limits` promoted to core in v0.8; the payment methods and x402 blocks remain RFC.
+[2m   RFC-0005-Payment-and-Rate-Limits.md | score: 6 | audience: human, agent, architect, developer
+[0m

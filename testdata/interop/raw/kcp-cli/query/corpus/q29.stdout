@@ -1,0 +1,20 @@
+
+[1mSearch: "What are the MFA requirements for authentication?"[0m
+[2mProject: platform-security | 4 result(s)
+
+[0m[1m1.[0m [36mmfa-policy-2026[0m[2m [intent, trigger, id, path][0m
+   What MFA requirements apply to agent authentication (current policy)?
+[2m   policies/mfa-2026.md | score: 24 | audience: developer, operator, agent
+[0m
+[1m2.[0m [36mgdpr-retention[0m[2m [intent][0m
+   What are the GDPR data retention rules for this platform?
+[2m   compliance/gdpr-retention.md | score: 12 | audience: operator, agent, security_auditor
+[0m
+[1m3.[0m [36moverview[0m[2m [intent][0m
+   What is the platform security knowledge base and how is it versioned over time?
+[2m   README.md | score: 9 | audience: human, agent
+[0m
+[1m4.[0m [36mdb-runbook-postmigration[0m[2m [intent][0m
+   How do I deploy to the database after the Q2 migration completes?
+[2m   ops/deploy-postmigration.md | score: 3 | audience: operator, agent
+[0m

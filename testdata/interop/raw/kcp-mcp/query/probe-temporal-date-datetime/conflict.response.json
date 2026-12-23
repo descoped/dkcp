@@ -1,0 +1,1 @@
+{"result":{"content":[{"type":"text","text":"{\"error\":\"temporal_query_conflict\",\"message\":\"as_of and include_all_temporal are mutually exclusive\"}"}],"isError":true},"jsonrpc":"2.0","id":3}

@@ -535,6 +535,10 @@ the edges. The full evidence, with the probes that were run, is in
 | SG10 | A vector says `malformed` or `invalid` and never why, so a verifier that refuses everything for one wrong reason passes (instance of C3) | 2 | Sixteen reason codes for a malformed envelope and five for a failed candidate; the vector tests assert the code | A `reason` member in each vector and a short normative list of codes |
 | SG11 | The suite's README still says no test reads the hybrid vectors and no implementation verifies the algorithm (instance of C5) | 3 | None needed | Bring the README up to date |
 
+**SG1, seen from the reference tools.** The interoperability harness found the same defect independently:
+at the tag `kcp render` refuses upstream's manifest (`tier=failed`) and the reference bridge refuses to serve it,
+so all 16 questions over that manifest fail (section 11).
+
 **Confirmed: T1, T2 and R6.** The package has no canonicalisation step and needed none. A trailing newline, CRLF
 line endings, a byte order mark or one changed bit each make a signature fail, for both algorithms.
 
@@ -650,3 +654,66 @@ be checked, and `dkcp eval` gives the deterministic half of it.
 | Q1, Q3, C1 | The central algorithm has three versions and no test |
 | P1, P4, P6 | Value typing, required fields and paths are where two parsers differ on ordinary manifests |
 | T2, T3, T7 | Signatures that fail on Windows checkouts, rollback, and the fetch guard |
+
+---
+
+## 11. What the reference implementations do (run at v0.34.0)
+
+The interoperability harness (`internal/interop`, [`docs/interop.md`](interop.md)) builds the reference tools at
+tag `v0.34.0` and records their output: the TypeScript CLI (`kcp-cli`), the TypeScript MCP bridge (`kcp-mcp`), the
+Python parser with PyYAML 6.0.5 and the Java parser with SnakeYAML 2.7. Each claim this register makes about the
+reference code was run. The inputs, commands and verbatim output for every row are in
+[`findings-inbox/interop.md`](findings-inbox/interop.md) and `testdata/interop/`.
+
+| Finding | Verdict | What the tools do |
+|---|---|---|
+| S2 | confirmed | `"0.20"` is not enforced. An unknown version warns, and the CLI says "processing as 0.8" where Python and Java say "0.9" |
+| P1 | confirmed | `version: 1.10` prints as `1.1` in Python and is a parse error in Java. `audience: agent` is silent in the CLI, read as five one-letter audiences in Python, and a parse error in Java. A nested list in `triggers` crashes Java with an uncaught `ClassCastException`. An unquoted date in `temporal` makes the unit never active in the CLI and the bridge |
+| P2 | confirmed | All three tools already emit near-miss and malformed-boolean diagnostics, so the sentence at `:159-161` (no diagnostics channel) is out of date |
+| P3 | confirmed | The CLI warns on unknown `kind`, `access`, `sensitivity`; Python and Java also on `format`, `update_frequency`, `audience`. 7 of the 26 upstream example manifests use an audience value outside the vocabulary |
+| P4 | confirmed | A missing `scope` is accepted by all three. A missing `audience` is rejected only by the CLI. Empty `units` is valid with a warning in the CLI and invalid in Python and Java. The bridge will not start on the units of the spec's own example §15.10.2, because they have no `audience` |
+| P5 | corrected | Duplicate ids warn, but "first wins" does not hold: the CLI returns both units and in the bridge the last one wins. The CLI is silent on an id outside the pattern |
+| P6 | confirmed | `..` and absolute paths are parse errors in all three. A backslash traversal only in the CLI. URLs, `file:`, Windows drive paths and percent-encoded dot segments are accepted everywhere |
+| P7, X6 | corrected | No size or unit-count limit anywhere (a 10,001-unit manifest loads). Alias expansion is unbounded in TypeScript and Python; Java is bounded by SnakeYAML's default of 50 aliases |
+| P8 | corrected | The CLI never warns; Python warns over 60 characters and over 20 triggers; Java counts UTF-16 units (31 emoji warn). Nothing truncates: text past character 60 and the 21st trigger both match at query time |
+| Q1, X7 | confirmed | +5 per (term, trigger) pair (15 where the table gives 5); `id` and `path` score separately. The examples of §15.10 give 18, 12, 4, 1 (printed 10, 5, 3); 10 and 10 with two units (printed 6, one unit); and no match at all for §15.10.3 |
+| Q2 | observed | `istanbul` does not match `İstanbul`, `STRASSE` does not match `Straße`, a medial sigma does not match a final sigma |
+| Q4, Q5, X8 | confirmed | No budget, capability or staleness filter in the CLI or the TypeScript bridge. The bridge accepts the fields silently. In the CLI `--max-token-budget 1000` turns `1000` into a search term |
+| Q6 | confirmed by reading | The two tools order `not_for` and temporal differently; the steps commute, so no result differs. The CLI has no audience, scope or deprecated filter and returns deprecated units |
+| Q7 | confirmed | Bounds are compared as strings: `as_of 2026-06-01` excludes `valid_from 2026-06-01T12:00:00Z` |
+| Q8 | confirmed | Undeclared sensitivity passes `sensitivity_max: public`. The root `compliance.sensitivity` is ignored for an undeclared unit. An unknown ceiling value lets everything through |
+| Q9 | confirmed | The entry contains the term; soft demotion is `max(1, floor(score/2))`. A demoted unit does not rank below an equal undemoted one |
+| Q10 | corrected | The bridge returns `id`, not `unit_id`, and no `source_manifest`. It does not return the `temporal` block under `include_all_temporal`; it adds a caution. `temporal_query_conflict` is an `isError` tool result in the bridge; the CLI lets `include_all_temporal` win silently. An empty query does not match all units |
+| X9 | confirmed | The TypeScript bridge writes no usage database, and `kcp stats` reports no data |
+| X10 | confirmed | `import-okf` writes `depends_on: [events]` for a unit whose id is `event-catalogue` |
+| X11 | confirmed | The bridge reports 0.6.0; `import-okf` writes `"0.21"`; the Python and Java `init` write `"0.11"` |
+
+**The suite against its own reference tools.** Of the 67 fixtures, Python and Java agree with all. The CLI
+disagrees with two: `edge-cases/valid-empty-units` (expected invalid, the CLI says valid) and
+`level1/invalid-bad-audience-value` (expected a warning, the CLI gives none). Three fixtures pass only through
+`parse_error_also_acceptable`.
+
+### Q12. The CLI and the bridge are two query engines (priority 1, new)
+
+- **Evidence (run).** The spec defines a query over `terms` (a list). It does not define how a question in free
+  text becomes terms, and both tools take free text. The CLI splits on white space and drops words of two
+  characters or fewer; the bridge keeps every word. Neither removes punctuation, so `how do I deploy?`, the CLI's
+  own usage example, loses its only useful term to the question mark. On 30 natural questions over the upstream
+  manifests the two tools disagree on 11 of the 14 the bridge can answer.
+- **The worst effect.** In the bridge the word "I" is a term, and `not_for` matches by substring, so the word "I"
+  fires every `not_for` entry that contains the letter i. Under `not_for_strict` the unit is removed for any
+  question with "I" in it.
+- **Recommendation.** The spec defines the step from text to terms once, as part of §15: fold case, split on
+  Unicode white space, trim punctuation at both ends of each word, drop empty words and duplicates. `not_for`
+  matching needs a guard against very short terms; which one (a minimum length, or matching whole words) is to be
+  measured, together with Q9.
+- **Fixture.** Pending: vectors of a question in text with the expected terms come with `query.SplitQuestion`.
+  The harness inputs `probe-punctuation` and the questions in `testdata/interop/questions.json` record what the
+  reference tools do today.
+- **dkcp until then.** The engine takes terms as given. `query.SplitQuestion` will implement the rule above and be the
+  only way text becomes terms, in the CLI and in the MCP server alike.
+
+### Smaller observations
+
+- The reference validators read the wall clock for "is in the past" warnings, so a validation result depends on
+  the day it is run. dkcp takes the evaluation time as a parameter everywhere.

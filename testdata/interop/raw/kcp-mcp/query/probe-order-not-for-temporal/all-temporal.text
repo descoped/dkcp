@@ -1,0 +1,66 @@
+[
+  {
+    "id": "expired-only",
+    "intent": "Page.",
+    "path": "docs/d.md",
+    "audience": [
+      "agent"
+    ],
+    "uri": "knowledge://probe-order/expired-only",
+    "score": 5,
+    "match_reason": [
+      "trigger"
+    ],
+    "token_estimate": null,
+    "summary_unit": null,
+    "caution": "temporal filtering bypassed (include_all_temporal)"
+  },
+  {
+    "id": "plain",
+    "intent": "Page.",
+    "path": "docs/e.md",
+    "audience": [
+      "agent"
+    ],
+    "uri": "knowledge://probe-order/plain",
+    "score": 5,
+    "match_reason": [
+      "trigger"
+    ],
+    "token_estimate": null,
+    "summary_unit": null,
+    "caution": "temporal filtering bypassed (include_all_temporal)"
+  },
+  {
+    "id": "soft-and-expired",
+    "intent": "Page.",
+    "path": "docs/a.md",
+    "audience": [
+      "agent"
+    ],
+    "uri": "knowledge://probe-order/soft-and-expired",
+    "score": 2,
+    "match_reason": [
+      "trigger"
+    ],
+    "token_estimate": null,
+    "summary_unit": null,
+    "caution": "not_for match: 'ledger archive'; temporal filtering bypassed"
+  },
+  {
+    "id": "soft-and-active",
+    "intent": "Page.",
+    "path": "docs/c.md",
+    "audience": [
+      "agent"
+    ],
+    "uri": "knowledge://probe-order/soft-and-active",
+    "score": 2,
+    "match_reason": [
+      "trigger"
+    ],
+    "token_estimate": null,
+    "summary_unit": null,
+    "caution": "not_for match: 'ledger archive'; temporal filtering bypassed"
+  }
+]

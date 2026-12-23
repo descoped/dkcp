@@ -1,0 +1,53 @@
+# Finding X9: `kcp stats` reads <home>/.kcp/usage.db. The home directory is empty at the start.
+
+$ kcp stats
+[exit 1]
+--- stderr
+No usage data at <home>/.kcp/usage.db
+Start using kcp-mcp v0.15.0+ to begin collecting statistics.
+
+$ kcp stats --json
+[exit 1]
+--- stdout
+{"error":"no_data","db_path":"<home>/.kcp/usage.db","message":"No usage data found. Use kcp-mcp v0.15.0+ to start collecting."}
+#
+# The TypeScript bridge then serves a manifest: one search_knowledge call and one get_unit call.
+
+> tools/call search_knowledge
+[isError false]
+--- text
+[
+  {
+    "id": "readme",
+    "intent": "What is in the readme?",
+    "path": "README.md",
+    "audience": [
+      "agent"
+    ],
+    "uri": "knowledge://transcript/readme",
+    "score": 5,
+    "match_reason": [
+      "intent",
+      "id",
+      "path"
+    ],
+    "token_estimate": 10,
+    "summary_unit": null,
+    "caution": null
+  }
+]
+
+> tools/call get_unit
+[isError false]
+--- text
+# Readme
+
+# <home>/.kcp/usage.db exists: false
+
+# <home>/.kcp exists: false
+
+$ kcp stats
+[exit 1]
+--- stderr
+No usage data at <home>/.kcp/usage.db
+Start using kcp-mcp v0.15.0+ to begin collecting statistics.

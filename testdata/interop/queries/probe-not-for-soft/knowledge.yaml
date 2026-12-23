@@ -1,0 +1,36 @@
+# Probe: the arithmetic of a soft not_for match.
+kcp_version: "0.34"
+project: probe-not-for-soft
+version: 1.0.0
+units:
+  - id: score-ten
+    path: docs/a.md
+    intent: "Page one."
+    scope: global
+    audience: [agent]
+    triggers: [ledger, ledger export]
+    not_for: ["ledger archive requests"]
+  - id: score-five
+    path: docs/b.md
+    intent: "Page two."
+    scope: global
+    audience: [agent]
+    triggers: [ledger]
+    not_for: ["ledger archive requests"]
+  - id: score-three
+    path: docs/c.md
+    intent: "Where is the ledger kept?"
+    scope: global
+    audience: [agent]
+    not_for: ["ledger archive requests"]
+  - id: ledger
+    path: docs/d.md
+    intent: "Page four."
+    scope: global
+    audience: [agent]
+    not_for: ["ledger archive requests"]
+  - id: control
+    path: docs/ledger.md
+    intent: "Page five."
+    scope: global
+    audience: [agent]

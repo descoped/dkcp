@@ -1,0 +1,872 @@
+[
+  {
+    "exit_code": 0,
+    "input": ".interop/gen/limits-10001-units.yaml",
+    "stderr": "",
+    "stdout": "\n\u001b[1m.interop/gen/limits-10001-units.yaml\u001b[0m \u001b[2m(10001 units, kcp_version: 0.34)\u001b[0m\n\n\u001b[32m✓ Valid — no errors or warnings\n\n\u001b[0m"
+  },
+  {
+    "exit_code": 0,
+    "input": "conformance/upstream/fixtures/diagnostics/near-miss-and-malformed.yaml",
+    "stderr": "",
+    "stdout": "\n\u001b[1mconformance/upstream/fixtures/diagnostics/near-miss-and-malformed.yaml\u001b[0m \u001b[2m(3 units, kcp_version: 0.30)\u001b[0m\n\n\u001b[1m\u001b[33m⚠ 2 warnings:\n\u001b[0m\u001b[0m  \u001b[33m●\u001b[0m unit 'malformed-value': 'load_eligible' is \"ture\", which is not a boolean — YAML 1.2 requires true/false (§2.1); the field reads as undeclared\n  \u001b[33m●\u001b[0m unit 'misspelled-field': unknown field 'laod_eligible' — did you mean 'load_eligible'? (ignored per §2)\n\n"
+  },
+  {
+    "exit_code": 1,
+    "input": "conformance/upstream/fixtures/edge-cases/duplicate-task-type-and-agent-ids.yaml",
+    "stderr": "",
+    "stdout": "\n\u001b[1mconformance/upstream/fixtures/edge-cases/duplicate-task-type-and-agent-ids.yaml\u001b[0m \u001b[2m(1 unit, kcp_version: 0.27)\u001b[0m\n\n\u001b[1m\u001b[31m✗ 2 errors:\n\u001b[0m\u001b[0m  \u001b[31m●\u001b[0m Duplicate task_types[].id: 'dup-task'\n  \u001b[31m●\u001b[0m Duplicate agents[].id: 'dup-agent'\n\n\u001b[1m\u001b[33m⚠ 1 warning:\n\u001b[0m\u001b[0m  \u001b[33m●\u001b[0m Unit 'overview': file not found on disk: 'docs/overview.md'\n\n"
+  },
+  {
+    "exit_code": 0,
+    "input": "conformance/upstream/fixtures/edge-cases/federation-cycle.yaml",
+    "stderr": "",
+    "stdout": "\n\u001b[1mconformance/upstream/fixtures/edge-cases/federation-cycle.yaml\u001b[0m \u001b[2m(1 unit, kcp_version: 0.10)\u001b[0m\n\n\u001b[1m\u001b[33m⚠ 1 warning:\n\u001b[0m\u001b[0m  \u001b[33m●\u001b[0m Unit 'overview': file not found on disk: 'docs/overview.md'\n\n"
+  },
+  {
+    "exit_code": 0,
+    "input": "conformance/upstream/fixtures/edge-cases/federation-diamond.yaml",
+    "stderr": "",
+    "stdout": "\n\u001b[1mconformance/upstream/fixtures/edge-cases/federation-diamond.yaml\u001b[0m \u001b[2m(1 unit, kcp_version: 0.10)\u001b[0m\n\n\u001b[1m\u001b[33m⚠ 1 warning:\n\u001b[0m\u001b[0m  \u001b[33m●\u001b[0m Unit 'overview': file not found on disk: 'docs/overview.md'\n\n"
+  },
+  {
+    "exit_code": 0,
+    "input": "conformance/upstream/fixtures/edge-cases/federation-on-failure-degrade.yaml",
+    "stderr": "",
+    "stdout": "\n\u001b[1mconformance/upstream/fixtures/edge-cases/federation-on-failure-degrade.yaml\u001b[0m \u001b[2m(1 unit, kcp_version: 0.10)\u001b[0m\n\n\u001b[1m\u001b[33m⚠ 1 warning:\n\u001b[0m\u001b[0m  \u001b[33m●\u001b[0m Unit 'service-docs': file not found on disk: 'docs/service.md'\n\n"
+  },
+  {
+    "exit_code": 1,
+    "input": "conformance/upstream/fixtures/edge-cases/invalid-absolute-path.yaml",
+    "stderr": "\u001b[31mError: Unit path must be relative: \"/etc/shadow\"\n\u001b[0m",
+    "stdout": ""
+  },
+  {
+    "exit_code": 0,
+    "input": "conformance/upstream/fixtures/edge-cases/invalid-bad-relationship-type.yaml",
+    "stderr": "",
+    "stdout": "\n\u001b[1mconformance/upstream/fixtures/edge-cases/invalid-bad-relationship-type.yaml\u001b[0m \u001b[2m(2 units, kcp_version: 0.10)\u001b[0m\n\n\u001b[1m\u001b[33m⚠ 3 warnings:\n\u001b[0m\u001b[0m  \u001b[33m●\u001b[0m Unit 'unit-a': file not found on disk: 'docs/a.md'\n  \u001b[33m●\u001b[0m Unit 'unit-b': file not found on disk: 'docs/b.md'\n  \u001b[33m●\u001b[0m Relationship type 'destroys' is not in the known set\n\n"
+  },
+  {
+    "exit_code": 1,
+    "input": "conformance/upstream/fixtures/edge-cases/invalid-federation-bad-manifest-id.yaml",
+    "stderr": "",
+    "stdout": "\n\u001b[1mconformance/upstream/fixtures/edge-cases/invalid-federation-bad-manifest-id.yaml\u001b[0m \u001b[2m(1 unit, kcp_version: 0.10)\u001b[0m\n\n\u001b[1m\u001b[31m✗ 1 error:\n\u001b[0m\u001b[0m  \u001b[31m●\u001b[0m manifests['Platform_Team']: 'id' must match ^[a-z0-9.\\-]+$, got 'Platform_Team'\n\n\u001b[1m\u001b[33m⚠ 1 warning:\n\u001b[0m\u001b[0m  \u001b[33m●\u001b[0m Unit 'overview': file not found on disk: 'docs/overview.md'\n\n"
+  },
+  {
+    "exit_code": 0,
+    "input": "conformance/upstream/fixtures/edge-cases/invalid-federation-dangling-manifest-ref.yaml",
+    "stderr": "",
+    "stdout": "\n\u001b[1mconformance/upstream/fixtures/edge-cases/invalid-federation-dangling-manifest-ref.yaml\u001b[0m \u001b[2m(1 unit, kcp_version: 0.10)\u001b[0m\n\n\u001b[1m\u001b[33m⚠ 2 warnings:\n\u001b[0m\u001b[0m  \u001b[33m●\u001b[0m Unit 'overview': file not found on disk: 'docs/overview.md'\n  \u001b[33m●\u001b[0m Unit 'overview'.external_depends_on['nonexistent/some-unit']: references unknown manifest id 'nonexistent'\n\n"
+  },
+  {
+    "exit_code": 1,
+    "input": "conformance/upstream/fixtures/edge-cases/invalid-federation-duplicate-manifest-id.yaml",
+    "stderr": "",
+    "stdout": "\n\u001b[1mconformance/upstream/fixtures/edge-cases/invalid-federation-duplicate-manifest-id.yaml\u001b[0m \u001b[2m(1 unit, kcp_version: 0.10)\u001b[0m\n\n\u001b[1m\u001b[31m✗ 1 error:\n\u001b[0m\u001b[0m  \u001b[31m●\u001b[0m manifests['platform']: duplicate manifest id\n\n\u001b[1m\u001b[33m⚠ 1 warning:\n\u001b[0m\u001b[0m  \u001b[33m●\u001b[0m Unit 'overview': file not found on disk: 'docs/overview.md'\n\n"
+  },
+  {
+    "exit_code": 1,
+    "input": "conformance/upstream/fixtures/edge-cases/invalid-federation-http-url.yaml",
+    "stderr": "",
+    "stdout": "\n\u001b[1mconformance/upstream/fixtures/edge-cases/invalid-federation-http-url.yaml\u001b[0m \u001b[2m(1 unit, kcp_version: 0.10)\u001b[0m\n\n\u001b[1m\u001b[31m✗ 1 error:\n\u001b[0m\u001b[0m  \u001b[31m●\u001b[0m manifests['platform']: 'url' must use HTTPS, got 'http://example.com/platform/knowledge.yaml'\n\n\u001b[1m\u001b[33m⚠ 1 warning:\n\u001b[0m\u001b[0m  \u001b[33m●\u001b[0m Unit 'overview': file not found on disk: 'docs/overview.md'\n\n"
+  },
+  {
+    "exit_code": 0,
+    "input": "conformance/upstream/fixtures/edge-cases/invalid-kcp-version-unknown.yaml",
+    "stderr": "",
+    "stdout": "\n\u001b[1mconformance/upstream/fixtures/edge-cases/invalid-kcp-version-unknown.yaml\u001b[0m \u001b[2m(1 unit, kcp_version: 99.0)\u001b[0m\n\n\u001b[1m\u001b[33m⚠ 2 warnings:\n\u001b[0m\u001b[0m  \u001b[33m●\u001b[0m manifest: unknown kcp_version '99.0'; processing as 0.8\n  \u001b[33m●\u001b[0m Unit 'future-unit': file not found on disk: 'docs/future.md'\n\n"
+  },
+  {
+    "exit_code": 1,
+    "input": "conformance/upstream/fixtures/edge-cases/invalid-path-traversal.yaml",
+    "stderr": "\u001b[31mError: Unit path escapes manifest root: \"../../etc/passwd\"\n\u001b[0m",
+    "stdout": ""
+  },
+  {
+    "exit_code": 0,
+    "input": "conformance/upstream/fixtures/edge-cases/valid-empty-units.yaml",
+    "stderr": "",
+    "stdout": "\n\u001b[1mconformance/upstream/fixtures/edge-cases/valid-empty-units.yaml\u001b[0m \u001b[2m(0 units, kcp_version: 0.10)\u001b[0m\n\n\u001b[1m\u001b[33m⚠ 1 warning:\n\u001b[0m\u001b[0m  \u001b[33m●\u001b[0m Manifest has no units\n\n"
+  },
+  {
+    "exit_code": 0,
+    "input": "conformance/upstream/fixtures/edge-cases/valid-unicode-ids.yaml",
+    "stderr": "",
+    "stdout": "\n\u001b[1mconformance/upstream/fixtures/edge-cases/valid-unicode-ids.yaml\u001b[0m \u001b[2m(1 unit, kcp_version: 0.10)\u001b[0m\n\n\u001b[1m\u001b[33m⚠ 1 warning:\n\u001b[0m\u001b[0m  \u001b[33m●\u001b[0m Unit 'api-v2.0.beta': file not found on disk: 'docs/api.md'\n\n"
+  },
+  {
+    "exit_code": 1,
+    "input": "conformance/upstream/fixtures/eligibility/composition.yaml",
+    "stderr": "",
+    "stdout": "\n\u001b[1mconformance/upstream/fixtures/eligibility/composition.yaml\u001b[0m \u001b[2m(3 units, kcp_version: 0.30)\u001b[0m\n\n\u001b[1m\u001b[31m✗ 1 error:\n\u001b[0m\u001b[0m  \u001b[31m●\u001b[0m Unit 'cut-release' step 'publish': 'uses' names 'publish-package', which is not invoke-eligible — a grant on a playbook does not reach the units its steps name, so this playbook cannot be enacted as written (§4.3c)\n\n"
+  },
+  {
+    "exit_code": 0,
+    "input": "conformance/upstream/fixtures/level1/invalid-bad-audience-value.yaml",
+    "stderr": "",
+    "stdout": "\n\u001b[1mconformance/upstream/fixtures/level1/invalid-bad-audience-value.yaml\u001b[0m \u001b[2m(1 unit, kcp_version: 0.10)\u001b[0m\n\n\u001b[1m\u001b[33m⚠ 1 warning:\n\u001b[0m\u001b[0m  \u001b[33m●\u001b[0m Unit 'bad-audience': file not found on disk: 'docs/guide.md'\n\n"
+  },
+  {
+    "exit_code": 1,
+    "input": "conformance/upstream/fixtures/level1/invalid-bad-scope-value.yaml",
+    "stderr": "",
+    "stdout": "\n\u001b[1mconformance/upstream/fixtures/level1/invalid-bad-scope-value.yaml\u001b[0m \u001b[2m(1 unit, kcp_version: 0.10)\u001b[0m\n\n\u001b[1m\u001b[31m✗ 1 error:\n\u001b[0m\u001b[0m  \u001b[31m●\u001b[0m Unit 'bad-scope': 'scope' must be one of [global, module, project], got 'universe'\n\n\u001b[1m\u001b[33m⚠ 1 warning:\n\u001b[0m\u001b[0m  \u001b[33m●\u001b[0m Unit 'bad-scope': file not found on disk: 'docs/guide.md'\n\n"
+  },
+  {
+    "exit_code": 1,
+    "input": "conformance/upstream/fixtures/level1/invalid-missing-id.yaml",
+    "stderr": "",
+    "stdout": "\n\u001b[1mconformance/upstream/fixtures/level1/invalid-missing-id.yaml\u001b[0m \u001b[2m(1 unit, kcp_version: 0.10)\u001b[0m\n\n\u001b[1m\u001b[31m✗ 1 error:\n\u001b[0m\u001b[0m  \u001b[31m●\u001b[0m A unit is missing required field 'id'\n\n\u001b[1m\u001b[33m⚠ 1 warning:\n\u001b[0m\u001b[0m  \u001b[33m●\u001b[0m Unit '': file not found on disk: 'docs/guide.md'\n\n"
+  },
+  {
+    "exit_code": 1,
+    "input": "conformance/upstream/fixtures/level1/invalid-missing-intent.yaml",
+    "stderr": "",
+    "stdout": "\n\u001b[1mconformance/upstream/fixtures/level1/invalid-missing-intent.yaml\u001b[0m \u001b[2m(1 unit, kcp_version: 0.10)\u001b[0m\n\n\u001b[1m\u001b[31m✗ 1 error:\n\u001b[0m\u001b[0m  \u001b[31m●\u001b[0m Unit 'no-intent': missing required field 'intent'\n\n\u001b[1m\u001b[33m⚠ 1 warning:\n\u001b[0m\u001b[0m  \u001b[33m●\u001b[0m Unit 'no-intent': file not found on disk: 'docs/guide.md'\n\n"
+  },
+  {
+    "exit_code": 1,
+    "input": "conformance/upstream/fixtures/level1/invalid-missing-scope.yaml",
+    "stderr": "",
+    "stdout": "\n\u001b[1mconformance/upstream/fixtures/level1/invalid-missing-scope.yaml\u001b[0m \u001b[2m(1 unit, kcp_version: 0.10)\u001b[0m\n\n\u001b[1m\u001b[31m✗ 1 error:\n\u001b[0m\u001b[0m  \u001b[31m●\u001b[0m Unit 'no-scope': missing required field 'scope'\n\n\u001b[1m\u001b[33m⚠ 1 warning:\n\u001b[0m\u001b[0m  \u001b[33m●\u001b[0m Unit 'no-scope': file not found on disk: 'docs/guide.md'\n\n"
+  },
+  {
+    "exit_code": 0,
+    "input": "conformance/upstream/fixtures/level1/valid-full-fields.yaml",
+    "stderr": "",
+    "stdout": "\n\u001b[1mconformance/upstream/fixtures/level1/valid-full-fields.yaml\u001b[0m \u001b[2m(2 units, kcp_version: 0.10)\u001b[0m\n\n\u001b[1m\u001b[33m⚠ 2 warnings:\n\u001b[0m\u001b[0m  \u001b[33m●\u001b[0m Unit 'architecture': file not found on disk: 'docs/architecture.md'\n  \u001b[33m●\u001b[0m Unit 'api-reference': file not found on disk: 'docs/api.md'\n\n"
+  },
+  {
+    "exit_code": 0,
+    "input": "conformance/upstream/fixtures/level1/valid-minimal.yaml",
+    "stderr": "",
+    "stdout": "\n\u001b[1mconformance/upstream/fixtures/level1/valid-minimal.yaml\u001b[0m \u001b[2m(1 unit, kcp_version: 0.10)\u001b[0m\n\n\u001b[1m\u001b[33m⚠ 1 warning:\n\u001b[0m\u001b[0m  \u001b[33m●\u001b[0m Unit 'getting-started': file not found on disk: 'docs/getting-started.md'\n\n"
+  },
+  {
+    "exit_code": 0,
+    "input": "conformance/upstream/fixtures/level2/invalid-circular-dependency.yaml",
+    "stderr": "",
+    "stdout": "\n\u001b[1mconformance/upstream/fixtures/level2/invalid-circular-dependency.yaml\u001b[0m \u001b[2m(2 units, kcp_version: 0.10)\u001b[0m\n\n\u001b[1m\u001b[33m⚠ 2 warnings:\n\u001b[0m\u001b[0m  \u001b[33m●\u001b[0m Unit 'unit-a': file not found on disk: 'docs/a.md'\n  \u001b[33m●\u001b[0m Unit 'unit-b': file not found on disk: 'docs/b.md'\n\n"
+  },
+  {
+    "exit_code": 1,
+    "input": "conformance/upstream/fixtures/level2/invalid-content-hash-algorithm.yaml",
+    "stderr": "",
+    "stdout": "\n\u001b[1mconformance/upstream/fixtures/level2/invalid-content-hash-algorithm.yaml\u001b[0m \u001b[2m(1 unit, kcp_version: 0.21)\u001b[0m\n\n\u001b[1m\u001b[31m✗ 1 error:\n\u001b[0m\u001b[0m  \u001b[31m●\u001b[0m Unit 'signed-doc': content_hash.algorithm must be one of sha256, sha384, sha512\n\n\u001b[1m\u001b[33m⚠ 1 warning:\n\u001b[0m\u001b[0m  \u001b[33m●\u001b[0m Unit 'signed-doc': file not found on disk: 'docs/signed.md'\n\n"
+  },
+  {
+    "exit_code": 0,
+    "input": "conformance/upstream/fixtures/level2/invalid-content-structure-bad-primary.yaml",
+    "stderr": "",
+    "stdout": "\n\u001b[1mconformance/upstream/fixtures/level2/invalid-content-structure-bad-primary.yaml\u001b[0m \u001b[2m(1 unit, kcp_version: 0.17)\u001b[0m\n\n\u001b[1m\u001b[33m⚠ 2 warnings:\n\u001b[0m\u001b[0m  \u001b[33m●\u001b[0m Unit 'mystery-doc': content_structure.primary has unknown value 'hologram'; expected one of prose, table, code, list, diagram, reference, mixed\n  \u001b[33m●\u001b[0m Unit 'mystery-doc': file not found on disk: 'docs/mystery.md'\n\n"
+  },
+  {
+    "exit_code": 0,
+    "input": "conformance/upstream/fixtures/level2/invalid-dangling-depends-on.yaml",
+    "stderr": "",
+    "stdout": "\n\u001b[1mconformance/upstream/fixtures/level2/invalid-dangling-depends-on.yaml\u001b[0m \u001b[2m(1 unit, kcp_version: 0.10)\u001b[0m\n\n\u001b[1m\u001b[33m⚠ 2 warnings:\n\u001b[0m\u001b[0m  \u001b[33m●\u001b[0m Unit 'lonely-unit': file not found on disk: 'docs/guide.md'\n  \u001b[33m●\u001b[0m Unit 'lonely-unit': depends_on references unknown unit 'non-existent-unit'\n\n"
+  },
+  {
+    "exit_code": 1,
+    "input": "conformance/upstream/fixtures/level2/invalid-rumored-high-confidence.yaml",
+    "stderr": "",
+    "stdout": "\n\u001b[1mconformance/upstream/fixtures/level2/invalid-rumored-high-confidence.yaml\u001b[0m \u001b[2m(1 unit, kcp_version: 0.12)\u001b[0m\n\n\u001b[1m\u001b[31m✗ 1 error:\n\u001b[0m\u001b[0m  \u001b[31m●\u001b[0m Unit 'maybe-api': discovery.verification_status is 'rumored' but confidence is 0.75 (MUST be < 0.5, rule: rumored-confidence-ceiling)\n\n\u001b[1m\u001b[33m⚠ 1 warning:\n\u001b[0m\u001b[0m  \u001b[33m●\u001b[0m Unit 'maybe-api': file not found on disk: 'apis/maybe.md'\n\n"
+  },
+  {
+    "exit_code": 1,
+    "input": "conformance/upstream/fixtures/level2/invalid-skill-missing-intent.yaml",
+    "stderr": "",
+    "stdout": "\n\u001b[1mconformance/upstream/fixtures/level2/invalid-skill-missing-intent.yaml\u001b[0m \u001b[2m(1 unit, kcp_version: 0.26)\u001b[0m\n\n\u001b[1m\u001b[31m✗ 1 error:\n\u001b[0m\u001b[0m  \u001b[31m●\u001b[0m Unit 'rotate-signing-key': missing required field 'intent'\n\n\u001b[1m\u001b[33m⚠ 1 warning:\n\u001b[0m\u001b[0m  \u001b[33m●\u001b[0m Unit 'rotate-signing-key': file not found on disk: 'skills/rotate-signing-key.md'\n\n"
+  },
+  {
+    "exit_code": 0,
+    "input": "conformance/upstream/fixtures/level2/invalid-summary-unit-missing.yaml",
+    "stderr": "",
+    "stdout": "\n\u001b[1mconformance/upstream/fixtures/level2/invalid-summary-unit-missing.yaml\u001b[0m \u001b[2m(1 unit, kcp_version: 0.10)\u001b[0m\n\n\u001b[1m\u001b[33m⚠ 2 warnings:\n\u001b[0m\u001b[0m  \u001b[33m●\u001b[0m Unit 'big-doc': summary_unit references non-existent unit 'does-not-exist'\n  \u001b[33m●\u001b[0m Unit 'big-doc': file not found on disk: 'docs/big.md'\n\n"
+  },
+  {
+    "exit_code": 1,
+    "input": "conformance/upstream/fixtures/level2/invalid-temporal-superseded-cycle.yaml",
+    "stderr": "",
+    "stdout": "\n\u001b[1mconformance/upstream/fixtures/level2/invalid-temporal-superseded-cycle.yaml\u001b[0m \u001b[2m(2 units, kcp_version: 0.21)\u001b[0m\n\n\u001b[1m\u001b[31m✗ 2 errors:\n\u001b[0m\u001b[0m  \u001b[31m●\u001b[0m temporal.superseded_by cycle detected involving unit 'policy-a'\n  \u001b[31m●\u001b[0m temporal.superseded_by cycle detected involving unit 'policy-b'\n\n\u001b[1m\u001b[33m⚠ 2 warnings:\n\u001b[0m\u001b[0m  \u001b[33m●\u001b[0m Unit 'policy-a': file not found on disk: 'policies/a.md'\n  \u001b[33m●\u001b[0m Unit 'policy-b': file not found on disk: 'policies/b.md'\n\n"
+  },
+  {
+    "exit_code": 0,
+    "input": "conformance/upstream/fixtures/level2/valid-authority-ceiling-undeclared-warning.yaml",
+    "stderr": "",
+    "stdout": "\n\u001b[1mconformance/upstream/fixtures/level2/valid-authority-ceiling-undeclared-warning.yaml\u001b[0m \u001b[2m(1 unit, kcp_version: 0.27)\u001b[0m\n\n\u001b[1m\u001b[33m⚠ 2 warnings:\n\u001b[0m\u001b[0m  \u001b[33m●\u001b[0m Unit 'overview': file not found on disk: 'docs/overview.md'\n  \u001b[33m●\u001b[0m task_types['undeclared-ceiling-task']: authority_ceiling_undeclared — 'authority_level_scale' is declared at manifest root but this task-type declares neither 'authority_level' nor a 'grant_ceiling'\n\n"
+  },
+  {
+    "exit_code": 0,
+    "input": "conformance/upstream/fixtures/level2/valid-authority-level-inline.yaml",
+    "stderr": "",
+    "stdout": "\n\u001b[1mconformance/upstream/fixtures/level2/valid-authority-level-inline.yaml\u001b[0m \u001b[2m(1 unit, kcp_version: 0.27)\u001b[0m\n\n\u001b[1m\u001b[33m⚠ 1 warning:\n\u001b[0m\u001b[0m  \u001b[33m●\u001b[0m Unit 'overview': file not found on disk: 'docs/overview.md'\n\n"
+  },
+  {
+    "exit_code": 0,
+    "input": "conformance/upstream/fixtures/level2/valid-content-hash.yaml",
+    "stderr": "",
+    "stdout": "\n\u001b[1mconformance/upstream/fixtures/level2/valid-content-hash.yaml\u001b[0m \u001b[2m(1 unit, kcp_version: 0.21)\u001b[0m\n\n\u001b[1m\u001b[33m⚠ 1 warning:\n\u001b[0m\u001b[0m  \u001b[33m●\u001b[0m Unit 'signed-doc': file not found on disk: 'docs/signed.md'\n\n"
+  },
+  {
+    "exit_code": 0,
+    "input": "conformance/upstream/fixtures/level2/valid-content-structure.yaml",
+    "stderr": "",
+    "stdout": "\n\u001b[1mconformance/upstream/fixtures/level2/valid-content-structure.yaml\u001b[0m \u001b[2m(1 unit, kcp_version: 0.17)\u001b[0m\n\n\u001b[1m\u001b[33m⚠ 1 warning:\n\u001b[0m\u001b[0m  \u001b[33m●\u001b[0m Unit 'pricing-table': file not found on disk: 'docs/pricing.md'\n\n"
+  },
+  {
+    "exit_code": 0,
+    "input": "conformance/upstream/fixtures/level2/valid-not-for-root.yaml",
+    "stderr": "",
+    "stdout": "\n\u001b[1mconformance/upstream/fixtures/level2/valid-not-for-root.yaml\u001b[0m \u001b[2m(1 unit, kcp_version: 0.17)\u001b[0m\n\n\u001b[1m\u001b[33m⚠ 1 warning:\n\u001b[0m\u001b[0m  \u001b[33m●\u001b[0m Unit 'api-auth': file not found on disk: 'docs/security/api-auth.md'\n\n"
+  },
+  {
+    "exit_code": 0,
+    "input": "conformance/upstream/fixtures/level2/valid-not-for-strict-alone.yaml",
+    "stderr": "",
+    "stdout": "\n\u001b[1mconformance/upstream/fixtures/level2/valid-not-for-strict-alone.yaml\u001b[0m \u001b[2m(1 unit, kcp_version: 0.17)\u001b[0m\n\n\u001b[1m\u001b[33m⚠ 2 warnings:\n\u001b[0m\u001b[0m  \u001b[33m●\u001b[0m Unit 'orphan-strict': 'not_for_strict' is set but 'not_for' is empty or absent\n  \u001b[33m●\u001b[0m Unit 'orphan-strict': file not found on disk: 'docs/orphan.md'\n\n"
+  },
+  {
+    "exit_code": 0,
+    "input": "conformance/upstream/fixtures/level2/valid-not-for-strict.yaml",
+    "stderr": "",
+    "stdout": "\n\u001b[1mconformance/upstream/fixtures/level2/valid-not-for-strict.yaml\u001b[0m \u001b[2m(1 unit, kcp_version: 0.17)\u001b[0m\n\n\u001b[1m\u001b[33m⚠ 1 warning:\n\u001b[0m\u001b[0m  \u001b[33m●\u001b[0m Unit 'internal-runbook': file not found on disk: 'ops/runbook.md'\n\n"
+  },
+  {
+    "exit_code": 0,
+    "input": "conformance/upstream/fixtures/level2/valid-not-for.yaml",
+    "stderr": "",
+    "stdout": "\n\u001b[1mconformance/upstream/fixtures/level2/valid-not-for.yaml\u001b[0m \u001b[2m(1 unit, kcp_version: 0.17)\u001b[0m\n\n\u001b[1m\u001b[33m⚠ 1 warning:\n\u001b[0m\u001b[0m  \u001b[33m●\u001b[0m Unit 'api-reference': file not found on disk: 'docs/api.md'\n\n"
+  },
+  {
+    "exit_code": 0,
+    "input": "conformance/upstream/fixtures/level2/valid-skill-action-scope-spend.yaml",
+    "stderr": "",
+    "stdout": "\n\u001b[1mconformance/upstream/fixtures/level2/valid-skill-action-scope-spend.yaml\u001b[0m \u001b[2m(2 units, kcp_version: 0.26)\u001b[0m\n\n\u001b[1m\u001b[33m⚠ 2 warnings:\n\u001b[0m\u001b[0m  \u001b[33m●\u001b[0m Unit 'provision-ci-runner': file not found on disk: 'skills/provision-ci-runner.md'\n  \u001b[33m●\u001b[0m Unit 'buy-research-credit': file not found on disk: 'skills/buy-research-credit.md'\n\n"
+  },
+  {
+    "exit_code": 0,
+    "input": "conformance/upstream/fixtures/level2/valid-skill-action-scope.yaml",
+    "stderr": "",
+    "stdout": "\n\u001b[1mconformance/upstream/fixtures/level2/valid-skill-action-scope.yaml\u001b[0m \u001b[2m(2 units, kcp_version: 0.26)\u001b[0m\n\n\u001b[1m\u001b[33m⚠ 2 warnings:\n\u001b[0m\u001b[0m  \u001b[33m●\u001b[0m Unit 'rotate-signing-key': file not found on disk: 'skills/rotate-signing-key.md'\n  \u001b[33m●\u001b[0m Unit 'reindex-catalog': file not found on disk: 'skills/reindex-catalog.md'\n\n"
+  },
+  {
+    "exit_code": 0,
+    "input": "conformance/upstream/fixtures/level2/valid-temporal.yaml",
+    "stderr": "",
+    "stdout": "\n\u001b[1mconformance/upstream/fixtures/level2/valid-temporal.yaml\u001b[0m \u001b[2m(2 units, kcp_version: 0.21)\u001b[0m\n\n\u001b[1m\u001b[33m⚠ 2 warnings:\n\u001b[0m\u001b[0m  \u001b[33m●\u001b[0m Unit 'policy-current': file not found on disk: 'policies/current.md'\n  \u001b[33m●\u001b[0m Unit 'policy-future': file not found on disk: 'policies/future.md'\n\n"
+  },
+  {
+    "exit_code": 0,
+    "input": "conformance/upstream/fixtures/level2/valid-with-auth-scope.yaml",
+    "stderr": "",
+    "stdout": "\n\u001b[1mconformance/upstream/fixtures/level2/valid-with-auth-scope.yaml\u001b[0m \u001b[2m(2 units, kcp_version: 0.10)\u001b[0m\n\n\u001b[1m\u001b[33m⚠ 2 warnings:\n\u001b[0m\u001b[0m  \u001b[33m●\u001b[0m Unit 'public-docs': file not found on disk: 'docs/public.md'\n  \u001b[33m●\u001b[0m Unit 'internal-docs': file not found on disk: 'docs/internal.md'\n\n"
+  },
+  {
+    "exit_code": 0,
+    "input": "conformance/upstream/fixtures/level2/valid-with-dependencies.yaml",
+    "stderr": "",
+    "stdout": "\n\u001b[1mconformance/upstream/fixtures/level2/valid-with-dependencies.yaml\u001b[0m \u001b[2m(3 units, kcp_version: 0.10)\u001b[0m\n\n\u001b[1m\u001b[33m⚠ 3 warnings:\n\u001b[0m\u001b[0m  \u001b[33m●\u001b[0m Unit 'base-concepts': file not found on disk: 'docs/concepts.md'\n  \u001b[33m●\u001b[0m Unit 'advanced-usage': file not found on disk: 'docs/advanced.md'\n  \u001b[33m●\u001b[0m Unit 'troubleshooting': file not found on disk: 'docs/troubleshoot.md'\n\n"
+  },
+  {
+    "exit_code": 0,
+    "input": "conformance/upstream/fixtures/level2/valid-with-discovery.yaml",
+    "stderr": "",
+    "stdout": "\n\u001b[1mconformance/upstream/fixtures/level2/valid-with-discovery.yaml\u001b[0m \u001b[2m(7 units, kcp_version: 0.12)\u001b[0m\n\n\u001b[1m\u001b[33m⚠ 9 warnings:\n\u001b[0m\u001b[0m  \u001b[33m●\u001b[0m Unit 'site-overview': file not found on disk: 'CLAUDE.md'\n  \u001b[33m●\u001b[0m Unit 'login-api': file not found on disk: 'apis/login.md'\n  \u001b[33m●\u001b[0m Unit 'search-skill': file not found on disk: 'skills/search.md'\n  \u001b[33m●\u001b[0m Unit 'bulk-export': file not found on disk: 'unknowns.md'\n  \u001b[33m●\u001b[0m Unit 'legacy-api': file not found on disk: 'apis/legacy.md'\n  \u001b[33m●\u001b[0m Unit 'payments-v2': discovery.contradicted_by references unknown unit id 'payments-v1'\n  \u001b[33m●\u001b[0m Unit 'payments-v2': file not found on disk: 'apis/payments-v2.md'\n  \u001b[33m●\u001b[0m Unit 'payments-v1': file not found on disk: 'apis/payments-v1.md'\n  \u001b[33m●\u001b[0m Unit 'login-api': discovery.verification_status is 'verified' but discovery.verified_by is absent\n\n"
+  },
+  {
+    "exit_code": 0,
+    "input": "conformance/upstream/fixtures/level2/valid-with-hints.yaml",
+    "stderr": "",
+    "stdout": "\n\u001b[1mconformance/upstream/fixtures/level2/valid-with-hints.yaml\u001b[0m \u001b[2m(2 units, kcp_version: 0.10)\u001b[0m\n\n\u001b[1m\u001b[33m⚠ 3 warnings:\n\u001b[0m\u001b[0m  \u001b[33m●\u001b[0m Unit 'full-doc': summary_unit references non-existent unit 'doc-summary'\n  \u001b[33m●\u001b[0m Unit 'full-doc': file not found on disk: 'docs/full.md'\n  \u001b[33m●\u001b[0m Unit 'doc-summary': file not found on disk: 'docs/summary.md'\n\n"
+  },
+  {
+    "exit_code": 1,
+    "input": "conformance/upstream/fixtures/level3/invalid-compliance-sensitivity-bad-value.yaml",
+    "stderr": "",
+    "stdout": "\n\u001b[1mconformance/upstream/fixtures/level3/invalid-compliance-sensitivity-bad-value.yaml\u001b[0m \u001b[2m(1 unit, kcp_version: 0.10)\u001b[0m\n\n\u001b[1m\u001b[31m✗ 1 error:\n\u001b[0m\u001b[0m  \u001b[31m●\u001b[0m Unit 'bad-compliance': compliance.sensitivity must be one of [confidential, internal, public, restricted], got 'top-secret'\n\n\u001b[1m\u001b[33m⚠ 1 warning:\n\u001b[0m\u001b[0m  \u001b[33m●\u001b[0m Unit 'bad-compliance': file not found on disk: 'docs/bad.md'\n\n"
+  },
+  {
+    "exit_code": 1,
+    "input": "conformance/upstream/fixtures/level3/invalid-delegation-depth-unit-exceeds-root.yaml",
+    "stderr": "",
+    "stdout": "\n\u001b[1mconformance/upstream/fixtures/level3/invalid-delegation-depth-unit-exceeds-root.yaml\u001b[0m \u001b[2m(1 unit, kcp_version: 0.10)\u001b[0m\n\n\u001b[1m\u001b[31m✗ 1 error:\n\u001b[0m\u001b[0m  \u001b[31m●\u001b[0m Unit 'over-delegated': unit delegation.max_depth (5) must not exceed root delegation.max_depth (2)\n\n\u001b[1m\u001b[33m⚠ 1 warning:\n\u001b[0m\u001b[0m  \u001b[33m●\u001b[0m Unit 'over-delegated': file not found on disk: 'docs/over.md'\n\n"
+  },
+  {
+    "exit_code": 1,
+    "input": "conformance/upstream/fixtures/level3/invalid-grant-ceiling-missing-mandatory-source.yaml",
+    "stderr": "",
+    "stdout": "\n\u001b[1mconformance/upstream/fixtures/level3/invalid-grant-ceiling-missing-mandatory-source.yaml\u001b[0m \u001b[2m(1 unit, kcp_version: 0.27)\u001b[0m\n\n\u001b[1m\u001b[31m✗ 1 error:\n\u001b[0m\u001b[0m  \u001b[31m●\u001b[0m grant_ceiling.sources: missing mandatory source 'org-data-policy' declared in grant_ceiling.mandatory_sources\n\n\u001b[1m\u001b[33m⚠ 1 warning:\n\u001b[0m\u001b[0m  \u001b[33m●\u001b[0m Unit 'overview': file not found on disk: 'docs/overview.md'\n\n"
+  },
+  {
+    "exit_code": 1,
+    "input": "conformance/upstream/fixtures/level3/invalid-grant-ceiling-mutually-exclusive.yaml",
+    "stderr": "",
+    "stdout": "\n\u001b[1mconformance/upstream/fixtures/level3/invalid-grant-ceiling-mutually-exclusive.yaml\u001b[0m \u001b[2m(1 unit, kcp_version: 0.27)\u001b[0m\n\n\u001b[1m\u001b[31m✗ 1 error:\n\u001b[0m\u001b[0m  \u001b[31m●\u001b[0m grant_ceiling.sources['bad-source']: 'authority_level' is mutually exclusive with unit_ref/task_type_ref/agent_ref\n\n\u001b[1m\u001b[33m⚠ 1 warning:\n\u001b[0m\u001b[0m  \u001b[33m●\u001b[0m Unit 'overview': file not found on disk: 'docs/overview.md'\n\n"
+  },
+  {
+    "exit_code": 1,
+    "input": "conformance/upstream/fixtures/level3/invalid-grant-ceiling-unknown-refs.yaml",
+    "stderr": "",
+    "stdout": "\n\u001b[1mconformance/upstream/fixtures/level3/invalid-grant-ceiling-unknown-refs.yaml\u001b[0m \u001b[2m(1 unit, kcp_version: 0.27)\u001b[0m\n\n\u001b[1m\u001b[31m✗ 3 errors:\n\u001b[0m\u001b[0m  \u001b[31m●\u001b[0m grant_ceiling.sources['bad-unit-ref']: 'unit_ref' references unknown unit 'nonexistent-unit'\n  \u001b[31m●\u001b[0m grant_ceiling.sources['bad-task-type-ref']: 'task_type_ref' references unknown task_types[].id 'nonexistent-task-type'\n  \u001b[31m●\u001b[0m grant_ceiling.sources['bad-agent-ref']: 'agent_ref' references unknown agents[].id 'nonexistent-agent'\n\n\u001b[1m\u001b[33m⚠ 1 warning:\n\u001b[0m\u001b[0m  \u001b[33m●\u001b[0m Unit 'overview': file not found on disk: 'docs/overview.md'\n\n"
+  },
+  {
+    "exit_code": 1,
+    "input": "conformance/upstream/fixtures/level3/invalid-hitl-bad-value.yaml",
+    "stderr": "",
+    "stdout": "\n\u001b[1mconformance/upstream/fixtures/level3/invalid-hitl-bad-value.yaml\u001b[0m \u001b[2m(1 unit, kcp_version: 0.10)\u001b[0m\n\n\u001b[1m\u001b[31m✗ 1 error:\n\u001b[0m\u001b[0m  \u001b[31m●\u001b[0m manifest: delegation.human_in_the_loop.approval_mechanism must be one of [oauth_consent, uma, custom], got 'sometimes'\n\n\u001b[1m\u001b[33m⚠ 1 warning:\n\u001b[0m\u001b[0m  \u001b[33m●\u001b[0m Unit 'test-unit': file not found on disk: 'docs/test.md'\n\n"
+  },
+  {
+    "exit_code": 0,
+    "input": "conformance/upstream/fixtures/level3/valid-discovery-declared-high-confidence.yaml",
+    "stderr": "",
+    "stdout": "\n\u001b[1mconformance/upstream/fixtures/level3/valid-discovery-declared-high-confidence.yaml\u001b[0m \u001b[2m(1 unit, kcp_version: 0.16)\u001b[0m\n\n\u001b[1m\u001b[33m⚠ 2 warnings:\n\u001b[0m\u001b[0m  \u001b[33m●\u001b[0m Unit 'overconfident-self-description': discovery.verification_status is 'declared' but confidence is 0.95; SHOULD be in [0.5, 0.8) per RFC-0018 §5.1\n  \u001b[33m●\u001b[0m Unit 'overconfident-self-description': file not found on disk: 'capabilities/overconfident-self-description.md'\n\n"
+  },
+  {
+    "exit_code": 0,
+    "input": "conformance/upstream/fixtures/level3/valid-discovery-declared.yaml",
+    "stderr": "",
+    "stdout": "\n\u001b[1mconformance/upstream/fixtures/level3/valid-discovery-declared.yaml\u001b[0m \u001b[2m(1 unit, kcp_version: 0.16)\u001b[0m\n\n\u001b[1m\u001b[33m⚠ 1 warning:\n\u001b[0m\u001b[0m  \u001b[33m●\u001b[0m Unit 'rendered-self-description': file not found on disk: 'capabilities/rendered-self-description.md'\n\n"
+  },
+  {
+    "exit_code": 0,
+    "input": "conformance/upstream/fixtures/level3/valid-federation-archive.yaml",
+    "stderr": "",
+    "stdout": "\n\u001b[1mconformance/upstream/fixtures/level3/valid-federation-archive.yaml\u001b[0m \u001b[2m(1 unit, kcp_version: 0.10)\u001b[0m\n\n\u001b[1m\u001b[33m⚠ 1 warning:\n\u001b[0m\u001b[0m  \u001b[33m●\u001b[0m Unit 'migration-guide': file not found on disk: 'docs/migration.md'\n\n"
+  },
+  {
+    "exit_code": 0,
+    "input": "conformance/upstream/fixtures/level3/valid-federation-basic.yaml",
+    "stderr": "",
+    "stdout": "\n\u001b[1mconformance/upstream/fixtures/level3/valid-federation-basic.yaml\u001b[0m \u001b[2m(1 unit, kcp_version: 0.10)\u001b[0m\n\n\u001b[1m\u001b[33m⚠ 1 warning:\n\u001b[0m\u001b[0m  \u001b[33m●\u001b[0m Unit 'overview': file not found on disk: 'docs/overview.md'\n\n"
+  },
+  {
+    "exit_code": 0,
+    "input": "conformance/upstream/fixtures/level3/valid-federation-default-on-failure.yaml",
+    "stderr": "",
+    "stdout": "\n\u001b[1mconformance/upstream/fixtures/level3/valid-federation-default-on-failure.yaml\u001b[0m \u001b[2m(1 unit, kcp_version: 0.10)\u001b[0m\n\n\u001b[1m\u001b[33m⚠ 1 warning:\n\u001b[0m\u001b[0m  \u001b[33m●\u001b[0m Unit 'service-guide': file not found on disk: 'docs/service.md'\n\n"
+  },
+  {
+    "exit_code": 0,
+    "input": "conformance/upstream/fixtures/level3/valid-federation-external-relationships.yaml",
+    "stderr": "",
+    "stdout": "\n\u001b[1mconformance/upstream/fixtures/level3/valid-federation-external-relationships.yaml\u001b[0m \u001b[2m(1 unit, kcp_version: 0.10)\u001b[0m\n\n\u001b[1m\u001b[33m⚠ 1 warning:\n\u001b[0m\u001b[0m  \u001b[33m●\u001b[0m Unit 'deployment-guide': file not found on disk: 'docs/deploy.md'\n\n"
+  },
+  {
+    "exit_code": 0,
+    "input": "conformance/upstream/fixtures/level3/valid-federation-local-mirror.yaml",
+    "stderr": "",
+    "stdout": "\n\u001b[1mconformance/upstream/fixtures/level3/valid-federation-local-mirror.yaml\u001b[0m \u001b[2m(1 unit, kcp_version: 0.10)\u001b[0m\n\n\u001b[1m\u001b[33m⚠ 1 warning:\n\u001b[0m\u001b[0m  \u001b[33m●\u001b[0m Unit 'overview': file not found on disk: 'docs/overview.md'\n\n"
+  },
+  {
+    "exit_code": 0,
+    "input": "conformance/upstream/fixtures/level3/valid-grant-ceiling-refs.yaml",
+    "stderr": "",
+    "stdout": "\n\u001b[1mconformance/upstream/fixtures/level3/valid-grant-ceiling-refs.yaml\u001b[0m \u001b[2m(1 unit, kcp_version: 0.27)\u001b[0m\n\n\u001b[1m\u001b[33m⚠ 1 warning:\n\u001b[0m\u001b[0m  \u001b[33m●\u001b[0m Unit 'gdpr-art-30-processing-log': file not found on disk: 'compliance/gdpr-art30.md'\n\n"
+  },
+  {
+    "exit_code": 0,
+    "input": "conformance/upstream/fixtures/level3/valid-with-compliance.yaml",
+    "stderr": "",
+    "stdout": "\n\u001b[1mconformance/upstream/fixtures/level3/valid-with-compliance.yaml\u001b[0m \u001b[2m(1 unit, kcp_version: 0.10)\u001b[0m\n\n\u001b[1m\u001b[33m⚠ 1 warning:\n\u001b[0m\u001b[0m  \u001b[33m●\u001b[0m Unit 'customer-data': file not found on disk: 'docs/customers.md'\n\n"
+  },
+  {
+    "exit_code": 0,
+    "input": "conformance/upstream/fixtures/level3/valid-with-delegation.yaml",
+    "stderr": "",
+    "stdout": "\n\u001b[1mconformance/upstream/fixtures/level3/valid-with-delegation.yaml\u001b[0m \u001b[2m(2 units, kcp_version: 0.10)\u001b[0m\n\n\u001b[1m\u001b[33m⚠ 2 warnings:\n\u001b[0m\u001b[0m  \u001b[33m●\u001b[0m Unit 'general-docs': file not found on disk: 'docs/general.md'\n  \u001b[33m●\u001b[0m Unit 'sensitive-data': file not found on disk: 'docs/sensitive.md'\n\n"
+  },
+  {
+    "exit_code": 0,
+    "input": "conformance/upstream/fixtures/level3/valid-with-governs.yaml",
+    "stderr": "",
+    "stdout": "\n\u001b[1mconformance/upstream/fixtures/level3/valid-with-governs.yaml\u001b[0m \u001b[2m(2 units, kcp_version: 0.10)\u001b[0m\n\n\u001b[1m\u001b[33m⚠ 2 warnings:\n\u001b[0m\u001b[0m  \u001b[33m●\u001b[0m Unit 'security-policy': file not found on disk: 'docs/security-policy.md'\n  \u001b[33m●\u001b[0m Unit 'api-service': file not found on disk: 'docs/api-service.md'\n\n"
+  },
+  {
+    "exit_code": 0,
+    "input": "conformance/upstream/fixtures/level3/valid-with-payment.yaml",
+    "stderr": "",
+    "stdout": "\n\u001b[1mconformance/upstream/fixtures/level3/valid-with-payment.yaml\u001b[0m \u001b[2m(1 unit, kcp_version: 0.10)\u001b[0m\n\n\u001b[1m\u001b[33m⚠ 2 warnings:\n\u001b[0m\u001b[0m  \u001b[33m●\u001b[0m Unit 'premium-corpus': file not found on disk: 'docs/corpus.md'\n  \u001b[33m●\u001b[0m manifest: units with access 'authenticated' or 'restricted' exist but no 'auth' block is declared\n\n"
+  },
+  {
+    "exit_code": 0,
+    "input": "conformance/upstream/fixtures/level3/valid-with-rate-limits.yaml",
+    "stderr": "",
+    "stdout": "\n\u001b[1mconformance/upstream/fixtures/level3/valid-with-rate-limits.yaml\u001b[0m \u001b[2m(1 unit, kcp_version: 0.10)\u001b[0m\n\n\u001b[1m\u001b[33m⚠ 1 warning:\n\u001b[0m\u001b[0m  \u001b[33m●\u001b[0m Unit 'api-reference': file not found on disk: 'docs/api.md'\n\n"
+  },
+  {
+    "exit_code": 0,
+    "input": "conformance/upstream/fixtures/level3/valid-with-trust-audit.yaml",
+    "stderr": "",
+    "stdout": "\n\u001b[1mconformance/upstream/fixtures/level3/valid-with-trust-audit.yaml\u001b[0m \u001b[2m(1 unit, kcp_version: 0.10)\u001b[0m\n\n\u001b[1m\u001b[33m⚠ 1 warning:\n\u001b[0m\u001b[0m  \u001b[33m●\u001b[0m Unit 'security-policy': file not found on disk: 'docs/security.md'\n\n"
+  },
+  {
+    "exit_code": 0,
+    "input": "conformance/upstream/fixtures/value-semantics/boolean-coercion.yaml",
+    "stderr": "",
+    "stdout": "\n\u001b[1mconformance/upstream/fixtures/value-semantics/boolean-coercion.yaml\u001b[0m \u001b[2m(5 units, kcp_version: 0.29)\u001b[0m\n\n\u001b[1m\u001b[33m⚠ 13 warnings:\n\u001b[0m\u001b[0m  \u001b[33m●\u001b[0m unit 'words-false': 'deprecated' is \"no\", which is not a boolean — YAML 1.2 requires true/false (§2.1); the field reads as undeclared\n  \u001b[33m●\u001b[0m unit 'words-false': 'not_for_strict' is \"off\", which is not a boolean — YAML 1.2 requires true/false (§2.1); the field reads as undeclared\n  \u001b[33m●\u001b[0m unit 'words-true': 'deprecated' is \"yes\", which is not a boolean — YAML 1.2 requires true/false (§2.1); the field reads as undeclared\n  \u001b[33m●\u001b[0m unit 'words-true': 'not_for_strict' is \"on\", which is not a boolean — YAML 1.2 requires true/false (§2.1); the field reads as undeclared\n  \u001b[33m●\u001b[0m unit 'typo': 'deprecated' is \"flase\", which is not a boolean — YAML 1.2 requires true/false (§2.1); the field reads as undeclared\n  \u001b[33m●\u001b[0m unit 'mixed-case': 'deprecated' is \"NO\", which is not a boolean — YAML 1.2 requires true/false (§2.1); the field reads as undeclared\n  \u001b[33m●\u001b[0m unit 'mixed-case': 'not_for_strict' is \"Yes\", which is not a boolean — YAML 1.2 requires true/false (§2.1); the field reads as undeclared\n  \u001b[33m●\u001b[0m Unit 'words-false': file not found on disk: 'docs/a.md'\n  \u001b[33m●\u001b[0m Unit 'words-true': file not found on disk: 'docs/b.md'\n  \u001b[33m●\u001b[0m Unit 'canonical': 'not_for_strict' is set but 'not_for' is empty or absent\n  \u001b[33m●\u001b[0m Unit 'canonical': file not found on disk: 'docs/c.md'\n  \u001b[33m●\u001b[0m Unit 'typo': file not found on disk: 'docs/d.md'\n  \u001b[33m●\u001b[0m Unit 'mixed-case': file not found on disk: 'docs/e.md'\n\n"
+  },
+  {
+    "exit_code": 0,
+    "input": "testdata/corpus/upstream/examples/a2a-agent-card/knowledge.yaml",
+    "stderr": "",
+    "stdout": "\n\u001b[1mtestdata/corpus/upstream/examples/a2a-agent-card/knowledge.yaml\u001b[0m \u001b[2m(3 units, kcp_version: 0.12)\u001b[0m\n\n\u001b[1m\u001b[33m⚠ 3 warnings:\n\u001b[0m\u001b[0m  \u001b[33m●\u001b[0m Unit 'public-guidelines': file not found on disk: 'guidelines/index.md'\n  \u001b[33m●\u001b[0m Unit 'trial-protocols': file not found on disk: 'protocols/active-trials.md'\n  \u001b[33m●\u001b[0m Unit 'patient-cohort': file not found on disk: 'cohort/patient-data.md'\n\n"
+  },
+  {
+    "exit_code": 0,
+    "input": "testdata/corpus/upstream/examples/api-platform-rate-limits/knowledge.yaml",
+    "stderr": "",
+    "stdout": "\n\u001b[1mtestdata/corpus/upstream/examples/api-platform-rate-limits/knowledge.yaml\u001b[0m \u001b[2m(5 units, kcp_version: 0.12)\u001b[0m\n\n\u001b[1m\u001b[33m⚠ 6 warnings:\n\u001b[0m\u001b[0m  \u001b[33m●\u001b[0m Unit 'api-quickstart': file not found on disk: 'docs/quickstart.md'\n  \u001b[33m●\u001b[0m Unit 'api-reference': file not found on disk: 'docs/reference/api-reference.md'\n  \u001b[33m●\u001b[0m Unit 'sdk-guide': 'auth_scope' is only meaningful when access is 'restricted'\n  \u001b[33m●\u001b[0m Unit 'sdk-guide': file not found on disk: 'docs/sdk/guide.md'\n  \u001b[33m●\u001b[0m Unit 'partner-integration-guide': file not found on disk: 'docs/partner/integration.md'\n  \u001b[33m●\u001b[0m Unit 'internal-architecture': file not found on disk: 'docs/internal/architecture.md'\n\n"
+  },
+  {
+    "exit_code": 0,
+    "input": "testdata/corpus/upstream/examples/attestation/knowledge.yaml",
+    "stderr": "",
+    "stdout": "\n\u001b[1mtestdata/corpus/upstream/examples/attestation/knowledge.yaml\u001b[0m \u001b[2m(2 units, kcp_version: 0.22)\u001b[0m\n\n\u001b[32m✓ Valid — no errors or warnings\n\n\u001b[0m"
+  },
+  {
+    "exit_code": 0,
+    "input": "testdata/corpus/upstream/examples/automated-generator/knowledge.yaml",
+    "stderr": "",
+    "stdout": "\n\u001b[1mtestdata/corpus/upstream/examples/automated-generator/knowledge.yaml\u001b[0m \u001b[2m(5 units, kcp_version: 0.12)\u001b[0m\n\n\u001b[1m\u001b[33m⚠ 6 warnings:\n\u001b[0m\u001b[0m  \u001b[33m●\u001b[0m Unit 'site-overview': file not found on disk: 'CLAUDE.md'\n  \u001b[33m●\u001b[0m Unit 'journey-planner': file not found on disk: 'skills/plan-trip.md'\n  \u001b[33m●\u001b[0m Unit 'real-time-api': file not found on disk: 'apis/real-time.md'\n  \u001b[33m●\u001b[0m Unit 'ticket-booking-api': file not found on disk: 'unknowns.md'\n  \u001b[33m●\u001b[0m Unit 'legacy-gtfs-feed': file not found on disk: 'apis/legacy-gtfs.md'\n  \u001b[33m●\u001b[0m Unit 'site-overview': discovery.verification_status is 'verified' but discovery.verified_by is absent\n\n"
+  },
+  {
+    "exit_code": 0,
+    "input": "testdata/corpus/upstream/examples/compliance-audit/knowledge.yaml",
+    "stderr": "",
+    "stdout": "\n\u001b[1mtestdata/corpus/upstream/examples/compliance-audit/knowledge.yaml\u001b[0m \u001b[2m(4 units, kcp_version: 0.12)\u001b[0m\n\n\u001b[1m\u001b[33m⚠ 4 warnings:\n\u001b[0m\u001b[0m  \u001b[33m●\u001b[0m Unit 'patient-records': file not found on disk: 'docs/api/patient-records.md'\n  \u001b[33m●\u001b[0m Unit 'appointment-scheduler': file not found on disk: 'docs/api/appointments.md'\n  \u001b[33m●\u001b[0m Unit 'analytics-dashboard': file not found on disk: 'docs/analytics/README.md'\n  \u001b[33m●\u001b[0m Unit 'audit-log': file not found on disk: 'docs/compliance/audit-log.md'\n\n"
+  },
+  {
+    "exit_code": 0,
+    "input": "testdata/corpus/upstream/examples/dependency-graph/knowledge.yaml",
+    "stderr": "",
+    "stdout": "\n\u001b[1mtestdata/corpus/upstream/examples/dependency-graph/knowledge.yaml\u001b[0m \u001b[2m(8 units, kcp_version: 0.12)\u001b[0m\n\n\u001b[1m\u001b[33m⚠ 8 warnings:\n\u001b[0m\u001b[0m  \u001b[33m●\u001b[0m Unit 'platform-overview': file not found on disk: 'docs/overview/platform-v1.md'\n  \u001b[33m●\u001b[0m Unit 'migration-guide': file not found on disk: 'docs/migration/v1-to-v2.md'\n  \u001b[33m●\u001b[0m Unit 'api-v1-reference': file not found on disk: 'docs/api/v1-reference.md'\n  \u001b[33m●\u001b[0m Unit 'api-v2-reference': file not found on disk: 'docs/api/v2-reference.md'\n  \u001b[33m●\u001b[0m Unit 'deployment-guide': file not found on disk: 'docs/ops/deployment-v2.md'\n  \u001b[33m●\u001b[0m Unit 'legacy-security-policy': file not found on disk: 'docs/security/legacy-perimeter.md'\n  \u001b[33m●\u001b[0m Unit 'zero-trust-policy': file not found on disk: 'docs/security/zero-trust.md'\n  \u001b[33m●\u001b[0m Unit 'troubleshooting': file not found on disk: 'docs/ops/troubleshooting.md'\n\n"
+  },
+  {
+    "exit_code": 0,
+    "input": "testdata/corpus/upstream/examples/environment-visibility/knowledge.yaml",
+    "stderr": "",
+    "stdout": "\n\u001b[1mtestdata/corpus/upstream/examples/environment-visibility/knowledge.yaml\u001b[0m \u001b[2m(5 units, kcp_version: 0.12)\u001b[0m\n\n\u001b[1m\u001b[33m⚠ 5 warnings:\n\u001b[0m\u001b[0m  \u001b[33m●\u001b[0m Unit 'public-api-docs': file not found on disk: 'docs/api/public.md'\n  \u001b[33m●\u001b[0m Unit 'database-schema': file not found on disk: 'docs/schema/database.md'\n  \u001b[33m●\u001b[0m Unit 'service-config': file not found on disk: 'docs/ops/service-config.md'\n  \u001b[33m●\u001b[0m Unit 'incident-runbooks': file not found on disk: 'docs/ops/runbooks.md'\n  \u001b[33m●\u001b[0m Unit 'secrets-reference': file not found on disk: 'docs/security/secrets.md'\n\n"
+  },
+  {
+    "exit_code": 0,
+    "input": "testdata/corpus/upstream/examples/federation/knowledge.yaml",
+    "stderr": "",
+    "stdout": "\n\u001b[1mtestdata/corpus/upstream/examples/federation/knowledge.yaml\u001b[0m \u001b[2m(3 units, kcp_version: 0.12)\u001b[0m\n\n\u001b[1m\u001b[33m⚠ 3 warnings:\n\u001b[0m\u001b[0m  \u001b[33m●\u001b[0m Unit 'onboarding': file not found on disk: 'docs/onboarding.md'\n  \u001b[33m●\u001b[0m Unit 'architecture-principles': file not found on disk: 'docs/architecture-principles.md'\n  \u001b[33m●\u001b[0m Unit 'deployment-guide': file not found on disk: 'docs/deployment-guide.md'\n\n"
+  },
+  {
+    "exit_code": 0,
+    "input": "testdata/corpus/upstream/examples/hints-and-chunking/knowledge.yaml",
+    "stderr": "",
+    "stdout": "\n\u001b[1mtestdata/corpus/upstream/examples/hints-and-chunking/knowledge.yaml\u001b[0m \u001b[2m(6 units, kcp_version: 0.12)\u001b[0m\n\n\u001b[1m\u001b[33m⚠ 7 warnings:\n\u001b[0m\u001b[0m  \u001b[33m●\u001b[0m Unit 'architecture-overview': summary_unit references non-existent unit 'architecture-tldr'\n  \u001b[33m●\u001b[0m Unit 'architecture-overview': file not found on disk: 'docs/architecture.md'\n  \u001b[33m●\u001b[0m Unit 'architecture-tldr': file not found on disk: 'docs/architecture-tldr.md'\n  \u001b[33m●\u001b[0m Unit 'api-reference': file not found on disk: 'docs/api-reference.md'\n  \u001b[33m●\u001b[0m Unit 'api-reference-chunk-1': file not found on disk: 'docs/api-reference-part1.md'\n  \u001b[33m●\u001b[0m Unit 'api-reference-chunk-2': file not found on disk: 'docs/api-reference-part2.md'\n  \u001b[33m●\u001b[0m Unit 'api-reference-chunk-3': file not found on disk: 'docs/api-reference-part3.md'\n\n"
+  },
+  {
+    "exit_code": 0,
+    "input": "testdata/corpus/upstream/examples/minimal/knowledge.yaml",
+    "stderr": "",
+    "stdout": "\n\u001b[1mtestdata/corpus/upstream/examples/minimal/knowledge.yaml\u001b[0m \u001b[2m(1 unit, kcp_version: 0.12)\u001b[0m\n\n\u001b[32m✓ Valid — no errors or warnings\n\n\u001b[0m"
+  },
+  {
+    "exit_code": 0,
+    "input": "testdata/corpus/upstream/examples/open-source-wiki/knowledge.yaml",
+    "stderr": "",
+    "stdout": "\n\u001b[1mtestdata/corpus/upstream/examples/open-source-wiki/knowledge.yaml\u001b[0m \u001b[2m(16 units, kcp_version: 0.12)\u001b[0m\n\n\u001b[1m\u001b[33m⚠ 16 warnings:\n\u001b[0m\u001b[0m  \u001b[33m●\u001b[0m Unit 'home': file not found on disk: 'index.md'\n  \u001b[33m●\u001b[0m Unit 'projects-index': file not found on disk: 'projects/index.md'\n  \u001b[33m●\u001b[0m Unit 'knowledge-hub': file not found on disk: 'knowledge/index.md'\n  \u001b[33m●\u001b[0m Unit 'llms-index': file not found on disk: 'llms.txt'\n  \u001b[33m●\u001b[0m Unit 'llms-full': file not found on disk: 'llms-full.txt'\n  \u001b[33m●\u001b[0m Unit 'iam-sso': file not found on disk: 'whydah/Getting-started.md'\n  \u001b[33m●\u001b[0m Unit 'iam-architecture': file not found on disk: 'whydah/Architecture-Overview.md'\n  \u001b[33m●\u001b[0m Unit 'config-and-update': file not found on disk: 'JAU/index.md'\n  \u001b[33m●\u001b[0m Unit 'reactive-framework': file not found on disk: 'xorcery/index.md'\n  \u001b[33m●\u001b[0m Unit 'messaging': file not found on disk: 'messi/index.md'\n  \u001b[33m●\u001b[0m Unit 'software-architecture': file not found on disk: 'architecture/index.md'\n  \u001b[33m●\u001b[0m Unit 'enterprise-architecture': file not found on disk: 'EA/index.md'\n  \u001b[33m●\u001b[0m Unit 'agile-development': file not found on disk: 'dev/index.md'\n  \u001b[33m●\u001b[0m Unit 'soa-and-rest': file not found on disk: 'OWSOA/index.md'\n  \u001b[33m●\u001b[0m Unit 'release-strategies': file not found on disk: 'ARS/index.md'\n  \u001b[33m●\u001b[0m Unit 'security': file not found on disk: 'security/index.md'\n\n"
+  },
+  {
+    "exit_code": 0,
+    "input": "testdata/corpus/upstream/examples/org-federation/knowledge.yaml",
+    "stderr": "",
+    "stdout": "\n\u001b[1mtestdata/corpus/upstream/examples/org-federation/knowledge.yaml\u001b[0m \u001b[2m(4 units, kcp_version: 0.24)\u001b[0m\n\n\u001b[32m✓ Valid — no errors or warnings\n\n\u001b[0m"
+  },
+  {
+    "exit_code": 0,
+    "input": "testdata/corpus/upstream/examples/paid-knowledge-api/knowledge.yaml",
+    "stderr": "",
+    "stdout": "\n\u001b[1mtestdata/corpus/upstream/examples/paid-knowledge-api/knowledge.yaml\u001b[0m \u001b[2m(3 units, kcp_version: 0.25)\u001b[0m\n\n\u001b[32m✓ Valid — no errors or warnings\n\n\u001b[0m"
+  },
+  {
+    "exit_code": 0,
+    "input": "testdata/corpus/upstream/examples/personal-site/knowledge.yaml",
+    "stderr": "",
+    "stdout": "\n\u001b[1mtestdata/corpus/upstream/examples/personal-site/knowledge.yaml\u001b[0m \u001b[2m(9 units, kcp_version: 0.12)\u001b[0m\n\n\u001b[1m\u001b[33m⚠ 9 warnings:\n\u001b[0m\u001b[0m  \u001b[33m●\u001b[0m Unit 'home': file not found on disk: 'index.md'\n  \u001b[33m●\u001b[0m Unit 'about': file not found on disk: 'about/index.md'\n  \u001b[33m●\u001b[0m Unit 'cv': file not found on disk: 'about/cv.md'\n  \u001b[33m●\u001b[0m Unit 'projects': file not found on disk: 'about/projects.md'\n  \u001b[33m●\u001b[0m Unit 'open-source': file not found on disk: 'open-source.md'\n  \u001b[33m●\u001b[0m Unit 'blog': file not found on disk: 'blog/index.md'\n  \u001b[33m●\u001b[0m Unit 'reading': file not found on disk: 'interests/reading/index.md'\n  \u001b[33m●\u001b[0m Unit 'llms-index': file not found on disk: 'llms.txt'\n  \u001b[33m●\u001b[0m Unit 'llms-full': file not found on disk: 'llms-full.txt'\n\n"
+  },
+  {
+    "exit_code": 0,
+    "input": "testdata/corpus/upstream/examples/regulated-data/knowledge.yaml",
+    "stderr": "",
+    "stdout": "\n\u001b[1mtestdata/corpus/upstream/examples/regulated-data/knowledge.yaml\u001b[0m \u001b[2m(5 units, kcp_version: 0.12)\u001b[0m\n\n\u001b[1m\u001b[33m⚠ 5 warnings:\n\u001b[0m\u001b[0m  \u001b[33m●\u001b[0m Unit 'platform-overview': file not found on disk: 'docs/overview.md'\n  \u001b[33m●\u001b[0m Unit 'control-catalog': file not found on disk: 'docs/controls/catalog.md'\n  \u001b[33m●\u001b[0m Unit 'evidence-records': file not found on disk: 'docs/evidence/README.md'\n  \u001b[33m●\u001b[0m Unit 'audit-log': file not found on disk: 'docs/audit/log.md'\n  \u001b[33m●\u001b[0m Unit 'processor-agreements': file not found on disk: 'docs/legal/processor-agreements.md'\n\n"
+  },
+  {
+    "exit_code": 0,
+    "input": "testdata/corpus/upstream/examples/scenario1-energy-metering/knowledge.yaml",
+    "stderr": "",
+    "stdout": "\n\u001b[1mtestdata/corpus/upstream/examples/scenario1-energy-metering/knowledge.yaml\u001b[0m \u001b[2m(4 units, kcp_version: 0.12)\u001b[0m\n\n\u001b[1m\u001b[33m⚠ 6 warnings:\n\u001b[0m\u001b[0m  \u001b[33m●\u001b[0m Unit 'tariff-schedule': file not found on disk: 'tariffs/current-schedule.md'\n  \u001b[33m●\u001b[0m Unit 'meter-readings': 'auth_scope' is only meaningful when access is 'restricted'\n  \u001b[33m●\u001b[0m Unit 'meter-readings': file not found on disk: 'meters/household-readings.md'\n  \u001b[33m●\u001b[0m Unit 'billing-history': 'auth_scope' is only meaningful when access is 'restricted'\n  \u001b[33m●\u001b[0m Unit 'billing-history': file not found on disk: 'billing/invoice-records.md'\n  \u001b[33m●\u001b[0m Unit 'smart-meter-raw': file not found on disk: 'meters/raw-telemetry.md'\n\n"
+  },
+  {
+    "exit_code": 0,
+    "input": "testdata/corpus/upstream/examples/scenario2-legal-delegation/knowledge.yaml",
+    "stderr": "",
+    "stdout": "\n\u001b[1mtestdata/corpus/upstream/examples/scenario2-legal-delegation/knowledge.yaml\u001b[0m \u001b[2m(4 units, kcp_version: 0.12)\u001b[0m\n\n\u001b[1m\u001b[33m⚠ 5 warnings:\n\u001b[0m\u001b[0m  \u001b[33m●\u001b[0m Unit 'public-precedents': file not found on disk: 'precedents/published-decisions.md'\n  \u001b[33m●\u001b[0m Unit 'case-briefs': 'auth_scope' is only meaningful when access is 'restricted'\n  \u001b[33m●\u001b[0m Unit 'case-briefs': file not found on disk: 'cases/internal-briefs.md'\n  \u001b[33m●\u001b[0m Unit 'client-communications': file not found on disk: 'privilege/client-comms.md'\n  \u001b[33m●\u001b[0m Unit 'sealed-records': file not found on disk: 'sealed/court-orders.md'\n\n"
+  },
+  {
+    "exit_code": 0,
+    "input": "testdata/corpus/upstream/examples/scenario3-financial-aml/knowledge.yaml",
+    "stderr": "",
+    "stdout": "\n\u001b[1mtestdata/corpus/upstream/examples/scenario3-financial-aml/knowledge.yaml\u001b[0m \u001b[2m(5 units, kcp_version: 0.12)\u001b[0m\n\n\u001b[1m\u001b[33m⚠ 6 warnings:\n\u001b[0m\u001b[0m  \u001b[33m●\u001b[0m Unit 'sanctions-lists': file not found on disk: 'sanctions/ofac-eu-metadata.md'\n  \u001b[33m●\u001b[0m Unit 'transaction-patterns': 'auth_scope' is only meaningful when access is 'restricted'\n  \u001b[33m●\u001b[0m Unit 'transaction-patterns': file not found on disk: 'transactions/aggregated-patterns.md'\n  \u001b[33m●\u001b[0m Unit 'customer-profiles': file not found on disk: 'customers/profiles.md'\n  \u001b[33m●\u001b[0m Unit 'sar-drafts': file not found on disk: 'sar/draft-reports.md'\n  \u001b[33m●\u001b[0m Unit 'raw-wire-transfers': file not found on disk: 'transfers/raw-wire-data.md'\n\n"
+  },
+  {
+    "exit_code": 0,
+    "input": "testdata/corpus/upstream/examples/scenario4-rate-limit-aware/knowledge.yaml",
+    "stderr": "",
+    "stdout": "\n\u001b[1mtestdata/corpus/upstream/examples/scenario4-rate-limit-aware/knowledge.yaml\u001b[0m \u001b[2m(4 units, kcp_version: 0.12)\u001b[0m\n\n\u001b[1m\u001b[33m⚠ 5 warnings:\n\u001b[0m\u001b[0m  \u001b[33m●\u001b[0m Unit 'public-docs': file not found on disk: 'docs/public/index.md'\n  \u001b[33m●\u001b[0m Unit 'api-reference': 'auth_scope' is only meaningful when access is 'restricted'\n  \u001b[33m●\u001b[0m Unit 'api-reference': file not found on disk: 'docs/api/reference.md'\n  \u001b[33m●\u001b[0m Unit 'internal-guide': file not found on disk: 'docs/internal/guide.md'\n  \u001b[33m●\u001b[0m Unit 'compliance-data': file not found on disk: 'docs/compliance/audit-records.md'\n\n"
+  },
+  {
+    "exit_code": 0,
+    "input": "testdata/corpus/upstream/examples/scenario5-dependency-ordering/knowledge.yaml",
+    "stderr": "",
+    "stdout": "\n\u001b[1mtestdata/corpus/upstream/examples/scenario5-dependency-ordering/knowledge.yaml\u001b[0m \u001b[2m(8 units, kcp_version: 0.12)\u001b[0m\n\n\u001b[1m\u001b[33m⚠ 9 warnings:\n\u001b[0m\u001b[0m  \u001b[33m●\u001b[0m Unit 'platform-overview': file not found on disk: 'docs/overview/platform-v1.md'\n  \u001b[33m●\u001b[0m Unit 'migration-guide': file not found on disk: 'docs/migration/v1-to-v2.md'\n  \u001b[33m●\u001b[0m Unit 'api-v1-reference': file not found on disk: 'docs/api/v1-reference.md'\n  \u001b[33m●\u001b[0m Unit 'api-v2-reference': file not found on disk: 'docs/api/v2-reference.md'\n  \u001b[33m●\u001b[0m Unit 'deployment-guide': file not found on disk: 'docs/ops/deployment-v2.md'\n  \u001b[33m●\u001b[0m Unit 'legacy-security-policy': file not found on disk: 'docs/security/legacy-perimeter.md'\n  \u001b[33m●\u001b[0m Unit 'zero-trust-policy': file not found on disk: 'docs/security/zero-trust.md'\n  \u001b[33m●\u001b[0m Unit 'troubleshooting': file not found on disk: 'docs/ops/troubleshooting.md'\n  \u001b[33m●\u001b[0m manifest: units with access 'authenticated' or 'restricted' exist but no 'auth' block is declared\n\n"
+  },
+  {
+    "exit_code": 0,
+    "input": "testdata/corpus/upstream/examples/scenario6-federation-resolution/knowledge.yaml",
+    "stderr": "",
+    "stdout": "\n\u001b[1mtestdata/corpus/upstream/examples/scenario6-federation-resolution/knowledge.yaml\u001b[0m \u001b[2m(3 units, kcp_version: 0.12)\u001b[0m\n\n\u001b[1m\u001b[33m⚠ 3 warnings:\n\u001b[0m\u001b[0m  \u001b[33m●\u001b[0m Unit 'payment-processing': file not found on disk: 'docs/payment-processing.md'\n  \u001b[33m●\u001b[0m Unit 'merchant-onboarding': file not found on disk: 'docs/merchant-onboarding.md'\n  \u001b[33m●\u001b[0m Unit 'settlement-engine': file not found on disk: 'docs/settlement-engine.md'\n\n"
+  },
+  {
+    "exit_code": 0,
+    "input": "testdata/corpus/upstream/examples/scenario7-governed-api-platform/knowledge.yaml",
+    "stderr": "",
+    "stdout": "\n\u001b[1mtestdata/corpus/upstream/examples/scenario7-governed-api-platform/knowledge.yaml\u001b[0m \u001b[2m(7 units, kcp_version: 0.12)\u001b[0m\n\n\u001b[1m\u001b[33m⚠ 9 warnings:\n\u001b[0m\u001b[0m  \u001b[33m●\u001b[0m Unit 'platform-overview': file not found on disk: 'docs/overview.md'\n  \u001b[33m●\u001b[0m Unit 'authentication-guide': file not found on disk: 'docs/auth/README.md'\n  \u001b[33m●\u001b[0m Unit 'order-api': file not found on disk: 'docs/api/orders.md'\n  \u001b[33m●\u001b[0m Unit 'inventory-api': file not found on disk: 'docs/api/inventory.md'\n  \u001b[33m●\u001b[0m Unit 'payments-api': file not found on disk: 'docs/api/payments.md'\n  \u001b[33m●\u001b[0m Unit 'analytics-export-api': file not found on disk: 'unknowns/analytics-export.md'\n  \u001b[33m●\u001b[0m Unit 'legacy-soap-api': file not found on disk: 'docs/api/legacy-soap.md'\n  \u001b[33m●\u001b[0m Unit 'platform-overview': discovery.verification_status is 'verified' but discovery.verified_by is absent\n  \u001b[33m●\u001b[0m Unit 'authentication-guide': discovery.verification_status is 'verified' but discovery.verified_by is absent\n\n"
+  },
+  {
+    "exit_code": 0,
+    "input": "testdata/corpus/upstream/examples/serving-and-aliases/knowledge.yaml",
+    "stderr": "",
+    "stdout": "\n\u001b[1mtestdata/corpus/upstream/examples/serving-and-aliases/knowledge.yaml\u001b[0m \u001b[2m(2 units, kcp_version: 0.26)\u001b[0m\n\n\u001b[32m✓ Valid — no errors or warnings\n\n\u001b[0m"
+  },
+  {
+    "exit_code": 0,
+    "input": "testdata/corpus/upstream/examples/skill-negative-scope/knowledge.yaml",
+    "stderr": "",
+    "stdout": "\n\u001b[1mtestdata/corpus/upstream/examples/skill-negative-scope/knowledge.yaml\u001b[0m \u001b[2m(1 unit, kcp_version: 0.30)\u001b[0m\n\n\u001b[32m✓ Valid — no errors or warnings\n\n\u001b[0m"
+  },
+  {
+    "exit_code": 0,
+    "input": "testdata/corpus/upstream/examples/temporal-validity/knowledge.yaml",
+    "stderr": "",
+    "stdout": "\n\u001b[1mtestdata/corpus/upstream/examples/temporal-validity/knowledge.yaml\u001b[0m \u001b[2m(6 units, kcp_version: 0.21)\u001b[0m\n\n\u001b[32m✓ Valid — no errors or warnings\n\n\u001b[0m"
+  },
+  {
+    "exit_code": 0,
+    "input": "testdata/corpus/upstream/knowledge.yaml",
+    "stderr": "",
+    "stdout": "\n\u001b[1mtestdata/corpus/upstream/knowledge.yaml\u001b[0m \u001b[2m(53 units, kcp_version: 0.34)\u001b[0m\n\n\u001b[1m\u001b[33m⚠ 37 warnings:\n\u001b[0m\u001b[0m  \u001b[33m●\u001b[0m Unit 'spec': file not found on disk: 'SPEC.md'\n  \u001b[33m●\u001b[0m Unit 'proposal': file not found on disk: 'PROPOSAL.md'\n  \u001b[33m●\u001b[0m Unit 'rfc-0001': file not found on disk: 'RFC-0001-KCP-Extended.md'\n  \u001b[33m●\u001b[0m Unit 'rfc-0002': file not found on disk: 'RFC-0002-Auth-and-Delegation.md'\n  \u001b[33m●\u001b[0m Unit 'rfc-0003': file not found on disk: 'RFC-0003-Federation.md'\n  \u001b[33m●\u001b[0m Unit 'rfc-0004': file not found on disk: 'RFC-0004-Trust-and-Compliance.md'\n  \u001b[33m●\u001b[0m Unit 'rfc-0005': file not found on disk: 'RFC-0005-Payment-and-Rate-Limits.md'\n  \u001b[33m●\u001b[0m Unit 'rfc-0006': file not found on disk: 'RFC-0006-Context-Window-Hints.md'\n  \u001b[33m●\u001b[0m Unit 'rfc-0007': file not found on disk: 'RFC-0007-Query-Vocabulary.md'\n  \u001b[33m●\u001b[0m Unit 'rfc-0008': file not found on disk: 'RFC-0008-Agent-Readiness.md'\n  \u001b[33m●\u001b[0m Unit 'rfc-0014': file not found on disk: 'RFC-0014-Manifest-Composition.md'\n  \u001b[33m●\u001b[0m Unit 'rfc-0012': file not found on disk: 'RFC-0012-Capability-Discovery-Provenance.md'\n  \u001b[33m●\u001b[0m Unit 'rfc-0018': file not found on disk: 'RFC-0018-Trusted-Render-Pipeline.md'\n  \u001b[33m●\u001b[0m Unit 'rfc-0017': file not found on disk: 'RFC-0017-Observability-Hooks.md'\n  \u001b[33m●\u001b[0m Unit 'rfc-0015': file not found on disk: 'RFC-0015-Negative-Space-Declarations.md'\n  \u001b[33m●\u001b[0m Unit 'rfc-0016': file not found on disk: 'RFC-0016-Content-Structure-Declaration.md'\n  \u001b[33m●\u001b[0m Unit 'rfc-0009': file not found on disk: 'RFC-0009-Visibility-and-Authority.md'\n  \u001b[33m●\u001b[0m Unit 'rfc-0010': file not found on disk: 'RFC-0010-Bi-Temporal-Unit-Validity.md'\n  \u001b[33m●\u001b[0m Unit 'rfc-0011': file not found on disk: 'RFC-0011-Org-Federation.md'\n  \u001b[33m●\u001b[0m Unit 'rfc-0013': file not found on disk: 'RFC-0013-Cartridge-Catalog-Distribution.md'\n  \u001b[33m●\u001b[0m Unit 'rfc-0019': file not found on disk: 'RFC-0019-Unit-Content-Integrity-and-Origin-Evidence.md'\n  \u001b[33m●\u001b[0m Unit 'rfc-0020': file not found on disk: 'RFC-0020-Temporal-Composition.md'\n  \u001b[33m●\u001b[0m Unit 'rfc-0021': file not found on disk: 'RFC-0021-Federation-Temporal.md'\n  \u001b[33m●\u001b[0m Unit 'rfc-0022': file not found on disk: 'RFC-0022-Composition-Integrity.md'\n  \u001b[33m●\u001b[0m Unit 'readme': file not found on disk: 'README.md'\n  \u001b[33m●\u001b[0m Unit 'adoption-guide': file not found on disk: 'guides/adopting-kcp-in-existing-projects.md'\n  \u001b[33m●\u001b[0m Unit 'json-schema': file not found on disk: 'schema/knowledge-schema.json'\n  \u001b[33m●\u001b[0m Unit 'parser-python': file not found on disk: 'parsers/python/README.md'\n  \u001b[33m●\u001b[0m Unit 'parser-java': file not found on disk: 'parsers/java/README.md'\n  \u001b[33m●\u001b[0m Unit 'bridge-typescript': file not found on disk: 'bridge/typescript/src/parser.ts'\n  \u001b[33m●\u001b[0m Unit 'webmcp-comparison': file not found on disk: 'docs/ecosystem/webmcp-comparison.md'\n  \u001b[33m●\u001b[0m Unit 'site': file not found on disk: 'docs/index.html'\n  \u001b[33m●\u001b[0m Unit 'license': file not found on disk: 'LICENSE'\n  \u001b[33m●\u001b[0m Unit 'skill-kcp-adopt': file not found on disk: 'skills/kcp-adopt/SKILL.md'\n  \u001b[33m●\u001b[0m Unit 'skill-kcp-author': file not found on disk: 'skills/kcp-author/SKILL.md'\n  \u001b[33m●\u001b[0m Unit 'skill-kcp-navigate': file not found on disk: 'skills/kcp-navigate/SKILL.md'\n  \u001b[33m●\u001b[0m Unit 'skill-kcp-render': file not found on disk: 'skills/kcp-render/SKILL.md'\n\n"
+  },
+  {
+    "exit_code": 0,
+    "input": "testdata/interop/queries/probe-alias/knowledge.yaml",
+    "stderr": "",
+    "stdout": "\n\u001b[1mtestdata/interop/queries/probe-alias/knowledge.yaml\u001b[0m \u001b[2m(1 unit, kcp_version: 0.34)\u001b[0m\n\n\u001b[1m\u001b[33m⚠ 1 warning:\n\u001b[0m\u001b[0m  \u001b[33m●\u001b[0m Unit 'sign-in-guide': file not found on disk: 'docs/sign-in.md'\n\n"
+  },
+  {
+    "exit_code": 0,
+    "input": "testdata/interop/queries/probe-budget/knowledge.yaml",
+    "stderr": "",
+    "stdout": "\n\u001b[1mtestdata/interop/queries/probe-budget/knowledge.yaml\u001b[0m \u001b[2m(4 units, kcp_version: 0.34)\u001b[0m\n\n\u001b[1m\u001b[33m⚠ 5 warnings:\n\u001b[0m\u001b[0m  \u001b[33m●\u001b[0m Unit 'large': summary_unit references non-existent unit 'large-tldr'\n  \u001b[33m●\u001b[0m Unit 'large': file not found on disk: 'docs/large.md'\n  \u001b[33m●\u001b[0m Unit 'medium': file not found on disk: 'docs/medium.md'\n  \u001b[33m●\u001b[0m Unit 'no-estimate': file not found on disk: 'docs/none.md'\n  \u001b[33m●\u001b[0m Unit 'large-tldr': file not found on disk: 'docs/large-tldr.md'\n\n"
+  },
+  {
+    "exit_code": 0,
+    "input": "testdata/interop/queries/probe-case-folding/knowledge.yaml",
+    "stderr": "",
+    "stdout": "\n\u001b[1mtestdata/interop/queries/probe-case-folding/knowledge.yaml\u001b[0m \u001b[2m(4 units, kcp_version: 0.34)\u001b[0m\n\n\u001b[1m\u001b[33m⚠ 4 warnings:\n\u001b[0m\u001b[0m  \u001b[33m●\u001b[0m Unit 'city-guide': file not found on disk: 'docs/a.md'\n  \u001b[33m●\u001b[0m Unit 'street-guide': file not found on disk: 'docs/b.md'\n  \u001b[33m●\u001b[0m Unit 'road-guide': file not found on disk: 'docs/c.md'\n  \u001b[33m●\u001b[0m Unit 'ascii-guide': file not found on disk: 'docs/d.md'\n\n"
+  },
+  {
+    "exit_code": 0,
+    "input": "testdata/interop/queries/probe-duplicate-id/knowledge.yaml",
+    "stderr": "",
+    "stdout": "\n\u001b[1mtestdata/interop/queries/probe-duplicate-id/knowledge.yaml\u001b[0m \u001b[2m(2 units, kcp_version: 0.34)\u001b[0m\n\n\u001b[1m\u001b[33m⚠ 3 warnings:\n\u001b[0m\u001b[0m  \u001b[33m●\u001b[0m Unit 'guide': file not found on disk: 'docs/first.md'\n  \u001b[33m●\u001b[0m Duplicate unit id: 'guide'\n  \u001b[33m●\u001b[0m Unit 'guide': file not found on disk: 'docs/second.md'\n\n"
+  },
+  {
+    "exit_code": 0,
+    "input": "testdata/interop/queries/probe-empty-query/knowledge.yaml",
+    "stderr": "",
+    "stdout": "\n\u001b[1mtestdata/interop/queries/probe-empty-query/knowledge.yaml\u001b[0m \u001b[2m(2 units, kcp_version: 0.34)\u001b[0m\n\n\u001b[1m\u001b[33m⚠ 2 warnings:\n\u001b[0m\u001b[0m  \u001b[33m●\u001b[0m Unit 'one': file not found on disk: 'docs/a.md'\n  \u001b[33m●\u001b[0m Unit 'two': file not found on disk: 'docs/b.md'\n\n"
+  },
+  {
+    "exit_code": 0,
+    "input": "testdata/interop/queries/probe-id-and-path/knowledge.yaml",
+    "stderr": "",
+    "stdout": "\n\u001b[1mtestdata/interop/queries/probe-id-and-path/knowledge.yaml\u001b[0m \u001b[2m(3 units, kcp_version: 0.34)\u001b[0m\n\n\u001b[1m\u001b[33m⚠ 3 warnings:\n\u001b[0m\u001b[0m  \u001b[33m●\u001b[0m Unit 'billing-guide': file not found on disk: 'docs/billing.md'\n  \u001b[33m●\u001b[0m Unit 'billing-faq': file not found on disk: 'docs/faq.md'\n  \u001b[33m●\u001b[0m Unit 'payments': file not found on disk: 'docs/billing-overview.md'\n\n"
+  },
+  {
+    "exit_code": 0,
+    "input": "testdata/interop/queries/probe-multi-word/knowledge.yaml",
+    "stderr": "",
+    "stdout": "\n\u001b[1mtestdata/interop/queries/probe-multi-word/knowledge.yaml\u001b[0m \u001b[2m(2 units, kcp_version: 0.34)\u001b[0m\n\n\u001b[1m\u001b[33m⚠ 2 warnings:\n\u001b[0m\u001b[0m  \u001b[33m●\u001b[0m Unit 'key-rotation': file not found on disk: 'docs/rotation.md'\n  \u001b[33m●\u001b[0m Unit 'notes': file not found on disk: 'docs/misc.md'\n\n"
+  },
+  {
+    "exit_code": 0,
+    "input": "testdata/interop/queries/probe-not-for-direction/knowledge.yaml",
+    "stderr": "",
+    "stdout": "\n\u001b[1mtestdata/interop/queries/probe-not-for-direction/knowledge.yaml\u001b[0m \u001b[2m(3 units, kcp_version: 0.34)\u001b[0m\n\n\u001b[1m\u001b[33m⚠ 3 warnings:\n\u001b[0m\u001b[0m  \u001b[33m●\u001b[0m Unit 'entry-contains-term': file not found on disk: 'docs/a.md'\n  \u001b[33m●\u001b[0m Unit 'term-contains-entry': file not found on disk: 'docs/b.md'\n  \u001b[33m●\u001b[0m Unit 'no-not-for': file not found on disk: 'docs/c.md'\n\n"
+  },
+  {
+    "exit_code": 0,
+    "input": "testdata/interop/queries/probe-not-for-soft/knowledge.yaml",
+    "stderr": "",
+    "stdout": "\n\u001b[1mtestdata/interop/queries/probe-not-for-soft/knowledge.yaml\u001b[0m \u001b[2m(5 units, kcp_version: 0.34)\u001b[0m\n\n\u001b[1m\u001b[33m⚠ 5 warnings:\n\u001b[0m\u001b[0m  \u001b[33m●\u001b[0m Unit 'score-ten': file not found on disk: 'docs/a.md'\n  \u001b[33m●\u001b[0m Unit 'score-five': file not found on disk: 'docs/b.md'\n  \u001b[33m●\u001b[0m Unit 'score-three': file not found on disk: 'docs/c.md'\n  \u001b[33m●\u001b[0m Unit 'ledger': file not found on disk: 'docs/d.md'\n  \u001b[33m●\u001b[0m Unit 'control': file not found on disk: 'docs/ledger.md'\n\n"
+  },
+  {
+    "exit_code": 0,
+    "input": "testdata/interop/queries/probe-not-for-strict/knowledge.yaml",
+    "stderr": "",
+    "stdout": "\n\u001b[1mtestdata/interop/queries/probe-not-for-strict/knowledge.yaml\u001b[0m \u001b[2m(3 units, kcp_version: 0.34)\u001b[0m\n\n\u001b[1m\u001b[33m⚠ 3 warnings:\n\u001b[0m\u001b[0m  \u001b[33m●\u001b[0m Unit 'api-authentication': file not found on disk: 'docs/api-auth.md'\n  \u001b[33m●\u001b[0m Unit 'api-authentication-soft': file not found on disk: 'docs/api-auth-soft.md'\n  \u001b[33m●\u001b[0m Unit 'user-login': file not found on disk: 'docs/login.md'\n\n"
+  },
+  {
+    "exit_code": 0,
+    "input": "testdata/interop/queries/probe-order-not-for-temporal/knowledge.yaml",
+    "stderr": "",
+    "stdout": "\n\u001b[1mtestdata/interop/queries/probe-order-not-for-temporal/knowledge.yaml\u001b[0m \u001b[2m(5 units, kcp_version: 0.34)\u001b[0m\n\n\u001b[1m\u001b[33m⚠ 8 warnings:\n\u001b[0m\u001b[0m  \u001b[33m●\u001b[0m Unit 'soft-and-expired': file not found on disk: 'docs/a.md'\n  \u001b[33m●\u001b[0m Unit 'strict-and-expired': file not found on disk: 'docs/b.md'\n  \u001b[33m●\u001b[0m Unit 'soft-and-active': file not found on disk: 'docs/c.md'\n  \u001b[33m●\u001b[0m Unit 'expired-only': file not found on disk: 'docs/d.md'\n  \u001b[33m●\u001b[0m Unit 'plain': file not found on disk: 'docs/e.md'\n  \u001b[33m●\u001b[0m Unit 'soft-and-expired': temporal.valid_until '2020-12-31' is in the past and no superseded_by is set (stale unit with no successor)\n  \u001b[33m●\u001b[0m Unit 'strict-and-expired': temporal.valid_until '2020-12-31' is in the past and no superseded_by is set (stale unit with no successor)\n  \u001b[33m●\u001b[0m Unit 'expired-only': temporal.valid_until '2020-12-31' is in the past and no superseded_by is set (stale unit with no successor)\n\n"
+  },
+  {
+    "exit_code": 0,
+    "input": "testdata/interop/queries/probe-punctuation/knowledge.yaml",
+    "stderr": "",
+    "stdout": "\n\u001b[1mtestdata/interop/queries/probe-punctuation/knowledge.yaml\u001b[0m \u001b[2m(1 unit, kcp_version: 0.34)\u001b[0m\n\n\u001b[1m\u001b[33m⚠ 1 warning:\n\u001b[0m\u001b[0m  \u001b[33m●\u001b[0m Unit 'release-runbook': file not found on disk: 'docs/runbook.md'\n\n"
+  },
+  {
+    "exit_code": 0,
+    "input": "testdata/interop/queries/probe-request-filters/knowledge.yaml",
+    "stderr": "",
+    "stdout": "\n\u001b[1mtestdata/interop/queries/probe-request-filters/knowledge.yaml\u001b[0m \u001b[2m(4 units, kcp_version: 0.34)\u001b[0m\n\n\u001b[1m\u001b[33m⚠ 4 warnings:\n\u001b[0m\u001b[0m  \u001b[33m●\u001b[0m Unit 'for-agents': file not found on disk: 'docs/a.md'\n  \u001b[33m●\u001b[0m Unit 'for-humans': file not found on disk: 'docs/b.md'\n  \u001b[33m●\u001b[0m Unit 'module-scope': file not found on disk: 'docs/c.md'\n  \u001b[33m●\u001b[0m Unit 'retired': file not found on disk: 'docs/d.md'\n\n"
+  },
+  {
+    "exit_code": 0,
+    "input": "testdata/interop/queries/probe-sensitivity-root/knowledge.yaml",
+    "stderr": "",
+    "stdout": "\n\u001b[1mtestdata/interop/queries/probe-sensitivity-root/knowledge.yaml\u001b[0m \u001b[2m(2 units, kcp_version: 0.34)\u001b[0m\n\n\u001b[1m\u001b[33m⚠ 2 warnings:\n\u001b[0m\u001b[0m  \u001b[33m●\u001b[0m Unit 'undeclared-doc': file not found on disk: 'docs/undeclared.md'\n  \u001b[33m●\u001b[0m Unit 'public-doc': file not found on disk: 'docs/public.md'\n\n"
+  },
+  {
+    "exit_code": 0,
+    "input": "testdata/interop/queries/probe-sensitivity/knowledge.yaml",
+    "stderr": "",
+    "stdout": "\n\u001b[1mtestdata/interop/queries/probe-sensitivity/knowledge.yaml\u001b[0m \u001b[2m(5 units, kcp_version: 0.34)\u001b[0m\n\n\u001b[1m\u001b[33m⚠ 5 warnings:\n\u001b[0m\u001b[0m  \u001b[33m●\u001b[0m Unit 'undeclared-doc': file not found on disk: 'docs/undeclared.md'\n  \u001b[33m●\u001b[0m Unit 'public-doc': file not found on disk: 'docs/public.md'\n  \u001b[33m●\u001b[0m Unit 'internal-doc': file not found on disk: 'docs/internal.md'\n  \u001b[33m●\u001b[0m Unit 'confidential-doc': file not found on disk: 'docs/confidential.md'\n  \u001b[33m●\u001b[0m Unit 'restricted-doc': file not found on disk: 'docs/restricted.md'\n\n"
+  },
+  {
+    "exit_code": 0,
+    "input": "testdata/interop/queries/probe-staleness/knowledge.yaml",
+    "stderr": "",
+    "stdout": "\n\u001b[1mtestdata/interop/queries/probe-staleness/knowledge.yaml\u001b[0m \u001b[2m(3 units, kcp_version: 0.34)\u001b[0m\n\n\u001b[1m\u001b[33m⚠ 3 warnings:\n\u001b[0m\u001b[0m  \u001b[33m●\u001b[0m Unit 'stale': file not found on disk: 'docs/stale.md'\n  \u001b[33m●\u001b[0m Unit 'fresh': file not found on disk: 'docs/fresh.md'\n  \u001b[33m●\u001b[0m Unit 'undated': file not found on disk: 'docs/undated.md'\n\n"
+  },
+  {
+    "exit_code": 0,
+    "input": "testdata/interop/queries/probe-temporal-date-datetime/knowledge.yaml",
+    "stderr": "",
+    "stdout": "\n\u001b[1mtestdata/interop/queries/probe-temporal-date-datetime/knowledge.yaml\u001b[0m \u001b[2m(5 units, kcp_version: 0.34)\u001b[0m\n\n\u001b[1m\u001b[33m⚠ 7 warnings:\n\u001b[0m\u001b[0m  \u001b[33m●\u001b[0m Unit 'starts-at-noon': file not found on disk: 'docs/starts-at-noon.md'\n  \u001b[33m●\u001b[0m Unit 'ends-at-noon': file not found on disk: 'docs/ends-at-noon.md'\n  \u001b[33m●\u001b[0m Unit 'one-day': file not found on disk: 'docs/one-day.md'\n  \u001b[33m●\u001b[0m Unit 'unquoted-dates': file not found on disk: 'docs/unquoted-dates.md'\n  \u001b[33m●\u001b[0m Unit 'no-window': file not found on disk: 'docs/no-window.md'\n  \u001b[33m●\u001b[0m Unit 'ends-at-noon': temporal.valid_until '2026-06-01T12:00:00Z' is in the past and no superseded_by is set (stale unit with no successor)\n  \u001b[33m●\u001b[0m Unit 'one-day': temporal.valid_until '2026-06-01' is in the past and no superseded_by is set (stale unit with no successor)\n\n"
+  },
+  {
+    "exit_code": 0,
+    "input": "testdata/interop/queries/probe-tie-order/knowledge.yaml",
+    "stderr": "",
+    "stdout": "\n\u001b[1mtestdata/interop/queries/probe-tie-order/knowledge.yaml\u001b[0m \u001b[2m(6 units, kcp_version: 0.34)\u001b[0m\n\n\u001b[1m\u001b[33m⚠ 6 warnings:\n\u001b[0m\u001b[0m  \u001b[33m●\u001b[0m Unit 'unit-a': file not found on disk: 'docs/a.md'\n  \u001b[33m●\u001b[0m Unit 'unit-b': file not found on disk: 'docs/b.md'\n  \u001b[33m●\u001b[0m Unit 'unit-c': file not found on disk: 'docs/c.md'\n  \u001b[33m●\u001b[0m Unit 'unit-d': file not found on disk: 'docs/d.md'\n  \u001b[33m●\u001b[0m Unit 'unit-e': file not found on disk: 'docs/e.md'\n  \u001b[33m●\u001b[0m Unit 'unit-f': file not found on disk: 'docs/f.md'\n\n"
+  },
+  {
+    "exit_code": 0,
+    "input": "testdata/interop/queries/probe-trigger-limits/knowledge.yaml",
+    "stderr": "",
+    "stdout": "\n\u001b[1mtestdata/interop/queries/probe-trigger-limits/knowledge.yaml\u001b[0m \u001b[2m(3 units, kcp_version: 0.34)\u001b[0m\n\n\u001b[1m\u001b[33m⚠ 3 warnings:\n\u001b[0m\u001b[0m  \u001b[33m●\u001b[0m Unit 'long-trigger': file not found on disk: 'docs/a.md'\n  \u001b[33m●\u001b[0m Unit 'many-triggers': file not found on disk: 'docs/b.md'\n  \u001b[33m●\u001b[0m Unit 'wide-trigger': file not found on disk: 'docs/c.md'\n\n"
+  },
+  {
+    "exit_code": 0,
+    "input": "testdata/interop/queries/probe-trigger-pairs/knowledge.yaml",
+    "stderr": "",
+    "stdout": "\n\u001b[1mtestdata/interop/queries/probe-trigger-pairs/knowledge.yaml\u001b[0m \u001b[2m(2 units, kcp_version: 0.34)\u001b[0m\n\n\u001b[1m\u001b[33m⚠ 2 warnings:\n\u001b[0m\u001b[0m  \u001b[33m●\u001b[0m Unit 'alpha': file not found on disk: 'docs/alpha.md'\n  \u001b[33m●\u001b[0m Unit 'beta': file not found on disk: 'docs/beta.md'\n\n"
+  },
+  {
+    "exit_code": 0,
+    "input": "testdata/interop/queries/probe-zero-score/knowledge.yaml",
+    "stderr": "",
+    "stdout": "\n\u001b[1mtestdata/interop/queries/probe-zero-score/knowledge.yaml\u001b[0m \u001b[2m(2 units, kcp_version: 0.34)\u001b[0m\n\n\u001b[1m\u001b[33m⚠ 2 warnings:\n\u001b[0m\u001b[0m  \u001b[33m●\u001b[0m Unit 'match': file not found on disk: 'docs/a.md'\n  \u001b[33m●\u001b[0m Unit 'no-match': file not found on disk: 'docs/b.md'\n\n"
+  },
+  {
+    "exit_code": 0,
+    "input": "testdata/interop/queries/spec-15-10-1/knowledge.yaml",
+    "stderr": "",
+    "stdout": "\n\u001b[1mtestdata/interop/queries/spec-15-10-1/knowledge.yaml\u001b[0m \u001b[2m(4 units, kcp_version: 0.34)\u001b[0m\n\n\u001b[1m\u001b[33m⚠ 5 warnings:\n\u001b[0m\u001b[0m  \u001b[33m●\u001b[0m Unit 'submit-expense-report': file not found on disk: 'capabilities/expense-submit.md'\n  \u001b[33m●\u001b[0m Unit 'expense-policy-eu': file not found on disk: 'policies/expense-eu.md'\n  \u001b[33m●\u001b[0m Unit 'expense-approval-workflow': summary_unit references non-existent unit 'expense-approval-workflow-tldr'\n  \u001b[33m●\u001b[0m Unit 'expense-approval-workflow': file not found on disk: 'workflows/approval.md'\n  \u001b[33m●\u001b[0m Unit 'expense-approval-workflow-tldr': file not found on disk: 'workflows/approval-tldr.md'\n\n"
+  },
+  {
+    "exit_code": 0,
+    "input": "testdata/interop/queries/spec-15-10-2-completed/knowledge.yaml",
+    "stderr": "",
+    "stdout": "\n\u001b[1mtestdata/interop/queries/spec-15-10-2-completed/knowledge.yaml\u001b[0m \u001b[2m(2 units, kcp_version: 0.34)\u001b[0m\n\n\u001b[1m\u001b[33m⚠ 2 warnings:\n\u001b[0m\u001b[0m  \u001b[33m●\u001b[0m Unit 'deploy-to-prod': file not found on disk: 'runbooks/deploy-prod.md'\n  \u001b[33m●\u001b[0m Unit 'deploy-overview': file not found on disk: 'docs/deploy-overview.md'\n\n"
+  },
+  {
+    "exit_code": 1,
+    "input": "testdata/interop/queries/spec-15-10-2/knowledge.yaml",
+    "stderr": "",
+    "stdout": "\n\u001b[1mtestdata/interop/queries/spec-15-10-2/knowledge.yaml\u001b[0m \u001b[2m(2 units, kcp_version: 0.34)\u001b[0m\n\n\u001b[1m\u001b[31m✗ 2 errors:\n\u001b[0m\u001b[0m  \u001b[31m●\u001b[0m Unit 'deploy-to-prod': missing required field 'audience'\n  \u001b[31m●\u001b[0m Unit 'deploy-overview': missing required field 'audience'\n\n\u001b[1m\u001b[33m⚠ 2 warnings:\n\u001b[0m\u001b[0m  \u001b[33m●\u001b[0m Unit 'deploy-to-prod': file not found on disk: 'runbooks/deploy-prod.md'\n  \u001b[33m●\u001b[0m Unit 'deploy-overview': file not found on disk: 'docs/deploy-overview.md'\n\n"
+  },
+  {
+    "exit_code": 0,
+    "input": "testdata/interop/queries/spec-15-10-3-flat/knowledge.yaml",
+    "stderr": "",
+    "stdout": "\n\u001b[1mtestdata/interop/queries/spec-15-10-3-flat/knowledge.yaml\u001b[0m \u001b[2m(3 units, kcp_version: 0.34)\u001b[0m\n\n\u001b[1m\u001b[33m⚠ 3 warnings:\n\u001b[0m\u001b[0m  \u001b[33m●\u001b[0m Unit 'api-key-rotation': file not found on disk: 'docs/api-keys.md'\n  \u001b[33m●\u001b[0m Unit 'oauth2-token-exchange': file not found on disk: 'docs/oauth2.md'\n  \u001b[33m●\u001b[0m Unit 'portal-getting-started': file not found on disk: 'docs/getting-started.md'\n\n"
+  },
+  {
+    "exit_code": 0,
+    "input": "testdata/interop/queries/spec-15-10-3/knowledge.yaml",
+    "stderr": "",
+    "stdout": "\n\u001b[1mtestdata/interop/queries/spec-15-10-3/knowledge.yaml\u001b[0m \u001b[2m(1 unit, kcp_version: 0.34)\u001b[0m\n\n\u001b[1m\u001b[33m⚠ 3 warnings:\n\u001b[0m\u001b[0m  \u001b[33m●\u001b[0m Unit 'portal-getting-started': file not found on disk: 'docs/getting-started.md'\n  \u001b[33m●\u001b[0m manifests['payments-service']: unknown 'relationship' value 'component'\n  \u001b[33m●\u001b[0m manifests['identity-service']: unknown 'relationship' value 'component'\n\n"
+  },
+  {
+    "exit_code": 0,
+    "input": "testdata/interop/validation/alias-expansion-5-levels.yaml",
+    "stderr": "",
+    "stdout": "\n\u001b[1mtestdata/interop/validation/alias-expansion-5-levels.yaml\u001b[0m \u001b[2m(1 unit, kcp_version: 0.34)\u001b[0m\n\n\u001b[1m\u001b[33m⚠ 1 warning:\n\u001b[0m\u001b[0m  \u001b[33m●\u001b[0m Unit 'guide': file not found on disk: 'docs/guide.md'\n\n"
+  },
+  {
+    "exit_code": 0,
+    "input": "testdata/interop/validation/alias-expansion-7-levels.yaml",
+    "stderr": "",
+    "stdout": "\n\u001b[1mtestdata/interop/validation/alias-expansion-7-levels.yaml\u001b[0m \u001b[2m(1 unit, kcp_version: 0.34)\u001b[0m\n\n\u001b[1m\u001b[33m⚠ 1 warning:\n\u001b[0m\u001b[0m  \u001b[33m●\u001b[0m Unit 'guide': file not found on disk: 'docs/guide.md'\n\n"
+  },
+  {
+    "exit_code": 0,
+    "input": "testdata/interop/validation/id-duplicate.yaml",
+    "stderr": "",
+    "stdout": "\n\u001b[1mtestdata/interop/validation/id-duplicate.yaml\u001b[0m \u001b[2m(2 units, kcp_version: 0.34)\u001b[0m\n\n\u001b[1m\u001b[33m⚠ 3 warnings:\n\u001b[0m\u001b[0m  \u001b[33m●\u001b[0m Unit 'guide': file not found on disk: 'docs/guide.md'\n  \u001b[33m●\u001b[0m Duplicate unit id: 'guide'\n  \u001b[33m●\u001b[0m Unit 'guide': file not found on disk: 'docs/other.md'\n\n"
+  },
+  {
+    "exit_code": 0,
+    "input": "testdata/interop/validation/id-outside-pattern.yaml",
+    "stderr": "",
+    "stdout": "\n\u001b[1mtestdata/interop/validation/id-outside-pattern.yaml\u001b[0m \u001b[2m(1 unit, kcp_version: 0.34)\u001b[0m\n\n\u001b[1m\u001b[33m⚠ 1 warning:\n\u001b[0m\u001b[0m  \u001b[33m●\u001b[0m Unit 'My_Guide!': file not found on disk: 'docs/guide.md'\n\n"
+  },
+  {
+    "exit_code": 0,
+    "input": "testdata/interop/validation/kcp-version-0-20.yaml",
+    "stderr": "",
+    "stdout": "\n\u001b[1mtestdata/interop/validation/kcp-version-0-20.yaml\u001b[0m \u001b[2m(1 unit, kcp_version: 0.20)\u001b[0m\n\n\u001b[1m\u001b[33m⚠ 1 warning:\n\u001b[0m\u001b[0m  \u001b[33m●\u001b[0m Unit 'guide': file not found on disk: 'docs/guide.md'\n\n"
+  },
+  {
+    "exit_code": 0,
+    "input": "testdata/interop/validation/kcp-version-absent.yaml",
+    "stderr": "",
+    "stdout": "\n\u001b[1mtestdata/interop/validation/kcp-version-absent.yaml\u001b[0m \u001b[2m(1 unit, kcp_version: unset)\u001b[0m\n\n\u001b[1m\u001b[33m⚠ 2 warnings:\n\u001b[0m\u001b[0m  \u001b[33m●\u001b[0m manifest: 'kcp_version' not declared; assuming 0.8\n  \u001b[33m●\u001b[0m Unit 'guide': file not found on disk: 'docs/guide.md'\n\n"
+  },
+  {
+    "exit_code": 1,
+    "input": "testdata/interop/validation/path-backslash.yaml",
+    "stderr": "\u001b[31mError: Unit path escapes manifest root: \"docs\\..\\..\\secret.md\"\n\u001b[0m",
+    "stdout": ""
+  },
+  {
+    "exit_code": 0,
+    "input": "testdata/interop/validation/path-dot-dot-inside.yaml",
+    "stderr": "",
+    "stdout": "\n\u001b[1mtestdata/interop/validation/path-dot-dot-inside.yaml\u001b[0m \u001b[2m(1 unit, kcp_version: 0.34)\u001b[0m\n\n\u001b[1m\u001b[33m⚠ 1 warning:\n\u001b[0m\u001b[0m  \u001b[33m●\u001b[0m Unit 'guide': file not found on disk: 'docs/../guide.md'\n\n"
+  },
+  {
+    "exit_code": 0,
+    "input": "testdata/interop/validation/path-file-url.yaml",
+    "stderr": "",
+    "stdout": "\n\u001b[1mtestdata/interop/validation/path-file-url.yaml\u001b[0m \u001b[2m(1 unit, kcp_version: 0.34)\u001b[0m\n\n\u001b[1m\u001b[33m⚠ 1 warning:\n\u001b[0m\u001b[0m  \u001b[33m●\u001b[0m Unit 'guide': file not found on disk: 'file:///etc/passwd'\n\n"
+  },
+  {
+    "exit_code": 0,
+    "input": "testdata/interop/validation/path-percent-encoded.yaml",
+    "stderr": "",
+    "stdout": "\n\u001b[1mtestdata/interop/validation/path-percent-encoded.yaml\u001b[0m \u001b[2m(1 unit, kcp_version: 0.34)\u001b[0m\n\n\u001b[1m\u001b[33m⚠ 1 warning:\n\u001b[0m\u001b[0m  \u001b[33m●\u001b[0m Unit 'guide': file not found on disk: 'docs/%2e%2e/%2e%2e/secret.md'\n\n"
+  },
+  {
+    "exit_code": 0,
+    "input": "testdata/interop/validation/path-url.yaml",
+    "stderr": "",
+    "stdout": "\n\u001b[1mtestdata/interop/validation/path-url.yaml\u001b[0m \u001b[2m(1 unit, kcp_version: 0.34)\u001b[0m\n\n\u001b[1m\u001b[33m⚠ 1 warning:\n\u001b[0m\u001b[0m  \u001b[33m●\u001b[0m Unit 'guide': file not found on disk: 'https://example.com/guide.md'\n\n"
+  },
+  {
+    "exit_code": 0,
+    "input": "testdata/interop/validation/path-windows-drive.yaml",
+    "stderr": "",
+    "stdout": "\n\u001b[1mtestdata/interop/validation/path-windows-drive.yaml\u001b[0m \u001b[2m(1 unit, kcp_version: 0.34)\u001b[0m\n\n\u001b[1m\u001b[33m⚠ 1 warning:\n\u001b[0m\u001b[0m  \u001b[33m●\u001b[0m Unit 'guide': file not found on disk: 'C:\\Users\\guide.md'\n\n"
+  },
+  {
+    "exit_code": 0,
+    "input": "testdata/interop/validation/scalar-audience-not-a-list.yaml",
+    "stderr": "",
+    "stdout": "\n\u001b[1mtestdata/interop/validation/scalar-audience-not-a-list.yaml\u001b[0m \u001b[2m(1 unit, kcp_version: 0.34)\u001b[0m\n\n\u001b[1m\u001b[33m⚠ 1 warning:\n\u001b[0m\u001b[0m  \u001b[33m●\u001b[0m Unit 'guide': file not found on disk: 'docs/guide.md'\n\n"
+  },
+  {
+    "exit_code": 0,
+    "input": "testdata/interop/validation/scalar-dates-unquoted.yaml",
+    "stderr": "",
+    "stdout": "\n\u001b[1mtestdata/interop/validation/scalar-dates-unquoted.yaml\u001b[0m \u001b[2m(1 unit, kcp_version: 0.34)\u001b[0m\n\n\u001b[1m\u001b[33m⚠ 2 warnings:\n\u001b[0m\u001b[0m  \u001b[33m●\u001b[0m Unit 'guide': file not found on disk: 'docs/guide.md'\n  \u001b[33m●\u001b[0m Unit 'guide': temporal.valid_until 'Thu Dec 31 2099 00:00:00 GMT+0000 (Coordinated Universal Time)' precedes valid_from 'Wed Jan 01 2020 00:00:00 GMT+0000 (Coordinated Universal Time)' (empty validity window — the unit can never be active)\n\n"
+  },
+  {
+    "exit_code": 0,
+    "input": "testdata/interop/validation/scalar-kcp-version-number.yaml",
+    "stderr": "",
+    "stdout": "\n\u001b[1mtestdata/interop/validation/scalar-kcp-version-number.yaml\u001b[0m \u001b[2m(1 unit, kcp_version: 0.3)\u001b[0m\n\n\u001b[1m\u001b[33m⚠ 1 warning:\n\u001b[0m\u001b[0m  \u001b[33m●\u001b[0m Unit 'guide': file not found on disk: 'docs/guide.md'\n\n"
+  },
+  {
+    "exit_code": 0,
+    "input": "testdata/interop/validation/scalar-language-no.yaml",
+    "stderr": "",
+    "stdout": "\n\u001b[1mtestdata/interop/validation/scalar-language-no.yaml\u001b[0m \u001b[2m(1 unit, kcp_version: 0.34)\u001b[0m\n\n\u001b[1m\u001b[33m⚠ 1 warning:\n\u001b[0m\u001b[0m  \u001b[33m●\u001b[0m Unit 'guide': file not found on disk: 'docs/guide.md'\n\n"
+  },
+  {
+    "exit_code": 0,
+    "input": "testdata/interop/validation/scalar-token-estimate-string.yaml",
+    "stderr": "",
+    "stdout": "\n\u001b[1mtestdata/interop/validation/scalar-token-estimate-string.yaml\u001b[0m \u001b[2m(1 unit, kcp_version: 0.34)\u001b[0m\n\n\u001b[1m\u001b[33m⚠ 1 warning:\n\u001b[0m\u001b[0m  \u001b[33m●\u001b[0m Unit 'guide': file not found on disk: 'docs/guide.md'\n\n"
+  },
+  {
+    "exit_code": 0,
+    "input": "testdata/interop/validation/scalar-version-number.yaml",
+    "stderr": "",
+    "stdout": "\n\u001b[1mtestdata/interop/validation/scalar-version-number.yaml\u001b[0m \u001b[2m(1 unit, kcp_version: 0.34)\u001b[0m\n\n\u001b[1m\u001b[33m⚠ 1 warning:\n\u001b[0m\u001b[0m  \u001b[33m●\u001b[0m Unit 'guide': file not found on disk: 'docs/guide.md'\n\n"
+  },
+  {
+    "exit_code": 0,
+    "input": "testdata/interop/validation/temporal-expired-no-successor.yaml",
+    "stderr": "",
+    "stdout": "\n\u001b[1mtestdata/interop/validation/temporal-expired-no-successor.yaml\u001b[0m \u001b[2m(1 unit, kcp_version: 0.34)\u001b[0m\n\n\u001b[1m\u001b[33m⚠ 2 warnings:\n\u001b[0m\u001b[0m  \u001b[33m●\u001b[0m Unit 'guide': file not found on disk: 'docs/guide.md'\n  \u001b[33m●\u001b[0m Unit 'guide': temporal.valid_until '2020-12-31' is in the past and no superseded_by is set (stale unit with no successor)\n\n"
+  },
+  {
+    "exit_code": 0,
+    "input": "testdata/interop/validation/triggers-nested-list.yaml",
+    "stderr": "",
+    "stdout": "\n\u001b[1mtestdata/interop/validation/triggers-nested-list.yaml\u001b[0m \u001b[2m(1 unit, kcp_version: 0.34)\u001b[0m\n\n\u001b[1m\u001b[33m⚠ 1 warning:\n\u001b[0m\u001b[0m  \u001b[33m●\u001b[0m Unit 'guide': file not found on disk: 'docs/guide.md'\n\n"
+  },
+  {
+    "exit_code": 1,
+    "input": "testdata/interop/validation/unit-without-audience.yaml",
+    "stderr": "",
+    "stdout": "\n\u001b[1mtestdata/interop/validation/unit-without-audience.yaml\u001b[0m \u001b[2m(1 unit, kcp_version: 0.34)\u001b[0m\n\n\u001b[1m\u001b[31m✗ 1 error:\n\u001b[0m\u001b[0m  \u001b[31m●\u001b[0m Unit 'guide': missing required field 'audience'\n\n\u001b[1m\u001b[33m⚠ 1 warning:\n\u001b[0m\u001b[0m  \u001b[33m●\u001b[0m Unit 'guide': file not found on disk: 'docs/guide.md'\n\n"
+  },
+  {
+    "exit_code": 0,
+    "input": "testdata/interop/validation/unit-without-scope.yaml",
+    "stderr": "",
+    "stdout": "\n\u001b[1mtestdata/interop/validation/unit-without-scope.yaml\u001b[0m \u001b[2m(1 unit, kcp_version: 0.34)\u001b[0m\n\n\u001b[1m\u001b[33m⚠ 1 warning:\n\u001b[0m\u001b[0m  \u001b[33m●\u001b[0m Unit 'guide': file not found on disk: 'docs/guide.md'\n\n"
+  },
+  {
+    "exit_code": 0,
+    "input": "testdata/interop/validation/units-absent.yaml",
+    "stderr": "",
+    "stdout": "\n\u001b[1mtestdata/interop/validation/units-absent.yaml\u001b[0m \u001b[2m(0 units, kcp_version: 0.34)\u001b[0m\n\n\u001b[1m\u001b[33m⚠ 1 warning:\n\u001b[0m\u001b[0m  \u001b[33m●\u001b[0m Manifest has no units\n\n"
+  },
+  {
+    "exit_code": 0,
+    "input": "testdata/interop/validation/unknown-field.yaml",
+    "stderr": "",
+    "stdout": "\n\u001b[1mtestdata/interop/validation/unknown-field.yaml\u001b[0m \u001b[2m(1 unit, kcp_version: 0.34)\u001b[0m\n\n\u001b[1m\u001b[33m⚠ 1 warning:\n\u001b[0m\u001b[0m  \u001b[33m●\u001b[0m Unit 'guide': file not found on disk: 'docs/guide.md'\n\n"
+  },
+  {
+    "exit_code": 0,
+    "input": "testdata/interop/validation/unknown-values.yaml",
+    "stderr": "",
+    "stdout": "\n\u001b[1mtestdata/interop/validation/unknown-values.yaml\u001b[0m \u001b[2m(1 unit, kcp_version: 0.34)\u001b[0m\n\n\u001b[1m\u001b[33m⚠ 4 warnings:\n\u001b[0m\u001b[0m  \u001b[33m●\u001b[0m Unit 'guide': unknown kind 'hologram'\n  \u001b[33m●\u001b[0m Unit 'guide': unknown 'access' value 'whispered'; treating as 'restricted'\n  \u001b[33m●\u001b[0m Unit 'guide': unknown 'sensitivity' value 'top-secret'\n  \u001b[33m●\u001b[0m Unit 'guide': file not found on disk: 'docs/guide.md'\n\n"
+  }
+]

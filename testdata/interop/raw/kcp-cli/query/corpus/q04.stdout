@@ -1,0 +1,24 @@
+
+[1mSearch: "How do I declare rate limits for my API?"[0m
+[2mProject: knowledge-context-protocol | 5 result(s)
+
+[0m[1m1.[0m [36mexample-api-platform-rate-limits[0m[2m [intent, trigger, id, path][0m
+   How do I declare advisory rate limits at root and unit level for a tiered API platform?
+[2m   examples/api-platform-rate-limits/knowledge.yaml | score: 36 | audience: developer, agent
+[0m
+[1m2.[0m [36mrfc-0005[0m[2m [intent, trigger, path][0m
+   How should KCP declare payment methods and rate limits so agents can plan resource costs before attempting access? The `payment.default_tier` field was promoted to SPEC.md §4.14 in v0.5; `rate_limits` promoted to core in v0.8; the payment methods and x402 blocks remain RFC.
+[2m   RFC-0005-Payment-and-Rate-Limits.md | score: 27 | audience: human, agent, architect, developer
+[0m
+[1m3.[0m [36mscenario4-rate-limit-aware[0m[2m [intent, trigger, id, path][0m
+   How does a rate-limit-aware agent self-throttle using advisory rate_limits? PoliteAgent vs GreedyAgent comparison.
+[2m   examples/scenario4-rate-limit-aware/README.md | score: 21 | audience: developer, agent
+[0m
+[1m4.[0m [36mrfc-0015[0m[2m [intent, trigger][0m
+   RFC-0015 (accepted): negative space declarations — not_for and not_for_strict declare what a unit does NOT address; the spec's first subtractive field, with soft demotion and strict exclusion query semantics. Promoted to SPEC.md section 4.20 in v0.17.
+[2m   RFC-0015-Negative-Space-Declarations.md | score: 16 | audience: human, agent, architect, developer
+[0m
+[1m5.[0m [36mrfc-0021[0m[2m [intent, trigger][0m
+   RFC-0021 (accepted): federation-level temporal validity — manifests[].temporal lets a hub declare when a federated source is relevant; bridges skip out-of-window sub-manifests before fetching. Promoted to SPEC.md section 3.6 in v0.21; conformance C18.
+[2m   RFC-0021-Federation-Temporal.md | score: 14 | audience: human, agent, architect, developer
+[0m

@@ -1,0 +1,13 @@
+# Probe: a unit whose validity ended in 2020 and that names no successor. A validator can only call the date
+# past by comparing it with the day it runs on.
+kcp_version: "0.34"
+project: probe
+version: 1.0.0
+units:
+  - id: guide
+    path: docs/guide.md
+    intent: "What does the guide say?"
+    scope: global
+    audience: [agent]
+    temporal:
+      valid_until: "2020-12-31"

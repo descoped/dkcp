@@ -1,0 +1,51 @@
+[
+  {
+    "id": "billing-guide",
+    "intent": "How are customers charged each month?",
+    "path": "docs/billing.md",
+    "audience": [
+      "agent"
+    ],
+    "uri": "knowledge://probe-id-and-path/billing-guide",
+    "score": 2,
+    "match_reason": [
+      "id",
+      "path"
+    ],
+    "token_estimate": null,
+    "summary_unit": null,
+    "caution": null
+  },
+  {
+    "id": "billing-faq",
+    "intent": "Which questions do customers ask most often?",
+    "path": "docs/faq.md",
+    "audience": [
+      "agent"
+    ],
+    "uri": "knowledge://probe-id-and-path/billing-faq",
+    "score": 1,
+    "match_reason": [
+      "id"
+    ],
+    "token_estimate": null,
+    "summary_unit": null,
+    "caution": null
+  },
+  {
+    "id": "payments",
+    "intent": "How does money move through the system?",
+    "path": "docs/billing-overview.md",
+    "audience": [
+      "agent"
+    ],
+    "uri": "knowledge://probe-id-and-path/payments",
+    "score": 1,
+    "match_reason": [
+      "path"
+    ],
+    "token_estimate": null,
+    "summary_unit": null,
+    "caution": null
+  }
+]

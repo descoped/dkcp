@@ -1,0 +1,51 @@
+# SPEC.md §15.10.1 (lines 4236-4277 at v0.34.0), reconstructed.
+# The spec prints the request and the response, not the manifest. The ids, paths and token estimates below are
+# the ones in the response. Triggers and intents are the smallest set that gives each unit the score breakdown
+# in the response's comments: "expense report" and "reimbursement" as triggers of the first unit,
+# "expense report" as a trigger of the second, and the word "expense" in the intent of the third.
+kcp_version: "0.34"
+project: hr-knowledge
+version: 1.0.0
+units:
+  - id: submit-expense-report
+    path: capabilities/expense-submit.md
+    intent: "How does an employee file a claim for costs paid out of pocket?"
+    scope: global
+    audience: [agent]
+    sensitivity: internal
+    validated: "2026-06-01"
+    triggers: [expense report, reimbursement]
+    hints:
+      token_estimate: 1800
+
+  - id: expense-policy-eu
+    path: policies/expense-eu.md
+    intent: "Which costs may staff in the European Union claim, and up to what amount?"
+    scope: global
+    audience: [agent]
+    sensitivity: internal
+    validated: "2026-06-01"
+    triggers: [expense report]
+    hints:
+      token_estimate: 1200
+
+  - id: expense-approval-workflow
+    path: workflows/approval.md
+    intent: "Who approves an expense claim, and in what order?"
+    scope: global
+    audience: [agent]
+    sensitivity: internal
+    validated: "2026-06-01"
+    hints:
+      token_estimate: 6000
+      summary_unit: expense-approval-workflow-tldr
+
+  - id: expense-approval-workflow-tldr
+    path: workflows/approval-tldr.md
+    intent: "Short summary of the approval chain."
+    scope: global
+    audience: [agent]
+    sensitivity: internal
+    validated: "2026-06-01"
+    hints:
+      token_estimate: 600

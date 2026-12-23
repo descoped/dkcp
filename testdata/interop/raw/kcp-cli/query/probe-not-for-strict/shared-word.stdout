@@ -1,0 +1,13 @@
+
+[1mSearch: "how do I configure api login tokens"[0m
+[2mProject: probe-not-for-strict | 2 result(s)
+
+[0m[1m1.[0m [36mapi-authentication-soft[0m[2m [intent, trigger, id, path][0m
+   How do services authenticate to the API with tokens?
+[2m   docs/api-auth-soft.md | score: 10 | audience: agent
+[0m   [33m⚠ not_for match: 'End-user login and session management'[0m
+
+[1m2.[0m [36muser-login[0m[2m [intent, trigger, id, path][0m
+   How do people sign in and stay signed in?
+[2m   docs/login.md | score: 10 | audience: agent
+[0m

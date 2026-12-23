@@ -1,0 +1,94 @@
+[
+  {
+    "id": "messaging",
+    "intent": "How do I decouple microservices from messaging infrastructure using the abstraction layer?",
+    "path": "messi/index.md",
+    "audience": [
+      "human",
+      "agent",
+      "developer"
+    ],
+    "uri": "knowledge://community-wiki/messaging",
+    "score": 9,
+    "match_reason": [
+      "trigger",
+      "intent",
+      "id"
+    ],
+    "token_estimate": null,
+    "summary_unit": null,
+    "caution": null
+  },
+  {
+    "id": "projects-index",
+    "intent": "What open source projects does this community develop and maintain?",
+    "path": "projects/index.md",
+    "audience": [
+      "human",
+      "agent",
+      "developer"
+    ],
+    "uri": "knowledge://community-wiki/projects-index",
+    "score": 5,
+    "match_reason": [
+      "trigger"
+    ],
+    "token_estimate": null,
+    "summary_unit": null,
+    "caution": null
+  },
+  {
+    "id": "knowledge-hub",
+    "intent": "Which knowledge base sections exist and what does each cover?",
+    "path": "knowledge/index.md",
+    "audience": [
+      "human",
+      "agent",
+      "developer",
+      "architect"
+    ],
+    "uri": "knowledge://community-wiki/knowledge-hub",
+    "score": 3,
+    "match_reason": [
+      "intent"
+    ],
+    "token_estimate": null,
+    "summary_unit": null,
+    "caution": null
+  },
+  {
+    "id": "llms-index",
+    "intent": "What does this wiki contain and where are the key sections? (machine-readable index)",
+    "path": "llms.txt",
+    "audience": [
+      "agent"
+    ],
+    "uri": "knowledge://community-wiki/llms-index",
+    "score": 3,
+    "match_reason": [
+      "intent"
+    ],
+    "token_estimate": null,
+    "summary_unit": null,
+    "caution": null
+  },
+  {
+    "id": "iam-architecture",
+    "intent": "How is the IAM platform architected and what are its core components?",
+    "path": "whydah/Architecture-Overview.md",
+    "audience": [
+      "human",
+      "agent",
+      "architect",
+      "developer"
+    ],
+    "uri": "knowledge://community-wiki/iam-architecture",
+    "score": 3,
+    "match_reason": [
+      "intent"
+    ],
+    "token_estimate": null,
+    "summary_unit": null,
+    "caution": null
+  }
+]

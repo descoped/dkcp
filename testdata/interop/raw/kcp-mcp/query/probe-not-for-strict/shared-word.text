@@ -1,0 +1,40 @@
+[
+  {
+    "id": "user-login",
+    "intent": "How do people sign in and stay signed in?",
+    "path": "docs/login.md",
+    "audience": [
+      "agent"
+    ],
+    "uri": "knowledge://probe-not-for-strict/user-login",
+    "score": 29,
+    "match_reason": [
+      "intent",
+      "path",
+      "trigger",
+      "id"
+    ],
+    "token_estimate": null,
+    "summary_unit": null,
+    "caution": null
+  },
+  {
+    "id": "api-authentication-soft",
+    "intent": "How do services authenticate to the API with tokens?",
+    "path": "docs/api-auth-soft.md",
+    "audience": [
+      "agent"
+    ],
+    "uri": "knowledge://probe-not-for-strict/api-authentication-soft",
+    "score": 20,
+    "match_reason": [
+      "intent",
+      "path",
+      "trigger",
+      "id"
+    ],
+    "token_estimate": null,
+    "summary_unit": null,
+    "caution": "not_for match: 'End-user login and session management'"
+  }
+]

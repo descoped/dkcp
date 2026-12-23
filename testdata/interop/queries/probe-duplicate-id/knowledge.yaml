@@ -1,0 +1,17 @@
+# Probe: two units with the same id. Which one does a query return?
+kcp_version: "0.34"
+project: probe-duplicate-id
+version: 1.0.0
+units:
+  - id: guide
+    path: docs/first.md
+    intent: "Page one."
+    scope: global
+    audience: [agent]
+    triggers: [alpha]
+  - id: guide
+    path: docs/second.md
+    intent: "Page two."
+    scope: global
+    audience: [agent]
+    triggers: [beta]

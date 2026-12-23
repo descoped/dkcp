@@ -1,0 +1,872 @@
+[
+  {
+    "exit_code": 0,
+    "input": ".interop/gen/limits-10001-units.yaml",
+    "stderr": "",
+    "stdout": "✓ .interop/gen/limits-10001-units.yaml is valid — project 'limits' v1.0.0, 10001 unit(s), 0 relationship(s)\n"
+  },
+  {
+    "exit_code": 0,
+    "input": "conformance/upstream/fixtures/diagnostics/near-miss-and-malformed.yaml",
+    "stderr": "  ⚠ unit 'malformed-value': 'load_eligible' is ture, which is not a boolean — YAML 1.2 requires true/false (§2.1); the field reads as undeclared\n  ⚠ unit 'misspelled-field': unknown field 'laod_eligible' — did you mean 'load_eligible'? (ignored per §2)\n",
+    "stdout": "✓ conformance/upstream/fixtures/diagnostics/near-miss-and-malformed.yaml is valid — project 'diagnostics' v1.0.0, 3 unit(s), 0 relationship(s)\n"
+  },
+  {
+    "exit_code": 1,
+    "input": "conformance/upstream/fixtures/edge-cases/duplicate-task-type-and-agent-ids.yaml",
+    "stderr": "  ⚠ unit 'overview': path 'docs/overview.md' does not exist\nValidation failed — 2 error(s):\n  • Duplicate task_types[].id: 'dup-task'\n  • Duplicate agents[].id: 'dup-agent'\n",
+    "stdout": ""
+  },
+  {
+    "exit_code": 0,
+    "input": "conformance/upstream/fixtures/edge-cases/federation-cycle.yaml",
+    "stderr": "  ⚠ unit 'overview': path 'docs/overview.md' does not exist\n",
+    "stdout": "✓ conformance/upstream/fixtures/edge-cases/federation-cycle.yaml is valid — project 'test-federation-cycle' v1.0.0, 1 unit(s), 0 relationship(s)\n"
+  },
+  {
+    "exit_code": 0,
+    "input": "conformance/upstream/fixtures/edge-cases/federation-diamond.yaml",
+    "stderr": "  ⚠ unit 'overview': path 'docs/overview.md' does not exist\n",
+    "stdout": "✓ conformance/upstream/fixtures/edge-cases/federation-diamond.yaml is valid — project 'test-federation-diamond' v1.0.0, 1 unit(s), 0 relationship(s)\n"
+  },
+  {
+    "exit_code": 0,
+    "input": "conformance/upstream/fixtures/edge-cases/federation-on-failure-degrade.yaml",
+    "stderr": "  ⚠ unit 'service-docs': path 'docs/service.md' does not exist\n",
+    "stdout": "✓ conformance/upstream/fixtures/edge-cases/federation-on-failure-degrade.yaml is valid — project 'test-federation-degrade' v1.0.0, 1 unit(s), 0 relationship(s)\n"
+  },
+  {
+    "exit_code": 1,
+    "input": "conformance/upstream/fixtures/edge-cases/invalid-absolute-path.yaml",
+    "stderr": "Parse error: Unit path must be relative: /etc/shadow\n",
+    "stdout": ""
+  },
+  {
+    "exit_code": 0,
+    "input": "conformance/upstream/fixtures/edge-cases/invalid-bad-relationship-type.yaml",
+    "stderr": "  ⚠ unit 'unit-a': path 'docs/a.md' does not exist\n  ⚠ unit 'unit-b': path 'docs/b.md' does not exist\n  ⚠ relationship 'unit-a' -> 'unit-b': 'type' must be one of [context, contradicts, depends_on, enables, governs, supersedes], got 'destroys'\n",
+    "stdout": "✓ conformance/upstream/fixtures/edge-cases/invalid-bad-relationship-type.yaml is valid — project 'test-bad-rel-type' v1.0.0, 2 unit(s), 1 relationship(s)\n"
+  },
+  {
+    "exit_code": 1,
+    "input": "conformance/upstream/fixtures/edge-cases/invalid-federation-bad-manifest-id.yaml",
+    "stderr": "  ⚠ unit 'overview': path 'docs/overview.md' does not exist\nValidation failed — 1 error(s):\n  • manifests['Platform_Team']: 'id' must match ^[a-z0-9.\\-]+$, got 'Platform_Team'\n",
+    "stdout": ""
+  },
+  {
+    "exit_code": 0,
+    "input": "conformance/upstream/fixtures/edge-cases/invalid-federation-dangling-manifest-ref.yaml",
+    "stderr": "  ⚠ unit 'overview': path 'docs/overview.md' does not exist\n  ⚠ unit 'overview'.external_depends_on['nonexistent/some-unit']: references unknown manifest id 'nonexistent'\n",
+    "stdout": "✓ conformance/upstream/fixtures/edge-cases/invalid-federation-dangling-manifest-ref.yaml is valid — project 'test-federation-dangling-ref' v1.0.0, 1 unit(s), 0 relationship(s)\n"
+  },
+  {
+    "exit_code": 1,
+    "input": "conformance/upstream/fixtures/edge-cases/invalid-federation-duplicate-manifest-id.yaml",
+    "stderr": "  ⚠ unit 'overview': path 'docs/overview.md' does not exist\nValidation failed — 1 error(s):\n  • manifests['platform']: duplicate manifest id\n",
+    "stdout": ""
+  },
+  {
+    "exit_code": 1,
+    "input": "conformance/upstream/fixtures/edge-cases/invalid-federation-http-url.yaml",
+    "stderr": "  ⚠ unit 'overview': path 'docs/overview.md' does not exist\nValidation failed — 1 error(s):\n  • manifests['platform']: 'url' must use HTTPS, got 'http://example.com/platform/knowledge.yaml'\n",
+    "stdout": ""
+  },
+  {
+    "exit_code": 0,
+    "input": "conformance/upstream/fixtures/edge-cases/invalid-kcp-version-unknown.yaml",
+    "stderr": "  ⚠ manifest: unknown kcp_version '99.0'; processing as 0.9\n  ⚠ unit 'future-unit': path 'docs/future.md' does not exist\n",
+    "stdout": "✓ conformance/upstream/fixtures/edge-cases/invalid-kcp-version-unknown.yaml is valid — project 'test-future-version' v1.0.0, 1 unit(s), 0 relationship(s)\n"
+  },
+  {
+    "exit_code": 1,
+    "input": "conformance/upstream/fixtures/edge-cases/invalid-path-traversal.yaml",
+    "stderr": "Parse error: Unit path escapes manifest root: ../../etc/passwd\n",
+    "stdout": ""
+  },
+  {
+    "exit_code": 1,
+    "input": "conformance/upstream/fixtures/edge-cases/valid-empty-units.yaml",
+    "stderr": "Validation failed — 1 error(s):\n  • manifest: 'units' must not be empty\n",
+    "stdout": ""
+  },
+  {
+    "exit_code": 0,
+    "input": "conformance/upstream/fixtures/edge-cases/valid-unicode-ids.yaml",
+    "stderr": "  ⚠ unit 'api-v2.0.beta': path 'docs/api.md' does not exist\n",
+    "stdout": "✓ conformance/upstream/fixtures/edge-cases/valid-unicode-ids.yaml is valid — project 'test-unicode' v1.0.0, 1 unit(s), 0 relationship(s)\n"
+  },
+  {
+    "exit_code": 1,
+    "input": "conformance/upstream/fixtures/eligibility/composition.yaml",
+    "stderr": "Validation failed — 1 error(s):\n  • unit 'cut-release' step 'publish': 'uses' names 'publish-package', which is not invoke-eligible — a grant on a playbook does not reach the units its steps name, so this playbook cannot be enacted as written (§4.3c)\n",
+    "stdout": ""
+  },
+  {
+    "exit_code": 0,
+    "input": "conformance/upstream/fixtures/level1/invalid-bad-audience-value.yaml",
+    "stderr": "  ⚠ unit 'bad-audience': path 'docs/guide.md' does not exist\n  ⚠ unit 'bad-audience': unknown audience value(s): [alien]\n",
+    "stdout": "✓ conformance/upstream/fixtures/level1/invalid-bad-audience-value.yaml is valid — project 'test-bad-audience' v1.0.0, 1 unit(s), 0 relationship(s)\n"
+  },
+  {
+    "exit_code": 1,
+    "input": "conformance/upstream/fixtures/level1/invalid-bad-scope-value.yaml",
+    "stderr": "  ⚠ unit 'bad-scope': path 'docs/guide.md' does not exist\nValidation failed — 1 error(s):\n  • unit 'bad-scope': 'scope' must be one of [global, module, project], got 'universe'\n",
+    "stdout": ""
+  },
+  {
+    "exit_code": 1,
+    "input": "conformance/upstream/fixtures/level1/invalid-missing-id.yaml",
+    "stderr": "Validation failed — 1 error(s):\n  • unit: 'id' is required\n",
+    "stdout": ""
+  },
+  {
+    "exit_code": 1,
+    "input": "conformance/upstream/fixtures/level1/invalid-missing-intent.yaml",
+    "stderr": "  ⚠ unit 'no-intent': path 'docs/guide.md' does not exist\nValidation failed — 1 error(s):\n  • unit 'no-intent': 'intent' is required\n",
+    "stdout": ""
+  },
+  {
+    "exit_code": 1,
+    "input": "conformance/upstream/fixtures/level1/invalid-missing-scope.yaml",
+    "stderr": "  ⚠ unit 'no-scope': path 'docs/guide.md' does not exist\nValidation failed — 1 error(s):\n  • unit 'no-scope': 'scope' is required\n",
+    "stdout": ""
+  },
+  {
+    "exit_code": 0,
+    "input": "conformance/upstream/fixtures/level1/valid-full-fields.yaml",
+    "stderr": "  ⚠ unit 'architecture': path 'docs/architecture.md' does not exist\n  ⚠ unit 'api-reference': path 'docs/api.md' does not exist\n",
+    "stdout": "✓ conformance/upstream/fixtures/level1/valid-full-fields.yaml is valid — project 'test-full-fields' v2.0.0, 2 unit(s), 1 relationship(s)\n"
+  },
+  {
+    "exit_code": 0,
+    "input": "conformance/upstream/fixtures/level1/valid-minimal.yaml",
+    "stderr": "  ⚠ unit 'getting-started': path 'docs/getting-started.md' does not exist\n",
+    "stdout": "✓ conformance/upstream/fixtures/level1/valid-minimal.yaml is valid — project 'test-minimal' v1.0.0, 1 unit(s), 0 relationship(s)\n"
+  },
+  {
+    "exit_code": 0,
+    "input": "conformance/upstream/fixtures/level2/invalid-circular-dependency.yaml",
+    "stderr": "  ⚠ unit 'unit-a': path 'docs/a.md' does not exist\n  ⚠ unit 'unit-b': path 'docs/b.md' does not exist\n",
+    "stdout": "✓ conformance/upstream/fixtures/level2/invalid-circular-dependency.yaml is valid — project 'test-circular-dep' v1.0.0, 2 unit(s), 0 relationship(s)\n"
+  },
+  {
+    "exit_code": 1,
+    "input": "conformance/upstream/fixtures/level2/invalid-content-hash-algorithm.yaml",
+    "stderr": "  ⚠ unit 'signed-doc': path 'docs/signed.md' does not exist\nValidation failed — 1 error(s):\n  • unit 'signed-doc': content_hash.algorithm must be one of sha256, sha384, sha512\n",
+    "stdout": ""
+  },
+  {
+    "exit_code": 0,
+    "input": "conformance/upstream/fixtures/level2/invalid-content-structure-bad-primary.yaml",
+    "stderr": "  ⚠ unit 'mystery-doc': path 'docs/mystery.md' does not exist\n  ⚠ unit 'mystery-doc': content_structure.primary has unknown value 'hologram'; expected one of [code, diagram, list, mixed, prose, reference, table]\n",
+    "stdout": "✓ conformance/upstream/fixtures/level2/invalid-content-structure-bad-primary.yaml is valid — project 'test-content-structure-bad-primary' v1.0.0, 1 unit(s), 0 relationship(s)\n"
+  },
+  {
+    "exit_code": 0,
+    "input": "conformance/upstream/fixtures/level2/invalid-dangling-depends-on.yaml",
+    "stderr": "  ⚠ unit 'lonely-unit': path 'docs/guide.md' does not exist\n  ⚠ unit 'lonely-unit': 'depends_on' references unknown unit 'non-existent-unit'\n",
+    "stdout": "✓ conformance/upstream/fixtures/level2/invalid-dangling-depends-on.yaml is valid — project 'test-dangling-dep' v1.0.0, 1 unit(s), 0 relationship(s)\n"
+  },
+  {
+    "exit_code": 1,
+    "input": "conformance/upstream/fixtures/level2/invalid-rumored-high-confidence.yaml",
+    "stderr": "  ⚠ unit 'maybe-api': path 'apis/maybe.md' does not exist\nValidation failed — 1 error(s):\n  • unit 'maybe-api': discovery.verification_status=rumored but confidence=0.75 (MUST be < 0.5, rule: rumored-confidence-ceiling)\n",
+    "stdout": ""
+  },
+  {
+    "exit_code": 1,
+    "input": "conformance/upstream/fixtures/level2/invalid-skill-missing-intent.yaml",
+    "stderr": "  ⚠ unit 'rotate-signing-key': path 'skills/rotate-signing-key.md' does not exist\nValidation failed — 1 error(s):\n  • unit 'rotate-signing-key': 'intent' is required\n",
+    "stdout": ""
+  },
+  {
+    "exit_code": 0,
+    "input": "conformance/upstream/fixtures/level2/invalid-summary-unit-missing.yaml",
+    "stderr": "  ⚠ unit 'big-doc': path 'docs/big.md' does not exist\n  ⚠ unit 'big-doc': summary_unit references non-existent unit 'does-not-exist'\n",
+    "stdout": "✓ conformance/upstream/fixtures/level2/invalid-summary-unit-missing.yaml is valid — project 'test-summary-missing' v1.0.0, 1 unit(s), 0 relationship(s)\n"
+  },
+  {
+    "exit_code": 1,
+    "input": "conformance/upstream/fixtures/level2/invalid-temporal-superseded-cycle.yaml",
+    "stderr": "  ⚠ unit 'policy-a': path 'policies/a.md' does not exist\n  ⚠ unit 'policy-b': path 'policies/b.md' does not exist\nValidation failed — 2 error(s):\n  • temporal.superseded_by cycle detected involving unit 'policy-a'\n  • temporal.superseded_by cycle detected involving unit 'policy-b'\n",
+    "stdout": ""
+  },
+  {
+    "exit_code": 0,
+    "input": "conformance/upstream/fixtures/level2/valid-authority-ceiling-undeclared-warning.yaml",
+    "stderr": "  ⚠ unit 'overview': path 'docs/overview.md' does not exist\n  ⚠ task_types['undeclared-ceiling-task']: authority_ceiling_undeclared — 'authority_level_scale' is declared at manifest root but this task-type declares neither 'authority_level' nor a 'grant_ceiling'\n",
+    "stdout": "✓ conformance/upstream/fixtures/level2/valid-authority-ceiling-undeclared-warning.yaml is valid — project 'test-authority-ceiling-undeclared' v1.0.0, 1 unit(s), 0 relationship(s)\n"
+  },
+  {
+    "exit_code": 0,
+    "input": "conformance/upstream/fixtures/level2/valid-authority-level-inline.yaml",
+    "stderr": "  ⚠ unit 'overview': path 'docs/overview.md' does not exist\n",
+    "stdout": "✓ conformance/upstream/fixtures/level2/valid-authority-level-inline.yaml is valid — project 'test-authority-level-inline' v1.0.0, 1 unit(s), 0 relationship(s)\n"
+  },
+  {
+    "exit_code": 0,
+    "input": "conformance/upstream/fixtures/level2/valid-content-hash.yaml",
+    "stderr": "  ⚠ unit 'signed-doc': path 'docs/signed.md' does not exist\n",
+    "stdout": "✓ conformance/upstream/fixtures/level2/valid-content-hash.yaml is valid — project 'test-content-hash' v1.0.0, 1 unit(s), 0 relationship(s)\n"
+  },
+  {
+    "exit_code": 0,
+    "input": "conformance/upstream/fixtures/level2/valid-content-structure.yaml",
+    "stderr": "  ⚠ unit 'pricing-table': path 'docs/pricing.md' does not exist\n",
+    "stdout": "✓ conformance/upstream/fixtures/level2/valid-content-structure.yaml is valid — project 'test-content-structure' v1.0.0, 1 unit(s), 0 relationship(s)\n"
+  },
+  {
+    "exit_code": 0,
+    "input": "conformance/upstream/fixtures/level2/valid-not-for-root.yaml",
+    "stderr": "  ⚠ unit 'api-auth': path 'docs/security/api-auth.md' does not exist\n",
+    "stdout": "✓ conformance/upstream/fixtures/level2/valid-not-for-root.yaml is valid — project 'api-security-docs' v1.0.0, 1 unit(s), 0 relationship(s)\n"
+  },
+  {
+    "exit_code": 0,
+    "input": "conformance/upstream/fixtures/level2/valid-not-for-strict-alone.yaml",
+    "stderr": "  ⚠ unit 'orphan-strict': path 'docs/orphan.md' does not exist\n  ⚠ unit 'orphan-strict': 'not_for_strict' is set but 'not_for' is empty or absent\n",
+    "stdout": "✓ conformance/upstream/fixtures/level2/valid-not-for-strict-alone.yaml is valid — project 'test-not-for-strict-alone' v1.0.0, 1 unit(s), 0 relationship(s)\n"
+  },
+  {
+    "exit_code": 0,
+    "input": "conformance/upstream/fixtures/level2/valid-not-for-strict.yaml",
+    "stderr": "  ⚠ unit 'internal-runbook': path 'ops/runbook.md' does not exist\n",
+    "stdout": "✓ conformance/upstream/fixtures/level2/valid-not-for-strict.yaml is valid — project 'test-not-for-strict' v1.0.0, 1 unit(s), 0 relationship(s)\n"
+  },
+  {
+    "exit_code": 0,
+    "input": "conformance/upstream/fixtures/level2/valid-not-for.yaml",
+    "stderr": "  ⚠ unit 'api-reference': path 'docs/api.md' does not exist\n",
+    "stdout": "✓ conformance/upstream/fixtures/level2/valid-not-for.yaml is valid — project 'test-not-for' v1.0.0, 1 unit(s), 0 relationship(s)\n"
+  },
+  {
+    "exit_code": 0,
+    "input": "conformance/upstream/fixtures/level2/valid-skill-action-scope-spend.yaml",
+    "stderr": "  ⚠ unit 'provision-ci-runner': path 'skills/provision-ci-runner.md' does not exist\n  ⚠ unit 'buy-research-credit': path 'skills/buy-research-credit.md' does not exist\n",
+    "stdout": "✓ conformance/upstream/fixtures/level2/valid-skill-action-scope-spend.yaml is valid — project 'test-skill-spend' v1.0.0, 2 unit(s), 0 relationship(s)\n"
+  },
+  {
+    "exit_code": 0,
+    "input": "conformance/upstream/fixtures/level2/valid-skill-action-scope.yaml",
+    "stderr": "  ⚠ unit 'rotate-signing-key': path 'skills/rotate-signing-key.md' does not exist\n  ⚠ unit 'reindex-catalog': path 'skills/reindex-catalog.md' does not exist\n",
+    "stdout": "✓ conformance/upstream/fixtures/level2/valid-skill-action-scope.yaml is valid — project 'test-skill' v1.0.0, 2 unit(s), 0 relationship(s)\n"
+  },
+  {
+    "exit_code": 0,
+    "input": "conformance/upstream/fixtures/level2/valid-temporal.yaml",
+    "stderr": "  ⚠ unit 'policy-current': path 'policies/current.md' does not exist\n  ⚠ unit 'policy-future': path 'policies/future.md' does not exist\n",
+    "stdout": "✓ conformance/upstream/fixtures/level2/valid-temporal.yaml is valid — project 'test-temporal' v1.0.0, 2 unit(s), 0 relationship(s)\n"
+  },
+  {
+    "exit_code": 0,
+    "input": "conformance/upstream/fixtures/level2/valid-with-auth-scope.yaml",
+    "stderr": "  ⚠ unit 'public-docs': path 'docs/public.md' does not exist\n  ⚠ unit 'internal-docs': path 'docs/internal.md' does not exist\n",
+    "stdout": "✓ conformance/upstream/fixtures/level2/valid-with-auth-scope.yaml is valid — project 'test-auth-scope' v1.0.0, 2 unit(s), 0 relationship(s)\n"
+  },
+  {
+    "exit_code": 0,
+    "input": "conformance/upstream/fixtures/level2/valid-with-dependencies.yaml",
+    "stderr": "  ⚠ unit 'base-concepts': path 'docs/concepts.md' does not exist\n  ⚠ unit 'advanced-usage': path 'docs/advanced.md' does not exist\n  ⚠ unit 'troubleshooting': path 'docs/troubleshoot.md' does not exist\n",
+    "stdout": "✓ conformance/upstream/fixtures/level2/valid-with-dependencies.yaml is valid — project 'test-dependencies' v1.0.0, 3 unit(s), 0 relationship(s)\n"
+  },
+  {
+    "exit_code": 0,
+    "input": "conformance/upstream/fixtures/level2/valid-with-discovery.yaml",
+    "stderr": "  ⚠ unit 'site-overview': path 'CLAUDE.md' does not exist\n  ⚠ unit 'login-api': path 'apis/login.md' does not exist\n  ⚠ unit 'search-skill': path 'skills/search.md' does not exist\n  ⚠ unit 'bulk-export': path 'unknowns.md' does not exist\n  ⚠ unit 'legacy-api': path 'apis/legacy.md' does not exist\n  ⚠ unit 'payments-v2': path 'apis/payments-v2.md' does not exist\n  ⚠ unit 'payments-v1': path 'apis/payments-v1.md' does not exist\n  ⚠ unit 'login-api': discovery.verification_status is 'verified' but discovery.verified_by is absent\n",
+    "stdout": "✓ conformance/upstream/fixtures/level2/valid-with-discovery.yaml is valid — project 'test-discovery' v1.0.0, 7 unit(s), 0 relationship(s)\n"
+  },
+  {
+    "exit_code": 0,
+    "input": "conformance/upstream/fixtures/level2/valid-with-hints.yaml",
+    "stderr": "  ⚠ unit 'full-doc': path 'docs/full.md' does not exist\n  ⚠ unit 'doc-summary': path 'docs/summary.md' does not exist\n",
+    "stdout": "✓ conformance/upstream/fixtures/level2/valid-with-hints.yaml is valid — project 'test-hints' v1.0.0, 2 unit(s), 0 relationship(s)\n"
+  },
+  {
+    "exit_code": 1,
+    "input": "conformance/upstream/fixtures/level3/invalid-compliance-sensitivity-bad-value.yaml",
+    "stderr": "  ⚠ unit 'bad-compliance': path 'docs/bad.md' does not exist\nValidation failed — 1 error(s):\n  • unit 'bad-compliance': compliance.sensitivity must be one of [confidential, internal, public, restricted], got 'top-secret'\n",
+    "stdout": ""
+  },
+  {
+    "exit_code": 1,
+    "input": "conformance/upstream/fixtures/level3/invalid-delegation-depth-unit-exceeds-root.yaml",
+    "stderr": "  ⚠ unit 'over-delegated': path 'docs/over.md' does not exist\nValidation failed — 1 error(s):\n  • unit 'over-delegated': unit delegation.max_depth (5) must not exceed root delegation.max_depth (2)\n",
+    "stdout": ""
+  },
+  {
+    "exit_code": 1,
+    "input": "conformance/upstream/fixtures/level3/invalid-grant-ceiling-missing-mandatory-source.yaml",
+    "stderr": "  ⚠ unit 'overview': path 'docs/overview.md' does not exist\nValidation failed — 1 error(s):\n  • grant_ceiling.sources: missing mandatory source 'org-data-policy' declared in grant_ceiling.mandatory_sources\n",
+    "stdout": ""
+  },
+  {
+    "exit_code": 1,
+    "input": "conformance/upstream/fixtures/level3/invalid-grant-ceiling-mutually-exclusive.yaml",
+    "stderr": "  ⚠ unit 'overview': path 'docs/overview.md' does not exist\nValidation failed — 1 error(s):\n  • grant_ceiling.sources['bad-source']: 'authority_level' is mutually exclusive with unit_ref/task_type_ref/agent_ref\n",
+    "stdout": ""
+  },
+  {
+    "exit_code": 1,
+    "input": "conformance/upstream/fixtures/level3/invalid-grant-ceiling-unknown-refs.yaml",
+    "stderr": "  ⚠ unit 'overview': path 'docs/overview.md' does not exist\nValidation failed — 3 error(s):\n  • grant_ceiling.sources['bad-unit-ref']: 'unit_ref' references unknown unit 'nonexistent-unit'\n  • grant_ceiling.sources['bad-task-type-ref']: 'task_type_ref' references unknown task_types[].id 'nonexistent-task-type'\n  • grant_ceiling.sources['bad-agent-ref']: 'agent_ref' references unknown agents[].id 'nonexistent-agent'\n",
+    "stdout": ""
+  },
+  {
+    "exit_code": 1,
+    "input": "conformance/upstream/fixtures/level3/invalid-hitl-bad-value.yaml",
+    "stderr": "  ⚠ unit 'test-unit': path 'docs/test.md' does not exist\nValidation failed — 1 error(s):\n  • manifest: delegation.human_in_the_loop.approval_mechanism must be one of [custom, oauth_consent, uma], got 'sometimes'\n",
+    "stdout": ""
+  },
+  {
+    "exit_code": 0,
+    "input": "conformance/upstream/fixtures/level3/valid-discovery-declared-high-confidence.yaml",
+    "stderr": "  ⚠ unit 'overconfident-self-description': path 'capabilities/overconfident-self-description.md' does not exist\n  ⚠ unit 'overconfident-self-description': discovery.verification_status=declared but confidence=0.95 (SHOULD be in [0.5, 0.8))\n",
+    "stdout": "✓ conformance/upstream/fixtures/level3/valid-discovery-declared-high-confidence.yaml is valid — project 'test-discovery-declared-high-confidence' v1.0.0, 1 unit(s), 0 relationship(s)\n"
+  },
+  {
+    "exit_code": 0,
+    "input": "conformance/upstream/fixtures/level3/valid-discovery-declared.yaml",
+    "stderr": "  ⚠ unit 'rendered-self-description': path 'capabilities/rendered-self-description.md' does not exist\n",
+    "stdout": "✓ conformance/upstream/fixtures/level3/valid-discovery-declared.yaml is valid — project 'test-discovery-declared' v1.0.0, 1 unit(s), 0 relationship(s)\n"
+  },
+  {
+    "exit_code": 0,
+    "input": "conformance/upstream/fixtures/level3/valid-federation-archive.yaml",
+    "stderr": "  ⚠ unit 'migration-guide': path 'docs/migration.md' does not exist\n",
+    "stdout": "✓ conformance/upstream/fixtures/level3/valid-federation-archive.yaml is valid — project 'test-federation-archive' v1.0.0, 1 unit(s), 0 relationship(s)\n"
+  },
+  {
+    "exit_code": 0,
+    "input": "conformance/upstream/fixtures/level3/valid-federation-basic.yaml",
+    "stderr": "  ⚠ unit 'overview': path 'docs/overview.md' does not exist\n",
+    "stdout": "✓ conformance/upstream/fixtures/level3/valid-federation-basic.yaml is valid — project 'test-federation-basic' v1.0.0, 1 unit(s), 0 relationship(s)\n"
+  },
+  {
+    "exit_code": 0,
+    "input": "conformance/upstream/fixtures/level3/valid-federation-default-on-failure.yaml",
+    "stderr": "  ⚠ unit 'service-guide': path 'docs/service.md' does not exist\n",
+    "stdout": "✓ conformance/upstream/fixtures/level3/valid-federation-default-on-failure.yaml is valid — project 'test-federation-default-on-failure' v1.0.0, 1 unit(s), 0 relationship(s)\n"
+  },
+  {
+    "exit_code": 0,
+    "input": "conformance/upstream/fixtures/level3/valid-federation-external-relationships.yaml",
+    "stderr": "  ⚠ unit 'deployment-guide': path 'docs/deploy.md' does not exist\n",
+    "stdout": "✓ conformance/upstream/fixtures/level3/valid-federation-external-relationships.yaml is valid — project 'test-federation-ext-rels' v1.0.0, 1 unit(s), 0 relationship(s)\n"
+  },
+  {
+    "exit_code": 0,
+    "input": "conformance/upstream/fixtures/level3/valid-federation-local-mirror.yaml",
+    "stderr": "  ⚠ unit 'overview': path 'docs/overview.md' does not exist\n",
+    "stdout": "✓ conformance/upstream/fixtures/level3/valid-federation-local-mirror.yaml is valid — project 'test-federation-mirror' v1.0.0, 1 unit(s), 0 relationship(s)\n"
+  },
+  {
+    "exit_code": 0,
+    "input": "conformance/upstream/fixtures/level3/valid-grant-ceiling-refs.yaml",
+    "stderr": "  ⚠ unit 'gdpr-art-30-processing-log': path 'compliance/gdpr-art30.md' does not exist\n",
+    "stdout": "✓ conformance/upstream/fixtures/level3/valid-grant-ceiling-refs.yaml is valid — project 'test-grant-ceiling-refs' v1.0.0, 1 unit(s), 0 relationship(s)\n"
+  },
+  {
+    "exit_code": 0,
+    "input": "conformance/upstream/fixtures/level3/valid-with-compliance.yaml",
+    "stderr": "  ⚠ unit 'customer-data': path 'docs/customers.md' does not exist\n",
+    "stdout": "✓ conformance/upstream/fixtures/level3/valid-with-compliance.yaml is valid — project 'test-compliance' v1.0.0, 1 unit(s), 0 relationship(s)\n"
+  },
+  {
+    "exit_code": 0,
+    "input": "conformance/upstream/fixtures/level3/valid-with-delegation.yaml",
+    "stderr": "  ⚠ unit 'general-docs': path 'docs/general.md' does not exist\n  ⚠ unit 'sensitive-data': path 'docs/sensitive.md' does not exist\n",
+    "stdout": "✓ conformance/upstream/fixtures/level3/valid-with-delegation.yaml is valid — project 'test-delegation' v1.0.0, 2 unit(s), 0 relationship(s)\n"
+  },
+  {
+    "exit_code": 0,
+    "input": "conformance/upstream/fixtures/level3/valid-with-governs.yaml",
+    "stderr": "  ⚠ unit 'security-policy': path 'docs/security-policy.md' does not exist\n  ⚠ unit 'api-service': path 'docs/api-service.md' does not exist\n",
+    "stdout": "✓ conformance/upstream/fixtures/level3/valid-with-governs.yaml is valid — project 'test-governs' v1.0.0, 2 unit(s), 1 relationship(s)\n"
+  },
+  {
+    "exit_code": 0,
+    "input": "conformance/upstream/fixtures/level3/valid-with-payment.yaml",
+    "stderr": "  ⚠ unit 'premium-corpus': path 'docs/corpus.md' does not exist\n  ⚠ manifest: units with access 'authenticated' or 'restricted' exist but no 'auth' block is declared\n",
+    "stdout": "✓ conformance/upstream/fixtures/level3/valid-with-payment.yaml is valid — project 'test-payment' v1.0.0, 1 unit(s), 0 relationship(s)\n"
+  },
+  {
+    "exit_code": 0,
+    "input": "conformance/upstream/fixtures/level3/valid-with-rate-limits.yaml",
+    "stderr": "  ⚠ unit 'api-reference': path 'docs/api.md' does not exist\n",
+    "stdout": "✓ conformance/upstream/fixtures/level3/valid-with-rate-limits.yaml is valid — project 'test-rate-limits' v1.0.0, 1 unit(s), 0 relationship(s)\n"
+  },
+  {
+    "exit_code": 0,
+    "input": "conformance/upstream/fixtures/level3/valid-with-trust-audit.yaml",
+    "stderr": "  ⚠ unit 'security-policy': path 'docs/security.md' does not exist\n",
+    "stdout": "✓ conformance/upstream/fixtures/level3/valid-with-trust-audit.yaml is valid — project 'test-trust-audit' v1.0.0, 1 unit(s), 0 relationship(s)\n"
+  },
+  {
+    "exit_code": 0,
+    "input": "conformance/upstream/fixtures/value-semantics/boolean-coercion.yaml",
+    "stderr": "  ⚠ unit 'words-false': 'deprecated' is no, which is not a boolean — YAML 1.2 requires true/false (§2.1); the field reads as undeclared\n  ⚠ unit 'words-false': 'not_for_strict' is off, which is not a boolean — YAML 1.2 requires true/false (§2.1); the field reads as undeclared\n  ⚠ unit 'words-true': 'deprecated' is yes, which is not a boolean — YAML 1.2 requires true/false (§2.1); the field reads as undeclared\n  ⚠ unit 'words-true': 'not_for_strict' is on, which is not a boolean — YAML 1.2 requires true/false (§2.1); the field reads as undeclared\n  ⚠ unit 'typo': 'deprecated' is flase, which is not a boolean — YAML 1.2 requires true/false (§2.1); the field reads as undeclared\n  ⚠ unit 'mixed-case': 'deprecated' is NO, which is not a boolean — YAML 1.2 requires true/false (§2.1); the field reads as undeclared\n  ⚠ unit 'mixed-case': 'not_for_strict' is Yes, which is not a boolean — YAML 1.2 requires true/false (§2.1); the field reads as undeclared\n  ⚠ unit 'words-false': path 'docs/a.md' does not exist\n  ⚠ unit 'words-true': path 'docs/b.md' does not exist\n  ⚠ unit 'canonical': path 'docs/c.md' does not exist\n  ⚠ unit 'canonical': 'not_for_strict' is set but 'not_for' is empty or absent\n  ⚠ unit 'typo': path 'docs/d.md' does not exist\n  ⚠ unit 'mixed-case': path 'docs/e.md' does not exist\n",
+    "stdout": "✓ conformance/upstream/fixtures/value-semantics/boolean-coercion.yaml is valid — project 'boolean-coercion' v1.0.0, 5 unit(s), 0 relationship(s)\n"
+  },
+  {
+    "exit_code": 0,
+    "input": "testdata/corpus/upstream/examples/a2a-agent-card/knowledge.yaml",
+    "stderr": "  ⚠ unit 'public-guidelines': path 'guidelines/index.md' does not exist\n  ⚠ unit 'public-guidelines': unknown audience value(s): [researcher]\n  ⚠ unit 'trial-protocols': path 'protocols/active-trials.md' does not exist\n  ⚠ unit 'trial-protocols': unknown audience value(s): [researcher]\n  ⚠ unit 'patient-cohort': path 'cohort/patient-data.md' does not exist\n  ⚠ unit 'patient-cohort': unknown audience value(s): [researcher]\n",
+    "stdout": "✓ testdata/corpus/upstream/examples/a2a-agent-card/knowledge.yaml is valid — project 'clinical-research-agent' v1.0.0, 3 unit(s), 3 relationship(s)\n"
+  },
+  {
+    "exit_code": 0,
+    "input": "testdata/corpus/upstream/examples/api-platform-rate-limits/knowledge.yaml",
+    "stderr": "  ⚠ unit 'api-quickstart': path 'docs/quickstart.md' does not exist\n  ⚠ unit 'api-reference': path 'docs/reference/api-reference.md' does not exist\n  ⚠ unit 'sdk-guide': path 'docs/sdk/guide.md' does not exist\n  ⚠ unit 'sdk-guide': 'auth_scope' is only meaningful when access is 'restricted'\n  ⚠ unit 'partner-integration-guide': path 'docs/partner/integration.md' does not exist\n  ⚠ unit 'partner-integration-guide': unknown audience value(s): [partner]\n  ⚠ unit 'internal-architecture': path 'docs/internal/architecture.md' does not exist\n",
+    "stdout": "✓ testdata/corpus/upstream/examples/api-platform-rate-limits/knowledge.yaml is valid — project 'techcorp-api-platform' v2.1.0, 5 unit(s), 5 relationship(s)\n"
+  },
+  {
+    "exit_code": 0,
+    "input": "testdata/corpus/upstream/examples/attestation/knowledge.yaml",
+    "stderr": "",
+    "stdout": "✓ testdata/corpus/upstream/examples/attestation/knowledge.yaml is valid — project 'acme-internal-knowledge' v1.0.0, 2 unit(s), 0 relationship(s)\n"
+  },
+  {
+    "exit_code": 0,
+    "input": "testdata/corpus/upstream/examples/automated-generator/knowledge.yaml",
+    "stderr": "  ⚠ unit 'site-overview': path 'CLAUDE.md' does not exist\n  ⚠ unit 'journey-planner': path 'skills/plan-trip.md' does not exist\n  ⚠ unit 'real-time-api': path 'apis/real-time.md' does not exist\n  ⚠ unit 'ticket-booking-api': path 'unknowns.md' does not exist\n  ⚠ unit 'legacy-gtfs-feed': path 'apis/legacy-gtfs.md' does not exist\n  ⚠ unit 'site-overview': discovery.verification_status is 'verified' but discovery.verified_by is absent\n",
+    "stdout": "✓ testdata/corpus/upstream/examples/automated-generator/knowledge.yaml is valid — project 'transit-portal-discovered' v1.0.0, 5 unit(s), 0 relationship(s)\n"
+  },
+  {
+    "exit_code": 0,
+    "input": "testdata/corpus/upstream/examples/compliance-audit/knowledge.yaml",
+    "stderr": "  ⚠ unit 'patient-records': path 'docs/api/patient-records.md' does not exist\n  ⚠ unit 'appointment-scheduler': path 'docs/api/appointments.md' does not exist\n  ⚠ unit 'analytics-dashboard': path 'docs/analytics/README.md' does not exist\n  ⚠ unit 'audit-log': path 'docs/compliance/audit-log.md' does not exist\n",
+    "stdout": "✓ testdata/corpus/upstream/examples/compliance-audit/knowledge.yaml is valid — project 'patient-data-platform' v1.0.0, 4 unit(s), 0 relationship(s)\n"
+  },
+  {
+    "exit_code": 0,
+    "input": "testdata/corpus/upstream/examples/dependency-graph/knowledge.yaml",
+    "stderr": "  ⚠ unit 'platform-overview': path 'docs/overview/platform-v1.md' does not exist\n  ⚠ unit 'migration-guide': path 'docs/migration/v1-to-v2.md' does not exist\n  ⚠ unit 'api-v1-reference': path 'docs/api/v1-reference.md' does not exist\n  ⚠ unit 'api-v2-reference': path 'docs/api/v2-reference.md' does not exist\n  ⚠ unit 'deployment-guide': path 'docs/ops/deployment-v2.md' does not exist\n  ⚠ unit 'legacy-security-policy': path 'docs/security/legacy-perimeter.md' does not exist\n  ⚠ unit 'zero-trust-policy': path 'docs/security/zero-trust.md' does not exist\n  ⚠ unit 'troubleshooting': path 'docs/ops/troubleshooting.md' does not exist\n",
+    "stdout": "✓ testdata/corpus/upstream/examples/dependency-graph/knowledge.yaml is valid — project 'novaplatform-migration' v2.0.0, 8 unit(s), 10 relationship(s)\n"
+  },
+  {
+    "exit_code": 0,
+    "input": "testdata/corpus/upstream/examples/environment-visibility/knowledge.yaml",
+    "stderr": "  ⚠ unit 'public-api-docs': path 'docs/api/public.md' does not exist\n  ⚠ unit 'database-schema': path 'docs/schema/database.md' does not exist\n  ⚠ unit 'service-config': path 'docs/ops/service-config.md' does not exist\n  ⚠ unit 'incident-runbooks': path 'docs/ops/runbooks.md' does not exist\n  ⚠ unit 'secrets-reference': path 'docs/security/secrets.md' does not exist\n",
+    "stdout": "✓ testdata/corpus/upstream/examples/environment-visibility/knowledge.yaml is valid — project 'api-platform' v1.5.0, 5 unit(s), 0 relationship(s)\n"
+  },
+  {
+    "exit_code": 0,
+    "input": "testdata/corpus/upstream/examples/federation/knowledge.yaml",
+    "stderr": "  ⚠ unit 'onboarding': path 'docs/onboarding.md' does not exist\n  ⚠ unit 'architecture-principles': path 'docs/architecture-principles.md' does not exist\n  ⚠ unit 'deployment-guide': path 'docs/deployment-guide.md' does not exist\n",
+    "stdout": "✓ testdata/corpus/upstream/examples/federation/knowledge.yaml is valid — project 'acme-knowledge-hub' v1.0.0, 3 unit(s), 2 relationship(s)\n"
+  },
+  {
+    "exit_code": 0,
+    "input": "testdata/corpus/upstream/examples/hints-and-chunking/knowledge.yaml",
+    "stderr": "  ⚠ unit 'architecture-overview': path 'docs/architecture.md' does not exist\n  ⚠ unit 'architecture-tldr': path 'docs/architecture-tldr.md' does not exist\n  ⚠ unit 'api-reference': path 'docs/api-reference.md' does not exist\n  ⚠ unit 'api-reference-chunk-1': path 'docs/api-reference-part1.md' does not exist\n  ⚠ unit 'api-reference-chunk-2': path 'docs/api-reference-part2.md' does not exist\n  ⚠ unit 'api-reference-chunk-3': path 'docs/api-reference-part3.md' does not exist\n",
+    "stdout": "✓ testdata/corpus/upstream/examples/hints-and-chunking/knowledge.yaml is valid — project 'hints-and-chunking-example' v1.0.0, 6 unit(s), 4 relationship(s)\n"
+  },
+  {
+    "exit_code": 0,
+    "input": "testdata/corpus/upstream/examples/minimal/knowledge.yaml",
+    "stderr": "",
+    "stdout": "✓ testdata/corpus/upstream/examples/minimal/knowledge.yaml is valid — project 'my-project' v1.0.0, 1 unit(s), 0 relationship(s)\n"
+  },
+  {
+    "exit_code": 0,
+    "input": "testdata/corpus/upstream/examples/open-source-wiki/knowledge.yaml",
+    "stderr": "  ⚠ unit 'home': path 'index.md' does not exist\n  ⚠ unit 'projects-index': path 'projects/index.md' does not exist\n  ⚠ unit 'knowledge-hub': path 'knowledge/index.md' does not exist\n  ⚠ unit 'llms-index': path 'llms.txt' does not exist\n  ⚠ unit 'llms-full': path 'llms-full.txt' does not exist\n  ⚠ unit 'iam-sso': path 'whydah/Getting-started.md' does not exist\n  ⚠ unit 'iam-architecture': path 'whydah/Architecture-Overview.md' does not exist\n  ⚠ unit 'config-and-update': path 'JAU/index.md' does not exist\n  ⚠ unit 'reactive-framework': path 'xorcery/index.md' does not exist\n  ⚠ unit 'messaging': path 'messi/index.md' does not exist\n  ⚠ unit 'software-architecture': path 'architecture/index.md' does not exist\n  ⚠ unit 'enterprise-architecture': path 'EA/index.md' does not exist\n  ⚠ unit 'agile-development': path 'dev/index.md' does not exist\n  ⚠ unit 'soa-and-rest': path 'OWSOA/index.md' does not exist\n  ⚠ unit 'release-strategies': path 'ARS/index.md' does not exist\n  ⚠ unit 'security': path 'security/index.md' does not exist\n",
+    "stdout": "✓ testdata/corpus/upstream/examples/open-source-wiki/knowledge.yaml is valid — project 'community-wiki' v1.0.0, 16 unit(s), 10 relationship(s)\n"
+  },
+  {
+    "exit_code": 0,
+    "input": "testdata/corpus/upstream/examples/org-federation/knowledge.yaml",
+    "stderr": "",
+    "stdout": "✓ testdata/corpus/upstream/examples/org-federation/knowledge.yaml is valid — project 'companyx-knowledge-hub' v1.0.0, 4 unit(s), 0 relationship(s)\n"
+  },
+  {
+    "exit_code": 0,
+    "input": "testdata/corpus/upstream/examples/paid-knowledge-api/knowledge.yaml",
+    "stderr": "",
+    "stdout": "✓ testdata/corpus/upstream/examples/paid-knowledge-api/knowledge.yaml is valid — project 'knowledge-api.example.org' v1.0.0, 3 unit(s), 0 relationship(s)\n"
+  },
+  {
+    "exit_code": 0,
+    "input": "testdata/corpus/upstream/examples/personal-site/knowledge.yaml",
+    "stderr": "  ⚠ unit 'home': path 'index.md' does not exist\n  ⚠ unit 'about': path 'about/index.md' does not exist\n  ⚠ unit 'cv': path 'about/cv.md' does not exist\n  ⚠ unit 'projects': path 'about/projects.md' does not exist\n  ⚠ unit 'open-source': path 'open-source.md' does not exist\n  ⚠ unit 'blog': path 'blog/index.md' does not exist\n  ⚠ unit 'reading': path 'interests/reading/index.md' does not exist\n  ⚠ unit 'llms-index': path 'llms.txt' does not exist\n  ⚠ unit 'llms-full': path 'llms-full.txt' does not exist\n",
+    "stdout": "✓ testdata/corpus/upstream/examples/personal-site/knowledge.yaml is valid — project 'wiki.example.org' v1.0.0, 9 unit(s), 6 relationship(s)\n"
+  },
+  {
+    "exit_code": 0,
+    "input": "testdata/corpus/upstream/examples/regulated-data/knowledge.yaml",
+    "stderr": "  ⚠ unit 'platform-overview': path 'docs/overview.md' does not exist\n  ⚠ unit 'control-catalog': path 'docs/controls/catalog.md' does not exist\n  ⚠ unit 'evidence-records': path 'docs/evidence/README.md' does not exist\n  ⚠ unit 'audit-log': path 'docs/audit/log.md' does not exist\n  ⚠ unit 'audit-log': unknown audience value(s): [security_auditor]\n  ⚠ unit 'processor-agreements': path 'docs/legal/processor-agreements.md' does not exist\n",
+    "stdout": "✓ testdata/corpus/upstream/examples/regulated-data/knowledge.yaml is valid — project 'compliance-platform' v2.0.0, 5 unit(s), 0 relationship(s)\n"
+  },
+  {
+    "exit_code": 0,
+    "input": "testdata/corpus/upstream/examples/scenario1-energy-metering/knowledge.yaml",
+    "stderr": "  ⚠ unit 'tariff-schedule': path 'tariffs/current-schedule.md' does not exist\n  ⚠ unit 'tariff-schedule': unknown audience value(s): [consumer]\n  ⚠ unit 'meter-readings': path 'meters/household-readings.md' does not exist\n  ⚠ unit 'meter-readings': 'auth_scope' is only meaningful when access is 'restricted'\n  ⚠ unit 'billing-history': path 'billing/invoice-records.md' does not exist\n  ⚠ unit 'billing-history': 'auth_scope' is only meaningful when access is 'restricted'\n  ⚠ unit 'smart-meter-raw': path 'meters/raw-telemetry.md' does not exist\n",
+    "stdout": "✓ testdata/corpus/upstream/examples/scenario1-energy-metering/knowledge.yaml is valid — project 'energy-metering-agent' v1.0.0, 4 unit(s), 4 relationship(s)\n"
+  },
+  {
+    "exit_code": 0,
+    "input": "testdata/corpus/upstream/examples/scenario2-legal-delegation/knowledge.yaml",
+    "stderr": "  ⚠ unit 'public-precedents': path 'precedents/published-decisions.md' does not exist\n  ⚠ unit 'public-precedents': unknown audience value(s): [researcher]\n  ⚠ unit 'case-briefs': path 'cases/internal-briefs.md' does not exist\n  ⚠ unit 'case-briefs': 'auth_scope' is only meaningful when access is 'restricted'\n  ⚠ unit 'client-communications': path 'privilege/client-comms.md' does not exist\n  ⚠ unit 'sealed-records': path 'sealed/court-orders.md' does not exist\n",
+    "stdout": "✓ testdata/corpus/upstream/examples/scenario2-legal-delegation/knowledge.yaml is valid — project 'legal-research-agent' v1.0.0, 4 unit(s), 4 relationship(s)\n"
+  },
+  {
+    "exit_code": 0,
+    "input": "testdata/corpus/upstream/examples/scenario3-financial-aml/knowledge.yaml",
+    "stderr": "  ⚠ unit 'sanctions-lists': path 'sanctions/ofac-eu-metadata.md' does not exist\n  ⚠ unit 'sanctions-lists': unknown audience value(s): [analyst]\n  ⚠ unit 'transaction-patterns': path 'transactions/aggregated-patterns.md' does not exist\n  ⚠ unit 'transaction-patterns': unknown audience value(s): [analyst]\n  ⚠ unit 'transaction-patterns': 'auth_scope' is only meaningful when access is 'restricted'\n  ⚠ unit 'customer-profiles': path 'customers/profiles.md' does not exist\n  ⚠ unit 'customer-profiles': unknown audience value(s): [analyst]\n  ⚠ unit 'sar-drafts': path 'sar/draft-reports.md' does not exist\n  ⚠ unit 'raw-wire-transfers': path 'transfers/raw-wire-data.md' does not exist\n",
+    "stdout": "✓ testdata/corpus/upstream/examples/scenario3-financial-aml/knowledge.yaml is valid — project 'transaction-intelligence-agent' v1.0.0, 5 unit(s), 5 relationship(s)\n"
+  },
+  {
+    "exit_code": 0,
+    "input": "testdata/corpus/upstream/examples/scenario4-rate-limit-aware/knowledge.yaml",
+    "stderr": "  ⚠ unit 'public-docs': path 'docs/public/index.md' does not exist\n  ⚠ unit 'api-reference': path 'docs/api/reference.md' does not exist\n  ⚠ unit 'api-reference': 'auth_scope' is only meaningful when access is 'restricted'\n  ⚠ unit 'internal-guide': path 'docs/internal/guide.md' does not exist\n  ⚠ unit 'compliance-data': path 'docs/compliance/audit-records.md' does not exist\n",
+    "stdout": "✓ testdata/corpus/upstream/examples/scenario4-rate-limit-aware/knowledge.yaml is valid — project 'rate-limit-demo' v1.0.0, 4 unit(s), 3 relationship(s)\n"
+  },
+  {
+    "exit_code": 0,
+    "input": "testdata/corpus/upstream/examples/scenario5-dependency-ordering/knowledge.yaml",
+    "stderr": "  ⚠ unit 'platform-overview': path 'docs/overview/platform-v1.md' does not exist\n  ⚠ unit 'migration-guide': path 'docs/migration/v1-to-v2.md' does not exist\n  ⚠ unit 'api-v1-reference': path 'docs/api/v1-reference.md' does not exist\n  ⚠ unit 'api-v2-reference': path 'docs/api/v2-reference.md' does not exist\n  ⚠ unit 'deployment-guide': path 'docs/ops/deployment-v2.md' does not exist\n  ⚠ unit 'legacy-security-policy': path 'docs/security/legacy-perimeter.md' does not exist\n  ⚠ unit 'zero-trust-policy': path 'docs/security/zero-trust.md' does not exist\n  ⚠ unit 'troubleshooting': path 'docs/ops/troubleshooting.md' does not exist\n  ⚠ manifest: units with access 'authenticated' or 'restricted' exist but no 'auth' block is declared\n",
+    "stdout": "✓ testdata/corpus/upstream/examples/scenario5-dependency-ordering/knowledge.yaml is valid — project 'novaplatform-migration' v2.0.0, 8 unit(s), 10 relationship(s)\n"
+  },
+  {
+    "exit_code": 0,
+    "input": "testdata/corpus/upstream/examples/scenario6-federation-resolution/knowledge.yaml",
+    "stderr": "  ⚠ unit 'payment-processing': path 'docs/payment-processing.md' does not exist\n  ⚠ unit 'merchant-onboarding': path 'docs/merchant-onboarding.md' does not exist\n  ⚠ unit 'settlement-engine': path 'docs/settlement-engine.md' does not exist\n",
+    "stdout": "✓ testdata/corpus/upstream/examples/scenario6-federation-resolution/knowledge.yaml is valid — project 'payments-gateway' v3.1.0, 3 unit(s), 2 relationship(s)\n"
+  },
+  {
+    "exit_code": 0,
+    "input": "testdata/corpus/upstream/examples/scenario7-governed-api-platform/knowledge.yaml",
+    "stderr": "  ⚠ unit 'platform-overview': path 'docs/overview.md' does not exist\n  ⚠ unit 'authentication-guide': path 'docs/auth/README.md' does not exist\n  ⚠ unit 'order-api': path 'docs/api/orders.md' does not exist\n  ⚠ unit 'inventory-api': path 'docs/api/inventory.md' does not exist\n  ⚠ unit 'payments-api': path 'docs/api/payments.md' does not exist\n  ⚠ unit 'analytics-export-api': path 'unknowns/analytics-export.md' does not exist\n  ⚠ unit 'legacy-soap-api': path 'docs/api/legacy-soap.md' does not exist\n  ⚠ unit 'platform-overview': discovery.verification_status is 'verified' but discovery.verified_by is absent\n  ⚠ unit 'authentication-guide': discovery.verification_status is 'verified' but discovery.verified_by is absent\n",
+    "stdout": "✓ testdata/corpus/upstream/examples/scenario7-governed-api-platform/knowledge.yaml is valid — project 'nova-api-platform' v4.2.0, 7 unit(s), 4 relationship(s)\n"
+  },
+  {
+    "exit_code": 0,
+    "input": "testdata/corpus/upstream/examples/serving-and-aliases/knowledge.yaml",
+    "stderr": "",
+    "stdout": "✓ testdata/corpus/upstream/examples/serving-and-aliases/knowledge.yaml is valid — project 'cantara-cyber-reg' v1.0.0, 2 unit(s), 1 relationship(s)\n"
+  },
+  {
+    "exit_code": 0,
+    "input": "testdata/corpus/upstream/examples/skill-negative-scope/knowledge.yaml",
+    "stderr": "",
+    "stdout": "✓ testdata/corpus/upstream/examples/skill-negative-scope/knowledge.yaml is valid — project 'skill-negative-scope-demo' v1.0.0, 1 unit(s), 0 relationship(s)\n"
+  },
+  {
+    "exit_code": 0,
+    "input": "testdata/corpus/upstream/examples/temporal-validity/knowledge.yaml",
+    "stderr": "  ⚠ unit 'gdpr-retention': unknown audience value(s): [security_auditor]\n",
+    "stdout": "✓ testdata/corpus/upstream/examples/temporal-validity/knowledge.yaml is valid — project 'platform-security' v2.0.0, 6 unit(s), 2 relationship(s)\n"
+  },
+  {
+    "exit_code": 0,
+    "input": "testdata/corpus/upstream/knowledge.yaml",
+    "stderr": "  ⚠ unit 'spec': path 'SPEC.md' does not exist\n  ⚠ unit 'proposal': path 'PROPOSAL.md' does not exist\n  ⚠ unit 'rfc-0001': path 'RFC-0001-KCP-Extended.md' does not exist\n  ⚠ unit 'rfc-0002': path 'RFC-0002-Auth-and-Delegation.md' does not exist\n  ⚠ unit 'rfc-0003': path 'RFC-0003-Federation.md' does not exist\n  ⚠ unit 'rfc-0004': path 'RFC-0004-Trust-and-Compliance.md' does not exist\n  ⚠ unit 'rfc-0005': path 'RFC-0005-Payment-and-Rate-Limits.md' does not exist\n  ⚠ unit 'rfc-0006': path 'RFC-0006-Context-Window-Hints.md' does not exist\n  ⚠ unit 'rfc-0007': path 'RFC-0007-Query-Vocabulary.md' does not exist\n  ⚠ unit 'rfc-0008': path 'RFC-0008-Agent-Readiness.md' does not exist\n  ⚠ unit 'rfc-0014': path 'RFC-0014-Manifest-Composition.md' does not exist\n  ⚠ unit 'rfc-0012': path 'RFC-0012-Capability-Discovery-Provenance.md' does not exist\n  ⚠ unit 'rfc-0018': path 'RFC-0018-Trusted-Render-Pipeline.md' does not exist\n  ⚠ unit 'rfc-0017': path 'RFC-0017-Observability-Hooks.md' does not exist\n  ⚠ unit 'rfc-0015': path 'RFC-0015-Negative-Space-Declarations.md' does not exist\n  ⚠ unit 'rfc-0016': path 'RFC-0016-Content-Structure-Declaration.md' does not exist\n  ⚠ unit 'rfc-0009': path 'RFC-0009-Visibility-and-Authority.md' does not exist\n  ⚠ unit 'rfc-0010': path 'RFC-0010-Bi-Temporal-Unit-Validity.md' does not exist\n  ⚠ unit 'rfc-0011': path 'RFC-0011-Org-Federation.md' does not exist\n  ⚠ unit 'rfc-0013': path 'RFC-0013-Cartridge-Catalog-Distribution.md' does not exist\n  ⚠ unit 'rfc-0019': path 'RFC-0019-Unit-Content-Integrity-and-Origin-Evidence.md' does not exist\n  ⚠ unit 'rfc-0020': path 'RFC-0020-Temporal-Composition.md' does not exist\n  ⚠ unit 'rfc-0021': path 'RFC-0021-Federation-Temporal.md' does not exist\n  ⚠ unit 'rfc-0022': path 'RFC-0022-Composition-Integrity.md' does not exist\n  ⚠ unit 'readme': path 'README.md' does not exist\n  ⚠ unit 'adoption-guide': path 'guides/adopting-kcp-in-existing-projects.md' does not exist\n  ⚠ unit 'json-schema': path 'schema/knowledge-schema.json' does not exist\n  ⚠ unit 'parser-python': path 'parsers/python/README.md' does not exist\n  ⚠ unit 'parser-java': path 'parsers/java/README.md' does not exist\n  ⚠ unit 'bridge-typescript': path 'bridge/typescript/src/parser.ts' does not exist\n  ⚠ unit 'webmcp-comparison': path 'docs/ecosystem/webmcp-comparison.md' does not exist\n  ⚠ unit 'site': path 'docs/index.html' does not exist\n  ⚠ unit 'license': path 'LICENSE' does not exist\n  ⚠ unit 'skill-kcp-adopt': path 'skills/kcp-adopt/SKILL.md' does not exist\n  ⚠ unit 'skill-kcp-author': path 'skills/kcp-author/SKILL.md' does not exist\n  ⚠ unit 'skill-kcp-navigate': path 'skills/kcp-navigate/SKILL.md' does not exist\n  ⚠ unit 'skill-kcp-render': path 'skills/kcp-render/SKILL.md' does not exist\n",
+    "stdout": "✓ testdata/corpus/upstream/knowledge.yaml is valid — project 'knowledge-context-protocol' v0.21, 53 unit(s), 32 relationship(s)\n"
+  },
+  {
+    "exit_code": 0,
+    "input": "testdata/interop/queries/probe-alias/knowledge.yaml",
+    "stderr": "  ⚠ unit 'sign-in-guide': path 'docs/sign-in.md' does not exist\n",
+    "stdout": "✓ testdata/interop/queries/probe-alias/knowledge.yaml is valid — project 'probe-alias' v1.0.0, 1 unit(s), 0 relationship(s)\n"
+  },
+  {
+    "exit_code": 0,
+    "input": "testdata/interop/queries/probe-budget/knowledge.yaml",
+    "stderr": "  ⚠ unit 'large': path 'docs/large.md' does not exist\n  ⚠ unit 'medium': path 'docs/medium.md' does not exist\n  ⚠ unit 'no-estimate': path 'docs/none.md' does not exist\n  ⚠ unit 'large-tldr': path 'docs/large-tldr.md' does not exist\n",
+    "stdout": "✓ testdata/interop/queries/probe-budget/knowledge.yaml is valid — project 'probe-budget' v1.0.0, 4 unit(s), 0 relationship(s)\n"
+  },
+  {
+    "exit_code": 0,
+    "input": "testdata/interop/queries/probe-case-folding/knowledge.yaml",
+    "stderr": "  ⚠ unit 'city-guide': path 'docs/a.md' does not exist\n  ⚠ unit 'street-guide': path 'docs/b.md' does not exist\n  ⚠ unit 'road-guide': path 'docs/c.md' does not exist\n  ⚠ unit 'ascii-guide': path 'docs/d.md' does not exist\n",
+    "stdout": "✓ testdata/interop/queries/probe-case-folding/knowledge.yaml is valid — project 'probe-case-folding' v1.0.0, 4 unit(s), 0 relationship(s)\n"
+  },
+  {
+    "exit_code": 0,
+    "input": "testdata/interop/queries/probe-duplicate-id/knowledge.yaml",
+    "stderr": "  ⚠ unit 'guide': path 'docs/first.md' does not exist\n  ⚠ unit 'guide': duplicate 'id' (first occurrence takes precedence)\n  ⚠ unit 'guide': path 'docs/second.md' does not exist\n",
+    "stdout": "✓ testdata/interop/queries/probe-duplicate-id/knowledge.yaml is valid — project 'probe-duplicate-id' v1.0.0, 2 unit(s), 0 relationship(s)\n"
+  },
+  {
+    "exit_code": 0,
+    "input": "testdata/interop/queries/probe-empty-query/knowledge.yaml",
+    "stderr": "  ⚠ unit 'one': path 'docs/a.md' does not exist\n  ⚠ unit 'two': path 'docs/b.md' does not exist\n",
+    "stdout": "✓ testdata/interop/queries/probe-empty-query/knowledge.yaml is valid — project 'probe-empty-query' v1.0.0, 2 unit(s), 0 relationship(s)\n"
+  },
+  {
+    "exit_code": 0,
+    "input": "testdata/interop/queries/probe-id-and-path/knowledge.yaml",
+    "stderr": "  ⚠ unit 'billing-guide': path 'docs/billing.md' does not exist\n  ⚠ unit 'billing-faq': path 'docs/faq.md' does not exist\n  ⚠ unit 'payments': path 'docs/billing-overview.md' does not exist\n",
+    "stdout": "✓ testdata/interop/queries/probe-id-and-path/knowledge.yaml is valid — project 'probe-id-and-path' v1.0.0, 3 unit(s), 0 relationship(s)\n"
+  },
+  {
+    "exit_code": 0,
+    "input": "testdata/interop/queries/probe-multi-word/knowledge.yaml",
+    "stderr": "  ⚠ unit 'key-rotation': path 'docs/rotation.md' does not exist\n  ⚠ unit 'notes': path 'docs/misc.md' does not exist\n",
+    "stdout": "✓ testdata/interop/queries/probe-multi-word/knowledge.yaml is valid — project 'probe-multi-word' v1.0.0, 2 unit(s), 0 relationship(s)\n"
+  },
+  {
+    "exit_code": 0,
+    "input": "testdata/interop/queries/probe-not-for-direction/knowledge.yaml",
+    "stderr": "  ⚠ unit 'entry-contains-term': path 'docs/a.md' does not exist\n  ⚠ unit 'term-contains-entry': path 'docs/b.md' does not exist\n  ⚠ unit 'no-not-for': path 'docs/c.md' does not exist\n",
+    "stdout": "✓ testdata/interop/queries/probe-not-for-direction/knowledge.yaml is valid — project 'probe-not-for-direction' v1.0.0, 3 unit(s), 0 relationship(s)\n"
+  },
+  {
+    "exit_code": 0,
+    "input": "testdata/interop/queries/probe-not-for-soft/knowledge.yaml",
+    "stderr": "  ⚠ unit 'score-ten': path 'docs/a.md' does not exist\n  ⚠ unit 'score-five': path 'docs/b.md' does not exist\n  ⚠ unit 'score-three': path 'docs/c.md' does not exist\n  ⚠ unit 'ledger': path 'docs/d.md' does not exist\n  ⚠ unit 'control': path 'docs/ledger.md' does not exist\n",
+    "stdout": "✓ testdata/interop/queries/probe-not-for-soft/knowledge.yaml is valid — project 'probe-not-for-soft' v1.0.0, 5 unit(s), 0 relationship(s)\n"
+  },
+  {
+    "exit_code": 0,
+    "input": "testdata/interop/queries/probe-not-for-strict/knowledge.yaml",
+    "stderr": "  ⚠ unit 'api-authentication': path 'docs/api-auth.md' does not exist\n  ⚠ unit 'api-authentication-soft': path 'docs/api-auth-soft.md' does not exist\n  ⚠ unit 'user-login': path 'docs/login.md' does not exist\n",
+    "stdout": "✓ testdata/interop/queries/probe-not-for-strict/knowledge.yaml is valid — project 'probe-not-for-strict' v1.0.0, 3 unit(s), 0 relationship(s)\n"
+  },
+  {
+    "exit_code": 0,
+    "input": "testdata/interop/queries/probe-order-not-for-temporal/knowledge.yaml",
+    "stderr": "  ⚠ unit 'soft-and-expired': path 'docs/a.md' does not exist\n  ⚠ unit 'strict-and-expired': path 'docs/b.md' does not exist\n  ⚠ unit 'soft-and-active': path 'docs/c.md' does not exist\n  ⚠ unit 'expired-only': path 'docs/d.md' does not exist\n  ⚠ unit 'plain': path 'docs/e.md' does not exist\n  ⚠ unit 'soft-and-expired': temporal.valid_until '2020-12-31' is in the past and no superseded_by is set (stale unit with no successor)\n  ⚠ unit 'strict-and-expired': temporal.valid_until '2020-12-31' is in the past and no superseded_by is set (stale unit with no successor)\n  ⚠ unit 'expired-only': temporal.valid_until '2020-12-31' is in the past and no superseded_by is set (stale unit with no successor)\n",
+    "stdout": "✓ testdata/interop/queries/probe-order-not-for-temporal/knowledge.yaml is valid — project 'probe-order' v1.0.0, 5 unit(s), 0 relationship(s)\n"
+  },
+  {
+    "exit_code": 0,
+    "input": "testdata/interop/queries/probe-punctuation/knowledge.yaml",
+    "stderr": "  ⚠ unit 'release-runbook': path 'docs/runbook.md' does not exist\n",
+    "stdout": "✓ testdata/interop/queries/probe-punctuation/knowledge.yaml is valid — project 'probe-punctuation' v1.0.0, 1 unit(s), 0 relationship(s)\n"
+  },
+  {
+    "exit_code": 0,
+    "input": "testdata/interop/queries/probe-request-filters/knowledge.yaml",
+    "stderr": "  ⚠ unit 'for-agents': path 'docs/a.md' does not exist\n  ⚠ unit 'for-humans': path 'docs/b.md' does not exist\n  ⚠ unit 'module-scope': path 'docs/c.md' does not exist\n  ⚠ unit 'retired': path 'docs/d.md' does not exist\n",
+    "stdout": "✓ testdata/interop/queries/probe-request-filters/knowledge.yaml is valid — project 'probe-request-filters' v1.0.0, 4 unit(s), 0 relationship(s)\n"
+  },
+  {
+    "exit_code": 0,
+    "input": "testdata/interop/queries/probe-sensitivity-root/knowledge.yaml",
+    "stderr": "  ⚠ unit 'undeclared-doc': path 'docs/undeclared.md' does not exist\n  ⚠ unit 'public-doc': path 'docs/public.md' does not exist\n",
+    "stdout": "✓ testdata/interop/queries/probe-sensitivity-root/knowledge.yaml is valid — project 'probe-sensitivity-root' v1.0.0, 2 unit(s), 0 relationship(s)\n"
+  },
+  {
+    "exit_code": 0,
+    "input": "testdata/interop/queries/probe-sensitivity/knowledge.yaml",
+    "stderr": "  ⚠ unit 'undeclared-doc': path 'docs/undeclared.md' does not exist\n  ⚠ unit 'public-doc': path 'docs/public.md' does not exist\n  ⚠ unit 'internal-doc': path 'docs/internal.md' does not exist\n  ⚠ unit 'confidential-doc': path 'docs/confidential.md' does not exist\n  ⚠ unit 'restricted-doc': path 'docs/restricted.md' does not exist\n",
+    "stdout": "✓ testdata/interop/queries/probe-sensitivity/knowledge.yaml is valid — project 'probe-sensitivity' v1.0.0, 5 unit(s), 0 relationship(s)\n"
+  },
+  {
+    "exit_code": 0,
+    "input": "testdata/interop/queries/probe-staleness/knowledge.yaml",
+    "stderr": "  ⚠ unit 'stale': path 'docs/stale.md' does not exist\n  ⚠ unit 'fresh': path 'docs/fresh.md' does not exist\n  ⚠ unit 'undated': path 'docs/undated.md' does not exist\n",
+    "stdout": "✓ testdata/interop/queries/probe-staleness/knowledge.yaml is valid — project 'probe-staleness' v1.0.0, 3 unit(s), 0 relationship(s)\n"
+  },
+  {
+    "exit_code": 0,
+    "input": "testdata/interop/queries/probe-temporal-date-datetime/knowledge.yaml",
+    "stderr": "  ⚠ unit 'starts-at-noon': path 'docs/starts-at-noon.md' does not exist\n  ⚠ unit 'ends-at-noon': path 'docs/ends-at-noon.md' does not exist\n  ⚠ unit 'one-day': path 'docs/one-day.md' does not exist\n  ⚠ unit 'unquoted-dates': path 'docs/unquoted-dates.md' does not exist\n  ⚠ unit 'no-window': path 'docs/no-window.md' does not exist\n  ⚠ unit 'ends-at-noon': temporal.valid_until '2026-06-01T12:00:00Z' is in the past and no superseded_by is set (stale unit with no successor)\n  ⚠ unit 'one-day': temporal.valid_until '2026-06-01' is in the past and no superseded_by is set (stale unit with no successor)\n  ⚠ unit 'unquoted-dates': temporal.valid_until '2026-06-01' is in the past and no superseded_by is set (stale unit with no successor)\n",
+    "stdout": "✓ testdata/interop/queries/probe-temporal-date-datetime/knowledge.yaml is valid — project 'probe-temporal' v1.0.0, 5 unit(s), 0 relationship(s)\n"
+  },
+  {
+    "exit_code": 0,
+    "input": "testdata/interop/queries/probe-tie-order/knowledge.yaml",
+    "stderr": "  ⚠ unit 'unit-a': path 'docs/a.md' does not exist\n  ⚠ unit 'unit-b': path 'docs/b.md' does not exist\n  ⚠ unit 'unit-c': path 'docs/c.md' does not exist\n  ⚠ unit 'unit-d': path 'docs/d.md' does not exist\n  ⚠ unit 'unit-e': path 'docs/e.md' does not exist\n  ⚠ unit 'unit-f': path 'docs/f.md' does not exist\n",
+    "stdout": "✓ testdata/interop/queries/probe-tie-order/knowledge.yaml is valid — project 'probe-tie-order' v1.0.0, 6 unit(s), 0 relationship(s)\n"
+  },
+  {
+    "exit_code": 0,
+    "input": "testdata/interop/queries/probe-trigger-limits/knowledge.yaml",
+    "stderr": "  ⚠ unit 'long-trigger': path 'docs/a.md' does not exist\n  ⚠ unit 'long-trigger': trigger 'a trigger that runs on well be...' exceeds 60 characters\n  ⚠ unit 'many-triggers': path 'docs/b.md' does not exist\n  ⚠ unit 'many-triggers': more than 20 triggers (21); excess will be ignored\n  ⚠ unit 'wide-trigger': path 'docs/c.md' does not exist\n  ⚠ unit 'wide-trigger': trigger '🧭🧭🧭🧭🧭🧭🧭🧭🧭🧭🧭🧭🧭🧭🧭...' exceeds 60 characters\n",
+    "stdout": "✓ testdata/interop/queries/probe-trigger-limits/knowledge.yaml is valid — project 'probe-trigger-limits' v1.0.0, 3 unit(s), 0 relationship(s)\n"
+  },
+  {
+    "exit_code": 0,
+    "input": "testdata/interop/queries/probe-trigger-pairs/knowledge.yaml",
+    "stderr": "  ⚠ unit 'alpha': path 'docs/alpha.md' does not exist\n  ⚠ unit 'beta': path 'docs/beta.md' does not exist\n",
+    "stdout": "✓ testdata/interop/queries/probe-trigger-pairs/knowledge.yaml is valid — project 'probe-trigger-pairs' v1.0.0, 2 unit(s), 0 relationship(s)\n"
+  },
+  {
+    "exit_code": 0,
+    "input": "testdata/interop/queries/probe-zero-score/knowledge.yaml",
+    "stderr": "  ⚠ unit 'match': path 'docs/a.md' does not exist\n  ⚠ unit 'no-match': path 'docs/b.md' does not exist\n",
+    "stdout": "✓ testdata/interop/queries/probe-zero-score/knowledge.yaml is valid — project 'probe-zero-score' v1.0.0, 2 unit(s), 0 relationship(s)\n"
+  },
+  {
+    "exit_code": 0,
+    "input": "testdata/interop/queries/spec-15-10-1/knowledge.yaml",
+    "stderr": "  ⚠ unit 'submit-expense-report': path 'capabilities/expense-submit.md' does not exist\n  ⚠ unit 'expense-policy-eu': path 'policies/expense-eu.md' does not exist\n  ⚠ unit 'expense-approval-workflow': path 'workflows/approval.md' does not exist\n  ⚠ unit 'expense-approval-workflow-tldr': path 'workflows/approval-tldr.md' does not exist\n",
+    "stdout": "✓ testdata/interop/queries/spec-15-10-1/knowledge.yaml is valid — project 'hr-knowledge' v1.0.0, 4 unit(s), 0 relationship(s)\n"
+  },
+  {
+    "exit_code": 0,
+    "input": "testdata/interop/queries/spec-15-10-2-completed/knowledge.yaml",
+    "stderr": "  ⚠ unit 'deploy-to-prod': path 'runbooks/deploy-prod.md' does not exist\n  ⚠ unit 'deploy-overview': path 'docs/deploy-overview.md' does not exist\n",
+    "stdout": "✓ testdata/interop/queries/spec-15-10-2-completed/knowledge.yaml is valid — project 'deploy-docs' v1.0.0, 2 unit(s), 0 relationship(s)\n"
+  },
+  {
+    "exit_code": 0,
+    "input": "testdata/interop/queries/spec-15-10-2/knowledge.yaml",
+    "stderr": "  ⚠ unit 'deploy-to-prod': path 'runbooks/deploy-prod.md' does not exist\n  ⚠ unit 'deploy-overview': path 'docs/deploy-overview.md' does not exist\n",
+    "stdout": "✓ testdata/interop/queries/spec-15-10-2/knowledge.yaml is valid — project 'deploy-docs' v1.0.0, 2 unit(s), 0 relationship(s)\n"
+  },
+  {
+    "exit_code": 0,
+    "input": "testdata/interop/queries/spec-15-10-3-flat/knowledge.yaml",
+    "stderr": "  ⚠ unit 'api-key-rotation': path 'docs/api-keys.md' does not exist\n  ⚠ unit 'oauth2-token-exchange': path 'docs/oauth2.md' does not exist\n  ⚠ unit 'portal-getting-started': path 'docs/getting-started.md' does not exist\n",
+    "stdout": "✓ testdata/interop/queries/spec-15-10-3-flat/knowledge.yaml is valid — project 'developer-portal' v1.0.0, 3 unit(s), 0 relationship(s)\n"
+  },
+  {
+    "exit_code": 0,
+    "input": "testdata/interop/queries/spec-15-10-3/knowledge.yaml",
+    "stderr": "  ⚠ unit 'portal-getting-started': path 'docs/getting-started.md' does not exist\n  ⚠ manifests['payments-service']: unknown 'relationship' value 'component'\n  ⚠ manifests['identity-service']: unknown 'relationship' value 'component'\n",
+    "stdout": "✓ testdata/interop/queries/spec-15-10-3/knowledge.yaml is valid — project 'developer-portal' v1.0.0, 1 unit(s), 0 relationship(s)\n"
+  },
+  {
+    "exit_code": 0,
+    "input": "testdata/interop/validation/alias-expansion-5-levels.yaml",
+    "stderr": "  ⚠ unit 'guide': path 'docs/guide.md' does not exist\n",
+    "stdout": "✓ testdata/interop/validation/alias-expansion-5-levels.yaml is valid — project 'probe' v1.0.0, 1 unit(s), 0 relationship(s)\n"
+  },
+  {
+    "exit_code": 1,
+    "input": "testdata/interop/validation/alias-expansion-7-levels.yaml",
+    "stderr": "Parse error: Number of aliases for non-scalar nodes exceeds the specified max=50\n",
+    "stdout": ""
+  },
+  {
+    "exit_code": 0,
+    "input": "testdata/interop/validation/id-duplicate.yaml",
+    "stderr": "  ⚠ unit 'guide': path 'docs/guide.md' does not exist\n  ⚠ unit 'guide': duplicate 'id' (first occurrence takes precedence)\n  ⚠ unit 'guide': path 'docs/other.md' does not exist\n",
+    "stdout": "✓ testdata/interop/validation/id-duplicate.yaml is valid — project 'probe' v1.0.0, 2 unit(s), 0 relationship(s)\n"
+  },
+  {
+    "exit_code": 0,
+    "input": "testdata/interop/validation/id-outside-pattern.yaml",
+    "stderr": "  ⚠ unit 'My_Guide!': 'id' should contain only lowercase a-z, digits, hyphens, and dots\n  ⚠ unit 'My_Guide!': path 'docs/guide.md' does not exist\n",
+    "stdout": "✓ testdata/interop/validation/id-outside-pattern.yaml is valid — project 'probe' v1.0.0, 1 unit(s), 0 relationship(s)\n"
+  },
+  {
+    "exit_code": 0,
+    "input": "testdata/interop/validation/kcp-version-0-20.yaml",
+    "stderr": "  ⚠ unit 'guide': path 'docs/guide.md' does not exist\n",
+    "stdout": "✓ testdata/interop/validation/kcp-version-0-20.yaml is valid — project 'probe' v1.0.0, 1 unit(s), 0 relationship(s)\n"
+  },
+  {
+    "exit_code": 0,
+    "input": "testdata/interop/validation/kcp-version-absent.yaml",
+    "stderr": "  ⚠ manifest: 'kcp_version' not declared; assuming 0.8\n  ⚠ unit 'guide': path 'docs/guide.md' does not exist\n",
+    "stdout": "✓ testdata/interop/validation/kcp-version-absent.yaml is valid — project 'probe' v1.0.0, 1 unit(s), 0 relationship(s)\n"
+  },
+  {
+    "exit_code": 0,
+    "input": "testdata/interop/validation/path-backslash.yaml",
+    "stderr": "  ⚠ unit 'guide': path 'docs\\..\\..\\secret.md' does not exist\n",
+    "stdout": "✓ testdata/interop/validation/path-backslash.yaml is valid — project 'probe' v1.0.0, 1 unit(s), 0 relationship(s)\n"
+  },
+  {
+    "exit_code": 0,
+    "input": "testdata/interop/validation/path-dot-dot-inside.yaml",
+    "stderr": "  ⚠ unit 'guide': path 'docs/../guide.md' does not exist\n",
+    "stdout": "✓ testdata/interop/validation/path-dot-dot-inside.yaml is valid — project 'probe' v1.0.0, 1 unit(s), 0 relationship(s)\n"
+  },
+  {
+    "exit_code": 0,
+    "input": "testdata/interop/validation/path-file-url.yaml",
+    "stderr": "  ⚠ unit 'guide': path 'file:///etc/passwd' does not exist\n",
+    "stdout": "✓ testdata/interop/validation/path-file-url.yaml is valid — project 'probe' v1.0.0, 1 unit(s), 0 relationship(s)\n"
+  },
+  {
+    "exit_code": 0,
+    "input": "testdata/interop/validation/path-percent-encoded.yaml",
+    "stderr": "  ⚠ unit 'guide': path 'docs/%2e%2e/%2e%2e/secret.md' does not exist\n",
+    "stdout": "✓ testdata/interop/validation/path-percent-encoded.yaml is valid — project 'probe' v1.0.0, 1 unit(s), 0 relationship(s)\n"
+  },
+  {
+    "exit_code": 0,
+    "input": "testdata/interop/validation/path-url.yaml",
+    "stderr": "  ⚠ unit 'guide': path 'https://example.com/guide.md' does not exist\n",
+    "stdout": "✓ testdata/interop/validation/path-url.yaml is valid — project 'probe' v1.0.0, 1 unit(s), 0 relationship(s)\n"
+  },
+  {
+    "exit_code": 0,
+    "input": "testdata/interop/validation/path-windows-drive.yaml",
+    "stderr": "  ⚠ unit 'guide': path 'C:\\Users\\guide.md' does not exist\n",
+    "stdout": "✓ testdata/interop/validation/path-windows-drive.yaml is valid — project 'probe' v1.0.0, 1 unit(s), 0 relationship(s)\n"
+  },
+  {
+    "exit_code": 1,
+    "input": "testdata/interop/validation/scalar-audience-not-a-list.yaml",
+    "stderr": "Parse error: class java.lang.String cannot be cast to class java.util.List (java.lang.String and java.util.List are in module java.base of loader 'bootstrap')\n",
+    "stdout": ""
+  },
+  {
+    "exit_code": 0,
+    "input": "testdata/interop/validation/scalar-dates-unquoted.yaml",
+    "stderr": "  ⚠ unit 'guide': path 'docs/guide.md' does not exist\n",
+    "stdout": "✓ testdata/interop/validation/scalar-dates-unquoted.yaml is valid — project 'probe' v1.0.0, 1 unit(s), 0 relationship(s)\n"
+  },
+  {
+    "exit_code": 1,
+    "input": "testdata/interop/validation/scalar-kcp-version-number.yaml",
+    "stderr": "Parse error: class java.lang.Double cannot be cast to class java.lang.String (java.lang.Double and java.lang.String are in module java.base of loader 'bootstrap')\n",
+    "stdout": ""
+  },
+  {
+    "exit_code": 0,
+    "input": "testdata/interop/validation/scalar-language-no.yaml",
+    "stderr": "  ⚠ unit 'guide': path 'docs/guide.md' does not exist\n",
+    "stdout": "✓ testdata/interop/validation/scalar-language-no.yaml is valid — project 'probe' v1.0.0, 1 unit(s), 0 relationship(s)\n"
+  },
+  {
+    "exit_code": 0,
+    "input": "testdata/interop/validation/scalar-token-estimate-string.yaml",
+    "stderr": "  ⚠ unit 'guide': path 'docs/guide.md' does not exist\n",
+    "stdout": "✓ testdata/interop/validation/scalar-token-estimate-string.yaml is valid — project 'probe' v1.0.0, 1 unit(s), 0 relationship(s)\n"
+  },
+  {
+    "exit_code": 1,
+    "input": "testdata/interop/validation/scalar-version-number.yaml",
+    "stderr": "Parse error: class java.lang.Double cannot be cast to class java.lang.String (java.lang.Double and java.lang.String are in module java.base of loader 'bootstrap')\n",
+    "stdout": ""
+  },
+  {
+    "exit_code": 0,
+    "input": "testdata/interop/validation/temporal-expired-no-successor.yaml",
+    "stderr": "  ⚠ unit 'guide': path 'docs/guide.md' does not exist\n  ⚠ unit 'guide': temporal.valid_until '2020-12-31' is in the past and no superseded_by is set (stale unit with no successor)\n",
+    "stdout": "✓ testdata/interop/validation/temporal-expired-no-successor.yaml is valid — project 'probe' v1.0.0, 1 unit(s), 0 relationship(s)\n"
+  },
+  {
+    "exit_code": 1,
+    "input": "testdata/interop/validation/triggers-nested-list.yaml",
+    "stderr": "Exception in thread \"main\" java.lang.ClassCastException: class java.util.ArrayList cannot be cast to class java.lang.String (java.util.ArrayList and java.lang.String are in module java.base of loader 'bootstrap')\n\tat no.cantara.kcp.KcpValidator.validate(KcpValidator.java:228)\n\tat no.cantara.kcp.KcpCli.runValidate(KcpCli.java:56)\n\tat no.cantara.kcp.KcpCli.main(KcpCli.java:34)\n",
+    "stdout": ""
+  },
+  {
+    "exit_code": 0,
+    "input": "testdata/interop/validation/unit-without-audience.yaml",
+    "stderr": "  ⚠ unit 'guide': path 'docs/guide.md' does not exist\n",
+    "stdout": "✓ testdata/interop/validation/unit-without-audience.yaml is valid — project 'probe' v1.0.0, 1 unit(s), 0 relationship(s)\n"
+  },
+  {
+    "exit_code": 0,
+    "input": "testdata/interop/validation/unit-without-scope.yaml",
+    "stderr": "  ⚠ unit 'guide': path 'docs/guide.md' does not exist\n",
+    "stdout": "✓ testdata/interop/validation/unit-without-scope.yaml is valid — project 'probe' v1.0.0, 1 unit(s), 0 relationship(s)\n"
+  },
+  {
+    "exit_code": 1,
+    "input": "testdata/interop/validation/units-absent.yaml",
+    "stderr": "Validation failed — 1 error(s):\n  • manifest: 'units' must not be empty\n",
+    "stdout": ""
+  },
+  {
+    "exit_code": 0,
+    "input": "testdata/interop/validation/unknown-field.yaml",
+    "stderr": "  ⚠ unit 'guide': path 'docs/guide.md' does not exist\n",
+    "stdout": "✓ testdata/interop/validation/unknown-field.yaml is valid — project 'probe' v1.0.0, 1 unit(s), 0 relationship(s)\n"
+  },
+  {
+    "exit_code": 0,
+    "input": "testdata/interop/validation/unknown-values.yaml",
+    "stderr": "  ⚠ unit 'guide': path 'docs/guide.md' does not exist\n  ⚠ unit 'guide': unknown 'kind' value 'hologram'\n  ⚠ unit 'guide': unknown 'format' value 'papyrus'\n  ⚠ unit 'guide': unknown 'update_frequency' value 'fortnightly'\n  ⚠ unit 'guide': unknown 'access' value 'whispered'; treating as 'restricted'\n  ⚠ unit 'guide': unknown 'sensitivity' value 'top-secret'\n",
+    "stdout": "✓ testdata/interop/validation/unknown-values.yaml is valid — project 'probe' v1.0.0, 1 unit(s), 0 relationship(s)\n"
+  }
+]

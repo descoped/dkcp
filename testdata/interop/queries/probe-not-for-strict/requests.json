@@ -1,0 +1,27 @@
+{
+  "description": "The question 'how do I configure api login tokens' is about API tokens. Its word 'login' is contained in the not_for entry 'End-user login and session management' of the two api-authentication units, one strict and one soft.",
+  "cases": [
+    {
+      "name": "shared-word",
+      "description": "A question the unit should answer, sharing one word with its not_for entry.",
+      "findings": [
+        "Q9"
+      ],
+      "request": {
+        "question": "how do I configure api login tokens",
+        "as_of": "2026-06-15"
+      }
+    },
+    {
+      "name": "without-the-word",
+      "description": "The same question without the word 'login'.",
+      "findings": [
+        "Q9"
+      ],
+      "request": {
+        "question": "how do I configure api tokens",
+        "as_of": "2026-06-15"
+      }
+    }
+  ]
+}
