@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"reflect"
 	"slices"
 	"sort"
 	"strings"
@@ -623,11 +624,47 @@ type merge struct {
 	owned map[int]bool
 	// relSeen keeps a relationship that arrives twice, through two paths to
 	// one manifest, from being listed twice.
-	relSeen map[[3]string]bool
+	relSeen map[relationshipKey]bool
+}
+
+// relationshipKey says when two relationships are one: from, to and type are
+// the same text, and neither has a field outside the model or both have the
+// fields of the same declaration. Two declarations that write such fields
+// are both kept, also when the fields are equal: comparing them would cost
+// their size at every merge, and a consumer that reads the three fields
+// loses nothing by seeing an edge twice. The same holds for two
+// declarations in which one of the three fields is written and is not text.
+type relationshipKey struct {
+	from, to, kind string
+	// odd holds the fields that are not text, compared by the declaration
+	// they come from and not by their value.
+	odd [3]manifest.Opt[string]
+	// extra identifies the map of the fields outside the model.
+	extra uintptr
+}
+
+func keyOfRelationship(r *manifest.Relationship) relationshipKey {
+	var key relationshipKey
+	for i, field := range []struct {
+		value manifest.Opt[string]
+		text  *string
+	}{{r.From, &key.from}, {r.To, &key.to}, {r.Type, &key.kind}} {
+		if text, ok := field.value.Get(); ok {
+			*field.text = text
+		} else {
+			key.odd[i] = field.value
+		}
+	}
+	if len(r.Extra) > 0 {
+		// The map stays in use through the source manifest, and a copy of
+		// the relationship shares it, so its address is the declaration.
+		key.extra = reflect.ValueOf(r.Extra).Pointer()
+	}
+	return key
 }
 
 func newMerge() *merge {
-	return &merge{index: map[string]int{}, relSeen: map[[3]string]bool{}}
+	return &merge{index: map[string]int{}, relSeen: map[relationshipKey]bool{}}
 }
 
 func (m *merge) add(u manifest.Unit, p Provenance) {
@@ -642,7 +679,7 @@ func (m *merge) add(u manifest.Unit, p Provenance) {
 func (m *merge) kill(at int) { m.dead[at] = true }
 
 func (m *merge) addRelationship(r manifest.Relationship) {
-	key := [3]string{r.From.Value(), r.To.Value(), r.Type.Value()}
+	key := keyOfRelationship(&r)
 	if m.relSeen[key] {
 		return
 	}
