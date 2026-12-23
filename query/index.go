@@ -2,7 +2,6 @@ package query
 
 import (
 	"fmt"
-	"math"
 
 	"github.com/descoped/dkcp/diag"
 	"github.com/descoped/dkcp/manifest"
@@ -62,14 +61,14 @@ type unit struct {
 	// stale. A policy that cannot be read is an age limit of 0 days
 	// (manifest.EffectiveFreshnessPolicy).
 	validated temporal.Bound
-	maxAge    int
+	maxAge    int64
 	maxAgeSet bool
 
-	// window is the effective validity window. neverActive is set when a
-	// bound is written with a wrong type (rule R3).
-	window      temporal.Window
-	neverActive bool
-	temporal    *Temporal
+	// window is the effective validity window. An end that is written
+	// and cannot be read is invalid in it, and the unit is then never
+	// active (rule R3).
+	window   temporal.Window
+	temporal *Temporal
 	// successor is the index of the superseded_by unit, -1 when there is
 	// none, it does not exist, or the entry closes a cycle.
 	successor int
@@ -239,18 +238,13 @@ func newUnit(m *manifest.Manifest, src *manifest.Unit, id string, position int) 
 	}
 	u.requiresInvalid = src.RequiresCapabilities.IsInvalid()
 
-	switch {
-	case src.Validated.IsSet():
-		// An unreadable date gives an invalid bound, which counts as stale.
-		u.validated, _ = temporal.ParseBound(src.Validated.Value())
-	case src.Validated.IsInvalid():
-		// Written, but not as text: present and unreadable. The empty
-		// string is not a date, so this is the invalid bound.
-		u.validated, _ = temporal.ParseBound("")
-	}
+	// A date that is written and cannot be read, the empty string and a
+	// value that is not text included, is an invalid bound, which counts
+	// as stale.
+	u.validated, _ = temporal.ParseField(src.Validated)
 	if policy, ok := m.EffectiveFreshnessPolicy(src).Get(); ok {
 		if days, ok := policy.MaxAgeDays.Get(); ok {
-			u.maxAge, u.maxAgeSet = clampInt(days), true
+			u.maxAge, u.maxAgeSet = days, true
 		}
 	}
 
@@ -295,10 +289,10 @@ func (u *unit) setTemporal(m *manifest.Manifest, src *manifest.Unit) {
 	if block != (Temporal{}) {
 		u.temporal = &block
 	}
-	u.neverActive = effective.ValidFrom.IsInvalid() || effective.ValidUntil.IsInvalid()
-	// A bound that cannot be parsed is invalid in the window, and such a
-	// window is never active.
-	u.window, _ = temporal.ParseWindow(block.ValidFrom, block.ValidUntil)
+	// A bound that cannot be read is invalid in the window, and such a
+	// window is never active: text that is not a date, the empty string,
+	// and a value that is not text.
+	u.window, _ = temporal.ParseWindow(effective.ValidFrom, effective.ValidUntil)
 }
 
 // sameUnit reports whether a unit of the list as written is the given unit
@@ -364,17 +358,6 @@ func normalizeAll(texts []string) []string {
 		out[i] = Normalize(text)
 	}
 	return out
-}
-
-// clampInt converts a count of days to int without overflow.
-func clampInt(v int64) int {
-	switch {
-	case v > math.MaxInt32:
-		return math.MaxInt32
-	case v < math.MinInt32:
-		return math.MinInt32
-	}
-	return int(v)
 }
 
 // stale reports whether the unit is stale today (SPEC §15.7). A unit

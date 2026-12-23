@@ -268,7 +268,7 @@ func (u *unit) failsPredicate(s *settings, today, asOf temporal.Bound) string {
 	if s.excludeStale && u.stale(today) {
 		return ExcludedStale
 	}
-	if !s.includeAllTemporal && (u.neverActive || !u.window.ActiveOn(asOf)) {
+	if !s.includeAllTemporal && !u.window.ActiveOn(asOf) {
 		return ExcludedOutsideValidity
 	}
 	return ""
@@ -293,7 +293,7 @@ func (u *unit) selectable(s *settings, asOf temporal.Bound) bool {
 	if s.audience != "" && !containsString(u.audience, s.audience) {
 		return false
 	}
-	return !u.neverActive && u.window.ActiveOn(asOf)
+	return u.window.ActiveOn(asOf)
 }
 
 // score applies the table of SPEC §15.4 to one unit: for each term, 5 points
