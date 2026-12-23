@@ -389,7 +389,7 @@ units:
 // TestSupersessionCycle pins the recovery for a superseded_by cycle, which a
 // validator reports as an error: the entry that closes the cycle is ignored,
 // so one unit of the cycle stays. Without the recovery every unit of the
-// cycle has a successor that is a candidate, and all of them are left out.
+// cycle has a selectable successor, and all of them are left out.
 func TestSupersessionCycle(t *testing.T) {
 	m := parse(t, `
 units:
@@ -401,8 +401,9 @@ units:
 `)
 	resp := mustRun(t, m, Request{})
 	// The walk starts at a: a to b, b to c, and c back to a closes the
-	// cycle. c stays; a and b have a successor that is a candidate, and so
-	// has tail, whose successor a is a candidate when the step looks.
+	// cycle. c stays; a and b have a selectable successor, and so has
+	// tail: its successor a is active, and that a is itself superseded does
+	// not count.
 	wantIDs(t, resp, "c", "self")
 	wantExcluded(t, resp, "a", ExcludedSuperseded)
 	wantExcluded(t, resp, "b", ExcludedSuperseded)
@@ -412,6 +413,109 @@ units:
 	}
 	if w := resp.Warnings[0]; !strings.Contains(w.Message, "2 units") || w.Unit != "c" {
 		t.Errorf("warning %+v", w)
+	}
+}
+
+// TestSupersession is one case per consequence of the rule of SPEC §4.22: a
+// unit is left out when its superseded_by successor is selectable, and
+// selectable means "active as of the evaluation date and
+// audience/access-eligible" (SPEC.md:3563-3566). The successor's validity
+// window and the audience filter count; its score and every other filter do
+// not.
+func TestSupersession(t *testing.T) {
+	old := `  - {id: old, path: a.md, intent: "x", audience: [agent], triggers: [vpn], temporal: {superseded_by: new}}` + "\n"
+	unit := func(extra string) string {
+		return old + `  - {id: new, path: b.md, intent: "y", audience: [agent], triggers: [vpn]` + extra + "}\n"
+	}
+	cases := []struct {
+		name, units string
+		req         Request
+		want        []string          // the results
+		codes       map[string]string // the code of each unit that is left out
+	}{
+		{"the successor matches", unit(""), Request{Terms: []string{"vpn"}},
+			[]string{"new"}, map[string]string{"old": ExcludedSuperseded}},
+		{"the successor does not match a term: the query returns nothing",
+			old + `  - {id: new, path: b.md, intent: "y", triggers: [wireguard]}` + "\n", Request{Terms: []string{"vpn"}},
+			nil, map[string]string{"old": ExcludedSuperseded, "new": ExcludedNoMatch}},
+		{"the superseded unit does not match: it keeps the code of the earlier step",
+			unit(""), Request{Terms: []string{"b.md"}},
+			[]string{"new"}, map[string]string{"old": ExcludedNoMatch}},
+
+		{"the successor is not yet valid", unit(`, temporal: {valid_from: "2026-08-01"}`), Request{},
+			[]string{"old"}, map[string]string{"new": ExcludedOutsideValidity}},
+		{"the successor is no longer valid", unit(`, temporal: {valid_until: "2026-06-30"}`), Request{},
+			[]string{"old"}, map[string]string{"new": ExcludedOutsideValidity}},
+		{"the successor starts today", unit(`, temporal: {valid_from: "2026-07-01"}`), Request{},
+			[]string{"new"}, map[string]string{"old": ExcludedSuperseded}},
+		{"the successor has a bound that cannot be read", unit(`, temporal: {valid_from: soon}`), Request{},
+			[]string{"old"}, map[string]string{"new": ExcludedOutsideValidity}},
+		{"the successor is valid at as_of", unit(`, temporal: {valid_from: "2026-08-01"}`), Request{AsOf: "2026-09-01"},
+			[]string{"new"}, map[string]string{"old": ExcludedSuperseded}},
+		{"the successor is not valid at as_of", unit(`, temporal: {valid_from: "2026-06-01"}`), Request{AsOf: "2026-05-01"},
+			[]string{"old"}, map[string]string{"new": ExcludedOutsideValidity}},
+
+		{"the successor is for another audience",
+			old + `  - {id: new, path: b.md, intent: "y", audience: [human]}` + "\n", Request{Audience: "agent"},
+			[]string{"old"}, map[string]string{"new": ExcludedAudience}},
+		{"no audience is asked for, so every audience is eligible",
+			old + `  - {id: new, path: b.md, intent: "y", audience: [human]}` + "\n", Request{},
+			[]string{"new"}, map[string]string{"old": ExcludedSuperseded}},
+
+		// The filters that "selectable" does not name: the successor is
+		// left out by its own filter and still supersedes.
+		{"the successor has another scope", unit(`, scope: module`), Request{Scope: "global"},
+			nil, map[string]string{"old": ExcludedSuperseded, "new": ExcludedScope}},
+		{"the successor is of another kind", unit(`, kind: skill`), Request{Kind: "knowledge"},
+			nil, map[string]string{"old": ExcludedSuperseded, "new": ExcludedKind}},
+		{"the successor is deprecated", unit(`, deprecated: true`), Request{},
+			nil, map[string]string{"old": ExcludedSuperseded, "new": ExcludedDeprecated}},
+		{"the successor is above the ceiling",
+			`  - {id: old, path: a.md, intent: "x", sensitivity: public, temporal: {superseded_by: new}}` + "\n" +
+				`  - {id: new, path: b.md, intent: "y", sensitivity: restricted}` + "\n",
+			Request{SensitivityMax: "internal"},
+			nil, map[string]string{"old": ExcludedSuperseded, "new": ExcludedSensitivity}},
+		{"the successor needs a capability the agent lacks", unit(`, requires_capabilities: ["tool:kubectl"]`),
+			Request{HasCapabilities: []string{}},
+			nil, map[string]string{"old": ExcludedSuperseded, "new": ExcludedCapabilities}},
+		{"the successor is stale",
+			unit(`, validated: "2026-01-01", freshness_policy: {max_age_days: 30}`), Request{ExcludeStale: true},
+			nil, map[string]string{"old": ExcludedSuperseded, "new": ExcludedStale}},
+		{"the successor is strictly not for the question",
+			unit(`, not_for: ["vpn for guests"], not_for_strict: true`), Request{Terms: []string{"vpn"}},
+			nil, map[string]string{"old": ExcludedSuperseded, "new": ExcludedNotForStrict}},
+
+		{"a chain: only the last unit is returned",
+			old + `  - {id: new, path: b.md, intent: "y", temporal: {superseded_by: newest}}` + "\n" +
+				`  - {id: newest, path: c.md, intent: "z"}` + "\n", Request{},
+			[]string{"newest"}, map[string]string{"old": ExcludedSuperseded, "new": ExcludedSuperseded}},
+		{"a chain whose last unit is not yet valid: the middle unit is returned",
+			old + `  - {id: new, path: b.md, intent: "y", temporal: {superseded_by: newest}}` + "\n" +
+				`  - {id: newest, path: c.md, intent: "z", temporal: {valid_from: "2027-01-01"}}` + "\n", Request{},
+			[]string{"new"}, map[string]string{"old": ExcludedSuperseded, "newest": ExcludedOutsideValidity}},
+		{"a chain whose middle unit is not valid: both ends are returned",
+			old + `  - {id: new, path: b.md, intent: "y", temporal: {valid_until: "2026-01-01", superseded_by: newest}}` + "\n" +
+				`  - {id: newest, path: c.md, intent: "z"}` + "\n", Request{},
+			[]string{"old", "newest"}, map[string]string{"new": ExcludedOutsideValidity}},
+
+		{"the successor does not exist",
+			`  - {id: old, path: a.md, intent: "x", temporal: {superseded_by: gone}}` + "\n", Request{},
+			[]string{"old"}, nil},
+		{"include_all_temporal returns both", unit(""), Request{IncludeAllTemporal: true},
+			[]string{"old", "new"}, nil},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			tc.req.Limit = new(0)
+			resp := mustRun(t, parse(t, "units:\n"+tc.units), tc.req)
+			wantIDs(t, resp, tc.want...)
+			for id, code := range tc.codes {
+				wantExcluded(t, resp, id, code)
+			}
+			if len(resp.Excluded) != len(tc.codes) {
+				t.Errorf("excluded %v, want %v", excluded(resp), tc.codes)
+			}
+		})
 	}
 }
 

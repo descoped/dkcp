@@ -133,6 +133,13 @@ units:
 			ExcludedSuperseded,
 		},
 		{
+			"superseded summary that does not match the terms",
+			`  - {id: tldr, path: t.md, intent: "y", hints: {token_estimate: 100}, temporal: {superseded_by: next}}
+  - {id: next, path: n.md, intent: "y", hints: {token_estimate: 100}}`,
+			Request{Terms: []string{"deploy"}},
+			ExcludedNoMatch,
+		},
+		{
 			"summary for another audience",
 			`  - {id: tldr, path: t.md, intent: "y", audience: [human], hints: {token_estimate: 100}}`,
 			Request{Terms: []string{"deploy"}, Audience: "agent"},

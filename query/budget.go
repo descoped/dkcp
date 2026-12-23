@@ -62,6 +62,10 @@ func (ix *Index) substitutable(s *settings, rule notForRule, state []candidate, 
 		if u.strict && rule.firstMatch(u.notForNormal, s.terms) >= 0 {
 			return false
 		}
+		// Nor does its code say that it is superseded.
+		if state[sum].superseded {
+			return false
+		}
 	default:
 		return false
 	}

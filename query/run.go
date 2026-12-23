@@ -45,6 +45,9 @@ type candidate struct {
 	// notFor is the index of the first not_for entry that matched, -1 when
 	// none did.
 	notFor int
+	// superseded is set when the unit has a selectable successor, whether
+	// or not an earlier step left the unit out under another code.
+	superseded bool
 }
 
 // taken is one result of the budget step: the unit that is returned, and
@@ -125,21 +128,22 @@ func (ix *Index) run(req Request, rule notForRule) Response {
 		}
 	}
 
-	// Step 4, supersession. Every unit is judged against the same list of
-	// candidates, before any is removed, so the outcome does not depend on
-	// the order the units are looked at.
+	// Step 4, supersession. A unit is left out when its successor is
+	// selectable, which depends on the successor's validity window and
+	// audience only (see selectable). Whether the successor matched a term,
+	// and whether it is itself superseded, does not count, so the place of
+	// this step in the order decides only which code a unit gets that
+	// another step leaves out as well.
 	if !s.includeAllTemporal {
-		var superseded []int
 		for i := range ix.units {
-			if state[i].excluded != "" {
+			next := ix.units[i].successor
+			if next < 0 || !ix.units[next].selectable(s, asOf) {
 				continue
 			}
-			if next := ix.units[i].successor; next >= 0 && state[next].excluded == "" {
-				superseded = append(superseded, i)
+			state[i].superseded = true
+			if state[i].excluded == "" {
+				state[i].excluded = ExcludedSuperseded
 			}
-		}
-		for _, i := range superseded {
-			state[i].excluded = ExcludedSuperseded
 		}
 	}
 
@@ -268,6 +272,28 @@ func (u *unit) failsPredicate(s *settings, today, asOf temporal.Bound) string {
 		return ExcludedOutsideValidity
 	}
 	return ""
+}
+
+// selectable reports whether the unit, as the successor that another unit
+// names in superseded_by, takes that unit's place. The words are those of
+// SPEC §4.22: a unit "whose declared superseded_by successor is itself
+// selectable (active as of the evaluation date and audience/access-eligible)
+// SHOULD NOT be selected" (SPEC.md:3563-3566).
+//
+// So the test is the successor's validity window at the evaluation instant
+// and the audience filter of the request, and nothing else. The request of
+// SPEC §15.2 has no field that says what access the caller has, so there is
+// no access filter to apply. The score of the successor does not count, nor
+// does any other filter: a successor that matches no term, is deprecated, is
+// above the sensitivity ceiling or needs a capability the agent lacks still
+// supersedes, and the query then returns neither unit. Nor does it count
+// that the successor is itself superseded: in a chain every unit but the
+// last selectable one is left out.
+func (u *unit) selectable(s *settings, asOf temporal.Bound) bool {
+	if s.audience != "" && !containsString(u.audience, s.audience) {
+		return false
+	}
+	return !u.neverActive && u.window.ActiveOn(asOf)
 }
 
 // score applies the table of SPEC §15.4 to one unit: for each term, 5 points

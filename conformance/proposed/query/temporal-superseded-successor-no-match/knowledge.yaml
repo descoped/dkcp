@@ -1,4 +1,4 @@
-# A successor that does not match the terms is not selectable and does not suppress.
+# A successor that does not match the terms still supersedes: the query returns nothing.
 # Proposed query fixture (Q6). The format is in ../README.md.
 kcp_version: "0.34"
 project: temporal-superseded-successor-no-match

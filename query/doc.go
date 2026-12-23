@@ -28,8 +28,12 @@
 //  3. not_for: when an entry of the unit's not_for contains a term as whole
 //     words, a unit with not_for_strict is left out, and any other gets the
 //     score max(1, score/2) and a caution.
-//  4. Supersession: a unit whose superseded_by successor is still a
-//     candidate is left out. Skipped under include_all_temporal.
+//  4. Supersession: a unit is left out when its superseded_by successor is
+//     selectable, which SPEC §4.22 defines as active at the evaluation
+//     instant and passing the audience filter. The successor need not match
+//     a term or pass any other filter, so a query can return nothing where
+//     the one matching unit is superseded. Skipped under
+//     include_all_temporal.
 //  5. Sort: score, highest first; at equal score a unit without a caution
 //     before a unit with one; then declaration order.
 //  6. Budget, when max_token_budget is set: walk the whole sorted list and
