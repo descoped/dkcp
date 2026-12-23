@@ -73,6 +73,9 @@ func (r Result) Unsupported() []Candidate {
 // the exact bytes of the manifest file. It never panics and has no error return: every problem, from a malformed
 // envelope to an error in the cryptographic library, is a Result that is not verified, with a reason.
 //
+// Verify is for an envelope file that exists. A manifest with no <manifest>.sig file is unsigned, which is another
+// result than failed, and the caller's to give: an empty file passed here is a malformed envelope.
+//
 // Verify does not read an allowlist and does not choose a tier. The caller decides which verified candidate
 // determines the tier.
 func Verify(manifest, envelope []byte) Result {
