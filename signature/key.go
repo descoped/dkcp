@@ -60,16 +60,22 @@ func GenerateKey(algorithm string) (*PrivateKey, error) {
 	return key, nil
 }
 
-// ParsePrivateKey reads a private key file: exactly one unencrypted PKCS#8 PEM block. An Ed25519 key (RFC 8410)
-// is an EdDSA key. A composite key with the algorithm identifier id-MLDSA65-Ed25519-SHA512 (RFC 10073 §5.3) is an
-// ML-DSA-65-Ed25519 key. Every other key type is refused, and so is a version 2 structure that also carries the
-// public key: only the fixed-length version 1 encoding is read.
+// ParsePrivateKey reads a private key file: exactly one unencrypted PKCS#8 PEM block, with nothing but white space
+// before and after it. An Ed25519 key (RFC 8410) is an EdDSA key. A composite key with the algorithm identifier
+// id-MLDSA65-Ed25519-SHA512 (RFC 10073 §5.3) is an ML-DSA-65-Ed25519 key. Every other key type is refused, and so
+// is a version 2 structure that also carries the public key: only the fixed-length version 1 encoding is read.
 func ParsePrivateKey(pemData []byte) (*PrivateKey, error) {
 	bad := func(detail string) (*PrivateKey, error) {
 		return nil, &Error{Reason: ReasonKeyMalformed, Detail: detail}
 	}
 	if len(pemData) > maxPrivateKeyFileSize {
 		return bad("the key file is too large")
+	}
+	// pem.Decode skips whatever precedes the first block. Content after the block is refused below, and content
+	// before it is refused here, so that the file is the block and white space, and nothing else.
+	pemData = bytes.TrimSpace(pemData)
+	if !bytes.HasPrefix(pemData, []byte("-----BEGIN ")) {
+		return bad("the file does not start with a PEM block")
 	}
 	block, rest := pem.Decode(pemData)
 	if block == nil {
