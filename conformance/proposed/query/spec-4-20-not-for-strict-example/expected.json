@@ -7,19 +7,20 @@
     }
   ],
   "_finding": [
+    "Q13",
     "Q9"
   ],
   "_derivation": [
     "The unit is the example at SPEC.md:3450-3457, as printed. The terms are the three words of its intent, 'How do I migrate from KCP v1 to v2?', that carry the question.",
     "Score, 'migrate': the intent contains it +3; the id 'v1-migration-guide' and the path 'migration/v1-to-v2.md' have 'migration', not 'migrate' = 3. 'v1': the intent +3, id and path +1 = 4. 'v2': the intent +3, the path +1 = 4. Score 11.",
-    "not_for: the entry 'Migration from v2 to v3' has the word 'v2'. The unit is strict: left out.",
+    "not_for, by substring (SPEC.md:4372-4373): the entry 'Migration from v2 to v3' contains 'v2'. The unit is strict: left out.",
     "Nothing is returned."
   ],
   "_spec_differs": [
     {
       "line": "SPEC.md:3450-3457",
       "quote": "not_for_strict: true   # hard-exclude this unit when a not_for phrase matches",
-      "difference": "The example means to exclude the unit for a question about going from v2 to v3. Its entry shares the term 'v2' with the unit's own subject, so the unit is excluded for every question that names v2, by whole words here and by substring as SPEC.md:4372-4373 says. The entry 'Initial KCP adoption (no prior version)' does the same for the term 'kcp'."
+      "difference": "The example means to exclude the unit for a question about going from v2 to v3. Its entry shares the term 'v2' with the unit's own subject, so the unit is excluded for every question that names v2, by substring here, as SPEC.md:4372-4373 says, and by whole words under the scorer 'guarded' (guarded-spec-4-20-not-for-strict-example). The entry 'Initial KCP adoption (no prior version)' does the same for the term 'kcp'."
     }
   ],
   "_note": "No rule that compares a term with part of an entry can tell 'to v2' from 'from v2'. Either the example needs entries that share no word with the unit's subject, or strict exclusion needs a stronger condition than one shared term: for instance that every word of the entry is among the terms (docs/spec-findings.md, Q9)."

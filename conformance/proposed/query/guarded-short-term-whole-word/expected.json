@@ -24,5 +24,5 @@
     }
   ],
   "_open": true,
-  "_note": "The scorer 'guarded' is a proposal (finding Q1): the scoring table as written, with one change: a term of fewer than three code points matches a field only as a whole word. The spec does not define it. Over the 30 questions of the interoperability harness it puts a unit that answers the question first for 28, where the table as written does for 23."
+  "_note": "The scorer 'guarded' is a proposal (finding Q1): the scoring table as written, with one change: a term of fewer than three code points matches a field only as a whole word. Under it a not_for entry also matches whole words only (finding Q9; the guarded-not-for- cases). The spec does not define it. Over the 30 questions of the interoperability harness it puts a unit that answers the question first for 28, where the table as written does for 23."
 }

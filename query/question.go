@@ -29,8 +29,8 @@ const MaxQuestionBytes = 8 << 10
 //
 // No word is dropped for being short or common: a stop list belongs to one
 // language, and a short word can be the whole question ("C", "Go", "CI").
-// What keeps a one-letter word from firing a not_for entry is the rule of
-// not_for matching, not this function.
+// What keeps a one-letter word from firing a not_for entry is the not_for
+// rule of ScorerGuarded, whole words, not this function.
 //
 // A text without white space between its words, as in Chinese or Japanese,
 // gives one term. Matching is by substring, so that term still matches a
@@ -38,7 +38,8 @@ const MaxQuestionBytes = 8 << 10
 //
 // The terms are meant for ScorerGuarded: a question has short words that
 // are contained in almost every text, and under the baseline scorer they
-// decide the ranking (finding Q1).
+// decide the ranking (finding Q1) and fire almost every not_for entry
+// (finding Q9).
 //
 // SplitQuestion is the first code to touch text from a client, so it is
 // bounded, and it refuses what is over a bound instead of cutting it: a

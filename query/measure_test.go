@@ -121,20 +121,21 @@ func TestNotForRuleMeasured(t *testing.T) {
 		wantQuestions int
 		wantTerms     string
 	}{
-		{"substring, as the reference tools", notForRule{}, 345, 29,
+		{"substring, as the spec says (the baseline scorer)", notForRule{}, 345, 29,
 			"a:126 an:24 analytics:1 and:6 architecture:1 authentication:2 database:1 do:32 for:4 from:1 how:20 i:224 implementation:1 in:12 it:3 kcp:3 migration:1 not:1 patterns:1 run:1 the:18 to:4 v2:1 work:2"},
 		{"substring, terms of 2 or more", notForRule{minLength: 2}, 130, 29, ""},
 		{"substring, terms of 3 or more", notForRule{minLength: 3}, 61, 28,
 			"analytics:1 and:6 architecture:1 authentication:2 database:1 for:4 from:1 how:20 implementation:1 kcp:3 migration:1 not:1 patterns:1 run:1 the:18 work:2"},
 		{"substring, terms of 4 or more", notForRule{minLength: 4}, 11, 8,
 			"analytics:1 architecture:1 authentication:2 database:1 from:1 implementation:1 migration:1 patterns:1 work:2"},
-		{"whole words (the rule of Run)", notForRule{wholeWords: true}, 43, 25,
+		{"whole words (the guarded scorer)", notForRule{wholeWords: true}, 43, 25,
 			"analytics:1 and:6 architecture:1 authentication:2 database:1 for:4 from:1 how:20 implementation:1 kcp:3 migration:1 patterns:1 to:3 v2:1"},
 		{"whole words, terms of 4 or more", notForRule{wholeWords: true, minLength: 4}, 9, 6,
 			"analytics:1 architecture:1 authentication:2 database:1 from:1 implementation:1 migration:1 patterns:1"},
 	}
-	if defaultNotForRule != rules[4].rule {
-		t.Errorf("the rule of Run is %+v; the measurement describes %+v", defaultNotForRule, rules[4].rule)
+	if notForRuleOf(ScorerGuarded) != rules[4].rule || notForRuleOf(ScorerBaseline) != rules[0].rule {
+		t.Errorf("the rules of the two scorers are %+v and %+v; the measurement describes %+v and %+v",
+			notForRuleOf(ScorerBaseline), notForRuleOf(ScorerGuarded), rules[0].rule, rules[4].rule)
 	}
 	for _, r := range rules {
 		pairs, questions := 0, 0
@@ -181,13 +182,16 @@ func TestNotForRuleMeasured(t *testing.T) {
 func TestNotForProbesAgainstReference(t *testing.T) {
 	bridge := readRecords(t, "kcp-mcp")
 	now := time.Date(2026, 6, 15, 12, 0, 0, 0, time.UTC)
-	run := func(probe, question string) Response {
-		resp := Run(interopManifest(t, probe), Request{Terms: split(t, question), Now: now, Limit: new(0)})
+	runWith := func(scorer, probe, question string) Response {
+		resp := Run(interopManifest(t, probe), Request{Terms: split(t, question), Scorer: scorer, Now: now, Limit: new(0)})
 		if resp.Error != nil {
 			t.Fatal(resp.Error)
 		}
 		return resp
 	}
+	// The probes are questions, so they are asked as a caller of
+	// SplitQuestion asks them: with the guarded scorer.
+	run := func(probe, question string) Response { return runWith(ScorerGuarded, probe, question) }
 	recorded := func(name string) map[string]string {
 		rec, ok := bridge[name]
 		if !ok {
@@ -203,12 +207,21 @@ func TestNotForProbesAgainstReference(t *testing.T) {
 	// The defect of finding Q12. The question has no word in common with
 	// the entry "End-user login and session management". In the bridge the
 	// word "I" fires it: the strict unit is gone and the soft one carries a
-	// caution. Here neither happens.
+	// caution. The baseline scorer follows the same text of the
+	// specification (substring, SPEC.md:4372-4373) and gives the same
+	// answer. Under the guarded scorer neither happens.
 	ref := recorded("probe-not-for-strict/without-the-word")
 	if _, returned := ref["api-authentication"]; returned || ref["api-authentication-soft"] == "" {
 		t.Errorf("the record no longer shows the defect: %v", ref)
 	}
-	resp := run("probe-not-for-strict", "how do I configure api tokens")
+	resp := runWith(ScorerBaseline, "probe-not-for-strict", "how do I configure api tokens")
+	wantExcluded(t, resp, "api-authentication", ExcludedNotForStrict)
+	for _, r := range resp.Results {
+		if (r.Caution != "") != (ref[r.UnitID] != "") {
+			t.Errorf("baseline, %s: caution %q here, %q in the bridge", r.UnitID, r.Caution, ref[r.UnitID])
+		}
+	}
+	resp = run("probe-not-for-strict", "how do I configure api tokens")
 	if code, out := excluded(resp)["api-authentication"]; out {
 		t.Errorf("the strict unit is left out (%s) for a question without a word of its not_for entry", code)
 	}
@@ -488,6 +501,10 @@ func expectedUnits(t testing.TB) map[string][]string {
 // ranks. It does so twice: with every listed unit accepted, and with only
 // the first listed unit accepted, to show that the result does not rest on
 // the questions that have two labels.
+//
+// The two scorers differ in the not_for step too. That difference is not in
+// this measurement: no manifest of the question set has a not_for entry,
+// which the test asserts. TestNotForRuleMeasured measures it.
 func TestScorersAgainstExpectedUnits(t *testing.T) {
 	qs := readQuestions(t)
 	labels := expectedUnits(t)
@@ -511,6 +528,15 @@ func TestScorersAgainstExpectedUnits(t *testing.T) {
 			for _, id := range labels[q.Name] {
 				if _, ok := ix.byID[id]; !ok {
 					t.Fatalf("%s: the label %s is not a unit of %s", q.Name, id, q.Manifest)
+				}
+			}
+			if len(ix.rootNotFor) > 0 {
+				t.Fatalf("%s has a not_for entry: the measurement now mixes the two differences of the scorers", q.Manifest)
+			}
+			for i := range ix.units {
+				if len(ix.units[i].notFor) > 0 {
+					t.Fatalf("%s, unit %s has a not_for entry: the measurement now mixes the two differences of the scorers",
+						q.Manifest, ix.units[i].id)
 				}
 			}
 			terms := split(t, q.Question)
@@ -736,10 +762,16 @@ func TestProbesAgainstReference(t *testing.T) {
 	}
 	t.Logf("CLI: %d cases, the same units in order in %d, with the same scores in %d", withCLI.cases, withCLI.sameUnits, withCLI.sameScores)
 	t.Logf("bridge: %d cases, the same units in order in %d, with the same scores in %d", withBridge.cases, withBridge.sameUnits, withBridge.sameScores)
-	if want := (tally{57, 27, 19}); withCLI != want {
+	// The baseline scorer matches a not_for entry by substring, as the
+	// specification and the bridge do. With whole words for every scorer the
+	// figures were 27 for the CLI and 34 for the bridge: the one probe that
+	// moved is probe-not-for-strict/without-the-word, where the word "I"
+	// removes the strict unit in the bridge and now here, and where the CLI,
+	// which drops words of one and two letters, keeps it.
+	if want := (tally{57, 26, 19}); withCLI != want {
 		t.Errorf("CLI: %+v, want %+v", withCLI, want)
 	}
-	if want := (tally{57, 34, 23}); withBridge != want {
+	if want := (tally{57, 35, 23}); withBridge != want {
 		t.Errorf("bridge: %+v, want %+v", withBridge, want)
 	}
 }

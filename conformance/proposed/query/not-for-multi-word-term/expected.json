@@ -1,19 +1,20 @@
 {
   "results": [
     {
-      "unit_id": "bravo",
-      "score": 5,
-      "match_reason": [
-        "trigger"
-      ]
-    },
-    {
       "unit_id": "alpha",
       "score": 2,
       "match_reason": [
         "trigger"
       ],
       "caution": "not_for match: 'End-user login and session management'"
+    },
+    {
+      "unit_id": "bravo",
+      "score": 2,
+      "match_reason": [
+        "trigger"
+      ],
+      "caution": "not_for match: 'Obsession management for collectors'"
     }
   ],
   "excluded": [],
@@ -22,8 +23,9 @@
   ],
   "_derivation": [
     "alpha and bravo, term 'authentication': the trigger 'authentication' contains it +5; the intents have 'authenticate', not 'authentication'; ids and paths do not. Term 'session management': nothing contains it. Both score 5.",
-    "alpha: the entry 'End-user login and session management' contains 'session management', which begins after a space and ends at the end of the entry. The entry matches: max(1, floor(5 / 2)) = 2, with a caution.",
-    "bravo: the entry 'Obsession management for collectors' contains the letters 'session management', but they begin inside the word 'Obsession'. The entry does not match.",
-    "Sort: bravo 5, alpha 2."
-  ]
+    "not_for matches by substring (SPEC.md:4372-4373). alpha: the entry 'End-user login and session management' contains 'session management'. The entry matches: max(1, floor(5 / 2)) = 2, with a caution.",
+    "bravo: the entry 'Obsession management for collectors' contains the letters 'session management' too, beginning inside the word 'Obsession'. By substring that is a match: 2, with a caution.",
+    "Sort: both score 2 and both carry a caution, so declaration order decides: alpha, bravo."
+  ],
+  "_note": "Corrected when the baseline scorer was made to follow SPEC.md:4372-4373 in the not_for step too; before, this case pinned whole-word matching for every scorer and expected bravo 5 without a caution before alpha 2. That result is now the one of the scorer 'guarded', pinned by guarded-not-for-multi-word-term."
 }

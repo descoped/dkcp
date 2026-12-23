@@ -1,0 +1,31 @@
+{
+  "results": [
+    {
+      "unit_id": "bravo",
+      "score": 8,
+      "match_reason": [
+        "intent",
+        "trigger"
+      ]
+    }
+  ],
+  "excluded": [
+    {
+      "unit_id": "alpha",
+      "code": "not_for_strict"
+    }
+  ],
+  "_finding": [
+    "Q9",
+    "Q2"
+  ],
+  "_derivation": [
+    "The manifest and the terms are those of not-for-unspaced-script; only the scorer differs.",
+    "Both terms have two characters, so under 'guarded' they match whole words only. Han characters are not joined into words: every character is a word of its own, and a term begins and ends at word boundaries wherever it occurs. Matching is then the same as by substring.",
+    "alpha and bravo, term '认证': the trigger '认证' has it +5; the intent has it +3; ids and paths do not = 8. Term '登录': no field has it.",
+    "alpha: the entry '不适用于前端登录流程' has '登录'. The entry matches and the unit is strict: left out.",
+    "bravo has no not_for."
+  ],
+  "_open": true,
+  "_note": "The scorer 'guarded' is a proposal (findings Q1 and Q9). It differs from the baseline in two steps: in the scoring table a term of fewer than three code points matches a field only as a whole word, and in the not_for step an entry matches a term only where the term begins and ends at word boundaries of the entry. The spec defines neither. The whole-word rule needs a definition of a word. The one used: the longest run of letters, digits and marks, except that a character of a script written without spaces between words (Han, Hiragana, Thai, Lao, Khmer, Myanmar) is a word of its own. With runs of Han as words, the entry here would be one word and no term shorter than the entry could ever fire it."
+}

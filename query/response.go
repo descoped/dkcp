@@ -10,22 +10,39 @@ import (
 // repeats it in Response.Scoring, so that a result can be reproduced
 // (finding Q3).
 const (
-	// ScorerBaseline is the table of SPEC §15.4 read strictly: for each
-	// term, 5 points when a trigger contains it, 3 when the intent does, 1
-	// when the id, the path or an alias does, each award once per term, and
-	// "contains" meaning substring whatever the length of the term. It is
-	// the default, and it is what a caller that passes explicit terms must
-	// get: the specification says substring, and a score that follows the
-	// text can be compared with any other implementation's.
+	// ScorerBaseline is the text of the specification in both steps that
+	// compare a term with the text of a unit:
+	//
+	//   - the scoring table of SPEC §15.4 read strictly: for each term, 5
+	//     points when a trigger contains it, 3 when the intent does, 1 when
+	//     the id, the path or an alias does, each award once per term;
+	//   - the not_for step of SPEC §15.11: an entry matches when it
+	//     contains a term (SPEC.md:4372-4373, "case-insensitive substring,
+	//     the same matching basis as §15.4").
+	//
+	// "Contains" means substring in both, whatever the length of the term.
+	// It is the default, and it is what a caller that passes explicit terms
+	// must get: a result that follows the text can be compared with any
+	// other implementation's. The cost of the text is measured in finding
+	// Q9 of docs/spec-findings.md: the word "I" of a question fires every
+	// not_for entry with the letter in it, and removes a strict unit from
+	// the question it answers. That is why ScorerGuarded exists.
 	ScorerBaseline = "baseline"
-	// ScorerGuarded is the baseline with one change: a term of fewer than
-	// GuardedTermLength code points matches a field only as a whole word.
+	// ScorerGuarded differs from the baseline in the same two steps, and
+	// in both it is not the text of the specification:
+	//
+	//   - in the scoring table a term of fewer than GuardedTermLength code
+	//     points matches a field only as a whole word (finding Q1);
+	//   - in the not_for step an entry matches a term, of any length, only
+	//     where the term begins and ends at word boundaries of the entry
+	//     (finding Q9).
+	//
 	// It is the scorer for terms that come from a question in free text,
 	// where the short words ("a", "I", "is", "do") are contained in almost
-	// every text and would otherwise decide the ranking. A caller that
-	// turns a question into terms with SplitQuestion asks for it: the
-	// question form of the command line and the query string of the MCP
-	// tool do.
+	// every text and would otherwise decide the ranking and fire almost
+	// every not_for entry. A caller that turns a question into terms with
+	// SplitQuestion asks for it: the question form of the command line and
+	// the query string of the MCP tool do.
 	ScorerGuarded = "guarded"
 )
 

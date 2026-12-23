@@ -2,16 +2,22 @@ package query
 
 import "unicode/utf8"
 
-// notForRule decides when a term fires a not_for entry.
+// notForRule decides when a term fires a not_for entry. The direction is
+// the one the fixtures pin: the entry contains the term, never the other
+// way round (finding Q9).
 //
-// The basis is the one the fixtures pin: the entry contains the term, never
-// the other way round (finding Q9). Read with nothing more, a term of one
-// letter fires every entry that has that letter in it: in the reference
-// bridge the word "I" of a question removes every strict unit whose not_for
-// has an "i" (finding Q12). The rule therefore asks for whole words: the
-// term must start at the start of a word of the entry and end at the end of
-// one. "login" fires "End-user login and session management"; "i", "in" and
-// "log" do not.
+// Each scorer has its rule (notForRuleOf):
+//
+//   - ScorerBaseline uses substring matching, which is the text of SPEC
+//     §15.11 (SPEC.md:4372-4373: "case-insensitive substring, the same
+//     matching basis as §15.4"). Read so, a term of one letter fires every
+//     entry that has that letter in it: the word "I" of a question removes
+//     every strict unit whose not_for has an "i" (finding Q12).
+//   - ScorerGuarded asks for whole words: the term must start at the start
+//     of a word of the entry and end at the end of one. "login" fires
+//     "End-user login and session management"; "i", "in" and "log" do not.
+//     This is a deviation from the text of the specification, and finding
+//     Q9 in docs/spec-findings.md proposes it as the text.
 //
 // Whole words were chosen over a minimum term length after both were
 // measured on the 30 questions of testdata/interop/questions.json (see
@@ -30,8 +36,12 @@ type notForRule struct {
 	minLength int
 }
 
-// defaultNotForRule is the rule of Run.
-var defaultNotForRule = notForRule{wholeWords: true}
+// notForRuleOf returns the not_for rule of a scorer: substring for the
+// baseline, as SPEC.md:4372-4373 says, and whole words for the guarded
+// scorer (finding Q9).
+func notForRuleOf(scorer string) notForRule {
+	return notForRule{wholeWords: scorer == ScorerGuarded}
+}
 
 // firstMatch returns the index of the first entry, in list order, that a
 // term fires, or -1. Entries and terms are in normal form.

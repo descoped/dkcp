@@ -19,5 +19,5 @@
     "The trigger '登录页面' contains it +5; the intent '前端登录流程' contains it +3; id and path do not = 8."
   ],
   "_open": true,
-  "_note": "The scorer 'guarded' is a proposal (finding Q1): the scoring table as written, with one change: a term of fewer than three code points matches a field only as a whole word. The spec does not define it. Over the 30 questions of the interoperability harness it puts a unit that answers the question first for 28, where the table as written does for 23. Most words of Chinese and Japanese have one or two characters. A guard that counted a run of Han characters as one word would stop every such term from matching anything but a field equal to it."
+  "_note": "The scorer 'guarded' is a proposal (finding Q1): the scoring table as written, with one change: a term of fewer than three code points matches a field only as a whole word. Under it a not_for entry also matches whole words only (finding Q9; the guarded-not-for- cases). The spec does not define it. Over the 30 questions of the interoperability harness it puts a unit that answers the question first for 28, where the table as written does for 23. Most words of Chinese and Japanese have one or two characters. A guard that counted a run of Han characters as one word would stop every such term from matching anything but a field equal to it."
 }

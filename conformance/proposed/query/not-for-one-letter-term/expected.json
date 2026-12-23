@@ -1,30 +1,20 @@
 {
-  "results": [
+  "results": [],
+  "excluded": [
     {
       "unit_id": "alpha",
-      "score": 11,
-      "match_reason": [
-        "intent",
-        "trigger"
-      ]
+      "code": "not_for_strict"
     }
   ],
-  "excluded": [],
   "_finding": [
     "Q9",
     "Q12"
   ],
   "_derivation": [
     "alpha, term 'i': the trigger 'rotate' does not contain it; the intent 'How do I rotate an API key?' does +3; the id 'alpha' and the path 'docs/alpha.md' do not = 3.",
-    "Term 'rotate': the trigger 'rotate' contains it +5; the intent contains it +3; id and path do not = 8. Score 11.",
-    "not_for matches whole words. The words of 'Rotating invoices in the billing system' are rotating, invoices, in, the, billing, system. Neither 'i' nor 'rotate' is one of them, so the entry does not match and the strict unit stays."
+    "Term 'rotate': the trigger 'rotate' contains it +5; the intent contains it +3; id and path do not = 8. Score before not_for: 11.",
+    "not_for matches by substring (SPEC.md:4372-4373). The entry 'Rotating invoices in the billing system' contains the letter 'i', in 'Rotating' first. The entry matches and the unit is strict: left out. ('rotate' is not in the entry: 'Rotating' has 'rotati'.)",
+    "Nothing is returned for the question the unit answers."
   ],
-  "_spec_differs": [
-    {
-      "line": "SPEC.md:4372-4373",
-      "quote": "compares each `not_for` entry against the query `terms` (case-insensitive substring, the same matching basis as §15.4)",
-      "difference": "By substring the letter 'i' is contained in 'Rotating', the entry matches, and the unit is excluded from the question it answers: 'How do I rotate an API key?' split into words has the term 'i'."
-    }
-  ],
-  "_note": "Measured over the 30 questions of the interoperability harness and 19 not_for entries of the upstream corpus: by substring 345 of the 570 pairs fire, in 29 of the 30 questions; by whole words 43 do (docs/spec-findings.md, Q9)."
+  "_note": "Corrected when the baseline scorer was made to follow SPEC.md:4372-4373 in the not_for step too; before, this case pinned whole-word matching for every scorer and expected alpha with score 11. That result is now the one of the scorer 'guarded', pinned by guarded-not-for-one-letter-term. This case shows the cost of the substring rule: 'How do I rotate an API key?' split into words has the term 'i'. Measured over the 30 questions of the interoperability harness and 19 not_for entries of the upstream corpus: by substring 345 of the 570 pairs fire, in 29 of the 30 questions; by whole words 43 do (docs/spec-findings.md, Q9)."
 }

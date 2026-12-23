@@ -1,4 +1,4 @@
-# In a script written without spaces every character is a word, so a term fires an entry that contains it.
+# A term in a script written without spaces fires a not_for entry that contains it.
 # Proposed query fixture (Q9, Q2). The format is in ../README.md.
 kcp_version: "0.34"
 project: not-for-unspaced-script

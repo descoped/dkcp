@@ -326,9 +326,11 @@ units:
 	}
 }
 
-// TestNotForWholeWords pins the guard against short terms (finding Q12): a
-// term fires a not_for entry only as whole words of the entry.
-func TestNotForWholeWords(t *testing.T) {
+// TestNotForRuleOfEachScorer pins the not_for rule of the two scorers. The
+// baseline scorer matches an entry by substring, which is the text of the
+// specification (SPEC.md:4372-4373). The guarded scorer matches whole words
+// only: the guard against short terms of finding Q12.
+func TestNotForRuleOfEachScorer(t *testing.T) {
 	m := parse(t, `
 units:
   - id: strict
@@ -339,50 +341,76 @@ units:
     not_for_strict: true
 `)
 	cases := []struct {
-		term  string
-		fires bool
+		term              string
+		baseline, guarded bool
 	}{
-		{"i", false},    // a letter of "login"
-		{"in", false},   // inside "login"
-		{"log", false},  // the start of "login"
-		{"login", true}, // a word
-		{"LOGIN", true}, // in another case
-		{"user", true},  // a word of "End-user"
-		{"end-user", true},
-		{"session management", true},
-		{"login and", true},
-		{"and session manage", false},
+		{"i", true, false},    // a letter of "login"
+		{"in", true, false},   // inside "login"
+		{"log", true, false},  // the start of "login"
+		{"login", true, true}, // a word
+		{"LOGIN", true, true}, // in another case
+		{"user", true, true},  // a word of "End-user"
+		{"end-user", true, true},
+		{"session management", true, true},
+		{"login and", true, true},
+		{"and session manage", true, false}, // ends inside "management"
+		{"logins", false, false},            // not in the entry at all
+		{"sessions", false, false},
 	}
 	for _, tc := range cases {
-		resp := mustRun(t, m, Request{Terms: []string{"authentication", tc.term}})
-		fired := excluded(resp)["strict"] == ExcludedNotForStrict
-		if fired != tc.fires {
-			t.Errorf("term %q: fired %v, want %v", tc.term, fired, tc.fires)
+		for scorer, fires := range map[string]bool{ScorerBaseline: tc.baseline, ScorerGuarded: tc.guarded} {
+			resp := mustRun(t, m, Request{Terms: []string{"authentication", tc.term}, Scorer: scorer})
+			fired := excluded(resp)["strict"] == ExcludedNotForStrict
+			if fired != fires {
+				t.Errorf("%s, term %q: fired %v, want %v", scorer, tc.term, fired, fires)
+			}
 		}
 	}
+	// A request that names no scorer gets the baseline, so the text of the
+	// specification.
+	resp := mustRun(t, m, Request{Terms: []string{"authentication", "i"}})
+	wantExcluded(t, resp, "strict", ExcludedNotForStrict)
 }
 
-// TestNotForRuleIsUsedEverywhere checks that the same rule decides the
-// strict exclusion, the soft demotion and the manifest-level warning.
+// TestNotForRuleIsUsedEverywhere checks that the rule of the scorer decides
+// the strict exclusion, the soft demotion and the manifest-level warning
+// alike.
 func TestNotForRuleIsUsedEverywhere(t *testing.T) {
 	m := parse(t, `
 not_for: ["Billing and invoices"]
 units:
   - {id: soft, path: a.md, intent: "x", triggers: [billing, bill], not_for: ["Billing disputes"]}
+  - {id: strict, path: b.md, intent: "x", triggers: [billing, bill], not_for: ["Billing disputes"], not_for_strict: true}
 `)
-	resp := mustRun(t, m, Request{Terms: []string{"bill"}})
+	// "bill" is inside the word "billing" of all three entries.
+	resp := mustRun(t, m, Request{Terms: []string{"bill"}, Scorer: ScorerGuarded})
+	wantIDs(t, resp, "soft", "strict")
 	if resp.Results[0].Caution != "" || len(resp.Warnings) != 0 {
-		t.Errorf("'bill' fired an entry with the word 'billing': %+v %v", resp.Results[0], resp.Warnings)
+		t.Errorf("guarded: 'bill' fired an entry with the word 'billing': %+v %v", resp.Results[0], resp.Warnings)
 	}
-	resp = mustRun(t, m, Request{Terms: []string{"billing"}})
+	resp = mustRun(t, m, Request{Terms: []string{"bill"}, Scorer: ScorerBaseline})
+	wantIDs(t, resp, "soft")
+	wantExcluded(t, resp, "strict", ExcludedNotForStrict)
 	if got, want := resp.Results[0].Caution, "not_for match: 'Billing disputes'"; got != want {
-		t.Errorf("caution %q, want %q", got, want)
+		t.Errorf("baseline: caution %q, want %q", got, want)
 	}
 	if got := warningCodes(resp); !equal(got, []string{CodeManifestNotFor}) {
-		t.Errorf("warnings %v", got)
+		t.Errorf("baseline: warnings %v", got)
 	}
-	if resp.Results[0].Score != 2 {
-		t.Errorf("score %d, want max(1, 5/2) = 2", resp.Results[0].Score)
+	// A whole word fires under both.
+	for _, scorer := range []string{ScorerBaseline, ScorerGuarded} {
+		resp = mustRun(t, m, Request{Terms: []string{"billing"}, Scorer: scorer})
+		wantIDs(t, resp, "soft")
+		wantExcluded(t, resp, "strict", ExcludedNotForStrict)
+		if got, want := resp.Results[0].Caution, "not_for match: 'Billing disputes'"; got != want {
+			t.Errorf("%s: caution %q, want %q", scorer, got, want)
+		}
+		if got := warningCodes(resp); !equal(got, []string{CodeManifestNotFor}) {
+			t.Errorf("%s: warnings %v", scorer, got)
+		}
+		if resp.Results[0].Score != 2 {
+			t.Errorf("%s: score %d, want max(1, 5/2) = 2", scorer, resp.Results[0].Score)
+		}
 	}
 }
 

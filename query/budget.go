@@ -12,7 +12,7 @@ package query
 //
 // The remaining budget only ever decreases, and by the cost of a unit that
 // fits, so the summed cost never exceeds the budget.
-func (ix *Index) applyBudget(s *settings, rule notForRule, state []candidate, order []int) []taken {
+func (ix *Index) applyBudget(s *settings, state []candidate, order []int) []taken {
 	selected := make([]taken, 0, len(order))
 	inResults := make([]bool, len(ix.units))
 	remaining := s.budget
@@ -39,7 +39,7 @@ func (ix *Index) applyBudget(s *settings, rule notForRule, state []candidate, or
 			continue
 		}
 		state[i].excluded = ExcludedOverBudget
-		if sum := u.summary; s.includeSummaries && sum >= 0 && ix.substitutable(s, rule, state, sum) &&
+		if sum := u.summary; s.includeSummaries && sum >= 0 && ix.substitutable(s, state, sum) &&
 			!inResults[sum] && ix.units[sum].cost <= remaining {
 			take(sum, i)
 		}
@@ -53,13 +53,13 @@ func (ix *Index) applyBudget(s *settings, rule notForRule, state []candidate, or
 // summary that a predicate removed, that is superseded, or whose strict
 // not_for matches the request is not returned through another unit either.
 // Nor is a summary of unknown cost when the request excludes those.
-func (ix *Index) substitutable(s *settings, rule notForRule, state []candidate, sum int) bool {
+func (ix *Index) substitutable(s *settings, state []candidate, sum int) bool {
 	u := &ix.units[sum]
 	switch state[sum].excluded {
 	case "":
 	case ExcludedNoMatch:
 		// It was not judged by the not_for step, so it is judged here.
-		if u.strict && rule.firstMatch(u.notForNormal, s.terms) >= 0 {
+		if u.strict && s.notFor.firstMatch(u.notForNormal, s.terms) >= 0 {
 			return false
 		}
 		// Nor does its code say that it is superseded.

@@ -1,0 +1,30 @@
+{
+  "results": [
+    {
+      "unit_id": "alpha",
+      "score": 8,
+      "match_reason": [
+        "intent",
+        "trigger"
+      ]
+    }
+  ],
+  "excluded": [],
+  "_finding": [
+    "Q9"
+  ],
+  "_derivation": [
+    "The manifest and the term are those of not-for-term-inside-word; only the scorer differs.",
+    "alpha, term 'work', four characters, so the scoring table matches it by substring: the trigger 'work' contains it +5; the intent 'How does the team plan work?' contains it +3; id and path do not = 8.",
+    "not_for matches whole words under 'guarded'. In 'Workflows of the build system' the term begins at the start of a word and ends inside it ('workflows'), so the entry does not match. No caution, no demotion."
+  ],
+  "_spec_differs": [
+    {
+      "line": "SPEC.md:4372-4373",
+      "quote": "case-insensitive substring, the same matching basis as §15.4",
+      "difference": "By substring 'Workflows' contains 'work': the score is max(1, floor(8 / 2)) = 4 with a caution. That is the result of the baseline scorer, pinned by not-for-term-inside-word."
+    }
+  ],
+  "_open": true,
+  "_note": "The scorer 'guarded' is a proposal (findings Q1 and Q9). It differs from the baseline in two steps: in the scoring table a term of fewer than three code points matches a field only as a whole word, and in the not_for step an entry matches a term only where the term begins and ends at word boundaries of the entry. The spec defines neither. The length of a term does not matter in the not_for step: a term of any length must be whole words of the entry."
+}

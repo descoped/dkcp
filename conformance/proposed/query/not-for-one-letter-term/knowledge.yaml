@@ -1,4 +1,4 @@
-# A one-letter term does not fire a not_for entry that only has the letter inside its words.
+# By substring, as the spec says, a one-letter term fires a not_for entry that has the letter inside a word.
 # Proposed query fixture (Q9, Q12). The format is in ../README.md.
 kcp_version: "0.34"
 project: not-for-one-letter-term

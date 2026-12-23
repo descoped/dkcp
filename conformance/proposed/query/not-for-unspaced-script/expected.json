@@ -21,9 +21,8 @@
   ],
   "_derivation": [
     "alpha and bravo, term '认证': the trigger '认证' contains it +5; the intent contains it +3; ids and paths do not = 8. Term '登录': no field contains it.",
-    "alpha: the entry '不适用于前端登录流程' contains '登录'. Han characters are not joined into words, so every character is a word and the term begins and ends at word boundaries. The entry matches and the unit is strict: left out.",
+    "alpha: the entry '不适用于前端登录流程' contains '登录' (substring, SPEC.md:4372-4373). The entry matches and the unit is strict: left out.",
     "bravo has no not_for."
   ],
-  "_open": true,
-  "_note": "The whole-word rule needs a definition of a word. The one used: the longest run of letters, digits and marks, except that a character of a script written without spaces between words (Han, Hiragana, Thai, Lao, Khmer, Myanmar) is a word of its own. With runs of Han as words, the entry here would be one word and no term shorter than the entry could ever fire it."
+  "_note": "Substring matching needs no words, so this case is the spec text and no longer open. Before the baseline scorer followed SPEC.md:4372-4373 in the not_for step, the case pinned the definition of a word for whole-word matching, with the same result; that question is now pinned by the open case guarded-not-for-unspaced-script."
 }

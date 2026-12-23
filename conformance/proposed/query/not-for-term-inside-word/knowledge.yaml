@@ -1,4 +1,4 @@
-# A term that is the start of a longer word of a not_for entry does not fire it.
+# By substring, as the spec says, a term that is the start of a longer word of a not_for entry fires it.
 # Proposed query fixture (Q9). The format is in ../README.md.
 kcp_version: "0.34"
 project: not-for-term-inside-word

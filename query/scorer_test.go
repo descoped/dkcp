@@ -92,9 +92,11 @@ func TestGuardedScorer(t *testing.T) {
 	}
 }
 
-// TestGuardedScorerLeavesTheRestAlone checks that the guard changes scoring
-// and nothing else: with terms of three code points or more, and with no
-// terms, the two scorers give the same response apart from the name.
+// TestGuardedScorerLeavesTheRestAlone checks that the guarded scorer changes
+// the scoring of short terms and the not_for rule, and nothing else: with no
+// terms, and with terms of three code points or more that are whole words
+// of every not_for entry they are in, the two scorers give the same
+// response apart from the name.
 func TestGuardedScorerLeavesTheRestAlone(t *testing.T) {
 	requests := []Request{
 		{},
@@ -118,9 +120,12 @@ func TestGuardedScorerLeavesTheRestAlone(t *testing.T) {
 	}
 }
 
-// TestGuardedScorerDoesNotChangeNotFor checks that not_for matching, which
-// is by whole words under every scorer, is the same under both.
-func TestGuardedScorerDoesNotChangeNotFor(t *testing.T) {
+// TestScorersDifferInNotFor checks the second step in which the scorers
+// differ. A term inside a word of a not_for entry fires it under the
+// baseline (substring, SPEC.md:4372-4373) and not under the guarded scorer
+// (whole words, finding Q9), whatever the length of the term. A term that is
+// a word of the entry fires it under both.
+func TestScorersDifferInNotFor(t *testing.T) {
 	m := parse(t, `
 units:
   - id: strict
@@ -130,24 +135,41 @@ units:
     not_for: ["End-user login and session management"]
     not_for_strict: true
 `)
-	for _, scorer := range []string{ScorerBaseline, ScorerGuarded} {
-		resp := mustRun(t, m, Request{Terms: []string{"authentication", "i"}, Scorer: scorer})
+	for _, term := range []string{"i", "log", "manage", "session manage"} {
+		resp := mustRun(t, m, Request{Terms: []string{"authentication", term}, Scorer: ScorerBaseline})
+		wantExcluded(t, resp, "strict", ExcludedNotForStrict)
+		resp = mustRun(t, m, Request{Terms: []string{"authentication", term}, Scorer: ScorerGuarded})
 		wantIDs(t, resp, "strict")
-		resp = mustRun(t, m, Request{Terms: []string{"authentication", "login"}, Scorer: scorer})
+	}
+	for _, scorer := range []string{ScorerBaseline, ScorerGuarded} {
+		resp := mustRun(t, m, Request{Terms: []string{"authentication", "login"}, Scorer: scorer})
 		wantExcluded(t, resp, "strict", ExcludedNotForStrict)
 	}
 }
 
-// TestGuardedNeverScoresAboveBaseline checks the relation between the two
-// scorers on every fixture manifest: a whole word of a field is a substring
-// of it, so with no budget and no limit every result of the guarded scorer
-// is a result of the baseline with at least that score, and a unit that the
-// baseline leaves out the guarded scorer leaves out too.
-func TestGuardedNeverScoresAboveBaseline(t *testing.T) {
+// TestGuardedMatchesAreBaselineMatches checks the relation between the two
+// scorers on every fixture manifest, with no budget and no limit. A whole
+// word of a text is a substring of it, so whatever the guarded scorer
+// matches the baseline matches too, in the scoring table and in the not_for
+// step:
+//
+//   - a unit the guarded scorer returns, the baseline returns or leaves out
+//     as not_for_strict, and never as no_match;
+//   - a unit the guarded scorer leaves out as not_for_strict, the baseline
+//     leaves out as not_for_strict;
+//   - a result with a caution under the guarded scorer has one under the
+//     baseline;
+//   - where both return a unit and agree on the caution, the guarded score
+//     is not above the baseline's.
+//
+// The guarded score can be above the baseline's only where the baseline
+// demotes a unit for a term inside a word and the guarded scorer does not.
+func TestGuardedMatchesAreBaselineMatches(t *testing.T) {
 	termSets := [][]string{
 		{"a"}, {"i", "is"}, {"a", "deploy"}, {"v2", "to", "from"}, {"é", "ci", "api"}, {"登录"}, {"2"},
+		{"work"}, {"session management"}, {"i", "rotate"}, {"log", "bill", "authentic"},
 	}
-	compared := 0
+	compared, undemoted := 0, 0
 	for _, c := range fixtureCases(t) {
 		m, _ := manifest.Parse(c.manifest, document.Limits{})
 		ix := NewIndex(m)
@@ -157,23 +179,40 @@ func TestGuardedNeverScoresAboveBaseline(t *testing.T) {
 			if baseline.Error != nil || guarded.Error != nil {
 				t.Fatalf("%s: %v %v", c.name, baseline.Error, guarded.Error)
 			}
-			scores := map[string]int{}
+			returned := map[string]Result{}
 			for _, r := range baseline.Results {
-				scores[r.UnitID] = r.Score
+				returned[r.UnitID] = r
 			}
+			left := excluded(baseline)
 			for _, r := range guarded.Results {
 				compared++
-				score, returned := scores[r.UnitID]
-				if !returned {
-					t.Errorf("%s, terms %q: guarded returns %s and baseline does not", c.name, terms, r.UnitID)
-				} else if r.Score > score {
+				b, ok := returned[r.UnitID]
+				switch {
+				case !ok && left[r.UnitID] != ExcludedNotForStrict:
+					t.Errorf("%s, terms %q: guarded returns %s and baseline leaves it out as %q",
+						c.name, terms, r.UnitID, left[r.UnitID])
+				case !ok:
+				case r.Caution != "" && b.Caution == "":
+					t.Errorf("%s, terms %q: %s has a caution under guarded only", c.name, terms, r.UnitID)
+				case (r.Caution == "") == (b.Caution == "") && r.Score > b.Score:
 					t.Errorf("%s, terms %q: %s scores %d under guarded and %d under baseline",
-						c.name, terms, r.UnitID, r.Score, score)
+						c.name, terms, r.UnitID, r.Score, b.Score)
+				case r.Caution == "" && b.Caution != "":
+					undemoted++
+				}
+			}
+			for id, code := range excluded(guarded) {
+				if code == ExcludedNotForStrict && left[id] != ExcludedNotForStrict {
+					t.Errorf("%s, terms %q: %s is not_for_strict under guarded and %q under baseline",
+						c.name, terms, id, left[id])
 				}
 			}
 		}
 	}
 	if compared < 100 {
 		t.Errorf("only %d results compared", compared)
+	}
+	if undemoted == 0 {
+		t.Error("no result is demoted under the baseline only: the not_for difference was not exercised")
 	}
 }

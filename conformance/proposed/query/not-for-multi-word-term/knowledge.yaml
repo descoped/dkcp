@@ -1,4 +1,4 @@
-# A term of several words fires a not_for entry when it begins and ends at word boundaries of the entry.
+# By substring, as the spec says, a term of several words fires a not_for entry wherever the entry contains it.
 # Proposed query fixture (Q9). The format is in ../README.md.
 kcp_version: "0.34"
 project: not-for-multi-word-term

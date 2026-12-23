@@ -59,9 +59,11 @@ type Request struct {
 	// and a term that repeats an earlier one, compared in normal form, are
 	// dropped. With no terms every unit matches with score 0.
 	Terms []string `json:"terms,omitzero"`
-	// Scorer names the scorer: ScorerBaseline (the default, the table of
-	// the specification) or ScorerGuarded (short terms match whole words
-	// only). Set ScorerGuarded when the terms come from SplitQuestion.
+	// Scorer names the scorer: ScorerBaseline (the default: substring, as
+	// the specification says, in the scoring table and in the not_for
+	// step) or ScorerGuarded (short terms score as whole words only, and a
+	// not_for entry matches whole words only). Set ScorerGuarded when the
+	// terms come from SplitQuestion.
 	Scorer string `json:"scorer,omitzero"`
 
 	// Audience keeps the units whose audience list includes this value.
@@ -156,6 +158,9 @@ type settings struct {
 	// word: a short term under the guarded scorer. Nil under the baseline.
 	wholeWord []bool
 	scorer    string
+	// notFor is the not_for rule of the scorer: substring under the
+	// baseline, whole words under the guarded scorer.
+	notFor notForRule
 
 	audience, scope, kind, format string
 	ceiling                       int // rank of sensitivity_max, -1 when not set
@@ -236,6 +241,7 @@ func (req *Request) check() (*settings, *Error) {
 	default:
 		return nil, newError(CodeScorerUnknown, "scorer must be %s or %s", ScorerBaseline, ScorerGuarded)
 	}
+	s.notFor = notForRuleOf(s.scorer)
 
 	if req.SensitivityMax != "" {
 		rank, known := manifest.SensitivityRank(req.SensitivityMax)

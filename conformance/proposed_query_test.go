@@ -28,8 +28,8 @@ import (
 // seen. A change in these numbers means the fixtures or the engine changed.
 // Find out which; never adjust the numbers to make the test pass.
 const (
-	wantQueryPassed        = 103
-	wantQueryOpenAgreeing  = 57
+	wantQueryPassed        = 104
+	wantQueryOpenAgreeing  = 61
 	wantQueryOpenDiffering = 0
 	wantQueryFailed        = 0
 )

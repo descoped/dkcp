@@ -19,7 +19,7 @@ func Run(m *manifest.Manifest, req Request) Response {
 
 // Run answers one query. See the package documentation for the pipeline.
 func (ix *Index) Run(req Request) Response {
-	return ix.run(req, defaultNotForRule)
+	return ix.run(req)
 }
 
 // The bits of a set of match reasons, in the sorted order of their names.
@@ -57,7 +57,7 @@ type taken struct {
 	unit, rankedAs int
 }
 
-func (ix *Index) run(req Request, rule notForRule) Response {
+func (ix *Index) run(req Request) Response {
 	if ix == nil || ix.manifest == nil {
 		return refuse(newError(CodeManifestMissing, "there is no manifest to query"))
 	}
@@ -109,14 +109,16 @@ func (ix *Index) run(req Request, rule notForRule) Response {
 	}
 
 	// Step 3, not_for. A strict unit is left out; any other is demoted and
-	// carries a caution.
+	// carries a caution. The baseline scorer matches an entry by substring,
+	// as SPEC.md:4372-4373 says; the guarded scorer by whole words, which
+	// is not the text of the specification (finding Q9).
 	if len(s.terms) > 0 {
 		for i := range ix.units {
 			c := &state[i]
 			if c.excluded != "" {
 				continue
 			}
-			c.notFor = rule.firstMatch(ix.units[i].notForNormal, s.terms)
+			c.notFor = s.notFor.firstMatch(ix.units[i].notForNormal, s.terms)
 			if c.notFor < 0 {
 				continue
 			}
@@ -167,7 +169,7 @@ func (ix *Index) run(req Request, rule notForRule) Response {
 	// Step 6, budget.
 	selected := make([]taken, 0, len(order))
 	if s.budgetSet {
-		selected = ix.applyBudget(s, rule, state, order)
+		selected = ix.applyBudget(s, state, order)
 	} else {
 		for _, i := range order {
 			selected = append(selected, taken{unit: i, rankedAs: i})
@@ -220,7 +222,7 @@ func (ix *Index) run(req Request, rule notForRule) Response {
 	// Step 8, load order.
 	resp.LoadOrder = ix.loadOrder(ids)
 
-	resp.Warnings = ix.responseWarnings(s, rule)
+	resp.Warnings = ix.responseWarnings(s)
 	return resp
 }
 
@@ -409,13 +411,13 @@ func caution(entry string) string {
 
 // responseWarnings returns the warnings of a response: those of the index,
 // those of the request, and the advisory match of the manifest's own not_for.
-func (ix *Index) responseWarnings(s *settings, rule notForRule) []diag.Diagnostic {
+func (ix *Index) responseWarnings(s *settings) []diag.Diagnostic {
 	out := make([]diag.Diagnostic, 0, len(ix.warnings)+len(s.warnings)+1)
 	out = append(out, ix.warnings...)
 	for _, w := range s.warnings {
 		out = append(out, diag.Diagnostic{Code: diag.Code(w.code), Severity: diag.SeverityWarning, Message: w.message})
 	}
-	if entry := rule.firstMatch(ix.rootNotForNormal, s.terms); entry >= 0 {
+	if entry := s.notFor.firstMatch(ix.rootNotForNormal, s.terms); entry >= 0 {
 		line, column := ix.manifest.NotFor.Pos()
 		out = append(out, diag.Diagnostic{
 			Code:     CodeManifestNotFor,

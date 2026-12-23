@@ -25,9 +25,11 @@
 //     award is given once per term, so a term gives at most 9 points. With
 //     terms given, a unit that scores 0 is left out; with none, every unit
 //     matches with score 0.
-//  3. not_for: when an entry of the unit's not_for contains a term as whole
-//     words, a unit with not_for_strict is left out, and any other gets the
-//     score max(1, score/2) and a caution.
+//  3. not_for: when an entry of the unit's not_for contains a term, a unit
+//     with not_for_strict is left out, and any other gets the score
+//     max(1, score/2) and a caution. "Contains" is substring under
+//     ScorerBaseline, as SPEC.md:4372-4373 says, and whole words under
+//     ScorerGuarded (finding Q9).
 //  4. Supersession: a unit is left out when its superseded_by successor is
 //     selectable, which SPEC §4.22 defines as active at the evaluation
 //     instant and passing the audience filter. The successor need not match
@@ -48,15 +50,19 @@
 // Terms are taken as given and never split into words. All matching is "the
 // field contains the term" on text in the normal form of Normalize: Unicode
 // Normalization Form C and simple case folding, the same in every locale.
-// For not_for the term must also begin and end at word boundaries of the
-// entry, so that the word "I" of a question does not fire every entry with
-// the letter i in it.
+// Two named scorers decide what "contains" means, and the response names
+// the one that was used.
 //
-// SplitQuestion turns a question in free text into terms. Such terms are
-// scored with ScorerGuarded, which matches a term of fewer than three code
-// points as a whole word only. Explicit terms are scored with
-// ScorerBaseline, the table of the specification as it is written, which is
-// the default. The response names the scorer that was used.
+// ScorerBaseline, the default, is the text of the specification: substring,
+// in the scoring table and in the not_for step, whatever the length of the
+// term. Explicit terms are answered with it.
+//
+// ScorerGuarded is for terms that come from a question in free text, which
+// SplitQuestion turns into terms. It differs from the specification in two
+// steps: a term of fewer than three code points scores only as a whole
+// word, and a not_for entry matches a term only as whole words of the
+// entry. Without it the word "I" of a question scores for almost every unit
+// and fires every not_for entry with the letter i in it.
 //
 // # What is added to the specification's request
 //

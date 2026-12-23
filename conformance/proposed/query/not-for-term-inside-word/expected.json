@@ -2,11 +2,12 @@
   "results": [
     {
       "unit_id": "alpha",
-      "score": 8,
+      "score": 4,
       "match_reason": [
         "intent",
         "trigger"
-      ]
+      ],
+      "caution": "not_for match: 'Workflows of the build system'"
     }
   ],
   "excluded": [],
@@ -15,13 +16,7 @@
   ],
   "_derivation": [
     "alpha, term 'work': the trigger 'work' contains it +5; the intent 'How does the team plan work?' contains it +3; id and path do not = 8.",
-    "not_for matches whole words. In 'Workflows of the build system' the term begins at the start of a word and ends inside it ('workflows'), so the entry does not match. No caution, no demotion."
+    "not_for matches by substring (SPEC.md:4372-4373). The entry 'Workflows of the build system' contains 'work', at the start of the word 'Workflows'. The entry matches and the unit is not strict: max(1, floor(8 / 2)) = 4, with a caution."
   ],
-  "_spec_differs": [
-    {
-      "line": "SPEC.md:4372-4373",
-      "quote": "case-insensitive substring, the same matching basis as §15.4",
-      "difference": "By substring 'Workflows' contains 'work': the score would be max(1, floor(8 / 2)) = 4 with a caution."
-    }
-  ]
+  "_note": "Corrected when the baseline scorer was made to follow SPEC.md:4372-4373 in the not_for step too; before, this case pinned whole-word matching for every scorer and expected score 8 with no caution. That result is now the one of the scorer 'guarded', pinned by guarded-not-for-term-inside-word."
 }
