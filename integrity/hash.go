@@ -155,6 +155,11 @@ type walker struct {
 	escapeErr    error
 	escapeProbed bool
 
+	// beforeOpen is a seam for the tests: it runs just before each file or
+	// directory is opened, where a test can replace the entry. It is nil
+	// outside tests.
+	beforeOpen func(osName string)
+
 	entries int
 	total   int64
 	crlf    bool
@@ -164,14 +169,23 @@ type walker struct {
 }
 
 func (h Hasher) hash(root *os.Root, name string, algorithm Algorithm, wanted want) (Digest, facts, error) {
+	w, err := h.newWalker(root, name, algorithm)
+	if err != nil {
+		return Digest{}, facts{}, err
+	}
+	return w.run(name, wanted)
+}
+
+// newWalker checks the arguments of a hash run and prepares its state.
+func (h Hasher) newWalker(root *os.Root, name string, algorithm Algorithm) (*walker, error) {
 	if !algorithm.Supported() {
-		return Digest{}, facts{}, unsupported(algorithm)
+		return nil, unsupported(algorithm)
 	}
 	if root == nil {
-		return Digest{}, facts{}, &Error{Code: CodeUnreadable, Path: name, Detail: "no root directory"}
+		return nil, &Error{Code: CodeUnreadable, Path: name, Detail: "no root directory"}
 	}
 	if name == "" {
-		return Digest{}, facts{}, &Error{Code: CodeNotFound, Detail: "the path is empty"}
+		return nil, &Error{Code: CodeNotFound, Detail: "the path is empty"}
 	}
 	w := &walker{
 		lim:       h.withDefaults(),
@@ -186,9 +200,14 @@ func (h Hasher) hash(root *os.Root, name string, algorithm Algorithm, wanted wan
 	// the error is not one.
 	w.manifestInfo, _ = root.Stat(filepath.FromSlash(w.manifest))
 	w.signatureInfo, _ = root.Stat(filepath.FromSlash(w.signature))
+	return w, nil
+}
 
+// run hashes the unit content at name.
+func (w *walker) run(name string, wanted want) (Digest, facts, error) {
+	algorithm := w.algorithm
 	osName := filepath.FromSlash(name)
-	info, err := root.Stat(osName)
+	info, err := w.root.Stat(osName)
 	if err != nil {
 		return Digest{}, facts{}, w.failure(err, w.unit)
 	}
@@ -218,7 +237,6 @@ func (h Hasher) hash(root *os.Root, name string, algorithm Algorithm, wanted wan
 			return Digest{}, facts{}, err
 		}
 	default:
-		// Never opened: opening a named pipe would block.
 		return Digest{}, facts{}, &Error{Code: CodeNotRegular, Path: w.unit, Detail: "neither a regular file nor a directory"}
 	}
 	digest := Digest{Algorithm: algorithm, Value: value}
@@ -283,16 +301,20 @@ func (w *walker) walk(osDir, rel string, depth int) error {
 // directory below the unit path, which must not be reached through a link.
 func (w *walker) readDir(osDir, rel string, noLink bool) ([]fs.DirEntry, error) {
 	dirPath := path.Join(w.unit, rel)
-	dir, err := w.root.Open(osDir)
+	dir, err := w.open(osDir)
 	if err != nil {
 		return nil, w.failure(err, dirPath)
 	}
 	defer dir.Close()
+	info, err := dir.Stat()
+	if err != nil {
+		return nil, w.failure(err, dirPath)
+	}
+	if !info.IsDir() {
+		// It was a directory a moment ago; the tree is changing.
+		return nil, &Error{Code: CodeNotDirectory, Path: dirPath, Detail: "not a directory"}
+	}
 	if noLink {
-		info, err := dir.Stat()
-		if err != nil {
-			return nil, w.failure(err, dirPath)
-		}
 		if err := w.sameEntry(osDir, dirPath, info); err != nil {
 			return nil, err
 		}
@@ -318,6 +340,16 @@ func (w *walker) readDir(osDir, rel string, noLink bool) ([]fs.DirEntry, error) 
 	return all, nil
 }
 
+// open opens a file or a directory for reading. The open never waits, so an
+// entry that became a named pipe after its type was read cannot hang the
+// run; the caller checks the type of what was opened before it reads.
+func (w *walker) open(osName string) (*os.File, error) {
+	if w.beforeOpen != nil {
+		w.beforeOpen(osName)
+	}
+	return openRead(w.root, osName)
+}
+
 // sameEntry checks that the file just opened at osName is the directory
 // entry of that name itself and was not reached through a symbolic link.
 // Open follows links, and an entry that was a file or a directory when the
@@ -338,7 +370,7 @@ func (w *walker) sameEntry(osName, rootPath string, opened fs.FileInfo) error {
 // slashes. noLink is true for a file found in a directory walk, which must
 // not be reached through a link.
 func (w *walker) file(osName, rootPath string, noLink bool) (string, error) {
-	f, err := w.root.Open(osName)
+	f, err := w.open(osName)
 	if err != nil {
 		return "", w.failure(err, rootPath)
 	}
@@ -348,7 +380,8 @@ func (w *walker) file(osName, rootPath string, noLink bool) (string, error) {
 		return "", w.failure(err, rootPath)
 	}
 	if !info.Mode().IsRegular() {
-		// It was a regular file a moment ago; the tree is changing.
+		// It was a regular file a moment ago; the tree is changing. Nothing
+		// is read from what it is now.
 		return "", &Error{Code: CodeNotRegular, Path: rootPath, Detail: "not a regular file"}
 	}
 	if noLink {
