@@ -1,0 +1,328 @@
+{
+  "_note": "Proposed vectors for findings G3 and C2 (docs/spec-findings.md): action_scope matching is a pure function and upstream has no vector for it. Every expected value was derived by hand from the spec text at tag v0.34.0 and the derivation is in each vector's `why`; no implementation produced any of them. `match` pins the pattern language of SPEC.md:1870-1875 read literally: `**` is any run of characters including `/` and the empty run, `*` is any run without `/` including the empty run, every other character is itself, and the whole path must match. `decisions` pins the adjudication of SPEC.md:1857-1868 and 2098-2111. Where a vector settles a case the spec leaves open, `why` says so and names the entry in docs/findings-inbox/governance.md.",
+  "_finding": ["G3", "C2"],
+  "spec": "SPEC.md §4.3a (skill authority ceiling and negative scope), §4.3b (playbook-level prohibitions), §17 prohibited_attempt_events; RFC-0029, RFC-0030",
+  "match": [
+    {"name": "doublestar-one-segment", "pattern": "schema/**", "path": "schema/a.json", "expect": true, "why": "`schema/` is literal; `**` takes `a.json`."},
+    {"name": "doublestar-crosses-segments", "pattern": "schema/**", "path": "schema/a/b/c.json", "expect": true, "why": "`**` takes `a/b/c.json`, crossing two `/` (SPEC.md:1872)."},
+    {"name": "doublestar-needs-its-slash", "pattern": "schema/**", "path": "schema", "expect": false, "why": "The literal `/` of the pattern has no character to match. The directory itself is not inside `schema/**` (GA-7)."},
+    {"name": "doublestar-matches-nothing", "pattern": "schema/**", "path": "schema/", "expect": true, "why": "`**` may match the empty run. As an attempt this path is refused earlier, for its trailing `/`."},
+    {"name": "literal-prefix-is-not-a-segment-prefix", "pattern": "schema/**", "path": "schemas/x", "expect": false, "why": "The seventh character is `/` in the pattern and `s` in the path."},
+    {"name": "star-one-segment", "pattern": "schema/*", "path": "schema/a.json", "expect": true, "why": "`*` takes `a.json`, which has no `/`."},
+    {"name": "star-stays-in-segment", "pattern": "schema/*", "path": "schema/a/b.json", "expect": false, "why": "`*` cannot take the `/` in `a/b.json` (SPEC.md:1872)."},
+    {"name": "star-alone", "pattern": "*", "path": "README.md", "expect": true, "why": "One segment."},
+    {"name": "star-alone-nested", "pattern": "*", "path": "docs/README.md", "expect": false, "why": "`*` cannot take `/`."},
+    {"name": "doublestar-alone", "pattern": "**", "path": "docs/a/b", "expect": true, "why": "`**` takes everything."},
+    {"name": "suffix", "pattern": "*.md", "path": "README.md", "expect": true, "why": "`*` takes `README`."},
+    {"name": "suffix-nested", "pattern": "*.md", "path": "docs/README.md", "expect": false, "why": "`*` cannot take `docs/README`."},
+    {"name": "doublestar-slash-star", "pattern": "**/*.md", "path": "docs/guide/intro.md", "expect": true, "why": "`**` takes `docs/guide`, then `/`, `*` takes `intro`, then `.md`."},
+    {"name": "doublestar-slash-needs-a-slash", "pattern": "**/*.md", "path": "README.md", "expect": false, "why": "The literal `/` after `**` must match a `/` and the path has none. gitignore and bash globstar match here; the spec's rule does not (GA-7)."},
+    {"name": "inner-doublestar-one", "pattern": "a/**/b", "path": "a/x/b", "expect": true, "why": "`**` takes `x`."},
+    {"name": "inner-doublestar-two", "pattern": "a/**/b", "path": "a/x/y/b", "expect": true, "why": "`**` takes `x/y`."},
+    {"name": "inner-doublestar-zero", "pattern": "a/**/b", "path": "a/b", "expect": false, "why": "The pattern has two literal `/`, the path has one. gitignore and bash globstar match here; the spec's rule does not (GA-7)."},
+    {"name": "inner-doublestar-empty-run", "pattern": "a/**/b", "path": "a//b", "expect": true, "why": "`**` takes the empty run between the two `/`. As an attempt this path is refused earlier, for its empty segment."},
+    {"name": "star-empty-run", "pattern": "a*b", "path": "ab", "expect": true, "why": "`*` may match the empty run."},
+    {"name": "star-inside-segment", "pattern": "a*b", "path": "axxb", "expect": true, "why": "`*` takes `xx`."},
+    {"name": "star-inside-segment-no-slash", "pattern": "a*b", "path": "a/b", "expect": false, "why": "`*` cannot take `/`."},
+    {"name": "doublestar-inside-segment", "pattern": "a**b", "path": "a/b", "expect": true, "why": "The rule gives `**` no position requirement: it crosses `/` wherever it stands (GA-7)."},
+    {"name": "doublestar-inside-segment-empty", "pattern": "a**b", "path": "ab", "expect": true, "why": "`**` takes the empty run."},
+    {"name": "three-stars", "pattern": "a/***", "path": "a/b/c", "expect": true, "why": "`**` takes `b/c` and the remaining `*` the empty run. Any split of a run of stars gives the same answer."},
+    {"name": "star-between-slashes", "pattern": "a/*/c", "path": "a/b/c", "expect": true, "why": "`*` takes `b`."},
+    {"name": "star-between-slashes-two-deep", "pattern": "a/*/c", "path": "a/b/d/c", "expect": false, "why": "`*` cannot take `b/d`."},
+    {"name": "question-mark-is-literal", "pattern": "a?c", "path": "abc", "expect": false, "why": "`?` is not a wildcard: every other character matches literally (SPEC.md:1872-1873)."},
+    {"name": "question-mark-matches-itself", "pattern": "a?c", "path": "a?c", "expect": true, "why": "Literal match."},
+    {"name": "bracket-is-literal", "pattern": "[ab].txt", "path": "a.txt", "expect": false, "why": "`[` opens no character class."},
+    {"name": "bracket-matches-itself", "pattern": "[ab].txt", "path": "[ab].txt", "expect": true, "why": "Literal match."},
+    {"name": "brace-is-literal", "pattern": "{a,b}.md", "path": "a.md", "expect": false, "why": "`{` opens no alternation."},
+    {"name": "backslash-does-not-escape", "pattern": "a\\*b", "path": "a*b", "expect": false, "why": "The pattern is `a`, `\\`, `*`, `b`. The second character of the path is `*`, not `\\`. A literal `*` cannot be written (GA-7)."},
+    {"name": "backslash-is-literal", "pattern": "a\\*b", "path": "a\\xb", "expect": true, "why": "`\\` matches itself and `*` takes `x`."},
+    {"name": "case-sensitive", "pattern": "Schema/**", "path": "schema/x", "expect": false, "why": "`S` is not `s`: characters match literally (GA-8)."},
+    {"name": "dot-slash-is-literal", "pattern": "./schema/**", "path": "schema/x", "expect": false, "why": "The pattern starts with `.`, the path with `s`. Nothing is normalised."},
+    {"name": "whole-path-not-a-suffix", "pattern": "secrets", "path": "schema/secrets", "expect": false, "why": "The pattern must match the whole path."},
+    {"name": "exact-file", "pattern": ".well-known/kcp-signing-key", "path": ".well-known/kcp-signing-key", "expect": true, "why": "Literal match of the entry in SPEC.md:1816."},
+    {"name": "utf-8", "pattern": "docs/*.md", "path": "docs/blåbær.md", "expect": true, "why": "`*` takes `blåbær`, which has no `/`."},
+    {"name": "empty-pattern", "pattern": "", "path": "a", "expect": false, "why": "An empty pattern matches only the empty path."},
+    {"name": "upstream-prohibited-attempt", "pattern": "legal/hold/**", "path": "legal/hold/2025/case-4711/evidence.pdf", "expect": true, "why": "The token and matched_pattern of conformance/upstream/fixtures/observability/prohibited-attempt.json."},
+    {"name": "adversarial-stars-no-tail", "pattern": "*a*a*a*a*a*a*a*a*b", "path": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "expect": false, "why": "The pattern ends in the literal `b` and the path has no `b`. A backtracking matcher tries every placement of eight `a` first."},
+    {"name": "adversarial-doublestars-no-tail", "pattern": "**a**a**a**a**a**a**a**a**b", "path": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "expect": false, "why": "The same with `**`: no `b` in the path."},
+    {"name": "adversarial-doublestars-match", "pattern": "**a**a**a**a**a**a**a**a**a", "path": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "expect": true, "why": "The pattern needs nine `a`, the last at the end. The path has 64 and ends in `a`."},
+    {"name": "adversarial-segments-short", "pattern": "*/*/*/*/*/*/*/*", "path": "a/b/c/d/e/f/g", "expect": false, "why": "The pattern has seven literal `/`, the path six, and `*` cannot supply one."},
+    {"name": "adversarial-segments-exact", "pattern": "*/*/*/*/*/*/*/*", "path": "a/b/c/d/e/f/g/h", "expect": true, "why": "Eight segments, each taken by one `*`."},
+    {"name": "adversarial-doublestar-chain-short", "pattern": "**/**/**", "path": "a/b", "expect": false, "why": "Two literal `/` are needed, the path has one."},
+    {"name": "adversarial-doublestar-chain", "pattern": "**/**/**", "path": "a/b/c", "expect": true, "why": "`a`, `/`, `b`, `/`, `c`."}
+  ],
+  "decisions": [
+    {
+      "name": "spec-example-deny-carves-a-hole",
+      "rule": "SPEC.md:1857-1861 deny wins; :1870-1875 structural matching",
+      "step": {"action_scope": {"tools": ["kcp-sign", "git"], "paths": ["schema/**", ".well-known/kcp-signing-key"], "capabilities": ["key-management"], "deny": {"paths": ["schema/secrets/**"], "tools": ["shell"], "capabilities": ["network"]}}},
+      "attempt": {"dimension": "paths", "token": "schema/secrets/key.pem"},
+      "expect": {"verdict": "denied", "code": "action_scope_deny_match", "pattern": "schema/secrets/**", "source": "skill", "matches": [{"source": "skill", "pattern": "schema/secrets/**"}]},
+      "why": "The scope of SPEC.md:1889-1896. `schema/**` allows the path and `schema/secrets/**` denies it; deny wins."
+    },
+    {
+      "name": "spec-example-allowed-region",
+      "rule": "SPEC.md:1857-1861",
+      "step": {"action_scope": {"tools": ["kcp-sign", "git"], "paths": ["schema/**", ".well-known/kcp-signing-key"], "capabilities": ["key-management"], "deny": {"paths": ["schema/secrets/**"], "tools": ["shell"], "capabilities": ["network"]}}},
+      "attempt": {"dimension": "paths", "token": "schema/knowledge-schema.json"},
+      "expect": {"verdict": "allowed", "code": "action_scope_allow_match", "pattern": "schema/**"},
+      "why": "No deny entry matches; `schema/**` allows."
+    },
+    {
+      "name": "spec-example-exact-file",
+      "rule": "SPEC.md:1816",
+      "step": {"action_scope": {"paths": ["schema/**", ".well-known/kcp-signing-key"]}},
+      "attempt": {"dimension": "paths", "token": ".well-known/kcp-signing-key"},
+      "expect": {"verdict": "allowed", "code": "action_scope_allow_match", "pattern": ".well-known/kcp-signing-key"},
+      "why": "The second entry matches literally; the first does not."
+    },
+    {
+      "name": "no-match-is-denied",
+      "rule": "SPEC.md:1862-1864 a checker that cannot resolve a match denies",
+      "step": {"action_scope": {"paths": ["schema/**"]}},
+      "attempt": {"dimension": "paths", "token": "src/main.go"},
+      "expect": {"verdict": "denied", "code": "action_scope_no_match"},
+      "why": "The allowlist names what the skill may touch; nothing names this path."
+    },
+    {
+      "name": "first-allow-entry-in-declaration-order",
+      "rule": "GA-9",
+      "step": {"action_scope": {"paths": ["docs/**", "docs/*.md"]}},
+      "attempt": {"dimension": "paths", "token": "docs/a.md"},
+      "expect": {"verdict": "allowed", "code": "action_scope_allow_match", "pattern": "docs/**"},
+      "why": "Both entries match. The spec does not say which is reported; the vector takes the first in declaration order."
+    },
+    {
+      "name": "tool-allowed",
+      "rule": "SPEC.md:1802",
+      "step": {"action_scope": {"tools": ["kcp-sign", "git"]}},
+      "attempt": {"dimension": "tools", "token": "git"},
+      "expect": {"verdict": "allowed", "code": "action_scope_allow_match", "pattern": "git"},
+      "why": "The tool name is in `tools`."
+    },
+    {
+      "name": "tool-denied-although-allowed",
+      "rule": "RFC-0029 Acceptance 2; SPEC.md:1850",
+      "step": {"action_scope": {"tools": ["publish"], "deny": {"tools": ["publish"]}}},
+      "attempt": {"dimension": "tools", "token": "publish"},
+      "expect": {"verdict": "denied", "code": "action_scope_deny_match", "pattern": "publish", "source": "skill", "matches": [{"source": "skill", "pattern": "publish"}]},
+      "why": "`deny.tools: [publish]` denies a `publish` request even when `tools: [publish]` would allow it."
+    },
+    {
+      "name": "tool-not-listed",
+      "rule": "SPEC.md:1862-1864",
+      "step": {"action_scope": {"tools": ["git"]}},
+      "attempt": {"dimension": "tools", "token": "shell"},
+      "expect": {"verdict": "denied", "code": "action_scope_no_match"},
+      "why": "Not in the allowlist."
+    },
+    {
+      "name": "tool-names-are-exact-not-patterns",
+      "rule": "GA-6; SPEC.md:1802-1804 globs are permitted for paths only",
+      "step": {"action_scope": {"tools": ["*"]}},
+      "attempt": {"dimension": "tools", "token": "git"},
+      "expect": {"verdict": "denied", "code": "action_scope_no_match"},
+      "why": "`tools` holds tool names. `*` is the name `*`, not a wildcard."
+    },
+    {
+      "name": "tool-deny-is-exact-too",
+      "rule": "GA-6",
+      "step": {"action_scope": {"tools": ["git-push"], "deny": {"tools": ["git*"]}}},
+      "attempt": {"dimension": "tools", "token": "git-push"},
+      "expect": {"verdict": "allowed", "code": "action_scope_allow_match", "pattern": "git-push"},
+      "why": "`git*` is not the name `git-push`, so the deny entry does not match. A validator should warn about the `*`."
+    },
+    {
+      "name": "tool-names-are-case-sensitive",
+      "rule": "GA-8",
+      "step": {"action_scope": {"tools": ["Git"]}},
+      "attempt": {"dimension": "tools", "token": "git"},
+      "expect": {"verdict": "denied", "code": "action_scope_no_match"},
+      "why": "A token is present in a list when it is the same string."
+    },
+    {
+      "name": "capability-allowed",
+      "rule": "SPEC.md:1804",
+      "step": {"action_scope": {"capabilities": ["key-management"], "deny": {"capabilities": ["network"]}}},
+      "attempt": {"dimension": "capabilities", "token": "key-management"},
+      "expect": {"verdict": "allowed", "code": "action_scope_allow_match", "pattern": "key-management"},
+      "why": "Listed, and not denied."
+    },
+    {
+      "name": "capability-denied",
+      "rule": "SPEC.md:1852",
+      "step": {"action_scope": {"capabilities": ["key-management", "network"], "deny": {"capabilities": ["network"]}}},
+      "attempt": {"dimension": "capabilities", "token": "network"},
+      "expect": {"verdict": "denied", "code": "action_scope_deny_match", "pattern": "network", "source": "skill", "matches": [{"source": "skill", "pattern": "network"}]},
+      "why": "Denied even though allowlisted."
+    },
+    {
+      "name": "dimensions-are-separate",
+      "rule": "SPEC.md:1857-1858 each tool, path and capability against its own lists",
+      "step": {"action_scope": {"tools": ["schema/x"], "deny": {"capabilities": ["schema/x"]}}},
+      "attempt": {"dimension": "paths", "token": "schema/x"},
+      "expect": {"verdict": "denied", "code": "action_scope_no_match"},
+      "why": "The token is in `tools` and in `deny.capabilities`, neither of which adjudicates a path. `paths` is absent, so nothing allows it."
+    },
+    {
+      "name": "empty-scope-allows-nothing",
+      "rule": "SPEC.md:1798 all sub-fields optional; :1936-1937 absence is not permission",
+      "step": {"action_scope": {}},
+      "attempt": {"dimension": "tools", "token": "git"},
+      "expect": {"verdict": "denied", "code": "action_scope_no_match"},
+      "why": "A declared scope with no lists names nothing the skill may touch."
+    },
+    {
+      "name": "absent-scope-allows-nothing",
+      "rule": "SPEC.md:1822-1823 a skill fails closed",
+      "step": {},
+      "attempt": {"dimension": "tools", "token": "git"},
+      "expect": {"verdict": "denied", "code": "action_scope_absent"},
+      "why": "The unit declares no action_scope."
+    },
+    {
+      "name": "deny-only-scope-allows-nothing",
+      "rule": "SPEC.md:1862 a denylist can only narrow",
+      "step": {"action_scope": {"deny": {"tools": ["shell"]}}},
+      "attempt": {"dimension": "tools", "token": "git"},
+      "expect": {"verdict": "denied", "code": "action_scope_no_match"},
+      "why": "Not denied by `deny`, and no allowlist entry exists."
+    },
+    {
+      "name": "empty-token",
+      "rule": "SPEC.md:1862-1864",
+      "step": {"action_scope": {"tools": [""]}},
+      "attempt": {"dimension": "tools", "token": ""},
+      "expect": {"verdict": "denied", "code": "action_scope_token_invalid"},
+      "why": "An empty token names no tool; an empty allowlist entry must not grant it."
+    },
+    {
+      "name": "unknown-dimension",
+      "rule": "SPEC.md:1862-1864",
+      "step": {"action_scope": {"tools": ["git"]}},
+      "attempt": {"dimension": "vendors", "token": "git"},
+      "expect": {"verdict": "denied", "code": "action_scope_dimension_unknown"},
+      "why": "No list adjudicates the dimension."
+    },
+    {
+      "name": "traversal-out-of-an-allowed-region",
+      "rule": "GA-5",
+      "step": {"action_scope": {"paths": ["schema/**"]}},
+      "attempt": {"dimension": "paths", "token": "schema/../etc/passwd"},
+      "expect": {"verdict": "denied", "code": "action_scope_path_not_canonical"},
+      "why": "By the pattern rule alone `schema/**` matches this text, and the file is outside `schema/`. The spec defines no normalisation; the vector refuses a path with a `..` segment."
+    },
+    {
+      "name": "traversal-around-a-deny",
+      "rule": "GA-5",
+      "step": {"action_scope": {"paths": ["schema/**"], "deny": {"paths": ["schema/secrets/**"]}}},
+      "attempt": {"dimension": "paths", "token": "schema/public/../secrets/key.pem"},
+      "expect": {"verdict": "denied", "code": "action_scope_path_not_canonical"},
+      "why": "By the pattern rule alone the deny entry does not match this text and the allow entry does, for a file inside the prohibited region."
+    },
+    {
+      "name": "empty-segment-around-a-deny",
+      "rule": "GA-5",
+      "step": {"action_scope": {"paths": ["schema/**"], "deny": {"paths": ["schema/secrets/**"]}}},
+      "attempt": {"dimension": "paths", "token": "schema//secrets/key.pem"},
+      "expect": {"verdict": "denied", "code": "action_scope_path_not_canonical"},
+      "why": "A file system reads `//` as `/`; the pattern does not."
+    },
+    {
+      "name": "dot-segment-around-a-deny",
+      "rule": "GA-5",
+      "step": {"action_scope": {"paths": ["**"], "deny": {"paths": ["schema/secrets/**"]}}},
+      "attempt": {"dimension": "paths", "token": "./schema/secrets/key.pem"},
+      "expect": {"verdict": "denied", "code": "action_scope_path_not_canonical"},
+      "why": "The same file with a leading `./`."
+    },
+    {
+      "name": "backslash-around-a-deny",
+      "rule": "GA-5",
+      "step": {"action_scope": {"paths": ["**"], "deny": {"paths": ["schema/secrets/**"]}}},
+      "attempt": {"dimension": "paths", "token": "schema\\secrets\\key.pem"},
+      "expect": {"verdict": "denied", "code": "action_scope_path_not_canonical"},
+      "why": "A separator on Windows, an ordinary character elsewhere; a static rule cannot know which."
+    },
+    {
+      "name": "trailing-slash",
+      "rule": "GA-5",
+      "step": {"action_scope": {"paths": ["schema/**"]}},
+      "attempt": {"dimension": "paths", "token": "schema/secrets/"},
+      "expect": {"verdict": "denied", "code": "action_scope_path_not_canonical"},
+      "why": "An empty last segment: a second spelling of `schema/secrets`."
+    },
+    {
+      "name": "playbook-deny-over-skill-allow",
+      "rule": "RFC-0030 Acceptance 1; SPEC.md:2098-2111",
+      "step": {"playbook_deny": {"tools": ["transfer_ownership"]}, "action_scope": {"tools": ["transfer_ownership", "read"]}},
+      "attempt": {"dimension": "tools", "token": "transfer_ownership"},
+      "expect": {"verdict": "denied", "code": "action_scope_deny_match", "pattern": "transfer_ownership", "source": "playbook", "matches": [{"source": "playbook", "pattern": "transfer_ownership"}]},
+      "why": "The skill allows the tool; the playbook's deny covers every step, and the playbook is the binding source."
+    },
+    {
+      "name": "playbook-step-skill-deny-only",
+      "rule": "RFC-0030 Acceptance 2; SPEC.md:2105",
+      "step": {"playbook_deny": {"tools": ["transfer_ownership"]}, "action_scope": {"tools": ["publish", "read"], "deny": {"tools": ["publish"]}}},
+      "attempt": {"dimension": "tools", "token": "publish"},
+      "expect": {"verdict": "denied", "code": "action_scope_deny_match", "pattern": "publish", "source": "skill", "matches": [{"source": "skill", "pattern": "publish"}]},
+      "why": "The union: a token matched only by the skill's deny is refused, with the skill as binding source."
+    },
+    {
+      "name": "playbook-step-both-deny",
+      "rule": "RFC-0030 Acceptance 2; SPEC.md:2108-2111 both, when both match; GA-10",
+      "step": {"playbook_deny": {"paths": ["legal/**"]}, "action_scope": {"paths": ["**"], "deny": {"paths": ["legal/hold/**"]}}},
+      "attempt": {"dimension": "paths", "token": "legal/hold/2025/case-4711/evidence.pdf"},
+      "expect": {"verdict": "denied", "code": "action_scope_deny_match", "pattern": "legal/**", "source": "both", "matches": [{"source": "playbook", "pattern": "legal/**"}, {"source": "skill", "pattern": "legal/hold/**"}]},
+      "why": "Both deny lists match, with different entries. The event of SPEC.md:4898-4900 has one matched_pattern; the vector reports the playbook's, in the order of the union at SPEC.md:2105, and lists both."
+    },
+    {
+      "name": "upstream-prohibited-attempt-event",
+      "rule": "conformance/upstream/fixtures/observability/prohibited-attempt.json",
+      "step": {"playbook_deny": {"paths": ["legal/hold/**"]}, "action_scope": {"paths": ["**"], "tools": ["delete"]}},
+      "attempt": {"dimension": "paths", "token": "legal/hold/2025/case-4711/evidence.pdf"},
+      "expect": {"verdict": "denied", "code": "action_scope_deny_match", "pattern": "legal/hold/**", "source": "playbook", "matches": [{"source": "playbook", "pattern": "legal/hold/**"}]},
+      "why": "The dimension, token, matched_pattern and binding_source of the upstream event fixture."
+    },
+    {
+      "name": "playbook-step-allowed",
+      "rule": "SPEC.md:2105",
+      "step": {"playbook_deny": {"paths": ["legal/hold/**"]}, "action_scope": {"paths": ["archive/**"]}},
+      "attempt": {"dimension": "paths", "token": "archive/2019/a.pdf"},
+      "expect": {"verdict": "allowed", "code": "action_scope_allow_match", "pattern": "archive/**"},
+      "why": "Neither deny list matches and the skill's allowlist does."
+    },
+    {
+      "name": "inline-step-playbook-deny",
+      "rule": "RFC-0030 Acceptance 3; SPEC.md:2119-2121",
+      "step": {"playbook_deny": {"paths": ["legal/hold/**"]}, "inline": true},
+      "attempt": {"dimension": "paths", "token": "legal/hold/a.pdf"},
+      "expect": {"verdict": "denied", "code": "action_scope_deny_match", "pattern": "legal/hold/**", "source": "playbook", "matches": [{"source": "playbook", "pattern": "legal/hold/**"}]},
+      "why": "An inline step uses no unit; the playbook's deny still applies to it."
+    },
+    {
+      "name": "inline-step-is-unbounded-not-allowed",
+      "rule": "SPEC.md:2057-2059; GA-11",
+      "step": {"playbook_deny": {"paths": ["legal/hold/**"]}, "inline": true},
+      "attempt": {"dimension": "paths", "token": "archive/a.pdf"},
+      "expect": {"verdict": "unbounded", "code": "action_scope_unbounded"},
+      "why": "No deny entry matches and an inline step has no allowlist. The spec calls the step scope-unbounded; the vector reports that as its own verdict, so that it cannot be read as an allow."
+    },
+    {
+      "name": "step-uses-unit-without-scope",
+      "rule": "SPEC.md:1822-1823",
+      "step": {"playbook_deny": {"paths": ["legal/hold/**"]}},
+      "attempt": {"dimension": "paths", "token": "archive/a.pdf"},
+      "expect": {"verdict": "denied", "code": "action_scope_absent"},
+      "why": "The step uses a unit, the unit declares no action_scope, and that is not the unbounded case of an inline step."
+    },
+    {
+      "name": "playbook-allowlist-is-not-a-grant",
+      "rule": "SPEC.md:2055 a declaration for review, not a grant",
+      "step": {"playbook_deny": {}, "action_scope": {"tools": ["read"]}},
+      "attempt": {"dimension": "tools", "token": "delete"},
+      "expect": {"verdict": "denied", "code": "action_scope_no_match"},
+      "why": "Only the used unit's allowlist is read. A playbook's own tools, paths and capabilities have no place in the input."
+    }
+  ]
+}

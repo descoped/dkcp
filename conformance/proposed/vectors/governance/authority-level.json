@@ -1,0 +1,632 @@
+{
+  "_note": "Proposed vectors for findings G3 and C2 (docs/spec-findings.md): the effective authority level of SPEC §3.13 is a pure function and upstream has no vector for it. Every expected value was derived by hand from the spec text at tag v0.34.0 and the derivation is in each vector's `why`; no implementation produced any of them. The rule: each source resolves to a level or to none; a source with no level is excluded; the effective level is the minimum over the rest; `binding` lists every source that holds it, subjects first, then inline levels, then grant_ceiling sources, each in declaration order. A source that cannot be read or resolved ranks below every level, so the result is `none`. Where a vector settles a case the spec leaves open or decides against a sentence of the spec, `why` says so and names the entry in docs/findings-inbox/governance.md.",
+  "_finding": ["G3", "C2"],
+  "spec": "SPEC.md §3.13, §4.23, §4.3a (skill authority ceiling), §4.3b (effective authority), §7; RFC-0025, RFC-0029",
+  "vectors": [
+    {
+      "name": "spec-example-one-binding-source",
+      "rule": "SPEC.md:1468 minimum; :1471 binding source; RFC-0025 Complete Example",
+      "manifest": {
+        "authority_level_scale": ["observe", "explain", "suggest", "prepare", "commit"],
+        "task_types": [{"id": "change-formal-status", "authority_level": "explain"}],
+        "agents": [{"id": "lara-compliance", "authority_level": "prepare"}],
+        "units": [{"id": "gdpr-art-30-processing-log", "authority_level": "suggest"}],
+        "grant_ceiling": {
+          "sources": [
+            {"id": "org-risk-policy", "authority_level": "prepare"},
+            {"id": "org-data-policy", "authority_level": "suggest"},
+            {"id": "regulatory-constraint", "unit_ref": "gdpr-art-30-processing-log"},
+            {"id": "task-type-ceiling", "task_type_ref": "change-formal-status"},
+            {"id": "agent-capability-ceiling", "agent_ref": "lara-compliance"},
+            {"id": "customer-setting", "authority_level": "prepare"}
+          ],
+          "mandatory_sources": ["org-risk-policy", "org-data-policy"]
+        }
+      },
+      "request": {},
+      "expect": {"status": "level", "level": "explain", "binding": [{"origin": "grant_ceiling", "id": "task-type-ceiling"}], "codes": []},
+      "why": "The sources resolve to prepare, suggest, suggest, explain, prepare, prepare. The minimum is explain, held by task-type-ceiling alone. Both mandatory sources are present. The same manifest as conformance/upstream/fixtures/level3/valid-grant-ceiling-refs.yaml, and the answer RFC-0025 prints."
+    },
+    {
+      "name": "tie-names-every-binding-source",
+      "rule": "SPEC.md:1471 which source(s); RFC-0025 'which source(s) tied for the minimum'",
+      "manifest": {
+        "authority_level_scale": ["observe", "explain", "suggest", "prepare", "commit"],
+        "units": [{"id": "gdpr-log", "authority_level": "suggest"}],
+        "grant_ceiling": {"sources": [
+          {"id": "org-risk-policy", "authority_level": "prepare"},
+          {"id": "org-data-policy", "authority_level": "suggest"},
+          {"id": "regulatory-constraint", "unit_ref": "gdpr-log"},
+          {"id": "customer-setting", "authority_level": "prepare"}
+        ]}
+      },
+      "request": {},
+      "expect": {"status": "level", "level": "suggest", "binding": [{"origin": "grant_ceiling", "id": "org-data-policy"}, {"origin": "grant_ceiling", "id": "regulatory-constraint"}], "codes": []},
+      "why": "prepare, suggest, suggest, prepare: the minimum is suggest and two sources hold it."
+    },
+    {
+      "name": "tie-order-is-declaration-order",
+      "rule": "RFC-0025 Open Question 3; GA-14",
+      "manifest": {
+        "authority_level_scale": ["observe", "explain", "suggest", "prepare", "commit"],
+        "units": [{"id": "gdpr-log", "authority_level": "suggest"}],
+        "grant_ceiling": {"sources": [
+          {"id": "customer-setting", "authority_level": "prepare"},
+          {"id": "regulatory-constraint", "unit_ref": "gdpr-log"},
+          {"id": "org-data-policy", "authority_level": "suggest"},
+          {"id": "org-risk-policy", "authority_level": "prepare"}
+        ]}
+      },
+      "request": {},
+      "expect": {"status": "level", "level": "suggest", "binding": [{"origin": "grant_ceiling", "id": "regulatory-constraint"}, {"origin": "grant_ceiling", "id": "org-data-policy"}], "codes": []},
+      "why": "The sources of the previous vector in reverse. The level is the same (the minimum does not depend on order); the tied sources are listed in the order they are declared. The spec leaves the order open."
+    },
+    {
+      "name": "single-inline-source",
+      "rule": "SPEC.md:1468",
+      "manifest": {
+        "authority_level_scale": ["observe", "explain", "suggest", "prepare", "commit"],
+        "grant_ceiling": {"sources": [{"id": "org-policy", "authority_level": "commit"}]}
+      },
+      "request": {},
+      "expect": {"status": "level", "level": "commit", "binding": [{"origin": "grant_ceiling", "id": "org-policy"}], "codes": []},
+      "why": "One source; it is the minimum and it binds, also at the top of the scale."
+    },
+    {
+      "name": "referenced-entity-without-level-is-excluded",
+      "rule": "SPEC.md:1465-1467",
+      "manifest": {
+        "authority_level_scale": ["observe", "explain", "suggest", "prepare", "commit"],
+        "agents": [{"id": "bot"}],
+        "grant_ceiling": {"sources": [
+          {"id": "org-policy", "authority_level": "prepare"},
+          {"id": "agent-ceiling", "agent_ref": "bot"}
+        ]}
+      },
+      "request": {},
+      "expect": {"status": "level", "level": "prepare", "binding": [{"origin": "grant_ceiling", "id": "org-policy"}], "codes": []},
+      "why": "The agent declares no authority_level, so agent-ceiling is non-binding and excluded. The minimum over the rest is prepare."
+    },
+    {
+      "name": "no-source-binds",
+      "rule": "SPEC.md:1465-1467 absence is not itself a grant; GA-3",
+      "manifest": {
+        "authority_level_scale": ["observe", "explain", "suggest", "prepare", "commit"],
+        "task_types": [{"id": "triage"}],
+        "agents": [{"id": "bot"}],
+        "grant_ceiling": {"sources": [
+          {"id": "agent-ceiling", "agent_ref": "bot"},
+          {"id": "task-ceiling", "task_type_ref": "triage"}
+        ]}
+      },
+      "request": {},
+      "expect": {"status": "none", "binding": [], "codes": ["grant_ceiling_no_binding_source"]},
+      "why": "Both sources are excluded, so the minimum is over nothing. The spec does not define that case. Reading it as no ceiling would turn two missing levels into the top level; the vector reads a declared grant_ceiling that binds nothing as no authority."
+    },
+    {
+      "name": "empty-sources-list",
+      "rule": "GA-3",
+      "manifest": {
+        "authority_level_scale": ["observe", "explain", "suggest", "prepare", "commit"],
+        "grant_ceiling": {"sources": []}
+      },
+      "request": {},
+      "expect": {"status": "none", "binding": [], "codes": ["grant_ceiling_no_binding_source"]},
+      "why": "A grant_ceiling with no source: the same empty minimum."
+    },
+    {
+      "name": "scale-declared-nothing-else",
+      "rule": "SPEC.md:1482-1485 left unconstrained",
+      "manifest": {
+        "authority_level_scale": ["observe", "explain", "suggest", "prepare", "commit"],
+        "task_types": [{"id": "undeclared-ceiling-task"}]
+      },
+      "request": {"subjects": [{"kind": "task_type", "id": "undeclared-ceiling-task"}]},
+      "expect": {"status": "unconstrained", "binding": [], "codes": []},
+      "why": "No grant_ceiling and no level on the task type: the spec's own word is 'unconstrained', and the manifest is valid with the warning authority_ceiling_undeclared (conformance/upstream/fixtures/level2/valid-authority-ceiling-undeclared-warning.yaml). The warning belongs to a validator, not to this evaluation."
+    },
+    {
+      "name": "manifest-without-any-of-it",
+      "rule": "SPEC.md:1516-1518 backward compatible",
+      "manifest": {},
+      "request": {},
+      "expect": {"status": "unconstrained", "binding": [], "codes": []},
+      "why": "A manifest from before v0.27. The mechanism is not in use and sets no ceiling."
+    },
+    {
+      "name": "own-levels-without-a-grant-ceiling",
+      "rule": "SPEC.md:1412-1413 declaring authority_level anywhere means at most this level; GA-12",
+      "manifest": {
+        "authority_level_scale": ["observe", "explain", "suggest", "prepare", "commit"],
+        "task_types": [{"id": "propose-applicable-requirements", "authority_level": "suggest"}],
+        "agents": [{"id": "lara-compliance", "authority_level": "prepare"}],
+        "units": [{"id": "overview", "authority_level": "observe"}]
+      },
+      "request": {"subjects": [
+        {"kind": "task_type", "id": "propose-applicable-requirements"},
+        {"kind": "agent", "id": "lara-compliance"},
+        {"kind": "unit", "id": "overview"}
+      ]},
+      "expect": {"status": "level", "level": "observe", "binding": [{"origin": "subject", "id": "overview"}], "codes": []},
+      "why": "The declarations of conformance/upstream/fixtures/level2/valid-authority-level-inline.yaml, for a request by that agent, of that task type, on that unit. Each declares 'at most this level': suggest, prepare, observe. The minimum is observe, held by the unit."
+    },
+    {
+      "name": "subject-below-the-grant-ceiling",
+      "rule": "SPEC.md:1412-1413; GA-12",
+      "manifest": {
+        "authority_level_scale": ["observe", "explain", "suggest", "prepare", "commit"],
+        "task_types": [{"id": "change-formal-status", "authority_level": "explain"}],
+        "grant_ceiling": {"sources": [{"id": "org-policy", "authority_level": "prepare"}]}
+      },
+      "request": {"subjects": [{"kind": "task_type", "id": "change-formal-status"}]},
+      "expect": {"status": "level", "level": "explain", "binding": [{"origin": "subject", "id": "change-formal-status"}], "codes": []},
+      "why": "The grant_ceiling does not cite the task type. The task type still declares 'at most explain' for itself, which is below prepare. The spec does not say whether an entity's own level applies when no source cites it; the vector applies it, since a further source can only lower the minimum."
+    },
+    {
+      "name": "subject-tied-with-the-source-that-cites-it",
+      "rule": "SPEC.md:1471",
+      "manifest": {
+        "authority_level_scale": ["observe", "explain", "suggest", "prepare", "commit"],
+        "task_types": [{"id": "change-formal-status", "authority_level": "explain"}],
+        "grant_ceiling": {"sources": [{"id": "task-type-ceiling", "task_type_ref": "change-formal-status"}]}
+      },
+      "request": {"subjects": [{"kind": "task_type", "id": "change-formal-status"}]},
+      "expect": {"status": "level", "level": "explain", "binding": [{"origin": "subject", "id": "change-formal-status"}, {"origin": "grant_ceiling", "id": "task-type-ceiling"}], "codes": []},
+      "why": "The subject and the source both resolve to the task type's explain. Both hold the minimum; subjects are listed before grant_ceiling sources."
+    },
+    {
+      "name": "unknown-level-inline",
+      "rule": "RFC-0029 Design: a token off the scale ranks below everything; GA-2",
+      "manifest": {
+        "authority_level_scale": ["observe", "explain", "suggest", "prepare", "commit"],
+        "grant_ceiling": {"sources": [
+          {"id": "org-policy", "authority_level": "observe"},
+          {"id": "customer-setting", "authority_level": "approve"}
+        ]}
+      },
+      "request": {},
+      "expect": {"status": "none", "binding": [{"origin": "grant_ceiling", "id": "customer-setting"}], "codes": ["authority_level_unknown"]},
+      "why": "`approve` is not on the scale. SPEC.md:3693 says to ignore it at run time, which would drop the customer's ceiling; RFC-0029 says it ranks below everything. The vector follows RFC-0029: the source ranks below observe and the result is none."
+    },
+    {
+      "name": "unknown-level-on-a-referenced-unit",
+      "rule": "GA-2",
+      "manifest": {
+        "authority_level_scale": ["observe", "explain", "suggest", "prepare", "commit"],
+        "units": [{"id": "gdpr-log", "authority_level": "sugest"}],
+        "grant_ceiling": {"sources": [
+          {"id": "regulatory-constraint", "unit_ref": "gdpr-log"},
+          {"id": "org-policy", "authority_level": "commit"}
+        ]}
+      },
+      "request": {},
+      "expect": {"status": "none", "binding": [{"origin": "grant_ceiling", "id": "regulatory-constraint"}], "codes": ["authority_level_unknown"]},
+      "why": "A typo in a regulatory ceiling. Ignored, it would leave commit; read as the most restrictive value, it leaves none."
+    },
+    {
+      "name": "level-names-are-case-sensitive",
+      "rule": "GA-1",
+      "manifest": {
+        "authority_level_scale": ["observe", "explain", "suggest", "prepare", "commit"],
+        "grant_ceiling": {"sources": [{"id": "org-policy", "authority_level": "Commit"}]}
+      },
+      "request": {},
+      "expect": {"status": "none", "binding": [{"origin": "grant_ceiling", "id": "org-policy"}], "codes": ["authority_level_unknown"]},
+      "why": "`Commit` is not the string `commit`. The spec gives no folding rule, so the value is not on the scale."
+    },
+    {
+      "name": "empty-level-is-declared-not-absent",
+      "rule": "GA-2",
+      "manifest": {
+        "authority_level_scale": ["observe", "explain", "suggest", "prepare", "commit"],
+        "agents": [{"id": "bot", "authority_level": ""}],
+        "grant_ceiling": {"sources": [
+          {"id": "agent-ceiling", "agent_ref": "bot"},
+          {"id": "org-policy", "authority_level": "prepare"}
+        ]}
+      },
+      "request": {},
+      "expect": {"status": "none", "binding": [{"origin": "grant_ceiling", "id": "agent-ceiling"}], "codes": ["authority_level_unknown"]},
+      "why": "The agent declares a level and its value, the empty string, is not on the scale. Only an absent field is non-binding."
+    },
+    {
+      "name": "levels-without-a-scale",
+      "rule": "GA-1",
+      "manifest": {
+        "grant_ceiling": {"sources": [{"id": "org-policy", "authority_level": "observe"}]}
+      },
+      "request": {},
+      "expect": {"status": "none", "binding": [{"origin": "grant_ceiling", "id": "org-policy"}], "codes": ["authority_scale_undeclared"]},
+      "why": "The manifest declares no authority_level_scale. The spec calls the scale fixed and also has the manifest declare it, and does not say what a level means without the declaration. The vector takes the declaration as what puts a level on the scale: without it no level is known."
+    },
+    {
+      "name": "empty-scale",
+      "rule": "GA-1",
+      "manifest": {
+        "authority_level_scale": [],
+        "grant_ceiling": {"sources": [{"id": "org-policy", "authority_level": "observe"}]}
+      },
+      "request": {},
+      "expect": {"status": "none", "binding": [{"origin": "grant_ceiling", "id": "org-policy"}], "codes": ["authority_scale_empty"]},
+      "why": "A declared scale with no level: no level is on it."
+    },
+    {
+      "name": "scale-with-a-repeated-level",
+      "rule": "SPEC.md:1410 the scale is total; GA-1",
+      "manifest": {
+        "authority_level_scale": ["observe", "suggest", "observe", "commit"],
+        "grant_ceiling": {"sources": [{"id": "org-policy", "authority_level": "suggest"}]}
+      },
+      "request": {},
+      "expect": {"status": "none", "binding": [{"origin": "grant_ceiling", "id": "org-policy"}], "codes": ["authority_scale_duplicate_level"]},
+      "why": "`observe` is both below and above `suggest`, so the list is not a total order and no comparison on it means anything."
+    },
+    {
+      "name": "declared-scale-of-two-levels",
+      "rule": "SPEC.md:1399-1408 declared once, manifest-wide; GA-1",
+      "manifest": {
+        "authority_level_scale": ["low", "high"],
+        "grant_ceiling": {"sources": [
+          {"id": "a", "authority_level": "high"},
+          {"id": "b", "authority_level": "low"}
+        ]}
+      },
+      "request": {},
+      "expect": {"status": "level", "level": "low", "binding": [{"origin": "grant_ceiling", "id": "b"}], "codes": []},
+      "why": "The minimum is taken in the order the manifest declares. That the scale is not the fixed five is for a validator to report; the capping table of SPEC.md:1492-1498 has no row for these names."
+    },
+    {
+      "name": "standard-name-off-a-declared-scale",
+      "rule": "SPEC.md:3693 a value not in the declared scale; GA-1",
+      "manifest": {
+        "authority_level_scale": ["low", "high"],
+        "grant_ceiling": {"sources": [{"id": "a", "authority_level": "commit"}]}
+      },
+      "request": {},
+      "expect": {"status": "none", "binding": [{"origin": "grant_ceiling", "id": "a"}], "codes": ["authority_level_unknown"]},
+      "why": "`commit` is a level of the fixed scale and is not on the scale this manifest declares."
+    },
+    {
+      "name": "unknown-references",
+      "rule": "conformance/upstream/fixtures/level3/invalid-grant-ceiling-unknown-refs; GA-13",
+      "manifest": {
+        "authority_level_scale": ["observe", "explain", "suggest", "prepare", "commit"],
+        "units": [{"id": "overview"}],
+        "grant_ceiling": {"sources": [
+          {"id": "bad-unit-ref", "unit_ref": "nonexistent-unit"},
+          {"id": "bad-task-type-ref", "task_type_ref": "nonexistent-task-type"},
+          {"id": "bad-agent-ref", "agent_ref": "nonexistent-agent"}
+        ]}
+      },
+      "request": {},
+      "expect": {"status": "none", "binding": [{"origin": "grant_ceiling", "id": "bad-unit-ref"}, {"origin": "grant_ceiling", "id": "bad-task-type-ref"}, {"origin": "grant_ceiling", "id": "bad-agent-ref"}], "codes": ["grant_ceiling_reference_unknown"]},
+      "why": "The upstream fixture expects the manifest to be invalid with one error per source. §7 does not list the case. A source that names nothing cannot be resolved; it is not the non-binding case of SPEC.md:1465, which is an entity that exists and declares no level."
+    },
+    {
+      "name": "source-with-a-level-and-a-reference",
+      "rule": "conformance/upstream/fixtures/level3/invalid-grant-ceiling-mutually-exclusive; GA-13",
+      "manifest": {
+        "authority_level_scale": ["observe", "explain", "suggest", "prepare", "commit"],
+        "task_types": [{"id": "t1", "authority_level": "explain"}],
+        "grant_ceiling": {"sources": [{"id": "bad-source", "authority_level": "prepare", "task_type_ref": "t1"}]}
+      },
+      "request": {},
+      "expect": {"status": "none", "binding": [{"origin": "grant_ceiling", "id": "bad-source"}], "codes": ["grant_ceiling_source_ambiguous"]},
+      "why": "The upstream fixture expects an error: exactly one of the four fields must be present. Neither prepare nor explain is taken."
+    },
+    {
+      "name": "source-with-two-references",
+      "rule": "GA-13",
+      "manifest": {
+        "authority_level_scale": ["observe", "explain", "suggest", "prepare", "commit"],
+        "units": [{"id": "u", "authority_level": "commit"}],
+        "agents": [{"id": "bot", "authority_level": "commit"}],
+        "grant_ceiling": {"sources": [{"id": "two", "unit_ref": "u", "agent_ref": "bot"}]}
+      },
+      "request": {},
+      "expect": {"status": "none", "binding": [{"origin": "grant_ceiling", "id": "two"}], "codes": ["grant_ceiling_source_ambiguous"]},
+      "why": "The same rule for two references, which the upstream fixture does not cover."
+    },
+    {
+      "name": "source-with-nothing",
+      "rule": "GA-13",
+      "manifest": {
+        "authority_level_scale": ["observe", "explain", "suggest", "prepare", "commit"],
+        "grant_ceiling": {"sources": [
+          {"id": "org-policy", "authority_level": "prepare"},
+          {"id": "placeholder"}
+        ]}
+      },
+      "request": {},
+      "expect": {"status": "none", "binding": [{"origin": "grant_ceiling", "id": "placeholder"}], "codes": ["grant_ceiling_source_empty"]},
+      "why": "A source with neither a level nor a reference. It is malformed, not non-binding: SPEC.md:1465 excludes a source whose referenced entity has no level, and this source references nothing."
+    },
+    {
+      "name": "missing-mandatory-source",
+      "rule": "SPEC.md:1478-1481; conformance/upstream/fixtures/level3/invalid-grant-ceiling-missing-mandatory-source",
+      "manifest": {
+        "authority_level_scale": ["observe", "explain", "suggest", "prepare", "commit"],
+        "grant_ceiling": {
+          "sources": [{"id": "org-risk-policy", "authority_level": "prepare"}],
+          "mandatory_sources": ["org-risk-policy", "org-data-policy"]
+        }
+      },
+      "request": {},
+      "expect": {"status": "none", "binding": [], "codes": ["grant_ceiling_mandatory_source_missing"]},
+      "why": "org-data-policy is mandatory and not cited: a manifest error. No source is at fault, so none is listed as binding; the code names the cause."
+    },
+    {
+      "name": "mandatory-source-that-sets-no-ceiling",
+      "rule": "SPEC.md:1480-1481 silently dropped; GA-3",
+      "manifest": {
+        "authority_level_scale": ["observe", "explain", "suggest", "prepare", "commit"],
+        "units": [{"id": "data-policy"}],
+        "grant_ceiling": {
+          "sources": [
+            {"id": "org-risk-policy", "authority_level": "prepare"},
+            {"id": "org-data-policy", "unit_ref": "data-policy"}
+          ],
+          "mandatory_sources": ["org-risk-policy", "org-data-policy"]
+        }
+      },
+      "request": {},
+      "expect": {"status": "none", "binding": [], "codes": ["grant_ceiling_mandatory_source_non_binding"]},
+      "why": "org-data-policy is cited, and the unit it references declares no level, so by SPEC.md:1465 it is excluded. The policy is dropped as surely as if the source were missing, which is what mandatory_sources exists to prevent. The spec does not cover the case; the vector treats it as the missing case."
+    },
+    {
+      "name": "duplicate-source-id",
+      "rule": "RFC-0025 field table: id is a stable identifier used in the trace; GA-14",
+      "manifest": {
+        "authority_level_scale": ["observe", "explain", "suggest", "prepare", "commit"],
+        "grant_ceiling": {"sources": [
+          {"id": "policy", "authority_level": "prepare"},
+          {"id": "policy", "authority_level": "suggest"}
+        ]}
+      },
+      "request": {},
+      "expect": {"status": "level", "level": "suggest", "binding": [{"origin": "grant_ceiling", "id": "policy"}], "codes": ["grant_ceiling_source_duplicate_id"]},
+      "why": "The spec does not require source ids to be unique. Both sources take part in the minimum, so neither can hide the other, and a validator is told."
+    },
+    {
+      "name": "chain-through-an-entity-ceiling",
+      "rule": "RFC-0025 'transitively through that entity's own grant_ceiling'; GA-4",
+      "manifest": {
+        "authority_level_scale": ["observe", "explain", "suggest", "prepare", "commit"],
+        "task_types": [{"id": "triage", "grant_ceiling": {"sources": [{"id": "agent", "agent_ref": "bot"}]}}],
+        "agents": [{"id": "bot", "authority_level": "prepare"}],
+        "grant_ceiling": {"sources": [
+          {"id": "org-policy", "authority_level": "commit"},
+          {"id": "task-ceiling", "task_type_ref": "triage"}
+        ]}
+      },
+      "request": {},
+      "expect": {"status": "level", "level": "prepare", "binding": [{"origin": "grant_ceiling", "id": "task-ceiling"}], "codes": []},
+      "why": "The task type has no level of its own and a grant_ceiling whose one source resolves to the agent's prepare. task-ceiling takes that. The spec's grammar shows a root block only; the chain exists once an entity may carry a block, which the cycle rule assumes."
+    },
+    {
+      "name": "chain-entity-level-above-its-ceiling",
+      "rule": "GA-4",
+      "manifest": {
+        "authority_level_scale": ["observe", "explain", "suggest", "prepare", "commit"],
+        "task_types": [{"id": "triage", "authority_level": "commit", "grant_ceiling": {"sources": [{"id": "agent", "agent_ref": "bot"}]}}],
+        "agents": [{"id": "bot", "authority_level": "suggest"}],
+        "grant_ceiling": {"sources": [{"id": "task-ceiling", "task_type_ref": "triage"}]}
+      },
+      "request": {},
+      "expect": {"status": "level", "level": "suggest", "binding": [{"origin": "grant_ceiling", "id": "task-ceiling"}], "codes": []},
+      "why": "An entity with a level and a block contributes the lower of the two: min(commit, suggest)."
+    },
+    {
+      "name": "chain-entity-level-below-its-ceiling",
+      "rule": "GA-4",
+      "manifest": {
+        "authority_level_scale": ["observe", "explain", "suggest", "prepare", "commit"],
+        "task_types": [{"id": "triage", "authority_level": "explain", "grant_ceiling": {"sources": [{"id": "agent", "agent_ref": "bot"}]}}],
+        "agents": [{"id": "bot", "authority_level": "prepare"}],
+        "grant_ceiling": {"sources": [{"id": "task-ceiling", "task_type_ref": "triage"}]}
+      },
+      "request": {},
+      "expect": {"status": "level", "level": "explain", "binding": [{"origin": "grant_ceiling", "id": "task-ceiling"}], "codes": []},
+      "why": "min(explain, prepare)."
+    },
+    {
+      "name": "cycle-of-two",
+      "rule": "SPEC.md:1474-1477; :3702; RFC-0025 Conformance: a test MUST include a cycle case",
+      "manifest": {
+        "authority_level_scale": ["observe", "explain", "suggest", "prepare", "commit"],
+        "task_types": [
+          {"id": "a", "grant_ceiling": {"sources": [{"id": "via-b", "task_type_ref": "b"}]}},
+          {"id": "b", "grant_ceiling": {"sources": [{"id": "via-a", "task_type_ref": "a"}]}}
+        ],
+        "grant_ceiling": {"sources": [
+          {"id": "task-ceiling", "task_type_ref": "a"},
+          {"id": "org-policy", "authority_level": "observe"}
+        ]}
+      },
+      "request": {},
+      "expect": {"status": "none", "binding": [{"origin": "grant_ceiling", "id": "task-ceiling"}], "codes": ["grant_ceiling_reference_cycle"]},
+      "why": "a resolves through b, which resolves through a: the chain revisits a. A manifest error. This is the shape RFC-0025 Open Question 2a names; upstream has no cycle fixture."
+    },
+    {
+      "name": "cycle-of-one",
+      "rule": "SPEC.md:1474-1477",
+      "manifest": {
+        "authority_level_scale": ["observe", "explain", "suggest", "prepare", "commit"],
+        "task_types": [{"id": "a", "authority_level": "commit", "grant_ceiling": {"sources": [{"id": "self", "task_type_ref": "a"}]}}],
+        "grant_ceiling": {"sources": [{"id": "task-ceiling", "task_type_ref": "a"}]}
+      },
+      "request": {},
+      "expect": {"status": "none", "binding": [{"origin": "grant_ceiling", "id": "task-ceiling"}], "codes": ["grant_ceiling_reference_cycle"]},
+      "why": "The task type's own block references the task type. Its own level does not rescue it."
+    },
+    {
+      "name": "cycle-across-kinds",
+      "rule": "SPEC.md:1474-1477 unit_ref / task_type_ref / agent_ref",
+      "manifest": {
+        "authority_level_scale": ["observe", "explain", "suggest", "prepare", "commit"],
+        "units": [{"id": "u", "grant_ceiling": {"sources": [{"id": "s", "agent_ref": "g"}]}}],
+        "agents": [{"id": "g", "grant_ceiling": {"sources": [{"id": "s", "task_type_ref": "t"}]}}],
+        "task_types": [{"id": "t", "grant_ceiling": {"sources": [{"id": "s", "unit_ref": "u"}]}}],
+        "grant_ceiling": {"sources": [{"id": "regulatory", "unit_ref": "u"}]}
+      },
+      "request": {},
+      "expect": {"status": "none", "binding": [{"origin": "grant_ceiling", "id": "regulatory"}], "codes": ["grant_ceiling_reference_cycle"]},
+      "why": "unit u, agent g, task type t, unit u: the visited set spans the three collections."
+    },
+    {
+      "name": "reference-into-a-cycle",
+      "rule": "SPEC.md:1474-1477",
+      "manifest": {
+        "authority_level_scale": ["observe", "explain", "suggest", "prepare", "commit"],
+        "task_types": [
+          {"id": "entry", "authority_level": "observe", "grant_ceiling": {"sources": [{"id": "s", "task_type_ref": "a"}]}},
+          {"id": "a", "grant_ceiling": {"sources": [{"id": "s", "task_type_ref": "b"}]}},
+          {"id": "b", "grant_ceiling": {"sources": [{"id": "s", "task_type_ref": "a"}]}}
+        ],
+        "grant_ceiling": {"sources": [{"id": "task-ceiling", "task_type_ref": "entry"}]}
+      },
+      "request": {},
+      "expect": {"status": "none", "binding": [{"origin": "grant_ceiling", "id": "task-ceiling"}], "codes": ["grant_ceiling_reference_cycle"]},
+      "why": "entry is not on the cycle; its chain reaches it (entry, a, b, a)."
+    },
+    {
+      "name": "same-id-in-two-collections-is-no-cycle",
+      "rule": "SPEC.md:1431, 1434 ids are unique within a collection",
+      "manifest": {
+        "authority_level_scale": ["observe", "explain", "suggest", "prepare", "commit"],
+        "task_types": [{"id": "x", "grant_ceiling": {"sources": [{"id": "s", "agent_ref": "x"}]}}],
+        "agents": [{"id": "x", "authority_level": "suggest"}],
+        "grant_ceiling": {"sources": [{"id": "task-ceiling", "task_type_ref": "x"}]}
+      },
+      "request": {},
+      "expect": {"status": "level", "level": "suggest", "binding": [{"origin": "grant_ceiling", "id": "task-ceiling"}], "codes": []},
+      "why": "Task type x and agent x are two entities. The chain is task type x, agent x and ends."
+    },
+    {
+      "name": "mandatory-sources-bind-every-block",
+      "rule": "SPEC.md:1478-1480 MUST appear in every grant_ceiling block in the manifest; GA-4",
+      "manifest": {
+        "authority_level_scale": ["observe", "explain", "suggest", "prepare", "commit"],
+        "task_types": [{"id": "triage", "grant_ceiling": {"sources": [{"id": "local", "authority_level": "suggest"}]}}],
+        "grant_ceiling": {
+          "sources": [
+            {"id": "org-policy", "authority_level": "prepare"},
+            {"id": "task-ceiling", "task_type_ref": "triage"}
+          ],
+          "mandatory_sources": ["org-policy"]
+        }
+      },
+      "request": {},
+      "expect": {"status": "none", "binding": [{"origin": "grant_ceiling", "id": "task-ceiling"}], "codes": ["grant_ceiling_mandatory_source_missing"]},
+      "why": "The task type's block omits org-policy. That block is in error, so the source that resolves through it cannot be resolved."
+    },
+    {
+      "name": "chain-of-eight-references",
+      "rule": "GA-4 (no depth limit in the spec)",
+      "manifest": {
+        "authority_level_scale": ["observe", "explain", "suggest", "prepare", "commit"],
+        "task_types": [
+          {"id": "t1", "grant_ceiling": {"sources": [{"id": "s", "task_type_ref": "t2"}]}},
+          {"id": "t2", "grant_ceiling": {"sources": [{"id": "s", "task_type_ref": "t3"}]}},
+          {"id": "t3", "grant_ceiling": {"sources": [{"id": "s", "task_type_ref": "t4"}]}},
+          {"id": "t4", "grant_ceiling": {"sources": [{"id": "s", "task_type_ref": "t5"}]}},
+          {"id": "t5", "grant_ceiling": {"sources": [{"id": "s", "task_type_ref": "t6"}]}},
+          {"id": "t6", "grant_ceiling": {"sources": [{"id": "s", "task_type_ref": "t7"}]}},
+          {"id": "t7", "grant_ceiling": {"sources": [{"id": "s", "task_type_ref": "t8"}]}},
+          {"id": "t8", "authority_level": "explain"}
+        ],
+        "grant_ceiling": {"sources": [{"id": "task-ceiling", "task_type_ref": "t1"}]}
+      },
+      "request": {},
+      "expect": {"status": "level", "level": "explain", "binding": [{"origin": "grant_ceiling", "id": "task-ceiling"}], "codes": []},
+      "why": "Eight references are followed: the root source to t1, then t1 to t2 and on to t8. Eight is the proposed limit, so the chain resolves to t8's explain."
+    },
+    {
+      "name": "chain-of-nine-references",
+      "rule": "GA-4 (no depth limit in the spec)",
+      "manifest": {
+        "authority_level_scale": ["observe", "explain", "suggest", "prepare", "commit"],
+        "task_types": [
+          {"id": "t1", "grant_ceiling": {"sources": [{"id": "s", "task_type_ref": "t2"}]}},
+          {"id": "t2", "grant_ceiling": {"sources": [{"id": "s", "task_type_ref": "t3"}]}},
+          {"id": "t3", "grant_ceiling": {"sources": [{"id": "s", "task_type_ref": "t4"}]}},
+          {"id": "t4", "grant_ceiling": {"sources": [{"id": "s", "task_type_ref": "t5"}]}},
+          {"id": "t5", "grant_ceiling": {"sources": [{"id": "s", "task_type_ref": "t6"}]}},
+          {"id": "t6", "grant_ceiling": {"sources": [{"id": "s", "task_type_ref": "t7"}]}},
+          {"id": "t7", "grant_ceiling": {"sources": [{"id": "s", "task_type_ref": "t8"}]}},
+          {"id": "t8", "grant_ceiling": {"sources": [{"id": "s", "task_type_ref": "t9"}]}},
+          {"id": "t9", "authority_level": "explain"}
+        ],
+        "grant_ceiling": {"sources": [{"id": "task-ceiling", "task_type_ref": "t1"}]}
+      },
+      "request": {},
+      "expect": {"status": "none", "binding": [{"origin": "grant_ceiling", "id": "task-ceiling"}], "codes": ["grant_ceiling_reference_depth_exceeded"]},
+      "why": "Nine references, one over the proposed limit. The chain is refused, not cut short: a ceiling that was not reached must not read as absent."
+    },
+    {
+      "name": "skill-ceiling-under-a-commit-step",
+      "rule": "RFC-0029 Acceptance 1; SPEC.md:1834-1842, 1991-1996",
+      "manifest": {
+        "authority_level_scale": ["observe", "explain", "suggest", "prepare", "commit"],
+        "units": [{"id": "regelverksagent", "authority_level": "suggest"}]
+      },
+      "request": {
+        "subjects": [{"kind": "unit", "id": "regelverksagent"}],
+        "levels": [{"label": "step:publish", "authority_level": "commit"}, {"label": "playbook:cut-release", "authority_level": "commit"}]
+      },
+      "expect": {"status": "level", "level": "suggest", "binding": [{"origin": "subject", "id": "regelverksagent"}], "codes": []},
+      "why": "A kind: skill with authority_level suggest used by a step granted commit resolves to suggest, with the skill as the binding source."
+    },
+    {
+      "name": "omitted-step-level-is-dropped",
+      "rule": "SPEC.md:1998-2001",
+      "manifest": {
+        "authority_level_scale": ["observe", "explain", "suggest", "prepare", "commit"],
+        "agents": [{"id": "bot", "authority_level": "commit"}]
+      },
+      "request": {
+        "subjects": [{"kind": "agent", "id": "bot"}],
+        "levels": [{"label": "step:verify"}, {"label": "playbook:cut-release", "authority_level": "prepare"}]
+      },
+      "expect": {"status": "level", "level": "prepare", "binding": [{"origin": "inline", "id": "playbook:cut-release"}], "codes": []},
+      "why": "The step declares no level, so it is dropped from the minimum, not read as the lowest level. min(commit, prepare) is prepare, held by the playbook."
+    },
+    {
+      "name": "step-with-an-unknown-level",
+      "rule": "GA-2",
+      "manifest": {
+        "authority_level_scale": ["observe", "explain", "suggest", "prepare", "commit"],
+        "agents": [{"id": "bot", "authority_level": "commit"}]
+      },
+      "request": {
+        "subjects": [{"kind": "agent", "id": "bot"}],
+        "levels": [{"label": "step:verify", "authority_level": "execute"}]
+      },
+      "expect": {"status": "none", "binding": [{"origin": "inline", "id": "step:verify"}], "codes": ["authority_level_unknown"]},
+      "why": "`execute` was the top level in an early draft of RFC-0025 and is not on the scale. A declared level that cannot be read is not an omitted level."
+    },
+    {
+      "name": "request-names-an-undeclared-entity",
+      "rule": "GA-13",
+      "manifest": {
+        "authority_level_scale": ["observe", "explain", "suggest", "prepare", "commit"],
+        "grant_ceiling": {"sources": [{"id": "org-policy", "authority_level": "commit"}]}
+      },
+      "request": {"subjects": [{"kind": "task_type", "id": "no-such-task"}]},
+      "expect": {"status": "none", "binding": [{"origin": "subject", "id": "no-such-task"}], "codes": ["grant_ceiling_reference_unknown"]},
+      "why": "The request is for a task type the manifest does not declare. Its ceiling cannot be known, so nothing is granted."
+    },
+    {
+      "name": "reference-to-a-repeated-id",
+      "rule": "SPEC.md:3704 duplicate ids in task_types or agents reject the manifest",
+      "manifest": {
+        "authority_level_scale": ["observe", "explain", "suggest", "prepare", "commit"],
+        "agents": [{"id": "bot", "authority_level": "commit"}, {"id": "bot", "authority_level": "observe"}],
+        "grant_ceiling": {"sources": [{"id": "agent-ceiling", "agent_ref": "bot"}]}
+      },
+      "request": {},
+      "expect": {"status": "none", "binding": [{"origin": "grant_ceiling", "id": "agent-ceiling"}], "codes": ["grant_ceiling_reference_ambiguous"]},
+      "why": "Two agents share the id, which is a manifest error. Neither commit nor observe is taken."
+    }
+  ]
+}

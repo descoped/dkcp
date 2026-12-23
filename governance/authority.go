@@ -551,18 +551,20 @@ type blockResult struct {
 // outcome reduces a block to the level it contributes.
 func (b blockResult) outcome() resolved {
 	out := resolved{state: SourceNonBinding, rank: RankNone, height: b.height}
-	if b.fatal != "" {
-		out.state, out.code = SourceInvalid, b.fatal
-		return out
-	}
 	for _, sr := range b.sources {
 		switch {
 		case sr.State == SourceInvalid:
+			// The first invalid source names the cause, before an error
+			// of the block as a whole: a cycle is then reported as a
+			// cycle on every block that takes part in it.
 			out.state, out.rank, out.code = SourceInvalid, RankNone, sr.Code
 			return out
 		case sr.State == SourceResolved && (out.state != SourceResolved || sr.Rank < out.rank):
 			out.state, out.rank = SourceResolved, sr.Rank
 		}
+	}
+	if b.fatal != "" {
+		out.state, out.rank, out.code = SourceInvalid, RankNone, b.fatal
 	}
 	return out
 }
