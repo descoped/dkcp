@@ -83,56 +83,45 @@ type resolved struct {
 func (f *File) resolve(p Path) (resolved, *Error) {
 	cur := f.root
 	for i, step := range p {
-		here := p[:i].String()
+		here := func() string { return p[:i].String() }
 		if cur.Kind == yaml.AliasNode {
-			return resolved{}, refuse(CodeAlias, "the path goes through an alias").at(here)
+			return resolved{}, refuse(CodeAlias, "the path goes through an alias").at(here())
 		}
 		if cur.Anchor != "" {
-			return resolved{}, refuse(CodeAnchored, "the path goes through an anchored node").at(here)
+			return resolved{}, refuse(CodeAnchored, "the path goes through an anchored node").at(here())
 		}
 		var next *yaml.Node
 		switch step.kind {
 		case stepKey:
 			if cur.Kind != yaml.MappingNode {
-				return resolved{}, refuse(CodeNotMapping, "").at(here)
+				return resolved{}, refuse(CodeNotMapping, "").at(here())
 			}
 			if step.key == "<<" {
 				return resolved{}, refuse(CodeMergeKey, "a merge key cannot be addressed").at(p[:i+1].String())
 			}
-			value, err := lookup(cur, step.key)
+			value, err := f.lookup(cur, step.key)
 			if err != nil {
 				return resolved{}, err.at(p[:i+1].String())
 			}
 			next = value
 		case stepIndex:
 			if cur.Kind != yaml.SequenceNode {
-				return resolved{}, refuse(CodeNotSequence, "").at(here)
+				return resolved{}, refuse(CodeNotSequence, "").at(here())
 			}
 			if step.index >= 0 && step.index < len(cur.Content) {
 				next = cur.Content[step.index]
 			}
 		case stepWhere:
 			if cur.Kind != yaml.SequenceNode {
-				return resolved{}, refuse(CodeNotSequence, "").at(here)
+				return resolved{}, refuse(CodeNotSequence, "").at(here())
 			}
-			for _, item := range cur.Content {
-				if item.Kind != yaml.MappingNode {
-					continue
-				}
-				value, err := lookup(item, step.key)
-				if err != nil {
-					return resolved{}, err.at(p[:i+1].String())
-				}
-				if value == nil || value.Kind != yaml.ScalarNode || value.Value != step.value {
-					continue
-				}
-				if next != nil {
-					return resolved{}, refuse(CodeAmbiguousPath, "more than one item matches").at(p[:i+1].String())
-				}
-				next = item
+			item, err := f.itemWhere(cur, step.key, step.value)
+			if err != nil {
+				return resolved{}, err.at(p[:i+1].String())
 			}
+			next = item
 		default:
-			return resolved{}, refuse(CodeInvalidPath, "the zero Step").at(here)
+			return resolved{}, refuse(CodeInvalidPath, "the zero Step").at(here())
 		}
 		if next == nil {
 			return resolved{last: cur, missing: i}, nil
@@ -142,42 +131,9 @@ func (f *File) resolve(p Path) (resolved, *Error) {
 	return resolved{node: cur}, nil
 }
 
-// lookup returns the value of key in mapping m, or nil. A key that appears
-// twice is refused: the path would name two nodes.
-func lookup(m *yaml.Node, key string) (*yaml.Node, *Error) {
-	var found *yaml.Node
-	for i := 0; i+1 < len(m.Content); i += 2 {
-		k := m.Content[i]
-		if k.Kind != yaml.ScalarNode || k.Value != key || k.Tag == "!!merge" {
-			continue
-		}
-		if found != nil {
-			return nil, refuse(CodeDuplicateKey, "the key "+strconv.Quote(key)+" appears twice")
-		}
-		found = m.Content[i+1]
-	}
-	return found, nil
-}
-
 // Has reports whether a node exists at p. A path the engine refuses to walk
 // (through an alias, an anchored node or a repeated key) reports false.
 func (f *File) Has(p Path) bool {
 	r, err := f.resolve(p)
 	return err == nil && r.node != nil
-}
-
-// hasAnchor reports whether n or anything below it carries an anchor.
-func hasAnchor(n *yaml.Node) bool {
-	if n.Anchor != "" {
-		return true
-	}
-	if n.Kind == yaml.AliasNode {
-		return false
-	}
-	for _, c := range n.Content {
-		if hasAnchor(c) {
-			return true
-		}
-	}
-	return false
 }

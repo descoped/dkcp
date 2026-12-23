@@ -1,7 +1,6 @@
 package yamledit
 
 import (
-	"bytes"
 	"slices"
 	"strings"
 
@@ -126,51 +125,51 @@ func (e Edit) plan(f *File) (*plan, *Error) {
 }
 
 // depthOf returns how many ancestors n has.
-func (f *File) depthOf(n *yaml.Node) int {
-	d := 0
-	for p := f.info[n].parent; p != nil; p = f.info[p].parent {
-		d++
-	}
-	return d
-}
+func (f *File) depthOf(n *yaml.Node) int { return f.info[n].depth }
 
 // inFlow reports whether n stands inside a flow collection.
-func (f *File) inFlow(n *yaml.Node) bool {
-	for p := f.info[n].parent; p != nil; p = f.info[p].parent {
-		if isFlow(p) {
-			return true
-		}
-	}
-	return false
-}
+func (f *File) inFlow(n *yaml.Node) bool { return f.info[n].inFlow }
 
-// peersOf returns the existing nodes in the same role as n, n included: the
-// same key in sibling sequence items, or else the other values of its
-// mapping; for a sequence item, the other items.
+// hasAnchor reports whether n or anything below it carries an anchor.
+func (f *File) hasAnchor(n *yaml.Node) bool { return f.info[n].anchored }
+
+// peersOf returns existing nodes in the same role as n, n included: the same
+// key in sibling sequence items, or else the other values of its mapping;
+// for a sequence item, the other items. It returns the nearest ones, at most
+// maxPeers.
 func (f *File) peersOf(n *yaml.Node) []*yaml.Node {
 	in := f.info[n]
 	p := in.parent
 	switch {
 	case p == nil:
 	case p.Kind == yaml.SequenceNode:
-		return p.Content
+		return near(p.Content, in.index)
 	case p.Kind == yaml.MappingNode && in.index%2 == 1 && p.Content[in.index-1].Kind == yaml.ScalarNode:
-		return f.keyPeers(p, p.Content[in.index-1].Value)
+		return f.keyPeers(p, p.Content[in.index-1].Value, in.index/2)
 	}
 	return []*yaml.Node{n}
 }
 
-// keyPeers returns the nodes in the role of key in mapping m.
-func (f *File) keyPeers(m *yaml.Node, key string) []*yaml.Node {
-	if s := f.info[m].parent; s != nil && s.Kind == yaml.SequenceNode {
-		if out := childPeers(s.Content, key); len(out) > 1 || (len(out) == 1 && f.info[out[0]].parent != m) {
+// keyPeers returns nodes in the role of key in mapping m: the values of the
+// same key in the sequence items around m, or else the values of m around
+// pair at. For a key that m does not have yet, at is the number of pairs.
+func (f *File) keyPeers(m *yaml.Node, key string, at int) []*yaml.Node {
+	mi := f.info[m]
+	if s := mi.parent; s != nil && s.Kind == yaml.SequenceNode {
+		if out := f.childPeers(near(s.Content, mi.index), key); len(out) > 1 || (len(out) == 1 && f.info[out[0]].parent != m) {
 			return out
 		}
 	}
-	var out []*yaml.Node
-	for i := 1; i < len(m.Content); i += 2 {
-		out = append(out, m.Content[i])
+	pairs := len(m.Content) / 2
+	lo := 0
+	if pairs > maxPeers {
+		lo = min(max(0, at-maxPeers/2), pairs-maxPeers)
 	}
+	out := make([]*yaml.Node, 0, min(pairs, maxPeers))
+	for i := lo; i < min(pairs, lo+maxPeers); i++ {
+		out = append(out, m.Content[2*i+1])
+	}
+	f.tick(len(out))
 	return out
 }
 
@@ -189,43 +188,13 @@ func (f *File) localRenderer(m *yaml.Node) *renderer {
 	return r
 }
 
-// commentIn reports whether a comment stands in src[s:e]. Outside the bytes
-// of scalars a '#' can only start a comment, or be part of an anchor or tag,
-// which is counted as a comment here: the edit is then refused, not guessed.
-func (f *File) commentIn(s, e int) bool {
-	i := s
-	for _, n := range f.order {
-		if n.Kind != yaml.ScalarNode {
-			continue
-		}
-		in := f.info[n]
-		if in.err != nil {
-			if in.pos >= s && in.pos < e {
-				return true
-			}
-			continue
-		}
-		if in.end <= i || in.start >= e || in.start == in.end {
-			continue
-		}
-		if in.start > i && bytes.IndexByte(f.src[i:in.start], '#') >= 0 {
-			return true
-		}
-		if in.block != nil && in.block.comment {
-			return true
-		}
-		i = in.end
-	}
-	return i < e && bytes.IndexByte(f.src[i:e], '#') >= 0
-}
-
 // planReplace replaces the existing node n with v.
 func (f *File) planReplace(n *yaml.Node, v Value) (*plan, *Error) {
 	in := f.info[n]
 	switch {
 	case n.Kind == yaml.AliasNode:
 		return nil, refuse(CodeAlias, "the node is an alias")
-	case hasAnchor(n):
+	case f.hasAnchor(n):
 		return nil, refuse(CodeAnchored, "the node is anchored, or holds an anchored node")
 	case in.err != nil:
 		return nil, in.err
@@ -439,10 +408,12 @@ func (f *File) absentEnd(in *nodeInfo) int {
 }
 
 // itemOffset returns the distance from a dash to its item's content in block
-// sequence s, read from the first item that is a mapping on its dash's line.
+// sequence s, read from the first item that has content on its dash's line.
+// Only the first maxPeers items are read.
 func (f *File) itemOffset(s *yaml.Node) int {
 	si := f.info[s]
-	for i, item := range s.Content {
+	for i, item := range s.Content[:min(len(s.Content), maxPeers)] {
+		f.tick(1)
 		ii := f.info[item]
 		if i >= len(si.dashes) || ii.err != nil || ii.absent || item.Kind == yaml.AliasNode {
 			continue
@@ -473,15 +444,13 @@ func (f *File) planInsert(m *yaml.Node, key string, v Value) (*plan, *Error) {
 	}
 	p := &plan{mutate: func(md *model) *Error {
 		mm := md.of[m]
-		for i := 0; i+1 < len(mm.kids); i += 2 {
-			if mm.kids[i].kind == yaml.ScalarNode && mm.kids[i].value == key {
-				return refuse(CodeConflict, "the key is inserted twice")
-			}
+		if !md.insert(mm, key) {
+			return refuse(CodeConflict, "the key is inserted twice")
 		}
 		mm.kids = append(mm.kids, keyModel(key), vm)
 		return nil
 	}}
-	peers := f.keyPeers(m, key)
+	peers := f.keyPeers(m, key, len(m.Content)/2)
 	depth := f.depthOf(m)
 	if isFlow(m) {
 		r := f.newRenderer()
@@ -496,7 +465,7 @@ func (f *File) planInsert(m *yaml.Node, key string, v Value) (*plan, *Error) {
 				}
 			}
 		}
-		entry, err := r.flowEntry(key, v, peers, keysOf([]*yaml.Node{m}))
+		entry, err := r.flowEntry(key, v, peers, f.keysOf([]*yaml.Node{m}))
 		if err != nil {
 			return nil, err
 		}
@@ -514,7 +483,7 @@ func (f *File) planInsert(m *yaml.Node, key string, v Value) (*plan, *Error) {
 	// belong to the last entry: the new entry goes after them.
 	next, ok := f.nextLine(f.attachedBelow(f.lineEnd(mi.end), col))
 	r.noFinalBreak = !ok
-	entry, err := r.entry(key, v, peers, col, keysOf([]*yaml.Node{m}))
+	entry, err := r.entry(key, v, peers, col, f.keysOf([]*yaml.Node{m}))
 	if err != nil {
 		return nil, err
 	}
@@ -684,7 +653,7 @@ func (f *File) planAppend(s *yaml.Node, v Value) (*plan, *Error) {
 				}
 			}
 		}
-		text, err := f.newRenderer().flow(v, itemPeers(seqPeers))
+		text, err := f.newRenderer().flow(v, f.itemPeers(seqPeers))
 		if err != nil {
 			return nil, err
 		}
@@ -701,7 +670,7 @@ func (f *File) planAppend(s *yaml.Node, v Value) (*plan, *Error) {
 	r.itemOffset = f.itemOffset(s)
 	next, ok := f.nextLine(f.attachedBelow(f.lineEnd(si.end), col))
 	r.noFinalBreak = !ok
-	text, err := r.afterDash(v, s.Content, col)
+	text, err := r.afterDash(v, last(s.Content), col)
 	if err != nil {
 		return nil, err
 	}
@@ -761,14 +730,18 @@ func (f *File) blankBelow(lineEnd int) int {
 	}
 }
 
-// blankSeparated reports whether every item of block sequence s after the
-// first has an empty line directly above it.
+// blankSeparated reports whether the items of block sequence s are set apart
+// by empty lines: whether each of the last maxPeers items, the first item of
+// the sequence aside, has an empty line directly above it.
 func (f *File) blankSeparated(s *yaml.Node) bool {
 	dashes := f.info[s].dashes
 	if len(dashes) < 2 {
 		return false
 	}
-	for _, d := range dashes[1:] {
+	// The last items decide: a new item goes after them.
+	dashes = dashes[max(1, len(dashes)-maxPeers):]
+	f.tick(len(dashes))
+	for _, d := range dashes {
 		ls := f.lineStart(d)
 		if ls == 0 || !f.restIsBlank(f.lineStart(ls-1)) {
 			return false
@@ -852,7 +825,7 @@ func (f *File) planDelete(n *yaml.Node) (*plan, *Error) {
 	key := m.Content[in.index-1]
 	ki := f.info[key]
 	switch {
-	case hasAnchor(key) || hasAnchor(n):
+	case f.hasAnchor(key) || f.hasAnchor(n):
 		return nil, refuse(CodeAnchored, "the entry holds an anchored node")
 	case ki.err != nil:
 		return nil, ki.err
@@ -860,15 +833,10 @@ func (f *File) planDelete(n *yaml.Node) (*plan, *Error) {
 		return nil, in.err
 	}
 	p := &plan{mutate: func(md *model) *Error {
-		mm, km := md.of[m], md.of[key]
-		for i := 0; i+1 < len(mm.kids); i += 2 {
-			if mm.kids[i] == km {
-				mm.kids = slices.Delete(mm.kids, i, i+2)
-				md.reduced = append(md.reduced, reduction{of: mm, sole: len(m.Content) == 2})
-				return nil
-			}
+		if !md.remove(md.of[m], len(m.Content) == 2, md.of[key], md.of[n]) {
+			return refuse(CodeConflict, "the key is deleted twice")
 		}
-		return refuse(CodeConflict, "the key is deleted twice")
+		return nil
 	}}
 	pairs, i := len(m.Content)/2, in.index/2
 	if isFlow(m) {
@@ -1013,7 +981,7 @@ func (f *File) planDeleteItem(n *yaml.Node) (*plan, *Error) {
 	s := in.parent
 	si := f.info[s]
 	switch {
-	case hasAnchor(n):
+	case f.hasAnchor(n):
 		return nil, refuse(CodeAnchored, "the item holds an anchored node")
 	case in.err != nil:
 		return nil, in.err
@@ -1023,15 +991,10 @@ func (f *File) planDeleteItem(n *yaml.Node) (*plan, *Error) {
 		return nil, si.err
 	}
 	p := &plan{mutate: func(md *model) *Error {
-		sm, nm := md.of[s], md.of[n]
-		for i := range sm.kids {
-			if sm.kids[i] == nm {
-				sm.kids = slices.Delete(sm.kids, i, i+1)
-				md.reduced = append(md.reduced, reduction{of: sm, sole: len(s.Content) == 1})
-				return nil
-			}
+		if !md.remove(md.of[s], len(s.Content) == 1, md.of[n]) {
+			return refuse(CodeConflict, "the item is deleted twice")
 		}
-		return refuse(CodeConflict, "the item is deleted twice")
+		return nil
 	}}
 	i, count := in.index, len(s.Content)
 	if isFlow(s) {

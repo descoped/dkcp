@@ -266,7 +266,7 @@ func checkScalars(t *testing.T, cf corpusFile, markers []Value, pick sampling, s
 		}
 		st.nodes.add("nodes", 1)
 		st.styles.add(styleName(n), 1)
-		if hasAnchor(n) || n.Style&yaml.TaggedStyle != 0 {
+		if f.hasAnchor(n) || n.Style&yaml.TaggedStyle != 0 {
 			st.refused.add("anchored or tagged scalar", 1)
 			continue
 		}

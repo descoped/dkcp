@@ -112,9 +112,11 @@ func allScalars(n *yaml.Node) bool {
 
 // nestedOffset looks in block mapping m for the first value of the given
 // kind that is itself a block collection on its own lines, and returns how
-// many columns it is indented relative to its key.
+// many columns it is indented relative to its key. Only the first maxPeers
+// entries are read.
 func (f *File) nestedOffset(m *yaml.Node, kind yaml.Kind) (int, bool) {
-	for i := 0; i+1 < len(m.Content); i += 2 {
+	for i := 0; i+1 < len(m.Content) && i < 2*maxPeers; i += 2 {
+		f.tick(1)
 		k, v := m.Content[i], m.Content[i+1]
 		ki, vi := f.info[k], f.info[v]
 		if v.Kind != kind || isFlow(v) || len(v.Content) == 0 || hasProperties(v) || ki.err != nil || vi.err != nil {
@@ -160,6 +162,7 @@ func (f *File) spacesOnly(i int) bool {
 // quote is the quote character to use when quoting.
 func (f *File) stringStyle(peers []*yaml.Node, key bool) (force bool, quote byte) {
 	var plain, byChoice, single, double int
+	f.tick(len(peers))
 	for _, p := range peers {
 		if p.Kind != yaml.ScalarNode || p.Tag != "!!str" {
 			continue
@@ -203,6 +206,7 @@ func (f *File) collectionStyle(v Value, peers []*yaml.Node) (flow bool) {
 		return true
 	}
 	var flows, blocks int
+	f.tick(len(peers))
 	for _, p := range peers {
 		if (p.Kind != yaml.SequenceNode && p.Kind != yaml.MappingNode) || len(p.Content) == 0 {
 			continue
@@ -220,26 +224,33 @@ func (f *File) collectionStyle(v Value, peers []*yaml.Node) (flow bool) {
 }
 
 // childPeers returns the values the peers hold at key.
-func childPeers(peers []*yaml.Node, key string) []*yaml.Node {
+func (f *File) childPeers(peers []*yaml.Node, key string) []*yaml.Node {
 	var out []*yaml.Node
 	for _, p := range peers {
 		if p.Kind != yaml.MappingNode {
 			continue
 		}
-		if v, err := lookup(p, key); err == nil && v != nil {
+		if v, err := f.lookup(p, key); err == nil && v != nil {
 			out = append(out, v)
 		}
 	}
 	return out
 }
 
-// itemPeers returns the items of the peers that are sequences.
-func itemPeers(peers []*yaml.Node) []*yaml.Node {
+// itemPeers returns items of the peers that are sequences, the last items of
+// each, at most maxPeers in all.
+func (f *File) itemPeers(peers []*yaml.Node) []*yaml.Node {
 	var out []*yaml.Node
 	for _, p := range peers {
-		if p.Kind == yaml.SequenceNode {
-			out = append(out, p.Content...)
+		if p.Kind != yaml.SequenceNode {
+			continue
+		}
+		items := last(p.Content)
+		out = append(out, items[max(0, len(items)-(maxPeers-len(out))):]...)
+		if len(out) >= maxPeers {
+			break
 		}
 	}
+	f.tick(len(peers) + len(out))
 	return out
 }

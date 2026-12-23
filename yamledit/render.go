@@ -82,17 +82,19 @@ func (r *renderer) key(k string, flow bool, siblings []*yaml.Node) (string, *Err
 	return doubleQuote(k), nil
 }
 
-// keysOf returns the key nodes of the mappings among peers.
-func keysOf(peers []*yaml.Node) []*yaml.Node {
+// keysOf returns key nodes of the mappings among peers, the last keys of
+// each, at most maxPeers in all.
+func (f *File) keysOf(peers []*yaml.Node) []*yaml.Node {
 	var out []*yaml.Node
 	for _, p := range peers {
 		if p.Kind != yaml.MappingNode {
 			continue
 		}
-		for i := 0; i+1 < len(p.Content); i += 2 {
+		for i := len(p.Content) - 2; i >= 0 && len(out) < maxPeers; i -= 2 {
 			out = append(out, p.Content[i])
 		}
 	}
+	f.tick(len(peers) + len(out))
 	return out
 }
 
@@ -183,14 +185,14 @@ func (r *renderer) afterDash(v Value, peers []*yaml.Node, col int) (string, *Err
 // blockMapping writes the entries of v with keys at column col. The first
 // line has no indentation.
 func (r *renderer) blockMapping(v Value, peers []*yaml.Node, col int) (string, *Error) {
-	siblings := keysOf(peers)
+	siblings := r.f.keysOf(peers)
 	var b strings.Builder
 	for i, field := range v.fields {
 		if i > 0 {
 			b.WriteString(r.f.eol)
 			b.WriteString(spaces(col))
 		}
-		entry, err := r.entry(field.Key, field.Value, childPeers(peers, field.Key), col, siblings)
+		entry, err := r.entry(field.Key, field.Value, r.f.childPeers(peers, field.Key), col, siblings)
 		if err != nil {
 			return "", err
 		}
@@ -215,7 +217,7 @@ func (r *renderer) entry(key string, v Value, peers []*yaml.Node, col int, sibli
 // blockSequence writes the items of v with dashes at column col. The first
 // line has no indentation.
 func (r *renderer) blockSequence(v Value, peers []*yaml.Node, col int) (string, *Error) {
-	items := itemPeers(peers)
+	items := r.f.itemPeers(peers)
 	var b strings.Builder
 	for i, item := range v.items {
 		if i > 0 {
@@ -237,7 +239,7 @@ func (r *renderer) flow(v Value, peers []*yaml.Node) (string, *Error) {
 	case kindString, kindPlain:
 		return r.scalar(v, peers, true, 0)
 	case kindSequence:
-		items := itemPeers(peers)
+		items := r.f.itemPeers(peers)
 		parts := make([]string, len(v.items))
 		for i, item := range v.items {
 			text, err := r.flow(item, items)
@@ -248,10 +250,10 @@ func (r *renderer) flow(v Value, peers []*yaml.Node) (string, *Error) {
 		}
 		return "[" + strings.Join(parts, ", ") + "]", nil
 	case kindMapping:
-		siblings := keysOf(peers)
+		siblings := r.f.keysOf(peers)
 		parts := make([]string, len(v.fields))
 		for i, field := range v.fields {
-			text, err := r.flowEntry(field.Key, field.Value, childPeers(peers, field.Key), siblings)
+			text, err := r.flowEntry(field.Key, field.Value, r.f.childPeers(peers, field.Key), siblings)
 			if err != nil {
 				return "", err
 			}

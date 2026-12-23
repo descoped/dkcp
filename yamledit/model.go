@@ -1,6 +1,7 @@
 package yamledit
 
 import (
+	"slices"
 	"strconv"
 
 	yaml "go.yaml.in/yaml/v4"
@@ -15,6 +16,9 @@ type mnode struct {
 	value  string
 	anchor string
 	kids   []*mnode
+	// deleted marks a node that an edit removes. settle takes the marked
+	// nodes out of their parents in one pass.
+	deleted bool
 }
 
 // model is the expected structure. It starts as the original document; every
@@ -27,6 +31,8 @@ type model struct {
 	// only entry leaves "{}" or "[]" behind, any other entry leaves
 	// nothing. settle checks that the other edits agree with that.
 	reduced []reduction
+	// inserted holds the keys that edits add to each mapping.
+	inserted map[*mnode]map[string]bool
 }
 
 func buildModel(n *yaml.Node, of map[*yaml.Node]*mnode) *mnode {
@@ -134,6 +140,13 @@ type reduction struct {
 // deleted while another edit adds one (the "{}" or "[]" would stand beside
 // the new entry).
 func (md *model) settle() *Error {
+	swept := make(map[*mnode]bool, len(md.reduced))
+	for _, r := range md.reduced {
+		if !swept[r.of] {
+			swept[r.of] = true
+			r.of.kids = slices.DeleteFunc(r.of.kids, func(k *mnode) bool { return k.deleted })
+		}
+	}
 	for _, r := range md.reduced {
 		switch empty := len(r.of.kids) == 0; {
 		case empty && !r.sole:
@@ -143,4 +156,35 @@ func (md *model) settle() *Error {
 		}
 	}
 	return nil
+}
+
+// remove marks nodes as deleted from parent. It reports false when the first
+// is marked already: two edits delete the same thing.
+func (md *model) remove(parent *mnode, sole bool, nodes ...*mnode) bool {
+	if nodes[0].deleted {
+		return false
+	}
+	for _, n := range nodes {
+		n.deleted = true
+	}
+	md.reduced = append(md.reduced, reduction{of: parent, sole: sole})
+	return true
+}
+
+// insert records that an edit adds key to mapping mm. It reports false when
+// another edit of the same Apply has added it already.
+func (md *model) insert(mm *mnode, key string) bool {
+	if md.inserted == nil {
+		md.inserted = map[*mnode]map[string]bool{}
+	}
+	keys := md.inserted[mm]
+	if keys == nil {
+		keys = map[string]bool{}
+		md.inserted[mm] = keys
+	}
+	if keys[key] {
+		return false
+	}
+	keys[key] = true
+	return true
 }

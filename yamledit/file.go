@@ -26,6 +26,10 @@ type File struct {
 	info  map[*yaml.Node]*nodeInfo
 	order []*yaml.Node // every node in document order
 	style fileStyle
+
+	spans    []span // the bytes of every placed scalar, in source order
+	unplaced []int  // the reported position of every scalar not placed, sorted
+	idx      indexes
 }
 
 // nodeInfo is what the scanner worked out about one node.
@@ -33,6 +37,11 @@ type nodeInfo struct {
 	parent *yaml.Node
 	index  int // index in parent.Content
 	order  int // index in File.order
+	depth  int // number of ancestors
+	// anchored is set when the node or anything below it carries an anchor.
+	anchored bool
+	// inFlow is set when the node stands inside a flow collection.
+	inFlow bool
 	pos    int // byte offset of the position the parser reported; -1 if unknown
 
 	// start and end are the node's own bytes: after any anchor and tag, up to
@@ -101,6 +110,7 @@ func parse(src []byte) (*File, *Error) {
 		return nil, err
 	}
 	f.measure(root)
+	f.indexSpans()
 	f.style = f.detectStyle()
 	return f, nil
 }
@@ -190,7 +200,11 @@ func (f *File) indexNode(n, parent *yaml.Node, index, depth int) *Error {
 	if depth > maxDepth {
 		return refuse(CodeTooDeep, "")
 	}
-	in := &nodeInfo{parent: parent, index: index, order: len(f.order), intro: -1, closing: -1}
+	in := &nodeInfo{parent: parent, index: index, order: len(f.order), depth: depth, intro: -1, closing: -1}
+	in.anchored = n.Anchor != ""
+	if parent != nil {
+		in.inFlow = isFlow(parent) || f.info[parent].inFlow
+	}
 	pos, ok := f.offsetOf(n.Line, n.Column)
 	if ok {
 		in.pos = pos
@@ -206,6 +220,9 @@ func (f *File) indexNode(n, parent *yaml.Node, index, depth int) *Error {
 	for i, c := range n.Content {
 		if err := f.indexNode(c, n, i, depth+1); err != nil {
 			return err
+		}
+		if f.info[c].anchored {
+			in.anchored = true
 		}
 	}
 	return nil
