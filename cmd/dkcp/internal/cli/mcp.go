@@ -40,7 +40,9 @@ var openCatalog = func(ctx context.Context, path string) (mcpserver.Catalog, err
 }
 
 // serveContext returns the context that ends the server: it is cancelled
-// by an interrupt or a termination signal. A test replaces it.
+// by an interrupt or a termination signal. On Windows only the interrupt
+// (Ctrl+C) is ever delivered; SIGTERM exists there as a name and nothing
+// sends it. A test replaces it.
 var serveContext = func() (context.Context, context.CancelFunc) {
 	return signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 }
@@ -79,7 +81,7 @@ func runMCP(app *App, fs *flag.FlagSet, args []string) int {
 		maxBytes    = fs.Int64("max-content-bytes", mcpserver.DefaultMaxContentBytes, "largest unit content returned, in bytes")
 		attestation = fs.Bool("accept-attestation", false, "serve access: restricted units to a client that sends any attestation argument; the value is not verified, so this is a protocol step and not access control")
 		tokenEnv    = fs.String("bearer-token-env", "", "name of the environment variable that holds the bearer token of the HTTP transport")
-		tokenFile   = fs.String("bearer-token-file", "", "path of the file that holds the bearer token of the HTTP transport")
+		tokenFile   = fs.String("bearer-token-file", "", "path of the file that holds the bearer token of the HTTP transport. Keep it readable by its owner only: on Unix the command warns when it is not; on Windows it cannot tell, so protect the file with an ACL")
 		origins     listFlag
 		hosts       listFlag
 	)
@@ -234,9 +236,13 @@ func bearerToken(envName, file string, stderr io.Writer) (string, error) {
 			return "", fmt.Errorf("--bearer-token-file: %v", err)
 		}
 		defer f.Close()
-		if info, err := f.Stat(); err == nil && info.Mode().Perm()&0o077 != 0 {
-			fmt.Fprintf(stderr, "dkcp mcp: warning: the bearer token file %s can be read by other users (mode %04o)\n",
-				file, info.Mode().Perm())
+		// The check is made only where the permission bits mean something;
+		// see tokenFileIsPrivate.
+		if info, err := f.Stat(); err == nil {
+			if private, known := tokenFileIsPrivate(info); known && !private {
+				fmt.Fprintf(stderr, "dkcp mcp: warning: the bearer token file %s can be read by other users (mode %04o)\n",
+					file, info.Mode().Perm())
+			}
 		}
 		data, err := io.ReadAll(io.LimitReader(f, maxTokenFileBytes+1))
 		if err != nil {

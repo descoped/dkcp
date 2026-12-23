@@ -360,6 +360,10 @@ func TestBearerToken(t *testing.T) {
 		if err := os.WriteFile(path, []byte(content), mode); err != nil {
 			t.Fatal(err)
 		}
+		// WriteFile applies the umask; the test needs the exact mode.
+		if err := os.Chmod(path, mode); err != nil {
+			t.Fatal(err)
+		}
 		return path
 	}
 	t.Setenv("DKCP_TEST_TOKEN", "  from-the-environment\n")
@@ -368,6 +372,7 @@ func TestBearerToken(t *testing.T) {
 	if got, err := bearerToken("DKCP_TEST_TOKEN", "", &warn); err != nil || got != "from-the-environment" {
 		t.Errorf("from the environment: %q, %v", got, err)
 	}
+	// A file only its owner can read gives no warning, on any system.
 	if got, err := bearerToken("", write("private", "from-a-file\r\n", 0o600), &warn); err != nil || got != "from-a-file" || warn.Len() != 0 {
 		t.Errorf("from a file: %q, %v, warning %q", got, err, warn.String())
 	}
@@ -380,14 +385,30 @@ func TestBearerToken(t *testing.T) {
 	if _, err := bearerToken("", write("big", strings.Repeat("a", maxTokenFileBytes+1), 0o600), &warn); err == nil {
 		t.Error("a file over the limit was accepted")
 	}
-	if _, err := bearerToken("", write("shared", "from-a-shared-file", 0o644), &warn); err != nil ||
-		!strings.Contains(warn.String(), "can be read by other users") {
-		t.Errorf("a file other users can read: %v, warning %q", err, warn.String())
+	if _, err := bearerToken("A", "b", &warn); err == nil || errors.Is(err, os.ErrNotExist) {
+		t.Errorf("two sources: %v", err)
+	}
+	if warn.Len() != 0 {
+		t.Errorf("a warning without a file other users can read: %q", warn.String())
+	}
+
+	// A file other users can read is accepted with a warning, where the
+	// permission bits say who can read a file. Where they do not (Windows),
+	// the command cannot tell and warns about nothing.
+	shared := write("shared", "from-a-shared-file", 0o644)
+	info, err := os.Stat(shared)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, modeIsKnown := tokenFileIsPrivate(info)
+	got, err := bearerToken("", shared, &warn)
+	if err != nil || got != "from-a-shared-file" {
+		t.Errorf("a file other users can read: %q, %v", got, err)
+	}
+	if warned := strings.Contains(warn.String(), "can be read by other users"); warned != modeIsKnown {
+		t.Errorf("warning %q; permission bits are known here: %v", warn.String(), modeIsKnown)
 	}
 	if strings.Contains(warn.String(), "from-a-shared-file") {
 		t.Errorf("the warning holds the token: %q", warn.String())
-	}
-	if _, err := bearerToken("A", "b", &warn); err == nil || errors.Is(err, os.ErrNotExist) {
-		t.Errorf("two sources: %v", err)
 	}
 }
