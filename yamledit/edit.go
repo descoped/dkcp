@@ -2,6 +2,7 @@ package yamledit
 
 import (
 	"slices"
+	"strconv"
 	"strings"
 
 	yaml "go.yaml.in/yaml/v4"
@@ -67,7 +68,8 @@ func (e Edit) plan(f *File) (*plan, *Error) {
 	path := e.path.String()
 	switch e.op {
 	case opSet:
-		if err := e.value.check(0); err != nil {
+		height, err := e.value.check()
+		if err != nil {
 			return nil, err.at(path)
 		}
 		r, err := f.resolve(e.path)
@@ -75,6 +77,9 @@ func (e Edit) plan(f *File) (*plan, *Error) {
 			return nil, err
 		}
 		if r.node != nil {
+			if err := tooDeep(f.depthOf(r.node), height); err != nil {
+				return nil, err.at(path)
+			}
 			p, err := f.planReplace(r.node, e.value)
 			return p, err.at(path)
 		}
@@ -83,6 +88,11 @@ func (e Edit) plan(f *File) (*plan, *Error) {
 			if s.kind != stepKey {
 				return nil, refuse(CodePathNotFound, "").at(e.path[:r.missing+1].String())
 			}
+		}
+		// Each missing key is one more level; the mappings for them are
+		// built only when the whole chain fits.
+		if err := tooDeep(f.depthOf(r.last)+len(rest), height); err != nil {
+			return nil, err.at(path)
 		}
 		v := e.value
 		for i := len(rest) - 1; i >= 1; i-- {
@@ -108,7 +118,8 @@ func (e Edit) plan(f *File) (*plan, *Error) {
 		p, err := f.planDelete(r.node)
 		return p, err.at(path)
 	case opAppend:
-		if err := e.value.check(0); err != nil {
+		height, err := e.value.check()
+		if err != nil {
 			return nil, err.at(path)
 		}
 		r, err := f.resolve(e.path)
@@ -118,10 +129,22 @@ func (e Edit) plan(f *File) (*plan, *Error) {
 		if r.node == nil {
 			return nil, refuse(CodePathNotFound, "").at(e.path[:r.missing+1].String())
 		}
+		if err := tooDeep(f.depthOf(r.node)+1, height); err != nil {
+			return nil, err.at(path)
+		}
 		p, err := f.planAppend(r.node, e.value)
 		return p, err.at(path)
 	}
 	return nil, refuse(CodeUnsupportedOperation, "the zero Edit")
+}
+
+// tooDeep refuses a value of the given height that would stand depth levels
+// below the root when its lowest node would be deeper than Parse accepts.
+func tooDeep(depth, height int) *Error {
+	if depth+height > maxDepth {
+		return refuse(CodeTooDeep, "the value would reach "+strconv.Itoa(depth+height)+" levels below the root; the limit is "+strconv.Itoa(maxDepth))
+	}
+	return nil
 }
 
 // depthOf returns how many ancestors n has.
@@ -295,6 +318,9 @@ func (f *File) planBlockScalar(n *yaml.Node, v Value, p *plan, r *renderer, peer
 			}
 			if header[0] == old[0] && chomp == b.chomp {
 				header = old // same meaning: keep the bytes, such as "|-2"
+			}
+			if err := r.spend(blockSize(lines, b.indent, f.eol) + trailing*len(f.eol)); err != nil {
+				return nil, err
 			}
 			content := r.blockLines(lines, b.indent) + strings.Repeat(f.eol, max(0, trailing-1))
 			if header != old {

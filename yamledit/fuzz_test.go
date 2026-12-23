@@ -32,14 +32,22 @@ var fuzzSeeds = []string{
 }
 
 // FuzzApply parses arbitrary input and applies one edit to an arbitrary
-// node. Nothing may panic. When Apply returns bytes, they must parse, and the
-// edit must be visible in them: Apply never returns output that fails the
-// re-parse check without an error.
+// node. Nothing may panic. Whatever Apply returns, Parse must accept, and the
+// edit must be visible in it: Apply never returns output that fails the
+// re-parse check without an error. Three of the edits reach for the depth
+// limit, with a value, with missing parents and with both.
+const fuzzOps = 10
+
 func FuzzApply(f *testing.F) {
 	for i, seed := range fuzzSeeds {
-		for op := range 7 {
+		for op := range fuzzOps {
 			f.Add([]byte(seed), uint8(op), uint16(i*7+op), "value: #"+seed[:min(len(seed), 6)])
 		}
+	}
+	// Seeds at the depth limit: a document that is as deep as Parse reads.
+	for op := 7; op < fuzzOps; op++ {
+		f.Add(deepFlow(maxDepth), uint8(op), uint16(maxDepth), "x")
+		f.Add(deepMapping(maxDepth-2), uint8(op), uint16(maxDepth), "x")
 	}
 	f.Fuzz(func(t *testing.T, src []byte, op uint8, pick uint16, text string) {
 		file, err := Parse(src)
@@ -64,7 +72,10 @@ func FuzzApply(f *testing.F) {
 				}
 			}
 		}
-		switch op % 7 {
+		// A height or a number of missing keys around the depth limit, so
+		// that the sum with the node's own depth lands on both sides of it.
+		reach := (maxDepth - 8 + int(pick)%16) - file.depthOf(n)
+		switch op % fuzzOps {
 		case 0:
 			edit, expect = Set(p, String(text)), hasValue(text)
 		case 1:
@@ -87,6 +98,12 @@ func FuzzApply(f *testing.F) {
 		case 6:
 			p = append(p, Key("probe"), Key("nested"))
 			edit = Set(p, Map(F("a", Int(1)), F("b", String(text))))
+		case 7:
+			edit = Set(p, nest(reach))
+		case 8:
+			edit = Set(append(p, newKeys(reach)...), String(text))
+		case 9:
+			edit = Set(append(p, newKeys(reach/2)...), nest(reach-reach/2))
 		}
 		out, err := file.Apply(edit)
 		if err != nil {

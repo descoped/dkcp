@@ -85,36 +85,60 @@ func (v Value) isEmptyCollection() bool {
 }
 
 // check refuses a value that cannot be written: the zero Value, a mapping
-// with a repeated key, or nesting deeper than the engine walks.
-func (v Value) check(depth int) *Error {
+// with a repeated key or a merge key, text of more than MaxBytes in all, or
+// nesting deeper than maxDepth. It returns the height of the value: the
+// number of levels below its root, 0 for a scalar or an empty collection.
+func (v Value) check() (height int, err *Error) {
+	budget := MaxBytes
+	return v.measure(0, &budget)
+}
+
+// measure is check for a value that stands depth levels below the root of
+// the value being checked. budget is the text that value may still hold.
+func (v Value) measure(depth int, budget *int) (int, *Error) {
 	if depth > maxDepth {
-		return refuse(CodeInvalidValue, "the value nests too deep")
+		return 0, refuse(CodeTooDeep, "the value nests deeper than "+strconv.Itoa(maxDepth)+" levels")
+	}
+	spend := func(n int) *Error {
+		if *budget -= n; *budget < 0 {
+			return refuse(CodeTooLarge, "the value holds more than 8 MiB of text")
+		}
+		return nil
+	}
+	height := 0
+	below := func(child Value) *Error {
+		h, err := child.measure(depth+1, budget)
+		height = max(height, h+1)
+		return err
 	}
 	switch v.kind {
 	case kindString, kindPlain:
-		return nil
+		return 0, spend(len(v.text))
 	case kindSequence:
 		for _, item := range v.items {
-			if err := item.check(depth + 1); err != nil {
-				return err
+			if err := below(item); err != nil {
+				return 0, err
 			}
 		}
-		return nil
+		return height, nil
 	case kindMapping:
 		seen := make(map[string]bool, len(v.fields))
 		for _, field := range v.fields {
 			if seen[field.Key] {
-				return refuse(CodeInvalidValue, "the mapping has the key "+strconv.Quote(field.Key)+" twice")
+				return 0, refuse(CodeInvalidValue, "the mapping has the key "+strconv.Quote(clip(field.Key))+" twice")
 			}
 			if field.Key == "<<" {
-				return refuse(CodeMergeKey, "a merge key cannot be written")
+				return 0, refuse(CodeMergeKey, "a merge key cannot be written")
 			}
 			seen[field.Key] = true
-			if err := field.Value.check(depth + 1); err != nil {
-				return err
+			if err := spend(len(field.Key)); err != nil {
+				return 0, err
+			}
+			if err := below(field.Value); err != nil {
+				return 0, err
 			}
 		}
-		return nil
+		return height, nil
 	}
-	return refuse(CodeInvalidValue, "the zero Value")
+	return 0, refuse(CodeInvalidValue, "the zero Value")
 }

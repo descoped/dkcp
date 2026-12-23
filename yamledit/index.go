@@ -175,7 +175,7 @@ func lookup(m *yaml.Node, key string) (*yaml.Node, *Error) {
 }
 
 func duplicateKey(key string) *Error {
-	return refuse(CodeDuplicateKey, "the key "+strconv.Quote(key)+" appears twice")
+	return refuse(CodeDuplicateKey, "the key "+strconv.Quote(clip(key))+" appears twice")
 }
 
 // itemWhere returns the item of sequence s that is a mapping whose scalar

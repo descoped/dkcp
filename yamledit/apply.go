@@ -14,6 +14,10 @@ import (
 // applied back to front, so they do not disturb each other. Two edits that
 // touch the same bytes are refused with [CodeOverlap].
 //
+// Whatever Apply returns, [Parse] accepts. A result over [MaxBytes], or one
+// nested deeper than Parse reads, is refused with [CodeTooLarge] or
+// [CodeTooDeep] when the edits are planned, before it is built.
+//
 // The result is then checked: it is parsed again and must have the original
 // structure with the intended changes and nothing else; it must end with a
 // line break exactly when the original did; and it may not have more lines
@@ -30,14 +34,38 @@ func (f *File) Apply(edits ...Edit) ([]byte, error) {
 
 func (f *File) apply(edits []Edit) ([]byte, *Error) {
 	plans := make([]*plan, 0, len(edits))
+	size := len(f.src)
 	for _, e := range edits {
 		p, err := e.plan(f)
 		if err != nil {
 			return nil, err
 		}
+		// The size is followed plan by plan, so that the text of many
+		// edits is never held when the result could not be returned.
+		if size += p.growth(); size > MaxBytes {
+			return nil, tooLarge().at(e.path.String())
+		}
 		plans = append(plans, p)
 	}
 	return f.run(plans)
+}
+
+// growth returns how many bytes the plan adds to the file. It may be
+// negative. A shared splice is left out: it is applied once however many
+// plans carry it, and it is a byte or two. The exact size is checked again
+// when the splices are put together.
+func (p *plan) growth() int {
+	n := 0
+	for _, s := range p.splices {
+		if !s.shared {
+			n += len(s.text) - (s.end - s.start)
+		}
+	}
+	return n
+}
+
+func tooLarge() *Error {
+	return refuse(CodeTooLarge, "the result would be larger than 8 MiB")
 }
 
 // run splices the planned edits into the original bytes and verifies the result.
@@ -98,7 +126,16 @@ func (f *File) runParsed(plans []*plan) ([]byte, *yaml.Node, *Error) {
 	if len(splices) == 0 {
 		return bytes.Clone(f.src), nil, nil // nothing to write: the original stands
 	}
-	var out []byte
+	// Parse refuses more than MaxBytes, and what Apply returns must parse.
+	// The size is known from the splices, before a byte is written.
+	size := len(f.src)
+	for _, s := range splices {
+		size += len(s.text) - (s.end - s.start)
+	}
+	if size > MaxBytes {
+		return nil, nil, tooLarge()
+	}
+	out := make([]byte, 0, size)
 	prev := 0
 	for _, s := range splices {
 		out = append(out, f.src[prev:s.start]...)
@@ -117,7 +154,7 @@ func (f *File) runParsed(plans []*plan) ([]byte, *yaml.Node, *Error) {
 // the planner got wrong shows up here as a refusal, not as written bytes.
 func (f *File) verify(out []byte, want *mnode) (*yaml.Node, *Error) {
 	failed := func(detail string) (*yaml.Node, *Error) { return nil, refuse(CodeVerificationFailed, detail) }
-	root, err := load(out)
+	root, err := accepts(out)
 	if err != nil {
 		return failed("the result does not parse: " + err.Error())
 	}

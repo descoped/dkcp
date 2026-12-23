@@ -699,13 +699,17 @@ func checkDeletes(t *testing.T, cf corpusFile, pick sampling, st *deleteStats) {
 				layout += " sequence item"
 				p, perr = f.planDeleteItem(last)
 			}
+			var out []byte
 			var root *yaml.Node
 			if perr == nil {
-				_, root, perr = f.runParsed([]*plan{p})
+				out, root, perr = f.runParsed([]*plan{p})
 			}
 			if perr != nil {
 				st.refused.add(layout+": "+string(perr.Code), 1)
 				continue
+			}
+			if _, err := Parse(out); err != nil {
+				t.Fatalf("%s: Parse refuses the result of the delete: %v", where, err)
 			}
 			to := f.info[last].order + size(last)
 			want := append(slices.Clone(before[:from]), before[to:]...)
@@ -737,11 +741,11 @@ func runDeletes(t *testing.T, files []corpusFile, pick sampling) *deleteStats {
 }
 
 // TestCorpusDelete deletes every mapping entry and every sequence item of
-// every upstream file, one at a time (one in four under the race detector).
+// every upstream file, one at a time (one in eight under the race detector).
 func TestCorpusDelete(t *testing.T) {
 	pick, floor := sampling{every: 1}, 5000
 	if raceBuild && !fullCorpus {
-		pick, floor = sampling{every: 4}, 1000
+		pick, floor = sampling{every: 8}, 800
 	}
 	st := runDeletes(t, loadCorpus(t), pick)
 	done := 0

@@ -88,17 +88,12 @@ func Parse(src []byte) (*File, error) {
 }
 
 func parse(src []byte) (*File, *Error) {
-	if len(src) > MaxBytes {
-		return nil, refuse(CodeTooLarge, "the input is larger than 8 MiB")
-	}
-	if !utf8.Valid(src) {
-		return nil, refuse(CodeNotUTF8, "")
-	}
-	if bytes.HasPrefix(src, []byte("\xef\xbb\xbf")) {
-		return nil, refuse(CodeBOM, "")
+	if err := admit(src); err != nil {
+		return nil, err
 	}
 	f := &File{src: bytes.Clone(src), info: map[*yaml.Node]*nodeInfo{}}
-	if err := f.indexLines(); err != nil {
+	var err *Error
+	if f.lines, f.eol, err = scanLines(f.src); err != nil {
 		return nil, err
 	}
 	root, err := load(f.src)
@@ -113,6 +108,58 @@ func parse(src []byte) (*File, *Error) {
 	f.indexSpans()
 	f.style = f.detectStyle()
 	return f, nil
+}
+
+// admit is the first gate of Parse: the size, the encoding and the byte
+// order mark.
+func admit(src []byte) *Error {
+	if len(src) > MaxBytes {
+		return refuse(CodeTooLarge, "the input is larger than 8 MiB")
+	}
+	if !utf8.Valid(src) {
+		return refuse(CodeNotUTF8, "")
+	}
+	if bytes.HasPrefix(src, []byte("\xef\xbb\xbf")) {
+		return refuse(CodeBOM, "")
+	}
+	return nil
+}
+
+// accepts reports whether Parse would accept src: every reason Parse has to
+// refuse, without the work of placing the nodes. The re-parse check uses it,
+// so that whatever Apply returns can be parsed again. It returns the root
+// node for the comparison of structure.
+func accepts(src []byte) (*yaml.Node, *Error) {
+	if err := admit(src); err != nil {
+		return nil, err
+	}
+	if _, _, err := scanLines(src); err != nil {
+		return nil, err
+	}
+	root, err := load(src)
+	if err != nil {
+		return nil, err
+	}
+	if deeper(root, maxDepth) {
+		return nil, refuse(CodeTooDeep, "")
+	}
+	return root, nil
+}
+
+// deeper reports whether n has a node more than limit levels below it.
+func deeper(n *yaml.Node, limit int) bool {
+	if limit < 0 {
+		return true
+	}
+	if n.Kind == yaml.AliasNode {
+		return false
+	}
+	for _, c := range n.Content {
+		if deeper(c, limit-1) {
+			return true
+		}
+	}
+	return false
 }
 
 // load decodes exactly one document and returns its root node.
@@ -144,39 +191,38 @@ func load(src []byte) (*yaml.Node, *Error) {
 // Bytes returns a copy of the original bytes.
 func (f *File) Bytes() []byte { return bytes.Clone(f.src) }
 
-// indexLines records where each line starts and settles the line ending. The
+// scanLines returns where each line starts and the file's line ending. The
 // parser also counts a lone CR, NEL, LS and PS as line breaks; a file with
 // one of those is refused so that a line number always maps to one offset.
-func (f *File) indexLines() *Error {
-	f.lines = []int{0}
+func scanLines(src []byte) (lines []int, eol string, err *Error) {
+	lines = []int{0}
 	var lf, crlf int
-	src := f.src
 	for i := 0; i < len(src); i++ {
 		switch src[i] {
 		case '\n':
 			lf++
-			f.lines = append(f.lines, i+1)
+			lines = append(lines, i+1)
 		case '\r':
 			if i+1 >= len(src) || src[i+1] != '\n' {
-				return refuse(CodeLineBreak, "a carriage return without a line feed")
+				return nil, "", refuse(CodeLineBreak, "a carriage return without a line feed")
 			}
 			crlf++
 			lf--
 		case 0xc2:
 			if i+1 < len(src) && src[i+1] == 0x85 {
-				return refuse(CodeLineBreak, "U+0085 (NEL)")
+				return nil, "", refuse(CodeLineBreak, "U+0085 (NEL)")
 			}
 		case 0xe2:
 			if i+2 < len(src) && src[i+1] == 0x80 && (src[i+2] == 0xa8 || src[i+2] == 0xa9) {
-				return refuse(CodeLineBreak, "U+2028 or U+2029")
+				return nil, "", refuse(CodeLineBreak, "U+2028 or U+2029")
 			}
 		}
 	}
-	f.eol = "\n"
+	eol = "\n"
 	if crlf > lf {
-		f.eol = "\r\n"
+		eol = "\r\n"
 	}
-	return nil
+	return lines, eol, nil
 }
 
 // offsetOf converts the parser's one-based line and column to a byte offset.
