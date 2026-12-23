@@ -635,11 +635,11 @@ These sections are the newest, and they are where the spec is least settled, so 
 - **Recommendation.** Vector files for each: inputs and the expected level with its binding sources; an attempt
   against a scope with the expected verdict and matched pattern. Several implementations exist or are planned for these clauses; shared vectors are how they stay equal.
 
-### Governance evaluation: GA-1 to GA-21
+### Governance evaluation: GA-1 to GA-42
 
 Found while writing the `governance` package: the pure evaluation of the authority scale, `grant_ceiling`,
-`action_scope`, eligibility, escalation and spend. G3 and C2 asked for vectors; they exist now, 282 cases in six
-files in `conformance/proposed/vectors/governance/`, every expected value derived by hand from the spec text. The
+`action_scope`, eligibility, escalation and spend, and of the playbook step graph, the state of a run and the
+decision for one step. G3 and C2 asked for vectors; they exist now, 480 cases in eight files in `conformance/proposed/vectors/governance/`, every expected value derived by hand from the spec text. The
 full evidence is in [`findings-inbox/governance.md`](findings-inbox/governance.md).
 
 | # | Finding | Resolution in dkcp | Relation |
@@ -663,12 +663,35 @@ full evidence is in [`findings-inbox/governance.md`](findings-inbox/governance.m
 | GA-19 | `SPEC.md:2207` lost RFC-0028's list of kinds that can never be eligible, so it swallows the SHOULD-warn at `:2088` | RFC-0028's list: `executable`, `service`, unknown | adds to G2; same gap as V9 |
 | GA-20 | `spend` with absent sub-fields | An absent sub-field permits nothing | adds to G3 |
 | GA-21 | A level check with no ceiling declared: every level is "within" a ceiling that does not exist, and "absence of a declared ceiling is not itself a grant" (`SPEC.md:1466-1467`) | `within_ceiling` is kept and marked `escalation_no_ceiling_declared`. The outcome means the ceiling does not refuse, never that the task is authorised | adds to G1 |
+| GA-22 | The default `depends_on` is stated without the first step; `[]` and a repeated entry are not stated | The first step depends on nothing (RFC-0027); `[]` is no dependency; a repeat is dropped | adds to G3 |
+| GA-23 | The default joins the step before and no other branch | Literal, with a warning where a branch is left unjoined | adds to G3 |
+| GA-24 | "Declaration order" contradicts a dependency on a later step | Dependencies first, then declaration order; the forward edge is reported | corrects G1 |
+| GA-25 | A step id has no grammar | Exact strings; empty or repeated is refused; other forms get a warning | confirms P5 |
+| GA-26 | `continue` and the default dependency | Dependents never run, also the default one; reported | adds to G3 |
+| GA-27 | A step with both `uses` and `action` | The unit governs; not an inline step | adds to G2 |
+| GA-28 | `not_evaluated` has no state for the step or the run | `unverified`, the run waits; the RFC's sentence was dropped | adds to G1 |
+| GA-29 | What a grant does after a failure; a refused approval is none of the three failures | Enact again, never a success; refusal aborts | adds to G2 |
+| GA-30 | No vocabulary for a step's or a run's state, and no audit table | Named here; a skipped step satisfies nothing; `incomplete` is not `completed` | adds to G1 |
+| GA-31 | Unknown `on_failure`, trigger or `timeout`; ISO 8601 with no profile | `abort`; always fires; not enactable; the designator form | confirms P3 |
+| GA-32 | `confidence_below_threshold` on a step: before enactment, after synthesis, no threshold | Fires unless a confidence and a threshold are given and pass | adds to G2 |
+| GA-33 | `insufficient_authority_level` as a listed trigger; several triggers, one request | The level check decides; one approval answers the listed triggers | adds to G2 |
+| GA-34 | The sources of a step's authority omit the used unit; "the task type" of a step is undefined | The unit's level is a source; the caller adds task type and agent | adds to G3 |
+| GA-35 | A "mutating" `action_scope` | A scope that allows anything | adds to G2 |
+| GA-36 | "Contained in" for a path pattern | Sound and incomplete: same entry, or under a `**` suffix | adds to G3 |
+| GA-37 | Every playbook example declares step levels and no scale | GA-1 stands: no authority | new evidence for GA-1 |
+| GA-38 | `steps` on a unit that is not a playbook | Reported, never enacted | adds to G2 |
+| GA-39 | A playbook that cannot be enacted as written: only a fixture says it is refused whole | Refused before the first step | fixture over silence |
+| GA-40 | The declared scope against the union: the RFC's check was dropped | Restored as a warning | adds to G3 |
+| GA-41 | Nesting: no depth limit because the depth is none | One code for every use of a playbook; cycles reported besides | confirms the spec |
+| GA-42 | `prohibited_attempt_events.unit_id` for an inline step | Nothing recorded here; the row needs NULL | adds to G1 |
 
-**G1, sharpened.** Fifteen MUST clauses in these sections bind an actor a validator never sees (the list, with
+**G1, sharpened.** Sixteen MUST clauses in these sections bind an actor a validator never sees (the list, with
 lines, is in section 6 of the inbox file). Each has a static half, which the package returns, and a runtime
 half, which it does not touch. Today both are written as one MUST. **Proposed spec change:** split each governing
 MUST into the decision, a pure function that belongs to a "Checker" conformance class with vectors, and the
-enforcement, which belongs to the Runtime class.
+enforcement, which belongs to the Runtime class. For a playbook the static half is now complete: the order
+(`StepGraph.Order`), the state of a run (`StepGraph.Progress`) and the decision for one step (`Plan.Enactment`).
+Only the orchestrator rule (`SPEC.md:2068`) has no static half.
 
 ---
 
