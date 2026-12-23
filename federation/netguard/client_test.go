@@ -13,6 +13,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/netip"
+	"runtime"
 	"strconv"
 	"strings"
 	"sync"
@@ -194,6 +195,10 @@ func TestDNSRebindingRefused(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	first, err := dns.resolver.LookupNetIP(ctx, "ip4", "rebind.test")
+	if err != nil && runtime.GOOS == "windows" {
+		// The test needs the resolver written in Go to use the fake server.
+		t.Skipf("the Go resolver did not reach the fake DNS server: %v", err)
+	}
 	if err != nil || len(first) != 1 || first[0] != public {
 		t.Fatalf("first answer = %v, %v", first, err)
 	}

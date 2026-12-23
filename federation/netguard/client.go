@@ -98,14 +98,18 @@ func control(allow func(netip.AddrPort) bool) func(string, string, syscall.RawCo
 			// Not an IP address and port: a Unix socket path, or a name.
 			return &Error{Code: ReasonInvalid, Detail: fmt.Sprintf("%q is not an IP address and port", address)}
 		}
-		if allow != nil && allow(ap) {
-			return nil
-		}
-		if v := Classify(ap.Addr()); !v.Allowed {
-			return &Error{Code: v.Reason, Addr: ap.Addr(), Detail: describe(v)}
-		}
+		return checkAddr(ap, allow)
+	}
+}
+
+func checkAddr(ap netip.AddrPort, allow func(netip.AddrPort) bool) error {
+	if allow != nil && allow(ap) {
 		return nil
 	}
+	if v := Classify(ap.Addr()); !v.Allowed {
+		return &Error{Code: v.Reason, Addr: ap.Addr(), Detail: describe(v)}
+	}
+	return nil
 }
 
 // hooks are the seams of the tests. The exported API always passes the zero
@@ -145,9 +149,21 @@ func newClient(o Options, h hooks) *http.Client {
 		Control:  control(h.allow),
 		Resolver: h.resolver,
 	}
+	dial := func(ctx context.Context, network, address string) (net.Conn, error) {
+		// A URL with an IP address needs no name resolution, so it can be
+		// refused before a socket exists. That gives the same code on a
+		// machine without IPv6, where creating the socket would fail first.
+		// Control remains the check for every connection.
+		if ap, err := netip.ParseAddrPort(address); err == nil {
+			if err := checkAddr(ap, h.allow); err != nil {
+				return nil, &net.OpError{Op: "dial", Net: network, Err: err}
+			}
+		}
+		return dialer.DialContext(ctx, network, address)
+	}
 	transport := &http.Transport{
 		Proxy:                  nil,
-		DialContext:            dialer.DialContext,
+		DialContext:            dial,
 		TLSClientConfig:        &tls.Config{MinVersion: tls.VersionTLS13, RootCAs: h.rootCAs},
 		TLSHandshakeTimeout:    o.Timeout,
 		ResponseHeaderTimeout:  o.Timeout,
