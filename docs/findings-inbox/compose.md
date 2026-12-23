@@ -10,7 +10,7 @@ no model, and reads files only through a loader (`RootLoader`, over `os.Root`).
 
 Each entry below is a place where the text contradicts itself, an RFC and the text differ, or the text is silent
 and a choice had to be made. Each gives the evidence, what dkcp does, the rule it rests on, the proposed spec
-change and the case that pins it. They are K1 to K18 in section 16 of
+change and the case that pins it. They are K1 to K19 in section 16 of
 [`docs/spec-findings.md`](../spec-findings.md).
 
 The rule behind most choices is R3: a field that limits or grants must never become more permissive through
@@ -21,7 +21,7 @@ checked is treated as the restrictive case.
 
 | # | Finding | Chosen | Relation |
 |---|---|---|---|
-| K1 | The suite has no fixture for composition | A case format and 36 cases | adds to C1, C2 |
+| K1 | The suite has no fixture for composition | A case format and 41 cases | adds to C1, C2 |
 | K2 | The prefix separator is `:` in the spec and `/` in RFC-0014; `as` has no grammar; a prefixed id is outside the id pattern | `:`; the id pattern for `as`; prefixes stack | adds to P5 |
 | K3 | References inside an included manifest under a prefix | Every reference to a unit id takes the prefix; aliases do not | new |
 | K4 | A collision between two includes: silent or not, and where the winner stands | Later wins, a warning, the later position; a diamond is silent | answers RFC-0014 open question 3 |
@@ -35,10 +35,11 @@ checked is treated as the restrictive case.
 | K12 | The base of a `source` and of an included unit's `path` | The declaring manifest; inside the root the consumer opened | settles P6 |
 | K13 | Remote sources, and three grammars for `source` | Not fetched by this package; refused with a code | adds to T6, T7 |
 | K14 | "Verified iff the hash or the signer matches" against "failed when a declared pin does not match" | Every declared pin must hold | new |
-| K15 | A failed include keeps its units as pointers | The composition fails; the bytes are not parsed | corrects `SPEC.md:1273-1279` |
+| K15 | A failed include keeps its units as pointers | The composition fails; the bytes are not parsed. On request the include entry is carried as the pointer, with no units | corrects `SPEC.md:1273-1279` |
 | K16 | The state of a unit that passed through two includes | The weakest state on its chain | new |
 | K17 | An include, override or exclude that cannot be read | An error | adds to V13 |
 | K18 | A manifest that only composes | Needs no units of its own | settles P4 |
+| K19 | The computed root hints after composition | Carried only when they hold for the composed units | new |
 
 ## 2. The entries
 
@@ -50,11 +51,11 @@ checked is treated as the restrictive case.
   `integrity` and recursion at Level 2, and C15 and C17 (`SPEC.md:4755-4760`, `:4767-4772`) are conformance
   requirements. None has a test in the suite.
 - **What dkcp does.** `TestConformanceUpstreamComposition` finds every upstream fixture with a root composition
-  block and asserts the totals: 0 passed, 0 failed, 0 skipped. `conformance/proposed/composition/` holds 36 cases
+  block and asserts the totals: 0 passed, 0 failed, 0 skipped. `conformance/proposed/composition/` holds 41 cases
   in a directory-per-case format that keeps the keys of the validation pairs (`valid`, `unit_count`, `values`,
   `warnings`), so a runner that composes before it validates can run them.
 - **Rule.** R4: every MUST a test.
-- **Proposed spec change.** Adopt the format and the eight cases that pin the text as it is; decide the 28 open
+- **Proposed spec change.** Adopt the format and the nine cases that pin the text as it is; decide the 32 open
   ones.
 - **Cases.** `order-includes-overrides-excludes-local`, `override-replaces-field-and-inherits`,
   `override-and-exclude-of-unknown-id-warn`.
@@ -319,7 +320,11 @@ checked is treated as the restrictive case.
 
 - **Evidence.** `SPEC.md:1273-1279` and C17 (`:4767-4772`): "A `failed` include MUST render its units
   `load_eligible: false` at every tier and MUST emit a §7 warning recording the field, expected value, and
-  observed value." So the units of a failed include stay in the result, as pointers.
+  observed value." So the units of a failed include stay in the result, as pointers. Two things follow that the
+  text does not address. The ids of those units are known only by parsing the bytes that failed the pin. And
+  `load_eligible` is a field of `skill` and `playbook` units; on a `knowledge` unit it is a validator error
+  (`SPEC.md:2193`), so a composed manifest cannot mark a unit as a pointer. The mark exists only in the output of
+  the step that renders.
 - **What dkcp does.** A failed include fails the composition: the error `composition_integrity_failed` records the
   field, the expected value and the observed value, the bytes are not parsed, and there is no composed manifest.
   `Result.Includes` and `Result.Sources` still say which include failed and with which digest. This is stricter
@@ -329,9 +334,36 @@ checked is treated as the restrictive case.
   the units of those bytes still decide ids, win collisions against earlier includes, and bring their own
   `access`, `sensitivity`, triggers and paths into queries; `load_eligible` covers none of that. Subresource
   Integrity and lock files take the same position: a mismatch stops the load.
+- **The option to go on.** `compose.Options.KeepFailedIncludesAsPointers`, off by default, is for a caller that
+  wants the outcome of the text to compare: the composition goes on and the failure is a warning
+  (`composition_include_failed`, with field, expected and observed value). Two readings of "pointer" were
+  weighed.
+  - *The units are parsed and marked failed, every granting field read as most restrictive.* Not chosen; it
+    cannot be made safe in a result that is a plain manifest. The mark would live beside the manifest
+    (`Result.Units[i].Integrity`), and a consumer that takes the manifest alone would serve the units as written.
+    Writing the restriction onto the unit needs a list of every field that grants, which fails open for a field
+    added later, and the field that says "do not load" is not valid on a `knowledge` unit. The `path` of the unit
+    is itself the grant. The ids, intents and triggers would still come from the bytes that failed.
+  - *The include is carried as one entry with no units.* Chosen. No byte of the failed file is parsed. The
+    pointer is the include entry: `Result.Includes[i]` with `Integrity: Failed`, `Pointer: true` and the pin, the
+    declared value and the value found; `Result.Sources` has the digest of the bytes and no manifest. No unit of
+    the include is in the composed manifest, so no field of one can grant anything.
+  Leaving units out can still change what another unit is: within one list a later include replaces an earlier
+  unit with the same id, so without the failed include the earlier unit would come back. The option therefore
+  goes on only when that cannot happen: the include has an `as` prefix, no unit of an earlier include has an id
+  that begins with that prefix, and the bytes are not part of the composition through another entry. The same
+  check is made at each level above, with the prefixes of that level. In every other case the composition fails
+  with `composition_integrity_failed`, option or not. An override or exclude that names a unit of the include
+  finds none and reports `composition_target_unknown`.
+  What the option does not give: the list of the units that failed. A caller that compares unit lists with an
+  implementation of the text will find the units of the failed include absent here and present, not
+  load-eligible, there.
 - **Proposed spec change.** "A failed include MUST fail the resolution. A consumer MUST NOT parse its bytes."
-  Or, if the units are to stay: say which of their fields a consumer may still use.
-- **Cases.** `integrity-hash-mismatch-fails`, `integrity-one-pin-fails`.
+  Or, to let a consumer go on: "A failed include is reported with the field, the expected value and the observed
+  value. Its units are not part of the result." If the units are to stay: say which of their fields a consumer
+  may still use, and what a later-wins collision between a failed unit and a verified one gives.
+- **Cases.** `integrity-hash-mismatch-fails`, `integrity-one-pin-fails`; with the option,
+  `integrity-failed-include-kept-as-pointer` and `integrity-failed-include-not-kept-without-prefix`.
 
 ### K16. Unverified includes, recursion and trust
 
@@ -381,6 +413,27 @@ checked is treated as the restrictive case.
   MUST have at least one unit." Drop the "silently ignore" sentence of the RFC, or keep it and take composition
   out of Level 1.
 - **Case.** `includes-only-no-local-units`.
+
+### K19. The computed root hints after composition
+
+- **Evidence.** `SPEC.md:2710-2714`: `total_token_estimate` is the "advisory sum of all unit `token_estimate`
+  values", `unit_count` the "total number of units declared in this manifest", `has_summaries` and `has_chunks`
+  say that at least one unit "in this manifest" has the property. `:2716`: the sum "SHOULD be recomputed by
+  tooling when unit estimates change". §3.11 does not mention the root hints. For a manifest with includes the
+  values of the file as written and of the composed manifest differ, and the text does not say which one the
+  author writes.
+- **What dkcp does.** The composed manifest carries a computed root hint of the composing manifest only when it
+  equals the value of the composed units: the number of units, the sum of their `token_estimate` values (it
+  saturates), whether one has `summary_available: true`, whether one is `chunked: true`. A value that does not
+  hold is left out, and one `composition_root_not_carried` warning names the hints that were left out. Nothing is
+  written that the author did not write. `recommended_entry_point` is carried as written; the validator judges
+  whether it names a unit. The root hints of an included manifest are not carried, like its other root blocks.
+  A manifest without a composition block is returned as written.
+- **Rule.** A composed manifest must not carry a number that is wrong. An agent plans its context budget on
+  `total_token_estimate`.
+- **Proposed spec change.** "In a manifest with a `composition` block the computed root hints describe the
+  composed manifest. A tool that writes a composed manifest MUST recompute them or leave them out."
+- **Cases.** `root-hints-recomputed`, `root-hints-that-hold-are-kept`.
 
 ## 3. What was not decided here
 

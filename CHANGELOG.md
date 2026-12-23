@@ -367,5 +367,13 @@ All notable changes to this project are recorded here. The format follows
   least one include may leave out `units`; an override or exclude target is reported as unknown only when no
   include can supply it (an include without a prefix can supply a prefixed id).
 - `diag.Diagnostic.Source` names the file a diagnostic is about when a result covers more than one file.
-- Proposed composition cases (`conformance/proposed/composition/`, 36 cases, a family the upstream suite does not
-  have), run by the conformance tests; findings K1 to K18 in `docs/spec-findings.md`.
+- Proposed composition cases (`conformance/proposed/composition/`, 41 cases, a family the upstream suite does not
+  have), run by the conformance tests; findings K1 to K19 in `docs/spec-findings.md`.
+- `compose`: the composed manifest carries a computed root hint of the composing manifest (`unit_count`,
+  `total_token_estimate`, `has_summaries`, `has_chunks`) only when it holds for the composed units. A value that
+  does not hold is left out and named in the `composition_root_not_carried` warning.
+- `compose`: `Options.KeepFailedIncludesAsPointers` (off by default) lets a composition go on past an include
+  whose pin does not hold. The include entry is carried as a pointer (`Include.Pointer`, warning
+  `composition_include_failed`); its bytes are not parsed and none of its units is in the result. The composition
+  still fails when a unit of the include could have replaced a unit of an earlier include.
+- `diag`: the composition codes are in `diag/codes_composition.go`.

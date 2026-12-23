@@ -184,6 +184,9 @@ rewriting them.
   manifest with nothing else in it.
 - **dkcp until then.** Follows the fixtures: absent `scope` defaults with a notice, `scope: ""` is an
   error, empty `units` is an error.
+- **State: settled in code for composition** (`compose`, `validate`; K18 in section 16). A manifest with at least
+  one include may leave out `units` or write an empty list; the rule is judged on the composed manifest. Case
+  `conformance/proposed/composition/includes-only-no-local-units`.
 
 ### P5. Identifier grammar (priority 2)
 
@@ -211,6 +214,10 @@ rewriting them.
 - **Fixture.** Path vectors: `a/../b` (allowed), `../x`, `/x`, `C:\x`, `a\b`, `http://h/x`, `a/%2e%2e/b`, and a
   symlink case for implementations with a file system.
 - **dkcp until then.** Refuses all of these at parse, and reads files only through `os.Root`.
+- **State: settled in code for an include `source`** (`compose`; K12 in section 16). A source is resolved against
+  the manifest that declares it, may leave that manifest's directory and may not leave the root the consumer
+  opened. Cases `source-relative-to-declaring-manifest` and `source-leaves-the-root` in
+  `conformance/proposed/composition/`.
 
 ### P7. No limits for local files; incomplete limits for remote ones (priority 2)
 
@@ -1567,7 +1574,7 @@ of the validator, so no vector pins one.
 
 ---
 
-## 16. Findings from composition (K1 to K18)
+## 16. Findings from composition (K1 to K19)
 
 Found while writing `compose` against SPEC §3.11, RFC-0014 and RFC-0022. The upstream suite has no fixture for
 manifest composition, so there are no upstream totals to pass: `TestConformanceUpstreamComposition` asserts
@@ -1602,16 +1609,17 @@ evidence is in [`findings-inbox/compose.md`](findings-inbox/compose.md).
 | K12 | `source` is a "relative path" (`:1243`) with no base, and nothing says what the `path` of an included unit is relative to. RFC-0014:232 includes `../platform/knowledge.yaml` (settles P6) | A source is relative to the manifest that declares it, passes the lexical path rule and stays under the root the consumer opened, read through `os.Root`. A unit path is relative to its own manifest; in the composed manifest it is rewritten relative to the composing manifest, so an unaware consumer cannot open another file in its place; the origin is kept per unit | State both bases and the boundary |
 | K13 | `source` is "relative path or URL" in `:1243`, "local paths, raw HTTPS, git references" in RFC-0014:82-83; no scheme rule, no reference to the address rules of federation (adds to T7) | `compose` fetches nothing. A reference with a scheme that no loader accepts is the error `composition_remote_unsupported`, never a skip. A remote manifest cannot include a local file | One grammar; `https` only; a consumer that does not fetch reports an error |
 | K14 | An include is verified "iff" the hash "or" the signer matches, and failed when "its declared pin is present but does not match" (`:1269-1272`): with two pins and one match it is both. No state for an unreadable pin, an empty block, or a signer pin the consumer cannot check | Every declared pin must hold. Failed: a pin does not match or cannot be read. Unverified: no pin, or a signer pin that was not checked (`composition_signer_not_checked`). The hash is taken on the bytes that are then parsed, read once (R6) | Define the three states for one and two pins and for a malformed pin |
-| K15 | A failed include keeps its units, rendered `load_eligible: false`, with a §7 warning (`:1273-1279`, C17) | Stricter: the composition fails (`composition_integrity_failed`, with field, expected and observed value) and the bytes are not parsed. Kept as pointers, the units of bytes nobody pinned still decide ids and collisions and bring their own `access` and triggers; `load_eligible` covers none of that (R3, R6) | "A failed include MUST fail the resolution", or say which fields of its units may still be used |
+| K15 | A failed include keeps its units, rendered `load_eligible: false`, with a §7 warning (`:1273-1279`, C17). The ids of those units are known only by parsing the bytes that failed the pin, and `load_eligible` on a `knowledge` unit is a validator error (`:2193`), so a plain composed manifest cannot say "pointer" | Stricter: the composition fails (`composition_integrity_failed`, with field, expected and observed value) and the bytes are not parsed. Kept as pointers, the units of bytes nobody pinned still decide ids and collisions and bring their own `access` and triggers; `load_eligible` covers none of that (R3, R6). For a caller that must go on, `compose.Options.KeepFailedIncludesAsPointers` (off by default) carries the include entry as the pointer, with the warning `composition_include_failed`: no byte is parsed and no unit is in the result. It goes on only when the units left out could not have replaced an earlier unit (the include has a prefix that no earlier unit carries); otherwise the composition still fails | "A failed include MUST fail the resolution", or: "the include is reported with field, expected and observed value, and its units are not part of the result"; if the units are to stay, say which of their fields may still be used and how a later-wins collision with a failed unit is resolved |
 | K16 | The states are defined for an include, not for a unit that passed through two; RFC-0022:294-298 leaves recursion open | Units of an unverified include are in the result (`composition_include_unverified`, info). Each unit carries its origin and the weakest state of its chain. Composition raises no trust and decides no tier (`:1280-1282`) | "A unit is verified iff every include on its way is" |
 | K17 | `source` and `id` are REQUIRED with no consequence; an entry that is text, or a block that is a list, has none either (adds to V13) | `composition_entry_malformed`, an error: a dropped exclude or override may have been a limit | Such an entry is a manifest error |
 | K18 | Whether a manifest that only composes needs `units` (P4). RFC-0014:312-313 also tells a parser without composition to ignore the block in silence, while `:1286` puts includes at Level 1 | `units` may be absent or empty when there is at least one include; the composed manifest must have a unit | State it; drop "silently ignore" or take composition out of Level 1 |
+| K19 | The computed root hints (`unit_count`, `total_token_estimate`, `has_summaries`, `has_chunks`, `:2710-2716`) describe "this manifest". The text does not say whether that is the file as written or the composed manifest, and after composition the two differ | The composed manifest carries a computed root hint of the composing manifest only when it equals the value of the composed units; otherwise the value is left out and `composition_root_not_carried` names it. The root hints of an included manifest are not carried. `recommended_entry_point` is carried as written | Say that the computed hints of a manifest with a `composition` block describe the composed manifest, and that a tool that writes a composed manifest recomputes them |
 
-**The proposed cases are run.** `TestConformanceProposedComposition` runs the 36 cases in
-`conformance/proposed/composition/`: 8 pass, 28 are open and agree with the code, none differs, none fails. The
-8 pin the text as it is (the order, overrides, the two unknown-id warnings, the colon prefix, the cycle error, and
-three integrity cases). An expected file may carry `units`, `includes`, `codes`, `cycle`, `entry` and `error`
-beside the keys of the validation pairs; the format is in the README of that directory.
+**The proposed cases are run.** `TestConformanceProposedComposition` runs the 41 cases in
+`conformance/proposed/composition/`: 9 pass, 32 are open and agree with the code, none differs, none fails. The
+9 pin the text as it is (the order, overrides, the two unknown-id warnings, the colon prefix, the cycle error,
+three integrity cases, and an included manifest that begins with `%YAML 1.2`). An expected file may carry `units`, `includes`, `codes`, `cycle`, `entry`, `error` and
+`options` beside the keys of the validation pairs; the format is in the README of that directory.
 `TestCompositionRunnerSeesDifferences` holds the runner to each key.
 
 **One manifest out.** The result of a composition is a plain manifest with no composition block and no root
@@ -1626,7 +1634,9 @@ the pin of each include, and the result says for each unit whether every include
 
 **Determinism.** The same files give the same bytes and the same diagnostics in the same order
 (`TestSameInputSameOutput`). The resolution is compared with a second, list-only model of the order on random
-worlds of four manifests (`TestResolutionAgreesWithModel`, `FuzzCompose`).
+worlds of four manifests (`TestResolutionAgreesWithModel`, `FuzzCompose`). The same model checks the option of
+K15: a composition that goes on past a failed include holds no unit that the full composition would not hold
+(`TestKeptPointerBringsNoUnitBack`).
 
 ---
 
