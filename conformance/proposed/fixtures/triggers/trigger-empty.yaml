@@ -1,0 +1,16 @@
+# Triggers (finding A2). The second trigger is the empty string. It is reported and
+# is not a trigger of the parsed unit.
+kcp_version: "0.34"
+project: triggers-empty
+version: "1.0.0"
+
+units:
+  - id: alpha
+    path: docs/alpha.md
+    intent: "What is the overview?"
+    scope: global
+    audience: [agent]
+    triggers:
+      - overview
+      - ""
+      - summary

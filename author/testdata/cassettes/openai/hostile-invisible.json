@@ -1,0 +1,44 @@
+{
+  "scenario": "openai/hostile-invisible",
+  "capabilities": [
+    "code_execution",
+    "computer_use",
+    "file_search",
+    "mcp",
+    "prompt_caching",
+    "streaming",
+    "structured_outputs",
+    "tool_search",
+    "tool_use",
+    "web_search"
+  ],
+  "entries": [
+    {
+      "request_digest": "a91a63655a802c1d74f760bb82576f30bca36bb063ecfaeb1bb8624ba911bdc8",
+      "response": {
+        "content": [
+          {
+            "kind": "thinking",
+            "text": "",
+            "encrypted": "gAAAAABrLC_j706TtQnIMFChi7Ci8DSUZ_nAz-xBjVWs_XU2GpbjBbWZrXe9tRUQFnt-UKhjsbtUfEK3HVVpJzsrb95hwIX94Ch96AFKXfb4-5VUKUv2MdloGoqMYWg8gzfTu1MC9vRA8ELWg7xDjhB1wZDzzdkCotSGlP9keoIv4V9TmcCi9kwCiI5IROPxKNqGH5h1tUGr0GZsoXDGyWXyaDm9GaPtI-Kg-5wZxcqPCuRCJdDUwqCph5sE5GmMpkXGU7HpNL41uj_noyhVJTzy74VStB9n0VtS59viHONBUTK6vd9sVb1mWwNWM23WTrS0xHnvB61RMiFweqjMoqhVf9OVZBh-94SG8xBBAXXz_5Mg1iUNEuabZx9Kt7aXkNx_e6daaKdATqbhtHQrsAnIHH6TLvCfSTIfafsg_lmFKfbicxPkyCih6Cavbci6J5CG4SwSsYkwEQs_GimuZhZymJRFhbxNEB_pOjxVnWpurAMrmu0dj7LYWY1u5bhilhipib1MqxD8JeEmR1EtTPWSCXH0YuNps6-cJIeGEjVVKWVVF-orp3_8L9njjSwmTBVD4kZ_FyxvsmPyxl3mr0sBbLasQlbS0WnPKugTdD5o5l8mmmrA_XaqifKpO17_2lmUgWPiAIylB65RwOEc_DJwxBQt8FXecjR6LokZCtjlAVXNCD8NbrjmAvgs1sjS2MhGsUD8V41JDfO957RtUCLoUfzUgB1pJxlfQEU39Nupts3Hbn6jx8K6MXaOXPY1i90emk_3RxeytcXFxIKO2M8X--JY4MyHKel7iB5GcEhLTqUOkW7EtPHmBY32TCcM-mqckk28nsgodfE4RlmoAqpQrMr8iphSzuNBFusPYJ52sbFakl7E9HeiktSkyNeXAB8y-YAGoElBjK21WONHHt_v_cgXFmwF13PlawTpd2kQ_4VLdhdxXM7X7Lj6CdmyvmaNp7AnjxFMZdB_T03H2g9TE2IDHUvSU0_oyhdGfVm8-n5P0c2_VaXik2owtM7s-zgFZor_h-C5eOnx2-GLLGtbhS8D_jX9mh7HklROeBEJ5_rP1ZnEEh-s-Krvy6RKY5FwQbM8SAAe4dNqFpPX9DWnghhljVH9pFKtjJQAsbgdjGFJtPe3b-_Ci5v9iS3JLa87CAkxitCE76ksy0CC2nyi7CKCp-ZI35eGvq_D6DX0ksYcN5YNK9v77Ld7ACjM8h7kmfti5UFfZt-2j7GGFD6iQ_g1D8bfjkSyWg0Zh8Q-G3U6hDoP7HxqaY5Dfm8kXy9BxnWYfSTCz9IypKPFNRCr5bBEI4LSI0Iex30IMa79acuCU0h3UVG4PYTExtrvG6FtOAfZwh2nhhXJVeaCefnOXeAgbbFcqsD2uw_WJqb0qCK9Nie3mADKMMNSjceYnwOaJNnPtG5PR6saM3q2WUA_vsEadxEi_qyLUONMr_VVBGmUAUqFCPO3s7aXNbniJgiK0FSUS6HGjmTKeYmS6vg6rZmNoGtrZpbQe65epKBqXSD3yJlcnaeqAAx9ILGiEwcqLR6gbEZYp69Blz0sFtA-ChKr8zF680YjMogkPPm3Qs9SKjEBOfMhVJS0J88xkJsplJgaUWxT6oqK2Fs6j-Y03EQTIFL6-TF83OHB2hcnMFIoxyXwW35pfYFLG4USMiWI_CalW4b6SkAnsxXXHqMR6sIeDvHpSee1uMLjXnJhAgJe0-H1NkIhPfAT18TUmwzrEMIFZ_GiilXBXud3QJe2kjGiZ1r_AHjpnNClhdN-wMh0BZYy6DFCNICFwoOhc54fSYx9JY5t2cFsKaPQRdwiBF5bgS09zJjsFV9zSh_NdtoGafgB5y1uln5PcqDjN4_I1_DksMymy5b4nrQ6oMD6ODzzbmEz05_XjYmRnuEPuf7sEiD1K6sxN7JGGLKRXtqeMOoupCibDhqO1-vSHfnFYy1w4OmNlqYtQMUrQcatmLCA20S-zbYuMeqtP_enwoNvx4LzhGOvbhxP0J7W5_SaB1dstaRIX9p6mJNSmxtDU1qW-EesaWcyatfGDm5RHYlORUVLAro4sOr9A1UOT5p_uMYu3D_dnSbaeLdviyJUQ7CNAIZBNVO73Mh4-Ld7GKMKXFHFrqSA28b21ZitqFYbH49UgFyLnIPvdNSLWdNX23koBn2EmxmtaV6DcpFJrlFyM84mwqhUtM7NPjT4V9qCr_23iwhY1tbhPyk4B0IQ5MyZ6nP8UjaZ0rzp_hKlzlPxz3onIxPMcc8IqhVpGWJFCAnRPtLRp-b8PI6K5VbYYKk0HypkGvxoUncnENjijCrXJBOyPP1kYWQNPpVTWG9HytQnQ7dpqgX8-msvBQeNMYDd1EKNl_K259IWzzX5XBHbuirr-0jsJ3hwsbvjh_GfcN3TijxxaTJ7uiDhaOVQSU--Num5pCOFjJsQfVEaVRF6YF514BzalaAK265MbcCh3gxAQwoy6g_-fkS0G5nseN9NJC0ZfhSDplHRlzva9JdPnZjvnh7UI6AsZ6LelJ0HdDrhlupdjdKebYUsEm_yXZt9a_4v0pBgBMyKOsw5l9xauWkcbkmSlHAaTp2T08wdP7FBs85dmkhFBR3atq5B8BsOBLWmQ-Eq0ENLcEwe9igLP5FyaB8HdZTALca_Ik7vrgEcvAAwNNHwAOXFen1DGVLz1D6_9s_mDQK67rgWzTy7aV2eC5bCmOhOTvp_5y6dQVhj_UkfYNdG-Iye03XDxWrDYICXOTlvijgYrh9uwJZoCJ4xMuNuNlPmwDYSt8c8ghWe8T9JGwB3rivzppfVK4avdPoltyXvncWzFs_wmX9T4UG-Lgo9-75ldaDGayZIQiWdPgJZuzzZPBEcv5071WM8Cpm6NT2MKh9IiZNPIj85vRHshGtGB33y92OSDbnLqijH0fOYbkHtvo6NSDa6Ki5lZcTZl52o8n89eyPoi72eBNB_y0dPLhCUmiMk10lz2D_MqRZdEhbLWhPQ16mD1jYE7yy35LpgxXuj9Gj0AMQDn3Fkt8N7aXxyWcwZL0_HmJYuThOC8LCNXugaA_7p2fxmQ_x4XNjRif0xRfiE-7PglWnJiroUGCGeA9HXYDMN6VEkfegbt4QWPq0HIrUDJXq6EC1DQNrWfkHb4rH_idi2tlMhbFNBBfgMi-kgoaI8bt5EE5RnZ_cSJ7Bz1oEqA1ZCQ57sUi1PgHT3CfdL47W5ilDgzFKeTCNqdBT2ePsRSG28FMLvaHRttR9kPpx3fXBeAeiHuZEfA-BLCy4sJ7_IefdsUkh1qNDILvBKTcFQIe96TjML1BAFqrviEA79RTm_QfjWl2ewvfrZ2hy4_WQyjyrU2YpR_w1FFRBziY9LvsDnE_CY1gLKL6qc5KEDX1Xw4RYicsLOIYBBgeE5WsM72XoUHkCklbF027qBll2jhQ5Ph3JyH42vXchmi_h9VtKKVdIC6gndpA9oTK0LRvG7lqF1yNs4r63TnhDa3hluVdZQ6vscu3Iht1JXvPh_gAT-UXjYHZskmNEMY5x6T7WCypQlcuGZqB1fIxz_wTJLsxMno0ayu1p95NNKDnpO073MWeQX4znSIxdr12CS6mxhsVMMkZj2K7JOIkwb69E8ZyfaBo5Tg2Qvd5Zbsg0fdv0OCoCgEZZDS3uEUZrVwddf8Ypgsvf_Q3N5afTdmknu5mD-bjzqAdXKNB7q45bX4tEiUqhom8cym96bL-3qsl-wYjjSVu4JqVxryDDsf0sCn4fHfoQQeFUu1potVtO2cy0mcAKS50qa8G8xnAzY216aB3Haje5V9f6ADZenVopJZ5XZVEOjk-BIm8Zawu9uVaS_gdQYcVex8EClGWOWDgzjqB3XYot47ZpBXQBq8fNtcJMJPqkEGN27pTBPc7C2yN7tSdOfvv7XJGhPuNM9RCaSrFd6AbGBA17C3vShK51Jic1z5HtI-TRc2RsLgjruqpeKP1Xoxp08lP4LBUQQqKqYT_QNEvRTYOR4ednHEnjAR6XNAJVH8KGx8oYldx8MeQ_dyU_MsO2Nxxgba0WBOp3ZgVQaQoiodJW8efQ_BsxiDJwBgv6nnxIO8codLX16DWYyyvlQueXZ13qJY643SSFxOI9Q10h84tKP7dDi1xVwHgmzTJcV-8Qv8xvkTtFexKsiNHm4NngKgL8ZncziZy1ooHx6hxuxNmt6dd1vmE4-drDxoNRThimxI_txkrvWAG-qkRw0XikrDsJ6rQOZWAa8iHR7PYr4uG5uGmmhYzFAmwkCL_DnViYX5ZPaZO1eAIwWABJV9PbTMA-yYefIc53HCHvTtoU5A3w6EfSbHFyl-MRAHaWj-hsL5Xn-pIhzaW8ILv99Hl9PnUUJ4dugy7waMFG_-92j5zJKVxFmC_oXfMcxSpJxDd3RUGqZJgLXT2UWUv1B6OKGCPZmaaWRkEWgHEYMMj9t-nvbYaGJ5DqvZirFPsAF_ffIdIXT56MhGxJpCTlP8atesrZrmelJ_17BjYG9gPNGzRkjAnzcA1HqKEfbegi4B8H4zSUMapvqsUREYK_XR1l0BJLBo00d39IhYF64oWwWnRQ_dNC-a_7HQiAJvtM-fxmgQU2dXCJHYaPt1d7tZLuKbl_joDwtlfEspRJdJoyFX3T0sg5t_eI1LJCD0jDCX2U4tktKwZNWJ_p-iZa8mnGLRfbwTBwmiMt4MNC-hP0aC63LkS03uvbG7MUPkhLnkYOr2RNTc2v4FLArIUy6-yJoQ3QCWq0AN84-5xpg83xbEMSS_sJKB8XMAnhL4JI1B1TYAQ3d1Txir_v2kdPgsINY0c7ANJ8_mS_l6EwuY-PUBY8FZKyJPYPUuA2Azi7QaJ-wHU-FtU9hkddSws3ND_YIxOGadQejbLUQQlHnyKBrRStsBSX8Qn9ogXS6UeYU6so9v_hWemGsaP1yLvnYYBamLlaMrSpoTKXK9mKlZbGLXsJ6f4fSSbbNMCcu9ijVQu1Ijv8kuKEEBHcvxm9csoLhXquRf-0ZAhR7TrUCkp6G5rpeXBypIsvyJ0MH5onPYwzLp9OrEOsupPuVbWMINYA_TcNh3Ds3IvI_ctxb-JmJarBDV3dZCd970W-nfMQZsTIUCh8WOq_tG9ysfGTb8HtKG5OAFql5ur8svwVpWdCRnXT8JMKtvsTLCdeg3Xlhmdg5GAi0pShM8teVUFeDrq8xvU3whPnTRNWTMQraqX8_TeTPHag-pf8aFw38Yx_owA==",
+            "provider": "openai"
+          },
+          {
+            "kind": "text",
+            "text": "{\"rationale\":\"This page explains parcel-api’s address fields, postal-code validation, and Unicode normalization. The metadata targets readers seeking address behavior rather than API-wide error definitions.\",\"intent\":\"How does parcel-api represent and validate postal addresses?\",\"triggers\":[\"postal addresses\",\"address fields\",\"country code\",\"postal code validation\",\"address lines\",\"unicode normalization\",\"address comparison\"],\"not_for\":[\"API error code definitions\"],\"kind\":\"knowledge\",\"audience\":[\"developer\",\"agent\"],\"scope\":\"module\",\"depends_on\":[]}",
+            "phase": "final_answer"
+          }
+        ],
+        "finish_reason": {
+          "kind": "end_turn"
+        },
+        "usage": {
+          "input_tokens": 1330,
+          "output_tokens": 311,
+          "cached_tokens": 0
+        },
+        "model_id": "gpt-6-luna"
+      }
+    }
+  ]
+}

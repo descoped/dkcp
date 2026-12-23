@@ -1,0 +1,16 @@
+# Triggers (finding A2). The first and the third trigger differ only in letter case.
+# The pair is reported; the first one, as written, is the trigger of the parsed unit.
+kcp_version: "0.34"
+project: triggers-case
+version: "1.0.0"
+
+units:
+  - id: alpha
+    path: docs/alpha.md
+    intent: "How do I authenticate API requests?"
+    scope: global
+    audience: [agent]
+    triggers:
+      - OAuth2
+      - bearer-token
+      - oauth2

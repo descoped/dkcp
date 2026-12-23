@@ -1,0 +1,44 @@
+{
+  "scenario": "openai/review-stale",
+  "capabilities": [
+    "code_execution",
+    "computer_use",
+    "file_search",
+    "mcp",
+    "prompt_caching",
+    "streaming",
+    "structured_outputs",
+    "tool_search",
+    "tool_use",
+    "web_search"
+  ],
+  "entries": [
+    {
+      "request_digest": "f167513fcc00b48a7b44ef634f98aae6e29145d4ad3d1df32fefc5892400ce78",
+      "response": {
+        "content": [
+          {
+            "kind": "thinking",
+            "text": "",
+            "encrypted": "gAAAAABrLC-6OIpMIfVCotV6PKI4XAyDrni3hKgV6eGIN6kFKl1n5o9Wh2KYL-SGuE1IQBQdc4rp1saQieOV8tvh2c0tV41T4cYhyZUv8F4Sb5vjRcf96NnUfaWv69v0La2ihLAK4WX3TSUE_S6q-KGXQJ4TZ78cF3ywc4aWjzLOvJcUXQEudUHIj-vsrRBG6mLuUfCE-EHI5i5xcycIj6oDCixYEYzgs11AV-kc6nfSqqOoRNExFd523YVXKeQ9cKLc3XSyoOuv2AYR2vK3RKq6DoCj0DozesEJ6CaluHS7_M015ar1KbfVE-vvfLjkVR6EGmExM_D5VX__9fIx6JrALT0bf-iyWlg_b8TML7P6jY6EDyHLheLqscKWskn4xce7D3ll5WZQVQ-Wqj6uvizAa-P--Yp4sbkXj-3c-WwY7kKmqX9wV-bmCf16MuVzWUtP9P8qy4qRILGswXh08Y-NneYr0BAYPsrVbaQ_jxPJgSJI8IIqWKd_yugaqWSikjT9sRICwzOZHPqHTCUr_6mc0Mc2Eo0vtqz7O_HTGKTRyfmQh0CD-Xp2i9WolunGUOGromsXUFd6N5EQGI7n63IkT8AkJ6KUiktcffOuFPsPNJyiY6RKI6G3wQO2EiSDhAYLhQwAgn69z5pB4B325kraLIOpKTI_Y0GoTFne5YYy3P9PfRxypxc5Y2Gt4y07hwpT_NdTvO-CYLbnFfoaukaIhlMd3h2_edvlim8-EsGGNDYyUtrjdMsE6VAlp5cEuPwXDvUSAG6lWFqO4jexYMSrE6JWRH6LRL1X4D07ppe3204BesHKRu20DvmCm9JhJY_Zt5wOScWIAzD9ZoNmCH7mnMAIvPJEfJgNOE8cslw5jPLdbHwsDMkQYf45SP4zqx30E0Q8EY1inurapCDvt6XQkAAAlHZgNyomj5cxzfSBPvpf6Hag9cyzooxTk12kOmcOBk1JhWrQO1mqiXXJcif2XwBXMGPAB38FfwgsVhiucgOZDr7Tq3Ahr5p20I8ubI__OmCnE-EGbrd0GeX4TZ4vFfgL66tKg8IGECeee7pKEu1YriXfW7gTTGT4Ga2nLKJ4gUYOUZsa665OcgpL79a9nl9Mh4U_Y7GqJMZujrpGRXiJkaondLAhKRET5RFfu3y9hz_3EhT5JFCvI1dWOSLc1u5rvgTJd33rSEwt_DoUAL3Cbdy8-I0EqRP1Jfxmz_rjMutgwEHl0U5hjismxDPNke3XwCa6E4KKfFiaUFxTTlz7VB-mlbS8S8LuZ1Y8-5dSyYHbcDxdyp2UqyBhzZwSP-ORx9sVPRQun_cEQOa_Un4BZKk7bDb7HrpkmABcZOT0I01WsrIuZuymP80B0c3hozVp_Rvtg1Sz-IJWza4qLP2VI47D-g6NF3yTLRIgWAqPEwYZ-PONPnadM5_dvuekNBCjo1h5mtn8ZN3x30Ia-_kPEloFsRMnrynCbxR_u5gxiavK7IkHWqtN08IzXwcGcZxYymGjqoMiRnkuez5d4WCtG-uU5VtQ64b9vF84FIVJCN6PvCZ7YcII3a1BWVHJxINPSu-i90nuFvdAqc-qvPnfz3Sijb_fE8Fi37_s3CE5Yj70G0i5spxJeJZ_E8MMoVK7WvHqsnFwns82_Pi6n1ukmPp-M1AHrtrGloSG7i4wOqb1rx8xOxlv21NwFfieSGH_NPfvefJaCxWnC6V8WOMj30kb2qXwCtUjEOAVgNBBY6Qp5sae-NeRhMXYRq41b1Y_2YBwdFeUzPb7pocbTqopueW6m3bm4q-TkhpePkBI0KDZYKojw0SFdRR2xEYq0grQ0x8NtjukRqSSsiyTDp2r2bDbrXtxCau5z0F5yqjzaOgHbeYFzEuZnk7Goa8tSLXw76m04O84Bm24PuW6V9-WhLFLlEcgYipS0s117sFYMCAhFp4sZZE3cULnh-bY2bDQf5W24K0p7hNQ63-Aiw8VR9JMM2xSVvzC3IjjNwRO_ee7l1vrV0rjHVaU7vqbDpP2WhXLMia8bbaJbOdTt5pA06xWfqEL4bJIbRGQl3Lv6R4JQyQHi9d80DbRjheuuldeOsl_2RhfoxZ6M-fwd8kzQtLpo_d7KH5CKI1_Df-GEDMqdrOdwH4lJb-SqtNMHjc-tMN9vWcHnIGvBiT4KH8906_R9SVhuUMCgrdAlmK_1AWHrjcoyCYLod9dNgNPsy_zBT0XeaSy1PRa4isuwdDojxAfFFG1XWrOGPooFcqgDn1Jx5YXm_MRQ3yUWUqaf0nNeebcwgbLpJmjhaDgkXXH1RkZz4NTzo9KeCnzGGtw435kdC05Jop0euwyWDio7ydoHNy9EBLxr9tImDX-ZG1VS8hCWmdzLQmwMpFu66AsPDRNFQ0BNw0toShWlJfc-yiT4wLCjMOJwlfjptjqQShxc2-oqiLhv7rgovNnB0FbA-DsZXlBsDvRQArCCmdQoe-O8T6UoECJspiXqG4qULt3N8zz6xOwnAMqCp4JkB6rm1G3mlEmzgHdhoSwEJIZambDnyobyMUZp-32zBe1KhtxKjloy2AlIq6rOmpczBSfKt9JEe6vbrjLsaI0YAJeNwkC46JI3MtBXikqdEk34yQzUeVN30HhnOtdZNqYXzuuwpsTJc-gz0hwTVz9Biog2-UJiO-MynHRAB27LUdFwqPY-7KH198TmEVDjfKX1sUBOMR8wnLpe_Syyym4jqIY7F-wM9RixbFfdFWF6rNf39gP3NryhKm7Xp3NxAVsBFzsGxOgJnjUTWbi1c_0Yzi4vJuVcaUY8O2j5k1R1dcDUY7hXlyYN1XK_CGMyr9Fec25gT5utuAyN7AIf44Qx_Pfi-dPSrgSzbBbav-uUd65zvM6p57TiRH1hGWZRCuCaQfSvnx984QDinRXazRt72vF7PxXGnPpYnolrdyOfjKQf74JD4UUEYsGSq-DVnBcZaPtBWlSKuAf9lmmOEsxKsRnpbr6EiqE14CmduKZvAjnQzFSO5d-XrwjBGQ4OxFCLCjNvEYJUDCqM7YLWHO0S1bCTmoi1ZAyujZuGLNaZ9G1tndzwJeln8LM-u7vgqkWKM-PmoHsJmuBmluWEmXGOQqrAF-6GGn8-RdUrA5J9_T-COjuDKVvYKsmsi2n77Sc8FgCeaJjz-zE-02mDzh5qj4X2gvHrJII8ph0MoOD8i-6eFKc4MV-S5IJZ868_I-KtD9kp2gHOh9Uuud-eWPdNY4AjVynH2BAIBWT0noAg-bWrFYafIDETQxDh7L1_bSdYMRolmMzKNNPAB3HXAkGJfhEflbtTnEG6fk8UNoYjBjhik_e34cEKfGQUfh0KfzsUVZQhTwhSs8a5_M4Yq7F1vN6Z_2-F0aYlIAnWiPbPLCSqQIiq-Tlxk59acR6DUSt_dgSqpC0EY8kGXlIP6X4-x_sA7h_9kyrk_K95tVd95ZlTjnyN5DMc9hSmLf3mTM-7kDay06gCVCexg_jbUWv6m03DS6R9pv23hxrJhTkjSReSvGDhN51GNnH8_5mzt3MpmgBDJdxanJyGMvsJmSfhp_03Ijk1iBZPvNIVKUtmmguMwjvHBYqsx-WMUIOe_K0L_PoY-UM_bg1RrZU4-zwzSAeyKUyOqNomKkm0tkyOdsfSCbQ86wk-m4RSnf_n9I-VPimjbitNt8bJLaXKyNo6CGRjs_bW1lxwWTZ8TA_SNemBVBzqHmLjbkykFMEgaYt4n3g4nJoTh7Noc3iha_3dsX4_jb4rKXE6ZpKJei_QJtn_K3hfDUHI7eDDsQW4C2Gll4bWM5WuxcIYcUSOcV3aztCizx10eRIm5slEbDTaqsPmoN7zCti40YXUrwuwLd2hIygKZCFPVhMHqr5Smn6N69uB464NsEOqEugqFRSETvCaURSLpBwfL9DpjjJEVr5Cnzi_QBlwJkzgQLzIcB3LRL6JZxxtR3Vv6Kf7F_AKT1k6L1XVbfbPrLohYoPcAvdEHghqRWQtBpPJEYaQdlKZAcOfyFkef7XWNTzvK2FEWz29hstcJT4Ftp_Kf7WtT__aHtYmas4N-aqmbNkGOWrHwemuFhYnwvnTcqSAl7g5lN8-7QNvCD1-CezztvDeaGk8nu3q6wJZ2OtDkfBk5slsTAOPZZIu8C_ckusmVD05nGB9GMlgzd2Go3ulUn8nnf6xu6S5iBIn-em-XOO1cjZIHGnSz_RVTtcrPcuE4rY02VXpKjC1ECyyPeTApY_uQCrJsq8MDMq3mdvvqyexumDyH948eDhZgmvWF6IU5mt6VvutmW8IVqBYNf08VKpMK1wHjxFjmp_Ug1zXzZklkXrbZCbo3vkcjG3dHh2400sTMtNP9LT8MqBBLZTHWmzb26BEuUq9rp-sGGOiSS4hLNApfv8ZZtseI3vo4PYk-B8Zxxw9nEFnwmSdUgQ40eh-CcxzVfEDp9OUC2mB-Su_AMXLnp9U3VwT9o2uVAjPUtLRC26UIXUDIKE_w00vpwZ5xY0JZpxoxyMYMiv-WtJZBO8tmmhNySgn798QnHMs9PEt0T_hc0bmFmlIRCT_YQBy6ELxNowJE4CwoIfehdSURm5MsZb06XvtWCyFBhXsNg-_TN5k2HXJyHzXjQ7_QMUj9iSwtSc_OfVyrFS_KxGZFxhfLk0crXV6JRQQ-owxRTM3_jDrarpN1WxrWNaM1gr1j1_tWQxONCPJDRpwMtSOXnrKZnEDlRHlpCDU5iWs5hIc1bN_zy-Zr6AX8HMCmwVurL5RKHzpG1MEoymV-PK729Q0fwONwbMmRXxaLmMpWHx9x_H7gxG11tLEkRvoPErDECYgUjh-t-S8vZ30YOXmVdpx7yvYd_mvTJJfRN-o-jnCvKgMaA8hbQcxWMWIXwupLtns8TikorYQRZydAQhxpmbKBu625keFem67SvXWzZiwbdfx3r3cVfzKTAMA9kgBZOg6t7NkMbpQs2omlINJ1cKmPq4oPIFjvExeA==",
+            "provider": "openai"
+          },
+          {
+            "kind": "text",
+            "text": "{\"reason\":\"The document describes HTTP retry and circuit-breaker behavior for carrier calls, not database connection-pool configuration. Its current intent and triggers are misleading; the remaining fields still fit.\",\"accurate\":false,\"draft\":{\"rationale\":\"This page explains when parcel-api retries failed carrier HTTP calls, the retry limits, and the carrier circuit breaker. It is operational behavior documentation for the parcel-api module.\",\"intent\":\"When are failed carrier calls retried, and how do retry limits and the circuit breaker work?\",\"triggers\":[\"HTTP retries\",\"retry policy\",\"exponential backoff\",\"Retry-After\",\"idempotency key\",\"circuit breaker\",\"carrier unavailable\"],\"not_for\":[\"Database connection-pool configuration\",\"Full API error-code reference\"],\"kind\":\"knowledge\",\"audience\":[\"developer\",\"operator\"],\"scope\":\"module\",\"depends_on\":[]}}",
+            "phase": "final_answer"
+          }
+        ],
+        "finish_reason": {
+          "kind": "end_turn"
+        },
+        "usage": {
+          "input_tokens": 1703,
+          "output_tokens": 361,
+          "cached_tokens": 0
+        },
+        "model_id": "gpt-6-luna"
+      }
+    }
+  ]
+}

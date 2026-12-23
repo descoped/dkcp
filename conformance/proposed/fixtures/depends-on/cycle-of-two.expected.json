@@ -1,0 +1,10 @@
+{
+  "_open": true,
+  "_note": "Finding A10. Open: this pair states the proposed rule, not what the spec says today, and it disagrees with an upstream fixture; dkcp follows the fixture until upstream decides (the cycle is reported as information and the manifest is valid; an error only in strict mode). SPEC.md:2525-2528: a parser ignores 'the edge that would close the cycle' and 'No error or warning is required'; upstream's level2/invalid-circular-dependency expects the same manifest shape to be valid with no warning. Which edge closes the cycle depends on the order in which the graph is walked, so two consumers may drop different edges. The finding proposes: a validator reports a cycle in `depends_on` as an error, and the recovery of a consumer names the edge by a fixed order (the units in manifest order, then each list in its order). By that order the walk starts at `alpha`, follows alpha -> bravo, and the edge bravo -> alpha is the one that closes the cycle and is ignored. Both units stay units of the parsed manifest.",
+  "valid": false,
+  "errors": [
+    "depends_on cycle: alpha -> bravo -> alpha"
+  ],
+  "unit_count": 2,
+  "relationship_count": 0
+}

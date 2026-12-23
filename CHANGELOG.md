@@ -26,3 +26,7 @@ All notable changes to this project are recorded here. The format follows
 - Proposed vectors for content hashes, validity windows, staleness and address classification (220 cases).
 - The interoperability harness (`internal/interop`, `just interop-setup`, `just interop`): builds the reference
   implementations at the pinned upstream tag and records what they do, for comparison (`docs/interop.md`).
+- `author` module: drafts, reviews and summarises the fields of a unit with a model through `llm-client`, with
+  the document framed as untrusted data, a fixed output schema, checks on every answer, a policy gate that holds
+  back units marked `no-train`, confidential or restricted, a cache, and tests that replay recorded answers
+  without a key or a network. `author/lint` is the imperative lint as a named rule table.

@@ -1,0 +1,37 @@
+{
+  "scenario": "anthropic/draft-retries",
+  "capabilities": [
+    "code_execution",
+    "computer_use",
+    "mcp",
+    "prompt_caching",
+    "streaming",
+    "structured_outputs",
+    "tool_search",
+    "tool_use",
+    "web_fetch",
+    "web_search"
+  ],
+  "entries": [
+    {
+      "request_digest": "641d751a84523a418da501f230342d308e1017b1a765ff4b638695e9b5b1be19",
+      "response": {
+        "content": [
+          {
+            "kind": "text",
+            "text": "{\"rationale\":\"The document is a knowledge page explaining how parcel-api retries failed carrier calls, including limits and the circuit breaker. Its audience is developers and operators, and its scope is the service-level behaviour of one repository.\",\"intent\":\"Under which conditions does parcel-api retry a failed carrier call, and when does it give up?\",\"triggers\":[\"retry policy\",\"exponential backoff\",\"retry-after header\",\"idempotency key\",\"circuit breaker\",\"carrier unavailable\",\"retry limits\",\"429 retry\"],\"not_for\":[\"error code meanings\",\"client authentication\",\"api glossary terms\"],\"kind\":\"knowledge\",\"audience\":[\"developer\",\"operator\"],\"scope\":\"project\",\"depends_on\":[]}"
+          }
+        ],
+        "finish_reason": {
+          "kind": "end_turn"
+        },
+        "usage": {
+          "input_tokens": 2347,
+          "output_tokens": 229,
+          "cached_tokens": 0
+        },
+        "model_id": "claude-haiku-5-5"
+      }
+    }
+  ]
+}

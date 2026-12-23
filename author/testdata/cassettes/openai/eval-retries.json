@@ -1,0 +1,44 @@
+{
+  "scenario": "openai/eval-retries",
+  "capabilities": [
+    "code_execution",
+    "computer_use",
+    "file_search",
+    "mcp",
+    "prompt_caching",
+    "streaming",
+    "structured_outputs",
+    "tool_search",
+    "tool_use",
+    "web_search"
+  ],
+  "entries": [
+    {
+      "request_digest": "4650224aeeaba3058f01b7e7109548065094ab74463b04cd43662bd58ec22657",
+      "response": {
+        "content": [
+          {
+            "kind": "thinking",
+            "text": "",
+            "encrypted": "gAAAAABrLC_Hb8shaqULt1mrhq4ZiyTYkn3a2Oz7EQ0hziE53ldjyjWwzweZyrrmHAYbp3G4lH07yjSpUYnOz3cHkJXBw3b1QkA3eiT_Jhp9RzsgYIK7WN81sounviSUiGdQcYZZZgl_4DHxp4yIGKGJRqgcQNoEgvENGIW8x5_nDf288rhbaKfmEIipCiOtxFwhb5MAigb1GFnolB4umXjuA8UGxQz2iBzDKfxCbqnma1c4MyayHaEzuJoCATnHLclMXLTfS69s1l7dHIzua8Xe0ZIdPlNbPi-sKIOJsWmoGTB8-tFuZu8BlPrdY0DkcA-9jY-VR7256FDc0Dsei3InNRvgAi_J8TJAlb0-kwZ7zBh2zRMO6_DOWByYHQHeSyYUsMU1CURylaVXVaMHWbUpZkNnvrtSuUEesu6AVNdYY_gxMO6HirqoVUgvKYnvyf4FNJ72Nko4_ePJrxebgn2BP7kqtzWxwGPT8J6MbQqUMVWmfV6aWdT5yqxT2gN20k1V3JQROaOp6g6DJOSJL0pPKhVnrI_g4IB5DMMTEa0kWWgfSRxVoMDx_sgPwymdnW7J0JCcHE2MZ_DuZ0RxDq_W9I7NNXlmPhl75cBRUjzkNlDcLW8HiKSrmucq4-AMJ7SAZkQW_aHrKg2h4KQ-EEkEeOHe-xpOpUmHEc1naqzIXHaJceQ1AWGpS4PsTx57X3CEP6LnUMr8yfOgyUZTcA7yA1yFiIneSIwQONwOs9PBXrVK-QHGCFaD69M0h09UuOkhivcu7mDVeGcAkE435YmzT93LhVJkedfQPM8M-1WgINT2nrA6n916sHTUzsHIHp2l-0eeArTKmkjkzPMSgufyks3gADtnMtYDeOAbE1S3TGlhMM2Mj1SNhmVwFm58NvFjlu1uuxzbejSUHdzldCw0ut4_W81E1w7yf__NIJdixW3oVnb0VxUPsoTsK8OFCsi3AabmcZ5jlVrL0MMO-fVsNwUgE-HVciLaEBgn8THp9fmekcPq3K4_BRHrx1yTkfA4gPRrXt9fm5hKvTQG8qQ0ptWXSJrsthRExOCdcbjYxb09RUkezNDduKqII_I_M1oxM6HpOd3HIY3xgnNIuIroVbKom90jgANyexIupjqgRarDXjwndEy3ibME-jLvnTSvzMG4WRT_5jEKa9-U7_8WJUekUqzIfNBPNvBh0ex8ymhEF2mhBCDDiV-KpQDAOnRH3Dfz0ScdA3ZjlMCt_rLBws-Ym4BrdaSUpuoJtqWUNRu6W3uGe5SCIT_OgMEqBCG0pW3wkHqRfp_c8xnwgxWA7xWHe811_4bzqKpXXyCqQTsSHbLLDwbKfAhzduCvzmFu1tW75l6HMXKxOPqJHukjk3v3XrQLuSWMKJUhovae2RWsMtatwPsf6ubh_oWhsZSg9IMPOmdyt5ZdTxbWvMvyQA3fKnTKPpTjvk3DqX05GvfuAZ5awupYaerQEFtjtxn6En2d4jqOArPAh1MaghCG_YLh4drmLimOU7tHSZ8PwsBorrQo1kZr4orGH4iPJoonIuuwWgb9nsRyJUsRquv5uVljk5qtliArAZYAgxTmGedCqRPtF_ybJJIb7oFvQQ4L9ijxoT1MgoIumzTgxD3Ae-ZlCgxmxaTinsD6gA8Gpe2udB49UhRR0GQw8i00ReOHMsVDSNmokjEz9379VwtlCyZ6_j3-_8WAm1Q6QJROSqjHpVTGzNJs3AGyJohwbN5ZV99J-Xg6BlwbYeB81z3qqgCrlTqHbWVVZDAhIzU_DZxpnhfuJJkP80poh0i6Gffqxqskc84uyuU7AtdaZVF-memvHPmBIIwCZgNTcXjPRlj8yhAcKZ8at2Rgoh8wRZ9jYZ8NaXqbmVF5YqejulriJwAt31yLh4coaOktU3REydqeMelWydPIhNH6wYbRA3c6d8KoefbrG_ouUcj2x-6Bfaj0IUDZr8Oq1VGOVFh9qE4l0UZI3M5gqDvJc91t9ctuojCrXr3O23O_m5pukIFBajUEedri3Dt_DPfnU9wpDkvArStj9wir9aVZUHNNPLa18nj-h-wZHLP_sx-TDBmFS7fHVGaPPf_J92kshhFtU96sunw_DDQc9ShwlkhfffBTIjpc9A-YfyB1dJdVIFLdqpHqaISO8-GCRdtgzWm_dDhfBZUTZiBkPr5ZX4-F8qzQw3ZIwMQedRisB3ftn67wFJmMtL5jDZwyAkVpyD8HIQsMBNirdb9tBjTXkvqSRpwBgSOZGZuvbqnSupAqx53QzUPK3r3JKs0ae290udrCox5k0AKX88LUdtvMqReDR6u9clJG1iokHNzO92LUuimh06qbMCdnONfSQc3ynRyEWaKVUy73RsQ9Znle0lpU74UAbIWisPmf5VIj5aX2ADkCPd6DL84X74A1irsHkZzc7Jmym5uGVu1iKIgew-BHX23dDZkSzZKYOk68Kt3PzU7PhheOe-W0o6JId4eL4HtJJI6q4ToVfFZJYj8hwrN55VuNV-aAw8n8yw6QylUyoSYXm-l66pVjZuxjOvOsRoIzCRefyyNZW14Q4BI1DNzSxCbzronUoWpnh4YeWNPhBLObWHPbH6to1anG8u-7JriIUZyqpAD6zxwB7geZ_ipESqUfWsjedw9beUqmnQwlW7hXTBdKHcJlSJC4NMH7Lg8OTzZU7wERNrpMM8fMt2CX2XLNnB3Dx73K717aY7UZPEOz-1TlpR-DHm4fgxg5kml-Ba3xkt_v3nqLplUDIDiC0vFKjhYEDI9dEcJQfEFsnGNuaCqjK1IV-MIi6cAWdIGDzSgMfX1SmMFVPsp8fYSJGgkLWOOiMymugNYCYubucZup_BviMqTbWMWyK51EtCOHJqJ7xzRm7BbGRafHs5Z0ryx1OHdeCGVv9DY7iaZ3FpLSBHevdm_4rpCf7_9lWHXiHKEPJABtJ3RRjJoyy1QmDVBZmTr6gFGZVvIBc7xFrnUNRnja7lCLxzUBZQnprBx0X5SL_YHaWpWtj6XCSm3J_yxPg85zQO8WL1el0jxrAoFu_j4UvotYd6MwKCXsoH7eMVtihuZ4XWD72F228MVIdRlGa6z1TGesXK2Jf5EW-GtchzTwBV2N2EujUsC2vPXkX1nzare6oMsJdhrbTNN05ensM68CeXldwdGrc6pknDwXzrw5e4Fx3LyRvgMlQ9GvuAbxg9SbMaexGKG7LpWk3leDfuu2MxKRDGK6NqX6U2xdF7E2JnuuNA==",
+            "provider": "openai"
+          },
+          {
+            "kind": "text",
+            "text": "{\"should_answer\":[\"Which carrier responses or connection failures does parcel-api retry, and what backoff does it use?\",\"When will parcel-api retry a shipment-creation POST, and why is an idempotency key required?\",\"What retry-count and time limits apply before a carrier failure is returned?\",\"When does the carrier circuit breaker open, how long does it stay open, and which metric reports its state?\"],\"should_not_answer\":[\"What error codes can parcel-api return to API clients, and what does each code mean?\",\"How do API clients authenticate when calling parcel-api?\"]}",
+            "phase": "final_answer"
+          }
+        ],
+        "finish_reason": {
+          "kind": "end_turn"
+        },
+        "usage": {
+          "input_tokens": 1126,
+          "output_tokens": 190,
+          "cached_tokens": 0
+        },
+        "model_id": "gpt-6-luna"
+      }
+    }
+  ]
+}

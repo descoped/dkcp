@@ -1,0 +1,20 @@
+# depends_on (finding A10). `alpha` names itself in `depends_on`: a cycle of one unit.
+# A validator reports it as an error.
+kcp_version: "0.34"
+project: depends-on-self
+version: "1.0.0"
+
+units:
+  - id: alpha
+    path: docs/alpha.md
+    intent: "What is the overview?"
+    scope: global
+    audience: [agent]
+    depends_on: [alpha]
+
+  - id: bravo
+    path: docs/bravo.md
+    intent: "How is the service deployed?"
+    scope: global
+    audience: [agent]
+    depends_on: [alpha]

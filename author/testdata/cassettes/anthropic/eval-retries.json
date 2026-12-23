@@ -1,0 +1,37 @@
+{
+  "scenario": "anthropic/eval-retries",
+  "capabilities": [
+    "code_execution",
+    "computer_use",
+    "mcp",
+    "prompt_caching",
+    "streaming",
+    "structured_outputs",
+    "tool_search",
+    "tool_use",
+    "web_fetch",
+    "web_search"
+  ],
+  "entries": [
+    {
+      "request_digest": "9f843f68b6cd035cb1f4caac1621a180ad14b0af083014dd0430d16221511f0c",
+      "response": {
+        "content": [
+          {
+            "kind": "text",
+            "text": "{\"should_answer\":[\"Which HTTP status codes does parcel-api retry when calling a carrier service?\",\"How long does parcel-api wait between retry attempts with exponential backoff?\",\"When does parcel-api stop retrying a failed carrier call?\",\"Why is a POST that creates a shipment only retried when it has an Idempotency-Key header?\",\"When does the circuit breaker open for a carrier, and how long does it stay open?\"],\"should_not_answer\":[\"Which error codes does parcel-api return to its API clients?\",\"How do API clients authenticate against parcel-api?\",\"What does the term idempotency mean in the parcel-api glossary?\",\"How is the parcel-api documentation organised?\"]}"
+          }
+        ],
+        "finish_reason": {
+          "kind": "end_turn"
+        },
+        "usage": {
+          "input_tokens": 1757,
+          "output_tokens": 225,
+          "cached_tokens": 0
+        },
+        "model_id": "claude-haiku-5-5"
+      }
+    }
+  ]
+}
