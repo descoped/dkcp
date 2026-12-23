@@ -1,0 +1,11 @@
+kcp_version: "0.34"
+project: override
+composition:
+  includes:
+    - source: base.yaml
+  overrides:
+    - id: alpha
+      triggers: [replaced, twice]
+    - id: bravo
+      temporal:
+        valid_from: "2026-01-01"

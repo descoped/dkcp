@@ -1,0 +1,32 @@
+{
+  "valid": true,
+  "unit_count": 2,
+  "units": [
+    {
+      "id": "b:c:xray",
+      "from": "charlie.yaml"
+    },
+    {
+      "id": "b:yankee",
+      "from": "bravo.yaml"
+    }
+  ],
+  "values": {
+    "units.0.triggers": [
+      "top"
+    ],
+    "units.1.depends_on": [
+      "b:c:xray"
+    ]
+  },
+  "codes": [],
+  "_finding": [
+    "K2"
+  ],
+  "_spec": [
+    "SPEC.md:1244",
+    "SPEC.md:1286-1287"
+  ],
+  "_open": true,
+  "_note": "Recursive composition is Level 2; how prefixes combine is not stated. Proposed: they stack, the outermost first."
+}

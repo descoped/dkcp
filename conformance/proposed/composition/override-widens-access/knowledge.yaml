@@ -1,0 +1,8 @@
+kcp_version: "0.34"
+project: widen
+composition:
+  includes:
+    - source: base.yaml
+  overrides:
+    - id: alpha
+      access: public

@@ -1,0 +1,18 @@
+{
+  "error": "composition_integrity_failed",
+  "includes": [
+    {
+      "source": "base.yaml",
+      "integrity": "failed"
+    }
+  ],
+  "_finding": [
+    "K14"
+  ],
+  "_spec": [
+    "SPEC.md:1245",
+    "SPEC.md:1271-1272"
+  ],
+  "_open": true,
+  "_note": "manifest_hash is written as one string, not as {algorithm, value}. The text knows a pin that is absent and a pin that does not match. Proposed: a pin that is written and cannot be read is failed, not absent. The author asked for a check, and it cannot be made."
+}

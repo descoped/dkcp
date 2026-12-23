@@ -1,0 +1,11 @@
+kcp_version: "0.34"
+project: malformed
+composition:
+  includes:
+    - as: platform
+units:
+  - id: local
+    path: local.md
+    intent: "What is local?"
+    scope: global
+    audience: [agent]

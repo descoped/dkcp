@@ -1,0 +1,6 @@
+kcp_version: "0.34"
+project: collision
+composition:
+  includes:
+    - source: one.yaml
+    - source: two.yaml

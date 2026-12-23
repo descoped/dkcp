@@ -1,0 +1,9 @@
+kcp_version: "0.34"
+project: nested
+composition:
+  includes:
+    - source: bravo.yaml
+      as: b
+  overrides:
+    - id: b:c:xray
+      triggers: [top]

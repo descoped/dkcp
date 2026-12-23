@@ -1,0 +1,33 @@
+{
+  "valid": true,
+  "unit_count": 2,
+  "includes": [
+    {
+      "source": "middle.yaml",
+      "integrity": "verified"
+    },
+    {
+      "source": "leaf.yaml",
+      "integrity": "unverified"
+    }
+  ],
+  "units": [
+    {
+      "id": "leaf",
+      "from": "leaf.yaml"
+    },
+    {
+      "id": "middle",
+      "from": "middle.yaml",
+      "integrity": "verified"
+    }
+  ],
+  "codes": [],
+  "_finding": [
+    "K14"
+  ],
+  "_spec": [
+    "SPEC.md:1266-1268"
+  ],
+  "_note": "The hash covers the bytes of the included file as written, before its own includes are resolved: the pin on middle.yaml holds whatever leaf.yaml contains. The state of the unit that comes from leaf.yaml is the subject of the case integrity-weakest-along-the-chain and is not compared here."
+}

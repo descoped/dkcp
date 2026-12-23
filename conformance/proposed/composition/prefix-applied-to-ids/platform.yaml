@@ -1,0 +1,13 @@
+kcp_version: "0.34"
+project: platform
+units:
+  - id: alpha
+    path: alpha.md
+    intent: "What is alpha?"
+    scope: global
+    audience: [agent]
+  - id: legacy
+    path: legacy.md
+    intent: "What is legacy?"
+    scope: global
+    audience: [agent]

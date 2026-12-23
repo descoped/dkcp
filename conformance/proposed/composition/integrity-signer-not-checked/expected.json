@@ -1,0 +1,33 @@
+{
+  "valid": true,
+  "unit_count": 2,
+  "includes": [
+    {
+      "source": "base.yaml",
+      "integrity": "unverified"
+    }
+  ],
+  "units": [
+    {
+      "id": "alpha",
+      "from": "base.yaml",
+      "integrity": "unverified"
+    },
+    {
+      "id": "bravo",
+      "from": "base.yaml",
+      "integrity": "unverified"
+    }
+  ],
+  "codes": [
+    "composition_signer_not_checked"
+  ],
+  "_finding": [
+    "K14"
+  ],
+  "_spec": [
+    "SPEC.md:1269-1272"
+  ],
+  "_open": true,
+  "_note": "For a consumer that cannot verify the signature of an included manifest. The hash holds and the signer was not checked. \"Verified iff the hash matches or the signer matches\" would call this verified. Proposed: every declared pin must hold, so a pin that was not checked leaves the include unverified, with a warning. A runner that verifies signatures cannot run this case as written."
+}

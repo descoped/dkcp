@@ -1,0 +1,11 @@
+{
+  "error": "composition_prefix_invalid",
+  "_finding": [
+    "K2"
+  ],
+  "_spec": [
+    "SPEC.md:1244"
+  ],
+  "_open": true,
+  "_note": "The text gives no grammar for \"as\". Proposed: the pattern of a unit id, lowercase letters, digits, dots and hyphens. A prefix with a colon would let the ids of two includes collide: \"a:b\" on unit \"c\" and \"a\" on unit \"b:c\" are both \"a:b:c\"."
+}

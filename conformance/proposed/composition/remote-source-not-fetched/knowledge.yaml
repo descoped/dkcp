@@ -1,0 +1,12 @@
+kcp_version: "0.34"
+project: remote
+composition:
+  includes:
+    - source: https://example.com/platform/knowledge.yaml
+      as: platform
+units:
+  - id: local
+    path: local.md
+    intent: "What is local?"
+    scope: global
+    audience: [agent]

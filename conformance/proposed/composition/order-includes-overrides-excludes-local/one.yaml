@@ -1,0 +1,19 @@
+kcp_version: "0.34"
+project: one
+units:
+  - id: alpha
+    path: alpha.md
+    intent: "What is alpha?"
+    scope: global
+    audience: [agent]
+    triggers: [first]
+  - id: bravo
+    path: bravo.md
+    intent: "What is bravo?"
+    scope: global
+    audience: [agent]
+  - id: charlie
+    path: charlie.md
+    intent: "What is charlie?"
+    scope: global
+    audience: [agent]

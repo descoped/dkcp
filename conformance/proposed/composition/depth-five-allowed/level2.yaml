@@ -1,0 +1,11 @@
+kcp_version: "0.34"
+project: level2
+composition:
+  includes:
+    - source: level3.yaml
+units:
+  - id: unit2
+    path: unit2.md
+    intent: "What is unit2?"
+    scope: global
+    audience: [agent]

@@ -1,0 +1,11 @@
+{
+  "error": "composition_attestation_lost",
+  "_finding": [
+    "K7"
+  ],
+  "_spec": [
+    "SPEC.md:351"
+  ],
+  "_open": true,
+  "_note": "require_attestation gates the restricted units of the manifest that declares it, and it exists at the root only. Composed into a manifest that does not require it, the restricted unit would lose the gate. Proposed: the composition is refused until the composing manifest requires attestation too, or excludes the unit."
+}

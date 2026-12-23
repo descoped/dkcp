@@ -1,0 +1,30 @@
+{
+  "valid": true,
+  "unit_count": 2,
+  "includes": [
+    {
+      "source": "base.yaml",
+      "integrity": "verified"
+    }
+  ],
+  "units": [
+    {
+      "id": "alpha",
+      "from": "base.yaml",
+      "integrity": "verified"
+    },
+    {
+      "id": "bravo",
+      "from": "base.yaml",
+      "integrity": "verified"
+    }
+  ],
+  "codes": [],
+  "_finding": [
+    "K14"
+  ],
+  "_spec": [
+    "SPEC.md:1269-1270"
+  ],
+  "_note": "A manifest_hash that matches the bytes of the included file makes the include integrity-verified."
+}

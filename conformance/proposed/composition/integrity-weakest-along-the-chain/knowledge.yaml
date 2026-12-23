@@ -1,0 +1,9 @@
+kcp_version: "0.34"
+project: chain
+composition:
+  includes:
+    - source: middle.yaml
+      integrity:
+        manifest_hash:
+          algorithm: sha256
+          value: "0686b5bb2a6c7ecac5fbaaf743186b365a9e872eafb5c029397b38d0edd756d5"

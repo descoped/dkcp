@@ -1,0 +1,33 @@
+{
+  "valid": true,
+  "unit_count": 4,
+  "relationship_count": 1,
+  "units": [
+    {
+      "id": "lima",
+      "from": "left.yaml"
+    },
+    {
+      "id": "sierra",
+      "from": "shared.yaml"
+    },
+    {
+      "id": "tango",
+      "from": "shared.yaml"
+    },
+    {
+      "id": "romeo",
+      "from": "right.yaml"
+    }
+  ],
+  "codes": [],
+  "_finding": [
+    "K11",
+    "K4"
+  ],
+  "_spec": [
+    "SPEC.md:1263"
+  ],
+  "_open": true,
+  "_note": "Two paths to one manifest are not a cycle. Proposed: the same unit arriving twice, unchanged, is one unit and no collision; it stands where the later include puts it; a relationship that arrives twice is one relationship."
+}

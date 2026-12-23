@@ -1,0 +1,14 @@
+{
+  "valid": true,
+  "unit_count": 2,
+  "codes": [],
+  "_finding": [
+    "K18",
+    "P4"
+  ],
+  "_spec": [
+    "SPEC.md:1235-1237"
+  ],
+  "_open": true,
+  "_note": "A manifest that only composes writes no units of its own. Proposed: it is valid once composed; the rule that a manifest has units is judged on the composed manifest."
+}

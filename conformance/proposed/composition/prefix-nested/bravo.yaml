@@ -1,0 +1,13 @@
+kcp_version: "0.34"
+project: bravo
+composition:
+  includes:
+    - source: charlie.yaml
+      as: c
+units:
+  - id: yankee
+    path: yankee.md
+    intent: "What is yankee?"
+    scope: global
+    audience: [agent]
+    depends_on: ["c:xray"]

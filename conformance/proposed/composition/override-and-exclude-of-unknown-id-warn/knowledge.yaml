@@ -1,0 +1,10 @@
+kcp_version: "0.34"
+project: unknown
+composition:
+  includes:
+    - source: base.yaml
+  overrides:
+    - id: nothing
+      triggers: [x]
+  excludes:
+    - id: nowhere

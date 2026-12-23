@@ -1,0 +1,16 @@
+{
+  "error": "composition_cycle",
+  "cycle": [
+    "alpha.yaml",
+    "sub/bravo.yaml",
+    "charlie.yaml"
+  ],
+  "_finding": [
+    "K11"
+  ],
+  "_spec": [
+    "SPEC.md:1263"
+  ],
+  "_open": true,
+  "_note": "Proposed: the error names the members of the cycle in the order they include each other, starting with the name that sorts first, so the report is the same whichever manifest the resolution starts at. The composing manifest is not a member here."
+}

@@ -1,0 +1,12 @@
+{
+  "error": "composition_entry_malformed",
+  "_finding": [
+    "K17",
+    "V13"
+  ],
+  "_spec": [
+    "SPEC.md:1259"
+  ],
+  "_open": true,
+  "_note": "The exclude is written as text, not as a mapping with an id. Dropped in silence, the unit the author meant to suppress stays in the result. Proposed: an error."
+}

@@ -1,0 +1,17 @@
+{
+  "error": "composition_integrity_failed",
+  "includes": [
+    {
+      "source": "base.yaml",
+      "integrity": "failed"
+    }
+  ],
+  "_finding": [
+    "K15"
+  ],
+  "_spec": [
+    "SPEC.md:1271-1276"
+  ],
+  "_open": true,
+  "_note": "The pin is the hash of other bytes. The text keeps the units of a failed include in the result, as pointers, with a warning. Proposed: the composition fails and the bytes are not parsed. Bytes that are not the bytes the author pinned still decide ids, collisions, access values and triggers when their units are kept, and load_eligible covers none of those."
+}

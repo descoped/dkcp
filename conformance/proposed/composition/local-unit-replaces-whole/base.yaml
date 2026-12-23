@@ -1,0 +1,19 @@
+kcp_version: "0.34"
+project: base
+units:
+  - id: alpha
+    path: alpha.md
+    intent: "What is alpha?"
+    scope: global
+    audience: [agent]
+    kind: skill
+    load_eligible: true
+    access: restricted
+    triggers: [deploy]
+    authority:
+      execute: initiative
+  - id: bravo
+    path: bravo.md
+    intent: "What is bravo?"
+    scope: global
+    audience: [agent]

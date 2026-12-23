@@ -1,0 +1,8 @@
+kcp_version: "0.34"
+project: level6
+units:
+  - id: unit6
+    path: unit6.md
+    intent: "What is unit6?"
+    scope: global
+    audience: [agent]

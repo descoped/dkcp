@@ -1,0 +1,11 @@
+kcp_version: "0.34"
+project: platform
+composition:
+  includes:
+    - source: shared/knowledge.yaml
+units:
+  - id: deploy
+    path: docs/deploy.md
+    intent: "What is deploy?"
+    scope: global
+    audience: [agent]

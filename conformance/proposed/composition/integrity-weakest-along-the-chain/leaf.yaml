@@ -1,0 +1,8 @@
+kcp_version: "0.34"
+project: leaf
+units:
+  - id: leaf
+    path: leaf.md
+    intent: "What is leaf?"
+    scope: global
+    audience: [agent]

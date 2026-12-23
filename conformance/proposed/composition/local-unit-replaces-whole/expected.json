@@ -1,0 +1,34 @@
+{
+  "valid": true,
+  "unit_count": 2,
+  "units": [
+    {
+      "id": "bravo",
+      "from": "base.yaml"
+    },
+    {
+      "id": "alpha",
+      "from": "knowledge.yaml"
+    }
+  ],
+  "values": {
+    "units.1.kind": null,
+    "units.1.load_eligible": null,
+    "units.1.triggers": null,
+    "units.1.access": null
+  },
+  "effective": {
+    "units.1.access": "public",
+    "units.1.authority.execute": "denied"
+  },
+  "codes": [],
+  "_finding": [
+    "K5"
+  ],
+  "_spec": [
+    "SPEC.md:1237",
+    "RFC-0014:130-132"
+  ],
+  "_open": true,
+  "_note": "SPEC.md:1237 says the local unit wins on all collisions; RFC-0014 calls it an implicit override, and an override inherits the fields it does not write. Proposed: the local unit replaces the included unit as a whole. Inheriting would give the local unit load_eligible and an execute permission that its author never wrote."
+}

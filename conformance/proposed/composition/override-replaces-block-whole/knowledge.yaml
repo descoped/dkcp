@@ -1,0 +1,9 @@
+kcp_version: "0.34"
+project: block
+composition:
+  includes:
+    - source: base.yaml
+  overrides:
+    - id: alpha
+      hints:
+        token_estimate: 50

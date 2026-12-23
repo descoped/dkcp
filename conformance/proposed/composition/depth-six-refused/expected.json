@@ -1,0 +1,11 @@
+{
+  "error": "composition_too_deep",
+  "_finding": [
+    "K10"
+  ],
+  "_spec": [
+    "SPEC.md:1286-1287"
+  ],
+  "_open": true,
+  "_note": "Proposed: a sixth level is refused, as an error. A limit that is passed in silence would give a manifest without the units of the deeper files, and an exclude or an override in them would be lost with them."
+}

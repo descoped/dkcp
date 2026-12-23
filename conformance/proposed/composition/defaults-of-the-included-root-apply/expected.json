@@ -1,0 +1,25 @@
+{
+  "valid": true,
+  "unit_count": 2,
+  "effective": {
+    "units.0.authority.read": "requires_approval",
+    "units.0.authority.summarize": "denied",
+    "units.0.authority.modify": "denied",
+    "units.0.sensitivity": "restricted",
+    "units.0.indexing": "none",
+    "units.0.language": "no",
+    "units.0.delegation.max_depth": 0,
+    "units.1.sensitivity": "internal",
+    "units.1.indexing": "none"
+  },
+  "codes": [],
+  "_finding": [
+    "K6"
+  ],
+  "_spec": [
+    "RFC-0014:81",
+    "RFC-0014:296-299"
+  ],
+  "_open": true,
+  "_note": "The other half of the same proposal: the defaults of the included manifest stay on its units, and the permissive root of the composing manifest does not replace them."
+}

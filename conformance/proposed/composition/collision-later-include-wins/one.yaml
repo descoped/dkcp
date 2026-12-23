@@ -1,0 +1,19 @@
+kcp_version: "0.34"
+project: one
+units:
+  - id: alpha
+    path: alpha.md
+    intent: "What is alpha?"
+    scope: global
+    audience: [agent]
+  - id: shared
+    path: shared.md
+    intent: "What is shared?"
+    scope: global
+    audience: [agent]
+    access: restricted
+  - id: bravo
+    path: bravo.md
+    intent: "What is bravo?"
+    scope: global
+    audience: [agent]

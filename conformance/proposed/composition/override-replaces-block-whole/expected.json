@@ -1,0 +1,16 @@
+{
+  "valid": true,
+  "values": {
+    "units.0.hints.token_estimate": 50,
+    "units.0.hints.load_strategy": null
+  },
+  "codes": [],
+  "_finding": [
+    "K8"
+  ],
+  "_spec": [
+    "SPEC.md:1253"
+  ],
+  "_open": true,
+  "_note": "\"Any unit field declared here replaces the corresponding field\": proposed reading, a field is a top-level field of the unit, and a block is replaced as a whole, not merged key by key."
+}

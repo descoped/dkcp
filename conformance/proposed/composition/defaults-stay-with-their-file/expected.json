@@ -1,0 +1,38 @@
+{
+  "valid": true,
+  "unit_count": 2,
+  "units": [
+    {
+      "id": "alpha",
+      "from": "base.yaml"
+    },
+    {
+      "id": "local",
+      "from": "knowledge.yaml"
+    }
+  ],
+  "effective": {
+    "units.0.authority.modify": "denied",
+    "units.0.authority.execute": "denied",
+    "units.0.sensitivity": null,
+    "units.0.indexing": null,
+    "units.0.language": null,
+    "units.0.delegation.max_depth": null,
+    "units.1.authority.modify": "initiative",
+    "units.1.authority.execute": "initiative",
+    "units.1.sensitivity": "public",
+    "units.1.indexing": "open",
+    "units.1.language": "en",
+    "units.1.delegation.max_depth": 9
+  },
+  "codes": [],
+  "_finding": [
+    "K6"
+  ],
+  "_spec": [
+    "RFC-0014:81",
+    "RFC-0014:296-299"
+  ],
+  "_open": true,
+  "_note": "Only units[] are merged; the text does not say which root defaults then apply to an included unit. Proposed: a root default applies to the units of the file it is written in. The included unit declares nothing and its manifest declares nothing, so it gains no authority, no sensitivity, no indexing permission and no delegation depth from the composing manifest."
+}

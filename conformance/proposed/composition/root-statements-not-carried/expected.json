@@ -1,0 +1,19 @@
+{
+  "valid": true,
+  "unit_count": 1,
+  "values": {
+    "units.0.external_depends_on": null
+  },
+  "codes": [
+    "composition_external_dropped",
+    "composition_root_not_carried"
+  ],
+  "_finding": [
+    "K7"
+  ],
+  "_spec": [
+    "RFC-0014:81"
+  ],
+  "_open": true,
+  "_note": "A root block of an included manifest that binds an agent and has no place on a unit is not carried, and neither is its manifests block. Proposed: one warning names what was not carried; the external_depends_on of the included unit, which refers to that manifests block, is dropped with a warning, because the same id could name another manifest in the composing file."
+}

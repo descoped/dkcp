@@ -1,0 +1,17 @@
+kcp_version: "0.34"
+project: shared
+relationships:
+  - from: sierra
+    to: tango
+    type: context
+units:
+  - id: sierra
+    path: sierra.md
+    intent: "What is sierra?"
+    scope: global
+    audience: [agent]
+  - id: tango
+    path: tango.md
+    intent: "What is tango?"
+    scope: global
+    audience: [agent]

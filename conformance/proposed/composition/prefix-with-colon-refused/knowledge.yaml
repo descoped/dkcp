@@ -1,0 +1,6 @@
+kcp_version: "0.34"
+project: badprefix
+composition:
+  includes:
+    - source: base.yaml
+      as: "a:b"

@@ -1,0 +1,36 @@
+{
+  "valid": true,
+  "unit_count": 2,
+  "units": [
+    {
+      "id": "alpha",
+      "from": "base.yaml"
+    },
+    {
+      "id": "bravo",
+      "from": "base.yaml"
+    }
+  ],
+  "values": {
+    "units.0.triggers": [
+      "replaced",
+      "twice"
+    ],
+    "units.0.intent": "What is alpha?",
+    "units.0.depends_on": [
+      "bravo"
+    ],
+    "units.0.path": "alpha.md",
+    "units.1.temporal.valid_from": "2026-01-01"
+  },
+  "codes": [],
+  "_finding": [
+    "K1",
+    "K8"
+  ],
+  "_spec": [
+    "SPEC.md:1253",
+    "SPEC.md:1264"
+  ],
+  "_note": "A field written on an override replaces that field; a field not written is inherited. An override may add a temporal block. Both are the text of the specification."
+}

@@ -1,0 +1,22 @@
+{
+  "valid": true,
+  "unit_count": 1,
+  "values": {
+    "units.0.id": "needs",
+    "units.0.depends_on": [
+      "core"
+    ]
+  },
+  "codes": [
+    "composition_exclude_referenced",
+    "dangling_depends_on"
+  ],
+  "_finding": [
+    "K9"
+  ],
+  "_spec": [
+    "SPEC.md:1259"
+  ],
+  "_open": true,
+  "_note": "The text does not say what becomes of a reference to an excluded unit. Proposed: the reference is left as written and names no unit, the rule for a dangling reference applies to it, and the exclude gives a warning that says what still names the unit."
+}

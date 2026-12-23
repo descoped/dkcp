@@ -1,0 +1,18 @@
+{
+  "error": "composition_integrity_failed",
+  "includes": [
+    {
+      "source": "base.yaml",
+      "integrity": "failed"
+    }
+  ],
+  "_finding": [
+    "K14",
+    "K15"
+  ],
+  "_spec": [
+    "SPEC.md:1269-1272"
+  ],
+  "_open": true,
+  "_note": "Two pins, and the hash does not match. By the text the include is verified if the signer matches, and failed because a declared pin does not match. Proposed: failed. One pin that does not hold is enough, whatever the other says."
+}

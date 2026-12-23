@@ -1,0 +1,11 @@
+{
+  "error": "composition_entry_malformed",
+  "_finding": [
+    "K17"
+  ],
+  "_spec": [
+    "SPEC.md:1243"
+  ],
+  "_open": true,
+  "_note": "source is REQUIRED and the text gives no consequence for leaving it out. Proposed: an include, an override or an exclude that cannot be read is an error. What it would have done is unknown, and for an exclude or an override it may have been a limit."
+}

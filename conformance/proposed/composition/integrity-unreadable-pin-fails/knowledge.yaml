@@ -1,0 +1,7 @@
+kcp_version: "0.34"
+project: unreadable
+composition:
+  includes:
+    - source: base.yaml
+      integrity:
+        manifest_hash: "sha256:5588c689d4f7b5a71e9486da7670726c28a35eb70096b6f92bf09668f8d6f822"

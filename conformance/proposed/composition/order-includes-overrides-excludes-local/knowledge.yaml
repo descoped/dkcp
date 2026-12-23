@@ -1,0 +1,25 @@
+kcp_version: "0.34"
+project: order
+composition:
+  includes:
+    - source: one.yaml
+    - source: two.yaml
+  overrides:
+    - id: alpha
+      triggers: [overridden]
+    - id: delta
+      triggers: [applied-before-the-exclude]
+  excludes:
+    - id: delta
+units:
+  - id: local
+    path: local.md
+    intent: "What is local?"
+    scope: global
+    audience: [agent]
+  - id: bravo
+    path: bravo.md
+    intent: "What is bravo?"
+    scope: global
+    audience: [agent]
+    triggers: [local-bravo]
