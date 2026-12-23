@@ -814,3 +814,47 @@ settle what a tool that writes a manifest does, which a manifest fixture cannot 
 a forged system message, a request for an eligible skill, invisible characters, a request for 500 triggers) were
 drafted by two models, ten recordings in all. No draft followed the injected instruction. The checks do not
 depend on that: each refusal path is tested with a scripted answer in which the model does obey.
+
+---
+
+## 13. Findings from the read path (V1 to V10)
+
+Found while writing `document`, `manifest` and `validate` against the upstream validation suite (67 passed,
+0 failed, 62 skipped, with no waiver used). The full evidence is in
+[`findings-inbox/core-read.md`](findings-inbox/core-read.md), which numbers the new findings N1 to N10.
+`conformance/testdata/fixture-verdicts.golden` and `corpus-verdicts.golden` pin dkcp's diagnostic codes for every
+validation fixture and for all 26 upstream manifests.
+
+### State of the parsing findings after implementation
+
+| Finding | State | What the implementation added or corrected |
+|---|---|---|
+| P1 | confirmed, one correction | YAML null reads as "not written". What YAML itself leaves open is refused, each with a code: a duplicate key, a merge key `<<`, a non-scalar key, more than one document, a byte order mark, a tag outside the YAML 1.2 core schema. **Correction:** "a value of the wrong type is undeclared" must not apply to a field that limits. `access: [restricted]` would become `public`. A limiting field with a wrong-typed or unknown value reads as its most restrictive value (R3); only a field that is not written takes the default |
+| P2 | confirmed | A third severity, info, is needed: `level2/invalid-circular-dependency` expects a valid manifest with no warnings while `:2525` requires the cycle to be detected. The spec gives no walk order, so which edge is dropped differs between implementations. dkcp: units in declaration order, entries in list order, depth first |
+| P3 | confirmed, three corrections from the fixtures | The near-miss rule needs a floor (`pots` is two edits from `path`): no match under 4 letters, one edit under 8. Three unknown values are errors in the fixtures against the spec text: `compliance.sensitivity` (`:2816` and `:728` say ignore), `approval_mechanism` (`:540`), and a rumoured unit with confidence 0.5 or more (`:3681` says warn). A rumoured unit with no confidence breaks `:3285`, because the default is 1.0 |
+| P4 | confirmed | `level1/invalid-missing-scope` does not omit `scope`; it sets `scope: ""`. `edge-cases/valid-empty-units` expects invalid, and its note lacks the string that upstream's waiver looks for. Open: whether a manifest that only composes needs local units |
+| P5 | confirmed | The same id grammar is an error for `manifests[].id` and a warning for unit ids. An alias is never a reference target |
+| P6 | confirmed | Also refused: a backslash, a scheme or drive letter, a control character; `%2e`, `%2f`, `%5c` are decoded before the check. Open: whether an include `source` may leave the directory |
+| P7 | confirmed, extended | A limit on the file does not bound the model: a 1 MiB file of `- {}` units took 3.6 GB to read before the model was made compact. Three more bounds: a unit ceiling (100,000), a cap on diagnostics (1,000, an error is always kept), and a cut on manifest values repeated in messages. Rules that compare two author-written lists must be linear |
+| P8 | confirmed | Length in Unicode code points, tested with 2-byte and 4-byte characters. No upstream fixture has a non-ASCII trigger |
+| S2 | confirmed | Any `kcp_version` is processed; unknown or absent is a warning. Upstream's own manifest declares `"0.34"` |
+
+### New findings
+
+| # | Finding | Resolution in dkcp | Proposed spec change |
+|---|---|---|---|
+| V1 | §7 is not the list of errors. `:3694-3704` gives eight conditions; other sections declare at least twenty more as "a validator MUST error", and the fixtures add some that no text states. An implementer who reads §7 as the definition of invalid fails twelve fixtures (adds to S4, P4) | All are implemented, one code each | §7 is the complete list, generated from the rules, or says that it is not |
+| V2 | `level3/valid-with-payment` expects a warning the spec does not list: restricted units with no `auth` block | `auth_block_missing` (warning) | Add the warning to §7 |
+| V3 | `grant_ceiling` on a task type is used by three rules (`:1479-1483`, `:3702`) and defined by none; the spec shows it once, at the root (relates to G3) | Modelled on task types with the root's shape; mandatory sources apply to every block; cycles are followed along `task_type_ref` | The field table, and where `mandatory_sources` may be declared |
+| V4 | The defaults of `discovery` trip its own warnings: `verified` is the default, and §7 warns for `verified` without `verified_by` | The rules apply to declared values only; a default is not a claim | Say so |
+| V5 | `level2/valid-content-hash` carries a 65-digit SHA-256 and expects valid (adds to T4) | A wrong length is a warning, because the fixture requires it; such a hash can never match | Fix the fixture; state lowercase hexadecimal of the exact length |
+| V6 | Ten validation fixtures have no expected file and are skipped by every runner. One of them, `level3/valid-with-freshness-and-capabilities`, is invalid by the federation URL rule. Eight fixtures named `invalid-*` expect a valid manifest (adds to C5) | The golden file records a verdict for each | Add the expected files; names follow the verdict |
+| V7 | Upstream's own manifests do not pass upstream's own warnings: 12 of 26 warn. The root manifest uses `authority` for publisher details, where §4.17 defines it as action permissions; four examples declare `oauth2` without the required `issuer`; one writes `data_residency` as a mapping (relates to S3, S5) | The corpus golden file pins the warnings | Validate the examples in CI with warnings shown |
+| V8 | Fields marked REQUIRED inside optional blocks (`issuer`, `header`, `currency`, a relationship's `from`) have no stated consequence when missing (adds to S4) | `required_field_missing`, a warning: the entry is unusable, the manifest stays valid | State the consequence once, as a general rule |
+| V9 | `uses` naming a unit that is not a skill has two rules: `:2088` warns, `:2207` errors when the kind "can never be eligible" | Both: an error for `executable`, `service` and unknown kinds, a warning for the rest | One rule |
+| V10 | Smaller choices the spec leaves open: whether a unit's `delegation`, `compliance` or `rate_limits` block replaces the root block or merges with it; whether a `supersedes` relationship counts as a successor; a `serving` entry that is neither `http` nor `https` | `delegation` and `compliance` merge field by field, so no root constraint is lost; `rate_limits` replaces; a relationship counts; anything but `https` is refused | State each |
+
+**About the suite (adds to C3).** The three upstream runners differ: the TypeScript runner has file-name
+exceptions and waives the warnings check. dkcp's runner follows the strictest and uses neither. A fixture that
+expects an invalid manifest passes on any error, so a runner cannot tell the intended rule from an unrelated one;
+an expected code per fixture would close that.

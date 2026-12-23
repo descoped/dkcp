@@ -37,3 +37,10 @@ All notable changes to this project are recorded here. The format follows
   with stable codes. A path has one accepted spelling, and the capping table is read on the fixed scale only. dkcp
   reports these decisions and enacts nothing.
 - Proposed vectors for governance (282 cases in six files).
+- Read and validate a `knowledge.yaml`: `document` (bytes to YAML nodes with positions), `manifest` (the typed
+  model, with field types taken from KCP and not from YAML) and `validate` (115 rules), with a stable code on
+  every diagnostic (`diag`).
+- The upstream validation suite at `v0.34.0` passes: 67 passed, 0 failed, 62 skipped (families not built yet).
+- Input limits: 1 MiB, 1,000,000 nodes after alias expansion, depth 64, 100,000 units, 1,000 diagnostics.
+- Refused with a code: YAML tags outside the core schema, duplicate keys, merge keys, a byte order mark, more
+  than one document, and any path that leaves the manifest's directory.
