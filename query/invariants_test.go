@@ -92,6 +92,56 @@ func TestRunIsDeterministic(t *testing.T) {
 	}
 }
 
+// TestResponseSharesNothingWithTheIndex overwrites every field of a response
+// and checks that the next query on the same Index is not affected.
+func TestResponseSharesNothingWithTheIndex(t *testing.T) {
+	m := parse(t, goldenManifest)
+	ix := NewIndex(m)
+	requests := []Request{
+		{Terms: []string{"deploy", "legacy"}, MaxTokenBudget: new(int64(2000)), Now: testNow},
+		{IncludeAllTemporal: true, Limit: new(0), Now: testNow},
+	}
+	for _, req := range requests {
+		want, err := json.Marshal(ix.Run(req))
+		if err != nil {
+			t.Fatal(err)
+		}
+		resp := ix.Run(req)
+		if len(resp.Results) == 0 || len(resp.Warnings) == 0 {
+			t.Fatalf("the response has nothing to overwrite: %s", want)
+		}
+		for i := range resp.Results {
+			r := &resp.Results[i]
+			if r.TokenEstimate != nil {
+				*r.TokenEstimate = -1
+			}
+			if r.SummaryUnit != nil {
+				*r.SummaryUnit = "overwritten"
+			}
+			if r.Temporal != nil {
+				*r.Temporal = Temporal{SupersededBy: "overwritten"}
+			}
+			for j := range r.MatchReason {
+				r.MatchReason[j] = "overwritten"
+			}
+			*r = Result{}
+		}
+		for i := range resp.Excluded {
+			resp.Excluded[i] = Exclusion{}
+		}
+		for i := range resp.LoadOrder {
+			resp.LoadOrder[i] = "overwritten"
+		}
+		for i := range resp.Warnings {
+			resp.Warnings[i] = diag.Diagnostic{}
+		}
+		got, _ := json.Marshal(ix.Run(req))
+		if !bytes.Equal(got, want) {
+			t.Errorf("the next query changed:\n got %s\nwant %s", got, want)
+		}
+	}
+}
+
 // TestInvariantsOnFixtures checks the invariants of a response on every
 // fixture case, and on every fixture manifest under a set of other requests.
 func TestInvariantsOnFixtures(t *testing.T) {

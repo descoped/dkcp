@@ -323,8 +323,8 @@ func (ix *Index) result(s *settings, state []candidate, t taken) Result {
 		UnitID:        u.id,
 		Score:         ranked.score,
 		Path:          u.path,
-		TokenEstimate: u.tokenEstimate,
-		SummaryUnit:   u.summaryUnit,
+		TokenEstimate: clone(u.tokenEstimate),
+		SummaryUnit:   clone(u.summaryUnit),
 		MatchReason:   make([]string, 0, len(reasonNames)),
 	}
 	for bit, name := range reasonNames {
@@ -344,9 +344,20 @@ func (ix *Index) result(s *settings, state []candidate, t taken) Result {
 		r.MatchedAlias = u.aliases[ranked.alias]
 	}
 	if s.includeAllTemporal {
-		r.Temporal = u.temporal
+		r.Temporal = clone(u.temporal)
 	}
 	return r
+}
+
+// clone copies what a pointer of the index points to. A response shares no
+// memory with the Index, so a caller may change a response while other
+// goroutines query the same Index.
+func clone[T any](p *T) *T {
+	if p == nil {
+		return nil
+	}
+	v := *p
+	return &v
 }
 
 // caution is the annotation of a soft not_for match, in the form of the
