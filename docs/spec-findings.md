@@ -546,14 +546,27 @@ parser against an independent port of the seven rules (94 million executions, no
 and confirmed that each of six deliberately wrong builds of the combiner fails the self-test. It found three
 defects in key handling, all fixed: a private key printed its Ed25519 seed through `fmt` and a text log; a key
 file with a damaged first block silently loaded a second one; a zero-value key panicked. Two points it raised
-are now part of the API, because the spec leaves both to the consumer and says so nowhere:
+are now part of the API:
 
-- An entry that was not checked (an unregistered or unimplemented algorithm) still carries the `key_id` and
-  `public_key` its author wrote. A consumer that matches every entry against its allowlist lets anyone claim an
-  allowlisted key by copying two strings. `Result.VerifiedCandidates` returns only what verified. **Proposed spec
-  change:** §16.2a says that only a signature that verified takes part in the allowlist match.
-- A dual envelope whose hybrid key reuses the top-level Ed25519 key verifies. RFC-0033 §5.3 forbids the reuse for
-  a signer and gives the verifier a SHOULD. `Result.SharedComponentKey` reports it.
+- **Only what verified is matched against the allowlist.** §16.2a says an entry whose algorithm the verifier does
+  not implement "is recorded as unsupported and surfaced ... and it never contributes to the tier"
+  (`SPEC.md:4657-4659`), and the upstream fixture `serving/additional-signature-unsupported-algorithm-recorded`
+  tests that such an entry is neither fatal nor needed. Neither says the converse case: an unsupported entry that
+  copies the `key_id` and `public_key` of an allowlisted key, beside a top-level signature from a key that is not
+  on the list. A consumer that looks keys up in its allowlist across every recorded entry gives that envelope the
+  standing of the copied key. The text "never contributes to the tier" covers it only for a reader who already
+  sees the attack. `Result.VerifiedCandidates` returns only what verified, and it is the only list the trust
+  decision reads. **Proposed spec change:** one sentence in §16.2a, "only a signature that verified is matched
+  against the allowlist", and a serving fixture for the copied-key case. **Fixture:** pending with the `trust`
+  package, in `conformance/proposed/vectors/trust/`; an envelope vector cannot express it, because the expected
+  result depends on an allowlist.
+- **A reused component key.** A dual envelope whose hybrid key holds the same Ed25519 key as the top-level `EdDSA`
+  signature verifies. RFC-0033 §5.3 forbids the reuse for a signer and gives the verifier a SHOULD to warn; the
+  promoted text in §16.2a and §16.2b (`SPEC.md:4622-4672`) does not carry the rule at all, and clause C26
+  (`:4828-4835`) does not test it. `Result.SharedComponentKey` reports it for verified candidates. **Proposed spec
+  change:** carry the rule into §16.2a with the verifier's part stated. **Fixture:** pending with the `trust`
+  package, for the same reason: the expected result is "verifies, with a warning", which the vector format has no
+  member for.
 
 **Confirmed: T1, T2 and R6.** The package has no canonicalisation step and needed none. A trailing newline, CRLF
 line endings, a byte order mark or one changed bit each make a signature fail, for both algorithms.

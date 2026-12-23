@@ -17,10 +17,20 @@ func TestPrivateKeyDoesNotPrintItsSeeds(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		// Every way the seed bytes could show: hex in both cases, and the decimal byte list of a %v.
-		seed := key.ed.Seed()
-		decimal := strings.Trim(fmt.Sprint([]byte(seed)), "[]")
-		secrets := []string{hex.EncodeToString(seed), strings.ToUpper(hex.EncodeToString(seed)), decimal}
+		// Every way the seed bytes could show: hex in both cases, and the decimal byte list of a %v. The hybrid
+		// key has a second seed, that of its ML-DSA part.
+		seeds := [][]byte{key.ed.Seed()}
+		if key.mldsa != nil {
+			seeds = append(seeds, key.mldsa.Bytes())
+		}
+		var secrets []string
+		for _, seed := range seeds {
+			if len(seed) != 32 {
+				t.Fatalf("%s: a seed of %d bytes", algorithm, len(seed))
+			}
+			secrets = append(secrets, hex.EncodeToString(seed), strings.ToUpper(hex.EncodeToString(seed)),
+				strings.Trim(fmt.Sprint(seed), "[]"))
+		}
 		var text, structured bytes.Buffer
 		slog.New(slog.NewTextHandler(&text, nil)).Info("loaded", "key", key, "value", *key)
 		slog.New(slog.NewJSONHandler(&structured, nil)).Info("loaded", "key", key, "value", *key)
@@ -44,7 +54,7 @@ func TestPrivateKeyDoesNotPrintItsSeeds(t *testing.T) {
 		for name, output := range outputs {
 			for _, secret := range secrets {
 				if strings.Contains(output, secret) {
-					t.Errorf("%s, %s: the output holds the Ed25519 seed", algorithm, name)
+					t.Errorf("%s, %s: the output holds a seed", algorithm, name)
 				}
 			}
 		}
@@ -183,5 +193,9 @@ func TestResultReportsASharedComponentKey(t *testing.T) {
 	r := Verify(manifest, joined)
 	if !r.Verified || !r.SharedComponentKey() {
 		t.Errorf("reused component key: verified %v (%s %s), shared %v", r.Verified, r.Reason, r.Detail, r.SharedComponentKey())
+	}
+	// A result that is not verified reports nothing, as VerifiedCandidates does.
+	if failed := Verify(append(manifest, '\n'), joined); failed.Verified || failed.SharedComponentKey() {
+		t.Errorf("failed envelope: verified %v, shared %v", failed.Verified, failed.SharedComponentKey())
 	}
 }

@@ -86,12 +86,14 @@ func (r Result) VerifiedCandidates() []Candidate {
 	return verified
 }
 
-// SharedComponentKey reports whether two candidates of the envelope hold the same Ed25519 key or the same ML-DSA
-// key, as a whole key or as a component of a hybrid key. Such an envelope can still verify; a caller should warn,
-// because one compromised key then counts twice (RFC-0033 §5.3).
+// SharedComponentKey reports whether two verified candidates of the envelope hold the same Ed25519 key or the same
+// ML-DSA key, as a whole key or as a component of a hybrid key. Such an envelope verifies; a caller should warn,
+// because one compromised key then counts twice (RFC-0033 §5.3). Like [Result.VerifiedCandidates] it looks only at
+// what verified, so it is false for a result that is not verified and for an entry that was not checked.
 func (r Result) SharedComponentKey() bool {
-	for i, a := range r.Candidates {
-		for _, b := range r.Candidates[i+1:] {
+	verified := r.VerifiedCandidates()
+	for i, a := range verified {
+		for _, b := range verified[i+1:] {
 			if SharesComponentKey(a.Algorithm, a.PublicKey, b.Algorithm, b.PublicKey) {
 				return true
 			}
