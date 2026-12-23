@@ -34,5 +34,6 @@ All notable changes to this project are recorded here. The format follows
   one PEM block; `Result.VerifiedCandidates` and `Result.SharedComponentKey`.
 - `governance`: the authority scale, the effective authority level with its binding sources, `action_scope`
   matching (deny wins, bounded matcher), eligibility, escalation checks and spend adjudication, as pure functions
-  with stable codes. dkcp reports these decisions and enacts nothing.
-- Proposed vectors for governance (254 cases in six files).
+  with stable codes. A path has one accepted spelling, and the capping table is read on the fixed scale only. dkcp
+  reports these decisions and enacts nothing.
+- Proposed vectors for governance (282 cases in six files).
