@@ -158,7 +158,8 @@ const (
 	// CodeRequestedLevelUnknown: the requested level is not on the scale.
 	CodeRequestedLevelUnknown Code = "escalation_requested_level_unknown"
 	// CodeNotGrantable: the effective level is none because of an error; a
-	// grant cannot repair a manifest.
+	// grant cannot repair a manifest. Also a result that is not one
+	// Evaluate returns on the scale: its level and rank do not agree.
 	CodeNotGrantable Code = "escalation_not_grantable"
 	// CodeBindingNotGrantable: a source that holds the minimum is not a
 	// grant_ceiling source, so no grant request can name it.

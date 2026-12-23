@@ -115,15 +115,22 @@ func (c LevelCheck) NoCeiling() bool { return c.Code == CodeNoCeilingDeclared }
 // grant_ceiling source: a grant names grant_ceiling sources only
 // (SPEC.md:1589-1591), so nothing can raise a subject's own level or an
 // inline level.
+//
+// effective is read only in the form [Evaluate] returns it on this scale: a
+// level whose Rank is the rank of its Level, or an unconstrained result with
+// no level and RankNone. Any other value is refused as no authority, the
+// zero value and a Result with some fields left out included.
 func CheckLevel(scale Scale, effective Result, requested string) LevelCheck {
 	c := LevelCheck{CurrentLevel: effective.Level, RequestedLevel: requested}
 	want := scale.Rank(requested)
+	isLevel := effective.Status == StatusLevel && effective.Rank != RankNone && scale.Rank(effective.Level) == effective.Rank
+	isUnconstrained := effective.Status == StatusUnconstrained && effective.Rank == RankNone && effective.Level == ""
 	switch {
 	case want == RankNone:
 		c.Outcome, c.Code = LevelRefused, CodeRequestedLevelUnknown
-	case effective.Status == StatusUnconstrained:
+	case isUnconstrained:
 		c.Outcome, c.Code = LevelWithinCeiling, CodeNoCeilingDeclared
-	case effective.Status != StatusLevel:
+	case !isLevel:
 		c.Outcome, c.Code = LevelRefused, CodeNotGrantable
 	case want <= effective.Rank:
 		c.Outcome = LevelWithinCeiling
