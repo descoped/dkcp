@@ -231,6 +231,10 @@ type Decision struct {
 	// RequireUnitHashes says standing-context eligibility is limited to units with a verified content hash,
 	// because the trusted tier rests on a corroborated origin (C14).
 	RequireUnitHashes bool
+
+	// model is Input.Model once it is known to be parsed from the judged bytes. ForUnit uses it to refuse a unit
+	// that is not a unit of this manifest.
+	model *manifest.Manifest
 }
 
 // ServingAllowed reports whether anything may be served from the manifest: a server may start, a renderer may
@@ -449,6 +453,7 @@ func decide(in Input, verify func(manifest, envelope []byte) signature.Result) D
 			return d.fail(ReasonManifestModelMismatch, "the parsed manifest was not parsed from the bytes being judged")
 		}
 	}
+	d.model = in.Model
 
 	if d.Origin.Known() {
 		if problem := originProblem(d.Origin.Value); problem != "" {
@@ -784,11 +789,21 @@ func revoked(list []RevokedKey, c *Candidate) bool {
 }
 
 // declaresSigning reports whether the manifest declares trust.content_integrity.signing.enabled: true.
+//
+// The declaration limits: with Options.RequireDeclaredSignature it makes a manifest without an envelope failed.
+// So a declaration that is written and cannot be read, at any of its four levels, is read as the restrictive
+// value, true. Only a manifest that does not write it declares nothing (rule R3 of docs/spec-findings.md).
 func declaresSigning(m *manifest.Manifest) bool {
 	if m == nil {
 		return false
 	}
-	return m.Trust.Value().ContentIntegrity.Value().Signing.Value().Enabled.Or(false)
+	contentIntegrity := m.Trust.Value().ContentIntegrity
+	signing := contentIntegrity.Value().Signing
+	enabled := signing.Value().Enabled
+	if m.Trust.IsInvalid() || contentIntegrity.IsInvalid() || signing.IsInvalid() || enabled.IsInvalid() {
+		return true
+	}
+	return enabled.Or(false)
 }
 
 // declaredKeyID returns trust.content_integrity.signing.key_id when the manifest declares one.
@@ -813,6 +828,10 @@ func hasVerifiedKeyID(candidates []Candidate, keyID string) bool {
 // expired reports whether the manifest's root temporal.valid_until is before now. A value that cannot be read,
 // and a decision with no time, count as expired: the setting limits, so what cannot be evaluated is read as the
 // most restrictive answer. A manifest with no valid_until never expires.
+//
+// The root block is read here and not through manifest.EffectiveTemporal, which answers for a unit: it merges
+// the root block into the unit's, and a root block that is not a mapping merges as nothing. This function is
+// about the manifest as a whole, so it reads such a block as expired itself.
 func expired(m *manifest.Manifest, now time.Time) bool {
 	if m == nil {
 		return false

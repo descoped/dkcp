@@ -10,6 +10,7 @@ import (
 	"os"
 	"syscall"
 
+	"github.com/descoped/dkcp/governance"
 	"github.com/descoped/dkcp/integrity"
 	"github.com/descoped/dkcp/manifest"
 )
@@ -46,6 +47,12 @@ const (
 	CodeManifestFailed = "manifest_tier_failed"
 	// CodeUnitMissing: no unit was given.
 	CodeUnitMissing = "unit_missing"
+	// CodeUnitDuplicateID: the unit repeats the id of an earlier unit of the manifest. The first unit with an id
+	// is the unit; a later one is not a unit of the manifest (SPEC.md §7, manifest.EffectiveUnits).
+	CodeUnitDuplicateID = "unit_duplicate_id"
+	// CodeUnitNotInManifest: the unit has an id that the manifest the decision was made for does not have. The
+	// decision says nothing about a unit of another manifest.
+	CodeUnitNotInManifest = "unit_not_in_manifest"
 	// CodeRootMissing: no directory was given to read the content from.
 	CodeRootMissing = "root_missing"
 	// CodeUnitPathMissing: the unit has no path, or its path is not text. A path that breaks the lexical path
@@ -114,13 +121,24 @@ type UnitDecision struct {
 // The rules, in order:
 //
 //  1. Nothing is served from a manifest whose tier is failed.
-//  2. A unit of kind service or executable, and a unit of an unknown kind, is never served. A skill or a
+//  2. The unit is a unit of the manifest the decision was made for, as a consumer reads it: a later unit that
+//     repeats an id is refused, and so is a unit with an id the manifest does not have. The check is made when
+//     [Input.Model] was given; the units of a manifest are manifest.EffectiveUnits and manifest.UnitByID.
+//  3. A unit of kind service or executable, and a unit of an unknown kind, is never served. A skill or a
 //     playbook is served only when it carries the eligibility grant, a skill also declares its action_scope,
-//     and the manifest is trusted (SPEC.md §16.3, §4.3c).
-//  3. A unit that declares a content hash is served only when the content has it. A mismatch, a declaration
+//     and the manifest is trusted (SPEC.md §16.3, §4.3c). The grant is read by the governance package.
+//  4. A unit that declares a content hash is served only when the content has it. A mismatch, a declaration
 //     that cannot be read and content that cannot be hashed are all refused (SPEC.md §4.21.2, C11).
-//  4. A unit that declares no content hash is served when its path names a regular file or a directory inside
+//  5. A unit that declares no content hash is served when its path names a regular file or a directory inside
 //     the root.
+//
+// The answer is an upper bound: what the trust tier and the unit's own declarations allow at most. A server may
+// be stricter and often is. dkcp's MCP server does not serve the content of a skill at all, whatever the grant
+// says, and it applies the unit's access level, sensitivity and authority, which are not rules of this package.
+// No caller may serve what ForUnit refuses.
+//
+// The decision for one unit does not depend on any other unit or on the order of units in the manifest, apart
+// from rule 2: of two units with one id the first in the file is the unit (SPEC.md §7).
 //
 // ForUnit answers for the content as it is now. A caller that hands over the bytes of a file uses [Decision.Load],
 // which checks the hash on the bytes it returns (C12).
@@ -232,6 +250,16 @@ func (d Decision) gate(root *os.Root, u *manifest.Unit) (out UnitDecision, path 
 		return out.refuse(CodeManifestFailed, "the manifest's trust tier is failed; nothing is served from it"), "", declared, false
 	}
 
+	if code, detail := d.unitOfManifest(u); code != "" {
+		return out.refuse(code, detail), "", declared, false
+	}
+
+	// The eligibility grant is the governance package's rule (SPEC.md §4.3c). It reads a load_eligible that is
+	// not a boolean, and an action_scope that is not a mapping, as not written.
+	grant := governance.Unit{ID: out.UnitID, Kind: out.Kind, HasActionScope: u.ActionScope.IsSet()}
+	if value, ok := u.LoadEligible.Get(); ok {
+		grant.LoadEligible = governance.Bool(value)
+	}
 	switch {
 	case u.Kind.IsInvalid():
 		// kind limits what may be served, so a value of the wrong type is not read as the default.
@@ -240,11 +268,11 @@ func (d Decision) gate(root *os.Root, u *manifest.Unit) (out UnitDecision, path 
 	case out.Kind == manifest.KindKnowledge, out.Kind == manifest.KindSchema, out.Kind == manifest.KindPolicy:
 	case out.Kind == manifest.KindService, out.Kind == manifest.KindExecutable:
 		return out.refuse(CodeKindNeverServed, "a unit of kind "+out.Kind+" is a pointer at every tier"), "", declared, false
-	case out.Kind == manifest.KindSkill, out.Kind == manifest.KindPlaybook:
+	case governance.GovernedKind(out.Kind):
 		switch {
-		case !u.IsLoadEligible():
+		case !grant.Granted():
 			return out.refuse(CodeKindRequiresGrant, "a unit of kind "+out.Kind+" is served only with load_eligible: true"), "", declared, false
-		case out.Kind == manifest.KindSkill && !u.ActionScope.IsSet():
+		case !grant.Eligible():
 			return out.refuse(CodeGrantWithoutActionScope, "a skill with a grant and no action_scope is bounded in nothing"), "", declared, false
 		case d.Tier != TierTrusted:
 			return out.refuse(CodeGrantRequiresTrusted, "an eligibility grant counts only in a trusted manifest"), "", declared, false
@@ -287,6 +315,28 @@ func (d Decision) gate(root *os.Root, u *manifest.Unit) (out UnitDecision, path 
 		declared = parsed
 	}
 	return out, path, declared, true
+}
+
+// unitOfManifest checks rule 2 of ForUnit: the unit is the one the manifest has under its id. It returns the
+// code and the text of the refusal, or "" for a unit that passes. Nothing is checked for a decision made without
+// a parsed manifest, and for a unit with no id, which repeats no id.
+//
+// A unit taken from manifest.EffectiveUnits is a copy and one from manifest.UnitByID is not, so units are
+// compared by their position in the file, not by address.
+func (d Decision) unitOfManifest(u *manifest.Unit) (code, detail string) {
+	id, ok := u.ID.Get()
+	if d.model == nil || !ok || id == "" {
+		return "", ""
+	}
+	first := d.model.UnitByID(id)
+	switch {
+	case first == nil:
+		return CodeUnitNotInManifest, "the manifest the decision was made for has no unit with this id"
+	case first != u && (first.Line != u.Line || first.Column != u.Column):
+		return CodeUnitDuplicateID, fmt.Sprintf("the unit repeats the id of the unit at line %d; the first unit "+
+			"with an id is the unit", first.Line)
+	}
+	return "", ""
 }
 
 // serve marks the unit as served and sets its standing-context eligibility.

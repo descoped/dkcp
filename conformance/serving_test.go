@@ -467,6 +467,8 @@ func runServingCase(dir string, proposed bool) (r servingResult) {
 		return r
 	}
 	ctx := context.Background()
+	// The units as written, later duplicates of an id included: under a failed tier even those are refused.
+	// The reads below go through UnitByID, the consumer's view.
 	units := model.Units.Value()
 	if startup == "refused" {
 		// Nothing is read after a refused startup, so reads is not compared (upstream's README). What this
