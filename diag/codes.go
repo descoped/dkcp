@@ -62,6 +62,9 @@ const (
 	// PathHasScheme (error): a path starts with a URI scheme or a drive
 	// letter.
 	PathHasScheme Code = "path_has_scheme"
+	// PathPercentEncoded: a path writes a separator or a dot segment with
+	// percent-encoding: %2F, %5C, or a segment that decodes to "." or "..".
+	PathPercentEncoded Code = "path_percent_encoded"
 	// PathControlCharacter (error): a path contains a control character.
 	PathControlCharacter Code = "path_control_character"
 	// TooManyUnits (error): the manifest declares more units than the

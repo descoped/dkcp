@@ -16,6 +16,9 @@ import (
 // refused when it
 //
 //   - contains a control character (path_control_character);
+//   - writes a separator or a dot segment with percent-encoding
+//     (path_percent_encoded): "%2F" or "%5C" anywhere, or a segment that
+//     decodes to "." or "..", such as "%2e%2e", in any letter case;
 //   - contains a backslash (path_backslash): the separator is "/" on every
 //     system, and a backslash is a separator on Windows;
 //   - starts with "/" (path_absolute), which also covers "//host/share";
@@ -24,9 +27,12 @@ import (
 //   - leaves the manifest's directory through ".." (path_escapes_root).
 //     "a/../b" stays inside and is accepted.
 //
-// The percent-encoded forms of ".", "/" and "\" are decoded before the
-// check, because a path is also resolved as a URL reference for a remote
-// manifest, where "%2e%2e" means "..".
+// A path is read twice: as a file path, where "%2e%2e" is a directory with
+// that name and "a%2fb" is one file name, and as a URL reference for a
+// remote manifest, where a server may decode them to ".." and "a/b". One
+// text must not name two targets, so the encoded forms are refused outright,
+// also where the decoded path would stay inside the directory. Any other
+// percent-encoding is left alone.
 //
 // An empty path is accepted here; a required path that is empty is reported
 // by validation as missing.
@@ -36,7 +42,9 @@ func CheckPath(p string) (code diag.Code, problem string) {
 			return diag.PathControlCharacter, "the path contains a control character"
 		}
 	}
-	p = decodePathOctets(p)
+	if problem := encodedStructure(p); problem != "" {
+		return diag.PathPercentEncoded, problem
+	}
 	if strings.ContainsRune(p, '\\') {
 		return diag.PathBackslash, `the path contains a backslash; the separator is "/"`
 	}
@@ -46,8 +54,12 @@ func CheckPath(p string) (code diag.Code, problem string) {
 	if hasScheme(p) {
 		return diag.PathHasScheme, "the path starts with a URI scheme or a drive letter; it must be relative to the manifest"
 	}
+	// The depth walk reads the text as written. No encoded form of a
+	// separator or of a dot segment reaches it.
 	depth := 0
-	for _, segment := range strings.Split(p, "/") {
+	for len(p) > 0 {
+		segment, rest, _ := strings.Cut(p, "/")
+		p = rest
 		switch segment {
 		case "", ".":
 		case "..":
@@ -61,6 +73,49 @@ func CheckPath(p string) (code diag.Code, problem string) {
 	}
 	return "", ""
 }
+
+// encodedStructure reports a percent-encoded separator, or a segment that is
+// "." or ".." once its percent-encoded dots are decoded. It returns the
+// description of the problem, or "" when there is none.
+func encodedStructure(p string) string {
+	if !strings.Contains(p, "%") {
+		return ""
+	}
+	// dots counts the dots of the current segment, written or encoded;
+	// other is true when the segment holds anything else.
+	dots, encoded, other := 0, false, false
+	endSegment := func() bool {
+		dotSegment := encoded && !other && (dots == 1 || dots == 2)
+		dots, encoded, other = 0, false, false
+		return dotSegment
+	}
+	for i := 0; i < len(p); i++ {
+		switch {
+		case p[i] == '/':
+			if endSegment() {
+				return "the path has a percent-encoded dot segment"
+			}
+		case p[i] == '.':
+			dots++
+		case p[i] == '%' && i+2 < len(p) && isOctet(p[i+1:i+3], "2e"):
+			dots++
+			encoded = true
+			i += 2
+		case p[i] == '%' && i+2 < len(p) && (isOctet(p[i+1:i+3], "2f") || isOctet(p[i+1:i+3], "5c")):
+			return "the path has a percent-encoded separator"
+		default:
+			other = true
+		}
+	}
+	if endSegment() {
+		return "the path has a percent-encoded dot segment"
+	}
+	return ""
+}
+
+// isOctet reports whether the two hexadecimal digits are the given octet,
+// in either letter case.
+func isOctet(digits, octet string) bool { return strings.EqualFold(digits, octet) }
 
 // hasScheme reports whether the text before the first "/" is a URI scheme
 // (RFC 3986 §3.1) followed by a colon. In a relative reference the first
@@ -81,33 +136,4 @@ func hasScheme(p string) bool {
 		}
 	}
 	return true
-}
-
-// decodePathOctets decodes %2E, %2F and %5C, the three octets that change
-// what a path means, and leaves every other escape as written.
-func decodePathOctets(p string) string {
-	if !strings.Contains(p, "%") {
-		return p
-	}
-	var b strings.Builder
-	for i := 0; i < len(p); i++ {
-		if p[i] == '%' && i+2 < len(p) {
-			switch strings.ToLower(p[i+1 : i+3]) {
-			case "2e":
-				b.WriteByte('.')
-				i += 2
-				continue
-			case "2f":
-				b.WriteByte('/')
-				i += 2
-				continue
-			case "5c":
-				b.WriteByte('\\')
-				i += 2
-				continue
-			}
-		}
-		b.WriteByte(p[i])
-	}
-	return b.String()
 }

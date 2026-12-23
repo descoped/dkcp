@@ -298,18 +298,23 @@ func TestCheckPath(t *testing.T) {
 		{"a..b/c", ""},
 		{"docs/", ""},
 		{"a/%41.md", ""},
+		{"a/100%.md", ""},
+		{"a/%2e%2e%2e/b", ""},
+		{"a/%2ehidden", ""},
+		{"a/b%2emd", ""},
+		{"a/%2", ""},
 		{"docs/file name.md", ""},
 		{"../x", diag.PathEscapesRoot},
 		{"a/../../x", diag.PathEscapesRoot},
 		{"..", diag.PathEscapesRoot},
-		{"a/%2e%2e/%2E%2E/b", diag.PathEscapesRoot},
-		{"%2e%2e%2fx", diag.PathEscapesRoot},
+		{"a/%2e%2e/%2E%2E/b", diag.PathPercentEncoded},
+		{"%2e%2e%2fx", diag.PathPercentEncoded},
 		{"/x", diag.PathAbsolute},
 		{"//host/x", diag.PathAbsolute},
-		{"%2fetc/passwd", diag.PathAbsolute},
+		{"%2fetc/passwd", diag.PathPercentEncoded},
 		{`a\b`, diag.PathBackslash},
 		{`..\x`, diag.PathBackslash},
-		{"a%5cb", diag.PathBackslash},
+		{"a%5cb", diag.PathPercentEncoded},
 		{`C:\x`, diag.PathBackslash},
 		{"C:/x", diag.PathHasScheme},
 		{"http://h/x", diag.PathHasScheme},
@@ -328,6 +333,38 @@ func TestCheckPath(t *testing.T) {
 				t.Errorf("code %q and problem %q must come together", code, problem)
 			}
 		})
+	}
+}
+
+// TestEncodedSeparatorCannotHideADirectoryLevel: "a%2fb" is one segment to a
+// depth walk that reads the text and two to a server that decodes it, so
+// "a%2fb/../../secret.md" passed the walk and left the directory. An encoded
+// separator, and a segment that decodes to "." or "..", is refused whether
+// or not the decoded path stays inside.
+func TestEncodedSeparatorCannotHideADirectoryLevel(t *testing.T) {
+	for _, p := range []string{
+		"a%2fb/../../secret.md",
+		"x%2fy%2fz/../../..",
+		"a%2Fb",
+		"a%5Cb",
+		"a%5cb/../../x",
+		"a/%2e%2e/b.md",
+		"a/%2E%2e/b.md",
+		"a/.%2e/b.md",
+		"a/%2e./b.md",
+		"%2e/a.md",
+		"a/%2e",
+		"%2e%2e",
+	} {
+		t.Run(p, func(t *testing.T) {
+			if code, _ := manifest.CheckPath(p); code != diag.PathPercentEncoded {
+				t.Errorf("CheckPath(%q) = %q, want %q", p, code, diag.PathPercentEncoded)
+			}
+		})
+	}
+	m, diags := parse(t, "project: p\nunits:\n  - id: a\n    path: \"a%2fb/../../secret.md\"\n")
+	if !diag.Has(diag.WithSeverity(diags, diag.SeverityError), diag.PathPercentEncoded) || !m.Units.Value()[0].Path.IsInvalid() {
+		t.Errorf("the path must be refused at parse: %v", diags)
 	}
 }
 
