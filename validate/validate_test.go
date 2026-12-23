@@ -147,6 +147,42 @@ func TestStrict(t *testing.T) {
 	}
 }
 
+// TestQualifiedIDs covers the id of a unit after composition: prefixes and
+// an id joined by colons, accepted only when the caller says the manifest is
+// a composed one.
+func TestQualifiedIDs(t *testing.T) {
+	tests := []struct {
+		id        string
+		qualified bool // accepted with QualifiedIDs
+	}{
+		{"plain", true},
+		{"platform:deploy", true},
+		{"a.b:c-d:e", true},
+		{":deploy", false},
+		{"platform:", false},
+		{"a::b", false},
+		{"Platform:deploy", false},
+		{"platform/deploy", false},
+		{"platform:My_Unit", false},
+	}
+	for _, tt := range tests {
+		src := doc("", "  - id: \""+tt.id+"\"\n    path: a.md\n    intent: i\n    scope: global\n    audience: [agent]\n")
+		plain := tt.id == "plain"
+		if got := !diag.Has(run(t, src, validate.Options{}), diag.UnitIDPattern); got != plain {
+			t.Errorf("%q as written: accepted = %v", tt.id, got)
+		}
+		if got := !diag.Has(run(t, src, validate.Options{QualifiedIDs: true}), diag.UnitIDPattern); got != tt.qualified {
+			t.Errorf("%q with QualifiedIDs: accepted = %v, want %v", tt.id, got, tt.qualified)
+		}
+	}
+	// A reference to a qualified id resolves like any other.
+	src := doc("", "  - id: \"p:a\"\n    path: a.md\n    intent: i\n    scope: global\n    audience: [agent]\n    depends_on: [\"p:b\"]\n",
+		"  - id: \"p:b\"\n    path: b.md\n    intent: i\n    scope: global\n    audience: [agent]\n")
+	if diags := run(t, src, validate.Options{QualifiedIDs: true, Strict: true}); len(diags) != 0 {
+		t.Errorf("diagnostics = %v", diags)
+	}
+}
+
 // TestKCPVersionNeverRejects is finding S2: any kcp_version is processed.
 func TestKCPVersionNeverRejects(t *testing.T) {
 	for _, version := range []string{"0.1", "0.20", "0.34", "0.35", "1.0", "99.0", "banana", "0.15"} {

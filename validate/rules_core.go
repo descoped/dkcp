@@ -114,7 +114,7 @@ func checkUnits(c *checker) {
 		if !hasID || blank(id) {
 			c.errorf(diag.UnitIDMissing, at(u.ID).or(here), path.field("id"), "the unit has no id")
 		} else {
-			if !isLocalID(id) {
+			if !isLocalID(id) && !(c.opts.QualifiedIDs && isQualifiedID(id)) {
 				c.warnf(diag.UnitIDPattern, at(u.ID), path.field("id"),
 					"the id %q may contain only lowercase letters, digits, dots and hyphens", id)
 			}

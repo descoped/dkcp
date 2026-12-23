@@ -59,6 +59,13 @@ type Options struct {
 	// depend on the limit. The same manifest always gives the same list.
 	MaxDiagnostics int
 
+	// QualifiedIDs accepts a unit id that composition has put prefixes on:
+	// one or more prefixes and an id, joined by colons, each part matching
+	// the id pattern (SPEC §3.11, "<prefix>:<id>"). Set it for a manifest
+	// that the compose package returned. In a manifest as written, a colon
+	// in a unit id stays outside the pattern.
+	QualifiedIDs bool
+
 	// Root is the directory tree the manifest sits in, and switches the
 	// file system rules on. When it is nil, Validate never touches the file
 	// system and the three fields below are not read.
