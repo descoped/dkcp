@@ -1,0 +1,22 @@
+{
+  "results": [
+    {
+      "unit_id": "alpha",
+      "score": 0,
+      "match_reason": []
+    },
+    {
+      "unit_id": "bravo",
+      "score": 0,
+      "match_reason": []
+    }
+  ],
+  "excluded": [],
+  "_finding": [
+    "Q6"
+  ],
+  "_derivation": [
+    "has_capabilities is absent: the predicate is off. Both units are kept.",
+    "No terms: every unit that passes the predicates matches with score 0, in declaration order."
+  ]
+}

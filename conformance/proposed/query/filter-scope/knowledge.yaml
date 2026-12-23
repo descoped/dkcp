@@ -1,0 +1,24 @@
+# The scope filter keeps units whose scope equals the value.
+# Proposed query fixture (Q6). The format is in ../README.md.
+kcp_version: "0.34"
+project: filter-scope
+version: "1.0.0"
+
+units:
+  - id: alpha
+    path: docs/alpha.md
+    intent: "What is the system about?"
+    scope: global
+    audience: [agent]
+
+  - id: bravo
+    path: docs/bravo.md
+    intent: "How is this service built?"
+    scope: project
+    audience: [agent]
+
+  - id: charlie
+    path: docs/charlie.md
+    intent: "How does the parser module work?"
+    scope: module
+    audience: [agent]

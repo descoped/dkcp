@@ -1,0 +1,11 @@
+# Versions (finding S2). `kcp_version` is the version of the spec itself, 0.34.
+kcp_version: "0.34"
+project: versions-current
+version: "1.0.0"
+
+units:
+  - id: alpha
+    path: docs/alpha.md
+    intent: "What is the overview?"
+    scope: global
+    audience: [agent]

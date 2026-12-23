@@ -1,0 +1,22 @@
+# A unit's own sensitivity wins over the root default.
+# Proposed query fixture (Q8). The format is in ../README.md.
+kcp_version: "0.34"
+project: filter-sensitivity-unit-overrides-root
+version: "1.0.0"
+
+compliance:
+  sensitivity: confidential
+
+units:
+  - id: alpha
+    path: docs/alpha.md
+    intent: "What is in the press kit?"
+    scope: global
+    audience: [agent]
+    sensitivity: public
+
+  - id: bravo
+    path: docs/bravo.md
+    intent: "What is the acquisition plan?"
+    scope: global
+    audience: [agent]

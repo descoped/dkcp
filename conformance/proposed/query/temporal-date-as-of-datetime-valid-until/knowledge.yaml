@@ -1,0 +1,22 @@
+# A date as_of meets a datetime valid_until on the same day.
+# Proposed query fixture (Q7). The format is in ../README.md.
+kcp_version: "0.34"
+project: temporal-date-as-of-datetime-valid-until
+version: "1.0.0"
+
+units:
+  - id: alpha
+    path: docs/alpha.md
+    intent: "What is the travel policy?"
+    scope: global
+    audience: [agent]
+    temporal:
+      valid_until: "2026-06-01T08:00:00Z"
+
+  - id: bravo
+    path: docs/bravo.md
+    intent: "What was the travel policy before?"
+    scope: global
+    audience: [agent]
+    temporal:
+      valid_until: "2026-05-31T23:59:59Z"

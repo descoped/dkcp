@@ -1,0 +1,13 @@
+# A term found only in a trigger scores 5.
+# Proposed query fixture (Q1). The format is in ../README.md.
+kcp_version: "0.34"
+project: score-trigger-only
+version: "1.0.0"
+
+units:
+  - id: alpha
+    path: docs/alpha.md
+    intent: "How is the service shipped?"
+    scope: global
+    audience: [agent]
+    triggers: [deploy, rollout]

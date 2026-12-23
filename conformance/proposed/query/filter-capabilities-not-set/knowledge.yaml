@@ -1,0 +1,19 @@
+# Without has_capabilities no unit is left out for its requirements.
+# Proposed query fixture (Q6). The format is in ../README.md.
+kcp_version: "0.34"
+project: filter-capabilities-not-set
+version: "1.0.0"
+
+units:
+  - id: alpha
+    path: docs/alpha.md
+    intent: "How do I roll out to production?"
+    scope: global
+    audience: [agent]
+    requires_capabilities: ["permission:deploy-prod"]
+
+  - id: bravo
+    path: docs/bravo.md
+    intent: "What is the cluster layout?"
+    scope: global
+    audience: [agent]

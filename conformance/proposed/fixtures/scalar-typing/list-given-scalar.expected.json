@@ -1,0 +1,9 @@
+{
+  "_note": "Finding P1, rules R2 and R1. `audience` is typed list of strings and REQUIRED (SPEC.md:1637). A scalar does not convert to a list and is not wrapped into one; the field is undeclared, and an undeclared required field is a missing field (SPEC.md:3701). The manifest is rejected.",
+  "valid": false,
+  "errors": [
+    "unit 'alpha' missing required field 'audience' (a scalar was given where a list is required)"
+  ],
+  "unit_count": 1,
+  "relationship_count": 0
+}

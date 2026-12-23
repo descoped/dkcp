@@ -1,0 +1,11 @@
+{
+  "_note": "Finding P8. SPEC.md:2550: 'Each trigger MUST NOT exceed 60 characters'. A character is a Unicode code point. This trigger has exactly 60, so there is no warning and it is kept whole. A count of UTF-16 code units sees 120 and a count of bytes sees 240; both would warn and truncate.",
+  "valid": true,
+  "errors": [],
+  "warning_count": 0,
+  "unit_count": 1,
+  "relationship_count": 0,
+  "values": {
+    "units.0.triggers.0": "𐍈𐍈𐍈𐍈𐍈𐍈𐍈𐍈𐍈𐍈𐍈𐍈𐍈𐍈𐍈𐍈𐍈𐍈𐍈𐍈𐍈𐍈𐍈𐍈𐍈𐍈𐍈𐍈𐍈𐍈𐍈𐍈𐍈𐍈𐍈𐍈𐍈𐍈𐍈𐍈𐍈𐍈𐍈𐍈𐍈𐍈𐍈𐍈𐍈𐍈𐍈𐍈𐍈𐍈𐍈𐍈𐍈𐍈𐍈𐍈"
+  }
+}

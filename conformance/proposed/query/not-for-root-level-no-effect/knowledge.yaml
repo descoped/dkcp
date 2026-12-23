@@ -1,0 +1,16 @@
+# A root-level not_for neither demotes nor removes a unit.
+# Proposed query fixture (Q9). The format is in ../README.md.
+kcp_version: "0.34"
+project: not-for-root-level-no-effect
+version: "1.0.0"
+
+not_for:
+  - "End-user login and session management"
+
+units:
+  - id: alpha
+    path: docs/alpha.md
+    intent: "How do we authenticate API clients?"
+    scope: global
+    audience: [agent]
+    triggers: [authentication]

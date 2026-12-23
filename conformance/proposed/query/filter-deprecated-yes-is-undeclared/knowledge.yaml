@@ -1,0 +1,19 @@
+# deprecated: yes is not a boolean, so the unit is not deprecated.
+# Proposed query fixture (P1). The format is in ../README.md.
+kcp_version: "0.34"
+project: filter-deprecated-yes-is-undeclared
+version: "1.0.0"
+
+units:
+  - id: alpha
+    path: docs/alpha.md
+    intent: "How do I use the v2 API?"
+    scope: global
+    audience: [agent]
+
+  - id: bravo
+    path: docs/bravo.md
+    intent: "How do I use the v1 API?"
+    scope: global
+    audience: [agent]
+    deprecated: yes

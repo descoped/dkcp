@@ -1,0 +1,10 @@
+{
+  "_note": "Finding P1, rule R2. `updated` is typed string (SPEC.md:208, 1664-1665). The value is the string \"2026-02-28\", not a date object.",
+  "valid": true,
+  "errors": [],
+  "unit_count": 1,
+  "relationship_count": 0,
+  "values": {
+    "updated": "2026-02-28"
+  }
+}

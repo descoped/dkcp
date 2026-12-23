@@ -1,0 +1,29 @@
+# exclude_stale leaves out a unit validated more than max_age_days ago.
+# Proposed query fixture (Q7). The format is in ../README.md.
+kcp_version: "0.34"
+project: filter-stale
+version: "1.0.0"
+
+freshness_policy:
+  max_age_days: 30
+
+units:
+  - id: alpha
+    path: docs/alpha.md
+    intent: "How is payroll run?"
+    scope: global
+    audience: [agent]
+    validated: "2026-06-01"
+
+  - id: bravo
+    path: docs/bravo.md
+    intent: "How are invoices approved?"
+    scope: global
+    audience: [agent]
+    validated: "2026-05-31"
+
+  - id: charlie
+    path: docs/charlie.md
+    intent: "Who signs contracts?"
+    scope: global
+    audience: [agent]

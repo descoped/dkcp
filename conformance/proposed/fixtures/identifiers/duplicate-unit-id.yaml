@@ -1,0 +1,24 @@
+# Identifiers (finding P5). Two units have the id `alpha`. The first wins: the second
+# is not a unit of the parsed manifest.
+kcp_version: "0.34"
+project: identifiers-duplicate
+version: "1.0.0"
+
+units:
+  - id: alpha
+    path: docs/first.md
+    intent: "The first unit with this id"
+    scope: global
+    audience: [agent]
+
+  - id: alpha
+    path: docs/second.md
+    intent: "The second unit with this id"
+    scope: project
+    audience: [human]
+
+  - id: bravo
+    path: docs/bravo.md
+    intent: "A unit after the duplicate"
+    scope: global
+    audience: [agent]

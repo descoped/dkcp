@@ -1,0 +1,47 @@
+{
+  "results": [
+    {
+      "unit_id": "alpha",
+      "score": 5,
+      "match_reason": [
+        "trigger"
+      ]
+    },
+    {
+      "unit_id": "bravo",
+      "score": 5,
+      "match_reason": [
+        "trigger"
+      ]
+    }
+  ],
+  "excluded": [
+    {
+      "unit_id": "charlie",
+      "code": "limit"
+    },
+    {
+      "unit_id": "delta",
+      "code": "limit"
+    },
+    {
+      "unit_id": "echo",
+      "code": "limit"
+    },
+    {
+      "unit_id": "foxtrot",
+      "code": "limit"
+    },
+    {
+      "unit_id": "golf",
+      "code": "limit"
+    }
+  ],
+  "_finding": [
+    "Q1"
+  ],
+  "_derivation": [
+    "Each of the seven units has the trigger 'deploy' +5 and nothing else that contains the term = 5 each.",
+    "Declaration order, limit 2: alpha and bravo are returned, the other five are cut."
+  ]
+}

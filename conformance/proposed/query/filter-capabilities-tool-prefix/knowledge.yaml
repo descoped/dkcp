@@ -1,0 +1,27 @@
+# A bare capability and its 'tool:' form are the same capability.
+# Proposed query fixture (Q11). The format is in ../README.md.
+kcp_version: "0.34"
+project: filter-capabilities-tool-prefix
+version: "1.0.0"
+
+units:
+  - id: alpha
+    path: docs/alpha.md
+    intent: "How do I list pods?"
+    scope: global
+    audience: [agent]
+    requires_capabilities: [kubectl]
+
+  - id: bravo
+    path: docs/bravo.md
+    intent: "How do I install a chart?"
+    scope: global
+    audience: [agent]
+    requires_capabilities: ["tool:helm"]
+
+  - id: charlie
+    path: docs/charlie.md
+    intent: "Who may run kubectl?"
+    scope: global
+    audience: [agent]
+    requires_capabilities: ["permission:kubectl"]

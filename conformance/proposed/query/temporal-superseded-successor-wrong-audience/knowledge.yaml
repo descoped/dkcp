@@ -1,0 +1,20 @@
+# A successor the audience filter removes does not suppress.
+# Proposed query fixture (Q6). The format is in ../README.md.
+kcp_version: "0.34"
+project: temporal-superseded-successor-wrong-audience
+version: "1.0.0"
+
+units:
+  - id: alpha
+    path: docs/alpha.md
+    intent: "What was the travel policy before?"
+    scope: global
+    audience: [agent]
+    temporal:
+      superseded_by: bravo
+
+  - id: bravo
+    path: docs/bravo.md
+    intent: "What is the travel policy?"
+    scope: global
+    audience: [human]

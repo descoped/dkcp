@@ -1,0 +1,20 @@
+# A term of two words is matched as one string and never split into words.
+# Proposed query fixture (Q1). The format is in ../README.md.
+kcp_version: "0.34"
+project: score-multi-word-term-whole
+version: "1.0.0"
+
+units:
+  - id: alpha
+    path: docs/alpha.md
+    intent: "How do I claim costs?"
+    scope: global
+    audience: [agent]
+    triggers: ["expense report"]
+
+  - id: bravo
+    path: docs/bravo.md
+    intent: "Where is the monthly report on each expense?"
+    scope: global
+    audience: [agent]
+    triggers: [expense, report]

@@ -1,0 +1,20 @@
+{
+  "results": [
+    {
+      "unit_id": "alpha",
+      "score": 5,
+      "match_reason": [
+        "trigger"
+      ]
+    }
+  ],
+  "excluded": [],
+  "_finding": [
+    "Q2"
+  ],
+  "_derivation": [
+    "Folded term: U+039F U+0394 U+039F U+03A3 folds to U+03BF U+03B4 U+03BF U+03C3 ('οδοσ').",
+    "alpha: the trigger 'οδος' ends in the final sigma U+03C2, which simple case folding maps to U+03C3, so it folds to 'οδοσ' and contains the term +5 = 5."
+  ],
+  "_note": "Lower-casing leaves the final sigma U+03C2 as it is, and some runtimes lower-case a word-final capital sigma to U+03C2 and others to U+03C3. Only case folding gives one answer (CaseFolding.txt: 03A3; C; 03C3 and 03C2; C; 03C3)."
+}

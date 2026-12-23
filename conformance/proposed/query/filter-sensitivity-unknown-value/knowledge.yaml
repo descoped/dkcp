@@ -1,0 +1,20 @@
+# A sensitivity value outside the vocabulary is treated as undeclared.
+# Proposed query fixture (Q8, P3). The format is in ../README.md.
+kcp_version: "0.34"
+project: filter-sensitivity-unknown-value
+version: "1.0.0"
+
+units:
+  - id: alpha
+    path: docs/alpha.md
+    intent: "What is public?"
+    scope: global
+    audience: [agent]
+    sensitivity: public
+
+  - id: bravo
+    path: docs/bravo.md
+    intent: "What is classified with a house term?"
+    scope: global
+    audience: [agent]
+    sensitivity: secret

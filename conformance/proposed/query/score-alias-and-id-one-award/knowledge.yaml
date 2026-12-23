@@ -1,0 +1,13 @@
+# A term found in the id and in an alias scores 1, not 2.
+# Proposed query fixture (Q1, Q10). The format is in ../README.md.
+kcp_version: "0.34"
+project: score-alias-and-id-one-award
+version: "1.0.0"
+
+units:
+  - id: reg-art-021
+    path: articles/twenty-one.txt
+    intent: "What cybersecurity risk management measures must entities implement?"
+    scope: global
+    audience: [agent]
+    aliases: [reg-art-021-a, reg-art-021-b]

@@ -1,0 +1,23 @@
+# Supersession is judged on the as_of date.
+# Proposed query fixture (Q6, Q7). The format is in ../README.md.
+kcp_version: "0.34"
+project: temporal-superseded-as-of
+version: "1.0.0"
+
+units:
+  - id: alpha
+    path: docs/alpha.md
+    intent: "What was the travel policy before?"
+    scope: global
+    audience: [agent]
+    temporal:
+      valid_until: "2026-07-05"
+      superseded_by: bravo
+
+  - id: bravo
+    path: docs/bravo.md
+    intent: "What is the travel policy?"
+    scope: global
+    audience: [agent]
+    temporal:
+      valid_from: "2026-06-27"

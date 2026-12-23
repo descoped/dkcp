@@ -1,0 +1,14 @@
+# A unit is valid through the whole day of its valid_until.
+# Proposed query fixture (Q7). The format is in ../README.md.
+kcp_version: "0.34"
+project: temporal-boundary-valid-until
+version: "1.0.0"
+
+units:
+  - id: alpha
+    path: docs/alpha.md
+    intent: "What is the travel policy?"
+    scope: global
+    audience: [agent]
+    temporal:
+      valid_until: "2026-07-01"

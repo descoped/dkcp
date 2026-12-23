@@ -1,0 +1,11 @@
+# Paths (finding P6). `a\b.md` uses a backslash as separator.
+kcp_version: "0.34"
+project: paths-backslash
+version: "1.0.0"
+
+units:
+  - id: alpha
+    path: 'a\b.md'
+    intent: "What is the overview?"
+    scope: global
+    audience: [agent]

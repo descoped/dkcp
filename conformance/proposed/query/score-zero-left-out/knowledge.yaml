@@ -1,0 +1,20 @@
+# With terms given, a unit that scores 0 is not returned.
+# Proposed query fixture (Q1). The format is in ../README.md.
+kcp_version: "0.34"
+project: score-zero-left-out
+version: "1.0.0"
+
+units:
+  - id: alpha
+    path: docs/alpha.md
+    intent: "How is the service shipped?"
+    scope: global
+    audience: [agent]
+    triggers: [deploy]
+
+  - id: bravo
+    path: docs/bravo.md
+    intent: "How is the database backed up?"
+    scope: global
+    audience: [agent]
+    triggers: [backup]

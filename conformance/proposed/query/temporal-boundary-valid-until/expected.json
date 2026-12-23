@@ -1,0 +1,19 @@
+{
+  "results": [
+    {
+      "unit_id": "alpha",
+      "score": 0,
+      "match_reason": []
+    }
+  ],
+  "excluded": [],
+  "_finding": [
+    "Q7"
+  ],
+  "_derivation": [
+    "now is 2026-07-01T23:59:59Z, the last second of 2026-07-01 (UTC).",
+    "alpha: valid_until 2026-07-01 is a date and covers the whole named day (SPEC.md:3561); the evaluation date is that day, kept.",
+    "No terms: every unit that passes the predicates matches with score 0, in declaration order."
+  ],
+  "_note": "An implementation that reads the date as the instant 2026-07-01T00:00:00Z and compares it with now leaves the unit out for all but the first instant of its last day."
+}

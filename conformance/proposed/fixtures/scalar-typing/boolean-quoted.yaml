@@ -1,0 +1,13 @@
+# Scalar typing (finding P1, SPEC 2.1). `deprecated: "true"` is a quoted scalar, which
+# is a string, so the field is undeclared. It is not coerced to true.
+kcp_version: "0.34"
+project: scalar-typing-boolean-quoted
+version: "1.0.0"
+
+units:
+  - id: alpha
+    path: docs/alpha.md
+    intent: "What is the overview?"
+    scope: global
+    audience: [agent]
+    deprecated: "true"

@@ -1,0 +1,23 @@
+{
+  "results": [],
+  "excluded": [
+    {
+      "unit_id": "alpha",
+      "code": "over_budget"
+    },
+    {
+      "unit_id": "alpha-tldr",
+      "code": "no_match"
+    }
+  ],
+  "budget_exact": true,
+  "_finding": [
+    "Q5"
+  ],
+  "_derivation": [
+    "alpha: the trigger 'deploy' contains 'deploy' +5; intent, id and path do not = 5.",
+    "alpha-tldr: no triggers; its intent 'What are the key points of shipping the service?', id and path do not contain 'deploy' = 0, so on its own it is not a candidate. It is left out.",
+    "Budget 1000: alpha costs 6000, does not fit; its summary alpha-tldr costs 1200, does not fit. alpha is skipped.",
+    "No unit was taken at an unknown cost, so budget_exact is true."
+  ]
+}

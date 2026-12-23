@@ -1,0 +1,19 @@
+# Deprecated units are left out by default.
+# Proposed query fixture (Q6). The format is in ../README.md.
+kcp_version: "0.34"
+project: filter-deprecated-default
+version: "1.0.0"
+
+units:
+  - id: alpha
+    path: docs/alpha.md
+    intent: "How do I use the v2 API?"
+    scope: global
+    audience: [agent]
+
+  - id: bravo
+    path: docs/bravo.md
+    intent: "How do I use the v1 API?"
+    scope: global
+    audience: [agent]
+    deprecated: true

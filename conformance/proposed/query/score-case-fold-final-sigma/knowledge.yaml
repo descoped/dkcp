@@ -1,0 +1,13 @@
+# Case folding, not lower-casing: capital sigma and final sigma fold to the same letter.
+# Proposed query fixture (Q2). The format is in ../README.md.
+kcp_version: "0.34"
+project: score-case-fold-final-sigma
+version: "1.0.0"
+
+units:
+  - id: alpha
+    path: docs/alpha.md
+    intent: "What is the street address?"
+    scope: global
+    audience: [agent]
+    triggers: ["οδος"]

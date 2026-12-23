@@ -1,0 +1,20 @@
+{
+  "results": [
+    {
+      "unit_id": "alpha",
+      "score": 5,
+      "match_reason": [
+        "trigger"
+      ]
+    }
+  ],
+  "excluded": [],
+  "_finding": [
+    "Q9"
+  ],
+  "_derivation": [
+    "alpha, term 'authentication': the trigger 'authentication' contains it +5; the intent 'How do we authenticate API clients?' does not ('authenticate' is not 'authentication'); id and path do not.",
+    "Term 'login': no trigger, intent, id or path contains it. = 5.",
+    "The root not_for entry 'End-user login and session management' contains 'login', but a manifest-level match is advisory only and changes no unit (SPEC.md:4401-4402). The unit has no not_for of its own."
+  ]
+}

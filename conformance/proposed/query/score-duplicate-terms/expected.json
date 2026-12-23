@@ -1,0 +1,21 @@
+{
+  "results": [
+    {
+      "unit_id": "alpha",
+      "score": 5,
+      "match_reason": [
+        "trigger"
+      ]
+    }
+  ],
+  "excluded": [],
+  "_finding": [
+    "Q1"
+  ],
+  "_derivation": [
+    "Both terms fold to 'deploy'; the second is a duplicate and is dropped.",
+    "alpha: the trigger 'deploy' contains it +5 = 5 (not 10)."
+  ],
+  "_open": true,
+  "_note": "Neither the spec nor the design says what a repeated term does. Rule R1 asks for one stated recovery; this suite uses the one the spec already uses for duplicate ids: the first wins. The reference code scores the term twice."
+}

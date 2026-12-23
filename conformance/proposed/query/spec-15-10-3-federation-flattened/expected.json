@@ -1,0 +1,48 @@
+{
+  "results": [
+    {
+      "unit_id": "api-key-rotation",
+      "score": 6,
+      "match_reason": [
+        "id",
+        "path",
+        "trigger"
+      ]
+    },
+    {
+      "unit_id": "oauth2-token-exchange",
+      "score": 5,
+      "match_reason": [
+        "trigger"
+      ]
+    }
+  ],
+  "excluded": [
+    {
+      "unit_id": "portal-getting-started",
+      "code": "no_match"
+    }
+  ],
+  "_finding": [
+    "Q1"
+  ],
+  "_derivation": [
+    "Reconstruction: the spec prints the hub's manifests list and the response (SPEC.md:4325-4361), not the units. Ids, paths and token estimates are the spec's. The triggers and intents are written here so that each printed trigger award arises and no other award does. Federation is flattened: the hub's own unit comes first, then the unit of payments-service, then the unit of identity-service, in one local manifest. source_manifest is therefore not part of this case.",
+    "portal-getting-started: no triggers; the intent 'How do I get started with the developer portal?', the id 'portal-getting-started' and the path 'docs/getting-started.md' contain neither 'api-key' nor 'authentication' = 0, so it is left out.",
+    "api-key-rotation, term 'api-key': the trigger 'api-key' contains it +5; the intent does not; the id 'api-key-rotation' and the path 'docs/api-keys.md' both contain it, one award +1. Term 'authentication': nothing contains it. 5 + 1 = 6.",
+    "oauth2-token-exchange, term 'api-key': nothing contains it. Term 'authentication': the trigger 'authentication' contains it +5; the intent 'How do I exchange an OAuth2 token?', the id and the path 'docs/oauth2.md' do not. = 5."
+  ],
+  "_spec_differs": [
+    {
+      "line": "SPEC.md:4355-4359",
+      "quote": "unit_id: portal-getting-started / score: 1                           # path(\"api-key\")=1 substring match / path: docs/getting-started.md / match_reason: [path]",
+      "difference": "The path 'docs/getting-started.md' does not contain 'api-key', and neither does the id. No rule of SPEC.md:4129-4133 gives this unit the point, so it cannot be in the results for that reason."
+    },
+    {
+      "line": "SPEC.md:4345",
+      "quote": "match_reason: [trigger, id]",
+      "difference": "The path 'docs/api-keys.md' (SPEC.md:4343) contains 'api-key' as well as the id. The printed score 6 counts one point for the two, as the table does; the reference code gives 7. The reasons name only the id, where the example in 15.10.2 names only the path."
+    }
+  ],
+  "_note": "The reasons id and path together follow the open point of score-id-and-path-one-award."
+}

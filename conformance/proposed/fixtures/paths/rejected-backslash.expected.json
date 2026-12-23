@@ -1,0 +1,7 @@
+{
+  "_note": "Finding P6. SPEC.md:1752: 'Forward slashes MUST be used as path separators regardless of operating system.' On Windows a backslash is a separator, elsewhere it is part of a file name, so the same manifest would name two files. The spec gives the MUST and no consequence; pinned here as a parse error.",
+  "parse_error": true,
+  "errors": [
+    "unit path must use forward slashes"
+  ]
+}

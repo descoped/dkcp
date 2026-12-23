@@ -1,0 +1,14 @@
+# Triggers (finding P8). The trigger is 59 times `a`, then `x`, then the combining
+# acute U+0301: 61 code points that a reader sees as 60 characters.
+kcp_version: "0.34"
+project: triggers-61-combining
+version: "1.0.0"
+
+units:
+  - id: alpha
+    path: docs/alpha.md
+    intent: "What is the overview?"
+    scope: global
+    audience: [agent]
+    triggers:
+      - "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaax\u0301"

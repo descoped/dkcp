@@ -1,0 +1,13 @@
+{
+  "_note": "Finding P5. SPEC.md:3547 allows the `namespace:id` form in `superseded_by` for a unit of a `composition.includes` source, although the id pattern of SPEC.md:1681-1682 has no colon. The value is kept as written and the manifest is valid. This manifest has no `composition` block, so the reference resolves to nothing and a validator warns that it dangles (SPEC.md:3571); it must not report a malformed id.",
+  "valid": true,
+  "errors": [],
+  "warnings": [
+    "non-empty"
+  ],
+  "unit_count": 1,
+  "relationship_count": 0,
+  "values": {
+    "units.0.temporal.superseded_by": "policies:travel-2027"
+  }
+}

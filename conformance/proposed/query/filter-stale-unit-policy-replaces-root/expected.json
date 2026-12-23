@@ -1,0 +1,35 @@
+{
+  "results": [
+    {
+      "unit_id": "alpha",
+      "score": 0,
+      "match_reason": []
+    },
+    {
+      "unit_id": "bravo",
+      "score": 0,
+      "match_reason": []
+    }
+  ],
+  "excluded": [
+    {
+      "unit_id": "charlie",
+      "code": "stale"
+    },
+    {
+      "unit_id": "delta",
+      "code": "stale"
+    }
+  ],
+  "_finding": [
+    "Q7"
+  ],
+  "_derivation": [
+    "Today is 2026-07-01. Root max_age_days is 30. 2026-01-01 is 181 days ago (31 + 28 + 31 + 30 + 31 + 30); 2026-06-20 is 11 days ago.",
+    "alpha: its own policy allows 365 days. 181 > 365 is false: not stale, kept.",
+    "bravo: its own policy has no max_age_days. It replaces the root policy with no field-level merge (SPEC.md:1080), so no max_age_days applies: not stale, kept.",
+    "charlie: no policy of its own, so the root's 30 days apply. 181 > 30: stale, left out.",
+    "delta: its own policy allows 7 days. 11 > 7: stale, left out, though the root's 30 days would keep it.",
+    "No terms: every unit that passes the predicates matches with score 0, in declaration order."
+  ]
+}

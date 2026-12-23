@@ -1,0 +1,17 @@
+{
+  "results": [
+    {
+      "unit_id": "alpha",
+      "score": 0,
+      "match_reason": []
+    }
+  ],
+  "excluded": [],
+  "_finding": [
+    "Q7"
+  ],
+  "_derivation": [
+    "alpha: validated 2020-01-01, but no freshness_policy.max_age_days on the unit or the root, so it is not stale (SPEC.md:4183-4184), kept.",
+    "No terms: every unit that passes the predicates matches with score 0, in declaration order."
+  ]
+}

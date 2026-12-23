@@ -1,0 +1,10 @@
+{
+  "_note": "Finding P1, rule R2. `id` is typed string (SPEC.md:1627) and 007 matches the id pattern of SPEC.md:1681-1682. The parser takes the source text \"007\"; resolved as a number it is 7 and the leading zeros are gone.",
+  "valid": true,
+  "errors": [],
+  "unit_count": 1,
+  "relationship_count": 0,
+  "values": {
+    "units.0.id": "007"
+  }
+}

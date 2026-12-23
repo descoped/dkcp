@@ -1,0 +1,10 @@
+{
+  "error": "temporal_query_conflict",
+  "_finding": [
+    "Q10",
+    "Q7"
+  ],
+  "_derivation": [
+    "now is 2026-07-01T12:00:00Z, so today is 2026-07-01. as_of is 2025-06-15, a date other than today, and include_all_temporal is true. The request fails with temporal_query_conflict (SPEC.md:4463-4465). No results are returned."
+  ]
+}

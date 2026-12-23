@@ -1,0 +1,12 @@
+# Scalar typing (finding P1). An unquoted date in the root `updated` is the string as written.
+kcp_version: "0.34"
+project: scalar-typing-updated
+version: "1.0.0"
+updated: 2026-02-28
+
+units:
+  - id: alpha
+    path: docs/alpha.md
+    intent: "What is the overview?"
+    scope: global
+    audience: [agent]

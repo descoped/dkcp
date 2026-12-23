@@ -1,0 +1,27 @@
+{
+  "results": [
+    {
+      "unit_id": "alpha",
+      "score": 0,
+      "match_reason": []
+    }
+  ],
+  "excluded": [
+    {
+      "unit_id": "bravo",
+      "code": "outside_validity"
+    }
+  ],
+  "_finding": [
+    "Q6",
+    "Q7"
+  ],
+  "_derivation": [
+    "as_of is 2026-06-20.",
+    "alpha: valid until 2026-07-05, inside its window.",
+    "bravo: valid_from 2026-06-27 is after 2026-06-20, left out.",
+    "Supersession: on that date the successor was not yet selectable, so alpha stays.",
+    "No terms: every unit that passes the predicates matches with score 0, in declaration order."
+  ],
+  "_note": "The same manifest with as_of absent is temporal-superseded-successor-selectable, where alpha is left out."
+}

@@ -1,0 +1,31 @@
+{
+  "results": [
+    {
+      "unit_id": "alpha",
+      "score": 0,
+      "match_reason": []
+    }
+  ],
+  "excluded": [
+    {
+      "unit_id": "bravo",
+      "code": "sensitivity_unknown"
+    }
+  ],
+  "_finding": [
+    "Q8"
+  ],
+  "_derivation": [
+    "alpha: public is not above internal, kept.",
+    "bravo: no sensitivity on the unit and no compliance.sensitivity at the root, so it is unknown (SPEC.md:2813-2814). Unknown is not public; under a ceiling it is left out.",
+    "No terms: every unit that passes the predicates matches with score 0, in declaration order."
+  ],
+  "_spec_differs": [
+    {
+      "line": "SPEC.md:4077",
+      "quote": "Units above the ceiling are excluded.",
+      "difference": "An undeclared sensitivity is not above any ceiling, so by this sentence alone bravo is returned. SPEC.md:2813-2814 says an undeclared sensitivity is unknown, not public; the filter does not say what it does with unknown."
+    }
+  ],
+  "_note": "The reference bridge treats an undeclared sensitivity as public and returns bravo."
+}

@@ -1,0 +1,26 @@
+# A unit is kept when every capability it requires is in has_capabilities.
+# Proposed query fixture (Q6). The format is in ../README.md.
+kcp_version: "0.34"
+project: filter-capabilities-subset
+version: "1.0.0"
+
+units:
+  - id: alpha
+    path: docs/alpha.md
+    intent: "How do I list pods?"
+    scope: global
+    audience: [agent]
+    requires_capabilities: ["tool:kubectl"]
+
+  - id: bravo
+    path: docs/bravo.md
+    intent: "How do I roll out to production?"
+    scope: global
+    audience: [agent]
+    requires_capabilities: ["tool:kubectl", "permission:deploy-prod"]
+
+  - id: charlie
+    path: docs/charlie.md
+    intent: "What is the cluster layout?"
+    scope: global
+    audience: [agent]

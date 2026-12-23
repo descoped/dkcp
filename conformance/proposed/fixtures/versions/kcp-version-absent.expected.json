@@ -1,0 +1,13 @@
+{
+  "_note": "Finding S2. `kcp_version` is RECOMMENDED (SPEC.md:205), so its absence never rejects. A validator warns, because the author did not say which spec the manifest follows; the list at SPEC.md:3665-3693 has only the unrecognised value (SPEC.md:3677), not the absent one. The parsed value is null.",
+  "valid": true,
+  "errors": [],
+  "warnings": [
+    "non-empty"
+  ],
+  "unit_count": 1,
+  "relationship_count": 0,
+  "values": {
+    "kcp_version": null
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "terms": [
+    "expense report",
+    "reimbursement"
+  ],
+  "audience": "agent",
+  "sensitivity_max": "internal",
+  "max_token_budget": 4000,
+  "include_summaries": true,
+  "exclude_deprecated": true,
+  "exclude_stale": true,
+  "now": "2026-07-01T12:00:00Z"
+}

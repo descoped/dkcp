@@ -1,0 +1,25 @@
+# Matching ignores case in triggers, intent and path.
+# Proposed query fixture (Q2). The format is in ../README.md.
+kcp_version: "0.34"
+project: score-case-insensitive-ascii
+version: "1.0.0"
+
+units:
+  - id: alpha
+    path: docs/alpha.md
+    intent: "How is the service shipped?"
+    scope: global
+    audience: [agent]
+    triggers: ["Deploy"]
+
+  - id: bravo
+    path: docs/bravo.md
+    intent: "How do I DEPLOY a hotfix?"
+    scope: global
+    audience: [agent]
+
+  - id: charlie
+    path: "runbooks/DEPLOY.md"
+    intent: "Where are the runbooks?"
+    scope: global
+    audience: [agent]

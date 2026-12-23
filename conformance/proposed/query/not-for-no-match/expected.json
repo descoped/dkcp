@@ -1,0 +1,19 @@
+{
+  "results": [
+    {
+      "unit_id": "alpha",
+      "score": 5,
+      "match_reason": [
+        "trigger"
+      ]
+    }
+  ],
+  "excluded": [],
+  "_finding": [
+    "Q9"
+  ],
+  "_derivation": [
+    "alpha, term 'authentication': the trigger 'authentication' contains it +5; the intent 'How do we authenticate API clients?' does not ('authenticate' is not 'authentication'); id and path do not. = 5.",
+    "not_for: neither 'End-user login and session management' nor 'Database access control' contains 'authentication'. No demotion, no caution."
+  ]
+}

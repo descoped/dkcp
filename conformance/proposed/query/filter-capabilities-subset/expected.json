@@ -1,0 +1,29 @@
+{
+  "results": [
+    {
+      "unit_id": "alpha",
+      "score": 0,
+      "match_reason": []
+    },
+    {
+      "unit_id": "charlie",
+      "score": 0,
+      "match_reason": []
+    }
+  ],
+  "excluded": [
+    {
+      "unit_id": "bravo",
+      "code": "capabilities"
+    }
+  ],
+  "_finding": [
+    "Q6"
+  ],
+  "_derivation": [
+    "alpha: requires tool:kubectl, which is in the list, kept.",
+    "bravo: requires permission:deploy-prod, which is not in the list, left out.",
+    "charlie: declares no requires_capabilities, always kept (SPEC.md:4168-4169).",
+    "No terms: every unit that passes the predicates matches with score 0, in declaration order."
+  ]
+}

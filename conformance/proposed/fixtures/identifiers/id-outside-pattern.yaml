@@ -1,0 +1,12 @@
+# Identifiers (finding P5). The id has an upper-case letter and an underscore, both
+# outside the pattern of SPEC 4.2. A validator reports it; the unit is kept as written.
+kcp_version: "0.34"
+project: identifiers-pattern
+version: "1.0.0"
+
+units:
+  - id: API_Guide
+    path: docs/api.md
+    intent: "How do I call the API?"
+    scope: global
+    audience: [agent]

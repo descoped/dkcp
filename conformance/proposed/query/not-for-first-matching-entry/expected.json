@@ -1,0 +1,23 @@
+{
+  "results": [
+    {
+      "unit_id": "alpha",
+      "score": 2,
+      "match_reason": [
+        "trigger"
+      ],
+      "caution": "not_for match: 'Frontend login flows'"
+    }
+  ],
+  "excluded": [],
+  "_finding": [
+    "Q9"
+  ],
+  "_derivation": [
+    "alpha, term 'authentication': the trigger 'authentication' contains it +5; the intent 'How do we authenticate API clients?' does not ('authenticate' is not 'authentication'); id and path do not.",
+    "Term 'login': no trigger, intent, id or path contains it. Score before not_for: 5.",
+    "not_for: both 'Frontend login flows' and 'End-user login and session management' contain 'login'. The score is demoted once, max(1, floor(5 / 2)) = 2, and caution names the first entry in list order."
+  ],
+  "_open": true,
+  "_note": "caution has the form of the example at SPEC.md:4394: the words \"not_for match: \" and the matched entry as written, in single quotes. The spec has one caution string and does not say which entry it names when several match, nor that the demotion applies once. First in list order is the deterministic choice (rule R1) and what the reference code does."
+}

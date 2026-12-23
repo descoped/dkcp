@@ -1,0 +1,27 @@
+{
+  "results": [
+    {
+      "unit_id": "reg-art-021",
+      "score": 1,
+      "match_reason": [
+        "alias"
+      ]
+    }
+  ],
+  "excluded": [],
+  "_finding": [
+    "Q1",
+    "Q10"
+  ],
+  "_derivation": [
+    "reg-art-021: no triggers; the intent does not contain 'reg-art-21-2a'; the id 'reg-art-021' and the path 'articles/art-021.txt' do not; the alias 'reg-art-21-2a' contains it +1 = 1."
+  ],
+  "_spec_differs": [
+    {
+      "line": "SPEC.md:4133",
+      "quote": "| ID/path match | 1 | Per search term that appears as a substring in `id` or `path`, case-insensitive. |",
+      "difference": "The scoring table has no rule for aliases, so by the table this unit scores 0 and is not returned. SPEC.md:1722 says search 'MUST also match against declared aliases', and SPEC.md:4118 has no reason value for such a match."
+    }
+  ],
+  "_note": "The result carries the canonical id, not the alias."
+}

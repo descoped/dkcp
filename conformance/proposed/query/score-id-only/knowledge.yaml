@@ -1,0 +1,12 @@
+# A term found only in the id scores 1.
+# Proposed query fixture (Q1). The format is in ../README.md.
+kcp_version: "0.34"
+project: score-id-only
+version: "1.0.0"
+
+units:
+  - id: deploy-guide
+    path: docs/guide.md
+    intent: "How is the service shipped?"
+    scope: global
+    audience: [agent]

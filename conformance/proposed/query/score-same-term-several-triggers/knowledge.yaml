@@ -1,0 +1,13 @@
+# Several triggers that contain one term give one award.
+# Proposed query fixture (Q1). The format is in ../README.md.
+kcp_version: "0.34"
+project: score-same-term-several-triggers
+version: "1.0.0"
+
+units:
+  - id: alpha
+    path: docs/alpha.md
+    intent: "How is the service shipped?"
+    scope: global
+    audience: [agent]
+    triggers: [deploy, deployment, "deploy to production"]

@@ -1,0 +1,29 @@
+{
+  "results": [
+    {
+      "unit_id": "bravo",
+      "score": 5,
+      "match_reason": [
+        "trigger"
+      ]
+    }
+  ],
+  "excluded": [
+    {
+      "unit_id": "alpha",
+      "code": "over_budget"
+    }
+  ],
+  "budget_exact": true,
+  "_finding": [
+    "Q5"
+  ],
+  "_derivation": [
+    "alpha: the trigger 'deploy' contains 'deploy' +5; intent, id and path do not = 5.",
+    "bravo: the trigger 'deploy' contains it +5; the intent does not = 5.",
+    "Sorted: alpha, bravo (tied at 5, declaration order).",
+    "Budget 1000: alpha costs 6000, does not fit; its summary_unit 'missing-tldr' is not a unit of the manifest, so alpha is skipped. bravo costs 300, fits, 700 left.",
+    "Every unit that was taken has a declared estimate, so budget_exact is true."
+  ],
+  "_note": "A validator warns about the dangling reference (upstream fixture level2/invalid-summary-unit-missing); the manifest is valid."
+}

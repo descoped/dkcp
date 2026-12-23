@@ -1,0 +1,31 @@
+{
+  "results": [
+    {
+      "unit_id": "alpha",
+      "score": 0,
+      "match_reason": []
+    },
+    {
+      "unit_id": "bravo",
+      "score": 0,
+      "match_reason": []
+    }
+  ],
+  "excluded": [
+    {
+      "unit_id": "charlie",
+      "code": "outside_validity"
+    }
+  ],
+  "_finding": [
+    "Q7"
+  ],
+  "_derivation": [
+    "as_of 2026-06-01 is the UTC day from 2026-06-01T00:00:00Z up to 2026-06-02T00:00:00Z.",
+    "alpha: valid_from 2026-06-02T01:00:00+02:00 is 2026-06-01T23:00:00Z, inside the day, kept.",
+    "bravo: valid_until 2026-05-31T23:30:00-02:00 is 2026-06-01T01:30:00Z, inside the day, kept.",
+    "charlie: valid_from 2026-06-01T23:30:00-01:00 is 2026-06-02T00:30:00Z, after the day, left out.",
+    "No terms: every unit that passes the predicates matches with score 0, in declaration order."
+  ],
+  "_note": "A comparison of the date part of each string gives the opposite answer for all three units."
+}

@@ -1,0 +1,14 @@
+# A demoted score never falls below 1.
+# Proposed query fixture (Q9). The format is in ../README.md.
+kcp_version: "0.34"
+project: not-for-soft-demotion-floor-one
+version: "1.0.0"
+
+units:
+  - id: alpha
+    path: docs/session.md
+    intent: "How do we authenticate API clients?"
+    scope: global
+    audience: [agent]
+    not_for:
+      - "Session management for end users"

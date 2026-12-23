@@ -1,0 +1,29 @@
+{
+  "results": [
+    {
+      "unit_id": "alpha",
+      "score": 0,
+      "match_reason": []
+    },
+    {
+      "unit_id": "bravo",
+      "score": 0,
+      "match_reason": []
+    },
+    {
+      "unit_id": "charlie",
+      "score": 0,
+      "match_reason": []
+    }
+  ],
+  "excluded": [],
+  "budget_exact": true,
+  "_finding": [
+    "Q5"
+  ],
+  "_derivation": [
+    "No terms: every unit matches with score 0; the walk is in declaration order.",
+    "Budget 1000: alpha costs 300, fits, 700 left. bravo costs 200, fits, 500 left. charlie costs 500, fits exactly (500 is not more than 500), 0 left.",
+    "Every unit that was taken has a declared estimate, so budget_exact is true."
+  ]
+}

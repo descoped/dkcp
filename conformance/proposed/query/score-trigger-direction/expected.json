@@ -1,0 +1,17 @@
+{
+  "results": [],
+  "excluded": [
+    {
+      "unit_id": "alpha",
+      "code": "no_match"
+    }
+  ],
+  "_finding": [
+    "Q1"
+  ],
+  "_derivation": [
+    "alpha: the trigger 'deploy' does not contain 'deployment' (the term is longer than the trigger); intent, id and path do not contain it = 0, so it is left out."
+  ],
+  "_open": true,
+  "_note": "SPEC.md:4131 says a term 'matches any entry in triggers ..., case-insensitive substring' and does not say which string contains the other. SPEC.md:4132-4133 say the term 'appears as a substring in' the intent, id or path. This suite reads the trigger rule the same way: the field contains the term. Finding Q9 raises the same question for not_for; finding Q1 does not raise it for triggers."
+}

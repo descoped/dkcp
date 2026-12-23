@@ -1,0 +1,28 @@
+{
+  "results": [
+    {
+      "unit_id": "charlie",
+      "score": 0,
+      "match_reason": []
+    }
+  ],
+  "excluded": [
+    {
+      "unit_id": "alpha",
+      "code": "superseded"
+    },
+    {
+      "unit_id": "bravo",
+      "code": "superseded"
+    }
+  ],
+  "_finding": [
+    "Q6"
+  ],
+  "_derivation": [
+    "No terms: every unit that passes the predicates matches with score 0, in declaration order. All three are candidates.",
+    "Supersession is judged for every unit against the same candidate list, before any unit is removed: alpha's successor bravo is a candidate, so alpha is left out; bravo's successor charlie is a candidate, so bravo is left out; charlie has no successor."
+  ],
+  "_open": true,
+  "_note": "Neither the spec nor the design says whether a unit that is itself superseded still counts as a selectable successor. If units are removed one at a time, the answer depends on the order: with bravo removed first, alpha would stay. Judging all units against one list has no such dependence."
+}

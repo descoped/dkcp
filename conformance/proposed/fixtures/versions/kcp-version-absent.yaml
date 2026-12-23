@@ -1,0 +1,10 @@
+# Versions (finding S2). The manifest has no `kcp_version`.
+project: versions-absent
+version: "1.0.0"
+
+units:
+  - id: alpha
+    path: docs/alpha.md
+    intent: "What is the overview?"
+    scope: global
+    audience: [agent]

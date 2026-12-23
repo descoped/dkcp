@@ -1,0 +1,17 @@
+# Scalar typing (finding P1). Unquoted dates and datetimes in `temporal` are the strings
+# as written. The spec tolerates native dates only for `validated` and `updated`
+# (SPEC.md:1675); `temporal` has no rule.
+kcp_version: "0.34"
+project: scalar-typing-temporal
+version: "1.0.0"
+
+units:
+  - id: alpha
+    path: docs/alpha.md
+    intent: "What is the overview?"
+    scope: global
+    audience: [agent]
+    temporal:
+      valid_from: 2026-02-28
+      valid_until: 2026-12-31T23:59:59Z
+      recorded_at: 2026-02-27

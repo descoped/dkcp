@@ -1,0 +1,15 @@
+# token_estimate is the cost when both hints are declared.
+# Proposed query fixture (Q4). The format is in ../README.md.
+kcp_version: "0.34"
+project: budget-token-estimate-before-size-bytes
+version: "1.0.0"
+
+units:
+  - id: alpha
+    path: docs/alpha.md
+    intent: "What is in the annual report?"
+    scope: global
+    audience: [agent]
+    hints:
+      token_estimate: 100
+      size_bytes: 40000

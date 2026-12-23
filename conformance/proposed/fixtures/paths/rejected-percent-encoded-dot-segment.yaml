@@ -1,0 +1,11 @@
+# Paths (finding P6). `a/%2e%2e/b.md` has a percent-encoded `..` segment.
+kcp_version: "0.34"
+project: paths-percent-encoded
+version: "1.0.0"
+
+units:
+  - id: alpha
+    path: a/%2e%2e/b.md
+    intent: "What is the overview?"
+    scope: global
+    audience: [agent]

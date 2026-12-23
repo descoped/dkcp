@@ -1,0 +1,12 @@
+{
+  "_note": "Finding P1, rule R2. `language` is typed string (SPEC.md:209, 1635) and SPEC.md:2371 lists `no` as a common value. The value is the string \"no\" at the root and on the unit, and nothing about it deserves a warning.",
+  "valid": true,
+  "errors": [],
+  "warning_count": 0,
+  "unit_count": 1,
+  "relationship_count": 0,
+  "values": {
+    "language": "no",
+    "units.0.language": "no"
+  }
+}

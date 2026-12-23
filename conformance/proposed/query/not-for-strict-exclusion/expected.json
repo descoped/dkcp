@@ -1,0 +1,26 @@
+{
+  "results": [
+    {
+      "unit_id": "bravo",
+      "score": 5,
+      "match_reason": [
+        "trigger"
+      ]
+    }
+  ],
+  "excluded": [
+    {
+      "unit_id": "alpha",
+      "code": "not_for_strict"
+    }
+  ],
+  "_finding": [
+    "Q9"
+  ],
+  "_derivation": [
+    "alpha, term 'authentication': the trigger 'authentication' contains it +5; the intent 'How do we authenticate API clients?' does not ('authenticate' is not 'authentication'); id and path do not.",
+    "Term 'login': no trigger, intent, id or path contains it. Score before not_for: 5.",
+    "alpha, not_for: the entry contains 'login' and not_for_strict is true, so the unit is left out.",
+    "bravo: the trigger 'authentication' contains 'authentication' +5; the intent 'How do service accounts sign in?' contains neither term; no not_for. = 5."
+  ]
+}

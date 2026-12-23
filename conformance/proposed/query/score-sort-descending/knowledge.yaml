@@ -1,0 +1,33 @@
+# Results are sorted by score, highest first, then by declaration order.
+# Proposed query fixture (Q1). The format is in ../README.md.
+kcp_version: "0.34"
+project: score-sort-descending
+version: "1.0.0"
+
+units:
+  - id: zulu
+    path: docs/zulu.md
+    intent: "How is the service shipped?"
+    scope: global
+    audience: [agent]
+    triggers: [deploy]
+
+  - id: mike
+    path: docs/mike.md
+    intent: "How do I deploy a hotfix?"
+    scope: global
+    audience: [agent]
+
+  - id: alpha
+    path: docs/alpha.md
+    intent: "Who approves a release?"
+    scope: global
+    audience: [agent]
+    triggers: [deploy]
+
+  - id: kilo
+    path: docs/kilo.md
+    intent: "How do I deploy the service?"
+    scope: global
+    audience: [agent]
+    triggers: [deploy]

@@ -1,0 +1,10 @@
+{
+  "_note": "Finding P1, rule R2. `kcp_version` is typed string (SPEC.md:205). The source text of the plain scalar is \"0.30\"; a float gives 0.3, a different spec version.",
+  "valid": true,
+  "errors": [],
+  "unit_count": 1,
+  "relationship_count": 0,
+  "values": {
+    "kcp_version": "0.30"
+  }
+}

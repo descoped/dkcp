@@ -1,0 +1,18 @@
+{
+  "results": [
+    {
+      "unit_id": "alpha",
+      "score": 3,
+      "match_reason": [
+        "intent"
+      ]
+    }
+  ],
+  "excluded": [],
+  "_finding": [
+    "Q1"
+  ],
+  "_derivation": [
+    "alpha: the trigger 'rollout' does not contain 'deploy'; the intent 'How do I deploy the service?' contains it +3; neither the id 'alpha' nor the path 'docs/alpha.md' contains it = 3."
+  ]
+}

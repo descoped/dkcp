@@ -1,0 +1,20 @@
+{
+  "results": [
+    {
+      "unit_id": "alpha",
+      "score": 5,
+      "match_reason": [
+        "trigger"
+      ]
+    }
+  ],
+  "excluded": [],
+  "_finding": [
+    "Q2"
+  ],
+  "_derivation": [
+    "Folded term: 'title' (U+0049 folds to U+0069 in every locale).",
+    "alpha: the trigger 'title' contains it +5 = 5."
+  ],
+  "_note": "A runtime that lower-cases with a Turkish or Azerbaijani locale maps U+0049 to the dotless U+0131 and finds no match."
+}

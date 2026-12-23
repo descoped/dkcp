@@ -1,0 +1,21 @@
+{
+  "results": [
+    {
+      "unit_id": "alpha",
+      "score": 1,
+      "match_reason": [
+        "path"
+      ],
+      "caution": "not_for match: 'Session management for end users'"
+    }
+  ],
+  "excluded": [],
+  "_finding": [
+    "Q9"
+  ],
+  "_derivation": [
+    "alpha: no triggers; the intent does not contain 'session'; the id 'alpha' does not; the path 'docs/session.md' contains it +1. Score before not_for: 1.",
+    "not_for: the entry 'Session management for end users' folds to 'session management for end users' and contains 'session'. Soft demotion: max(1, floor(1 / 2)) = max(1, 0) = 1."
+  ],
+  "_note": "caution has the form of the example at SPEC.md:4394: the words \"not_for match: \" and the matched entry as written, in single quotes."
+}

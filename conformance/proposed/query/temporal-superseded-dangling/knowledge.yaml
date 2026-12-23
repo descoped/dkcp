@@ -1,0 +1,14 @@
+# A superseded_by that names no unit does not suppress.
+# Proposed query fixture (Q6). The format is in ../README.md.
+kcp_version: "0.34"
+project: temporal-superseded-dangling
+version: "1.0.0"
+
+units:
+  - id: alpha
+    path: docs/alpha.md
+    intent: "What was the travel policy before?"
+    scope: global
+    audience: [agent]
+    temporal:
+      superseded_by: missing-unit

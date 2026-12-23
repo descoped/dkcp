@@ -1,0 +1,15 @@
+# not_for fires when the entry contains the term, not when the term contains the entry.
+# Proposed query fixture (Q9). The format is in ../README.md.
+kcp_version: "0.34"
+project: not-for-direction
+version: "1.0.0"
+
+units:
+  - id: alpha
+    path: docs/alpha.md
+    intent: "How do we authenticate API clients?"
+    scope: global
+    audience: [agent]
+    triggers: ["end-user login"]
+    not_for:
+      - login

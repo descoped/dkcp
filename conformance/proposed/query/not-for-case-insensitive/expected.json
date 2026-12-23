@@ -1,0 +1,24 @@
+{
+  "results": [
+    {
+      "unit_id": "alpha",
+      "score": 2,
+      "match_reason": [
+        "trigger"
+      ],
+      "caution": "not_for match: 'End-user login and session management'"
+    }
+  ],
+  "excluded": [],
+  "_finding": [
+    "Q9",
+    "Q2"
+  ],
+  "_derivation": [
+    "Folded terms: 'authentication', 'login'.",
+    "alpha, term 'authentication': the trigger 'authentication' contains it +5; the intent 'How do we authenticate API clients?' does not ('authenticate' is not 'authentication'); id and path do not.",
+    "Term 'login': no trigger, intent, id or path contains it. Score before not_for: 5.",
+    "not_for: the entry folds to 'end-user login and session management' and contains 'login'. Soft demotion: max(1, floor(5 / 2)) = 2. caution quotes the entry as written, not folded."
+  ],
+  "_note": "caution has the form of the example at SPEC.md:4394: the words \"not_for match: \" and the matched entry as written, in single quotes."
+}

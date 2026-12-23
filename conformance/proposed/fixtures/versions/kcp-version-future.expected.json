@@ -1,0 +1,13 @@
+{
+  "_note": "Finding S2. SPEC.md:3651-3652: an unknown `kcp_version` is processed with a warning, never rejected; upstream's edge-cases/invalid-kcp-version-unknown expects the same. Added here: the value is kept as written (it is not replaced by 'the closest known version'), and the JSON Schema must accept this manifest too, which its enum does not do today (finding S5).",
+  "valid": true,
+  "errors": [],
+  "warnings": [
+    "non-empty"
+  ],
+  "unit_count": 1,
+  "relationship_count": 0,
+  "values": {
+    "kcp_version": "99.0"
+  }
+}

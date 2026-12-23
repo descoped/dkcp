@@ -1,0 +1,49 @@
+{
+  "results": [
+    {
+      "unit_id": "submit-expense-report",
+      "score": 10,
+      "match_reason": [
+        "trigger"
+      ]
+    },
+    {
+      "unit_id": "expense-policy-eu",
+      "score": 5,
+      "match_reason": [
+        "trigger"
+      ]
+    }
+  ],
+  "excluded": [
+    {
+      "unit_id": "expense-approval-workflow",
+      "code": "no_match"
+    },
+    {
+      "unit_id": "expense-approval-workflow-tldr",
+      "code": "no_match"
+    }
+  ],
+  "budget_exact": true,
+  "_finding": [
+    "Q1"
+  ],
+  "_derivation": [
+    "Reconstruction: the spec prints only the request and the response (SPEC.md:4240-4277). Ids, paths and token estimates are the spec's. The triggers and intents are written here so that each printed award arises and no other does. Every unit declares sensitivity internal, because the request sets sensitivity_max and an undeclared sensitivity is left out (finding Q8). The original of the substituted summary is not named in the spec; it is expense-approval-workflow here. This case differs from spec-15-10-1-budget-summary in one string: the intent of expense-approval-workflow contains 'expense' and not 'expense report', which is what the spec's comment intent(\"expense\")=3 describes.",
+    "Predicates: every unit has audience agent and sensitivity internal (not above the ceiling internal); none is deprecated; none declares validated, so none is stale.",
+    "submit-expense-report, term 'expense report': the trigger 'expense report' contains it +5; the intent 'How do I submit my expenses?' does not ('expenses?' is not 'expense report'); the id has 'expense-report' with a hyphen, not a space; the path does not. Term 'reimbursement': the trigger 'reimbursement' contains it +5; intent, id and path do not. 5 + 5 = 10.",
+    "expense-policy-eu, term 'expense report': the trigger 'expense report' contains it +5; intent, id and path do not. Term 'reimbursement': nothing contains it. = 5.",
+    "expense-approval-workflow, term 'expense report': no triggers; the intent 'Who approves an expense claim?' does not contain 'expense report'; id and path do not. Term 'reimbursement': nothing contains it. = 0, so it is left out and no summary is substituted for it.",
+    "expense-approval-workflow-tldr: no triggers; its intent 'What are the key steps of the approval workflow?', id and path contain neither term = 0, so on its own it is not a candidate.",
+    "Sorted: submit-expense-report 10, expense-policy-eu 5.",
+    "Budget 4000: 1800 fits, 2200 left; 1200 fits, 1000 left. budget_exact is true."
+  ],
+  "_spec_differs": [
+    {
+      "line": "SPEC.md:4268-4273",
+      "quote": "unit_id: expense-approval-workflow-tldr   # summary substituted — original (6000 tokens) / score: 3             # intent(\"expense\")=3",
+      "difference": "The spec returns a third result for a match of the word 'expense' in the intent. That needs the term 'expense report' to be split into words, which no rule of SPEC.md:4129-4133 says. With whole-term matching the unit scores 0 and is not returned."
+    }
+  ]
+}

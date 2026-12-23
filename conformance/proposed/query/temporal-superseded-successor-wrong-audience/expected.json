@@ -1,0 +1,24 @@
+{
+  "results": [
+    {
+      "unit_id": "alpha",
+      "score": 0,
+      "match_reason": []
+    }
+  ],
+  "excluded": [
+    {
+      "unit_id": "bravo",
+      "code": "audience"
+    }
+  ],
+  "_finding": [
+    "Q6"
+  ],
+  "_derivation": [
+    "alpha: audience [agent], kept by the predicates.",
+    "bravo: audience [human] does not include 'agent', left out.",
+    "Supersession: the successor must be 'audience/access-eligible' (SPEC.md:3564-3565); bravo is not, so alpha stays.",
+    "No terms: every unit that passes the predicates matches with score 0, in declaration order."
+  ]
+}

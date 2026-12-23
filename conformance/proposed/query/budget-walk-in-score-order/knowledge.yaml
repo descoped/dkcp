@@ -1,0 +1,23 @@
+# The budget walk follows the sorted order, not the declaration order.
+# Proposed query fixture (Q5). The format is in ../README.md.
+kcp_version: "0.34"
+project: budget-walk-in-score-order
+version: "1.0.0"
+
+units:
+  - id: alpha
+    path: docs/alpha.md
+    intent: "How do I deploy a hotfix?"
+    scope: global
+    audience: [agent]
+    hints:
+      token_estimate: 800
+
+  - id: bravo
+    path: docs/bravo.md
+    intent: "How is the service shipped?"
+    scope: global
+    audience: [agent]
+    triggers: [deploy]
+    hints:
+      token_estimate: 800

@@ -1,0 +1,18 @@
+# The audience filter compares values literally: 'devops' is not 'operator'.
+# Proposed query fixture (Q6). The format is in ../README.md.
+kcp_version: "0.34"
+project: filter-audience-devops-operator
+version: "1.0.0"
+
+units:
+  - id: alpha
+    path: docs/alpha.md
+    intent: "How is the cluster upgraded?"
+    scope: global
+    audience: [devops]
+
+  - id: bravo
+    path: docs/bravo.md
+    intent: "How is the cluster monitored?"
+    scope: global
+    audience: [operator]

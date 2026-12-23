@@ -1,0 +1,14 @@
+# Scalar typing (finding P1). `language: no` is Norwegian, the string "no". A YAML 1.1
+# loader reads it as the boolean false.
+kcp_version: "0.34"
+project: scalar-typing-language
+version: "1.0.0"
+language: no
+
+units:
+  - id: alpha
+    path: docs/alpha.md
+    intent: "Hva er oversikten?"
+    scope: global
+    audience: [agent]
+    language: no

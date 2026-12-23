@@ -1,0 +1,29 @@
+{
+  "results": [
+    {
+      "unit_id": "alpha",
+      "score": 0,
+      "match_reason": []
+    },
+    {
+      "unit_id": "bravo",
+      "score": 0,
+      "match_reason": []
+    },
+    {
+      "unit_id": "charlie",
+      "score": 0,
+      "match_reason": []
+    }
+  ],
+  "excluded": [],
+  "_finding": [
+    "Q10",
+    "Q7"
+  ],
+  "_derivation": [
+    "now is 2026-07-01T12:00:00Z, so today is 2026-07-01. as_of is that date; the conflict needs 'a date other than today' (SPEC.md:4463). No error.",
+    "include_all_temporal is true: all three units are kept whatever their window.",
+    "No terms: every unit that passes the predicates matches with score 0, in declaration order."
+  ]
+}

@@ -1,0 +1,18 @@
+{
+  "results": [
+    {
+      "unit_id": "alpha",
+      "score": 5,
+      "match_reason": [
+        "trigger"
+      ]
+    }
+  ],
+  "excluded": [],
+  "_finding": [
+    "Q1"
+  ],
+  "_derivation": [
+    "alpha: the trigger 'deploy' contains 'deploy' +5; the intent 'How is the service shipped?' does not contain it; neither the id 'alpha' nor the path 'docs/alpha.md' contains it = 5."
+  ]
+}

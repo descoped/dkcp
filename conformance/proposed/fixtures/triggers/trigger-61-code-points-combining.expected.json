@@ -1,0 +1,13 @@
+{
+  "_note": "Finding P8. The count is of code points, not of grapheme clusters: `x` with U+0301 is one cluster and two code points, and has no composed form, so NFC does not change the count. 61 code points: a warning, and the parsed trigger is the first 60, which ends in `x` without the mark.",
+  "valid": true,
+  "errors": [],
+  "warnings": [
+    "non-empty"
+  ],
+  "unit_count": 1,
+  "relationship_count": 0,
+  "values": {
+    "units.0.triggers.0": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaax"
+  }
+}

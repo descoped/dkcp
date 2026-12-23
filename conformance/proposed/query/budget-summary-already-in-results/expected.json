@@ -1,0 +1,29 @@
+{
+  "results": [
+    {
+      "unit_id": "alpha-tldr",
+      "score": 8,
+      "match_reason": [
+        "intent",
+        "trigger"
+      ]
+    }
+  ],
+  "excluded": [
+    {
+      "unit_id": "alpha",
+      "code": "over_budget"
+    }
+  ],
+  "budget_exact": true,
+  "_finding": [
+    "Q5"
+  ],
+  "_derivation": [
+    "alpha: the trigger 'deploy' contains 'deploy' +5; intent, id and path do not = 5.",
+    "alpha-tldr: the trigger 'deploy' contains it +5; the intent 'What are the key points of how to deploy?' contains it +3; id and path do not = 8.",
+    "Sorted: alpha-tldr 8, alpha 5.",
+    "Budget 1000: alpha-tldr costs 600, fits, 400 left; it is a result in its own right. alpha costs 6000, does not fit; its summary alpha-tldr is already taken, so alpha is skipped.",
+    "Every unit that was taken has a declared estimate, so budget_exact is true."
+  ]
+}

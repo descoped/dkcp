@@ -1,0 +1,20 @@
+# A unit is left out before its valid_from.
+# Proposed query fixture (Q7). The format is in ../README.md.
+kcp_version: "0.34"
+project: temporal-before-valid-from
+version: "1.0.0"
+
+units:
+  - id: alpha
+    path: docs/alpha.md
+    intent: "What is the travel policy?"
+    scope: global
+    audience: [agent]
+    temporal:
+      valid_from: "2026-07-02"
+
+  - id: bravo
+    path: docs/bravo.md
+    intent: "Where is the office?"
+    scope: global
+    audience: [agent]

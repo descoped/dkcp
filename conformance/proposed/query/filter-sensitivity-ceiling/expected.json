@@ -1,0 +1,35 @@
+{
+  "results": [
+    {
+      "unit_id": "alpha",
+      "score": 0,
+      "match_reason": []
+    },
+    {
+      "unit_id": "bravo",
+      "score": 0,
+      "match_reason": []
+    }
+  ],
+  "excluded": [
+    {
+      "unit_id": "charlie",
+      "code": "sensitivity"
+    },
+    {
+      "unit_id": "delta",
+      "code": "sensitivity"
+    }
+  ],
+  "_finding": [
+    "Q8"
+  ],
+  "_derivation": [
+    "Order: public < internal < confidential < restricted (SPEC.md:4077).",
+    "alpha: public is not above internal, kept.",
+    "bravo: internal is not above internal, kept.",
+    "charlie: confidential is above internal, left out.",
+    "delta: restricted is above internal, left out.",
+    "No terms: every unit that passes the predicates matches with score 0, in declaration order."
+  ]
+}

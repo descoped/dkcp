@@ -1,0 +1,7 @@
+{
+  "_note": "Finding P6. The path is a relative reference with no scheme and no authority (RFC 3986 section 4.2). A URL in `path` would make a consumer fetch from a host the manifest's origin does not cover.",
+  "parse_error": true,
+  "errors": [
+    "unit path must be relative"
+  ]
+}

@@ -1,0 +1,41 @@
+{
+  "results": [
+    {
+      "unit_id": "deploy-overview",
+      "score": 9,
+      "match_reason": [
+        "id",
+        "intent",
+        "path",
+        "trigger"
+      ]
+    }
+  ],
+  "excluded": [
+    {
+      "unit_id": "deploy-to-prod",
+      "code": "capabilities"
+    }
+  ],
+  "_finding": [
+    "Q1"
+  ],
+  "_derivation": [
+    "Reconstruction: both units are copied from SPEC.md:4287-4301. scope and audience are added because the excerpt omits these required fields; they do not affect the result.",
+    "deploy-to-prod: requires tool:kubectl and permission:deploy-prod; the request has only tool:kubectl, so the unit is left out before scoring.",
+    "deploy-overview: the trigger 'deploy' contains 'deploy' +5; the intent 'What is the deployment architecture and release process?' contains it (in 'deployment') +3; the id 'deploy-overview' and the path 'docs/deploy-overview.md' both contain it, one award +1. 5 + 3 + 1 = 9."
+  ],
+  "_spec_differs": [
+    {
+      "line": "SPEC.md:4310",
+      "quote": "score: 6                           # trigger(\"deploy\")=5 + path(\"deploy\")=1",
+      "difference": "The intent printed at SPEC.md:4298 contains 'deploy' (in 'deployment'), so the rule at SPEC.md:4132 adds 3. The table gives 9, not 6. The reference code gives 10 (id and path counted separately)."
+    },
+    {
+      "line": "SPEC.md:4313",
+      "quote": "match_reason: [trigger, path]",
+      "difference": "The reasons omit intent (see above) and id: the id 'deploy-overview' contains the term as well as the path."
+    }
+  ],
+  "_note": "The reasons id and path together follow the open point of score-id-and-path-one-award."
+}

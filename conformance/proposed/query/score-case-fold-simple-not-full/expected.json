@@ -1,0 +1,26 @@
+{
+  "results": [
+    {
+      "unit_id": "bravo",
+      "score": 5,
+      "match_reason": [
+        "trigger"
+      ]
+    }
+  ],
+  "excluded": [
+    {
+      "unit_id": "alpha",
+      "code": "no_match"
+    }
+  ],
+  "_finding": [
+    "Q2"
+  ],
+  "_derivation": [
+    "Folded term: 'strasse'.",
+    "alpha: U+00DF has no simple case folding, so the trigger stays 'straße' and does not contain 'strasse'; intent, id and path do not = 0, so it is left out.",
+    "bravo: the trigger 'strasse' contains it +5 = 5."
+  ],
+  "_note": "Full case folding maps U+00DF to 'ss' and would match alpha. Finding Q2 proposes simple case folding, which never changes the length of a string."
+}

@@ -1,0 +1,30 @@
+# Units are taken while their estimate fits the remaining budget.
+# Proposed query fixture (Q5). The format is in ../README.md.
+kcp_version: "0.34"
+project: budget-everything-fits
+version: "1.0.0"
+
+units:
+  - id: alpha
+    path: docs/alpha.md
+    intent: "What is the overview?"
+    scope: global
+    audience: [agent]
+    hints:
+      token_estimate: 300
+
+  - id: bravo
+    path: docs/bravo.md
+    intent: "What is the glossary?"
+    scope: global
+    audience: [agent]
+    hints:
+      token_estimate: 200
+
+  - id: charlie
+    path: docs/charlie.md
+    intent: "What is the architecture?"
+    scope: global
+    audience: [agent]
+    hints:
+      token_estimate: 500

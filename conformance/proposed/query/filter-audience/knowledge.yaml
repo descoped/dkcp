@@ -1,0 +1,24 @@
+# The audience filter keeps units whose audience list includes the value.
+# Proposed query fixture (Q6). The format is in ../README.md.
+kcp_version: "0.34"
+project: filter-audience
+version: "1.0.0"
+
+units:
+  - id: alpha
+    path: docs/alpha.md
+    intent: "What does the agent need to know first?"
+    scope: global
+    audience: [agent]
+
+  - id: bravo
+    path: docs/bravo.md
+    intent: "How do people request access?"
+    scope: global
+    audience: [human, developer]
+
+  - id: charlie
+    path: docs/charlie.md
+    intent: "What is the project about?"
+    scope: global
+    audience: [human, agent]

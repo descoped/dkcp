@@ -1,0 +1,25 @@
+{
+  "results": [],
+  "excluded": [
+    {
+      "unit_id": "alpha",
+      "code": "over_budget"
+    },
+    {
+      "unit_id": "alpha-tldr",
+      "code": "deprecated"
+    }
+  ],
+  "budget_exact": true,
+  "_finding": [
+    "Q5"
+  ],
+  "_derivation": [
+    "alpha: the trigger 'deploy' contains 'deploy' +5; intent, id and path do not = 5.",
+    "alpha-tldr: deprecated: true and exclude_deprecated defaults to true, so it is left out by the predicates.",
+    "Budget 1000: alpha costs 6000, does not fit; its summary alpha-tldr would fit (600) but is not selectable, so alpha is skipped.",
+    "No unit was taken at an unknown cost, so budget_exact is true."
+  ],
+  "_open": true,
+  "_note": "Neither SPEC.md:4150 nor the design says the substitute must pass the request's filters. Rule R3: a filter that limits must not be bypassed. Without this rule a summary above sensitivity_max, for another audience or outside its validity window is returned through its original."
+}

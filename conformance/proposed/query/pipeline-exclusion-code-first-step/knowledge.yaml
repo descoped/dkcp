@@ -1,0 +1,42 @@
+# A unit left out is reported with the code of the first step that removed it.
+# Proposed query fixture (Q6, C1). The format is in ../README.md.
+kcp_version: "0.34"
+project: pipeline-exclusion-code-first-step
+version: "1.0.0"
+
+units:
+  - id: alpha
+    path: docs/alpha.md
+    intent: "How do people request access?"
+    scope: global
+    audience: [human]
+
+  - id: bravo
+    path: docs/bravo.md
+    intent: "How is the service shipped?"
+    scope: global
+    audience: [agent]
+    triggers: [deploy]
+    not_for:
+      - "Legacy pipeline"
+    not_for_strict: true
+    hints:
+      token_estimate: 5000
+
+  - id: charlie
+    path: docs/charlie.md
+    intent: "Who approves a release?"
+    scope: global
+    audience: [agent]
+    triggers: [deploy]
+    hints:
+      token_estimate: 5000
+
+  - id: delta
+    path: docs/delta.md
+    intent: "How is a release built?"
+    scope: global
+    audience: [agent]
+    triggers: [deploy]
+    hints:
+      token_estimate: 50

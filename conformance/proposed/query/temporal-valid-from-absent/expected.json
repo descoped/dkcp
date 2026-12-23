@@ -1,0 +1,26 @@
+{
+  "results": [
+    {
+      "unit_id": "alpha",
+      "score": 0,
+      "match_reason": []
+    }
+  ],
+  "excluded": [],
+  "_finding": [
+    "Q7",
+    "T9"
+  ],
+  "_derivation": [
+    "now is 2026-07-01T12:00:00Z and as_of is absent, so the evaluation date is 2026-07-01 (UTC).",
+    "alpha: no valid_from, so valid from an unbounded past (SPEC.md:3544); valid_until 2026-12-31 is after the evaluation date, kept.",
+    "No terms: every unit that passes the predicates matches with score 0, in declaration order."
+  ],
+  "_spec_differs": [
+    {
+      "line": "SPEC.md:3557",
+      "quote": "`valid_from <= today AND (valid_until IS NULL OR valid_until >= today)`.",
+      "difference": "The filter as written has no 'valid_from IS NULL' branch, so a unit without valid_from fails it. SPEC.md:3544 and SPEC.md:4445 ('valid_from is null or valid_from ≤ as_of') say the unit is valid."
+    }
+  ]
+}

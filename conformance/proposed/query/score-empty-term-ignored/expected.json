@@ -1,0 +1,27 @@
+{
+  "results": [
+    {
+      "unit_id": "alpha",
+      "score": 5,
+      "match_reason": [
+        "trigger"
+      ]
+    }
+  ],
+  "excluded": [
+    {
+      "unit_id": "bravo",
+      "code": "no_match"
+    }
+  ],
+  "_finding": [
+    "Q1"
+  ],
+  "_derivation": [
+    "The empty term is dropped, leaving 'deploy'.",
+    "alpha: the trigger 'deploy' contains it +5 = 5.",
+    "bravo: nothing contains 'deploy' = 0, so it is left out."
+  ],
+  "_open": true,
+  "_note": "The empty string is a substring of every string, so an empty term read literally gives every unit 9 points (or 4 without triggers). Neither the spec nor the design covers it. Rule R1: a malformed input gets one stated recovery, here 'treated as absent'."
+}

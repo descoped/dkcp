@@ -1,0 +1,7 @@
+{
+  "_note": "Finding P6. `C:` is a drive letter on Windows and a scheme in a URI reference (RFC 3986 section 3.1); the path also has a backslash. No reading makes it a relative path with forward slashes (SPEC.md:1751-1752).",
+  "parse_error": true,
+  "errors": [
+    "unit path must be relative"
+  ]
+}

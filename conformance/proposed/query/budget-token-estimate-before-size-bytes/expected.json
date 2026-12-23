@@ -1,0 +1,19 @@
+{
+  "results": [
+    {
+      "unit_id": "alpha",
+      "score": 0,
+      "match_reason": []
+    }
+  ],
+  "excluded": [],
+  "budget_exact": true,
+  "_finding": [
+    "Q4"
+  ],
+  "_derivation": [
+    "No terms: every unit matches with score 0; the walk is in declaration order.",
+    "Budget 500: alpha declares token_estimate 100, which is the cost; size_bytes (40000, or 10000 tokens at 4 bytes each) is not used. Fits, 400 left.",
+    "Every unit that was taken has a declared estimate, so budget_exact is true."
+  ]
+}
