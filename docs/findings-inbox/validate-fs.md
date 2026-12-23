@@ -8,7 +8,7 @@ on (R1 to R6 in the register), the proposed spec change and the fixture that pin
 
 The vectors are in
 [`conformance/proposed/vectors/file-system/file-system.json`](../../conformance/proposed/vectors/file-system/file-system.json)
-(46 vectors, run by `TestConformanceProposedFileSystem`). The tests are in `validate/files_*_test.go`; a rule that
+(52 vectors, run by `TestConformanceProposedFileSystem`). The tests are in `validate/files_*_test.go`; a rule that
 needs a named pipe, a file mode or a file system that ignores the Unicode normal form is tested there and skipped
 where the platform cannot make the tree.
 
@@ -38,13 +38,12 @@ Everything else below is a case these sentences leave open.
 - **dkcp.** `path_not_found` (warning) when nothing is at the path, when a component of it is a file, and when it
   is a link whose target is missing. `path_unreadable` (warning) when the entry exists and the operating system
   refuses to examine or open it: for this reader the file is as absent as a missing one, and the cause belongs to
-  the machine, not to the manifest. The manifest stays valid in both cases, as the spec requires. Dot segments are
-  removed as text before anything is looked up (finding P6: a path is a relative reference), so `missing/../a.md`
-  is `a.md`.
+  the machine, not to the manifest. The manifest stays valid in both cases, as the spec requires. A path with a
+  `..` segment is covered by F11.
 - **Rule.** The spec text; R1 for the cases it does not name.
 - **Proposed spec change.** "A path exists when it resolves, inside the manifest's directory, to a regular file,
   or to a directory (see F2). A validator SHOULD warn for a path that does not exist or cannot be read."
-- **Vectors.** `path-missing`, `path-missing-parent-is-a-file`, `path-dot-segments-are-text`.
+- **Vectors.** `path-missing`, `path-missing-parent-is-a-file`.
 
 ### F2. A unit path that is a directory is defined by one example. Adds to T4 and I2
 
@@ -149,7 +148,16 @@ Everything else below is a case these sentences leave open.
 
   A value of the wrong length is a warning for the static rules, because an upstream fixture requires it (V5).
   Against a tree it is `content_hash_not_verified`: such a value is the digest of no content. A unit whose content
-  includes the manifest or its signature file is `hash_covers_manifest` (error), as T4 and I1 describe. A hashed
+  includes the manifest or its signature file is `hash_covers_manifest` (error), as T4 and I1 describe.
+
+  The validator reads a path twice: its own lookup, which decides what the diagnostics say about the path (a link,
+  a directory, its name), and the hash in `integrity`, which resolves the path once and reads everything through
+  the handle it opened. The tree can change between the two: a directory can be replaced by a link to another one
+  with the same bytes. The digest counts only when what `integrity` opened is the file or directory the lookup
+  examined (`integrity.Result.Opened`, compared with `os.SameFile`). Otherwise the hash is
+  `content_hash_not_verified`, also when the value matches (`TestPathReplacedBetweenLookupAndHash`).
+
+ A hashed
   directory unit with `.git`, `.hg` or `.svn` at its top level is `hash_covers_vcs_metadata` (warning), which is
   the warning T4 recommends; only the top level is looked at. Content is hashed once for each algorithm, however
   many units declare a hash for it.
@@ -249,18 +257,43 @@ Everything else below is a case these sentences leave open.
 - **Proposed spec change.** As P7, and: "A validator that did not check every path and every declared hash MUST
   say so in its result."
 - **Tests.** `TestFileLimits`, `TestOneFileNamedManyTimesIsReadOnce`, `TestHashLimitOfOneUnitIsAnError`,
-  `TestManifestInASubdirectory`. A limit is a setting of the validator, so no vector pins one.
+  `TestManifestInASubdirectory`, `TestLargestFileLimits`. A limit is a setting of the validator, so no vector pins
+  one.
+
+### F11. A path that goes up from a link, a file or a missing name names two files. Adds to L1 and P6
+
+- **Evidence.** `SPEC.md:3943-3945` refuses only a `..` that leaves the root, so `link/../x.md` is allowed. Nothing
+  says how a path is resolved. L1 records the two readings for `integrity`: the file system goes to the parent of
+  the link's target, and a reader that removes `..` as text (a URL reference, and `os.Root` on Windows) stays beside
+  the link. The same split exists without a link: for `missing/../x.md` and `x.md/../y.md` the file system finds
+  nothing, and the text reads `x.md` and `y.md`.
+- **dkcp.** `integrity` hands the path to the operating system as written (L1). The validator describes the file
+  that is opened, so it removes `name/..` from a path only where that is the same directory for every reader: where
+  `name` is a directory and not a symbolic link. Each such `name` is looked up, by a path with no `..` in it, so
+  the answer is the same on every platform. Where `name` is a link, a file or missing, the path is
+  `path_ambiguous` (warning): it is not looked up, not compared with the other units, and a declared hash is
+  `content_hash_not_verified` (error), whichever of the two files it is the digest of. A link that leaves the root
+  keeps its own code, `path_symlink_escapes_root`. A manifest path given by the caller (`Options.ManifestPath`)
+  may not have a `..` segment at all (`root_unusable`).
+- **Rule.** One text must not name two targets (the rule of `manifest.CheckPath` and of L1).
+- **Proposed spec change.** As L1: forbid `..` segments in `path`. If they stay, say that a path is resolved one
+  segment at a time by the file system, and that a validator SHOULD warn for a `..` after anything but a directory.
+- **Vectors.** `path-up-from-directory`, `path-up-from-symlink`, `path-up-from-symlink-is-not-a-duplicate`,
+  `path-up-from-missing-name`, `path-up-from-file`, `path-up-from-symlink-that-leaves-root`,
+  `path-up-below-a-symlink`. Tests: `TestResolve`, `FuzzUnitPath`.
 
 ---
 
 ## The same result on every platform
 
-The same manifest and the same tree give the same diagnostics, in the same order, on Linux, macOS and Windows. Three
+The same manifest and the same tree give the same diagnostics, in the same order, on Linux, macOS and Windows. Four
 choices carry that:
 
 1. Letter case is decided by the listing of the directory, not by whether the file system found the file (F3).
 2. A name that Windows cannot hold is decided from its text, and the file system is not asked (F5).
-3. Diagnostics are sorted by line, column and code, and every count in a message comes from the manifest's order.
+3. A `..` is removed from a path only after a directory that is not a link; any other path with `..` is reported
+   and not looked up (F11). Windows removes `..` as text before it opens anything, and Unix does not.
+4. Diagnostics are sorted by line, column and code, and every count in a message comes from the manifest's order.
 
 Two exceptions, both stated where they occur: a path that differs from a name only in its Unicode normal form (F3),
 and a run that a limit or the context ended (F10).
@@ -284,6 +317,7 @@ describe starts from the tree, and is the work of the `sync` package.
 | `path_symlink_escapes_root` | error | F4 |
 | `path_not_regular` | error | F4 |
 | `path_not_portable` | warning | F5 |
+| `path_ambiguous` | warning | F11 |
 | `content_hash_mismatch` | error | F6 |
 | `content_hash_not_verified` | error | F6 |
 | `hash_covers_manifest` | error | F6, T4 |

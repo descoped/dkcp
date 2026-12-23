@@ -130,12 +130,16 @@ All notable changes to this project are recorded here. The format follows
   again and compared before it is returned.
 - `validate`: the file system rules. With `Options.Root` the validator compares the manifest with the directory it
   sits in: unit paths (missing, a directory or a file where the other is meant, symbolic links, entries that are not
-  files, letter case, names that are not portable, two units for one file), declared `content_hash` and
-  `size_bytes`, and the signature file beside the manifest. 22 new diagnostic codes, the same on Linux, macOS and
-  Windows. With no root nothing changes.
+  files, letter case, names that are not portable, a `..` after a link, two units for one file), declared
+  `content_hash` and `size_bytes`, and the signature file beside the manifest. 23 new diagnostic codes, the same on
+  Linux, macOS and Windows. With no root nothing changes.
 - A declared `content_hash` is verified, a `content_hash_mismatch`, or reported as `content_hash_not_verified`;
   both are errors. The validator reads every file through the root and never follows a link out of it.
 - `validate.FileLimits` bounds the work: entries examined, directory entries listed, bytes hashed, and a context
   for time. A run that a limit ended reports `file_checks_skipped` (info) with what it did not check.
-- `integrity.Result.Bytes` is the number of bytes read for a verification.
-- The proposed file system vectors are run by the conformance tests (46 vectors).
+- A unit path that goes up (`..`) from a symbolic link, a file or a name that does not exist is `path_ambiguous`:
+  the file system and a reader that removes `..` as text name different files. Such a path is not looked up, and
+  its declared hash is `content_hash_not_verified`.
+- `integrity.Result.Bytes` is the number of bytes read for a verification, and `integrity.Result.Opened` describes
+  the file or directory that was hashed.
+- The proposed file system vectors are run by the conformance tests (52 vectors).

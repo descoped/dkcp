@@ -1014,12 +1014,12 @@ each path, and needs the real catalog. The rows of `TestGateTable` are the cases
 
 ---
 
-## 15. Findings from the file-system rules (F1 to F10)
+## 15. Findings from the file-system rules (F1 to F11)
 
 Found while writing the rules of `validate` that compare a manifest with the directory it sits in. They run only
 when the caller gives a root (`Options.Root`); with no root the validator reads the manifest alone, as before. The
 full evidence is in [`findings-inbox/validate-fs.md`](findings-inbox/validate-fs.md).
-`conformance/proposed/vectors/file-system/file-system.json` pins them: 46 vectors, each a small tree with a manifest
+`conformance/proposed/vectors/file-system/file-system.json` pins them: 52 vectors, each a small tree with a manifest
 in it and the complete list of diagnostics.
 
 The spec has four sentences on the subject: the path leads "to the content file" (`:1751`), a missing path is a
@@ -1035,6 +1035,7 @@ leave the manifest's root directory (`:3943`). The findings are the cases those 
 | T2 | confirmed | A CRLF checkout is a mismatch, with the hint `crlf_suspected`. It also changes `size_bytes` (F8) |
 | T4 | confirmed, both warnings now exist | A unit path that is a link is followed and reported (`path_symlink`). A hashed directory unit with `.git`, `.hg` or `.svn` at its top level is `hash_covers_vcs_metadata`. A unit whose content includes the manifest or its signature file is `hash_covers_manifest` |
 | V5 | confirmed, one addition | A `content_hash.value` of the wrong length stays a warning for the static rules, as the upstream fixture requires. Against a tree it is the error `content_hash_not_verified`: such a value is the digest of no content |
+| L1 | confirmed, carried into the validator | `integrity` hands a path to the operating system as written. The validator removes `name/..` only after a directory that is not a link, where every reader reaches the same file; any other path with `..` is reported and not looked up (F11). The lookup and the hash are two reads of a path: a digest counts only when `integrity` opened the file the lookup examined (`Result.Opened`) |
 | I2 | confirmed | The entry on disk selects the file or the directory digest rule, whatever the path's trailing slash says; the validator reports the disagreement (F2) |
 
 ### New findings
@@ -1051,10 +1052,12 @@ leave the manifest's root directory (`:3943`). The findings are the cases those 
 | F8 | Of the facts a unit declares about its file, only `size_bytes` has an exact definition (`:2581`). `token_estimate` names no tokenizer, a contradicted `format` has no rule (`:2339-2340`), `content_type` is a rule about the string (`:2357`), `validated` is a person's statement, and "shorter" (`:2585`) has no measure | `size_bytes_mismatch` (warning, because hints never change validity, `:2560`) for a regular file. Nothing else is compared with the file | Say whether a validator compares `size_bytes`; define "shorter" |
 | F9 | `signing` "declares that the manifest is cryptographically signed" (`:278`) and the envelope is the file `<manifest>.sig` (`:305`, `:4579`). Not said: whether the declaration is needed for a signature to count, what it means with no file, whether `signing.key_id` must be a `key_id` of the envelope (relates to T1, SG1 to SG11) | Four static checks, no key and no verification: `signature_file_missing` (warning), `signature_not_declared` (warning), `signature_envelope_malformed` (error: every verifier gives the tier `failed`, `:4531`), `signature_key_id_mismatch` (warning) | "The envelope beside the manifest decides whether it is signed. `signing` is informative and SHOULD agree with it; `signing.key_id`, when present, MUST equal the `key_id` of a signature in the envelope" |
 | F10 | The limits the spec asks for (`:3947`) bound the manifest, not what the manifest can make a validator read. There is no word for a run that did not check everything (adds to P7, I8) | Limits on entries, directory entries, bytes hashed and time, each a setting. When one is reached the rest is not checked and one info diagnostic, `file_checks_skipped`, counts what was left out. A root that cannot be used is `root_unusable` (error) | As P7, and: "A validator that did not check every path and every declared hash MUST say so in its result" |
+| F11 | `link/../x.md` is allowed (`:3943` refuses only a `..` that leaves the root) and names two files: the file system goes to the parent of the link's target, a reader that removes `..` as text stays beside the link, and Windows does the second. The same holds after a file or a missing name (adds to L1, P6) | `path_ambiguous` (warning) for a `..` after a link, a file or a missing name: the path is not looked up, not compared with other units, and a declared hash is `content_hash_not_verified`. A `..` after a real directory is removed, and the path is checked as usual | As L1: forbid `..` in `path`; or define the resolution, and a validator SHOULD warn for a `..` after anything but a directory |
 
 **The same result on every platform.** The same manifest and tree give the same diagnostics, in the same order, on
 Linux, macOS and Windows. Letter case is decided by the listing of the directory, not by whether the file system
-found the file; a name Windows cannot hold is decided from its text. The two exceptions are a path that differs
+found the file; a name Windows cannot hold is decided from its text; a `..` is removed only where the file system
+and the text agree (F11). The two exceptions are a path that differs
 from a name only in its Unicode normal form (F3) and a run that a limit or the context ended (F10).
 
 **What is not reported.** A file in the directory that no unit names. The rules start from the manifest; finding
