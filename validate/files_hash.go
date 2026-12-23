@@ -124,6 +124,14 @@ const codeChanged = "changed"
 // earlier run or a new one. It returns nil when the content was not hashed
 // because the limit on bytes was reached or the context ended.
 //
+// Two limits meet here, and they are kept apart. The limit for one unit
+// (FileLimits.Hasher) is a fact about the unit: content over it is an
+// error, in every order of the units. The budget (FileLimits.MaxHashBytes)
+// is a fact about the run: content that does not fit in what is left is
+// skipped and counted. A unit is therefore either decided, and then as it
+// would be with no budget at all, or skipped; the budget never turns one
+// outcome into another.
+//
 // The lookup and the hash are two reads of the path, and the tree can
 // change between them: a directory can be replaced by a symbolic link to
 // another one. The lookup decides what the diagnostics say about the path
@@ -138,19 +146,33 @@ func (f *fileChecker) hash(e *entry, clean string, want integrity.Digest) *hashR
 	if run, ok := f.hashes[key]; ok {
 		return run
 	}
+	unit := f.lim.Hasher
+	regular := e.info.Mode().IsRegular()
+	if regular {
+		// The limit for one unit comes first and does not look at the
+		// budget: the size of a file is known without reading it. A file
+		// over that limit is an error wherever its unit stands in the
+		// list, also after the budget is spent.
+		if limit := min(unit.MaxFileSize, unit.MaxTotalSize); e.size > limit {
+			run := &hashRun{code: integrity.CodeTooLarge,
+				detail: fmt.Sprintf("%s: the file has %d bytes, and the limit for one unit is %d", integrity.CodeTooLarge, e.size, limit)}
+			f.hashes[key] = run
+			return run
+		}
+	}
 	if f.hashStopped || f.done() {
 		return nil
 	}
-	limit := fmt.Sprintf("the limit on bytes hashed (%d) was reached", f.lim.MaxHashBytes)
 	remaining := f.lim.MaxHashBytes - f.hashed
-	if remaining <= 0 {
-		f.hashStopped = true
-		f.stop(limit)
-		return nil
+	if remaining <= 0 || regular && e.size > remaining {
+		// Nothing is read from a file that does not fit in what is left.
+		return f.stopHashing()
 	}
-	// The run may read what is left of the limit and no more.
-	h, bounded := f.lim.Hasher, false
-	if remaining < h.MaxFileSize {
+	// The run reads within what is left of the budget.
+	h, bounded := unit, false
+	if regular && remaining < h.MaxFileSize {
+		// The file fits, as far as its size was known. The limit holds it
+		// to that if it has grown since.
 		h.MaxFileSize, bounded = remaining, true
 	}
 	if remaining < h.MaxTotalSize {
@@ -162,12 +184,8 @@ func (f *fileChecker) hash(e *entry, clean string, want integrity.Digest) *hashR
 	case r.Code == integrity.CodeCancelled:
 		f.done()
 		return nil
-	case r.Code == integrity.CodeTooLarge && bounded:
-		// Too large for what was left, not for a unit. No later content is
-		// hashed, so that what is verified does not depend on its size.
-		f.hashStopped = true
-		f.stop(limit)
-		return nil
+	case r.Code == integrity.CodeTooLarge && bounded && !f.overUnitLimit(r, clean, regular):
+		return f.stopHashing()
 	}
 	run := &hashRun{observed: r.Observed}
 	switch {
@@ -181,6 +199,42 @@ func (f *fileChecker) hash(e *entry, clean string, want integrity.Digest) *hashR
 	}
 	f.hashes[key] = run
 	return run
+}
+
+// stopHashing records that the budget is spent. No later content is hashed,
+// so that which content is verified does not depend on its size: units are
+// hashed in the order they are declared, up to the first whose content
+// does not fit in what is left.
+func (f *fileChecker) stopHashing() *hashRun {
+	f.hashStopped = true
+	f.stop(fmt.Sprintf("the limit on bytes hashed (%d) was reached", f.lim.MaxHashBytes))
+	return nil
+}
+
+// overUnitLimit reports whether a run that ended with content_too_large,
+// under a limit lowered to what was left of the budget, also shows content
+// over the limit for one unit. Only then is it an error of the unit; the
+// same unit must not be an error in one place of the list and a skipped
+// check in another.
+//
+// For a directory the limit on one file is never lowered, so a file that is
+// too large is too large for a unit; integrity names that file in the path
+// of its error, and names the unit for the sum. The sum is over the limit
+// for a unit when more than that limit was read. When less was read, the
+// directory may or may not be over it: the budget ended the run first, and
+// the unit is skipped.
+//
+// A file unit was within the limit for a unit when its size was read, so it
+// is over what was left of the budget and nothing else.
+func (f *fileChecker) overUnitLimit(r integrity.Result, clean string, regular bool) bool {
+	if regular {
+		return false
+	}
+	var e *integrity.Error
+	if errors.As(r.Err, &e) && e.Path != clean {
+		return true
+	}
+	return r.Bytes > f.lim.Hasher.MaxTotalSize
 }
 
 // vcsMetadata returns the name of the version control directory at the top
