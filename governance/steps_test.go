@@ -94,12 +94,13 @@ func TestStepsIDLimits(t *testing.T) {
 	}
 }
 
-// The spec gives a step id no grammar. The form of a unit id (SPEC.md:1709)
-// is asked for with a warning, and never changes what the graph means.
+// The spec gives a step id no grammar. The form of a unit id
+// (SPEC.md:1681-1682) is asked for with a warning, and never changes what
+// the graph means.
 func TestStepsNonStandardIDIsAWarning(t *testing.T) {
 	for id, standard := range map[string]bool{
-		"verify": true, "step-2": true, "a.b_c": true, "2nd": true,
-		"Verify": false, "step 2": false, "-a": false, ".a": false, "_a": false, "trinn-å": false, "a/b": false,
+		"verify": true, "step-2": true, "a.b": true, "2nd": true, "-a": true, ".a": true,
+		"Verify": false, "step 2": false, "a_b": false, "trinn-å": false, "a/b": false, "a:b": false,
 	} {
 		g := NewStepGraph([]StepDecl{next(id)})
 		if !g.Usable() {

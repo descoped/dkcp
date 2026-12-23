@@ -297,15 +297,14 @@ func structural(code Code) bool {
 	return false
 }
 
-// standardID reports whether an id has the form the spec gives unit ids and
-// aliases (SPEC.md:1709): lowercase ASCII letters, digits, dots, hyphens
-// and underscores, starting with a letter or a digit.
+// standardID reports whether an id has the form the spec gives a unit id
+// (SPEC.md:1681-1682): lowercase ASCII letters, digits, hyphens and dots,
+// and not empty.
 func standardID(id string) bool {
 	for i := 0; i < len(id); i++ {
 		c := id[i]
 		switch {
-		case 'a' <= c && c <= 'z', '0' <= c && c <= '9':
-		case i > 0 && (c == '.' || c == '_' || c == '-'):
+		case 'a' <= c && c <= 'z', '0' <= c && c <= '9', c == '-', c == '.':
 		default:
 			return false
 		}
