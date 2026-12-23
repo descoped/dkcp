@@ -119,7 +119,9 @@ func (l FileLimits) withDefaults() FileLimits {
 // maxIdentityComparisons bounds the comparisons of the rule that finds two
 // paths to one file. Files are compared only when their size, modification
 // time and mode agree, so the bound is met only by a tree made of very many
-// such files.
+// such files. Like the other limits of a run it is used up in declaration
+// order and skips: a unit that is not compared is counted in the notice,
+// and a duplicate that is reported is a true one.
 const maxIdentityComparisons = 1 << 20
 
 // fileChecker is the state of one run of the file system rules.
