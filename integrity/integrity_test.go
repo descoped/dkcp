@@ -378,7 +378,7 @@ func TestNameNotUTF8(t *testing.T) {
 	if !stored {
 		t.Skip("this file system rewrote the name into valid UTF-8")
 	}
-	_, err := HashDir(root, "unit", SHA256)
+	_, err = HashDir(root, "unit", SHA256)
 	if codeOf(err) != CodeNameNotUTF8 {
 		t.Fatalf("error = %v, want code %s", err, CodeNameNotUTF8)
 	}
