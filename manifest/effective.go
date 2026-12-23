@@ -132,7 +132,9 @@ func TriggerKey(trigger string) string {
 	return triggerKey(cutCodePoints(trigger, MaxTriggerLength))
 }
 
-// triggerKey is TriggerKey for a trigger that is cut already.
+// triggerKey is TriggerKey for a trigger that is cut already. An entry of
+// nothing but white space has the empty key; white space is the Unicode
+// White_Space property (unicode.IsSpace), so U+00A0 and U+3000 count.
 func triggerKey(cut string) string {
 	if strings.TrimSpace(cut) == "" {
 		return ""

@@ -187,6 +187,11 @@ func checkUnits(c *checker) {
 // in the specification (SPEC §4.9, §7); an empty trigger and a repeated one
 // are finding A2, which the specification does not rule on yet, so those
 // two stay warnings under Options.Strict.
+//
+// One exception: too_many_triggers counts the list as written, as SPEC §4.9
+// does ("more than 20"), while a consumer counts what remains. A list of 21
+// entries with one repeat gets the warning although a consumer loses no
+// trigger to the limit (finding P8).
 func checkTriggers(c *checker, u *manifest.Unit, path loc) {
 	triggers, ok := u.Triggers.Get()
 	if !ok {

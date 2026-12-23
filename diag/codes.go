@@ -146,8 +146,9 @@ const (
 	// triggers. A consumer reads the first 20 that are not empty and not
 	// repeated.
 	TooManyTriggers Code = "too_many_triggers"
-	// TriggerEmpty (warning): a trigger holds nothing but white space. A
-	// consumer leaves it out.
+	// TriggerEmpty (warning): a trigger holds nothing but white space (the
+	// Unicode White_Space property, so U+00A0 and U+3000 count). A consumer
+	// leaves it out.
 	TriggerEmpty Code = "trigger_empty"
 	// TriggerDuplicate (warning): a trigger equals an earlier trigger of the
 	// same unit without regard to letter case. A consumer reads the first.
