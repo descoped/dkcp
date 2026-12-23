@@ -2,6 +2,7 @@ package yamledit
 
 import (
 	"bytes"
+	"slices"
 	"sort"
 
 	yaml "go.yaml.in/yaml/v4"
@@ -54,6 +55,11 @@ func (f *File) runParsed(plans []*plan) ([]byte, *yaml.Node, *Error) {
 	var splices []splice
 	for _, p := range plans {
 		for _, s := range p.splices {
+			if s.shared && slices.ContainsFunc(splices, func(o splice) bool {
+				return o.shared && o.start == s.start && o.end == s.end && o.text == s.text
+			}) {
+				continue
+			}
 			s.seq = len(splices)
 			splices = append(splices, s)
 		}

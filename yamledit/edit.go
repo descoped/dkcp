@@ -52,6 +52,9 @@ type splice struct {
 	// text comes first, because its lines belong to the earlier block.
 	depth int
 	seq   int
+	// shared marks a splice that several edits of one Apply may each ask
+	// for, with the same bytes: it is applied once.
+	shared bool
 }
 
 // plan is one edit worked out against the original file: the bytes to change
@@ -95,6 +98,9 @@ func (e Edit) plan(f *File) (*plan, *Error) {
 		}
 		if r.node == nil {
 			return nil, refuse(CodePathNotFound, "").at(e.path[:r.missing+1].String())
+		}
+		if len(e.path) == 0 {
+			return nil, refuse(CodeUnsupportedOperation, "the root cannot be deleted").at(path)
 		}
 		if e.path[len(e.path)-1].kind != stepKey {
 			p, err := f.planDeleteItem(r.node)
@@ -306,10 +312,14 @@ func (f *File) planBlockScalar(n *yaml.Node, v Value, p *plan, r *renderer, peer
 			}
 			var chomp byte
 			switch {
+			case trailing == 0 && noBreak:
+				// The file ends in the block's last line, with no line
+				// break: every chomping indicator reads the same there.
+				chomp = b.chomp
 			case trailing == 0:
 				chomp = '-'
-			case trailing > 1:
-				chomp = '+'
+			case trailing > 1 || b.chomp == '+':
+				chomp = '+' // a kept block stays kept: its span holds all its lines
 			}
 			if chomp != 0 {
 				header += string(chomp)
@@ -486,7 +496,7 @@ func (f *File) planInsert(m *yaml.Node, key string, v Value) (*plan, *Error) {
 				}
 			}
 		}
-		entry, err := r.flowEntry(key, v, peers)
+		entry, err := r.flowEntry(key, v, peers, keysOf([]*yaml.Node{m}))
 		if err != nil {
 			return nil, err
 		}
@@ -504,22 +514,47 @@ func (f *File) planInsert(m *yaml.Node, key string, v Value) (*plan, *Error) {
 	// belong to the last entry: the new entry goes after them.
 	next, ok := f.nextLine(f.attachedBelow(f.lineEnd(mi.end), col))
 	r.noFinalBreak = !ok
-	entry, err := r.entry(key, v, peers, col)
+	entry, err := r.entry(key, v, peers, col, keysOf([]*yaml.Node{m}))
 	if err != nil {
 		return nil, err
 	}
-	p.splices = []splice{f.lineInsertion(next, ok, spaces(col)+entry, depth)}
+	p.splices = f.lineInsertion(next, ok, spaces(col)+entry, depth)
 	return p, nil
 }
 
 // lineInsertion inserts whole lines at the start of the line at next. When
 // the file ends without a line break (ok is false), the text goes at the end
 // with the line break before it, so the file still ends without one.
-func (f *File) lineInsertion(next int, ok bool, text string, depth int) splice {
+func (f *File) lineInsertion(next int, ok bool, text string, depth int) []splice {
 	if ok {
-		return splice{start: next, end: next, text: text + f.eol, depth: depth}
+		return []splice{{start: next, end: next, text: text + f.eol, depth: depth}}
 	}
-	return splice{start: len(f.src), end: len(f.src), text: f.eol + text, depth: depth}
+	out := []splice{{start: len(f.src), end: len(f.src), text: f.eol + text, depth: depth}}
+	if fix, ok := f.stripLastBlock(); ok {
+		out = append(out, fix)
+	}
+	return out
+}
+
+// stripLastBlock covers a file that ends in the last line of a block scalar,
+// with no line break. A line added after it brings a line break, which a
+// clipped or kept block scalar would take into its value. The splice changes
+// the block's chomping indicator to strip, so the value stays as it was.
+func (f *File) stripLastBlock() (splice, bool) {
+	if len(f.order) == 0 {
+		return splice{}, false
+	}
+	n := f.order[len(f.order)-1]
+	in := f.info[n]
+	b := in.block
+	if n.Kind != yaml.ScalarNode || b == nil || in.err != nil || b.chomp == '-' || n.Value == "" || strings.HasSuffix(n.Value, "\n") {
+		return splice{}, false
+	}
+	header := string(f.src[in.start])
+	if b.explicit != 0 {
+		header += string(b.explicit)
+	}
+	return splice{start: in.start, end: b.headerEnd, text: header + "-", shared: true}, true
 }
 
 // flowInsertion returns where a new item goes in flow collection c and the
@@ -671,11 +706,59 @@ func (f *File) planAppend(s *yaml.Node, v Value) (*plan, *Error) {
 		return nil, err
 	}
 	text = spaces(col) + "-" + text
-	if f.blankSeparated(s) {
+	if f.blankSeparated(s) && !f.endsInKeptBlock(s) {
 		text = f.eol + text // items are set apart by empty lines: so is the new one
 	}
-	p.splices = []splice{f.lineInsertion(next, ok, text, depth)}
+	p.splices = f.lineInsertion(next, ok, text, depth)
 	return p, nil
+}
+
+// endsInKeptBlock reports whether the last scalar under n is a block scalar
+// with the keep indicator. An empty line added after it would become part of
+// its value.
+func (f *File) endsInKeptBlock(n *yaml.Node) bool {
+	b := f.lastBlock(n)
+	return b != nil && b.chomp == '+'
+}
+
+// lastBlock returns the block scalar that the last line of n belongs to, or
+// nil when n does not end in a block scalar.
+func (f *File) lastBlock(n *yaml.Node) *blockInfo {
+	for n.Kind != yaml.ScalarNode {
+		if n.Kind == yaml.AliasNode || len(n.Content) == 0 {
+			return nil
+		}
+		n = n.Content[len(n.Content)-1]
+	}
+	return f.info[n].block
+}
+
+// endOfFileAfterBlock refuses a delete of the file's last lines when the
+// file has no final line break and the lines above end a clipped or kept
+// block scalar. The block's value holds its line break, so the result would
+// have to end with one, and the file did not.
+func (f *File) endOfFileAfterBlock(above *yaml.Node, lineEnd int) *Error {
+	if _, ok := f.nextLine(lineEnd); ok {
+		return nil
+	}
+	if b := f.lastBlock(above); b != nil && b.chomp != '-' {
+		return refuse(CodeUnsupportedLayout, "the file has no final line break and the lines above the deleted ones end a block scalar")
+	}
+	return nil
+}
+
+// blankBelow extends lineEnd downwards over the empty lines directly below.
+// A delete uses it when a kept block scalar stands above the removed lines:
+// empty lines left below would move up to the block and become part of its
+// value.
+func (f *File) blankBelow(lineEnd int) int {
+	for {
+		next, ok := f.nextLine(lineEnd)
+		if !ok || next >= len(f.src) || !f.restIsBlank(next) {
+			return lineEnd
+		}
+		lineEnd = f.lineEnd(next)
+	}
 }
 
 // blankSeparated reports whether every item of block sequence s after the
@@ -735,7 +818,8 @@ func (f *File) attachedBelow(lineEnd, col int) int {
 
 // wholeLines returns the splice that removes the lines from first up to and
 // including the line ending at lineEnd. When that is the file's last line and
-// it has no line break, the break before first is removed instead.
+// it has no line break, the break before first is removed instead, with the
+// empty lines above it.
 func (f *File) wholeLines(first, lineEnd int) (splice, *Error) {
 	if next, ok := f.nextLine(lineEnd); ok {
 		return splice{start: first, end: next}, nil
@@ -743,8 +827,10 @@ func (f *File) wholeLines(first, lineEnd int) (splice, *Error) {
 	if first == 0 {
 		return splice{}, refuse(CodeUnsupportedLayout, "the entry is the whole file")
 	}
-	start := first - 1
-	if start > 0 && f.src[start-1] == '\r' {
+	// Empty lines above go too: the file ended without a line break and
+	// still does.
+	start := first
+	for start > 0 && isBreak(f.src[start-1]) {
 		start--
 	}
 	return splice{start: start, end: len(f.src)}, nil
@@ -812,7 +898,17 @@ func (f *File) planDelete(n *yaml.Node) (*plan, *Error) {
 			floor = prev.end
 		}
 		first := f.attachedAbove(f.lineStart(kstart), col, floor)
-		s, err = f.wholeLines(first, f.attachedBelow(f.lineEnd(in.end), col))
+		last := f.attachedBelow(f.lineEnd(in.end), col)
+		if i > 0 {
+			above := m.Content[in.index-2]
+			if f.endsInKeptBlock(above) {
+				last = f.blankBelow(last)
+			}
+			if err := f.endOfFileAfterBlock(above, last); err != nil {
+				return nil, err
+			}
+		}
+		s, err = f.wholeLines(first, last)
 	case i == 0 && f.indentOnly(kstart):
 		// The first key shares its line with a sequence dash: "- id: a".
 		// Remove up to the next key, which then stands after the dash.
@@ -852,7 +948,8 @@ func (f *File) deleteSoleEntry(m *yaml.Node, kstart, vend int) (splice, *Error) 
 	case parent == nil && f.spacesOnly(kstart):
 		first := f.attachedAbove(f.lineStart(kstart), col, -1)
 		return splice{start: first, end: last, text: "{}"}, nil
-	case parent != nil && parent.Kind == yaml.MappingNode && !isFlow(parent) && f.spacesOnly(kstart) && mi.intro >= 0:
+	case parent != nil && !isFlow(parent) && f.spacesOnly(kstart) && mi.intro >= 0:
+		// The mapping stands on the lines below its key or its dash.
 		first := f.attachedAbove(f.lineStart(kstart), col, mi.intro)
 		if first <= mi.intro || !onlyWhiteSpace(f.src[mi.intro:first]) {
 			return splice{}, refuse(CodeCommentInSpan, "a comment between the parent key and the deleted key")
@@ -888,6 +985,10 @@ func (f *File) deleteFlowEntry(c *yaml.Node, i int) (splice, *Error) {
 	switch {
 	case count == 1:
 		s = splice{start: start(0), end: end(0)}
+		if next, ok := f.nextLine(s.end); ok && f.spacesOnly(s.start) && f.restIsBlank(s.end) {
+			// The entry has lines of its own: they go, the brackets stay.
+			return splice{start: f.lineStart(s.start), end: next}, nil
+		}
 		if isBlank(f.at(s.start - 1)) {
 			s.end = f.skipBlanks(s.end) // "{ a: 1 }" becomes "{ }", not "{  }"
 		}
@@ -952,9 +1053,18 @@ func (f *File) planDeleteItem(n *yaml.Node) (*plan, *Error) {
 			floor = f.info[s.Content[i-1]].end
 		}
 		first := f.attachedAbove(f.lineStart(dash), col, floor)
+		if i > 0 {
+			if f.endsInKeptBlock(s.Content[i-1]) {
+				last = f.blankBelow(last)
+			}
+			if err := f.endOfFileAfterBlock(s.Content[i-1], last); err != nil {
+				return nil, err
+			}
+		}
 		// Items set apart by empty lines: one of the two empty lines around
-		// the removed item goes with it.
-		if next, ok := f.nextLine(last); !ok || next >= len(f.src) || f.restIsBlank(next) {
+		// the removed item goes with it. The empty line above the last item
+		// always does: it set the item apart, not the sequence.
+		if next, ok := f.nextLine(last); i == count-1 || !ok || next >= len(f.src) || f.restIsBlank(next) {
 			switch {
 			case first > 0 && f.restIsBlank(f.lineStart(first-1)) && f.lineStart(first-1) > floor:
 				first = f.lineStart(first - 1)
@@ -997,7 +1107,8 @@ func (f *File) deleteSoleItem(s *yaml.Node, dash, last int) (splice, *Error) {
 	case parent == nil && f.spacesOnly(dash):
 		first := f.attachedAbove(f.lineStart(dash), col, -1)
 		return splice{start: first, end: last, text: "[]"}, nil
-	case parent != nil && parent.Kind == yaml.MappingNode && !isFlow(parent) && f.spacesOnly(dash) && si.intro >= 0:
+	case parent != nil && !isFlow(parent) && f.spacesOnly(dash) && si.intro >= 0:
+		// The sequence stands on the lines below its key or its dash.
 		first := f.attachedAbove(f.lineStart(dash), col, si.intro)
 		if first <= si.intro || !onlyWhiteSpace(f.src[si.intro:first]) {
 			return splice{}, refuse(CodeCommentInSpan, "a comment between the key and the deleted item")

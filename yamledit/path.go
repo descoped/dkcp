@@ -25,7 +25,8 @@ type Step struct {
 	index int
 }
 
-// Path addresses a node from the root of the document.
+// Path addresses a node from the root of the document. The empty Path is
+// the root itself.
 type Path []Step
 
 // Key steps into a mapping by key.
@@ -43,7 +44,11 @@ func Where(key, value string) Step { return Step{kind: stepWhere, key: key, valu
 func ID(id string) Step { return Where("id", id) }
 
 // String renders the path for messages, as in units[id="readme"].intent.
+// The empty Path renders as "(root)".
 func (p Path) String() string {
+	if len(p) == 0 {
+		return "(root)"
+	}
 	var b strings.Builder
 	for i, s := range p {
 		switch s.kind {
@@ -76,9 +81,6 @@ type resolved struct {
 // anchored node, a repeated key or a merge key, because an edit below any of
 // those would not mean what the path says.
 func (f *File) resolve(p Path) (resolved, *Error) {
-	if len(p) == 0 {
-		return resolved{}, refuse(CodeInvalidPath, "the path is empty")
-	}
 	cur := f.root
 	for i, step := range p {
 		here := p[:i].String()

@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -205,11 +206,9 @@ func styleName(n *yaml.Node) string {
 	return "plain"
 }
 
-// flat lists the structure of a document in document order, one line a
-// node, with the comments the parser attached to it. Comparing the comments
-// too shows that an edit did not swallow or move one.
+// flat lists the structure of a document in document order, one line a node.
 func flat(n *yaml.Node, out *[]string) {
-	*out = append(*out, fmt.Sprintf("%d|%s|%s|%s|%q|%q|%q", n.Kind, n.Tag, n.Anchor, n.Value, n.HeadComment, n.LineComment, n.FootComment))
+	*out = append(*out, fmt.Sprintf("%d|%s|%s|%s", n.Kind, n.Tag, n.Anchor, n.Value))
 	if n.Kind == yaml.AliasNode {
 		return
 	}
@@ -222,14 +221,16 @@ func flat(n *yaml.Node, out *[]string) {
 type scalarStats struct {
 	files, skipped, seen, nodes, edits  tally
 	refused, selfSame, selfDiff, styles tally
+	headerComments                      tally
 }
 
 // checkScalars runs the scalar properties over one file. For every scalar
 // node the sampling picks, keys included:
 //   - replacing it with a marker changes only the bytes of that scalar's span;
-//   - the result parses, and its structure and comments differ from the
-//     original at that node and nowhere else (compared here node by node,
-//     independently of the check inside Apply);
+//   - the result parses, and its structure differs from the original at that
+//     node and nowhere else (compared here node by node, independently of
+//     the check inside Apply);
+//   - a comment on a block scalar's header line is still there;
 //   - doing the same edit again on the result changes nothing;
 //   - writing the scalar's own value back in its own style gives the original
 //     bytes, for the styles where the engine promises that.
@@ -296,7 +297,7 @@ func checkScalars(t *testing.T, cf corpusFile, markers []Value, pick sampling, s
 			}
 			for i := range before {
 				if i == in.order {
-					want := fmt.Sprintf("%d|%s|%s|%s|%q|%q|%q", n.Kind, markerTag(marker), n.Anchor, marker.text, n.HeadComment, n.LineComment, n.FootComment)
+					want := fmt.Sprintf("%d|%s|%s|%s", n.Kind, markerTag(marker), n.Anchor, marker.text)
 					if after[i] != want {
 						t.Fatalf("%s: the node reads %s, expected %s", where, after[i], want)
 					}
@@ -305,6 +306,19 @@ func checkScalars(t *testing.T, cf corpusFile, markers []Value, pick sampling, s
 				if before[i] != after[i] {
 					t.Fatalf("%s: node %d changed: %s became %s", where, i, before[i], after[i])
 				}
+			}
+			// The bytes outside the span are unchanged, so every comment
+			// there is too. The one comment inside a scalar's span is the
+			// one on a block scalar's header line. (The parser's own
+			// comment fields are no use here: it attaches a comment to
+			// another node after an edit, and drops some.)
+			if in.block != nil && in.block.comment {
+				comment := bytes.TrimSpace(cf.src[in.block.headerEnd:f.lineEnd(in.block.headerEnd)])
+				replaced := out[in.start : len(out)-(len(cf.src)-spanEnd)]
+				if !bytes.Contains(replaced, comment) {
+					t.Fatalf("%s: the comment %q on the block scalar's header line was lost", where, comment)
+				}
+				st.headerComments.add("comments", 1)
 			}
 			// The same edit on the result is a no-op.
 			g, err := Parse(out)
@@ -377,6 +391,7 @@ func runScalars(t *testing.T, files []corpusFile, markers []Value, pick sampling
 	t.Logf("scalar nodes in those files: %d; exercised: %d; edits applied and verified: %d",
 		st.seen.get("scalars"), st.nodes.get("nodes"), st.edits.get("edits"))
 	t.Logf("exercised scalar nodes by style:%s", &st.styles)
+	t.Logf("edits that kept the comment on a block scalar's header line: %d", st.headerComments.get("comments"))
 	t.Logf("edits refused:%s", &st.refused)
 	t.Logf("value written back in its own style, bytes identical:%s", &st.selfSame)
 	t.Logf("value written back in its own style, bytes differ:%s", &st.selfDiff)
@@ -440,7 +455,7 @@ func TestCorpusScalarReplaceRestyled(t *testing.T) {
 // collectionStats collects what TestCorpusInsertDelete counts.
 type collectionStats struct {
 	files, mappings, sequences, roundTrips, appends tally
-	refused                                         tally
+	refused, stripped                               tally
 }
 
 var probeValues = []Value{
@@ -505,7 +520,7 @@ func checkCollections(t *testing.T, cf corpusFile, pick sampling, st *collection
 				if perr != nil {
 					t.Fatalf("%s: deleting the inserted key failed: %v\n%s", where, perr, out)
 				}
-				if !bytes.Equal(back, cf.src) {
+				if !bytes.Equal(back, roundTripTarget(f, p, st)) {
 					t.Fatalf("%s: insert then delete does not give back the original bytes\nafter insert:\n%s", where, out)
 				}
 				st.roundTrips.add("round trips", 1)
@@ -546,12 +561,27 @@ func checkCollections(t *testing.T, cf corpusFile, pick sampling, st *collection
 			if perr != nil {
 				t.Fatalf("%s: deleting the appended item failed: %v\n%s", where, perr, out)
 			}
-			if !bytes.Equal(back, cf.src) {
+			if !bytes.Equal(back, roundTripTarget(f, p, st)) {
 				t.Fatalf("%s: append then delete does not give back the original bytes\nafter append:\n%s\nafter delete:\n%s", where, out, back)
 			}
 			st.appends.add("appends", 1)
 		}
 	}
+}
+
+// roundTripTarget returns the bytes that adding a line and deleting it again
+// must give: the original, with one exception. When the file ends in a
+// clipped or kept block scalar with no line break, the added line changes
+// the block's chomping indicator to strip (see stripLastBlock), and deleting
+// the line does not change it back.
+func roundTripTarget(f *File, p *plan, st *collectionStats) []byte {
+	for _, s := range p.splices {
+		if s.shared {
+			st.stripped.add("round trips", 1)
+			return []byte(string(f.src[:s.start]) + s.text + string(f.src[s.end:]))
+		}
+	}
+	return f.src
 }
 
 func runCollections(t *testing.T, files []corpusFile, pick sampling) *collectionStats {
@@ -569,6 +599,7 @@ func runCollections(t *testing.T, files []corpusFile, pick sampling) *collection
 		st.mappings.get("mappings"), st.roundTrips.get("round trips"))
 	t.Logf("sequences: %d; append-then-delete round trips that gave back the original bytes: %d",
 		st.sequences.get("sequences"), st.appends.get("appends"))
+	t.Logf("of these, round trips that left a chomping indicator changed to strip: %d", st.stripped.get("round trips"))
 	t.Logf("refused:%s", &st.refused)
 	return st
 }
@@ -613,5 +644,116 @@ func TestCorpusInsertDeleteRestyled(t *testing.T) {
 	}
 	if n := len(st.refused.m); n != 0 {
 		t.Errorf("edits were refused on the restyled corpus:%s", &st.refused)
+	}
+}
+
+type deleteStats struct {
+	files, entries, items, done, refused tally
+}
+
+// checkDeletes deletes every mapping entry and every sequence item the
+// sampling picks, one at a time. A delete either gives a result whose
+// structure is the original without that entry or item (compared here node
+// by node, independently of the check inside Apply), or it is refused with a
+// code. Deleting takes comment lines along by rule, so the bytes are not
+// compared here: the named tests show them.
+func checkDeletes(t *testing.T, cf corpusFile, pick sampling, st *deleteStats) {
+	f, err := Parse(cf.src)
+	if err != nil {
+		return
+	}
+	st.files.add("files", 1)
+	var before []string
+	flat(f.root, &before)
+	size := func(n *yaml.Node) int {
+		var lines []string
+		flat(n, &lines)
+		return len(lines)
+	}
+	for _, c := range f.order {
+		step := 1
+		if c.Kind == yaml.MappingNode {
+			step = 2
+		} else if c.Kind != yaml.SequenceNode {
+			continue
+		}
+		for i := 0; i+step <= len(c.Content); i += step {
+			first, last := c.Content[i], c.Content[i+step-1]
+			from := f.info[first].order
+			if !pick.picks(from, false) {
+				continue
+			}
+			where := fmt.Sprintf("%s:%d:%d", cf.name, first.Line, first.Column)
+			layout := "block"
+			if isFlow(c) {
+				layout = "flow"
+			}
+			var p *plan
+			var perr *Error
+			if step == 2 {
+				st.entries.add("entries", 1)
+				layout += " mapping entry"
+				p, perr = f.planDelete(last)
+			} else {
+				st.items.add("items", 1)
+				layout += " sequence item"
+				p, perr = f.planDeleteItem(last)
+			}
+			var root *yaml.Node
+			if perr == nil {
+				_, root, perr = f.runParsed([]*plan{p})
+			}
+			if perr != nil {
+				st.refused.add(layout+": "+string(perr.Code), 1)
+				continue
+			}
+			to := f.info[last].order + size(last)
+			want := append(slices.Clone(before[:from]), before[to:]...)
+			var after []string
+			flat(root, &after)
+			if !slices.Equal(after, want) {
+				t.Fatalf("%s: after the delete the structure is not the original without the %s", where, layout)
+			}
+			st.done.add(layout, 1)
+		}
+	}
+}
+
+func runDeletes(t *testing.T, files []corpusFile, pick sampling) *deleteStats {
+	st := &deleteStats{}
+	t.Run("files", func(t *testing.T) {
+		for _, cf := range files {
+			t.Run(cf.name, func(t *testing.T) {
+				t.Parallel()
+				checkDeletes(t, cf, pick, st)
+			})
+		}
+	})
+	t.Logf("files exercised: %d; one entry or item in %d", st.files.get("files"), pick.every)
+	t.Logf("mapping entries: %d; sequence items: %d", st.entries.get("entries"), st.items.get("items"))
+	t.Logf("deleted and verified:%s", &st.done)
+	t.Logf("refused:%s", &st.refused)
+	return st
+}
+
+// TestCorpusDelete deletes every mapping entry and every sequence item of
+// every upstream file, one at a time (one in four under the race detector).
+func TestCorpusDelete(t *testing.T) {
+	pick, floor := sampling{every: 1}, 5000
+	if raceBuild && !fullCorpus {
+		pick, floor = sampling{every: 4}, 1000
+	}
+	st := runDeletes(t, loadCorpus(t), pick)
+	done := 0
+	for _, n := range st.done.m {
+		done += n
+	}
+	if done < floor {
+		t.Errorf("only %d deletes verified, expected at least %d", done, floor)
+	}
+	// The upstream files have no anchors, no comments between flow entries
+	// and no keys that share a line: nothing is refused there.
+	if n := len(st.refused.m); n != 0 {
+		t.Errorf("deletes were refused on the upstream corpus:%s", &st.refused)
 	}
 }

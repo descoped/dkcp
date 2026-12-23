@@ -38,7 +38,8 @@ const (
 	CodeDuplicateKey Code = "duplicate_key"
 	// CodeAmbiguousPath: a match step selects more than one sequence item.
 	CodeAmbiguousPath Code = "ambiguous_path"
-	// CodeInvalidPath: the path is empty or has a malformed step.
+	// CodeInvalidPath: the path has a step that was not built with Key,
+	// Index, Where or ID.
 	CodeInvalidPath Code = "invalid_path"
 
 	// CodeAlias: the path goes through an alias, or the edit would replace

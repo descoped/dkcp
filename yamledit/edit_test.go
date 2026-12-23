@@ -227,6 +227,24 @@ func TestBlockScalars(t *testing.T) {
 			want:  "description: |\n  a\n  b\nnext: 1\n",
 		},
 		{
+			name:  "a block that ends the file with no line break keeps its header when written back",
+			src:   "a: 1\ndescription: |\n  text",
+			edits: []Edit{Set(path(Key("description")), String("other")), Set(path(Key("a")), Int(2))},
+			want:  "a: 2\ndescription: |\n  other",
+		},
+		{
+			name:  "a key added after a block that ends the file with no line break: the block becomes strip",
+			src:   "description: |\n  text",
+			edits: []Edit{Set(path(Key("next")), Int(1)), Set(path(Key("last")), Int(2))},
+			want:  "description: |-\n  text\nnext: 1\nlast: 2",
+		},
+		{
+			name:  "an item appended after a kept block with an indentation indicator and no line break",
+			src:   "- a\n- >+2\n   text",
+			edits: []Edit{Append(nil, String("b"))},
+			want:  "- a\n- >2-\n   text\n- b",
+		},
+		{
 			name:  "indentation indicator kept, with its content indentation",
 			src:   "description: |2-\n    indented first line\n  second\nnext: 1\n",
 			edits: []Edit{Set(path(Key("description")), String("  also indented\nplain"))},
@@ -254,7 +272,13 @@ func TestBlockScalars(t *testing.T) {
 			name:  "keep chomping takes its trailing empty lines along",
 			src:   "description: |+\n  old\n\n\nnext: 1\n",
 			edits: []Edit{Set(path(Key("description")), String("new\n"))},
-			want:  "description: |\n  new\nnext: 1\n",
+			want:  "description: |+\n  new\nnext: 1\n",
+		},
+		{
+			name:  "keep chomping written back is unchanged",
+			src:   "description: |+\n  old\n\n\nnext: 1\n",
+			edits: []Edit{Set(path(Key("description")), String("old\n\n\n")), Set(path(Key("next")), Int(2))},
+			want:  "description: |+\n  old\n\n\nnext: 2\n",
 		},
 		{
 			name:  "empty lines after a clipped block stay",
@@ -661,6 +685,24 @@ func TestDuplicateKey(t *testing.T) {
 func TestDeleteKey(t *testing.T) {
 	runCases(t, []editCase{
 		{
+			name:  "key below a kept block scalar: the empty lines below the key go too, or they would join the block",
+			src:   "a: |+\n  text\n\nb: 1\n\nc: 2\n",
+			edits: []Edit{Delete(path(Key("b")))},
+			want:  "a: |+\n  text\n\nc: 2\n",
+		},
+		{
+			name:  "the only key of a mapping under a dash that has its line to itself",
+			src:   "-\n  a: 1\n- b\n",
+			edits: []Edit{Delete(path(Index(0), Key("a")))},
+			want:  "- {}\n- b\n",
+		},
+		{
+			name:  "the only key of a flow mapping, on a line of its own",
+			src:   "hints: {\n  size: 1\n}  # note\nnext: 1\n",
+			edits: []Edit{Delete(path(Key("hints"), Key("size")))},
+			want:  "hints: {\n}  # note\nnext: 1\n",
+		},
+		{
 			name:  "first key",
 			src:   "a: 1\nb: 2\nc: 3\n",
 			edits: []Edit{Delete(path(Key("a")))},
@@ -768,6 +810,48 @@ func TestDeleteItem(t *testing.T) {
 			src:   units,
 			edits: []Edit{Delete(path(Key("units"), Index(2)))},
 			want:  "units:\n  # the first\n  - id: a\n    path: a.md\n\n  - id: b\n    path: b.md\n    # inside b\n\nnext: 1\n",
+		},
+		{
+			name:  "the only item of a flow sequence, on a line of its own",
+			src:   "triggers: [\n  one\n]\nnext: 1\n",
+			edits: []Edit{Delete(path(Key("triggers"), Index(0)))},
+			want:  "triggers: [\n]\nnext: 1\n",
+		},
+		{
+			name:  "the only item under a dash that has its line to itself",
+			src:   "-\n  - a\n- b\n",
+			edits: []Edit{Delete(path(Index(0), Index(0)))},
+			want:  "- []\n- b\n",
+		},
+		{
+			name:  "last item of a file without a final line break, with the empty lines above it",
+			src:   "- a\n\n\n- b",
+			edits: []Edit{Delete(path(Index(1)))},
+			want:  "- a",
+		},
+		{
+			name:  "last item of a file without a final line break, below a clipped block scalar",
+			src:   "- |\n  a\n- b",
+			edits: []Edit{Delete(path(Index(1)))},
+			code:  CodeUnsupportedLayout,
+		},
+		{
+			name:  "last item of a file without a final line break, below a stripped block scalar",
+			src:   "- |-\n  a\n- b",
+			edits: []Edit{Delete(path(Index(1)))},
+			want:  "- |-\n  a",
+		},
+		{
+			name:  "last unit, with the empty line above it, when the next key follows directly",
+			src:   "units:\n  - id: a\n\n  - id: b\nnext: 1\n",
+			edits: []Edit{Delete(path(Key("units"), ID("b")))},
+			want:  "units:\n  - id: a\nnext: 1\n",
+		},
+		{
+			name:  "item after a kept block scalar: the empty lines are the block's value and stay",
+			src:   "notes:\n  - |+\n    a\n\n  - b\nnext: 1\n",
+			edits: []Edit{Delete(path(Key("notes"), Index(1)))},
+			want:  "notes:\n  - |+\n    a\n\nnext: 1\n",
 		},
 		{
 			name:  "scalar item",
@@ -945,6 +1029,12 @@ func TestAppend(t *testing.T) {
 			src:   "units:\n  - id: a\n    path: docs/a.md\n\n  - id: b\n    path: docs/b.md\n\nnext: 1\n",
 			edits: []Edit{Append(path(Key("units")), unit)},
 			want:  "units:\n  - id: a\n    path: docs/a.md\n\n  - id: b\n    path: docs/b.md\n\n  - id: c\n    path: docs/c.md\n    triggers:\n      - x\n      - z\n\nnext: 1\n",
+		},
+		{
+			name:  "no empty line after a kept block scalar: it would become part of the value",
+			src:   "notes:\n  - |+\n    a\n\n  - |+\n    b\nnext: 1\n",
+			edits: []Edit{Append(path(Key("notes")), String("c"))},
+			want:  "notes:\n  - |+\n    a\n\n  - |+\n    b\n  - c\nnext: 1\n",
 		},
 		{
 			name:  "unit, quoted like the same key in the other units",
@@ -1141,6 +1231,12 @@ func TestQuoting(t *testing.T) {
 			want:  "deprecated: \"yes\"\n",
 		},
 		{
+			name:  "a file written like JSON gets its new keys and strings quoted",
+			src:   "{\"id\": \"a\", \"hints\": {\"size\": 1}}\n",
+			edits: []Edit{Set(path(Key("path")), String("a.md")), Set(path(Key("hints"), Key("load")), String("lazy"))},
+			want:  "{\"id\": \"a\", \"hints\": {\"size\": 1, \"load\": \"lazy\"}, \"path\": \"a.md\"}\n",
+		},
+		{
 			name:  "an invalid plain scalar",
 			src:   "a: 1\n",
 			edits: []Edit{Set(path(Key("a")), Plain("x: y"))},
@@ -1217,6 +1313,18 @@ func TestLineEndings(t *testing.T) {
 				Append(path(Key("units")), Map(F("id", String("b")))),
 			},
 			want: "units:\r\n  - id: a\r\n    text: |\r\n      new\r\n      lines\r\n    hints:\r\n      size_bytes: 1\r\n  - id: b\r\n",
+		},
+		{
+			name:  "CRLF multi-line plain scalar and the key after it",
+			src:   "intent: one\r\n  two\r\n\r\n  three\r\nnext: 1\r\n",
+			edits: []Edit{Set(path(Key("intent")), String("short")), Set(path(Key("next")), Int(2))},
+			want:  "intent: short\r\nnext: 2\r\n",
+		},
+		{
+			name:  "mixed line endings: each line keeps its own, new lines use the more common one",
+			src:   "a: 1\r\nb: 2\nc: 3\r\n",
+			edits: []Edit{Set(path(Key("b")), Int(9)), Set(path(Key("d")), Int(4))},
+			want:  "a: 1\r\nb: 9\nc: 3\r\nd: 4\r\n",
 		},
 		{
 			name:  "CRLF delete",
@@ -1304,7 +1412,21 @@ func TestApplyRules(t *testing.T) {
 			edits: []Edit{Delete(path(Key("unit"), Key("x-dkcp-review"))), Set(path(Key("unit"), Key("validated")), Plain("2026-12-23"))},
 			want:  "unit:\n  id: a\n  validated: 2026-12-23\n",
 		},
-		{name: "empty path", src: src, edits: []Edit{Set(nil, Int(1))}, code: CodeInvalidPath},
+		{name: "replace the root", src: src, edits: []Edit{Set(nil, Map())}, code: CodeUnsupportedOperation},
+		{name: "delete the root", src: src, edits: []Edit{Delete(nil)}, code: CodeUnsupportedOperation},
+		{name: "append to a root that is not a sequence", src: src, edits: []Edit{Append(nil, Int(1))}, code: CodeNotSequence},
+		{
+			name:  "append to the root sequence",
+			src:   "- id: a\n  path: a.md\n",
+			edits: []Edit{Append(nil, Map(F("id", String("b")), F("path", String("b.md"))))},
+			want:  "- id: a\n  path: a.md\n- id: b\n  path: b.md\n",
+		},
+		{
+			name:  "a root that is one scalar",
+			src:   "# just a word\nhello # there\n",
+			edits: []Edit{Set(nil, String("goodbye"))},
+			want:  "# just a word\ngoodbye # there\n",
+		},
 		{name: "zero step", src: src, edits: []Edit{Set(Path{{}}, Int(1))}, code: CodeInvalidPath},
 		{name: "zero edit", src: src, edits: []Edit{{}}, code: CodeUnsupportedOperation},
 		{name: "index out of range", src: src, edits: []Edit{Set(path(Key("units"), Index(5), Key("id")), Int(1))}, code: CodePathNotFound},

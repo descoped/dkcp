@@ -10,11 +10,16 @@ type fileStyle struct {
 	seqOffset int  // columns a block sequence's dashes are indented under their key; may be 0
 	quote     byte // the quote most quoted strings use
 	flowSeq   bool // sequences of scalars are mostly written in flow style
+	// quoteKeys and quoteValues are set when the file quotes every string
+	// key, or every string value, that could have been plain: a file written
+	// like JSON.
+	quoteKeys, quoteValues bool
 }
 
 func (f *File) detectStyle() fileStyle {
 	mapVotes, seqVotes := map[int]int{}, map[int]int{}
 	var single, double, flowSeqs, blockSeqs int
+	var plain, quoted [2]int // string scalars that could be plain: values, keys
 	for _, n := range f.order {
 		in := f.info[n]
 		if in.err != nil {
@@ -27,6 +32,17 @@ func (f *File) detectStyle() fileStyle {
 				double++
 			case n.Style&yaml.SingleQuotedStyle != 0:
 				single++
+			}
+			role := 0
+			if in.parent != nil && in.parent.Kind == yaml.MappingNode && in.index%2 == 0 {
+				role = 1
+			}
+			switch {
+			case n.Tag != "!!str" || n.Style&(yaml.LiteralStyle|yaml.FoldedStyle) != 0 || !plainString(n.Value, false):
+			case n.Style&(yaml.DoubleQuotedStyle|yaml.SingleQuotedStyle) != 0:
+				quoted[role]++
+			default:
+				plain[role]++
 			}
 		case yaml.SequenceNode:
 			if len(n.Content) == 0 || !allScalars(n) {
@@ -50,6 +66,8 @@ func (f *File) detectStyle() fileStyle {
 		}
 	}
 	s := fileStyle{quote: '"', flowSeq: flowSeqs > blockSeqs}
+	s.quoteValues = quoted[0] > 0 && plain[0] == 0
+	s.quoteKeys = quoted[1] > 0 && plain[1] == 0
 	if single > double {
 		s.quote = '\''
 	}
@@ -138,8 +156,9 @@ func (f *File) spacesOnly(i int) bool {
 // will stand (the same key in sibling items, or the other items of the
 // sequence) and reports how the new one is written. force is true when every
 // peer that could have been plain is quoted anyway: then the new string is
-// quoted too. quote is the quote character to use when quoting.
-func (f *File) stringStyle(peers []*yaml.Node) (force bool, quote byte) {
+// quoted too. Without any such peer, the habit of the whole file decides.
+// quote is the quote character to use when quoting.
+func (f *File) stringStyle(peers []*yaml.Node, key bool) (force bool, quote byte) {
 	var plain, byChoice, single, double int
 	for _, p := range peers {
 		if p.Kind != yaml.ScalarNode || p.Tag != "!!str" {
@@ -167,7 +186,13 @@ func (f *File) stringStyle(peers []*yaml.Node) (force bool, quote byte) {
 	case double > single:
 		quote = '"'
 	}
-	return byChoice > 0 && plain == 0, quote
+	if plain+byChoice == 0 {
+		if key {
+			return f.style.quoteKeys, quote
+		}
+		return f.style.quoteValues, quote
+	}
+	return plain == 0, quote
 }
 
 // collectionStyle reports whether a new collection is written in flow style.
