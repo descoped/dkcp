@@ -109,3 +109,11 @@ All notable changes to this project are recorded here. The format follows
   JSON.
 - A proposed schema for the usage database (`docs/proposals/usage-schema/`), and proposed vectors for the usage
   log (73 cases in four files).
+- `author` uses llm-client 0.4.0. All 22 cassettes replay unchanged.
+- `author`: a call that fails is a `CallError` with a stable code. Spent credit is `quota_exhausted`, apart from
+  `rate_limited`; the HTTP status is 0 when the provider gave none.
+- `author`: `Usage.InputTokens` and `Usage.OutputTokens` are a `TokenCount`. A count the provider did not report
+  is absent, never 0.
+- `author`: a response that the provider calls malformed is refused (`malformed_output`), and so is a response
+  that holds anything but the answer, such as a `provider_tool` block or a tool call that no tool was given for
+  (`unexpected_output`).
