@@ -554,3 +554,54 @@ func (f *fakeDNS) reply(query []byte, answer func(int) netip.Addr) []byte {
 	reply = append(reply, 0, 4)               // four bytes of data
 	return append(reply, addr[:]...)
 }
+
+// Rule: a client that lives long does not hold idle connections open: an
+// idle connection is closed after the timeout, and few are kept.
+func TestIdleConnectionsAreClosed(t *testing.T) {
+	tr := NewClient(Options{Timeout: 3 * time.Second}).Transport.(*guardedTransport).base.(*http.Transport)
+	if tr.IdleConnTimeout != 3*time.Second || tr.MaxIdleConnsPerHost != 1 || tr.MaxIdleConns != 8 {
+		t.Fatalf("IdleConnTimeout %v, MaxIdleConnsPerHost %d, MaxIdleConns %d", tr.IdleConnTimeout, tr.MaxIdleConnsPerHost, tr.MaxIdleConns)
+	}
+	if tr := NewClient(Options{}).Transport.(*guardedTransport).base.(*http.Transport); tr.IdleConnTimeout != DefaultTimeout {
+		t.Fatalf("default IdleConnTimeout %v", tr.IdleConnTimeout)
+	}
+
+	closed := make(chan struct{}, 4)
+	srv := &testServer{}
+	srv.Server = httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		srv.hits.Add(1)
+		io.WriteString(w, "ok")
+	}))
+	srv.Config.ErrorLog = log.New(io.Discard, "", 0)
+	srv.Config.ConnState = func(_ net.Conn, state http.ConnState) {
+		if state == http.StateClosed {
+			closed <- struct{}{}
+		}
+	}
+	srv.StartTLS()
+	t.Cleanup(srv.Close)
+	srv.addr = netip.MustParseAddrPort(srv.Listener.Addr().String())
+
+	client := newClient(Options{Timeout: 300 * time.Millisecond}, hooksFor(srv))
+	if body, err := get(t, client, srv.URL); err != nil || body != "ok" {
+		t.Fatalf("body %q, err %v", body, err)
+	}
+	// Nothing closes the connection but the idle timeout of the client.
+	select {
+	case <-closed:
+	case <-time.After(10 * time.Second):
+		t.Fatal("the idle connection was not closed")
+	}
+
+	// CloseIdleConnections reaches the transport through the wrapper.
+	patient := newClient(Options{Timeout: time.Minute}, hooksFor(srv))
+	if _, err := get(t, patient, srv.URL); err != nil {
+		t.Fatal(err)
+	}
+	patient.CloseIdleConnections()
+	select {
+	case <-closed:
+	case <-time.After(10 * time.Second):
+		t.Fatal("CloseIdleConnections did not close the connection")
+	}
+}

@@ -48,6 +48,13 @@ const (
 // reason to send more.
 const maxHeaderBytes = 64 << 10
 
+// Idle connections kept for reuse: one per host, because a fetcher asks a
+// host for one manifest at a time, and few in total.
+const (
+	maxIdleConnsPerHost = 1
+	maxIdleConns        = 8
+)
+
 // Options sets the limits of a client. The zero value gives the defaults.
 type Options struct {
 	// MaxRedirects is the number of redirects followed before the fetch is
@@ -134,7 +141,10 @@ type hooks struct {
 //     server announces it and otherwise while it is read;
 //   - the whole fetch is bounded by Options.Timeout;
 //   - no proxy is used, because the guard would then check the address of
-//     the proxy and not that of the server.
+//     the proxy and not that of the server;
+//   - an idle connection is closed after Options.Timeout, and at most one is
+//     kept per host, so a client that lives long does not hold connections
+//     open. CloseIdleConnections closes them at once.
 //
 // A refusal is an *Error somewhere in the chain of the returned error; Code
 // extracts its code.
@@ -167,6 +177,9 @@ func newClient(o Options, h hooks) *http.Client {
 		TLSClientConfig:        &tls.Config{MinVersion: tls.VersionTLS13, RootCAs: h.rootCAs},
 		TLSHandshakeTimeout:    o.Timeout,
 		ResponseHeaderTimeout:  o.Timeout,
+		IdleConnTimeout:        o.Timeout,
+		MaxIdleConns:           maxIdleConns,
+		MaxIdleConnsPerHost:    maxIdleConnsPerHost,
 		MaxResponseHeaderBytes: maxHeaderBytes,
 		// A hash and a signature cover the bytes as served, and the size
 		// limit should count those bytes, so nothing is decompressed.
