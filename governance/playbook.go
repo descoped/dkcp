@@ -699,7 +699,7 @@ func NestingCycles(playbooks []PlaybookUses) ([][]string, Code) {
 		}
 	}
 	var out [][]string
-	for _, comp := range cyclicComponents(adj) {
+	for _, comp := range cyclicComponents(adj, nil) {
 		members := make([]string, len(comp))
 		for k, i := range comp {
 			members[k] = playbooks[i].ID

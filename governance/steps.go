@@ -110,6 +110,17 @@ type StepGraph struct {
 	problem    Code
 	diags      []StepDiagnostic
 	cycles     [][]string
+	// ops is a test hook: when it is set, the walks over the graph add the
+	// steps and edges they visit to it, so that a test can bound the work
+	// without a clock. It is nil outside tests.
+	ops *int
+}
+
+// count adds k visits to the operation counter of a test.
+func count(ops *int, k int) {
+	if ops != nil {
+		*ops += k
+	}
 }
 
 // NewStepGraph builds and checks the depends_on graph of a playbook's steps
@@ -125,13 +136,14 @@ type StepGraph struct {
 // does not exist, or the graph has a cycle. Problem gives the first such
 // code and Diagnostics all of them.
 func NewStepGraph(steps []StepDecl) StepGraph {
-	return newStepGraph(steps, MaxSteps, MaxStepDependencies)
+	return newStepGraph(steps, MaxSteps, MaxStepDependencies, nil)
 }
 
 // newStepGraph is NewStepGraph with the limits as parameters, so that a
-// test can show the work stays linear beyond them.
-func newStepGraph(steps []StepDecl, maxSteps, maxDeps int) StepGraph {
-	var g StepGraph
+// test can show the work stays linear beyond them, and with the operation
+// counter of [StepGraph], nil when nothing counts.
+func newStepGraph(steps []StepDecl, maxSteps, maxDeps int, ops *int) StepGraph {
+	g := StepGraph{ops: ops}
 	list := func(code Code) StepGraph {
 		g.problem = code
 		g.diags = []StepDiagnostic{{Diagnostic: Diagnostic{Code: code, Severity: SeverityError}, Index: -1}}
@@ -157,6 +169,7 @@ func newStepGraph(steps []StepDecl, maxSteps, maxDeps int) StepGraph {
 
 	g.ids = make([]string, n)
 	g.index = make(map[string]int, n)
+	count(ops, n)
 	for i, s := range steps {
 		g.ids[i] = s.ID
 		switch {
@@ -181,6 +194,7 @@ func newStepGraph(steps []StepDecl, maxSteps, maxDeps int) StepGraph {
 	g.failure = make([]OnFailure, n)
 	g.condition = make([]bool, n)
 	for i, s := range steps {
+		count(ops, 1)
 		switch {
 		case !s.DependsOn.Set:
 			if i > 0 {
@@ -189,6 +203,7 @@ func newStepGraph(steps []StepDecl, maxSteps, maxDeps int) StepGraph {
 		case len(s.DependsOn.Values) > maxDeps:
 			report(i, CodeStepDependsOnLimit, SeverityError, "")
 		default:
+			count(ops, len(s.DependsOn.Values))
 			seen := make(map[string]bool, len(s.DependsOn.Values))
 			for _, name := range s.DependsOn.Values {
 				if seen[name] {
@@ -235,11 +250,18 @@ func newStepGraph(steps []StepDecl, maxSteps, maxDeps int) StepGraph {
 		}
 	}
 	for i, ds := range g.deps {
+		count(ops, 1+len(ds))
 		for _, j := range ds {
 			g.dependents[j] = append(g.dependents[j], i)
 		}
 	}
+	// loose is the first step that nothing depends on, n when the graph has
+	// a cycle through every step.
+	loose := n
 	for i := range steps {
+		if len(g.dependents[i]) == 0 && i < loose {
+			loose = i
+		}
 		if g.failure[i] == OnFailureContinue && len(g.dependents[i]) > 0 {
 			report(i, CodeStepContinueHasDependents, SeverityWarning, g.ids[g.dependents[i][0]])
 		}
@@ -249,21 +271,19 @@ func newStepGraph(steps []StepDecl, maxSteps, maxDeps int) StepGraph {
 	// cycle.
 	var cycles [][]int
 	if g.problem == "" {
-		if cycles = cyclicComponents(g.deps); len(cycles) == 0 {
-			g.order = topologicalOrder(g.deps, g.dependents)
+		if cycles = cyclicComponents(g.deps, ops); len(cycles) == 0 {
+			g.order = topologicalOrder(g.deps, g.dependents, ops)
 			// The default joins one step only. Where a step takes it right
 			// after a step that declares depends_on, an earlier branch may
-			// be left out of what it waits for.
-			for i := 1; i < n; i++ {
-				if steps[i].DependsOn.Set || !steps[i-1].DependsOn.Set {
-					continue
-				}
-				required := g.reach(i)
-				for j := range i - 1 {
-					if len(g.dependents[j]) == 0 && !required[j] {
-						report(i, CodeStepDefaultSkipsBranch, SeverityWarning, g.ids[j])
-						break
-					}
+			// be left out of what it waits for: a step before the one it
+			// joins that nothing depends on. No step waits for such a step,
+			// so this step does not either, and no walk of the graph is
+			// needed to know it. The first such step of the playbook is
+			// named, which keeps the pass at one comparison a step.
+			count(ops, n)
+			for i := 2; i < n; i++ {
+				if !steps[i].DependsOn.Set && steps[i-1].DependsOn.Set && loose < i-1 {
+					report(i, CodeStepDefaultSkipsBranch, SeverityWarning, g.ids[loose])
 				}
 			}
 		}
@@ -436,6 +456,7 @@ func (g StepGraph) reach(from int) []bool {
 	for len(stack) > 0 {
 		v := stack[len(stack)-1]
 		stack = stack[:len(stack)-1]
+		count(g.ops, 1+len(g.deps[v]))
 		for _, w := range g.deps[v] {
 			if !seen[w] {
 				seen[w] = true
@@ -463,7 +484,7 @@ func (h *intHeap) Pop() any {
 // topologicalOrder orders an acyclic graph so that every node comes after
 // its dependencies, taking the lowest position whenever several nodes can
 // come next.
-func topologicalOrder(deps, dependents [][]int) []int {
+func topologicalOrder(deps, dependents [][]int, ops *int) []int {
 	waiting := make([]int, len(deps))
 	ready := &intHeap{}
 	for i, ds := range deps {
@@ -476,6 +497,7 @@ func topologicalOrder(deps, dependents [][]int) []int {
 	for ready.Len() > 0 {
 		i := heap.Pop(ready).(int)
 		order = append(order, i)
+		count(ops, 1+len(dependents[i]))
 		for _, j := range dependents[i] {
 			if waiting[j]--; waiting[j] == 0 {
 				heap.Push(ready, j)
@@ -490,7 +512,7 @@ func topologicalOrder(deps, dependents [][]int) []int {
 // itself. Each component is sorted, and the components are ordered by their
 // first node. The search keeps its own stack, so a long chain does not
 // deepen the call stack.
-func cyclicComponents(adj [][]int) [][]int {
+func cyclicComponents(adj [][]int, ops *int) [][]int {
 	const unvisited = -1
 	n := len(adj)
 	index := make([]int, n)
@@ -521,6 +543,7 @@ func cyclicComponents(adj [][]int) [][]int {
 		for len(frames) > 0 {
 			top := len(frames) - 1
 			v := frames[top].node
+			count(ops, 1)
 			if k := frames[top].next; k < len(adj[v]) {
 				frames[top].next++
 				switch w := adj[v][k]; {

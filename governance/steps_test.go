@@ -863,7 +863,7 @@ func TestStepGraphStaysLinear(t *testing.T) {
 
 	// With the limit lifted: a chain as deep as it is long.
 	timed("a chain", func() {
-		g := newStepGraph(chain, n, MaxStepDependencies)
+		g := newStepGraph(chain, n, MaxStepDependencies, nil)
 		if !g.Usable() || len(g.Order()) != n {
 			t.Fatalf("chain: problem %q", g.Problem())
 		}
@@ -895,7 +895,7 @@ func TestStepGraphStaysLinear(t *testing.T) {
 				steps[i].DependsOn = List(ids[i+1])
 			}
 		}
-		g := newStepGraph(steps, n, MaxStepDependencies)
+		g := newStepGraph(steps, n, MaxStepDependencies, nil)
 		order := g.Order()
 		if !g.Usable() || len(order) != n || order[0] != ids[n-1] || order[n-1] != ids[0] {
 			t.Fatalf("reversed chain: problem %q", g.Problem())
@@ -906,7 +906,7 @@ func TestStepGraphStaysLinear(t *testing.T) {
 	timed("a cycle", func() {
 		steps := slices.Clone(chain)
 		steps[0].DependsOn = List(ids[n-1])
-		g := newStepGraph(steps, n, MaxStepDependencies)
+		g := newStepGraph(steps, n, MaxStepDependencies, nil)
 		if g.Problem() != CodeStepsCycle || len(g.Cycles()) != 1 || len(g.Cycles()[0]) != n {
 			t.Fatalf("cycle: problem %q, %d cycles", g.Problem(), len(g.Cycles()))
 		}
@@ -922,10 +922,10 @@ func TestStepGraphStaysLinear(t *testing.T) {
 		if g := NewStepGraph(steps); g.Problem() != CodeStepsLimit {
 			t.Fatalf("dense graph through the exported constructor: problem %q", g.Problem())
 		}
-		if g := newStepGraph(steps, m, MaxStepDependencies); g.Problem() != CodeStepDependsOnLimit {
+		if g := newStepGraph(steps, m, MaxStepDependencies, nil); g.Problem() != CodeStepDependsOnLimit {
 			t.Fatalf("dense graph with the step limit lifted: problem %q", g.Problem())
 		}
-		g := newStepGraph(steps, m, m)
+		g := newStepGraph(steps, m, m, nil)
 		if !g.Usable() || !slices.Equal(g.Order(), ids[:m]) {
 			t.Fatalf("dense graph: problem %q", g.Problem())
 		}
@@ -948,6 +948,51 @@ func TestStepGraphStaysLinear(t *testing.T) {
 			g.Requires(id)
 		}
 	})
+
+	// The work is also counted, so that the bound does not rest on a clock.
+	// Every second step takes the default right after a step that declares
+	// depends_on, and the first step is one that nothing depends on: each
+	// of those steps gets the warning that the default skips a branch. At
+	// the largest size that is read, and at n with the limit lifted, the
+	// steps and edges visited stay within six times their number. A walk of
+	// the graph for each warning would visit a quarter of the square of the
+	// steps: 65,000 visits at 512 steps, where 6,132 are allowed.
+	for _, size := range []int{MaxSteps, n} {
+		steps := make([]StepDecl, size)
+		steps[0], steps[1] = step(ids[0]), step(ids[1])
+		for i := 2; i < size; i++ {
+			if steps[i] = next(ids[i]); i%2 == 1 {
+				steps[i] = step(ids[i], ids[i-1])
+			}
+		}
+		var ops int
+		g := newStepGraph(steps, size, MaxStepDependencies, &ops)
+		warnings := 0
+		for _, d := range g.Diagnostics() {
+			if d.Code != CodeStepDefaultSkipsBranch {
+				continue
+			}
+			if warnings++; d.Ref != ids[0] || d.Index%2 != 0 {
+				t.Fatalf("%d steps: warning %+v", size, d)
+			}
+		}
+		edges := size - 2
+		if !g.Usable() || warnings != (size-1)/2 {
+			t.Fatalf("%d steps: problem %q, %d warnings, want %d", size, g.Problem(), warnings, (size-1)/2)
+		}
+		if limit := 6 * (size + edges); ops > limit {
+			t.Errorf("%d steps and %d edges: %d visits, more than %d", size, edges, ops, limit)
+		}
+		// The walk behind Requires is counted too: one walk visits each
+		// step and edge once.
+		ops = 0
+		if req, _ := g.Requires(ids[size-1]); len(req) != size-2 {
+			t.Fatalf("%d steps: the last step requires %d steps", size, len(req))
+		}
+		if ops > size+edges {
+			t.Errorf("%d steps: one walk made %d visits", size, ops)
+		}
+	}
 }
 
 // More records than steps are not read past the first that cannot belong.
