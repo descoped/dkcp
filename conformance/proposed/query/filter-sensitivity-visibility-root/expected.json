@@ -1,0 +1,31 @@
+{
+  "results": [
+    {
+      "unit_id": "bravo",
+      "score": 0,
+      "match_reason": []
+    }
+  ],
+  "excluded": [
+    {
+      "unit_id": "alpha",
+      "code": "sensitivity"
+    },
+    {
+      "unit_id": "charlie",
+      "code": "sensitivity"
+    }
+  ],
+  "_finding": [
+    "Q8"
+  ],
+  "_derivation": [
+    "The root declares visibility.default confidential. A unit-level visibility block replaces the root block (SPEC §3.8).",
+    "alpha: no visibility block of its own, and sensitivity public. The root default confidential and the unit's public disagree; the higher, confidential, is used. Above internal: left out.",
+    "bravo: its own visibility block replaces the root's; its default is public: kept.",
+    "charlie: declares nothing; the root default confidential applies. Above internal: left out.",
+    "No terms: score 0."
+  ],
+  "_open": true,
+  "_note": "For alpha the spec orders the two values both ways. The precedence list (SPEC.md:3104-3112) puts visibility.default above the unit-level sensitivity; SPEC.md:3114-3115 speaks only of both 'declared on a unit'; and every other root default yields to the unit's own value (SPEC.md:709, 729). With a filter that limits, the higher of the two is the reading that cannot return what an author meant to hold back."
+}

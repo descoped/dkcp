@@ -1,0 +1,30 @@
+# A root visibility.default applies to a unit without a visibility block; with a unit sensitivity the higher counts.
+# Proposed query fixture (Q8). The format is in ../README.md.
+kcp_version: "0.34"
+project: filter-sensitivity-visibility-root
+version: "1.0.0"
+
+visibility:
+  default: confidential
+
+units:
+  - id: alpha
+    path: docs/alpha.md
+    intent: "What is the incident log?"
+    scope: global
+    audience: [agent]
+    sensitivity: public
+
+  - id: bravo
+    path: docs/bravo.md
+    intent: "What is the release calendar?"
+    scope: global
+    audience: [agent]
+    visibility:
+      default: public
+
+  - id: charlie
+    path: docs/charlie.md
+    intent: "Where is the office?"
+    scope: global
+    audience: [agent]

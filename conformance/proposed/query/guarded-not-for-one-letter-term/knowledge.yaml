@@ -1,0 +1,16 @@
+# Under 'guarded' a one-letter term does not fire a not_for entry that only has the letter inside its words.
+# Proposed query fixture (Q9, Q12). The format is in ../README.md.
+kcp_version: "0.34"
+project: guarded-not-for-one-letter-term
+version: "1.0.0"
+
+units:
+  - id: alpha
+    path: docs/alpha.md
+    intent: "How do I rotate an API key?"
+    scope: global
+    audience: [agent]
+    triggers: [rotate]
+    not_for:
+      - "Rotating invoices in the billing system"
+    not_for_strict: true

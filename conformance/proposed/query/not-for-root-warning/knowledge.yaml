@@ -1,0 +1,16 @@
+# A root-level not_for that matches changes no unit; the response carries a warning.
+# Proposed query fixture (Q9). The format is in ../README.md.
+kcp_version: "0.34"
+project: not-for-root-warning
+version: "1.0.0"
+
+not_for:
+  - "Billing and invoicing questions"
+
+units:
+  - id: alpha
+    path: docs/alpha.md
+    intent: "How is billing configured?"
+    scope: global
+    audience: [agent]
+    triggers: [payments]

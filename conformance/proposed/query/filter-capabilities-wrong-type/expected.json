@@ -1,0 +1,30 @@
+{
+  "results": [
+    {
+      "unit_id": "bravo",
+      "score": 0,
+      "match_reason": []
+    },
+    {
+      "unit_id": "charlie",
+      "score": 0,
+      "match_reason": []
+    }
+  ],
+  "excluded": [
+    {
+      "unit_id": "alpha",
+      "code": "capabilities"
+    }
+  ],
+  "_finding": [
+    "Q11",
+    "P1"
+  ],
+  "_derivation": [
+    "alpha writes requires_capabilities as text, not as a list. What it requires cannot be read. The field limits who may load the unit, so it is read to deny (rule R3): the unit fails the capability filter whatever the agent has.",
+    "bravo requires tool:kubectl, which the agent has: kept. charlie requires nothing: kept.",
+    "No terms: score 0, declaration order."
+  ],
+  "_note": "Reading the wrong-typed field as 'not declared' returns alpha to every agent. Without has_capabilities in the request there is no capability filter, and alpha is returned."
+}

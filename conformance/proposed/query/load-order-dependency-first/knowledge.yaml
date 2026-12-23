@@ -1,0 +1,25 @@
+# load_order lists the results with every unit after the units it depends on.
+# Proposed query fixture (Q3). The format is in ../README.md.
+kcp_version: "0.34"
+project: load-order-dependency-first
+version: "1.0.0"
+
+units:
+  - id: alpha
+    path: docs/alpha.md
+    intent: "How do I deploy the service?"
+    scope: global
+    audience: [agent]
+    depends_on: [bravo]
+
+  - id: bravo
+    path: docs/bravo.md
+    intent: "What does deploy mean here?"
+    scope: global
+    audience: [agent]
+
+  - id: charlie
+    path: docs/charlie.md
+    intent: "Where is the office?"
+    scope: global
+    audience: [agent]

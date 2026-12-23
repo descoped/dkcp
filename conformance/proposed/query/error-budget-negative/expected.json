@@ -1,0 +1,11 @@
+{
+  "error": "max_token_budget_negative",
+  "_finding": [
+    "Q4"
+  ],
+  "_derivation": [
+    "max_token_budget is -1. A budget of 0 is the most restrictive budget; below it there is nothing to mean."
+  ],
+  "_open": true,
+  "_note": "The spec names one request error, temporal_query_conflict (SPEC.md:4463-4465), and says nothing about a request that is wrong in another way. Ignoring the value would answer another question than the one asked, so the request is refused. The code is this suite's."
+}

@@ -1,0 +1,27 @@
+# A summary whose strict not_for matches the request is not returned in place of its original.
+# Proposed query fixture (Q5, Q9). The format is in ../README.md.
+kcp_version: "0.34"
+project: budget-summary-strict-not-for
+version: "1.0.0"
+
+units:
+  - id: alpha
+    path: docs/alpha.md
+    intent: "How do we ship the service?"
+    scope: global
+    audience: [agent]
+    triggers: [deploy]
+    hints:
+      token_estimate: 6000
+      summary_unit: alpha-tldr
+
+  - id: alpha-tldr
+    path: docs/alpha-tldr.md
+    intent: "What are the key points of shipping the service?"
+    scope: global
+    audience: [agent]
+    not_for:
+      - "Legacy pipeline"
+    not_for_strict: true
+    hints:
+      token_estimate: 300

@@ -1,0 +1,31 @@
+# A validity bound that cannot be read makes the unit never active, and does not fall back to the root.
+# Proposed query fixture (Q7, P1). The format is in ../README.md.
+kcp_version: "0.34"
+project: temporal-bound-wrong-type
+version: "1.0.0"
+
+temporal:
+  valid_from: "2020-01-01"
+
+units:
+  - id: alpha
+    path: docs/alpha.md
+    intent: "What was the travel policy?"
+    scope: global
+    audience: [agent]
+    temporal:
+      valid_from: [2026]
+
+  - id: bravo
+    path: docs/bravo.md
+    intent: "What will the travel policy be?"
+    scope: global
+    audience: [agent]
+    temporal:
+      valid_until: "2026-13-45"
+
+  - id: charlie
+    path: docs/charlie.md
+    intent: "Where is the office?"
+    scope: global
+    audience: [agent]

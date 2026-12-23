@@ -1,0 +1,24 @@
+{
+  "results": [],
+  "excluded": [
+    {
+      "unit_id": "alpha",
+      "code": "superseded"
+    },
+    {
+      "unit_id": "bravo",
+      "code": "sensitivity"
+    }
+  ],
+  "_finding": [
+    "Q6",
+    "Q8"
+  ],
+  "_derivation": [
+    "bravo is restricted, above the ceiling internal: left out.",
+    "alpha: its successor bravo is active and no audience is asked for, so it is selectable (SPEC.md:3563-3566) and alpha is left out.",
+    "Nothing is returned."
+  ],
+  "_open": true,
+  "_note": "'audience/access-eligible' is read by its words: the audience filter, and access. The request of SPEC §15.2 has no field for the access a caller has (the unit field `access`, SPEC §4.11), so nothing is checked for it. The sensitivity ceiling is not named. If 'access-eligible' was meant to cover it, alpha would be returned here."
+}

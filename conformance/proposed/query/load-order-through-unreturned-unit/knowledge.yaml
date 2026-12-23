@@ -1,0 +1,32 @@
+# A dependency counts when it runs through a unit that is not among the results.
+# Proposed query fixture (Q3). The format is in ../README.md.
+kcp_version: "0.34"
+project: load-order-through-unreturned-unit
+version: "1.0.0"
+
+units:
+  - id: alpha
+    path: docs/alpha.md
+    intent: "How do I deploy the service?"
+    scope: global
+    audience: [agent]
+    depends_on: [bravo]
+
+  - id: bravo
+    path: docs/bravo.md
+    intent: "How does the release team work?"
+    scope: global
+    audience: [human]
+    depends_on: [charlie]
+
+  - id: charlie
+    path: docs/charlie.md
+    intent: "What does deploy mean here?"
+    scope: global
+    audience: [agent]
+
+  - id: delta
+    path: docs/delta.md
+    intent: "Where is the office?"
+    scope: global
+    audience: [agent]

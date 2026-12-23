@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"unicode/utf8"
 
 	"github.com/descoped/dkcp/diag"
 	"github.com/descoped/dkcp/document"
@@ -183,6 +184,8 @@ authority: {read: initiative, summarize: initiative, modify: initiative, share_e
 indexing: open
 delegation: {max_depth: 5, require_capability_attenuation: false, require_delegation_proof: false, audit_chain: false, human_in_the_loop: {required: false}}
 temporal: {valid_from: "2020-01-01", valid_until: "2099-01-01"}
+freshness_policy: {max_age_days: 90, on_stale: warn}
+visibility: {default: public}
 units:
   - id: u
 `
@@ -258,6 +261,39 @@ units:
 				return "valid_until took the root value " + w.ValidUntil.Value()
 			}
 			return expect(w.ValidFrom.Value(), "2020-01-01")
+		}},
+		"temporal": {"temporal: always", func(m *manifest.Manifest, u *manifest.Unit) string {
+			w := m.EffectiveTemporal(u)
+			if !w.ValidFrom.IsInvalid() || !w.ValidUntil.IsInvalid() {
+				return "a bound took the root value: " + w.ValidFrom.Value() + " " + w.ValidUntil.Value()
+			}
+			return expect(w.ValidFrom.Raw(), "always")
+		}},
+		"validated": {"validated: [2026-01-01]", func(_ *manifest.Manifest, u *manifest.Unit) string {
+			if !u.Validated.IsInvalid() {
+				return "validated reads as " + u.Validated.Value()
+			}
+			return ""
+		}},
+		"freshness_policy": {"freshness_policy: 90", func(m *manifest.Manifest, u *manifest.Unit) string {
+			p := m.EffectiveFreshnessPolicy(u)
+			if !p.Value().MaxAgeDays.IsSet() || p.Value().OnStale.IsSet() {
+				return "the policy is not a set limit on its own, or it took a root field"
+			}
+			return expect(itoa(int(p.Value().MaxAgeDays.Value())), "0")
+		}},
+		"freshness_policy.max_age_days": {"freshness_policy: {max_age_days: soon, on_stale: block}", func(m *manifest.Manifest, u *manifest.Unit) string {
+			p := m.EffectiveFreshnessPolicy(u).Value()
+			if !p.MaxAgeDays.IsSet() {
+				return "max_age_days is not set"
+			}
+			return expect(itoa(int(p.MaxAgeDays.Value()))+" "+p.OnStale.Value(), "0 block")
+		}},
+		"visibility": {"visibility: public", func(m *manifest.Manifest, u *manifest.Unit) string {
+			return expect(m.EffectiveVisibility(u).Value().Default.Value(), "restricted")
+		}},
+		"visibility.default": {"visibility: {default: open}", func(m *manifest.Manifest, u *manifest.Unit) string {
+			return expect(m.EffectiveVisibility(u).Value().Default.Value(), "restricted")
 		}},
 	}
 	for _, field := range manifest.LimitingFields() {
@@ -504,8 +540,9 @@ func TestEffectiveTriggers(t *testing.T) {
 }
 
 // TestEffectiveTriggersLeaveOutEmptyAndRepeated: an empty trigger is not a
-// trigger, and two triggers that differ only in letter case are one, in the
-// spelling that was written first (finding A2).
+// trigger, and two triggers that differ only in letter case, or only in how
+// an accented letter is encoded, are one, in the spelling that was written
+// first (finding A2).
 func TestEffectiveTriggersLeaveOutEmptyAndRepeated(t *testing.T) {
 	for name, tt := range map[string]struct {
 		written string
@@ -523,7 +560,11 @@ func TestEffectiveTriggersLeaveOutEmptyAndRepeated(t *testing.T) {
 		"sharp s is not two s":       {`[straße, strasse, STRASSE]`, []string{"straße", "strasse"}},
 		"a dotted I is not i":        {`[İstanbul, istanbul]`, []string{"İstanbul", "istanbul"}},
 		"white space is kept":        {`[" a ", a, "a b", ab]`, []string{" a ", "a", "a b", "ab"}},
-		"composed and decomposed":    {`["\u00E9", "e\u0301"]`, []string{"\u00E9", "e\u0301"}},
+		"composed and decomposed":    {`["\u00E9", "e\u0301"]`, []string{"\u00E9"}},
+		"decomposed and composed":    {`["e\u0301", "\u00E9", "E\u0301", "\u00C9"]`, []string{"e\u0301"}},
+		"composes after folding":     {`["J\u030C", "\u01F0"]`, []string{"J\u030C"}},
+		"the order of two marks":     {`["a\u0323\u0301", "a\u0301\u0323", "\u1EA1\u0301"]`, []string{"a\u0323\u0301"}},
+		"another accent is another":  {`["\u00E9", "e\u0300", e]`, []string{"\u00E9", "e\u0300", "e"}},
 		"nothing to change":          {`[a, b]`, []string{"a", "b"}},
 		"an entry that is not text":  {`[a, [b], c]`, []string{"a", "c"}},
 		"a number is text in a text": {`[1, 1.0, "1"]`, []string{"1", "1.0"}},
@@ -607,12 +648,17 @@ func TestEffectiveTriggersOrder(t *testing.T) {
 func TestTriggerKey(t *testing.T) {
 	for _, pair := range [][2]string{
 		{"OAuth2", "oauth2"}, {"ſ", "S"}, {"σ", "ς"}, {"\u212A", "k"}, {strings.Repeat("x", 60) + "a", strings.Repeat("X", 60) + "b"},
+		// One letter in two encodings: composed, and a base letter with a
+		// combining mark. Also when only the folded letter composes.
+		{"\u00E9", "e\u0301"}, {"\u00C9", "e\u0301"}, {"J\u030C", "\u01F0"}, {"\u212B", "\u00E5"},
 	} {
 		if manifest.TriggerKey(pair[0]) != manifest.TriggerKey(pair[1]) || manifest.TriggerKey(pair[0]) == "" {
 			t.Errorf("%q and %q must have one key", pair[0], pair[1])
 		}
 	}
-	for _, pair := range [][2]string{{"ß", "ss"}, {"İ", "i"}, {"a", " a"}, {"\u00E9", "e\u0301"}, {"a", "b"}} {
+	// Compatibility forms are not folded together: the normal form is Form C,
+	// not Form KC, so the ligature "ﬁ" is not "fi".
+	for _, pair := range [][2]string{{"ß", "ss"}, {"İ", "i"}, {"a", " a"}, {"\u00E9", "e"}, {"\uFB01", "fi"}, {"a", "b"}} {
 		if manifest.TriggerKey(pair[0]) == manifest.TriggerKey(pair[1]) {
 			t.Errorf("%q and %q must have two keys", pair[0], pair[1])
 		}
@@ -625,6 +671,11 @@ func TestTriggerKey(t *testing.T) {
 	// A key is at most the cut trigger: a long trigger costs no more.
 	if key := manifest.TriggerKey(strings.Repeat("A", 1<<20)); len(key) != 60 || key != manifest.TriggerKey(strings.Repeat("a", 60)) {
 		t.Errorf("key of %d bytes", len(key))
+	}
+	// The cut counts the code points as written, before the normal form: 60
+	// letters each written as two code points are cut to 30 letters.
+	if got, want := manifest.TriggerKey(strings.Repeat("e\u0301", 60)), strings.Repeat("\u00E9", 30); got != want {
+		t.Errorf("the key of a decomposed trigger has %d code points, want 30", utf8.RuneCountInString(got))
 	}
 }
 
@@ -760,5 +811,173 @@ units:
 	}
 	if !units[2].Validated.IsAbsent() {
 		t.Error("validated: ~ is absent")
+	}
+}
+
+// TestRootLimitingBlocksThatCannotBeRead: the three readings added for the
+// query hold at the root too, for every unit that writes nothing of its own,
+// and a unit's own readable block still replaces the root's.
+func TestRootLimitingBlocksThatCannotBeRead(t *testing.T) {
+	m, _ := parse(t, `
+project: p
+temporal: forever
+freshness_policy: {max_age_days: [90]}
+visibility: [public]
+units:
+  - id: inherits
+  - id: own
+    temporal: {valid_from: "2026-01-01"}
+    freshness_policy: {max_age_days: 30}
+    visibility: {default: internal}
+`)
+	units := m.Units.Value()
+	inherits, own := &units[0], &units[1]
+
+	if w := m.EffectiveTemporal(inherits); !w.ValidFrom.IsInvalid() || !w.ValidUntil.IsInvalid() {
+		t.Errorf("a unit under an unreadable root temporal block has readable bounds: %+v", w)
+	}
+	// The unit's own bound is read; the bound it does not write is the
+	// root's, which cannot be read.
+	if w := m.EffectiveTemporal(own); w.ValidFrom.Value() != "2026-01-01" || !w.ValidUntil.IsInvalid() {
+		t.Errorf("own temporal: valid_from %q, valid_until invalid %v", w.ValidFrom.Value(), w.ValidUntil.IsInvalid())
+	}
+	if p := m.EffectiveFreshnessPolicy(inherits).Value(); !p.MaxAgeDays.IsSet() || p.MaxAgeDays.Value() != 0 {
+		t.Errorf("inherited max_age_days = %v, set %v", p.MaxAgeDays.Value(), p.MaxAgeDays.IsSet())
+	}
+	if p := m.EffectiveFreshnessPolicy(own).Value(); p.MaxAgeDays.Value() != 30 {
+		t.Errorf("own max_age_days = %d", p.MaxAgeDays.Value())
+	}
+	if v := m.EffectiveVisibility(inherits).Value(); v.Default.Value() != "restricted" {
+		t.Errorf("inherited visibility default = %q", v.Default.Value())
+	}
+	if v := m.EffectiveVisibility(own).Value(); v.Default.Value() != "internal" {
+		t.Errorf("own visibility default = %q", v.Default.Value())
+	}
+
+	// Map shows the two that have a restrictive value.
+	plain := m.Map()
+	if got := plain["freshness_policy"].(map[string]any)["max_age_days"]; got != int64(0) {
+		t.Errorf("Map freshness_policy.max_age_days = %v (%T)", got, got)
+	}
+	if got := plain["visibility"].(map[string]any)["default"]; got != "restricted" {
+		t.Errorf("Map visibility.default = %v", got)
+	}
+	// The model still holds what was written.
+	if !m.Temporal.IsInvalid() || !m.Visibility.IsInvalid() || !m.FreshnessPolicy.Value().MaxAgeDays.IsInvalid() {
+		t.Error("an Effective method changed the model")
+	}
+}
+
+// TestSensitivityRank is the order of SPEC §4.12.
+func TestSensitivityRank(t *testing.T) {
+	for want, level := range []string{"public", "internal", "confidential", "restricted"} {
+		if got, ok := manifest.SensitivityRank(level); !ok || got != want {
+			t.Errorf("SensitivityRank(%q) = %d, %v", level, got, ok)
+		}
+	}
+	for _, level := range []string{"", "Public", "secret", " internal"} {
+		if _, ok := manifest.SensitivityRank(level); ok {
+			t.Errorf("SensitivityRank(%q) is ok", level)
+		}
+	}
+}
+
+// TestSensitivityForCeiling is one case per rule of the sensitivity a
+// ceiling is compared with: the visibility default before the flat field
+// (SPEC.md:3114), the default and no condition for a caller that names no
+// environment (SPEC.md:3099), the unit before the root, the higher of two
+// values that disagree, and unknown whenever a written value is not a level.
+func TestSensitivityForCeiling(t *testing.T) {
+	cases := []struct {
+		name, root, unit string
+		// want is the level, "" when it is unknown.
+		want string
+	}{
+		{"nothing declared", ``, ``, ""},
+		{"unit sensitivity", ``, `sensitivity: internal`, "internal"},
+		{"root compliance", `compliance: {sensitivity: confidential}`, ``, "confidential"},
+		{"unit before root compliance", `compliance: {sensitivity: restricted}`, `sensitivity: public`, "public"},
+		{"unit compliance block", ``, `compliance: {sensitivity: internal}`, "internal"},
+		{"unit compliance before root compliance", `compliance: {sensitivity: restricted}`, `compliance: {sensitivity: public}`, "public"},
+		{"unit sensitivity and compliance differ", ``, `sensitivity: public, compliance: {sensitivity: confidential}`, "confidential"},
+		{"unit compliance and sensitivity differ", ``, `sensitivity: restricted, compliance: {sensitivity: public}`, "restricted"},
+		{"unit compliance without sensitivity", `compliance: {sensitivity: internal}`, `compliance: {regulations: [GDPR]}`, "internal"},
+		{"unit compliance of a wrong type", `compliance: {sensitivity: public}`, `compliance: [public]`, ""},
+		{"unit compliance sensitivity of a wrong type", `compliance: {sensitivity: public}`, `compliance: {sensitivity: [public]}`, ""},
+		{"unit sensitivity of a wrong type", `compliance: {sensitivity: public}`, `sensitivity: [public]`, ""},
+		{"unit sensitivity outside the vocabulary", `compliance: {sensitivity: public}`, `sensitivity: secret`, ""},
+		{"one unit value unreadable, the other readable", ``, `sensitivity: public, compliance: {sensitivity: secret}`, ""},
+		{"root compliance of a wrong type", `compliance: public`, ``, ""},
+		{"root sensitivity outside the vocabulary", `compliance: {sensitivity: open}`, ``, ""},
+		{"root sensitivity of a wrong type", `compliance: {sensitivity: [public]}`, ``, ""},
+
+		{"own visibility default raises", ``, `sensitivity: public, visibility: {default: confidential}`, "confidential"},
+		{"own visibility default lowers", ``, `sensitivity: restricted, visibility: {default: internal}`, "internal"},
+		{"own visibility without default", ``, `sensitivity: internal, visibility: {conditions: []}`, "internal"},
+		{"own visibility default alone", ``, `visibility: {default: internal}`, "internal"},
+		{"own visibility of a wrong type", ``, `sensitivity: public, visibility: confidential`, ""},
+		{"own visibility default of a wrong type", ``, `sensitivity: public, visibility: {default: [public]}`, ""},
+		{"own visibility default outside the vocabulary", ``, `sensitivity: public, visibility: {default: hidden}`, ""},
+		{"a condition that lowers is not read",
+			``, `visibility: {default: internal, conditions: [{when: {environment: dev}, then: {sensitivity: public}}]}`, "internal"},
+		{"a condition that raises is not read",
+			``, `visibility: {default: public, conditions: [{when: {environment: prod}, then: {sensitivity: restricted}}]}`, "public"},
+
+		{"root visibility default", `visibility: {default: confidential}`, ``, "confidential"},
+		{"root visibility before root compliance",
+			"visibility: {default: internal}\ncompliance: {sensitivity: restricted}", ``, "internal"},
+		{"root visibility and a higher unit sensitivity", `visibility: {default: public}`, `sensitivity: restricted`, "restricted"},
+		{"root visibility and a lower unit sensitivity", `visibility: {default: restricted}`, `sensitivity: public`, "restricted"},
+		{"root visibility and a unit compliance sensitivity", `visibility: {default: internal}`, `compliance: {sensitivity: confidential}`, "confidential"},
+		{"own visibility replaces the root block",
+			`visibility: {default: restricted}`, `sensitivity: internal, visibility: {conditions: []}`, "internal"},
+		{"own visibility default before the root block",
+			`visibility: {default: restricted}`, `visibility: {default: public}`, "public"},
+		{"root visibility of a wrong type", `visibility: public`, `sensitivity: public`, ""},
+		{"root visibility of a wrong type, nothing on the unit", `visibility: public`, ``, ""},
+		{"root visibility default outside the vocabulary", "visibility: {default: open}\ncompliance: {sensitivity: public}", ``, ""},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			unit := "  - {id: a"
+			if tc.unit != "" {
+				unit += ", " + tc.unit
+			}
+			m, _ := parse(t, "project: p\n"+tc.root+"\nunits:\n"+unit+"}\n")
+			level, known := m.SensitivityForCeiling(&m.Units.Value()[0])
+			if known != (tc.want != "") || level != tc.want {
+				t.Errorf("SensitivityForCeiling = %q, %v; want %q", level, known, tc.want)
+			}
+		})
+	}
+}
+
+// TestUnreadableSensitivityHasTwoReadings pins the two readings of a
+// sensitivity that is written and cannot be read, side by side. The label
+// is restricted, the strictest label there is (EffectiveSensitivity, the
+// pair limiting-fields/sensitivity-wrong-type). The rank under a ceiling is
+// unknown, which is above every ceiling (SensitivityForCeiling): with the
+// label as the rank, a ceiling of restricted would let the unit through.
+// A unit that writes nothing is unknown in both.
+func TestUnreadableSensitivityHasTwoReadings(t *testing.T) {
+	for _, written := range []string{`[restricted]`, `secret`, `3`, `{level: public}`, `""`, `Restricted`} {
+		t.Run(written, func(t *testing.T) {
+			m, _ := parse(t, "project: p\ncompliance: {sensitivity: public}\nunits:\n  - {id: a, sensitivity: "+written+"}\n")
+			u := &m.Units.Value()[0]
+			if label, ok := m.EffectiveSensitivity(u).Get(); !ok || label != manifest.SensitivityRestricted {
+				t.Errorf("EffectiveSensitivity = %q, %v; want restricted", label, ok)
+			}
+			if level, known := m.SensitivityForCeiling(u); known || level != "" {
+				t.Errorf("SensitivityForCeiling = %q, %v; want unknown", level, known)
+			}
+		})
+	}
+	m, _ := parse(t, "project: p\nunits:\n  - {id: a}\n")
+	u := &m.Units.Value()[0]
+	if !m.EffectiveSensitivity(u).IsAbsent() {
+		t.Error("nothing written: the label must not be set")
+	}
+	if _, known := m.SensitivityForCeiling(u); known {
+		t.Error("nothing written: the rank must be unknown")
 	}
 }

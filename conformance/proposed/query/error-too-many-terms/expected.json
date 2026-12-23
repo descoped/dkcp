@@ -1,0 +1,11 @@
+{
+  "error": "too_many_terms",
+  "_finding": [
+    "Q1"
+  ],
+  "_derivation": [
+    "The request has 65 terms, t01 to t65. The limit is 64: the cost of a query is the size of the manifest times the number of terms."
+  ],
+  "_open": true,
+  "_note": "The spec names one request error, temporal_query_conflict (SPEC.md:4463-4465), and says nothing about a request that is wrong in another way. Ignoring the value would answer another question than the one asked, so the request is refused. The code is this suite's."
+}

@@ -1,0 +1,22 @@
+# An as_of that is an instant of today is not the default evaluation: it can leave out a unit that today's date keeps.
+# Proposed query fixture (Q7). The format is in ../README.md.
+kcp_version: "0.34"
+project: temporal-as-of-instant-of-today
+version: "1.0.0"
+
+units:
+  - id: alpha
+    path: docs/alpha.md
+    intent: "Where is the office?"
+    scope: global
+    audience: [agent]
+    temporal:
+      valid_from: "2026-07-01T10:00:00Z"
+
+  - id: bravo
+    path: docs/bravo.md
+    intent: "Where was the office?"
+    scope: global
+    audience: [agent]
+    temporal:
+      valid_until: "2026-06-30"

@@ -4,7 +4,8 @@ import (
 	"reflect"
 	"slices"
 	"strings"
-	"unicode"
+
+	"github.com/descoped/dkcp/internal/textform"
 )
 
 // The values of the closed vocabularies that have a default or an order.
@@ -77,9 +78,12 @@ const (
 //     of white space has read no trigger.
 //  3. An entry that equals an earlier one without regard to letter case is
 //     left out, and the earlier spelling stays as written (SPEC §4.9:
-//     "Trigger values are case-insensitive for matching"). Entries that
-//     differ only after the cut are one trigger to a consumer, so this
-//     comes after the cut.
+//     "Trigger values are case-insensitive for matching"). Two entries are
+//     equal when their TriggerKey is: the normal form a query term is
+//     matched in, so entries that differ only in letter case, or only in
+//     how an accented letter is encoded, are one. Entries that differ only
+//     after the cut are one trigger to a consumer, so this comes after the
+//     cut.
 //  4. The first MaxTriggers entries that remain are the triggers of the
 //     unit (SPEC §4.9: "ignore triggers beyond the 20th").
 //
@@ -117,17 +121,22 @@ func (u *Unit) EffectiveTriggers() []string {
 }
 
 // TriggerKey returns the form in which the triggers of a unit are compared
-// with each other: the trigger cut to MaxTriggerLength code points and case
-// folded. It is "" for an empty trigger, one that holds nothing but white
-// space once it is cut. Two triggers with the same key are one trigger to a
-// consumer. EffectiveTriggers and the validator both use it, so that what
-// is reported is what is left out.
+// with each other: the trigger cut to MaxTriggerLength code points, in the
+// normal form of the core (Normalization Form C, simple case folding, Form
+// C again; internal/textform, finding Q2). It is "" for an empty trigger,
+// one that holds nothing but white space once it is cut. Two triggers with
+// the same key are one trigger to a consumer. EffectiveTriggers and the
+// validator both use it, so that what is reported is what is left out.
 //
-// The folding is Unicode simple case folding from the standard library:
-// one code point for one, so "OAuth2" equals "oauth2" and "ſ" equals "s",
-// while "ß" and "ss", and "İ" and "i", stay different (finding Q2). The
-// reference is the normal form the query engine matches on (NFC, case
-// fold, NFC). When that lands in the core, this function takes it over.
+// The query matches a term against a trigger in the same normal form, from
+// the same function. Two triggers with one key therefore match exactly the
+// same terms, and two triggers with different keys can be told apart by a
+// term: "OAuth2" equals "oauth2", "ſ" equals "s", and "é" written as one
+// code point equals "é" written as "e" and a combining accent, while "ß"
+// and "ss", and "İ" and "i", stay different.
+//
+// The cut is made on the trigger as written, before the normal form: SPEC
+// §4.9 counts the characters of the value in the file.
 func TriggerKey(trigger string) string {
 	return triggerKey(cutCodePoints(trigger, MaxTriggerLength))
 }
@@ -139,15 +148,7 @@ func triggerKey(cut string) string {
 	if strings.TrimSpace(cut) == "" {
 		return ""
 	}
-	return strings.Map(func(r rune) rune {
-		// The smallest code point of the case orbit that
-		// unicode.SimpleFold walks stands for all of them.
-		smallest := r
-		for next := unicode.SimpleFold(r); next != r; next = unicode.SimpleFold(next) {
-			smallest = min(smallest, next)
-		}
-		return smallest
-	}, cut)
+	return textform.Normalize(cut)
 }
 
 // cutCodePoints returns the first n code points of s.
@@ -224,14 +225,31 @@ func (m *Manifest) EffectiveRateLimits(u *Unit) Opt[RateLimits] {
 
 // EffectiveFreshnessPolicy is the unit's freshness policy, or the root
 // block, replaced as a whole (SPEC §3.7).
+//
+// The policy limits what a filter on staleness returns. A max_age_days that
+// is written and cannot be read, or a block that is not a mapping, reads as
+// an age limit of 0 days, and the unit's unreadable policy does not fall
+// back to the root's.
 func (m *Manifest) EffectiveFreshnessPolicy(u *Unit) Opt[FreshnessPolicy] {
-	return firstSet(u.FreshnessPolicy, m.FreshnessPolicy)
+	if !u.FreshnessPolicy.IsAbsent() {
+		return restrictFreshnessPolicy(u.FreshnessPolicy)
+	}
+	return restrictFreshnessPolicy(m.FreshnessPolicy)
 }
 
 // EffectiveVisibility is the unit's visibility block, or the root block,
 // replaced as a whole (SPEC §3.8).
+//
+// Visibility limits. A default that is written and cannot be read, or a
+// block that is not a mapping, reads as the default restricted, and the
+// unit's unreadable block does not fall back to the root's. The conditions
+// are as written. SensitivityForCeiling gives the sensitivity of a unit
+// with the visibility default taken into account.
 func (m *Manifest) EffectiveVisibility(u *Unit) Opt[Visibility] {
-	return firstSet(u.Visibility, m.Visibility)
+	if !u.Visibility.IsAbsent() {
+		return restrictVisibility(u.Visibility)
+	}
+	return restrictVisibility(m.Visibility)
 }
 
 // EffectiveAuthority is the unit's authority block, or the root block,
@@ -261,9 +279,11 @@ func (m *Manifest) EffectiveDiscovery(u *Unit) Discovery {
 // valid_from and valid_until limit when the unit is active. A bound that is
 // written on the unit and has the wrong type does not take the root value:
 // it stays invalid in the result, and a consumer treats a unit with an
-// invalid bound as never active.
+// invalid bound as never active. A temporal block that is written and is
+// not a mapping, on the unit or at the root, reads as a block whose two
+// bounds are invalid: what it was meant to limit cannot be known.
 func (m *Manifest) EffectiveTemporal(u *Unit) Temporal {
-	return mergeFields(u.Temporal, m.Temporal, "valid_from", "valid_until")
+	return mergeFields(restrictTemporal(u.Temporal), restrictTemporal(m.Temporal), "valid_from", "valid_until")
 }
 
 // EffectiveDelegation is the unit's delegation block with every field it
@@ -299,6 +319,13 @@ func (m *Manifest) EffectiveCompliance(u *Unit) Compliance {
 // wrong type or outside the vocabulary, reads as restricted. The
 // specification says to ignore an unknown value (SPEC §4.12), which would
 // let a misspelled "restricted" fall back to a lower root value.
+//
+// The result is the label to show and to gate a single unit on. It is not
+// the value to compare with a ceiling ("nothing above internal"): for that
+// use SensitivityForCeiling, which reads the visibility block first and
+// gives an unreadable value as unknown, above every ceiling. Under a
+// ceiling of restricted the label restricted would let the unit through,
+// although nobody could read its level.
 func (m *Manifest) EffectiveSensitivity(u *Unit) Opt[string] {
 	if !u.Sensitivity.IsAbsent() {
 		return restrictText(u.Sensitivity, isSensitivity, SensitivityRestricted)

@@ -24,8 +24,9 @@ second implementation: written from the specification and its conformance suite,
    programs can match. Messages may change; codes may not.
 5. **Bounded input.** Every read has a size limit, every graph walk a depth and count limit. Unit files are read
    only through `os.Root`.
-6. **Small dependency surface.** The core has one third-party dependency, the YAML parser. Everything else is the
-   Go standard library. A new dependency needs a reason in the pull request.
+6. **Small dependency surface.** The core has two third-party dependencies: the YAML parser, and
+   `golang.org/x/text/unicode/norm` for the Unicode normal form the query matches on (the standard library has no
+   normalisation). Everything else is the Go standard library. A new dependency needs a reason in the pull request.
 7. **Read a library's current documentation before using its API** (the YAML library, `crypto/mldsa`, `os.Root`,
    the MCP SDK).
 8. **Tests come with the code:** one named test per rule, table-driven where the rule has cases, golden files in
@@ -40,7 +41,7 @@ Three Go modules. The split is by what may be imported.
 
 | Module | Path | May import |
 |---|---|---|
-| core | `.` (package `dkcp`) | standard library, the YAML parser |
+| core | `.` (package `dkcp`) | standard library, the YAML parser, `golang.org/x/text` |
 | author | `author/` | core, `github.com/descoped/llm-client/go` |
 | command | `cmd/dkcp/` | core, author, the MCP Go SDK, SQLite |
 
@@ -49,9 +50,9 @@ positions), `manifest` (typed model), `validate`, `query`, `temporal`, `integrit
 (envelope, registry, verify, sign), `trust` (allowlist, tiers), `governance`, `compose`, `render`, `federation`,
 `yamledit` (byte-exact edits of a YAML file), `sync`. Dependencies point one way: `diag`, `integrity`, `temporal`,
 `governance`, `signature` and `yamledit` know nothing above them; `document` knows only `diag`; `manifest` knows
-only `document` and `diag`; `validate` adds `temporal`, `federation/netguard`, `integrity` and `signature` (the
-envelope parser only, never a trust decision). `internal/rootfs` holds the two file-system helpers that `integrity`
-and `validate` share.
+only `document`, `diag` and `internal/textform` (the one normal form for comparing text); `validate` adds
+`temporal`, `federation/netguard`, `integrity` and `signature` (the envelope parser only, never a trust decision);
+`query` adds `temporal`. `internal/rootfs` holds the two file-system helpers that `integrity` and `validate` share.
 
 ## Commands
 

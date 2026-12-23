@@ -1,0 +1,103 @@
+{
+  "scoring": "baseline",
+  "results": [
+    {
+      "unit_id": "deploy-guide",
+      "score": 9,
+      "path": "docs/deploy-guide.md",
+      "token_estimate": 1200,
+      "summary_unit": null,
+      "match_reason": [
+        "id",
+        "intent",
+        "path",
+        "trigger"
+      ],
+      "source_manifest": null
+    },
+    {
+      "unit_id": "internal-deploy",
+      "score": 4,
+      "path": "docs/internal.md",
+      "token_estimate": null,
+      "summary_unit": null,
+      "match_reason": [
+        "id",
+        "intent"
+      ],
+      "source_manifest": null
+    },
+    {
+      "unit_id": "concepts",
+      "score": 3,
+      "path": "docs/concepts.md",
+      "token_estimate": null,
+      "summary_unit": null,
+      "match_reason": [
+        "intent"
+      ],
+      "source_manifest": null
+    },
+    {
+      "unit_id": "deploy-runbook-tldr",
+      "score": 3,
+      "path": "runbooks/prod-tldr.md",
+      "token_estimate": 300,
+      "summary_unit": null,
+      "match_reason": [
+        "alias",
+        "id",
+        "trigger"
+      ],
+      "caution": "not_for match: 'Legacy pipeline'",
+      "substituted_for": "deploy-runbook",
+      "source_manifest": null
+    }
+  ],
+  "excluded": [
+    {
+      "unit_id": "deploy-runbook",
+      "code": "over_budget"
+    },
+    {
+      "unit_id": "old-deploy",
+      "code": "outside_validity"
+    },
+    {
+      "unit_id": "unrelated",
+      "code": "no_match"
+    }
+  ],
+  "load_order": [
+    "concepts",
+    "deploy-guide",
+    "internal-deploy",
+    "deploy-runbook-tldr"
+  ],
+  "budget_exact": false,
+  "budget_used": 1751,
+  "warnings": [
+    {
+      "code": "duplicate_unit_id",
+      "severity": "warning",
+      "message": "units[6] repeats the id of an earlier unit and is ignored; the first wins",
+      "path": "units[6]",
+      "unit": "deploy-guide",
+      "line": 37,
+      "column": 5
+    },
+    {
+      "code": "federation_scope_local",
+      "severity": "warning",
+      "message": "federation_scope: declared is answered as local; this engine queries one manifest"
+    },
+    {
+      "code": "manifest_not_for_match",
+      "severity": "warning",
+      "message": "the manifest says it is not for 'Rollback of the legacy pipeline'; another manifest may be the place to search",
+      "path": "not_for",
+      "line": 4,
+      "column": 10
+    }
+  ]
+}

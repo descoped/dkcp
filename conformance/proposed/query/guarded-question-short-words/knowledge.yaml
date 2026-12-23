@@ -1,0 +1,20 @@
+# Under the scorer 'guarded' the short words of a question match whole words only.
+# Proposed query fixture (Q1, Q12). The format is in ../README.md.
+kcp_version: "0.34"
+project: guarded-question-short-words
+version: "1.0.0"
+
+units:
+  - id: alpha
+    path: docs/alpha.md
+    intent: "How do I build the Java reference parser?"
+    scope: global
+    audience: [agent]
+    triggers: [java, parser]
+
+  - id: bravo
+    path: docs/basis.md
+    intent: "Parsing and serialisation of manifests"
+    scope: global
+    audience: [agent]
+    triggers: [serialisation, parsing basics]

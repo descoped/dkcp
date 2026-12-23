@@ -1,0 +1,12 @@
+# More than 64 terms are refused.
+# Proposed query fixture (Q1). The format is in ../README.md.
+kcp_version: "0.34"
+project: error-too-many-terms
+version: "1.0.0"
+
+units:
+  - id: alpha
+    path: docs/alpha.md
+    intent: "Where is the office?"
+    scope: global
+    audience: [agent]

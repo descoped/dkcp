@@ -1,0 +1,27 @@
+{
+  "results": [
+    {
+      "unit_id": "bravo",
+      "score": 0,
+      "match_reason": []
+    }
+  ],
+  "excluded": [
+    {
+      "unit_id": "alpha",
+      "code": "stale"
+    }
+  ],
+  "_finding": [
+    "Q7",
+    "Q10"
+  ],
+  "_derivation": [
+    "Today is 2026-07-01; as_of is 2026-05-15. Neither unit has a validity window, so both are active on as_of.",
+    "alpha: validated 2026-05-01, 61 days before today (30 days to 31 May, 30 in June, 1 July). 61 > 30: stale.",
+    "bravo: validated 2026-06-20, 11 days before today: not stale.",
+    "No terms: score 0."
+  ],
+  "_open": true,
+  "_note": "SPEC.md:4181 computes staleness from 'today'; SPEC §15.13 gives as_of to the validity window and does not mention staleness. On as_of alpha was validated 14 days earlier and would not be stale, and bravo would have a validated date in the future. Today is used: the question exclude_stale answers is whether the content has been checked recently, which does not move with the date being asked about."
+}

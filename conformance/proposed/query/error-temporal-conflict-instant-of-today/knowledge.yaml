@@ -1,0 +1,22 @@
+# An as_of that is an instant of today, with include_all_temporal, is temporal_query_conflict.
+# Proposed query fixture (Q7, Q10). The format is in ../README.md.
+kcp_version: "0.34"
+project: error-temporal-conflict-instant-of-today
+version: "1.0.0"
+
+units:
+  - id: alpha
+    path: docs/alpha.md
+    intent: "Where is the office?"
+    scope: global
+    audience: [agent]
+    temporal:
+      valid_from: "2026-07-01T10:00:00Z"
+
+  - id: bravo
+    path: docs/bravo.md
+    intent: "Where was the office?"
+    scope: global
+    audience: [agent]
+    temporal:
+      valid_until: "2026-06-30"

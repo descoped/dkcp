@@ -1,0 +1,181 @@
+{
+  "_note": "Finding Q12, with C2, in docs/spec-findings.md. The step from a question in free text to the terms of a query (SPEC §15.2), which the spec does not define and the two reference tools do differently. The rule: put the text in the normal form of matching (Normalization Form C, simple case folding, Form C again; finding Q2); split on Unicode white space (the White_Space property); trim every character of general category P (punctuation) or S (symbol) from both ends of each word; drop a word with nothing left and a word that repeats an earlier one; keep the order of first appearance. No word is dropped for being short or common. `text` is the question and `terms` the expected terms, in order. Every expected value was derived by hand from the rule; none was produced by the code under test.",
+  "finding": "Q12",
+  "spec": "SPEC.md §15.2",
+  "vectors": [
+    {
+      "name": "plain-question",
+      "text": "How do I deploy?",
+      "terms": ["how", "do", "i", "deploy"],
+      "note": "The usage example of the reference CLI. Case is folded and the question mark is trimmed, so the term is 'deploy' and matches a trigger 'deploy'. In the reference tools the term is 'deploy?' and matches nothing."
+    },
+    {
+      "name": "one-letter-word-kept",
+      "text": "Can I export analytics in bulk?",
+      "terms": ["can", "i", "export", "analytics", "in", "bulk"],
+      "note": "The one-letter word 'I' and the two-letter word 'in' stay. The reference CLI drops words of two characters or fewer; the reference bridge keeps them, and 'i' then fires every not_for entry with the letter i in it. Keeping them is safe here because not_for matches whole words."
+    },
+    {
+      "name": "comma",
+      "text": "deploy, then verify",
+      "terms": ["deploy", "then", "verify"],
+      "note": "Punctuation at the end of a word is trimmed."
+    },
+    {
+      "name": "repeated-words",
+      "text": "Deploy the deploy DEPLOY service",
+      "terms": ["deploy", "the", "service"],
+      "note": "A word that repeats an earlier one after folding is dropped. The order is that of first appearance."
+    },
+    {
+      "name": "repeated-after-trimming",
+      "text": "deploy? deploy! (deploy)",
+      "terms": ["deploy"],
+      "note": "Words are compared after trimming, so three spellings give one term."
+    },
+    {
+      "name": "inner-punctuation-kept",
+      "text": "What is the end-user login for knowledge.yaml?",
+      "terms": ["what", "is", "the", "end-user", "login", "for", "knowledge.yaml"],
+      "note": "Only the ends of a word are trimmed. The hyphen in 'end-user' and the full stop in 'knowledge.yaml' stay; the question mark goes."
+    },
+    {
+      "name": "apostrophe-inside",
+      "text": "Why doesn't it work?",
+      "terms": ["why", "doesn't", "it", "work"],
+      "note": "An apostrophe inside a word stays."
+    },
+    {
+      "name": "quotes-and-brackets",
+      "text": "Where is \"the spec\" (v0.34)?",
+      "terms": ["where", "is", "the", "spec", "v0.34"],
+      "note": "Quotation marks and brackets are punctuation. '(v0.34)?' loses the bracket at the start and the bracket and the question mark at the end."
+    },
+    {
+      "name": "typographic-quotes",
+      "text": "What does \u201cload eligible\u201d mean \u2014 exactly?",
+      "terms": ["what", "does", "load", "eligible", "mean", "exactly"],
+      "note": "U+201C and U+201D are initial and final punctuation. The dash U+2014 stands alone and is dropped."
+    },
+    {
+      "name": "symbols-trimmed",
+      "text": "how do I use `kcp validate` with <manifest>?",
+      "terms": ["how", "do", "i", "use", "kcp", "validate", "with", "manifest"],
+      "note": "The grave accent and the angle brackets are of category S (symbol), not P. They are trimmed too: the ASCII characters that C calls punctuation are split between the two categories."
+    },
+    {
+      "name": "word-of-punctuation-only",
+      "text": "deploy - or -- rollback ...",
+      "terms": ["deploy", "or", "rollback"],
+      "note": "A word with nothing left after trimming is dropped."
+    },
+    {
+      "name": "leading-hyphens",
+      "text": "what does --max-token-budget do",
+      "terms": ["what", "does", "max-token-budget", "do"],
+      "note": "The hyphens at the start are trimmed, the ones inside stay."
+    },
+    {
+      "name": "underscore",
+      "text": "the not_for field and _private_",
+      "terms": ["the", "not_for", "field", "and", "private"],
+      "note": "The underscore is connector punctuation (category Pc): kept inside a word, trimmed at the ends."
+    },
+    {
+      "name": "white-space-kinds",
+      "text": "deploy\tthe\nservice\u00a0now\u3000please",
+      "terms": ["deploy", "the", "service", "now", "please"],
+      "note": "A tab, a line feed, a no-break space (U+00A0) and an ideographic space (U+3000) all have the White_Space property."
+    },
+    {
+      "name": "zero-width-space-is-not-white-space",
+      "text": "deploy\u200bservice",
+      "terms": ["deploy\u200bservice"],
+      "note": "U+200B is a format character without the White_Space property. It does not split, and inside a word it is not trimmed."
+    },
+    {
+      "name": "empty",
+      "text": "",
+      "terms": [],
+      "note": "No text, no terms. A query with no terms matches every unit (SPEC.md:4054)."
+    },
+    {
+      "name": "nothing-but-punctuation",
+      "text": "  ?!  ...  ",
+      "terms": [],
+      "note": "Every word is dropped."
+    },
+    {
+      "name": "mixed-scripts",
+      "text": "Hvordan \u00e5pner jeg \u00abKundeservice\u00bb p\u00e5 \u65e5\u672c\u8a9e?",
+      "terms": ["hvordan", "\u00e5pner", "jeg", "kundeservice", "p\u00e5", "\u65e5\u672c\u8a9e"],
+      "note": "Norwegian and Japanese in one question. The guillemets U+00AB and U+00BB are punctuation. The Japanese word has no case and stays as it is."
+    },
+    {
+      "name": "no-spaces-between-words",
+      "text": "\u5982\u4f55\u90e8\u7f72\u670d\u52a1\uff1f",
+      "terms": ["\u5982\u4f55\u90e8\u7f72\u670d\u52a1"],
+      "note": "Chinese is written without spaces, so the question is one term; the full-width question mark U+FF1F is trimmed. The term matches a field that contains the whole of it. Finding the words needs a dictionary and is outside this rule."
+    },
+    {
+      "name": "arabic-question-mark",
+      "text": "\u0643\u064a\u0641 \u0623\u0646\u0634\u0631 \u0627\u0644\u062e\u062f\u0645\u0629\u061f",
+      "terms": ["\u0643\u064a\u0641", "\u0623\u0646\u0634\u0631", "\u0627\u0644\u062e\u062f\u0645\u0629"],
+      "note": "The Arabic question mark U+061F is punctuation. Arabic has no case."
+    },
+    {
+      "name": "composed-and-decomposed",
+      "text": "cafe\u0301 CAF\u00c9",
+      "terms": ["caf\u00e9"],
+      "note": "The first word has an e and a combining acute, the second a composed capital. In normal form both are 'caf' and U+00E9, so there is one term."
+    },
+    {
+      "name": "final-sigma",
+      "text": "\u039f\u0394\u039f\u03a3 \u03bf\u03b4\u03bf\u03c2",
+      "terms": ["\u03bf\u03b4\u03bf\u03c3"],
+      "note": "Case folding maps the capital sigma and the final sigma U+03C2 to the sigma U+03C3, so the capitals and the lower-case word are one term. Lower-casing would keep the final sigma and give two."
+    },
+    {
+      "name": "sharp-s-is-not-ss",
+      "text": "Stra\u00dfe STRASSE",
+      "terms": ["stra\u00dfe", "strasse"],
+      "note": "Simple case folding leaves the sharp s as it is, so the two spellings are two terms (finding Q2)."
+    },
+    {
+      "name": "dotted-capital-i",
+      "text": "\u0130stanbul istanbul ISTANBUL",
+      "terms": ["\u0130stanbul", "istanbul"],
+      "note": "The dotted capital I U+0130 has no simple case folding and stays; the rest of the word is folded. 'ISTANBUL' folds to 'istanbul' in every locale and repeats the second word."
+    },
+    {
+      "name": "symbols-at-the-end-of-a-name",
+      "text": "Is C++ faster than C#?",
+      "terms": ["is", "c", "faster", "than"],
+      "note": "The cost of trimming symbols: 'C++' and 'C#?' both become 'c', and the second is dropped as a repeat. A caller that means the name passes it as a term of its own."
+    },
+    {
+      "name": "paths",
+      "text": "$HOME/.kcp and ~/.kcp",
+      "terms": ["home/.kcp", "and", "kcp"],
+      "note": "The dollar sign and the tilde are symbols, the slash and the full stop punctuation. '$HOME/.kcp' loses the dollar sign only; '~/.kcp' loses the tilde, the slash and the full stop."
+    },
+    {
+      "name": "numbers",
+      "text": "Is 3.5 > 2?",
+      "terms": ["is", "3.5", "2"],
+      "note": "Digits are kept, with the full stop inside the number. The greater-than sign stands alone and is dropped."
+    },
+    {
+      "name": "url",
+      "text": "see https://example.com/docs.",
+      "terms": ["see", "https://example.com/docs"],
+      "note": "A URL has no white space and is one term. Only the full stop at the end is trimmed."
+    },
+    {
+      "name": "emoji",
+      "text": "deploy \ud83d\ude80 now",
+      "terms": ["deploy", "now"],
+      "note": "U+1F680 is a symbol (category So). It stands alone and is dropped."
+    }
+  ]
+}

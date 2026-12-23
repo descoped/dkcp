@@ -1,0 +1,39 @@
+{
+  "results": [
+    {
+      "unit_id": "bravo",
+      "score": 5,
+      "match_reason": [
+        "trigger"
+      ]
+    },
+    {
+      "unit_id": "alpha",
+      "score": 2,
+      "match_reason": [
+        "trigger"
+      ],
+      "caution": "not_for match: 'End-user login and session management'"
+    }
+  ],
+  "excluded": [],
+  "_finding": [
+    "Q9"
+  ],
+  "_derivation": [
+    "The manifest and the terms are those of not-for-multi-word-term; only the scorer differs. Both terms have three characters or more, so the scoring table matches them by substring.",
+    "alpha and bravo, term 'authentication': the trigger 'authentication' contains it +5; the intents have 'authenticate', not 'authentication'; ids and paths do not. Term 'session management': nothing contains it. Both score 5.",
+    "alpha: the entry 'End-user login and session management' contains 'session management', which begins after a space and ends at the end of the entry. The entry matches: max(1, floor(5 / 2)) = 2, with a caution.",
+    "bravo: the entry 'Obsession management for collectors' contains the letters 'session management', but they begin inside the word 'Obsession'. Under 'guarded' the entry does not match.",
+    "Sort: bravo 5, alpha 2."
+  ],
+  "_spec_differs": [
+    {
+      "line": "SPEC.md:4372-4373",
+      "quote": "case-insensitive substring, the same matching basis as §15.4",
+      "difference": "By substring the entry of bravo matches too: both units score 2 with a caution and stay in declaration order, alpha first. That is the result of the baseline scorer, pinned by not-for-multi-word-term."
+    }
+  ],
+  "_open": true,
+  "_note": "The scorer 'guarded' is a proposal (findings Q1 and Q9). It differs from the baseline in two steps: in the scoring table a term of fewer than three code points matches a field only as a whole word, and in the not_for step an entry matches a term only where the term begins and ends at word boundaries of the entry. The spec defines neither."
+}

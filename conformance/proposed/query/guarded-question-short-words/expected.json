@@ -1,0 +1,37 @@
+{
+  "results": [
+    {
+      "unit_id": "alpha",
+      "score": 8,
+      "match_reason": [
+        "intent",
+        "trigger"
+      ]
+    }
+  ],
+  "excluded": [
+    {
+      "unit_id": "bravo",
+      "code": "no_match"
+    }
+  ],
+  "_finding": [
+    "Q1",
+    "Q12"
+  ],
+  "_derivation": [
+    "The terms are the words of the question 'Is there a Java implementation?'. 'is' and 'a' have fewer than three characters and match whole words only.",
+    "alpha, 'is': no field has the word = 0. 'there': none. 'a': the letter is in 'java', 'parser', 'alpha' and the intent, but no field has the word 'a' = 0. 'java': the trigger +5, the intent +3 = 8. 'implementation': none. Score 8.",
+    "bravo, 'is': the letters are in 'serialisation' and in 'basis', but no field has the word 'is' = 0. 'a': no field has the word = 0. 'there', 'java', 'implementation': none. Score 0, left out.",
+    "A word is a run of letters, digits and marks, so the words of the path 'docs/basis.md' are docs, basis and md."
+  ],
+  "_spec_differs": [
+    {
+      "line": "SPEC.md:4129-4133",
+      "quote": "any trigger contains the term",
+      "difference": "By the table as written bravo scores 18 and alpha 17: case score-short-terms-substring, which has the same manifest and terms."
+    }
+  ],
+  "_open": true,
+  "_note": "The scorer 'guarded' is a proposal (finding Q1): the scoring table as written, with one change: a term of fewer than three code points matches a field only as a whole word. Under it a not_for entry also matches whole words only (finding Q9; the guarded-not-for- cases). The spec does not define it. Over the 30 questions of the interoperability harness it puts a unit that answers the question first for 28, where the table as written does for 23."
+}

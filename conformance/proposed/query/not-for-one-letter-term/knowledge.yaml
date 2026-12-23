@@ -1,0 +1,16 @@
+# By substring, as the spec says, a one-letter term fires a not_for entry that has the letter inside a word.
+# Proposed query fixture (Q9, Q12). The format is in ../README.md.
+kcp_version: "0.34"
+project: not-for-one-letter-term
+version: "1.0.0"
+
+units:
+  - id: alpha
+    path: docs/alpha.md
+    intent: "How do I rotate an API key?"
+    scope: global
+    audience: [agent]
+    triggers: [rotate]
+    not_for:
+      - "Rotating invoices in the billing system"
+    not_for_strict: true

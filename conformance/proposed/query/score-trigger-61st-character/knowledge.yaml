@@ -1,0 +1,13 @@
+# A trigger is read up to its 60th character, counted in code points.
+# Proposed query fixture (Q1, P8). The format is in ../README.md.
+kcp_version: "0.34"
+project: score-trigger-61st-character
+version: "1.0.0"
+
+units:
+  - id: alpha
+    path: docs/alpha.md
+    intent: "Which upgrade steps are due?"
+    scope: global
+    audience: [agent]
+    triggers: ["checklist for the quarterly kjøring of platform update north south"]

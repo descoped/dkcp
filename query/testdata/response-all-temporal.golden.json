@@ -1,0 +1,77 @@
+{
+  "scoring": "baseline",
+  "results": [
+    {
+      "unit_id": "deploy-guide",
+      "score": 9,
+      "path": "docs/deploy-guide.md",
+      "token_estimate": 1200,
+      "summary_unit": null,
+      "match_reason": [
+        "id",
+        "intent",
+        "path",
+        "trigger"
+      ],
+      "temporal": {
+        "recorded_at": "2026-03-28"
+      },
+      "source_manifest": null
+    },
+    {
+      "unit_id": "old-deploy",
+      "score": 9,
+      "path": "docs/old.md",
+      "token_estimate": null,
+      "summary_unit": null,
+      "match_reason": [
+        "id",
+        "intent",
+        "trigger"
+      ],
+      "temporal": {
+        "valid_until": "2026-01-01",
+        "recorded_at": "2026-03-28",
+        "superseded_by": "deploy-guide"
+      },
+      "source_manifest": null
+    }
+  ],
+  "excluded": [
+    {
+      "unit_id": "deploy-runbook",
+      "code": "limit"
+    },
+    {
+      "unit_id": "deploy-runbook-tldr",
+      "code": "limit"
+    },
+    {
+      "unit_id": "concepts",
+      "code": "limit"
+    },
+    {
+      "unit_id": "internal-deploy",
+      "code": "limit"
+    },
+    {
+      "unit_id": "unrelated",
+      "code": "no_match"
+    }
+  ],
+  "load_order": [
+    "deploy-guide",
+    "old-deploy"
+  ],
+  "warnings": [
+    {
+      "code": "duplicate_unit_id",
+      "severity": "warning",
+      "message": "units[6] repeats the id of an earlier unit and is ignored; the first wins",
+      "path": "units[6]",
+      "unit": "deploy-guide",
+      "line": 37,
+      "column": 5
+    }
+  ]
+}

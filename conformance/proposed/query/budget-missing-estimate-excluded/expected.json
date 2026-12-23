@@ -1,0 +1,27 @@
+{
+  "results": [
+    {
+      "unit_id": "bravo",
+      "score": 0,
+      "match_reason": []
+    }
+  ],
+  "excluded": [
+    {
+      "unit_id": "alpha",
+      "code": "estimate_missing"
+    }
+  ],
+  "budget_exact": true,
+  "budget_used": 400,
+  "_finding": [
+    "Q4"
+  ],
+  "_derivation": [
+    "No terms: every unit matches with score 0.",
+    "alpha declares neither token_estimate nor size_bytes. The request asks to leave such units out: estimate_missing.",
+    "bravo costs 400 and fits, 600 left. budget_used 400, and budget_exact is true."
+  ],
+  "_open": true,
+  "_note": "on_missing_estimate is not a field of SPEC §15.2. The spec takes a unit without an estimate at cost 0, 'presumed small' (SPEC.md:4154-4155), which lets a file of any size into any budget; case budget-no-estimate-costs-zero pins that default. This field lets a caller with a hard limit refuse it."
+}

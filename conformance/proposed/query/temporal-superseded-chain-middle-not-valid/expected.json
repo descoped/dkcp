@@ -1,0 +1,31 @@
+{
+  "results": [
+    {
+      "unit_id": "alpha",
+      "score": 0,
+      "match_reason": []
+    },
+    {
+      "unit_id": "charlie",
+      "score": 0,
+      "match_reason": []
+    }
+  ],
+  "excluded": [
+    {
+      "unit_id": "bravo",
+      "code": "outside_validity"
+    }
+  ],
+  "_finding": [
+    "Q6"
+  ],
+  "_derivation": [
+    "Today is 2026-07-01. bravo was valid until 2025-12-31: not active, left out by its window.",
+    "alpha: its successor bravo is not active, so it is not selectable (SPEC.md:3563-3566) and alpha is kept.",
+    "charlie has no successor: kept.",
+    "No terms: score 0, declaration order."
+  ],
+  "_open": true,
+  "_note": "By the text only the direct successor counts. An author who ends bravo and forgets that alpha points at it gets alpha back beside charlie. Following the chain to the first active unit would leave alpha out; the spec does not say to. A validator could warn when superseded_by names a unit whose window has ended."
+}

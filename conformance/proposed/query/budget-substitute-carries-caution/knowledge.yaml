@@ -1,0 +1,26 @@
+# A summary returned in place of a demoted unit carries that unit's score and caution.
+# Proposed query fixture (Q5, Q9). The format is in ../README.md.
+kcp_version: "0.34"
+project: budget-substitute-carries-caution
+version: "1.0.0"
+
+units:
+  - id: alpha
+    path: docs/alpha.md
+    intent: "How do we ship the service?"
+    scope: global
+    audience: [agent]
+    triggers: [deploy]
+    not_for:
+      - "Legacy pipeline"
+    hints:
+      token_estimate: 6000
+      summary_unit: alpha-tldr
+
+  - id: alpha-tldr
+    path: docs/alpha-tldr.md
+    intent: "What are the key points of shipping the service?"
+    scope: global
+    audience: [agent]
+    hints:
+      token_estimate: 300

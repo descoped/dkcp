@@ -1,0 +1,40 @@
+{
+  "results": [
+    {
+      "unit_id": "alpha",
+      "score": 0,
+      "match_reason": []
+    },
+    {
+      "unit_id": "charlie",
+      "score": 0,
+      "match_reason": []
+    },
+    {
+      "unit_id": "delta",
+      "score": 0,
+      "match_reason": []
+    }
+  ],
+  "excluded": [
+    {
+      "unit_id": "bravo",
+      "code": "audience"
+    }
+  ],
+  "load_order": [
+    "charlie",
+    "alpha",
+    "delta"
+  ],
+  "_finding": [
+    "Q3"
+  ],
+  "_derivation": [
+    "bravo is for humans and the request asks for agent: left out. The results in rank order are alpha, charlie, delta.",
+    "alpha depends on bravo, which is not a result, and bravo depends on charlie, which is. alpha still builds on charlie: charlie comes before alpha. delta depends on nothing.",
+    "load_order holds only results: bravo is not in it."
+  ],
+  "_open": true,
+  "_note": "With only direct dependencies counted, load_order would be the rank order alpha, charlie, delta, and the agent would read alpha before the unit it rests on."
+}

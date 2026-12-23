@@ -1,0 +1,31 @@
+{
+  "results": [],
+  "excluded": [
+    {
+      "unit_id": "alpha",
+      "code": "over_budget"
+    },
+    {
+      "unit_id": "alpha-tldr",
+      "code": "no_match"
+    },
+    {
+      "unit_id": "alpha-brief",
+      "code": "no_match"
+    }
+  ],
+  "budget_exact": true,
+  "budget_used": 0,
+  "_finding": [
+    "Q5",
+    "Q6"
+  ],
+  "_derivation": [
+    "alpha, term 'deploy': the trigger 'deploy' contains it +5 = 5. alpha-tldr and alpha-brief: no field contains 'deploy' = 0, left out with no_match.",
+    "Budget 1000: alpha costs 6000 and does not fit. Its summary alpha-tldr names alpha-brief in superseded_by, and alpha-brief is active and no audience is asked for, so alpha-tldr is superseded (SPEC.md:3563-3566). A superseded unit is not returned through another unit either.",
+    "alpha-brief is not alpha's summary_unit, so it is not substituted.",
+    "Nothing was taken: budget_used 0, budget_exact true."
+  ],
+  "_open": true,
+  "_note": "The author replaced the summary and did not update summary_unit. Returning the old summary gives content its author withdrew; following superseded_by to alpha-brief is what the author most likely wants, and the spec says neither. A validator could warn when summary_unit names a superseded unit."
+}

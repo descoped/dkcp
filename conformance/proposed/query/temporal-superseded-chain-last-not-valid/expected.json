@@ -1,0 +1,30 @@
+{
+  "results": [
+    {
+      "unit_id": "bravo",
+      "score": 0,
+      "match_reason": []
+    }
+  ],
+  "excluded": [
+    {
+      "unit_id": "alpha",
+      "code": "superseded"
+    },
+    {
+      "unit_id": "charlie",
+      "code": "outside_validity"
+    }
+  ],
+  "_finding": [
+    "Q6"
+  ],
+  "_derivation": [
+    "Today is 2026-07-01. charlie is valid from 2027-01-01: not active, left out.",
+    "bravo: its successor charlie is not active, so it is not selectable (SPEC.md:3563-3566) and bravo is kept.",
+    "alpha: its successor bravo is active and no audience is asked for, so bravo is selectable and alpha is left out.",
+    "No terms: score 0."
+  ],
+  "_open": true,
+  "_note": "Selectable is read as the spec defines it in the parentheses: 'active as of the evaluation date and audience/access-eligible'. Whether the successor is itself superseded is not part of that. The other reading, 'selectable' as 'would be selected', gives the same answer here and a wrong one in temporal-superseded-chain: with bravo superseded and so not selectable, alpha, the oldest of the three, would be returned."
+}

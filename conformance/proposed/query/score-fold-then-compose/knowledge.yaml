@@ -1,0 +1,13 @@
+# Case folding can produce a sequence that composes: the normal form is NFC, fold, NFC.
+# Proposed query fixture (Q2). The format is in ../README.md.
+kcp_version: "0.34"
+project: score-fold-then-compose
+version: "1.0.0"
+
+units:
+  - id: alpha
+    path: docs/alpha.md
+    intent: "Notation"
+    scope: global
+    audience: [agent]
+    triggers: ["\u01F0ezik"]

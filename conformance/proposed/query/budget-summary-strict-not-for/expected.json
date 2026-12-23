@@ -1,0 +1,27 @@
+{
+  "results": [],
+  "excluded": [
+    {
+      "unit_id": "alpha",
+      "code": "over_budget"
+    },
+    {
+      "unit_id": "alpha-tldr",
+      "code": "no_match"
+    }
+  ],
+  "budget_exact": true,
+  "budget_used": 0,
+  "_finding": [
+    "Q5",
+    "Q9"
+  ],
+  "_derivation": [
+    "alpha, term 'deploy': the trigger 'deploy' contains it +5; intent, id and path do not. Term 'legacy': nothing = 5.",
+    "alpha-tldr: no field contains 'deploy' or 'legacy' = 0, left out with no_match.",
+    "Budget 1000: alpha costs 6000 and does not fit. Its summary alpha-tldr costs 300 and would fit, but it is strict and its not_for entry 'Legacy pipeline' has the word 'legacy' of the request. A filter is never bypassed by substitution: the summary is not returned.",
+    "Nothing was taken: budget_used 0, and no unit was taken at an unknown cost, so budget_exact is true."
+  ],
+  "_open": true,
+  "_note": "The summary scored 0, so the not_for step never judged it; it is judged when it is about to be substituted. SPEC.md:4150 says to include the summary when it fits and nothing about its filters. The open case budget-summary-fails-predicate is the same question for the predicates."
+}

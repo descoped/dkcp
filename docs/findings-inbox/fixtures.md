@@ -105,8 +105,8 @@ Every case assumes the baseline scorer. `expected.json` has no `scoring` key; a 
   and audience/access-eligible", which depends on predicates only. The finding calls supersession order-sensitive
   and places it after `not_for`, which is true only if selectable means "still a candidate at that step". The
   federation rule at `SPEC.md:814-818` uses the narrower meaning ("itself temporally included"). The candidate
-  reading is pinned (`temporal-superseded-successor-no-match`, open). The difference: a query that matches the old
-  unit and not its successor returns the old unit (pinned) or nothing (spec text).
+  reading was pinned at first. The case `temporal-superseded-successor-no-match` (open) now pins the spec text: a
+  query that matches the old unit and not its successor returns nothing (register Q6 and Q14).
 - **Gap: a chain.** Whether a unit that is itself superseded counts as a selectable successor. Open case
   `temporal-superseded-chain`.
 - `include_all_temporal` returns units "regardless of `valid_from`, `valid_until`, or `superseded_by`"

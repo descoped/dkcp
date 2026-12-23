@@ -151,7 +151,9 @@ const (
 	// leaves it out.
 	TriggerEmpty Code = "trigger_empty"
 	// TriggerDuplicate (warning): a trigger equals an earlier trigger of the
-	// same unit without regard to letter case. A consumer reads the first.
+	// same unit in the normal form a query term is matched in, so without
+	// regard to letter case and to the Unicode normalization form
+	// (manifest.TriggerKey). A consumer reads the first.
 	TriggerDuplicate Code = "trigger_duplicate"
 	// NotForStrictWithoutNotFor (warning): not_for_strict is set on a unit
 	// with no not_for entries.
@@ -570,4 +572,22 @@ const (
 	// declares them, so which ones a spent limit leaves out depends on
 	// that order; a check that was skipped gives no other diagnostic.
 	FileChecksSkipped Code = "file_checks_skipped"
+)
+
+// Codes of the query package: the warnings of a query response that no
+// other package reports. A response also carries UnitIDMissing,
+// DuplicateUnitID and TemporalSupersededCycle, with the meaning they have
+// in validation. The codes of a refused request are not diagnostics; they
+// are declared in the query package, on its Error type.
+const (
+	// FederationScopeLocal (warning): the request asked for
+	// federation_scope: declared and was answered from the local manifest
+	// only, because the engine that answered does not follow federation
+	// (SPEC §15.8). The caller is told, so that an answer without the
+	// federated units is not taken for the whole answer.
+	FederationScopeLocal Code = "federation_scope_local"
+	// ManifestNotForMatch (warning): an entry of the manifest's own not_for
+	// matches a term of the request. The whole manifest may be the wrong
+	// place to search; no unit is demoted or left out for it (SPEC §15.11).
+	ManifestNotForMatch Code = "manifest_not_for_match"
 )

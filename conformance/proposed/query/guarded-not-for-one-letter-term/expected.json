@@ -1,0 +1,32 @@
+{
+  "results": [
+    {
+      "unit_id": "alpha",
+      "score": 11,
+      "match_reason": [
+        "intent",
+        "trigger"
+      ]
+    }
+  ],
+  "excluded": [],
+  "_finding": [
+    "Q9",
+    "Q12"
+  ],
+  "_derivation": [
+    "The manifest and the terms are those of not-for-one-letter-term; only the scorer differs.",
+    "alpha, term 'i', one character, so it matches whole words only: the trigger 'rotate' does not have the word; the intent 'How do I rotate an API key?' does +3; the id 'alpha' and the path 'docs/alpha.md' do not = 3.",
+    "Term 'rotate', six characters, matches by substring: the trigger 'rotate' contains it +5; the intent contains it +3; id and path do not = 8. Score 11.",
+    "not_for matches whole words under 'guarded'. The words of 'Rotating invoices in the billing system' are rotating, invoices, in, the, billing, system. Neither 'i' nor 'rotate' is one of them, so the entry does not match and the strict unit stays."
+  ],
+  "_spec_differs": [
+    {
+      "line": "SPEC.md:4372-4373",
+      "quote": "compares each `not_for` entry against the query `terms` (case-insensitive substring, the same matching basis as §15.4)",
+      "difference": "By substring the letter 'i' is contained in 'Rotating', the entry matches, and the unit is excluded from the question it answers: 'How do I rotate an API key?' split into words has the term 'i'. That is the result of the baseline scorer, pinned by not-for-one-letter-term."
+    }
+  ],
+  "_open": true,
+  "_note": "The scorer 'guarded' is a proposal (findings Q1 and Q9). It differs from the baseline in two steps: in the scoring table a term of fewer than three code points matches a field only as a whole word, and in the not_for step an entry matches a term only where the term begins and ends at word boundaries of the entry. The spec defines neither. Measured over the 30 questions of the interoperability harness and 19 not_for entries of the upstream corpus: by substring 345 of the 570 pairs fire, in 29 of the 30 questions; by whole words 43 do (docs/spec-findings.md, Q9)."
+}

@@ -1,0 +1,13 @@
+# Under 'guarded' a short term in a script without spaces still matches inside a run of characters.
+# Proposed query fixture (Q1, Q2). The format is in ../README.md.
+kcp_version: "0.34"
+project: guarded-unspaced-script
+version: "1.0.0"
+
+units:
+  - id: alpha
+    path: docs/alpha.md
+    intent: "前端登录流程"
+    scope: global
+    audience: [agent]
+    triggers: ["登录页面"]

@@ -1,0 +1,12 @@
+# An as_of that is neither a date nor a datetime is refused.
+# Proposed query fixture (Q7, Q10). The format is in ../README.md.
+kcp_version: "0.34"
+project: error-as-of-invalid
+version: "1.0.0"
+
+units:
+  - id: alpha
+    path: docs/alpha.md
+    intent: "Where is the office?"
+    scope: global
+    audience: [agent]

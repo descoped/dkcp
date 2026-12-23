@@ -1,0 +1,15 @@
+# By substring, as the spec says, a term that is the start of a longer word of a not_for entry fires it.
+# Proposed query fixture (Q9). The format is in ../README.md.
+kcp_version: "0.34"
+project: not-for-term-inside-word
+version: "1.0.0"
+
+units:
+  - id: alpha
+    path: docs/alpha.md
+    intent: "How does the team plan work?"
+    scope: global
+    audience: [agent]
+    triggers: [work]
+    not_for:
+      - "Workflows of the build system"

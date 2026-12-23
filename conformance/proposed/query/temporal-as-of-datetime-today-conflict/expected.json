@@ -1,0 +1,13 @@
+{
+  "error": "temporal_query_conflict",
+  "_finding": [
+    "Q10",
+    "Q7"
+  ],
+  "_derivation": [
+    "now is 2026-07-01T12:00:00Z, so today is the date 2026-07-01. as_of is 2026-07-01T09:00:00Z: an instant, three hours earlier.",
+    "The conflict is 'as_of (a date other than today)' with include_all_temporal (SPEC.md:4463-4465). Only the date 2026-07-01 is 'today'; an instant asks for another evaluation than the default one, and include_all_temporal would silently ignore it."
+  ],
+  "_open": true,
+  "_note": "The spec's exception is for a date. Whether a datetime that falls on today counts as 'today' is not said. It is refused here, because 'It MUST NOT silently ignore either parameter' and an instant is a parameter that would be ignored. The case temporal-as-of-today-with-include-all has the date."
+}

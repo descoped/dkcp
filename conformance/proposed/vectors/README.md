@@ -29,6 +29,8 @@ The Go tests of the package named below read each file as their test table and a
 | `usage/timestamp-compare.json` | `cmd/dkcp/internal/usage` (run by `just check`) | 18 |
 | `usage/tie-order.json` | `cmd/dkcp/internal/usage` (run by `just check`) | 13 |
 | `file-system/file-system.json` | `validate` (the test is in `conformance/`) | 52 |
+| `question-terms.json` | `query` | 29 |
+| `normal-form.json` | `internal/textform` | 35 |
 
 ## `content-hash/` (findings T4 and T2)
 
@@ -146,3 +148,31 @@ platform cannot make them. Every digest was computed with Python's `hashlib`; th
 by hand from the rules.
 
 `TestConformanceProposedFileSystem` in `conformance/proposed_file_system_test.go` runs them.
+## `question-terms.json` (finding Q12)
+
+A question in free `text` and the `terms` it becomes, in order: the step before a query that SPEC §15.2 does not
+define and the two reference tools do differently. The rule: put the text in the normal form of matching (NFC,
+Unicode simple case folding, NFC again; finding Q2); split on Unicode white space; trim every character of general
+category P or S from both ends of each word; drop a word with nothing left and a word that repeats an earlier one.
+No word is dropped for being short or common. The expected terms were derived by hand from the rule.
+
+The function is bounded and refuses what is over a bound: a text of more than 8192 bytes (`question_too_long`),
+text that is not UTF-8 (`question_invalid`), more than 64 different terms (`too_many_terms`) and a term of more
+than 256 code points (`term_too_long`). The vectors have no case for the bounds; the tests of the `query` package
+do.
+
+## `normal-form.json` (finding Q2)
+
+A `text` and its `normal` form: the form in which the core compares text without regard to letter case. It is
+Unicode Normalization Form C, then simple case folding (status C and S of `CaseFolding.txt`, one code point for
+one), then Form C again. A query term is matched in it (SPEC §15.4), and two triggers of a unit are the same trigger
+when they are equal in it (finding A2), so the two rules cannot disagree.
+
+Both fields are sequences of code points written as `U+XXXX` and separated by one space, so that no editor or JSON
+library changes the encoding under test. The empty sequence is the empty string. The expected values were derived
+by hand from `UnicodeData.txt` and `CaseFolding.txt` of Unicode 17.0.0.
+
+The cases cover what a lower-casing function gets wrong (the final sigma, the Kelvin sign, the long s, Cherokee),
+what full case folding would change and simple folding does not (the sharp s, the dotted capital I, the ligature
+`fi`), composition after folding (a capital J with a combining caron), the order of two combining marks, and
+compatibility forms, which are kept (Form C, not Form KC).

@@ -1,0 +1,29 @@
+{
+  "results": [
+    {
+      "unit_id": "alpha",
+      "score": 5,
+      "match_reason": [
+        "trigger"
+      ]
+    },
+    {
+      "unit_id": "bravo",
+      "score": 5,
+      "match_reason": [
+        "trigger"
+      ]
+    }
+  ],
+  "excluded": [],
+  "_finding": [
+    "Q1",
+    "P8"
+  ],
+  "_derivation": [
+    "alpha declares 21 triggers, w01 to w21. The 21st is ignored (SPEC.md:2551, 2554).",
+    "alpha, term 'w20': the 20th trigger contains it +5. Term 'w21': only the 21st trigger contains it, and that one is not read. Intent, id and path contain neither = 5.",
+    "bravo, term 'w21': its one trigger contains it +5 = 5.",
+    "Both score 5: declaration order."
+  ]
+}

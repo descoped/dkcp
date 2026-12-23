@@ -1,0 +1,37 @@
+{
+  "results": [
+    {
+      "unit_id": "bravo",
+      "score": 0,
+      "match_reason": []
+    },
+    {
+      "unit_id": "charlie",
+      "score": 0,
+      "match_reason": []
+    },
+    {
+      "unit_id": "delta",
+      "score": 0,
+      "match_reason": []
+    }
+  ],
+  "excluded": [
+    {
+      "unit_id": "alpha",
+      "code": "sensitivity"
+    }
+  ],
+  "_finding": [
+    "Q8"
+  ],
+  "_derivation": [
+    "A request names no environment and no role, so no visibility condition can match and visibility.default is the effective visibility (SPEC.md:3099-3100). 'When both visibility and sensitivity are declared on a unit, visibility takes precedence' (SPEC.md:3114-3115).",
+    "alpha: visibility.default confidential comes before sensitivity public. confidential is above internal: left out.",
+    "bravo: visibility.default internal comes before sensitivity restricted. internal is not above internal: kept.",
+    "charlie: no visibility; sensitivity internal: kept.",
+    "delta: visibility.default public. The condition for production is not read: kept.",
+    "No terms: score 0, declaration order."
+  ],
+  "_note": "Reading only the flat sensitivity returns alpha, which its author raised to confidential, and leaves out bravo."
+}

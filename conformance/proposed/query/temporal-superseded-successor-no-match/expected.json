@@ -1,14 +1,10 @@
 {
-  "results": [
+  "results": [],
+  "excluded": [
     {
       "unit_id": "alpha",
-      "score": 5,
-      "match_reason": [
-        "trigger"
-      ]
-    }
-  ],
-  "excluded": [
+      "code": "superseded"
+    },
     {
       "unit_id": "bravo",
       "code": "no_match"
@@ -19,16 +15,10 @@
   ],
   "_derivation": [
     "alpha: the trigger 'vpn' contains 'vpn' +5; intent, id and path do not = 5.",
-    "bravo: the trigger 'wireguard', the intent, the id and the path do not contain 'vpn' = 0, left out.",
-    "Supersession runs after scoring and not_for, on the units that are still candidates. bravo is not one, so alpha stays."
-  ],
-  "_spec_differs": [
-    {
-      "line": "SPEC.md:3563-3566",
-      "quote": "A unit whose declared `superseded_by` successor is itself selectable (active as of the evaluation date and audience/access-eligible) SHOULD NOT be selected",
-      "difference": "The spec defines selectable by the validity window and eligibility only. bravo meets both, so by this sentence alpha is left out and the query returns nothing."
-    }
+    "bravo: the trigger 'wireguard', the intent, the id and the path do not contain 'vpn' = 0, left out with no_match.",
+    "Supersession: alpha names bravo in superseded_by. bravo has no validity window, so it is active today, and the request sets no audience, so bravo is selectable in the words of SPEC.md:3563-3566. alpha is left out with superseded. That bravo scored 0 does not count.",
+    "Nothing is returned."
   ],
   "_open": true,
-  "_note": "Finding Q6 places supersession after not_for and calls it order-sensitive, which holds only if 'selectable' means 'still a candidate at that step' (passed the predicates, scored above 0 when terms were given, not removed by a strict not_for). That reading is used here. With the spec's narrower definition the step would commute with scoring and could run with the predicates."
+  "_note": "Corrected against SPEC.md:3563-3566. This case first expected alpha to be returned, on the reading that a successor is selectable only while it is still a candidate (it matched a term and no filter removed it). The spec defines selectable as 'active as of the evaluation date and audience/access-eligible', which does not depend on the terms, and no upstream fixture says otherwise, so the text decides. The case stays open for the question the text leaves: the query now returns nothing although alpha matches and bravo replaces it. A bridge could return the successor in place of the unit it supersedes, marked as a summary is under a budget (substituted_for); the spec does not say so, and this suite does not do it."
 }

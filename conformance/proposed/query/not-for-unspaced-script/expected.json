@@ -1,0 +1,28 @@
+{
+  "results": [
+    {
+      "unit_id": "bravo",
+      "score": 8,
+      "match_reason": [
+        "intent",
+        "trigger"
+      ]
+    }
+  ],
+  "excluded": [
+    {
+      "unit_id": "alpha",
+      "code": "not_for_strict"
+    }
+  ],
+  "_finding": [
+    "Q9",
+    "Q2"
+  ],
+  "_derivation": [
+    "alpha and bravo, term '认证': the trigger '认证' contains it +5; the intent contains it +3; ids and paths do not = 8. Term '登录': no field contains it.",
+    "alpha: the entry '不适用于前端登录流程' contains '登录' (substring, SPEC.md:4372-4373). The entry matches and the unit is strict: left out.",
+    "bravo has no not_for."
+  ],
+  "_note": "Substring matching needs no words, so this case is the spec text and no longer open. Before the baseline scorer followed SPEC.md:4372-4373 in the not_for step, the case pinned the definition of a word for whole-word matching, with the same result; that question is now pinned by the open case guarded-not-for-unspaced-script."
+}

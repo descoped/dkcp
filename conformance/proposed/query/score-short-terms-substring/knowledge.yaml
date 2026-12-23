@@ -1,0 +1,20 @@
+# By the scoring table as written, the short words of a question match inside words and decide the order.
+# Proposed query fixture (Q1, Q12). The format is in ../README.md.
+kcp_version: "0.34"
+project: score-short-terms-substring
+version: "1.0.0"
+
+units:
+  - id: alpha
+    path: docs/alpha.md
+    intent: "How do I build the Java reference parser?"
+    scope: global
+    audience: [agent]
+    triggers: [java, parser]
+
+  - id: bravo
+    path: docs/basis.md
+    intent: "Parsing and serialisation of manifests"
+    scope: global
+    audience: [agent]
+    triggers: [serialisation, parsing basics]

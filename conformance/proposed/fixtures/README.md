@@ -13,7 +13,7 @@ judges the upstream suite.
 | `scalar-typing/` | P1 | A field's type comes from KCP, not from YAML: `version: 1.10` is the string `1.10`, an unquoted date is a string, a quoted number in an integer field is undeclared |
 | `identifiers/` | P5 | An id outside the pattern, a duplicate unit id (the first wins), a `namespace:id` in `superseded_by` |
 | `paths/` | P6 | Which `path` values are refused at parse, and that `..` inside the directory is allowed |
-| `triggers/` | P8, A2 | The limit of 60 is counted in Unicode code points; the limit of 20 entries; an empty trigger is not a trigger; two triggers that differ only in letter case are one, in the first spelling |
+| `triggers/` | P8, A2 | The limit of 60 is counted in Unicode code points; the limit of 20 entries; an empty trigger is not a trigger; two triggers that differ only in letter case, or only in Unicode normalization form (Q2), are one, in the first spelling |
 | `depends-on/` | A10 | A cycle in `depends_on` is not invalid and produces no warning: a cycle of two units, and a unit that depends on itself. The note names the edge a consumer ignores, by a fixed order |
 | `versions/` | S2 | `kcp_version` unknown, absent and current |
 | `yaml/` | P1 | What is refused when the file is read: a duplicate key, the merge key `<<`, a key that is not a scalar, two documents, a byte order mark, a tag outside the YAML 1.2 core schema, and the three characters that break a line in YAML 1.1 only (U+0085, U+2028, U+2029). A YAML null is a field that is not written |

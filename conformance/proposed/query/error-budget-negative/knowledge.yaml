@@ -1,0 +1,12 @@
+# A negative max_token_budget is refused.
+# Proposed query fixture (Q4). The format is in ../README.md.
+kcp_version: "0.34"
+project: error-budget-negative
+version: "1.0.0"
+
+units:
+  - id: alpha
+    path: docs/alpha.md
+    intent: "Where is the office?"
+    scope: global
+    audience: [agent]

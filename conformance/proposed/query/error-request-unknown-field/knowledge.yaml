@@ -1,0 +1,12 @@
+# A request with a field that is not known is refused.
+# Proposed query fixture (Q1). The format is in ../README.md.
+kcp_version: "0.34"
+project: error-request-unknown-field
+version: "1.0.0"
+
+units:
+  - id: alpha
+    path: docs/alpha.md
+    intent: "Where is the office?"
+    scope: global
+    audience: [agent]

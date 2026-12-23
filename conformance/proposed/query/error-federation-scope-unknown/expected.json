@@ -1,0 +1,11 @@
+{
+  "error": "federation_scope_unknown",
+  "_finding": [
+    "Q3"
+  ],
+  "_derivation": [
+    "federation_scope is 'global'. Its values are local and declared (SPEC §15.8)."
+  ],
+  "_open": true,
+  "_note": "The spec names one request error, temporal_query_conflict (SPEC.md:4463-4465), and says nothing about a request that is wrong in another way. Ignoring the value would answer another question than the one asked, so the request is refused. The code is this suite's."
+}

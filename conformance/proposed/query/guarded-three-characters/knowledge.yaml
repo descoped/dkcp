@@ -1,0 +1,13 @@
+# Under 'guarded' a term of three characters matches by substring, as in the baseline.
+# Proposed query fixture (Q1). The format is in ../README.md.
+kcp_version: "0.34"
+project: guarded-three-characters
+version: "1.0.0"
+
+units:
+  - id: alpha
+    path: docs/alpha.md
+    intent: "Rapid releases"
+    scope: global
+    audience: [agent]
+    triggers: [capital]
