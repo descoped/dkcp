@@ -300,3 +300,71 @@ func hybridKeyOfLength(t testing.TB, n int) []byte {
 	prefix, _ := row.spkiPrefix()
 	return append(prefix, make([]byte, n-len(prefix))...)
 }
+
+// TestValidPublicKey: the encoding check an allowlist reader uses.
+func TestValidPublicKey(t *testing.T) {
+	hybrid := readHybridVectors(t).Vectors[0].PublicKey
+	key := decodeBase64(t, "key", goodKey)
+	for _, tc := range []struct {
+		algorithm, publicKey string
+		want                 bool
+	}{
+		{EdDSA, goodKey, true},
+		{MLDSA65Ed25519, hybrid, true},
+		{EdDSA, hybrid, false},
+		{MLDSA65Ed25519, goodKey, false},
+		{"eddsa", goodKey, false},
+		{"", goodKey, false},
+		{EdDSA, "", false},
+		{EdDSA, strings.TrimRight(goodKey, "="), false},
+		{EdDSA, strings.ReplaceAll(goodKey, "/", "_"), false},
+		{EdDSA, goodKey + "\n", false},
+		{EdDSA, base64Std(key[:43]), false},
+		{EdDSA, base64Std(key[12:]), false},
+	} {
+		if got := ValidPublicKey(tc.algorithm, tc.publicKey); got != tc.want {
+			t.Errorf("ValidPublicKey(%q, %.20q...) = %v, want %v", tc.algorithm, tc.publicKey, got, tc.want)
+		}
+	}
+}
+
+// TestEd25519EdgeCasesFollowRFC8032 pins what this build does with the two Ed25519 inputs on which libraries
+// differ (RFC-0032 §13), so that a change in the library is seen. The spec gives no vectors for them; see the
+// findings.
+func TestEd25519EdgeCasesFollowRFC8032(t *testing.T) {
+	row, _ := Lookup(EdDSA)
+	prefix, _ := row.spkiPrefix()
+	message, _ := eddsaVectorMessages(t)
+	key := decodeBase64(t, "key", goodKey)
+	sig := decodeBase64(t, "sig", goodSig)
+
+	// A signature whose S is not below the group order is refused: RFC 8032 §5.1.7 requires 0 <= S < L. Adding L
+	// to S gives the same scalar modulo L, so a verifier without the range check would accept it.
+	order := mustHex(t, "edd3f55c1a631258d69cf7a2def9de1400000000000000000000000000000010")
+	nonCanonical := append([]byte{}, sig...)
+	carry := 0
+	for i := 0; i < 32; i++ {
+		sum := int(nonCanonical[32+i]) + int(order[i]) + carry
+		nonCanonical[32+i] = byte(sum)
+		carry = sum >> 8
+	}
+	if carry != 0 {
+		t.Fatal("the test signature's S plus L does not fit 32 bytes; choose another signature")
+	}
+	if valid, _ := runConstruction(row, key, message, nonCanonical); valid {
+		t.Error("a signature with S >= L verifies")
+	}
+
+	// A small-order public key decodes as a point, and RFC 8032 §5.1.7 does not refuse it. With the identity as the
+	// key and as R, and S = 0, the verification equation holds for every message. This build follows the RFC, as
+	// OpenSSL does; Node refuses the key. The result is a signature that is valid and whose key nobody
+	// allowlists, so it cannot raise a tier above known.
+	identity := mustHex(t, "0100000000000000000000000000000000000000000000000000000000000000")
+	weakKey := append(append([]byte{}, prefix...), identity...)
+	weakSig := append(append([]byte{}, identity...), make([]byte, 32)...)
+	for _, m := range [][]byte{message, []byte("any other manifest"), nil} {
+		if valid, _ := runConstruction(row, weakKey, m, weakSig); !valid {
+			t.Error("the library now refuses the identity key: update the finding on Ed25519 edge cases")
+		}
+	}
+}

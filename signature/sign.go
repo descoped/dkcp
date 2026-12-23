@@ -102,10 +102,7 @@ func Sign(manifest []byte, top Signer, additional ...Signer) ([]byte, error) {
 func reusesKey(signers []Signer) bool {
 	for i, a := range signers {
 		for _, b := range signers[i+1:] {
-			if bytes.Equal(a.Key.edPublic(), b.Key.edPublic()) {
-				return true
-			}
-			if a.Key.mldsa != nil && b.Key.mldsa != nil && a.Key.mldsa.PublicKey().Equal(b.Key.mldsa.PublicKey()) {
+			if SharesComponentKey(a.Key.algorithm, a.Key.PublicKey(), b.Key.algorithm, b.Key.PublicKey()) {
 				return true
 			}
 		}

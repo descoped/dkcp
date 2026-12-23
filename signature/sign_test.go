@@ -376,3 +376,37 @@ func TestErrorText(t *testing.T) {
 		t.Fatalf("got %q", text)
 	}
 }
+
+// TestSharesComponentKey: the key-independence check of RFC-0033 §5.3, on public key strings.
+func TestSharesComponentKey(t *testing.T) {
+	ed, ed2 := mustGenerate(t, EdDSA), mustGenerate(t, EdDSA)
+	pq, pq2 := mustGenerate(t, MLDSA65Ed25519), mustGenerate(t, MLDSA65Ed25519)
+	edOfPQ := &PrivateKey{algorithm: EdDSA, ed: pq.ed}
+	mldsaOfPQ := &PrivateKey{algorithm: MLDSA65Ed25519, ed: ed2.ed, mldsa: pq.mldsa}
+	for _, tc := range []struct {
+		name string
+		a, b *PrivateKey
+		want bool
+	}{
+		{"two EdDSA keys", ed, ed2, false},
+		{"the same EdDSA key", ed, ed, true},
+		{"EdDSA key and hybrid key", ed, pq, false},
+		{"two hybrid keys", pq, pq2, false},
+		{"the same hybrid key", pq, pq, true},
+		{"EdDSA key that is a hybrid key's component", edOfPQ, pq, true},
+		{"hybrid keys sharing the ML-DSA component", pq, mldsaOfPQ, true},
+		{"hybrid key whose Ed25519 component is an EdDSA key", mldsaOfPQ, ed2, true},
+	} {
+		got := SharesComponentKey(tc.a.Algorithm(), tc.a.PublicKey(), tc.b.Algorithm(), tc.b.PublicKey())
+		reverse := SharesComponentKey(tc.b.Algorithm(), tc.b.PublicKey(), tc.a.Algorithm(), tc.a.PublicKey())
+		if got != tc.want || reverse != tc.want {
+			t.Errorf("%s: %v and %v, want %v", tc.name, got, reverse, tc.want)
+		}
+	}
+	// A key under the wrong algorithm name, or a string that is not a key, shares nothing.
+	if SharesComponentKey(MLDSA65Ed25519, ed.PublicKey(), EdDSA, ed.PublicKey()) ||
+		SharesComponentKey("FOOBAR", ed.PublicKey(), "FOOBAR", ed.PublicKey()) ||
+		SharesComponentKey(EdDSA, "", EdDSA, "") {
+		t.Error("keys without their algorithm's encoding are reported as shared")
+	}
+}

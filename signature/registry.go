@@ -2,6 +2,7 @@ package signature
 
 import (
 	"bytes"
+	"encoding/base64"
 	"encoding/hex"
 )
 
@@ -128,4 +129,53 @@ func (r Row) checkEncoding(publicKey, sig []byte) Reason {
 		return ReasonSignatureLength
 	}
 	return ""
+}
+
+// ValidPublicKey reports whether publicKey is the canonical base64 of a key in exactly the encoding the registry
+// gives for the algorithm: the row's prefix and its exact length. It is false for an unregistered algorithm. It
+// checks the encoding only, not the key. An allowlist reader uses it to warn about an entry that can match nothing
+// (RFC-0032 §7, RFC-0033 §8).
+func ValidPublicKey(algorithm, publicKey string) bool {
+	_, _, ok := componentKeys(algorithm, publicKey)
+	return ok
+}
+
+// SharesComponentKey reports whether two public keys hold the same Ed25519 key or the same ML-DSA key, as a whole
+// key or as a component of a hybrid key. Each key is given as an envelope or an allowlist carries it, with its
+// algorithm. Component keys of a hybrid key must not be used in any other key (RFC-0033 §5.3): a signer refuses
+// such an envelope, and a verifier should warn when two candidates of one envelope, or two allowlist entries,
+// share one. The result is false when either key does not have its algorithm's encoding.
+func SharesComponentKey(algorithmA, publicKeyA, algorithmB, publicKeyB string) bool {
+	edA, mldsaA, okA := componentKeys(algorithmA, publicKeyA)
+	edB, mldsaB, okB := componentKeys(algorithmB, publicKeyB)
+	if !okA || !okB {
+		return false
+	}
+	return bytes.Equal(edA, edB) || (mldsaA != nil && bytes.Equal(mldsaA, mldsaB))
+}
+
+// componentKeys splits a public key string into its Ed25519 key and, for a hybrid key, its ML-DSA key. ok is false
+// unless the string is canonical base64 of a key with the row's prefix and exact length.
+func componentKeys(algorithm, publicKey string) (ed, mldsaKey []byte, ok bool) {
+	row, registered := Lookup(algorithm)
+	if !registered || !canonicalBase64(publicKey) {
+		return nil, nil, false
+	}
+	decoded, err := base64.StdEncoding.Strict().DecodeString(publicKey)
+	if err != nil {
+		return nil, nil, false
+	}
+	prefix, hasPrefix := row.spkiPrefix()
+	if !hasPrefix || len(decoded) != row.PublicKeyLen || !bytes.HasPrefix(decoded, prefix) {
+		return nil, nil, false
+	}
+	raw := decoded[len(prefix):]
+	split := row.Params.MLDSAPublicKeyLen
+	if split < 0 || split > len(raw) {
+		return nil, nil, false
+	}
+	if split == 0 {
+		return raw, nil, true
+	}
+	return raw[split:], raw[:split], true
 }
