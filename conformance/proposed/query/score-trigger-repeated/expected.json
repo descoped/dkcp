@@ -1,0 +1,39 @@
+{
+  "results": [
+    {
+      "unit_id": "alpha",
+      "score": 10,
+      "match_reason": [
+        "trigger"
+      ]
+    },
+    {
+      "unit_id": "bravo",
+      "score": 5,
+      "match_reason": [
+        "trigger"
+      ]
+    }
+  ],
+  "excluded": [],
+  "_finding": [
+    "Q1",
+    "P8",
+    "A2"
+  ],
+  "_derivation": [
+    "alpha writes 21 triggers: 'Deploy', 'deploy', then w03 to w21. The second repeats the first without regard to letter case and is left out; the first spelling stays. 20 triggers remain: Deploy and w03 to w21. The limit of 20 (SPEC.md:2551, 2554) is counted on what remains, so w21 is read.",
+    "alpha, term 'deploy': the trigger 'Deploy' contains it +5; the award is given once for a term, so a second spelling could not add to it anyway. Intent, id and path do not contain it. Term 'w21': the trigger 'w21' contains it +5. Score 10.",
+    "bravo, term 'w21': its one trigger contains it +5. Term 'deploy': nothing = 5.",
+    "Sort: alpha 10, bravo 5."
+  ],
+  "_spec_differs": [
+    {
+      "line": "SPEC.md:2554",
+      "quote": "ignore triggers beyond the 20th",
+      "difference": "Counted on the list as written, 'w21' is the 21st entry and is ignored: alpha scores 5 and comes first only by declaration order. A repeated entry would then cost the unit a real trigger."
+    }
+  ],
+  "_open": true,
+  "_note": "Open with finding A2: the spec does not say whether a unit may list one trigger in two spellings, nor what a consumer does with the second. Pinned: the second is left out, and that happens before the limit of 20 is counted. Two triggers are the same when they are equal in the normal form a term is matched in (Q2), so the validation pairs triggers/triggers-differ-only-in-case and triggers/triggers-differ-only-in-normal-form pin the same recovery."
+}

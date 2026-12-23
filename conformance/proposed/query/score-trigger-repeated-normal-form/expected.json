@@ -1,0 +1,39 @@
+{
+  "results": [
+    {
+      "unit_id": "alpha",
+      "score": 10,
+      "match_reason": [
+        "trigger"
+      ]
+    },
+    {
+      "unit_id": "bravo",
+      "score": 5,
+      "match_reason": [
+        "trigger"
+      ]
+    }
+  ],
+  "excluded": [],
+  "_finding": [
+    "Q2",
+    "P8",
+    "A2"
+  ],
+  "_derivation": [
+    "alpha writes 21 triggers. The first is 'caf' and U+00E9, the composed letter; the second is 'cafe' and U+0301, the letter e with a combining acute. In the normal form of matching (Normalization Form C, simple case folding, Form C again) both are 'caf' and U+00E9, so the second repeats the first and is left out. 20 triggers remain: the first and w03 to w21.",
+    "The first term of the request is 'caf' and U+00E9. alpha: the first trigger contains it +5. Term 'w21': the trigger 'w21', the 20th that remains, contains it +5. Intent, id and path contain neither. Score 10.",
+    "bravo, term 'w21': its one trigger contains it +5 = 5.",
+    "Sort: alpha 10, bravo 5."
+  ],
+  "_spec_differs": [
+    {
+      "line": "SPEC.md:2552",
+      "quote": "Trigger values are case-insensitive for matching purposes",
+      "difference": "The spec names no normal form. With case folding alone the two spellings are two triggers that no term can tell apart, 'w21' is the 21st and is ignored, and alpha scores 5."
+    }
+  ],
+  "_open": true,
+  "_note": "Open with findings A2 and Q2. Pinned: 'the same trigger' is decided in the normal form a term is matched in, so that the two rules cannot disagree. Both spellings are written as YAML escapes in the manifest, so that no editor changes them. Validation pair triggers/triggers-differ-only-in-normal-form."
+}

@@ -1,0 +1,39 @@
+{
+  "results": [
+    {
+      "unit_id": "alpha",
+      "score": 5,
+      "match_reason": [
+        "trigger"
+      ]
+    },
+    {
+      "unit_id": "bravo",
+      "score": 5,
+      "match_reason": [
+        "trigger"
+      ]
+    }
+  ],
+  "excluded": [],
+  "_finding": [
+    "Q1",
+    "P8",
+    "A2"
+  ],
+  "_derivation": [
+    "alpha writes 22 triggers: the empty string, three spaces, then w03 to w22. The first two hold nothing but white space and are left out. 20 triggers remain, w03 to w22, and all of them are read: the limit of 20 (SPEC.md:2551, 2554) is counted on what remains.",
+    "alpha, term 'w22': the trigger 'w22' contains it +5. Intent, id and path do not = 5.",
+    "bravo, term 'w22': its one trigger contains it +5 = 5.",
+    "Both score 5: declaration order."
+  ],
+  "_spec_differs": [
+    {
+      "line": "SPEC.md:2554",
+      "quote": "ignore triggers beyond the 20th",
+      "difference": "Counted on the list as written, 'w21' and 'w22' are the 21st and 22nd entries and are ignored: alpha scores 0 and is left out with no_match."
+    }
+  ],
+  "_open": true,
+  "_note": "Open with finding A2: the spec does not say whether an empty trigger is valid, nor what a consumer does with one. Pinned: it is left out, before the limit of 20 is counted (validation pair triggers/trigger-empty)."
+}
