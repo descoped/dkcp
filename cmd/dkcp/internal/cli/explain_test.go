@@ -29,7 +29,7 @@ func TestExplainKnowsEveryCodeACommandPrints(t *testing.T) {
 		string(diag.TooLarge), string(diag.ProjectMissing), string(diag.DiagnosticsTruncated), string(diag.RumoredConfidenceCeiling),
 		integrity.CodeMismatch, integrity.CodeCoversManifest, integrity.HintCRLFSuspected,
 		string(signature.ReasonSignatureInvalid), string(signature.ReasonEnvelopeNotJSON), string(signature.ReasonKeyMalformed),
-		CodeUsage, CodeFileUnreadable, CodeFileNotRegular, CodeFileTooLarge, CodeFileExists, CodeWriteFailed, CodeTimeInvalid,
+		CodeUsage, CodeFileUnreadable, CodeFileNotRegular, CodeFileTooLarge, CodeFileExists, CodeWriteFailed, CodeOutputInHashedUnit, CodeTimeInvalid,
 		CodeManifestInvalid, CodeContentHashNotFresh, CodeUnitPathUnusable, CodeKeyFilePermissive, CodeKeyIDDiffers,
 		CodePublicKeyMalformed, CodeEnvelopeMissing, CodeNoKeyGiven, CodeKeyNotMatched, CodeEnvelopeNotVerified,
 		CodeSharedComponentKey, CodeUnknownCode,

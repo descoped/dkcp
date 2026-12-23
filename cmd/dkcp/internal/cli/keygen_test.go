@@ -206,6 +206,61 @@ func TestKeygenUsageErrors(t *testing.T) {
 	}
 }
 
+// TestKeygenRefusesOneFileForBothKeys: --out and --public-out that name one
+// place are refused before a key exists, however the place is spelled. The
+// second file would otherwise fail at creation, after the private key was
+// written.
+func TestKeygenRefusesOneFileForBothKeys(t *testing.T) {
+	t.Chdir(t.TempDir())
+	if err := os.Mkdir("sub", 0o755); err != nil {
+		t.Fatal(err)
+	}
+	spellings := []string{"k.pem", "./k.pem", "sub/../k.pem", "K.PEM"}
+	if symlink(t, ".", "here") {
+		spellings = append(spellings, "here/k.pem", "here/here/k.pem")
+	}
+	for _, public := range spellings {
+		code, out, errOut := run(t, "keygen", "--algorithm", signature.EdDSA, "--out", "k.pem", "--public-out", public)
+		if code != ExitUsage || out != "" || !strings.HasSuffix(errOut, " ["+CodeUsage+"]\n") {
+			t.Errorf("--public-out %s: exit %d, stdout %q, stderr %q", public, code, out, errOut)
+		}
+		if exists("k.pem") || exists("K.PEM") {
+			t.Fatalf("--public-out %s: a key file was written", public)
+		}
+	}
+}
+
+// TestKeygenNeverWritesOverAProjectFile: neither key file can take the
+// place of the manifest, its envelope or an existing key, because both are
+// created with O_EXCL. When the public key file cannot be created, the
+// private key of the run is not left behind.
+func TestKeygenNeverWritesOverAProjectFile(t *testing.T) {
+	signed(t, signature.EdDSA)
+	before := map[string]string{}
+	for _, file := range []string{"knowledge.yaml", "knowledge.yaml.sig", "key.pem", "key.pub", "docs/guide.md"} {
+		before[file] = readFile(t, file)
+	}
+	for file := range before {
+		for _, args := range [][]string{
+			{"--out", file},
+			{"--out", "new.pem", "--public-out", file},
+		} {
+			code, out, errOut := run(t, append([]string{"keygen", "--algorithm", signature.EdDSA}, args...)...)
+			if code != ExitUsage || out != "" || !strings.HasSuffix(errOut, " ["+CodeFileExists+"]\n") {
+				t.Errorf("%v: exit %d, stdout %q, stderr %q", args, code, out, errOut)
+			}
+			if exists("new.pem") {
+				t.Fatalf("%v: the private key was left behind", args)
+			}
+		}
+	}
+	for file, content := range before {
+		if readFile(t, file) != content {
+			t.Errorf("%s was changed", file)
+		}
+	}
+}
+
 // TestKeygenAsksThePackageForItsAlgorithms: the help and the error name
 // exactly the algorithms the signature package reports, so a new row of the
 // registry needs no change here.

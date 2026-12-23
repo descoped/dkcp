@@ -26,6 +26,10 @@ const (
 	CodeFileExists = "file_exists"
 	// CodeWriteFailed: a file could not be created, written or renamed.
 	CodeWriteFailed = "write_failed"
+	// CodeOutputInHashedUnit: the file the sign command would write lies
+	// inside the content of a unit that declares a content_hash, or is that
+	// content. Writing it would make the hash wrong straight after signing.
+	CodeOutputInHashedUnit = "output_in_hashed_unit"
 	// CodeTimeInvalid: the value of --now is not an RFC 3339 time.
 	CodeTimeInvalid = "time_invalid"
 	// CodeManifestInvalid: the manifest has a diagnostic of error severity,

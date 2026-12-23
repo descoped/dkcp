@@ -110,6 +110,144 @@ func TestSignOut(t *testing.T) {
 	}
 }
 
+// unitsProject is a project with a hashed file unit (docs/guide.md), a
+// hashed directory unit (docs/api) and a directory unit with no hash
+// (notes), and a key pair.
+func unitsProject(t *testing.T) {
+	t.Helper()
+	signedProject(t, signature.EdDSA)
+	writeFile(t, "docs/api/index.md", "# API\n")
+	writeFile(t, "docs/api/v2/changes.md", "# Changes\n")
+	writeFile(t, "notes/todo.md", "# To do\n")
+	api := directoryDigest(map[string]string{"index.md": "# API\n", "v2/changes.md": "# Changes\n"})
+	writeFile(t, "knowledge.yaml", projectManifest(contentHashLines(unitContent)...)+
+		"  - id: api\n    path: docs/api\n    intent: \"What is the API?\"\n    scope: global\n    audience: [agent]\n"+
+		"    content_hash:\n      algorithm: sha256\n      value: \""+api+"\"\n"+
+		"  - id: notes\n    path: notes\n    intent: \"What is left to do?\"\n    scope: global\n    audience: [agent]\n")
+}
+
+// TestSignRefusesAnEnvelopeInsideAHashedUnit: an envelope written into the
+// content of a unit with a content_hash would make that hash wrong straight
+// after it was verified and signed. The place is refused before anything is
+// written, however it is spelled and also through a symbolic link.
+func TestSignRefusesAnEnvelopeInsideAHashedUnit(t *testing.T) {
+	unitsProject(t)
+	if code, out, errOut := run(t, "hash", "--check"); code != ExitOK {
+		t.Fatalf("the project's hashes do not verify: %s%s", out, errOut)
+	}
+	type place struct{ name, out string }
+	places := []place{
+		{"in a directory unit", "docs/api/manifest.sig"},
+		{"in a directory below a directory unit", "docs/api/v2/manifest.sig"},
+		{"in a directory unit, spelled with ..", "notes/../docs/api/manifest.sig"},
+		{"over a file of a directory unit", "docs/api/index.md"},
+		{"over a file unit", "docs/guide.md"},
+		{"over a file unit, spelled with ./", "./docs/../docs/guide.md"},
+	}
+	if symlink(t, "docs/api", "api-link") {
+		places = append(places, place{"through a symbolic link to a directory unit", "api-link/manifest.sig"})
+		if err := os.Symlink("api/v2", "docs/latest"); err != nil {
+			t.Fatal(err)
+		}
+		places = append(places, place{"through a symbolic link into a directory unit", "docs/latest/manifest.sig"})
+		if err := os.Symlink("docs/guide.md", "guide-link.md"); err != nil {
+			t.Fatal(err)
+		}
+		places = append(places, place{"over a symbolic link to a file unit", "guide-link.md"})
+	}
+	manifest := readFile(t, "knowledge.yaml")
+	for _, p := range places {
+		t.Run(p.name, func(t *testing.T) {
+			existed := exists(p.out)
+			var before string
+			if existed {
+				before = readFile(t, p.out)
+			}
+			for _, args := range [][]string{
+				{"sign", "--key", "key.pem", "--out", p.out},
+				{"sign", "--key", "key.pem", "--out", p.out, "--allow-invalid"},
+			} {
+				code, out, errOut := run(t, args...)
+				if code != ExitUsage || out != "" || !strings.HasSuffix(errOut, " ["+CodeOutputInHashedUnit+"]\n") {
+					t.Errorf("%v: exit %d, stdout %q, stderr %q", args, code, out, errOut)
+				}
+			}
+			if exists(p.out) != existed || existed && readFile(t, p.out) != before {
+				t.Errorf("%s was written", p.out)
+			}
+		})
+	}
+	// Nothing was written: no envelope, no temporary file, and the hashes
+	// still verify.
+	for _, dir := range []string{".", "docs", "docs/api", "docs/api/v2"} {
+		if left := tempFiles(t, dir); len(left) != 0 {
+			t.Errorf("temporary files left in %s: %v", dir, left)
+		}
+	}
+	if code, out, errOut := run(t, "hash", "--check"); code != ExitOK || readFile(t, "knowledge.yaml") != manifest {
+		t.Errorf("after the refusals the hashes do not verify: %s%s", out, errOut)
+	}
+}
+
+// TestSignWritesAnEnvelopeBesideHashedUnits: a place that no hash covers is
+// not refused: beside a file unit, above a directory unit, and inside a
+// unit that declares no hash. After each signature the hashes still verify.
+func TestSignWritesAnEnvelopeBesideHashedUnits(t *testing.T) {
+	unitsProject(t)
+	for _, out := range []string{"", "other.sig", "docs/manifest.sig", "docs/guide.md.sig", "notes/manifest.sig"} {
+		args := []string{"sign", "--key", "key.pem"}
+		file := "knowledge.yaml.sig"
+		if out != "" {
+			args, file = append(args, "--out", out), out
+		}
+		if code, _, errOut := run(t, args...); code != ExitOK || errOut != "" {
+			t.Fatalf("%v: exit %d, stderr %q", args, code, errOut)
+		}
+		if !envelopeVerifies(t, "knowledge.yaml", file).Verified {
+			t.Errorf("%s does not verify", file)
+		}
+		if code, text, errOut := run(t, "hash", "--check"); code != ExitOK {
+			t.Errorf("after --out %q the hashes do not verify: %s%s", out, text, errOut)
+		}
+	}
+}
+
+// TestSignRefusesAfterAKeyWasWrittenIntoAHashedUnit: keygen reads no
+// manifest, so it cannot know that its file lands in a unit. The file makes
+// the unit's hash wrong, and sign refuses until it is moved out.
+func TestSignRefusesAfterAKeyWasWrittenIntoAHashedUnit(t *testing.T) {
+	unitsProject(t)
+	keygen(t, signature.EdDSA, "docs/api/stray")
+	code, out, errOut := run(t, "sign", "--key", "docs/api/stray.pem")
+	if code != ExitFindings || out != "" || !strings.HasSuffix(errOut, " ["+CodeContentHashNotFresh+"]\n") || exists("knowledge.yaml.sig") {
+		t.Errorf("exit %d, stdout %q, stderr %q", code, out, errOut)
+	}
+	assertNoSecret(t, "docs/api/stray.pem", "the refusal", out+errOut)
+}
+
+// TestSignNeverWritesOverTheManifestOrTheKey: --out that names the
+// manifest or the key file, by any spelling, is refused.
+func TestSignNeverWritesOverTheManifestOrTheKey(t *testing.T) {
+	unitsProject(t)
+	targets := []string{"knowledge.yaml", "./knowledge.yaml", "docs/../knowledge.yaml", "key.pem", "notes/../key.pem", "KEY.PEM"}
+	if symlink(t, ".", "here") {
+		targets = append(targets, "here/knowledge.yaml", "here/key.pem")
+	}
+	if symlink(t, "knowledge.yaml", "manifest-link") {
+		targets = append(targets, "manifest-link")
+	}
+	manifest, key := readFile(t, "knowledge.yaml"), readFile(t, "key.pem")
+	for _, target := range targets {
+		code, out, errOut := run(t, "sign", "--key", "key.pem", "--out", target)
+		if code != ExitUsage || out != "" || !strings.HasSuffix(errOut, " ["+CodeUsage+"]\n") {
+			t.Errorf("--out %s: exit %d, stdout %q, stderr %q", target, code, out, errOut)
+		}
+	}
+	if readFile(t, "knowledge.yaml") != manifest || readFile(t, "key.pem") != key {
+		t.Error("the manifest or the key file was changed")
+	}
+}
+
 // TestSignRefusesAnInvalidManifest: exit 1, the errors on standard error,
 // no envelope; with --allow-invalid the same manifest is signed and the
 // command says so.

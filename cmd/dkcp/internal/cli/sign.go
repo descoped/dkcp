@@ -80,7 +80,7 @@ func runSign(app *App, fs *flag.FlagSet, args []string, now func() time.Time) in
 	if outPath == "" {
 		outPath = path + signature.EnvelopeSuffix
 	}
-	if sameFile(outPath, path) || sameFile(outPath, *keyPath) {
+	if sameTarget(outPath, path) || sameTarget(outPath, *keyPath) {
 		return fail(refuse(ExitUsage, CodeUsage, "--out names the manifest or the key file; the envelope would replace it"))
 	}
 
@@ -117,6 +117,16 @@ func runSign(app *App, fs *flag.FlagSet, args []string, now func() time.Time) in
 	if c.m == nil {
 		app.warn("sign", CodeManifestInvalid, "%s cannot be read as a manifest, so no content_hash was checked", path)
 	} else {
+		// The hasher knows the manifest and <manifest>.sig and refuses a
+		// unit that contains either. An envelope written anywhere else is
+		// one more file to it, so the place is checked here, before a
+		// hash is computed: a hash that verifies now and is wrong once the
+		// envelope is written would be signed as correct.
+		if unit, inside := hashedUnitAt(path, c.m, outPath); inside {
+			return fail(refuse(ExitUsage, CodeOutputInHashedUnit,
+				"the envelope file %s is in the content of unit %s, which declares a content_hash: writing it would make that hash wrong; give another place with --out",
+				outPath, unit))
+		}
 		ctx, cancel := interruptContext()
 		units, r := verifyContentHashes(ctx, path, c.m)
 		cancel()
@@ -206,16 +216,79 @@ func signingKeyID(app *App, given string, m *manifest.Manifest, key *signature.P
 	return id, nil
 }
 
-// sameFile reports whether two paths name the same file: the same path
-// after cleaning, or the same file on disk when both exist.
-func sameFile(a, b string) bool {
-	if a == "" || b == "" {
-		return false
+// hashedUnitAt reports whether a file written at out would change the
+// content of a unit that declares a content_hash, and names the unit. That
+// is so when out is the unit's content, or when the directory out is
+// written into is a directory unit or lies under one.
+//
+// Nothing is decided on the text of a path. The unit's content is found
+// through an os.Root at the manifest's directory, as the hasher finds it.
+// The place of out is its directory with every symbolic link resolved, and
+// each directory from there up to the top is compared with the unit's by
+// file identity, so "docs/../docs/x.sig" and a link into the unit are seen
+// for what they are. The hasher follows no symbolic link below a directory
+// unit, so the directories above the real place of out are all of a unit's
+// content that out can be in.
+//
+// A unit whose content cannot be found is passed over: verifying its hash
+// fails next, with the reason.
+func hashedUnitAt(manifestPath string, m *manifest.Manifest, out string) (unit string, inside bool) {
+	units := m.Units.Value()
+	declared := false
+	for i := range units {
+		declared = declared || !units[i].ContentHash.IsAbsent()
 	}
-	if filepath.Clean(a) == filepath.Clean(b) {
-		return true
+	if !declared {
+		return "", false
 	}
-	ia, errA := os.Stat(a)
-	ib, errB := os.Stat(b)
-	return errA == nil && errB == nil && os.SameFile(ia, ib)
+	root, err := os.OpenRoot(filepath.Dir(manifestPath))
+	if err != nil {
+		return "", false
+	}
+	defer root.Close()
+
+	// What a file at out is now. Writing the envelope replaces the entry at
+	// out, so a unit whose content is reached through that entry changes.
+	target, targetErr := os.Stat(out)
+	var above []os.FileInfo
+	if dir, err := filepath.Abs(filepath.Dir(out)); err == nil {
+		if dir, err = filepath.EvalSymlinks(dir); err == nil {
+			for {
+				if info, err := os.Stat(dir); err == nil {
+					above = append(above, info)
+				}
+				parent := filepath.Dir(dir)
+				if parent == dir {
+					break
+				}
+				dir = parent
+			}
+		}
+	}
+
+	for i := range units {
+		u := &units[i]
+		unitPath, hasPath := u.Path.Get()
+		if u.ContentHash.IsAbsent() || !hasPath || unitPath == "" {
+			continue
+		}
+		content, err := root.Stat(unitPath)
+		if err != nil {
+			continue
+		}
+		hit := targetErr == nil && os.SameFile(target, content)
+		if content.IsDir() {
+			for _, dir := range above {
+				hit = hit || os.SameFile(dir, content)
+			}
+		}
+		if hit {
+			id := u.ID.Value()
+			if id == "" {
+				id = fmt.Sprintf("units[%d]", i)
+			}
+			return fmt.Sprintf("%s (%s)", id, unitPath), true
+		}
+	}
+	return "", false
 }

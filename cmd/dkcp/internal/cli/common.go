@@ -226,6 +226,34 @@ func readBounded(path string, limit int64) (data []byte, over bool, r *refusal) 
 	return data, int64(len(data)) > limit, nil
 }
 
+// sameTarget reports whether a file written at a would take the place of
+// the file at b. The paths are compared as text, then by the identity of
+// the files when both exist, then by the identity of their directories and
+// the name in them: two spellings of one place, through a symbolic link or
+// "..", are one place also when no file is there yet. Names are compared
+// without regard to case, because the file system may not regard it; on a
+// file system that does, two names that differ only in case are refused
+// without need, which costs a rename.
+func sameTarget(a, b string) bool {
+	if a == "" || b == "" {
+		return false
+	}
+	if filepath.Clean(a) == filepath.Clean(b) {
+		return true
+	}
+	ia, errA := os.Stat(a)
+	ib, errB := os.Stat(b)
+	if errA == nil && errB == nil {
+		return os.SameFile(ia, ib)
+	}
+	if !strings.EqualFold(filepath.Base(a), filepath.Base(b)) {
+		return false
+	}
+	da, errA := os.Stat(filepath.Dir(a))
+	db, errB := os.Stat(filepath.Dir(b))
+	return errA == nil && errB == nil && os.SameFile(da, db)
+}
+
 // underlying returns the cause inside a *fs.PathError, so that a message
 // that already names the file does not name it twice.
 func underlying(err error) error {

@@ -5,7 +5,6 @@ import (
 	"flag"
 	"fmt"
 	"os"
-	"path/filepath"
 	"strings"
 
 	"github.com/descoped/dkcp/signature"
@@ -64,7 +63,7 @@ func runKeygen(app *App, fs *flag.FlagSet, args []string) int {
 		return fail(refuse(ExitUsage, CodeUsage, "--out is required: the file the private key is written to"))
 	case set["key-id"] && !validKeyID(*keyID):
 		return fail(refuse(ExitUsage, string(signature.ReasonKeyIDInvalid), "--key-id must not be empty and must not hold control characters"))
-	case *publicOut != "" && filepath.Clean(*publicOut) == filepath.Clean(*out):
+	case sameTarget(*publicOut, *out):
 		return fail(refuse(ExitUsage, CodeUsage, "--out and --public-out name the same file"))
 	}
 	// The registry decides which names exist, and the self-test of this

@@ -15,7 +15,7 @@ beside it may. Tests, CI scripts and other programs match the code.
   in [`spec-findings.md`](spec-findings.md).
 - Two packages may use one word for the same thing; such a code is listed under each.
 
-316 codes in 8 packages.
+317 codes in 8 packages.
 
 ## Reading and validating a manifest
 
@@ -240,6 +240,7 @@ Refusals and warnings of the commands themselves. Declared in `cmd/dkcp/internal
 | `file_too_large` | - | A file is larger than the limit of its kind: 1 MiB for a manifest, 16 KiB for a key file. |  |
 | `file_exists` | - | A file the command must create exists already. A key file is never overwritten. |  |
 | `write_failed` | - | A file could not be created, written or renamed. |  |
+| `output_in_hashed_unit` | - | The file the sign command would write lies inside the content of a unit that declares a content_hash, or is that content. Writing it would make the hash wrong straight after signing. |  |
 | `time_invalid` | - | The value of --now is not an RFC 3339 time. |  |
 | `manifest_invalid` | - | The manifest has a diagnostic of error severity, so the command refuses to work on it. The sign command refuses such a manifest unless --allow-invalid is given; hash --check cannot read its units. |  |
 | `content_hash_not_fresh` | - | A content_hash the manifest declares does not verify against the content on disk, so the sign command refuses (SPEC.md:3507). Each unit that failed is listed with its own code. | SPEC.md:3507 |

@@ -527,6 +527,8 @@ var table = []Entry{
 		Text: "A file the command must create exists already. A key file is never overwritten."},
 	{Code: "write_failed", Package: "cmd/dkcp/internal/cli", Name: "CodeWriteFailed",
 		Text: "A file could not be created, written or renamed."},
+	{Code: "output_in_hashed_unit", Package: "cmd/dkcp/internal/cli", Name: "CodeOutputInHashedUnit",
+		Text: "The file the sign command would write lies inside the content of a unit that declares a content_hash, or is that content. Writing it would make the hash wrong straight after signing."},
 	{Code: "time_invalid", Package: "cmd/dkcp/internal/cli", Name: "CodeTimeInvalid",
 		Text: "The value of --now is not an RFC 3339 time."},
 	{Code: "manifest_invalid", Package: "cmd/dkcp/internal/cli", Name: "CodeManifestInvalid",
