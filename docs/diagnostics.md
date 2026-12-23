@@ -15,7 +15,7 @@ beside it may. Tests, CI scripts and other programs match the code.
   in [`spec-findings.md`](spec-findings.md).
 - Two packages may use one word for the same thing; such a code is listed under each.
 
-330 codes in 9 packages.
+410 codes in 9 packages.
 
 ## Reading and validating a manifest
 
@@ -73,7 +73,7 @@ The diagnostics of `dkcp validate`, from the packages `document`, `manifest` and
 | `trigger_too_long` | warning (error with `--strict`) | A trigger is longer than 60 Unicode code points. A consumer cuts it. | SPEC §4 |
 | `too_many_triggers` | warning (error with `--strict`) | A unit declares more than 20 triggers. A consumer reads the first 20 that are not empty and not repeated. | SPEC §4 |
 | `trigger_empty` | warning | A trigger holds nothing but white space (the Unicode White_Space property, so U+00A0 and U+3000 count). A consumer leaves it out. | SPEC §4 |
-| `trigger_duplicate` | warning | A trigger equals an earlier trigger of the same unit without regard to letter case. A consumer reads the first. | SPEC §4 |
+| `trigger_duplicate` | warning | A trigger equals an earlier trigger of the same unit in the normal form a query term is matched in, so without regard to letter case and to the Unicode normalization form (manifest.TriggerKey). A consumer reads the first. | SPEC §4 |
 | `not_for_strict_without_not_for` | warning | not_for_strict is set on a unit with no not_for entries. | SPEC §4 |
 | `deprecated_without_successor` | warning | A unit is deprecated and no unit supersedes it. | SPEC §4 |
 | `content_hash_malformed` | error | A hash is not a mapping of algorithm and a hexadecimal value. | SPEC §4 |
@@ -172,6 +172,31 @@ The diagnostics of `dkcp validate`, from the packages `document`, `manifest` and
 | `duplicate_include_prefix` | warning | Two includes use the same prefix. | SPEC §3.6, §3.11, §3.12 |
 | `composition_target_unknown` | warning | An override or an exclude names a unit that no include supplies. | SPEC §3.6, §3.11, §3.12 |
 | `serving_not_https` | error | An entry of serving.manifest or serving.mcp is not an HTTPS URL. | SPEC §3.6, §3.11, §3.12 |
+| `path_not_found` | warning | Nothing exists at a unit path. The manifest may describe a file that is not written yet (SPEC §4.3). | SPEC §4.3 |
+| `path_is_directory` | warning | A unit path names a directory, and the unit says nowhere that a directory is meant: the path has no trailing slash and no content_hash is declared. | SPEC §4.3, §7, §14 |
+| `path_not_directory` | warning | A unit path ends in "/" and names a file. | SPEC §4.3, §7, §14 |
+| `path_symlink` | warning | A unit path is, or passes through, a symbolic link that stays inside the directory of the manifest. The link is followed. | SPEC §4.3, §7, §14 |
+| `path_symlink_escapes_root` | error | A unit path is, or passes through, a symbolic link that leaves the directory of the manifest. Nothing is read through it. | SPEC §4.3, §7, §14 |
+| `path_not_regular` | error | A unit path names something that is neither a regular file nor a directory, such as a named pipe or a device. It is never opened. | SPEC §4.3, §7, §14 |
+| `path_unreadable` | warning | A unit path exists and cannot be examined or opened for reading, its directory cannot be listed, or it changed while it was examined. | SPEC §4.3, §7, §14 |
+| `path_case_mismatch` | warning | A unit path differs from the name on disk only in letter case. It resolves on a file system that ignores case and names nothing on one that does not. | SPEC §4.3, §7, §14 |
+| `path_name_mismatch` | warning | The file system finds a unit path under a name that is not the one written, and the difference is not letter case: another Unicode normal form, or a short name. | SPEC §4.3, §7, §14 |
+| `path_ambiguous` | warning | A unit path goes up ("..") from a symbolic link, a file or a name that does not exist. The file system and a reader that removes ".." as text then name different files, and so do two platforms. The path is not examined further. | SPEC §4.3, §7, §14 |
+| `path_not_portable` | warning | A unit path has a segment that is not a file name on every platform: a reserved character, a reserved device name, or a trailing dot or space. The file system is not consulted for it. | SPEC §4.3, §7, §14 |
+| `duplicate_unit_path` | warning | Two units name the same file or directory, by the same path once cleaned or by two paths to one file. It is reported on every unit after the first, in the order the manifest declares them. | SPEC §4.3, §7, §14 |
+| `content_hash_mismatch` | error | The content at a unit path does not have the declared digest. The word is the specification's. | SPEC §4.21 |
+| `hash_covers_manifest` | error | The content of a unit with a declared hash includes the manifest or its signature file, so the hash would have to cover itself and can never be stable. | SPEC §4.21 |
+| `content_hash_not_verified` | error | A declared hash could not be compared with the content: the path names no readable file or directory, the value is not a digest of the algorithm, or the content is beyond a limit for one unit. It is a fact about the unit and does not depend on the limits of the run or on where the unit stands in the manifest. | SPEC §4.21 |
+| `hash_covers_vcs_metadata` | warning | A directory unit with a declared hash holds version control metadata (.git, .hg or .svn) at its top level. A directory digest has no exclusions, so it changes with every commit. | SPEC §4.21 |
+| `size_bytes_mismatch` | warning | hints.size_bytes is not the size of the file at the unit path. | SPEC §4.10 |
+| `signature_file_missing` | warning | The manifest declares that it is signed with the detached envelope, and no signature file is beside it. | SPEC §3.2, §16.2a |
+| `signature_not_declared` | warning | A signature file is beside the manifest, and the manifest does not declare trust.content_integrity.signing with enabled true and method jws. | SPEC §3.2, §16.2a |
+| `signature_envelope_malformed` | error | The signature file is not a regular file within the size limit that parses under the strict rules of SPEC §16.2a. Every verifier gives such a manifest the tier failed. | SPEC §16.2a |
+| `signature_key_id_mismatch` | warning | signing.key_id names a key that no signature of the envelope carries. | SPEC §3.2, §16.2a |
+| `root_unusable` | error | The file system rules were asked for and could not run: the root directory cannot be read, or the manifest path is not a relative path inside it. |  |
+| `file_checks_skipped` | info | The file system rules stopped before they had checked everything, because a limit of the run was reached or the context ended. The message counts the units and the hashes that were not checked. Units are checked in the order the manifest declares them, so which ones a spent limit leaves out depends on that order; a check that was skipped gives no other diagnostic. |  |
+| `federation_scope_local` | warning | The request asked for federation_scope: declared and was answered from the local manifest only, because the engine that answered does not follow federation (SPEC §15.8). The caller is told, so that an answer without the federated units is not taken for the whole answer. | SPEC §15.8 |
+| `manifest_not_for_match` | warning | An entry of the manifest's own not_for matches a term of the request. The whole manifest may be the wrong place to search; no unit is demoted or left out for it (SPEC §15.11). | SPEC §15.11 |
 
 ## Content hashes
 
@@ -312,11 +337,66 @@ Reasons for the decisions of the `governance` package. No command prints them ye
 | `playbook_step_target_unresolved` | - | A step's uses names no declared unit. | SPEC §4.3c |
 | `playbook_step_target_composed_unverified` | - | A step uses a unit from a composed manifest; its eligibility is unverified. | SPEC §4.3c |
 | `escalation_requested_level_unknown` | - | The requested level is not on the scale. | SPEC §3.14 |
-| `escalation_not_grantable` | - | The effective level is none because of an error; a grant cannot repair a manifest. | SPEC §3.14 |
+| `escalation_not_grantable` | - | The effective level is none because of an error; a grant cannot repair a manifest. Also a result that is not one Evaluate returns on the scale: its level and rank do not agree. | SPEC §3.14 |
 | `escalation_binding_source_not_grantable` | - | A source that holds the minimum is not a grant_ceiling source, so no grant request can name it. | SPEC §3.14 |
 | `escalation_no_ceiling_declared` | - | CodeNoCeilingDeclared marks a LevelCheck whose outcome is within_ceiling because nothing that applies declares a ceiling. It is not a refusal, and not a grant of the requested level either. | SPEC §3.14 |
 | `grant_unknown_source` | - | A grant names a source the grant_ceiling does not have. | SPEC §3.14 |
 | `grant_unknown_level` | - | A grant names a level that is not on the scale. | SPEC §3.14 |
+| `playbook_steps_empty` | - | A playbook declares no steps, or an empty list. | SPEC §4.3b |
+| `playbook_steps_limit_exceeded` | - | A playbook has more than MaxSteps steps. | SPEC §4.3b |
+| `playbook_step_id_empty` | - | A step has no id, or an empty one. | SPEC §4.3b |
+| `playbook_step_id_too_long` | - | A step id is over MaxStepIDLength. | SPEC §4.3b |
+| `playbook_step_id_duplicate` | - | Two steps of one playbook have the same id. | SPEC §4.3b |
+| `playbook_step_depends_on_limit_exceeded` | - | A depends_on has more than MaxStepDependencies entries. | SPEC §4.3b |
+| `playbook_step_depends_on_unknown` | - | A depends_on names a step that the playbook does not have. | SPEC §4.3b |
+| `playbook_step_escalation_limit_exceeded` | - | A step has more than MaxStepTriggers escalation triggers. | SPEC §4.3b |
+| `playbook_steps_cycle` | - | The depends_on graph has a cycle. A step that names itself is a cycle of one. | SPEC §4.3b |
+| `playbook_step_neither_uses_nor_action` | - | A step declares neither uses nor action. | SPEC §4.3b |
+| `playbook_step_uses_and_action` | - | A step declares both uses and action. The unit governs; the action is read as a description. | SPEC §4.3b |
+| `playbook_step_id_nonstandard` | - | A step id is not in the form of a unit id. | SPEC §4.3b |
+| `playbook_step_depends_on_duplicate` | - | A depends_on names a step twice. The second entry is dropped. | SPEC §4.3b |
+| `playbook_step_depends_on_later_step` | - | A step depends on a step declared after it, so declaration order is not an order of enactment. | SPEC §4.3b |
+| `playbook_step_default_skips_branch` | - | A step with no depends_on follows a step that declares one, and an earlier step that nothing depends on is not among the steps it waits for. The default joins the step before only. | SPEC §4.3b |
+| `playbook_step_on_failure_unknown` | - | on_failure is not abort, continue or escalate. It is read as abort. | SPEC §4.3b |
+| `playbook_step_escalation_unknown` | - | An escalation trigger is not in the vocabulary of §3.14. It is read as a trigger that always fires. | SPEC §4.3b |
+| `playbook_step_timeout_invalid` | - | Timeout is not an ISO 8601 duration. The step cannot be enacted. | SPEC §4.3b |
+| `playbook_step_success_condition_absent` | - | A step declares no success_condition, so normal termination alone completes it. | SPEC §4.3b |
+| `playbook_step_continue_has_dependents` | - | A step with on_failure: continue has steps that depend on it, perhaps only by the default depends_on. If it fails they are never enacted. | SPEC §4.3b |
+| `playbook_steps_on_other_kind` | - | Steps are declared on a unit that is not a playbook. They are not enacted. |  |
+| `playbook_not_eligible` | - | The playbook does not carry the eligibility grant, so none of its steps may be enacted. |  |
+| `playbook_not_enactable` | - | Another step of the playbook can never be enacted, so the playbook cannot be enacted as written and no step of it is begun. |  |
+| `playbook_plan_not_checked` | - | The plan was not made by CheckPlaybook, so no static check stands behind it. The zero Plan is such a plan. Nothing of it is enacted. |  |
+| `playbook_action_scope_unverified` | - | The playbook declares an action_scope and the union of its steps' scopes cannot be computed, so the declaration is not checked. |  |
+| `playbook_action_scope_exceeds_union` | - | An entry of the playbook's declared action_scope is found in the scope of no unit its steps use. |  |
+| `playbook_step_authority_level_omitted` | - | A step declares no authority_level and the unit it uses declares an action_scope that allows something. |  |
+| `playbook_step_scope_self_nullified` | - | On one dimension, every entry the used unit allows is held by the step's effective deny. |  |
+| `playbook_nesting_cycle` | - | Playbooks use each other in a cycle. A playbook that uses itself is a cycle of one. |  |
+| `playbook_nesting_limit_exceeded` | - | A nesting check was given more than MaxPlaybooks playbooks. |  |
+| `playbook_run_unknown_step` | - | A record or a question names a step the playbook does not have. |  |
+| `playbook_run_duplicate_record` | - | Two records name the same step. |  |
+| `playbook_run_record_invalid` | - | A record holds a value outside the vocabulary, a grant request that the step's state cannot have, or a cancelled or superseded step in a run that did not abort. |  |
+| `playbook_run_dependency_violated` | - | A record shows a step enacted before every step it depends on completed successfully. |  |
+| `playbook_run_enacted_without_grant` | - | A record shows a step enacted while its grant request was pending, denied or expired. |  |
+| `playbook_run_not_sequential` | - | The caller says the run has no concurrency, and a record shows a step begun while an earlier step in the order of enactment was not settled (SPEC.md:2015-2016). | SPEC.md:2015-2016 |
+| `playbook_run_aborted` | - | The run aborted. No further step may begin. |  |
+| `playbook_step_dependency_not_complete` | - | A step the step depends on has not completed yet: it has not begun, is running, or is to be enacted again. |  |
+| `playbook_step_dependency_failed` | - | A step the step depends on failed with on_failure: continue. |  |
+| `playbook_step_dependency_blocked` | - | A step the step depends on can itself no longer be enacted. |  |
+| `playbook_step_dependency_not_evaluated` | - | A step the step depends on terminated normally and its success_condition was not evaluated. |  |
+| `playbook_step_dependency_suspended` | - | A step the step depends on waits for a grant. |  |
+| `playbook_step_not_next` | - | Without concurrency, another step goes first. |  |
+| `playbook_step_success_condition_not_evaluated` | - | The step terminated normally and its success_condition was not evaluated. |  |
+| `playbook_step_grant_required` | - | The step failed with on_failure: escalate and no grant request is recorded yet. |  |
+| `playbook_step_grant_pending` | - | The step's grant request is pending. |  |
+| `playbook_step_grant_refused` | - | The step's grant request was denied or expired, which aborts the run. |  |
+| `playbook_step_reenactment_granted` | - | The step failed with on_failure: escalate and the request was granted, so it may be enacted again. |  |
+| `playbook_step_in_flight_at_abort` | - | The step was running when the run aborted. It must be cancelled, or left to finish and recorded as superseded. |  |
+| `playbook_step_completed` | - | CodeStepCompleted, CodeStepRunning, CodeStepFailed: why a step that already ran is not enactable. |  |
+| `playbook_step_running` | - |  |  |
+| `playbook_step_failed` | - |  |  |
+| `playbook_step_blocked` | - | The step can no longer be enacted in this run. |  |
+| `playbook_step_escalation_required` | - | An escalation trigger of the step fires, so a grant request must be raised before the step is enacted. |  |
+| `playbook_step_attempts_limit_exceeded` | - | A decision was asked for more than MaxAttempts attempts. |  |
 
 ## Validity windows
 

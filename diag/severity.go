@@ -174,6 +174,35 @@ var rules = map[Code]rule{
 	DuplicateIncludePrefix:             {severity: SeverityWarning},
 	CompositionTargetUnknown:           {severity: SeverityWarning},
 	ServingNotHTTPS:                    {severity: SeverityError},
+
+	// The file system rules of the validate package.
+	PathNotFound:               {severity: SeverityWarning},
+	PathIsDirectory:            {severity: SeverityWarning},
+	PathNotDirectory:           {severity: SeverityWarning},
+	PathSymlink:                {severity: SeverityWarning},
+	PathSymlinkEscapesRoot:     {severity: SeverityError},
+	PathNotRegular:             {severity: SeverityError},
+	PathUnreadable:             {severity: SeverityWarning},
+	PathCaseMismatch:           {severity: SeverityWarning},
+	PathNameMismatch:           {severity: SeverityWarning},
+	PathAmbiguous:              {severity: SeverityWarning},
+	PathNotPortable:            {severity: SeverityWarning},
+	DuplicateUnitPath:          {severity: SeverityWarning},
+	ContentHashMismatch:        {severity: SeverityError},
+	HashCoversManifest:         {severity: SeverityError},
+	ContentHashNotVerified:     {severity: SeverityError},
+	HashCoversVCSMetadata:      {severity: SeverityWarning},
+	SizeBytesMismatch:          {severity: SeverityWarning},
+	SignatureFileMissing:       {severity: SeverityWarning},
+	SignatureNotDeclared:       {severity: SeverityWarning},
+	SignatureEnvelopeMalformed: {severity: SeverityError},
+	SignatureKeyIDMismatch:     {severity: SeverityWarning},
+	RootUnusable:               {severity: SeverityError},
+	FileChecksSkipped:          {severity: SeverityInfo},
+
+	// The query package.
+	FederationScopeLocal: {severity: SeverityWarning},
+	ManifestNotForMatch:  {severity: SeverityWarning},
 }
 
 // DefaultSeverity returns the severity of a diagnostic with the given code
