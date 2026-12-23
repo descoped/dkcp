@@ -16,8 +16,9 @@
 //     RefusedError; nothing is repaired.
 //   - A model never creates authority. The result types have no field that
 //     grants any, and an answer that carries one is refused.
-//   - The manifest's own policy is obeyed: MaySend says whether a unit's
-//     content may leave the machine.
+//   - The manifest's own policy is obeyed: every operation asks MaySend
+//     whether the unit's content may leave the machine, and holds it back
+//     with a NotSentError when not.
 //   - Unchanged content costs nothing (Cache), and a dry run counts what a
 //     batch would send.
 //   - Prompts have a version, which is part of the request.

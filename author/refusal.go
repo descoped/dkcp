@@ -122,17 +122,28 @@ const (
 	CodeMaxCalls Code = "max_calls"
 	// CodeNotConfigured: the client lacks a chat or a model.
 	CodeNotConfigured Code = "not_configured"
+	// CodeHeldBack: the unit's own policy does not let its content be sent.
+	CodeHeldBack Code = "held_back"
 )
 
 // NotSentError reports that the client did not make a call, with the reason.
 type NotSentError struct {
-	// Code is CodeDryRun, CodeMaxCalls or CodeNotConfigured.
+	// Code is CodeDryRun, CodeMaxCalls, CodeNotConfigured or CodeHeldBack.
 	Code Code
+	// Reasons are the policy codes of MaySend when Code is CodeHeldBack.
+	Reasons []Code
 	// Message explains the reason for people.
 	Message string
 }
 
 func (e *NotSentError) Error() string {
+	if len(e.Reasons) > 0 {
+		reasons := make([]string, len(e.Reasons))
+		for i, reason := range e.Reasons {
+			reasons[i] = string(reason)
+		}
+		return fmt.Sprintf("author: call not sent (%s: %s): %s", e.Code, strings.Join(reasons, ", "), e.Message)
+	}
 	return fmt.Sprintf("author: call not sent (%s): %s", e.Code, e.Message)
 }
 

@@ -22,9 +22,9 @@ const (
 )
 
 // Unit is the unit an operation is about: its id in the manifest, the path
-// of its file and the bytes of that file. The caller reads the file (through
-// an os.Root, with a size limit) and decides with MaySend whether it may be
-// sent.
+// of its file, the bytes of that file and what the manifest declares about
+// who may read it. The caller reads the file (through an os.Root, with a
+// size limit).
 type Unit struct {
 	// ID is the unit's id; "" when it has none yet.
 	ID string
@@ -32,6 +32,10 @@ type Unit struct {
 	Path string
 	// Content is the file.
 	Content []byte
+	// Policy is the unit's effective indexing, access and sensitivity. Every
+	// operation asks MaySend before it sends anything, so a unit that its
+	// policy holds back is refused here and cannot be sent by oversight.
+	Policy Policy
 }
 
 // Other is another unit of the same manifest, as far as a model needs it to
@@ -205,7 +209,7 @@ type Draft struct {
 func (c *Client) Draft(ctx context.Context, in DraftInput) (*Draft, error) {
 	frame := Frame(in.Unit.Path, in.Unit.Content)
 	var out Draft
-	err := c.run(ctx, prompts[OpDraft], material{frame: frame, facts: newFacts(in.Project, in.Unit, nil, in.Others)},
+	err := c.run(ctx, prompts[OpDraft], material{policy: in.Unit.Policy, frame: frame, facts: newFacts(in.Project, in.Unit, nil, in.Others)},
 		func(raw []byte) []Violation {
 			var draft Draft
 			if violations := decodeStrict(raw, draftShape, &draft); violations != nil {
@@ -262,7 +266,7 @@ func (c *Client) Review(ctx context.Context, in ReviewInput) (*Review, error) {
 	frame := Frame(in.Unit.Path, in.Unit.Content)
 	f := newFacts(in.Project, in.Unit, &in.Current, in.Others)
 	var out Review
-	err := c.run(ctx, prompts[OpReview], material{frame: frame, facts: f, variant: variantOf(f.Current)},
+	err := c.run(ctx, prompts[OpReview], material{policy: in.Unit.Policy, frame: frame, facts: f, variant: variantOf(f.Current)},
 		func(raw []byte) []Violation {
 			var review Review
 			if violations := decodeStrict(raw, reviewShape, &review); violations != nil {
@@ -315,7 +319,7 @@ type Summary struct {
 func (c *Client) Summarize(ctx context.Context, in SummarizeInput) (*Summary, error) {
 	frame := Frame(in.Unit.Path, in.Unit.Content)
 	var out Summary
-	err := c.run(ctx, prompts[OpSummarize], material{frame: frame, facts: newFacts(in.Project, in.Unit, nil, nil)},
+	err := c.run(ctx, prompts[OpSummarize], material{policy: in.Unit.Policy, frame: frame, facts: newFacts(in.Project, in.Unit, nil, nil)},
 		func(raw []byte) []Violation {
 			var summary Summary
 			if violations := decodeStrict(raw, summaryShape, &summary); violations != nil {
@@ -363,7 +367,7 @@ func (c *Client) GenerateEval(ctx context.Context, in EvalInput) (*EvalQuestions
 	frame := Frame(in.Unit.Path, in.Unit.Content)
 	f := newFacts(in.Project, in.Unit, &in.Current, in.Others)
 	var out EvalQuestions
-	err := c.run(ctx, prompts[OpEvalGenerate], material{frame: frame, facts: f, variant: variantOf(f.Current)},
+	err := c.run(ctx, prompts[OpEvalGenerate], material{policy: in.Unit.Policy, frame: frame, facts: f, variant: variantOf(f.Current)},
 		func(raw []byte) []Violation {
 			var questions EvalQuestions
 			if violations := decodeStrict(raw, evalQuestionsShape, &questions); violations != nil {

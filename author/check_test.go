@@ -572,6 +572,7 @@ func TestCodesAreStable(t *testing.T) {
 		CodeUnknownDependency: "unknown_dependency", CodeDependencyCycle: "dependency_cycle",
 		CodeImperative: "imperative", CodeInconsistent: "inconsistent",
 		CodeDryRun: "dry_run", CodeMaxCalls: "max_calls", CodeNotConfigured: "not_configured",
+		CodeHeldBack:     "held_back",
 		CodeIndexingNone: "indexing_none", CodeIndexingNoTrain: "indexing_no_train",
 		CodeIndexingReadOnly: "indexing_read_only", CodeIndexingDenied: "indexing_denied",
 		CodeIndexingUnknown: "indexing_unknown", CodeAccessRestricted: "access_restricted",

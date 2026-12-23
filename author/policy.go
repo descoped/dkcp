@@ -61,7 +61,8 @@ type Decision struct {
 }
 
 // MaySend decides from a unit's declared policy whether its content may be
-// sent to a model. A field that limits and has a value the spec does not
+// sent to a model. Every operation of a Client applies it to Unit.Policy; a
+// command calls it itself to report in advance which units a run skips. A field that limits and has a value the spec does not
 // define is read as its most restrictive value: a typing error in a limit
 // must not open what the author meant to close. A field that is not declared
 // does not limit. includeSensitive is the explicit override.

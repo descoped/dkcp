@@ -1,6 +1,8 @@
 package author
 
 import (
+	"context"
+	"errors"
 	"slices"
 	"testing"
 )
@@ -60,5 +62,51 @@ func TestMaySendOverride(t *testing.T) {
 	got = MaySend(Policy{Indexing: "open"}, true)
 	if !got.Send || got.Overridden || got.Reasons != nil {
 		t.Errorf("MaySend for an open unit with the override = %+v", got)
+	}
+}
+
+// TestOperationsObeyThePolicy: every operation holds back a unit that its
+// own policy does not let out, without a call, a cache read or a count as a
+// call; the override sends it.
+func TestOperationsObeyThePolicy(t *testing.T) {
+	cache, _ := openCache(t)
+	client, chat := scripted(encode(t, validDraft()))
+	client.Cache = cache
+	ctx := context.Background()
+
+	// The answer is in the cache from a run with the override.
+	unit := testUnit
+	unit.Policy = Policy{Sensitivity: "confidential", Access: "restricted"}
+	client.IncludeSensitive = true
+	if _, err := client.Draft(ctx, DraftInput{Unit: unit, Others: testOthers}); err != nil {
+		t.Fatal(err)
+	}
+	if chat.calls() != 1 {
+		t.Fatalf("%d calls with the override, want 1", chat.calls())
+	}
+
+	client.IncludeSensitive = false
+	_, draftErr := client.Draft(ctx, DraftInput{Unit: unit, Others: testOthers})
+	_, reviewErr := client.Review(ctx, ReviewInput{Unit: unit, Current: testFields})
+	_, summaryErr := client.Summarize(ctx, SummarizeInput{Unit: unit})
+	_, evalErr := client.GenerateEval(ctx, EvalInput{Unit: unit, Current: testFields})
+	for name, err := range map[string]error{"draft": draftErr, "review": reviewErr, "summarize": summaryErr, "eval generate": evalErr} {
+		var notSent *NotSentError
+		if !errors.As(err, &notSent) || notSent.Code != CodeHeldBack ||
+			!slices.Equal(notSent.Reasons, []Code{CodeAccessRestricted, CodeSensitivityConfidential}) {
+			t.Errorf("%s: %v, want held_back with the two reasons", name, err)
+		}
+	}
+	if chat.calls() != 1 {
+		t.Errorf("%d calls, want 1: a unit that is held back must not be sent", chat.calls())
+	}
+	if usage := client.Usage(); usage.HeldBack != 4 || usage.Calls != 1 || usage.CacheHits != 0 {
+		t.Errorf("usage = %+v", usage)
+	}
+
+	// A dry run does not count a unit that would not be sent.
+	client.DryRun = true
+	if _, err := client.Draft(ctx, DraftInput{Unit: unit}); IsDryRun(err) {
+		t.Error("a held-back unit was counted by the dry run")
 	}
 }

@@ -53,6 +53,9 @@ type Client struct {
 	DryRun bool
 	// MaxCalls stops the client after that many calls; 0 means no limit.
 	MaxCalls int
+	// IncludeSensitive sends units that their own policy would hold back
+	// (see MaySend). It is the explicit override, --include-sensitive.
+	IncludeSensitive bool
 
 	mu       sync.Mutex
 	usage    Usage
@@ -75,6 +78,9 @@ type Usage struct {
 	// CacheErrors is the number of answers that could not be stored. Such an
 	// answer is still returned.
 	CacheErrors int
+	// HeldBack is the number of units that were not sent because of their
+	// own policy.
+	HeldBack int
 }
 
 // Config is the configuration a Client is opened from. Nothing in it is a
@@ -238,8 +244,10 @@ func (c *Client) Usage() Usage {
 // about it for the context block, and for the cache what else the answer
 // depends on.
 type material struct {
-	frame Framed
-	facts any
+	// policy is what the unit declares about who may read it.
+	policy Policy
+	frame  Framed
+	facts  any
 	// variant is "" when the answer depends on the document alone, else a
 	// hash of the fields the answer is about.
 	variant string
@@ -258,6 +266,12 @@ func (c *Client) run(ctx context.Context, p prompt, m material, accept func(raw 
 	}
 	if strings.TrimSpace(c.Model) == "" {
 		return &NotSentError{Code: CodeNotConfigured, Message: "no model is configured"}
+	}
+	// The policy comes before the cache: an answer that was stored under the
+	// override is not served without it.
+	if decision := MaySend(m.policy, c.IncludeSensitive); !decision.Send {
+		c.count(func(u *Usage) { u.HeldBack++ })
+		return &NotSentError{Code: CodeHeldBack, Reasons: decision.Reasons, Message: "the unit's own policy holds its content back"}
 	}
 	block, err := contextBlock(m.frame.Tag, m.facts)
 	if err != nil {

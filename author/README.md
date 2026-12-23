@@ -17,18 +17,21 @@ if err != nil {
 }
 defer client.Close()
 
-decision := author.MaySend(author.Policy{Indexing: unitIndexing, Access: unitAccess, Sensitivity: unitSensitivity}, includeSensitive)
-if !decision.Send {
-    return fmt.Errorf("not sent: %v", decision.Reasons)
-}
 draft, err := client.Draft(ctx, author.DraftInput{
     Project: "parcel-api",
-    Unit:    author.Unit{ID: "retries", Path: "docs/retries.md", Content: content},
-    Others:  []author.Other{{ID: "overview", Intent: "What is parcel-api?"}},
+    Unit: author.Unit{
+        ID: "retries", Path: "docs/retries.md", Content: content,
+        Policy: author.Policy{Indexing: unitIndexing, Access: unitAccess, Sensitivity: unitSensitivity},
+    },
+    Others: []author.Other{{ID: "overview", Intent: "What is parcel-api?"}},
 })
 var refused *author.RefusedError
-if errors.As(err, &refused) {
+var notSent *author.NotSentError
+switch {
+case errors.As(err, &refused):
     // The model's answer failed a check. refused.Violations has the code and the field of each.
+case errors.As(err, &notSent):
+    // Nothing was sent: the unit's policy holds it back (notSent.Reasons), a dry run, or the call limit.
 }
 ```
 
@@ -46,7 +49,7 @@ names another) and handed to llm-client. It is not stored, logged or printed.
 | The answer is decoded strictly and checked; a failed check refuses the whole answer | `check.go`, `RefusedError` |
 | Every text that would be written to the manifest passes the imperative lint | package `lint` |
 | A model never writes a field that grants authority | `Fields` has none; `authority_field` |
-| A unit's own `indexing`, `access` and `sensitivity` decide whether it may be sent | `MaySend` in `policy.go` |
+| A unit's own `indexing`, `access` and `sensitivity` decide whether it may be sent; every operation asks | `MaySend` in `policy.go`, `Unit.Policy`, `Client.IncludeSensitive` |
 | The same content, prompt and model cost nothing the second time | `Cache` in `cache.go` |
 | A dry run counts the calls and bytes of a batch and sends nothing | `Client.DryRun`, `Client.Usage` |
 | A prompt has a version that is part of the request | `prompt.go`, `TestPromptPins` |
@@ -69,8 +72,8 @@ A code is stable; a message may change.
 | `unknown_dependency`, `dependency_cycle` | `depends_on` names an id that was not given, or closes a cycle |
 | `imperative` | the imperative lint flagged a text; `Violation.Rule` names the rule |
 | `inconsistent` | a review calls the fields accurate and gives a draft, or the reverse |
-| `dry_run`, `max_calls`, `not_configured` | the call was not sent (`NotSentError`) |
-| `indexing_none`, `indexing_no_train`, `indexing_read_only`, `indexing_denied`, `indexing_unknown`, `access_restricted`, `access_unknown`, `sensitivity_confidential`, `sensitivity_restricted`, `sensitivity_unknown` | why a unit's content is not sent (`MaySend`) |
+| `dry_run`, `max_calls`, `not_configured`, `held_back` | the call was not sent (`NotSentError`) |
+| `indexing_none`, `indexing_no_train`, `indexing_read_only`, `indexing_denied`, `indexing_unknown`, `access_restricted`, `access_unknown`, `sensitivity_confidential`, `sensitivity_restricted`, `sensitivity_unknown` | why a unit's content is held back (`MaySend`, `NotSentError.Reasons`) |
 
 ## Tests
 
