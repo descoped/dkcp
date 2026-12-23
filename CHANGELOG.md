@@ -44,3 +44,16 @@ All notable changes to this project are recorded here. The format follows
 - Input limits: 1 MiB, 1,000,000 nodes after alias expansion, depth 64, 100,000 units, 1,000 diagnostics.
 - Refused with a code: YAML tags outside the core schema, duplicate keys, merge keys, a byte order mark, more
   than one document, and any path that leaves the manifest's directory.
+- Refused with a code: text that is too large after alias expansion (`expanded_too_large`), a file that contains
+  U+0085, U+2028 or U+2029 (`unsupported_line_break`), and a path with an encoded separator or an encoded dot
+  segment (`path_percent_encoded`).
+- A field that limits (`access`, `sensitivity`, `authority`, `indexing`, `delegation`, a validity bound) and
+  cannot be read is read as its most restrictive value, in the `Effective…` methods and in `Manifest.Map`.
+- New errors: a list entry of the wrong type (`list_entry_malformed`), a malformed `deny` (`deny_malformed`,
+  `playbook_deny_malformed`), an unparseable `manifests[].url` (`manifest_ref_url_invalid`).
+- New infos: `temporal_expiry_not_checked` when the validator is given no time, and `lint_budget_exceeded`.
+- `Manifest.Map` is the consumer view: a later unit with a used id is left out, and triggers are cut to the limits.
+- `MaxDiagnostics` is the number of diagnostics returned, and their order is fixed.
+- Versions are checked against the SemVer 2.0.0 grammar; every date and time goes through one rule (a date-time
+  without an offset is refused); host names are judged by `federation/netguard`.
+- The proposed validation pairs are run by the conformance tests (61 pairs).
