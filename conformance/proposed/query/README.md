@@ -26,7 +26,7 @@ from `now`, is the spec's request.
 | `terms`, `audience`, `scope`, `sensitivity_max`, `max_token_budget`, `include_summaries`, `exclude_deprecated`, `has_capabilities`, `exclude_stale`, `as_of`, `include_all_temporal` | As in SPEC §15.2. A field that is absent has its default. |
 | `now` | The evaluation time, an RFC 3339 instant in UTC. "Today" is its UTC date. The engine never reads a clock. Present in every case but `error-now-missing`. |
 | `limit` | The top-N limit. Absent means the default (5). `0` means no cap. |
-| `scorer` | `baseline` (the default) or `guarded`. See [The two scorers](#the-two-scorers). Only the `guarded-` cases and `error-scorer-unknown` set it. |
+| `scorer` | `baseline` (the default) or `guarded`. See [The two scorers](#the-two-scorers). Only the `guarded-` cases and `error-scorer-unknown` set it; every other case is the baseline. |
 | `on_missing_estimate` | `include` (the default: a unit with no estimate costs 0, as SPEC §15.5 says) or `exclude` (such a unit is left out of a budget). |
 | `kind`, `format` | Filters on a unit's `kind` and `format`. They are dkcp extensions that the spec does not define, and no case sets them. |
 
@@ -88,8 +88,9 @@ The design names `audience`, `deprecated`, `stale`, `not_for_strict`, `outside_v
 `over_budget` and `sensitivity_unknown`. This suite adds `scope`, `sensitivity`, `capabilities`, `no_match`,
 `limit`, `estimate_missing`, `kind` and `format`.
 
-**Error codes.** The spec names one, `temporal_query_conflict`. The others are this suite's, one `error-` case
-each: `now_missing`, `request_invalid`, `too_many_terms`, `term_too_long`, `scorer_unknown`,
+**Error codes.** The spec names one, `temporal_query_conflict` (cases `temporal-query-conflict`, and for an
+`as_of` that is an instant of today `error-temporal-conflict-instant-of-today`). The others are this suite's, one
+`error-` case each: `now_missing`, `request_invalid`, `too_many_terms`, `term_too_long`, `scorer_unknown`,
 `sensitivity_max_unknown`, `max_token_budget_negative`, `limit_negative`, `on_missing_estimate_unknown`,
 `federation_scope_unknown` and `as_of_invalid`. Two have no case: `term_invalid` (a term that is not UTF-8 cannot
 be written in JSON) and `too_many_capabilities` (more than 1024 entries).
@@ -122,9 +123,10 @@ again, the same in every locale.
 2. **Score**, per term: +5 if any trigger contains it, +3 if the intent contains it, +1 if the id, the path or an
    alias contains it. At most 9 per term. With terms given, a unit that scores 0 is left out. Without terms every
    unit matches with score 0.
-3. **`not_for`**: when an entry contains a term as whole words, a strict unit is left out; any other unit gets the
-   score `max(1, floor(score / 2))` and a `caution`. A root-level `not_for` changes no unit; a match is reported as
-   a warning. See [Whole words](#whole-words).
+3. **`not_for`**: when an entry contains a term, a strict unit is left out; any other unit gets the score
+   `max(1, floor(score / 2))` and a `caution`. "Contains" is substring, as in step 2 and as `SPEC.md:4372-4373`
+   says. A root-level `not_for` changes no unit; a match is reported as a warning. The scorer `guarded` matches
+   whole words here; see [Whole words](#whole-words).
 4. **Supersession**: a unit is left out when the unit its `superseded_by` names is selectable: "active as of the
    evaluation date and audience/access-eligible" (`SPEC.md:3563-3566`). The successor's window and the request's
    audience count. Its score and every other filter do not, and neither does it count that the successor is
@@ -154,44 +156,59 @@ ceiling a unit's `visibility.default` comes before its flat `sensitivity` (SPEC 
 
 ### Whole words
 
-A `not_for` entry matches a term when the entry contains the term and the term begins and ends at word boundaries
-of the entry. A word is the longest run of letters, digits and combining marks. Every other character ends a
-word, so `end-user` is two words and `v2` is one. A character of a script written without spaces between words
-(Han, Hiragana, Thai, Lao, Khmer, Myanmar) is a word of its own. A term of several words matches when it begins
-at the start of a word and ends at the end of one.
-
-The spec says substring (`SPEC.md:4372-4373`). By substring the one-letter word "I" of a question fires every
-entry with the letter in it: over the 30 questions of the interoperability harness and 19 `not_for` entries of the
-upstream corpus, 345 of the 570 pairs fire, in 29 of the 30 questions. By whole words 43 do.
+The scorer `guarded` uses whole-word matching; the baseline never does. A text contains a term as whole words when
+it contains the term and the term begins and ends at word boundaries of the text. A word is the longest run of
+letters, digits and combining marks. Every other character ends a word, so `end-user` is two words and `v2` is
+one. A character of a script written without spaces between words (Han, Hiragana, Thai, Lao, Khmer, Myanmar) is a
+word of its own. A term of several words matches when it begins at the start of a word and ends at the end of
+one.
 
 ### The two scorers
 
-`baseline` is the table of step 2 as the spec writes it, whatever the length of a term. It is the default, and
-the scorer of every case that names none.
+`baseline` is the text of the spec in both steps that compare a term with text: the table of step 2 and the
+`not_for` rule of step 3, by substring, whatever the length of a term. It is the default, and the scorer of every
+case that names none. An implementation that follows the spec text can be compared with it case by case.
 
-`guarded` is the same table with one change: a term of fewer than three code points matches a field only as a
-whole word, by the rule above. It is for terms that come from a question in free text, where the short words
-("a", "I", "is") are contained in almost every field. The response names the scorer it used in `scoring`. The
-`guarded-` cases are proposals and are marked `_open`: the spec defines no such scorer.
+`guarded` differs in the same two steps, and in both it is a proposal:
+
+- **Step 2:** a term of fewer than three code points matches a field only as a whole word. A term of three or
+  more matches by substring, as in the baseline.
+- **Step 3:** a `not_for` entry matches a term, of any length, only as whole words of the entry.
+
+It is for terms that come from a question in free text, where the short words ("a", "I", "is") are contained in
+almost every field and in almost every `not_for` entry. The cost of the substring rule in step 3, measured: over
+the 30 questions of the interoperability harness and 19 `not_for` entries of the upstream corpus, 345 of the 570
+pairs of a question and an entry fire, in 29 of the 30 questions; by whole words 43 do. The one-letter word "I"
+alone fires 224 times (`not-for-one-letter-term` and `guarded-not-for-one-letter-term` are the same manifest and
+terms under the two scorers).
+
+The response names the scorer it used in `scoring`. The `guarded-` cases are marked `_open`: the spec defines no
+such scorer.
 
 ## The cases
 
 | Prefix | What | Findings |
 |---|---|---|
-| `score-` | The scoring table, matching, order, the limit, the trigger limits | Q1, Q2, Q10, P8 |
-| `guarded-` | The scorer `guarded` | Q1, Q12 |
+| `score-` | The scoring table, matching, order, the limit, the trigger limits, empty and repeated triggers | Q1, Q2, Q10, P8, A2 |
+| `guarded-` | The scorer `guarded`: short terms in the table, and `not_for` by whole words (`guarded-not-for-`) | Q1, Q9, Q12, Q13 |
 | `spec-` | The worked examples of SPEC §15.10.1 to §15.10.3 and §15.11, reconstructed, and the strict example of §4.20 as printed | Q1, Q5, Q9 |
 | `filter-` | The predicates | Q6, Q7, Q8, Q11, P1, P3 |
-| `not-for-` | `not_for` and `not_for_strict` | Q9 |
+| `not-for-` | `not_for` and `not_for_strict`, by substring | Q9 |
 | `temporal-` | Validity windows, `as_of`, `include_all_temporal`, supersession | Q6, Q7, Q10 |
 | `budget-` | Budget selection and summary substitution | Q4, Q5 |
 | `pipeline-`, `duplicate-` | The exclusion code rule; a duplicate unit id | Q6, P5 |
-| `error-` | One request error each | Q10 |
+| `error-` | One request error each | Q7, Q10 |
 | `load-order-` | `load_order` | Q3 |
 
-157 cases, 54 of them open.
+167 cases, 63 of them open.
 
 The first 21 open cases and what each one chose are listed in
-[`docs/findings-inbox/fixtures.md`](../../../docs/findings-inbox/fixtures.md); the 33 added with the engine are in
+[`docs/findings-inbox/fixtures.md`](../../../docs/findings-inbox/fixtures.md); the 42 added with the engine are in
 [`docs/findings-inbox/query.md`](../../../docs/findings-inbox/query.md). Every open case says in its `_note` what
 was chosen and why.
+
+Five cases were corrected when the baseline was made to follow `SPEC.md:4372-4373` in step 3:
+`not-for-one-letter-term`, `not-for-term-inside-word` and `not-for-multi-word-term` have new expected values, and
+each says so in its `_note`; `not-for-unspaced-script` and `spec-4-20-not-for-strict-example` keep their values
+with a derivation by substring, and the first of the two is no longer open. What they pinned before is pinned by
+the `guarded-not-for-` case of the same name.

@@ -1,7 +1,7 @@
 # Findings inbox: the query engine
 
 What building the query engine (`query/`) against the proposed fixture cases in `conformance/proposed/query/`
-(112 when the work began, 157 now) showed about the findings in [`docs/spec-findings.md`](../spec-findings.md). `SPEC.md:n` is a line at tag
+(112 when the work began, 167 now) showed about the findings in [`docs/spec-findings.md`](../spec-findings.md). `SPEC.md:n` is a line at tag
 `v0.34.0`. A case name is a directory of `conformance/proposed/query/`. A record is a file under
 `testdata/interop/records/`, written by the interoperability harness from the reference tools at the same tag.
 
@@ -9,9 +9,10 @@ Each finding below is **confirmed** (the engine and the fixtures bear it out), *
 change, stated here) or **added to** (a case the finding does not settle, decided here with its grounding).
 Decisions that belong to no existing finding are in section 3 as E1 to E14.
 
-Every number in this file is asserted by a test in `query/`, named beside it. One existing fixture case was
-changed, on a decision of the coordinator: `temporal-superseded-successor-no-match` was corrected against
-`SPEC.md:3563-3566` (Q6 below). No other existing case was edited.
+Every number in this file is asserted by a test in `query/`, named beside it. Existing fixture cases were changed
+twice, each time on a decision of the coordinator: `temporal-superseded-successor-no-match` was corrected against
+`SPEC.md:3563-3566` (Q6 below), and five `not_for` cases were corrected when the baseline scorer was made to
+follow `SPEC.md:4372-4373` (section 9). No other existing case was edited.
 
 The register has the result of this file: `docs/spec-findings.md` Q1 to Q12 carry a "State: confirmed in code"
 block each, Q13 and Q14 are new, and E1 to E14 are a table there. This file keeps the evidence.
@@ -22,18 +23,18 @@ block each, Q13 and Q14 are new, and E1 to E14 are a table there. This file keep
 
 | | Cases |
 |---|---|
-| Passed (not open) | 103 |
-| Open, and the engine agrees with the choice in the case's note | 54 |
+| Passed (not open) | 104 |
+| Open, and the engine agrees with the choice in the case's note | 63 |
 | Open, and the engine differs | 0 |
 | Failed | 0 |
-| Total | 157 |
+| Total | 167 |
 
 The suite had 112 cases (91 and 21 open) when the engine was written. All 112 kept their verdicts through the
 rebase onto the merged core and through the move of the limiting rules into `manifest`. One verdict then changed
 by decision: the open case `temporal-superseded-successor-no-match` expected the old unit back, the engine now
 follows the spec text and returns nothing, and the case was corrected (Q6). 45 cases were added (section 7): 12
 that are not open and 33 that are. Every expected value of the 45 was derived by hand before the engine ran it,
-and all 45 agreed on the first run.
+and all 45 agreed on the first run. The review round added 10 more, all open, and corrected five (section 9).
 
 A case may pin three optional keys, which the runner compares only when present: `budget_used`, `load_order` and
 `warnings` (the codes, in any order). A request that cannot be read is the error `request_invalid`.
@@ -108,8 +109,9 @@ first five for 9; matching them as whole words keeps the first result for 23 and
 - **Decided: two named scorers.** `Request.Scorer` is `baseline` (the default) or `guarded`; `Response.Scoring`
   reports it; an unknown name is the error `scorer_unknown`. `baseline` is the table exactly as the spec writes
   it, substring at every length: an implementation asked with explicit `terms` must score as the text says, or
-  its scores cannot be compared with another's. `guarded` changes one thing: a term of fewer than three code
-  points (`GuardedTermLength`) matches a field only as a whole word, by the word rule of Q12. The callers that
+  its scores cannot be compared with another's. `guarded` changes one thing in the table: a term of fewer than
+  three code points (`GuardedTermLength`) matches a field only as a whole word, by the word rule of Q12. It also
+  has its own `not_for` rule, whole words, where `baseline` has the substring rule of the spec (section 9). The callers that
   turn a question into terms with `SplitQuestion` ask for `guarded`. `TestGuardedScorer` (17 cases),
   `TestGuardedScorerLeavesTheRestAlone`, cases `guarded-*` (open) and `score-short-terms-substring`.
 - **Why whole words and not a length filter.** It keeps the words (`a`, `I`, `C`, `Go`, `ID`, `CI` stay usable
@@ -311,8 +313,9 @@ and punctuation to a writer. The cost: `C++` and `C#` become `c`. Punctuation in
 have two. A stop list is per language and would be a second vocabulary to maintain; a length filter loses real
 terms. The guard therefore belongs in matching, not in splitting.
 
-**The guard for `not_for`: whole words.** A term fires an entry when the entry contains it beginning and ending
-at word boundaries of the entry. A multi-word term such as `end-user login` still fires "End-user login and
+**The guard for `not_for`: whole words, under the scorer `guarded`.** (The scorer `baseline` has no guard: it
+matches by substring, as `SPEC.md:4372-4373` says; section 9.) A term fires an entry when the entry contains it
+beginning and ending at word boundaries of the entry. A multi-word term such as `end-user login` still fires "End-user login and
 session management"; `log` does not fire "login page styling"; `i` does not fire anything but the word "I".
 
 A word is a longest run of letters, digits and combining marks. Every other character separates words, so
@@ -332,11 +335,11 @@ nearly every pair that fires is a false alarm.
 
 | Rule | Pairs that fire, of 570 | Questions with a pair that fires, of 30 | Terms that fire |
 |---|---|---|---|
-| Substring (the reference tools) | 345 | 29 | `i` 224, `a` 126, `do` 32, `an` 24, `how` 20, `the` 18, `in` 12, ... |
+| Substring (the spec, the reference tools, the scorer `baseline`) | 345 | 29 | `i` 224, `a` 126, `do` 32, `an` 24, `how` 20, `the` 18, `in` 12, ... |
 | Substring, terms of 2 or more | 130 | 29 | `do` 32, `an` 24, `how` 20, `the` 18, `in` 12, ... |
 | Substring, terms of 3 or more | 61 | 28 | `how` 20, `the` 18, `and` 6, `for` 4, `kcp` 3, ... |
 | Substring, terms of 4 or more | 11 | 8 | content words 8, `from`, and `work` 2 (inside "workflows") |
-| **Whole words** | **43** | **25** | `how` 20, `and` 6, `for` 4, `to` 3, `kcp` 3, `from`, `v2`, content words 8 |
+| **Whole words (the scorer `guarded`)** | **43** | **25** | `how` 20, `and` 6, `for` 4, `to` 3, `kcp` 3, `from`, `v2`, content words 8 |
 | Whole words, terms of 4 or more | 9 | 6 | content words 8, `from` |
 
 Why whole words and not a minimum length:
@@ -626,9 +629,11 @@ count id and path separately (Q1), or the bridge adds a caution to every result 
   with both scorers, `FuzzRun` ran for 60 seconds (6.0 million executions) and `FuzzSplitQuestion`, now on text of
   any length, for 60 seconds (5.0 million), without a failure. Before the rebase `FuzzRun` had run for 105
   seconds (28 million executions).
-- **The two scorers are related by a test.** A whole word of a field is a substring of it, so with no budget and
-  no limit every result of `guarded` is a result of `baseline` with at least that score
-  (`TestGuardedNeverScoresAboveBaseline`, every fixture manifest under seven sets of terms).
+- **The two scorers are related by a test.** A whole word of a text is a substring of it, so whatever `guarded`
+  matches `baseline` matches too, in the scoring table and in the `not_for` step. With no budget and no limit, a
+  unit that `guarded` returns `baseline` returns or leaves out as `not_for_strict`; a caution under `guarded` is
+  a caution under `baseline`; and where both return a unit and agree on the caution, the `guarded` score is not
+  the higher (`TestGuardedMatchesAreBaselineMatches`, every fixture manifest under eleven sets of terms).
 - **Two defects the invariants found in the engine**, both fixed: `budget_used` and `budget_exact` were computed
   before the cap (seen on the fixture `budget-with-limit`, whose `expected.json` has no `budget_used` to catch
   it); and the substitute's own caution, described in E7.
@@ -705,3 +710,109 @@ Still open, for others:
 `golang.org/x/text/unicode/norm`, which brings `golang.org/x/text/transform` with it. `go list -deps ./query`
 shows the standard library, this module, the YAML parser and those two packages. The Go standard library has
 case mapping (`unicode.SimpleFold`) and no normalisation, which is why the dependency is needed.
+
+## 9. The review round
+
+Pull request #18 was reviewed with no critical finding. What the review and the rebase onto the merged core
+changed, by point. Every number is asserted by the test named beside it.
+
+### One normal form
+
+The normal form of matching (NFC, simple case folding, NFC) moved from `query` into the leaf package
+`internal/textform`, which imports the standard library and `golang.org/x/text/unicode/norm` and nothing of this
+module (`TestPackageIsALeaf`). `query.Normalize` calls it, and so does `manifest.TriggerKey`, which had its own
+simple case folding. "Two triggers of a unit are the same" and "a term matches a trigger" are now one comparison:
+
+- two triggers with one key match exactly the same terms;
+- two triggers with different keys are told apart by one of them used as the term
+  (`TestTriggersWithOneKeyMatchTheSameTerms`, 40 spellings, every pair).
+
+**What changed:** two triggers that differ only in Unicode normalization form are one trigger, in the first
+spelling: `caf\u00E9` and `cafe\u0301`, and `J\u030C` and `\u01F0`, which compose only after folding. Before,
+they were two triggers that no query could tell apart. Compatibility forms stay apart (`\uFB01` is not `fi`): the
+form is Form C, not Form KC.
+
+**What is affected:** nothing that existed. A scan of the 418 manifests under `conformance/`, `testdata/` and the
+package test data (829 units, 1142 triggers) found one trigger that is not in Form C, in the query case
+`score-nfc-normalisation`, and no unit where the two rules differ. The upstream suite stays at 67 passed. New:
+the validation pair `triggers/triggers-differ-only-in-normal-form` (open with A2), the query case
+`score-trigger-repeated-normal-form`, and 35 vectors of the form itself, derived by hand from the Unicode data
+files (`conformance/proposed/vectors/normal-form.json`, `TestConformanceProposedNormalForm`).
+
+One thing the cut decides: the 60 code points of a trigger are counted on the value as written, before the
+normal form. A trigger written with decomposed letters is cut after fewer letters than the same trigger written
+composed. The spec counts "characters" of the value (`SPEC.md:3670`), so the count stays on the value.
+
+### Empty and repeated triggers in the query
+
+The merged core leaves an empty trigger and a repeated one out of a unit before it counts the 20. No query case
+had either, so no expected value changed. Three cases now pin the consequence for a query, all open with A2:
+`score-trigger-repeated` (the 21st written trigger is the 20th read, and scores), `score-trigger-empty` (two empty
+entries take none of the 20 places) and `score-trigger-repeated-normal-form`.
+
+### `not_for`: the spec text under `baseline`, whole words under `guarded`
+
+The review found that `ScorerBaseline` was documented as the spec read strictly while its `not_for` step matched
+whole words. Decided by the coordinator, and nothing in the measurements speaks against it: `baseline` follows
+`SPEC.md:4372-4373` exactly, substring, and `guarded` matches whole words. The measurement of section 4 is the
+reason `guarded` exists: by substring 345 of 570 pairs fire, in 29 of 30 questions; by whole words 43.
+
+- **The scorer measurement did not move.** `TestScorersAgainstExpectedUnits` gives the same ranks and figures as
+  before (first result 23 and 28 of 30, mean reciprocal rank 0.8563 and 0.9518). The five manifests of the
+  question set have no `not_for` entry, on a unit or at the root, so the `not_for` rule cannot enter that
+  measurement. The test now asserts this.
+- **The comparison with the reference tools moved by one probe** (`TestProbesAgainstReference`):
+  `probe-not-for-strict/without-the-word`. The word "I" removes the strict unit in the bridge and now under
+  `baseline` too; the CLI, which drops short words, keeps it. Same units as the CLI: 26 of 57 (27 before). Same
+  units as the bridge: 35 (34 before). The scores agree as before, 19 and 23.
+- **Five cases corrected, by hand.** `not-for-one-letter-term` (the strict unit is now left out),
+  `not-for-term-inside-word` (score 4 with a caution, was 8) and `not-for-multi-word-term` (both units 2 with a
+  caution, in declaration order) have new expected values. `not-for-unspaced-script` and
+  `spec-4-20-not-for-strict-example` keep theirs with a derivation by substring; the first is no longer open,
+  because substring needs no definition of a word. Each says in its `_note` what it pinned before.
+- **Five cases added**, the same manifests and terms under `guarded`, all open: `guarded-not-for-one-letter-term`,
+  `-term-inside-word`, `-multi-word-term`, `-unspaced-script` and `guarded-spec-4-20-not-for-strict-example`. The
+  notes of the five earlier `guarded-` cases now name the second difference.
+- **The relation of the scorers changed.** "The `guarded` score is never above the `baseline` score" no longer
+  holds: where `baseline` demotes a unit for a term inside a word, `guarded` does not. What holds is in section 6.
+
+### Two warning codes declared in `diag`
+
+`federation_scope_local` and `manifest_not_for_match` were emitted as codes of a `diag.Diagnostic` and declared
+only in `query`. They are now `diag.FederationScopeLocal` and `diag.ManifestNotForMatch`, with the same values,
+and `TestWarningCodesAreDeclaredInDiag` reads `diag/codes.go` and checks every warning that any fixture case
+produces. The codes of a refused request stay on `query.Error`.
+
+### An `as_of` instant of today with `include_all_temporal`
+
+Kept as a refusal, `temporal_query_conflict`. The spec states the rule three times: "a non-default `as_of`" at
+`SPEC.md:4085` and in clause C16 (`:4765`), and "`as_of` (a date other than today)" at `:4463`. The default is
+the current date (`:4084`, `:4451`). An instant of today is not that value, and it is not equivalent to it: a
+unit whose window begins later today is active on the date and not at the instant
+(`TestAsOfInstantOfTodayIsNotTheDefault`, case `temporal-as-of-instant-of-today`). `include_all_temporal` would
+ignore a parameter that changes the answer, which `:4465` forbids. The other reading rests on the wording of
+`:4463` alone. Case `error-temporal-conflict-instant-of-today` (open), register Q7 and E4.
+
+### The two readings of an unreadable `sensitivity`
+
+`manifest.EffectiveSensitivity` gives `restricted`, the label; `manifest.SensitivityForCeiling` gives unknown,
+the rank above every ceiling. Both are right for their purpose. The doc comments now point at each other,
+`TestUnreadableSensitivityHasTwoReadings` pins the two side by side, and the register says it in Q8 and in the
+P1 row.
+
+### Rebase
+
+Onto `origin/main` at `4dd75ed`. Two conflicts, both resolved by keeping both sides: `manifest/review_test.go`
+(tests added at the end of the file by both) and the Q7 entry of the register. `temporal` changed its API
+(`ParseWindow` takes fields, `Stale` an `int64`), and the query now reads dates through `temporal.ParseField`,
+which also removed the engine's own `neverActive` flag.
+
+### The 10 cases added in this round
+
+| Case | Rule | Open |
+|---|---|---|
+| `guarded-not-for-one-letter-term`, `-term-inside-word`, `-multi-word-term`, `-unspaced-script` | `not_for` by whole words under `guarded` (Q9) | yes |
+| `guarded-spec-4-20-not-for-strict-example` | The strict example is excluded under `guarded` too (Q13) | yes |
+| `score-trigger-repeated`, `score-trigger-empty`, `score-trigger-repeated-normal-form` | The trigger recovery before the limit of 20 (P8, A2, Q2) | yes |
+| `temporal-as-of-instant-of-today` | An instant of today gives another answer than today's date (Q7) | yes |
+| `error-temporal-conflict-instant-of-today` | E4 | yes |

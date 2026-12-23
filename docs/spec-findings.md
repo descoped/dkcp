@@ -268,7 +268,7 @@ rewriting them.
   prefixes. dkcp implements both as scorers and measures them with `dkcp eval` on real manifests; the
   numbers go to the spec discussion.
 - **Fixture.** A query fixture family (C1 below), starting with the corrected examples.
-- **State: confirmed in code** (`query`; 157 cases in `conformance/proposed/query/`, of which 103 pass and 54 are
+- **State: confirmed in code** (`query`; 167 cases in `conformance/proposed/query/`, of which 104 pass and 63 are
   open and agree). The table is implemented as recommended: one award per term and field, `id`, `path` and
   `aliases` one field, at most 9 points per term, a term matched whole. The worked examples by this table, on
   the manifests the interoperability harness reconstructed (`TestSpecWorkedExamples`): §15.10.1 gives the printed
@@ -285,7 +285,9 @@ rewriting them.
   an implementation asked with explicit `terms` must score as the text says, or its scores cannot be compared.
   `guarded` is the same table with one change: a term of fewer than three code points matches a field only as a
   whole word (the word rule of Q9). The request names the scorer (`scorer`), the response repeats it (`scoring`),
-  and a caller that turns a question into terms asks for `guarded`.
+  and a caller that turns a question into terms asks for `guarded`. The two scorers differ in one more step, the
+  `not_for` rule (Q9): `baseline` is the spec text there too, substring, and `guarded` matches whole words. A
+  scorer named baseline that left the text in one step would be a trap for anyone who compares implementations.
 - **Measured: the two scorers** (`TestScorersAgainstExpectedUnits`), over the same 30 questions, against the unit
   that answers each. The question set names no expected unit; the labels are in
   `query/testdata/question-expected.json`, written by hand from the manifests before either scorer was run.
@@ -303,7 +305,9 @@ rewriting them.
   the five questions where one unit is beyond doubt the answer, it is first for 2 under `baseline` and for 5 under
   `guarded`. Neither scorer answers "How is a manifest signed and how are signatures verified?": the expected unit
   ranks 44th and 19th, because `signed` and `signatures` are not substrings of the trigger `signing`. That is the
-  inflection problem, and no rule about short terms touches it.
+  inflection problem, and no rule about short terms touches it. The `not_for` difference of the two scorers is
+  not in these figures: no manifest of the question set has a `not_for` entry, which the test asserts. Q9 has
+  that measurement.
 - **Proposal.** The spec does one of two things. Either §15 defines the step from a question to terms (Q12) and
   the guard for short terms, so that a question gives the same ranking in every implementation; or §15.2 says
   that `terms` are words chosen by the caller, never the words of a sentence, and that a tool which accepts a
@@ -478,8 +482,17 @@ rewriting them.
     window and does not mention staleness. dkcp judges staleness on today's date also when `as_of` names another:
     "has this been checked recently" does not move with the date being asked about (`filter-stale-with-as-of`,
     open).
-  - **An `as_of` instant that falls on today** is not "today" for the conflict rule of `:4463-4465`
-    (`temporal-as-of-datetime-today-conflict`, open; see Q10).
+  - **An `as_of` instant that falls on today** is not "today" for the conflict rule, and with
+    `include_all_temporal` it is refused as `temporal_query_conflict`. The spec states the rule three times: for
+    "a non-default `as_of`" at `:4085` and in clause C16 (`:4765`), and for "`as_of` (a date other than today)" at
+    `:4463`. The default is "current date" (`:4084`, `:4451`), and an instant is not that value: it gives another
+    answer than the date, because a unit whose window begins later today is active on the date and not yet at
+    the instant (`temporal-as-of-instant-of-today`, open). `include_all_temporal` would ignore a parameter that
+    changes the answer, which `:4465` forbids ("MUST NOT silently ignore either parameter"). Read alone, `:4463`
+    could let a datetime whose UTC date is today pass; two of the three statements do not, and neither does the
+    fail-closed reading, so the rule stays. Cases `error-temporal-conflict-instant-of-today` and
+    `temporal-as-of-datetime-today-conflict` (open). Proposed: `:4463` says "a non-default `as_of`", as the other
+    two do, and §15.13 says that an `as_of` with a time is never the default (see Q10).
 
 ### Q8. Undeclared sensitivity under a ceiling (priority 2)
 
@@ -507,7 +520,11 @@ rewriting them.
 - **State: confirmed in code** (`manifest.SensitivityForCeiling`, a table test with a case per rule;
   `query` calls it). Three readings follow R3:
   - A value that is written and is not a level, by its type or by its text, makes the sensitivity unknown.
-    Nothing lower in the order stands in for it.
+    Nothing lower in the order stands in for it. This is one of two readings of an unreadable `sensitivity`, each
+    right for its purpose: the label shown is `restricted` (`manifest.EffectiveSensitivity`, pair
+    `limiting-fields/sensitivity-wrong-type`, P1), and the rank under a ceiling is above every ceiling
+    (`manifest.SensitivityForCeiling`). With the label as the rank, a ceiling of `restricted` would return a unit
+    whose level nobody could read.
   - A unit that states its own `sensitivity` under a **root** `visibility.default` gets the higher of the two.
     The spec orders them both ways: the precedence list puts `visibility.default` first, `:3114-3115` speaks only
     of both "declared on a unit", and every other root default yields to the unit's own value.
@@ -533,31 +550,45 @@ rewriting them.
   against the SHOULD at `:4379-4380`. Resolution: the sort gets a middle key. At equal score a unit without a
   `caution` ranks before a unit with one; declaration order breaks the remaining ties. Pinned by
   `not-for-soft-tie-uncautioned-first`.
-- **State: confirmed in code** (`query`; cases `not-for-*`, `spec-15-11-not-for-example`). The direction, the
-  halving with a floor of 1 and the middle sort key are implemented as recommended. `caution` names the first
-  matching entry as written.
-- **Measured and decided: whole words.** `:4372-4373` says substring. By substring the one-letter word "I" of a
-  question fires every entry with the letter in it (Q12). `TestNotForRuleMeasured` runs the terms of the 30
-  questions of the interoperability harness against the 19 `not_for` entries that the spec and RFC-0015 give as
-  examples (`query/testdata/not-for-entries.json`); a pair is one question and one entry, and almost no pair is
-  a question about what its entry excludes.
+- **State: confirmed in code** (`query`; cases `not-for-*`, `guarded-not-for-*`, `spec-15-11-not-for-example`).
+  The direction, the halving with a floor of 1 and the middle sort key are implemented as recommended. `caution`
+  names the first matching entry as written.
+- **Measured: the cost of the substring rule.** `:4372-4373` says substring. By substring the one-letter word
+  "I" of a question fires every entry with the letter in it (Q12). `TestNotForRuleMeasured` runs the terms of the
+  30 questions of the interoperability harness against the 19 `not_for` entries that the spec and RFC-0015 give
+  as examples (`query/testdata/not-for-entries.json`); a pair is one question and one entry, and almost no pair
+  is a question about what its entry excludes.
 
   | Rule | Pairs that fire, of 570 | Questions with a pair that fires, of 30 |
   |---|---|---|
-  | Substring, as the spec says | 345 | 29 |
+  | **Substring, as the spec says (the scorer `baseline`)** | **345** | **29** |
   | Substring, terms of 2 characters or more | 130 | 29 |
   | Substring, terms of 3 or more | 61 | 28 |
   | Substring, terms of 4 or more | 11 | 8 |
-  | **Whole words** | **43** | **25** |
+  | **Whole words (the scorer `guarded`)** | **43** | **25** |
   | Whole words, terms of 4 or more | 9 | 6 |
 
-  dkcp matches whole words: an entry matches a term when it contains the term beginning and ending at word
-  boundaries of the entry. A minimum length is a number without a ground: three still fires through `the` inside
-  "authentication", and four drops `api`, `sso` and `jwt`, the words an entry is written with. Whole words remove
-  the defect at its cause and are the same rule in every language. A word is the longest run of letters, digits
-  and combining marks; a character of a script written without spaces (Han, Hiragana, Thai, Lao, Khmer, Myanmar)
-  is a word of its own. Cases `not-for-one-letter-term`, `not-for-term-inside-word`, `not-for-multi-word-term`,
-  `not-for-unspaced-script` (open: the definition of a word).
+  By substring the term `i` alone fires 224 times, `a` 126 times and `do` 32 times. A strict unit is then left
+  out of nearly every question that is asked in a sentence.
+- **Decided: each scorer has its rule.** `baseline` matches a `not_for` entry by substring, exactly as
+  `:4372-4373` says, so that the scorer named baseline is the spec text in every step and can be compared with
+  any other implementation. `guarded` matches whole words: an entry matches a term when it contains the term
+  beginning and ending at word boundaries of the entry. The measured cost above is the reason `guarded` exists,
+  and a caller that turns a question into terms asks for it (Q1, Q12). Between the two guards, whole words were
+  chosen over a minimum length: a minimum length is a number without a ground, three still fires through `the`
+  inside "authentication", and four drops `api`, `sso` and `jwt`, the words an entry is written with. Whole
+  words remove the defect at its cause and are the same rule in every language. A word is the longest run of
+  letters, digits and combining marks; a character of a script written without spaces (Han, Hiragana, Thai, Lao,
+  Khmer, Myanmar) is a word of its own.
+  Cases, each pair the same manifest and terms under the two scorers: `not-for-one-letter-term`,
+  `not-for-term-inside-word`, `not-for-multi-word-term` and `not-for-unspaced-script` by substring;
+  `guarded-not-for-one-letter-term`, `-term-inside-word`, `-multi-word-term` and `-unspaced-script` by whole
+  words (open: the scorer, and the definition of a word). `TestNotForRuleOfEachScorer`,
+  `TestScorersDifferInNotFor`, and `TestGuardedMatchesAreBaselineMatches`, which checks on every fixture manifest
+  that whatever `guarded` matches `baseline` matches too.
+- **Correction.** Until the review of the engine, dkcp matched whole words under both scorers, and three cases
+  pinned that as the baseline. Their expected values are corrected to the substring rule, and each says so in its
+  `_note`.
 - **What whole words do not fix.** The 43 pairs that still fire come from 46 matches of a term: 38 are function
   words and names shared by a question and an entry (`how` alone 20 times, from the one entry "How to implement
   event sourcing (see implementation guide)"), and 8 are content words of a shared subject. One shared word
@@ -565,7 +596,8 @@ rewriting them.
   shows why strict exclusion needs it or something like it.
 - **Proposed text for §15.11.** "A `not_for` entry matches when it contains a query term that begins and ends at
   word boundaries of the entry, after the normalisation of §15.4. A word is a longest run of letters, digits and
-  combining marks; each character of a script written without spaces is a word of its own."
+  combining marks; each character of a script written without spaces is a word of its own." Until the spec says
+  so, it is the rule of `guarded` only.
 - **A root-level match** changes no unit (`:4401-4404`). The spec names no field for the signal it describes;
   dkcp returns the warning `manifest_not_for_match` (`not-for-root-warning`, open).
 
@@ -588,7 +620,8 @@ rewriting them.
     whether the cause was the terms, a filter or the budget.
   - **`temporal_query_conflict`** is the MUST at `:4463-4465`, for `as_of` "(a date other than today)". dkcp
     refuses every `as_of` under `include_all_temporal` except the date of today in UTC; an instant within today
-    is refused too, since `include_all_temporal` would silently ignore it. The reference CLI lets
+    is refused too, since `include_all_temporal` would silently ignore it (Q7 has the grounds, `:4085` and
+    `:4765`, and the case `error-temporal-conflict-instant-of-today`). The reference CLI lets
     `include_all_temporal` win silently.
   - **The other request errors.** The spec has the one code. A request that is wrong in another way is refused,
     one code per cause, because ignoring the value answers another question than the one asked:
@@ -599,7 +632,9 @@ rewriting them.
     `manifest_missing`. Cases `error-*` (open).
   - **Warnings**, each with a code: `federation_scope_local` (`:4212-4213` forbids an error for
     `federation_scope: declared` without federation, not a warning), `manifest_not_for_match`,
-    `temporal_superseded_cycle`, `unit_id_missing`, `duplicate_unit_id`.
+    `temporal_superseded_cycle`, `unit_id_missing`, `duplicate_unit_id`. A warning is a `diag.Diagnostic`, and all
+    five codes are declared in `diag/codes.go` (`TestWarningCodesAreDeclaredInDiag`); the codes of a refused
+    request are declared on `query.Error`.
 
 ### Q11. Editorial (priority 3)
 
@@ -630,10 +665,11 @@ rewriting them.
   (no prior version)" shares `kcp` with its intent. Under strict exclusion "the bridge MUST exclude the unit from
   results entirely when any `not_for` entry matches the query" (`:3443-3444`). So the unit is excluded for
   `terms: [migrate, v1, v2]`, and for the words of its own intent.
-- **It holds under every rule of the table in Q9.** By substring, as `:4372-4373` says, and by whole words, as
-  dkcp matches. A minimum term length does not help either: the question "How do I migrate from v1 to v2?" shares
-  `from` with the entry as well as `to` and `v2`, so it fires with terms of four characters or more. Case
-  `spec-4-20-not-for-strict-example`, the unit as printed.
+- **It holds under every rule of the table in Q9.** By substring, as `:4372-4373` says and the scorer `baseline`
+  matches, and by whole words, as the scorer `guarded` matches. A minimum term length does not help either: the
+  question "How do I migrate from v1 to v2?" shares `from` with the entry as well as `to` and `v2`, so it fires
+  with terms of four characters or more. Cases `spec-4-20-not-for-strict-example` and
+  `guarded-spec-4-20-not-for-strict-example` (open), the unit as printed under each scorer.
 - **Why it matters.** The example stands under the advice on how to write a strict entry ("Use only with
   precise, unambiguous `not_for` phrases", `:3444-3445`), and it removes the unit from the questions it exists
   for. No rule that compares one term with part of an entry can tell "to v2" from "from v2".
@@ -644,7 +680,8 @@ rewriting them.
      among the words of the terms; one shared word demotes, as for a unit that is not strict. "Migration from v2
      to v3" then excludes for a question that has all of `migration`, `from`, `v2`, `to`, `v3`, and demotes for
      one that has only `v2`.
-- **dkcp until then.** Whole words, one shared word fires, as Q9 decides; the case pins what that gives.
+- **dkcp until then.** One shared term fires under both scorers, as Q9 decides; the two cases pin what that
+  gives.
 
 ### Q14. A superseded unit can leave a query with nothing (priority 2, new)
 
@@ -677,15 +714,15 @@ Points that Q1 to Q12 do not cover, each decided in `query` and pinned by a test
 | E1 | Which sensitivity a ceiling is compared with when a unit has a `visibility` block (adds to Q8) | `visibility.default` first, as Q8 now states; `manifest.SensitivityForCeiling` | §15.2 names the order; the request gains `environment` and `agent_role` |
 | E2 | What a wrong request gets | Read strictly, refused with one code per cause, before the manifest is looked at (Q10) | A registry of request error codes |
 | E3 | `federation_scope: declared` in an engine without federation | Answered locally, as `:4212-4213` requires, with the warning `federation_scope_local` | Say that the response should tell the caller |
-| E4 | Whether an `as_of` instant that falls on today conflicts with `include_all_temporal` | It does; only the date of today is "today" (`temporal-as-of-datetime-today-conflict`, open) | `:4463-4465` says what "today" is for a datetime |
+| E4 | Whether an `as_of` instant that falls on today conflicts with `include_all_temporal` | It does; only the date of today is the default `as_of`, by `:4085` and `:4765` (Q7; `error-temporal-conflict-instant-of-today` and `temporal-as-of-datetime-today-conflict`, open) | `:4463` says "a non-default `as_of`", and §15.13 says that an `as_of` with a time is never the default |
 | E5 | Filters on `kind` and `format` | Request fields `kind` and `format`, codes `kind` and `format`. **dkcp extensions: the spec defines neither.** A request without them is answered exactly as the spec's request (`TestRequestWithoutExtensionsIsTheSpecRequest`) | None proposed; an MCP tool that lists units by kind needs them |
 | E6 | The strict option of Q4 | `on_missing_estimate: exclude`, code `estimate_missing` | As Q4 |
 | E7 | Which summary may stand in, and what it carries (adds to Q5) | Never past a filter; the original's score, reasons and caution | As Q5 |
 | E8 | A `superseded_by` cycle at query time (adds to Q6) | The entry that closes the cycle is ignored; warning `temporal_superseded_cycle` | Name the recovery (R1) |
 | E9 | Limiting fields of a wrong type (R3 applied) | One table, `manifest.LimitingFields`: unknown sensitivity, never active, an age limit of 0 days, a capability nobody has; a cost of the wrong type or below 0 is not declared | State the rule once (R3) |
 | E10 | Units without an id, and a later unit with an id already used | Neither is a unit for a query (P5); one warning per kind with the count, not one per unit | As P5 |
-| E11 | Who applies the trigger limits (P8) | The consumer: `Unit.EffectiveTriggers`, the first 20, each cut to 60 code points; a term that only the 21st trigger or the 61st character has does not match. The reference tools match both | As P8; say that "characters" are code points |
-| E12 | A root-level `not_for` match | No unit changes; warning `manifest_not_for_match` | A response field for the signal of `:4401-4404` |
+| E11 | Who applies the trigger limits (P8) | The consumer: `Unit.EffectiveTriggers`, each trigger cut to 60 code points, an empty and a repeated one left out, then the first 20; a term that only the 21st remaining trigger or the 61st character has does not match. "Repeated" is decided in the normal form a term is matched in (Q2), so the two rules cannot disagree (`score-trigger-repeated`, `score-trigger-empty`, `score-trigger-repeated-normal-form`, open with A2). The reference tools match the 21st trigger and the 61st character | As P8 and A2; say that "characters" are code points |
+| E12 | A root-level `not_for` match | No unit changes; warning `manifest_not_for_match`, by the `not_for` rule of the scorer (Q9) | A response field for the signal of `:4401-4404` |
 | E13 | Aliases in results | Reason `alias`; `matched_alias` is the first alias in list order that contains a term (`:1722`, `:1747`) | Add both to §15.3 |
 | E14 | The order to load the results in | `load_order`: the results with every unit after the units it depends on, also through units that are not results (`load-order-*`, open) | Optional response field |
 
@@ -1183,8 +1220,9 @@ disagrees with two: `edge-cases/valid-empty-units` (expected invalid, the CLI sa
   - **The text is put in the normal form of Q2 first,** so the terms are what matching compares.
   - **Nothing is dropped for being short or common.** The 30 questions give 222 terms, 61 of them of one or two
     characters. A stop list belongs to one language, and a length filter loses `C`, `Go` and `CI`. The guard
-    belongs in matching, and both guards are now decided by measurement: `not_for` matches whole words (Q9), and
-    the scorer `guarded` matches a term of fewer than three code points as a whole word (Q1).
+    belongs in matching, and both guards are now decided by measurement and belong to the scorer `guarded`: a
+    `not_for` entry matches whole words (Q9), and a term of fewer than three code points scores as a whole word
+    (Q1). The scorer `baseline` has neither guard; it is the spec text.
   - **Bounds.** The function is the first code to touch text from a client. It refuses, with a code, a text over
     8 KiB (`question_too_long`), text that is not UTF-8 (`question_invalid`), more than 64 different terms
     (`too_many_terms`) and a term over 256 code points (`term_too_long`). It never cuts: a question that is cut
@@ -1248,7 +1286,7 @@ validation fixture and for all 26 upstream manifests.
 
 | Finding | State | What the implementation added or corrected |
 |---|---|---|
-| P1 | confirmed, one correction | YAML null reads as "not written". What YAML itself leaves open is refused, each with a code: a duplicate key, a merge key `<<`, a non-scalar key, more than one document, a byte order mark, a tag outside the YAML 1.2 core schema. **Correction:** "a value of the wrong type is undeclared" must not apply to a field that limits. `access: [restricted]` would become `public`. A limiting field with a wrong-typed or unknown value reads as its most restrictive value (R3); only a field that is not written takes the default **The limiting rule (R3), as implemented.** A field that limits what a consumer may do, written with a value of the wrong type or outside its vocabulary, is read as its most restrictive value; only a field that is not written takes the root value or the default. The fields are one table, `manifest.LimitingFields()`: `access` and `sensitivity` read as `restricted`, `authority` as `denied`, `indexing` as `none`, `delegation` as depth 0 with every flag required, an unreadable validity bound as never active. The `Effective…` methods and `Manifest.Map` apply it, and the validator still reports the value. **This goes against three sentences of the spec:** `SPEC.md:2769` (unknown `access` "MUST be silently ignored"), `:2816` (the same for `sensitivity`) and `:2511` (unknown permission values). Ignored, `access: secret` is `public`. No upstream fixture pins the effective value. Open: limiting fields with no most restrictive value (`requires_capabilities`, `visibility.conditions`, `compliance.data_residency`, `compliance.restrictions`, `auth_scope`) stay undeclared; a consumer that enforces them should refuse the unit. Pairs: `limiting-fields/*`, `yaml/*` |
+| P1 | confirmed, one correction | YAML null reads as "not written". What YAML itself leaves open is refused, each with a code: a duplicate key, a merge key `<<`, a non-scalar key, more than one document, a byte order mark, a tag outside the YAML 1.2 core schema. **Correction:** "a value of the wrong type is undeclared" must not apply to a field that limits. `access: [restricted]` would become `public`. A limiting field with a wrong-typed or unknown value reads as its most restrictive value (R3); only a field that is not written takes the default **The limiting rule (R3), as implemented.** A field that limits what a consumer may do, written with a value of the wrong type or outside its vocabulary, is read as its most restrictive value; only a field that is not written takes the root value or the default. The fields are one table, `manifest.LimitingFields()`: `access` and `sensitivity` read as `restricted`, `authority` as `denied`, `indexing` as `none`, `delegation` as depth 0 with every flag required, an unreadable validity bound as never active. An unreadable `sensitivity` has two readings by purpose: the label shown is `restricted` (`EffectiveSensitivity`), and the rank under a query's ceiling is above every ceiling (`SensitivityForCeiling`, Q8). The `Effective…` methods and `Manifest.Map` apply it, and the validator still reports the value. **This goes against three sentences of the spec:** `SPEC.md:2769` (unknown `access` "MUST be silently ignored"), `:2816` (the same for `sensitivity`) and `:2511` (unknown permission values). Ignored, `access: secret` is `public`. No upstream fixture pins the effective value. Open: limiting fields with no most restrictive value (`requires_capabilities`, `visibility.conditions`, `compliance.data_residency`, `compliance.restrictions`, `auth_scope`) stay undeclared; a consumer that enforces them should refuse the unit. Pairs: `limiting-fields/*`, `yaml/*` |
 | P2 | confirmed | A third severity, info, is needed: `level2/invalid-circular-dependency` expects a valid manifest with no warnings while `:2525` requires the cycle to be detected. The spec gives no walk order, so which edge is dropped differs between implementations. dkcp: units in declaration order, entries in list order, depth first |
 | P3 | confirmed, three corrections from the fixtures | The near-miss rule needs a floor (`pots` is two edits from `path`): no match under 4 letters, one edit under 8. Three unknown values are errors in the fixtures against the spec text: `compliance.sensitivity` (`:2816` and `:728` say ignore), `approval_mechanism` (`:540`), and a rumoured unit with confidence 0.5 or more (`:3681` says warn). A rumoured unit with no confidence breaks `:3285`, because the default is 1.0 |
 | P4 | confirmed | `level1/invalid-missing-scope` does not omit `scope`; it sets `scope: ""`. `edge-cases/valid-empty-units` expects invalid, and its note lacks the string that upstream's waiver looks for. Open: whether a manifest that only composes needs local units |

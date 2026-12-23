@@ -166,15 +166,17 @@ All notable changes to this project are recorded here. The format follows
   code of the step that left it out. It reads no clock, file or network: the same request on the same manifest
   gives the same bytes. Limiting fields that cannot be read deny, a summary is never returned past a filter, and
   the response has `load_order`, `budget_used`, `budget_exact` and warnings with codes.
-- `query`: two named scorers. `baseline`, the default, is the scoring table of the spec as written. `guarded`
-  matches a term of fewer than three code points as a whole word only, for terms that come from a question in
-  free text. The request names one in `scorer`, the response repeats it in `scoring`, and an unknown name is the
-  error `scorer_unknown`.
+- `query`: two named scorers. `baseline`, the default, is the spec as written in both steps that compare a term
+  with text: the scoring table and the `not_for` rule, by substring. `guarded` is for terms that come from a
+  question in free text: a term of fewer than three code points scores as a whole word only, and a `not_for`
+  entry matches whole words only. The request names one in `scorer`, the response repeats it in `scoring`, and
+  an unknown name is the error `scorer_unknown`.
 - `query.SplitQuestion`: turns a question in free text into terms, by one rule for the command line and the MCP
   server (29 proposed vectors, `conformance/proposed/vectors/question-terms.json`). It refuses, with a code, a
   text over 8 KiB, text that is not UTF-8, more than 64 different terms and a term over 256 code points.
-- `query`: `not_for` matches whole words, so a one-letter word of a question no longer fires an entry that only
-  has the letter in it.
+- `query`: under the scorer `guarded`, `not_for` matches whole words, so a one-letter word of a question does not
+  fire an entry that only has the letter in it. Under `baseline` it matches by substring, as `SPEC.md:4372-4373`
+  says.
 - `query`: supersession follows the spec's definition of a selectable successor (active, and for the request's
   audience). A unit whose successor matches no term is left out as `superseded`, and the query can return nothing.
 - `query`: request fields the spec does not have: `now` (required), `limit`, `scorer`, `on_missing_estimate`, and
@@ -186,7 +188,7 @@ All notable changes to this project are recorded here. The format follows
   `temporal` block that is not a mapping (never active), `freshness_policy` and its `max_age_days` (an age limit of
   0 days) and `visibility` and its `default` (`restricted`). `EffectiveFreshnessPolicy`, `EffectiveVisibility` and
   `Manifest.Map` apply it.
-- 45 more proposed query cases, 157 in all, run by the conformance tests: 103 pass and 54 are open and agree. A
+- 55 more proposed query cases, 167 in all, run by the conformance tests: 104 pass and 63 are open and agree. A
   case may now pin `budget_used`, `load_order` and `warnings`.
 - A new dependency of the core module: `golang.org/x/text`, for Unicode normalisation (NFC) in the normal form
   that every match is made in. The Go standard library has no normalisation.
@@ -195,3 +197,10 @@ All notable changes to this project are recorded here. The format follows
   `manifest.TriggerKey` now compares triggers in it. Two triggers of a unit that differ only in Unicode
   normalization form (`caf\u00E9` and `cafe\u0301`) are therefore one trigger, in the first spelling, and the
   validator reports the second as `trigger_duplicate`. Before, only letter case was folded for triggers.
+- `query`: the warning codes `federation_scope_local` and `manifest_not_for_match` are declared in `diag`, as
+  every other code of a diagnostic is. The values are unchanged.
+- `query`: the conflict of `as_of` with `include_all_temporal` is documented and pinned for an `as_of` that is an
+  instant of today: it is refused as `temporal_query_conflict`, because only today's date is the default.
+- `manifest`: the doc comments of `EffectiveSensitivity` and `SensitivityForCeiling` say which to use: the first
+  is the label of a unit (`restricted` when it cannot be read), the second the rank under a ceiling (above every
+  ceiling when it cannot be read).
