@@ -517,11 +517,11 @@ func FuzzVerify(f *testing.F) {
 // is the directory entry itself. An entry that is replaced by a symbolic
 // link after the directory was listed is refused, not followed.
 func TestEntryReplacedByLink(t *testing.T) {
-	root, dir := newTree(t, map[string]string{"a.md": "a\n", "b.md": "b\n", "d/x.md": "x\n"})
-	if err := os.Symlink("a.md", filepath.Join(dir, "link.md")); err != nil {
+	root, dir0 := newTree(t, map[string]string{"a.md": "a\n", "b.md": "b\n", "d/x.md": "x\n"})
+	if err := os.Symlink("a.md", filepath.Join(dir0, "link.md")); err != nil {
 		t.Skipf("cannot create a symbolic link here: %v", err)
 	}
-	if err := os.Symlink("d", filepath.Join(dir, "linkdir")); err != nil {
+	if err := os.Symlink("d", filepath.Join(dir0, "linkdir")); err != nil {
 		t.Skip(err)
 	}
 	w, err := Hasher{}.newWalker(bg, root, ".", SHA256)
@@ -540,35 +540,54 @@ func TestEntryReplacedByLink(t *testing.T) {
 		}
 		return info
 	}
-	if err := w.sameEntry("a.md", "a.md", stat("a.md")); err != nil {
+	if err := w.sameEntry(root, "a.md", "a.md", stat("a.md")); err != nil {
 		t.Errorf("the entry itself: %v", err)
 	}
-	if err := w.sameEntry("d", "d", stat("d")); err != nil {
+	if err := w.sameEntry(root, "d", "d", stat("d")); err != nil {
 		t.Errorf("a directory entry itself: %v", err)
 	}
 	// Opening link.md gives a.md: what a walk would get had a.md's entry
 	// been replaced by a link after it was listed.
 	for name, opened := range map[string]string{"link.md": "link.md", "linkdir": "linkdir", "b.md": "a.md"} {
-		if err := w.sameEntry(name, name, stat(opened)); codeOf(err) != CodeUnreadable {
+		if err := w.sameEntry(root, name, name, stat(opened)); codeOf(err) != CodeUnreadable {
 			t.Errorf("%s opened as %s: %v, want code %s", name, opened, err, CodeUnreadable)
 		}
 	}
-	if err := w.sameEntry("gone.md", "gone.md", stat("a.md")); codeOf(err) != CodeNotFound {
+	if err := w.sameEntry(root, "gone.md", "gone.md", stat("a.md")); codeOf(err) != CodeNotFound {
 		t.Errorf("an entry that vanished: %v, want code %s", err, CodeNotFound)
 	}
-	// The same checks hold through the walk: file and readDir refuse a link
-	// when told the path came from a listing.
-	if _, err := w.file("link.md", "link.md", true); codeOf(err) != CodeUnreadable {
+	// The same checks hold through the walk: file and walkChild refuse a
+	// link when the name came from a listing.
+	if _, err := w.file(root, "link.md", "link.md", true); codeOf(err) != CodeUnreadable {
 		t.Errorf("file through a link: %v", err)
 	}
-	if _, err := w.file("link.md", "link.md", false); err != nil {
+	if _, err := w.file(root, "link.md", "link.md", false); err != nil {
 		t.Errorf("a unit path may be a link: %v", err)
 	}
-	if _, err := w.readDir("linkdir", "linkdir", true); codeOf(err) != CodeUnreadable {
-		t.Errorf("readDir through a link: %v", err)
+	if err := w.walkChild(root, "linkdir", "linkdir", 1); codeOf(err) != CodeUnreadable {
+		t.Errorf("a subdirectory through a link: %v", err)
 	}
-	if _, err := w.readDir("linkdir", "linkdir", false); err != nil {
-		t.Errorf("a unit path may be a link to a directory: %v", err)
+	if got := len(w.lines); got != 0 {
+		t.Errorf("%d files were hashed through a link", got)
+	}
+	dir, err := w.openDir(root, "linkdir", "")
+	if err != nil {
+		t.Fatalf("a unit path may be a link to a directory: %v", err)
+	}
+	dir.Close()
+
+	// A link that cannot be opened is reported as the changed entry it is,
+	// not by the reason the link itself fails.
+	for name, target := range map[string]string{"dangling.md": "nowhere", "out.md": filepath.Join("..", "outside")} {
+		if err := os.Symlink(target, filepath.Join(dir0, name)); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := w.file(root, name, name, true); codeOf(err) != CodeUnreadable {
+			t.Errorf("file through the link %s: %v, want code %s", name, err, CodeUnreadable)
+		}
+		if err := w.walkChild(root, name, name, 1); codeOf(err) != CodeUnreadable {
+			t.Errorf("a subdirectory through the link %s: %v, want code %s", name, err, CodeUnreadable)
+		}
 	}
 }
 

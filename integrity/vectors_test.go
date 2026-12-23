@@ -19,7 +19,11 @@ const vectorDir = "../conformance/proposed/vectors/content-hash/"
 
 // The number of vectors the file holds. A test that reads fewer has lost
 // cases.
-const wantContentHashVectors = 56
+const wantContentHashVectors = 59
+
+// The number of vectors marked open: they pin today's answer on a point the
+// spec leaves open.
+const wantOpenContentHashVectors = 1
 
 type vectorFile struct {
 	Tree      string   `json:"tree"`
@@ -38,6 +42,11 @@ type vector struct {
 	Digest    string       `json:"digest"`
 	Code      string       `json:"code"`
 	Hints     []string     `json:"hints"`
+	// Open marks a vector that pins today's answer on a point the spec
+	// leaves open.
+	Open bool `json:"open"`
+	// SkipOn names the operating systems the vector is not run on.
+	SkipOn []string `json:"skip_on"`
 }
 
 type vectorNode struct {
@@ -116,9 +125,15 @@ func codeOf(err error) string {
 // shasum, not from this package.
 func TestConformanceContentHashVectors(t *testing.T) {
 	file := readVectorFile(t)
-	ran := 0
+	ran, open := 0, 0
 	for _, v := range file.Vectors {
+		if v.Open {
+			open++
+		}
 		t.Run(v.Name, func(t *testing.T) {
+			if slices.Contains(v.SkipOn, runtime.GOOS) {
+				t.Skipf("not run on %s", runtime.GOOS)
+			}
 			dir := vectorDir + file.Tree
 			if v.Files != nil {
 				dir = materialise(t, v.Files)
@@ -165,6 +180,9 @@ func TestConformanceContentHashVectors(t *testing.T) {
 	}
 	if ran != wantContentHashVectors {
 		t.Fatalf("ran %d vectors, want %d", ran, wantContentHashVectors)
+	}
+	if open != wantOpenContentHashVectors {
+		t.Fatalf("%d vectors are marked open, want %d", open, wantOpenContentHashVectors)
 	}
 }
 

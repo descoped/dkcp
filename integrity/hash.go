@@ -9,9 +9,9 @@ import (
 	"io"
 	"io/fs"
 	"os"
-	"path"
 	"path/filepath"
 	"sort"
+	"strings"
 	"syscall"
 	"unicode/utf8"
 )
@@ -54,7 +54,10 @@ type Hasher struct {
 	// Manifest is the path of the manifest relative to the root, with
 	// forward slashes. Empty means DefaultManifest. It and its signature
 	// file (the same path with ".sig" added) are what CodeCoversManifest
-	// looks for.
+	// looks for: a file under the unit is one of them when it is the same
+	// file, by whatever path it was reached. A Manifest that does not exist
+	// is no manifest; one that cannot be looked up for another reason (it
+	// leaves the root) ends every run with an error.
 	Manifest string
 }
 
@@ -81,6 +84,10 @@ func (h Hasher) withDefaults() Hasher {
 // raw bytes (SPEC §4.21.1). name is relative to root, with forward slashes.
 // A symbolic link is followed while it stays inside root.
 //
+// The root resolves name as the operating system does and never as text, so
+// "link/../a.md" is the file a.md beside the target of link. (Windows
+// resolves ".." before it follows a link.)
+//
 // The file is streamed, never held in memory. ctx is checked between the
 // chunks read, and a run that is cancelled returns an error with
 // CodeCancelled that wraps ctx.Err(). The error is an *Error.
@@ -98,6 +105,13 @@ func (h Hasher) HashFile(ctx context.Context, root *os.Root, name string, algori
 // sorted bytewise and the digest is the hash of their concatenation.
 // Symbolic links inside the directory are not followed and contribute
 // nothing; nor do empty directories. Nothing is excluded.
+//
+// name is resolved once, as HashFile resolves it, and may be or pass
+// through a symbolic link that stays inside root. The directory it opens is
+// then walked through directory handles: every entry is opened by its own
+// name in the directory it was listed in, so the names and the bytes come
+// from the same directory and a path that changes during the run cannot
+// redirect a later open. One handle is open for each level of the walk.
 //
 // When the directory holds the manifest or its signature file the error has
 // CodeCoversManifest; see Error.Observed. ctx is checked between files and
@@ -151,10 +165,14 @@ type walker struct {
 	lim       Hasher
 	root      *os.Root
 	algorithm Algorithm
-	unit      string // the unit path, cleaned, with forward slashes
+	// unit is the unit path as it was given, without trailing slashes. It is
+	// for messages only: no file is opened by a path built from it.
+	unit string
 
-	manifest, signature         string      // root-relative, cleaned
-	manifestInfo, signatureInfo fs.FileInfo // nil when the file does not exist
+	// The manifest and its signature file, nil when the file does not
+	// exist. A file is one of them when it is the same file, not when its
+	// path is spelled the same.
+	manifestInfo, signatureInfo fs.FileInfo
 
 	// escapeErr is the error the root gives for a path that leaves it,
 	// looked up at the first failure and kept for the run.
@@ -162,7 +180,8 @@ type walker struct {
 	escapeProbed bool
 
 	// beforeOpen is a seam for the tests: it runs just before each file or
-	// directory is opened, where a test can replace the entry. It is nil
+	// directory is opened, with the path At would give in the form of the
+	// operating system, where a test can replace the entry. It is nil
 	// outside tests.
 	beforeOpen func(osName string)
 
@@ -201,16 +220,58 @@ func (h Hasher) newWalker(ctx context.Context, root *os.Root, name string, algor
 		lim:       h.withDefaults(),
 		root:      root,
 		algorithm: algorithm,
-		unit:      path.Clean(name),
+		unit:      unitForMessages(name),
 		buf:       make([]byte, 64<<10),
 	}
-	w.manifest = path.Clean(w.lim.Manifest)
-	w.signature = w.manifest + ".sig"
-	// A manifest or signature that does not exist cannot be under the unit;
-	// the error is not one.
-	w.manifestInfo, _ = root.Stat(filepath.FromSlash(w.manifest))
-	w.signatureInfo, _ = root.Stat(filepath.FromSlash(w.signature))
+	var err error
+	if w.manifestInfo, err = w.identity(w.lim.Manifest); err != nil {
+		return nil, err
+	}
+	if w.signatureInfo, err = w.identity(w.lim.Manifest + ".sig"); err != nil {
+		return nil, err
+	}
 	return w, nil
+}
+
+// identity returns the FileInfo that identifies the manifest or its
+// signature file, and nil when the file does not exist: a file that does not
+// exist cannot be under the unit.
+//
+// Any other failure ends the run. The check that a unit does not hold the
+// manifest compares files, so a manifest path that cannot be looked up (one
+// that leaves the root, for one) would switch the check off without a word.
+func (w *walker) identity(name string) (fs.FileInfo, error) {
+	info, err := w.root.Stat(filepath.FromSlash(name))
+	if err == nil {
+		return info, nil
+	}
+	if e := w.failure(err, name); e.Code != CodeNotFound {
+		e.Detail = "the manifest path of the Hasher cannot be looked up"
+		return nil, e
+	}
+	return nil, nil
+}
+
+// unitForMessages returns the unit path for the Path of an Error: as given,
+// without trailing slashes. It is not cleaned. path.Clean reads "link/.." as
+// ".", and when link is a symbolic link that names another directory than
+// the one the operating system opens.
+func unitForMessages(name string) string {
+	if trimmed := strings.TrimRight(name, "/"); trimmed != "" {
+		return trimmed
+	}
+	return name
+}
+
+// at returns the path, for messages, of the entry at rel under the unit.
+func (w *walker) at(rel string) string {
+	switch {
+	case rel == "":
+		return w.unit
+	case w.unit == ".":
+		return rel
+	}
+	return w.unit + "/" + rel
 }
 
 // run hashes the unit content at name.
@@ -219,6 +280,9 @@ func (w *walker) run(name string, wanted want) (Digest, facts, error) {
 		return Digest{}, facts{}, err
 	}
 	algorithm := w.algorithm
+	// The path is handed to the root as it was given. The root resolves it
+	// the way the operating system does, links and ".." included, and that
+	// one resolution decides which file or directory the unit is.
 	osName := filepath.FromSlash(name)
 	info, err := w.root.Stat(osName)
 	if err != nil {
@@ -230,7 +294,14 @@ func (w *walker) run(name string, wanted want) (Digest, facts, error) {
 		if wanted == wantFile {
 			return Digest{}, facts{}, &Error{Code: CodeNotRegular, Path: w.unit, Detail: "a directory, not a file"}
 		}
-		if err := w.walk(osName, "", 0); err != nil {
+		// The unit path itself may be a symbolic link; nothing below it may.
+		dir, err := w.openDir(w.root, osName, "")
+		if err != nil {
+			return Digest{}, facts{}, err
+		}
+		err = w.walk(dir, "", 0)
+		dir.Close()
+		if err != nil {
 			return Digest{}, facts{}, err
 		}
 		// Sorting the whole entries bytewise is what the spec says. It gives
@@ -246,7 +317,7 @@ func (w *walker) run(name string, wanted want) (Digest, facts, error) {
 		if wanted == wantDir {
 			return Digest{}, facts{}, &Error{Code: CodeNotDirectory, Path: w.unit, Detail: "a file, not a directory"}
 		}
-		if value, err = w.file(osName, w.unit, false); err != nil {
+		if value, err = w.file(w.root, osName, "", false); err != nil {
 			return Digest{}, facts{}, err
 		}
 	default:
@@ -265,20 +336,24 @@ func (w *walker) run(name string, wanted want) (Digest, facts, error) {
 }
 
 // walk adds an entry line for every regular file under the directory.
-// osDir is the directory as a path for the root; rel is the same directory
-// relative to the unit, with forward slashes, "" for the unit itself.
-func (w *walker) walk(osDir, rel string, depth int) error {
-	if depth > w.lim.MaxDepth {
-		return &Error{Code: CodeTreeTooDeep, Path: path.Join(w.unit, rel), Detail: fmt.Sprintf("nested deeper than %d directories", w.lim.MaxDepth)}
-	}
-	// The unit path itself may be a symbolic link; a directory below it may
-	// not.
-	entries, err := w.readDir(osDir, rel, depth > 0)
+//
+// dir is a handle of the directory, and every entry is opened by its own
+// name through that handle: the names that are listed and the bytes that
+// are read come from the same directory, whatever happens to the path that
+// led to it. A walk that opened each file by its path from the root would
+// follow a directory that was replaced by a symbolic link after it was
+// listed.
+//
+// rel is the directory relative to the unit, with forward slashes, "" for
+// the unit itself. One handle is open for each level of the walk, so their
+// number is bounded by MaxDepth.
+func (w *walker) walk(dir *os.Root, rel string, depth int) error {
+	entries, err := w.readDir(dir, rel)
 	if err != nil {
 		return err
 	}
 	for _, entry := range entries {
-		if err := w.cancelled(path.Join(w.unit, rel)); err != nil {
+		if err := w.cancelled(w.at(rel)); err != nil {
 			return err
 		}
 		name := entry.Name()
@@ -293,48 +368,81 @@ func (w *walker) walk(osDir, rel string, depth int) error {
 			continue
 		}
 		if !utf8.ValidString(name) {
-			return &Error{Code: CodeNameNotUTF8, Path: path.Join(w.unit, rel), Detail: fmt.Sprintf("the name %q is not valid UTF-8", name)}
+			return &Error{Code: CodeNameNotUTF8, Path: w.at(rel), Detail: fmt.Sprintf("the name %q is not valid UTF-8", name)}
 		}
-		osChild := filepath.Join(osDir, name)
-		if entry.IsDir() {
-			if err := w.walk(osChild, childRel, depth+1); err != nil {
+		if !entry.IsDir() {
+			value, err := w.file(dir, name, childRel, true)
+			if err != nil {
 				return err
 			}
+			w.lines = append(w.lines, childRel+"\x00"+value+"\n")
 			continue
 		}
-		value, err := w.file(osChild, path.Join(w.unit, childRel), true)
-		if err != nil {
+		if depth >= w.lim.MaxDepth {
+			return &Error{Code: CodeTreeTooDeep, Path: w.at(childRel), Detail: fmt.Sprintf("nested deeper than %d directories", w.lim.MaxDepth)}
+		}
+		if err := w.walkChild(dir, name, childRel, depth+1); err != nil {
 			return err
 		}
-		w.lines = append(w.lines, childRel+"\x00"+value+"\n")
 	}
 	return nil
 }
 
-// readDir reads the entries of one directory, within what is left of
-// MaxEntries. The directory is closed before the walk goes deeper, so the
-// number of open files does not grow with the depth. noLink is true for a
-// directory below the unit path, which must not be reached through a link.
-func (w *walker) readDir(osDir, rel string, noLink bool) ([]fs.DirEntry, error) {
-	dirPath := path.Join(w.unit, rel)
-	dir, err := w.open(osDir)
+// walkChild walks the subdirectory name of parent and closes its handle.
+func (w *walker) walkChild(parent *os.Root, name, rel string, depth int) error {
+	dir, err := w.openDir(parent, name, rel)
 	if err != nil {
-		return nil, w.failure(err, dirPath)
+		return w.changedOr(parent, name, rel, err)
 	}
 	defer dir.Close()
-	info, err := dir.Stat()
+	opened, err := dir.Stat(".")
+	if err != nil {
+		return w.failure(err, w.at(rel))
+	}
+	if err := w.sameEntry(parent, name, rel, opened); err != nil {
+		return err
+	}
+	return w.walk(dir, rel, depth)
+}
+
+// openDir opens the directory name of parent as a handle for walk. rel is
+// its path relative to the unit, for messages. The caller closes the handle.
+//
+// The name is opened as "name/.". os.Root.OpenRoot opens the last element
+// of a path as it would a file, and waits for a writer when that element is
+// a named pipe; an element before the last is opened as a directory, which
+// fails at once on anything else. With "." as the last element the name is
+// never opened as a file, so an entry that became a pipe after its type was
+// read cannot hang the run. (Windows cleans the path to the name alone and
+// has no pipes in the file system.)
+//
+// A symbolic link is followed while it stays inside parent. That is right
+// for the unit path; for an entry below it the caller refuses the link with
+// sameEntry.
+func (w *walker) openDir(parent *os.Root, name, rel string) (*os.Root, error) {
+	if w.beforeOpen != nil {
+		w.beforeOpen(filepath.FromSlash(w.at(rel)))
+	}
+	dir, err := parent.OpenRoot(name + string(filepath.Separator) + ".")
+	switch {
+	case err == nil:
+		return dir, nil
+	case errors.Is(err, syscall.ENOTDIR):
+		// It was a directory a moment ago; the tree is changing.
+		return nil, &Error{Code: CodeNotDirectory, Path: w.at(rel), Detail: "not a directory", Err: err}
+	}
+	return nil, w.failure(err, w.at(rel))
+}
+
+// readDir reads the entries of one directory, within what is left of
+// MaxEntries. The listing is closed before the walk goes deeper.
+func (w *walker) readDir(dir *os.Root, rel string) ([]fs.DirEntry, error) {
+	dirPath := w.at(rel)
+	list, err := openRead(dir, ".")
 	if err != nil {
 		return nil, w.failure(err, dirPath)
 	}
-	if !info.IsDir() {
-		// It was a directory a moment ago; the tree is changing.
-		return nil, &Error{Code: CodeNotDirectory, Path: dirPath, Detail: "not a directory"}
-	}
-	if noLink {
-		if err := w.sameEntry(osDir, dirPath, info); err != nil {
-			return nil, err
-		}
-	}
+	defer list.Close()
 	room := w.lim.MaxEntries - w.entries
 	var all []fs.DirEntry
 	for {
@@ -343,7 +451,7 @@ func (w *walker) readDir(osDir, rel string, noLink bool) ([]fs.DirEntry, error) 
 		}
 		// One more than there is room for, to tell a full tree from one
 		// that is too large without reading all of a huge directory.
-		batch, err := dir.ReadDir(min(room-len(all)+1, 1024))
+		batch, err := list.ReadDir(min(room-len(all)+1, 1024))
 		all = append(all, batch...)
 		if len(all) > room {
 			return nil, &Error{Code: CodeTooManyFiles, Path: w.unit, Detail: fmt.Sprintf("more than %d entries", w.lim.MaxEntries)}
@@ -359,39 +467,57 @@ func (w *walker) readDir(osDir, rel string, noLink bool) ([]fs.DirEntry, error) 
 	return all, nil
 }
 
-// open opens a file or a directory for reading. The open never waits, so an
-// entry that became a named pipe after its type was read cannot hang the
-// run; the caller checks the type of what was opened before it reads.
-func (w *walker) open(osName string) (*os.File, error) {
-	if w.beforeOpen != nil {
-		w.beforeOpen(osName)
-	}
-	return openRead(w.root, osName)
-}
-
-// sameEntry checks that the file just opened at osName is the directory
+// sameEntry checks that what was opened as name in dir is the directory
 // entry of that name itself and was not reached through a symbolic link.
-// Open follows links, and an entry that was a file or a directory when the
-// directory was listed can be replaced by a link before it is opened.
-func (w *walker) sameEntry(osName, rootPath string, opened fs.FileInfo) error {
-	entry, err := w.root.Lstat(osName)
+// An open follows links, and an entry that was a file or a directory when
+// the directory was listed can be replaced by a link before it is opened.
+func (w *walker) sameEntry(dir *os.Root, name, rel string, opened fs.FileInfo) error {
+	entry, err := dir.Lstat(name)
 	if err != nil {
-		return w.failure(err, rootPath)
+		return w.failure(err, w.at(rel))
 	}
 	if entry.Mode()&fs.ModeSymlink != 0 || !os.SameFile(entry, opened) {
-		return &Error{Code: CodeUnreadable, Path: rootPath, Detail: "the entry changed while the directory was being hashed"}
+		return w.changed(rel)
 	}
 	return nil
 }
 
+func (w *walker) changed(rel string) *Error {
+	return &Error{Code: CodeUnreadable, Path: w.at(rel), Detail: "the entry changed while the directory was being hashed"}
+}
+
+// changedOr returns err, or the error of a changed entry when name in dir
+// is a symbolic link now. An entry below the unit was a file or a directory
+// when it was listed; a link in its place may fail to open for reasons of
+// its own (it leaves the directory, it points at nothing), and the cause to
+// report is that the entry changed.
+func (w *walker) changedOr(dir *os.Root, name, rel string, err error) error {
+	if entry, lerr := dir.Lstat(name); lerr == nil && entry.Mode()&fs.ModeSymlink != 0 {
+		return w.changed(rel)
+	}
+	return err
+}
+
 // file streams one regular file through the hash and returns the digest in
-// hex. rootPath is the file's path relative to the root, with forward
-// slashes. noLink is true for a file found in a directory walk, which must
-// not be reached through a link.
-func (w *walker) file(osName, rootPath string, noLink bool) (string, error) {
-	f, err := w.open(osName)
+// hex. The file is opened as name in dir; rel is its path relative to the
+// unit, for messages. noLink is true for a file found in a directory walk,
+// which must not be reached through a link.
+//
+// The open never waits, so an entry that became a named pipe after its type
+// was read cannot hang the run; the type of what was opened is checked
+// before anything is read.
+func (w *walker) file(dir *os.Root, name, rel string, noLink bool) (string, error) {
+	rootPath := w.at(rel)
+	if w.beforeOpen != nil {
+		w.beforeOpen(filepath.FromSlash(rootPath))
+	}
+	f, err := openRead(dir, name)
 	if err != nil {
-		return "", w.failure(err, rootPath)
+		err = w.failure(err, rootPath)
+		if noLink {
+			err = w.changedOr(dir, name, rel, err)
+		}
+		return "", err
 	}
 	defer f.Close()
 	info, err := f.Stat()
@@ -404,15 +530,14 @@ func (w *walker) file(osName, rootPath string, noLink bool) (string, error) {
 		return "", &Error{Code: CodeNotRegular, Path: rootPath, Detail: "not a regular file"}
 	}
 	if noLink {
-		if err := w.sameEntry(osName, rootPath, info); err != nil {
+		if err := w.sameEntry(dir, name, rel, info); err != nil {
 			return "", err
 		}
 	}
 	if info.Size() > w.lim.MaxFileSize {
 		return "", w.tooLarge(rootPath, "the file", w.lim.MaxFileSize)
 	}
-	if rootPath == w.manifest || rootPath == w.signature ||
-		(w.manifestInfo != nil && os.SameFile(info, w.manifestInfo)) ||
+	if (w.manifestInfo != nil && os.SameFile(info, w.manifestInfo)) ||
 		(w.signatureInfo != nil && os.SameFile(info, w.signatureInfo)) {
 		w.covers = true
 	}
