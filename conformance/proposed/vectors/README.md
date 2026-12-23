@@ -19,6 +19,7 @@ The Go tests of the package named below read each file as their test table and a
 | `signature/envelope-strict-parsing.json` | `signature` | 7 |
 | `signature/eddsa-edge-cases.json` | `signature` | 2 |
 | `lint/imperative.json` | `author/lint` (run by `just check`) | 76 |
+| `governance/` (six files, see its `README.md`) | `governance` | 254 |
 
 ## `content-hash/` (findings T4 and T2)
 

@@ -32,3 +32,7 @@ All notable changes to this project are recorded here. The format follows
   without a key or a network. `author/lint` is the imperative lint as a named rule table.
 - `signature`: a private key never prints its seeds (`fmt`, wrapped errors, logs); a key file must hold exactly
   one PEM block; `Result.VerifiedCandidates` and `Result.SharedComponentKey`.
+- `governance`: the authority scale, the effective authority level with its binding sources, `action_scope`
+  matching (deny wins, bounded matcher), eligibility, escalation checks and spend adjudication, as pure functions
+  with stable codes. dkcp reports these decisions and enacts nothing.
+- Proposed vectors for governance (254 cases in six files).
