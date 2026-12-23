@@ -22,7 +22,9 @@ const (
 	targetID      = "target-unit"
 	targetContent = "TARGET-CONTENT-7f3a9c: the bytes of the gated unit"
 	plainID       = "plain-unit"
-	plainContent  = "PLAIN-CONTENT-51be20: ordinary bytes"
+	// lastID sorts after targetID.
+	lastID       = "zz-last-unit"
+	plainContent = "PLAIN-CONTENT-51be20: ordinary bytes"
 )
 
 // seen is what a path showed of a unit.
@@ -41,14 +43,11 @@ type seen struct {
 // way a client would.
 var probes = map[Path]func(t *testing.T, cs *mcp.ClientSession, slug, id string) seen{
 	PathResourceList: func(t *testing.T, cs *mcp.ClientSession, slug, id string) seen {
-		var all []*mcp.Resource
-		for r, err := range cs.Resources(context.Background(), nil) {
-			if err != nil {
-				t.Fatalf("resources/list: %v", err)
-			}
-			all = append(all, r)
-		}
-		s := seen{response: raw(t, all)}
+		// The fixture has a page size of one, so the list is walked page by
+		// page. The cursors are part of what the client received: the SDK
+		// builds each from the URI of a registered resource.
+		all, cursors := walkResourceList(t, cs)
+		s := seen{response: raw(t, all) + raw(t, cursors)}
 		for _, r := range all {
 			if r.URI == unitURI(slug, id) {
 				s.present = true
@@ -337,9 +336,19 @@ func gateFixture(row gateRow) (*fakeCatalog, Config) {
 		f.manifests[0].Federation = []FederationEntry{{ID: "source", URL: "https://example.org/knowledge.yaml", HasLocalMirror: true}}
 		f.manifests = append(f.manifests, Manifest{ID: "source", Project: "Source", Trust: Trust{Tier: TierUnsigned}})
 	}
+	// A third unit sorts after the target, and each page of the resource
+	// list holds one resource. The SDK names the last resource of a page in
+	// the cursor to the next one, so a target that is registered is named in
+	// a cursor whether the page shows it or not.
+	last := Unit{
+		ID: lastID, Path: "docs/last.md", Intent: "a unit that sorts last", Scope: "project",
+		Audience: []string{"agent", "developer"}, Sensitivity: "public", MIMEType: "text/markdown",
+	}
+	cfg.pageSize = 1
 	row.setup(&target, f, &cfg)
 	f.add("", plain, plainContent)
 	f.add(targetManifest, target, targetContent)
+	f.add("", last, "the last unit")
 	return f, cfg
 }
 

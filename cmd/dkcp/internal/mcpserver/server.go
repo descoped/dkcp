@@ -48,6 +48,10 @@ type Config struct {
 	// Logger receives what the operator should see. Nil discards it. The
 	// log never goes to the client.
 	Logger *slog.Logger
+
+	// pageSize is the page size of the lists, for tests. Zero means the
+	// SDK's default.
+	pageSize int
 }
 
 // StartError is returned by New when the server refuses to start. Code is
@@ -145,6 +149,7 @@ func New(ctx context.Context, catalog Catalog, cfg Config) (*Server, error) {
 		&mcp.ServerOptions{
 			Instructions: instructions(manifests[0].Trust.Tier),
 			Logger:       log,
+			PageSize:     cfg.pageSize,
 			// The lists do not change while the server runs, and the server
 			// sends no log messages to the client.
 			Capabilities: &mcp.ServerCapabilities{
@@ -158,21 +163,30 @@ func New(ctx context.Context, catalog Catalog, cfg Config) (*Server, error) {
 	return s, nil
 }
 
-// newGate builds the unit list the gate decides on. Units of all manifests
-// share one namespace, as in the reference server: the first unit with an
-// id wins. A refused manifest comes last, so that it can never take an id
-// from a manifest that is served.
+// newGate builds the unit list the gate decides on, and the names a client
+// can use.
+//
+// Units of all manifests share one namespace, as in the reference server.
+// A name is claimed in load order: the first unit with an id has it, an id
+// always wins over an alias, and among aliases the first declared wins
+// (SPEC.md §4.2a). Only a unit that is not hidden claims anything. A hidden
+// unit, which includes every unit of a refused manifest, gets no id, no
+// alias and no resource URI: text from a manifest that is not served must
+// not change what is served, and a URI that is never registered cannot
+// appear in anything the SDK builds from its own state, such as the page
+// cursor of resources/list.
 func newGate(ctx context.Context, catalog Catalog, pol policy, log *slog.Logger, manifests []Manifest, slug string) (*gate, error) {
 	g := &gate{
-		catalog:  catalog,
-		policy:   pol,
-		log:      log,
-		primary:  &manifests[0],
-		byID:     map[string]*entry{},
-		byURI:    map[string]*entry{},
-		byAlias:  map[string]*entry{},
-		sources:  map[string]*FederationEntry{},
-		refusals: map[string]*Refusal{},
+		catalog:   catalog,
+		policy:    pol,
+		log:       log,
+		primary:   &manifests[0],
+		byID:      map[string]*entry{},
+		byURI:     map[string]*entry{},
+		byAlias:   map[string]*entry{},
+		hiddenIDs: map[string]bool{},
+		sources:   map[string]*FederationEntry{},
+		refusals:  map[string]*Refusal{},
 	}
 	for i := range g.primary.Federation {
 		f := &g.primary.Federation[i]
@@ -181,23 +195,22 @@ func newGate(ctx context.Context, catalog Catalog, pol policy, log *slog.Logger,
 		}
 	}
 
-	var served, refused []*Manifest
 	for i := range manifests {
 		m := &manifests[i]
 		if r := pol.manifestRefusal(m); r != nil {
 			g.refusals[m.ID] = r
-			refused = append(refused, m)
 			log.Warn("manifest refused", "manifest", m.ID, "code", r.Code, "reasons", m.Trust.Reasons)
 			continue
 		}
 		if m.ID != "" && g.sources[m.ID] == nil {
 			log.Warn("manifest matches no federation entry; no source validity window applies", "manifest", m.ID)
 		}
-		served = append(served, m)
 	}
 
 	index := indexURI(slug)
-	for _, m := range append(served, refused...) {
+	var claimed []*entry
+	for i := range manifests {
+		m := &manifests[i]
 		units, err := catalog.Units(ctx, m.ID)
 		if err != nil {
 			return nil, fmt.Errorf("mcpserver: reading the units of manifest %q: %w", m.ID, err)
@@ -207,25 +220,31 @@ func newGate(ctx context.Context, catalog Catalog, pol policy, log *slog.Logger,
 				log.Warn("unit without an id is not served", "manifest", m.ID)
 				continue
 			}
+			e := &entry{ref: UnitRef{Manifest: m.ID, Unit: u.ID}, unit: u, manifest: m}
+			if g.hiddenByPolicy(e) {
+				// The unit stays in the list, where decide hides it on every
+				// listing path, and claims nothing.
+				g.entries = append(g.entries, e)
+				g.hiddenIDs[u.ID] = true
+				continue
+			}
 			if g.byID[u.ID] != nil {
 				log.Warn("unit id is not unique; the first unit wins", "unit", u.ID, "manifest", m.ID)
 				continue
 			}
-			e := &entry{ref: UnitRef{Manifest: m.ID, Unit: u.ID}, unit: u, manifest: m, uri: unitURI(slug, u.ID)}
 			g.entries = append(g.entries, e)
 			g.byID[u.ID] = e
-			if e.uri == index {
+			claimed = append(claimed, e)
+			if uri := unitURI(slug, u.ID); uri == index {
 				// The index has this URI. The unit stays reachable by get_unit.
 				log.Warn("unit id collides with the manifest index; it has no resource URI", "unit", u.ID)
-				e.uri = ""
-				continue
+			} else {
+				e.uri = uri
+				g.byURI[uri] = e
 			}
-			g.byURI[e.uri] = e
 		}
 	}
-	// An id always wins over an alias; among aliases the first declared wins
-	// (SPEC.md §4.2a).
-	for _, e := range g.entries {
+	for _, e := range claimed {
 		for _, alias := range e.unit.Aliases {
 			if alias == "" || g.byID[alias] != nil || g.byAlias[alias] != nil {
 				continue
@@ -255,12 +274,18 @@ func uniqueManifests(manifests []Manifest, log *slog.Logger) []Manifest {
 // is a constant apart from the trust tier, which is one of four fixed
 // words. No text from a manifest or a unit is ever part of it.
 func instructions(tier string) string {
+	return instructionsText + " Trust tier of the served manifest: " + tierWord(tier) + "."
+}
+
+// tierWord returns the tier as one of the four tier names. Any other value
+// is read as failed, as the gate reads it.
+func tierWord(tier string) string {
 	switch tier {
 	case TierTrusted, TierKnown, TierUnsigned:
+		return tier
 	default:
-		tier = TierFailed
+		return TierFailed
 	}
-	return instructionsText + " Trust tier of the served manifest: " + tier + "."
 }
 
 const instructionsText = "This server serves the knowledge units of a Knowledge Context Protocol (KCP) manifest. " +

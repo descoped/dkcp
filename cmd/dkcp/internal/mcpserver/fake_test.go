@@ -1,8 +1,11 @@
 package mcpserver
 
 import (
+	"bytes"
 	"context"
 	"crypto/sha256"
+	"encoding/base64"
+	"encoding/gob"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -273,4 +276,56 @@ func readCode(t *testing.T, err error) string {
 	}
 	t.Fatalf("resource read: unexpected error %d %q %s", werr.Code, werr.Message, werr.Data)
 	return ""
+}
+
+// walkResourceList reads every page of resources/list. It returns the
+// resources and, for every cursor the server gave, the URI the cursor
+// holds: the SDK's cursor is base64 of a gob-encoded struct with the URI of
+// the last registered resource of the page.
+func walkResourceList(t *testing.T, cs *mcp.ClientSession) (all []*mcp.Resource, cursors []string) {
+	t.Helper()
+	params := &mcp.ListResourcesParams{}
+	for page := 0; ; page++ {
+		if page > 10000 {
+			t.Fatal("the resource list does not end")
+		}
+		res, err := cs.ListResources(context.Background(), params)
+		if err != nil {
+			t.Fatalf("resources/list, page %d: %v", page, err)
+		}
+		all = append(all, res.Resources...)
+		if res.NextCursor == "" {
+			return all, cursors
+		}
+		cursors = append(cursors, cursorURI(t, res.NextCursor))
+		params = &mcp.ListResourcesParams{Cursor: res.NextCursor}
+	}
+}
+
+// cursorURI decodes a page cursor of the SDK.
+func cursorURI(t *testing.T, cursor string) string {
+	t.Helper()
+	data, err := base64.URLEncoding.DecodeString(cursor)
+	if err != nil {
+		t.Fatalf("the cursor %q is not base64: %v", cursor, err)
+	}
+	var token struct{ LastUID string }
+	if err := gob.NewDecoder(bytes.NewReader(data)).Decode(&token); err != nil {
+		t.Fatalf("the cursor %q is not the SDK's page token: %v", cursor, err)
+	}
+	if token.LastUID == "" {
+		t.Fatalf("the cursor %q holds no URI", cursor)
+	}
+	return token.LastUID
+}
+
+// makeCursor builds a page cursor as the SDK does, for a URI of the
+// client's choice.
+func makeCursor(t *testing.T, uri string) string {
+	t.Helper()
+	var buf bytes.Buffer
+	if err := gob.NewEncoder(&buf).Encode(struct{ LastUID string }{uri}); err != nil {
+		t.Fatal(err)
+	}
+	return base64.URLEncoding.EncodeToString(buf.Bytes())
 }

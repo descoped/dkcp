@@ -240,11 +240,11 @@ func (s *Server) handleSearch(ctx context.Context, req *mcp.CallToolRequest) (*m
 			SubstitutedFor:      h.result.SubstitutedFor,
 			Deprecated:          u.Deprecated,
 		}
-		if u.SummaryUnit != "" && s.gate.names(ctx, PathSearch, u.SummaryUnit, a) {
+		if u.SummaryUnit != "" && s.gate.names(u.SummaryUnit) {
 			hit.SummaryUnit = &u.SummaryUnit
 		}
 		if includeAll {
-			hit.Temporal = s.temporalFor(ctx, PathSearch, u.Temporal, a)
+			hit.Temporal = s.temporalFor(u.Temporal)
 		}
 		if h.v.refusal != nil {
 			hit.ContentRefusal = h.v.refusal.Code

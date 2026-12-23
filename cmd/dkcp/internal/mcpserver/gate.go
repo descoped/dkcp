@@ -211,13 +211,22 @@ type gate struct {
 	policy  policy
 	log     *slog.Logger
 
-	primary  *Manifest
-	entries  []*entry
-	byID     map[string]*entry
-	byURI    map[string]*entry
-	byAlias  map[string]*entry
-	sources  map[string]*FederationEntry
-	refusals map[string]*Refusal // by manifest id; only refused manifests
+	primary *Manifest
+	// entries is every unit of every manifest, hidden ones too, in load
+	// order. The listing paths walk it and ask decide about each.
+	entries []*entry
+	// byID, byAlias and byURI are the names a client can use. Only a unit
+	// that is not hidden has an entry in them: a hidden unit claims no id,
+	// no alias and no URI, so it cannot be found and cannot take a name
+	// from a unit that is served.
+	byID    map[string]*entry
+	byAlias map[string]*entry
+	byURI   map[string]*entry
+	// hiddenIDs holds the ids of hidden units, so that a reference to one
+	// (a dependency, a summary unit, a successor) is not shown.
+	hiddenIDs map[string]bool
+	sources   map[string]*FederationEntry
+	refusals  map[string]*Refusal // by manifest id; only refused manifests
 }
 
 // manifestRefusal returns why a manifest is not served, or nil. An unknown
@@ -265,38 +274,52 @@ func (g *gate) sourceActive(manifestID string, w window) bool {
 	return true
 }
 
+// hiddenByPolicy reports whether a unit does not exist for any client of
+// this server. It is the first four rules of the gate. They depend only on
+// the unit, its manifest and the operator's configuration: never on the
+// request and never on the clock. That is what lets the server apply them
+// once, when it is built, to decide which units get an id, an alias and a
+// resource URI at all. A rule that depends on time or on the request
+// belongs in decide, after the call to this function.
+func (g *gate) hiddenByPolicy(e *entry) bool {
+	u := &e.unit
+	// 1. A refused manifest serves nothing.
+	if g.refusals[e.ref.Manifest] != nil {
+		return true
+	}
+	// 2. Audience: with agent-only, a unit not written for agents does not
+	// exist for the client.
+	if g.policy.agentOnly && !slices.Contains(u.Audience, "agent") {
+		return true
+	}
+	// 3. Sensitivity ceiling: an undeclared or unknown sensitivity is above
+	// any ceiling (rule R3).
+	if g.policy.hasCeiling {
+		if rank, ok := sensitivityRank(u.Sensitivity); !ok || rank > g.policy.ceiling {
+			return true
+		}
+	}
+	// 4. Deprecated: when the server does not serve deprecated units they
+	// do not exist for the client.
+	return u.Deprecated && g.policy.noDeprecated
+}
+
 // decide is the gate. Every path that returns a unit, or says that one
-// exists, calls it; it is the only place where the rules below are written.
+// exists, calls it; it and hiddenByPolicy are the only places where the
+// rules are written.
 //
 // The order is fixed: the rules that hide come first, so that a rule that
 // refuses with a reason can never confirm that a hidden unit exists.
 func (g *gate) decide(ctx context.Context, p Path, e *entry, a ask) verdict {
 	u := &e.unit
 
-	// 1. A refused manifest serves nothing.
-	if g.refusals[e.ref.Manifest] != nil {
-		return verdict{hidden: true}
-	}
-	// 2. Audience: with agent-only, a unit not written for agents does not
-	// exist for the client.
-	if g.policy.agentOnly && !slices.Contains(u.Audience, "agent") {
-		return verdict{hidden: true}
-	}
-	// 3. Sensitivity ceiling: an undeclared or unknown sensitivity is above
-	// any ceiling (rule R3).
-	if g.policy.hasCeiling {
-		if rank, ok := sensitivityRank(u.Sensitivity); !ok || rank > g.policy.ceiling {
-			return verdict{hidden: true}
-		}
-	}
-
-	// 4. Deprecated: when the server does not serve deprecated units they
-	// do not exist for the client. Otherwise a search leaves them out
-	// unless it asks for them, and every path marks them.
-	if u.Deprecated && g.policy.noDeprecated {
+	// 1 to 4. The rules that hide.
+	if g.hiddenByPolicy(e) {
 		return verdict{hidden: true}
 	}
 
+	// 4, continued. A deprecated unit that is served is left out of a
+	// search unless the search asks for it, and every path marks it.
 	v := verdict{listed: true}
 	if u.Deprecated {
 		if p == PathSearch && !a.includeDeprecated {
@@ -424,15 +447,18 @@ func (g *gate) listedURI(ctx context.Context, uri string, a ask) bool {
 	return !v.hidden && v.listed
 }
 
-// names reports whether id is the id of a unit the client may know about.
-// The index uses it to drop references to hidden units; a reference to no
-// unit at all is kept, since it names nothing.
-func (g *gate) names(ctx context.Context, p Path, id string, a ask) bool {
-	e := g.byID[id]
-	if e == nil {
-		return true
+// names reports whether an id may be shown as a reference: a dependency, a
+// summary unit, a successor, an end of a relationship. An id that only a
+// hidden unit has is not shown. An id that names no unit at all is kept,
+// since it says nothing about a unit.
+//
+// The answer does not depend on the request or on the clock. The resource
+// descriptions are built once, when the server starts, and rely on that.
+func (g *gate) names(id string) bool {
+	if e := g.byID[id]; e != nil {
+		return !g.hiddenByPolicy(e)
 	}
-	return !g.decide(ctx, p, e, a).hidden
+	return !g.hiddenIDs[id]
 }
 
 // served is the content of a unit that passed every gate.
