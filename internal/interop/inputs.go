@@ -182,8 +182,6 @@ func QueryCases(root string) ([]QueryCase, error) {
 		switch {
 		case seen[c.Name]:
 			return nil, fmt.Errorf("query case %s is defined twice", c.Name)
-		case c.Request.Question == "" && len(c.Request.RawCLIArgs) == 0:
-			return nil, fmt.Errorf("query case %s has no question", c.Name)
 		case c.Request.AsOf == "" && !c.Request.IncludeAllTemporal:
 			// Without a date the tools read the clock, and the record would change from one day to the next.
 			return nil, fmt.Errorf("query case %s sets neither as_of nor include_all_temporal", c.Name)

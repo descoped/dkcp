@@ -118,7 +118,7 @@ func runSubjects(root string, args []string) error {
 	if err := runner.Run(ctx, subjects); err != nil {
 		return err
 	}
-	if err := interop.WriteTranscripts(ctx, env); err != nil {
+	if err := interop.WriteTranscripts(ctx, env, b.Built); err != nil {
 		return err
 	}
 

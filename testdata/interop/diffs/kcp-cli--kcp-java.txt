@@ -99,4 +99,114 @@ validate testdata/interop/queries/spec-15-10-2/knowledge.yaml
     kcp-cli   2
     kcp-java  0
 
-21 differences in 18 inputs
+validate testdata/interop/validation/alias-expansion-7-levels.yaml
+  verdict
+    kcp-cli   valid
+    kcp-java  invalid
+  parse_error
+    kcp-cli   false
+    kcp-java  true
+  error_count
+    kcp-cli   0
+    kcp-java  1
+  warning_count
+    kcp-cli   1
+    kcp-java  0
+
+validate testdata/interop/validation/id-outside-pattern.yaml
+  warning_count
+    kcp-cli   1
+    kcp-java  2
+
+validate testdata/interop/validation/path-backslash.yaml
+  verdict
+    kcp-cli   invalid
+    kcp-java  valid
+  parse_error
+    kcp-cli   true
+    kcp-java  false
+  error_count
+    kcp-cli   1
+    kcp-java  0
+  warning_count
+    kcp-cli   0
+    kcp-java  1
+
+validate testdata/interop/validation/scalar-audience-not-a-list.yaml
+  verdict
+    kcp-cli   valid
+    kcp-java  invalid
+  parse_error
+    kcp-cli   false
+    kcp-java  true
+  error_count
+    kcp-cli   0
+    kcp-java  1
+  warning_count
+    kcp-cli   1
+    kcp-java  0
+
+validate testdata/interop/validation/scalar-dates-unquoted.yaml
+  warning_count
+    kcp-cli   2
+    kcp-java  1
+
+validate testdata/interop/validation/scalar-kcp-version-number.yaml
+  verdict
+    kcp-cli   valid
+    kcp-java  invalid
+  parse_error
+    kcp-cli   false
+    kcp-java  true
+  error_count
+    kcp-cli   0
+    kcp-java  1
+  warning_count
+    kcp-cli   1
+    kcp-java  0
+
+validate testdata/interop/validation/scalar-version-number.yaml
+  verdict
+    kcp-cli   valid
+    kcp-java  invalid
+  parse_error
+    kcp-cli   false
+    kcp-java  true
+  error_count
+    kcp-cli   0
+    kcp-java  1
+  warning_count
+    kcp-cli   1
+    kcp-java  0
+
+validate testdata/interop/validation/triggers-nested-list.yaml
+  verdict
+    kcp-cli   valid
+    kcp-java  error
+  error_count
+    kcp-cli   0
+    kcp-java  1
+  warning_count
+    kcp-cli   1
+    kcp-java  0
+
+validate testdata/interop/validation/unit-without-audience.yaml
+  verdict
+    kcp-cli   invalid
+    kcp-java  valid
+  error_count
+    kcp-cli   1
+    kcp-java  0
+
+validate testdata/interop/validation/units-absent.yaml
+  verdict
+    kcp-cli   valid
+    kcp-java  invalid
+  error_count
+    kcp-cli   0
+    kcp-java  1
+  warning_count
+    kcp-cli   1
+    kcp-java  0
+
+51 differences in 28 inputs

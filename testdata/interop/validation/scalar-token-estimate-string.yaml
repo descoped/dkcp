@@ -1,0 +1,12 @@
+# Probe for finding P1: a number written as a string.
+kcp_version: "0.34"
+project: probe
+version: 1.0.0
+units:
+  - id: guide
+    path: docs/guide.md
+    intent: "What does the guide say?"
+    scope: global
+    audience: [agent]
+    hints:
+      token_estimate: "1200"

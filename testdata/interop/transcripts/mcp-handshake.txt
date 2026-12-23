@@ -1,0 +1,16 @@
+# Findings X8 and X11: what the TypeScript bridge says about itself when a client connects.
+
+version in package.json of kcp-mcp:        0.34.0
+serverInfo.name in the initialize result:   kcp-transcript
+serverInfo.version in the initialize result: 0.6.0
+protocolVersion in the initialize result:   2025-06-18 (the harness offered 2025-06-18)
+
+input fields declared by the search_knowledge tool (tools/list):
+  as_of
+  attestation
+  audience
+  exclude_deprecated
+  include_all_temporal
+  query
+  scope
+  sensitivity_max

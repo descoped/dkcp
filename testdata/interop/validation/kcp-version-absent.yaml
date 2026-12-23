@@ -1,0 +1,9 @@
+# Probe for finding S2: no kcp_version at all.
+project: probe
+version: 1.0.0
+units:
+  - id: guide
+    path: docs/guide.md
+    intent: "What does the guide say?"
+    scope: global
+    audience: [agent]

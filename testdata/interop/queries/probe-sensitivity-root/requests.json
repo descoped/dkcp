@@ -1,6 +1,6 @@
 {
   "description": "The root declares compliance.sensitivity: restricted. One unit declares no sensitivity, the other declares public.",
-  "source": "SPEC.md:2813",
+  "source": "SPEC.md:2812-2813",
   "cases": [
     {
       "name": "ceiling-public",

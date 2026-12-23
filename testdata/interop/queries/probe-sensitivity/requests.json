@@ -1,6 +1,6 @@
 {
   "description": "Five units with the same trigger: one declares no sensitivity, the others declare public, internal, confidential and restricted. The manifest has no root compliance block.",
-  "source": "SPEC.md:2813",
+  "source": "SPEC.md:2812-2813",
   "cases": [
     {
       "name": "no-ceiling",

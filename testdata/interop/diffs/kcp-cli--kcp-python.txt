@@ -118,4 +118,57 @@ validate testdata/interop/queries/spec-15-10-2/knowledge.yaml
     kcp-cli     2
     kcp-python  0
 
-26 differences in 20 inputs
+validate testdata/interop/validation/id-outside-pattern.yaml
+  warning_count
+    kcp-cli     1
+    kcp-python  2
+
+validate testdata/interop/validation/path-backslash.yaml
+  verdict
+    kcp-cli     invalid
+    kcp-python  valid
+  parse_error
+    kcp-cli     true
+    kcp-python  false
+  error_count
+    kcp-cli     1
+    kcp-python  0
+  warning_count
+    kcp-cli     0
+    kcp-python  1
+
+validate testdata/interop/validation/scalar-audience-not-a-list.yaml
+  warning_count
+    kcp-cli     1
+    kcp-python  2
+
+validate testdata/interop/validation/scalar-dates-unquoted.yaml
+  warning_count
+    kcp-cli     2
+    kcp-python  1
+
+validate testdata/interop/validation/scalar-kcp-version-number.yaml
+  warning_count
+    kcp-cli     1
+    kcp-python  2
+
+validate testdata/interop/validation/unit-without-audience.yaml
+  verdict
+    kcp-cli     invalid
+    kcp-python  valid
+  error_count
+    kcp-cli     1
+    kcp-python  0
+
+validate testdata/interop/validation/units-absent.yaml
+  verdict
+    kcp-cli     valid
+    kcp-python  invalid
+  error_count
+    kcp-cli     0
+    kcp-python  1
+  warning_count
+    kcp-cli     1
+    kcp-python  0
+
+39 differences in 27 inputs

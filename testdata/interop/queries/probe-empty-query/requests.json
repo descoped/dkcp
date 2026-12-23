@@ -1,0 +1,17 @@
+{
+  "description": "Two units and a request with no terms. SPEC §15.2: all fields are optional, and an empty query matches all units.",
+  "source": "SPEC.md:4054",
+  "cases": [
+    {
+      "name": "no-terms",
+      "description": "An empty question.",
+      "findings": [
+        "Q10"
+      ],
+      "request": {
+        "question": "",
+        "as_of": "2026-06-15"
+      }
+    }
+  ]
+}

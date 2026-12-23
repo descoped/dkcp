@@ -1,0 +1,15 @@
+# Probe for finding P5: two units with the same id.
+kcp_version: "0.34"
+project: probe
+version: 1.0.0
+units:
+  - id: guide
+    path: docs/guide.md
+    intent: "What does the guide say?"
+    scope: global
+    audience: [agent]
+  - id: guide
+    path: docs/other.md
+    intent: "What does the guide say?"
+    scope: global
+    audience: [agent]

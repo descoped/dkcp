@@ -1,0 +1,10 @@
+# Probe for findings P1 and S2: kcp_version written without quotes. YAML reads 0.30 as the number 0.3.
+kcp_version: 0.30
+project: probe
+version: 1.0.0
+units:
+  - id: guide
+    path: docs/guide.md
+    intent: "What does the guide say?"
+    scope: global
+    audience: [agent]

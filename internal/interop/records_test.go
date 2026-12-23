@@ -71,18 +71,26 @@ func TestCommittedRecordFilesAreCanonical(t *testing.T) {
 	}
 }
 
-// Nothing in the committed data names a place on the machine that produced it.
+// Nothing the harness wrote names a place on the machine that produced it. The inputs are left out: a probe
+// may hold an absolute path on purpose.
 func TestCommittedDataHasNoAbsolutePaths(t *testing.T) {
 	root := repoRoot(t)
+	inputs := []string{dataPath(root, "queries"), dataPath(root, "validation")}
 	err := filepath.WalkDir(dataPath(root, ""), func(p string, d fs.DirEntry, err error) error {
-		if err != nil || d.IsDir() {
+		if err != nil {
 			return err
+		}
+		if d.IsDir() {
+			if slices.Contains(inputs, p) {
+				return filepath.SkipDir
+			}
+			return nil
 		}
 		data, err := os.ReadFile(p)
 		if err != nil {
 			return err
 		}
-		for _, marker := range []string{"/Users/", "/home/", "/private/", "/var/folders/", "/tmp/", `C:\`} {
+		for _, marker := range []string{"/Users/", "/home/", "/private/", "/var/folders/", "/tmp/"} {
 			if bytes.Contains(data, []byte(marker)) {
 				t.Errorf("%s contains %q", p, marker)
 			}

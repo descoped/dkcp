@@ -1,0 +1,91 @@
+# Finding X11: the kcp_version each tool's init command writes into a new manifest.
+
+$ kcp init ts/knowledge.yaml --yes
+[exit 0]
+--- stdout
+
+KCP Init — scaffold a knowledge.yaml for your project
+
+  Project: work
+  Mode: non-interactive (use --yes or run in a terminal for prompts)
+
+
+✓ Created ts/knowledge.yaml  0 unit(s) scaffolded
+
+Next steps:
+  1. Review and edit ts/knowledge.yaml — adjust intents and add triggers
+  2. npx @cantara.no/kcp validate — check the manifest is valid
+  3. npx kcp-mcp — start the MCP bridge for AI agent access
+
+
+$ cat ts/knowledge.yaml
+--- content
+kcp_version: "0.34"
+project: "work"
+version: "1.0.0"
+updated: "<date>"
+language: en
+
+units:
+  # Add your knowledge units here.
+  # Example:
+  # - id: readme
+  #   path: README.md
+  #   intent: "What is this project and how do I get started?"
+  #   scope: global
+  #   audience: [human, agent]
+
+$ python -m kcp init py
+[exit 0]
+--- stdout
+Generated knowledge.yaml with 1 units (Level 1).
+Review and update the 'intent' fields, then validate:
+  kcp validate knowledge.yaml
+Generated .well-known/kcp.json (role: standalone).
+
+Add this to your llms.txt to enable cold discovery (RFC-0008):
+
+  > knowledge: /knowledge.yaml
+
+
+$ cat py/knowledge.yaml
+--- content
+kcp_version: "0.11"
+project: py
+version: "0.1.0"
+updated: "<date>"
+
+units:
+  - id: readme
+    path: README.md
+    intent: "Readme"
+    scope: global
+    audience: [human, agent]
+
+$ java no.cantara.kcp.KcpCli init java
+[exit 0]
+--- stdout
+Generated knowledge.yaml with 1 units (Level 1).
+Review and update the 'intent' fields, then validate:
+  kcp validate knowledge.yaml
+Generated .well-known/kcp.json (role: standalone).
+
+Add this to your llms.txt to enable cold discovery (RFC-0008):
+
+  > knowledge: /knowledge.yaml
+
+
+$ cat java/knowledge.yaml
+--- content
+kcp_version: "0.11"
+project: java
+version: "0.1.0"
+updated: "<date>"
+
+units:
+  - id: readme
+    path: README.md
+    intent: "Readme"
+    scope: global
+    audience: [human, agent]
+

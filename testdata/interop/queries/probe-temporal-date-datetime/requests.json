@@ -1,6 +1,6 @@
 {
   "description": "Five units with the same trigger. One starts at noon UTC on 2026-06-01, one ends at that instant, two are valid on that one day (the bounds quoted in one, plain YAML dates in the other) and one has no window.",
-  "source": "SPEC.md:4422-4470",
+  "source": "SPEC.md:4412-4466",
   "cases": [
     {
       "name": "date-same-day",

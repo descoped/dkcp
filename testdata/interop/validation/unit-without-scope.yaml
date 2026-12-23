@@ -1,0 +1,9 @@
+# Probe for finding P4: a unit with no scope field (the upstream fixture writes scope: "" instead).
+kcp_version: "0.34"
+project: probe
+version: 1.0.0
+units:
+  - id: guide
+    path: docs/guide.md
+    intent: "What does the guide say?"
+    audience: [agent]

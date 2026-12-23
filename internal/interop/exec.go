@@ -2,6 +2,7 @@ package interop
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -9,6 +10,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"time"
 )
 
@@ -50,6 +52,11 @@ func (e Env) environ() []string {
 // run starts one process in the repository root and waits for it. A non-zero exit status is a result, not an
 // error.
 func (e Env) run(ctx context.Context, name string, args ...string) (Raw, error) {
+	return e.runIn(ctx, e.Root, name, args...)
+}
+
+// runIn is run with another working directory.
+func (e Env) runIn(ctx context.Context, dir, name string, args ...string) (Raw, error) {
 	timeout := e.Timeout
 	if timeout <= 0 {
 		timeout = 60 * time.Second
@@ -58,7 +65,7 @@ func (e Env) run(ctx context.Context, name string, args ...string) (Raw, error) 
 	defer cancel()
 
 	cmd := exec.CommandContext(ctx, name, args...)
-	cmd.Dir = e.Root
+	cmd.Dir = dir
 	cmd.Env = e.environ()
 	var stdout, stderr limitedBuffer
 	cmd.Stdout, cmd.Stderr = &stdout, &stderr
@@ -87,25 +94,29 @@ func (e Env) run(ctx context.Context, name string, args ...string) (Raw, error) 
 // scrub replaces the absolute paths of the repository root and of the temporary home by <root> and <home>, in
 // both their given and their symlink-resolved forms, so that records are the same in every checkout.
 func (e Env) scrub(b []byte) []byte {
-	replace := func(dir, with string) {
+	return replacePaths(b, map[string]string{e.Root: "<root>", e.Home: "<home>"})
+}
+
+// replacePaths replaces each directory, in its given and its symlink-resolved form, by its placeholder. The
+// longest path goes first: one directory may lie inside another, and on macOS the resolved form of a temporary
+// directory (/private/var/...) contains the given form (/var/...).
+func replacePaths(b []byte, placeholders map[string]string) []byte {
+	type form struct{ path, with string }
+	var forms []form
+	for dir, with := range placeholders {
 		if dir == "" {
-			return
+			continue
 		}
-		forms := []string{dir}
+		forms = append(forms, form{dir, with})
 		if resolved, err := filepath.EvalSymlinks(dir); err == nil && resolved != dir {
-			forms = append(forms, resolved)
-		}
-		for _, f := range forms {
-			b = bytes.ReplaceAll(b, []byte(f), []byte(with))
+			forms = append(forms, form{resolved, with})
 		}
 	}
-	// The home may lie inside the root or the other way round; the longer path goes first.
-	if len(e.Home) >= len(e.Root) {
-		replace(e.Home, "<home>")
-		replace(e.Root, "<root>")
-	} else {
-		replace(e.Root, "<root>")
-		replace(e.Home, "<home>")
+	slices.SortFunc(forms, func(x, y form) int {
+		return cmp.Or(cmp.Compare(len(y.path), len(x.path)), cmp.Compare(x.path, y.path))
+	})
+	for _, f := range forms {
+		b = bytes.ReplaceAll(b, []byte(f.path), []byte(f.with))
 	}
 	return b
 }

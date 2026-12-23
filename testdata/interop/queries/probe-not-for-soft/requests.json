@@ -1,6 +1,6 @@
 {
   "description": "One term, 'ledger'. Four units carry the same not_for entry, which contains the term, and score 10, 5, 3 and 1 before demotion. The fifth unit has no not_for and scores 1 (path).",
-  "source": "SPEC.md:4390-4420",
+  "source": "SPEC.md:4365-4396",
   "cases": [
     {
       "name": "demotion",

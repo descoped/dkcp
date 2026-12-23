@@ -1,0 +1,10 @@
+# Probe for finding P1: a scalar where a list is expected.
+kcp_version: "0.34"
+project: probe
+version: 1.0.0
+units:
+  - id: guide
+    path: docs/guide.md
+    intent: "What does the guide say?"
+    scope: global
+    audience: agent

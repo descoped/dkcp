@@ -191,6 +191,14 @@ query testdata/interop/queries/probe-alias/knowledge.yaml [probe-alias/alias-ter
     kcp-cli  (none)
     kcp-mcp  sign-in-guide=1[alias]
 
+query testdata/interop/queries/probe-empty-query/knowledge.yaml [probe-empty-query/no-terms]
+  error
+    kcp-cli  Error: query requires a question, e.g.: kcp query "how do I deploy?"
+    kcp-mcp  
+  message_in_place_of_results
+    kcp-cli  false
+    kcp-mcp  true
+
 query testdata/interop/queries/probe-multi-word/knowledge.yaml [probe-multi-word/seven-words]
   results
     kcp-cli  key-rotation=14[intent,trigger,id]
@@ -328,4 +336,4 @@ Unit 'deploy-overview': missing required field 'audience'
     kcp-cli  deploy-to-prod=10[trigger,intent,id,path] deploy-overview=10[trigger,intent,id,path]
     kcp-mcp  (none)
 
-76 differences in 48 inputs
+78 differences in 49 inputs

@@ -1,6 +1,6 @@
 {
   "description": "Unit long-trigger has one trigger of 69 characters whose last word, 'zanzibar', starts after the sixtieth. Unit many-triggers has 21 triggers; the last is 'quokka'. Unit wide-trigger has one trigger of 31 compass emoji: 31 code points, 62 UTF-16 code units, 124 UTF-8 bytes.",
-  "source": "SPEC.md:1790-1800",
+  "source": "SPEC.md:2549-2554",
   "cases": [
     {
       "name": "past-sixty",

@@ -2299,6 +2299,24 @@
     "subject_version": "0.34.0"
   },
   {
+    "case": "probe-empty-query/no-terms",
+    "exit_code": 1,
+    "input": "testdata/interop/queries/probe-empty-query/knowledge.yaml",
+    "input_sha256": "9c2e73dc93cab3adef9126720e4fea15638ada79e1ec7ba8bff36de16b0df62c",
+    "operation": "query",
+    "query": {
+      "error": "Error: query requires a question, e.g.: kcp query \"how do I deploy?\"",
+      "request": {
+        "as_of": "2026-06-15",
+        "question": ""
+      },
+      "request_fields_not_accepted": [],
+      "results": []
+    },
+    "subject": "kcp-cli",
+    "subject_version": "0.34.0"
+  },
+  {
     "case": "probe-id-and-path/one-term",
     "exit_code": 0,
     "input": "testdata/interop/queries/probe-id-and-path/knowledge.yaml",
