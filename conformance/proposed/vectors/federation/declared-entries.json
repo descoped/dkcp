@@ -1,0 +1,1082 @@
+{
+  "_note": "Findings FD3, FD9, FD10, FD13 and FD14 in docs/spec-findings.md. What can be decided about the entries of a manifests block without reading another file (SPEC §3.6, C18). Each vector gives the `manifests` list, the effective date `as_of` (a date is the whole UTC day, a datetime one instant), and optionally `include_all_temporal`, `environment`, `skip_archive` and `primary_url` (where the declaring manifest is served). `expected` lists, in the order written, the `id` of each entry and its `state`: `active`, or the code of the first rule that rules it out. `relation` is given where the vector is about the relationship. `error` is the code of a refused request. A vector with `_open: true` pins a choice the spec text does not settle. The expected values were written from SPEC.md and RFC-0021, not produced by the code under test.",
+  "finding": "FD3, FD9, FD10, FD13, FD14",
+  "spec": "SPEC.md §3.6 (755-778, 780-843, 845-879), §14.3 (4015-4017), §16.5 C18 (4773-4782); RFC-0021",
+  "vectors": [
+    {
+      "name": "no-temporal-block",
+      "as_of": "2026-01-01",
+      "manifests": [
+        {
+          "id": "a",
+          "url": "https://example.com/a/knowledge.yaml"
+        }
+      ],
+      "expected": [
+        {
+          "id": "a",
+          "state": "active"
+        }
+      ],
+      "note": "SPEC.md:811: an entry with no temporal block is temporally included."
+    },
+    {
+      "name": "window-holds-the-date",
+      "as_of": "2020-01-01",
+      "manifests": [
+        {
+          "id": "a",
+          "url": "https://example.com/a/knowledge.yaml",
+          "temporal": {
+            "valid_from": "2018-05-25",
+            "valid_until": "2023-09-01"
+          }
+        }
+      ],
+      "expected": [
+        {
+          "id": "a",
+          "state": "active"
+        }
+      ],
+      "note": "SPEC.md:811-813."
+    },
+    {
+      "name": "window-day-before-start",
+      "as_of": "2018-05-24",
+      "manifests": [
+        {
+          "id": "a",
+          "url": "https://example.com/a/knowledge.yaml",
+          "temporal": {
+            "valid_from": "2018-05-25",
+            "valid_until": "2023-09-01"
+          }
+        }
+      ],
+      "expected": [
+        {
+          "id": "a",
+          "state": "inactive_window"
+        }
+      ],
+      "note": "valid_from <= effective_date fails (SPEC.md:812). Not fetched (SPEC.md:823)."
+    },
+    {
+      "name": "window-first-day",
+      "as_of": "2018-05-25",
+      "manifests": [
+        {
+          "id": "a",
+          "url": "https://example.com/a/knowledge.yaml",
+          "temporal": {
+            "valid_from": "2018-05-25",
+            "valid_until": "2023-09-01"
+          }
+        }
+      ],
+      "expected": [
+        {
+          "id": "a",
+          "state": "active"
+        }
+      ],
+      "note": "The bound is inclusive (SPEC.md:812)."
+    },
+    {
+      "name": "window-last-day",
+      "as_of": "2023-09-01",
+      "manifests": [
+        {
+          "id": "a",
+          "url": "https://example.com/a/knowledge.yaml",
+          "temporal": {
+            "valid_from": "2018-05-25",
+            "valid_until": "2023-09-01"
+          }
+        }
+      ],
+      "expected": [
+        {
+          "id": "a",
+          "state": "active"
+        }
+      ],
+      "note": "The bound is inclusive (SPEC.md:813)."
+    },
+    {
+      "name": "window-day-after-end",
+      "as_of": "2023-09-02",
+      "manifests": [
+        {
+          "id": "a",
+          "url": "https://example.com/a/knowledge.yaml",
+          "temporal": {
+            "valid_from": "2018-05-25",
+            "valid_until": "2023-09-01"
+          }
+        }
+      ],
+      "expected": [
+        {
+          "id": "a",
+          "state": "inactive_window"
+        }
+      ],
+      "note": "valid_until >= effective_date fails (SPEC.md:813)."
+    },
+    {
+      "name": "open-start",
+      "as_of": "1999-01-01",
+      "manifests": [
+        {
+          "id": "a",
+          "url": "https://example.com/a/knowledge.yaml",
+          "temporal": {
+            "valid_until": "2023-09-01"
+          }
+        }
+      ],
+      "expected": [
+        {
+          "id": "a",
+          "state": "active"
+        }
+      ],
+      "note": "SPEC.md:801: an absent valid_from is an unbounded past."
+    },
+    {
+      "name": "open-end",
+      "as_of": "2099-01-01",
+      "manifests": [
+        {
+          "id": "a",
+          "url": "https://example.com/a/knowledge.yaml",
+          "temporal": {
+            "valid_from": "2018-05-25"
+          }
+        }
+      ],
+      "expected": [
+        {
+          "id": "a",
+          "state": "active"
+        }
+      ],
+      "note": "SPEC.md:802: an absent valid_until is indefinite."
+    },
+    {
+      "name": "superseded-by-a-live-successor",
+      "as_of": "2024-01-01",
+      "manifests": [
+        {
+          "id": "gdpr-2018",
+          "url": "https://example.com/gdpr-2018/knowledge.yaml",
+          "temporal": {
+            "valid_from": "2018-05-25",
+            "superseded_by": "gdpr-2023"
+          }
+        },
+        {
+          "id": "gdpr-2023",
+          "url": "https://example.com/gdpr-2023/knowledge.yaml",
+          "temporal": {
+            "valid_from": "2023-09-01"
+          }
+        }
+      ],
+      "expected": [
+        {
+          "id": "gdpr-2018",
+          "state": "inactive_superseded"
+        },
+        {
+          "id": "gdpr-2023",
+          "state": "active"
+        }
+      ],
+      "note": "SPEC.md:814-816: excluded \"even if its own window is still open\"."
+    },
+    {
+      "name": "before-the-successor-starts",
+      "as_of": "2020-01-01",
+      "manifests": [
+        {
+          "id": "gdpr-2018",
+          "url": "https://example.com/gdpr-2018/knowledge.yaml",
+          "temporal": {
+            "valid_from": "2018-05-25",
+            "superseded_by": "gdpr-2023"
+          }
+        },
+        {
+          "id": "gdpr-2023",
+          "url": "https://example.com/gdpr-2023/knowledge.yaml",
+          "temporal": {
+            "valid_from": "2023-09-01"
+          }
+        }
+      ],
+      "expected": [
+        {
+          "id": "gdpr-2018",
+          "state": "active"
+        },
+        {
+          "id": "gdpr-2023",
+          "state": "inactive_window"
+        }
+      ],
+      "note": "SPEC.md:817-818: \"Before its successor's valid_from, the superseded source is still included on its own window.\""
+    },
+    {
+      "name": "successor-without-a-temporal-block",
+      "as_of": "2026-01-01",
+      "manifests": [
+        {
+          "id": "a",
+          "url": "https://example.com/a/knowledge.yaml",
+          "temporal": {
+            "superseded_by": "b"
+          }
+        },
+        {
+          "id": "b",
+          "url": "https://example.com/b/knowledge.yaml"
+        }
+      ],
+      "expected": [
+        {
+          "id": "a",
+          "state": "inactive_superseded"
+        },
+        {
+          "id": "b",
+          "state": "active"
+        }
+      ],
+      "note": "An entry with no temporal block is always temporally included (SPEC.md:811), so it is a live successor at any date."
+    },
+    {
+      "name": "successor-unknown",
+      "as_of": "2026-01-01",
+      "manifests": [
+        {
+          "id": "a",
+          "url": "https://example.com/a/knowledge.yaml",
+          "temporal": {
+            "superseded_by": "nowhere"
+          }
+        }
+      ],
+      "expected": [
+        {
+          "id": "a",
+          "state": "active"
+        }
+      ],
+      "note": "RFC-0021:151-152: not superseded when superseded_by \"references an unknown entry\". A validator warns (SPEC.md:836)."
+    },
+    {
+      "name": "own-window-closed-and-superseded",
+      "as_of": "2026-01-01",
+      "manifests": [
+        {
+          "id": "a",
+          "url": "https://example.com/a/knowledge.yaml",
+          "temporal": {
+            "valid_until": "2020-01-01",
+            "superseded_by": "b"
+          }
+        },
+        {
+          "id": "b",
+          "url": "https://example.com/b/knowledge.yaml"
+        }
+      ],
+      "expected": [
+        {
+          "id": "a",
+          "state": "inactive_window"
+        },
+        {
+          "id": "b",
+          "state": "active"
+        }
+      ],
+      "note": "Both rules exclude the entry; the window is reported, because it is the first of the two in SPEC.md:811-816."
+    },
+    {
+      "name": "chain-of-three",
+      "as_of": "2026-01-01",
+      "manifests": [
+        {
+          "id": "a",
+          "url": "https://example.com/a/knowledge.yaml",
+          "temporal": {
+            "superseded_by": "b"
+          }
+        },
+        {
+          "id": "b",
+          "url": "https://example.com/b/knowledge.yaml",
+          "temporal": {
+            "superseded_by": "c"
+          }
+        },
+        {
+          "id": "c",
+          "url": "https://example.com/c/knowledge.yaml"
+        }
+      ],
+      "expected": [
+        {
+          "id": "a",
+          "state": "inactive_superseded"
+        },
+        {
+          "id": "b",
+          "state": "inactive_superseded"
+        },
+        {
+          "id": "c",
+          "state": "active"
+        }
+      ],
+      "_open": true,
+      "note": "SPEC.md:814-816 asks whether the successor is \"itself temporally included\", which SPEC.md:811-813 defines by the window alone. b's window is open, so a is excluded although b is excluded too. Finding FD9."
+    },
+    {
+      "name": "chain-with-an-expired-middle",
+      "as_of": "2026-01-01",
+      "manifests": [
+        {
+          "id": "a",
+          "url": "https://example.com/a/knowledge.yaml",
+          "temporal": {
+            "superseded_by": "b"
+          }
+        },
+        {
+          "id": "b",
+          "url": "https://example.com/b/knowledge.yaml",
+          "temporal": {
+            "valid_until": "2020-01-01",
+            "superseded_by": "c"
+          }
+        },
+        {
+          "id": "c",
+          "url": "https://example.com/c/knowledge.yaml"
+        }
+      ],
+      "expected": [
+        {
+          "id": "a",
+          "state": "active"
+        },
+        {
+          "id": "b",
+          "state": "inactive_window"
+        },
+        {
+          "id": "c",
+          "state": "active"
+        }
+      ],
+      "_open": true,
+      "note": "b is not temporally included, so it supersedes nothing: a and c are both served. The chain is not followed to c. Finding FD9."
+    },
+    {
+      "name": "superseded-by-itself",
+      "as_of": "2026-01-01",
+      "manifests": [
+        {
+          "id": "a",
+          "url": "https://example.com/a/knowledge.yaml",
+          "temporal": {
+            "superseded_by": "a"
+          }
+        }
+      ],
+      "expected": [
+        {
+          "id": "a",
+          "state": "inactive_superseded"
+        }
+      ],
+      "_open": true,
+      "note": "A cycle of one. SPEC.md:839 makes it a manifest error for a validator; a consumer that reads the manifest anyway applies SPEC.md:814-816 as written, and the entry excludes itself. Finding FD9."
+    },
+    {
+      "name": "cycle-of-two",
+      "as_of": "2026-01-01",
+      "manifests": [
+        {
+          "id": "a",
+          "url": "https://example.com/a/knowledge.yaml",
+          "temporal": {
+            "superseded_by": "b"
+          }
+        },
+        {
+          "id": "b",
+          "url": "https://example.com/b/knowledge.yaml",
+          "temporal": {
+            "superseded_by": "a"
+          }
+        }
+      ],
+      "expected": [
+        {
+          "id": "a",
+          "state": "inactive_superseded"
+        },
+        {
+          "id": "b",
+          "state": "inactive_superseded"
+        }
+      ],
+      "_open": true,
+      "note": "As above: each has a live successor, so neither is served. Finding FD9."
+    },
+    {
+      "name": "include-all-temporal",
+      "as_of": "2026-01-01",
+      "include_all_temporal": true,
+      "manifests": [
+        {
+          "id": "old",
+          "url": "https://example.com/old/knowledge.yaml",
+          "temporal": {
+            "valid_until": "2020-01-01"
+          }
+        },
+        {
+          "id": "a",
+          "url": "https://example.com/a/knowledge.yaml",
+          "temporal": {
+            "superseded_by": "b"
+          }
+        },
+        {
+          "id": "b",
+          "url": "https://example.com/b/knowledge.yaml"
+        }
+      ],
+      "expected": [
+        {
+          "id": "old",
+          "state": "active"
+        },
+        {
+          "id": "a",
+          "state": "active"
+        },
+        {
+          "id": "b",
+          "state": "active"
+        }
+      ],
+      "note": "SPEC.md:825: include_all_temporal \"bypasses manifest-level filtering and traverses all sub-manifests\" (C18 c)."
+    },
+    {
+      "name": "datetime-bound-in-utc",
+      "as_of": "2026-06-02",
+      "manifests": [
+        {
+          "id": "a",
+          "url": "https://example.com/a/knowledge.yaml",
+          "temporal": {
+            "valid_until": "2026-06-01T23:30:00-02:00"
+          }
+        }
+      ],
+      "expected": [
+        {
+          "id": "a",
+          "state": "active"
+        }
+      ],
+      "note": "C18 (a): the effective date is in UTC. The bound is 2026-06-02T01:30:00Z, inside the UTC day 2026-06-02 (finding Q7 for a date against a datetime)."
+    },
+    {
+      "name": "datetime-bound-day-after",
+      "as_of": "2026-06-03",
+      "manifests": [
+        {
+          "id": "a",
+          "url": "https://example.com/a/knowledge.yaml",
+          "temporal": {
+            "valid_until": "2026-06-01T23:30:00-02:00"
+          }
+        }
+      ],
+      "expected": [
+        {
+          "id": "a",
+          "state": "inactive_window"
+        }
+      ],
+      "note": "The UTC day 2026-06-03 starts after the bound."
+    },
+    {
+      "name": "as-of-instant-before-start",
+      "as_of": "2026-06-01T11:59:59Z",
+      "manifests": [
+        {
+          "id": "a",
+          "url": "https://example.com/a/knowledge.yaml",
+          "temporal": {
+            "valid_from": "2026-06-01T12:00:00Z"
+          }
+        }
+      ],
+      "expected": [
+        {
+          "id": "a",
+          "state": "inactive_window"
+        }
+      ],
+      "note": "An as_of that is a datetime is one instant (finding Q7)."
+    },
+    {
+      "name": "as-of-instant-at-start",
+      "as_of": "2026-06-01T12:00:00Z",
+      "manifests": [
+        {
+          "id": "a",
+          "url": "https://example.com/a/knowledge.yaml",
+          "temporal": {
+            "valid_from": "2026-06-01T12:00:00Z"
+          }
+        }
+      ],
+      "expected": [
+        {
+          "id": "a",
+          "state": "active"
+        }
+      ],
+      "note": "Inclusive."
+    },
+    {
+      "name": "bound-not-a-date",
+      "as_of": "2026-01-01",
+      "manifests": [
+        {
+          "id": "a",
+          "url": "https://example.com/a/knowledge.yaml",
+          "temporal": {
+            "valid_from": "2018-13-45"
+          }
+        }
+      ],
+      "expected": [
+        {
+          "id": "a",
+          "state": "inactive_window"
+        }
+      ],
+      "_open": true,
+      "note": "The spec gives no behaviour for a bound that cannot be read. A window limits, so the entry is never active (rule R3; finding Q7). Finding FD9."
+    },
+    {
+      "name": "temporal-not-a-mapping",
+      "as_of": "2026-01-01",
+      "manifests": [
+        {
+          "id": "a",
+          "url": "https://example.com/a/knowledge.yaml",
+          "temporal": "always"
+        }
+      ],
+      "expected": [
+        {
+          "id": "a",
+          "state": "inactive_window"
+        }
+      ],
+      "_open": true,
+      "note": "As above, for a temporal block of the wrong type. Finding FD9."
+    },
+    {
+      "name": "as-of-not-a-date",
+      "as_of": "next tuesday",
+      "error": "instant_invalid",
+      "manifests": [
+        {
+          "id": "a",
+          "url": "https://example.com/a/knowledge.yaml"
+        }
+      ],
+      "expected": [],
+      "note": "C18 (f): \"reject an as_of that is not a valid ISO-8601 date/datetime rather than comparing it lexically\". Nothing is declared active; the request is refused."
+    },
+    {
+      "name": "duplicate-id-first-wins",
+      "as_of": "2026-01-01",
+      "manifests": [
+        {
+          "id": "platform",
+          "url": "https://example.com/platform/knowledge.yaml"
+        },
+        {
+          "id": "platform",
+          "url": "https://example.com/platform-v2/knowledge.yaml"
+        }
+      ],
+      "expected": [
+        {
+          "id": "platform",
+          "state": "active"
+        },
+        {
+          "id": "platform",
+          "state": "duplicate_id"
+        }
+      ],
+      "_open": true,
+      "note": "SPEC.md:755: the id \"MUST be unique\"; upstream fixture edge-cases/invalid-federation-duplicate-manifest-id makes it a validator error. The recovery of a consumer is not stated: the first wins, as for unit ids (rule R1). Finding FD10."
+    },
+    {
+      "name": "superseded-by-a-duplicated-id",
+      "as_of": "2026-01-01",
+      "manifests": [
+        {
+          "id": "a",
+          "url": "https://example.com/a/knowledge.yaml",
+          "temporal": {
+            "superseded_by": "b"
+          }
+        },
+        {
+          "id": "b",
+          "url": "https://example.com/b/knowledge.yaml",
+          "temporal": {
+            "valid_until": "2020-01-01"
+          }
+        },
+        {
+          "id": "b",
+          "url": "https://example.com/b/knowledge.yaml"
+        }
+      ],
+      "expected": [
+        {
+          "id": "a",
+          "state": "active"
+        },
+        {
+          "id": "b",
+          "state": "inactive_window"
+        },
+        {
+          "id": "b",
+          "state": "duplicate_id"
+        }
+      ],
+      "_open": true,
+      "note": "The successor is the first entry with the id. That entry has expired, so a is not superseded; the later entry with the same id is not an entry. Finding FD10."
+    },
+    {
+      "name": "id-outside-the-pattern",
+      "as_of": "2026-01-01",
+      "manifests": [
+        {
+          "id": "Platform_Team",
+          "url": "https://example.com/Platform_Team/knowledge.yaml"
+        }
+      ],
+      "expected": [
+        {
+          "id": "Platform_Team",
+          "state": "id_invalid"
+        }
+      ],
+      "_open": true,
+      "note": "SPEC.md:755 and upstream fixture edge-cases/invalid-federation-bad-manifest-id: a validator error. A consumer does not read the entry. Finding FD10."
+    },
+    {
+      "name": "id-missing",
+      "as_of": "2026-01-01",
+      "manifests": [
+        {
+          "url": "https://example.com/a/knowledge.yaml"
+        }
+      ],
+      "expected": [
+        {
+          "id": "",
+          "state": "id_invalid"
+        }
+      ],
+      "_open": true,
+      "note": "SPEC.md:755: id is REQUIRED. Finding FD10."
+    },
+    {
+      "name": "url-not-https",
+      "as_of": "2026-01-01",
+      "manifests": [
+        {
+          "id": "a",
+          "url": "http://example.com/a/knowledge.yaml"
+        }
+      ],
+      "expected": [
+        {
+          "id": "a",
+          "state": "url_not_https"
+        }
+      ],
+      "note": "SPEC.md:756, SPEC.md:4010; upstream fixture edge-cases/invalid-federation-http-url."
+    },
+    {
+      "name": "url-missing",
+      "as_of": "2026-01-01",
+      "manifests": [
+        {
+          "id": "a"
+        }
+      ],
+      "expected": [
+        {
+          "id": "a",
+          "state": "url_invalid"
+        }
+      ],
+      "note": "SPEC.md:756: url is REQUIRED."
+    },
+    {
+      "name": "url-relative",
+      "as_of": "2026-01-01",
+      "manifests": [
+        {
+          "id": "a",
+          "url": "/security/knowledge.yaml"
+        }
+      ],
+      "expected": [
+        {
+          "id": "a",
+          "state": "url_not_https"
+        }
+      ],
+      "note": "Upstream fixture level3/valid-with-freshness-and-capabilities.yaml (which has no expected file) declares this url."
+    },
+    {
+      "name": "invalid-id-comes-first",
+      "as_of": "2026-01-01",
+      "manifests": [
+        {
+          "id": "Bad_ID",
+          "url": "http://example.com/x",
+          "temporal": {
+            "valid_until": "2020-01-01"
+          }
+        }
+      ],
+      "expected": [
+        {
+          "id": "Bad_ID",
+          "state": "id_invalid"
+        }
+      ],
+      "_open": true,
+      "note": "An entry that breaks several rules is reported under the first: id, url, duplicate, window, supersession, context, archive, self-reference."
+    },
+    {
+      "name": "names-the-declaring-manifest",
+      "as_of": "2026-01-01",
+      "primary_url": "https://example.com/hub/knowledge.yaml",
+      "manifests": [
+        {
+          "id": "self",
+          "url": "https://example.com/hub/knowledge.yaml"
+        },
+        {
+          "id": "other",
+          "url": "https://example.com/other/knowledge.yaml"
+        }
+      ],
+      "expected": [
+        {
+          "id": "self",
+          "state": "cycle"
+        },
+        {
+          "id": "other",
+          "state": "active"
+        }
+      ],
+      "note": "SPEC.md:4016-4017: \"A manifest URL that appears in its own transitive fetch chain MUST be silently ignored.\""
+    },
+    {
+      "name": "names-the-declaring-manifest-other-spelling",
+      "as_of": "2026-01-01",
+      "primary_url": "https://example.com/hub/knowledge.yaml",
+      "manifests": [
+        {
+          "id": "self",
+          "url": "HTTPS://EXAMPLE.com:443/hub/knowledge.yaml#top"
+        }
+      ],
+      "expected": [
+        {
+          "id": "self",
+          "state": "cycle"
+        }
+      ],
+      "_open": true,
+      "note": "The same URL by the identity rule of url-identity.json. Finding FD3."
+    },
+    {
+      "name": "context-selects",
+      "as_of": "2026-01-01",
+      "environment": "prod",
+      "manifests": [
+        {
+          "id": "payments-prod",
+          "url": "https://example.com/payments-prod/knowledge.yaml",
+          "context": [
+            "prod"
+          ]
+        },
+        {
+          "id": "payments-dev",
+          "url": "https://example.com/payments-dev/knowledge.yaml",
+          "context": [
+            "dev",
+            "test"
+          ]
+        },
+        {
+          "id": "shared",
+          "url": "https://example.com/shared/knowledge.yaml"
+        }
+      ],
+      "expected": [
+        {
+          "id": "payments-prod",
+          "state": "active"
+        },
+        {
+          "id": "payments-dev",
+          "state": "skipped_context"
+        },
+        {
+          "id": "shared",
+          "state": "active"
+        }
+      ],
+      "note": "SPEC.md:873-874: select \"only the entries whose context list contains its environment (an entry with no context always qualifies)\"."
+    },
+    {
+      "name": "context-without-an-environment",
+      "as_of": "2026-01-01",
+      "manifests": [
+        {
+          "id": "payments-prod",
+          "url": "https://example.com/payments-prod/knowledge.yaml",
+          "context": [
+            "prod"
+          ]
+        },
+        {
+          "id": "payments-dev",
+          "url": "https://example.com/payments-dev/knowledge.yaml",
+          "context": [
+            "dev",
+            "test"
+          ]
+        },
+        {
+          "id": "shared",
+          "url": "https://example.com/shared/knowledge.yaml"
+        }
+      ],
+      "expected": [
+        {
+          "id": "payments-prod",
+          "state": "active"
+        },
+        {
+          "id": "payments-dev",
+          "state": "active"
+        },
+        {
+          "id": "shared",
+          "state": "active"
+        }
+      ],
+      "note": "SPEC.md:875: \"an agent with no environment notion MAY traverse every entry\"."
+    },
+    {
+      "name": "context-empty-list",
+      "as_of": "2026-01-01",
+      "environment": "prod",
+      "manifests": [
+        {
+          "id": "a",
+          "url": "https://example.com/a/knowledge.yaml",
+          "context": []
+        }
+      ],
+      "expected": [
+        {
+          "id": "a",
+          "state": "skipped_context"
+        }
+      ],
+      "note": "SPEC.md:878: an empty list is \"an entry valid in no environment\"."
+    },
+    {
+      "name": "context-label-outside-the-vocabulary",
+      "as_of": "2026-01-01",
+      "environment": "canary",
+      "manifests": [
+        {
+          "id": "a",
+          "url": "https://example.com/a/knowledge.yaml",
+          "context": [
+            "canary"
+          ]
+        }
+      ],
+      "expected": [
+        {
+          "id": "a",
+          "state": "active"
+        }
+      ],
+      "note": "SPEC.md:869-870: \"unknown labels MUST NOT be treated as errors\"."
+    },
+    {
+      "name": "context-is-case-sensitive",
+      "as_of": "2026-01-01",
+      "environment": "prod",
+      "manifests": [
+        {
+          "id": "a",
+          "url": "https://example.com/a/knowledge.yaml",
+          "context": [
+            "Prod"
+          ]
+        }
+      ],
+      "expected": [
+        {
+          "id": "a",
+          "state": "skipped_context"
+        }
+      ],
+      "_open": true,
+      "note": "The spec does not say how labels compare. They are compared as written. Finding FD14."
+    },
+    {
+      "name": "archive-read-by-default",
+      "as_of": "2026-01-01",
+      "manifests": [
+        {
+          "id": "legacy",
+          "url": "https://example.com/legacy/knowledge.yaml",
+          "relationship": "archive"
+        }
+      ],
+      "expected": [
+        {
+          "id": "legacy",
+          "state": "active",
+          "relation": "archive"
+        }
+      ],
+      "note": "SPEC.md:776: \"Agents MAY skip unless specifically requested\". Skipping is the caller's choice."
+    },
+    {
+      "name": "archive-skipped-on-request",
+      "as_of": "2026-01-01",
+      "skip_archive": true,
+      "manifests": [
+        {
+          "id": "legacy",
+          "url": "https://example.com/legacy/knowledge.yaml",
+          "relationship": "archive"
+        },
+        {
+          "id": "current",
+          "url": "https://example.com/current/knowledge.yaml",
+          "relationship": "foundation"
+        }
+      ],
+      "expected": [
+        {
+          "id": "legacy",
+          "state": "skipped_archive"
+        },
+        {
+          "id": "current",
+          "state": "active",
+          "relation": "foundation"
+        }
+      ],
+      "note": "As above, with the caller asking to skip archives."
+    },
+    {
+      "name": "relationship-outside-the-vocabulary",
+      "as_of": "2026-01-01",
+      "manifests": [
+        {
+          "id": "a",
+          "url": "https://example.com/a/knowledge.yaml",
+          "relationship": "sibling"
+        }
+      ],
+      "expected": [
+        {
+          "id": "a",
+          "state": "active",
+          "relation": "unknown"
+        }
+      ],
+      "note": "SPEC.md:778: \"Unknown relationship values MUST be silently ignored.\" The entry is still read; it has no known relationship."
+    },
+    {
+      "name": "relationship-wrong-letter-case",
+      "as_of": "2026-01-01",
+      "manifests": [
+        {
+          "id": "a",
+          "url": "https://example.com/a/knowledge.yaml",
+          "relationship": "Governs"
+        }
+      ],
+      "expected": [
+        {
+          "id": "a",
+          "state": "active",
+          "relation": "unknown"
+        }
+      ],
+      "_open": true,
+      "note": "Not the value governs: it gives the sub-manifest no authority. A consumer that applies the floor of C21 must still treat it as possibly governing. Finding FD13."
+    },
+    {
+      "name": "relationship-absent",
+      "as_of": "2026-01-01",
+      "manifests": [
+        {
+          "id": "a",
+          "url": "https://example.com/a/knowledge.yaml"
+        }
+      ],
+      "expected": [
+        {
+          "id": "a",
+          "state": "active",
+          "relation": ""
+        }
+      ],
+      "note": "SPEC.md:758: relationship is RECOMMENDED, not required."
+    }
+  ]
+}

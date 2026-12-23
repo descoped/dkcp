@@ -31,6 +31,7 @@ The Go tests of the package named below read each file as their test table and a
 | `file-system/file-system.json` | `validate` (the test is in `conformance/`) | 52 |
 | `question-terms.json` | `query` | 29 |
 | `normal-form.json` | `internal/textform` | 35 |
+| `federation/` (four files, see its `README.md`) | `federation` | 164 |
 
 ## `content-hash/` (findings T4 and T2)
 

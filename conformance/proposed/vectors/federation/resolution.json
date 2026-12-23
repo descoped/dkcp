@@ -1,0 +1,2407 @@
+{
+  "_note": "Findings FD1 to FD15 in docs/spec-findings.md. Whole sessions of federation resolution (SPEC §3.6, §14.3). `primary` is the primary manifest as JSON, which is also YAML. `primary_url` is where it is served, when known. `as_of` is the effective date (default 2026-01-01). `remote` maps a URL to what a GET returns: `status` with `manifest` (JSON) or `body` (text), `redirect` (the URL the request ends at, whose entry gives the answer), or `body_is_primary` (the exact bytes of the primary manifest); a URL that is not listed answers 404. `files` are the files under the primary manifest's directory, as `manifest` or `body`. `follow` is `all` (read the manifests block of every resolved source) or `none`. `limits`, `enforce_pins` and `environment` set options. `expected` lists the sources in order: the entries of the primary manifest as written, then the entries of each resolved source, level by level. Each has the `id` of its entry, its `depth` in hops from the primary manifest, `parent` (the index in `expected` of the declaring source; null for the primary manifest), `state`, and where the vector is about them `same_as`, `cause`, `pin`, `signature`, `signature_from`, `mirror_path`, `mirror_ignored`, `retrieved_from` and `unit_ids`. `requests` is the sorted list of every URL requested; a URL that must not be fetched is not in it. A vector with `_open: true` pins a choice the spec text does not settle. The expected values were written from SPEC.md, not produced by the code under test.",
+  "finding": "FD1 to FD15",
+  "spec": "SPEC.md §3.6 (733-1047), §14.3 (4005-4030), §16.2a (4578-4580), §16.4 (4727-4732)",
+  "vectors": [
+    {
+      "name": "diamond-is-fetched-once",
+      "primary_url": "https://hub.example/knowledge.yaml",
+      "follow": "all",
+      "primary": {
+        "kcp_version": "0.34",
+        "project": "hub",
+        "version": "1.0.0",
+        "manifests": [
+          {
+            "id": "b",
+            "url": "https://b.example/knowledge.yaml"
+          },
+          {
+            "id": "c",
+            "url": "https://c.example/knowledge.yaml"
+          }
+        ],
+        "units": [
+          {
+            "id": "hub-overview",
+            "path": "docs/hub-overview.md",
+            "intent": "What is hub-overview?"
+          }
+        ]
+      },
+      "remote": {
+        "https://b.example/knowledge.yaml": {
+          "status": 200,
+          "manifest": {
+            "kcp_version": "0.34",
+            "project": "b",
+            "version": "1.0.0",
+            "manifests": [
+              {
+                "id": "d",
+                "url": "https://d.example/knowledge.yaml"
+              }
+            ],
+            "units": [
+              {
+                "id": "b-overview",
+                "path": "docs/b-overview.md",
+                "intent": "What is b-overview?"
+              }
+            ]
+          }
+        },
+        "https://c.example/knowledge.yaml": {
+          "status": 200,
+          "manifest": {
+            "kcp_version": "0.34",
+            "project": "c",
+            "version": "1.0.0",
+            "manifests": [
+              {
+                "id": "d",
+                "url": "https://d.example/knowledge.yaml"
+              }
+            ],
+            "units": [
+              {
+                "id": "c-overview",
+                "path": "docs/c-overview.md",
+                "intent": "What is c-overview?"
+              }
+            ]
+          }
+        },
+        "https://d.example/knowledge.yaml": {
+          "status": 200,
+          "manifest": {
+            "kcp_version": "0.34",
+            "project": "d",
+            "version": "1.0.0",
+            "units": [
+              {
+                "id": "d-overview",
+                "path": "docs/d-overview.md",
+                "intent": "What is d-overview?"
+              }
+            ]
+          }
+        }
+      },
+      "expected": [
+        {
+          "id": "b",
+          "depth": 1,
+          "parent": null,
+          "state": "resolved_url"
+        },
+        {
+          "id": "c",
+          "depth": 1,
+          "parent": null,
+          "state": "resolved_url"
+        },
+        {
+          "id": "d",
+          "depth": 2,
+          "parent": 0,
+          "state": "resolved_url"
+        },
+        {
+          "id": "d",
+          "depth": 2,
+          "parent": 1,
+          "state": "already_resolved",
+          "same_as": 2
+        }
+      ],
+      "requests": [
+        "https://b.example/knowledge.yaml",
+        "https://b.example/knowledge.yaml.sig",
+        "https://c.example/knowledge.yaml",
+        "https://c.example/knowledge.yaml.sig",
+        "https://d.example/knowledge.yaml",
+        "https://d.example/knowledge.yaml.sig"
+      ],
+      "note": "SPEC.md:940-943: \"diamonds (A -> B, A -> C, B -> D, C -> D) ... D is fetched once\". Upstream fixture edge-cases/federation-diamond holds only the hub. The entry of the first declarer in declaration order reads d; the other points at it."
+    },
+    {
+      "name": "cycle-back-to-the-primary",
+      "primary_url": "https://hub.example/knowledge.yaml",
+      "follow": "all",
+      "primary": {
+        "kcp_version": "0.34",
+        "project": "hub",
+        "version": "1.0.0",
+        "manifests": [
+          {
+            "id": "b",
+            "url": "https://b.example/knowledge.yaml"
+          }
+        ],
+        "units": [
+          {
+            "id": "hub-overview",
+            "path": "docs/hub-overview.md",
+            "intent": "What is hub-overview?"
+          }
+        ]
+      },
+      "remote": {
+        "https://b.example/knowledge.yaml": {
+          "status": 200,
+          "manifest": {
+            "kcp_version": "0.34",
+            "project": "b",
+            "version": "1.0.0",
+            "manifests": [
+              {
+                "id": "hub",
+                "url": "https://hub.example/knowledge.yaml"
+              }
+            ],
+            "units": [
+              {
+                "id": "b-overview",
+                "path": "docs/b-overview.md",
+                "intent": "What is b-overview?"
+              }
+            ]
+          }
+        }
+      },
+      "expected": [
+        {
+          "id": "b",
+          "depth": 1,
+          "parent": null,
+          "state": "resolved_url"
+        },
+        {
+          "id": "hub",
+          "depth": 2,
+          "parent": 0,
+          "state": "cycle",
+          "same_as": null
+        }
+      ],
+      "requests": [
+        "https://b.example/knowledge.yaml",
+        "https://b.example/knowledge.yaml.sig"
+      ],
+      "note": "SPEC.md:940-942 and 4015-4017: \"cycles (A -> B -> A)\"; the URL \"MUST NOT be fetched again\". Upstream fixture edge-cases/federation-cycle holds only A."
+    },
+    {
+      "name": "entry-names-the-primary",
+      "primary_url": "https://hub.example/knowledge.yaml",
+      "follow": "all",
+      "primary": {
+        "kcp_version": "0.34",
+        "project": "hub",
+        "version": "1.0.0",
+        "manifests": [
+          {
+            "id": "me",
+            "url": "https://hub.example/knowledge.yaml"
+          },
+          {
+            "id": "b",
+            "url": "https://b.example/knowledge.yaml"
+          }
+        ],
+        "units": [
+          {
+            "id": "hub-overview",
+            "path": "docs/hub-overview.md",
+            "intent": "What is hub-overview?"
+          }
+        ]
+      },
+      "remote": {
+        "https://b.example/knowledge.yaml": {
+          "status": 200,
+          "manifest": {
+            "kcp_version": "0.34",
+            "project": "b",
+            "version": "1.0.0",
+            "units": [
+              {
+                "id": "b-overview",
+                "path": "docs/b-overview.md",
+                "intent": "What is b-overview?"
+              }
+            ]
+          }
+        }
+      },
+      "expected": [
+        {
+          "id": "me",
+          "depth": 1,
+          "parent": null,
+          "state": "cycle",
+          "same_as": null
+        },
+        {
+          "id": "b",
+          "depth": 1,
+          "parent": null,
+          "state": "resolved_url"
+        }
+      ],
+      "requests": [
+        "https://b.example/knowledge.yaml",
+        "https://b.example/knowledge.yaml.sig"
+      ],
+      "note": "The shortest cycle: a manifest that declares itself. It is not requested."
+    },
+    {
+      "name": "cycle-through-an-ancestor",
+      "primary_url": "https://hub.example/knowledge.yaml",
+      "follow": "all",
+      "primary": {
+        "kcp_version": "0.34",
+        "project": "hub",
+        "version": "1.0.0",
+        "manifests": [
+          {
+            "id": "b",
+            "url": "https://b.example/knowledge.yaml"
+          }
+        ],
+        "units": [
+          {
+            "id": "hub-overview",
+            "path": "docs/hub-overview.md",
+            "intent": "What is hub-overview?"
+          }
+        ]
+      },
+      "remote": {
+        "https://b.example/knowledge.yaml": {
+          "status": 200,
+          "manifest": {
+            "kcp_version": "0.34",
+            "project": "b",
+            "version": "1.0.0",
+            "manifests": [
+              {
+                "id": "c",
+                "url": "https://c.example/knowledge.yaml"
+              }
+            ],
+            "units": [
+              {
+                "id": "b-overview",
+                "path": "docs/b-overview.md",
+                "intent": "What is b-overview?"
+              }
+            ]
+          }
+        },
+        "https://c.example/knowledge.yaml": {
+          "status": 200,
+          "manifest": {
+            "kcp_version": "0.34",
+            "project": "c",
+            "version": "1.0.0",
+            "manifests": [
+              {
+                "id": "b",
+                "url": "https://b.example/knowledge.yaml"
+              }
+            ],
+            "units": [
+              {
+                "id": "c-overview",
+                "path": "docs/c-overview.md",
+                "intent": "What is c-overview?"
+              }
+            ]
+          }
+        }
+      },
+      "expected": [
+        {
+          "id": "b",
+          "depth": 1,
+          "parent": null,
+          "state": "resolved_url"
+        },
+        {
+          "id": "c",
+          "depth": 2,
+          "parent": 0,
+          "state": "resolved_url"
+        },
+        {
+          "id": "b",
+          "depth": 3,
+          "parent": 1,
+          "state": "cycle",
+          "same_as": 0
+        }
+      ],
+      "requests": [
+        "https://b.example/knowledge.yaml",
+        "https://b.example/knowledge.yaml.sig",
+        "https://c.example/knowledge.yaml",
+        "https://c.example/knowledge.yaml.sig"
+      ],
+      "note": "hub -> b -> c -> b. The URL of b is in the fetch chain of the last entry (SPEC.md:4016-4017)."
+    },
+    {
+      "name": "manifest-declares-itself",
+      "primary_url": "https://hub.example/knowledge.yaml",
+      "follow": "all",
+      "primary": {
+        "kcp_version": "0.34",
+        "project": "hub",
+        "version": "1.0.0",
+        "manifests": [
+          {
+            "id": "b",
+            "url": "https://b.example/knowledge.yaml"
+          }
+        ],
+        "units": [
+          {
+            "id": "hub-overview",
+            "path": "docs/hub-overview.md",
+            "intent": "What is hub-overview?"
+          }
+        ]
+      },
+      "remote": {
+        "https://b.example/knowledge.yaml": {
+          "status": 200,
+          "manifest": {
+            "kcp_version": "0.34",
+            "project": "b",
+            "version": "1.0.0",
+            "manifests": [
+              {
+                "id": "b",
+                "url": "https://b.example/knowledge.yaml"
+              }
+            ],
+            "units": [
+              {
+                "id": "b-overview",
+                "path": "docs/b-overview.md",
+                "intent": "What is b-overview?"
+              }
+            ]
+          }
+        }
+      },
+      "expected": [
+        {
+          "id": "b",
+          "depth": 1,
+          "parent": null,
+          "state": "resolved_url"
+        },
+        {
+          "id": "b",
+          "depth": 2,
+          "parent": 0,
+          "state": "cycle",
+          "same_as": 0
+        }
+      ],
+      "requests": [
+        "https://b.example/knowledge.yaml",
+        "https://b.example/knowledge.yaml.sig"
+      ],
+      "note": "A fetched manifest that declares its own URL."
+    },
+    {
+      "name": "cycle-when-the-primary-url-is-not-known",
+      "follow": "all",
+      "primary": {
+        "kcp_version": "0.34",
+        "project": "hub",
+        "version": "1.0.0",
+        "manifests": [
+          {
+            "id": "b",
+            "url": "https://b.example/knowledge.yaml"
+          }
+        ],
+        "units": [
+          {
+            "id": "hub-overview",
+            "path": "docs/hub-overview.md",
+            "intent": "What is hub-overview?"
+          }
+        ]
+      },
+      "remote": {
+        "https://b.example/knowledge.yaml": {
+          "status": 200,
+          "manifest": {
+            "kcp_version": "0.34",
+            "project": "b",
+            "version": "1.0.0",
+            "manifests": [
+              {
+                "id": "hub",
+                "url": "https://hub.example/knowledge.yaml"
+              }
+            ],
+            "units": [
+              {
+                "id": "b-overview",
+                "path": "docs/b-overview.md",
+                "intent": "What is b-overview?"
+              }
+            ]
+          }
+        },
+        "https://hub.example/knowledge.yaml": {
+          "status": 200,
+          "body_is_primary": true
+        }
+      },
+      "expected": [
+        {
+          "id": "b",
+          "depth": 1,
+          "parent": null,
+          "state": "resolved_url"
+        },
+        {
+          "id": "hub",
+          "depth": 2,
+          "parent": 0,
+          "state": "cycle",
+          "same_as": null
+        }
+      ],
+      "requests": [
+        "https://b.example/knowledge.yaml",
+        "https://b.example/knowledge.yaml.sig",
+        "https://hub.example/knowledge.yaml"
+      ],
+      "_open": true,
+      "note": "The primary manifest was read from a file and no URL is known for it, so a visited set of URLs cannot hold it. The bytes fetched from the hub URL are the primary manifest's own (same SHA-256 digest): the source is a cycle, is not parsed again and its entries are not read. Finding FD3."
+    },
+    {
+      "name": "one-hop-without-a-trust-decision",
+      "primary_url": "https://hub.example/knowledge.yaml",
+      "follow": "none",
+      "primary": {
+        "kcp_version": "0.34",
+        "project": "hub",
+        "version": "1.0.0",
+        "manifests": [
+          {
+            "id": "b",
+            "url": "https://b.example/knowledge.yaml"
+          }
+        ],
+        "units": [
+          {
+            "id": "hub-overview",
+            "path": "docs/hub-overview.md",
+            "intent": "What is hub-overview?"
+          }
+        ]
+      },
+      "remote": {
+        "https://b.example/knowledge.yaml": {
+          "status": 200,
+          "manifest": {
+            "kcp_version": "0.34",
+            "project": "b",
+            "version": "1.0.0",
+            "manifests": [
+              {
+                "id": "c",
+                "url": "https://c.example/knowledge.yaml"
+              }
+            ],
+            "units": [
+              {
+                "id": "b-overview",
+                "path": "docs/b-overview.md",
+                "intent": "What is b-overview?"
+              }
+            ]
+          }
+        },
+        "https://c.example/knowledge.yaml": {
+          "status": 200,
+          "manifest": {
+            "kcp_version": "0.34",
+            "project": "c",
+            "version": "1.0.0",
+            "units": [
+              {
+                "id": "c-overview",
+                "path": "docs/c-overview.md",
+                "intent": "What is c-overview?"
+              }
+            ]
+          }
+        }
+      },
+      "expected": [
+        {
+          "id": "b",
+          "depth": 1,
+          "parent": null,
+          "state": "resolved_url"
+        },
+        {
+          "id": "c",
+          "depth": 2,
+          "parent": 0,
+          "state": "not_followed"
+        }
+      ],
+      "requests": [
+        "https://b.example/knowledge.yaml",
+        "https://b.example/knowledge.yaml.sig"
+      ],
+      "_open": true,
+      "note": "SPEC.md:935 says \"Parsers MUST resolve the full transitive graph\"; SPEC.md:4730 says \"Renderers MUST NOT auto-traverse federation edges from manifests below trusted tier\"; SPEC.md:4196 defines the query scope `declared` as \"one hop\" and SPEC.md:4198 defers `recursive`. A resolver that has been given no trust decision for b reads one hop and lists what b declares as pointers (SPEC.md:4532, `unrendered`: \"Pointer only; no content, no traversal\"). Findings T6 and FD1."
+    },
+    {
+      "name": "depth-limit",
+      "primary_url": "https://hub.example/knowledge.yaml",
+      "follow": "all",
+      "limits": {
+        "max_depth": 2
+      },
+      "primary": {
+        "kcp_version": "0.34",
+        "project": "hub",
+        "version": "1.0.0",
+        "manifests": [
+          {
+            "id": "a1",
+            "url": "https://a1.example/knowledge.yaml"
+          }
+        ],
+        "units": [
+          {
+            "id": "hub-overview",
+            "path": "docs/hub-overview.md",
+            "intent": "What is hub-overview?"
+          }
+        ]
+      },
+      "remote": {
+        "https://a1.example/knowledge.yaml": {
+          "status": 200,
+          "manifest": {
+            "kcp_version": "0.34",
+            "project": "a1",
+            "version": "1.0.0",
+            "manifests": [
+              {
+                "id": "a2",
+                "url": "https://a2.example/knowledge.yaml"
+              }
+            ],
+            "units": [
+              {
+                "id": "a1-overview",
+                "path": "docs/a1-overview.md",
+                "intent": "What is a1-overview?"
+              }
+            ]
+          }
+        },
+        "https://a2.example/knowledge.yaml": {
+          "status": 200,
+          "manifest": {
+            "kcp_version": "0.34",
+            "project": "a2",
+            "version": "1.0.0",
+            "manifests": [
+              {
+                "id": "a3",
+                "url": "https://a3.example/knowledge.yaml"
+              }
+            ],
+            "units": [
+              {
+                "id": "a2-overview",
+                "path": "docs/a2-overview.md",
+                "intent": "What is a2-overview?"
+              }
+            ]
+          }
+        },
+        "https://a3.example/knowledge.yaml": {
+          "status": 200,
+          "manifest": {
+            "kcp_version": "0.34",
+            "project": "a3",
+            "version": "1.0.0",
+            "units": [
+              {
+                "id": "a3-overview",
+                "path": "docs/a3-overview.md",
+                "intent": "What is a3-overview?"
+              }
+            ]
+          }
+        }
+      },
+      "expected": [
+        {
+          "id": "a1",
+          "depth": 1,
+          "parent": null,
+          "state": "resolved_url"
+        },
+        {
+          "id": "a2",
+          "depth": 2,
+          "parent": 0,
+          "state": "resolved_url"
+        },
+        {
+          "id": "a3",
+          "depth": 3,
+          "parent": 1,
+          "state": "limit_depth"
+        }
+      ],
+      "requests": [
+        "https://a1.example/knowledge.yaml",
+        "https://a1.example/knowledge.yaml.sig",
+        "https://a2.example/knowledge.yaml",
+        "https://a2.example/knowledge.yaml.sig"
+      ],
+      "_open": true,
+      "note": "SPEC.md:4018: \"a maximum remote fetch depth\". Depth is counted in hops from the primary manifest: with a limit of 2, entries at depth 1 and 2 are read and an entry at depth 3 is not. RFC-0003:220-226 counts the hub as depth 0 and stops at the limit itself. Finding FD2."
+    },
+    {
+      "name": "count-limit-counts-attempts",
+      "primary_url": "https://hub.example/knowledge.yaml",
+      "follow": "all",
+      "limits": {
+        "max_manifests": 2
+      },
+      "primary": {
+        "kcp_version": "0.34",
+        "project": "hub",
+        "version": "1.0.0",
+        "manifests": [
+          {
+            "id": "m1",
+            "url": "https://m1.example/knowledge.yaml"
+          },
+          {
+            "id": "m2",
+            "url": "https://m2.example/knowledge.yaml"
+          },
+          {
+            "id": "m3",
+            "url": "https://m3.example/knowledge.yaml"
+          }
+        ],
+        "units": [
+          {
+            "id": "hub-overview",
+            "path": "docs/hub-overview.md",
+            "intent": "What is hub-overview?"
+          }
+        ]
+      },
+      "remote": {
+        "https://m2.example/knowledge.yaml": {
+          "status": 200,
+          "manifest": {
+            "kcp_version": "0.34",
+            "project": "m2",
+            "version": "1.0.0",
+            "units": [
+              {
+                "id": "m2-overview",
+                "path": "docs/m2-overview.md",
+                "intent": "What is m2-overview?"
+              }
+            ]
+          }
+        },
+        "https://m3.example/knowledge.yaml": {
+          "status": 200,
+          "manifest": {
+            "kcp_version": "0.34",
+            "project": "m3",
+            "version": "1.0.0",
+            "units": [
+              {
+                "id": "m3-overview",
+                "path": "docs/m3-overview.md",
+                "intent": "What is m3-overview?"
+              }
+            ]
+          }
+        }
+      },
+      "expected": [
+        {
+          "id": "m1",
+          "depth": 1,
+          "parent": null,
+          "state": "not_found"
+        },
+        {
+          "id": "m2",
+          "depth": 1,
+          "parent": null,
+          "state": "resolved_url"
+        },
+        {
+          "id": "m3",
+          "depth": 1,
+          "parent": null,
+          "state": "limit_count"
+        }
+      ],
+      "requests": [
+        "https://m1.example/knowledge.yaml",
+        "https://m2.example/knowledge.yaml",
+        "https://m2.example/knowledge.yaml.sig"
+      ],
+      "_open": true,
+      "note": "SPEC.md:946: \"a maximum of unique manifests per session\". With a limit of 2: m1 is requested and is not there, m2 is read, m3 is not requested. An attempt counts, or a hub of failing entries would have no bound. The primary manifest is not counted. Finding FD4."
+    },
+    {
+      "name": "one-failure-does-not-fail-the-others",
+      "primary_url": "https://hub.example/knowledge.yaml",
+      "follow": "all",
+      "primary": {
+        "kcp_version": "0.34",
+        "project": "hub",
+        "version": "1.0.0",
+        "manifests": [
+          {
+            "id": "gone",
+            "url": "https://gone.example/knowledge.yaml"
+          },
+          {
+            "id": "broken",
+            "url": "https://broken.example/knowledge.yaml"
+          },
+          {
+            "id": "fine",
+            "url": "https://fine.example/knowledge.yaml"
+          },
+          {
+            "id": "garbled",
+            "url": "https://garbled.example/knowledge.yaml"
+          },
+          {
+            "id": "private",
+            "url": "https://private.example/knowledge.yaml"
+          }
+        ],
+        "units": [
+          {
+            "id": "hub-overview",
+            "path": "docs/hub-overview.md",
+            "intent": "What is hub-overview?"
+          }
+        ]
+      },
+      "remote": {
+        "https://broken.example/knowledge.yaml": {
+          "status": 503
+        },
+        "https://fine.example/knowledge.yaml": {
+          "status": 200,
+          "manifest": {
+            "kcp_version": "0.34",
+            "project": "fine",
+            "version": "1.0.0",
+            "units": [
+              {
+                "id": "fine-overview",
+                "path": "docs/fine-overview.md",
+                "intent": "What is fine-overview?"
+              }
+            ]
+          }
+        },
+        "https://garbled.example/knowledge.yaml": {
+          "status": 200,
+          "body": "- just\n- a list\n"
+        },
+        "https://private.example/knowledge.yaml": {
+          "status": 403
+        }
+      },
+      "expected": [
+        {
+          "id": "gone",
+          "depth": 1,
+          "parent": null,
+          "state": "not_found"
+        },
+        {
+          "id": "broken",
+          "depth": 1,
+          "parent": null,
+          "state": "fetch_failed",
+          "cause": "http_503"
+        },
+        {
+          "id": "fine",
+          "depth": 1,
+          "parent": null,
+          "state": "resolved_url",
+          "unit_ids": [
+            "fine-overview"
+          ]
+        },
+        {
+          "id": "garbled",
+          "depth": 1,
+          "parent": null,
+          "state": "malformed",
+          "cause": "root_not_mapping"
+        },
+        {
+          "id": "private",
+          "depth": 1,
+          "parent": null,
+          "state": "unauthorized"
+        }
+      ],
+      "requests": [
+        "https://broken.example/knowledge.yaml",
+        "https://fine.example/knowledge.yaml",
+        "https://fine.example/knowledge.yaml.sig",
+        "https://garbled.example/knowledge.yaml",
+        "https://gone.example/knowledge.yaml",
+        "https://private.example/knowledge.yaml"
+      ],
+      "note": "Each source ends in its own state. SPEC.md:958 leaves the consequence to on_failure of the units that depend on the source; the resolver reports and does not decide. Finding FD12."
+    },
+    {
+      "name": "mirror-is-read-and-the-url-is-not",
+      "primary_url": "https://hub.example/knowledge.yaml",
+      "follow": "all",
+      "files": {
+        "mirrors/platform.yaml": {
+          "manifest": {
+            "kcp_version": "0.34",
+            "project": "platform-from-mirror",
+            "version": "1.0.0",
+            "units": [
+              {
+                "id": "platform-from-mirror-overview",
+                "path": "docs/platform-from-mirror-overview.md",
+                "intent": "What is platform-from-mirror-overview?"
+              }
+            ]
+          }
+        }
+      },
+      "primary": {
+        "kcp_version": "0.34",
+        "project": "hub",
+        "version": "1.0.0",
+        "manifests": [
+          {
+            "id": "platform",
+            "url": "https://platform.example/knowledge.yaml",
+            "local_mirror": "./mirrors/platform.yaml"
+          }
+        ],
+        "units": [
+          {
+            "id": "hub-overview",
+            "path": "docs/hub-overview.md",
+            "intent": "What is hub-overview?"
+          }
+        ]
+      },
+      "remote": {
+        "https://platform.example/knowledge.yaml": {
+          "status": 200,
+          "manifest": {
+            "kcp_version": "0.34",
+            "project": "platform-from-url",
+            "version": "1.0.0",
+            "units": [
+              {
+                "id": "platform-from-url-overview",
+                "path": "docs/platform-from-url-overview.md",
+                "intent": "What is platform-from-url-overview?"
+              }
+            ]
+          }
+        }
+      },
+      "expected": [
+        {
+          "id": "platform",
+          "depth": 1,
+          "parent": null,
+          "state": "resolved_mirror",
+          "mirror_path": "mirrors/platform.yaml",
+          "signature": "signature_absent",
+          "unit_ids": [
+            "platform-from-mirror-overview"
+          ]
+        }
+      ],
+      "requests": [],
+      "note": "SPEC.md:955-956: \"If local_mirror is present and the referenced file exists, the parser MUST load from that path. url is NOT fetched.\""
+    },
+    {
+      "name": "mirror-signature-is-the-file-beside-it",
+      "primary_url": "https://hub.example/knowledge.yaml",
+      "follow": "all",
+      "files": {
+        "mirrors/platform.yaml": {
+          "manifest": {
+            "kcp_version": "0.34",
+            "project": "platform",
+            "version": "1.0.0",
+            "units": [
+              {
+                "id": "platform-overview",
+                "path": "docs/platform-overview.md",
+                "intent": "What is platform-overview?"
+              }
+            ]
+          }
+        },
+        "mirrors/platform.yaml.sig": {
+          "body": "{\"algorithm\":\"EdDSA\"}"
+        }
+      },
+      "primary": {
+        "kcp_version": "0.34",
+        "project": "hub",
+        "version": "1.0.0",
+        "manifests": [
+          {
+            "id": "platform",
+            "url": "https://platform.example/knowledge.yaml",
+            "local_mirror": "./mirrors/platform.yaml"
+          }
+        ],
+        "units": [
+          {
+            "id": "hub-overview",
+            "path": "docs/hub-overview.md",
+            "intent": "What is hub-overview?"
+          }
+        ]
+      },
+      "remote": {},
+      "expected": [
+        {
+          "id": "platform",
+          "depth": 1,
+          "parent": null,
+          "state": "resolved_mirror",
+          "mirror_path": "mirrors/platform.yaml",
+          "signature": "signature_found",
+          "signature_from": "mirrors/platform.yaml.sig"
+        }
+      ],
+      "requests": [],
+      "note": "SPEC.md:4579: the envelope is \"in a file named <manifest>.sig beside the manifest\". The mirror is tiered by its own signature (finding T6)."
+    },
+    {
+      "name": "mirror-absent-so-the-url-is-fetched",
+      "primary_url": "https://hub.example/knowledge.yaml",
+      "follow": "all",
+      "primary": {
+        "kcp_version": "0.34",
+        "project": "hub",
+        "version": "1.0.0",
+        "manifests": [
+          {
+            "id": "platform",
+            "url": "https://platform.example/knowledge.yaml",
+            "local_mirror": "./mirrors/platform.yaml"
+          }
+        ],
+        "units": [
+          {
+            "id": "hub-overview",
+            "path": "docs/hub-overview.md",
+            "intent": "What is hub-overview?"
+          }
+        ]
+      },
+      "remote": {
+        "https://platform.example/knowledge.yaml": {
+          "status": 200,
+          "manifest": {
+            "kcp_version": "0.34",
+            "project": "platform-from-url",
+            "version": "1.0.0",
+            "units": [
+              {
+                "id": "platform-from-url-overview",
+                "path": "docs/platform-from-url-overview.md",
+                "intent": "What is platform-from-url-overview?"
+              }
+            ]
+          }
+        }
+      },
+      "expected": [
+        {
+          "id": "platform",
+          "depth": 1,
+          "parent": null,
+          "state": "resolved_url",
+          "unit_ids": [
+            "platform-from-url-overview"
+          ]
+        }
+      ],
+      "requests": [
+        "https://platform.example/knowledge.yaml",
+        "https://platform.example/knowledge.yaml.sig"
+      ],
+      "note": "SPEC.md:957: \"If local_mirror is absent or the file does not exist, the parser SHOULD fetch url.\" Upstream fixture level3/valid-federation-local-mirror names a mirror file the suite does not hold."
+    },
+    {
+      "name": "mirror-that-is-not-a-manifest",
+      "primary_url": "https://hub.example/knowledge.yaml",
+      "follow": "all",
+      "files": {
+        "mirrors/platform.yaml": {
+          "body": "- just\n- a list\n"
+        }
+      },
+      "primary": {
+        "kcp_version": "0.34",
+        "project": "hub",
+        "version": "1.0.0",
+        "manifests": [
+          {
+            "id": "platform",
+            "url": "https://platform.example/knowledge.yaml",
+            "local_mirror": "./mirrors/platform.yaml"
+          }
+        ],
+        "units": [
+          {
+            "id": "hub-overview",
+            "path": "docs/hub-overview.md",
+            "intent": "What is hub-overview?"
+          }
+        ]
+      },
+      "remote": {
+        "https://platform.example/knowledge.yaml": {
+          "status": 200,
+          "manifest": {
+            "kcp_version": "0.34",
+            "project": "platform-from-url",
+            "version": "1.0.0",
+            "units": [
+              {
+                "id": "platform-from-url-overview",
+                "path": "docs/platform-from-url-overview.md",
+                "intent": "What is platform-from-url-overview?"
+              }
+            ]
+          }
+        }
+      },
+      "expected": [
+        {
+          "id": "platform",
+          "depth": 1,
+          "parent": null,
+          "state": "malformed",
+          "mirror_path": "mirrors/platform.yaml"
+        }
+      ],
+      "requests": [],
+      "_open": true,
+      "note": "The file exists, so SPEC.md:955-956 applies: it is loaded and the url is not fetched. That the file is unusable does not make it absent. Finding FD7."
+    },
+    {
+      "name": "mirror-declared-by-a-fetched-manifest",
+      "primary_url": "https://hub.example/knowledge.yaml",
+      "follow": "all",
+      "files": {
+        "mirrors/c.yaml": {
+          "manifest": {
+            "kcp_version": "0.34",
+            "project": "c-from-mirror",
+            "version": "1.0.0",
+            "units": [
+              {
+                "id": "c-from-mirror-overview",
+                "path": "docs/c-from-mirror-overview.md",
+                "intent": "What is c-from-mirror-overview?"
+              }
+            ]
+          }
+        }
+      },
+      "primary": {
+        "kcp_version": "0.34",
+        "project": "hub",
+        "version": "1.0.0",
+        "manifests": [
+          {
+            "id": "b",
+            "url": "https://b.example/knowledge.yaml"
+          }
+        ],
+        "units": [
+          {
+            "id": "hub-overview",
+            "path": "docs/hub-overview.md",
+            "intent": "What is hub-overview?"
+          }
+        ]
+      },
+      "remote": {
+        "https://b.example/knowledge.yaml": {
+          "status": 200,
+          "manifest": {
+            "kcp_version": "0.34",
+            "project": "b",
+            "version": "1.0.0",
+            "manifests": [
+              {
+                "id": "c",
+                "url": "https://c.example/knowledge.yaml",
+                "local_mirror": "./mirrors/c.yaml"
+              }
+            ],
+            "units": [
+              {
+                "id": "b-overview",
+                "path": "docs/b-overview.md",
+                "intent": "What is b-overview?"
+              }
+            ]
+          }
+        },
+        "https://c.example/knowledge.yaml": {
+          "status": 200,
+          "manifest": {
+            "kcp_version": "0.34",
+            "project": "c-from-url",
+            "version": "1.0.0",
+            "units": [
+              {
+                "id": "c-from-url-overview",
+                "path": "docs/c-from-url-overview.md",
+                "intent": "What is c-from-url-overview?"
+              }
+            ]
+          }
+        }
+      },
+      "expected": [
+        {
+          "id": "b",
+          "depth": 1,
+          "parent": null,
+          "state": "resolved_url"
+        },
+        {
+          "id": "c",
+          "depth": 2,
+          "parent": 0,
+          "state": "resolved_url",
+          "mirror_ignored": true,
+          "unit_ids": [
+            "c-from-url-overview"
+          ]
+        }
+      ],
+      "requests": [
+        "https://b.example/knowledge.yaml",
+        "https://b.example/knowledge.yaml.sig",
+        "https://c.example/knowledge.yaml",
+        "https://c.example/knowledge.yaml.sig"
+      ],
+      "_open": true,
+      "note": "SPEC.md:761: local_mirror is \"relative to this manifest\". For a manifest that was fetched there is no local directory it is relative to, and a remote author must not choose which local file is opened. The mirror is not consulted, although a file with that path exists. Finding FD7."
+    },
+    {
+      "name": "mirror-declared-by-a-mirror",
+      "primary_url": "https://hub.example/knowledge.yaml",
+      "follow": "all",
+      "files": {
+        "mirrors/b.yaml": {
+          "manifest": {
+            "kcp_version": "0.34",
+            "project": "b",
+            "version": "1.0.0",
+            "manifests": [
+              {
+                "id": "c",
+                "url": "https://c.example/knowledge.yaml",
+                "local_mirror": "./c.yaml"
+              }
+            ],
+            "units": [
+              {
+                "id": "b-overview",
+                "path": "docs/b-overview.md",
+                "intent": "What is b-overview?"
+              }
+            ]
+          }
+        },
+        "mirrors/c.yaml": {
+          "manifest": {
+            "kcp_version": "0.34",
+            "project": "c",
+            "version": "1.0.0",
+            "units": [
+              {
+                "id": "c-overview",
+                "path": "docs/c-overview.md",
+                "intent": "What is c-overview?"
+              }
+            ]
+          }
+        }
+      },
+      "primary": {
+        "kcp_version": "0.34",
+        "project": "hub",
+        "version": "1.0.0",
+        "manifests": [
+          {
+            "id": "b",
+            "url": "https://b.example/knowledge.yaml",
+            "local_mirror": "./mirrors/b.yaml"
+          }
+        ],
+        "units": [
+          {
+            "id": "hub-overview",
+            "path": "docs/hub-overview.md",
+            "intent": "What is hub-overview?"
+          }
+        ]
+      },
+      "remote": {},
+      "expected": [
+        {
+          "id": "b",
+          "depth": 1,
+          "parent": null,
+          "state": "resolved_mirror",
+          "mirror_path": "mirrors/b.yaml"
+        },
+        {
+          "id": "c",
+          "depth": 2,
+          "parent": 0,
+          "state": "resolved_mirror",
+          "mirror_path": "mirrors/c.yaml"
+        }
+      ],
+      "requests": [],
+      "_open": true,
+      "note": "A mirror is a local manifest, so its own local_mirror is relative to the mirror file (SPEC.md:761): ./c.yaml beside mirrors/b.yaml is mirrors/c.yaml. An air-gapped tree resolves without a request. Finding FD7."
+    },
+    {
+      "name": "version-pin-mismatch-is-a-warning",
+      "primary_url": "https://hub.example/knowledge.yaml",
+      "follow": "all",
+      "primary": {
+        "kcp_version": "0.34",
+        "project": "hub",
+        "version": "1.0.0",
+        "manifests": [
+          {
+            "id": "platform",
+            "url": "https://platform.example/knowledge.yaml",
+            "version_pin": "2.1.0",
+            "version_policy": "compatible"
+          }
+        ],
+        "units": [
+          {
+            "id": "hub-overview",
+            "path": "docs/hub-overview.md",
+            "intent": "What is hub-overview?"
+          }
+        ]
+      },
+      "remote": {
+        "https://platform.example/knowledge.yaml": {
+          "status": 200,
+          "manifest": {
+            "kcp_version": "0.34",
+            "project": "platform",
+            "version": "3.0.0",
+            "units": [
+              {
+                "id": "platform-overview",
+                "path": "docs/platform-overview.md",
+                "intent": "What is platform-overview?"
+              }
+            ]
+          }
+        }
+      },
+      "expected": [
+        {
+          "id": "platform",
+          "depth": 1,
+          "parent": null,
+          "state": "resolved_url",
+          "pin": "version_pin_not_satisfied"
+        }
+      ],
+      "requests": [
+        "https://platform.example/knowledge.yaml",
+        "https://platform.example/knowledge.yaml.sig"
+      ],
+      "note": "SPEC.md:1041-1042: \"Version pin mismatch produces a WARNING, never an error. KCP is advisory\". The source resolves and carries the warning."
+    },
+    {
+      "name": "version-pin-satisfied",
+      "primary_url": "https://hub.example/knowledge.yaml",
+      "follow": "all",
+      "primary": {
+        "kcp_version": "0.34",
+        "project": "hub",
+        "version": "1.0.0",
+        "manifests": [
+          {
+            "id": "platform",
+            "url": "https://platform.example/knowledge.yaml",
+            "version_pin": "2.1.0",
+            "version_policy": "compatible"
+          }
+        ],
+        "units": [
+          {
+            "id": "hub-overview",
+            "path": "docs/hub-overview.md",
+            "intent": "What is hub-overview?"
+          }
+        ]
+      },
+      "remote": {
+        "https://platform.example/knowledge.yaml": {
+          "status": 200,
+          "manifest": {
+            "kcp_version": "0.34",
+            "project": "platform",
+            "version": "2.3.0",
+            "units": [
+              {
+                "id": "platform-overview",
+                "path": "docs/platform-overview.md",
+                "intent": "What is platform-overview?"
+              }
+            ]
+          }
+        }
+      },
+      "expected": [
+        {
+          "id": "platform",
+          "depth": 1,
+          "parent": null,
+          "state": "resolved_url",
+          "pin": "version_pin_satisfied"
+        }
+      ],
+      "requests": [
+        "https://platform.example/knowledge.yaml",
+        "https://platform.example/knowledge.yaml.sig"
+      ],
+      "note": "SPEC.md:1037."
+    },
+    {
+      "name": "version-pin-enforced-by-the-consumer",
+      "primary_url": "https://hub.example/knowledge.yaml",
+      "follow": "all",
+      "enforce_pins": true,
+      "primary": {
+        "kcp_version": "0.34",
+        "project": "hub",
+        "version": "1.0.0",
+        "manifests": [
+          {
+            "id": "platform",
+            "url": "https://platform.example/knowledge.yaml",
+            "version_pin": "2.1.0",
+            "version_policy": "compatible"
+          }
+        ],
+        "units": [
+          {
+            "id": "hub-overview",
+            "path": "docs/hub-overview.md",
+            "intent": "What is hub-overview?"
+          }
+        ]
+      },
+      "remote": {
+        "https://platform.example/knowledge.yaml": {
+          "status": 200,
+          "manifest": {
+            "kcp_version": "0.34",
+            "project": "platform",
+            "version": "3.0.0",
+            "units": [
+              {
+                "id": "platform-overview",
+                "path": "docs/platform-overview.md",
+                "intent": "What is platform-overview?"
+              }
+            ]
+          }
+        }
+      },
+      "expected": [
+        {
+          "id": "platform",
+          "depth": 1,
+          "parent": null,
+          "state": "version_pin_not_satisfied",
+          "pin": "version_pin_not_satisfied",
+          "unit_ids": []
+        }
+      ],
+      "requests": [
+        "https://platform.example/knowledge.yaml"
+      ],
+      "_open": true,
+      "note": "A consumer may ask for more than the spec does: with pins enforced, the source ends in its own state and its manifest is withheld. Finding FD6."
+    },
+    {
+      "name": "version-pin-is-checked-against-the-mirror",
+      "primary_url": "https://hub.example/knowledge.yaml",
+      "follow": "all",
+      "files": {
+        "mirrors/platform.yaml": {
+          "manifest": {
+            "kcp_version": "0.34",
+            "project": "platform",
+            "version": "3.0.0",
+            "units": [
+              {
+                "id": "platform-overview",
+                "path": "docs/platform-overview.md",
+                "intent": "What is platform-overview?"
+              }
+            ]
+          }
+        }
+      },
+      "primary": {
+        "kcp_version": "0.34",
+        "project": "hub",
+        "version": "1.0.0",
+        "manifests": [
+          {
+            "id": "platform",
+            "url": "https://platform.example/knowledge.yaml",
+            "version_pin": "2.1.0",
+            "local_mirror": "./mirrors/platform.yaml"
+          }
+        ],
+        "units": [
+          {
+            "id": "hub-overview",
+            "path": "docs/hub-overview.md",
+            "intent": "What is hub-overview?"
+          }
+        ]
+      },
+      "remote": {},
+      "expected": [
+        {
+          "id": "platform",
+          "depth": 1,
+          "parent": null,
+          "state": "resolved_mirror",
+          "pin": "version_pin_not_satisfied"
+        }
+      ],
+      "requests": [],
+      "note": "SPEC.md:1043-1045: \"The pinned version is still checked against the local mirror's version field.\""
+    },
+    {
+      "name": "inactive-entry-is-not-requested",
+      "primary_url": "https://hub.example/knowledge.yaml",
+      "follow": "all",
+      "primary": {
+        "kcp_version": "0.34",
+        "project": "hub",
+        "version": "1.0.0",
+        "manifests": [
+          {
+            "id": "old",
+            "url": "https://old.example/knowledge.yaml",
+            "temporal": {
+              "valid_until": "2020-01-01"
+            }
+          },
+          {
+            "id": "new",
+            "url": "https://new.example/knowledge.yaml"
+          }
+        ],
+        "units": [
+          {
+            "id": "hub-overview",
+            "path": "docs/hub-overview.md",
+            "intent": "What is hub-overview?"
+          }
+        ]
+      },
+      "remote": {
+        "https://old.example/knowledge.yaml": {
+          "status": 200,
+          "manifest": {
+            "kcp_version": "0.34",
+            "project": "old",
+            "version": "1.0.0",
+            "units": [
+              {
+                "id": "old-overview",
+                "path": "docs/old-overview.md",
+                "intent": "What is old-overview?"
+              }
+            ]
+          }
+        },
+        "https://new.example/knowledge.yaml": {
+          "status": 200,
+          "manifest": {
+            "kcp_version": "0.34",
+            "project": "new",
+            "version": "1.0.0",
+            "units": [
+              {
+                "id": "new-overview",
+                "path": "docs/new-overview.md",
+                "intent": "What is new-overview?"
+              }
+            ]
+          }
+        }
+      },
+      "expected": [
+        {
+          "id": "old",
+          "depth": 1,
+          "parent": null,
+          "state": "inactive_window"
+        },
+        {
+          "id": "new",
+          "depth": 1,
+          "parent": null,
+          "state": "resolved_url"
+        }
+      ],
+      "requests": [
+        "https://new.example/knowledge.yaml",
+        "https://new.example/knowledge.yaml.sig"
+      ],
+      "note": "SPEC.md:823-824: \"Sub-manifests that fail this filter MUST NOT be fetched ... no HTTP request\" (C18 b)."
+    },
+    {
+      "name": "window-of-a-fetched-manifest-applies-to-its-entries",
+      "primary_url": "https://hub.example/knowledge.yaml",
+      "follow": "all",
+      "primary": {
+        "kcp_version": "0.34",
+        "project": "hub",
+        "version": "1.0.0",
+        "manifests": [
+          {
+            "id": "b",
+            "url": "https://b.example/knowledge.yaml"
+          }
+        ],
+        "units": [
+          {
+            "id": "hub-overview",
+            "path": "docs/hub-overview.md",
+            "intent": "What is hub-overview?"
+          }
+        ]
+      },
+      "remote": {
+        "https://b.example/knowledge.yaml": {
+          "status": 200,
+          "manifest": {
+            "kcp_version": "0.34",
+            "project": "b",
+            "version": "1.0.0",
+            "manifests": [
+              {
+                "id": "old",
+                "url": "https://old.example/knowledge.yaml",
+                "temporal": {
+                  "valid_until": "2020-01-01"
+                }
+              },
+              {
+                "id": "new",
+                "url": "https://new.example/knowledge.yaml"
+              }
+            ],
+            "units": [
+              {
+                "id": "b-overview",
+                "path": "docs/b-overview.md",
+                "intent": "What is b-overview?"
+              }
+            ]
+          }
+        },
+        "https://new.example/knowledge.yaml": {
+          "status": 200,
+          "manifest": {
+            "kcp_version": "0.34",
+            "project": "new",
+            "version": "1.0.0",
+            "units": [
+              {
+                "id": "new-overview",
+                "path": "docs/new-overview.md",
+                "intent": "What is new-overview?"
+              }
+            ]
+          }
+        }
+      },
+      "expected": [
+        {
+          "id": "b",
+          "depth": 1,
+          "parent": null,
+          "state": "resolved_url"
+        },
+        {
+          "id": "old",
+          "depth": 2,
+          "parent": 0,
+          "state": "inactive_window"
+        },
+        {
+          "id": "new",
+          "depth": 2,
+          "parent": 0,
+          "state": "resolved_url"
+        }
+      ],
+      "requests": [
+        "https://b.example/knowledge.yaml",
+        "https://b.example/knowledge.yaml.sig",
+        "https://new.example/knowledge.yaml",
+        "https://new.example/knowledge.yaml.sig"
+      ],
+      "note": "The same effective date applies at every level of the walk."
+    },
+    {
+      "name": "signature-is-looked-for-at-the-final-url",
+      "primary_url": "https://hub.example/knowledge.yaml",
+      "follow": "all",
+      "primary": {
+        "kcp_version": "0.34",
+        "project": "hub",
+        "version": "1.0.0",
+        "manifests": [
+          {
+            "id": "a",
+            "url": "https://short.example/a"
+          }
+        ],
+        "units": [
+          {
+            "id": "hub-overview",
+            "path": "docs/hub-overview.md",
+            "intent": "What is hub-overview?"
+          }
+        ]
+      },
+      "remote": {
+        "https://short.example/a": {
+          "redirect": "https://cdn.example/v3/knowledge.yaml"
+        },
+        "https://cdn.example/v3/knowledge.yaml": {
+          "status": 200,
+          "manifest": {
+            "kcp_version": "0.34",
+            "project": "a",
+            "version": "1.0.0",
+            "units": [
+              {
+                "id": "a-overview",
+                "path": "docs/a-overview.md",
+                "intent": "What is a-overview?"
+              }
+            ]
+          }
+        },
+        "https://cdn.example/v3/knowledge.yaml.sig": {
+          "status": 200,
+          "body": "{\"algorithm\":\"EdDSA\"}"
+        }
+      },
+      "expected": [
+        {
+          "id": "a",
+          "depth": 1,
+          "parent": null,
+          "state": "resolved_url",
+          "retrieved_from": "https://cdn.example/v3/knowledge.yaml",
+          "signature": "signature_found",
+          "signature_from": "https://cdn.example/v3/knowledge.yaml.sig"
+        }
+      ],
+      "requests": [
+        "https://cdn.example/v3/knowledge.yaml.sig",
+        "https://short.example/a"
+      ],
+      "_open": true,
+      "note": "SPEC.md:4579-4580 says \"at the manifest URL with .sig appended\" and does not say which URL after a redirect. The envelope is looked for beside the bytes, at the URL they came from, which is also the origin SPEC.md:4541 uses. Finding FD8."
+    },
+    {
+      "name": "redirect-target-is-visited",
+      "primary_url": "https://hub.example/knowledge.yaml",
+      "follow": "all",
+      "primary": {
+        "kcp_version": "0.34",
+        "project": "hub",
+        "version": "1.0.0",
+        "manifests": [
+          {
+            "id": "a",
+            "url": "https://short.example/a"
+          }
+        ],
+        "units": [
+          {
+            "id": "hub-overview",
+            "path": "docs/hub-overview.md",
+            "intent": "What is hub-overview?"
+          }
+        ]
+      },
+      "remote": {
+        "https://short.example/a": {
+          "redirect": "https://cdn.example/v3/knowledge.yaml"
+        },
+        "https://cdn.example/v3/knowledge.yaml": {
+          "status": 200,
+          "manifest": {
+            "kcp_version": "0.34",
+            "project": "a",
+            "version": "1.0.0",
+            "manifests": [
+              {
+                "id": "again",
+                "url": "https://cdn.example/v3/knowledge.yaml"
+              }
+            ],
+            "units": [
+              {
+                "id": "a-overview",
+                "path": "docs/a-overview.md",
+                "intent": "What is a-overview?"
+              }
+            ]
+          }
+        }
+      },
+      "expected": [
+        {
+          "id": "a",
+          "depth": 1,
+          "parent": null,
+          "state": "resolved_url",
+          "retrieved_from": "https://cdn.example/v3/knowledge.yaml"
+        },
+        {
+          "id": "again",
+          "depth": 2,
+          "parent": 0,
+          "state": "cycle",
+          "same_as": 0
+        }
+      ],
+      "requests": [
+        "https://cdn.example/v3/knowledge.yaml.sig",
+        "https://short.example/a"
+      ],
+      "_open": true,
+      "note": "SPEC.md:940 speaks of \"resolved manifest URLs\". A manifest reached through a redirect is visited under both URLs, so an entry that names the redirect target is not fetched again. Finding FD3."
+    },
+    {
+      "name": "two-ids-one-url",
+      "primary_url": "https://hub.example/knowledge.yaml",
+      "follow": "all",
+      "primary": {
+        "kcp_version": "0.34",
+        "project": "hub",
+        "version": "1.0.0",
+        "manifests": [
+          {
+            "id": "x",
+            "url": "https://shared.example/knowledge.yaml"
+          },
+          {
+            "id": "y",
+            "url": "https://shared.example/knowledge.yaml"
+          }
+        ],
+        "units": [
+          {
+            "id": "hub-overview",
+            "path": "docs/hub-overview.md",
+            "intent": "What is hub-overview?"
+          }
+        ]
+      },
+      "remote": {
+        "https://shared.example/knowledge.yaml": {
+          "status": 200,
+          "manifest": {
+            "kcp_version": "0.34",
+            "project": "shared",
+            "version": "1.0.0",
+            "units": [
+              {
+                "id": "shared-overview",
+                "path": "docs/shared-overview.md",
+                "intent": "What is shared-overview?"
+              }
+            ]
+          }
+        }
+      },
+      "expected": [
+        {
+          "id": "x",
+          "depth": 1,
+          "parent": null,
+          "state": "resolved_url"
+        },
+        {
+          "id": "y",
+          "depth": 1,
+          "parent": null,
+          "state": "already_resolved",
+          "same_as": 0
+        }
+      ],
+      "requests": [
+        "https://shared.example/knowledge.yaml",
+        "https://shared.example/knowledge.yaml.sig"
+      ],
+      "note": "The visited set is of URLs (SPEC.md:940), not of ids: one fetch."
+    },
+    {
+      "name": "two-spellings-one-url",
+      "primary_url": "https://hub.example/knowledge.yaml",
+      "follow": "all",
+      "primary": {
+        "kcp_version": "0.34",
+        "project": "hub",
+        "version": "1.0.0",
+        "manifests": [
+          {
+            "id": "x",
+            "url": "https://shared.example/knowledge.yaml"
+          },
+          {
+            "id": "y",
+            "url": "HTTPS://SHARED.example:443/knowledge.yaml#top"
+          }
+        ],
+        "units": [
+          {
+            "id": "hub-overview",
+            "path": "docs/hub-overview.md",
+            "intent": "What is hub-overview?"
+          }
+        ]
+      },
+      "remote": {
+        "https://shared.example/knowledge.yaml": {
+          "status": 200,
+          "manifest": {
+            "kcp_version": "0.34",
+            "project": "shared",
+            "version": "1.0.0",
+            "units": [
+              {
+                "id": "shared-overview",
+                "path": "docs/shared-overview.md",
+                "intent": "What is shared-overview?"
+              }
+            ]
+          }
+        }
+      },
+      "expected": [
+        {
+          "id": "x",
+          "depth": 1,
+          "parent": null,
+          "state": "resolved_url"
+        },
+        {
+          "id": "y",
+          "depth": 1,
+          "parent": null,
+          "state": "already_resolved",
+          "same_as": 0
+        }
+      ],
+      "requests": [
+        "https://shared.example/knowledge.yaml",
+        "https://shared.example/knowledge.yaml.sig"
+      ],
+      "_open": true,
+      "note": "The same URL by the identity rule of url-identity.json. Finding FD3."
+    },
+    {
+      "name": "too-many-units",
+      "primary_url": "https://hub.example/knowledge.yaml",
+      "follow": "all",
+      "limits": {
+        "max_units": 2
+      },
+      "primary": {
+        "kcp_version": "0.34",
+        "project": "hub",
+        "version": "1.0.0",
+        "manifests": [
+          {
+            "id": "big",
+            "url": "https://big.example/knowledge.yaml"
+          }
+        ],
+        "units": [
+          {
+            "id": "hub-overview",
+            "path": "docs/hub-overview.md",
+            "intent": "What is hub-overview?"
+          }
+        ]
+      },
+      "remote": {
+        "https://big.example/knowledge.yaml": {
+          "status": 200,
+          "manifest": {
+            "kcp_version": "0.34",
+            "project": "big",
+            "version": "1.0.0",
+            "units": [
+              {
+                "id": "u1",
+                "path": "docs/u1.md",
+                "intent": "What is u1?"
+              },
+              {
+                "id": "u2",
+                "path": "docs/u2.md",
+                "intent": "What is u2?"
+              },
+              {
+                "id": "u3",
+                "path": "docs/u3.md",
+                "intent": "What is u3?"
+              }
+            ]
+          }
+        }
+      },
+      "expected": [
+        {
+          "id": "big",
+          "depth": 1,
+          "parent": null,
+          "state": "too_many_units"
+        }
+      ],
+      "requests": [
+        "https://big.example/knowledge.yaml"
+      ],
+      "note": "SPEC.md:949: \"Remote manifests containing more than 10,000 units SHOULD be rejected with a warning.\" Here the limit is set to 2."
+    },
+    {
+      "name": "too-many-units-in-a-mirror",
+      "primary_url": "https://hub.example/knowledge.yaml",
+      "follow": "all",
+      "limits": {
+        "max_units": 2
+      },
+      "files": {
+        "big.yaml": {
+          "manifest": {
+            "kcp_version": "0.34",
+            "project": "big",
+            "version": "1.0.0",
+            "units": [
+              {
+                "id": "u1",
+                "path": "docs/u1.md",
+                "intent": "What is u1?"
+              },
+              {
+                "id": "u2",
+                "path": "docs/u2.md",
+                "intent": "What is u2?"
+              },
+              {
+                "id": "u3",
+                "path": "docs/u3.md",
+                "intent": "What is u3?"
+              }
+            ]
+          }
+        }
+      },
+      "primary": {
+        "kcp_version": "0.34",
+        "project": "hub",
+        "version": "1.0.0",
+        "manifests": [
+          {
+            "id": "big",
+            "url": "https://big.example/knowledge.yaml",
+            "local_mirror": "./big.yaml"
+          }
+        ],
+        "units": [
+          {
+            "id": "hub-overview",
+            "path": "docs/hub-overview.md",
+            "intent": "What is hub-overview?"
+          }
+        ]
+      },
+      "remote": {},
+      "expected": [
+        {
+          "id": "big",
+          "depth": 1,
+          "parent": null,
+          "state": "too_many_units",
+          "mirror_path": "big.yaml"
+        }
+      ],
+      "requests": [],
+      "_open": true,
+      "note": "SPEC.md:949 speaks of remote manifests. A mirror is a copy of one and is held to the same limits, so that a result does not depend on where the bytes came from. Finding FD4."
+    },
+    {
+      "name": "unit-ids-are-not-merged",
+      "primary_url": "https://hub.example/knowledge.yaml",
+      "follow": "all",
+      "primary_unit_ids": [
+        "overview"
+      ],
+      "primary": {
+        "kcp_version": "0.34",
+        "project": "hub",
+        "version": "1.0.0",
+        "manifests": [
+          {
+            "id": "b",
+            "url": "https://b.example/knowledge.yaml"
+          },
+          {
+            "id": "c",
+            "url": "https://c.example/knowledge.yaml"
+          }
+        ],
+        "units": [
+          {
+            "id": "overview",
+            "path": "docs/overview.md",
+            "intent": "What is overview?"
+          }
+        ]
+      },
+      "remote": {
+        "https://b.example/knowledge.yaml": {
+          "status": 200,
+          "manifest": {
+            "kcp_version": "0.34",
+            "project": "b",
+            "version": "1.0.0",
+            "units": [
+              {
+                "id": "overview",
+                "path": "docs/overview.md",
+                "intent": "What is overview?"
+              },
+              {
+                "id": "b-only",
+                "path": "docs/b-only.md",
+                "intent": "What is b-only?"
+              }
+            ]
+          }
+        },
+        "https://c.example/knowledge.yaml": {
+          "status": 200,
+          "manifest": {
+            "kcp_version": "0.34",
+            "project": "c",
+            "version": "1.0.0",
+            "units": [
+              {
+                "id": "overview",
+                "path": "docs/overview.md",
+                "intent": "What is overview?"
+              }
+            ]
+          }
+        }
+      },
+      "expected": [
+        {
+          "id": "b",
+          "depth": 1,
+          "parent": null,
+          "state": "resolved_url",
+          "unit_ids": [
+            "overview",
+            "b-only"
+          ]
+        },
+        {
+          "id": "c",
+          "depth": 1,
+          "parent": null,
+          "state": "resolved_url",
+          "unit_ids": [
+            "overview"
+          ]
+        }
+      ],
+      "requests": [
+        "https://b.example/knowledge.yaml",
+        "https://b.example/knowledge.yaml.sig",
+        "https://c.example/knowledge.yaml",
+        "https://c.example/knowledge.yaml.sig"
+      ],
+      "note": "SPEC.md:4120 identifies a federated unit by `source_manifest` and its id. Three manifests declare a unit `overview`; each source keeps its own and the primary manifest's is untouched. Finding FD15."
+    },
+    {
+      "name": "signature-absent",
+      "primary_url": "https://hub.example/knowledge.yaml",
+      "follow": "all",
+      "primary": {
+        "kcp_version": "0.34",
+        "project": "hub",
+        "version": "1.0.0",
+        "manifests": [
+          {
+            "id": "b",
+            "url": "https://b.example/knowledge.yaml"
+          }
+        ],
+        "units": [
+          {
+            "id": "hub-overview",
+            "path": "docs/hub-overview.md",
+            "intent": "What is hub-overview?"
+          }
+        ]
+      },
+      "remote": {
+        "https://b.example/knowledge.yaml": {
+          "status": 200,
+          "manifest": {
+            "kcp_version": "0.34",
+            "project": "b",
+            "version": "1.0.0",
+            "units": [
+              {
+                "id": "b-overview",
+                "path": "docs/b-overview.md",
+                "intent": "What is b-overview?"
+              }
+            ]
+          }
+        }
+      },
+      "expected": [
+        {
+          "id": "b",
+          "depth": 1,
+          "parent": null,
+          "state": "resolved_url",
+          "signature": "signature_absent",
+          "signature_from": "https://b.example/knowledge.yaml.sig"
+        }
+      ],
+      "requests": [
+        "https://b.example/knowledge.yaml",
+        "https://b.example/knowledge.yaml.sig"
+      ],
+      "note": "A 404 at the signature URL: the manifest is unsigned."
+    },
+    {
+      "name": "signature-unavailable-is-not-absent",
+      "primary_url": "https://hub.example/knowledge.yaml",
+      "follow": "all",
+      "primary": {
+        "kcp_version": "0.34",
+        "project": "hub",
+        "version": "1.0.0",
+        "manifests": [
+          {
+            "id": "b",
+            "url": "https://b.example/knowledge.yaml"
+          }
+        ],
+        "units": [
+          {
+            "id": "hub-overview",
+            "path": "docs/hub-overview.md",
+            "intent": "What is hub-overview?"
+          }
+        ]
+      },
+      "remote": {
+        "https://b.example/knowledge.yaml": {
+          "status": 200,
+          "manifest": {
+            "kcp_version": "0.34",
+            "project": "b",
+            "version": "1.0.0",
+            "units": [
+              {
+                "id": "b-overview",
+                "path": "docs/b-overview.md",
+                "intent": "What is b-overview?"
+              }
+            ]
+          }
+        },
+        "https://b.example/knowledge.yaml.sig": {
+          "status": 503
+        }
+      },
+      "expected": [
+        {
+          "id": "b",
+          "depth": 1,
+          "parent": null,
+          "state": "resolved_url",
+          "signature": "signature_unavailable",
+          "signature_from": "https://b.example/knowledge.yaml.sig"
+        }
+      ],
+      "requests": [
+        "https://b.example/knowledge.yaml",
+        "https://b.example/knowledge.yaml.sig"
+      ],
+      "_open": true,
+      "note": "The server failed to answer for the signature file. Whether the manifest is signed is not known, and a tier of `unsigned` would rest on a guess. Finding FD8."
+    },
+    {
+      "name": "skipped-by-context-is-not-requested",
+      "primary_url": "https://hub.example/knowledge.yaml",
+      "follow": "all",
+      "environment": "prod",
+      "primary": {
+        "kcp_version": "0.34",
+        "project": "hub",
+        "version": "1.0.0",
+        "manifests": [
+          {
+            "id": "prod",
+            "url": "https://prod.example/knowledge.yaml",
+            "context": [
+              "prod"
+            ]
+          },
+          {
+            "id": "dev",
+            "url": "https://dev.example/knowledge.yaml",
+            "context": [
+              "dev"
+            ]
+          }
+        ],
+        "units": [
+          {
+            "id": "hub-overview",
+            "path": "docs/hub-overview.md",
+            "intent": "What is hub-overview?"
+          }
+        ]
+      },
+      "remote": {
+        "https://prod.example/knowledge.yaml": {
+          "status": 200,
+          "manifest": {
+            "kcp_version": "0.34",
+            "project": "prod",
+            "version": "1.0.0",
+            "units": [
+              {
+                "id": "prod-overview",
+                "path": "docs/prod-overview.md",
+                "intent": "What is prod-overview?"
+              }
+            ]
+          }
+        },
+        "https://dev.example/knowledge.yaml": {
+          "status": 200,
+          "manifest": {
+            "kcp_version": "0.34",
+            "project": "dev",
+            "version": "1.0.0",
+            "units": [
+              {
+                "id": "dev-overview",
+                "path": "docs/dev-overview.md",
+                "intent": "What is dev-overview?"
+              }
+            ]
+          }
+        }
+      },
+      "expected": [
+        {
+          "id": "prod",
+          "depth": 1,
+          "parent": null,
+          "state": "resolved_url"
+        },
+        {
+          "id": "dev",
+          "depth": 1,
+          "parent": null,
+          "state": "skipped_context"
+        }
+      ],
+      "requests": [
+        "https://prod.example/knowledge.yaml",
+        "https://prod.example/knowledge.yaml.sig"
+      ],
+      "note": "SPEC.md:850-851: the agent selects \"without fetching all of them\"."
+    }
+  ]
+}
