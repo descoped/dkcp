@@ -247,6 +247,10 @@ const (
 	// enacted, so the playbook cannot be enacted as written and no step of
 	// it is begun.
 	CodePlaybookNotEnactable Code = "playbook_not_enactable"
+	// CodePlanNotChecked: the plan was not made by CheckPlaybook, so no
+	// static check stands behind it. The zero Plan is such a plan. Nothing
+	// of it is enacted.
+	CodePlanNotChecked Code = "playbook_plan_not_checked"
 	// CodePlaybookScopeUnverified: the playbook declares an action_scope
 	// and the union of its steps' scopes cannot be computed, so the
 	// declaration is not checked.

@@ -41,8 +41,8 @@ var completedOne = []StepRecord{{Step: "one", Phase: PhaseTerminated, Condition:
 func TestEnactmentOfAPlainPlaybook(t *testing.T) {
 	p, d := testPlaybook()
 	pl := CheckPlaybook(p, d)
-	if !pl.Enactable() || len(pl.Diagnostics) != 0 || pl.InlineSteps != 0 || !pl.ScopeVerifiable {
-		t.Fatalf("plan: enactable %v, diagnostics %v", pl.Enactable(), pl.Diagnostics)
+	if !pl.Enactable() || len(pl.Diagnostics()) != 0 || pl.InlineSteps() != 0 || !pl.ScopeVerifiable() {
+		t.Fatalf("plan: enactable %v, diagnostics %v", pl.Enactable(), pl.Diagnostics())
 	}
 	e := pl.Enactment(StepQuery{Step: "one"})
 	if !e.Enactable() || e.Authority.Level != "observe" || e.Status != StepReady || e.Run != RunActive {
@@ -109,7 +109,7 @@ func TestEnactmentWithNoAuthorityDeclared(t *testing.T) {
 	// SPEC.md:2089-2090: the two steps omit their level and their units
 	// allow something.
 	n := 0
-	for _, dg := range pl.Diagnostics {
+	for _, dg := range pl.Diagnostics() {
 		if dg.Code == CodeStepLevelOmitted && dg.Severity == SeverityWarning {
 			n++
 		}
@@ -164,8 +164,8 @@ func TestEnactmentPlaybookDenyReachesAnInlineStep(t *testing.T) {
 	p.Unit.LoadEligible = OptBool{}
 	p.Steps[0] = StepDecl{ID: "one", Action: true, SuccessCondition: true}
 	pl := CheckPlaybook(p, d)
-	if pl.InlineSteps != 1 || pl.ScopeVerifiable {
-		t.Fatalf("inline steps %d, scope verifiable %v", pl.InlineSteps, pl.ScopeVerifiable)
+	if pl.InlineSteps() != 1 || pl.ScopeVerifiable() {
+		t.Fatalf("inline steps %d, scope verifiable %v", pl.InlineSteps(), pl.ScopeVerifiable())
 	}
 	e := pl.Enactment(StepQuery{Step: "one", Attempts: []Attempt{
 		{Dimension: DimensionTools, Token: "shell.exec"},
@@ -200,7 +200,7 @@ func TestCheckPlaybookScopeDecidesHasActionScope(t *testing.T) {
 	t1 := p.Targets["reader"]
 	t1.Scope, t1.Unit.HasActionScope = nil, true
 	p.Targets["reader"] = t1
-	if pl := CheckPlaybook(p, d); pl.Enactable() || pl.ScopeVerifiable {
+	if pl := CheckPlaybook(p, d); pl.Enactable() || pl.ScopeVerifiable() {
 		t.Error("a granted skill with no scope passed as eligible")
 	}
 }
@@ -219,14 +219,53 @@ func TestEnactmentAttemptsLimit(t *testing.T) {
 	}
 }
 
-func TestEnactmentOnTheZeroPlan(t *testing.T) {
-	var pl Plan
-	e := pl.Enactment(StepQuery{Step: "a"})
-	if pl.Enactable() || e.Verdict != EnactRefused || e.Run != RunRefused || !slices.Equal(reasonCodes(e), []Code{CodeStepsEmpty}) {
-		t.Errorf("zero plan: %+v", e)
+// A plan allows something only when CheckPlaybook made it. The zero value,
+// and a plan with a graph and no static check behind it, are refused with
+// one code, and asking them about a step does not panic.
+func TestPlanNotMadeByCheckPlaybookIsRefused(t *testing.T) {
+	graph := NewStepGraph([]StepDecl{{ID: "a", Action: true, SuccessCondition: true}})
+	if !graph.Usable() {
+		t.Fatalf("graph: %q", graph.Problem())
 	}
-	if e.Authority.Status == StatusUnconstrained || e.Authority.Rank != RankNone {
-		t.Errorf("zero plan: authority %+v", e.Authority)
+	checked := CheckPlaybook(Playbook{
+		Unit:    Unit{ID: "p", Kind: KindPlaybook, LoadEligible: Bool(true)},
+		Steps:   []StepDecl{{ID: "a", Uses: String("s"), SuccessCondition: true}},
+		Targets: map[string]StepTarget{"s": {Unit: Unit{ID: "s", Kind: KindSkill, LoadEligible: Bool(true)}, Scope: &Scope{}}},
+	}, Declarations{Units: []Entity{{ID: "p"}, {ID: "s"}}})
+	if !checked.Checked() || !checked.Enactable() || !checked.Enactment(StepQuery{Step: "a"}).Enactable() {
+		t.Fatalf("the checked plan must be enactable for this test to mean anything: %+v", checked.Enactment(StepQuery{Step: "a"}))
+	}
+	// Each of these has a part of the checked plan and not all of it. Only
+	// code inside the package can write them; the fields are unexported.
+	withoutStatic, withoutSteps, unchecked := checked, checked, checked
+	withoutStatic.static = nil
+	withoutSteps.playbook.Steps = nil
+	unchecked.checked = false
+	for name, pl := range map[string]Plan{
+		"the zero value":             {},
+		"a graph alone":              {graph: graph},
+		"marked checked, no checks":  {checked: true, graph: graph},
+		"a checked plan, unmarked":   unchecked,
+		"the static reasons missing": withoutStatic,
+		"the declarations missing":   withoutSteps,
+	} {
+		if pl.Enactable() {
+			t.Errorf("%s: enactable", name)
+		}
+		for _, step := range []string{"a", "", "nope"} {
+			e := pl.Enactment(StepQuery{Step: step, Concurrent: true})
+			if e.Enactable() || e.Verdict != EnactRefused || e.Run != RunRefused || !slices.Equal(reasonCodes(e), []Code{CodePlanNotChecked}) {
+				t.Errorf("%s, step %q: %+v", name, step, e)
+			}
+			if e.Authority.Status == StatusUnconstrained || e.Authority.Status == StatusLevel || e.Authority.Rank != RankNone {
+				t.Errorf("%s: authority %+v", name, e.Authority)
+			}
+		}
+	}
+	var zero Plan
+	if zero.Checked() || zero.Graph().Usable() || len(zero.StaticReasons()) != 0 || len(zero.Diagnostics()) != 0 ||
+		zero.InlineSteps() != 0 || zero.ScopeVerifiable() {
+		t.Errorf("zero plan: %+v", zero)
 	}
 }
 
@@ -236,8 +275,8 @@ func TestCheckPlaybookOverTheStepLimit(t *testing.T) {
 		p.Steps = append(p.Steps, StepDecl{ID: fmt.Sprintf("s%d", i), Uses: String("reader"), SuccessCondition: true})
 	}
 	pl := CheckPlaybook(p, d)
-	if pl.Enactable() || pl.Graph.Problem() != CodeStepsLimit || len(pl.StaticReasons()) != 0 || len(pl.Diagnostics) != 1 {
-		t.Fatalf("problem %q, %d diagnostics", pl.Graph.Problem(), len(pl.Diagnostics))
+	if pl.Enactable() || pl.Graph().Problem() != CodeStepsLimit || len(pl.StaticReasons()) != 0 || len(pl.Diagnostics()) != 1 {
+		t.Fatalf("problem %q, %d diagnostics", pl.Graph().Problem(), len(pl.Diagnostics()))
 	}
 	if e := pl.Enactment(StepQuery{Step: "one"}); e.Verdict != EnactRefused || !slices.Equal(reasonCodes(e), []Code{CodeStepsLimit}) {
 		t.Errorf("verdict %q reasons %v", e.Verdict, reasonCodes(e))
@@ -375,7 +414,7 @@ func TestEnactmentNeverExceedsItsParts(t *testing.T) {
 		{Dimension: DimensionTools, Token: "docker.push"}, {Dimension: DimensionTools, Token: "chat.post"},
 		{Dimension: DimensionTools, Token: "editor.write"}, {Dimension: DimensionTools, Token: "fs.read"},
 	}
-	checked, enacted := 0, 0
+	checked, enacted, done, doneAndRefused := 0, 0, 0, 0
 	for name, pl := range plans {
 		steps := pl.playbook.Steps
 		if len(steps) > 3 {
@@ -394,7 +433,7 @@ func TestEnactmentNeverExceedsItsParts(t *testing.T) {
 				}
 			}
 			for _, concurrent := range []bool{false, true} {
-				st := pl.Graph.Progress(run, concurrent)
+				st := pl.Graph().Progress(run, concurrent)
 				for i, s := range steps {
 					// Every state is asked without attempts, and with one
 					// or two of them in turn.
@@ -417,6 +456,23 @@ func TestEnactmentNeverExceedsItsParts(t *testing.T) {
 					}
 					if (len(e.Reasons) == 0) != e.Enactable() {
 						t.Fatalf("%s/%s: verdict %q with reasons %v", name, s.ID, e.Verdict, reasonCodes(e))
+					}
+					// The verdict is the strictest effect among the reasons,
+					// except that a completed step is "done".
+					if want := verdict(e.Reasons); e.Verdict != want && e.Verdict != EnactDone {
+						t.Fatalf("%s/%s: verdict %q, the reasons %v give %q", name, s.ID, e.Verdict, reasonCodes(e), want)
+					}
+					if e.Verdict == EnactDone {
+						// "done" stands for a refusal: it is never a
+						// permission, and the reason says the step completed.
+						done++
+						if e.Enactable() || e.Status != StepCompleted || verdict(e.Reasons) != EnactRefused ||
+							!slices.ContainsFunc(e.Reasons, func(r Reason) bool { return r.Code == CodeStepCompleted && r.Effect == EffectRefuse }) {
+							t.Fatalf("%s/%s: done with %+v", name, s.ID, e)
+						}
+						if len(e.Reasons) > 1 {
+							doneAndRefused++
+						}
 					}
 					if !e.Enactable() {
 						continue
@@ -453,8 +509,83 @@ func TestEnactmentNeverExceedsItsParts(t *testing.T) {
 			}
 		}
 	}
-	if checked < 10_000 || enacted < 50 {
-		t.Fatalf("%d decisions checked, %d of them enactable: the walk is too small to mean anything", checked, enacted)
+	if checked < 10_000 || enacted < 50 || done < 1_000 || doneAndRefused < 100 {
+		t.Fatalf("%d decisions checked, %d enactable, %d done, %d of those with another refusal: the walk is too small to mean anything",
+			checked, enacted, done, doneAndRefused)
+	}
+}
+
+// A completed step gets the verdict "done" also when other refusals are
+// found for it. The verdict is not a permission: the step is not enacted
+// again, whatever else holds.
+func TestEnactmentDoneIsNeverAPermission(t *testing.T) {
+	p, d := testPlaybook()
+	pl := CheckPlaybook(p, d)
+	both := append(slices.Clone(completedOne), StepRecord{Step: "two", Phase: PhaseAbnormal})
+	for _, c := range []struct {
+		name string
+		q    StepQuery
+		want []Code
+	}{
+		{"completed, the run goes on", StepQuery{Step: "one", Run: completedOne}, []Code{CodeStepCompleted}},
+		{"completed, and the run aborted at a later step", StepQuery{Step: "one", Run: both}, []Code{CodeStepCompleted, CodeRunAborted}},
+		{
+			"completed, and asked with an attempt the playbook denies",
+			StepQuery{Step: "one", Run: completedOne, Attempts: []Attempt{{Dimension: DimensionTools, Token: "shell.exec"}}},
+			[]Code{CodeStepCompleted, CodeScopeDeny},
+		},
+		{
+			"completed, and asked for a level above its cap",
+			StepQuery{Step: "one", Run: completedOne, Required: String("commit")},
+			[]Code{CodeStepCompleted, CodeBindingNotGrantable},
+		},
+	} {
+		e := pl.Enactment(c.q)
+		if e.Verdict != EnactDone || e.Enactable() || !slices.Equal(reasonCodes(e), c.want) {
+			t.Errorf("%s: verdict %q, enactable %v, reasons %v", c.name, e.Verdict, e.Enactable(), reasonCodes(e))
+		}
+		for _, r := range e.Reasons {
+			if r.Effect != EffectRefuse {
+				t.Errorf("%s: reason %q has effect %q", c.name, r.Code, r.Effect)
+			}
+		}
+	}
+	// A run that is refused has no completed step: the records are not read.
+	bad := append(slices.Clone(completedOne), StepRecord{Step: "nope"})
+	if e := pl.Enactment(StepQuery{Step: "one", Run: bad}); e.Verdict != EnactRefused || e.Status != "" {
+		t.Errorf("refused run: verdict %q status %q", e.Verdict, e.Status)
+	}
+}
+
+// The verdict of a list of reasons: only the empty list allows, and an
+// effect outside the vocabulary refuses.
+func TestVerdictOfReasons(t *testing.T) {
+	r := func(effects ...Effect) []Reason {
+		var out []Reason
+		for _, e := range effects {
+			out = append(out, Reason{Code: "x", Effect: e})
+		}
+		return out
+	}
+	for _, c := range []struct {
+		reasons []Reason
+		want    EnactVerdict
+	}{
+		{nil, EnactNow},
+		{r(EffectSuspend), EnactSuspend},
+		{r(EffectWait), EnactWait},
+		{r(EffectSuspend, EffectWait), EnactWait},
+		{r(EffectWait, EffectSuspend), EnactWait},
+		{r(EffectSuspend, EffectWait, EffectRefuse), EnactRefused},
+		{r(EffectRefuse, EffectSuspend), EnactRefused},
+		{r(""), EnactRefused},
+		{r("allow"), EnactRefused},
+		{r(EffectSuspend, ""), EnactRefused},
+		{[]Reason{{}}, EnactRefused},
+	} {
+		if got := verdict(c.reasons); got != c.want {
+			t.Errorf("%v: %q, want %q", c.reasons, got, c.want)
+		}
 	}
 }
 
@@ -464,7 +595,7 @@ func TestEnactmentNeverExceedsItsParts(t *testing.T) {
 func TestCheckPlaybookDeclaredScopeAgainstTheUnion(t *testing.T) {
 	exceeds := func(pl Plan) []string {
 		var out []string
-		for _, d := range pl.Diagnostics {
+		for _, d := range pl.Diagnostics() {
 			if d.Code == CodePlaybookScopeExceedsUnion {
 				out = append(out, d.Ref)
 			}
@@ -487,7 +618,7 @@ func TestCheckPlaybookDeclaredScopeAgainstTheUnion(t *testing.T) {
 	q.Steps[0] = StepDecl{ID: "one", Action: true, SuccessCondition: true}
 	pl := CheckPlaybook(q, d)
 	codes := []Code{}
-	for _, dg := range pl.Diagnostics {
+	for _, dg := range pl.Diagnostics() {
 		codes = append(codes, dg.Code)
 	}
 	if len(exceeds(pl)) != 0 || !slices.Contains(codes, CodePlaybookScopeUnverified) {
@@ -495,7 +626,7 @@ func TestCheckPlaybookDeclaredScopeAgainstTheUnion(t *testing.T) {
 	}
 	// SPEC.md:2142: a playbook deny does not make the allow scope verified.
 	q.Scope.Allow = Tokens{}
-	if pl = CheckPlaybook(q, d); pl.ScopeVerifiable {
+	if pl = CheckPlaybook(q, d); pl.ScopeVerifiable() {
 		t.Error("a playbook with a deny and an inline step has a verifiable scope")
 	}
 }
@@ -509,7 +640,7 @@ func TestCheckPlaybookScopeListsOverTheLimit(t *testing.T) {
 	p.Scope.Allow = Tokens{Tools: []string{"never.allowed"}}
 	pl := CheckPlaybook(p, d)
 	var codes []Code
-	for _, dg := range pl.Diagnostics {
+	for _, dg := range pl.Diagnostics() {
 		codes = append(codes, dg.Code)
 	}
 	if !slices.Equal(codes, []Code{CodeScopeLimit}) {

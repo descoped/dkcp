@@ -453,14 +453,14 @@ func TestConformancePlaybookCheck(t *testing.T) {
 				t.Error("a vector names its rule and its derivation")
 			}
 			pl, want := plans[v.Name], v.Expect
-			if pl.Enactable() != want.Enactable || string(pl.Graph.Problem()) != want.Problem {
-				t.Errorf("enactable %v problem %q, want %v %q", pl.Enactable(), pl.Graph.Problem(), want.Enactable, want.Problem)
+			if pl.Enactable() != want.Enactable || string(pl.Graph().Problem()) != want.Problem {
+				t.Errorf("enactable %v problem %q, want %v %q", pl.Enactable(), pl.Graph().Problem(), want.Enactable, want.Problem)
 			}
-			if pl.InlineSteps != want.InlineSteps || pl.ScopeVerifiable != want.ScopeVerifiable {
-				t.Errorf("inline steps %d, scope verifiable %v, want %d, %v", pl.InlineSteps, pl.ScopeVerifiable, want.InlineSteps, want.ScopeVerifiable)
+			if pl.InlineSteps() != want.InlineSteps || pl.ScopeVerifiable() != want.ScopeVerifiable {
+				t.Errorf("inline steps %d, scope verifiable %v, want %d, %v", pl.InlineSteps(), pl.ScopeVerifiable(), want.InlineSteps, want.ScopeVerifiable)
 			}
 			codes := []vecStepDiag{}
-			for _, d := range pl.Diagnostics {
+			for _, d := range pl.Diagnostics() {
 				codes = append(codes, vecStepDiag{Code: string(d.Code), Severity: string(d.Severity), Subject: d.Subject, Ref: d.Ref})
 			}
 			if !slices.Equal(codes, emptyNil(want.Codes)) {

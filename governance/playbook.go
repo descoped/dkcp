@@ -80,26 +80,48 @@ type Reason struct {
 
 // Plan is a playbook after the static checks. It is the value the questions
 // about a run are asked of.
+//
+// Only [CheckPlaybook] makes a plan that can allow anything. Every field is
+// unexported, so a plan cannot be put together by hand with some of the
+// checks left out, and the zero value is a plan that was not checked: it is
+// not enactable, and [Plan.Enactment] refuses every step of it with
+// CodePlanNotChecked.
 type Plan struct {
-	// Graph is the depends_on graph of the steps.
-	Graph StepGraph
-	// Diagnostics holds what a validator reports: the findings of the
-	// graph, then those on what each step uses, then those on the playbook
-	// as a whole (Index -1).
-	Diagnostics []StepDiagnostic
-	// InlineSteps is the number of inline steps, which a validator MUST
-	// report (SPEC.md:2086).
-	InlineSteps int
-	// ScopeVerifiable is true when the union of the steps' scopes can be
-	// computed: every step uses a unit that resolves and declares an
-	// action_scope (SPEC.md:2056-2059). When it is false and the playbook
-	// declares an action_scope, that declaration is unverified.
-	ScopeVerifiable bool
-
-	playbook Playbook
-	decl     Declarations
-	static   [][]Reason
+	// checked is set by CheckPlaybook alone.
+	checked         bool
+	graph           StepGraph
+	diags           []StepDiagnostic
+	inline          int
+	scopeVerifiable bool
+	playbook        Playbook
+	decl            Declarations
+	// static holds, for each step, the reasons that block it whatever the
+	// state of a run. It has one entry a step when the graph is usable.
+	static [][]Reason
 }
+
+// Checked reports whether the plan was made by [CheckPlaybook]. It is false
+// for the zero value.
+func (pl Plan) Checked() bool { return pl.checked }
+
+// Graph returns the depends_on graph of the steps. For a plan that was not
+// checked it is the zero graph, which is not usable.
+func (pl Plan) Graph() StepGraph { return pl.graph }
+
+// Diagnostics returns what a validator reports: the findings of the graph,
+// then those on what each step uses, then those on the playbook as a whole
+// (Index -1).
+func (pl Plan) Diagnostics() []StepDiagnostic { return slices.Clone(pl.diags) }
+
+// InlineSteps returns the number of inline steps, which a validator MUST
+// report (SPEC.md:2086).
+func (pl Plan) InlineSteps() int { return pl.inline }
+
+// ScopeVerifiable reports whether the union of the steps' scopes can be
+// computed: every step uses a unit that resolves and declares an
+// action_scope (SPEC.md:2056-2059). When it is false and the playbook
+// declares an action_scope, that declaration is unverified.
+func (pl Plan) ScopeVerifiable() bool { return pl.scopeVerifiable }
 
 // CheckPlaybook applies every rule about a playbook's steps that the
 // manifest alone decides, and returns the plan that runs are evaluated
@@ -122,13 +144,16 @@ func CheckPlaybook(p Playbook, d Declarations) Plan {
 	p.Steps, p.Targets = slices.Clone(p.Steps), maps.Clone(p.Targets)
 	p.Unit.HasActionScope = p.Scope != nil
 	d.Units, d.TaskTypes, d.Agents = slices.Clone(d.Units), slices.Clone(d.TaskTypes), slices.Clone(d.Agents)
-	pl := Plan{Graph: NewStepGraph(p.Steps), playbook: p, decl: d}
-	pl.Diagnostics = pl.Graph.Diagnostics()
+	pl := Plan{checked: true, graph: NewStepGraph(p.Steps), playbook: p, decl: d}
+	pl.diags = pl.graph.Diagnostics()
 	if len(p.Steps) > MaxSteps {
+		// The graph refuses the list unread; no step of it can be asked
+		// about.
+		pl.playbook.Steps = nil
 		return pl
 	}
 	pl.static = make([][]Reason, len(p.Steps))
-	pl.ScopeVerifiable = len(p.Steps) > 0
+	pl.scopeVerifiable = len(p.Steps) > 0
 	// union collects, per dimension, the allowlists of the units the steps
 	// use, for the check of the playbook's declared scope.
 	union, lintUnion := map[Dimension][][]string{}, true
@@ -137,9 +162,9 @@ func CheckPlaybook(p Playbook, d Declarations) Plan {
 		pl.static[i] = append(pl.static[i], Reason{Code: code, Effect: EffectRefuse, Final: true})
 	}
 	report := func(i int, d Diagnostic, ref string) {
-		pl.Diagnostics = append(pl.Diagnostics, StepDiagnostic{Diagnostic: d, Index: i, Ref: ref})
+		pl.diags = append(pl.diags, StepDiagnostic{Diagnostic: d, Index: i, Ref: ref})
 	}
-	for _, sd := range pl.Graph.diags {
+	for _, sd := range pl.graph.diags {
 		if sd.Index >= 0 && (sd.Code == CodeStepNoUsesNoAction || sd.Code == CodeStepTimeoutInvalid) {
 			block(sd.Index, sd.Code)
 		}
@@ -147,11 +172,11 @@ func CheckPlaybook(p Playbook, d Declarations) Plan {
 
 	for i, s := range p.Steps {
 		if s.Inline() {
-			pl.InlineSteps++
+			pl.inline++
 		}
 		use, target, declared := pl.use(i)
 		if !declared || target.Scope == nil {
-			pl.ScopeVerifiable = false
+			pl.scopeVerifiable = false
 		}
 		if !declared && !s.Inline() {
 			// Neither uses nor action: reported by the graph.
@@ -207,7 +232,7 @@ func CheckPlaybook(p Playbook, d Declarations) Plan {
 	}
 	switch {
 	case p.Scope == nil:
-	case !pl.ScopeVerifiable:
+	case !pl.scopeVerifiable:
 		report(-1, Diagnostic{Code: CodePlaybookScopeUnverified, Severity: SeverityWarning, Subject: p.Unit.ID}, "")
 	case lintUnion && p.Unit.Kind == KindPlaybook:
 		// The declared scope "is expected to be the union of its steps'
@@ -337,11 +362,12 @@ func selfNullified(dim Dimension, allow []string, denies ...[]string) bool {
 }
 
 // Enactable reports whether the playbook can be enacted as written: the
-// graph is usable and no step is statically blocked. A playbook that fails
-// this is refused before its first step, so that the defect is not found at
-// the step that has it, after earlier steps have acted.
+// plan was made by [CheckPlaybook], the graph is usable and no step is
+// statically blocked. A playbook that fails this is refused before its first
+// step, so that the defect is not found at the step that has it, after
+// earlier steps have acted. It is false for the zero value.
 func (pl Plan) Enactable() bool {
-	if !pl.Graph.Usable() {
+	if !pl.sound() {
 		return false
 	}
 	for _, rs := range pl.static {
@@ -352,9 +378,18 @@ func (pl Plan) Enactable() bool {
 	return true
 }
 
+// sound reports whether the plan holds the result of every static check for
+// every step: it was checked, its graph is usable, and each step of the
+// graph has its declaration and its static reasons. A plan that is not
+// sound allows nothing.
+func (pl Plan) sound() bool {
+	n := len(pl.graph.ids)
+	return pl.checked && pl.graph.Usable() && len(pl.static) == n && len(pl.playbook.Steps) == n
+}
+
 // StaticReasons returns, for every step in declaration order, the reasons
 // that block it whatever the state of a run. It is empty when the playbook
-// has more than MaxSteps steps.
+// has more than MaxSteps steps, and for a plan that was not checked.
 func (pl Plan) StaticReasons() [][]Reason {
 	out := make([][]Reason, len(pl.static))
 	for i, rs := range pl.static {
@@ -412,6 +447,11 @@ const (
 	// EnactRefused: the step may not be enacted.
 	EnactRefused EnactVerdict = "refused"
 	// EnactDone: the step completed successfully and is not enacted again.
+	// It is a kind of refusal and never a permission: the reasons hold
+	// CodeStepCompleted with EffectRefuse, and may hold other refusals
+	// beside it (a run that aborted later, an attempt that is denied). It
+	// is the one verdict that does not name the strictest effect among the
+	// reasons: "refused" would hide that the step's work is done.
 	EnactDone EnactVerdict = "done"
 )
 
@@ -419,7 +459,8 @@ const (
 type Enactment struct {
 	// Step is the step asked about.
 	Step string
-	// Verdict is the answer. It is EnactNow only when Reasons is empty.
+	// Verdict is the answer. It is EnactNow only when Reasons is empty. The
+	// zero value "" is no verdict and allows nothing.
 	Verdict EnactVerdict
 	// Reasons lists every reason found, not only the first: the static
 	// ones, then the state of the run, then authority, escalation triggers
@@ -439,8 +480,10 @@ type Enactment struct {
 	Scope []Decision
 }
 
-// Enactable reports whether the step may be enacted now.
-func (e Enactment) Enactable() bool { return e.Verdict == EnactNow }
+// Enactable reports whether the step may be enacted now. It is true for the
+// verdict EnactNow alone and with no reason recorded: not for EnactDone, and
+// not for the zero value.
+func (e Enactment) Enactable() bool { return e.Verdict == EnactNow && len(e.Reasons) == 0 }
 
 // Enactment decides whether one step may be enacted in one state of a run,
 // and gives every reason when it may not.
@@ -459,7 +502,13 @@ func (e Enactment) Enactable() bool { return e.Verdict == EnactNow }
 //
 // The verdict is the strictest effect among the reasons: a refusal, else a
 // wait, else a suspension. A step that waits for another step is not yet
-// asked for a grant.
+// asked for a grant. There is one exception: a step that completed
+// successfully gets the verdict EnactDone whatever other reasons are found.
+// EnactDone is not a permission; the step is not enacted again, and
+// [Enactment.Enactable] is false for it.
+//
+// A plan that was not made by [CheckPlaybook], the zero value included, is
+// refused with CodePlanNotChecked for every step.
 //
 // The escalation triggers a step declares are evaluated before it is
 // enacted, which is when the run lets it begin, and any one that fires
@@ -478,10 +527,16 @@ func (e Enactment) Enactable() bool { return e.Verdict == EnactNow }
 func (pl Plan) Enactment(q StepQuery) Enactment {
 	e := Enactment{Step: q.Step, Authority: Result{Rank: RankNone}}
 	add := func(r Reason) { e.Reasons = append(e.Reasons, r) }
-	i, ok := pl.Graph.lookup(q.Step)
+	i, ok := pl.graph.lookup(q.Step)
 	switch {
-	case !pl.Graph.Usable():
-		add(Reason{Code: pl.Graph.Problem(), Effect: EffectRefuse, Final: true})
+	case !pl.checked:
+		add(Reason{Code: CodePlanNotChecked, Effect: EffectRefuse})
+	case !pl.graph.Usable():
+		add(Reason{Code: pl.graph.Problem(), Effect: EffectRefuse, Final: true})
+	case !pl.sound():
+		// CheckPlaybook never returns such a plan. The case is kept so that
+		// a plan with a check missing is refused and not read.
+		add(Reason{Code: CodePlanNotChecked, Effect: EffectRefuse})
 	case !ok:
 		add(Reason{Code: CodeRunUnknownStep, Effect: EffectRefuse})
 	}
@@ -499,7 +554,7 @@ func (pl Plan) Enactment(q StepQuery) Enactment {
 	}
 
 	// The run.
-	st := pl.Graph.Progress(q.Run, q.Concurrent)
+	st := pl.graph.Progress(q.Run, q.Concurrent)
 	e.Run = st.Status
 	approval := GrantOutcome("")
 	awaitsApproval, beforeEnactment := false, false
@@ -634,25 +689,45 @@ func (pl Plan) Enactment(q StepQuery) Enactment {
 		}
 	}
 
-	// A refusal decides before a wait, and a wait before a suspension: a
-	// grant request is raised when the step's turn has come.
-	e.Verdict = EnactNow
-	rank := map[Effect]int{EffectSuspend: 1, EffectWait: 2, EffectRefuse: 3}
-	worst := 0
-	for _, r := range e.Reasons {
-		worst = max(worst, rank[r.Effect])
-	}
-	switch {
-	case e.Status == StepCompleted && e.Run != RunRefused:
+	e.Verdict = verdict(e.Reasons)
+	if e.Status == StepCompleted && e.Run != RunRefused {
+		// The one verdict that is not the strictest effect: see EnactDone.
 		e.Verdict = EnactDone
-	case worst == 3:
-		e.Verdict = EnactRefused
-	case worst == 2:
-		e.Verdict = EnactWait
-	case worst == 1:
-		e.Verdict = EnactSuspend
 	}
 	return e
+}
+
+// verdict returns the strictest effect among the reasons. A refusal decides
+// before a wait, and a wait before a suspension: a grant request is raised
+// when the step's turn has come. Only an empty list allows the step, and a
+// reason with an effect outside the vocabulary refuses.
+func verdict(reasons []Reason) EnactVerdict {
+	const (
+		none = iota
+		suspend
+		wait
+		refuse
+	)
+	worst := none
+	for _, r := range reasons {
+		switch r.Effect {
+		case EffectSuspend:
+			worst = max(worst, suspend)
+		case EffectWait:
+			worst = max(worst, wait)
+		default:
+			worst = refuse
+		}
+	}
+	switch worst {
+	case none:
+		return EnactNow
+	case suspend:
+		return EnactSuspend
+	case wait:
+		return EnactWait
+	}
+	return EnactRefused
 }
 
 // PlaybookUses is one playbook and the unit ids its steps name with uses.
