@@ -4,9 +4,10 @@
 // Reading is strict and bounded. A file is refused, each time with its own
 // diagnostic code, when it is too large, is not UTF-8, starts with a byte
 // order mark, contains a line break character that YAML 1.2 does not have,
-// is not exactly one YAML document, carries a tag outside the YAML 1.2 core
-// schema, repeats a mapping key, uses a merge key, or grows past the node,
-// text or depth limit once its aliases are expanded.
+// declares a YAML version other than 1.2 or a tag handle, is not exactly one
+// YAML document, carries a tag outside the YAML 1.2 core schema, repeats a
+// mapping key, uses a merge key, or grows past the node, text or depth limit
+// once its aliases are expanded.
 //
 // Scalars are kept as their source text. The package never decides that a
 // value is a number, a date or a boolean; the reader of a field does, from
@@ -125,8 +126,20 @@ func Parse(data []byte, lim Limits) (*Document, []diag.Diagnostic) {
 			"the file contains the character %s, which YAML 1.1 reads as a line break and YAML 1.2 does not", name)
 	}
 
-	docs, ds := load(data, lim)
+	// The directives at the start of the file are judged here, before the
+	// library sees them: it implements YAML 1.1 and refuses "%YAML 1.2".
+	// This comes after the checks above on purpose. scanDirectives reads
+	// lines as YAML 1.2 does, and the library would end a line at NEL, LS
+	// or PS as well.
+	minors, ds := scanDirectives(data)
 	if ds != nil {
+		return nil, ds
+	}
+	docs, head, ds := load(version11(data, minors), lim)
+	if ds != nil {
+		return nil, ds
+	}
+	if ds := checkDirectives(head, len(minors) > 0); ds != nil {
 		return nil, ds
 	}
 	switch len(docs) {
@@ -225,15 +238,181 @@ func invalidUTF8Position(data []byte) (line, col int) {
 	return 0, 0
 }
 
+// The directives of a file.
+//
+// YAML 1.2.2 §6.8: "Each directive is specified on a separate non-indented
+// line starting with the '%' indicator", and there are two, YAML and TAG
+// (productions 82 to 88). §9.1.5: "A directives document begins with some
+// directives followed by an explicit directives end marker line", so a
+// directive stands before a "---". Comment lines may stand before and
+// between directives (productions 82 and 202).
+//
+// A manifest is YAML 1.2 (SPEC §2), so the rule here is narrower than the
+// one §6.8.1 gives a YAML processor, which "must also accept documents with
+// an explicit '%YAML 1.1' directive" and should process a higher minor
+// version with a warning:
+//
+//   - "%YAML 1.2" is read;
+//   - any other version is refused (YAMLVersionUnsupported): a file that
+//     declares 1.1 asks for the 1.1 reading of yes, no, << and NEL, and
+//     nothing says how to read 1.3;
+//   - "%TAG" is refused (TagDirectiveUnsupported): a handle is of use only
+//     for tags outside the core schema, which are refused themselves.
+//
+// The library implements YAML 1.1 and refuses "%YAML 1.2" as incompatible.
+// It cannot be told otherwise, so it is given a copy of the file in which
+// the directive says 1.1: one byte changed, the digit after the point. The
+// length of every line is the same, so every position the library reports
+// is a position in the file as written. The copy is made in Parse, handed
+// to the library as a reader, and dropped; Document.Bytes returns the bytes
+// the caller gave.
+//
+// Two checks keep the changed byte honest. scanDirectives reads only the
+// start of the stream, where nothing but blank lines, comment lines and
+// directives has been seen: a block scalar or a quoted scalar cannot have
+// begun there, so a line that starts with "%" there is a directive and
+// never content. And checkDirectives compares what the library then says it
+// read with what was found: a directive the library honoured and
+// scanDirectives did not see is refused.
+
+// scanDirectives reads the directives at the start of the stream. It
+// returns the offset of the minor version digit of every "%YAML 1.2"
+// directive, or the refusal of the first directive that is not allowed.
+//
+// It stops at the first line that is not blank, a comment or a directive.
+// A directive it cannot read, and a directive with a name other than YAML
+// or TAG, is left to the library, which refuses it.
+func scanDirectives(data []byte) (minors []int, ds []diag.Diagnostic) {
+	for pos, line := 0, 1; pos < len(data); line++ {
+		end := pos + lineLength(data[pos:])
+		text := data[pos:end]
+		if len(text) > 0 && text[0] == '%' {
+			name, rest := directiveWord(text[1:])
+			switch string(name) {
+			case "TAG":
+				return nil, refuse(diag.TagDirectiveUnsupported, line, 1,
+					"the file has a %%TAG directive; a manifest has no use for a tag handle, because tags outside the YAML 1.2 core schema are refused")
+			case "YAML":
+				blanks := len(rest) - len(bytes.TrimLeft(rest, " \t"))
+				version, _ := directiveWord(rest[blanks:])
+				switch {
+				case blanks == 0 || !isVersion(version):
+					// Not a version directive the grammar allows.
+				case string(version) == "1.2":
+					minors = append(minors, pos+1+len(name)+blanks+len("1."))
+				default:
+					return nil, refuse(diag.YAMLVersionUnsupported, line, 1+len(name)+blanks+1,
+						"the file declares YAML %s; a manifest is YAML 1.2, and %%YAML 1.2 is the only version directive that is read",
+						diag.Clip(string(version), diag.MaxValueLength))
+				}
+			}
+		} else if rest := bytes.TrimLeft(text, " \t"); len(rest) > 0 && rest[0] != '#' {
+			break
+		}
+		pos = end + breakLength(data[end:])
+	}
+	return minors, nil
+}
+
+// lineLength returns the number of bytes before the first line break of
+// data, or all of it. YAML 1.2 breaks a line at LF, CR and CR LF.
+func lineLength(data []byte) int {
+	if i := bytes.IndexAny(data, "\r\n"); i >= 0 {
+		return i
+	}
+	return len(data)
+}
+
+// breakLength returns the length of the line break data starts with.
+func breakLength(data []byte) int {
+	switch {
+	case bytes.HasPrefix(data, []byte("\r\n")):
+		return 2
+	case len(data) > 0:
+		return 1
+	}
+	return 0
+}
+
+// directiveWord splits text at its first space or tab.
+func directiveWord(text []byte) (word, rest []byte) {
+	if i := bytes.IndexAny(text, " \t"); i >= 0 {
+		return text[:i], text[i:]
+	}
+	return text, nil
+}
+
+// isVersion reports whether text is a version as a %YAML directive writes
+// it: digits, a point, digits (YAML 1.2.2 production 87).
+func isVersion(text []byte) bool {
+	major, minor, found := bytes.Cut(text, []byte("."))
+	return found && isDigits(major) && isDigits(minor)
+}
+
+func isDigits(text []byte) bool {
+	for _, c := range text {
+		if c < '0' || c > '9' {
+			return false
+		}
+	}
+	return len(text) > 0
+}
+
+// version11 returns the input for the library: data itself when it has no
+// "%YAML 1.2" directive, else a copy in which each one says 1.1. The copy
+// has the length and the line breaks of data, and data is not changed.
+func version11(data []byte, minors []int) []byte {
+	if len(minors) == 0 {
+		return data
+	}
+	copied := bytes.Clone(data)
+	for _, at := range minors {
+		copied[at] = '1'
+	}
+	return copied
+}
+
+// checkDirectives refuses a document whose directives, as the library read
+// them, are not the ones scanDirectives allowed. head is the stream node
+// the library returns before the first document; declared says that
+// scanDirectives found a "%YAML 1.2" directive.
+//
+// The library skips more before a directive than scanDirectives does, a
+// leading "..." line among it, and such a directive reaches this check
+// unjudged. The version it then holds can only be 1.1, which the library
+// took as written.
+func checkDirectives(head *yaml.Node, declared bool) []diag.Diagnostic {
+	if head == nil || head.Stream == nil {
+		return nil
+	}
+	if len(head.Stream.TagDirectives) > 0 {
+		return refuse(diag.TagDirectiveUnsupported, head.Line, head.Column,
+			"the file has a %%TAG directive; a manifest has no use for a tag handle, because tags outside the YAML 1.2 core schema are refused")
+	}
+	switch version := head.Stream.Version; {
+	case version != nil && !declared:
+		return refuse(diag.YAMLVersionUnsupported, head.Line, head.Column,
+			"the file declares YAML %d.%d; a manifest is YAML 1.2, and %%YAML 1.2 at the start of the file is the only version directive that is read",
+			version.Major, version.Minor)
+	case version == nil && declared:
+		// The byte that was changed must be the directive the library
+		// honoured. If it read no directive, it read the byte as something
+		// else, and the document is not the file as written.
+		return refuse(diag.InvalidYAML, head.Line, head.Column, "not valid YAML: the %%YAML directive is not at the start of a document")
+	}
+	return nil
+}
+
 // load runs the YAML library over the input and returns the document nodes
-// of the stream. It stops after the second document: one more than allowed
-// is enough to refuse the file.
-func load(data []byte, lim Limits) (docs []*yaml.Node, ds []diag.Diagnostic) {
+// of the stream, and the stream node that precedes the first of them, which
+// holds its directives. It stops after the second document: one more than
+// allowed is enough to refuse the file.
+func load(data []byte, lim Limits) (docs []*yaml.Node, head *yaml.Node, ds []diag.Diagnostic) {
 	// The library is the one part of the read path this package does not
 	// control. A panic in it must become a refusal, never a crash.
 	defer func() {
 		if r := recover(); r != nil {
-			docs, ds = nil, refuse(diag.InvalidYAML, 0, 0, "the YAML parser failed: %v", r)
+			docs, head, ds = nil, nil, refuse(diag.InvalidYAML, 0, 0, "the YAML parser failed: %v", r)
 		}
 	}()
 
@@ -250,10 +429,14 @@ func load(data []byte, lim Limits) (docs []*yaml.Node, ds []diag.Diagnostic) {
 		// the expansion itself against MaxNodes.
 		loaderlimits.AliasNone(),
 	)
-	loader, err := yaml.NewLoader(bytes.NewReader(data), yaml.WithPlugin(limits))
+	// With stream nodes the library returns a stream node before each
+	// document and one at the end. The one before a document holds the
+	// directives it read for that document.
+	loader, err := yaml.NewLoader(bytes.NewReader(data), yaml.WithPlugin(limits), yaml.WithStreamNodes())
 	if err != nil {
-		return nil, refuse(diag.InvalidYAML, 0, 0, "the YAML parser could not start: %v", err)
+		return nil, nil, refuse(diag.InvalidYAML, 0, 0, "the YAML parser could not start: %v", err)
 	}
+	var stream *yaml.Node
 	for len(docs) < 2 {
 		var n yaml.Node
 		err := loader.Load(&n)
@@ -262,7 +445,7 @@ func load(data []byte, lim Limits) (docs []*yaml.Node, ds []diag.Diagnostic) {
 		}
 		if err != nil {
 			if tooDeep {
-				return nil, refuse(diag.TooDeep, 0, 0, "the document nests deeper than %d levels", lim.MaxDepth)
+				return nil, nil, refuse(diag.TooDeep, 0, 0, "the document nests deeper than %d levels", lim.MaxDepth)
 			}
 			line, col, msg := 0, 0, err.Error()
 			var le *yaml.LoadError
@@ -272,11 +455,18 @@ func load(data []byte, lim Limits) (docs []*yaml.Node, ds []diag.Diagnostic) {
 					msg = le.ContextMsg + ": " + msg
 				}
 			}
-			return nil, refuse(diag.InvalidYAML, line, col, "not valid YAML: %s", msg)
+			return nil, nil, refuse(diag.InvalidYAML, line, col, "not valid YAML: %s", msg)
+		}
+		if n.Kind == yaml.StreamNode {
+			stream = &n
+			continue
+		}
+		if len(docs) == 0 {
+			head = stream
 		}
 		docs = append(docs, &n)
 	}
-	return docs, nil
+	return docs, head, nil
 }
 
 // converted is a converted node with the size and depth of its tree once
