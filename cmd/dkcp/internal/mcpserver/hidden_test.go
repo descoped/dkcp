@@ -558,3 +558,43 @@ func TestNothingTheSDKBuildsNamesAHiddenUnit(t *testing.T) {
 		t.Errorf("the server sent the client messages of its own: %v", pushed)
 	}
 }
+
+// TestNoAnswerMayBeCachedForOthers checks the cache fields the SDK adds to
+// every list and every resource read. Its default lets any intermediary
+// keep an answer and serve it to another client; the answers of this
+// server depend on its gates, the day and a bearer token.
+func TestNoAnswerMayBeCachedForOthers(t *testing.T) {
+	cs := connect(t, docsFixture(), testConfig())
+	bg := context.Background()
+	answers := map[string]func() (any, error){
+		"resources/list":           func() (any, error) { return cs.ListResources(bg, nil) },
+		"resources/templates/list": func() (any, error) { return cs.ListResourceTemplates(bg, nil) },
+		"tools/list":               func() (any, error) { return cs.ListTools(bg, nil) },
+		"prompts/list":             func() (any, error) { return cs.ListPrompts(bg, nil) },
+		"server/discover":          func() (any, error) { return cs.Discover(bg, nil) },
+		"resources/read of the index": func() (any, error) {
+			return cs.ReadResource(bg, &mcp.ReadResourceParams{URI: "knowledge://acme-docs/manifest"})
+		},
+		"resources/read of a unit": func() (any, error) {
+			return cs.ReadResource(bg, &mcp.ReadResourceParams{URI: "knowledge://acme-docs/deploy-guide"})
+		},
+	}
+	for name, ask := range answers {
+		res, err := ask()
+		if err != nil {
+			t.Errorf("%s: %v", name, err)
+			continue
+		}
+		c, ok := res.(interface {
+			GetTTLMs() int
+			GetCacheScope() string
+		})
+		if !ok {
+			t.Errorf("%s: the result has no cache fields", name)
+			continue
+		}
+		if c.GetCacheScope() != "private" || c.GetTTLMs() != 0 {
+			t.Errorf("%s: cacheScope %q, ttlMs %d; want private and 0", name, c.GetCacheScope(), c.GetTTLMs())
+		}
+	}
+}

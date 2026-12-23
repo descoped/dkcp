@@ -150,6 +150,14 @@ func New(ctx context.Context, catalog Catalog, cfg Config) (*Server, error) {
 			Instructions: instructions(manifests[0].Trust.Tier),
 			Logger:       log,
 			PageSize:     cfg.pageSize,
+			// The SDK marks every list and every resource read as cacheable
+			// by anyone ("public") unless told otherwise. What this server
+			// returns depends on its gates, on the day and, over HTTP, on a
+			// bearer token, so nothing between the server and the client may
+			// keep an answer and give it to someone else.
+			SetCacheable: func(_ context.Context, _ mcp.Request, c *mcp.Cacheable) {
+				c.TTLMs, c.CacheScope = 0, "private"
+			},
 			// The lists do not change while the server runs, and the server
 			// sends no log messages to the client.
 			Capabilities: &mcp.ServerCapabilities{
