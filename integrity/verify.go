@@ -3,6 +3,7 @@ package integrity
 import (
 	"context"
 	"errors"
+	"io/fs"
 	"os"
 )
 
@@ -39,6 +40,19 @@ type Result struct {
 	Hints []string
 	// Err is the *Error when Status is StatusError, and nil otherwise.
 	Err error
+	// Bytes is the number of bytes read from files during the run, whether
+	// it ended in a digest or in an error. A caller that bounds the work of
+	// many runs adds it up.
+	Bytes int64
+	// Opened describes the file or the directory the run hashed, taken from
+	// the handle it was read through. It is nil when the run ended before
+	// the unit was opened.
+	//
+	// The run resolves the unit path once, when it opens it. A caller that
+	// has looked at the path itself made another read of the file system,
+	// and compares what it saw with Opened, with os.SameFile, to learn
+	// whether both are the same file.
+	Opened fs.FileInfo
 }
 
 // Verified reports whether the content has the declared digest.
@@ -63,14 +77,20 @@ func (h Hasher) Verify(ctx context.Context, root *os.Root, unitPath string, decl
 	if err != nil {
 		return failed(Digest{}, err)
 	}
-	observed, seen, err := h.hash(ctx, root, unitPath, declared.Algorithm, wantEither)
+	w, err := h.newWalker(ctx, root, unitPath, declared.Algorithm)
 	if err != nil {
 		return failed(declared, err)
 	}
-	if observed == declared {
-		return Result{Status: StatusVerified, Declared: declared, Observed: observed}
+	observed, seen, err := w.run(unitPath, wantEither)
+	if err != nil {
+		r := failed(declared, err)
+		r.Bytes, r.Opened = w.read, w.opened
+		return r
 	}
-	r := Result{Status: StatusMismatch, Code: CodeMismatch, Declared: declared, Observed: observed}
+	if observed == declared {
+		return Result{Status: StatusVerified, Declared: declared, Observed: observed, Bytes: w.read, Opened: w.opened}
+	}
+	r := Result{Status: StatusMismatch, Code: CodeMismatch, Declared: declared, Observed: observed, Bytes: w.read, Opened: w.opened}
 	if seen.crlf {
 		r.Hints = append(r.Hints, HintCRLFSuspected)
 	}

@@ -9,13 +9,17 @@
 // behaviour here follows the fixtures first and the specification second;
 // docs/spec-findings.md records each such choice.
 //
-// The rules are static: they read the manifest and nothing else. Rules that
-// need the file system (a path that does not exist, a content hash that does
-// not match) are not part of this package yet; see Options.
+// The static rules read the manifest and nothing else, and always run. The
+// file system rules compare the manifest with the directory it sits in: a
+// path that names no file, a content hash that does not match, a signature
+// file the manifest does not declare. They run only when Options.Root is
+// set; see FileLimits for their bounds.
 package validate
 
 import (
+	"context"
 	"fmt"
+	"os"
 	"strconv"
 	"strings"
 	"time"
@@ -55,10 +59,42 @@ type Options struct {
 	// depend on the limit. The same manifest always gives the same list.
 	MaxDiagnostics int
 
-	// File system rules are added here in a later version: a root directory
-	// handle that enables the checks for a missing path, a content hash that
-	// does not match and a directory unit that contains the manifest. With
-	// no such field set, Validate never touches the file system.
+	// Root is the directory tree the manifest sits in, and switches the
+	// file system rules on. When it is nil, Validate never touches the file
+	// system and the three fields below are not read.
+	//
+	// Every file is reached through the root, so a unit path or a symbolic
+	// link that leaves it is refused by the operating system. Unit paths
+	// are relative to the directory of the manifest (SPEC §4.3); when
+	// ManifestPath has a directory part, that directory is opened inside
+	// Root and the rules are confined to it. Validate does not close Root.
+	//
+	// The file a unit path names is the one the operating system opens for
+	// it. A ".." in a path is the parent of the directory before it only
+	// when that is a directory and not a symbolic link; a path that goes up
+	// from anything else is reported with path_ambiguous and not looked up.
+	//
+	// The rules report what the manifest says that the tree contradicts.
+	// A file in the tree that no unit names is not reported: finding such
+	// files is the work of package sync.
+	Root *os.Root
+
+	// ManifestPath is the path of the manifest relative to Root, with
+	// forward slashes. Empty means "knowledge.yaml". The file need not
+	// exist: a manifest that is not saved yet is validated against the
+	// place it will have. The signature file is looked for at this path
+	// with ".sig" added (SPEC §16.2a). A path with a ".." segment is
+	// refused with root_unusable.
+	ManifestPath string
+
+	// Context ends the file system rules early when it is cancelled or its
+	// deadline passes; nil means context.Background(). What was not checked
+	// is counted in an info notice with the code file_checks_skipped.
+	Context context.Context
+
+	// Files bounds the work of the file system rules. The zero value
+	// applies the defaults.
+	Files FileLimits
 }
 
 // DefaultMaxDiagnostics is the limit on the number of diagnostics when
@@ -67,6 +103,12 @@ const DefaultMaxDiagnostics = 1000
 
 // Validate returns the diagnostics for a manifest, sorted by source
 // position. The manifest is valid when none of them is an error.
+//
+// With Options.Root set it also applies the file system rules. The same
+// manifest and the same tree give the same diagnostics in the same order on
+// every platform, with two exceptions that the rules name in their
+// comments: a path that differs from a file name only in its Unicode normal
+// form, and a run that a context or a limit ended early.
 //
 // It does not repeat the diagnostics of manifest.Parse; a caller that wants
 // the full picture appends the two lists. A nil manifest gives no
@@ -90,8 +132,9 @@ func Validate(m *manifest.Manifest, opts Options) []diag.Diagnostic {
 	for _, rule := range staticRules {
 		rule(c)
 	}
-	// The seam for file system rules: a second list, run only when Options
-	// carries a root directory.
+	if opts.Root != nil {
+		checkFiles(c)
+	}
 	c.diags.Sort()
 	return c.diags.Diagnostics()
 }

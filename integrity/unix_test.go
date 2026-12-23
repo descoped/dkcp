@@ -127,33 +127,6 @@ func TestEntrySwappedForNamedPipe(t *testing.T) {
 	}
 }
 
-// Rule: opening without waiting does not change what is read from a regular
-// file or listed from a directory.
-func TestOpenReadRegularFile(t *testing.T) {
-	root, _ := newTree(t, map[string]string{"d/a.md": "abc"})
-	f, err := openRead(root, filepath.Join("d", "a.md"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer f.Close()
-	buf := make([]byte, 8)
-	n, err := f.Read(buf)
-	if err != nil || string(buf[:n]) != "abc" {
-		t.Fatalf("read %q, %v", buf[:n], err)
-	}
-	if n, err := f.Read(buf); n != 0 || err == nil {
-		t.Fatalf("at the end of the file: %d, %v, want 0 and io.EOF", n, err)
-	}
-	d, err := openRead(root, "d")
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer d.Close()
-	if entries, err := d.ReadDir(-1); err != nil || len(entries) != 1 {
-		t.Fatalf("entries %v, %v", entries, err)
-	}
-}
-
 // openDescriptors counts the file descriptors the process has open.
 func openDescriptors(t *testing.T) int {
 	t.Helper()

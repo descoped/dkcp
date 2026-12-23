@@ -753,3 +753,120 @@ func TestLargestLimits(t *testing.T) {
 		t.Fatalf("HashDir(.) = %v, %v", got, err)
 	}
 }
+
+// Rule: a result says how many bytes the run read, also when it failed, so
+// that a caller can bound the work of many runs.
+func TestResultCountsBytesRead(t *testing.T) {
+	root, _ := newTree(t, map[string]string{"a.md": "abc", "unit/x.md": "12345", "unit/sub/y.md": "67", "big/a.md": "0123456789"})
+	cases := []struct {
+		name   string
+		h      Hasher
+		path   string
+		status Status
+		bytes  int64
+	}{
+		{"file", Hasher{}, "a.md", StatusMismatch, 3},
+		{"directory", Hasher{}, "unit", StatusMismatch, 7},
+		{"missing", Hasher{}, "none.md", StatusError, 0},
+		// The size is known before the file is read, so nothing is read.
+		{"file over the limit", Hasher{MaxFileSize: 4}, "big/a.md", StatusError, 0},
+		// The total is known only after the files are read.
+		{"directory over the total", Hasher{MaxTotalSize: 6}, "unit", StatusError, 7},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			r := c.h.Verify(bg, root, c.path, Digest{SHA256, emptySHA256})
+			if r.Status != c.status || r.Bytes != c.bytes {
+				t.Fatalf("status %s (%s), %d bytes; want %s and %d bytes", r.Status, r.Code, r.Bytes, c.status, c.bytes)
+			}
+		})
+	}
+	if r := Verify(bg, root, "a.md", Digest{SHA256, abcSHA256}); !r.Verified() || r.Bytes != 3 {
+		t.Fatalf("a verified file: %+v", r)
+	}
+}
+
+// Rule: Result.Opened is the file or the directory the run read, so a
+// caller that looked at the path itself can tell whether both saw the same
+// one. For a path that is a symbolic link it is the target. It is nil when
+// nothing was opened.
+func TestResultOpenedIsWhatWasHashed(t *testing.T) {
+	root, dir := newTree(t, map[string]string{"a.md": "abc", "b.md": "abc", "unit/x.md": "1", "other/x.md": "1"})
+	links := true
+	if err := os.Symlink("a.md", filepath.Join(dir, "link.md")); err != nil {
+		links = false
+	} else if err := os.Symlink("unit", filepath.Join(dir, "linkdir")); err != nil {
+		t.Fatal(err)
+	}
+	cases := []struct {
+		name, path, same, other string
+		link                    bool
+	}{
+		{"file", "a.md", "a.md", "b.md", false},
+		{"directory", "unit", "unit", "other", false},
+		{"directory with a slash", "unit/", "unit", "other", false},
+		{"link to a file", "link.md", "a.md", "b.md", true},
+		{"link to a directory", "linkdir", "unit", "other", true},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			if c.link && !links {
+				t.Skip("cannot create a symbolic link here")
+			}
+			r := Verify(bg, root, c.path, Digest{SHA256, emptySHA256})
+			if r.Status != StatusMismatch || r.Opened == nil {
+				t.Fatalf("status %s (%s), opened %v", r.Status, r.Code, r.Opened)
+			}
+			same, err := root.Stat(c.same)
+			if err != nil {
+				t.Fatal(err)
+			}
+			other, err := root.Stat(c.other)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !os.SameFile(r.Opened, same) {
+				t.Errorf("Opened is not %s", c.same)
+			}
+			if os.SameFile(r.Opened, other) {
+				t.Errorf("Opened is %s", c.other)
+			}
+		})
+	}
+	if r := Verify(bg, root, "none.md", Digest{SHA256, emptySHA256}); r.Status != StatusError || r.Opened != nil {
+		t.Errorf("a missing path: status %s, opened %v", r.Status, r.Opened)
+	}
+	// A run that fails after the open still says what it opened.
+	if r := (Hasher{MaxFileSize: 2}).Verify(bg, root, "a.md", Digest{SHA256, emptySHA256}); r.Code != CodeTooLarge || r.Opened == nil {
+		t.Errorf("a file over the limit: code %s, opened %v", r.Code, r.Opened)
+	}
+}
+
+// Rule: a directory is walked in name order, whatever order the file system
+// lists it in. A run that fails then fails at the same entry and after the
+// same bytes read on every file system, so a caller that adds up
+// Result.Bytes gets the same sum.
+func TestDirectoryIsWalkedInNameOrder(t *testing.T) {
+	files := map[string]string{}
+	// Enough names that no file system lists them sorted by accident, each
+	// with one byte, and one file over the limit in the middle of them.
+	for i := 0; i < 200; i++ {
+		files[fmt.Sprintf("unit/f%03d", (i*7919)%1000)] = "x"
+	}
+	files["unit/f500-large"] = "0123456789"
+	before := 0
+	for name := range files {
+		if name < "unit/f500-large" {
+			before++
+		}
+	}
+	root, _ := newTree(t, files)
+	r := Hasher{MaxFileSize: 5}.Verify(bg, root, "unit", Digest{SHA256, emptySHA256})
+	var e *Error
+	if r.Code != CodeTooLarge || !errors.As(r.Err, &e) || e.Path != "unit/f500-large" {
+		t.Fatalf("code %s, error %v; want %s at unit/f500-large", r.Code, r.Err, CodeTooLarge)
+	}
+	if r.Bytes != int64(before) {
+		t.Errorf("%d bytes were read before the failure, want %d: one for each file that sorts before the large one", r.Bytes, before)
+	}
+}

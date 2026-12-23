@@ -49,7 +49,9 @@ positions), `manifest` (typed model), `validate`, `query`, `temporal`, `integrit
 (envelope, registry, verify, sign), `trust` (allowlist, tiers), `governance`, `compose`, `render`, `federation`,
 `yamledit` (byte-exact edits of a YAML file), `sync`. Dependencies point one way: `diag`, `integrity`, `temporal`,
 `governance`, `signature` and `yamledit` know nothing above them; `document` knows only `diag`; `manifest` knows
-only `document` and `diag`; `validate` adds `temporal` and `federation/netguard`.
+only `document` and `diag`; `validate` adds `temporal`, `federation/netguard`, `integrity` and `signature` (the
+envelope parser only, never a trust decision). `internal/rootfs` holds the two file-system helpers that `integrity`
+and `validate` share.
 
 ## Commands
 

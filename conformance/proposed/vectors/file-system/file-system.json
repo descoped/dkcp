@@ -1,0 +1,1426 @@
+{
+  "_note": "Findings F1 to F11 in docs/spec-findings.md, with T2, T4, P6, V5 and L1. Each vector is a small tree with a manifest in it, and the diagnostics a validator gives when it compares the two. `files` describes the tree in the format of content-hash/content-hash.json, with one more kind of node: `content` is UTF-8 text written as is, `symlink` a link target, `directory` an empty directory, `hardlink` a second name of an existing file. The manifest is the file `manifest` names (default knowledge.yaml), and its directory is the root: a path may not leave it. As in content-hash.json, a vector with `open: true` pins today's answer on a point the spec leaves open, and a vector with `skip_on` is not run on the named operating systems; no vector here uses either, because every vector gives the same result on every platform. `diagnostics` is the complete list for the manifest, in order: sorted by line, then column, then code. `basis` says whether the specification states the outcome (`spec`) or is silent and the vector pins the resolution of the finding (`proposal`). Every digest was computed with Python's hashlib, not with the code under test; the expected diagnostics were written by hand.",
+  "finding": "F1 to F11, T2, T4, P6, V5, L1",
+  "spec": "SPEC.md §3.2, §4.3, §4.10, §4.21, §7, §14, §16.2a",
+  "vectors": [
+    {
+      "name": "tree-agrees",
+      "finding": "F1",
+      "basis": "spec",
+      "note": "Every path exists, every hash matches, the size is right and the signature is declared: no diagnostic.",
+      "files": [
+        {
+          "path": "knowledge.yaml",
+          "content": "kcp_version: \"0.34\"\nproject: p\ntrust: {content_integrity: {signing: {enabled: true, method: jws, key_id: k1}}}\nunits:\n  - {id: a, path: \"a.md\", intent: i, scope: global, audience: [agent], content_hash: {algorithm: sha256, value: \"87428fc522803d31065e7bce3cf03fe475096631e5e07bbd7a0fde60c4cf25c7\"}, hints: {size_bytes: 2}}\n  - {id: docs, path: \"docs/\", intent: i, scope: global, audience: [agent], content_hash: {algorithm: sha256, value: \"6b8866b2bb4ab259d25ca41e8a65a80d8104c35d11772ce474d40d8a368838f7\"}}\n"
+        },
+        {
+          "path": "a.md",
+          "content": "a\n"
+        },
+        {
+          "path": "docs/a.md",
+          "content": "a\n"
+        },
+        {
+          "path": "docs/sub/b.md",
+          "content": "b\n"
+        },
+        {
+          "path": "knowledge.yaml.sig",
+          "content": "{\"key_id\": \"k1\", \"algorithm\": \"EdDSA\", \"public_key\": \"AAAA\", \"signature\": \"AAAA\"}"
+        }
+      ],
+      "valid": true,
+      "diagnostics": []
+    },
+    {
+      "name": "path-missing",
+      "finding": "F1",
+      "basis": "spec",
+      "note": "SPEC.md:1758 and :3668: a path that does not exist is a warning and the manifest stays valid.",
+      "files": [
+        {
+          "path": "knowledge.yaml",
+          "content": "kcp_version: \"0.34\"\nproject: p\nunits:\n  - {id: a, path: \"a.md\", intent: i, scope: global, audience: [agent]}\n  - {id: b, path: \"b.md\", intent: i, scope: global, audience: [agent]}\n"
+        },
+        {
+          "path": "a.md",
+          "content": "a\n"
+        }
+      ],
+      "valid": true,
+      "diagnostics": [
+        {
+          "code": "path_not_found",
+          "severity": "warning",
+          "unit": "b"
+        }
+      ]
+    },
+    {
+      "name": "path-missing-parent-is-a-file",
+      "finding": "F1",
+      "basis": "spec",
+      "note": "A path through a file names nothing.",
+      "files": [
+        {
+          "path": "knowledge.yaml",
+          "content": "kcp_version: \"0.34\"\nproject: p\nunits:\n  - {id: a, path: \"a.md/b.md\", intent: i, scope: global, audience: [agent]}\n"
+        },
+        {
+          "path": "a.md",
+          "content": "a\n"
+        }
+      ],
+      "valid": true,
+      "diagnostics": [
+        {
+          "code": "path_not_found",
+          "severity": "warning",
+          "unit": "a"
+        }
+      ]
+    },
+    {
+      "name": "path-up-from-directory",
+      "finding": "F11",
+      "basis": "proposal",
+      "note": "A .. after a directory that is not a symbolic link is that directory's parent, for the file system and as text: docs/../x.md is x.md. The hash of x.md verifies.",
+      "files": [
+        {
+          "path": "knowledge.yaml",
+          "content": "kcp_version: \"0.34\"\nproject: p\nunits:\n  - {id: a, path: \"docs/../x.md\", intent: i, scope: global, audience: [agent], content_hash: {algorithm: sha256, value: \"53175bcc0524f37b47062fafdda28e3f8eb91d519ca0a184ca71bbebe72f969a\"}}\n  - {id: b, path: \"docs/sub/../x.md\", intent: i, scope: global, audience: [agent], content_hash: {algorithm: sha256, value: \"0dab0d00b42ecf3a4310f25bf4ee14cc4e428eba673717b51cead334e507e61b\"}}\n"
+        },
+        {
+          "path": "x.md",
+          "content": "root\n"
+        },
+        {
+          "path": "docs/x.md",
+          "content": "docs\n"
+        },
+        {
+          "path": "docs/sub/b.md",
+          "content": "b\n"
+        }
+      ],
+      "valid": true,
+      "diagnostics": []
+    },
+    {
+      "name": "path-up-from-symlink",
+      "finding": "F11",
+      "basis": "proposal",
+      "note": "link names docs/sub. For the file system link/../x.md is docs/x.md, the file beside the link's target; as text, and on Windows, it is x.md (finding L1). One text names two files, so it is a warning, nothing is looked at, and a declared hash is not verified, whichever of the two files it is the digest of.",
+      "files": [
+        {
+          "path": "knowledge.yaml",
+          "content": "kcp_version: \"0.34\"\nproject: p\nunits:\n  - {id: a, path: \"link/../x.md\", intent: i, scope: global, audience: [agent], content_hash: {algorithm: sha256, value: \"0dab0d00b42ecf3a4310f25bf4ee14cc4e428eba673717b51cead334e507e61b\"}}\n  - {id: b, path: \"link/../x.md\", intent: i, scope: global, audience: [agent], content_hash: {algorithm: sha256, value: \"53175bcc0524f37b47062fafdda28e3f8eb91d519ca0a184ca71bbebe72f969a\"}}\n  - {id: c, path: \"link/../x.md\", intent: i, scope: global, audience: [agent]}\n"
+        },
+        {
+          "path": "x.md",
+          "content": "root\n"
+        },
+        {
+          "path": "docs/x.md",
+          "content": "docs\n"
+        },
+        {
+          "path": "docs/sub/b.md",
+          "content": "b\n"
+        },
+        {
+          "path": "link",
+          "symlink": "docs/sub"
+        }
+      ],
+      "valid": false,
+      "diagnostics": [
+        {
+          "code": "path_ambiguous",
+          "severity": "warning",
+          "unit": "a"
+        },
+        {
+          "code": "content_hash_not_verified",
+          "severity": "error",
+          "unit": "a"
+        },
+        {
+          "code": "path_ambiguous",
+          "severity": "warning",
+          "unit": "b"
+        },
+        {
+          "code": "content_hash_not_verified",
+          "severity": "error",
+          "unit": "b"
+        },
+        {
+          "code": "path_ambiguous",
+          "severity": "warning",
+          "unit": "c"
+        }
+      ]
+    },
+    {
+      "name": "path-up-from-symlink-is-not-a-duplicate",
+      "finding": "F11",
+      "basis": "proposal",
+      "note": "Such a path is not compared with the other units: neither x.md nor docs/x.md is claimed as the same file.",
+      "files": [
+        {
+          "path": "knowledge.yaml",
+          "content": "kcp_version: \"0.34\"\nproject: p\nunits:\n  - {id: a, path: \"x.md\", intent: i, scope: global, audience: [agent]}\n  - {id: b, path: \"docs/x.md\", intent: i, scope: global, audience: [agent]}\n  - {id: c, path: \"link/../x.md\", intent: i, scope: global, audience: [agent]}\n"
+        },
+        {
+          "path": "x.md",
+          "content": "root\n"
+        },
+        {
+          "path": "docs/x.md",
+          "content": "docs\n"
+        },
+        {
+          "path": "docs/sub/b.md",
+          "content": "b\n"
+        },
+        {
+          "path": "link",
+          "symlink": "docs/sub"
+        }
+      ],
+      "valid": true,
+      "diagnostics": [
+        {
+          "code": "path_ambiguous",
+          "severity": "warning",
+          "unit": "c"
+        }
+      ]
+    },
+    {
+      "name": "path-up-from-missing-name",
+      "finding": "F11",
+      "basis": "proposal",
+      "note": "Nothing is at missing. The file system finds nothing for missing/../x.md; as text, and on Windows, it is x.md.",
+      "files": [
+        {
+          "path": "knowledge.yaml",
+          "content": "kcp_version: \"0.34\"\nproject: p\nunits:\n  - {id: a, path: \"missing/../x.md\", intent: i, scope: global, audience: [agent]}\n"
+        },
+        {
+          "path": "x.md",
+          "content": "root\n"
+        },
+        {
+          "path": "docs/x.md",
+          "content": "docs\n"
+        },
+        {
+          "path": "docs/sub/b.md",
+          "content": "b\n"
+        }
+      ],
+      "valid": true,
+      "diagnostics": [
+        {
+          "code": "path_ambiguous",
+          "severity": "warning",
+          "unit": "a"
+        }
+      ]
+    },
+    {
+      "name": "path-up-from-file",
+      "finding": "F11",
+      "basis": "proposal",
+      "note": "The same when the name is a file.",
+      "files": [
+        {
+          "path": "knowledge.yaml",
+          "content": "kcp_version: \"0.34\"\nproject: p\nunits:\n  - {id: a, path: \"x.md/../x.md\", intent: i, scope: global, audience: [agent], content_hash: {algorithm: sha256, value: \"53175bcc0524f37b47062fafdda28e3f8eb91d519ca0a184ca71bbebe72f969a\"}}\n"
+        },
+        {
+          "path": "x.md",
+          "content": "root\n"
+        },
+        {
+          "path": "docs/x.md",
+          "content": "docs\n"
+        },
+        {
+          "path": "docs/sub/b.md",
+          "content": "b\n"
+        }
+      ],
+      "valid": false,
+      "diagnostics": [
+        {
+          "code": "path_ambiguous",
+          "severity": "warning",
+          "unit": "a"
+        },
+        {
+          "code": "content_hash_not_verified",
+          "severity": "error",
+          "unit": "a"
+        }
+      ]
+    },
+    {
+      "name": "path-up-from-symlink-that-leaves-root",
+      "finding": "F4",
+      "basis": "proposal",
+      "note": "A link that leaves the root is reported as that, also when the path goes up from it.",
+      "files": [
+        {
+          "path": "knowledge.yaml",
+          "content": "kcp_version: \"0.34\"\nproject: p\nunits:\n  - {id: a, path: \"up/../x.md\", intent: i, scope: global, audience: [agent]}\n"
+        },
+        {
+          "path": "x.md",
+          "content": "root\n"
+        },
+        {
+          "path": "docs/x.md",
+          "content": "docs\n"
+        },
+        {
+          "path": "docs/sub/b.md",
+          "content": "b\n"
+        },
+        {
+          "path": "up",
+          "symlink": ".."
+        }
+      ],
+      "valid": false,
+      "diagnostics": [
+        {
+          "code": "path_symlink_escapes_root",
+          "severity": "error",
+          "unit": "a"
+        }
+      ]
+    },
+    {
+      "name": "path-up-below-a-symlink",
+      "finding": "F11",
+      "basis": "proposal",
+      "note": "beside names docs. beside/sub/../x.md goes up from a directory, so it is docs/x.md for every reader; the link on the way is reported as a link.",
+      "files": [
+        {
+          "path": "knowledge.yaml",
+          "content": "kcp_version: \"0.34\"\nproject: p\nunits:\n  - {id: a, path: \"beside/sub/../x.md\", intent: i, scope: global, audience: [agent], content_hash: {algorithm: sha256, value: \"0dab0d00b42ecf3a4310f25bf4ee14cc4e428eba673717b51cead334e507e61b\"}}\n"
+        },
+        {
+          "path": "x.md",
+          "content": "root\n"
+        },
+        {
+          "path": "docs/x.md",
+          "content": "docs\n"
+        },
+        {
+          "path": "docs/sub/b.md",
+          "content": "b\n"
+        },
+        {
+          "path": "beside",
+          "symlink": "docs"
+        }
+      ],
+      "valid": true,
+      "diagnostics": [
+        {
+          "code": "path_symlink",
+          "severity": "warning",
+          "unit": "a"
+        }
+      ]
+    },
+    {
+      "name": "path-directory-without-slash",
+      "finding": "F2",
+      "basis": "proposal",
+      "note": "SPEC.md:1751 calls the target the content file. A directory named without a trailing slash and without a content_hash is a warning.",
+      "files": [
+        {
+          "path": "knowledge.yaml",
+          "content": "kcp_version: \"0.34\"\nproject: p\nunits:\n  - {id: a, path: \"docs\", intent: i, scope: global, audience: [agent]}\n"
+        },
+        {
+          "path": "docs/a.md",
+          "content": "a\n"
+        },
+        {
+          "path": "docs/sub/b.md",
+          "content": "b\n"
+        }
+      ],
+      "valid": true,
+      "diagnostics": [
+        {
+          "code": "path_is_directory",
+          "severity": "warning",
+          "unit": "a"
+        }
+      ]
+    },
+    {
+      "name": "path-directory-with-slash",
+      "finding": "F2",
+      "basis": "proposal",
+      "note": "A trailing slash says a directory is meant, as in the one directory unit of the specification (SPEC.md:3478).",
+      "files": [
+        {
+          "path": "knowledge.yaml",
+          "content": "kcp_version: \"0.34\"\nproject: p\nunits:\n  - {id: a, path: \"docs/\", intent: i, scope: global, audience: [agent]}\n"
+        },
+        {
+          "path": "docs/a.md",
+          "content": "a\n"
+        },
+        {
+          "path": "docs/sub/b.md",
+          "content": "b\n"
+        }
+      ],
+      "valid": true,
+      "diagnostics": []
+    },
+    {
+      "name": "path-directory-with-hash",
+      "finding": "F2",
+      "basis": "proposal",
+      "note": "A content_hash on a directory is defined (SPEC.md:3490), so the unit says a directory is meant. Finding I2: the entry on disk selects the digest rule, with or without the slash.",
+      "files": [
+        {
+          "path": "knowledge.yaml",
+          "content": "kcp_version: \"0.34\"\nproject: p\nunits:\n  - {id: a, path: \"docs\", intent: i, scope: global, audience: [agent], content_hash: {algorithm: sha256, value: \"6b8866b2bb4ab259d25ca41e8a65a80d8104c35d11772ce474d40d8a368838f7\"}}\n"
+        },
+        {
+          "path": "docs/a.md",
+          "content": "a\n"
+        },
+        {
+          "path": "docs/sub/b.md",
+          "content": "b\n"
+        }
+      ],
+      "valid": true,
+      "diagnostics": []
+    },
+    {
+      "name": "path-file-with-slash",
+      "finding": "F2",
+      "basis": "proposal",
+      "note": "A trailing slash on a file is a warning. The hash is still verified as a file hash.",
+      "files": [
+        {
+          "path": "knowledge.yaml",
+          "content": "kcp_version: \"0.34\"\nproject: p\nunits:\n  - {id: a, path: \"a.md/\", intent: i, scope: global, audience: [agent], content_hash: {algorithm: sha256, value: \"87428fc522803d31065e7bce3cf03fe475096631e5e07bbd7a0fde60c4cf25c7\"}}\n"
+        },
+        {
+          "path": "a.md",
+          "content": "a\n"
+        }
+      ],
+      "valid": true,
+      "diagnostics": [
+        {
+          "code": "path_not_directory",
+          "severity": "warning",
+          "unit": "a"
+        }
+      ]
+    },
+    {
+      "name": "path-symlink-inside",
+      "finding": "F4",
+      "basis": "proposal",
+      "note": "A unit path that is a symbolic link inside the manifest's directory is followed, as finding T4 recommends, and reported. The hash of the target is verified.",
+      "files": [
+        {
+          "path": "knowledge.yaml",
+          "content": "kcp_version: \"0.34\"\nproject: p\nunits:\n  - {id: a, path: \"link.md\", intent: i, scope: global, audience: [agent], content_hash: {algorithm: sha256, value: \"87428fc522803d31065e7bce3cf03fe475096631e5e07bbd7a0fde60c4cf25c7\"}}\n"
+        },
+        {
+          "path": "a.md",
+          "content": "a\n"
+        },
+        {
+          "path": "link.md",
+          "symlink": "a.md"
+        }
+      ],
+      "valid": true,
+      "diagnostics": [
+        {
+          "code": "path_symlink",
+          "severity": "warning",
+          "unit": "a"
+        }
+      ]
+    },
+    {
+      "name": "path-symlink-on-the-way",
+      "finding": "F4",
+      "basis": "proposal",
+      "note": "The same for a directory on the way that is a link.",
+      "files": [
+        {
+          "path": "knowledge.yaml",
+          "content": "kcp_version: \"0.34\"\nproject: p\nunits:\n  - {id: a, path: \"d/a.md\", intent: i, scope: global, audience: [agent]}\n"
+        },
+        {
+          "path": "docs/a.md",
+          "content": "a\n"
+        },
+        {
+          "path": "docs/sub/b.md",
+          "content": "b\n"
+        },
+        {
+          "path": "d",
+          "symlink": "docs"
+        }
+      ],
+      "valid": true,
+      "diagnostics": [
+        {
+          "code": "path_symlink",
+          "severity": "warning",
+          "unit": "a"
+        }
+      ]
+    },
+    {
+      "name": "path-symlink-to-nothing",
+      "finding": "F4",
+      "basis": "proposal",
+      "note": "A link whose target does not exist is a link and a missing path.",
+      "files": [
+        {
+          "path": "knowledge.yaml",
+          "content": "kcp_version: \"0.34\"\nproject: p\nunits:\n  - {id: a, path: \"link.md\", intent: i, scope: global, audience: [agent]}\n"
+        },
+        {
+          "path": "link.md",
+          "symlink": "gone.md"
+        }
+      ],
+      "valid": true,
+      "diagnostics": [
+        {
+          "code": "path_not_found",
+          "severity": "warning",
+          "unit": "a"
+        },
+        {
+          "code": "path_symlink",
+          "severity": "warning",
+          "unit": "a"
+        }
+      ]
+    },
+    {
+      "name": "path-symlink-leaves-root",
+      "finding": "F4",
+      "basis": "proposal",
+      "note": "SPEC.md:3943: a parser MUST NOT resolve a path that traverses outside the manifest's root directory. A link does what .. does, so it is an error (finding P6), and the declared hash is not verified.",
+      "files": [
+        {
+          "path": "knowledge.yaml",
+          "content": "kcp_version: \"0.34\"\nproject: p\nunits:\n  - {id: a, path: \"out.md\", intent: i, scope: global, audience: [agent], content_hash: {algorithm: sha256, value: \"87428fc522803d31065e7bce3cf03fe475096631e5e07bbd7a0fde60c4cf25c7\"}}\n"
+        },
+        {
+          "path": "out.md",
+          "symlink": "../outside.md"
+        }
+      ],
+      "valid": false,
+      "diagnostics": [
+        {
+          "code": "path_symlink_escapes_root",
+          "severity": "error",
+          "unit": "a"
+        },
+        {
+          "code": "content_hash_not_verified",
+          "severity": "error",
+          "unit": "a"
+        }
+      ]
+    },
+    {
+      "name": "path-directory-symlink-leaves-root",
+      "finding": "F4",
+      "basis": "proposal",
+      "note": "The same for a directory link on the way.",
+      "files": [
+        {
+          "path": "knowledge.yaml",
+          "content": "kcp_version: \"0.34\"\nproject: p\nunits:\n  - {id: a, path: \"up/x.md\", intent: i, scope: global, audience: [agent]}\n"
+        },
+        {
+          "path": "up",
+          "symlink": ".."
+        }
+      ],
+      "valid": false,
+      "diagnostics": [
+        {
+          "code": "path_symlink_escapes_root",
+          "severity": "error",
+          "unit": "a"
+        }
+      ]
+    },
+    {
+      "name": "path-case-mismatch-file",
+      "finding": "F3",
+      "basis": "proposal",
+      "note": "The path differs from the name on disk only in letter case. The result is the same where the file system ignores case (the file is found) and where it does not (it is not): a warning, and the file is not checked further.",
+      "files": [
+        {
+          "path": "knowledge.yaml",
+          "content": "kcp_version: \"0.34\"\nproject: p\nunits:\n  - {id: a, path: \"readme.md\", intent: i, scope: global, audience: [agent]}\n"
+        },
+        {
+          "path": "README.md",
+          "content": "r\n"
+        }
+      ],
+      "valid": true,
+      "diagnostics": [
+        {
+          "code": "path_case_mismatch",
+          "severity": "warning",
+          "unit": "a"
+        }
+      ]
+    },
+    {
+      "name": "path-case-mismatch-directory",
+      "finding": "F3",
+      "basis": "proposal",
+      "note": "The same for a directory on the way. With a declared hash, the hash is reported as not verified.",
+      "files": [
+        {
+          "path": "knowledge.yaml",
+          "content": "kcp_version: \"0.34\"\nproject: p\nunits:\n  - {id: a, path: \"docs/a.md\", intent: i, scope: global, audience: [agent], content_hash: {algorithm: sha256, value: \"87428fc522803d31065e7bce3cf03fe475096631e5e07bbd7a0fde60c4cf25c7\"}}\n"
+        },
+        {
+          "path": "Docs/a.md",
+          "content": "a\n"
+        }
+      ],
+      "valid": false,
+      "diagnostics": [
+        {
+          "code": "path_case_mismatch",
+          "severity": "warning",
+          "unit": "a"
+        },
+        {
+          "code": "content_hash_not_verified",
+          "severity": "error",
+          "unit": "a"
+        }
+      ]
+    },
+    {
+      "name": "path-case-mismatch-beyond-ascii",
+      "finding": "F3",
+      "basis": "proposal",
+      "note": "Letter case is compared by Unicode simple case folding.",
+      "files": [
+        {
+          "path": "knowledge.yaml",
+          "content": "kcp_version: \"0.34\"\nproject: p\nunits:\n  - {id: a, path: \"bl\\u00e5b\\u00e6r.md\", intent: i, scope: global, audience: [agent]}\n"
+        },
+        {
+          "path": "BLÅBÆR.md",
+          "content": "b\n"
+        }
+      ],
+      "valid": true,
+      "diagnostics": [
+        {
+          "code": "path_case_mismatch",
+          "severity": "warning",
+          "unit": "a"
+        }
+      ]
+    },
+    {
+      "name": "path-not-portable-character",
+      "finding": "F5",
+      "basis": "proposal",
+      "note": "A segment with a character Windows does not allow in a file name is reported from the text, and the file system is not consulted, so the result is the same on every platform.",
+      "files": [
+        {
+          "path": "knowledge.yaml",
+          "content": "kcp_version: \"0.34\"\nproject: p\nunits:\n  - {id: a, path: \"what?.md\", intent: i, scope: global, audience: [agent]}\n"
+        },
+        {
+          "path": "a.md",
+          "content": "a\n"
+        }
+      ],
+      "valid": true,
+      "diagnostics": [
+        {
+          "code": "path_not_portable",
+          "severity": "warning",
+          "unit": "a"
+        }
+      ]
+    },
+    {
+      "name": "path-not-portable-device-name",
+      "finding": "F5",
+      "basis": "proposal",
+      "note": "A device name of Windows, with any extension and in any letter case.",
+      "files": [
+        {
+          "path": "knowledge.yaml",
+          "content": "kcp_version: \"0.34\"\nproject: p\nunits:\n  - {id: a, path: \"docs/NUL.md\", intent: i, scope: global, audience: [agent]}\n  - {id: b, path: \"aux\", intent: i, scope: global, audience: [agent]}\n  - {id: c, path: \"console.md\", intent: i, scope: global, audience: [agent]}\n"
+        },
+        {
+          "path": "a.md",
+          "content": "a\n"
+        }
+      ],
+      "valid": true,
+      "diagnostics": [
+        {
+          "code": "path_not_portable",
+          "severity": "warning",
+          "unit": "a"
+        },
+        {
+          "code": "path_not_portable",
+          "severity": "warning",
+          "unit": "b"
+        },
+        {
+          "code": "path_not_found",
+          "severity": "warning",
+          "unit": "c"
+        }
+      ]
+    },
+    {
+      "name": "path-not-portable-trailing-dot",
+      "finding": "F5",
+      "basis": "proposal",
+      "note": "A segment that ends in a dot or a space.",
+      "files": [
+        {
+          "path": "knowledge.yaml",
+          "content": "kcp_version: \"0.34\"\nproject: p\nunits:\n  - {id: a, path: \"docs./a.md\", intent: i, scope: global, audience: [agent], content_hash: {algorithm: sha256, value: \"87428fc522803d31065e7bce3cf03fe475096631e5e07bbd7a0fde60c4cf25c7\"}}\n"
+        },
+        {
+          "path": "a.md",
+          "content": "a\n"
+        }
+      ],
+      "valid": false,
+      "diagnostics": [
+        {
+          "code": "path_not_portable",
+          "severity": "warning",
+          "unit": "a"
+        },
+        {
+          "code": "content_hash_not_verified",
+          "severity": "error",
+          "unit": "a"
+        }
+      ]
+    },
+    {
+      "name": "duplicate-path-same-text",
+      "finding": "F7",
+      "basis": "proposal",
+      "note": "Two units name one file. The later unit is reported.",
+      "files": [
+        {
+          "path": "knowledge.yaml",
+          "content": "kcp_version: \"0.34\"\nproject: p\nunits:\n  - {id: a, path: \"a.md\", intent: i, scope: global, audience: [agent]}\n  - {id: b, path: \"a.md\", intent: i, scope: global, audience: [agent]}\n"
+        },
+        {
+          "path": "a.md",
+          "content": "a\n"
+        }
+      ],
+      "valid": true,
+      "diagnostics": [
+        {
+          "code": "duplicate_unit_path",
+          "severity": "warning",
+          "unit": "b"
+        }
+      ]
+    },
+    {
+      "name": "duplicate-path-after-cleaning",
+      "finding": "F7",
+      "basis": "proposal",
+      "note": "The paths are compared after repeated slashes and dot segments are removed, where a .. goes up from a directory; a directory with and without its slash is one path.",
+      "files": [
+        {
+          "path": "knowledge.yaml",
+          "content": "kcp_version: \"0.34\"\nproject: p\nunits:\n  - {id: a, path: \"a.md\", intent: i, scope: global, audience: [agent]}\n  - {id: b, path: \"./docs/..//a.md\", intent: i, scope: global, audience: [agent]}\n  - {id: c, path: \"docs/\", intent: i, scope: global, audience: [agent]}\n  - {id: d, path: \"docs\", intent: i, scope: global, audience: [agent]}\n"
+        },
+        {
+          "path": "a.md",
+          "content": "a\n"
+        },
+        {
+          "path": "docs/a.md",
+          "content": "a\n"
+        },
+        {
+          "path": "docs/sub/b.md",
+          "content": "b\n"
+        }
+      ],
+      "valid": true,
+      "diagnostics": [
+        {
+          "code": "duplicate_unit_path",
+          "severity": "warning",
+          "unit": "b"
+        },
+        {
+          "code": "duplicate_unit_path",
+          "severity": "warning",
+          "unit": "d"
+        },
+        {
+          "code": "path_is_directory",
+          "severity": "warning",
+          "unit": "d"
+        }
+      ]
+    },
+    {
+      "name": "duplicate-path-hard-link",
+      "finding": "F7",
+      "basis": "proposal",
+      "note": "Two paths to one file, found by the identity of the file.",
+      "files": [
+        {
+          "path": "knowledge.yaml",
+          "content": "kcp_version: \"0.34\"\nproject: p\nunits:\n  - {id: a, path: \"a.md\", intent: i, scope: global, audience: [agent]}\n  - {id: b, path: \"b.md\", intent: i, scope: global, audience: [agent]}\n"
+        },
+        {
+          "path": "a.md",
+          "content": "a\n"
+        },
+        {
+          "path": "b.md",
+          "hardlink": "a.md"
+        }
+      ],
+      "valid": true,
+      "diagnostics": [
+        {
+          "code": "duplicate_unit_path",
+          "severity": "warning",
+          "unit": "b"
+        }
+      ]
+    },
+    {
+      "name": "duplicate-path-symlink",
+      "finding": "F7",
+      "basis": "proposal",
+      "note": "A link to a file another unit names.",
+      "files": [
+        {
+          "path": "knowledge.yaml",
+          "content": "kcp_version: \"0.34\"\nproject: p\nunits:\n  - {id: a, path: \"a.md\", intent: i, scope: global, audience: [agent]}\n  - {id: b, path: \"b.md\", intent: i, scope: global, audience: [agent]}\n"
+        },
+        {
+          "path": "a.md",
+          "content": "a\n"
+        },
+        {
+          "path": "b.md",
+          "symlink": "a.md"
+        }
+      ],
+      "valid": true,
+      "diagnostics": [
+        {
+          "code": "duplicate_unit_path",
+          "severity": "warning",
+          "unit": "b"
+        },
+        {
+          "code": "path_symlink",
+          "severity": "warning",
+          "unit": "b"
+        }
+      ]
+    },
+    {
+      "name": "two-files-with-equal-content",
+      "finding": "F7",
+      "basis": "proposal",
+      "note": "Two files with the same bytes are two files.",
+      "files": [
+        {
+          "path": "knowledge.yaml",
+          "content": "kcp_version: \"0.34\"\nproject: p\nunits:\n  - {id: a, path: \"a.md\", intent: i, scope: global, audience: [agent]}\n  - {id: b, path: \"b.md\", intent: i, scope: global, audience: [agent]}\n"
+        },
+        {
+          "path": "a.md",
+          "content": "a\n"
+        },
+        {
+          "path": "b.md",
+          "content": "a\n"
+        }
+      ],
+      "valid": true,
+      "diagnostics": []
+    },
+    {
+      "name": "hash-mismatch-file",
+      "finding": "F6",
+      "basis": "spec",
+      "note": "SPEC.md:3508: kcp validate recomputes and compares. A mismatch is an error.",
+      "files": [
+        {
+          "path": "knowledge.yaml",
+          "content": "kcp_version: \"0.34\"\nproject: p\nunits:\n  - {id: a, path: \"a.md\", intent: i, scope: global, audience: [agent], content_hash: {algorithm: sha256, value: \"0263829989b6fd954f72baaf2fc64bc2e2f01d692d4de72986ea808f6e99813f\"}}\n"
+        },
+        {
+          "path": "a.md",
+          "content": "a\n"
+        }
+      ],
+      "valid": false,
+      "diagnostics": [
+        {
+          "code": "content_hash_mismatch",
+          "severity": "error",
+          "unit": "a"
+        }
+      ]
+    },
+    {
+      "name": "hash-mismatch-directory",
+      "finding": "F6",
+      "basis": "spec",
+      "note": "The same for a directory digest (SPEC.md:3490).",
+      "files": [
+        {
+          "path": "knowledge.yaml",
+          "content": "kcp_version: \"0.34\"\nproject: p\nunits:\n  - {id: a, path: \"docs/\", intent: i, scope: global, audience: [agent], content_hash: {algorithm: sha256, value: \"87428fc522803d31065e7bce3cf03fe475096631e5e07bbd7a0fde60c4cf25c7\"}}\n"
+        },
+        {
+          "path": "docs/a.md",
+          "content": "a\n"
+        },
+        {
+          "path": "docs/sub/b.md",
+          "content": "b\n"
+        }
+      ],
+      "valid": false,
+      "diagnostics": [
+        {
+          "code": "content_hash_mismatch",
+          "severity": "error",
+          "unit": "a"
+        }
+      ]
+    },
+    {
+      "name": "hash-mismatch-line-endings",
+      "finding": "T2",
+      "basis": "spec",
+      "note": "The file was checked out with CRLF line endings and the hash was made over LF. Still a mismatch: bytes are bytes (R6).",
+      "files": [
+        {
+          "path": "knowledge.yaml",
+          "content": "kcp_version: \"0.34\"\nproject: p\nunits:\n  - {id: a, path: \"a.md\", intent: i, scope: global, audience: [agent], content_hash: {algorithm: sha256, value: \"911169ddaaf146aff539f58c26c489af3b892dff0fe283c1c264c65ae5aa59a2\"}}\n"
+        },
+        {
+          "path": "a.md",
+          "content": "a\r\nb\r\n"
+        }
+      ],
+      "valid": false,
+      "diagnostics": [
+        {
+          "code": "content_hash_mismatch",
+          "severity": "error",
+          "unit": "a"
+        }
+      ]
+    },
+    {
+      "name": "hash-upper-case-hex",
+      "finding": "T4",
+      "basis": "proposal",
+      "note": "A digest has one value however its hexadecimal is written.",
+      "files": [
+        {
+          "path": "knowledge.yaml",
+          "content": "kcp_version: \"0.34\"\nproject: p\nunits:\n  - {id: a, path: \"a.md\", intent: i, scope: global, audience: [agent], content_hash: {algorithm: sha256, value: \"87428FC522803D31065E7BCE3CF03FE475096631E5E07BBD7A0FDE60C4CF25C7\"}}\n"
+        },
+        {
+          "path": "a.md",
+          "content": "a\n"
+        }
+      ],
+      "valid": true,
+      "diagnostics": []
+    },
+    {
+      "name": "hash-sha512",
+      "finding": "F6",
+      "basis": "spec",
+      "note": "SHA-512 of the file.",
+      "files": [
+        {
+          "path": "knowledge.yaml",
+          "content": "kcp_version: \"0.34\"\nproject: p\nunits:\n  - {id: a, path: \"a.md\", intent: i, scope: global, audience: [agent], content_hash: {algorithm: sha512, value: \"162b0b32f02482d5aca0a7c93dd03ceac3acd7e410a5f18f3fb990fc958ae0df6f32233b91831eaf99ca581a8c4ddf9c8ba315ac482db6d4ea01cc7884a635be\"}}\n"
+        },
+        {
+          "path": "a.md",
+          "content": "a\n"
+        }
+      ],
+      "valid": true,
+      "diagnostics": []
+    },
+    {
+      "name": "hash-two-units-one-file",
+      "finding": "F6",
+      "basis": "proposal",
+      "note": "Two units declare a hash for one file, one right and one wrong. Each unit is judged; the file is read once.",
+      "files": [
+        {
+          "path": "knowledge.yaml",
+          "content": "kcp_version: \"0.34\"\nproject: p\nunits:\n  - {id: a, path: \"a.md\", intent: i, scope: global, audience: [agent], content_hash: {algorithm: sha256, value: \"87428fc522803d31065e7bce3cf03fe475096631e5e07bbd7a0fde60c4cf25c7\"}}\n  - {id: b, path: \"a.md\", intent: i, scope: global, audience: [agent], content_hash: {algorithm: sha256, value: \"0263829989b6fd954f72baaf2fc64bc2e2f01d692d4de72986ea808f6e99813f\"}}\n"
+        },
+        {
+          "path": "a.md",
+          "content": "a\n"
+        }
+      ],
+      "valid": false,
+      "diagnostics": [
+        {
+          "code": "duplicate_unit_path",
+          "severity": "warning",
+          "unit": "b"
+        },
+        {
+          "code": "content_hash_mismatch",
+          "severity": "error",
+          "unit": "b"
+        }
+      ]
+    },
+    {
+      "name": "hash-of-missing-file",
+      "finding": "F6",
+      "basis": "proposal",
+      "note": "SPEC.md:1758 makes the missing path a warning. The declared hash was not verified, which is an error: a declared hash is verified, a mismatch, or reported.",
+      "files": [
+        {
+          "path": "knowledge.yaml",
+          "content": "kcp_version: \"0.34\"\nproject: p\nunits:\n  - {id: a, path: \"b.md\", intent: i, scope: global, audience: [agent], content_hash: {algorithm: sha256, value: \"87428fc522803d31065e7bce3cf03fe475096631e5e07bbd7a0fde60c4cf25c7\"}}\n"
+        },
+        {
+          "path": "a.md",
+          "content": "a\n"
+        }
+      ],
+      "valid": false,
+      "diagnostics": [
+        {
+          "code": "path_not_found",
+          "severity": "warning",
+          "unit": "a"
+        },
+        {
+          "code": "content_hash_not_verified",
+          "severity": "error",
+          "unit": "a"
+        }
+      ]
+    },
+    {
+      "name": "hash-value-of-wrong-length",
+      "finding": "V5",
+      "basis": "proposal",
+      "note": "A value one digit too long is a warning for the static rules, because an upstream fixture requires it. It can be the digest of no content, so against a tree it is an error.",
+      "files": [
+        {
+          "path": "knowledge.yaml",
+          "content": "kcp_version: \"0.34\"\nproject: p\nunits:\n  - {id: a, path: \"a.md\", intent: i, scope: global, audience: [agent], content_hash: {algorithm: sha256, value: \"87428fc522803d31065e7bce3cf03fe475096631e5e07bbd7a0fde60c4cf25c70\"}}\n"
+        },
+        {
+          "path": "a.md",
+          "content": "a\n"
+        }
+      ],
+      "valid": false,
+      "diagnostics": [
+        {
+          "code": "content_hash_length",
+          "severity": "warning",
+          "unit": "a"
+        },
+        {
+          "code": "content_hash_not_verified",
+          "severity": "error",
+          "unit": "a"
+        }
+      ]
+    },
+    {
+      "name": "hash-covers-manifest-directory",
+      "finding": "T4",
+      "basis": "proposal",
+      "note": "A directory unit that holds the manifest: the hash would have to cover itself.",
+      "files": [
+        {
+          "path": "knowledge.yaml",
+          "content": "kcp_version: \"0.34\"\nproject: p\nunits:\n  - {id: a, path: \".\", intent: i, scope: global, audience: [agent], content_hash: {algorithm: sha256, value: \"2d711642b726b04401627ca9fbac32f5c8530fb1903cc4db02258717921a4881\"}}\n"
+        },
+        {
+          "path": "a.md",
+          "content": "a\n"
+        }
+      ],
+      "valid": false,
+      "diagnostics": [
+        {
+          "code": "hash_covers_manifest",
+          "severity": "error",
+          "unit": "a"
+        }
+      ]
+    },
+    {
+      "name": "hash-covers-manifest-file",
+      "finding": "T4",
+      "basis": "proposal",
+      "note": "A file unit that is the manifest.",
+      "files": [
+        {
+          "path": "knowledge.yaml",
+          "content": "kcp_version: \"0.34\"\nproject: p\nunits:\n  - {id: a, path: \"knowledge.yaml\", intent: i, scope: global, audience: [agent], content_hash: {algorithm: sha256, value: \"2d711642b726b04401627ca9fbac32f5c8530fb1903cc4db02258717921a4881\"}}\n"
+        },
+        {
+          "path": "a.md",
+          "content": "a\n"
+        }
+      ],
+      "valid": false,
+      "diagnostics": [
+        {
+          "code": "hash_covers_manifest",
+          "severity": "error",
+          "unit": "a"
+        }
+      ]
+    },
+    {
+      "name": "hash-covers-signature-file",
+      "finding": "T4",
+      "basis": "proposal",
+      "note": "A file unit that is the signature file: the signature covers the manifest, and the manifest would cover the signature.",
+      "files": [
+        {
+          "path": "knowledge.yaml",
+          "content": "kcp_version: \"0.34\"\nproject: p\ntrust: {content_integrity: {signing: {enabled: true, method: jws, key_id: k1}}}\nunits:\n  - {id: a, path: \"knowledge.yaml.sig\", intent: i, scope: global, audience: [agent], content_hash: {algorithm: sha256, value: \"2d711642b726b04401627ca9fbac32f5c8530fb1903cc4db02258717921a4881\"}}\n"
+        },
+        {
+          "path": "knowledge.yaml.sig",
+          "content": "{\"key_id\": \"k1\", \"algorithm\": \"EdDSA\", \"public_key\": \"AAAA\", \"signature\": \"AAAA\"}"
+        }
+      ],
+      "valid": false,
+      "diagnostics": [
+        {
+          "code": "hash_covers_manifest",
+          "severity": "error",
+          "unit": "a"
+        }
+      ]
+    },
+    {
+      "name": "manifest-directory-without-hash",
+      "finding": "T4",
+      "basis": "proposal",
+      "note": "A unit may name the manifest's directory when it declares no hash.",
+      "files": [
+        {
+          "path": "knowledge.yaml",
+          "content": "kcp_version: \"0.34\"\nproject: p\nunits:\n  - {id: a, path: \".\", intent: i, scope: global, audience: [agent]}\n"
+        },
+        {
+          "path": "a.md",
+          "content": "a\n"
+        }
+      ],
+      "valid": true,
+      "diagnostics": []
+    },
+    {
+      "name": "hash-covers-vcs-metadata",
+      "finding": "T4",
+      "basis": "proposal",
+      "note": "A directory digest has no exclusions (SPEC.md:3490), so a unit with .git at its top level has a hash that changes with every commit. A warning, also when the hash matches today.",
+      "files": [
+        {
+          "path": "knowledge.yaml",
+          "content": "kcp_version: \"0.34\"\nproject: p\nunits:\n  - {id: a, path: \"repo/\", intent: i, scope: global, audience: [agent], content_hash: {algorithm: sha256, value: \"248e5e818c120b3b8ad38b10336521547ddd5a057a5335ab7ecb239f54c5cf08\"}}\n"
+        },
+        {
+          "path": "repo/.git/HEAD",
+          "content": "ref: refs/heads/main\n"
+        },
+        {
+          "path": "repo/a.md",
+          "content": "a\n"
+        }
+      ],
+      "valid": true,
+      "diagnostics": [
+        {
+          "code": "hash_covers_vcs_metadata",
+          "severity": "warning",
+          "unit": "a"
+        }
+      ]
+    },
+    {
+      "name": "size-bytes-mismatch",
+      "finding": "F8",
+      "basis": "proposal",
+      "note": "SPEC.md:2581 defines size_bytes as the raw file size in bytes, and SPEC.md:2560 says hints never change validity: a warning.",
+      "files": [
+        {
+          "path": "knowledge.yaml",
+          "content": "kcp_version: \"0.34\"\nproject: p\nunits:\n  - {id: a, path: \"a.md\", intent: i, scope: global, audience: [agent], hints: {size_bytes: 3}}\n"
+        },
+        {
+          "path": "a.md",
+          "content": "a\n"
+        }
+      ],
+      "valid": true,
+      "diagnostics": [
+        {
+          "code": "size_bytes_mismatch",
+          "severity": "warning",
+          "unit": "a"
+        }
+      ]
+    },
+    {
+      "name": "size-bytes-of-a-directory",
+      "finding": "F8",
+      "basis": "proposal",
+      "note": "The size of a directory is not defined and not compared.",
+      "files": [
+        {
+          "path": "knowledge.yaml",
+          "content": "kcp_version: \"0.34\"\nproject: p\nunits:\n  - {id: a, path: \"docs/\", intent: i, scope: global, audience: [agent], hints: {size_bytes: 1}}\n"
+        },
+        {
+          "path": "docs/a.md",
+          "content": "a\n"
+        },
+        {
+          "path": "docs/sub/b.md",
+          "content": "b\n"
+        }
+      ],
+      "valid": true,
+      "diagnostics": []
+    },
+    {
+      "name": "hints-that-have-no-rule",
+      "finding": "F8",
+      "basis": "spec",
+      "note": "token_estimate, format, content_type and validated have no rule that a file can contradict, so none is checked.",
+      "files": [
+        {
+          "path": "knowledge.yaml",
+          "content": "kcp_version: \"0.34\"\nproject: p\nunits:\n  - {id: a, path: \"a.md\", intent: i, scope: global, audience: [agent], format: pdf, content_type: \"application/pdf\", validated: \"2020-01-01\", hints: {token_estimate: 900000}}\n"
+        },
+        {
+          "path": "a.md",
+          "content": "a\n"
+        }
+      ],
+      "valid": true,
+      "diagnostics": []
+    },
+    {
+      "name": "signature-declared-without-file",
+      "finding": "F9",
+      "basis": "proposal",
+      "note": "The manifest declares the detached envelope (SPEC.md:278, :306) and no <manifest>.sig is beside it.",
+      "files": [
+        {
+          "path": "knowledge.yaml",
+          "content": "kcp_version: \"0.34\"\nproject: p\ntrust: {content_integrity: {signing: {enabled: true, method: jws, key_id: k1}}}\nunits:\n  - {id: a, path: \"a.md\", intent: i, scope: global, audience: [agent]}\n"
+        },
+        {
+          "path": "a.md",
+          "content": "a\n"
+        }
+      ],
+      "valid": true,
+      "diagnostics": [
+        {
+          "code": "signature_file_missing",
+          "severity": "warning"
+        }
+      ]
+    },
+    {
+      "name": "signature-file-not-declared",
+      "finding": "F9",
+      "basis": "proposal",
+      "note": "A <manifest>.sig is beside the manifest (SPEC.md:4579) and the manifest does not declare signing.",
+      "files": [
+        {
+          "path": "knowledge.yaml",
+          "content": "kcp_version: \"0.34\"\nproject: p\nunits:\n  - {id: a, path: \"a.md\", intent: i, scope: global, audience: [agent]}\n"
+        },
+        {
+          "path": "a.md",
+          "content": "a\n"
+        },
+        {
+          "path": "knowledge.yaml.sig",
+          "content": "{\"key_id\": \"k1\", \"algorithm\": \"EdDSA\", \"public_key\": \"AAAA\", \"signature\": \"AAAA\"}"
+        }
+      ],
+      "valid": true,
+      "diagnostics": [
+        {
+          "code": "signature_not_declared",
+          "severity": "warning"
+        }
+      ]
+    },
+    {
+      "name": "signature-http-signature-leaves-no-file",
+      "finding": "F9",
+      "basis": "proposal",
+      "note": "http_signature signs a transfer (SPEC.md:313) and leaves no file.",
+      "files": [
+        {
+          "path": "knowledge.yaml",
+          "content": "kcp_version: \"0.34\"\nproject: p\ntrust: {content_integrity: {signing: {enabled: true, method: http_signature}}}\nunits:\n  - {id: a, path: \"a.md\", intent: i, scope: global, audience: [agent]}\n"
+        },
+        {
+          "path": "a.md",
+          "content": "a\n"
+        }
+      ],
+      "valid": true,
+      "diagnostics": []
+    },
+    {
+      "name": "signature-envelope-malformed",
+      "finding": "F9",
+      "basis": "proposal",
+      "note": "SPEC.md:4531: a malformed envelope gives the tier failed and the render is refused. YAML that is not JSON breaks strict parsing rule 3.",
+      "files": [
+        {
+          "path": "knowledge.yaml",
+          "content": "kcp_version: \"0.34\"\nproject: p\ntrust: {content_integrity: {signing: {enabled: true, method: jws, key_id: k1}}}\nunits:\n  - {id: a, path: \"a.md\", intent: i, scope: global, audience: [agent]}\n"
+        },
+        {
+          "path": "a.md",
+          "content": "a\n"
+        },
+        {
+          "path": "knowledge.yaml.sig",
+          "content": "key_id: k1\n"
+        }
+      ],
+      "valid": false,
+      "diagnostics": [
+        {
+          "code": "signature_envelope_malformed",
+          "severity": "error"
+        }
+      ]
+    },
+    {
+      "name": "signature-key-id-mismatch",
+      "finding": "F9",
+      "basis": "proposal",
+      "note": "SPEC.md:302: signing.key_id identifies the specific key used. No signature of the envelope carries it.",
+      "files": [
+        {
+          "path": "knowledge.yaml",
+          "content": "kcp_version: \"0.34\"\nproject: p\ntrust: {content_integrity: {signing: {enabled: true, method: jws, key_id: k1}}}\nunits:\n  - {id: a, path: \"a.md\", intent: i, scope: global, audience: [agent]}\n"
+        },
+        {
+          "path": "a.md",
+          "content": "a\n"
+        },
+        {
+          "path": "knowledge.yaml.sig",
+          "content": "{\"key_id\": \"k2\", \"algorithm\": \"EdDSA\", \"public_key\": \"AAAA\", \"signature\": \"AAAA\"}"
+        }
+      ],
+      "valid": true,
+      "diagnostics": [
+        {
+          "code": "signature_key_id_mismatch",
+          "severity": "warning"
+        }
+      ]
+    },
+    {
+      "name": "manifest-under-another-name",
+      "finding": "F9",
+      "basis": "proposal",
+      "note": "The signature file is named after the manifest. The signature of another manifest in the directory is not this one's.",
+      "files": [
+        {
+          "path": "docs.yaml",
+          "content": "kcp_version: \"0.34\"\nproject: p\ntrust: {content_integrity: {signing: {enabled: true, method: jws, key_id: k1}}}\nunits:\n  - {id: a, path: \"a.md\", intent: i, scope: global, audience: [agent]}\n"
+        },
+        {
+          "path": "a.md",
+          "content": "a\n"
+        },
+        {
+          "path": "knowledge.yaml.sig",
+          "content": "{\"key_id\": \"k1\", \"algorithm\": \"EdDSA\", \"public_key\": \"AAAA\", \"signature\": \"AAAA\"}"
+        }
+      ],
+      "valid": true,
+      "diagnostics": [
+        {
+          "code": "signature_file_missing",
+          "severity": "warning"
+        }
+      ],
+      "manifest": "docs.yaml"
+    }
+  ]
+}

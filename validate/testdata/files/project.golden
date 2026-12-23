@@ -1,0 +1,8 @@
+warning signature_key_id_mismatch     13:15  trust.content_integrity.signing.key_id
+error   content_hash_mismatch         39:14  units[1].content_hash.value            guide
+warning duplicate_unit_path           42:11  units[2].path                          guide-summary
+warning path_case_mismatch            50:11  units[3].path                          api
+error   content_hash_not_verified     55:7   units[3].content_hash                  api
+warning path_is_directory             74:11  units[6].path                          schemas
+warning size_bytes_mismatch           88:19  units[7].hints.size_bytes              parcel-schema
+warning path_not_found               100:11  units[9].path                          roadmap
