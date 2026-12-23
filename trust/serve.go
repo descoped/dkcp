@@ -332,6 +332,9 @@ func (d Decision) gate(root *os.Root, u *manifest.Unit) (out UnitDecision, path 
 // was built in code and has no positions, by its id. Neither proves that the copy has the fields of the
 // manifest's unit: a unit parsed from other bytes can have the same id on the same line and another path. So the
 // caller's value only selects, and the rest of the decision reads the manifest's own unit.
+//
+// A unit with no id in a manifest built in code has neither a position nor an id, so it is selected by address
+// only, and a copy of it is refused.
 func (d Decision) ownUnit(u *manifest.Unit) (own *manifest.Unit, code, detail string) {
 	if d.model == nil {
 		return u, "", ""

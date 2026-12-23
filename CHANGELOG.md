@@ -323,12 +323,14 @@ All notable changes to this project are recorded here. The format follows
   file that cannot be read each refuse the allowlist with a code, and every decision made with it is `failed`.
   An entry that can match nothing, and two entries that share a component key, are reported.
 - `trust.NormalizeOrigin` and `trust.OriginOf`: the origin of a git remote or a fetch URL, as the host and path
-  a client contacts, with one spelling per place: a lower-case ASCII host, the default port of the scheme
-  removed, one percent-encoding of the path, dot segments resolved. An internationalised host name is given in
-  its `xn--` form. An origin that is not in that form, that names port 443, 80, 22 or 9418, or that cannot be
-  read from its URL is refused with `origin_not_normalized`.
+  a client contacts. One place has one origin, and a URL that clients read as more than one place has none. The
+  forms read are `https` and `http` URLs, `ssh` and `git` URLs and the scp-like form. The host is lower-case
+  ASCII (an internationalised name in its `xn--` form), the default port of the scheme is removed, and the path
+  has one percent-encoding. A URL with a dot segment, with credentials outside letters, digits, `-`, `.`, `_`
+  and `~`, or in any other form gives no origin, and the manifest is refused with `origin_not_normalized`, as
+  is an origin value that is not in normal form or that names port 443, 80, 22 or 9418.
 - Consumer options, off by default: `CapExpired`, `RevokedKeys`, `RequireDeclaredSignature`,
   `RefuseUnknownOrigin`, `AllowDerivedOrigin`.
 - Proposed cases for the trust tier and serving (42 cases in the layout of upstream's serving fixtures) and
-  vectors for origin normalisation, scope matching and serving URL matching (142 vectors).
+  vectors for origin normalisation, scope matching and serving URL matching (165 vectors).
 - `signature.ComponentKeys`: the component keys of a public key, for a reader that checks many keys at once.

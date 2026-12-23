@@ -41,7 +41,7 @@ and most of the MUSTs of these sections have no fixture.
 | — | Expiry and revocation as opt-in policy | implemented | implements two of the three parts of T3 |
 
 Proposed cases for the findings are in `conformance/proposed/vectors/trust/`: 42 cases in the layout of the
-serving fixtures, run by `TestConformanceProposedTrust`, and three vector files for pure functions (142 vectors),
+serving fixtures, run by `TestConformanceProposedTrust`, and three vector files for pure functions (165 vectors),
 run by the tests in `trust/vectors_test.go`. T4 (content hash), T6 and T7 (federation) and T8 (attestation) are outside this
 package, except that the serving decision uses the `integrity` package and adds one point to T4 (below).
 
@@ -274,35 +274,59 @@ A text member takes the source text of any scalar (rule R2): `key_id: 2026` is t
       of `github.com`. The same review found this.
   11. A remote that is there and cannot be read. If it becomes the unknown origin, it is never pinned (TR5), so
       every URL an implementation does not read is a way out of every pin.
-- **Resolution in dkcp.** `trust.NormalizeOrigin` gives the host and the path that a client of the URL contacts:
-  1. Scheme and credentials removed; the scp-like form joined with a slash.
-  2. The host ends at the first `/`, `?` or `#` (RFC 3986 §3.2). The query and the fragment are removed.
-  3. ASCII letters of the host in lower case and a trailing dot removed; a port kept, an empty port removed.
-     One place has one spelling: a port loses its leading zeros and is a number from 1 to 65535; an IPv6 address
-     is given in the form of RFC 5952; a host whose last label is a number must be an IPv4 address in four
-     decimal numbers, because `127.1`, `0x7f.0.0.1` and `2130706433` are `127.0.0.1` to a client.
-     The default port of the URL's own scheme is removed (443 for https, 80 for http, 22 for ssh, 9418 for
-     git), as RFC 3986 §6.2.3 has it: the scheme is known at this point and at no later one.
-  4. The percent-encoding of the path in one form: an unreserved character decoded, every other encoded byte
-     with upper-case digits, a space or a byte outside ASCII encoded.
-  5. Dot segments of the path resolved as RFC 3986 §5.2.4 does, with `%2e` read as a dot.
-  6. Trailing slashes and `.git` removed from the path until none is left. The path's case is kept.
-  7. No origin (the empty string) for an input that clients read in more than one way: a backslash or an ASCII
-     control character; a host with a character no host name has or a byte outside ASCII (an internationalised
-     name is given in its `xn--` form, because the mapping needs the IDNA tables and the core has one
-     dependency); a port that is not a number from 1 to 65535; no scheme and a `?` or `#`; a `%` in the path of
-     the scp-like form, where git sends it as written; a `%` that two hexadecimal digits do not follow; an
-     encoded `/`, backslash or control character, which is one segment to RFC 3986 and a separator to a server
-     that decodes first.
-  8. "No origin" is not "unknown origin". `trust.OriginOf` makes the origin of a URL: an empty remote gives the
-     unknown origin, and a remote that is there and gives no origin is kept as the value, which `Decide` refuses
-     (`origin_not_normalized`). A manifest behind a URL this package does not read is `failed`, not unpinned.
+  12. A URL that two clients read as two places. git takes a bracketed text as the host wherever it stands
+      (`ssh://[evil.example]:@github.com/Acme/lib.git`), decodes an ssh URL before it looks for the host
+      (`ssh://evil.example%2Fx@github.com/...`), and does not end the path at `#` or `?`. `host:8443/path` with
+      no scheme is a port to curl and the path `8443/path` over ssh to git. `https:/github.com/Acme` is a URL to
+      curl and to a browser and the scp-like form to git. A reader that follows one client gives an origin
+      inside a scope to a manifest that the other client fetched from elsewhere. A third review found these in
+      dkcp.
+  13. Whether a reader repairs. Resolving dot segments, removing `.git` until none is left and decoding every
+      escape each look harmless and each made a hole: `Acme/...git` became `Acme/..` and then left the scope;
+      `Acme//../Evil` resolves one way by RFC 3986 and another on a server that merges slashes; `%40acme` and
+      `@acme` were two origins for one place.
+- **Resolution in dkcp.** `trust.NormalizeOrigin` reads a small set of forms exactly and gives no origin for
+  everything else. It does not repair. The rule behind it: one place has one origin, and a URL that two clients
+  read as two places has none.
+  1. The forms: `https` and `http` URLs (credentials, port, query and fragment allowed; query and fragment
+     removed); `ssh`, `git`, `git+ssh` and `ssh+git` URLs (a `?` or `#` gives no origin); the scp-like form
+     `user@host:path` or `host:path`. No other scheme. With no scheme, `host:digits/path` without a user gives
+     no origin, and neither does a text with no colon, which is a local path to git: an origin is not a remote.
+  2. The host: ASCII, lower case, no trailing dot; an internationalised name in its `xn--` form (the mapping
+     needs the IDNA tables, and the core has one dependency); an IPv6 address in the form of RFC 5952; a host
+     whose last label is a number must be an IPv4 address in four decimal numbers, because `127.1`,
+     `0x7f.0.0.1` and `2130706433` are `127.0.0.1` to a client.
+  3. The port: a number from 1 to 65535 without leading zeros. The default port of the URL's own scheme is
+     removed (443, 80, 22, 9418), as RFC 3986 §6.2.3 has it: the scheme is known here and at no later point.
+     Another port is kept and makes another origin.
+  4. Credentials: letters, digits, `-`, `.`, `_` and `~` only, and one `@`. Anything else gives no origin.
+  5. The path: unreserved characters never encoded; a space or a byte outside ASCII always encoded, with
+     upper-case digits; trailing slashes and one `.git` removed; case kept; an empty segment inside kept.
+  6. No origin for: a backslash or a control character, raw or encoded; a `.` or `..` segment, also as `%2e`; a
+     bracket in the path; an encoded `/`; the encoded form of a character that also stands for itself (`%40`,
+     `%3A`, `%2B`); a malformed `%`; any `%` in the scp-like form, where git sends it as written; a path that
+     still ends in `.git`, or in a dot segment, after one `.git` was removed; a scheme name before a single
+     colon; a password in a text with no scheme.
+  7. "No origin" is not "unknown origin". `trust.OriginOf` makes the origin of a URL: only an empty remote gives
+     the unknown origin. A remote that is there and gives no origin is marked, and `Decide` refuses the
+     manifest (`origin_not_normalized`). A manifest behind a URL this package does not read is `failed`, not
+     unpinned.
 
-  The function is stable under a second pass, its result never holds a dot segment, a query, a backslash, an
-  upper-case letter in the host or a byte outside printable ASCII, and where Go's `net/url` reads the URL it
-  reads the same host (all fuzzed). A scope domain that is not in this form gets a warning when the allowlist
-  is read. Tests: `TestOriginIsTheHostThatWasContacted`, and `TestPinSurvivesSpelling`, which gives eighteen
-  spellings of a pinned place and expects `failed` for an unsigned manifest at each.
+  The cost is that some real URLs give no origin, such as one with a password that holds a `%`, or with a `..`
+  in its path. The manifest is then `failed` with a text that names the URL, and the operator writes the URL
+  in the plain form. The other choice fails without a word.
+
+  What `NormalizeOrigin` gives is in normal form, the normal form is stable, and the result never holds a dot
+  segment, a query, a backslash, a bracket in the path, an upper-case letter in the host or a byte outside
+  printable ASCII. Where Go's `net/url` reads the URL it reads the same host and the same path (all fuzzed). A
+  scope domain that is not in normal form gets a warning when the allowlist is read. Tests:
+  `TestOriginIsTheHostThatWasContacted` (25 URLs that reach another place than the scope names: never
+  `trusted`) and `TestPinSurvivesSpelling` (33 spellings of a pinned place: an unsigned manifest is `failed` at
+  each).
+- **Still open, by decision.** The path's case and an empty segment are kept, so `github.com/acme/lib` and
+  `github.com//Acme/lib` are other origins than `github.com/Acme/lib`, and on a host that folds them an
+  unsigned manifest fetched through that spelling is `unsigned`, not `failed`. Folding is the server's rule and
+  cannot be read from the URL. The same holds for `;param` on servlet servers.
 - **An origin given by the caller (decided).** `Decide` compares nothing with an origin that is not in the form
   above. It refuses the manifest with `origin_not_normalized` and a text that names the form to use. This covers
   an upper-case host and a trailing dot (both are normalised when an origin is derived from a URL, and refused
@@ -325,13 +349,15 @@ A text member takes the source text of any scalar (rule R2): `key_id: 2026` is t
   written without a port does not cover an origin with one. The default port of the URL's scheme is removed when
   an origin is derived. An origin MUST NOT name port 443, 80, 22 or 9418; a consumer given one MUST refuse it
   and say why, and MUST NOT rewrite it. An empty path segment is kept. The path is percent-encoded as RFC 3986
-  §6.2.2 normalises it. A host is ASCII; an internationalised name is its A-label. A URL from which no origin
-  can be read is not the unknown origin: a consumer MUST refuse the manifest. An origin that a
+  §6.2.2 normalises it. A host is ASCII; an internationalised name is its A-label. An origin is derived only
+  from the URL forms the procedure lists; a consumer MUST NOT derive one from a URL with a dot segment, with
+  credentials outside the unreserved characters, or with a `?` or `#` in an ssh or git URL. A URL from which no
+  origin can be read is not the unknown origin: a consumer MUST refuse the manifest. An origin that a
   caller gives MUST be in this form; a consumer MUST refuse one that is not, and MUST NOT compare it with a
   scope." Decide the path's case for hosts that fold it, or say that a pin should be written in the spelling
   the host reports.
-- **Vectors and fixtures.** `conformance/proposed/vectors/trust/origin-normalisation.json`, 95 vectors: 10 follow
-  from the parenthesis, 85 decide a case it does not cover. The cases `origin-default-https-port` and
+- **Vectors and fixtures.** `conformance/proposed/vectors/trust/origin-normalisation.json`, 118 vectors: 10 follow
+  from the parenthesis, 108 decide a case it does not cover. The cases `origin-default-https-port` and
   `origin-not-normalized-host`. Tests: `TestDecideOriginNotNormalized`, `TestOriginProblem`.
 
 ## TR7. Nothing tests the entry that was not checked (priority 1)
@@ -616,6 +642,14 @@ mismatch`; none is read as "no hash declared". Fixture: `content-hash-declaratio
   address, by source position, or by id for a manifest built in code. Every rule then reads the manifest's own
   unit, so a unit parsed from other bytes, with the same id on the same line and another path, gets the judged
   manifest's path, kind and hash. A second review found that comparing positions alone served the other path.
+- **A unit with no id in a manifest built in code** has no position and no id to select it by, so it is given
+  by address (`&m.Units.Value()[i]`); a copy of it is refused. A parsed manifest has positions.
+- **The third review** was of the fixes of the second, on a copy of the tree. It found that the origin still
+  broke in both directions (TR6, points 12 and 13): eight defects, three of them critical, each with a URL that
+  two clients read as two places or that a repair step turned into another place. The answer was not eight
+  more repairs. `NormalizeOrigin` was rewritten to read a short list of forms exactly and to refuse the rest,
+  and `OriginOf` marks a remote that cannot be read so that `Decide` refuses it. Its differential runs against
+  Go's `net/url` (400,000 URLs) and Node's `URL` (300,000) found nothing besides those classes.
 - **The second review.** After the order-free rule, the origin refusal and the unit check, a second adversarial
   pass found three defects: spellings of a pinned place that left the pin (TR6, points 2, 9 and 10; critical),
   the unit check above (major), and a refusal text that named a form which was refused too (minor). All are
