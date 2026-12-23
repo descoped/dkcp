@@ -12,8 +12,8 @@ import "strings"
 // Nothing else is special: "?", "[", "{", "!" and "\" are ordinary
 // characters. Matching is on bytes and is case-sensitive.
 //
-// The work is at most len(pattern) times len(path) steps, with no
-// backtracking. It reports false when the pattern is over MaxPatternLength
+// The work is one step of a few machine words for each byte of the path,
+// with no backtracking. It reports false when the pattern is over MaxPatternLength
 // or the path over MaxTokenLength; [Decide] refuses such input before it
 // matches, so that an oversized deny entry cannot fail open.
 func MatchPath(pattern, path string) bool {
@@ -24,69 +24,78 @@ func MatchPath(pattern, path string) bool {
 	return m.match(pattern, path)
 }
 
-// matcher holds the two rows of the match table, so that one decision over
-// many patterns allocates once.
+// matchWords is the number of words that hold one bit for each position in a
+// pattern of MaxPatternLength bytes and one for its end.
+const matchWords = MaxPatternLength/64 + 1
+
+// positions is a set of positions in a pattern.
+type positions [matchWords]uint64
+
+// matcher holds the table of a match, so that one decision over many
+// patterns clears it once. It is all zero between two matches.
 type matcher struct {
-	cur, next []bool
+	// literal holds, for each byte, the positions that match exactly it.
+	literal [256]positions
 }
 
-// match walks the pattern once. cur[k] is true when the pattern read so far
-// matches the first k bytes of the path. Only cells lo to hi can be true.
+// match reads the path once and keeps the set of positions in the pattern
+// that the bytes read so far can have led to, one bit each. A position is a
+// literal byte or a run of stars, so no two wildcards are neighbours and a
+// wildcard that matches nothing leads to a literal or to the end.
 func (m *matcher) match(p, t string) bool {
-	n := len(t)
-	if cap(m.cur) < n+1 {
-		m.cur, m.next = make([]bool, n+1), make([]bool, n+1)
-	}
-	cur, next := m.cur[:n+1], m.next[:n+1]
-	clear(cur)
-	clear(next)
-	cur[0] = true
-	lo, hi := 0, 0
-	for i := 0; i < len(p); {
-		if p[i] == '*' {
-			stars := i
-			for i < len(p) && p[i] == '*' {
-				i++
-			}
-			if i-stars >= 2 {
-				// "**": every position from the first match on.
-				for k := lo; k <= n; k++ {
-					cur[k] = true
-				}
-				hi = n
-				continue
-			}
-			// "*": extend each match to the end of its segment.
-			for k := lo + 1; k <= n; k++ {
-				if cur[k-1] && t[k-1] != '/' {
-					cur[k] = true
-					hi = max(hi, k)
-				} else if k > hi {
-					break // no match further right to extend
-				}
-			}
+	var wild, across positions // every wildcard, and those that match "/"
+	n := 0
+	for i := 0; i < len(p); n++ {
+		word, bit := n/64, uint64(1)<<(n%64)
+		if p[i] != '*' {
+			m.literal[p[i]][word] |= bit
+			i++
 			continue
 		}
-		c := p[i]
-		i++
-		newLo, newHi := -1, -1
-		for k := lo; k <= hi && k < n; k++ {
-			if cur[k] && t[k] == c {
-				next[k+1] = true
-				if newLo < 0 {
-					newLo = k + 1
-				}
-				newHi = k + 1
-			}
+		start := i
+		for i < len(p) && p[i] == '*' {
+			i++
 		}
-		if newLo < 0 {
+		wild[word] |= bit
+		if i-start >= 2 {
+			across[word] |= bit
+		}
+	}
+	matched := m.run(t, n, &wild, &across)
+	for i := 0; i < len(p); i++ {
+		m.literal[p[i]] = positions{}
+	}
+	return matched
+}
+
+// run is the loop of match for a pattern of n positions.
+func (m *matcher) run(t string, n int, wild, across *positions) bool {
+	var at positions
+	at[0] = 1 | (wild[0]&1)<<1
+	words := n/64 + 1
+	for i := 0; i < len(t); i++ {
+		literal, stay := &m.literal[t[i]], wild
+		if t[i] == '/' {
+			stay = across
+		}
+		// The byte is matched by a literal, which leads to the next
+		// position, or by a wildcard, which stays. The carries take a bit
+		// from the end of one word to the start of the next.
+		var alive, fromLiteral, fromWild uint64
+		for w := range words {
+			hit := at[w] & literal[w]
+			next := hit<<1 | fromLiteral | at[w]&stay[w]
+			empty := next & wild[w] // a wildcard may match nothing
+			next |= empty<<1 | fromWild
+			fromLiteral, fromWild = hit>>63, empty>>63
+			at[w] = next
+			alive |= next
+		}
+		if alive == 0 {
 			return false
 		}
-		clear(cur[lo : hi+1])
-		cur, next = next, cur
-		lo, hi = newLo, newHi
 	}
-	return cur[n]
+	return at[n/64]>>(n%64)&1 == 1
 }
 
 // canonicalPath reports whether an attempted path is in the one form the

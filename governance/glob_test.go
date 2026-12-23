@@ -1,6 +1,8 @@
 package governance
 
 import (
+	"math/rand/v2"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -50,8 +52,8 @@ func TestMatchPathLimits(t *testing.T) {
 
 // TestMatchPathAdversarialAtLimits runs the patterns that make a
 // backtracking matcher exponential, at the largest sizes the package
-// accepts. The matcher has no backtracking, so each finishes in at most
-// MaxPatternLength x MaxTokenLength steps.
+// accepts. The matcher has no backtracking, so each finishes in one step of
+// a few words for each byte of the path.
 func TestMatchPathAdversarialAtLimits(t *testing.T) {
 	path := strings.Repeat("a", MaxTokenLength)
 	for _, tc := range []struct {
@@ -100,6 +102,79 @@ func TestMatchPathAgreesWithReference(t *testing.T) {
 	})
 	if n != 364*364 {
 		t.Fatalf("%d pairs", n)
+	}
+}
+
+// TestMatchPathAcrossWords compares the matchers on patterns longer than one
+// machine word, where a set of positions spans several, on paths built from
+// the pattern so that many of them match or nearly match.
+func TestMatchPathAcrossWords(t *testing.T) {
+	r := rand.New(rand.NewPCG(11, 12))
+	pick := func(s string) string { return string(s[r.IntN(len(s))]) }
+	matched, long := 0, 0
+	for range 4_000 {
+		var pattern, path strings.Builder
+		n := 40 + r.IntN(MaxPatternLength-41)
+		for pattern.Len() < n {
+			switch r.IntN(8) {
+			case 0:
+				pattern.WriteString("*")
+				for range r.IntN(3) {
+					path.WriteString(pick("ab"))
+				}
+			case 1:
+				pattern.WriteString("**")
+				for range r.IntN(3) {
+					path.WriteString(pick("a/"))
+				}
+			default:
+				c := pick("aab/")
+				pattern.WriteString(c)
+				path.WriteString(c)
+			}
+		}
+		text := path.String()
+		if i := r.IntN(len(text) * 2); i < len(text) {
+			text = text[:i] + pick("ab/") + text[i+1:]
+		}
+		got, want := MatchPath(pattern.String(), text), referenceMatch(pattern.String(), text)
+		if got != want {
+			t.Fatalf("MatchPath(%q, %q) = %v, reference %v", pattern.String(), text, got, want)
+		}
+		if got {
+			matched++
+		}
+		if pattern.Len() > 192 {
+			long++
+		}
+	}
+	if matched < 1_000 || matched > 3_900 || long < 500 {
+		t.Errorf("%d of 4000 match, %d patterns over three words: the walk is too narrow", matched, long)
+	}
+}
+
+// slowestDecision is a path decision that reads all three lists to their end
+// with every limit reached: no entry matches, and each is alive to the last
+// byte of the path.
+func slowestDecision() (Step, Attempt) {
+	list := func(tail string) []string {
+		return slices.Repeat([]string{"**" + strings.Repeat("a", MaxPatternLength-2-len(tail)) + tail}, MaxPatterns)
+	}
+	return Step{PlaybookDeny: &Tokens{Paths: list("b")}, Skill: &Scope{Allow: Tokens{Paths: list("c")}, Deny: Tokens{Paths: list("d")}}},
+		Attempt{DimensionPaths, strings.Repeat("a", MaxTokenLength)}
+}
+
+func TestDecideAtTheLimits(t *testing.T) {
+	step, attempt := slowestDecision()
+	if d := DecideStep(step, attempt); d.Code != CodeScopeNoMatch {
+		t.Errorf("%+v", d)
+	}
+}
+
+func BenchmarkDecideAtTheLimits(b *testing.B) {
+	step, attempt := slowestDecision()
+	for b.Loop() {
+		DecideStep(step, attempt)
 	}
 }
 
