@@ -36,6 +36,7 @@ as the most restrictive value.
 | GA-18 | §4.17: unknown values and the cap for what the table omits | Unknown is denied; a custom action takes the row's lowest cap | confirms P3 |
 | GA-19 | "A kind that can never be eligible" | RFC-0028's list: executable, service, unknown | adds to G2 |
 | GA-20 | `spend` with absent sub-fields | An absent sub-field permits nothing | adds to G3 |
+| GA-21 | `within_ceiling` when no ceiling is declared | Kept, and marked `escalation_no_ceiling_declared`; never an authorisation | adds to G1 |
 
 ## 2. Authority level and `grant_ceiling`
 
@@ -99,9 +100,9 @@ as the most restrictive value.
 - **Chosen.** A declared `grant_ceiling` in which no source binds is an error: none, with
   `grant_ceiling_no_binding_source`. Then the monotonic property holds for every manifest without errors. With no
   `grant_ceiling` and no declared level the result is *unconstrained*, the spec's own word (`SPEC.md:1484-1485`),
-  which is not a grant of the top level. The same reasoning for `mandatory_sources`: a mandatory source that is
-  cited and resolves to no level drops the policy as surely as a missing one (`SPEC.md:1480-1481`), so it is the
-  same error (`grant_ceiling_mandatory_source_non_binding`).
+  which is not a grant of the top level (GA-21 keeps the two apart in a level check). The same reasoning for
+  `mandatory_sources`: a mandatory source that is cited and resolves to no level drops the policy as surely as a
+  missing one (`SPEC.md:1480-1481`), so it is the same error (`grant_ceiling_mandatory_source_non_binding`).
 - **Proposed spec change.** "A `grant_ceiling` MUST have at least one source that resolves to a level, and every
   mandatory source MUST resolve to a level; otherwise it is a manifest error." And remove the claim at
   `SPEC.md:1999-2000`, or make `agents[].authority_level` REQUIRED when a scale is declared.
@@ -388,6 +389,29 @@ as the most restrictive value.
   grant is ignored with a warning.
 - **Vectors.** `escalation.json`: `level_checks` and `recompute`.
 
+### GA-21. `within_ceiling` when no ceiling is declared
+
+- **Evidence.** The spec defines what a request above the effective level does (§3.14) and says of a missing
+  ceiling only that it "is not itself a grant" (`SPEC.md:1466-1467`) and that such a task type is "unconstrained"
+  (`SPEC.md:1484-1485`). It does not say what a level check answers when no ceiling applies. The arithmetic says
+  every level is within a ceiling that does not exist; "not a grant" says that this must not be read as
+  permission. A runtime that maps the first answer straight to "go" lets an agent with no declared authority act
+  at `commit`.
+- **Chosen.** Both, kept apart. `CheckLevel` answers `within_ceiling`, because there is nothing a grant request
+  could name and nothing to refuse, and marks the answer with `escalation_no_ceiling_declared`
+  (`LevelCheck.NoCeiling`). A level that was compared with a ceiling and is within it carries no code. The
+  documentation of `CheckLevel`, `LevelCheck` and `LevelWithinCeiling` says that the outcome means "this mechanism
+  does not refuse" and is never an authorisation: the §4.17 permission, `action_scope`, eligibility and the
+  runtime's own policy each decide on their own. A requested level that is not on the scale is refused first,
+  also with no ceiling.
+- **Proposed spec change.** Say in §3.14 that an escalation check has three answers a runtime must tell apart:
+  within a declared ceiling, above it, and no ceiling declared; and that the third authorises nothing by itself.
+  Whether a runtime may act with no ceiling is a policy the spec should name (R3 suggests: not above the default
+  of §4.17).
+- **Vectors.** `no-ceiling-nothing-to-escalate`, `no-ceiling-at-the-lowest-level`,
+  `subject-without-a-level-sets-no-ceiling`, `no-ceiling-level-not-on-the-scale`; for contrast
+  `requested-equals-effective`, which has no code.
+
 ## 5. Eligibility
 
 ### GA-19. "A kind that can never be eligible"
@@ -450,7 +474,7 @@ every row above has a static half that this package returns and a runtime half t
 ## 7. G3 and C2: status
 
 G3 and C2 proposed vectors for effective authority and for `action_scope` matching. Both exist now, with four
-more files for rules that turned out to be as static: 254 cases in six files, all derived by hand. Writing them
+more files for rules that turned out to be as static: 282 cases in six files, all derived by hand. Writing them
 changed G3 in three ways: the pattern language is not settled by "`**` crosses segments" (GA-7); the cycle rule
 cannot be pinned until the spec says where a block may stand (GA-4); and the empty minimum has to be an error for
 the "cannot be raised" property to hold (GA-3). The playbook step graph, which G3 also names, is not implemented
