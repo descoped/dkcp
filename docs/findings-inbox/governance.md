@@ -20,10 +20,10 @@ as the most restrictive value.
 | GA-2 | An unknown `authority_level`: ignore (spec) or below everything (RFC-0029) | Below everything: the result is none | confirms P3, adds to G3 |
 | GA-3 | The minimum over no source is undefined | none when a `grant_ceiling` is declared, unconstrained otherwise | adds to G3 |
 | GA-4 | The cycle rule has no cycle to detect in the grammar the spec gives | Entities may carry a block; cycle and depth are checked there | corrects G3 |
-| GA-5 | A path is matched as text and never normalised | A path that is not canonical is refused | adds to G3 |
+| GA-5 | A path is matched as text and never normalised | One spelling is accepted; any other form of a path or of an entry is refused | adds to G3 |
 | GA-6 | Wildcards in `tools` and `capabilities` | Exact strings; a validator can warn | adds to G3 |
 | GA-7 | The pattern rule is one sentence | Read literally; four cases differ from common glob libraries | corrects G3 |
-| GA-8 | Case, Unicode form and the base directory of a path | Bytes, case-sensitive, no base | adds to G1 |
+| GA-8 | Case, Unicode form, links and the base directory of a path | Bytes, case-sensitive, relative to the manifest; the runtime folds and resolves | adds to G1 |
 | GA-9 | Which entry is reported when several match | The first in declaration order | adds to G3 |
 | GA-10 | `binding_source: both` with one `matched_pattern` | The playbook's entry; both are listed | adds to G3 |
 | GA-11 | An inline step that no deny refuses | A third verdict, `unbounded` | adds to G3 |
@@ -194,17 +194,55 @@ as the most restrictive value.
 ### GA-5. A path is matched as text and never normalised
 
 - **Evidence.** `SPEC.md:1870-1875` requires structural matching and defines the pattern. Nothing defines the form
-  of the requested path. By the rule alone, `schema/**` matches `schema/../etc/passwd`, and `schema/secrets/**`
-  does not match `schema/public/../secrets/key.pem`, `schema//secrets/key.pem` or `./schema/secrets/key.pem`, each
-  of which a file system resolves into the prohibited region.
+  of the requested path or of an entry. By the rule alone, `schema/**` matches `schema/../etc/passwd`, and
+  `secrets/**` does not match `/secrets/key`, `./secrets/key`, `secrets//key`, `public/../secrets/key`,
+  `%73ecrets/key` or `C:/secrets/key`, each of which some reader resolves into the prohibited region. The manifest
+  schema forbids a leading `/` in a unit's `path` (`schema/knowledge-schema.json:183-189`, finding P6) and puts no
+  constraint on the items of `action_scope.paths` or `deny.paths` (`:230-234`, `:268-272`). Every example in the
+  spec is relative with no leading `/` (`SPEC.md:1816`, `:1894`, `:2162`).
 - **Chosen.** The package does not normalise, since any normalisation it invented would be a second, unspecified
-  rule. It refuses an attempted path that is not canonical (`action_scope_path_not_canonical`): empty; an empty,
-  `.` or `..` segment (so no `//` and no trailing `/`); a backslash; a NUL. One leading `/` is allowed. This is the
-  spec's own instruction that "a checker that cannot resolve a match denies" (`SPEC.md:1863-1864`).
-- **Proposed spec change.** Define the path form a checker accepts (P6 defines it for `path`; the same rule
-  serves) and say that anything else is denied.
+  rule. It accepts one spelling and refuses the others with `action_scope_path_not_canonical`. A path is relative
+  to the manifest's directory and is refused when it has any of:
+
+  | Form | Example | Why it is a second spelling |
+  |---|---|---|
+  | No character | (empty), reported as `action_scope_token_invalid` | Names no file |
+  | A leading `/` | `/secrets/key`, `/` | The same file as the relative path; the schema forbids it for `path` |
+  | An empty segment | `secrets//key`, `secrets/key/` | A file system reads `//` as `/` and drops a trailing `/` |
+  | A `.` or `..` segment | `./secrets/key`, `secrets/key/.`, `a/../secrets/key` | Resolved by every file system |
+  | A backslash | `secrets\key` | A separator on Windows |
+  | A NUL byte | `secrets/key\0.txt` | A C interface stops reading there |
+  | A percent-encoded byte (`%` and two hexadecimal digits) | `%73ecrets/key`, `secrets%2Fkey`, `a/%2e%2e/b` | One file as a file path, another as a URL reference (RFC 3986 section 2.1) |
+  | A `:` in the first segment | `C:/secrets/key`, `file:secrets/key` | A drive letter or a scheme in front of an absolute path; RFC 3986 section 4.2 forbids it in a relative reference |
+
+  An earlier version of the package allowed one leading `/`. That was a way around every relative deny entry
+  (`leading-slash-around-a-deny`), found in review.
+- **Entries.** The same forms are refused in a paths entry, in the allowlist and in both deny lists. Each form is
+  made of literal characters that a path would have to repeat, so such an entry matches no accepted path; in a
+  deny list it is a prohibition that the author wrote and nobody enforces. `CheckPathPattern` reports it for a
+  validator, and `Decide` refuses every path attempt against a list that holds one, with the entry in
+  `Decision.Pattern` (the code is not a deny match: no binding source, no prohibited-attempt event). The one
+  difference from a path: a `:` in an entry's first segment is accepted after `**`, which can put it in a later
+  segment of the path (`**:latest` matches `images/app:latest`). A fuzz test holds the claim: no refused entry
+  matches an accepted path.
+- **What stays open.** The percent rule refuses a file whose name really holds `%41`, and the colon rule a first
+  directory whose name really holds `:`. Both err to refusal. What the text cannot decide at all is in GA-8.
+- **The property that is tested.** `FuzzDecide` normalises its input with the rules above in a function of its own
+  (cut at NUL, decode percent-encoding, backslash to `/`, drop a drive or scheme, remove dot segments and extra
+  separators, make relative) and requires: a path that is accepted equals its normalised form, and a deny entry
+  that matches the normalised form of a path refuses that path under an allowlist of `**`.
+- **Proposed spec change.** Define the path form a checker accepts (P6 defines it for `path` as a relative
+  reference in the sense of RFC 3986 section 4.2; the same rule serves, with percent-encoding excluded), give
+  `action_scope.paths` and `deny.paths` the same constraint in the schema, and say that anything else is denied.
+  A validator SHOULD report an entry that is not in that form.
 - **Vectors.** `traversal-out-of-an-allowed-region`, `traversal-around-a-deny`, `empty-segment-around-a-deny`,
-  `dot-segment-around-a-deny`, `backslash-around-a-deny`, `trailing-slash`.
+  `dot-segment-around-a-deny`, `backslash-around-a-deny`, `trailing-slash`, `leading-slash-around-a-deny`,
+  `leading-slash-without-a-deny`, `lone-slash`, `percent-encoding-around-a-deny`,
+  `percent-encoded-separator-around-a-deny`, `drive-letter-around-a-deny`, `url-scheme-around-a-deny`,
+  `nul-byte-around-a-deny`, `deny-entry-with-a-leading-slash`, `deny-entry-with-a-leading-slash-refuses-every-path`,
+  `allow-entry-with-a-leading-slash`, `deny-entry-with-a-trailing-slash`,
+  `inline-step-deny-entry-with-a-leading-slash`, `path-entry-form-does-not-touch-tools`,
+  `colon-after-the-first-segment`, `colon-after-doublestar-in-an-entry`, `percent-sign-that-encodes-nothing`.
 
 ### GA-6. Wildcards in `tools` and `capabilities`
 
@@ -241,12 +279,28 @@ as the most restrictive value.
 ### GA-8. Case, Unicode form and the base directory
 
 - **Evidence.** "Every other character literally". A path names the same file as `Schema/Secrets/key` on a
-  case-insensitive file system, in NFC or NFD, and as a relative or an absolute path. The spec gives no folding,
+  case-insensitive file system, and in NFC or NFD on one that compares by normal form. The spec gives no folding,
   no normal form and no directory that a relative entry is relative to ("File-system paths", `SPEC.md:1803`).
-- **Chosen.** Bytes, case-sensitive, no base. This cannot be made safe statically: only a runtime knows the file
-  system. It is in the list of section 6.
-- **Proposed spec change.** State the base (the manifest's directory, as for `path`), and require a runtime to
-  resolve the requested path to that form, links included, before it asks the checker.
+- **Chosen.** Bytes, case-sensitive; the base is the manifest's directory, as for `path`, and an absolute path is
+  refused (GA-5). The rest cannot be made safe statically, because whether two accepted paths name one file is a
+  property of the volume, not of the text:
+
+  | Equivalence | Example against `deny.paths: ["secrets/**"]` | Why the checker cannot decide | What the runtime must do |
+  |---|---|---|---|
+  | Case | `Secrets/key` | APFS and NTFS fold case by default, ext4 does not, and it can differ per directory. Refusing upper case would refuse most repositories. | Fold the path and every entry by the volume's rule before the call, or deny |
+  | Unicode normal form | `café/x` in NFD against an NFC entry | APFS compares by normal form, ext4 by bytes. The package has no normalisation tables (standard library only). | Normalise the path and every entry to one form before the call, or deny |
+  | Links | `public/link/key` where `link` points to `secrets` | Only the file system knows a link | Resolve links first and pass the path of the file that is opened |
+  | Names a platform treats as equal | Win32: `secrets./key`, `SECRET~1/key`, `secrets/key::$DATA` | Platform rules, some of them per volume | Pass the name the file system stores, or deny |
+  | Another base | A path relative to the working directory | The manifest's directory is known to the caller only | Make the path relative to the manifest's directory; deny one that leaves it |
+
+  The first two are pinned as they are decided today (`path-case-is-not-folded`,
+  `path-unicode-form-is-not-folded`: both *allowed*), so that the gap is visible in the suite and not only here.
+  All five are in the list of section 6.
+- **Proposed spec change.** State the base (the manifest's directory, as for `path`). Require a runtime to resolve
+  the requested path to the stored name of the file it will open, links included, before it asks the checker, and
+  on a volume that folds case or normal forms to compare a deny entry under that folding. Say that a runtime
+  which cannot do so MUST deny.
+- **Vectors.** `path-case-is-not-folded`, `path-unicode-form-is-not-folded`, `tool-names-are-case-sensitive`.
 
 ### GA-9, GA-10, GA-11. What a decision reports
 
@@ -368,7 +422,7 @@ can report the declaration and the decision; it cannot observe the act.
 | A request whose level does not exceed the current one MUST be rejected | `SPEC.md:1592-1593` | Receive the request. The comparison is static. |
 | A standing grant against a mandatory source MUST carry a forced expiry; a confidence grant MUST be `single_use` | `SPEC.md:1594-1599` | Issue and expire grants |
 | `denied`: "the agent MUST NOT take this action" | `SPEC.md:3187` | Stop the agent |
-| `deny` entries: the skill MUST NOT invoke, read, write or exercise | `SPEC.md:1850-1852` | Intercept the tool call or file access, with the real path (GA-5, GA-8) |
+| `deny` entries: the skill MUST NOT invoke, read, write or exercise | `SPEC.md:1850-1852` | Intercept the tool call or file access. Pass the path of the file that is opened: links resolved, relative to the manifest's directory, folded with the entries where the volume folds case or Unicode normal forms (GA-5, GA-8) |
 | MUST NOT convert between currencies; MUST NOT treat a passing adjudication as proof of payment; MUST apply a session budget too | `SPEC.md:1933`, `:1942`, `:1945` | See the purchase, the wallet and the session |
 | Without concurrency, steps MUST be enacted in declaration order | `SPEC.md:2015` | Schedule |
 | MUST record which kind of failure; MUST record `confirmed`, `not_confirmed` or `not_evaluated`; MUST NOT treat `not_evaluated` as `confirmed` | `SPEC.md:2021`, `:2028-2029` | Evaluate a prose `success_condition` against the world |
