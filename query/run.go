@@ -307,32 +307,29 @@ func (u *unit) selectable(s *settings, asOf temporal.Bound) bool {
 func (u *unit) score(terms []string, wholeWord []bool) (score int, reasons uint8, alias int) {
 	alias = -1
 	for n, term := range terms {
-		contains := contains
-		if wholeWord != nil && wholeWord[n] {
-			contains = containsWord
-		}
+		whole := wholeWord != nil && wholeWord[n]
 		for _, trigger := range u.triggers {
-			if contains(trigger, term) {
+			if matches(trigger, term, whole) {
 				score += 5
 				reasons |= bitTrigger
 				break
 			}
 		}
-		if contains(u.intentNormal, term) {
+		if matches(u.intentNormal, term, whole) {
 			score += 3
 			reasons |= bitIntent
 		}
 		named := false
-		if contains(u.idNormal, term) {
+		if matches(u.idNormal, term, whole) {
 			named = true
 			reasons |= bitID
 		}
-		if contains(u.pathNormal, term) {
+		if matches(u.pathNormal, term, whole) {
 			named = true
 			reasons |= bitPath
 		}
 		for i, a := range u.aliasesNormal {
-			if contains(a, term) {
+			if matches(a, term, whole) {
 				named = true
 				reasons |= bitAlias
 				if alias < 0 || i < alias {
@@ -346,6 +343,17 @@ func (u *unit) score(terms []string, wholeWord []bool) (score int, reasons uint8
 		}
 	}
 	return score, reasons, alias
+}
+
+// matches is the comparison of the scorers: field contains term, as a
+// substring, or as whole words when whole is set. It is a direct call on
+// purpose: the baseline scorer runs it for every term and field of every
+// unit.
+func matches(field, term string, whole bool) bool {
+	if whole {
+		return containsWord(field, term)
+	}
+	return contains(field, term)
 }
 
 // result builds the result for one taken unit.

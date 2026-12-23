@@ -2,6 +2,9 @@ package query
 
 import (
 	"testing"
+
+	"github.com/descoped/dkcp/document"
+	"github.com/descoped/dkcp/manifest"
 )
 
 // TestScorerDefault checks that a request that names no scorer, and one
@@ -132,5 +135,45 @@ units:
 		wantIDs(t, resp, "strict")
 		resp = mustRun(t, m, Request{Terms: []string{"authentication", "login"}, Scorer: scorer})
 		wantExcluded(t, resp, "strict", ExcludedNotForStrict)
+	}
+}
+
+// TestGuardedNeverScoresAboveBaseline checks the relation between the two
+// scorers on every fixture manifest: a whole word of a field is a substring
+// of it, so with no budget and no limit every result of the guarded scorer
+// is a result of the baseline with at least that score, and a unit that the
+// baseline leaves out the guarded scorer leaves out too.
+func TestGuardedNeverScoresAboveBaseline(t *testing.T) {
+	termSets := [][]string{
+		{"a"}, {"i", "is"}, {"a", "deploy"}, {"v2", "to", "from"}, {"é", "ci", "api"}, {"登录"}, {"2"},
+	}
+	compared := 0
+	for _, c := range fixtureCases(t) {
+		m, _ := manifest.Parse(c.manifest, document.Limits{})
+		ix := NewIndex(m)
+		for _, terms := range termSets {
+			baseline := ix.Run(Request{Terms: terms, Now: testNow, Limit: new(0)})
+			guarded := ix.Run(Request{Terms: terms, Scorer: ScorerGuarded, Now: testNow, Limit: new(0)})
+			if baseline.Error != nil || guarded.Error != nil {
+				t.Fatalf("%s: %v %v", c.name, baseline.Error, guarded.Error)
+			}
+			scores := map[string]int{}
+			for _, r := range baseline.Results {
+				scores[r.UnitID] = r.Score
+			}
+			for _, r := range guarded.Results {
+				compared++
+				score, returned := scores[r.UnitID]
+				if !returned {
+					t.Errorf("%s, terms %q: guarded returns %s and baseline does not", c.name, terms, r.UnitID)
+				} else if r.Score > score {
+					t.Errorf("%s, terms %q: %s scores %d under guarded and %d under baseline",
+						c.name, terms, r.UnitID, r.Score, score)
+				}
+			}
+		}
+	}
+	if compared < 100 {
+		t.Errorf("only %d results compared", compared)
 	}
 }

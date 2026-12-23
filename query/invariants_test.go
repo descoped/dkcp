@@ -169,6 +169,7 @@ func TestInvariantsOnFixtures(t *testing.T) {
 		{Now: testNow, IncludeAllTemporal: true, Limit: new(1)},
 		{Now: testNow, Audience: "agent", SensitivityMax: "internal", ExcludeStale: true, HasCapabilities: []string{}},
 		{Now: testNow, Terms: []string{"deploy"}, MaxTokenBudget: new(int64(1000)), IncludeSummaries: new(false), Limit: new(2)},
+		{Now: testNow, Terms: []string{"a", "is", "deploy"}, Scorer: ScorerGuarded, MaxTokenBudget: new(int64(700))},
 	}
 	for _, c := range fixtureCases(t) {
 		m, _ := manifest.Parse(c.manifest, document.Limits{})

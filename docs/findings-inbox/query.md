@@ -607,21 +607,28 @@ count id and path separately (Q1), or the bridge adds a caution to every result 
   eight goroutines, on one shared `Index` and on a second built from a second parse, and compares the JSON bytes;
   it runs under the race detector in `just check`. `TestNowIsTheOnlyClock` checks that the answer follows
   `Request.Now`.
-- **Bounds.** `MaxTerms` 64, `MaxTermLength` 256 code points, `MaxCapabilities` 1024, `MaxRequestBytes` 64 KiB.
-  The text of a manifest is normalised once, in `NewIndex`. A query costs the size of that text times the number
+- **Bounds.** `MaxTerms` 64, `MaxTermLength` 256 code points, `MaxCapabilities` 1024, `MaxRequestBytes` 64 KiB,
+  `MaxQuestionBytes` 8 KiB for `SplitQuestion`. The text of a manifest is normalised once, in `NewIndex`. A query costs the size of that text times the number
   of terms, plus one sort.
 - **Measured** (Apple M5 Ultra, `go test -bench . ./query`): 10,000 units with eight terms, every filter and a
   budget, 6.5 ms; three terms and the first five, 3.2 ms; `NewIndex` on 10,000 units, 11 ms.
   `TestTenThousandUnits` bounds each at 5 s. `TestCostGrowsWithTheManifest` checks that ten times the units do
-  not cost more than forty times the time.
+  not cost more than forty times the time. After the rebase and the second scorer the figures were taken again
+  on the same machine under a load average of about 100, side by side with the code before the change: 14 to 18
+  ms against 17 ms for the heavy request, 7 to 9 ms against 8 ms for the first five. No difference shows through
+  the noise; the baseline scorer still calls the substring comparison directly.
 - **Invariants.** `checkInvariants` (`query/invariants_test.go`) states seven: an error and nothing else, or an
   answer; every unit a result or excluded, once, with a known code, in declaration order; the results sorted by
   the rule (score, uncautioned first, declaration order, a substitute at its original's place); the limit; the
   budget (`budget_used` is the cost of the results and never above the budget, whether or not `budget_exact`);
   the load order respects the dependencies; a second run gives the same bytes. It runs on every fixture under
-  eight requests and in `FuzzRun`, on arbitrary request JSON and manifests of up to 16 KiB. `FuzzRun` ran for 105
-  seconds in two runs (28 million executions) and `FuzzSplitQuestion` for 25 seconds (3.2 million) without a
-  failure.
+  nine requests and in `FuzzRun`, on arbitrary request JSON and manifests of up to 16 KiB. On the rebased code
+  with both scorers, `FuzzRun` ran for 60 seconds (6.0 million executions) and `FuzzSplitQuestion`, now on text of
+  any length, for 60 seconds (5.0 million), without a failure. Before the rebase `FuzzRun` had run for 105
+  seconds (28 million executions).
+- **The two scorers are related by a test.** A whole word of a field is a substring of it, so with no budget and
+  no limit every result of `guarded` is a result of `baseline` with at least that score
+  (`TestGuardedNeverScoresAboveBaseline`, every fixture manifest under seven sets of terms).
 - **Two defects the invariants found in the engine**, both fixed: `budget_used` and `budget_exact` were computed
   before the cap (seen on the fixture `budget-with-limit`, whose `expected.json` has no `budget_used` to catch
   it); and the substitute's own caution, described in E7.
