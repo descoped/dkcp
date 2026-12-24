@@ -28,7 +28,8 @@ fail() {
 contains() { grep -q -e "$2" "$1" || fail "no match for '$2' in the output:" "$1"; }
 
 work=$(mktemp -d)
-trap 'rm -rf "$work"' EXIT
+# Windows does not remove the directory a program stands in.
+trap 'cd / && rm -rf "$work"' EXIT
 cd "$work"
 mkdir project out
 cd project

@@ -25,8 +25,7 @@ artifact() {
   file=$(basename "$1")
   version=${file#dkcp_}
   version=${version%%_*}
-  # On Windows the tools print "*" before a name read as binary.
-  want=$(grep -e "[ *]$file\$" "$dist/SHA256SUMS" | cut -d ' ' -f 1)
+  want=$(grep -F -e "  $file" "$dist/SHA256SUMS" | cut -d ' ' -f 1)
   if command -v sha256sum >/dev/null 2>&1; then
     got=$(sha256sum <"$1" | cut -d ' ' -f 1)
   else
