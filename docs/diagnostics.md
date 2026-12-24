@@ -15,7 +15,7 @@ beside it may. Tests, CI scripts and other programs match the code.
   in [`spec-findings.md`](spec-findings.md).
 - Two packages may use one word for the same thing; such a code is listed under each.
 
-758 codes in 20 packages.
+759 codes in 20 packages.
 
 ## Reading and validating a manifest
 
