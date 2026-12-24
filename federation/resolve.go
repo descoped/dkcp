@@ -13,6 +13,7 @@ import (
 	"github.com/descoped/dkcp/diag"
 	"github.com/descoped/dkcp/document"
 	"github.com/descoped/dkcp/integrity"
+	"github.com/descoped/dkcp/internal/rootfs"
 	"github.com/descoped/dkcp/manifest"
 	"github.com/descoped/dkcp/temporal"
 )
@@ -455,7 +456,7 @@ func Resolve(ctx context.Context, p Primary, o Options) (*Result, error) {
 		res:      &Result{},
 		visited:  map[string]int{},
 		withheld: map[string]bool{},
-		escape:   escapeError(o.Root),
+		escape:   rootfs.EscapeError(o.Root),
 		version:  p.Manifest.Version.Value(),
 	}
 	declared, err := Declare(p.Manifest, w.declareOptions(p.URL, lim.MaxEntries))

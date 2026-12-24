@@ -5,6 +5,8 @@ import (
 	"io/fs"
 	"os"
 	"syscall"
+
+	"github.com/descoped/dkcp/internal/rootfs"
 )
 
 // localFile is the outcome of reading one file under the root.
@@ -46,7 +48,7 @@ const (
 // leaves the root is refused by the operating system and not by a check on
 // the text. escape is the error the root gives for such a path.
 func readLocal(root *os.Root, name string, max int64, escape error) localFile {
-	f, err := openRead(root, name)
+	f, err := rootfs.OpenRead(root, name)
 	switch {
 	case err == nil:
 	case errors.Is(err, fs.ErrNotExist), errors.Is(err, syscall.ENOTDIR):
@@ -64,42 +66,14 @@ func readLocal(root *os.Root, name string, max int64, escape error) localFile {
 // readRegular reads an open file, refusing anything but a regular file and
 // more than max bytes.
 func readRegular(f fs.File, max int64) localFile {
-	info, err := f.Stat()
-	if err != nil {
-		return localFile{exists: true, state: StateMirrorUnreadable, cause: CauseReadFailed, detail: "the file cannot be examined"}
+	data, err := rootfs.ReadRegular(f, max)
+	switch {
+	case err == nil:
+		return localFile{exists: true, data: data}
+	case errors.Is(err, rootfs.ErrNotRegular):
+		return localFile{exists: true, state: StateMirrorUnreadable, cause: CauseNotRegular, detail: err.Error()}
+	case errors.Is(err, rootfs.ErrTooLarge):
+		return localFile{exists: true, state: StateTooLarge, detail: err.Error()}
 	}
-	if !info.Mode().IsRegular() {
-		return localFile{exists: true, state: StateMirrorUnreadable, cause: CauseNotRegular, detail: "not a regular file"}
-	}
-	if info.Size() > max {
-		return localFile{exists: true, state: StateTooLarge, detail: "the file is larger than the limit"}
-	}
-	// The size can change between the check and the read, so the read is
-	// bounded too.
-	data, whole, err := readUpTo(f, max)
-	if err != nil {
-		return localFile{exists: true, state: StateMirrorUnreadable, cause: CauseReadFailed, detail: "the file cannot be read"}
-	}
-	if !whole {
-		return localFile{exists: true, state: StateTooLarge, detail: "the file is larger than the limit"}
-	}
-	return localFile{exists: true, data: data}
-}
-
-// escapeError returns the error root gives for a path that leaves it. The
-// standard library does not export that error, so it is obtained from the
-// root itself: ".." always leaves.
-func escapeError(root *os.Root) error {
-	if root == nil {
-		return nil
-	}
-	_, err := root.Lstat("..")
-	var pathErr *fs.PathError
-	// If a platform reported the probe as a plain system error, comparing
-	// with it would match unrelated failures.
-	var errno syscall.Errno
-	if errors.As(err, &pathErr) && !errors.As(pathErr.Err, &errno) {
-		return pathErr.Err
-	}
-	return nil
+	return localFile{exists: true, state: StateMirrorUnreadable, cause: CauseReadFailed, detail: "the file cannot be read"}
 }

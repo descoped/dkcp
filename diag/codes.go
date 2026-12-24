@@ -109,6 +109,11 @@ const (
 	VersionNotSemver Code = "version_not_semver"
 	// InvalidDate (warning): a date or datetime field does not hold one.
 	InvalidDate Code = "invalid_date"
+	// ValidatedInFuture (warning): validated is a day that has not come, so
+	// the unit would count as fresh for longer than its freshness policy
+	// allows. Reported only when the caller gives the time. One day ahead is
+	// accepted: a date has no time zone.
+	ValidatedInFuture Code = "validated_in_future"
 
 	// Units (SPEC §4).
 

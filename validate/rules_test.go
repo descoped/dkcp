@@ -483,6 +483,12 @@ var rules = []rule{
 		{name: "no clock given", src: one(`temporal: {valid_until: "2020-01-01"}`)},
 		{name: "an end that cannot be read is not judged", src: one(`temporal: {valid_until: "2020-01-01T00:00"}`), opts: june},
 	}},
+	{diag.ValidatedInFuture, isWarning, []ruleCase{
+		{name: "two days ahead", src: one(`validated: "2026-06-03"`), opts: june, hit: true},
+		{name: "tomorrow, today in another time zone", src: one(`validated: "2026-06-02"`), opts: june},
+		{name: "no clock", src: one(`validated: "2999-01-01"`)},
+		{name: "not a date", src: one(`validated: "2999-13-01"`), opts: june},
+	}},
 	{diag.TemporalExpiryNotChecked, isInfo, []ruleCase{
 		hit("no clock given", one(`temporal: {valid_until: "2020-01-01"}`)),
 		hit("federation link", root(manifests("  - {id: m, url: \"https://example.com/k.yaml\", temporal: {valid_until: \"2020-01-01\"}}\n"))),

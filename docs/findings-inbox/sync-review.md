@@ -255,10 +255,11 @@ has a case now. Each fuzz target ran for 60 seconds with 4 workers and found no 
 executions, `sync` 75,678, `drift` 24,385, `scaffold` 18,282. For 17,998 generated files, several deletes in one call gave
 the same bytes as the deletes one after the other.
 
-**Seen on the way, not changed.**
+**Seen on the way, fixed afterwards.**
 
 - `dkcp validate --strict` counts the warnings of the list after it was cut, so with more than `--max-diagnostics`
   findings its counts, and with `--strict` its verdict, can depend on the limit, as in R2. Its help says that the verdict
-  does not. An error is never lost.
+  does not. An error is never lost. Fixed: the counts and the verdict come from everything found, and then the list is
+  cut.
 - The limits on one directory unit, 10,000 entries and 1 GiB together, have no flag of their own. `--max-file-bytes`
-  raises the second when it is higher; a directory over the first cannot be synced.
+  raises the second when it is higher; a directory over the first could not be synced. Fixed: `--max-unit-entries`.

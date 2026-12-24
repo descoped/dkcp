@@ -105,7 +105,7 @@ func Verify(ctx context.Context, root *os.Root, unitPath string, declared Digest
 func failed(declared Digest, err error) Result {
 	r := Result{Status: StatusError, Code: CodeUnreadable, Declared: declared, Err: err}
 	var e *Error
-	if errors.As(err, &e) {
+	if errors.As(err, &e) && e != nil {
 		r.Code = e.Code
 		r.Observed = e.Observed
 	}

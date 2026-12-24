@@ -607,6 +607,11 @@ All notable changes to this project are recorded here. The format follows
   and the digest in `to_review`; `dkcp check` names the digest.
 - `--max-file-bytes` for `sync`, `check`, `accept`, `init`, `validate --check-files`, `hash` and `sign`: the limit on one
   file, 64 MiB by default.
+- `--max-unit-entries` for the same commands: the limit on the entries under one directory unit, 10,000 by default.
+- `validated_in_future` (warning): a `validated` date later than tomorrow would keep a unit fresh for longer than its
+  freshness policy allows.
+- `dkcp validate`: the counts, and with `--strict` the verdict, come from everything that was found, also when
+  `--max-diagnostics` shortens the list. The limit now holds for the whole list, and errors are listed first.
 - `diag.Collector.Shortened`, and `Complete`, `Settled`, `Limited`, `Unread` and `Digest` on `sync.Plan`.
 
 Corrections after a review of `sync`, `yamledit`, `scaffold` and `drift`

@@ -240,6 +240,7 @@ func TestExitCodeRule(t *testing.T) {
 	add("sync --write: a value that has to be left", no, string(diag.SyncReviewMarkerUnknown), "sync", "--write", "odd.yaml")
 	add("sync: the hash of a file that does not exist", no, string(diag.ContentHashNotVerified), "sync", "missing-hash.yaml")
 	add("sync: a limit on one file of nothing", cannot, CodeUsage, "sync", "--max-file-bytes", "0")
+	add("sync: a limit on the entries of nothing", cannot, CodeUsage, "sync", "--max-unit-entries", "0")
 	add("sync: a value of --hashes that does not exist", cannot, CodeUsage, "sync", "--hashes", "some")
 	add("sync: a limit of nothing", cannot, CodeUsage, "sync", "--max-dir-entries", "0")
 	add("sync: two manifests", cannot, CodeUsage, "sync", "knowledge.yaml", "gone.yaml")

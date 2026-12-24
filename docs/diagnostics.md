@@ -15,7 +15,7 @@ beside it may. Tests, CI scripts and other programs match the code.
   in [`spec-findings.md`](spec-findings.md).
 - Two packages may use one word for the same thing; such a code is listed under each.
 
-759 codes in 20 packages.
+760 codes in 20 packages.
 
 ## Reading and validating a manifest
 
@@ -58,6 +58,7 @@ The diagnostics of `dkcp validate`, from the packages `document`, `manifest` and
 | `kcp_version_unknown` | warning | kcp_version is not a version this library knows. The manifest is still processed (SPEC §6.1). | SPEC §6.1 |
 | `version_not_semver` | warning | Version is not a Semantic Versioning version. | SPEC §3.1, §6 |
 | `invalid_date` | warning | A date or datetime field does not hold one. | SPEC §3.1, §6 |
+| `validated_in_future` | warning | Validated is a day that has not come, so the unit would count as fresh for longer than its freshness policy allows. Reported only when the caller gives the time. One day ahead is accepted: a date has no time zone. | SPEC §3.1, §6 |
 | `unit_id_missing` | error | A unit has no id, or one that holds nothing but white space. The same goes for its path and its intent. | SPEC §4 |
 | `unit_path_missing` | error | A unit has no path. | SPEC §4 |
 | `unit_intent_missing` | error | A unit has no intent. | SPEC §4 |

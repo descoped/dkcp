@@ -222,9 +222,21 @@ func TestValidateMaxDiagnostics(t *testing.T) {
 		t.Errorf("the last diagnostic is %s", last.Code)
 	}
 
-	// The reader of the file is under the same limit as the rules: 40
-	// fields of the wrong type are 4 diagnostics and a notice, and the rules
-	// then add theirs under their own limit.
+	// The counts, and with --strict the verdict, come from everything that
+	// was found: the limit only shortens the list.
+	if doc.Counts.Warning != 40 {
+		t.Errorf("%d warnings counted, want 40", doc.Counts.Warning)
+	}
+	infos := strings.ReplaceAll(b.String(), "    kind: nope\n", "    temporal: {valid_from: \"2030-01-01\"}\n")
+	writeFile(t, path, infos+"  - {id: w, path: a.md, intent: i, scope: global, audience: [agent], kind: nope}\n")
+	for _, limit := range []string{"2", "1000"} {
+		if code, out, _ := run(t, "validate", "--strict", "--max-diagnostics", limit, path); code != ExitFindings || !strings.Contains(out, " warning "+string(diag.UnknownKind)+": ") {
+			t.Errorf("--strict with the limit %s: exit %d\n%s", limit, code, out)
+		}
+	}
+
+	// The reader of the file and the rules share the limit: 40 fields of
+	// the wrong type are 4 diagnostics and a notice.
 	writeFile(t, path, strings.ReplaceAll(b.String(), "kind: nope", "deprecated: perhaps"))
 	code, out, _ = run(t, "validate", "--json", "--max-diagnostics", "5", path)
 	doc = decodeValidate(t, out)
@@ -234,8 +246,8 @@ func TestValidateMaxDiagnostics(t *testing.T) {
 			wrongType++
 		}
 	}
-	if code != ExitOK || wrongType != 4 || len(doc.Diagnostics) > 10 {
-		t.Errorf("exit %d, %d wrong_type diagnostics of %d, want 4 of at most 10", code, wrongType, len(doc.Diagnostics))
+	if code != ExitOK || wrongType != 4 || len(doc.Diagnostics) != 5 {
+		t.Errorf("exit %d, %d wrong_type diagnostics of %d, want 4 of 5", code, wrongType, len(doc.Diagnostics))
 	}
 
 	// The verdict does not depend on the limit: an error is always listed.

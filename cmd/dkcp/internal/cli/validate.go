@@ -72,11 +72,11 @@ func newValidateCommand(now func() time.Time) *Command {
 	return &Command{
 		Name:    "validate",
 		Summary: "Validate a manifest against the rules of the specification.",
-		Usage:   "[--strict] [--json] [--max-diagnostics <n>] [--now <time>] [knowledge.yaml]\n       dkcp validate --check-files [--root <dir>] [--max-dir-entries <n>] [--max-hash-bytes <n>] [--max-file-bytes <n>] [flags] [knowledge.yaml]",
+		Usage:   "[--strict] [--json] [--max-diagnostics <n>] [--now <time>] [knowledge.yaml]\n       dkcp validate --check-files [--root <dir>] [--max-dir-entries <n>] [--max-hash-bytes <n>] [--max-file-bytes <n>] [--max-unit-entries <n>] [flags] [knowledge.yaml]",
 		Run: func(app *App, fs *flag.FlagSet, args []string) int {
 			strict := fs.Bool("strict", false, "fail on a warning too, and raise to an error the warnings for input that breaks a MUST of the specification (a duplicate unit id, an id or alias outside its pattern, a trigger list over its limits)")
 			asJSON := fs.Bool("json", false, "print one JSON document")
-			maxDiags := fs.Int("max-diagnostics", validate.DefaultMaxDiagnostics, "the most diagnostics each of the two stages reports, the reader of the file and then the rules; at least 2, and 3 with --check-files. The verdict does not depend on it")
+			maxDiags := fs.Int("max-diagnostics", validate.DefaultMaxDiagnostics, "the most diagnostics listed, the notice of what is left out included; at least 2, and 3 with --check-files. The errors are listed first. The counts and the verdict do not depend on it")
 			nowFlag := fs.String("now", "", "the `time` validity windows are judged against, in RFC 3339 (2026-12-01T08:00:00Z); default: the current time")
 			checkFiles := fs.Bool("check-files", false, "compare the manifest with the files in its directory")
 			rootDir := fs.String("root", "", "with --check-files: the `directory` that holds the manifest, directly or below it (default: the directory of the manifest)")
@@ -115,8 +115,8 @@ func newValidateCommand(now func() time.Time) *Command {
 			switch {
 			case *maxDiags < minDiags:
 				return app.fail("validate", *asJSON, refuse(ExitUsage, CodeUsage, "--max-diagnostics must be at least %d", minDiags))
-			case !*checkFiles && (set["root"] || set["max-dir-entries"] || set["max-hash-bytes"] || set["max-file-bytes"]):
-				return app.fail("validate", *asJSON, refuse(ExitUsage, CodeUsage, "--root, --max-dir-entries, --max-hash-bytes and --max-file-bytes need --check-files"))
+			case !*checkFiles && (set["root"] || set["max-dir-entries"] || set["max-hash-bytes"] || set["max-file-bytes"] || set["max-unit-entries"]):
+				return app.fail("validate", *asJSON, refuse(ExitUsage, CodeUsage, "--root, --max-dir-entries, --max-hash-bytes, --max-file-bytes and --max-unit-entries need --check-files"))
 			case set["root"] && *rootDir == "":
 				return app.fail("validate", *asJSON, refuse(ExitUsage, CodeUsage, "--root is empty; leave it out for the directory of the manifest"))
 			case *maxDirEntries < 1 || *maxHashBytes < 1:
@@ -132,7 +132,7 @@ func newValidateCommand(now func() time.Time) *Command {
 			if r != nil {
 				return app.fail("validate", *asJSON, r)
 			}
-			opts := validate.Options{Now: at, Strict: *strict, MaxDiagnostics: *maxDiags}
+			opts := validate.Options{Now: at, Strict: *strict, MaxDiagnostics: maxFindings}
 
 			data, _, r := readBounded(path, maxManifestBytes)
 			if r != nil {
@@ -160,7 +160,11 @@ func newValidateCommand(now func() time.Time) *Command {
 				return app.fail("validate", *asJSON, refuse(ExitUsage, string(diag.RootUnusable), "%s: %s", path, messageOf(c.diags, diag.RootUnusable)))
 			}
 			counts := countSeverities(c.diags)
-			verdict, exit := verdictOf(counts, *strict, files)
+			// More findings than are held in memory: a warning may be among
+			// those that were not counted.
+			all := !diag.Has(c.diags, diag.DiagnosticsTruncated)
+			verdict, exit := verdictOf(counts, *strict, all && files != fileChecksPartial)
+			c.diags = shortened(c.diags, *maxDiags)
 			if *asJSON {
 				out := validateJSON{File: path, Verdict: verdict, Strict: *strict, FileChecks: files, Counts: counts, Diagnostics: c.diags}
 				if out.Diagnostics == nil {
@@ -320,14 +324,28 @@ const (
 // verdictOf returns the verdict and its exit code. What was found decides
 // first: a manifest with an error is invalid however much was left out. A
 // manifest without one is valid only when nothing was left out.
-func verdictOf(counts severityCounts, strict bool, files string) (string, int) {
+func verdictOf(counts severityCounts, strict, complete bool) (string, int) {
 	switch {
 	case counts.Error > 0 || strict && counts.Warning > 0:
 		return verdictInvalid, ExitFindings
-	case files == fileChecksPartial:
+	case !complete:
 		return verdictIncomplete, ExitUsage
 	}
 	return verdictValid, ExitOK
+}
+
+// maxFindings is the most diagnostics validate holds in memory, as sync and
+// drift do. The answer is worked out from them, and then the list is cut to
+// what a person asked for.
+const maxFindings = 1 << 18
+
+// shortened returns at most limit of the diagnostics.
+func shortened(ds []diag.Diagnostic, limit int) []diag.Diagnostic {
+	all := diag.NewCollector(len(ds) + diag.MinLimit)
+	for _, d := range ds {
+		all.Add(d)
+	}
+	return all.Shortened(limit)
 }
 
 // checked is a manifest file after reading and validation.

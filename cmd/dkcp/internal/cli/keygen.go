@@ -137,7 +137,7 @@ func runKeygen(app *App, fs *flag.FlagSet, args []string) int {
 // key material.
 func signatureRefusal(err error) *refusal {
 	var e *signature.Error
-	if errors.As(err, &e) {
+	if errors.As(err, &e) && e != nil {
 		return refuse(ExitUsage, string(e.Reason), "%s", e.Detail)
 	}
 	return refuse(ExitUsage, string(signature.ReasonSignFailed), "the signature library failed")

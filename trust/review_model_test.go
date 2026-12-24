@@ -587,7 +587,7 @@ func (w *reviewWorld) generate(c *chooser) (modelCase, Input) {
 				}
 			}
 			s := modelCandidate{entry: w.signed[m][k]}
-			// A hybrid signature at the top level stands alone (SPEC.md:4646-4648).
+			// A hybrid signature at the top level stands alone (SPEC.md:4647-4651).
 			if i == 0 && count > 1 && quantumSafe(s.entry.Algorithm) {
 				s.entry = w.signed[m][k%4]
 			}
