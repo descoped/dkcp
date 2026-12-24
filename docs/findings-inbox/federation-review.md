@@ -8,7 +8,8 @@ production code. `SPEC.md:n` is a line at tag `v0.34.0`; FD, R3 and R6 without "
 R1 to R15 have a test that fails until the finding is fixed, in `federation/review_test.go` and
 `federation/netguard/review_cancel_test.go`. Each proposed fix was tried alone through `go test -overlay`: it makes
 its own test pass and leaves the others as they were. The one exception is R1, which also needs a change to an
-existing test. No command calls `federation.Resolve` yet, so none of this reaches a user of `dkcp` today.
+existing test. No command calls `federation.Resolve`, at this commit or at `fc55e36` on `main`, where both packages
+are unchanged, so none of this reaches a user of `dkcp` today.
 
 Severity: **critical** means a connection to a refused address, or bytes handed over that are not the bytes that
 were hashed. **Major** means a wrong decision or a broken guarantee for an ordinary input. **Minor** is everything
@@ -285,10 +286,10 @@ and the body limit of `netguard` are not in the test client.
 
 - **Order and timing.** An independent model of a session (`federation/review_model_test.go`) covers the states, the
   parent and `SameAs` of each source, the pins, the counts and the exact list of requests. It agrees with `Resolve`
-  on 2,873 of 3,000 generated sessions, with one and with five fetches at a time and random yields; the other 127 run
-  into R4, R5 or R6 and are not compared (the test in the repository runs the first 1,500). 60 seconds of fuzzing (70,966 sessions) found no other difference. Cycles,
-  diamonds, two ids or two spellings for one URL, and the limits on depth, manifests, requests, units and entries are
-  all in the generated sessions.
+  on 2,873 of 3,000 generated sessions, with one and with five fetches at a time and random yields. The other 127 run
+  into R4, R5 or R6 and are not compared. The test in the repository runs the first 1,500. 60 seconds of fuzzing
+  (70,966 sessions) found no other difference. Cycles, diamonds, two ids or two spellings for one URL, and the limits
+  on depth, manifests, requests, units and entries are all in the generated sessions.
 - **Failures.** Apart from R1, R4 and R7, every failure has a state of its own, and none reads as a source without
   units. An envelope that could not be fetched is never "absent".
 - **Address rules.** Each connection is checked at the moment it is made, by the address it goes to: after a
