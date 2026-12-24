@@ -46,8 +46,10 @@ func readExpectation(root, rel string) (Expectation, error) {
 }
 
 // missingFileWarning matches the warning each reference tool gives for a unit whose path is not a file beside
-// the manifest: the TypeScript wording first, then the wording the Python and Java parsers share.
-var missingFileWarning = regexp.MustCompile(`(?s)^[Uu]nit '.*': (?:file not found on disk: '.*'|path '.*' does not exist)$`)
+// the manifest: the TypeScript wording first, then the wording the Python and Java parsers share, then the code of
+// dkcp.
+var missingFileWarning = regexp.MustCompile(
+	`(?s)^(?:[Uu]nit '.*': (?:file not found on disk: '.*'|path '.*' does not exist)|path_not_found: .*)$`)
 
 // judge applies the suite's comparison rules to what a subject did and fills in the agreement fields.
 //

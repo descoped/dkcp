@@ -159,6 +159,9 @@ func TestValidationRecordsFollowFromTranscripts(t *testing.T) {
 func TestQueryRecordsFollowFromRawOutput(t *testing.T) {
 	root, bySubject := committedRecords(t)
 	for subject, recs := range bySubject {
+		if subject == DkcpName {
+			continue // no raw output; TestDkcpRecordsAreCurrent makes its records again
+		}
 		checked := 0
 		for _, rec := range recs {
 			if rec.Operation != OpQuery {
@@ -258,6 +261,9 @@ func TestRecordsCoverTheInputs(t *testing.T) {
 	for subject, recs := range bySubject {
 		var gotValidate, gotQuery []string
 		for _, rec := range recs {
+			if rec.Operation != OpValidate && rec.Operation != OpQuery {
+				continue
+			}
 			want, known := sums[rec.Input]
 			if name, ok := strings.CutPrefix(rec.Input, ".interop/"+GeneratedDir+"/"); ok {
 				want, known = generatedSums[name]

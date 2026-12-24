@@ -40,14 +40,18 @@ conformance:
 interop-setup:
     ./internal/interop/setup.sh
 
-# Run the reference implementations over every input and rewrite the records under testdata/interop. Fails when
-# the result differs from the committed records. Needs `just interop-setup` first; see docs/interop.md.
-interop *args:
+# Run dkcp and the reference implementations over every input, rewrite the records under testdata/interop and write
+# docs/interop-report.md. Fails when an answer of dkcp differs from the reference and the difference is not
+# classified, when a classified difference is gone, or when a file differs from the committed one. Needs
+# `just interop-setup` first; see docs/interop.md.
+interop *args: build
     go run ./internal/interop/cmd/interop run {{args}}
-    @if [ -n "$(git status --porcelain -- testdata/interop)" ]; then \
-        echo "interop: the records differ from the committed ones:"; git status --short -- testdata/interop; exit 1; \
+    go run ./internal/interop/cmd/interop smoke bin/dkcp
+    @if [ -n "$(git status --porcelain -- testdata/interop docs/interop-report.md)" ]; then \
+        echo "interop: the result differs from the committed files:"; \
+        git status --short -- testdata/interop docs/interop-report.md; exit 1; \
     fi
-    @echo "interop: the committed records are reproduced"
+    @echo "interop: the committed records and the report are reproduced"
 
 # Regenerate the list of diagnostic codes: docs/diagnostics.md and the table of `dkcp explain`. A test fails when
 # they are out of date.

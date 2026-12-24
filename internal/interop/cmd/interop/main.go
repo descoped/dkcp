@@ -1,9 +1,10 @@
-// Command interop runs the interoperability harness: it records what the reference implementations of KCP do
-// with a fixed set of inputs, and compares the records of two subjects.
+// Command interop runs the interoperability harness: it records what dkcp and the reference implementations of KCP
+// do with a fixed set of inputs, compares the records, and writes docs/interop-report.md.
 //
 //	interop run [-subjects kcp-cli,kcp-mcp,...]   run the subjects and replace their records
 //	interop compare <subject> <subject>           print the differences between two subjects' records
-//	interop reports                               regenerate the comparison and fixture reports from the records
+//	interop reports                               regenerate every report from the records
+//	interop smoke <dkcp binary>                   ask the built command a few of the same questions
 //
 // Run it from the repository root. The reference tools are built by `just interop-setup` into the directory
 // named by INTEROP_DIR (default .interop).
@@ -34,7 +35,7 @@ func main() {
 
 func run(args []string) error {
 	if len(args) == 0 {
-		return fmt.Errorf("usage: interop run|compare|reports")
+		return fmt.Errorf("usage: interop run|compare|reports|smoke")
 	}
 	root, err := os.Getwd()
 	if err != nil {
@@ -49,7 +50,21 @@ func run(args []string) error {
 	case "compare":
 		return compare(root, args[1:])
 	case "reports":
-		return interop.WriteReports(root)
+		return writeReports(root)
+	case "smoke":
+		if len(args) != 2 {
+			return fmt.Errorf("usage: interop smoke <dkcp binary>")
+		}
+		bin, err := filepath.Abs(args[1])
+		if err != nil {
+			return err
+		}
+		n, err := interop.Smoke(context.Background(), root, bin)
+		if err != nil {
+			return err
+		}
+		fmt.Printf("interop: the built command gives the %d answers of the records it was asked for\n", n)
+		return nil
 	}
 	return fmt.Errorf("unknown command %q", args[0])
 }
@@ -100,12 +115,12 @@ func runSubjects(root string, args []string) error {
 	defer os.RemoveAll(home)
 	env := interop.Env{Root: root, Work: work, Home: home, Timeout: *timeout}
 
-	all := []interop.Subject{interop.NewCLI(env), interop.NewMCP(env), interop.NewPython(env), interop.NewJava(env)}
+	all := []interop.Subject{interop.NewDkcp(root), interop.NewCLI(env), interop.NewMCP(env), interop.NewPython(env), interop.NewJava(env)}
 	var subjects []interop.Subject
 	for _, s := range all {
 		wanted := *only == "" || slices.Contains(strings.Split(*only, ","), s.Name())
 		switch {
-		case wanted && b.Built[s.Name()]:
+		case wanted && (b.Built[s.Name()] || s.Name() == interop.DkcpName):
 			subjects = append(subjects, s)
 		case wanted:
 			fmt.Printf("%-10s not built; its committed records are left as they are\n", s.Name())
@@ -133,6 +148,9 @@ func runSubjects(root string, args []string) error {
 	// on every machine, and `just interop` checks it with the records.
 	ran := interop.Reference{Upstream: b.Upstream, Subjects: map[string]string{}, Libraries: b.Libraries}
 	for _, s := range subjects {
+		if s.Name() == interop.DkcpName {
+			continue // reference.json identifies the reference
+		}
 		v, err := s.Version(ctx)
 		if err != nil {
 			return err
@@ -149,7 +167,22 @@ func runSubjects(root string, args []string) error {
 	if err := reportHost(root, interop.Host{Platform: runtime.GOOS + "/" + runtime.GOARCH, Toolchain: b.Toolchain}, *recordHost); err != nil {
 		return err
 	}
-	return interop.WriteReports(root)
+	return writeReports(root)
+}
+
+// writeReports writes the reports and fails when a difference between dkcp and the reference is unclassified, or
+// when the classification names one that does not occur.
+func writeReports(root string) error {
+	problems, err := interop.WriteReports(root)
+	if err != nil {
+		return err
+	}
+	if len(problems) == 0 {
+		return nil
+	}
+	return fmt.Errorf("the comparison of dkcp with the reference has %d problems:\n  %s\n"+
+		"Look at each one, then correct dkcp or testdata/interop/classification.json; see docs/interop.md",
+		len(problems), strings.Join(problems, "\n  "))
 }
 
 // reportHost compares this machine with the one the committed records were made on. That machine is recorded,

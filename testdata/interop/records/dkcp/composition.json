@@ -1,0 +1,788 @@
+[
+  {
+    "case": "alias-of-two-includes-warns",
+    "composition": {
+      "includes": [
+        "a.yaml unverified",
+        "b.yaml unverified"
+      ],
+      "units": [
+        "one:x",
+        "two:y"
+      ]
+    },
+    "input": "conformance/proposed/composition/alias-of-two-includes-warns/knowledge.yaml",
+    "input_sha256": "f069d71b9d16474047ece48a45df7cedc0f6bcda7bf099bcc4b6dd53e5f92bd4",
+    "operation": "composition",
+    "subject": "dkcp",
+    "subject_version": "source"
+  },
+  {
+    "case": "attestation-requirement-kept",
+    "composition": {
+      "includes": [
+        "base.yaml unverified"
+      ],
+      "units": [
+        "alpha"
+      ]
+    },
+    "input": "conformance/proposed/composition/attestation-requirement-kept/knowledge.yaml",
+    "input_sha256": "3ab85f03f7d1c47b35e132b425a63c5988f141c1aad4580a96ec22ca6e3e82c9",
+    "operation": "composition",
+    "subject": "dkcp",
+    "subject_version": "source"
+  },
+  {
+    "case": "collision-later-include-wins",
+    "composition": {
+      "includes": [
+        "one.yaml unverified",
+        "two.yaml unverified"
+      ],
+      "units": [
+        "alpha",
+        "bravo",
+        "charlie",
+        "shared"
+      ]
+    },
+    "input": "conformance/proposed/composition/collision-later-include-wins/knowledge.yaml",
+    "input_sha256": "d77349d413c838aa1ae3ecba4d2549373c0b6864a6724b9fe50798055c993b47",
+    "operation": "composition",
+    "subject": "dkcp",
+    "subject_version": "source"
+  },
+  {
+    "case": "cycle-is-an-error",
+    "composition": {
+      "error": "composition_cycle",
+      "includes": [
+        "other.yaml unverified"
+      ],
+      "units": []
+    },
+    "input": "conformance/proposed/composition/cycle-is-an-error/knowledge.yaml",
+    "input_sha256": "dc4cd971da433d96a951f4c79a2069f0a1bb7da54221d2947ff7d25e1be7faca",
+    "operation": "composition",
+    "subject": "dkcp",
+    "subject_version": "source"
+  },
+  {
+    "case": "cycle-members-in-stable-order",
+    "composition": {
+      "error": "composition_cycle",
+      "includes": [
+        "charlie.yaml unverified"
+      ],
+      "units": []
+    },
+    "input": "conformance/proposed/composition/cycle-members-in-stable-order/knowledge.yaml",
+    "input_sha256": "3fb37771d86d9aa448b58e74f013c8a66e371274cac2e455650ef0e32b1231d1",
+    "operation": "composition",
+    "subject": "dkcp",
+    "subject_version": "source"
+  },
+  {
+    "case": "defaults-of-the-included-root-apply",
+    "composition": {
+      "includes": [
+        "base.yaml unverified"
+      ],
+      "units": [
+        "alpha",
+        "bravo"
+      ]
+    },
+    "input": "conformance/proposed/composition/defaults-of-the-included-root-apply/knowledge.yaml",
+    "input_sha256": "f9f4f7143a0383e48ca43d8ecb26939903385823356b3d59e74067092a67cbe8",
+    "operation": "composition",
+    "subject": "dkcp",
+    "subject_version": "source"
+  },
+  {
+    "case": "defaults-stay-with-their-file",
+    "composition": {
+      "includes": [
+        "base.yaml unverified"
+      ],
+      "units": [
+        "alpha",
+        "local"
+      ]
+    },
+    "input": "conformance/proposed/composition/defaults-stay-with-their-file/knowledge.yaml",
+    "input_sha256": "78ba021e614040ef1e1f465575d095b348f8d6caa6f4d48466c9da1c0be3d66b",
+    "operation": "composition",
+    "subject": "dkcp",
+    "subject_version": "source"
+  },
+  {
+    "case": "depth-five-allowed",
+    "composition": {
+      "includes": [
+        "level1.yaml unverified"
+      ],
+      "units": [
+        "unit5",
+        "unit4",
+        "unit3",
+        "unit2",
+        "unit1",
+        "unit0"
+      ]
+    },
+    "input": "conformance/proposed/composition/depth-five-allowed/knowledge.yaml",
+    "input_sha256": "11d86b30612cfc33d5a56b6c05b4c59448ca91dc36a936f0b5bc306426c6a023",
+    "operation": "composition",
+    "subject": "dkcp",
+    "subject_version": "source"
+  },
+  {
+    "case": "depth-six-refused",
+    "composition": {
+      "error": "composition_too_deep",
+      "includes": [
+        "level1.yaml unverified"
+      ],
+      "units": []
+    },
+    "input": "conformance/proposed/composition/depth-six-refused/knowledge.yaml",
+    "input_sha256": "11d86b30612cfc33d5a56b6c05b4c59448ca91dc36a936f0b5bc306426c6a023",
+    "operation": "composition",
+    "subject": "dkcp",
+    "subject_version": "source"
+  },
+  {
+    "case": "diamond-is-not-a-cycle",
+    "composition": {
+      "includes": [
+        "left.yaml unverified",
+        "right.yaml unverified"
+      ],
+      "units": [
+        "lima",
+        "sierra",
+        "tango",
+        "romeo"
+      ]
+    },
+    "input": "conformance/proposed/composition/diamond-is-not-a-cycle/knowledge.yaml",
+    "input_sha256": "9decc8cfd1627987f323f77f78412196396f1835f6b9b12197be9a58ec273294",
+    "operation": "composition",
+    "subject": "dkcp",
+    "subject_version": "source"
+  },
+  {
+    "case": "exclude-leaves-references",
+    "composition": {
+      "includes": [
+        "base.yaml unverified"
+      ],
+      "units": [
+        "needs"
+      ]
+    },
+    "input": "conformance/proposed/composition/exclude-leaves-references/knowledge.yaml",
+    "input_sha256": "bc404e880130f7d14e8737aea7e3f1e0fc1277de66ae4d325e5d66304b96b7b8",
+    "operation": "composition",
+    "subject": "dkcp",
+    "subject_version": "source"
+  },
+  {
+    "case": "exclude-without-id-refused",
+    "composition": {
+      "error": "composition_entry_malformed",
+      "includes": [
+        "base.yaml unverified"
+      ],
+      "units": []
+    },
+    "input": "conformance/proposed/composition/exclude-without-id-refused/knowledge.yaml",
+    "input_sha256": "9684ce879d353135c03c180b7dd30dddb2b34be3828aef2cd5cf5b747da006e9",
+    "operation": "composition",
+    "subject": "dkcp",
+    "subject_version": "source"
+  },
+  {
+    "case": "include-without-source-refused",
+    "composition": {
+      "error": "composition_entry_malformed",
+      "includes": [
+        " unverified"
+      ],
+      "units": []
+    },
+    "input": "conformance/proposed/composition/include-without-source-refused/knowledge.yaml",
+    "input_sha256": "8995e32a2ef23188cbf4ad32a2e3133c4916046cabebdc333dc3722f1c2cf0e3",
+    "operation": "composition",
+    "subject": "dkcp",
+    "subject_version": "source"
+  },
+  {
+    "case": "included-manifest-with-yaml-directive",
+    "composition": {
+      "includes": [
+        "base.yaml verified"
+      ],
+      "units": [
+        "alpha",
+        "bravo",
+        "local"
+      ]
+    },
+    "input": "conformance/proposed/composition/included-manifest-with-yaml-directive/knowledge.yaml",
+    "input_sha256": "8af6858d775990aab22bafbaaf2f938a960d1bf6a13ae274f712e736292726c9",
+    "operation": "composition",
+    "subject": "dkcp",
+    "subject_version": "source"
+  },
+  {
+    "case": "includes-only-no-local-units",
+    "composition": {
+      "includes": [
+        "base.yaml unverified"
+      ],
+      "units": [
+        "alpha",
+        "bravo"
+      ]
+    },
+    "input": "conformance/proposed/composition/includes-only-no-local-units/knowledge.yaml",
+    "input_sha256": "88ea4839cf71e16f92f91cba0ae18a25afdea6436f5360250ee639878a7d647f",
+    "operation": "composition",
+    "subject": "dkcp",
+    "subject_version": "source"
+  },
+  {
+    "case": "integrity-hash-covers-raw-bytes",
+    "composition": {
+      "includes": [
+        "middle.yaml verified"
+      ],
+      "units": [
+        "leaf",
+        "middle"
+      ]
+    },
+    "input": "conformance/proposed/composition/integrity-hash-covers-raw-bytes/knowledge.yaml",
+    "input_sha256": "ab41a003ef0ba95c36e6c31a361b31f54d6e683e8e9cf5dc208e6ba6758244af",
+    "operation": "composition",
+    "subject": "dkcp",
+    "subject_version": "source"
+  },
+  {
+    "case": "integrity-hash-mismatch-fails",
+    "composition": {
+      "error": "composition_integrity_failed",
+      "includes": [
+        "base.yaml failed"
+      ],
+      "units": []
+    },
+    "input": "conformance/proposed/composition/integrity-hash-mismatch-fails/knowledge.yaml",
+    "input_sha256": "8a2445940d5fc876485b09deb08a59290a03c9f0210dbe835fadf470ad4ad299",
+    "operation": "composition",
+    "subject": "dkcp",
+    "subject_version": "source"
+  },
+  {
+    "case": "integrity-hash-verified",
+    "composition": {
+      "includes": [
+        "base.yaml verified"
+      ],
+      "units": [
+        "alpha",
+        "bravo"
+      ]
+    },
+    "input": "conformance/proposed/composition/integrity-hash-verified/knowledge.yaml",
+    "input_sha256": "83beefc81e4a813cbd2095405ce4048c0d3666946606363a6674b11c6c33a037",
+    "operation": "composition",
+    "subject": "dkcp",
+    "subject_version": "source"
+  },
+  {
+    "case": "integrity-no-pin-unverified",
+    "composition": {
+      "includes": [
+        "base.yaml unverified"
+      ],
+      "units": [
+        "alpha",
+        "bravo"
+      ]
+    },
+    "input": "conformance/proposed/composition/integrity-no-pin-unverified/knowledge.yaml",
+    "input_sha256": "52acc6e6943fb41afc90bbd3d9751573dcb47e870f03dc71b1e7a1a97002c225",
+    "operation": "composition",
+    "subject": "dkcp",
+    "subject_version": "source"
+  },
+  {
+    "case": "integrity-signer-not-checked",
+    "composition": {
+      "includes": [
+        "base.yaml unverified"
+      ],
+      "units": [
+        "alpha",
+        "bravo"
+      ]
+    },
+    "input": "conformance/proposed/composition/integrity-signer-not-checked/knowledge.yaml",
+    "input_sha256": "63c2acdb3b53f5f2306cc6364a1df925d8b63a1f998f14b11ba5b8f0db171ffc",
+    "operation": "composition",
+    "subject": "dkcp",
+    "subject_version": "source"
+  },
+  {
+    "case": "integrity-weakest-along-the-chain",
+    "composition": {
+      "includes": [
+        "middle.yaml verified"
+      ],
+      "units": [
+        "leaf",
+        "middle"
+      ]
+    },
+    "input": "conformance/proposed/composition/integrity-weakest-along-the-chain/knowledge.yaml",
+    "input_sha256": "baa926d2e3c67d6aeeb0de5956fc938e652dcbbeb6db7c5034ad1ae6b05c9ee1",
+    "operation": "composition",
+    "subject": "dkcp",
+    "subject_version": "source"
+  },
+  {
+    "case": "local-unit-replaces-whole",
+    "composition": {
+      "includes": [
+        "base.yaml unverified"
+      ],
+      "units": [
+        "bravo",
+        "alpha"
+      ]
+    },
+    "input": "conformance/proposed/composition/local-unit-replaces-whole/knowledge.yaml",
+    "input_sha256": "65257c2b70576a9dc9c789ece9ea1689ee398c75fa408b449121acbf049aca49",
+    "operation": "composition",
+    "subject": "dkcp",
+    "subject_version": "source"
+  },
+  {
+    "case": "namespace-declared-id-refused",
+    "composition": {
+      "error": "composition_id_invalid",
+      "includes": [
+        "a.yaml unverified",
+        "b.yaml unverified"
+      ],
+      "units": []
+    },
+    "input": "conformance/proposed/composition/namespace-declared-id-refused/knowledge.yaml",
+    "input_sha256": "6a8c5d9089422a6036b84294ef8071b74dced60884467ce3f0b1eef4ffbf116c",
+    "operation": "composition",
+    "subject": "dkcp",
+    "subject_version": "source"
+  },
+  {
+    "case": "namespace-flat-include-shares-ids",
+    "composition": {
+      "includes": [
+        "a.yaml unverified",
+        "c.yaml unverified"
+      ],
+      "units": [
+        "x",
+        "y"
+      ]
+    },
+    "input": "conformance/proposed/composition/namespace-flat-include-shares-ids/knowledge.yaml",
+    "input_sha256": "fa6cd090bbe099309b08d21c699af724797bb251fbe98fe0abfe7ef953be1314",
+    "operation": "composition",
+    "subject": "dkcp",
+    "subject_version": "source"
+  },
+  {
+    "case": "namespace-local-unit-added-refused",
+    "composition": {
+      "error": "composition_id_invalid",
+      "includes": [
+        "a.yaml unverified"
+      ],
+      "units": []
+    },
+    "input": "conformance/proposed/composition/namespace-local-unit-added-refused/knowledge.yaml",
+    "input_sha256": "d709a504de525b2d24c9cdff2b334b48d616d57101d23027b46fb063881cc6c6",
+    "operation": "composition",
+    "subject": "dkcp",
+    "subject_version": "source"
+  },
+  {
+    "case": "namespace-local-unit-replaces",
+    "composition": {
+      "includes": [
+        "base.yaml unverified"
+      ],
+      "units": [
+        "core:z",
+        "core:x"
+      ]
+    },
+    "input": "conformance/proposed/composition/namespace-local-unit-replaces/knowledge.yaml",
+    "input_sha256": "00361915e498deed6f4a8d27d4d890742768221b2760bff10609a5f1ee34dcc9",
+    "operation": "composition",
+    "subject": "dkcp",
+    "subject_version": "source"
+  },
+  {
+    "case": "namespace-nested-include-refused",
+    "composition": {
+      "error": "composition_prefix_conflict",
+      "includes": [
+        "a.yaml unverified",
+        "b.yaml unverified"
+      ],
+      "units": []
+    },
+    "input": "conformance/proposed/composition/namespace-nested-include-refused/knowledge.yaml",
+    "input_sha256": "6a8c5d9089422a6036b84294ef8071b74dced60884467ce3f0b1eef4ffbf116c",
+    "operation": "composition",
+    "subject": "dkcp",
+    "subject_version": "source"
+  },
+  {
+    "case": "namespace-one-manifest-by-two-paths",
+    "composition": {
+      "includes": [
+        "left.yaml unverified",
+        "right.yaml unverified"
+      ],
+      "units": [
+        "left",
+        "core:x",
+        "right"
+      ]
+    },
+    "input": "conformance/proposed/composition/namespace-one-manifest-by-two-paths/knowledge.yaml",
+    "input_sha256": "9decc8cfd1627987f323f77f78412196396f1835f6b9b12197be9a58ec273294",
+    "operation": "composition",
+    "subject": "dkcp",
+    "subject_version": "source"
+  },
+  {
+    "case": "namespace-prefix-equal-to-an-id",
+    "composition": {
+      "includes": [
+        "a.yaml unverified",
+        "c.yaml unverified"
+      ],
+      "units": [
+        "core:x",
+        "core",
+        "y"
+      ]
+    },
+    "input": "conformance/proposed/composition/namespace-prefix-equal-to-an-id/knowledge.yaml",
+    "input_sha256": "53842ac619b549924fb19321ea4363e0e040143c19bcc6013b832ccada6a6a0d",
+    "operation": "composition",
+    "subject": "dkcp",
+    "subject_version": "source"
+  },
+  {
+    "case": "namespace-same-string-from-two-parents-refused",
+    "composition": {
+      "error": "composition_prefix_conflict",
+      "includes": [
+        "b.yaml unverified",
+        "d.yaml unverified"
+      ],
+      "units": []
+    },
+    "input": "conformance/proposed/composition/namespace-same-string-from-two-parents-refused/knowledge.yaml",
+    "input_sha256": "a0840c1b96670f28a9cceb95938492a9066b76a6dd6592fa0527e63780a2420e",
+    "operation": "composition",
+    "subject": "dkcp",
+    "subject_version": "source"
+  },
+  {
+    "case": "namespace-two-includes-one-prefix-refused",
+    "composition": {
+      "error": "composition_prefix_conflict",
+      "includes": [
+        "a.yaml unverified",
+        "c.yaml unverified"
+      ],
+      "units": []
+    },
+    "input": "conformance/proposed/composition/namespace-two-includes-one-prefix-refused/knowledge.yaml",
+    "input_sha256": "1b799e17e8d646878d3c89ed3eba874cf9bfec139df194a4d747b0c788a32b24",
+    "operation": "composition",
+    "subject": "dkcp",
+    "subject_version": "source"
+  },
+  {
+    "case": "namespace-two-nested-includes-refused",
+    "composition": {
+      "error": "composition_prefix_conflict",
+      "includes": [
+        "left.yaml unverified",
+        "right.yaml unverified"
+      ],
+      "units": []
+    },
+    "input": "conformance/proposed/composition/namespace-two-nested-includes-refused/knowledge.yaml",
+    "input_sha256": "ac74754c39f5cc4c4418c3ce0953964c714ce7953e41ddbcea505a1a93b0afe5",
+    "operation": "composition",
+    "subject": "dkcp",
+    "subject_version": "source"
+  },
+  {
+    "case": "order-includes-overrides-excludes-local",
+    "composition": {
+      "includes": [
+        "one.yaml unverified",
+        "two.yaml unverified"
+      ],
+      "units": [
+        "alpha",
+        "charlie",
+        "echo",
+        "local",
+        "bravo"
+      ]
+    },
+    "input": "conformance/proposed/composition/order-includes-overrides-excludes-local/knowledge.yaml",
+    "input_sha256": "f841bd48182ddcac1278d5c934dd17cc52130e469762b8649b9e530fb46b2078",
+    "operation": "composition",
+    "subject": "dkcp",
+    "subject_version": "source"
+  },
+  {
+    "case": "override-and-exclude-of-unknown-id-warn",
+    "composition": {
+      "includes": [
+        "base.yaml unverified"
+      ],
+      "units": [
+        "alpha",
+        "bravo"
+      ]
+    },
+    "input": "conformance/proposed/composition/override-and-exclude-of-unknown-id-warn/knowledge.yaml",
+    "input_sha256": "2906a69047c5c00fee71eca25dc531b5f53d31da03bfe539c9e7ff88357893ac",
+    "operation": "composition",
+    "subject": "dkcp",
+    "subject_version": "source"
+  },
+  {
+    "case": "override-replaces-block-whole",
+    "composition": {
+      "includes": [
+        "base.yaml unverified"
+      ],
+      "units": [
+        "alpha"
+      ]
+    },
+    "input": "conformance/proposed/composition/override-replaces-block-whole/knowledge.yaml",
+    "input_sha256": "d746b052d8ee5537b33fe399c742d7bc6c488bca54191e5faa78b749988fb07c",
+    "operation": "composition",
+    "subject": "dkcp",
+    "subject_version": "source"
+  },
+  {
+    "case": "override-replaces-field-and-inherits",
+    "composition": {
+      "includes": [
+        "base.yaml unverified"
+      ],
+      "units": [
+        "alpha",
+        "bravo"
+      ]
+    },
+    "input": "conformance/proposed/composition/override-replaces-field-and-inherits/knowledge.yaml",
+    "input_sha256": "2166f66667dc69504b927c0087c2bc6be8e8c91f8a89a3b6dc69155b3e84e731",
+    "operation": "composition",
+    "subject": "dkcp",
+    "subject_version": "source"
+  },
+  {
+    "case": "override-widens-access",
+    "composition": {
+      "includes": [
+        "base.yaml unverified"
+      ],
+      "units": [
+        "alpha"
+      ]
+    },
+    "input": "conformance/proposed/composition/override-widens-access/knowledge.yaml",
+    "input_sha256": "c56f39e2ab13fa96c01fadf81bdefc0dcf6e9e2c07fb564b4a398d70c4845c5e",
+    "operation": "composition",
+    "subject": "dkcp",
+    "subject_version": "source"
+  },
+  {
+    "case": "prefix-applied-to-ids",
+    "composition": {
+      "includes": [
+        "platform.yaml unverified"
+      ],
+      "units": [
+        "platform:alpha",
+        "old"
+      ]
+    },
+    "input": "conformance/proposed/composition/prefix-applied-to-ids/knowledge.yaml",
+    "input_sha256": "a32fde76d24f230db8b9141afa1f16022a8fb32212fe676b97e55b6e02a106a5",
+    "operation": "composition",
+    "subject": "dkcp",
+    "subject_version": "source"
+  },
+  {
+    "case": "prefix-nested",
+    "composition": {
+      "includes": [
+        "bravo.yaml unverified"
+      ],
+      "units": [
+        "b:c:xray",
+        "b:yankee"
+      ]
+    },
+    "input": "conformance/proposed/composition/prefix-nested/knowledge.yaml",
+    "input_sha256": "3ea108466bf4e82512bd03c13f2a632e9836e81f2d542e79a31a2b159a31306f",
+    "operation": "composition",
+    "subject": "dkcp",
+    "subject_version": "source"
+  },
+  {
+    "case": "prefix-references-rewritten",
+    "composition": {
+      "includes": [
+        "base.yaml unverified"
+      ],
+      "units": [
+        "base:alpha",
+        "base:bravo",
+        "missing"
+      ]
+    },
+    "input": "conformance/proposed/composition/prefix-references-rewritten/knowledge.yaml",
+    "input_sha256": "f9643db55efea5b206d75f147fcecfd0e2407057024a3237455323a186c135be",
+    "operation": "composition",
+    "subject": "dkcp",
+    "subject_version": "source"
+  },
+  {
+    "case": "prefix-with-colon-refused",
+    "composition": {
+      "error": "composition_prefix_invalid",
+      "includes": [
+        "base.yaml unverified"
+      ],
+      "units": []
+    },
+    "input": "conformance/proposed/composition/prefix-with-colon-refused/knowledge.yaml",
+    "input_sha256": "538efedad0a95610bdd5825a4eb59e816434c6289a5bb2ad79009a2cc3cac380",
+    "operation": "composition",
+    "subject": "dkcp",
+    "subject_version": "source"
+  },
+  {
+    "case": "relationships-that-differ-are-kept",
+    "composition": {
+      "includes": [
+        "a.yaml unverified",
+        "b.yaml unverified",
+        "c.yaml unverified",
+        "d.yaml unverified"
+      ],
+      "units": [
+        "x",
+        "y",
+        "v",
+        "w"
+      ]
+    },
+    "input": "conformance/proposed/composition/relationships-that-differ-are-kept/knowledge.yaml",
+    "input_sha256": "220cbde128b9d9de9ab93e5d441600b092f235d4b173b20b8ff6eda6db2fc35e",
+    "operation": "composition",
+    "subject": "dkcp",
+    "subject_version": "source"
+  },
+  {
+    "case": "root-hints-recomputed",
+    "composition": {
+      "includes": [
+        "base.yaml unverified"
+      ],
+      "units": [
+        "alpha",
+        "bravo",
+        "local"
+      ]
+    },
+    "input": "conformance/proposed/composition/root-hints-recomputed/knowledge.yaml",
+    "input_sha256": "0876b0deb29abc250805398aa5c426d0eb83bb06c2bc0b251c8d383ec2202749",
+    "operation": "composition",
+    "subject": "dkcp",
+    "subject_version": "source"
+  },
+  {
+    "case": "root-hints-that-hold-are-kept",
+    "composition": {
+      "includes": [
+        "base.yaml unverified"
+      ],
+      "units": [
+        "alpha",
+        "bravo",
+        "local"
+      ]
+    },
+    "input": "conformance/proposed/composition/root-hints-that-hold-are-kept/knowledge.yaml",
+    "input_sha256": "fbcc3d98b34b94dc8deee4082f5719e9f39a59334a5e47b19dd7b5117f978913",
+    "operation": "composition",
+    "subject": "dkcp",
+    "subject_version": "source"
+  },
+  {
+    "case": "root-statements-not-carried",
+    "composition": {
+      "includes": [
+        "base.yaml unverified"
+      ],
+      "units": [
+        "alpha"
+      ]
+    },
+    "input": "conformance/proposed/composition/root-statements-not-carried/knowledge.yaml",
+    "input_sha256": "d429bacf25b426901d6387adfacd550775782b826b1356e2675e8e3973d23ef8",
+    "operation": "composition",
+    "subject": "dkcp",
+    "subject_version": "source"
+  },
+  {
+    "case": "source-relative-to-declaring-manifest",
+    "composition": {
+      "includes": [
+        "../platform/knowledge.yaml unverified"
+      ],
+      "units": [
+        "platform:glossary",
+        "platform:deploy",
+        "local"
+      ]
+    },
+    "input": "conformance/proposed/composition/source-relative-to-declaring-manifest/eu/knowledge.yaml",
+    "input_sha256": "7f3a29f32a8770722e380a81906f01367936c37092fca4044421917ce054f68d",
+    "operation": "composition",
+    "subject": "dkcp",
+    "subject_version": "source"
+  }
+]

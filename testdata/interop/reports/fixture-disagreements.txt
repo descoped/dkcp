@@ -1,6 +1,10 @@
 # Conformance fixtures on which a subject and the suite's expected outcome disagree
 # Rules: conformance/upstream/README.md, applied as written; see docs/interop.md.
 
+dkcp: 1 of 67 fixtures disagree
+  level2/valid-content-hash.yaml (VERDICT DIFFERS)
+    valid: expected true, got verdict invalid
+
 kcp-cli: 2 of 67 fixtures disagree
   edge-cases/valid-empty-units.yaml (VERDICT DIFFERS)
     valid: expected false, got verdict valid

@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -57,6 +58,11 @@ func (e Env) run(ctx context.Context, name string, args ...string) (Raw, error) 
 
 // runIn is run with another working directory.
 func (e Env) runIn(ctx context.Context, dir, name string, args ...string) (Raw, error) {
+	return e.runWith(ctx, nil, dir, name, args...)
+}
+
+// runWith is runIn with something to read on standard input.
+func (e Env) runWith(ctx context.Context, stdin io.Reader, dir, name string, args ...string) (Raw, error) {
 	timeout := e.Timeout
 	if timeout <= 0 {
 		timeout = 60 * time.Second
@@ -66,6 +72,7 @@ func (e Env) runIn(ctx context.Context, dir, name string, args ...string) (Raw, 
 
 	cmd := exec.CommandContext(ctx, name, args...)
 	cmd.Dir = dir
+	cmd.Stdin = stdin
 	cmd.Env = e.environ()
 	var stdout, stderr limitedBuffer
 	cmd.Stdout, cmd.Stderr = &stdout, &stderr

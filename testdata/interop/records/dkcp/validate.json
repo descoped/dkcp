@@ -1,0 +1,4189 @@
+[
+  {
+    "input": ".interop/gen/limits-10001-units.yaml",
+    "input_sha256": "27b5129a39acff130a7fea003ec73ffec3517b25669cde8c92150644e16559c6",
+    "operation": "validate",
+    "subject": "dkcp",
+    "subject_version": "source",
+    "validation": {
+      "error_count": 1,
+      "errors": [
+        "too_large: the file is 1569202 bytes; the limit is 1048576"
+      ],
+      "parse_error": true,
+      "relationship_count": null,
+      "unit_count": null,
+      "verdict": "invalid",
+      "warning_count": 0,
+      "warnings": []
+    }
+  },
+  {
+    "expected": {
+      "agrees": true,
+      "disagreements": [],
+      "file": "conformance/upstream/fixtures/diagnostics/near-miss-and-malformed.expected.json",
+      "has_values": true,
+      "parse_error": false,
+      "parse_error_also_acceptable": false,
+      "relationship_count": 0,
+      "unit_count": 3,
+      "valid": true,
+      "verdict_agrees": true,
+      "warnings": 1,
+      "warnings_besides_missing_files": 2
+    },
+    "input": "conformance/upstream/fixtures/diagnostics/near-miss-and-malformed.yaml",
+    "input_sha256": "1e114e494015e206829ba7c51586fbe708ccf73efe4b496c08dcf208cfd3aa17",
+    "operation": "validate",
+    "subject": "dkcp",
+    "subject_version": "source",
+    "validation": {
+      "error_count": 0,
+      "errors": [],
+      "kcp_version": "0.30",
+      "parse_error": false,
+      "relationship_count": 0,
+      "unit_count": 3,
+      "verdict": "valid",
+      "warning_count": 2,
+      "warnings": [
+        "wrong_type: expected true or false, got \"ture\"; the value is not read: a field that limits takes its most restrictive value, any other field counts as not declared",
+        "near_miss_field: unknown field \"laod_eligible\"; did you mean \"load_eligible\"? The field is ignored"
+      ]
+    }
+  },
+  {
+    "expected": {
+      "agrees": true,
+      "disagreements": [],
+      "file": "conformance/upstream/fixtures/edge-cases/duplicate-task-type-and-agent-ids.expected.json",
+      "has_values": false,
+      "parse_error": false,
+      "parse_error_also_acceptable": false,
+      "relationship_count": 0,
+      "unit_count": 1,
+      "valid": false,
+      "verdict_agrees": true,
+      "warnings": null,
+      "warnings_besides_missing_files": 0
+    },
+    "input": "conformance/upstream/fixtures/edge-cases/duplicate-task-type-and-agent-ids.yaml",
+    "input_sha256": "0670fb2b85f37861dc2990a104240be4b49d82cfaa2d6607735b27e1ed7691d5",
+    "operation": "validate",
+    "subject": "dkcp",
+    "subject_version": "source",
+    "validation": {
+      "error_count": 2,
+      "errors": [
+        "duplicate_task_type_id: the task type id \"dup-task\" is declared twice",
+        "duplicate_agent_id: the agent id \"dup-agent\" is declared twice"
+      ],
+      "kcp_version": "0.27",
+      "parse_error": false,
+      "relationship_count": 0,
+      "unit_count": 1,
+      "verdict": "invalid",
+      "warning_count": 1,
+      "warnings": [
+        "path_not_found: the path \"docs/overview.md\" does not exist: nothing is at \"docs\""
+      ]
+    }
+  },
+  {
+    "expected": {
+      "agrees": true,
+      "disagreements": [],
+      "file": "conformance/upstream/fixtures/edge-cases/federation-cycle.expected.json",
+      "has_values": false,
+      "parse_error": false,
+      "parse_error_also_acceptable": false,
+      "relationship_count": 0,
+      "unit_count": 1,
+      "valid": true,
+      "verdict_agrees": true,
+      "warnings": null,
+      "warnings_besides_missing_files": 0
+    },
+    "input": "conformance/upstream/fixtures/edge-cases/federation-cycle.yaml",
+    "input_sha256": "5cd5db7f98f83bc3699274f874dc0ab34ea80c47ca2b8b3d0a8ffc04e18bc080",
+    "operation": "validate",
+    "subject": "dkcp",
+    "subject_version": "source",
+    "validation": {
+      "error_count": 0,
+      "errors": [],
+      "kcp_version": "0.10",
+      "parse_error": false,
+      "relationship_count": 0,
+      "unit_count": 1,
+      "verdict": "valid",
+      "warning_count": 1,
+      "warnings": [
+        "path_not_found: the path \"docs/overview.md\" does not exist: nothing is at \"docs\""
+      ]
+    }
+  },
+  {
+    "expected": {
+      "agrees": true,
+      "disagreements": [],
+      "file": "conformance/upstream/fixtures/edge-cases/federation-diamond.expected.json",
+      "has_values": false,
+      "parse_error": false,
+      "parse_error_also_acceptable": false,
+      "relationship_count": 0,
+      "unit_count": 1,
+      "valid": true,
+      "verdict_agrees": true,
+      "warnings": null,
+      "warnings_besides_missing_files": 0
+    },
+    "input": "conformance/upstream/fixtures/edge-cases/federation-diamond.yaml",
+    "input_sha256": "9598be1fbdd42f26c30c49e05a24d4a65acbb229dddeb30e63735a0e23106266",
+    "operation": "validate",
+    "subject": "dkcp",
+    "subject_version": "source",
+    "validation": {
+      "error_count": 0,
+      "errors": [],
+      "kcp_version": "0.10",
+      "parse_error": false,
+      "relationship_count": 0,
+      "unit_count": 1,
+      "verdict": "valid",
+      "warning_count": 1,
+      "warnings": [
+        "path_not_found: the path \"docs/overview.md\" does not exist: nothing is at \"docs\""
+      ]
+    }
+  },
+  {
+    "expected": {
+      "agrees": true,
+      "disagreements": [],
+      "file": "conformance/upstream/fixtures/edge-cases/federation-on-failure-degrade.expected.json",
+      "has_values": false,
+      "parse_error": false,
+      "parse_error_also_acceptable": false,
+      "relationship_count": 0,
+      "unit_count": 1,
+      "valid": true,
+      "verdict_agrees": true,
+      "warnings": null,
+      "warnings_besides_missing_files": 0
+    },
+    "input": "conformance/upstream/fixtures/edge-cases/federation-on-failure-degrade.yaml",
+    "input_sha256": "d4a7c49881c81e1bf4198aed2a450610280a4a1f3e798c7b9cb6671584ce2a40",
+    "operation": "validate",
+    "subject": "dkcp",
+    "subject_version": "source",
+    "validation": {
+      "error_count": 0,
+      "errors": [],
+      "kcp_version": "0.10",
+      "parse_error": false,
+      "relationship_count": 0,
+      "unit_count": 1,
+      "verdict": "valid",
+      "warning_count": 1,
+      "warnings": [
+        "path_not_found: the path \"docs/service.md\" does not exist: nothing is at \"docs\""
+      ]
+    }
+  },
+  {
+    "expected": {
+      "agrees": true,
+      "disagreements": [],
+      "file": "conformance/upstream/fixtures/edge-cases/invalid-absolute-path.expected.json",
+      "has_values": false,
+      "parse_error": true,
+      "parse_error_also_acceptable": false,
+      "relationship_count": null,
+      "unit_count": null,
+      "valid": null,
+      "verdict_agrees": true,
+      "warnings": null,
+      "warnings_besides_missing_files": 0
+    },
+    "input": "conformance/upstream/fixtures/edge-cases/invalid-absolute-path.yaml",
+    "input_sha256": "c106571e723c3863187e6df8331c3c8fa3670f9fe2c756f92ed1a9fd432b5aae",
+    "operation": "validate",
+    "subject": "dkcp",
+    "subject_version": "source",
+    "validation": {
+      "error_count": 1,
+      "errors": [
+        "path_absolute: the path is absolute; it must be relative to the manifest: \"/etc/shadow\""
+      ],
+      "parse_error": true,
+      "relationship_count": null,
+      "unit_count": null,
+      "verdict": "invalid",
+      "warning_count": 0,
+      "warnings": []
+    }
+  },
+  {
+    "expected": {
+      "agrees": true,
+      "disagreements": [],
+      "file": "conformance/upstream/fixtures/edge-cases/invalid-bad-relationship-type.expected.json",
+      "has_values": false,
+      "parse_error": false,
+      "parse_error_also_acceptable": false,
+      "relationship_count": 1,
+      "unit_count": 2,
+      "valid": true,
+      "verdict_agrees": true,
+      "warnings": 1,
+      "warnings_besides_missing_files": 1
+    },
+    "input": "conformance/upstream/fixtures/edge-cases/invalid-bad-relationship-type.yaml",
+    "input_sha256": "712eaa089e6500ce6f4bb92449cc0e5c00dbceea3b6420b6da62a77fe212b8ee",
+    "operation": "validate",
+    "subject": "dkcp",
+    "subject_version": "source",
+    "validation": {
+      "error_count": 0,
+      "errors": [],
+      "kcp_version": "0.10",
+      "parse_error": false,
+      "relationship_count": 1,
+      "unit_count": 2,
+      "verdict": "valid",
+      "warning_count": 3,
+      "warnings": [
+        "path_not_found: the path \"docs/a.md\" does not exist: nothing is at \"docs\"",
+        "path_not_found: the path \"docs/b.md\" does not exist: nothing is at \"docs\"",
+        "unknown_relationship_type: unknown value \"destroys\"; known values are enables, context, supersedes, contradicts, depends_on, governs"
+      ]
+    }
+  },
+  {
+    "expected": {
+      "agrees": true,
+      "disagreements": [],
+      "file": "conformance/upstream/fixtures/edge-cases/invalid-federation-bad-manifest-id.expected.json",
+      "has_values": false,
+      "parse_error": false,
+      "parse_error_also_acceptable": false,
+      "relationship_count": 0,
+      "unit_count": 1,
+      "valid": false,
+      "verdict_agrees": true,
+      "warnings": null,
+      "warnings_besides_missing_files": 0
+    },
+    "input": "conformance/upstream/fixtures/edge-cases/invalid-federation-bad-manifest-id.yaml",
+    "input_sha256": "79526de5b953c3a377cce4764e628023b40047a54c5cb24c2e94d38e8a796f49",
+    "operation": "validate",
+    "subject": "dkcp",
+    "subject_version": "source",
+    "validation": {
+      "error_count": 1,
+      "errors": [
+        "manifest_ref_id_invalid: the id \"Platform_Team\" may contain only lowercase letters, digits, dots and hyphens"
+      ],
+      "kcp_version": "0.10",
+      "parse_error": false,
+      "relationship_count": 0,
+      "unit_count": 1,
+      "verdict": "invalid",
+      "warning_count": 1,
+      "warnings": [
+        "path_not_found: the path \"docs/overview.md\" does not exist: nothing is at \"docs\""
+      ]
+    }
+  },
+  {
+    "expected": {
+      "agrees": true,
+      "disagreements": [],
+      "file": "conformance/upstream/fixtures/edge-cases/invalid-federation-dangling-manifest-ref.expected.json",
+      "has_values": false,
+      "parse_error": false,
+      "parse_error_also_acceptable": false,
+      "relationship_count": 0,
+      "unit_count": 1,
+      "valid": true,
+      "verdict_agrees": true,
+      "warnings": 1,
+      "warnings_besides_missing_files": 1
+    },
+    "input": "conformance/upstream/fixtures/edge-cases/invalid-federation-dangling-manifest-ref.yaml",
+    "input_sha256": "9e6b5b56a9e8291fcdabee2adb966dc852982e6cfe1edf240dbafe1a02119228",
+    "operation": "validate",
+    "subject": "dkcp",
+    "subject_version": "source",
+    "validation": {
+      "error_count": 0,
+      "errors": [],
+      "kcp_version": "0.10",
+      "parse_error": false,
+      "relationship_count": 0,
+      "unit_count": 1,
+      "verdict": "valid",
+      "warning_count": 2,
+      "warnings": [
+        "path_not_found: the path \"docs/overview.md\" does not exist: nothing is at \"docs\"",
+        "unknown_manifest_ref: references unknown manifest id \"nonexistent\""
+      ]
+    }
+  },
+  {
+    "expected": {
+      "agrees": true,
+      "disagreements": [],
+      "file": "conformance/upstream/fixtures/edge-cases/invalid-federation-duplicate-manifest-id.expected.json",
+      "has_values": false,
+      "parse_error": false,
+      "parse_error_also_acceptable": false,
+      "relationship_count": 0,
+      "unit_count": 1,
+      "valid": false,
+      "verdict_agrees": true,
+      "warnings": null,
+      "warnings_besides_missing_files": 0
+    },
+    "input": "conformance/upstream/fixtures/edge-cases/invalid-federation-duplicate-manifest-id.yaml",
+    "input_sha256": "13ea0a3def8752e4c641e37299dcee8e322b5c0dcfadd22f1162fd64ef527eee",
+    "operation": "validate",
+    "subject": "dkcp",
+    "subject_version": "source",
+    "validation": {
+      "error_count": 1,
+      "errors": [
+        "manifest_ref_id_duplicate: the id \"platform\" is already used by manifests[0]"
+      ],
+      "kcp_version": "0.10",
+      "parse_error": false,
+      "relationship_count": 0,
+      "unit_count": 1,
+      "verdict": "invalid",
+      "warning_count": 1,
+      "warnings": [
+        "path_not_found: the path \"docs/overview.md\" does not exist: nothing is at \"docs\""
+      ]
+    }
+  },
+  {
+    "expected": {
+      "agrees": true,
+      "disagreements": [],
+      "file": "conformance/upstream/fixtures/edge-cases/invalid-federation-http-url.expected.json",
+      "has_values": false,
+      "parse_error": false,
+      "parse_error_also_acceptable": false,
+      "relationship_count": 0,
+      "unit_count": 1,
+      "valid": false,
+      "verdict_agrees": true,
+      "warnings": null,
+      "warnings_besides_missing_files": 0
+    },
+    "input": "conformance/upstream/fixtures/edge-cases/invalid-federation-http-url.yaml",
+    "input_sha256": "30de7cec5a22671dc69085a57eac013360b81b5a2f56f7a629c6979b049388c8",
+    "operation": "validate",
+    "subject": "dkcp",
+    "subject_version": "source",
+    "validation": {
+      "error_count": 1,
+      "errors": [
+        "manifest_ref_url_invalid: the url \"http://example.com/platform/knowledge.yaml\" must use https"
+      ],
+      "kcp_version": "0.10",
+      "parse_error": false,
+      "relationship_count": 0,
+      "unit_count": 1,
+      "verdict": "invalid",
+      "warning_count": 1,
+      "warnings": [
+        "path_not_found: the path \"docs/overview.md\" does not exist: nothing is at \"docs\""
+      ]
+    }
+  },
+  {
+    "expected": {
+      "agrees": true,
+      "disagreements": [],
+      "file": "conformance/upstream/fixtures/edge-cases/invalid-kcp-version-unknown.expected.json",
+      "has_values": false,
+      "parse_error": false,
+      "parse_error_also_acceptable": false,
+      "relationship_count": 0,
+      "unit_count": 1,
+      "valid": true,
+      "verdict_agrees": true,
+      "warnings": 1,
+      "warnings_besides_missing_files": 1
+    },
+    "input": "conformance/upstream/fixtures/edge-cases/invalid-kcp-version-unknown.yaml",
+    "input_sha256": "31240a5571c9128d0f445f2908be6a5fa5a1b139c9e46e4469c78d15d7e9040b",
+    "operation": "validate",
+    "subject": "dkcp",
+    "subject_version": "source",
+    "validation": {
+      "error_count": 0,
+      "errors": [],
+      "kcp_version": "99.0",
+      "parse_error": false,
+      "relationship_count": 0,
+      "unit_count": 1,
+      "verdict": "valid",
+      "warning_count": 2,
+      "warnings": [
+        "kcp_version_unknown: unknown kcp_version \"99.0\"; the manifest is read with the rules of version 0.34",
+        "path_not_found: the path \"docs/future.md\" does not exist: nothing is at \"docs\""
+      ]
+    }
+  },
+  {
+    "expected": {
+      "agrees": true,
+      "disagreements": [],
+      "file": "conformance/upstream/fixtures/edge-cases/invalid-path-traversal.expected.json",
+      "has_values": false,
+      "parse_error": true,
+      "parse_error_also_acceptable": false,
+      "relationship_count": null,
+      "unit_count": null,
+      "valid": null,
+      "verdict_agrees": true,
+      "warnings": null,
+      "warnings_besides_missing_files": 0
+    },
+    "input": "conformance/upstream/fixtures/edge-cases/invalid-path-traversal.yaml",
+    "input_sha256": "74ebdf57a01908c90940193ddad5050df451ffc1a88dac9d681fea6923bdb6e0",
+    "operation": "validate",
+    "subject": "dkcp",
+    "subject_version": "source",
+    "validation": {
+      "error_count": 1,
+      "errors": [
+        "path_escapes_root: the path leaves the directory of the manifest: \"../../etc/passwd\""
+      ],
+      "parse_error": true,
+      "relationship_count": null,
+      "unit_count": null,
+      "verdict": "invalid",
+      "warning_count": 0,
+      "warnings": []
+    }
+  },
+  {
+    "expected": {
+      "agrees": true,
+      "disagreements": [],
+      "file": "conformance/upstream/fixtures/edge-cases/valid-empty-units.expected.json",
+      "has_values": false,
+      "parse_error": false,
+      "parse_error_also_acceptable": false,
+      "relationship_count": 0,
+      "unit_count": 0,
+      "valid": false,
+      "verdict_agrees": true,
+      "warnings": null,
+      "warnings_besides_missing_files": 0
+    },
+    "input": "conformance/upstream/fixtures/edge-cases/valid-empty-units.yaml",
+    "input_sha256": "244a766a67b1ad2820c3192cc0047f98880aa6d3390eb5107d62092597b676e1",
+    "operation": "validate",
+    "subject": "dkcp",
+    "subject_version": "source",
+    "validation": {
+      "error_count": 1,
+      "errors": [
+        "units_empty: the units list is empty; a manifest declares at least one unit"
+      ],
+      "kcp_version": "0.10",
+      "parse_error": false,
+      "relationship_count": 0,
+      "unit_count": 0,
+      "verdict": "invalid",
+      "warning_count": 0,
+      "warnings": []
+    }
+  },
+  {
+    "expected": {
+      "agrees": true,
+      "disagreements": [],
+      "file": "conformance/upstream/fixtures/edge-cases/valid-unicode-ids.expected.json",
+      "has_values": false,
+      "parse_error": false,
+      "parse_error_also_acceptable": false,
+      "relationship_count": 0,
+      "unit_count": 1,
+      "valid": true,
+      "verdict_agrees": true,
+      "warnings": null,
+      "warnings_besides_missing_files": 0
+    },
+    "input": "conformance/upstream/fixtures/edge-cases/valid-unicode-ids.yaml",
+    "input_sha256": "ab58a8d4e35c7b42e42f557938940b3f24e200ccd63ce7bd769c53b98d209ed7",
+    "operation": "validate",
+    "subject": "dkcp",
+    "subject_version": "source",
+    "validation": {
+      "error_count": 0,
+      "errors": [],
+      "kcp_version": "0.10",
+      "parse_error": false,
+      "relationship_count": 0,
+      "unit_count": 1,
+      "verdict": "valid",
+      "warning_count": 1,
+      "warnings": [
+        "path_not_found: the path \"docs/api.md\" does not exist: nothing is at \"docs\""
+      ]
+    }
+  },
+  {
+    "expected": {
+      "agrees": true,
+      "disagreements": [],
+      "file": "conformance/upstream/fixtures/eligibility/composition.expected.json",
+      "has_values": true,
+      "parse_error": false,
+      "parse_error_also_acceptable": false,
+      "relationship_count": 0,
+      "unit_count": 3,
+      "valid": false,
+      "verdict_agrees": true,
+      "warnings": null,
+      "warnings_besides_missing_files": 0
+    },
+    "input": "conformance/upstream/fixtures/eligibility/composition.yaml",
+    "input_sha256": "5450f7b48bfb659f17d924ddb94c815df6e0ec259e56e833f4457dbf47043829",
+    "operation": "validate",
+    "subject": "dkcp",
+    "subject_version": "source",
+    "validation": {
+      "error_count": 1,
+      "errors": [
+        "eligible_playbook_ineligible_step: the playbook is eligible but unit \"publish-package\", which this step uses, is not"
+      ],
+      "kcp_version": "0.30",
+      "parse_error": false,
+      "relationship_count": 0,
+      "unit_count": 3,
+      "verdict": "invalid",
+      "warning_count": 0,
+      "warnings": []
+    }
+  },
+  {
+    "expected": {
+      "agrees": true,
+      "disagreements": [],
+      "file": "conformance/upstream/fixtures/level1/invalid-bad-audience-value.expected.json",
+      "has_values": false,
+      "parse_error": false,
+      "parse_error_also_acceptable": false,
+      "relationship_count": 0,
+      "unit_count": 1,
+      "valid": true,
+      "verdict_agrees": true,
+      "warnings": 1,
+      "warnings_besides_missing_files": 1
+    },
+    "input": "conformance/upstream/fixtures/level1/invalid-bad-audience-value.yaml",
+    "input_sha256": "fb01db66397df1463b210d8f9574a129877b1eb5d82cbb30422b7c426364408a",
+    "operation": "validate",
+    "subject": "dkcp",
+    "subject_version": "source",
+    "validation": {
+      "error_count": 0,
+      "errors": [],
+      "kcp_version": "0.10",
+      "parse_error": false,
+      "relationship_count": 0,
+      "unit_count": 1,
+      "verdict": "valid",
+      "warning_count": 2,
+      "warnings": [
+        "path_not_found: the path \"docs/guide.md\" does not exist: nothing is at \"docs\"",
+        "unknown_audience: unknown audience value \"alien\"; known values are human, agent, developer, architect, operator, devops"
+      ]
+    }
+  },
+  {
+    "expected": {
+      "agrees": true,
+      "disagreements": [],
+      "file": "conformance/upstream/fixtures/level1/invalid-bad-scope-value.expected.json",
+      "has_values": false,
+      "parse_error": false,
+      "parse_error_also_acceptable": false,
+      "relationship_count": 0,
+      "unit_count": 1,
+      "valid": false,
+      "verdict_agrees": true,
+      "warnings": null,
+      "warnings_besides_missing_files": 0
+    },
+    "input": "conformance/upstream/fixtures/level1/invalid-bad-scope-value.yaml",
+    "input_sha256": "4adb8b5fd5387eb64d0daf50214ab63ec6f3bdd8f88fd8fba69e1dbac72b3c48",
+    "operation": "validate",
+    "subject": "dkcp",
+    "subject_version": "source",
+    "validation": {
+      "error_count": 1,
+      "errors": [
+        "unit_scope_invalid: the scope \"universe\" must be one of global, project, module"
+      ],
+      "kcp_version": "0.10",
+      "parse_error": false,
+      "relationship_count": 0,
+      "unit_count": 1,
+      "verdict": "invalid",
+      "warning_count": 1,
+      "warnings": [
+        "path_not_found: the path \"docs/guide.md\" does not exist: nothing is at \"docs\""
+      ]
+    }
+  },
+  {
+    "expected": {
+      "agrees": true,
+      "disagreements": [],
+      "file": "conformance/upstream/fixtures/level1/invalid-missing-id.expected.json",
+      "has_values": false,
+      "parse_error": false,
+      "parse_error_also_acceptable": true,
+      "relationship_count": 0,
+      "unit_count": 1,
+      "valid": false,
+      "verdict_agrees": true,
+      "warnings": null,
+      "warnings_besides_missing_files": 0
+    },
+    "input": "conformance/upstream/fixtures/level1/invalid-missing-id.yaml",
+    "input_sha256": "97317a95a01360641ae765e6421e925a988a46601ca48b055523bcfb51d47fc8",
+    "operation": "validate",
+    "subject": "dkcp",
+    "subject_version": "source",
+    "validation": {
+      "error_count": 1,
+      "errors": [
+        "unit_id_missing: the unit has no id"
+      ],
+      "kcp_version": "0.10",
+      "parse_error": false,
+      "relationship_count": 0,
+      "unit_count": 1,
+      "verdict": "invalid",
+      "warning_count": 1,
+      "warnings": [
+        "path_not_found: the path \"docs/guide.md\" does not exist: nothing is at \"docs\""
+      ]
+    }
+  },
+  {
+    "expected": {
+      "agrees": true,
+      "disagreements": [],
+      "file": "conformance/upstream/fixtures/level1/invalid-missing-intent.expected.json",
+      "has_values": false,
+      "parse_error": false,
+      "parse_error_also_acceptable": true,
+      "relationship_count": 0,
+      "unit_count": 1,
+      "valid": false,
+      "verdict_agrees": true,
+      "warnings": null,
+      "warnings_besides_missing_files": 0
+    },
+    "input": "conformance/upstream/fixtures/level1/invalid-missing-intent.yaml",
+    "input_sha256": "e001988f5fd34e64f10f3a6880bfdff7b6a80bd1c397b494de5e272ad4e11c50",
+    "operation": "validate",
+    "subject": "dkcp",
+    "subject_version": "source",
+    "validation": {
+      "error_count": 1,
+      "errors": [
+        "unit_intent_missing: the unit has no intent"
+      ],
+      "kcp_version": "0.10",
+      "parse_error": false,
+      "relationship_count": 0,
+      "unit_count": 1,
+      "verdict": "invalid",
+      "warning_count": 1,
+      "warnings": [
+        "path_not_found: the path \"docs/guide.md\" does not exist: nothing is at \"docs\""
+      ]
+    }
+  },
+  {
+    "expected": {
+      "agrees": true,
+      "disagreements": [],
+      "file": "conformance/upstream/fixtures/level1/invalid-missing-scope.expected.json",
+      "has_values": false,
+      "parse_error": false,
+      "parse_error_also_acceptable": false,
+      "relationship_count": 0,
+      "unit_count": 1,
+      "valid": false,
+      "verdict_agrees": true,
+      "warnings": null,
+      "warnings_besides_missing_files": 0
+    },
+    "input": "conformance/upstream/fixtures/level1/invalid-missing-scope.yaml",
+    "input_sha256": "4616d9328f31e316c9356e4f29994bff9176a3c281102e6797004e62aa77d1e8",
+    "operation": "validate",
+    "subject": "dkcp",
+    "subject_version": "source",
+    "validation": {
+      "error_count": 1,
+      "errors": [
+        "unit_scope_invalid: the scope \"\" must be one of global, project, module"
+      ],
+      "kcp_version": "0.10",
+      "parse_error": false,
+      "relationship_count": 0,
+      "unit_count": 1,
+      "verdict": "invalid",
+      "warning_count": 1,
+      "warnings": [
+        "path_not_found: the path \"docs/guide.md\" does not exist: nothing is at \"docs\""
+      ]
+    }
+  },
+  {
+    "expected": {
+      "agrees": true,
+      "disagreements": [],
+      "file": "conformance/upstream/fixtures/level1/valid-full-fields.expected.json",
+      "has_values": false,
+      "parse_error": false,
+      "parse_error_also_acceptable": false,
+      "relationship_count": 1,
+      "unit_count": 2,
+      "valid": true,
+      "verdict_agrees": true,
+      "warnings": null,
+      "warnings_besides_missing_files": 0
+    },
+    "input": "conformance/upstream/fixtures/level1/valid-full-fields.yaml",
+    "input_sha256": "c16187e06c4d825e08649fcb911555ca89265742da70fa3639be00db913b7ce7",
+    "operation": "validate",
+    "subject": "dkcp",
+    "subject_version": "source",
+    "validation": {
+      "error_count": 0,
+      "errors": [],
+      "kcp_version": "0.10",
+      "parse_error": false,
+      "relationship_count": 1,
+      "unit_count": 2,
+      "verdict": "valid",
+      "warning_count": 2,
+      "warnings": [
+        "path_not_found: the path \"docs/architecture.md\" does not exist: nothing is at \"docs\"",
+        "path_not_found: the path \"docs/api.md\" does not exist: nothing is at \"docs\""
+      ]
+    }
+  },
+  {
+    "expected": {
+      "agrees": true,
+      "disagreements": [],
+      "file": "conformance/upstream/fixtures/level1/valid-minimal.expected.json",
+      "has_values": false,
+      "parse_error": false,
+      "parse_error_also_acceptable": false,
+      "relationship_count": 0,
+      "unit_count": 1,
+      "valid": true,
+      "verdict_agrees": true,
+      "warnings": null,
+      "warnings_besides_missing_files": 0
+    },
+    "input": "conformance/upstream/fixtures/level1/valid-minimal.yaml",
+    "input_sha256": "e692ab0ef80a73145cd0fdfd5b0f8327dd60b8799e861337332353f6245c8ecd",
+    "operation": "validate",
+    "subject": "dkcp",
+    "subject_version": "source",
+    "validation": {
+      "error_count": 0,
+      "errors": [],
+      "kcp_version": "0.10",
+      "parse_error": false,
+      "relationship_count": 0,
+      "unit_count": 1,
+      "verdict": "valid",
+      "warning_count": 1,
+      "warnings": [
+        "path_not_found: the path \"docs/getting-started.md\" does not exist: nothing is at \"docs\""
+      ]
+    }
+  },
+  {
+    "expected": {
+      "agrees": true,
+      "disagreements": [],
+      "file": "conformance/upstream/fixtures/level2/invalid-circular-dependency.expected.json",
+      "has_values": false,
+      "parse_error": false,
+      "parse_error_also_acceptable": false,
+      "relationship_count": 0,
+      "unit_count": 2,
+      "valid": true,
+      "verdict_agrees": true,
+      "warnings": 0,
+      "warnings_besides_missing_files": 0
+    },
+    "input": "conformance/upstream/fixtures/level2/invalid-circular-dependency.yaml",
+    "input_sha256": "19f2f8342ee312e5952dc845007f7d897e5d830badc7c1e4d76f28c9e8d2439b",
+    "operation": "validate",
+    "subject": "dkcp",
+    "subject_version": "source",
+    "validation": {
+      "error_count": 0,
+      "errors": [],
+      "infos": [
+        "depends_on_cycle: depends_on \"unit-a\" closes a dependency cycle; the entry is dropped"
+      ],
+      "kcp_version": "0.10",
+      "parse_error": false,
+      "relationship_count": 0,
+      "unit_count": 2,
+      "verdict": "valid",
+      "warning_count": 2,
+      "warnings": [
+        "path_not_found: the path \"docs/a.md\" does not exist: nothing is at \"docs\"",
+        "path_not_found: the path \"docs/b.md\" does not exist: nothing is at \"docs\""
+      ]
+    }
+  },
+  {
+    "expected": {
+      "agrees": true,
+      "disagreements": [],
+      "file": "conformance/upstream/fixtures/level2/invalid-content-hash-algorithm.expected.json",
+      "has_values": false,
+      "parse_error": false,
+      "parse_error_also_acceptable": false,
+      "relationship_count": 0,
+      "unit_count": 1,
+      "valid": false,
+      "verdict_agrees": true,
+      "warnings": null,
+      "warnings_besides_missing_files": 0
+    },
+    "input": "conformance/upstream/fixtures/level2/invalid-content-hash-algorithm.yaml",
+    "input_sha256": "240edfe9f2f876a8a39d013230496488cdc781a9006542e22ab59417190b7030",
+    "operation": "validate",
+    "subject": "dkcp",
+    "subject_version": "source",
+    "validation": {
+      "error_count": 1,
+      "errors": [
+        "content_hash_algorithm: the algorithm \"md5\" must be one of sha256, sha384, sha512"
+      ],
+      "kcp_version": "0.21",
+      "parse_error": false,
+      "relationship_count": 0,
+      "unit_count": 1,
+      "verdict": "invalid",
+      "warning_count": 1,
+      "warnings": [
+        "path_not_found: the path \"docs/signed.md\" does not exist: nothing is at \"docs\""
+      ]
+    }
+  },
+  {
+    "expected": {
+      "agrees": true,
+      "disagreements": [],
+      "file": "conformance/upstream/fixtures/level2/invalid-content-structure-bad-primary.expected.json",
+      "has_values": false,
+      "parse_error": false,
+      "parse_error_also_acceptable": false,
+      "relationship_count": 0,
+      "unit_count": 1,
+      "valid": true,
+      "verdict_agrees": true,
+      "warnings": 1,
+      "warnings_besides_missing_files": 1
+    },
+    "input": "conformance/upstream/fixtures/level2/invalid-content-structure-bad-primary.yaml",
+    "input_sha256": "2b82aeb876915a806d628edaf1f3d4d01170125642faf73dc2c60588383938c2",
+    "operation": "validate",
+    "subject": "dkcp",
+    "subject_version": "source",
+    "validation": {
+      "error_count": 0,
+      "errors": [],
+      "kcp_version": "0.17",
+      "parse_error": false,
+      "relationship_count": 0,
+      "unit_count": 1,
+      "verdict": "valid",
+      "warning_count": 2,
+      "warnings": [
+        "path_not_found: the path \"docs/mystery.md\" does not exist: nothing is at \"docs\"",
+        "unknown_content_structure_value: unknown value \"hologram\"; known values are prose, table, code, list, diagram, reference, mixed"
+      ]
+    }
+  },
+  {
+    "expected": {
+      "agrees": true,
+      "disagreements": [],
+      "file": "conformance/upstream/fixtures/level2/invalid-dangling-depends-on.expected.json",
+      "has_values": false,
+      "parse_error": false,
+      "parse_error_also_acceptable": false,
+      "relationship_count": 0,
+      "unit_count": 1,
+      "valid": true,
+      "verdict_agrees": true,
+      "warnings": 1,
+      "warnings_besides_missing_files": 1
+    },
+    "input": "conformance/upstream/fixtures/level2/invalid-dangling-depends-on.yaml",
+    "input_sha256": "6dbae92e39cde9bd4c662e6e673b881354ab8789f7597137ed07502f3bde40cc",
+    "operation": "validate",
+    "subject": "dkcp",
+    "subject_version": "source",
+    "validation": {
+      "error_count": 0,
+      "errors": [],
+      "kcp_version": "0.10",
+      "parse_error": false,
+      "relationship_count": 0,
+      "unit_count": 1,
+      "verdict": "valid",
+      "warning_count": 2,
+      "warnings": [
+        "path_not_found: the path \"docs/guide.md\" does not exist: nothing is at \"docs\"",
+        "dangling_depends_on: depends_on names the unknown unit \"non-existent-unit\"; the entry is ignored"
+      ]
+    }
+  },
+  {
+    "expected": {
+      "agrees": true,
+      "disagreements": [],
+      "file": "conformance/upstream/fixtures/level2/invalid-rumored-high-confidence.expected.json",
+      "has_values": false,
+      "parse_error": false,
+      "parse_error_also_acceptable": false,
+      "relationship_count": null,
+      "unit_count": null,
+      "valid": false,
+      "verdict_agrees": true,
+      "warnings": null,
+      "warnings_besides_missing_files": 0
+    },
+    "input": "conformance/upstream/fixtures/level2/invalid-rumored-high-confidence.yaml",
+    "input_sha256": "7fb809dced91ce63aae657204b0f61a816750295e439a32719f0fb8e87588739",
+    "operation": "validate",
+    "subject": "dkcp",
+    "subject_version": "source",
+    "validation": {
+      "error_count": 1,
+      "errors": [
+        "rumored-confidence-ceiling: a rumored unit must declare a confidence below 0.5, got 0.75"
+      ],
+      "kcp_version": "0.12",
+      "parse_error": false,
+      "relationship_count": 0,
+      "unit_count": 1,
+      "verdict": "invalid",
+      "warning_count": 1,
+      "warnings": [
+        "path_not_found: the path \"apis/maybe.md\" does not exist: nothing is at \"apis\""
+      ]
+    }
+  },
+  {
+    "expected": {
+      "agrees": true,
+      "disagreements": [],
+      "file": "conformance/upstream/fixtures/level2/invalid-skill-missing-intent.expected.json",
+      "has_values": false,
+      "parse_error": false,
+      "parse_error_also_acceptable": true,
+      "relationship_count": 0,
+      "unit_count": 1,
+      "valid": false,
+      "verdict_agrees": true,
+      "warnings": null,
+      "warnings_besides_missing_files": 0
+    },
+    "input": "conformance/upstream/fixtures/level2/invalid-skill-missing-intent.yaml",
+    "input_sha256": "14fadbd0a9bae92b4d466e7c4de6052a2bf380e4b150df780c0b5c91f385d2eb",
+    "operation": "validate",
+    "subject": "dkcp",
+    "subject_version": "source",
+    "validation": {
+      "error_count": 1,
+      "errors": [
+        "unit_intent_missing: the unit has no intent"
+      ],
+      "kcp_version": "0.26",
+      "parse_error": false,
+      "relationship_count": 0,
+      "unit_count": 1,
+      "verdict": "invalid",
+      "warning_count": 1,
+      "warnings": [
+        "path_not_found: the path \"skills/rotate-signing-key.md\" does not exist: nothing is at \"skills\""
+      ]
+    }
+  },
+  {
+    "expected": {
+      "agrees": true,
+      "disagreements": [],
+      "file": "conformance/upstream/fixtures/level2/invalid-summary-unit-missing.expected.json",
+      "has_values": false,
+      "parse_error": false,
+      "parse_error_also_acceptable": false,
+      "relationship_count": 0,
+      "unit_count": 1,
+      "valid": true,
+      "verdict_agrees": true,
+      "warnings": 1,
+      "warnings_besides_missing_files": 1
+    },
+    "input": "conformance/upstream/fixtures/level2/invalid-summary-unit-missing.yaml",
+    "input_sha256": "bad4f7222e4d6b0898d86a26dff97c2845100dec1d210d4990a795c8e80f1d10",
+    "operation": "validate",
+    "subject": "dkcp",
+    "subject_version": "source",
+    "validation": {
+      "error_count": 0,
+      "errors": [],
+      "kcp_version": "0.10",
+      "parse_error": false,
+      "relationship_count": 0,
+      "unit_count": 1,
+      "verdict": "valid",
+      "warning_count": 2,
+      "warnings": [
+        "path_not_found: the path \"docs/big.md\" does not exist: nothing is at \"docs\"",
+        "dangling_reference: summary_unit names the unknown unit \"does-not-exist\""
+      ]
+    }
+  },
+  {
+    "expected": {
+      "agrees": true,
+      "disagreements": [],
+      "file": "conformance/upstream/fixtures/level2/invalid-temporal-superseded-cycle.expected.json",
+      "has_values": false,
+      "parse_error": false,
+      "parse_error_also_acceptable": false,
+      "relationship_count": 0,
+      "unit_count": 2,
+      "valid": false,
+      "verdict_agrees": true,
+      "warnings": null,
+      "warnings_besides_missing_files": 0
+    },
+    "input": "conformance/upstream/fixtures/level2/invalid-temporal-superseded-cycle.yaml",
+    "input_sha256": "c4a6d4cd43c1cc415b0a0b43fa6e00caca0dc32b28b91afa95c88de0f95eca6e",
+    "operation": "validate",
+    "subject": "dkcp",
+    "subject_version": "source",
+    "validation": {
+      "error_count": 1,
+      "errors": [
+        "temporal_superseded_cycle: the superseded_by chain from unit \"policy-a\" leads back to itself"
+      ],
+      "kcp_version": "0.21",
+      "parse_error": false,
+      "relationship_count": 0,
+      "unit_count": 2,
+      "verdict": "invalid",
+      "warning_count": 2,
+      "warnings": [
+        "path_not_found: the path \"policies/a.md\" does not exist: nothing is at \"policies\"",
+        "path_not_found: the path \"policies/b.md\" does not exist: nothing is at \"policies\""
+      ]
+    }
+  },
+  {
+    "expected": {
+      "agrees": true,
+      "disagreements": [],
+      "file": "conformance/upstream/fixtures/level2/valid-authority-ceiling-undeclared-warning.expected.json",
+      "has_values": false,
+      "parse_error": false,
+      "parse_error_also_acceptable": false,
+      "relationship_count": 0,
+      "unit_count": 1,
+      "valid": true,
+      "verdict_agrees": true,
+      "warnings": null,
+      "warnings_besides_missing_files": 1
+    },
+    "input": "conformance/upstream/fixtures/level2/valid-authority-ceiling-undeclared-warning.yaml",
+    "input_sha256": "b048f934fa1c69089a0023f34c924ed966ea7af4e8dca700da288ba790e875bc",
+    "operation": "validate",
+    "subject": "dkcp",
+    "subject_version": "source",
+    "validation": {
+      "error_count": 0,
+      "errors": [],
+      "kcp_version": "0.27",
+      "parse_error": false,
+      "relationship_count": 0,
+      "unit_count": 1,
+      "verdict": "valid",
+      "warning_count": 2,
+      "warnings": [
+        "authority_ceiling_undeclared: the manifest declares an authority_level_scale but task type \"undeclared-ceiling-task\" declares neither authority_level nor grant_ceiling",
+        "path_not_found: the path \"docs/overview.md\" does not exist: nothing is at \"docs\""
+      ]
+    }
+  },
+  {
+    "expected": {
+      "agrees": true,
+      "disagreements": [],
+      "file": "conformance/upstream/fixtures/level2/valid-authority-level-inline.expected.json",
+      "has_values": false,
+      "parse_error": false,
+      "parse_error_also_acceptable": false,
+      "relationship_count": 0,
+      "unit_count": 1,
+      "valid": true,
+      "verdict_agrees": true,
+      "warnings": null,
+      "warnings_besides_missing_files": 0
+    },
+    "input": "conformance/upstream/fixtures/level2/valid-authority-level-inline.yaml",
+    "input_sha256": "74199204950b5c5b30d1671af2baf2126d0132b886a32cbe97ffa01bbe0004fd",
+    "operation": "validate",
+    "subject": "dkcp",
+    "subject_version": "source",
+    "validation": {
+      "error_count": 0,
+      "errors": [],
+      "kcp_version": "0.27",
+      "parse_error": false,
+      "relationship_count": 0,
+      "unit_count": 1,
+      "verdict": "valid",
+      "warning_count": 1,
+      "warnings": [
+        "path_not_found: the path \"docs/overview.md\" does not exist: nothing is at \"docs\""
+      ]
+    }
+  },
+  {
+    "expected": {
+      "agrees": false,
+      "disagreements": [
+        "valid: expected true, got verdict invalid"
+      ],
+      "file": "conformance/upstream/fixtures/level2/valid-content-hash.expected.json",
+      "has_values": false,
+      "parse_error": false,
+      "parse_error_also_acceptable": false,
+      "relationship_count": 0,
+      "unit_count": 1,
+      "valid": true,
+      "verdict_agrees": false,
+      "warnings": 0,
+      "warnings_besides_missing_files": 1
+    },
+    "input": "conformance/upstream/fixtures/level2/valid-content-hash.yaml",
+    "input_sha256": "f02d4e669094e338b073c244b1982d47f335481a3f689c553286dbff002400cf",
+    "operation": "validate",
+    "subject": "dkcp",
+    "subject_version": "source",
+    "validation": {
+      "error_count": 1,
+      "errors": [
+        "content_hash_not_verified: the declared hash was not verified: the path does not exist"
+      ],
+      "kcp_version": "0.21",
+      "parse_error": false,
+      "relationship_count": 0,
+      "unit_count": 1,
+      "verdict": "invalid",
+      "warning_count": 2,
+      "warnings": [
+        "path_not_found: the path \"docs/signed.md\" does not exist: nothing is at \"docs\"",
+        "content_hash_length: a sha256 digest has 64 hexadecimal digits; the value has 65"
+      ]
+    }
+  },
+  {
+    "expected": {
+      "agrees": true,
+      "disagreements": [],
+      "file": "conformance/upstream/fixtures/level2/valid-content-structure.expected.json",
+      "has_values": false,
+      "parse_error": false,
+      "parse_error_also_acceptable": false,
+      "relationship_count": 0,
+      "unit_count": 1,
+      "valid": true,
+      "verdict_agrees": true,
+      "warnings": 0,
+      "warnings_besides_missing_files": 0
+    },
+    "input": "conformance/upstream/fixtures/level2/valid-content-structure.yaml",
+    "input_sha256": "29dadb6660848381175840c3ad110de0e0fc35809ad81e6bd28d0a8b925651ce",
+    "operation": "validate",
+    "subject": "dkcp",
+    "subject_version": "source",
+    "validation": {
+      "error_count": 0,
+      "errors": [],
+      "kcp_version": "0.17",
+      "parse_error": false,
+      "relationship_count": 0,
+      "unit_count": 1,
+      "verdict": "valid",
+      "warning_count": 1,
+      "warnings": [
+        "path_not_found: the path \"docs/pricing.md\" does not exist: nothing is at \"docs\""
+      ]
+    }
+  },
+  {
+    "expected": {
+      "agrees": true,
+      "disagreements": [],
+      "file": "conformance/upstream/fixtures/level2/valid-not-for-root.expected.json",
+      "has_values": false,
+      "parse_error": false,
+      "parse_error_also_acceptable": false,
+      "relationship_count": 0,
+      "unit_count": 1,
+      "valid": true,
+      "verdict_agrees": true,
+      "warnings": 0,
+      "warnings_besides_missing_files": 0
+    },
+    "input": "conformance/upstream/fixtures/level2/valid-not-for-root.yaml",
+    "input_sha256": "89e3c002aa23247ba3192a586c2dfc624478bce9eae31e6a609f689a641e0642",
+    "operation": "validate",
+    "subject": "dkcp",
+    "subject_version": "source",
+    "validation": {
+      "error_count": 0,
+      "errors": [],
+      "kcp_version": "0.17",
+      "parse_error": false,
+      "relationship_count": 0,
+      "unit_count": 1,
+      "verdict": "valid",
+      "warning_count": 1,
+      "warnings": [
+        "path_not_found: the path \"docs/security/api-auth.md\" does not exist: nothing is at \"docs\""
+      ]
+    }
+  },
+  {
+    "expected": {
+      "agrees": true,
+      "disagreements": [],
+      "file": "conformance/upstream/fixtures/level2/valid-not-for-strict-alone.expected.json",
+      "has_values": false,
+      "parse_error": false,
+      "parse_error_also_acceptable": false,
+      "relationship_count": 0,
+      "unit_count": 1,
+      "valid": true,
+      "verdict_agrees": true,
+      "warnings": 1,
+      "warnings_besides_missing_files": 1
+    },
+    "input": "conformance/upstream/fixtures/level2/valid-not-for-strict-alone.yaml",
+    "input_sha256": "8b35098b64ab7e91c0e5340633741beae2a2dcdaaa2cb98f1420404010103870",
+    "operation": "validate",
+    "subject": "dkcp",
+    "subject_version": "source",
+    "validation": {
+      "error_count": 0,
+      "errors": [],
+      "kcp_version": "0.17",
+      "parse_error": false,
+      "relationship_count": 0,
+      "unit_count": 1,
+      "verdict": "valid",
+      "warning_count": 2,
+      "warnings": [
+        "path_not_found: the path \"docs/orphan.md\" does not exist: nothing is at \"docs\"",
+        "not_for_strict_without_not_for: not_for_strict has no effect: the unit declares no not_for entries"
+      ]
+    }
+  },
+  {
+    "expected": {
+      "agrees": true,
+      "disagreements": [],
+      "file": "conformance/upstream/fixtures/level2/valid-not-for-strict.expected.json",
+      "has_values": false,
+      "parse_error": false,
+      "parse_error_also_acceptable": false,
+      "relationship_count": 0,
+      "unit_count": 1,
+      "valid": true,
+      "verdict_agrees": true,
+      "warnings": 0,
+      "warnings_besides_missing_files": 0
+    },
+    "input": "conformance/upstream/fixtures/level2/valid-not-for-strict.yaml",
+    "input_sha256": "869da2327f9553ee63b112cac25f898d84780cfdde8f25f8d569dfbd2acd7ae0",
+    "operation": "validate",
+    "subject": "dkcp",
+    "subject_version": "source",
+    "validation": {
+      "error_count": 0,
+      "errors": [],
+      "kcp_version": "0.17",
+      "parse_error": false,
+      "relationship_count": 0,
+      "unit_count": 1,
+      "verdict": "valid",
+      "warning_count": 1,
+      "warnings": [
+        "path_not_found: the path \"ops/runbook.md\" does not exist: nothing is at \"ops\""
+      ]
+    }
+  },
+  {
+    "expected": {
+      "agrees": true,
+      "disagreements": [],
+      "file": "conformance/upstream/fixtures/level2/valid-not-for.expected.json",
+      "has_values": false,
+      "parse_error": false,
+      "parse_error_also_acceptable": false,
+      "relationship_count": 0,
+      "unit_count": 1,
+      "valid": true,
+      "verdict_agrees": true,
+      "warnings": 0,
+      "warnings_besides_missing_files": 0
+    },
+    "input": "conformance/upstream/fixtures/level2/valid-not-for.yaml",
+    "input_sha256": "e15b2a50d274d0d7fcd73783acf605cf8121d30bd784d8e829d2d15b66987eac",
+    "operation": "validate",
+    "subject": "dkcp",
+    "subject_version": "source",
+    "validation": {
+      "error_count": 0,
+      "errors": [],
+      "kcp_version": "0.17",
+      "parse_error": false,
+      "relationship_count": 0,
+      "unit_count": 1,
+      "verdict": "valid",
+      "warning_count": 1,
+      "warnings": [
+        "path_not_found: the path \"docs/api.md\" does not exist: nothing is at \"docs\""
+      ]
+    }
+  },
+  {
+    "expected": {
+      "agrees": true,
+      "disagreements": [],
+      "file": "conformance/upstream/fixtures/level2/valid-skill-action-scope-spend.expected.json",
+      "has_values": false,
+      "parse_error": false,
+      "parse_error_also_acceptable": false,
+      "relationship_count": 0,
+      "unit_count": 2,
+      "valid": true,
+      "verdict_agrees": true,
+      "warnings": null,
+      "warnings_besides_missing_files": 0
+    },
+    "input": "conformance/upstream/fixtures/level2/valid-skill-action-scope-spend.yaml",
+    "input_sha256": "c8bb0b3f2ebbe18e4d408d0639476754397ae7ce0a70db32c4bbc990f1a3a391",
+    "operation": "validate",
+    "subject": "dkcp",
+    "subject_version": "source",
+    "validation": {
+      "error_count": 0,
+      "errors": [],
+      "kcp_version": "0.26",
+      "parse_error": false,
+      "relationship_count": 0,
+      "unit_count": 2,
+      "verdict": "valid",
+      "warning_count": 2,
+      "warnings": [
+        "path_not_found: the path \"skills/provision-ci-runner.md\" does not exist: nothing is at \"skills\"",
+        "path_not_found: the path \"skills/buy-research-credit.md\" does not exist: nothing is at \"skills\""
+      ]
+    }
+  },
+  {
+    "expected": {
+      "agrees": true,
+      "disagreements": [],
+      "file": "conformance/upstream/fixtures/level2/valid-skill-action-scope.expected.json",
+      "has_values": false,
+      "parse_error": false,
+      "parse_error_also_acceptable": false,
+      "relationship_count": 0,
+      "unit_count": 2,
+      "valid": true,
+      "verdict_agrees": true,
+      "warnings": null,
+      "warnings_besides_missing_files": 0
+    },
+    "input": "conformance/upstream/fixtures/level2/valid-skill-action-scope.yaml",
+    "input_sha256": "2e0863dbeef2b17b04e00d430df98a51ba35fd0e520e7ee2fe05616946815b4f",
+    "operation": "validate",
+    "subject": "dkcp",
+    "subject_version": "source",
+    "validation": {
+      "error_count": 0,
+      "errors": [],
+      "kcp_version": "0.26",
+      "parse_error": false,
+      "relationship_count": 0,
+      "unit_count": 2,
+      "verdict": "valid",
+      "warning_count": 2,
+      "warnings": [
+        "path_not_found: the path \"skills/rotate-signing-key.md\" does not exist: nothing is at \"skills\"",
+        "path_not_found: the path \"skills/reindex-catalog.md\" does not exist: nothing is at \"skills\""
+      ]
+    }
+  },
+  {
+    "expected": {
+      "agrees": true,
+      "disagreements": [],
+      "file": "conformance/upstream/fixtures/level2/valid-temporal.expected.json",
+      "has_values": false,
+      "parse_error": false,
+      "parse_error_also_acceptable": false,
+      "relationship_count": 0,
+      "unit_count": 2,
+      "valid": true,
+      "verdict_agrees": true,
+      "warnings": 0,
+      "warnings_besides_missing_files": 0
+    },
+    "input": "conformance/upstream/fixtures/level2/valid-temporal.yaml",
+    "input_sha256": "c668269ec3044618783fb414d6d9ffbd9964123360b10be198b95c185c20998d",
+    "operation": "validate",
+    "subject": "dkcp",
+    "subject_version": "source",
+    "validation": {
+      "error_count": 0,
+      "errors": [],
+      "kcp_version": "0.21",
+      "parse_error": false,
+      "relationship_count": 0,
+      "unit_count": 2,
+      "verdict": "valid",
+      "warning_count": 2,
+      "warnings": [
+        "path_not_found: the path \"policies/current.md\" does not exist: nothing is at \"policies\"",
+        "path_not_found: the path \"policies/future.md\" does not exist: nothing is at \"policies\""
+      ]
+    }
+  },
+  {
+    "expected": {
+      "agrees": true,
+      "disagreements": [],
+      "file": "conformance/upstream/fixtures/level2/valid-with-auth-scope.expected.json",
+      "has_values": false,
+      "parse_error": false,
+      "parse_error_also_acceptable": false,
+      "relationship_count": 0,
+      "unit_count": 2,
+      "valid": true,
+      "verdict_agrees": true,
+      "warnings": null,
+      "warnings_besides_missing_files": 0
+    },
+    "input": "conformance/upstream/fixtures/level2/valid-with-auth-scope.yaml",
+    "input_sha256": "561422badf01db7fafc728d33d3e5a63bb816e66e1b4461ae4989f7b29e46f65",
+    "operation": "validate",
+    "subject": "dkcp",
+    "subject_version": "source",
+    "validation": {
+      "error_count": 0,
+      "errors": [],
+      "kcp_version": "0.10",
+      "parse_error": false,
+      "relationship_count": 0,
+      "unit_count": 2,
+      "verdict": "valid",
+      "warning_count": 2,
+      "warnings": [
+        "path_not_found: the path \"docs/public.md\" does not exist: nothing is at \"docs\"",
+        "path_not_found: the path \"docs/internal.md\" does not exist: nothing is at \"docs\""
+      ]
+    }
+  },
+  {
+    "expected": {
+      "agrees": true,
+      "disagreements": [],
+      "file": "conformance/upstream/fixtures/level2/valid-with-dependencies.expected.json",
+      "has_values": false,
+      "parse_error": false,
+      "parse_error_also_acceptable": false,
+      "relationship_count": 0,
+      "unit_count": 3,
+      "valid": true,
+      "verdict_agrees": true,
+      "warnings": null,
+      "warnings_besides_missing_files": 0
+    },
+    "input": "conformance/upstream/fixtures/level2/valid-with-dependencies.yaml",
+    "input_sha256": "3cacd1730342fef29765703c6e07eb9ba53d8b5b26a66b1742a7be124d8ef919",
+    "operation": "validate",
+    "subject": "dkcp",
+    "subject_version": "source",
+    "validation": {
+      "error_count": 0,
+      "errors": [],
+      "kcp_version": "0.10",
+      "parse_error": false,
+      "relationship_count": 0,
+      "unit_count": 3,
+      "verdict": "valid",
+      "warning_count": 3,
+      "warnings": [
+        "path_not_found: the path \"docs/concepts.md\" does not exist: nothing is at \"docs\"",
+        "path_not_found: the path \"docs/advanced.md\" does not exist: nothing is at \"docs\"",
+        "path_not_found: the path \"docs/troubleshoot.md\" does not exist: nothing is at \"docs\""
+      ]
+    }
+  },
+  {
+    "expected": {
+      "agrees": true,
+      "disagreements": [],
+      "file": "conformance/upstream/fixtures/level2/valid-with-discovery.expected.json",
+      "has_values": false,
+      "parse_error": false,
+      "parse_error_also_acceptable": false,
+      "relationship_count": null,
+      "unit_count": null,
+      "valid": true,
+      "verdict_agrees": true,
+      "warnings": null,
+      "warnings_besides_missing_files": 1
+    },
+    "input": "conformance/upstream/fixtures/level2/valid-with-discovery.yaml",
+    "input_sha256": "f0fa126e1ffc33ebe27c60eeedb2a59262cedaec919507bdbdf9b5aaadb7a0a5",
+    "operation": "validate",
+    "subject": "dkcp",
+    "subject_version": "source",
+    "validation": {
+      "error_count": 0,
+      "errors": [],
+      "kcp_version": "0.12",
+      "parse_error": false,
+      "relationship_count": 0,
+      "unit_count": 7,
+      "verdict": "valid",
+      "warning_count": 8,
+      "warnings": [
+        "path_not_found: the path \"CLAUDE.md\" does not exist: nothing is at \"CLAUDE.md\"",
+        "path_not_found: the path \"apis/login.md\" does not exist: nothing is at \"apis\"",
+        "verified_without_verified_by: the unit is verified but verified_by does not say by whom",
+        "path_not_found: the path \"skills/search.md\" does not exist: nothing is at \"skills\"",
+        "path_not_found: the path \"unknowns.md\" does not exist: nothing is at \"unknowns.md\"",
+        "path_not_found: the path \"apis/legacy.md\" does not exist: nothing is at \"apis\"",
+        "path_not_found: the path \"apis/payments-v2.md\" does not exist: nothing is at \"apis\"",
+        "path_not_found: the path \"apis/payments-v1.md\" does not exist: nothing is at \"apis\""
+      ]
+    }
+  },
+  {
+    "expected": {
+      "agrees": true,
+      "disagreements": [],
+      "file": "conformance/upstream/fixtures/level2/valid-with-hints.expected.json",
+      "has_values": false,
+      "parse_error": false,
+      "parse_error_also_acceptable": false,
+      "relationship_count": 0,
+      "unit_count": 2,
+      "valid": true,
+      "verdict_agrees": true,
+      "warnings": null,
+      "warnings_besides_missing_files": 0
+    },
+    "input": "conformance/upstream/fixtures/level2/valid-with-hints.yaml",
+    "input_sha256": "148fbcd8508cb94409f8a577480cb7c721a4f1702042aad49cf8297e6ffc2299",
+    "operation": "validate",
+    "subject": "dkcp",
+    "subject_version": "source",
+    "validation": {
+      "error_count": 0,
+      "errors": [],
+      "kcp_version": "0.10",
+      "parse_error": false,
+      "relationship_count": 0,
+      "unit_count": 2,
+      "verdict": "valid",
+      "warning_count": 2,
+      "warnings": [
+        "path_not_found: the path \"docs/full.md\" does not exist: nothing is at \"docs\"",
+        "path_not_found: the path \"docs/summary.md\" does not exist: nothing is at \"docs\""
+      ]
+    }
+  },
+  {
+    "expected": {
+      "agrees": true,
+      "disagreements": [],
+      "file": "conformance/upstream/fixtures/level3/invalid-compliance-sensitivity-bad-value.expected.json",
+      "has_values": false,
+      "parse_error": false,
+      "parse_error_also_acceptable": false,
+      "relationship_count": 0,
+      "unit_count": 1,
+      "valid": false,
+      "verdict_agrees": true,
+      "warnings": null,
+      "warnings_besides_missing_files": 0
+    },
+    "input": "conformance/upstream/fixtures/level3/invalid-compliance-sensitivity-bad-value.yaml",
+    "input_sha256": "cbaaa74d6ef6437af0897ae6e5272df49c2ae93c5ada0006082f363bf802c3cf",
+    "operation": "validate",
+    "subject": "dkcp",
+    "subject_version": "source",
+    "validation": {
+      "error_count": 1,
+      "errors": [
+        "compliance_sensitivity_invalid: the sensitivity \"top-secret\" must be one of public, internal, confidential, restricted"
+      ],
+      "kcp_version": "0.10",
+      "parse_error": false,
+      "relationship_count": 0,
+      "unit_count": 1,
+      "verdict": "invalid",
+      "warning_count": 1,
+      "warnings": [
+        "path_not_found: the path \"docs/bad.md\" does not exist: nothing is at \"docs\""
+      ]
+    }
+  },
+  {
+    "expected": {
+      "agrees": true,
+      "disagreements": [],
+      "file": "conformance/upstream/fixtures/level3/invalid-delegation-depth-unit-exceeds-root.expected.json",
+      "has_values": false,
+      "parse_error": false,
+      "parse_error_also_acceptable": false,
+      "relationship_count": 0,
+      "unit_count": 1,
+      "valid": false,
+      "verdict_agrees": true,
+      "warnings": null,
+      "warnings_besides_missing_files": 0
+    },
+    "input": "conformance/upstream/fixtures/level3/invalid-delegation-depth-unit-exceeds-root.yaml",
+    "input_sha256": "eeaedc8774fa8ecf17d2044bc34d460f9e0e893774aa55815e83e5e5b4ddfc37",
+    "operation": "validate",
+    "subject": "dkcp",
+    "subject_version": "source",
+    "validation": {
+      "error_count": 1,
+      "errors": [
+        "delegation_depth_exceeds_root: the unit max_depth 5 exceeds the root max_depth 2"
+      ],
+      "kcp_version": "0.10",
+      "parse_error": false,
+      "relationship_count": 0,
+      "unit_count": 1,
+      "verdict": "invalid",
+      "warning_count": 1,
+      "warnings": [
+        "path_not_found: the path \"docs/over.md\" does not exist: nothing is at \"docs\""
+      ]
+    }
+  },
+  {
+    "expected": {
+      "agrees": true,
+      "disagreements": [],
+      "file": "conformance/upstream/fixtures/level3/invalid-grant-ceiling-missing-mandatory-source.expected.json",
+      "has_values": false,
+      "parse_error": false,
+      "parse_error_also_acceptable": false,
+      "relationship_count": 0,
+      "unit_count": 1,
+      "valid": false,
+      "verdict_agrees": true,
+      "warnings": null,
+      "warnings_besides_missing_files": 0
+    },
+    "input": "conformance/upstream/fixtures/level3/invalid-grant-ceiling-missing-mandatory-source.yaml",
+    "input_sha256": "de245dfdc74734cfa9c0e38edb74401fc4963685e903c381fb39268fddb8d370",
+    "operation": "validate",
+    "subject": "dkcp",
+    "subject_version": "source",
+    "validation": {
+      "error_count": 1,
+      "errors": [
+        "grant_ceiling_mandatory_source_missing: the mandatory source \"org-data-policy\" is not among the sources"
+      ],
+      "kcp_version": "0.27",
+      "parse_error": false,
+      "relationship_count": 0,
+      "unit_count": 1,
+      "verdict": "invalid",
+      "warning_count": 1,
+      "warnings": [
+        "path_not_found: the path \"docs/overview.md\" does not exist: nothing is at \"docs\""
+      ]
+    }
+  },
+  {
+    "expected": {
+      "agrees": true,
+      "disagreements": [],
+      "file": "conformance/upstream/fixtures/level3/invalid-grant-ceiling-mutually-exclusive.expected.json",
+      "has_values": false,
+      "parse_error": false,
+      "parse_error_also_acceptable": false,
+      "relationship_count": 0,
+      "unit_count": 1,
+      "valid": false,
+      "verdict_agrees": true,
+      "warnings": null,
+      "warnings_besides_missing_files": 0
+    },
+    "input": "conformance/upstream/fixtures/level3/invalid-grant-ceiling-mutually-exclusive.yaml",
+    "input_sha256": "0f34e111de6a64dba592cd0dea6f37764f0a6640cf18d3b4421296422ac9f0b9",
+    "operation": "validate",
+    "subject": "dkcp",
+    "subject_version": "source",
+    "validation": {
+      "error_count": 1,
+      "errors": [
+        "grant_source_not_exactly_one: a source declares exactly one of authority_level, unit_ref, task_type_ref and agent_ref; this one declares 2"
+      ],
+      "kcp_version": "0.27",
+      "parse_error": false,
+      "relationship_count": 0,
+      "unit_count": 1,
+      "verdict": "invalid",
+      "warning_count": 1,
+      "warnings": [
+        "path_not_found: the path \"docs/overview.md\" does not exist: nothing is at \"docs\""
+      ]
+    }
+  },
+  {
+    "expected": {
+      "agrees": true,
+      "disagreements": [],
+      "file": "conformance/upstream/fixtures/level3/invalid-grant-ceiling-unknown-refs.expected.json",
+      "has_values": false,
+      "parse_error": false,
+      "parse_error_also_acceptable": false,
+      "relationship_count": 0,
+      "unit_count": 1,
+      "valid": false,
+      "verdict_agrees": true,
+      "warnings": null,
+      "warnings_besides_missing_files": 0
+    },
+    "input": "conformance/upstream/fixtures/level3/invalid-grant-ceiling-unknown-refs.yaml",
+    "input_sha256": "571d418e13814a508f007343059f5d422b43e9adcbd3ebfbf905d8e5ebe25dc4",
+    "operation": "validate",
+    "subject": "dkcp",
+    "subject_version": "source",
+    "validation": {
+      "error_count": 3,
+      "errors": [
+        "grant_source_unknown_ref: unit_ref names the unknown unit \"nonexistent-unit\"",
+        "grant_source_unknown_ref: task_type_ref names the unknown task type \"nonexistent-task-type\"",
+        "grant_source_unknown_ref: agent_ref names the unknown agent \"nonexistent-agent\""
+      ],
+      "kcp_version": "0.27",
+      "parse_error": false,
+      "relationship_count": 0,
+      "unit_count": 1,
+      "verdict": "invalid",
+      "warning_count": 1,
+      "warnings": [
+        "path_not_found: the path \"docs/overview.md\" does not exist: nothing is at \"docs\""
+      ]
+    }
+  },
+  {
+    "expected": {
+      "agrees": true,
+      "disagreements": [],
+      "file": "conformance/upstream/fixtures/level3/invalid-hitl-bad-value.expected.json",
+      "has_values": false,
+      "parse_error": false,
+      "parse_error_also_acceptable": false,
+      "relationship_count": 0,
+      "unit_count": 1,
+      "valid": false,
+      "verdict_agrees": true,
+      "warnings": null,
+      "warnings_besides_missing_files": 0
+    },
+    "input": "conformance/upstream/fixtures/level3/invalid-hitl-bad-value.yaml",
+    "input_sha256": "3a488efdc81f21b8007fd522496c13aad4cee9117a6c5b02bcfedeca87627b31",
+    "operation": "validate",
+    "subject": "dkcp",
+    "subject_version": "source",
+    "validation": {
+      "error_count": 1,
+      "errors": [
+        "approval_mechanism_invalid: the approval_mechanism \"sometimes\" must be one of oauth_consent, uma, custom"
+      ],
+      "kcp_version": "0.10",
+      "parse_error": false,
+      "relationship_count": 0,
+      "unit_count": 1,
+      "verdict": "invalid",
+      "warning_count": 1,
+      "warnings": [
+        "path_not_found: the path \"docs/test.md\" does not exist: nothing is at \"docs\""
+      ]
+    }
+  },
+  {
+    "expected": {
+      "agrees": true,
+      "disagreements": [],
+      "file": "conformance/upstream/fixtures/level3/valid-discovery-declared-high-confidence.expected.json",
+      "has_values": false,
+      "parse_error": false,
+      "parse_error_also_acceptable": false,
+      "relationship_count": 0,
+      "unit_count": 1,
+      "valid": true,
+      "verdict_agrees": true,
+      "warnings": 1,
+      "warnings_besides_missing_files": 1
+    },
+    "input": "conformance/upstream/fixtures/level3/valid-discovery-declared-high-confidence.yaml",
+    "input_sha256": "8eb8d40d194abc3d306c3749165a85b32bf597a42a93dfdc96e1ad63896acb9d",
+    "operation": "validate",
+    "subject": "dkcp",
+    "subject_version": "source",
+    "validation": {
+      "error_count": 0,
+      "errors": [],
+      "kcp_version": "0.16",
+      "parse_error": false,
+      "relationship_count": 0,
+      "unit_count": 1,
+      "verdict": "valid",
+      "warning_count": 2,
+      "warnings": [
+        "path_not_found: the path \"capabilities/overconfident-self-description.md\" does not exist: nothing is at \"capabilities\"",
+        "confidence_outside_band: a declared unit should have a confidence from 0.5 up to 0.8, got 0.95"
+      ]
+    }
+  },
+  {
+    "expected": {
+      "agrees": true,
+      "disagreements": [],
+      "file": "conformance/upstream/fixtures/level3/valid-discovery-declared.expected.json",
+      "has_values": false,
+      "parse_error": false,
+      "parse_error_also_acceptable": false,
+      "relationship_count": 0,
+      "unit_count": 1,
+      "valid": true,
+      "verdict_agrees": true,
+      "warnings": 0,
+      "warnings_besides_missing_files": 0
+    },
+    "input": "conformance/upstream/fixtures/level3/valid-discovery-declared.yaml",
+    "input_sha256": "9f569571a9e16c771ca0d0cbbed0c85cf58dd45062b0bfdfec5512012a47f7ba",
+    "operation": "validate",
+    "subject": "dkcp",
+    "subject_version": "source",
+    "validation": {
+      "error_count": 0,
+      "errors": [],
+      "kcp_version": "0.16",
+      "parse_error": false,
+      "relationship_count": 0,
+      "unit_count": 1,
+      "verdict": "valid",
+      "warning_count": 1,
+      "warnings": [
+        "path_not_found: the path \"capabilities/rendered-self-description.md\" does not exist: nothing is at \"capabilities\""
+      ]
+    }
+  },
+  {
+    "expected": {
+      "agrees": true,
+      "disagreements": [],
+      "file": "conformance/upstream/fixtures/level3/valid-federation-archive.expected.json",
+      "has_values": false,
+      "parse_error": false,
+      "parse_error_also_acceptable": false,
+      "relationship_count": 0,
+      "unit_count": 1,
+      "valid": true,
+      "verdict_agrees": true,
+      "warnings": null,
+      "warnings_besides_missing_files": 0
+    },
+    "input": "conformance/upstream/fixtures/level3/valid-federation-archive.yaml",
+    "input_sha256": "552e628d01f22e993602d2de648460d108c57a94c6671d93559b00751d599055",
+    "operation": "validate",
+    "subject": "dkcp",
+    "subject_version": "source",
+    "validation": {
+      "error_count": 0,
+      "errors": [],
+      "kcp_version": "0.10",
+      "parse_error": false,
+      "relationship_count": 0,
+      "unit_count": 1,
+      "verdict": "valid",
+      "warning_count": 1,
+      "warnings": [
+        "path_not_found: the path \"docs/migration.md\" does not exist: nothing is at \"docs\""
+      ]
+    }
+  },
+  {
+    "expected": {
+      "agrees": true,
+      "disagreements": [],
+      "file": "conformance/upstream/fixtures/level3/valid-federation-basic.expected.json",
+      "has_values": false,
+      "parse_error": false,
+      "parse_error_also_acceptable": false,
+      "relationship_count": 0,
+      "unit_count": 1,
+      "valid": true,
+      "verdict_agrees": true,
+      "warnings": null,
+      "warnings_besides_missing_files": 0
+    },
+    "input": "conformance/upstream/fixtures/level3/valid-federation-basic.yaml",
+    "input_sha256": "170673e3ebc965baf6f3fb74c53c5fe201835b14f80004e859947c195cd0d8ba",
+    "operation": "validate",
+    "subject": "dkcp",
+    "subject_version": "source",
+    "validation": {
+      "error_count": 0,
+      "errors": [],
+      "kcp_version": "0.10",
+      "parse_error": false,
+      "relationship_count": 0,
+      "unit_count": 1,
+      "verdict": "valid",
+      "warning_count": 1,
+      "warnings": [
+        "path_not_found: the path \"docs/overview.md\" does not exist: nothing is at \"docs\""
+      ]
+    }
+  },
+  {
+    "expected": {
+      "agrees": true,
+      "disagreements": [],
+      "file": "conformance/upstream/fixtures/level3/valid-federation-default-on-failure.expected.json",
+      "has_values": false,
+      "parse_error": false,
+      "parse_error_also_acceptable": false,
+      "relationship_count": 0,
+      "unit_count": 1,
+      "valid": true,
+      "verdict_agrees": true,
+      "warnings": null,
+      "warnings_besides_missing_files": 0
+    },
+    "input": "conformance/upstream/fixtures/level3/valid-federation-default-on-failure.yaml",
+    "input_sha256": "d97b32bfd5ae8d14d99ec5d1cfde7a7bebaa1138806cd1c272f5146dadc55732",
+    "operation": "validate",
+    "subject": "dkcp",
+    "subject_version": "source",
+    "validation": {
+      "error_count": 0,
+      "errors": [],
+      "kcp_version": "0.10",
+      "parse_error": false,
+      "relationship_count": 0,
+      "unit_count": 1,
+      "verdict": "valid",
+      "warning_count": 1,
+      "warnings": [
+        "path_not_found: the path \"docs/service.md\" does not exist: nothing is at \"docs\""
+      ]
+    }
+  },
+  {
+    "expected": {
+      "agrees": true,
+      "disagreements": [],
+      "file": "conformance/upstream/fixtures/level3/valid-federation-external-relationships.expected.json",
+      "has_values": false,
+      "parse_error": false,
+      "parse_error_also_acceptable": false,
+      "relationship_count": 0,
+      "unit_count": 1,
+      "valid": true,
+      "verdict_agrees": true,
+      "warnings": null,
+      "warnings_besides_missing_files": 0
+    },
+    "input": "conformance/upstream/fixtures/level3/valid-federation-external-relationships.yaml",
+    "input_sha256": "c3097897850fe5dc3f8d23897225c3556d9b2c4a3417230b47d37c67558ce111",
+    "operation": "validate",
+    "subject": "dkcp",
+    "subject_version": "source",
+    "validation": {
+      "error_count": 0,
+      "errors": [],
+      "kcp_version": "0.10",
+      "parse_error": false,
+      "relationship_count": 0,
+      "unit_count": 1,
+      "verdict": "valid",
+      "warning_count": 1,
+      "warnings": [
+        "path_not_found: the path \"docs/deploy.md\" does not exist: nothing is at \"docs\""
+      ]
+    }
+  },
+  {
+    "expected": {
+      "agrees": true,
+      "disagreements": [],
+      "file": "conformance/upstream/fixtures/level3/valid-federation-local-mirror.expected.json",
+      "has_values": false,
+      "parse_error": false,
+      "parse_error_also_acceptable": false,
+      "relationship_count": 0,
+      "unit_count": 1,
+      "valid": true,
+      "verdict_agrees": true,
+      "warnings": null,
+      "warnings_besides_missing_files": 0
+    },
+    "input": "conformance/upstream/fixtures/level3/valid-federation-local-mirror.yaml",
+    "input_sha256": "7ec56097ea1911d5c0a63b37a1f44a21878f736381e5fe0f473bf44b76fdab4e",
+    "operation": "validate",
+    "subject": "dkcp",
+    "subject_version": "source",
+    "validation": {
+      "error_count": 0,
+      "errors": [],
+      "kcp_version": "0.10",
+      "parse_error": false,
+      "relationship_count": 0,
+      "unit_count": 1,
+      "verdict": "valid",
+      "warning_count": 1,
+      "warnings": [
+        "path_not_found: the path \"docs/overview.md\" does not exist: nothing is at \"docs\""
+      ]
+    }
+  },
+  {
+    "expected": {
+      "agrees": true,
+      "disagreements": [],
+      "file": "conformance/upstream/fixtures/level3/valid-grant-ceiling-refs.expected.json",
+      "has_values": false,
+      "parse_error": false,
+      "parse_error_also_acceptable": false,
+      "relationship_count": 0,
+      "unit_count": 1,
+      "valid": true,
+      "verdict_agrees": true,
+      "warnings": null,
+      "warnings_besides_missing_files": 0
+    },
+    "input": "conformance/upstream/fixtures/level3/valid-grant-ceiling-refs.yaml",
+    "input_sha256": "ae480cdbf9fbaee0a05a0942d2f45e5cd98274e699271b0a426ee262908c7708",
+    "operation": "validate",
+    "subject": "dkcp",
+    "subject_version": "source",
+    "validation": {
+      "error_count": 0,
+      "errors": [],
+      "kcp_version": "0.27",
+      "parse_error": false,
+      "relationship_count": 0,
+      "unit_count": 1,
+      "verdict": "valid",
+      "warning_count": 1,
+      "warnings": [
+        "path_not_found: the path \"compliance/gdpr-art30.md\" does not exist: nothing is at \"compliance\""
+      ]
+    }
+  },
+  {
+    "expected": {
+      "agrees": true,
+      "disagreements": [],
+      "file": "conformance/upstream/fixtures/level3/valid-with-compliance.expected.json",
+      "has_values": false,
+      "parse_error": false,
+      "parse_error_also_acceptable": false,
+      "relationship_count": 0,
+      "unit_count": 1,
+      "valid": true,
+      "verdict_agrees": true,
+      "warnings": null,
+      "warnings_besides_missing_files": 0
+    },
+    "input": "conformance/upstream/fixtures/level3/valid-with-compliance.yaml",
+    "input_sha256": "56f0ae444f3ffd8fa69af98e7a3616a434ceeea1949fc6761da4fa9dea89f34b",
+    "operation": "validate",
+    "subject": "dkcp",
+    "subject_version": "source",
+    "validation": {
+      "error_count": 0,
+      "errors": [],
+      "kcp_version": "0.10",
+      "parse_error": false,
+      "relationship_count": 0,
+      "unit_count": 1,
+      "verdict": "valid",
+      "warning_count": 1,
+      "warnings": [
+        "path_not_found: the path \"docs/customers.md\" does not exist: nothing is at \"docs\""
+      ]
+    }
+  },
+  {
+    "expected": {
+      "agrees": true,
+      "disagreements": [],
+      "file": "conformance/upstream/fixtures/level3/valid-with-delegation.expected.json",
+      "has_values": false,
+      "parse_error": false,
+      "parse_error_also_acceptable": false,
+      "relationship_count": 0,
+      "unit_count": 2,
+      "valid": true,
+      "verdict_agrees": true,
+      "warnings": null,
+      "warnings_besides_missing_files": 0
+    },
+    "input": "conformance/upstream/fixtures/level3/valid-with-delegation.yaml",
+    "input_sha256": "9124ede6e877c7b123634261b655cb9845ae4781f623f84a040ae2719d0c25fc",
+    "operation": "validate",
+    "subject": "dkcp",
+    "subject_version": "source",
+    "validation": {
+      "error_count": 0,
+      "errors": [],
+      "kcp_version": "0.10",
+      "parse_error": false,
+      "relationship_count": 0,
+      "unit_count": 2,
+      "verdict": "valid",
+      "warning_count": 2,
+      "warnings": [
+        "path_not_found: the path \"docs/general.md\" does not exist: nothing is at \"docs\"",
+        "path_not_found: the path \"docs/sensitive.md\" does not exist: nothing is at \"docs\""
+      ]
+    }
+  },
+  {
+    "expected": {
+      "agrees": true,
+      "disagreements": [],
+      "file": "conformance/upstream/fixtures/level3/valid-with-governs.expected.json",
+      "has_values": false,
+      "parse_error": false,
+      "parse_error_also_acceptable": false,
+      "relationship_count": 1,
+      "unit_count": 2,
+      "valid": true,
+      "verdict_agrees": true,
+      "warnings": null,
+      "warnings_besides_missing_files": 0
+    },
+    "input": "conformance/upstream/fixtures/level3/valid-with-governs.yaml",
+    "input_sha256": "ccb7ea5a615acab0d6a842c0b110fd64e55dca56e1edc4b1925a1f8f634485f0",
+    "operation": "validate",
+    "subject": "dkcp",
+    "subject_version": "source",
+    "validation": {
+      "error_count": 0,
+      "errors": [],
+      "kcp_version": "0.10",
+      "parse_error": false,
+      "relationship_count": 1,
+      "unit_count": 2,
+      "verdict": "valid",
+      "warning_count": 2,
+      "warnings": [
+        "path_not_found: the path \"docs/security-policy.md\" does not exist: nothing is at \"docs\"",
+        "path_not_found: the path \"docs/api-service.md\" does not exist: nothing is at \"docs\""
+      ]
+    }
+  },
+  {
+    "expected": {
+      "agrees": true,
+      "disagreements": [],
+      "file": "conformance/upstream/fixtures/level3/valid-with-payment.expected.json",
+      "has_values": false,
+      "parse_error": false,
+      "parse_error_also_acceptable": false,
+      "relationship_count": 0,
+      "unit_count": 1,
+      "valid": true,
+      "verdict_agrees": true,
+      "warnings": 1,
+      "warnings_besides_missing_files": 1
+    },
+    "input": "conformance/upstream/fixtures/level3/valid-with-payment.yaml",
+    "input_sha256": "410913229f67c78ca57588a543769a8e279661f3b0932d3528a521e65ad91edd",
+    "operation": "validate",
+    "subject": "dkcp",
+    "subject_version": "source",
+    "validation": {
+      "error_count": 0,
+      "errors": [],
+      "kcp_version": "0.10",
+      "parse_error": false,
+      "relationship_count": 0,
+      "unit_count": 1,
+      "verdict": "valid",
+      "warning_count": 2,
+      "warnings": [
+        "auth_block_missing: units with access authenticated or restricted exist, but the manifest declares no auth block",
+        "path_not_found: the path \"docs/corpus.md\" does not exist: nothing is at \"docs\""
+      ]
+    }
+  },
+  {
+    "expected": {
+      "agrees": true,
+      "disagreements": [],
+      "file": "conformance/upstream/fixtures/level3/valid-with-rate-limits.expected.json",
+      "has_values": false,
+      "parse_error": false,
+      "parse_error_also_acceptable": false,
+      "relationship_count": 0,
+      "unit_count": 1,
+      "valid": true,
+      "verdict_agrees": true,
+      "warnings": null,
+      "warnings_besides_missing_files": 0
+    },
+    "input": "conformance/upstream/fixtures/level3/valid-with-rate-limits.yaml",
+    "input_sha256": "f199ebb31240873d86adf8cdb5c4bd8c420ad5d5e765d1b9f70f32f2ebca2266",
+    "operation": "validate",
+    "subject": "dkcp",
+    "subject_version": "source",
+    "validation": {
+      "error_count": 0,
+      "errors": [],
+      "kcp_version": "0.10",
+      "parse_error": false,
+      "relationship_count": 0,
+      "unit_count": 1,
+      "verdict": "valid",
+      "warning_count": 1,
+      "warnings": [
+        "path_not_found: the path \"docs/api.md\" does not exist: nothing is at \"docs\""
+      ]
+    }
+  },
+  {
+    "expected": {
+      "agrees": true,
+      "disagreements": [],
+      "file": "conformance/upstream/fixtures/level3/valid-with-trust-audit.expected.json",
+      "has_values": false,
+      "parse_error": false,
+      "parse_error_also_acceptable": false,
+      "relationship_count": 0,
+      "unit_count": 1,
+      "valid": true,
+      "verdict_agrees": true,
+      "warnings": null,
+      "warnings_besides_missing_files": 0
+    },
+    "input": "conformance/upstream/fixtures/level3/valid-with-trust-audit.yaml",
+    "input_sha256": "79db71cb2836280e29efc9f7fe21e6d5bc544cf68a06477fa4e356e61475a5fc",
+    "operation": "validate",
+    "subject": "dkcp",
+    "subject_version": "source",
+    "validation": {
+      "error_count": 0,
+      "errors": [],
+      "kcp_version": "0.10",
+      "parse_error": false,
+      "relationship_count": 0,
+      "unit_count": 1,
+      "verdict": "valid",
+      "warning_count": 1,
+      "warnings": [
+        "path_not_found: the path \"docs/security.md\" does not exist: nothing is at \"docs\""
+      ]
+    }
+  },
+  {
+    "expected": {
+      "agrees": true,
+      "disagreements": [],
+      "file": "conformance/upstream/fixtures/value-semantics/boolean-coercion.expected.json",
+      "has_values": true,
+      "parse_error": false,
+      "parse_error_also_acceptable": false,
+      "relationship_count": 0,
+      "unit_count": 5,
+      "valid": true,
+      "verdict_agrees": true,
+      "warnings": null,
+      "warnings_besides_missing_files": 8
+    },
+    "input": "conformance/upstream/fixtures/value-semantics/boolean-coercion.yaml",
+    "input_sha256": "7671624736b82897fce774eb84fd8c64cb8fd495f8ae25077c6fccf60d9e0396",
+    "operation": "validate",
+    "subject": "dkcp",
+    "subject_version": "source",
+    "validation": {
+      "error_count": 0,
+      "errors": [],
+      "kcp_version": "0.29",
+      "parse_error": false,
+      "relationship_count": 0,
+      "unit_count": 5,
+      "verdict": "valid",
+      "warning_count": 13,
+      "warnings": [
+        "wrong_type: expected true or false, got \"no\"; the value is not read: a field that limits takes its most restrictive value, any other field counts as not declared",
+        "wrong_type: expected true or false, got \"off\"; the value is not read: a field that limits takes its most restrictive value, any other field counts as not declared",
+        "wrong_type: expected true or false, got \"yes\"; the value is not read: a field that limits takes its most restrictive value, any other field counts as not declared",
+        "wrong_type: expected true or false, got \"on\"; the value is not read: a field that limits takes its most restrictive value, any other field counts as not declared",
+        "wrong_type: expected true or false, got \"flase\"; the value is not read: a field that limits takes its most restrictive value, any other field counts as not declared",
+        "wrong_type: expected true or false, got \"NO\"; the value is not read: a field that limits takes its most restrictive value, any other field counts as not declared",
+        "wrong_type: expected true or false, got \"Yes\"; the value is not read: a field that limits takes its most restrictive value, any other field counts as not declared",
+        "path_not_found: the path \"docs/a.md\" does not exist: nothing is at \"docs\"",
+        "path_not_found: the path \"docs/b.md\" does not exist: nothing is at \"docs\"",
+        "path_not_found: the path \"docs/c.md\" does not exist: nothing is at \"docs\"",
+        "not_for_strict_without_not_for: not_for_strict has no effect: the unit declares no not_for entries",
+        "path_not_found: the path \"docs/d.md\" does not exist: nothing is at \"docs\"",
+        "path_not_found: the path \"docs/e.md\" does not exist: nothing is at \"docs\""
+      ]
+    }
+  },
+  {
+    "input": "testdata/corpus/upstream/examples/a2a-agent-card/knowledge.yaml",
+    "input_sha256": "93066a5d735d7dab84dcc9c92782d71746cdd9ba44b4033fb80bd69c2c077c25",
+    "operation": "validate",
+    "subject": "dkcp",
+    "subject_version": "source",
+    "validation": {
+      "error_count": 0,
+      "errors": [],
+      "kcp_version": "0.12",
+      "parse_error": false,
+      "relationship_count": 3,
+      "unit_count": 3,
+      "verdict": "valid",
+      "warning_count": 7,
+      "warnings": [
+        "required_field_missing: the required field is missing or empty",
+        "path_not_found: the path \"guidelines/index.md\" does not exist: nothing is at \"guidelines\"",
+        "unknown_audience: unknown audience value \"researcher\"; known values are human, agent, developer, architect, operator, devops",
+        "path_not_found: the path \"protocols/active-trials.md\" does not exist: nothing is at \"protocols\"",
+        "unknown_audience: unknown audience value \"researcher\"; known values are human, agent, developer, architect, operator, devops",
+        "path_not_found: the path \"cohort/patient-data.md\" does not exist: nothing is at \"cohort\"",
+        "unknown_audience: unknown audience value \"researcher\"; known values are human, agent, developer, architect, operator, devops"
+      ]
+    }
+  },
+  {
+    "input": "testdata/corpus/upstream/examples/api-platform-rate-limits/knowledge.yaml",
+    "input_sha256": "3a0ecd9f2bbfc22aaeffff9d88f95a1fba1f7bc9a2726f7c74df82b8f2a1072b",
+    "operation": "validate",
+    "subject": "dkcp",
+    "subject_version": "source",
+    "validation": {
+      "error_count": 0,
+      "errors": [],
+      "kcp_version": "0.12",
+      "parse_error": false,
+      "relationship_count": 5,
+      "unit_count": 5,
+      "verdict": "valid",
+      "warning_count": 7,
+      "warnings": [
+        "path_not_found: the path \"docs/quickstart.md\" does not exist: nothing is at \"docs\"",
+        "path_not_found: the path \"docs/reference/api-reference.md\" does not exist: nothing is at \"docs\"",
+        "path_not_found: the path \"docs/sdk/guide.md\" does not exist: nothing is at \"docs\"",
+        "auth_scope_without_restricted: auth_scope has no meaning unless access is restricted; access is authenticated",
+        "path_not_found: the path \"docs/partner/integration.md\" does not exist: nothing is at \"docs\"",
+        "unknown_audience: unknown audience value \"partner\"; known values are human, agent, developer, architect, operator, devops",
+        "path_not_found: the path \"docs/internal/architecture.md\" does not exist: nothing is at \"docs\""
+      ]
+    }
+  },
+  {
+    "input": "testdata/corpus/upstream/examples/attestation/knowledge.yaml",
+    "input_sha256": "28bc271f820deb393e32038c98bf54500f10547316f0901dccb7d752e1678458",
+    "operation": "validate",
+    "subject": "dkcp",
+    "subject_version": "source",
+    "validation": {
+      "error_count": 0,
+      "errors": [],
+      "kcp_version": "0.22",
+      "parse_error": false,
+      "relationship_count": 0,
+      "unit_count": 2,
+      "verdict": "valid",
+      "warning_count": 0,
+      "warnings": []
+    }
+  },
+  {
+    "input": "testdata/corpus/upstream/examples/automated-generator/knowledge.yaml",
+    "input_sha256": "8886577b068efa4148ffa70d55647ddd18adc79b29ff2da2b298886bf1907d67",
+    "operation": "validate",
+    "subject": "dkcp",
+    "subject_version": "source",
+    "validation": {
+      "error_count": 0,
+      "errors": [],
+      "kcp_version": "0.12",
+      "parse_error": false,
+      "relationship_count": 0,
+      "unit_count": 5,
+      "verdict": "valid",
+      "warning_count": 6,
+      "warnings": [
+        "path_not_found: the path \"CLAUDE.md\" does not exist: nothing is at \"CLAUDE.md\"",
+        "verified_without_verified_by: the unit is verified but verified_by does not say by whom",
+        "path_not_found: the path \"skills/plan-trip.md\" does not exist: nothing is at \"skills\"",
+        "path_not_found: the path \"apis/real-time.md\" does not exist: nothing is at \"apis\"",
+        "path_not_found: the path \"unknowns.md\" does not exist: nothing is at \"unknowns.md\"",
+        "path_not_found: the path \"apis/legacy-gtfs.md\" does not exist: nothing is at \"apis\""
+      ]
+    }
+  },
+  {
+    "input": "testdata/corpus/upstream/examples/compliance-audit/knowledge.yaml",
+    "input_sha256": "08a5fd8f43ee471fb0f6ffd0be74172266e5f7cd932c7e86d9cc0d637eefafad",
+    "operation": "validate",
+    "subject": "dkcp",
+    "subject_version": "source",
+    "validation": {
+      "error_count": 0,
+      "errors": [],
+      "kcp_version": "0.12",
+      "parse_error": false,
+      "relationship_count": 0,
+      "unit_count": 4,
+      "verdict": "valid",
+      "warning_count": 4,
+      "warnings": [
+        "path_not_found: the path \"docs/api/patient-records.md\" does not exist: nothing is at \"docs\"",
+        "path_not_found: the path \"docs/api/appointments.md\" does not exist: nothing is at \"docs\"",
+        "path_not_found: the path \"docs/analytics/README.md\" does not exist: nothing is at \"docs\"",
+        "path_not_found: the path \"docs/compliance/audit-log.md\" does not exist: nothing is at \"docs\""
+      ]
+    }
+  },
+  {
+    "input": "testdata/corpus/upstream/examples/dependency-graph/knowledge.yaml",
+    "input_sha256": "3ba0ab568242cc0a0a7f5258ec9500368aa9a1069702cf4ab66537d79cc7ebdb",
+    "operation": "validate",
+    "subject": "dkcp",
+    "subject_version": "source",
+    "validation": {
+      "error_count": 0,
+      "errors": [],
+      "kcp_version": "0.12",
+      "parse_error": false,
+      "relationship_count": 10,
+      "unit_count": 8,
+      "verdict": "valid",
+      "warning_count": 8,
+      "warnings": [
+        "path_not_found: the path \"docs/overview/platform-v1.md\" does not exist: nothing is at \"docs\"",
+        "path_not_found: the path \"docs/migration/v1-to-v2.md\" does not exist: nothing is at \"docs\"",
+        "path_not_found: the path \"docs/api/v1-reference.md\" does not exist: nothing is at \"docs\"",
+        "path_not_found: the path \"docs/api/v2-reference.md\" does not exist: nothing is at \"docs\"",
+        "path_not_found: the path \"docs/ops/deployment-v2.md\" does not exist: nothing is at \"docs\"",
+        "path_not_found: the path \"docs/security/legacy-perimeter.md\" does not exist: nothing is at \"docs\"",
+        "path_not_found: the path \"docs/security/zero-trust.md\" does not exist: nothing is at \"docs\"",
+        "path_not_found: the path \"docs/ops/troubleshooting.md\" does not exist: nothing is at \"docs\""
+      ]
+    }
+  },
+  {
+    "input": "testdata/corpus/upstream/examples/environment-visibility/knowledge.yaml",
+    "input_sha256": "b0575b692c1c74e85deff81aa44e25daa0e9ff9435bfca7fae1f2a22fc6c5de1",
+    "operation": "validate",
+    "subject": "dkcp",
+    "subject_version": "source",
+    "validation": {
+      "error_count": 0,
+      "errors": [],
+      "kcp_version": "0.12",
+      "parse_error": false,
+      "relationship_count": 0,
+      "unit_count": 5,
+      "verdict": "valid",
+      "warning_count": 5,
+      "warnings": [
+        "path_not_found: the path \"docs/api/public.md\" does not exist: nothing is at \"docs\"",
+        "path_not_found: the path \"docs/schema/database.md\" does not exist: nothing is at \"docs\"",
+        "path_not_found: the path \"docs/ops/service-config.md\" does not exist: nothing is at \"docs\"",
+        "path_not_found: the path \"docs/ops/runbooks.md\" does not exist: nothing is at \"docs\"",
+        "path_not_found: the path \"docs/security/secrets.md\" does not exist: nothing is at \"docs\""
+      ]
+    }
+  },
+  {
+    "input": "testdata/corpus/upstream/examples/federation/knowledge.yaml",
+    "input_sha256": "d2ad497c13245994e288152203d846497bfedf5e5525742bdf61c80e1724b329",
+    "operation": "validate",
+    "subject": "dkcp",
+    "subject_version": "source",
+    "validation": {
+      "error_count": 0,
+      "errors": [],
+      "kcp_version": "0.12",
+      "parse_error": false,
+      "relationship_count": 2,
+      "unit_count": 3,
+      "verdict": "valid",
+      "warning_count": 3,
+      "warnings": [
+        "path_not_found: the path \"docs/onboarding.md\" does not exist: nothing is at \"docs\"",
+        "path_not_found: the path \"docs/architecture-principles.md\" does not exist: nothing is at \"docs\"",
+        "path_not_found: the path \"docs/deployment-guide.md\" does not exist: nothing is at \"docs\""
+      ]
+    }
+  },
+  {
+    "input": "testdata/corpus/upstream/examples/hints-and-chunking/knowledge.yaml",
+    "input_sha256": "2d29f6dd281e5801ebfa2b6f7d9512c28b4e7b79978c76e12c9e7a6ac19d0ac4",
+    "operation": "validate",
+    "subject": "dkcp",
+    "subject_version": "source",
+    "validation": {
+      "error_count": 0,
+      "errors": [],
+      "kcp_version": "0.12",
+      "parse_error": false,
+      "relationship_count": 4,
+      "unit_count": 6,
+      "verdict": "valid",
+      "warning_count": 6,
+      "warnings": [
+        "path_not_found: the path \"docs/architecture.md\" does not exist: nothing is at \"docs\"",
+        "path_not_found: the path \"docs/architecture-tldr.md\" does not exist: nothing is at \"docs\"",
+        "path_not_found: the path \"docs/api-reference.md\" does not exist: nothing is at \"docs\"",
+        "path_not_found: the path \"docs/api-reference-part1.md\" does not exist: nothing is at \"docs\"",
+        "path_not_found: the path \"docs/api-reference-part2.md\" does not exist: nothing is at \"docs\"",
+        "path_not_found: the path \"docs/api-reference-part3.md\" does not exist: nothing is at \"docs\""
+      ]
+    }
+  },
+  {
+    "input": "testdata/corpus/upstream/examples/minimal/knowledge.yaml",
+    "input_sha256": "d29d1113ede9d303904f6c8279b8c3ecea945d625c8a1dbdd2c02f593349731e",
+    "operation": "validate",
+    "subject": "dkcp",
+    "subject_version": "source",
+    "validation": {
+      "error_count": 0,
+      "errors": [],
+      "kcp_version": "0.12",
+      "parse_error": false,
+      "relationship_count": 0,
+      "unit_count": 1,
+      "verdict": "valid",
+      "warning_count": 0,
+      "warnings": []
+    }
+  },
+  {
+    "input": "testdata/corpus/upstream/examples/open-source-wiki/knowledge.yaml",
+    "input_sha256": "b8fd5c214cd5828e5bdeaf57e201afbc6d75af6fd438571a2b75343523b599a2",
+    "operation": "validate",
+    "subject": "dkcp",
+    "subject_version": "source",
+    "validation": {
+      "error_count": 0,
+      "errors": [],
+      "kcp_version": "0.12",
+      "parse_error": false,
+      "relationship_count": 10,
+      "unit_count": 16,
+      "verdict": "valid",
+      "warning_count": 16,
+      "warnings": [
+        "path_not_found: the path \"index.md\" does not exist: nothing is at \"index.md\"",
+        "path_not_found: the path \"projects/index.md\" does not exist: nothing is at \"projects\"",
+        "path_not_found: the path \"knowledge/index.md\" does not exist: nothing is at \"knowledge\"",
+        "path_not_found: the path \"llms.txt\" does not exist: nothing is at \"llms.txt\"",
+        "path_not_found: the path \"llms-full.txt\" does not exist: nothing is at \"llms-full.txt\"",
+        "path_not_found: the path \"whydah/Getting-started.md\" does not exist: nothing is at \"whydah\"",
+        "path_not_found: the path \"whydah/Architecture-Overview.md\" does not exist: nothing is at \"whydah\"",
+        "path_not_found: the path \"JAU/index.md\" does not exist: nothing is at \"JAU\"",
+        "path_not_found: the path \"xorcery/index.md\" does not exist: nothing is at \"xorcery\"",
+        "path_not_found: the path \"messi/index.md\" does not exist: nothing is at \"messi\"",
+        "path_not_found: the path \"architecture/index.md\" does not exist: nothing is at \"architecture\"",
+        "path_not_found: the path \"EA/index.md\" does not exist: nothing is at \"EA\"",
+        "path_not_found: the path \"dev/index.md\" does not exist: nothing is at \"dev\"",
+        "path_not_found: the path \"OWSOA/index.md\" does not exist: nothing is at \"OWSOA\"",
+        "path_not_found: the path \"ARS/index.md\" does not exist: nothing is at \"ARS\"",
+        "path_not_found: the path \"security/index.md\" does not exist: nothing is at \"security\""
+      ]
+    }
+  },
+  {
+    "input": "testdata/corpus/upstream/examples/org-federation/knowledge.yaml",
+    "input_sha256": "c04a4400051741c483deb905e40c86ad2c48ad9f16d2de227aa177ebc596a81c",
+    "operation": "validate",
+    "subject": "dkcp",
+    "subject_version": "source",
+    "validation": {
+      "error_count": 0,
+      "errors": [],
+      "kcp_version": "0.24",
+      "parse_error": false,
+      "relationship_count": 0,
+      "unit_count": 4,
+      "verdict": "valid",
+      "warning_count": 0,
+      "warnings": []
+    }
+  },
+  {
+    "input": "testdata/corpus/upstream/examples/paid-knowledge-api/knowledge.yaml",
+    "input_sha256": "8fcc12b948c74fffb0fc6ccc55d9fa0ba48ebdd4acb66c57dedd8f7919741f5b",
+    "operation": "validate",
+    "subject": "dkcp",
+    "subject_version": "source",
+    "validation": {
+      "error_count": 0,
+      "errors": [],
+      "kcp_version": "0.25",
+      "parse_error": false,
+      "relationship_count": 0,
+      "unit_count": 3,
+      "verdict": "valid",
+      "warning_count": 0,
+      "warnings": []
+    }
+  },
+  {
+    "input": "testdata/corpus/upstream/examples/personal-site/knowledge.yaml",
+    "input_sha256": "0585efe482fea460f28c8138a385e6701f66ef66419a0562b0b71ae70f9e7356",
+    "operation": "validate",
+    "subject": "dkcp",
+    "subject_version": "source",
+    "validation": {
+      "error_count": 0,
+      "errors": [],
+      "kcp_version": "0.12",
+      "parse_error": false,
+      "relationship_count": 6,
+      "unit_count": 9,
+      "verdict": "valid",
+      "warning_count": 9,
+      "warnings": [
+        "path_not_found: the path \"index.md\" does not exist: nothing is at \"index.md\"",
+        "path_not_found: the path \"about/index.md\" does not exist: nothing is at \"about\"",
+        "path_not_found: the path \"about/cv.md\" does not exist: nothing is at \"about\"",
+        "path_not_found: the path \"about/projects.md\" does not exist: nothing is at \"about\"",
+        "path_not_found: the path \"open-source.md\" does not exist: nothing is at \"open-source.md\"",
+        "path_not_found: the path \"blog/index.md\" does not exist: nothing is at \"blog\"",
+        "path_not_found: the path \"interests/reading/index.md\" does not exist: nothing is at \"interests\"",
+        "path_not_found: the path \"llms.txt\" does not exist: nothing is at \"llms.txt\"",
+        "path_not_found: the path \"llms-full.txt\" does not exist: nothing is at \"llms-full.txt\""
+      ]
+    }
+  },
+  {
+    "input": "testdata/corpus/upstream/examples/regulated-data/knowledge.yaml",
+    "input_sha256": "0d83791ddff942e9fdaf478cf3b49b8b0677d9fd9ccc204bd589276d70fb0273",
+    "operation": "validate",
+    "subject": "dkcp",
+    "subject_version": "source",
+    "validation": {
+      "error_count": 0,
+      "errors": [],
+      "kcp_version": "0.12",
+      "parse_error": false,
+      "relationship_count": 0,
+      "unit_count": 5,
+      "verdict": "valid",
+      "warning_count": 6,
+      "warnings": [
+        "path_not_found: the path \"docs/overview.md\" does not exist: nothing is at \"docs\"",
+        "path_not_found: the path \"docs/controls/catalog.md\" does not exist: nothing is at \"docs\"",
+        "path_not_found: the path \"docs/evidence/README.md\" does not exist: nothing is at \"docs\"",
+        "path_not_found: the path \"docs/audit/log.md\" does not exist: nothing is at \"docs\"",
+        "unknown_audience: unknown audience value \"security_auditor\"; known values are human, agent, developer, architect, operator, devops",
+        "path_not_found: the path \"docs/legal/processor-agreements.md\" does not exist: nothing is at \"docs\""
+      ]
+    }
+  },
+  {
+    "input": "testdata/corpus/upstream/examples/scenario1-energy-metering/knowledge.yaml",
+    "input_sha256": "99b2dd70d45d8e944814babf68bafeef5a6be5fcd264f8b8f6d162c2d44cae7c",
+    "operation": "validate",
+    "subject": "dkcp",
+    "subject_version": "source",
+    "validation": {
+      "error_count": 0,
+      "errors": [],
+      "kcp_version": "0.12",
+      "parse_error": false,
+      "relationship_count": 4,
+      "unit_count": 4,
+      "verdict": "valid",
+      "warning_count": 8,
+      "warnings": [
+        "required_field_missing: the required field is missing or empty",
+        "path_not_found: the path \"tariffs/current-schedule.md\" does not exist: nothing is at \"tariffs\"",
+        "unknown_audience: unknown audience value \"consumer\"; known values are human, agent, developer, architect, operator, devops",
+        "path_not_found: the path \"meters/household-readings.md\" does not exist: nothing is at \"meters\"",
+        "auth_scope_without_restricted: auth_scope has no meaning unless access is restricted; access is authenticated",
+        "path_not_found: the path \"billing/invoice-records.md\" does not exist: nothing is at \"billing\"",
+        "auth_scope_without_restricted: auth_scope has no meaning unless access is restricted; access is authenticated",
+        "path_not_found: the path \"meters/raw-telemetry.md\" does not exist: nothing is at \"meters\""
+      ]
+    }
+  },
+  {
+    "input": "testdata/corpus/upstream/examples/scenario2-legal-delegation/knowledge.yaml",
+    "input_sha256": "68bf282f18923560dd9efde0ddc77837c784de9e608fd653659d8435b074e478",
+    "operation": "validate",
+    "subject": "dkcp",
+    "subject_version": "source",
+    "validation": {
+      "error_count": 0,
+      "errors": [],
+      "kcp_version": "0.12",
+      "parse_error": false,
+      "relationship_count": 4,
+      "unit_count": 4,
+      "verdict": "valid",
+      "warning_count": 8,
+      "warnings": [
+        "required_field_missing: the required field is missing or empty",
+        "path_not_found: the path \"precedents/published-decisions.md\" does not exist: nothing is at \"precedents\"",
+        "unknown_audience: unknown audience value \"researcher\"; known values are human, agent, developer, architect, operator, devops",
+        "path_not_found: the path \"cases/internal-briefs.md\" does not exist: nothing is at \"cases\"",
+        "auth_scope_without_restricted: auth_scope has no meaning unless access is restricted; access is authenticated",
+        "path_not_found: the path \"privilege/client-comms.md\" does not exist: nothing is at \"privilege\"",
+        "required_field_missing: docs_url is required when the approval_mechanism is custom",
+        "path_not_found: the path \"sealed/court-orders.md\" does not exist: nothing is at \"sealed\""
+      ]
+    }
+  },
+  {
+    "input": "testdata/corpus/upstream/examples/scenario3-financial-aml/knowledge.yaml",
+    "input_sha256": "c4c87bb0a618800d4592ab846e77a79834eebb37b4345527d9c2f4ecff10da61",
+    "operation": "validate",
+    "subject": "dkcp",
+    "subject_version": "source",
+    "validation": {
+      "error_count": 0,
+      "errors": [],
+      "kcp_version": "0.12",
+      "parse_error": false,
+      "relationship_count": 5,
+      "unit_count": 5,
+      "verdict": "valid",
+      "warning_count": 13,
+      "warnings": [
+        "wrong_type: expected a list, got a mapping; the value is not read: a field that limits takes its most restrictive value, any other field counts as not declared",
+        "wrong_type: expected a list, got a mapping; the value is not read: a field that limits takes its most restrictive value, any other field counts as not declared",
+        "required_field_missing: the required field is missing or empty",
+        "path_not_found: the path \"sanctions/ofac-eu-metadata.md\" does not exist: nothing is at \"sanctions\"",
+        "unknown_audience: unknown audience value \"analyst\"; known values are human, agent, developer, architect, operator, devops",
+        "path_not_found: the path \"transactions/aggregated-patterns.md\" does not exist: nothing is at \"transactions\"",
+        "unknown_audience: unknown audience value \"analyst\"; known values are human, agent, developer, architect, operator, devops",
+        "auth_scope_without_restricted: auth_scope has no meaning unless access is restricted; access is authenticated",
+        "path_not_found: the path \"customers/profiles.md\" does not exist: nothing is at \"customers\"",
+        "unknown_audience: unknown audience value \"analyst\"; known values are human, agent, developer, architect, operator, devops",
+        "path_not_found: the path \"sar/draft-reports.md\" does not exist: nothing is at \"sar\"",
+        "required_field_missing: docs_url is required when the approval_mechanism is custom",
+        "path_not_found: the path \"transfers/raw-wire-data.md\" does not exist: nothing is at \"transfers\""
+      ]
+    }
+  },
+  {
+    "input": "testdata/corpus/upstream/examples/scenario4-rate-limit-aware/knowledge.yaml",
+    "input_sha256": "b9bffe31abd7166aff80ab9bb5f65a650e4d43499ccc161b55c6c4fae90afa4b",
+    "operation": "validate",
+    "subject": "dkcp",
+    "subject_version": "source",
+    "validation": {
+      "error_count": 0,
+      "errors": [],
+      "kcp_version": "0.12",
+      "parse_error": false,
+      "relationship_count": 3,
+      "unit_count": 4,
+      "verdict": "valid",
+      "warning_count": 5,
+      "warnings": [
+        "path_not_found: the path \"docs/public/index.md\" does not exist: nothing is at \"docs\"",
+        "path_not_found: the path \"docs/api/reference.md\" does not exist: nothing is at \"docs\"",
+        "auth_scope_without_restricted: auth_scope has no meaning unless access is restricted; access is authenticated",
+        "path_not_found: the path \"docs/internal/guide.md\" does not exist: nothing is at \"docs\"",
+        "path_not_found: the path \"docs/compliance/audit-records.md\" does not exist: nothing is at \"docs\""
+      ]
+    }
+  },
+  {
+    "input": "testdata/corpus/upstream/examples/scenario5-dependency-ordering/knowledge.yaml",
+    "input_sha256": "b458f3fb560ed5e17c91fe1a0327cc50b7e17f4c8334c54ebc6b8dc8732179de",
+    "operation": "validate",
+    "subject": "dkcp",
+    "subject_version": "source",
+    "validation": {
+      "error_count": 0,
+      "errors": [],
+      "kcp_version": "0.12",
+      "parse_error": false,
+      "relationship_count": 10,
+      "unit_count": 8,
+      "verdict": "valid",
+      "warning_count": 9,
+      "warnings": [
+        "auth_block_missing: units with access authenticated or restricted exist, but the manifest declares no auth block",
+        "path_not_found: the path \"docs/overview/platform-v1.md\" does not exist: nothing is at \"docs\"",
+        "path_not_found: the path \"docs/migration/v1-to-v2.md\" does not exist: nothing is at \"docs\"",
+        "path_not_found: the path \"docs/api/v1-reference.md\" does not exist: nothing is at \"docs\"",
+        "path_not_found: the path \"docs/api/v2-reference.md\" does not exist: nothing is at \"docs\"",
+        "path_not_found: the path \"docs/ops/deployment-v2.md\" does not exist: nothing is at \"docs\"",
+        "path_not_found: the path \"docs/security/legacy-perimeter.md\" does not exist: nothing is at \"docs\"",
+        "path_not_found: the path \"docs/security/zero-trust.md\" does not exist: nothing is at \"docs\"",
+        "path_not_found: the path \"docs/ops/troubleshooting.md\" does not exist: nothing is at \"docs\""
+      ]
+    }
+  },
+  {
+    "input": "testdata/corpus/upstream/examples/scenario6-federation-resolution/knowledge.yaml",
+    "input_sha256": "33cb0d5a9ec1ba7535ec3bd525082f601742a2e766a93be1950fb59e060d5ce4",
+    "operation": "validate",
+    "subject": "dkcp",
+    "subject_version": "source",
+    "validation": {
+      "error_count": 0,
+      "errors": [],
+      "kcp_version": "0.12",
+      "parse_error": false,
+      "relationship_count": 2,
+      "unit_count": 3,
+      "verdict": "valid",
+      "warning_count": 3,
+      "warnings": [
+        "path_not_found: the path \"docs/payment-processing.md\" does not exist: nothing is at \"docs\"",
+        "path_not_found: the path \"docs/merchant-onboarding.md\" does not exist: nothing is at \"docs\"",
+        "path_not_found: the path \"docs/settlement-engine.md\" does not exist: nothing is at \"docs\""
+      ]
+    }
+  },
+  {
+    "input": "testdata/corpus/upstream/examples/scenario7-governed-api-platform/knowledge.yaml",
+    "input_sha256": "b237d916f07be6a61d674a7afa4d47f9f6e1cb70c23c270f3798312af1967b98",
+    "operation": "validate",
+    "subject": "dkcp",
+    "subject_version": "source",
+    "validation": {
+      "error_count": 0,
+      "errors": [],
+      "kcp_version": "0.12",
+      "parse_error": false,
+      "relationship_count": 4,
+      "unit_count": 7,
+      "verdict": "valid",
+      "warning_count": 9,
+      "warnings": [
+        "path_not_found: the path \"docs/overview.md\" does not exist: nothing is at \"docs\"",
+        "verified_without_verified_by: the unit is verified but verified_by does not say by whom",
+        "path_not_found: the path \"docs/auth/README.md\" does not exist: nothing is at \"docs\"",
+        "verified_without_verified_by: the unit is verified but verified_by does not say by whom",
+        "path_not_found: the path \"docs/api/orders.md\" does not exist: nothing is at \"docs\"",
+        "path_not_found: the path \"docs/api/inventory.md\" does not exist: nothing is at \"docs\"",
+        "path_not_found: the path \"docs/api/payments.md\" does not exist: nothing is at \"docs\"",
+        "path_not_found: the path \"unknowns/analytics-export.md\" does not exist: nothing is at \"unknowns\"",
+        "path_not_found: the path \"docs/api/legacy-soap.md\" does not exist: nothing is at \"docs\""
+      ]
+    }
+  },
+  {
+    "input": "testdata/corpus/upstream/examples/serving-and-aliases/knowledge.yaml",
+    "input_sha256": "efeac594f1790ba76fd98ad32b72e6c4082681f2946b812326b70201ec8a7396",
+    "operation": "validate",
+    "subject": "dkcp",
+    "subject_version": "source",
+    "validation": {
+      "error_count": 0,
+      "errors": [],
+      "kcp_version": "0.26",
+      "parse_error": false,
+      "relationship_count": 1,
+      "unit_count": 2,
+      "verdict": "valid",
+      "warning_count": 0,
+      "warnings": []
+    }
+  },
+  {
+    "input": "testdata/corpus/upstream/examples/skill-negative-scope/knowledge.yaml",
+    "input_sha256": "056a1966ab76facc1145fa2829c0f0d20224c1d8f764dcca8fcc262c515de6fb",
+    "operation": "validate",
+    "subject": "dkcp",
+    "subject_version": "source",
+    "validation": {
+      "error_count": 0,
+      "errors": [],
+      "kcp_version": "0.30",
+      "parse_error": false,
+      "relationship_count": 0,
+      "unit_count": 1,
+      "verdict": "valid",
+      "warning_count": 0,
+      "warnings": []
+    }
+  },
+  {
+    "input": "testdata/corpus/upstream/examples/temporal-validity/knowledge.yaml",
+    "input_sha256": "d00a00b15336a6edbd0df45cfdda44a4faef7e04b5e09ee4c1f5254d88cd8a52",
+    "operation": "validate",
+    "subject": "dkcp",
+    "subject_version": "source",
+    "validation": {
+      "error_count": 0,
+      "errors": [],
+      "kcp_version": "0.21",
+      "parse_error": false,
+      "relationship_count": 2,
+      "unit_count": 6,
+      "verdict": "valid",
+      "warning_count": 1,
+      "warnings": [
+        "unknown_audience: unknown audience value \"security_auditor\"; known values are human, agent, developer, architect, operator, devops"
+      ]
+    }
+  },
+  {
+    "input": "testdata/corpus/upstream/knowledge.yaml",
+    "input_sha256": "6758d03d37f75e1bf7e8d94d89be6f46d25579d6b375fdffdc4542a5c7b849e9",
+    "operation": "validate",
+    "subject": "dkcp",
+    "subject_version": "source",
+    "validation": {
+      "error_count": 27,
+      "errors": [
+        "content_hash_not_verified: the declared hash was not verified: the path does not exist",
+        "content_hash_not_verified: the declared hash was not verified: the path does not exist",
+        "content_hash_not_verified: the declared hash was not verified: the path does not exist",
+        "content_hash_not_verified: the declared hash was not verified: the path does not exist",
+        "content_hash_not_verified: the declared hash was not verified: the path does not exist",
+        "content_hash_not_verified: the declared hash was not verified: the path does not exist",
+        "content_hash_not_verified: the declared hash was not verified: the path does not exist",
+        "content_hash_not_verified: the declared hash was not verified: the path does not exist",
+        "content_hash_not_verified: the declared hash was not verified: the path does not exist",
+        "content_hash_not_verified: the declared hash was not verified: the path does not exist",
+        "content_hash_not_verified: the declared hash was not verified: the path does not exist",
+        "content_hash_not_verified: the declared hash was not verified: the path does not exist",
+        "content_hash_not_verified: the declared hash was not verified: the path does not exist",
+        "content_hash_not_verified: the declared hash was not verified: the path does not exist",
+        "content_hash_not_verified: the declared hash was not verified: the path does not exist",
+        "content_hash_not_verified: the declared hash was not verified: the path does not exist",
+        "content_hash_not_verified: the declared hash was not verified: the path does not exist",
+        "content_hash_not_verified: the declared hash was not verified: the path does not exist",
+        "content_hash_not_verified: the declared hash was not verified: the path does not exist",
+        "content_hash_not_verified: the declared hash was not verified: the path does not exist",
+        "content_hash_not_verified: the declared hash was not verified: the path does not exist",
+        "content_hash_not_verified: the declared hash was not verified: the path does not exist",
+        "content_hash_not_verified: the declared hash was not verified: the path does not exist",
+        "content_hash_not_verified: the declared hash was not verified: the path does not exist",
+        "content_hash_not_verified: the declared hash was not verified: the path does not exist",
+        "content_hash_not_verified: the declared hash was not verified: the path does not exist",
+        "content_hash_not_verified: the declared hash was not verified: the path does not exist"
+      ],
+      "kcp_version": "0.34",
+      "parse_error": false,
+      "relationship_count": 32,
+      "unit_count": 53,
+      "verdict": "invalid",
+      "warning_count": 45,
+      "warnings": [
+        "wrong_type: expected a number, got \"high\"; the value is not read: a field that limits takes its most restrictive value, any other field counts as not declared",
+        "signature_not_declared: \"knowledge.yaml.sig\" is beside the manifest, and the manifest does not declare signing with enabled: true and method: jws",
+        "version_not_semver: version \"0.21\" is not a Semantic Versioning 2.0.0 version such as 1.2.0",
+        "unknown_authority_value: unknown value for the action \"owner\"; known values are initiative, requires_approval, denied",
+        "unknown_authority_value: unknown value for the action \"repo\"; known values are initiative, requires_approval, denied",
+        "unknown_authority_value: unknown value for the action \"license\"; known values are initiative, requires_approval, denied",
+        "unknown_authority_value: unknown value for the action \"website\"; known values are initiative, requires_approval, denied",
+        "unknown_authority_value: unknown value for the action \"org_manifest\"; known values are initiative, requires_approval, denied",
+        "path_not_found: the path \"SPEC.md\" does not exist: nothing is at \"SPEC.md\"",
+        "path_not_found: the path \"PROPOSAL.md\" does not exist: nothing is at \"PROPOSAL.md\"",
+        "path_not_found: the path \"RFC-0001-KCP-Extended.md\" does not exist: nothing is at \"RFC-0001-KCP-Extended.md\"",
+        "path_not_found: the path \"RFC-0002-Auth-and-Delegation.md\" does not exist: nothing is at \"RFC-0002-Auth-and-Delegation.md\"",
+        "path_not_found: the path \"RFC-0003-Federation.md\" does not exist: nothing is at \"RFC-0003-Federation.md\"",
+        "path_not_found: the path \"RFC-0004-Trust-and-Compliance.md\" does not exist: nothing is at \"RFC-0004-Trust-and-Compliance.md\"",
+        "path_not_found: the path \"RFC-0005-Payment-and-Rate-Limits.md\" does not exist: nothing is at \"RFC-0005-Payment-and-Rate-Limits.md\"",
+        "path_not_found: the path \"RFC-0006-Context-Window-Hints.md\" does not exist: nothing is at \"RFC-0006-Context-Window-Hints.md\"",
+        "path_not_found: the path \"RFC-0007-Query-Vocabulary.md\" does not exist: nothing is at \"RFC-0007-Query-Vocabulary.md\"",
+        "path_not_found: the path \"RFC-0008-Agent-Readiness.md\" does not exist: nothing is at \"RFC-0008-Agent-Readiness.md\"",
+        "path_not_found: the path \"RFC-0014-Manifest-Composition.md\" does not exist: nothing is at \"RFC-0014-Manifest-Composition.md\"",
+        "path_not_found: the path \"RFC-0012-Capability-Discovery-Provenance.md\" does not exist: nothing is at \"RFC-0012-Capability-Discovery-Provenance.md\"",
+        "path_not_found: the path \"RFC-0018-Trusted-Render-Pipeline.md\" does not exist: nothing is at \"RFC-0018-Trusted-Render-Pipeline.md\"",
+        "path_not_found: the path \"RFC-0017-Observability-Hooks.md\" does not exist: nothing is at \"RFC-0017-Observability-Hooks.md\"",
+        "path_not_found: the path \"RFC-0015-Negative-Space-Declarations.md\" does not exist: nothing is at \"RFC-0015-Negative-Space-Declarations.md\"",
+        "path_not_found: the path \"RFC-0016-Content-Structure-Declaration.md\" does not exist: nothing is at \"RFC-0016-Content-Structure-Declaration.md\"",
+        "path_not_found: the path \"RFC-0009-Visibility-and-Authority.md\" does not exist: nothing is at \"RFC-0009-Visibility-and-Authority.md\"",
+        "path_not_found: the path \"RFC-0010-Bi-Temporal-Unit-Validity.md\" does not exist: nothing is at \"RFC-0010-Bi-Temporal-Unit-Validity.md\"",
+        "path_not_found: the path \"RFC-0011-Org-Federation.md\" does not exist: nothing is at \"RFC-0011-Org-Federation.md\"",
+        "path_not_found: the path \"RFC-0013-Cartridge-Catalog-Distribution.md\" does not exist: nothing is at \"RFC-0013-Cartridge-Catalog-Distribution.md\"",
+        "path_not_found: the path \"RFC-0019-Unit-Content-Integrity-and-Origin-Evidence.md\" does not exist: nothing is at \"RFC-0019-Unit-Content-Integrity-and-Origin-Evidence.md\"",
+        "path_not_found: the path \"RFC-0020-Temporal-Composition.md\" does not exist: nothing is at \"RFC-0020-Temporal-Composition.md\"",
+        "path_not_found: the path \"RFC-0021-Federation-Temporal.md\" does not exist: nothing is at \"RFC-0021-Federation-Temporal.md\"",
+        "path_not_found: the path \"RFC-0022-Composition-Integrity.md\" does not exist: nothing is at \"RFC-0022-Composition-Integrity.md\"",
+        "path_not_found: the path \"README.md\" does not exist: nothing is at \"README.md\"",
+        "path_not_found: the path \"guides/adopting-kcp-in-existing-projects.md\" does not exist: nothing is at \"guides\"",
+        "path_not_found: the path \"schema/knowledge-schema.json\" does not exist: nothing is at \"schema\"",
+        "path_not_found: the path \"parsers/python/README.md\" does not exist: nothing is at \"parsers\"",
+        "path_not_found: the path \"parsers/java/README.md\" does not exist: nothing is at \"parsers\"",
+        "path_not_found: the path \"bridge/typescript/src/parser.ts\" does not exist: nothing is at \"bridge\"",
+        "path_not_found: the path \"docs/ecosystem/webmcp-comparison.md\" does not exist: nothing is at \"docs\"",
+        "path_not_found: the path \"docs/index.html\" does not exist: nothing is at \"docs\"",
+        "path_not_found: the path \"LICENSE\" does not exist: nothing is at \"LICENSE\"",
+        "path_not_found: the path \"skills/kcp-adopt/SKILL.md\" does not exist: nothing is at \"skills\"",
+        "path_not_found: the path \"skills/kcp-author/SKILL.md\" does not exist: nothing is at \"skills\"",
+        "path_not_found: the path \"skills/kcp-navigate/SKILL.md\" does not exist: nothing is at \"skills\"",
+        "path_not_found: the path \"skills/kcp-render/SKILL.md\" does not exist: nothing is at \"skills\""
+      ]
+    }
+  },
+  {
+    "input": "testdata/interop/queries/probe-alias/knowledge.yaml",
+    "input_sha256": "db2e1b9b2c2e347feb4ac32a8102bbcce2e7c9c5b2302c957a1d6cbf459daba5",
+    "operation": "validate",
+    "subject": "dkcp",
+    "subject_version": "source",
+    "validation": {
+      "error_count": 0,
+      "errors": [],
+      "kcp_version": "0.34",
+      "parse_error": false,
+      "relationship_count": 0,
+      "unit_count": 1,
+      "verdict": "valid",
+      "warning_count": 1,
+      "warnings": [
+        "path_not_found: the path \"docs/sign-in.md\" does not exist: nothing is at \"docs\""
+      ]
+    }
+  },
+  {
+    "input": "testdata/interop/queries/probe-budget/knowledge.yaml",
+    "input_sha256": "bf09d70f8c5da2d4b06510cf1135986191393b22630bc0bb8c675c0f4cdbba0b",
+    "operation": "validate",
+    "subject": "dkcp",
+    "subject_version": "source",
+    "validation": {
+      "error_count": 0,
+      "errors": [],
+      "kcp_version": "0.34",
+      "parse_error": false,
+      "relationship_count": 0,
+      "unit_count": 4,
+      "verdict": "valid",
+      "warning_count": 4,
+      "warnings": [
+        "path_not_found: the path \"docs/large.md\" does not exist: nothing is at \"docs\"",
+        "path_not_found: the path \"docs/medium.md\" does not exist: nothing is at \"docs\"",
+        "path_not_found: the path \"docs/none.md\" does not exist: nothing is at \"docs\"",
+        "path_not_found: the path \"docs/large-tldr.md\" does not exist: nothing is at \"docs\""
+      ]
+    }
+  },
+  {
+    "input": "testdata/interop/queries/probe-case-folding/knowledge.yaml",
+    "input_sha256": "d83303ba57e5c1a9f78c44f2df5a3bc8879d82abfac3136d62531cff566271a5",
+    "operation": "validate",
+    "subject": "dkcp",
+    "subject_version": "source",
+    "validation": {
+      "error_count": 0,
+      "errors": [],
+      "kcp_version": "0.34",
+      "parse_error": false,
+      "relationship_count": 0,
+      "unit_count": 4,
+      "verdict": "valid",
+      "warning_count": 4,
+      "warnings": [
+        "path_not_found: the path \"docs/a.md\" does not exist: nothing is at \"docs\"",
+        "path_not_found: the path \"docs/b.md\" does not exist: nothing is at \"docs\"",
+        "path_not_found: the path \"docs/c.md\" does not exist: nothing is at \"docs\"",
+        "path_not_found: the path \"docs/d.md\" does not exist: nothing is at \"docs\""
+      ]
+    }
+  },
+  {
+    "input": "testdata/interop/queries/probe-duplicate-id/knowledge.yaml",
+    "input_sha256": "d6b05ab8d3d8519b2bae82955d18ce6c5b4d086cd09dab1b5f7b657132affc50",
+    "operation": "validate",
+    "subject": "dkcp",
+    "subject_version": "source",
+    "validation": {
+      "error_count": 0,
+      "errors": [],
+      "kcp_version": "0.34",
+      "parse_error": false,
+      "relationship_count": 0,
+      "unit_count": 2,
+      "verdict": "valid",
+      "warning_count": 3,
+      "warnings": [
+        "path_not_found: the path \"docs/first.md\" does not exist: nothing is at \"docs\"",
+        "duplicate_unit_id: the id \"guide\" is already used by units[0]; the first unit wins",
+        "path_not_found: the path \"docs/second.md\" does not exist: nothing is at \"docs\""
+      ]
+    }
+  },
+  {
+    "input": "testdata/interop/queries/probe-empty-query/knowledge.yaml",
+    "input_sha256": "9c2e73dc93cab3adef9126720e4fea15638ada79e1ec7ba8bff36de16b0df62c",
+    "operation": "validate",
+    "subject": "dkcp",
+    "subject_version": "source",
+    "validation": {
+      "error_count": 0,
+      "errors": [],
+      "kcp_version": "0.34",
+      "parse_error": false,
+      "relationship_count": 0,
+      "unit_count": 2,
+      "verdict": "valid",
+      "warning_count": 2,
+      "warnings": [
+        "path_not_found: the path \"docs/a.md\" does not exist: nothing is at \"docs\"",
+        "path_not_found: the path \"docs/b.md\" does not exist: nothing is at \"docs\""
+      ]
+    }
+  },
+  {
+    "input": "testdata/interop/queries/probe-id-and-path/knowledge.yaml",
+    "input_sha256": "04f3840b82cee1d7a63195cab05beceddd2bf9985aeaf818e5d62d64b5336ee2",
+    "operation": "validate",
+    "subject": "dkcp",
+    "subject_version": "source",
+    "validation": {
+      "error_count": 0,
+      "errors": [],
+      "kcp_version": "0.34",
+      "parse_error": false,
+      "relationship_count": 0,
+      "unit_count": 3,
+      "verdict": "valid",
+      "warning_count": 3,
+      "warnings": [
+        "path_not_found: the path \"docs/billing.md\" does not exist: nothing is at \"docs\"",
+        "path_not_found: the path \"docs/faq.md\" does not exist: nothing is at \"docs\"",
+        "path_not_found: the path \"docs/billing-overview.md\" does not exist: nothing is at \"docs\""
+      ]
+    }
+  },
+  {
+    "input": "testdata/interop/queries/probe-multi-word/knowledge.yaml",
+    "input_sha256": "3bfbaefc809dd25069a7c8e0ef4636b16138f4a00e0da91764a9b8b882bef5bd",
+    "operation": "validate",
+    "subject": "dkcp",
+    "subject_version": "source",
+    "validation": {
+      "error_count": 0,
+      "errors": [],
+      "kcp_version": "0.34",
+      "parse_error": false,
+      "relationship_count": 0,
+      "unit_count": 2,
+      "verdict": "valid",
+      "warning_count": 2,
+      "warnings": [
+        "path_not_found: the path \"docs/rotation.md\" does not exist: nothing is at \"docs\"",
+        "path_not_found: the path \"docs/misc.md\" does not exist: nothing is at \"docs\""
+      ]
+    }
+  },
+  {
+    "input": "testdata/interop/queries/probe-not-for-direction/knowledge.yaml",
+    "input_sha256": "5a4e1d3ff54513b9737396373e43bc54fef824f7cd5ff662742bb577b70fd7e4",
+    "operation": "validate",
+    "subject": "dkcp",
+    "subject_version": "source",
+    "validation": {
+      "error_count": 0,
+      "errors": [],
+      "kcp_version": "0.34",
+      "parse_error": false,
+      "relationship_count": 0,
+      "unit_count": 3,
+      "verdict": "valid",
+      "warning_count": 3,
+      "warnings": [
+        "path_not_found: the path \"docs/a.md\" does not exist: nothing is at \"docs\"",
+        "path_not_found: the path \"docs/b.md\" does not exist: nothing is at \"docs\"",
+        "path_not_found: the path \"docs/c.md\" does not exist: nothing is at \"docs\""
+      ]
+    }
+  },
+  {
+    "input": "testdata/interop/queries/probe-not-for-soft/knowledge.yaml",
+    "input_sha256": "a768da7939dc1b6f31597699d5aee2cbdc19272fecf8f4d25a844099d0130396",
+    "operation": "validate",
+    "subject": "dkcp",
+    "subject_version": "source",
+    "validation": {
+      "error_count": 0,
+      "errors": [],
+      "kcp_version": "0.34",
+      "parse_error": false,
+      "relationship_count": 0,
+      "unit_count": 5,
+      "verdict": "valid",
+      "warning_count": 5,
+      "warnings": [
+        "path_not_found: the path \"docs/a.md\" does not exist: nothing is at \"docs\"",
+        "path_not_found: the path \"docs/b.md\" does not exist: nothing is at \"docs\"",
+        "path_not_found: the path \"docs/c.md\" does not exist: nothing is at \"docs\"",
+        "path_not_found: the path \"docs/d.md\" does not exist: nothing is at \"docs\"",
+        "path_not_found: the path \"docs/ledger.md\" does not exist: nothing is at \"docs\""
+      ]
+    }
+  },
+  {
+    "input": "testdata/interop/queries/probe-not-for-strict/knowledge.yaml",
+    "input_sha256": "46ad68c21c42a79b0a661fd6437d546b87b35c1ae107ba2160593a57f03ac4cf",
+    "operation": "validate",
+    "subject": "dkcp",
+    "subject_version": "source",
+    "validation": {
+      "error_count": 0,
+      "errors": [],
+      "kcp_version": "0.34",
+      "parse_error": false,
+      "relationship_count": 0,
+      "unit_count": 3,
+      "verdict": "valid",
+      "warning_count": 3,
+      "warnings": [
+        "path_not_found: the path \"docs/api-auth.md\" does not exist: nothing is at \"docs\"",
+        "path_not_found: the path \"docs/api-auth-soft.md\" does not exist: nothing is at \"docs\"",
+        "path_not_found: the path \"docs/login.md\" does not exist: nothing is at \"docs\""
+      ]
+    }
+  },
+  {
+    "input": "testdata/interop/queries/probe-order-not-for-temporal/knowledge.yaml",
+    "input_sha256": "faa28ff90a9ce08576591b255ef88a689b53694694f860628175aacfa9d4a4c1",
+    "operation": "validate",
+    "subject": "dkcp",
+    "subject_version": "source",
+    "validation": {
+      "error_count": 0,
+      "errors": [],
+      "kcp_version": "0.34",
+      "parse_error": false,
+      "relationship_count": 0,
+      "unit_count": 5,
+      "verdict": "valid",
+      "warning_count": 8,
+      "warnings": [
+        "path_not_found: the path \"docs/a.md\" does not exist: nothing is at \"docs\"",
+        "temporal_expired: valid_until 2020-12-31 is in the past and no superseded_by is set",
+        "path_not_found: the path \"docs/b.md\" does not exist: nothing is at \"docs\"",
+        "temporal_expired: valid_until 2020-12-31 is in the past and no superseded_by is set",
+        "path_not_found: the path \"docs/c.md\" does not exist: nothing is at \"docs\"",
+        "path_not_found: the path \"docs/d.md\" does not exist: nothing is at \"docs\"",
+        "temporal_expired: valid_until 2020-12-31 is in the past and no superseded_by is set",
+        "path_not_found: the path \"docs/e.md\" does not exist: nothing is at \"docs\""
+      ]
+    }
+  },
+  {
+    "input": "testdata/interop/queries/probe-punctuation/knowledge.yaml",
+    "input_sha256": "d37f9fd348ce7c1ec647aa5fac14df7eab44f29047a1b9e81be4cb3ab2f63e94",
+    "operation": "validate",
+    "subject": "dkcp",
+    "subject_version": "source",
+    "validation": {
+      "error_count": 0,
+      "errors": [],
+      "kcp_version": "0.34",
+      "parse_error": false,
+      "relationship_count": 0,
+      "unit_count": 1,
+      "verdict": "valid",
+      "warning_count": 1,
+      "warnings": [
+        "path_not_found: the path \"docs/runbook.md\" does not exist: nothing is at \"docs\""
+      ]
+    }
+  },
+  {
+    "input": "testdata/interop/queries/probe-request-filters/knowledge.yaml",
+    "input_sha256": "95693caeb4d899ebaea6e058db61252a2b32a9d330d9e1910852557c6b7da9e7",
+    "operation": "validate",
+    "subject": "dkcp",
+    "subject_version": "source",
+    "validation": {
+      "error_count": 0,
+      "errors": [],
+      "kcp_version": "0.34",
+      "parse_error": false,
+      "relationship_count": 0,
+      "unit_count": 4,
+      "verdict": "valid",
+      "warning_count": 5,
+      "warnings": [
+        "path_not_found: the path \"docs/a.md\" does not exist: nothing is at \"docs\"",
+        "path_not_found: the path \"docs/b.md\" does not exist: nothing is at \"docs\"",
+        "path_not_found: the path \"docs/c.md\" does not exist: nothing is at \"docs\"",
+        "path_not_found: the path \"docs/d.md\" does not exist: nothing is at \"docs\"",
+        "deprecated_without_successor: the unit is deprecated but no unit declares supersedes: retired"
+      ]
+    }
+  },
+  {
+    "input": "testdata/interop/queries/probe-sensitivity-root/knowledge.yaml",
+    "input_sha256": "52f305f1af332c3feec1c031a33f83ca0f87ef291a4ae7adeff2b642be571945",
+    "operation": "validate",
+    "subject": "dkcp",
+    "subject_version": "source",
+    "validation": {
+      "error_count": 0,
+      "errors": [],
+      "kcp_version": "0.34",
+      "parse_error": false,
+      "relationship_count": 0,
+      "unit_count": 2,
+      "verdict": "valid",
+      "warning_count": 2,
+      "warnings": [
+        "path_not_found: the path \"docs/undeclared.md\" does not exist: nothing is at \"docs\"",
+        "path_not_found: the path \"docs/public.md\" does not exist: nothing is at \"docs\""
+      ]
+    }
+  },
+  {
+    "input": "testdata/interop/queries/probe-sensitivity/knowledge.yaml",
+    "input_sha256": "4299dd77ed611a94409e1012df3da5a634eb2d16053019475f7e40e4c0c697a8",
+    "operation": "validate",
+    "subject": "dkcp",
+    "subject_version": "source",
+    "validation": {
+      "error_count": 0,
+      "errors": [],
+      "kcp_version": "0.34",
+      "parse_error": false,
+      "relationship_count": 0,
+      "unit_count": 5,
+      "verdict": "valid",
+      "warning_count": 5,
+      "warnings": [
+        "path_not_found: the path \"docs/undeclared.md\" does not exist: nothing is at \"docs\"",
+        "path_not_found: the path \"docs/public.md\" does not exist: nothing is at \"docs\"",
+        "path_not_found: the path \"docs/internal.md\" does not exist: nothing is at \"docs\"",
+        "path_not_found: the path \"docs/confidential.md\" does not exist: nothing is at \"docs\"",
+        "path_not_found: the path \"docs/restricted.md\" does not exist: nothing is at \"docs\""
+      ]
+    }
+  },
+  {
+    "input": "testdata/interop/queries/probe-staleness/knowledge.yaml",
+    "input_sha256": "2d3f40c98dbc4b021c1e136d58f634d355cf8453880001a2ed1bf0d50a5d49c7",
+    "operation": "validate",
+    "subject": "dkcp",
+    "subject_version": "source",
+    "validation": {
+      "error_count": 0,
+      "errors": [],
+      "kcp_version": "0.34",
+      "parse_error": false,
+      "relationship_count": 0,
+      "unit_count": 3,
+      "verdict": "valid",
+      "warning_count": 3,
+      "warnings": [
+        "path_not_found: the path \"docs/stale.md\" does not exist: nothing is at \"docs\"",
+        "path_not_found: the path \"docs/fresh.md\" does not exist: nothing is at \"docs\"",
+        "path_not_found: the path \"docs/undated.md\" does not exist: nothing is at \"docs\""
+      ]
+    }
+  },
+  {
+    "input": "testdata/interop/queries/probe-temporal-date-datetime/knowledge.yaml",
+    "input_sha256": "cb133a0e13ddb44e60d6fe028821366a1e0355b871e370ef209e6f4c283c72c4",
+    "operation": "validate",
+    "subject": "dkcp",
+    "subject_version": "source",
+    "validation": {
+      "error_count": 0,
+      "errors": [],
+      "kcp_version": "0.34",
+      "parse_error": false,
+      "relationship_count": 0,
+      "unit_count": 5,
+      "verdict": "valid",
+      "warning_count": 8,
+      "warnings": [
+        "path_not_found: the path \"docs/starts-at-noon.md\" does not exist: nothing is at \"docs\"",
+        "path_not_found: the path \"docs/ends-at-noon.md\" does not exist: nothing is at \"docs\"",
+        "temporal_expired: valid_until 2026-06-01T12:00:00Z is in the past and no superseded_by is set",
+        "path_not_found: the path \"docs/one-day.md\" does not exist: nothing is at \"docs\"",
+        "temporal_expired: valid_until 2026-06-01 is in the past and no superseded_by is set",
+        "path_not_found: the path \"docs/unquoted-dates.md\" does not exist: nothing is at \"docs\"",
+        "temporal_expired: valid_until 2026-06-01 is in the past and no superseded_by is set",
+        "path_not_found: the path \"docs/no-window.md\" does not exist: nothing is at \"docs\""
+      ]
+    }
+  },
+  {
+    "input": "testdata/interop/queries/probe-tie-order/knowledge.yaml",
+    "input_sha256": "6297ecfea481d20c61ee25976e00519fdaf604d45a2d089725bf382bdb96b8ee",
+    "operation": "validate",
+    "subject": "dkcp",
+    "subject_version": "source",
+    "validation": {
+      "error_count": 0,
+      "errors": [],
+      "kcp_version": "0.34",
+      "parse_error": false,
+      "relationship_count": 0,
+      "unit_count": 6,
+      "verdict": "valid",
+      "warning_count": 6,
+      "warnings": [
+        "path_not_found: the path \"docs/a.md\" does not exist: nothing is at \"docs\"",
+        "path_not_found: the path \"docs/b.md\" does not exist: nothing is at \"docs\"",
+        "path_not_found: the path \"docs/c.md\" does not exist: nothing is at \"docs\"",
+        "path_not_found: the path \"docs/d.md\" does not exist: nothing is at \"docs\"",
+        "path_not_found: the path \"docs/e.md\" does not exist: nothing is at \"docs\"",
+        "path_not_found: the path \"docs/f.md\" does not exist: nothing is at \"docs\""
+      ]
+    }
+  },
+  {
+    "input": "testdata/interop/queries/probe-trigger-limits/knowledge.yaml",
+    "input_sha256": "ad39ed4f3badec3e5a574d1abade7c7fff304f1db30071d422d152e8f7559b3c",
+    "operation": "validate",
+    "subject": "dkcp",
+    "subject_version": "source",
+    "validation": {
+      "error_count": 0,
+      "errors": [],
+      "kcp_version": "0.34",
+      "parse_error": false,
+      "relationship_count": 0,
+      "unit_count": 3,
+      "verdict": "valid",
+      "warning_count": 5,
+      "warnings": [
+        "path_not_found: the path \"docs/a.md\" does not exist: nothing is at \"docs\"",
+        "trigger_too_long: the trigger is longer than 60 characters; a consumer reads the first 60",
+        "path_not_found: the path \"docs/b.md\" does not exist: nothing is at \"docs\"",
+        "too_many_triggers: the unit declares 21 triggers; a consumer reads the first 20 that are not empty and not repeated",
+        "path_not_found: the path \"docs/c.md\" does not exist: nothing is at \"docs\""
+      ]
+    }
+  },
+  {
+    "input": "testdata/interop/queries/probe-trigger-pairs/knowledge.yaml",
+    "input_sha256": "a68551a9bfc18a41ed088aa412cdcb99077965b6549495e97c71bf82e28aef54",
+    "operation": "validate",
+    "subject": "dkcp",
+    "subject_version": "source",
+    "validation": {
+      "error_count": 0,
+      "errors": [],
+      "kcp_version": "0.34",
+      "parse_error": false,
+      "relationship_count": 0,
+      "unit_count": 2,
+      "verdict": "valid",
+      "warning_count": 2,
+      "warnings": [
+        "path_not_found: the path \"docs/alpha.md\" does not exist: nothing is at \"docs\"",
+        "path_not_found: the path \"docs/beta.md\" does not exist: nothing is at \"docs\""
+      ]
+    }
+  },
+  {
+    "input": "testdata/interop/queries/probe-zero-score/knowledge.yaml",
+    "input_sha256": "6ed4d653460bcee156bff17f1aef92566cfbfb59ba4469c5a1463c18bd3f0d20",
+    "operation": "validate",
+    "subject": "dkcp",
+    "subject_version": "source",
+    "validation": {
+      "error_count": 0,
+      "errors": [],
+      "kcp_version": "0.34",
+      "parse_error": false,
+      "relationship_count": 0,
+      "unit_count": 2,
+      "verdict": "valid",
+      "warning_count": 2,
+      "warnings": [
+        "path_not_found: the path \"docs/a.md\" does not exist: nothing is at \"docs\"",
+        "path_not_found: the path \"docs/b.md\" does not exist: nothing is at \"docs\""
+      ]
+    }
+  },
+  {
+    "input": "testdata/interop/queries/spec-15-10-1/knowledge.yaml",
+    "input_sha256": "a1865af4b23505c946f2d8d00754178efdc9c05d52d4b9f9c76c666bbd5e938e",
+    "operation": "validate",
+    "subject": "dkcp",
+    "subject_version": "source",
+    "validation": {
+      "error_count": 0,
+      "errors": [],
+      "kcp_version": "0.34",
+      "parse_error": false,
+      "relationship_count": 0,
+      "unit_count": 4,
+      "verdict": "valid",
+      "warning_count": 4,
+      "warnings": [
+        "path_not_found: the path \"capabilities/expense-submit.md\" does not exist: nothing is at \"capabilities\"",
+        "path_not_found: the path \"policies/expense-eu.md\" does not exist: nothing is at \"policies\"",
+        "path_not_found: the path \"workflows/approval.md\" does not exist: nothing is at \"workflows\"",
+        "path_not_found: the path \"workflows/approval-tldr.md\" does not exist: nothing is at \"workflows\""
+      ]
+    }
+  },
+  {
+    "input": "testdata/interop/queries/spec-15-10-2-completed/knowledge.yaml",
+    "input_sha256": "e4f67e61ebe6fa70856c6919b476a6cc225ac596ac48b2edf7a7a797b5f60807",
+    "operation": "validate",
+    "subject": "dkcp",
+    "subject_version": "source",
+    "validation": {
+      "error_count": 0,
+      "errors": [],
+      "kcp_version": "0.34",
+      "parse_error": false,
+      "relationship_count": 0,
+      "unit_count": 2,
+      "verdict": "valid",
+      "warning_count": 2,
+      "warnings": [
+        "path_not_found: the path \"runbooks/deploy-prod.md\" does not exist: nothing is at \"runbooks\"",
+        "path_not_found: the path \"docs/deploy-overview.md\" does not exist: nothing is at \"docs\""
+      ]
+    }
+  },
+  {
+    "input": "testdata/interop/queries/spec-15-10-2/knowledge.yaml",
+    "input_sha256": "90545036ff1d28bec89afb0ab31c8f1fa713fff273ec4f0bad52e720ab2ca6e6",
+    "operation": "validate",
+    "subject": "dkcp",
+    "subject_version": "source",
+    "validation": {
+      "error_count": 2,
+      "errors": [
+        "unit_audience_missing: the unit has no audience, or it is not a list",
+        "unit_audience_missing: the unit has no audience, or it is not a list"
+      ],
+      "infos": [
+        "unit_scope_defaulted: the unit declares no scope; \"global\" applies",
+        "unit_scope_defaulted: the unit declares no scope; \"global\" applies"
+      ],
+      "kcp_version": "0.34",
+      "parse_error": false,
+      "relationship_count": 0,
+      "unit_count": 2,
+      "verdict": "invalid",
+      "warning_count": 2,
+      "warnings": [
+        "path_not_found: the path \"runbooks/deploy-prod.md\" does not exist: nothing is at \"runbooks\"",
+        "path_not_found: the path \"docs/deploy-overview.md\" does not exist: nothing is at \"docs\""
+      ]
+    }
+  },
+  {
+    "input": "testdata/interop/queries/spec-15-10-3-flat/knowledge.yaml",
+    "input_sha256": "b93d17f25be7cb0e20ddc64fe9c6d1eaa4293e82ca04e8bdc865b822fdd774ae",
+    "operation": "validate",
+    "subject": "dkcp",
+    "subject_version": "source",
+    "validation": {
+      "error_count": 0,
+      "errors": [],
+      "kcp_version": "0.34",
+      "parse_error": false,
+      "relationship_count": 0,
+      "unit_count": 3,
+      "verdict": "valid",
+      "warning_count": 3,
+      "warnings": [
+        "path_not_found: the path \"docs/api-keys.md\" does not exist: nothing is at \"docs\"",
+        "path_not_found: the path \"docs/oauth2.md\" does not exist: nothing is at \"docs\"",
+        "path_not_found: the path \"docs/getting-started.md\" does not exist: nothing is at \"docs\""
+      ]
+    }
+  },
+  {
+    "input": "testdata/interop/queries/spec-15-10-3/knowledge.yaml",
+    "input_sha256": "d45a4888185dbce453a86edbf79e79d365b3a58f24852de6e3528be34a3bf8cd",
+    "operation": "validate",
+    "subject": "dkcp",
+    "subject_version": "source",
+    "validation": {
+      "error_count": 0,
+      "errors": [],
+      "kcp_version": "0.34",
+      "parse_error": false,
+      "relationship_count": 0,
+      "unit_count": 1,
+      "verdict": "valid",
+      "warning_count": 3,
+      "warnings": [
+        "path_not_found: the path \"docs/getting-started.md\" does not exist: nothing is at \"docs\"",
+        "unknown_value: unknown value \"component\"; known values are child, foundation, governs, peer, archive",
+        "unknown_value: unknown value \"component\"; known values are child, foundation, governs, peer, archive"
+      ]
+    }
+  },
+  {
+    "input": "testdata/interop/validation/alias-expansion-5-levels.yaml",
+    "input_sha256": "a568b86d0c6b6b6b00c384ecb0d4dae340bfff26c60b7905d5e2e4578d81bd9a",
+    "operation": "validate",
+    "subject": "dkcp",
+    "subject_version": "source",
+    "validation": {
+      "error_count": 0,
+      "errors": [],
+      "kcp_version": "0.34",
+      "parse_error": false,
+      "relationship_count": 0,
+      "unit_count": 1,
+      "verdict": "valid",
+      "warning_count": 1,
+      "warnings": [
+        "path_not_found: the path \"docs/guide.md\" does not exist: nothing is at \"docs\""
+      ]
+    }
+  },
+  {
+    "input": "testdata/interop/validation/alias-expansion-7-levels.yaml",
+    "input_sha256": "a3f629666b3722f2bbad856e545f9a0dbd6885834e071b23747c93ba51127426",
+    "operation": "validate",
+    "subject": "dkcp",
+    "subject_version": "source",
+    "validation": {
+      "error_count": 1,
+      "errors": [
+        "too_many_nodes: the document has more than 1000000 nodes once its aliases are expanded"
+      ],
+      "parse_error": true,
+      "relationship_count": null,
+      "unit_count": null,
+      "verdict": "invalid",
+      "warning_count": 0,
+      "warnings": []
+    }
+  },
+  {
+    "input": "testdata/interop/validation/id-duplicate.yaml",
+    "input_sha256": "ecc82fc57c5597f750856224ceb857d93744fa78db56d46aa44e65ec91a75b28",
+    "operation": "validate",
+    "subject": "dkcp",
+    "subject_version": "source",
+    "validation": {
+      "error_count": 0,
+      "errors": [],
+      "kcp_version": "0.34",
+      "parse_error": false,
+      "relationship_count": 0,
+      "unit_count": 2,
+      "verdict": "valid",
+      "warning_count": 3,
+      "warnings": [
+        "path_not_found: the path \"docs/guide.md\" does not exist: nothing is at \"docs\"",
+        "duplicate_unit_id: the id \"guide\" is already used by units[0]; the first unit wins",
+        "path_not_found: the path \"docs/other.md\" does not exist: nothing is at \"docs\""
+      ]
+    }
+  },
+  {
+    "input": "testdata/interop/validation/id-outside-pattern.yaml",
+    "input_sha256": "c7dd4a16843d61c24ae0f4a049a31d8c5e94a0af4a51bf85d64ea092f2280d03",
+    "operation": "validate",
+    "subject": "dkcp",
+    "subject_version": "source",
+    "validation": {
+      "error_count": 0,
+      "errors": [],
+      "kcp_version": "0.34",
+      "parse_error": false,
+      "relationship_count": 0,
+      "unit_count": 1,
+      "verdict": "valid",
+      "warning_count": 2,
+      "warnings": [
+        "unit_id_pattern: the id \"My_Guide!\" may contain only lowercase letters, digits, dots and hyphens",
+        "path_not_found: the path \"docs/guide.md\" does not exist: nothing is at \"docs\""
+      ]
+    }
+  },
+  {
+    "input": "testdata/interop/validation/kcp-version-0-20.yaml",
+    "input_sha256": "1500d723cf783dab4395d74caa010e7ce03a9b08a133dbb7f0cbae634c764f91",
+    "operation": "validate",
+    "subject": "dkcp",
+    "subject_version": "source",
+    "validation": {
+      "error_count": 0,
+      "errors": [],
+      "kcp_version": "0.20",
+      "parse_error": false,
+      "relationship_count": 0,
+      "unit_count": 1,
+      "verdict": "valid",
+      "warning_count": 1,
+      "warnings": [
+        "path_not_found: the path \"docs/guide.md\" does not exist: nothing is at \"docs\""
+      ]
+    }
+  },
+  {
+    "input": "testdata/interop/validation/kcp-version-absent.yaml",
+    "input_sha256": "881aa0d1e6e937ae6060c665b9f39e6b806dfced352dae16ed85f00c7c23752a",
+    "operation": "validate",
+    "subject": "dkcp",
+    "subject_version": "source",
+    "validation": {
+      "error_count": 0,
+      "errors": [],
+      "parse_error": false,
+      "relationship_count": 0,
+      "unit_count": 1,
+      "verdict": "valid",
+      "warning_count": 2,
+      "warnings": [
+        "kcp_version_missing: kcp_version is not declared; the manifest is read as version 0.34",
+        "path_not_found: the path \"docs/guide.md\" does not exist: nothing is at \"docs\""
+      ]
+    }
+  },
+  {
+    "input": "testdata/interop/validation/path-backslash.yaml",
+    "input_sha256": "98be9a8421c24cc161c5ed6f7b0fa0b577252cd9c8c1d1fcbb14257c31627925",
+    "operation": "validate",
+    "subject": "dkcp",
+    "subject_version": "source",
+    "validation": {
+      "error_count": 1,
+      "errors": [
+        "path_backslash: the path contains a backslash; the separator is \"/\": \"docs\\\\..\\\\..\\\\secret.md\""
+      ],
+      "parse_error": true,
+      "relationship_count": null,
+      "unit_count": null,
+      "verdict": "invalid",
+      "warning_count": 0,
+      "warnings": []
+    }
+  },
+  {
+    "input": "testdata/interop/validation/path-dot-dot-inside.yaml",
+    "input_sha256": "250d74ecad5bac2ff845da80e3baa2d08baf0683f29f01f2c357b5409280ecc2",
+    "operation": "validate",
+    "subject": "dkcp",
+    "subject_version": "source",
+    "validation": {
+      "error_count": 0,
+      "errors": [],
+      "kcp_version": "0.34",
+      "parse_error": false,
+      "relationship_count": 0,
+      "unit_count": 1,
+      "verdict": "valid",
+      "warning_count": 1,
+      "warnings": [
+        "path_ambiguous: the path goes up (\"..\") from \"docs\", which does not exist: the file system and a reader that removes \"..\" as text do not agree on what the path names; it was not checked further"
+      ]
+    }
+  },
+  {
+    "input": "testdata/interop/validation/path-file-url.yaml",
+    "input_sha256": "1c62ce1d114c2246d2a4dcc10392c6fcc3e0e9935fe27047fe1f9fd29c16a405",
+    "operation": "validate",
+    "subject": "dkcp",
+    "subject_version": "source",
+    "validation": {
+      "error_count": 1,
+      "errors": [
+        "path_has_scheme: the path starts with a URI scheme or a drive letter; it must be relative to the manifest: \"file:///etc/passwd\""
+      ],
+      "parse_error": true,
+      "relationship_count": null,
+      "unit_count": null,
+      "verdict": "invalid",
+      "warning_count": 0,
+      "warnings": []
+    }
+  },
+  {
+    "input": "testdata/interop/validation/path-percent-encoded.yaml",
+    "input_sha256": "b4dc00138e2c30697b28ace28f5b0370c633aff8fe15278dca5c2d3779d74359",
+    "operation": "validate",
+    "subject": "dkcp",
+    "subject_version": "source",
+    "validation": {
+      "error_count": 1,
+      "errors": [
+        "path_percent_encoded: the path has a percent-encoded dot segment: \"docs/%2e%2e/%2e%2e/secret.md\""
+      ],
+      "parse_error": true,
+      "relationship_count": null,
+      "unit_count": null,
+      "verdict": "invalid",
+      "warning_count": 0,
+      "warnings": []
+    }
+  },
+  {
+    "input": "testdata/interop/validation/path-url.yaml",
+    "input_sha256": "0ae3e50231515074592cae406541317bef4a3c3545c14f18fa4925629787d9d9",
+    "operation": "validate",
+    "subject": "dkcp",
+    "subject_version": "source",
+    "validation": {
+      "error_count": 1,
+      "errors": [
+        "path_has_scheme: the path starts with a URI scheme or a drive letter; it must be relative to the manifest: \"https://example.com/guide.md\""
+      ],
+      "parse_error": true,
+      "relationship_count": null,
+      "unit_count": null,
+      "verdict": "invalid",
+      "warning_count": 0,
+      "warnings": []
+    }
+  },
+  {
+    "input": "testdata/interop/validation/path-windows-drive.yaml",
+    "input_sha256": "ab43ef3fbcb32a789ad76fcfe517154d3fe297360a0abad5b04ccc63188d9095",
+    "operation": "validate",
+    "subject": "dkcp",
+    "subject_version": "source",
+    "validation": {
+      "error_count": 1,
+      "errors": [
+        "path_backslash: the path contains a backslash; the separator is \"/\": \"C:\\\\Users\\\\guide.md\""
+      ],
+      "parse_error": true,
+      "relationship_count": null,
+      "unit_count": null,
+      "verdict": "invalid",
+      "warning_count": 0,
+      "warnings": []
+    }
+  },
+  {
+    "input": "testdata/interop/validation/scalar-audience-not-a-list.yaml",
+    "input_sha256": "e94fd88da8dca1fabc27070e7d2126bfb6e46da57104fa92a7b46804a375172e",
+    "operation": "validate",
+    "subject": "dkcp",
+    "subject_version": "source",
+    "validation": {
+      "error_count": 1,
+      "errors": [
+        "unit_audience_missing: the unit has no audience, or it is not a list"
+      ],
+      "kcp_version": "0.34",
+      "parse_error": false,
+      "relationship_count": 0,
+      "unit_count": 1,
+      "verdict": "invalid",
+      "warning_count": 2,
+      "warnings": [
+        "wrong_type: expected a list, got \"agent\"; the value is not read: a field that limits takes its most restrictive value, any other field counts as not declared",
+        "path_not_found: the path \"docs/guide.md\" does not exist: nothing is at \"docs\""
+      ]
+    }
+  },
+  {
+    "input": "testdata/interop/validation/scalar-dates-unquoted.yaml",
+    "input_sha256": "e7d453f95e7212905f618804dc9c318ae9e99b48a7ee75f46190429015bcc1c0",
+    "operation": "validate",
+    "subject": "dkcp",
+    "subject_version": "source",
+    "validation": {
+      "error_count": 0,
+      "errors": [],
+      "kcp_version": "0.34",
+      "parse_error": false,
+      "relationship_count": 0,
+      "unit_count": 1,
+      "verdict": "valid",
+      "warning_count": 1,
+      "warnings": [
+        "path_not_found: the path \"docs/guide.md\" does not exist: nothing is at \"docs\""
+      ]
+    }
+  },
+  {
+    "input": "testdata/interop/validation/scalar-kcp-version-number.yaml",
+    "input_sha256": "f35effcc999b1f3ae2196aab40a66ee69fa5add22da71e40ef939aa5ac1a2a01",
+    "operation": "validate",
+    "subject": "dkcp",
+    "subject_version": "source",
+    "validation": {
+      "error_count": 0,
+      "errors": [],
+      "kcp_version": "0.30",
+      "parse_error": false,
+      "relationship_count": 0,
+      "unit_count": 1,
+      "verdict": "valid",
+      "warning_count": 1,
+      "warnings": [
+        "path_not_found: the path \"docs/guide.md\" does not exist: nothing is at \"docs\""
+      ]
+    }
+  },
+  {
+    "input": "testdata/interop/validation/scalar-language-no.yaml",
+    "input_sha256": "1f0c84316aa3df2bceaed206d63f7aa66fb56cbc68f848f4348ff777fb37e436",
+    "operation": "validate",
+    "subject": "dkcp",
+    "subject_version": "source",
+    "validation": {
+      "error_count": 0,
+      "errors": [],
+      "kcp_version": "0.34",
+      "parse_error": false,
+      "relationship_count": 0,
+      "unit_count": 1,
+      "verdict": "valid",
+      "warning_count": 1,
+      "warnings": [
+        "path_not_found: the path \"docs/guide.md\" does not exist: nothing is at \"docs\""
+      ]
+    }
+  },
+  {
+    "input": "testdata/interop/validation/scalar-token-estimate-string.yaml",
+    "input_sha256": "c11a6b1bf76e5c7c4a265062959ca64faa61a5e0097b2c682a46b03c420a5600",
+    "operation": "validate",
+    "subject": "dkcp",
+    "subject_version": "source",
+    "validation": {
+      "error_count": 0,
+      "errors": [],
+      "kcp_version": "0.34",
+      "parse_error": false,
+      "relationship_count": 0,
+      "unit_count": 1,
+      "verdict": "valid",
+      "warning_count": 2,
+      "warnings": [
+        "wrong_type: expected an integer, got the quoted text \"1200\"; the value is not read: a field that limits takes its most restrictive value, any other field counts as not declared",
+        "path_not_found: the path \"docs/guide.md\" does not exist: nothing is at \"docs\""
+      ]
+    }
+  },
+  {
+    "input": "testdata/interop/validation/scalar-version-number.yaml",
+    "input_sha256": "508221d643829ffe65e852617acfe736dad038941f1aa1aa7b4ffc1ab0192df1",
+    "operation": "validate",
+    "subject": "dkcp",
+    "subject_version": "source",
+    "validation": {
+      "error_count": 0,
+      "errors": [],
+      "kcp_version": "0.34",
+      "parse_error": false,
+      "relationship_count": 0,
+      "unit_count": 1,
+      "verdict": "valid",
+      "warning_count": 2,
+      "warnings": [
+        "version_not_semver: version \"1.10\" is not a Semantic Versioning 2.0.0 version such as 1.2.0",
+        "path_not_found: the path \"docs/guide.md\" does not exist: nothing is at \"docs\""
+      ]
+    }
+  },
+  {
+    "input": "testdata/interop/validation/temporal-expired-no-successor.yaml",
+    "input_sha256": "8556a65d64f49e2d1f1e72d79b0d197617dadd95ac2a24f511d3a1cab5ba6efb",
+    "operation": "validate",
+    "subject": "dkcp",
+    "subject_version": "source",
+    "validation": {
+      "error_count": 0,
+      "errors": [],
+      "kcp_version": "0.34",
+      "parse_error": false,
+      "relationship_count": 0,
+      "unit_count": 1,
+      "verdict": "valid",
+      "warning_count": 2,
+      "warnings": [
+        "path_not_found: the path \"docs/guide.md\" does not exist: nothing is at \"docs\"",
+        "temporal_expired: valid_until 2020-12-31 is in the past and no superseded_by is set"
+      ]
+    }
+  },
+  {
+    "input": "testdata/interop/validation/triggers-nested-list.yaml",
+    "input_sha256": "6cb088de13554b5ac16e6ac093c9784a7b8f775269eba1cf306d580512f2d63e",
+    "operation": "validate",
+    "subject": "dkcp",
+    "subject_version": "source",
+    "validation": {
+      "error_count": 0,
+      "errors": [],
+      "kcp_version": "0.34",
+      "parse_error": false,
+      "relationship_count": 0,
+      "unit_count": 1,
+      "verdict": "valid",
+      "warning_count": 2,
+      "warnings": [
+        "wrong_type: expected text, got a list; the value is not read: a field that limits takes its most restrictive value, any other field counts as not declared",
+        "path_not_found: the path \"docs/guide.md\" does not exist: nothing is at \"docs\""
+      ]
+    }
+  },
+  {
+    "input": "testdata/interop/validation/unit-without-audience.yaml",
+    "input_sha256": "55580c186498bf968c00f5ed9b91c3ac25b5bcd7dcb532826a516d2f574fde09",
+    "operation": "validate",
+    "subject": "dkcp",
+    "subject_version": "source",
+    "validation": {
+      "error_count": 1,
+      "errors": [
+        "unit_audience_missing: the unit has no audience, or it is not a list"
+      ],
+      "kcp_version": "0.34",
+      "parse_error": false,
+      "relationship_count": 0,
+      "unit_count": 1,
+      "verdict": "invalid",
+      "warning_count": 1,
+      "warnings": [
+        "path_not_found: the path \"docs/guide.md\" does not exist: nothing is at \"docs\""
+      ]
+    }
+  },
+  {
+    "input": "testdata/interop/validation/unit-without-scope.yaml",
+    "input_sha256": "d17d431a21da73786c03de909cb435386ae8f13dbcc5f93c2b4c66370ecddb72",
+    "operation": "validate",
+    "subject": "dkcp",
+    "subject_version": "source",
+    "validation": {
+      "error_count": 0,
+      "errors": [],
+      "infos": [
+        "unit_scope_defaulted: the unit declares no scope; \"global\" applies"
+      ],
+      "kcp_version": "0.34",
+      "parse_error": false,
+      "relationship_count": 0,
+      "unit_count": 1,
+      "verdict": "valid",
+      "warning_count": 1,
+      "warnings": [
+        "path_not_found: the path \"docs/guide.md\" does not exist: nothing is at \"docs\""
+      ]
+    }
+  },
+  {
+    "input": "testdata/interop/validation/units-absent.yaml",
+    "input_sha256": "c01895184c7b626cf57d693fba55f0b8291ac05e59bfa3f99309d57bdb6f2de8",
+    "operation": "validate",
+    "subject": "dkcp",
+    "subject_version": "source",
+    "validation": {
+      "error_count": 1,
+      "errors": [
+        "units_missing: the units field is absent or is not a list"
+      ],
+      "kcp_version": "0.34",
+      "parse_error": false,
+      "relationship_count": 0,
+      "unit_count": 0,
+      "verdict": "invalid",
+      "warning_count": 0,
+      "warnings": []
+    }
+  },
+  {
+    "input": "testdata/interop/validation/unknown-field.yaml",
+    "input_sha256": "5dbe785b8020b852bf00dc007c674b97d46eb74f2e61986ba2c7230ad3534af3",
+    "operation": "validate",
+    "subject": "dkcp",
+    "subject_version": "source",
+    "validation": {
+      "error_count": 0,
+      "errors": [],
+      "kcp_version": "0.34",
+      "parse_error": false,
+      "relationship_count": 0,
+      "unit_count": 1,
+      "verdict": "valid",
+      "warning_count": 1,
+      "warnings": [
+        "path_not_found: the path \"docs/guide.md\" does not exist: nothing is at \"docs\""
+      ]
+    }
+  },
+  {
+    "input": "testdata/interop/validation/unknown-values.yaml",
+    "input_sha256": "bf7bd1843814f190bf19b9ba4e78e2c8ddb61234dfdf09578043786d5f790c31",
+    "operation": "validate",
+    "subject": "dkcp",
+    "subject_version": "source",
+    "validation": {
+      "error_count": 0,
+      "errors": [],
+      "kcp_version": "0.34",
+      "parse_error": false,
+      "relationship_count": 0,
+      "unit_count": 1,
+      "verdict": "valid",
+      "warning_count": 7,
+      "warnings": [
+        "auth_block_missing: units with access authenticated or restricted exist, but the manifest declares no auth block",
+        "path_not_found: the path \"docs/guide.md\" does not exist: nothing is at \"docs\"",
+        "unknown_kind: unknown value \"hologram\"; known values are knowledge, schema, service, policy, executable, skill, playbook",
+        "unknown_format: unknown value \"papyrus\"; known values are markdown, pdf, openapi, json-schema, jupyter, html, asciidoc, rst, vtt, yaml, json, csv, text",
+        "unknown_access: unknown value \"whispered\"; known values are public, authenticated, restricted",
+        "unknown_sensitivity: unknown value \"top-secret\"; known values are public, internal, confidential, restricted",
+        "unknown_update_frequency: unknown value \"fortnightly\"; known values are hourly, daily, weekly, monthly, rarely, never"
+      ]
+    }
+  }
+]

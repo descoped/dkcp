@@ -85,6 +85,10 @@ func (r *Runner) Run(ctx context.Context, subjects []Subject) error {
 		if err != nil {
 			return fmt.Errorf("%s: %w", s.Name(), err)
 		}
+		probed, err := Probe(ctx, s, r.Env.Root, filepath.Join(r.Env.Work, "trees"), version, inputs)
+		if err != nil {
+			return fmt.Errorf("%s: %w", s.Name(), err)
+		}
 
 		// Replace, never merge: a record of an input that no longer exists must not stay behind.
 		for _, dir := range []string{filepath.Join(data, "records", s.Name()), filepath.Join(data, "raw", s.Name())} {
@@ -96,6 +100,9 @@ func (r *Runner) Run(ctx context.Context, subjects []Subject) error {
 			if err := writeRecords(filepath.Join(data, recordsFile(s.Name(), OpValidate)), validations); err != nil {
 				return err
 			}
+		}
+		// dkcp is asked through its packages, so there is no raw output to keep.
+		if len(transcripts) > 0 && s.Name() != DkcpName {
 			out, err := canonicalJSON(transcripts)
 			if err != nil {
 				return err
@@ -109,13 +116,22 @@ func (r *Runner) Run(ctx context.Context, subjects []Subject) error {
 				return err
 			}
 			for i, rec := range queries {
+				if s.Name() == DkcpName {
+					break
+				}
 				if err := writeRawQuery(filepath.Join(data, rawQueryBase(s.Name(), rec.Case)), raws[i]); err != nil {
 					return err
 				}
 			}
 		}
-		fmt.Fprintf(r.Log, "%-10s %s: %d validation records, %d query records\n",
-			s.Name(), version, len(validations), len(queries))
+		for op, recs := range probed {
+			if err := writeRecords(filepath.Join(data, recordsFile(s.Name(), op)), recs); err != nil {
+				return err
+			}
+		}
+		fmt.Fprintf(r.Log, "%-10s %s: %d validation, %d query, %d values, %d signature, %d digest and %d composition records\n",
+			s.Name(), version, len(validations), len(queries),
+			len(probed[OpValues]), len(probed[OpSignature]), len(probed[OpDigest]), len(probed[OpComposition]))
 	}
 	return nil
 }
@@ -185,6 +201,107 @@ func (r *Runner) queryAll(ctx context.Context, s Subject, version string, cases 
 		return nil, nil, nil
 	}
 	return recs, raws, err
+}
+
+// Probe asks a subject for every operation of Prober and returns the records by operation. An operation the
+// subject does not have is absent. Trees that a digest case describes are written under scratch.
+func Probe(ctx context.Context, s Subject, root, scratch, version string, inputs []ValidationInput) (map[Operation][]Record, error) {
+	p, ok := s.(Prober)
+	if !ok {
+		return nil, nil
+	}
+	sums := map[string]string{}
+	record := func(op Operation, input, name string) (Record, error) {
+		sum, ok := sums[input]
+		if !ok {
+			var err error
+			if sum, err = sha256File(filepath.Join(root, filepath.FromSlash(input))); err != nil {
+				return Record{}, err
+			}
+			sums[input] = sum
+		}
+		return Record{Subject: s.Name(), SubjectVersion: version, Operation: op, Input: input, InputSHA256: sum, Case: name}, nil
+	}
+	out := map[Operation][]Record{}
+	// add stores one operation's answers: n of them, or the error the subject gave.
+	add := func(op Operation, want, got int, err error, fill func(i int) (Record, error)) error {
+		switch {
+		case errors.Is(err, ErrUnsupported):
+			return nil
+		case err != nil:
+			return fmt.Errorf("%s: %w", op, err)
+		case got != want:
+			return fmt.Errorf("%s: %d answers for %d cases", op, got, want)
+		}
+		recs := make([]Record, want)
+		for i := range recs {
+			if recs[i], err = fill(i); err != nil {
+				return err
+			}
+		}
+		out[op] = recs
+		return nil
+	}
+
+	var manifests []string
+	for _, in := range inputs {
+		// The generated input is about limits. Its values would be ten thousand equal lines.
+		if !strings.Contains(in.Path, "/"+GeneratedDir+"/") {
+			manifests = append(manifests, in.Path)
+		}
+	}
+	values, err := p.Values(ctx, manifests)
+	err = add(OpValues, len(manifests), len(values), err, func(i int) (Record, error) {
+		rec, err := record(OpValues, manifests[i], "")
+		rec.Values = &values[i]
+		return rec, err
+	})
+	if err != nil {
+		return nil, err
+	}
+
+	signed, err := SignatureCases(root)
+	if err != nil {
+		return nil, err
+	}
+	signatures, err := p.Signatures(ctx, signed)
+	err = add(OpSignature, len(signed), len(signatures), err, func(i int) (Record, error) {
+		rec, err := record(OpSignature, signed[i].Input, signed[i].Name)
+		rec.Signature = &signatures[i]
+		return rec, err
+	})
+	if err != nil {
+		return nil, err
+	}
+
+	if err := os.RemoveAll(scratch); err != nil {
+		return nil, err
+	}
+	hashed, err := DigestCases(root, scratch)
+	if err != nil {
+		return nil, err
+	}
+	digests, err := p.Digests(ctx, hashed)
+	err = add(OpDigest, len(hashed), len(digests), err, func(i int) (Record, error) {
+		rec, err := record(OpDigest, hashed[i].Input, hashed[i].Name)
+		rec.Digest = &digests[i]
+		return rec, err
+	})
+	if err != nil {
+		return nil, err
+	}
+
+	composed, err := CompositionCases(root)
+	if err != nil {
+		return nil, err
+	}
+	compositions, err := p.Compositions(ctx, composed)
+	err = add(OpComposition, len(composed), len(compositions), err, func(i int) (Record, error) {
+		rec, err := record(OpComposition, composed[i].Input, composed[i].Name)
+		rec.Composition = &compositions[i]
+		return rec, err
+	})
+	return out, err
 }
 
 // each calls fn(0..n-1) on a few goroutines and returns the error of the lowest index that failed. Results are
