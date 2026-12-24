@@ -8,7 +8,7 @@ project proposes where the specification is silent. The findings are described i
 [`docs/findings-inbox/trust.md`](../../../../docs/findings-inbox/trust.md).
 
 `TestConformanceProposedTrust` in `conformance/serving_test.go` runs every case with the code that runs upstream's
-serving cases, and asserts the number of cases. `just conformance` runs it.
+serving cases, and asserts the number of cases and of open cases. `just conformance` runs it.
 
 The directory also holds three vector files for the pure functions these rules rest on, in the format of the other
 files of `conformance/proposed/vectors/`. The tests in `trust/vectors_test.go` read them and assert their counts.
@@ -33,6 +33,7 @@ can state the input the upstream format has no place for and can say why a resul
 | Member | Meaning |
 |---|---|
 | `_note` | The finding the case pins, the specification text the expected values come from, and whether they are what the specification says today or a proposed answer |
+| `_open` | `true` when the specification does not decide the result: the case pins this implementation's proposed answer. 16 cases have it. `two-signatures-scoped-key-first` does not: the text gives `known` there, and the case proposes to change the text (TR3) |
 | `origin_evidence` | The evidence class of `origin`: `asserted` (the default), `fetched` or `derived` |
 | `origin_corroborated` | `true` when fetched evidence comes from corroborating a derived origin (C14) |
 | `retrieved_from` | The final URL the manifest was retrieved from over HTTP(S) (C22). Absent for a local file |

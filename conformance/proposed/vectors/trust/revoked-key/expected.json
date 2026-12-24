@@ -1,5 +1,6 @@
 {
   "_note": "Finding T3: the consumer lists the key id acme-2026 as revoked and still has the key on its allowlist. The manifest is validly signed by that key. The allowlist format has no revocation: removing a key only lowers its manifests to known, the tier of any stranger's signature. Proposed, as a consumer setting: a verified signature by a revoked key gives failed. The expected values are the proposed answer, decided by hand; no value was produced by the code under test.",
+  "_open": true,
   "options": {
     "revoked_key_ids": ["acme-2026"]
   },

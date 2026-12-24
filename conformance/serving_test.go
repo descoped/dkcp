@@ -32,6 +32,10 @@ const (
 // changes this number and the table in that directory's README.
 const wantProposedTrustCases = 42
 
+// Of these, the cases with "_open": true, whose result the specification does not decide. They pin the answer this
+// implementation proposes and gives.
+const wantProposedTrustOpen = 16
+
 const (
 	servingDir       = "upstream/fixtures/serving"
 	proposedTrustDir = "proposed/vectors/trust"
@@ -83,6 +87,9 @@ type servingExpected struct {
 	ReadCodes         map[string]string `json:"read_codes"`
 	StandingContext   map[string]bool   `json:"standing_context"`
 	UnsupportedKeyIDs *[]string         `json:"unsupported_key_ids"`
+
+	// open is the member _open of a proposed case.
+	open bool
 }
 
 // servingSource names a manifest that lives elsewhere in the repository, for a case about files that must be
@@ -173,7 +180,7 @@ func TestConformanceServing(t *testing.T) {
 // hand.
 func TestConformanceProposedTrust(t *testing.T) {
 	dirs := servingCaseDirs(t, proposedTrustDir)
-	passed := 0
+	passed, open := 0, 0
 	for _, dir := range dirs {
 		name := filepath.Base(dir)
 		r := runServingCase(dir, true)
@@ -191,12 +198,17 @@ func TestConformanceProposedTrust(t *testing.T) {
 			continue
 		}
 		passed++
-		t.Logf("PASS %s%s", name, r.detail)
+		state := "PASS"
+		if r.expected.open {
+			open++
+			state = "OPEN"
+		}
+		t.Logf("%s %s%s", state, name, r.detail)
 	}
-	t.Logf("proposed trust cases: %d cases, %d passed", len(dirs), passed)
-	if len(dirs) != wantProposedTrustCases || passed != wantProposedTrustCases {
-		t.Errorf("proposed trust cases: %d cases, %d passed; want %d of %d",
-			len(dirs), passed, wantProposedTrustCases, wantProposedTrustCases)
+	t.Logf("proposed trust cases: %d cases, %d passed, %d of them open", len(dirs), passed, open)
+	if len(dirs) != wantProposedTrustCases || passed != wantProposedTrustCases || open != wantProposedTrustOpen {
+		t.Errorf("proposed trust cases: %d cases, %d passed, %d open; want %d of %d, %d open",
+			len(dirs), passed, open, wantProposedTrustCases, wantProposedTrustCases, wantProposedTrustOpen)
 	}
 }
 
@@ -221,7 +233,7 @@ func servingCaseDirs(t *testing.T, dir string) []string {
 }
 
 // readServingExpected reads an expected.json strictly: members that start with "_" are notes, and every other
-// member must be known. An upstream case may use upstream's members only.
+// member must be known. An upstream case may use upstream's members only. The member _open is read with the notes.
 func readServingExpected(path string, proposed bool) (servingExpected, string, error) {
 	var exp servingExpected
 	raw, err := os.ReadFile(path)
@@ -235,8 +247,13 @@ func readServingExpected(path string, proposed bool) (servingExpected, string, e
 	var note string
 	for name, value := range members {
 		if strings.HasPrefix(name, "_") {
-			if name == "_note" {
+			switch name {
+			case "_note":
 				_ = json.Unmarshal(value, &note)
+			case "_open":
+				if err := json.Unmarshal(value, &exp.open); err != nil {
+					return exp, note, fmt.Errorf("_open: %w", err)
+				}
 			}
 			delete(members, name)
 			continue

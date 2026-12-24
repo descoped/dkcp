@@ -1,5 +1,6 @@
 {
   "_note": "Finding TR6: the case pinned-origin-unsigned with the origin given as GitHub.com/Acme/handbook. SPEC.md §16.2 (:4541) and RFC-0018 §4.1 (:303) derive an origin with a lower-case host, and the reference takes an origin given by the caller as written. Scope matching is exact (:4538), so the origin as written is outside the scope github.com/Acme: not pinned, and the unsigned manifest is unsigned at a place the consumer pinned, with nothing to say why. Proposed: an origin that is not in the derived form is refused, with a text that names the form to use. The same holds for a host with a trailing dot, a scheme, credentials, a .git suffix and a trailing slash. The expected values are the proposed answer, decided by hand; no value was produced by the code under test.",
+  "_open": true,
   "origin": "GitHub.com/Acme/handbook",
   "server_startup": "refused",
   "signature_tier": "failed",

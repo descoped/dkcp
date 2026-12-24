@@ -1,5 +1,6 @@
 {
   "_note": "Finding TR1: the allowlist entry names the algorithm ML-DSA-65-Ed25519 and holds an Ed25519 public key, so the key is not in the encoding of its algorithm. The manifest is validly signed with EdDSA by that key under the same key id. Proposed: the entry matches nothing and is reported (allowlist_public_key_encoding), as RFC-0033 §8 (:726) says of the opposite mistake, a hybrid key written without algorithm. Its scope still creates the quantum-safe pin, because SPEC.md §16.2b (:4679) makes the pin from the entry's algorithm and scope, not from what can be verified. The EdDSA candidate differs from the entry in algorithm, so it has no standing, and the tier is failed. The expected values are the proposed answer, decided by hand; no value was produced by the code under test.",
+  "_open": true,
   "origin": "github.com/Acme/handbook",
   "requires": ["pin:quantum-safe-scope"],
   "server_startup": "refused",
