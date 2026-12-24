@@ -136,8 +136,8 @@ func withHelp(flags *flag.FlagSet, text string) {
 // never does.
 const exitCodeRule = `
 Exit code 1 is the answer "no" to what the command was asked about: the
-manifest, its signature envelope, the content its hashes cover, the usage
-log, a code, a question. A manifest or an envelope that is over its size
+manifest, its signature envelope, the content its hashes cover, a directory,
+the usage log, a code, a question. A manifest or an envelope that is over its size
 limit is refused as such, so it is a "no" too, with the code too_large or
 envelope_too_large. Exit code 2 is no answer: the arguments are wrong, a
 file is missing or cannot be read at all, a key file cannot be used, a file

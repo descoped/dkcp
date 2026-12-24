@@ -486,3 +486,9 @@ All notable changes to this project are recorded here. The format follows
   `--dry-run` lists them. All units are accepted or none: an id that no unit has, an id that two units have, and
   content that is not that of the declared hash refuse the run (`accept_refused`).
 - `sync.NewAcceptance`: the changes of an acceptance, planned and applied as those of `sync.NewPlan`.
+- `dkcp init`: makes a first manifest from the documents of a directory, without a model. Ids come from the paths, intents
+  from the first headings, `depends_on` from the relative links, and every unit is marked `x-dkcp-review: scaffold`.
+  It prints the manifest, or writes it with `--write` and never over one that exists. `--include` and `--exclude` take
+  patterns with `**`. Directories of dependencies and build output, symbolic links and directories with a manifest of
+  their own are left out and listed. A `.gitignore` file is not read.
+- `scaffold`: the scan and the manifest behind `dkcp init`, as a package of the core module.

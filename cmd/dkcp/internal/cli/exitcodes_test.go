@@ -184,6 +184,18 @@ func TestExitCodeRule(t *testing.T) {
 	add("accept: no unit", cannot, CodeUsage, "accept")
 	add("accept: units and --all", cannot, CodeUsage, "accept", "--all", "guide")
 
+	// A first manifest, asked of a directory.
+	add("init: no file to describe", no, string(scaffold.CodeNoFiles), "init", "adir")
+	add("init: a directory that does not exist", cannot, CodeFileUnreadable, "init", "--project", "p", "absent")
+	add("init: a directory that does not exist, and no name", cannot, CodeFileUnreadable, "init", "absent")
+	add("init: a file as the directory", cannot, CodeFileUnreadable, "init", "knowledge.yaml")
+	add("init: a manifest that exists", cannot, CodeFileExists, "init", "--write")
+	add("init: a pattern that is none", cannot, string(scaffold.CodePatternInvalid), "init", "--include", "/docs")
+	add("init: a limit on the entries", cannot, string(scaffold.CodeScanLimit), "init", "--max-dir-entries", "1")
+	add("init: a limit on the content", cannot, string(scaffold.CodeScanLimit), "init", "--max-hash-bytes", "1")
+	add("init: an empty project name", cannot, CodeUsage, "init", "--project", "")
+	add("init: two directories", cannot, CodeUsage, "init", ".", "docs")
+
 	// The envelope.
 	add("verify: an envelope over the size limit", no, string(signature.ReasonEnvelopeTooLarge), "verify", "--key", "key.pub", "--sig", "large.sig")
 	add("verify: an envelope cut short", no, string(signature.ReasonEnvelopeNotJSON), "verify", "--key", "key.pub", "--sig", "cut.sig")
@@ -242,7 +254,7 @@ func TestExitCodeRule(t *testing.T) {
 	add("stats: a time that is none", cannot, CodePeriodInvalid, "stats", "--db", "empty.db", "--since", "soon")
 	add("stats: an argument it does not take", cannot, CodeUsage, "stats", "--db", "empty.db", "extra")
 
-	for _, command := range []string{"validate", "hash", "keygen", "sign", "verify", "query", "explain", "stats", "sync", "check", "accept"} {
+	for _, command := range []string{"validate", "hash", "keygen", "sign", "verify", "query", "explain", "stats", "sync", "check", "accept", "init"} {
 		add(command+": a flag it does not have", cannot, CodeUsage, command, "--nope")
 	}
 
@@ -300,7 +312,7 @@ func TestExitCodeRule(t *testing.T) {
 // command that can answer "no", and a command that cannot says so.
 func TestEveryHelpStatesTheExitCodeRule(t *testing.T) {
 	for command, answers := range map[string]bool{
-		"validate": true, "hash": true, "sign": true, "verify": true, "explain": true, "stats": true, "query": true, "sync": true, "check": true, "accept": true, "keygen": false,
+		"validate": true, "hash": true, "sign": true, "verify": true, "explain": true, "stats": true, "query": true, "sync": true, "check": true, "accept": true, "init": true, "keygen": false,
 	} {
 		_, help, _ := run(t, "help", command)
 		if !strings.Contains(help, "exit codes:\n  0  ") || !strings.Contains(help, "\n  2  the command could not do what was asked") {

@@ -460,6 +460,12 @@ func TestNoCommandWritesAHostileValue(t *testing.T) {
 		{"accept: a file name", []string{"accept", "--manifest", hostile, "guide"}, true},
 		{"accept: a flag it does not have", []string{"accept", "--" + raw}, false},
 
+		{"init: file names and headings", []string{"init", "--include", "**", "."}, false},
+		{"init: a project name", []string{"init", "--project", raw, "--include", "docs/**"}, false},
+		{"init: a directory", []string{"init", raw}, false},
+		{"init: a pattern", []string{"init", "--exclude", raw + "["}, false},
+		{"init: a flag it does not have", []string{"init", "--" + raw}, false},
+
 		{"explain: a code", []string{"explain", raw}, false},
 
 		{"stats: a database that does not exist", []string{"stats", "--db", raw + ".absent"}, false},
