@@ -71,7 +71,9 @@ GOOGLE_API_KEY, OPENROUTER_API_KEY); a server on this machine may need none.
 
 const indexOutputHelp = `
 Before the first call the command prints on standard error the provider, the
-units it sends and the units it holds back.
+units it sends and the units it holds back, and first the warnings about the
+manifests it includes, such as an exclude that names no unit
+(composition_target_unknown).
 
 A unit is held back by what the manifest says about it or about its summary, by
 the rules and with the codes of "dkcp draft". --include-sensitive <unit id> sends
@@ -95,7 +97,7 @@ With --json the result is one JSON document, with the members of "dkcp draft":
      "held_back", "left", "refused", "failed" or "not_sent",
      "problems": [{"code", "field", "message"}], "overridden": [codes],
      "cached"}],
-   "changes": [], "files": [paths written], "diagnostics": [],
+   "changes": [], "files": [paths written], "diagnostics": [...],
    "usage": {"calls", "bytes", "input_tokens", "output_tokens",
      "cache_hits"},
    "index": {"file", "vectors", "dimensions"}}

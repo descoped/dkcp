@@ -406,6 +406,54 @@ func TestAuthorCache(t *testing.T) {
 	}
 }
 
+// Rule: the warnings of the composition (SPEC.md:1252, :1259) are on standard
+// error before anything is sent, and in the JSON. A misspelt exclude or override
+// can be what was to hold a unit back. A dry run says it too.
+func TestAuthorReportsTheComposition(t *testing.T) {
+	composition := func(t *testing.T) {
+		authorProject(t)
+		writeFile(t, "lib/lib.yaml", strings.NewReplacer("id: guide", "id: lib", "cli-test", "lib").Replace(projectManifest()))
+		writeFile(t, "lib/docs/guide.md", unitContent)
+		writeFile(t, "knowledge.yaml", strings.Replace(projectManifest(), "units:\n",
+			"composition:\n  includes: [{source: lib/lib.yaml}]\n  overrides: [{id: libb, sensitivity: restricted}]\n  excludes: [{id: lip}]\nunits:\n", 1))
+		writeFile(t, ".kcp/eval.yaml", tuningCases(t))
+	}
+	const code = "warning composition_target_unknown: "
+	for _, command := range []string{"draft guide", "review guide", "summarize guide", "eval generate guide", "tune", "index"} {
+		t.Run(command, func(t *testing.T) {
+			model(t)
+			if command == "index" {
+				embedder(t)
+			}
+			composition(t)
+			args := strings.Fields(command)
+			_, out, errOut := runWithClock(t, testClock, args...)
+			first, sending := strings.Index(errOut, code), strings.Index(errOut, ": sending ")
+			if strings.Count(errOut, code) != 2 || sending < 0 || first > sending || strings.Contains(out, code) {
+				t.Errorf("stderr:\n%s\nstdout:\n%s", errOut, out)
+			}
+			for _, extra := range [][]string{{"--write"}, {"--dry-run"}} {
+				_, out, errOut = runWithClock(t, testClock, append(withJSON(args), extra...)...)
+				var doc struct {
+					Diagnostics []struct{ Code, Severity string }
+				}
+				if err := json.Unmarshal([]byte(out), &doc); err != nil {
+					t.Fatalf("%v\n%s", err, out)
+				}
+				n := 0
+				for _, d := range doc.Diagnostics {
+					if d.Code == "composition_target_unknown" && d.Severity == "warning" {
+						n++
+					}
+				}
+				if n != 2 || strings.Count(errOut, code) != 2 {
+					t.Errorf("%v: %d warnings in\n%s\nstderr:\n%s", extra, n, out, errOut)
+				}
+			}
+		})
+	}
+}
+
 // Rule: nothing derived from a unit that denies cache-permanently stays on this
 // machine: no answer in the cache, and no vector in the cache or in the index.
 func TestAuthorKeepsNothingOfAUnitThatDeniesTheCache(t *testing.T) {

@@ -828,6 +828,9 @@ The second code review, of the tools:
   outside the project.
 - A cached answer is given again only for the provider and the address that gave it, as a cached vector is. Before, a
   second server with a model of the same name was not asked. Answers that were cached before are asked for once more.
+- The commands that call a model print the warnings of the composition before the first call and have them in
+  `diagnostics`, as `dkcp query` does: an exclude or an override that names no unit (`composition_target_unknown`), or one
+  that makes a unit more open (`composition_override_widens`). Before, they said nothing.
 - A unit whose manifest speaks against sending it is held back, with the reasons; `--include-sensitive <unit>` names one
   to send all the same and lifts no denial.
 - A draft does not open a unit before a person accepts it (`draft_field_kept`), and a summary has every limit of its

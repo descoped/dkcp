@@ -155,6 +155,8 @@ type authorRun struct {
 	own func(int) bool
 	// resolved is the composition, nil for a manifest that includes nothing.
 	resolved *composed.Resolution
+	// warnings are those of the composition as the run found it.
+	warnings []diag.Diagnostic
 	// others are the units a model is told about, those of the included
 	// manifests too.
 	others []author.Other
@@ -286,6 +288,9 @@ func (r *authorRun) load() (*refusal, []diag.Diagnostic) {
 		return refused, ds
 	}
 	r.all, r.own = all, own
+	if r.resolved != nil {
+		r.warnings = r.resolved.Warnings()
+	}
 	if r.op == author.OpIndex {
 		// A question is asked of the composed manifest, so all of it is indexed.
 		r.m = all
@@ -637,8 +642,11 @@ func (r *authorRun) plan() (*sync.Plan, error) {
 }
 
 // announce says on standard error, also with --json, what is about to be sent
-// to whom. A run that sends nothing says nothing here.
+// to whom. A run that sends nothing gives only the warnings of the composition.
 func (r *authorRun) announce() {
+	// An exclude or an override that names no unit can be what was to hold one
+	// back, so a person sees it before the first call.
+	writeSourced(r.app.err(), r.path, r.warnings)
 	open := r.open()
 	if len(open) == 0 || r.settings.config.DryRun {
 		return
@@ -933,9 +941,8 @@ func (r *authorRun) show(out authorJSON, exit int, asJSON bool) int {
 		if out.Changes == nil {
 			out.Changes = []sync.Change{}
 		}
-		if out.Diagnostics == nil {
-			out.Diagnostics = []diag.Diagnostic{}
-		}
+		// announce has printed those of the composition for a person.
+		out.Diagnostics = append(append([]diag.Diagnostic{}, r.warnings...), out.Diagnostics...)
 		if err := r.app.writeJSON(out, "  "); err != nil {
 			return r.app.fail(r.name, false, refuse(ExitUsage, CodeWriteFailed, "%v", err))
 		}

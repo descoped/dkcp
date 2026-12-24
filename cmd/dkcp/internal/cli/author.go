@@ -245,7 +245,9 @@ The variables are read only when --provider is not given. The key comes from
 the usual variable of the provider (ANTHROPIC_API_KEY, OPENAI_API_KEY,
 GEMINI_API_KEY or GOOGLE_API_KEY, OPENROUTER_API_KEY); a server on this
 machine may need none. Before the first call the command prints on standard
-error the provider, the units it sends and the units it holds back.
+error the provider, the units it sends and the units it holds back, and first the
+warnings about the manifests it includes, such as an exclude that names no unit
+(composition_target_unknown).
 
 A unit is held back by what the manifest says about it: sensitivity
 confidential or restricted, access restricted, indexing that forbids training
