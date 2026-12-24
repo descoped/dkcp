@@ -39,7 +39,7 @@ func decodeQuery(t *testing.T, out string) queryJSON {
 
 // responseOf is the document as a response of package query.
 func responseOf(doc queryJSON) query.Response {
-	resp := query.Response{Error: doc.Error, Scoring: doc.Scoring, Excluded: doc.Excluded, LoadOrder: doc.LoadOrder,
+	resp := query.Response{Error: doc.Error, Scoring: doc.Scoring, Semantic: doc.Semantic, Excluded: doc.Excluded, LoadOrder: doc.LoadOrder,
 		BudgetExact: doc.BudgetExact, BudgetUsed: doc.BudgetUsed, Warnings: doc.Warnings}
 	if doc.Results != nil {
 		resp.Results = make([]query.Result, len(doc.Results))
@@ -60,7 +60,7 @@ func TestQueryJSONHasTheMembersOfTheResponse(t *testing.T) {
 		}
 		return names
 	}
-	if got, want := members(queryJSON{}), append(members(query.Response{}), "manifests,omitzero", "diagnostics,omitempty"); !reflect.DeepEqual(got, want) {
+	if got, want := members(queryJSON{}), append(members(query.Response{}), "manifests,omitzero", "hybrid,omitzero", "diagnostics,omitempty"); !reflect.DeepEqual(got, want) {
 		t.Errorf("%v, want %v", got, want)
 	}
 }
@@ -163,6 +163,8 @@ func queryFlags(t *testing.T, raw []byte) (args []string, ok bool) {
 			if v {
 				args = append(args, flagName)
 			}
+		case map[string]any:
+			return nil, false // semantic, which the command works out itself
 		default:
 			t.Fatalf("%s has a value of type %T", name, v)
 		}
@@ -185,6 +187,13 @@ func TestQueryEqualsThePackageOnTheProposedCases(t *testing.T) {
 		"error-request-empty-field":   "an empty flag value is a usage error",
 		"error-request-null-term":     "a flag value is a text",
 		"temporal-superseded-cycle":   "the validator refuses the manifest",
+		// The command works the similarities out itself; hybrid_test.go has its rules.
+		"hybrid-two-rankings":           "a flag cannot give similarities",
+		"hybrid-similar-without-a-word": "a flag cannot give similarities",
+		"hybrid-below-the-cut-off":      "a flag cannot give similarities",
+		"hybrid-not-for-strict":         "a flag cannot give similarities",
+		"hybrid-tie-words-first":        "a flag cannot give similarities",
+		"error-semantic-missing":        "the command never leaves them out",
 		// The unit as SPEC §4.20 prints it, without scope and audience.
 		"spec-4-20-not-for-strict-example":         "the validator refuses the manifest",
 		"guarded-spec-4-20-not-for-strict-example": "the validator refuses the manifest",
@@ -238,7 +247,7 @@ func TestQueryEqualsThePackageOnTheProposedCases(t *testing.T) {
 			}
 		}
 	}
-	if want := 177 - len(differs); compared != want {
+	if want := 183 - len(differs); compared != want {
 		t.Errorf("%d cases compared, want %d", compared, want)
 	}
 }

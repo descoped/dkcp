@@ -70,6 +70,7 @@ func commands() []*Command {
 		explainCommand(),
 		federationCommand(),
 		hashCommand(),
+		indexCommand(),
 		initCommand(),
 		keygenCommand(),
 		mcpCommand(),

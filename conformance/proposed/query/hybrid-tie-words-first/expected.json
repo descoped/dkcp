@@ -1,0 +1,39 @@
+{
+  "scoring": "hybrid",
+  "results": [
+    {
+      "unit_id": "bravo",
+      "score": 32522474,
+      "match_reason": [
+        "intent",
+        "semantic",
+        "trigger"
+      ]
+    },
+    {
+      "unit_id": "alpha",
+      "score": 32522474,
+      "match_reason": [
+        "intent",
+        "semantic"
+      ]
+    }
+  ],
+  "excluded": [
+    {
+      "unit_id": "charlie",
+      "code": "no_match"
+    }
+  ],
+  "_finding": [
+    "Q3",
+    "Q15"
+  ],
+  "_derivation": [
+    "By words bravo is first (8) and alpha second (3); by similarity alpha is first (0.6) and bravo second (0.4).",
+    "A place n in a ranking gives 1000000000/(60+n), rounded down: 16393442 for the first, 16129032 for the second.",
+    "Both score 16393442 + 16129032 = 32522474. The ranking by words is the one the spec describes, so it decides: bravo before alpha, against declaration order."
+  ],
+  "_open": true,
+  "_note": "The scorer 'hybrid' is a proposal (finding Q15): an alternative scorer that is named, as finding Q3 asks. The similarities are plain input of the request, so the case needs no model."
+}

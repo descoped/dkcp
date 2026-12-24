@@ -1,0 +1,32 @@
+{
+  "scoring": "hybrid",
+  "results": [
+    {
+      "unit_id": "alpha",
+      "score": 16393442,
+      "match_reason": [
+        "semantic"
+      ]
+    }
+  ],
+  "excluded": [
+    {
+      "unit_id": "bravo",
+      "code": "not_for_strict"
+    },
+    {
+      "unit_id": "charlie",
+      "code": "no_match"
+    }
+  ],
+  "_finding": [
+    "Q3",
+    "Q15"
+  ],
+  "_derivation": [
+    "bravo is the most similar. Its not_for entry 'Refund rules' has the whole word 'refund' and the unit is strict, so it is left out.",
+    "A unit that is left out takes no place in a ranking, so alpha is first by similarity: 16393442."
+  ],
+  "_open": true,
+  "_note": "The scorer 'hybrid' is a proposal (finding Q15): an alternative scorer that is named, as finding Q3 asks. The similarities are plain input of the request, so the case needs no model."
+}

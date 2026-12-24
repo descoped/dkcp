@@ -638,4 +638,15 @@ const (
 	// include_all_temporal and its validity window cannot be read. Such a
 	// unit is never active, so no other request returns it.
 	ValidityUnreadable Code = "validity_unreadable"
+	// IndexUnitUnknown (warning): the index of the hybrid scorer has vectors
+	// for units that the manifest does not have. They are not used.
+	IndexUnitUnknown Code = "index_unit_unknown"
+	// IndexVectorStale (warning): the intent, the triggers or the summary of
+	// units changed after their vectors were made. The vectors are not used, and
+	// the units are ranked by their words alone.
+	IndexVectorStale Code = "index_vector_stale"
+	// QuestionHeldBack (warning): questions of an evaluation with the hybrid
+	// scorer were not sent to the provider, because the manifest speaks against
+	// sending a unit that their case names. They were answered by words alone.
+	QuestionHeldBack Code = "question_held_back"
 )

@@ -157,6 +157,11 @@ func hashesFlag(fs *flag.FlagSet) func() (sync.HashPolicy, *refusal) {
 	}
 }
 
+// manifestInvalid refuses a manifest that a command would work on.
+func manifestInvalid(path string, errs []diag.Diagnostic) *refusal {
+	return refuse(ExitFindings, CodeManifestInvalid, "%s is invalid (%s); \"dkcp validate\" says more", path, plural(len(errs), "error"))
+}
+
 // syncRefusal gives an error of package sync its exit code. A manifest that
 // is invalid is a "no" about it; the others say that there is no answer.
 func syncRefusal(path string, err error) (*refusal, []diag.Diagnostic) {
@@ -166,7 +171,7 @@ func syncRefusal(path string, err error) (*refusal, []diag.Diagnostic) {
 	}
 	if e.Code == diag.SyncManifestInvalid {
 		errs := diag.WithSeverity(e.Diagnostics, diag.SeverityError)
-		return refuse(ExitFindings, CodeManifestInvalid, "%s is invalid (%s); \"dkcp validate\" says more", path, plural(len(errs), "error")), errs
+		return manifestInvalid(path, errs), errs
 	}
 	text := messageOf(e.Diagnostics, e.Code)
 	if text == "" {

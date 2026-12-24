@@ -33,6 +33,9 @@ const (
 	outcomeSummarized = "summarized"
 	outcomeGenerated  = "generated"
 	outcomeTuned      = "tuned"
+	outcomeEmbedded   = "embedded"
+	// outcomeCurrent: the index has a vector of the text as it is now.
+	outcomeCurrent = "current"
 	// outcomeNotNeeded: tune has no question left that is misrouted at the unit.
 	outcomeNotNeeded = "not_needed"
 	outcomeWouldSend = "would_send"
@@ -92,7 +95,7 @@ type authorUnit struct {
 	file    []byte         // the summary file, when there is one
 }
 
-// authorJSON is the --json output of the five commands. The names and the
+// authorJSON is the --json output of the six commands. The names and the
 // order of its members are part of their contract.
 type authorJSON struct {
 	File    string `json:"file"`
@@ -112,8 +115,13 @@ type authorJSON struct {
 	Usage       authorUsageJSON   `json:"usage"`
 	// EvalFile is the file of cases of "dkcp eval generate" and "dkcp tune".
 	EvalFile string `json:"eval_file,omitempty"`
+	// missing is the code of the first unit without an answer when Complete is
+	// false.
+	missing string
 	// Measurement is what "dkcp tune" measured.
 	Measurement *measurement `json:"measurement,omitempty"`
+	// Index is the file of "dkcp index".
+	Index *indexJSON `json:"index,omitempty"`
 }
 
 type authorUsageJSON struct {
@@ -145,6 +153,8 @@ type authorRun struct {
 	// units are not from an included one.
 	all *manifest.Manifest
 	own func(int) bool
+	// resolved is the composition, nil for a manifest that includes nothing.
+	resolved *composed.Resolution
 	// others are the units a model is told about, those of the included
 	// manifests too.
 	others []author.Other
@@ -157,6 +167,8 @@ type authorRun struct {
 	// measured is the report about the manifest with what was kept, for tune,
 	// and before the one about the manifest as it is.
 	before, measured *eval.Report
+	// vectors is the index, for index.
+	vectors *vectorFile
 	// broken ends the run: there is no answer, whatever a unit has.
 	broken *refusal
 }
@@ -171,8 +183,13 @@ func (c authorCommand) run(app *App, fs *flag.FlagSet, args []string) int {
 	if c.op == author.OpEvalGenerate || c.op == author.OpTune {
 		evalFlag = fs.String("eval", "", "the `file` with the cases (default: "+eval.DefaultFile+" in the directory of the manifest)")
 	}
-	settings := authorFlags(fs, c.op == author.OpSummarize)
-	limits := limitFlags(fs)
+	settings := authorFlags(fs, c.op)
+	limits := func() (validate.FileLimits, *refusal) { return validate.FileLimits{}, nil }
+	if c.op != author.OpIndex {
+		// The texts of an index are those that a query compares with, so they are
+		// read under the default limits, always.
+		limits = limitFlags(fs)
+	}
 	withHelp(fs, c.help())
 	ids, exit, stop := app.parseInterleaved(fs, args)
 	if stop {
@@ -236,8 +253,14 @@ func (c authorCommand) run(app *App, fs *flag.FlagSet, args []string) int {
 
 // load reads the manifest and what it includes.
 func (r *authorRun) load() (*refusal, []diag.Diagnostic) {
-	// A plan without drafts refuses what no draft could be written to.
-	if _, err := sync.NewDrafting(r.p.data, r.now, nil); err != nil {
+	if r.op == author.OpIndex {
+		// The manifest is not changed, so it need not be one that can be edited.
+		if c := checkManifest(r.p.data, validate.Options{Now: r.now}); c.invalid() {
+			errs := diag.WithSeverity(c.diags, diag.SeverityError)
+			return manifestInvalid(r.path, errs), errs
+		}
+	} else if _, err := sync.NewDrafting(r.p.data, r.now, nil); err != nil {
+		// A plan without drafts refuses what no draft could be written to.
 		return syncRefusal(r.path, err)
 	}
 	r.m, _ = manifest.Parse(r.p.data, document.Limits{})
@@ -246,6 +269,11 @@ func (r *authorRun) load() (*refusal, []diag.Diagnostic) {
 		return refused, ds
 	}
 	r.all, r.own = all, own
+	if r.op == author.OpIndex {
+		// A question is asked of the composed manifest, so all of it is indexed.
+		r.m = all
+		return nil, nil
+	}
 	for i := range all.Units.Value() {
 		u := &all.Units.Value()[i]
 		other := author.Other{ID: u.ID.Value(), DependsOn: u.DependsOn.Value()}
@@ -300,6 +328,7 @@ func (r *authorRun) whole(data []byte) (all *manifest.Manifest, own func(int) bo
 		manifests = append(manifests, source.ID.Name)
 	}
 	r.serve.Manifests = trust.ManifestFiles(root, manifests)
+	r.resolved = resolved
 	return resolved.Manifest, func(i int) bool { return resolved.IncludedFrom(i) == "" }, nil, nil
 }
 
@@ -333,6 +362,10 @@ func (r *authorRun) choose(ids []string, files validate.FileLimits) (*refusal, [
 			unit.leave(CodeUnitRepeated, "id", "more than one unit has this id; give each its own id first")
 		}
 		r.units = append(r.units, unit)
+	}
+
+	if r.op == author.OpIndex {
+		return r.chooseTexts(), nil
 	}
 
 	// The content is read through a manifest that has these units only, as
@@ -375,6 +408,8 @@ func (r *authorRun) wants(u *manifest.Unit) bool {
 		return marker == r.marker
 	case author.OpTune:
 		return r.misrouted(u.ID.Value())
+	case author.OpIndex:
+		return true
 	}
 	// A summary is not summarized and gets no questions, and neither does what
 	// no agent reads as a document.
@@ -424,39 +459,9 @@ func (r *authorRun) gate(unit *authorUnit) {
 // digest that the rules about files found, so they are those of the file that
 // passed the rules, and those that the manifest declares.
 func (r *authorRun) read(unit *authorUnit, content validate.UnitContent) {
-	u := unit.unit
-	declared, hashed := u.ContentHash.Get()
-	size, sized := u.Hints.Value().SizeBytes.Get()
-	name := r.beside(unit.Path)
-	const synced = "the content is not the content the manifest describes; run \"dkcp sync --write\" first"
-	switch {
-	case r.serve.NamesManifest(r.p.root, filepath.FromSlash(name)):
-		unit.leave(trust.CodeUnitNamesManifest, "path", "the path names a manifest or its signature file")
-		return
-	case content.Digest.IsZero():
-		unit.leave(CodeContentUnreadable, "path", content.Reason)
-		return
-	case content.Directory:
-		unit.leave(CodeContentUnreadable, "path", "the path names a directory, and a model reads one file")
-		return
-	case hashed && !strings.EqualFold(declared.Value.Value(), content.Digest.Value):
-		unit.leave(string(diag.ContentHashMismatch), "content_hash", synced)
-		return
-	case !hashed && sized && size != content.Size:
-		unit.leave(string(diag.SizeBytesMismatch), "hints.size_bytes", synced)
-		return
-	}
-	data, err := readUnitFile(r.p.root, filepath.FromSlash(name), content.Size)
-	if err != nil {
-		unit.leave(CodeContentUnreadable, "path", underlying(err).Error())
-		return
-	}
-	if digest, err := integrity.Sum(content.Digest.Algorithm, data); err != nil || digest.Value != content.Digest.Value {
-		unit.leave(CodeContentUnreadable, "path", "the file changed while it was read")
-		return
-	}
-	if bytes.IndexByte(data, 0) >= 0 {
-		unit.leave(CodeContentNotText, "path", "the content is not text")
+	data, problem := readContent(r.p.root, r.beside(unit.Path), r.serve, unit.unit, content)
+	if problem != nil {
+		unit.leave(problem.Code, problem.Field, problem.Message)
 		return
 	}
 	unit.content, unit.digest, unit.ContentHash = data, content.Digest, content.Digest.String()
@@ -467,6 +472,39 @@ func (r *authorRun) read(unit *authorUnit, content validate.UnitContent) {
 			}
 		}
 	}
+}
+
+// readContent is the rule of read for the unit u, whose file is name in root.
+func readContent(root *os.Root, name string, serve trust.ServeOptions, u *manifest.Unit, content validate.UnitContent) ([]byte, *authorProblem) {
+	left := func(code, field, message string) ([]byte, *authorProblem) {
+		return nil, &authorProblem{Code: code, Field: field, Message: message}
+	}
+	declared, hashed := u.ContentHash.Get()
+	size, sized := u.Hints.Value().SizeBytes.Get()
+	const synced = "the content is not the content the manifest describes; run \"dkcp sync --write\" first"
+	switch {
+	case serve.NamesManifest(root, filepath.FromSlash(name)):
+		return left(trust.CodeUnitNamesManifest, "path", "the path names a manifest or its signature file")
+	case content.Digest.IsZero():
+		return left(CodeContentUnreadable, "path", content.Reason)
+	case content.Directory:
+		return left(CodeContentUnreadable, "path", "the path names a directory, and a model reads one file")
+	case hashed && !strings.EqualFold(declared.Value.Value(), content.Digest.Value):
+		return left(string(diag.ContentHashMismatch), "content_hash", synced)
+	case !hashed && sized && size != content.Size:
+		return left(string(diag.SizeBytesMismatch), "hints.size_bytes", synced)
+	}
+	data, err := readUnitFile(root, filepath.FromSlash(name), content.Size)
+	if err != nil {
+		return left(CodeContentUnreadable, "path", underlying(err).Error())
+	}
+	if digest, err := integrity.Sum(content.Digest.Algorithm, data); err != nil || digest.Value != content.Digest.Value {
+		return left(CodeContentUnreadable, "path", "the file changed while it was read")
+	}
+	if bytes.IndexByte(data, 0) >= 0 {
+		return left(CodeContentNotText, "path", "the content is not text")
+	}
+	return data, nil
 }
 
 func readUnitFile(root *os.Root, name string, max int64) ([]byte, error) {
@@ -575,7 +613,11 @@ func (r *authorRun) announce() {
 	if len(open) == 0 || r.settings.config.DryRun {
 		return
 	}
-	r.app.errf("dkcp %s: sending %s to %s, model %s, at most %s\n", r.name, plural(len(open), "document"), providerName(r.settings.config), r.settings.config.Model, plural(r.settings.maxCalls, "call"))
+	what := "document"
+	if r.op == author.OpIndex {
+		what = "text"
+	}
+	r.app.errf("dkcp %s: sending %s to %s, model %s, at most %s\n", r.name, plural(len(open), what), providerName(r.settings.config), r.settings.model(), plural(r.settings.maxCalls, "call"))
 	if r.op == author.OpTune {
 		held, shown := len(r.heldOut()), 0
 		for i := range r.measured.Cases {
@@ -590,6 +632,7 @@ func (r *authorRun) announce() {
 	}
 	for _, unit := range r.units {
 		switch {
+		case unit.Outcome == outcomeCurrent:
 		case unit.Outcome == "" && len(unit.Overridden) > 0:
 			r.app.errf("  to send: %s (%s, %d bytes), although: %s [--include-sensitive]\n", unit.ID, unit.Path, len(unit.content), joinCodes(unit.Overridden))
 		case unit.Outcome == "":
@@ -622,6 +665,10 @@ func problemCodes(problems []authorProblem) string {
 // facts for the next one, so two drafts of one run cannot depend on each
 // other in a circle.
 func (r *authorRun) ask() {
+	if r.op == author.OpIndex {
+		r.embed()
+		return
+	}
 	cache := r.client.Cache
 	defer func() { r.client.Cache = cache }()
 	var ended *authorProblem
@@ -768,6 +815,9 @@ func (r *authorRun) askOne(unit *authorUnit) error {
 // finish plans the changes, writes them when it is asked to, and prints the
 // result.
 func (r *authorRun) finish(write, asJSON bool) int {
+	if r.op == author.OpIndex {
+		return r.finishIndex(write, asJSON)
+	}
 	plan, err := r.plan()
 	if err != nil {
 		refused, ds := syncRefusal(r.path, err)
@@ -780,9 +830,8 @@ func (r *authorRun) finish(write, asJSON bool) int {
 		}
 	}
 	changes := plan.Changes()
-	out := authorJSON{File: r.path, Command: r.name, Verdict: verdictUnchanged, Complete: true, Provider: r.settings.config.Provider,
-		Model: r.settings.config.Model, BaseURL: r.settings.config.BaseURL, Units: r.units, Changes: changes, Files: []string{},
-		Diagnostics: plan.Diagnostics(), Usage: usageOf(r.client.Usage())}
+	out, exit := r.result()
+	out.Changes, out.Diagnostics = changes, plan.Diagnostics()
 	added := 0
 	if r.cases != nil {
 		out.EvalFile, added = r.cases.path, r.cases.added
@@ -790,22 +839,6 @@ func (r *authorRun) finish(write, asJSON bool) int {
 	if r.op == author.OpTune {
 		out.Measurement = r.measurement()
 	}
-	exit, code := ExitOK, ""
-	for _, unit := range r.units {
-		switch unit.Outcome {
-		case outcomeHeldBack, outcomeLeft, outcomeRefused, outcomeNotKept:
-			exit = ExitFindings
-		case outcomeFailed, outcomeNotSent:
-			out.Complete = false
-			if code == "" {
-				code = unit.Problems[0].Code
-			}
-		}
-	}
-	if exit == ExitOK && !out.Complete {
-		exit = ExitUsage
-	}
-
 	switch {
 	case len(r.units) == 0:
 		out.Verdict = verdictNothingToDo
@@ -844,6 +877,32 @@ func (r *authorRun) finish(write, asJSON bool) int {
 			out.Verdict = verdictWritten
 		}
 	}
+	return r.show(out, exit, asJSON)
+}
+
+// result is the outcome of the units, and the exit code that follows from it.
+func (r *authorRun) result() (authorJSON, int) {
+	out := authorJSON{File: r.path, Command: r.name, Verdict: verdictUnchanged, Complete: true, Provider: r.settings.config.Provider,
+		Model: r.settings.model(), BaseURL: r.settings.config.BaseURL, Units: r.units, Files: []string{}, Usage: usageOf(r.client.Usage())}
+	exit := ExitOK
+	for _, unit := range r.units {
+		switch unit.Outcome {
+		case outcomeHeldBack, outcomeLeft, outcomeRefused, outcomeNotKept:
+			exit = ExitFindings
+		case outcomeFailed, outcomeNotSent:
+			if out.Complete {
+				out.Complete, out.missing = false, unit.Problems[0].Code
+			}
+		}
+	}
+	if exit == ExitOK && !out.Complete {
+		exit = ExitUsage
+	}
+	return out, exit
+}
+
+// show prints the result and returns the exit code.
+func (r *authorRun) show(out authorJSON, exit int, asJSON bool) int {
 	if asJSON {
 		if out.Units == nil {
 			out.Units = []*authorUnit{}
@@ -863,7 +922,7 @@ func (r *authorRun) finish(write, asJSON bool) int {
 	if !out.Complete {
 		// The last line of a run without all its answers has the code of the
 		// first one that is missing, as every refusal ends in its code.
-		r.app.errf("dkcp %s: not every unit has an answer [%s]\n", r.name, code)
+		r.app.errf("dkcp %s: not every unit has an answer [%s]\n", r.name, out.missing)
 	}
 	return exit
 }
@@ -940,6 +999,9 @@ func (r *authorRun) print(out authorJSON) {
 	if r.op == author.OpEvalGenerate {
 		where, what, next = r.cases.path, plural(r.cases.added, "case"), "read each case, then delete its line "+eval.ReviewField
 	}
+	if out.Index != nil {
+		where, what, next = out.Index.File, plural(out.Index.Vectors, "vector"), "ask with \"dkcp query --scorer hybrid\""
+	}
 	switch out.Verdict {
 	case verdictNothingToDo:
 		r.app.outf("%s: no unit to %s\n", r.path, r.does)
@@ -960,6 +1022,9 @@ func (r *authorRun) print(out authorJSON) {
 	tokens := ""
 	if u.InputTokens != nil && u.OutputTokens != nil {
 		tokens = " (" + plural(int(*u.InputTokens), "input token") + ", " + plural(int(*u.OutputTokens), "output token") + ")"
+	}
+	if r.op == author.OpIndex && u.InputTokens != nil {
+		tokens = " (" + plural(int(*u.InputTokens), "input token") + ")"
 	}
 	r.app.outf("%s: %s, %d bytes sent%s, %s from the cache\n", r.path, plural(u.Calls, "call"), u.Bytes, tokens, plural(u.CacheHits, "answer"))
 }

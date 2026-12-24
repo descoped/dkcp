@@ -77,6 +77,7 @@ func TestMCPRefusesABadManifest(t *testing.T) {
 		{"no file", []string{filepath.Join(dir, "none.yaml")}, ExitUsage, catalog.CodeManifestNotFound},
 		{"no allowlist", []string{path, "--allowlist", filepath.Join(home, "none.yaml")}, ExitUsage, catalog.CodeAllowlistNotFound},
 		{"an unknown scorer", []string{path, "--scorer", "best"}, ExitUsage, "scorer_unknown"},
+		{"the scorer that sends the question away", []string{path, "--scorer", "hybrid"}, ExitUsage, "scorer_unknown"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

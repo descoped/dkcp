@@ -9,6 +9,7 @@ import (
 
 	"github.com/descoped/dkcp/author"
 	"github.com/descoped/dkcp/eval"
+	"github.com/descoped/dkcp/manifest"
 	"github.com/descoped/dkcp/sync"
 )
 
@@ -116,12 +117,15 @@ func (r *authorRun) questionsAbout(id string) (missed []author.Missed, wrong []s
 // unit answers, or does not, says something about its content, as its intent
 // does, so the policy of the unit covers it.
 func (r *authorRun) mayShow(c *eval.Case) bool {
-	if c.HeldOut() {
-		return false
-	}
-	units := r.all.Units.Value()
+	return !c.HeldOut() && mayAsk(r.all, c, r.maySend)
+}
+
+// mayAsk reports whether the question of a case may go to a provider: whether
+// every unit that the case names may be sent.
+func mayAsk(m *manifest.Manifest, c *eval.Case, maySend func(int) bool) bool {
+	units := m.Units.Value()
 	for i := range units {
-		if id := units[i].ID.Value(); (names(c.Expect, id) || names(c.NotExpect, id)) && !r.maySend(i) {
+		if id := units[i].ID.Value(); (names(c.Expect, id) || names(c.NotExpect, id)) && !maySend(i) {
 			return false
 		}
 	}

@@ -3,11 +3,12 @@
 The `author` module is the only part of dkcp that calls a model. It drafts the fields of a KCP unit that
 take judgement (`intent`, `triggers`, `not_for`, `kind`, `audience`, `scope`, `depends_on`), reviews them when the
 document has changed, writes summaries, writes eval questions, and proposes `triggers` and `not_for` for questions that
-reach the wrong unit. The model client is
+reach the wrong unit. It also gets the vectors of units and questions from an embedding model. The model client is
 [llm-client](https://github.com/descoped/llm-client); there is no interface in front of it.
 
-`dkcp draft`, `dkcp review`, `dkcp summarize`, `dkcp eval generate` and `dkcp tune` call it
-(`cmd/dkcp/internal/cli/author*.go`), and no other command does. Nothing in a trust path imports this module: a test of the core refuses the import.
+`dkcp draft`, `dkcp review`, `dkcp summarize`, `dkcp eval generate`, `dkcp tune` and `dkcp index` call it
+(`cmd/dkcp/internal/cli/author*.go`), and so does `--scorer hybrid` of `dkcp query` and `dkcp eval` (`hybrid.go`). No other
+command does. Nothing in a trust path imports this module: a test of the core refuses the import.
 Its inputs are plain types that the command fills from the manifest.
 A draft is checked by the core's own read path (`document`, `manifest`, `validate`) and comes back with the unit as
 YAML and as the manifest model.
@@ -47,6 +48,9 @@ The provider and the model are configuration. The API key is read from the provi
 names another) and handed to llm-client. It is not stored, logged or printed.
 
 ## The rules of every model call
+
+The rows about a document, a prompt and an answer are for the operations that write. [Embeddings](#embeddings) has the
+others.
 
 | Rule | Where |
 |---|---|
@@ -127,6 +131,8 @@ A code is stable; a message may change.
 | `inconsistent` | a review calls the fields accurate and gives a draft, or the reverse |
 | `dry_run`, `max_calls`, `not_configured`, `held_back` | the call was not sent (`NotSentError`) |
 | `manifest_unreadable` | the call was not sent: the manifest around the unit cannot be read, or the unit has no id or path, so a draft could not be checked. `NotSentError.Reasons` has the diagnostic codes, or `surround_too_large`: more than 10,000 other units, or more than 50,000 `depends_on` entries in them, which is refused before anything is written |
+| `vector_invalid` | a vector is not finite, has zeros only, or has another length than those before it |
+| `index_invalid`, `index_too_large`, `index_model_differs` | an index file cannot be used (`IndexError`) |
 | `rate_limited`, `quota_exhausted`, `request_filtered`, `context_exceeded`, `provider_timeout`, `provider_transient`, `provider_status`, `provider_configuration`, `provider_parse`, `call_cancelled`, `provider_error` | the call failed at the provider or on the way to it (`CallError`) |
 | `policy_missing`, `read_denied`, `summarize_denied`, `approval_required`, `restriction_no_external_llm`, `restriction_no_logging`, `restriction_no_cross_border`, `restriction_no_ai_training`, `restriction_audit_required`, `restriction_unknown`, `indexing_none`, `indexing_no_train`, `indexing_read_only`, `indexing_denied`, `indexing_unknown`, `access_restricted`, `access_unknown`, `sensitivity_confidential`, `sensitivity_restricted`, `sensitivity_unknown` | why a unit's content is held back (`MaySend`, `NotSentError.Reasons`) |
 
@@ -204,6 +210,24 @@ field.
   already is not looked at.
 - **This module measures nothing.** It says that the lists may be written, not that they help. The command measures them
   and holds a part of the questions out, so a caller of `Tune` has to do both.
+
+## Embeddings
+
+`Config.EmbedModel` names the embedding model; with it `Config.Model` may be empty. Anthropic has no embeddings.
+
+- **`Client.EmbedUnits`** takes the text of units with their policies and sends none when one policy speaks against it. A
+  text that holds a summary has the policy of the summary unit too. **`Client.EmbedQuestions`** takes questions, and
+  tells the caller before the first call, not when everything comes from the cache.
+- **Up to 100 texts go in one call**, and at most 256 KiB. With an error the result has the vectors that did arrive.
+- **The cache key** of a vector has the provider, its address, the model, the purpose and the digest of the text, never the
+  text. The vector of a unit with the restriction `no-logging` is not kept.
+- **Gemini is told the purpose** of a text (`RETRIEVAL_DOCUMENT` or `RETRIEVAL_QUERY`), because `gemini-embedding-001` was
+  made for it. The other providers have no such field, or none with fixed names.
+- **`IndexText`** is the one rule for the text of a unit: intent, triggers and summary, cut at 8,000 characters.
+- **`ParseIndex`** reads an index file as untrusted input: 64 MiB, 20,000 vectors and 8,192 numbers for each at most; no
+  unknown field, no id twice, one length, only finite numbers, no vector of zeros. `Index.MadeWith` refuses the file of
+  another provider or model. The caller compares `TextSHA256` with the text of the unit as it is now.
+- **`Index.Baseline`** is the cut-off for `query.Semantic`: the mean similarity of two different units of the index.
 
 ## When a call fails
 

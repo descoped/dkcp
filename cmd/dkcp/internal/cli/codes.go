@@ -100,7 +100,7 @@ const (
 	CodeThresholdNotMeasured = "threshold_not_measured"
 	// CodeUnitUnknown: no unit of the manifest has an id that a command was
 	// given: the authority command with --unit, or the commands that call a
-	// model (draft, review, summarize, eval generate, tune).
+	// model (draft, review, summarize, eval generate, tune, index).
 	CodeUnitUnknown = "unit_unknown"
 	// CodeAllowlistInManifestTree: the allowlist named for the render command
 	// lies in the directory tree of the manifest it would judge. The tree is
@@ -143,6 +143,14 @@ const (
 	// "dkcp summarize" did not write is where a summary would go. It is never
 	// replaced.
 	CodeSummaryFileForeign = "summary_file_foreign"
+	// CodeIndexMissing: there is no index of vectors for the provider and the
+	// model of the scorer hybrid. "dkcp index --write" makes one. No other
+	// scorer answers in its place.
+	CodeIndexMissing = "index_missing"
+	// CodeIndexFileForeign: a directory, a symbolic link or another thing that
+	// is no regular file is where the index of vectors would be. It is neither
+	// read nor replaced.
+	CodeIndexFileForeign = "index_file_foreign"
 	// CodeCacheUnusable: the directory of the cache of a model's answers
 	// cannot be created or opened.
 	CodeCacheUnusable = "cache_unusable"

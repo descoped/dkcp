@@ -1,0 +1,46 @@
+{
+  "file": "knowledge.yaml",
+  "command": "index",
+  "verdict": "written",
+  "complete": true,
+  "provider": "openai_compatible",
+  "model": "fake",
+  "base_url": "http://127.0.0.1",
+  "units": [
+    {
+      "id": "guide",
+      "path": "docs/guide.md",
+      "outcome": "embedded",
+      "cached": true
+    },
+    {
+      "id": "faq",
+      "path": "docs/faq.md",
+      "outcome": "embedded",
+      "cached": true
+    },
+    {
+      "id": "api",
+      "path": "docs/api.md",
+      "outcome": "embedded",
+      "cached": true
+    }
+  ],
+  "changes": [],
+  "files": [
+    ".kcp/index/openai_compatible-fake.json"
+  ],
+  "diagnostics": [],
+  "usage": {
+    "calls": 0,
+    "bytes": 0,
+    "input_tokens": null,
+    "output_tokens": null,
+    "cache_hits": 3
+  },
+  "index": {
+    "file": ".kcp/index/openai_compatible-fake.json",
+    "vectors": 3,
+    "dimensions": 5
+  }
+}

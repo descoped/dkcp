@@ -1,7 +1,7 @@
 # Findings inbox: the query engine
 
 What building the query engine (`query/`) against the proposed fixture cases in `conformance/proposed/query/`
-(112 when the work began, 177 now) showed about the findings in [`docs/spec-findings.md`](../spec-findings.md).
+(112 when the work began, 177 when it ended; six of the scorer `hybrid`, finding Q15, came later) showed about the findings in [`docs/spec-findings.md`](../spec-findings.md).
 `SPEC.md:n` is a line at tag `v0.34.0`. A case name is a directory of `conformance/proposed/query/`. A record is a file under
 `testdata/interop/records/`, written by the interoperability harness from the reference tools at the same tag.
 
@@ -25,10 +25,10 @@ block each, Q13 and Q14 are new, and E1 to E14 are a table there. This file keep
 | | Cases |
 |---|---|
 | Passed (not open) | 106 |
-| Open, and the engine agrees with the choice in the case's note | 71 |
+| Open, and the engine agrees with the choice in the case's note | 77 |
 | Open, and the engine differs | 0 |
 | Failed | 0 |
-| Total | 177 |
+| Total | 183 |
 
 The suite had 112 cases (91 and 21 open) when the engine was written. All 112 kept their verdicts through the
 rebase onto the merged core and through the move of the limiting rules into `manifest`. One verdict then changed

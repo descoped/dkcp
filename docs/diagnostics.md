@@ -15,11 +15,11 @@ beside it may. Tests, CI scripts and other programs match the code.
   in [`spec-findings.md`](spec-findings.md).
 - Two packages may use one word for the same thing; such a code is listed under each.
 
-870 codes in 22 packages.
+883 codes in 22 packages.
 
 ## Reading and validating a manifest
 
-The diagnostics of `dkcp validate`, from the packages `document`, `manifest` and `validate`, and those of `dkcp sync`, `dkcp check`, `dkcp accept`, `dkcp draft`, `dkcp review`, `dkcp summarize`, `dkcp eval`, `dkcp eval generate` and `dkcp tune`, from the packages `sync`, `drift` and `eval`. Declared in `diag`.
+The diagnostics of `dkcp validate`, from the packages `document`, `manifest` and `validate`, and those of `dkcp sync`, `dkcp check`, `dkcp accept`, `dkcp draft`, `dkcp review`, `dkcp summarize`, `dkcp eval`, `dkcp eval generate`, `dkcp tune` and `dkcp index`, from the packages `sync`, `drift` and `eval`. Declared in `diag`.
 
 | Code | Severity | Meaning | See |
 |---|---|---|---|
@@ -204,6 +204,9 @@ The diagnostics of `dkcp validate`, from the packages `document`, `manifest` and
 | `not_for_unreadable` | warning | A unit was returned, or the manifest was queried, although its not_for or one of its entries cannot be read, so it is not known whether it matches the terms. A unit with not_for_strict: true is left out instead. |  |
 | `budget_estimate_missing` | warning | A unit was returned under a token budget at cost 0, because it declares no hints.token_estimate (SPEC §15.5) or none that can be read. The results may cost more than the budget. | SPEC §15.5 |
 | `validity_unreadable` | warning | A unit was returned under include_all_temporal and its validity window cannot be read. Such a unit is never active, so no other request returns it. |  |
+| `index_unit_unknown` | warning | The index of the hybrid scorer has vectors for units that the manifest does not have. They are not used. |  |
+| `index_vector_stale` | warning | The intent, the triggers or the summary of units changed after their vectors were made. The vectors are not used, and the units are ranked by their words alone. |  |
+| `question_held_back` | warning | Questions of an evaluation with the hybrid scorer were not sent to the provider, because the manifest speaks against sending a unit that their case names. They were answered by words alone. |  |
 | `composition_cycle` | error | The includes lead back to a manifest that is being resolved (SPEC §3.11). | SPEC §3.11 |
 | `composition_too_deep` | error | A chain of includes is longer than the depth limit. | SPEC §3.11 |
 | `composition_too_many_includes` | error | The manifests of the composition declare more include entries than the limit. | SPEC §3.11 |
@@ -382,7 +385,7 @@ Refusals and warnings of the commands themselves. Declared in `cmd/dkcp/internal
 | `eval_file_invalid` | - | The file of cases for the eval command has an error, or a case in it names a unit that the manifest does not have, so nothing was measured. Each error is listed with its own code. |  |
 | `threshold_missed` | - | A number that the eval command measured does not reach the threshold given for it. |  |
 | `threshold_not_measured` | - | The eval command was given a threshold for a hit rate, and no case names a unit that should answer its question. |  |
-| `unit_unknown` | - | No unit of the manifest has an id that a command was given: the authority command with --unit, or the commands that call a model (draft, review, summarize, eval generate, tune). |  |
+| `unit_unknown` | - | No unit of the manifest has an id that a command was given: the authority command with --unit, or the commands that call a model (draft, review, summarize, eval generate, tune, index). |  |
 | `allowlist_in_manifest_tree` | - | The allowlist named for the render command lies in the directory tree of the manifest it would judge. The tree is written by the party that is judged. |  |
 | `rollback_accept_mismatch` | - | --accept-rollback names the digest of another manifest than the one there is now. Nothing was accepted. |  |
 | `render_differs` | - | The file given to render --check is not the render of the manifest. |  |
@@ -395,6 +398,8 @@ Refusals and warnings of the commands themselves. Declared in `cmd/dkcp/internal
 | `content_not_text` | - | The content of a unit is not text, so it is not sent to a model. |  |
 | `content_unreadable` | - | There is no content of a unit to send to a model: no file, a directory, a file over a limit, or one that changed while it was read. |  |
 | `summary_file_foreign` | - | A file, a directory or a symbolic link that "dkcp summarize" did not write is where a summary would go. It is never replaced. |  |
+| `index_missing` | - | There is no index of vectors for the provider and the model of the scorer hybrid. "dkcp index --write" makes one. No other scorer answers in its place. |  |
+| `index_file_foreign` | - | A directory, a symbolic link or another thing that is no regular file is where the index of vectors would be. It is neither read nor replaced. |  |
 | `cache_unusable` | - | The directory of the cache of a model's answers cannot be created or opened. |  |
 | `tune_too_few_cases` | - | The file of cases leaves one of the two parts of "dkcp tune" without a case that has expect: the part the model is shown or the part that is held out. A manifest that is fitted to the questions it is measured with proves nothing, so nothing was tuned. |  |
 | `tune_no_change` | - | The model proposed no other term for a unit, or none that may be written, so there was nothing to measure. |  |
@@ -657,6 +662,7 @@ Why the `query` package refuses a request, leaves a unit out, or matched it: `dk
 | `id` | - | A term matched the unit's id. |  |
 | `intent` | - | A term matched the unit's intent. |  |
 | `path` | - | A term matched the unit's path. |  |
+| `semantic` | - | The unit has a place in the semantic ranking of ScorerHybrid. No other scorer gives it. |  |
 | `trigger` | - | A term matched one of the unit's triggers. |  |
 | `path_invalid` | - | The unit's path is written and was refused, such as one that leaves the directory of the manifest. There is nothing to load, so the unit is never returned. |  |
 | `audience` | - | The unit's audience does not include the request's. |  |
@@ -669,7 +675,7 @@ Why the `query` package refuses a request, leaves a unit out, or matched it: `dk
 | `capabilities` | - | The unit requires a capability the agent lacks, or something it requires cannot be read. |  |
 | `stale` | - | The unit is stale by its freshness policy. |  |
 | `outside_validity` | - | The evaluation date is outside the unit's validity window. |  |
-| `no_match` | - | Terms were given and the unit scored 0. |  |
+| `no_match` | - | Terms were given and the unit scored 0. Under ScorerHybrid it has no place in the semantic ranking either. |  |
 | `not_for_strict` | - | A not_for entry matched and not_for_strict is true. |  |
 | `not_for_unreadable` | - | Terms were given, not_for_strict is true, and the unit's not_for or one of its entries cannot be read, so it is not known whether it matches. |  |
 | `superseded` | - | The unit's superseded_by successor is selectable: active at the evaluation date and for the request's audience. |  |
@@ -691,7 +697,10 @@ Why the `query` package refuses a request, leaves a unit out, or matched it: `dk
 | `too_many_capabilities` | - | More than MaxCapabilities capabilities. |  |
 | `federation_scope_unknown` | - | federation_scope outside its two values. |  |
 | `as_of_invalid` | - | as_of is neither a date nor an RFC 3339 datetime. |  |
-| `scorer_unknown` | - | Scorer is neither baseline nor guarded. |  |
+| `scorer_unknown` | - | Scorer is not baseline, guarded or hybrid. |  |
+| `semantic_missing` | - | The scorer is hybrid and the request has no semantic input. The engine never answers with another scorer in its place. |  |
+| `semantic_invalid` | - | The semantic input has no cut-off, a similarity that is not a number from -1 to 1 or one for a unit that the manifest does not have; or it came without search terms or with a scorer that does not use it. |  |
+| `semantic_scope_unsupported` | - | The scorer is hybrid under federation_scope: declared. The similarities name units of the local manifest only, and the units of the others would rank lower for want of a number. |  |
 | `question_too_long` | - | The text given to SplitQuestion is longer than MaxQuestionBytes. |  |
 | `question_invalid` | - | The text given to SplitQuestion is not valid UTF-8. |  |
 
@@ -712,10 +721,14 @@ Why `dkcp sync`, `dkcp accept`, `dkcp draft`, `dkcp review`, `dkcp summarize` or
 
 ## Calls to a model
 
-Why a unit was not sent to a model, why its answer was refused, and why a call failed: `dkcp draft`, `dkcp review`, `dkcp summarize`, `dkcp eval generate` and `dkcp tune`. Declared in `author`.
+Why a unit was not sent to a model, why its answer was refused, and why a call failed: `dkcp draft`, `dkcp review`, `dkcp summarize`, `dkcp eval generate`, `dkcp tune` and `dkcp index`. The codes of an index and of a call are also those of `--scorer hybrid`. Declared in `author`.
 
 | Code | Severity | Meaning | See |
 |---|---|---|---|
+| `vector_invalid` | - | The provider gave a vector that cannot be used: numbers that are not finite, zeros only, or another length than the vectors before it. |  |
+| `index_invalid` | - | The file is not an index that "dkcp index" wrote, or a value in it is wrong: an unknown field, two vectors for one unit, vectors of different lengths, a number that is not finite, a vector of zeros. No vector of such a file is used. |  |
+| `index_too_large` | - | The file is larger, or has more vectors, than this package reads or writes. |  |
+| `index_model_differs` | - | The file was made with another provider or model than the configured one, or the model gives vectors of another length now. Vectors of two models cannot be compared. |  |
 | `policy_missing` | - | The policy was not read from a manifest, so nobody knows what the unit declares. |  |
 | `read_denied` | - | No agent may load the content: authority.read is denied, indexing is none or denies read, or delegation.max_depth is 0. |  |
 | `summarize_denied` | - | No agent may summarize the unit: authority.summarize is denied, or indexing denies summarise. |  |

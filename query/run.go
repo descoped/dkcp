@@ -1,7 +1,8 @@
 package query
 
 import (
-	"sort"
+	"cmp"
+	"slices"
 
 	"github.com/descoped/dkcp/diag"
 	"github.com/descoped/dkcp/manifest"
@@ -28,10 +29,11 @@ const (
 	bitID
 	bitIntent
 	bitPath
+	bitSemantic
 	bitTrigger
 )
 
-var reasonNames = [...]string{ReasonAlias, ReasonID, ReasonIntent, ReasonPath, ReasonTrigger}
+var reasonNames = [...]string{ReasonAlias, ReasonID, ReasonIntent, ReasonPath, ReasonSemantic, ReasonTrigger}
 
 // candidate is the state of one unit during a query.
 type candidate struct {
@@ -48,6 +50,9 @@ type candidate struct {
 	// superseded is set when the unit has a selectable successor, whether
 	// or not an earlier step left the unit out under another code.
 	superseded bool
+	// lexicalRank is the place in the lexical ranking of the hybrid scorer. It
+	// is 0 without a place, and under every other scorer.
+	lexicalRank int
 }
 
 // taken is one result of the budget step: the unit that is returned, and
@@ -95,6 +100,13 @@ func (ix *Index) run(req Request) Response {
 		asOf = parsed
 	}
 
+	var fused *fusion // nil but for the hybrid scorer
+	if s.scorer == ScorerHybrid {
+		if fused, err = ix.newFusion(req.Semantic); err != nil {
+			return refuse(err)
+		}
+	}
+
 	state := make([]candidate, len(ix.units))
 
 	// Step 1, predicates. Each looks at one unit only, so their order
@@ -105,7 +117,9 @@ func (ix *Index) run(req Request) Response {
 		state[i].excluded = ix.units[i].failsPredicate(s, today, asOf)
 	}
 
-	// Step 2, score. With terms given, a unit that scores 0 is left out.
+	// Step 2, score. With terms given, a unit that scores 0 is left out. Under
+	// the hybrid scorer a unit stays that is similar enough to the question; the
+	// steps below judge it as any other.
 	if len(s.terms) > 0 {
 		for i := range ix.units {
 			c := &state[i]
@@ -113,7 +127,7 @@ func (ix *Index) run(req Request) Response {
 				continue
 			}
 			c.score, c.reasons, c.alias = ix.units[i].score(s.terms, s.wholeWord)
-			if c.score == 0 {
+			if c.score == 0 && !fused.similar(i) {
 				c.excluded = ExcludedNoMatch
 			}
 		}
@@ -143,7 +157,9 @@ func (ix *Index) run(req Request) Response {
 				c.excluded = ExcludedNotForStrict
 				continue
 			}
-			c.score = max(1, c.score/2)
+			if c.score > 0 {
+				c.score = max(1, c.score/2)
+			}
 		}
 	}
 
@@ -166,22 +182,19 @@ func (ix *Index) run(req Request) Response {
 		}
 	}
 
-	// Step 5, sort: score, highest first; at equal score a unit without a
-	// caution before a unit with one; then declaration order, which the
-	// stable sort keeps.
+	// Step 5, sort (see compareCandidates). The stable sort keeps the
+	// declaration order of equal units. The hybrid scorer first replaces the
+	// scores by those of the two rankings.
+	if fused != nil {
+		fused.fuse(state)
+	}
 	order := make([]int, 0, len(ix.units))
 	for i := range ix.units {
 		if state[i].excluded == "" {
 			order = append(order, i)
 		}
 	}
-	sort.SliceStable(order, func(a, b int) bool {
-		ca, cb := &state[order[a]], &state[order[b]]
-		if ca.score != cb.score {
-			return ca.score > cb.score
-		}
-		return ca.notFor < 0 && cb.notFor >= 0
-	})
+	slices.SortStableFunc(order, func(a, b int) int { return compareCandidates(&state[a], &state[b]) })
 
 	// Step 6, budget.
 	selected := make([]taken, 0, len(order))
@@ -210,6 +223,9 @@ func (ix *Index) run(req Request) Response {
 	}
 
 	resp := Response{Scoring: s.scorer}
+	if fused != nil {
+		resp.Semantic = &SemanticUse{MinSimilarity: fused.min, WithoutSimilarity: fused.missing}
+	}
 	if s.budgetSet {
 		// The figures describe the results as returned, after the cap.
 		var used int64
@@ -226,6 +242,9 @@ func (ix *Index) run(req Request) Response {
 	units := make([]int, len(selected))
 	for n, t := range selected {
 		resp.Results[n] = ix.result(s, state, t)
+		if fused != nil {
+			resp.Results[n].Ranks = fused.ranks[t.rankedAs].clone()
+		}
 		units[n] = t.unit
 	}
 	resp.Excluded = make([]Exclusion, 0, len(ix.units)-len(selected))
@@ -243,6 +262,27 @@ func (ix *Index) run(req Request) Response {
 
 	resp.Warnings = append(ix.responseWarnings(s), ix.resultWarnings(s, state, selected, loaded)...)
 	return resp
+}
+
+// compareCandidates is the order of the results: score, highest first; at equal
+// score a unit without a caution before a unit with one. Equal hybrid scores,
+// such as those of a unit that is first by its words and second by similarity
+// and of one that is second and first, go by the words: that is the ranking the
+// specification describes.
+func compareCandidates(a, b *candidate) int {
+	if order := cmp.Compare(b.score, a.score); order != 0 {
+		return order
+	}
+	if (a.notFor < 0) != (b.notFor < 0) {
+		if a.notFor < 0 {
+			return -1
+		}
+		return 1
+	}
+	if (a.lexicalRank == 0) != (b.lexicalRank == 0) {
+		return cmp.Compare(b.lexicalRank, a.lexicalRank)
+	}
+	return cmp.Compare(a.lexicalRank, b.lexicalRank)
 }
 
 // refuse returns the response of a request that is not answered.

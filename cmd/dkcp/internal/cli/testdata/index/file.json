@@ -1,0 +1,5 @@
+{"format":"dkcp-index/1","provider":"openai_compatible","model":"fake","dimensions":5,"units":[
+{"id":"guide","text_sha256":"5e4ac16cd443ed90c8897b6f3f05f4b9e7b8c6b6c99216fb7b0cb719194801e7","vector":[1,0,0,0.5,0]},
+{"id":"faq","text_sha256":"38d58738756a03a101d1dd39a062b2ba49f2924b782c255c24309d969220d9aa","vector":[0,1,0,0.5,0]},
+{"id":"api","text_sha256":"6d8bace24b6dcb05e6cae5330a395fb063ada8209735d5a453fbfcb9d6a4efab","vector":[0,0,1,0.5,0]}
+]}

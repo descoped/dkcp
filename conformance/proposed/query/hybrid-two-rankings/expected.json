@@ -1,0 +1,40 @@
+{
+  "scoring": "hybrid",
+  "results": [
+    {
+      "unit_id": "bravo",
+      "score": 32786884,
+      "match_reason": [
+        "intent",
+        "semantic",
+        "trigger"
+      ]
+    },
+    {
+      "unit_id": "alpha",
+      "score": 32258064,
+      "match_reason": [
+        "intent",
+        "semantic"
+      ]
+    }
+  ],
+  "excluded": [
+    {
+      "unit_id": "charlie",
+      "code": "no_match"
+    }
+  ],
+  "_finding": [
+    "Q3",
+    "Q15"
+  ],
+  "_derivation": [
+    "By words, as under 'guarded': bravo has 'rollout' in a trigger +5 and 'release' in the intent +3 = 8; alpha has 'release' in the intent +3; charlie 0. bravo is first, alpha second.",
+    "By similarity: bravo 0.6, alpha 0.4; charlie 0.1 is below the cut-off 0.3.",
+    "A place n in a ranking gives 1000000000/(60+n), rounded down: 16393442 for the first, 16129032 for the second.",
+    "bravo: 2 x 16393442 = 32786884. alpha: 2 x 16129032 = 32258064. charlie has no place in either ranking."
+  ],
+  "_open": true,
+  "_note": "The scorer 'hybrid' is a proposal (finding Q15): an alternative scorer that is named, as finding Q3 asks. The similarities are plain input of the request, so the case needs no model."
+}
