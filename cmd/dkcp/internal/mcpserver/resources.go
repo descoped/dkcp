@@ -308,7 +308,7 @@ func (s *Server) readIndex(ctx context.Context, req *mcp.ReadResourceRequest) (*
 		Trust:         *s.trust(),
 		Units:         []indexUnit{},
 		Relationships: []indexRelationship{},
-		Warnings:      append(s.gate.manifestWarnings(m), s.gate.scopeWarnings(a)...),
+		Warnings:      append(s.gate.manifestWarnings(m), s.gate.sourceWarnings(a)...),
 	}
 	for _, l := range s.gate.list(ctx, p, a) {
 		u := l.e.unit

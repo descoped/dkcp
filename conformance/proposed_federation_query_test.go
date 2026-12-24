@@ -22,14 +22,14 @@ import (
 // The totals for the federated query cases in conformance/proposed/federation,
 // see the README there.
 const (
-	wantFederatedCases = 10
-	wantFederatedOpen  = 7
+	wantFederatedCases = 12
+	wantFederatedOpen  = 9
 )
 
 // TestConformanceProposedFederatedQuery runs every case under
 // conformance/proposed/federation through the packages federation, trust,
 // validate and query. The command dkcp query runs the same cases in its own
-// module.
+// module, and there the trust_warnings of a case are compared too.
 func TestConformanceProposedFederatedQuery(t *testing.T) {
 	entries, err := os.ReadDir("proposed/federation")
 	if err != nil {

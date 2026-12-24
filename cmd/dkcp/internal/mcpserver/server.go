@@ -220,6 +220,9 @@ func New(ctx context.Context, catalog Catalog, cfg Config) (*Server, error) {
 			},
 		},
 	)
+	for _, w := range s.gate.floorWarnings(ask{at: s.today()}) {
+		log.Warn(w.Message, "code", w.Code, "source_manifest", logged(w.SourceManifest))
+	}
 	s.addResources()
 	s.addTools()
 	// Added last, so it is the outermost middleware and covers the others.

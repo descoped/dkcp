@@ -252,8 +252,10 @@ What the server does:
   `content_hash_mismatch`. Give each mirror a directory of its own: two mirrors in one directory can name each other's
   files. A name belongs to the first manifest that has it, yours first. When a declared manifest is
   not served, the answers say `federation_scope_partial` or `federation_scope_local`, and `list_manifests` gives the
-  reason. Without the flag the server says at the start, and in the warnings of `list_manifests`, that these units are
-  not served.
+  reason. One with `relationship: governs` can require attestation of yours (`propagate_to_governed`): the refusal
+  `attestation_required` has those requirements in `governing_requirements`, and the warning
+  `governed_attestation_weaker` says that your manifest asks for less. Without the flag the server says at the start,
+  and in the warnings of `list_manifests`, that these units are not served.
 - **It keeps to what the author of a unit says about loading.** The unit stays listed with the reason, and its content
   is refused: `unit_read_denied` for `authority.read: denied`, `indexing: none` or a denied `read`;
   `unit_approval_required` when a person must approve first, until `--approved-unit <id>` says that one did; and
@@ -283,6 +285,9 @@ dkcp render --rollback-check --origin github.com/acme/handbook
   file, by an absolute path, and turns the check on for both commands.
 - **It says when it could not check**: a manifest that is unsigned, has no known origin, or has neither a version nor a
   date gives the warning `rollback_not_checked` and is not trusted. A new state gives `trust_state_created`.
+- **It does not check the manifests that `manifests` declares.** With `--federation-scope declared`, `dkcp mcp` gives
+  each of them the warning `rollback_not_checked` and at most the tier `known`, so with `--require-trusted` too it serves
+  none of them. `dkcp query` and `dkcp federation` do not have the check.
 - **It never goes on without its state.** A state that is damaged, locked or not writable stops the command.
 - **To accept a publisher's step back**, repeat the command with `--accept-rollback sha256:<digest>`; the refusal prints
   the digest. It accepts that one manifest, once.

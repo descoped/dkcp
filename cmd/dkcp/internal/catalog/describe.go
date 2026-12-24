@@ -48,6 +48,7 @@ func (c *Catalog) describe(allowlist trust.Allowlist, federated bool) {
 	for _, f := range m.Manifests.Value() {
 		entry := mcpserver.FederationEntry{
 			ID: f.ID.Or(""), URL: f.URL.Or(""), Label: f.Label.Or(""), Relationship: f.Relationship.Or(""),
+			MayGovern:       f.MayGovern(),
 			HasLocalMirror:  !f.LocalMirror.IsAbsent(),
 			UpdateFrequency: f.UpdateFrequency.Or(""), VersionPin: f.VersionPin.Or(""), VersionPolicy: f.VersionPolicy.Or(""),
 		}
@@ -97,6 +98,7 @@ func describeRoot(desc *mcpserver.Manifest, m *manifest.Manifest) {
 			Required:         req.RequireAttestation.Or(false) || req.RequireAttestation.IsInvalid(),
 			TrustedProviders: req.TrustedProviders.Value(),
 			AttestationURL:   req.AttestationURL.Or(""),
+			AttestationJWKS:  req.AttestationJWKS.Or(""),
 		}
 	}
 }

@@ -2,9 +2,9 @@
 
 | | |
 |---|---|
-| Register ids | T6, T7 (with the fetch points of P7); the federation points of V6 and V10; FD19 to FD35 |
+| Register ids | T6, T7 (with the fetch points of P7); the federation points of V6 and V10; FD19 to FD36 |
 | Priority | 1 |
-| Sections of SPEC.md | §3.6 (transitive resolution, fetch limits); §14.3; §15.3; §15.8; §16.4 |
+| Sections of SPEC.md | §3.2 (`propagate_to_governed`); §3.6 (transitive resolution, fetch limits, `governs`); §14.3; §15.3; §15.8; §16.4; §16.5 (C21) |
 | Breaks a valid manifest | No |
 | Breaks an implementation | Yes, for a parser that resolves the transitive graph by itself, and for a fetcher that checks the address before connecting |
 | Adoption | Minor version |
@@ -335,6 +335,44 @@ wins over an alias (§4.2a). A sub-manifest MUST NOT take an `id` or an alias fr
 manifest, and one that the manifest-level temporal filter leaves out has no names.
 ```
 
+### Change G. The attestation floor of a governing manifest
+
+C21 puts a floor on "the governed source" and does not say which of two manifests that is, or which requirements are
+weaker (register FD36). §3.6 has the direction (`SPEC.md:774`); the description of `propagate_to_governed`
+(`SPEC.md:355`) can be read the other way round, and the attestation guide shows the edge in the governing manifest.
+
+Replaces the text of `propagate_to_governed` in §3.2:
+
+```text
+If `true`, the attestation requirements of this manifest are a floor for every manifest that
+declares it in its `manifests` block with `relationship: governs` (§3.6). The governing
+manifest needs no relationship of its own. Default: `false`.
+```
+
+Added to §3.6, after the table of `relationship` values:
+
+```text
+A consumer that resolves an active entry with `relationship: governs` compares the
+`trust.agent_requirements` of the declaring (governed) manifest with those of the declared
+(governing) one when the latter sets `propagate_to_governed: true`. The governed manifest
+declares weaker requirements when one of these holds:
+
+- the governing manifest has `require_attestation: true` and the governed one does not;
+- the governing manifest names `trusted_providers` or `attestation_url` and the governed one
+  names neither;
+- the governed manifest lists a provider that the governing one does not list;
+- the governed manifest names an `attestation_url` that the governing one does not name, or
+  names the same one with another `attestation_jwks`, or only one of the two has it.
+
+A governed manifest that names one of two ways, or fewer providers, is not weaker. A value of
+the governing manifest that cannot be read is read as its most restrictive value; one of the
+governed manifest is read as not declared. The floor only adds requirements, so it holds at
+every trust tier of the governing manifest but `failed`.
+```
+
+C21 then says "the governed manifest (the one that declares the entry)" for "the governed source", and refers to that
+list for "weaker".
+
 ## 4. Conformance
 
 - **Upstream fixtures.** None fetches. The federation pairs in `conformance/upstream/fixtures/edge-cases/` (for
@@ -358,6 +396,8 @@ manifest, and one that the manifest-level temporal filter leaves out has no name
   - The rules of Change E: a hub with one sub-manifest that is good, one whose signature fails and one outside its
     window; expected: units of the first, a warning that names the second, nothing about the third. Two manifests
     with one unit id and one score; expected: both, the hub's first.
+  - The rule of Change G: a hub and a governing manifest for each item of the list, expected: the warning; and for fewer
+    providers, for one of two ways and for a peer, expected: none. This implementation has a test for each.
   - The rules of Change F: a mirror with a unit that has the hash of the file beside it, one with the hash of another
     file and one with no hash; expected: the content of the first only. Two entries with one `url` and two windows;
     expected: the units of the entry that is active. This implementation has a test for each.

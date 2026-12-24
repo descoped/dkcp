@@ -206,6 +206,7 @@ var rules = map[Code]rule{
 
 	// The federation package.
 	FederationCompositionNotRead: {severity: SeverityWarning},
+	GovernedAttestationWeaker:    {severity: SeverityWarning},
 
 	// The query package.
 	FederationScopeLocal:   {severity: SeverityWarning},

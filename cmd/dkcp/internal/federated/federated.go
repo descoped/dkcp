@@ -2,7 +2,8 @@
 // manifests block (SPEC.md §3.6) for the commands that report on them or
 // answer from them: dkcp federation, dkcp query and dkcp mcp. What they must do
 // alike is here once: which declaring manifest may name what is fetched, which trust
-// tier a federated manifest has, and when one is not used although it was read.
+// tier a federated manifest has, when one is not used although it was read, and
+// what a governing manifest requires of the one it governs.
 //
 // Package federation reads the manifests and makes no trust decision. The
 // decisions are:
@@ -19,6 +20,9 @@
 //   - A federated manifest whose tier is failed, or that has a validation
 //     error, is not used, as the same manifest would not be served or queried
 //     by itself (finding FD29).
+//   - A declared manifest that governs the declaring one can set a floor on its
+//     attestation requirements (C21). Weaker ones give a warning
+//     (diag.GovernedAttestationWeaker, finding FD36).
 package federated
 
 import (
@@ -52,6 +56,12 @@ type Input struct {
 	Invalid  bool
 	// Allowlist is what the federated manifests are tiered with.
 	Allowlist trust.Allowlist
+	// RollbackCheck says that the operator asked for the rollback check. It is
+	// not made for a declared manifest: a history is that of an origin, a key and
+	// a project (package truststate), and two entries can name two editions of
+	// one manifest, of which the older one is no rollback. So such a manifest is
+	// at most known, and its decision says why (finding T3).
+	RollbackCheck bool
 
 	// At is the effective date of the declarations, and Now the time the
 	// manifests are validated at.
@@ -101,6 +111,8 @@ type Resolution struct {
 	// declared is the block of the first manifest alone, read by the filter of
 	// the effective date also when the session did not apply it.
 	declared federation.Declared
+	// primary is the first manifest.
+	primary *manifest.Manifest
 }
 
 // Resolve reads the declared manifests. The error is that of
@@ -147,7 +159,7 @@ func Resolve(ctx context.Context, in Input) (*Resolution, error) {
 	if err != nil {
 		return nil, err
 	}
-	r := &Resolution{Result: result, Sources: make([]Source, len(result.Sources)), declared: declared}
+	r := &Resolution{Result: result, Sources: make([]Source, len(result.Sources)), declared: declared, primary: in.Manifest}
 	for i := range result.Sources {
 		r.Sources[i] = judge(&result.Sources[i])
 	}
@@ -227,11 +239,26 @@ func judge(s *federation.Source, in Input) Source {
 		out.Refusal = trust.CodeManifestFailed
 		return out
 	}
+	if in.RollbackCheck {
+		notChecked(&out.Decision)
+	}
 	found := append(append([]diag.Diagnostic(nil), s.Diagnostics...), validate.Validate(s.Manifest, validate.Options{Now: in.Now})...)
 	if diag.HasErrors(found) {
 		out.Refusal, out.Errors = composed.CodeInvalid, diag.WithSeverity(found, diag.SeverityError)
 	}
 	return out
+}
+
+// notChecked is what trust.Decide does with a manifest for which the rollback
+// check was asked for and cannot be made.
+func notChecked(d *trust.Decision) {
+	const detail = "the rollback check is not made for a declared manifest, so it cannot be told whether it is older than one seen before"
+	d.Rollback = trust.RecencyNotChecked
+	d.Warnings = append(d.Warnings, trust.Warning{Code: trust.WarningRollbackNotChecked, Detail: detail})
+	if d.Tier == trust.TierTrusted {
+		d.Tier, d.Detail = trust.TierKnown, detail
+		d.Reasons = append(d.Reasons, trust.ReasonRollbackNotChecked)
+	}
 }
 
 // Location is where the manifest of a source was read from: the path of its

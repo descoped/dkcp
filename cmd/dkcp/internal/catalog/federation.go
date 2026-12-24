@@ -70,7 +70,7 @@ func (c *Catalog) federate(ctx context.Context, in federated.Input) error {
 			// The mirror is a copy of the manifest that is served already.
 			continue
 		}
-		if err := c.addSource(s); err != nil {
+		if err := c.addSource(s, in.Manifest); err != nil {
 			entry.Refusal = string(federation.StateMirrorUnreadable)
 			c.warnSource(s, entry.Refusal, "is not served, its directory cannot be opened: "+err.Error())
 		} else if !s.Usable() {
@@ -87,8 +87,9 @@ func (c *Catalog) federate(ctx context.Context, in federated.Input) error {
 }
 
 // addSource adds the manifest of a source: with its units when it is used, and
-// with its verdict alone when its tier is failed.
-func (c *Catalog) addSource(s *federated.Source) error {
+// with its verdict alone when its tier is failed. declaring is the manifest that
+// declares it.
+func (c *Catalog) addSource(s *federated.Source, declaring *manifest.Manifest) error {
 	out := &source{desc: mcpserver.Manifest{ID: s.Entry.ID, Trust: tierOf(s.Decision)}, model: s.Manifest, decision: s.Decision}
 	switch {
 	case s.Usable():
@@ -105,6 +106,13 @@ func (c *Catalog) addSource(s *federated.Source) error {
 		return err
 	}
 	describeRoot(&out.desc, s.Manifest)
+	if f := federated.FloorOf(s.Manifest, declaring); f != nil {
+		out.desc.Floor = &mcpserver.Floor{Weaker: f.Weaker, Attestation: mcpserver.Attestation{Required: f.RequireAttestation,
+			TrustedProviders: f.TrustedProviders, AttestationURL: f.AttestationURL, AttestationJWKS: f.AttestationJWKS}}
+	}
+	for _, w := range s.Decision.Warnings {
+		c.warnSource(s, w.Code, "is served, and the decision about its trust says: "+w.Detail)
+	}
 	for _, d := range s.Diagnostics {
 		if d.Code == diag.FederationCompositionNotRead {
 			c.warnSource(s, string(d.Code), "has includes, and their units are not served")

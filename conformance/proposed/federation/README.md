@@ -1,7 +1,7 @@
 # Federated query cases
 
 Cases for `federation_scope: declared` (SPEC §15.8): one question asked of a manifest and of the manifests it
-declares. Upstream has no such family. Each case pins one rule of findings FD29 to FD32 in
+declares. Upstream has no such family. Each case pins one rule of findings FD29 to FD32 and FD36 in
 [`docs/spec-findings.md`](../../../docs/spec-findings.md). Every expected value was derived by hand, and the derivation
 is in the file.
 
@@ -23,3 +23,6 @@ not fetched. No key is trusted.
 - `excluded` lists every unit of every manifest that took part and is not a result.
 - An id in `load_order` is `<manifests id>#<unit id>` for a unit of a declared manifest.
 - `warnings` is always present: which manifests took part is what most cases are about.
+- `trust_warnings`, where a case has it, lists the codes of the warnings about trust between the manifests. They are not
+  part of the response of a query: a consumer that makes trust decisions gives them beside it, and a query library alone
+  skips the key.

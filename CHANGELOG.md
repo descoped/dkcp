@@ -773,6 +773,21 @@ The second code review, of the tools:
   units has the warning `federation_scope_partial` or `federation_scope_local`. `load_order` names a unit of a declared
   manifest `<source_manifest>#<id>`, and so does `unit_id` in the usage log. An expired or superseded manifest no longer
   keeps an id from its successor (FD34).
+- MCP server: `content_refusal` of a search result is about today for a search with `as_of` too, as `get_unit` is. A
+  unit outside its window now, and one whose id another manifest has now, no longer look readable (finding M11).
+- `dkcp query --federation-scope declared` prints the warnings of the trust decision about the queried manifest and about
+  each declared one that took part, as `dkcp federation` does. A manifest fetched from a URL that its `serving.manifest` does not list was used
+  without a word: `serving_url_not_declared` (C22).
+- `dkcp mcp` with `--rollback-check` and `--federation-scope declared`: a declared manifest is at most `known`, with the
+  reason and the warning `rollback_not_checked`, because the check is not made for it (finding T3). An older mirror with
+  a valid signature was `trusted` without a word. With `--require-trusted` as well, no declared manifest is served.
+- `dkcp mcp` prints the other warnings of the trust decision about a declared manifest too.
+- The attestation floor of a governing manifest (C21, finding FD36): when a manifest declared with `relationship: governs`
+  sets `propagate_to_governed` and this manifest asks for less attestation, `dkcp federation`, `dkcp query
+  --federation-scope declared` and `dkcp mcp --federation-scope declared` give the new warning
+  `governed_attestation_weaker`. It changes no exit code.
+- MCP server: the refusal `attestation_required` has the requirements of the governing manifests in
+  `governing_requirements`, and `attestation_jwks` beside `attestation_url`.
 
 - `dkcp eval generate`: a model writes questions for units, as cases of `.kcp/eval.yaml` that are marked
   `x-dkcp-review: draft`. New cases go to the end of the file and every other byte stays. A manifest that is called

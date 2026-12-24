@@ -58,6 +58,9 @@ func federate(c checked, m *manifest.Manifest, q federationRequest) (federatedQu
 	if !decision.ServingAllowed() {
 		warn(trust.CodeManifestFailed, "a consumer that decides on trust refuses this manifest: "+decision.Detail, "")
 	}
+	for _, w := range decision.Warnings {
+		warn(w.Code, w.Detail, "")
+	}
 	if *q.flags.fetch && !federated.MayFetch(decision, q.checked.invalid()) {
 		warn(federation.CauseFetchNotAllowed, "nothing was fetched for this manifest: its trust tier is "+string(decision.Tier)+
 			reasonList(tierReasons(decision))+", and only a trusted manifest may name what is fetched", "")
@@ -68,6 +71,9 @@ func federate(c checked, m *manifest.Manifest, q federationRequest) (federatedQu
 		out.manifests = append(out.manifests, declaredManifest{
 			ID: s.Entry.ID, ReadFrom: from, Tier: string(s.Decision.Tier), TierReasons: tierReasons(s.Decision),
 		})
+		for _, w := range s.Decision.Warnings {
+			warn(w.Code, w.Detail, from)
+		}
 		for _, d := range diag.WithSeverity(s.Diagnostics, diag.SeverityWarning) {
 			// The other warnings are for "dkcp validate" of that manifest.
 			if d.Code == diag.FederationCompositionNotRead {
@@ -77,6 +83,9 @@ func federate(c checked, m *manifest.Manifest, q federationRequest) (federatedQu
 		}
 	}
 	for i := range res.Sources {
+		if text := res.WeakerThanFloor(i, q.path); text != "" {
+			warn(string(diag.GovernedAttestationWeaker), text, "")
+		}
 		s := &res.Sources[i]
 		if s.Depth == 1 && !s.Pin.Satisfied() {
 			warn(string(s.Pin.Code), "the manifest declared as '"+diag.Clip(s.Entry.ID, diag.MaxValueLength)+"' has the version '"+

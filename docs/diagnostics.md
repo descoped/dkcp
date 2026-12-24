@@ -15,7 +15,7 @@ beside it may. Tests, CI scripts and other programs match the code.
   in [`spec-findings.md`](spec-findings.md).
 - Two packages may use one word for the same thing; such a code is listed under each.
 
-883 codes in 22 packages.
+884 codes in 22 packages.
 
 ## Reading and validating a manifest
 
@@ -250,6 +250,7 @@ The diagnostics of `dkcp validate`, from the packages `document`, `manifest` and
 | `eval_unit_unknown` | error | A case names a unit that the manifest does not have. An alias is not an id. |  |
 | `eval_not_editable` | error | The file of cases is right, and it is written in a form that a case cannot be added to without changing another line, such as a list behind an anchor. |  |
 | `federation_composition_not_read` | warning | A manifest that was read through a manifests entry includes others (SPEC §3.11), and federation does not read them. The units of the source are the ones the file declares itself, so units its author published are missing. | SPEC §3.11 |
+| `governed_attestation_weaker` | warning | A manifest that is declared with the relationship governs, or with one that is not known, passes its trust.agent_requirements on (propagate_to_governed), and the manifest that declares it asks for less attestation: it does not require one, or accepts a provider, an attestation_url or an attestation_jwks that the governing manifest does not (C21, SPEC.md:4798-4803, finding FD36). | SPEC.md:4798-4803; finding FD36 |
 | `list_entry_duplicate` | warning | A list of names holds the same name twice. The path is that of the later entry. The specification does not say that such a list is a set (finding A11), so Options.Strict does not raise it. | finding A11 |
 | `render_tier_failed` | error | The trust tier of the manifest is failed, so nothing is emitted (SPEC §16.1, C2). | SPEC §16.1 |
 | `render_decision_mismatch` | error | The trust decision was not made for the manifest that is to be rendered. |  |

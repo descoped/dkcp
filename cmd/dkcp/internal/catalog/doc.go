@@ -33,8 +33,10 @@
 // else. The mirrors are watched, and no unit gives one out. The content of a unit
 // of a mirror is served only when it has the content_hash of the unit (see
 // loadSource). The rollback check is made for the manifest itself and for no
-// source. Without the option a manifest with a manifests block is served without
-// the units of the manifests it names, and [Catalog.Warnings] says so.
+// source: with Options.Rollback a source is at most known, with the reason
+// rollback_not_checked. Without Options.Federated a manifest with a manifests
+// block is served without the units of the manifests it names, and
+// [Catalog.Warnings] says so.
 //
 // The catalog has no gate of its own beyond trust: which units a client may
 // know of is decided by package mcpserver, which passes the units of a search

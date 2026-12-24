@@ -1,0 +1,32 @@
+{
+  "results": [
+    {
+      "unit_id": "local",
+      "source_manifest": null,
+      "score": 3,
+      "match_reason": [
+        "intent"
+      ]
+    },
+    {
+      "unit_id": "policy",
+      "source_manifest": "policies",
+      "score": 3,
+      "match_reason": [
+        "intent"
+      ]
+    }
+  ],
+  "excluded": [],
+  "load_order": [
+    "local",
+    "policies#policy"
+  ],
+  "warnings": [],
+  "trust_warnings": [],
+  "_finding": [
+    "FD36"
+  ],
+  "_open": true,
+  "_derivation": "The same two manifests with the requirements in hub, the declaring one. By SPEC.md:774 policies governs hub and not the other way round, so propagate_to_governed in hub reaches no manifest here, and policies requires nothing that hub could be weaker than. A consumer that reads the edge in the other direction warns here and not in governing-manifest-asks-for-more."
+}

@@ -566,6 +566,103 @@ func TestQueryDeclaredWarningsNameTheFile(t *testing.T) {
 	}
 }
 
+// TestQueryDeclaredTrustWarnings: what the trust decision about a declared
+// manifest warns of is in the answer, with the place it was read from. A
+// manifest that came from a URL its serving.manifest does not list needs a
+// warning that names both (C22, SPEC §3.12), also when it is unsigned and has
+// no tier to lower.
+func TestQueryDeclaredTrustWarnings(t *testing.T) {
+	const wrongURL = "https://other.example/k.yaml"
+	emptyProject(t)
+	w := newWeb(t)
+	w.files["https://a.example/knowledge.yaml"] = leaf("a", "one", "What is a?", "serving: {manifest: [\""+wrongURL+"\"]}\n")
+	writeFile(t, "m.yaml", leaf("m", "two", "What is m?", "trust: {content_integrity: {signing: {enabled: true}}}\n"))
+	args := signedHub(t, hub([2]string{"a", ""}, [2]string{"m", "    local_mirror: m.yaml\n"}))
+	code, out, errOut := runWithFetcher(t, fixedClock, w.open,
+		append([]string{"query", "--json", "--federation-scope", "declared", "--fetch", "--term", "what is"}, args...)...)
+	doc := decodeQuery(t, out)
+	if code != ExitOK || len(doc.Results) != 2 {
+		t.Fatalf("exit %d, stdout %s, stderr %s", code, out, errOut)
+	}
+	var got []string
+	for _, d := range doc.Warnings {
+		got = append(got, d.Source+" "+string(d.Code))
+		if d.Code == diag.Code(trust.WarningServingURLNotDeclared) &&
+			(!strings.Contains(d.Message, wrongURL) || !strings.Contains(d.Message, "https://a.example/knowledge.yaml")) {
+			t.Errorf("the warning does not name both URLs: %s", d.Message)
+		}
+	}
+	wantList(t, "warnings", got, "https://a.example/knowledge.yaml "+trust.WarningServingURLNotDeclared,
+		"m.yaml "+trust.WarningSigningDeclaredEnvelopeAbsent)
+}
+
+// TestQueryDeclaredOwnTrustWarnings: the decision about the queried manifest
+// is made in this scope too, and its warnings are in the answer.
+func TestQueryDeclaredOwnTrustWarnings(t *testing.T) {
+	emptyProject(t)
+	writeFile(t, "m.yaml", leaf("m", "two", "What is m?", ""))
+	writeFile(t, "knowledge.yaml", leaf("own", "one", "What is this?", "trust: {content_integrity: {signing: {enabled: true}}}\n"+
+		"manifests:\n  - {id: m, url: \"https://m.example/knowledge.yaml\", local_mirror: m.yaml}\n"))
+	code, out, errOut := run(t, "query", "--json", "--federation-scope", "declared", "--term", "what is")
+	doc := decodeQuery(t, out)
+	if code != ExitOK || len(doc.Results) != 2 {
+		t.Fatalf("exit %d, stdout %s, stderr %s", code, out, errOut)
+	}
+	if len(doc.Warnings) != 1 || doc.Warnings[0].Code != diag.Code(trust.WarningSigningDeclaredEnvelopeAbsent) || doc.Warnings[0].Source != "" {
+		t.Errorf("warnings: %+v", doc.Warnings)
+	}
+}
+
+// TestGovernedAttestationFloor (C21, finding FD36): dkcp federation and dkcp
+// query warn when a declared manifest that governs this one passes stronger
+// attestation requirements on. The warning names both manifests and changes no
+// exit code: the entry and its manifest are as declared, and the units are used.
+func TestGovernedAttestationFloor(t *testing.T) {
+	const (
+		demands = "trust: {agent_requirements: {require_attestation: true, trusted_providers: [agents.example.com], propagate_to_governed: %s}}\n"
+		mirror  = "    local_mirror: org.yaml\n    relationship: "
+	)
+	same := fmt.Sprintf(demands, "false")
+	for name, tt := range map[string]struct {
+		entry, propagate, own string
+		want                  bool
+	}{
+		"nothing declared":        {mirror + "governs\n", "true", "", true},
+		"one more provider":       {mirror + "governs\n", "true", strings.Replace(same, "com]", "com, other.example]", 1), true},
+		"a misspelt relationship": {mirror + "govern\n", "true", "", true},
+		"the same requirements":   {mirror + "governs\n", "true", same, false},
+		"not passed on":           {mirror + "governs\n", "false", "", false},
+		"a peer":                  {mirror + "peer\n", "true", "", false},
+		"an entry that has ended": {mirror + "governs\n    temporal: {valid_until: \"2020-01-01\"}\n", "true", "", false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			emptyProject(t)
+			writeFile(t, "org.yaml", leaf("org", "rules", "What is ruled?", fmt.Sprintf(demands, tt.propagate)))
+			writeFile(t, "knowledge.yaml", hub([2]string{"org", tt.entry})+tt.own)
+			check := func(command string, exit int, ds []diag.Diagnostic) {
+				if exit != ExitOK {
+					t.Errorf("%s: exit %d", command, exit)
+				}
+				if got := diag.Has(ds, diag.GovernedAttestationWeaker); got != tt.want {
+					t.Errorf("%s: warned %v, want %v: %v", command, got, tt.want, ds)
+				}
+				for _, d := range ds {
+					if d.Code == diag.GovernedAttestationWeaker && (!strings.Contains(d.Message, "'org'") || !strings.Contains(d.Message, "knowledge.yaml")) {
+						t.Errorf("%s: the warning does not name both manifests: %s", command, d.Message)
+					}
+				}
+			}
+			report, exit := federationOf(t, noFetcher(t))
+			if report.Manifests[0].Outcome != outcomeOK {
+				t.Errorf("the outcome is %s", report.Manifests[0].Outcome)
+			}
+			check("federation", exit, report.Manifests[0].Diagnostics)
+			exit, out, _ := runWithClock(t, fixedClock(), "query", "--json", "--federation-scope", "declared", "Where do I start?")
+			check("query", exit, decodeQuery(t, out).Warnings)
+		})
+	}
+}
+
 // TestQueryDeclaredPinIsAWarning: a version_pin that does not hold is reported
 // and the units are used (SPEC §3.6).
 func TestQueryDeclaredPinIsAWarning(t *testing.T) {
@@ -641,6 +738,7 @@ func TestQueryAnswersTheProposedFederationCases(t *testing.T) {
 				}
 				LoadOrder []string `json:"load_order"`
 				Warnings  []string
+				Trust     []string `json:"trust_warnings"`
 			}
 			if err := json.Unmarshal([]byte(readFile(t, filepath.Join(dir, "expected.json"))), &want); err != nil {
 				t.Fatal(err)
@@ -665,11 +763,11 @@ func TestQueryAnswersTheProposedFederationCases(t *testing.T) {
 			for _, w := range doc.Warnings {
 				got = append(got, string(w.Code))
 			}
-			wantList(t, "answer", got, append(expected, want.Warnings...)...)
+			wantList(t, "answer", got, append(append(expected, want.Warnings...), want.Trust...)...)
 			wantList(t, "load order", doc.LoadOrder, want.LoadOrder...)
 		})
 	}
-	if ran != 10 {
-		t.Errorf("%d cases, want 10", ran)
+	if ran != 12 {
+		t.Errorf("%d cases, want 12", ran)
 	}
 }
