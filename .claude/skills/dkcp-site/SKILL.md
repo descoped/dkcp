@@ -54,8 +54,8 @@ Defaults, open to change by the owner:
 - **The code is the source.** README, comments and existing pages may be stale.
 - **Examples:** run every command with `bin/dkcp` (`just build`) in a temporary project, not in this repository. Shorten
   output only with a line `...`.
-- **Releases:** before the first release, document the build from source only. No Homebrew, `go install` or download
-  command that fails.
+- **Releases:** document the latest published release. After each release, change the version in `getting-started.md`,
+  `go-library.md` and `ci.md` (there also the checksum). `go install` does not work.
 - **LLM features:** state the provider of the example, or use a local server. Never publish invented output or a key.
 - **Signatures:** a signature authenticates the signer and the manifest bytes. It does not cover the correctness of the
   documents.

@@ -7,10 +7,10 @@ order: 140
 # Go library
 
 The Go module `github.com/descoped/dkcp` parses, validates, queries and verifies Knowledge Context Protocol (KCP)
-manifests. It requires Go 1.27 or later. There is no release yet. Install the current version of the main branch:
+manifests. It requires Go 1.27 or later.
 
 ```sh
-go get github.com/descoped/dkcp@main
+go get github.com/descoped/dkcp@v0.1.0
 ```
 
 ## Example
@@ -156,8 +156,8 @@ content safe to follow as instructions.
 
 ## Limitations
 
-- The API can change before the first release.
+- The API can change before version 1.0.
 - Only the `federation` package can send network requests, and only if the program passes it a `Fetcher`.
 - The library calls no LLM. [LLM-assisted authoring](ai-authoring.md) is in a separate module,
   `github.com/descoped/dkcp/author`.
-- Not supported: importing the `author` module from another project before the first release.
+- Not supported: importing the `author` module from another project.

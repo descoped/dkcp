@@ -111,7 +111,7 @@ func TestReleaseNotes(t *testing.T) {
 	}
 	changelog := filepath.Join(t.TempDir(), "CHANGELOG.md")
 	text := "# Changelog\n\n## [Unreleased]\n\n- next\n\n## [0.1.10] - 2027-02-02\n\n- ten\n\n" +
-		"## [0.1.1] - 2027-01-02\n\n### Fixed\n\n- one\n  and more\n- two\n\nA\nB\n\n```sh\na\nb\n```\n\n## [0.1.0] - 2027-01-01\n"
+		"## [0.1.1] - 2027-01-02\r\n\n### Fixed\n- one\r\n  and more\n- two\n\nA\nB\n\n```sh\n## a\nb\n```\n\n## [0.1.0] - 2027-01-01\n"
 	if err := os.WriteFile(changelog, []byte(text), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -120,7 +120,7 @@ func TestReleaseNotes(t *testing.T) {
 		ok            bool
 	}{
 		{"0.1.10", "- ten\n\n", true},
-		{"0.1.1", "### Fixed\n\n- one and more\n- two\n\nA B\n\n```sh\na\nb\n```\n\n", true},
+		{"0.1.1", "### Fixed\n- one and more\n- two\n\nA B\n\n```sh\n## a\nb\n```\n\n", true},
 		{"0.1.0", "", false},
 		{"0.2.0", "", false},
 	} {
@@ -128,6 +128,57 @@ func TestReleaseNotes(t *testing.T) {
 		if (err == nil) != tc.ok || string(out) != tc.want {
 			t.Errorf("%s: %q, error %v; want %q, ok %v", tc.version, out, err, tc.want, tc.ok)
 		}
+	}
+}
+
+func TestCheckCask(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("a shell script for macOS and Linux")
+	}
+	mac, arm, amd, other := strings.Repeat("a", 64), strings.Repeat("b", 64), strings.Repeat("c", 64), strings.Repeat("d", 64)
+	cask := `cask "dkcp" do
+  version "0.2.0"
+
+  on_macos do
+    sha256 "` + mac + `"
+
+    url "https://example.com/v#{version}/dkcp_#{version}_darwin_arm64.tar.gz"
+  end
+  on_linux do
+    on_arm do
+      sha256 "` + arm + `"
+      url "https://example.com/v#{version}/dkcp_#{version}_linux_arm64.tar.gz"
+    end
+    on_intel do
+      sha256 "` + amd + `"
+      url "https://example.com/v#{version}/dkcp_#{version}_linux_amd64.tar.gz"
+    end
+  end
+end
+`
+	sums := mac + "  dkcp_0.2.0_darwin_arm64.tar.gz\n" + amd + "  dkcp_0.2.0_linux_amd64.tar.gz\n" + arm + "  dkcp_0.2.0_linux_arm64.tar.gz\n"
+	for _, tc := range []struct {
+		name, cask, version, sums, says string
+	}{
+		{"the cask of the release", cask, "0.2.0", sums, ""},
+		{"an older cask", cask, "0.3.0", strings.ReplaceAll(sums, "0.2.0", "0.3.0"), "has version 0.2.0, not 0.3.0"},
+		{"another checksum", strings.Replace(cask, amd, other, 1), "0.2.0", sums, "checksum of linux_amd64"},
+		{"checksums of two platforms exchanged", strings.NewReplacer(arm, amd, amd, arm).Replace(cask), "0.2.0", sums, "checksum of linux_"},
+		{"no archive in the release", cask, "0.2.0", strings.Replace(sums, "darwin", "other", 1), "no archive for darwin_arm64"},
+		{"an empty cask", "", "0.2.0", sums, "not 0.2.0"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			dir := t.TempDir()
+			for name, text := range map[string]string{"cask": tc.cask, "sums": tc.sums} {
+				if err := os.WriteFile(filepath.Join(dir, name), []byte(text), 0o600); err != nil {
+					t.Fatal(err)
+				}
+			}
+			out, err := exec.Command("/bin/sh", "check-cask.sh", filepath.Join(dir, "cask"), tc.version, filepath.Join(dir, "sums")).CombinedOutput()
+			if (err == nil) != (tc.says == "") || !strings.Contains(string(out), tc.says) {
+				t.Errorf("error %v, output %q, want output with %q", err, out, tc.says)
+			}
+		})
 	}
 }
 

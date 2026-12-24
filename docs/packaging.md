@@ -10,7 +10,7 @@ order: 70
 [`.goreleaser.yaml`](../.goreleaser.yaml) in one run. `dkcp` is pure Go: one machine cross-compiles for every platform,
 and the binary has no system library dependencies.
 
-**There is no release yet.** GoReleaser cannot upload files: its release is disabled and the Homebrew cask is only
+GoReleaser cannot upload files: its release is disabled and the Homebrew cask is only
 written to `dist/`. `TestNothingCanBeUploaded` enforces this. The [release workflow](#release-workflow) creates the
 GitHub release.
 
@@ -22,7 +22,7 @@ GitHub release.
 | `dkcp_<version>_linux_<arch>.tar.gz` | all Linux distributions, amd64 and arm64 |
 | `dkcp_<version>_linux_<arch>.deb` | Debian, Ubuntu and derivatives, amd64 and arm64 |
 | `dkcp_<version>_linux_<arch>.apk` | Alpine, amd64 and arm64 |
-| `homebrew/Casks/dkcp.rb` | Homebrew cask for macOS and Linux, intended for `descoped/homebrew-tap` |
+| `homebrew/Casks/dkcp.rb` | Homebrew cask for macOS and Linux; not uploaded, the tap updates its own copy |
 | `SHA256SUMS` | SHA-256 checksums of all archives and packages |
 
 Every archive and package contains the binary, `LICENSE` and `THIRD_PARTY_NOTICES.txt`. Archives also contain
@@ -70,12 +70,21 @@ Before the tag, a pull request changes the heading `## [Unreleased]` in `CHANGEL
 4. `draft`: creates a build provenance attestation for each file and a **draft** GitHub release, with the changelog
    section as release notes.
 
-The files are not public until a person publishes the draft. The cask is an artifact of the workflow run and goes into
-the tap after that.
+The files are not public until a person publishes the draft. Publishing starts the workflow again:
+
+5. `cask`: waits until the cask in [`descoped/homebrew-tap`](https://github.com/descoped/homebrew-tap) has the version
+   and the checksums of the release. The workflow `update-dkcp` in the tap looks for a new release every 15 minutes,
+   verifies the attestations and updates the cask. The two repositories share no credential.
+6. `homebrew`: installs the cask and runs the smoke test on macOS 26 and on Linux amd64 and arm64.
+
+The tap is a required part of every release: `check` rejects a tag while the cask is not at the latest release. A
+prerelease is not added to the tap.
+
+After a release, update the version, and in `ci.md` the checksum, in the documentation.
 
 Started manually, the workflow is a dry run: it builds a snapshot, tests it and creates no release. It signs ad hoc by
 default. With the option `notarise`, available on `main` only, it uses the Developer ID certificate and Apple's notary
-service.
+service. With the option `homebrew`, it only runs `cask` and `homebrew` for the latest release.
 
 ## Reproducible builds
 
@@ -121,6 +130,5 @@ to the module root. A module without a licence file is an error.
 
 ## Not yet available
 
-- **Releases.** There is no tag or download.
 - **Signatures of the Linux packages.** `apk` requires `--allow-untrusted`.
-- **Distribution channels.** The cask is not in the tap. There is no apt or apk repository.
+- **Package repositories.** There is no apt or apk repository.

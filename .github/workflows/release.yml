@@ -1,10 +1,12 @@
 name: release
 
 # Builds the archives and packages of a release, signs and notarises the macOS binary, installs every file and creates
-# a DRAFT GitHub release. A person publishes the draft. See docs/packaging.md.
+# a DRAFT GitHub release. A person publishes the draft. Publishing starts the workflow again: it waits until the cask in
+# descoped/homebrew-tap has the release and installs it with Homebrew. See docs/packaging.md.
 #
 # A tag v<version> starts a release. Started by hand, the workflow is a dry run: it builds a snapshot and creates no
-# release. The dry run signs ad hoc, or with the Developer ID when "notarise" is selected (from main only).
+# release. The dry run signs ad hoc, or with the Developer ID when "notarise" is selected (from main only). With
+# "homebrew" it only checks the cask for the latest release.
 #
 # Secrets, used by the job "build" only:
 #   DEVELOPER_ID_P12_BASE64, DEVELOPER_ID_P12_PASSWORD   the Developer ID Application certificate with its key
@@ -12,10 +14,16 @@ name: release
 on:
   push:
     tags: ['v*']
+  release:
+    types: [published]
   workflow_dispatch:
     inputs:
       notarise:
         description: Sign with the Developer ID and notarise (from main only)
+        type: boolean
+        default: false
+      homebrew:
+        description: Only check the Homebrew installation of the latest release
         type: boolean
         default: false
 
@@ -36,6 +44,7 @@ env:
 
 jobs:
   check:
+    if: github.event_name != 'release' && !inputs.homebrew
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -64,6 +73,17 @@ jobs:
           runs=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow ci.yml --branch main --commit "$GITHUB_SHA" \
             --status success --json databaseId --jq length)
           [ "$runs" -ge 1 ] || fail "ci has not succeeded on main for $GITHUB_SHA"
+      # No release while Homebrew does not have the one before it.
+      - name: Check that the Homebrew tap has the latest release
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          latest=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)
+          gh release download "$latest" --repo "$GITHUB_REPOSITORY" --pattern SHA256SUMS --dir "$RUNNER_TEMP"
+          gh api repos/descoped/homebrew-tap/contents/Casks/dkcp.rb -H 'Accept: application/vnd.github.raw' \
+            >"$RUNNER_TEMP/dkcp.rb"
+          packaging/check-cask.sh "$RUNNER_TEMP/dkcp.rb" "${latest#v}" "$RUNNER_TEMP/SHA256SUMS"
 
   build:
     needs: check
@@ -146,13 +166,6 @@ jobs:
           if-no-files-found: error
           compression-level: 0
           retention-days: 14
-      # For descoped/homebrew-tap, after the release is published.
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
-        with:
-          name: homebrew-cask
-          path: dist/homebrew/Casks/dkcp.rb
-          if-no-files-found: error
-          retention-days: 90
 
   # Every file of the release is installed and run on the processor it is for.
   install:
@@ -212,3 +225,62 @@ jobs:
           gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --draft --verify-tag "${prerelease[@]}" \
             --title "dkcp ${TAG#v}" --notes-file "$RUNNER_TEMP/notes.md" dist/*
           echo "Created the draft release $TAG. It is not public until a person publishes it." >>"$GITHUB_STEP_SUMMARY"
+
+  # The workflow update-dkcp of descoped/homebrew-tap updates the cask; it looks for a new release every 15 minutes.
+  # This job writes nothing there. A prerelease is not in the tap.
+  cask:
+    if: inputs.homebrew || (github.event_name == 'release' && !github.event.release.prerelease)
+    runs-on: ubuntu-latest
+    timeout-minutes: 130
+    outputs:
+      version: ${{ steps.wait.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Wait until the cask has the release
+        id: wait
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          [ -n "$TAG" ] || TAG=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)
+          echo "version=${TAG#v}" >>"$GITHUB_OUTPUT"
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern SHA256SUMS --dir "$RUNNER_TEMP"
+          # A schedule of GitHub can be late, so the limit is two hours.
+          for _ in $(seq 120); do
+            if gh api repos/descoped/homebrew-tap/contents/Casks/dkcp.rb -H 'Accept: application/vnd.github.raw' \
+              >"$RUNNER_TEMP/dkcp.rb" &&
+              packaging/check-cask.sh "$RUNNER_TEMP/dkcp.rb" "${TAG#v}" "$RUNNER_TEMP/SHA256SUMS"; then
+              exit 0
+            fi
+            sleep 60
+          done
+          echo "::error::the cask is not at $TAG; see the workflow update-dkcp in descoped/homebrew-tap"
+          exit 1
+
+  homebrew:
+    needs: cask
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-26, ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    env:
+      VERSION: ${{ needs.cask.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install with Homebrew on macOS
+        if: runner.os == 'macOS'
+        run: |
+          brew install --cask descoped/tap/dkcp
+          packaging/smoke.sh "$(brew --prefix)/bin/dkcp" "$VERSION"
+      - name: Install with Homebrew on Linux
+        if: runner.os == 'Linux'
+        run: |
+          docker run --rm --volume "$PWD/packaging:/packaging:ro" --env VERSION ghcr.io/homebrew/brew:latest sh -euc '
+            brew install --cask descoped/tap/dkcp
+            /packaging/smoke.sh "$(brew --prefix)/bin/dkcp" "$VERSION"'

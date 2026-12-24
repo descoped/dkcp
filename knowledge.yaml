@@ -125,10 +125,10 @@ units:
     x-dkcp-review: scaffold
     content_hash:
       algorithm: sha256
-      value: b89a089803732038de67fb214cc5a08b3f3934a58457010e1719452ebbbd8c81
+      value: 702ca59b953941305fbea717a7dfceec4839ff6a0e18f686834dc84794529aea
     hints:
-      size_bytes: 6619
-      token_estimate: 1655
+      size_bytes: 7238
+      token_estimate: 1810
       token_estimate_method: estimated
   - id: spec-changes
     path: docs/proposals/spec-changes/README.md
@@ -268,10 +268,10 @@ units:
     x-dkcp-review: draft
     content_hash:
       algorithm: sha256
-      value: 52be4356db5e4010e0345444dcd571ca9b62e80b94ca568143d5a5ff42034e80
+      value: 353fe051d54a4b8ead87b7c4cd7516cd40f9cac612b0810e04cf299b7656011a
     hints:
-      size_bytes: 3973
-      token_estimate: 994
+      size_bytes: 5415
+      token_estimate: 1354
       token_estimate_method: estimated
   - id: write-manifest
     path: docs/user/manifest.md
@@ -319,10 +319,10 @@ units:
     x-dkcp-review: draft
     content_hash:
       algorithm: sha256
-      value: 622dda253d91ae83dd1f9d025b9a0bb1daa3f41c3746e50b395b3e98c55a8467
+      value: afd583777c0b14a77e071c7ae6c17806fba00e6ae101493db3165f59aa33edfd
     hints:
-      size_bytes: 3727
-      token_estimate: 932
+      size_bytes: 3721
+      token_estimate: 931
       token_estimate_method: estimated
   - id: mcp-server
     path: docs/user/mcp-server.md
@@ -489,10 +489,10 @@ units:
     x-dkcp-review: draft
     content_hash:
       algorithm: sha256
-      value: af884dd474d3b673b0f6b5779950eb1a5d07b455be56eb2248ad027b9a8e3c01
+      value: 7f4ed2a3a95c71a09c449ed79a5c99a42917eca5502146f93e2e999391d019f6
     hints:
-      size_bytes: 5371
-      token_estimate: 1343
+      size_bytes: 5269
+      token_estimate: 1318
       token_estimate_method: estimated
   - id: architecture
     path: docs/developer/architecture.md
@@ -529,6 +529,6 @@ units:
       token_estimate: 490
       token_estimate_method: estimated
 hints:
-  total_token_estimate: 175344
+  total_token_estimate: 175833
   unit_count: 30
 updated: "2026-12-24"

@@ -66,8 +66,8 @@ on that manifest.
 
 ## GitHub Actions
 
-dkcp has no release yet, so the workflow builds it from source. Replace `<commit>` with a dkcp commit hash to pin the
-version.
+The workflow downloads a release and verifies its checksum. `SHA256SUMS` in each
+[release](https://github.com/descoped/dkcp/releases) contains the checksums.
 
 ```yaml
 name: knowledge
@@ -77,23 +77,22 @@ permissions:
 jobs:
   check:
     runs-on: ubuntu-latest
+    env:
+      DKCP_VERSION: 0.1.0
+      DKCP_SHA256: 04bfec4d55ae1f922f757bf9818ab4d655a7e57ba7839c4b57047463adcea280
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
-        with:
-          repository: descoped/dkcp
-          ref: <commit>
-          path: .dkcp
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5  # v7.1.0
-        with:
-          go-version-file: .dkcp/cmd/dkcp/go.mod
-          cache-dependency-path: .dkcp/cmd/dkcp/go.sum
-      - run: go build -o "$RUNNER_TEMP/dkcp" .
-        working-directory: .dkcp/cmd/dkcp
+      - name: Install dkcp
+        working-directory: ${{ runner.temp }}
+        run: |
+          file=dkcp_${DKCP_VERSION}_linux_amd64.tar.gz
+          curl -fsSLO "https://github.com/descoped/dkcp/releases/download/v$DKCP_VERSION/$file"
+          echo "$DKCP_SHA256  $file" | sha256sum --check
+          tar -xzf "$file" dkcp
       - run: $RUNNER_TEMP/dkcp check --strict
 ```
 
-`dkcp check` does not scan directories whose name starts with a dot, such as `.dkcp`.
+`dkcp check` does not scan directories whose name starts with a dot.
 
 ## Line endings
 

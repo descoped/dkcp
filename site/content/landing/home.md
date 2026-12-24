@@ -216,14 +216,12 @@ A register of ambiguities in the specification, each with a proposed change and 
 
 ## Installation
 
-Requires Go 1.27 or later. Binary packages are not available before the first release.
+Homebrew on macOS (Apple silicon) and Linux. Packages for Debian, Ubuntu and Alpine, and archives for macOS and Linux.
 
 [Getting started](/docs/user/getting-started/)
 
 ```sh
-git clone https://github.com/descoped/dkcp.git
-cd dkcp/cmd/dkcp
-go build -o ../../bin/dkcp .
+brew install --cask descoped/tap/dkcp
 ```
 
 <!-- label: Create, query and check a manifest -->

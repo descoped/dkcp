@@ -1,17 +1,70 @@
 ---
 title: "Getting started"
-description: "Build dkcp from source, generate a Knowledge Context Protocol (KCP) manifest, query it and check it for drift."
+description: "Install dkcp, generate a Knowledge Context Protocol (KCP) manifest, query it and check it for drift."
 order: 10
 ---
 
 # Getting started
 
-Build dkcp, generate a Knowledge Context Protocol (KCP) manifest for a project and query it. An LLM provider is not
+Install dkcp, generate a Knowledge Context Protocol (KCP) manifest for a project and query it. An LLM provider is not
 required.
 
 ## Installation
 
-Requirements: Git and Go 1.27 or later. dkcp has no release yet. Build it from source:
+### Homebrew
+
+On macOS (Apple silicon) and Linux:
+
+```sh
+brew install --cask descoped/tap/dkcp
+```
+
+`brew upgrade --cask dkcp` installs a new version.
+
+### Debian and Ubuntu
+
+Replace `amd64` with `arm64` on ARM processors.
+
+```sh
+curl -fLO https://github.com/descoped/dkcp/releases/download/v0.1.0/dkcp_0.1.0_linux_amd64.deb
+sudo apt install ./dkcp_0.1.0_linux_amd64.deb
+```
+
+### Alpine
+
+The package has no signature, so `apk` requires `--allow-untrusted`. [Verify the file](#verify-a-download) first.
+
+```sh
+wget https://github.com/descoped/dkcp/releases/download/v0.1.0/dkcp_0.1.0_linux_amd64.apk
+apk add --allow-untrusted ./dkcp_0.1.0_linux_amd64.apk
+```
+
+### Archive
+
+The `.tar.gz` files in the [releases](https://github.com/descoped/dkcp/releases) contain the binary for macOS on Apple
+silicon and for Linux on amd64 and arm64. Extract `dkcp` to a directory in `PATH`, for example `~/.local/bin`:
+
+```sh
+curl -fLO https://github.com/descoped/dkcp/releases/download/v0.1.0/dkcp_0.1.0_linux_amd64.tar.gz
+mkdir -p ~/.local/bin
+tar -xzf dkcp_0.1.0_linux_amd64.tar.gz -C ~/.local/bin dkcp
+```
+
+### Verify a download
+
+Each file has a build provenance attestation. The [GitHub CLI](https://cli.github.com) verifies that a workflow of the
+dkcp repository built the file:
+
+```sh
+gh attestation verify dkcp_0.1.0_linux_amd64.deb --repo descoped/dkcp
+```
+
+`SHA256SUMS` in the release contains the checksums. The macOS binary is signed with a Developer ID and notarised by
+Apple.
+
+### Build from source
+
+Requirements: Git and Go 1.27 or later.
 
 ```sh
 git clone https://github.com/descoped/dkcp.git
