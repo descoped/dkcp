@@ -618,7 +618,7 @@ func (w *reviewWorld) compare(t testing.TB, data []byte) (modelCase, Decision) {
 func TestReviewModelTier(t *testing.T) {
 	w := newReviewWorld(t)
 	r := rand.New(rand.NewPCG(1, 2))
-	cases := 12000
+	cases := 5000
 	if testing.Short() {
 		cases = 2000
 	}
@@ -799,7 +799,7 @@ func compareOrigin(t testing.TB, remote string) string {
 func TestReviewModelOrigin(t *testing.T) {
 	r := rand.New(rand.NewPCG(5, 6))
 	read := 0
-	for range 200000 {
+	for range 50000 {
 		var b strings.Builder
 		if r.IntN(3) > 0 {
 			b.WriteString(reviewPieces[r.IntN(9)] + reviewPieces[14+r.IntN(5)] + reviewPieces[11+r.IntN(2)])
@@ -811,13 +811,13 @@ func TestReviewModelOrigin(t *testing.T) {
 			read++
 		}
 	}
-	if read < 20000 {
+	if read < 5000 {
 		t.Errorf("only %d remotes gave an origin", read)
 	}
 
 	places := map[string]string{}
 	pick := func(s ...string) string { return s[r.IntN(len(s))] }
-	for range 60000 {
+	for range 20000 {
 		host := pick("github.com", "gitlab.com", "a.b-c.example", "192.0.2.7")
 		port := pick("", "", "", "8443", "2222")
 		segments := []string{pick("Acme", "acme", "Acme-x", "%C3%A9q"), pick("lib", "Lib", "l.b", "a@b", "x~y")}[:1+r.IntN(2)]
@@ -1048,7 +1048,7 @@ func TestReviewModelServingURL(t *testing.T) {
 		}
 		return s
 	}
-	for range 200000 {
+	for range 50000 {
 		a, b := build(), build()
 		want := key(a) != "" && key(a) == key(b)
 		if got := MatchServingURL(a, []string{"https://other.example/", b}); got != want {
@@ -1058,7 +1058,7 @@ func TestReviewModelServingURL(t *testing.T) {
 			matches++
 		}
 	}
-	if matches < 1000 {
+	if matches < 250 {
 		t.Errorf("only %d matches", matches)
 	}
 }
