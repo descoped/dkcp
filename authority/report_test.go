@@ -146,3 +146,33 @@ func TestSpendLimit(t *testing.T) {
 		}
 	}
 }
+
+// Rule: a confidence_threshold that cannot be read is an error on its task
+// type.
+func TestThresholdUnreadable(t *testing.T) {
+	r := Read(parse(t, unitWith("task_types: [{id: a, confidence_threshold: high}, {id: b, confidence_threshold: 0.5}]\n", "kind: skill")))
+	fs := r.Findings()
+	if len(fs) != 1 || fs[0].Code != CodeFieldUnreadable || fs[0].Severity != governance.SeverityError || fs[0].Entity.ID != "a" {
+		t.Errorf("findings %+v", fs)
+	}
+}
+
+// Rule: the reported permission is the lower of the authority block and the
+// cap of the unit's effective level (the capping table of SPEC §3.13).
+func TestActionsAreCapped(t *testing.T) {
+	const all = "authority: {read: initiative, summarize: initiative, modify: initiative, share_externally: initiative, execute: initiative}"
+	for level, want := range map[string]string{
+		"observe": "initiative requires_approval denied denied denied",
+		"suggest": "initiative initiative requires_approval denied denied",
+		"commit":  "initiative initiative initiative initiative initiative",
+		"boss":    "denied denied denied denied denied",
+	} {
+		var got []string
+		for _, a := range Read(parse(t, unitWith(standard, "authority_level: "+level, all))).Unit(0).Actions {
+			got = append(got, string(a.Effective))
+		}
+		if strings.Join(got, " ") != want {
+			t.Errorf("%s: %v, want %s", level, got, want)
+		}
+	}
+}

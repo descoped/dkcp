@@ -63,8 +63,10 @@ func TestDamageNeverRaises(t *testing.T) {
 			}
 			sort.Strings(fields)
 			field := fields[r.IntN(len(fields))]
-			if near := repairs[defect]; near != "" && r.IntN(2) == 0 && len(sites[near]) > 0 {
-				field = near
+			if near := repairs[defect]; len(near) > 0 && r.IntN(2) == 0 {
+				if aim := near[r.IntN(len(near))]; len(sites[aim]) > 0 {
+					field = aim
+				}
 			}
 			s := sites[field][r.IntN(len(sites[field]))]
 			value := s.values[r.IntN(len(s.values))]
@@ -470,28 +472,28 @@ func clone(t *testing.T, doc obj) obj {
 }
 
 // repairs lists the defects of an undamaged manifest that take authority
-// away, each with a field. When the part of the manifest that is in error is
+// away, each with the fields it can be lost with. When the part of the manifest that is in error is
 // damaged and then forgotten, the defect is gone and the authority is back.
-// Half of the damage to such a manifest is aimed at that field, since damage
+// Half of the damage to such a manifest is aimed at those fields, since damage
 // at a random place would rarely meet the defect.
-var repairs = map[string]string{
-	"a repeated level":              "authority_level_scale[]",
-	"no scale":                      "authority_level_scale[]",
-	"a mandatory source is absent":  "grant_ceiling.mandatory_sources[]",
-	"a mandatory source is \"\"":    "grant_ceiling.sources[].id",
-	"a source names nothing":        "grant_ceiling.sources[]",
-	"an unknown level of a source":  "grant_ceiling.sources[].authority_level",
-	"a unit without an id":          "units[].steps[].uses",
-	"a repeated unit":               "units[].id",
-	"a repeated task type":          "task_types[].id",
-	"a repeated agent":              "agents[].id",
-	"a dependency on no step":       "units[].steps[].depends_on",
-	"a repeated step":               "units[].steps[].id",
-	"an unknown level of a unit":    "units[].authority_level",
-	"a path in another form":        "units[].action_scope.paths[]",
-	"a denied path in another form": "units[].action_scope.deny.paths[]",
-	"one tool too many":             "units[].action_scope.tools[]",
-	"one vendor too many":           "units[].action_scope.spend.allowed_vendors[]",
+var repairs = map[string][]string{
+	"a repeated level":              {"authority_level_scale[]", "authority_level_scale"},
+	"no scale":                      {"authority_level_scale[]"},
+	"a mandatory source is absent":  {"grant_ceiling.mandatory_sources[]", "grant_ceiling.mandatory_sources", "grant_ceiling"},
+	"a mandatory source is \"\"":    {"grant_ceiling.sources[].id"},
+	"a source names nothing":        {"grant_ceiling.sources[]", "grant_ceiling.sources"},
+	"an unknown level of a source":  {"grant_ceiling.sources[].authority_level", "grant_ceiling.sources[]"},
+	"a unit without an id":          {"units[].steps[].uses"},
+	"a repeated unit":               {"units[].id", "units[]"},
+	"a repeated task type":          {"task_types[].id", "task_types[]", "task_types"},
+	"a repeated agent":              {"agents[].id", "agents[]", "agents"},
+	"a dependency on no step":       {"units[].steps[].depends_on", "units[].steps[].depends_on[]"},
+	"a repeated step":               {"units[].steps[].id", "units[].steps[]"},
+	"an unknown level of a unit":    {"units[].authority_level"},
+	"a path in another form":        {"units[].action_scope.paths[]"},
+	"a denied path in another form": {"units[].action_scope.deny.paths[]"},
+	"one tool too many":             {"units[].action_scope.tools[]"},
+	"one vendor too many":           {"units[].action_scope.spend.allowed_vendors[]"},
 }
 
 // generate writes a manifest that is mostly right, because damage shows only
@@ -655,7 +657,9 @@ func generate(r *rand.Rand) (doc obj, defect string) {
 	default:
 		m["authority_level_scale"] = texts("observe", "explain", "suggest", "prepare", "commit")
 	}
-	levels := !one(4) || defect != ""
+	// A scale in error takes away the authority of a manifest without a
+	// level too, and there a scale that is forgotten gives it back.
+	levels := !one(4) || defect != "" && defect != "a repeated level"
 	units := []any{}
 	for i, kind := range []string{"skill", "skill", "knowledge", "playbook", "playbook"} {
 		u := obj{"id": fmt.Sprint("u", i), "path": fmt.Sprintf("u%d.md", i), "kind": kind}

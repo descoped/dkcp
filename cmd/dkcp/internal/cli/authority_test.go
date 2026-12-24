@@ -100,8 +100,10 @@ func TestAuthorityReport(t *testing.T) {
 			if err := json.Unmarshal([]byte(out), &doc); err != nil || errOut != "" {
 				t.Errorf("%s: %v, stderr %q", tc.name, err, errOut)
 			}
-			if strings.Contains(strings.ReplaceAll(out, `"declared_level": null`, ""), "[null") {
-				t.Errorf("%s has a null in a list", tc.name)
+			for _, list := range []string{"scale", "units", "findings", "diagnostics", "binding", "reasons", "refusals", "permissions", "tools", "paths", "capabilities", "unreadable", "allowed_vendors"} {
+				if strings.Contains(out, `"`+list+`": null`) {
+					t.Errorf("%s: the list %s is null", tc.name, list)
+				}
 			}
 		}
 		outputs = append(outputs, output{tc.name, out, errOut})
@@ -118,7 +120,7 @@ func TestAuthorityReport(t *testing.T) {
 	}
 }
 
-// report runs authority --json and decodes the document.
+// reportOf runs authority --json and decodes the document.
 func reportOf(t *testing.T, args ...string) (authorityReport, int) {
 	t.Helper()
 	code, out, errOut := run(t, append([]string{"authority", "--json"}, args...)...)
