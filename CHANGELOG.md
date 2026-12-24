@@ -771,4 +771,4 @@ The second code review, of the tools:
   of a unit of the served manifest (`file_of_primary_unit`). The default is as before.
 - MCP server: `list_manifests` gives a `refusal` for a declared manifest that is not served, and an answer without its
   units has the warning `federation_scope_partial` or `federation_scope_local`. `load_order` names a unit of a declared
-  manifest `<source_manifest>#<id>`. An expired or superseded manifest no longer keeps an id from its successor (FD34).
+  manifest `<source_manifest>#<id>`, and so does `unit_id` in the usage log. An expired or superseded manifest no longer keeps an id from its successor (FD34).
