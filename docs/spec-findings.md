@@ -1922,3 +1922,35 @@ or two.
 **Limits of the comparison.** The proposed signature vectors for points the text leaves open (SG3 to SG7) are not
 asked of the reference. The trust tier that `kcp render` gives with an allowlist is not compared, and seven
 composition cases are not asked; the report names them. The answers of the Python and Java bridges are not recorded.
+
+## 22. Findings from `render` (RD1 to RD19)
+
+Found while writing `render`, the trusted render of SPEC §16, from the text of the specification and RFC-0018. The
+letters are RD because R1 to R6 are the rules of section 1. The full evidence, and the list of the cases of upstream's
+render experiment, is in [`findings-inbox/render.md`](findings-inbox/render.md).
+`conformance/proposed/vectors/render/render.json` pins them: 34 vectors, 16 of them open.
+
+RD2 and RD3 matter most: a render that follows the text exactly tells an agent less than the manifest does about
+whether a unit still holds and who may see it.
+
+| # | Finding | Resolution in dkcp | Proposed spec change |
+|---|---|---|---|
+| RD1 | A unit that may not be loaded is rendered as a pointer (`:4712-4719`, `:1273-1279`, C17), and the output has no place for the reason | `sanitization.pointers` counts the pointers by reason; the `--json` report has every reason of every unit | A `reason` on the unit, with a closed list |
+| RD2 | The render schema has no `temporal` and no `deprecated`, §16 does not mention validity, and a render has no clock (`:4510`): an expired policy is rendered as `load_eligible: true` | The instant is an option and is recorded (`render.as_of`). Expired, superseded and deprecated units are pointers; without an instant, so is a unit whose window would have to be judged | "The evaluation date is an input of the render and is recorded in it"; units not active at it, superseded or deprecated are not load eligible |
+| RD3 | `sensitivity` is not in the schema either, so a confidential unit goes into every session; for `access` there is only C19 (`:4783`) | Confidential and restricted units are pointers unless the consumer sets a ceiling; above a ceiling a unit is left out as a whole, with the relationships that name it. `access` follows C19 | Both rules in §16.3; `sensitivity` in the schema |
+| RD4 | C15 and C17 (`:4755`, `:4767`) do not say whether a grant in an included manifest counts, what `fields_in` counts, or how to render units whose ids are known only from bytes that failed their pin (K15) | The composed units are rendered under the tier of the composing file. An included unit is eligible only in a trusted manifest through verified includes; a grant in an include does not count; a failed include refuses the render | "A grant counts only in the composing file"; define the counts and paths of a composition |
+| RD5 | Only `intent`, `triggers` and `not_for` are linted; `project`, `publisher`, `contact` and others are text of the same author | Every string is linted, and an identifier, a vocabulary word or a URL must have that form | "The lint applies to every string of the output" |
+| RD6 | No rule on control, bidirectional and invisible characters or on length (adds to A9) | Such a text is quarantined (`unsafe_characters`); a text over 2,000 code points is dropped and never cut; every string of the output is quoted and escaped | The character classes and a limit in §16.3 |
+| RD7 | A list is one leaf and gets one digest, of bytes that are not named | One flagged entry withholds the list; the digest is that of its JSON array | The same |
+| RD8 | A quarantined field is `held_for_review`, and the unit can be loaded all the same | The unit is a pointer until the field passes | Say so in §16.3 |
+| RD9 | Leaf counts are open for null, empty values, lists of mappings and wrong types | Null is not written; an empty value is one leaf; a list of mappings counts its leaves; a wrong type is one | The same table |
+| RD10 | The reasons for a drop occur in examples only | Six more reasons, listed in the inbox | A closed list |
+| RD11 | SPEC.md does not name the render schema file; RFC-0018 shows version 0.1 and the file is 0.3; the members a renderer adds and the meaning of `render.kcp_version` are not defined | The file at the tag; `kcp_version` is the manifest's | Name the file; publish a schema of the output |
+| RD12 | `key_source` and `source.path` hold paths of the consumer's machine, so equal inputs give other bytes (C1) and agents read a home directory | Only the last element of a path is written | No directory in the output |
+| RD13 | A granted skill is "bounded by its declared `action_scope`" (`:4718`), and the schema drops it | As the spec says; the drop is on record | `action_scope` in the schema |
+| RD14 | The path of a dropped field repeats a key the author chose | Only a plain name that is no instruction is repeated; else a digest | The same |
+| RD15 | C17, C22 and C25 ask for warnings and the output has no place for them | Standard error and the `--json` report | A `warnings` list, or a sentence that they are not in the output |
+| RD16 | `content_verified` has no value for "could not be checked" and is asked for at `trusted` only (`:3504`) | `mismatch` with `observed: unreadable`; at every tier, also for pointers | The same |
+| RD17 | Duplicate ids and long trigger lists are not mentioned for a renderer | First wins (§7), the later unit is dropped; the effective triggers (§4.9) are rendered and the cut is recorded | The same |
+| RD18 | Whether an invalid manifest is rendered is not said; the experiment of RFC-0019 renders units without the required `audience` | What can be read is rendered, with a warning | Say so |
+| RD19 | At the tier `failed` no file is written (`:4512`), and the file of the last good render stays | It stays unchanged; `dkcp render --check` renders again and compares, which is C10 | Say what happens to it |
