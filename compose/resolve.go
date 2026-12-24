@@ -411,7 +411,7 @@ func (c *composer) include(mg *merge, parent, i int, inc *manifest.Include, dept
 
 	if !inc.As.IsAbsent() {
 		prefix, set = inc.As.Get()
-		if !set || !validPrefix(prefix) {
+		if !set || !manifest.IsIncludePrefix(prefix) {
 			line, column := inc.As.Pos()
 			c.errorf(diag.CompositionPrefixInvalid, where{source: parent, path: path + ".as", line: line, column: column},
 				"the prefix %q is not usable: it must be 1 to 64 lowercase letters, digits, dots and hyphens",

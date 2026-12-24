@@ -1,0 +1,16 @@
+# List entries (finding K17). The pin of an include is a sha256 digest with 4 digits.
+kcp_version: "0.34"
+project: list-entries-include-pin-wrong-length
+version: "1.0.0"
+composition:
+  includes:
+    - source: ./base.yaml
+      integrity:
+        manifest_hash: {algorithm: sha256, value: "abcd"}
+
+units:
+  - id: alpha
+    path: docs/alpha.md
+    intent: "What is the overview?"
+    scope: global
+    audience: [agent]

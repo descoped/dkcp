@@ -59,7 +59,7 @@ The engine implements the choice each case made. One line each: the choice, and 
 | `budget-zero-no-estimate` | Agrees. A budget of 0 returns the unit of unknown cost, with `budget_exact: false`. This is Q4's fail-open case; `on_missing_estimate: exclude` closes it (E6). |
 | `budget-zero` | Agrees. 0 is the most restrictive budget, not "no budget". |
 | `duplicate-id-first-wins` | Agrees. The later duplicate is not a unit for a query: not scored, not returned, not in `excluded`. The response carries the warning `duplicate_unit_id` (E10). |
-| `filter-audience-devops-operator` | Agrees. The audience is compared literally; `devops` and `operator` are two values. |
+| `filter-audience-devops-operator` | Agrees since E15: `devops` and `operator` are one value for the filter. |
 | `filter-capabilities-empty-list` | Agrees. A present, empty `has_capabilities` is an agent with no capabilities. In Go, a nil slice is "no filter" and an empty non-nil slice is the filter; in JSON, absent or `null` against `[]`. |
 | `filter-sensitivity-unit-overrides-root` | Agrees for the two flat fields. E1 adds `visibility.default`, which SPEC §4.16 puts above both. |
 | `not-for-first-matching-entry` | Agrees. The caution names the first matching entry in list order, and the demotion applies once. |

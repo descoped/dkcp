@@ -1,0 +1,16 @@
+# List entries (finding K17). An override has no `id`.
+kcp_version: "0.34"
+project: list-entries-override-without-id
+version: "1.0.0"
+composition:
+  includes:
+    - source: ./base.yaml
+  overrides:
+    - sensitivity: restricted
+
+units:
+  - id: alpha
+    path: docs/alpha.md
+    intent: "What is the overview?"
+    scope: global
+    audience: [agent]

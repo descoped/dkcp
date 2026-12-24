@@ -723,7 +723,12 @@ func rvAsk(root rvMap, req query.Request) rvAnswer {
 			return true
 		}
 		list, _, _ := rvList(u.rvMap, "audience")
-		return slices.Contains(list, req.Audience)
+		for _, entry := range list { // SPEC.md:2398: devops is equivalent to operator
+			if entry == req.Audience || (entry == "devops" || entry == "operator") && (req.Audience == "devops" || req.Audience == "operator") {
+				return true
+			}
+		}
+		return false
 	}
 	superseded := func(u *unit) bool {
 		next := successor[u]

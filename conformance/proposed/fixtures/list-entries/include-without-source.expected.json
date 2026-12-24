@@ -1,0 +1,9 @@
+{
+  "_note": "Finding K17. A proposal. `source` is REQUIRED (SPEC.md:1243) and nothing says what follows without it. The composition fails (composition/include-without-source-refused), so the file is invalid before it is composed too.",
+  "valid": false,
+  "errors": [
+    "the include has no source"
+  ],
+  "unit_count": 1,
+  "relationship_count": 0
+}

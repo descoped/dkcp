@@ -428,6 +428,38 @@
       "quarantined": []
     },
     {
+      "name": "capability-deprecated",
+      "finding": "RD27",
+      "note": "SPEC.md:3288-3289: \"SHOULD NOT be loaded by agents for live operation\". The render schema has no discovery field for a unit, so the limit has to show in load_eligible.",
+      "tier": "trusted",
+      "files": [
+        {
+          "path": "knowledge.yaml",
+          "content": "kcp_version: \"0.34\"\nproject: test\nversion: 1.0.0\nunits:\n  - {id: u, path: a.md, intent: \"About u\", scope: global, audience: [agent], discovery: {verification_status: deprecated}}\n"
+        },
+        {
+          "path": "a.md",
+          "content": "a\n"
+        }
+      ],
+      "open": true,
+      "units": [
+        {
+          "id": "u",
+          "load_eligible": false,
+          "content_verified": "absent",
+          "reason": "unit_deprecated"
+        }
+      ],
+      "dropped": [
+        {
+          "path": "units[0].discovery",
+          "reason": "not_in_schema"
+        }
+      ],
+      "quarantined": []
+    },
+    {
       "name": "window-ended",
       "finding": "RD2",
       "note": "SPEC §4.22 at the instant given.",

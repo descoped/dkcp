@@ -491,7 +491,7 @@ error is applied to every playbook, eligible or not, as the sentence is written.
 
 ## 4. Proposed pairs for these findings
 
-`TestConformanceProposedFixtures` runs all 81 pairs under `conformance/proposed/fixtures/`: 68 passed, 13 open and
+`TestConformanceProposedFixtures` runs all 86 pairs under `conformance/proposed/fixtures/`: 73 passed, 13 open and
 agreeing, 0 open and differing, 0 failed. The two pairs from the author module, `depends-on/cycle-of-two` and
 `depends-on/self-dependency`, first expected a `depends_on` cycle to be an error. They now expect what upstream's
 `level2/invalid-circular-dependency` expects, `valid: true` with no warning; the code reports the cycle as info

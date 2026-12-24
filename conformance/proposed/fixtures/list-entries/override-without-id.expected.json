@@ -1,0 +1,9 @@
+{
+  "_note": "Finding K17. A proposal. `id` is REQUIRED (SPEC.md:1252). The author meant to restrict a unit; ignored, the unit keeps what the included file says. The composition fails for this entry, so the file is invalid before it is composed too.",
+  "valid": false,
+  "errors": [
+    "the override has no id"
+  ],
+  "unit_count": 1,
+  "relationship_count": 0
+}

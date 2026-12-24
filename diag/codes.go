@@ -326,8 +326,9 @@ const (
 	// list holds, in a list where an empty entry is already an error or
 	// where a missing entry would widen what is allowed: units, steps,
 	// manifests, the sources and mandatory_sources of a grant_ceiling, the
-	// never list of a charter, and the includes, overrides and excludes of a
-	// composition. Also: the whole value is not of its type, in one of these
+	// never list of a charter, task_types, agents, and the includes,
+	// overrides and excludes of a composition, where an entry without its
+	// source or id counts too. Also: the whole value is not of its type, in one of these
 	// lists that has no code of its own for that, or in grant_ceiling,
 	// serving, composition, or the integrity block or expected_signer of an
 	// include.

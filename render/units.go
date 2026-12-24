@@ -210,7 +210,9 @@ func (r *renderer) verdict(i int, u *manifest.Unit) verdict {
 	if reason := r.sensitivityReason(u); reason != "" {
 		v.reasons = append(v.reasons, reason)
 	}
-	if u.IsDeprecated() || u.Deprecated.IsInvalid() {
+	// "SHOULD NOT be loaded by agents for live operation" (SPEC §4.18) is said of a capability that is gone.
+	withdrawn := r.m.EffectiveDiscovery(u).VerificationStatus.Value() == "deprecated"
+	if u.IsDeprecated() || u.Deprecated.IsInvalid() || withdrawn {
 		v.reasons = append(v.reasons, string(diag.UnitDeprecated))
 	}
 	if reason := r.temporalReason(u); reason != "" {

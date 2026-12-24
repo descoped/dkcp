@@ -277,7 +277,7 @@ var table = []Entry{
 		Text: "A token is both allowed and denied.",
 		Refs: []string{"SPEC §4.3a to §4.3d"}},
 	{Code: "list_entry_malformed", Package: "diag", Name: "ListEntryMalformed", Severity: "error",
-		Text: "An entry of a list is not of the type the list holds, in a list where an empty entry is already an error or where a missing entry would widen what is allowed: units, steps, manifests, the sources and mandatory_sources of a grant_ceiling, the never list of a charter, and the includes, overrides and excludes of a composition. Also: the whole value is not of its type, in one of these lists that has no code of its own for that, or in grant_ceiling, serving, composition, or the integrity block or expected_signer of an include.",
+		Text: "An entry of a list is not of the type the list holds, in a list where an empty entry is already an error or where a missing entry would widen what is allowed: units, steps, manifests, the sources and mandatory_sources of a grant_ceiling, the never list of a charter, task_types, agents, and the includes, overrides and excludes of a composition, where an entry without its source or id counts too. Also: the whole value is not of its type, in one of these lists that has no code of its own for that, or in grant_ceiling, serving, composition, or the integrity block or expected_signer of an include.",
 		Refs: []string{"SPEC §4.3a to §4.3d"}},
 	{Code: "deny_malformed", Package: "diag", Name: "DenyMalformed", Severity: "error",
 		Text: "The deny block of an action_scope on a unit that is not a playbook is not a mapping of lists of text. A deny that cannot be read in full would forbid less than its author wrote.",

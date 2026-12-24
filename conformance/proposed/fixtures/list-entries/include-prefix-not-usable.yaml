@@ -1,0 +1,15 @@
+# List entries (finding K2). The `as` prefix of an include holds a colon.
+kcp_version: "0.34"
+project: list-entries-include-prefix-not-usable
+version: "1.0.0"
+composition:
+  includes:
+    - source: ./base.yaml
+      as: "team:base"
+
+units:
+  - id: alpha
+    path: docs/alpha.md
+    intent: "What is the overview?"
+    scope: global
+    audience: [agent]

@@ -249,8 +249,8 @@ Sending a unit's content to a model or service operated by another party require
     The pairs were written to expect an error and are being corrected. The fixture format has no key for an
     info, so a pair cannot require the report itself; this implementation pins its code (`depends_on_cycle`,
     info) in `conformance/testdata/fixture-verdicts.golden`.
-  - C: `conformance/proposed/query/filter-audience-devops-operator` is marked open and expects the literal
-    comparison (a filter on `operator` does not return a unit with `devops`). Under Change C the unit is returned.
+  - C: `conformance/proposed/query/filter-audience-devops-operator` is marked open and expects what
+    Change C says: a filter on `operator` returns a unit with `devops`.
     `conformance/proposed/query/filter-audience` agrees as it is.
 - **Needed.**
   - A: a pair with `source: llm_inference` and `verification_status: declared` (valid), one without `reviewed_by`
