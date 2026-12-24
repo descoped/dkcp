@@ -1,0 +1,123 @@
+{
+  "file": "testdata/eval/knowledge.yaml",
+  "eval_file": "testdata/eval/.kcp/eval.yaml",
+  "scoring": "guarded",
+  "verdict": "measured",
+  "cases": 5,
+  "ranked_cases": 4,
+  "draft_cases": 1,
+  "hits_at_1": 2,
+  "hits_at_3": 3,
+  "hit_rate_at_1": 0.5,
+  "hit_rate_at_3": 0.75,
+  "mean_reciprocal_rank": 0.625,
+  "misroutes": 2,
+  "unwanted": 2,
+  "thresholds": [],
+  "results": [
+    {
+      "id": "hit",
+      "question": "How do I deploy?",
+      "draft": false,
+      "rank": 1,
+      "first": {
+        "unit_id": "deploy-runbook",
+        "place": 1,
+        "score": 18
+      },
+      "expected": [
+        {
+          "unit_id": "deploy-runbook",
+          "place": 1,
+          "score": 18
+        }
+      ],
+      "unwanted": []
+    },
+    {
+      "id": "place-two",
+      "question": "How do I deploy?",
+      "draft": true,
+      "rank": 2,
+      "first": {
+        "unit_id": "deploy-runbook",
+        "place": 1,
+        "score": 18
+      },
+      "expected": [
+        {
+          "unit_id": "cluster-setup",
+          "place": 2,
+          "score": 6
+        },
+        {
+          "unit_id": "api-auth",
+          "place": 3,
+          "score": 6
+        }
+      ],
+      "unwanted": []
+    },
+    {
+      "id": "no-result",
+      "question": "zeppelin?",
+      "draft": false,
+      "rank": null,
+      "first": null,
+      "expected": [
+        {
+          "unit_id": "api-auth",
+          "place": null,
+          "score": null,
+          "code": "no_match"
+        }
+      ],
+      "unwanted": []
+    },
+    {
+      "id": "hit-and-unwanted",
+      "question": "authentication and rollout",
+      "draft": false,
+      "rank": 1,
+      "first": {
+        "unit_id": "deploy-runbook",
+        "place": 1,
+        "score": 5
+      },
+      "expected": [
+        {
+          "unit_id": "deploy-runbook",
+          "place": 1,
+          "score": 5
+        }
+      ],
+      "unwanted": [
+        {
+          "unit_id": "deploy-tldr",
+          "place": 3,
+          "score": 3
+        }
+      ]
+    },
+    {
+      "id": "only-not-expect",
+      "question": "deploy",
+      "draft": false,
+      "rank": null,
+      "first": {
+        "unit_id": "deploy-runbook",
+        "place": 1,
+        "score": 9
+      },
+      "expected": [],
+      "unwanted": [
+        {
+          "unit_id": "cluster-setup",
+          "place": 2,
+          "score": 3
+        }
+      ]
+    }
+  ],
+  "warnings": []
+}

@@ -11,6 +11,7 @@ import (
 	"github.com/descoped/dkcp/cmd/dkcp/internal/composed"
 	"github.com/descoped/dkcp/cmd/dkcp/internal/terms"
 	"github.com/descoped/dkcp/diag"
+	"github.com/descoped/dkcp/manifest"
 	"github.com/descoped/dkcp/query"
 	"github.com/descoped/dkcp/validate"
 )
@@ -119,32 +120,151 @@ func newQueryCommand(now func() time.Time, fetcher openFetcher) *Command {
 	}
 }
 
-func runQuery(app *App, fs *flag.FlagSet, args []string, now func() time.Time, fetcher openFetcher) int {
-	var given, capabilities listFlag
-	path := fs.String("manifest", defaultManifest, "the manifest `file`")
-	rootDir := fs.String("root", "", "the `directory` that holds the manifest and the manifests it includes (default: the directory of the manifest)")
-	fs.Var(&given, "term", "a search `term`, used as given in place of a question; may be repeated")
-	scorer := fs.String("scorer", "", "the `scorer`: guarded or baseline (default: guarded for a question, baseline for --term)")
-	audience := fs.String("audience", "", "only units whose audience has this `value`, such as agent or developer")
-	scope := fs.String("scope", "", "only units with this `scope`: global, project or module")
-	kind := fs.String("kind", "", "only units of this `kind`, such as knowledge or skill (not in the specification)")
-	format := fs.String("format", "", "only units that declare this `format`, such as markdown (not in the specification)")
-	sensitivity := fs.String("sensitivity-max", "", "leave out units above this `level`: public, internal, confidential or restricted. A unit whose level is not known is left out too")
-	fs.Var(&capabilities, "has-capability", "a `capability` the agent has; may be repeated. Units that require another are left out. Give \"\" alone for an agent that has none")
+// requestFlags are the flags that decide what a question is answered with.
+// "dkcp query" and "dkcp eval" both declare them here, so a case is answered as
+// the same question is.
+type requestFlags struct {
+	rootDir, scorer, audience, scope, kind, format *string
+	sensitivity, asOf, missing, now                *string
+	capabilities                                   listFlag
+	deprecated, stale, allTemporal, noSummaries    *bool
+	limit                                          *int
+	budget                                         *int64
+}
+
+func addRequestFlags(fs *flag.FlagSet) *requestFlags {
+	f := &requestFlags{}
+	f.rootDir = fs.String("root", "", "the `directory` that holds the manifest and the manifests it includes (default: the directory of the manifest)")
+	f.scorer = fs.String("scorer", "", "the `scorer`: guarded or baseline (default: guarded for a question, baseline for explicit terms)")
+	f.audience = fs.String("audience", "", "only units whose audience has this `value`, such as agent or developer")
+	f.scope = fs.String("scope", "", "only units with this `scope`: global, project or module")
+	f.kind = fs.String("kind", "", "only units of this `kind`, such as knowledge or skill (not in the specification)")
+	f.format = fs.String("format", "", "only units that declare this `format`, such as markdown (not in the specification)")
+	f.sensitivity = fs.String("sensitivity-max", "", "leave out units above this `level`: public, internal, confidential or restricted. A unit whose level is not known is left out too")
+	fs.Var(&f.capabilities, "has-capability", "a `capability` the agent has; may be repeated. Units that require another are left out. Give \"\" alone for an agent that has none")
 	// Switches, not booleans that default to true: "--exclude-deprecated
 	// false" would leave the filter on and make "false" a word of the
 	// question.
-	deprecated := fs.Bool("include-deprecated", false, "keep deprecated units, which are left out by default")
-	stale := fs.Bool("exclude-stale", false, "leave out units that are stale by their freshness_policy")
-	asOf := fs.String("as-of", "", "the `date` (YYYY-MM-DD) or RFC 3339 time a unit must be active at (default: today, UTC)")
-	allTemporal := fs.Bool("include-all-temporal", false, "keep units outside their validity window and superseded ones, and show the window")
-	limit := fs.Int("limit", query.DefaultLimit, "the most results; 0 for no limit. With --max-token-budget there is no limit unless this is given")
-	budget := fs.Int64("max-token-budget", 0, "the most `tokens` the results may cost together (default: no budget)")
-	noSummaries := fs.Bool("no-summaries", false, "with a budget: do not return the summary unit of a unit that does not fit")
-	missing := fs.String("on-missing-estimate", "", "with a budget, for a unit that declares no token_estimate: the `choice` include (at cost 0, the default), size_bytes (a quarter of its size) or exclude (as size_bytes, and a unit without a size is left out)")
+	f.deprecated = fs.Bool("include-deprecated", false, "keep deprecated units, which are left out by default")
+	f.stale = fs.Bool("exclude-stale", false, "leave out units that are stale by their freshness_policy")
+	f.asOf = fs.String("as-of", "", "the `date` (YYYY-MM-DD) or RFC 3339 time a unit must be active at (default: today, UTC)")
+	f.allTemporal = fs.Bool("include-all-temporal", false, "keep units outside their validity window and superseded ones, and show the window")
+	f.limit = fs.Int("limit", query.DefaultLimit, "the most results; 0 for no limit. With --max-token-budget there is no limit unless this is given")
+	f.budget = fs.Int64("max-token-budget", 0, "the most `tokens` the results may cost together (default: no budget)")
+	f.noSummaries = fs.Bool("no-summaries", false, "with a budget: do not return the summary unit of a unit that does not fit")
+	f.missing = fs.String("on-missing-estimate", "", "with a budget, for a unit that declares no token_estimate: the `choice` include (at cost 0, the default), size_bytes (a quarter of its size) or exclude (as size_bytes, and a unit without a size is left out)")
+	f.now = fs.String("now", "", "the evaluation `time`, in RFC 3339 (2026-12-01T08:00:00Z); default: the current time")
+	return f
+}
+
+// request returns the request that the flags describe, without its terms. more
+// names the flags of the command itself that may not be empty either.
+func (f *requestFlags) request(fs *flag.FlagSet, clock func() time.Time, more ...string) (query.Request, *refusal) {
+	set := setFlags(fs)
+	// An empty value is what a shell variable that is not set gives. The
+	// engine reads it as "no filter", so the query would answer with units
+	// the caller meant to leave out.
+	for _, name := range append([]string{"root", "scorer", "audience", "scope", "kind", "format", "sensitivity-max", "as-of", "on-missing-estimate", "now"}, more...) {
+		if set[name] && fs.Lookup(name).Value.String() == "" {
+			return query.Request{}, refuse(ExitUsage, CodeUsage, "--%s is empty; leave the flag out if it is not meant", name)
+		}
+	}
+	at, r := evaluationTime(clock, *f.now)
+	if r != nil {
+		return query.Request{}, r
+	}
+	excludeDeprecated, summaries := !*f.deprecated, !*f.noSummaries
+	req := query.Request{
+		Scorer:             *f.scorer,
+		Audience:           *f.audience,
+		Scope:              *f.scope,
+		Kind:               *f.kind,
+		Format:             *f.format,
+		SensitivityMax:     *f.sensitivity,
+		IncludeSummaries:   &summaries,
+		OnMissingEstimate:  *f.missing,
+		ExcludeDeprecated:  &excludeDeprecated,
+		ExcludeStale:       *f.stale,
+		AsOf:               *f.asOf,
+		IncludeAllTemporal: *f.allTemporal,
+		Now:                at,
+	}
+	if set["max-token-budget"] {
+		req.MaxTokenBudget = f.budget
+	}
+	if set["limit"] {
+		req.Limit = f.limit
+	}
+	if set["has-capability"] {
+		// Set and empty is an agent with no capability, which filters; nil
+		// is no filter.
+		req.HasCapabilities = []string{}
+		for _, c := range f.capabilities {
+			if c != "" {
+				req.HasCapabilities = append(req.HasCapabilities, c)
+			}
+		}
+	}
+	return req, nil
+}
+
+// queriedManifest is a manifest that questions are asked of.
+type queriedManifest struct {
+	// checked is the manifest file itself.
+	checked checked
+	// m is what is queried: the manifest, or its composition.
+	m *manifest.Manifest
+	// resolved is the composition, nil for a manifest that includes nothing.
+	resolved *composed.Resolution
+}
+
+// readQueried reads, validates and composes the manifest at path. A refusal can
+// have diagnostics behind it. It is always exit code 2: the manifest is what a
+// question is asked of, so one that is refused is no answer, and 1 would read
+// as "no unit answers".
+func readQueried(path, rootDir string, at time.Time) (queriedManifest, *refusal, []diag.Diagnostic) {
+	var none queriedManifest
+	data, r := readManifest(path)
+	if r != nil {
+		// In the other commands a manifest over the size limit is a "no"
+		// about the manifest. This one is asked about a question.
+		r.exit = ExitUsage
+		return none, r, nil
+	}
+	c := checkManifest(data, validate.Options{Now: at})
+	if c.invalid() {
+		errs := diag.WithSeverity(c.diags, diag.SeverityError)
+		return none, refuse(ExitUsage, CodeManifestInvalid, "%s is invalid (%s) and was not queried", path, plural(len(errs), "error")), errs
+	}
+	q := queriedManifest{checked: c, m: c.m}
+	if !composed.Needed(c.m) && rootDir == "" {
+		return q, nil, nil
+	}
+	root, name, r := openManifestRoot(path, rootDir)
+	if r != nil {
+		return none, r, nil
+	}
+	defer root.Close()
+	if composed.Needed(c.m) {
+		ctx, cancel := interruptContext()
+		defer cancel()
+		var failed *composed.Failure
+		if q.resolved, failed = composed.Resolve(ctx, root, name, data, at); failed != nil {
+			return none, refuse(ExitUsage, failed.Code, "the composition of %s cannot be used, so the manifest was not queried: %s",
+				path, failed.Message), failed.Diagnostics
+		}
+		q.m = q.resolved.Manifest
+	}
+	return q, nil, nil
+}
+
+func runQuery(app *App, fs *flag.FlagSet, args []string, now func() time.Time, fetcher openFetcher) int {
+	var given listFlag
+	path := fs.String("manifest", defaultManifest, "the manifest `file`")
+	fs.Var(&given, "term", "a search `term`, used as given in place of a question; may be repeated")
+	qf := addRequestFlags(fs)
 	scopeFlag := fs.String("federation-scope", "", "the `scope` local or declared: the manifest alone, or also the manifests it declares, from their local mirrors (default: local)")
 	tf := addTrustFlags(fs)
-	nowFlag := fs.String("now", "", "the evaluation `time`, in RFC 3339 (2026-12-01T08:00:00Z); default: the current time")
 	showExcluded := fs.Bool("show-excluded", false, "list every unit that was left out, with its code; --json always does")
 	asJSON := fs.Bool("json", false, "print one JSON document")
 	withHelp(fs, queryHelp+exitCodesHelp(
@@ -158,51 +278,11 @@ func runQuery(app *App, fs *flag.FlagSet, args []string, now func() time.Time, f
 	out := queryOutput{app: app, asJSON: *asJSON, file: *path, showExcluded: *showExcluded}
 	set := setFlags(fs)
 
-	// An empty value is what a shell variable that is not set gives. The
-	// engine reads it as "no filter", so the query would answer with units
-	// the caller meant to leave out.
-	for _, name := range []string{"manifest", "root", "scorer", "audience", "scope", "kind", "format", "sensitivity-max", "as-of", "on-missing-estimate", "federation-scope", "allowlist", "origin", "now"} {
-		if set[name] && fs.Lookup(name).Value.String() == "" {
-			return out.refuse(refuse(ExitUsage, CodeUsage, "--%s is empty; leave the flag out if it is not meant", name), nil)
-		}
-	}
-	at, r := evaluationTime(now, *nowFlag)
+	req, r := qf.request(fs, now, "manifest", "federation-scope", "allowlist", "origin")
 	if r != nil {
 		return out.refuse(r, nil)
 	}
-	excludeDeprecated, summaries := !*deprecated, !*noSummaries
-	req := query.Request{
-		Scorer:             *scorer,
-		Audience:           *audience,
-		Scope:              *scope,
-		Kind:               *kind,
-		Format:             *format,
-		SensitivityMax:     *sensitivity,
-		IncludeSummaries:   &summaries,
-		OnMissingEstimate:  *missing,
-		ExcludeDeprecated:  &excludeDeprecated,
-		ExcludeStale:       *stale,
-		FederationScope:    *scopeFlag,
-		AsOf:               *asOf,
-		IncludeAllTemporal: *allTemporal,
-		Now:                at,
-	}
-	if set["max-token-budget"] {
-		req.MaxTokenBudget = budget
-	}
-	if set["limit"] {
-		req.Limit = limit
-	}
-	if set["has-capability"] {
-		// Set and empty is an agent with no capability, which filters; nil
-		// is no filter.
-		req.HasCapabilities = []string{}
-		for _, c := range capabilities {
-			if c != "" {
-				req.HasCapabilities = append(req.HasCapabilities, c)
-			}
-		}
-	}
+	req.FederationScope = *scopeFlag
 	declared := *scopeFlag == query.FederationDeclared
 	for _, name := range []string{"fetch", "allowlist", "origin"} {
 		// Without the scope the flag would silently do nothing.
@@ -214,41 +294,11 @@ func runQuery(app *App, fs *flag.FlagSet, args []string, now func() time.Time, f
 		return out.refuse(r, nil)
 	}
 
-	data, r := readManifest(*path)
+	q, r, errs := readQueried(*path, *qf.rootDir, req.Now)
 	if r != nil {
-		// In the other commands a manifest over the size limit is a "no"
-		// about the manifest. This one is asked about a question.
-		r.exit = ExitUsage
-		return out.refuse(r, nil)
+		return out.refuse(r, errs)
 	}
-	c := checkManifest(data, validate.Options{Now: at})
-	if c.invalid() {
-		errs := diag.WithSeverity(c.diags, diag.SeverityError)
-		return out.refuse(refuse(ExitUsage, CodeManifestInvalid, "%s is invalid (%s) and was not queried", *path, plural(len(errs), "error")), errs)
-	}
-
-	m := c.m
-	var resolved *composed.Resolution
-	if composed.Needed(m) || set["root"] {
-		root, name, r := openManifestRoot(*path, *rootDir)
-		if r != nil {
-			return out.refuse(r, nil)
-		}
-		defer root.Close()
-		if composed.Needed(m) {
-			ctx, cancel := interruptContext()
-			defer cancel()
-			var failed *composed.Failure
-			if resolved, failed = composed.Resolve(ctx, root, name, data, at); failed != nil {
-				// The manifest is what the question is asked of, so one that is
-				// refused is no answer: 1 would read as "no unit answers".
-				return out.refuse(refuse(ExitUsage, failed.Code, "the composition of %s cannot be used, so the manifest was not queried: %s",
-					*path, failed.Message), failed.Diagnostics)
-			}
-			m = resolved.Manifest
-		}
-	}
-	ix := query.NewIndex(m)
+	ix := query.NewIndex(q.m)
 	var fed federatedQuery
 	if declared {
 		// The request is judged first: one that is refused must not have
@@ -256,8 +306,8 @@ func runQuery(app *App, fs *flag.FlagSet, args []string, now func() time.Time, f
 		if resp := ix.Run(req); resp.Error != nil {
 			return out.refuse(refuse(ExitUsage, resp.Error.Code, "%s", resp.Error.Message), nil)
 		}
-		if fed, r = federate(c, m, federationRequest{path: *path, rootDir: *rootDir, checked: c, flags: tf, fetcher: fetcher,
-			at: asOfDate(req), now: at, includeAllTemporal: *allTemporal, depth: 1}); r != nil {
+		if fed, r = federate(q.checked, q.m, federationRequest{path: *path, rootDir: *qf.rootDir, checked: q.checked, flags: tf, fetcher: fetcher,
+			at: asOfDate(req), now: req.Now, includeAllTemporal: req.IncludeAllTemporal, depth: 1}); r != nil {
 			return out.refuse(r, nil)
 		}
 		ix, out.federated = fed.index, &fed
@@ -270,9 +320,9 @@ func runQuery(app *App, fs *flag.FlagSet, args []string, now func() time.Time, f
 		fed.locate(resp.Warnings)
 		resp.Warnings = append(resp.Warnings, fed.warnings...)
 	}
-	if resolved != nil {
-		resp.Warnings = append(resp.Warnings, resolved.Warnings()...)
-		out.includedFrom = includedUnits(resolved)
+	if q.resolved != nil {
+		resp.Warnings = append(resp.Warnings, q.resolved.Warnings()...)
+		out.includedFrom = includedUnits(q.resolved)
 	}
 	return out.answer(&req, &resp)
 }

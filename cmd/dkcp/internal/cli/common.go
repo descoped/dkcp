@@ -137,13 +137,13 @@ func withHelp(flags *flag.FlagSet, text string) {
 const exitCodeRule = `
 Exit code 1 is the answer "no" to what the command was asked about: the
 manifest, its signature envelope, the content its hashes cover, a directory,
-the usage log, a code, a question. A manifest or an envelope that is over its size
-limit is refused as such, so it is a "no" too, with the code too_large or
-envelope_too_large. Exit code 2 is no answer: the arguments are wrong, a
+the usage log, a code, a question, a threshold. A manifest or an envelope that
+is over its size limit is refused as such, so it is a "no" too, with the code
+too_large or envelope_too_large. Exit code 2 is no answer: the arguments are wrong, a
 file is missing or cannot be read at all, a key file cannot be used, a file
 cannot be written, or a limit ended the work before the answer was known.
-"dkcp query" is asked a question and not about the manifest, so there a
-manifest that is refused is exit code 2.
+"dkcp query" and "dkcp eval" ask questions of the manifest and are not asked
+about it, so there a manifest that is refused is exit code 2.
 `
 
 // exitCodesHelp is the paragraph on exit codes in the help of a command.

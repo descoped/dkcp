@@ -1,0 +1,22 @@
+testdata/eval/knowledge.yaml: 5 cases from testdata/eval/.kcp/eval.yaml, scorer guarded
+  hit rate at 1:        0.500 (2 of 4), below the threshold 0.9 [threshold_missed]
+  hit rate at 3:        0.750 (3 of 4)
+  mean reciprocal rank: 0.625
+  misroutes:            2
+  unwanted units:       in 2 cases, over the threshold 0 [threshold_missed]
+  not confirmed:        1 case marked x-dkcp-review: draft
+
+place-two: "How do I deploy?"
+  came first: deploy-runbook (score 18)
+  expected:   cluster-setup, place 2 (score 6)
+  expected:   api-auth, place 3 (score 6)
+
+no-result: "zeppelin?"
+  came first: nothing, there is no result
+  expected:   api-auth, left out: no_match
+
+hit-and-unwanted: "authentication and rollout"
+  unwanted:   deploy-tldr, place 3 (score 3)
+
+only-not-expect: "deploy"
+  unwanted:   cluster-setup, place 2 (score 3)

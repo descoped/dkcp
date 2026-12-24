@@ -33,6 +33,7 @@ It implements the upstream format and does not fork it: a manifest written by dk
 | `dkcp init [directory]` | Makes a first manifest from the documents of a directory, without a model. Every unit is marked as not reviewed. `--write` writes `knowledge.yaml`. |
 | `dkcp validate [file]` | Applies every static rule of the specification. `--strict` fails on a warning too. `--check-files` compares the manifest with the files in its directory: paths, content hashes, sizes. |
 | `dkcp query <question>` | Finds the units that answer a question, best first, and says why each matched. Filters, a token budget and explicit terms (`--term`) are flags. |
+| `dkcp eval [file]` | Measures how well the manifest leads questions to the right units: asks the questions of `.kcp/eval.yaml` and reports the hit rate, the mean reciprocal rank and each misroute. No model. Thresholds are flags. |
 | `dkcp authority [file]` | Reports what the manifest lets an agent do with each skill, playbook and other governed unit: the authority level and what binds it, the permissions under it, the scope, the prohibitions and every error. It enacts nothing. `--unit <id>` names a unit. |
 | `dkcp hash <path>...` | Prints the content hash of files and directories. `--check [file]` verifies every `content_hash` a manifest declares. |
 | `dkcp sync [file]` | Compares the hashes, sizes and token estimates of a manifest with the files, and prints what is not up to date. `--write` writes it. |
@@ -49,14 +50,48 @@ It implements the upstream format and does not fork it: a manifest written by dk
 
 The file defaults to `knowledge.yaml`; `dkcp query` and `dkcp accept` take another one with `--manifest`. Exit code 0
 means yes, 1 means no (invalid, not verified, refused, a render that differs, no unit answers, an error that takes
-authority away) and 2 means the command could not do what was asked. `validate`, `query`, `authority`, `render`,
-`federation`, `hash`, `sync`, `check`, `accept`, `verify`, `stats` and `version` print one JSON document with `--json`.
+authority away, a missed threshold) and 2 means the command could not do what was asked. `validate`, `query`, `eval`, `authority`,
+`render`, `federation`, `hash`, `sync`, `check`, `accept`, `verify`, `stats` and `version` print one JSON document with `--json`.
 `dkcp help <command>` describes the flags and the output; [`docs/diagnostics.md`](docs/diagnostics.md) lists every
 code.
 
 A new project starts with `dkcp init --write`. Improve the fields, then confirm each unit with `dkcp accept`. After a
 change of a document, `dkcp sync --write` brings the manifest up to date and marks the unit until somebody accepts it
 again. `dkcp check` in CI finds what was forgotten. Sign last: a signature covers the bytes of the manifest.
+
+## Measuring the routing
+
+`dkcp eval` asks the questions of `.kcp/eval.yaml`, beside the manifest, and reports where the right units came. Each
+question is answered as `dkcp query` answers it, with the same flags for the scorer, the filters, the budget and the date.
+The manifests of a `manifests` block are not asked. No model is used, so the same files and the same date give the same
+numbers.
+
+```yaml
+cases:
+  - id: rollback                     # unique in the file
+    question: "How do I roll back?"
+    expect: [deploy-runbook]         # units that should answer it
+    not_expect: [ftp-deploy]         # units that must not be among the results
+    x-dkcp-review: draft             # a model wrote the case, and no person has confirmed it
+```
+
+A case has `expect`, `not_expect` or both. The file is read strictly: an unknown field, an id that two cases have, or a
+unit that the manifest does not have is an error with a position, and nothing is measured. Delete the line
+`x-dkcp-review` to confirm a case; until then it counts in every number and the output says how many there are.
+
+- **The place** of a unit is its position in the results, after the filters, the budget and the limit (five by default).
+  Equal scores do not share a place: the order that `dkcp query` prints counts. A summary unit returned in place of a unit
+  that does not fit the budget gives that unit its place.
+- **The rank** of a case is the best place of any of its expected units; one of them is enough. A case has no rank when
+  none of them is among the results, for one when there is no result.
+- **Hit rate at 1, and at 3**: the part of the cases with `expect` whose rank is 1, and 3 or better.
+- **Mean reciprocal rank**: the mean of 1/rank over the same cases. No rank counts as 0.
+- **A misroute** is a case with `expect` whose rank is not 1. It is listed with what came first.
+- **A case with only `not_expect`** counts in none of these. A `not_expect` unit at any place in the results is listed as
+  unwanted.
+
+`--min-hit-at-1`, `--min-hit-at-3` and `--max-unwanted` are thresholds: exit code 1 when one is missed. Without them the
+command only measures.
 
 ## Serving a manifest to an MCP client
 

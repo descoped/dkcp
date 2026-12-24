@@ -15,11 +15,11 @@ beside it may. Tests, CI scripts and other programs match the code.
   in [`spec-findings.md`](spec-findings.md).
 - Two packages may use one word for the same thing; such a code is listed under each.
 
-781 codes in 21 packages.
+790 codes in 21 packages.
 
 ## Reading and validating a manifest
 
-The diagnostics of `dkcp validate`, from the packages `document`, `manifest` and `validate`, and those of `dkcp sync`, `dkcp check` and `dkcp accept`, from the packages `sync` and `drift`. Declared in `diag`.
+The diagnostics of `dkcp validate`, from the packages `document`, `manifest` and `validate`, and those of `dkcp sync`, `dkcp check`, `dkcp accept` and `dkcp eval`, from the packages `sync`, `drift` and `eval`. Declared in `diag`.
 
 | Code | Severity | Meaning | See |
 |---|---|---|---|
@@ -239,6 +239,12 @@ The diagnostics of `dkcp validate`, from the packages `document`, `manifest` and
 | `unit_content_changed` | warning | The unit has the review marker "changed": its content changed after a person confirmed it. |  |
 | `signature_stale` | error | The signature file beside the manifest does not cover the bytes the manifest has now. |  |
 | `signature_not_checked` | info | The signature file is in an algorithm this build cannot verify, so whether it covers the manifest is not known, and the check is not complete. |  |
+| `eval_field_unknown` | error | The file of cases, or a case in it, has a field that this version does not know. |  |
+| `eval_cases_missing` | error | The field cases is absent, is not a list or is empty, so there is nothing to measure. |  |
+| `eval_too_many_cases` | error | The file has more cases than the limit. |  |
+| `eval_case_invalid` | error | A case is not a mapping, has no id or no question, names no unit, names one unit twice (in one list, or in expect and in not_expect), or has a field with a value that cannot be read. |  |
+| `eval_case_duplicate` | error | Two cases have the same id. |  |
+| `eval_unit_unknown` | error | A case names a unit that the manifest does not have. An alias is not an id. |  |
 | `federation_composition_not_read` | warning | A manifest that was read through a manifests entry includes others (SPEC §3.11), and federation does not read them. The units of the source are the ones the file declares itself, so units its author published are missing. | SPEC §3.11 |
 | `list_entry_duplicate` | warning | A list of names holds the same name twice. The path is that of the later entry. The specification does not say that such a list is a set (finding A11), so Options.Strict does not raise it. | finding A11 |
 | `render_tier_failed` | error | The trust tier of the manifest is failed, so nothing is emitted (SPEC §16.1, C2). | SPEC §16.1 |
@@ -367,6 +373,9 @@ Refusals and warnings of the commands themselves. Declared in `cmd/dkcp/internal
 | `envelope_not_verified` | - | This signature is valid, and another signature of the same envelope failed, so no signature of the envelope counts (SPEC §16.2a, "Additional signatures"). | SPEC §16.2a |
 | `shared_component_key` | warning | Two verified signatures of one envelope share an Ed25519 key or an ML-DSA key, so one key counts twice (RFC-0033 §5.3). | RFC-0033 §5.3 |
 | `no_results` | - | No unit of the manifest answers the query: no term matched, or every unit that matched was left out. Each unit is listed with the code of the step that removed it. |  |
+| `eval_file_invalid` | - | The file of cases for the eval command has an error, or a case in it names a unit that the manifest does not have, so nothing was measured. Each error is listed with its own code. |  |
+| `threshold_missed` | - | A number that the eval command measured does not reach the threshold given for it. |  |
+| `threshold_not_measured` | - | The eval command was given a threshold for a hit rate, and no case names a unit that should answer its question. |  |
 | `unit_unknown` | - | No unit of the manifest has the id given to the authority command with --unit. |  |
 | `allowlist_in_manifest_tree` | - | The allowlist named for the render command lies in the directory tree of the manifest it would judge. The tree is written by the party that is judged. |  |
 | `rollback_accept_mismatch` | - | --accept-rollback names the digest of another manifest than the one there is now. Nothing was accepted. |  |
@@ -388,7 +397,7 @@ Why the directory tree that a manifest and its includes are read from cannot be 
 
 ## Search terms
 
-Why a question or a list of terms is refused before it reaches the query engine: `dkcp query` and `dkcp mcp`. Declared in `cmd/dkcp/internal/terms`.
+Why a question or a list of terms is refused before it reaches the query engine: `dkcp query`, `dkcp eval` and `dkcp mcp`. Declared in `cmd/dkcp/internal/terms`.
 
 | Code | Severity | Meaning | See |
 |---|---|---|---|

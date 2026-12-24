@@ -759,3 +759,7 @@ The second code review, of the tools:
 - Proposal 18 has the text for the answer to a federated query (FD27 to FD32).
 - The repository has a `knowledge.yaml` of its own, with 10 units, made with `dkcp init`. CI checks it with
   `dkcp validate` and `dkcp check`; `just manifest` brings it up to date.
+- `dkcp eval` and the package `eval`: measure how well a manifest routes questions, without a model. It asks the
+  questions of `.kcp/eval.yaml` as `dkcp query` does and reports the hit rate at 1 and at 3, the mean reciprocal rank,
+  each misroute with what came first, and each unit that must not be a result. `--min-hit-at-1`, `--min-hit-at-3` and
+  `--max-unwanted` set exit code 1. The repository has a file with 25 questions about its own `knowledge.yaml`.

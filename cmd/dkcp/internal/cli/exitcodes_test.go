@@ -14,6 +14,7 @@ import (
 	"github.com/descoped/dkcp/cmd/dkcp/internal/truststate"
 	"github.com/descoped/dkcp/cmd/dkcp/internal/usage"
 	"github.com/descoped/dkcp/diag"
+	"github.com/descoped/dkcp/eval"
 	"github.com/descoped/dkcp/federation"
 	"github.com/descoped/dkcp/governance"
 	"github.com/descoped/dkcp/integrity"
@@ -35,9 +36,9 @@ import (
 //     cannot be written, a limit that ended the work early.
 //
 // One condition has one code and one exit code in every command that can
-// meet it. The exception is a manifest that is refused: for query, which is
-// asked a question, the manifest is what it answers from and not what it is
-// asked about, so there it is no answer, as a key file is for verify.
+// meet it. The exception is a manifest that is refused: for query and eval,
+// which ask questions of it, the manifest is what they answer from and not what
+// they are asked about, so there it is no answer, as a key file is for verify.
 func TestExitCodeRule(t *testing.T) {
 	signed(t, signature.EdDSA)
 	envelope := readFile(t, "knowledge.yaml.sig")
@@ -197,6 +198,32 @@ func TestExitCodeRule(t *testing.T) {
 	t.Setenv("USERPROFILE", os.Getenv("HOME"))
 	outside := filepath.ToSlash(t.TempDir())
 	writeFile(t, outside+"/keys.yaml", "version: 1\nkeys: []\n")
+	// The questions of a file. A threshold that is missed is the "no"; a file of
+	// cases that cannot be used is no answer.
+	writeFile(t, ".kcp/eval.yaml", "cases:\n  - {id: a, question: zeppelin, expect: [guide]}\n")
+	writeFile(t, "large-cases.yaml", "cases: []\n"+strings.Repeat("# padding\n", eval.MaxFileBytes/10+1))
+	writeFile(t, "bad-cases.yaml", "cases:\n  - {id: a, question: Why?, expect: [guide], weight: 2}\n")
+	writeFile(t, "gone-cases.yaml", "cases:\n  - {id: a, question: Why?, expect: [nope]}\n")
+	writeFile(t, "not-cases.yaml", "cases:\n  - {id: a, question: zeppelin, not_expect: [guide]}\n")
+	writeFile(t, outside+"/knowledge.yaml", projectManifest())
+	add("eval: no file of cases", cannot, CodeFileUnreadable, "eval", outside+"/knowledge.yaml")
+	add("eval: a hit rate at 1 below its threshold", no, CodeThresholdMissed, "eval", "--min-hit-at-1", "0.1")
+	add("eval: a hit rate at 3 below its threshold", no, CodeThresholdMissed, "eval", "--min-hit-at-3", "0.1")
+	add("eval: a hit rate that does not exist", cannot, CodeThresholdNotMeasured, "eval", "--eval", "not-cases.yaml", "--min-hit-at-1", "0.1")
+	add("eval: a file of cases that does not exist", cannot, CodeFileUnreadable, "eval", "--eval", "absent.yaml")
+	add("eval: a directory as the file of cases", cannot, CodeFileNotRegular, "eval", "--eval", "adir")
+	add("eval: a file of cases over the size limit", cannot, string(diag.TooLarge), "eval", "--eval", "large-cases.yaml")
+	add("eval: a file of cases with an unknown field", cannot, CodeEvalFileInvalid, "eval", "--eval", "bad-cases.yaml")
+	add("eval: a unit that does not exist", cannot, CodeEvalFileInvalid, "eval", "--eval", "gone-cases.yaml")
+	add("eval: a manifest over the size limit", cannot, string(diag.TooLarge), "eval", "large.yaml")
+	add("eval: a manifest the reader refuses", cannot, CodeManifestInvalid, "eval", "bad.yaml")
+	add("eval: two manifests", cannot, CodeUsage, "eval", "knowledge.yaml", "gone.yaml")
+	add("eval: a rate over 1", cannot, CodeUsage, "eval", "--min-hit-at-1", "80")
+	add("eval: a rate that is no number", cannot, CodeUsage, "eval", "--min-hit-at-3", "NaN")
+	add("eval: a negative number of unwanted units", cannot, CodeUsage, "eval", "--max-unwanted", "-1")
+	add("eval: an empty file name", cannot, CodeUsage, "eval", "--eval", "")
+	add("eval: a level that does not exist", cannot, query.CodeSensitivityMaxUnknown, "eval", "--sensitivity-max", "secret")
+
 	// The declared manifests. No row here opens a connection: the manifests
 	// are not signed, so --fetch is refused for them.
 	entry := func(more string) string {
@@ -412,13 +439,13 @@ func TestExitCodeRule(t *testing.T) {
 	add("stats: a time that is none", cannot, CodePeriodInvalid, "stats", "--db", "empty.db", "--since", "soon")
 	add("stats: an argument it does not take", cannot, CodeUsage, "stats", "--db", "empty.db", "extra")
 
-	for _, command := range []string{"validate", "hash", "keygen", "sign", "verify", "query", "render", "explain", "stats", "sync", "check", "accept", "init", "authority", "federation"} {
+	for _, command := range []string{"validate", "hash", "keygen", "sign", "verify", "query", "render", "explain", "stats", "sync", "check", "accept", "init", "authority", "federation", "eval"} {
 		add(command+": a flag it does not have", cannot, CodeUsage, command, "--nope")
 	}
 
 	// jsonCommands print one JSON document with --json; the exit code and
 	// the code must be the same there.
-	jsonCommands := map[string]bool{"validate": true, "hash": true, "verify": true, "query": true, "render": true, "stats": true, "sync": true, "check": true, "accept": true, "authority": true, "federation": true}
+	jsonCommands := map[string]bool{"validate": true, "hash": true, "verify": true, "query": true, "render": true, "stats": true, "sync": true, "check": true, "accept": true, "authority": true, "federation": true, "eval": true}
 	for _, tc := range rows {
 		t.Run(tc.name, func(t *testing.T) {
 			if tc.linked && !links {
@@ -470,7 +497,7 @@ func TestExitCodeRule(t *testing.T) {
 // command that can answer "no", and a command that cannot says so.
 func TestEveryHelpStatesTheExitCodeRule(t *testing.T) {
 	for command, answers := range map[string]bool{
-		"validate": true, "hash": true, "sign": true, "verify": true, "explain": true, "stats": true, "query": true, "render": true, "sync": true, "check": true, "accept": true, "init": true, "authority": true, "federation": true, "keygen": false,
+		"validate": true, "hash": true, "sign": true, "verify": true, "explain": true, "stats": true, "query": true, "render": true, "sync": true, "check": true, "accept": true, "init": true, "authority": true, "federation": true, "eval": true, "keygen": false,
 	} {
 		_, help, _ := run(t, "help", command)
 		if !strings.Contains(help, "exit codes:\n  0  ") || !strings.Contains(help, "\n  2  the command could not do what was asked") {

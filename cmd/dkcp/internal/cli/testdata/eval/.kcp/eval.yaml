@@ -1,0 +1,19 @@
+# The cases of the golden files of dkcp eval. Each one is there for one thing the output shows.
+cases:
+  - id: hit
+    question: "How do I deploy?"
+    expect: [deploy-runbook]
+  - id: place-two
+    question: "How do I deploy?"
+    expect: [cluster-setup, api-auth]
+    x-dkcp-review: draft
+  - id: no-result
+    question: "zeppelin?"
+    expect: [api-auth]
+  - id: hit-and-unwanted
+    question: "authentication and rollout"
+    expect: [deploy-runbook]
+    not_expect: [deploy-tldr]
+  - id: only-not-expect
+    question: "deploy"
+    not_expect: [cluster-setup, api-auth]
