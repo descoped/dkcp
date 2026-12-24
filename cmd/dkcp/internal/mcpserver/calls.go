@@ -194,30 +194,6 @@ func isImmediate(method string) bool {
 	return method == "initialize" || method == "ping" || strings.HasPrefix(method, "notifications/")
 }
 
-// answerSize is the number of bytes an answer takes as JSON.
-func answerSize(res mcp.Result, err error) int64 {
-	if err != nil {
-		var coded *jsonrpc.Error
-		if errors.As(err, &coded) && coded != nil {
-			return int64(len(coded.Data)) + stringSize(coded.Message)
-		}
-		return stringSize(err.Error())
-	}
-	raw, err := json.Marshal(res)
-	if err != nil {
-		return 0 // the SDK cannot encode it either and answers with an error
-	}
-	return int64(len(raw))
-}
-
-func stringSize(s string) int64 {
-	raw, err := json.Marshal(s)
-	if err != nil {
-		return int64(len(s))
-	}
-	return int64(len(raw))
-}
-
 // bounded runs f as one call: with a deadline that starts now, with a place
 // on the connection and in the server, and cancelled when the connection
 // ends. It returns when f does or when the context ends, whichever is first.
