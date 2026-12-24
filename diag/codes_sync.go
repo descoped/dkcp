@@ -5,18 +5,18 @@ package diag
 // The first group is on the error of a run that gives no plan or no result.
 // The rest are diagnostics of a plan: what was left as it is, and why.
 const (
-	// SyncManifestInvalid: the manifest has an error of the reading or the
+	// SyncManifestInvalid (error): the manifest has an error of the reading or the
 	// static rules, so nothing in it is synced. The diagnostics that say so
 	// are on the error.
 	SyncManifestInvalid Code = "sync_manifest_invalid"
-	// SyncClockInvalid: the time given is the zero time or lies outside
+	// SyncClockInvalid (error): the time given is the zero time or lies outside
 	// the years 0000 to 9999, so it cannot be a value of "updated".
 	SyncClockInvalid Code = "sync_clock_invalid"
-	// SyncResultInvalid: the edited bytes are not the manifest the plan
+	// SyncResultInvalid (error): the edited bytes are not the manifest the plan
 	// describes, or the validator refuses them. No bytes are returned.
 	SyncResultInvalid Code = "sync_result_invalid"
 
-	// SyncNotEditable: the file, or as a warning one unit or one root
+	// SyncNotEditable (error): the file, or as a warning one unit or one root
 	// field, is written in a way that cannot be edited exactly, such as
 	// behind a YAML alias. The unit or the field is left as it is.
 	SyncNotEditable Code = "sync_not_editable"
