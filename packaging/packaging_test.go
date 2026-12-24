@@ -111,7 +111,7 @@ func TestReleaseNotes(t *testing.T) {
 	}
 	changelog := filepath.Join(t.TempDir(), "CHANGELOG.md")
 	text := "# Changelog\n\n## [Unreleased]\n\n- next\n\n## [0.1.10] - 2027-02-02\n\n- ten\n\n" +
-		"## [0.1.1] - 2027-01-02\n\n### Fixed\n\n- one\n\n## [0.1.0] - 2027-01-01\n"
+		"## [0.1.1] - 2027-01-02\n\n### Fixed\n\n- one\n  and more\n- two\n\nA\nB\n\n```sh\na\nb\n```\n\n## [0.1.0] - 2027-01-01\n"
 	if err := os.WriteFile(changelog, []byte(text), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -120,7 +120,7 @@ func TestReleaseNotes(t *testing.T) {
 		ok            bool
 	}{
 		{"0.1.10", "- ten\n\n", true},
-		{"0.1.1", "### Fixed\n\n- one\n\n", true},
+		{"0.1.1", "### Fixed\n\n- one and more\n- two\n\nA B\n\n```sh\na\nb\n```\n\n", true},
 		{"0.1.0", "", false},
 		{"0.2.0", "", false},
 	} {

@@ -15,10 +15,10 @@ written from the KCP specification 0.34. Documentation: https://dkcp.descoped.io
 
 - **Authoring:** `dkcp init` generates a manifest from existing documents, `dkcp sync` updates content hashes, sizes and
   token estimates, and `dkcp accept` marks units as reviewed. Edits keep the comments and the formatting of the file.
-- **Validation:** `dkcp validate` checks a manifest against the specification, and `dkcp check` detects drift between the
-  manifest and the files. Every diagnostic has a stable code; `dkcp explain` describes it.
-- **Retrieval:** `dkcp query` ranks units by keywords, with filters and a token budget. `dkcp mcp` serves the units to MCP
-  clients over stdio or HTTP, read-only.
+- **Validation:** `dkcp validate` checks a manifest against the specification, and `dkcp check` detects drift between
+  the manifest and the files. Every diagnostic has a stable code; `dkcp explain` describes it.
+- **Retrieval:** `dkcp query` ranks units by keywords, with filters and a token budget. `dkcp mcp` serves the units to
+  MCP clients over stdio or HTTP, read-only.
 - **Composition and federation:** `includes`, `overrides` and `excludes` are resolved. Federated manifests are fetched
   only with `--fetch`.
 - **Signing:** `dkcp keygen`, `sign` and `verify` with Ed25519 or the hybrid ML-DSA-65 with Ed25519, an allowlist of
