@@ -184,8 +184,10 @@ by hand from `UnicodeData.txt` and `CaseFolding.txt` of Unicode 17.0.0.
 
 The cases cover what a lower-casing function gets wrong (the final sigma, the Kelvin sign, the long s, Cherokee),
 what full case folding would change and simple folding does not (the sharp s, the dotted capital I, the ligature
-`fi`), composition after folding (a capital J with a combining caron), the order of two combining marks, and
-compatibility forms, which are kept (Form C, not Form KC).
+`fi`), composition after folding (a capital J with a combining caron), the order of two combining marks,
+compatibility forms, which are kept (Form C, not Form KC), and more than thirty combining marks in a row. Form C has
+no limit there; a library that writes stream-safe text (UAX #15) inserts U+034F and is not in Form C.
+
 ## `trust/` (findings TR1 to TR29, T2, T3, T4 and SG1)
 
 Two kinds of files, described in [`trust/README.md`](trust/README.md).
@@ -230,9 +232,6 @@ in YAML is not part of a vector; `sync/testdata/golden/` holds the exact bytes t
 `x-dkcp-review` is an extension field of this implementation; SY1 proposes a field of the specification for it.
 
 `TestConformanceProposedSync` in `conformance/proposed_sync_test.go` runs them.
-`fi`), composition after folding (a capital J with a combining caron), the order of two combining marks,
-compatibility forms, which are kept (Form C, not Form KC), and more than thirty combining marks in a row. Form C has
-no limit there; a library that writes stream-safe text (UAX #15) inserts U+034F and is not in Form C.
 
 ### `sync/authored.json` (findings SY14 and SY15)
 
