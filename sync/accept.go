@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/descoped/dkcp/diag"
+	"github.com/descoped/dkcp/integrity"
 	"github.com/descoped/dkcp/manifest"
 	"github.com/descoped/dkcp/validate"
 	"github.com/descoped/dkcp/yamledit"
@@ -40,6 +41,13 @@ type AcceptOptions struct {
 	Units []string
 	// All accepts every unit with a review marker, besides Units.
 	All bool
+	// Digest is the digest of the content the person read, or the zero
+	// Digest when that is not known. When it is given, a unit is accepted
+	// only if it is the digest of its content now: a file that changed after
+	// the person read it is then refused, also when a sync has refreshed the
+	// hash in between. It is for one unit; two units have the same digest
+	// only when their content is the same.
+	Digest integrity.Digest
 	// Files bounds the reading of the content of the accepted units.
 	Files validate.FileLimits
 }
@@ -58,10 +66,16 @@ type AcceptOptions struct {
 //     (diag.ContentHashMismatch), or whose hash cannot be verified
 //     (diag.ContentHashNotVerified): what the person read may not be what
 //     the manifest describes. NewPlan refreshes the hash first;
+//   - a file without a declared hash whose declared size is another
+//     (diag.SizeBytesMismatch), for the same reason;
+//   - content that is not the content of AcceptOptions.Digest
+//     (diag.AcceptDigestMismatch);
 //   - content that is not there, for a unit without a hash
 //     (diag.AcceptContentMissing): there was nothing to confirm;
 //   - a unit that cannot be edited exactly (diag.SyncNotEditable);
-//   - a limit that ended the reading (diag.FileChecksSkipped).
+//   - content that is there and was not read, because of a limit or an error
+//     of the file system (diag.FileChecksSkipped). This one is no answer
+//     about the unit; the others are.
 //
 // A discovery block of a draft that somebody changed is not the tool's any
 // more: it stays, with the notice diag.AcceptDiscoveryKept.
@@ -70,7 +84,7 @@ func NewAcceptance(ctx context.Context, src []byte, opts AcceptOptions) (*Plan, 
 	if err != nil {
 		return nil, err
 	}
-	refused := diag.NewCollector(validate.DefaultMaxDiagnostics)
+	refused := diag.NewCollector(maxFindings)
 	chosen := p.choose(opts, refused)
 
 	// The content is read through a manifest that has the chosen units only:
@@ -90,7 +104,7 @@ func NewAcceptance(ctx context.Context, src []byte, opts AcceptOptions) (*Plan, 
 		return nil, &Error{Code: diag.RootUnusable, Diagnostics: found}
 	}
 	for at, i := range chosen {
-		if d := p.checkContent(i, &units[i], contents[at]); d != nil {
+		if d := p.checkContent(i, &units[i], contents[at], opts.Digest); d != nil {
 			refused.Add(*d)
 			continue
 		}
@@ -98,7 +112,7 @@ func NewAcceptance(ctx context.Context, src []byte, opts AcceptOptions) (*Plan, 
 			refused.Add(*d)
 		}
 	}
-	if ds := refused.Diagnostics(); len(ds) > 0 {
+	if ds := refused.Shortened(validate.DefaultMaxDiagnostics); len(ds) > 0 {
 		return nil, &Error{Code: diag.AcceptRefused, Diagnostics: ds}
 	}
 	p.updated()
@@ -153,11 +167,12 @@ func (p *planner) choose(opts AcceptOptions, refused *diag.Collector) []int {
 }
 
 // checkContent returns why the content of a unit does not let a person
-// confirm it, or nil.
-func (p *planner) checkContent(i int, u *manifest.Unit, content validate.UnitContent) *diag.Diagnostic {
+// confirm it, or nil. read is the digest of what the person read, or zero.
+func (p *planner) checkContent(i int, u *manifest.Unit, content validate.UnitContent, read integrity.Digest) *diag.Diagnostic {
 	declared, hashed := u.ContentHash.Get()
+	size, sized := u.Hints.Value().SizeBytes.Get()
 	switch {
-	case content.Limited:
+	case content.Unread:
 		return p.about(i, u, diag.FileChecksSkipped, "", "the content was not read: %s", content.Reason)
 	case !hashed && !content.Exists:
 		return p.about(i, u, diag.AcceptContentMissing, "path", "there is no content to confirm: %s", content.Reason)
@@ -166,6 +181,16 @@ func (p *planner) checkContent(i int, u *manifest.Unit, content validate.UnitCon
 	case hashed && !strings.EqualFold(declared.Value.Value(), content.Digest.Value):
 		return p.about(i, u, diag.ContentHashMismatch, "content_hash",
 			"the content is not the content the manifest declares; run a sync, read the content, and accept the unit then")
+	case !hashed && sized && !content.Digest.IsZero() && !content.Directory && size != content.Size:
+		return p.about(i, u, diag.SizeBytesMismatch, "hints.size_bytes",
+			"the file has %d bytes and the manifest declares %d, so it is not the content the manifest describes; run a sync, read the content, and accept the unit then", content.Size, size)
+	case read.IsZero():
+	case content.Digest.IsZero():
+		return p.about(i, u, diag.AcceptDigestMismatch, "", "the content has no digest to compare with the one given: %s", content.Reason)
+	case content.Digest.Algorithm != read.Algorithm:
+		return p.about(i, u, diag.AcceptDigestMismatch, "", "the digest given is a %s digest, and that of the unit is %s", read.Algorithm, content.Digest)
+	case !strings.EqualFold(read.Value, content.Digest.Value):
+		return p.about(i, u, diag.AcceptDigestMismatch, "", "the content has the digest %s, which is not the one given: it changed after it was read", content.Digest)
 	}
 	return nil
 }

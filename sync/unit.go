@@ -91,6 +91,14 @@ func (p *planner) unit(i int, u *manifest.Unit, node *document.Node, content val
 	}
 	hashWritten := len(changes) > 0
 
+	// Without a hash the declared size is the one thing that can say that
+	// the content is not the one the manifest describes. A change that
+	// keeps the size stays unseen. The size of a directory has no
+	// definition in the specification (finding SY3), so it is no evidence.
+	if size, ok := hints.SizeBytes.Get(); ok && !u.ContentHash.IsSet() && !content.Directory && size != content.Size {
+		changed = true
+	}
+
 	h := newHints(i, id, node)
 	h.integer("size_bytes", hints.SizeBytes, content.Size)
 	after := hints.TokenEstimate
@@ -120,10 +128,10 @@ func (p *planner) unit(i int, u *manifest.Unit, node *document.Node, content val
 			(marker.Text == ReviewScaffold || marker.Text == ReviewDraft || marker.Text == ReviewChanged):
 			// The unit is marked as not confirmed already.
 		default:
-			// Refreshing the hash would remove the one sign that the
-			// content changed, and the marker cannot take its place.
+			// Refreshing the hash or the size would remove the one sign that
+			// the content changed, and the marker cannot take its place.
 			p.report(diag.SeverityWarning, diag.SyncReviewMarkerUnknown, i, u, ReviewField,
-				"the content changed, and the marker has a value that is not scaffold, draft or changed; the declared hash was left as it is, so that the change stays visible")
+				"the content changed, and the marker has a value that is not scaffold, draft or changed; the unit was left as it is, so that the change stays visible")
 			return skip("the content changed and its review marker has an unknown value")
 		}
 	}

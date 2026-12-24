@@ -65,6 +65,31 @@ func TestExitCodeRule(t *testing.T) {
 	if code, _, errOut := run(t, "sync", "--write", "synced.yaml"); code != ExitOK {
 		t.Fatalf("sync: %s", errOut)
 	}
+	// Two units, in sync, but for one thing about the second.
+	second := func(file, path string, lines ...string) {
+		b := strings.Builder{}
+		b.WriteString("  - id: second\n    path: " + path + "\n    intent: \"What is it?\"\n    scope: global\n    audience: [agent]\n")
+		for _, line := range lines {
+			b.WriteString("    " + line + "\n")
+		}
+		synced := readFile(t, "synced.yaml")
+		at := strings.Index(synced, "hints:\n  total")
+		if at < 0 {
+			t.Fatalf("no sums in\n%s", synced)
+		}
+		writeFile(t, file, strings.Replace(synced[:at], "units:\n", "units:\n"+b.String(), 1)+strings.Replace(synced[at:], "unit_count: 1", "unit_count: 2", 1))
+	}
+	second("unread.yaml", "big.bin")
+	second("unread-hash.yaml", "big.bin", contentHashLines("")...)
+	second("unread-marked.yaml", "big.bin", "x-dkcp-review: scaffold")
+	second("unread-drift.yaml", "big.bin")
+	writeFile(t, "unread-drift.yaml", strings.Replace(readFile(t, "unread-drift.yaml"), "size_bytes: ", "size_bytes: 1", 1))
+	second("case.yaml", "docs/GUIDE.md")
+	second("missing.yaml", "docs/absent.md")
+	second("missing-hash.yaml", "docs/absent.md", contentHashLines("")...)
+	writeFile(t, "other/data.bin", "other\n")
+	second("odd.yaml", "other/data.bin", append(contentHashLines("x"), "x-dkcp-review: odd")...)
+	second("resized.yaml", "other/data.bin", "hints: {size_bytes: 1}", "x-dkcp-review: scaffold")
 	links := symlink(t, "nothing-here", "dangling")
 	// A usage database without events.
 	empty, err := sql.Open("sqlite", "empty.db")
@@ -203,12 +228,28 @@ func TestExitCodeRule(t *testing.T) {
 	add("sync: a manifest the reader refuses", no, CodeManifestInvalid, "sync", "bad.yaml")
 	add("sync: a limit reached before a change was found", cannot, string(diag.FileChecksSkipped), "sync", "--hashes", "existing", "--max-hash-bytes", "1", "synced.yaml")
 	add("sync --write: a limit reached", cannot, string(diag.FileChecksSkipped), "sync", "--write", "--max-hash-bytes", "1")
+	for _, file := range []string{"unread.yaml", "unread-hash.yaml"} {
+		add("sync: a file that was not read, "+file, cannot, string(diag.FileChecksSkipped), "sync", file)
+		add("sync --write: a file that was not read, "+file, cannot, string(diag.FileChecksSkipped), "sync", "--write", file)
+		add("check: a file that was not read, "+file, cannot, string(diag.FileChecksSkipped), "check", file)
+		add("check --strict: a file that was not read, "+file, cannot, string(diag.FileChecksSkipped), "check", "--strict", file)
+	}
+	add("sync: a change, and a file that was not read", no, string(sync.ReasonStale), "sync", "unread-drift.yaml")
+	add("sync --write: a change, and a file that was not read", cannot, string(diag.FileChecksSkipped), "sync", "--write", "unread-drift.yaml")
+	add("sync: a value that has to be left", no, string(diag.SyncReviewMarkerUnknown), "sync", "odd.yaml")
+	add("sync --write: a value that has to be left", no, string(diag.SyncReviewMarkerUnknown), "sync", "--write", "odd.yaml")
+	add("sync: the hash of a file that does not exist", no, string(diag.ContentHashNotVerified), "sync", "missing-hash.yaml")
+	add("sync: a limit on one file of nothing", cannot, CodeUsage, "sync", "--max-file-bytes", "0")
 	add("sync: a value of --hashes that does not exist", cannot, CodeUsage, "sync", "--hashes", "some")
 	add("sync: a limit of nothing", cannot, CodeUsage, "sync", "--max-dir-entries", "0")
 	add("sync: two manifests", cannot, CodeUsage, "sync", "knowledge.yaml", "gone.yaml")
 	add("sync: a name that cannot be looked up", cannot, string(diag.RootUnusable), "sync", "a%2fb.yaml")
 
 	add("check: fields that are not up to date", no, string(diag.ComputedFieldAbsent), "check")
+	add("check: drift, and a file that was not read", no, string(diag.ComputedFieldStale), "check", "unread-drift.yaml")
+	add("check: a path in another letter case", no, string(diag.PathCaseMismatch), "check", "case.yaml")
+	add("check: a path that names no file", no, string(diag.PathNotFound), "check", "missing.yaml")
+	add("check: a value that a sync has to leave", no, string(diag.SyncReviewMarkerUnknown), "check", "odd.yaml")
 	add("check: a file that no unit covers", no, string(diag.UnlistedFile), "check", "--include", "big.bin", "synced.yaml")
 	add("check: a manifest the reader refuses", no, CodeManifestInvalid, "check", "bad.yaml")
 	add("check: a limit reached before drift was found", cannot, string(diag.FileChecksSkipped), "check", "--max-hash-bytes", "1", "synced.yaml")
@@ -231,6 +272,14 @@ func TestExitCodeRule(t *testing.T) {
 	add("accept: an id that no unit has", no, string(diag.AcceptUnitUnknown), "accept", "nope")
 	add("accept: content that does not exist", no, string(diag.ContentHashNotVerified), "accept", "--manifest", "gone.yaml", "guide")
 	add("accept: a limit reached", cannot, string(diag.FileChecksSkipped), "accept", "--max-hash-bytes", "1", "guide")
+	add("accept: a file that was not read", cannot, string(diag.FileChecksSkipped), "accept", "--manifest", "unread-marked.yaml", "second")
+	add("accept: a file that was not read, and an id that no unit has", no, string(diag.AcceptUnitUnknown), "accept", "--manifest", "unread-marked.yaml", "second", "nope")
+	add("accept: content of another size", no, string(diag.SizeBytesMismatch), "accept", "--manifest", "resized.yaml", "second")
+	add("accept --hash: content that is not what was read", no, string(diag.AcceptDigestMismatch), "accept", "--hash", "sha256:"+strings.Repeat("0", 64), "guide")
+	add("accept --hash: a digest that is none", cannot, integrity.CodeValueMalformed, "accept", "--hash", "sha256:0f", "guide")
+	add("accept --hash: an algorithm that is none", cannot, integrity.CodeAlgorithmUnsupported, "accept", "--hash", "md5:0f", "guide")
+	add("accept --hash: two units", cannot, CodeUsage, "accept", "--hash", "sha256:"+strings.Repeat("0", 64), "guide", "faq")
+	add("accept --hash: every unit", cannot, CodeUsage, "accept", "--hash", "sha256:"+strings.Repeat("0", 64), "--all")
 	add("accept: no unit", cannot, CodeUsage, "accept")
 	add("accept: units and --all", cannot, CodeUsage, "accept", "--all", "guide")
 

@@ -1,11 +1,13 @@
 package scaffold
 
 import (
+	"bytes"
 	"html"
 	"net/url"
 	"path"
 	"regexp"
 	"strings"
+	"unicode"
 	"unicode/utf8"
 
 	"github.com/descoped/dkcp/diag"
@@ -53,6 +55,9 @@ func describe(name string, content []byte) facts {
 	case strings.EqualFold(path.Base(name), "llms.txt"):
 		f.format = "markdown" // llms.txt is Markdown with a name of its own
 	}
+	// A byte order mark is no part of the text. It would hide a heading in
+	// the first line.
+	content = bytes.TrimPrefix(content, []byte("\ufeff"))
 	if !utf8.Valid(content) {
 		return f
 	}
@@ -75,6 +80,29 @@ func describe(name string, content []byte) facts {
 	}
 	f.heading = plain(f.heading)
 	return f
+}
+
+// whole leaves out the start of a character at the end of content that was
+// cut at limit bytes. The text before the cut is text all the same.
+func whole(content []byte, limit int64) []byte {
+	if int64(len(content)) < limit {
+		return content
+	}
+	for back := 1; back < utf8.UTFMax && back <= len(content); back++ {
+		if at := len(content) - back; utf8.RuneStart(content[at]) {
+			if !utf8.FullRune(content[at:]) {
+				return content[:at]
+			}
+			break
+		}
+	}
+	return content
+}
+
+// hasWord reports whether a text has a letter or a digit. A heading without
+// one, such as "...", names nothing a question could be about.
+func hasWord(s string) bool {
+	return strings.ContainsFunc(s, func(r rune) bool { return unicode.IsLetter(r) || unicode.IsDigit(r) })
 }
 
 // describeData recognises an OpenAPI description and a JSON Schema by the
@@ -232,6 +260,9 @@ func plain(s string) string {
 		if cut := strings.LastIndexByte(s, ' '); cut > 0 {
 			s = s[:cut]
 		}
+	}
+	if !hasWord(s) {
+		return ""
 	}
 	return s
 }

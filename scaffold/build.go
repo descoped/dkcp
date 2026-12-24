@@ -69,7 +69,12 @@ type unit struct {
 // Build scans the root and returns a manifest with one unit for each file.
 // It writes nothing. Every error is an *Error, and a limit that was reached
 // is one: a manifest of half a project would look complete.
+//
+// ctx may be nil, which is context.Background().
 func Build(ctx context.Context, opts Options) (*Result, error) {
+	if ctx == nil {
+		ctx = context.Background()
+	}
 	found, err := Scan(ctx, opts.Root, opts.Scan)
 	if err != nil {
 		return nil, err
@@ -96,7 +101,7 @@ func Build(ctx context.Context, opts Options) (*Result, error) {
 		if left -= int64(len(content)); left < 0 {
 			return nil, limitReached("the files hold too much text to look for headings in")
 		}
-		units[i].facts = describe(name, content)
+		units[i].facts = describe(name, whole(content, maxFileBytes))
 	}
 	assignIDs(units)
 	link(units)
@@ -109,7 +114,10 @@ func Build(ctx context.Context, opts Options) (*Result, error) {
 	if err != nil {
 		return nil, failure(err)
 	}
-	if diag.Has(plan.Diagnostics(), diag.FileChecksSkipped) {
+	// One file that was not read, because it is very large or cannot be
+	// opened, has its unit all the same, and the diagnostics say that the
+	// unit has no hash.
+	if plan.Limited() {
 		return nil, limitReached("not every file could be hashed")
 	}
 	out, err := plan.Apply()
@@ -235,6 +243,8 @@ func (u *unit) intent() string {
 		return "What does " + u.path + " contain?"
 	case strings.HasSuffix(h, "?"):
 		return h
+	case len(h) > len(howTo) && strings.EqualFold(h[:len(howTo)], howTo) && !hasWord(h[len(howTo):]):
+		return "What does " + u.path + " contain?"
 	case len(h) > len(howTo) && strings.EqualFold(h[:len(howTo)], howTo):
 		return "How do I " + strings.TrimRight(h[len(howTo):], ".:! ") + "?"
 	}

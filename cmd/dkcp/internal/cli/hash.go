@@ -50,7 +50,7 @@ func hashCommand() *Command {
 	return &Command{
 		Name:    "hash",
 		Summary: "Print the content hash of files and directories, or check the hashes a manifest declares.",
-		Usage:   "[--algorithm <name>] [--root <dir>] [--json] <path>...\n       dkcp hash --check [--json] [knowledge.yaml]",
+		Usage:   "[--algorithm <name>] [--root <dir>] [--max-file-bytes <n>] [--json] <path>...\n       dkcp hash --check [--max-file-bytes <n>] [--json] [knowledge.yaml]",
 		Run:     runHash,
 	}
 }
@@ -60,6 +60,7 @@ func runHash(app *App, fs *flag.FlagSet, args []string) int {
 	rootDir := fs.String("root", "", "the `directory` the paths are relative to and that no read leaves (default: the current directory)")
 	check := fs.Bool("check", false, "verify every content_hash the manifest declares")
 	asJSON := fs.Bool("json", false, "print one JSON document")
+	limit := maxFileFlag(fs, "")
 	withHelp(fs, hashHelp+exitCodesHelp(
 		"every hash was computed; with --check, every declared content_hash verified",
 		"with --check: a declared content_hash did not verify, or the manifest is refused. Never without --check, which asks no question: a path that cannot be hashed is exit code 2"))
@@ -69,6 +70,11 @@ func runHash(app *App, fs *flag.FlagSet, args []string) int {
 	}
 	set := map[string]bool{}
 	fs.Visit(func(f *flag.Flag) { set[f.Name] = true })
+
+	hasher, r := limit()
+	if r != nil {
+		return app.fail("hash", *asJSON, r)
+	}
 
 	ctx, cancel := interruptContext()
 	defer cancel()
@@ -85,7 +91,7 @@ func runHash(app *App, fs *flag.FlagSet, args []string) int {
 		if len(positional) == 1 {
 			path = positional[0]
 		}
-		return runHashCheck(ctx, app, path, *asJSON)
+		return runHashCheck(ctx, app, path, hasher, *asJSON)
 	}
 
 	alg := integrity.Algorithm(*algorithm)
@@ -114,7 +120,7 @@ func runHash(app *App, fs *flag.FlagSet, args []string) int {
 	for _, path := range positional {
 		res := hashResult{Path: path}
 		// The library takes forward slashes on every system.
-		d, err := integrity.Hash(ctx, root, filepath.ToSlash(path), alg)
+		d, err := hasher.Hash(ctx, root, filepath.ToSlash(path), alg)
 		if err != nil {
 			res.Error, res.Message = integrityCode(err), integrityMessage(err, filepath.ToSlash(path))
 			exit = ExitUsage
@@ -259,7 +265,7 @@ func (u unitHash) verified() bool { return u.Status == string(integrity.StatusVe
 //
 // Reads go through an os.Root opened at the manifest's directory, so a unit
 // path or a symbolic link cannot reach a file outside it.
-func verifyContentHashes(ctx context.Context, manifestPath string, m *manifest.Manifest) ([]unitHash, *refusal) {
+func verifyContentHashes(ctx context.Context, manifestPath string, m *manifest.Manifest, hasher integrity.Hasher) ([]unitHash, *refusal) {
 	units := m.Units.Value()
 	declared := false
 	for i := range units {
@@ -277,7 +283,7 @@ func verifyContentHashes(ctx context.Context, manifestPath string, m *manifest.M
 	defer root.Close()
 	// The hasher looks for the manifest and its envelope inside a unit: a
 	// hash that covers them can never be right.
-	hasher := integrity.Hasher{Manifest: filepath.Base(manifestPath)}
+	hasher.Manifest = filepath.Base(manifestPath)
 
 	var out []unitHash
 	for i := range units {
@@ -346,7 +352,7 @@ func writeHashFailures(t terminal, file string, units []unitHash) (verified int)
 	return verified
 }
 
-func runHashCheck(ctx context.Context, app *App, path string, asJSON bool) int {
+func runHashCheck(ctx context.Context, app *App, path string, hasher integrity.Hasher, asJSON bool) int {
 	data, r := readManifest(path)
 	if r != nil {
 		return app.fail("hash", asJSON, r)
@@ -361,7 +367,7 @@ func runHashCheck(ctx context.Context, app *App, path string, asJSON bool) int {
 		return app.fail("hash", asJSON, refuse(ExitFindings, CodeManifestInvalid,
 			"%s cannot be read as a manifest (%s); run \"dkcp validate\" for the diagnostics", path, firstErrorCode(ds)))
 	}
-	units, r := verifyContentHashes(ctx, path, m)
+	units, r := verifyContentHashes(ctx, path, m, hasher)
 	if r != nil {
 		return app.fail("hash", asJSON, r)
 	}

@@ -24,9 +24,10 @@
 // A sync never writes validated: it says that a person confirmed the content.
 // When a declared hash did not match, the content changed after it was
 // confirmed, and the unit gets the extension field x-dkcp-review with the
-// value "changed". A marker that is there is neither replaced nor removed;
-// when its value is not one this package knows, the unit is left as it is,
-// so that the hash that does not match still shows the change.
+// value "changed". For a file without a declared hash a declared size that
+// differs says the same. A marker that is there is neither replaced nor
+// removed; when its value is not one this package knows, the unit is left as
+// it is, so that the value that does not match still shows the change.
 //
 // NewPlan reads the files and returns the changes; Plan.Apply returns the
 // new bytes. Nothing in this package writes a file. Every edit goes through
@@ -35,7 +36,9 @@
 //
 // NewAcceptance is the other half of the review marker. It plans the changes
 // that record that a person confirmed a unit: the marker goes and validated
-// gets the date. Nothing else in dkcp removes a marker.
+// gets the date. Nothing else in dkcp removes a marker. A person who gives the
+// digest of what they read (AcceptOptions.Digest) confirms that content and
+// no later one.
 //
 // A signature over the manifest does not cover the new bytes. A manifest is
 // signed after it is synced.

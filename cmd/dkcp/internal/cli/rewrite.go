@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 
 	"github.com/descoped/dkcp/diag"
+	"github.com/descoped/dkcp/integrity"
 	"github.com/descoped/dkcp/signature"
 	"github.com/descoped/dkcp/sync"
 	"github.com/descoped/dkcp/validate"
@@ -80,13 +81,33 @@ func manifestArgument(positional []string) (string, *refusal) {
 func limitFlags(fs *flag.FlagSet) func() (validate.FileLimits, *refusal) {
 	entries := fs.Int("max-dir-entries", validate.DefaultMaxDirEntries, "the most directory entries listed. Raise it for a unit in a very large directory")
 	hashed := fs.Int64("max-hash-bytes", validate.DefaultMaxHashBytes, "the most `bytes` hashed for all units together. Raise it for a project with more content")
+	one := maxFileFlag(fs, "")
 	return func() (validate.FileLimits, *refusal) {
 		if *entries < 1 || *hashed < 1 {
 			return validate.FileLimits{}, refuse(ExitUsage, CodeUsage, "--max-dir-entries and --max-hash-bytes must be at least 1")
 		}
-		return validate.FileLimits{MaxDirEntries: *entries, MaxHashBytes: *hashed}, nil
+		hasher, r := one()
+		return validate.FileLimits{MaxDirEntries: *entries, MaxHashBytes: *hashed, Hasher: hasher}, r
 	}
 }
+
+// maxFileFlag declares the limit on one file. Every command that hashes has
+// it: a file over the limit keeps a sync and a check from an answer, and a
+// hash written with a higher limit has to verify with the same one. prefix
+// goes before the text of the flag.
+func maxFileFlag(fs *flag.FlagSet, prefix string) func() (integrity.Hasher, *refusal) {
+	size := fs.Int64("max-file-bytes", integrity.DefaultMaxFileSize, prefix+"the largest file hashed, in `bytes`. Raise it for a project with a larger file")
+	return func() (integrity.Hasher, *refusal) {
+		if *size < 1 {
+			return integrity.Hasher{}, refuse(ExitUsage, CodeUsage, "--max-file-bytes must be at least 1")
+		}
+		// A directory may hold the file, so its limit is at least as high.
+		return integrity.Hasher{MaxFileSize: *size, MaxTotalSize: max(*size, integrity.DefaultMaxTotalSize)}, nil
+	}
+}
+
+// notReadHelp tells a person what to do about content that was not read.
+const notReadHelp = "raise the limit the diagnostics name (--max-file-bytes, --max-hash-bytes or --max-dir-entries), or make the file readable"
 
 // hashPolicies are the values of --hashes.
 var hashPolicies = map[string]sync.HashPolicy{"all": sync.HashAll, "existing": sync.HashExisting}

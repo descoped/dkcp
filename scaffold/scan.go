@@ -122,8 +122,12 @@ type scanner struct {
 // Scan finds the files the options ask for under root, which is the
 // directory of the manifest. Every read goes through root, and no symbolic
 // link is followed. The result depends on nothing but the tree and the
-// options. Every error is an *Error.
+// options. ctx may be nil, which is context.Background(). Every error is an
+// *Error.
 func Scan(ctx context.Context, root *os.Root, opts ScanOptions) (*Found, error) {
+	if ctx == nil {
+		ctx = context.Background()
+	}
 	orDefault := func(n *int, def int) {
 		if *n <= 0 {
 			*n = def
@@ -173,7 +177,7 @@ func (s *scanner) directory(dir []string) *Error {
 	}
 	if len(dir) > 0 {
 		for _, e := range entries {
-			if e.Name() == integrity.DefaultManifest || e.Name() == s.opts.Manifest {
+			if !e.IsDir() && (e.Name() == integrity.DefaultManifest || e.Name() == s.opts.Manifest) {
 				s.skip(dir, ReasonNestedManifest)
 				return nil
 			}
@@ -210,6 +214,11 @@ func (s *scanner) enter(dir []string) bool {
 	name := dir[len(dir)-1]
 	switch {
 	case !wanted:
+		return false
+	case !usable(strings.Join(dir, "/")):
+		// No file below it can be a unit path either, and Windows refuses to
+		// open a directory with the name of a device.
+		s.skip(dir, ReasonNameUnusable)
 		return false
 	case named:
 		return true

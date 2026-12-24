@@ -66,7 +66,7 @@
     {
       "name": "hash-not-added",
       "finding": "SY2",
-      "basis": "spec",
+      "basis": "proposal",
       "note": "Policy existing (SPEC.md:3507, \"for declared units\"): a unit without a hash gets none. The hints are computed.",
       "files": [
         {
@@ -222,6 +222,54 @@
           "field": "x-dkcp-review",
           "old": "",
           "new": "changed"
+        },
+        {
+          "field": "updated",
+          "old": "2026-01-01",
+          "new": "2026-12-24"
+        }
+      ],
+      "diagnostics": []
+    },
+    {
+      "name": "size-that-differs-sets-the-marker",
+      "finding": "SY1",
+      "basis": "proposal",
+      "note": "No hash is declared, and the declared size is not that of the file: the content changed after it was described.",
+      "files": [
+        {
+          "path": "knowledge.yaml",
+          "content": "kcp_version: \"0.34\"\nproject: p\nupdated: \"2026-01-01\"\nunits:\n  - id: a\n    path: \"a.md\"\n    intent: \"What is a?\"\n    scope: global\n    audience: [agent]\n    validated: \"2026-01-01\"\n    hints:\n      size_bytes: 999\n      token_estimate: 1\n      token_estimate_method: estimated\n"
+        },
+        {
+          "path": "a.md",
+          "content": "a\n"
+        }
+      ],
+      "now": "2026-12-24T10:00:00Z",
+      "hashes": "existing",
+      "changes": [
+        {
+          "unit": "a",
+          "field": "hints.size_bytes",
+          "old": "999",
+          "new": "2"
+        },
+        {
+          "unit": "a",
+          "field": "x-dkcp-review",
+          "old": "",
+          "new": "changed"
+        },
+        {
+          "field": "hints.total_token_estimate",
+          "old": "",
+          "new": "1"
+        },
+        {
+          "field": "hints.unit_count",
+          "old": "",
+          "new": "1"
         },
         {
           "field": "updated",
@@ -589,7 +637,7 @@
     {
       "name": "estimate-with-no-method-is-refreshed",
       "finding": "SY5",
-      "basis": "spec",
+      "basis": "proposal",
       "note": "SPEC.md:2580: the default of token_estimate_method is estimated, so a value without a method may be computed again.",
       "files": [
         {

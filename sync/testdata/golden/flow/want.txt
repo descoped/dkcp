@@ -6,6 +6,7 @@ b content_hash "" -> "sha256:a81c31ac62620b9215a14ff00544cb07a55b765594f3ab3be77
 b hints.size_bytes "1" -> "3" (stale)
 b hints.token_estimate "" -> "1" (absent)
 b hints.token_estimate_method "" -> "estimated" (absent)
+b x-dkcp-review "" -> "changed" (content_changed)
 root hints.total_token_estimate "" -> "2" (absent)
 root hints.unit_count "9" -> "2" (stale)
 root updated "2026-02-01" -> "2026-12-24" (manifest_changed)

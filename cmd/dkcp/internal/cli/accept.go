@@ -8,6 +8,7 @@ import (
 
 	"github.com/descoped/dkcp/diag"
 	"github.com/descoped/dkcp/document"
+	"github.com/descoped/dkcp/integrity"
 	"github.com/descoped/dkcp/manifest"
 	"github.com/descoped/dkcp/sync"
 )
@@ -28,9 +29,14 @@ writes nothing.
 
 All units are accepted or none is. The command refuses an id that no unit
 has, an id that more than one unit has, and a unit whose content is not the
-content of its declared hash: run "dkcp sync --write" and read it first. The
-file is written as "dkcp sync --write" writes it, and a signature has to be
-made again.
+content of its declared hash, or for a file without one not of its declared
+size: run "dkcp sync --write" and read it first. The file is written as "dkcp
+sync --write" writes it, and a signature has to be made again.
+
+The command cannot see which version of a file was read. --hash says it: with
+one unit and the digest that "dkcp sync", "dkcp check" or "dkcp hash" showed
+when it was read, the unit is refused if its content is another one now
+(accept_digest_mismatch).
 
 With --json the output is one JSON document:
 
@@ -54,7 +60,7 @@ func newAcceptCommand(now func() time.Time) *Command {
 	return &Command{
 		Name:    "accept",
 		Summary: "Record that a person confirmed units: remove the review marker and set validated.",
-		Usage:   "[--manifest <file>] [--dry-run] [--json] <unit id>...\n       dkcp accept --all [--manifest <file>] [--dry-run] [--json]",
+		Usage:   "[--manifest <file>] [--dry-run] [--json] <unit id>...\n       dkcp accept --hash <algorithm:hex> [--manifest <file>] [--dry-run] [--json] <unit id>\n       dkcp accept --all [--manifest <file>] [--dry-run] [--json]",
 		Run: func(app *App, fs *flag.FlagSet, args []string) int {
 			return runAccept(app, fs, args, now)
 		},
@@ -87,6 +93,7 @@ func runAccept(app *App, fs *flag.FlagSet, args []string, now func() time.Time) 
 	all := fs.Bool("all", false, "accept every unit with a review marker")
 	dryRun := fs.Bool("dry-run", false, "list the units and write nothing")
 	asJSON := fs.Bool("json", false, "print one JSON document")
+	hash := fs.String("hash", "", "the `digest` of the content that was read, such as sha256:0f3a...; the unit is refused when its content is another one now")
 	limits := limitFlags(fs)
 	withHelp(fs, acceptHelp+exitCodesHelp(
 		"the units were accepted, or --all found none with a marker",
@@ -102,6 +109,17 @@ func runAccept(app *App, fs *flag.FlagSet, args []string, now func() time.Time) 
 	case len(ids) > 0 && *all:
 		return fail(refuse(ExitUsage, CodeUsage, "give units or --all, not both"))
 	}
+	var read integrity.Digest
+	if setFlags(fs)["hash"] {
+		if len(ids) != 1 {
+			return fail(refuse(ExitUsage, CodeUsage, "--hash is the digest of the content of one unit; name that unit"))
+		}
+		algorithm, value, _ := strings.Cut(*hash, ":")
+		var err error
+		if read, err = integrity.Parse(algorithm, value); err != nil {
+			return fail(refuse(ExitUsage, integrityCode(err), "--hash %q is not a digest such as sha256:<64 hex digits>", *hash))
+		}
+	}
 	files, r := limits()
 	if r != nil {
 		return fail(r)
@@ -114,7 +132,7 @@ func runAccept(app *App, fs *flag.FlagSet, args []string, now func() time.Time) 
 	ctx, cancel := interruptContext()
 	defer cancel()
 	plan, err := sync.NewAcceptance(ctx, p.data, sync.AcceptOptions{
-		Root: p.root, ManifestPath: p.name, Now: now(), Units: ids, All: *all, Files: files,
+		Root: p.root, ManifestPath: p.name, Now: now(), Units: ids, All: *all, Digest: read, Files: files,
 	})
 	if err != nil {
 		r, ds := acceptRefusal(*path, err)
@@ -174,17 +192,33 @@ func runAccept(app *App, fs *flag.FlagSet, args []string, now func() time.Time) 
 	return ExitOK
 }
 
-// acceptRefusal gives an error of sync.NewAcceptance its exit code. A unit
-// that a limit left unread is no answer; every other refusal is a "no".
+// acceptRefusal gives an error of sync.NewAcceptance its exit code. That
+// content was not read is no answer; every other refusal is a "no", whatever
+// else was not read.
 func acceptRefusal(path string, err error) (*refusal, []diag.Diagnostic) {
 	var e *sync.Error
 	if !errors.As(err, &e) || e.Code != diag.AcceptRefused {
 		return syncRefusal(path, err)
 	}
-	if diag.Has(e.Diagnostics, diag.FileChecksSkipped) {
-		return refuse(ExitUsage, string(diag.FileChecksSkipped), "%s: not every unit was read, so none was accepted", path), e.Diagnostics
+	problems, skipped := 0, 0
+	for _, d := range e.Diagnostics {
+		switch d.Code {
+		case diag.DiagnosticsTruncated:
+		case diag.FileChecksSkipped:
+			skipped++
+			problems++
+		default:
+			problems++
+		}
 	}
-	return refuse(ExitFindings, string(diag.AcceptRefused), "%s: %s, so no unit was accepted", path, plural(len(e.Diagnostics), "problem")), e.Diagnostics
+	if problems == skipped {
+		return refuse(ExitUsage, string(diag.FileChecksSkipped), "%s: not every unit was read, so none was accepted; %s", path, notReadHelp), e.Diagnostics
+	}
+	count := plural(problems, "problem")
+	if diag.Has(e.Diagnostics, diag.DiagnosticsTruncated) {
+		count = "more than " + count
+	}
+	return refuse(ExitFindings, string(diag.AcceptRefused), "%s: %s, so no unit was accepted", path, count), e.Diagnostics
 }
 
 // acceptedUnits lists the units a run accepts, in declaration order. It

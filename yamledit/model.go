@@ -101,6 +101,9 @@ func diff(want, got *mnode, path string) string {
 	case want.value != got.value:
 		return path + ": value " + strconv.Quote(clip(got.value)) + ", expected " + strconv.Quote(clip(want.value))
 	case want.anchor != got.anchor:
+		// A second line of defence. An edit of an anchored node is refused
+		// when it is planned, so no input is known that gets here, and no
+		// test does.
 		return path + ": anchor differs"
 	case len(want.kids) != len(got.kids):
 		return path + ": " + strconv.Itoa(len(got.kids)) + " children, expected " + strconv.Itoa(len(want.kids))

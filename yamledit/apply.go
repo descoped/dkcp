@@ -110,13 +110,21 @@ func (f *File) runParsed(plans []*plan) ([]byte, *yaml.Node, *Error) {
 			splices = append(splices, s)
 		}
 	}
+	splices, err := f.joinDeletes(splices)
+	if err != nil {
+		return nil, nil, err
+	}
 	sort.SliceStable(splices, func(i, j int) bool {
 		a, b := splices[i], splices[j]
 		if a.start != b.start {
 			return a.start < b.start
 		}
-		// At one offset, insertions come before a replacement, and the
-		// insertion into the deeper container comes first.
+		// At one offset, the value of a key that had none comes first: it
+		// ends the line of the key. Then insertions come before a
+		// replacement, and the insertion into the deeper container first.
+		if a.fills != b.fills {
+			return a.fills
+		}
 		if ai, bi := a.end == a.start, b.end == b.start; ai != bi {
 			return ai
 		}

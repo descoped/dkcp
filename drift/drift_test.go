@@ -267,7 +267,8 @@ func sign(t *testing.T, src string) string {
 }
 
 // Rule: a declared signature file that is missing, malformed or over other
-// bytes is drift. One in an algorithm this build does not have is a warning.
+// bytes is drift. One in an algorithm this build does not have was not
+// compared, so the check is not complete, and no drift either.
 func TestSignature(t *testing.T) {
 	root := files.build(t)
 	src := synced(t, root, head+signing+units+unit("a", "a.md", "")+unit("b", "docs/b.md", ""))
@@ -284,7 +285,11 @@ func TestSignature(t *testing.T) {
 	expect(t, check(t, root, src, drift.Options{}), false, false)
 	expect(t, check(t, root, src+"# a comment\n", drift.Options{}), true, true, "error signature_stale "+at)
 	put(strings.Replace(envelope, "EdDSA", "FutureAlgorithm", 1))
-	expect(t, check(t, root, src, drift.Options{}), false, true, "warning signature_not_checked "+at)
+	r := check(t, root, src, drift.Options{})
+	expect(t, r, false, false, "info signature_not_checked "+at)
+	if r.Complete {
+		t.Error("complete, and nothing says that the signature covers the manifest")
+	}
 	put("{}")
 	expect(t, check(t, root, src, drift.Options{}), true, true, "error signature_envelope_malformed "+at)
 }

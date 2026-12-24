@@ -5,6 +5,6 @@
   "hints": {"unit_count": 2, "recommended_entry_point": "a", "total_token_estimate": 2},
   "units": [
     {"id": "a", "path": "a.md", "intent": "What is a?", "scope": "global", "audience": ["agent"], "content_hash": {"algorithm": "sha256", "value": "87428fc522803d31065e7bce3cf03fe475096631e5e07bbd7a0fde60c4cf25c7"}, "hints": {"size_bytes": 2, "token_estimate": 1, "token_estimate_method": "estimated"}},
-    {"id": "b", "path": "b.md", "intent": "What is b?", "scope": "global", "audience": ["agent"], "hints": {"size_bytes": 3, "token_estimate": 1, "token_estimate_method": "estimated"}, "content_hash": {"algorithm": "sha256", "value": "a81c31ac62620b9215a14ff00544cb07a55b765594f3ab3be77e70923ae27cf1"}}
+    {"id": "b", "path": "b.md", "intent": "What is b?", "scope": "global", "audience": ["agent"], "hints": {"size_bytes": 3, "token_estimate": 1, "token_estimate_method": "estimated"}, "content_hash": {"algorithm": "sha256", "value": "a81c31ac62620b9215a14ff00544cb07a55b765594f3ab3be77e70923ae27cf1"}, "x-dkcp-review": "changed"}
   ]
 }

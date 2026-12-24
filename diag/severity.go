@@ -226,6 +226,7 @@ var rules = map[Code]rule{
 	AcceptUnitUnknown:        {severity: SeverityError},
 	AcceptUnitRepeated:       {severity: SeverityError},
 	AcceptContentMissing:     {severity: SeverityError},
+	AcceptDigestMismatch:     {severity: SeverityError},
 	AcceptDiscoveryKept:      {severity: SeverityInfo},
 
 	// codes_drift.go
@@ -236,7 +237,7 @@ var rules = map[Code]rule{
 	UnitNotReviewed:     {severity: SeverityWarning},
 	UnitContentChanged:  {severity: SeverityWarning},
 	SignatureStale:      {severity: SeverityError},
-	SignatureNotChecked: {severity: SeverityWarning},
+	SignatureNotChecked: {severity: SeverityInfo},
 
 	// codes_render.go
 	RenderTierFailed:            {severity: SeverityError},

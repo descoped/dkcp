@@ -35,8 +35,9 @@ const (
 	SyncEstimateStale Code = "sync_estimate_stale"
 	// SyncReviewMarkerUnknown (warning): the content of the unit changed,
 	// and x-dkcp-review has a value that is not one of scaffold, draft and
-	// changed. The value was not replaced and the hash was not refreshed:
-	// the mismatch is then the only sign that the content changed.
+	// changed. The value was not replaced and the hash or the size was not
+	// refreshed: the difference is then the only sign that the content
+	// changed.
 	SyncReviewMarkerUnknown Code = "sync_review_marker_unknown"
 	// SyncContentCRLF (warning): a hash was computed over a text file with
 	// CRLF line endings. If version control wrote them, the hash does not
@@ -67,6 +68,9 @@ const (
 	// AcceptContentMissing (error): a unit to accept declares no hash and
 	// there is no content at its path that a person could have confirmed.
 	AcceptContentMissing Code = "accept_content_missing"
+	// AcceptDigestMismatch (error): the person gave the digest of the content
+	// they read, and the content of the unit has another one now, or none.
+	AcceptDigestMismatch Code = "accept_digest_mismatch"
 	// AcceptDiscoveryKept (info): the discovery block of a drafted unit is
 	// not the one a draft is written with, so accepting the unit left it as
 	// it is.

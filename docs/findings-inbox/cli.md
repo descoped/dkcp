@@ -301,7 +301,17 @@ Section 2 lists where the API of a core package made a command awkward.
 - **What dkcp does.** `dkcp check` answers that question, and `dkcp validate` keeps the severities of the spec. Drift
   is every field `dkcp sync` would change, a path that names nothing, a file the scan finds and no unit covers, a
   stale unit, a dangling reference in a manifest without composition, and a signature file that is missing where it is
-  declared, malformed, or not over these bytes. A review marker is a warning, which `--strict` makes drift.
+  declared, malformed, or not over these bytes. A path in another letter case or Unicode form, one that is ambiguous and
+  one that is no file name on every platform name nothing somewhere, so they are drift too; the names are compared with
+  the directory listing, and the answer is the same on every file system. A review marker is a warning, which `--strict`
+  makes drift; without it the verdict is `warnings` and not `clean`.
+- **What was not compared.** Content that was not read (a limit of the run or of one file, or an error of the file system)
+  and a signature in an algorithm this build does not have are neither drift nor the absence of it. The verdict is then
+  `incomplete`, exit code 2, unless drift was found. `dkcp sync` follows the same rule. The commands that ask whether a
+  declared hash holds (`validate --check-files`, `hash --check`, `sign`) answer "no" for a file over the limit, exit code
+  1: they are asked about that hash. `--max-file-bytes` raises the limit in all of them.
+- **What stays a warning.** A unit that `sync` leaves without a hash on purpose (SY2) was looked at: `sync_unit_skipped`
+  is a warning, and the check is complete.
 - **Proposed change.** A section on tools for authors that lists the conditions, apart from those of a parser.
 - **Pinned by.** The tests of `drift` and the golden files of `check`.
 

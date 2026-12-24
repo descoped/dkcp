@@ -6,9 +6,9 @@ spec at tag `v0.34.0`. Each entry gives the evidence, what dkcp does, the rule i
 the proposed spec change and the vector that pins it.
 
 The vectors are in [`conformance/proposed/vectors/sync/sync.json`](../../conformance/proposed/vectors/sync/sync.json)
-(29 vectors, run by `TestConformanceProposedSync`). The tests are in `sync/*_test.go`.
+(30 vectors, run by `TestConformanceProposedSync`). The tests are in `sync/*_test.go`.
 
-Every entry is **confirmed** in the sense of the register: a test here reproduces it. SY11 and SY12 come from the
+Every entry is **confirmed** in the sense of the register: a test here reproduces it. SY11 to SY13 come from the
 commands `accept` and `sync` and have no vector.
 
 ---
@@ -52,13 +52,20 @@ Everything below is a case these sentences leave open.
   unit (extension fields: `SPEC.md:3931`). `validated` is never written. `scaffold` and `draft` say already that no
   person has confirmed the unit, so they stay. With a value dkcp does not know, the unit is left as it is, the hash that does not
   match included, and that is reported (`sync_review_marker_unknown`): the mismatch is then the only sign of the
-  change. The marker is never removed by `sync`, also when the hash matches again. A hash that
-  is added where none was declared sets no marker: nothing shows that the content changed.
+  change. The marker is never removed by `sync`, also when the hash matches again.
+- **Without a hash the size is the evidence.** A file without a declared hash whose declared `size_bytes` is not its size
+  is not the content the manifest describes. `sync` sets the marker when it corrects the size, under both policies, and
+  `accept` refuses the unit (`size_bytes_mismatch`). A size that somebody guessed sets the marker once, which costs one
+  reading. A directory is left out, because its size has no definition in the specification (SY3).
+- **What stays invisible.** A change that keeps the size, in a file without a hash; every change of a directory without a
+  hash; and every change of a unit that declares neither. A hash that is added there sets no marker, because nothing in
+  the manifest says that the content changed. Policy `all` closes this from the first run on.
 - **Rule.** R3: the state that grants less trust is the one that is written down.
 - **Proposed spec change.** A field for "not confirmed since the content changed", and "A tool that refreshes a
   `content_hash` that did not match MUST NOT change `validated`, and MUST record that the content changed."
 - **Vectors.** `hash-refreshed-all`, `hash-refreshed-existing`, `marker-draft-stays`, `marker-scaffold-stays`,
-  `marker-unknown-keeps-the-mismatch`, `marker-is-never-cleared`. Tests: `TestReviewMarker`, `TestValidatedIsNeverWritten`.
+  `marker-unknown-keeps-the-mismatch`, `marker-is-never-cleared`, `size-that-differs-sets-the-marker`. Tests:
+  `TestReviewMarker`, `TestValidatedIsNeverWritten`, `TestReviewSizeShowsTheChange`, `TestReviewAcceptOfAnotherSize`.
 
 ### SY2. Which units a tool gives a hash. Adds to T4 and F2
 
@@ -116,8 +123,7 @@ Everything below is a case these sentences leave open.
   is in the plan with its old value. An estimate with any other method, or with a method that cannot be read, is never
   replaced. It is reported: `sync_estimate_kept` (info), or `sync_estimate_stale` (warning) when the declared hash or
   size disagrees with the content or the unit carries `x-dkcp-review: changed`. The marker is what keeps the warning
-  alive after the run that refreshed the hash. A unit with a declared size and no hash has no such trace: the warning is
-  given once.
+  alive after the run that refreshed the hash or the size (SY1).
 - **Rule.** The spec's default; R3.
 - **Proposed spec change.** "A tool MUST NOT replace a `measured` estimate with an estimated one, and SHOULD report it
   when the content changed."
@@ -168,8 +174,10 @@ Everything below is a case these sentences leave open.
 - **dkcp.** The unit keeps every value it has and gets `sync_unit_skipped` (warning), beside the diagnostic of the file
   system rules that names the cause (F1 to F6, F11). It gets no marker: nobody knows whether the content changed. It is
   all or nothing for a unit, also when only its size is in doubt or when one field cannot be edited exactly
-  (`sync_not_editable`: YAML aliases and anchors, Y3). A limit of the run or an ended context has the same outcome. The
-  other units are synced. A manifest with an error of the reading or the static rules is not synced at all
+  (`sync_not_editable`: YAML aliases and anchors, Y3). The other units are synced. Content that is there and was not read
+  (a limit of the run or of one file, an ended context, an error of the file system) has the same outcome for the unit,
+  and the run is then not complete: `file_checks_skipped` counts such units, and neither `sync` nor `check` says that the
+  manifest is in sync (CL15). A manifest with an error of the reading or the static rules is not synced at all
   (`sync_manifest_invalid`); a unit with a URL, an absolute path or a path out of the directory is such an error, so
   "remote unit" is not a case of its own.
 - **Rule.** R3; project rule 4 (fail closed).
@@ -203,6 +211,20 @@ Everything below is a case these sentences leave open.
 - **Proposed spec change.** "A tool MUST NOT write `validated` except on the instruction of a person, and MUST NOT write
   it on a unit whose content does not match its `content_hash`."
 - **Tests.** `TestAcceptUnit`, `TestAcceptRefusals`, `TestCorpusAcceptChangesOnlyTheNamedUnit`.
+
+### SY13. Nothing says which version of the content a person confirmed. Adds to SY11
+
+- **Evidence.** `SPEC.md:1639` again: a human "confirmed the content was accurate". The fields hold a day and, beside it,
+  the hash of the content that is there when the date is written.
+- **Why it matters.** A person reads version 2. The file changes to version 3 and a job runs `sync`, so the hash is true and
+  the marker says `changed`, as before. An acceptance now confirms version 3, which nobody read, and no check can see it.
+- **dkcp.** `dkcp accept --hash <algorithm:hex>` (`sync.AcceptOptions.Digest`) takes the digest of what was read, for one
+  unit, and refuses other content (`accept_digest_mismatch`). `dkcp sync` prints the digest of each unit it marks, and
+  `dkcp check` names it in the message about each unit with a marker. Without the flag the gap stays, and the help says so.
+- **Rule.** R3.
+- **Proposed spec change.** "A tool that records a confirmation SHOULD bind it to the digest of the content the person
+  was shown."
+- **Tests.** `TestAcceptDigest`, `TestAcceptHash`, `TestReviewMarkerNamesTheDigest`.
 
 ### SY12. A tool's change makes the signature file false. Relates to CL8
 
@@ -244,5 +266,7 @@ Everything below is a case these sentences leave open.
 | `sync_composition_not_synced` | info | SY7 |
 | `accept_refused` | the run | SY11 |
 | `accept_unit_unknown`, `accept_unit_repeated`, `accept_content_missing` | an acceptance | SY11 |
+| `accept_digest_mismatch` | an acceptance | SY13 |
+| `size_bytes_mismatch` | an acceptance, as an error | SY1 |
 | `accept_discovery_kept` | info | SY11 |
 | `signature_stale` | warning of a command that writes, error of a check | SY12 |

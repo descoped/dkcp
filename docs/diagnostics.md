@@ -15,7 +15,7 @@ beside it may. Tests, CI scripts and other programs match the code.
   in [`spec-findings.md`](spec-findings.md).
 - Two packages may use one word for the same thing; such a code is listed under each.
 
-758 codes in 20 packages.
+759 codes in 20 packages.
 
 ## Reading and validating a manifest
 
@@ -195,7 +195,7 @@ The diagnostics of `dkcp validate`, from the packages `document`, `manifest` and
 | `signature_envelope_malformed` | error | The signature file is not a regular file within the size limit that parses under the strict rules of SPEC §16.2a. Every verifier gives such a manifest the tier failed. | SPEC §16.2a |
 | `signature_key_id_mismatch` | warning | signing.key_id names a key that no signature of the envelope carries. | SPEC §3.2, §16.2a |
 | `root_unusable` | error | The file system rules were asked for and could not run: the root directory cannot be read, or the manifest path is not a relative path inside it. |  |
-| `file_checks_skipped` | info | The file system rules stopped before they had checked everything, because a limit of the run was reached or the context ended. The message counts the units and the hashes that were not checked. Units are checked in the order the manifest declares them, so which ones a spent limit leaves out depends on that order; a check that was skipped gives no other diagnostic. |  |
+| `file_checks_skipped` | info | The file system rules stopped before they had checked everything, because a limit of the run was reached or the context ended. A sync and a check of drift, which read the content of every unit, report it too when one file was not read, because it is over the limit for one unit or cannot be read. The message counts the units and the hashes that were not checked. Units are checked in the order the manifest declares them, so which ones a spent limit leaves out depends on that order; a check that was skipped gives no other diagnostic. |  |
 | `federation_scope_local` | warning | The request asked for federation_scope: declared and was answered from the local manifest only, because the engine that answered does not follow federation (SPEC §15.8). The caller is told, so that an answer without the federated units is not taken for the whole answer. | SPEC §15.8 |
 | `manifest_not_for_match` | warning | An entry of the manifest's own not_for matches a term of the request. The whole manifest may be the wrong place to search; no unit is demoted or left out for it (SPEC §15.11). | SPEC §15.11 |
 | `not_for_unreadable` | warning | A unit was returned, or the manifest was queried, although its not_for or one of its entries cannot be read, so it is not known whether it matches the terms. A unit with not_for_strict: true is left out instead. |  |
@@ -235,7 +235,7 @@ The diagnostics of `dkcp validate`, from the packages `document`, `manifest` and
 | `unit_not_reviewed` | warning | The unit has a review marker (x-dkcp-review): a tool or a model wrote its fields, and no person has confirmed them. |  |
 | `unit_content_changed` | warning | The unit has the review marker "changed": its content changed after a person confirmed it. |  |
 | `signature_stale` | error | The signature file beside the manifest does not cover the bytes the manifest has now. |  |
-| `signature_not_checked` | warning | The signature file is in an algorithm this build cannot verify, so whether it covers the manifest is not known. |  |
+| `signature_not_checked` | info | The signature file is in an algorithm this build cannot verify, so whether it covers the manifest is not known, and the check is not complete. |  |
 | `federation_composition_not_read` | warning | A manifest that was read through a manifests entry includes others (SPEC §3.11), and federation does not read them. The units of the source are the ones the file declares itself, so units its author published are missing. | SPEC §3.11 |
 | `list_entry_duplicate` | warning | A list of names holds the same name twice. The path is that of the later entry. The specification does not say that such a list is a set (finding A11), so Options.Strict does not raise it. | finding A11 |
 | `render_tier_failed` | error | The trust tier of the manifest is failed, so nothing is emitted (SPEC §16.1, C2). | SPEC §16.1 |
@@ -263,7 +263,7 @@ The diagnostics of `dkcp validate`, from the packages `document`, `manifest` and
 | `sync_unit_skipped` | warning | The unit got no computed field and keeps the values it has. Every such unit has this diagnostic; the message gives the reason, and a diagnostic of the file system rules about the same unit names the cause where there is one. |  |
 | `sync_estimate_kept` | info | hints.token_estimate was not computed, because token_estimate_method says that it was measured or counted in a way other than the one sync uses. |  |
 | `sync_estimate_stale` | warning | As SyncEstimateKept, and the declared hash, the declared size or the marker x-dkcp-review: changed shows that the content changed. The estimate has to be measured again. |  |
-| `sync_review_marker_unknown` | warning | The content of the unit changed, and x-dkcp-review has a value that is not one of scaffold, draft and changed. The value was not replaced and the hash was not refreshed: the mismatch is then the only sign that the content changed. |  |
+| `sync_review_marker_unknown` | warning | The content of the unit changed, and x-dkcp-review has a value that is not one of scaffold, draft and changed. The value was not replaced and the hash or the size was not refreshed: the difference is then the only sign that the content changed. |  |
 | `sync_content_crlf` | warning | A hash was computed over a text file with CRLF line endings. If version control wrote them, the hash does not match on any other checkout. |  |
 | `sync_total_incomplete` | info | hints.total_token_estimate is the sum of the estimates there are, and at least one unit has none. |  |
 | `sync_total_not_computed` | warning | hints.total_token_estimate was left as it is, because no unit has an estimate or the sum is out of range. |  |
@@ -272,6 +272,7 @@ The diagnostics of `dkcp validate`, from the packages `document`, `manifest` and
 | `accept_unit_unknown` | error | A unit to accept is named by an id that no unit of the manifest has. |  |
 | `accept_unit_repeated` | error | A unit to accept is named by an id that more than one unit has, so which one was confirmed is not known. |  |
 | `accept_content_missing` | error | A unit to accept declares no hash and there is no content at its path that a person could have confirmed. |  |
+| `accept_digest_mismatch` | error | The person gave the digest of the content they read, and the content of the unit has another one now, or none. |  |
 | `accept_discovery_kept` | info | The discovery block of a drafted unit is not the one a draft is written with, so accepting the unit left it as it is. |  |
 
 ## Content hashes
@@ -665,7 +666,7 @@ Why `dkcp sync` changes a field. Its refusals and warnings are in the first list
 |---|---|---|---|
 | `absent` | - | The field was not declared. |  |
 | `stale` | - | The declared value is not the computed one. |  |
-| `content_changed` | - | The declared hash does not match the content. It is the reason for the new hash and for the review marker. |  |
+| `content_changed` | - | The declared hash does not match the content, or, for a file without one, the declared size. It is the reason for the new hash and for the review marker. |  |
 | `manifest_changed` | - | Another field of the manifest changes. It is the reason for "updated". |  |
 | `accepted` | - | A person confirmed the unit. It is the reason for every change of a unit that NewAcceptance plans. |  |
 

@@ -3,6 +3,7 @@ package diag
 import (
 	"fmt"
 	"math"
+	"slices"
 )
 
 // MinLimit is the smallest limit a Collector accepts: one diagnostic and the
@@ -154,9 +155,63 @@ func (c *Collector) Diagnostics() []Diagnostic {
 	}
 	out := make([]Diagnostic, 0, len(c.kept)+1)
 	out = append(out, c.kept...)
-	return append(out, Diagnostic{
+	return append(out, truncated(c.omitted))
+}
+
+func truncated(omitted int) Diagnostic {
+	return Diagnostic{
 		Code:     DiagnosticsTruncated,
 		Severity: SeverityInfo,
-		Message:  fmt.Sprintf("%d more diagnostics are not listed", c.omitted),
-	})
+		Message:  fmt.Sprintf("%d more diagnostics are not listed", omitted),
+	}
+}
+
+// Truncated reports whether a diagnostic was left out because the Collector
+// was full.
+func (c *Collector) Truncated() bool { return c.omitted > 0 }
+
+// Shortened returns at most limit diagnostics, the notice of what is not
+// listed included, in their current order. It is for a list that is shown
+// after the answer was worked out from all of them.
+//
+// What is left out depends on the severity first and the place second: the
+// infos go before the warnings, and the warnings before the errors. The
+// notice that files were not checked goes last but for one error, so with a
+// limit of 3 or more it is always listed. A limit below MinLimit is raised
+// to it.
+func (c *Collector) Shortened(limit int) []Diagnostic {
+	limit = max(limit, MinLimit)
+	if c.omitted == 0 && len(c.kept) <= limit {
+		return slices.Clone(c.kept)
+	}
+	order := make([]int, len(c.kept))
+	ranks := make([]int, len(c.kept))
+	firstError := true
+	for i, d := range c.kept {
+		order[i] = i
+		switch {
+		case d.Code == FileChecksSkipped:
+			ranks[i] = 1
+		case d.Severity == SeverityError && firstError:
+			ranks[i], firstError = 0, false
+		case d.Severity == SeverityError:
+			ranks[i] = 2
+		case d.Severity == SeverityWarning:
+			ranks[i] = 3
+		default:
+			ranks[i] = 4
+		}
+	}
+	slices.SortStableFunc(order, func(a, b int) int { return ranks[a] - ranks[b] })
+	order = order[:min(limit-1, len(order))]
+	slices.Sort(order)
+	out := make([]Diagnostic, 0, len(order)+1)
+	for _, i := range order {
+		out = append(out, c.kept[i])
+	}
+	omitted := len(c.kept) - len(order)
+	if omitted > math.MaxInt-c.omitted {
+		return append(out, truncated(math.MaxInt))
+	}
+	return append(out, truncated(omitted+c.omitted))
 }

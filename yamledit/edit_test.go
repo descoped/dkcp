@@ -1350,6 +1350,48 @@ func TestLineEndings(t *testing.T) {
 			name:  "the last two lines of a file without a final line break, in one go",
 			src:   "a: 1\nb: 2\nc: 3",
 			edits: []Edit{Delete(path(Key("b"))), Delete(path(Key("c")))},
+			want:  "a: 1",
+		},
+		{
+			name:  "the last three lines, CRLF",
+			src:   "a: 1\r\nb: 2\r\nc: 3\r\nd: 4",
+			edits: []Edit{Delete(path(Key("d"))), Delete(path(Key("b"))), Delete(path(Key("c")))},
+			want:  "a: 1",
+		},
+		{
+			name:  "the last two lines, with comments and an empty line above",
+			src:   "a: 1 # one\n\n# about b\nb: 2\n# about c\nc: 3",
+			edits: []Edit{Delete(path(Key("b"))), Delete(path(Key("c")))},
+			want:  "a: 1 # one",
+		},
+		{
+			name:  "the last two lines, with a line added",
+			src:   "a: 1\nb: 2\nc: 3",
+			edits: []Edit{Delete(path(Key("b"))), Delete(path(Key("c"))), Set(path(Key("d")), Int(4))},
+			want:  "a: 1\nd: 4",
+		},
+		{
+			name:  "the last key of an item and the item after it",
+			src:   "u:\n  - a: 1\n    b: 2\n  - c: 3",
+			edits: []Edit{Delete(path(Key("u"), Index(0), Key("b"))), Delete(path(Key("u"), Index(1)))},
+			want:  "u:\n  - a: 1",
+		},
+		{
+			name:  "the last two lines below a block scalar",
+			src:   "a: |\n  x\nb: 2\nc: 3",
+			edits: []Edit{Delete(path(Key("b"))), Delete(path(Key("c")))},
+			code:  CodeUnsupportedLayout,
+		},
+		{
+			name:  "every line, one by one",
+			src:   "a: 1\nb: 2",
+			edits: []Edit{Delete(path(Key("a"))), Delete(path(Key("b")))},
+			code:  CodeUnsupportedLayout,
+		},
+		{
+			name:  "the same line twice",
+			src:   "a: 1\nb: 2",
+			edits: []Edit{Delete(path(Key("b"))), Delete(path(Key("b")))},
 			code:  CodeOverlap,
 		},
 		{
@@ -1585,4 +1627,28 @@ func TestHas(t *testing.T) {
 	if got := path(Key("units"), ID("a"), Index(2), Key("x")).String(); got != `units[id="a"][2].x` {
 		t.Errorf("Path.String() = %s", got)
 	}
+}
+
+// Rule: neighbours at the end of a flow collection can be deleted together,
+// and the only entry goes with the comma after it. The brackets, the other
+// entries and every comment stay, or the edit is refused.
+func TestFlowDeletesAtTheEnd(t *testing.T) {
+	key := func(k string) Edit { return Delete(path(Key("m"), Key(k))) }
+	item := func(i int) Edit { return Delete(path(Key("m"), Index(i))) }
+	runCases(t, []editCase{
+		{name: "the last two keys", src: "m: {a: 1, b: 2, c: 3}\n", edits: []Edit{key("b"), key("c")}, want: "m: {a: 1}\n"},
+		{name: "in the other order", src: "m: {a: 1, b: 2, c: 3}\n", edits: []Edit{key("c"), key("b")}, want: "m: {a: 1}\n"},
+		{name: "a trailing comma stays", src: "m: {a: 1, b: 2, c: 3,}\n", edits: []Edit{key("b"), key("c")}, want: "m: {a: 1,}\n"},
+		{name: "the last two and one before", src: "m: [a, b, c, d, e]\n", edits: []Edit{item(1), item(3), item(4)}, want: "m: [a, c]\n"},
+		{name: "one added", src: "m: {a: 1, b: 2, c: 3}\n", edits: []Edit{key("b"), key("c"), Set(path(Key("m"), Key("d")), Int(4))}, want: "m: {a: 1, d: 4}\n"},
+		{name: "on lines of their own", src: "m: {\n  a: 1,\n  b: 2,\n  c: 3\n}\n", edits: []Edit{key("b"), key("c")}, want: "m: {\n  a: 1\n}\n"},
+		{name: "a comment that ends in a comma", src: "m: {\n  a: 1, # one,\n  b: 2,\n  c: 3\n}\n", edits: []Edit{key("b"), key("c")}, code: CodeCommentInSpan},
+		{name: "every key, one by one", src: "m: {a: 1, b: 2}\n", edits: []Edit{key("a"), key("b")}, code: CodeOverlap},
+		{name: "the only key and its comma", src: "m: {a: 1,}\n", edits: []Edit{key("a")}, want: "m: {}\n"},
+		{name: "a space after the comma", src: "m: [a, ]\n", edits: []Edit{item(0)}, want: "m: []\n"},
+		{name: "spaces on both sides", src: "m: { a: 1, }\n", edits: []Edit{key("a")}, want: "m: { }\n"},
+		{name: "the only item and its comma, on a line of their own", src: "m: [\n  a,\n]\n", edits: []Edit{item(0)}, want: "m: [\n]\n"},
+		{name: "a comment before the comma", src: "m: [\n  a # one\n  ,\n]\n", edits: []Edit{item(0)}, code: CodeCommentInSpan},
+		{name: "a comment after the comma", src: "m: [\n  a, # one\n]\n", edits: []Edit{item(0)}, want: "m: [\n  # one\n]\n"},
+	})
 }

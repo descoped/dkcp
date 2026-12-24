@@ -18,7 +18,8 @@ longer agree. It is made for CI, and it writes nothing. Drift is
 
   - a content_hash that is not the hash of the content, and every other field
     that "dkcp sync" would change;
-  - a unit whose path names no file;
+  - a unit whose path names no file, or names it in a way that only some
+    systems find, such as in another letter case;
   - a file that the scan patterns of "dkcp init" find and no unit covers. The
     patterns can be changed with --include and --exclude;
   - a unit whose validated is older than its freshness_policy allows;
@@ -29,25 +30,36 @@ longer agree. It is made for CI, and it writes nothing. Drift is
     "dkcp verify" does that, with a key.
 
 A review marker (x-dkcp-review) is a warning. So are the other findings that
-no sync can settle. With --strict a warning is drift too.
+no sync can settle. The verdict is then "warnings" and not "clean", with exit
+code 0. With --strict a warning is drift too.
 
 Text output is one line for each finding, as in "dkcp validate", and then one
 summary line. With --json the output is one JSON document:
 
-  {"file": ..., "verdict": "clean", "drift" or "incomplete", "strict": false,
+  {"file": ..., "verdict": "clean", "warnings", "drift" or "incomplete",
+   "strict": false,
    "counts": {"error": 0, "warning": 1, "info": 0},
    "diagnostics": [{"code", "severity", "message", "path", "unit", "line", "column", "source"}]}
 
-When a limit ended the work and no drift was found, the question is not
-answered: the verdict is "incomplete", with the code file_checks_skipped and
-exit code 2.
+"counts" is about everything that was found, also when the list is so long that
+its end is left out (diagnostics_truncated).
+
+A file that was not read, because of a limit or because it cannot be opened,
+was not compared, and neither was a signature in an algorithm this command
+does not have. When no drift was found, the question is then not answered: the
+verdict is "incomplete", with the code file_checks_skipped or
+signature_not_checked and exit code 2, never "clean". Drift that was found is
+drift whatever was left out.
 
 `
 
 // The verdicts of check, with verdictIncomplete.
 const (
 	verdictClean = "clean"
-	verdictDrift = "drift"
+	// No drift, and there are warnings: "clean" would hide them from a
+	// reader who takes the one word.
+	verdictWarnings = "warnings"
+	verdictDrift    = "drift"
 )
 
 // newCheckCommand returns the check command with its clock, which the age of
@@ -56,7 +68,7 @@ func newCheckCommand(now func() time.Time) *Command {
 	return &Command{
 		Name:    "check",
 		Summary: "Report where a manifest and its files no longer agree, for CI.",
-		Usage:   "[--strict] [--json] [--hashes all|existing] [--include <pattern>]... [--exclude <pattern>]... [--now <time>]\n       [--max-dir-entries <n>] [--max-hash-bytes <n>] [knowledge.yaml]",
+		Usage:   "[--strict] [--json] [--hashes all|existing] [--include <pattern>]... [--exclude <pattern>]... [--now <time>]\n       [--max-dir-entries <n>] [--max-hash-bytes <n>] [--max-file-bytes <n>] [knowledge.yaml]",
 		Run: func(app *App, fs *flag.FlagSet, args []string) int {
 			return runCheck(app, fs, args, now)
 		},
@@ -67,8 +79,8 @@ func newCheckCommand(now func() time.Time) *Command {
 // members are part of the command's contract.
 type checkJSON struct {
 	File string `json:"file"`
-	// Verdict is "clean" (exit code 0), "drift" (exit code 1) or
-	// "incomplete" (exit code 2).
+	// Verdict is "clean" or "warnings" (exit code 0), "drift" (exit code
+	// 1) or "incomplete" (exit code 2).
 	Verdict string `json:"verdict"`
 	// Strict says whether --strict was given.
 	Strict      bool              `json:"strict"`
@@ -134,13 +146,15 @@ func runCheck(app *App, fs *flag.FlagSet, args []string, clock func() time.Time)
 		return app.failWith("check", *asJSON, path, r, ds)
 	}
 
-	out := checkJSON{File: path, Verdict: verdictClean, Strict: *strict, Counts: countSeverities(report.Diagnostics), Diagnostics: report.Diagnostics}
+	out := checkJSON{File: path, Verdict: verdictClean, Strict: *strict, Counts: severityCounts(report.Counts), Diagnostics: report.Diagnostics}
 	exit = ExitOK
 	switch {
 	case report.Drifted(*strict):
 		out.Verdict, exit = verdictDrift, ExitFindings
 	case !report.Complete:
 		out.Verdict, exit = verdictIncomplete, ExitUsage
+	case report.Counts.Warning > 0:
+		out.Verdict = verdictWarnings
 	}
 	if *asJSON {
 		if out.Diagnostics == nil {
@@ -154,10 +168,20 @@ func runCheck(app *App, fs *flag.FlagSet, args []string, clock func() time.Time)
 	tally := fmt.Sprintf("%s, %s, %s", plural(out.Counts.Error, "error"), plural(out.Counts.Warning, "warning"), plural(out.Counts.Info, "info"))
 	if out.Verdict == verdictIncomplete {
 		writeDiagnostics(app.err(), path, report.Diagnostics)
-		return fail(refuse(exit, string(diag.FileChecksSkipped), "%s: no drift found, and not everything was compared (%s)", path, tally))
+		if diag.Has(report.Diagnostics, diag.FileChecksSkipped) {
+			return fail(refuse(exit, string(diag.FileChecksSkipped), "%s: no drift found, and not every file was compared (%s); %s", path, tally, notReadHelp))
+		}
+		if diag.Has(report.Diagnostics, diag.SignatureNotChecked) {
+			return fail(refuse(exit, string(diag.SignatureNotChecked), "%s: no drift found, and the signature file was not compared (%s)", path, tally))
+		}
+		return fail(refuse(exit, string(diag.DiagnosticsTruncated), "%s: no drift found, and there is more than was examined (%s)", path, tally))
 	}
 	writeDiagnostics(app.out(), path, report.Diagnostics)
-	app.outf("%s: %s (%s)\n", path, out.Verdict, tally)
+	verdict := out.Verdict
+	if verdict == verdictWarnings {
+		verdict = "no drift, with warnings"
+	}
+	app.outf("%s: %s (%s)\n", path, verdict, tally)
 	return exit
 }
 

@@ -2,6 +2,7 @@ package yamledit
 
 import (
 	"slices"
+	"sort"
 	"strconv"
 	"strings"
 
@@ -55,6 +56,24 @@ type splice struct {
 	// shared marks a splice that several edits of one Apply may each ask
 	// for, with the same bytes: it is applied once.
 	shared bool
+	// fills marks the value of a key or a dash that had none. It ends the
+	// line of its key, so it comes before every line inserted at the same
+	// offset.
+	fills bool
+	// gone says what the splice deletes, when that is an entry that has
+	// neighbours. joinDeletes needs it.
+	gone deleted
+}
+
+// deleted is an entry that one splice deletes: entry index of the flow
+// collection flow, or the lines from first on, below the node above.
+type deleted struct {
+	flow  *yaml.Node
+	index int
+
+	lines bool
+	first int
+	above *yaml.Node
 }
 
 // plan is one edit worked out against the original file: the bytes to change
@@ -267,7 +286,7 @@ func (f *File) planScalar(n *yaml.Node, v Value, render bool) (*plan, *Error) {
 		if err != nil {
 			return nil, err
 		}
-		p.splices = []splice{{start: in.start, end: f.absentEnd(in), text: " " + text}}
+		p.splices = []splice{{start: in.start, end: f.absentEnd(in), text: " " + text, fills: true}}
 	case in.block != nil:
 		return f.planBlockScalar(n, v, p, r, peers)
 	default:
@@ -419,7 +438,7 @@ func (f *File) planReplaceNode(n *yaml.Node, v Value) (*plan, *Error) {
 	if in.absent {
 		end = f.absentEnd(in)
 	}
-	p.splices = []splice{{start: in.intro, end: end, text: text}}
+	p.splices = []splice{{start: in.intro, end: end, text: text, fills: in.absent}}
 	return p, nil
 }
 
@@ -903,7 +922,12 @@ func (f *File) planDelete(n *yaml.Node) (*plan, *Error) {
 				return nil, err
 			}
 		}
-		s, err = f.wholeLines(first, last)
+		if s, err = f.wholeLines(first, last); err == nil {
+			s.gone = deleted{lines: true, first: first}
+			if i > 0 {
+				s.gone.above = m.Content[in.index-2]
+			}
+		}
 	case i == 0 && f.indentOnly(kstart):
 		// The first key shares its line with a sequence dash: "- id: a".
 		// Remove up to the next key, which then stands after the dash.
@@ -963,13 +987,10 @@ func (f *File) deleteFlowEntry(c *yaml.Node, i int) (splice, *Error) {
 	if f.info[c].implicit {
 		return splice{}, refuse(CodeUnsupportedLayout, "a flow mapping without braces")
 	}
-	step := 1
-	if c.Kind == yaml.MappingNode {
-		step = 2
-	}
+	step := flowStep(c)
 	count := len(c.Content) / step
-	start := func(k int) int { return f.info[c.Content[step*k]].pos }
-	end := func(k int) int { return f.info[c.Content[step*k+step-1]].end }
+	start := func(k int) int { return f.flowStart(c, k) }
+	end := func(k int) int { return f.flowEnd(c, k) }
 	for k := max(0, i-1) * step; k < min(count, i+2)*step; k++ {
 		if err := f.info[c.Content[k]].err; err != nil {
 			return splice{}, err
@@ -980,12 +1001,23 @@ func (f *File) deleteFlowEntry(c *yaml.Node, i int) (splice, *Error) {
 	switch {
 	case count == 1:
 		s = splice{start: start(0), end: end(0)}
+		// A comma may follow the only entry, and may not stand alone.
+		comma := f.skipSeparation(s.end)
+		trailing := f.at(comma) == ','
+		if trailing {
+			if !onlyWhiteSpace(f.src[s.end:comma]) {
+				return splice{}, refuse(CodeCommentInSpan, "a comment between the entry and the comma after it")
+			}
+			s.end = comma + 1
+		}
 		if next, ok := f.nextLine(s.end); ok && f.spacesOnly(s.start) && f.restIsBlank(s.end) {
 			// The entry has lines of its own: they go, the brackets stay.
 			return splice{start: f.lineStart(s.start), end: next}, nil
 		}
-		if isBlank(f.at(s.start - 1)) {
-			s.end = f.skipBlanks(s.end) // "{ a: 1 }" becomes "{ }", not "{  }"
+		// "{ a: 1 }" and "{ a: 1, }" become "{ }", not "{  }", and the space
+		// in "[a, ]" belongs to the comma.
+		if blank := f.skipBlanks(s.end); isBlank(f.at(s.start-1)) || trailing && blank == f.info[c].closing {
+			s.end = blank
 		}
 		return s, nil
 	case i < count-1:
@@ -998,7 +1030,105 @@ func (f *File) deleteFlowEntry(c *yaml.Node, i int) (splice, *Error) {
 	if !isSeparator(gap) {
 		return splice{}, refuse(CodeCommentInSpan, "a comment between the entries")
 	}
+	s.gone = deleted{flow: c, index: i}
 	return s, nil
+}
+
+// flowStep is the number of nodes of one entry of flow collection c.
+func flowStep(c *yaml.Node) int {
+	if c.Kind == yaml.MappingNode {
+		return 2
+	}
+	return 1
+}
+
+// flowStart and flowEnd are the offsets of entry k of flow collection c.
+func (f *File) flowStart(c *yaml.Node, k int) int { return f.info[c.Content[flowStep(c)*k]].pos }
+func (f *File) flowEnd(c *yaml.Node, k int) int {
+	return f.info[c.Content[flowStep(c)*(k+1)-1]].end
+}
+
+// joinDeletes makes one splice of the deletes of neighbours that would
+// change the same bytes. That happens at an end: the last entry of a flow
+// collection goes with the separator before it, and the last line of a file
+// without a final line break goes with the line break before it. When the
+// neighbour above goes too, it has taken those bytes already, and the bytes
+// to take are the ones before that neighbour. Deletes that cannot be joined
+// stay as they are, and the overlap is then refused.
+func (f *File) joinDeletes(splices []splice) ([]splice, *Error) {
+	drop := map[int]bool{} // by index in splices
+	var joined []splice
+
+	entries := map[*yaml.Node]map[int]int{} // entry to index in splices
+	lines := []int{}
+	for at, s := range splices {
+		switch c := s.gone.flow; {
+		case c != nil:
+			if entries[c] == nil {
+				entries[c] = map[int]int{}
+			}
+			entries[c][s.gone.index] = at
+		case s.gone.lines:
+			lines = append(lines, at)
+		}
+	}
+	for c, gone := range entries {
+		last := len(c.Content)/flowStep(c) - 1
+		first := last + 1
+		for _, ok := gone[first-1]; ok; _, ok = gone[first-1] {
+			first--
+		}
+		if first >= last || first == 0 {
+			continue // no neighbours at the end, or nothing would be left
+		}
+		s := splice{start: f.flowEnd(c, first-1), end: f.flowEnd(c, last), seq: splices[gone[first]].seq}
+		if !isSeparator(f.src[s.start:f.flowStart(c, first)]) {
+			return nil, refuse(CodeCommentInSpan, "a comment between the entries")
+		}
+		for k := first; k <= last; k++ {
+			drop[gone[k]] = true
+		}
+		joined = append(joined, s)
+	}
+
+	if len(lines) > 1 && !endsWithBreak(f.src) {
+		sort.Slice(lines, func(i, j int) bool { return splices[lines[i]].start < splices[lines[j]].start })
+		at := len(lines) - 1
+		s := splices[lines[at]]
+		if s.end == len(f.src) {
+			for at--; at >= 0 && splices[lines[at]].end > s.start; at-- {
+				up := splices[lines[at]]
+				if up.gone.first >= s.gone.first {
+					break // the same lines twice
+				}
+				if up.gone.above != nil {
+					if err := f.endOfFileAfterBlock(up.gone.above, len(f.src)); err != nil {
+						return nil, err
+					}
+				}
+				whole, err := f.wholeLines(up.gone.first, len(f.src))
+				if err != nil {
+					return nil, err
+				}
+				whole.gone, whole.seq = up.gone, up.seq
+				drop[lines[at]], drop[lines[at+1]] = true, true
+				s = whole
+			}
+			if drop[lines[len(lines)-1]] {
+				joined = append(joined, s)
+			}
+		}
+	}
+	if len(joined) == 0 {
+		return splices, nil
+	}
+	out := joined
+	for at, s := range splices {
+		if !drop[at] {
+			out = append(out, s)
+		}
+	}
+	return out, nil
 }
 
 // planDeleteItem removes sequence item n.
@@ -1067,7 +1197,12 @@ func (f *File) planDeleteItem(n *yaml.Node) (*plan, *Error) {
 				last = f.lineEnd(next)
 			}
 		}
-		sp, err = f.wholeLines(first, last)
+		if sp, err = f.wholeLines(first, last); err == nil {
+			sp.gone = deleted{lines: true, first: first}
+			if i > 0 {
+				sp.gone.above = s.Content[i-1]
+			}
+		}
 	case i == 0 && f.indentOnly(dash):
 		// The first item shares its line with an outer dash: "- - a".
 		next := si.dashes[1]
