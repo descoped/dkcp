@@ -22,7 +22,7 @@ The Go tests of the package named below read each file as their test table and a
 | `address-classification.json` | `federation/netguard` | 105 |
 | `signature/envelope-strict-parsing.json` | `signature` | 7 |
 | `signature/eddsa-edge-cases.json` | `signature` | 2 |
-| `lint/imperative.json` | `author/lint` (run by `just check`) | 76 |
+| `lint/imperative.json` | `lint` | 76 |
 | `governance/` (eight files, see its `README.md`) | `governance` | 511 |
 | `usage/traceparent.json` | `cmd/dkcp/internal/usage` (run by `just check`) | 27 |
 | `usage/timestamp-format.json` | `cmd/dkcp/internal/usage` (run by `just check`) | 15 |

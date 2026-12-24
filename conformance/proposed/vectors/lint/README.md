@@ -69,7 +69,7 @@ a description.
 
 ## Test
 
-`TestConformanceProposedLintVectors` in `author/lint` reads the file as its test table, asserts the number of
+`TestConformanceProposedLintVectors` in `lint` reads the file as its test table, asserts the number of
 vectors and the number of open ones, and skips an open vector. An open vector on which the rule set starts to give
-the expected result fails the test, so the mark is removed. The test is in the `author` module: `just check` runs
-it; `just conformance` runs the core module only.
+the expected result fails the test, so the mark is removed. The package is in the core module, so `just check` and
+`just conformance` both run it.

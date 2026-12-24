@@ -9,7 +9,7 @@ import (
 
 // lintVectorFile is the vector file of finding A9, shared with other
 // implementations of the lint.
-const lintVectorFile = "../../conformance/proposed/vectors/lint/imperative.json"
+const lintVectorFile = "../conformance/proposed/vectors/lint/imperative.json"
 
 // The number of vectors in the file and how many of them are open. A vector
 // that is added, removed or settled changes one of them, so no case can stop

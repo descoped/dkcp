@@ -11,7 +11,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"github.com/descoped/dkcp/author/lint"
+	"github.com/descoped/dkcp/lint"
 	"github.com/descoped/dkcp/manifest"
 )
 

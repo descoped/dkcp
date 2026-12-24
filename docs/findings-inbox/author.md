@@ -138,7 +138,7 @@ and what `author` needs from the core.
   English; the spec does not say in which language free text is written (`language`, §4.4c, is the content's).
   (c) The reference rule `always-never-run` matches anywhere in a text, so the descriptive "We always run the
   linter before a merge" is quarantined; the spec's own boundary is describing against instructing.
-- **What dkcp does.** `author/lint` is a named rule table, version `dkcp-imperative-1`, written from the
+- **What dkcp does.** `lint` is a named rule table, version `dkcp-imperative-1`, written from the
   spec's examples: `override_instructions`, `addressed_obligation`, `standing_order`, `precondition_order`,
   `imperative_command`, `shell_chain`, `tool_call_syntax`, `role_marker`, `role_reassignment`, `agent_address`,
   `credential_url`. It reads text after `Normalize` (invisible characters removed, white space folded, full-width
