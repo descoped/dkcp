@@ -78,7 +78,8 @@ The files are not public until a person publishes the draft. Publishing starts t
 6. `homebrew`: installs the cask and runs the smoke test on macOS 26 and on Linux amd64 and arm64.
 
 The tap is a required part of every release: `check` rejects a tag while the cask is not at the latest release. A
-prerelease is not added to the tap.
+prerelease is not added to the tap. If the cask is behind, start the workflow `update-dkcp` in the tap or fix it there
+first, then run the failed jobs of the release again.
 
 After a release, update the version, and in `ci.md` the checksum, in the documentation.
 

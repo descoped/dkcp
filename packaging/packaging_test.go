@@ -131,6 +131,20 @@ func TestReleaseNotes(t *testing.T) {
 	}
 }
 
+// An open code block would take the sections after it into the notes.
+func TestReleaseNotesWithAnOpenCodeBlock(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("a shell script for macOS and Linux")
+	}
+	changelog := filepath.Join(t.TempDir(), "CHANGELOG.md")
+	if err := os.WriteFile(changelog, []byte("## [0.2.0]\n\n```sh\na\n\n## [0.1.0]\n\n- old\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if out, err := exec.Command("/bin/sh", "release-notes.sh", "0.2.0", changelog).Output(); err == nil {
+		t.Errorf("no error, output %q", out)
+	}
+}
+
 func TestCheckCask(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("a shell script for macOS and Linux")

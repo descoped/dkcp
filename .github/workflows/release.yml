@@ -280,6 +280,7 @@ jobs:
           packaging/smoke.sh "$(brew --prefix)/bin/dkcp" "$VERSION"
       - name: Install with Homebrew on Linux
         if: runner.os == 'Linux'
+        # The latest image on purpose: it is the Homebrew that a user has.
         run: |
           docker run --rm --volume "$PWD/packaging:/packaging:ro" --env VERSION ghcr.io/homebrew/brew:latest sh -euc '
             brew install --cask descoped/tap/dkcp
