@@ -14,6 +14,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/descoped/dkcp/cmd/dkcp/internal/catalog"
 	"github.com/descoped/dkcp/cmd/dkcp/internal/mcpserver"
 )
 
@@ -75,7 +76,7 @@ func TestReviewStartFailureWritesControlCharactersToStderr(t *testing.T) {
 	old := openCatalog
 	t.Cleanup(func() { openCatalog = old })
 
-	openCatalog = func(context.Context, string) (mcpserver.Catalog, error) {
+	openCatalog = func(context.Context, string, catalog.Options) (mcpserver.Catalog, error) {
 		return nil, &os.PathError{Op: "open", Path: "docs/" + reviewHostile + "/knowledge.yaml", Err: os.ErrNotExist}
 	}
 	code, out, errOut := run(t, "mcp")
@@ -86,7 +87,7 @@ func TestReviewStartFailureWritesControlCharactersToStderr(t *testing.T) {
 		t.Errorf("the catalog cannot be opened: standard error holds %v: %q", found, errOut)
 	}
 
-	openCatalog = func(context.Context, string) (mcpserver.Catalog, error) {
+	openCatalog = func(context.Context, string, catalog.Options) (mcpserver.Catalog, error) {
 		return reasonsCatalog{reasons: []string{"signature_invalid", "key " + reviewHostile}}, nil
 	}
 	code, out, errOut = run(t, "mcp")
