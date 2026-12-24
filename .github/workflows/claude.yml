@@ -7,6 +7,10 @@ name: Claude
 # - `respond` answers an `@claude` mention from the owner or a collaborator, in
 #   a pull request or an issue: sort out a finding, or fix it and push the fix.
 #
+# A pull request from a fork is not reviewed: GitHub gives its workflows no
+# secrets. Read the code of such a pull request before you write `@claude` in it:
+# `respond` can run its tests, with a token that can write to this repository.
+#
 # `reopened` is the way to have a pull request reviewed again. Deliberately not
 # `synchronize`: that would review every push to every open pull request.
 #
@@ -32,6 +36,7 @@ jobs:
   review:
     if: >-
       github.event_name == 'pull_request'
+      && github.event.pull_request.head.repo.full_name == github.repository
       && github.event.pull_request.user.login != 'claude[bot]'
       && github.event.pull_request.user.login != 'renovate[bot]'
     concurrency:
@@ -73,7 +78,7 @@ jobs:
             - Bytes are bytes: signatures and content hashes cover raw file bytes with no canonicalisation; the bytes parsed are the bytes verified; a manifest is edited by line spans and never re-serialised.
             - Bounded and confined input: size, node-count, alias, depth and count limits on everything read; unit files only through os.Root; the address guard applies at connect time on every redirect hop.
             - AI authoring safety (author/): document content framed as data with its hash, output bound by a JSON schema and checked deterministically, nothing that grants authority can be drafted, no credential in a cassette, a log or a committed file, every model path tested from cassettes with no key and no network.
-            - Dependency hygiene and layout: the core has one third-party dependency (the YAML parser); package dependencies point one way (document, integrity and signature know nothing above them); GitHub Actions pinned by full commit SHA with a version comment; no LICENSE file or licence header (none is chosen yet).
+            - Dependency hygiene and layout: the core has two third-party dependencies (the YAML parser and golang.org/x/text/unicode/norm); package dependencies point one way (document, integrity and signature know nothing above them); GitHub Actions pinned by full commit SHA with a version comment; the licence is Apache-2.0 and files have no licence header.
             - Go practice: errors wrapped and matched with errors.Is/As, context passed and honoured, no goroutine without an owner, table-driven tests with one named test per rule, doc comments on exported names, simple direct English.
 
             The tests are not run here; the CI workflow runs them. Distinguish CRITICAL (must fix before merge) from SUGGESTION (non-blocking). Post one concise PR review with file:line citations. If the PR is clean, say so plainly; do not manufacture issues. Complete the entire review within this run and post the consolidated review before ending; never end the turn while any review pass is deferred, backgrounded or promised for later.
