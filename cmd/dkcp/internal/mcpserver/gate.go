@@ -816,7 +816,7 @@ func (g *gate) engineWord(s string) string {
 // the server can check itself: audience, scope and the sensitivity ceiling.
 // The engine applies them; a result that does not pass is its mistake.
 func (r *SearchRequest) satisfies(u *Unit) bool {
-	if r.Audience != "" && !slices.Contains(u.Audience, r.Audience) {
+	if r.Audience != "" && !manifest.HasAudience(u.Audience, r.Audience) {
 		return false
 	}
 	if r.Scope != "" && u.Scope != r.Scope {

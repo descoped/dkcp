@@ -77,7 +77,7 @@ The diagnostics of `dkcp validate`, from the packages `document`, `manifest` and
 | `trigger_duplicate` | warning | A trigger equals an earlier trigger of the same unit in the normal form a query term is matched in, so without regard to letter case and to the Unicode normalization form (manifest.TriggerKey). A consumer reads the first. | SPEC §4 |
 | `not_for_strict_without_not_for` | warning | not_for_strict is set on a unit with no not_for entries. | SPEC §4 |
 | `deprecated_without_successor` | warning | A unit is deprecated and no unit supersedes it. | SPEC §4 |
-| `content_hash_malformed` | error | A hash is not a mapping of algorithm and a hexadecimal value. | SPEC §4 |
+| `content_hash_malformed` | error | A hash is not a mapping of algorithm and a hexadecimal value, or the pin of an include has a digest of the wrong length, which the composition always refuses. | SPEC §4 |
 | `content_hash_algorithm` | error | A hash names an algorithm other than sha256, sha384 or sha512. | SPEC §4 |
 | `content_hash_length` | warning | A digest has the wrong number of digits for its algorithm. | SPEC §4 |
 | `summary_unit_missing` | warning | summary_available is true and no summary_unit is named. | SPEC §4 |

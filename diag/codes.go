@@ -169,7 +169,8 @@ const (
 	// supersedes it.
 	DeprecatedWithoutSuccessor Code = "deprecated_without_successor"
 	// ContentHashMalformed (error): a hash is not a mapping of algorithm and
-	// a hexadecimal value.
+	// a hexadecimal value, or the pin of an include has a digest of the wrong
+	// length, which the composition always refuses.
 	ContentHashMalformed Code = "content_hash_malformed"
 	// ContentHashAlgorithm (error): a hash names an algorithm other than
 	// sha256, sha384 or sha512.
@@ -328,10 +329,10 @@ const (
 	// manifests, the sources and mandatory_sources of a grant_ceiling, the
 	// never list of a charter, task_types, agents, and the includes,
 	// overrides and excludes of a composition, where an entry without its
-	// source or id counts too. Also: the whole value is not of its type, in one of these
-	// lists that has no code of its own for that, or in grant_ceiling,
-	// serving, composition, or the integrity block or expected_signer of an
-	// include.
+	// source or id counts too. Also: the whole value is not of its type, in
+	// one of these lists that has no code of its own for that, or in
+	// grant_ceiling, serving, composition, or the integrity block or
+	// expected_signer of an include.
 	ListEntryMalformed Code = "list_entry_malformed"
 	// DenyMalformed (error): the deny block of an action_scope on a unit
 	// that is not a playbook is not a mapping of lists of text. A deny that

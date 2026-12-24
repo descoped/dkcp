@@ -146,7 +146,7 @@ var table = []Entry{
 		Text: "A unit is deprecated and no unit supersedes it.",
 		Refs: []string{"SPEC §4"}},
 	{Code: "content_hash_malformed", Package: "diag", Name: "ContentHashMalformed", Severity: "error",
-		Text: "A hash is not a mapping of algorithm and a hexadecimal value.",
+		Text: "A hash is not a mapping of algorithm and a hexadecimal value, or the pin of an include has a digest of the wrong length, which the composition always refuses.",
 		Refs: []string{"SPEC §4"}},
 	{Code: "content_hash_algorithm", Package: "diag", Name: "ContentHashAlgorithm", Severity: "error",
 		Text: "A hash names an algorithm other than sha256, sha384 or sha512.",

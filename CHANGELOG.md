@@ -721,4 +721,4 @@ What the reviews left over:
 - `dkcp query`, `search_knowledge`: `--audience operator` finds a unit for `devops`, and the other way round
   (SPEC §4.6: the two are equivalent).
 - `dkcp render`: a unit with `discovery.verification_status: deprecated` is a pointer (`unit_deprecated`).
-- `manifest.IsIncludePrefix` is new. 5 more proposed validation pairs and one more render vector.
+- `manifest.IsIncludePrefix` and `manifest.HasAudience` are new. 5 more proposed validation pairs and one more render vector.

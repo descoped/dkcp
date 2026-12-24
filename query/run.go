@@ -256,7 +256,7 @@ func (u *unit) failsPredicate(s *settings, today, asOf temporal.Bound) string {
 	if u.cannotRead.has(pathField) {
 		return ExcludedPathInvalid
 	}
-	if s.audience != "" && !hasAudience(u.audience, s.audience) {
+	if s.audience != "" && !manifest.HasAudience(u.audience, s.audience) {
 		return ExcludedAudience
 	}
 	if s.scope != "" && u.scope != s.scope {
@@ -314,7 +314,7 @@ func (u *unit) failsPredicate(s *settings, today, asOf temporal.Bound) string {
 // that the successor is itself superseded: in a chain every unit but the
 // last selectable one is left out.
 func (u *unit) selectable(s *settings, asOf temporal.Bound) bool {
-	if s.audience != "" && !hasAudience(u.audience, s.audience) {
+	if s.audience != "" && !manifest.HasAudience(u.audience, s.audience) {
 		return false
 	}
 	return u.window.ActiveOn(asOf)
@@ -491,13 +491,6 @@ func (ix *Index) notForWarning(s *settings) []diag.Diagnostic {
 		})
 	}
 	return out
-}
-
-// hasAudience reports whether the audience of a unit includes the one of the
-// request. devops is "equivalent to operator" (SPEC §4.6), so the two are one.
-func hasAudience(list []string, value string) bool {
-	return containsString(list, value) ||
-		value == "operator" && containsString(list, "devops") || value == "devops" && containsString(list, "operator")
 }
 
 func containsString(list []string, value string) bool {
