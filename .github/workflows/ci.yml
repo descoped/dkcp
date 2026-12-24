@@ -40,7 +40,8 @@ jobs:
   # own artifact. See docs/packaging.md.
   package-build:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    # Without a cache the build compiles SQLite for every platform, and only a run that succeeds saves the cache.
+    timeout-minutes: 60
     defaults:
       run:
         shell: bash
