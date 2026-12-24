@@ -585,7 +585,7 @@ func (r *authorRun) announce() {
 		}
 		r.app.errf("  the questions of %s go along; those of the %s held out do not\n", plural(shown, "case"), plural(held, "case"))
 		if rest := len(r.measured.Cases) - held - shown; rest > 0 {
-			r.app.errf("  the questions of %s do not either: a unit that answers them is not to be sent\n", plural(rest, "case"))
+			r.app.errf("  the questions of %s do not either: a unit that they name is not to be sent\n", plural(rest, "case"))
 		}
 	}
 	for _, unit := range r.units {

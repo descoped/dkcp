@@ -38,10 +38,9 @@ The Go tests of the package named below read each file as their test table and a
 | `trust/serving-url-matching.json` | `trust` | 32 |
 | `trust/rollback.json` | `trust` | 38 |
 | `trust/` (44 case directories in the layout of upstream's serving fixtures, see its `README.md`) | `trust`, run by `TestConformanceProposedTrust` in `conformance/serving_test.go` | 44 |
-| `sync/sync.json` | `sync` (the test is in `conformance/`) | 29 |
 | `render/render.json` | `render` (the test is in `conformance/`) | 34 |
-| `trust/` (42 case directories in the layout of upstream's serving fixtures, see its `README.md`) | `trust`, run by `TestConformanceProposedTrust` in `conformance/serving_test.go` | 42 |
 | `sync/sync.json` | `sync` (the test is in `conformance/`) | 30 |
+| `sync/authored.json` | `sync` (the test is in `conformance/`) | 5 |
 
 ## `content-hash/` (findings T4 and T2)
 
@@ -234,6 +233,16 @@ in YAML is not part of a vector; `sync/testdata/golden/` holds the exact bytes t
 `fi`), composition after folding (a capital J with a combining caron), the order of two combining marks,
 compatibility forms, which are kept (Form C, not Form KC), and more than thirty combining marks in a row. Form C has
 no limit there; a library that writes stream-safe text (UAX #15) inserts U+034F and is not in Form C.
+
+### `sync/authored.json` (findings SY14 and SY15)
+
+What a tool declares when it adds the summary of a unit, or changes the search terms of one.
+
+- `manifest` is the text of the manifest, and `now` the clock.
+- `summary` says that a tool made a summary with this `content` for `unit`; `tuning` says that a tool proposes these
+  `triggers` and `not_for` for `unit`. A vector has one of them.
+- `units` is the complete list of units afterwards, with every field and value. The order of fields does not count.
+- `diagnostics` is the complete list of what the tool reports: `code`, `severity` and `unit`.
 
 ## `render/` (findings RD1 to RD26)
 

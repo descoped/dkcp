@@ -1,0 +1,264 @@
+{
+  "_note": "Findings SY14 and SY15 in docs/spec-findings.md: what a tool declares when it adds a unit or changes a field of one. `manifest` is the manifest before the change. `summary` says that a tool made a summary with this content for the unit; `tuning` says that a tool proposes these triggers and not_for for it. `units` is the complete list of units after the change, with every field; a unit that is left has the fields it had. `diagnostics` is the complete list of what the tool reports about units. The specification is silent on all of it, so `basis` is `proposal`. The path and the intent of a summary unit are choices of this implementation, x-dkcp-review is an extension field of it (SPEC §13). The digest was computed with Python's hashlib and the units were written by hand from the rules, not with the code under test.",
+  "finding": "SY14, SY15",
+  "spec": "SPEC.md §4.10, §4.18, §13",
+  "vectors": [
+    {
+      "name": "summary-has-the-limits-of-its-document",
+      "finding": "SY14",
+      "basis": "proposal",
+      "note": "Every field that may limit the document is copied, an unknown one included. What identifies or describes the document is not, and neither is the confirmation (validated).",
+      "manifest": "kcp_version: \"0.34\"\nproject: p\nupdated: \"2026-01-01\"\nunits:\n  - id: a\n    path: \"a.md\"\n    intent: \"What is a?\"\n    scope: global\n    audience: [agent]\n    validated: \"2026-01-01\"\n    access: restricted\n    sensitivity: confidential\n    authority: {read: denied}\n    indexing: no-train\n    x-own: {limit: 1}\n    triggers: [one]\n",
+      "now": "2026-12-24T10:00:00Z",
+      "summary": {
+        "unit": "a",
+        "content": "A summary.\n"
+      },
+      "units": [
+        {
+          "id": "a",
+          "path": "a.md",
+          "intent": "What is a?",
+          "scope": "global",
+          "audience": [
+            "agent"
+          ],
+          "validated": "2026-01-01",
+          "triggers": [
+            "one"
+          ],
+          "hints": {
+            "summary_available": true,
+            "summary_unit": "a-summary"
+          },
+          "access": "restricted",
+          "sensitivity": "confidential",
+          "authority": {
+            "read": "denied"
+          },
+          "indexing": "no-train",
+          "x-own": {
+            "limit": 1
+          }
+        },
+        {
+          "id": "a-summary",
+          "path": ".kcp/summaries/a.md",
+          "intent": "In short: What is a?",
+          "format": "markdown",
+          "scope": "global",
+          "audience": [
+            "agent"
+          ],
+          "content_hash": {
+            "algorithm": "sha256",
+            "value": "e08b1de1e4cc97fe420cd10e3563ec475317eeda2fe68d2c876d6a8a37daee15"
+          },
+          "hints": {
+            "summary_of": "a",
+            "size_bytes": 11,
+            "token_estimate": 3,
+            "token_estimate_method": "estimated"
+          },
+          "discovery": {
+            "verification_status": "declared",
+            "source": "llm_inference",
+            "confidence": 0.6
+          },
+          "x-dkcp-review": "draft",
+          "access": "restricted",
+          "sensitivity": "confidential",
+          "authority": {
+            "read": "denied"
+          },
+          "indexing": "no-train",
+          "x-own": {
+            "limit": 1
+          }
+        }
+      ],
+      "diagnostics": []
+    },
+    {
+      "name": "summary-with-other-limits-is-left",
+      "finding": "SY14",
+      "basis": "proposal",
+      "note": "The document was limited after its summary was made. The summary is not refreshed: a new text under the old limits would be more open than the document.",
+      "manifest": "kcp_version: \"0.34\"\nproject: p\nupdated: \"2026-01-01\"\nunits:\n  - id: a\n    path: \"a.md\"\n    intent: \"What is a?\"\n    scope: global\n    audience: [agent]\n    validated: \"2026-01-01\"\n    sensitivity: confidential\n    hints: {summary_available: true, summary_unit: a-summary}\n  - id: a-summary\n    path: \".kcp/summaries/a.md\"\n    intent: \"In short: What is a?\"\n    scope: global\n    audience: [agent]\n    sensitivity: public\n    hints: {summary_of: a}\n",
+      "now": "2026-12-24T10:00:00Z",
+      "summary": {
+        "unit": "a",
+        "content": "A summary.\n"
+      },
+      "units": [
+        {
+          "id": "a",
+          "path": "a.md",
+          "intent": "What is a?",
+          "scope": "global",
+          "audience": [
+            "agent"
+          ],
+          "validated": "2026-01-01",
+          "sensitivity": "confidential",
+          "hints": {
+            "summary_available": true,
+            "summary_unit": "a-summary"
+          }
+        },
+        {
+          "id": "a-summary",
+          "path": ".kcp/summaries/a.md",
+          "intent": "In short: What is a?",
+          "scope": "global",
+          "audience": [
+            "agent"
+          ],
+          "sensitivity": "public",
+          "hints": {
+            "summary_of": "a"
+          }
+        }
+      ],
+      "diagnostics": [
+        {
+          "code": "summary_limits_differ",
+          "severity": "error",
+          "unit": "a-summary"
+        }
+      ]
+    },
+    {
+      "name": "tuned-unit-is-a-draft-again",
+      "finding": "SY15",
+      "basis": "proposal",
+      "note": "A person had confirmed the unit: it has no marker. A tool changes its search terms, so the whole unit has the lowest claim. validated is about the content and stays.",
+      "manifest": "kcp_version: \"0.34\"\nproject: p\nupdated: \"2026-01-01\"\nunits:\n  - id: a\n    path: \"a.md\"\n    intent: \"What is a?\"\n    scope: global\n    audience: [agent]\n    validated: \"2026-01-01\"\n    triggers: [one]\n",
+      "now": "2026-12-24T10:00:00Z",
+      "tuning": {
+        "unit": "a",
+        "triggers": [
+          "one",
+          "two"
+        ],
+        "not_for": [
+          "three"
+        ]
+      },
+      "units": [
+        {
+          "id": "a",
+          "path": "a.md",
+          "intent": "What is a?",
+          "scope": "global",
+          "audience": [
+            "agent"
+          ],
+          "validated": "2026-01-01",
+          "triggers": [
+            "one",
+            "two"
+          ],
+          "not_for": [
+            "three"
+          ],
+          "discovery": {
+            "verification_status": "declared",
+            "source": "llm_inference",
+            "confidence": 0.6
+          },
+          "x-dkcp-review": "draft"
+        }
+      ],
+      "diagnostics": []
+    },
+    {
+      "name": "tuning-keeps-a-strict-exclusion",
+      "finding": "SY15",
+      "basis": "proposal",
+      "note": "With not_for_strict an entry keeps the unit out of results, so a tool does not remove one.",
+      "manifest": "kcp_version: \"0.34\"\nproject: p\nupdated: \"2026-01-01\"\nunits:\n  - id: a\n    path: \"a.md\"\n    intent: \"What is a?\"\n    scope: global\n    audience: [agent]\n    validated: \"2026-01-01\"\n    not_for: [secrets]\n    not_for_strict: true\n",
+      "now": "2026-12-24T10:00:00Z",
+      "tuning": {
+        "unit": "a",
+        "triggers": [
+          "two"
+        ],
+        "not_for": [
+          "three"
+        ]
+      },
+      "units": [
+        {
+          "id": "a",
+          "path": "a.md",
+          "intent": "What is a?",
+          "scope": "global",
+          "audience": [
+            "agent"
+          ],
+          "validated": "2026-01-01",
+          "triggers": [
+            "two"
+          ],
+          "not_for": [
+            "secrets"
+          ],
+          "not_for_strict": true,
+          "discovery": {
+            "verification_status": "declared",
+            "source": "llm_inference",
+            "confidence": 0.6
+          },
+          "x-dkcp-review": "draft"
+        }
+      ],
+      "diagnostics": [
+        {
+          "code": "draft_field_kept",
+          "severity": "info",
+          "unit": "a"
+        }
+      ]
+    },
+    {
+      "name": "tuning-leaves-a-verified-unit",
+      "finding": "SY15",
+      "basis": "proposal",
+      "note": "Somebody declared how far the unit can be trusted. A tool can neither keep that claim for its own terms nor replace it, so the unit stays as it is.",
+      "manifest": "kcp_version: \"0.34\"\nproject: p\nupdated: \"2026-01-01\"\nunits:\n  - id: a\n    path: \"a.md\"\n    intent: \"What is a?\"\n    scope: global\n    audience: [agent]\n    validated: \"2026-01-01\"\n    discovery: {verification_status: verified, source: manual, verified_by: kari}\n",
+      "now": "2026-12-24T10:00:00Z",
+      "tuning": {
+        "unit": "a",
+        "triggers": [
+          "two"
+        ],
+        "not_for": []
+      },
+      "units": [
+        {
+          "id": "a",
+          "path": "a.md",
+          "intent": "What is a?",
+          "scope": "global",
+          "audience": [
+            "agent"
+          ],
+          "validated": "2026-01-01",
+          "discovery": {
+            "verification_status": "verified",
+            "source": "manual",
+            "verified_by": "kari"
+          }
+        }
+      ],
+      "diagnostics": [
+        {
+          "code": "draft_discovery_kept",
+          "severity": "warning",
+          "unit": "a"
+        }
+      ]
+    }
+  ]
+}

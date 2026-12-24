@@ -112,16 +112,16 @@ func (r *authorRun) questionsAbout(id string) (missed []author.Missed, wrong []s
 }
 
 // mayShow reports whether a request may have the question of a case: the case is
-// not held out, and every unit that answers it may be sent. A question that a
-// unit answers says something about its content, as its intent does, so the
-// policy of the unit covers it.
+// not held out, and every unit that the case names may be sent. Which question a
+// unit answers, or does not, says something about its content, as its intent
+// does, so the policy of the unit covers it.
 func (r *authorRun) mayShow(c *eval.Case) bool {
 	if c.HeldOut() {
 		return false
 	}
 	units := r.all.Units.Value()
 	for i := range units {
-		if names(c.Expect, units[i].ID.Value()) && !r.maySend(i) {
+		if id := units[i].ID.Value(); (names(c.Expect, id) || names(c.NotExpect, id)) && !r.maySend(i) {
 			return false
 		}
 	}

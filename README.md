@@ -152,8 +152,8 @@ dkcp tune --write                   # writes them; each changed unit is a draft 
 - **A part of the questions is held out**, about one in three. The model never sees them. Which ones follows from a hash
   of the words of a question, so the parts stay the same when you add cases. Without enough cases for two parts nothing
   is tuned (`tune_too_few_cases`).
-- **A question follows the policy of the unit that answers it.** When that unit is held back, the question is measured
-  and never sent.
+- **A question follows the policy of the units that its case names.** When one of them is held back, the question is
+  measured and never sent.
 - **Draft and review first.** A tuned unit has the marker `draft`, so `dkcp draft` and `dkcp review` take it only when you
   name it.
 - **A proposal is kept only when** a case of the tuning part gets better, and no case of either part gets a worse rank or

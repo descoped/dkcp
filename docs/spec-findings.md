@@ -1956,9 +1956,10 @@ Found while writing `sync`, the package that keeps the computed fields of a mani
 `hints.size_bytes`, `hints.token_estimate`, the two sums in the root `hints`, and `updated`. The full evidence is in
 [`findings-inbox/sync.md`](findings-inbox/sync.md).
 `conformance/proposed/vectors/sync/sync.json` pins them: 30 vectors, each a small tree with a manifest in it, a clock,
-and the complete list of changes. SY11 to SY15 are about the commands and have no vector: they are pinned by
-`TestAcceptRefusals`, `TestAcceptDigest`, `TestSyncWarnsAboutTheSignature`, `TestAcceptWarnsAboutTheSignature`,
-`TestNewSummary` and `TestTuningWritesTwoFields`.
+and the complete list of changes. `conformance/proposed/vectors/sync/authored.json` pins SY14 and SY15 with 5 vectors:
+the units after a tool added a summary or changed search terms. SY11 to SY13 are about the commands and have no vector:
+they are pinned by `TestAcceptRefusals`, `TestAcceptDigest`, `TestSyncWarnsAboutTheSignature` and
+`TestAcceptWarnsAboutTheSignature`.
 
 **The digest rule holds.** Over the tree of the specification repository at `v0.34.0`, `sync` reproduces all 27
 hashes that its own `knowledge.yaml` declares, and none is refreshed. All 27 are files. The one upstream manifest with
