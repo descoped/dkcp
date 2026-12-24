@@ -17,49 +17,46 @@ import (
 
 func checkCommand() *Command { return newCheckCommand(time.Now) }
 
-const checkHelp = `The command reports where the manifest and the files in its directory no
-longer agree. It is made for CI, and it writes nothing. Drift is
+const checkHelp = `Detects drift between a manifest and the files in its directory, for CI. The
+command is read-only. Drift is:
 
-  - a content_hash that is not the hash of the content, and every other field
-    that "dkcp sync" would change;
-  - a unit whose path names no file, or names it in a way that only some
-    systems find, such as in another letter case;
-  - a file that the scan patterns of "dkcp init" find and no unit covers. The
-    patterns can be changed with --include and --exclude;
-  - a unit whose validated is older than its freshness_policy allows;
-  - a reference to a unit that does not exist, in a manifest without
-    composition;
-  - an included manifest that does not match its manifest_hash or does not
-    exist, and every other error in the composition that the manifests cause
-    themselves. An override or an exclude that names no included unit is a
-    warning. An include is read from the directory of the manifest, or
-    from the one --root names. The files of an included manifest are not
-    compared: run the check on that manifest too;
-  - a signature file that is declared and missing, that is malformed, or that
-    does not cover the manifest as it is now. Who signed is not judged:
-    "dkcp verify" does that, with a key.
+  - a content_hash that does not match the content, or any other field that
+    "dkcp sync" would change
+  - a unit path without a file, or a path that resolves only on some platforms,
+    for example because of its letter case
+  - a file that matches the scan patterns of "dkcp init" and has no unit.
+    --include and --exclude change the patterns
+  - a unit that is stale by its freshness_policy
+  - a reference to a unit that does not exist, in a manifest without composition
+  - an included manifest that is missing or does not match its manifest_hash, and
+    every other composition error in the manifests
+  - a signature file that is declared and missing, is malformed or does not match
+    the manifest
 
-A review marker (x-dkcp-review) is a warning. So are the other findings that
-no sync can settle. The verdict is then "warnings" and not "clean", with exit
-code 0. With --strict a warning is drift too.
+An unreviewed unit (x-dkcp-review), an override or exclude that matches no
+included unit, and the other findings that a sync cannot fix are warnings. Without
+drift, the verdict is then "warnings", with exit code 0. With --strict, a warning
+is drift.
 
-Text output is one line for each finding, as in "dkcp validate", and then one
-summary line. With --json the output is one JSON document:
+The command does not compare the files of an included manifest; run it on that
+manifest. It does not verify the signer; run "dkcp verify". Included manifests must
+be inside the directory of the manifest, or inside --root.
+
+The text output has one line per finding, as in "dkcp validate", and a summary
+line. With --json, the output is one JSON document:
 
   {"file": ..., "verdict": "clean", "warnings", "drift" or "incomplete",
    "strict": false,
    "counts": {"error": 0, "warning": 1, "info": 0},
    "diagnostics": [{"code", "severity", "message", "path", "unit", "line", "column", "source"}]}
 
-"counts" is about everything that was found, also when the list is so long that
-its end is left out (diagnostics_truncated).
+"counts" covers all findings, even if the list is truncated
+(diagnostics_truncated).
 
-A file that was not read, because of a limit or because it cannot be opened,
-or an included manifest that could not be read, was not compared, and neither
-was a signature in an algorithm this command does not have. When no drift was
-found, the question is then not answered: the verdict is "incomplete", with
-the code file_checks_skipped or signature_not_checked and exit code 2, never
-"clean". Drift that was found is drift whatever was left out.
+If a file, an included manifest or a signature was not compared, because of a
+limit, a read error or an unsupported signature algorithm, and no drift was found,
+the verdict is "incomplete", with the code file_checks_skipped or
+signature_not_checked and exit code 2. If drift was found, the verdict is "drift".
 
 `
 
@@ -77,7 +74,7 @@ const (
 func newCheckCommand(now func() time.Time) *Command {
 	return &Command{
 		Name:    "check",
-		Summary: "Report where a manifest is out of date, for CI.",
+		Summary: "Detect drift between a manifest and the file system.",
 		Usage:   "[--strict] [--json] [--hashes all|existing] [--include <pattern>]... [--exclude <pattern>]... [--now <time>]\n       [--root <directory>] [--max-dir-entries <n>] [--max-hash-bytes <n>] [--max-hash-entries <n>] [--max-file-bytes <n>] [--max-unit-entries <n>] [knowledge.yaml]",
 		Run: func(app *App, fs *flag.FlagSet, args []string) int {
 			return runCheck(app, fs, args, now)
@@ -101,22 +98,22 @@ type checkJSON struct {
 // scanFlags declares the patterns of a scan, for check and init alike.
 func scanFlags(fs *flag.FlagSet) func() scaffold.ScanOptions {
 	var include, exclude listFlag
-	fs.Var(&include, "include", "a `pattern` for the files to find, such as \"docs/**/*.md\"; may be repeated. It replaces the default patterns")
-	fs.Var(&exclude, "exclude", "a `pattern` for files and directories to leave out; may be repeated")
+	fs.Var(&include, "include", "`pattern` of the files to scan, such as \"docs/**/*.md\"; repeatable. Replaces the default patterns")
+	fs.Var(&exclude, "exclude", "`pattern` of files and directories to exclude; repeatable")
 	return func() scaffold.ScanOptions { return scaffold.ScanOptions{Include: include, Exclude: exclude} }
 }
 
 func runCheck(app *App, fs *flag.FlagSet, args []string, clock func() time.Time) int {
-	strict := fs.Bool("strict", false, "a warning is drift too: a unit nobody has reviewed, for one")
+	strict := fs.Bool("strict", false, "treat warnings as drift, for example unreviewed units")
 	asJSON := fs.Bool("json", false, "print one JSON document")
 	hashes := hashesFlag(fs)
 	scan := scanFlags(fs)
-	nowFlag := fs.String("now", "", "the `time` the age of validated is judged against, in RFC 3339 (2026-12-01T08:00:00Z); default: the current time")
-	rootDir := fs.String("root", "", "the `directory` that holds the manifest and the manifests it includes (default: the directory of the manifest)")
+	nowFlag := fs.String("now", "", "evaluation `time` for freshness_policy, in RFC 3339, such as 2026-12-01T08:00:00Z (default: the current time)")
+	rootDir := fs.String("root", "", "root `directory` that contains the manifest and its included manifests (default: the directory of the manifest)")
 	limits := limitFlags(fs)
 	withHelp(fs, checkHelp+exitCodesHelp(
-		"no drift, and everything was compared",
-		"drift, or with --strict a warning; or the manifest is invalid"))
+		"no drift, and everything was compared; warnings are possible",
+		"drift, a warning with --strict, or an invalid manifest"))
 	positional, exit, stop := app.parseInterleaved(fs, args)
 	if stop {
 		return exit
@@ -127,7 +124,7 @@ func runCheck(app *App, fs *flag.FlagSet, args []string, clock func() time.Time)
 		return fail(r)
 	}
 	if setFlags(fs)["root"] && *rootDir == "" {
-		return fail(refuse(ExitUsage, CodeUsage, "--root is empty; leave it out for the directory of the manifest"))
+		return fail(refuse(ExitUsage, CodeUsage, "--root is empty; omit it to use the directory of the manifest"))
 	}
 	policy, r := hashes()
 	if r != nil {
@@ -186,12 +183,12 @@ func runCheck(app *App, fs *flag.FlagSet, args []string, clock func() time.Time)
 	if out.Verdict == verdictIncomplete {
 		writeDiagnostics(app.err(), path, report.Diagnostics)
 		if diag.Has(report.Diagnostics, diag.FileChecksSkipped) {
-			return fail(refuse(exit, string(diag.FileChecksSkipped), "%s: no drift found, and not every file was compared (%s); %s", path, tally, notReadHelp))
+			return fail(refuse(exit, string(diag.FileChecksSkipped), "%s: no drift found, but not all files were compared (%s); %s", path, tally, notReadHelp))
 		}
 		if diag.Has(report.Diagnostics, diag.SignatureNotChecked) {
-			return fail(refuse(exit, string(diag.SignatureNotChecked), "%s: no drift found, and the signature file was not compared (%s)", path, tally))
+			return fail(refuse(exit, string(diag.SignatureNotChecked), "%s: no drift found, but the signature file was not checked (%s)", path, tally))
 		}
-		return fail(refuse(exit, string(diag.DiagnosticsTruncated), "%s: no drift found, and there is more than was examined (%s)", path, tally))
+		return fail(refuse(exit, string(diag.DiagnosticsTruncated), "%s: no drift found, but the number of findings exceeds the limit (%s)", path, tally))
 	}
 	writeDiagnostics(app.out(), path, report.Diagnostics)
 	verdict := out.Verdict
@@ -243,7 +240,7 @@ func checkComposition(ctx context.Context, report *drift.Report, p *projectFiles
 	default:
 		hint := ""
 		if failed.Code == string(diag.PathEscapesRoot) {
-			hint = "; --root allows a larger directory"
+			hint = "; set --root to a parent directory"
 		}
 		found = []diag.Diagnostic{{Code: diag.FileChecksSkipped, Severity: diag.SeverityInfo, Path: "composition",
 			Message: fmt.Sprintf("the included manifests were not compared: %s [%s]%s", failed.Message, failed.Code, hint)}}

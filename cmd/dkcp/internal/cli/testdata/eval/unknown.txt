@@ -1,3 +1,3 @@
 testdata/eval/unknown.yaml:4:14: error eval_unit_unknown: the manifest has no unit with the id "deploy-runbok" (cases[0].expect[0])
-testdata/eval/unknown.yaml:6:15: error no_search_term: there is no search term in what was given; leave it out to list every unit that passes the filters (cases[1].question)
-dkcp eval: testdata/eval/unknown.yaml cannot be used (2 errors), so nothing was measured [eval_file_invalid]
+testdata/eval/unknown.yaml:6:15: error no_search_term: the query contains no term; omit it to list every unit that passes the filters (cases[1].question)
+dkcp eval: testdata/eval/unknown.yaml is invalid (2 errors), nothing was evaluated [eval_file_invalid]

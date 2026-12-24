@@ -72,7 +72,7 @@ func (l *listFlag) Set(v string) error {
 func mcpCommand() *Command {
 	return &Command{
 		Name:    "mcp",
-		Summary: "Serve a manifest's units to MCP clients, over stdio or HTTP.",
+		Summary: "Serve the units of a manifest to MCP clients over stdio or HTTP.",
 		Usage:   "[flags] [knowledge.yaml]",
 		Run:     runMCP,
 	}
@@ -80,37 +80,37 @@ func mcpCommand() *Command {
 
 func runMCP(app *App, fs *flag.FlagSet, args []string) int {
 	var (
-		manifest    = fs.String("manifest", "", "path of the manifest to serve (default \""+defaultManifest+"\")")
-		rootDir     = fs.String("root", "", "the directory that holds the manifest and the manifests it includes (default: the directory of the manifest). An include outside it is refused")
-		federation  = fs.String("federation-scope", query.FederationLocal, "the `scope` local or declared: the units of the manifest alone, or also those of the manifests it declares, from their local mirrors. Nothing is fetched. A unit of a mirror is served only when its file has the content_hash it declares")
+		manifest    = fs.String("manifest", "", "path of the manifest (default \""+defaultManifest+"\")")
+		rootDir     = fs.String("root", "", "root directory of the manifest and its included manifests (default: the directory of the manifest). An include outside it is refused")
+		federation  = fs.String("federation-scope", query.FederationLocal, "federation `scope`: local serves the units of the manifest; declared also serves the units of its federated manifests from their local mirrors, without network requests. A unit of a mirror requires a content_hash that matches its file")
 		transport   = fs.String("transport", "stdio", "transport: stdio or http")
-		listen      = fs.String("listen", "", "address of the HTTP transport, host:port (default \""+mcpserver.DefaultListen+"\")")
-		port        = fs.Int("port", 0, "port of the HTTP transport on 127.0.0.1; short for --listen 127.0.0.1:<port>")
-		agentOnly   = fs.Bool("agent-only", false, "hide every unit whose audience does not include agent, on every path")
-		sensitivity = fs.String("sensitivity-max", "", "hide every unit above this sensitivity: public, internal, confidential or restricted; a unit that declares none is hidden")
-		trusted     = fs.Bool("require-trusted", false, "refuse a manifest whose trust tier is not trusted")
-		noDeprec    = fs.Bool("no-deprecated", false, "hide deprecated units on every path")
-		maxBytes    = fs.Int64("max-content-bytes", mcpserver.DefaultMaxContentBytes, "largest unit content returned, in bytes")
-		callTimeout = fs.Duration("call-timeout", mcpserver.DefaultCallTimeout, "longest time one request may take")
-		attestation = fs.Bool("accept-attestation", false, "serve access: restricted units to a client that sends any attestation argument; the value is not verified, so this is a protocol step and not access control")
-		tokenEnv    = fs.String("bearer-token-env", "", "name of the environment variable that holds the bearer token of the HTTP transport")
-		tokenFile   = fs.String("bearer-token-file", "", "path of the file that holds the bearer token of the HTTP transport. Keep it readable by its owner only: on Unix the command warns when it is not; on Windows it cannot tell, so protect the file with an ACL")
-		allowlist   = fs.String("allowlist", "", "path of your allowlist of signing keys (default ~/.kcp/"+trust.AllowlistFileName+", if it exists). A file named here must exist")
-		origin      = fs.String("origin", "", "where the manifest comes from, such as github.com/Acme/lib; the scopes of the allowlist are compared with it (default: the remote named origin in the checkout's .git/config, which counts as weaker evidence)")
-		derived     = fs.Bool("allow-derived-origin", false, "let an origin read from the checkout satisfy a scope for the tier trusted; whoever made the directory controls that value")
-		scorer      = fs.String("scorer", terms.ScorerAuto, "how search terms are matched: "+query.ScorerGuarded+" matches short words as whole words, "+query.ScorerBaseline+" is the text of the specification, "+terms.ScorerAuto+" uses guarded for a question and baseline for explicit terms. The scorer "+query.ScorerHybrid+" of \"dkcp query\" is not offered here: it sends each question to a provider")
-		rollback    = fs.Bool("rollback-check", false, "refuse a signed manifest that is older than one accepted before from the same origin and key, and remember this one in ~/.kcp/"+truststate.FileName+" (default: on when $"+truststate.EnvPath+" is set, which also names the file). It is not made for the manifests of --federation-scope declared: they are at most known (rollback_not_checked), so --require-trusted serves none of them. See dkcp render --help")
-		usageLog    = fs.Bool("usage-log", false, "record searches and units read in the local usage database that dkcp stats reads (default: on when $"+usage.EnvPath+" is set, which also names the file; else ~/.kcp/usage.db)")
-		usageText   = fs.Bool("usage-log-text", false, "store the text of each search in the usage database, not a keyed hash of it")
+		listen      = fs.String("listen", "", "listen address of the HTTP transport, host:port (default \""+mcpserver.DefaultListen+"\")")
+		port        = fs.Int("port", 0, "port of the HTTP transport; short for --listen 127.0.0.1:<port>")
+		agentOnly   = fs.Bool("agent-only", false, "hide units whose audience does not include agent from all tools and resources")
+		sensitivity = fs.String("sensitivity-max", "", "hide units above this sensitivity level: public, internal, confidential or restricted. Units without a sensitivity are also hidden")
+		trusted     = fs.Bool("require-trusted", false, "refuse a manifest with a trust tier other than trusted")
+		noDeprec    = fs.Bool("no-deprecated", false, "hide deprecated units from all tools and resources")
+		maxBytes    = fs.Int64("max-content-bytes", mcpserver.DefaultMaxContentBytes, "maximum content size of a unit, in bytes")
+		callTimeout = fs.Duration("call-timeout", mcpserver.DefaultCallTimeout, "timeout per request")
+		attestation = fs.Bool("accept-attestation", false, "serve units with access: restricted to clients that send a non-empty attestation argument. The value is not verified: this is a protocol step, not access control")
+		tokenEnv    = fs.String("bearer-token-env", "", "name of the environment variable with the bearer token of the HTTP transport")
+		tokenFile   = fs.String("bearer-token-file", "", "path of the file with the bearer token of the HTTP transport. Restrict read access to the owner: on Unix the command warns if other users can read the file; on Windows it does not check, so set an ACL")
+		allowlist   = fs.String("allowlist", "", "path of the allowlist of signing keys; the file must exist (default ~/.kcp/"+trust.AllowlistFileName+", if it exists)")
+		origin      = fs.String("origin", "", "origin of the manifest, such as github.com/Acme/lib, compared with the scopes of the allowlist (default: the remote origin in .git/config of the checkout, which is weaker evidence)")
+		derived     = fs.Bool("allow-derived-origin", false, "accept the origin from .git/config for the trust tier trusted. The creator of the directory controls this value")
+		scorer      = fs.String("scorer", terms.ScorerAuto, "ranking algorithm: "+query.ScorerGuarded+" matches short terms as whole words only, "+query.ScorerBaseline+" is the algorithm of the KCP specification, "+terms.ScorerAuto+" uses guarded for the argument query and baseline for the argument terms. Not supported: "+query.ScorerHybrid+", which sends each query to a provider")
+		rollback    = fs.Bool("rollback-check", false, "enable rollback protection: refuse a signed manifest with a lower version than the last accepted one from the same origin and key, and record this version in ~/.kcp/"+truststate.FileName+" (default: enabled if $"+truststate.EnvPath+" is set, which also sets the path). Federated manifests are not checked: their trust tier is at most known (rollback_not_checked), so --require-trusted excludes them. See dkcp render --help")
+		usageLog    = fs.Bool("usage-log", false, "log searches and content reads to the local usage database for dkcp stats (default: enabled if $"+usage.EnvPath+" is set, which also sets the path; otherwise ~/.kcp/usage.db)")
+		usageText   = fs.Bool("usage-log-text", false, "store the query text in the usage log instead of a keyed hash")
 		approved    listFlag
 		respected   listFlag
 		origins     listFlag
 		hosts       listFlag
 	)
-	fs.Var(&approved, "approved-unit", "the `id` of a unit that a person approved for the clients of this server; may be repeated. The content of any other unit that needs an approval is refused")
-	fs.Var(&respected, "respects-restriction", "the `name` of a processing restriction that the environment of the clients respects, such as no-external-llm; may be repeated. The content of a unit with any other restriction is refused, except for no-ai-training, which does not limit reading")
-	fs.Var(&origins, "allow-origin", "an Origin the HTTP transport accepts, scheme://host[:port]; may be repeated. Every other Origin is refused")
-	fs.Var(&hosts, "allow-host", "a Host the HTTP transport accepts besides the loopback names, host[:port]; may be repeated")
+	fs.Var(&approved, "approved-unit", "`id` of a unit with human approval for all clients of the server; repeatable. The content of other units that require an approval is refused")
+	fs.Var(&respected, "respects-restriction", "`name` of a processing restriction that all clients comply with, such as no-external-llm; repeatable. The content of units with other restrictions is refused, except no-ai-training, which does not limit reading")
+	fs.Var(&origins, "allow-origin", "allowed Origin header of the HTTP transport, scheme://host[:port]; repeatable. Requests with another Origin are refused")
+	fs.Var(&hosts, "allow-host", "allowed Host header of the HTTP transport besides the loopback names, host[:port]; repeatable")
 
 	// The reference server takes the manifest as a positional argument
 	// before or after the flags.
@@ -123,9 +123,9 @@ func runMCP(app *App, fs *flag.FlagSet, args []string) int {
 	path := defaultManifest
 	switch {
 	case len(positional) > 1:
-		return usageError("one manifest at most, got %d", len(positional))
+		return usageError("at most one manifest is supported, got %d", len(positional))
 	case len(positional) == 1 && *manifest != "":
-		return usageError("the manifest is given twice: as an argument and with --manifest")
+		return usageError("the manifest is set twice: as an argument and with --manifest")
 	case len(positional) == 1:
 		path = positional[0]
 	case *manifest != "":
@@ -169,21 +169,21 @@ func runMCP(app *App, fs *flag.FlagSet, args []string) int {
 	}
 	record := *usageLog || !given["usage-log"] && os.Getenv(usage.EnvPath) != ""
 	if *usageText && !record {
-		return usageError("--usage-log-text needs --usage-log")
+		return usageError("--usage-log-text requires --usage-log")
 	}
 
 	var httpCfg mcpserver.HTTPConfig
 	switch *transport {
 	case "stdio":
 		if *listen != "" || *port != 0 || *tokenEnv != "" || *tokenFile != "" || len(origins) > 0 || len(hosts) > 0 {
-			return usageError("--listen, --port, --bearer-token-env, --bearer-token-file, --allow-origin and --allow-host need --transport http")
+			return usageError("--listen, --port, --bearer-token-env, --bearer-token-file, --allow-origin and --allow-host require --transport http")
 		}
 	case "http":
 		switch {
 		case *listen != "" && *port != 0:
-			return usageError("give --listen or --port, not both")
+			return usageError("--listen and --port are mutually exclusive")
 		case *port < 0 || *port > 65535:
-			return usageError("--port must be 1 to 65535")
+			return usageError("--port must be between 1 and 65535")
 		case *port != 0:
 			httpCfg.Listen = net.JoinHostPort("127.0.0.1", strconv.Itoa(*port))
 		default:
@@ -197,7 +197,7 @@ func runMCP(app *App, fs *flag.FlagSet, args []string) int {
 		httpCfg.AllowedOrigins = origins
 		httpCfg.AllowedHosts = hosts
 	default:
-		return usageError("unknown transport %q: stdio or http", *transport)
+		return usageError("unknown transport %q; expected stdio or http", *transport)
 	}
 
 	ctx, stop := serveContext()
@@ -230,7 +230,7 @@ func runMCP(app *App, fs *flag.FlagSet, args []string) int {
 	if opts.Allowlist == "" {
 		home, err := os.UserHomeDir()
 		if err != nil {
-			return usageError("there is no home directory to read the allowlist from; name it with --allowlist: %v", err)
+			return usageError("no home directory for the default allowlist; set --allowlist: %v", err)
 		}
 		opts.Allowlist = filepath.Join(home, ".kcp", trust.AllowlistFileName)
 		opts.AllowlistOptional = true
@@ -269,8 +269,8 @@ func runMCP(app *App, fs *flag.FlagSet, args []string) int {
 		}
 		app.errf("dkcp mcp: listening on %s\n", hs.URL())
 		if !hs.Loopback() {
-			app.errf("dkcp mcp: the address is not loopback and the transport is plain HTTP: " +
-				"the bearer token and the content are readable on the network unless a proxy with TLS is in front\n")
+			app.errf("dkcp mcp: the listen address is not loopback and the server uses plain HTTP: " +
+				"terminate TLS in a reverse proxy, or the bearer token and the content are readable on the network\n")
 		}
 		err = hs.Serve(ctx)
 	}
@@ -319,7 +319,7 @@ func openRecorder(ctx context.Context, app *App, record, hash bool) usage.Record
 			return r
 		}
 	}
-	app.warn("mcp", string(usage.CodeOf(err)), "the usage log is off: %v", err)
+	app.warn("mcp", string(usage.CodeOf(err)), "the usage log is disabled: %v", err)
 	return usage.Nop{}
 }
 
@@ -347,11 +347,11 @@ func bearerToken(envName, file string, warnings terminal) (string, *refusal) {
 	}
 	switch {
 	case envName != "" && file != "":
-		return "", refuse(ExitUsage, CodeUsage, "give --bearer-token-env or --bearer-token-file, not both")
+		return "", refuse(ExitUsage, CodeUsage, "--bearer-token-env and --bearer-token-file are mutually exclusive")
 	case envName != "":
 		token := tokenText(os.Getenv(envName))
 		if strings.TrimSpace(token) == "" {
-			return unreadable("the environment variable %s named by --bearer-token-env is empty or not set", envName)
+			return unreadable("the environment variable %s of --bearer-token-env is empty or not set", envName)
 		}
 		return token, nil
 	case file != "":
@@ -364,7 +364,7 @@ func bearerToken(envName, file string, warnings terminal) (string, *refusal) {
 		// see tokenFileIsPrivate.
 		if info, err := f.Stat(); err == nil {
 			if private, known := tokenFileIsPrivate(info); known && !private {
-				warnings.printf("dkcp mcp: warning: the bearer token file %s can be read by other users (mode %04o) [%s]\n",
+				warnings.printf("dkcp mcp: warning: the bearer token file %s is readable by other users (mode %04o) [%s]\n",
 					file, info.Mode().Perm(), CodeTokenFilePermissive)
 			}
 		}
@@ -373,7 +373,7 @@ func bearerToken(envName, file string, warnings terminal) (string, *refusal) {
 			return unreadable("--bearer-token-file: %v", err)
 		}
 		if len(data) > maxTokenFileBytes {
-			return unreadable("--bearer-token-file: the file is larger than %d bytes", maxTokenFileBytes)
+			return unreadable("--bearer-token-file: the file exceeds %d bytes", maxTokenFileBytes)
 		}
 		token := tokenText(string(data))
 		if strings.TrimSpace(token) == "" {

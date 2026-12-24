@@ -15,30 +15,25 @@ import (
 
 func acceptCommand() *Command { return newAcceptCommand(time.Now) }
 
-const acceptHelp = `The command records that a person read a unit and its fields and confirms
-them. For each unit named, it removes the review marker (x-dkcp-review), and
-with it the discovery block "a model drafted this" that dkcp added, and sets
-validated to the date of today (UTC). A discovery block that somebody changed
-is not that block any more: it stays, with a notice. No other unit is
-touched, and no other line but updated.
+const acceptHelp = `Accepts reviewed units. For each unit, the command removes the review marker
+(x-dkcp-review) and sets validated to the current date (UTC). It also removes the
+discovery block of an LLM draft; a discovery block that was edited stays, with a
+notice. The updated date of the manifest is set. Nothing else changes.
 
-The units are named, or --all takes every unit that has a review marker and
-lists them. Nothing is accepted without one of the two. A unit without a
-marker may be named: it is confirmed again. --dry-run lists the units and
-writes nothing.
+Set the ids of the units, or --all for every unit with a review marker. A unit
+without a marker can be accepted again.
 
-All units are accepted or none is. The command refuses an id that no unit
-has, an id that more than one unit has, and a unit whose content is not the
-content of its declared hash, or for a file without one not of its declared
-size: run "dkcp sync --write" and read it first. The file is written as "dkcp
-sync --write" writes it, and a signature has to be made again.
+Either all units are accepted or none. The command refuses an id that matches no
+unit or more than one, a unit whose file is missing, and a unit whose content does
+not match its declared hash, or its declared size if a file has no hash. After a
+content change, run "dkcp sync --write" and review the content first. The manifest
+is replaced in the same way as with "dkcp sync --write". Sign it again afterwards.
 
-The command cannot see which version of a file was read. --hash says it: with
-one unit and the digest that "dkcp sync", "dkcp check" or "dkcp hash" showed
-when it was read, the unit is refused if its content is another one now
-(accept_digest_mismatch).
+--hash limits the acceptance to the reviewed content. Set the digest that "dkcp
+sync", "dkcp check" or "dkcp hash" printed. If the content now has another digest,
+the unit is refused (accept_digest_mismatch).
 
-With --json the output is one JSON document:
+With --json, the output is one JSON document:
 
   {"file": ..., "verdict": "accepted", "nothing_to_accept" or "dry_run",
    "units": [{"id", "path", "intent", "marker"}],
@@ -59,7 +54,7 @@ const (
 func newAcceptCommand(now func() time.Time) *Command {
 	return &Command{
 		Name:    "accept",
-		Summary: "Record that units were reviewed: remove the review marker and set the validated date.",
+		Summary: "Mark units as reviewed: remove the review marker and set the validated date.",
 		Usage:   "[--manifest <file>] [--dry-run] [--json] <unit id>...\n       dkcp accept --hash <algorithm:hex> [--manifest <file>] [--dry-run] [--json] <unit id>\n       dkcp accept --all [--manifest <file>] [--dry-run] [--json]",
 		Run: func(app *App, fs *flag.FlagSet, args []string) int {
 			return runAccept(app, fs, args, now)
@@ -89,15 +84,15 @@ type acceptJSON struct {
 }
 
 func runAccept(app *App, fs *flag.FlagSet, args []string, now func() time.Time) int {
-	path := fs.String("manifest", defaultManifest, "the manifest `file`")
+	path := fs.String("manifest", defaultManifest, "manifest `file`")
 	all := fs.Bool("all", false, "accept every unit with a review marker")
-	dryRun := fs.Bool("dry-run", false, "list the units and write nothing")
+	dryRun := fs.Bool("dry-run", false, "list the units without writing the manifest")
 	asJSON := fs.Bool("json", false, "print one JSON document")
-	hash := fs.String("hash", "", "the `digest` of the content that was read, such as sha256:0f3a...; the unit is refused when its content is another one now")
+	hash := fs.String("hash", "", "expected `digest` of the content, such as sha256:0f3a...; the unit is refused on a mismatch")
 	limits := limitFlags(fs)
 	withHelp(fs, acceptHelp+exitCodesHelp(
-		"the units were accepted, or --all found none with a marker",
-		"refused, and nothing was written: a unit does not exist, or its content is not what the\n     manifest declares; or the manifest is invalid"))
+		"the units were accepted, or --all found no unit with a review marker",
+		"refused, nothing was written: an unknown unit id, content that does not match the manifest,\n     or an invalid manifest"))
 	ids, exit, stop := app.parseInterleaved(fs, args)
 	if stop {
 		return exit
@@ -105,14 +100,14 @@ func runAccept(app *App, fs *flag.FlagSet, args []string, now func() time.Time) 
 	fail := func(r *refusal) int { return app.fail("accept", *asJSON, r) }
 	switch {
 	case len(ids) == 0 && !*all:
-		return fail(refuse(ExitUsage, CodeUsage, "name the units to accept, or give --all for every unit with a review marker"))
+		return fail(refuse(ExitUsage, CodeUsage, "no unit id; set the ids of the units to accept, or --all for every unit with a review marker"))
 	case len(ids) > 0 && *all:
-		return fail(refuse(ExitUsage, CodeUsage, "give units or --all, not both"))
+		return fail(refuse(ExitUsage, CodeUsage, "unit ids and --all are mutually exclusive"))
 	}
 	var read integrity.Digest
 	if setFlags(fs)["hash"] {
 		if len(ids) != 1 {
-			return fail(refuse(ExitUsage, CodeUsage, "--hash is the digest of the content of one unit; name that unit"))
+			return fail(refuse(ExitUsage, CodeUsage, "--hash requires exactly one unit id"))
 		}
 		algorithm, value, _ := strings.Cut(*hash, ":")
 		var err error
@@ -183,9 +178,9 @@ func runAccept(app *App, fs *flag.FlagSet, args []string, now func() time.Time) 
 	writeDiagnostics(app.out(), *path, out.Diagnostics)
 	switch out.Verdict {
 	case verdictNothingToAccept:
-		app.outf("%s: no unit has a review marker, nothing to accept\n", *path)
+		app.outf("%s: nothing to accept, no unit has a review marker\n", *path)
 	case verdictDryRun:
-		app.outf("%s: %s to accept, not written because of --dry-run\n", *path, plural(len(out.Units), "unit"))
+		app.outf("%s: %s to accept, not written (--dry-run)\n", *path, plural(len(out.Units), "unit"))
 	default:
 		app.outf("%s: %s accepted\n", *path, plural(len(out.Units), "unit"))
 	}
@@ -212,13 +207,13 @@ func acceptRefusal(path string, err error) (*refusal, []diag.Diagnostic) {
 		}
 	}
 	if problems == skipped {
-		return refuse(ExitUsage, string(diag.FileChecksSkipped), "%s: not every unit was read, so none was accepted; %s", path, notReadHelp), e.Diagnostics
+		return refuse(ExitUsage, string(diag.FileChecksSkipped), "%s: no unit was accepted, because some content was not read; %s", path, notReadHelp), e.Diagnostics
 	}
 	count := plural(problems, "problem")
 	if diag.Has(e.Diagnostics, diag.DiagnosticsTruncated) {
 		count = "more than " + count
 	}
-	return refuse(ExitFindings, string(diag.AcceptRefused), "%s: %s, so no unit was accepted", path, count), e.Diagnostics
+	return refuse(ExitFindings, string(diag.AcceptRefused), "%s: no unit was accepted (%s)", path, count), e.Diagnostics
 }
 
 // acceptedUnits lists the units a run accepts, in declaration order. It

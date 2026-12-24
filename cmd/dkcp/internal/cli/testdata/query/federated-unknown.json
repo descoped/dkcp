@@ -32,7 +32,7 @@
     {
       "code": "federation_scope_partial",
       "severity": "warning",
-      "message": "a declared manifest took no part, and this answer lacks its units: 'identity-service' (not_fetched)",
+      "message": "a federated manifest was not queried, and the results do not include its units: 'identity-service' (not_fetched)",
       "path": "manifests"
     }
   ],

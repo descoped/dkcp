@@ -212,7 +212,7 @@ func Declare(m *manifest.Manifest, o DeclareOptions) (Declared, error) {
 		return Declared{}, &Error{Code: CodePrimaryMissing}
 	}
 	if !o.IncludeAllTemporal && !o.At.Valid() {
-		return Declared{}, &Error{Code: CodeInstantInvalid, Detail: "the effective date is absent or cannot be read"}
+		return Declared{}, &Error{Code: CodeInstantInvalid, Detail: "the effective date is missing or invalid"}
 	}
 	primary := ""
 	if o.PrimaryURL != "" {
@@ -291,23 +291,23 @@ func Declare(m *manifest.Manifest, o DeclareOptions) (Declared, error) {
 		case urlState != "":
 			e.State, e.Detail = urlState, urlDetail
 		case first[e.ID] != i:
-			e.State, e.Detail = StateDuplicateID, "the id is used by an earlier entry"
+			e.State, e.Detail = StateDuplicateID, "an earlier entry already has this id"
 		case unreadableText(e.Ref.VersionPin):
-			e.State, e.Cause, e.Detail = StateEntryMalformed, CausePinUnreadable, "version_pin is empty or is not text"
+			e.State, e.Cause, e.Detail = StateEntryMalformed, CausePinUnreadable, "version_pin is empty or not a string"
 		case unreadableText(e.Ref.VersionPolicy):
-			e.State, e.Cause, e.Detail = StateEntryMalformed, CausePolicyUnreadable, "version_policy is empty or is not text"
+			e.State, e.Cause, e.Detail = StateEntryMalformed, CausePolicyUnreadable, "version_policy is empty or not a string"
 		case !o.IncludeAllTemporal && e.HasWindow && !e.Window.ActiveOn(o.At):
 			e.State, e.Detail = StateInactiveWindow, "the effective date is outside the validity window"
 		case !o.IncludeAllTemporal && unreadableText(e.Ref.Temporal.Value().SupersededBy):
-			e.State, e.Cause, e.Detail = StateEntryMalformed, CauseSuccessorUnreadable, "superseded_by is empty or is not text"
+			e.State, e.Cause, e.Detail = StateEntryMalformed, CauseSuccessorUnreadable, "superseded_by is empty or not a string"
 		case !o.IncludeAllTemporal && supersededAt(d.Entries, first, e, o.At):
 			e.State, e.Detail = StateInactiveSuperseded, "the successor "+e.SupersededBy+" is valid on the effective date"
 		case o.Environment != "" && e.Context != nil && !slices.Contains(e.Context, o.Environment):
-			e.State, e.Detail = StateSkippedContext, "the context list does not hold "+o.Environment
+			e.State, e.Detail = StateSkippedContext, "the context list does not contain "+o.Environment
 		case o.SkipArchive && e.Relation == RelationArchive:
-			e.State, e.Detail = StateSkippedArchive, "an archive, and archives are skipped"
+			e.State, e.Detail = StateSkippedArchive, "the entry is an archive; archives are skipped"
 		case primary != "" && identity == primary:
-			e.State, e.Detail = StateCycle, "the url is the declaring manifest's own"
+			e.State, e.Detail = StateCycle, "the url is that of the declaring manifest"
 		}
 	}
 	// The list is cut last: an entry past the limit can be the successor of

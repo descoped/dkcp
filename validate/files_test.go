@@ -416,10 +416,10 @@ func TestFileLimits(t *testing.T) {
 		text    string
 	}{
 		{"defaults", validate.Options{}, false, ""},
-		{"entries", validate.Options{Files: validate.FileLimits{MaxEntries: 1}}, true, "units whose path was not examined: 3, declared hashes not verified: 3"},
-		{"directory entries", validate.Options{Files: validate.FileLimits{MaxDirEntries: 3}}, true, "units whose path could not be compared with the names on disk and was not checked further: 4, declared hashes not verified: 4"},
+		{"entries", validate.Options{Files: validate.FileLimits{MaxEntries: 1}}, true, "units with an unchecked path: 3, declared hashes not verified: 3"},
+		{"directory entries", validate.Options{Files: validate.FileLimits{MaxDirEntries: 3}}, true, "units with a path that could not be compared with the stored file names: 4, declared hashes not verified: 4"},
 		{"bytes hashed", validate.Options{Files: validate.FileLimits{MaxHashBytes: 3}}, true, "declared hashes not verified: 3"},
-		{"cancelled", validate.Options{Context: cancelled}, true, "the context was cancelled; units whose path was not examined: 4, declared hashes not verified: 4"},
+		{"cancelled", validate.Options{Context: cancelled}, true, "the context was cancelled; units with an unchecked path: 4, declared hashes not verified: 4"},
 		{"deadline", validate.Options{Context: expired}, true, "the deadline of the context passed"},
 	}
 	for _, c := range cases {

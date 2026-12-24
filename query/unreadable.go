@@ -182,10 +182,10 @@ func (ix *Index) resultWarnings(s *settings, state []candidate, selected []taken
 		// no other entry would change that.
 		open := func(i int) bool { return state[i].notFor < 0 && ix.units[i].cannotRead.has(notForField) }
 		group(diag.NotForUnreadable, "not_for",
-			"not_for or one of its entries cannot be read, so it is not known whether it matches the terms",
+			"not_for or one of its entries is invalid, so a match with the query cannot be determined",
 			ranked, open)
 		group(diag.WrongType, "not_for_strict",
-			"not_for_strict is not true or false and counts as not declared, so a match of not_for does not leave the unit out",
+			"not_for_strict is not a boolean and counts as not declared, so a not_for match does not exclude the unit",
 			ranked, func(i int) bool {
 				return ix.units[i].cannotRead.has(strictField) && (state[i].notFor >= 0 || open(i))
 			})
@@ -194,29 +194,29 @@ func (ix *Index) resultWarnings(s *settings, state []candidate, selected []taken
 		// Not a field that cannot be read, but the same kind of gap: a rule
 		// of the request that could not be applied to a unit it returned.
 		group(diag.BudgetEstimateMissing, "hints.token_estimate",
-			"the cost is not known and was counted as 0, so the results may cost more than the budget",
+			"the token estimate is missing or invalid and counts as 0, so the results may exceed the budget",
 			returned, func(i int) bool { _, known := ix.units[i].cost(s); return !known })
 	}
 	if s.excludeDeprecated {
 		group(diag.WrongType, "deprecated",
-			"deprecated is not true or false and counts as not declared", returned, unreadable(deprecatedField))
+			"deprecated is not a boolean and counts as not declared", returned, unreadable(deprecatedField))
 	}
 	if s.scope != "" {
-		group(diag.WrongType, "scope", "scope cannot be read and counts as global", returned, unreadable(scopeField))
+		group(diag.WrongType, "scope", "scope is invalid and counts as global", returned, unreadable(scopeField))
 	}
 	if s.kind != "" {
-		group(diag.WrongType, "kind", "kind cannot be read and counts as knowledge", returned, unreadable(kindField))
+		group(diag.WrongType, "kind", "kind is invalid and counts as knowledge", returned, unreadable(kindField))
 	}
 	if s.includeAllTemporal {
 		group(diag.ValidityUnreadable, "temporal",
-			"the validity window cannot be read; without include_all_temporal the unit is never returned",
+			"the validity window is invalid; without include_all_temporal, the unit is never returned",
 			returned, unreadable(windowField))
 	}
 	group(diag.WrongType, "temporal.superseded_by",
-		"superseded_by cannot be read, so it is not known whether another unit replaces this one",
+		"superseded_by is invalid, so a successor cannot be determined",
 		returned, unreadable(successorField))
 	group(diag.WrongType, "depends_on",
-		"depends_on or one of its entries cannot be read, so load_order may lack a dependency",
+		"depends_on or one of its entries is invalid, so load_order may be incomplete",
 		loaded, unreadable(dependsField))
 	return out
 }
@@ -226,15 +226,15 @@ func (ix *Index) resultWarnings(s *settings, state []candidate, selected []taken
 // nor the excluded list.
 func (ix *Index) unitsWarnings() {
 	units := ix.manifest.Units
-	message := "units cannot be read as a list of units; the query has no units"
+	message := "units is not a list; the manifest has no units"
 	if !units.IsInvalid() {
 		n := units.Dropped()
 		if n == 0 {
 			return
 		}
-		message = fmt.Sprintf("%d entries of units cannot be read and are neither results nor excluded", n)
+		message = fmt.Sprintf("%d entries of units are invalid and are ignored", n)
 		if n == 1 {
-			message = "an entry of units cannot be read and is neither a result nor excluded"
+			message = "an entry of units is invalid and is ignored"
 		}
 	}
 	line, column := units.Pos()

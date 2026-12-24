@@ -135,22 +135,22 @@ func TestMCPUsageErrors(t *testing.T) {
 		want string
 	}{
 		{"an unknown transport", []string{"--transport", "sse"}, "unknown transport"},
-		{"--listen with stdio", []string{"--listen", "127.0.0.1:9000"}, "need --transport http"},
-		{"a token with stdio", []string{"--bearer-token-env", "X"}, "need --transport http"},
-		{"--listen and --port", []string{"--transport", "http", "--listen", "127.0.0.1:1", "--port", "2"}, "not both"},
+		{"--listen with stdio", []string{"--listen", "127.0.0.1:9000"}, "require --transport http"},
+		{"a token with stdio", []string{"--bearer-token-env", "X"}, "require --transport http"},
+		{"--listen and --port", []string{"--transport", "http", "--listen", "127.0.0.1:1", "--port", "2"}, "mutually exclusive"},
 		{"a port out of range", []string{"--transport", "http", "--port", "70000"}, "--port must be"},
-		{"two manifests", []string{"a.yaml", "b.yaml"}, "one manifest at most"},
-		{"the manifest twice", []string{"--manifest", "a.yaml", "b.yaml"}, "given twice"},
+		{"two manifests", []string{"a.yaml", "b.yaml"}, "at most one manifest"},
+		{"the manifest twice", []string{"--manifest", "a.yaml", "b.yaml"}, "set twice"},
 		{"a token variable that is not set", []string{"--transport", "http", "--bearer-token-env", "DKCP_TEST_UNSET_VARIABLE"}, "empty or not set"},
 		{"a token variable that is empty", []string{"--transport", "http", "--bearer-token-env", "DKCP_TEST_EMPTY"}, "empty or not set"},
 		{"a token file that does not exist", []string{"--transport", "http", "--bearer-token-file", filepath.Join(t.TempDir(), "none")}, "--bearer-token-file"},
-		{"two token sources", []string{"--transport", "http", "--bearer-token-env", "A", "--bearer-token-file", "b"}, "not both"},
+		{"two token sources", []string{"--transport", "http", "--bearer-token-env", "A", "--bearer-token-file", "b"}, "mutually exclusive"},
 		{"an unknown ceiling", []string{"--sensitivity-max", "secret"}, "sensitivity"},
 		{"a call timeout of zero", []string{"--call-timeout", "0s"}, "--call-timeout must be above zero [usage_error]"},
 		{"a content limit above any answer", []string{"--max-content-bytes", "17000000"}, mcpserver.CodeConfigInvalid},
 		{"an empty origin", []string{"--origin", ""}, "--origin is empty"},
 		{"an empty allowlist path", []string{"--allowlist="}, "--allowlist is empty"},
-		{"query text without the usage log", []string{"--usage-log-text"}, "needs --usage-log"},
+		{"query text without the usage log", []string{"--usage-log-text"}, "requires --usage-log"},
 		{"a content limit of zero", []string{"--max-content-bytes", "0"}, "--max-content-bytes"},
 		{"an address that is not loopback, without a token", []string{"--transport", "http", "--listen", "0.0.0.0:8000"}, mcpserver.CodeBearerTokenRequired},
 		{"every interface, without a token", []string{"--transport", "http", "--listen", ":8000"}, mcpserver.CodeBearerTokenRequired},
@@ -475,7 +475,7 @@ func TestBearerToken(t *testing.T) {
 	if r != nil || got != "from-a-shared-file" {
 		t.Errorf("a file other users can read: %q, %v", got, r)
 	}
-	if warned := strings.Contains(warn.String(), "can be read by other users") && strings.Contains(warn.String(), "["+CodeTokenFilePermissive+"]"); warned != modeIsKnown {
+	if warned := strings.Contains(warn.String(), "is readable by other users") && strings.Contains(warn.String(), "["+CodeTokenFilePermissive+"]"); warned != modeIsKnown {
 		t.Errorf("warning %q; permission bits are known here: %v", warn.String(), modeIsKnown)
 	}
 	if strings.Contains(warn.String(), "from-a-shared-file") {

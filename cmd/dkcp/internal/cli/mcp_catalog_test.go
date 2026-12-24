@@ -115,8 +115,8 @@ func TestMCPOperatorStatements(t *testing.T) {
 		"approved":              {[]string{"--approved-unit", "for-agents"}, false, "unit_restriction_not_cleared", ""},
 		"one restriction":       {[]string{"--approved-unit", "for-agents", "--respects-restriction", "no-logging"}, false, "unit_restriction_not_cleared", ""},
 		"all stated":            {[]string{"--approved-unit", "for-agents", "--respects-restriction", "no-logging", "--respects-restriction", "no-external-llm"}, true, "", ""},
-		"another unit":          {[]string{"--approved-unit", "for-agent"}, false, "unit_approval_required", "an approved unit is no unit that is served"},
-		"no such restriction":   {[]string{"--respects-restriction", "no-loging"}, false, "unit_approval_required", "not one the specification defines"},
+		"another unit":          {[]string{"--approved-unit", "for-agent"}, false, "unit_approval_required", "the approved unit id does not match a served unit"},
+		"no such restriction":   {[]string{"--respects-restriction", "no-loging"}, false, "unit_approval_required", "not defined by the KCP specification"},
 		"only the restrictions": {[]string{"--respects-restriction", "no-logging", "--respects-restriction", "no-external-llm"}, false, "unit_approval_required", ""},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -248,7 +248,7 @@ func TestMCPServesWithoutAUsageLogThatFails(t *testing.T) {
 	path, home := manifestTree(t, servedManifest)
 	t.Setenv(usage.EnvPath, home) // a directory is no database
 	code, out, errOut := runSession(t, 3, "mcp", path)
-	if code != ExitOK || !strings.Contains(out, "content for agents") || !strings.Contains(errOut, "the usage log is off") {
+	if code != ExitOK || !strings.Contains(out, "content for agents") || !strings.Contains(errOut, "the usage log is disabled") {
 		t.Errorf("code %d, stdout %s, stderr %q", code, out, errOut)
 	}
 }

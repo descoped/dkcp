@@ -38,7 +38,7 @@ func (c *Catalog) Read(ctx context.Context, ref mcpserver.UnitRef, limit int64) 
 		return none, &mcpserver.Error{Code: trust.CodeUnitMissing, Message: "the catalog has no such unit"}
 	case limit <= 0:
 		// Load takes a limit of zero for its default.
-		return none, fmt.Errorf("%w: the limit is not above zero", mcpserver.ErrTooLarge)
+		return none, fmt.Errorf("%w: the limit must be above zero", mcpserver.ErrTooLarge)
 	}
 	data, err := await(ctx, c.slots, func() ([]byte, error) {
 		c.checkFiles()

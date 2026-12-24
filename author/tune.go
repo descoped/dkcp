@@ -176,7 +176,7 @@ func (c *checker) copied(field string, items, current []string, in TuneInput) {
 		words := wordsOf(item)
 		if slices.ContainsFunc(in.Missed, func(m Missed) bool { return copies(words, m.Question) }) ||
 			slices.ContainsFunc(in.Wrong, func(question string) bool { return copies(words, question) }) {
-			c.add(CodeQuestionCopied, fmt.Sprintf("%s[%d]", field, i), "the entry is one of the questions and no term of the document")
+			c.add(CodeQuestionCopied, fmt.Sprintf("%s[%d]", field, i), "the entry copies a test query; expected a term from the document")
 		}
 	}
 }

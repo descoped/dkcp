@@ -90,7 +90,7 @@ func Build(ctx context.Context, opts Options) (*Result, error) {
 	for i, name := range found.Files {
 		units[i].path = name
 		if err := ctx.Err(); err != nil {
-			return nil, &Error{Code: CodeScanLimit, Detail: "the reading was ended", Err: err}
+			return nil, &Error{Code: CodeScanLimit, Detail: "the operation was interrupted", Err: err}
 		}
 		// A file that cannot be read is still there. It becomes a unit with
 		// the facts of its name, and the sync below reports it.
@@ -99,7 +99,7 @@ func Build(ctx context.Context, opts Options) (*Result, error) {
 			content = nil
 		}
 		if left -= int64(len(content)); left < 0 {
-			return nil, limitReached("the files hold too much text to look for headings in")
+			return nil, limitReached("the files exceed the total text limit for the heading scan")
 		}
 		units[i].facts = describe(name, whole(content, maxFileBytes))
 	}
@@ -118,7 +118,7 @@ func Build(ctx context.Context, opts Options) (*Result, error) {
 	// opened, has its unit all the same, and the diagnostics say that the
 	// unit has no hash.
 	if plan.Limited() {
-		return nil, limitReached("not every file could be hashed")
+		return nil, limitReached("not all files could be hashed")
 	}
 	out, err := plan.Apply()
 	if err != nil {
@@ -137,7 +137,7 @@ func failure(err error) *Error {
 		tooLarge = tooLarge || diag.Has(e.Diagnostics, diag.TooLarge)
 	}
 	if tooLarge {
-		return &Error{Code: CodeManifestTooLarge, Detail: "there are too many files for one manifest; use narrower patterns, or a manifest for each part"}
+		return &Error{Code: CodeManifestTooLarge, Detail: "too many files for one manifest; use narrower patterns, or one manifest per directory"}
 	}
 	return &Error{Code: CodeNotWritten, Err: err}
 }

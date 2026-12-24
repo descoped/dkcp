@@ -35,43 +35,40 @@ func networkFetcher() (federation.Fetcher, func()) {
 // ten seconds of its own.
 const fetchTimeout = 2 * time.Minute
 
-const federationHelp = `The command reads the manifests block of a manifest (SPEC 3.6) and reports, for
-each entry, what became of it: its state, its validity window, its version
-pin, where its manifest was read from, the version and the number of units of
-that manifest, and its trust tier.
+const federationHelp = `Reads the manifests block of a manifest (SPEC 3.6) and reports for each federated
+manifest: state, validity window, version pin, location, version, number of units
+and trust tier.
 
-Without --fetch no connection is opened. An entry whose local_mirror exists is
-read from that file, and every other entry is reported as not_fetched. A mirror
-is a file of the project: it is read whatever the trust tier of the manifest
-is, from the directory of the manifest or from the one --root names, and never
-from outside it.
+Without --fetch, the command makes no network request. It reads an entry with an
+existing local_mirror from that file and reports every other entry as not_fetched.
+A mirror must be inside the directory of the manifest, or inside --root. It is
+read in every trust tier of the manifest.
 
-With --fetch the url of an entry without a mirror is requested, and its
-signature envelope with it: over HTTPS only, and only from a public address. A
-manifest says which hosts are contacted, so only a manifest that you trust may
-do that: its trust tier must be trusted (--allowlist, --origin), and it must
-have no validation error. For any other manifest nothing is requested, and its
-entries are not_fetched with the cause fetch_not_allowed.
+--fetch requests the url and the signature envelope of each entry without a
+mirror, over HTTPS and from public addresses only. The manifest determines which
+hosts are contacted, so it must have the trust tier trusted (--allowlist,
+--origin) and no validation error. Otherwise no request is made, and its entries
+are not_fetched with the cause fetch_not_allowed.
 
-One hop is read: the manifests that this manifest declares. What those declare
-themselves is listed as not_followed. --depth reads up to 5 hops. The rule for
---fetch then holds for each declaring manifest by itself. At most 50 manifests
-are read, 1 MiB and 10 seconds each; the report counts what a limit left out.
+By default, the command reads one level: the manifests that this manifest
+declares. Their own entries are listed as not_followed. --depth sets up to 5
+levels. The requirements of --fetch then apply to each declaring manifest. Limits:
+50 manifests, with 1 MiB and 10 seconds per manifest. The report counts the
+entries that a limit excluded.
 
-Every manifest is tiered by its own signature. It never has the tier of the
-manifest that declares it. A mirror has the origin that its entry claims, so a
-key with a scope does not make a mirror trusted.
+The trust tier of each manifest is evaluated from its own signature, never from
+the declaring manifest. The origin of a mirror is an unverified claim of its
+entry, so a key with a scope does not give a mirror the tier trusted.
 
-A manifest that is declared with the relationship governs can require
-attestation of the manifest that declares it (propagate_to_governed). When that
-one asks for less, the entry has the warning governed_attestation_weaker. It
-changes neither the verdict nor the exit code: the entry can be used as it is
-declared.
+A federated manifest with the relationship governs can require attestation of the
+manifest that declares it (propagate_to_governed). If that manifest requires less,
+the entry has the warning governed_attestation_weaker. The warning does not change
+the verdict or the exit code.
 
-An entry outside its validity window on the day of --as-of, or replaced by
-another one, is not read. That is what the manifest says and no finding.
+An entry that is superseded or outside its validity window on the date of --as-of
+is not read. This is not a finding.
 
-With --json the output is one JSON document:
+With --json, the output is one JSON document:
 
   {"file", "verdict": "ok", "findings" or "incomplete", "reason", "fetch",
    "as_of", "depth", "tier", "tier_reasons": [...],
@@ -84,9 +81,9 @@ With --json the output is one JSON document:
    "limits": {"entries", "manifests", "depth"}, "unreadable", "requests",
    "warnings": [{"code", "message"}]}
 
-"mirror" is relative to the directory that --root names. "declared_by" and
-"same_as" are positions in "manifests": an entry without "declared_by" is
-declared by the manifest itself, and a "same_as" of -1 is that manifest.
+"mirror" is relative to --root. "declared_by" and "same_as" are positions in
+"manifests". An entry without "declared_by" is declared by the manifest itself. A
+"same_as" of -1 refers to that manifest.
 
 `
 
@@ -195,16 +192,16 @@ type trustFlags struct {
 
 func addTrustFlags(fs *flag.FlagSet) trustFlags {
 	return trustFlags{
-		fetch:     fs.Bool("fetch", false, "open the network: request the url of a declared manifest that has no local mirror. Only a manifest with the trust tier trusted may name what is fetched"),
-		allowlist: fs.String("allowlist", "", "the allowlist `file` with the keys you trust (default: ~/.kcp/trusted-keys.yaml, when it exists)"),
-		origin:    fs.String("origin", "", "the `origin` the manifest was loaded from, such as github.com/acme/handbook"),
+		fetch:     fs.Bool("fetch", false, "request the url of each federated manifest without a local mirror; requires the trust tier trusted"),
+		allowlist: fs.String("allowlist", "", "allowlist `file` with trusted public keys (default: ~/.kcp/trusted-keys.yaml, if it exists)"),
+		origin:    fs.String("origin", "", "`origin` of the manifest, such as github.com/acme/handbook"),
 	}
 }
 
 func newFederationCommand(now func() time.Time, fetcher openFetcher) *Command {
 	return &Command{
 		Name:    "federation",
-		Summary: "Report the federated manifests of a manifest and the status of each.",
+		Summary: "Report the status of federated manifests.",
 		Usage:   "[--fetch] [--depth <n>] [--allowlist <file>] [--origin <origin>] [--root <dir>] [--as-of <date>] [--include-all-temporal] [--now <time>] [--json] [knowledge.yaml]",
 		Run: func(app *App, fs *flag.FlagSet, args []string) int {
 			return runFederation(app, fs, args, now, fetcher)
@@ -214,16 +211,16 @@ func newFederationCommand(now func() time.Time, fetcher openFetcher) *Command {
 
 func runFederation(app *App, fs *flag.FlagSet, args []string, clock func() time.Time, fetcher openFetcher) int {
 	tf := addTrustFlags(fs)
-	depth := fs.Int("depth", 1, fmt.Sprintf("the number of hops to read, from 1 to %d", federation.DefaultMaxDepth))
-	rootDir := fs.String("root", "", "the `directory` that holds the manifest and the local mirrors (default: the directory of the manifest)")
-	asOf := fs.String("as-of", "", "the `date` (YYYY-MM-DD) or RFC 3339 time an entry must be active at (default: today, UTC)")
-	allTemporal := fs.Bool("include-all-temporal", false, "read entries outside their validity window and superseded ones too")
-	nowFlag := fs.String("now", "", "the evaluation `time`, in RFC 3339 (2026-12-01T08:00:00Z); default: the current time")
+	depth := fs.Int("depth", 1, fmt.Sprintf("number of levels to read, from 1 to %d", federation.DefaultMaxDepth))
+	rootDir := fs.String("root", "", "root `directory` that contains the manifest and the local mirrors (default: the directory of the manifest)")
+	asOf := fs.String("as-of", "", "evaluation `date` (YYYY-MM-DD) or RFC 3339 time for validity windows (default: today, UTC)")
+	allTemporal := fs.Bool("include-all-temporal", false, "include superseded entries and entries outside their validity window")
+	nowFlag := fs.String("now", "", "evaluation `time`, in RFC 3339, such as 2026-12-01T08:00:00Z (default: the current time)")
 	asJSON := fs.Bool("json", false, "print one JSON document")
 	withHelp(fs, federationHelp+exitCodesHelp(
-		"every entry is as the manifest declares it, as far as it was asked to be read. An entry that is not_fetched\n     because --fetch was not given is no finding",
-		"an entry cannot be used as it is declared (its url, its mirror, its version pin), its manifest is\n     malformed, invalid or has the tier failed, or so has the manifest itself. Also when others were not read")+
-		"Here a manifest that could not be fetched or read, or that a limit left out, is no answer.\n")
+		"no findings; without --fetch, an entry with the state not_fetched is not a finding",
+		"an entry has an invalid url, an unusable mirror or an unsatisfied version pin; or a federated manifest\n     or the manifest itself is malformed, is invalid or has the trust tier failed")+
+		"\nIf a federated manifest was not fetched or read, or a limit excluded it, the exit code\nis 2, unless there is a finding.\n")
 	positional, exit, stop := app.parseInterleaved(fs, args)
 	if stop {
 		return exit
@@ -236,14 +233,14 @@ func runFederation(app *App, fs *flag.FlagSet, args []string, clock func() time.
 	set := setFlags(fs)
 	for _, name := range []string{"allowlist", "origin", "root", "as-of", "now"} {
 		if set[name] && fs.Lookup(name).Value.String() == "" {
-			return fail(refuse(ExitUsage, CodeUsage, "--%s is empty; leave the flag out if it is not meant", name))
+			return fail(refuse(ExitUsage, CodeUsage, "--%s is empty; set a value or omit the flag", name))
 		}
 	}
 	if *depth < 1 || *depth > federation.DefaultMaxDepth {
-		return fail(refuse(ExitUsage, CodeUsage, "--depth is %d; want 1 to %d", *depth, federation.DefaultMaxDepth))
+		return fail(refuse(ExitUsage, CodeUsage, "--depth is %d, but must be from 1 to %d", *depth, federation.DefaultMaxDepth))
 	}
 	if *allTemporal && set["as-of"] {
-		return fail(refuse(ExitUsage, CodeUsage, "--as-of and --include-all-temporal exclude each other"))
+		return fail(refuse(ExitUsage, CodeUsage, "--as-of and --include-all-temporal are mutually exclusive"))
 	}
 	now, r := evaluationTime(clock, *nowFlag)
 	if r != nil {
@@ -262,7 +259,7 @@ func runFederation(app *App, fs *flag.FlagSet, args []string, clock func() time.
 	}
 	c := checkManifest(data, validate.Options{Now: now})
 	if c.m == nil || !c.ruled {
-		return fail(refuse(ExitFindings, CodeManifestInvalid, "%s cannot be read as a manifest: %s", path, firstError(c.diags)))
+		return fail(refuse(ExitFindings, CodeManifestInvalid, "%s cannot be parsed as a manifest: %s", path, firstError(c.diags)))
 	}
 	ctx, cancel := interruptContext()
 	defer cancel()
@@ -313,7 +310,7 @@ func runFederation(app *App, fs *flag.FlagSet, args []string, clock func() time.
 	}
 	if report.Verdict == verdictIncomplete {
 		report.text(app.err())
-		return fail(refuse(exit, report.Reason, "%s: nothing found, and not every declared manifest could be read", path))
+		return fail(refuse(exit, report.Reason, "%s: no findings, but not all federated manifests were read", path))
 	}
 	report.text(app.out())
 	return exit
@@ -525,9 +522,9 @@ func (r *federationReport) text(t terminal) {
 	}
 	more := ""
 	if below > 0 {
-		more = fmt.Sprintf(", and %d by those", below)
+		more = fmt.Sprintf(", and %d by federated manifests", below)
 	}
-	t.printf("%s: %s declared%s, %d read; the tier of the manifest is %s%s\n", r.File,
+	t.printf("%s: %s declared%s, %d read; trust tier of this manifest: %s%s\n", r.File,
 		plural(len(r.Manifests)-below+r.Limits.Entries+r.Unreadable, "manifest"), more, read, r.Tier, reasonList(r.TierReasons))
 	for i, item := range r.Manifests {
 		relation := ""
@@ -554,7 +551,7 @@ func (r *federationReport) text(t terminal) {
 		field("label", item.Label)
 		field("url", item.URL)
 		if item.SameAs != nil {
-			same := "the manifest itself"
+			same := "this manifest"
 			if *item.SameAs != federation.PrimaryIndex {
 				same = fmt.Sprint(*item.SameAs + 1)
 			}
@@ -583,7 +580,7 @@ func (r *federationReport) text(t terminal) {
 			t.printf("   %-14s %d\n", trusted("units:"), *item.Units)
 			field("tier", item.Tier+reasonList(item.TierReasons))
 		}
-		field("not used", item.Refusal)
+		field("refused", item.Refusal)
 		for _, d := range item.Diagnostics {
 			t.printf("   %s %s: %s\n", d.Severity, string(d.Code), d.Message)
 		}
@@ -592,24 +589,24 @@ func (r *federationReport) text(t terminal) {
 		t.printf("\n")
 	}
 	if !r.Fetch && notFetched > 0 {
-		t.printf("not fetched: %d; without --fetch only local mirrors are read\n", notFetched)
+		t.printf("not fetched: %d; without --fetch, only local mirrors are read\n", notFetched)
 	}
 	for _, left := range []struct {
 		n    int
 		what string
 		code string
 	}{
-		{r.Limits.Entries, "past the limit of listed entries", federation.CodeLimitEntries},
-		{r.Limits.Manifests, "not read, because the limit of manifests was reached", string(federation.StateLimitCount)},
-		{r.Limits.Depth, "deeper than the depth limit", string(federation.StateLimitDepth)},
-		{r.Unreadable, "cannot be read as an entry", federation.CodeEntryUnreadable},
+		{r.Limits.Entries, "over the limit of listed entries", federation.CodeLimitEntries},
+		{r.Limits.Manifests, "over the limit of manifests", string(federation.StateLimitCount)},
+		{r.Limits.Depth, "over the depth limit", string(federation.StateLimitDepth)},
+		{r.Unreadable, "with an unreadable entry", federation.CodeEntryUnreadable},
 	} {
 		if left.n > 0 {
-			t.printf("left out: %d %s [%s]\n", left.n, trusted(left.what), left.code)
+			t.printf("excluded: %d %s [%s]\n", left.n, trusted(left.what), left.code)
 		}
 	}
 	if r.refused != "" {
-		t.printf("the manifest itself is refused by a consumer [%s]\n", r.refused)
+		t.printf("consumers refuse this manifest [%s]\n", r.refused)
 	}
 }
 

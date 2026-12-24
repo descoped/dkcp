@@ -170,7 +170,7 @@ func TestAcceptDigest(t *testing.T) {
 			t.Errorf("%s: %v", name, err)
 		}
 		// The three reasons have one code, and the message tells them apart.
-		if says := map[string]string{"another algorithm": "is a sha512 digest", "content without a digest": "has no digest"}[name]; err != nil && !strings.Contains(err.Error(), says) {
+		if says := map[string]string{"another algorithm": "uses sha512", "content without a digest": "has no digest"}[name]; err != nil && !strings.Contains(err.Error(), says) {
 			t.Errorf("%s: %v", name, err)
 		}
 	}

@@ -49,14 +49,14 @@ func checkGovernedUnits(c *checker) {
 				code = diag.PlaybookDenyMalformed
 			}
 			c.errorf(code, at(scope.Deny).or(atBlock(scope.Block)), path.field("deny"),
-				"the deny block must be a mapping of lists of text; an entry that cannot be read would forbid nothing")
+				"the deny block must be a mapping of lists of strings; an invalid entry prohibits nothing")
 		}
 		deny, ok := scope.Deny.Get()
 		if !ok {
 			return
 		}
 		if len(deny.Tools.Value())+len(deny.Paths.Value())+len(deny.Capabilities.Value()) == 0 {
-			c.warnf(diag.DenyEmpty, atBlock(deny.Block), path.field("deny"), "the deny block forbids nothing")
+			c.warnf(diag.DenyEmpty, atBlock(deny.Block), path.field("deny"), "the deny block prohibits nothing")
 		}
 		for _, dim := range []struct {
 			name          string
@@ -70,7 +70,7 @@ func checkGovernedUnits(c *checker) {
 			for _, token := range dim.deny.Value() {
 				if allowed[token] {
 					c.warnf(diag.DenyOverlapsAllow, at(dim.deny), path.field("deny").field(dim.name),
-						"%q is both allowed and denied; the deny wins", token)
+						"%q is both allowed and denied; the denial has precedence", token)
 				}
 			}
 		}
@@ -106,7 +106,7 @@ func checkPlaybooks(c *checker) {
 		}
 		// An entry of steps that is not a mapping is a step that declares
 		// neither uses nor action.
-		c.malformedEntries(u.Steps, path.field("steps"), "a step is a mapping with uses or action")
+		c.malformedEntries(u.Steps, path.field("steps"), "a step must be a mapping with uses or action")
 		steps := u.Steps.Value()
 		if len(steps) == 0 {
 			c.errorf(diag.PlaybookWithoutSteps, at(u.Steps).or(atBlock(u.Block)), path.field("steps"),
@@ -159,7 +159,7 @@ func checkPlaybooks(c *checker) {
 				inline++
 				if eligible {
 					c.errorf(diag.EligiblePlaybookInlineStep, at(step.Action), stepPath.field("action"),
-						"an eligible playbook may not have an inline step; name a unit with uses")
+						"an eligible playbook must not have an inline step; reference a unit with uses")
 				}
 				continue
 			}
@@ -179,15 +179,15 @@ func checkPlaybooks(c *checker) {
 			switch kind := target.KindOrDefault(); {
 			case kind == manifest.KindPlaybook:
 				c.errorf(diag.StepUsesPlaybook, at(step.Uses), stepPath.field("uses"),
-					"uses names the playbook %q; a step may not use a playbook", uses)
+					"uses references the playbook %q; a step must not use a playbook", uses)
 				continue
 			case neverEligible(kind):
 				c.errorf(diag.StepUsesNeverEligible, at(step.Uses), stepPath.field("uses"),
-					"uses names unit %q of kind %s, which can never be eligible", uses, kind)
+					"uses references unit %q of kind %s, which can never be eligible", uses, kind)
 				continue
 			case kind != manifest.KindSkill:
 				c.warnf(diag.StepUsesNotSkill, at(step.Uses), stepPath.field("uses"),
-					"uses names unit %q of kind %s; a step should use a skill", uses, kind)
+					"uses references unit %q of kind %s; a step should use a skill", uses, kind)
 			}
 			// A grant on a playbook does not reach its parts: each used
 			// unit needs its own.
@@ -226,16 +226,16 @@ func checkPlaybooks(c *checker) {
 		// The two reports the specification asks of a validator.
 		if inline > 0 {
 			c.infof(diag.PlaybookInlineSteps, at(u.Steps), path.field("steps"),
-				"the playbook has %d inline step(s); their scope is not bounded by any unit", inline)
+				"the playbook has %d inline step(s); no unit limits their scope", inline)
 		}
 		if u.ActionScope.IsSet() && !computable {
 			c.infof(diag.PlaybookScopeUnverified, at(u.ActionScope), path.field("action_scope"),
-				"the action_scope of the playbook is unverified: not every step uses a unit that declares one")
+				"the action_scope of the playbook is unverified: a step does not use a unit with an action_scope")
 		}
 	})
 	if lint.exhausted {
 		c.infof(diag.LintBudgetExceeded, atBlock(c.m.Block), field("units"),
-			"the check for steps whose whole scope is denied stopped after %d comparisons; not every step was judged", selfNullifiedBudget)
+			"the check for steps with a fully denied scope stopped after %d comparisons; not all steps were checked", selfNullifiedBudget)
 	}
 }
 
@@ -422,7 +422,7 @@ func checkCharters(c *checker) {
 		}
 		if scope, ok := charter.Scope.Get(); ok {
 			// A never list that lost an entry forbids less than was written.
-			c.malformedEntries(scope.Never, path.field("scope.never"), "an entry of never is text")
+			c.malformedEntries(scope.Never, path.field("scope.never"), "an entry of never must be a string")
 			never := scope.Never.Value()
 			if len(never) == 0 {
 				c.errorf(diag.CharterNeverEmpty, at(scope.Never).or(atBlock(scope.Block)), path.field("scope.never"),
@@ -450,12 +450,12 @@ func checkCharters(c *checker) {
 			}
 			if persona != "" && strings.Contains(rule.Text.Value(), persona) {
 				c.warnf(diag.CharterPersonaInText, at(rule.Text), rulePath.field("text"),
-					"the persona appears word for word in the text of a rule; nothing may depend on the persona")
+					"the persona appears word for word in the text of a rule; no text may depend on the persona")
 			}
 		}
 		if persona != "" && strings.Contains(u.Intent.Value(), persona) {
 			c.warnf(diag.CharterPersonaInText, at(u.Intent), unitPath.field("intent"),
-				"the persona appears word for word in the intent; nothing may depend on the persona")
+				"the persona appears word for word in the intent; no text may depend on the persona")
 		}
 	})
 }
@@ -478,8 +478,8 @@ func checkAuthorityLevels(c *checker) {
 
 	// With an entry lost, no authority is computed from the manifest
 	// (finding GA-58).
-	c.malformed(m.TaskTypes, field("task_types"), "a task type is a mapping with id")
-	c.malformed(m.Agents, field("agents"), "an agent is a mapping with id")
+	c.malformed(m.TaskTypes, field("task_types"), "a task type must be a mapping with id")
+	c.malformed(m.Agents, field("agents"), "an agent must be a mapping with id")
 	seen := map[string]bool{}
 	for i, task := range m.TaskTypes.Value() {
 		path := field("task_types").item(i)
@@ -563,7 +563,7 @@ func checkGrantCeiling(c *checker) {
 		owner string // the id of the task type; empty for the root block
 	}
 	var ceilings []ceiling
-	const ceilingShape = "a grant_ceiling is a mapping with sources"
+	const ceilingShape = "a grant_ceiling must be a mapping with sources"
 	c.malformed(m.GrantCeiling, field("grant_ceiling"), ceilingShape)
 	if root, ok := m.GrantCeiling.Get(); ok {
 		ceilings = append(ceilings, ceiling{block: root, path: field("grant_ceiling")})
@@ -584,7 +584,7 @@ func checkGrantCeiling(c *checker) {
 	for _, b := range ceilings {
 		// A list of mandatory sources that cannot be read in full binds
 		// less than was written.
-		c.malformed(b.block.MandatorySources, b.path.field("mandatory_sources"), "mandatory_sources is a list of source ids")
+		c.malformed(b.block.MandatorySources, b.path.field("mandatory_sources"), "mandatory_sources must be a list of source ids")
 		for _, id := range b.block.MandatorySources.Value() {
 			if !isMandatory[id] {
 				isMandatory[id] = true
@@ -602,7 +602,7 @@ func checkGrantCeiling(c *checker) {
 		// An empty mapping among the sources declares none of the four
 		// fields, which is an error; an entry that is not a mapping
 		// declares no more.
-		c.malformed(b.block.Sources, b.path.field("sources"), "sources is a list of mappings")
+		c.malformed(b.block.Sources, b.path.field("sources"), "sources must be a list of mappings")
 		declared := map[string]bool{}
 		// found counts the mandatory sources this block declares.
 		found := 0
@@ -671,7 +671,7 @@ func checkGrantCeiling(c *checker) {
 			}
 		}
 		c.errorf(diag.GrantCeilingCycle, p, path,
-			"the grant_ceiling of task type %q refers back to itself through its task_type_ref chain", id)
+			"the task_type_ref chain in the grant_ceiling of task type %q is a cycle", id)
 	}
 }
 

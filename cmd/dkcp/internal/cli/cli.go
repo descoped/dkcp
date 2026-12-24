@@ -185,7 +185,7 @@ func commandUsage(t terminal, cmd *Command, fs *flag.FlagSet) {
 }
 
 func (a *App) usage(t terminal) {
-	t.printf("dkcp reads, validates, queries and verifies Knowledge Context Protocol manifests.\n")
+	t.printf("dkcp validates, queries, signs and serves Knowledge Context Protocol manifests.\n")
 	t.printf("\nusage: dkcp <command> [arguments]\n\ncommands:\n")
 	names := make([]string, 0, len(a.commands))
 	for name := range a.commands {
@@ -199,5 +199,5 @@ func (a *App) usage(t terminal) {
 	}
 	tw.Flush()
 	t.printf("%s", trusted(table.String()))
-	t.printf("\nRun \"dkcp help <command>\" for a command's arguments and flags.\n")
+	t.printf("\nRun \"dkcp help <command>\" for the arguments and flags of a command.\n")
 }

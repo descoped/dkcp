@@ -90,7 +90,7 @@ func (f *fileChecker) checkHash(u *manifest.Unit, where loc, e *entry, clean str
 			// repository's own records, which change with every commit
 			// (finding T4).
 			c.warnf(diag.HashCoversVCSMetadata, atBlock(d.hash.Block), hashLoc,
-				"the directory holds %q, and a directory digest has no exclusions: the hash changes with every commit", name)
+				"the directory contains %q, and a directory hash has no exclusions: the hash changes with every commit", name)
 		}
 	}
 	run := f.hash(e, clean, want)
@@ -99,17 +99,17 @@ func (f *fileChecker) checkHash(u *manifest.Unit, where loc, e *entry, clean str
 		f.skippedHashes++
 	case run.code == integrity.CodeCoversManifest:
 		c.errorf(diag.HashCoversManifest, atBlock(d.hash.Block), hashLoc,
-			"the content at %q includes the manifest or its signature file, so the hash would have to cover itself", clean)
+			"the content at %q includes the manifest or its signature file, so the hash would depend on itself", clean)
 	case run.code != "":
 		c.errorf(diag.ContentHashNotVerified, atBlock(d.hash.Block), hashLoc,
 			"the declared hash was not verified: %s", ownText(run.detail))
 	case run.observed != want:
 		hint := ""
 		if run.crlf {
-			hint = "; the content has CRLF line endings, which version control may have written (" + integrity.HintCRLFSuspected + ")"
+			hint = "; the content has CRLF line endings, possibly from line ending conversion on checkout (" + integrity.HintCRLFSuspected + ")"
 		}
 		c.errorf(diag.ContentHashMismatch, at(d.hash.Value), hashLoc.field("value"),
-			"the content has the %s digest %s, and the manifest declares %s%s",
+			"the content has the %s digest %s, but the manifest declares %s%s",
 			d.algorithm, ownText(run.observed.Value), ownText(want.Value), ownText(hint))
 	}
 }
@@ -148,12 +148,12 @@ func (f *fileChecker) hash(e *entry, clean string, want integrity.Digest) *hashR
 		return nil
 	case integrity.CodeBudgetExceeded:
 		limit, most := f.lim.Hasher.Budget.Exceeded()
-		f.stop(fmt.Sprintf("the limit on %s hashed (%d) was reached", limit, most))
+		f.stop(fmt.Sprintf("the limit of hashed %s (%d) was reached", limit, most))
 		return nil
 	}
 	switch {
 	case r.Opened != nil && !os.SameFile(r.Opened, e.info), r.Opened == nil && r.Status != integrity.StatusError:
-		return &hashRun{code: codeChanged, detail: "the path changed while it was examined: what was hashed is not the file or the directory the other rules looked at"}
+		return &hashRun{code: codeChanged, detail: "the path changed during the check: the hashed content is not that of the checked file or directory"}
 	case r.Status == integrity.StatusError:
 		return &hashRun{code: r.Code, detail: detail(r.Err)}
 	}

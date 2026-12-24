@@ -302,7 +302,7 @@ func TestAuthorHoldsBack(t *testing.T) {
 			t.Errorf("the unit was sent:\n%s", request)
 		}
 	}
-	if _, _, errOut := run(t, "draft", "--no-cache", "guide", "faq"); !strings.Contains(errOut, "not to send: guide (docs/guide.md): held_back [restriction_no_logging, sensitivity_confidential]") {
+	if _, _, errOut := run(t, "draft", "--no-cache", "guide", "faq"); !strings.Contains(errOut, "not to send: guide (docs/guide.md): excluded [restriction_no_logging, sensitivity_confidential]") {
 		t.Errorf("the announcement: %s", errOut)
 	}
 
@@ -826,4 +826,30 @@ func TestAuthorHostileDocument(t *testing.T) {
 	})
 	_, out, errOut := run(t, "summarize", "guide")
 	assertTerminalSafe(t, "a summary", out+errOut)
+}
+
+// TestOutcomeText has every outcome of a unit: the text output has a label for
+// each, and the JSON output keeps the value.
+func TestOutcomeText(t *testing.T) {
+	for outcome, want := range map[string]string{
+		outcomeDrafted:    "drafted",
+		outcomeAccurate:   "accurate",
+		outcomeSummarized: "summarized",
+		outcomeGenerated:  "generated",
+		outcomeTuned:      "tuned",
+		outcomeEmbedded:   "embedded",
+		outcomeCurrent:    "current",
+		outcomeNotNeeded:  "not needed",
+		outcomeWouldSend:  "would send",
+		outcomeHeldBack:   "excluded",
+		outcomeLeft:       "skipped",
+		outcomeRefused:    "response rejected",
+		outcomeNotKept:    "proposal not kept",
+		outcomeFailed:     "failed",
+		outcomeNotSent:    "not sent",
+	} {
+		if got := outcomeText(outcome); got != want {
+			t.Errorf("outcomeText(%q) = %q, want %q", outcome, got, want)
+		}
+	}
 }

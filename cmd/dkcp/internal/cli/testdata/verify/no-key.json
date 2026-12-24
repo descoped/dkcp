@@ -3,7 +3,7 @@
   "envelope": "knowledge.yaml.sig",
   "verdict": "no_verdict",
   "reason": "no_key_given",
-  "message": "no --key was given; a signature that is valid for the key in its own envelope says nothing about who signed",
+  "message": "--key is not set; a signature that is valid for the key in its own envelope does not authenticate the signer",
   "keys_given": 0,
   "signatures": [
     {

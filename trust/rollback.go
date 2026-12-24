@@ -59,7 +59,7 @@ func comparableUpdated(v string) bool {
 
 // String is s for a person.
 func (s Seen) String() string {
-	version, updated := "no version that compares", "no updated date"
+	version, updated := "no comparable version", "no updated date"
 	if s.Version != "" {
 		version = "version " + s.Version
 	}
@@ -221,15 +221,15 @@ func (d *Decision) checkRollback(seen map[string]Seen) bool {
 // olderText says to a person why the candidate is older. The values are versions and dates that were read as such, so
 // they hold no other text of the manifest.
 func (c *Candidate) olderText(m *manifest.Manifest) string {
-	return fmt.Sprintf("a newer manifest of this project was accepted before from the same origin and key (%s); this one "+
+	return fmt.Sprintf("a newer manifest of this project from the same origin and key was already accepted (%s); this one "+
 		"has %s", c.last, SeenOf(m))
 }
 
 // notCheckedText says to a person why the rollback check of a signed manifest was not made.
 func notCheckedText(origin Origin) string {
 	if !origin.Known() {
-		return "the origin is unknown, so it cannot be told whether the manifest is older than one seen before"
+		return "the origin is unknown, so the manifest cannot be compared with earlier versions"
 	}
-	return "the manifest has neither a Semantic Versioning version nor an updated date, so it cannot be told whether it is " +
-		"older than one seen before"
+	return "the manifest has neither a Semantic Versioning version nor an updated date, so it cannot be compared with " +
+		"earlier versions"
 }

@@ -28,7 +28,7 @@ Run `dkcp init` in the root directory of the project. The example project Acme h
 
 ```console
 $ dkcp init --write
-knowledge.yaml: written with 3 units, each marked x-dkcp-review: scaffold; read them and run "dkcp accept"
+knowledge.yaml: 3 units written, each with x-dkcp-review: scaffold; review them, then run "dkcp accept"
 ```
 
 `dkcp init` writes one [unit](../glossary.md) per document to `knowledge.yaml`. By default, it includes `README*`,
@@ -92,7 +92,7 @@ terms: "how", "do", "i", "undo", "a", "deployment"
    matched:       intent, trigger
    tokens:        57
 
-left out: 2 no_match; --show-excluded lists them
+excluded: 2 no_match; --show-excluded lists them
 ```
 
 Results are sorted by score. [Query](query.md) specifies scoring, filters and the token budget.

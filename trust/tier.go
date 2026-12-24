@@ -549,12 +549,12 @@ func decide(in Input, verify func(manifest, envelope []byte) signature.Result) D
 
 	// Rule 1.
 	if !in.Allowlist.Valid() {
-		return d.fail(ReasonAllowlistInvalid, "the allowlist was refused: "+string(in.Allowlist.InvalidCode()),
+		return d.fail(ReasonAllowlistInvalid, "the allowlist is invalid: "+string(in.Allowlist.InvalidCode()),
 			Reason(in.Allowlist.InvalidCode()))
 	}
 	for i, r := range in.Options.RevokedKeys {
 		if !r.namesKey() {
-			return d.fail(ReasonRevokedKeyInvalid, fmt.Sprintf("entry %d of the revoked keys names no key: it has neither "+
+			return d.fail(ReasonRevokedKeyInvalid, fmt.Sprintf("entry %d of the revoked keys is invalid: it has neither "+
 				"a key id nor a public key, or its public key is not the canonical base64 of a key", i+1))
 		}
 	}
@@ -566,12 +566,12 @@ func decide(in Input, verify func(manifest, envelope []byte) signature.Result) D
 	}
 	if in.Model != nil {
 		if doc := in.Model.Document(); doc == nil || !bytes.Equal(doc.Bytes(), in.Manifest) {
-			return d.fail(ReasonManifestModelMismatch, "the parsed manifest was not parsed from the bytes being judged")
+			return d.fail(ReasonManifestModelMismatch, "the parsed manifest and the manifest bytes differ")
 		}
 	}
 	d.model = in.Model
 	if in.Model == nil && (in.Options.CapExpired || in.Options.RequireDeclaredSignature || in.Options.CheckRollback) {
-		return d.fail(ReasonManifestModelMissing, "a setting depends on what the manifest declares and no parsed manifest was given")
+		return d.fail(ReasonManifestModelMissing, "a setting depends on the parsed manifest, which is missing")
 	}
 
 	if d.Origin.Known() {
@@ -587,16 +587,16 @@ func decide(in Input, verify func(manifest, envelope []byte) signature.Result) D
 	// A manifest that was fetched, and not only compared with a fetched one, has a retrieval URL.
 	urlMissing := in.RetrievedFrom == "" && d.Origin.Evidence == EvidenceFetched && !d.Origin.Corroborated
 	if urlMissing && assertsServing(in.Model) {
-		return d.fail(ReasonRetrievalURLMissing, "the manifest was fetched and has a serving.manifest list, and the URL it "+
-			"was retrieved from was not given")
+		return d.fail(ReasonRetrievalURLMissing, "the manifest was fetched and has a serving.manifest list, but its retrieval "+
+			"URL is missing")
 	}
 	servingReason, servingDetail := servingBinding(in.Model, in.RetrievedFrom)
 	switch {
 	case servingReason != "":
 		d.warn(string(servingReason), "", servingDetail)
 	case urlMissing && in.Model == nil:
-		servingReason, servingDetail = ReasonServingBindingUnchecked, "the manifest was fetched and neither its retrieval "+
-			"URL nor the parsed manifest was given, so serving.manifest could not be compared"
+		servingReason, servingDetail = ReasonServingBindingUnchecked, "the manifest was fetched, but its retrieval "+
+			"URL and the parsed manifest are missing, so serving.manifest was not checked"
 		d.warn(string(servingReason), "", servingDetail)
 	}
 
@@ -613,9 +613,9 @@ func decide(in Input, verify func(manifest, envelope []byte) signature.Result) D
 	}
 	if !d.Origin.Known() && in.Allowlist.HasScopes() {
 		if in.Options.RefuseUnknownOrigin {
-			return d.fail(ReasonOriginUnknown, "no origin could be derived and the allowlist pins origins")
+			return d.fail(ReasonOriginUnknown, "the origin is unknown, and the allowlist pins origins")
 		}
-		d.warn(WarningOriginUnknown, "", "no origin could be derived, so no scope can pin this manifest")
+		d.warn(WarningOriginUnknown, "", "the origin is unknown, so no scope can pin this manifest")
 	}
 
 	// Rule 3.
@@ -623,20 +623,20 @@ func decide(in Input, verify func(manifest, envelope []byte) signature.Result) D
 		declared := declaresSigning(in.Model)
 		switch {
 		case quantumSafePin != nil:
-			return d.fail(ReasonQuantumSafeSignatureRequired, fmt.Sprintf("the manifest is unsigned and its origin is "+
+			return d.fail(ReasonQuantumSafeSignatureRequired, fmt.Sprintf("the manifest is unsigned, but its origin is "+
 				"quantum-safe pinned by the allowlist entry %s", quantumSafePin.label()))
 		case pin != nil:
-			return d.fail(ReasonPinnedOriginUnsigned, fmt.Sprintf("the manifest is unsigned and its origin is pinned "+
+			return d.fail(ReasonPinnedOriginUnsigned, fmt.Sprintf("the manifest is unsigned, but its origin is pinned "+
 				"by the allowlist entry %s", pin.label()))
 		case declared && in.Options.RequireDeclaredSignature:
-			return d.fail(ReasonDeclaredSignatureMissing, "the manifest declares that it is signed and has no envelope")
+			return d.fail(ReasonDeclaredSignatureMissing, "the manifest declares a signature, but has no envelope")
 		}
 		if declared {
-			d.warn(WarningSigningDeclaredEnvelopeAbsent, "", "the manifest declares that it is signed and has no envelope")
+			d.warn(WarningSigningDeclaredEnvelopeAbsent, "", "the manifest declares a signature, but has no envelope")
 		}
 		if in.Options.CheckRollback {
-			d.warn(WarningRollbackNotChecked, "", "the manifest is unsigned, so it cannot be told whether it is older than "+
-				"one seen before")
+			d.warn(WarningRollbackNotChecked, "", "the manifest is unsigned, so it cannot be compared with "+
+				"earlier versions")
 		}
 		d.Tier = TierUnsigned
 		return d
@@ -651,7 +651,7 @@ func decide(in Input, verify func(manifest, envelope []byte) signature.Result) D
 			Status: StatusInvalid}
 		if c.Status == signature.StatusUnsupported {
 			d.Candidates[i].Status = StatusUnsupported
-			d.warn(WarningCandidateUnsupported, c.KeyID, fmt.Sprintf("the signature at position %d is in the algorithm "+
+			d.warn(WarningCandidateUnsupported, c.KeyID, fmt.Sprintf("the signature at position %d uses the algorithm "+
 				"%q, which was not checked: %s", c.Position, clip(c.Algorithm), c.Reason))
 		}
 	}
@@ -662,7 +662,7 @@ func decide(in Input, verify func(manifest, envelope []byte) signature.Result) D
 	if !result.Verified {
 		d.SignatureStatus = StatusInvalid
 		d.failedSignatureHints(in, result, verify)
-		return d.fail(Reason(result.Reason), "the signature envelope did not verify: "+result.Detail)
+		return d.fail(Reason(result.Reason), "the signature envelope failed verification: "+result.Detail)
 	}
 
 	// Rule 5. VerifiedCandidates returns none unless the whole result verified, so a candidate that was not
@@ -675,7 +675,7 @@ func decide(in Input, verify func(manifest, envelope []byte) signature.Result) D
 		// A verified result always has a verified top level. A result without one breaks that promise, and
 		// nothing is built on it.
 		d.SignatureStatus = StatusInvalid
-		return d.fail(ReasonNoVerifiedCandidate, "the envelope is reported as verified and has no verified "+
+		return d.fail(ReasonNoVerifiedCandidate, "the envelope is reported as verified, but has no verified "+
 			"top-level signature")
 	}
 	for i := range d.Candidates {
@@ -703,12 +703,12 @@ func decide(in Input, verify func(manifest, envelope []byte) signature.Result) D
 		}
 	}
 	if key, declared := declaredKeyID(in.Model); declared && !hasVerifiedKeyID(d.Candidates, key) {
-		d.warn(WarningDeclaredKeyIDMismatch, key, "the manifest declares a signing key id that no verified signature has")
+		d.warn(WarningDeclaredKeyIDMismatch, key, "no verified signature has the signing key id that the manifest declares")
 	}
 
 	if in.Options.CheckRollback && !d.checkRollback(in.Seen) {
-		return d.fail(ReasonRollbackHistoryMissing, "the rollback check was asked for and nothing usable was given about "+
-			"the manifests seen before")
+		return d.fail(ReasonRollbackHistoryMissing, "the rollback check is enabled, but the state of the "+
+			"earlier manifests is missing or invalid")
 	}
 
 	// Rules 6 to 8. Each verified candidate is judged by itself. What the manifest and the consumer's settings
@@ -734,8 +734,8 @@ func decide(in Input, verify func(manifest, envelope []byte) signature.Result) D
 	det := &d.Candidates[best]
 	for i := range d.Candidates {
 		if c := &d.Candidates[i]; c.Revoked && i != best {
-			d.warn(WarningRevokedKeySignature, c.KeyID, fmt.Sprintf("the signature at position %d is from a revoked "+
-				"key; it gives no standing", c.Position))
+			d.warn(WarningRevokedKeySignature, c.KeyID, fmt.Sprintf("the signature at position %d uses a revoked "+
+				"key and is ignored", c.Position))
 		} else if c.Recency == RecencyOlder && i != best {
 			d.warn(WarningRollbackSuspected, c.KeyID, fmt.Sprintf("the signature at position %d: %s", c.Position, c.olderText(d.model)))
 		}
@@ -795,17 +795,17 @@ func (r candidateRules) judgeKey(c *Candidate) outcome {
 	switch {
 	case c.Revoked:
 		return outcome{tier: TierFailed, reasons: []Reason{ReasonKeyRevoked}, status: StatusInvalid,
-			detail: fmt.Sprintf("the signature is from the revoked key %q", clip(c.KeyID))}
+			detail: fmt.Sprintf("the signature uses the revoked key %q", clip(c.KeyID))}
 	case r.quantumSafePin != nil && !(c.Standing && c.QuantumSafe):
 		return outcome{tier: TierFailed, reasons: []Reason{ReasonQuantumSafeSignatureRequired}, status: StatusUnknownKey,
-			detail: fmt.Sprintf("the origin is quantum-safe pinned by the allowlist entry %s and no verified "+
-				"quantum-safe signature has allowlist standing", r.quantumSafePin.label())}
+			detail: fmt.Sprintf("the origin is quantum-safe pinned by the allowlist entry %s, but no verified "+
+				"quantum-safe signature uses a trusted key", r.quantumSafePin.label())}
 	case !c.Standing:
 		reason, pinnedReason := ReasonKeyNotAllowlisted, ReasonPinnedOriginKeyNotAllowlisted
-		detail := "the signature is from a key that is not on the allowlist"
+		detail := "the signature uses a key that is not in the allowlist"
 		if c.OutOfScope {
 			reason, pinnedReason = ReasonKeyOutOfScope, ReasonPinnedOriginKeyOutOfScope
-			detail = "the signature is from an allowlisted key whose scope does not cover the origin"
+			detail = "the signature uses an allowlisted key, but its scope does not cover the origin"
 		}
 		if r.pin != nil {
 			return outcome{tier: TierFailed, reasons: []Reason{pinnedReason}, status: StatusUnknownKey,
@@ -823,17 +823,17 @@ func (r candidateRules) judgeKey(c *Candidate) outcome {
 		}
 	}
 	if c.ViaScope && !r.escalates {
-		limit(ReasonOriginEvidenceDerived, "the origin that satisfies the key's scope has only derived evidence")
+		limit(ReasonOriginEvidenceDerived, "the origin matches the scope of the key, but has only derived evidence")
 	}
 	if r.servingReason != "" {
 		limit(r.servingReason, r.servingDetail)
 	}
 	if r.requireQuantumSafe && !c.QuantumSafe {
-		limit(ReasonSignatureNotQuantumSafe, "the allowlist policy requires a quantum-safe signature and the "+
-			"signature is in "+clip(c.Algorithm))
+		limit(ReasonSignatureNotQuantumSafe, "the allowlist policy requires a quantum-safe signature, but the "+
+			"signature uses "+clip(c.Algorithm))
 	}
 	if r.expired {
-		limit(ReasonManifestExpired, "the manifest's temporal.valid_until is in the past or cannot be read")
+		limit(ReasonManifestExpired, "temporal.valid_until of the manifest is in the past or invalid")
 	}
 	if c.Recency == RecencyNotChecked {
 		limit(ReasonRollbackNotChecked, notCheckedText(r.origin))
@@ -938,12 +938,12 @@ func (d *Decision) failedSignatureHints(in Input, result signature.Result,
 		other = bytes.ReplaceAll(in.Manifest, []byte("\n"), []byte("\r\n"))
 	}
 	if other != nil && verify(other, in.Envelope.data).Verified {
-		d.warn(HintCRLFSuspected, "", "the signature is valid over the manifest with the other line endings: "+
-			"version control converted the file; mark it -text in .gitattributes")
+		d.warn(HintCRLFSuspected, "", "the signature is valid for the manifest with the other line endings: "+
+			"version control converted the file; set -text for it in .gitattributes")
 		return
 	}
-	d.warn(HintStaleEnvelopeSuspected, "", "the envelope is well formed and its signature is not valid over these "+
-		"bytes: the envelope was probably made for another version of the manifest")
+	d.warn(HintStaleEnvelopeSuspected, "", "the envelope is well-formed, but its signature is not valid for these "+
+		"bytes: the envelope probably belongs to another version of the manifest")
 }
 
 // namesKey reports whether the entry can match a key.

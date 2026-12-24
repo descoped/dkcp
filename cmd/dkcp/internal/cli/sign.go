@@ -16,25 +16,26 @@ import (
 
 func signCommand() *Command { return newSignCommand(time.Now) }
 
-const signHelp = `The signature covers the exact bytes of the manifest file. It is written as
-the signature envelope of the specification (SPEC 16.2a), by default to
-<manifest>.sig beside the manifest, through a temporary file and a rename.
-The algorithm is that of the key.
+const signHelp = `Signs the exact bytes of a manifest. The signature envelope (SPEC 16.2a) is written
+to <manifest>.sig through a temporary file and a rename; --out sets another file.
+The key determines the algorithm.
 
 Before it signs, the command
-  - validates the manifest and refuses an invalid one, unless --allow-invalid;
-  - verifies every content_hash the manifest declares against the content
-    beside it and refuses when one does not verify. It does not rewrite the
-    manifest: correct the hash, or the content, and sign again;
-  - refuses a manifest with a unit that has a review marker (x-dkcp-review),
-    unless --allow-unreviewed: a signature vouches for every unit, and no
-    person has confirmed that one. "dkcp accept" confirms it.
 
-The key id is --key-id, or else trust.content_integrity.signing.key_id of
-the manifest, or else the id "dkcp keygen" derives from the public key.
+  - validates the manifest. An invalid manifest is not signed without
+    --allow-invalid
+  - verifies every declared content_hash. The manifest is not signed if one does
+    not match. The command does not change the manifest: run "dkcp sync --write",
+    or correct the content, and sign again
+  - checks the review markers (x-dkcp-review). A manifest with an unreviewed unit
+    is not signed without --allow-unreviewed, because the signature covers every
+    unit. Run "dkcp accept" after the review
 
-On Unix the command warns when the private key file can be read by other
-users. On Windows it cannot tell: protect the file with an ACL.
+The key id is --key-id, then trust.content_integrity.signing.key_id of the manifest,
+then the id that "dkcp keygen" derives from the public key.
+
+On Unix, the command prints a warning if other users can read the private key file.
+On Windows, there is no such check: protect the file with an ACL.
 
 `
 
@@ -52,16 +53,16 @@ func newSignCommand(now func() time.Time) *Command {
 }
 
 func runSign(app *App, fs *flag.FlagSet, args []string, now func() time.Time) int {
-	keyPath := fs.String("key", "", "the private key `file`: one unencrypted PKCS#8 PEM block, as \"dkcp keygen\" writes it")
-	keyID := fs.String("key-id", "", "the key `id` written to the envelope (default: the manifest's signing.key_id, or else derived from the public key)")
-	out := fs.String("out", "", "the envelope `file` (default: the manifest's name with \""+signature.EnvelopeSuffix+"\" added)")
+	keyPath := fs.String("key", "", "private key `file`: one unencrypted PKCS#8 PEM block, the output of \"dkcp keygen\"")
+	keyID := fs.String("key-id", "", "key `id` in the envelope (default: signing.key_id of the manifest, or derived from the public key)")
+	out := fs.String("out", "", "envelope `file` (default: <manifest>"+signature.EnvelopeSuffix+")")
 	allowInvalid := fs.Bool("allow-invalid", false, "sign a manifest that has validation errors")
-	allowUnreviewed := fs.Bool("allow-unreviewed", false, "sign a manifest with units that nobody has reviewed")
+	allowUnreviewed := fs.Bool("allow-unreviewed", false, "sign a manifest that has unreviewed units")
 	limit := maxFileFlag(fs, "")
 	budget := budgetFlags(fs, "")
 	withHelp(fs, signHelp+exitCodesHelp(
 		"the envelope was written",
-		"refused: the manifest is invalid or over its size limit, a declared content_hash does not verify,\n     or a unit has a review marker"))
+		"not signed: the manifest is invalid or exceeds the size limit, a declared content_hash does not\n     match, or a unit has a review marker"))
 	positional, exit, stop := app.parseInterleaved(fs, args)
 	if stop {
 		return exit
@@ -80,7 +81,7 @@ func runSign(app *App, fs *flag.FlagSet, args []string, now func() time.Time) in
 	path := defaultManifest
 	switch {
 	case len(positional) > 1:
-		return fail(refuse(ExitUsage, CodeUsage, "one manifest at most, got %d", len(positional)))
+		return fail(refuse(ExitUsage, CodeUsage, "at most one manifest is allowed, got %d", len(positional)))
 	case len(positional) == 1:
 		path = positional[0]
 	}
@@ -95,7 +96,7 @@ func runSign(app *App, fs *flag.FlagSet, args []string, now func() time.Time) in
 		outPath = path + signature.EnvelopeSuffix
 	}
 	if sameTarget(outPath, path) || sameTarget(outPath, *keyPath) {
-		return fail(refuse(ExitUsage, CodeUsage, "--out names the manifest or the key file; the envelope would replace it"))
+		return fail(refuse(ExitUsage, CodeUsage, "--out names the manifest or the key file, which the envelope would overwrite"))
 	}
 
 	key, r := readPrivateKey(app, "sign", *keyPath)
@@ -117,16 +118,16 @@ func runSign(app *App, fs *flag.FlagSet, args []string, now func() time.Time) in
 		writeDiagnostics(app.err(), path, errs)
 		if !*allowInvalid {
 			return fail(refuse(ExitFindings, CodeManifestInvalid,
-				"%s is invalid (%s) and was not signed; correct it, or sign it as it is with --allow-invalid", path, plural(len(errs), "error")))
+				"%s is invalid (%s) and was not signed; correct it, or sign it anyway with --allow-invalid", path, plural(len(errs), "error")))
 		}
-		app.warn("sign", CodeManifestInvalid, "%s is invalid (%s); it is signed because --allow-invalid was given", path, plural(len(errs), "error"))
+		app.warn("sign", CodeManifestInvalid, "%s is invalid (%s); signed because --allow-invalid is set", path, plural(len(errs), "error"))
 	}
 
 	// SPEC.md:3507 has "kcp sign" bring every content_hash up to date before
 	// it signs. This command does not change the manifest; it refuses to
 	// put a signature under a digest that is not the digest of the content.
 	if c.m == nil {
-		app.warn("sign", CodeManifestInvalid, "%s cannot be read as a manifest, so no content_hash was checked", path)
+		app.warn("sign", CodeManifestInvalid, "%s cannot be parsed as a manifest; no content_hash was verified", path)
 	} else {
 		// The hasher knows the manifest and <manifest>.sig and refuses a
 		// unit that contains either. An envelope written anywhere else is
@@ -135,7 +136,7 @@ func runSign(app *App, fs *flag.FlagSet, args []string, now func() time.Time) in
 		// envelope is written would be signed as correct.
 		if unit, inside := hashedUnitAt(path, c.m, outPath); inside {
 			return fail(refuse(ExitUsage, CodeOutputInHashedUnit,
-				"the envelope file %s is in the content of unit %s, which declares a content_hash: writing it would make that hash wrong; give another place with --out",
+				"the envelope file %s is inside the content of unit %s, which has a content_hash; writing it would invalidate the hash. Set another path with --out",
 				outPath, unit))
 		}
 		ctx, cancel := interruptContext()
@@ -146,16 +147,16 @@ func runSign(app *App, fs *flag.FlagSet, args []string, now func() time.Time) in
 		}
 		if verified := writeHashFailures(app.err(), path, units); verified != len(units) {
 			return fail(refuse(ExitFindings, CodeContentHashNotFresh,
-				"%d of %s did not verify and %s was not signed; correct the content_hash, or the content, and sign again",
+				"%d of %s could not be verified, and %s was not signed; correct the content_hash or the content, and sign again",
 				len(units)-verified, contentHashes(len(units)), path))
 		}
 		if marked := sync.Unreviewed(c.m); len(marked) > 0 {
 			writeDiagnostics(app.err(), path, marked)
 			if !*allowUnreviewed {
 				return fail(refuse(ExitFindings, CodeUnitsNotReviewed,
-					"%s has %s with a review marker and was not signed; confirm each with \"dkcp accept\", or sign it as it is with --allow-unreviewed", path, plural(len(marked), "unit")))
+					"%s has %s with a review marker and was not signed; review the units and run \"dkcp accept\", or sign it anyway with --allow-unreviewed", path, plural(len(marked), "unit")))
 			}
-			app.warn("sign", CodeUnitsNotReviewed, "%s has %s with a review marker; it is signed because --allow-unreviewed was given", path, plural(len(marked), "unit"))
+			app.warn("sign", CodeUnitsNotReviewed, "%s has %s with a review marker; signed because --allow-unreviewed is set", path, plural(len(marked), "unit"))
 		}
 	}
 
@@ -187,13 +188,13 @@ func readPrivateKey(app *App, command, path string) (*signature.PrivateKey, *ref
 	}
 	defer clear(data)
 	if over {
-		return nil, refuse(ExitUsage, CodeFileTooLarge, "%s is larger than %d bytes, the limit for a key file", path, maxKeyFileBytes)
+		return nil, refuse(ExitUsage, CodeFileTooLarge, "%s exceeds the key file limit of %d bytes", path, maxKeyFileBytes)
 	}
 	// The check is made only where the permission bits mean something; see
 	// tokenFileIsPrivate.
 	if info, err := os.Stat(path); err == nil {
 		if private, known := tokenFileIsPrivate(info); known && !private {
-			app.warn(command, CodeKeyFilePermissive, "the private key file %s can be read by other users (mode %04o)", path, info.Mode().Perm())
+			app.warn(command, CodeKeyFilePermissive, "other users can read the private key file %s (mode %04o)", path, info.Mode().Perm())
 		}
 	}
 	key, err := signature.ParsePrivateKey(data)
@@ -218,14 +219,14 @@ func signingKeyID(app *App, given string, m *manifest.Manifest, key *signature.P
 	switch {
 	case given != "":
 		if declared != "" && declared != given {
-			app.warn("sign", CodeKeyIDDiffers, "the manifest declares signing.key_id %s and the envelope is written with key_id %s", quoted(declared), quoted(given))
+			app.warn("sign", CodeKeyIDDiffers, "the manifest declares signing.key_id %s, but the envelope has key_id %s", quoted(declared), quoted(given))
 		}
 		return given, nil
 	case declared != "":
 		if signature.CheckKeyID(declared) != nil {
 			// The manifest is refused, not the command line: exit code 1.
 			return "", refuse(ExitFindings, string(signature.ReasonKeyIDInvalid),
-				keyIDRule+"; give a key id with --key-id", "the signing.key_id of the manifest")
+				keyIDRule+"; set a key id with --key-id", "the signing.key_id of the manifest")
 		}
 		return declared, nil
 	}

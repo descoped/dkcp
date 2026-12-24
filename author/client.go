@@ -182,7 +182,7 @@ func Open(cfg Config, getenv func(string) string) (*Client, error) {
 	if cfg.Reasoning != "" {
 		effort := llmclient.ReasoningEffort(cfg.Reasoning)
 		if !slices.Contains(llmclient.AllReasoningEfforts(), effort) {
-			return nil, &NotSentError{Code: CodeNotConfigured, Message: fmt.Sprintf("reasoning effort %q is not known", cfg.Reasoning)}
+			return nil, &NotSentError{Code: CodeNotConfigured, Message: fmt.Sprintf("unknown reasoning effort %q", cfg.Reasoning)}
 		}
 		reasoning = &effort
 	}
@@ -193,7 +193,7 @@ func Open(cfg Config, getenv func(string) string) (*Client, error) {
 	chat, ok := provider.Chat()
 	if !ok && cfg.Model != "" {
 		_ = provider.Close()
-		return nil, &NotSentError{Code: CodeNotConfigured, Message: fmt.Sprintf("provider %q has no chat", cfg.Provider)}
+		return nil, &NotSentError{Code: CodeNotConfigured, Message: fmt.Sprintf("provider %q does not support chat completions", cfg.Provider)}
 	}
 	client := &Client{
 		Chat:             chat,
@@ -211,7 +211,7 @@ func Open(cfg Config, getenv func(string) string) (*Client, error) {
 		client.Embedder = embedder
 	} else if cfg.Model == "" {
 		_ = provider.Close()
-		return nil, &NotSentError{Code: CodeNotConfigured, Message: fmt.Sprintf("provider %q has no embeddings", cfg.Provider)}
+		return nil, &NotSentError{Code: CodeNotConfigured, Message: fmt.Sprintf("provider %q does not support embeddings", cfg.Provider)}
 	}
 	return client, nil
 }
@@ -221,7 +221,7 @@ func Open(cfg Config, getenv func(string) string) (*Client, error) {
 func openProvider(cfg Config, getenv func(string) string) (llmclient.Provider, error) {
 	candidates := KeyEnvFor(cfg.Provider)
 	if candidates == nil {
-		return nil, &NotSentError{Code: CodeNotConfigured, Message: fmt.Sprintf("provider %q is not one of openai, anthropic, gemini, openrouter, openai_compatible", cfg.Provider)}
+		return nil, &NotSentError{Code: CodeNotConfigured, Message: fmt.Sprintf("unknown provider %q; expected openai, anthropic, gemini, openrouter or openai_compatible", cfg.Provider)}
 	}
 	if cfg.KeyEnv != "" {
 		candidates = []string{cfg.KeyEnv}
@@ -250,7 +250,7 @@ func openProvider(cfg Config, getenv func(string) string) (llmclient.Provider, e
 	switch {
 	case key != "":
 		if cred, err = llmclient.NewAPIKeyCredential(key); err != nil {
-			return nil, fmt.Errorf("author: the API key in %s was refused: %w", strings.Join(candidates, " or "), err)
+			return nil, fmt.Errorf("author: the API key in %s was rejected: %w", strings.Join(candidates, " or "), err)
 		}
 		// The provider keeps its own copy; this one is wiped.
 		defer func() { _ = cred.Close() }()
@@ -311,7 +311,7 @@ type material struct {
 // request and response types.
 func (c *Client) run(ctx context.Context, p prompt, m material, accept func(raw []byte) []Violation) error {
 	if c.Chat == nil {
-		return &NotSentError{Code: CodeNotConfigured, Message: "the client has no chat"}
+		return &NotSentError{Code: CodeNotConfigured, Message: "no chat provider is configured"}
 	}
 	if strings.TrimSpace(c.Model) == "" {
 		return &NotSentError{Code: CodeNotConfigured, Message: "no model is configured"}
@@ -320,7 +320,7 @@ func (c *Client) run(ctx context.Context, p prompt, m material, accept func(raw 
 	// override is not served without it.
 	if decision := MaySend(m.policy, c.IncludeSensitive); !decision.Send {
 		c.count(func(u *Usage) { u.HeldBack++ })
-		return &NotSentError{Code: CodeHeldBack, Reasons: decision.Reasons, Message: "the unit's own policy holds its content back"}
+		return &NotSentError{Code: CodeHeldBack, Reasons: decision.Reasons, Message: "the policy of the unit denies sending its content"}
 	}
 	if m.ready != nil {
 		if err := m.ready(); err != nil {
@@ -358,7 +358,7 @@ func (c *Client) run(ctx context.Context, p prompt, m material, accept func(raw 
 		if raw, ok := cache.Get(key); ok && len(accept(raw)) == 0 {
 			c.count(func(u *Usage) { u.CacheHits++ })
 			if c.DryRun {
-				return &NotSentError{Code: CodeDryRun, Message: "the answer is in the cache"}
+				return &NotSentError{Code: CodeDryRun, Message: "the response is cached"}
 			}
 			return nil
 		}
@@ -520,18 +520,18 @@ func (c *Client) answer(resp *llmclient.LlmResponse, p prompt) ([]byte, []Violat
 	case llmclient.FinishReasonEndTurn, llmclient.FinishReasonStopSequence:
 	case llmclient.FinishReasonToolUse:
 		if !c.CoerceViaToolUse {
-			return nil, []Violation{{Code: CodeUnexpectedOutput, Message: "the response ends in a tool call and no tool was given"}}
+			return nil, []Violation{{Code: CodeUnexpectedOutput, Message: "the response ends with a tool call, but the request has no tool"}}
 		}
 	case llmclient.FinishReasonMaxTokens:
-		return nil, []Violation{{Code: CodeOutputTruncated, Message: "the answer was cut at the output token limit"}}
+		return nil, []Violation{{Code: CodeOutputTruncated, Message: "the response was truncated at the output token limit"}}
 	case llmclient.FinishReasonFiltered:
-		return nil, []Violation{{Code: CodeOutputFiltered, Message: "the provider withheld the answer"}}
+		return nil, []Violation{{Code: CodeOutputFiltered, Message: "the provider withheld the response"}}
 	case llmclient.FinishReasonMalformedOutput:
-		return nil, []Violation{{Code: CodeMalformedOutput, Message: "the provider says that the output broke the schema"}}
+		return nil, []Violation{{Code: CodeMalformedOutput, Message: "the provider reported output that does not match the schema"}}
 	case llmclient.FinishReasonPaused:
-		return nil, []Violation{{Code: CodeUnexpectedOutput, Message: "the provider paused in a tool of its own and no tool was given"}}
+		return nil, []Violation{{Code: CodeUnexpectedOutput, Message: "the provider paused for a provider tool, but the request has no tool"}}
 	default:
-		return nil, []Violation{{Code: CodeUnexpectedOutput, Message: "the response ends in a way this version does not know"}}
+		return nil, []Violation{{Code: CodeUnexpectedOutput, Message: "the response has an unknown finish reason"}}
 	}
 	// A response has exactly one answer.
 	//
@@ -550,7 +550,7 @@ func (c *Client) answer(resp *llmclient.LlmResponse, p prompt) ([]byte, []Violat
 		case llmclient.TextBlock, llmclient.ThinkingBlock, llmclient.RedactedThinkingBlock:
 		case llmclient.ToolUseBlock:
 			if !c.CoerceViaToolUse || b.Name != p.schemaName {
-				return nil, []Violation{{Code: CodeUnexpectedOutput, Message: "the response calls a tool that was not given"}}
+				return nil, []Violation{{Code: CodeUnexpectedOutput, Message: "the response calls a tool that is not in the request"}}
 			}
 			if answers++; answers > 1 {
 				return nil, []Violation{{Code: CodeUnexpectedOutput, Message: "the response calls the tool more than once"}}
@@ -564,17 +564,17 @@ func (c *Client) answer(resp *llmclient.LlmResponse, p prompt) ([]byte, []Violat
 			if block != nil {
 				kind = block.ContentBlockKind()
 			}
-			return nil, []Violation{{Code: CodeUnexpectedOutput, Message: "the response holds a " + kind + " block"}}
+			return nil, []Violation{{Code: CodeUnexpectedOutput, Message: "the response contains an unexpected block: " + kind}}
 		}
 	}
 	if c.CoerceViaToolUse {
 		input, err := llmclient.ExtractCoercedResponse(resp, p.schemaName)
 		if err != nil {
-			return nil, []Violation{{Code: CodeMalformedOutput, Message: "the model did not answer through the tool"}}
+			return nil, []Violation{{Code: CodeMalformedOutput, Message: "the response does not use the tool"}}
 		}
 		raw, err := json.Marshal(input)
 		if err != nil {
-			return nil, []Violation{{Code: CodeMalformedOutput, Message: "the tool input is not JSON"}}
+			return nil, []Violation{{Code: CodeMalformedOutput, Message: "the tool input is not valid JSON"}}
 		}
 		return raw, nil
 	}
@@ -583,7 +583,7 @@ func (c *Client) answer(resp *llmclient.LlmResponse, p prompt) ([]byte, []Violat
 	// exactly what the model wrote.
 	var raw json.RawMessage
 	if err := resp.DecodeJSON(&raw); err != nil {
-		return nil, []Violation{{Code: CodeMalformedOutput, Message: "the answer is not valid JSON"}}
+		return nil, []Violation{{Code: CodeMalformedOutput, Message: "the response is not valid JSON"}}
 	}
 	return raw, nil
 }

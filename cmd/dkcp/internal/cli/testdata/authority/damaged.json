@@ -1,7 +1,7 @@
 {
   "file": "damaged.yaml",
   "verdict": "withheld",
-  "notice": "dkcp enacts nothing and grants nothing: this is what the manifest declares, and a runtime decides",
+  "notice": "read-only report of the declared permissions; the agent runtime must enforce them",
   "scale": [
     "observe",
     "explain",
@@ -231,7 +231,7 @@
     {
       "code": "deny_empty",
       "severity": "warning",
-      "message": "the deny block forbids nothing",
+      "message": "the deny block prohibits nothing",
       "path": "units[1].action_scope.deny",
       "unit": "deploy",
       "line": 33,
@@ -240,7 +240,7 @@
     {
       "code": "deny_malformed",
       "severity": "error",
-      "message": "the deny block must be a mapping of lists of text; an entry that cannot be read would forbid nothing",
+      "message": "the deny block must be a mapping of lists of strings; an invalid entry prohibits nothing",
       "path": "units[1].action_scope.deny",
       "unit": "deploy",
       "line": 33,

@@ -384,7 +384,7 @@ func (w *walker) run(name string, wanted want) (Digest, error) {
 		return Digest{}, &Error{
 			Code:     CodeCoversManifest,
 			Path:     w.unit,
-			Detail:   "the content includes the manifest or its signature file, so the declared hash would have to cover itself",
+			Detail:   "the content includes the manifest or its signature file, so the hash would depend on itself",
 			Observed: digest,
 		}
 	}
@@ -561,7 +561,7 @@ func (w *walker) sameEntry(dir *os.Root, name, rel string, opened fs.FileInfo) e
 }
 
 func (w *walker) changed(rel string) *Error {
-	return &Error{Code: CodeUnreadable, Path: w.at(rel), Detail: "the entry changed while the directory was being hashed"}
+	return &Error{Code: CodeUnreadable, Path: w.at(rel), Detail: "the entry changed during hashing"}
 }
 
 // changedOr returns err, or the error of a changed entry when name in dir
@@ -715,11 +715,11 @@ func (w *walker) affordable(dir bool) error {
 func (w *walker) overBudget(limit Limit) *Error {
 	w.lim.Budget.exceeded = limit
 	_, most := w.lim.Budget.Exceeded()
-	return &Error{Code: CodeBudgetExceeded, Path: w.unit, Detail: fmt.Sprintf("the units together need more than %d %s", most, limit)}
+	return &Error{Code: CodeBudgetExceeded, Path: w.unit, Detail: fmt.Sprintf("the units exceed the total limit of %d %s", most, limit)}
 }
 
 func (w *walker) tooLarge(name, what string, limit int64) *Error {
-	return &Error{Code: CodeTooLarge, Path: name, Detail: fmt.Sprintf("%s is larger than %d bytes", what, limit)}
+	return &Error{Code: CodeTooLarge, Path: name, Detail: fmt.Sprintf("%s exceeds the limit of %d bytes", what, limit)}
 }
 
 // failure turns an error of the operating system into an *Error with a code.

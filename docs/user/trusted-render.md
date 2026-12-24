@@ -12,7 +12,7 @@ quarantines text that matches instruction patterns or contains hidden characters
 
 ```console
 $ dkcp render --origin github.com/acme/handbook --out ../render.yaml
-../render.yaml: rendered from knowledge.yaml, tier trusted, 3 units, 3 load eligible, 21 fields dropped, 0 fields quarantined
+../render.yaml: rendered from knowledge.yaml, tier trusted, 3 units, 3 load-eligible, 21 fields dropped, 0 fields quarantined
 ```
 
 Configure the agent to read `render.yaml` instead of `knowledge.yaml`. A rendered unit:
@@ -46,7 +46,7 @@ signature by an allowlisted key, and `--origin` if the key has a scope. In every
 
 ```console
 $ dkcp render --out ../render.yaml
-../render.yaml: rendered from knowledge.yaml, tier unsigned, 3 units, 0 load eligible, 18 fields dropped, 0 fields quarantined
+../render.yaml: rendered from knowledge.yaml, tier unsigned, 3 units, 0 load-eligible, 18 fields dropped, 0 fields quarantined
 ```
 
 In a trusted manifest, a unit is a pointer for these reasons:
@@ -98,7 +98,7 @@ original render:
 
 ```console
 $ dkcp render --origin github.com/acme/handbook --check ../render.yaml
-../render.yaml: not the render of knowledge.yaml; the first difference is in line 89 [render_differs]
+../render.yaml: differs from the render of knowledge.yaml; first difference in line 89 [render_differs]
 ```
 
 The exit code is 1 if the files differ. Rendering is deterministic: the same files and flags give the same output.

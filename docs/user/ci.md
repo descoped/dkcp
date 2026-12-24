@@ -11,7 +11,7 @@ order: 50
 
 ```console
 $ dkcp check
-knowledge.yaml: error computed_field_stale: the field is "139", and the files give 147 (hints.total_token_estimate)
+knowledge.yaml: error computed_field_stale: the field is "139", but the value computed from the files is 147 (hints.total_token_estimate)
 ...
 knowledge.yaml: drift (4 errors, 0 warnings, 0 infos)
 ```

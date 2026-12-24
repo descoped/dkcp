@@ -1,5 +1,5 @@
-testdata/query/knowledge.yaml: none of 6 units answers the query, scorer guarded [no_results]
+testdata/query/knowledge.yaml: 0 results from 6 units, scorer guarded [no_results]
 terms: "billing"
 
-left out: 4 no_match, 1 deprecated, 1 outside_validity; --show-excluded lists them
-testdata/query/knowledge.yaml:6:10: warning manifest_not_for_match: the manifest says it is not for 'Billing and invoices'; another manifest may be the place to search (not_for)
+excluded: 4 no_match, 1 deprecated, 1 outside_validity; --show-excluded lists them
+testdata/query/knowledge.yaml:6:10: warning manifest_not_for_match: the not_for of the manifest matches 'Billing and invoices'; the query may be out of scope for this manifest (not_for)

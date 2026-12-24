@@ -268,7 +268,7 @@ func TestUnreadableRootDelegationIsNamed(t *testing.T) {
 		diags := run(t, doc(root, unit("a", own)), validate.Options{})
 		for _, code := range []diag.Code{diag.DelegationDepthExceedsRoot, diag.DelegationRelaxed} {
 			i := slices.IndexFunc(diags, func(d diag.Diagnostic) bool { return d.Code == code })
-			if i < 0 || strings.Contains(diags[i].Message, "cannot be read") != unreadable {
+			if i < 0 || strings.Contains(diags[i].Message, "invalid") != unreadable {
 				t.Errorf("%s: %s in %v", root, code, diags)
 			}
 		}
@@ -732,7 +732,7 @@ func TestExpiryRuleDoesNotJudgeOnAnUnusableClock(t *testing.T) {
 		now    time.Time
 		reason string
 	}{
-		{"zero", time.Time{}, "no evaluation time was given"},
+		{"zero", time.Time{}, "no evaluation time"},
 		{"the end of time", time.Unix(math.MaxInt64, 0), "outside the years 0000 to 9999"},
 		{"the start of time", time.Unix(math.MinInt64, 0), "outside the years 0000 to 9999"},
 		{"the year 10000", time.Date(10000, 1, 1, 0, 0, 0, 0, time.UTC), "outside the years 0000 to 9999"},

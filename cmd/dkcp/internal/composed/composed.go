@@ -79,7 +79,7 @@ func failure(code string, ds []diag.Diagnostic) *Failure {
 	f := &Failure{Code: code, Diagnostics: diag.WithSeverity(ds, diag.SeverityError)}
 	if len(f.Diagnostics) == 0 {
 		// Cannot happen: a composition without a manifest has an error.
-		f.Code, f.Message = string(diag.CompositionSourceInvalid), "no reason is known"
+		f.Code, f.Message = string(diag.CompositionSourceInvalid), "unknown error"
 		return f
 	}
 	first := f.Diagnostics[0]

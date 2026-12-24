@@ -1,6 +1,6 @@
 damaged.yaml:24:20: warning wrong_type: expected true or false, got "yes"; the value is not read: a field that limits takes its most restrictive value, any other field counts as not declared (units[1].load_eligible, unit deploy)
 damaged.yaml:27:22: warning wrong_type: expected text, got a list; the value is not read: a field that limits takes its most restrictive value, any other field counts as not declared (units[1].authority_level, unit deploy)
-damaged.yaml:33:9: warning deny_empty: the deny block forbids nothing (units[1].action_scope.deny, unit deploy)
-damaged.yaml:33:9: error deny_malformed: the deny block must be a mapping of lists of text; an entry that cannot be read would forbid nothing (units[1].action_scope.deny, unit deploy)
+damaged.yaml:33:9: warning deny_empty: the deny block prohibits nothing (units[1].action_scope.deny, unit deploy)
+damaged.yaml:33:9: error deny_malformed: the deny block must be a mapping of lists of strings; an invalid entry prohibits nothing (units[1].action_scope.deny, unit deploy)
 damaged.yaml:33:16: warning wrong_type: expected a list, got "docs/secrets"; the value is not read: a field that limits takes its most restrictive value, any other field counts as not declared (units[1].action_scope.deny.paths, unit deploy)
 damaged.yaml:45:27: error eligible_playbook_ineligible_step: the playbook is eligible but unit "deploy", which this step uses, is not (units[2].steps[0].uses, unit release)

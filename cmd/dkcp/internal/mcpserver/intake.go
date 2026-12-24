@@ -91,7 +91,7 @@ func readCatalog(ctx context.Context, catalog Catalog, pol policy, c *calls) ([]
 			s.units[i] = cloneUnit(&units[i])
 		}
 		if id, dup := duplicateUnit(s.units); dup && s.refusal == nil {
-			r := &Refusal{Code: CodeDuplicateUnitID, Message: fmt.Sprintf("two units of the manifest have the id %q; nothing in it is served", clean(id, 200))}
+			r := &Refusal{Code: CodeDuplicateUnitID, Message: fmt.Sprintf("two units of the manifest have the id %q; none of its units is served", clean(id, 200))}
 			if s == sources[0] {
 				return nil, &StartError{Code: r.Code, Message: r.Message}
 			}
@@ -116,7 +116,7 @@ func checkManifests(manifests []Manifest, pol policy) ([]*source, error) {
 	case len(manifests) > maxManifests:
 		return nil, &StartError{Code: CodeCatalogTooLarge, Message: fmt.Sprintf("the catalog has more than %d manifests", maxManifests)}
 	case manifests[0].ID != "":
-		return nil, &StartError{Code: CodeCatalogInvalid, Message: "the first manifest of the catalog is not the primary one: it has an id"}
+		return nil, &StartError{Code: CodeCatalogInvalid, Message: "the first manifest of the catalog is not the primary manifest: it has an id"}
 	}
 	primary := &manifests[0]
 	if r := pol.manifestRefusal(primary); r != nil {
@@ -150,10 +150,10 @@ func checkManifests(manifests []Manifest, pol policy) ([]*source, error) {
 			case 1:
 			case 0:
 				s.refusal = &Refusal{Code: CodeManifestUndeclared,
-					Message: "the manifest has no entry in the primary manifest's manifests block, so its validity window is unknown"}
+					Message: "the primary manifest does not declare this manifest in its manifests block, so the validity window is unknown"}
 			default:
 				s.refusal = &Refusal{Code: CodeDuplicateManifestID,
-					Message: "the primary manifest has two entries with this id, so the validity window is unknown"}
+					Message: "the primary manifest declares more than one manifest with this id, so the validity window is unknown"}
 			}
 		}
 		byID[m.ID] = s

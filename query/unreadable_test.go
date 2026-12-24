@@ -67,7 +67,7 @@ units:
   - {id: a, path: a.md, intent: "login or billing"}
 `)
 	wantWarned(t, mustRun(t, m, Request{Terms: []string{"login"}}),
-		"not_for_unreadable not_for the manifest's own not_for or one of its entries cannot be read, so it is not known whether it matches the terms")
+		"not_for_unreadable not_for the not_for of the manifest or one of its entries is invalid, so a match with the query cannot be determined")
 	if codes := warningCodes(mustRun(t, m, Request{Terms: []string{"billing"}})); !equal(codes, []string{CodeManifestNotFor}) {
 		t.Errorf("an entry that was read matches: %v", codes)
 	}
@@ -218,8 +218,8 @@ units:
 `)
 	resp := mustRun(t, m, Request{})
 	wantIDs(t, resp, "a")
-	wantWarned(t, resp, "wrong_type units 2 entries of units cannot be read and are neither results nor excluded")
+	wantWarned(t, resp, "wrong_type units 2 entries of units are invalid and are ignored")
 
 	m, _ = manifest.Parse([]byte("project: p\nunits: {a: b}\n"), document.Limits{})
-	wantWarned(t, mustRun(t, m, Request{}), "wrong_type units units cannot be read as a list of units; the query has no units")
+	wantWarned(t, mustRun(t, m, Request{}), "wrong_type units units is not a list; the manifest has no units")
 }

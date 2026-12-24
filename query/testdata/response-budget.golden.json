@@ -80,7 +80,7 @@
     {
       "code": "duplicate_unit_id",
       "severity": "warning",
-      "message": "units[6] repeats the id of an earlier unit and is ignored; the first wins",
+      "message": "units[6] has the id of an earlier unit and is ignored",
       "path": "units[6]",
       "unit": "deploy-guide",
       "line": 37,
@@ -89,12 +89,12 @@
     {
       "code": "federation_scope_local",
       "severity": "warning",
-      "message": "federation_scope: declared is answered as local; this engine queries one manifest"
+      "message": "federation_scope: declared was reduced to local; this engine queries only one manifest"
     },
     {
       "code": "manifest_not_for_match",
       "severity": "warning",
-      "message": "the manifest says it is not for 'Rollback of the legacy pipeline'; another manifest may be the place to search",
+      "message": "the not_for of the manifest matches 'Rollback of the legacy pipeline'; the query may be out of scope for this manifest",
       "path": "not_for",
       "line": 4,
       "column": 10
@@ -102,7 +102,7 @@
     {
       "code": "budget_estimate_missing",
       "severity": "warning",
-      "message": "2 units 'internal-deploy', 'concepts': the cost is not known and was counted as 0, so the results may cost more than the budget",
+      "message": "2 units 'internal-deploy', 'concepts': the token estimate is missing or invalid and counts as 0, so the results may exceed the budget",
       "path": "units[5].hints.token_estimate",
       "unit": "internal-deploy",
       "line": 33,

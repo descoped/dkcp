@@ -1,4 +1,4 @@
-shop: left out, directories with a manifest of their own: "docs/part" [nested_manifest]
-shop: left out, files of a type that is not known: "docs/photo.jpg" [file_type_unknown]
-shop: left out, directories of dependencies and build output: "node_modules" [directory_excluded]
+shop: excluded directories with their own manifest: "docs/part" [nested_manifest]
+shop: excluded files of unknown type: "docs/photo.jpg" [file_type_unknown]
+shop: excluded dependency and build output directories: "node_modules" [directory_excluded]
 shop/knowledge.yaml: 3 units, not written; write with --write

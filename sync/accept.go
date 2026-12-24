@@ -158,7 +158,7 @@ func (p *planner) choose(opts AcceptOptions, refused *diag.Collector) []int {
 		switch {
 		case !wanted:
 		case count[id] > 1:
-			refused.Add(*p.about(i, u, diag.AcceptUnitRepeated, "id", "%d units have the id %q; give each its own id first", count[id], diag.Clip(id, diag.MaxValueLength)))
+			refused.Add(*p.about(i, u, diag.AcceptUnitRepeated, "id", "%d units have the id %q; assign unique ids first", count[id], diag.Clip(id, diag.MaxValueLength)))
 		default:
 			chosen = append(chosen, i)
 		}
@@ -175,22 +175,22 @@ func (p *planner) checkContent(i int, u *manifest.Unit, content validate.UnitCon
 	case content.Unread:
 		return p.about(i, u, diag.FileChecksSkipped, "", "the content was not read: %s", content.Reason)
 	case !hashed && !content.Exists:
-		return p.about(i, u, diag.AcceptContentMissing, "path", "there is no content to confirm: %s", content.Reason)
+		return p.about(i, u, diag.AcceptContentMissing, "path", "the unit has no content: %s", content.Reason)
 	case hashed && content.Digest.IsZero():
 		return p.about(i, u, diag.ContentHashNotVerified, "content_hash", "the declared hash was not verified: %s", content.Reason)
 	case hashed && !strings.EqualFold(declared.Value.Value(), content.Digest.Value):
 		return p.about(i, u, diag.ContentHashMismatch, "content_hash",
-			"the content is not the content the manifest declares; run a sync, read the content, and accept the unit then")
+			"the content does not match the declared hash; run \"dkcp sync --write\", review the content, then accept the unit")
 	case !hashed && sized && !content.Digest.IsZero() && !content.Directory && size != content.Size:
 		return p.about(i, u, diag.SizeBytesMismatch, "hints.size_bytes",
-			"the file has %d bytes and the manifest declares %d, so it is not the content the manifest describes; run a sync, read the content, and accept the unit then", content.Size, size)
+			"the file has %d bytes, but the manifest declares %d; run \"dkcp sync --write\", review the content, then accept the unit", content.Size, size)
 	case read.IsZero():
 	case content.Digest.IsZero():
-		return p.about(i, u, diag.AcceptDigestMismatch, "", "the content has no digest to compare with the one given: %s", content.Reason)
+		return p.about(i, u, diag.AcceptDigestMismatch, "", "the content has no digest to compare with the expected one: %s", content.Reason)
 	case content.Digest.Algorithm != read.Algorithm:
-		return p.about(i, u, diag.AcceptDigestMismatch, "", "the digest given is a %s digest, and that of the unit is %s", read.Algorithm, content.Digest)
+		return p.about(i, u, diag.AcceptDigestMismatch, "", "the expected digest uses %s, but the digest of the unit is %s", read.Algorithm, content.Digest)
 	case !strings.EqualFold(read.Value, content.Digest.Value):
-		return p.about(i, u, diag.AcceptDigestMismatch, "", "the content has the digest %s, which is not the one given: it changed after it was read", content.Digest)
+		return p.about(i, u, diag.AcceptDigestMismatch, "", "the content has the digest %s, not the expected one: it changed after the review", content.Digest)
 	}
 	return nil
 }
@@ -217,7 +217,7 @@ func (p *planner) acceptUnit(i int, u *manifest.Unit) *diag.Diagnostic {
 			removeField("discovery", DraftSource)
 		} else {
 			p.report(diag.SeverityInfo, diag.AcceptDiscoveryKept, i, u, "discovery",
-				"the discovery block is not the one a draft is written with, so it was left as it is")
+				"the discovery block is not from a draft and was not removed")
 		}
 	}
 	if old, ok := u.Validated.Get(); !ok || old != p.today {

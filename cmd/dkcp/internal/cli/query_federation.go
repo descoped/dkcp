@@ -56,14 +56,14 @@ func federate(c checked, m *manifest.Manifest, q federationRequest) (federatedQu
 		})
 	}
 	if !decision.ServingAllowed() {
-		warn(trust.CodeManifestFailed, "a consumer that decides on trust refuses this manifest: "+decision.Detail, "")
+		warn(trust.CodeManifestFailed, "the trust tier of this manifest is failed: "+decision.Detail, "")
 	}
 	for _, w := range decision.Warnings {
 		warn(w.Code, w.Detail, "")
 	}
 	if *q.flags.fetch && !federated.MayFetch(decision, q.checked.invalid()) {
-		warn(federation.CauseFetchNotAllowed, "nothing was fetched for this manifest: its trust tier is "+string(decision.Tier)+
-			reasonList(tierReasons(decision))+", and only a trusted manifest may name what is fetched", "")
+		warn(federation.CauseFetchNotAllowed, "no federated manifest was fetched: the trust tier of this manifest is "+string(decision.Tier)+
+			reasonList(tierReasons(decision))+", and --fetch requires the tier trusted", "")
 	}
 	for _, i := range used {
 		s := &res.Sources[i]
@@ -88,9 +88,9 @@ func federate(c checked, m *manifest.Manifest, q federationRequest) (federatedQu
 		}
 		s := &res.Sources[i]
 		if s.Depth == 1 && !s.Pin.Satisfied() {
-			warn(string(s.Pin.Code), "the manifest declared as '"+diag.Clip(s.Entry.ID, diag.MaxValueLength)+"' has the version '"+
+			warn(string(s.Pin.Code), "the federated manifest '"+diag.Clip(s.Entry.ID, diag.MaxValueLength)+"' has the version '"+
 				diag.Clip(s.Pin.Version, diag.MaxValueLength)+"', which the version_pin '"+diag.Clip(s.Entry.Pin.Version, diag.MaxValueLength)+
-				"' ("+string(s.Pin.Policy)+") does not accept; it is used all the same", "")
+				"' ("+string(s.Pin.Policy)+") does not accept; it is used anyway", "")
 		}
 	}
 	return out, nil

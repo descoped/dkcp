@@ -93,7 +93,7 @@ manifests:
 
 ```console
 $ dkcp federation
-knowledge.yaml: 1 manifest declared, 1 read; the tier of the manifest is unsigned
+knowledge.yaml: 1 manifest declared, 1 read; trust tier of this manifest: unsigned
 
 1. platform (foundation): resolved_mirror
    label:         Platform team

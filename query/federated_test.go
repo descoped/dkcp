@@ -194,8 +194,8 @@ func TestFederatedAnswerSaysWhatIsMissing(t *testing.T) {
 		{"every one took part", Federation{Sources: []Source{leaf}}, "", ""},
 		{"none took part", Federation{Missing: []Missing{{"x", "not_fetched"}}}, CodeFederationScopeLocal, "'x' (not_fetched)"},
 		{"one did not", Federation{Sources: []Source{leaf}, Missing: []Missing{{"x", "malformed"}}}, CodeFederationScopePartial, "'x' (malformed)"},
-		{"one has no name", Federation{Sources: []Source{leaf}, Unlisted: 1}, CodeFederationScopePartial, "1 that a limit left out"},
-		{"the names are bounded", Federation{Sources: []Source{leaf}, Missing: many, Unlisted: 2}, CodeFederationScopePartial, "16 declared manifests"},
+		{"one has no name", Federation{Sources: []Source{leaf}, Unlisted: 1}, CodeFederationScopePartial, "1 that were excluded by a limit"},
+		{"the names are bounded", Federation{Sources: []Source{leaf}, Missing: many, Unlisted: 2}, CodeFederationScopePartial, "16 federated manifests"},
 		{"the names are bounded, the rest is counted", Federation{Sources: []Source{leaf}, Missing: many}, CodeFederationScopePartial, "'m9' (not_fetched), 4 more"},
 		{"a source without a manifest", Federation{Sources: []Source{leaf, {ID: "nil"}}}, CodeFederationScopePartial, "'nil' (" + CodeManifestMissing + ")"},
 	} {

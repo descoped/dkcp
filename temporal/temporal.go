@@ -340,7 +340,7 @@ func ParseField(f Field) (Bound, error) {
 	return ParseBound(text)
 }
 
-var errNotText = errors.New("the value is not text")
+var errNotText = errors.New("the value is not a string")
 
 // ParseWindow parses valid_from and valid_until with ParseField: a nil or
 // absent field is an open end, and a field written as the empty string is

@@ -20,7 +20,7 @@ terms: "roll", "back", "the", "service"
    tokens:        57
 
 budget: 57 of 60 tokens used
-left out: 2 over_budget; --show-excluded lists them
+excluded: 2 over_budget; --show-excluded lists them
 ```
 
 ## Scoring

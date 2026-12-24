@@ -28,7 +28,7 @@ const (
 const UnknownOrigin = "unknown"
 
 // RefusedOrigin is the value recorded for an origin that was refused because it is not in normal form or because
-// no origin can be read from the remote. The text itself is not recorded: it can hold a password or a token. The
+// no origin can be derived from the remote. The text itself is not recorded: it can hold a password or a token. The
 // value is never an origin in normal form, so a decision made with it is refused again.
 const RefusedOrigin = "(refused)"
 
@@ -110,7 +110,7 @@ func originProblem(value string) string {
 		}
 	}
 	if normal == "" {
-		return "no origin can be read from the value" + onHost(value) + ": " + why
+		return "the value is not a valid origin" + onHost(value) + ": " + why
 	}
 	authority, _, _ := strings.Cut(normal, "/")
 	port, scheme := "", ""
@@ -120,13 +120,13 @@ func originProblem(value string) string {
 	}
 	switch {
 	case scheme != "":
-		return fmt.Sprintf("the origin%s names port %s, the default port of %s; a scope for the same place is "+
-			"written without it, so this origin would be outside every such scope and its pin: give the origin "+
+		return fmt.Sprintf("the origin%s names port %s, the default port of %s; a scope for the same location is "+
+			"written without it, so this origin would match no scope and no pin; set the origin "+
 			"without the port", onHost(value), port, scheme)
 	case normal != value:
-		return "the origin" + onHost(value) + " is not in normal form, and a scope is compared with it as text: give " +
-			"the host in lower case or an address in its canonical text, and the path, with no scheme, no credentials, " +
-			"no .git suffix, no slash at the end and no escape that is not needed"
+		return "the origin" + onHost(value) + " is not in normal form, and scopes are compared as text; use " +
+			"a lower-case host or a canonical IP address and the path, without scheme, credentials, " +
+			".git suffix, trailing slash and unnecessary escapes"
 	}
 	return ""
 }
@@ -190,11 +190,11 @@ func OriginOf(remote string, evidence Evidence) Origin {
 	value, why := readRemote(trimmed)
 	if value == UnknownOrigin {
 		// "https://unknown" names a host, and its origin would read as the unknown origin (finding TR5).
-		value, why = "", "its origin would be the word for an origin that is not known"
+		value, why = "", "the origin would be the reserved word for an unknown origin"
 	}
 	if value == "" {
 		return Origin{Value: RefusedOrigin, Evidence: evidence,
-			unreadable: "no origin can be read from the remote" + onHost(trimmed) + ": " + why}
+			unreadable: "no origin can be derived from the remote" + onHost(trimmed) + ": " + why}
 	}
 	return Origin{Value: value, Evidence: evidence}
 }
@@ -260,15 +260,15 @@ func NormalizeOrigin(remote string) string {
 
 // The reasons why a text gives no origin. They hold no part of the text.
 const (
-	whyCharacter   = "it has a backslash or a control character"
+	whyCharacter   = "it contains a backslash or a control character"
 	whyScheme      = "its scheme is not https, http, ssh, git, git+ssh or ssh+git"
-	whyGitQuery    = `it has a "?" or a "#", which git does not read as the end of the path`
-	whyCredentials = `its credentials have a character other than letters, digits, "-", ".", "_" and "~", which clients read in different ways`
+	whyGitQuery    = `it contains a "?" or a "#", which git treats as part of the path`
+	whyCredentials = `its credentials contain a character other than letters, digits, "-", ".", "_" and "~", which clients interpret differently`
 	whyNoRemote    = "it is neither a URL nor a remote of the form user@host:path"
-	whyAmbiguous   = "clients read it in different ways; write it as a URL with a scheme"
-	whyHost        = "its host or its port has a form that clients read in different ways or that no host has"
-	whyPath        = `its path has a dot segment, a bracket, a second ".git" or a percent-encoding that servers read in different ways`
-	whyHome        = "its path starts in a home directory; write the path relative to it"
+	whyAmbiguous   = "clients interpret it differently; use a URL with a scheme"
+	whyHost        = "its host or port is invalid, or clients interpret it differently"
+	whyPath        = `its path contains a dot segment, a bracket, a second ".git" or a percent-encoding that servers interpret differently`
+	whyHome        = "its path starts in a home directory; use a path relative to it"
 )
 
 // readRemote is NormalizeOrigin with the reason why there is no origin.
@@ -373,7 +373,7 @@ func canonicalForm(value string) (origin, why string) {
 		case c < ' ', c == 0x7f, c == '\\':
 			return "", whyCharacter
 		case c == '?', c == '#':
-			return "", `it has a "?" or a "#"; an origin has no query and no fragment`
+			return "", `it contains a "?" or a "#"; an origin has no query and no fragment`
 		}
 	}
 	authority, path, _ := strings.Cut(value, "/")

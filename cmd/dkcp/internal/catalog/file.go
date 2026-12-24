@@ -14,7 +14,7 @@ import (
 )
 
 var (
-	errFileTooLarge = errors.New("the file is larger than the limit")
+	errFileTooLarge = errors.New("the file exceeds the size limit")
 	errNotRegular   = errors.New("not a regular file")
 )
 
@@ -121,6 +121,6 @@ func (w *watched) check(log *slog.Logger) {
 		return
 	}
 	w.reported = true
-	log.Warn("a file the trust decision was made from has changed; the server keeps serving the version it judged until it is restarted",
+	log.Warn("a file of the trust decision has changed; the server continues to serve the loaded version until it is restarted",
 		"code", w.code, "file", w.what)
 }

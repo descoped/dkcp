@@ -1,1 +1,1 @@
-knowledge.yaml: in sync, nothing to change
+knowledge.yaml: in sync

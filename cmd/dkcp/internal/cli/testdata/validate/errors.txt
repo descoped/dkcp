@@ -1,4 +1,4 @@
-testdata/validate/errors.yaml:1:1: error project_missing: the project field is absent or empty (project)
+testdata/validate/errors.yaml:1:1: error project_missing: the project field is missing or empty (project)
 testdata/validate/errors.yaml:4:5: error unit_path_missing: the unit has no path (units[0].path, unit guide)
 testdata/validate/errors.yaml:8:5: error unit_id_missing: the unit has no id (units[1].id)
 testdata/validate/errors.yaml:11:15: warning unknown_audience: unknown audience value "robots"; known values are human, agent, developer, architect, operator, devops (units[1].audience[0])

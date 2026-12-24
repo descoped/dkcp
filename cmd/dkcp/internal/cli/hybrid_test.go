@@ -434,7 +434,7 @@ func TestQueryHybrid(t *testing.T) {
 	question := "when may we ship our work"
 	doc, errOut := askHybrid(t, ExitOK, question)
 	texts, calls := f.sent()
-	if !slices.Equal(texts, []string{question}) || calls != 1 || !strings.HasPrefix(errOut, "dkcp query: sending the question to openai_compatible at http://127.0.0.1:") || !strings.HasSuffix(errOut, ", model fake\n") {
+	if !slices.Equal(texts, []string{question}) || calls != 1 || !strings.HasPrefix(errOut, "dkcp query: sending the query to openai_compatible at http://127.0.0.1:") || !strings.HasSuffix(errOut, ", model fake\n") {
 		t.Errorf("sent %q, stderr %q", texts, errOut)
 	}
 	if doc.ids() != "guide" || doc.Results[0].Ranks.Lexical != nil || *doc.Results[0].Ranks.Semantic != 1 || doc.Semantic.Without != 0 || doc.Hybrid.Calls != 1 || doc.Hybrid.Index != indexFileName || len(doc.Warnings) != 0 {
@@ -605,7 +605,7 @@ func TestEvalHybrid(t *testing.T) {
 			t.Fatalf("exit %d, %v\n%s%s", code, err, out, errOut)
 		}
 		texts, calls := f.sent()
-		if run1 == 0 && (!slices.Equal(texts, []string{"list the endpoints", "tomato soup"}) || calls != 1 || !strings.Contains(errOut, "sending 2 questions to ")) || run1 == 1 && (calls != 0 || errOut != "") {
+		if run1 == 0 && (!slices.Equal(texts, []string{"list the endpoints", "tomato soup"}) || calls != 1 || !strings.Contains(errOut, "sending 2 queries to ")) || run1 == 1 && (calls != 0 || errOut != "") {
 			t.Errorf("run %d: %d calls with %q, stderr %q", run1, calls, texts, errOut)
 		}
 	}

@@ -1,6 +1,6 @@
-testdata/federation/hub.yaml: none of 5 units of 3 manifests answers the query, scorer guarded [no_results]
+testdata/federation/hub.yaml: 0 results from 5 units of 3 manifests, scorer guarded [no_results]
 terms: "zeppelin"
 
-left out: 5 no_match; --show-excluded lists them
-testdata/federation/hub.yaml: warning federation_scope_partial: a declared manifest took no part, and this answer lacks its units: 'identity-service' (not_fetched) (manifests)
-dkcp query: no unit that was read answers the query, and a declared manifest took no part [federation_scope_partial]
+excluded: 5 no_match; --show-excluded lists them
+testdata/federation/hub.yaml: warning federation_scope_partial: a federated manifest was not queried, and the results do not include its units: 'identity-service' (not_fetched) (manifests)
+dkcp query: no results, and at least one federated manifest was not queried [federation_scope_partial]

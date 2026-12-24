@@ -19,58 +19,55 @@ func authorityCommand() *Command { return newAuthorityCommand(time.Now) }
 
 // enactsNothing is said in the help and in both forms of the output: a
 // report of a permission is easily read as the permission itself.
-const enactsNothing = "dkcp enacts nothing and grants nothing: this is what the manifest declares, and a runtime decides"
+const enactsNothing = "read-only report of the declared permissions; the agent runtime must enforce them"
 
-const authorityHelp = `The command reports what a manifest lets an agent do with each governed unit.
-dkcp enacts nothing and grants nothing. It says what the manifest declares;
-a runtime decides, and must enforce the bounds itself.
+const authorityHelp = `Reports the permissions that a manifest declares for governed units. The command
+is read-only: the agent runtime must enforce the permissions.
 
-A unit is governed when it is a skill or a playbook, or writes
-authority_level, authority, action_scope, load_eligible or steps. The other
-units are counted: the root grant_ceiling and the root authority hold for
-them too. The root authority of an included manifest counts as written on
-its units. --unit reports on any unit; it may be repeated.
+A unit is governed if its kind is skill or playbook, or if it declares
+authority_level, authority, action_scope, load_eligible or steps. Other units are
+only counted, although the root grant_ceiling and the root authority also apply to
+them. The root authority of an included manifest counts as declared on its units.
+--unit reports any unit.
 
-For each unit the report has:
+The report contains for each unit:
 
-  level          the effective authority level (SPEC 3.13): the lowest of the
-                 unit's own authority_level and every source of the root
-                 grant_ceiling. "unconstrained" means that nothing sets a
-                 ceiling, which is not a grant. "none" means that a
-                 declaration is in error, so there is no authority
-  bound by       what holds the level down: its own level, the root
-                 grant_ceiling, or both. The sources of the root
-                 grant_ceiling that do are named once, at the top
-  permissions    for each standard action the value the authority block gives
-                 it, the cap of the level, and the lower of the two (SPEC 4.17)
-  load_eligible  for a skill and a playbook: whether the declarations allow
-                 enacting it, and if not, why. An error that takes the
-                 authority away is a reason
-  allowed,       the action_scope and its deny lists. A prohibition is final:
-  prohibited     no grant and no approval lifts it
+  level          effective authority level (SPEC 3.13): the lowest of the
+                 authority_level of the unit and all sources of the root
+                 grant_ceiling. "unconstrained": no ceiling is declared, which
+                 is not a grant. "none": a declaration is invalid, so the unit
+                 has no authority
+  bound by       the declaration that limits the level: the authority_level of
+                 the unit, the root grant_ceiling, or both. The limiting sources
+                 of the root grant_ceiling are listed once, at the top
+  permissions    for each standard action: the value of the authority block, the
+                 cap of the level, and the lower of the two (SPEC 4.17)
+  load_eligible  for skills and playbooks: granted or not granted, with the
+                 reason codes. An invalid declaration that removes the authority
+                 is a reason
+  allowed,       action_scope and its deny lists. A prohibition is final: no
+  prohibited     grant and no approval overrides it
 
-A task type, an agent or a playbook step can lower a level further; none can
-raise it. The report does not include them.
+A task type, an agent or a playbook step can lower a level further, but not raise
+it. The report does not include them.
 
-A field that is written and cannot be read is never taken for a field that
-is not there: it takes authority away, and the report names it. A field
-under a misspelled name cannot be seen this way. It is ignored, as the
-specification demands, and reported on standard error as near_miss_field.
+An invalid field is not treated as a missing field: it removes authority, and the
+report names it. A misspelled field name is ignored, as the specification
+requires, and reported as near_miss_field.
 
-The command makes no trust decision and does not look at the signature of
-the manifest.
+The command does not verify the signature of the manifest and evaluates no trust
+tier.
 
-A manifest that includes others is composed first (SPEC 3.11), and the report
-is on the composed manifest; "included from" names the manifest that declares
-a unit. An include is read from the directory of the manifest, or from the
-one --root names, and never from outside it. The load_eligible of an included
-skill or playbook does not count (unit_include_grant), and no step can use
-it. When the composition fails there is no report. The exit code is then 1
-when the manifests themselves rule it out (a wrong manifest_hash, a cycle, a
-composed manifest that is invalid), and 2 when it could not be read.
+If the manifest includes others, the report covers the composed manifest (SPEC
+3.11). "included from" names the manifest that declares a unit. Included manifests
+must be inside the directory of the manifest, or inside --root. The load_eligible
+of an included skill or playbook is ignored (unit_include_grant), and no step can
+use the unit. If the composition fails, there is no report. The exit code is 1 for
+an error in the manifests (manifest_hash mismatch, cycle, invalid composed
+manifest) and 2 if an include cannot be read.
 
-Errors and warnings of "dkcp validate" about the manifest are printed on
-standard error. With --json they are in the one document:
+Errors and warnings of "dkcp validate" are printed to standard error. With --json,
+the output is one JSON document that also contains them:
 
   {"file", "verdict": "ok" or "withheld", "notice", "scale": [...],
    "ceiling_binding": [source ids],
@@ -84,8 +81,8 @@ standard error. With --json they are in the one document:
    "units_not_governed", "findings": [{"code", "severity", "kind", "id",
    "subject"}], "diagnostics": [...]}
 
-A level that is repeated for a unit, and the id and the subject of a finding
-or a diagnostic, are cut after 120 bytes and then end in "...".
+The level of a unit, and the id and the subject of a finding or a diagnostic, are
+truncated after 120 bytes and then end in "...".
 
 `
 
@@ -213,7 +210,7 @@ const (
 func newAuthorityCommand(now func() time.Time) *Command {
 	return &Command{
 		Name:    "authority",
-		Summary: "Report what a manifest lets an agent do with each governed unit. It makes no changes.",
+		Summary: "Report the permissions of governed units, such as skills and playbooks.",
 		Usage:   "[--unit <id>]... [--root <directory>] [--json] [--now <time>] [knowledge.yaml]",
 		Run: func(app *App, fs *flag.FlagSet, args []string) int {
 			return runAuthority(app, fs, args, now)
@@ -223,13 +220,13 @@ func newAuthorityCommand(now func() time.Time) *Command {
 
 func runAuthority(app *App, flags *flag.FlagSet, args []string, now func() time.Time) int {
 	var ids listFlag
-	flags.Var(&ids, "unit", "report on the unit with this `id`, governed or not; may be repeated (default: every governed unit)")
-	rootDir := flags.String("root", "", "the `directory` that holds the manifest and the manifests it includes (default: the directory of the manifest)")
+	flags.Var(&ids, "unit", "report the unit with this `id`, governed or not; repeatable (default: all governed units)")
+	rootDir := flags.String("root", "", "root `directory` that contains the manifest and its included manifests (default: the directory of the manifest)")
 	asJSON := flags.Bool("json", false, "print one JSON document")
-	nowFlag := flags.String("now", "", "the `time` the diagnostics on validity windows are judged against, in RFC 3339 (2026-12-01T08:00:00Z); default: the current time. No authority depends on it")
+	nowFlag := flags.String("now", "", "evaluation `time` for the validity window diagnostics, in RFC 3339, such as 2026-12-01T08:00:00Z; it does not affect permissions (default: the current time)")
 	withHelp(flags, authorityHelp+exitCodesHelp(
-		"no declaration is in error, however little it grants",
-		"an error took authority away: the manifest is invalid, or a declaration about authority cannot be read or resolved; or no unit has the id given with --unit"))
+		"all declarations are valid, even if they grant nothing",
+		"the manifest is invalid, an authority declaration cannot be read or resolved, or --unit is an\n     unknown id"))
 	positional, exit, stop := app.parseInterleaved(flags, args)
 	if stop {
 		return exit
@@ -238,7 +235,7 @@ func runAuthority(app *App, flags *flag.FlagSet, args []string, now func() time.
 	path := defaultManifest
 	switch {
 	case len(positional) > 1:
-		return fail(refuse(ExitUsage, CodeUsage, "one manifest at most, got %d; name a unit with --unit", len(positional)))
+		return fail(refuse(ExitUsage, CodeUsage, "at most one manifest is allowed, got %d; set a unit with --unit", len(positional)))
 	case len(positional) == 1:
 		path = positional[0]
 	}
@@ -246,9 +243,9 @@ func runAuthority(app *App, flags *flag.FlagSet, args []string, now func() time.
 	case slices.Contains(ids, ""):
 		return fail(refuse(ExitUsage, CodeUsage, "--unit is empty"))
 	case setFlags(flags)["root"] && *rootDir == "":
-		return fail(refuse(ExitUsage, CodeUsage, "--root is empty; leave it out for the directory of the manifest"))
+		return fail(refuse(ExitUsage, CodeUsage, "--root is empty; omit it to use the directory of the manifest"))
 	case setFlags(flags)["now"] && *nowFlag == "":
-		return fail(refuse(ExitUsage, CodeUsage, "--now is empty; leave it out to judge by the current time"))
+		return fail(refuse(ExitUsage, CodeUsage, "--now is empty; omit it to use the current time"))
 	}
 	at, r := evaluationTime(now, *nowFlag)
 	if r != nil {
@@ -260,7 +257,7 @@ func runAuthority(app *App, flags *flag.FlagSet, args []string, now func() time.
 	}
 	c := checkManifest(data, validate.Options{Now: at})
 	if c.m == nil {
-		return fail(refuse(ExitFindings, CodeManifestInvalid, "%s cannot be read as a manifest: %s", path, firstError(c.diags)))
+		return fail(refuse(ExitFindings, CodeManifestInvalid, "%s cannot be parsed as a manifest: %s", path, firstError(c.diags)))
 	}
 
 	report := authorityReport{
@@ -288,7 +285,7 @@ func runAuthority(app *App, flags *flag.FlagSet, args []string, now func() time.
 				if failed.Code == composed.CodeInvalid || composed.Forbids(failed.Code) {
 					exit = ExitFindings
 				}
-				return fail(refuse(exit, failed.Code, "the composition of %s cannot be used, so there is no report: %s", path, failed.Message))
+				return fail(refuse(exit, failed.Code, "the composition of %s failed: %s", path, failed.Message))
 			}
 			m, includedFrom = resolved.Manifest, resolved.IncludedFrom
 			report.Diagnostics = append(report.Diagnostics, resolved.Warnings()...)
@@ -405,20 +402,20 @@ func authorityUnitOf(u authority.UnitReport) authorityUnit {
 func writeAuthority(app *App, report authorityReport, details []authority.UnitReport, scale governance.Scale, invalid bool) {
 	app.outf("%s: %s reported", report.File, plural(len(report.Units), "unit"))
 	if report.UnitsNotGoverned > 0 {
-		app.outf(", %d not governed and left out", report.UnitsNotGoverned)
+		app.outf(", %d not governed (excluded)", report.UnitsNotGoverned)
 	}
 	app.outf("\n%s\n", trusted(enactsNothing))
 	switch {
 	case scale.Usable():
 		app.outf("scale: %s\n", strings.Join(report.Scale, " < "))
 	default:
-		app.outf("scale: no level is known [%s]\n", scale.Problem())
+		app.outf("scale: no usable authority_level_scale [%s]\n", scale.Problem())
 	}
 	if len(report.CeilingBinding) > 0 {
 		app.outf("root grant_ceiling bound by: %s\n", quotedList(report.CeilingBinding))
 	}
 	if invalid {
-		app.outf("the manifest is invalid; a consumer that refuses it gives no unit any authority [%s]\n", CodeManifestInvalid)
+		app.outf("the manifest is invalid; a consumer that rejects it grants no authority [%s]\n", CodeManifestInvalid)
 	}
 	for _, f := range report.Findings {
 		app.outf("%s %s", f.Severity, f.Code)
@@ -452,7 +449,7 @@ func writeAuthorityUnit(app *App, u authority.UnitReport, includedFrom string) {
 	level := repeated(u.Level)
 	switch u.Status {
 	case governance.StatusUnconstrained:
-		level = "unconstrained: nothing sets a ceiling, which is not a grant"
+		level = "unconstrained: no ceiling is declared, which is not a grant"
 	case governance.StatusLevel:
 	default:
 		level = "none: no authority" + codeList(u.Reasons)
@@ -470,7 +467,7 @@ func writeAuthorityUnit(app *App, u authority.UnitReport, includedFrom string) {
 		var by []string
 		for _, origin := range u.BoundBy {
 			if origin == governance.OriginSubject {
-				by = append(by, "its own level")
+				by = append(by, "its authority_level")
 			} else {
 				by = append(by, "the root grant_ceiling")
 			}
@@ -496,12 +493,12 @@ func writeAuthorityUnit(app *App, u authority.UnitReport, includedFrom string) {
 		field("allowed", scopeText(u.Scope.Allow))
 		field("prohibited", scopeText(u.Scope.Deny))
 	} else if u.Governed {
-		field("allowed", "no action_scope is declared")
+		field("allowed", "no action_scope declared")
 	}
 	if s := u.Spend; s != nil {
-		limit := "every purchase is held"
+		limit := "every purchase requires a grant"
 		if amount, ok := u.SpendLimit(); ok && s.Currency != "" && len(s.AllowedVendors) > 0 {
-			limit = "at most " + strconv.FormatFloat(amount, 'f', -1, 64) + " " + s.Currency + " a purchase, from " + quotedList(s.AllowedVendors)
+			limit = "maximum " + strconv.FormatFloat(amount, 'f', -1, 64) + " " + s.Currency + " per purchase, vendors " + quotedList(s.AllowedVendors)
 		}
 		field("spend", limit)
 	}
@@ -553,14 +550,14 @@ func scopeText(t governance.Tokens) string {
 	}{{governance.DimensionTools, t.Tools}, {governance.DimensionPaths, t.Paths}, {governance.DimensionCapabilities, t.Capabilities}} {
 		text := quotedList(list.entries)
 		if slices.Contains(t.Unreadable, list.dim) {
-			text = strings.TrimPrefix(text+", unreadable in part or whole", ", ")
+			text = strings.TrimPrefix(text+", partly or fully unreadable", ", ")
 		}
 		if text != "" {
 			parts = append(parts, string(list.dim)+" "+text)
 		}
 	}
 	if len(parts) == 0 {
-		return "nothing"
+		return "none"
 	}
 	return strings.Join(parts, "; ")
 }

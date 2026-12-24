@@ -15,7 +15,7 @@ $ dkcp draft --dry-run
 knowledge.yaml: unit docs-api (docs/api.md): would send
 knowledge.yaml: unit docs-deploy (docs/deploy.md): would send
 knowledge.yaml: unit docs-rollback (docs/rollback.md): would send
-knowledge.yaml: a dry run; 3 calls with 16205 bytes would be sent to anthropic, model <model>
+knowledge.yaml: dry run: 3 calls with 16205 bytes would be sent to anthropic, model <model>
 ```
 
 `--dry-run` requires no API key and sends no data.
@@ -79,7 +79,7 @@ and the current fields of these units to the LLM:
 ```console
 $ dkcp review
 ...
-  the model says: The document now also covers a canary deployment.
+  LLM comment: The document now also covers a canary deployment.
 knowledge.yaml: unit docs-deploy: triggers: ["deploy","release","health check"] -> ["deploy","release","health check","canary"] [drafted]
 ...
 ```
@@ -110,8 +110,8 @@ A unit is excluded if the manifest declares any of these, or an invalid value in
 
 ```console
 $ dkcp draft --dry-run docs-api
-knowledge.yaml: unit docs-api (docs/api.md): held back
-  the policy in the manifest excludes the content from AI models [sensitivity_confidential]
+knowledge.yaml: unit docs-api (docs/api.md): excluded
+  the manifest does not allow sending the content to an LLM provider [sensitivity_confidential]
 ...
 ```
 

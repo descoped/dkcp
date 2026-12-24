@@ -178,14 +178,14 @@ type authorRun struct {
 }
 
 func (c authorCommand) run(app *App, fs *flag.FlagSet, args []string) int {
-	path := fs.String("manifest", defaultManifest, "the manifest `file`")
-	rootDir := fs.String("root", "", "the `directory` that holds the manifest and the manifests it includes (default: the directory of the manifest)")
+	path := fs.String("manifest", defaultManifest, "manifest `file`")
+	rootDir := fs.String("root", "", "root `directory` of the manifest and its included manifests (default: the directory of the manifest)")
 	write := fs.Bool("write", false, "write the changes")
-	dryRun := fs.Bool("dry-run", false, "print how many calls and bytes would be sent, and send nothing")
+	dryRun := fs.Bool("dry-run", false, "print the number of calls and bytes, and send nothing")
 	asJSON := fs.Bool("json", false, "print one JSON document")
 	var evalFlag *string
 	if c.op == author.OpEvalGenerate || c.op == author.OpTune {
-		evalFlag = fs.String("eval", "", "the `file` with the cases (default: "+eval.DefaultFile+" in the directory of the manifest)")
+		evalFlag = fs.String("eval", "", "test case `file` (default: "+eval.DefaultFile+" in the directory of the manifest)")
 	}
 	settings := authorFlags(fs, c.op)
 	limits := func() (validate.FileLimits, *refusal) { return validate.FileLimits{}, nil }
@@ -202,13 +202,13 @@ func (c authorCommand) run(app *App, fs *flag.FlagSet, args []string) int {
 	fail := func(r *refusal) int { return app.fail(c.name, *asJSON, r) }
 	switch {
 	case *write && *dryRun:
-		return fail(refuse(ExitUsage, CodeUsage, "give --write or --dry-run, not both"))
+		return fail(refuse(ExitUsage, CodeUsage, "--write and --dry-run are mutually exclusive"))
 	case slices.Contains(ids, ""):
 		return fail(refuse(ExitUsage, CodeUsage, "a unit id is empty"))
 	case setFlags(fs)["root"] && *rootDir == "":
-		return fail(refuse(ExitUsage, CodeUsage, "--root is empty; leave it out for the directory of the manifest"))
+		return fail(refuse(ExitUsage, CodeUsage, "--root is empty; omit the flag to use the directory of the manifest"))
 	case setFlags(fs)["eval"] && *evalFlag == "":
-		return fail(refuse(ExitUsage, CodeUsage, "--eval is empty; leave the flag out if it is not meant"))
+		return fail(refuse(ExitUsage, CodeUsage, "--eval is empty; omit the flag to use the default file"))
 	}
 	s, r := settings(*dryRun)
 	if r != nil {
@@ -350,7 +350,7 @@ func (r *authorRun) whole(data []byte) (all *manifest.Manifest, own func(int) bo
 		if failed.Code == composed.CodeInvalid || composed.Forbids(failed.Code) {
 			exit = ExitFindings
 		}
-		return nil, nil, refuse(exit, failed.Code, "the composition of %s cannot be used, so no unit was sent: %s", r.path, failed.Message), failed.Diagnostics
+		return nil, nil, refuse(exit, failed.Code, "the composition of %s cannot be resolved; no unit was sent: %s", r.path, failed.Message), failed.Diagnostics
 	}
 	var manifests []string
 	for _, source := range resolved.Sources {
@@ -371,7 +371,7 @@ func (r *authorRun) choose(ids []string, files validate.FileLimits) (*refusal, [
 	}
 	for _, id := range slices.Concat(ids, r.settings.include) {
 		if count[id] == 0 {
-			return refuse(ExitFindings, CodeUnitUnknown, "no unit of %s has the id %q; nothing was sent", r.path, diag.Clip(id, diag.MaxValueLength)), nil
+			return refuse(ExitFindings, CodeUnitUnknown, "%s has no unit with the id %q; nothing was sent", r.path, diag.Clip(id, diag.MaxValueLength)), nil
 		}
 	}
 	for i := range units {
@@ -392,7 +392,7 @@ func (r *authorRun) choose(ids []string, files validate.FileLimits) (*refusal, [
 			unit.Outcome = outcomeNotNeeded
 		}
 		if count[id] > 1 {
-			unit.leave(CodeUnitRepeated, "id", "more than one unit has this id; give each its own id first")
+			unit.leave(CodeUnitRepeated, "id", "the id is not unique; assign a unique id to each unit")
 		}
 		r.units = append(r.units, unit)
 	}
@@ -490,7 +490,7 @@ func (r *authorRun) gate(unit *authorUnit) {
 	}
 	unit.Outcome = outcomeHeldBack
 	for _, code := range decision.Reasons {
-		unit.Problems = append(unit.Problems, authorProblem{Code: string(code), Message: "the policy in the manifest excludes the content from AI models"})
+		unit.Problems = append(unit.Problems, authorProblem{Code: string(code), Message: "the manifest does not allow sending the content to an LLM provider"})
 	}
 }
 
@@ -507,7 +507,7 @@ func (r *authorRun) read(unit *authorUnit, content validate.UnitContent) {
 	if r.op == author.OpSummarize {
 		if name, ok := sync.SummaryPath(unit.ID); ok {
 			if state, _ := lookAtSummary(r.p.root, r.beside(name)); state == summaryForeign {
-				unit.leave(CodeSummaryFileForeign, "", name+" is there and is not a file that dkcp summarize wrote")
+				unit.leave(CodeSummaryFileForeign, "", name+" exists and was not written by dkcp summarize")
 			}
 		}
 	}
@@ -520,14 +520,14 @@ func readContent(root *os.Root, name string, serve trust.ServeOptions, u *manife
 	}
 	declared, hashed := u.ContentHash.Get()
 	size, sized := u.Hints.Value().SizeBytes.Get()
-	const synced = "the content is not the content the manifest describes; run \"dkcp sync --write\" first"
+	const synced = "the content does not match the manifest; run \"dkcp sync --write\" first"
 	switch {
 	case serve.NamesManifest(root, filepath.FromSlash(name)):
-		return left(trust.CodeUnitNamesManifest, "path", "the path names a manifest or its signature file")
+		return left(trust.CodeUnitNamesManifest, "path", "the path refers to a manifest or a signature envelope")
 	case content.Digest.IsZero():
 		return left(CodeContentUnreadable, "path", content.Reason)
 	case content.Directory:
-		return left(CodeContentUnreadable, "path", "the path names a directory, and a model reads one file")
+		return left(CodeContentUnreadable, "path", "the path is a directory; only files are supported")
 	case hashed && !strings.EqualFold(declared.Value.Value(), content.Digest.Value):
 		return left(string(diag.ContentHashMismatch), "content_hash", synced)
 	case !hashed && sized && size != content.Size:
@@ -667,22 +667,37 @@ func (r *authorRun) announce() {
 				shown++
 			}
 		}
-		r.app.errf("  the questions of %s go along; those of the %s held out do not\n", plural(shown, "case"), plural(held, "case"))
+		r.app.errf("  queries sent: %s; held out: %s\n", plural(shown, "case"), plural(held, "case"))
 		if rest := len(r.measured.Cases) - held - shown; rest > 0 {
-			r.app.errf("  the questions of %s do not either: a unit that a case with the question names is not to be sent\n", plural(rest, "case"))
+			r.app.errf("  queries not sent, because a test case with the query references an excluded unit: %s\n", plural(rest, "case"))
 		}
 	}
 	for _, unit := range r.units {
 		switch {
 		case unit.Outcome == outcomeCurrent:
 		case unit.Outcome == "" && len(unit.Overridden) > 0:
-			r.app.errf("  to send: %s (%s, %d bytes), although: %s [--include-sensitive]\n", unit.ID, unit.Path, len(unit.content), joinCodes(unit.Overridden))
+			r.app.errf("  to send: %s (%s, %d bytes), overriding %s [--include-sensitive]\n", unit.ID, unit.Path, len(unit.content), joinCodes(unit.Overridden))
 		case unit.Outcome == "":
 			r.app.errf("  to send: %s (%s, %d bytes)\n", unit.ID, unit.Path, len(unit.content))
 		default:
-			r.app.errf("  not to send: %s (%s): %s [%s]\n", unit.ID, unit.Path, unit.Outcome, problemCodes(unit.Problems))
+			r.app.errf("  not to send: %s (%s): %s [%s]\n", unit.ID, unit.Path, outcomeText(unit.Outcome), problemCodes(unit.Problems))
 		}
 	}
+}
+
+// outcomeText is an outcome for a person.
+func outcomeText(outcome string) string {
+	switch outcome {
+	case outcomeHeldBack:
+		return "excluded"
+	case outcomeLeft:
+		return "skipped"
+	case outcomeRefused:
+		return "response rejected"
+	case outcomeNotKept:
+		return "proposal not kept"
+	}
+	return strings.ReplaceAll(outcome, "_", " ")
 }
 
 func joinCodes(codes []author.Code) string {
@@ -742,7 +757,7 @@ func (r *authorRun) ask() {
 				unit.Problems = append(unit.Problems, authorProblem{Code: string(v.Code), Field: v.Field, Message: message})
 			}
 		case errors.As(err, &notSent) && notSent.Code == author.CodeMaxCalls:
-			ended = &authorProblem{Code: string(notSent.Code), Message: notSent.Message + "; raise it with --max-calls"}
+			ended = &authorProblem{Code: string(notSent.Code), Message: notSent.Message + "; increase --max-calls"}
 			unit.Outcome, unit.Problems = outcomeNotSent, []authorProblem{*ended}
 		case errors.As(err, &notSent):
 			unit.leave(string(notSent.Code), "", notSent.Message)
@@ -752,7 +767,7 @@ func (r *authorRun) ask() {
 		case errors.As(err, &call):
 			unit.Outcome, unit.Problems = outcomeFailed, []authorProblem{{Code: string(call.Code), Message: strings.TrimPrefix(call.Error(), "author: ")}}
 			if !aboutOneRequest(call) {
-				ended = &authorProblem{Code: string(call.Code), Message: "not sent, because the call before it failed"}
+				ended = &authorProblem{Code: string(call.Code), Message: "not sent, because the previous call failed"}
 			}
 		default:
 			unit.Outcome, unit.Problems = outcomeFailed, []authorProblem{{Code: string(author.CodeProviderError), Message: err.Error()}}
@@ -899,7 +914,7 @@ func (r *authorRun) finish(write, asJSON bool) int {
 		if out.Files, refused = r.writeSummaries(); refused == nil && len(changes) > 0 {
 			refused = r.p.replaceManifest(changed)
 			if refused != nil && len(out.Files) > 0 {
-				refused.message += "; these summaries were written, and the manifest does not describe them: " + strings.Join(out.Files, ", ")
+				refused.message += "; these summaries were written, but the manifest was not updated: " + strings.Join(out.Files, ", ")
 			}
 		}
 		if refused != nil {
@@ -956,7 +971,7 @@ func (r *authorRun) show(out authorJSON, exit int, asJSON bool) int {
 	if !out.Complete {
 		// The last line of a run without all its answers has the code of the
 		// first one that is missing, as every refusal ends in its code.
-		r.app.errf("dkcp %s: not every unit has an answer [%s]\n", r.name, out.missing)
+		r.app.errf("dkcp %s: incomplete: not every unit was processed [%s]\n", r.name, out.missing)
 	}
 	return exit
 }
@@ -992,9 +1007,9 @@ func (r *authorRun) print(out authorJSON) {
 	for _, unit := range out.Units {
 		cached := ""
 		if unit.Cached {
-			cached = ", from the cache"
+			cached = ", cached"
 		}
-		r.app.outf("%s: unit %s (%s): %s%s\n", r.path, unit.ID, unit.Path, strings.ReplaceAll(unit.Outcome, "_", " "), cached)
+		r.app.outf("%s: unit %s (%s): %s%s\n", r.path, unit.ID, unit.Path, outcomeText(unit.Outcome), cached)
 		for _, p := range unit.Problems {
 			if at := cmp.Or(p.Field, p.Case); at != "" {
 				r.app.outf("  %s: %s [%s]\n", at, p.Message, p.Code)
@@ -1003,10 +1018,10 @@ func (r *authorRun) print(out authorJSON) {
 			}
 		}
 		if unit.Comment != "" {
-			r.app.outf("  the model says: %s\n", unit.Comment)
+			r.app.outf("  LLM comment: %s\n", unit.Comment)
 		}
 		if unit.ShownBytes < unit.TotalBytes {
-			r.app.outf("  the model was shown %d of %d bytes\n", unit.ShownBytes, unit.TotalBytes)
+			r.app.outf("  document truncated: %d of %d bytes sent to the LLM\n", unit.ShownBytes, unit.TotalBytes)
 		}
 		if unit.Summary != "" {
 			for line := range strings.Lines(unit.Summary) {
@@ -1016,7 +1031,7 @@ func (r *authorRun) print(out authorJSON) {
 		r.printCases(unit)
 		r.printProposal(unit)
 		if unit.Outcome == outcomeAccurate {
-			r.app.outf("  nothing was changed; read the file, then: %s\n", acceptLine(r.path, reviewJSON{Unit: unit.ID, ContentHash: unit.ContentHash}))
+			r.app.outf("  no change; read the document, then run: %s\n", acceptLine(r.path, reviewJSON{Unit: unit.ID, ContentHash: unit.ContentHash}))
 		}
 	}
 	writeChanges(r.app.out(), r.path, out.Changes)
@@ -1029,21 +1044,21 @@ func (r *authorRun) print(out authorJSON) {
 	}
 	u := out.Usage
 	// What the run changes: fields of the manifest, or cases.
-	where, what, next := r.path, plural(len(out.Changes), "change"), "read each unit, then run \"dkcp accept\""
+	where, what, next := r.path, plural(len(out.Changes), "change"), "review each unit, then run \"dkcp accept\""
 	if r.op == author.OpEvalGenerate {
-		where, what, next = r.cases.path, plural(r.cases.added, "case"), "read each case, then delete its line "+eval.ReviewField
+		where, what, next = r.cases.path, plural(r.cases.added, "case"), "review each case, then delete its "+eval.ReviewField+" line"
 	}
 	if out.Index != nil {
-		where, what, next = out.Index.File, plural(out.Index.Vectors, "vector"), "ask with \"dkcp query --scorer hybrid\""
+		where, what, next = out.Index.File, plural(out.Index.Vectors, "embedding"), "query with \"dkcp query --scorer hybrid\""
 	}
 	switch out.Verdict {
 	case verdictNothingToDo:
 		r.app.outf("%s: no unit to %s\n", r.path, r.does)
 		return
 	case verdictDryRun:
-		r.app.outf("%s: a dry run; %s with %d bytes would be sent to %s, model %s\n", r.path, plural(u.Calls, "call"), u.Bytes, providerName(r.settings.config), out.Model)
+		r.app.outf("%s: dry run: %s with %d bytes would be sent to %s, model %s\n", r.path, plural(u.Calls, "call"), u.Bytes, providerName(r.settings.config), out.Model)
 		if u.Calls > r.settings.maxCalls {
-			r.app.outf("%s: that is more than --max-calls %d allows\n", r.path, r.settings.maxCalls)
+			r.app.outf("%s: the run would exceed --max-calls %d\n", r.path, r.settings.maxCalls)
 		}
 		return
 	case verdictChanges:
@@ -1060,5 +1075,5 @@ func (r *authorRun) print(out authorJSON) {
 	if r.op == author.OpIndex && u.InputTokens != nil {
 		tokens = " (" + plural(int(*u.InputTokens), "input token") + ")"
 	}
-	r.app.outf("%s: %s, %d bytes sent%s, %s from the cache\n", r.path, plural(u.Calls, "call"), u.Bytes, tokens, plural(u.CacheHits, "answer"))
+	r.app.outf("%s: %s, %d bytes sent%s, %s\n", r.path, plural(u.Calls, "call"), u.Bytes, tokens, plural(u.CacheHits, "cached response"))
 }

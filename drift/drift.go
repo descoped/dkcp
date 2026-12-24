@@ -196,11 +196,11 @@ func (c *checker) fields(plan *sync.Plan) {
 				since = "; the unit was validated " + clip(day)
 			}
 			c.add(diag.ContentHashMismatch, change.Index, change.Field,
-				"the content changed: it has the digest %s, and the manifest declares %s%s", now, old, since)
+				"the content changed: it has the digest %s, but the manifest declares %s%s", now, old, since)
 		case change.Reason == sync.ReasonAbsent:
-			c.add(diag.ComputedFieldAbsent, change.Index, change.Field, "the field is not declared; a sync would write %s", now)
+			c.add(diag.ComputedFieldAbsent, change.Index, change.Field, "the field is missing; a sync would write %s", now)
 		default:
-			c.add(diag.ComputedFieldStale, change.Index, change.Field, "the field is %q, and the files give %s", old, now)
+			c.add(diag.ComputedFieldStale, change.Index, change.Field, "the field is %q, but the value computed from the files is %s", old, now)
 		}
 	}
 }
@@ -282,7 +282,7 @@ func (c *checker) unreviewed(plan *sync.Plan) {
 		var i int
 		if _, err := fmt.Sscanf(d.Path, "units[%d]", &i); err == nil {
 			if digest := plan.Digest(i); !digest.IsZero() {
-				d.Message += "; the content now has the digest " + digest.String()
+				d.Message += "; current digest of the content: " + digest.String()
 			}
 		}
 		c.found.Add(d)
@@ -318,9 +318,9 @@ func (c *checker) age() {
 			continue
 		}
 		if days, ok := temporal.AgeDays(validated, today); ok {
-			c.add(diag.UnitStale, i, "validated", "the unit was validated %d days ago, and its freshness policy allows %d", days, most)
+			c.add(diag.UnitStale, i, "validated", "the unit was validated %d days ago; its freshness policy allows %d", days, most)
 		} else {
-			c.add(diag.UnitStale, i, "validated", "validated is not a date, so nothing says that the unit is within the %d days of its freshness policy", most)
+			c.add(diag.UnitStale, i, "validated", "validated is not a date, so compliance with the freshness policy of %d days cannot be determined", most)
 		}
 	}
 }
@@ -343,12 +343,12 @@ func (c *checker) signature(src []byte) {
 	for _, candidate := range result.Candidates {
 		if candidate.Status == signature.StatusFailed {
 			c.add(diag.SignatureStale, -1, field,
-				"the signature file does not cover the manifest as it is now (%s); sign it again", candidate.Reason)
+				"the signature file does not match the current manifest (%s); sign it again", candidate.Reason)
 			return
 		}
 	}
 	c.incomplete = true
-	c.add(diag.SignatureNotChecked, -1, field, "whether the signature file covers the manifest is not known: %s", result.Reason)
+	c.add(diag.SignatureNotChecked, -1, field, "the signature file was not checked: %s", result.Reason)
 }
 
 // unlisted reports the files that a scaffold would find and no unit covers.
@@ -379,7 +379,7 @@ func (c *checker) unlisted(ctx context.Context) error {
 		}
 		c.incomplete = true
 		c.found.AddNotice(diag.Diagnostic{Code: diag.FileChecksSkipped, Severity: diag.SeverityInfo,
-			Message: "the files that no unit covers were not looked for: " + failed.Error()})
+			Message: "the scan for files without a unit failed: " + failed.Error()})
 		return nil
 	}
 	covered := make(map[string]bool, len(c.units))
@@ -395,7 +395,7 @@ func (c *checker) unlisted(ctx context.Context) error {
 			continue
 		}
 		c.found.Add(diag.Diagnostic{Code: diag.UnlistedFile, Severity: diag.SeverityError,
-			Message: fmt.Sprintf("no unit covers the file %q; add a unit, or leave the file out of the scan", clip(file)), Source: file})
+			Message: fmt.Sprintf("the file %q has no unit; add a unit, or exclude the file from the scan", clip(file)), Source: file})
 	}
 	return nil
 }

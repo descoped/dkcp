@@ -351,14 +351,14 @@ func TestStatsPeriod(t *testing.T) {
 	}{
 		{name: "default", days: 30, want: time.Date(2026, 11, 23, 12, 0, 0, 0, time.UTC)},
 		{name: "days", days: 7, daysSet: true, want: time.Date(2026, 12, 16, 12, 0, 0, 0, time.UTC)},
-		{name: "zero days", days: 0, daysSet: true, wantErr: "--days must be 1 or more"},
-		{name: "negative days", days: -3, daysSet: true, wantErr: "--days must be 1 or more"},
+		{name: "zero days", days: 0, daysSet: true, wantErr: "--days must be at least 1"},
+		{name: "negative days", days: -3, daysSet: true, wantErr: "--days must be at least 1"},
 		{name: "time", days: 30, since: "2026-12-01T08:00:00Z", want: time.Date(2026, 12, 1, 8, 0, 0, 0, time.UTC)},
 		{name: "time with offset", days: 30, since: "2026-12-01T08:00:00+02:00", want: time.Date(2026, 12, 1, 6, 0, 0, 0, time.UTC)},
 		{name: "date", days: 30, since: "2026-12-01", want: time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)},
 		{name: "hours", days: 30, since: "36h", want: time.Date(2026, 12, 22, 0, 0, 0, 0, time.UTC)},
 		{name: "day age", days: 30, since: "7d", want: time.Date(2026, 12, 16, 12, 0, 0, 0, time.UTC)},
-		{name: "both", days: 7, daysSet: true, since: "7d", wantErr: "cannot be used together"},
+		{name: "both", days: 7, daysSet: true, since: "7d", wantErr: "are mutually exclusive"},
 		{name: "nonsense", days: 30, since: "yesterday", wantErr: "is not a time"},
 		{name: "negative age", days: 30, since: "-5h", wantErr: "is not a time"},
 		{name: "signed day age", days: 30, since: "+7d", wantErr: "is not a time"},
@@ -366,14 +366,14 @@ func TestStatsPeriod(t *testing.T) {
 		// The longest age is what a time.Duration holds, 106751 days. One
 		// day more would wrap around to a start in the future.
 		{name: "longest day age", days: 30, since: "106751d", want: now.Add(-106751 * 24 * time.Hour)},
-		{name: "day age one too many", days: 30, since: "106752d", wantErr: "is more than 106751 days"},
-		{name: "day age that wraps to the future", days: 30, since: "200000d", wantErr: "is more than 106751 days"},
+		{name: "day age one too many", days: 30, since: "106752d", wantErr: "exceeds the maximum of 106751 days"},
+		{name: "day age that wraps to the future", days: 30, since: "200000d", wantErr: "exceeds the maximum of 106751 days"},
 		{name: "day age beyond int64", days: 30, since: "99999999999999999999d", wantErr: "is not a time"},
 		{name: "longest hour age", days: 30, since: "2562047h", want: now.Add(-2562047 * time.Hour)},
 		{name: "hour age one too many", days: 30, since: "2562048h", wantErr: "is not a time"},
 		{name: "longest days", days: 106751, daysSet: true, want: now.AddDate(0, 0, -106751)},
-		{name: "days one too many", days: 106752, daysSet: true, wantErr: "is more than 106751 days"},
-		{name: "days at the largest int", days: math.MaxInt, daysSet: true, wantErr: "is more than 106751 days"},
+		{name: "days one too many", days: 106752, daysSet: true, wantErr: "exceeds the maximum of 106751 days"},
+		{name: "days at the largest int", days: math.MaxInt, daysSet: true, wantErr: "exceeds the maximum of 106751 days"},
 
 		// With a clock in an early year, an age that fits still lands before
 		// the year 1, which the stored form of a timestamp cannot hold.
@@ -520,8 +520,8 @@ func TestStatsErrors(t *testing.T) {
 		want string
 	}{
 		{"positional", []string{"extra"}, `unexpected argument "extra"`},
-		{"zero days", []string{"--days", "0"}, "--days must be 1 or more"},
-		{"days and since", []string{"--days", "3", "--since", "1h"}, "cannot be used together"},
+		{"zero days", []string{"--days", "0"}, "--days must be at least 1"},
+		{"days and since", []string{"--days", "3", "--since", "1h"}, "are mutually exclusive"},
 		{"bad since", []string{"--since", "soon"}, "is not a time"},
 		{"since too long ago", []string{"--since", "200000d"}, "[stats_period_invalid]"},
 		{"days too many", []string{"--days", "200000"}, "[stats_period_invalid]"},

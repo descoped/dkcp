@@ -43,7 +43,7 @@ func (f *fileChecker) checkSignatureFile() []byte {
 	case envelopeAbsent:
 		if declared {
 			c.warnf(diag.SignatureFileMissing, at(block.Enabled).or(here), where.field("enabled"),
-				"the manifest declares a signature and there is no %q beside it", name)
+				"the manifest declares a signature, but the file %q does not exist", name)
 		}
 		return nil
 	case envelopeUnusable:
@@ -51,7 +51,7 @@ func (f *fileChecker) checkSignatureFile() []byte {
 		// gives the tier failed, "Render refused; nothing emitted". That is
 		// worse than no signature, so it is an error.
 		c.errorf(diag.SignatureEnvelopeMalformed, here, where,
-			"the signature file %q is not usable: %s", name, ownText(data))
+			"the signature file %q cannot be used: %s", name, ownText(data))
 		return nil
 	}
 	if !declared {
@@ -66,7 +66,7 @@ func (f *fileChecker) checkSignatureFile() []byte {
 			reason = string(e.Reason)
 		}
 		c.errorf(diag.SignatureEnvelopeMalformed, here, where,
-			"the signature file %q breaks the strict parsing rules of the specification: %s", name, ownText(reason))
+			"the signature file %q violates the strict parsing rules of the specification: %s", name, ownText(reason))
 		return nil
 	}
 	// SPEC.md:302: signing.key_id is the "Identifier for the specific key
@@ -78,7 +78,7 @@ func (f *fileChecker) checkSignatureFile() []byte {
 		}
 		if !found {
 			c.warnf(diag.SignatureKeyIDMismatch, at(block.KeyID), where.field("key_id"),
-				"no signature in %q carries the declared key id %q", name, keyID)
+				"no signature in %q has the declared key id %q", name, keyID)
 		}
 	}
 	return []byte(data)
@@ -101,7 +101,7 @@ func (f *fileChecker) readEnvelope(name string) (string, envelopeState) {
 	case notExist(err):
 		return "", envelopeAbsent
 	case f.escapes(err):
-		return "it is a symbolic link that leaves the directory of the manifest", envelopeUnusable
+		return "it is a symbolic link to a target outside the directory of the manifest", envelopeUnusable
 	default:
 		return "it cannot be opened: " + cause(err), envelopeUnusable
 	}

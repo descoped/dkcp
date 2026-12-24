@@ -12,7 +12,7 @@ var (
 	// ErrNotRegular: the entry is a directory, a named pipe or a device.
 	ErrNotRegular = errors.New("not a regular file")
 	// ErrTooLarge: the file has more bytes than the limit.
-	ErrTooLarge = errors.New("the file is larger than the limit")
+	ErrTooLarge = errors.New("the file exceeds the size limit")
 )
 
 // ReadRegular reads an open file to its end. It refuses anything but a

@@ -261,7 +261,7 @@ func (k *Key) label() string {
 	case k.KeyID != "":
 		return fmt.Sprintf("%q", clip(k.KeyID))
 	case k.Line > 0:
-		return fmt.Sprintf("in line %d, which has no readable key_id", k.Line)
+		return fmt.Sprintf("in line %d, which has no valid key_id", k.Line)
 	}
 	return "without a key_id"
 }
@@ -313,7 +313,7 @@ func ReadAllowlist(root *os.Root, name string) (Allowlist, []diag.Diagnostic) {
 		return Allowlist{}, nil
 	case errors.Is(err, errTooLarge):
 		return refuse(nil, diag.Diagnostic{Code: diag.TooLarge, Severity: diag.SeverityError,
-			Message: fmt.Sprintf("the allowlist file is larger than %d bytes", MaxAllowlistSize)})
+			Message: fmt.Sprintf("the allowlist file exceeds the limit of %d bytes", MaxAllowlistSize)})
 	case err != nil:
 		return refuse(nil, diag.Diagnostic{Code: CodeAllowlistUnreadable, Severity: diag.SeverityError,
 			Message: "the allowlist file could not be read: " + err.Error()})
@@ -333,7 +333,7 @@ func nameExists(root *os.Root, name string) bool {
 }
 
 // errTooLarge is returned by readLimited for a file above the limit.
-var errTooLarge = errors.New("file is larger than the limit")
+var errTooLarge = errors.New("file exceeds the size limit")
 
 // readLimited reads a regular file through root, and refuses one larger than limit bytes without reading more.
 func readLimited(root *os.Root, name string, limit int64) ([]byte, error) {
@@ -392,13 +392,13 @@ func ParseAllowlist(data []byte) (Allowlist, []diag.Diagnostic) {
 	if doc == nil {
 		if !diag.HasErrors(ds) {
 			ds = push(ds, diag.Diagnostic{Code: diag.InvalidYAML, Severity: diag.SeverityError,
-				Message: "the allowlist file could not be read as a YAML document"})
+				Message: "the allowlist file is not a valid YAML document"})
 		}
 		return refuse(ds)
 	}
 	root := doc.Root()
 	if root == nil || root.Kind != document.MappingKind {
-		return refuse(ds, errorAt(root, CodeAllowlistNotMapping, "", "the top level of an allowlist is a mapping"))
+		return refuse(ds, errorAt(root, CodeAllowlistNotMapping, "", "the top level of an allowlist must be a mapping"))
 	}
 
 	var (
@@ -411,7 +411,7 @@ func ParseAllowlist(data []byte) (Allowlist, []diag.Diagnostic) {
 		case "version":
 			if value == nil || value.Kind != document.ScalarKind || value.Text != AllowlistVersion {
 				ds = push(ds, errorAt(value, CodeAllowlistVersionUnsupported, "version",
-					"only version 1 of the allowlist format is read"))
+					"only version 1 of the allowlist format is supported"))
 			}
 		case "policy":
 			policy, ds = parsePolicy(value, ds)
@@ -419,7 +419,7 @@ func ParseAllowlist(data []byte) (Allowlist, []diag.Diagnostic) {
 			keys, ds = parseKeys(value, ds)
 		default:
 			ds = push(ds, errorAt(entry.Key, CodeAllowlistUnknownMember, diag.Clip(name, diag.MaxValueLength),
-				"an allowlist has the members version, policy and keys"))
+				"unknown field; the fields of an allowlist are version, policy and keys"))
 		}
 	}
 	return build(keys, policy, ds)
@@ -432,7 +432,7 @@ func parsePolicy(n *document.Node, ds []diag.Diagnostic) (Policy, []diag.Diagnos
 		if n != nil && n.IsNull() {
 			return p, ds
 		}
-		return p, push(ds, errorAt(n, CodeAllowlistPolicyInvalid, "policy", "policy is a mapping"))
+		return p, push(ds, errorAt(n, CodeAllowlistPolicyInvalid, "policy", "policy must be a mapping"))
 	}
 	for _, entry := range n.Entries {
 		switch entry.Key.Text {
@@ -445,14 +445,14 @@ func parsePolicy(n *document.Node, ds []diag.Diagnostic) (Policy, []diag.Diagnos
 			}
 			if !ok {
 				ds = push(ds, errorAt(entry.Value, CodeAllowlistRequireQuantumSafeNotBoolean,
-					"policy.require_quantum_safe", "require_quantum_safe is true or false"))
+					"policy.require_quantum_safe", "require_quantum_safe must be true or false"))
 				continue
 			}
 			p.RequireQuantumSafe = value
 		default:
 			ds = push(ds, diagAt(entry.Key, CodeAllowlistPolicyUnknownMember, diag.SeverityWarning,
 				"policy."+diag.Clip(entry.Key.Text, diag.MaxValueLength),
-				"policy has one defined member, require_quantum_safe; this one is ignored"))
+				"unknown field, ignored; the only field of policy is require_quantum_safe"))
 		}
 	}
 	return p, ds
@@ -464,7 +464,7 @@ func parseKeys(n *document.Node, ds []diag.Diagnostic) ([]Key, []diag.Diagnostic
 		return nil, ds
 	}
 	if n.Kind != document.SequenceKind {
-		return nil, push(ds, errorAt(n, CodeAllowlistKeysNotList, "keys", "keys is a list of entries"))
+		return nil, push(ds, errorAt(n, CodeAllowlistKeysNotList, "keys", "keys must be a list"))
 	}
 	if len(n.Items) > MaxAllowlistKeys {
 		return nil, push(ds, errorAt(n, CodeAllowlistTooManyKeys, "keys",
@@ -474,7 +474,7 @@ func parseKeys(n *document.Node, ds []diag.Diagnostic) ([]Key, []diag.Diagnostic
 	for i, item := range n.Items {
 		path := fmt.Sprintf("keys[%d]", i)
 		if item == nil || item.Kind != document.MappingKind {
-			ds = push(ds, errorAt(item, CodeAllowlistEntryNotMapping, path, "an entry of keys is a mapping"))
+			ds = push(ds, errorAt(item, CodeAllowlistEntryNotMapping, path, "an entry of keys must be a mapping"))
 			continue
 		}
 		var k Key
@@ -520,7 +520,7 @@ func parseKey(n *document.Node, path string, ds []diag.Diagnostic) (Key, []diag.
 		default:
 			ds = push(ds, errorAt(entry.Key, CodeAllowlistUnknownMember,
 				path+"."+diag.Clip(name, diag.MaxValueLength),
-				"an entry has the members key_id, algorithm, public_key, scope, source_url, added and method"))
+				"unknown field; the fields of an entry are key_id, algorithm, public_key, scope, source_url, added and method"))
 		}
 	}
 	return k, ds
@@ -530,25 +530,25 @@ func parseKey(n *document.Node, path string, ds []diag.Diagnostic) (Key, []diag.
 func parseScope(n *document.Node, path string, ds []diag.Diagnostic) ([]string, []diag.Diagnostic) {
 	if n == nil || n.Kind != document.MappingKind {
 		return nil, push(ds, errorAt(n, CodeAllowlistScopeInvalid, path,
-			"scope is a mapping with a domains list; a scope written with no value or as a list is not read"))
+			"scope must be a mapping with a domains list; an empty scope or a list is invalid"))
 	}
 	var domains []string
 	for _, entry := range n.Entries {
 		if entry.Key.Text != "domains" {
 			ds = push(ds, errorAt(entry.Key, CodeAllowlistUnknownMember,
-				path+"."+diag.Clip(entry.Key.Text, diag.MaxValueLength), "a scope has the one member domains"))
+				path+"."+diag.Clip(entry.Key.Text, diag.MaxValueLength), "unknown field; the only field of scope is domains"))
 			continue
 		}
 		list := entry.Value
 		if list == nil || list.Kind != document.SequenceKind {
-			ds = push(ds, errorAt(list, CodeAllowlistScopeInvalid, path+".domains", "domains is a list of origins"))
+			ds = push(ds, errorAt(list, CodeAllowlistScopeInvalid, path+".domains", "domains must be a list of origins"))
 			continue
 		}
 		for i, item := range list.Items {
 			domain, ok := text(item)
 			if !ok || domain == "" {
 				ds = push(ds, errorAt(item, CodeAllowlistScopeInvalid, fmt.Sprintf("%s.domains[%d]", path, i),
-					"a scope domain is a non-empty string"))
+					"a scope domain must be a non-empty string"))
 				continue
 			}
 			domains = append(domains, domain)
@@ -573,7 +573,7 @@ func note(n *document.Node, path string, ds []diag.Diagnostic) (string, []diag.D
 	}
 	s, ok := text(n)
 	if !ok {
-		ds = push(ds, diagAt(n, diag.WrongType, diag.SeverityWarning, path, "the member is text; it is ignored"))
+		ds = push(ds, diagAt(n, diag.WrongType, diag.SeverityWarning, path, "the field is not a string and is ignored"))
 	}
 	return s, ds
 }
@@ -603,25 +603,25 @@ func build(keys []Key, policy Policy, ds []diag.Diagnostic) (Allowlist, []diag.D
 		if k.HasScope {
 			if len(k.Domains) == 0 && !k.scopeRefused {
 				at(CodeAllowlistScopeEmpty, diag.SeverityWarning, "scope",
-					"the scope has no domains: the key has standing nowhere and pins nothing")
+					"the scope has no domains: the key is trusted for no origin and pins none")
 			}
 			for _, domain := range k.Domains {
 				if domain == "" {
-					at(CodeAllowlistScopeInvalid, diag.SeverityError, "scope.domains", "a scope domain is a non-empty string")
+					at(CodeAllowlistScopeInvalid, diag.SeverityError, "scope.domains", "a scope domain must be a non-empty string")
 				} else if problem := domainProblem(domain); problem != "" {
 					at(CodeAllowlistScopeNotNormalized, diag.SeverityError, "scope.domains",
-						"the domain has a form no origin has, so it would cover nothing and pin nothing: "+problem)
+						"the domain is not a valid origin and matches nothing: "+problem)
 				}
 			}
 		} else {
 			at(CodeAllowlistEntryUnscoped, diag.SeverityInfo, "",
-				"the entry has no scope: the key has standing for every origin and pins none")
+				"the entry has no scope: the key is trusted for every origin and pins none")
 		}
 
 		if k.KeyID != "" {
 			if first, dup := byID[k.KeyID]; dup {
 				at(CodeAllowlistDuplicateKeyID, diag.SeverityError, "key_id",
-					fmt.Sprintf("the key id %q is also the key id of keys[%d]", diag.Clip(k.KeyID, diag.MaxValueLength), first))
+					fmt.Sprintf("keys[%[2]d] also has the key id %[1]q", diag.Clip(k.KeyID, diag.MaxValueLength), first))
 			} else {
 				byID[k.KeyID] = i
 			}
@@ -631,7 +631,7 @@ func build(keys []Key, policy Policy, ds []diag.Diagnostic) (Allowlist, []diag.D
 		switch {
 		case k.KeyID == "" || k.PublicKey == "":
 			at(CodeAllowlistEntryIncomplete, diag.SeverityWarning, "",
-				"the entry has no key_id or no public_key as text: it matches nothing")
+				"key_id or public_key is missing or not a string: the entry matches nothing")
 		case !registered:
 			at(CodeAllowlistAlgorithmUnregistered, diag.SeverityWarning, "algorithm",
 				fmt.Sprintf("%q is not a registered algorithm: the entry matches nothing",
@@ -684,7 +684,7 @@ func refuse(ds []diag.Diagnostic, more ...diag.Diagnostic) (Allowlist, []diag.Di
 func (a Allowlist) finish(ds []diag.Diagnostic) (Allowlist, []diag.Diagnostic) {
 	if len(ds) >= MaxAllowlistDiagnostics {
 		ds = append(ds, diag.Diagnostic{Code: diag.DiagnosticsTruncated, Severity: diag.SeverityInfo,
-			Message: fmt.Sprintf("the list is limited to %d diagnostics; more may have been dropped", MaxAllowlistDiagnostics)})
+			Message: fmt.Sprintf("the list is limited to %d diagnostics and may be incomplete", MaxAllowlistDiagnostics)})
 	}
 	diag.Sort(ds)
 	a.diags = ds
@@ -704,7 +704,7 @@ func (a Allowlist) finish(ds []diag.Diagnostic) (Allowlist, []diag.Diagnostic) {
 // slash, no .git suffix, no white space (SPEC.md §16.2, origin derivation).
 func domainProblem(domain string) string {
 	if strings.ContainsAny(domain, asciiSpace) {
-		return "it holds white space"
+		return "it contains white space"
 	}
 	return originProblem(domain)
 }

@@ -176,16 +176,16 @@ func (f *federated) missingWarning() []diag.Diagnostic {
 		names = append(names, fmt.Sprintf("%d more", more))
 	}
 	if f.unlisted > 0 {
-		names = append(names, fmt.Sprintf("%d that a limit left out or that cannot be read", f.unlisted))
+		names = append(names, fmt.Sprintf("%d that were excluded by a limit or are invalid", f.unlisted))
 	}
 	d := diag.Diagnostic{Code: diag.FederationScopePartial, Severity: diag.SeverityWarning, Path: "manifests"}
-	d.Message = fmt.Sprintf("%d declared manifests took no part, and this answer lacks their units: ", missing)
+	d.Message = fmt.Sprintf("%d federated manifests were not queried, and the results do not include their units: ", missing)
 	if missing == 1 {
-		d.Message = "a declared manifest took no part, and this answer lacks its units: "
+		d.Message = "a federated manifest was not queried, and the results do not include its units: "
 	}
 	if len(f.parts) == 1 {
 		d.Code = diag.FederationScopeLocal
-		d.Message = "federation_scope: declared is answered as local; no declared manifest took part: "
+		d.Message = "federation_scope: declared was reduced to local, because no federated manifest was queried: "
 	}
 	d.Message += strings.Join(names, ", ")
 	return []diag.Diagnostic{d}

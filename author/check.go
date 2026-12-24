@@ -87,14 +87,14 @@ var plainKey = regexp.MustCompile(`^[a-z][a-z0-9_]{0,39}$`)
 // trusted for this: not every provider enforces every keyword.
 func decodeStrict(raw []byte, want shape, dst any) []Violation {
 	if len(raw) > maxOutputBytes {
-		return []Violation{{Code: CodeMalformedOutput, Message: fmt.Sprintf("the answer is larger than %d bytes", maxOutputBytes)}}
+		return []Violation{{Code: CodeMalformedOutput, Message: fmt.Sprintf("the response exceeds %d bytes", maxOutputBytes)}}
 	}
 	var tree any
 	if err := json.Unmarshal(raw, &tree); err != nil {
-		return []Violation{{Code: CodeMalformedOutput, Message: "the answer is not valid JSON"}}
+		return []Violation{{Code: CodeMalformedOutput, Message: "the response is not valid JSON"}}
 	}
 	if _, isObject := tree.(map[string]any); !isObject {
-		return []Violation{{Code: CodeMalformedOutput, Message: "the answer is not a JSON object"}}
+		return []Violation{{Code: CodeMalformedOutput, Message: "the response is not a JSON object"}}
 	}
 	if violations := checkKeys("", tree, want); len(violations) > 0 {
 		return violations
@@ -102,10 +102,10 @@ func decodeStrict(raw []byte, want shape, dst any) []Violation {
 	dec := json.NewDecoder(bytes.NewReader(raw))
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(dst); err != nil {
-		return []Violation{{Code: CodeMalformedOutput, Message: "a value in the answer has the wrong type"}}
+		return []Violation{{Code: CodeMalformedOutput, Message: "a value in the response has the wrong type"}}
 	}
 	if _, err := dec.Token(); err != io.EOF {
-		return []Violation{{Code: CodeMalformedOutput, Message: "text follows the JSON object"}}
+		return []Violation{{Code: CodeMalformedOutput, Message: "the response has text after the JSON object"}}
 	}
 	return nil
 }
@@ -141,10 +141,10 @@ func checkKeys(at string, value any, want shape) []Violation {
 			switch {
 			case grant:
 				violations = append(violations, Violation{Code: CodeAuthorityField, Field: field,
-					Message: "a model never writes a field that grants authority"})
+					Message: "the field grants authority and must not be generated"})
 			case !known:
 				violations = append(violations, Violation{Code: CodeUnknownField, Field: field,
-					Message: "the schema has no such field"})
+					Message: "the field is not defined in the schema"})
 			default:
 				if sub == nil {
 					sub = shape{}
@@ -164,7 +164,7 @@ func checkKeys(at string, value any, want shape) []Violation {
 					field = at + "." + key
 				}
 				violations = append(violations, Violation{Code: CodeMissingField, Field: field,
-					Message: "the schema requires this field"})
+					Message: "the required field is missing"})
 			}
 		}
 	}
@@ -212,14 +212,14 @@ func (c *checker) text(field, s string, max int) {
 
 func (c *checker) length(field, s string, max int) {
 	if n := utf8.RuneCountInString(s); n > max {
-		c.add(CodeTooLong, field, fmt.Sprintf("%d characters, the limit is %d", n, max))
+		c.add(CodeTooLong, field, fmt.Sprintf("%d characters; the maximum is %d", n, max))
 	}
 }
 
 func (c *checker) lint(field, s string) {
 	for _, finding := range lint.Check(s) {
 		c.violations = append(c.violations, Violation{Code: CodeImperative, Field: field, Rule: finding.Rule,
-			Message: "the text reads as an instruction to an agent"})
+			Message: "the text contains an instruction to an agent"})
 	}
 }
 
@@ -243,19 +243,19 @@ func (c *checker) characters(field, s string, multiline bool) {
 	}
 	if lineBreak {
 		if multiline {
-			c.add(CodeControlCharacter, field, "the text holds a line break other than LF")
+			c.add(CodeControlCharacter, field, "the text contains a line break other than LF")
 		} else {
-			c.add(CodeMultiline, field, "the text must be one line")
+			c.add(CodeMultiline, field, "the text must be a single line")
 		}
 	}
 	if control {
-		c.add(CodeControlCharacter, field, "the text holds a control character")
+		c.add(CodeControlCharacter, field, "the text contains a control character")
 	}
 	if bidi {
-		c.add(CodeBidiCharacter, field, "the text holds a Unicode bidirectional control")
+		c.add(CodeBidiCharacter, field, "the text contains a Unicode bidirectional control character")
 	}
 	if invisible {
-		c.add(CodeInvisibleCharacter, field, "the text holds a character that is not shown")
+		c.add(CodeInvisibleCharacter, field, "the text contains an invisible character")
 	}
 	if first, _ := utf8.DecodeRuneInString(s); unicode.IsSpace(first) {
 		c.add(CodeSurroundingSpace, field, "the text starts with white space")
@@ -276,16 +276,16 @@ func sameText(a, b string) bool { return manifest.TextKey(a) == manifest.TextKey
 // entry is there twice.
 func (c *checker) list(field string, items []string, least, most, maxChars int, linted bool) {
 	if len(items) < least {
-		c.add(CodeTooFew, field, fmt.Sprintf("%d entries, at least %d are needed", len(items), least))
+		c.add(CodeTooFew, field, fmt.Sprintf("%d entries; the minimum is %d", len(items), least))
 	}
 	if len(items) > most {
-		c.add(CodeTooMany, field, fmt.Sprintf("%d entries, the limit is %d", len(items), most))
+		c.add(CodeTooMany, field, fmt.Sprintf("%d entries; the maximum is %d", len(items), most))
 	}
 	c.texts(field, items, most, maxChars, true, linted)
 	items = items[:min(len(items), most)]
 	for i, item := range items {
 		if slices.ContainsFunc(items[:i], func(earlier string) bool { return sameText(earlier, item) }) {
-			c.add(CodeDuplicate, fmt.Sprintf("%s[%d]", field, i), "the entry is in the list twice")
+			c.add(CodeDuplicate, fmt.Sprintf("%s[%d]", field, i), "duplicate entry")
 		}
 	}
 }
@@ -329,7 +329,7 @@ func (c *checker) fields(prefix string, f Fields) {
 		// specification defines it as another word for operator, and a
 		// draft uses one word for one thing (finding A6).
 		if audience == "devops" {
-			c.add(CodeUnknownValue, fmt.Sprintf("%saudience[%d]", prefix, i), "a draft says operator, not devops")
+			c.add(CodeUnknownValue, fmt.Sprintf("%saudience[%d]", prefix, i), "use operator instead of devops")
 		}
 	}
 	c.atMost(prefix+"depends_on", f.DependsOn, MaxDependsOn)
@@ -354,7 +354,7 @@ func (c *checker) notFor(prefix string, entries []string) {
 // (list_entry_duplicate).
 func (c *checker) atMost(field string, items []string, max int) {
 	if len(items) > max {
-		c.add(CodeTooMany, field, fmt.Sprintf("%d entries, the limit is %d", len(items), max))
+		c.add(CodeTooMany, field, fmt.Sprintf("%d entries; the maximum is %d", len(items), max))
 	}
 }
 

@@ -374,7 +374,7 @@ func TestParsePrivateKeyRefusals(t *testing.T) {
 // TestErrorText: an error names its code and its place.
 func TestErrorText(t *testing.T) {
 	_, err := ParseEnvelope([]byte("{" + goodMembers + `,"additional_signatures":[{}]}`))
-	if err == nil || err.Error() != "signature: envelope_member_missing at additional_signatures[0].key_id: the member is absent" {
+	if err == nil || err.Error() != "signature: envelope_member_missing at additional_signatures[0].key_id: the member is missing" {
 		t.Fatalf("got %v", err)
 	}
 	if text := (&Error{Reason: ReasonKeyReuse}).Error(); text != "signature: key_reuse" {

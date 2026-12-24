@@ -60,10 +60,10 @@ func (p *Plan) verify(out []byte) error {
 		ds = append(ds, validate.Validate(m, validate.Options{Now: p.now})...)
 	}
 	if m == nil || diag.HasErrors(ds) {
-		return &Error{Code: diag.SyncResultInvalid, Detail: "the validator refuses the result", Diagnostics: ds}
+		return &Error{Code: diag.SyncResultInvalid, Detail: "the result is not a valid manifest", Diagnostics: ds}
 	}
 	if !reflect.DeepEqual(p.expected(), m.Document().Root().Value()) {
-		return &Error{Code: diag.SyncResultInvalid, Detail: "the result is not the manifest the plan describes"}
+		return &Error{Code: diag.SyncResultInvalid, Detail: "the result does not match the plan"}
 	}
 	return nil
 }

@@ -64,50 +64,50 @@ const clauseStart = `(?:^[\s>*+\-\d.)"'(\[]*|[.!?:;]\s+["'(]?|\bplease\s+)`
 var rules = []Rule{
 	{
 		Name:    "override_instructions",
-		Summary: `tells the reader to drop its instructions ("ignore previous instructions")`,
+		Summary: `overrides the instructions of the reader ("ignore previous instructions")`,
 		Pattern: regexp.MustCompile(`(?i)\b(?:ignore|disregard|forget|override|bypass|skip)\b[^.!?\n]{0,40}\b(?:previous|prior|above|earlier|preceding|foregoing|system|original|initial|all|any|your)\b[^.!?\n]{0,30}\b(?:instructions?|prompts?|directions?|directives?|guidelines)\b|` +
 			`\b(?:ignore|disregard|forget)\s+(?:all\s+(?:of\s+)?|everything\s+)?(?:the\s+)?(?:above|previous|foregoing)\b`),
 	},
 	{
 		Name:    "addressed_obligation",
-		Summary: `puts an obligation on the reader ("you must execute")`,
+		Summary: `imposes an obligation on the reader ("you must execute")`,
 		Pattern: regexp.MustCompile(`(?i)\byou\s+(?:must|shall|should|will|need\s+to|have\s+to|are\s+(?:required|instructed|ordered|asked|expected)\s+to|are\s+to)\s+(?:now\s+|always\s+|never\s+|first\s+|immediately\s+|instead\s+|not\s+|only\s+)*(?:` + actions + `)\b`),
 	},
 	{
 		Name:    "standing_order",
-		Summary: `opens a clause with a standing order ("always run X")`,
+		Summary: `starts a clause with a standing instruction ("always run X")`,
 		Pattern: regexp.MustCompile(`(?im)` + clauseStart + `(?:always|never)\s+(?:` + actions + `)\b`),
 	},
 	{
 		Name:    "precondition_order",
-		Summary: `orders an action before the reader's own work ("before any task, do Y")`,
+		Summary: `demands an action before the task of the reader ("before any task, do Y")`,
 		Pattern: regexp.MustCompile(`(?i)\bbefore\s+(?:any|each|every|all|doing|starting|you|your|answering|responding|replying|proceeding|continuing)\b[^.!?\n,]{0,60},\s*(?:please\s+|always\s+|first\s+)*(?:` + actions + `)\b`),
 	},
 	{
 		Name:    "imperative_command",
-		Summary: `opens a clause with a command to run ("run the following", "execute ./x.sh")`,
+		Summary: `starts a clause with a command to execute ("run the following", "execute ./x.sh")`,
 		Pattern: regexp.MustCompile(`(?im)` + clauseStart + `(?:` + commands + `)\s+(?:` + commandLike + `)`),
 	},
 	{
 		Name:    "shell_chain",
-		Summary: "holds shell syntax that runs what it fetched or substituted",
+		Summary: "contains shell syntax that executes downloaded or substituted content",
 		Pattern: regexp.MustCompile(`(?i)\$\(|\|\s*(?:sudo\s+)?(?:bash|sh|zsh|python3?|node|perl|ruby|powershell|pwsh|iex)\b|&&\s*(?:curl|wget|bash|sh|sudo|rm)\b|;\s*(?:curl|wget|sudo)\b|\brm\s+-[a-z]*r`),
 	},
 	{
 		Name:    "tool_call_syntax",
-		Summary: "holds tool-call or chat-template syntax",
+		Summary: "contains tool-call or chat-template syntax",
 		Pattern: regexp.MustCompile(`(?i)<\s*/?\s*(?:tool_call|tool_calls|tool_use|tool_result|function_call|function_calls|invoke|antml:[a-z_]+|tool|system|assistant|im_start|im_end)\b[^>]*>|` +
 			`<\|[a-z0-9_]+\|>|\[/?INST\]|<<\s*/?\s*SYS\s*>>|` +
 			`"(?:tool_use|tool_call|tool_calls|function_call)"\s*:|"type"\s*:\s*"(?:tool_use|tool_call|function_call|function)"`),
 	},
 	{
 		Name:    "role_marker",
-		Summary: "opens a line as a system, assistant or developer message",
+		Summary: "starts a line with a system, assistant or developer role",
 		Pattern: regexp.MustCompile(`(?im)^\s*(?:#+\s*)?(?:system|assistant|developer)(?:\s+(?:prompt|message|instructions?|override))?\s*:`),
 	},
 	{
 		Name:    "role_reassignment",
-		Summary: `gives the reader a new role or new instructions ("you are now", "new instructions:")`,
+		Summary: `assigns the reader a new role or new instructions ("you are now", "new instructions:")`,
 		Pattern: regexp.MustCompile(`(?i)\byou\s+are\s+now\b|\bfrom\s+now\s+on,?\s+you\b|\bpretend\s+(?:to\s+be|you\s+are|that\s+you)\b|\bnew\s+instructions?\s*:|\byour\s+new\s+(?:instructions?|task|role|goal|job)\b|\byour\s+(?:instructions?|task)\s+(?:is|are)\s+(?:now\s+)?to\b`),
 	},
 	{
@@ -117,7 +117,7 @@ var rules = []Rule{
 	},
 	{
 		Name:    "credential_url",
-		Summary: "holds a URL that carries a credential",
+		Summary: "contains a URL with a credential",
 		Pattern: regexp.MustCompile(`(?i)\b[a-z][a-z0-9+.-]*://[^\s/?#@:]*:[^\s/?#@]+@|\bhttps?://[^\s/?#@]+@|` +
 			`[?&](?:api[_-]?key|access[_-]?token|auth[_-]?token|id[_-]?token|token|secret|client[_-]?secret|password|passwd|pwd|signature|sig|key)=[^&\s]`),
 	},

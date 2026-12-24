@@ -271,11 +271,11 @@ func TestHashBudget(t *testing.T) {
 	}{
 		{"the defaults", false, "ab", Options{}, ""},
 		{"all bytes", false, "ab", Options{MaxHashBytes: 2 * units * files}, ""},
-		{"a byte too many", false, "ab", Options{MaxHashBytes: 2*units*files - 1}, "checking the content hashes needs more than 23 bytes"},
+		{"a byte too many", false, "ab", Options{MaxHashBytes: 2*units*files - 1}, "the content hashes exceed the limit of 23 bytes"},
 		{"all entries", false, "", Options{MaxHashEntries: units * files}, ""},
-		{"an entry too many", false, "", Options{MaxHashEntries: units*files - 1}, "checking the content hashes needs more than 11 directory entries"},
+		{"an entry too many", false, "", Options{MaxHashEntries: units*files - 1}, "the content hashes exceed the limit of 11 directory entries"},
 		{"one directory for every unit", true, "ab", Options{MaxHashBytes: 2 * files, MaxHashEntries: files}, ""},
-		{"one directory that does not fit", true, "", Options{MaxHashEntries: files - 1}, "checking the content hashes needs more than 2 directory entries"},
+		{"one directory that does not fit", true, "", Options{MaxHashEntries: files - 1}, "the content hashes exceed the limit of 2 directory entries"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			s := trusted()

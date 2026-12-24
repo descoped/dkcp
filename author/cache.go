@@ -148,14 +148,14 @@ func (c *Cache) Put(key CacheKey, output []byte) error {
 		return err
 	}
 	if !json.Valid(output) {
-		return errors.New("author: cache: the answer is not JSON")
+		return errors.New("author: cache: the response is not JSON")
 	}
 	raw, err := json.Marshal(cacheEntry{key.Operation, key.PromptVersion, key.Model, key.ContentHash, key.Variant, output})
 	if err != nil {
 		return fmt.Errorf("author: cache: encode the entry: %w", err)
 	}
 	if len(raw) > maxCacheFile {
-		return errors.New("author: cache: the answer is too large to store")
+		return errors.New("author: cache: the response is too large to store")
 	}
 	if err := c.root.MkdirAll(dir, 0o700); err != nil {
 		return fmt.Errorf("author: cache: %w", err)

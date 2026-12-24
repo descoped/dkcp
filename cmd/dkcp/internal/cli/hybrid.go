@@ -18,54 +18,55 @@ import (
 
 // measuredHelp is what was measured of the scorer. It is a constant of its own, so
 // that query and eval say the same.
-const measuredHelp = `What was measured with "dkcp eval", once, with all constants fixed before:
+const measuredHelp = `Benchmark results of "dkcp eval" (one measurement, all constants fixed before):
 
-  At 1, at 3: the part of the questions whose unit came first, or in the first
-  three. MRR: mean reciprocal rank.
+  at 1, at 3: hit rate at 1 and at 3
+  MRR:        mean reciprocal rank
 
-  this repository, 10 units, 25 questions       at 1    at 3    MRR
+  this repository, 10 units, 25 queries         at 1    at 3    MRR
     baseline                                    0.440   0.720   0.583
     guarded                                     0.560   0.720   0.655
     hybrid, openai text-embedding-3-small       0.640   0.720   0.703
     hybrid, gemini gemini-embedding-001         0.560   0.720   0.655
 
-  the KCP specification, 53 units, 30 questions
+  the KCP specification, 53 units, 30 queries
     baseline                                    0.300   0.500   0.396
     guarded                                     0.300   0.533   0.441
     hybrid, openai text-embedding-3-small       0.533   0.900   0.694
     hybrid, gemini gemini-embedding-001         0.467   0.667   0.590
 
-It helped most on the larger manifest, where the questions use other words than
-the units. On the small one the first model moved three questions up, and the
-second changed no rank: its cut-off left almost no similar unit. These are two
-manifests and 55 questions, and those about the specification were written for
-this measurement. So do not take the scorer for better in general: measure it on
-your own questions, "dkcp eval" and then "dkcp eval --scorer hybrid", and use it
-only when it wins there by more than one or two questions.
+hybrid improved the results on the larger manifest, where the vocabulary of the
+queries differs from the manifest. On the small manifest, the OpenAI model
+improved the rank of three queries. The Gemini model changed no rank, because
+almost no unit reached the similarity cut-off. The sample is small: two manifests
+and 55 queries. The queries for the specification were written for this
+measurement. Compare "dkcp eval" and "dkcp eval --scorer hybrid" on your own test
+cases, and use hybrid only if it improves the result of more than one or two test
+cases.
 `
 
 const hybridHelp = `
-The scorer hybrid is an experiment and never a default. It merges two rankings:
-the one of guarded, and one by the similarity of the question to the vectors that
-"dkcp index --write" made. A unit gets 1/(60+place) from each ranking it has a
-place in, and the score is the sum in billionths, so it cannot be compared with
-the score of another scorer. The second ranking has at most ten units, and none
-that is less similar to the question than two units of the index are to each other
-on average. Similarity can bring in a unit that no word matched. It lifts
-nothing else: every filter, not_for, the limit and the budget hold as for guarded.
-A unit whose not_for matches the question gets no place by similarity.
+The scorer hybrid is experimental and never the default. It merges two rankings
+with reciprocal rank fusion: the ranking of guarded, and a ranking by the
+similarity of the query to the embeddings of "dkcp index --write". The score of a
+unit is the sum of 1/(60+rank) over the rankings that contain it, in billionths.
+It is not comparable with the scores of other scorers. The similarity ranking has
+at most ten units. Its cut-off is the mean similarity between two units of the
+index. It can return units that match no keyword. All filters, not_for, the limit
+and the token budget apply as with guarded. A unit whose not_for matches the query
+is not in the similarity ranking.
 
 ` + measuredHelp + `
-The question is sent to the provider, which standard error says before the call;
-no part of the manifest is. The provider and the model are configured as for
-"dkcp index", and an index of another one is not used. The file only holds
-vectors: it never decides where a question goes. Without an index there is no
-answer (index_missing), and never one by another scorer. A unit without a vector
-of its text as it is now is ranked by keyword search; the output says how many.
-To compare the texts, the files of summaries are read. The vector of a question
-is kept in the cache, with a digest in place of the question. Much of a question
-can be recovered from its vector, so use --no-cache to keep no trace of it.
---term and --federation-scope declared do not go with this scorer.
+The query is sent to the provider, which is printed to standard error before the
+call. No part of the manifest is sent. The provider configuration is that of "dkcp
+index", and the index must be from the same provider and model. The index file
+does not determine the provider. Without an index, the command fails
+(index_missing); it does not fall back to another scorer. A unit without an
+embedding of its current text is ranked by keyword search only, and the output
+reports the number of these units. The command reads the summary files to compare
+the texts with the index. The embedding of a query is cached under a digest of the
+query. It can reveal much of the query text; --no-cache disables the cache.
+Not supported with this scorer: --term and --federation-scope declared.
 ` + embedProviderHelp + "\n"
 
 // hybridFlags are the flags of query and eval that are for the scorer hybrid
@@ -81,7 +82,7 @@ func addHybridFlags(fs *flag.FlagSet) func(scorer string) (*authorSettings, *ref
 			set := setFlags(fs)
 			for _, name := range hybridFlags {
 				if set[name] {
-					return nil, refuse(ExitUsage, CodeUsage, "--%s is for --scorer %s", name, query.ScorerHybrid)
+					return nil, refuse(ExitUsage, CodeUsage, "--%s requires --scorer %s", name, query.ScorerHybrid)
 				}
 			}
 			return nil, nil
@@ -145,7 +146,7 @@ func openHybrid(app *App, command, manifestPath, rootDir string, q queriedManife
 		return nil, refused
 	}
 	if h.file.old == nil {
-		return nil, refuse(ExitUsage, CodeIndexMissing, "there is no index %s for %s, model %s; make it with \"dkcp index --write\"", h.file.shown, s.config.Provider, s.model())
+		return nil, refuse(ExitUsage, CodeIndexMissing, "the index %s for %s, model %s, does not exist; create it with \"dkcp index --write\"", h.file.shown, s.config.Provider, s.model())
 	}
 	ctx, cancel := interruptContext()
 	defer cancel()
@@ -181,9 +182,9 @@ func openHybrid(app *App, command, manifestPath, rootDir string, q queriedManife
 	if min, ok := h.usable.Baseline(); ok {
 		h.min = min
 	}
-	h.warn(diag.IndexUnitUnknown, unknown, "%s has %s of units that the manifest does not have: %s; \"dkcp index --write\" removes them", "vector")
-	h.warn(diag.IndexVectorStale, stale, "%s has %s of an earlier text of the unit, not used: %s; run \"dkcp index --write\"", "vector")
-	h.warn(diag.IndexVectorDenied, refusedUnits, "%s has %s of units that the manifest now keeps out of an index, not used: %s; \"dkcp index --write\" removes them", "vector")
+	h.warn(diag.IndexUnitUnknown, unknown, "%s has %s of units that are not in the manifest: %s; \"dkcp index --write\" removes them", "embedding")
+	h.warn(diag.IndexVectorStale, stale, "%s has %s of an outdated unit text, not used: %s; run \"dkcp index --write\"", "embedding")
+	h.warn(diag.IndexVectorDenied, refusedUnits, "%s has %s of units that the manifest now excludes from an index, not used: %s; \"dkcp index --write\" removes them", "embedding")
 	return h, nil
 }
 
@@ -217,15 +218,18 @@ func (h *hybridSearch) ask(questions []string) ([]*query.Semantic, *refusal) {
 	ctx, cancel := interruptContext()
 	defer cancel()
 	vectors, err := h.client.EmbedQuestions(ctx, questions, func(sent int) {
-		what := "the question"
+		what := "the query"
 		if h.command == "eval" {
-			what = plural(sent, "question")
+			what = "1 query"
+			if sent != 1 {
+				what = fmt.Sprintf("%d queries", sent)
+			}
 		}
 		h.app.errf("dkcp %s: sending %s to %s, model %s\n", h.command, what, providerName(h.settings.config), h.settings.model())
 	})
 	if err != nil {
 		refused := embedRefusal(err)
-		refused.message += "; there is no answer without the vector of a question"
+		refused.message += "; the query has no embedding, and there is no fallback to another scorer"
 		return nil, refused
 	}
 	for i := range vectors {
@@ -264,7 +268,7 @@ func (h *hybridSearch) askSuite(q queriedManifest, suite *eval.Suite) (map[strin
 			questions = append(questions, text)
 		}
 	}
-	h.warn(diag.QuestionHeldBack, held, "%[2]s not sent, because a unit that a case with the question names is excluded, and answered by keyword search: %[3]s", "question")
+	h.warn(diag.QuestionHeldBack, held, "the queries of %[2]s were not sent, because a test case with the query references an excluded unit; ranked by keyword search only: %[3]s", "test case")
 	semantic, refused := h.ask(questions)
 	if refused != nil {
 		return nil, refused
@@ -280,5 +284,5 @@ func withoutVector(n int) string {
 	if n == 0 {
 		return ""
 	}
-	return fmt.Sprintf("%s without a vector, ranked by words alone", plural(n, "unit"))
+	return fmt.Sprintf("%s without an embedding, ranked by keyword search only", plural(n, "unit"))
 }

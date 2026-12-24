@@ -178,8 +178,8 @@ func (s *Server) httpServer(ln net.Listener, cfg HTTPConfig, guard *httpGuard) (
 func tokenRequired() *StartError {
 	return &StartError{
 		Code: CodeBearerTokenRequired,
-		Message: "the listen address is not loopback, so a bearer token is required; " +
-			"give it in an environment variable or a file",
+		Message: "a non-loopback listen address requires a bearer token; " +
+			"set it in an environment variable or a file",
 	}
 }
 
@@ -215,7 +215,7 @@ func (h *HTTPServer) Serve(ctx context.Context) error {
 	wait, cancel := context.WithTimeout(context.WithoutCancel(ctx), h.timeout)
 	defer cancel()
 	if err := h.srv.Shutdown(wait); err != nil {
-		h.log.Warn("requests were still in flight at shutdown", "error", err)
+		h.log.Warn("the shutdown timeout expired with active requests", "error", err)
 		stop()
 		_ = h.srv.Close()
 	}
@@ -251,7 +251,7 @@ func newHTTPGuard(cfg HTTPConfig, log *slog.Logger) (*httpGuard, error) {
 		if len(t) < MinBearerTokenBytes || len(t) > maxBearerTokenBytes || !visibleASCII(t) {
 			return nil, &StartError{
 				Code: CodeBearerTokenWeak,
-				Message: fmt.Sprintf("the bearer token must be %d to %d visible ASCII characters with no space",
+				Message: fmt.Sprintf("the bearer token must be %d to %d visible ASCII characters without spaces",
 					MinBearerTokenBytes, maxBearerTokenBytes),
 			}
 		}
@@ -312,7 +312,7 @@ func (g *httpGuard) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	header.Set("X-Content-Type-Options", "nosniff")
 
 	if !g.hostAllowed(r) {
-		g.refuse(w, r, http.StatusForbidden, CodeHostNotAllowed, "the Host header does not name this server")
+		g.refuse(w, r, http.StatusForbidden, CodeHostNotAllowed, "the Host header is not allowed")
 		return
 	}
 
@@ -322,7 +322,7 @@ func (g *httpGuard) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if origins := r.Header.Values("Origin"); len(origins) > 0 {
 		origin, ok := normalOrigin(origins[0])
 		if len(origins) != 1 || !ok || !g.origins[origin] {
-			g.refuse(w, r, http.StatusForbidden, CodeOriginNotAllowed, "the Origin header is not an allowed origin")
+			g.refuse(w, r, http.StatusForbidden, CodeOriginNotAllowed, "the Origin header is not allowed")
 			return
 		}
 		header.Set("Access-Control-Allow-Origin", origins[0])
@@ -552,6 +552,6 @@ func (g *httpGuard) writeHeader(w http.ResponseWriter, status int) {
 
 func (g *httpGuard) writeBody(w http.ResponseWriter, body []byte) {
 	if _, err := w.Write(body); err != nil && !errors.Is(err, http.ErrHandlerTimeout) {
-		g.log.Debug("writing a refusal", "error", err)
+		g.log.Debug("writing the error response failed", "error", err)
 	}
 }

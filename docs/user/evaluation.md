@@ -38,12 +38,12 @@ knowledge.yaml: 5 cases from .kcp/eval.yaml, scorer guarded
   hit rate at 1:        0.600 (3 of 5)
   hit rate at 3:        1.000 (5 of 5)
   mean reciprocal rank: 0.800
-  misroutes:            2
+  incorrect top result: 2
   unwanted units:       in 1 case
 
 deploy: "How do I deploy to the EU region?"
-  came first: docs-rollback (score 23)
-  expected:   docs-deploy, place 2 (score 13)
+  top result: docs-rollback (score 23)
+  expected:   docs-deploy, rank 2 (score 13)
 ...
 ```
 
@@ -68,7 +68,7 @@ of a test case is the best rank of its expected units.
 | hit rate at 1 | share of test cases with rank 1 |
 | hit rate at 3 | share of test cases with rank 1, 2 or 3 |
 | mean reciprocal rank | mean of 1/rank; 0 for a test case without an expected unit in the results |
-| `misroutes` | number of test cases without an expected unit at rank 1, including those with no expected unit in the results |
+| incorrect top result | number of test cases without an expected unit at rank 1, including those with no expected unit in the results |
 | unwanted units | number of test cases with a `not_expect` unit in the results |
 
 Test cases with only `not_expect` count only towards unwanted units.
@@ -129,8 +129,8 @@ set indicates better retrieval for other queries.
 ```console
 $ dkcp tune
 ...
-  tuning part, 4 cases: hit rate at 1 0.500 -> 1.000, at 3 1.000 -> 1.000, mean reciprocal rank 0.750 -> 1.000, unwanted units in 1 -> 1
-  held out, 1 case: hit rate at 1 1.000 -> 1.000, at 3 1.000 -> 1.000, mean reciprocal rank 1.000 -> 1.000, unwanted units in 0 -> 0
+  tuning set, 4 cases: hit rate at 1 0.500 -> 1.000, at 3 1.000 -> 1.000, mean reciprocal rank 0.750 -> 1.000, unwanted units in 1 -> 1
+  held-out set, 1 case: hit rate at 1 1.000 -> 1.000, at 3 1.000 -> 1.000, mean reciprocal rank 1.000 -> 1.000, unwanted units in 0 -> 0
 ...
 knowledge.yaml: 8 changes, not written; write with --write
 ```

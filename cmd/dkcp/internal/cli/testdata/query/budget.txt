@@ -4,7 +4,7 @@ terms: "deploy"
 1. deploy-tldr (score 9)
    path:          runbooks/deploy-tldr.md
    matched:       id, intent, path, trigger
-   in place of:   deploy-runbook, which does not fit the budget; the score and the match are those of that unit
+   replaces:      deploy-runbook, which exceeds the token budget; score and match are those of that unit
    tokens:        400
 
 2. cluster-setup (score 3)
@@ -13,4 +13,4 @@ terms: "deploy"
    tokens:        900
 
 budget: 1300 of 1500 tokens used
-left out: 1 deprecated, 1 no_match, 1 outside_validity, 1 over_budget; --show-excluded lists them
+excluded: 1 deprecated, 1 no_match, 1 outside_validity, 1 over_budget; --show-excluded lists them

@@ -117,7 +117,7 @@ func parse(src []byte) (*File, *Error) {
 // order mark.
 func admit(src []byte) *Error {
 	if len(src) > MaxBytes {
-		return refuse(CodeTooLarge, "the input is larger than 8 MiB")
+		return refuse(CodeTooLarge, "the input exceeds 8 MiB")
 	}
 	if !utf8.Valid(src) {
 		return refuse(CodeNotUTF8, "")

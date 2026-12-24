@@ -61,7 +61,7 @@ func TestContents(t *testing.T) {
 		{"crlf.md", integrity.SHA256, 3, false, true, "", true},
 		{reason: "does not exist"},
 		{reason: "includes the manifest", exists: true},
-		{reason: "names a directory", exists: true},
+		{reason: "is a directory", exists: true},
 		{reason: ".git", exists: true},
 	}
 	if len(got) != len(want) {
@@ -184,7 +184,7 @@ func TestHashBudgetCountsEntries(t *testing.T) {
 			}
 			want := ""
 			if tt.skipped > 0 {
-				want = fmt.Sprintf("the limit on directory entries hashed (%d) was reached; declared hashes not verified: %d", tt.entries, tt.skipped)
+				want = fmt.Sprintf("the limit of hashed directory entries (%d) was reached; declared hashes not verified: %d", tt.entries, tt.skipped)
 			}
 			if mismatches != units-tt.skipped || notice != want {
 				t.Errorf("Validate: %d mismatches, notice %q; want %d and %q", mismatches, notice, units-tt.skipped, want)

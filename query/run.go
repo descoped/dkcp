@@ -64,7 +64,7 @@ type taken struct {
 
 func (ix *Index) run(req Request) Response {
 	if ix == nil || ix.manifest == nil {
-		return refuse(newError(CodeManifestMissing, "there is no manifest to query"))
+		return refuse(newError(CodeManifestMissing, "no manifest to query"))
 	}
 	s, err := req.check()
 	if err != nil {
@@ -497,7 +497,7 @@ func (ix *Index) responseWarnings(s *settings) []diag.Diagnostic {
 	if s.declared {
 		out = append(out, diag.Diagnostic{
 			Code: diag.FederationScopeLocal, Severity: diag.SeverityWarning,
-			Message: "federation_scope: declared is answered as local; this engine queries one manifest",
+			Message: "federation_scope: declared was reduced to local; this engine queries only one manifest",
 		})
 	}
 	return append(out, ix.notForWarning(s)...)
@@ -512,8 +512,8 @@ func (ix *Index) notForWarning(s *settings) []diag.Diagnostic {
 		out = append(out, diag.Diagnostic{
 			Code:     diag.ManifestNotForMatch,
 			Severity: diag.SeverityWarning,
-			Message: "the manifest says it is not for '" + diag.Clip(ix.rootNotFor[entry], diag.MaxValueLength) +
-				"'; another manifest may be the place to search",
+			Message: "the not_for of the manifest matches '" + diag.Clip(ix.rootNotFor[entry], diag.MaxValueLength) +
+				"'; the query may be out of scope for this manifest",
 			Path:   "not_for",
 			Line:   line,
 			Column: column,
@@ -523,8 +523,8 @@ func (ix *Index) notForWarning(s *settings) []diag.Diagnostic {
 		out = append(out, diag.Diagnostic{
 			Code:     diag.NotForUnreadable,
 			Severity: diag.SeverityWarning,
-			Message: "the manifest's own not_for or one of its entries cannot be read, " +
-				"so it is not known whether it matches the terms",
+			Message: "the not_for of the manifest or one of its entries is invalid, " +
+				"so a match with the query cannot be determined",
 			Path:   "not_for",
 			Line:   line,
 			Column: column,

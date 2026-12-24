@@ -77,23 +77,23 @@ func (req *Request) checkSemantic(s *settings) *Error {
 	in := req.Semantic
 	switch {
 	case s.scorer != ScorerHybrid && in != nil:
-		return invalid("semantic is for the scorer %s only", ScorerHybrid)
+		return invalid("semantic is supported only by the scorer %s", ScorerHybrid)
 	case s.scorer != ScorerHybrid:
 		return nil
 	case in == nil:
-		return newError(CodeSemanticMissing, "the scorer %s needs semantic, the similarity of each unit to the question", ScorerHybrid)
+		return newError(CodeSemanticMissing, "the scorer %s requires semantic, the similarity of each unit to the query", ScorerHybrid)
 	case in.MinSimilarity == nil:
 		return invalid("semantic.min_similarity is required")
 	case !isSimilarity(*in.MinSimilarity):
-		return invalid("semantic.min_similarity is not a number from -1 to 1")
+		return invalid("semantic.min_similarity must be a number from -1 to 1")
 	case len(s.terms) == 0:
 		// not_for is compared with the terms. Without any, a strict unit would
 		// be returned for the question it excludes.
-		return invalid("the scorer %s needs the terms of the question too", ScorerHybrid)
+		return invalid("the scorer %s also requires the terms of the query", ScorerHybrid)
 	}
 	for _, id := range slices.Sorted(maps.Keys(in.Similarities)) {
 		if !isSimilarity(in.Similarities[id]) {
-			return invalid("the similarity of '%s' is not a number from -1 to 1", diag.Clip(id, diag.MaxValueLength))
+			return invalid("the similarity of '%s' must be a number from -1 to 1", diag.Clip(id, diag.MaxValueLength))
 		}
 	}
 	return nil
@@ -131,7 +131,7 @@ func (ix *Index) newFusion(in *Semantic) (*fusion, *Error) {
 	if len(ix.units)-f.missing != len(in.Similarities) {
 		for _, id := range slices.Sorted(maps.Keys(in.Similarities)) {
 			if _, known := ix.byID[id]; !known {
-				return nil, newError(CodeSemanticInvalid, "semantic has a similarity for '%s', which is no unit of the manifest", diag.Clip(id, diag.MaxValueLength))
+				return nil, newError(CodeSemanticInvalid, "semantic has a similarity for '%s', which is not a unit of the manifest", diag.Clip(id, diag.MaxValueLength))
 			}
 		}
 	}

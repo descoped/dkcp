@@ -87,12 +87,12 @@ func failure(path, step string, err error) error {
 	if errors.As(err, &known) {
 		return err
 	}
-	e := &Error{Code: CodeUnusable, Msg: "cannot " + step + " the trust state " + path, Err: err}
+	e := &Error{Code: CodeUnusable, Msg: "cannot " + step + " the rollback protection state " + path, Err: err}
 	switch code := sqlitefile.PrimaryCode(err); {
 	case errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded):
 		e.Code = CodeCancelled
 	case sqlitefile.IsBusy(err):
-		e.Code, e.Msg = CodeBusy, "another process holds the trust state "+path+" locked"
+		e.Code, e.Msg = CodeBusy, "another process has locked the rollback protection state "+path
 	case code == sqliteCorrupt || code == sqliteNotADB:
 		e.Code = CodeDamaged
 	}
@@ -100,5 +100,5 @@ func failure(path, step string, err error) error {
 }
 
 func damaged(path, what string) error {
-	return &Error{Code: CodeDamaged, Msg: "the trust state " + path + " " + what}
+	return &Error{Code: CodeDamaged, Msg: "the rollback protection state " + path + " " + what}
 }

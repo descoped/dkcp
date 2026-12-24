@@ -79,7 +79,7 @@ func invalidRequest(message string) *messageRefusal {
 
 func messageTooLarge() *messageRefusal {
 	return &messageRefusal{rpcCode: jsonrpc.CodeInvalidRequest, code: CodeRequestTooLarge, broken: true,
-		message: fmt.Sprintf("the message is larger than %d bytes", maxMessageBytes)}
+		message: fmt.Sprintf("the message exceeds %d bytes", maxMessageBytes)}
 }
 
 // screen checks one message, or one batch, and returns nil when the SDK may
@@ -88,22 +88,22 @@ func screen(raw []byte) *messageRefusal {
 	raw = trimJSON(raw)
 	if !utf8.Valid(raw) || !json.Valid(raw) {
 		return &messageRefusal{rpcCode: jsonrpc.CodeParseError, code: CodeParseError, broken: true,
-			message: "the message is not JSON in UTF-8"}
+			message: "the message is not valid JSON in UTF-8"}
 	}
 	switch problem, key := walkJSON(raw, maxMessageDepth, maxBatchMessages); problem {
 	case jsonFine:
 	case jsonTooLong:
 		return &messageRefusal{rpcCode: jsonrpc.CodeInvalidRequest, code: CodeBatchTooLarge,
-			message: fmt.Sprintf("the batch has more than %d messages; none of them was run", maxBatchMessages)}
+			message: fmt.Sprintf("the batch has more than %d messages; none was processed", maxBatchMessages)}
 	case jsonTooDeep:
 		return &messageRefusal{rpcCode: jsonrpc.CodeInvalidRequest, code: CodeMessageTooDeep, id: requestID(raw),
-			message: fmt.Sprintf("the message is nested more than %d levels deep", maxMessageDepth)}
+			message: fmt.Sprintf("the message exceeds the maximum nesting depth of %d", maxMessageDepth)}
 	case jsonDuplicateKey:
 		return &messageRefusal{rpcCode: jsonrpc.CodeInvalidRequest, code: CodeDuplicateKey, id: requestID(raw),
-			message: fmt.Sprintf("the key %q is given more than once in one object", clean(key, 64))}
+			message: fmt.Sprintf("duplicate key %q in an object", clean(key, 64))}
 	default:
 		return &messageRefusal{rpcCode: jsonrpc.CodeParseError, code: CodeParseError, broken: true,
-			message: "the message is not JSON in UTF-8"}
+			message: "the message is not valid JSON in UTF-8"}
 	}
 
 	if raw[0] != '[' {
@@ -111,7 +111,7 @@ func screen(raw []byte) *messageRefusal {
 	}
 	var batch []json.RawMessage
 	if err := json.Unmarshal(raw, &batch); err != nil || len(batch) == 0 {
-		r := invalidRequest("a batch must hold at least one message")
+		r := invalidRequest("a batch must contain at least one message")
 		r.broken = true
 		return r
 	}
@@ -124,7 +124,7 @@ func screen(raw []byte) *messageRefusal {
 		// The answers of a batch are told apart by their ids only.
 		if id := requestID(one); id != nil {
 			if ids[string(id)] {
-				return invalidRequest("two requests of the batch have the same id; none of them was run")
+				return invalidRequest("two requests of the batch have the same id; none was processed")
 			}
 			ids[string(id)] = true
 		}
@@ -152,11 +152,11 @@ func screenOne(raw []byte) *messageRefusal {
 		return r
 	}
 	if len(head["id"]) > maxRequestIDBytes {
-		return invalidRequest(fmt.Sprintf("the id of the request is longer than %d bytes", maxRequestIDBytes))
+		return invalidRequest(fmt.Sprintf("the request id exceeds %d bytes", maxRequestIDBytes))
 	}
 	if len(head["method"]) > maxMethodBytes+2 {
 		// The two bytes are the quotes; an escape counts as it is written.
-		r := invalidRequest(fmt.Sprintf("the name of the method is longer than %d bytes", maxMethodBytes))
+		r := invalidRequest(fmt.Sprintf("the method name exceeds %d bytes", maxMethodBytes))
 		r.id = requestID(raw)
 		return r
 	}
@@ -325,7 +325,7 @@ func (r *screenedReader) next() error {
 			if werr := r.refuse(messageTooLarge()); werr != nil {
 				return werr
 			}
-			return fmt.Errorf("%s: a message is larger than %d bytes", CodeRequestTooLarge, maxMessageBytes)
+			return fmt.Errorf("%s: a message exceeds %d bytes", CodeRequestTooLarge, maxMessageBytes)
 		}
 		if errors.Is(err, bufio.ErrBufferFull) {
 			continue

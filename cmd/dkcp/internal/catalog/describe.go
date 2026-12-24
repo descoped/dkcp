@@ -65,7 +65,7 @@ func (c *Catalog) describe(allowlist trust.Allowlist, federated bool) {
 	// A client is told of this one as well. The other warnings are for the
 	// operator only: one can be about a unit that the server hides.
 	if !m.Manifests.IsAbsent() && !federated {
-		const message = "the manifest federates others, which this server does not load: only the units of this manifest are served"
+		const message = "the manifest declares federated manifests, which this server does not load; only the units of this manifest are served"
 		c.warn(CodeFederationNotResolved, message)
 		c.desc.Warnings = append(c.desc.Warnings, mcpserver.CatalogWarning{Code: CodeFederationNotResolved, Message: message, Field: "manifests"})
 	}

@@ -213,7 +213,7 @@ func Open(ctx context.Context, manifestPath string, opts Options) (*Catalog, err
 		c.scorer = terms.ScorerAuto
 	case terms.ScorerAuto, query.ScorerBaseline, query.ScorerGuarded:
 	default:
-		return nil, refuse(query.CodeScorerUnknown, "the scorer is %q; want %s, %s or %s",
+		return nil, refuse(query.CodeScorerUnknown, "unknown scorer %q; expected %s, %s or %s",
 			c.scorer, terms.ScorerAuto, query.ScorerBaseline, query.ScorerGuarded)
 	}
 	if c.recorder == nil {
@@ -299,7 +299,7 @@ func (c *Catalog) open(ctx context.Context, dir, full string, opts Options) erro
 		// Where the origin is known to exist and cannot be told, a pin could
 		// apply that nobody would see.
 		in.Options.RefuseUnknownOrigin = true
-		c.warn(CodeOriginUnreadable, "the manifest is in a git checkout whose origin remote cannot be read; name the origin with --origin")
+		c.warn(CodeOriginUnreadable, "the origin remote of the git checkout cannot be read; set the origin with --origin")
 	}
 	if opts.input != nil {
 		opts.input(&in)
@@ -343,7 +343,7 @@ func (c *Catalog) decide(ctx context.Context, in trust.Input, store *truststate.
 		return trust.Decision{}, ctxErr
 	}
 	if err != nil {
-		return trust.Decision{}, refuse(string(truststate.CodeOf(err)), "the manifest is not judged: %v", err)
+		return trust.Decision{}, refuse(string(truststate.CodeOf(err)), "the rollback check failed: %v", err)
 	}
 	if out.Created {
 		c.warn(string(truststate.CodeCreated), "%s", out.CreatedText(*store))
@@ -414,13 +414,13 @@ func (c *Catalog) readAllowlist(opts Options) (trust.Allowlist, error) {
 			if opts.AllowlistOptional {
 				return trust.Allowlist{}, nil
 			}
-			return trust.Allowlist{}, refuse(CodeAllowlistNotFound, "there is no allowlist file at %s", opts.Allowlist)
+			return trust.Allowlist{}, refuse(CodeAllowlistNotFound, "the allowlist %s does not exist", opts.Allowlist)
 		}
 		return trust.Allowlist{}, refuse(string(trust.CodeAllowlistUnreadable), "the allowlist cannot be read: %v", err)
 	}
 	defer root.Close()
 	if _, err := root.Lstat(name); errors.Is(err, fs.ErrNotExist) && !opts.AllowlistOptional {
-		return trust.Allowlist{}, refuse(CodeAllowlistNotFound, "there is no allowlist file at %s", opts.Allowlist)
+		return trust.Allowlist{}, refuse(CodeAllowlistNotFound, "the allowlist %s does not exist", opts.Allowlist)
 	}
 	list, _ := trust.ReadAllowlist(root, name)
 	return list, nil
@@ -569,7 +569,7 @@ func (c *Catalog) record(ctx context.Context, e usage.Event) {
 	}
 	code := usage.CodeOf(err)
 	if _, seen := c.logged.LoadOrStore(code, true); !seen {
-		c.log.Warn("the usage log did not take an event; this is logged once", "code", code, "error", err)
+		c.log.Warn("writing to the usage log failed; further errors with this code are not logged", "code", code, "error", err)
 	}
 }
 
@@ -582,7 +582,7 @@ func unreadable(err error) error {
 	case errors.Is(err, fs.ErrNotExist):
 		return refuse(CodeManifestNotFound, "%v", err)
 	case errors.Is(err, errFileTooLarge):
-		return refuse(string(diag.TooLarge), "the manifest is larger than %d bytes", document.DefaultMaxBytes)
+		return refuse(string(diag.TooLarge), "the manifest exceeds %d bytes", document.DefaultMaxBytes)
 	}
 	return refuse(CodeManifestUnreadable, "the manifest cannot be read: %v", err)
 }
@@ -590,7 +590,7 @@ func unreadable(err error) error {
 // uncomposed is the refusal of a manifest whose composition fails. It has the
 // code of the composition error and names the first errors.
 func uncomposed(f *composed.Failure) error {
-	e := &mcpserver.StartError{Code: f.Code, Message: "the composition of the manifest cannot be resolved; the errors:"}
+	e := &mcpserver.StartError{Code: f.Code, Message: "the composition of the manifest cannot be resolved; errors:"}
 	for i, d := range f.Diagnostics {
 		if i == maxListedErrors {
 			break
@@ -613,9 +613,9 @@ func invalid(diags []diag.Diagnostic) error {
 		}
 	}
 	if count == 0 {
-		e.Message = "the manifest cannot be read as a manifest"
+		e.Message = "the manifest cannot be parsed"
 		return e
 	}
-	e.Message = fmt.Sprintf("the manifest has %d errors; the first:", count)
+	e.Message = fmt.Sprintf("the manifest has %d errors; first errors:", count)
 	return e
 }

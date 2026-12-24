@@ -1,1 +1,1 @@
-out.yaml: rendered from knowledge.yaml, tier trusted, 3 units, 1 load eligible, 1 field dropped, 1 field quarantined
+out.yaml: rendered from knowledge.yaml, tier trusted, 3 units, 1 load-eligible, 1 field dropped, 1 field quarantined

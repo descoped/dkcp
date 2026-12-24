@@ -125,7 +125,7 @@ func TestOperatorStatements(t *testing.T) {
 		var messages []string
 		for _, w := range out.Warnings {
 			if w.Code == mcpserver.WarnRestrictionsApply {
-				messages = append(messages, strings.TrimPrefix(w.Message, "the publisher restricts the processing of the unit's content: "))
+				messages = append(messages, strings.TrimPrefix(w.Message, "the manifest restricts the processing of the unit content: "))
 			}
 		}
 		if got := strings.Join(messages, "|"); got != want {

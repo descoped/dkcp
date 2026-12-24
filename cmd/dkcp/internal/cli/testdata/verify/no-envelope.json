@@ -3,7 +3,7 @@
   "envelope": "absent.sig",
   "verdict": "not_verified",
   "reason": "envelope_missing",
-  "message": "there is no signature envelope at absent.sig",
+  "message": "no signature envelope at absent.sig",
   "keys_given": 1,
   "signatures": []
 }

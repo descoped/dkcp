@@ -37,7 +37,7 @@ func (c *composer) checkPins(parent, i int, inc *manifest.Include, child, record
 		if keep {
 			c.res.Includes[record].Pointer = true
 			c.warnf(diag.CompositionIncludeFailed, at,
-				format+"; the manifest is not read, and the include is kept as a pointer with no units", args...)
+				format+"; the manifest is not read, and the include is kept as a pointer without units", args...)
 			return Failed
 		}
 		c.errorf(diag.CompositionIntegrityFailed, at, format+"; the manifest is not read%s", append(args, fixed(why))...)
@@ -54,7 +54,7 @@ func (c *composer) checkPins(parent, i int, inc *manifest.Include, child, record
 	if inc.Integrity.IsInvalid() {
 		at.path = path
 		c.res.Includes[record].Field = "integrity"
-		return report("the integrity block of the include of %q is not a mapping, so its pin cannot be read", name)
+		return report("the integrity block of the include of %q is not a mapping, so its pin is invalid", name)
 	}
 	block := inc.Integrity.Value()
 	hashDeclared, signerDeclared := !block.ManifestHash.IsAbsent(), !block.ExpectedSigner.IsAbsent()
@@ -72,29 +72,29 @@ func (c *composer) checkPins(parent, i int, inc *manifest.Include, child, record
 		written := pin.Algorithm.Or(pin.Algorithm.Raw()) + ":" + pin.Value.Or(pin.Value.Raw())
 		declared, err := integrity.Parse(pin.Algorithm.Value(), pin.Value.Value())
 		if block.ManifestHash.IsInvalid() || err != nil {
-			return failed("manifest_hash", written, "", "the declared hash is not an algorithm and a hex digest of its length")
+			return failed("manifest_hash", written, "", "the declared hash is not a supported algorithm with a hex digest of the correct length")
 		}
 		// Parse accepted the algorithm, so Sum cannot fail.
 		observed, _ := integrity.Sum(declared.Algorithm, data)
 		if observed != declared {
-			return failed("manifest_hash", declared.String(), observed.String(), "the bytes read have another digest")
+			return failed("manifest_hash", declared.String(), observed.String(), "the digest of the content differs")
 		}
 	}
 	if signerDeclared {
 		keyID, set := block.ExpectedSigner.Get()
 		switch {
 		case !set || keyID == "":
-			return failed("expected_signer", block.ExpectedSigner.Raw(), "", "the declared key id is not text")
+			return failed("expected_signer", block.ExpectedSigner.Raw(), "", "the declared key id is not a string")
 		case c.opts.Signer == nil:
 			at.path = path + ".expected_signer"
 			c.warnf(diag.CompositionSignerNotChecked, at,
-				"the include of %q declares expected_signer %q and no signer check is configured; the include is unverified",
+				"the include of %q declares expected_signer %q, but no signer check is configured; the include is unverified",
 				name, keyID)
 			state = Unverified
 		default:
 			ok, err := c.opts.Signer(c.ctx, c.res.Sources[child].ID, data, keyID)
 			if err != nil || !ok {
-				return failed("expected_signer", keyID, "", "the manifest carries no valid signature by that key")
+				return failed("expected_signer", keyID, "", "the manifest has no valid signature from that key")
 			}
 		}
 	}

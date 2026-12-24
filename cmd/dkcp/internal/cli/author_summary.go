@@ -86,7 +86,7 @@ func readOwnFile(root *os.Root, name string, max int64) (content []byte, there b
 func writeSummary(root *os.Root, name string, content []byte) *refusal {
 	refused := writeOwnFile(root, name, content, func() *refusal {
 		if state, _ := lookAtSummary(root, name); state == summaryForeign {
-			return refuse(ExitUsage, CodeSummaryFileForeign, "%s is not a file that dkcp summarize wrote; nothing was written to it", name)
+			return refuse(ExitUsage, CodeSummaryFileForeign, "%s exists and was not written by dkcp summarize; the file was not changed", name)
 		}
 		return nil
 	})

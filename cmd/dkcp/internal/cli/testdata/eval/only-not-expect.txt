@@ -1,4 +1,4 @@
 testdata/eval/knowledge.yaml: 1 case from testdata/eval/only-not-expect.yaml, scorer guarded
-  hit rate:             none, because no case has expect
-  misroutes:            0
+  hit rate:             not measured, no test case has expect
+  incorrect top result: 0
   unwanted units:       in 0 cases

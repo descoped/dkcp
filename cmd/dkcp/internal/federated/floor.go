@@ -58,21 +58,21 @@ func FloorOf(governing, governed *manifest.Manifest) *Floor {
 	is := func(want manifest.Opt[string], text string) bool { return !want.IsInvalid() && want.Or("") == text }
 	switch {
 	case unreadable:
-		f.Weaker = "what the governing manifest requires cannot be read, so nothing shows that it is met"
+		f.Weaker = "the requirements of the governing manifest cannot be read, so compliance cannot be determined"
 	case f.RequireAttestation && have.RequireAttestation.IsInvalid():
 		// dkcp mcp reads it as required, but another consumer may not.
-		f.Weaker = "its require_attestation cannot be read, so nothing shows that it requires attestation"
+		f.Weaker = "its require_attestation cannot be read, so compliance cannot be determined"
 	case f.RequireAttestation && !have.RequireAttestation.Or(false):
 		f.Weaker = "it does not require attestation"
 	case !names:
 	case !listed && url == "":
-		f.Weaker = "it names neither trusted_providers nor an attestation_url, and the governing manifest does"
+		f.Weaker = "it declares neither trusted_providers nor attestation_url, but the governing manifest does"
 	case slices.ContainsFunc(providers, func(p string) bool { return !slices.Contains(f.TrustedProviders, p) }):
 		f.Weaker = "it trusts a provider that the governing manifest does not list"
 	case url != "" && !is(want.AttestationURL, url):
-		f.Weaker = "it names an attestation_url that the governing manifest does not"
+		f.Weaker = "its attestation_url differs from that of the governing manifest"
 	case url != "" && !is(want.AttestationJWKS, have.AttestationJWKS.Or("")):
-		f.Weaker = "it verifies the answers of the attestation_url with other keys than the governing manifest (attestation_jwks)"
+		f.Weaker = "its keys for the responses of the attestation_url (attestation_jwks) differ from those of the governing manifest"
 	}
 	return f
 }
@@ -111,9 +111,9 @@ func (r *Resolution) WeakerThanFloor(i int, primary string) string {
 	}
 	how := "governs"
 	if !s.Entry.Relation.Governs() {
-		how = "has a relationship that is not known, which counts as governs, to"
+		how = "has an unknown relationship, which counts as governs, to"
 	}
-	return fmt.Sprintf("the manifest declared as %s %s %s and passes its attestation requirements on (propagate_to_governed), and %s declares weaker ones: %s",
+	return fmt.Sprintf("the federated manifest %s %s %s and propagates its attestation requirements (propagate_to_governed), but %s declares weaker ones: %s",
 		quoted(s), how, name, name, floor.Weaker)
 }
 

@@ -1,4 +1,4 @@
-testdata/federation/hub.yaml: 4 manifests declared, and 1 by those, 2 read; the tier of the manifest is unsigned
+testdata/federation/hub.yaml: 4 manifests declared, and 1 by federated manifests, 2 read; trust tier of this manifest: unsigned
 
 1. payments-service (component): resolved_mirror
    label:         Payments
@@ -27,4 +27,4 @@ testdata/federation/hub.yaml: 4 manifests declared, and 1 by those, 2 read; the 
 5. ledger, declared by 1: not_fetched
    url:           https://ledger.acme.example/knowledge.yaml
 
-not fetched: 2; without --fetch only local mirrors are read
+not fetched: 2; without --fetch, only local mirrors are read

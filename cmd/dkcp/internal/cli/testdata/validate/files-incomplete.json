@@ -12,7 +12,7 @@
     {
       "code": "file_checks_skipped",
       "severity": "info",
-      "message": "the limit on bytes hashed (3) was reached; declared hashes not verified: 1",
+      "message": "the limit of hashed bytes (3) was reached; declared hashes not verified: 1",
       "path": "units"
     }
   ]

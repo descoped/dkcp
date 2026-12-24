@@ -72,7 +72,7 @@ func (c *Catalog) federate(ctx context.Context, in federated.Input) error {
 		}
 		if err := c.addSource(s, in.Manifest); err != nil {
 			entry.Refusal = string(federation.StateMirrorUnreadable)
-			c.warnSource(s, entry.Refusal, "is not served, its directory cannot be opened: "+err.Error())
+			c.warnSource(s, entry.Refusal, "is not served, because its directory cannot be opened: "+err.Error())
 		} else if !s.Usable() {
 			if !s.State.Resolved() || s.Refusal != trust.CodeManifestFailed {
 				entry.Refusal = s.Reason()
@@ -80,7 +80,7 @@ func (c *Catalog) federate(ctx context.Context, in federated.Input) error {
 			c.warnSource(s, s.Reason(), "is not served from its local mirror")
 		}
 		if next := s.Entry.Ref.Temporal.Value().SupersededBy; !next.IsAbsent() && strings.TrimSpace(next.Or("")) == "" {
-			c.warnSource(s, string(federation.StateEntryMalformed), "has a superseded_by that cannot be read, so it is active at no date")
+			c.warnSource(s, string(federation.StateEntryMalformed), "has an invalid superseded_by, so it is never active")
 		}
 	}
 	return nil
@@ -111,17 +111,17 @@ func (c *Catalog) addSource(s *federated.Source, declaring *manifest.Manifest) e
 			TrustedProviders: f.TrustedProviders, AttestationURL: f.AttestationURL, AttestationJWKS: f.AttestationJWKS}}
 	}
 	for _, w := range s.Decision.Warnings {
-		c.warnSource(s, w.Code, "is served, and the decision about its trust says: "+w.Detail)
+		c.warnSource(s, w.Code, "is served with a trust warning: "+w.Detail)
 	}
 	for _, d := range s.Diagnostics {
 		if d.Code == diag.FederationCompositionNotRead {
-			c.warnSource(s, string(d.Code), "has includes, and their units are not served")
+			c.warnSource(s, string(d.Code), "has includes; the units of the included manifests are not served")
 			out.desc.Warnings = append(out.desc.Warnings, mcpserver.CatalogWarning{Code: string(d.Code), Message: d.Message})
 		}
 	}
 	if !s.Pin.Satisfied() {
 		c.warnSource(s, string(s.Pin.Code), "has the version '"+diag.Clip(s.Pin.Version, diag.MaxValueLength)+
-			"', which the version_pin does not accept; it is served all the same")
+			"', which does not satisfy version_pin; it is served anyway")
 	}
 	out.first = len(c.engine)
 	out.units = c.addUnits(s.Entry.ID, s.Manifest, func(unit *mcpserver.Unit, u *manifest.Unit) {
@@ -192,10 +192,10 @@ func (c *Catalog) loadSource(ctx context.Context, s *source, u *manifest.Unit, o
 		return nil, refusal(d)
 	}
 	if d.ContentVerified != trust.ContentVerifiedTrue {
-		return nil, &mcpserver.Error{Code: integrity.CodeMismatch, Message: "the content was not checked against its content_hash"}
+		return nil, &mcpserver.Error{Code: integrity.CodeMismatch, Message: "the content was not verified against its content_hash"}
 	}
 	if c.ownsFile(path.Join(s.dir, u.Path.Or(""))) {
-		return nil, &mcpserver.Error{Code: mcpserver.CodeFileOfPrimary, Message: "the file is that of a unit of the served manifest"}
+		return nil, &mcpserver.Error{Code: mcpserver.CodeFileOfPrimary, Message: "the file belongs to a unit of the served manifest"}
 	}
 	return data, nil
 }

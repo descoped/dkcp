@@ -62,7 +62,7 @@ func TestRoundTripEveryAlgorithm(t *testing.T) {
 				if code != ExitOK || errOut != "" {
 					t.Errorf("verify --key %s: exit %d, stderr %q\n%s", keyFile, code, errOut, out)
 				}
-				if !strings.Contains(out, " algorithm "+algorithm+" ") || !strings.HasSuffix(out, "knowledge.yaml: verified: 1 of 1 signature is by a key given with --key\n") {
+				if !strings.Contains(out, " algorithm "+algorithm+" ") || !strings.HasSuffix(out, "knowledge.yaml: verified: 1 of 1 signature verified with a key from --key\n") {
 					t.Errorf("verify --key %s: stdout %q", keyFile, out)
 				}
 			}

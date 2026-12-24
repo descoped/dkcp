@@ -44,7 +44,7 @@ func (c *composer) checkAliases(r *resolved) {
 			if owner, taken := byID[alias]; taken {
 				if !together(i, owner) {
 					c.warnf(diag.CompositionAliasCollision, at,
-						"the alias %q of unit %q is the id of a unit from %q; a lookup finds the unit with that id",
+						"the alias %q of unit %q is the id of a unit from %q; a lookup returns the unit with that id",
 						alias, u.ID.Value(), c.res.Sources[r.prov[owner].Source].ID.Name)
 				}
 				continue
@@ -56,7 +56,7 @@ func (c *composer) checkAliases(r *resolved) {
 			}
 			if !together(i, owner) {
 				c.warnf(diag.CompositionAliasCollision, at,
-					"the alias %q of unit %q is already an alias of unit %q from %q; a lookup finds that unit, which comes first",
+					"the alias %q of unit %q is already an alias of unit %q from %q; a lookup returns that unit, the first one",
 					alias, u.ID.Value(), r.units[owner].ID.Value(), c.res.Sources[r.prov[owner].Source].ID.Name)
 			}
 		}

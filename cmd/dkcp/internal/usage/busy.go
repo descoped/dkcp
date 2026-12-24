@@ -13,7 +13,7 @@ func retryBusy(ctx context.Context, wait time.Duration, try func() error) error 
 	err := sqlitefile.Retry(ctx, wait, try)
 	switch {
 	case sqlitefile.IsBusy(err):
-		return errorf(CodeDatabaseBusy, err, "another program holds the usage database locked")
+		return errorf(CodeDatabaseBusy, err, "another process has locked the usage database")
 	case err != nil && err == ctx.Err():
 		return cancelled(err)
 	}

@@ -11,33 +11,31 @@ import (
 
 func syncCommand() *Command { return newSyncCommand(time.Now) }
 
-const syncHelp = `The fields that follow from the files are compared with the files: the
-content_hash and hints (size_bytes, token_estimate, token_estimate_method) of
-each unit, and the sums in the hints of the manifest. The date in updated
-follows when something else changes. No model is used and no other field is
-touched. Every other byte of the file stays as it is, comments and line
-endings included, and a second run changes nothing.
+const syncHelp = `Compares the computed fields of a manifest with the files and updates them:
+content_hash and hints (size_bytes, token_estimate, token_estimate_method) of each
+unit, and the totals in the hints of the manifest. The updated date changes if
+another field changes. No other field is changed, and all other bytes of the file
+stay the same, including comments and line endings. A second run changes nothing.
+The command uses no LLM.
 
-Without --write the command prints the plan and writes nothing, one line for
-each field:
+Without --write, the command prints one line for each change and writes nothing:
 
   file: unit id: field: old value -> new value [reason]
 
-A unit whose content is not the content of its declared hash, or for a file
-without one not of its declared size, is also marked x-dkcp-review: changed.
-A line for each such unit gives the digest of the content: a person who has
-read it passes that to "dkcp accept --hash", which then confirms this content
-and no later one. validated is never written: it says that a person
-confirmed the unit, and "dkcp accept" records that.
+A unit whose content does not match its declared hash, or its declared size if a
+file has no hash, also gets the marker x-dkcp-review: changed. For each such unit,
+the output has the digest of the content. After the review, pass the digest to
+"dkcp accept --hash", which accepts only this content. The command never sets
+validated; only "dkcp accept" does.
 
-With --write the file is replaced through a temporary file and a rename, and
-keeps its permission bits. Nothing is written when the file was changed by
-something else in the meantime, when it is read-only, or when it is a
-symbolic link to a file outside its directory. A signature covers the bytes
-of the manifest, so it has to be made again after a change: the command warns
-with the code signature_stale when there is a signature file.
+With --write, the manifest is replaced through a temporary file and a rename and
+keeps its permission bits. Nothing is written if another process changed the file
+in the meantime, if the file is read-only, or if it is a symbolic link to a file
+outside its directory. A signature covers the bytes of the manifest, so sign it
+again after a change. If a signature file exists, the command prints the warning
+signature_stale.
 
-With --json the output is one JSON document:
+With --json, the output is one JSON document:
 
   {"file": ..., "verdict": "in_sync", "changes", "written", "not_synced" or
    "written_in_part",
@@ -45,14 +43,13 @@ With --json the output is one JSON document:
    "to_review": [{"unit", "content_hash"}],
    "diagnostics": [...]}
 
-A file that was not read, because of a limit or because it cannot be opened,
-was not compared: "in_sync" is then never the verdict. With --write nothing
-is written, and the exit code is 2 (file_checks_skipped).
+If a file was not read, because of a limit or a read error, the verdict is never
+"in_sync". With --write, nothing is written and the exit code is 2
+(file_checks_skipped).
 
-A declared value that is not true can be one that the command must leave: the
-hash of a file that does not exist, or a line that cannot be edited exactly.
-The verdict is then "not_synced", or "written_in_part" when other changes were
-written, and the exit code is 1.
+Some incorrect fields cannot be updated: the hash of a file that does not exist, or
+a line that cannot be edited exactly. The verdict is then "not_synced", or
+"written_in_part" if other changes were written, and the exit code is 1.
 
 `
 
@@ -137,8 +134,8 @@ func runSync(app *App, fs *flag.FlagSet, args []string, now func() time.Time) in
 	asJSON := fs.Bool("json", false, "print one JSON document")
 	limits := limitFlags(fs)
 	withHelp(fs, syncHelp+exitCodesHelp(
-		"there is nothing to change, or the changes were written",
-		"there are changes and --write was not given, which is how a CI job finds a manifest that was\n     not synced; or a field that is not true was left as it is; or the manifest is invalid"))
+		"the manifest is in sync, or the changes were written",
+		"there are changes and --write is not set, an incorrect field cannot be updated, or the manifest\n     is invalid"))
 	positional, exit, stop := app.parseInterleaved(fs, args)
 	if stop {
 		return exit
@@ -175,7 +172,7 @@ func runSync(app *App, fs *flag.FlagSet, args []string, now func() time.Time) in
 	// and finding nothing says nothing.
 	if !plan.Complete() && (*write || len(changes) == 0 && plan.Settled()) {
 		return app.failWith("sync", *asJSON, path, refuse(ExitUsage, string(diag.FileChecksSkipped),
-			"%s: not every file was read, so the manifest was not synced; %s", path, notReadHelp), ds)
+			"%s: the manifest was not synced, because some files were not read; %s", path, notReadHelp), ds)
 	}
 	out := syncJSON{File: path, Verdict: verdictInSync, Changes: changes, ToReview: toReview(plan), Diagnostics: ds}
 	exit = ExitOK
@@ -215,19 +212,19 @@ func runSync(app *App, fs *flag.FlagSet, args []string, now func() time.Time) in
 	writeChanges(app.out(), path, changes)
 	writeDiagnostics(app.out(), path, out.Diagnostics)
 	for _, r := range out.ToReview {
-		app.outf("%s: unit %s: the content changed; read it, then: %s\n", path, r.Unit, acceptLine(path, r))
+		app.outf("%s: unit %s: the content changed; review it, then run: %s\n", path, r.Unit, acceptLine(path, r))
 	}
 	switch out.Verdict {
 	case verdictInSync:
-		app.outf("%s: in sync, nothing to change\n", path)
+		app.outf("%s: in sync\n", path)
 	case verdictChanges:
 		app.outf("%s: %s, not written; write with --write\n", path, plural(len(changes), "change"))
 	case verdictWritten:
 		app.outf("%s: %s written\n", path, plural(len(changes), "change"))
 	case verdictNotSynced:
-		app.outf("%s: not in sync: a field that is not true was left as it is\n", path)
+		app.outf("%s: not in sync: an incorrect field cannot be updated\n", path)
 	case verdictWrittenInPart:
-		app.outf("%s: %s written; not in sync: a field that is not true was left as it is\n", path, plural(len(changes), "change"))
+		app.outf("%s: %s written; not in sync: an incorrect field cannot be updated\n", path, plural(len(changes), "change"))
 	}
 	return exit
 }

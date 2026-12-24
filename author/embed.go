@@ -67,7 +67,7 @@ func (c *Client) EmbedUnits(ctx context.Context, units []UnitText) ([]Embedded, 
 		decision := u.decide()
 		if !decision.Send {
 			c.count(func(use *Usage) { use.HeldBack++ })
-			return make([]Embedded, len(units)), &NotSentError{Code: CodeHeldBack, Reasons: decision.Reasons, Message: "the unit's own policy holds its text back"}
+			return make([]Embedded, len(units)), &NotSentError{Code: CodeHeldBack, Reasons: decision.Reasons, Message: "the policy of the unit denies sending its text"}
 		}
 		texts[i] = embedText{text: u.Text, uncached: slices.ContainsFunc(u.Policies, func(p Policy) bool { return p.uncached })}
 	}
@@ -94,7 +94,7 @@ func (c *Client) embed(ctx context.Context, op Operation, texts []embedText, bef
 	out := make([]Embedded, len(texts))
 	switch {
 	case c.Embedder == nil:
-		return out, &NotSentError{Code: CodeNotConfigured, Message: "the provider has no embeddings"}
+		return out, &NotSentError{Code: CodeNotConfigured, Message: "the provider does not support embeddings"}
 	case strings.TrimSpace(c.EmbedModel) == "":
 		return out, &NotSentError{Code: CodeNotConfigured, Message: "no embedding model is configured"}
 	}
@@ -159,7 +159,7 @@ func (c *Client) embed(ctx context.Context, op Operation, texts []embedText, bef
 		for n, vector := range vectors {
 			if !accept(vector) {
 				out[batch[n]].Tried = true
-				refused = &RefusedError{Operation: string(op), Violations: []Violation{{Code: CodeVectorInvalid, Message: "the provider gave a vector that cannot be used"}}}
+				refused = &RefusedError{Operation: string(op), Violations: []Violation{{Code: CodeVectorInvalid, Message: "the provider returned an invalid embedding"}}}
 				continue
 			}
 			i := batch[n]
@@ -200,7 +200,7 @@ func (c *Client) embedCall(ctx context.Context, op Operation, texts []embedText,
 		return nil, callError(op, err)
 	}
 	if resp == nil || len(resp.Embeddings) != len(batch) {
-		return nil, &RefusedError{Operation: string(op), Violations: []Violation{{Code: CodeVectorInvalid, Message: "the provider did not give one vector for each text"}}}
+		return nil, &RefusedError{Operation: string(op), Violations: []Violation{{Code: CodeVectorInvalid, Message: "the provider did not return one embedding per text"}}}
 	}
 	var input *uint64
 	if resp.Usage != nil {

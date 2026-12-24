@@ -144,10 +144,10 @@ type Digest struct {
 func Parse(algorithm, value string) (Digest, error) {
 	a := Algorithm(algorithm)
 	if !a.Supported() {
-		return Digest{}, &Error{Code: CodeAlgorithmUnsupported, Detail: fmt.Sprintf("algorithm %q is not sha256, sha384 or sha512", algorithm)}
+		return Digest{}, &Error{Code: CodeAlgorithmUnsupported, Detail: fmt.Sprintf("unsupported algorithm %q; must be sha256, sha384 or sha512", algorithm)}
 	}
 	if len(value) != a.hexLen() {
-		return Digest{}, &Error{Code: CodeValueMalformed, Detail: fmt.Sprintf("a %s digest has %d hex digits, the value has %d characters", a, a.hexLen(), len(value))}
+		return Digest{}, &Error{Code: CodeValueMalformed, Detail: fmt.Sprintf("a %s digest has %d hex digits, but the value has %d characters", a, a.hexLen(), len(value))}
 	}
 	for i := 0; i < len(value); i++ {
 		c := value[i]
@@ -222,5 +222,5 @@ func (e *Error) Error() string {
 func (e *Error) Unwrap() error { return e.Err }
 
 func unsupported(a Algorithm) *Error {
-	return &Error{Code: CodeAlgorithmUnsupported, Detail: fmt.Sprintf("algorithm %q is not sha256, sha384 or sha512", string(a))}
+	return &Error{Code: CodeAlgorithmUnsupported, Detail: fmt.Sprintf("unsupported algorithm %q; must be sha256, sha384 or sha512", string(a))}
 }

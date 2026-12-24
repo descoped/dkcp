@@ -18,79 +18,73 @@ import (
 
 func queryCommand() *Command { return newQueryCommand(time.Now, networkFetcher) }
 
-const queryHelp = `The command ranks the units of a manifest for a question and prints which to
-load. Nothing but the manifest and the manifests it includes is read: no unit
-file, no network. --federation-scope declared adds the manifests it declares, and
---scorer hybrid asks an embedding model. A
-path in the output is relative to the directory of the manifest.
+const queryHelp = `Ranks the units of a manifest against a query and prints the matching units. The
+command reads the manifest and its included manifests. It reads no unit files,
+except summary files with --scorer hybrid, and uses the network only with --fetch
+and --scorer hybrid. Paths in the output are relative to the directory of the
+manifest.
 
-The arguments that are not flags are the question, with or without quotes.
-Put "--" before a word that starts with a dash. The question is split on
-white space, punctuation at both ends of a word is dropped, and each word is
-one search term. A term scores 5 when a trigger of the unit contains it, 3 when the
-intent does, and 1 when the id, the path or an alias does. --term gives a
-search term as it is, with its spaces; give --term or a question, not both.
-With neither, every unit that passes the filters is a result with score 0.
+All arguments that are not flags form the query, with or without quotes. Put "--"
+before a word that starts with a dash. The query is split at white space, and
+punctuation at both ends of a word is removed. Each word is one term. A term in a
+trigger of a unit scores 5, in the intent 3, and in the id, the path or an alias 1.
+--term sets a term unchanged, including spaces, and cannot be combined with a
+query. Without a query and --term, every unit that passes the filters is a result
+with score 0.
 
-Results are in order of score. "load order" is the same units with each one
-after the units it depends on; it is printed when the two orders differ.
-The scorer is named in the output:
+Results are sorted by score. "load order" lists the same units with each unit after
+its dependencies; it is printed if it differs. Scorers:
 
-  guarded   the default for a question. A term of one or two characters, and
-            every term compared with a not_for entry, matches whole words
-            only, so that "I" and "a" do not decide the answer.
-  baseline  the default for --term: the text of the specification, substring
-            matching everywhere.
-  hybrid    an experiment that sends the question to a provider, see below.
+  guarded   default for a query. A term of one or two characters, and every
+            term that is compared with a not_for entry, matches whole words
+            only. "I" and "a" therefore do not affect the ranking.
+  baseline  default for --term. Substring matching for every term, as in the
+            text of the specification.
+  hybrid    experimental. Sends the query to an embedding provider, see below.
 
-A value of a filter that is empty is refused, because the filter would
-silently not apply. A unit that is left out has the code of the step that
-removed it; "dkcp explain <code>" says what a code means.
+An empty filter value is an error, because the filter would have no effect. Each
+excluded unit has the code of the step that excluded it; run "dkcp explain <code>"
+for its description.
 
-The command makes no trust decision. It does not look at the signature of
-the manifest ("dkcp verify" does) and does not know who wrote it. A result
-says that a unit fits the question, not that its content is right or may be
-loaded. The filters, --sensitivity-max among them, are for navigation and
+The command makes no trust decision. It does not verify the signature of the
+manifest; run "dkcp verify". A result means that a unit matches the query, not that
+its content is correct or may be loaded. The filters, including --sensitivity-max,
 are not access control (SPEC 15.9).
 
-A manifest with an error is not queried. Warnings about the manifest are not
-printed; run "dkcp validate".
+A manifest with a validation error is not queried. Warnings about the manifest are
+not printed; run "dkcp validate".
 
-A manifest that includes others is composed first (SPEC 3.11), and the
-composed manifest is queried: its includes, overrides and excludes apply, and
-"included from" names the manifest that declares a unit. An include is read
-from the directory of the manifest, or from the one --root names, and never
-from outside it. When the composition fails (an include is missing, does not
-match its manifest_hash or includes itself in a cycle), there is no answer:
-the exit code is 2, with the code of the error. Warnings of the composition
-are printed. A manifest_hash that is not declared is no warning here, because
-the command makes no trust decision.
+If a manifest includes others, the command queries the composed manifest (SPEC
+3.11), with its includes, overrides and excludes. "included from" names the
+manifest that declares a unit. Included manifests must be inside the directory of
+the manifest, or inside --root. If the composition fails (missing include,
+manifest_hash mismatch, cycle), the exit code is 2, with the code of the error.
+Warnings of the composition are printed, except for a missing manifest_hash.
 
-With --federation-scope declared the question is also asked of the manifests in
-the manifests block (SPEC 15.8), one hop. The units of all of them are ranked
-together, by the same filters, scorer, budget and limit; at equal score the
-units of the manifest itself come first, then the others in the order their
-manifests are declared. A result from another manifest names it in
-"source_manifest", and its path is relative to where that manifest was read.
+--federation-scope declared also queries the federated manifests that the manifest
+declares (SPEC 15.8), one level deep. All units are ranked together, with the same
+filters, scorer, budget and limit. At equal score, the units of the manifest itself
+are first, then the federated manifests in the order of their declaration. A result
+from a federated manifest has "source_manifest", and its path is relative to that
+manifest.
 
-Only local mirrors are read: files of the project, whatever the trust tier of
-the manifest is. With --fetch the url of a manifest without a mirror is
-requested, over HTTPS and from public addresses only. The trust tier of the
-manifest that is queried must then be trusted (--allowlist, --origin); for any
-other nothing is requested. This scope is the one place where trust is decided
-here: each declared manifest is tiered by its own signature, and the tier is
-shown with its units. One with the tier failed or with a validation error is not
-used. What the trust decision about a used one warns of is among the warnings,
-and so is governed_attestation_weaker: a declared manifest that governs this one
-requires more attestation than this one does.
+By default, only local mirrors are read, in every trust tier of the manifest.
+--fetch requests the url of each federated manifest without a mirror, over HTTPS
+and from public addresses only. The manifest must then have the trust tier trusted
+(--allowlist, --origin); otherwise no request is made. The trust tier of each
+federated manifest is evaluated from its own signature and printed with its
+results. A federated manifest with the tier failed or with a validation error is
+not used. The warnings include the trust warnings of each used manifest, and
+governed_attestation_weaker: a federated manifest that governs this one requires
+more attestation than this one does.
 
-An answer that lacks a declared manifest says so: federation_scope_local when
-none took part, federation_scope_partial when some did not. When such an answer
-has no result, the exit code is 2, because the unit may be in a manifest that
-was not read. "dkcp federation" says what became of each.
+If federated manifests are missing from the search, the output has the warning
+federation_scope_local (all are missing) or federation_scope_partial (some are
+missing). Without a result, the exit code is then 2 and not 1, because a manifest
+that was not read may contain a matching unit. "dkcp federation" reports the
+status of each manifest.
 
-With --json the output is one JSON document, the response of the query
-engine:
+With --json, the output is one JSON document, the response of the query engine:
 
   {"scoring": ..., "results": [{"unit_id", "score", "path", "token_estimate",
    "summary_unit", "match_reason", "matched_alias", "caution",
@@ -100,16 +94,17 @@ engine:
    "budget_exact": ..., "budget_used": ..., "warnings": [...],
    "manifests": [{"id", "read_from", "tier", "tier_reasons"}]}
 
-"manifests" is there with --federation-scope declared only: the declared
-manifests that took part. An entry of "load_order" from one of them is written
-as "id-of-the-manifest#id-of-the-unit".
+"manifests" is present only with --federation-scope declared and contains the
+federated manifests that were queried. A unit of a federated manifest has the form
+"<manifest id>#<unit id>" in "load_order".
 
-With --scorer hybrid the document has "semantic": {"min_similarity",
+With --scorer hybrid, the document also has "semantic": {"min_similarity",
 "units_without_similarity"} and "hybrid": {"provider", "model", "base_url",
-"index", "calls", "cache_hits"} too, and each result "ranks": {"lexical_rank",
-"lexical_score", "semantic_rank", "similarity"}, null where it has none.
+"index", "calls", "cache_hits"}. Each result has "ranks": {"lexical_rank",
+"lexical_score", "semantic_rank", "similarity"}, null for a ranking that does not
+contain the unit.
 
-or, when there is no answer:
+If the query fails:
 
   {"error": {"code", "message"}, "diagnostics": [...]}
 ` + hybridHelp
@@ -120,8 +115,8 @@ or, when there is no answer:
 func newQueryCommand(now func() time.Time, fetcher openFetcher) *Command {
 	return &Command{
 		Name:    "query",
-		Summary: "Find the units of a manifest that answer a question.",
-		Usage:   "[flags] <question>\n       dkcp query [flags] --term <term>...",
+		Summary: "Rank the units of a manifest against a query.",
+		Usage:   "[flags] <query>\n       dkcp query [flags] --term <term>...",
 		Run: func(app *App, fs *flag.FlagSet, args []string) int {
 			return runQuery(app, fs, args, now, fetcher)
 		},
@@ -142,26 +137,26 @@ type requestFlags struct {
 
 func addRequestFlags(fs *flag.FlagSet) *requestFlags {
 	f := &requestFlags{}
-	f.rootDir = fs.String("root", "", "the `directory` that holds the manifest and the manifests it includes (default: the directory of the manifest)")
-	f.scorer = fs.String("scorer", "", "the `scorer`: guarded, baseline or hybrid, an experiment that sends the question to a provider (default: guarded for a question, baseline for explicit terms)")
-	f.audience = fs.String("audience", "", "only units whose audience has this `value`, such as agent or developer")
-	f.scope = fs.String("scope", "", "only units with this `scope`: global, project or module")
-	f.kind = fs.String("kind", "", "only units of this `kind`, such as knowledge or skill (not in the specification)")
-	f.format = fs.String("format", "", "only units that declare this `format`, such as markdown (not in the specification)")
-	f.sensitivity = fs.String("sensitivity-max", "", "leave out units above this `level`: public, internal, confidential or restricted. A unit whose level is not known is left out too")
-	fs.Var(&f.capabilities, "has-capability", "a `capability` the agent has; may be repeated. Units that require another are left out. Give \"\" alone for an agent that has none")
+	f.rootDir = fs.String("root", "", "root `directory` that contains the manifest and its included manifests (default: the directory of the manifest)")
+	f.scorer = fs.String("scorer", "", "`scorer`: guarded, baseline or hybrid (experimental, sends the query to an embedding provider). Default: guarded for a query, baseline for --term")
+	f.audience = fs.String("audience", "", "include only units with this audience `value`, such as agent or developer")
+	f.scope = fs.String("scope", "", "include only units with this `scope`: global, project or module")
+	f.kind = fs.String("kind", "", "include only units of this `kind`, such as knowledge or skill (extension of dkcp)")
+	f.format = fs.String("format", "", "include only units with this `format`, such as markdown (extension of dkcp)")
+	f.sensitivity = fs.String("sensitivity-max", "", "exclude units above this sensitivity `level`: public, internal, confidential or restricted. Units with an unknown level are also excluded")
+	fs.Var(&f.capabilities, "has-capability", "`capability` of the agent; repeatable. Units that require another capability are excluded. For an agent without capabilities, set \"\"")
 	// Switches, not booleans that default to true: "--exclude-deprecated
 	// false" would leave the filter on and make "false" a word of the
 	// question.
-	f.deprecated = fs.Bool("include-deprecated", false, "keep deprecated units, which are left out by default")
-	f.stale = fs.Bool("exclude-stale", false, "leave out units that are stale by their freshness_policy")
-	f.asOf = fs.String("as-of", "", "the `date` (YYYY-MM-DD) or RFC 3339 time a unit must be active at (default: today, UTC)")
-	f.allTemporal = fs.Bool("include-all-temporal", false, "keep units outside their validity window and superseded ones, and show the window")
-	f.limit = fs.Int("limit", query.DefaultLimit, "the most results; 0 for no limit. With --max-token-budget there is no limit unless this is given")
-	f.budget = fs.Int64("max-token-budget", 0, "the most `tokens` the results may cost together (default: no budget)")
-	f.noSummaries = fs.Bool("no-summaries", false, "with a budget: do not return the summary unit of a unit that does not fit")
-	f.missing = fs.String("on-missing-estimate", "", "with a budget, for a unit that declares no token_estimate: the `choice` include (at cost 0, the default), size_bytes (a quarter of its size) or exclude (as size_bytes, and a unit without a size is left out)")
-	f.now = fs.String("now", "", "the evaluation `time`, in RFC 3339 (2026-12-01T08:00:00Z); default: the current time")
+	f.deprecated = fs.Bool("include-deprecated", false, "include deprecated units, which are excluded by default")
+	f.stale = fs.Bool("exclude-stale", false, "exclude units that are stale by their freshness_policy")
+	f.asOf = fs.String("as-of", "", "evaluation `date` (YYYY-MM-DD) or RFC 3339 time for validity windows (default: today, UTC)")
+	f.allTemporal = fs.Bool("include-all-temporal", false, "include superseded units and units outside their validity window, and print the window")
+	f.limit = fs.Int("limit", query.DefaultLimit, "maximum number of results; 0 = unlimited. With --max-token-budget, the default is unlimited")
+	f.budget = fs.Int64("max-token-budget", 0, "maximum total of token_estimate over all results, in `tokens` (default: no budget)")
+	f.noSummaries = fs.Bool("no-summaries", false, "with a budget: do not replace a unit that exceeds the budget with its summary unit")
+	f.missing = fs.String("on-missing-estimate", "", "with a budget: `policy` for units without token_estimate: include (counts as 0; default), size_bytes (counts as size_bytes / 4) or exclude (as size_bytes, but excludes units without size_bytes)")
+	f.now = fs.String("now", "", "evaluation `time`, in RFC 3339, such as 2026-12-01T08:00:00Z (default: the current time)")
 	return f
 }
 
@@ -174,7 +169,7 @@ func (f *requestFlags) request(fs *flag.FlagSet, clock func() time.Time, more ..
 	// the caller meant to leave out.
 	for _, name := range append([]string{"root", "scorer", "audience", "scope", "kind", "format", "sensitivity-max", "as-of", "on-missing-estimate", "now"}, more...) {
 		if set[name] && fs.Lookup(name).Value.String() == "" {
-			return query.Request{}, refuse(ExitUsage, CodeUsage, "--%s is empty; leave the flag out if it is not meant", name)
+			return query.Request{}, refuse(ExitUsage, CodeUsage, "--%s is empty; set a value or omit the flag", name)
 		}
 	}
 	at, r := evaluationTime(clock, *f.now)
@@ -258,7 +253,7 @@ func readQueried(path, rootDir string, at time.Time) (queriedManifest, *refusal,
 		defer cancel()
 		var failed *composed.Failure
 		if q.resolved, failed = composed.Resolve(ctx, root, name, data, at); failed != nil {
-			return none, refuse(ExitUsage, failed.Code, "the composition of %s cannot be used, so the manifest was not queried: %s",
+			return none, refuse(ExitUsage, failed.Code, "the composition of %s failed, and the manifest was not queried: %s",
 				path, failed.Message), failed.Diagnostics
 		}
 		q.m = q.resolved.Manifest
@@ -268,18 +263,18 @@ func readQueried(path, rootDir string, at time.Time) (queriedManifest, *refusal,
 
 func runQuery(app *App, fs *flag.FlagSet, args []string, now func() time.Time, fetcher openFetcher) int {
 	var given listFlag
-	path := fs.String("manifest", defaultManifest, "the manifest `file`")
-	fs.Var(&given, "term", "a search `term`, used as given in place of a question; may be repeated")
+	path := fs.String("manifest", defaultManifest, "manifest `file`")
+	fs.Var(&given, "term", "query `term`, used unchanged instead of a query; repeatable")
 	qf := addRequestFlags(fs)
-	scopeFlag := fs.String("federation-scope", "", "the `scope` local or declared: the manifest alone, or also the manifests it declares, from their local mirrors (default: local)")
+	scopeFlag := fs.String("federation-scope", "", "`scope`: local (this manifest) or declared (also its federated manifests, from their local mirrors) (default: local)")
 	tf := addTrustFlags(fs)
 	hybridSettings := addHybridFlags(fs)
-	showExcluded := fs.Bool("show-excluded", false, "list every unit that was left out, with its code; --json always does")
+	showExcluded := fs.Bool("show-excluded", false, "list every excluded unit with its code; always included with --json")
 	asJSON := fs.Bool("json", false, "print one JSON document")
 	withHelp(fs, queryHelp+exitCodesHelp(
-		"at least one unit answers the question",
-		"no unit does: no term matched, or the filters, the validity windows or the budget left out every unit")+
-		"An answer without a result that lacks a declared manifest is exit code 2 too.\n")
+		"at least one result",
+		"no results: no term matched, or the filters, the validity windows or the budget excluded every\n     unit")+
+		"\nWithout results, the exit code is also 2 if a federated manifest was not queried.\n")
 	positional, exit, stop := app.parseInterleaved(fs, args)
 	if stop {
 		return exit
@@ -296,7 +291,7 @@ func runQuery(app *App, fs *flag.FlagSet, args []string, now func() time.Time, f
 	for _, name := range []string{"fetch", "allowlist", "origin"} {
 		// Without the scope the flag would silently do nothing.
 		if set[name] && !declared {
-			return out.refuse(refuse(ExitUsage, CodeUsage, "--%s is for --federation-scope declared", name), nil)
+			return out.refuse(refuse(ExitUsage, CodeUsage, "--%s requires --federation-scope declared", name), nil)
 		}
 	}
 	if r := searchTerms(&req, positional, given); r != nil {
@@ -309,7 +304,7 @@ func runQuery(app *App, fs *flag.FlagSet, args []string, now func() time.Time, f
 	}
 	if settings != nil {
 		if len(positional) == 0 {
-			return out.refuse(refuse(ExitUsage, CodeUsage, "--scorer %s needs a question; it does not take --term", query.ScorerHybrid), nil)
+			return out.refuse(refuse(ExitUsage, CodeUsage, "--scorer %s requires a query and does not support --term", query.ScorerHybrid), nil)
 		}
 		req.Semantic = noSemantic()
 	}
@@ -372,7 +367,7 @@ func searchTerms(req *query.Request, question, explicit []string) *refusal {
 	var asked *string
 	switch {
 	case len(question) > 0 && len(explicit) > 0:
-		return refuse(ExitUsage, CodeUsage, "give a question or --term, not both")
+		return refuse(ExitUsage, CodeUsage, "a query and --term are mutually exclusive")
 	case len(question) > 0:
 		text := strings.Join(question, " ")
 		asked = &text
@@ -493,7 +488,7 @@ func (o queryOutput) answer(req *query.Request, resp *query.Response) int {
 	} else if unknown {
 		o.text(o.app.err(), req, resp)
 		return o.app.fail("query", false, refuse(ExitUsage, o.federated.code(resp),
-			"no unit that was read answers the query, and a declared manifest took no part"))
+			"no results, and at least one federated manifest was not queried"))
 	} else {
 		o.text(o.app.out(), req, resp)
 	}
@@ -530,12 +525,12 @@ func (o queryOutput) text(app terminal, req *query.Request, resp *query.Response
 		units += fmt.Sprintf(" of %s", plural(1+len(o.federated.manifests), "manifest"))
 	}
 	if len(resp.Results) == 0 {
-		app.printf("%s: none of %s answers the query, scorer %s [%s]\n", o.file, units, resp.Scoring, CodeNoResults)
+		app.printf("%s: 0 results from %s, scorer %s [%s]\n", o.file, units, resp.Scoring, CodeNoResults)
 	} else {
 		app.printf("%s: %s from %s, scorer %s\n", o.file, plural(len(resp.Results), "result"), units, resp.Scoring)
 	}
 	if len(req.Terms) == 0 {
-		app.printf("terms: none, so every unit that passes the filters has score 0\n")
+		app.printf("terms: none; every unit that passes the filters has score 0\n")
 	} else {
 		quotedTerms := make([]string, len(req.Terms))
 		for i, term := range req.Terms {
@@ -544,9 +539,9 @@ func (o queryOutput) text(app terminal, req *query.Request, resp *query.Response
 		app.printf("terms: %s\n", strings.Join(quotedTerms, ", "))
 	}
 	if o.hybrid != nil {
-		app.printf("similar: %.3f or more, by %s\n", resp.Semantic.MinSimilarity, o.hybrid.settings.model())
+		app.printf("min similarity: %.3f, model %s\n", resp.Semantic.MinSimilarity, o.hybrid.settings.model())
 		if text := withoutVector(resp.Semantic.WithoutSimilarity); text != "" {
-			app.printf("vectors: %s\n", text)
+			app.printf("embeddings: %s\n", text)
 		}
 	}
 
@@ -574,7 +569,7 @@ func (o queryOutput) text(app terminal, req *query.Request, resp *query.Response
 			field("caution", r.Caution)
 		}
 		if r.SubstitutedFor != "" {
-			field("in place of", r.SubstitutedFor+", which does not fit the budget; the score and the match are those of that unit")
+			field("replaces", r.SubstitutedFor+", which exceeds the token budget; score and match are those of that unit")
 		}
 		if r.TokenEstimate != nil {
 			field("tokens", fmt.Sprint(*r.TokenEstimate))
@@ -605,7 +600,7 @@ func (o queryOutput) text(app terminal, req *query.Request, resp *query.Response
 		if *resp.BudgetExact {
 			app.printf("budget: %d of %d tokens used\n", *resp.BudgetUsed, *req.MaxTokenBudget)
 		} else {
-			app.printf("budget: at least %d of %d tokens used; a result declares no cost and is counted as 0\n", *resp.BudgetUsed, *req.MaxTokenBudget)
+			app.printf("budget: at least %d of %d tokens used; results without token_estimate count as 0\n", *resp.BudgetUsed, *req.MaxTokenBudget)
 		}
 	}
 	if order := resp.LoadOrder; !inRankOrder(order, resp.Results) {
@@ -616,7 +611,7 @@ func (o queryOutput) text(app terminal, req *query.Request, resp *query.Response
 		if o.showExcluded {
 			hint = ""
 		}
-		app.printf("left out: %s%s\n", countByCode(resp.Excluded), trusted(hint))
+		app.printf("excluded: %s%s\n", countByCode(resp.Excluded), trusted(hint))
 	}
 	if o.showExcluded {
 		for _, e := range resp.Excluded {
@@ -629,12 +624,12 @@ func (o queryOutput) text(app terminal, req *query.Request, resp *query.Response
 
 // ranksText says which part each ranking had in a hybrid score.
 func ranksText(r *query.Ranks) string {
-	words, similar := "none by words", "none by similarity"
+	words, similar := "keyword none", "semantic none"
 	if r.Lexical != nil {
-		words = fmt.Sprintf("%d by words (score %d)", *r.Lexical, r.LexicalScore)
+		words = fmt.Sprintf("keyword %d (score %d)", *r.Lexical, r.LexicalScore)
 	}
 	if r.Semantic != nil {
-		similar = fmt.Sprintf("%d by similarity", *r.Semantic)
+		similar = fmt.Sprintf("semantic %d", *r.Semantic)
 	}
 	if r.Similarity != nil {
 		similar += fmt.Sprintf(" (%.3f)", *r.Similarity)

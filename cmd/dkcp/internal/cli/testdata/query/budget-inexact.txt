@@ -5,6 +5,6 @@ terms: "authentication"
    path:          docs/api-auth.md
    matched:       trigger
 
-budget: at least 0 of 1500 tokens used; a result declares no cost and is counted as 0
-left out: 3 no_match, 1 deprecated, 1 outside_validity; --show-excluded lists them
-testdata/query/knowledge.yaml:29:5: warning budget_estimate_missing: unit 'api-auth': the cost is not known and was counted as 0, so the results may cost more than the budget (units[3].hints.token_estimate, unit api-auth)
+budget: at least 0 of 1500 tokens used; results without token_estimate count as 0
+excluded: 3 no_match, 1 deprecated, 1 outside_validity; --show-excluded lists them
+testdata/query/knowledge.yaml:29:5: warning budget_estimate_missing: unit 'api-auth': the token estimate is missing or invalid and counts as 0, so the results may exceed the budget (units[3].hints.token_estimate, unit api-auth)

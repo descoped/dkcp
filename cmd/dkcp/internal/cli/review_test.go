@@ -219,7 +219,7 @@ func TestReviewTokenFile(t *testing.T) {
 		if err != nil || got != token {
 			t.Errorf("through a symbolic link: %q, %v", got, err)
 		}
-		if warned := strings.Contains(warn.String(), "can be read by other users"); warned != modeIsKnown {
+		if warned := strings.Contains(warn.String(), "is readable by other users"); warned != modeIsKnown {
 			t.Errorf("through a symbolic link to a file others can read: warning %q", warn.String())
 		}
 		if strings.Contains(warn.String(), token) {

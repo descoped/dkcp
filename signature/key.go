@@ -83,7 +83,7 @@ func ParsePrivateKey(pemData []byte) (*PrivateKey, error) {
 	// pem.Decode also skips a block it cannot decode and returns the next one. A file with a damaged block and
 	// then a second key would load the second key without a word, so more than one block start is refused.
 	if bytes.Count(pemData, []byte("-----BEGIN")) != 1 {
-		return bad("the file does not hold exactly one PEM block")
+		return bad("the file does not contain exactly one PEM block")
 	}
 	block, rest := pem.Decode(pemData)
 	if block == nil {
@@ -102,7 +102,7 @@ func ParsePrivateKey(pemData []byte) (*PrivateKey, error) {
 		}
 		mldsaKey, err := mldsa.NewPrivateKey(mldsa.MLDSA65(), seeds[:mldsa.PrivateKeySize])
 		if err != nil {
-			return bad("the ML-DSA-65 seed is not usable")
+			return bad("the ML-DSA-65 seed is invalid")
 		}
 		ed := ed25519.NewKeyFromSeed(seeds[mldsa.PrivateKeySize:])
 		return &PrivateKey{algorithm: MLDSA65Ed25519, ed: ed, mldsa: mldsaKey}, nil
@@ -192,7 +192,7 @@ func (k *PrivateKey) MarshalPEM() ([]byte, error) {
 	}
 	der, err := hex.DecodeString(prefixHex)
 	if err != nil || !k.usable() {
-		return nil, &Error{Reason: ReasonKeyMalformed, Detail: "the key was not made by this package"}
+		return nil, &Error{Reason: ReasonKeyMalformed, Detail: "the key was not created by this package"}
 	}
 	if k.mldsa != nil {
 		der = append(der, k.mldsa.Bytes()...)
@@ -205,7 +205,7 @@ func (k *PrivateKey) MarshalPEM() ([]byte, error) {
 func (k *PrivateKey) sign(message []byte) ([]byte, error) {
 	row, registered := Lookup(k.algorithm)
 	if !registered || !k.usable() {
-		return nil, &Error{Reason: ReasonKeyMalformed, Detail: "the key was not made by this package"}
+		return nil, &Error{Reason: ReasonKeyMalformed, Detail: "the key was not created by this package"}
 	}
 	switch row.Construction {
 	case ConstructionEd25519Pure:

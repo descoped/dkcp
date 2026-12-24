@@ -22,4 +22,4 @@ terms: "how", "do", "i", "deploy"
    tokens:        400
 
 load order: cluster-setup, deploy-runbook, api-auth, deploy-tldr
-left out: 1 deprecated, 1 outside_validity; --show-excluded lists them
+excluded: 1 deprecated, 1 outside_validity; --show-excluded lists them

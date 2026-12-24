@@ -30,33 +30,31 @@ func statsCommand() *Command { return newStatsCommand(time.Now) }
 // output is the same lines without the terminal colours. Characters in
 // stored values that act on a terminal are escaped in both, see [printable].
 func newStatsCommand(now func() time.Time) *Command {
-	const statsHelp = `The statistics are read from the usage database, which dkcp mcp and dkcp render
-write when their usage log is on. The command only reads it. The renders are
-counted only when there are any. A render has no project, so --project does not
-limit their number.
+	const statsHelp = `Reports statistics from the local usage database, which "dkcp mcp" and "dkcp render"
+write if the usage log is enabled. The command is read-only. Renders are listed
+only if there are any. They have no project, so --project does not filter them.
 
-A usage database that does not exist is an answer, not a missing file: it
-says that nothing has been recorded, and the exit code is 1. A database
-that exists and cannot be read, or is not a usage database, is exit code 2,
-and so is a wrong --days or --since.
+If the usage database does not exist, no usage was recorded: the exit code is 1
+(no_data). If it cannot be read or is not a usage database, or if --days or --since
+is invalid, the exit code is 2.
 
-With --json a refusal is an object with "error" (the code) and "message";
-one about the database has "db_path" as well.
+With --json, an error is an object with "error" (the code) and "message", and
+"db_path" for an error of the database.
 
 `
 	return &Command{
 		Name:    "stats",
-		Summary: "Show usage statistics from the usage log (searches, units read, tokens saved).",
+		Summary: "Report local usage statistics (queries, fetched units, saved tokens).",
 		Usage:   "[--db <path>] [--days <n> | --since <when>] [--project <name>] [--json]",
 		Run: func(app *App, fs *flag.FlagSet, args []string) int {
-			db := fs.String("db", "", "the usage database (default: $"+usage.EnvPath+", else ~/.kcp/usage.db)")
-			days := fs.Int("days", defaultStatsDays, "count the events of the last `n` days")
-			since := fs.String("since", "", "count the events since `when`: a time (2026-12-01T08:00:00Z), a date (2026-12-01, UTC) or an age (36h, 7d)")
-			project := fs.String("project", "", "count the events of one project `name`")
+			db := fs.String("db", "", "usage database (default: $"+usage.EnvPath+", or ~/.kcp/usage.db)")
+			days := fs.Int("days", defaultStatsDays, "report the last `n` days")
+			since := fs.String("since", "", "start of the period: `when` is a time (2026-12-01T08:00:00Z), a date (2026-12-01, UTC) or an age (36h, 7d)")
+			project := fs.String("project", "", "report only the project with this `name`")
 			asJSON := fs.Bool("json", false, "print JSON")
 			withHelp(fs, statsHelp+exitCodesHelp(
-				"the statistics were printed, also when the period has no events",
-				"there is no usage database at the path: nothing has been recorded (no_data)"))
+				"the statistics were printed, also for a period without events",
+				"the usage database does not exist (no_data)"))
 			positional, exit, stop := app.parseInterleaved(fs, args)
 			if stop {
 				return exit
@@ -76,7 +74,7 @@ one about the database has "db_path" as well.
 			if path == "" {
 				var err error
 				if path, err = usage.DefaultPath(); err != nil {
-					return fail(refuse(ExitUsage, CodeUsage, "%v; give the usage database with --db", err))
+					return fail(refuse(ExitUsage, CodeUsage, "%v; set the usage database with --db", err))
 				}
 			}
 			// A database that does not exist is an answer: nothing has been
@@ -121,10 +119,10 @@ func periodError(format string, a ...any) *refusal {
 func periodOf(now time.Time, days int, daysSet bool, since string) (statsPeriod, *refusal) {
 	if since == "" {
 		if days < 1 {
-			return statsPeriod{}, periodError("--days must be 1 or more, got %d", days)
+			return statsPeriod{}, periodError("--days must be at least 1, got %d", days)
 		}
 		if days > maxPeriodDays {
-			return statsPeriod{}, periodError("--days %d is more than %d days", days, maxPeriodDays)
+			return statsPeriod{}, periodError("--days %d exceeds the maximum of %d days", days, maxPeriodDays)
 		}
 		// Calendar days in the local time zone, as upstream counts them.
 		start := now.AddDate(0, 0, -days)
@@ -134,7 +132,7 @@ func periodOf(now time.Time, days int, daysSet bool, since string) (statsPeriod,
 		return statsPeriod{since: start, days: days}, nil
 	}
 	if daysSet {
-		return statsPeriod{}, periodError("--days and --since cannot be used together")
+		return statsPeriod{}, periodError("--days and --since are mutually exclusive")
 	}
 	t, err := parseSince(now, since)
 	if err != nil {
@@ -149,7 +147,7 @@ func periodOf(now time.Time, days int, daysSet bool, since string) (statsPeriod,
 func checkStart(now, start time.Time) error {
 	switch {
 	case start.After(now):
-		return errors.New("starts after the present time")
+		return errors.New("starts after the current time")
 	case start.UTC().Year() < 1:
 		return errors.New("starts before the year 1")
 	}
@@ -171,7 +169,7 @@ func parseSince(now time.Time, s string) (time.Time, *refusal) {
 		// Digits only: Atoi would also take a sign.
 		if d, err := strconv.Atoi(n); err == nil && d >= 0 && !strings.ContainsAny(n, "+-") {
 			if d > maxPeriodDays {
-				return time.Time{}, periodError("--since %q is more than %d days", s, maxPeriodDays)
+				return time.Time{}, periodError("--since %q exceeds the maximum of %d days", s, maxPeriodDays)
 			}
 			age, isAge = time.Duration(d)*24*time.Hour, true
 		}
@@ -208,8 +206,8 @@ func statsFailure(app *App, path string, asJSON bool, err error) int {
 	code, message, exit := string(usage.CodeOf(err)), err.Error(), ExitUsage
 	text := message
 	if errors.Is(err, usage.ErrNoData) || code == string(usage.CodeNoData) {
-		message, exit = "No usage data found. Start a server with its usage log on to collect it.", ExitFindings
-		text = "No usage data at " + path + ". Start a server with its usage log on to collect it."
+		message, exit = "No usage data found. Run \"dkcp mcp\" with --usage-log to collect it.", ExitFindings
+		text = "No usage data at " + path + ". Run \"dkcp mcp\" with --usage-log to collect it."
 	}
 	if code == "" {
 		code = string(usage.CodeDatabaseUnusable)

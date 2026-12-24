@@ -16,22 +16,22 @@ import (
 	"github.com/descoped/dkcp/manifest"
 )
 
-const hashHelp = `Without --check the command prints the content hash of each path, a file or
-a directory, exactly as a unit's content_hash is computed (SPEC 4.21.1):
+const hashHelp = `Without --check, computes the content hash of each file or directory with the
+algorithm of content_hash (SPEC 4.21.1), and prints:
 
   algorithm:hex  path
 
-The paths are relative to --root, and no read leaves that directory: a path
-or a symbolic link that points outside it is refused.
+Paths are relative to --root. A path or a symbolic link that leaves that directory
+is refused.
 
-With --check the argument is a manifest. Every content_hash a unit declares
-is verified against the content beside the manifest. Each one that does not
-verify is printed with its code, and then one summary line:
+With --check, the argument is a manifest. The command verifies every declared
+content_hash against the content in the directory of the manifest. It prints one
+line for each failure, and a summary line:
 
   file:line:column: error code: message
   file: 3 of 4 content hashes verified
 
-With --json the output is one JSON document. Without --check:
+With --json, the output is one JSON document. Without --check:
 
   {"root": ..., "results": [{"path", "algorithm", "value"} or {"path", "error", "message"}]}
 
@@ -41,34 +41,33 @@ With --check:
    "units": [{"unit", "path", "line", "column", "status", "code", "message",
               "declared": {"algorithm", "value"}, "observed": {...}, "hints": [...]}]}
 
-"status" is "verified", "mismatch" or "error"; a unit with any status but
-"verified" is not verified.
+"status" is "verified", "mismatch" or "error".
 
-Content that several units name is read once. When the units together need
-more than --max-hash-bytes or --max-hash-entries allow, there is no answer:
-the exit code is 2, with content_hash_budget_exceeded.
+The content of a path that several units share is read once. If the units exceed
+--max-hash-bytes or --max-hash-entries, the exit code is 2
+(content_hash_budget_exceeded).
 
 `
 
 func hashCommand() *Command {
 	return &Command{
 		Name:    "hash",
-		Summary: "Print the content hash of files and directories, or check the hashes a manifest declares.",
+		Summary: "Compute or verify content hashes.",
 		Usage:   "[--algorithm <name>] [--root <dir>] [--max-file-bytes <n>] [--max-unit-entries <n>] [--json] <path>...\n       dkcp hash --check [--max-file-bytes <n>] [--max-unit-entries <n>] [--max-hash-bytes <n>] [--max-hash-entries <n>] [--json] [knowledge.yaml]",
 		Run:     runHash,
 	}
 }
 
 func runHash(app *App, fs *flag.FlagSet, args []string) int {
-	algorithm := fs.String("algorithm", string(integrity.SHA256), "the hash algorithm: "+hashAlgorithmList())
-	rootDir := fs.String("root", "", "the `directory` the paths are relative to and that no read leaves (default: the current directory)")
-	check := fs.Bool("check", false, "verify every content_hash the manifest declares")
+	algorithm := fs.String("algorithm", string(integrity.SHA256), "hash algorithm: "+hashAlgorithmList())
+	rootDir := fs.String("root", "", "root `directory` of the paths; paths outside it are refused (default: the current directory)")
+	check := fs.Bool("check", false, "verify every content_hash that a manifest declares")
 	asJSON := fs.Bool("json", false, "print one JSON document")
 	limit := maxFileFlag(fs, "")
 	budget := budgetFlags(fs, "with --check: ")
 	withHelp(fs, hashHelp+exitCodesHelp(
-		"every hash was computed; with --check, every declared content_hash verified",
-		"with --check: a declared content_hash did not verify, or the manifest is refused. Never without --check, which asks no question: a path that cannot be hashed is exit code 2"))
+		"all hashes were computed; with --check, all declared hashes were verified",
+		"with --check: a content_hash was not verified, or the manifest is invalid. Without --check, a path\n     that cannot be hashed exits with code 2"))
 	positional, exit, stop := app.parseInterleaved(fs, args)
 	if stop {
 		return exit
@@ -88,9 +87,9 @@ func runHash(app *App, fs *flag.FlagSet, args []string) int {
 		switch {
 		case set["algorithm"] || set["root"]:
 			return app.fail("hash", *asJSON, refuse(ExitUsage, CodeUsage,
-				"--check takes the algorithm of each content_hash and the directory of the manifest; --algorithm and --root do not apply"))
+				"--algorithm and --root cannot be used with --check, which uses the algorithm of each content_hash and the directory of the manifest"))
 		case len(positional) > 1:
-			return app.fail("hash", *asJSON, refuse(ExitUsage, CodeUsage, "--check takes one manifest at most, got %d", len(positional)))
+			return app.fail("hash", *asJSON, refuse(ExitUsage, CodeUsage, "--check accepts at most one manifest, got %d", len(positional)))
 		}
 		path := defaultManifest
 		if len(positional) == 1 {
@@ -103,7 +102,7 @@ func runHash(app *App, fs *flag.FlagSet, args []string) int {
 	}
 
 	if set["max-hash-bytes"] || set["max-hash-entries"] {
-		return app.fail("hash", *asJSON, refuse(ExitUsage, CodeUsage, "--max-hash-bytes and --max-hash-entries need --check"))
+		return app.fail("hash", *asJSON, refuse(ExitUsage, CodeUsage, "--max-hash-bytes and --max-hash-entries require --check"))
 	}
 	alg := integrity.Algorithm(*algorithm)
 	if !alg.Supported() {
@@ -111,7 +110,7 @@ func runHash(app *App, fs *flag.FlagSet, args []string) int {
 			"unknown algorithm %q: %s", *algorithm, hashAlgorithmList()))
 	}
 	if len(positional) == 0 {
-		return app.fail("hash", *asJSON, refuse(ExitUsage, CodeUsage, "name at least one file or directory, or give --check"))
+		return app.fail("hash", *asJSON, refuse(ExitUsage, CodeUsage, "at least one file or directory is required, or --check"))
 	}
 	dir := *rootDir
 	if dir == "" {
@@ -318,7 +317,7 @@ func verifyContentHashes(ctx context.Context, manifestPath string, m *manifest.M
 			res.Message = "the content_hash is not a mapping of algorithm and value"
 		case !hasPath || path == "":
 			res.Status, res.Code = string(integrity.StatusError), CodeUnitPathUnusable
-			res.Message = "the unit has no usable path, so there is no content to hash"
+			res.Message = "the unit has no usable path"
 		default:
 			h := u.ContentHash.Value()
 			v := hasher.Verify(ctx, root, path, integrity.Digest{
@@ -326,7 +325,7 @@ func verifyContentHashes(ctx context.Context, manifestPath string, m *manifest.M
 			})
 			if v.Code == integrity.CodeBudgetExceeded {
 				limit, most := hasher.Budget.Exceeded()
-				return nil, refuse(ExitUsage, v.Code, "verifying the content hashes of %s needs more than %d %s; raise %s", manifestPath, most, limit, budgetFlag(limit))
+				return nil, refuse(ExitUsage, v.Code, "the content hashes of %s exceed the limit of %d %s; raise %s", manifestPath, most, limit, budgetFlag(limit))
 			}
 			res.Status, res.Code, res.Hints = string(v.Status), v.Code, v.Hints
 			res.Declared, res.Observed = digestOf(v.Declared), digestOf(v.Observed)
@@ -362,7 +361,7 @@ func writeHashFailures(t terminal, file string, units []unitHash) (verified int)
 		fmt.Fprintf(&b, ": %s", printable(u.Message))
 		for _, hint := range u.Hints {
 			if hint == integrity.HintCRLFSuspected {
-				b.WriteString("; the content has CRLF line endings, which version control may have written on checkout")
+				b.WriteString("; the content has CRLF line endings, possibly from line ending conversion on checkout")
 			}
 			fmt.Fprintf(&b, " [%s]", hint)
 		}
@@ -384,12 +383,12 @@ func runHashCheck(ctx context.Context, app *App, path string, hasher integrity.H
 			writeDiagnostics(app.err(), path, diag.WithSeverity(ds, diag.SeverityError))
 		}
 		return app.fail("hash", asJSON, refuse(ExitFindings, CodeManifestInvalid,
-			"%s cannot be read as a manifest (%s); run \"dkcp validate\" for the diagnostics", path, firstErrorCode(ds)))
+			"%s cannot be parsed as a manifest (%s); run \"dkcp validate\" for the diagnostics", path, firstErrorCode(ds)))
 	}
 	if m.Units.IsInvalid() || m.Units.Dropped() > 0 {
 		// A unit that cannot be read may declare a hash.
 		return app.fail("hash", asJSON, refuse(ExitFindings, CodeManifestInvalid,
-			"the units of %s cannot all be read; run \"dkcp validate\" for the diagnostics", path))
+			"%s contains units that cannot be read; run \"dkcp validate\" for the diagnostics", path))
 	}
 	units, r := verifyContentHashes(ctx, path, m, hasher)
 	if r != nil {

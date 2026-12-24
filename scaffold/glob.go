@@ -27,9 +27,9 @@ func compile(texts []string) ([]pattern, error) {
 func compileOne(text string) (p pattern, problem string) {
 	switch {
 	case strings.Contains(text, `\`):
-		return nil, `a pattern has no backslash; the separator is "/"`
+		return nil, `a pattern must not contain a backslash; the separator is "/"`
 	case strings.HasPrefix(text, "/"):
-		return nil, "a pattern is relative to the directory that is scanned"
+		return nil, "a pattern must be relative to the scanned directory"
 	}
 	clean := strings.TrimPrefix(text, "./")
 	if strings.HasSuffix(clean, "/") {
@@ -38,17 +38,17 @@ func compileOne(text string) (p pattern, problem string) {
 	for segment := range strings.SplitSeq(clean, "/") {
 		switch segment {
 		case "":
-			return nil, "a pattern has no empty segment"
+			return nil, "a pattern must not contain an empty segment"
 		case ".", "..":
-			return nil, `a pattern has no "." or ".." segment`
+			return nil, `a pattern must not contain a "." or ".." segment`
 		}
 		// Match stops at the first difference from the name, so the pattern
 		// is also tried on itself: a "[" that is not closed is then reached.
 		if _, err := path.Match(segment, ""); err != nil {
-			return nil, "it is not a pattern"
+			return nil, "invalid pattern"
 		}
 		if _, err := path.Match(segment, segment); err != nil {
-			return nil, "it is not a pattern"
+			return nil, "invalid pattern"
 		}
 		// Two in a row say what one says.
 		if segment == anyDepth && len(p) > 0 && p[len(p)-1] == anyDepth {

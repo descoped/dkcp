@@ -6,31 +6,30 @@ import (
 	"github.com/descoped/dkcp/cmd/dkcp/internal/codes"
 )
 
-const explainHelp = `The entry is the one docs/diagnostics.md has for the code: its severity, the
-package that declares it, what it means, and the section of the
-specification or the finding its declaration cites. A code that two
-packages declare has two entries.
+const explainHelp = `Prints the entry of a code in docs/diagnostics.md: the severity, the package that
+declares the code, a description, and the referenced sections of the specification
+or findings. A code that several packages declare has one entry per package.
 
 `
 
 func explainCommand() *Command {
 	return &Command{
 		Name:    "explain",
-		Summary: "Describe a diagnostic, refusal or warning code.",
+		Summary: "Describe a diagnostic code.",
 		Usage:   "<code>",
 		Run: func(app *App, fs *flag.FlagSet, args []string) int {
-			withHelp(fs, explainHelp+exitCodesHelp("the code is known", "no package declares the code"))
+			withHelp(fs, explainHelp+exitCodesHelp("the code exists", "the code does not exist"))
 			positional, exit, stop := app.parseInterleaved(fs, args)
 			if stop {
 				return exit
 			}
 			if len(positional) != 1 {
-				return app.fail("explain", false, refuse(ExitUsage, CodeUsage, "name one code, got %d arguments", len(positional)))
+				return app.fail("explain", false, refuse(ExitUsage, CodeUsage, "exactly one code is required, got %d arguments", len(positional)))
 			}
 			entries := codes.Lookup(positional[0])
 			if len(entries) == 0 {
 				return app.fail("explain", false, refuse(ExitFindings, CodeUnknownCode,
-					"%q is not a code of dkcp; docs/diagnostics.md lists them all", positional[0]))
+					"%q is not a dkcp code; docs/diagnostics.md lists all codes", positional[0]))
 			}
 			for i, e := range entries {
 				if i > 0 {

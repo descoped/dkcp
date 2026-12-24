@@ -1,10 +1,10 @@
 knowledge.yaml: 5 cases from .kcp/eval.yaml, scorer hybrid
-  similar:              0.200 or more, by fake
-  vectors:              1 unit without a vector, ranked by words alone
+  min similarity:       0.200, model fake
+  embeddings:           1 unit without an embedding, ranked by keyword search only
   hit rate at 1:        1.000 (3 of 3)
   hit rate at 3:        1.000 (3 of 3)
   mean reciprocal rank: 1.000
-  misroutes:            0
+  incorrect top result: 0
   unwanted units:       in 0 cases
 
-knowledge.yaml: warning question_held_back: 2 questions not sent, because a unit that a case with the question names is excluded, and answered by keyword search: 'secret', 'salt'
+knowledge.yaml: warning question_held_back: the queries of 2 test cases were not sent, because a test case with the query references an excluded unit; ranked by keyword search only: 'secret', 'salt'

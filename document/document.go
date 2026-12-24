@@ -134,7 +134,7 @@ func Parse(data []byte, lim Limits) (*Document, []diag.Diagnostic) {
 	// the more useful message. The UTF-16 and UTF-32 marks are named too: the
 	// YAML library would otherwise transcode such a file without a word.
 	if hasBOM(data) {
-		return nil, refuse(diag.BOMPresent, 1, 1, "the file starts with a byte order mark; a manifest is UTF-8 without one")
+		return nil, refuse(diag.BOMPresent, 1, 1, "the file starts with a byte order mark; a manifest must be UTF-8 without one")
 	}
 	if !utf8.Valid(data) {
 		line, col := invalidUTF8Position(data)
@@ -170,7 +170,7 @@ func Parse(data []byte, lim Limits) (*Document, []diag.Diagnostic) {
 	case 1:
 	default:
 		return nil, refuse(diag.MultipleDocuments, docs[1].Line, docs[1].Column,
-			"the file contains more than one YAML document; a manifest is exactly one")
+			"the file contains more than one YAML document; a manifest must be exactly one")
 	}
 
 	c := converter{lim: lim, done: map[*yaml.Node]*converted{}}
@@ -313,7 +313,7 @@ func scanDirectives(data []byte) (minors []int, ds []diag.Diagnostic) {
 			switch string(name) {
 			case "TAG":
 				return nil, refuse(diag.TagDirectiveUnsupported, line, 1,
-					"the file has a %%TAG directive; a manifest has no use for a tag handle, because tags outside the YAML 1.2 core schema are refused")
+					"the file has a %%TAG directive, which is not supported; only tags of the YAML 1.2 core schema are allowed")
 			case "YAML":
 				blanks := len(rest) - len(bytes.TrimLeft(rest, " \t"))
 				version, _ := directiveWord(rest[blanks:])
@@ -324,7 +324,7 @@ func scanDirectives(data []byte) (minors []int, ds []diag.Diagnostic) {
 					minors = append(minors, pos+1+len(name)+blanks+len("1."))
 				default:
 					return nil, refuse(diag.YAMLVersionUnsupported, line, 1+len(name)+blanks+1,
-						"the file declares YAML %s; a manifest is YAML 1.2, and %%YAML 1.2 is the only version directive that is read",
+						"the file declares YAML %s; a manifest must be YAML 1.2, and %%YAML 1.2 is the only supported version directive",
 						diag.Clip(string(version), diag.MaxValueLength))
 				}
 			}
@@ -409,12 +409,12 @@ func checkDirectives(head *yaml.Node, declared bool) []diag.Diagnostic {
 	}
 	if len(head.Stream.TagDirectives) > 0 {
 		return refuse(diag.TagDirectiveUnsupported, head.Line, head.Column,
-			"the file has a %%TAG directive; a manifest has no use for a tag handle, because tags outside the YAML 1.2 core schema are refused")
+			"the file has a %%TAG directive, which is not supported; only tags of the YAML 1.2 core schema are allowed")
 	}
 	switch version := head.Stream.Version; {
 	case version != nil && !declared:
 		return refuse(diag.YAMLVersionUnsupported, head.Line, head.Column,
-			"the file declares YAML %d.%d; a manifest is YAML 1.2, and %%YAML 1.2 at the start of the file is the only version directive that is read",
+			"the file declares YAML %d.%d; a manifest must be YAML 1.2, and %%YAML 1.2 at the start of the file is the only supported version directive",
 			version.Major, version.Minor)
 	case version == nil && declared:
 		// The byte that was changed must be the directive the library
@@ -691,7 +691,7 @@ func explicitTag(n *yaml.Node) (string, *diag.Diagnostic) {
 		ok = tag == TagSequence
 	}
 	if !ok {
-		return "", fail(diag.UnsupportedTag, n, "the tag %q is not allowed; only the YAML 1.2 core tags are", diag.Clip(n.Tag, diag.MaxValueLength))
+		return "", fail(diag.UnsupportedTag, n, "the tag %q is not allowed; only the YAML 1.2 core tags are allowed", diag.Clip(n.Tag, diag.MaxValueLength))
 	}
 	return tag, nil
 }

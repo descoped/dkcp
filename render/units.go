@@ -58,7 +58,7 @@ func (r *renderer) units() (list, error) {
 		out = append(out, r.unit(i, u, where))
 		if limit, most := r.hasher.Budget.Exceeded(); limit != "" {
 			// The unit was judged without its content, so there is no answer.
-			return nil, refuse(diag.RenderHashBudgetExceeded, "checking the content hashes needs more than %d %s", most, limit)
+			return nil, refuse(diag.RenderHashBudgetExceeded, "the content hashes exceed the limit of %d %s", most, limit)
 		}
 	}
 	if err := r.ctx.Err(); err != nil {

@@ -54,18 +54,18 @@ func IncludeReasons(u *manifest.Unit, verified bool) []string {
 // (RFC-0022 §2.2: the rule is a no-op), and the content is served with the tier of [Decision.IncludedTier].
 func (d Decision) IncludedRefusal(u *manifest.Unit, verified bool) (code, detail string) {
 	if !d.ServingAllowed() {
-		return CodeManifestFailed, "the manifest's trust tier is failed; nothing is served from it"
+		return CodeManifestFailed, "the trust tier of the manifest is failed; no unit is served"
 	}
 	for _, code := range IncludeReasons(u, verified) {
 		switch code {
 		case string(diag.UnitIncludeGrant):
-			return code, "an eligibility grant in an included manifest does not count"
+			return code, "load_eligible is ignored in an included manifest"
 		case string(diag.UnitIncludeUnverified):
 			if d.Tier == TierTrusted {
 				return code, "the manifest that declares the unit was included without a verified manifest_hash"
 			}
 		case CodeUnitMissing:
-			return code, "no unit was given"
+			return code, "no unit"
 		default:
 			_, detail, _ := kindRule(u)
 			return code, detail

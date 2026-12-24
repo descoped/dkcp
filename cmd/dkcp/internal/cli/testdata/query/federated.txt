@@ -18,7 +18,7 @@ terms: "how", "do", "i", "rotate", "an", "api", "key"
    matched:       intent
 
 load order: payments-service#getting-started, payments-service#api-key-rotation, getting-started
-left out: 2 no_match
+excluded: 2 no_match
   payments-service#incident-runbook: no_match
   glossary#terms: no_match
-testdata/federation/hub.yaml: warning federation_scope_partial: a declared manifest took no part, and this answer lacks its units: 'identity-service' (not_fetched) (manifests)
+testdata/federation/hub.yaml: warning federation_scope_partial: a federated manifest was not queried, and the results do not include its units: 'identity-service' (not_fetched) (manifests)

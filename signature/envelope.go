@@ -146,7 +146,7 @@ func parseEnvelope(data []byte) (Envelope, *Error) {
 			case memberKeyID, memberAlgorithm, memberPublicKey, memberSignature:
 			default:
 				return Envelope{}, malformed(ReasonEnvelopeAdditionalUnknownMember, 7, path,
-					"an element has only the members key_id, algorithm, public_key and signature")
+					"unknown member; an element has only key_id, algorithm, public_key and signature")
 			}
 		}
 		entry, perr := readEntry(members, path+".", 7, 7)
@@ -177,14 +177,14 @@ func singleValue(data []byte) (jsontext.Value, *Error) {
 	value, err := dec.ReadValue()
 	if err != nil {
 		if errors.Is(err, io.EOF) {
-			return nil, malformed(ReasonEnvelopeNotJSON, 3, "", "the file holds no JSON value")
+			return nil, malformed(ReasonEnvelopeNotJSON, 3, "", "the file contains no JSON value")
 		}
 		return nil, malformed(ReasonEnvelopeNotJSON, 3, "", "the file is not valid JSON")
 	}
 	// ReadValue returns a slice of the decoder's buffer, which the next read may overwrite.
 	value = bytes.Clone(value)
 	if _, err := dec.ReadToken(); !errors.Is(err, io.EOF) {
-		return nil, malformed(ReasonEnvelopeNotJSON, 3, "", "there is content after the JSON value")
+		return nil, malformed(ReasonEnvelopeNotJSON, 3, "", "unexpected content after the JSON value")
 	}
 	return value, nil
 }
@@ -263,7 +263,7 @@ func readEntry(obj object, prefix string, memberRule, base64Rule int) (Entry, *E
 	for _, field := range fields {
 		raw, present := obj.values[field.name]
 		if !present {
-			return Entry{}, malformed(ReasonEnvelopeMemberMissing, memberRule, prefix+field.name, "the member is absent")
+			return Entry{}, malformed(ReasonEnvelopeMemberMissing, memberRule, prefix+field.name, "the member is missing")
 		}
 		if raw.Kind() != '"' {
 			return Entry{}, malformed(ReasonEnvelopeMemberNotString, memberRule, prefix+field.name,

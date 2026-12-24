@@ -61,7 +61,7 @@ func TestTuneOutput(t *testing.T) {
 		tuningProject(t, tuningCases(t))
 		before, cases := readFile(t, "knowledge.yaml"), readFile(t, ".kcp/eval.yaml")
 		code, out, errOut := runWithClock(t, testClock, append(step.args, "--no-cache")...)
-		if code != ExitOK || !strings.Contains(errOut, "the questions of 1 case go along; those of the 1 case held out do not") {
+		if code != ExitOK || !strings.Contains(errOut, "queries sent: 1 case; held out: 1 case") {
 			t.Errorf("%s: exit %d, stderr %q", step.golden, code, errOut)
 		}
 		golden(t, "author/"+step.golden+".txt", out[:strings.LastIndex(out, "knowledge.yaml: 1 call,")])
@@ -215,7 +215,7 @@ func TestTuneHoldsBack(t *testing.T) {
 	if strings.Contains(request, "vault") || strings.Contains(request, "strongbox") {
 		t.Errorf("a question of the unit that is held back was sent:\n%s", request)
 	}
-	if _, _, errOut := run(t, "tune", "--no-cache"); !strings.Contains(errOut, "the questions of 2 cases go along; those of the 1 case held out do not\n  the questions of 3 cases do not either") {
+	if _, _, errOut := run(t, "tune", "--no-cache"); !strings.Contains(errOut, "queries sent: 2 cases; held out: 1 case\n  queries not sent, because a test case with the query references an excluded unit: 3 cases") {
 		t.Errorf("the announcement: %s", errOut)
 	}
 	if !strings.Contains(request, `\"first\":\"faq\"`) || strings.Contains(request, "What is faq") || strings.Contains(request, "[\\\"treasury") || strings.Contains(request, `\"rivals\"`) {
@@ -237,7 +237,7 @@ func TestTuneHoldsBackARepeatedQuestion(t *testing.T) {
 	if sent := strings.Join(f.sent(), "\n"); len(f.sent()) != 1 || strings.Contains(strings.ToLower(sent), "merger") || !strings.Contains(sent, "rollout") {
 		t.Errorf("the requests:\n%s", sent)
 	}
-	if !strings.Contains(errOut, "the questions of 1 case go along; those of the 1 case held out do not\n  the questions of 2 cases do not either") {
+	if !strings.Contains(errOut, "queries sent: 1 case; held out: 1 case\n  queries not sent, because a test case with the query references an excluded unit: 2 cases") {
 		t.Errorf("the announcement: %s", errOut)
 	}
 }
@@ -311,7 +311,7 @@ func TestTuneSaysThatAUnitIsADraftAgain(t *testing.T) {
 		t.Errorf("%+v", doc)
 	}
 	tuningProject(t, cases)
-	if _, out, _ := run(t, "tune", "api"); !strings.Contains(out, "it is a draft again until a person accepts it") || !strings.Contains(out, "x-dkcp-review: (none) -> draft") {
+	if _, out, _ := run(t, "tune", "api"); !strings.Contains(out, "this change marks it as a draft that requires a review") || !strings.Contains(out, "x-dkcp-review: (none) -> draft") {
 		t.Errorf("got\n%s", out)
 	}
 	tuneOnly(f, `"rollout"`, "")

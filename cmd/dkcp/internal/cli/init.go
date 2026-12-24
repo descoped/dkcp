@@ -14,38 +14,38 @@ import (
 
 func initCommand() *Command { return newInitCommand(time.Now) }
 
-var initHelp = `The command writes a first manifest for the documents of a directory, without
-a model: one unit for each file found. The id comes from the path, the intent
-from the first heading, depends_on from the relative links between the
-documents, and the hashes and sizes from the content. Every unit is marked
-x-dkcp-review: scaffold, because nobody has reviewed it. Improve
-the fields, the intent first, and confirm each unit with "dkcp accept".
+var initHelp = `Generates a manifest from the documents of a directory, with one unit per file and
+without an LLM. The id is derived from the path, intent from the first heading,
+depends_on from the relative links between the documents, and content_hash and
+hints from the content. Every unit has the marker x-dkcp-review: scaffold. Edit
+the fields, intent first, and run "dkcp accept" for each unit.
 
-Without --write the manifest is printed on standard output and no file is
-written; notes go to standard error. With --write it becomes knowledge.yaml
-in the directory. A manifest that is there already is never overwritten.
+Without --write, the manifest is printed to standard output, and notes to standard
+error. With --write, it is written to knowledge.yaml in the directory. An existing
+manifest is never overwritten.
 
-Without --include these patterns apply:
+Default patterns, replaced by --include:
 
   ` + strings.Join(patternLines(scaffold.DefaultIncludes()), "\n  ") + `
 
-"*" and "?" match inside one path segment, and "**" any number of segments.
-A pattern that names a directory, such as "docs/", means everything in it.
-Letter case counts. A file whose type is not known, such as an image, is
-taken only for a pattern that ends in literal text ("docs/*.png").
+"*" and "?" match inside one path segment, and "**" matches any number of
+segments. A pattern that names a directory, such as "docs/", matches all files in
+it. Matching is case-sensitive. A file of an unknown type, such as an image, is
+included only by a pattern that ends in literal text ("docs/*.png").
 
-Left out, unless a pattern of --include writes the directory out: every
-directory whose name starts with a dot, and these, at any depth:
+Excluded at any depth, unless an --include pattern names the directory: every
+directory whose name starts with a dot, and these:
 
   ` + strings.Join(patternLines(scaffold.ExcludedDirectories()), "\n  ") + `
 
-Always left out: symbolic links, a directory with a knowledge.yaml of its
-own, and a name that is not a file name on every system. What was left out is
-listed. A .gitignore file is not read: use --exclude. "dkcp check" looks for
-new files with the same rules, so give it the same patterns.
+Always excluded: symbolic links, a directory with its own knowledge.yaml, and a
+name that is not a valid file name on every platform. Excluded files and
+directories are listed, except directories that start with a dot and matches of
+--exclude. .gitignore is not read; use --exclude. "dkcp check" scans for new files
+with the same rules, so set the same patterns there.
 
-The hashes and a signature cover exact bytes. In a git repository, keep git
-from changing line endings, with these lines in .gitattributes:
+Hashes and signatures cover exact bytes. Disable line ending conversion by Git in
+.gitattributes, and also set -text or eol=lf for the documents:
 
   knowledge.yaml -text
   *.sig -text
@@ -75,7 +75,7 @@ func patternLines(names []string) []string {
 func newInitCommand(now func() time.Time) *Command {
 	return &Command{
 		Name:    "init",
-		Summary: "Create a manifest from the documents of a directory.",
+		Summary: "Generate a manifest from existing documents.",
 		Usage:   "[--write] [--project <name>] [--include <pattern>]... [--exclude <pattern>]... [--max-hash-bytes <n>] [--max-hash-entries <n>] [--max-file-bytes <n>] [--max-unit-entries <n>] [directory]",
 		Run: func(app *App, fs *flag.FlagSet, args []string) int {
 			return runInit(app, fs, args, now)
@@ -85,12 +85,12 @@ func newInitCommand(now func() time.Time) *Command {
 
 func runInit(app *App, fs *flag.FlagSet, args []string, now func() time.Time) int {
 	write := fs.Bool("write", false, "write the manifest to "+defaultManifest+" in the directory")
-	name := fs.String("project", "", "the `name` of the project (default: the name of the directory)")
+	name := fs.String("project", "", "project `name` (default: the name of the directory)")
 	scan := scanFlags(fs)
 	limits := limitFlags(fs)
 	withHelp(fs, initHelp+exitCodesHelp(
 		"the manifest was printed or written",
-		"no file in the directory matches the patterns, so there is nothing to describe"))
+		"no file in the directory matches the patterns"))
 	positional, exit, stop := app.parseInterleaved(fs, args)
 	if stop {
 		return exit
@@ -99,7 +99,7 @@ func runInit(app *App, fs *flag.FlagSet, args []string, now func() time.Time) in
 	dir := "."
 	switch {
 	case len(positional) > 1:
-		return fail(refuse(ExitUsage, CodeUsage, "one directory at most, got %d", len(positional)))
+		return fail(refuse(ExitUsage, CodeUsage, "at most one directory is allowed, got %d", len(positional)))
 	case len(positional) == 1:
 		dir = positional[0]
 	}
@@ -108,7 +108,7 @@ func runInit(app *App, fs *flag.FlagSet, args []string, now func() time.Time) in
 		return fail(r)
 	}
 	if setFlags(fs)["project"] && strings.TrimSpace(*name) == "" {
-		return fail(refuse(ExitUsage, CodeUsage, "--project is empty; leave it out for the name of the directory"))
+		return fail(refuse(ExitUsage, CodeUsage, "--project is empty; omit it to use the name of the directory"))
 	}
 	if *name == "" {
 		abs, err := realPath(dir)
@@ -116,7 +116,7 @@ func runInit(app *App, fs *flag.FlagSet, args []string, now func() time.Time) in
 			return fail(refuse(ExitUsage, CodeFileUnreadable, "%s: %v", dir, underlying(err)))
 		}
 		if *name = filepath.Base(abs); filepath.Dir(abs) == abs {
-			return fail(refuse(ExitUsage, CodeUsage, "%s has no name to call the project by; give one with --project", dir))
+			return fail(refuse(ExitUsage, CodeUsage, "no project name can be derived from %s; set --project", dir))
 		}
 	}
 	root, err := os.OpenRoot(dir)
@@ -128,7 +128,7 @@ func runInit(app *App, fs *flag.FlagSet, args []string, now func() time.Time) in
 	if *write {
 		// Said before the work, and once more when the file is created.
 		if _, err := root.Lstat(defaultManifest); err == nil {
-			return fail(refuse(ExitUsage, CodeFileExists, "%s exists already and is not overwritten", path))
+			return fail(refuse(ExitUsage, CodeFileExists, "%s already exists and is not overwritten", path))
 		}
 	}
 	opts := scan()
@@ -157,7 +157,7 @@ func runInit(app *App, fs *flag.FlagSet, args []string, now func() time.Time) in
 	writeSkipped(app.err(), dir, made.Skipped)
 	writeDiagnostics(app.err(), path, made.Diagnostics)
 	if *write {
-		app.outf("%s: written with %s, each marked x-dkcp-review: scaffold; read them and run \"dkcp accept\"\n", path, plural(made.Units, "unit"))
+		app.outf("%s: %s written, each with x-dkcp-review: scaffold; review them, then run \"dkcp accept\"\n", path, plural(made.Units, "unit"))
 	} else {
 		app.errf("%s: %s, not written; write with --write\n", path, plural(made.Units, "unit"))
 	}
@@ -169,11 +169,11 @@ const maxSkippedShown = 5
 
 // skippedText says in words why something was left out.
 var skippedText = map[scaffold.Reason]string{
-	scaffold.ReasonDirectoryExcluded: "directories of dependencies and build output",
-	scaffold.ReasonNestedManifest:    "directories with a manifest of their own",
-	scaffold.ReasonNotRegularFile:    "symbolic links and other things that are not regular files",
-	scaffold.ReasonNameUnusable:      "names that cannot be a unit path everywhere",
-	scaffold.ReasonTypeUnknown:       "files of a type that is not known",
+	scaffold.ReasonDirectoryExcluded: "dependency and build output directories",
+	scaffold.ReasonNestedManifest:    "directories with their own manifest",
+	scaffold.ReasonNotRegularFile:    "symbolic links and other non-regular files",
+	scaffold.ReasonNameUnusable:      "names that are not valid unit paths on every platform",
+	scaffold.ReasonTypeUnknown:       "files of unknown type",
 }
 
 // writeSkipped prints one line for each reason, with the first names.
@@ -191,6 +191,6 @@ func writeSkipped(t terminal, dir string, skipped []scaffold.Skipped) {
 		if n := len(list) - maxSkippedShown; n > 0 {
 			list, more = list[:maxSkippedShown], fmt.Sprintf(" and %d more", n)
 		}
-		t.printf("%s: left out, %s: %s%s [%s]\n", dir, skippedText[reason], strings.Join(list, ", "), more, string(reason))
+		t.printf("%s: excluded %s: %s%s [%s]\n", dir, skippedText[reason], strings.Join(list, ", "), more, string(reason))
 	}
 }

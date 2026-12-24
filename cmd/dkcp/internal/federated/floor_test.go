@@ -33,10 +33,10 @@ func requiring(t *testing.T, fields string) *manifest.Manifest {
 func TestFloorOf(t *testing.T) {
 	const (
 		noAttestation = "does not require attestation"
-		noWay         = "names neither"
+		noWay         = "declares neither"
 		provider      = "trusts a provider"
-		otherURL      = "names an attestation_url"
-		otherKeys     = "verifies"
+		otherURL      = "its attestation_url differs"
+		otherKeys     = "attestation_jwks"
 		unreadable    = "cannot be read"
 		require       = "require_attestation: true, "
 		a, ab         = `trusted_providers: [a.example]`, `trusted_providers: [a.example, b.example]`

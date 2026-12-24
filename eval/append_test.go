@@ -51,7 +51,7 @@ func TestAppendKeepsTheFile(t *testing.T) {
 // Rule: without a file the result is one with its explanation at the top.
 func TestAppendMakesAFile(t *testing.T) {
 	out, suite, err := Append(nil, newCases)
-	if err != nil || len(suite.Cases) != 2 || !strings.HasPrefix(string(out), "# The questions that \"dkcp eval\" asks") || strings.Contains(string(out), "cases: [") {
+	if err != nil || len(suite.Cases) != 2 || !strings.HasPrefix(string(out), "# Test cases of \"dkcp eval\"") || strings.Contains(string(out), "cases: [") {
 		t.Errorf("%v\n%s", err, out)
 	}
 }

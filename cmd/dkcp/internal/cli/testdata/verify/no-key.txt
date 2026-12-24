@@ -1,2 +1,2 @@
 knowledge.yaml.sig: signature 0: key_id "acme-org-2026" algorithm EdDSA key sha256:<sha256 of the public key>: not verified [no_key_given]
-knowledge.yaml: no verdict: no --key was given; a signature that is valid for the key in its own envelope says nothing about who signed [no_key_given]
+knowledge.yaml: no verdict: --key is not set; a signature that is valid for the key in its own envelope does not authenticate the signer [no_key_given]

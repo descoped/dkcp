@@ -44,7 +44,7 @@
     {
       "code": "budget_estimate_missing",
       "severity": "warning",
-      "message": "unit 'api-auth': the cost is not known and was counted as 0, so the results may cost more than the budget",
+      "message": "unit 'api-auth': the token estimate is missing or invalid and counts as 0, so the results may exceed the budget",
       "path": "units[3].hints.token_estimate",
       "unit": "api-auth",
       "line": 29,
