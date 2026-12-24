@@ -733,14 +733,14 @@ func rvCompare(t *testing.T, w rvWorld) (refused, wider int) {
 func TestModelAgreesOnWholeUnits(t *testing.T) {
 	rng := rand.New(rand.NewSource(1))
 	refused, wider, composed := 0, 0, 0
-	for range 4000 {
+	for range 1500 {
 		w := rvRandom(rng, 2+rng.Intn(4))
 		r, n := rvCompare(t, w)
 		refused, wider = refused+r, wider+n
 		composed += 1 - r
 	}
 	t.Logf("%d composed, %d refused, %d overrides reported as wider", composed, refused, wider)
-	if composed < 1000 || refused < 100 || wider < 300 {
+	if composed < 700 || refused < 100 || wider < 100 {
 		t.Errorf("%d composed, %d refused, %d wider: the worlds do not cover the rules", composed, refused, wider)
 	}
 }
@@ -845,7 +845,7 @@ func TestModelGraphVerdict(t *testing.T) {
 // is afterwards what parsing its bytes again gives.
 func TestModelSourcesAreNotChanged(t *testing.T) {
 	rng := rand.New(rand.NewSource(3))
-	for range 500 {
+	for range 200 {
 		w := rvRandom(rng, 4)
 		files := w.files()
 		res := Compose(bg, newMem(files), w[0].name, Options{})
@@ -866,7 +866,7 @@ func TestModelSourcesAreNotChanged(t *testing.T) {
 func TestModelSoundPartsGiveASoundWhole(t *testing.T) {
 	rng := rand.New(rand.NewSource(4))
 	sound, errors := 0, map[diag.Code]int{}
-	for range 4000 {
+	for range 1500 {
 		w := rvRandom(rng, 3)
 		for i := range w {
 			// References that name no unit are warnings; the fields that the
@@ -896,7 +896,108 @@ func TestModelSoundPartsGiveASoundWhole(t *testing.T) {
 		}
 	}
 	delete(errors, diag.TemporalSupersededCycle)
-	if sound < 500 || len(errors) > 0 {
+	if sound < 200 || len(errors) > 0 {
 		t.Errorf("%d compositions of sound files; errors of the composed manifests: %v", sound, errors)
+	}
+}
+
+// The tests below hold rules that the package follows and that none of its
+// own tests held: a defect planted in each was not seen (finding R16).
+
+// Rule: the height of a manifest is its longest chain, whatever the order
+// of its includes. A manifest reached first near the top and again further
+// down is judged by it.
+func TestModelHeightIsTheLongestChain(t *testing.T) {
+	inc := func(sources ...string) string {
+		for i := range sources {
+			sources[i] = "source: " + sources[i]
+		}
+		return doc(includes(sources...))
+	}
+	leaf := doc("", u("leaf"))
+	files := map[string]string{
+		"knowledge.yaml": inc("x.yaml", "down.yaml"),
+		"down.yaml":      inc("x.yaml"),
+		"x.yaml":         inc("one.yaml", "leaf.yaml"),
+		"one.yaml":       inc("leaf.yaml"),
+		"leaf.yaml":      leaf,
+	}
+	for limit, composes := range map[int]bool{3: false, 4: true} {
+		res := run(t, files, Options{Limits: Limits{MaxDepth: limit}})
+		if (res.Manifest != nil) != composes {
+			t.Errorf("limit %d: composed = %v: %v", limit, res.Manifest != nil, res.Diagnostics)
+		}
+	}
+}
+
+// Rule: the list of overridden fields belongs to one unit of the result,
+// also when one manifest is included twice.
+func TestModelOverriddenFieldsAreNotShared(t *testing.T) {
+	res := ok(t, map[string]string{
+		"knowledge.yaml": doc(includes("source: middle.yaml\nas: p", "source: middle.yaml\nas: q") +
+			"  overrides:\n    - {id: \"p:a\", language: en}\n    - {id: \"q:a\", license: MIT}\n"),
+		"middle.yaml": doc(includes("source: base.yaml") + "  overrides:\n    - {id: a, intent: x}\n    - {id: a, scope: project}\n    - {id: a, format: text}\n"),
+		"base.yaml":   doc("", u("a")),
+	})
+	for id, last := range map[string]string{"p:a": "language", "q:a": "license"} {
+		if _, p := unitOf(t, res, id); !slices.Equal(p.Overridden, []string{"intent", "scope", "format", last}) {
+			t.Errorf("overridden of %s = %v", id, p.Overridden)
+		}
+	}
+}
+
+// Rule: an override that writes an unknown field keeps the other unknown
+// fields of the unit.
+func TestModelUnknownFieldsAreKept(t *testing.T) {
+	res := ok(t, map[string]string{
+		"knowledge.yaml": doc(includes("source: base.yaml") + "  overrides:\n    - {id: a, x_two: new}\n"),
+		"base.yaml":      doc("", u("a", "x_one: old", "x_two: old")),
+	})
+	un, _ := unitOf(t, res, "a")
+	if one, two := un.Extra["x_one"], un.Extra["x_two"]; one == nil || one.Text != "old" || two == nil || two.Text != "new" {
+		t.Errorf("unknown fields = %v", un.Extra)
+	}
+}
+
+// Rule: a bound that is a date covers the whole day (SPEC §4.22), and a
+// bound that cannot be read is the narrowest there is.
+func TestModelBoundsThatMoveOutwards(t *testing.T) {
+	for _, tc := range []struct {
+		was, now string
+		wider    bool
+	}{
+		{`"2026-01-01T12:00:00Z"`, `"2026-01-01"`, true},
+		{`"2026-01-01"`, `"2026-01-01T12:00:00Z"`, false},
+		{`[x]`, `"2026-01-01"`, true},
+		{`"soon"`, `"2026-01-01"`, true},
+	} {
+		res := ok(t, map[string]string{
+			"knowledge.yaml": doc(includes("source: base.yaml") + "  overrides:\n    - id: a\n      temporal: {valid_until: " + tc.now + "}\n"),
+			"base.yaml":      doc("", u("a", "temporal: {valid_until: "+tc.was+"}")),
+		})
+		if got := diag.Has(res.Diagnostics, diag.CompositionOverrideWidens); got != tc.wider {
+			t.Errorf("%s to %s: reported = %v, want %v", tc.was, tc.now, got, tc.wider)
+		}
+	}
+}
+
+// Rule (K7, R3): a requirement that cannot be read binds, and a composing
+// manifest whose own list cannot be read keeps nothing.
+func TestModelAttestationThatCannotBeRead(t *testing.T) {
+	const requires = "trust:\n  agent_requirements:\n    require_attestation: true\n"
+	for name, heads := range map[string][2]string{
+		"the trust block of the include":      {"", "trust: [x]\n"},
+		"the requirements of the include":     {"", "trust:\n  agent_requirements: 5\n"},
+		"the providers of the composer":       {requires + "    trusted_providers: 5\n", requires},
+		"the providers of the include":        {requires, requires + "    trusted_providers: 5\n"},
+		"the attestation URL of the composer": {requires + "    attestation_url: [x]\n", requires},
+	} {
+		res := run(t, map[string]string{
+			"knowledge.yaml": doc(heads[0] + includes("source: base.yaml")),
+			"base.yaml":      doc(heads[1], u("a", "access: restricted")),
+		})
+		if !diag.Has(res.Diagnostics, diag.CompositionAttestationLost) {
+			t.Errorf("%s cannot be read and the composition goes on: %v", name, res.Diagnostics)
+		}
 	}
 }

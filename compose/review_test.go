@@ -118,9 +118,13 @@ func TestReviewAttestationOfAComposingIncludeIsLost(t *testing.T) {
 	if middle.Manifest == nil || !requiresAttestation(middle.Manifest) {
 		t.Fatal("middle.yaml composed on its own does not require attestation")
 	}
-	res := run(t, files)
-	if !diag.Has(res.Diagnostics, diag.CompositionAttestationLost) {
-		t.Errorf("the requirement of middle.yaml is gone: %v", res.Diagnostics)
+	composing := files["middle.yaml"]
+	for name, unit := range map[string]string{"with no unit of its own": "", "with a public unit of its own": "units:\n" + u("m")} {
+		files["middle.yaml"] = composing + unit
+		res := run(t, files)
+		if !diag.Has(res.Diagnostics, diag.CompositionAttestationLost) {
+			t.Errorf("the requirement of middle.yaml, %s, is gone: %v", name, res.Diagnostics)
+		}
 	}
 }
 
