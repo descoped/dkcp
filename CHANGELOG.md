@@ -36,7 +36,7 @@ All notable changes to this project are recorded here. The format follows
   matching (deny wins, bounded matcher), eligibility, escalation checks and spend adjudication, as pure functions
   with stable codes. A path has one accepted spelling, and the capping table is read on the fixed scale only. dkcp
   reports these decisions and enacts nothing.
-- Proposed vectors for governance (487 cases in eight files).
+- Proposed vectors for governance (511 cases in eight files).
 - Read and validate a `knowledge.yaml`: `document` (bytes to YAML nodes with positions), `manifest` (the typed
   model, with field types taken from KCP and not from YAML) and `validate` (115 rules), with a stable code on
   every diagnostic (`diag`).
@@ -387,3 +387,21 @@ All notable changes to this project are recorded here. The format follows
   `freshness_policy` or `visibility` with a value that cannot be read replaces the unit's own, and an unreadable
   `temporal` block at the root of an included manifest limits its units in the composed manifest too.
 - `diag`: the composition codes are in `diag/codes_composition.go`.
+- `governance`: `Check` returns a `Checked` value, and `Evaluate`, `EvaluateWithGrants` and `CheckPlaybook` take it.
+  Declarations that were not checked give no authority (`authority_declarations_not_checked`). An error anywhere in
+  the authority declarations refuses every request, with its code (`Checked.Rejected`).
+- `governance`: a `grant_ceiling` that binds nothing is an error whatever else resolves. A repeated id is reported
+  also when nothing names it. A reference that is written and empty counts as declared (`Source.UnitRef`,
+  `TaskTypeRef` and `AgentRef` are `OptString`). A subject does not count as a reference in the depth limit.
+- `governance`: limits on the number of entities (100,000), of distinct mandatory sources (256) and of allowed
+  vendors (256), each with a code. A block reports the first mandatory source it lacks. The slowest path decision
+  takes 8 ms where it took 340 ms.
+- `governance`: a deny match is reported also when a list has an error, with the error beside it
+  (`Decision.Fault`). A step that is inline and has a skill's scope is bounded by that scope.
+- `governance`: every refusal has a code. `Unit.Refusal`, `StepRefusals`, `CheckLevelRequest` and `CheckGrantScope`
+  return it, and the boolean functions beside them say whether there is one. `Result.Rank` is a method, and
+  `CheckLevel` refuses a result from another scale (`escalation_scale_mismatch`).
+- `governance`: a grant that raises nothing gives a warning also with no root `grant_ceiling`, and so does a grant
+  that names no source (`grant_without_source`).
+- `validate`: a cycle of steps that the default dependency on the step before closes is reported
+  (`step_depends_on_cycle`).

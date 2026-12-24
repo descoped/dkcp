@@ -70,6 +70,12 @@ func (s Scale) Standard() bool { return slices.Equal(s.levels, standardLevels) }
 // scale.
 func (s Scale) Levels() []string { return slices.Clone(s.levels) }
 
+// equal reports whether two scales are the same: the same names in the same
+// order, or unusable for the same reason.
+func (s Scale) equal(other Scale) bool {
+	return s.Problem() == other.Problem() && slices.Equal(s.levels, other.levels)
+}
+
 // Rank returns the position of a level, 0 for the lowest. It returns
 // RankNone for a name that is not on the scale and for every name on an
 // unusable scale.

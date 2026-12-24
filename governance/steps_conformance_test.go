@@ -439,7 +439,7 @@ func loadEnactments(t *testing.T) (enactmentFile, map[string]Plan) {
 			decl.Units = append(decl.Units, Entity{ID: u.ID, Level: optLevel(u.Level)})
 			p.Targets[u.ID] = StepTarget{Unit: u.unit(), Scope: u.Scope.build(), Composed: u.Composed}
 		}
-		plans[v.Name] = CheckPlaybook(p, decl)
+		plans[v.Name] = CheckPlaybook(p, Check(decl))
 	}
 	return file, plans
 }

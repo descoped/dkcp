@@ -15,7 +15,7 @@ beside it may. Tests, CI scripts and other programs match the code.
   in [`spec-findings.md`](spec-findings.md).
 - Two packages may use one word for the same thing; such a code is listed under each.
 
-626 codes in 14 packages.
+636 codes in 14 packages.
 
 ## Reading and validating a manifest
 
@@ -132,7 +132,7 @@ The diagnostics of `dkcp validate`, from the packages `document`, `manifest` and
 | `step_without_uses_or_action` | error | A step declares neither uses nor action. | SPEC §4.3a to §4.3d |
 | `duplicate_step_id` | error | Two steps of a playbook share an id. | SPEC §4.3a to §4.3d |
 | `step_depends_on_unknown` | error | A step depends on a step that does not exist. | SPEC §4.3a to §4.3d |
-| `step_depends_on_cycle` | error | The depends_on of the steps form a cycle. | SPEC §4.3a to §4.3d |
+| `step_depends_on_cycle` | error | The dependencies of the steps form a cycle, the default dependency on the step before included. | SPEC §4.3a to §4.3d |
 | `step_uses_unknown_unit` | error | Uses names no declared unit. | SPEC §4.3a to §4.3d |
 | `step_uses_playbook` | error | Uses names a playbook. | SPEC §4.3a to §4.3d |
 | `step_uses_never_eligible` | error | Uses names a unit whose kind can never be eligible: executable, service or an unknown kind. | SPEC §4.3a to §4.3d |
@@ -403,14 +403,16 @@ Reasons for the decisions of the `governance` package. No command prints them ye
 | `grant_ceiling_source_empty` | - | A source declares neither authority_level nor a reference. | SPEC §3.13 |
 | `grant_ceiling_source_ambiguous` | - | A source declares more than one of authority_level, unit_ref, task_type_ref and agent_ref. | SPEC §3.13 |
 | `grant_ceiling_reference_unknown` | - | A reference names an entity that is not declared. | SPEC §3.13 |
-| `grant_ceiling_reference_ambiguous` | - | A reference names an id that is declared more than once. | SPEC §3.13 |
+| `grant_ceiling_reference_ambiguous` | - | An id is declared more than once in its collection, so a reference to it names no one entity. It is reported whether or not a reference names it: an error for a task type or an agent, a warning for a unit, which SPEC.md:3678 does not reject. | SPEC.md:3678 |
 | `grant_ceiling_reference_cycle` | - | A reference chain revisits an entity. | SPEC §3.13 |
 | `grant_ceiling_reference_depth_exceeded` | - | A reference chain is longer than MaxRefDepth. | SPEC §3.13 |
 | `grant_ceiling_source_duplicate_id` | - | Two sources of one block have the same id. | SPEC §3.13 |
 | `grant_ceiling_mandatory_source_missing` | - | A block omits a source listed in mandatory_sources. | SPEC §3.13 |
 | `grant_ceiling_mandatory_source_non_binding` | - | A mandatory source is present but resolves to no level. | SPEC §3.13 |
-| `grant_ceiling_no_binding_source` | - | A grant_ceiling is declared and no source resolves to a level. | SPEC §3.13 |
-| `grant_ceiling_too_many_sources` | - | A block or a request has more than MaxSources sources. | SPEC §3.13 |
+| `grant_ceiling_no_binding_source` | - | A grant_ceiling is declared, none of its sources is in error, and none resolves to a level. | SPEC §3.13 |
+| `grant_ceiling_too_many_sources` | - | A block or a request has more than MaxSources sources, or the mandatory_sources lists of the manifest name more than MaxSources distinct ids, which no block could hold. | SPEC §3.13 |
+| `authority_entities_limit_exceeded` | - | The declarations have more than MaxEntities units, task types and agents together. | SPEC §3.13 |
+| `authority_declarations_not_checked` | - | The declarations were not made by Check, so no check of the manifest stands behind them. The zero Checked is such a value. No request on it has any authority. | SPEC §3.13 |
 | `authority_ceiling_undeclared` | - | The manifest declares a scale and a task type declares neither authority_level nor grant_ceiling. The word is the spec's (SPEC.md:1484). | SPEC.md:1484 |
 | `authority_permission_unknown` | - | An authority value is not initiative, requires_approval or denied. |  |
 | `authority_action_undeclared` | - | A custom action has no declared value. |  |
@@ -430,9 +432,11 @@ Reasons for the decisions of the `governance` package. No command prints them ye
 | `spend_over_max` | - | The amount exceeds max_spend. | SPEC §4.3a.1 |
 | `spend_cap_undeclared` | - | Spend declares no max_spend. | SPEC §4.3a.1 |
 | `spend_currency_mismatch` | - | The currency is not the declared currency. | SPEC §4.3a.1 |
+| `spend_vendors_limit_exceeded` | - | allowed_vendors has more than MaxVendors entries. It is not read. | SPEC §4.3a.1 |
 | `spend_amount_invalid` | - | The amount or max_spend is negative, infinite or not a number. | SPEC §4.3a.1 |
 | `load_eligible_wrong_kind` | - | load_eligible is declared on a kind other than skill and playbook. | SPEC §4.3c |
 | `load_eligible_skill_without_action_scope` | - | A skill declares load_eligible: true and no action_scope. | SPEC §4.3c |
+| `unit_not_eligible` | - | The unit does not carry the eligibility grant, so it is not enacted. | SPEC §4.3c |
 | `load_eligible_playbook_inline_step` | - | An eligible playbook has an inline step. | SPEC §4.3c |
 | `playbook_step_target_ineligible` | - | A step of an eligible playbook uses a unit that is not eligible. | SPEC §4.3c |
 | `playbook_step_target_ineligible_unreachable` | - | A step of an ineligible playbook uses a unit that is not eligible. | SPEC §4.3c |
@@ -442,10 +446,16 @@ Reasons for the decisions of the `governance` package. No command prints them ye
 | `playbook_step_target_unresolved` | - | A step's uses names no declared unit. | SPEC §4.3c |
 | `playbook_step_target_composed_unverified` | - | A step uses a unit from a composed manifest; its eligibility is unverified. | SPEC §4.3c |
 | `escalation_requested_level_unknown` | - | The requested level is not on the scale. | SPEC §3.14 |
-| `escalation_not_grantable` | - | The effective level is none because of an error; a grant cannot repair a manifest. Also a result that is not one Evaluate returns on the scale: its level and rank do not agree. | SPEC §3.14 |
+| `escalation_not_grantable` | - | The effective level is none because of an error; a grant cannot repair a manifest. Also a result that is not one Evaluate returned. | SPEC §3.14 |
+| `escalation_scale_mismatch` | - | The result was evaluated on another scale than the one the requested level is ranked on. | SPEC §3.14 |
+| `escalation_requested_level_not_above_current` | - | A grant request asks for a level that does not exceed the current one, or the current level is not on the scale. | SPEC §3.14 |
+| `escalation_trigger_unknown` | - | A trigger is not in the vocabulary. | SPEC §3.14 |
+| `grant_scope_unknown` | - | A grant_scope is not in the vocabulary. | SPEC §3.14 |
+| `grant_scope_not_single_use` | - | A confidence_below_threshold grant is not single_use. | SPEC §3.14 |
 | `escalation_binding_source_not_grantable` | - | A source that holds the minimum is not a grant_ceiling source, so no grant request can name it. | SPEC §3.14 |
 | `escalation_no_ceiling_declared` | - | CodeNoCeilingDeclared marks a LevelCheck whose outcome is within_ceiling because nothing that applies declares a ceiling. It is not a refusal, and not a grant of the requested level either. | SPEC §3.14 |
-| `grant_unknown_source` | - | A grant names a source the grant_ceiling does not have. | SPEC §3.14 |
+| `grant_unknown_source` | - | A grant names a source the root grant_ceiling does not have, which is every source when there is no such block. | SPEC §3.14 |
+| `grant_without_source` | - | A grant names no source, so it raises nothing. | SPEC §3.14 |
 | `grant_unknown_level` | - | A grant names a level that is not on the scale. | SPEC §3.14 |
 | `playbook_steps_empty` | - | A playbook declares no steps, or an empty list. | SPEC §4.3b |
 | `playbook_steps_limit_exceeded` | - | A playbook has more than MaxSteps steps. | SPEC §4.3b |

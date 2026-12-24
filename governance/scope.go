@@ -1,5 +1,7 @@
 package governance
 
+import "slices"
+
 // Dimension is one of the three lists of an action_scope.
 type Dimension string
 
@@ -102,6 +104,13 @@ type Decision struct {
 	// Matches lists the first matching deny entry of each source, the
 	// playbook's first.
 	Matches []Match
+	// Fault is the first error of a list that applies to the attempt:
+	// CodeScopeLimit or CodeScopePathNotCanonical, "" when the lists can be
+	// read. A deny entry that matches decides before it, so Fault can stand
+	// beside CodeScopeDeny; with no deny match it is also Code. FaultPattern
+	// is the paths entry that is not canonical.
+	Fault        Code
+	FaultPattern string
 }
 
 // Prohibited reports whether a deny entry refused the attempt. Such a
@@ -116,10 +125,11 @@ type Step struct {
 	// belongs to, nil when there is no playbook or it declares no deny.
 	PlaybookDeny *Tokens
 	// Inline is true for a playbook step that declares action and no uses.
-	// Such a step has no allowlist; Skill is not read.
+	// Such a step has no allowlist. It is read only when Skill is nil: a
+	// step that has a skill's scope is bounded by it, whatever Inline says.
 	Inline bool
 	// Skill is the action_scope of the unit that acts, nil when the unit
-	// declares none.
+	// declares none and for an inline step.
 	Skill *Scope
 }
 
@@ -135,12 +145,19 @@ func Decide(scope *Scope, a Attempt) Decision {
 // Deny is checked first and wins over any allow. The deny list of a step is
 // the union of the playbook's and the used unit's (SPEC.md:2104-2111). Then
 // the unit's allowlist decides; a playbook's own allowlist is a declaration
-// for review and is never read (SPEC.md:2055). No match is denied.
+// for review and is never read (SPEC.md:2055). No match is denied. A step
+// that is inline and has a skill's scope as well says two things, and the
+// stricter one holds: the skill's allowlist and deny list both apply.
 //
 // Tools and capabilities match by exact string. Paths match by [MatchPath].
-// An attempt is denied without matching when its dimension is unknown, its
-// token is empty or over MaxTokenLength, or a list that applies is over
-// MaxPatterns or holds an entry over MaxPatternLength.
+// An attempt is denied without matching when its dimension is unknown or its
+// token is empty or over MaxTokenLength.
+//
+// An attempt that no deny entry matches is denied with CodeScopeLimit when a
+// list that applies is over MaxPatterns or holds an entry over
+// MaxPatternLength. The error does not hide a prohibition: the deny entries
+// that can be read are matched first, and a match is reported as one, with
+// the error beside it in Decision.Fault. A list over MaxPatterns is not read.
 //
 // A path is matched as text, so only one spelling of it is accepted. A
 // path attempt is denied with CodeScopePathNotCanonical when the path is not
@@ -148,7 +165,8 @@ func Decide(scope *Scope, a Attempt) Decision {
 // a leading "/", has an empty, "." or ".." segment (so "//" or a trailing
 // "/"), a backslash, a NUL byte, a percent-encoded byte, or a ":" in its
 // first segment. The same code, with the entry in Decision.Pattern, refuses
-// every path attempt when a paths entry that applies has one of these forms
+// every path attempt that no deny entry matches when a paths entry that
+// applies has one of these forms
 // ([CheckPathPattern]): such an entry can match no accepted path, and in a
 // deny list that is a prohibition the author wrote and nobody enforces.
 //
@@ -171,36 +189,19 @@ func DecideStep(s Step, a Attempt) Decision {
 	}
 
 	var skillAllow, skillDeny []string
-	if !s.Inline && s.Skill != nil {
+	if s.Skill != nil {
 		skillAllow, skillDeny = s.Skill.Allow.list(a.Dimension), s.Skill.Deny.list(a.Dimension)
 	}
 	playbookDeny := s.PlaybookDeny.list(a.Dimension)
-	lists := [][]string{playbookDeny, skillDeny, skillAllow}
-	for _, list := range lists {
-		if len(list) > MaxPatterns {
-			return deny(CodeScopeLimit)
-		}
-		for _, entry := range list {
-			if len(entry) > MaxPatternLength {
-				return deny(CodeScopeLimit)
-			}
-		}
-	}
-	if a.Dimension == DimensionPaths {
-		for _, list := range lists {
-			for _, entry := range list {
-				if !canonicalPattern(entry) {
-					return Decision{Verdict: VerdictDenied, Code: CodeScopePathNotCanonical, Pattern: entry}
-				}
-			}
-		}
-	}
 
 	var m matcher
 	first := func(list []string) (string, bool) {
+		if len(list) > MaxPatterns {
+			return "", false
+		}
 		for _, entry := range list {
-			if a.Dimension == DimensionPaths && m.match(entry, a.Token) ||
-				a.Dimension != DimensionPaths && entry == a.Token {
+			if a.Dimension == DimensionPaths && CheckPathPattern(entry) == "" && m.match(entry, a.Token) ||
+				a.Dimension != DimensionPaths && len(entry) <= MaxPatternLength && entry == a.Token {
 				return entry, true
 			}
 		}
@@ -208,6 +209,7 @@ func DecideStep(s Step, a Attempt) Decision {
 	}
 
 	d := Decision{Verdict: VerdictDenied}
+	d.Fault, d.FaultPattern = listFault(a.Dimension, playbookDeny, skillDeny, skillAllow)
 	if p, ok := first(playbookDeny); ok {
 		d.Matches = append(d.Matches, Match{Source: DenyPlaybook, Pattern: p})
 		d.Source = DenyPlaybook
@@ -216,17 +218,17 @@ func DecideStep(s Step, a Attempt) Decision {
 		d.Matches = append(d.Matches, Match{Source: DenySkill, Pattern: p})
 		d.Source = DenySkill
 	}
-	switch {
-	case len(d.Matches) == 2:
+	if len(d.Matches) == 2 {
 		d.Source = DenyBoth
-		fallthrough
-	case len(d.Matches) == 1:
+	}
+	switch {
+	case len(d.Matches) > 0:
 		d.Code, d.Pattern = CodeScopeDeny, d.Matches[0].Pattern
 		return d
-	}
-
-	switch {
-	case s.Inline:
+	case d.Fault != "":
+		d.Code, d.Pattern = d.Fault, d.FaultPattern
+		return d
+	case s.Skill == nil && s.Inline:
 		return Decision{Verdict: VerdictUnbounded, Code: CodeScopeUnbounded}
 	case s.Skill == nil:
 		return deny(CodeScopeAbsent)
@@ -235,4 +237,24 @@ func DecideStep(s Step, a Attempt) Decision {
 		return Decision{Verdict: VerdictAllowed, Code: CodeScopeAllow, Pattern: p}
 	}
 	return deny(CodeScopeNoMatch)
+}
+
+// listFault returns the first error of the lists that apply to an attempt: a
+// limit before a form, and each in the order given. entry is the paths entry
+// that is not canonical.
+func listFault(dim Dimension, lists ...[]string) (code Code, entry string) {
+	for _, list := range lists {
+		if len(list) > MaxPatterns || slices.ContainsFunc(list, func(e string) bool { return len(e) > MaxPatternLength }) {
+			return CodeScopeLimit, ""
+		}
+	}
+	if dim != DimensionPaths {
+		return "", ""
+	}
+	for _, list := range lists {
+		if i := slices.IndexFunc(list, func(e string) bool { return !canonicalPattern(e) }); i >= 0 {
+			return CodeScopePathNotCanonical, list[i]
+		}
+	}
+	return "", ""
 }

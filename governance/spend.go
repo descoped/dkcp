@@ -47,7 +47,8 @@ func (d SpendDecision) Held() bool { return !d.Within }
 // Each sub-field of spend is optional in the spec. An absent sub-field
 // permits nothing: no allowed_vendors allows no vendor, no max_spend allows
 // no amount, no currency matches no currency. A negative, infinite or
-// not-a-number amount or cap is held.
+// not-a-number amount or cap is held. So is every purchase against a list of
+// more than MaxVendors vendors, which is not read.
 //
 // A decision that is not held says nothing about whether a payment
 // succeeded, and a session budget still applies.
@@ -56,7 +57,10 @@ func AdjudicatePurchase(s *Spend, p Purchase) SpendDecision {
 	if s == nil {
 		return SpendDecision{Codes: []Code{CodeSpendUndeclared}}
 	}
-	if !slices.Contains(s.AllowedVendors, p.Vendor) {
+	switch {
+	case len(s.AllowedVendors) > MaxVendors:
+		codes = append(codes, CodeSpendLimit)
+	case !slices.Contains(s.AllowedVendors, p.Vendor):
 		codes = append(codes, CodeSpendVendor)
 	}
 	bad := func(v float64) bool { return math.IsNaN(v) || math.IsInf(v, 0) || v < 0 }

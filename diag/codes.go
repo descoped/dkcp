@@ -339,7 +339,8 @@ const (
 	// StepDependsOnUnknown (error): a step depends on a step that does not
 	// exist.
 	StepDependsOnUnknown Code = "step_depends_on_unknown"
-	// StepDependsOnCycle (error): the depends_on of the steps form a cycle.
+	// StepDependsOnCycle (error): the dependencies of the steps form a cycle,
+	// the default dependency on the step before included.
 	StepDependsOnCycle Code = "step_depends_on_cycle"
 	// StepUsesUnknownUnit (error): uses names no declared unit.
 	StepUsesUnknownUnit Code = "step_uses_unknown_unit"

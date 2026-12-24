@@ -94,7 +94,7 @@ type Plan struct {
 	inline          int
 	scopeVerifiable bool
 	playbook        Playbook
-	decl            Declarations
+	decl            Checked
 	// static holds, for each step, the reasons that block it whatever the
 	// state of a run. It has one entry a step when the graph is usable.
 	static [][]Reason
@@ -127,23 +127,23 @@ func (pl Plan) ScopeVerifiable() bool { return pl.scopeVerifiable }
 // manifest alone decides, and returns the plan that runs are evaluated
 // against.
 //
-// d holds the authority declarations of the manifest. It must list the
-// playbook and every unit a step uses among its Units, also those that
-// declare no authority_level: a unit that is not listed cannot be resolved,
-// and the step has no authority.
+// d holds the authority declarations of the manifest, checked once for all
+// its playbooks by [Check]. They must list the playbook and every unit a step
+// uses among their Units, also those that declare no authority_level: a unit
+// that is not listed cannot be resolved, and the step has no authority.
 //
 // A step is statically blocked, and the playbook with it, when it declares
 // neither uses nor action, its timeout is not a duration, it is not
-// enactable under the eligibility rules ([StepEnactable]), or its authority
-// is none whoever enacts it.
+// enactable under the eligibility rules ([StepRefusals]), or its authority
+// is none whoever enacts it. An error anywhere in the authority declarations
+// blocks every step ([Checked.Rejected]).
 //
-// The plan keeps its own copy of the lists of p and d. The values those
-// lists point to (a scope, a grant_ceiling, a list of triggers) are shared
-// with the caller and must not be changed while the plan is in use.
-func CheckPlaybook(p Playbook, d Declarations) Plan {
+// The plan keeps its own copy of the lists of p. The values those lists
+// point to (a scope, a list of triggers) are shared with the caller and must
+// not be changed while the plan is in use.
+func CheckPlaybook(p Playbook, d Checked) Plan {
 	p.Steps, p.Targets = slices.Clone(p.Steps), maps.Clone(p.Targets)
 	p.Unit.HasActionScope = p.Scope != nil
-	d.Units, d.TaskTypes, d.Agents = slices.Clone(d.Units), slices.Clone(d.TaskTypes), slices.Clone(d.Agents)
 	pl := Plan{checked: true, graph: NewStepGraph(p.Steps), playbook: p, decl: d}
 	pl.diags = pl.graph.Diagnostics()
 	if len(p.Steps) > MaxSteps {
@@ -182,20 +182,11 @@ func CheckPlaybook(p Playbook, d Declarations) Plan {
 			// Neither uses nor action: reported by the graph.
 			continue
 		}
-		eligibility := CheckStepEligibility(p.Unit, use)
-		for _, dg := range eligibility {
+		for _, dg := range CheckStepEligibility(p.Unit, use) {
 			report(i, dg, s.Uses.Value)
 		}
-		if !StepEnactable(p.Unit, use) {
-			for _, dg := range eligibility {
-				block(i, dg.Code)
-			}
-			switch {
-			case p.Unit.Kind != KindPlaybook:
-				block(i, CodeStepsOnOtherKind)
-			case !p.Unit.Granted():
-				block(i, CodePlaybookNotEligible)
-			}
+		for _, code := range StepRefusals(p.Unit, use) {
+			block(i, code)
 		}
 		if res := Evaluate(d, pl.request(i, nil, nil)); res.Status == StatusNone {
 			for _, code := range errorCodes(res.Diagnostics) {
@@ -525,7 +516,7 @@ func (e Enactment) Enactable() bool { return e.Verdict == EnactNow && len(e.Reas
 // lifted only by a grant in Grants that raises the binding sources, since
 // the level is computed again (SPEC.md:1589-1591).
 func (pl Plan) Enactment(q StepQuery) Enactment {
-	e := Enactment{Step: q.Step, Authority: Result{Rank: RankNone}}
+	e := Enactment{Step: q.Step}
 	add := func(r Reason) { e.Reasons = append(e.Reasons, r) }
 	i, ok := pl.graph.lookup(q.Step)
 	switch {
@@ -625,7 +616,7 @@ func (pl Plan) Enactment(q StepQuery) Enactment {
 			}
 		}
 	case q.Required.Set:
-		e.Level = CheckLevel(pl.decl.Scale, e.Authority, q.Required.Value)
+		e.Level = CheckLevel(pl.decl.scale, e.Authority, q.Required.Value)
 		switch e.Level.Outcome {
 		case LevelEscalate:
 			levelEscalates = true

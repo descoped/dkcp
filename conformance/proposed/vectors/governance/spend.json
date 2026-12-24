@@ -40,6 +40,20 @@
      "expect": {"held": true, "codes": ["spend_currency_mismatch"]}, "why": "The cap has no denomination, so no currency matches it (GA-20)."},
     {"name": "negative-amount", "spend": {"max_spend": 2.00, "currency": "USD", "allowed_vendors": ["registry.example.com"]},
      "purchase": {"vendor": "registry.example.com", "amount": -1.00, "currency": "USD"},
-     "expect": {"held": true, "codes": ["spend_amount_invalid"]}, "why": "A negative amount is not a purchase; it must not pass as 'not over the cap' (GA-20)."}
+     "expect": {"held": true, "codes": ["spend_amount_invalid"]}, "why": "A negative amount is not a purchase; it must not pass as 'not over the cap' (GA-20)."},
+    {
+      "name": "purchase-names-no-currency",
+      "spend": {"max_spend": 2.0, "currency": "USD", "allowed_vendors": ["registry.example.com"]},
+      "purchase": {"vendor": "registry.example.com", "amount": 1.0, "currency": ""},
+      "expect": {"held": true, "codes": ["spend_currency_mismatch"]},
+      "why": "The purchase does not say what its amount is counted in, so it cannot be compared with a cap in USD (GA-20)."
+    },
+    {
+      "name": "neither-names-a-currency",
+      "spend": {"max_spend": 2.0, "allowed_vendors": ["registry.example.com"]},
+      "purchase": {"vendor": "registry.example.com", "amount": 1.0, "currency": ""},
+      "expect": {"held": true, "codes": ["spend_currency_mismatch"]},
+      "why": "Two absent currencies are not the same currency. An absent sub-field permits nothing (GA-20)."
+    }
   ]
 }

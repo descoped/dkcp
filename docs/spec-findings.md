@@ -1074,11 +1074,11 @@ These sections are the newest, and they are where the spec is least settled, so 
 - **Recommendation.** Vector files for each: inputs and the expected level with its binding sources; an attempt
   against a scope with the expected verdict and matched pattern. Several implementations exist or are planned for these clauses; shared vectors are how they stay equal.
 
-### Governance evaluation: GA-1 to GA-43
+### Governance evaluation: GA-1 to GA-56
 
 Found while writing the `governance` package: the pure evaluation of the authority scale, `grant_ceiling`,
 `action_scope`, eligibility, escalation and spend, and of the playbook step graph, the state of a run and the
-decision for one step. G3 and C2 asked for vectors; they exist now, 487 cases in eight files in `conformance/proposed/vectors/governance/`, every expected value derived by hand from the spec text. The
+decision for one step. G3 and C2 asked for vectors; they exist now, 511 cases in eight files in `conformance/proposed/vectors/governance/`, every expected value derived by hand from the spec text. The
 full evidence is in [`findings-inbox/governance.md`](findings-inbox/governance.md).
 
 | # | Finding | Resolution in dkcp | Relation |
@@ -1124,6 +1124,19 @@ full evidence is in [`findings-inbox/governance.md`](findings-inbox/governance.m
 | GA-41 | Nesting: no depth limit because the depth is none | One code for every use of a playbook; cycles reported besides | confirms the spec |
 | GA-42 | `prohibited_attempt_events.unit_id` for an inline step | Nothing recorded here; the row needs NULL. No vector: the finding is about a recorded field, not a decision | adds to G1 |
 | GA-43 | A run without concurrency: what it may do while a step waits | It acts on one step or waits on one; a later step is pending also with its own request pending; records that show otherwise are refused | adds to G1 |
+| GA-44 | A `grant_ceiling` that binds nothing, beside a level that comes from elsewhere (review R1) | An error in every request, for the root block and for an entity's | completes GA-3 |
+| GA-45 | What the depth of a reference chain counts (review R5) | References only; naming a subject is not one | adds to GA-4 |
+| GA-46 | An error in a part of the manifest that the request does not reach (review R3) | It refuses every request | adds to G3 |
+| GA-47 | An attempt that a deny entry matches, against a list in error (review R4) | The deny match is the reason, and the error is reported beside it | adds to GA-5 |
+| GA-48 | A repeated id that nothing names (review suspected) | Rejects the manifest for a task type and an agent, a warning for a unit; what names it is refused | adds to GA-13 |
+| GA-49 | A reference that is declared and empty (review suspected) | It is declared: two fields beside a level, and alone a reference to nothing | adds to GA-13 |
+| GA-50 | The scope of a step with both `uses` and `action` (review R7) | The unit's deny list and allowlist apply. Open | adds to GA-27 |
+| GA-51 | A tool or capability token has no form (review suspected) | Exact strings, as GA-6. Open, with a proposed grammar | adds to GA-6 |
+| GA-52 | `secrets/**` does not match the path `secrets` (review suspected) | Read literally, as GA-7. Open | adds to GA-7 |
+| GA-53 | A grant that raises nothing (review R11) | A warning for each cause, also with no root `grant_ceiling` | adds to GA-17 |
+| GA-54 | No limit on entities or on the union of `mandatory_sources` (review R2) | 100,000 entities and 256 mandatory ids; one report for each block | adds to GA-4 |
+| GA-55 | A level from one scale compared on another (review R6) | Refused | adds to GA-1 |
+| GA-56 | A validator and an evaluator of one manifest disagree on what is an error (review "the rules exist twice") | Each difference is listed and tested; one was a defect of the validator | adds to G2 |
 
 **G1, sharpened.** Sixteen MUST clauses in these sections bind an actor a validator never sees (the list, with
 lines, is in section 6 of the inbox file). Each has a static half, which the package returns, and a runtime

@@ -57,12 +57,22 @@ func (u Unit) Granted() bool {
 }
 
 // Eligible reports whether a unit may be enacted on its own declarations:
-// it is granted, and a skill also declares an action_scope. An enactor that
-// reads a manifest without a validator must apply the same rule
-// (SPEC.md:2208-2210). For a playbook the steps decide too; see
-// [StepEnactable].
-func (u Unit) Eligible() bool {
-	return u.Granted() && (u.Kind != KindSkill || u.HasActionScope)
+// [Unit.Refusal] finds nothing. For a playbook the steps decide too; see
+// [StepRefusals].
+func (u Unit) Eligible() bool { return u.Refusal() == "" }
+
+// Refusal returns why a unit may not be enacted on its own declarations, or
+// "" when it may: it is not granted, or it is a granted skill that declares no
+// action_scope. An enactor that reads a manifest without a validator must
+// apply the same rule (SPEC.md:2208-2210).
+func (u Unit) Refusal() Code {
+	switch {
+	case !u.Granted():
+		return CodeUnitNotEligible
+	case u.Kind == KindSkill && !u.HasActionScope:
+		return CodeEligibleSkillNoScope
+	}
+	return ""
 }
 
 // CheckUnitEligibility returns the §4.3c errors of one unit: load_eligible
@@ -131,14 +141,29 @@ func CheckStepEligibility(playbook Unit, s StepUse) []Diagnostic {
 	return out
 }
 
-// StepEnactable reports whether a step may be enacted as far as eligibility
-// goes: the playbook is granted, the step uses a skill that is itself
-// eligible, and the skill is not from a composed manifest. A grant on the
-// playbook does not reach the units it names (SPEC.md:2175-2176). An inline
-// step is never enactable this way: a granted playbook may not have one,
-// and an ungranted playbook is not enacted.
-func StepEnactable(playbook Unit, s StepUse) bool {
-	return playbook.Kind == KindPlaybook && playbook.Granted() &&
-		!s.Inline && s.Resolved && !s.Composed &&
-		s.Target.Kind == KindSkill && s.Target.Eligible()
+// StepRefusals returns every reason why a step may not be enacted as far as
+// eligibility goes, and nothing when it may: the playbook is a granted
+// playbook, and the step uses a skill that is itself eligible and not from a
+// composed manifest. A grant on the playbook does not reach the units it names
+// (SPEC.md:2175-2176). An inline step is never enactable this way: a granted
+// playbook may not have one, and an ungranted playbook is not enacted.
+//
+// The codes are those of [CheckStepEligibility], a warning there included,
+// and then CodeStepsOnOtherKind or CodePlaybookNotEligible for the playbook
+// itself, which is no defect of the manifest and so no diagnostic.
+func StepRefusals(playbook Unit, s StepUse) []Code {
+	var out []Code
+	for _, dg := range CheckStepEligibility(playbook, s) {
+		out = append(out, dg.Code)
+	}
+	switch {
+	case playbook.Kind != KindPlaybook:
+		out = append(out, CodeStepsOnOtherKind)
+	case !playbook.Granted():
+		out = append(out, CodePlaybookNotEligible)
+	}
+	return out
 }
+
+// StepEnactable reports whether [StepRefusals] finds nothing.
+func StepEnactable(playbook Unit, s StepUse) bool { return len(StepRefusals(playbook, s)) == 0 }
