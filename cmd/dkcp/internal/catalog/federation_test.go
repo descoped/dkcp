@@ -643,6 +643,110 @@ func TestSourceIsNotCheckedForRollback(t *testing.T) {
 	}
 }
 
+// TestGoverningAttestationIsAFloor (C21, finding FD36): the requirements of a
+// declared manifest that governs the served one are in the refusal of a
+// restricted unit, and weaker ones of the served manifest give a warning. Both
+// follow the date of the request, and which of two entries has the manifest.
+func TestGoverningAttestationIsAFloor(t *testing.T) {
+	demands := func(provider string) string {
+		return "trust: {agent_requirements: {require_attestation: true, trusted_providers: [" + provider +
+			"], attestation_url: \"https://a.example/v1\", attestation_jwks: \"https://a.example/keys\", propagate_to_governed: true}}\n" + head + unitYAML("rules", "rules.md")
+	}
+	files := func(own string, entries ...string) map[string]string {
+		return map[string]string{
+			"knowledge.yaml": own + declaring(entries, unitYAML("secret", "secret.md", "access: restricted")+unitYAML("open", "open.md")),
+			"secret.md":      "restricted text", "open.md": "open",
+			"mirrors/org.yaml": demands("org.example"), "mirrors/new.yaml": demands("new.example"),
+		}
+	}
+	const (
+		governs = "relationship: governs"
+		same    = "trust: {agent_requirements: {require_attestation: true, trusted_providers: [org.example]}}\n"
+	)
+	twice := `{id: org, url: "https://org.example/knowledge.yaml", local_mirror: mirrors/org.yaml, temporal: {valid_until: "2026-06-20"}}`
+	for name, tt := range map[string]struct {
+		files map[string]string
+		// governing and weaker are the entries in the refusal and in the warnings.
+		governing, weaker []string
+		// later are those in the warnings of list_manifests on 1 July.
+		later     []string
+		untrusted bool
+	}{
+		"nothing declared":   {files: files("", entryYAML("org", governs)), governing: []string{"org"}, weaker: []string{"org"}, later: []string{"org"}},
+		"met":                {files: files(same, entryYAML("org", governs)), governing: []string{"org"}},
+		"a misspelt governs": {files: files("", entryYAML("org", "relationship: govern")), governing: []string{"org"}, weaker: []string{"org"}, later: []string{"org"}},
+		"a peer":             {files: files("", entryYAML("org", "relationship: peer"))},
+		"one after the other": {files: files("", entryYAML("org", governs, `temporal: {valid_until: "2026-06-20"}`), entryYAML("new", governs, `temporal: {valid_from: "2026-06-21"}`)),
+			governing: []string{"org"}, weaker: []string{"org"}, later: []string{"new"}},
+		// The first entry has the manifest while it is active, whatever the
+		// mirror of the second one says.
+		"one url twice": {files: files("", twice, `{id: gov, url: "https://org.example/knowledge.yaml", local_mirror: mirrors/new.yaml, relationship: governs}`),
+			governing: []string{"gov"}, weaker: []string{"gov"}, later: []string{"gov"}},
+		"not served": {files: files("", entryYAML("org", governs)), untrusted: true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			if tt.untrusted {
+				tt.files["mirrors/org.yaml.sig"] = "{}"
+			}
+			c := open(t, writeTree(t, tt.files), federatedOptions())
+			var log logBuffer
+			cs := overMemory(t, newServer(t, c, mcpserver.Config{Credential: mcpserver.CredentialPresented, Logger: log.logger()}))
+			about := func(ws []mcpserver.Warning) []string {
+				var ids []string
+				for _, w := range ws {
+					if w.Code == string(diag.GovernedAttestationWeaker) {
+						ids = append(ids, w.SourceManifest)
+					}
+				}
+				return ids
+			}
+
+			var out mcpserver.UnitOutput
+			_ = callTool(cs, mcpserver.ToolGetUnit, map[string]any{"unit_id": "secret"}, &out)
+			if out.Error == nil || out.Error.Code != mcpserver.CodeAttestationRequired {
+				t.Fatalf("without a credential: %+v", out)
+			}
+			var governing []string
+			list, _ := out.Error.Data["governing_requirements"].([]any)
+			for _, v := range list {
+				g := v.(map[string]any)
+				provider := "org.example"
+				governing = append(governing, g["source_manifest"].(string))
+				if want := (map[string]any{"source_manifest": g["source_manifest"], "require_attestation": true, "trusted_providers": []any{provider},
+					"attestation_url": "https://a.example/v1", "attestation_jwks": "https://a.example/keys"}); !reflect.DeepEqual(g, want) {
+					t.Errorf("governing_requirements %v, want %v", g, want)
+				}
+			}
+			if !slices.Equal(governing, tt.governing) {
+				t.Errorf("governing_requirements of %v, want %v", governing, tt.governing)
+			}
+			// The rule of the server stays: any credential is one (C20).
+			out = mcpserver.UnitOutput{}
+			call(t, cs, mcpserver.ToolGetUnit, map[string]any{"unit_id": "secret", "attestation": "x"}, &out)
+			if len(out.Results) != 1 || !slices.Equal(about(out.Warnings), tt.weaker) {
+				t.Errorf("with a credential: %+v, want warnings about %v", out, tt.weaker)
+			}
+			out = mcpserver.UnitOutput{}
+			if call(t, cs, mcpserver.ToolGetUnit, map[string]any{"unit_id": "open"}, &out); len(about(out.Warnings)) != 0 {
+				t.Errorf("a unit without a restriction: %+v", out.Warnings)
+			}
+			if got := about(search(t, cs, map[string]any{"query": "handbook"}).Warnings); !slices.Equal(got, tt.weaker) {
+				t.Errorf("search warns about %v, want %v", got, tt.weaker)
+			}
+			for asOf, want := range map[string][]string{"2026-06-15": tt.weaker, "2026-07-01": tt.later} {
+				var list mcpserver.ManifestsOutput
+				call(t, cs, mcpserver.ToolListManifests, map[string]any{"as_of": asOf}, &list)
+				if got := about(list.Warnings); !slices.Equal(got, want) {
+					t.Errorf("list_manifests on %s warns about %v, want %v", asOf, got, want)
+				}
+			}
+			if n := strings.Count(log.String(), string(diag.GovernedAttestationWeaker)); n != len(tt.weaker) {
+				t.Errorf("the operator is told %d times, want %d: %s", n, len(tt.weaker), log.String())
+			}
+		})
+	}
+}
+
 // TestNoSourceServedIsLocal: without one served source the answer says local,
 // and an entry outside its window is not reported at all.
 func TestNoSourceServedIsLocal(t *testing.T) {

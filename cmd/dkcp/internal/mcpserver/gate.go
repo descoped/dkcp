@@ -413,6 +413,56 @@ func (g *gate) entryRefusal(f *FederationEntry) string {
 	return cmp.Or(g.engineWord(f.Refusal), CodeCatalogInvalid)
 }
 
+// governing is an entry of the manifests block whose manifest puts a floor on
+// the attestation requirements of the primary manifest.
+type governing struct {
+	id    string
+	floor *Floor
+}
+
+// floors returns the floors on the primary manifest for a request (C21, finding
+// FD36), in the order of the manifests block. An entry that is not active has
+// none, and the manifest of an entry is that of an earlier active one with the
+// same address (see held). A manifest that is not served has none either:
+// nothing it says is shown, and scopeWarnings tells that it is missing.
+func (g *gate) floors(a ask) []governing {
+	var out []governing
+	active := func(id string) bool { return a.allTemporal || g.sourceActive(id, a.at) }
+	for i := range g.primary.Federation {
+		f := &g.primary.Federation[i]
+		if !f.MayGovern || !active(f.ID) {
+			continue
+		}
+		holder := f.ID
+		if first := slices.IndexFunc(g.earlier[f.ID], active); first >= 0 {
+			holder = g.earlier[f.ID][first]
+		}
+		if src := g.sources[holder]; src != nil && src.refusal == nil && src.manifest.Floor != nil {
+			out = append(out, governing{id: f.ID, floor: src.manifest.Floor})
+		}
+	}
+	return out
+}
+
+// floorWarnings says that the primary manifest asks for less attestation than a
+// manifest that governs it.
+func (g *gate) floorWarnings(a ask) []Warning {
+	var out []Warning
+	for _, by := range g.floors(a) {
+		if by.floor.Weaker != "" {
+			out = append(out, Warning{Code: string(diag.GovernedAttestationWeaker), Field: "manifests", SourceManifest: by.id,
+				Message: "the manifest that source_manifest names governs the served manifest, which declares weaker attestation requirements: " + by.floor.Weaker})
+		}
+	}
+	return out
+}
+
+// sourceWarnings are what every answer says about the declared manifests at its
+// date.
+func (g *gate) sourceWarnings(a ask) []Warning {
+	return append(g.scopeWarnings(a), g.floorWarnings(a)...)
+}
+
 // scopeWarnings says that an answer lacks the units of a declared manifest that
 // should take part and does not: federation_scope_local when none takes part,
 // and otherwise federation_scope_partial (SPEC.md §15.8, finding FD30). An entry
@@ -572,7 +622,7 @@ func (g *gate) decide(ctx context.Context, p Path, e *entry, a ask) verdict {
 				"the unit is access: restricted; call get_unit with an attestation argument. "+
 					"The server checks that a credential is presented and does not verify it: "+
 					"this is a protocol step, not access control",
-				map[string]any{"agent_requirements": attestationData(req)})
+				g.requirements(e, a))
 		default:
 			v.warnings = append(v.warnings, Warning{
 				Code: WarnAttestationNotVerified,
@@ -665,6 +715,29 @@ func attestationData(a *Attestation) map[string]any {
 	}
 	if a.AttestationURL != "" {
 		data["attestation_url"] = a.AttestationURL
+	}
+	if a.AttestationJWKS != "" {
+		data["attestation_jwks"] = a.AttestationJWKS
+	}
+	return data
+}
+
+// requirements is the data of the refusal of a restricted unit: what its own
+// manifest requires and, for a unit of the primary manifest, what the manifests
+// that govern it require.
+func (g *gate) requirements(e *entry, a ask) map[string]any {
+	data := map[string]any{"agent_requirements": attestationData(e.source.manifest.Attestation)}
+	if e.ref.Manifest != "" {
+		return data
+	}
+	var by []map[string]any
+	for _, f := range g.floors(a) {
+		required := attestationData(&f.floor.Attestation)
+		required["source_manifest"] = f.id
+		by = append(by, required)
+	}
+	if by != nil {
+		data["governing_requirements"] = by
 	}
 	return data
 }
@@ -1057,7 +1130,7 @@ func (g *gate) search(ctx context.Context, a ask, req SearchRequest) (searchOutc
 			out.loadOrder = append(out.loadOrder, ref)
 		}
 	}
-	out.warnings = append(g.checkWarnings(resp.Warnings, func(ref UnitRef) bool { return candidate[ref] }), g.scopeWarnings(a)...)
+	out.warnings = append(g.checkWarnings(resp.Warnings, func(ref UnitRef) bool { return candidate[ref] }), g.sourceWarnings(a)...)
 	return out, nil
 }
 

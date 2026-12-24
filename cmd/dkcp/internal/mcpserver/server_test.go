@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/descoped/dkcp/diag"
 	"github.com/google/jsonschema-go/jsonschema"
 	"github.com/modelcontextprotocol/go-sdk/jsonrpc"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
@@ -843,6 +844,43 @@ func TestListManifests(t *testing.T) {
 	res = call(t, cs, ToolListManifests, map[string]any{"as_of": "last week"}, &out)
 	if !res.IsError || out.Error.Code != CodeInvalidAsOf {
 		t.Errorf("a bad as_of: %s", raw(t, res))
+	}
+}
+
+// TestFloorOfAServedManifestOnly (finding FD36): a manifest that the server
+// refuses sets no floor, because nothing it says is shown, and the floor of a
+// governing manifest is not one on the units of another source.
+func TestFloorOfAServedManifestOnly(t *testing.T) {
+	const provider = "agents.governing.example"
+	for _, requireTrusted := range []bool{false, true} {
+		f := docsFixture()
+		f.manifests[0].Trust = Trust{Tier: TierTrusted}
+		f.manifests[0].Federation = []FederationEntry{{ID: "org", MayGovern: true}, {ID: "team"}}
+		f.manifests = append(f.manifests,
+			Manifest{ID: "org", Trust: Trust{Tier: TierKnown}, Floor: &Floor{Attestation: Attestation{Required: true, TrustedProviders: []string{provider}}, Weaker: "it asks for less"}},
+			Manifest{ID: "team", Trust: Trust{Tier: TierTrusted}})
+		f.add("", Unit{ID: "payroll", Path: "p.md", Audience: []string{"agent"}, Access: "restricted"}, "salaries\n")
+		f.add("team", Unit{ID: "theirs", Path: "t.md", Audience: []string{"agent"}, Access: "restricted"}, "theirs\n")
+		cfg := testConfig()
+		cfg.Credential, cfg.RequireTrusted = CredentialPresented, requireTrusted
+		cs := connect(t, f, cfg)
+
+		var own, theirs, served UnitOutput
+		refused := call(t, cs, ToolGetUnit, map[string]any{"unit_id": "payroll"}, &own)
+		call(t, cs, ToolGetUnit, map[string]any{"unit_id": "theirs"}, &theirs)
+		if own.Error == nil || theirs.Error == nil || own.Error.Code != CodeAttestationRequired || theirs.Error.Code != CodeAttestationRequired {
+			t.Fatalf("without a credential: %+v, %+v", own.Error, theirs.Error)
+		}
+		if got := strings.Contains(raw(t, refused), provider); got == requireTrusted {
+			t.Errorf("require trusted %v: the refusal names the governing provider: %v", requireTrusted, got)
+		}
+		if _, there := theirs.Error.Data["governing_requirements"]; there {
+			t.Errorf("a floor on a unit of another source: %+v", theirs.Error.Data)
+		}
+		call(t, cs, ToolGetUnit, map[string]any{"unit_id": "payroll", "attestation": "x"}, &served)
+		if got := strings.Contains(raw(t, served), string(diag.GovernedAttestationWeaker)); got == requireTrusted {
+			t.Errorf("require trusted %v: the unit has the warning: %v", requireTrusted, got)
+		}
 	}
 }
 

@@ -63,6 +63,12 @@ Every manifest is tiered by its own signature. It never has the tier of the
 manifest that declares it. A mirror has the origin that its entry claims, so a
 key with a scope does not make a mirror trusted.
 
+A manifest that is declared with the relationship governs can require
+attestation of the manifest that declares it (propagate_to_governed). When that
+one asks for less, the entry has the warning governed_attestation_weaker. It
+changes neither the verdict nor the exit code: the entry can be used as it is
+declared.
+
 An entry outside its validity window on the day of --as-of, or replaced by
 another one, is not read. That is what the manifest says and no finding.
 
@@ -277,6 +283,11 @@ func runFederation(app *App, fs *flag.FlagSet, args []string, clock func() time.
 	report.Limits.Entries = res.Omitted
 	for i := range res.Sources {
 		item := federationItemOf(&res.Sources[i], *tf.fetch)
+		if text := res.WeakerThanFloor(i, path); text != "" {
+			// No finding (CL19): the entry and its manifest are as declared. The
+			// manifest that declares it is the one that asks for less.
+			item.Diagnostics = append(item.Diagnostics, diag.Diagnostic{Code: diag.GovernedAttestationWeaker, Severity: diag.SeverityWarning, Message: text})
+		}
 		switch res.Sources[i].State {
 		case federation.StateLimitCount:
 			report.Limits.Manifests++

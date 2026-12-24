@@ -68,7 +68,7 @@ wrong or incomplete and has not been changed yet. A proposal does not build on s
 | 15 | [Signature envelope: undecided cases](15-signature-envelope-edges.md) | SG3 to SG9; two review points | 2, 3 | §16.2a; RFC-0032 §3.3, §6.2; RFC-0033 §4.6 | No | Depends on the JSON reader and the Ed25519 library |
 | 16 | [`content_hash`: undecided cases](16-content-hash.md) | T4, V5 | 2 | §4.21; §4.21.1; §4.21.2 | No | Small: an error of its own for a unit that contains its manifest, and for a malformed value |
 | 17 | [Recency: expiry, rollback, revocation](17-rollback-and-expiry.md) | T3, TR24 to TR29 | 1 | §3.12; §16.2c (new) | No | No (additive) |
-| 18 | [Federation traversal and remote fetches](18-federation-and-remote-fetch.md) | T6, T7, P7 (part), V6 and V10 (part) | 1 | §3.6; §14.3; §15.8; §16.4 | No | Yes: implicit transitive resolution; where the address is checked |
+| 18 | [Federation traversal and remote fetches](18-federation-and-remote-fetch.md) | T6, T7, P7 (part), V6 and V10 (part) | 1 | §3.2; §3.6; §14.3; §15.8; §16.4; §16.5 (C21) | No | Yes: implicit transitive resolution; where the address is checked |
 | 19 | [Free-text fields and the imperative lint](19-free-text-fields.md) | A1, A2, A3, A9, P8 | 3 (P8) | §2 (new §2.3); §4.4; §4.9; §4.20; §7; §16.3 | None invalid; new warnings | Yes: counting unit and truncation |
 | 20 | [Five definitions for tools that write manifests](20-authoring-definitions.md) | A4, A5, A6, A10, A7 (part) | none given | §4.18; §4.3a; §4.6; §4.7; §4.6c | No; one new warning, one info | Small |
 | 21 | [Three characters that break a line in YAML 1.1 only](21-yaml-1-1-line-breaks.md) | V11 | none given | §2; §7 | Yes: a manifest that contains U+0085, U+2028 or U+2029 | Small: one scan before the loader |

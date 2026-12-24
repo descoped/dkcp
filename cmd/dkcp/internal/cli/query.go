@@ -80,7 +80,9 @@ manifest that is queried must then be trusted (--allowlist, --origin); for any
 other nothing is requested. This scope is the one place where trust is decided
 here: each declared manifest is tiered by its own signature, and the tier is
 shown with its units. One with the tier failed or with a validation error is not
-used. What the trust decision about a used one warns of is among the warnings.
+used. What the trust decision about a used one warns of is among the warnings,
+and so is governed_attestation_weaker: a declared manifest that governs this one
+requires more attestation than this one does.
 
 An answer that lacks a declared manifest says so: federation_scope_local when
 none took part, federation_scope_partial when some did not. When such an answer

@@ -80,6 +80,9 @@ func federate(c checked, m *manifest.Manifest, q federationRequest) (federatedQu
 		}
 	}
 	for i := range res.Sources {
+		if text := res.WeakerThanFloor(i, q.path); text != "" {
+			warn(string(diag.GovernedAttestationWeaker), text, "")
+		}
 		s := &res.Sources[i]
 		if s.Depth == 1 && !s.Pin.Satisfied() {
 			warn(string(s.Pin.Code), "the manifest declared as '"+diag.Clip(s.Entry.ID, diag.MaxValueLength)+"' has the version '"+

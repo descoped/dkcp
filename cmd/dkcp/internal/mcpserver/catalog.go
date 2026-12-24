@@ -102,6 +102,10 @@ type Manifest struct {
 	Trust Trust
 	// Attestation is trust.agent_requirements, or nil when not declared.
 	Attestation *Attestation
+	// Floor is what a federation source requires of the primary manifest when
+	// it governs it, or nil when it passes nothing on. The server applies it
+	// while an entry with MayGovern has the manifest.
+	Floor *Floor
 	// Federation holds the entries of the manifests block, in declaration
 	// order. The server reads it from the primary manifest only.
 	Federation []FederationEntry
@@ -149,14 +153,28 @@ type Attestation struct {
 	Required         bool
 	TrustedProviders []string
 	AttestationURL   string
+	AttestationJWKS  string
+}
+
+// Floor is the attestation that a governing manifest requires for the
+// restricted units of the primary manifest (C21). The server returns it as data
+// and calls none of the addresses.
+type Floor struct {
+	Attestation
+	// Weaker says what the primary manifest lacks, or is empty when it meets
+	// the floor. The client sees it, so it holds no text of a manifest.
+	Weaker string
 }
 
 // FederationEntry is one entry of the manifests block of SPEC.md §3.6.
 type FederationEntry struct {
-	ID              string
-	URL             string
-	Label           string
-	Relationship    string
+	ID           string
+	URL          string
+	Label        string
+	Relationship string
+	// MayGovern says that the source governs the primary manifest, or that its
+	// relationship cannot be read, which must not remove a floor.
+	MayGovern       bool
 	HasLocalMirror  bool
 	UpdateFrequency string
 	VersionPin      string

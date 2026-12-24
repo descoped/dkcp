@@ -2,7 +2,8 @@
 // manifests block (SPEC.md §3.6) for the commands that report on them or
 // answer from them: dkcp federation, dkcp query and dkcp mcp. What they must do
 // alike is here once: which declaring manifest may name what is fetched, which trust
-// tier a federated manifest has, and when one is not used although it was read.
+// tier a federated manifest has, when one is not used although it was read, and
+// what a governing manifest requires of the one it governs.
 //
 // Package federation reads the manifests and makes no trust decision. The
 // decisions are:
@@ -19,6 +20,9 @@
 //   - A federated manifest whose tier is failed, or that has a validation
 //     error, is not used, as the same manifest would not be served or queried
 //     by itself (finding FD29).
+//   - A declared manifest that governs the declaring one can set a floor on its
+//     attestation requirements (C21). Weaker ones give a warning
+//     (diag.GovernedAttestationWeaker, finding FD36).
 package federated
 
 import (
@@ -107,6 +111,8 @@ type Resolution struct {
 	// declared is the block of the first manifest alone, read by the filter of
 	// the effective date also when the session did not apply it.
 	declared federation.Declared
+	// primary is the first manifest.
+	primary *manifest.Manifest
 }
 
 // Resolve reads the declared manifests. The error is that of
@@ -153,7 +159,7 @@ func Resolve(ctx context.Context, in Input) (*Resolution, error) {
 	if err != nil {
 		return nil, err
 	}
-	r := &Resolution{Result: result, Sources: make([]Source, len(result.Sources)), declared: declared}
+	r := &Resolution{Result: result, Sources: make([]Source, len(result.Sources)), declared: declared, primary: in.Manifest}
 	for i := range result.Sources {
 		r.Sources[i] = judge(&result.Sources[i])
 	}

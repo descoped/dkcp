@@ -319,7 +319,8 @@ func (s *Server) handleGetUnit(ctx context.Context, req *mcp.CallToolRequest) (*
 		return fail(failure(CodeInvalidArguments, "unit_id is required", nil))
 	}
 
-	sv, refusal, err := s.gate.readByID(ctx, id, ask{at: s.today(), credential: attestation})
+	a := ask{at: s.today(), credential: attestation}
+	sv, refusal, err := s.gate.readByID(ctx, id, a)
 	if err != nil {
 		return nil, err
 	}
@@ -361,6 +362,9 @@ func (s *Server) handleGetUnit(ctx context.Context, req *mcp.CallToolRequest) (*
 		Results:  []UnitContent{content},
 		Warnings: append(args.warnings(), sv.warnings...),
 		Trust:    s.trust(),
+	}
+	if sv.e.ref.Manifest == "" && isRestricted(u.Access) {
+		out.Warnings = append(out.Warnings, s.gate.floorWarnings(a)...)
 	}
 	texts = append(texts, warningsText(out.Warnings)...)
 	return toolResult(out, false, texts...), nil
@@ -427,7 +431,7 @@ func (s *Server) handleListManifests(_ context.Context, req *mcp.CallToolRequest
 		}
 		out.Served = append(out.Served, sm)
 	}
-	out.Warnings = append(out.Warnings, s.gate.scopeWarnings(ask{at: at})...)
+	out.Warnings = append(out.Warnings, s.gate.sourceWarnings(ask{at: at})...)
 
 	texts := append([]string{mustJSON(out.Results, true)}, warningsText(out.Warnings)...)
 	return toolResult(out, false, texts...), nil

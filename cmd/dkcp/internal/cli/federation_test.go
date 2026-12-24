@@ -596,6 +596,56 @@ func TestQueryDeclaredTrustWarnings(t *testing.T) {
 		"m.yaml "+trust.WarningSigningDeclaredEnvelopeAbsent)
 }
 
+// TestGovernedAttestationFloor (C21, finding FD36): dkcp federation and dkcp
+// query warn when a declared manifest that governs this one passes stronger
+// attestation requirements on. The warning names both manifests and changes no
+// exit code: the entry and its manifest are as declared, and the units are used.
+func TestGovernedAttestationFloor(t *testing.T) {
+	const (
+		demands = "trust: {agent_requirements: {require_attestation: true, trusted_providers: [agents.example.com], propagate_to_governed: %s}}\n"
+		mirror  = "    local_mirror: org.yaml\n    relationship: "
+	)
+	same := fmt.Sprintf(demands, "false")
+	for name, tt := range map[string]struct {
+		entry, propagate, own string
+		want                  bool
+	}{
+		"nothing declared":        {mirror + "governs\n", "true", "", true},
+		"one more provider":       {mirror + "governs\n", "true", strings.Replace(same, "com]", "com, other.example]", 1), true},
+		"a misspelt relationship": {mirror + "govern\n", "true", "", true},
+		"the same requirements":   {mirror + "governs\n", "true", same, false},
+		"not passed on":           {mirror + "governs\n", "false", "", false},
+		"a peer":                  {mirror + "peer\n", "true", "", false},
+		"an entry that has ended": {mirror + "governs\n    temporal: {valid_until: \"2020-01-01\"}\n", "true", "", false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			emptyProject(t)
+			writeFile(t, "org.yaml", leaf("org", "rules", "What is ruled?", fmt.Sprintf(demands, tt.propagate)))
+			writeFile(t, "knowledge.yaml", hub([2]string{"org", tt.entry})+tt.own)
+			check := func(command string, exit int, ds []diag.Diagnostic) {
+				if exit != ExitOK {
+					t.Errorf("%s: exit %d", command, exit)
+				}
+				if got := diag.Has(ds, diag.GovernedAttestationWeaker); got != tt.want {
+					t.Errorf("%s: warned %v, want %v: %v", command, got, tt.want, ds)
+				}
+				for _, d := range ds {
+					if d.Code == diag.GovernedAttestationWeaker && (!strings.Contains(d.Message, "'org'") || !strings.Contains(d.Message, "knowledge.yaml")) {
+						t.Errorf("%s: the warning does not name both manifests: %s", command, d.Message)
+					}
+				}
+			}
+			report, exit := federationOf(t, noFetcher(t))
+			if report.Manifests[0].Outcome != outcomeOK {
+				t.Errorf("the outcome is %s", report.Manifests[0].Outcome)
+			}
+			check("federation", exit, report.Manifests[0].Diagnostics)
+			exit, out, _ := runWithClock(t, fixedClock(), "query", "--json", "--federation-scope", "declared", "Where do I start?")
+			check("query", exit, decodeQuery(t, out).Warnings)
+		})
+	}
+}
+
 // TestQueryDeclaredPinIsAWarning: a version_pin that does not hold is reported
 // and the units are used (SPEC §3.6).
 func TestQueryDeclaredPinIsAWarning(t *testing.T) {

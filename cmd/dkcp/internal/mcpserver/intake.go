@@ -191,6 +191,11 @@ func cloneManifest(m *Manifest) Manifest {
 		a.TrustedProviders = slices.Clone(a.TrustedProviders)
 		c.Attestation = &a
 	}
+	if m.Floor != nil {
+		f := *m.Floor
+		f.TrustedProviders = slices.Clone(f.TrustedProviders)
+		c.Floor = &f
+	}
 	c.Federation = slices.Clone(m.Federation)
 	for i := range c.Federation {
 		c.Federation[i].Temporal = clonePointer(c.Federation[i].Temporal)

@@ -782,6 +782,12 @@ The second code review, of the tools:
   reason and the warning `rollback_not_checked`, because the check is not made for it (finding T3). An older mirror with
   a valid signature was `trusted` without a word. With `--require-trusted` as well, no declared manifest is served.
 - `dkcp mcp` prints the other warnings of the trust decision about a declared manifest too.
+- The attestation floor of a governing manifest (C21, finding FD36): when a manifest declared with `relationship: governs`
+  sets `propagate_to_governed` and this manifest asks for less attestation, `dkcp federation`, `dkcp query
+  --federation-scope declared` and `dkcp mcp --federation-scope declared` give the new warning
+  `governed_attestation_weaker`. It changes no exit code.
+- MCP server: the refusal `attestation_required` has the requirements of the governing manifests in
+  `governing_requirements`, and `attestation_jwks` beside `attestation_url`.
 
 - `dkcp eval generate`: a model writes questions for units, as cases of `.kcp/eval.yaml` that are marked
   `x-dkcp-review: draft`. New cases go to the end of the file and every other byte stays. A manifest that is called
