@@ -797,7 +797,7 @@ var table = []Entry{
 	{Code: "file_changed", Package: "cmd/dkcp/internal/cli", Name: "CodeFileChanged",
 		Text: "The manifest was changed by something else between the moment the command read it and the moment it would have replaced it, so nothing was written."},
 	{Code: "output_in_hashed_unit", Package: "cmd/dkcp/internal/cli", Name: "CodeOutputInHashedUnit",
-		Text: "The file the sign command would write lies inside the content of a unit that declares a content_hash, or is that content. Writing it would make the hash wrong straight after signing."},
+		Text: "The file the sign or the render command would write lies inside the content of a unit that declares a content_hash, or is that content. Writing it would make the hash wrong."},
 	{Code: "time_invalid", Package: "cmd/dkcp/internal/cli", Name: "CodeTimeInvalid",
 		Text: "The value of --now is not an RFC 3339 time, or that of render --as-of is neither one nor a date."},
 	{Code: "manifest_outside_root", Package: "cmd/dkcp/internal/cli", Name: "CodeManifestOutsideRoot",

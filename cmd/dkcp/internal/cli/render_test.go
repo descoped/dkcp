@@ -154,3 +154,37 @@ func TestRenderComposition(t *testing.T) {
 		t.Errorf("exit %d, stderr %q", code, errOut)
 	}
 }
+
+// TestRenderOutLeavesItsInputsAlone: --out never replaces an included manifest or the content of a hashed unit, in the
+// manifest or in an included one.
+func TestRenderOutLeavesItsInputsAlone(t *testing.T) {
+	unitsProject(t)
+	t.Setenv("HOME", t.TempDir())
+	t.Setenv("USERPROFILE", os.Getenv("HOME"))
+	composition := "composition:\n  includes:\n    - source: part/knowledge.yaml\n      as: part\n"
+	writeFile(t, "part/docs/guide.md", unitContent)
+	writeFile(t, "part/knowledge.yaml", projectManifest(contentHashLines(unitContent)...))
+	writeFile(t, "knowledge.yaml", readFile(t, "knowledge.yaml")+composition)
+	for file, want := range map[string]string{
+		"docs/guide.md":                 CodeOutputInHashedUnit,
+		"docs/api/render.yaml":          CodeOutputInHashedUnit,
+		"part/docs/guide.md":            CodeOutputInHashedUnit,
+		"part/knowledge.yaml":           CodeUsage,
+		"./part/../part/knowledge.yaml": CodeUsage,
+	} {
+		existed, before := exists(file), ""
+		if existed {
+			before = readFile(t, file)
+		}
+		code, out, errOut := run(t, "render", "--out", file)
+		if code != ExitUsage || out != "" || !strings.HasSuffix(errOut, " ["+want+"]\n") {
+			t.Errorf("%s: exit %d, stdout %q, stderr %q", file, code, out, errOut)
+		}
+		if exists(file) != existed || existed && readFile(t, file) != before {
+			t.Errorf("%s was written", file)
+		}
+	}
+	if code, _, errOut := run(t, "render", "--out", "part/render.yaml"); code != ExitOK || !exists("part/render.yaml") {
+		t.Errorf("exit %d, stderr %q", code, errOut)
+	}
+}

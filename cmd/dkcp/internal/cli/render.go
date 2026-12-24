@@ -13,6 +13,7 @@ import (
 	"github.com/descoped/dkcp/compose"
 	"github.com/descoped/dkcp/diag"
 	"github.com/descoped/dkcp/document"
+	"github.com/descoped/dkcp/manifest"
 	"github.com/descoped/dkcp/render"
 	"github.com/descoped/dkcp/temporal"
 	"github.com/descoped/dkcp/trust"
@@ -29,8 +30,10 @@ allowlist and the origin:
 
   --allowlist  your own list of trusted keys. The default is
                ~/.kcp/trusted-keys.yaml, when that file exists. A file inside
-               the directory of the manifest is refused: a repository cannot
-               say who is trusted.
+               the directory of the manifest, or inside --root, is refused:
+               a repository cannot say who is trusted. Only these directories
+               are looked at, so do not name a file from another place in the
+               same repository.
   --origin     where the manifest was loaded from, as you know it, such as
                github.com/acme/handbook or the URL of a git remote. Without it
                the origin is unknown: no key with a scope gives the tier
@@ -200,6 +203,11 @@ func runRender(app *App, flags *flag.FlagSet, args []string) int {
 			}
 		}
 	}
+	if set["out"] {
+		if r := outputTarget(*outFile, path, root.Name(), checked.m, in.Composition); r != nil {
+			return fail(r)
+		}
+	}
 	result, err := render.Render(ctx, in)
 	if err != nil {
 		return fail(renderRefusal(path, decision, err))
@@ -289,6 +297,39 @@ func renderRefusal(path string, d trust.Decision, err error) *refusal {
 		return refuse(exit, string(e.Code), "%s: %s: %s", path, e.Detail, firstError(e.Diagnostics))
 	}
 	return refuse(ExitUsage, string(e.Code), "%s: %s", path, e.Detail)
+}
+
+// outputTarget refuses an output file whose writing would change what was rendered: an included manifest, or the
+// content of a unit that declares a content_hash, in the manifest or in an included one.
+func outputTarget(out, path, root string, m *manifest.Manifest, composed *compose.Result) *refusal {
+	inUnit := func(path string, m *manifest.Manifest) *refusal {
+		if unit, inside := hashedUnitAt(path, m, out); inside {
+			return refuse(ExitUsage, CodeOutputInHashedUnit,
+				"the output file %s is in the content of unit %s, which declares a content_hash: writing it would make that hash wrong; give another place with --out", out, unit)
+		}
+		return nil
+	}
+	if r := inUnit(path, m); r != nil {
+		return r
+	}
+	if composed == nil {
+		return nil
+	}
+	for _, source := range composed.Sources {
+		if source.Entry || source.ID.Remote {
+			continue
+		}
+		included := filepath.Join(root, filepath.FromSlash(source.ID.String()))
+		if sameTarget(out, included) {
+			return refuse(ExitUsage, CodeUsage, "--out names the included manifest %s", included)
+		}
+		if source.Manifest != nil {
+			if r := inUnit(included, source.Manifest); r != nil {
+				return r
+			}
+		}
+	}
+	return nil
 }
 
 // firstError returns the first error of a list with its code.

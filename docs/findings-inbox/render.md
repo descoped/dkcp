@@ -42,7 +42,9 @@ The vectors are in [`conformance/proposed/vectors/render/render.json`](../../con
   loaded into every session of a trusted repository.
 - **What dkcp does.** A unit marked confidential or restricted is a pointer unless the consumer states a ceiling. With
   `--sensitivity-max`, units above it, and units with no level, are left out as a whole, with every relationship
-  that names them. `access` follows C19.
+  that names them. `access` follows C19. A unit superseded by one above the ceiling is still a pointer for
+  `unit_superseded`, so a reader can tell that a newer unit exists. The other choice would offer a replaced text as
+  the current one, which is worse.
 - **Proposed change.** State both rules in §16.3; put `sensitivity` in the render schema.
 - **Pinned by** `confidential`, `ceiling-leaves-units-out` (open), `access-restricted`.
 

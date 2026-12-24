@@ -343,7 +343,7 @@ Refusals and warnings of the commands themselves. Declared in `cmd/dkcp/internal
 | `write_failed` | - | A file could not be created, written or renamed. |  |
 | `link_leaves_directory` | - | The manifest is a symbolic link to a file that is not in the directory the manifest was named in. The commands that compare a manifest with its files, or write it, do not take one. |  |
 | `file_changed` | - | The manifest was changed by something else between the moment the command read it and the moment it would have replaced it, so nothing was written. |  |
-| `output_in_hashed_unit` | - | The file the sign command would write lies inside the content of a unit that declares a content_hash, or is that content. Writing it would make the hash wrong straight after signing. |  |
+| `output_in_hashed_unit` | - | The file the sign or the render command would write lies inside the content of a unit that declares a content_hash, or is that content. Writing it would make the hash wrong. |  |
 | `time_invalid` | - | The value of --now is not an RFC 3339 time, or that of render --as-of is neither one nor a date. |  |
 | `manifest_outside_root` | - | The manifest is not in the directory --root names, nor in a directory below it. |  |
 | `manifest_invalid` | - | The manifest has a diagnostic of error severity, so the command refuses to work on it. The sign command refuses such a manifest unless --allow-invalid is given; hash --check cannot read its units. |  |

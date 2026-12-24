@@ -35,9 +35,9 @@ const (
 	// the moment the command read it and the moment it would have replaced
 	// it, so nothing was written.
 	CodeFileChanged = "file_changed"
-	// CodeOutputInHashedUnit: the file the sign command would write lies
-	// inside the content of a unit that declares a content_hash, or is that
-	// content. Writing it would make the hash wrong straight after signing.
+	// CodeOutputInHashedUnit: the file the sign or the render command would
+	// write lies inside the content of a unit that declares a content_hash,
+	// or is that content. Writing it would make the hash wrong.
 	CodeOutputInHashedUnit = "output_in_hashed_unit"
 	// CodeTimeInvalid: the value of --now is not an RFC 3339 time, or that of
 	// render --as-of is neither one nor a date.
