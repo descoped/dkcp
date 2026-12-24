@@ -1783,10 +1783,10 @@ tests (295 named cases); proposed vectors for writing a scalar follow with `sync
 
 ---
 
-## 19. Findings from the commands (CL1 to CL14)
+## 19. Findings from the commands (CL1 to CL18)
 
 Found while building `dkcp validate`, `hash`, `keygen`, `sign`, `verify` and `query` on the packages `manifest`,
-`validate`, `integrity`, `signature` and `query`. The full evidence, the decisions that are not findings and the places
+`validate`, `integrity`, `signature` and `query`, and `check` and `init` on `drift` and `scaffold`. The full evidence, the decisions that are not findings and the places
 where a core package made a command awkward are in [`findings-inbox/cli.md`](findings-inbox/cli.md). The envelope
 of §16.2a held: a signer and a verifier can be built from it with no question left about the file. The findings
 are about what stands around it.
@@ -1807,6 +1807,10 @@ are about what stands around it.
 | CL12 | §15 does not say that a query is over the composed manifest. §3.11 only orders resolution before trust tiering (`SPEC.md:1237`). A processor that reads the file alone gives an answer that looks complete and misses the units of the includes | `dkcp query` does not resolve a composition yet; every answer from a manifest with includes carries the warning `composition_not_resolved` | In §15.1: "A query is evaluated over the composed manifest (§3.11). A processor that does not resolve composition MUST say so in its response when the manifest has includes" |
 | CL13 | A filter applies "if set" (`SPEC.md:4075-4076`); whether `sensitivity_max: ""` is set is not said. Nor is what a `terms` list of empty strings, or a question with no term in it, asks for (`SPEC.md:4054`, `SPEC.md:4074`). An unset variable then removes a ceiling, or returns the first five units for a question that was lost (adds to Q10, Q12) | `dkcp query` refuses an empty filter value (`usage_error`) and a question or `--term` without a search term (`no_search_term`), exit 2. The package refuses an empty text in a JSON request (`request_invalid`) and drops an empty term | In §15.2: "A string field that is present and empty is an error, and so is a `terms` list whose entries are all empty" |
 | CL14 | A result has the unit's `path`, which "avoids a second lookup" (`SPEC.md:4115`), and not its `access` (`SPEC.md:1646`). A consumer that loads the path never sees `access: restricted` (adds to Q10) | The response as the spec has it; the help of `dkcp query` says that a result is not a statement that the unit may be loaded | Add `access` to the result of §15.3, REQUIRED when it is not `public` |
+| CL15 | Nothing says when a manifest has drifted from its files. A missing `path` MUST NOT be "a parse error" (`SPEC.md:1758-1759`), a document that no unit names has no rule, and a unit over its `max_age_days` is stale for an agent (`SPEC.md:1076`) and says nothing to the author (adds to CL2, CL7) | `dkcp check` is a question of its own, with exit code 1 for drift: every field `dkcp sync` would change, a missing file, a file that the scan finds and no unit covers, a stale unit, a dangling reference, a signature file that does not cover the manifest. `dkcp validate` keeps the severities of the spec | A section on tools for authors that lists these conditions, apart from the conditions of a parser |
+| CL16 | A signature covers every unit (`SPEC.md:3470-3472`), and nothing lets a manifest say that a unit is a proposal of a tool that no person has read. A signer cannot know, and a reader takes the signature as a statement about all of it (instance of S4, adds to SY1) | `dkcp sign` refuses a manifest with a unit that has `x-dkcp-review` (`units_not_reviewed`, exit 1). `--allow-unreviewed` signs it with a warning | With the field of SY1: "A signer SHOULD NOT sign a manifest with a unit that is not confirmed" |
+| CL17 | `intent` is REQUIRED (`SPEC.md:1632`), and an implementation that has no useful intent "SHOULD omit the field rather than populate it with the file name or path" (`SPEC.md:2312-2313`). A generator cannot follow both: without the field the manifest is invalid | `dkcp init` always writes an `intent`: the first heading as a question, and for a file without a heading a question that names the path. The review marker says what it is worth | "`intent` is REQUIRED. A tool that has no useful intent for a file MUST NOT add a unit for it, or MUST mark the unit as not confirmed" |
+| CL18 | A unit without `discovery` is `verified` (`SPEC.md:3290-3291`), and no `source` is for a unit that a tool made from the files of the project (`SPEC.md:3293-3301`). A generated unit therefore claims the most, or names a source that is wrong | `dkcp init` writes no `discovery` block, because each value would be untrue, and marks the unit `x-dkcp-review: scaffold`. A reader that does not know the marker takes the unit as verified | A `source` value for "generated from the files of the project", used with `verification_status: declared` |
 
 **Exit codes (adds to CL7).** The commands follow one rule: exit code 1 is the answer "no" about what the command
 was asked about (the manifest, its envelope, the content its hashes cover, a question), and an input over its size
@@ -1820,18 +1824,20 @@ which the validation pairs cannot carry. The cases are the rows of `TestExitCode
 `TestRoundTripEveryAlgorithm` and the golden files under `cmd/dkcp/internal/cli/testdata/`. CL11 to CL13 are pinned
 by `TestValidateCheckFilesNeverSaysValidWhenALimitCutItShort`, `TestQuerySaysThatACompositionIsNotResolved` and
 `TestQueryRefusesAnEmptyFilter`; the query cases of section 4 are also run through `dkcp query`
-(`TestQueryEqualsThePackageOnTheProposedCases`). CL10 is pinned by
+(`TestQueryEqualsThePackageOnTheProposedCases`). CL15 is pinned by the tests of `drift`, CL16 by
+`TestSignRefusesUnreviewedUnits`, CL17 and CL18 by `TestBuildGolden` in `scaffold`. CL10 is pinned by
 `TestCheckKeyID` and `TestSignAppliesTheKeyIDRuleAndTheParserDoesNot` in `signature`.
 
 ---
 
-## 20. Findings from `sync` (SY1 to SY10)
+## 20. Findings from `sync` (SY1 to SY12)
 
 Found while writing `sync`, the package that keeps the computed fields of a manifest true: `content_hash`,
 `hints.size_bytes`, `hints.token_estimate`, the two sums in the root `hints`, and `updated`. The full evidence is in
 [`findings-inbox/sync.md`](findings-inbox/sync.md).
 `conformance/proposed/vectors/sync/sync.json` pins them: 29 vectors, each a small tree with a manifest in it, a clock,
-and the complete list of changes.
+and the complete list of changes. SY11 and SY12 are about the commands and have no vector: they are pinned by
+`TestAcceptRefusals`, `TestSyncWarnsAboutTheSignature` and `TestAcceptWarnsAboutTheSignature`.
 
 **The digest rule holds.** Over the tree of the specification repository at `v0.34.0`, `sync` reproduces all 27
 hashes that its own `knowledge.yaml` declares, and none is refreshed. All 27 are files. The one upstream manifest with
@@ -1850,6 +1856,8 @@ of the rule (`:3490`) is confirmed by the vectors of T4 only.
 | SY8 | `updated` is the date "when this manifest was last modified" (`:208`). Not said: whether a tool's change counts, and in which time zone (relates to Q7) | The UTC date of the clock, written only when the run changed another field. A run with nothing to change leaves the file as it is, byte for byte | "In UTC. A tool that changes the manifest sets it; a tool that changes nothing else MUST NOT" |
 | SY9 | A declared hash that cannot be computed again has no rule: the file is missing, the path leaves the directory or is ambiguous, or a limit was reached (adds to F1, F6) | The unit keeps every value it has and is reported (`sync_unit_skipped`); it gets no marker. The other units are synced. A manifest that is invalid without looking at a file, a URL as `path` included, is not synced at all | "A tool that cannot compute the digest MUST leave the declared value and report the unit" |
 | SY10 | A refresh in a checkout with converted line endings writes a hash that matches nowhere else (adds to T2) | The hash of the bytes on disk is written, and `sync_content_crlf` (warning) names the unit, for every hash written over a text file with CRLF | As T2: hashes are made on a checkout without conversion |
+| SY11 | `validated` is the day "a human last confirmed the content was accurate" (`:1639`). Not said: of which content, and by what act a tool may write it. A date and a hash that stand side by side need not be about the same bytes (adds to SY1) | `dkcp accept` is the one command that writes `validated` and removes the marker, for units a person names, or all that are marked with `--all`. It refuses when the content is not that of the declared hash, so the date and the hash are about the same bytes; the hash is refreshed by a sync first | "A tool MUST NOT write `validated` except on the instruction of a person, and MUST NOT write it on a unit whose content does not match its `content_hash`" |
+| SY12 | A tool that changes one field makes the signature file false, and nothing says who has to notice. A reader sees a broken signature, which is also what tampering looks like (relates to CL8) | `dkcp sync` and `dkcp accept` warn with `signature_stale` when there is a signature file; it is neither removed nor made again. `dkcp check` compares it with the bytes of the manifest | "A tool that changes a signed manifest MUST say that the signature has to be made again, and MUST NOT leave the impression that the file is still signed" |
 
 **Not decided by a rule of the spec, and only by dkcp:** a manifest that the new fields would take over the size limit
 for a manifest (1 MiB) is refused with `sync_result_invalid`, because no reader with that limit would accept it (P7).

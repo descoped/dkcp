@@ -1,9 +1,9 @@
-# Findings from the commands `validate`, `hash`, `keygen`, `sign`, `verify` and `query`
+# Findings from the commands `validate`, `hash`, `keygen`, `sign`, `verify`, `query`, `check` and `init`
 
 Found while building the first commands of `dkcp` on the packages `manifest`, `validate`, `integrity` and
 `signature`. Summarised in section 19 of [`../spec-findings.md`](../spec-findings.md); CL1 to CL5, CL9 and CL10
-belong with "5. Integrity and trust" there, CL6 to CL8 and CL11 with "2. Stability and process", and CL12 to CL14
-with "4. Query".
+belong with "5. Integrity and trust" there, CL6 to CL8 and CL11 with "2. Stability and process", CL12 to CL14
+with "4. Query", and CL15 to CL18, from `check`, `init` and the gate in `sign`, with "2. Stability and process".
 
 Line numbers are those of `SPEC.md` at tag `v0.34.0`. `RFC-0019` is
 `RFC-0019-Unit-Content-Integrity-and-Origin-Evidence.md`. "The reference CLI" is upstream's `cli/src/cli.ts`; it was
@@ -30,6 +30,10 @@ renderer may answer.
 | CL12 | Nothing says that a query is over the composed manifest | silent | relates to E3 |
 | CL13 | A filter or a term that is written and empty | silent | adds to Q10, Q12 |
 | CL14 | A query result does not say that a unit has restricted access | silent | adds to Q10 |
+| CL15 | Nothing says when a manifest has drifted from its files | silent | adds to CL2, CL7 |
+| CL16 | A signature covers units that no person has confirmed, and nothing says so | silent | instance of S4, adds to SY1 |
+| CL17 | `intent` is required, and a generator without a useful one is told to omit it | spec contradicts itself | new |
+| CL18 | A generated unit counts as verified, and no `source` value fits it | silent | relates to SY1 |
 
 Section 2 lists where the API of a core package made a command awkward.
 
@@ -283,6 +287,59 @@ Section 2 lists where the API of a core package made a command awkward.
   result is not a statement that the unit may be loaded.
 - **Proposed change.** Add `access` to the result of §15.3, REQUIRED when it is not `public`.
 
+### CL15. Nothing says when a manifest has drifted from its files (priority 2, adds to CL2, CL7)
+
+- **Evidence.** "Parsers SHOULD warn if a declared `path` does not exist, but MUST NOT treat a missing file as a parse
+  error" (`SPEC.md:1758-1759`), because the knowledge may not have been written yet. `max_age_days` makes a unit
+  stale (`SPEC.md:1076`), with an advisory action for an agent (`SPEC.md:1077`). A document that no unit names is not
+  mentioned.
+- **Why it matters.** The author of a manifest asks another question than its reader: does it still describe this
+  directory? A build has to fail on the answer. With the severities of a parser it never does for a missing file.
+- **What dkcp does.** `dkcp check` answers that question, and `dkcp validate` keeps the severities of the spec. Drift
+  is every field `dkcp sync` would change, a path that names nothing, a file the scan finds and no unit covers, a
+  stale unit, a dangling reference in a manifest without composition, and a signature file that is missing where it is
+  declared, malformed, or not over these bytes. A review marker is a warning, which `--strict` makes drift.
+- **Proposed change.** A section on tools for authors that lists the conditions, apart from those of a parser.
+- **Pinned by.** The tests of `drift` and the golden files of `check`.
+
+### CL16. A signature covers units that no person has confirmed (priority 2, instance of S4, adds to SY1)
+
+- **Evidence.** "Signing the manifest now signs the expected content digest" (`SPEC.md:3470-3472`). No field says that
+  a unit is a proposal.
+- **Why it matters.** A tool or a model can write a unit. Once the file is signed, the reader has the word of the
+  signer for it, and the signer may not have known.
+- **What dkcp does.** `dkcp sign` refuses a manifest with a unit that has a review marker, whatever its value
+  (`units_not_reviewed`, exit 1). `--allow-unreviewed` signs it with a warning. `--allow-invalid` does not lift it.
+- **Proposed change.** With the field SY1 asks for: "A signer SHOULD NOT sign a manifest with a unit that is not
+  confirmed."
+- **Pinned by.** `TestSignRefusesUnreviewedUnits`.
+
+### CL17. `intent` is required, and a generator is told to omit it (priority 2)
+
+- **Evidence.** `intent` is REQUIRED (`SPEC.md:1632`). "Implementations that do not generate useful intents SHOULD omit
+  the field rather than populate it with the file name or path" (`SPEC.md:2312-2313`).
+- **Why it matters.** A generator that follows the second sentence writes a manifest that is invalid by the first.
+- **What dkcp does.** The first rule wins, because a manifest that breaks it is refused. `dkcp init` writes the first
+  heading as a question; a file without a heading gets a question that names the path, which is what the second
+  sentence advises against. The review marker keeps it from being signed or passed by `dkcp check --strict` before a
+  person has seen it.
+- **Proposed change.** "A tool that has no useful intent for a file MUST NOT add a unit for it, or MUST mark the unit
+  as not confirmed."
+- **Pinned by.** `TestIntent` and `TestBuildGolden` in `scaffold`.
+
+### CL18. A generated unit counts as verified, and no `source` value fits it (priority 3, relates to SY1)
+
+- **Evidence.** "If `verification_status` is absent, agents MUST treat the unit as `verified`" (`SPEC.md:3290`). The
+  values of `source` are a human author, web traversal, an API description, an LLM and the render pipeline
+  (`SPEC.md:3295-3301`). None is a tool that read the names and headings of the project's own files.
+- **Why it matters.** The unit that nobody has read claims the highest status. A block with `declared` lowers it, and
+  its `source` is then absent and means `manual` (`SPEC.md:3263`): "declared by a human author".
+- **What dkcp does.** `dkcp init` writes no `discovery` block and marks the unit `x-dkcp-review: scaffold`. A reader
+  that does not know the marker takes the unit as verified; that is the cost.
+- **Proposed change.** A `source` value for "generated from the files of the project", used with
+  `verification_status: declared`.
+- **Pinned by.** `TestBuildGolden` in `scaffold`.
+
 ---
 
 ## 2. Where a core package made a command awkward
@@ -370,3 +427,14 @@ module's one dependency, at the core's version, and is needed by any module that
   no file to record it in. A private key file is one PEM block and has no place for an id.
 - **`dkcp sign` writes one signature.** `signature.Sign` can write additional signatures; the command has no flag
   for a second key yet.
+- **`dkcp check` and `dkcp init` scan with the same rules,** the package `scaffold`, so a new scaffold has no drift. A
+  project that gives `init` its own patterns gives them to `check` too; there is no configuration file yet.
+- **`depends_on` of a scaffold comes from links.** §4.7 (`SPEC.md:2515`) means units to load before this one, and a link
+  says less. It is the only relation a tool can read without a model, and the marker leaves it to a person. The link
+  that would close a cycle is left out, as a reader ignores it (`SPEC.md:2525-2526`).
+- **A scaffold never reads `.gitignore`.** What a manifest describes should not depend on the version control system, and
+  a wanted file that is ignored would go missing without a word. Known directories of dependencies and build output are
+  left out by name, and the command lists them.
+- **A manifest is replaced only over the bytes that were read.** `sync --write` and `accept` read the file again before
+  the rename and refuse when it changed (`file_changed`). A symbolic link is followed inside the directory of the
+  manifest and refused when it leaves it (`link_leaves_directory`): a repository must not make a tool write elsewhere.
