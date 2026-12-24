@@ -4,7 +4,6 @@ import (
 	"context"
 	"flag"
 	"fmt"
-	"slices"
 	"strings"
 	"time"
 
@@ -110,6 +109,9 @@ type federationReport struct {
 	// Reason the code of the first thing that made it one of the last two.
 	Verdict string `json:"verdict"`
 	Reason  string `json:"reason,omitempty"`
+	// refused is the code when the manifest itself cannot be used; Reason can
+	// be about one of the manifests it declares.
+	refused string
 	// Fetch says whether --fetch was given.
 	Fetch       bool             `json:"fetch"`
 	AsOf        string           `json:"as_of"`
@@ -473,6 +475,7 @@ func (r *federationReport) judge(c checked, d trust.Decision) int {
 	}
 	if !d.ServingAllowed() {
 		first(&found, trust.CodeManifestFailed)
+		first(&r.refused, trust.CodeManifestFailed)
 	}
 	for _, item := range r.Manifests {
 		switch item.Outcome {
@@ -487,6 +490,7 @@ func (r *federationReport) judge(c checked, d trust.Decision) int {
 	}
 	if c.invalid() {
 		first(&found, CodeManifestInvalid)
+		first(&r.refused, CodeManifestInvalid)
 		r.Warnings = append(r.Warnings, renderWarning{Code: CodeManifestInvalid,
 			Message: fmt.Sprintf("%s is invalid (%s); see dkcp validate", r.File, plural(countSeverities(c.diags).Error, "error"))})
 	}
@@ -604,8 +608,8 @@ func (r *federationReport) text(t terminal) {
 			t.printf("left out: %d %s [%s]\n", left.n, trusted(left.what), left.code)
 		}
 	}
-	if slices.Contains([]string{trust.CodeManifestFailed, CodeManifestInvalid}, r.Reason) {
-		t.printf("the manifest itself is refused by a consumer [%s]\n", r.Reason)
+	if r.refused != "" {
+		t.printf("the manifest itself is refused by a consumer [%s]\n", r.refused)
 	}
 }
 

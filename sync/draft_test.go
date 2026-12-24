@@ -54,6 +54,26 @@ func TestDraftUnit(t *testing.T) {
 	}
 }
 
+// Rule: a draft that says what an accepted unit says already is no change, so
+// the unit needs no second review. A unit that nobody has reviewed is marked.
+func TestDraftOfAnAcceptedUnitThatChangesNothing(t *testing.T) {
+	fields := "    kind: policy\n    depends_on: [b]\n    triggers: [release]\n"
+	same := "    intent: \"What is a?\"\n    scope: global\n    audience: [agent]\n" + fields
+	for _, tc := range []struct {
+		name, extra string
+		changes     bool
+	}{{"accepted", "", false}, {"not reviewed", marker("scaffold"), true}} {
+		src := head + strings.Replace(unit("a", "a.md", fields+tc.extra), "intent: a", "intent: \"What is a?\"", 1) + unit("b", "b.md", "")
+		if !strings.Contains(src, "What is a?") {
+			t.Fatalf("the unit has another intent:\n%s", src)
+		}
+		p := drafting(t, src, sync.Drafted{Fields: drafted(t, same)})
+		if got := len(p.Changes()) != 0; got != tc.changes {
+			t.Errorf("%s: changes\n%s", tc.name, lines(p.Changes()))
+		}
+	}
+}
+
 // Rule: a list that the draft leaves empty is removed.
 func TestDraftRemovesAnEmptyList(t *testing.T) {
 	src := head + unit("a", "a.md", "    triggers: [old]\n    not_for: [older]\n")

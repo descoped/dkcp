@@ -388,7 +388,7 @@ Refusals and warnings of the commands themselves. Declared in `cmd/dkcp/internal
 | `threshold_missed` | - | A number that the eval command measured does not reach the threshold given for it. |  |
 | `threshold_not_measured` | - | The eval command was given a threshold for a hit rate, and no case names a unit that should answer its question. |  |
 | `unit_unknown` | - | No unit of the manifest has an id that a command was given: the authority command with --unit, or the commands that call a model (draft, review, summarize, eval generate, tune, index). |  |
-| `allowlist_in_manifest_tree` | - | The allowlist named for the render command lies in the directory tree of the manifest it would judge. The tree is written by the party that is judged. |  |
+| `allowlist_in_manifest_tree` | - | The allowlist named with --allowlist lies in the directory tree of the manifest it would judge. The tree is written by the party that is judged. |  |
 | `rollback_accept_mismatch` | - | --accept-rollback names the digest of another manifest than the one there is now. Nothing was accepted. |  |
 | `render_differs` | - | The file given to render --check is not the render of the manifest. |  |
 | `unknown_code` | - | The explain command was asked for a code that no package declares. |  |

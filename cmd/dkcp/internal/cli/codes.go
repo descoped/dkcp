@@ -102,9 +102,9 @@ const (
 	// given: the authority command with --unit, or the commands that call a
 	// model (draft, review, summarize, eval generate, tune, index).
 	CodeUnitUnknown = "unit_unknown"
-	// CodeAllowlistInManifestTree: the allowlist named for the render command
-	// lies in the directory tree of the manifest it would judge. The tree is
-	// written by the party that is judged.
+	// CodeAllowlistInManifestTree: the allowlist named with --allowlist lies in
+	// the directory tree of the manifest it would judge. The tree is written by
+	// the party that is judged.
 	CodeAllowlistInManifestTree = "allowlist_in_manifest_tree"
 	// CodeRollbackAcceptMismatch: --accept-rollback names the digest of
 	// another manifest than the one there is now. Nothing was accepted.

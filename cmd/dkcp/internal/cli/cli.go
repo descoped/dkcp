@@ -9,6 +9,7 @@ import (
 	"sort"
 	"strings"
 	"text/tabwriter"
+	"time"
 )
 
 // Exit codes. They are part of the tool's contract with CI scripts.
@@ -97,7 +98,7 @@ func (a *App) Run(args []string) int {
 	switch args[0] {
 	case "help", "-h", "--help":
 		if len(args) > 1 {
-			return a.commandHelp(args[1])
+			return a.commandHelp(args[1], args[2:]...)
 		}
 		a.usage(a.out())
 		return ExitOK
@@ -155,11 +156,14 @@ func hasFlags(fs *flag.FlagSet) bool {
 	return n > 0
 }
 
-func (a *App) commandHelp(name string) int {
+func (a *App) commandHelp(name string, more ...string) int {
 	cmd, ok := a.commands[name]
 	if !ok {
 		a.errf("dkcp: unknown command %q\n", name)
 		return ExitUsage
+	}
+	if name == "eval" && len(more) > 0 && more[0] == evalGenerateWord {
+		cmd = newEvalGenerateCommand(time.Now)
 	}
 	// Running the command with -h lets it declare its flags before the help
 	// text is printed, so the two can never disagree.

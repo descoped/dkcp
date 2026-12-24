@@ -22,7 +22,8 @@ type Drafted struct {
 // NewDrafting returns the changes that write drafts into a manifest. A
 // drafted unit gets the fields, the discovery block of a draft and the marker
 // ReviewDraft, so it stays unconfirmed until NewAcceptance. A list that the
-// draft leaves empty is removed. No file is read and nothing is written.
+// draft leaves empty is removed. A unit without a marker whose fields the draft
+// does not change stays accepted. No file is read and nothing is written.
 //
 // The fields come from a model that has read a document, and nobody has
 // confirmed them yet, so a draft never opens a unit. A field that would is
@@ -117,6 +118,9 @@ func (p *planner) draftUnit(i int, u, draft *manifest.Unit, tuning bool) {
 		keep("kind", kind, "only knowledge, schema and policy replace one another")
 	default:
 		w.text("kind", u.Kind, kind)
+	}
+	if _, marked := Marker(u); !marked && !p.hasDiscovery(i) && len(w.changes) == 0 {
+		return // The draft says what an accepted unit says already.
 	}
 	p.markDraft(&w, u)
 	if err := p.file.Check(w.edits...); err != nil {

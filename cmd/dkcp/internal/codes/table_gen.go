@@ -901,7 +901,7 @@ var table = []Entry{
 	{Code: "unit_unknown", Package: "cmd/dkcp/internal/cli", Name: "CodeUnitUnknown",
 		Text: "No unit of the manifest has an id that a command was given: the authority command with --unit, or the commands that call a model (draft, review, summarize, eval generate, tune, index)."},
 	{Code: "allowlist_in_manifest_tree", Package: "cmd/dkcp/internal/cli", Name: "CodeAllowlistInManifestTree",
-		Text: "The allowlist named for the render command lies in the directory tree of the manifest it would judge. The tree is written by the party that is judged."},
+		Text: "The allowlist named with --allowlist lies in the directory tree of the manifest it would judge. The tree is written by the party that is judged."},
 	{Code: "rollback_accept_mismatch", Package: "cmd/dkcp/internal/cli", Name: "CodeRollbackAcceptMismatch",
 		Text: "--accept-rollback names the digest of another manifest than the one there is now. Nothing was accepted."},
 	{Code: "render_differs", Package: "cmd/dkcp/internal/cli", Name: "CodeRenderDiffers",

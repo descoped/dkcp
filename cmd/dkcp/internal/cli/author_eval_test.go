@@ -216,6 +216,10 @@ func TestEvalOfAManifestCalledGenerate(t *testing.T) {
 	if code, out, errOut := run(t, "eval", "./generate"); code != ExitOK || !strings.HasPrefix(out, "./generate: 2 cases") || len(f.sent()) != 0 {
 		t.Errorf("exit %d\n%s%s", code, out, errOut)
 	}
+	_, _, want := run(t, "eval", "generate", "-h")
+	if code, help, _ := run(t, "help", "eval", "generate"); code != ExitOK || help != want || !strings.Contains(help, "dkcp eval generate") {
+		t.Errorf("dkcp help eval generate: %d\n%s\nwant\n%s", code, help, want)
+	}
 	if _, help, _ := run(t, "help", "eval"); !strings.Contains(help, "is given as ./generate") {
 		t.Error("the help does not say how such a manifest is given")
 	}

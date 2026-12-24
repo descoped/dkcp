@@ -234,6 +234,15 @@ func runMCP(app *App, fs *flag.FlagSet, args []string) int {
 		}
 		opts.Allowlist = filepath.Join(home, ".kcp", trust.AllowlistFileName)
 		opts.AllowlistOptional = true
+	} else if real, err := filepath.EvalSymlinks(opts.Allowlist); err == nil {
+		// A file that cannot be resolved is refused by the catalogue, with its own code.
+		tree := opts.Root
+		if tree == "" {
+			tree = filepath.Dir(path)
+		}
+		if r := allowlistOutside(opts.Allowlist, real, tree); r != nil {
+			return fail(r)
+		}
 	}
 	cat, err := openCatalog(ctx, path, opts)
 	if err != nil {
