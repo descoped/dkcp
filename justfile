@@ -3,6 +3,8 @@ set shell := ["bash", "-euo", "pipefail", "-c"]
 modules := ". author cmd/dkcp"
 staticcheck := "honnef.co/go/tools/cmd/staticcheck@v0.8.2"
 govulncheck := "golang.org/x/vuln/cmd/govulncheck@v1.11.0"
+# The documents that must have a unit in knowledge.yaml. The single proposals and docs/findings-inbox are left out: they are
+# reached from the README of the proposals and from docs/spec-findings.md, which have one.
 manifest_scan := "--include README.md --include .claude/CLAUDE.md --include 'docs/*.md' --include 'docs/proposals/*/README.md' --include conformance/proposed/README.md"
 goreleaser := "github.com/goreleaser/goreleaser/v2@v2.20.6"
 

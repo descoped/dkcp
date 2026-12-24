@@ -1,5 +1,6 @@
 # The manifest of this repository: which documents there are, and which question each one answers.
 # After a change to one of them run "just manifest". CHANGELOG.md is left out, because every pull request changes it.
+# When two branches meet in a hash or a sum of this file, take either side and run "just manifest" again.
 # x-dkcp-review marks a unit that no person has confirmed since it was made or changed; "dkcp accept" does.
 kcp_version: "0.34"
 project: dkcp
