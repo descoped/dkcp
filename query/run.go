@@ -266,7 +266,7 @@ func (u *unit) failsPredicate(s *settings, today, asOf temporal.Bound) string {
 		}
 	}
 	if s.capabilities != nil {
-		if u.requiresInvalid {
+		if u.cannotRead.has(requiresField) {
 			return ExcludedCapabilities
 		}
 		for _, c := range u.requires {

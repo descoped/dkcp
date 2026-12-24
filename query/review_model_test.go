@@ -1367,24 +1367,8 @@ func rvParse(t testing.TB, root rvMap) (*manifest.Manifest, []byte) {
 	return m, text
 }
 
-// rvKnownDefect names the defect that makes the package and the model differ
-// on a case, or is "". Each has a TestReview test of its own in
-// review_test.go; a case of such a class is left out of the comparison.
-func rvKnownDefect(root rvMap, req query.Request) string {
-	list, _ := root["units"].([]any)
-	for _, unit := range list {
-		if _, _, lost := rvList(unit.(rvMap), "requires_capabilities"); lost && req.HasCapabilities != nil {
-			return "R1 capability entry that cannot be read"
-		}
-	}
-	return ""
-}
-
 // rvCheck compares one generated case and returns the difference.
 func rvCheck(t testing.TB, root rvMap, req query.Request) string {
-	if rvKnownDefect(root, req) != "" {
-		return ""
-	}
 	m, text := rvParse(t, root)
 	got := query.Run(m, req)
 	if problem := rvCompare(got, rvAsk(root, req)); problem != "" {
@@ -1430,10 +1414,6 @@ func TestModelAgrees(t *testing.T) {
 				if problem := rvCheck(t, root, req); problem != "" {
 					t.Errorf("worker %d: %s", w, problem)
 					return
-				}
-				if defect := rvKnownDefect(root, req); defect != "" {
-					mine[defect]++
-					continue
 				}
 				want := rvAsk(root, req)
 				mine["compared"]++
@@ -1790,9 +1770,6 @@ func rvFixed() rvMap {
 	for i := range 40 {
 		unit := pick.manifest()["units"].([]any)[0].(rvMap)
 		unit["id"] = fmt.Sprintf("u%d", i)
-		if _, _, lost := rvList(unit, "requires_capabilities"); lost {
-			delete(unit, "requires_capabilities") // finding R1
-		}
 		units = append(units, unit)
 	}
 	return rvMap{"kcp_version": "0.34", "project": "p", "units": units}

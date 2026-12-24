@@ -186,6 +186,23 @@ units:
 	resp = mustRun(t, m, Request{HasCapabilities: []string{"kubectl"}, Limit: new(0)})
 	wantExcluded(t, resp, "caps", ExcludedCapabilities)
 
+	// An entry that cannot be read is a requirement that is not known (R1).
+	// Without a capability filter such a unit is returned.
+	lost := parse(t, `
+units:
+  - {id: mapping, path: a.md, intent: "x", requires_capabilities: ["tool:kubectl", permission: deploy-prod]}
+  - {id: list, path: b.md, intent: "x", requires_capabilities: [[permission, deploy-prod]]}
+  - {id: "null", path: c.md, intent: "x", requires_capabilities: ["tool:kubectl", null]}
+  - {id: whole, path: d.md, intent: "x", requires_capabilities: ["tool:kubectl"]}
+  - {id: empty, path: e.md, intent: "x", requires_capabilities: []}
+`)
+	resp = mustRun(t, lost, Request{HasCapabilities: []string{"kubectl", "permission:deploy-prod"}})
+	wantIDs(t, resp, "whole", "empty")
+	for _, id := range []string{"mapping", "list", "null"} {
+		wantExcluded(t, resp, id, ExcludedCapabilities)
+	}
+	wantIDs(t, mustRun(t, lost, Request{}), "mapping", "list", "null", "whole", "empty")
+
 	// sensitivity written as a list: the root default does not stand in.
 	resp = mustRun(t, m, Request{SensitivityMax: "restricted", Limit: new(0)})
 	wantExcluded(t, resp, "sens", ExcludedSensitivityUnknown)

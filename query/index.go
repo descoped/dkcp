@@ -50,11 +50,13 @@ type unit struct {
 	// with, -1 when it is unknown (manifest.SensitivityForCeiling).
 	sensitivity int
 	// requires is the capabilities the unit requires, as capability keys.
-	// requiresInvalid is set when the field is written with a wrong type:
-	// what it requires cannot be read, so no set of capabilities satisfies
-	// it (rule R3).
-	requires        []string
-	requiresInvalid bool
+	// When the field or one of its entries cannot be read, what the unit
+	// requires is not known, and no set of capabilities satisfies it
+	// (cannotRead has requiresField, rule R3).
+	requires []string
+	// cannotRead is the set of fields the query reads and that are written
+	// with something in them that cannot be read.
+	cannotRead fieldSet
 
 	// validated and maxAge decide staleness. maxAgeSet is false when no
 	// freshness policy gives a max_age_days, and the unit is then never
@@ -242,7 +244,7 @@ func newUnit(m *manifest.Manifest, src *manifest.Unit, id string, position int) 
 			u.requires[i] = capabilityKey(c)
 		}
 	}
-	u.requiresInvalid = src.RequiresCapabilities.IsInvalid()
+	u.cannotRead = unreadableFields(m, src)
 
 	// A date that is written and cannot be read, the empty string and a
 	// value that is not text included, is an invalid bound, which counts
