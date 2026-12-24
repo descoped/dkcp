@@ -331,3 +331,54 @@ func TestReviewHomeDirectoryLeavesThePin(t *testing.T) {
 		}
 	}
 }
+
+// ---------------------------------------------------------------------
+// Rules the tests did not hold: each of these passes, and fails for a planted defect that every other test missed.
+// ---------------------------------------------------------------------
+
+// TestReviewGapRelativeDanglingLink: a relative link to nothing is a file that cannot be read. An absolute link
+// (TestDanglingLinkIsNotAMissingFile) is refused already for leaving the root, so it does not reach the rule.
+func TestReviewGapRelativeDanglingLink(t *testing.T) {
+	dir := t.TempDir()
+	for _, name := range []string{AllowlistFileName, "knowledge.yaml.sig"} {
+		if err := os.Symlink("nothing", filepath.Join(dir, name)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	root := openRoot(t, dir)
+	if a, _ := ReadAllowlist(root, AllowlistFileName); a.Valid() || a.InvalidCode() != CodeAllowlistUnreadable {
+		t.Errorf("allowlist: valid %v, code %q", a.Valid(), a.InvalidCode())
+	}
+	wantDecision(t, Decide(Input{Manifest: []byte(plain), Envelope: ReadEnvelope(root, "knowledge.yaml")}), TierFailed, ReasonEnvelopeUnreadable)
+}
+
+// TestReviewGapServingURLCredentials: an entry or a retrieval URL with credentials matches nothing, also when
+// both are equal.
+func TestReviewGapServingURLCredentials(t *testing.T) {
+	const url = "https://bot@docs.acme.example/k.yaml"
+	if MatchServingURL(url, []string{url}) {
+		t.Error("a URL with credentials matches itself")
+	}
+}
+
+// TestReviewGapUnitsOnOneLine: a copy of a unit is found by line and column. Two units in flow style share a line.
+func TestReviewGapUnitsOnOneLine(t *testing.T) {
+	root, _ := contentDir(t)
+	text := strings.TrimSuffix(strings.TrimRight(head, "\n"), "units:") +
+		"units: [{id: a, intent: \"A unit.\", path: doc.md}, {id: b, intent: \"A unit.\", path: doc.md}]\n"
+	m := parseManifest(t, text)
+	second := *m.UnitByID("b")
+	d := Decision{Tier: TierUnsigned, model: m}
+	if _, got := d.Load(context.Background(), root, &second, ServeOptions{}); got.Outcome != Served || got.UnitID != "b" {
+		t.Errorf("a copy of the second unit: %+v", got)
+	}
+}
+
+// TestReviewGapUnverifiedResultHasNoCandidates: a result that is not verified gives no candidate to match, also
+// one whose own signature verified.
+func TestReviewGapUnverifiedResultHasNoCandidates(t *testing.T) {
+	r := signature.Result{Candidates: []signature.Candidate{{Status: signature.StatusVerified}, {Status: signature.StatusFailed}}}
+	if got := r.VerifiedCandidates(); got != nil {
+		t.Errorf("candidates %v", got)
+	}
+}
