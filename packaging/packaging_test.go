@@ -131,6 +131,57 @@ func TestReleaseNotes(t *testing.T) {
 	}
 }
 
+func TestCheckCask(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("a shell script for macOS and Linux")
+	}
+	mac, arm, amd, other := strings.Repeat("a", 64), strings.Repeat("b", 64), strings.Repeat("c", 64), strings.Repeat("d", 64)
+	cask := `cask "dkcp" do
+  version "0.2.0"
+
+  on_macos do
+    sha256 "` + mac + `"
+
+    url "https://example.com/v#{version}/dkcp_#{version}_darwin_arm64.tar.gz"
+  end
+  on_linux do
+    on_arm do
+      sha256 "` + arm + `"
+      url "https://example.com/v#{version}/dkcp_#{version}_linux_arm64.tar.gz"
+    end
+    on_intel do
+      sha256 "` + amd + `"
+      url "https://example.com/v#{version}/dkcp_#{version}_linux_amd64.tar.gz"
+    end
+  end
+end
+`
+	sums := mac + "  dkcp_0.2.0_darwin_arm64.tar.gz\n" + amd + "  dkcp_0.2.0_linux_amd64.tar.gz\n" + arm + "  dkcp_0.2.0_linux_arm64.tar.gz\n"
+	for _, tc := range []struct {
+		name, cask, version, sums, says string
+	}{
+		{"the cask of the release", cask, "0.2.0", sums, ""},
+		{"an older cask", cask, "0.3.0", strings.ReplaceAll(sums, "0.2.0", "0.3.0"), "has version 0.2.0, not 0.3.0"},
+		{"another checksum", strings.Replace(cask, amd, other, 1), "0.2.0", sums, "checksum of linux_amd64"},
+		{"checksums of two platforms exchanged", strings.NewReplacer(arm, amd, amd, arm).Replace(cask), "0.2.0", sums, "checksum of linux_"},
+		{"no archive in the release", cask, "0.2.0", strings.Replace(sums, "darwin", "other", 1), "no archive for darwin_arm64"},
+		{"an empty cask", "", "0.2.0", sums, "not 0.2.0"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			dir := t.TempDir()
+			for name, text := range map[string]string{"cask": tc.cask, "sums": tc.sums} {
+				if err := os.WriteFile(filepath.Join(dir, name), []byte(text), 0o600); err != nil {
+					t.Fatal(err)
+				}
+			}
+			out, err := exec.Command("/bin/sh", "check-cask.sh", filepath.Join(dir, "cask"), tc.version, filepath.Join(dir, "sums")).CombinedOutput()
+			if (err == nil) != (tc.says == "") || !strings.Contains(string(out), tc.says) {
+				t.Errorf("error %v, output %q, want output with %q", err, out, tc.says)
+			}
+		})
+	}
+}
+
 // signMacOS runs sign-macos.sh with a PATH that holds a codesign that only
 // records its arguments, or none. No certificate of this machine is used.
 func signMacOS(t *testing.T, hasCodesign bool, identity string, args ...string) (calls []string, output string, ok bool) {
