@@ -14,43 +14,42 @@ Pages in `docs/user/` do not name internal Go packages, except on the Go library
 
 ## The pages
 
-The third column says where the text is today. Move it, check it and rewrite it; do not copy it.
-
-| Page | Explains | Source today |
-|---|---|---|
-| `docs/README.md` | index of all pages | new |
-| `docs/concepts.md` | what KCP is, what a manifest and a unit are, how an agent uses them, where dkcp fits | `README.md` "What it is" |
-| `docs/glossary.md` | each KCP and dkcp term, defined once | new; start from `language.md` |
-| `docs/diagnostics.md` | every diagnostic code | generated |
-| `docs/spec-findings.md` | open questions in the specification, with proposals | exists |
-| `docs/interop-report.md` | differences from other implementations | generated |
-| `docs/user/getting-started.md` | build, `init`, `accept`, `query`, `check` on a small project | `README.md` "Commands" |
-| `docs/user/manifest.md` | writing good units: `intent`, `triggers`, `not_for`, `depends_on` | new |
-| `docs/user/query.md` | `dkcp query`: scoring, filters, token budget, dates | `dkcp help query` |
-| `docs/user/mcp-server.md` | `dkcp mcp`: client configuration, tools, HTTP transport, what is served | `README.md` "Serving a manifest to an MCP client" |
-| `docs/user/ci.md` | `sync`, `check` and `accept`; a complete GitHub Actions example | `README.md` "Commands" |
-| `docs/user/ai-authoring.md` | `draft`, `review`, `summarize`: providers, what is sent, review | `README.md` "Drafting with a model" |
-| `docs/user/evaluation.md` | `eval`, `eval generate`, `tune`: the case file, the metrics, thresholds | `README.md` "Measuring the routing" |
-| `docs/user/semantic-search.md` | `index` and the `hybrid` scorer, marked as experimental | `README.md` "Searching by meaning, an experiment" |
-| `docs/user/signing.md` | `keygen`, `sign`, `verify`, the allowlist, trust tiers, rollback protection | `README.md` "Refusing an older manifest" |
-| `docs/user/trusted-render.md` | `dkcp render` and what it leaves out | `dkcp help render` |
-| `docs/user/access-control.md` | sensitivity, restrictions, approvals, attestation, `dkcp authority` | `README.md`, `dkcp help authority` |
-| `docs/user/composition-and-federation.md` | including and referring to other manifests | `dkcp help federation` |
-| `docs/user/usage-log.md` | the local usage database and `dkcp stats` | `README.md` "Usage log of the render" |
-| `docs/user/go-library.md` | the packages, one example that reads and queries a manifest | the package examples |
-| `docs/developer/architecture.md` | the three modules and which package may import which | `.claude/CLAUDE.md` "Layout" |
-| `docs/developer/conformance.md` | the upstream suite, the proposed fixtures, how a finding is recorded | `conformance/proposed/README.md` |
-| `docs/interop.md`, `docs/packaging.md` | the interoperability harness; building packages | exist; developer pages |
+| Page | Explains |
+|---|---|
+| `docs/README.md` | index of all pages |
+| `docs/concepts.md` | what KCP is, what a manifest and a unit are, how an agent uses them, where dkcp fits |
+| `docs/glossary.md` | each KCP and dkcp term, defined once |
+| `docs/diagnostics.md` | every diagnostic code |
+| `docs/spec-findings.md` | open questions in the specification, with proposals |
+| `docs/interop-report.md` | differences from other implementations |
+| `docs/user/getting-started.md` | build, `init`, `accept`, `query`, `check` on a small project |
+| `docs/user/commands.md` | all commands, exit codes and JSON output |
+| `docs/user/manifest.md` | writing good units: `intent`, `triggers`, `not_for`, `depends_on` |
+| `docs/user/query.md` | `dkcp query`: scoring, filters, token budget, dates |
+| `docs/user/mcp-server.md` | `dkcp mcp`: client configuration, tools, HTTP transport, what is served |
+| `docs/user/ci.md` | `sync`, `check` and `accept`; a complete GitHub Actions example |
+| `docs/user/ai-authoring.md` | `draft`, `review`, `summarize`: providers, what is sent, review |
+| `docs/user/evaluation.md` | `eval`, `eval generate`, `tune`: the case file, the metrics, thresholds |
+| `docs/user/semantic-search.md` | `index` and the `hybrid` scorer, marked as experimental |
+| `docs/user/signing.md` | `keygen`, `sign`, `verify`, the allowlist, trust tiers, rollback protection |
+| `docs/user/trusted-render.md` | `dkcp render` and what it leaves out |
+| `docs/user/access-control.md` | sensitivity, restrictions, approvals, attestation, `dkcp authority` |
+| `docs/user/composition-and-federation.md` | including and referring to other manifests |
+| `docs/user/usage-log.md` | the local usage database and `dkcp stats` |
+| `docs/user/go-library.md` | the packages, one example that reads and queries a manifest |
+| `docs/developer/architecture.md` | the three modules and which package may import which |
+| `docs/developer/conformance.md` | the upstream suite, the proposed fixtures, how a finding is recorded |
+| `docs/interop.md` | the interoperability tests |
+| `docs/packaging.md` | building the archives and packages |
 
 Leave existing files where they are when code or tests name their path (`docs/spec-findings.md`, `docs/diagnostics.md`,
-`docs/interop-report.md`, `docs/interop.md`, `docs/packaging.md`). Put them in the right sidebar group with front
-matter. A generated page gets its front matter from its generator, because a test compares the file with the output.
+`docs/interop-report.md`, `docs/interop.md`, `docs/packaging.md`). The site puts them in the right sidebar group. A generated page gets its front matter from its generator, because a test compares the file with the output.
 
 `docs/findings-inbox/` and `docs/proposals/` are working material. They are not on the site and need no front matter.
 
 ## The root README
 
-The README is for somebody who decides whether to use dkcp. It fits on about two screens:
+The README is for somebody who decides whether to use dkcp. Keep it to about two screens:
 
 1. what dkcp is, in two sentences
 2. a short example with real output
@@ -58,7 +57,7 @@ The README is for somebody who decides whether to use dkcp. It fits on about two
 4. a table of links to the pages
 5. status, development and licence
 
-Move everything else to `docs/user/`.
+Everything else belongs in `docs/user/`.
 
 ## A user page
 

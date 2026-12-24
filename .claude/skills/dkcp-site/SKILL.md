@@ -94,8 +94,8 @@ called KCP too, and a reader from a search engine must see which one this is.
 
 Do this in order. Each step ends with something the owner can look at.
 
-1. **Documentation.** Move the long sections of `README.md` into `docs/user/`, as `references/pages.md` says. The
-   site is only as good as these pages.
+1. **Documentation.** The pages in `references/pages.md` exist. Before the site is built, read each one again as a new
+   reader. The site is only as good as these pages.
 2. **Scaffold.** Build `site/` from the reference site that `krantho-docs-site` names. One collection for each folder:
    `docs`, `docs/user` and `docs/developer`. `docs/findings-inbox/` and `docs/proposals/` are not on the site.
 3. **Landing page**, one section at a time, as `references/landing-page.md` says.
@@ -111,14 +111,14 @@ Run from the root of the repository, before you show the work:
 
 ```sh
 python3 -I .claude/skills/dkcp-site/scripts/check-md.py docs --skip findings-inbox --skip proposals
-python3 -I .claude/skills/dkcp-site/scripts/check-language.py README.md docs/README.md docs/user
+python3 -I .claude/skills/dkcp-site/scripts/check-language.py README.md docs/README.md docs/concepts.md docs/user
 just generate && just manifest    # the generated pages, and the hashes in knowledge.yaml
 just check
 pnpm --dir site build             # when site/ exists
 ```
 
-- `check-md.py` checks links, anchors, front matter and line length. The documents do not have front matter yet, so it
-  reports that for each one until the site is built.
+- `check-md.py` checks links, anchors, front matter and line length. It also reports long lines in the generated pages
+  and in older ones. Those can stay.
 - `check-language.py` finds phrases from the list in `references/language.md`. It cannot tell whether a text is good. A
   file without findings still has to be read.
 - **Landing page:** paste `scripts/measure.js` into the browser at 1657, 1280, 820 and 390 pixels. `over` must be 0, and

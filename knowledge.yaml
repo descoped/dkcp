@@ -35,10 +35,10 @@ units:
     x-dkcp-review: scaffold
     content_hash:
       algorithm: sha256
-      value: 21ad9121ffa893756d651dd997291719cf29a9cd62d05f7243c6f39d667a4f47
+      value: 3967243eee77119fca96cdb02ca6204c52875b247c6552f5bd2fb1a3bbb3112e
     hints:
-      size_bytes: 25733
-      token_estimate: 6434
+      size_bytes: 3322
+      token_estimate: 831
       token_estimate_method: estimated
   - id: proposed-fixtures
     path: conformance/proposed/README.md
@@ -72,10 +72,10 @@ units:
     x-dkcp-review: scaffold
     content_hash:
       algorithm: sha256
-      value: f54930a6ff65a6b121414b8cab65de7d75e99e10a3257dc6db02c8e8d3027b13
+      value: 354fa201f0ceef7ce3e6ae25d9e05ed7e70cc3a6353e92fbfc962315183b51d5
     hints:
-      size_bytes: 130570
-      token_estimate: 32643
+      size_bytes: 130724
+      token_estimate: 32681
       token_estimate_method: estimated
   - id: interop-report
     path: docs/interop-report.md
@@ -89,10 +89,10 @@ units:
     x-dkcp-review: scaffold
     content_hash:
       algorithm: sha256
-      value: a666a679b2e9336e3d787bd522e29fb07dbcfc4ee8fc0d9efeff73f1c51803a9
+      value: 6c6c6e61e23e1bb6ab82a39a9e25f7d1b51cbff673de56442b535eda27d6be54
     hints:
-      size_bytes: 61723
-      token_estimate: 15431
+      size_bytes: 61878
+      token_estimate: 15470
       token_estimate_method: estimated
   - id: interop
     path: docs/interop.md
@@ -108,10 +108,10 @@ units:
     x-dkcp-review: scaffold
     content_hash:
       algorithm: sha256
-      value: 733a50fb0d65f4bf1834ee7ec74d9c4a4b65857e393314b38741378902947759
+      value: 7b90770a6cdbfd851cd9fac6e34336217c61ef145b3bfc6c9e148a8ed96ccd0e
     hints:
-      size_bytes: 23567
-      token_estimate: 5892
+      size_bytes: 23722
+      token_estimate: 5931
       token_estimate_method: estimated
   - id: packaging
     path: docs/packaging.md
@@ -125,10 +125,10 @@ units:
     x-dkcp-review: scaffold
     content_hash:
       algorithm: sha256
-      value: 63f9b5cf14f7d8276d7c9eaa6eb4f0a78d75b0f0888f2ab64a22c14e4800290c
+      value: 1e4becde616bad4dcdd6ec65d17732b2850a5d1bae136fff72082e5ff9515631
     hints:
-      size_bytes: 5573
-      token_estimate: 1394
+      size_bytes: 5686
+      token_estimate: 1422
       token_estimate_method: estimated
   - id: spec-changes
     path: docs/proposals/spec-changes/README.md
@@ -183,10 +183,10 @@ units:
     x-dkcp-review: scaffold
     content_hash:
       algorithm: sha256
-      value: 67bede126b7e14a7dcea8ebf46ea8fc032a7d2a9edc327979c663bf65d4e9927
+      value: 1e7d662ea1045dce62840a5f6f38a239644fdaa69618d9462cc2ca1f5abcbea4
     hints:
-      size_bytes: 314029
-      token_estimate: 78508
+      size_bytes: 314198
+      token_estimate: 78550
       token_estimate_method: estimated
   - id: docs-index
     path: docs/README.md
@@ -198,6 +198,13 @@ units:
       - agent
     triggers: [documentation, index, pages, table of contents]
     x-dkcp-review: draft
+    content_hash:
+      algorithm: sha256
+      value: b527b853f3bf6fb4085f8ae39f8c1e320d21498df5a3b09cb121f50e2e5e7d89
+    hints:
+      size_bytes: 2453
+      token_estimate: 614
+      token_estimate_method: estimated
   - id: concepts
     path: docs/concepts.md
     intent: "What is the Knowledge Context Protocol, and what does dkcp do with a manifest?"
@@ -208,6 +215,13 @@ units:
       - agent
     triggers: [kcp, knowledge context protocol, manifest, unit, introduction]
     x-dkcp-review: draft
+    content_hash:
+      algorithm: sha256
+      value: 06362456261aaff114a5a9bcdb6e797d2fcc7c22d32859f08bc8709bfc6353c4
+    hints:
+      size_bytes: 3024
+      token_estimate: 756
+      token_estimate_method: estimated
   - id: glossary
     path: docs/glossary.md
     intent: "What does a term of KCP or dkcp mean?"
@@ -218,6 +232,13 @@ units:
       - agent
     triggers: [glossary, definition, terminology, trust tier, allowlist]
     x-dkcp-review: draft
+    content_hash:
+      algorithm: sha256
+      value: 13c5c5f5ce0f6c39a28d8b107e756fce31f49fa8f70d269f86f45a9062852fc5
+    hints:
+      size_bytes: 4089
+      token_estimate: 1023
+      token_estimate_method: estimated
   - id: commands
     path: docs/user/commands.md
     intent: "Which commands does dkcp have, and what does each exit code mean?"
@@ -228,6 +249,13 @@ units:
       - agent
     triggers: [command, cli, exit code, json output, script]
     x-dkcp-review: draft
+    content_hash:
+      algorithm: sha256
+      value: 73ffe73ca0f602b71a34985f619c5f7bc8f29411b87f322d844526a1c1c0e338
+    hints:
+      size_bytes: 3415
+      token_estimate: 854
+      token_estimate_method: estimated
   - id: getting-started
     path: docs/user/getting-started.md
     intent: "How do I build dkcp and create the first manifest for a project?"
@@ -238,6 +266,13 @@ units:
       - agent
     triggers: [getting started, install, build from source, init, first manifest, tutorial]
     x-dkcp-review: draft
+    content_hash:
+      algorithm: sha256
+      value: e2d39de91e7c26c80df8b6e195ebd89aa841dd1500a6f7f8d14fc0544defcecd
+    hints:
+      size_bytes: 2601
+      token_estimate: 651
+      token_estimate_method: estimated
   - id: write-manifest
     path: docs/user/manifest.md
     intent: "How do I write a good intent, triggers and not_for for a unit?"
@@ -248,6 +283,13 @@ units:
       - agent
     triggers: [intent, triggers, not_for, audience, temporal, knowledge.yaml]
     x-dkcp-review: draft
+    content_hash:
+      algorithm: sha256
+      value: f53c21a0123c2a1772c25dabdc4c190febcc50b47322246ab7c41596ed5d9387
+    hints:
+      size_bytes: 3516
+      token_estimate: 879
+      token_estimate_method: estimated
   - id: query
     path: docs/user/query.md
     intent: "How does dkcp query rank units, and how do I filter by audience or token budget?"
@@ -258,6 +300,13 @@ units:
       - agent
     triggers: [query, search, score, ranking, token budget, filter]
     x-dkcp-review: draft
+    content_hash:
+      algorithm: sha256
+      value: 4232d84d63f66d66806c24bac3c4f048dda335a863d3d1a4235301440051af00
+    hints:
+      size_bytes: 3762
+      token_estimate: 941
+      token_estimate_method: estimated
   - id: ci
     path: docs/user/ci.md
     intent: "How do I fail a CI build when the manifest does not match its files?"
@@ -268,6 +317,13 @@ units:
       - agent
     triggers: [ci, github actions, check, sync, accept, out of date, line endings]
     x-dkcp-review: draft
+    content_hash:
+      algorithm: sha256
+      value: e7418a836296263c65ad3202262990051aec7661c203a94e408615da80a4676b
+    hints:
+      size_bytes: 3248
+      token_estimate: 812
+      token_estimate_method: estimated
   - id: mcp-server
     path: docs/user/mcp-server.md
     intent: "How do I connect an AI assistant such as Claude Code to my manifest?"
@@ -278,6 +334,13 @@ units:
       - agent
     triggers: [mcp, server, claude code, assistant, stdio, http, search_knowledge, get_unit]
     x-dkcp-review: draft
+    content_hash:
+      algorithm: sha256
+      value: cb2ffb5172ce5cde76728b2863523cd31b0025a6508edb8c40b354c2208d960f
+    hints:
+      size_bytes: 5719
+      token_estimate: 1430
+      token_estimate_method: estimated
   - id: ai-authoring
     path: docs/user/ai-authoring.md
     intent: "How do I generate intent, triggers and summaries with an AI model, and what is sent to the provider?"
@@ -288,6 +351,13 @@ units:
       - agent
     triggers: [draft, review, summarize, provider, api key, model]
     x-dkcp-review: draft
+    content_hash:
+      algorithm: sha256
+      value: e22076c441396bca336faf8c62660c28af9bfdad9b07cdeccbdae3570f15a634
+    hints:
+      size_bytes: 6512
+      token_estimate: 1628
+      token_estimate_method: estimated
   - id: evaluation
     path: docs/user/evaluation.md
     intent: "How do I measure whether questions return the right unit?"
@@ -298,6 +368,13 @@ units:
       - agent
     triggers: [eval, evaluation, hit rate, mrr, tune, test questions, retrieval]
     x-dkcp-review: draft
+    content_hash:
+      algorithm: sha256
+      value: 72b70db5998681fab0030a6b1fa2f5cc06381b7d92e75f5865e4bf7b5d520918
+    hints:
+      size_bytes: 5781
+      token_estimate: 1446
+      token_estimate_method: estimated
   - id: semantic-search
     path: docs/user/semantic-search.md
     intent: "How do I use embeddings to find units whose words differ from the question?"
@@ -308,6 +385,13 @@ units:
       - agent
     triggers: [semantic, embedding, hybrid, index, vector]
     x-dkcp-review: draft
+    content_hash:
+      algorithm: sha256
+      value: 11009b1f43336298bb56db319eb0fc8623f1b3c7efcfffd26a346cf01d30e599
+    hints:
+      size_bytes: 5614
+      token_estimate: 1404
+      token_estimate_method: estimated
   - id: signing
     path: docs/user/signing.md
     intent: "How do I sign a manifest, verify a signature and reject an old signed manifest?"
@@ -318,6 +402,13 @@ units:
       - agent
     triggers: [sign, signature, key, verify, keygen, allowlist, trust tier, rollback]
     x-dkcp-review: draft
+    content_hash:
+      algorithm: sha256
+      value: 3d79be3d3a942e82d57ebfcd946f6929f4d014b02c7dba1008359e12676eabfc
+    hints:
+      size_bytes: 6487
+      token_estimate: 1622
+      token_estimate_method: estimated
   - id: trusted-render
     path: docs/user/trusted-render.md
     intent: "What is the trusted render, and how does an agent use it?"
@@ -328,6 +419,13 @@ units:
       - agent
     triggers: [render, trusted render, load eligible]
     x-dkcp-review: draft
+    content_hash:
+      algorithm: sha256
+      value: 1c5d2abdcc093cde5ace063cd23691ed638d67ffcc30e8f64c94ec8340bf6766
+    hints:
+      size_bytes: 5159
+      token_estimate: 1290
+      token_estimate_method: estimated
   - id: access-control
     path: docs/user/access-control.md
     intent: "How do I limit which units an agent may read or act on?"
@@ -338,6 +436,13 @@ units:
       - agent
     triggers: [access, sensitivity, confidential, approval, attestation, authority, permission]
     x-dkcp-review: draft
+    content_hash:
+      algorithm: sha256
+      value: 6a9c30d5b2ccde148c13fb92f3349588c5d527c44bb6b991c695707bff30ad91
+    hints:
+      size_bytes: 6666
+      token_estimate: 1667
+      token_estimate_method: estimated
   - id: composition-federation
     path: docs/user/composition-and-federation.md
     intent: "How do I use several manifests together, in one project or across projects?"
@@ -348,6 +453,13 @@ units:
       - agent
     triggers: [composition, federation, include, mirror, fetch, several manifests]
     x-dkcp-review: draft
+    content_hash:
+      algorithm: sha256
+      value: fe5f1e906c0f2a68d24a23efc8567f1da6319cc2d7506160f70b7043e54aa642
+    hints:
+      size_bytes: 6431
+      token_estimate: 1608
+      token_estimate_method: estimated
   - id: usage-log
     path: docs/user/usage-log.md
     intent: "What does the usage log store, and how do I show the statistics?"
@@ -358,6 +470,13 @@ units:
       - agent
     triggers: [usage, statistics, stats, privacy, database]
     x-dkcp-review: draft
+    content_hash:
+      algorithm: sha256
+      value: 4b545b6b973235496399cab668d5d6e3efd0b70ea8d6b3e11e22f253e72dfc0a
+    hints:
+      size_bytes: 3802
+      token_estimate: 951
+      token_estimate_method: estimated
   - id: go-library
     path: docs/user/go-library.md
     intent: "How do I read, validate and query a manifest in a Go program?"
@@ -368,6 +487,13 @@ units:
       - agent
     triggers: [go, golang, library, api, package, example]
     x-dkcp-review: draft
+    content_hash:
+      algorithm: sha256
+      value: 414ead4c45c5f5882abf33938584527df74d4d91cb2cdb0a14aa1e2274f386c2
+    hints:
+      size_bytes: 5517
+      token_estimate: 1380
+      token_estimate_method: estimated
   - id: architecture
     path: docs/developer/architecture.md
     intent: "Which modules and packages does dkcp have, and how do they depend on each other?"
@@ -378,6 +504,13 @@ units:
       - agent
     triggers: [architecture, module, package, dependency, design]
     x-dkcp-review: draft
+    content_hash:
+      algorithm: sha256
+      value: 5d52e32821f5cd6543be2908bdf6f4fb01117c5bf1d6f8ee228e8c05bb2257bc
+    hints:
+      size_bytes: 3454
+      token_estimate: 864
+      token_estimate_method: estimated
   - id: conformance
     path: docs/developer/conformance.md
     intent: "How is dkcp tested against the KCP specification, and how do I record a finding?"
@@ -388,7 +521,14 @@ units:
       - agent
     triggers: [conformance, test suite, fixture, finding, specification]
     x-dkcp-review: draft
+    content_hash:
+      algorithm: sha256
+      value: 902f39817f044b69177e7bdae34613df5dc8612f86b24ea94e6edc17a2a56501
+    hints:
+      size_bytes: 1895
+      token_estimate: 474
+      token_estimate_method: estimated
 hints:
-  total_token_estimate: 154500
-  unit_count: 10
+  total_token_estimate: 171377
+  unit_count: 30
 updated: "2026-12-24"

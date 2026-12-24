@@ -42,7 +42,7 @@ Check a definition against the code before you use it. When one changes, change 
 
 ## Awkward phrases
 
-The phrases in the left column are or were in this repository. `scripts/check-language.py` reads them from this table
+The phrases in the left column were used in this repository. `scripts/check-language.py` reads them from this table
 and reports each one. Separate several phrases in a cell with a semicolon.
 
 | Do not write | Write |

@@ -45,8 +45,9 @@ document, such as the project name.
 ## `not_for`
 
 Name topics that a reader could expect here, but that another document covers. When a word of the question is in
-`not_for`, the unit gets half its score and a caution in the result. With `not_for_strict: true` it is removed from the results. Use a few
-specific words and no full sentences: `not_for: ["How do I undo a release?"]` matches every question with "how".
+`not_for`, the unit gets half its score and a caution in the result. With `not_for_strict: true` it is removed from the
+results. Use a few specific words and no full sentences: `not_for: ["How do I undo a release?"]` matches every question
+with "how".
 
 ## `scope` and `audience`
 
