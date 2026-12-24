@@ -38,7 +38,7 @@ It implements the upstream format and does not fork it: a manifest written by dk
 | `dkcp check [file]` | Fails when the manifest and the files disagree: a field that is not up to date, a missing file, a file no unit covers, a stale unit, a stale signature. For CI. `--strict` fails on an unreviewed unit too. |
 | `dkcp accept <unit>...` | Records that a person confirmed units: removes the review marker and sets `validated` to today. `--all` takes every unit with a marker. |
 | `dkcp keygen --algorithm <name> --out <file>` | Generates a signing key pair. |
-| `dkcp sign [file] --key <file>` | Writes the signature envelope `<file>.sig`. Refuses an invalid manifest and a stale `content_hash`. |
+| `dkcp sign [file] --key <file>` | Writes the signature envelope `<file>.sig`. Refuses an invalid manifest, a stale `content_hash` and a unit nobody has reviewed. |
 | `dkcp verify [file] --key <file>` | Verifies the signature envelope against the public keys given. |
 | `dkcp explain <code>` | Says what a diagnostic code means. |
 | `dkcp stats` | Shows usage statistics from the usage log. |

@@ -492,3 +492,5 @@ All notable changes to this project are recorded here. The format follows
   patterns with `**`. Directories of dependencies and build output, symbolic links and directories with a manifest of
   their own are left out and listed. A `.gitignore` file is not read.
 - `scaffold`: the scan and the manifest behind `dkcp init`, as a package of the core module.
+- `dkcp sign` refuses a manifest with a unit that has a review marker (`units_not_reviewed`): a signature vouches for
+  every unit. `--allow-unreviewed` signs it all the same, with a warning.

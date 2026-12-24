@@ -53,6 +53,10 @@ const (
 	// verify against the content on disk, so the sign command refuses
 	// (SPEC.md:3507). Each unit that failed is listed with its own code.
 	CodeContentHashNotFresh = "content_hash_not_fresh"
+	// CodeUnitsNotReviewed: a unit of the manifest has a review marker
+	// (x-dkcp-review), so no person has confirmed it as it is now. The sign
+	// command refuses such a manifest unless --allow-unreviewed is given.
+	CodeUnitsNotReviewed = "units_not_reviewed"
 	// CodeUnitPathUnusable: a unit declares a content_hash and has no usable
 	// path, so there is no content to verify the hash against.
 	CodeUnitPathUnusable = "unit_path_unusable"

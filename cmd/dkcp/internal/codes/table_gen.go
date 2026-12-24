@@ -761,6 +761,8 @@ var table = []Entry{
 	{Code: "content_hash_not_fresh", Package: "cmd/dkcp/internal/cli", Name: "CodeContentHashNotFresh",
 		Text: "A content_hash the manifest declares does not verify against the content on disk, so the sign command refuses (SPEC.md:3507). Each unit that failed is listed with its own code.",
 		Refs: []string{"SPEC.md:3507"}},
+	{Code: "units_not_reviewed", Package: "cmd/dkcp/internal/cli", Name: "CodeUnitsNotReviewed",
+		Text: "A unit of the manifest has a review marker (x-dkcp-review), so no person has confirmed it as it is now. The sign command refuses such a manifest unless --allow-unreviewed is given."},
 	{Code: "unit_path_unusable", Package: "cmd/dkcp/internal/cli", Name: "CodeUnitPathUnusable",
 		Text: "A unit declares a content_hash and has no usable path, so there is no content to verify the hash against."},
 	{Code: "key_file_permissive", Package: "cmd/dkcp/internal/cli", Name: "CodeKeyFilePermissive", Severity: "warning",

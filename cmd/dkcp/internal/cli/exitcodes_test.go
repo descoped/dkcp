@@ -233,6 +233,9 @@ func TestExitCodeRule(t *testing.T) {
 	add("sign: content over the size limit", no, CodeContentHashNotFresh, "sign", "--key", "key.pem", "big.yaml")
 	add("sign: content that does not exist", no, CodeContentHashNotFresh, "sign", "--key", "key.pem", "gone.yaml")
 
+	writeFile(t, "marked.yaml", projectManifest(append(contentHashLines(unitContent), "x-dkcp-review: draft")...))
+	add("sign: a unit that nobody has reviewed", no, CodeUnitsNotReviewed, "sign", "--key", "key.pem", "marked.yaml")
+
 	// Arguments and files to write.
 	add("sign: an envelope file inside a hashed unit", cannot, CodeOutputInHashedUnit, "sign", "--key", "key.pem", "--out", "docs/guide.md")
 	add("sign: an envelope file over the manifest", cannot, CodeUsage, "sign", "--key", "key.pem", "--out", "knowledge.yaml")
