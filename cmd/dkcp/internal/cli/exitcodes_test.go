@@ -3,6 +3,7 @@ package cli
 import (
 	"database/sql"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -14,6 +15,7 @@ import (
 	"github.com/descoped/dkcp/scaffold"
 	"github.com/descoped/dkcp/signature"
 	"github.com/descoped/dkcp/sync"
+	"github.com/descoped/dkcp/trust"
 )
 
 // TestExitCodeRule is the rule of the help text, for every command and
@@ -139,6 +141,33 @@ func TestExitCodeRule(t *testing.T) {
 	add("query: a value of --on-missing-estimate that does not exist", cannot, query.CodeOnMissingEstimateUnknown, "query", "--on-missing-estimate", "guess", "deploy")
 	add("query: all temporal and another date", cannot, query.CodeTemporalQueryConflict, "query", "--include-all-temporal", "--as-of", "2020-01-01", "deploy")
 
+	// The render. A manifest that is refused is a "no": the command is asked for what may be read of it.
+	t.Setenv("HOME", t.TempDir())
+	t.Setenv("USERPROFILE", os.Getenv("HOME"))
+	outside := filepath.ToSlash(t.TempDir())
+	writeFile(t, outside+"/keys.yaml", "version: 1\nkeys: []\n")
+	writeFile(t, outside+"/bad.yaml", "version: 9\n")
+	writeFile(t, "inside-keys.yaml", "version: 1\nkeys: []\n")
+	writeFile(t, "tampered.yaml", projectManifest())
+	writeFile(t, "tampered.yaml.sig", envelope)
+	writeFile(t, "old-render.yaml", "render: {}\n")
+	writeFile(t, "remote.yaml", projectManifest()+"composition:\n  includes:\n    - source: https://example.com/knowledge.yaml\n")
+	add("render: a manifest over the size limit", no, string(diag.TooLarge), "render", "large.yaml")
+	add("render: a manifest the reader refuses", no, CodeManifestInvalid, "render", "bad.yaml")
+	add("render: a signature that does not verify", no, string(diag.RenderTierFailed), "render", "tampered.yaml")
+	add("render: a file that is not the render", no, CodeRenderDiffers, "render", "--check", "old-render.yaml")
+	add("render: a manifest that does not exist", cannot, CodeFileUnreadable, "render", "absent.yaml")
+	add("render: a file to compare that does not exist", cannot, CodeFileUnreadable, "render", "--check", "absent.yaml")
+	add("render: an allowlist that does not exist", cannot, CodeFileUnreadable, "render", "--allowlist", outside+"/absent.yaml")
+	add("render: an allowlist that is refused", cannot, string(trust.CodeAllowlistVersionUnsupported), "render", "--allowlist", outside+"/bad.yaml")
+	add("render: an allowlist beside the manifest", cannot, CodeAllowlistInManifestTree, "render", "--allowlist", "inside-keys.yaml")
+	add("render: a date that is none", cannot, CodeTimeInvalid, "render", "--as-of", "soon")
+	add("render: a level that does not exist", cannot, string(diag.RenderOptionInvalid), "render", "--sensitivity-max", "secret")
+	add("render: --out and --check", cannot, CodeUsage, "render", "--out", "x.yaml", "--check", "old-render.yaml")
+	add("render: the manifest as the output file", cannot, CodeUsage, "render", "--out", "knowledge.yaml")
+	add("render: an output file in a directory that does not exist", cannot, CodeWriteFailed, "render", "--out", "absent/x.yaml")
+	add("render: an include that is not fetched", cannot, string(diag.RenderCompositionUnresolved), "render", "remote.yaml")
+
 	// The files the manifest describes. A difference is a "no" about the
 	// manifest; files that were not all compared are no answer.
 	writeFile(t, "a%2fb.yaml", projectManifest())
@@ -259,13 +288,13 @@ func TestExitCodeRule(t *testing.T) {
 	add("stats: a time that is none", cannot, CodePeriodInvalid, "stats", "--db", "empty.db", "--since", "soon")
 	add("stats: an argument it does not take", cannot, CodeUsage, "stats", "--db", "empty.db", "extra")
 
-	for _, command := range []string{"validate", "hash", "keygen", "sign", "verify", "query", "explain", "stats", "sync", "check", "accept", "init"} {
+	for _, command := range []string{"validate", "hash", "keygen", "sign", "verify", "query", "render", "explain", "stats", "sync", "check", "accept", "init"} {
 		add(command+": a flag it does not have", cannot, CodeUsage, command, "--nope")
 	}
 
 	// jsonCommands print one JSON document with --json; the exit code and
 	// the code must be the same there.
-	jsonCommands := map[string]bool{"validate": true, "hash": true, "verify": true, "query": true, "stats": true, "sync": true, "check": true, "accept": true}
+	jsonCommands := map[string]bool{"validate": true, "hash": true, "verify": true, "query": true, "render": true, "stats": true, "sync": true, "check": true, "accept": true}
 	for _, tc := range rows {
 		t.Run(tc.name, func(t *testing.T) {
 			if tc.linked && !links {
@@ -317,7 +346,7 @@ func TestExitCodeRule(t *testing.T) {
 // command that can answer "no", and a command that cannot says so.
 func TestEveryHelpStatesTheExitCodeRule(t *testing.T) {
 	for command, answers := range map[string]bool{
-		"validate": true, "hash": true, "sign": true, "verify": true, "explain": true, "stats": true, "query": true, "sync": true, "check": true, "accept": true, "init": true, "keygen": false,
+		"validate": true, "hash": true, "sign": true, "verify": true, "explain": true, "stats": true, "query": true, "render": true, "sync": true, "check": true, "accept": true, "init": true, "keygen": false,
 	} {
 		_, help, _ := run(t, "help", command)
 		if !strings.Contains(help, "exit codes:\n  0  ") || !strings.Contains(help, "\n  2  the command could not do what was asked") {

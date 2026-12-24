@@ -66,6 +66,7 @@ func commands() []*Command {
 		keygenCommand(),
 		mcpCommand(),
 		queryCommand(),
+		renderCommand(),
 		signCommand(),
 		statsCommand(),
 		syncCommand(),

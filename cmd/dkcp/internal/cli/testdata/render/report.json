@@ -1,0 +1,65 @@
+{
+  "file": "knowledge.yaml",
+  "verdict": "rendered",
+  "trust": {
+    "tier": "trusted",
+    "reasons": [],
+    "origin": "github.com/acme/handbook",
+    "origin_evidence": "asserted",
+    "pinned": true
+  },
+  "units": [
+    {
+      "id": "guide",
+      "index": 0,
+      "load_eligible": true
+    },
+    {
+      "id": "old",
+      "index": 1,
+      "load_eligible": false,
+      "reasons": [
+        "unit_outside_validity"
+      ]
+    },
+    {
+      "id": "runner",
+      "index": 2,
+      "load_eligible": false,
+      "reasons": [
+        "kind_never_served",
+        "unit_held_for_review"
+      ]
+    }
+  ],
+  "pointers": [
+    {
+      "reason": "kind_never_served",
+      "units": 1
+    },
+    {
+      "reason": "unit_outside_validity",
+      "units": 1
+    }
+  ],
+  "dropped": [
+    {
+      "path": "units[1].temporal",
+      "reason": "not_in_schema"
+    }
+  ],
+  "quarantined": [
+    {
+      "path": "units[2].intent",
+      "reason": "imperative_mood",
+      "original_sha256": "f9426e83996d5b05cb58b7b396f90baf26a81ae32d4224af190b9f3a5d7fdc03"
+    }
+  ],
+  "stats": {
+    "fields_in": 20,
+    "fields_rendered": 18,
+    "fields_dropped": 1,
+    "fields_quarantined": 1
+  },
+  "warnings": []
+}

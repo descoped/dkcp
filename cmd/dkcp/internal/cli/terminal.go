@@ -25,7 +25,9 @@ import (
 
 // trusted is text of the program itself that terminal.printf writes as it
 // is: a help text or a generated description with its line feeds. A value
-// that came from outside is never converted to it.
+// that came from outside is never converted to it. The output of package
+// render is generated text too: it writes every value in quotes, with an
+// escape for each character that acts on a terminal, and a test holds it to that.
 type trusted string
 
 // maxLineBytes bounds one line on standard error, without its line feed.

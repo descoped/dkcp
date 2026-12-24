@@ -39,7 +39,8 @@ const (
 	// inside the content of a unit that declares a content_hash, or is that
 	// content. Writing it would make the hash wrong straight after signing.
 	CodeOutputInHashedUnit = "output_in_hashed_unit"
-	// CodeTimeInvalid: the value of --now is not an RFC 3339 time.
+	// CodeTimeInvalid: the value of --now is not an RFC 3339 time, or that of
+	// render --as-of is neither one nor a date.
 	CodeTimeInvalid = "time_invalid"
 	// CodeManifestOutsideRoot: the manifest is not in the directory --root
 	// names, nor in a directory below it.
@@ -90,6 +91,13 @@ const (
 	// matched, or every unit that matched was left out. Each unit is listed
 	// with the code of the step that removed it.
 	CodeNoResults = "no_results"
+	// CodeAllowlistInManifestTree: the allowlist named for the render command
+	// lies in the directory tree of the manifest it would judge. The tree is
+	// written by the party that is judged.
+	CodeAllowlistInManifestTree = "allowlist_in_manifest_tree"
+	// CodeRenderDiffers: the file given to render --check is not the render
+	// of the manifest.
+	CodeRenderDiffers = "render_differs"
 	// CodeUnknownCode: the explain command was asked for a code that no
 	// package declares.
 	CodeUnknownCode = "unknown_code"

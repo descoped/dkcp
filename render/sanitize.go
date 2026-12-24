@@ -41,7 +41,7 @@ const (
 	// ReasonOverLimit: the list of triggers was cut to what a consumer reads (SPEC.md §4.9).
 	ReasonOverLimit = "over_limit"
 	// ReasonDuplicateUnitID: the unit repeats the id of an earlier unit.
-	ReasonDuplicateUnitID = "duplicate_unit_id"
+	ReasonDuplicateUnitID = "unit_duplicate_id"
 	// ReasonSensitivityAboveMax: the unit is above the consumer's ceiling, or names a unit that is.
 	ReasonSensitivityAboveMax = "sensitivity_above_max"
 	// ReasonCompositionResolved: the composition block was resolved, and its result is what is rendered.
