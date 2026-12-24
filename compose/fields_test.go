@@ -51,6 +51,7 @@ var comparedExamples = map[string]overrideExample{
 	"audience":         {"language: en", "audience: [agent, human]"},
 	"kind":             {"kind: executable", "kind: knowledge"},
 	"deprecated":       {"deprecated: true", "deprecated: false"},
+	"discovery":        {"discovery:\n  verification_status: deprecated\n  source: manual", "discovery:\n  source: manual"},
 }
 
 // uncomparedExamples has an override to report for each field of uncompared.
@@ -88,7 +89,6 @@ var describingFields = map[string]string{
 	"hints":               "never change validity or access (SPEC §4.10)",
 	"payment":             "advisory for an agent; the serving system enforces it",
 	"rate_limits":         "advisory (SPEC §4.15)",
-	"discovery":           "how the unit was found and how certain it is",
 	"content_structure":   "how the content is organised",
 	"external_depends_on": "a reference",
 }
@@ -139,6 +139,39 @@ func TestEveryUnitFieldIsClassified(t *testing.T) {
 			found := find(res.Diagnostics, diag.CompositionOverrideWidens)
 			if len(found) != 1 || !strings.Contains(found[0].Message, ": "+name) {
 				t.Errorf("the override of %s is not reported: %v", name, res.Diagnostics)
+			}
+		})
+	}
+}
+
+// Rule (K8, K23, RD27): an override that takes the status deprecated out of
+// discovery makes a withdrawn unit load eligible again, so it is reported.
+// Every other change of discovery describes, and is not.
+func TestOverrideOfAWithdrawnUnitIsReported(t *testing.T) {
+	const withdrawn = "discovery: {verification_status: deprecated, source: manual, confidence: 0.9}"
+	for name, tc := range map[string]struct {
+		root, unit, override string
+		reported             bool
+	}{
+		"another status":           {"", withdrawn, "discovery: {verification_status: verified, confidence: 0.9}", true},
+		"a block without a status": {"", withdrawn, "discovery: {source: manual, confidence: 0.8}", true},
+		"withdrawn by the root":    {withdrawn + "\n", "", "discovery: {source: manual}", true},
+		"still withdrawn":          {"", withdrawn, "discovery: {verification_status: deprecated}", false},
+		"another field":            {"", withdrawn, "language: en", false},
+		"never withdrawn":          {"", "discovery: {verification_status: rumored, confidence: 0.3}", "discovery: {verification_status: verified, confidence: 0.9}", false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			var lines []string
+			if tc.unit != "" {
+				lines = append(lines, tc.unit)
+			}
+			res := ok(t, map[string]string{
+				"base.yaml":      doc(tc.root, u("a", lines...)),
+				"knowledge.yaml": doc(includes("source: base.yaml") + "  overrides:\n    - id: a\n      " + tc.override + "\n"),
+			})
+			found := find(res.Diagnostics, diag.CompositionOverrideWidens)
+			if len(found) > 0 != tc.reported || tc.reported && !strings.Contains(found[0].Message, "discovery.verification_status") {
+				t.Errorf("reported %v, want %v", found, tc.reported)
 			}
 		})
 	}

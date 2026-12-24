@@ -837,3 +837,6 @@ The second code review, of the tools:
   Its summary did not say that the document is withdrawn, and a render made it load eligible.
 - `dkcp summarize` copies `authority_level` to the summary: it is a ceiling, and a task that reads the summary had none. A
   summary written before, of a document with this field, is left until its unit has it (`summary_limits_differ`).
+- `compose`: `composition_override_widens` also reports an override that takes `verification_status: deprecated` out of
+  `discovery` (finding K23). The withdrawn unit was load eligible again, and nothing said so. An override with a
+  `verification_status` that cannot be read is the error `composition_entry_malformed` (finding K24).

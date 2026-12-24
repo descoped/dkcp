@@ -1,0 +1,10 @@
+kcp_version: "0.34"
+project: root
+composition:
+  includes:
+    - source: base.yaml
+  overrides:
+    - id: alpha
+      discovery:
+        source: openapi
+        confidence: 0.9

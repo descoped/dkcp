@@ -22,7 +22,7 @@ var drawnValues = map[string][]string{
 	"visibility":       {"{default: public}", "{default: internal}", "{default: restricted}", "{default: secret}", "{default: [x]}", "[x]", "{conditions: []}", "{}"},
 	"compliance":       {"{sensitivity: public}", "{sensitivity: confidential}", "{sensitivity: secret}", "{sensitivity: [x]}", "5", "{regulations: [GDPR]}", "{data_residency: [EU], restrictions: [no-logging]}", "{}"},
 	"authority":        {"{read: denied}", "{modify: initiative, deploy: initiative}", "{modify: maybe}", "{execute: [x]}", "denied"},
-	"discovery":        {"{source: manual}", "{confidence: 0.4}", "{source: [x]}", "3"},
+	"discovery":        {"{source: manual}", "{confidence: 0.4}", "{source: [x]}", "{verification_status: deprecated}", "{verification_status: verified}", "{verification_status: [x]}", "3"},
 	"delegation":       {"{max_depth: 2}", "{max_depth: many}", "{audit_chain: true}", "{audit_chain: perhaps}", "{human_in_the_loop: {required: true}}", "{human_in_the_loop: {approval_mechanism: uma}}", "{human_in_the_loop: {required: maybe}}", "{human_in_the_loop: yes}", "7"},
 	"temporal":         {"{valid_from: \"2026-01-01\"}", "{valid_until: \"2027-01-01\"}", "{valid_until: [x]}", "{valid_from: soon}", "{superseded_by: b, recorded_at: \"2025-01-01\"}", "never"},
 	"auth":             {"{methods: [{type: none}]}", "{methods: [{type: api_key}]}", "[x]"},
@@ -235,6 +235,7 @@ func TestUnreportedOverrideLoosensNothing(t *testing.T) {
 		flag("strict", un.IsNotForStrict())
 		flag("capabilities", !un.RequiresCapabilities.IsAbsent())
 		flag("deprecated", un.IsDeprecated())
+		flag("withdrawn", m.EffectiveDiscovery(un).VerificationStatus.Value() == "deprecated")
 		flag("no scope", un.ActionScope.IsAbsent())
 		flag("no steps", un.Steps.IsAbsent())
 		flag("unreadable exclusion", un.IsNotForStrict() && (un.NotFor.IsInvalid() || un.NotFor.Dropped() > 0))
@@ -291,6 +292,7 @@ func TestUnreadableLimitOnAnOverride(t *testing.T) {
 		"requires_capabilities: admin", "requires_capabilities: [x, {y: z}]", "content_hash: \"sha256:00\"", "content_hash: {algorithm: sha256}",
 		"not_for: word", "not_for_strict: maybe", "load_eligible: maybe", "action_scope: {tools: read}", "steps: [{uses: [x]}]",
 		"auth: [x]", "auth_scope: [x]", "authority_level: [x]", "charter: x", "audience: agent", "kind: [x]", "deprecated: maybe",
+		"discovery: 3", "discovery: {verification_status: [deprecated]}",
 	} {
 		res := run(t, reviewOverride(field, "license: MIT"))
 		name, _, _ := strings.Cut(field, ":")
@@ -305,6 +307,8 @@ func TestUnreadableLimitOnAnOverride(t *testing.T) {
 			t.Errorf("%s: overridden = %v", field, p.Overridden)
 		}
 	}
+	// Of a discovery block the status limits, and the rest describes.
+	ok(t, reviewOverride("discovery: {source: [x], confidence: high}", "license: MIT"))
 }
 
 // Rule (K22): Provenance.Through names every included manifest a unit passed
