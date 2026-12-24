@@ -53,9 +53,9 @@ packages for arm64, except on Arch Linux, whose image exists for amd64 only.
 
 ### Reproducible files
 
-Two builds of one commit give the same `SHA256SUMS`, when the version of Go is the same and both run on macOS or both
-on Linux. Every date in the files is the date of the commit, and no path, user name or host name of the machine is in
-them. The macOS files differ between a build on macOS and one on Linux, because only macOS can sign them.
+Two builds of one commit with the same version of Go give the same `SHA256SUMS`. Every date in the files is the date
+of the commit, and no path, user name or host name of the machine is in them. Between a build on macOS and one on
+Linux only the two macOS archives differ, because only macOS can sign them.
 
 `dkcp version` names the commit, whether the working tree had other changes, and the version of Go. With `--json` a
 program can read them.
