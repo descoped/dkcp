@@ -23,8 +23,10 @@ const (
 // of an answer.
 const embedVersion = "embed/1"
 
-// CodeVectorInvalid: the provider gave a vector that cannot be used: numbers
-// that are not finite, zeros only, or another length than the vectors before it.
+// CodeVectorInvalid: the provider returned an unusable embedding: non-finite
+// numbers, only zeros, or a length that differs from the earlier embeddings.
+// The code also applies when the number of embeddings differs from the number
+// of texts.
 const CodeVectorInvalid Code = "vector_invalid"
 
 // UnitText is the text of one unit for EmbedUnits.

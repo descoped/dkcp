@@ -1,18 +1,19 @@
 ---
 title: "Access control"
-description: "Declare who may read the documents in a Knowledge Context Protocol (KCP) manifest, and see how dkcp applies it."
+description: "Sensitivity, processing restrictions and approvals in Knowledge Context Protocol (KCP) manifests."
 order: 110
 ---
 
 # Access control
 
-A Knowledge Context Protocol (KCP) manifest can state how sensitive each document is and whether an AI agent may read
-it. [`dkcp mcp`](mcp-server.md) and [`dkcp render`](trusted-render.md) apply these rules.
+`dkcp mcp` and `dkcp render` enforce the sensitivity, read permission and processing restrictions that a Knowledge
+Context Protocol (KCP) manifest declares for each [unit](../glossary.md). See [MCP server](mcp-server.md) and
+[Trusted render](trusted-render.md).
 
-The rules are not a security boundary. A person or program that can read the files can still read every document. Use
-file permissions, network rules and authentication to protect them.
+**These rules are not a security boundary.** Any user or process with file access can read every document. Protect files
+with file permissions, network rules and authentication.
 
-This example has three units, the manifest's entries for documents. Only the fields for access are shown:
+This example shows only the access fields of three units:
 
 ```yaml
 units:
@@ -28,7 +29,7 @@ units:
       read: requires_approval
 ```
 
-`dkcp render` shows which documents an agent may load, and why not:
+`dkcp render --json` reports the load eligibility of each unit and the reasons:
 
 ```console
 $ dkcp render --origin github.com/acme/handbook --json | jq -c '.units[] | {id, load_eligible, reasons}'
@@ -37,54 +38,58 @@ $ dkcp render --origin github.com/acme/handbook --json | jq -c '.units[] | {id, 
 {"id":"docs-rollback","load_eligible":false,"reasons":["unit_approval_required","unit_sensitivity_not_cleared"]}
 ```
 
-The manifest in this example is signed and trusted. Otherwise no document is loadable.
+The manifest in this example is signed and has the trust tier `trusted`. In every other tier no unit is load-eligible.
 
-## Rules for reading
+## Access rules
 
-| In the manifest | `dkcp mcp` | `dkcp render` |
+| Declaration | `dkcp mcp` | `dkcp render` |
 |---|---|---|
-| `authority.read: denied`, `indexing: none`, `read` in `indexing.deny` or `delegation.max_depth: 0` | never returns the content | never loadable |
-| `authority.read: requires_approval`, `delegation.human_in_the_loop.required: true` or the restriction `human-approval-required` | returns the content only with `--approved-unit <id>` | loadable only with `--approved-unit <id>` |
-| another restriction, except `no-ai-training` | returns the content only with `--respects-restriction <name>` | never loadable |
-| the restriction `no-ai-training` | returns the content with the warning `restrictions_apply` | loadable |
-| `access: restricted` | see [Attestation](#attestation) | loadable, with `requires_attestation: true` |
-| `access: authenticated` | returns the content | loadable |
+| `authority.read: denied`, `indexing: none`, `read` in `indexing.deny` or `delegation.max_depth: 0` | content refused | not load-eligible |
+| `authority.read: requires_approval`, `delegation.human_in_the_loop.required: true` or the restriction `human-approval-required` | content served only with `--approved-unit <id>` | load-eligible only with `--approved-unit <id>` |
+| restriction `no-ai-training` | content served with the warning `restrictions_apply` | load-eligible |
+| any other restriction | content served only with `--respects-restriction <name>` | not load-eligible |
+| `access: restricted` | see [Attestation](#attestation) | load-eligible, with `requires_attestation: true` if the manifest requires attestation |
+| `access: authenticated` | content served | load-eligible |
 
-`compliance`, `authority` and `indexing` can also be at the root of the manifest, as the default for all units. A value
-that dkcp cannot read, such as a misspelled restriction, counts as the strictest one.
+`authority.read` is `initiative` (default), `requires_approval` or `denied`. `access` is `public` (default),
+`authenticated` or `restricted`; any other value is evaluated as `restricted`.
 
-`dkcp query` does not apply these rules, because it returns no document content. Its results include units that an agent
-may not read.
+`compliance`, `authority`, `indexing` and `delegation` at the root of the manifest set defaults for all units. An
+invalid value is evaluated as the most restrictive value. A restriction name that KCP does not define, for example a
+misspelled name, has the same effect as any other restriction.
+
+`dkcp query` does not apply these rules, because it returns metadata and no document content. Its results can include
+units that an agent may not read.
 
 ## Sensitivity
 
-`sensitivity` is `public`, `internal`, `confidential` or `restricted`. `--sensitivity-max <level>` of `dkcp query`,
-`dkcp mcp` and `dkcp render` leaves out units above that level. It also leaves out units without a sensitivity.
-`compliance.sensitivity` or `visibility.default` at the root of the manifest sets a default for all units.
+`sensitivity` is `public`, `internal`, `confidential` or `restricted`. `compliance.sensitivity` or `visibility.default`
+at the root of the manifest sets a default for all units.
 
-Without the flag:
+`--sensitivity-max <level>` of `dkcp query`, `dkcp mcp` and `dkcp render` excludes units above the level and units
+without a sensitivity. Without the flag:
 
-- `dkcp mcp` serves units of every level. Set the flag when a client must not see confidential documents.
-- `dkcp render` includes every unit, but `confidential` and `restricted` ones are not loadable.
+- `dkcp mcp` serves units of every level. Set the flag if clients must not read confidential documents.
+- `dkcp render` includes every unit, but `confidential` and `restricted` units are not load-eligible.
 
-## Restrictions
+## Processing restrictions
 
-`compliance.restrictions` limits how the content may be processed. KCP defines `no-external-llm`, `no-logging`,
+`compliance.restrictions` limits the processing of the content. KCP defines `no-external-llm`, `no-logging`,
 `no-cross-border`, `no-ai-training`, `audit-required` and `human-approval-required`.
 
-dkcp cannot see which AI model a client uses or where it stores its logs. If you know that every client of a server
-respects a restriction, state that when you start the server:
+dkcp cannot detect which LLM a client uses or where it stores logs. If every client of a server complies with a
+restriction, declare that at startup:
 
 ```sh
 dkcp mcp --respects-restriction no-external-llm --approved-unit docs-rollback knowledge.yaml
 ```
 
-Both flags can be repeated. An approval is valid for all clients and until the server stops.
+Both flags are repeatable. An approval applies to all clients until the server stops.
 
 ## Attestation
 
-Attestation is a statement by an agent about its identity. A manifest can require it for units with
-`access: restricted`:
+Attestation is an agent's statement about its identity or environment. A manifest can require it for units with `access:
+restricted`:
 
 ```yaml
 trust:
@@ -93,16 +98,16 @@ trust:
     trusted_providers: [agents.acme.example]
 ```
 
-By default, `dkcp mcp` does not return the content of these units (`restricted_not_served`).
+By default, `dkcp mcp` refuses the content of these units with `restricted_not_served`.
 
-With `--accept-attestation`, it returns the content to a client that sends any text in the `attestation` argument of
-`get_unit`. **dkcp does not verify the value.** The result has the warning `attestation_not_verified`. Use the flag only
-when every client of the server may read these documents. Without the argument the client gets `attestation_required`,
-with the requirements in the manifest.
+With `--accept-attestation`, the server returns the content to any client that sends a non-empty `attestation` argument
+to `get_unit`. **dkcp does not verify the value.** The result has the warning `attestation_not_verified`. Set the flag
+only if every client of the server may read these documents. A request without the argument fails with
+`attestation_required` and returns the requirements from the manifest.
 
-## Permissions of skills and playbooks
+## Skill and playbook permissions
 
-A skill or playbook is a unit that an agent carries out, not only reads. The manifest can limit what the agent may do:
+A skill or playbook is a unit that an agent executes. The manifest can limit the actions, tools and paths:
 
 ```yaml
 units:
@@ -129,7 +134,8 @@ grant_ceiling:
       authority_level: prepare
 ```
 
-`dkcp authority` calculates the resulting permissions:
+`dkcp authority` computes the effective permissions of skills, playbooks and every other unit that declares
+`authority_level`, `authority`, `action_scope`, `load_eligible` or `steps`:
 
 ```console
 $ dkcp authority
@@ -149,11 +155,13 @@ rollback-skill (skill)
   prohibited:     paths "deploy/secrets/**"
 ```
 
-The skill declares the level `commit`, but `grant_ceiling` sets the maximum to `prepare`. The lower one applies.
-`initiative` means that the agent may act without asking.
+The effective level is the lower of the declared level, `commit`, and the `grant_ceiling`, `prepare`. `initiative` means
+that the agent may act without approval.
 
-`dkcp authority` only reports. The program that runs the agent must enforce the permissions. The exit code is 1 when a
-declaration has an error, for example a misspelled level. The unit then has no permissions. The command does not check
-the [signature](signing.md) of the manifest.
+`dkcp authority` is read-only. The agent runtime must enforce the permissions. The exit code is 1 if a declaration is
+invalid, for example a misspelled level. The unit then has no permissions. The command does not verify the
+[signature](signing.md) of the manifest.
 
-Not supported: users and roles. `auth_scope` and the `auth` block are not used to decide who may read a document.
+## Limitations
+
+- Not supported: users and roles. dkcp does not evaluate `auth_scope` or the `auth` block for read access.

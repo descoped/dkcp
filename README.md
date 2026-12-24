@@ -1,9 +1,9 @@
 # dkcp
 
-dkcp is a command-line tool, an MCP server and a Go library for
+CLI, MCP server and Go library for
 [Knowledge Context Protocol](https://github.com/Cantara/knowledge-context-protocol) (KCP) manifests. A manifest,
-`knowledge.yaml`, lists the documents of a project and the question each one answers, so that an AI agent can find and
-load only the documents it needs.
+`knowledge.yaml`, declares one unit per document with intent, triggers, audience and dependencies. AI agents query it to
+select documents.
 
 **Status:** early development, with no release yet.
 
@@ -26,19 +26,19 @@ left out: 2 no_match; --show-excluded lists them
 
 ## Features
 
-- **Create a manifest** from the documents of a project, and improve it by hand or with an AI model.
-- **Find documents** by question, with filters and a token budget.
-- **Serve documents** to AI assistants over the Model Context Protocol (MCP).
-- **Check in CI** that the manifest matches its files.
-- **Evaluate retrieval** with a file of test questions.
-- **Sign and verify** manifests, with a list of the keys that you trust.
+- **Authoring:** manifest generation from existing files, optional LLM-assisted drafts.
+- **Document retrieval:** weighted keyword ranking, filters, token budget.
+- **MCP server:** read-only document access for MCP clients, over stdio or HTTP.
+- **Drift detection:** content hashes, missing files and unlisted files, with exit codes for CI.
+- **Retrieval evaluation:** hit rate and MRR over a set of test cases.
+- **Signing and verification:** Ed25519 and hybrid ML-DSA-65 with Ed25519, key allowlist, rollback protection.
 
-Validation, queries and signature checks are deterministic and use no AI model. Only the authoring commands and the
-experimental semantic search call one, from the provider that you configure.
+Validation, ranking and signature verification are deterministic and use no LLM. Only the LLM-assisted commands, `dkcp
+index` and the experimental `hybrid` scorer send requests to a provider. There is no default provider.
 
-## Build
+## Installation
 
-There are no packages yet. Build from source with Go 1.27 or later:
+Requires Go 1.27 or later. Binary packages are not available before the first release.
 
 ```sh
 git clone https://github.com/descoped/dkcp.git
@@ -48,27 +48,27 @@ go build -o ../../bin/dkcp .
 
 ## Documentation
 
-| Page | For |
+| Page | Content |
 |---|---|
-| [Getting started](docs/user/getting-started.md) | your first manifest, in five commands |
-| [Concepts](docs/concepts.md) | what KCP is and where dkcp fits |
-| [MCP server](docs/user/mcp-server.md) | connecting an AI assistant |
-| [CI](docs/user/ci.md) | failing a build when the manifest is out of date |
-| [Go library](docs/user/go-library.md) | using dkcp in a Go program |
-| [All pages](docs/README.md) | everything else |
+| [Getting started](docs/user/getting-started.md) | installation, first manifest, first query |
+| [Concepts](docs/concepts.md) | manifest, unit, retrieval flow, trust model |
+| [CLI reference](docs/user/commands.md) | commands, exit codes, JSON output |
+| [MCP server](docs/user/mcp-server.md) | client configuration, tools, HTTP transport |
+| [Drift detection and CI](docs/user/ci.md) | `sync`, `check`, `accept`; GitHub Actions workflow |
+| [Go library](docs/user/go-library.md) | packages, example, error handling |
+| [All pages](docs/README.md) | documentation index |
 
-`dkcp help <command>` describes the flags, and `dkcp explain <code>` describes a diagnostic code.
+`dkcp help <command>` lists the flags. `dkcp explain <code>` describes a diagnostic code.
 
-## An independent implementation
+## Specification conformance
 
-dkcp is written from the KCP specification and its conformance suite. It is not the official implementation. It reads
-and writes the same format as other KCP tools. [KCP specification findings](docs/spec-findings.md) records where the
-specification is unclear, and the [interoperability report](docs/interop-report.md) lists where tools give different
-answers.
+dkcp is an independent implementation, written from the KCP specification (version 0.34) and its conformance suite. It
+is not the official implementation. [KCP specification findings](docs/spec-findings.md) records ambiguities in the
+specification. The [interoperability report](docs/interop-report.md) lists differences between implementations.
 
 ## Development
 
-You need Go 1.27 and [`just`](https://just.systems). `just check` runs every check that CI runs. Start with
+Requires Go 1.27 or later and [`just`](https://just.systems). `just check` runs the CI checks. See
 [Architecture](docs/developer/architecture.md) and [Conformance](docs/developer/conformance.md).
 
 ## Licence

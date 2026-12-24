@@ -19,12 +19,12 @@ import (
 )
 
 const (
-	// CodeBoundInvalid is the code of a written value that is neither a
-	// date (YYYY-MM-DD) nor an RFC 3339 datetime.
+	// CodeBoundInvalid: a declared value is neither a date (YYYY-MM-DD) nor an
+	// RFC 3339 datetime.
 	CodeBoundInvalid = "temporal_bound_invalid"
-	// CodeClockInvalid is the code of a time.Time that cannot be an
-	// evaluation date: the zero time.Time, which is what a forgotten clock
-	// parameter holds, or a time outside the years 0000 to 9999.
+	// CodeClockInvalid: the time.Time value is not a valid evaluation date: it
+	// is the zero value, as for an unset clock parameter, or is outside the
+	// years 0000 to 9999.
 	CodeClockInvalid = "temporal_clock_invalid"
 )
 

@@ -1,17 +1,17 @@
 ---
 title: "MCP server"
-description: "Give an AI assistant access to a Knowledge Context Protocol (KCP) manifest with dkcp mcp, over stdio or HTTP."
+description: "Serve Knowledge Context Protocol (KCP) units to MCP clients with dkcp mcp, over stdio or HTTP."
 order: 40
 ---
 
 # MCP server
 
-`dkcp mcp` lets an AI assistant search and read the documents in a Knowledge Context Protocol (KCP) manifest. It is a
-server for the Model Context Protocol (MCP), which many assistants support.
+`dkcp mcp` serves the [units](../glossary.md) of a Knowledge Context Protocol (KCP) manifest to Model Context Protocol
+(MCP) clients. It provides tools for keyword search and content retrieval, over stdio or HTTP.
 
-## Configure a client
+## Client configuration
 
-Most MCP clients start the server themselves and communicate with it over stdio. Many use this configuration format:
+Most MCP clients start a stdio server as a child process and use this configuration format:
 
 ```json
 {
@@ -24,34 +24,35 @@ Most MCP clients start the server themselves and communicate with it over stdio.
 }
 ```
 
-Use absolute paths, because the client chooses the working directory. `--agent-only` hides every unit whose `audience`
-does not include `agent`.
+Use absolute paths: the client sets the working directory. `--agent-only` hides units whose `audience` does not include
+`agent`.
 
-Restart the server when the manifest changes. It keeps serving the version it read at startup, and logs
-`manifest_changed`.
+The server reads the manifest once, at startup. After a change to the file, it logs `manifest_changed` and continues to
+serve the loaded version. Restart the server to load the new version.
 
 ## Tools and resources
 
 | Tool | Returns |
 |---|---|
-| `search_knowledge` | the units that match a question, with scores but without content |
+| `search_knowledge` | the units that match a query, with scores and without content |
 | `get_unit` | the content of one unit, by `id` or alias |
-| `list_manifests` | the [federated manifests](composition-and-federation.md), and whether each one is served |
+| `list_manifests` | the [federated manifests](composition-and-federation.md) and whether each one is served |
 
-`search_knowledge` uses the same keyword search as [`dkcp query`](query.md), with a token budget and most of its
-filters. Semantic search is not available in the server.
+`search_knowledge` uses the keyword search of [`dkcp query`](query.md) and supports a token budget and most of its
+filters. It returns at most 5 units by default, or all matches within the budget if `max_token_budget` is set. It
+excludes deprecated units unless `exclude_deprecated` is `false`.
 
-The server also lists each unit as an MCP resource, such as `knowledge://acme/docs-rollback`. The resource
-`knowledge://acme/manifest` is a JSON index of the units.
+Each unit is also an MCP resource, such as `knowledge://acme/docs-rollback`. The resource `knowledge://acme/manifest` is
+a JSON index of the units.
 
-## Use HTTP
+## HTTP transport
 
 ```console
 $ dkcp mcp --transport http --port 8787 knowledge.yaml
 dkcp mcp: listening on http://127.0.0.1:8787/mcp
 ```
 
-Test it from another terminal:
+Example request:
 
 ```sh
 curl -s http://127.0.0.1:8787/mcp \
@@ -70,68 +71,72 @@ curl -s http://127.0.0.1:8787/mcp \
 }
 ```
 
-`content_verified` is `verified` when the file matches its content hash in the manifest, and `absent` when the manifest
-has no hash for it.
+`content_verified` is `verified` if the content matches the content hash in the manifest, and `absent` if the unit has
+no content hash.
 
-The server listens on `127.0.0.1` by default. To use another address:
+The default address is `127.0.0.1:8000`. To listen on a non-loopback address:
 
-1. Store a random token of at least 32 characters in an environment variable or a file.
-2. Name it with `--bearer-token-env <variable>` or `--bearer-token-file <file>`. Without a token the server does not
-   start.
-3. Put a reverse proxy with TLS in front. The server itself uses plain HTTP.
-4. Add the public host name with `--allow-host`, and the origin of each browser client with `--allow-origin`.
+1. Set the address with `--listen <host:port>`.
+2. Store a random token of at least 32 characters in an environment variable or a file, and set
+   `--bearer-token-env <variable>` or `--bearer-token-file <file>`. The server does not start without a token.
+3. Terminate TLS in a reverse proxy. The server uses plain HTTP.
+4. Allow the public host name with `--allow-host`, and the origin of each browser client with `--allow-origin`.
 
-## What is served
+## Content access rules
 
 At startup the server validates the manifest and verifies its [signature](signing.md). It does not start if either
-fails. An unsigned manifest is served, unless you add `--require-trusted`. Every result contains the trust tier.
+fails. It serves unsigned manifests unless `--require-trusted` is set. Every result contains the trust tier.
 
-The server hides some units completely. `get_unit` returns `unit_not_found` for them:
+These flags hide units from all tools and resources. `get_unit` returns `unit_not_found` for a hidden unit:
 
-| Flag | Hides |
+| Flag | Hidden units |
 |---|---|
-| `--agent-only` | units whose `audience` does not include `agent` |
-| `--sensitivity-max <level>` | units above this sensitivity, and units without one |
+| `--agent-only` | `audience` does not include `agent` |
+| `--sensitivity-max <level>` | `sensitivity` is above the level or not set |
 | `--no-deprecated` | deprecated units |
 
-Other units appear in search results, but the server refuses to return their content. The result has the reason in
-`content_refusal`:
+Search results include the following units, but the server refuses to return their content. `content_refusal` in the
+search result contains the code:
 
-| Unit | Code |
+| Condition | Code |
 |---|---|
 | `kind` is `skill`, `service`, `executable` or unknown | `kind_not_servable` |
-| the author denies reading, or requires an approval | `unit_read_denied`, `unit_approval_required` |
-| it has a processing restriction, such as `no-external-llm` | `unit_restriction_not_cleared` |
+| the manifest denies read access | `unit_read_denied` |
+| the manifest requires an approval | `unit_approval_required` |
+| the unit has a processing restriction other than `no-ai-training` | `unit_restriction_not_cleared` |
 | `access` is `restricted` | `restricted_not_served` |
 
-[Access control](access-control.md) explains these fields and the flags for approvals and restrictions.
+[Access control](access-control.md) describes these fields and the flags for approvals, restrictions and attestation.
 
-Some conditions are found only when the content is requested:
+The server checks these conditions only when a client requests the content:
 
-- The file does not match its content hash: `content_hash_mismatch`. Review the change, run
-  `dkcp sync --write`, and restart the server.
-- The file is larger than 1 MiB: `content_too_large`. Change the limit with `--max-content-bytes`.
-- The unit is a playbook. It needs `load_eligible: true` and a manifest with the trust tier `trusted`.
+| Condition | Code | Fix |
+|---|---|---|
+| content hash mismatch | `content_hash_mismatch` | review the change, run `dkcp sync --write` and restart the server |
+| content larger than 1 MiB | `content_too_large` | increase `--max-content-bytes` |
+| playbook without `load_eligible: true` | `kind_requires_grant` | set `load_eligible: true` |
+| playbook, trust tier below `trusted` | `grant_requires_trusted_tier` | [sign](signing.md) with an allowlisted key |
 
-A unit outside its validity dates is not in the search results, and `get_unit` returns `temporally_unavailable`.
+Search results exclude units outside their validity period unless `include_all_temporal` is `true`. `get_unit` returns
+`temporally_unavailable` for them.
 
-## Errors at startup
+## Startup errors
 
-| Code | Cause and fix |
-|---|---|
-| `manifest_not_found` | There is no file at the path. Use an absolute path. |
-| `manifest_invalid` | The manifest has errors. Run `dkcp validate`. |
-| `manifest_refused` | The trust tier is `failed`, often because the manifest changed after signing. Sign it again. |
-| `manifest_untrusted` | `--require-trusted` is set and the tier is lower. See [Sign and verify](signing.md). |
-| `bearer_token_required` | The address is not a loopback address and there is no token. |
+| Code | Cause | Fix |
+|---|---|---|
+| `manifest_not_found` | no file at the path | use an absolute path |
+| `manifest_invalid` | validation errors in the manifest | run `dkcp validate` |
+| `manifest_refused` | trust tier `failed`, for example after a change to a signed manifest | sign the manifest again |
+| `manifest_untrusted` | `--require-trusted` is set and the trust tier is below `trusted` | see [Signing](signing.md) |
+| `bearer_token_required` | non-loopback address without a token | set `--bearer-token-env` or `--bearer-token-file` |
 
-## Limits
+## Limitations
 
-- The server is read-only. It makes no requests to other hosts and does not call an AI model.
-- The client probably sends the content to its AI model. The server cannot see or prevent that.
-- Units that nobody has reviewed yet are served too. Run `dkcp check --strict` in [CI](ci.md) to find them.
-- It records nothing by default. `--usage-log` turns on the local [usage log](usage-log.md).
-
-Not supported: more than one manifest for each server, except through
-[composition and federation](composition-and-federation.md), and individual users with different permissions. Every
-client with the token can read everything that the server serves.
+- The server is read-only. It sends no requests to other hosts and calls no LLM.
+- MCP clients usually send the returned content to an LLM. The server cannot detect or prevent this.
+- The server also serves unreviewed units. Run `dkcp check --strict` in [CI](ci.md) to detect them.
+- Usage logging is disabled by default. `--usage-log` enables the local [usage log](usage-log.md).
+- Not supported: semantic search.
+- Not supported: more than one manifest per server, except through
+  [composition and federation](composition-and-federation.md).
+- Not supported: permissions per user. Every client with the token has access to all served units.

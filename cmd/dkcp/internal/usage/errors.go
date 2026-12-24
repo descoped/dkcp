@@ -11,30 +11,30 @@ type Code string
 
 // The codes of this package.
 const (
-	// CodeNoData means the database file does not exist. It is the word
-	// upstream's kcp stats uses in its JSON output.
+	// CodeNoData: the database file does not exist. The upstream command "kcp
+	// stats" uses the same word in its JSON output.
 	CodeNoData Code = "no_data"
-	// CodeConfigInvalid means the configuration cannot be used: the log is
-	// enabled without a path, or a size is negative.
+	// CodeConfigInvalid: the configuration is invalid: the log is enabled
+	// without a path, a size or a timeout is out of range, the path cannot be
+	// resolved, or the salt or its file is unusable.
 	CodeConfigInvalid Code = "usage_config_invalid"
-	// CodeSchemaNewer means the database has a user_version above
+	// CodeSchemaNewer: the user_version of the database is higher than
 	// [SchemaVersion]. The recorder does not write to it.
 	CodeSchemaNewer Code = "usage_schema_newer"
-	// CodeSchemaMismatch means an existing table cannot be brought to the
-	// schema by adding columns.
+	// CodeSchemaMismatch: an existing table cannot be migrated to the schema by
+	// adding columns.
 	CodeSchemaMismatch Code = "usage_schema_mismatch"
 	// CodeDatabaseUnusable means the file cannot be opened, read or written
 	// as a usage database.
 	CodeDatabaseUnusable Code = "usage_database_unusable"
-	// CodeDatabaseBusy means another program held the database locked for
-	// longer than the busy timeout. Trying again later can succeed.
+	// CodeDatabaseBusy: another process locked the database for longer than the
+	// busy timeout. A retry can succeed.
 	CodeDatabaseBusy Code = "usage_database_busy"
-	// CodeCancelled means the caller's context ended, by cancellation or by
-	// its deadline, before the operation finished. The error wraps the
-	// context's error.
+	// CodeCancelled: the context of the caller was cancelled, or its deadline
+	// passed, before the operation finished. The error wraps the context error.
 	CodeCancelled Code = "usage_cancelled"
-	// CodeEventInvalid means an event lacks a required value or holds a
-	// value outside its range.
+	// CodeEventInvalid: an event lacks a required value or contains a value
+	// outside its range.
 	CodeEventInvalid Code = "usage_event_invalid"
 	// CodeQueueFull means the event was dropped because the queue was full.
 	CodeQueueFull Code = "usage_queue_full"

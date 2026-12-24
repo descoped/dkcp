@@ -89,6 +89,7 @@ just check        # gofmt, go vet, staticcheck, go test -race in every module
 just conformance  # upstream suite and proposed fixtures
 just fmt          # format
 just generate     # the list of diagnostic codes, and the licence notices of the linked modules
+just docs-check   # links, front matter and language of README.md, docs/ and site/
 just manifest     # after a change to a document: its hash and size in knowledge.yaml
 just package      # every archive and package into dist/, unsigned; it uploads nothing (docs/packaging.md)
 ```
@@ -97,5 +98,8 @@ Run `just check` before every commit.
 
 ## Writing
 
-Simple, direct English with the established technical term, in code comments, documentation and commit messages.
+Direct, concrete, technical English for developers, in code comments, documentation, command help and commit messages:
+"Manifest format", never "What a manifest contains". No circumlocution. The rules, the terms and the page titles are in
+`.claude/skills/dkcp-site/references/language.md` and `pages.md`. They apply to `README.md`, `docs/` and `site/`, and
+`just docs-check` enforces them in CI.
 Go doc comments on every exported name. Comments explain why, not what.

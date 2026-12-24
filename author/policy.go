@@ -25,68 +25,71 @@ type Policy struct {
 
 // The codes of a unit that is not sent to a model.
 const (
-	// CodePolicyMissing: the policy was not read from a manifest, so nobody
-	// knows what the unit declares.
+	// CodePolicyMissing: the policy was not read from a manifest, so the
+	// restrictions of the unit are unknown.
 	CodePolicyMissing Code = "policy_missing"
-	// CodeReadDenied: no agent may load the content: authority.read is
-	// denied, indexing is none or denies read, or delegation.max_depth is 0.
+	// CodeReadDenied: the manifest denies agents access to the content:
+	// authority.read is denied, indexing is none or denies read, or
+	// delegation.max_depth is 0.
 	CodeReadDenied Code = "read_denied"
-	// CodeSummarizeDenied: no agent may summarize the unit: authority.summarize
-	// is denied, or indexing denies summarise.
+	// CodeSummarizeDenied: the manifest denies summaries of the unit:
+	// authority.summarize is denied, or indexing denies summarise.
 	CodeSummarizeDenied Code = "summarize_denied"
-	// CodeIndexDenied: no agent may add the unit to a searchable index: indexing
-	// is read-only or denies index. It holds a unit back from an index of vectors
-	// only.
+	// CodeIndexDenied: the manifest denies adding the unit to a searchable
+	// index: indexing is read-only or denies index. The code excludes the unit
+	// only from an embedding index.
 	CodeIndexDenied Code = "index_denied"
-	// CodeCachePermanentlyDenied: nothing derived from the unit may be kept beyond
-	// the session: indexing denies cache-permanently. The file of an index is kept,
-	// so the unit has no vector in it. An answer about the unit is not cached.
+	// CodeCachePermanentlyDenied: the manifest denies storage of derived data
+	// beyond the session: indexing denies cache-permanently. The unit is
+	// excluded from the embedding index, which is a persistent file, and
+	// responses about the unit are not cached.
 	CodeCachePermanentlyDenied Code = "cache_permanently_denied"
-	// CodeApprovalRequired: a person must approve before an agent loads the
-	// content.
+	// CodeApprovalRequired: loading the content, or summarizing it, requires
+	// human approval.
 	CodeApprovalRequired Code = "approval_required"
-	// CodeNoExternalLLM: the restriction no-external-llm. The tool cannot
-	// know where the model of a client runs.
+	// CodeNoExternalLLM: the unit has the restriction no-external-llm. The tool
+	// cannot determine where the LLM of a client runs.
 	CodeNoExternalLLM Code = "restriction_no_external_llm"
-	// CodeNoLogging: the restriction no-logging. The tool cannot prove what a
-	// provider logs.
+	// CodeNoLogging: the unit has the restriction no-logging. The tool cannot
+	// verify what a provider logs.
 	CodeNoLogging Code = "restriction_no_logging"
-	// CodeNoCrossBorder: the restriction no-cross-border. The tool cannot
-	// know in which region a provider processes a request.
+	// CodeNoCrossBorder: the unit has the restriction no-cross-border. The tool
+	// cannot determine the region in which a provider processes a request.
 	CodeNoCrossBorder Code = "restriction_no_cross_border"
-	// CodeNoAITraining: the restriction no-ai-training, which forbids what
-	// indexing: no-train does.
+	// CodeNoAITraining: the unit has the restriction no-ai-training, which
+	// forbids the same use as indexing: no-train.
 	CodeNoAITraining Code = "restriction_no_ai_training"
-	// CodeAuditRequired: the restriction audit-required. This package logs no
-	// access.
+	// CodeAuditRequired: the unit has the restriction audit-required. The author
+	// package does not log access.
 	CodeAuditRequired Code = "restriction_audit_required"
-	// CodeRestrictionUnknown: a restriction that the spec does not define.
+	// CodeRestrictionUnknown: the unit has a restriction that the specification
+	// does not define.
 	CodeRestrictionUnknown Code = "restriction_unknown"
-	// CodeIndexingNone: indexing is none, no AI access at all.
+	// CodeIndexingNone: the indexing value is none, which denies all AI access.
 	CodeIndexingNone Code = "indexing_none"
-	// CodeIndexingNoTrain: indexing is no-train. A model provider is another
-	// party, and the tool cannot prove what it does with a request.
+	// CodeIndexingNoTrain: the indexing value is no-train. An LLM provider is a
+	// third party, and the tool cannot verify how it uses a request.
 	CodeIndexingNoTrain Code = "indexing_no_train"
-	// CodeIndexingReadOnly: indexing is read-only, which forbids training as
-	// no-train does.
+	// CodeIndexingReadOnly: the indexing value is read-only, which forbids
+	// training like no-train.
 	CodeIndexingReadOnly Code = "indexing_read_only"
-	// CodeIndexingDenied: the structured form denies read, train or
+	// CodeIndexingDenied: the deny list of indexing contains read, train or
 	// share-externally.
 	CodeIndexingDenied Code = "indexing_denied"
-	// CodeIndexingUnknown: indexing cannot be read, or has a value, or its
-	// deny list an entry, that the spec does not define.
+	// CodeIndexingUnknown: the indexing value cannot be read, or the
+	// specification does not define the value or an entry of its deny list.
 	CodeIndexingUnknown Code = "indexing_unknown"
-	// CodeAccessRestricted: access is restricted.
+	// CodeAccessRestricted: the access level is restricted.
 	CodeAccessRestricted Code = "access_restricted"
-	// CodeAccessUnknown: access cannot be read or has a value the spec does
-	// not define.
+	// CodeAccessUnknown: the access level cannot be read, or the specification
+	// does not define it.
 	CodeAccessUnknown Code = "access_unknown"
-	// CodeSensitivityConfidential: sensitivity is confidential.
+	// CodeSensitivityConfidential: the sensitivity is confidential.
 	CodeSensitivityConfidential Code = "sensitivity_confidential"
-	// CodeSensitivityRestricted: sensitivity is restricted.
+	// CodeSensitivityRestricted: the sensitivity is restricted.
 	CodeSensitivityRestricted Code = "sensitivity_restricted"
-	// CodeSensitivityUnknown: a field that states the sensitivity cannot be
-	// read or has a value the spec does not define.
+	// CodeSensitivityUnknown: a field with the sensitivity cannot be read, or
+	// the specification does not define its value.
 	CodeSensitivityUnknown Code = "sensitivity_unknown"
 )
 

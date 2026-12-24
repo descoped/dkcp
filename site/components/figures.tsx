@@ -8,21 +8,21 @@ const documents = [
 ]
 
 /**
- * How a question becomes a document: an agent asks, dkcp reads the manifest, and one document is selected. It is
- * narrow, so that its text can be read on a phone without scrolling.
+ * Document retrieval: agent query, units in knowledge.yaml, selected document. The figure is narrow, so that its text is
+ * readable on a phone without scrolling.
  */
 export function SelectionFigure(): React.ReactElement {
   return (
     <svg className="fig" viewBox="0 0 440 420" role="img" aria-labelledby="fig-select-title fig-select-desc">
-      <title id="fig-select-title">How dkcp selects a document for a question</title>
+      <title id="fig-select-title">Document retrieval with dkcp</title>
       <desc id="fig-select-desc">
-        An AI agent asks how to undo a deployment. dkcp compares the question with the entries in knowledge.yaml. The
-        entry for docs/rollback.md matches best, so the agent loads that document and not the other two.
+        An AI agent sends the query "How do I undo a deployment?". dkcp ranks the three units in knowledge.yaml. The unit
+        docs/rollback.md has the highest score, and the agent loads that document.
       </desc>
 
       <rect className="fig-card" x={2} y={2} width={436} height={62} rx={8} />
       <text className="fig-text" x={18} y={26}>
-        AI agent asks
+        Agent query
       </text>
       <text className="fig-title" x={18} y={48}>
         How do I undo a deployment?
@@ -36,7 +36,7 @@ export function SelectionFigure(): React.ReactElement {
         knowledge.yaml
       </text>
       <text className="fig-text" x={422} y={122} textAnchor="end">
-        searched by dkcp
+        ranked by dkcp
       </text>
       {documents.map((document, i) => (
         <g key={document.file}>
@@ -60,7 +60,7 @@ export function SelectionFigure(): React.ReactElement {
       <path className="fig-edge" d="M220 341 V369" />
       <path className="fig-arrow" d="M215 364 l5 6 5 -6" />
       <text className="fig-title" x={220} y={398} textAnchor="middle">
-        The agent loads docs/rollback.md
+        Selected: docs/rollback.md
       </text>
     </svg>
   )

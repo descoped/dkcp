@@ -53,6 +53,11 @@ manifest:
 manifest-check:
     @cd cmd/dkcp && go run . validate --check-files ../../knowledge.yaml && go run . check {{manifest_scan}} ../../knowledge.yaml
 
+# Check links, front matter and language of the documentation and the website. The rules are in the skill dkcp-site.
+docs-check:
+    @python3 -I .claude/skills/dkcp-site/scripts/check-md.py docs --width 1000 --skip findings-inbox --skip proposals
+    @python3 -I .claude/skills/dkcp-site/scripts/check-language.py README.md docs/*.md docs/user docs/developer site/README.md site/content
+
 # Known vulnerabilities in dependencies. Needs the network.
 vuln:
     @for m in {{modules}}; do (cd "$m" && go run {{govulncheck}} ./...); done

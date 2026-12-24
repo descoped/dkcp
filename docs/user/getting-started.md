@@ -1,17 +1,17 @@
 ---
 title: "Getting started"
-description: "Build dkcp, create a knowledge.yaml manifest for a project, and find a document by question."
+description: "Build dkcp from source, generate a Knowledge Context Protocol (KCP) manifest, query it and check it for drift."
 order: 10
 ---
 
 # Getting started
 
-This page creates a Knowledge Context Protocol (KCP) manifest for a small project and uses it to find a document. You
-need Go 1.27 or later. No AI provider is needed.
+Build dkcp, generate a Knowledge Context Protocol (KCP) manifest for a project and query it. An LLM provider is not
+required.
 
-## Build dkcp
+## Installation
 
-There are no packages yet, so build from source:
+Requirements: Git and Go 1.27 or later. dkcp has no release yet. Build it from source:
 
 ```sh
 git clone https://github.com/descoped/dkcp.git
@@ -19,19 +19,22 @@ cd dkcp/cmd/dkcp
 go build -o ../../bin/dkcp .
 ```
 
-Add the `bin` directory to your `PATH`. `go install` does not work yet.
+Add the `bin` directory to `PATH`. Not supported: `go install`.
 
 ## Create a manifest
 
-Run this in the root of your project. The example project, Acme, has three documents in `docs/`.
+Run `dkcp init` in the root directory of the project. The example project Acme has three documents: `docs/api.md`,
+`docs/deploy.md` and `docs/rollback.md`.
 
 ```console
 $ dkcp init --write
 knowledge.yaml: written with 3 units, each marked x-dkcp-review: scaffold; read them and run "dkcp accept"
 ```
 
-`knowledge.yaml` now has one unit for each document. dkcp found the documents, read their headings and links, and
-computed their hashes:
+`dkcp init` writes one [unit](../glossary.md) per document to `knowledge.yaml`. By default, it includes `README*`,
+`*.md` and `llms.txt` in the root directory, all files in `docs/`, and OpenAPI files. `--include` and `--exclude` change
+the patterns. It derives `intent` from the first heading and `depends_on` from relative links, and computes the content
+hash, size and token estimate:
 
 ```yaml
   - id: docs-rollback
@@ -45,53 +48,81 @@ computed their hashes:
     depends_on:
       - docs-deploy
     x-dkcp-review: scaffold
+    content_hash:
+      algorithm: sha256
+      value: c819f57edecbf34d8ab8494f58502dd01d474f2f76844c9460f5b44ac23443d5
+    hints:
+      size_bytes: 227
+      token_estimate: 57
+      token_estimate_method: estimated
 ```
 
-## Improve the units
+Without `--write`, `dkcp init` prints the manifest to standard output. It does not overwrite an existing manifest.
 
-The generated `intent` is only a start. Replace it with the question that the document answers, and add search terms:
+## Edit unit fields
 
-```yaml
-    intent: How do I return to the previous version after a bad deployment?
-    triggers: [rollback, roll back, undo]
-```
+1. Replace the generated `intent` with a specific question, and add `triggers`:
 
-[Write a manifest](manifest.md) has more advice. An AI model can also
-[generate a draft](ai-authoring.md) of these fields.
+   ```yaml
+       intent: How do I return to the previous version after a bad deployment?
+       triggers: [rollback, roll back, undo]
+   ```
 
-`x-dkcp-review: scaffold` marks a unit that nobody has reviewed. When you have reviewed a unit, remove the marker with:
+   [Manifest format](manifest.md) specifies the fields. `dkcp draft` [generates them with an LLM](ai-authoring.md).
 
-```sh
-dkcp accept docs-rollback
-```
+2. Accept the reviewed unit:
 
-## Ask a question
+   ```console
+   $ dkcp accept docs-rollback
+   knowledge.yaml: unit docs-rollback (docs/rollback.md, scaffold): How do I return to the previous version after a bad deployment?
+   knowledge.yaml: 1 unit accepted
+   ```
+
+`dkcp accept` removes the review marker `x-dkcp-review` and sets `validated` to the current date.
+
+## Query the manifest
 
 ```console
 $ dkcp query "how do I undo a deployment?"
-knowledge.yaml: 3 results from 3 units, scorer guarded
+knowledge.yaml: 1 result from 3 units, scorer guarded
 terms: "how", "do", "i", "undo", "a", "deployment"
 
 1. docs-rollback (score 20)
    path:          docs/rollback.md
    matched:       intent, trigger
    tokens:        57
-...
+
+left out: 2 no_match; --show-excluded lists them
 ```
 
-The best match is first. [Query](query.md) explains the score, the filters and the token budget.
+Results are sorted by score. [Query](query.md) specifies scoring, filters and the token budget.
 
-## Check the manifest
+## Check for drift
+
+`dkcp check` compares the manifest with the files:
 
 ```console
+$ dkcp check
+...
+knowledge.yaml: no drift, with warnings (0 errors, 2 warnings, 0 infos)
+```
+
+The warnings have the code `unit_not_reviewed`. `docs-api` and `docs-deploy` still have a review marker. Edit and accept
+them:
+
+```console
+$ dkcp accept docs-api docs-deploy
+...
+knowledge.yaml: 2 units accepted
 $ dkcp check
 knowledge.yaml: clean (0 errors, 0 warnings, 0 infos)
 ```
 
-After you change a document, run `dkcp sync --write` to update its hash and size. Run `dkcp check` in [CI](ci.md) to
-find a manifest that is out of date.
+After a change to a document, run `dkcp sync --write` to update the content hash, size and token estimate, then review
+and accept the unit. Run `dkcp check` in [CI](ci.md): it exits with code 1 on drift.
 
-## Next
+## Next steps
 
-- Connect an AI assistant with the [MCP server](mcp-server.md).
-- Test real questions with [retrieval evaluation](evaluation.md).
+- [MCP server](mcp-server.md): serve the manifest to MCP clients.
+- [Retrieval evaluation](evaluation.md): measure hit rate and MRR with test queries.
+- [Signing and verification](signing.md): sign the manifest and configure an allowlist.

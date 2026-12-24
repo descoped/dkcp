@@ -1,13 +1,13 @@
 ---
 title: "Go library"
-description: "Read, validate and query a Knowledge Context Protocol (KCP) manifest from a Go program with the dkcp packages."
+description: "Parse, validate and query Knowledge Context Protocol (KCP) manifests in Go with the dkcp packages."
 order: 140
 ---
 
 # Go library
 
-The Go module `github.com/descoped/dkcp` reads, validates, queries and verifies Knowledge Context Protocol (KCP)
-manifests. It needs Go 1.27 or later. There is no release yet, so get the current version of the main branch:
+The Go module `github.com/descoped/dkcp` parses, validates, queries and verifies Knowledge Context Protocol (KCP)
+manifests. It requires Go 1.27 or later. There is no release yet. Install the current version of the main branch:
 
 ```sh
 go get github.com/descoped/dkcp@main
@@ -15,14 +15,15 @@ go get github.com/descoped/dkcp@main
 
 ## Example
 
-This program reads `knowledge.yaml` in the current directory, validates it, and prints the units that answer a question.
-A unit is one entry in the manifest, usually one document.
+This program parses and validates `knowledge.yaml` in the current directory, queries it, and prints the matching
+[units](../glossary.md).
 
 ```go
-// Command ask prints the documents of a KCP manifest that answer a question.
+// Command ask queries a KCP manifest and prints the matching units.
 package main
 
 import (
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -54,26 +55,24 @@ func run(dir, question string, now time.Time) error {
 		return err
 	}
 	defer file.Close()
-	// One byte more than the limit, so that Parse rejects a file that is too large.
+	// Read one byte past the limit, so that Parse rejects an oversized file.
 	data, err := io.ReadAll(io.LimitReader(file, document.DefaultMaxBytes+1))
 	if err != nil {
 		return err
 	}
 
-	// Read the manifest.
 	m, found := manifest.Parse(data, document.DefaultLimits())
 	if m != nil {
-		// Validate it, and compare it with the files in dir.
+		// Root enables the file system checks.
 		found = append(found, validate.Validate(m, validate.Options{Now: now, Root: root})...)
 	}
 	for _, d := range found {
 		fmt.Fprintln(os.Stderr, d)
 	}
 	if m == nil || diag.HasErrors(found) {
-		return fmt.Errorf("the manifest is not valid")
+		return errors.New("invalid manifest")
 	}
 
-	// Select the units for the question.
 	terms, refused := query.SplitQuestion(question)
 	if refused != nil {
 		return refused
@@ -97,7 +96,7 @@ func run(dir, question string, now time.Time) error {
 }
 ```
 
-Run `go mod tidy`, build the program and start it in the project directory:
+Run `go mod tidy`, build the program and run it in the project directory:
 
 ```console
 $ ask "How do I return to the previous version?"
@@ -107,57 +106,58 @@ docs-deploy (score 7): docs/deploy.md
 load order: [docs-deploy docs-rollback docs-api]
 ```
 
-`LoadOrder` puts a unit after the units it depends on. [Query](query.md) explains the scores and the filters.
+[Query](query.md) describes the scores and the filters.
 
-- **Check the length of `terms`.** A query without terms returns every unit that passes the filters.
-- **`Root` turns on the file checks.** Without it, `validate.Validate` checks only the manifest.
-- **The time is a parameter.** The library never reads the clock, so the same input gives the same result.
+- `LoadOrder` lists each unit after its dependencies.
+- A request without `Terms` returns every unit that passes the filters. Check `len(terms)` before the query.
+- Without `Root`, `validate.Validate` does not access the file system and checks only the manifest.
+- The library never reads the system clock. `Now` is a parameter, so results are deterministic.
 
-## Handle errors
+## Error handling
 
-Every diagnostic and every rejected request has a stable code. Compare the code, not the message:
+Every diagnostic and every rejected request has a stable code. Messages can change, so compare codes:
 
 ```go
 if diag.Has(found, diag.ContentHashMismatch) {
-	// A document changed after its hash was written.
+	// The document changed after its content hash was computed.
 }
 ```
 
-`resp.Error.Code` has the code of a rejected query. [Diagnostic codes](../diagnostics.md) lists the codes.
+`resp.Error.Code` is the code of a rejected query. [Diagnostic codes](../diagnostics.md) lists all codes.
 
 ## Packages
 
 | Package | Purpose |
 |---|---|
-| `document`, `manifest` | read a manifest, with size limits |
-| `validate` | check a manifest against the specification and its files |
-| `query` | select units for a question |
-| `eval` | run [test questions](evaluation.md) |
+| `document`, `manifest` | parse a manifest, with size limits |
+| `validate` | validate a manifest against the specification and the file system |
+| `query` | rank and select units |
+| `eval` | run [retrieval evaluation](evaluation.md) cases |
 | `temporal` | evaluate validity periods and freshness |
 | `integrity` | compute and verify content hashes |
-| `signature` | [sign](signing.md) a manifest and verify a signature |
-| `trust` | read the allowlist, decide the trust tier, and load the content of a unit |
-| `governance`, `authority` | evaluate the [permissions](access-control.md) that a manifest declares |
-| `compose`, `federation` | combine [several manifests](composition-and-federation.md) |
-| `render` | write the [trusted render](trusted-render.md) |
-| `scaffold`, `sync`, `drift` | create a manifest, compute its hashes and sizes, and find differences from the files |
-| `yamledit` | edit a YAML file and keep its comments and formatting |
-| `lint` | find text that is written as an instruction to an agent |
-| `diag` | the diagnostic type and the codes |
+| `signature` | [sign](signing.md) a manifest and verify signatures |
+| `trust` | parse the allowlist, compute the trust tier and load unit content |
+| `governance`, `authority` | evaluate the [permissions](access-control.md) declared in a manifest |
+| `compose`, `federation` | resolve [included and federated manifests](composition-and-federation.md) |
+| `render` | generate the [trusted render](trusted-render.md) |
+| `scaffold`, `sync`, `drift` | generate a manifest, update its generated fields and detect [drift](ci.md) |
+| `yamledit` | edit YAML and preserve comments and formatting |
+| `lint` | detect text written as instructions to an agent |
+| `diag` | diagnostic type and codes |
 
-Read the documentation of a package with `go doc github.com/descoped/dkcp/query`.
+Package documentation: `go doc github.com/descoped/dkcp/query`.
 
-## Load documents for an agent
+## Loading documents
 
-The program above prints paths. It does not verify a signature, include other manifests or check whether an agent may
-read a document. [`examples/agentcontext`](../../examples/agentcontext/README.md) does this in one Go file that you can
-copy. It returns the documents as untrusted content, because a signature does not make a document safe to follow.
+The example prints paths only. It does not verify signatures, resolve included manifests or apply the
+[access rules](access-control.md) of a unit. [`examples/agentcontext`](../../examples/agentcontext/README.md) implements
+these steps in one Go file that you can copy. It returns document content as untrusted data: a signature does not make
+content safe to follow as instructions.
 
-## Limits
+## Limitations
 
 - The API can change before the first release.
-- Only the `federation` package can make network requests, and only when the program gives it a fetcher.
-- The library calls no AI model. The commands of [AI-assisted authoring](ai-authoring.md) use a separate module,
+- Only the `federation` package can send network requests, and only if the program passes it a `Fetcher`.
+- The library calls no LLM. [LLM-assisted authoring](ai-authoring.md) is in a separate module,
   `github.com/descoped/dkcp/author`.
-
-Not supported: importing the `author` module from another project before the first release.
+- Not supported: importing the `author` module from another project before the first release.

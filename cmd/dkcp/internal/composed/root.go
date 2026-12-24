@@ -9,8 +9,8 @@ import (
 	"syscall"
 )
 
-// CodeManifestOutsideRoot: the manifest is not in the directory --root
-// names, nor in a directory below it.
+// CodeManifestOutsideRoot: the manifest is not inside the directory given with
+// --root.
 const CodeManifestOutsideRoot = "manifest_outside_root"
 
 // ErrOutsideRoot is in the error of [OpenRoot] and [Below] for a directory

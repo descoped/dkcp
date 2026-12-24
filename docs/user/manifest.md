@@ -1,13 +1,13 @@
 ---
-title: "Write a manifest"
-description: "How to write intent, triggers, not_for and the other fields of a KCP unit so that agents find the right document."
+title: "Manifest format"
+description: "Fields of a Knowledge Context Protocol (KCP) manifest (knowledge.yaml): types, required fields, defaults, limits."
 order: 20
 ---
 
-# Write a manifest
+# Manifest format
 
-A Knowledge Context Protocol (KCP) manifest has one unit for each document. dkcp fills in the paths, hashes and sizes.
-The fields on this page are the ones that you write.
+`knowledge.yaml` is a Knowledge Context Protocol (KCP) manifest. It declares project metadata and one
+[unit](../glossary.md) per document.
 
 ```yaml
 kcp_version: "0.34"
@@ -23,57 +23,101 @@ units:
     audience: [human, agent]
 ```
 
-Check the file with `dkcp validate`.
+Maximum file size: 1 MiB. dkcp rejects a larger file with `too_large`.
+
+## Root fields
+
+| Field | Type | Required | Value |
+|---|---|---|---|
+| `kcp_version` | string | recommended | version of the KCP specification; default: `"0.34"` |
+| `project` | string | yes | project name |
+| `version` | string | recommended | manifest version in Semantic Versioning 2.0.0 format |
+| `units` | list | yes | at least one unit; optional if `composition` includes other manifests |
+
+## Unit fields
+
+| Field | Type | Required | Default | Value and limits |
+|---|---|---|---|---|
+| `id` | string | yes | | unique; lowercase letters, digits, `.` and `-` |
+| `path` | string | yes | | relative to the manifest, `/` as separator, inside the manifest directory |
+| `intent` | string | yes | | the question the unit answers, in one sentence |
+| `audience` | list | yes | | see [`scope` and `audience`](#scope-and-audience) |
+| `scope` | string | yes, see [below](#scope-and-audience) | `global` | `global`, `project` or `module` |
+| `triggers` | list | no | | maximum: 20 entries of 60 characters |
+| `not_for` | list | no | | keywords of out-of-scope queries |
+| `not_for_strict` | boolean | no | `false` | `true` excludes the unit on a `not_for` match |
+| `depends_on` | list | no | | IDs of the units to load first |
+| `supersedes` | string | no | | ID of the replaced unit |
+| `deprecated` | boolean | no | `false` | `true` excludes the unit from queries by default |
+| `temporal` | mapping | no | always valid | see [Validity period](#validity-period) |
+| `kind` | string | no | `knowledge` | `knowledge`, `schema`, `policy`, `service`, `executable`, `skill` or `playbook` |
+| `aliases` | list | no | | additional IDs of the unit; unique across all IDs and aliases |
+| `freshness_policy` | mapping | no | | `max_age_days`: the unit is stale this many days after `validated` |
+
+[Access control](access-control.md) specifies `sensitivity`, `access`, `compliance`, `authority`, `indexing`,
+`delegation` and the fields of skills and playbooks. [Composition and federation](composition-and-federation.md)
+specifies `composition` and `manifests`. The [KCP specification](https://github.com/Cantara/knowledge-context-protocol)
+defines all other fields.
 
 ## `intent`
 
-Write the question that the document answers, in one sentence. Use the words that a reader would use.
+Write one specific question in the vocabulary of the reader. A matching query term scores 3 points.
 
-| Weak | Better |
+| Too generic | Specific |
 |---|---|
 | Deployment documentation | How do I deploy a new version of the service? |
 | API | How do I call the Acme API, and what are its rate limits? |
 
-If you need two questions, the document may cover two topics.
+Split a document that needs two unrelated questions.
 
 ## `triggers`
 
-Add search terms that are not in the `intent`: synonyms, abbreviations and names of tools. A match in `triggers` gives
-the highest score in a [query](query.md). A unit can have 20 triggers of up to 60 characters. Avoid words that fit every
-document, such as the project name.
+List keywords that are missing from `intent`: synonyms, abbreviations and tool names. A matching query term scores 5
+points, the highest weight in a [query](query.md). Matching is case-insensitive.
+
+Omit words that apply to every unit, such as the project name. dkcp truncates triggers after 60 characters and ignores
+triggers after the 20th.
 
 ## `not_for`
 
-Name topics that a reader could expect here, but that another document covers. When a word of the question is in
-`not_for`, the unit gets half its score and a caution in the result. With `not_for_strict: true` it is removed from the
-results. Use a few specific words and no full sentences: `not_for: ["How do I undo a release?"]` matches every question
-with "how".
+List keywords of topics that another unit covers. If a query term matches a `not_for` entry, the score is halved
+(minimum: 1) and the result contains a `caution`. With `not_for_strict: true`, the unit is excluded.
+
+Use specific keywords, not sentences. With the default scorer, a query term matches any whole word of an entry:
+`not_for: ["How do I undo a release?"]` matches every query that contains "how".
 
 ## `scope` and `audience`
 
-Both are required.
+| Field | Value | Applies to |
+|---|---|---|
+| `scope` | `global` | the entire project or system |
+| | `project` | one project, service or repository in a larger system |
+| | `module` | one module or component |
+| `audience` | `human` | human readers |
+| | `agent` | AI agents |
+| | `developer`, `architect` | software developers, system architects |
+| | `operator`, `devops` | operations; the two values are equivalent |
 
-| Field | Values |
+KCP requires both fields. If `scope` is missing, dkcp applies `global` and reports `unit_scope_defaulted` (info). A
+missing `audience` is an error.
+
+`dkcp query --scope` and `--audience` filter by these fields. `dkcp mcp --agent-only` hides units without `agent` in
+`audience`.
+
+## Dependencies and deprecation
+
+| Field | Effect in `dkcp query` |
 |---|---|
-| `scope` | `global`, `project` or `module` |
-| `audience` | `human`, `agent`, `developer`, `architect`, `operator`, `devops` |
+| `depends_on` | sets the load order; a unit follows its dependencies |
+| `supersedes` | none; `dkcp validate` uses it to find the replacement of a deprecated unit |
+| `deprecated: true` | excluded, unless `--include-deprecated` is set |
+| `temporal.superseded_by` | excluded while the replacement is valid and matches the `--audience` filter |
 
-Include `agent` in `audience` when an AI agent may use the document.
+dkcp ignores a `depends_on` entry with an unknown ID or one that closes a cycle.
 
-## Related documents
+## Validity period
 
-| Field | Use it when |
-|---|---|
-| `depends_on` | another document must be read first |
-| `supersedes` | this document replaces another one |
-| `deprecated: true` | the document remains, but nobody should use it for new work |
-
-`dkcp query` leaves out deprecated units by default. `supersedes` does not change the result. To leave out the old unit,
-mark it as deprecated, or name its replacement in `temporal.superseded_by`.
-
-## Limited validity
-
-Use `temporal` when a document applies only for a period. Both dates are included:
+`temporal` limits the validity of a unit. Queries exclude units outside the period.
 
 ```yaml
     temporal:
@@ -81,25 +125,54 @@ Use `temporal` when a document applies only for a period. Both dates are include
       valid_until: "2026-06-30"
 ```
 
-Put dates in quotes, so that every YAML parser reads them as text.
+| Field | Type | Default |
+|---|---|---|
+| `valid_from` | date or RFC 3339 timestamp, inclusive | no lower bound |
+| `valid_until` | date or RFC 3339 timestamp, inclusive | no upper bound |
+| `superseded_by` | ID of the replacement unit | |
 
-## Fields that dkcp writes
+- `temporal` at the root of the manifest sets defaults for all units, per field.
+- Dates are evaluated in UTC.
+- Quote dates. Some YAML parsers convert unquoted dates to a native date type.
+- A unit with an unreadable `valid_from` or `valid_until` is excluded, unless `--include-all-temporal` is set.
 
-Do not edit these by hand:
+## Generated fields
 
-| Field | Written by |
-|---|---|
-| `content_hash`, `hints.size_bytes`, `hints.token_estimate` | `dkcp sync --write` |
-| `x-dkcp-review` | set to `scaffold`, `draft` or `changed` by the command that wrote the unit or found a change |
-| `validated` | `dkcp accept`, with the date of the review |
+Do not edit these fields manually.
 
-## Common errors
+| Field | Written by | Value |
+|---|---|---|
+| `content_hash` | `dkcp init`, `dkcp sync --write` | digest of the content; default algorithm: `sha256` |
+| `hints.size_bytes` | `dkcp init`, `dkcp sync --write` | file size |
+| `hints.token_estimate` | `dkcp init`, `dkcp sync --write` | file size divided by four, rounded up |
+| `x-dkcp-review` | `dkcp init` | `scaffold`: generated fields, unreviewed |
+| | LLM-assisted commands, such as `dkcp draft --write` | `draft`: LLM output, unreviewed |
+| | `dkcp sync --write` | `changed`: the content changed since the last sync |
+| `validated` | `dkcp accept` | date of the review (UTC) |
 
-`dkcp validate` prints the line, the code and the reason. `dkcp explain <code>` describes a code, and
-[Diagnostic codes](../diagnostics.md) lists them all.
+`dkcp accept` removes `x-dkcp-review`. `dkcp init` and `dkcp sync --write` also update `hints.unit_count`,
+`hints.total_token_estimate` and `updated` at the root of the manifest.
 
-## More fields
+## Validation
 
-Sensitivity and access fields are in [Access control](access-control.md). Including other manifests is in
-[Composition and federation](composition-and-federation.md). The
-[KCP specification](https://github.com/Cantara/knowledge-context-protocol) defines every field.
+`dkcp validate` prints the position, severity, code and message of each diagnostic. It exits with code 1 on an error,
+and with `--strict` also on a warning.
+
+```console
+$ dkcp validate
+knowledge.yaml:8:12: error unit_scope_invalid: the scope "team" must be one of global, project, module (units[0].scope, unit docs-deploy)
+knowledge.yaml: invalid (1 error, 0 warnings, 0 infos)
+```
+
+| Code | Severity | Cause |
+|---|---|---|
+| `unit_intent_missing` | error | `intent` is missing or empty |
+| `unit_audience_missing` | error | `audience` is missing or not a list |
+| `unit_scope_invalid` | error | `scope` is not `global`, `project` or `module` |
+| `path_escapes_root` | error | `path` leaves the manifest directory |
+| `duplicate_unit_id` | warning, error with `--strict` | two units have the same `id`; dkcp uses the first |
+| `too_many_triggers`, `trigger_too_long` | warning, error with `--strict` | `triggers` exceeds a limit |
+| `dangling_depends_on` | warning | `depends_on` contains an unknown ID |
+| `deprecated_without_successor` | warning | no unit declares `supersedes` for a deprecated unit |
+
+`dkcp explain <code>` describes a code. [Diagnostic codes](../diagnostics.md) lists all codes.

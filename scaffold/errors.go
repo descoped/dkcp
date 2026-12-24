@@ -4,24 +4,22 @@ package scaffold
 type Code string
 
 const (
-	// CodePatternInvalid: an include or exclude pattern is empty, absolute,
-	// has a ".." segment or a backslash, or a "[" that is not closed.
+	// CodePatternInvalid: an include or exclude pattern is empty or absolute,
+	// contains a ".." segment or a backslash, or has an unclosed "[".
 	CodePatternInvalid Code = "scan_pattern_invalid"
 	// CodeScanLimit: the scan stopped at a limit (directory entries, files,
-	// depth, bytes read) or its context ended, so not every file was seen.
-	// With a context that ended, errors.Is finds the error of the context.
+	// depth, bytes read) or its context ended, so the list of files is
+	// incomplete. If the context ended, errors.Is matches the context error.
 	CodeScanLimit Code = "scan_limit_reached"
-	// CodeScanUnreadable: a directory that had to be scanned could not be
-	// listed.
+	// CodeScanUnreadable: a directory of the scan could not be listed.
 	CodeScanUnreadable Code = "scan_directory_unreadable"
-	// CodeNoFiles: no file matches the patterns, so there is nothing to
-	// write a manifest about.
+	// CodeNoFiles: no file matches the patterns, so no manifest was generated.
 	CodeNoFiles Code = "scaffold_no_files"
-	// CodeManifestTooLarge: the manifest for all the files found would be
-	// over the size limit of a manifest, so no reader would accept it.
+	// CodeManifestTooLarge: the manifest for the files found would exceed the
+	// size limit of a manifest, and no reader would accept it.
 	CodeManifestTooLarge Code = "scaffold_manifest_too_large"
-	// CodeNotWritten: the manifest could not be put together from the files
-	// found. The error behind it says why.
+	// CodeNotWritten: the manifest could not be generated from the files found.
+	// The wrapped error gives the cause.
 	CodeNotWritten Code = "scaffold_failed"
 )
 

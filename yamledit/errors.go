@@ -8,26 +8,28 @@ type Code string
 
 // The refusal codes.
 const (
-	// CodeTooLarge: the input is larger than [MaxBytes].
+	// CodeTooLarge: the input or the result of an edit exceeds 8 MiB
+	// ([MaxBytes]).
 	CodeTooLarge Code = "too_large"
 	// CodeNotUTF8: the input is not valid UTF-8.
 	CodeNotUTF8 Code = "not_utf8"
 	// CodeBOM: the input starts with a byte order mark, which KCP forbids.
 	CodeBOM Code = "bom_present"
-	// CodeLineBreak: the input has a line break other than LF or CRLF (a lone
-	// CR, NEL, LS or PS). The parser counts those as lines, so positions
-	// could not be mapped back to bytes with certainty.
+	// CodeLineBreak: the input has a line break other than LF or CRLF: a lone
+	// CR, NEL, LS or PS. The parser counts them as lines, so positions cannot be
+	// mapped to bytes reliably.
 	CodeLineBreak Code = "unsupported_line_break"
 	// CodeParse: the input is not well-formed YAML.
 	CodeParse Code = "parse_error"
-	// CodeMultipleDocuments: the stream holds more than one document.
+	// CodeMultipleDocuments: the stream contains more than one document.
 	CodeMultipleDocuments Code = "multiple_documents"
-	// CodeEmptyDocument: the stream holds no document.
+	// CodeEmptyDocument: the stream contains no document.
 	CodeEmptyDocument Code = "empty_document"
-	// CodeTooDeep: the document nests deeper than the engine walks.
+	// CodeTooDeep: the nesting depth of the document exceeds the limit of 512
+	// levels.
 	CodeTooDeep Code = "too_deep"
 
-	// CodePathNotFound: the path names a node that does not exist.
+	// CodePathNotFound: the path refers to a node that does not exist.
 	CodePathNotFound Code = "path_not_found"
 	// CodeNotMapping: a key step was applied to a node that is not a mapping.
 	CodeNotMapping Code = "not_a_mapping"
@@ -42,25 +44,24 @@ const (
 	// Index, Where or ID.
 	CodeInvalidPath Code = "invalid_path"
 
-	// CodeAlias: the path goes through an alias, or the edit would replace
+	// CodeAlias: the path passes through an alias, or the edit would replace
 	// one. An edit behind an alias would change the anchored node.
 	CodeAlias Code = "alias_node"
-	// CodeAnchored: the edit is at, inside or around an anchored node. It
-	// would change every place the anchor is used.
+	// CodeAnchored: the edit is at, inside or around an anchored node. It would
+	// change every use of the anchor.
 	CodeAnchored Code = "anchored_node"
-	// CodeMergeKey: the path addresses a merge key (<<).
+	// CodeMergeKey: the path refers to a merge key (<<).
 	CodeMergeKey Code = "merge_key"
-	// CodeTagged: the node to replace carries an explicit tag.
+	// CodeTagged: the node to replace has an explicit tag.
 	CodeTagged Code = "tagged_node"
 
-	// CodePositionMismatch: the source at a node's position is not what the
-	// parser decoded, so the node's span is unknown.
+	// CodePositionMismatch: the source at the position of a node does not match
+	// the parsed value, so the byte range of the node is unknown.
 	CodePositionMismatch Code = "position_mismatch"
-	// CodeUnsupportedLayout: the node is written in a form the engine does
-	// not edit, such as an explicit key (? key) or a flow mapping without
-	// braces.
+	// CodeUnsupportedLayout: the engine does not edit the layout of the node,
+	// such as an explicit key (? key) or a flow mapping without braces.
 	CodeUnsupportedLayout Code = "unsupported_layout"
-	// CodeCommentInSpan: the edit would remove a comment it has no rule for.
+	// CodeCommentInSpan: the edit would remove a comment, and no rule covers it.
 	CodeCommentInSpan Code = "comment_in_span"
 	// CodeUnsupportedOperation: the operation is not defined for this node,
 	// such as replacing the root.
@@ -74,8 +75,8 @@ const (
 	// CodeConflict: two edits in one Apply contradict each other, such as
 	// inserting the same key twice.
 	CodeConflict Code = "conflicting_edits"
-	// CodeVerificationFailed: the edited bytes, parsed again, are not the
-	// original structure plus the intended changes.
+	// CodeVerificationFailed: the edited bytes do not parse to the original
+	// structure with the intended changes.
 	CodeVerificationFailed Code = "edit_verification_failed"
 )
 

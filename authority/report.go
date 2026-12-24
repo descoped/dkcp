@@ -11,16 +11,16 @@ import (
 
 // Codes for what package governance cannot see, because it reads no manifest.
 const (
-	// CodeCeilingIgnored (warning): a unit or an agent declares a
-	// grant_ceiling. The specification gives the block to the manifest and
-	// to a task type only, and a parser must ignore a field it does not know
-	// there (SPEC.md:163), so the block sets no ceiling.
+	// CodeCeilingIgnored (warning): a unit or an agent declares a grant_ceiling.
+	// The specification defines the block only for the manifest and for task
+	// types, and a parser ignores unknown fields (SPEC.md:163), so the block
+	// sets no ceiling.
 	CodeCeilingIgnored governance.Code = "authority_ceiling_ignored"
-	// CodeFieldUnreadable (error): a field that grants or limits is written
-	// with a value of the wrong type, and package governance reads that as it
-	// reads a field that permits nothing: load_eligible, kind, spend and its
-	// parts, a step's action and success_condition, a confidence_threshold.
-	// The refusal alone would not say that the author wrote something.
+	// CodeFieldUnreadable (error): a field that grants or limits authority has a
+	// value of the wrong type: load_eligible, kind, spend and its fields, the
+	// action and success_condition of a step, or a confidence_threshold. The
+	// governance package treats it as a field that permits nothing. The
+	// diagnostic distinguishes it from an undeclared field.
 	CodeFieldUnreadable governance.Code = "authority_field_unreadable"
 )
 

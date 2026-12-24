@@ -112,12 +112,12 @@ type Limits struct {
 // manifest and one for its signature envelope.
 const requestsPerSource = 2
 
-// CauseLimitRequests is the cause of a source in StateLimitCount that was
-// not read because fewer than two requests were left of Limits.MaxRequests.
+// CauseLimitRequests: the source has StateLimitCount and was not read, because
+// fewer than two requests of Limits.MaxRequests were left.
 const CauseLimitRequests = "limit_requests"
 
-// CauseFetchNotAllowed is the cause of a source in StateNotFetched whose url
-// was not requested because Options.MayFetch refused its declaring manifest.
+// CauseFetchNotAllowed: the source has StateNotFetched, and its url was not
+// requested, because Options.MayFetch refused the declaring manifest.
 const CauseFetchNotAllowed = "fetch_not_allowed"
 
 func (l Limits) withDefaults() Limits {
@@ -244,14 +244,14 @@ const (
 	// SignatureNotChecked: the source did not resolve, so no signature
 	// file was looked for.
 	SignatureNotChecked SignatureState = ""
-	// SignatureFound: Source.Signature holds the bytes of the file.
+	// SignatureFound: the signature file was read. Source.Signature contains its
+	// bytes.
 	SignatureFound SignatureState = "signature_found"
-	// SignatureAbsent: there is no signature file: no file beside the
-	// mirror, or a 404 or 410 at the signature URL.
+	// SignatureAbsent: no signature file exists: no file beside the mirror, or
+	// status 404 or 410 at the signature URL.
 	SignatureAbsent SignatureState = "signature_absent"
-	// SignatureUnavailable: whether there is a signature file could not be
-	// found out. It is not the same as absent: a caller must not tier such
-	// a source as unsigned on this evidence.
+	// SignatureUnavailable: it is unknown whether a signature file exists. A
+	// caller must not treat such a source as unsigned.
 	SignatureUnavailable SignatureState = "signature_unavailable"
 )
 
@@ -432,7 +432,7 @@ func (r *Result) Holder(index int) (holder int, resolved bool) {
 	return index, r.Sources[index].State.Resolved()
 }
 
-// CodePrimaryPathInvalid: Primary.Path breaks the path rule.
+// CodePrimaryPathInvalid: Primary.Path violates a path rule.
 const CodePrimaryPathInvalid = "primary_path_invalid"
 
 // Resolve reads the manifests the primary manifest declares.

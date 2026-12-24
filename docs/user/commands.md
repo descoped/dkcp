@@ -1,75 +1,76 @@
 ---
-title: "Commands"
-description: "All dkcp commands, their exit codes and their JSON output."
+title: "CLI reference"
+description: "All dkcp commands for Knowledge Context Protocol (KCP) manifests, with exit codes and JSON output."
 order: 15
 ---
 
-# Commands
+# CLI reference
 
-`dkcp <command>` works on `knowledge.yaml`, the Knowledge Context Protocol (KCP) manifest in the current directory.
-`dkcp help <command>` describes the flags.
+By default, `dkcp` commands use `knowledge.yaml`, the Knowledge Context Protocol (KCP) manifest in the current
+directory. `dkcp help <command>` lists the arguments and flags.
 
-## Create and update
+## Authoring
 
-| Command | Purpose | Page |
+| Command | Description | Page |
 |---|---|---|
-| `dkcp init` | create a manifest from the documents of a directory | [Getting started](getting-started.md) |
-| `dkcp sync` | update hashes, sizes and token estimates | [CI](ci.md) |
-| `dkcp accept` | record that you have reviewed a unit | [CI](ci.md) |
-| `dkcp draft` | generate `intent`, `triggers` and `not_for` with an AI model | [AI-assisted authoring](ai-authoring.md) |
-| `dkcp review` | generate new fields for units whose document changed | [AI-assisted authoring](ai-authoring.md) |
-| `dkcp summarize` | generate summaries of long documents | [AI-assisted authoring](ai-authoring.md) |
+| `dkcp init` | generate a manifest from existing documents | [Getting started](getting-started.md) |
+| `dkcp sync` | update content hashes, sizes and token estimates | [Drift detection and CI](ci.md) |
+| `dkcp accept` | mark units as reviewed | [Drift detection and CI](ci.md) |
+| `dkcp draft` | generate `intent`, `triggers` and `not_for` with an LLM | [LLM-assisted authoring](ai-authoring.md) |
+| `dkcp review` | regenerate the fields of units with changed content, with an LLM | [LLM-assisted authoring](ai-authoring.md) |
+| `dkcp summarize` | generate summaries of long documents with an LLM | [LLM-assisted authoring](ai-authoring.md) |
 
-## Check
+## Validation
 
-| Command | Purpose | Page |
+| Command | Description | Page |
 |---|---|---|
-| `dkcp validate` | check a manifest against the rules of the specification | [Write a manifest](manifest.md) |
-| `dkcp check` | compare the manifest with its files | [CI](ci.md) |
-| `dkcp hash` | print or verify content hashes | |
-| `dkcp authority` | report the permissions of skills, playbooks and other governed units | [Access control](access-control.md) |
+| `dkcp validate` | validate a manifest against the KCP specification | [Manifest format](manifest.md) |
+| `dkcp check` | detect drift between the manifest and the file system | [Drift detection and CI](ci.md) |
+| `dkcp hash` | compute or verify content hashes | |
+| `dkcp authority` | report the permissions of governed units, such as skills and playbooks | [Access control](access-control.md) |
 | `dkcp explain` | describe a diagnostic code | [Diagnostic codes](../diagnostics.md) |
 
-## Find and serve
+## Retrieval and serving
 
-| Command | Purpose | Page |
+| Command | Description | Page |
 |---|---|---|
-| `dkcp query` | find the units that answer a question | [Query](query.md) |
-| `dkcp mcp` | serve the units to MCP clients | [MCP server](mcp-server.md) |
+| `dkcp query` | rank units against a query | [Query](query.md) |
+| `dkcp mcp` | serve units to MCP clients over stdio or HTTP | [MCP server](mcp-server.md) |
 | `dkcp render` | write the trusted render of a manifest | [Trusted render](trusted-render.md) |
-| `dkcp federation` | report the manifests of other projects that this one refers to | [Composition and federation](composition-and-federation.md) |
-| `dkcp stats` | show local usage statistics | [Usage log](usage-log.md) |
+| `dkcp federation` | report the status of federated manifests | [Composition and federation](composition-and-federation.md) |
+| `dkcp stats` | report local usage statistics | [Usage log](usage-log.md) |
 
-## Evaluate and improve
+## Evaluation
 
-| Command | Purpose | Page |
+| Command | Description | Page |
 |---|---|---|
-| `dkcp eval` | measure whether questions return the right unit | [Retrieval evaluation](evaluation.md) |
-| `dkcp eval generate` | generate test questions with an AI model | [Retrieval evaluation](evaluation.md) |
-| `dkcp tune` | generate better `triggers` and `not_for` with an AI model | [Retrieval evaluation](evaluation.md) |
+| `dkcp eval` | measure hit rate and MRR over test cases | [Retrieval evaluation](evaluation.md) |
+| `dkcp eval generate` | generate test cases with an LLM | [Retrieval evaluation](evaluation.md) |
+| `dkcp tune` | optimise `triggers` and `not_for` with an LLM | [Retrieval evaluation](evaluation.md) |
 | `dkcp index` | compute embeddings for semantic search | [Semantic search](semantic-search.md) |
 
-## Sign
+## Signing
 
-| Command | Purpose | Page |
+| Command | Description | Page |
 |---|---|---|
-| `dkcp keygen` | generate a key pair | [Sign and verify](signing.md) |
-| `dkcp sign` | sign a manifest | [Sign and verify](signing.md) |
-| `dkcp verify` | verify a signature | [Sign and verify](signing.md) |
+| `dkcp keygen` | generate a signing key pair | [Signing and verification](signing.md) |
+| `dkcp sign` | sign a manifest | [Signing and verification](signing.md) |
+| `dkcp verify` | verify a manifest signature | [Signing and verification](signing.md) |
 
-`dkcp version` prints the version and the commit it was built from.
+`dkcp version` prints the version and the build commit.
 
 ## Exit codes
 
 | Code | Meaning |
 |---|---|
-| 0 | the check passed, or the command did its work |
-| 1 | the check failed: for example an invalid manifest, an invalid signature, no result, or changes that `sync` did not write |
-| 2 | the command could not run: for example wrong arguments, a missing file, or a limit that was reached |
+| 0 | success |
+| 1 | negative result, such as an invalid manifest, an invalid signature, no match, or pending changes in `dkcp sync` without `--write` |
+| 2 | execution error, such as invalid arguments, a missing file or an exceeded limit |
 
-A CI job can use the exit code alone. Treat 2 as a failure too, because nothing was checked.
+`dkcp query` and `dkcp eval` exit with code 2 for an invalid manifest. In CI, treat code 2 as a failure: the check did
+not complete.
 
 ## JSON output
 
-Most commands have `--json`, which prints one JSON document. Match on the `code` of a diagnostic, not on its message:
-messages can change, codes cannot.
+`--json` prints one JSON document. All commands support it except `init`, `keygen`, `sign`, `mcp` and `explain`. Match
+diagnostics by `code`. Codes are stable; messages can change.

@@ -19,8 +19,8 @@ import (
 	"github.com/descoped/dkcp/validate"
 )
 
-// CodeInvalid is the code of a composed manifest with a validation error: the
-// one that a manifest with an error has in every command.
+// CodeInvalid: the composed manifest has a validation error. All commands use
+// this code for a manifest with an error.
 const CodeInvalid = "manifest_invalid"
 
 // Needed reports whether the manifest has a composition to resolve. A block

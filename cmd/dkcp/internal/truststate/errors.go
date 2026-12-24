@@ -12,29 +12,36 @@ type Code string
 
 // The codes of this package. Each but CodeCreated is a refusal: no tier is decided and nothing is served or rendered.
 const (
-	// CodeUnusable means the state cannot be opened, read or written: a directory that cannot be made, a file
-	// without permission, a full disk, or a path in $DKCP_TRUST_STATE that is not absolute.
+	// CodeUnusable: the state file cannot be opened, read or written: its
+	// directory cannot be created, permission is missing, the disk is full, or
+	// the path in $DKCP_TRUST_STATE is not absolute.
 	CodeUnusable Code = "trust_state_unusable"
-	// CodeDamaged means the file is not a state of the rollback check, or is one that is damaged: another database,
-	// a file that is no database, a value that cannot be compared, or a size above the limit. The command changes
-	// nothing in it. Restore it from a backup, or move it away to start with an empty state.
+	// CodeDamaged: the file is not a rollback protection state, or it is
+	// damaged: another database, a file that is not a database, a value that
+	// cannot be compared, or a size over 16 MiB. The command does not change it.
+	// Restore it from a backup, or move it to start with an empty state.
 	CodeDamaged Code = "trust_state_damaged"
-	// CodeNewer means the file was written by a newer version of dkcp, whose rules this one does not know.
+	// CodeNewer: a newer version of dkcp wrote the file, and this version does
+	// not support its schema.
 	CodeNewer Code = "trust_state_newer"
-	// CodeBusy means another process held the state locked for longer than the command waits. Trying again can
-	// succeed.
+	// CodeBusy: another process locked the state for longer than the command
+	// waits. A retry can succeed.
 	CodeBusy Code = "trust_state_busy"
-	// CodeFull means the state has the largest number of histories it may hold: 10,000, and 5,000 when the new one is
-	// of a key without standing in the allowlist, so that strangers' keys leave room for the keys you trust. The command never drops one to make
-	// room, because a dropped history is a manifest that can be rolled back.
+	// CodeFull: the state contains the maximum number of histories: 10,000, or
+	// 5,000 when the new history is for a key that the allowlist does not trust,
+	// which reserves space for trusted keys. The command never deletes a history
+	// to make room, because the manifest of a deleted history could be rolled
+	// back.
 	CodeFull Code = "trust_state_full"
-	// CodeInManifestTree means the file that $DKCP_TRUST_STATE names is inside the directory of the manifest.
-	// Whoever writes the manifest would then choose what it is compared with.
+	// CodeInManifestTree: the file in $DKCP_TRUST_STATE is inside the manifest
+	// directory. The author of the manifest could change the state that the
+	// manifest is compared with.
 	CodeInManifestTree Code = "trust_state_in_manifest_tree"
 	// CodeCancelled means the command was interrupted before the decision was stored.
 	CodeCancelled Code = "trust_state_cancelled"
-	// CodeCreated is a warning: there was no state, and an empty one was created. This manifest was compared with
-	// nothing. When it is not the first run with the check, the state was lost.
+	// CodeCreated: a warning: no state existed, and an empty one was created.
+	// The manifest was not compared with an earlier version. If this is not the
+	// first run with the check, the state was lost.
 	CodeCreated Code = "trust_state_created"
 )
 

@@ -1,93 +1,118 @@
 ---
 title: "Interoperability tests"
-description: "How dkcp is compared with other KCP implementations, and how a difference is classified."
+description: "Test harness that compares dkcp with the KCP reference implementations and classifies each difference."
 order: 60
 ---
 
-# The interoperability harness
+# Interoperability tests
 
-The harness runs implementations of KCP over a fixed set of inputs and records exactly what each one does. The
-subjects are dkcp and the reference implementations at upstream tag `v0.34.0`. Every difference between dkcp and a
-reference tool is listed in the [interoperability report](interop-report.md) with the finding that explains it.
+The harness runs dkcp and the KCP reference implementations at upstream tag `v0.34.0` over a fixed set of inputs and
+records each result. The [interoperability report](interop-report.md) lists every difference between dkcp and a
+reference tool with the finding that explains it.
 
-The records are committed. Reading them, comparing them and testing them needs only Go. Running the reference
-tools again needs Node, and Python and Java for the two parsers.
+The records are committed. Reading, comparing and testing them requires only Go. Running the reference tools requires
+Node; the two parsers also require Python and Java.
 
 ## Subjects
 
-| Subject | Tool | Operations | How it is run |
+| Subject | Tool | Operations | Invocation |
 |---|---|---|---|
-| `dkcp` | this repository | all | the packages are called directly; nothing is built |
+| `dkcp` | this repository | all | direct package calls, no build |
 | `kcp-cli` | TypeScript command-line tool, npm package `@cantara.no/kcp`, binary `kcp` | validate, query; values, signature, digest, composition through a probe | `node .interop/ref/cli/dist/cli.js validate <manifest>` and `... query <question> --file <manifest> --as-of <date>` |
-| `kcp-mcp` | TypeScript MCP bridge, npm package `kcp-mcp` | query | one server per query on standard input and output; the query is a `search_knowledge` tool call |
+| `kcp-mcp` | TypeScript MCP bridge, npm package `kcp-mcp` | query | one stdio server per query; the query is a `search_knowledge` tool call |
 | `kcp-python` | Python parser, package `kcp` | validate; values through a probe | `.interop/py/bin/python -m kcp validate <manifest>` |
 | `kcp-java` | Java parser, `no.cantara.kcp:kcp-parser` | validate; values through a probe | `java -cp <parser jar>:<snakeyaml jar> no.cantara.kcp.KcpCli validate <manifest>` |
 
-The Python and Java bridges are not built. They need the MCP SDKs of their languages and add no validator or
-parser of their own. What this repository says about them is read from their source and marked so.
+The Python and Java bridges are not built. They require the MCP SDKs of their languages and contain no validator or
+parser of their own. Statements about them in this repository are based on their source code and marked accordingly.
 
-**Probes.** A command-line tool does not print the values it parsed, and has no command that prints one digest. For
-these operations a short program in the tool's own language, under `internal/interop/probes/`, imports the built
-package, calls its function and prints what it returned as JSON. A probe holds no rule. What it prints is the record,
-so there is no raw output beside it.
+**Probes.** The command-line tools do not print parsed values, and no command prints a single digest. For these
+operations a probe, a short program in `internal/interop/probes/` in the language of the tool, imports the built
+package, calls the function and prints the return value as JSON. A probe implements no KCP rule. Its output is the
+record, so no separate raw output is stored.
 
-**dkcp.** Its records say `source` where another subject has a version: they are what the packages of this tree
-answer, and a test makes them again. It validates with the file checks on (`dkcp validate --check-files`), because the
-reference tools always look for the unit files, and queries with the scorer `baseline`, which is the text of the
-specification. Its clock is fixed at 2026-12-01T12:00:00Z.
+**dkcp.** The `subject_version` of its records is `source`: the records contain the results of the packages in the
+working tree, and a test regenerates them. Validation runs with file checks (`dkcp validate --check-files`), because
+the reference tools always check the unit files. Queries use the scorer `baseline`, which implements the scoring in the
+specification. The evaluation time is fixed at 2026-12-01T12:00:00Z.
 
-Every tool runs with the repository root as its working directory, `TZ=UTC`, a UTF-8 locale and an empty
-temporary directory as `HOME`. The empty home matters: the tools read `~/.kcp/trusted-keys.yaml` and
-`~/.kcp/usage.db`, and a record must not depend on what the person running the harness has there.
+**Environment.** Every tool runs in the repository root with `TZ=UTC`, a UTF-8 locale and an empty temporary directory
+as `HOME`. The empty `HOME` keeps the records independent of `~/.kcp/trusted-keys.yaml` and `~/.kcp/usage.db`, which
+the tools read.
 
-## Setting up
+## Setup
 
 ```sh
 just interop-setup
 ```
 
-This exports `cli`, `shared`, `parsers` and `bridge/typescript` from the upstream checkout at the tag with
-`git archive` into `.interop/ref`, and builds there. Nothing is built or written inside the upstream checkout.
-The setup script is for macOS and Linux: it is a Bash script and uses the layout of a POSIX virtual environment
-(`.interop/py/bin/python`). The tests and `interop compare` need only Go and the committed files.
+The script exports `cli`, `shared`, `parsers` and `bridge/typescript` from the upstream checkout at the tag with
+`git archive` to `.interop/ref` and builds them there. It writes nothing to the upstream checkout. It runs on macOS and
+Linux only: it is a Bash script and uses the POSIX layout of a virtual environment (`.interop/py/bin/python`).
 
-- The checkout is found through `KCP_UPSTREAM` (default `~/Code/cantara/knowledge-context-protocol`). The script
-  stops if tag `v0.34.0` is not commit `b5d39abdcf7719c9145634c085b9ed5f3dfba514` there.
-- TypeScript: `npm ci --ignore-scripts` and `npm run build` in `cli` and in `bridge/typescript`, each from its
-  lock file. No package's install script runs; the only one that matters is the native build of `better-sqlite3`,
-  which only `kcp stats` loads, and only when a usage database exists.
-- Python: a virtual environment in `.interop/py` with `pyyaml==6.0.5` (upstream asks for `pyyaml>=6.0`; the pin is
-  the harness's) and the parser installed from the export. `INTEROP_SKIP_PYTHON=1` leaves it out.
-- Java: `mvn package` with an empty settings file and a local repository in `.interop/m2`, so every artifact comes
-  from Maven Central and no personal repository or credential is used. `INTEROP_SKIP_JAVA=1` leaves it out.
+- **Upstream checkout.** `KCP_UPSTREAM` sets the path. Default: `~/Code/cantara/knowledge-context-protocol`. The script
+  exits if tag `v0.34.0` is not commit `b5d39abdcf7719c9145634c085b9ed5f3dfba514`.
+- **TypeScript.** `npm ci --ignore-scripts` and `npm run build` in `cli` and in `bridge/typescript`, each with its lock
+  file. Package install scripts do not run. The only relevant one is the native build of `better-sqlite3`, which only
+  `kcp stats` loads, and only if a usage database exists.
+- **Python.** A virtual environment in `.interop/py` with `pyyaml==6.0.5` and the exported parser. The harness pins
+  PyYAML; upstream requires `pyyaml>=6.0`. `INTEROP_SKIP_PYTHON=1` skips this step.
+- **Java.** `mvn package` with an empty settings file and a local repository in `.interop/m2`. All artifacts come from
+  Maven Central; user repositories and credentials are not used. `INTEROP_SKIP_JAVA=1` skips this step.
 
-Packages come from the public npm registry, PyPI and Maven Central. The script fetches nothing else. It writes
-`.interop/build.json` with what was built, the versions of the two libraries the build fixes (PyYAML and
-SnakeYAML) and the versions of Node, npm, Python, Java and Maven on this machine. A full setup takes about ten
-seconds with warm package caches.
+The script downloads packages only from the public npm registry, PyPI and Maven Central. It writes
+`.interop/build.json` with the built subjects, the versions of PyYAML and SnakeYAML, and the installed versions of Node,
+npm, Python, Java and Maven. A full setup takes about ten seconds with warm package caches.
 
-## Running
+## Execution
 
 ```sh
-just interop                           # every subject that is built
-just interop -subjects kcp-cli,kcp-mcp # some of them
+just interop                           # all built subjects
+just interop -subjects kcp-cli,kcp-mcp # selected subjects
 ```
 
-A run replaces the records and raw output of each subject it ran, and regenerates the comparisons and the
-interoperability report. `-subjects dkcp` runs dkcp alone. The run fails when a difference
-between dkcp and the reference is not classified or a classified difference is gone (see below), when the built `dkcp`
-command gives another answer than the packages (`interop smoke`: three validations, a query, a hash and a signature),
-and when `testdata/interop` or `docs/interop-report.md` differs from what is committed. On an unchanged tree it prints
-`interop: the committed records and the report are reproduced`. After adding an input, the failure lists the files that changed;
-review and commit them. A subject that is not built is skipped and its committed records stay as they are.
+A run replaces the records and raw output of each selected subject and regenerates the transcripts, the comparisons and
+the interoperability report. A subject that is not built is skipped, and its committed records are unchanged.
+`-subjects dkcp` selects only dkcp; it also requires `.interop/build.json` from the setup.
 
-### On another machine
+The run fails if:
 
-The check covers the records and `reference.json`, which identifies the reference and is the same everywhere. It
-does not cover the machine. The committed records were made on macOS on arm64 (`darwin/arm64`) with Node 26.15.0,
-npm 11.21.3, Python 3.13.17, Java 27.0.1.1 and Maven 3.10.3; `testdata/interop/host.json` says so.
+- a difference between dkcp and the reference is unclassified, or a classified difference no longer occurs
+- the built `dkcp` command returns a different result than the packages (`interop smoke`: three validations, a query, a
+  hash and a signature)
+- `testdata/interop` or `docs/interop-report.md` differs from the committed version
 
-A run on another machine leaves `host.json` as it is and prints where the machine differs:
+On an unchanged tree the run prints `interop: the committed records and the report are reproduced`. After you add an
+input, the run fails and lists the changed files. Review and commit them.
+
+| Option | Description | Default |
+|---|---|---|
+| `-subjects` | comma-separated subjects | all built subjects |
+| `-timeout` | time limit for one tool run and for one session with the bridge | 60 s |
+| `-record-host` | write the platform and toolchain of this host to `host.json` | off |
+
+A tool timeout does not fail the run. The record contains `no result within 1m0s`, as a validation with the verdict
+`error` or as the `error` of a query.
+
+`INTEROP_DIR` sets the build directory relative to the repository root. Default: `.interop`. The committed records use
+the default, because the path of a generated input is part of its record.
+
+Other commands:
+
+```sh
+go run ./internal/interop/cmd/interop compare kcp-cli kcp-python   # differences between two subjects, from the records
+go run ./internal/interop/cmd/interop reports                      # regenerate all reports from the records
+go run ./internal/interop/cmd/interop smoke bin/dkcp               # compare the built command with the records
+go test ./internal/interop/...                                     # requires no reference tool
+```
+
+### Execution on other hosts
+
+The run compares the records and `reference.json`, which identifies the reference versions and does not depend on the
+host. It does not compare the host. The committed records were created on macOS arm64 (`darwin/arm64`) with Node
+26.15.0, npm 11.21.3, Python 3.13.17, Java 27.0.1.1 and Maven 3.10.3, as recorded in `testdata/interop/host.json`.
+
+On another host the run leaves `host.json` unchanged and prints the differences:
 
 ```
 interop: this machine is not the one the committed records were made on:
@@ -95,58 +120,41 @@ interop: this machine is not the one the committed records were made on:
   If the records differ, that may be why. Pass -record-host when you commit records made here.
 ```
 
-The records are expected to be the same there, but that is not guaranteed: the tools' output comes from the
-runtime too. Another Node can word a JavaScript error or print a date differently, and another JDK may word the
-`ClassCastException` messages that several Java records hold differently. When the check fails on a machine that differs,
-compare the runtime first. When you regenerate records and commit them, run `just interop -record-host` so that
-`host.json` names the machine that made them.
-
-Other commands:
-
-```sh
-go run ./internal/interop/cmd/interop compare kcp-cli kcp-python   # differences between two subjects, from the records
-go run ./internal/interop/cmd/interop reports                      # regenerate diffs/, reports/ and docs/interop-report.md from the records
-go run ./internal/interop/cmd/interop smoke bin/dkcp               # ask the built command a few of the same questions
-go test ./internal/interop/...                                     # needs no reference tool
-```
-
-`INTEROP_DIR` names the build directory relative to the repository root (default `.interop`). The committed
-records are made with the default, because the path of a generated input is part of its record.
-
-`-timeout` sets the time limit of one run of a tool, and of one session with the bridge (default 60 s). A tool
-that gives no answer within it is not an error of the run: its record says `no result within 1m0s`, as a
-validation with the verdict `error` or as the `error` of a query.
+Identical records are expected on other hosts but not guaranteed, because some output comes from the runtime. Node
+versions can differ in JavaScript error messages and date formats, and JDKs in the `ClassCastException` messages of
+several Java records. If the run fails on another host, compare the runtime versions first. Before you commit records
+from another host, run `just interop -record-host` to update `host.json`.
 
 ## Inputs
 
 **Validation** (145 manifests):
 
-| Source | What |
-|---|---|
-| `conformance/upstream/fixtures/**/*.yaml` | every fixture that has an `.expected.json` (67) |
-| `testdata/corpus/upstream/**/knowledge.yaml` | the upstream repository's own manifest and its examples (26) |
-| `testdata/interop/validation/*.yaml` | probes written for this harness, one question each; the comment at the top of a file says which finding it settles (25) |
-| `testdata/interop/queries/*/knowledge.yaml` | the manifest of every query case (26) |
-| `.interop/gen/*.yaml` | inputs too large to commit, written by `internal/interop/generated.go` on every run (1: a manifest of 10,001 units, 1.5 MiB) |
+| Source | Contents | Count |
+|---|---|--:|
+| `conformance/upstream/fixtures/**/*.yaml` | all fixtures with an `.expected.json` | 67 |
+| `testdata/corpus/upstream/**/knowledge.yaml` | manifest and examples of the upstream repository | 26 |
+| `testdata/interop/validation/*.yaml` | harness inputs, one test point each; the comment at the top of the file names the finding | 25 |
+| `testdata/interop/queries/*/knowledge.yaml` | manifests of the query cases | 26 |
+| `.interop/gen/*.yaml` | inputs too large to commit, generated by `internal/interop/generated.go` on every run: a manifest with 10,001 units, 1.5 MiB | 1 |
 
 **Query** (88 cases):
 
-| Source | What |
+| Source | Contents |
 |---|---|
-| `testdata/interop/queries/spec-15-10-*/` | the three worked examples of SPEC §15.10.1 to §15.10.3, reconstructed; the comment in each `knowledge.yaml` says what is copied from the spec and what had to be invented |
-| `testdata/interop/queries/probe-*/` | one small manifest per question about the reference behaviour |
-| `testdata/interop/questions.json` | thirty natural questions over five corpus manifests, as cases `corpus/q01` to `corpus/q30` |
+| `testdata/interop/queries/spec-15-10-*/` | reconstructions of the three worked examples in SPEC §15.10.1 to §15.10.3; the comment in each `knowledge.yaml` separates specification text from added content |
+| `testdata/interop/queries/probe-*/` | one small manifest per test point of the reference behaviour |
+| `testdata/interop/questions.json` | 30 natural-language questions over five corpus manifests, as cases `corpus/q01` to `corpus/q30` |
 
-A query directory holds `knowledge.yaml` and `requests.json`:
+A query directory contains `knowledge.yaml` and `requests.json`:
 
 ```json
 {
-  "description": "what the manifest contains and what the spec says should happen",
+  "description": "manifest content and expected behaviour according to the specification",
   "source": "SPEC.md:4129-4133",
   "cases": [
     {
       "name": "one-term",
-      "description": "what this request settles",
+      "description": "purpose of the request",
       "findings": ["Q1", "X7"],
       "request": { "question": "deploy", "as_of": "2026-06-15" }
     }
@@ -154,56 +162,56 @@ A query directory holds `knowledge.yaml` and `requests.json`:
 }
 ```
 
-The case is named `<directory>/<name>`. A request is written in the vocabulary of SPEC §15.2: `question` (the
-terms as one string; each tool splits it itself), `as_of`, `include_all_temporal`, `audience`, `scope`,
-`sensitivity_max`, `exclude_deprecated`, `max_token_budget`, `include_summaries`, `has_capabilities`,
-`exclude_stale`, `federation_scope`. `raw_cli_args` are appended unchanged to the command line of a command-line
-subject. Every request must set `as_of` or `include_all_temporal`: without a date the tools read the clock, and
-the record would change from one day to the next.
+The case name is `<directory>/<name>`. `request` uses the fields of SPEC §15.2: `question` (the terms as one string;
+each tool tokenises it), `as_of`, `include_all_temporal`, `audience`, `scope`, `sensitivity_max`, `exclude_deprecated`,
+`max_token_budget`, `include_summaries`, `has_capabilities`, `exclude_stale`, `federation_scope`. `raw_cli_args` are
+appended unchanged to the command line of a command-line subject. Every request must set `as_of` or
+`include_all_temporal`. Without a date the tools use the current date, and the record would depend on the day of the
+run.
 
-A subject passes on the fields its tool can receive and lists the others in `request_fields_not_accepted`. For
-`kcp-cli` those are all but `question`, `as_of` and `include_all_temporal`. `kcp-mcp` sends every field as a tool
-argument, and lists the ones the tool's own input schema (from `tools/list`) does not declare.
+A subject passes the supported fields to its tool and lists the others in `request_fields_not_accepted`. `kcp-cli`
+supports `question`, `as_of` and `include_all_temporal`. `kcp-mcp` sends every field as a tool argument and lists the
+fields that the input schema of the tool (from `tools/list`) does not declare.
 
-**The other operations**, asked of dkcp and of every tool that has a function for them:
+**Other operations**, for dkcp and every tool with a corresponding function:
 
-| Operation | Inputs |
-|---|---|
-| `values` (144) | every validation input but the generated one |
-| `signature` (88) | upstream's EdDSA and hybrid vectors, its envelope parsing vectors, the serving cases of `conformance/proposed`, the signature of upstream's own manifest, and `testdata/interop/signed/`: five small manifests signed once with `dkcp sign` and `kcp sign`, whose private keys were not kept |
-| `digest` (33) | the vectors of `conformance/proposed/vectors/content-hash` that expect a digest and hold no symbolic link |
-| `composition` (46) | the cases of `conformance/proposed/composition`, less 27 that are not asked; `NotAskedCompositions` has the reason for each, and so has the report |
+| Operation | Inputs | Count |
+|---|---|--:|
+| `values` | all validation inputs except the generated one | 144 |
+| `signature` | upstream EdDSA and hybrid vectors, upstream envelope parsing vectors, the serving cases of `conformance/upstream/fixtures`, the signature of the upstream manifest, and `testdata/interop/signed/`: five small manifests signed once with `dkcp sign` and `kcp sign`, whose private keys were not kept | 88 |
+| `digest` | the vectors in `conformance/proposed/vectors/content-hash` with an expected digest and no symbolic link | 33 |
+| `composition` | the cases of `conformance/proposed/composition`, except 28 excluded cases; `NotAskedCompositions` and the report list the reason for each | 46 |
 
-## What is recorded
+## Output
 
 ```
 testdata/interop/
-  reference.json                      what the records describe: upstream tag and commit, version of each subject,
+  reference.json                      reference versions: upstream tag and commit, version of each subject,
                                       versions of PyYAML and SnakeYAML
-  host.json                           the machine the records were made on: platform, Node, npm, Python, Java, Maven
+  host.json                           host of the committed records: platform, Node, npm, Python, Java, Maven
   records/<subject>/validate.json     one record per manifest
   records/<subject>/query.json        one record per query case
   records/<subject>/values.json, signature.json, digest.json, composition.json   the other operations
-  raw/<subject>/validate.json         what the tool printed for each validation: exit code, stdout, stderr
-  raw/<subject>/query/<case>.stdout   what the tool printed for a query, byte for byte (.stderr when not empty)
-  raw/<subject>/query/<case>.timeout  in place of the others when the tool gave no answer: the time limit
-  raw/kcp-mcp/query/<case>.response.json   the JSON-RPC response line, and <case>.text, the text inside it
-  diffs/<a>--<b>.txt                  the comparison of every pair of reference tools that share an operation
-  reports/fixture-disagreements.txt   fixtures whose expected outcome a subject does not meet
-  classification.json                 the finding that explains each difference between dkcp and a tool
+  raw/<subject>/validate.json         raw output of each validation: exit code, stdout, stderr
+  raw/<subject>/query/<case>.stdout   raw stdout of a query, byte for byte (.stderr if not empty)
+  raw/<subject>/query/<case>.timeout  replaces the other files after a timeout: the time limit
+  raw/kcp-mcp/query/<case>.response.json   the JSON-RPC response line, and <case>.text, the text in it
+  diffs/<a>--<b>.txt                  comparison of each pair of reference tools with a common operation
+  reports/fixture-disagreements.txt   fixtures with a different result than expected, per subject
+  classification.json                 class and finding of each difference between dkcp and a tool
   signed/<name>/                      manifests signed by dkcp and by the reference CLI
-  transcripts/*.txt                   sessions that are neither a validation nor a query (see below)
+  transcripts/*.txt                   sessions of other commands, see Transcripts
 ```
 
-In all of these the absolute path of the repository is written `<root>` and the temporary home `<home>`. Nothing
-else is changed in the raw output. No file contains a timestamp.
+In all files the absolute path of the repository is replaced with `<root>` and the temporary home directory with
+`<home>`. The raw output is otherwise unchanged. No file contains a timestamp.
 
-### A record
+## Record format
 
-Records are JSON arrays sorted by operation, input and case, with object keys in alphabetical order and two-space
-indentation. Equal results give equal bytes.
+Records are JSON arrays sorted by operation, input and case, with alphabetical object keys and two-space indentation.
+Equal results produce equal bytes.
 
-A validation record:
+### Validation records
 
 ```json
 {
@@ -241,30 +249,30 @@ A validation record:
 }
 ```
 
-| Field | Meaning |
+| Field | Description |
 |---|---|
-| `input`, `input_sha256` | the manifest, relative to the repository root, and the SHA-256 of its bytes |
-| `exit_code` | the tool's exit status; absent for `kcp-mcp`, which is not one process per operation, and for a tool that gave no answer within the time limit |
-| `validation.verdict` | `valid` (accepted, with or without warnings), `invalid` (rejected), or `error` (the tool failed without a verdict: an uncaught exception or no answer within the time limit) |
-| `validation.parse_error` | the tool rejected the manifest while parsing, before validation |
-| `validation.errors`, `warnings` | the tool's own messages, in its order, unedited |
-| `validation.unit_count`, `relationship_count` | as the tool printed them; `null` when it printed none. `kcp-cli` never prints the relationship count; the two parsers print neither count for a manifest they reject |
-| `validation.kcp_version` | the manifest's `kcp_version` as `kcp-cli` prints it |
-| `expected` | only for a conformance fixture: what its `.expected.json` states, and how the subject compares |
+| `input`, `input_sha256` | manifest path relative to the repository root, and the SHA-256 of its bytes |
+| `exit_code` | exit code of the tool; absent for `kcp-mcp`, which does not run one process per operation, and after a timeout |
+| `validation.verdict` | `valid` (accepted, with or without warnings), `invalid` (rejected) or `error` (no verdict: uncaught exception or timeout) |
+| `validation.parse_error` | the tool rejected the manifest during parsing, before validation |
+| `validation.errors`, `warnings` | unedited messages of the tool, in original order |
+| `validation.unit_count`, `relationship_count` | counts printed by the tool, `null` if not printed. `kcp-cli` never prints the relationship count; the two parsers print neither count for a rejected manifest |
+| `validation.kcp_version` | `kcp_version` of the manifest as printed by `kcp-cli` |
+| `expected` | conformance fixtures only: the contents of `.expected.json` and the comparison with the subject |
 
-`expected.agrees` applies the comparison rules of `conformance/upstream/README.md` as they are written. The
-upstream TypeScript runner also has exceptions by file name (`empty-units`, `missing-id`) and for a `cross-impl`
-remark in a fixture's note; they are not applied, because the point is to see where a tool and the suite differ.
-`expected.verdict_agrees` compares acceptance alone. Three things to know:
+`expected.agrees` applies the comparison rules of `conformance/upstream/README.md`. `expected.verdict_agrees` compares
+only acceptance. The upstream TypeScript runner has exceptions by file name (`empty-units`, `missing-id`) and for a
+`cross-impl` remark in the note of a fixture. The harness does not apply them, so that every difference between a tool
+and the suite is visible.
 
-- **`values` is never checked.** A command-line tool does not show parsed values. `has_values` says a fixture
-  asserts some.
-- **Counts are checked only when the tool prints them.**
-- **"Warnings expected" does not count warnings about a missing file.** The suite's own runners validate without a
-  directory and so never check that a unit's file exists. The command-line tools always check, and no fixture
-  ships its files, so every fixture would satisfy the rule. `warnings_besides_missing_files` is the number used.
+- **Values are not checked**, because the command-line tools do not print parsed values. `has_values` marks fixtures
+  that assert values.
+- **Counts are checked only if the tool prints them.**
+- **Missing-file warnings do not satisfy an expected warning.** The runners of the suite validate without a directory
+  and do not check unit files. The command-line tools always check them, and no fixture includes its files, so every
+  fixture would satisfy the rule. The harness uses `warnings_besides_missing_files`.
 
-A query record:
+### Query records
 
 ```json
 {
@@ -293,64 +301,55 @@ A query record:
 }
 ```
 
-| Field | Meaning |
+| Field | Description |
 |---|---|
-| `query.results` | the units the tool returned, in its order: `rank`, `id`, `score`, `match_reason` (in the tool's order), `path`, and `caution` when present. `kcp-mcp` also reports `token_estimate`, `summary_unit`, `matched_alias` and `requires_attestation` |
-| `query.message` | what the tool printed in place of results, for example that nothing matched |
-| `query.error` | the tool's error code or text when it refused the query or the manifest |
-| `query.question_echoed` | the question as `kcp-cli` prints it back |
-| `query.request_fields_not_accepted` | fields of the request the tool cannot receive |
+| `query.results` | returned units in the order of the tool: `rank`, `id`, `score`, `match_reason` (in the order of the tool), `path`, and `caution` if present. `kcp-mcp` also returns `token_estimate`, `summary_unit`, `matched_alias` and `requires_attestation` |
+| `query.message` | message printed instead of results, for example for no match |
+| `query.error` | error code or text of a rejected query or manifest |
+| `query.question_echoed` | question as printed by `kcp-cli` |
+| `query.request_fields_not_accepted` | request fields that the tool does not support |
 
-`kcp query` prints no JSON. Its text is read with the help of its colour codes, which mark the rank line, the path
-line and the caution line unambiguously. A normaliser that meets output it does not understand, or a count in a
-header that does not match what it read, stops the run with an error; it never guesses.
+`kcp query` has no JSON output. The normaliser parses its text by the colour codes, which identify the rank, path and
+caution lines unambiguously. The run stops with an error on unknown output, or if a count in a header does not match the
+parsed results.
 
-### The comparison
+## Result comparison
 
-`diffs/<a>--<b>.txt` pairs the records of two reference tools by operation, input and case and lists each field that
-differs: for a validation the verdict, whether the parse failed, the error and warning counts and, where both
-tools print them, the unit and relationship counts; for a query the fields not accepted, the error, whether a
-message was printed in place of results, and the ordered results as `id=score[reasons]`, with `!"caution"` after a
-result that carries one. Message texts are not compared. An operation one of the two subjects does not have is
-left out.
+### Reference tools
 
-### Transcripts
+`diffs/<a>--<b>.txt` pairs the records of two reference tools by operation, input and case and lists each different
+field. Operations that only one of the two subjects supports are excluded. Message texts are not compared.
 
-`transcripts/*.txt` record what a few other commands print: the CLI's usage text, `kcp stats`, `kcp import-okf`,
-each tool's `init`, and the MCP handshake of the bridge. They are edited for reading, unlike the raw output:
-colour codes are removed, and the temporary directory and every date are written `<tmp>` and `<date>`, because
-several of these commands print the day they run on.
+- **Validation**: verdict, parse failure, error and warning counts, and the unit and relationship counts if both tools
+  print them.
+- **Query**: unsupported fields, error, presence of a message instead of results, and the ordered results as
+  `id=score[reasons]`, followed by `!"caution"` for a result with a caution.
 
-## The interoperability report
+### dkcp and the reference tools
 
-`docs/interop-report.md` compares dkcp with each reference tool. It is written from the records and
-`testdata/interop/classification.json` alone.
+`docs/interop-report.md` compares dkcp with each reference tool. The parts of a result are compared separately, because
+they can differ for different reasons.
 
-**What is compared.** The parts of an answer that can differ for different reasons are compared separately.
+| Operation | Compared | Rules |
+|---|---|---|
+| Validation | verdict, unit and relationship counts, reported conditions | `internal/interop/conditions.go` maps every message of a reference tool to a dkcp diagnostic code; an unmapped message is an error. Diagnostics of dkcp with severity info are excluded, because no tool has that severity. A tool that rejects a manifest during parsing stops at the first error. For such a manifest only the verdict is compared, and whether both sides report the same error |
+| Values | the fields in `internal/interop/operations.go` | an empty list equals an undeclared field; numbers are compared by value, not by the number type of a language |
+| Query | ordered units; scores, match reasons and cautions of the units that both return | |
+| Signature | the result, and the result of each signature in the envelope | reason codes are not compared |
+| Digest | the digest | |
+| Composition | refusal, state of each include, ordered unit IDs | refusal reasons are not compared, because the reference has no codes: two refusals for different reasons are equal |
 
-- *Validation*: the verdict, the counts of units and relationships, and the conditions that were reported. Each
-  implementation words its messages in its own way, so `internal/interop/conditions.go` maps every message of a
-  reference tool to the condition it states, under dkcp's diagnostic code. A message that no row matches is an error.
-  Infos of dkcp are not compared, because no tool has that severity. A tool that refuses a manifest while reading it
-  stops at the first error; then only the verdict is compared, and whether that error is among dkcp's.
-- *Values*: the fields in `internal/interop/operations.go`. An empty list counts as not declared. A number is compared
-  by its value, not by the number type of a language.
-- *Query*: the units in their order and, for the units both return, the scores, the match reasons and the cautions.
-- *Signature*: the result, and the result of each signature in the envelope. Reason codes are not compared.
-- *Digest*: the digest.
-- *Composition*: whether it was refused, the state of each include, and the unit ids in their order. The reason of a
-  refusal is not compared, because the reference has no codes: two refusals for different reasons count as the same
-  answer.
+### Classification
 
-**Every difference is in one class.**
+Every difference has one class.
 
-| Class | Meaning |
+| Class | Definition |
 |---|---|
-| expected | a finding of [`spec-findings.md`](spec-findings.md) explains it; the rule names the finding and says why in one sentence |
-| not comparable | the two answers are not answers to one question; the reason is given and no finding is named. Whole answers of this kind are recognised by the code: a request with a field the tool cannot receive, a case about command-line arguments, a manifest that one side refuses to read |
-| unclassified | not looked at yet; `just interop` and the tests fail |
+| expected | explained by a finding in [KCP specification findings](spec-findings.md); the rule names the finding and states the reason in one sentence |
+| not comparable | the two results do not answer the same request; the rule states a reason and names no finding. The harness detects three cases itself: a request with a field that the tool does not support, a case that tests command-line arguments, and a manifest that one side rejects during parsing |
+| unclassified | not yet analysed; `just interop` and the tests fail |
 
-A rule in `classification.json` names an operation, the part that differs, and the inputs for each tool:
+A rule in `classification.json` names an operation, the different field, and the inputs for each tool:
 
 ```json
 {
@@ -358,29 +357,47 @@ A rule in `classification.json` names an operation, the part that differs, and t
   "field": "units",
   "class": "expected",
   "finding": "Q2",
-  "why": "dkcp folds case by Unicode, so a final sigma matches a medial one; the tool changes to lower case.",
+  "why": "dkcp applies Unicode case folding, so a final sigma matches a medial sigma; the tool converts to lower case.",
   "where": { "kcp-cli": ["probe-case-folding/sigma"], "kcp-mcp": ["probe-case-folding/sigma"] }
 }
 ```
 
-The inputs are written out, never a pattern, so a new difference is not taken for a known one. An input that is named
-and does not differ any more is stale and fails too.
+Rules list inputs explicitly. Patterns are not supported, so a new difference never matches an existing rule. A rule
+with an input that no longer differs is stale and also fails the run.
 
-**When a difference is unclassified**, find out which side follows the text of the specification. When dkcp is wrong,
-correct it. When the text can be read in two ways, or the reference differs from the text, add the finding to the
-register with its evidence, then the rule. For the thirty questions a test computes the cause:
-`TestQuestionsDifferOnlyByThreeFindings` derives the answer of a tool from the findings Q1, Q6 and Q12.
+To classify a difference, determine which side follows the text of the specification:
 
-## The clock
+1. If dkcp is wrong, fix dkcp.
+2. If the text is ambiguous, or the reference differs from the text, add a finding with evidence to the register, then
+   add the rule.
 
-All three validators compare `temporal.valid_until` with the day they run on, and the query tools default `as_of`
-to today. The harness cannot set a tool's clock. Instead every query carries a date, and every validation input
-has its validity bounds far from the present (before 2026-07 or in 2099). An input with a bound near the day of a
-run would make the records change on that day.
+For the 30 questions, `TestQuestionsDifferOnlyByThreeFindings` computes the cause: it derives the result of a tool from
+the findings Q1, Q6 and Q12.
+
+## Transcripts
+
+`transcripts/*.txt` contain the output of other commands: the usage text of the CLI, `kcp stats`, `kcp import-okf`, the
+`init` command of each tool, and the MCP handshake of the bridge. Unlike the raw output they are edited: colour codes
+are removed, and the temporary directory and all dates are replaced with `<tmp>` and `<date>`, because several of these
+commands print the current date.
+
+## Report generation
+
+`docs/interop-report.md` is generated from the records, `reference.json` and `classification.json` in
+`testdata/interop`, and `docs/spec-findings.md` for the finding IDs. `interop reports` regenerates it without running a
+reference tool. The text of the page is in `internal/interop/report.go`, the reasons for excluded inputs are in
+`classify.go` and `operations.go`, and the explanation of each difference is the `why` field of its rule.
+
+## Clock handling
+
+All three validators compare `temporal.valid_until` with the current date, and the query tools default `as_of` to the
+current date. The harness cannot set the clock of a tool. Every query therefore sets a date or `include_all_temporal`,
+and the validity bounds of every validation input are before 2026-07 or in 2099. A bound near the date of a run would
+change the records on that date.
 
 ## Adding a subject
 
-`internal/interop.Subject` is the whole contract:
+A subject implements `internal/interop.Subject`:
 
 ```go
 type Subject interface {
@@ -391,18 +408,25 @@ type Subject interface {
 }
 ```
 
-A subject returns the normalised result and the raw output it was read from; `ErrUnsupported` for an operation
-its tool lacks. A subject that also implements `Prober` is asked for the other operations. Add it to the list in
-`cmd/interop/main.go` and to `Renormalise` if its records should be derived from raw output again in the tests, extend
-the pattern for a missing-file warning in `expected.go`, and add the wording of its messages to `conditions.go`.
+A subject returns the normalised result and the raw output that it was parsed from, or `ErrUnsupported` for an
+operation that its tool lacks. A subject that also implements `Prober` runs the other operations.
 
-## What the tests check
+1. Add the subject to the list in `cmd/interop/main.go`.
+2. Add it to `Renormalise` if the tests must derive its records from the raw output.
+3. Extend the pattern for missing-file warnings in `expected.go`.
+4. Add its message texts to `conditions.go`.
 
-`go test ./internal/interop/...` runs no reference tool. It checks that every committed record file is in
-canonical form; that every record follows from the committed raw output through the normaliser; that every
-fixture agreement follows from the fixture's expected file; that the records cover exactly the current inputs,
-each by the SHA-256 of its bytes; that the committed comparisons and reports are what the records give; and that
-nothing the harness wrote contains an absolute path. It also makes the records of dkcp again and compares them, so a
-change of an answer cannot pass unseen; checks that the interoperability report is what the records and the
-classification give, that no difference is unclassified, no rule is stale and every finding exists; and plants a
-difference and a stale rule to show that both are reported.
+## Tests
+
+`go test ./internal/interop/...` runs no reference tool. The tests check that:
+
+- every committed record file is in canonical form
+- every record follows from the committed raw output through the normaliser
+- every fixture comparison follows from the `.expected.json` of the fixture
+- the records cover exactly the current inputs, each identified by the SHA-256 of its bytes
+- the committed comparisons and reports match the records
+- no generated file contains an absolute path
+- regenerated dkcp records match the committed records
+- the interoperability report matches the records and the classification
+- no difference is unclassified, no rule is stale and every named finding exists
+- an injected difference and an injected stale rule are both reported

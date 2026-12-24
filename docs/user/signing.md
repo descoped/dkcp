@@ -1,14 +1,14 @@
 ---
-title: "Sign and verify"
-description: "Sign a Knowledge Context Protocol (KCP) manifest, verify it, and choose which signing keys to trust."
+title: "Signing and verification"
+description: "Sign and verify Knowledge Context Protocol (KCP) manifests and configure the allowlist of trusted keys."
 order: 90
 ---
 
-# Sign and verify
+# Signing and verification
 
-`dkcp sign` signs a Knowledge Context Protocol (KCP) manifest, and `dkcp verify` checks the signature. A valid signature
-shows which key signed the manifest and that the manifest has not changed since. It does not show that the content is
-correct or current.
+`dkcp sign` writes a signature envelope, the detached signature file `knowledge.yaml.sig`, for a Knowledge Context
+Protocol (KCP) manifest. `dkcp verify` verifies it against a public key. A valid signature authenticates the signer and
+the manifest bytes. It does not cover the correctness or currency of the documents.
 
 ```console
 $ dkcp keygen --algorithm EdDSA --key-id acme-2026 --out ../acme-signing.key --public-out ../acme-signing.pub
@@ -23,13 +23,13 @@ knowledge.yaml.sig: signature 0: key_id "acme-2026" algorithm EdDSA key sha256:1
 knowledge.yaml: verified: 1 of 1 signature is by a key given with --key
 ```
 
-The private key is not encrypted. Keep it outside the repository, for example in a secret store. The other algorithm,
-`ML-DSA-65-Ed25519`, combines Ed25519 with a post-quantum signature.
+`dkcp keygen` writes the private key unencrypted. Store it outside the repository, for example in a secret store.
+Supported algorithms: `EdDSA` and `ML-DSA-65-Ed25519`, a hybrid of Ed25519 and the post-quantum algorithm ML-DSA-65.
 
-## Publish a signed manifest
+## Signing workflow
 
 1. Declare the signature in `knowledge.yaml`. `dkcp check` then reports a missing signature file, and `dkcp sign` uses
-   this `key_id`:
+   this `key_id` by default:
 
    ```yaml
    trust:
@@ -40,19 +40,18 @@ The private key is not encrypted. Keep it outside the repository, for example in
          key_id: acme-2026
    ```
 
-2. Increase `version`. [Rollback protection](#rollback-protection) compares it.
+2. Increment `version`. [Rollback protection](#rollback-protection) compares it.
 3. Run `dkcp sync --write`, and `dkcp accept` for each changed unit.
 4. Run `dkcp sign --key <file>`.
-5. Commit `knowledge.yaml` and `knowledge.yaml.sig` together. Publish the public key in another place, so that readers
-   can compare it.
+5. Commit `knowledge.yaml` and `knowledge.yaml.sig` together. Publish the public key through a separate channel.
 
-Every change to the manifest needs a new signature. The signature covers the bytes of `knowledge.yaml` and not the
-documents. The content hashes in the manifest cover the documents, and `dkcp verify` does not check them. Run
-`dkcp hash --check` for that.
+Every change to the manifest requires a new signature. The signature covers the bytes of `knowledge.yaml`, not the
+documents. The content hashes in the manifest cover the documents. `dkcp verify` does not check content hashes; run
+`dkcp hash --check`.
 
-## Choose which keys to trust
+## Allowlist
 
-`dkcp render`, `dkcp mcp`, `dkcp federation` and `dkcp query --federation-scope declared` read your allowlist,
+`dkcp render`, `dkcp mcp`, `dkcp federation` and `dkcp query --federation-scope declared` read trusted public keys from
 `~/.kcp/trusted-keys.yaml`:
 
 ```yaml
@@ -66,41 +65,42 @@ keys:
         - github.com/acme
 ```
 
-Get the key from its owner, not from the signature file. Anyone can create a signature file with their own key in it.
+Get the key from its owner, not from the signature file. Anyone can sign a manifest with their own key and include that
+key in the signature file.
 
-`scope` limits the key to manifests from these origins. An origin is the place that a manifest came from. The scope
-`github.com/acme` includes `github.com/acme/handbook` and is case-sensitive. A key without `scope` is trusted for every
-origin.
+`scope.domains` limits a key to manifest origins. An origin is the location a manifest was loaded from. Matching is
+case-sensitive and by path segment: `github.com/acme` covers `github.com/acme/handbook`. A key without `scope` is
+trusted for every origin.
 
-A scope also makes the key mandatory. A manifest from `github.com/acme` is rejected when it is unsigned, or signed only
-with a key that you do not trust for this origin.
+A scope also makes a signature mandatory. A manifest from `github.com/acme` is rejected if it is unsigned, or signed
+only with keys that are not trusted for this origin.
 
-Give the origin with `--origin`:
+Set the origin with `--origin`:
 
 ```console
 $ dkcp render --origin github.com/acme/handbook --out ../render.yaml
 ../render.yaml: rendered from knowledge.yaml, tier trusted, 3 units, 3 load eligible, 21 fields dropped, 0 fields quarantined
 ```
 
-Without `--origin`, `dkcp mcp` reads the URL of the Git remote `origin`. The author of a directory controls that value,
-so a key with a scope then gives the tier `known`. The other commands do not read it.
+Without `--origin`, `dkcp mcp` uses the URL of the Git remote `origin`. The author of the directory controls that value,
+so a scoped key then gives the tier `known`. The other commands do not read the Git remote.
 
-Use `--allowlist <file>` for another file. Never use one from the repository of the manifest, because its author could
-then choose the trusted keys. dkcp rejects a file inside the directory of the manifest.
+`--allowlist <file>` sets another file. Never use an allowlist from the repository of the manifest: its author could
+add any key. dkcp rejects a file inside the directory of the manifest.
 
 ## Trust tiers
 
-| Tier | Meaning | Effect |
+| Tier | Condition | Effect |
 |---|---|---|
-| `trusted` | a valid signature by a key on your allowlist, for this origin | documents can be marked as loadable in a [trusted render](trusted-render.md) |
-| `known` | a valid signature, but the key is not on your allowlist or not for this origin | served by `dkcp mcp`, unless you use `--require-trusted` |
-| `unsigned` | no signature file | the same as `known` |
-| `failed` | the signature is not valid, or your allowlist requires a key for this origin and it did not sign | nothing is served or rendered |
+| `trusted` | valid signature by an allowlisted key for this origin | units can be load-eligible in a [trusted render](trusted-render.md) |
+| `known` | valid signature that does not meet the conditions for `trusted`: the key is not allowlisted, its scope does not cover the origin, the origin is unknown or comes from the Git remote, or the rollback check could not run | served by `dkcp mcp`, except with `--require-trusted`; no unit is load-eligible |
+| `unsigned` | no signature file | same as `known` |
+| `failed` | invalid signature, or the allowlist requires a key for this origin that did not sign | nothing is served or rendered |
 
 ## Rollback protection
 
-An old manifest still has a valid signature. With `--rollback-check`, `dkcp render` and `dkcp mcp` store the newest
-version that they accepted and reject an older one:
+An older manifest version still has a valid signature. With `--rollback-check`, `dkcp render` and `dkcp mcp` store the
+newest accepted version and reject older ones:
 
 ```console
 $ dkcp render --rollback-check --origin github.com/acme/handbook --out ../render.yaml
@@ -108,22 +108,26 @@ dkcp render: knowledge.yaml is refused and nothing is rendered: a newer manifest
 ```
 
 The versions are stored in `~/.kcp/dkcp-trust-state.db`. The environment variable `DKCP_TRUST_STATE` sets another
-absolute path and turns the check on. The first run has nothing to compare with and prints `trust_state_created`.
+absolute path and enables the check. The first run has no stored version and prints `trust_state_created`.
 
-The check needs an origin, and a `version` or an `updated` date in the manifest. Otherwise it prints
-`rollback_not_checked`, and the tier is at most `known`. It does not detect a change when both values are equal, or an
-old manifest that was signed with another key.
+The check requires an origin, and a `version` or an `updated` date in the manifest. Otherwise it prints
+`rollback_not_checked`, and the tier is at most `known`. It does not detect:
+
+- a changed manifest with the same `version` and `updated` values
+- an older manifest signed with another key
 
 ## Errors
 
-| Code | Cause and fix |
-|---|---|
-| `signature_invalid` | The manifest or the signature file changed after signing. Sign again, or get both files again. |
-| `key_not_matched` | The signature is valid, but by another key than the one in `--key`. |
-| `no_key_given` | `dkcp verify` without `--key` gives no result about the signer. |
-| `content_hash_not_fresh` | A document changed. Run `dkcp sync --write`, review it, and sign again. |
-| `units_not_reviewed` | A unit has a review marker. Run `dkcp accept <unit>` after you have read it. |
-| `pinned_origin_unsigned` | Your allowlist has a scope for this origin, and the manifest is unsigned. |
+| Code | Cause | Fix |
+|---|---|---|
+| `signature_invalid` | the manifest or the signature file changed after signing | sign again, or fetch both files again |
+| `key_not_matched` | the signature is valid, but not by a key set with `--key` | get the public key of the expected signer from its owner |
+| `no_key_given` | `dkcp verify` ran without `--key`, so it gives no verdict | set `--key` |
+| `content_hash_not_fresh` | a document does not match its content hash | run `dkcp sync --write`, review the document and sign again |
+| `units_not_reviewed` | a unit has a review marker | review the unit and run `dkcp accept <unit>` |
+| `pinned_origin_unsigned` | the allowlist has a scope for this origin, and the manifest is unsigned | get the signed manifest and its signature file |
 
-Not supported: adding a second signature to a signature file, and a list of revoked keys. To stop trusting a key,
-remove it from your allowlist.
+## Limitations
+
+- Not supported: adding a second signature to a signature file.
+- Not supported: key revocation lists. To revoke trust in a key, remove it from the allowlist.

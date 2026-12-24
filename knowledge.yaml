@@ -18,10 +18,10 @@ units:
     x-dkcp-review: scaffold
     content_hash:
       algorithm: sha256
-      value: baae45f0ae3a35b656204fc0ee127b35ea41463ab5c432df259cc05ce416caac
+      value: a77d5d9cbb814d1f7a84334c1488c1289cdef2fe00dba3ea0221610b241618bf
     hints:
-      size_bytes: 7299
-      token_estimate: 1825
+      size_bytes: 7665
+      token_estimate: 1917
       token_estimate_method: estimated
   - id: readme
     path: README.md
@@ -35,10 +35,10 @@ units:
     x-dkcp-review: scaffold
     content_hash:
       algorithm: sha256
-      value: 3967243eee77119fca96cdb02ca6204c52875b247c6552f5bd2fb1a3bbb3112e
+      value: 819920487c9d7c49300b8e4387cc9c80f90f376e17378512f84e43cce52325ef
     hints:
-      size_bytes: 3322
-      token_estimate: 831
+      size_bytes: 3540
+      token_estimate: 885
       token_estimate_method: estimated
   - id: proposed-fixtures
     path: conformance/proposed/README.md
@@ -72,10 +72,10 @@ units:
     x-dkcp-review: scaffold
     content_hash:
       algorithm: sha256
-      value: 9247583cb58786c395f1988823df403da14f50c7c6047654d9ef72f46f661f39
+      value: fea2f85b8a57f1a6e5b9b132714e4a72073bb166780d4317b870d34f7a2c45a2
     hints:
-      size_bytes: 130946
-      token_estimate: 32737
+      size_bytes: 132833
+      token_estimate: 33209
       token_estimate_method: estimated
   - id: interop-report
     path: docs/interop-report.md
@@ -89,10 +89,10 @@ units:
     x-dkcp-review: scaffold
     content_hash:
       algorithm: sha256
-      value: 6c6c6e61e23e1bb6ab82a39a9e25f7d1b51cbff673de56442b535eda27d6be54
+      value: 3db82de5c38f61d508b69da4ef2a77c6e310d4f80d480fa027d3bae6c91fc868
     hints:
-      size_bytes: 61878
-      token_estimate: 15470
+      size_bytes: 60897
+      token_estimate: 15225
       token_estimate_method: estimated
   - id: interop
     path: docs/interop.md
@@ -108,10 +108,10 @@ units:
     x-dkcp-review: scaffold
     content_hash:
       algorithm: sha256
-      value: 7b90770a6cdbfd851cd9fac6e34336217c61ef145b3bfc6c9e148a8ed96ccd0e
+      value: b5633f8dc44661dc99076e14a20bf82fb42d49ef4839208cada4c9eef4c3bda2
     hints:
-      size_bytes: 23722
-      token_estimate: 5931
+      size_bytes: 23463
+      token_estimate: 5866
       token_estimate_method: estimated
   - id: packaging
     path: docs/packaging.md
@@ -125,10 +125,10 @@ units:
     x-dkcp-review: scaffold
     content_hash:
       algorithm: sha256
-      value: 1e4becde616bad4dcdd6ec65d17732b2850a5d1bae136fff72082e5ff9515631
+      value: ad9c63be0cc815886837fa626c1395af337d3c72e33df5c286eb7256a793f232
     hints:
-      size_bytes: 5686
-      token_estimate: 1422
+      size_bytes: 5761
+      token_estimate: 1441
       token_estimate_method: estimated
   - id: spec-changes
     path: docs/proposals/spec-changes/README.md
@@ -183,10 +183,10 @@ units:
     x-dkcp-review: scaffold
     content_hash:
       algorithm: sha256
-      value: 1e7d662ea1045dce62840a5f6f38a239644fdaa69618d9462cc2ca1f5abcbea4
+      value: 8d147df4458d3fb583659a09c7939b51d854170a67f729d5a0a7f6b372e46450
     hints:
-      size_bytes: 314198
-      token_estimate: 78550
+      size_bytes: 314387
+      token_estimate: 78597
       token_estimate_method: estimated
   - id: docs-index
     path: docs/README.md
@@ -200,10 +200,10 @@ units:
     x-dkcp-review: draft
     content_hash:
       algorithm: sha256
-      value: b527b853f3bf6fb4085f8ae39f8c1e320d21498df5a3b09cb121f50e2e5e7d89
+      value: 632ed0d0b5a33a46717fd263e62cc1d82ca6e850962b1a59db8699980d983449
     hints:
-      size_bytes: 2453
-      token_estimate: 614
+      size_bytes: 2634
+      token_estimate: 659
       token_estimate_method: estimated
   - id: concepts
     path: docs/concepts.md
@@ -217,10 +217,10 @@ units:
     x-dkcp-review: draft
     content_hash:
       algorithm: sha256
-      value: 06362456261aaff114a5a9bcdb6e797d2fcc7c22d32859f08bc8709bfc6353c4
+      value: 80636b0f7e6f150585bc9637e5edc27a3bd58c9a0ba8a225394bb8ab132fc16b
     hints:
-      size_bytes: 3024
-      token_estimate: 756
+      size_bytes: 3262
+      token_estimate: 816
       token_estimate_method: estimated
   - id: glossary
     path: docs/glossary.md
@@ -234,10 +234,10 @@ units:
     x-dkcp-review: draft
     content_hash:
       algorithm: sha256
-      value: 13c5c5f5ce0f6c39a28d8b107e756fce31f49fa8f70d269f86f45a9062852fc5
+      value: bc63e361f53fce60a1f76d3184d0857c3fc28902c6227c618f37fffdd4e395d7
     hints:
-      size_bytes: 4089
-      token_estimate: 1023
+      size_bytes: 5578
+      token_estimate: 1395
       token_estimate_method: estimated
   - id: commands
     path: docs/user/commands.md
@@ -251,10 +251,10 @@ units:
     x-dkcp-review: draft
     content_hash:
       algorithm: sha256
-      value: 73ffe73ca0f602b71a34985f619c5f7bc8f29411b87f322d844526a1c1c0e338
+      value: 865ce7346ea3fd4f678f9992ffc77f6353c4fe668126a05c480ad4cfb16400e3
     hints:
-      size_bytes: 3415
-      token_estimate: 854
+      size_bytes: 3588
+      token_estimate: 897
       token_estimate_method: estimated
   - id: getting-started
     path: docs/user/getting-started.md
@@ -268,14 +268,14 @@ units:
     x-dkcp-review: draft
     content_hash:
       algorithm: sha256
-      value: e2d39de91e7c26c80df8b6e195ebd89aa841dd1500a6f7f8d14fc0544defcecd
+      value: 9829d110d54f2ef34dec44c10511efff7bcb82321c2487118dd1bd7072a09e89
     hints:
-      size_bytes: 2601
-      token_estimate: 651
+      size_bytes: 3976
+      token_estimate: 994
       token_estimate_method: estimated
   - id: write-manifest
     path: docs/user/manifest.md
-    intent: "How do I write a good intent, triggers and not_for for a unit?"
+    intent: "Which fields does a knowledge.yaml manifest have, and what are their types, defaults and limits?"
     format: markdown
     scope: project
     audience:
@@ -285,10 +285,10 @@ units:
     x-dkcp-review: draft
     content_hash:
       algorithm: sha256
-      value: f53c21a0123c2a1772c25dabdc4c190febcc50b47322246ab7c41596ed5d9387
+      value: 68e9c530866201e6517375344ee4dc6c6b36843ca5de638b45f4360238082f22
     hints:
-      size_bytes: 3516
-      token_estimate: 879
+      size_bytes: 8047
+      token_estimate: 2012
       token_estimate_method: estimated
   - id: query
     path: docs/user/query.md
@@ -302,10 +302,10 @@ units:
     x-dkcp-review: draft
     content_hash:
       algorithm: sha256
-      value: 588449d50efb07d8b2bb2dffd397a599e7e07358bc8db0cad0457d92da5a0b49
+      value: 2a068dc292079f73112b2d34377c009bb79464d1b948cc02098e13cafbec9e0b
     hints:
-      size_bytes: 3801
-      token_estimate: 951
+      size_bytes: 4353
+      token_estimate: 1089
       token_estimate_method: estimated
   - id: ci
     path: docs/user/ci.md
@@ -319,10 +319,10 @@ units:
     x-dkcp-review: draft
     content_hash:
       algorithm: sha256
-      value: 1abcee1aed5471a40c5e8476287dc16ce2857d2239b4709c7306e45e66b746e6
+      value: c8afe7c4ada89bdb53e3c6761345808a53b19852ae8666305a25ba0301f11e2b
     hints:
-      size_bytes: 3489
-      token_estimate: 873
+      size_bytes: 3705
+      token_estimate: 927
       token_estimate_method: estimated
   - id: mcp-server
     path: docs/user/mcp-server.md
@@ -336,14 +336,14 @@ units:
     x-dkcp-review: draft
     content_hash:
       algorithm: sha256
-      value: cb2ffb5172ce5cde76728b2863523cd31b0025a6508edb8c40b354c2208d960f
+      value: de8dc037b80a9f8735da2e16ccbccfe92c3e1707666a287e1d8ee0c409c5d951
     hints:
-      size_bytes: 5719
-      token_estimate: 1430
+      size_bytes: 6170
+      token_estimate: 1543
       token_estimate_method: estimated
   - id: ai-authoring
     path: docs/user/ai-authoring.md
-    intent: "How do I generate intent, triggers and summaries with an AI model, and what is sent to the provider?"
+    intent: "How do I generate intent, triggers and summaries with an LLM, and what is sent to the provider?"
     format: markdown
     scope: project
     audience:
@@ -353,14 +353,14 @@ units:
     x-dkcp-review: draft
     content_hash:
       algorithm: sha256
-      value: e22076c441396bca336faf8c62660c28af9bfdad9b07cdeccbdae3570f15a634
+      value: fbc7a5737a667b41c25f3b9ea71b054b0e74658dc1887732aa509a54a1dca4e1
     hints:
-      size_bytes: 6512
-      token_estimate: 1628
+      size_bytes: 7045
+      token_estimate: 1762
       token_estimate_method: estimated
   - id: evaluation
     path: docs/user/evaluation.md
-    intent: "How do I measure whether questions return the right unit?"
+    intent: "How do I measure hit rate and MRR of a manifest with test cases?"
     format: markdown
     scope: project
     audience:
@@ -370,14 +370,14 @@ units:
     x-dkcp-review: draft
     content_hash:
       algorithm: sha256
-      value: 72b70db5998681fab0030a6b1fa2f5cc06381b7d92e75f5865e4bf7b5d520918
+      value: 2e3f66b7e194fcef2f8aa3be302c1d4e55b63fd5f7deb09294688500c1adccd3
     hints:
-      size_bytes: 5781
-      token_estimate: 1446
+      size_bytes: 6335
+      token_estimate: 1584
       token_estimate_method: estimated
   - id: semantic-search
     path: docs/user/semantic-search.md
-    intent: "How do I use embeddings to find units whose words differ from the question?"
+    intent: "How do I configure semantic search with embeddings and the hybrid scorer?"
     format: markdown
     scope: project
     audience:
@@ -387,10 +387,10 @@ units:
     x-dkcp-review: draft
     content_hash:
       algorithm: sha256
-      value: 11009b1f43336298bb56db319eb0fc8623f1b3c7efcfffd26a346cf01d30e599
+      value: 67604e5c7d3a2290758aab6393a223e7ae51c03c177eb807fe6c3c39afeb4a7b
     hints:
-      size_bytes: 5614
-      token_estimate: 1404
+      size_bytes: 5800
+      token_estimate: 1450
       token_estimate_method: estimated
   - id: signing
     path: docs/user/signing.md
@@ -404,10 +404,10 @@ units:
     x-dkcp-review: draft
     content_hash:
       algorithm: sha256
-      value: 3d79be3d3a942e82d57ebfcd946f6929f4d014b02c7dba1008359e12676eabfc
+      value: 954dcf1a1992151f3cf35e857cc5963d6dc76edaf133e6193e2b67e906774e2c
     hints:
-      size_bytes: 6487
-      token_estimate: 1622
+      size_bytes: 6922
+      token_estimate: 1731
       token_estimate_method: estimated
   - id: trusted-render
     path: docs/user/trusted-render.md
@@ -421,14 +421,14 @@ units:
     x-dkcp-review: draft
     content_hash:
       algorithm: sha256
-      value: 1c5d2abdcc093cde5ace063cd23691ed638d67ffcc30e8f64c94ec8340bf6766
+      value: f637880dcae47e49208aa6b607a5d777786aab081c9a9562fd7607134c5b2590
     hints:
-      size_bytes: 5159
-      token_estimate: 1290
+      size_bytes: 5882
+      token_estimate: 1471
       token_estimate_method: estimated
   - id: access-control
     path: docs/user/access-control.md
-    intent: "How do I limit which units an agent may read or act on?"
+    intent: "How do sensitivity, restrictions, approvals and authority limit agent access to a unit?"
     format: markdown
     scope: project
     audience:
@@ -438,14 +438,14 @@ units:
     x-dkcp-review: draft
     content_hash:
       algorithm: sha256
-      value: 6a9c30d5b2ccde148c13fb92f3349588c5d527c44bb6b991c695707bff30ad91
+      value: 0bf3f099e9c53048b6bb35cf5fac71ad18eb16e98b4684656fd7d1331bc4d6f7
     hints:
-      size_bytes: 6666
-      token_estimate: 1667
+      size_bytes: 7062
+      token_estimate: 1766
       token_estimate_method: estimated
   - id: composition-federation
     path: docs/user/composition-and-federation.md
-    intent: "How do I use several manifests together, in one project or across projects?"
+    intent: "How do I include or federate other manifests?"
     format: markdown
     scope: project
     audience:
@@ -455,10 +455,10 @@ units:
     x-dkcp-review: draft
     content_hash:
       algorithm: sha256
-      value: 37cba5f15b1119d25f6c0503c404627896b1198bcbd9de46fb0d9dd4d554fb50
+      value: f72a28d0ea4d4d6e35c6c35944e598157e0bf4130af76d534c034a8bb4e43d24
     hints:
-      size_bytes: 6405
-      token_estimate: 1602
+      size_bytes: 6940
+      token_estimate: 1735
       token_estimate_method: estimated
   - id: usage-log
     path: docs/user/usage-log.md
@@ -472,10 +472,10 @@ units:
     x-dkcp-review: draft
     content_hash:
       algorithm: sha256
-      value: 4b545b6b973235496399cab668d5d6e3efd0b70ea8d6b3e11e22f253e72dfc0a
+      value: f08256ed4b07ed3dee909d56e6f25d9ea5f002e35199fc92595d98b44e7cd579
     hints:
-      size_bytes: 3802
-      token_estimate: 951
+      size_bytes: 4027
+      token_estimate: 1007
       token_estimate_method: estimated
   - id: go-library
     path: docs/user/go-library.md
@@ -489,10 +489,10 @@ units:
     x-dkcp-review: draft
     content_hash:
       algorithm: sha256
-      value: 414ead4c45c5f5882abf33938584527df74d4d91cb2cdb0a14aa1e2274f386c2
+      value: af884dd474d3b673b0f6b5779950eb1a5d07b455be56eb2248ad027b9a8e3c01
     hints:
-      size_bytes: 5517
-      token_estimate: 1380
+      size_bytes: 5371
+      token_estimate: 1343
       token_estimate_method: estimated
   - id: architecture
     path: docs/developer/architecture.md
@@ -506,10 +506,10 @@ units:
     x-dkcp-review: draft
     content_hash:
       algorithm: sha256
-      value: 5d52e32821f5cd6543be2908bdf6f4fb01117c5bf1d6f8ee228e8c05bb2257bc
+      value: f5f2e61f7e3f56ffe122da5f4fb22de1978e842afbfba69af81fd77725368e3d
     hints:
-      size_bytes: 3454
-      token_estimate: 864
+      size_bytes: 3484
+      token_estimate: 871
       token_estimate_method: estimated
   - id: conformance
     path: docs/developer/conformance.md
@@ -523,12 +523,12 @@ units:
     x-dkcp-review: draft
     content_hash:
       algorithm: sha256
-      value: 902f39817f044b69177e7bdae34613df5dc8612f86b24ea94e6edc17a2a56501
+      value: da93a4c57a392fe1aca6a90e8efbfc07c62c04c8a0808b6e788c01c1df5b0ce6
     hints:
-      size_bytes: 1895
-      token_estimate: 474
+      size_bytes: 1960
+      token_estimate: 490
       token_estimate_method: estimated
 hints:
-  total_token_estimate: 171498
+  total_token_estimate: 175055
   unit_count: 30
 updated: "2026-12-24"

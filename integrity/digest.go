@@ -31,45 +31,48 @@ const (
 	// CodeValueMalformed: content_hash.value is not the hex digest of the
 	// declared algorithm.
 	CodeValueMalformed = "content_hash_value_malformed"
-	// CodeMismatch: the content does not have the declared digest. The word
-	// is the spec's (SPEC §4.21.2).
+	// CodeMismatch: the digest of the content differs from the declared
+	// content_hash. The specification defines the code (SPEC §4.21.2).
 	CodeMismatch = "content_hash_mismatch"
-	// CodeCoversManifest: the content of the unit includes the manifest or
-	// its signature file, so the hash would have to cover itself.
+	// CodeCoversManifest: the content of the unit includes the manifest or its
+	// signature file, so the hash would cover itself.
 	CodeCoversManifest = "hash_covers_manifest"
-	// CodeNotFound: nothing exists at the path.
+	// CodeNotFound: no file or directory exists at the path.
 	CodeNotFound = "content_not_found"
-	// CodeEscapesRoot: the path, or a symbolic link on it, leaves the
-	// manifest's directory.
+	// CodeEscapesRoot: the path, or a symbolic link on it, leaves the manifest
+	// directory.
 	CodeEscapesRoot = "content_escapes_root"
-	// CodeTooLarge: a file is larger than MaxFileSize, or the files of a
-	// directory together are larger than MaxTotalSize.
+	// CodeTooLarge: a file exceeds MaxFileSize (default 64 MiB), or the files of
+	// a directory together exceed MaxTotalSize (default 1 GiB).
 	CodeTooLarge = "content_too_large"
-	// CodeTooManyFiles: a directory holds more entries than MaxEntries.
+	// CodeTooManyFiles: a directory has more than MaxEntries entries (default
+	// 10,000).
 	CodeTooManyFiles = "content_too_many_files"
-	// CodeTreeTooDeep: a directory is nested deeper than MaxDepth.
+	// CodeTreeTooDeep: the nesting depth of a directory exceeds MaxDepth
+	// (default 64).
 	CodeTreeTooDeep = "content_tree_too_deep"
 	// CodeNotRegular: the path is neither a regular file nor a directory, or
 	// HashFile was given a directory.
 	CodeNotRegular = "content_not_regular"
-	// CodeNotDirectory: HashDir was given something that is not a directory.
+	// CodeNotDirectory: the path given to HashDir is not a directory.
 	CodeNotDirectory = "content_not_directory"
-	// CodeNameNotUTF8: a file or directory name under a directory unit is
-	// not valid UTF-8, so its entry in the directory digest is not defined.
+	// CodeNameNotUTF8: a file or directory name under a directory unit is not
+	// valid UTF-8, so the directory digest is undefined.
 	CodeNameNotUTF8 = "content_name_not_utf8"
 	// CodeCancelled: the context of the run was cancelled or its deadline
 	// passed before the digest was complete. The error wraps ctx.Err().
 	CodeCancelled = "content_hash_cancelled"
-	// CodeBudgetExceeded: the content was not hashed, because the units of
-	// the run together need more than Hasher.Budget allows. It says nothing
-	// about the content.
+	// CodeBudgetExceeded: the content was not hashed, because the units of the
+	// run together exceed Hasher.Budget. The code gives no result for the
+	// content.
 	CodeBudgetExceeded = "content_hash_budget_exceeded"
-	// CodeUnreadable: any other failure to read the content.
+	// CodeUnreadable: the content cannot be read, and no other code covers the
+	// cause.
 	CodeUnreadable = "content_unreadable"
 )
 
-// HintCRLFSuspected is attached to a mismatch when the content holds a text
-// file with CRLF line endings: the likely cause is end-of-line conversion by
+// HintCRLFSuspected: the digest does not match, and the content includes a text
+// file with CRLF line endings. The likely cause is end-of-line conversion by
 // version control (finding T2 in docs/spec-findings.md).
 const HintCRLFSuspected = "crlf_suspected"
 

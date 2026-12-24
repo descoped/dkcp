@@ -6,7 +6,7 @@
       "field": "auth_block_missing",
       "class": "expected",
       "finding": "P3",
-      "why": "An unknown value in a field that limits is read as the most restrictive value in dkcp; the tool keeps it as written.",
+      "why": "dkcp evaluates an unknown value in a restricting field as the most restrictive value; the tool keeps it as written.",
       "where": {
         "kcp-cli": [
           "testdata/interop/validation/unknown-values.yaml"
@@ -24,7 +24,7 @@
       "field": "content_hash_length",
       "class": "expected",
       "finding": "V5",
-      "why": "The digest in the upstream fixture has 65 digits; dkcp warns for the length.",
+      "why": "The digest in the upstream fixture has 65 digits; dkcp warns about the length.",
       "where": {
         "kcp-cli": [
           "conformance/upstream/fixtures/level2/valid-content-hash.yaml"
@@ -42,7 +42,7 @@
       "field": "content_hash_not_verified",
       "class": "expected",
       "finding": "F6",
-      "why": "A declared content hash that cannot be verified, here because the file is not beside the manifest, is an error in dkcp; the tool does not verify hashes when it validates.",
+      "why": "dkcp reports an error for a declared content hash that it cannot verify, here because the file is missing; the tool does not verify hashes during validation.",
       "where": {
         "kcp-cli": [
           "conformance/upstream/fixtures/level2/valid-content-hash.yaml",
@@ -63,7 +63,7 @@
       "field": "dangling_reference",
       "class": "expected",
       "finding": "IR2",
-      "why": "The unit that is named stands later in the file; the CLI checks this reference before it has read all units.",
+      "why": "The referenced unit is declared later in the file; the CLI checks this reference before it has read all units.",
       "where": {
         "kcp-cli": [
           "conformance/upstream/fixtures/level2/valid-with-discovery.yaml",
@@ -79,7 +79,7 @@
       "field": "deprecated_without_successor",
       "class": "expected",
       "finding": "IR4",
-      "why": "The specification asks for this outside §7; dkcp warns and the tool does not check it.",
+      "why": "The specification defines this check outside §7; dkcp warns, the tool does not check it.",
       "where": {
         "kcp-cli": [
           "testdata/interop/queries/probe-request-filters/knowledge.yaml"
@@ -97,7 +97,7 @@
       "field": "kcp_version_unknown",
       "class": "expected",
       "finding": "P1",
-      "why": "A number written without quotes keeps its source text in dkcp; the tool sees the number its YAML library made of it.",
+      "why": "dkcp keeps the source text of an unquoted number; the tool uses the number parsed by its YAML library.",
       "where": {
         "kcp-python": [
           "testdata/interop/validation/scalar-kcp-version-number.yaml"
@@ -109,7 +109,7 @@
       "field": "path_ambiguous",
       "class": "expected",
       "finding": "F11",
-      "why": "The path goes up from a directory that does not exist; dkcp reports the path as ambiguous, the tool reports the file as missing.",
+      "why": "The path contains `..` after a directory that does not exist; dkcp reports an ambiguous path, the tool reports a missing file.",
       "where": {
         "kcp-cli": [
           "testdata/interop/validation/path-dot-dot-inside.yaml"
@@ -127,7 +127,7 @@
       "field": "path_not_found",
       "class": "expected",
       "finding": "F11",
-      "why": "The path goes up from a directory that does not exist; dkcp reports the path as ambiguous, the tool reports the file as missing.",
+      "why": "The path contains `..` after a directory that does not exist; dkcp reports an ambiguous path, the tool reports a missing file.",
       "where": {
         "kcp-cli": [
           "testdata/interop/validation/path-dot-dot-inside.yaml"
@@ -145,7 +145,7 @@
       "field": "path_not_found",
       "class": "expected",
       "finding": "IR3",
-      "why": "The Java validator does not examine a unit without an id further; dkcp does.",
+      "why": "The Java validator skips the remaining checks for a unit without an `id`; dkcp runs them.",
       "where": {
         "kcp-java": [
           "conformance/upstream/fixtures/level1/invalid-missing-id.yaml"
@@ -157,7 +157,7 @@
       "field": "reason",
       "class": "expected",
       "finding": "P6",
-      "why": "dkcp refuses every path that is not relative with forward slashes; the tool accepts this form, or refuses it as a path that leaves the root.",
+      "why": "dkcp accepts only relative paths with forward slashes; the tool accepts the path in the input or rejects it as a path outside the root.",
       "where": {
         "kcp-cli": [
           "testdata/interop/validation/path-backslash.yaml"
@@ -169,7 +169,7 @@
       "field": "required_field_missing",
       "class": "expected",
       "finding": "V8",
-      "why": "dkcp warns for a required field that is missing inside an optional block; the tool does not check it.",
+      "why": "dkcp warns about a missing required field in an optional block; the tool does not check it.",
       "where": {
         "kcp-cli": [
           "testdata/corpus/upstream/examples/a2a-agent-card/knowledge.yaml",
@@ -196,7 +196,7 @@
       "field": "signature_not_declared",
       "class": "expected",
       "finding": "F9",
-      "why": "A signature file is beside the manifest and the manifest does not declare it; only dkcp compares the two.",
+      "why": "A signature file exists and the manifest does not declare it; only dkcp checks this.",
       "where": {
         "kcp-cli": [
           "testdata/corpus/upstream/knowledge.yaml"
@@ -214,7 +214,7 @@
       "field": "temporal_expired",
       "class": "expected",
       "finding": "P1",
-      "why": "A date written without quotes keeps its source text in dkcp; the CLI compares and prints the date object its YAML library made of it.",
+      "why": "dkcp keeps the source text of an unquoted date; the CLI compares and prints the date object from its YAML library.",
       "where": {
         "kcp-cli": [
           "testdata/interop/queries/probe-temporal-date-datetime/knowledge.yaml"
@@ -226,7 +226,7 @@
       "field": "temporal_superseded_cycle",
       "class": "expected",
       "finding": "IR3",
-      "why": "dkcp reports a cycle once; the tool reports it once for each unit of the cycle.",
+      "why": "dkcp reports a cycle once; the tool reports it once per unit in the cycle.",
       "where": {
         "kcp-cli": [
           "conformance/upstream/fixtures/level2/invalid-temporal-superseded-cycle.yaml"
@@ -244,7 +244,7 @@
       "field": "temporal_window_empty",
       "class": "expected",
       "finding": "P1",
-      "why": "A date written without quotes keeps its source text in dkcp; the CLI compares and prints the date object its YAML library made of it.",
+      "why": "dkcp keeps the source text of an unquoted date; the CLI compares and prints the date object from its YAML library.",
       "where": {
         "kcp-cli": [
           "testdata/interop/validation/scalar-dates-unquoted.yaml"
@@ -256,7 +256,7 @@
       "field": "too_many_triggers",
       "class": "expected",
       "finding": "P8",
-      "why": "dkcp counts a trigger in Unicode code points and warns over 60 of them and over 20 triggers; the CLI does not check, and Java counts UTF-16 units.",
+      "why": "dkcp counts Unicode code points and warns above 60 per trigger and above 20 triggers; the CLI has no check, and Java counts UTF-16 code units.",
       "where": {
         "kcp-cli": [
           "testdata/interop/queries/probe-trigger-limits/knowledge.yaml"
@@ -268,7 +268,7 @@
       "field": "trigger_too_long",
       "class": "expected",
       "finding": "P8",
-      "why": "dkcp counts a trigger in Unicode code points and warns over 60 of them and over 20 triggers; the CLI does not check, and Java counts UTF-16 units.",
+      "why": "dkcp counts Unicode code points and warns above 60 per trigger and above 20 triggers; the CLI has no check, and Java counts UTF-16 code units.",
       "where": {
         "kcp-cli": [
           "testdata/interop/queries/probe-trigger-limits/knowledge.yaml"
@@ -283,7 +283,7 @@
       "field": "unit_audience_missing",
       "class": "expected",
       "finding": "P1",
-      "why": "A value of the wrong YAML type is not read and warns in dkcp; the tool reads it, or stops at it, as its language allows.",
+      "why": "dkcp ignores a value of the wrong YAML type and reports a warning; the tool accepts the value, converts it or rejects the manifest.",
       "where": {
         "kcp-cli": [
           "testdata/interop/validation/scalar-audience-not-a-list.yaml"
@@ -298,7 +298,7 @@
       "field": "unit_audience_missing",
       "class": "expected",
       "finding": "P4",
-      "why": "A missing audience is an error in §7 and in dkcp; the tool accepts it.",
+      "why": "A missing `audience` is an error in §7 and in dkcp; the tool accepts it.",
       "where": {
         "kcp-java": [
           "testdata/interop/queries/spec-15-10-2/knowledge.yaml",
@@ -315,7 +315,7 @@
       "field": "unit_id_pattern",
       "class": "expected",
       "finding": "P5",
-      "why": "dkcp warns for a unit id outside the pattern of §4.2; the CLI does not check it.",
+      "why": "dkcp warns about a unit ID that does not match the pattern in §4.2; the CLI does not check it.",
       "where": {
         "kcp-cli": [
           "testdata/interop/validation/id-outside-pattern.yaml"
@@ -327,7 +327,7 @@
       "field": "units_empty",
       "class": "expected",
       "finding": "P4",
-      "why": "A manifest without units, or with an empty list, is an error in the suite and in dkcp; the CLI warns.",
+      "why": "A missing or empty `units` list is an error in the conformance suite and in dkcp; the CLI reports a warning.",
       "where": {
         "kcp-cli": [
           "conformance/upstream/fixtures/edge-cases/valid-empty-units.yaml"
@@ -339,7 +339,7 @@
       "field": "units_empty",
       "class": "expected",
       "finding": "P4",
-      "why": "dkcp tells a units field that is absent from an empty list; the tool has one message for both.",
+      "why": "dkcp distinguishes a missing `units` field from an empty list; the tool has one message for both.",
       "where": {
         "kcp-cli": [
           "testdata/interop/validation/units-absent.yaml"
@@ -357,7 +357,7 @@
       "field": "units_missing",
       "class": "expected",
       "finding": "P4",
-      "why": "dkcp tells a units field that is absent from an empty list; the tool has one message for both.",
+      "why": "dkcp distinguishes a missing `units` field from an empty list; the tool has one message for both.",
       "where": {
         "kcp-cli": [
           "testdata/interop/validation/units-absent.yaml"
@@ -375,7 +375,7 @@
       "field": "unknown_audience",
       "class": "expected",
       "finding": "P1",
-      "why": "A value of the wrong YAML type is not read and warns in dkcp; the tool reads it, or stops at it, as its language allows.",
+      "why": "dkcp ignores a value of the wrong YAML type and reports a warning; the tool accepts the value, converts it or rejects the manifest.",
       "where": {
         "kcp-python": [
           "testdata/interop/validation/scalar-audience-not-a-list.yaml"
@@ -387,7 +387,7 @@
       "field": "unknown_audience",
       "class": "expected",
       "finding": "P3",
-      "why": "dkcp warns for a value outside the vocabulary of any field; the tool does not check this field.",
+      "why": "dkcp warns about an unknown value in every field with a fixed vocabulary; the tool does not check this field.",
       "where": {
         "kcp-cli": [
           "conformance/upstream/fixtures/level1/invalid-bad-audience-value.yaml",
@@ -406,7 +406,7 @@
       "field": "unknown_authority_value",
       "class": "expected",
       "finding": "P3",
-      "why": "dkcp warns for a value outside the vocabulary of any field; the tool does not check this field.",
+      "why": "dkcp warns about an unknown value in every field with a fixed vocabulary; the tool does not check this field.",
       "where": {
         "kcp-cli": [
           "testdata/corpus/upstream/knowledge.yaml"
@@ -424,7 +424,7 @@
       "field": "unknown_format",
       "class": "expected",
       "finding": "P3",
-      "why": "dkcp warns for a value outside the vocabulary of any field; the tool does not check this field.",
+      "why": "dkcp warns about an unknown value in every field with a fixed vocabulary; the tool does not check this field.",
       "where": {
         "kcp-cli": [
           "testdata/interop/validation/unknown-values.yaml"
@@ -436,7 +436,7 @@
       "field": "unknown_update_frequency",
       "class": "expected",
       "finding": "P3",
-      "why": "dkcp warns for a value outside the vocabulary of any field; the tool does not check this field.",
+      "why": "dkcp warns about an unknown value in every field with a fixed vocabulary; the tool does not check this field.",
       "where": {
         "kcp-cli": [
           "testdata/interop/validation/unknown-values.yaml"
@@ -448,7 +448,7 @@
       "field": "verdict",
       "class": "expected",
       "finding": "F6",
-      "why": "A declared content hash that cannot be verified, here because the file is not beside the manifest, is an error in dkcp; the tool does not verify hashes when it validates.",
+      "why": "dkcp reports an error for a declared content hash that it cannot verify, here because the file is missing; the tool does not verify hashes during validation.",
       "where": {
         "kcp-cli": [
           "conformance/upstream/fixtures/level2/valid-content-hash.yaml",
@@ -469,7 +469,7 @@
       "field": "verdict",
       "class": "expected",
       "finding": "P1",
-      "why": "A number written without quotes keeps its source text in dkcp; the tool sees the number its YAML library made of it.",
+      "why": "dkcp keeps the source text of an unquoted number; the tool uses the number parsed by its YAML library.",
       "where": {
         "kcp-java": [
           "testdata/interop/validation/scalar-kcp-version-number.yaml",
@@ -482,7 +482,7 @@
       "field": "verdict",
       "class": "expected",
       "finding": "P1",
-      "why": "A value of the wrong YAML type is not read and warns in dkcp; the tool reads it, or stops at it, as its language allows.",
+      "why": "dkcp ignores a value of the wrong YAML type and reports a warning; the tool accepts the value, converts it or rejects the manifest.",
       "where": {
         "kcp-cli": [
           "testdata/interop/validation/scalar-audience-not-a-list.yaml"
@@ -500,7 +500,7 @@
       "field": "verdict",
       "class": "expected",
       "finding": "P4",
-      "why": "A missing audience is an error in §7 and in dkcp; the tool accepts it.",
+      "why": "A missing `audience` is an error in §7 and in dkcp; the tool accepts it.",
       "where": {
         "kcp-java": [
           "testdata/interop/queries/spec-15-10-2/knowledge.yaml",
@@ -517,7 +517,7 @@
       "field": "verdict",
       "class": "expected",
       "finding": "P4",
-      "why": "A manifest without units, or with an empty list, is an error in the suite and in dkcp; the CLI warns.",
+      "why": "A missing or empty `units` list is an error in the conformance suite and in dkcp; the CLI reports a warning.",
       "where": {
         "kcp-cli": [
           "conformance/upstream/fixtures/edge-cases/valid-empty-units.yaml",
@@ -530,7 +530,7 @@
       "field": "verdict",
       "class": "expected",
       "finding": "P6",
-      "why": "dkcp refuses every path that is not relative with forward slashes; the tool accepts this form, or refuses it as a path that leaves the root.",
+      "why": "dkcp accepts only relative paths with forward slashes; the tool accepts the path in the input or rejects it as a path outside the root.",
       "where": {
         "kcp-cli": [
           "testdata/interop/validation/path-file-url.yaml",
@@ -559,7 +559,7 @@
       "field": "verdict",
       "class": "expected",
       "finding": "P7",
-      "why": "The input is over a limit of dkcp; the tool has no such limit.",
+      "why": "The input exceeds a limit of dkcp; the tool has no such limit.",
       "where": {
         "kcp-cli": [
           ".interop/gen/limits-10001-units.yaml",
@@ -579,7 +579,7 @@
       "field": "version_not_semver",
       "class": "expected",
       "finding": "IR4",
-      "why": "The specification asks for this outside §7; dkcp warns and the tool does not check it.",
+      "why": "The specification defines this check outside §7; dkcp warns, the tool does not check it.",
       "where": {
         "kcp-cli": [
           "testdata/corpus/upstream/knowledge.yaml",
@@ -599,7 +599,7 @@
       "field": "wrong_type",
       "class": "expected",
       "finding": "P1",
-      "why": "A value of the wrong YAML type is not read and warns in dkcp; the tool reads it, or stops at it, as its language allows.",
+      "why": "dkcp ignores a value of the wrong YAML type and reports a warning; the tool accepts the value, converts it or rejects the manifest.",
       "where": {
         "kcp-cli": [
           "testdata/corpus/upstream/examples/scenario3-financial-aml/knowledge.yaml",
@@ -627,7 +627,7 @@
       "field": "kcp_version",
       "class": "expected",
       "finding": "P1",
-      "why": "A number written without quotes keeps its source text in dkcp; the tool sees the number its YAML library made of it.",
+      "why": "dkcp keeps the source text of an unquoted number; the tool uses the number parsed by its YAML library.",
       "where": {
         "kcp-cli": [
           "testdata/interop/validation/scalar-kcp-version-number.yaml"
@@ -642,7 +642,7 @@
       "field": "units",
       "class": "expected",
       "finding": "P4",
-      "why": "dkcp keeps an absent required field as absent; the CLI's model holds the empty text.",
+      "why": "dkcp keeps a missing required field as undeclared; the CLI model contains an empty string.",
       "where": {
         "kcp-cli": [
           "conformance/upstream/fixtures/level1/invalid-missing-id.yaml"
@@ -654,7 +654,7 @@
       "field": "units",
       "class": "expected",
       "finding": "P5",
-      "why": "Of two units with one id dkcp uses the first, as §7 says; the tool keeps both, and in the bridge the last one replaces the first.",
+      "why": "For two units with the same ID dkcp uses the first, as §7 states; the tool keeps both, and in the bridge the last one replaces the first.",
       "where": {
         "kcp-cli": [
           "testdata/interop/queries/probe-duplicate-id/knowledge.yaml",
@@ -675,7 +675,7 @@
       "field": "units[].access",
       "class": "expected",
       "finding": "P3",
-      "why": "An unknown value in a field that limits is read as the most restrictive value in dkcp; the tool keeps it as written.",
+      "why": "dkcp evaluates an unknown value in a restricting field as the most restrictive value; the tool keeps it as written.",
       "where": {
         "kcp-cli": [
           "testdata/interop/validation/unknown-values.yaml"
@@ -693,7 +693,7 @@
       "field": "units[].audience",
       "class": "expected",
       "finding": "P1",
-      "why": "A value of the wrong YAML type is not read and warns in dkcp; the tool reads it, or stops at it, as its language allows.",
+      "why": "dkcp ignores a value of the wrong YAML type and reports a warning; the tool accepts the value, converts it or rejects the manifest.",
       "where": {
         "kcp-cli": [
           "testdata/interop/validation/scalar-audience-not-a-list.yaml"
@@ -708,7 +708,7 @@
       "field": "units[].hints.token_estimate",
       "class": "expected",
       "finding": "P1",
-      "why": "A value of the wrong YAML type is not read and warns in dkcp; the tool reads it, or stops at it, as its language allows.",
+      "why": "dkcp ignores a value of the wrong YAML type and reports a warning; the tool accepts the value, converts it or rejects the manifest.",
       "where": {
         "kcp-cli": [
           "testdata/interop/validation/scalar-token-estimate-string.yaml"
@@ -726,7 +726,7 @@
       "field": "units[].intent",
       "class": "expected",
       "finding": "P4",
-      "why": "dkcp keeps an absent required field as absent; the CLI's model holds the empty text.",
+      "why": "dkcp keeps a missing required field as undeclared; the CLI model contains an empty string.",
       "where": {
         "kcp-cli": [
           "conformance/upstream/fixtures/level1/invalid-missing-intent.yaml",
@@ -739,7 +739,7 @@
       "field": "units[].scope",
       "class": "expected",
       "finding": "P4",
-      "why": "dkcp keeps an absent scope as absent and applies the default when it is read; the tool's model holds the default.",
+      "why": "dkcp keeps a missing `scope` as undeclared and applies the default on access; the tool's model contains the default.",
       "where": {
         "kcp-cli": [
           "testdata/interop/queries/spec-15-10-2/knowledge.yaml",
@@ -760,7 +760,7 @@
       "field": "units[].sensitivity",
       "class": "expected",
       "finding": "P3",
-      "why": "An unknown value in a field that limits is read as the most restrictive value in dkcp; the tool keeps it as written.",
+      "why": "dkcp evaluates an unknown value in a restricting field as the most restrictive value; the tool keeps it as written.",
       "where": {
         "kcp-cli": [
           "testdata/interop/validation/unknown-values.yaml"
@@ -778,7 +778,7 @@
       "field": "units[].temporal.valid_from",
       "class": "expected",
       "finding": "P1",
-      "why": "A date written without quotes keeps its source text in dkcp; the CLI compares and prints the date object its YAML library made of it.",
+      "why": "dkcp keeps the source text of an unquoted date; the CLI compares and prints the date object from its YAML library.",
       "where": {
         "kcp-cli": [
           "testdata/interop/queries/probe-temporal-date-datetime/knowledge.yaml",
@@ -791,7 +791,7 @@
       "field": "units[].temporal.valid_until",
       "class": "expected",
       "finding": "P1",
-      "why": "A date written without quotes keeps its source text in dkcp; the CLI compares and prints the date object its YAML library made of it.",
+      "why": "dkcp keeps the source text of an unquoted date; the CLI compares and prints the date object from its YAML library.",
       "where": {
         "kcp-cli": [
           "testdata/interop/queries/probe-temporal-date-datetime/knowledge.yaml",
@@ -804,7 +804,7 @@
       "field": "units[].triggers",
       "class": "expected",
       "finding": "P1",
-      "why": "A value of the wrong YAML type is not read and warns in dkcp; the tool reads it, or stops at it, as its language allows.",
+      "why": "dkcp ignores a value of the wrong YAML type and reports a warning; the tool accepts the value, converts it or rejects the manifest.",
       "where": {
         "kcp-cli": [
           "testdata/interop/validation/triggers-nested-list.yaml"
@@ -822,7 +822,7 @@
       "field": "units[].triggers",
       "class": "expected",
       "finding": "P8",
-      "why": "dkcp cuts a trigger to 60 characters and reads the first 20, as §7 says; the tool reads all of the text.",
+      "why": "dkcp truncates a trigger to 60 characters and evaluates the first 20 triggers, as §7 states; the tool evaluates the full text.",
       "where": {
         "kcp-cli": [
           "testdata/interop/queries/probe-trigger-limits/knowledge.yaml"
@@ -840,7 +840,7 @@
       "field": "version",
       "class": "expected",
       "finding": "P1",
-      "why": "A number written without quotes keeps its source text in dkcp; the tool sees the number its YAML library made of it.",
+      "why": "dkcp keeps the source text of an unquoted number; the tool uses the number parsed by its YAML library.",
       "where": {
         "kcp-cli": [
           "testdata/interop/validation/scalar-version-number.yaml"
@@ -855,7 +855,7 @@
       "field": "caution",
       "class": "expected",
       "finding": "Q10",
-      "why": "The bridge adds a caution to every result under include_all_temporal; the specification does not name one.",
+      "why": "The bridge adds a caution to every result under `include_all_temporal`; the specification does not define one.",
       "where": {
         "kcp-mcp": [
           "probe-order-not-for-temporal/all-temporal",
@@ -868,7 +868,7 @@
       "field": "caution",
       "class": "expected",
       "finding": "Q12",
-      "why": "The tool makes other terms of the question: it keeps punctuation, and the CLI drops words of one and two characters.",
+      "why": "The tool tokenises the query differently: it keeps punctuation, and the CLI drops words of one or two characters.",
       "where": {
         "kcp-cli": [
           "probe-not-for-strict/without-the-word"
@@ -880,7 +880,7 @@
       "field": "match_reason",
       "class": "expected",
       "finding": "Q12",
-      "why": "The tool makes other terms of the question: it keeps punctuation, and the CLI drops words of one and two characters.",
+      "why": "The tool tokenises the query differently: it keeps punctuation, and the CLI drops words of one or two characters.",
       "where": {
         "kcp-cli": [
           "corpus/q01",
@@ -917,7 +917,7 @@
       "field": "refusal",
       "class": "expected",
       "finding": "P4",
-      "why": "The units have no audience, as in the example of §15.10.2; the bridge does not start on such a manifest, dkcp reports the error in validation and still answers a query.",
+      "why": "The units have no `audience`, as in the example in §15.10.2; the bridge does not start with such a manifest, dkcp reports the error during validation and answers the query.",
       "where": {
         "kcp-mcp": [
           "spec-15-10-2/as-printed",
@@ -930,7 +930,7 @@
       "field": "refusal",
       "class": "expected",
       "finding": "Q10",
-      "why": "as_of and include_all_temporal together are the error temporal_query_conflict in dkcp; in the CLI include_all_temporal wins.",
+      "why": "`as_of` combined with `include_all_temporal` is the error `temporal_query_conflict` in dkcp; in the CLI `include_all_temporal` takes precedence.",
       "where": {
         "kcp-cli": [
           "probe-temporal-date-datetime/conflict"
@@ -942,7 +942,7 @@
       "field": "refusal",
       "class": "expected",
       "finding": "Q10",
-      "why": "Without terms dkcp returns every unit that the filters let through; the tool returns nothing or refuses.",
+      "why": "For a query without terms dkcp returns every unit that passes the filters; the tool returns no units or rejects the query.",
       "where": {
         "kcp-cli": [
           "probe-empty-query/no-terms"
@@ -954,7 +954,7 @@
       "field": "refusal",
       "class": "expected",
       "finding": "Q12",
-      "why": "The CLI drops words of one and two characters and refuses a question that has no other.",
+      "why": "The CLI drops words of one or two characters and rejects a query without longer words.",
       "where": {
         "kcp-cli": [
           "probe-multi-word/short-words-only"
@@ -966,7 +966,7 @@
       "field": "refusal",
       "class": "expected",
       "finding": "Q8",
-      "why": "dkcp refuses a ceiling that is not a known level; the bridge answers without a ceiling.",
+      "why": "dkcp rejects an unknown sensitivity ceiling; the bridge answers without a ceiling.",
       "where": {
         "kcp-mcp": [
           "probe-sensitivity/ceiling-unknown"
@@ -978,7 +978,7 @@
       "field": "refusal",
       "class": "expected",
       "finding": "SG1",
-      "why": "The signature of upstream's own manifest does not verify at the release tag, so the bridge does not serve the manifest.",
+      "why": "The signature of the upstream manifest does not verify at the release tag, so the bridge does not serve the manifest.",
       "where": {
         "kcp-mcp": [
           "corpus/q01",
@@ -1005,7 +1005,7 @@
       "field": "scores",
       "class": "expected",
       "finding": "Q1",
-      "why": "The tool counts a term once for each trigger that contains it, and id and path separately; where that is not the whole cause, it also splits the question differently (Q12).",
+      "why": "The tool counts a term once per matching trigger and scores `id` and `path` separately; where this does not explain the whole difference, the tokenisation of the query also differs (Q12).",
       "where": {
         "kcp-cli": [
           "corpus/q01",
@@ -1063,7 +1063,7 @@
       "field": "scores",
       "class": "expected",
       "finding": "Q12",
-      "why": "The tool makes other terms of the question: it keeps punctuation, and the CLI drops words of one and two characters.",
+      "why": "The tool tokenises the query differently: it keeps punctuation, and the CLI drops words of one or two characters.",
       "where": {
         "kcp-cli": [
           "corpus/q02",
@@ -1094,7 +1094,7 @@
       "field": "units",
       "class": "expected",
       "finding": "IR5",
-      "why": "The term is an alias of the unit; the CLI does not look at aliases.",
+      "why": "The term is an alias of the unit; the CLI does not match aliases.",
       "where": {
         "kcp-cli": [
           "probe-alias/alias-term"
@@ -1106,7 +1106,7 @@
       "field": "units",
       "class": "expected",
       "finding": "P5",
-      "why": "Of two units with one id dkcp uses the first, as §7 says; the tool keeps both, and in the bridge the last one replaces the first.",
+      "why": "For two units with the same ID dkcp uses the first, as §7 states; the tool keeps both, and in the bridge the last one replaces the first.",
       "where": {
         "kcp-cli": [
           "probe-duplicate-id/both",
@@ -1123,7 +1123,7 @@
       "field": "units",
       "class": "expected",
       "finding": "P8",
-      "why": "dkcp cuts a trigger to 60 characters and reads the first 20, as §7 says; the tool reads all of the text.",
+      "why": "dkcp truncates a trigger to 60 characters and evaluates the first 20 triggers, as §7 states; the tool evaluates the full text.",
       "where": {
         "kcp-cli": [
           "probe-trigger-limits/past-sixty",
@@ -1140,7 +1140,7 @@
       "field": "units",
       "class": "expected",
       "finding": "Q1",
-      "why": "The tool counts a term once for each trigger that contains it, and id and path separately; where that is not the whole cause, it also splits the question differently (Q12).",
+      "why": "The tool counts a term once per matching trigger and scores `id` and `path` separately; where this does not explain the whole difference, the tokenisation of the query also differs (Q12).",
       "where": {
         "kcp-cli": [
           "corpus/q01",
@@ -1169,7 +1169,7 @@
       "field": "units",
       "class": "expected",
       "finding": "Q10",
-      "why": "Without terms dkcp returns every unit that the filters let through; the tool returns nothing or refuses.",
+      "why": "For a query without terms dkcp returns every unit that passes the filters; the tool returns no units or rejects the query.",
       "where": {
         "kcp-mcp": [
           "probe-empty-query/no-terms"
@@ -1181,7 +1181,7 @@
       "field": "units",
       "class": "expected",
       "finding": "Q12",
-      "why": "The tool makes other terms of the question: it keeps punctuation, and the CLI drops words of one and two characters.",
+      "why": "The tool tokenises the query differently: it keeps punctuation, and the CLI drops words of one or two characters.",
       "where": {
         "kcp-cli": [
           "corpus/q02",
@@ -1218,7 +1218,7 @@
       "field": "units",
       "class": "expected",
       "finding": "Q2",
-      "why": "dkcp folds case by Unicode, so a final sigma matches a medial one; the tool changes to lower case.",
+      "why": "dkcp applies Unicode case folding, so a final sigma matches a medial sigma; the tool converts to lower case.",
       "where": {
         "kcp-cli": [
           "probe-case-folding/sigma"
@@ -1233,7 +1233,7 @@
       "field": "units",
       "class": "expected",
       "finding": "Q6",
-      "why": "dkcp leaves out deprecated units by default, as §15.2 says; the CLI returns them.",
+      "why": "dkcp excludes deprecated units by default, as §15.2 states; the CLI returns them.",
       "where": {
         "kcp-cli": [
           "corpus/q24",
@@ -1246,7 +1246,7 @@
       "field": "units",
       "class": "expected",
       "finding": "Q7",
-      "why": "A date means the whole UTC day in dkcp; the tool compares a date and a time as text, and dates without quotes do not compare at all (P1).",
+      "why": "dkcp evaluates a date as the whole UTC day. The tool compares dates and datetimes as strings and cannot compare unquoted dates (P1).",
       "where": {
         "kcp-cli": [
           "probe-temporal-date-datetime/date-same-day",
@@ -1265,7 +1265,7 @@
       "field": "units",
       "class": "expected",
       "finding": "Q8",
-      "why": "A unit that declares no sensitivity is left out under a ceiling in dkcp; the bridge treats it as public.",
+      "why": "Under a sensitivity ceiling dkcp excludes units without a declared sensitivity; the bridge treats them as public.",
       "where": {
         "kcp-mcp": [
           "probe-sensitivity-root/ceiling-public",
@@ -1279,7 +1279,7 @@
       "field": "units",
       "class": "expected",
       "finding": "Q9",
-      "why": "At equal score dkcp ranks a unit without a caution first; the tool keeps the order of the file.",
+      "why": "At equal scores dkcp ranks units without a caution first; the tool keeps declaration order.",
       "where": {
         "kcp-cli": [
           "probe-not-for-soft/demotion",
@@ -1295,7 +1295,7 @@
       "field": "includes",
       "class": "expected",
       "finding": "K14",
-      "why": "With a hash that matches and a signer that was not checked, dkcp calls the include unverified; the CLI follows the \"or\" of the text and calls it verified.",
+      "why": "With a matching hash and an unchecked signer dkcp reports the include as unverified; the CLI applies the \"or\" in the specification and reports it as verified.",
       "where": {
         "kcp-cli": [
           "integrity-signer-not-checked"
@@ -1307,7 +1307,7 @@
       "field": "includes",
       "class": "expected",
       "finding": "K17",
-      "why": "An entry without its required field is an error in dkcp; the CLI goes on without it.",
+      "why": "An entry without a required field is an error in dkcp; the CLI continues without it.",
       "where": {
         "kcp-cli": [
           "include-without-source-refused"
@@ -1319,7 +1319,7 @@
       "field": "units",
       "class": "expected",
       "finding": "IR1",
-      "why": "The case has an include inside an include; dkcp resolves it, the CLI resolves the includes of the first manifest only.",
+      "why": "The case has nested includes; dkcp resolves them, the CLI resolves only the includes of the entry manifest.",
       "where": {
         "kcp-cli": [
           "cycle-is-an-error",
@@ -1343,7 +1343,7 @@
       "field": "units",
       "class": "expected",
       "finding": "K15",
-      "why": "A pin that does not match fails the composition in dkcp; the CLI keeps the units as pointers, as the text says.",
+      "why": "A pin mismatch fails the composition in dkcp; the CLI keeps the units as pointers, as the specification states.",
       "where": {
         "kcp-cli": [
           "integrity-hash-mismatch-fails"
@@ -1355,7 +1355,7 @@
       "field": "units",
       "class": "expected",
       "finding": "K17",
-      "why": "An entry without its required field is an error in dkcp; the CLI goes on without it.",
+      "why": "An entry without a required field is an error in dkcp; the CLI continues without it.",
       "where": {
         "kcp-cli": [
           "exclude-without-id-refused",
@@ -1368,7 +1368,7 @@
       "field": "units",
       "class": "expected",
       "finding": "K2",
-      "why": "A colon in a prefix is an error in dkcp; the CLI accepts it.",
+      "why": "dkcp rejects a colon in a prefix; the CLI accepts it.",
       "where": {
         "kcp-cli": [
           "prefix-with-colon-refused"
@@ -1380,7 +1380,7 @@
       "field": "units",
       "class": "expected",
       "finding": "K20",
-      "why": "A prefix belongs to one manifest in dkcp, so an id or an include that enters it is an error; the CLI composes the units.",
+      "why": "In dkcp a prefix belongs to one manifest, and an ID or an include from elsewhere under that prefix is an error; the CLI composes the units.",
       "where": {
         "kcp-cli": [
           "namespace-declared-id-refused",
@@ -1394,7 +1394,7 @@
       "field": "units",
       "class": "expected",
       "finding": "K4",
-      "why": "Of two included units with one id dkcp keeps the later one; the CLI returns both.",
+      "why": "For two included units with the same ID dkcp keeps the later one; the CLI returns both.",
       "where": {
         "kcp-cli": [
           "collision-later-include-wins"
@@ -1406,7 +1406,7 @@
       "field": "units",
       "class": "expected",
       "finding": "K5",
-      "why": "A local unit replaces the included unit with its id in dkcp; the CLI returns both.",
+      "why": "In dkcp a local unit replaces the included unit with the same ID; the CLI returns both.",
       "where": {
         "kcp-cli": [
           "local-unit-replaces-whole",

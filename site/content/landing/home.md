@@ -1,27 +1,25 @@
 ---
-title: "dkcp: Knowledge Context Protocol manifests for AI agents"
+title: "dkcp: Knowledge Context Protocol implementation in Go"
 description: >-
-  A command-line tool, an MCP server and a Go library for Knowledge Context Protocol (KCP) manifests, so that AI agents
-  find and load only the documents they need.
-eyebrow: "Knowledge Context Protocol (KCP) · Open source, Apache-2.0"
-headline: "Tell AI agents which document answers which question"
+  CLI, MCP server and Go library for Knowledge Context Protocol (KCP) manifests: validation, document retrieval, drift
+  detection, retrieval evaluation and signature verification.
+eyebrow: "Knowledge Context Protocol (KCP)"
+headline: "KCP implementation in Go"
 subline: >-
-  dkcp is a command-line tool, an MCP server and a Go library for KCP manifests. A manifest lists the documents of a
-  project and the question each one answers. An agent searches it and loads only the documents it needs.
+  CLI, MCP server and Go library for knowledge.yaml manifests: validation, deterministic document retrieval for AI
+  agents, drift detection, retrieval evaluation and signature verification.
 primary-label: "Get started"
 primary-href: "/docs/user/getting-started/"
 secondary-label: "View on GitHub"
 secondary-href: "https://github.com/descoped/dkcp"
 ---
 
-## What a manifest contains
+## Manifest format
 
-A manifest is one file, `knowledge.yaml`, in your repository. It has an entry for each document: the question the
-document answers, search terms, who it is for and what to read first.
+`knowledge.yaml` declares one unit per document: intent, triggers, scope, audience and dependencies. `dkcp init`
+generates it from the root documents, `docs/` and OpenAPI files of a project.
 
-`dkcp init` creates it from the documents you already have. You then improve the questions.
-
-[Write a manifest](/docs/user/manifest/)
+[Manifest format](/docs/user/manifest/)
 
 <!-- label: knowledge.yaml -->
 ```yaml
@@ -42,12 +40,13 @@ units:
     depends_on: [docs-deploy]
 ```
 
-## Select documents by question
+## Document retrieval
 
-`dkcp query` ranks the documents for a question and shows why each one matched. You can filter by audience, date or
-sensitivity, and set a token budget.
+`dkcp query` ranks units by keyword matches. Each query term scores 5 points in `triggers`, 3 in `intent` and 1 in `id`,
+`path` or an alias. Filters: audience, scope, kind, sensitivity and validity period. A token budget limits the total
+size of the selected documents.
 
-The search uses keywords and no AI model, so the same question always gives the same result.
+Ranking with the default scorer is deterministic and uses no LLM.
 
 [Query](/docs/user/query/)
 
@@ -65,13 +64,12 @@ terms: "how", "do", "i", "undo", "a", "deployment"
 
 ## MCP server
 
-`dkcp mcp` gives an AI assistant access to the documents over the Model Context Protocol. The assistant searches with
-`search_knowledge` and reads a document with `get_unit`.
+`dkcp mcp` serves the units to Model Context Protocol (MCP) clients over stdio or HTTP. Tools: `search_knowledge` ranks
+units, and `get_unit` returns the content of a unit.
 
-The server is read-only. It checks each document against the hash in the manifest, and follows the access rules that
-the manifest declares.
+The server is read-only. It verifies the content hash of each document and enforces the access rules in the manifest.
 
-[Connect an assistant](/docs/user/mcp-server/)
+[MCP server](/docs/user/mcp-server/)
 
 <!-- label: MCP client configuration -->
 ```json
@@ -89,48 +87,48 @@ the manifest declares.
 }
 ```
 
-## Keep the manifest up to date
+## Drift detection
 
-The manifest has a hash of each document. `dkcp check` fails a build when a document has changed, is missing or has no
-entry. `dkcp sync` updates the hashes and marks the entries that need a review.
+`dkcp check` compares the manifest with the file system. It exits with code 1 on a content hash mismatch, a missing file
+or an unlisted file. `dkcp sync` recomputes the hashes and marks changed units for review.
 
-[Use dkcp in CI](/docs/user/ci/)
+[Drift detection and CI](/docs/user/ci/)
 
 ```console
 $ dkcp check
 knowledge.yaml: clean (0 errors, 0 warnings, 0 infos)
 ```
 
-<!-- label: After you change a document -->
+<!-- label: Update after a document change -->
 ```sh
-dkcp sync --write         # update hashes and sizes
-dkcp accept docs-api      # after you have reviewed the entry
+dkcp sync --write         # recompute hashes and token estimates
+dkcp accept docs-api      # mark the unit as reviewed
 ```
 
-## AI-assisted authoring
+## LLM-assisted authoring
 
-`dkcp draft` generates the question and the search terms for each document with an AI model. The entries are marked as
-drafts until you accept them.
+`dkcp draft` generates `intent`, `triggers` and `not_for` with an LLM. Generated units have a review marker until `dkcp
+accept` removes it.
 
-This is optional. You choose the provider: OpenAI, Anthropic, Gemini, OpenRouter or a local server. Nothing is sent
-before you configure one, and documents that the manifest marks as confidential are excluded.
+Providers: OpenAI, Anthropic, Gemini, OpenRouter and OpenAI-compatible servers. There is no default provider. Units with
+`sensitivity: confidential` or `restricted` are excluded by default.
 
-[AI-assisted authoring](/docs/user/ai-authoring/)
+[LLM-assisted authoring](/docs/user/ai-authoring/)
 
 ```sh
 export DKCP_PROVIDER=anthropic DKCP_MODEL=<model>
 
-dkcp draft --dry-run      # show what would be sent
+dkcp draft --dry-run      # list the requests, send nothing
 dkcp draft --write        # write the drafts
-dkcp accept docs-deploy   # after you have reviewed the entry
+dkcp accept docs-deploy   # mark the unit as reviewed
 ```
 
 ## Retrieval evaluation
 
-Write down questions that people ask, and the document that should answer each one. `dkcp eval` measures how often the
-right document comes first, and can fail a build when the result gets worse.
+`dkcp eval` runs test queries against the manifest and reports hit rate and mean reciprocal rank (MRR). Thresholds set
+the exit code in CI.
 
-[Evaluate retrieval](/docs/user/evaluation/)
+[Retrieval evaluation](/docs/user/evaluation/)
 
 <!-- label: .kcp/eval.yaml -->
 ```yaml
@@ -152,15 +150,14 @@ knowledge.yaml: 2 cases from .kcp/eval.yaml, scorer guarded
 ...
 ```
 
-## Signatures and trust
+## Manifest signing
 
-A team can sign its manifest, with Ed25519 or with a combination of Ed25519 and the post-quantum algorithm ML-DSA-65.
-You keep a list of the keys that you trust.
+`dkcp sign` writes a detached signature envelope, `knowledge.yaml.sig`. Algorithms: Ed25519 and the hybrid
+ML-DSA-65 with Ed25519. An allowlist maps trusted public keys to origins.
 
-A valid signature shows who signed the manifest and that it has not changed since. It does not show that the documents
-are correct.
+A signature authenticates the signer and the manifest bytes. It does not cover the correctness of the documents.
 
-[Sign and verify](/docs/user/signing/)
+[Signing and verification](/docs/user/signing/)
 
 ```console
 $ dkcp sign --key acme.key
@@ -172,8 +169,9 @@ knowledge.yaml: verified: 1 of 1 signature is by a key given with --key
 
 ## Go library
 
-The packages behind the command are a Go library. Use them to read, validate, query and verify manifests in your own
-program. The library uses no AI model, and makes no network requests unless you ask it to fetch a manifest.
+The core module exports the packages behind the CLI: parsing, validation, query, composition, signature verification and
+trust evaluation. It has two dependencies outside the standard library, contains no LLM client, and makes network
+requests only in the `federation` package.
 
 [Go library](/docs/user/go-library/)
 
@@ -196,31 +194,29 @@ for _, r := range resp.Results {
 }
 ```
 
-## Built from the specification
+## Specification conformance
 
-dkcp is an independent implementation of the
-[Knowledge Context Protocol](https://github.com/Cantara/knowledge-context-protocol), written from version 0.34 of its
-specification.
+dkcp is an independent implementation of
+[KCP 0.34](https://github.com/Cantara/knowledge-context-protocol).
 
 ### Conformance suite
 
-Every change is tested with the conformance suite of the specification, copied unchanged.
+CI runs the upstream conformance suite, vendored unchanged with checksums.
 [Conformance](/docs/developer/conformance/)
 
-### Interoperability
+### Interoperability tests
 
-The same inputs run through dkcp and other KCP tools. The report lists each answer that differs.
+A harness runs identical inputs through dkcp and other KCP implementations and reports every difference.
 [Interoperability report](/docs/interop-report/)
 
-### Feedback to the specification
+### Specification findings
 
-Where the specification is unclear, dkcp records the question with a proposal and a test.
+A register of ambiguities in the specification, each with a proposed change and a test fixture.
 [Specification findings](/docs/spec-findings/)
 
-## Get started
+## Installation
 
-There is no release yet. Build dkcp from source with Go 1.27, then create a manifest in your project. You need no
-account and no AI provider.
+Requires Go 1.27 or later. Binary packages are not available before the first release.
 
 [Getting started](/docs/user/getting-started/)
 
@@ -230,7 +226,7 @@ cd dkcp/cmd/dkcp
 go build -o ../../bin/dkcp .
 ```
 
-<!-- label: In your project -->
+<!-- label: Create, query and check a manifest -->
 ```sh
 dkcp init --write
 dkcp query "how do I deploy?"

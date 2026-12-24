@@ -1,48 +1,58 @@
 ---
 title: "Overview"
-description: "All pages of the dkcp documentation, for users and for contributors."
+description: "Index of the dkcp documentation: user guide, reference, development and KCP specification."
 order: 10
 ---
 
 # dkcp documentation
 
-dkcp is a command-line tool, an MCP server and a Go library for Knowledge Context Protocol (KCP) manifests. If you are
-new to KCP, read [Concepts](concepts.md), then [Getting started](user/getting-started.md).
+dkcp is a CLI, an MCP server and a Go library for Knowledge Context Protocol (KCP) manifests.
 
-## Using dkcp
+## Introduction
 
-| Page | Explains |
+| Page | Content |
 |---|---|
-| [Getting started](user/getting-started.md) | building dkcp and creating a first manifest |
-| [Write a manifest](user/manifest.md) | the fields that help an agent to find the right document |
-| [Query](user/query.md) | finding documents by question, with filters and a token budget |
-| [MCP server](user/mcp-server.md) | giving an AI assistant access to the documents |
-| [CI](user/ci.md) | keeping the manifest up to date |
-| [AI-assisted authoring](user/ai-authoring.md) | generating fields and summaries with an AI model |
-| [Retrieval evaluation](user/evaluation.md) | measuring whether questions return the right document |
-| [Semantic search](user/semantic-search.md) | the experimental scorer that uses embeddings |
-| [Sign and verify](user/signing.md) | keys, signatures, trust tiers and rollback protection |
-| [Trusted render](user/trusted-render.md) | a checked version of the manifest for agents |
-| [Access control](user/access-control.md) | sensitivity, restrictions and permissions |
-| [Composition and federation](user/composition-and-federation.md) | using several manifests together |
-| [Usage log](user/usage-log.md) | local usage statistics |
-| [Go library](user/go-library.md) | using dkcp in a Go program |
+| [Concepts](concepts.md) | manifest, unit, retrieval flow, trust model |
+| [Getting started](user/getting-started.md) | installation, first manifest, first query |
 
-## Developing dkcp
+## User guide
 
-| Page | Explains |
+| Page | Content |
 |---|---|
-| [Architecture](developer/architecture.md) | the modules, the packages and their dependencies |
-| [Conformance](developer/conformance.md) | the test suites, and how to record a finding |
-| [Interoperability tests](interop.md) | comparing dkcp with other implementations |
-| [Packaging](packaging.md) | building archives and packages |
+| [CLI reference](user/commands.md) | commands, exit codes, JSON output |
+| [Manifest format](user/manifest.md) | unit fields: types, values, defaults, limits |
+| [Query](user/query.md) | scoring, filters, token budget |
+| [MCP server](user/mcp-server.md) | client configuration, tools, HTTP transport, content access rules |
+| [Drift detection and CI](user/ci.md) | `sync`, `check`, `accept`; GitHub Actions workflow |
+| [LLM-assisted authoring](user/ai-authoring.md) | `draft`, `review`, `summarize`; provider configuration |
+| [Retrieval evaluation](user/evaluation.md) | test cases, hit rate, MRR, CI thresholds |
+| [Semantic search](user/semantic-search.md) | embedding index, experimental `hybrid` scorer |
+| [Signing and verification](user/signing.md) | signature envelope, allowlist, trust tiers, rollback protection |
+| [Trusted render](user/trusted-render.md) | load eligibility, text sanitisation |
+| [Access control](user/access-control.md) | sensitivity, processing restrictions, approvals, attestation |
+| [Composition and federation](user/composition-and-federation.md) | includes, overrides, federated manifests |
+| [Usage log](user/usage-log.md) | local SQLite log, `dkcp stats` |
+| [Go library](user/go-library.md) | packages, example, error handling |
 
 ## Reference
 
-| Page | Explains |
+| Page | Content |
 |---|---|
-| [Concepts](concepts.md) | what KCP is and where dkcp fits |
-| [Glossary](glossary.md) | the terms used in these pages |
-| [Diagnostic codes](diagnostics.md) | every code that dkcp prints |
-| [KCP specification findings](spec-findings.md) | open questions in the specification, with proposals |
-| [Interoperability report](interop-report.md) | where implementations give different answers |
+| [Glossary](glossary.md) | definitions of KCP and dkcp terms |
+| [Diagnostic codes](diagnostics.md) | code, severity and condition of each diagnostic |
+
+## Development
+
+| Page | Content |
+|---|---|
+| [Architecture](developer/architecture.md) | modules, packages, dependency rules |
+| [Conformance](developer/conformance.md) | upstream suite, proposed fixtures, findings |
+| [Interoperability tests](interop.md) | harness for comparison with other implementations |
+| [Packaging](packaging.md) | archives, Linux packages, reproducible builds |
+
+## KCP specification
+
+| Page | Content |
+|---|---|
+| [KCP specification findings](spec-findings.md) | ambiguities in the specification, with proposed changes |
+| [Interoperability report](interop-report.md) | differences between implementations, per input |

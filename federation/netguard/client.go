@@ -19,26 +19,28 @@ import (
 // Codes of the refusals of the client, beside the Reason codes of a refused
 // address.
 const (
-	// CodeSchemeNotHTTPS: the URL, or a redirect target, is not https.
+	// CodeSchemeNotHTTPS: the URL, or a redirect target, does not use HTTPS.
 	CodeSchemeNotHTTPS = "scheme_not_https"
-	// CodeTooManyRedirects: more redirects than Options.MaxRedirects.
+	// CodeTooManyRedirects: the number of redirects exceeds Options.MaxRedirects
+	// (default 5).
 	CodeTooManyRedirects = "too_many_redirects"
-	// CodeRedirectUserInformation: a redirect target has a user name or a
-	// password in its URL. The client would send them to the target as an
+	// CodeRedirectUserInformation: the URL of a redirect target contains a user
+	// name or a password. The client would send them to the target as an
 	// Authorization header, and it sends no credentials.
 	CodeRedirectUserInformation = "redirect_user_information"
-	// CodeResponseTooLarge: the body is larger than Options.MaxResponseBytes.
+	// CodeResponseTooLarge: the response body exceeds Options.MaxResponseBytes
+	// (default 1 MiB).
 	CodeResponseTooLarge = "response_too_large"
-	// CodeTimeout: the exchange took longer than Options.Timeout. A TLS
-	// handshake that runs out of time lands here too, not in CodeTLS.
+	// CodeTimeout: the exchange exceeded Options.Timeout. A timeout of the TLS
+	// handshake has this code too, not tls_failed.
 	CodeTimeout = "fetch_timeout"
-	// CodeTLS: the TLS handshake failed for any reason but time: a
-	// certificate that does not verify, a name the certificate does not
-	// cover, a server that offers no TLS 1.3, a server that does not speak
-	// TLS, a connection that ends during the handshake.
+	// CodeTLS: the TLS handshake failed for a reason other than a timeout: a
+	// certificate that does not verify, a certificate for another name, a server
+	// without TLS 1.3 or without TLS, or a connection that closed during the
+	// handshake.
 	CodeTLS = "tls_failed"
-	// CodeFailed: any other failure of the exchange, such as a name that
-	// does not resolve or a connection that is reset.
+	// CodeFailed: the exchange failed for any other reason, such as a DNS
+	// failure or a connection reset.
 	CodeFailed = "fetch_failed"
 )
 

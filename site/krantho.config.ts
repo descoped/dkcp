@@ -1,8 +1,8 @@
 import { defineKranthoConfig } from '@krantho/config'
 
 const description =
-  'A command-line tool, an MCP server and a Go library for Knowledge Context Protocol (KCP) manifests, so that AI ' +
-  'agents find and load only the documents they need.'
+  'CLI, MCP server and Go library for Knowledge Context Protocol (KCP) manifests: validation, document retrieval, drift ' +
+  'detection, retrieval evaluation and signature verification.'
 
 /**
  * The site of dkcp: a landing page and the documentation. The documentation pages are the markdown files

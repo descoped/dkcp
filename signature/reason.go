@@ -7,7 +7,8 @@ type Reason string
 
 // Reasons an envelope is malformed under the strict parsing rules of SPEC.md §16.2a.
 const (
-	// ReasonEnvelopeTooLarge: the file is larger than [MaxEnvelopeSize] bytes (rule 1).
+	// ReasonEnvelopeTooLarge: the file exceeds 64 KiB ([MaxEnvelopeSize], rule
+	// 1).
 	ReasonEnvelopeTooLarge Reason = "envelope_too_large"
 	// ReasonEnvelopeBOM: the file starts with a UTF-8 byte order mark (rule 2).
 	ReasonEnvelopeBOM Reason = "envelope_bom"
@@ -24,8 +25,9 @@ const (
 	ReasonEnvelopeMemberMissing Reason = "envelope_member_missing"
 	// ReasonEnvelopeMemberNotString: key_id, algorithm, public_key or signature is not a JSON string (rules 5 and 7).
 	ReasonEnvelopeMemberNotString Reason = "envelope_member_not_string"
-	// ReasonEnvelopeLoneSurrogate: key_id, algorithm, public_key or signature holds an escaped surrogate that is not
-	// half of a pair, so its value is not a sequence of Unicode scalar values (rules 5 and 7; see the findings).
+	// ReasonEnvelopeLoneSurrogate: key_id, algorithm, public_key or signature
+	// contains an unpaired escaped surrogate, so its value is not a sequence of
+	// Unicode scalar values (rules 5 and 7; see the findings).
 	ReasonEnvelopeLoneSurrogate Reason = "envelope_lone_surrogate"
 	// ReasonEnvelopeKeyIDEmpty: key_id is the empty string (rules 5 and 7).
 	ReasonEnvelopeKeyIDEmpty Reason = "envelope_key_id_empty"
@@ -36,8 +38,8 @@ const (
 	ReasonEnvelopeAdditionalTopLevel Reason = "envelope_additional_top_level_not_eddsa"
 	// ReasonEnvelopeAdditionalNotArray: additional_signatures is not an array (rule 7).
 	ReasonEnvelopeAdditionalNotArray Reason = "envelope_additional_not_array"
-	// ReasonEnvelopeAdditionalTooMany: additional_signatures has more than [MaxAdditionalSignatures] elements
-	// (rule 7).
+	// ReasonEnvelopeAdditionalTooMany: additional_signatures has more than 4
+	// elements ([MaxAdditionalSignatures], rule 7).
 	ReasonEnvelopeAdditionalTooMany Reason = "envelope_additional_too_many"
 	// ReasonEnvelopeAdditionalNotObject: an element of additional_signatures is not an object (rule 7).
 	ReasonEnvelopeAdditionalNotObject Reason = "envelope_additional_element_not_object"
@@ -48,14 +50,16 @@ const (
 
 // Reasons a candidate did not verify.
 const (
-	// ReasonAlgorithmUnregistered: the algorithm is not a name in the registry.
+	// ReasonAlgorithmUnregistered: the algorithm is not in the registry.
 	ReasonAlgorithmUnregistered Reason = "signature_algorithm_unregistered"
-	// ReasonAlgorithmUnimplemented: the algorithm is registered, and this build cannot verify it: its known-answer
-	// self-test did not pass.
+	// ReasonAlgorithmUnimplemented: the algorithm is registered, but this build
+	// cannot verify it: its known-answer self-test failed.
 	ReasonAlgorithmUnimplemented Reason = "signature_algorithm_unimplemented"
-	// ReasonPublicKeyEncoding: the decoded public key does not have the registry's prefix and exact length.
+	// ReasonPublicKeyEncoding: the decoded public key does not have the prefix
+	// and exact length that the registry defines.
 	ReasonPublicKeyEncoding Reason = "signature_public_key_encoding"
-	// ReasonSignatureLength: the decoded signature does not have the registry's exact length.
+	// ReasonSignatureLength: the decoded signature does not have the exact
+	// length that the registry defines.
 	ReasonSignatureLength Reason = "signature_length"
 	// ReasonSignatureInvalid: the cryptographic verification failed.
 	ReasonSignatureInvalid Reason = "signature_invalid"
@@ -65,16 +69,19 @@ const (
 const (
 	// ReasonKeyMalformed: the private key file is not one PKCS#8 PEM block of a registered algorithm.
 	ReasonKeyMalformed Reason = "key_malformed"
-	// ReasonKeyIDInvalid: a key id to be written breaks the rule of CheckKeyID: it is empty, too long, not valid
-	// UTF-8, or holds a control character or white space at an end.
+	// ReasonKeyIDInvalid: a key id to be written violates the rules of
+	// CheckKeyID: it is empty, exceeds 256 bytes, is not valid UTF-8, contains a
+	// control character, or starts or ends with white space.
 	ReasonKeyIDInvalid Reason = "key_id_invalid"
 	// ReasonKeyReuse: two signatures of one envelope would share a public key, or the Ed25519 component of a hybrid
 	// key equals an EdDSA key of the same envelope (RFC-0033 §5.3).
 	ReasonKeyReuse Reason = "key_reuse"
-	// ReasonSignShape: the request would produce an envelope the strict parser refuses, such as additional
-	// signatures under a top-level algorithm other than EdDSA, or more than four of them.
+	// ReasonSignShape: the request would produce an envelope that the strict
+	// parser rejects, such as additional signatures under a top-level algorithm
+	// other than EdDSA, or more than four of them.
 	ReasonSignShape Reason = "sign_shape"
-	// ReasonSignFailed: generating a key or a signature failed in the cryptographic library.
+	// ReasonSignFailed: the cryptographic library failed to generate a key or a
+	// signature.
 	ReasonSignFailed Reason = "sign_failed"
 )
 

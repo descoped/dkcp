@@ -24,40 +24,45 @@ import (
 // Reason codes of a refused address. They are stable; tests and other
 // programs may match them.
 const (
-	// ReasonInvalid: not an IP address.
+	// ReasonInvalid: the value is not an IP address.
 	ReasonInvalid = "address_invalid"
-	// ReasonUnspecified: 0.0.0.0/8 ("this network") and ::.
+	// ReasonUnspecified: the address is in 0.0.0.0/8 ("this network") or is ::.
 	ReasonUnspecified = "address_unspecified"
-	// ReasonLoopback: 127.0.0.0/8 and ::1.
+	// ReasonLoopback: the address is in 127.0.0.0/8 or is ::1.
 	ReasonLoopback = "address_loopback"
-	// ReasonPrivate: the private-use ranges of RFC 1918.
+	// ReasonPrivate: the address is in a private-use range of RFC 1918.
 	ReasonPrivate = "address_private"
-	// ReasonCGNAT: the shared address space of carrier-grade NAT, 100.64.0.0/10.
+	// ReasonCGNAT: the address is in the shared address space of carrier-grade
+	// NAT, 100.64.0.0/10.
 	ReasonCGNAT = "address_cgnat"
-	// ReasonLinkLocal: 169.254.0.0/16 and fe80::/10.
+	// ReasonLinkLocal: the address is link-local: 169.254.0.0/16 or fe80::/10.
 	ReasonLinkLocal = "address_link_local"
-	// ReasonUniqueLocal: IPv6 unique local addresses, fc00::/7.
+	// ReasonUniqueLocal: the address is an IPv6 unique local address, fc00::/7.
 	ReasonUniqueLocal = "address_unique_local"
-	// ReasonMulticast: 224.0.0.0/4 and ff00::/8.
+	// ReasonMulticast: the address is a multicast address: 224.0.0.0/4 or
+	// ff00::/8.
 	ReasonMulticast = "address_multicast"
-	// ReasonBroadcast: the limited broadcast address 255.255.255.255.
+	// ReasonBroadcast: the address is the limited broadcast address
+	// 255.255.255.255.
 	ReasonBroadcast = "address_broadcast"
-	// ReasonDocumentation: ranges set aside for examples in documentation.
+	// ReasonDocumentation: the address is in a range reserved for documentation.
 	ReasonDocumentation = "address_documentation"
-	// ReasonBenchmarking: ranges set aside for benchmarking of network devices.
+	// ReasonBenchmarking: the address is in a range reserved for benchmarking of
+	// network devices.
 	ReasonBenchmarking = "address_benchmarking"
-	// ReasonSpecialPurpose: any other range of the IANA special-purpose
-	// registries (protocol assignments, anycast services, translation and
-	// tunnelling prefixes).
+	// ReasonSpecialPurpose: the address is in another range of the IANA
+	// special-purpose registries (protocol assignments, anycast services,
+	// translation and tunnelling prefixes).
 	ReasonSpecialPurpose = "address_special_purpose"
-	// ReasonReserved: reserved for future use, 240.0.0.0/4, and every IPv6
-	// address outside the global unicast space 2000::/3 with no other reason.
+	// ReasonReserved: the address is in 240.0.0.0/4, reserved for future use, or
+	// is an IPv6 address outside the global unicast space 2000::/3 that no other
+	// reason covers.
 	ReasonReserved = "address_reserved"
-	// ReasonIPv4Compatible: a deprecated IPv4-compatible IPv6 address
-	// (::a.b.c.d) whose embedded IPv4 address has no reason of its own.
+	// ReasonIPv4Compatible: the address is a deprecated IPv4-compatible IPv6
+	// address (::a.b.c.d), and no other reason covers the embedded IPv4 address.
 	ReasonIPv4Compatible = "address_ipv4_compatible"
-	// ReasonZone: an address with an IPv6 zone that would otherwise be
-	// allowed. A zone selects a local interface; a global address has none.
+	// ReasonZone: the address has an IPv6 zone and would otherwise be allowed. A
+	// zone selects a local interface; a global address has none.
 	ReasonZone = "address_zone"
 )
 

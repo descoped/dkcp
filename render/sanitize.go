@@ -30,21 +30,27 @@ const maxKeyLength = 64
 const (
 	// ReasonNotInSchema: the render schema has no such field.
 	ReasonNotInSchema = "not_in_schema"
-	// ReasonUnknownKind: the kind is not a kind of the specification.
+	// ReasonUnknownKind: the specification does not define the kind.
 	ReasonUnknownKind = "unknown_kind"
-	// ReasonContentHashMismatch: the content does not have the declared hash, or could not be hashed.
+	// ReasonContentHashMismatch: the digest of the content differs from the
+	// declared content_hash, or the content could not be hashed.
 	ReasonContentHashMismatch = "content_hash_mismatch"
-	// ReasonInvalidValue: the value does not have the type or the form of its field.
+	// ReasonInvalidValue: the value does not have the type or the format of its
+	// field.
 	ReasonInvalidValue = "invalid_value"
-	// ReasonValueTooLong: the text is longer than MaxTextLength.
+	// ReasonValueTooLong: the text exceeds 2,000 Unicode code points
+	// (MaxTextLength).
 	ReasonValueTooLong = "value_too_long"
-	// ReasonOverLimit: the list of triggers was cut to what a consumer reads (SPEC.md §4.9).
+	// ReasonOverLimit: the list of triggers was truncated to the consumer limits
+	// (SPEC §4.9).
 	ReasonOverLimit = "over_limit"
-	// ReasonDuplicateUnitID: the unit repeats the id of an earlier unit.
+	// ReasonDuplicateUnitID: the unit has the same id as an earlier unit.
 	ReasonDuplicateUnitID = "unit_duplicate_id"
-	// ReasonSensitivityAboveMax: the unit is above the consumer's ceiling, or names a unit that is.
+	// ReasonSensitivityAboveMax: the sensitivity of the unit exceeds the
+	// configured ceiling, or the value refers to such a unit.
 	ReasonSensitivityAboveMax = "sensitivity_above_max"
-	// ReasonCompositionResolved: the composition block was resolved, and its result is what is rendered.
+	// ReasonCompositionResolved: the composition block was resolved, and the
+	// output contains its result.
 	ReasonCompositionResolved = "composition_resolved"
 )
 
@@ -52,8 +58,9 @@ const (
 const (
 	// ReasonImperativeMood: the imperative lint flagged the text (SPEC.md §16.3).
 	ReasonImperativeMood = "imperative_mood"
-	// ReasonUnsafeCharacters: the text holds a control character, a bidirectional control or an invisible
-	// character, so what a person reviews is not what an agent reads.
+	// ReasonUnsafeCharacters: the text contains a control character, a
+	// bidirectional control or an invisible character, so a reviewer and an
+	// agent could read different text.
 	ReasonUnsafeCharacters = "unsafe_characters"
 )
 

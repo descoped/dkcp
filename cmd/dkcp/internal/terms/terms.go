@@ -8,10 +8,9 @@ import (
 	"github.com/descoped/dkcp/query"
 )
 
-// CodeNoSearchTerm: a question or a list of terms was given and holds no
-// search term: it is empty, or punctuation only. Without terms every unit
-// matches, so such a query would answer a question that was lost with every
-// unit.
+// CodeNoSearchTerm: the question or list of terms contains no keyword: it is
+// empty, or contains only punctuation. It is rejected, because a query without
+// terms matches every unit.
 const CodeNoSearchTerm = "no_search_term"
 
 // ScorerAuto asks for the default scorer of the terms, see [Of].

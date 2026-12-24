@@ -12,59 +12,59 @@ type Code string
 
 // The codes of a model output that the checks refuse.
 const (
-	// CodeMalformedOutput: the answer is not the JSON the schema describes,
-	// or the provider itself says that the output broke the schema or the
-	// form of a tool call.
+	// CodeMalformedOutput: the response is not the JSON that the schema
+	// describes, or exceeds 256 KiB, or the provider reports that the output
+	// violates the schema or the format of a tool call.
 	CodeMalformedOutput Code = "malformed_output"
-	// CodeUnexpectedOutput: the response holds something that is not the
-	// answer that was asked for: a block in the provider's own form, a tool
-	// call that no tool was given for, media, or an ending that is not the
-	// end of an answer. Nothing of such a response is used.
+	// CodeUnexpectedOutput: the response contains something other than the
+	// requested output: a provider-specific block, a call to a tool that was not
+	// offered, media, or an unexpected finish reason. The whole response is
+	// rejected.
 	CodeUnexpectedOutput Code = "unexpected_output"
-	// CodeOutputTruncated: the model stopped at the output token limit.
+	// CodeOutputTruncated: the response was truncated at the output token limit.
 	CodeOutputTruncated Code = "output_truncated"
-	// CodeOutputFiltered: the provider withheld the answer.
+	// CodeOutputFiltered: the provider withheld the response.
 	CodeOutputFiltered Code = "output_filtered"
-	// CodeUnknownField: the answer has a field the schema does not have.
+	// CodeUnknownField: the response contains a field that is not in the schema.
 	CodeUnknownField Code = "unknown_field"
-	// CodeMissingField: the answer lacks a field the schema requires.
+	// CodeMissingField: the response lacks a field that the schema requires.
 	CodeMissingField Code = "missing_field"
-	// CodeAuthorityField: the answer has a field that grants authority.
+	// CodeAuthorityField: the response contains a field that grants authority.
 	CodeAuthorityField Code = "authority_field"
-	// CodeKindNotAllowed: kind is not knowledge, schema or policy.
+	// CodeKindNotAllowed: the kind is not knowledge, schema or policy.
 	CodeKindNotAllowed Code = "kind_not_allowed"
-	// CodeUnknownValue: a value is outside the field's vocabulary.
+	// CodeUnknownValue: a value is outside the vocabulary of the field.
 	CodeUnknownValue Code = "unknown_value"
-	// CodeEmpty: a text that must say something is empty.
+	// CodeEmpty: a required text is empty.
 	CodeEmpty Code = "empty"
-	// CodeMultiline: a one-line field holds a line break.
+	// CodeMultiline: a single-line field contains a line break.
 	CodeMultiline Code = "multiline"
-	// CodeControlCharacter: a text holds a control character.
+	// CodeControlCharacter: a text contains a control character.
 	CodeControlCharacter Code = "control_character"
-	// CodeBidiCharacter: a text holds a Unicode bidirectional control.
+	// CodeBidiCharacter: a text contains a Unicode bidirectional control.
 	CodeBidiCharacter Code = "bidi_character"
-	// CodeInvisibleCharacter: a text holds a character that is not shown.
+	// CodeInvisibleCharacter: a text contains an invisible character.
 	CodeInvisibleCharacter Code = "invisible_character"
 	// CodeSurroundingSpace: a text starts or ends with white space.
 	CodeSurroundingSpace Code = "surrounding_space"
-	// CodeTooLong: a text is longer than its limit.
+	// CodeTooLong: a text exceeds its length limit.
 	CodeTooLong Code = "too_long"
-	// CodeTooMany: a list has more entries than its limit.
+	// CodeTooMany: a list has more entries than its maximum.
 	CodeTooMany Code = "too_many"
-	// CodeTooFew: a list has fewer entries than it needs.
+	// CodeTooFew: a list has fewer entries than its minimum.
 	CodeTooFew Code = "too_few"
-	// CodeDuplicate: not_for or a list of eval questions has the same entry
+	// CodeDuplicate: not_for or a list of test questions contains the same entry
 	// twice, or a question is in both lists.
 	CodeDuplicate Code = "duplicate"
 	// CodeImperative: the imperative lint flagged a text.
 	CodeImperative Code = "imperative"
-	// CodeInconsistent: the parts of the answer contradict each other.
+	// CodeInconsistent: the parts of the response contradict each other.
 	CodeInconsistent Code = "inconsistent"
-	// CodeQuestionCopied: a trigger or a not_for entry of a tuning is one of
-	// the questions it was asked to fix, and no term of the document.
+	// CodeQuestionCopied: a proposed trigger or not_for entry is a copy of one
+	// of the test questions, not a term of the document.
 	CodeQuestionCopied Code = "question_copied"
-	// CodeRoundTrip: the drafted unit, written as YAML and read back, is not
-	// the unit that was written. Nothing is repaired.
+	// CodeRoundTrip: the drafted unit changes when it is written as YAML and
+	// parsed again. The draft is rejected without repair.
 	CodeRoundTrip Code = "round_trip"
 )
 
@@ -138,23 +138,22 @@ func (e *RefusedError) Has(code Code) bool {
 
 // Codes of calls the client did not make.
 const (
-	// CodeDryRun: the client is in dry-run mode.
+	// CodeDryRun: the client is in dry-run mode and sent no request.
 	CodeDryRun Code = "dry_run"
-	// CodeMaxCalls: the client has made as many calls as it may.
+	// CodeMaxCalls: the client reached its limit of LLM calls (MaxCalls).
 	CodeMaxCalls Code = "max_calls"
-	// CodeNotConfigured: a setting of the provider is missing or cannot be
-	// used: the provider, the model, the API key or the reasoning effort is
-	// not set or not known, or the provider has no chat or no embeddings.
+	// CodeNotConfigured: a provider setting is missing or invalid: the provider,
+	// the model, the API key or the reasoning effort. The code also applies when
+	// the provider does not support chat completions or embeddings.
 	CodeNotConfigured Code = "not_configured"
-	// CodeHeldBack: the unit's own policy does not let its content be sent.
+	// CodeHeldBack: the policy of the unit denies sending its content.
 	CodeHeldBack Code = "held_back"
-	// CodeManifestUnreadable: the manifest around the unit cannot be read, or
-	// the unit has no id or no path, so a draft could not be checked.
+	// CodeManifestUnreadable: the manifest of the unit cannot be read, or the
+	// unit has no id or no path, so a draft could not be validated.
 	CodeManifestUnreadable Code = "manifest_unreadable"
-	// CodeSurroundTooLarge is a reason of CodeManifestUnreadable: there are
-	// more other units, or more depends_on entries in them, than this
-	// package writes into the manifest a draft is checked in. Nothing of
-	// that manifest was written.
+	// CodeSurroundTooLarge: a reason of manifest_unreadable: the manifest has
+	// more than 10,000 other units, or more than 50,000 depends_on entries in
+	// them. A draft cannot be validated in a manifest of that size.
 	CodeSurroundTooLarge Code = "surround_too_large"
 )
 
@@ -191,36 +190,35 @@ func IsDryRun(err error) bool {
 
 // Codes of a call that failed at the provider or on the way to it.
 const (
-	// CodeRateLimited: the provider's rate limit refused the call, also
-	// after the retries of llm-client. A later call can succeed.
+	// CodeRateLimited: the provider rejected the call because of its rate limit,
+	// also after the retries of llm-client. A later call can succeed.
 	CodeRateLimited Code = "rate_limited"
-	// CodeQuotaExhausted: the account's credit, spend or billing limit is
-	// reached. It is never retried, and a later call cannot succeed until
-	// the account changes. A caller that makes many calls should stop at
-	// this code; this package has no batch and stops nothing itself.
+	// CodeQuotaExhausted: the account reached its credit, spend or billing
+	// limit. The call is not retried, and later calls fail until the account
+	// changes. A caller with many calls should stop at this code; the author
+	// package has no batch and does not stop by itself.
 	CodeQuotaExhausted Code = "quota_exhausted"
-	// CodeRequestFiltered: the provider's content policy refused the
-	// request. (CodeOutputFiltered is an answer that was withheld.)
+	// CodeRequestFiltered: the content policy of the provider rejected the
+	// request. A withheld response has the code output_filtered.
 	CodeRequestFiltered Code = "request_filtered"
-	// CodeContextExceeded: the request is larger than the model's context
-	// window.
+	// CodeContextExceeded: the request exceeds the context window of the model.
 	CodeContextExceeded Code = "context_exceeded"
-	// CodeProviderTimeout: the provider did not answer in time.
+	// CodeProviderTimeout: the provider did not respond before the timeout.
 	CodeProviderTimeout Code = "provider_timeout"
-	// CodeProviderTransient: the provider or the connection failed in a way
-	// that a later call can get past.
+	// CodeProviderTransient: the provider or the connection had a temporary
+	// failure. A later call can succeed.
 	CodeProviderTransient Code = "provider_transient"
-	// CodeProviderStatus: the provider refused the call, as for a wrong key
-	// or a model it does not have.
+	// CodeProviderStatus: the provider rejected the call, for example because of
+	// an invalid API key or an unknown model.
 	CodeProviderStatus Code = "provider_status"
-	// CodeProviderConfiguration: the request cannot be sent to this provider
-	// or model as it is configured. No call was made.
+	// CodeProviderConfiguration: the configured provider or model cannot accept
+	// the request, or a text is empty or too long to embed. No call was made.
 	CodeProviderConfiguration Code = "provider_configuration"
-	// CodeProviderParse: the provider's response could not be read.
+	// CodeProviderParse: the response of the provider could not be parsed.
 	CodeProviderParse Code = "provider_parse"
-	// CodeCallCancelled: the caller's context ended the call.
+	// CodeCallCancelled: the context of the caller ended the call.
 	CodeCallCancelled Code = "call_cancelled"
-	// CodeProviderError: any other failure of the call.
+	// CodeProviderError: the call failed for any other reason.
 	CodeProviderError Code = "provider_error"
 )
 
