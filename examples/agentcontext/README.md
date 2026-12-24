@@ -27,7 +27,8 @@ steps, and each refusal has a stable code:
    hash, the path, the size, and a unit that names a manifest. A unit that is not UTF-8 text is held back too.
 
 The result has the context as `{Source, Content}` pairs, the units that were held back, the units that the query left
-out, and the warnings. Nothing is dropped without a code. The units of `testdata/knowledge.yaml` show it:
+out, and the warnings. Nothing is dropped without a code. A unit that is held back has used its place in the limit and
+its part of the budget, because the query runs before anything is loaded. The units of `testdata/knowledge.yaml` show it:
 
 | Unit | Result |
 |---|---|
