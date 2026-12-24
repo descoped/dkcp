@@ -43,8 +43,8 @@ func TestDamageNeverRaises(t *testing.T) {
 	hits, lowered := map[string]int{}, map[string]int{}
 	granted, defects := map[string]int{}, map[string]int{}
 	failures := 0
-	for range rounds {
-		doc, defect := generate(r)
+	for round := range rounds {
+		doc, defect := generate(r, round)
 		before := observe(t, encode(t, doc))
 		for key, v := range before {
 			if v > 0 {
@@ -498,16 +498,16 @@ var repairs = map[string][]string{
 }
 
 // generate writes a manifest that is mostly right, because damage shows only
-// where something was granted. A third have one defect of repairs, which is
-// returned.
-func generate(r *rand.Rand) (doc obj, defect string) {
-	if r.IntN(3) == 0 {
+// where something was granted. Every third round has one defect of repairs, which
+// is returned; they take turns, so that each comes up in a short run too.
+func generate(r *rand.Rand, round int) (doc obj, defect string) {
+	if round%3 == 0 {
 		var names []string
 		for name := range repairs {
 			names = append(names, name)
 		}
 		sort.Strings(names)
-		defect = names[r.IntN(len(names))]
+		defect = names[round/3%len(names)]
 	}
 	pick := func(s ...string) string { return s[r.IntN(len(s))] }
 	one := func(n int) bool { return r.IntN(n) == 0 }
