@@ -135,6 +135,8 @@ All notable changes to this project are recorded here. The format follows
   strings is refused with `invalid_arguments`.
 - `dkcp mcp`: the bearer token is compared exactly. A token file or variable loses one line break at its end and
   nothing else; a space around the token was dropped before and is refused now.
+- `dkcp mcp`: a message with a character around it that is not JSON white space, such as a form feed, is answered
+  with `parse_error`; the session ended without an answer before.
 - `dkcp mcp`: ids, trust reasons and error texts of the catalog are cleaned and bounded in the log and in a start
   error, as they are in a result.
 - `dkcp mcp`: a panic while a request runs ends that request with `internal_error` and not the server.

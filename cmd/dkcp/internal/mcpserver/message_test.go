@@ -43,6 +43,9 @@ func TestScreen(t *testing.T) {
 		{"a request", ping("7"), "", "", false},
 		{"a notification", `{"jsonrpc":"2.0","method":"notifications/initialized"}`, "", "", false},
 		{"white space around it", " \t" + ping("7") + "\r", "", "", false},
+		{"a form feed before it", "\f" + ping("7"), CodeParseError, "null", true},
+		{"a no-break space after it", ping("7") + "\u00a0", CodeParseError, "null", true},
+		{"a form feed alone", "\f", CodeParseError, "null", true},
 		{"the same key in two objects", `{"jsonrpc":"2.0","id":7,"method":"ping","params":{"a":{"k":1},"b":{"k":1},"id":1,"method":2}}`, "", "", false},
 		{"keys that differ in case", `{"jsonrpc":"2.0","id":7,"method":"ping","ID":8}`, "", "", false},
 
@@ -424,6 +427,7 @@ func FuzzScreen(f *testing.F) {
 	f.Add([]byte(`{"jsonrpc":"2.0","id":7,"method":"ping","\u006dethod":"x"}`))
 	f.Add([]byte(nested(maxMessageDepth + 1)))
 	f.Add([]byte("\xff{}"))
+	f.Add([]byte("\f{\"jsonrpc\":\"2.0\",\"method\":\"\"}"))
 	f.Add([]byte(`{"jsonrpc":"2.0","id":7,"method":"ping","Method":"x","param\u017f":{},"PARAMS":{},"ID":8}`))
 	f.Fuzz(func(t *testing.T, data []byte) {
 		r := screen(data)

@@ -85,7 +85,7 @@ func messageTooLarge() *messageRefusal {
 // screen checks one message, or one batch, and returns nil when the SDK may
 // read it. raw has at most maxMessageBytes.
 func screen(raw []byte) *messageRefusal {
-	raw = bytes.TrimSpace(raw)
+	raw = trimJSON(raw)
 	if !utf8.Valid(raw) || !json.Valid(raw) {
 		return &messageRefusal{rpcCode: jsonrpc.CodeParseError, code: CodeParseError, broken: true,
 			message: "the message is not JSON in UTF-8"}
@@ -131,6 +131,11 @@ func screen(raw []byte) *messageRefusal {
 	}
 	return nil
 }
+
+// trimJSON removes the white space of JSON (RFC 8259 section 2) from both
+// ends. bytes.TrimSpace also removes a form feed and U+00A0, for example,
+// which the SDK then finds in the message and cannot read.
+func trimJSON(raw []byte) []byte { return bytes.Trim(raw, " \t\r\n") }
 
 // screenOne checks what is one JSON value and has no key twice.
 func screenOne(raw []byte) *messageRefusal {
@@ -325,7 +330,7 @@ func (r *screenedReader) next() error {
 		if errors.Is(err, bufio.ErrBufferFull) {
 			continue
 		}
-		if len(bytes.TrimSpace(line)) > 0 {
+		if len(trimJSON(line)) > 0 {
 			refusal := screen(line)
 			if refusal != nil {
 				if werr := r.refuse(refusal); werr != nil {
