@@ -1,0 +1,44 @@
+# References to a unit that stands later in the file (finding IR2). `overview` names `overview-short` as its
+# summary, and `api-v2` names `api-v1` as the unit that contradicts it. Both exist.
+kcp_version: "0.34"
+project: forward-reference
+version: "1.0.0"
+
+units:
+  - id: overview
+    path: docs/overview.md
+    intent: "How is the service built?"
+    scope: global
+    audience: [agent]
+    hints:
+      token_estimate: 9000
+      summary_available: true
+      summary_unit: overview-short
+
+  - id: overview-short
+    path: docs/overview-short.md
+    intent: "How is the service built, in short?"
+    scope: global
+    audience: [agent]
+    hints:
+      token_estimate: 300
+
+  - id: api-v2
+    path: docs/api-v2.md
+    intent: "How is an expense submitted with version 2?"
+    scope: global
+    audience: [agent]
+    discovery:
+      verification_status: observed
+      confidence: 0.7
+      contradicted_by: api-v1
+
+  - id: api-v1
+    path: docs/api-v1.md
+    intent: "How is an expense submitted with version 1?"
+    scope: global
+    audience: [agent]
+    discovery:
+      verification_status: observed
+      confidence: 0.7
+      contradicted_by: api-v2

@@ -1,0 +1,10 @@
+{
+  "_note": "Finding IR4. The spec's own text: SPEC.md:2838-2839, 'A validator SHOULD warn when `deprecated: true` is declared but no other unit declares `supersedes: <this-unit-id>`.' The condition is not in the list of SPEC.md:3668-3692. The manifest is valid and has a warning.",
+  "valid": true,
+  "errors": [],
+  "warnings": [
+    "non-empty"
+  ],
+  "unit_count": 1,
+  "relationship_count": 0
+}

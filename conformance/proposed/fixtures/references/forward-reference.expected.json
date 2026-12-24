@@ -1,0 +1,9 @@
+{
+  "_note": "Finding IR2. The spec's own text: SPEC.md:3685 warns for a `discovery.contradicted_by` that references 'an unknown unit id', and an id declared later in the file is not unknown; the example at SPEC.md:3314-3328 has such a reference. For `summary_unit`, SPEC.md:2660 warns when `summary_available: true` has 'no matching summary_unit', and here it has one. So the manifest is valid and produces no warning.",
+  "valid": true,
+  "errors": [],
+  "warnings": [],
+  "warning_count": 0,
+  "unit_count": 4,
+  "relationship_count": 0
+}
