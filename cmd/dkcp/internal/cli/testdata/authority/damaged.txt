@@ -1,0 +1,39 @@
+damaged.yaml: 2 units reported, 1 not governed and left out
+dkcp enacts nothing and grants nothing: this is what the manifest declares, and a runtime decides
+scale: observe < explain < suggest < prepare < commit
+the manifest is invalid; a consumer that refuses it gives no unit any authority [manifest_invalid]
+error authority_level_unknown (unit deploy)
+
+deploy (skill)
+  level:          none: no authority [authority_level_unknown]
+  declared level: unreadable or empty
+  bound by:       its own level
+  permissions:
+    read              denied             (declared initiative, cap denied)
+    summarize         denied             (default initiative, cap denied)
+    modify            denied             (declared initiative, cap denied)
+    share_externally  denied             (default denied, cap denied)
+    execute           denied             (declared requires_approval, cap denied)
+  load_eligible:  not granted [unit_not_eligible]
+  allowed:        tools "git", "a, b"; paths "docs/**"
+  prohibited:     paths unreadable in part or whole
+  spend:          at most 20.5 EUR a purchase, from "acme"
+  error authority_field_unreadable: load_eligible
+  error action_scope_unreadable: deny.paths
+
+release (playbook)
+  level:          none: no authority [authority_level_unknown]
+  declared level: suggest
+  permissions:
+    read              denied             (default initiative, cap denied)
+    summarize         denied             (declared denied, cap denied)
+    modify            denied             (default denied, cap denied)
+    share_externally  denied             (default denied, cap denied)
+    execute           denied             (default denied, cap denied)
+  load_eligible:  not granted [playbook_step_target_ineligible, authority_level_unknown]
+  allowed:        nothing
+  prohibited:     tools "sh"
+  steps:          1, 0 inline
+  error playbook_step_target_ineligible at steps[0]: deploy
+  error authority_level_unknown at steps[0]
+  error action_scope_unreadable at steps[0]: deploy

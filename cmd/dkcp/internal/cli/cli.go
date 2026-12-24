@@ -59,6 +59,7 @@ func New(version string, stdin io.Reader, stdout, stderr io.Writer) *App {
 func commands() []*Command {
 	return []*Command{
 		acceptCommand(),
+		authorityCommand(),
 		checkCommand(),
 		explainCommand(),
 		hashCommand(),

@@ -7,9 +7,12 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/descoped/dkcp/authority"
+	"github.com/descoped/dkcp/cmd/dkcp/internal/catalog"
 	"github.com/descoped/dkcp/cmd/dkcp/internal/terms"
 	"github.com/descoped/dkcp/cmd/dkcp/internal/usage"
 	"github.com/descoped/dkcp/diag"
+	"github.com/descoped/dkcp/governance"
 	"github.com/descoped/dkcp/integrity"
 	"github.com/descoped/dkcp/query"
 	"github.com/descoped/dkcp/scaffold"
@@ -94,6 +97,7 @@ func TestExitCodeRule(t *testing.T) {
 
 	// The manifest, in each command that reads one.
 	manifestCommands := map[string][]string{
+		"authority":    {"authority"},
 		"validate":     {"validate"},
 		"hash --check": {"hash", "--check"},
 		"sign":         {"sign", "--key", "key.pem"},
@@ -114,6 +118,20 @@ func TestExitCodeRule(t *testing.T) {
 	add("hash --check: a manifest the reader refuses", no, CodeManifestInvalid, "hash", "--check", "bad.yaml")
 	add("sign: a manifest the reader refuses", no, CodeManifestInvalid, "sign", "--key", "key.pem", "bad.yaml")
 	add("sign: a key id in the manifest that cannot be used", no, string(signature.ReasonKeyIDInvalid), "sign", "--key", "key.pem", "keyid.yaml")
+
+	// The authority a manifest gives. An error that takes authority away is a
+	// "no" about the manifest; a unit that an include may supply is no answer.
+	writeFile(t, "ceiling.yaml", strings.Replace(projectManifest("kind: skill"), "units:\n", "grant_ceiling: commit\nunits:\n", 1))
+	writeFile(t, "grant.yaml", projectManifest("kind: skill", "load_eligible: yes"))
+	add("authority: a manifest the reader refuses", no, CodeManifestInvalid, "authority", "bad.yaml")
+	add("authority: a grant_ceiling that cannot be read", no, string(governance.CodeCeilingUnreadable), "authority", "ceiling.yaml")
+	add("authority: a grant that cannot be read", no, string(authority.CodeFieldUnreadable), "authority", "grant.yaml")
+	add("authority: an id that no unit has", no, CodeUnitUnknown, "authority", "--unit", "nope")
+	add("authority: an id that no unit has, beside an include", cannot, catalog.CodeCompositionNotResolved, "authority", "--unit", "nope", "remote.yaml")
+	add("authority: an empty id", cannot, CodeUsage, "authority", "--unit", "")
+	add("authority: two manifests", cannot, CodeUsage, "authority", "knowledge.yaml", "gone.yaml")
+	add("authority: a time that is none", cannot, CodeTimeInvalid, "authority", "--now", "yesterday")
+	add("authority: an empty time", cannot, CodeUsage, "authority", "--now", "")
 
 	// A question. The manifest is what it is asked of.
 	add("query: a question no unit answers", no, CodeNoResults, "query", "zeppelin")
@@ -288,13 +306,13 @@ func TestExitCodeRule(t *testing.T) {
 	add("stats: a time that is none", cannot, CodePeriodInvalid, "stats", "--db", "empty.db", "--since", "soon")
 	add("stats: an argument it does not take", cannot, CodeUsage, "stats", "--db", "empty.db", "extra")
 
-	for _, command := range []string{"validate", "hash", "keygen", "sign", "verify", "query", "render", "explain", "stats", "sync", "check", "accept", "init"} {
+	for _, command := range []string{"validate", "hash", "keygen", "sign", "verify", "query", "render", "explain", "stats", "sync", "check", "accept", "init", "authority"} {
 		add(command+": a flag it does not have", cannot, CodeUsage, command, "--nope")
 	}
 
 	// jsonCommands print one JSON document with --json; the exit code and
 	// the code must be the same there.
-	jsonCommands := map[string]bool{"validate": true, "hash": true, "verify": true, "query": true, "render": true, "stats": true, "sync": true, "check": true, "accept": true}
+	jsonCommands := map[string]bool{"validate": true, "hash": true, "verify": true, "query": true, "render": true, "stats": true, "sync": true, "check": true, "accept": true, "authority": true}
 	for _, tc := range rows {
 		t.Run(tc.name, func(t *testing.T) {
 			if tc.linked && !links {
@@ -346,7 +364,7 @@ func TestExitCodeRule(t *testing.T) {
 // command that can answer "no", and a command that cannot says so.
 func TestEveryHelpStatesTheExitCodeRule(t *testing.T) {
 	for command, answers := range map[string]bool{
-		"validate": true, "hash": true, "sign": true, "verify": true, "explain": true, "stats": true, "query": true, "render": true, "sync": true, "check": true, "accept": true, "init": true, "keygen": false,
+		"validate": true, "hash": true, "sign": true, "verify": true, "explain": true, "stats": true, "query": true, "render": true, "sync": true, "check": true, "accept": true, "init": true, "authority": true, "keygen": false,
 	} {
 		_, help, _ := run(t, "help", command)
 		if !strings.Contains(help, "exit codes:\n  0  ") || !strings.Contains(help, "\n  2  the command could not do what was asked") {

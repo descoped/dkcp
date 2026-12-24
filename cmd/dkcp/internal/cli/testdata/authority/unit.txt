@@ -1,0 +1,14 @@
+knowledge.yaml: 1 unit reported
+dkcp enacts nothing and grants nothing: this is what the manifest declares, and a runtime decides
+scale: observe < explain < suggest < prepare < commit
+
+guide (knowledge)
+  level:          prepare
+  declared level: not declared
+  bound by:       grant_ceiling source "org", grant_ceiling source "task"
+  permissions:
+    read              initiative         (declared initiative, cap initiative)
+    summarize         initiative         (default initiative, cap initiative)
+    modify            requires_approval  (declared initiative, cap requires_approval)
+    share_externally  denied             (default denied, cap requires_approval)
+    execute           requires_approval  (declared requires_approval, cap requires_approval)

@@ -87,6 +87,18 @@ type UnitReport struct {
 	Diagnostics []Diagnostic
 }
 
+// SpendLimit returns the most one purchase may cost, and false when no
+// purchase can pass: the unit declares no spend, or no max_spend that is a
+// number and not negative.
+func (u UnitReport) SpendLimit() (float64, bool) {
+	if u.Spend == nil || !u.Spend.MaxSpend.Set || badAmount(u.Spend.MaxSpend.Value) {
+		return 0, false
+	}
+	return u.Spend.MaxSpend.Value, true
+}
+
+func badAmount(v float64) bool { return math.IsNaN(v) || math.IsInf(v, 0) || v < 0 }
+
 // Denied reports whether an error took the unit's authority away: one in the
 // authority declarations of the manifest, or one on the unit itself. A unit
 // that was given little is not denied.
@@ -251,7 +263,7 @@ func checkScope(s *governance.Scope, report func(governance.Code, governance.Sev
 
 // checkSpend reports a spend that holds every purchase because of an error.
 func checkSpend(s *governance.Spend, report func(governance.Code, governance.Severity, int, string)) {
-	if v := s.MaxSpend.Value; s.MaxSpend.Set && (math.IsNaN(v) || math.IsInf(v, 0) || v < 0) {
+	if s.MaxSpend.Set && badAmount(s.MaxSpend.Value) {
 		report(governance.CodeSpendAmountInvalid, governance.SeverityError, -1, "max_spend")
 	}
 	if len(s.AllowedVendors) > governance.MaxVendors {

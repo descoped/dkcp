@@ -1,0 +1,269 @@
+{
+  "file": "damaged.yaml",
+  "verdict": "withheld",
+  "notice": "dkcp enacts nothing and grants nothing: this is what the manifest declares, and a runtime decides",
+  "scale": [
+    "observe",
+    "explain",
+    "suggest",
+    "prepare",
+    "commit"
+  ],
+  "units": [
+    {
+      "index": 1,
+      "id": "deploy",
+      "kind": "skill",
+      "declared_level": "",
+      "status": "none",
+      "binding": [
+        {
+          "origin": "subject",
+          "id": "deploy"
+        }
+      ],
+      "reasons": [
+        "authority_level_unknown"
+      ],
+      "permissions": [
+        {
+          "action": "read",
+          "declared": "initiative",
+          "written": true,
+          "cap": "denied",
+          "effective": "denied"
+        },
+        {
+          "action": "summarize",
+          "declared": "initiative",
+          "written": false,
+          "cap": "denied",
+          "effective": "denied"
+        },
+        {
+          "action": "modify",
+          "declared": "initiative",
+          "written": true,
+          "cap": "denied",
+          "effective": "denied"
+        },
+        {
+          "action": "share_externally",
+          "declared": "denied",
+          "written": false,
+          "cap": "denied",
+          "effective": "denied"
+        },
+        {
+          "action": "execute",
+          "declared": "requires_approval",
+          "written": true,
+          "cap": "denied",
+          "effective": "denied"
+        }
+      ],
+      "eligible": false,
+      "refusals": [
+        "unit_not_eligible"
+      ],
+      "allow": {
+        "tools": [
+          "git",
+          "a, b"
+        ],
+        "paths": [
+          "docs/**"
+        ],
+        "capabilities": [],
+        "unreadable": []
+      },
+      "deny": {
+        "tools": [],
+        "paths": [],
+        "capabilities": [],
+        "unreadable": [
+          "paths"
+        ]
+      },
+      "spend": {
+        "max_spend": 20.5,
+        "currency": "EUR",
+        "allowed_vendors": [
+          "acme"
+        ]
+      },
+      "steps": 0,
+      "inline_steps": 0,
+      "diagnostics": [
+        {
+          "code": "authority_field_unreadable",
+          "severity": "error",
+          "step": null,
+          "subject": "load_eligible"
+        },
+        {
+          "code": "action_scope_unreadable",
+          "severity": "error",
+          "step": null,
+          "subject": "deny.paths"
+        }
+      ]
+    },
+    {
+      "index": 2,
+      "id": "release",
+      "kind": "playbook",
+      "declared_level": "suggest",
+      "status": "none",
+      "binding": [],
+      "reasons": [
+        "authority_level_unknown"
+      ],
+      "permissions": [
+        {
+          "action": "read",
+          "declared": "initiative",
+          "written": false,
+          "cap": "denied",
+          "effective": "denied"
+        },
+        {
+          "action": "summarize",
+          "declared": "denied",
+          "written": true,
+          "cap": "denied",
+          "effective": "denied"
+        },
+        {
+          "action": "modify",
+          "declared": "denied",
+          "written": false,
+          "cap": "denied",
+          "effective": "denied"
+        },
+        {
+          "action": "share_externally",
+          "declared": "denied",
+          "written": false,
+          "cap": "denied",
+          "effective": "denied"
+        },
+        {
+          "action": "execute",
+          "declared": "denied",
+          "written": false,
+          "cap": "denied",
+          "effective": "denied"
+        }
+      ],
+      "eligible": false,
+      "refusals": [
+        "playbook_step_target_ineligible",
+        "authority_level_unknown"
+      ],
+      "allow": {
+        "tools": [],
+        "paths": [],
+        "capabilities": [],
+        "unreadable": []
+      },
+      "deny": {
+        "tools": [
+          "sh"
+        ],
+        "paths": [],
+        "capabilities": [],
+        "unreadable": []
+      },
+      "spend": null,
+      "steps": 1,
+      "inline_steps": 0,
+      "diagnostics": [
+        {
+          "code": "playbook_step_target_ineligible",
+          "severity": "error",
+          "step": 0,
+          "subject": "deploy"
+        },
+        {
+          "code": "authority_level_unknown",
+          "severity": "error",
+          "step": 0,
+          "subject": ""
+        },
+        {
+          "code": "action_scope_unreadable",
+          "severity": "error",
+          "step": 0,
+          "subject": "deploy"
+        }
+      ]
+    }
+  ],
+  "units_not_governed": 1,
+  "findings": [
+    {
+      "code": "authority_level_unknown",
+      "severity": "error",
+      "kind": "unit",
+      "id": "deploy",
+      "subject": "deploy"
+    }
+  ],
+  "diagnostics": [
+    {
+      "code": "wrong_type",
+      "severity": "warning",
+      "message": "expected true or false, got \"yes\"; the value is not read: a field that limits takes its most restrictive value, any other field counts as not declared",
+      "path": "units[1].load_eligible",
+      "unit": "deploy",
+      "line": 24,
+      "column": 20
+    },
+    {
+      "code": "wrong_type",
+      "severity": "warning",
+      "message": "expected text, got a list; the value is not read: a field that limits takes its most restrictive value, any other field counts as not declared",
+      "path": "units[1].authority_level",
+      "unit": "deploy",
+      "line": 27,
+      "column": 22
+    },
+    {
+      "code": "deny_empty",
+      "severity": "warning",
+      "message": "the deny block forbids nothing",
+      "path": "units[1].action_scope.deny",
+      "unit": "deploy",
+      "line": 33,
+      "column": 9
+    },
+    {
+      "code": "deny_malformed",
+      "severity": "error",
+      "message": "the deny block must be a mapping of lists of text; an entry that cannot be read would forbid nothing",
+      "path": "units[1].action_scope.deny",
+      "unit": "deploy",
+      "line": 33,
+      "column": 9
+    },
+    {
+      "code": "wrong_type",
+      "severity": "warning",
+      "message": "expected a list, got \"docs/secrets\"; the value is not read: a field that limits takes its most restrictive value, any other field counts as not declared",
+      "path": "units[1].action_scope.deny.paths",
+      "unit": "deploy",
+      "line": 33,
+      "column": 16
+    },
+    {
+      "code": "eligible_playbook_ineligible_step",
+      "severity": "error",
+      "message": "the playbook is eligible but unit \"deploy\", which this step uses, is not",
+      "path": "units[2].steps[0].uses",
+      "unit": "release",
+      "line": 45,
+      "column": 27
+    }
+  ]
+}

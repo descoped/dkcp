@@ -575,3 +575,12 @@ All notable changes to this project are recorded here. The format follows
   manifest, and `retrieval_url_missing` for a fetched manifest with a `serving.manifest` list and no retrieval URL.
 - `trust`: the warning `serving_url_not_declared` is given at every tier, and `OriginOf` gives the value
   `trust.RefusedOrigin` for a remote it cannot read.
+- `dkcp authority`: reports what a manifest lets an agent do with each governed unit: the declared and the effective
+  authority level, the sources that bind it, the permission for each standard action with its cap, the scope, the
+  prohibitions, the spend limit and every error. It enacts nothing and grants nothing. Exit code 1 means that an error
+  took authority away.
+- `authority`: reads the governance declarations of a manifest into the inputs of `governance`. A field that is written
+  and cannot be read takes authority away; it is never read as absent.
+- `governance`: `Tokens.Unreadable`, `Ceiling.Unreadable` and `Declarations.Unreadable` say that a list, a
+  `grant_ceiling` or an entity is declared and cannot be read (`action_scope_unreadable`, `grant_ceiling_unreadable`,
+  `authority_entity_unreadable`).
