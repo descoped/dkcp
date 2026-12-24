@@ -6,6 +6,7 @@ import (
 	"slices"
 
 	"github.com/descoped/dkcp/manifest"
+	"github.com/descoped/dkcp/sync"
 )
 
 // Limits on the facts about the manifest that one request carries.
@@ -89,14 +90,16 @@ func sourceOf(f Framed) Source {
 
 // The values that mark a unit a model has drafted (SPEC.md §4.18). The
 // command that writes a draft into the manifest sets them, so that any KCP
-// tool reads the unit as a claim and not as verified.
+// tool reads the unit as a claim and not as verified. They are declared in
+// package sync, which takes this block out again when a person accepts the
+// unit.
 const (
 	// DiscoveryStatus is discovery.verification_status of a drafted unit.
-	DiscoveryStatus = "declared"
+	DiscoveryStatus = sync.DraftVerificationStatus
 	// DiscoverySource is discovery.source of a drafted unit.
-	DiscoverySource = "llm_inference"
+	DiscoverySource = sync.DraftSource
 	// DiscoveryConfidence is discovery.confidence of a drafted unit.
-	DiscoveryConfidence = 0.6
+	DiscoveryConfidence = sync.DraftConfidence
 )
 
 // facts is the JSON of the context block.

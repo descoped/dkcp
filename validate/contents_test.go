@@ -51,15 +51,16 @@ func TestContents(t *testing.T) {
 		directory bool
 		crlf      bool
 		reason    string
+		exists    bool
 	}{
-		{"a.md", integrity.SHA256, 3, false, false, ""},
-		{"a.md", integrity.SHA512, 3, false, false, ""},
-		{"d", integrity.SHA256, 8, true, false, ""},
-		{"crlf.md", integrity.SHA256, 3, false, true, ""},
+		{"a.md", integrity.SHA256, 3, false, false, "", true},
+		{"a.md", integrity.SHA512, 3, false, false, "", true},
+		{"d", integrity.SHA256, 8, true, false, "", true},
+		{"crlf.md", integrity.SHA256, 3, false, true, "", true},
 		{reason: "does not exist"},
-		{reason: "includes the manifest"},
-		{reason: "names a directory"},
-		{reason: ".git"},
+		{reason: "includes the manifest", exists: true},
+		{reason: "names a directory", exists: true},
+		{reason: ".git", exists: true},
 	}
 	if len(got) != len(want) {
 		t.Fatalf("%d contents, want %d", len(got), len(want))
@@ -67,7 +68,7 @@ func TestContents(t *testing.T) {
 	for i, w := range want {
 		g := got[i]
 		if w.reason != "" {
-			if !strings.Contains(g.Reason, w.reason) || g.Limited || !g.Digest.IsZero() || g.Size != 0 {
+			if !strings.Contains(g.Reason, w.reason) || g.Limited || !g.Digest.IsZero() || g.Size != 0 || g.Exists != w.exists {
 				t.Errorf("unit %d: %+v, want the reason %q", i, g, w.reason)
 			}
 			continue
@@ -76,7 +77,7 @@ func TestContents(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if g != (validate.UnitContent{Digest: digest, Size: w.size, Directory: w.directory, CRLF: w.crlf}) {
+		if g != (validate.UnitContent{Digest: digest, Size: w.size, Directory: w.directory, CRLF: w.crlf, Exists: w.exists}) {
 			t.Errorf("unit %d: %+v", i, g)
 		}
 	}

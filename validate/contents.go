@@ -28,6 +28,10 @@ type UnitContent struct {
 
 	// Reason says in words why the content was not read.
 	Reason string
+	// Exists is true when the path names a file or a directory that could be
+	// opened, also when Reason says why it has no digest: a directory that
+	// holds the manifest is there, and no hash of it could be right.
+	Exists bool
 	// Limited is true when the reason is a limit of the run or its
 	// context, and not the unit: a run with more room may read it.
 	Limited bool
@@ -93,6 +97,14 @@ func (f *fileChecker) withhold(reason ownText) {
 	}
 }
 
+// withholdExisting is withhold for content that is there and could be read,
+// and of which no digest would be stable.
+func (f *fileChecker) withholdExisting(reason ownText) {
+	if f.contents != nil {
+		f.contents[f.current] = UnitContent{Reason: string(reason), Exists: true}
+	}
+}
+
 // limited records that a limit or the context kept the unit from being read.
 func (f *fileChecker) limited() {
 	if f.contents != nil {
@@ -113,7 +125,7 @@ func (f *fileChecker) readContent(u *manifest.Unit, where loc, e *entry, clean s
 			// None is added: RFC-0019 §3.2 calls such a directory "not a
 			// suitable hash target", and its size is as volatile.
 			if !hasHash {
-				f.withhold(ownText("the directory holds " + name + ", so its hash and its size change with every commit"))
+				f.withholdExisting(ownText("the directory holds " + name + ", so its hash and its size change with every commit"))
 				return
 			}
 			f.c.warnf(diag.HashCoversVCSMetadata, atBlock(declared.hash.Block), where.field("content_hash"),
@@ -134,11 +146,11 @@ func (f *fileChecker) readContent(u *manifest.Unit, where loc, e *entry, clean s
 			f.c.errorf(diag.HashCoversManifest, atBlock(declared.hash.Block), where.field("content_hash"),
 				"the content at %q includes the manifest or its signature file, so the hash would have to cover itself", clean)
 		}
-		f.withhold("the content includes the manifest or its signature file, so a hash or a size would have to cover itself")
+		f.withholdExisting("the content includes the manifest or its signature file, so a hash or a size would have to cover itself")
 	case run.code != "":
 		f.notVerified(u, where, ownText(run.detail))
 	default:
-		f.contents[f.current] = UnitContent{Digest: run.observed, Size: run.size, Directory: e.info.IsDir(), CRLF: run.crlf}
+		f.contents[f.current] = UnitContent{Digest: run.observed, Size: run.size, Directory: e.info.IsDir(), CRLF: run.crlf, Exists: true}
 	}
 }
 
@@ -149,4 +161,33 @@ func unknownDigest(a integrity.Algorithm) integrity.Digest {
 		return integrity.Digest{Algorithm: a}
 	}
 	return integrity.Digest{Algorithm: a, Value: strings.Repeat("0", len(empty.Value))}
+}
+
+// SignatureFile applies the rules about the signature file beside the
+// manifest, those of Validate with a root, and returns the content of the
+// file when it is a well-formed envelope and nil otherwise. It is for a tool
+// that goes on to compare the envelope with the bytes of the manifest: the
+// tool and the validator then agree on which file that is and on its limits.
+//
+// Options.Root must be set. When it cannot be used, the diagnostics hold the
+// error root_unusable.
+func SignatureFile(m *manifest.Manifest, opts Options) (envelope []byte, ds []diag.Diagnostic) {
+	if m == nil {
+		return nil, nil
+	}
+	c := newChecker(m, opts)
+	var f *fileChecker
+	problem := ownText("no root directory was given")
+	if opts.Root != nil {
+		f, problem = newFileChecker(c)
+	}
+	if problem != "" {
+		c.errorf(diag.RootUnusable, pos{}, loc{}, "the signature file was not looked for: %s", problem)
+		return nil, c.diags.Diagnostics()
+	}
+	if f.root != opts.Root {
+		defer f.root.Close()
+	}
+	envelope = f.checkSignatureFile()
+	return envelope, c.diags.Diagnostics()
 }

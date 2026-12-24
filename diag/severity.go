@@ -218,6 +218,21 @@ var rules = map[Code]rule{
 	SyncTotalIncomplete:      {severity: SeverityInfo},
 	SyncTotalNotComputed:     {severity: SeverityWarning},
 	SyncCompositionNotSynced: {severity: SeverityInfo},
+	AcceptRefused:            {severity: SeverityError},
+	AcceptUnitUnknown:        {severity: SeverityError},
+	AcceptUnitRepeated:       {severity: SeverityError},
+	AcceptContentMissing:     {severity: SeverityError},
+	AcceptDiscoveryKept:      {severity: SeverityInfo},
+
+	// codes_drift.go
+	ComputedFieldAbsent: {severity: SeverityError},
+	ComputedFieldStale:  {severity: SeverityError},
+	UnlistedFile:        {severity: SeverityError},
+	UnitStale:           {severity: SeverityError},
+	UnitNotReviewed:     {severity: SeverityWarning},
+	UnitContentChanged:  {severity: SeverityWarning},
+	SignatureStale:      {severity: SeverityError},
+	SignatureNotChecked: {severity: SeverityWarning},
 
 	// codes_composition.go
 	CompositionCycle:             {severity: SeverityError},

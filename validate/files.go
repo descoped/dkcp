@@ -415,7 +415,7 @@ func (f *fileChecker) checkUnit(i int, u *manifest.Unit, where loc) {
 			c.warnf(diag.PathIsDirectory, here, pathLoc,
 				"the path %q names a directory; write a trailing slash if a directory is meant", written)
 			if f.contents != nil {
-				f.withhold("the path names a directory, and the unit does not say that a directory is meant")
+				f.withholdExisting("the path names a directory, and the unit does not say that a directory is meant")
 				return
 			}
 		}
