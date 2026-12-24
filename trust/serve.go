@@ -137,7 +137,8 @@ type UnitDecision struct {
 //
 // The answer is an upper bound: what the trust tier and the unit's own declarations allow at most. A server may
 // be stricter and often is. dkcp's MCP server does not serve the content of a skill at all, whatever the grant
-// says, and it applies the unit's access level, sensitivity and authority, which are not rules of this package.
+// says, and it applies the unit's access level and sensitivity and what its author says against loading
+// (manifest.LoadLimits), which are not rules of this package.
 // No caller may serve what ForUnit refuses.
 //
 // The decision for one unit does not depend on any other unit or on the order of units in the manifest, apart

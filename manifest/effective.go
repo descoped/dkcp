@@ -310,9 +310,10 @@ func (m *Manifest) EffectiveDelegation(u *Unit) Delegation {
 
 // EffectiveCompliance is the unit's compliance block with every field it
 // does not set taken from the root block (SPEC §3.5: "per-unit compliance
-// values override root"). Its sensitivity limits: a value that is written
-// and cannot be read, or a block that is not a mapping, reads as
-// restricted.
+// values override root"). Two of its fields limit: a sensitivity that is
+// written and cannot be read is restricted, and a list of restrictions that
+// cannot be read in full is every restriction the specification defines. A
+// block that is not a mapping reads as both.
 func (m *Manifest) EffectiveCompliance(u *Unit) Compliance {
 	return mergeFields(restrictCompliance(u.Compliance), restrictCompliance(m.Compliance))
 }
@@ -346,9 +347,10 @@ func (m *Manifest) EffectiveSensitivity(u *Unit) Opt[string] {
 // unknown fields are the unit block's when it was written, the root block's
 // otherwise.
 //
-// A field named in keepInvalid, at any level, inherits only when it is
-// absent: written with a value of the wrong type, it stays invalid in the
-// result.
+// A field that is written with a value of the wrong type takes the root
+// value, and stays invalid when the root has none. A field named in
+// keepInvalid, at any level, inherits only when it is absent: written with a
+// value of the wrong type, it always stays invalid in the result.
 func mergeFields[T any](unit, root Opt[T], keepInvalid ...string) T {
 	u, uok := unit.Get()
 	r, rok := root.Get()
@@ -374,7 +376,11 @@ func mergeStruct(uv, rv reflect.Value, keepInvalid []string) {
 		}
 		unitValue, set := unitField.get()
 		if !set {
-			if unitField.absent() || !slices.Contains(keepInvalid, name) {
+			// Where the root has nothing to give, a value that cannot be read
+			// stays as it is: turned into an absent one, nobody could tell
+			// that something was written.
+			inherits := !rv.Field(i).Addr().Interface().(optional).absent() && !slices.Contains(keepInvalid, name)
+			if unitField.absent() || inherits {
 				uv.Field(i).Set(rv.Field(i))
 			}
 			continue

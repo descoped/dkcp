@@ -22,7 +22,7 @@ draft, err := client.Draft(ctx, author.DraftInput{
     Project: "parcel-api",
     Unit: author.Unit{
         ID: "retries", Path: "docs/retries.md", Content: content,
-        Policy: author.Policy{Indexing: unitIndexing, Access: unitAccess, Sensitivity: unitSensitivity},
+        Policy: author.PolicyOf(m, unit), // the parsed manifest and its unit
     },
     Others: []author.Other{{ID: "overview", Intent: "What is parcel-api?"}},
 })
@@ -57,24 +57,32 @@ names another) and handed to llm-client. It is not stored, logged or printed.
 | A drafted unit is read as a manifest file is read: written as YAML, parsed under the normal limits, validated. A diagnostic it adds refuses the draft with the validator's code | `offer.go`, `Violation.Validator` |
 | A model never grants: an answer with a field that grants or widens is refused whole, and the unit a draft offers has the drafted fields, the `discovery` block, the review marker and nothing else | `Fields` has none; `authority_field`; `round_trip` |
 | Every drafted unit carries `x-dkcp-review: draft` | `ReviewMarker`, `Draft.YAML`, `Draft.Parsed` |
-| A unit's own `indexing`, `access` and `sensitivity` decide whether it may be sent; every operation asks | `MaySend` in `policy.go`, `Unit.Policy`, `Client.IncludeSensitive` |
+| What the manifest declares about a unit decides whether it may be sent; every operation asks, and a unit without a policy is not sent | `PolicyOf` and `MaySend` in `policy.go`, `Unit.Policy`, `Client.IncludeSensitive` |
 | The same request costs nothing the second time. The cache key covers every input of the request digest: content, prompt, model, the project, the other units, the current fields and the request settings | `Cache` and `CacheKey` in `cache.go` |
 | A dry run counts the calls and bytes of a batch and sends nothing | `Client.DryRun`, `Client.Usage` |
 | A prompt has a version that is part of the request | `prompt.go`, `TestPromptPins` |
 
 ## Which units are held back
 
-`MaySend` decides from a unit's `indexing`, `access` and `sensitivity` whether its content may be sent to a model.
-The caller passes the effective values: the unit's own, or the manifest's root default. This is the whole rule. A
-unit is held back when one or more rows apply:
+`PolicyOf` reads from the manifest what a unit declares, root defaults included, and `MaySend` decides from that
+whether the content may be sent to a model. A caller cannot fill a `Policy` itself: the zero value holds the unit back
+with `policy_missing`. For a unit that the manifest does not have yet, pass an empty `manifest.Unit`: the root defaults
+apply to it. A unit is held back when one or more rows apply:
 
 | Field | Held back for | Not held back for |
 |---|---|---|
+| `authority.read` | `denied`, `requires_approval` | `initiative` |
+| `delegation` | `max_depth: 0`, `human_in_the_loop.required: true` | any other |
+| `compliance.restrictions` | every restriction, each with its own code; `human-approval-required` counts as an approval that is needed | |
 | `indexing`, shorthand form | `none`, `no-train`, `read-only` | `open` |
 | `indexing`, structured form | a `deny` list that names `read`, `train` or `share-externally` | a `deny` list with only `index`, `reproduce-in-response`, `cache-permanently` or `summarise` |
 | `access` | `restricted` | `public`, `authenticated` |
 | `sensitivity` | `confidential`, `restricted` | `public`, `internal` |
-| any of the three | a value the spec does not define: the shorthand of `indexing`, an entry of its `deny` list, `access` or `sensitivity` | |
+| any of them | a value that cannot be read or that the spec does not define, also an entry of the `deny` list of `indexing` | |
+
+The first three rows are `manifest.LoadLimits`, which the trusted render and the MCP server ask too. Not looked at:
+`authority.share_externally`, because it is denied for every unit that does not grant it, `compliance.data_residency`,
+because this module cannot compare its regions with those of a provider, the trust tier and the text of the document.
 
 - The `allow` list of the structured form is not read. A unit is held back for what it denies, never for what it
   leaves out of `allow`.
@@ -84,7 +92,10 @@ unit is held back when one or more rows apply:
   permission.
 - A field that is not declared does not hold a unit back.
 - `Client.IncludeSensitive` is the explicit override. `Decision.Reasons` and `NotSentError.Reasons` carry a code for
-  every row that applied, also under the override.
+  every row that applied, also under the override. It covers an approval too, so a command shows the reasons before it
+  uses it. It does not send a unit without a policy, nor one with `read_denied`: nothing lifts a denial, as in the
+  render and the MCP server. A value of `indexing` that cannot be read is `indexing_unknown` and `read_denied`, so a
+  misspelling has to be corrected in the manifest.
 
 ## Refusal codes
 
@@ -109,7 +120,7 @@ A code is stable; a message may change.
 | `dry_run`, `max_calls`, `not_configured`, `held_back` | the call was not sent (`NotSentError`) |
 | `manifest_unreadable` | the call was not sent: the manifest around the unit cannot be read, or the unit has no id or path, so a draft could not be checked. `NotSentError.Reasons` has the diagnostic codes, or `surround_too_large`: more than 10,000 other units, or more than 50,000 `depends_on` entries in them, which is refused before anything is written |
 | `rate_limited`, `quota_exhausted`, `request_filtered`, `context_exceeded`, `provider_timeout`, `provider_transient`, `provider_status`, `provider_configuration`, `provider_parse`, `call_cancelled`, `provider_error` | the call failed at the provider or on the way to it (`CallError`) |
-| `indexing_none`, `indexing_no_train`, `indexing_read_only`, `indexing_denied`, `indexing_unknown`, `access_restricted`, `access_unknown`, `sensitivity_confidential`, `sensitivity_restricted`, `sensitivity_unknown` | why a unit's content is held back (`MaySend`, `NotSentError.Reasons`) |
+| `policy_missing`, `read_denied`, `approval_required`, `restriction_no_external_llm`, `restriction_no_logging`, `restriction_no_cross_border`, `restriction_no_ai_training`, `restriction_audit_required`, `restriction_unknown`, `indexing_none`, `indexing_no_train`, `indexing_read_only`, `indexing_denied`, `indexing_unknown`, `access_restricted`, `access_unknown`, `sensitivity_confidential`, `sensitivity_restricted`, `sensitivity_unknown` | why a unit's content is held back (`MaySend`, `NotSentError.Reasons`) |
 
 ## A draft is a unit of a manifest
 

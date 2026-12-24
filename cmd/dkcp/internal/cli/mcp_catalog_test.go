@@ -91,6 +91,45 @@ func TestMCPRefusesABadManifest(t *testing.T) {
 	}
 }
 
+// TestMCPOperatorStatements: the flags with which the operator states an
+// approval and a respected restriction. A name that fits nothing is a warning,
+// because the unit that was meant stays refused.
+func TestMCPOperatorStatements(t *testing.T) {
+	limited := strings.Replace(servedManifest, "triggers: [agents]",
+		"triggers: [agents], authority: {read: requires_approval}, compliance: {restrictions: [no-external-llm, no-logging]}", 1)
+	for name, tt := range map[string]struct {
+		args           []string
+		served         bool
+		code, reported string
+	}{
+		"nothing stated":        {nil, false, "unit_approval_required", ""},
+		"approved":              {[]string{"--approved-unit", "for-agents"}, false, "unit_restriction_not_cleared", ""},
+		"one restriction":       {[]string{"--approved-unit", "for-agents", "--respects-restriction", "no-logging"}, false, "unit_restriction_not_cleared", ""},
+		"all stated":            {[]string{"--approved-unit", "for-agents", "--respects-restriction", "no-logging", "--respects-restriction", "no-external-llm"}, true, "", ""},
+		"another unit":          {[]string{"--approved-unit", "for-agent"}, false, "unit_approval_required", "an approved unit is no unit that is served"},
+		"no such restriction":   {[]string{"--respects-restriction", "no-loging"}, false, "unit_approval_required", "not one the specification defines"},
+		"only the restrictions": {[]string{"--respects-restriction", "no-logging", "--respects-restriction", "no-external-llm"}, false, "unit_approval_required", ""},
+	} {
+		t.Run(name, func(t *testing.T) {
+			path, _ := manifestTree(t, limited)
+			code, out, errOut := runSession(t, 3, append([]string{"mcp", path}, tt.args...)...)
+			if code != ExitOK || strings.Contains(out, "content for agents") != tt.served || !strings.Contains(out, tt.code) {
+				t.Errorf("code %d, stdout %s", code, out)
+			}
+			if (errOut == "") != (tt.reported == "") || !strings.Contains(errOut, tt.reported) {
+				t.Errorf("stderr %q, want %q", errOut, tt.reported)
+			}
+		})
+	}
+	path, _ := manifestTree(t, limited)
+	for _, args := range [][]string{{"--approved-unit", ""}, {"--respects-restriction", ""}, {"--respects-restriction", "human-approval-required"}} {
+		code, out, errOut := run(t, append([]string{"mcp", path}, args...)...)
+		if code != ExitUsage || out != "" || !strings.Contains(errOut, "["+mcpserver.CodeConfigInvalid+"]") {
+			t.Errorf("%q: code %d, stdout %q, stderr %q", args, code, out, errOut)
+		}
+	}
+}
+
 // TestMCPOriginForms: --origin takes the URL of the remote as well as the
 // normal form of an origin, as render does.
 func TestMCPOriginForms(t *testing.T) {

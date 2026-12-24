@@ -183,7 +183,7 @@ func TestPromptVersionIsPartOfTheRequest(t *testing.T) {
 	digest := func(p prompt) string {
 		chat := &scriptedChat{text: encode(t, validDraft())}
 		client := &Client{Chat: chat, Model: testModel}
-		m := material{frame: Frame(testUnit.Path, testUnit.Content), facts: newFacts("demo", testUnit, nil, nil)}
+		m := material{policy: testUnit.Policy, frame: Frame(testUnit.Path, testUnit.Content), facts: newFacts("demo", testUnit, nil, nil)}
 		if err := client.run(context.Background(), p, m, func([]byte) []Violation { return nil }); err != nil {
 			t.Fatal(err)
 		}

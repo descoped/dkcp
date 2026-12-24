@@ -7,9 +7,11 @@ import (
 	"io"
 	"log/slog"
 	"os"
+	"slices"
 	"sync"
 	"time"
 
+	"github.com/descoped/dkcp/manifest"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
@@ -46,6 +48,16 @@ type Config struct {
 	// Credential decides whether a client may read an access: restricted
 	// unit. With nil, restricted units are never served.
 	Credential CredentialCheck
+	// ApprovedUnits are the ids of units of the primary manifest for which
+	// the operator states that a person approved that the clients of this
+	// server load them. The content of any other unit that needs an approval
+	// is refused with unit_approval_required. There is no wildcard.
+	ApprovedUnits []string
+	// RespectedRestrictions are the processing restrictions, such as
+	// no-external-llm, that the operator states the environment of the
+	// clients respects. The content of a unit with another one is refused
+	// with unit_restriction_not_cleared.
+	RespectedRestrictions []string
 	// CallTimeout is how long one request may take, from its arrival to its
 	// answer. It also bounds each call New makes to the catalog. Zero means
 	// DefaultCallTimeout.
@@ -122,6 +134,15 @@ func New(ctx context.Context, catalog Catalog, cfg Config) (*Server, error) {
 		noDeprecated:   cfg.NoDeprecated,
 		maxBytes:       cfg.MaxContentBytes,
 		credential:     cfg.Credential,
+		approved:       cfg.ApprovedUnits,
+		respected:      cfg.RespectedRestrictions,
+	}
+	if slices.Contains(pol.approved, "") || slices.Contains(pol.respected, "") {
+		return nil, &StartError{Code: CodeConfigInvalid, Message: "an approved unit or a respected restriction has no name"}
+	}
+	if slices.Contains(pol.respected, manifest.RestrictionHumanApproval) {
+		return nil, &StartError{Code: CodeConfigInvalid, Message: manifest.RestrictionHumanApproval +
+			" is not a restriction that an environment respects: name each unit that a person approved"}
 	}
 	if cfg.SensitivityMax != "" {
 		rank, ok := sensitivityRank(cfg.SensitivityMax)
@@ -282,6 +303,17 @@ func newGate(catalog Catalog, pol policy, log *slog.Logger, sources []*source, s
 				continue
 			}
 			g.byAlias[alias] = e
+		}
+	}
+	for _, id := range pol.approved {
+		// Most likely a mistake in the name; the unit that was meant stays refused.
+		if e := g.byID[id]; e == nil || e.ref.Manifest != "" {
+			log.Warn("an approved unit is no unit that is served", "unit", logged(id))
+		}
+	}
+	for _, name := range pol.respected {
+		if !manifest.IsRestriction(name) {
+			log.Warn("a respected restriction is not one the specification defines; it counts for a unit that writes exactly this name", "restriction", logged(name))
 		}
 	}
 	return g

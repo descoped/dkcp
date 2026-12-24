@@ -30,6 +30,19 @@ const (
 	// UnitHashRequired (info): eligibility needs a verified content hash and the unit declares none (SPEC
 	// §4.21.2, C14).
 	UnitHashRequired Code = "unit_hash_required"
+	// UnitReadDenied (info): the author lets no agent load the content: authority.read is denied, indexing is none
+	// or denies read, or delegation.max_depth is 0; or one of these fields cannot be read (SPEC §4.17, §4.6c, §3.4).
+	// The MCP server refuses the content with the same code.
+	UnitReadDenied Code = "unit_read_denied"
+	// UnitApprovalRequired (info): a person must approve before an agent loads the content, and no operator stated
+	// that one did: authority.read is requires_approval, delegation.human_in_the_loop.required is true, or the
+	// restriction human-approval-required is there; or one of these fields cannot be read (SPEC §4.17, §3.4, §3.5).
+	// The MCP server refuses the content with the same code.
+	UnitApprovalRequired Code = "unit_approval_required"
+	// UnitRestrictionNotCleared (info): the unit has a processing restriction, such as no-external-llm, and no
+	// operator stated that the environment respects it; or the list of restrictions cannot be read (SPEC §3.5,
+	// §14.1). The MCP server refuses the content with the same code.
+	UnitRestrictionNotCleared Code = "unit_restriction_not_cleared"
 	// UnitDeprecated (info): the unit is deprecated, or its deprecated field cannot be read (SPEC §4.13).
 	UnitDeprecated Code = "unit_deprecated"
 	// UnitOutsideValidity (info): the unit is not valid at the instant of the render, or its validity window
@@ -38,7 +51,8 @@ const (
 	// UnitValidityNotJudged (info): the unit, or the unit that supersedes it, has a validity window and the
 	// render was given no instant.
 	UnitValidityNotJudged Code = "unit_validity_not_judged"
-	// UnitSuperseded (info): the unit that this unit names in superseded_by is active (SPEC §4.22).
+	// UnitSuperseded (info): the unit that this unit names in superseded_by is active, or the name cannot be read
+	// (SPEC §4.22).
 	UnitSuperseded Code = "unit_superseded"
 	// UnitSensitivityNotCleared (info): the unit is confidential or restricted, or its sensitivity cannot be
 	// read, and the consumer set no sensitivity ceiling that admits it (SPEC §4.12).

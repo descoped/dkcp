@@ -98,7 +98,7 @@ func scripted(text string) (*Client, *scriptedChat) {
 // The inputs most tests use: a small document in a manifest with two other
 // units, of which "overview" depends on "glossary".
 var (
-	testUnit   = Unit{ID: "auth", Path: "docs/auth.md", Content: []byte("# Authentication\n\nClients authenticate with OAuth 2.0 bearer tokens.\n")}
+	testUnit   = Unit{ID: "auth", Path: "docs/auth.md", Content: []byte("# Authentication\n\nClients authenticate with OAuth 2.0 bearer tokens.\n"), Policy: openPolicy()}
 	testOthers = []Other{
 		{ID: "overview", Intent: "What is this project?", DependsOn: []string{"glossary"}},
 		{ID: "glossary", Intent: "What do the project's terms mean?"},

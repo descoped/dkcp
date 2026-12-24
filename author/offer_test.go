@@ -237,7 +237,9 @@ func TestUnitThatCannotBeCheckedIsNotSent(t *testing.T) {
 	for i := range many {
 		many[i] = Other{ID: fmt.Sprintf("a-unit-with-a-long-id-%d", i), DependsOn: []string{"glossary"}}
 	}
-	unit := func(id, path string) Unit { return Unit{ID: id, Path: path, Content: testUnit.Content} }
+	unit := func(id, path string) Unit {
+		return Unit{ID: id, Path: path, Content: testUnit.Content, Policy: openPolicy()}
+	}
 	cases := []struct {
 		name   string
 		unit   Unit
@@ -272,7 +274,7 @@ func TestUnitThatCannotBeCheckedIsNotSent(t *testing.T) {
 	t.Run("the policy is asked first", func(t *testing.T) {
 		client, _ := scripted(encode(t, validDraft()))
 		held := unit("", "docs/auth.md")
-		held.Policy = Policy{Access: "restricted"}
+		held.Policy = policyFrom(t, "", "access: restricted")
 		_, err := client.Draft(context.Background(), DraftInput{Project: "demo", Unit: held, Others: testOthers})
 		var notSent *NotSentError
 		if !errors.As(err, &notSent) || notSent.Code != CodeHeldBack || client.Usage().HeldBack != 1 {

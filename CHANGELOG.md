@@ -578,7 +578,7 @@ All notable changes to this project are recorded here. The format follows
 - `dkcp render`: writes the render, with `--allowlist`, `--origin`, `--as-of`, `--sensitivity-max`,
   `--require-unit-hashes`, `--root`, `--out`, `--check` and `--json`. Nothing is written when the trust tier is failed.
 - `trust.Decision.DecidedFor` says whether a decision was made for a parsed manifest.
-- 34 proposed vectors for the render (`conformance/proposed/vectors/render/`) and the findings RD1 to RD19.
+- 46 proposed vectors for the render (`conformance/proposed/vectors/render/`) and the findings RD1 to RD26.
 - `dkcp render` and `dkcp mcp` no longer show a refused origin or remote, which can hold a password: the message says
   what is wrong and names the host at most. The retrieval URL in a warning has no credentials, query or fragment.
 - An IPv4-mapped IPv6 address in a remote is the IPv4 address it maps, so a pin on `192.0.2.1` covers
@@ -632,3 +632,21 @@ Corrections after a review of `sync`, `yamledit`, `scaffold` and `drift`
   collection goes with the comma after it, and a value for a last `key:` can be written together with a line below it.
 - `scaffold`: a byte order mark and a cut inside a character no longer hide a heading, a heading without a letter or
   digit is not used, a directory called `knowledge.yaml` is no manifest, and a nil context is accepted.
+
+What an author says against loading a unit now holds wherever content is handed to an agent or a model
+(findings RD20 to RD26, M30 and M31):
+
+- `manifest.LoadLimits`: whether an agent may load the content of a unit, and if not, why, from `authority.read`,
+  `indexing`, `delegation` and `compliance.restrictions`, root defaults included. `render`, `dkcp mcp` and `author` ask it.
+- `dkcp render`: such a unit is a pointer, with the reason `unit_read_denied`, `unit_approval_required` or
+  `unit_restriction_not_cleared`. `--approved-unit <id>` states that a person approved one unit, and the render records
+  it. The `--json` report names the restrictions. A `superseded_by` that cannot be read makes a pointer too. The renderer
+  is now `dkcp-render 2`, so `--check` reports an older render as different.
+- `dkcp mcp`: the content of such a unit is refused with the same codes, at every trust tier. The unit stays listed.
+  `--approved-unit <id>` and `--respects-restriction <name>` are the statements of the operator. A served unit with
+  restrictions carries the warning `restrictions_apply`, and the usage log has no read of a unit with `no-logging`.
+- `compliance.restrictions` that cannot be read counts as every restriction, in `EffectiveCompliance` and in a composed
+  manifest.
+- `author`: `Policy` has no fields to fill any more. `PolicyOf` reads it from the manifest and the unit, with
+  `authority.read`, `delegation` and every restriction, and a unit without a policy is not sent (`policy_missing`).
+  `Client.IncludeSensitive` no longer sends a unit that denies reading (`read_denied`).

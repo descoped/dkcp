@@ -14,6 +14,9 @@
 // A unit is left out as a whole only when it repeats the id of an earlier unit, or is above the sensitivity ceiling
 // the consumer set.
 //
+// What the author of a unit says against loading it is judged by manifest.LoadLimits, as in the MCP server: a unit that
+// no agent may read, that a person has to approve first or that has a processing restriction is a pointer.
+//
 // A manifest that a validator would refuse can still be rendered: the render carries only values that hold on their
 // own, and a unit whose limits cannot be read is a pointer. The specification does not make validity a condition.
 //

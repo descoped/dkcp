@@ -99,9 +99,13 @@ func runMCP(app *App, fs *flag.FlagSet, args []string) int {
 		scorer      = fs.String("scorer", terms.ScorerAuto, "how search terms are matched: "+query.ScorerGuarded+" matches short words as whole words, "+query.ScorerBaseline+" is the text of the specification, "+terms.ScorerAuto+" uses guarded for a question and baseline for explicit terms")
 		usageLog    = fs.Bool("usage-log", false, "record searches and units read in the local usage database that dkcp stats reads (default: on when $"+usage.EnvPath+" is set, which also names the file; else ~/.kcp/usage.db)")
 		usageText   = fs.Bool("usage-log-text", false, "store the text of each search in the usage database, not a keyed hash of it")
+		approved    listFlag
+		respected   listFlag
 		origins     listFlag
 		hosts       listFlag
 	)
+	fs.Var(&approved, "approved-unit", "the `id` of a unit that a person approved for the clients of this server; may be repeated. The content of any other unit that needs an approval is refused")
+	fs.Var(&respected, "respects-restriction", "the `name` of a processing restriction that the environment of the clients respects, such as no-external-llm; may be repeated. The content of a unit with any other restriction is refused, except for no-ai-training, which does not limit reading")
 	fs.Var(&origins, "allow-origin", "an Origin the HTTP transport accepts, scheme://host[:port]; may be repeated. Every other Origin is refused")
 	fs.Var(&hosts, "allow-host", "a Host the HTTP transport accepts besides the loopback names, host[:port]; may be repeated")
 
@@ -133,6 +137,9 @@ func runMCP(app *App, fs *flag.FlagSet, args []string) int {
 		NoDeprecated:    *noDeprec,
 		MaxContentBytes: *maxBytes,
 		CallTimeout:     *callTimeout,
+
+		ApprovedUnits:         approved,
+		RespectedRestrictions: respected,
 		// The protocol stream owns standard output; the log goes to
 		// standard error.
 		Logger: slog.New(slog.NewTextHandler(app.errText(), &slog.HandlerOptions{Level: slog.LevelWarn})),

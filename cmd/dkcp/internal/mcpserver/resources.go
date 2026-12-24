@@ -114,6 +114,12 @@ func (s *Server) unitResource(e *entry) *mcp.Resource {
 	if u.Deprecated {
 		lines = append(lines, "Deprecated: true")
 	}
+	if names := u.Load.Restrictions; len(names) > 0 {
+		lines = append(lines, "Restrictions: "+restrictionsText(names))
+	}
+	if r := s.gate.policy.loadRefusal(e); r != nil {
+		lines = append(lines, "Content: not served ("+r.Code+")")
+	}
 	if from := e.includedFrom(); from != "" {
 		lines = append(lines, "Included from: "+clean(from, 200))
 	}

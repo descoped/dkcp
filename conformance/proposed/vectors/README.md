@@ -232,7 +232,7 @@ in YAML is not part of a vector; `sync/testdata/golden/` holds the exact bytes t
 compatibility forms, which are kept (Form C, not Form KC), and more than thirty combining marks in a row. Form C has
 no limit there; a library that writes stream-safe text (UAX #15) inserts U+034F and is not in Form C.
 
-## `render/` (findings RD1 to RD19)
+## `render/` (findings RD1 to RD26)
 
 What a trusted render says about a manifest: which units are load eligible, what is dropped and quarantined, and the
 leaf counts. The upstream suite has no such family; upstream's own cases are an experiment, not fixtures. A vector pins
@@ -248,4 +248,4 @@ decisions and records, not the bytes of an output, because the output format is 
 | `stats` | the leaf counts, where the vector pins them |
 | `error` | in place of these: the code of a refusal |
 
-Sixteen vectors are `open`: they pin today's answer where the spec has none.
+Twenty-eight vectors are `open`: they pin today's answer where the spec has none.

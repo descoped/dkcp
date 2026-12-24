@@ -18,6 +18,7 @@ import (
 	"github.com/descoped/dkcp/cmd/dkcp/internal/codes"
 	"github.com/descoped/dkcp/diag"
 	"github.com/descoped/dkcp/integrity"
+	"github.com/descoped/dkcp/manifest"
 	"github.com/descoped/dkcp/query"
 	"github.com/descoped/dkcp/trust"
 )
@@ -254,6 +255,10 @@ type policy struct {
 	noDeprecated   bool
 	maxBytes       int64
 	credential     CredentialCheck
+	// approved are the ids of units of the primary manifest, and respected
+	// the names of processing restrictions; see Config.
+	approved  []string
+	respected []string
 }
 
 // gate holds the catalog. Nothing else in the package does, so a handler
@@ -432,7 +437,15 @@ func (g *gate) decide(ctx context.Context, p Path, e *entry, a ask) verdict {
 		v.refuse(r.Code, r.Message, nil)
 	}
 
-	// 7. Restricted access. An unknown access value is read as restricted.
+	// 7. What the author says against an agent that loads the content.
+	if r := g.policy.loadRefusal(e); r != nil {
+		v.refuse(r.Code, r.Message, r.Data)
+	}
+	if names := e.unit.Load.Restrictions; len(names) > 0 {
+		v.warnings = append(v.warnings, Warning{Code: WarnRestrictionsApply, Message: "the publisher restricts the processing of the unit's content: " + restrictionsText(names), UnitID: u.ID})
+	}
+
+	// 8. Restricted access. An unknown access value is read as restricted.
 	if isRestricted(u.Access) {
 		req := e.source.manifest.Attestation
 		switch {
@@ -457,6 +470,40 @@ func (g *gate) decide(ctx context.Context, p Path, e *entry, a ask) verdict {
 		}
 	}
 	return v
+}
+
+// loadRefusal is why the author's own limits keep the content of a unit from
+// a client, or nil. The rule is manifest.LoadLimits, which the trusted render
+// applies too. It depends on the unit and the operator's configuration only,
+// never on the request or the clock, and holds at every trust tier.
+func (p policy) loadRefusal(e *entry) *Refusal {
+	approved := e.ref.Manifest == "" && slices.Contains(p.approved, e.ref.Unit)
+	refusals := e.unit.Load.Refusals(approved, p.respected)
+	if len(refusals) == 0 {
+		return nil
+	}
+	r := codedRefusal(string(refusals[0]))
+	if refusals[0] == diag.UnitRestrictionNotCleared {
+		r.Data = map[string]any{"restrictions": cleanList(e.unit.Load.Uncleared(p.respected), maxReasonRunes)}
+	}
+	return r
+}
+
+// restrictionsText names restrictions in the words of the server: those that
+// the specification defines. Any other name is text of the publisher, and
+// only the data of a refusal carries it, for the operator who has to give it
+// to the server as it is written.
+func restrictionsText(names []string) string {
+	var known []string
+	for _, name := range names {
+		if manifest.IsRestriction(name) {
+			known = append(known, name)
+		}
+	}
+	if len(known) < len(names) {
+		known = append(known, "a restriction that the specification does not define")
+	}
+	return strings.Join(known, ", ")
 }
 
 // refuse records the first reason the content is not served.
@@ -919,19 +966,22 @@ func meaning(code string) string {
 // readMessages words the refusals of a read that a client meets. A code that
 // is not here has a general message.
 var readMessages = map[string]string{
-	integrity.CodeMismatch:             "the unit's content does not match its declared content_hash",
-	integrity.CodeAlgorithmUnsupported: "the unit declares a content_hash in an algorithm this server does not implement",
-	integrity.CodeValueMalformed:       "the unit's declared content_hash cannot be read",
-	integrity.CodeNotFound:             "there is no file at the unit's path",
-	integrity.CodeNotRegular:           "the unit's path does not name a file",
-	trust.CodeUnitPathMissing:          "the unit has no usable path",
-	trust.CodeKindNeverServed:          "a unit of this kind is a pointer and has no content to serve",
-	trust.CodeKindUnknown:              "the unit's kind is not known, so its content is not served",
-	trust.CodeKindRequiresGrant:        "a skill or a playbook is served only when it declares load_eligible: true",
-	trust.CodeGrantWithoutActionScope:  "the unit declares load_eligible without an action_scope, so its content is not served",
-	trust.CodeGrantRequiresTrusted:     "a skill or a playbook is served only from a manifest with the trust tier trusted",
-	string(diag.UnitIncludeGrant):      "the unit is a skill or a playbook of an included manifest, whose load_eligible does not count, so its content is not served",
-	string(diag.UnitIncludeUnverified): "the unit is from an included manifest that no manifest_hash verifies, so its content is not served",
+	integrity.CodeMismatch:                 "the unit's content does not match its declared content_hash",
+	integrity.CodeAlgorithmUnsupported:     "the unit declares a content_hash in an algorithm this server does not implement",
+	integrity.CodeValueMalformed:           "the unit's declared content_hash cannot be read",
+	integrity.CodeNotFound:                 "there is no file at the unit's path",
+	integrity.CodeNotRegular:               "the unit's path does not name a file",
+	trust.CodeUnitPathMissing:              "the unit has no usable path",
+	trust.CodeKindNeverServed:              "a unit of this kind is a pointer and has no content to serve",
+	trust.CodeKindUnknown:                  "the unit's kind is not known, so its content is not served",
+	trust.CodeKindRequiresGrant:            "a skill or a playbook is served only when it declares load_eligible: true",
+	trust.CodeGrantWithoutActionScope:      "the unit declares load_eligible without an action_scope, so its content is not served",
+	trust.CodeGrantRequiresTrusted:         "a skill or a playbook is served only from a manifest with the trust tier trusted",
+	string(diag.UnitReadDenied):            "the publisher lets no agent load the unit's content",
+	string(diag.UnitApprovalRequired):      "a person must approve before an agent loads the unit's content, and the operator of this server has not stated that one did",
+	string(diag.UnitRestrictionNotCleared): "the publisher restricts the processing of the unit's content, and the operator of this server has not stated that its environment respects the restrictions",
+	string(diag.UnitIncludeGrant):          "the unit is a skill or a playbook of an included manifest, whose load_eligible does not count, so its content is not served",
+	string(diag.UnitIncludeUnverified):     "the unit is from an included manifest that no manifest_hash verifies, so its content is not served",
 }
 
 // readRefusal is the refusal for an error of Catalog.Read. The code of an
