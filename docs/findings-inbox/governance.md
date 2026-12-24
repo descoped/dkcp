@@ -59,6 +59,19 @@ as the most restrictive value.
 | GA-41 | Nesting: no depth limit because the depth is none | One code for every use of a playbook; cycles reported besides | confirms the spec |
 | GA-42 | `prohibited_attempt_events.unit_id` for an inline step | Nothing recorded here; the row needs NULL. No vector: the finding is about a recorded field, not a decision | adds to G1 |
 | GA-43 | A run without concurrency: what it may do while a step waits | It acts on one step or waits on one; a later step is pending also with its own request pending; records that show otherwise are refused | adds to G1 |
+| GA-44 | A `grant_ceiling` that binds nothing, beside a level that comes from elsewhere (review: R1) | An error in every request, for the root block and for an entity's | completes GA-3 |
+| GA-45 | What the depth of a reference chain counts (review: R5) | References only; naming a subject is not one | adds to GA-4 |
+| GA-46 | An error in a part of the manifest that the request does not reach (review: R3) | It refuses every request | adds to G3 |
+| GA-47 | An attempt that a deny entry matches, against a list in error (review: R4) | The deny match is the reason, and the error is reported beside it | adds to GA-5 |
+| GA-48 | A repeated id that nothing names (review: suspected) | Rejects the manifest for a task type and an agent, a warning for a unit; what names it is refused | adds to GA-13 |
+| GA-49 | A reference that is declared and empty (review: suspected) | It is declared: two fields beside a level, and alone a reference to nothing | adds to GA-13 |
+| GA-50 | The scope of a step with both `uses` and `action` (review: R7) | The unit's deny list and allowlist apply. Open | adds to GA-27 |
+| GA-51 | A tool or capability token has no form (review: suspected) | Exact strings, as GA-6. Open, with a proposed grammar | adds to GA-6 |
+| GA-52 | `secrets/**` does not match the path `secrets` (review: suspected) | Read literally, as GA-7. Open | adds to GA-7 |
+| GA-53 | A grant that raises nothing (review: R11) | A warning for each cause, also with no root `grant_ceiling` | adds to GA-17 |
+| GA-54 | No limit on entities or on the union of `mandatory_sources` (review: R2) | 100,000 entities and 256 mandatory ids; one report for each block | adds to GA-4 |
+| GA-55 | A level from one scale compared on another (review: R6) | Refused | adds to GA-1 |
+| GA-56 | A validator and an evaluator of one manifest disagree on what is an error (review: "the rules exist twice") | Each difference is listed and tested; one was a defect of the validator | adds to G2 |
 
 ## 2. Authority level and `grant_ceiling`
 
@@ -120,7 +133,8 @@ as the most restrictive value.
   minimum cannot be raised by any single input" (`SPEC.md:1469-1470`), because giving such a block its first
   binding source raises the result. A test found the second effect (`TestEvaluateASourceNeverRaises`).
 - **Chosen.** A declared `grant_ceiling` in which no source binds is an error: none, with
-  `grant_ceiling_no_binding_source`. Then the monotonic property holds for every manifest without errors. With no
+  `grant_ceiling_no_binding_source`. GA-44 has the case where
+  another level resolves beside the block. Then the monotonic property holds for every request. With no
   `grant_ceiling` and no declared level the result is *unconstrained*, the spec's own word (`SPEC.md:1484-1485`),
   which is not a grant of the top level (GA-21 keeps the two apart in a level check). The same reasoning for
   `mandatory_sources`: a mandatory source that is cited and resolves to no level drops the policy as surely as a
@@ -300,10 +314,11 @@ as the most restrictive value.
   reading so that the difference is visible; if upstream means gitignore semantics, the sentence must say so and
   the vectors `doublestar-slash-needs-a-slash`, `inner-doublestar-zero`, `doublestar-needs-its-slash` and
   `doublestar-inside-segment` flip.
-- **Implementation.** One pass over the pattern with a row of booleans over the path: at most
-  `len(pattern) * len(path)` steps, no backtracking, no regular expressions. Limits: 256 bytes per entry, 128
-  entries per list, 4096 bytes per token. Input over a limit is refused, in a deny list too, so an entry that is
-  not matched can never let an attempt through. A second matcher written from the rule checks it, exhaustively
+- **Implementation.** One pass over the path with a bit for each position of the pattern, five machine words: no
+  backtracking, no regular expressions. The slowest decision, 384 entries of 256 bytes against a path of 4096 bytes,
+  takes 8 ms on an Apple M5; the row of booleans before it took 340 ms (`BenchmarkDecideAtTheLimits`). Limits: 256
+  bytes per entry, 128 entries per list, 4096 bytes per token. Input over a limit is refused, in a deny list too, so
+  an entry that is not matched can never let an attempt through. A second matcher written from the rule checks it, exhaustively
   for short inputs and under fuzzing.
 - **Vectors.** The 47 `match` vectors.
 
@@ -356,7 +371,7 @@ as the most restrictive value.
   exact strings. A negative, infinite or not-a-number amount or cap is held. `max_spend` is a YAML number; a cap
   compared in binary floating point is exact only for values a float holds exactly, which the spec should note or
   avoid with a decimal string.
-- **Vectors.** `spend.json`, 13 cases.
+- **Vectors.** `spend.json`, 15 cases. A purchase that names no currency is held, also when `spend` names none.
 
 ## 4. Escalation
 
@@ -498,7 +513,7 @@ every row above has a static half that this package returns and a runtime half t
 ## 7. G3 and C2: status
 
 G3 and C2 proposed vectors for effective authority and for `action_scope` matching. Both exist now, with six
-more files for rules that turned out to be as static: 487 cases in eight files, all derived by hand. Writing them
+more files for rules that turned out to be as static: 511 cases in eight files, all derived by hand. Writing them
 changed G3 in three ways: the pattern language is not settled by "`**` crosses segments" (GA-7); the cycle rule
 cannot be pinned until the spec says where a block may stand (GA-4); and the empty minimum has to be an error for
 the "cannot be raised" property to hold (GA-3).
@@ -967,3 +982,178 @@ text, then reference code).
   `sequential-run-with-two-steps-in-flight`, `sequential-run-went-past-an-unverified-step`,
   `concurrent-run-past-an-unverified-step`; before them `one-step-at-a-time-without-concurrency`,
   `sequential-run-does-not-pass-a-running-step`, `unverified-step-holds-a-sequential-run`.
+
+## 10. From the independent review
+
+Entries that the review in [`governance-review.md`](governance-review.md) led to. Each names the review's own id.
+R8, R9 and R10 were defects of the package alone and have no entry here.
+
+### GA-44. A `grant_ceiling` that binds nothing, beside another level (R1)
+
+- **Evidence.** GA-3 makes such a block an error. The package applied that only while nothing else resolved: with
+  a step level of `explain` beside an empty block it answered `explain`, and without the step level `none`. One
+  added input raised the result, which `SPEC.md:1469-1470` says cannot happen.
+- **Chosen.** The error does not depend on the request: none, with `grant_ceiling_no_binding_source`, whatever
+  else resolves. `Check` reports it. The same holds for a block on an entity. Every added subject and inline level
+  now lowers a result or leaves it (`TestEvaluateASourceNeverRaises`). One edit can still raise it, and it is an
+  edit of the manifest: the first binding source of a block that had none repairs the error.
+- **Vectors.** `authority-level.json`: `empty-block-beside-an-inline-level`,
+  `non-binding-block-beside-a-subject-level`, `entity-block-that-binds-nothing`.
+
+### GA-45. What the depth of a reference chain counts (R5)
+
+- **Evidence.** The limit of 8 is dkcp's (GA-4). The package counted the subject of a request as the first
+  reference, so a chain that was accepted below a root source was refused below a subject.
+- **Chosen.** The limit counts references between declarations. Naming a subject is not one.
+- **Vectors.** `subject-with-eight-references-below-it`, `subject-with-nine-references-below-it`.
+
+### GA-46. An error that the request does not reach (R3)
+
+- **Evidence.** `SPEC.md:3695-3704` rejects a manifest with a reference cycle, a missing mandatory source or a
+  repeated task type or agent id. A rejected manifest has no effective level for any request. The other errors of
+  §3.13 (GA-2, GA-13) have no such sentence, and nothing says what a request gets that does not touch the error.
+- **Chosen.** Every error in the authority declarations refuses every request, with that error's code. `Check`
+  makes the value that `Evaluate` takes, so declarations that were not checked cannot be evaluated: the zero value
+  gives none with `authority_declarations_not_checked`.
+- **What it costs.** One misspelt `authority_level` on a unit that no block cites takes the authority of the whole
+  manifest away. `SPEC.md:3693` only warns about that value, so this is stricter than the spec. The other choice,
+  to refuse only the requests that reach it, makes the answer depend on which entities the caller remembered to
+  name, and a ceiling the caller did not know about is the one that goes unseen.
+- **Proposed spec change.** "A manifest that has an error in its authority declarations grants no authority", with
+  an unknown `authority_level` listed as an error at `SPEC.md:3695-3704` and not as a warning at `:3693`.
+- **Vectors.** `unknown-level-the-request-does-not-reach`, `cycle-the-request-does-not-reach`.
+
+### GA-47. A deny match against a list in error (R4)
+
+- **Evidence.** GA-5 refuses every path attempt against a list with a malformed entry. The code of that refusal
+  took the place of `action_scope_deny_match`, so a prohibited attempt was reported as a repairable form error,
+  without a `binding_source` for `prohibited_attempt_events`. `SPEC.md:2128` and `:2146` make the refusal final.
+- **Chosen.** The deny entries that can be read are matched first. A match is the reason; the error of a list is
+  reported beside it (`Decision.Fault`, `Decision.FaultPattern`). With no match the error is the reason, as before.
+  The attempt is refused either way.
+- **Vectors.** `action-scope.json`: `deny-match-beside-a-malformed-allow-entry`,
+  `deny-match-after-a-malformed-deny-entry`.
+
+### GA-48. A repeated id that nothing names (review, suspected)
+
+- **Evidence.** `SPEC.md:3704` rejects a manifest that repeats an id in `task_types[]` or `agents[]`. For a unit
+  `SPEC.md:3678` lists it as a warning: "parsers SHOULD use the first occurrence". `SPEC.md:1431` says the two rules
+  match. The package reported the id only when a source cited it.
+- **Chosen.** Reported whether or not anything names it: an error for a task type and an agent, a warning for a
+  unit. A source or a request that names a repeated id is refused for all three kinds. For a unit this differs from
+  "use the first occurrence": the first may say `commit` and the second `observe`, and a ceiling is not guessed.
+- **Proposed spec change.** Say at `SPEC.md:3678` that the first occurrence serves reading only, and that a
+  reference in a `grant_ceiling` to a repeated unit id is an error.
+- **Vectors.** `repeated-id-that-no-source-names`, `repeated-unit-id-that-no-source-names`,
+  `source-that-names-a-repeated-unit-id`.
+
+### GA-49. A reference that is declared and empty (review, suspected)
+
+- **Evidence.** RFC-0025:232 allows one of the four fields. `{authority_level: commit, unit_ref: ""}` has two, one
+  of them empty. The package could not tell an empty reference from an absent one and read a plain `commit`.
+- **Chosen.** A field that is written is declared (R3; the same reading as an empty `authority_level`, GA-2). Beside a
+  level it is a second field (`grant_ceiling_source_ambiguous`), alone it names nothing
+  (`grant_ceiling_reference_unknown`).
+- **Vectors.** `empty-reference-beside-a-level`, `empty-reference-alone`.
+
+### GA-50. The scope of a step with both `uses` and `action` (R7). Open
+
+- **Evidence.** `SPEC.md:1984` requires `uses` or `action` and does not forbid both (GA-27). An inline step is
+  scope-unbounded (`SPEC.md:2057-2059`); the effective deny of a step is the union with the used unit's
+  (`SPEC.md:2105-2110`). `CheckPlaybook` lets the unit govern. `DecideStep`, asked directly about an inline step
+  with a skill, read the step as inline and dropped the skill's deny list.
+- **Chosen.** A scope that is given applies, its deny list and its allowlist. A step is unbounded only when it has
+  no scope at all.
+- **Proposed spec change.** As GA-27: "Exactly one of `uses` and `action` MUST be present."
+- **Vectors.** `inline-step-with-a-unit-scope-deny`, `inline-step-with-a-unit-scope-not-listed`.
+
+### GA-51. A tool or capability token has no form (review, suspected). Open
+
+- **Evidence.** Tools and capabilities are compared as exact strings (GA-6), and nothing says which strings are
+  tokens. A playbook with `deny.tools: [shell]` does not refuse `Shell`, `shell ` with a trailing space, or `shell`
+  followed by a NUL byte on an inline step, where no allowlist stands behind the deny. A path has one accepted form
+  (GA-5); a tool does not.
+- **Chosen.** No change of behaviour. The three vectors pin the literal reading, so that a change is visible.
+- **Proposed rule.** Three parts:
+  1. *A grammar.* A token is 1 to 128 characters: a letter or a digit of ASCII, then letters, digits and
+     `. _ - : / @ +`. No space, no control character, nothing outside ASCII.
+  2. *Outside it, refused and never compared.* An attempted token outside the grammar is refused
+     (`action_scope_token_invalid`). An entry outside it is a validator error, and refuses every attempt on its
+     dimension, as a malformed `paths` entry does.
+  3. *Case.* A deny entry matches without regard to ASCII case. An allow entry matches exactly. A grammar of small
+     letters only would be simpler and does not work: the upstream manifests use both `Bash` and `bash`.
+- **What it would break.** Of the 594 manifests read here (the vendored suite and corpus, the proposed fixtures and
+  the upstream repository), none: all 20 distinct tokens are in the grammar. Outside them: a tool whose name has a
+  space or a character outside ASCII needs another name in the manifest; an entry with `*`, which matches nothing
+  today (GA-6), becomes an error; a manifest that denies `shell` and allows `Shell` as two tools loses the second.
+  Vectors that flip: the three below, `tool-names-are-exact-not-patterns` and `tool-deny-is-exact-too` (the reason
+  changes, the verdict stays denied or becomes denied).
+- **Vectors.** `tool-deny-and-another-case`, `tool-deny-and-a-trailing-space`, `tool-deny-and-a-nul-byte`.
+
+### GA-52. `secrets/**` does not match the path `secrets` (review, suspected). Open
+
+- **Evidence.** The entry has a literal `/` (`SPEC.md:1871-1873`), so a deny of `secrets/**` does not refuse an
+  attempt on the directory itself, such as deleting it, renaming it or replacing it with a link. The example of the
+  spec, `schema/secrets/**` (`SPEC.md:1861`), has the same gap.
+- **Chosen.** No change of behaviour: GA-7's literal reading. An author who means both writes `secrets` and
+  `secrets/**`.
+- **Proposed spec change.** "In a deny entry, `X/**` also matches `X`." In an allow entry it should not, since that
+  would allow more than was written.
+- **Vectors.** `deny-of-a-directory-content-and-the-directory`.
+
+### GA-53. A grant that raises nothing (R11)
+
+- **Evidence.** GA-17 ignores an unknown source or level in a grant with a warning. With no root `grant_ceiling` the
+  package returned before it read the grants, and gave no warning.
+- **Chosen.** The same warnings with and without a root block (`grant_unknown_source`, `grant_unknown_level`), and
+  `grant_without_source` for a grant that names no source.
+- **Vectors.** `escalation.json`: `grant-without-a-root-ceiling`, `grant-that-names-no-source`.
+
+### GA-54. Limits on the authority declarations (R2)
+
+- **Evidence.** A mandatory source must appear in every block (`SPEC.md:1478-1479`), so a check costs the number of
+  blocks times the number of mandatory ids, and so does a report that lists each one. The spec gives no limit.
+- **Chosen.** At most 100,000 entities together (`authority_entities_limit_exceeded`) and 256 distinct mandatory
+  ids (`grant_ceiling_too_many_sources`); over a limit the declarations are refused before anything is resolved. A
+  block reports the first mandatory source it lacks, and `MissingMandatory` lists them all. The work of `Check` is
+  linear in the declarations, which a test counts (`TestCheckStaysLinear`). `allowed_vendors` is limited to 256
+  (`spend_vendors_limit_exceeded`). These are limits of an implementation, so no vector pins them.
+- **Proposed spec change.** Name a number that every implementation accepts for each list, as for the depth (GA-4).
+
+### GA-55. A level from one scale compared on another (R6)
+
+- **Evidence.** `SPEC.md:1411-1413`: the minimum has a meaning only when every source shares one order. `CheckLevel`
+  took a scale and a result, and compared a rank from one with a rank from the other.
+- **Chosen.** A result knows its scale. Another scale is refused (`escalation_scale_mismatch`). Two scales are one
+  when they have the same names in the same order.
+- **Vectors.** None: the vectors give one manifest, so a mismatch cannot be written.
+
+### GA-56. A validator and an evaluator of one manifest (review, "the rules exist twice")
+
+- **Evidence.** The spec gives a severity to a validator (`SPEC.md:3662-3704`) and decisions to a runtime (§3.13 to
+  §4.3c), and does not say that a manifest a validator accepts is one the runtime can use. In dkcp the rules are in
+  two packages, `validate` and `governance`. `TestGovernanceRulesAgree` runs both on the same 6,000 generated
+  manifests and fails on a difference that is not in its list.
+- **A defect found.** `validate` read only the declared `depends_on` of a step. A step without one depends on the
+  step before it (`SPEC.md:2010-2012`), so `one` depending on `two`, where `two` declares nothing, is a cycle that a
+  validator MUST report (`SPEC.md:2081`). Fixed.
+- **Differences that stay.** Where the validator says less than the evaluator refuses:
+
+  | Difference | `validate` | `governance` |
+  |---|---|---|
+  | A level off the scale | warning (`SPEC.md:3693`) | error, no authority (GA-2) |
+  | Levels and no `authority_level_scale` | judged on the five standard levels | no level is known (GA-1) |
+  | A scale that is empty, repeats a name or has an empty one | not reported | error (GA-1) |
+  | A block that binds nothing; a mandatory source without a level; a chain that is too long | not reported | error |
+  | A `timeout` that is no duration | not reported | error (GA-31) |
+  | An unknown `on_failure` or trigger; a step without an id | warning | error (GA-31, GA-25) |
+  | A step that uses a granted skill without an `action_scope` | error on the skill only | error on the skill and the step |
+  | A `paths` entry contained in another | the same text only | also below a `**` (GA-36) |
+
+  Where they say the same in another way: a scope that cannot be verified is a notice or a warning; an error of an
+  entity is repeated on each source that names it by `governance` only; a source with two fields, one of them an
+  unknown reference, has two errors or one; a cycle through an id, a source or a dependency in error is reported by
+  `validate` only; a step with neither `uses` nor `action` is not asked about its level by `governance`; a playbook
+  without steps has an unverified scope only in `governance`. And `governance` has warnings that `validate` has not:
+  a scale that is not the standard one, a repeated source id, and nine about the steps of a playbook.
+- **Proposed spec change.** A validator MUST report as an error everything for which a runtime refuses to act.

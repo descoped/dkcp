@@ -510,7 +510,7 @@
     },
     {
       "name": "tool-deny-and-another-case",
-      "rule": "SPEC.md:1812-1819; GA-6, GA-51 (open)",
+      "rule": "SPEC.md:1857-1858; GA-6, GA-51 (open)",
       "step": {"playbook_deny": {"tools": ["shell"]}, "inline": true},
       "attempt": {"dimension": "tools", "token": "Shell"},
       "expect": {"verdict": "unbounded", "code": "action_scope_unbounded"},
@@ -518,7 +518,7 @@
     },
     {
       "name": "tool-deny-and-a-trailing-space",
-      "rule": "SPEC.md:1812-1819; GA-6, GA-51 (open)",
+      "rule": "SPEC.md:1857-1858; GA-6, GA-51 (open)",
       "step": {"playbook_deny": {"tools": ["shell"]}, "inline": true},
       "attempt": {"dimension": "tools", "token": "shell "},
       "expect": {"verdict": "unbounded", "code": "action_scope_unbounded"},
@@ -526,7 +526,7 @@
     },
     {
       "name": "tool-deny-and-a-nul-byte",
-      "rule": "SPEC.md:1812-1819; GA-6, GA-51 (open)",
+      "rule": "SPEC.md:1857-1858; GA-6, GA-51 (open)",
       "step": {"playbook_deny": {"tools": ["shell"]}, "inline": true},
       "attempt": {"dimension": "tools", "token": "shell\u0000"},
       "expect": {"verdict": "unbounded", "code": "action_scope_unbounded"},
@@ -534,7 +534,7 @@
     },
     {
       "name": "deny-of-a-directory-content-and-the-directory",
-      "rule": "SPEC.md:1812-1819; GA-7, GA-52 (open)",
+      "rule": "SPEC.md:1871-1873; GA-7, GA-52 (open)",
       "step": {"action_scope": {"paths": ["**"], "deny": {"paths": ["secrets/**"]}}},
       "attempt": {"dimension": "paths", "token": "secrets"},
       "expect": {"verdict": "allowed", "code": "action_scope_allow_match", "pattern": "**"},

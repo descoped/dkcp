@@ -744,6 +744,30 @@
       "request": {},
       "expect": {"status": "none", "binding": [{"origin": "grant_ceiling", "id": "org-policy"}], "codes": ["grant_ceiling_reference_unknown"]},
       "why": "The source declares one field, and no agent has the empty id."
+    },
+    {
+      "name": "repeated-unit-id-that-no-source-names",
+      "rule": "SPEC.md:3678; GA-48",
+      "manifest": {
+        "authority_level_scale": ["observe", "explain", "suggest", "prepare", "commit"],
+        "units": [{"id": "guide", "authority_level": "commit"}, {"id": "guide", "authority_level": "observe"}],
+        "grant_ceiling": {"sources": [{"id": "org-policy", "authority_level": "commit"}]}
+      },
+      "request": {},
+      "expect": {"status": "level", "level": "commit", "binding": [{"origin": "grant_ceiling", "id": "org-policy"}], "codes": []},
+      "why": "A repeated unit id is a warning: parsers SHOULD use the first occurrence. It does not reject the manifest, as a repeated agent id does, and nothing here names the unit."
+    },
+    {
+      "name": "source-that-names-a-repeated-unit-id",
+      "rule": "SPEC.md:3678, 1681; GA-13, GA-48",
+      "manifest": {
+        "authority_level_scale": ["observe", "explain", "suggest", "prepare", "commit"],
+        "units": [{"id": "guide", "authority_level": "commit"}, {"id": "guide", "authority_level": "observe"}],
+        "grant_ceiling": {"sources": [{"id": "regulation", "unit_ref": "guide"}]}
+      },
+      "request": {},
+      "expect": {"status": "none", "binding": [{"origin": "grant_ceiling", "id": "regulation"}], "codes": ["grant_ceiling_reference_ambiguous"]},
+      "why": "Taking the first occurrence would give commit where the second says observe. The ceiling the author meant cannot be known, so nothing is granted."
     }
   ]
 }

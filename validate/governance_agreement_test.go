@@ -473,6 +473,8 @@ func generateManifest(r *rand.Rand) obj {
 				s["id"] = ""
 			case 2:
 				delete(s, "id")
+			case 3:
+				s["id"] = fmt.Sprint("Step ", j)
 			}
 			if !one(4) {
 				s["uses"] = pick("u0", "u1", "u2", "u3", "u4", "u5", "nope")
@@ -812,7 +814,7 @@ var agreedDifferences = []difference{
 	},
 	{
 		name: "playbook warnings the validator does not have",
-		applies: onlyGovernance("a step with uses and action", "a repeated dependency", "a dependency on a later step",
+		applies: onlyGovernance("a step with uses and action", "a step id in another form", "a repeated dependency", "a dependency on a later step",
 			"a branch that the default dependency leaves out", "a step without a success_condition",
 			"on_failure: continue on a step with dependents", "a playbook scope wider than its steps",
 			"a step without a level that uses a scope"),

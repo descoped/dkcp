@@ -203,7 +203,7 @@ func TestConformanceAuthorityLevel(t *testing.T) {
 		} `json:"vectors"`
 	}
 	loadVectors(t, "authority-level.json", &file)
-	wantCount(t, "vectors", len(file.Vectors), 54)
+	wantCount(t, "vectors", len(file.Vectors), 56)
 	for _, v := range file.Vectors {
 		t.Run(v.Name, func(t *testing.T) {
 			if v.Rule == "" || v.Why == "" {

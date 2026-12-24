@@ -1,11 +1,11 @@
 # Findings from an independent review of `governance`
 
-A review of the package as it is on `main` at `58707eb`, by a reviewer who did not write it. No production code
-is changed. `SPEC.md:n` is a line in the spec at tag `v0.34.0`; `GA-n` is an entry in
+A review of the package as it was on `main` at `58707eb`, by a reviewer who did not write it. The text below is the
+review as written; [Status](#status) says what was done. `SPEC.md:n` is a line in the spec at tag `v0.34.0`; `GA-n` is an entry in
 [`governance.md`](governance.md). No reference implementation was read or run.
 
 Every entry R1 to R11 is **confirmed**: a test in
-[`governance/review_test.go`](../../governance/review_test.go) fails because of it. The tests that pass (an
+[`governance/review_test.go`](../../governance/review_test.go) failed because of it. The tests that passed (an
 independent model, tables written from the spec text, robustness checks and two fuzz targets) are in
 [`governance/review_model_test.go`](../../governance/review_model_test.go).
 
@@ -38,6 +38,28 @@ for a value the caller builds against the documentation of the fields.
 that says what was chosen.
 
 ---
+
+## Status
+
+Every finding is fixed, and its test passes. The entries (`GA-n`) are in section 10 of
+[`governance.md`](governance.md).
+
+| Finding | Done | Entry |
+|---|---|---|
+| R1 | A block that binds nothing is an error in every request, and `Check` reports it | GA-44 |
+| R2 | Limits on entities and on mandatory ids, one report for each block, work counted by a test | GA-54 |
+| R3 | `Evaluate` takes a value that only `Check` makes; an error anywhere refuses every request | GA-46 |
+| R4 | The deny match is the reason, the error of the list is beside it | GA-47 |
+| R5 | A subject is not a reference | GA-45 |
+| R6 | A result knows its scale; another scale is refused | GA-55 |
+| R7 | A scope that is given applies to an inline step | GA-50 (open in the spec) |
+| R8, R9 | Fixed before this round; the tests confirm it | |
+| R10 | `StepRefusals` returns the codes; `TestEveryRefusalHasACode` | |
+| R11 | A grant that raises nothing gives a warning | GA-53 |
+| Repeated id, empty reference, rank of `Result{}` | Fixed | GA-48, GA-49 |
+| Token form, `secrets/**` | No change of behaviour; open vectors and a proposed rule | GA-51, GA-52 |
+| The rules exist twice | A test compares the two packages; one defect in `validate` fixed | GA-56 |
+| Citation of `GrantNeedsExpiry` | Corrected | |
 
 ## Findings
 
