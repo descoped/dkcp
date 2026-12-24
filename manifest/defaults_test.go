@@ -46,6 +46,13 @@ func TestWithRootDefaultsRemembersWhoStatedAValue(t *testing.T) {
 	if level, _ := none.SensitivityForCeiling(&carried); level != SensitivityPublic {
 		t.Errorf("a visibility block that replaces the inherited one is read as the root default: %q", level)
 	}
+
+	m, u = parseUnit(t, "compliance: {sensitivity: restricted}\n", "sensitivity: internal")
+	carried = m.WithRootDefaults(u, true)
+	carried.Compliance = Some(Compliance{Sensitivity: Some(SensitivityConfidential)})
+	if level, _ := none.SensitivityForCeiling(&carried); level != SensitivityConfidential {
+		t.Errorf("a compliance block that replaces the inherited one is read as the root default: %q", level)
+	}
 }
 
 func first(level string, known bool) string {
@@ -53,6 +60,17 @@ func first(level string, known bool) string {
 		return ""
 	}
 	return level
+}
+
+// Rule: a value that cannot be read is carried as written, not as the most
+// restrictive value it is read as.
+func TestWithRootDefaultsKeepsUnreadableValues(t *testing.T) {
+	m, u := parseUnit(t, "authority: {modify: [x]}\nindexing: [open]\nvisibility: 5\nfreshness_policy: 5\n", "license: MIT")
+	carried := m.WithRootDefaults(u, true)
+	if !carried.Authority.Value().Modify.IsInvalid() || !carried.Indexing.IsInvalid() ||
+		!carried.Visibility.IsInvalid() || !carried.FreshnessPolicy.IsInvalid() {
+		t.Errorf("unreadable fields after the move: %v", carried.UnreadableFields())
+	}
 }
 
 // Rule: the source blocks are written only when they are asked for.
