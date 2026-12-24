@@ -117,8 +117,9 @@ const (
 	// WarningOriginUnknown: no origin could be derived and the allowlist has scopes, so a manifest that should be
 	// pinned is not (SPEC.md §16.2).
 	WarningOriginUnknown = "origin_unknown_pins_not_applied"
-	// WarningServingURLNotDeclared names the retrieval URL and the declared list when C22 applies.
-	WarningServingURLNotDeclared = "serving_url_not_declared"
+	// WarningServingURLNotDeclared names the retrieval URL and the declared list when C22 applies. It has the code
+	// of the reason, because it says the same thing.
+	WarningServingURLNotDeclared = string(ReasonServingURLNotDeclared)
 	// WarningSigningDeclaredEnvelopeAbsent: the manifest declares trust.content_integrity.signing.enabled and
 	// has no envelope.
 	WarningSigningDeclaredEnvelopeAbsent = "signing_declared_envelope_absent"
