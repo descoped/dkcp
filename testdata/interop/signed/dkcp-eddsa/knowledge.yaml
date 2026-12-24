@@ -1,0 +1,10 @@
+# A small manifest signed for the interoperability harness. The private key was not kept.
+kcp_version: "0.34"
+project: signed-by-dkcp-eddsa
+version: 1.0.0
+units:
+  - id: guide
+    path: guide.md
+    intent: "What does this manifest show?"
+    scope: global
+    audience: [agent]
