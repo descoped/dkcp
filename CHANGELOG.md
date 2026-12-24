@@ -757,3 +757,6 @@ The second code review, of the tools:
 - `dkcp validate`: `auth_block_missing` and `auth_only_none` read the `auth` block of the unit, which overrides the root
   block for it. A unit with its own block had a warning that no block exists.
 - Proposal 18 has the text for the answer to a federated query (FD27 to FD32).
+
+- The repository has a `knowledge.yaml` of its own, with 10 units, made with `dkcp init`. CI checks it with
+  `dkcp validate` and `dkcp check`; `just manifest` brings it up to date.

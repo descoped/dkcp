@@ -79,6 +79,7 @@ just check        # gofmt, go vet, staticcheck, go test -race in every module
 just conformance  # upstream suite and proposed fixtures
 just fmt          # format
 just generate     # the list of diagnostic codes, and the licence notices of the linked modules
+just manifest     # after a change to a document: its hash and size in knowledge.yaml
 just package      # every archive and package into dist/, unsigned; it uploads nothing (docs/packaging.md)
 ```
 
