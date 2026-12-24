@@ -10,7 +10,7 @@ order: 70
 [`.goreleaser.yaml`](../.goreleaser.yaml) in one run. `dkcp` is pure Go: one machine cross-compiles for every platform,
 and the binary has no system library dependencies.
 
-**There is no release yet.** GoReleaser cannot upload files: its release is disabled and the Homebrew cask is only
+GoReleaser cannot upload files: its release is disabled and the Homebrew cask is only
 written to `dist/`. `TestNothingCanBeUploaded` enforces this. The [release workflow](#release-workflow) creates the
 GitHub release.
 
@@ -22,7 +22,7 @@ GitHub release.
 | `dkcp_<version>_linux_<arch>.tar.gz` | all Linux distributions, amd64 and arm64 |
 | `dkcp_<version>_linux_<arch>.deb` | Debian, Ubuntu and derivatives, amd64 and arm64 |
 | `dkcp_<version>_linux_<arch>.apk` | Alpine, amd64 and arm64 |
-| `homebrew/Casks/dkcp.rb` | Homebrew cask for macOS and Linux, intended for `descoped/homebrew-tap` |
+| `homebrew/Casks/dkcp.rb` | Homebrew cask for macOS and Linux, for `descoped/homebrew-tap` |
 | `SHA256SUMS` | SHA-256 checksums of all archives and packages |
 
 Every archive and package contains the binary, `LICENSE` and `THIRD_PARTY_NOTICES.txt`. Archives also contain
@@ -121,6 +121,5 @@ to the module root. A module without a licence file is an error.
 
 ## Not yet available
 
-- **Releases.** There is no tag or download.
 - **Signatures of the Linux packages.** `apk` requires `--allow-untrusted`.
-- **Distribution channels.** The cask is not in the tap. There is no apt or apk repository.
+- **Package repositories.** There is no apt or apk repository.
