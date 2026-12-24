@@ -119,6 +119,9 @@ func (r *renderer) unit(i int, u *manifest.Unit, where string) object {
 	if r.in.Decision.Tier != trust.TierTrusted {
 		reasons = append(reasons, string(diag.UnitTierBelowTrusted))
 	}
+	if v.approved && id != "" {
+		r.approved = append(r.approved, id)
+	}
 	eligible := len(reasons) == 0
 	o = append(o, member{"load_eligible", eligible})
 	if v.governed && !eligible {
@@ -132,7 +135,8 @@ func (r *renderer) unit(i int, u *manifest.Unit, where string) object {
 	if r.attest && u.EffectiveAccess() == manifest.AccessRestricted {
 		o = append(o, member{"requires_attestation", true})
 	}
-	r.outUnits = append(r.outUnits, Unit{ID: id, Index: i, Included: r.included(i), LoadEligible: eligible, Reasons: reasons})
+	r.outUnits = append(r.outUnits, Unit{ID: id, Index: i, Included: r.included(i), LoadEligible: eligible, Reasons: reasons,
+		Restrictions: restrictionNames(v.restrictions)})
 	return o
 }
 
@@ -151,9 +155,28 @@ func (r *renderer) triggers(at string, u *manifest.Unit) object {
 	return object{{"triggers", value}}
 }
 
+// restrictionNames returns the names that a report shows. A name the specification does not define is text of the
+// author, and the report is not the place to repeat it.
+func restrictionNames(restrictions []string) []string {
+	var names []string
+	for _, name := range restrictions {
+		if !manifest.IsRestriction(name) {
+			name = "unknown"
+		}
+		if !slices.Contains(names, name) {
+			names = append(names, name)
+		}
+	}
+	return names
+}
+
 // verdict is what the rules say about one unit, before its texts are judged.
 type verdict struct {
-	reasons         []string
+	reasons []string
+	// restrictions are the processing restrictions behind the reason unit_restriction_not_cleared.
+	restrictions []string
+	// approved says that the unit needs an approval and the consumer stated one.
+	approved        bool
 	contentVerified trust.ContentVerified
 	hash            integrity.Result
 	// unknownKind says the kind is not one of the specification. governed says content of the kind is invoked
@@ -181,6 +204,13 @@ func (r *renderer) verdict(i int, u *manifest.Unit) verdict {
 		r.judgeOwn(u, &v)
 	}
 	r.hashBytes += v.hash.Bytes
+	limits := r.m.LoadLimits(u)
+	approved := slices.Contains(r.in.Options.ApprovedUnits, u.ID.Value())
+	// No restriction is cleared here: a render is read by any agent, at any model, in any place.
+	for _, code := range limits.Refusals(approved, nil) {
+		v.reasons = append(v.reasons, string(code))
+	}
+	v.restrictions, v.approved = limits.Uncleared(nil), approved && limits.NeedsApproval
 	if reason := r.sensitivityReason(u); reason != "" {
 		v.reasons = append(v.reasons, reason)
 	}
@@ -315,7 +345,12 @@ func (r *renderer) temporalReason(u *manifest.Unit) string {
 	if !active {
 		return string(diag.UnitOutsideValidity)
 	}
-	next, ok := r.first[r.m.EffectiveTemporal(u).SupersededBy.Value()]
+	successor := r.m.EffectiveTemporal(u).SupersededBy
+	if successor.IsInvalid() || u.Temporal.Value().SupersededBy.IsInvalid() {
+		// The author replaced the unit, and nobody can tell by which one.
+		return string(diag.UnitSuperseded)
+	}
+	next, ok := r.first[successor.Value()]
 	if !ok || r.first[u.ID.Value()] == next {
 		return ""
 	}

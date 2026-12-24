@@ -198,7 +198,7 @@ func checkOutput(t testing.TB, res *Result) {
 // schema passes on as a whole.
 var outputKeys = map[string]string{
 	"":             "render trust discovery project payment rate_limits serving units relationships federation sanitization",
-	"render":       "kcp_version renderer lint_rules as_of sensitivity_max source",
+	"render":       "kcp_version renderer lint_rules as_of sensitivity_max approved_units source",
 	"source":       "path sha256",
 	"trust":        "tier origin origin_evidence pinned quantum_safe_pinned reason signature provenance agent_requirements",
 	"signature":    "method algorithm quantum_safe key_id key_source status additional",

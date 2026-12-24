@@ -154,6 +154,8 @@ func TestSupersession(t *testing.T) {
 		{"successor not active yet", []string{old, unit("new", "temporal: {valid_from: \"2027-01-01\"}")}, at("2026-06-01"), nil},
 		{"successor cannot be judged", []string{old, unit("new", "temporal: {valid_from: \"2027-01-01\"}")}, temporal.Bound{}, []string{string(diag.UnitValidityNotJudged)}},
 		{"no such successor", []string{old}, temporal.Bound{}, nil},
+		{"successor in a list", []string{unit("old", "temporal: {superseded_by: [new]}"), unit("new", "")}, temporal.Bound{}, []string{string(diag.UnitSuperseded)}},
+		{"successor in a mapping", []string{unit("old", "temporal: {superseded_by: {id: new}}"), unit("new", "")}, temporal.Bound{}, []string{string(diag.UnitSuperseded)}},
 		{"itself", []string{unit("old", "temporal: {superseded_by: old}")}, temporal.Bound{}, nil},
 		{"a cycle", []string{old, unit("new", "temporal: {superseded_by: old}")}, temporal.Bound{}, []string{string(diag.UnitSuperseded)}},
 	} {
@@ -334,10 +336,12 @@ func TestOutputHoldsNoDirectory(t *testing.T) {
 
 // The settings that change the answer are in the output, so that a render can be made again (C1).
 func TestSettingsAreRecorded(t *testing.T) {
-	res := trusted(unit("u", "sensitivity: public")).with(func(s *scenario) {
+	res := trusted(unit("u", "sensitivity: public, authority: {read: requires_approval}"), unit("v", "sensitivity: public")).with(func(s *scenario) {
 		s.options.AsOf, s.options.SensitivityMax = bound(t, "2026-06-01"), "internal"
+		s.options.ApprovedUnits = []string{"v", "u"}
 	}).render(t)
-	for _, want := range []string{`as_of: "2026-06-01"`, `sensitivity_max: "internal"`} {
+	// An approval that a unit does not need changes nothing and is not recorded.
+	for _, want := range []string{`as_of: "2026-06-01"`, `sensitivity_max: "internal"`, "approved_units: [\"u\"]"} {
 		if !strings.Contains(string(res.Output), want) {
 			t.Errorf("no %s in\n%s", want, res.Output)
 		}

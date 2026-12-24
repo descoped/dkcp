@@ -1,6 +1,6 @@
 {
-  "_note": "The trusted render (SPEC §16) as decisions and records: which units are load eligible, what is dropped and quarantined, and the leaf counts. The expected values were written by hand from SPEC.md, RFC-0018 and the resolutions RD1 to RD19 of docs/spec-findings.md; no renderer produced them.",
-  "finding": "RD1 to RD19",
+  "_note": "The trusted render (SPEC §16) as decisions and records: which units are load eligible, what is dropped and quarantined, and the leaf counts. The expected values were written by hand from SPEC.md, RFC-0018 and the resolutions RD1 to RD26 of docs/spec-findings.md; no renderer produced them.",
+  "finding": "RD1 to RD26",
   "spec": "SPEC §16, §3.11, §4.21, §4.22; RFC-0018 §5, §6",
   "vectors": [
     {
@@ -1153,6 +1153,396 @@
       ],
       "quarantined": [],
       "open": true
+    },
+    {
+      "name": "read-denied",
+      "finding": "RD20",
+      "note": "SPEC §4.17: the agent MUST NOT load the content.",
+      "tier": "trusted",
+      "files": [
+        {
+          "path": "knowledge.yaml",
+          "content": "kcp_version: \"0.34\"\nproject: test\nversion: 1.0.0\nunits:\n  - {id: u, path: a.md, intent: \"About u\", scope: global, audience: [agent], authority: {read: denied}}\n"
+        },
+        {
+          "path": "a.md",
+          "content": "a\n"
+        }
+      ],
+      "open": true,
+      "units": [
+        {
+          "id": "u",
+          "load_eligible": false,
+          "content_verified": "absent",
+          "reason": "unit_read_denied"
+        }
+      ],
+      "dropped": [
+        {
+          "path": "units[0].authority",
+          "reason": "not_in_schema"
+        }
+      ],
+      "quarantined": []
+    },
+    {
+      "name": "read-denied-by-the-root",
+      "finding": "RD20",
+      "note": "The root default counts for a unit without a block of its own.",
+      "tier": "trusted",
+      "files": [
+        {
+          "path": "knowledge.yaml",
+          "content": "kcp_version: \"0.34\"\nproject: test\nversion: 1.0.0\nauthority: {read: denied}\nunits:\n  - {id: u, path: a.md, intent: \"About u\", scope: global, audience: [agent]}\n"
+        },
+        {
+          "path": "a.md",
+          "content": "a\n"
+        }
+      ],
+      "open": true,
+      "units": [
+        {
+          "id": "u",
+          "load_eligible": false,
+          "content_verified": "absent",
+          "reason": "unit_read_denied"
+        }
+      ],
+      "dropped": [
+        {
+          "path": "authority",
+          "reason": "not_in_schema"
+        }
+      ],
+      "quarantined": []
+    },
+    {
+      "name": "indexing-none",
+      "finding": "RD20",
+      "note": "SPEC §4.6c: no AI access whatsoever.",
+      "tier": "trusted",
+      "files": [
+        {
+          "path": "knowledge.yaml",
+          "content": "kcp_version: \"0.34\"\nproject: test\nversion: 1.0.0\nunits:\n  - {id: u, path: a.md, intent: \"About u\", scope: global, audience: [agent], indexing: none}\n"
+        },
+        {
+          "path": "a.md",
+          "content": "a\n"
+        }
+      ],
+      "open": true,
+      "units": [
+        {
+          "id": "u",
+          "load_eligible": false,
+          "content_verified": "absent",
+          "reason": "unit_read_denied"
+        }
+      ],
+      "dropped": [
+        {
+          "path": "units[0].indexing",
+          "reason": "not_in_schema"
+        }
+      ],
+      "quarantined": []
+    },
+    {
+      "name": "delegation-to-nobody",
+      "finding": "RD20",
+      "note": "SPEC §3.4: only the resource owner may access the unit.",
+      "tier": "trusted",
+      "files": [
+        {
+          "path": "knowledge.yaml",
+          "content": "kcp_version: \"0.34\"\nproject: test\nversion: 1.0.0\nunits:\n  - {id: u, path: a.md, intent: \"About u\", scope: global, audience: [agent], delegation: {max_depth: 0}}\n"
+        },
+        {
+          "path": "a.md",
+          "content": "a\n"
+        }
+      ],
+      "open": true,
+      "units": [
+        {
+          "id": "u",
+          "load_eligible": false,
+          "content_verified": "absent",
+          "reason": "unit_read_denied"
+        }
+      ],
+      "dropped": [
+        {
+          "path": "units[0].delegation",
+          "reason": "not_in_schema"
+        }
+      ],
+      "quarantined": []
+    },
+    {
+      "name": "read-requires-approval",
+      "finding": "RD21",
+      "note": "A person must approve first, and a render has no approval.",
+      "tier": "trusted",
+      "files": [
+        {
+          "path": "knowledge.yaml",
+          "content": "kcp_version: \"0.34\"\nproject: test\nversion: 1.0.0\nunits:\n  - {id: u, path: a.md, intent: \"About u\", scope: global, audience: [agent], authority: {read: requires_approval}}\n"
+        },
+        {
+          "path": "a.md",
+          "content": "a\n"
+        }
+      ],
+      "open": true,
+      "units": [
+        {
+          "id": "u",
+          "load_eligible": false,
+          "content_verified": "absent",
+          "reason": "unit_approval_required"
+        }
+      ],
+      "dropped": [
+        {
+          "path": "units[0].authority",
+          "reason": "not_in_schema"
+        }
+      ],
+      "quarantined": []
+    },
+    {
+      "name": "human-in-the-loop",
+      "finding": "RD21",
+      "note": "SPEC §3.4: a human MUST approve before the unit may be loaded.",
+      "tier": "trusted",
+      "files": [
+        {
+          "path": "knowledge.yaml",
+          "content": "kcp_version: \"0.34\"\nproject: test\nversion: 1.0.0\nunits:\n  - {id: u, path: a.md, intent: \"About u\", scope: global, audience: [agent], delegation: {human_in_the_loop: {required: true}}}\n"
+        },
+        {
+          "path": "a.md",
+          "content": "a\n"
+        }
+      ],
+      "open": true,
+      "units": [
+        {
+          "id": "u",
+          "load_eligible": false,
+          "content_verified": "absent",
+          "reason": "unit_approval_required"
+        }
+      ],
+      "dropped": [
+        {
+          "path": "units[0].delegation",
+          "reason": "not_in_schema"
+        }
+      ],
+      "quarantined": []
+    },
+    {
+      "name": "no-external-llm",
+      "finding": "RD22",
+      "note": "SPEC §3.5: a render does not know which model reads it.",
+      "tier": "trusted",
+      "files": [
+        {
+          "path": "knowledge.yaml",
+          "content": "kcp_version: \"0.34\"\nproject: test\nversion: 1.0.0\nunits:\n  - {id: u, path: a.md, intent: \"About u\", scope: global, audience: [agent], compliance: {restrictions: [no-external-llm]}}\n"
+        },
+        {
+          "path": "a.md",
+          "content": "a\n"
+        }
+      ],
+      "open": true,
+      "units": [
+        {
+          "id": "u",
+          "load_eligible": false,
+          "content_verified": "absent",
+          "reason": "unit_restriction_not_cleared"
+        }
+      ],
+      "dropped": [
+        {
+          "path": "units[0].compliance",
+          "reason": "not_in_schema"
+        }
+      ],
+      "quarantined": []
+    },
+    {
+      "name": "no-ai-training",
+      "finding": "RD22",
+      "note": "SPEC §3.5: limits a later use, not the loading.",
+      "tier": "trusted",
+      "files": [
+        {
+          "path": "knowledge.yaml",
+          "content": "kcp_version: \"0.34\"\nproject: test\nversion: 1.0.0\nunits:\n  - {id: u, path: a.md, intent: \"About u\", scope: global, audience: [agent], compliance: {restrictions: [no-ai-training]}}\n"
+        },
+        {
+          "path": "a.md",
+          "content": "a\n"
+        }
+      ],
+      "open": true,
+      "units": [
+        {
+          "id": "u",
+          "load_eligible": true,
+          "content_verified": "absent"
+        }
+      ],
+      "dropped": [
+        {
+          "path": "units[0].compliance",
+          "reason": "not_in_schema"
+        }
+      ],
+      "quarantined": []
+    },
+    {
+      "name": "unknown-restriction",
+      "finding": "RD23",
+      "note": "Against SPEC §3.5, which ignores the misspelled restriction and so opens the unit.",
+      "tier": "trusted",
+      "files": [
+        {
+          "path": "knowledge.yaml",
+          "content": "kcp_version: \"0.34\"\nproject: test\nversion: 1.0.0\nunits:\n  - {id: u, path: a.md, intent: \"About u\", scope: global, audience: [agent], compliance: {restrictions: [no-external-lm]}}\n"
+        },
+        {
+          "path": "a.md",
+          "content": "a\n"
+        }
+      ],
+      "open": true,
+      "units": [
+        {
+          "id": "u",
+          "load_eligible": false,
+          "content_verified": "absent",
+          "reason": "unit_restriction_not_cleared"
+        }
+      ],
+      "dropped": [
+        {
+          "path": "units[0].compliance",
+          "reason": "not_in_schema"
+        }
+      ],
+      "quarantined": []
+    },
+    {
+      "name": "approval-lifted-by-the-unit",
+      "finding": "RD24",
+      "note": "SPEC §3.4 says both that a unit may override this and that it must not relax the root.",
+      "tier": "trusted",
+      "files": [
+        {
+          "path": "knowledge.yaml",
+          "content": "kcp_version: \"0.34\"\nproject: test\nversion: 1.0.0\ndelegation: {human_in_the_loop: {required: true}}\nunits:\n  - {id: u, path: a.md, intent: \"About u\", scope: global, audience: [agent], delegation: {human_in_the_loop: {required: false}}}\n"
+        },
+        {
+          "path": "a.md",
+          "content": "a\n"
+        }
+      ],
+      "open": true,
+      "units": [
+        {
+          "id": "u",
+          "load_eligible": true,
+          "content_verified": "absent"
+        }
+      ],
+      "dropped": [
+        {
+          "path": "delegation",
+          "reason": "not_in_schema"
+        },
+        {
+          "path": "units[0].delegation",
+          "reason": "not_in_schema"
+        }
+      ],
+      "quarantined": []
+    },
+    {
+      "name": "successor-that-cannot-be-read",
+      "finding": "RD25",
+      "note": "The author says that the unit is superseded; the name is a list.",
+      "tier": "trusted",
+      "files": [
+        {
+          "path": "knowledge.yaml",
+          "content": "kcp_version: \"0.34\"\nproject: test\nversion: 1.0.0\nunits:\n  - {id: u, path: a.md, intent: \"About u\", scope: global, audience: [agent], temporal: {superseded_by: [b]}}\n"
+        },
+        {
+          "path": "a.md",
+          "content": "a\n"
+        }
+      ],
+      "open": true,
+      "units": [
+        {
+          "id": "u",
+          "load_eligible": false,
+          "content_verified": "absent",
+          "reason": "unit_superseded"
+        }
+      ],
+      "dropped": [
+        {
+          "path": "units[0].temporal",
+          "reason": "not_in_schema"
+        }
+      ],
+      "quarantined": []
+    },
+    {
+      "name": "restrictions-that-cannot-be-read",
+      "finding": "RD23",
+      "note": "Rule R3: a list that cannot be read counts as every restriction, also over the root's list.",
+      "tier": "trusted",
+      "files": [
+        {
+          "path": "knowledge.yaml",
+          "content": "kcp_version: \"0.34\"\nproject: test\nversion: 1.0.0\ncompliance: {restrictions: [no-ai-training]}\nunits:\n  - {id: u, path: a.md, intent: \"About u\", scope: global, audience: [agent], compliance: {restrictions: no-external-llm}}\n"
+        },
+        {
+          "path": "a.md",
+          "content": "a\n"
+        }
+      ],
+      "open": true,
+      "units": [
+        {
+          "id": "u",
+          "load_eligible": false,
+          "content_verified": "absent",
+          "reason": "unit_approval_required"
+        }
+      ],
+      "dropped": [
+        {
+          "path": "compliance",
+          "reason": "not_in_schema"
+        },
+        {
+          "path": "units[0].compliance",
+          "reason": "not_in_schema"
+        }
+      ],
+      "quarantined": []
     }
   ]
 }

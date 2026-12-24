@@ -21,7 +21,7 @@ import (
 const (
 	// Renderer names this renderer and the version of its rules in render.renderer. It changes whenever the output
 	// for some input changes, so that equal inputs and an equal Renderer always mean equal bytes (C1).
-	Renderer = "dkcp-render 1"
+	Renderer = "dkcp-render 2"
 	// Schema is the render schema the whitelist follows: the $id of schema/render-schema.json of the
 	// specification at v0.34.0.
 	Schema = "kcp-render-schema-0.3"
@@ -44,6 +44,10 @@ type Options struct {
 	// SensitivityMax leaves out every unit above this level, and every unit whose sensitivity is not declared or
 	// cannot be read. Empty means no ceiling: a unit marked confidential or restricted is then a pointer.
 	SensitivityMax string
+	// ApprovedUnits are the ids of the units for which the consumer states that a person approved that agents load
+	// them. It lifts the reason unit_approval_required and no other. An id that names no unit of the output refuses
+	// the render.
+	ApprovedUnits []string
 	// RequireUnitHashes makes a verified content hash a condition of load_eligible true (SPEC.md §4.21.2).
 	RequireUnitHashes bool
 	// Hasher holds the limits for the content of one unit. Its Manifest field is not read.
@@ -131,6 +135,9 @@ type Unit struct {
 	// Reasons are the codes that make the unit a pointer, in the fixed order of the rules. It is empty exactly when
 	// LoadEligible is true.
 	Reasons []string `json:"reasons,omitempty"`
+	// Restrictions are the processing restrictions behind the reason unit_restriction_not_cleared. A name the
+	// specification does not define is given as "unknown".
+	Restrictions []string `json:"restrictions,omitempty"`
 }
 
 // Count is a number of units with one reason.
@@ -205,7 +212,9 @@ type renderer struct {
 	// first is the index of the first unit with each id.
 	first map[string]int
 	// withheld holds the ids of the units above the ceiling.
-	withheld  map[string]bool
+	withheld map[string]bool
+	// approved holds the ids of the units that needed an approval and have one in Options.ApprovedUnits.
+	approved  []string
 	hashBytes int64
 	attest    bool
 	outUnits  []Unit
@@ -269,6 +278,11 @@ func newRenderer(ctx context.Context, in Input) (*renderer, error) {
 			if r.aboveCeiling(&units[i]) {
 				r.withheld[id] = true
 			}
+		}
+	}
+	for _, id := range in.Options.ApprovedUnits {
+		if _, known := r.first[id]; !known || r.withheld[id] {
+			return nil, refuse(diag.RenderOptionInvalid, "%q is approved and names no unit of the render", diag.Clip(id, 64))
 		}
 	}
 	// The requirement limits, so a value that cannot be read counts as true.

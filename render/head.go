@@ -33,12 +33,15 @@ func (r *renderer) renderBlock() object {
 		o = append(o, member{"kcp_version", v})
 	}
 	o = append(o, member{"renderer", Renderer}, member{"lint_rules", lint.Version})
-	// The two settings that change which units are eligible or present are part of what the output says.
+	// The settings that change which units are eligible or present are part of what the output says.
 	if at := r.in.Options.AsOf; !at.IsZero() {
 		o = append(o, member{"as_of", at.String()})
 	}
 	if level := r.in.Options.SensitivityMax; level != "" {
 		o = append(o, member{"sensitivity_max", level})
+	}
+	if len(r.approved) > 0 {
+		o = append(o, member{"approved_units", r.approved})
 	}
 	return append(o, member{"source", object{{"path", r.name}, {"sha256", r.source}}})
 }
