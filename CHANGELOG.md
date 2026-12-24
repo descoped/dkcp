@@ -16,7 +16,9 @@ All notable changes to this project are recorded here. The format follows
   severity changed.
 - `dkcp help`, printed messages, MCP tool descriptions and diagnostic messages: rewritten in direct technical English. No
   command, flag, code, exit code or JSON field name changed. The text output of `dkcp query` has "excluded" in place of
-  "left out", and `dkcp eval` "incorrect top result" in place of "misroutes".
+  "left out", and `dkcp eval` "incorrect top result" in place of "misroutes". The LLM commands print the outcomes
+  "excluded" (before: "held back"), "skipped" ("left"), "response rejected" ("refused"), "proposal not kept" ("not kept")
+  and "cached" ("from the cache"). The values in the JSON output are the same.
 - The Apache License 2.0 (`LICENSE`). Every archive and package holds the file, and the packages name it.
 - Repository layout: the core, `author` and `cmd/dkcp` modules.
 - The upstream conformance suite and example manifests at spec tag `v0.34.0`, vendored unchanged with checksums.

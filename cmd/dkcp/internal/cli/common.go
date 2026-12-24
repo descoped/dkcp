@@ -136,9 +136,10 @@ func withHelp(flags *flag.FlagSet, text string) {
 // never does.
 const exitCodeRule = `
 Exit code 1 is a negative result for the input. With exit code 2, there is no
-result. A manifest over the size limit of 1 MiB exits with code 1 (too_large).
-Exception: "dkcp query" and "dkcp eval", but not "dkcp eval generate", exit with
-code 2 for every manifest error.
+result. A manifest over the size limit of 1 MiB (too_large) and a signature file
+over its limit (envelope_too_large) exit with code 1. Exception:
+"dkcp query" and "dkcp eval", but not "dkcp eval generate", exit with code 2 for
+every manifest error.
 `
 
 // exitCodesHelp is the paragraph on exit codes in the help of a command.

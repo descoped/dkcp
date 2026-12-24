@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"fmt"
 	"database/sql"
 	"os"
 	"path/filepath"
@@ -581,5 +582,12 @@ func TestEveryHelpStatesTheExitCodeRule(t *testing.T) {
 		if !answers && !strings.Contains(help, "never exits with code 1") {
 			t.Errorf("%s: the help does not say that the command has no exit code 1", command)
 		}
+	}
+}
+
+// TestExitCodeRuleNamesTheManifestLimit: the help states the limit as text.
+func TestExitCodeRuleNamesTheManifestLimit(t *testing.T) {
+	if want := fmt.Sprintf("size limit of %d MiB", maxManifestBytes>>20); !strings.Contains(exitCodeRule, want) {
+		t.Errorf("the exit code rule does not contain %q:\n%s", want, exitCodeRule)
 	}
 }
