@@ -17,7 +17,7 @@ import (
 
 // This file is an independent model of a federation session, written for a
 // review from SPEC §3.6, §14.3, §16.2a and §16.4 and from the decisions FD1
-// to FD18 of docs/spec-findings.md. It works on its own small description of
+// to FD26 of docs/spec-findings.md. It works on its own small description of
 // a set of manifests and never on the types of the package, and it is
 // compared with Resolve on generated sessions.
 
@@ -35,12 +35,30 @@ type modelEntry struct {
 	mirror  string
 	pin     string
 	policy  string
+	// odd names a field that is written as oddValue, which says nothing: an
+	// empty text, a list or a mapping. The field above is then "".
+	odd, oddValue string
+	// lost is the number of things that are not mappings before the entry.
+	lost int
 }
 
 type modelDoc struct {
 	project, version string
 	units            int
 	entries          []modelEntry
+	notAList         bool // the manifests value is a mapping
+}
+
+// unreadable is the number of declarations nobody can read.
+func (d *modelDoc) unreadable() int {
+	n := 0
+	for _, e := range d.entries {
+		n += e.lost
+	}
+	if d.notAList {
+		n++
+	}
+	return n
 }
 
 // modelPage is what a site or a file holds.
@@ -72,10 +90,19 @@ func (d *modelDoc) yaml() string {
 	if len(d.entries) > 0 {
 		b.WriteString("manifests:\n")
 	}
+	if d.notAList {
+		b.WriteString("manifests: {id: a, url: \"" + site("a") + "\"}\n")
+	}
 	for _, e := range d.entries {
+		for range e.lost {
+			b.WriteString("  - just-text\n")
+		}
 		fmt.Fprintf(&b, "  - id: %q\n    url: %q\n", e.id, e.url)
 		if e.window {
 			b.WriteString("    temporal:\n      note: x\n")
+			if e.odd == "superseded_by" {
+				fmt.Fprintf(&b, "      superseded_by: %s\n", e.oddValue)
+			}
 			for _, f := range [][2]string{{"valid_from", e.from}, {"valid_until", e.until}, {"superseded_by", e.next}} {
 				if f[1] != "" {
 					fmt.Fprintf(&b, "      %s: %q\n", f[0], f[1])
@@ -84,6 +111,9 @@ func (d *modelDoc) yaml() string {
 		}
 		if e.context != nil {
 			fmt.Fprintf(&b, "    context: [%s]\n", strings.Join(e.context, ", "))
+		}
+		if e.odd != "" && e.odd != "superseded_by" {
+			fmt.Fprintf(&b, "    %s: %s\n", e.odd, e.oddValue)
 		}
 		if e.archive {
 			b.WriteString("    relationship: archive\n")
@@ -119,24 +149,53 @@ type modelSource struct {
 	pin                   PinCode
 	units                 int
 	site                  string // the site the entry names
-	final                 string // the site or file the bytes came from
+	final                 string // the site the bytes came from, "" for a file
+	read                  bool   // bytes were read for this source
+	version               string // of the manifest that was read
+	cause                 string // for a state a pin or an odd field gave
+	entry                 *modelEntry
 }
+
+// pointer reports whether the source names a manifest another one has.
+func (m *modelSource) pointer() bool { return m.state == StateAlreadyResolved || m.state == StateCycle }
 
 type modelResult struct {
 	sources              []modelSource
 	omitted, read, asked int
+	unreadable           int
 	requests             []string
-	known                string // a defect of the review the session runs into
+	withheld             map[string]bool // sites
 	doc                  map[int]*modelDoc
 	local                map[int]string // index -> directory of the mirror
 	chain                func(int) []int
 	visited              map[string]int
 }
 
+// holder is the source that has the manifest i has or names, -1 for the
+// primary manifest.
+func (r *modelResult) holder(i int) int {
+	for i >= 0 && r.sources[i].pointer() {
+		i = r.sources[i].sameAs
+	}
+	return i
+}
+
+// names is the site whose manifest the source at i has or names.
+func (r *modelResult) names(i int) string {
+	h := r.holder(i)
+	if h < 0 {
+		return "hub"
+	}
+	if final := r.sources[h].final; final != "" {
+		return final
+	}
+	return r.sources[h].site
+}
+
 // run is the model. One queue of (parent, entry) pairs is worked level by
 // level; everything is decided from the lists built so far.
 func (s *modelSession) run() *modelResult {
-	r := &modelResult{doc: map[int]*modelDoc{-1: &s.hub}, local: map[int]string{-1: "."}, visited: map[string]int{"hub": -1}}
+	r := &modelResult{doc: map[int]*modelDoc{-1: &s.hub}, local: map[int]string{-1: "."}, visited: map[string]int{"hub": -1}, withheld: map[string]bool{}}
 	r.chain = func(i int) []int {
 		out := []int{-1}
 		for ; i != -1; i = r.sources[i].parent {
@@ -156,19 +215,18 @@ func (s *modelSession) run() *modelResult {
 		budget := s.lim.MaxRequests - r.asked
 		for _, p := range parents {
 			d := r.doc[p]
+			r.unreadable += d.unreadable()
 			for i := range d.entries {
 				e := &d.entries[i]
 				if len(r.sources) == s.lim.MaxEntries {
 					r.omitted++
-					for j := range d.entries[:i] {
-						if next := d.entries[j].next; next != "" && next == e.id {
-							r.known = "R6"
-						}
-					}
 					continue
 				}
-				src := modelSource{depth: depth, parent: p, sameAs: -1, id: e.id, site: e.target}
+				src := modelSource{depth: depth, parent: p, sameAs: -1, id: e.id, site: e.target, entry: e}
 				src.state = s.static(d, i)
+				if src.state == StateEntryMalformed {
+					src.cause = e.odd + "_unreadable"
+				}
 				held, seen := r.visited[e.target]
 				followed := p == -1 || s.follow[d.project]
 				switch {
@@ -183,9 +241,6 @@ func (s *modelSession) run() *modelResult {
 					src.state, src.sameAs = StateCycle, held
 				case seen:
 					src.state, src.sameAs = StateAlreadyResolved, held
-					if e.pin != "" || (held >= 0 && r.sources[held].state == StatePinNotSatisfied) {
-						r.known = "R4"
-					}
 				case r.read == s.lim.MaxManifests, budget < 2:
 					src.state = StateLimitCount
 				default:
@@ -198,35 +253,87 @@ func (s *modelSession) run() *modelResult {
 				r.sources = append(r.sources, src)
 			}
 		}
-		// Pins of entries that share a url inside this level are judged on
-		// the read of the first.
+		// The entries of this level that name the url of a read are known
+		// before the read, so their pins judge the manifest too.
+		for _, i := range reads {
+			same := []*modelEntry{declared[i].e}
+			for j := start; j < len(r.sources); j++ {
+				if r.sources[j].state == StateAlreadyResolved && r.sources[j].sameAs == i {
+					same = append(same, declared[j].e)
+				}
+			}
+			s.readOne(r, i, same, declared[i].parent)
+		}
+		s.settle(r, start, reads)
 		parents = nil
 		for _, i := range reads {
-			src, d := &r.sources[i], declared[i]
-			s.readOne(r, i, d.e, d.parent)
-			for j := start; j < len(r.sources); j++ {
-				if r.sources[j].sameAs == i && src.state == StatePinNotSatisfied {
-					r.known = "R4"
-				}
-			}
-		}
-		for _, i := range reads {
-			src := &r.sources[i]
-			if src.final != "" && src.final != src.site && r.local[i] == "" {
-				held, seen := r.visited[src.final]
-				if !seen {
-					r.visited[src.final] = i
-				} else if held < start && src.state != StateCycle {
-					r.known = "R5"
-				}
-			}
-			if src.state.Resolved() {
+			if r.sources[i].state.Resolved() {
 				parents = append(parents, i)
 			}
 		}
 	}
 	sort.Strings(r.requests)
 	return r
+}
+
+// settle works out what the reads of a level say about each other and about
+// the sources before them: which redirects ended at a manifest that was held
+// already, and which manifests a pin withholds.
+func (s *modelSession) settle(r *modelResult, start int, reads []int) {
+	for _, i := range reads {
+		src := &r.sources[i]
+		if src.final == "" || src.final == src.site {
+			continue
+		}
+		held, seen := r.visited[src.final]
+		if !seen {
+			r.visited[src.final] = i
+		}
+		if !seen || held >= start || !src.state.Resolved() {
+			continue
+		}
+		h := r.holder(held)
+		if h >= 0 && !r.sources[h].state.Resolved() && r.sources[h].state != StatePinNotSatisfied {
+			continue
+		}
+		src.state, src.sameAs, src.units = StateAlreadyResolved, h, 0
+		if slices.Contains(r.chain(src.parent), h) {
+			src.state = StateCycle
+		}
+		r.visited[src.site] = h
+	}
+	bad := func(p PinCode) bool { return p != PinNone && p != PinSatisfied }
+	for i := start; i < len(r.sources); i++ {
+		src := &r.sources[i]
+		if src.pointer() && !src.read {
+			version, known := s.hub.version, true
+			if h := r.holder(i); h >= 0 {
+				version, known = r.sources[h].version, r.sources[h].state.Resolved() || r.sources[h].state == StatePinNotSatisfied
+			}
+			if known {
+				src.pin = modelPin(src.entry.pin, src.entry.policy, version, s.pins)
+			}
+		}
+		if s.pins && bad(src.pin) && r.names(i) != "hub" {
+			r.withheld[r.names(i)] = true
+		}
+	}
+	// One pass to find them and one to change them, so that a change does
+	// not hide what a later source names.
+	var hit []int
+	for i := range r.sources {
+		state := r.sources[i].state
+		if (state.Resolved() || state == StateAlreadyResolved) && r.withheld[r.names(i)] {
+			hit = append(hit, i)
+		}
+	}
+	for _, i := range hit {
+		src := &r.sources[i]
+		src.state, src.sameAs, src.units, src.cause = StatePinNotSatisfied, -1, 0, string(src.pin)
+		if !bad(src.pin) {
+			src.cause = CausePinElsewhere
+		}
+	}
 }
 
 // static gives the state decided from the block alone, "" when none is.
@@ -244,9 +351,15 @@ func (s *modelSession) static(d *modelDoc, i int) State {
 	if byID(e.id) != i {
 		return StateDuplicateID
 	}
+	if e.odd == "version_pin" || e.odd == "version_policy" {
+		return StateEntryMalformed
+	}
 	if !s.all {
 		if !e.holds() {
 			return StateInactiveWindow
+		}
+		if e.odd == "superseded_by" {
+			return StateEntryMalformed
 		}
 		if e.next != "" {
 			if j := byID(e.next); j >= 0 && d.entries[j].holds() {
@@ -263,8 +376,12 @@ func (s *modelSession) static(d *modelDoc, i int) State {
 	return ""
 }
 
-func (s *modelSession) readOne(r *modelResult, i int, e *modelEntry, parent int) {
-	src := &r.sources[i]
+func (s *modelSession) readOne(r *modelResult, i int, same []*modelEntry, parent int) {
+	src, e := &r.sources[i], same[0]
+	if from, ok := r.local[parent]; ok && from != "" && e.odd == "local_mirror" {
+		src.state = StateMirrorRefused
+		return
+	}
 	page, state, dir := modelPage{}, StateResolvedURL, ""
 	if from, ok := r.local[parent]; ok && from != "" && e.mirror != "" {
 		name := e.mirror
@@ -302,8 +419,9 @@ func (s *modelSession) readOne(r *modelResult, i int, e *modelEntry, parent int)
 		}
 		src.final = at
 	}
+	src.read = true
 	if page.primary {
-		src.state = StateCycle
+		src.state, src.pin = StateCycle, modelPin(e.pin, e.policy, s.hub.version, s.pins)
 		return
 	}
 	if page.doc == nil {
@@ -314,10 +432,21 @@ func (s *modelSession) readOne(r *modelResult, i int, e *modelEntry, parent int)
 		src.state = StateTooManyUnits
 		return
 	}
-	src.pin = modelPin(e.pin, e.policy, page.doc.version, s.pins)
-	if s.pins && src.pin != PinNone && src.pin != PinSatisfied {
-		src.state = StatePinNotSatisfied
-		return
+	src.version = page.doc.version
+	src.pin = modelPin(e.pin, e.policy, src.version, s.pins)
+	if s.pins {
+		for k, o := range same {
+			if p := modelPin(o.pin, o.policy, src.version, true); p != PinNone && p != PinSatisfied {
+				src.state, src.cause = StatePinNotSatisfied, CausePinElsewhere
+				if k == 0 {
+					src.cause = string(p)
+					return
+				}
+			}
+		}
+		if src.state == StatePinNotSatisfied {
+			return
+		}
 	}
 	src.state, src.units = state, page.doc.units
 	r.doc[i] = page.doc
@@ -399,6 +528,15 @@ func modelPin(pin, policy, version string, enforced bool) PinCode {
 func generate(seed uint64) *modelSession {
 	r := rand.New(rand.NewPCG(seed, 7))
 	pick := func(of ...string) string { return of[r.IntN(len(of))] }
+	// In half of the sessions most entries are sound and the limits are wide,
+	// so that the walk goes deep and manifests are named many times.
+	deep := r.IntN(2) == 0
+	rare := func(n int) bool {
+		if deep {
+			n *= 5
+		}
+		return r.IntN(n) == 0
+	}
 	names := []string{"a", "b", "c", "d", "e", "f"}[:2+r.IntN(5)]
 	versions := []string{"1.0.0", "1.2.0", "2.0.0", "2.0.0-rc.1", "2.0.0-rc.1.2", "1.2.0+b1", "v2", ""}
 	dates := []string{"", "", "", "2025-12-31", modelToday, "2026-01-02", "soon"}
@@ -407,7 +545,11 @@ func generate(seed uint64) *modelSession {
 		for range n {
 			to := pick(append([]string{"hub", "r0", "r1"}, names...)...)
 			e := modelEntry{id: to, target: to, url: site(to)}
-			switch r.IntN(12) {
+			form := r.IntN(12)
+			if form >= 2 && deep {
+				form = 12
+			}
+			switch form {
 			case 0:
 				e.url = strings.Replace(e.url, "https://"+to, "HTTPS://"+strings.ToUpper(to), 1)
 			case 1:
@@ -417,24 +559,40 @@ func generate(seed uint64) *modelSession {
 			case 3:
 				e.url, e.target, e.refusal = pick("", "https:///x", "https://u@"+to+".example/", "https://a.example:0/"), "", StateURLInvalid
 			}
-			switch r.IntN(8) {
-			case 0:
+			switch {
+			case rare(8):
 				e.id = pick("X", "", "a_b")
-			case 1, 2:
-				e.id = pick("p", "q", "s")
+			case deep || r.IntN(4) == 0:
+				e.id = pick("p", "q", "s", "u", "v", "w", "x", "y")
 			}
-			if r.IntN(4) == 0 {
+			if rare(4) {
 				e.window, e.from, e.until, e.next = true, dates[r.IntN(len(dates))], dates[r.IntN(len(dates))], pick("", "", "a", "b", "p", "gone")
 			}
-			if r.IntN(6) == 0 {
+			if rare(6) {
 				e.context = [][]string{{}, {"prod"}, {"dev", "prod"}, {"dev"}}[r.IntN(4)]
 			}
-			e.archive = r.IntN(8) == 0
+			e.archive = rare(8)
 			if r.IntN(4) == 0 {
 				e.mirror = pick("m0.yaml", "sub/m1.yaml", "m2.yaml", "none.yaml")
 			}
 			if r.IntN(5) == 0 {
 				e.pin, e.policy = versions[r.IntN(len(versions))], pick("", "exact", "minimum", "compatible", "exakt")
+			}
+			if rare(14) {
+				e.odd, e.oddValue = pick("version_pin", "version_policy", "superseded_by", "local_mirror"), pick(`""`, "[a]", "{a: b}")
+				switch e.odd {
+				case "version_pin":
+					e.pin = ""
+				case "version_policy":
+					e.policy = ""
+				case "superseded_by":
+					e.window, e.next = true, ""
+				case "local_mirror":
+					e.mirror = ""
+				}
+			}
+			if r.IntN(14) == 0 {
+				e.lost = 1 + r.IntN(2)
 			}
 			out = append(out, e)
 		}
@@ -446,10 +604,13 @@ func generate(seed uint64) *modelSession {
 		case 0:
 			p.status = []int{404, 410, 401, 403, 500, 304, 204}[r.IntN(7)]
 		case 1:
-			p.body = pick("- a\n", "a: [", "")
+			p.body = pick("- a\n", "a: [", "", "{}", "project: x\n", "project: x\nunits: []\n", "units:\n  - {id: a, path: a.md, intent: b}\n")
 			return p
 		}
 		p.doc = &modelDoc{project: project, version: versions[r.IntN(len(versions))], units: 1 + r.IntN(4), entries: entries(r.IntN(5))}
+		if len(p.doc.entries) == 0 {
+			p.doc.notAList = r.IntN(4) == 0
+		}
 		return p
 	}
 	s := &modelSession{
@@ -458,6 +619,9 @@ func generate(seed uint64) *modelSession {
 		files: map[string]modelPage{}, follow: map[string]bool{},
 		env: pick("", "prod"), skip: r.IntN(3) == 0, pins: r.IntN(2) == 0, all: r.IntN(5) == 0,
 		lim: Limits{MaxDepth: 1 + r.IntN(4), MaxManifests: 1 + r.IntN(8), MaxRequests: 1 + r.IntN(18), MaxUnits: 1 + r.IntN(4), MaxEntries: 1 + r.IntN(40)},
+	}
+	if deep {
+		s.lim = Limits{MaxDepth: 5, MaxManifests: 50, MaxRequests: 100, MaxUnits: 4, MaxEntries: 60}
 	}
 	for _, n := range names {
 		s.sites[n], s.follow[n] = page(n), r.IntN(4) > 0
@@ -476,14 +640,11 @@ func generate(seed uint64) *modelSession {
 	return s
 }
 
-// compareWithModel runs one generated session and reports the known defect
-// it ran into, "" when it was compared.
-func compareWithModel(t testing.TB, seed uint64) string {
+// compareWithModel runs one generated session and compares every source,
+// every count and every request with the model.
+func compareWithModel(t testing.TB, seed uint64) *modelResult {
 	s := generate(seed)
 	want := s.run()
-	if want.known != "" {
-		return want.known
-	}
 	text := func(p modelPage) string {
 		switch {
 		case p.primary:
@@ -520,37 +681,51 @@ func compareWithModel(t testing.TB, seed uint64) string {
 		var a, b strings.Builder
 		for i := range got.Sources {
 			g := &got.Sources[i]
-			fmt.Fprintf(&a, "%d %d %q %s %d pin=%s units=%d\n", g.Depth, g.Parent, g.Entry.ID, g.State, g.SameAs, g.Pin.Code, len(g.Units()))
+			cause := ""
+			if g.State == StatePinNotSatisfied || g.State == StateEntryMalformed {
+				cause = g.Cause
+			}
+			fmt.Fprintf(&a, "%d %d %q %s(%s) %d pin=%s units=%d\n", g.Depth, g.Parent, g.Entry.ID, g.State, cause, g.SameAs, g.Pin.Code, len(g.Units()))
 		}
 		for _, w := range want.sources {
-			fmt.Fprintf(&b, "%d %d %q %s %d pin=%s units=%d\n", w.depth, w.parent, w.id, w.state, w.sameAs, w.pin, w.units)
+			fmt.Fprintf(&b, "%d %d %q %s(%s) %d pin=%s units=%d\n", w.depth, w.parent, w.id, w.state, w.cause, w.sameAs, w.pin, w.units)
 		}
-		fmt.Fprintf(&a, "omitted %d read %d requests %d %v", got.Omitted, got.Read, got.Requests, f.asked())
-		fmt.Fprintf(&b, "omitted %d read %d requests %d %v", want.omitted, want.read, want.asked, append([]string{}, want.requests...))
+		fmt.Fprintf(&a, "omitted %d unreadable %d read %d requests %d %v", got.Omitted, got.Unreadable, got.Read, got.Requests, f.asked())
+		fmt.Fprintf(&b, "omitted %d unreadable %d read %d requests %d %v", want.omitted, want.unreadable, want.read, want.asked, append([]string{}, want.requests...))
 		if a.String() != b.String() {
 			t.Fatalf("seed %d, concurrency %d, limits %+v\n%s\n--- package\n%s\n--- model\n%s", seed, concurrency, lim, s.hub.yaml(), a.String(), b.String())
 		}
 	}
-	return ""
+	return want
 }
 
 // Rule: Resolve gives the states, the counts and the requests the model
 // gives, with one fetch at a time and with five.
 func TestReviewModelOfASession(t *testing.T) {
-	seen, reached := map[string]int{}, map[State]int{}
+	reached, causes, unreadable := map[State]int{}, map[string]int{}, 0
 	for seed := range uint64(1500) {
-		known := compareWithModel(t, seed)
-		seen[known]++
-		if known == "" {
-			for _, src := range generate(seed).run().sources {
-				reached[src.state]++
+		got := compareWithModel(t, seed)
+		unreadable += got.unreadable
+		for _, src := range got.sources {
+			reached[src.state]++
+			causes[src.cause]++
+			if src.read && src.state == StateAlreadyResolved {
+				causes["a redirect to a held manifest"]++
 			}
 		}
+	}
+	for _, cause := range []string{CausePinUnreadable, CausePolicyUnreadable, CauseSuccessorUnreadable, CausePinElsewhere, "a redirect to a held manifest"} {
+		if causes[cause] < 10 {
+			t.Errorf("the sessions reach %q %d times only", cause, causes[cause])
+		}
+	}
+	if unreadable < 100 {
+		t.Errorf("only %d entries that cannot be read", unreadable)
 	}
 	for _, state := range States() {
 		switch state {
 		case StateNotFetched, StateRefusedAddress, StateRefusedScheme, StateRefusedRedirects, StateRefusedTLS, StateTooLarge,
-			StateTimedOut, StateCancelled, StateMirrorRefused, StateMirrorUnreadable:
+			StateTimedOut, StateCancelled, StateMirrorUnreadable:
 			// Not in the model: they need a network, a clock or a file system.
 		default:
 			if reached[state] < 10 {
@@ -559,10 +734,7 @@ func TestReviewModelOfASession(t *testing.T) {
 		}
 	}
 	t.Logf("sources by state: %v", reached)
-	if seen[""] < 1200 {
-		t.Fatalf("only %d sessions were compared: %v", seen[""], seen)
-	}
-	t.Logf("sessions by known defect: %v", seen)
+	t.Logf("causes: %v, unreadable entries: %d", causes, unreadable)
 }
 
 func FuzzReviewModelOfASession(f *testing.F) {

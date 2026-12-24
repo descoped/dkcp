@@ -18,26 +18,28 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"net/netip"
 	"runtime"
 	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
-	"syscall"
 	"testing"
 	"time"
 
+	"github.com/descoped/dkcp/federation/internal/testclient"
 	"github.com/descoped/dkcp/federation/netguard"
 )
 
 // Every test here uses listeners on the loopback interface and nothing
 // else. The guard of package netguard refuses loopback, and its exported
-// client has no way around that, so these tests cannot use it to reach their
-// own servers. They wrap a client that differs from it in one point: its
-// dialer lets a connection through to the exact address and port of a
-// server the test names, and hands every other address to netguard.Control.
-// A redirect to any other listener on this machine is therefore refused by
-// the real guard.
+// client has no way around that. The tests use that same client all the
+// same: package testclient, which only code under federation/ can import,
+// makes it with a hook that lets a connection through to the exact address
+// and port of a server the test names, and with the certificates of those
+// servers. Every other address is judged by the guard, so a redirect to any
+// other listener on this machine is refused as in production, and every
+// limit and every rule of the client is the one production has.
 
 // loopbackFetcher returns an HTTPFetcher that may reach the given servers
 // and trusts their certificates.
@@ -59,12 +61,16 @@ func loopbackFetcherTrusting(t *testing.T, reach, trust []*httptest.Server) *HTT
 // network.
 func loopbackFetcherWith(t *testing.T, reach, trust []*httptest.Server, timeout time.Duration, wrap func(net.Conn) net.Conn) *HTTPFetcher {
 	t.Helper()
-	if timeout <= 0 {
-		timeout = 10 * time.Second
-	}
-	allowed := map[string]bool{}
+	return loopbackFetcherOf(t, FetchOptions{Timeout: timeout}, reach, trust, wrap)
+}
+
+// loopbackFetcherOf makes the fetcher as NewHTTPFetcher does, from the same
+// options, with the client of package netguard.
+func loopbackFetcherOf(t *testing.T, o FetchOptions, reach, trust []*httptest.Server, wrap func(net.Conn) net.Conn) *HTTPFetcher {
+	t.Helper()
+	allowed := map[netip.AddrPort]bool{}
 	for _, s := range reach {
-		allowed[s.Listener.Addr().String()] = true
+		allowed[netip.MustParseAddrPort(s.Listener.Addr().String())] = true
 	}
 	pool := x509.NewCertPool()
 	for _, s := range trust {
@@ -72,38 +78,11 @@ func loopbackFetcherWith(t *testing.T, reach, trust []*httptest.Server, timeout 
 			pool.AddCert(cert)
 		}
 	}
-	dialer := &net.Dialer{
-		Timeout: 10 * time.Second,
-		Control: func(network, address string, conn syscall.RawConn) error {
-			if allowed[address] {
-				return nil
-			}
-			return netguard.Control(network, address, conn)
-		},
-	}
-	dial := dialer.DialContext
-	if wrap != nil {
-		dial = func(ctx context.Context, network, address string) (net.Conn, error) {
-			conn, err := dialer.DialContext(ctx, network, address)
-			if err != nil {
-				return nil, err
-			}
-			return wrap(conn), nil
-		}
-	}
-	client := &http.Client{
-		Transport: &http.Transport{
-			// No proxy: the address that is checked is the address that
-			// is connected to.
-			Proxy:              nil,
-			DialContext:        dial,
-			TLSClientConfig:    &tls.Config{MinVersion: tls.VersionTLS13, RootCAs: pool},
-			DisableCompression: true,
-			MaxIdleConns:       8,
-		},
-		Timeout: timeout,
-	}
-	f := newHTTPFetcher(client, 0)
+	f := fetcherWith(o, func(o netguard.Options) *http.Client {
+		return testclient.New(testclient.Limits(o), testclient.Hooks{
+			Allow: func(ap netip.AddrPort) bool { return allowed[ap] }, RootCAs: pool, Wrap: wrap,
+		})
+	})
 	t.Cleanup(f.Close)
 	return f
 }
@@ -518,7 +497,7 @@ func TestHTTPOtherContentType(t *testing.T) {
 		with("/manifest-as-binary", "application/octet-stream", doc("as-binary"))
 		with("/page-as-html", "text/html; charset=utf-8", page)
 		with("/page-as-yaml", "application/yaml", page)
-		with("/json-as-json", "application/json", `{"project": "as-json", "units": []}`)
+		with("/json-as-json", "application/json", `{"project": "as-json", "units": [{"id": "a", "path": "a.md", "intent": "what"}]}`)
 		with("/long-header", "text/"+strings.Repeat("x", 5000), doc("long-header"))
 	})
 	res := resolve(t, doc("hub", s.link("manifest-as-html", "/manifest-as-html"), s.link("manifest-as-binary", "/manifest-as-binary"),

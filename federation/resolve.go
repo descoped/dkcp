@@ -194,6 +194,15 @@ type Options struct {
 	// the specification's: the source resolves and Source.Pin carries the
 	// warning.
 	//
+	// The pins of all entries that name one manifest count, whichever of
+	// them it was read for: one pin that does not hold withholds the
+	// manifest from every entry that names it, also when that entry comes
+	// later or further down. An entry the session does not act on (not
+	// active, not followed, past a limit) has no say. Only the manifest is
+	// withheld. When the pin stands further down than the manifest, the
+	// manifest's own entries have been read by then, and those sources keep
+	// their state; Source.Parent leads to the withheld one.
+	//
 	// Under EnforcePins a version_policy that was written and is not one
 	// of the three values is read as exact (Pin.Enforced). Without it such
 	// a value is compatible, as SPEC §3.6 says.
@@ -239,7 +248,8 @@ type Source struct {
 	// State is the one state the source ended in.
 	State State
 	// Cause is the code from the layer below, when there is one: a reason
-	// code of package netguard, "http_503", a path code, a PinCode.
+	// code of package netguard, "http_503", a path code, a PinCode, the code
+	// of the first error in Diagnostics.
 	Cause string
 	// Detail says more for a person. It is never matched by tests.
 	Detail string
@@ -268,9 +278,14 @@ type Source struct {
 	// Manifest is the parsed manifest of a resolved source, and nil in
 	// every other state. Its units are this source's own.
 	Manifest *manifest.Manifest
-	// Diagnostics are the findings of parsing the bytes.
+	// Diagnostics are the findings of parsing the bytes, the error for a
+	// project or units that are not there, and the warning
+	// diag.FederationCompositionNotRead for a resolved manifest whose
+	// includes were not read; see Units.
 	Diagnostics []diag.Diagnostic
-	// Pin is the outcome of the entry's version pin.
+	// Pin is the outcome of the entry's own version pin. It is compared
+	// too when the manifest was read for another entry (StateAlreadyResolved,
+	// StateCycle), with the version that was read there.
 	Pin PinResult
 
 	// Signature holds the bytes of the signature file when SignatureState
@@ -290,16 +305,28 @@ type Source struct {
 }
 
 // Bytes returns the bytes that were read for the source: exactly what a
-// signature covers. It is nil when nothing was read for this entry, which
-// includes StateAlreadyResolved and StateCycle: the bytes are with the
-// source Result.Holder names. The caller must not change them.
+// signature covers. It is nil when nothing was read for this entry. In
+// StateAlreadyResolved and StateCycle that is the usual case, and the bytes
+// are with the source Result.Holder names; it is not nil when only the read
+// itself showed that the manifest is held already: the bytes were the
+// primary manifest's, or a redirect led to a URL the session had read. The
+// caller must not change them.
 func (s *Source) Bytes() []byte { return s.data }
 
 // Units returns the units of a resolved source as a consumer reads them,
 // and nil in every other state. They belong to this source: an id here
-// says nothing about a unit with the same id in another source. A source in
-// StateAlreadyResolved has none of its own, so that the units of one
-// manifest are never counted twice.
+// says nothing about a unit with the same id in another source.
+//
+// They are the units the file itself declares. A composition block is not
+// resolved here: when the manifest has includes, the units they supply are
+// missing from the list, and Source.Diagnostics has the warning
+// diag.FederationCompositionNotRead.
+//
+// A source in StateAlreadyResolved has none of its own, so that the units
+// of one manifest are not counted twice. There is one exception: two
+// entries of the same level whose different urls lead to one manifest
+// through a redirect are both read, and both have its units. Their
+// RetrievedFrom is then the same (finding FD3).
 func (s *Source) Units() []manifest.Unit {
 	if s.Manifest == nil || !s.State.Resolved() {
 		return nil
@@ -317,6 +344,12 @@ type Result struct {
 	// Omitted is the number of entries not listed because the session
 	// already held Limits.MaxEntries sources (code CodeLimitEntries).
 	Omitted int
+	// Unreadable is the number of declarations that have no source because
+	// they could not be read: entries that are not mappings, and manifests
+	// values that are not a list, in the primary manifest and in every
+	// resolved source (code CodeEntryUnreadable). When it is not zero, the
+	// graph is not all that was declared.
+	Unreadable int
 	// Read is the number of manifests the session read or tried to read:
 	// what Limits.MaxManifests counts.
 	Read int
@@ -417,11 +450,13 @@ func Resolve(ctx context.Context, p Primary, o Options) (*Result, error) {
 		return nil, &Error{Code: CodePrimaryPathInvalid, Detail: problem}
 	}
 	w := &walk{
-		lim:     lim,
-		opts:    o,
-		res:     &Result{},
-		visited: map[string]int{},
-		escape:  escapeError(o.Root),
+		lim:      lim,
+		opts:     o,
+		res:      &Result{},
+		visited:  map[string]int{},
+		withheld: map[string]bool{},
+		escape:   escapeError(o.Root),
+		version:  p.Manifest.Version.Value(),
 	}
 	declared, err := Declare(p.Manifest, w.declareOptions(p.URL, lim.MaxEntries))
 	if err != nil {
@@ -434,7 +469,7 @@ func Resolve(ctx context.Context, p Primary, o Options) (*Result, error) {
 	if doc := p.Manifest.Document(); doc != nil {
 		w.primaryDigest, _ = integrity.Sum(integrity.SHA256, doc.Bytes())
 	}
-	w.res.Omitted = declared.Omitted
+	w.res.Omitted, w.res.Unreadable = declared.Omitted, declared.Unreadable
 
 	level := []batch{{
 		parent: primaryIndex, depth: 1, entries: declared.Entries,
@@ -484,6 +519,17 @@ type walk struct {
 	// visited maps the Identity of every URL the session gave a read to
 	// the source that holds it.
 	visited map[string]int
+	// start is the index of the first source of the level being read.
+	start int
+	// pins holds, by the source that reads a manifest, the pins of the
+	// other entries of its level with the same URL. They are known before
+	// the read, so the manifest is judged once by all of them.
+	pins map[int][]Pin
+	// withheld holds the manifests that a pin withholds, by manifestKey.
+	withheld map[string]bool
+	// version is the version of the primary manifest, for the pin of an
+	// entry that names it.
+	version string
 	// primaryDigest is the digest of the primary manifest's bytes, when
 	// they are known.
 	primaryDigest integrity.Digest
@@ -508,6 +554,7 @@ func (w *walk) declareOptions(primaryURL string, maxEntries int) DeclareOptions 
 // same input.
 func (w *walk) plan(ctx context.Context, level []batch) []task {
 	var tasks []task
+	w.start, w.pins = len(w.res.Sources), map[int][]Pin{}
 	for _, b := range level {
 		for _, e := range b.entries {
 			if len(w.res.Sources) >= w.lim.MaxEntries {
@@ -517,7 +564,7 @@ func (w *walk) plan(ctx context.Context, level []batch) []task {
 			index := len(w.res.Sources)
 			w.res.Sources = append(w.res.Sources, Source{
 				Entry: e, Parent: b.parent, Depth: b.depth,
-				State: e.State, Detail: e.Detail, SameAs: primaryIndex,
+				State: e.State, Cause: e.Cause, Detail: e.Detail, SameAs: primaryIndex,
 			})
 			s := &w.res.Sources[index]
 			if e.State != StateActive {
@@ -537,6 +584,9 @@ func (w *walk) plan(ctx context.Context, level []batch) []task {
 			case seen:
 				s.State, s.SameAs = StateAlreadyResolved, held
 				s.Detail = "another entry of the session has the same url"
+				if held >= w.start {
+					w.pins[held] = append(w.pins[held], e.Pin)
+				}
 			case w.res.Read >= w.lim.MaxManifests:
 				s.State, s.Detail = StateLimitCount, "the session has read its limit of manifests"
 			case w.reserved > w.lim.MaxRequests-requestsPerSource:
@@ -608,17 +658,8 @@ func (w *walk) next(ctx context.Context, tasks []task) []batch {
 		w.reserved -= requestsPerSource - used
 	}
 
-	// A manifest that was reached through a redirect is also visited under
-	// the URL its bytes came from.
-	for _, t := range tasks {
-		s := &w.res.Sources[t.index]
-		if s.RetrievedFrom == "" || s.RetrievedFrom == s.Entry.Identity {
-			continue
-		}
-		if _, seen := w.visited[s.RetrievedFrom]; !seen {
-			w.visited[s.RetrievedFrom] = t.index
-		}
-	}
+	w.redirected(tasks)
+	w.judgePins()
 
 	var level []batch
 	queued := 0
@@ -627,6 +668,7 @@ func (w *walk) next(ctx context.Context, tasks []task) []batch {
 		if !s.State.Resolved() {
 			continue
 		}
+		w.res.Unreadable += unreadableEntries(s.Manifest)
 		refs := len(s.Manifest.Manifests.Value())
 		if refs == 0 {
 			continue
@@ -660,6 +702,132 @@ func (w *walk) next(ctx context.Context, tasks []task) []batch {
 	return level
 }
 
+// redirected enters the final URLs of a level in the visited set. A manifest
+// that was reached through a redirect is also visited under the URL its
+// bytes came from.
+//
+// When an earlier level holds the manifest at that URL, the source has read
+// it a second time. It is a cycle or already resolved, as an entry with that
+// url would be, and has no manifest of its own. A read that failed holds
+// nothing: then this source has the only copy and keeps it. Two redirects of
+// one level to one URL both keep theirs (finding FD3).
+func (w *walk) redirected(tasks []task) {
+	for _, t := range tasks {
+		s := &w.res.Sources[t.index]
+		if s.RetrievedFrom == "" || s.RetrievedFrom == s.Entry.Identity {
+			continue
+		}
+		held, seen := w.visited[s.RetrievedFrom]
+		if !seen {
+			w.visited[s.RetrievedFrom] = t.index
+			continue
+		}
+		if held >= w.start || !s.State.Resolved() {
+			continue
+		}
+		holder, resolved := w.res.Holder(held)
+		if held == primaryIndex {
+			holder, resolved = primaryIndex, true
+		}
+		if !resolved && w.res.Sources[holder].State != StatePinNotSatisfied {
+			continue
+		}
+		s.State, s.SameAs, s.Manifest = StateAlreadyResolved, holder, nil
+		s.Detail = "the url redirects to a manifest the session holds"
+		if w.onPath(holder, s.Parent) {
+			s.State = StateCycle
+			s.Detail = "the url redirects to a manifest on the path to this entry"
+		}
+		w.visited[s.Entry.Identity] = holder
+	}
+}
+
+// judgePins compares the pins of the entries of a level for which nothing
+// was read, and then, under Options.EnforcePins, withholds every manifest
+// that has a pin that does not hold from every source that has it. It runs
+// when a level has been read and before the next one is built, so the
+// entries of a manifest withheld here are not read.
+func (w *walk) judgePins() {
+	for i := w.start; i < len(w.res.Sources); i++ {
+		s := &w.res.Sources[i]
+		pointer := s.State == StateAlreadyResolved || s.State == StateCycle
+		if pointer && s.Digest.IsZero() {
+			if version, ok := w.heldVersion(i); ok {
+				s.Pin = CheckPin(w.pinOf(s.Entry.Pin), version)
+			}
+		}
+		if w.opts.EnforcePins && !s.Pin.Satisfied() {
+			// The primary manifest has no key: it is the caller's, and is
+			// not withheld.
+			if key := w.manifestKey(i); key != "" {
+				w.withheld[key] = true
+			}
+		}
+	}
+	if len(w.withheld) == 0 {
+		return
+	}
+	for i := range w.res.Sources {
+		s := &w.res.Sources[i]
+		if (s.State.Resolved() || s.State == StateAlreadyResolved) && w.withheld[w.manifestKey(i)] {
+			withhold(s)
+		}
+	}
+}
+
+// pinOf returns a pin as this session reads it.
+func (w *walk) pinOf(p Pin) Pin {
+	if w.opts.EnforcePins {
+		return p.Enforced()
+	}
+	return p
+}
+
+// heldVersion returns the version of the manifest that the source at index
+// points to, and false when no read gave that manifest.
+func (w *walk) heldVersion(index int) (string, bool) {
+	holder, resolved := w.res.Holder(index)
+	if holder == primaryIndex {
+		return w.version, true
+	}
+	h := &w.res.Sources[holder]
+	return h.Pin.Version, resolved || h.State == StatePinNotSatisfied
+}
+
+// manifestKey names the manifest that the source at index has or points to:
+// by the URL its bytes came from, and for a mirror by the url of the entry.
+// It is "" for the primary manifest.
+func (w *walk) manifestKey(index int) string {
+	holder, _ := w.res.Holder(index)
+	if holder == primaryIndex {
+		return ""
+	}
+	if h := &w.res.Sources[holder]; h.RetrievedFrom != "" {
+		return h.RetrievedFrom
+	}
+	return w.res.Sources[holder].Entry.Identity
+}
+
+// withhold takes the manifest from a source because a version pin does not
+// hold: its own, or that of another entry with the same manifest.
+func withhold(s *Source) {
+	s.State, s.SameAs, s.Manifest = StatePinNotSatisfied, primaryIndex, nil
+	s.Cause, s.Detail = string(s.Pin.Code), "the version pin is not satisfied and pins are enforced"
+	if s.Pin.Satisfied() {
+		s.Cause = CausePinElsewhere
+		s.Detail = "the version pin of another entry that names this manifest is not satisfied and pins are enforced"
+	}
+}
+
+// unreadableEntries is the number of declarations of a manifests block that
+// Declare has no entry for; see Declared.Unreadable.
+func unreadableEntries(m *manifest.Manifest) int {
+	if m.Manifests.IsInvalid() {
+		return 1
+	}
+	return m.Manifests.Dropped()
+}
+
 // resolve reads one source: from its local mirror when there is one to
 // read, otherwise from its URL.
 func (w *walk) resolve(ctx context.Context, s *Source, t task) {
@@ -669,8 +837,11 @@ func (w *walk) resolve(ctx context.Context, s *Source, t task) {
 			s.MirrorIgnored = true
 		case s.Entry.MirrorUnreadable:
 			s.State, s.Cause, s.Detail = StateMirrorRefused, CauseMirrorNotText, "local_mirror is not text"
+			if s.Entry.Ref.LocalMirror.IsSet() {
+				s.Cause, s.Detail = CauseMirrorEmpty, "local_mirror is empty"
+			}
 			return
-		case w.fromMirror(s, t.dir):
+		case w.fromMirror(s, t.index, t.dir):
 			return
 		}
 	}
@@ -678,14 +849,14 @@ func (w *walk) resolve(ctx context.Context, s *Source, t task) {
 		s.State, s.Detail = StateNotFetched, "no fetcher was given"
 		return
 	}
-	w.fromURL(ctx, s)
+	w.fromURL(ctx, s, t.index)
 }
 
 // fromMirror reads the source from its local mirror. It reports false when
 // no file is there, which is the one case where the url is fetched instead
 // (SPEC §3.6: "If local_mirror is absent or the file does not exist, the
 // parser SHOULD fetch url").
-func (w *walk) fromMirror(s *Source, dir string) bool {
+func (w *walk) fromMirror(s *Source, index int, dir string) bool {
 	mirror := s.Entry.LocalMirror
 	if code, problem := manifest.CheckPath(mirror); code != "" {
 		s.State, s.Cause, s.Detail = StateMirrorRefused, string(code), problem
@@ -705,7 +876,7 @@ func (w *walk) fromMirror(s *Source, dir string) bool {
 		s.State, s.Cause, s.Detail = file.state, file.cause, file.detail
 		return true
 	}
-	w.accept(s, file.data, StateResolvedMirror)
+	w.accept(s, index, file.data, StateResolvedMirror)
 	if !s.State.Resolved() {
 		return true
 	}
@@ -723,7 +894,7 @@ func (w *walk) fromMirror(s *Source, dir string) bool {
 }
 
 // fromURL fetches the source, and then its signature file.
-func (w *walk) fromURL(ctx context.Context, s *Source) {
+func (w *walk) fromURL(ctx context.Context, s *Source, index int) {
 	// A source makes two requests at most, this one and the one for its
 	// signature envelope below: that is what the plan reserved for it.
 	s.requests++
@@ -748,7 +919,7 @@ func (w *walk) fromURL(ctx context.Context, s *Source) {
 		return
 	}
 	s.RetrievedFrom, s.ContentType = origin, resp.ContentType
-	w.accept(s, resp.Body, StateResolvedURL)
+	w.accept(s, index, resp.Body, StateResolvedURL)
 	if !s.State.Resolved() {
 		return
 	}
@@ -820,8 +991,16 @@ var fetchStates = map[State]bool{
 // with a fetch state is StateFetchFailed.
 func failure(err error) *FetchError {
 	var f *FetchError
-	if errors.As(err, &f) && fetchStates[f.State] {
-		return f
+	if errors.As(err, &f) {
+		if f == nil {
+			// An error that holds a nil pointer says that the fetch failed
+			// and nothing more. It is not looked into: its methods read
+			// fields it does not have.
+			return &FetchError{State: StateFetchFailed}
+		}
+		if fetchStates[f.State] {
+			return f
+		}
 	}
 	if errors.Is(err, context.DeadlineExceeded) {
 		return &FetchError{State: StateTimedOut, Cause: CauseTimeout, Err: err}
@@ -852,13 +1031,15 @@ func (w *walk) cancel(ctx context.Context, s *Source) {
 // accept takes the bytes of a source and gives it its state. The bytes are
 // parsed by manifest.Parse with the session's size limit and every other
 // limit at its default: the rules for a manifest that was fetched are the
-// rules for a local one.
-func (w *walk) accept(s *Source, data []byte, resolved State) {
+// rules for a local one. index is the position of the source, for the pins
+// of the other entries that name its URL.
+func (w *walk) accept(s *Source, index int, data []byte, resolved State) {
 	s.data = data
 	s.Digest, _ = integrity.Sum(integrity.SHA256, data)
 	if !w.primaryDigest.IsZero() && s.Digest == w.primaryDigest {
 		s.State, s.SameAs = StateCycle, primaryIndex
 		s.Detail = "the bytes are the primary manifest's own"
+		s.Pin = CheckPin(w.pinOf(s.Entry.Pin), w.version)
 		return
 	}
 	m, ds := manifest.Parse(data, document.Limits{MaxBytes: int(w.lim.MaxBytes)})
@@ -870,19 +1051,70 @@ func (w *walk) accept(s *Source, data []byte, resolved State) {
 		}
 		return
 	}
+	if d, lacks := lacking(m); lacks {
+		s.State, s.Cause, s.Detail = StateMalformed, string(d.Code), d.Message
+		s.Diagnostics = append(s.Diagnostics, d)
+		return
+	}
 	if len(m.Units.Value()) > w.lim.MaxUnits {
 		s.State, s.Detail = StateTooManyUnits, "more units than the limit"
 		return
 	}
-	pin := s.Entry.Pin
+	s.Pin = CheckPin(w.pinOf(s.Entry.Pin), m.Version.Value())
 	if w.opts.EnforcePins {
-		pin = pin.Enforced()
+		holds := s.Pin.Satisfied()
+		for _, pin := range w.pins[index] {
+			holds = holds && CheckPin(w.pinOf(pin), m.Version.Value()).Satisfied()
+		}
+		if !holds {
+			withhold(s)
+			return
+		}
 	}
-	s.Pin = CheckPin(pin, m.Version.Value())
-	if w.opts.EnforcePins && !s.Pin.Satisfied() {
-		s.State, s.Cause = StatePinNotSatisfied, string(s.Pin.Code)
-		s.Detail = "the version pin is not satisfied and pins are enforced"
-		return
+	if includes(m) {
+		line, column := m.Composition.Pos()
+		s.Diagnostics = append(s.Diagnostics, diag.Diagnostic{
+			Code: diag.FederationCompositionNotRead, Severity: diag.SeverityWarning,
+			Message: "the manifest includes others, which were not read; its units are only those it declares itself",
+			Path:    "composition", Line: line, Column: column,
+		})
 	}
 	s.Manifest, s.State, s.Detail = m, resolved, ""
+}
+
+// lacking reports what a parsed document lacks to be a manifest: a project,
+// and at least one unit unless it includes other manifests (finding K18).
+// SPEC §7 has a parser reject a file without them. A server that answers
+// with some other document must not read as a manifest that has nothing to
+// say. The rules and the codes are those of package validate; the other
+// errors of validation are left to the caller.
+func lacking(m *manifest.Manifest) (diag.Diagnostic, bool) {
+	d := diag.Diagnostic{Severity: diag.SeverityError}
+	units := m.Units.Value()
+	switch {
+	case strings.TrimSpace(m.Project.Value()) == "":
+		d.Code, d.Path, d.Message = diag.ProjectMissing, "project", "the project field is absent or empty"
+		d.Line, d.Column = m.Project.Pos()
+	case len(units) > 0:
+		return diag.Diagnostic{}, false
+	case m.Units.Dropped() > 0:
+		d.Code, d.Path, d.Message = diag.ListEntryMalformed, "units", "no entry of the units list can be read"
+	case !m.Units.IsInvalid() && len(m.Composition.Value().Includes.Value()) > 0:
+		return diag.Diagnostic{}, false
+	case !m.Units.IsSet():
+		d.Code, d.Path, d.Message = diag.UnitsMissing, "units", "the units field is absent or is not a list"
+	default:
+		d.Code, d.Path, d.Message = diag.UnitsEmpty, "units", "the units list is empty"
+	}
+	if d.Path == "units" {
+		d.Line, d.Column = m.Units.Pos()
+	}
+	return d, true
+}
+
+// includes reports whether the manifest takes units from others: it has a
+// composition block with includes, or one that cannot be read.
+func includes(m *manifest.Manifest) bool {
+	list := m.Composition.Value().Includes
+	return m.Composition.IsInvalid() || list.IsInvalid() || list.Dropped() > 0 || len(list.Value()) > 0
 }

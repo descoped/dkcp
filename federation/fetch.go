@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"net/http"
 	"strings"
 	"time"
@@ -111,6 +112,9 @@ const (
 	// CauseTimeout: the fetch passed the per-fetch timeout. It has the
 	// text of the timeout code of package netguard.
 	CauseTimeout = netguard.CodeTimeout
+	// CauseNoClient: the HTTPFetcher was not made by NewHTTPFetcher and has
+	// no client. No request was made.
+	CauseNoClient = "fetcher_without_client"
 	// CauseFinalURL: a Fetcher reported a final URL that is not https.
 	CauseFinalURL = "final_url_invalid"
 )
@@ -141,7 +145,12 @@ type FetchOptions struct {
 // the context was cancelled, and is not returned.
 //
 // It sends a GET with the fixed UserAgent and no other header of its own:
-// no credentials, no cookies, no conditional request. It keeps no cache.
+// no credentials, no cookies, no referrer after a redirect, no conditional
+// request. A redirect to a URL with user information is refused. It keeps no
+// cache.
+//
+// The zero HTTPFetcher has no client and refuses every request
+// (CauseNoClient).
 type HTTPFetcher struct {
 	client *http.Client
 	// timeout bounds one fetch. Fetch puts it in the context of the
@@ -153,13 +162,20 @@ type HTTPFetcher struct {
 // NewHTTPFetcher returns an HTTPFetcher. Call Close when it is no longer
 // needed.
 func NewHTTPFetcher(o FetchOptions) *HTTPFetcher {
+	return fetcherWith(o, netguard.NewClient)
+}
+
+// fetcherWith is NewHTTPFetcher with the function that makes the client. The
+// tests give one that lets the client reach their own servers on the
+// loopback interface; everything else is what production uses.
+func fetcherWith(o FetchOptions, newClient func(netguard.Options) *http.Client) *HTTPFetcher {
 	if o.MaxBytes <= 0 {
 		o.MaxBytes = DefaultMaxBytes
 	}
 	if o.Timeout <= 0 {
 		o.Timeout = DefaultFetchTimeout
 	}
-	client := netguard.NewClient(netguard.Options{
+	client := newClient(netguard.Options{
 		MaxRedirects:     o.MaxRedirects,
 		MaxResponseBytes: o.MaxBytes,
 		Timeout:          o.Timeout,
@@ -167,13 +183,12 @@ func NewHTTPFetcher(o FetchOptions) *HTTPFetcher {
 	return newHTTPFetcher(client, o.MaxRedirects)
 }
 
-// newHTTPFetcher wraps a client. The tests use it with a client that may
-// reach their own listeners on the loopback interface; NewHTTPFetcher is
-// the only other caller.
+// newHTTPFetcher wraps a client.
 //
 // The redirect rules are applied here as well as in the client, so that
-// they do not depend on which client is wrapped: every hop is https, and
-// there are at most maxRedirects of them.
+// they do not depend on which client is wrapped: every hop is https, there
+// are at most maxRedirects of them, none has user information in its URL,
+// and no request names the URL it was redirected from.
 func newHTTPFetcher(client *http.Client, maxRedirects int) *HTTPFetcher {
 	switch {
 	case maxRedirects == 0:
@@ -190,6 +205,10 @@ func newHTTPFetcher(client *http.Client, maxRedirects int) *HTTPFetcher {
 		if len(via) > maxRedirects {
 			return &netguard.Error{Code: netguard.CodeTooManyRedirects, Detail: fmt.Sprintf("more than %d redirects", maxRedirects)}
 		}
+		if req.URL.User != nil {
+			return &netguard.Error{Code: netguard.CodeRedirectUserInformation, Detail: "a redirect to a URL with user information"}
+		}
+		req.Header.Del("Referer")
 		if inner != nil {
 			return inner(req, via)
 		}
@@ -201,10 +220,17 @@ func newHTTPFetcher(client *http.Client, maxRedirects int) *HTTPFetcher {
 }
 
 // Close closes the idle connections of the fetcher.
-func (f *HTTPFetcher) Close() { f.client.CloseIdleConnections() }
+func (f *HTTPFetcher) Close() {
+	if f != nil && f.client != nil {
+		f.client.CloseIdleConnections()
+	}
+}
 
 // Fetch implements Fetcher.
 func (f *HTTPFetcher) Fetch(ctx context.Context, req Request) (*Response, error) {
+	if f == nil || f.client == nil {
+		return nil, &FetchError{State: StateFetchFailed, Cause: CauseNoClient, Err: errors.New("the fetcher was not made by NewHTTPFetcher")}
+	}
 	identity, state, detail := Identity(req.URL)
 	if state != "" {
 		return nil, &FetchError{State: state, Err: errors.New(detail)}
@@ -243,20 +269,19 @@ func (f *HTTPFetcher) Fetch(ctx context.Context, req Request) (*Response, error)
 		return nil, &FetchError{State: StateFetchFailed, Cause: fmt.Sprintf("http_%d", status), Status: status}
 	}
 	// The request asks for no content coding. A body that carries one
-	// anyway is not the bytes a digest or a signature covers.
-	if coding := resp.Header.Get("Content-Encoding"); coding != "" && !strings.EqualFold(coding, "identity") {
+	// anyway is not the bytes a digest or a signature covers. The header is
+	// a list and can come in several lines (RFC 9110, section 5.3).
+	if coding := strings.Join(resp.Header.Values("Content-Encoding"), ","); coding != "" && !strings.EqualFold(coding, "identity") {
 		return nil, &FetchError{State: StateFetchFailed, Cause: CauseContentCoding, Status: resp.StatusCode}
 	}
 	if resp.ContentLength > max {
 		return nil, &FetchError{State: StateTooLarge, Cause: netguard.CodeResponseTooLarge, Status: resp.StatusCode}
 	}
-	// One byte more than the limit tells a body of exactly the limit from
-	// a longer one.
-	body, err := io.ReadAll(io.LimitReader(resp.Body, max+1))
+	body, whole, err := readUpTo(resp.Body, max)
 	if err != nil {
 		return nil, classify(err)
 	}
-	if int64(len(body)) > max {
+	if !whole {
 		return nil, &FetchError{State: StateTooLarge, Cause: netguard.CodeResponseTooLarge, Status: resp.StatusCode}
 	}
 	// A read that ends without an error is not proof that the body came in
@@ -281,6 +306,20 @@ func (f *HTTPFetcher) Fetch(ctx context.Context, req Request) (*Response, error)
 	return &Response{Body: body, URL: final, ContentType: contentType}, nil
 }
 
+// readUpTo reads r to its end when it holds at most max bytes. whole is
+// false when there is more: data is then a part and must not be used.
+func readUpTo(r io.Reader, max int64) (data []byte, whole bool, err error) {
+	// One byte more than the limit tells an input of exactly the limit from
+	// a longer one. Nothing is longer than the largest limit, and one more
+	// than that is a negative number, for which nothing would be read.
+	bound := max
+	if bound < math.MaxInt64 {
+		bound++
+	}
+	data, err = io.ReadAll(io.LimitReader(r, bound))
+	return data, int64(len(data)) <= max, err
+}
+
 // maxContentType is the number of bytes kept of a Content-Type header.
 const maxContentType = 255
 
@@ -297,7 +336,7 @@ func classify(err error) *FetchError {
 		e.State = StateRefusedAddress
 	case code == netguard.CodeSchemeNotHTTPS:
 		e.State = StateRefusedScheme
-	case code == netguard.CodeTooManyRedirects:
+	case code == netguard.CodeTooManyRedirects, code == netguard.CodeRedirectUserInformation:
 		e.State = StateRefusedRedirects
 	case code == netguard.CodeResponseTooLarge:
 		e.State = StateTooLarge

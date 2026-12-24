@@ -20,7 +20,9 @@ const (
 
 // Pin is the version expectation of a manifests entry.
 type Pin struct {
-	// Version is version_pin as written, and "" when the entry has none.
+	// Version is version_pin as written, and "" when the entry has none. An
+	// entry whose version_pin was written and cannot be read does not get as
+	// far as a comparison: Declare gives it StateEntryMalformed.
 	Version string
 	// Policy is the policy that applies when a pin is a warning. An absent
 	// version_policy and a value outside the vocabulary are both
@@ -29,7 +31,8 @@ type Pin struct {
 	// that enforces pins.
 	Policy Policy
 	// Declared is version_policy as written, and "" when it is absent. For
-	// a value that is not text it is "sequence" or "mapping".
+	// a value that is not text, with which the entry is
+	// StateEntryMalformed, it is "sequence" or "mapping".
 	Declared string
 }
 
