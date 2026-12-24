@@ -43,8 +43,9 @@ const maxShareComparisons = 1 << 20
 // CodeBudgetExceeded, and so is everything after it that has no result yet:
 // which content is hashed then depends on the order of the units and not on
 // the size of what comes later. Content over a limit for one unit has the
-// code of that limit, whatever is left, as far as that is known without
-// reading more.
+// code of that limit, whatever is left, when that is known before it is
+// read. In a directory, a file or a total over a limit that the walk would
+// reach after the budget ran out is not reported: the content is skipped.
 //
 // A result is kept for each root, manifest, path and algorithm. A digest is
 // also used for another path to the same file or directory, a symbolic or a

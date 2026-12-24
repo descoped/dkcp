@@ -81,6 +81,8 @@ as the most restrictive value.
 | GA-63 | A misspelled name of a field that limits removes the limit | Not solved: the field is ignored, as the spec demands, and `near_miss_field` warns | adds to P3 |
 | GA-64 | What a report of authority says for a manifest that must be rejected | The report is made, says that a consumer that refuses the manifest gives nothing, and has exit code 1 | new |
 | GA-65 | §4.3c does not say whether the `load_eligible` of an included unit is a grant in the composed manifest; only the rendering rules (C17, RFC-0022 §2.2) deny it | It is not, in a report of authority as in the render and the server (`unit_include_grant`), and a step that uses such a unit is refused (`playbook_step_target_composed_unverified`) | adds to MC9 |
+| GA-66 | A report on all units names the sources of the root `grant_ceiling` once per unit, and grows with units times sources (code review of 2026-12-24) | The report names them once, a unit says which side binds it, and a repeated value is cut to 120 bytes | adds to GA-4, GA-54 |
+| GA-67 | Whether a skill whose level cannot be computed is eligible (code review of 2026-12-24) | It may not be enacted: the error is among its refusals, as for a playbook | adds to GA-2, GA-57 |
 
 ## 2. Authority level and `grant_ceiling`
 
