@@ -22,8 +22,8 @@ type Drafted struct {
 // NewDrafting returns the changes that write drafts into a manifest. A
 // drafted unit gets the fields, the discovery block of a draft and the marker
 // ReviewDraft, so it stays unconfirmed until NewAcceptance. A list that the
-// draft leaves empty is removed. A unit without a marker whose fields the draft
-// does not change stays accepted. No file is read and nothing is written.
+// draft leaves empty is removed. A unit without a marker and a discovery block
+// whose fields the draft does not change stays accepted. No file is read and nothing is written.
 //
 // The fields come from a model that has read a document, and nobody has
 // confirmed them yet, so a draft never opens a unit. A field that would is

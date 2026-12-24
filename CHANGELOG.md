@@ -8,11 +8,6 @@ All notable changes to this project are recorded here. The format follows
 
 ### Added
 
-- `dkcp mcp` refuses an `--allowlist` file in the directory of the manifest (`allowlist_in_manifest_tree`), as `render`,
-  `query` and `federation` do. The author of the manifest could otherwise choose the keys that it is trusted with.
-- `dkcp federation` no longer prints that the manifest itself is refused when only a declared manifest is.
-- `dkcp draft` on an accepted unit changes nothing when the generated fields are the ones the unit has. It used to mark
-  the unit as a draft again. `dkcp help eval generate` prints the help of `dkcp eval generate`.
 - `dkcp help`: the summary of each command uses the established terms, such as "test questions" and "embedding". No
   command, flag, code or JSON field changed.
 - The Apache License 2.0 (`LICENSE`). Every archive and package holds the file, and the packages name it.
@@ -867,3 +862,12 @@ The second code review, of the tools:
 - `compose`: `composition_override_widens` also reports an override that takes `verification_status: deprecated` out of
   `discovery` (finding K23). The withdrawn unit was load eligible again, and nothing said so. An override with a
   `verification_status` that cannot be read is the error `composition_entry_malformed` (finding K24).
+
+### Fixed
+
+- `dkcp mcp` refuses an `--allowlist` file in the directory of the manifest (`allowlist_in_manifest_tree`), as `render`,
+  `query` and `federation` do. The author of the manifest could otherwise choose the keys that it is trusted with.
+- `dkcp federation` no longer prints that the manifest itself is refused when only a declared manifest is.
+- `dkcp draft` on an accepted unit changes nothing when the generated fields are the ones the unit has. It used to mark
+  the unit as a draft again.
+- `dkcp help eval generate` prints the help of `dkcp eval generate`.
