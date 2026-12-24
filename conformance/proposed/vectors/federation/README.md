@@ -15,10 +15,10 @@ as their tables and assert the number of cases and the number of open ones.
 
 | File | Cases | Open | Function |
 |---|---|---|---|
-| `version-pin.json` | 62 | 14 | Whether a version satisfies a pin under a policy |
+| `version-pin.json` | 62 | 24 | Whether a version satisfies a pin under a policy |
 | `url-identity.json` | 42 | 30 | The identity of a manifest URL, and the URL of its signature envelope |
-| `declared-entries.json` | 45 | 14 | The state of each entry of a `manifests` block at an instant |
-| `resolution.json` | 38 | 18 | The state of every source of a session, and the requests it made |
+| `declared-entries.json` | 56 | 25 | The state of each entry of a `manifests` block at an instant |
+| `resolution.json` | 47 | 25 | The state of every source of a session, and the requests it made |
 
 ## `version-pin.json`
 
@@ -47,10 +47,12 @@ as their tables and assert the number of cases and the number of open ones.
 | `include_all_temporal`, `environment`, `skip_archive` | Options of the caller; absent means off or none |
 | `primary_url` | Where the declaring manifest is served, when known |
 | `error` | The code of a refused call (`instant_invalid`); then `expected` is empty |
-| `expected` | One `{id, state}` per entry, in declaration order, optionally with `relation` |
+| `expected` | One `{id, state}` per entry that can be read, in declaration order, with `cause` for `entry_malformed` and optionally `relation` |
+| `unreadable` | The number of declarations that have no entry: an entry that is not a mapping, or 1 for a `manifests` that is not a list. Absent means 0 |
 
 States: `active`, `inactive_window`, `inactive_superseded`, `skipped_context`, `skipped_archive`, `duplicate_id`,
-`id_invalid`, `url_invalid`, `url_not_https`, `cycle` (the entry names the declaring manifest).
+`id_invalid`, `url_invalid`, `url_not_https`, `entry_malformed` (a version pin, a version policy or a successor was
+written and is empty or not text; `cause` names the field), `cycle` (the entry names the declaring manifest).
 
 ## `resolution.json`
 

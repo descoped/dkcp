@@ -1,6 +1,6 @@
 {
-  "_note": "Findings FD3, FD9, FD10, FD13 and FD14 in docs/spec-findings.md. What can be decided about the entries of a manifests block without reading another file (SPEC §3.6, C18). Each vector gives the `manifests` list, the effective date `as_of` (a date is the whole UTC day, a datetime one instant), and optionally `include_all_temporal`, `environment`, `skip_archive` and `primary_url` (where the declaring manifest is served). `expected` lists, in the order written, the `id` of each entry and its `state`: `active`, or the code of the first rule that rules it out. `relation` is given where the vector is about the relationship. `error` is the code of a refused request. A vector with `_open: true` pins a choice the spec text does not settle. The expected values were written from SPEC.md and RFC-0021, not produced by the code under test.",
-  "finding": "FD3, FD9, FD10, FD13, FD14",
+  "_note": "Findings FD3, FD9, FD10, FD13, FD14, FD20 and FD24 in docs/spec-findings.md. What can be decided about the entries of a manifests block without reading another file (SPEC §3.6, C18). Each vector gives the `manifests` list, the effective date `as_of` (a date is the whole UTC day, a datetime one instant), and optionally `include_all_temporal`, `environment`, `skip_archive` and `primary_url` (where the declaring manifest is served). `expected` lists, in the order written, the `id` of each entry and its `state`: `active`, or the code of the first rule that rules it out. `cause` is the code of the field that cannot be read, for `entry_malformed`. `unreadable` is the number of declarations that have no entry because they cannot be read; absent means 0. `relation` is given where the vector is about the relationship. `error` is the code of a refused request. A vector with `_open: true` pins a choice the spec text does not settle. The expected values were written from SPEC.md and RFC-0021, not produced by the code under test.",
+  "finding": "FD3, FD9, FD10, FD13, FD14, FD20, FD24",
   "spec": "SPEC.md §3.6 (755-778, 780-843, 845-879), §14.3 (4015-4017), §16.5 C18 (4773-4782); RFC-0021",
   "vectors": [
     {
@@ -1077,6 +1077,259 @@
         }
       ],
       "note": "SPEC.md:758: relationship is RECOMMENDED, not required."
+    },
+    {
+      "name": "version-pin-not-text",
+      "as_of": "2026-01-01",
+      "manifests": [
+        {
+          "id": "a",
+          "url": "https://example.com/a/knowledge.yaml",
+          "version_pin": [
+            "2.1.0"
+          ],
+          "version_policy": "exact"
+        }
+      ],
+      "expected": [
+        {
+          "id": "a",
+          "state": "entry_malformed",
+          "cause": "version_pin_unreadable"
+        }
+      ],
+      "_open": true,
+      "note": "SPEC.md:762: version_pin is a string. A list was written, so the author expects a version and which one is not known. Read as \"no pin\", every version would do. The entry is not fetched. Finding FD20."
+    },
+    {
+      "name": "version-pin-empty",
+      "as_of": "2026-01-01",
+      "manifests": [
+        {
+          "id": "a",
+          "url": "https://example.com/a/knowledge.yaml",
+          "version_pin": ""
+        }
+      ],
+      "expected": [
+        {
+          "id": "a",
+          "state": "entry_malformed",
+          "cause": "version_pin_unreadable"
+        }
+      ],
+      "_open": true,
+      "note": "An empty text was written. It is not the absence of the field. Finding FD20."
+    },
+    {
+      "name": "version-pin-null-is-absent",
+      "as_of": "2026-01-01",
+      "manifests": [
+        {
+          "id": "a",
+          "url": "https://example.com/a/knowledge.yaml",
+          "version_pin": null,
+          "version_policy": "exact"
+        }
+      ],
+      "expected": [
+        {
+          "id": "a",
+          "state": "active"
+        }
+      ],
+      "_open": true,
+      "note": "A null is the absence of a value: the entry has no pin. Finding FD20."
+    },
+    {
+      "name": "version-policy-empty",
+      "as_of": "2026-01-01",
+      "manifests": [
+        {
+          "id": "a",
+          "url": "https://example.com/a/knowledge.yaml",
+          "version_pin": "2.1.0",
+          "version_policy": ""
+        }
+      ],
+      "expected": [
+        {
+          "id": "a",
+          "state": "entry_malformed",
+          "cause": "version_policy_unreadable"
+        }
+      ],
+      "_open": true,
+      "note": "SPEC.md:763: \"Unknown values MUST be treated as compatible.\" An empty text names no policy, known or unknown. Read as the default it widens the pin without a trace. Finding FD20."
+    },
+    {
+      "name": "version-policy-not-text",
+      "as_of": "2026-01-01",
+      "manifests": [
+        {
+          "id": "a",
+          "url": "https://example.com/a/knowledge.yaml",
+          "version_pin": "2.1.0",
+          "version_policy": [
+            "exact"
+          ]
+        }
+      ],
+      "expected": [
+        {
+          "id": "a",
+          "state": "entry_malformed",
+          "cause": "version_policy_unreadable"
+        }
+      ],
+      "_open": true,
+      "note": "SPEC.md:763 defines unknown values of a string. A list is not a string. Finding FD20."
+    },
+    {
+      "name": "version-policy-unknown-is-read",
+      "as_of": "2026-01-01",
+      "manifests": [
+        {
+          "id": "a",
+          "url": "https://example.com/a/knowledge.yaml",
+          "version_pin": "2.1.0",
+          "version_policy": "exakt"
+        }
+      ],
+      "expected": [
+        {
+          "id": "a",
+          "state": "active"
+        }
+      ],
+      "_open": true,
+      "note": "SPEC.md:763: a text outside the three values can be read and is compatible. The entry is fetched and the pin compared. Findings FD6 and FD20."
+    },
+    {
+      "name": "superseded-by-not-text",
+      "as_of": "2026-01-01",
+      "manifests": [
+        {
+          "id": "a",
+          "url": "https://example.com/a/knowledge.yaml",
+          "temporal": {
+            "superseded_by": [
+              "b"
+            ]
+          }
+        },
+        {
+          "id": "b",
+          "url": "https://example.com/b/knowledge.yaml"
+        }
+      ],
+      "expected": [
+        {
+          "id": "a",
+          "state": "entry_malformed",
+          "cause": "superseded_by_unreadable"
+        },
+        {
+          "id": "b",
+          "state": "active"
+        }
+      ],
+      "_open": true,
+      "note": "superseded_by can only exclude an entry. Which entry replaces this one cannot be found out, so it is not fetched as current, as with a bound that cannot be read (FD9). Finding FD20."
+    },
+    {
+      "name": "superseded-by-empty",
+      "as_of": "2026-01-01",
+      "manifests": [
+        {
+          "id": "a",
+          "url": "https://example.com/a/knowledge.yaml",
+          "temporal": {
+            "superseded_by": ""
+          }
+        },
+        {
+          "id": "b",
+          "url": "https://example.com/b/knowledge.yaml"
+        }
+      ],
+      "expected": [
+        {
+          "id": "a",
+          "state": "entry_malformed",
+          "cause": "superseded_by_unreadable"
+        },
+        {
+          "id": "b",
+          "state": "active"
+        }
+      ],
+      "_open": true,
+      "note": "An empty text was written. It is not the same as an id no entry has, which supersedes nothing. Finding FD20."
+    },
+    {
+      "name": "superseded-by-unreadable-with-the-filter-off",
+      "as_of": "2026-01-01",
+      "include_all_temporal": true,
+      "manifests": [
+        {
+          "id": "a",
+          "url": "https://example.com/a/knowledge.yaml",
+          "temporal": {
+            "superseded_by": [
+              "b"
+            ]
+          }
+        },
+        {
+          "id": "b",
+          "url": "https://example.com/b/knowledge.yaml"
+        }
+      ],
+      "expected": [
+        {
+          "id": "a",
+          "state": "active"
+        },
+        {
+          "id": "b",
+          "state": "active"
+        }
+      ],
+      "_open": true,
+      "note": "SPEC.md:824-825: include_all_temporal bypasses the manifest-level filter, so superseded_by is not asked for. Finding FD20."
+    },
+    {
+      "name": "entry-that-is-not-a-mapping",
+      "as_of": "2026-01-01",
+      "manifests": [
+        "https://example.com/b/knowledge.yaml",
+        {
+          "id": "a",
+          "url": "https://example.com/a/knowledge.yaml"
+        }
+      ],
+      "expected": [
+        {
+          "id": "a",
+          "state": "active"
+        }
+      ],
+      "unreadable": 1,
+      "_open": true,
+      "note": "An entry is a mapping with an id and a url. A text in its place declares something nobody can read. It has no state, and it is counted: the graph is not all that was declared. Finding FD24."
+    },
+    {
+      "name": "manifests-that-is-not-a-list",
+      "as_of": "2026-01-01",
+      "manifests": {
+        "id": "a",
+        "url": "https://example.com/a/knowledge.yaml"
+      },
+      "expected": [],
+      "unreadable": 1,
+      "_open": true,
+      "note": "A manifests block that is a mapping declares nothing that can be read. The result says so: it is not a manifest without federation. Finding FD24."
     }
   ]
 }

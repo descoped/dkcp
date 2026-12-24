@@ -33,6 +33,8 @@ The Go tests of the package named below read each file as their test table and a
 | `normal-form.json` | `internal/textform` | 39 |
 | `federation/` (four files, see its `README.md`) | `federation` | 187 |
 | `trust/origin-normalisation.json` | `trust` | 121 |
+| `federation/` (four files, see its `README.md`) | `federation` | 207 |
+| `trust/origin-normalisation.json` | `trust` | 118 |
 | `trust/scope-matching.json` | `trust` | 15 |
 | `trust/serving-url-matching.json` | `trust` | 32 |
 | `trust/` (44 case directories in the layout of upstream's serving fixtures, see its `README.md`) | `trust`, run by `TestConformanceProposedTrust` in `conformance/serving_test.go` | 42 |

@@ -22,7 +22,7 @@ import (
 )
 
 // Rule: whole sessions, as the specification describes them (SPEC §3.6,
-// §14.3, §16.2a, §16.4; findings FD1 to FD18).
+// §14.3, §16.2a, §16.4; findings FD1 to FD26).
 func TestConformanceResolutionVectors(t *testing.T) {
 	type content struct {
 		Manifest json.RawMessage `json:"manifest"`

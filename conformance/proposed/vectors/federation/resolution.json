@@ -1,6 +1,6 @@
 {
-  "_note": "Findings FD1 to FD18 in docs/spec-findings.md. Whole sessions of federation resolution (SPEC §3.6, §14.3). `primary` is the primary manifest as JSON, which is also YAML. `primary_url` is where it is served, when known. `as_of` is the effective date (default 2026-01-01). `remote` maps a URL to what a GET returns: `status` with `manifest` (JSON) or `body` (text), `redirect` (the URL the request ends at, whose entry gives the answer), or `body_is_primary` (the exact bytes of the primary manifest); a URL that is not listed answers 404. `late: true` on an answer means that the response is complete only after the fetch timeout has passed. `files` are the files under the primary manifest's directory, as `manifest` or `body`. `follow` is `all` (read the manifests block of every resolved source) or `none`. `limits` (`max_depth`, `max_manifests`, `max_requests`, `max_units`), `enforce_pins` and `environment` set options. `expected` lists the sources in order: the entries of the primary manifest as written, then the entries of each resolved source, level by level. Each has the `id` of its entry, its `depth` in hops from the primary manifest, `parent` (the index in `expected` of the declaring source; null for the primary manifest), `state`, and where the vector is about them `same_as`, `cause`, `pin`, `signature`, `signature_from`, `mirror_path`, `mirror_ignored`, `retrieved_from` and `unit_ids`. `requests` is the sorted list of every URL requested; a URL that must not be fetched is not in it. A vector with `_open: true` pins a choice the spec text does not settle. The expected values were written from SPEC.md, not produced by the code under test.",
-  "finding": "FD1 to FD18",
+  "_note": "Findings FD1 to FD26 in docs/spec-findings.md. Whole sessions of federation resolution (SPEC §3.6, §14.3). `primary` is the primary manifest as JSON, which is also YAML. `primary_url` is where it is served, when known. `as_of` is the effective date (default 2026-01-01). `remote` maps a URL to what a GET returns: `status` with `manifest` (JSON) or `body` (text), `redirect` (the URL the request ends at, whose entry gives the answer), or `body_is_primary` (the exact bytes of the primary manifest); a URL that is not listed answers 404. `late: true` on an answer means that the response is complete only after the fetch timeout has passed. `files` are the files under the primary manifest's directory, as `manifest` or `body`. `follow` is `all` (read the manifests block of every resolved source) or `none`. `limits` (`max_depth`, `max_manifests`, `max_requests`, `max_units`), `enforce_pins` and `environment` set options. `expected` lists the sources in order: the entries of the primary manifest as written, then the entries of each resolved source, level by level. Each has the `id` of its entry, its `depth` in hops from the primary manifest, `parent` (the index in `expected` of the declaring source; null for the primary manifest), `state`, and where the vector is about them `same_as`, `cause`, `pin`, `signature`, `signature_from`, `mirror_path`, `mirror_ignored`, `retrieved_from` and `unit_ids`. `requests` is the sorted list of every URL requested; a URL that must not be fetched is not in it. A vector with `_open: true` pins a choice the spec text does not settle. The expected values were written from SPEC.md, not produced by the code under test.",
+  "finding": "FD1 to FD26",
   "spec": "SPEC.md §3.6 (733-1047), §14.3 (4005-4030), §16.2a (4578-4580), §16.4 (4727-4732)",
   "vectors": [
     {
@@ -2895,6 +2895,731 @@
       ],
       "_open": true,
       "note": "The manifest came in time; its signature file is complete only after the fetch timeout. The late file is not used as the envelope, and it is not read as absent either: whether the manifest is signed is not known. Findings FD8 and FD18."
+    },
+    {
+      "name": "answer-that-is-not-a-manifest",
+      "primary_url": "https://hub.example/knowledge.yaml",
+      "follow": "all",
+      "primary": {
+        "kcp_version": "0.34",
+        "project": "hub",
+        "version": "1.0.0",
+        "manifests": [
+          {
+            "id": "a",
+            "url": "https://a.example/knowledge.yaml"
+          },
+          {
+            "id": "b",
+            "url": "https://b.example/knowledge.yaml"
+          },
+          {
+            "id": "c",
+            "url": "https://c.example/knowledge.yaml"
+          }
+        ],
+        "units": [
+          {
+            "id": "hub-overview",
+            "path": "docs/hub-overview.md",
+            "intent": "What is hub-overview?"
+          }
+        ]
+      },
+      "remote": {
+        "https://a.example/knowledge.yaml": {
+          "status": 200,
+          "body": "{\"error\": \"not found\"}\n"
+        },
+        "https://b.example/knowledge.yaml": {
+          "status": 200,
+          "body": "project: b\n"
+        },
+        "https://c.example/knowledge.yaml": {
+          "status": 200,
+          "body": "project: c\nunits: []\n"
+        }
+      },
+      "expected": [
+        {
+          "id": "a",
+          "depth": 1,
+          "parent": null,
+          "state": "malformed",
+          "cause": "project_missing",
+          "unit_ids": []
+        },
+        {
+          "id": "b",
+          "depth": 1,
+          "parent": null,
+          "state": "malformed",
+          "cause": "units_missing",
+          "unit_ids": []
+        },
+        {
+          "id": "c",
+          "depth": 1,
+          "parent": null,
+          "state": "malformed",
+          "cause": "units_empty",
+          "unit_ids": []
+        }
+      ],
+      "requests": [
+        "https://a.example/knowledge.yaml",
+        "https://b.example/knowledge.yaml",
+        "https://c.example/knowledge.yaml"
+      ],
+      "note": "SPEC.md:3695-3700: a file whose project or units is absent or empty MUST be rejected. A server that answers 200 with something else has not served a manifest without units. No signature file is asked for. Finding FD19."
+    },
+    {
+      "name": "manifest-that-only-composes",
+      "primary_url": "https://hub.example/knowledge.yaml",
+      "follow": "all",
+      "primary": {
+        "kcp_version": "0.34",
+        "project": "hub",
+        "version": "1.0.0",
+        "manifests": [
+          {
+            "id": "a",
+            "url": "https://a.example/knowledge.yaml"
+          }
+        ],
+        "units": [
+          {
+            "id": "hub-overview",
+            "path": "docs/hub-overview.md",
+            "intent": "What is hub-overview?"
+          }
+        ]
+      },
+      "remote": {
+        "https://a.example/knowledge.yaml": {
+          "status": 200,
+          "manifest": {
+            "kcp_version": "0.34",
+            "project": "a",
+            "version": "1.0.0",
+            "composition": {
+              "includes": [
+                {
+                  "source": "b.yaml"
+                }
+              ]
+            }
+          }
+        }
+      },
+      "expected": [
+        {
+          "id": "a",
+          "depth": 1,
+          "parent": null,
+          "state": "resolved_url",
+          "unit_ids": []
+        }
+      ],
+      "requests": [
+        "https://a.example/knowledge.yaml",
+        "https://a.example/knowledge.yaml.sig"
+      ],
+      "_open": true,
+      "note": "A manifest that takes its units from includes may have none of its own (finding K18). The includes are not read; a consumer is told with the warning federation_composition_not_read. Findings FD19 and FD26."
+    },
+    {
+      "name": "mirror-path-empty",
+      "primary_url": "https://hub.example/knowledge.yaml",
+      "follow": "all",
+      "primary": {
+        "kcp_version": "0.34",
+        "project": "hub",
+        "version": "1.0.0",
+        "manifests": [
+          {
+            "id": "a",
+            "url": "https://a.example/knowledge.yaml",
+            "local_mirror": ""
+          }
+        ],
+        "units": [
+          {
+            "id": "hub-overview",
+            "path": "docs/hub-overview.md",
+            "intent": "What is hub-overview?"
+          }
+        ]
+      },
+      "remote": {
+        "https://a.example/knowledge.yaml": {
+          "status": 200,
+          "manifest": {
+            "kcp_version": "0.34",
+            "project": "a",
+            "version": "1.0.0",
+            "units": [
+              {
+                "id": "a-overview",
+                "path": "docs/a-overview.md",
+                "intent": "What is a-overview?"
+              }
+            ]
+          }
+        }
+      },
+      "expected": [
+        {
+          "id": "a",
+          "depth": 1,
+          "parent": null,
+          "state": "mirror_refused",
+          "cause": "local_mirror_empty"
+        }
+      ],
+      "requests": [],
+      "_open": true,
+      "note": "SPEC.md:955-957 has a mirror that exists and one that is absent. An empty path was written and names no file; read as \"absent\", the url would be fetched where the author asked for a local file. Finding FD21."
+    },
+    {
+      "name": "pin-of-a-second-entry-for-one-manifest",
+      "primary_url": "https://hub.example/knowledge.yaml",
+      "follow": "all",
+      "primary": {
+        "kcp_version": "0.34",
+        "project": "hub",
+        "version": "1.0.0",
+        "manifests": [
+          {
+            "id": "a",
+            "url": "https://a.example/knowledge.yaml"
+          },
+          {
+            "id": "pinned",
+            "url": "https://a.example/knowledge.yaml",
+            "version_pin": "9.0.0"
+          },
+          {
+            "id": "holds",
+            "url": "https://a.example/knowledge.yaml",
+            "version_pin": "1.0.0"
+          }
+        ],
+        "units": [
+          {
+            "id": "hub-overview",
+            "path": "docs/hub-overview.md",
+            "intent": "What is hub-overview?"
+          }
+        ]
+      },
+      "remote": {
+        "https://a.example/knowledge.yaml": {
+          "status": 200,
+          "manifest": {
+            "kcp_version": "0.34",
+            "project": "a",
+            "version": "1.0.0",
+            "units": [
+              {
+                "id": "a-overview",
+                "path": "docs/a-overview.md",
+                "intent": "What is a-overview?"
+              }
+            ]
+          }
+        }
+      },
+      "expected": [
+        {
+          "id": "a",
+          "depth": 1,
+          "parent": null,
+          "state": "resolved_url",
+          "pin": "",
+          "unit_ids": [
+            "a-overview"
+          ]
+        },
+        {
+          "id": "pinned",
+          "depth": 1,
+          "parent": null,
+          "state": "already_resolved",
+          "same_as": 0,
+          "pin": "version_pin_not_satisfied"
+        },
+        {
+          "id": "holds",
+          "depth": 1,
+          "parent": null,
+          "state": "already_resolved",
+          "same_as": 0,
+          "pin": "version_pin_satisfied"
+        }
+      ],
+      "requests": [
+        "https://a.example/knowledge.yaml",
+        "https://a.example/knowledge.yaml.sig"
+      ],
+      "note": "SPEC.md:1027-1029: an entry declares a version_pin, and when it is present it is compared. The manifest is fetched once and each pin is compared with it. A mismatch is a warning. Finding FD22."
+    },
+    {
+      "name": "pin-of-a-second-entry-enforced",
+      "primary_url": "https://hub.example/knowledge.yaml",
+      "follow": "all",
+      "enforce_pins": true,
+      "primary": {
+        "kcp_version": "0.34",
+        "project": "hub",
+        "version": "1.0.0",
+        "manifests": [
+          {
+            "id": "a",
+            "url": "https://a.example/knowledge.yaml"
+          },
+          {
+            "id": "pinned",
+            "url": "https://a.example/knowledge.yaml",
+            "version_pin": "9.0.0"
+          }
+        ],
+        "units": [
+          {
+            "id": "hub-overview",
+            "path": "docs/hub-overview.md",
+            "intent": "What is hub-overview?"
+          }
+        ]
+      },
+      "remote": {
+        "https://a.example/knowledge.yaml": {
+          "status": 200,
+          "manifest": {
+            "kcp_version": "0.34",
+            "project": "a",
+            "version": "1.0.0",
+            "units": [
+              {
+                "id": "a-overview",
+                "path": "docs/a-overview.md",
+                "intent": "What is a-overview?"
+              }
+            ]
+          }
+        }
+      },
+      "expected": [
+        {
+          "id": "a",
+          "depth": 1,
+          "parent": null,
+          "state": "version_pin_not_satisfied",
+          "cause": "version_pin_of_another_entry",
+          "pin": "",
+          "unit_ids": []
+        },
+        {
+          "id": "pinned",
+          "depth": 1,
+          "parent": null,
+          "state": "version_pin_not_satisfied",
+          "cause": "version_pin_not_satisfied",
+          "pin": "version_pin_not_satisfied"
+        }
+      ],
+      "requests": [
+        "https://a.example/knowledge.yaml"
+      ],
+      "_open": true,
+      "note": "A consumer that enforces pins (FD6): one pin that does not hold withholds the manifest from every entry that names it. The pair of pin-of-a-first-entry-enforced. Finding FD22."
+    },
+    {
+      "name": "pin-of-a-first-entry-enforced",
+      "primary_url": "https://hub.example/knowledge.yaml",
+      "follow": "all",
+      "enforce_pins": true,
+      "primary": {
+        "kcp_version": "0.34",
+        "project": "hub",
+        "version": "1.0.0",
+        "manifests": [
+          {
+            "id": "pinned",
+            "url": "https://a.example/knowledge.yaml",
+            "version_pin": "9.0.0"
+          },
+          {
+            "id": "a",
+            "url": "https://a.example/knowledge.yaml"
+          }
+        ],
+        "units": [
+          {
+            "id": "hub-overview",
+            "path": "docs/hub-overview.md",
+            "intent": "What is hub-overview?"
+          }
+        ]
+      },
+      "remote": {
+        "https://a.example/knowledge.yaml": {
+          "status": 200,
+          "manifest": {
+            "kcp_version": "0.34",
+            "project": "a",
+            "version": "1.0.0",
+            "units": [
+              {
+                "id": "a-overview",
+                "path": "docs/a-overview.md",
+                "intent": "What is a-overview?"
+              }
+            ]
+          }
+        }
+      },
+      "expected": [
+        {
+          "id": "pinned",
+          "depth": 1,
+          "parent": null,
+          "state": "version_pin_not_satisfied",
+          "cause": "version_pin_not_satisfied",
+          "pin": "version_pin_not_satisfied",
+          "unit_ids": []
+        },
+        {
+          "id": "a",
+          "depth": 1,
+          "parent": null,
+          "state": "version_pin_not_satisfied",
+          "cause": "version_pin_of_another_entry",
+          "pin": ""
+        }
+      ],
+      "requests": [
+        "https://a.example/knowledge.yaml"
+      ],
+      "_open": true,
+      "note": "The same entries in the other order: each has the same state, cause and pin. Finding FD22."
+    },
+    {
+      "name": "pin-further-down-enforced",
+      "primary_url": "https://hub.example/knowledge.yaml",
+      "follow": "all",
+      "enforce_pins": true,
+      "primary": {
+        "kcp_version": "0.34",
+        "project": "hub",
+        "version": "1.0.0",
+        "manifests": [
+          {
+            "id": "a",
+            "url": "https://a.example/knowledge.yaml"
+          },
+          {
+            "id": "b",
+            "url": "https://b.example/knowledge.yaml"
+          }
+        ],
+        "units": [
+          {
+            "id": "hub-overview",
+            "path": "docs/hub-overview.md",
+            "intent": "What is hub-overview?"
+          }
+        ]
+      },
+      "remote": {
+        "https://a.example/knowledge.yaml": {
+          "status": 200,
+          "manifest": {
+            "kcp_version": "0.34",
+            "project": "a",
+            "version": "1.0.0",
+            "manifests": [
+              {
+                "id": "c",
+                "url": "https://c.example/knowledge.yaml"
+              }
+            ],
+            "units": [
+              {
+                "id": "a-overview",
+                "path": "docs/a-overview.md",
+                "intent": "What is a-overview?"
+              }
+            ]
+          }
+        },
+        "https://b.example/knowledge.yaml": {
+          "status": 200,
+          "manifest": {
+            "kcp_version": "0.34",
+            "project": "b",
+            "version": "1.0.0",
+            "manifests": [
+              {
+                "id": "deep",
+                "url": "https://a.example/knowledge.yaml",
+                "version_pin": "9.0.0"
+              }
+            ],
+            "units": [
+              {
+                "id": "b-overview",
+                "path": "docs/b-overview.md",
+                "intent": "What is b-overview?"
+              }
+            ]
+          }
+        },
+        "https://c.example/knowledge.yaml": {
+          "status": 200,
+          "manifest": {
+            "kcp_version": "0.34",
+            "project": "c",
+            "version": "1.0.0",
+            "units": [
+              {
+                "id": "c-overview",
+                "path": "docs/c-overview.md",
+                "intent": "What is c-overview?"
+              }
+            ]
+          }
+        }
+      },
+      "expected": [
+        {
+          "id": "a",
+          "depth": 1,
+          "parent": null,
+          "state": "version_pin_not_satisfied",
+          "cause": "version_pin_of_another_entry",
+          "unit_ids": []
+        },
+        {
+          "id": "b",
+          "depth": 1,
+          "parent": null,
+          "state": "resolved_url",
+          "unit_ids": [
+            "b-overview"
+          ]
+        },
+        {
+          "id": "c",
+          "depth": 2,
+          "parent": 0,
+          "state": "resolved_url",
+          "unit_ids": [
+            "c-overview"
+          ]
+        },
+        {
+          "id": "deep",
+          "depth": 2,
+          "parent": 1,
+          "state": "version_pin_not_satisfied",
+          "cause": "version_pin_not_satisfied",
+          "pin": "version_pin_not_satisfied"
+        }
+      ],
+      "requests": [
+        "https://a.example/knowledge.yaml",
+        "https://a.example/knowledge.yaml.sig",
+        "https://b.example/knowledge.yaml",
+        "https://b.example/knowledge.yaml.sig",
+        "https://c.example/knowledge.yaml",
+        "https://c.example/knowledge.yaml.sig"
+      ],
+      "_open": true,
+      "note": "The pin stands one level below the manifest. The manifest is withheld all the same; the source it declared is a manifest of its own and keeps its state. Finding FD22."
+    },
+    {
+      "name": "redirect-to-a-manifest-that-is-held",
+      "primary_url": "https://hub.example/knowledge.yaml",
+      "follow": "all",
+      "primary": {
+        "kcp_version": "0.34",
+        "project": "hub",
+        "version": "1.0.0",
+        "manifests": [
+          {
+            "id": "x",
+            "url": "https://x.example/knowledge.yaml"
+          },
+          {
+            "id": "a",
+            "url": "https://a.example/knowledge.yaml"
+          }
+        ],
+        "units": [
+          {
+            "id": "hub-overview",
+            "path": "docs/hub-overview.md",
+            "intent": "What is hub-overview?"
+          }
+        ]
+      },
+      "remote": {
+        "https://x.example/knowledge.yaml": {
+          "status": 200,
+          "manifest": {
+            "kcp_version": "0.34",
+            "project": "x",
+            "version": "1.0.0",
+            "units": [
+              {
+                "id": "x-overview",
+                "path": "docs/x-overview.md",
+                "intent": "What is x-overview?"
+              }
+            ]
+          }
+        },
+        "https://a.example/knowledge.yaml": {
+          "status": 200,
+          "manifest": {
+            "kcp_version": "0.34",
+            "project": "a",
+            "version": "1.0.0",
+            "manifests": [
+              {
+                "id": "moved",
+                "url": "https://moved.example/knowledge.yaml"
+              }
+            ],
+            "units": [
+              {
+                "id": "a-overview",
+                "path": "docs/a-overview.md",
+                "intent": "What is a-overview?"
+              }
+            ]
+          }
+        },
+        "https://moved.example/knowledge.yaml": {
+          "redirect": "https://x.example/knowledge.yaml"
+        }
+      },
+      "expected": [
+        {
+          "id": "x",
+          "depth": 1,
+          "parent": null,
+          "state": "resolved_url",
+          "unit_ids": [
+            "x-overview"
+          ]
+        },
+        {
+          "id": "a",
+          "depth": 1,
+          "parent": null,
+          "state": "resolved_url",
+          "unit_ids": [
+            "a-overview"
+          ]
+        },
+        {
+          "id": "moved",
+          "depth": 2,
+          "parent": 1,
+          "state": "already_resolved",
+          "same_as": 0,
+          "retrieved_from": "https://x.example/knowledge.yaml",
+          "unit_ids": []
+        }
+      ],
+      "requests": [
+        "https://a.example/knowledge.yaml",
+        "https://a.example/knowledge.yaml.sig",
+        "https://moved.example/knowledge.yaml",
+        "https://x.example/knowledge.yaml",
+        "https://x.example/knowledge.yaml.sig",
+        "https://x.example/knowledge.yaml.sig"
+      ],
+      "_open": true,
+      "note": "SPEC.md:940-943: the visited set holds \"resolved\" manifest URLs. The url of the entry was not in it, and the URL its redirect ends at was, one level earlier. The manifest is not given a second time. Finding FD23."
+    },
+    {
+      "name": "redirect-to-an-ancestor",
+      "primary_url": "https://hub.example/knowledge.yaml",
+      "follow": "all",
+      "primary": {
+        "kcp_version": "0.34",
+        "project": "hub",
+        "version": "1.0.0",
+        "manifests": [
+          {
+            "id": "a",
+            "url": "https://a.example/knowledge.yaml"
+          }
+        ],
+        "units": [
+          {
+            "id": "hub-overview",
+            "path": "docs/hub-overview.md",
+            "intent": "What is hub-overview?"
+          }
+        ]
+      },
+      "remote": {
+        "https://a.example/knowledge.yaml": {
+          "status": 200,
+          "manifest": {
+            "kcp_version": "0.34",
+            "project": "a",
+            "version": "1.0.0",
+            "manifests": [
+              {
+                "id": "back",
+                "url": "https://back.example/knowledge.yaml"
+              }
+            ],
+            "units": [
+              {
+                "id": "a-overview",
+                "path": "docs/a-overview.md",
+                "intent": "What is a-overview?"
+              }
+            ]
+          }
+        },
+        "https://back.example/knowledge.yaml": {
+          "redirect": "https://a.example/knowledge.yaml"
+        }
+      },
+      "expected": [
+        {
+          "id": "a",
+          "depth": 1,
+          "parent": null,
+          "state": "resolved_url",
+          "unit_ids": [
+            "a-overview"
+          ]
+        },
+        {
+          "id": "back",
+          "depth": 2,
+          "parent": 0,
+          "state": "cycle",
+          "same_as": 0,
+          "unit_ids": []
+        }
+      ],
+      "requests": [
+        "https://a.example/knowledge.yaml",
+        "https://a.example/knowledge.yaml.sig",
+        "https://a.example/knowledge.yaml.sig",
+        "https://back.example/knowledge.yaml"
+      ],
+      "_open": true,
+      "note": "SPEC.md:4016-4017: \"A manifest URL that appears in its own transitive fetch chain MUST be silently ignored.\" A redirect leads back to it. Finding FD23."
     }
   ]
 }
