@@ -9,6 +9,7 @@ import (
 
 	"github.com/descoped/dkcp/authority"
 	"github.com/descoped/dkcp/cmd/dkcp/internal/catalog"
+	"github.com/descoped/dkcp/cmd/dkcp/internal/composed"
 	"github.com/descoped/dkcp/cmd/dkcp/internal/terms"
 	"github.com/descoped/dkcp/cmd/dkcp/internal/usage"
 	"github.com/descoped/dkcp/diag"
@@ -194,7 +195,7 @@ func TestExitCodeRule(t *testing.T) {
 	add("validate --check-files: a limit reached", cannot, string(diag.FileChecksSkipped), "validate", "--check-files", "--max-hash-bytes", "1")
 	add("validate --check-files: a name that cannot be looked up", cannot, string(diag.RootUnusable), "validate", "--check-files", "a%2fb.yaml")
 	add("validate --check-files: a root that does not exist", cannot, CodeFileUnreadable, "validate", "--check-files", "--root", "absent")
-	add("validate --check-files: a root that does not hold the manifest", cannot, CodeManifestOutsideRoot, "validate", "--check-files", "--root", "docs")
+	add("validate --check-files: a root that does not hold the manifest", cannot, composed.CodeManifestOutsideRoot, "validate", "--check-files", "--root", "docs")
 	add("validate: a root without --check-files", cannot, CodeUsage, "validate", "--root", ".")
 
 	// The fields a tool computes. A difference is a "no" about the manifest.

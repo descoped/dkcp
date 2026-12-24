@@ -10,9 +10,9 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/descoped/dkcp/cmd/dkcp/internal/composed"
 	"github.com/descoped/dkcp/compose"
 	"github.com/descoped/dkcp/diag"
-	"github.com/descoped/dkcp/document"
 	"github.com/descoped/dkcp/manifest"
 	"github.com/descoped/dkcp/render"
 	"github.com/descoped/dkcp/temporal"
@@ -195,8 +195,8 @@ func runRender(app *App, flags *flag.FlagSet, args []string) int {
 	defer cancel()
 	in := render.Input{Manifest: checked.m, Decision: decision, Root: root, ManifestPath: name, AllowlistName: allowlistName,
 		Options: render.Options{AsOf: instant, SensitivityMax: *sensitivity, RequireUnitHashes: *hashes}}
-	if decision.ServingAllowed() && !checked.m.Composition.IsAbsent() {
-		in.Composition = compose.ComposeBytes(ctx, compose.NewRootLoader(root, document.Limits{}), name, data, compose.Options{})
+	if decision.ServingAllowed() && composed.Needed(checked.m) {
+		in.Composition = composed.Compose(ctx, root, name, data)
 		for _, d := range in.Composition.Diagnostics {
 			if d.Severity == diag.SeverityWarning {
 				warn(string(d.Code), "%s", d.Message)
@@ -289,10 +289,8 @@ func renderRefusal(path string, d trust.Decision, err error) *refusal {
 		return refuse(ExitFindings, string(e.Code), "%s: %s", path, e.Detail)
 	case diag.RenderCompositionUnresolved:
 		exit := ExitUsage
-		for _, code := range []diag.Code{diag.CompositionIntegrityFailed, diag.CompositionCycle, diag.CompositionSourceInvalid,
-			diag.CompositionEntryMalformed, diag.CompositionAttestationLost, diag.CompositionPrefixInvalid,
-			diag.CompositionPrefixConflict, diag.CompositionIDInvalid} {
-			if diag.Has(e.Diagnostics, code) {
+		for _, d := range diag.WithSeverity(e.Diagnostics, diag.SeverityError) {
+			if composed.Forbids(string(d.Code)) {
 				exit = ExitFindings
 			}
 		}
@@ -303,7 +301,7 @@ func renderRefusal(path string, d trust.Decision, err error) *refusal {
 
 // outputTarget refuses an output file whose writing would change what was rendered: an included manifest, or the
 // content of a unit that declares a content_hash, in the manifest or in an included one.
-func outputTarget(out, path, root string, m *manifest.Manifest, composed *compose.Result) *refusal {
+func outputTarget(out, path, root string, m *manifest.Manifest, composition *compose.Result) *refusal {
 	inUnit := func(path string, m *manifest.Manifest) *refusal {
 		if unit, inside := hashedUnitAt(path, m, out); inside {
 			return refuse(ExitUsage, CodeOutputInHashedUnit,
@@ -314,10 +312,10 @@ func outputTarget(out, path, root string, m *manifest.Manifest, composed *compos
 	if r := inUnit(path, m); r != nil {
 		return r
 	}
-	if composed == nil {
+	if composition == nil {
 		return nil
 	}
-	for _, source := range composed.Sources {
+	for _, source := range composition.Sources {
 		if source.Entry || source.ID.Remote {
 			continue
 		}
@@ -379,11 +377,11 @@ func readAllowlist(file, root string) (trust.Allowlist, string, *refusal) {
 			return trust.Allowlist{}, "", refuse(ExitUsage, CodeFileUnreadable, "%s: %v", file, underlying(err))
 		}
 		for _, place := range []string{file, real} {
-			if _, r := pathInside(root, filepath.Dir(place)); r == nil {
+			if _, err := composed.Below(root, filepath.Dir(place)); err == nil {
 				return trust.Allowlist{}, "", refuse(ExitUsage, CodeAllowlistInManifestTree,
 					"the allowlist %s is inside the directory of the manifest; keep it in a directory of your own", file)
-			} else if r.code != CodeManifestOutsideRoot {
-				return trust.Allowlist{}, "", r
+			} else if !errors.Is(err, composed.ErrOutsideRoot) {
+				return trust.Allowlist{}, "", rootRefusal(err)
 			}
 		}
 		file = real

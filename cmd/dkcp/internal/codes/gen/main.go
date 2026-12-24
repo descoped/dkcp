@@ -59,6 +59,8 @@ var sources = []source{
 		about: "Why an envelope is malformed, a signature did not verify, or a key or a signing request was refused: `dkcp keygen`, `dkcp sign` and `dkcp verify`."},
 	{dir: "cmd/dkcp/internal/cli", title: "The commands",
 		about: "Refusals and warnings of the commands themselves."},
+	{dir: "cmd/dkcp/internal/composed", title: "The composition of a manifest",
+		about: "Why the directory tree that a manifest and its includes are read from cannot be used: every command with `--root`. The codes of a composition are in the first list."},
 	{dir: "cmd/dkcp/internal/terms", title: "Search terms",
 		about: "Why a question or a list of terms is refused before it reaches the query engine: `dkcp query` and `dkcp mcp`."},
 	{dir: "trust", title: "Trust",
