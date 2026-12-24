@@ -8,7 +8,7 @@ cases:
     x-dkcp-review: draft
   - id: spec-disagreement
     question: "The specification text and a fixture do not agree. Where do I write that down?"
-    expect: [contributor-rules, spec-findings]
+    expect: [contributor-rules, spec-findings, conformance]
     x-dkcp-review: draft
   - id: before-commit
     question: "What must I run before I commit a change?"
@@ -16,23 +16,23 @@ cases:
     x-dkcp-review: draft
   - id: serve-to-agent
     question: "How do I connect Claude Code to my knowledge.yaml?"
-    expect: [readme]
+    expect: [mcp-server]
     x-dkcp-review: draft
   - id: first-manifest
     question: "How do I create the first manifest for an existing project?"
-    expect: [readme]
+    expect: [getting-started]
     x-dkcp-review: draft
   - id: replayed-manifest
     question: "How do I stop an agent from accepting an old signed manifest?"
-    expect: [readme]
+    expect: [signing]
     x-dkcp-review: draft
   - id: exit-codes
     question: "What does exit code 2 mean?"
-    expect: [readme]
+    expect: [commands]
     x-dkcp-review: draft
   - id: sign-manifest
     question: "How do I sign a manifest with my own key?"
-    expect: [readme]
+    expect: [signing]
     not_expect: [packaging]
     x-dkcp-review: draft
   - id: hash-mismatch
@@ -85,7 +85,7 @@ cases:
     x-dkcp-review: draft
   - id: search-privacy
     question: "Is the text of my searches stored?"
-    expect: [usage-schema, readme]
+    expect: [usage-schema, usage-log]
     x-dkcp-review: draft
   - id: one-letter-words
     question: "Why did a word like \"I\" change the ranking of a question?"

@@ -8,6 +8,8 @@ All notable changes to this project are recorded here. The format follows
 
 ### Added
 
+- Documentation: a page for each topic in `docs/`, with an index in `docs/README.md`. `README.md` is short and links to
+  them.
 - `dkcp help`: the summary of each command uses the established terms, such as "test questions" and "embedding". No
   command, flag, code or JSON field changed.
 - The Apache License 2.0 (`LICENSE`). Every archive and package holds the file, and the packages name it.

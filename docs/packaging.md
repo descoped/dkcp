@@ -1,3 +1,9 @@
+---
+title: "Packaging"
+description: "How the archives and packages of dkcp are built and tested."
+order: 70
+---
+
 # Packaging
 
 One [GoReleaser](https://goreleaser.com) run builds every archive and package of `dkcp` from
