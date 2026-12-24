@@ -39,6 +39,9 @@ It implements the upstream format and does not fork it: a manifest written by dk
 | `dkcp sync [file]` | Compares the hashes, sizes and token estimates of a manifest with the files, and prints what is not up to date. `--write` writes it. |
 | `dkcp check [file]` | Fails when the manifest and the files disagree: a field that is not up to date, a missing file, a file no unit covers, a stale unit, a stale signature. For CI. `--strict` fails on an unreviewed unit too. |
 | `dkcp accept <unit>...` | Records that a person confirmed units: removes the review marker and sets `validated` to today. `--all` takes every unit with a marker. `--hash <digest>` confirms only the content that was read. |
+| `dkcp draft [unit]...` | Lets a model draft the fields that take judgement, for the units that `dkcp init` made or those named. Every drafted unit is marked for review. `--write` writes it. |
+| `dkcp review [unit]...` | Lets a model compare the fields of the units marked as changed with their content, and propose new ones where they no longer fit. |
+| `dkcp summarize [unit]...` | Lets a model write summaries of long documents, to `.kcp/summaries/`, each with a unit that has the limits of its document. |
 | `dkcp keygen --algorithm <name> --out <file>` | Generates a signing key pair. |
 | `dkcp sign [file] --key <file>` | Writes the signature envelope `<file>.sig`. Refuses an invalid manifest, a stale `content_hash` and a unit nobody has reviewed. |
 | `dkcp verify [file] --key <file>` | Verifies the signature envelope against the public keys given. |
@@ -48,16 +51,43 @@ It implements the upstream format and does not fork it: a manifest written by dk
 | `dkcp stats` | Shows usage statistics from the usage log. |
 | `dkcp mcp` | Serves a manifest's units to MCP clients. |
 
-The file defaults to `knowledge.yaml`; `dkcp query` and `dkcp accept` take another one with `--manifest`. Exit code 0
+The file defaults to `knowledge.yaml`; `dkcp query`, `accept`, `draft`, `review`
+and `summarize` take another one with `--manifest`. Exit code 0
 means yes, 1 means no (invalid, not verified, refused, a render that differs, no unit answers, an error that takes
-authority away, a missed threshold) and 2 means the command could not do what was asked. `validate`, `query`, `eval`, `authority`,
-`render`, `federation`, `hash`, `sync`, `check`, `accept`, `verify`, `stats` and `version` print one JSON document with `--json`.
+authority away, a missed threshold) and 2 means the command could not do what was asked. `validate`, `query`, `eval`,
+`authority`, `render`, `federation`, `hash`, `sync`, `check`, `accept`, `draft`, `review`, `summarize`, `verify`, `stats`
+and `version` print one JSON document with `--json`.
 `dkcp help <command>` describes the flags and the output; [`docs/diagnostics.md`](docs/diagnostics.md) lists every
 code.
 
-A new project starts with `dkcp init --write`. Improve the fields, then confirm each unit with `dkcp accept`. After a
+A new project starts with `dkcp init --write`. Improve the fields, by hand or with `dkcp draft`, then confirm each unit with `dkcp accept`. After a
 change of a document, `dkcp sync --write` brings the manifest up to date and marks the unit until somebody accepts it
 again. `dkcp check` in CI finds what was forgotten. Sign last: a signature covers the bytes of the manifest.
+
+## Drafting with a model
+
+`dkcp draft`, `dkcp review` and `dkcp summarize` are the only commands that call a model. There is no default provider:
+a document is sent only to the one you name.
+
+```sh
+export DKCP_PROVIDER=anthropic DKCP_MODEL=<model>   # the key is read from ANTHROPIC_API_KEY
+dkcp draft --dry-run                                # how many calls and bytes; needs no key and sends nothing
+dkcp draft                                          # prints the changes
+dkcp draft --write                                  # writes them; the answers come from the cache
+dkcp accept <unit>                                  # after you have read the unit
+```
+
+- **Providers.** `openai`, `anthropic`, `gemini`, `openrouter`, and `openai_compatible` with `--base-url`, for a local
+  server too.
+- **A model confirms nothing.** A unit that a command wrote has the marker `x-dkcp-review: draft`, and only `dkcp accept`
+  removes it. Until then a draft does not open the unit: a new reader in `audience`, for example, is not written
+  (`draft_field_kept`).
+- **The manifest decides what may be sent.** Before the first call the command prints the provider, the units it sends
+  and the units it holds back with the reasons, such as `sensitivity_confidential`. `--include-sensitive <unit>` sends
+  one all the same. A denial (`read_denied`, `summarize_denied`) is never lifted.
+- **An answer is checked** and refused whole when a check fails. The unit then stays as it is, and the others go on.
+- **Limits.** `--max-calls` (50) bounds a run. Answers are cached in your cache directory, outside the project;
+  `--no-cache` turns that off.
 
 ## Measuring the routing
 

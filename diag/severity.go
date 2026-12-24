@@ -231,6 +231,11 @@ var rules = map[Code]rule{
 	AcceptContentMissing:     {severity: SeverityError},
 	AcceptDigestMismatch:     {severity: SeverityError},
 	AcceptDiscoveryKept:      {severity: SeverityInfo},
+	DraftFieldKept:           {severity: SeverityInfo},
+	DraftDiscoveryKept:       {severity: SeverityWarning},
+	SummaryNotSupported:      {severity: SeverityError},
+	SummaryUnitConflict:      {severity: SeverityError},
+	SummaryLimitsDiffer:      {severity: SeverityError},
 
 	// codes_drift.go
 	ComputedFieldAbsent: {severity: SeverityError},

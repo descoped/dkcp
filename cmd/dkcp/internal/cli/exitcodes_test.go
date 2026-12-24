@@ -40,6 +40,8 @@ import (
 // which ask questions of it, the manifest is what they answer from and not what
 // they are asked about, so there it is no answer, as a key file is for verify.
 func TestExitCodeRule(t *testing.T) {
+	t.Setenv(envProvider, "")
+	t.Setenv("OPENAI_API_KEY", "")
 	signed(t, signature.EdDSA)
 	envelope := readFile(t, "knowledge.yaml.sig")
 	tooLarge := "project: x\n" + strings.Repeat("# padding\n", maxManifestBytes/10+1)
@@ -353,6 +355,24 @@ func TestExitCodeRule(t *testing.T) {
 	add("accept: no unit", cannot, CodeUsage, "accept")
 	add("accept: units and --all", cannot, CodeUsage, "accept", "--all", "guide")
 
+	// A dry run gets as far as the first request, with a provider that needs
+	// no variable. What needs an answer is in author_test.go.
+	for _, command := range []string{"draft", "review", "summarize"} {
+		dry := func(more ...string) []string {
+			return append([]string{command, "--dry-run", "--provider", "openai", "--model", "m"}, more...)
+		}
+		add(command+": a manifest over the size limit", no, string(diag.TooLarge), dry("--manifest", "large.yaml", "guide")...)
+		add(command+": a manifest the reader refuses", no, CodeManifestInvalid, dry("--manifest", "bad.yaml", "guide")...)
+		add(command+": an id that no unit has", no, CodeUnitUnknown, dry("nope")...)
+		add(command+": content that does not exist", no, CodeContentUnreadable, dry("--manifest", "gone.yaml", "guide")...)
+		add(command+": no provider", cannot, "not_configured", command, "guide")
+		add(command+": no key", cannot, "not_configured", command, "--provider", "openai", "--model", "m", "guide")
+		add(command+": a provider that is none", cannot, "not_configured", command, "--dry-run", "--provider", "nobody", "--model", "m", "guide")
+		add(command+": --write and --dry-run", cannot, CodeUsage, dry("--write")...)
+		add(command+": no call", cannot, CodeUsage, dry("--max-calls", "0")...)
+		add(command+": a cache that is a file", cannot, CodeCacheUnusable, dry("--cache", "docs/guide.md")...)
+	}
+
 	// A first manifest, asked of a directory.
 	add("init: no file to describe", no, string(scaffold.CodeNoFiles), "init", "adir")
 	add("init: a directory that does not exist", cannot, CodeFileUnreadable, "init", "--project", "p", "absent")
@@ -439,13 +459,13 @@ func TestExitCodeRule(t *testing.T) {
 	add("stats: a time that is none", cannot, CodePeriodInvalid, "stats", "--db", "empty.db", "--since", "soon")
 	add("stats: an argument it does not take", cannot, CodeUsage, "stats", "--db", "empty.db", "extra")
 
-	for _, command := range []string{"validate", "hash", "keygen", "sign", "verify", "query", "render", "explain", "stats", "sync", "check", "accept", "init", "authority", "federation", "eval"} {
+	for _, command := range []string{"validate", "hash", "keygen", "sign", "verify", "query", "render", "explain", "stats", "sync", "check", "accept", "init", "authority", "federation", "eval", "draft", "review", "summarize"} {
 		add(command+": a flag it does not have", cannot, CodeUsage, command, "--nope")
 	}
 
 	// jsonCommands print one JSON document with --json; the exit code and
 	// the code must be the same there.
-	jsonCommands := map[string]bool{"validate": true, "hash": true, "verify": true, "query": true, "render": true, "stats": true, "sync": true, "check": true, "accept": true, "authority": true, "federation": true, "eval": true}
+	jsonCommands := map[string]bool{"validate": true, "hash": true, "verify": true, "query": true, "render": true, "stats": true, "sync": true, "check": true, "accept": true, "authority": true, "federation": true, "eval": true, "draft": true, "review": true, "summarize": true}
 	for _, tc := range rows {
 		t.Run(tc.name, func(t *testing.T) {
 			if tc.linked && !links {
@@ -497,7 +517,7 @@ func TestExitCodeRule(t *testing.T) {
 // command that can answer "no", and a command that cannot says so.
 func TestEveryHelpStatesTheExitCodeRule(t *testing.T) {
 	for command, answers := range map[string]bool{
-		"validate": true, "hash": true, "sign": true, "verify": true, "explain": true, "stats": true, "query": true, "render": true, "sync": true, "check": true, "accept": true, "init": true, "authority": true, "federation": true, "eval": true, "keygen": false,
+		"validate": true, "hash": true, "sign": true, "verify": true, "explain": true, "stats": true, "query": true, "render": true, "sync": true, "check": true, "accept": true, "init": true, "authority": true, "federation": true, "eval": true, "draft": true, "review": true, "summarize": true, "keygen": false,
 	} {
 		_, help, _ := run(t, "help", command)
 		if !strings.Contains(help, "exit codes:\n  0  ") || !strings.Contains(help, "\n  2  the command could not do what was asked") {

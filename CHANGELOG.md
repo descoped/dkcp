@@ -772,3 +772,18 @@ The second code review, of the tools:
 - MCP server: `list_manifests` gives a `refusal` for a declared manifest that is not served, and an answer without its
   units has the warning `federation_scope_partial` or `federation_scope_local`. `load_order` names a unit of a declared
   manifest `<source_manifest>#<id>`, and so does `unit_id` in the usage log. An expired or superseded manifest no longer keeps an id from its successor (FD34).
+  manifest `<source_manifest>#<id>`. An expired or superseded manifest no longer keeps an id from its successor (FD34).
+
+- `dkcp draft`, `dkcp review` and `dkcp summarize`: a model drafts the fields that take judgement, compares the fields of
+  changed units with their content, and writes summaries to `.kcp/summaries/` with a unit for each. They print the
+  changes and write with `--write`. What they write is marked `x-dkcp-review: draft`, and only `dkcp accept` removes that.
+- The provider and the model are named with `--provider` and `--model`, or `DKCP_PROVIDER` and `DKCP_MODEL`; there is no
+  default. `--dry-run` counts the calls and bytes and sends nothing, `--max-calls` bounds a run, and answers are cached
+  outside the project.
+- A unit whose manifest speaks against sending it is held back, with the reasons; `--include-sensitive <unit>` names one
+  to send all the same and lifts no denial.
+- A draft does not open a unit before a person accepts it (`draft_field_kept`), and a summary has every limit of its
+  document (`summary_limits_differ`, finding SY14).
+- `dkcp explain` and `docs/diagnostics.md` have the codes of the `author` module.
+- Core: `sync.NewDrafting` and `sync.NewSummaries`. author: `Config.DryRun` opens a client without a key, and
+  `MaySummarize` says in advance whether a unit may be summarised.

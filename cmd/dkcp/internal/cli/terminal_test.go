@@ -325,6 +325,7 @@ func assertTerminalSafe(t *testing.T, what, text string) {
 // operating system that repeats a path) reaches neither stream as it is,
 // with and without --json, and JSON output stays JSON.
 func TestNoCommandWritesAHostileValue(t *testing.T) {
+	model(t)
 	signedProject(t, signature.EdDSA)
 	if code, _, errOut := run(t, "sign", "--key", "key.pem", "knowledge.yaml"); code != ExitOK {
 		t.Fatalf("sign: %s", errOut)
@@ -467,6 +468,19 @@ func TestNoCommandWritesAHostileValue(t *testing.T) {
 		{"accept: a file name", []string{"accept", "--manifest", hostile, "guide"}, true},
 		{"accept: a flag it does not have", []string{"accept", "--" + raw}, false},
 
+		{"draft: manifest text", []string{"draft", "--manifest", "text.yaml"}, false},
+		{"draft: a unit id that is drafted", []string{"draft", "--manifest", "query.yaml", hostile}, false},
+		{"draft: a unit id that does not exist", []string{"draft", raw}, false},
+		{"draft: a file name", []string{"draft", "--manifest", hostile, "guide"}, true},
+		{"draft: a provider", []string{"draft", "--provider", raw, "--model", "m", "guide"}, false},
+		{"draft: a model", []string{"draft", "--model", raw, "guide"}, false},
+		{"draft: an address", []string{"draft", "--base-url", raw, "guide"}, false},
+		{"draft: a reasoning effort", []string{"draft", "--reasoning", raw, "guide"}, false},
+		{"draft: a directory for the cache", []string{"draft", "--cache", "docs/guide.md/" + raw, "guide"}, false},
+		{"draft: a flag it does not have", []string{"draft", "--" + raw}, false},
+		{"review: a unit id that is reviewed", []string{"review", "--manifest", "query.yaml", hostile}, false},
+		{"summarize: a unit id that is no file name", []string{"summarize", "--manifest", "query.yaml", hostile}, false},
+
 		{"init: file names and headings", []string{"init", "--include", "**", "."}, false},
 		{"init: a project name", []string{"init", "--project", raw, "--include", "docs/**"}, false},
 		{"init: a directory", []string{"init", raw}, false},
@@ -496,7 +510,7 @@ func TestNoCommandWritesAHostileValue(t *testing.T) {
 		{"mcp: a token file that does not exist", []string{"mcp", "--transport", "http", "--bearer-token-file", raw, "knowledge.yaml"}, false},
 		{"mcp: a flag it does not have", []string{"mcp", "--" + raw}, false},
 	}
-	jsonCommands := map[string]bool{"validate": true, "hash": true, "verify": true, "query": true, "stats": true, "sync": true, "check": true, "accept": true, "authority": true}
+	jsonCommands := map[string]bool{"validate": true, "hash": true, "verify": true, "query": true, "stats": true, "sync": true, "check": true, "accept": true, "authority": true, "draft": true, "review": true, "summarize": true}
 	printed := 0
 	for _, tc := range rows {
 		t.Run(tc.name, func(t *testing.T) {

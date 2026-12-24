@@ -62,6 +62,10 @@ asks it; `authority` knows `manifest`, `document`, `diag` and `governance`; `tru
 standard library. `render` is at the top: it uses `trust`, `compose`, `manifest`, `document`, `integrity`,
 `temporal`, `lint` and `diag`, and no core package imports it. `compose` adds `diag`, `document`,
 `integrity` and `temporal` to `manifest`; `federation` adds the same four and `federation/netguard`.
+`sync` also plans what a model drafted (`NewDrafting`, `NewSummaries`): it takes the fields or the text and never calls a
+model, and what it writes never opens a unit before a person accepts it. `cmd/dkcp/internal/cli/author*.go`
+(`dkcp draft`, `review`, `summarize`) is the one place where the core and `author` meet; `TestCoreImportsNoModel`
+holds the core to that.
 `manifest.LoadLimits` is the one place that says whether the author of a unit lets an agent load it; `render`, the MCP
 server and `author` ask it and never read those fields themselves.
 `federation` makes no trust decision and `query` does not import it: `cmd/dkcp/internal/federated` applies trust and

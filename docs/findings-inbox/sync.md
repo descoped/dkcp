@@ -8,8 +8,8 @@ the proposed spec change and the vector that pins it.
 The vectors are in [`conformance/proposed/vectors/sync/sync.json`](../../conformance/proposed/vectors/sync/sync.json)
 (30 vectors, run by `TestConformanceProposedSync`). The tests are in `sync/*_test.go`.
 
-Every entry is **confirmed** in the sense of the register: a test here reproduces it. SY11 to SY13 come from the
-commands `accept` and `sync` and have no vector.
+Every entry is **confirmed** in the sense of the register: a test here reproduces it. SY11 to SY14 come from the
+commands `accept`, `sync` and `summarize` and have no vector.
 
 ---
 
@@ -226,6 +226,21 @@ Everything below is a case these sentences leave open.
   was shown."
 - **Tests.** `TestAcceptDigest`, `TestAcceptHash`, `TestReviewMarkerNamesTheDigest`.
 
+### SY14. Nothing says that a summary has the limits of its document. Relates to Q5
+
+- **Evidence.** `SPEC.md:2585-2587` defines `summary_available`, `summary_unit` and `summary_of` between two units, and
+  `:4150` returns the summary in place of the original. `:2659-2661` has the only checks: each side names the other.
+- **Why it matters.** The two units declare `access`, `sensitivity`, `authority` and `indexing` each for itself. A summary
+  that a tool adds without them is a public digest of a restricted document.
+- **dkcp.** `dkcp summarize` (`sync.NewSummaries`) copies every field of the original to the summary unit, but for those
+  that identify or describe the document or grant something. A field it does not know is copied too. When the limits of
+  the original change later, the summary is not refreshed until the two agree (`summary_limits_differ`).
+  `dkcp validate` does not compare the two units: no rule of the spec asks for it.
+- **Rule.** R3.
+- **Proposed spec change.** "A unit with `summary_of` MUST NOT be less restricted than the unit it names." A validator
+  warns when it is.
+- **Tests.** `TestNewSummary`, `TestSummaryLeavesAUnit`.
+
 ### SY12. A tool's change makes the signature file false. Relates to CL8
 
 - **Evidence.** The envelope covers the raw bytes of the manifest (§16.2a). Any change of a computed field breaks it, and
@@ -269,4 +284,5 @@ Everything below is a case these sentences leave open.
 | `accept_digest_mismatch` | an acceptance | SY13 |
 | `size_bytes_mismatch` | an acceptance, as an error | SY1 |
 | `accept_discovery_kept` | info | SY11 |
+| `summary_limits_differ` | a summary, as an error | SY14 |
 | `signature_stale` | warning of a command that writes, error of a check | SY12 |

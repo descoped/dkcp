@@ -40,6 +40,11 @@
 // digest of what they read (AcceptOptions.Digest) confirms that content and
 // no later one.
 //
+// NewDrafting and NewSummaries plan the changes that write into the manifest
+// what a model drafted. The package never calls one: it takes the drafted
+// fields or the content of the summary. Every unit they write has a marker,
+// and neither makes a unit more open than it was.
+//
 // A signature over the manifest does not cover the new bytes. A manifest is
 // signed after it is synced.
 package sync

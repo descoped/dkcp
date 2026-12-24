@@ -15,11 +15,11 @@ beside it may. Tests, CI scripts and other programs match the code.
   in [`spec-findings.md`](spec-findings.md).
 - Two packages may use one word for the same thing; such a code is listed under each.
 
-791 codes in 21 packages.
+862 codes in 22 packages.
 
 ## Reading and validating a manifest
 
-The diagnostics of `dkcp validate`, from the packages `document`, `manifest` and `validate`, and those of `dkcp sync`, `dkcp check`, `dkcp accept` and `dkcp eval`, from the packages `sync`, `drift` and `eval`. Declared in `diag`.
+The diagnostics of `dkcp validate`, from the packages `document`, `manifest` and `validate`, and those of `dkcp sync`, `dkcp check`, `dkcp accept`, `dkcp draft`, `dkcp review`, `dkcp summarize` and `dkcp eval`, from the packages `sync`, `drift` and `eval`. Declared in `diag`.
 
 | Code | Severity | Meaning | See |
 |---|---|---|---|
@@ -286,6 +286,11 @@ The diagnostics of `dkcp validate`, from the packages `document`, `manifest` and
 | `accept_content_missing` | error | A unit to accept declares no hash and there is no content at its path that a person could have confirmed. |  |
 | `accept_digest_mismatch` | error | The person gave the digest of the content they read, and the content of the unit has another one now, or none. |  |
 | `accept_discovery_kept` | info | The discovery block of a drafted unit is not the one a draft is written with, so accepting the unit left it as it is. |  |
+| `draft_field_kept` | info | A drafted field was not written, because the value would open the unit to more readers or uses before a person has confirmed it. The field is as it was. |  |
+| `draft_discovery_kept` | warning | The unit declares in discovery how far it can be trusted, in a block that is not that of a draft. No draft was written to the unit. |  |
+| `summary_not_supported` | error | The unit cannot have a summary: of its kind there is none, it is a summary itself, or its id is no file name. |  |
+| `summary_unit_conflict` | error | The unit names another summary, or another unit has the id or the path of the summary. |  |
+| `summary_limits_differ` | error | The summary that is there does not have the limits of the unit it summarizes, so it was not refreshed. |  |
 
 ## Content hashes
 
@@ -376,7 +381,7 @@ Refusals and warnings of the commands themselves. Declared in `cmd/dkcp/internal
 | `eval_file_invalid` | - | The file of cases for the eval command has an error, or a case in it names a unit that the manifest does not have, so nothing was measured. Each error is listed with its own code. |  |
 | `threshold_missed` | - | A number that the eval command measured does not reach the threshold given for it. |  |
 | `threshold_not_measured` | - | The eval command was given a threshold for a hit rate, and no case names a unit that should answer its question. |  |
-| `unit_unknown` | - | No unit of the manifest has the id given to the authority command with --unit. |  |
+| `unit_unknown` | - | No unit of the manifest has an id that a command was given: the authority command with --unit, or the commands that call a model (draft, review, summarize). |  |
 | `allowlist_in_manifest_tree` | - | The allowlist named for the render command lies in the directory tree of the manifest it would judge. The tree is written by the party that is judged. |  |
 | `rollback_accept_mismatch` | - | --accept-rollback names the digest of another manifest than the one there is now. Nothing was accepted. |  |
 | `render_differs` | - | The file given to render --check is not the render of the manifest. |  |
@@ -385,6 +390,11 @@ Refusals and warnings of the commands themselves. Declared in `cmd/dkcp/internal
 | `session_failed` | - | The MCP server ran and stopped with an error. A server that does not start has a code of package mcpserver. |  |
 | `bearer_token_unreadable` | - | The file or the environment variable that holds the bearer token cannot be read, is too large, or is empty. |  |
 | `bearer_token_file_permissive` | warning | The bearer token file can be read by other users. Checked on Unix only, as for a private key file. |  |
+| `unit_repeated` | - | More than one unit has the id of a unit that a model was to read, so which one is meant is not known. |  |
+| `content_not_text` | - | The content of a unit is not text, so it is not sent to a model. |  |
+| `content_unreadable` | - | There is no content of a unit to send to a model: no file, a directory, a file over a limit, or one that changed while it was read. |  |
+| `summary_file_foreign` | - | A file, a directory or a symbolic link that "dkcp summarize" did not write is where a summary would go. It is never replaced. |  |
+| `cache_unusable` | - | The directory of the cache of a model's answers cannot be created or opened. |  |
 
 ## The composition of a manifest
 
@@ -681,7 +691,7 @@ Why the `query` package refuses a request, leaves a unit out, or matched it: `dk
 
 ## Computed fields
 
-Why `dkcp sync` changes a field. Its refusals and warnings are in the first list. Declared in `sync`.
+Why `dkcp sync`, `dkcp accept`, `dkcp draft`, `dkcp review` or `dkcp summarize` changes a field. Its refusals and warnings are in the first list. Declared in `sync`.
 
 | Code | Severity | Meaning | See |
 |---|---|---|---|
@@ -690,6 +700,74 @@ Why `dkcp sync` changes a field. Its refusals and warnings are in the first list
 | `content_changed` | - | The declared hash does not match the content, or, for a file without one, the declared size. It is the reason for the new hash and for the review marker. |  |
 | `manifest_changed` | - | Another field of the manifest changes. It is the reason for "updated". |  |
 | `accepted` | - | A person confirmed the unit. It is the reason for every change of a unit that NewAcceptance plans. |  |
+| `drafted` | - | A model drafted the field. It is the reason for every change of a unit that NewDrafting plans. |  |
+| `summarized` | - | A summary of the unit was written. It is the reason for the unit of the summary and for the hints that name it. |  |
+
+## Calls to a model
+
+Why a unit was not sent to a model, why its answer was refused, and why a call failed: `dkcp draft`, `dkcp review` and `dkcp summarize`. Declared in `author`.
+
+| Code | Severity | Meaning | See |
+|---|---|---|---|
+| `policy_missing` | - | The policy was not read from a manifest, so nobody knows what the unit declares. |  |
+| `read_denied` | - | No agent may load the content: authority.read is denied, indexing is none or denies read, or delegation.max_depth is 0. |  |
+| `summarize_denied` | - | No agent may summarize the unit: authority.summarize is denied, or indexing denies summarise. |  |
+| `approval_required` | - | A person must approve before an agent loads the content. |  |
+| `restriction_no_external_llm` | - | The restriction no-external-llm. The tool cannot know where the model of a client runs. |  |
+| `restriction_no_logging` | - | The restriction no-logging. The tool cannot prove what a provider logs. |  |
+| `restriction_no_cross_border` | - | The restriction no-cross-border. The tool cannot know in which region a provider processes a request. |  |
+| `restriction_no_ai_training` | - | The restriction no-ai-training, which forbids what indexing: no-train does. |  |
+| `restriction_audit_required` | - | The restriction audit-required. This package logs no access. |  |
+| `restriction_unknown` | - | A restriction that the spec does not define. |  |
+| `indexing_none` | - | Indexing is none, no AI access at all. |  |
+| `indexing_no_train` | - | Indexing is no-train. A model provider is another party, and the tool cannot prove what it does with a request. |  |
+| `indexing_read_only` | - | Indexing is read-only, which forbids training as no-train does. |  |
+| `indexing_denied` | - | The structured form denies read, train or share-externally. |  |
+| `indexing_unknown` | - | Indexing cannot be read, or has a value, or its deny list an entry, that the spec does not define. |  |
+| `access_restricted` | - | Access is restricted. |  |
+| `access_unknown` | - | Access cannot be read or has a value the spec does not define. |  |
+| `sensitivity_confidential` | - | Sensitivity is confidential. |  |
+| `sensitivity_restricted` | - | Sensitivity is restricted. |  |
+| `sensitivity_unknown` | - | A field that states the sensitivity cannot be read or has a value the spec does not define. |  |
+| `malformed_output` | - | The answer is not the JSON the schema describes, or the provider itself says that the output broke the schema or the form of a tool call. |  |
+| `unexpected_output` | - | The response holds something that is not the answer that was asked for: a block in the provider's own form, a tool call that no tool was given for, media, or an ending that is not the end of an answer. Nothing of such a response is used. |  |
+| `output_truncated` | - | The model stopped at the output token limit. |  |
+| `output_filtered` | - | The provider withheld the answer. |  |
+| `unknown_field` | - | The answer has a field the schema does not have. |  |
+| `missing_field` | - | The answer lacks a field the schema requires. |  |
+| `authority_field` | - | The answer has a field that grants authority. |  |
+| `kind_not_allowed` | - | Kind is not knowledge, schema or policy. |  |
+| `unknown_value` | - | A value is outside the field's vocabulary. |  |
+| `empty` | - | A text that must say something is empty. |  |
+| `multiline` | - | A one-line field holds a line break. |  |
+| `control_character` | - | A text holds a control character. |  |
+| `bidi_character` | - | A text holds a Unicode bidirectional control. |  |
+| `invisible_character` | - | A text holds a character that is not shown. |  |
+| `surrounding_space` | - | A text starts or ends with white space. |  |
+| `too_long` | - | A text is longer than its limit. |  |
+| `too_many` | - | A list has more entries than its limit. |  |
+| `too_few` | - | A list has fewer entries than it needs. |  |
+| `duplicate` | - | not_for or a list of eval questions has the same entry twice, or a question is in both lists. |  |
+| `imperative` | - | The imperative lint flagged a text. |  |
+| `inconsistent` | - | The parts of the answer contradict each other. |  |
+| `round_trip` | - | The drafted unit, written as YAML and read back, is not the unit that was written. Nothing is repaired. |  |
+| `dry_run` | - | The client is in dry-run mode. |  |
+| `max_calls` | - | The client has made as many calls as it may. |  |
+| `not_configured` | - | The client lacks a chat or a model. |  |
+| `held_back` | - | The unit's own policy does not let its content be sent. |  |
+| `manifest_unreadable` | - | The manifest around the unit cannot be read, or the unit has no id or no path, so a draft could not be checked. |  |
+| `surround_too_large` | - | CodeSurroundTooLarge is a reason of CodeManifestUnreadable: there are more other units, or more depends_on entries in them, than this package writes into the manifest a draft is checked in. Nothing of that manifest was written. |  |
+| `rate_limited` | - | The provider's rate limit refused the call, also after the retries of llm-client. A later call can succeed. |  |
+| `quota_exhausted` | - | The account's credit, spend or billing limit is reached. It is never retried, and a later call cannot succeed until the account changes. A caller that makes many calls should stop at this code; this package has no batch and stops nothing itself. |  |
+| `request_filtered` | - | The provider's content policy refused the request. (CodeOutputFiltered is an answer that was withheld.) |  |
+| `context_exceeded` | - | The request is larger than the model's context window. |  |
+| `provider_timeout` | - | The provider did not answer in time. |  |
+| `provider_transient` | - | The provider or the connection failed in a way that a later call can get past. |  |
+| `provider_status` | - | The provider refused the call, as for a wrong key or a model it does not have. |  |
+| `provider_configuration` | - | The request cannot be sent to this provider or model as it is configured. No call was made. |  |
+| `provider_parse` | - | The provider's response could not be read. |  |
+| `call_cancelled` | - | The caller's context ended the call. |  |
+| `provider_error` | - | Any other failure of the call. |  |
 
 ## Scaffolds
 

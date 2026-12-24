@@ -98,8 +98,9 @@ const (
 	// CodeThresholdNotMeasured: the eval command was given a threshold for a
 	// hit rate, and no case names a unit that should answer its question.
 	CodeThresholdNotMeasured = "threshold_not_measured"
-	// CodeUnitUnknown: no unit of the manifest has the id given to the
-	// authority command with --unit.
+	// CodeUnitUnknown: no unit of the manifest has an id that a command was
+	// given: the authority command with --unit, or the commands that call a
+	// model (draft, review, summarize).
 	CodeUnitUnknown = "unit_unknown"
 	// CodeAllowlistInManifestTree: the allowlist named for the render command
 	// lies in the directory tree of the manifest it would judge. The tree is
@@ -127,4 +128,22 @@ const (
 	// CodeTokenFilePermissive (warning): the bearer token file can be read
 	// by other users. Checked on Unix only, as for a private key file.
 	CodeTokenFilePermissive = "bearer_token_file_permissive"
+
+	// CodeUnitRepeated: more than one unit has the id of a unit that a model
+	// was to read, so which one is meant is not known.
+	CodeUnitRepeated = "unit_repeated"
+	// CodeContentNotText: the content of a unit is not text, so it is not
+	// sent to a model.
+	CodeContentNotText = "content_not_text"
+	// CodeContentUnreadable: there is no content of a unit to send to a
+	// model: no file, a directory, a file over a limit, or one that changed
+	// while it was read.
+	CodeContentUnreadable = "content_unreadable"
+	// CodeSummaryFileForeign: a file, a directory or a symbolic link that
+	// "dkcp summarize" did not write is where a summary would go. It is never
+	// replaced.
+	CodeSummaryFileForeign = "summary_file_foreign"
+	// CodeCacheUnusable: the directory of the cache of a model's answers
+	// cannot be created or opened.
+	CodeCacheUnusable = "cache_unusable"
 )

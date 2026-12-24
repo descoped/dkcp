@@ -1,0 +1,10 @@
+knowledge.yaml: unit guide (docs/guide.md): drafted
+  the model says: It says how.
+knowledge.yaml: unit guide: intent: How do I deploy? -> How do I roll a release out? [drafted]
+knowledge.yaml: unit guide: scope: global -> module [drafted]
+knowledge.yaml: unit guide: triggers: (none) -> ["rollout","release"] [drafted]
+knowledge.yaml: unit guide: not_for: (none) -> ["billing"] [drafted]
+knowledge.yaml: unit guide: discovery: (none) -> llm_inference [drafted]
+knowledge.yaml: unit guide: x-dkcp-review: scaffold -> draft [drafted]
+knowledge.yaml: root: updated: (none) -> 2026-12-24 [manifest_changed]
+knowledge.yaml: 7 changes written; read each unit, then run "dkcp accept"

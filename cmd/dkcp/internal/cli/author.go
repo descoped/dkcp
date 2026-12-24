@@ -1,0 +1,314 @@
+package cli
+
+import (
+	"errors"
+	"flag"
+	"fmt"
+	"os"
+	"path/filepath"
+	"regexp"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/descoped/dkcp/author"
+)
+
+// The commands draft, review and summarize. They are the only ones that call
+// a model, and this package is the only one that knows both the core and the
+// author module. author.go has the commands and their configuration,
+// author_run.go what a run does, author_summary.go the files of summaries.
+
+// The environment variables that name the provider and the model. They are
+// one set: they are read only when --provider is not given, so that the model
+// or the address of one provider is never combined with another provider.
+const (
+	envProvider = "DKCP_PROVIDER"
+	envModel    = "DKCP_MODEL"
+	envBaseURL  = "DKCP_BASE_URL"
+	envKeyEnv   = "DKCP_KEY_ENV"
+)
+
+// defaultMaxCalls is the most calls of one run without --max-calls.
+const defaultMaxCalls = 50
+
+// defaultMinTokens is the token estimate from which a document gets a
+// summary when no unit is named.
+const defaultMinTokens = 2000
+
+// authorCommand is one of the three commands.
+type authorCommand struct {
+	name string
+	// marker is the review marker of the units that are taken when none is
+	// named, and "" for summarize, which goes by the size.
+	marker string
+	// does says what the command does with a unit, for a message.
+	does string
+	now  func() time.Time
+}
+
+func draftCommand() *Command     { return newDraftCommand(time.Now) }
+func reviewCommand() *Command    { return newReviewCommand(time.Now) }
+func summarizeCommand() *Command { return newSummarizeCommand(time.Now) }
+
+const authorUsage = "[--provider <name>] [--model <name>] [--base-url <url>] [--key-env <name>] [--write | --dry-run] [--max-calls <n>] [--cache <directory> | --no-cache] [--include-sensitive <unit id>]... [--manifest <file>] [--root <directory>] [--json] [<unit id>...]"
+
+func newDraftCommand(now func() time.Time) *Command {
+	c := authorCommand{name: "draft", marker: "scaffold", does: "draft", now: now}
+	return &Command{
+		Name:    c.name,
+		Summary: "Let a model draft the fields that take judgement (intent, triggers, not_for, ...), marked for review.",
+		Usage:   authorUsage,
+		Run:     c.run,
+	}
+}
+
+func newReviewCommand(now func() time.Time) *Command {
+	c := authorCommand{name: "review", marker: "changed", does: "review", now: now}
+	return &Command{
+		Name:    c.name,
+		Summary: "Let a model compare the fields of changed units with their content and propose new ones.",
+		Usage:   authorUsage,
+		Run:     c.run,
+	}
+}
+
+func newSummarizeCommand(now func() time.Time) *Command {
+	c := authorCommand{name: "summarize", does: "summarize", now: now}
+	return &Command{
+		Name:    c.name,
+		Summary: "Let a model write summaries of long documents, each as a unit that is marked for review.",
+		Usage:   "[--min-tokens <n>] " + authorUsage,
+		Run:     c.run,
+	}
+}
+
+const draftHelp = `The units with the marker x-dkcp-review: scaffold are drafted, or the units
+that are named. A model reads the file of a unit and proposes intent, triggers,
+not_for, kind, audience, scope and depends_on. Without --write the changes
+are printed and nothing is written.
+
+A draft is never a confirmation. A unit that is written gets the marker
+x-dkcp-review: draft and a discovery block that says that a model wrote the
+fields (llm_inference, confidence 0.6). Read it, then run "dkcp accept".
+
+A draft does not open a unit before that: an audience with a new reader, a
+kind in place of one that is not knowledge, schema or policy, and a not_for
+that loses an entry while not_for_strict is on are not written
+(draft_field_kept). A unit whose discovery block somebody else wrote is left
+as it is (draft_discovery_kept).
+`
+
+const reviewHelp = `The units with the marker x-dkcp-review: changed are reviewed, or the units
+that are named. A model reads the file of a unit and its fields, and says
+whether the fields still describe the file. When they do, nothing is written,
+the marker stays, and the command prints the "dkcp accept" line for a person
+who has read the file. When they do not, the model proposes new fields, and
+these are printed or written as "dkcp draft" does it.
+`
+
+const summarizeHelp = `Every document of 2000 tokens or more (--min-tokens; a token is estimated as
+four bytes) is summarized, unless it has a summary of its content as it is
+now, or the units that are named. Without --write the summaries are printed
+and nothing is written.
+
+With --write a summary goes to .kcp/summaries/<unit id>.md beside the
+manifest, with the digest of the document in its first line. The manifest gets
+a unit <unit id>-summary with hints.summary_of, the marker x-dkcp-review: draft
+and a copy of every field that limits the document (access, sensitivity,
+authority, indexing and the others), and the document gets
+hints.summary_available and hints.summary_unit. A summary that is out of date is
+replaced. When its unit no longer has the limits of the document it is left
+(summary_limits_differ), and so is a file that this command did not write
+(summary_file_foreign).
+`
+
+const authorHelp = `
+A document is sent to a provider that you name, and never without one:
+
+  --provider or $DKCP_PROVIDER  openai, anthropic, gemini, openrouter or
+                                openai_compatible (with a base URL)
+  --model    or $DKCP_MODEL     the model; there is no default
+  --base-url or $DKCP_BASE_URL  another address, such as a local server
+  --key-env  or $DKCP_KEY_ENV   the variable that holds the API key
+
+The variables are read only when --provider is not given. The key comes from
+the usual variable of the provider (ANTHROPIC_API_KEY, OPENAI_API_KEY,
+GEMINI_API_KEY or GOOGLE_API_KEY, OPENROUTER_API_KEY); a server on this
+machine may need none. Before the first call the command prints on standard
+error the provider, the units it sends and the units it holds back.
+
+A unit is held back by what the manifest says about it: sensitivity
+confidential or restricted, access restricted, indexing that forbids training
+or reading, a processing restriction, or an approval that is needed. Each
+reason has a code. --include-sensitive <unit id> sends that unit all the same;
+it does not lift a denial (read_denied, summarize_denied). The id and the
+intent of the other units go with each request; the intent of a unit that is
+held back does not.
+
+--dry-run prints how many calls and bytes would be sent, needs no key and
+sends nothing. --max-calls bounds the calls of one run. A call that fails for
+a moment is sent again by the client and counts once. Answers are kept in a
+cache in the directory for caches of the user (dkcp/author), so the same
+question costs nothing the second time: "dkcp draft" and then "dkcp draft
+--write" is one call for each unit. The answer about a unit with the
+restriction no-logging is not kept.
+
+An answer that fails a check is refused whole. Its unit stays as it is, with
+the codes, and the others go on. The manifest is written as "dkcp sync --write"
+writes it: only the changed fields, through a temporary file, not over a
+change by something else, and with the warning signature_stale. An
+interrupted run writes nothing.
+
+With --json the result is one JSON document:
+
+  {"file", "command", "verdict": "nothing_to_do", "dry_run", "unchanged",
+     "changes" or "written",
+   "complete", "provider", "model", "base_url",
+   "units": [{"id", "path", "outcome": "drafted", "accurate", "summarized",
+     "would_send", "held_back", "left", "refused", "failed" or "not_sent",
+     "problems": [{"code", "field", "message"}], "overridden": [codes],
+     "comment", "summary", "content_hash", "shown_bytes", "total_bytes",
+     "cached"}],
+   "changes": [{"index", "unit", "field", "old", "new", "reason"}],
+   "files": [paths written], "diagnostics": [...],
+   "usage": {"calls", "bytes", "input_tokens", "output_tokens",
+     "cache_hits"}}
+
+A token count that the provider did not report is null. "complete" is false
+when a call failed or was not made.
+
+`
+
+func (c authorCommand) help() string {
+	text := map[string]string{"draft": draftHelp, "review": reviewHelp, "summarize": summarizeHelp}[c.name]
+	return text + authorHelp + exitCodesHelp(
+		"every unit has its answer, shown or written, or there was no unit to "+c.does,
+		"a unit was left as it is because of what it is or what the model answered: held back, content that\n"+
+			"     cannot be used, an answer that was refused, an id that no unit has; or the manifest is invalid") +
+		`
+When calls failed or were not made (the provider, the key, --max-calls) and
+no unit has the code 1, the exit code is 2. What was answered before is still
+shown and, with --write, written.
+`
+}
+
+// authorSettings is what the flags and the environment configure.
+type authorSettings struct {
+	config    author.Config
+	maxCalls  int
+	cacheDir  string // "" for no cache
+	minTokens int64
+	include   []string
+}
+
+// envName matches the name of an environment variable. A key that is given in
+// place of a name does not match as a rule, and the value is never repeated.
+var envName = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
+
+// authorFlags declares the flags of the configuration and returns the
+// function that reads them.
+func authorFlags(fs *flag.FlagSet, minTokens bool) func(dryRun bool) (authorSettings, *refusal) {
+	provider := fs.String("provider", "", "the model `provider`: openai, anthropic, gemini, openrouter or openai_compatible (default: $"+envProvider+")")
+	model := fs.String("model", "", "the `model` (default: $"+envModel+", when --provider is not given)")
+	baseURL := fs.String("base-url", "", "the `address` of the provider in place of its usual one; openai_compatible needs it (default: $"+envBaseURL+", when --provider is not given)")
+	keyEnv := fs.String("key-env", "", "the `name` of the environment variable that holds the API key (default: $"+envKeyEnv+", when --provider is not given, else the usual one of the provider)")
+	maxOutput := fs.Uint("max-output-tokens", author.DefaultMaxOutputTokens, "the most `tokens` of one answer, the thinking of a model included")
+	reasoning := fs.String("reasoning", "", "the reasoning `effort`: none, minimal, low, medium, high, xhigh or max (default: that of the provider)")
+	coerce := fs.Bool("coerce-tool-use", false, "ask for the answer as a tool call, for a model without structured output")
+	maxCalls := fs.Int("max-calls", defaultMaxCalls, "the most `calls` of this run")
+	cacheDir := fs.String("cache", "", "the `directory` of the cache of answers (default: dkcp/author in the user's directory for caches)")
+	noCache := fs.Bool("no-cache", false, "neither read nor write the cache of answers")
+	var include listFlag
+	fs.Var(&include, "include-sensitive", "send the unit with this `id` although the manifest speaks against it; may be repeated. It does not lift a denial")
+	tokens := int64(defaultMinTokens)
+	if minTokens {
+		fs.Int64Var(&tokens, "min-tokens", defaultMinTokens, "without a unit id, summarize documents of at least this many `tokens`")
+	}
+	return func(dryRun bool) (authorSettings, *refusal) {
+		usage := func(format string, a ...any) (authorSettings, *refusal) {
+			return authorSettings{}, refuse(ExitUsage, CodeUsage, format, a...)
+		}
+		set := setFlags(fs)
+		for _, name := range []string{"provider", "model", "base-url", "key-env", "cache", "reasoning"} {
+			if set[name] && fs.Lookup(name).Value.String() == "" {
+				return usage("--%s is empty", name)
+			}
+		}
+		if !set["provider"] {
+			*provider = os.Getenv(envProvider)
+			for name, from := range map[string]string{"model": envModel, "base-url": envBaseURL, "key-env": envKeyEnv} {
+				if !set[name] {
+					fs.Lookup(name).Value.Set(os.Getenv(from))
+				}
+			}
+		}
+		switch {
+		case *provider == "":
+			return authorSettings{}, refuse(ExitUsage, string(author.CodeNotConfigured), "no provider is named, and no document is sent without one: give --provider and --model, or set $%s and $%s", envProvider, envModel)
+		case *model == "":
+			return authorSettings{}, refuse(ExitUsage, string(author.CodeNotConfigured), "no model is named: give --model, or set both $%s and $%s", envProvider, envModel)
+		case *keyEnv != "" && !envName.MatchString(*keyEnv):
+			return usage("--key-env takes the name of an environment variable, not a key")
+		case *keyEnv != "" && !dryRun && os.Getenv(*keyEnv) == "":
+			return authorSettings{}, refuse(ExitUsage, string(author.CodeNotConfigured), "the variable that --key-env or $%s names is not set", envKeyEnv)
+		case *maxCalls < 1:
+			return usage("--max-calls must be at least 1")
+		case *maxOutput < 1 || *maxOutput > 1<<20:
+			return usage("--max-output-tokens must be between 1 and %d", 1<<20)
+		case tokens < 1:
+			return usage("--min-tokens must be at least 1")
+		case slices.Contains(include, ""):
+			return usage("--include-sensitive is empty")
+		case *noCache && set["cache"]:
+			return usage("give --cache or --no-cache, not both")
+		}
+		s := authorSettings{
+			config: author.Config{Provider: *provider, Model: *model, BaseURL: *baseURL, KeyEnv: *keyEnv,
+				MaxOutputTokens: uint32(*maxOutput), Reasoning: *reasoning, CoerceViaToolUse: *coerce, DryRun: dryRun},
+			maxCalls: *maxCalls, minTokens: tokens, include: include, cacheDir: *cacheDir,
+		}
+		if s.cacheDir == "" && !*noCache {
+			dir, err := os.UserCacheDir()
+			if err != nil {
+				return s, refuse(ExitUsage, CodeCacheUnusable, "there is no directory for caches (%v); name one with --cache, or give --no-cache", err)
+			}
+			s.cacheDir = filepath.Join(dir, "dkcp", "author")
+		}
+		return s, nil
+	}
+}
+
+// openAuthor opens the client and its cache. A dry run creates no directory.
+func openAuthor(s authorSettings) (*author.Client, *refusal) {
+	client, err := author.Open(s.config, os.Getenv)
+	if err != nil {
+		text := strings.TrimPrefix(err.Error(), "author: ")
+		var notSent *author.NotSentError
+		if errors.As(err, &notSent) {
+			text = notSent.Message
+		}
+		return nil, refuse(ExitUsage, string(author.CodeNotConfigured), "%s", text)
+	}
+	client.MaxCalls = s.maxCalls
+	client.IncludeSensitive = len(s.include) > 0
+	if s.cacheDir != "" {
+		if _, err := os.Stat(s.cacheDir); s.config.DryRun && err != nil {
+			return client, nil
+		}
+		if client.Cache, err = author.OpenCache(s.cacheDir); err != nil {
+			client.Close()
+			return nil, refuse(ExitUsage, CodeCacheUnusable, "%s: %v; name another directory with --cache, or give --no-cache", s.cacheDir, underlying(err))
+		}
+	}
+	return client, nil
+}
+
+// providerName is the provider for a person, with the address when it is not
+// the usual one.
+func providerName(c author.Config) string {
+	if c.BaseURL == "" {
+		return c.Provider
+	}
+	return fmt.Sprintf("%s at %s", c.Provider, c.BaseURL)
+}

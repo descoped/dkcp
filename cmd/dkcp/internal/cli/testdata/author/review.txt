@@ -1,0 +1,10 @@
+knowledge.yaml: unit faq (docs/faq.md): drafted
+  the model says: It is about releases now.
+knowledge.yaml: unit faq: intent: What is faq? -> How do I roll a release out? [drafted]
+knowledge.yaml: unit faq: scope: global -> module [drafted]
+knowledge.yaml: unit faq: triggers: (none) -> ["rollout","release"] [drafted]
+knowledge.yaml: unit faq: not_for: (none) -> ["billing"] [drafted]
+knowledge.yaml: unit faq: discovery: (none) -> llm_inference [drafted]
+knowledge.yaml: unit faq: x-dkcp-review: changed -> draft [drafted]
+knowledge.yaml: root: updated: (none) -> 2026-12-24 [manifest_changed]
+knowledge.yaml: 7 changes, not written; write with --write

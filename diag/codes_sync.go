@@ -75,4 +75,23 @@ const (
 	// not the one a draft is written with, so accepting the unit left it as
 	// it is.
 	AcceptDiscoveryKept Code = "accept_discovery_kept"
+
+	// DraftFieldKept (info): a drafted field was not written, because the
+	// value would open the unit to more readers or uses before a person has
+	// confirmed it. The field is as it was.
+	DraftFieldKept Code = "draft_field_kept"
+	// DraftDiscoveryKept (warning): the unit declares in discovery how far it
+	// can be trusted, in a block that is not that of a draft. No draft was
+	// written to the unit.
+	DraftDiscoveryKept Code = "draft_discovery_kept"
+
+	// SummaryNotSupported (error): the unit cannot have a summary: of its
+	// kind there is none, it is a summary itself, or its id is no file name.
+	SummaryNotSupported Code = "summary_not_supported"
+	// SummaryUnitConflict (error): the unit names another summary, or
+	// another unit has the id or the path of the summary.
+	SummaryUnitConflict Code = "summary_unit_conflict"
+	// SummaryLimitsDiffer (error): the summary that is there does not have
+	// the limits of the unit it summarizes, so it was not refreshed.
+	SummaryLimitsDiffer Code = "summary_limits_differ"
 )

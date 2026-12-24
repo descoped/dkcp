@@ -79,12 +79,19 @@ const (
 	// ReasonAccepted: a person confirmed the unit. It is the reason for
 	// every change of a unit that NewAcceptance plans.
 	ReasonAccepted Reason = "accepted"
+	// ReasonDrafted: a model drafted the field. It is the reason for every
+	// change of a unit that NewDrafting plans.
+	ReasonDrafted Reason = "drafted"
+	// ReasonSummarized: a summary of the unit was written. It is the reason
+	// for the unit of the summary and for the hints that name it.
+	ReasonSummarized Reason = "summarized"
 )
 
 // Change is one planned change of one field.
 type Change struct {
 	// Index is the position of the unit in units, counted from zero, and
-	// -1 for a field of the root.
+	// -1 for a field of the root. A unit that NewSummaries adds has the
+	// position after the last one.
 	Index int `json:"index"`
 	// Unit is the id of the unit, and empty for a field of the root.
 	Unit string `json:"unit,omitempty"`
@@ -95,7 +102,7 @@ type Change struct {
 	// is written "sha256:4be1d6...".
 	Old string `json:"old"`
 	// New is the value that will be written, empty when the field is
-	// removed, which only NewAcceptance plans.
+	// removed, which NewAcceptance and NewDrafting plan.
 	New string `json:"new"`
 	// Reason says why.
 	Reason Reason `json:"reason"`
@@ -128,6 +135,8 @@ type Plan struct {
 	skipped bool
 	// left is true when a field that is not true was left as it is.
 	left bool
+	// kept holds the units that NewDrafting or NewSummaries left as they are.
+	kept []int
 }
 
 // Complete reports whether every unit was compared with its files. It is
@@ -328,7 +337,7 @@ func (p *planner) accept(changes []Change, edits []yamledit.Edit) {
 }
 
 // rootHints plans the two sums. estimates holds the estimate each unit has
-// after the run.
+// after the run: those of the manifest, then those the plan adds.
 //
 // The specification defines the total as the "sum of all unit
 // token_estimate values" (SPEC.md:2710), so a unit without an estimate adds
@@ -351,14 +360,17 @@ func (p *planner) rootHints(estimates []manifest.Opt[int64]) {
 	var count, without int
 	var sum int64
 	overflow := false
-	for i := range units {
+	for i := range estimates {
 		// A later unit that repeats an id is not a unit of the manifest
-		// (SPEC §7), so it is not counted.
-		id := units[i].ID.Value()
-		if seen[id] {
-			continue
+		// (SPEC §7), so it is not counted. A unit that the plan adds has an
+		// id that no other has.
+		if i < len(units) {
+			id := units[i].ID.Value()
+			if seen[id] {
+				continue
+			}
+			seen[id] = true
 		}
-		seen[id] = true
 		count++
 		n, ok := estimates[i].Get()
 		switch {
