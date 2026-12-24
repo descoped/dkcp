@@ -77,7 +77,8 @@ A unit is held back by what the manifest says about it or about its summary, by
 the rules and with the codes of "dkcp draft". --include-sensitive <unit id> sends
 that unit all the same; it does not lift a denial. A unit whose indexing is
 read-only or denies index is held back from this command alone (index_denied),
-and so is the text that such a summary would go into.
+and so is the text that such a summary would go into. The same holds for one that
+denies cache-permanently (cache_permanently_denied), because the file is kept.
 
 --dry-run prints how many calls and bytes would be sent, needs no key and sends
 nothing. One call has up to 100 texts; --max-calls bounds the calls of one run.

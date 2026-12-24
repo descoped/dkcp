@@ -675,8 +675,6 @@ func (r *authorRun) ask() {
 		r.embed()
 		return
 	}
-	cache := r.client.Cache
-	defer func() { r.client.Cache = cache }()
 	var ended *authorProblem
 	for _, unit := range r.open() {
 		if r.ctx.Err() != nil || r.broken != nil {
@@ -685,11 +683,6 @@ func (r *authorRun) ask() {
 		if ended != nil {
 			unit.Outcome, unit.Problems = outcomeNotSent, []authorProblem{*ended}
 			continue
-		}
-		// The cache is a log of what the unit says, on this machine.
-		r.client.Cache = cache
-		if slices.Contains(unit.Overridden, author.CodeNoLogging) {
-			r.client.Cache = nil
 		}
 		// The client asks about the policy too, and for this unit only.
 		r.client.IncludeSensitive = slices.Contains(r.settings.include, unit.ID)

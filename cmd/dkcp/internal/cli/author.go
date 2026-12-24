@@ -260,7 +260,8 @@ a moment is sent again by the client and counts once. Answers are kept in a
 cache in the directory for caches of the user (dkcp/author), so the same
 question to the same server costs nothing the second time: "dkcp draft" and then
 "dkcp draft --write" is one call for each unit. The answer about a unit with the
-restriction no-logging is not kept.
+restriction no-logging, or whose indexing denies cache-permanently, is neither
+kept there nor taken from there, so it is paid for each time.
 
 An answer that fails a check is refused whole. Its unit stays as it is, with
 the codes, and the others go on. The manifest is written as "dkcp sync --write"

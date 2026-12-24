@@ -92,7 +92,11 @@ apply to it. A unit is held back when one or more rows apply:
 `authority.summarize: requires_approval` (`approval_required`). The other operations do not write a summary.
 
 `Client.EmbedUnits` makes vectors for a searchable index, so it is held back too for a `deny` list with `index` and for
-`indexing: read-only`, which means "no indexing" (`index_denied`).
+`indexing: read-only`, which means "no indexing" (`index_denied`). The file of an index outlives the session, so a `deny`
+list with `cache-permanently` holds the unit back there as well (`cache_permanently_denied`).
+
+The same policy keeps the answers and the vectors of a unit out of the cache: for `cache-permanently` in the `deny` list
+and for the restriction `no-logging`. `Client` asks it before it reads or writes the cache.
 
 The first three rows are `manifest.LoadLimits`, which the trusted render and the MCP server ask too. Not looked at:
 `authority.share_externally`, because it is denied for every unit that does not grant it, `compliance.data_residency`,
@@ -108,7 +112,8 @@ because this module cannot compare its regions with those of a provider, the tru
 - `Client.IncludeSensitive` is the explicit override. `Decision.Reasons` and `NotSentError.Reasons` carry a code for
   every row that applied, also under the override. It covers an approval too, so a command shows the reasons before it
   uses it. It does not send a unit without a policy, nor one with `read_denied`, nor a summary with
-  `summarize_denied` or a vector with `index_denied`: nothing lifts a denial, as in the render and the MCP server. A value of `indexing` that cannot be read is `indexing_unknown` and `read_denied`, so a
+  `summarize_denied` or a vector with `index_denied` or `cache_permanently_denied`: nothing lifts a denial, as in the
+  render and the MCP server. A value of `indexing` that cannot be read is `indexing_unknown` and `read_denied`, so a
   misspelling has to be corrected in the manifest.
 
 ## Refusal codes
@@ -137,7 +142,7 @@ A code is stable; a message may change.
 | `vector_invalid` | a vector is not finite, has zeros only, or has another length than those before it |
 | `index_invalid`, `index_too_large`, `index_model_differs` | an index file cannot be used (`IndexError`) |
 | `rate_limited`, `quota_exhausted`, `request_filtered`, `context_exceeded`, `provider_timeout`, `provider_transient`, `provider_status`, `provider_configuration`, `provider_parse`, `call_cancelled`, `provider_error` | the call failed at the provider or on the way to it (`CallError`) |
-| `policy_missing`, `read_denied`, `summarize_denied`, `index_denied`, `approval_required`, `restriction_no_external_llm`, `restriction_no_logging`, `restriction_no_cross_border`, `restriction_no_ai_training`, `restriction_audit_required`, `restriction_unknown`, `indexing_none`, `indexing_no_train`, `indexing_read_only`, `indexing_denied`, `indexing_unknown`, `access_restricted`, `access_unknown`, `sensitivity_confidential`, `sensitivity_restricted`, `sensitivity_unknown` | why a unit's content is held back (`MaySend`, `NotSentError.Reasons`) |
+| `policy_missing`, `read_denied`, `summarize_denied`, `index_denied`, `cache_permanently_denied`, `approval_required`, `restriction_no_external_llm`, `restriction_no_logging`, `restriction_no_cross_border`, `restriction_no_ai_training`, `restriction_audit_required`, `restriction_unknown`, `indexing_none`, `indexing_no_train`, `indexing_read_only`, `indexing_denied`, `indexing_unknown`, `access_restricted`, `access_unknown`, `sensitivity_confidential`, `sensitivity_restricted`, `sensitivity_unknown` | why a unit's content is held back (`MaySend`, `NotSentError.Reasons`) |
 
 ## A draft is a unit of a manifest
 
@@ -224,7 +229,7 @@ field.
 - **Up to 100 texts go in one call**, and at most 256 KiB. With an error the result has the vectors that did arrive, those of
   the same call too.
 - **The cache key** of a vector has the provider, its address, the model, the purpose and the digest of the text, never the
-  text. The vector of a unit with the restriction `no-logging` is not kept.
+  text.
 - **Gemini is told the purpose** of a text (`RETRIEVAL_DOCUMENT` or `RETRIEVAL_QUERY`), because `gemini-embedding-001` was
   made for it. The other providers have no such field, or none with fixed names.
 - **`IndexText`** is the one rule for the text of a unit: intent, triggers and summary, cut at 8,000 characters.

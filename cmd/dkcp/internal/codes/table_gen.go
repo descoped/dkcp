@@ -1585,6 +1585,8 @@ var table = []Entry{
 		Text: "No agent may summarize the unit: authority.summarize is denied, or indexing denies summarise."},
 	{Code: "index_denied", Package: "author", Name: "CodeIndexDenied",
 		Text: "No agent may add the unit to a searchable index: indexing is read-only or denies index. It holds a unit back from an index of vectors only."},
+	{Code: "cache_permanently_denied", Package: "author", Name: "CodeCachePermanentlyDenied",
+		Text: "Nothing derived from the unit may be kept beyond the session: indexing denies cache-permanently. The file of an index is kept, so the unit has no vector in it. An answer about the unit is not cached."},
 	{Code: "approval_required", Package: "author", Name: "CodeApprovalRequired",
 		Text: "A person must approve before an agent loads the content."},
 	{Code: "restriction_no_external_llm", Package: "author", Name: "CodeNoExternalLLM",

@@ -9,7 +9,8 @@ import (
 
 // TestIndexObeysTheIndexingField: an index of vectors is the searchable index
 // that the permission index is about (SPEC.md §4.6c). A denial holds the unit
-// back from the index, no override lifts it, and nothing else is held back.
+// back from the index, no override lifts it, and nothing else is held back. The
+// file is a lasting copy, so cache-permanently counts too.
 func TestIndexObeysTheIndexingField(t *testing.T) {
 	for _, tc := range []struct {
 		root, unit string
@@ -17,6 +18,8 @@ func TestIndexObeysTheIndexingField(t *testing.T) {
 	}{
 		{"", "indexing: {deny: [index]}", []Code{CodeIndexDenied}},
 		{"indexing: {deny: [index]}\n", "", []Code{CodeIndexDenied}},
+		{"", "indexing: {deny: [cache-permanently]}", []Code{CodeCachePermanentlyDenied}},
+		{"", "indexing: {deny: [cache-permanently, index]}", []Code{CodeIndexDenied, CodeCachePermanentlyDenied}},
 		{"", "indexing: read-only", []Code{CodeIndexingReadOnly, CodeIndexDenied}},
 		{"", "indexing: {deny: [index]}, sensitivity: confidential", []Code{CodeSensitivityConfidential, CodeIndexDenied}},
 		// A deny list that cannot be read is the strictest value.
@@ -35,7 +38,7 @@ func TestIndexObeysTheIndexingField(t *testing.T) {
 			t.Errorf("%s%s: %v after %d calls", tc.root, tc.unit, err, len(f.requests))
 		}
 	}
-	for _, unit := range []string{"indexing: {deny: [index]}", "indexing: {allow: [read]}"} {
+	for _, unit := range []string{"indexing: {deny: [index, cache-permanently]}", "indexing: {allow: [read]}"} {
 		p := policyFrom(t, "", unit)
 		if send, sum := MaySend(p, false), MaySummarize(p, false); !send.Send || !sum.Send {
 			t.Errorf("%s: a draft or a summary is held back: %+v %+v", unit, send, sum)

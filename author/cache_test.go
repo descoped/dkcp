@@ -295,6 +295,43 @@ func TestCacheIsOfOneProvider(t *testing.T) {
 	}
 }
 
+// TestCacheHasNothingOfAUnitThatForbidsIt: no answer about a unit whose
+// restriction is no-logging or whose indexing denies cache-permanently is stored,
+// and one that was stored before is not served.
+func TestCacheHasNothingOfAUnitThatForbidsIt(t *testing.T) {
+	for _, tc := range []struct{ root, unit string }{
+		{"", "indexing: {deny: [cache-permanently]}"},
+		{"indexing: {deny: [cache-permanently]}\n", ""},
+		{"", "compliance: {restrictions: [no-logging]}"},
+	} {
+		t.Run(tc.root+tc.unit, func(t *testing.T) {
+			cache, dir := openCache(t)
+			client, chat := scripted(encode(t, map[string]any{"summary": "The page explains how clients authenticate."}))
+			client.Cache, client.IncludeSensitive = cache, true
+			unit := testUnit
+			unit.Policy = policyFrom(t, tc.root, tc.unit)
+			ask := func(calls int) {
+				t.Helper()
+				if _, err := client.Summarize(context.Background(), SummarizeInput{Project: "demo", Unit: unit}); err != nil {
+					t.Fatal(err)
+				}
+				if chat.calls() != calls {
+					t.Errorf("%d calls, want %d", chat.calls(), calls)
+				}
+			}
+			ask(1)
+			if entries, _ := os.ReadDir(dir); len(entries) != 0 {
+				t.Errorf("the cache has %v", entries)
+			}
+			unit.Policy = openPolicy()
+			ask(2)
+			ask(2) // from the cache
+			unit.Policy = policyFrom(t, tc.root, tc.unit)
+			ask(3)
+		})
+	}
+}
+
 // draftKey returns the cache key the client uses for a draft of in. It asks a
 // second client that has no cache and reads the request that client sent.
 func draftKey(t *testing.T, client *Client, in DraftInput) CacheKey {

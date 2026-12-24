@@ -406,6 +406,41 @@ func TestAuthorCache(t *testing.T) {
 	}
 }
 
+// Rule: nothing derived from a unit that denies cache-permanently stays on this
+// machine: no answer in the cache, and no vector in the cache or in the index.
+func TestAuthorKeepsNothingOfAUnitThatDeniesTheCache(t *testing.T) {
+	const denies = "indexing: {deny: [cache-permanently]}"
+	kept := func() (files []string) {
+		filepath.WalkDir(os.Getenv("HOME"), func(p string, d os.DirEntry, _ error) error {
+			if d != nil && !d.IsDir() {
+				files = append(files, p)
+			}
+			return nil
+		})
+		return files
+	}
+	for _, command := range []string{"draft", "review", "summarize", "eval generate"} {
+		f := model(t)
+		authorProject(t, denies)
+		for range 2 {
+			if doc := authored(t, ExitOK, append(strings.Fields(command), "guide")...); doc.Units[0].Cached {
+				t.Errorf("%s: %+v", command, doc)
+			}
+		}
+		if files := kept(); len(files) != 0 || len(f.sent()) != 2 {
+			t.Errorf("%s: the cache has %v after %d calls", command, files, len(f.sent()))
+		}
+	}
+
+	f := indexed(t)
+	writeFile(t, "knowledge.yaml", projectManifest(denies))
+	before := len(kept())
+	doc := authored(t, ExitFindings, "index", "--write", "--include-sensitive", "guide")
+	if _, calls := f.sent(); doc.outcomes() != "guide:held_back:cache_permanently_denied" || calls != 0 || len(kept()) != before || strings.Contains(readFile(t, indexFileName), `"guide"`) {
+		t.Errorf("%s after %d calls, the cache has %v, the file:\n%s", doc.outcomes(), calls, kept(), readFile(t, indexFileName))
+	}
+}
+
 // Rule: the answer of one server is never given as that of another, also when
 // the model has the same name.
 func TestAuthorCacheIsOfOneServer(t *testing.T) {

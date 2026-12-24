@@ -15,7 +15,7 @@ beside it may. Tests, CI scripts and other programs match the code.
   in [`spec-findings.md`](spec-findings.md).
 - Two packages may use one word for the same thing; such a code is listed under each.
 
-885 codes in 22 packages.
+886 codes in 22 packages.
 
 ## Reading and validating a manifest
 
@@ -734,6 +734,7 @@ Why a unit was not sent to a model, why its answer was refused, and why a call f
 | `read_denied` | - | No agent may load the content: authority.read is denied, indexing is none or denies read, or delegation.max_depth is 0. |  |
 | `summarize_denied` | - | No agent may summarize the unit: authority.summarize is denied, or indexing denies summarise. |  |
 | `index_denied` | - | No agent may add the unit to a searchable index: indexing is read-only or denies index. It holds a unit back from an index of vectors only. |  |
+| `cache_permanently_denied` | - | Nothing derived from the unit may be kept beyond the session: indexing denies cache-permanently. The file of an index is kept, so the unit has no vector in it. An answer about the unit is not cached. |  |
 | `approval_required` | - | A person must approve before an agent loads the content. |  |
 | `restriction_no_external_llm` | - | The restriction no-external-llm. The tool cannot know where the model of a client runs. |  |
 | `restriction_no_logging` | - | The restriction no-logging. The tool cannot prove what a provider logs. |  |

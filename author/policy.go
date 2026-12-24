@@ -19,6 +19,8 @@ type Policy struct {
 	// index holds what speaks against an index of vectors and not against
 	// sending.
 	index []Code
+	// uncached says that nothing derived from the unit is kept in a cache.
+	uncached bool
 }
 
 // The codes of a unit that is not sent to a model.
@@ -36,6 +38,10 @@ const (
 	// is read-only or denies index. It holds a unit back from an index of vectors
 	// only.
 	CodeIndexDenied Code = "index_denied"
+	// CodeCachePermanentlyDenied: nothing derived from the unit may be kept beyond
+	// the session: indexing denies cache-permanently. The file of an index is kept,
+	// so the unit has no vector in it. An answer about the unit is not cached.
+	CodeCachePermanentlyDenied Code = "cache_permanently_denied"
 	// CodeApprovalRequired: a person must approve before an agent loads the
 	// content.
 	CodeApprovalRequired Code = "approval_required"
@@ -85,7 +91,7 @@ const (
 )
 
 // denials are the reasons that includeSensitive does not lift.
-var denials = []Code{CodeReadDenied, CodeSummarizeDenied, CodeIndexDenied}
+var denials = []Code{CodeReadDenied, CodeSummarizeDenied, CodeIndexDenied, CodeCachePermanentlyDenied}
 
 // Decision is the answer of MaySend.
 type Decision struct {
@@ -131,9 +137,9 @@ var restrictionCodes = map[string]Code{
 //   - indexing, structured form: the deny list names read, train or
 //     share-externally (indexing_denied). The other permissions of the
 //     spec (index, reproduce-in-response, cache-permanently, summarise) say
-//     nothing against it; index speaks against an index and summarise against a
-//     summary, see below. The allow list is not read: a unit is held back for
-//     what it denies, never for what it leaves out of allow.
+//     nothing against it; index and cache-permanently speak against an index and
+//     summarise against a summary, see below. The allow list is not read: a unit
+//     is held back for what it denies, never for what it leaves out of allow.
 //   - access: restricted (access_restricted). public and authenticated say
 //     nothing against it.
 //   - sensitivity: confidential (sensitivity_confidential) or restricted
@@ -155,7 +161,14 @@ var restrictionCodes = map[string]Code{
 //
 // In the same way index in the deny list of indexing, and read-only, which means
 // "no indexing" (SPEC.md §4.6c), speak against Client.EmbedUnits alone
-// (index_denied): the vectors are made for a searchable index.
+// (index_denied): the vectors are made for a searchable index. So does
+// cache-permanently in that list (cache_permanently_denied): the index is a file
+// that outlives the session, and to send a text for a vector that may not be kept
+// serves nothing.
+//
+// The policy also says that no answer and no vector goes into the Cache, nor comes
+// from it: for cache-permanently in the deny list, and for the restriction
+// no-logging, because the cache is a log of what the unit says, on this machine.
 //
 // A field that is not declared says nothing. Not read, because each is denied
 // for every unit that does not grant it: authority.share_externally.
@@ -219,6 +232,11 @@ func PolicyOf(m *manifest.Manifest, u *manifest.Unit) Policy {
 	if indexing.Mode.Value() == manifest.IndexingReadOnly || slices.Contains(indexing.Deny.Value(), "index") {
 		p.index = append(p.index, CodeIndexDenied)
 	}
+	noCache := slices.Contains(indexing.Deny.Value(), "cache-permanently")
+	if noCache {
+		p.index = append(p.index, CodeCachePermanentlyDenied)
+	}
+	p.uncached = noCache || slices.Contains(limits.Restrictions, manifest.RestrictionNoLogging)
 	return p
 }
 
@@ -256,9 +274,10 @@ func (p Policy) with(action []Code) Policy {
 // includeSensitive is the explicit override: the content is sent, and
 // Reasons still says what was overridden. It does not send a unit without a
 // policy, because nobody would know what it overrides, nor one that no agent
-// may load (read_denied), summarize (summarize_denied) or index (index_denied):
-// nothing lifts a denial, in the trusted render and the MCP server either. Who
-// wants to send such a unit changes its manifest.
+// may load (read_denied), summarize (summarize_denied) or keep in an index
+// (index_denied, cache_permanently_denied): nothing lifts a denial, in the
+// trusted render and the MCP server either. Who wants to send such a unit
+// changes its manifest.
 func MaySend(p Policy, includeSensitive bool) Decision {
 	switch {
 	case !p.read:

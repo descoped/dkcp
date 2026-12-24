@@ -67,8 +67,7 @@ func (c *Client) EmbedUnits(ctx context.Context, units []UnitText) ([]Embedded, 
 			c.count(func(use *Usage) { use.HeldBack++ })
 			return make([]Embedded, len(units)), &NotSentError{Code: CodeHeldBack, Reasons: decision.Reasons, Message: "the unit's own policy holds its text back"}
 		}
-		// A cache is a log of what the unit says, on this machine.
-		texts[i] = embedText{text: u.Text, uncached: slices.Contains(decision.Reasons, CodeNoLogging)}
+		texts[i] = embedText{text: u.Text, uncached: slices.ContainsFunc(u.Policies, func(p Policy) bool { return p.uncached })}
 	}
 	return c.embed(ctx, OpIndex, texts, nil)
 }
