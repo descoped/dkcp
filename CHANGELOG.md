@@ -686,3 +686,4 @@ Corrections after a review of `validate` and `compose`:
 - `manifest`: `Manifest.Missing`, what a file lacks to be a manifest, is the one rule for `validate`, `compose` and
   `federation`. `ManifestRef.MayGovern` and `IsManifestRelationship` are new.
 - 7 more proposed validation pairs and 5 more composition cases.
+

@@ -357,7 +357,7 @@ func checkComposition(c *checker) {
 		}
 		if signer, ok := pins.ExpectedSigner.Get(); !pins.ExpectedSigner.IsAbsent() && (!ok || signer == "") {
 			c.errorf(diag.ListEntryMalformed, at(pins.ExpectedSigner), path.field("integrity.expected_signer"),
-				"the value could not be read; expected_signer is the id of a key, as text")
+				"expected_signer is empty or not text; it is the id of a key")
 		}
 	}
 

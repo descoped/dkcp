@@ -252,7 +252,8 @@ const (
 	DanglingReference Code = "dangling_reference"
 	// IncludedReferenceUnchecked (info): a reference, the uses of a
 	// playbook step or the unit_ref of a grant_ceiling source names no unit of
-	// this manifest, and an included manifest may supply it. Only the composed manifest can tell.
+	// this manifest, and an included manifest may supply it. Only the
+	// composed manifest can tell.
 	IncludedReferenceUnchecked Code = "included_reference_unchecked"
 
 	// Temporal validity (SPEC §4.22).
