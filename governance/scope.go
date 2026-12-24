@@ -19,6 +19,18 @@ type Tokens struct {
 	Tools, Capabilities []string
 	// Paths are patterns, matched by MatchPath.
 	Paths []string
+	// Unreadable names the lists that the manifest writes and that could not
+	// be read in full: the value is not a list, or an entry is not text. Every
+	// attempt on such a dimension that no deny entry matches is refused with
+	// CodeScopeUnreadable. In a deny object the entry that was lost may be
+	// the one that forbids the attempt. In an allowlist it may be the one
+	// that makes the whole list an error, by its form or as one entry too
+	// many, and losing it must not repair the list.
+	Unreadable []Dimension
+}
+
+func (t *Tokens) unreadable(d Dimension) bool {
+	return t != nil && slices.Contains(t.Unreadable, d)
 }
 
 func (t *Tokens) list(d Dimension) []string {
@@ -105,8 +117,8 @@ type Decision struct {
 	// playbook's first.
 	Matches []Match
 	// Fault is the first error of a list that applies to the attempt:
-	// CodeScopeLimit or CodeScopePathNotCanonical, "" when the lists can be
-	// read. A deny entry that matches decides before it, so Fault can stand
+	// CodeScopeUnreadable, CodeScopeLimit or CodeScopePathNotCanonical, ""
+	// when the lists can be read. A deny entry that matches decides before it, so Fault can stand
 	// beside CodeScopeDeny; with no deny match it is also Code. FaultPattern
 	// is the paths entry that is not canonical.
 	Fault        Code
@@ -153,8 +165,9 @@ func Decide(scope *Scope, a Attempt) Decision {
 // An attempt is denied without matching when its dimension is unknown or its
 // token is empty or over MaxTokenLength.
 //
-// An attempt that no deny entry matches is denied with CodeScopeLimit when a
-// list that applies is over MaxPatterns or holds an entry over
+// An attempt that no deny entry matches is denied with CodeScopeUnreadable
+// when a list that applies could not be read in full
+// ([Tokens.Unreadable]), and with CodeScopeLimit when a list that applies is over MaxPatterns or holds an entry over
 // MaxPatternLength. The error does not hide a prohibition: the deny entries
 // that can be read are matched first, and a match is reported as one, with
 // the error beside it in Decision.Fault. A list over MaxPatterns is not read.
@@ -210,6 +223,10 @@ func DecideStep(s Step, a Attempt) Decision {
 
 	d := Decision{Verdict: VerdictDenied}
 	d.Fault, d.FaultPattern = listFault(a.Dimension, playbookDeny, skillDeny, skillAllow)
+	if s.PlaybookDeny.unreadable(a.Dimension) ||
+		s.Skill != nil && (s.Skill.Deny.unreadable(a.Dimension) || s.Skill.Allow.unreadable(a.Dimension)) {
+		d.Fault, d.FaultPattern = CodeScopeUnreadable, ""
+	}
 	if p, ok := first(playbookDeny); ok {
 		d.Matches = append(d.Matches, Match{Source: DenyPlaybook, Pattern: p})
 		d.Source = DenyPlaybook

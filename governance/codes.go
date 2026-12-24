@@ -11,7 +11,8 @@ const (
 	CodeScaleUndeclared Code = "authority_scale_undeclared"
 	// CodeScaleEmpty: authority_level_scale is declared with no levels.
 	CodeScaleEmpty Code = "authority_scale_empty"
-	// CodeScaleInvalidLevel: authority_level_scale holds an empty name.
+	// CodeScaleInvalidLevel: authority_level_scale holds an empty name, or an
+	// entry that is not text, which a caller passes as an empty name.
 	CodeScaleInvalidLevel Code = "authority_scale_invalid_level"
 	// CodeScaleDuplicateLevel: authority_level_scale names a level twice, so
 	// it is not a total order.
@@ -57,6 +58,14 @@ const (
 	// CodeNoBindingSource: a grant_ceiling is declared, none of its sources
 	// is in error, and none resolves to a level.
 	CodeNoBindingSource Code = "grant_ceiling_no_binding_source"
+	// CodeCeilingUnreadable: a grant_ceiling is written and a part of it
+	// cannot be read: the block, its list of sources, a source or its id, or
+	// its mandatory_sources.
+	CodeCeilingUnreadable Code = "grant_ceiling_unreadable"
+	// CodeEntityUnreadable: the units, task types or agents of the manifest
+	// have an entry, or an id, that cannot be read, so an entity that sets a
+	// ceiling may be missing. The subject is the kind of the entity.
+	CodeEntityUnreadable Code = "authority_entity_unreadable"
 	// CodeTooManySources: a block or a request has more than MaxSources
 	// sources, or the mandatory_sources lists of the manifest name more than
 	// MaxSources distinct ids, which no block could hold.
@@ -114,6 +123,9 @@ const (
 	// CodeScopeLimit: a list has more than MaxPatterns entries or an entry
 	// is over MaxPatternLength.
 	CodeScopeLimit Code = "action_scope_limit_exceeded"
+	// CodeScopeUnreadable: a list of an action_scope or of its deny object is
+	// written and could not be read in full, so what it says is not known.
+	CodeScopeUnreadable Code = "action_scope_unreadable"
 )
 
 // Codes for action_scope.spend (SPEC §4.3a.1).

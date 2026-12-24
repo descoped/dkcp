@@ -197,6 +197,9 @@ func CheckPlaybook(p Playbook, d Checked) Plan {
 		if !use.Resolved || target.Scope == nil {
 			continue
 		}
+		if len(target.Scope.Deny.Unreadable)+len(target.Scope.Allow.Unreadable) > 0 {
+			report(i, Diagnostic{Code: CodeScopeUnreadable, Severity: SeverityError, Subject: s.ID}, s.Uses.Value)
+		}
 		if !s.Level.Set && (len(target.Scope.Allow.Tools)+len(target.Scope.Allow.Paths)+len(target.Scope.Allow.Capabilities)) > 0 {
 			report(i, Diagnostic{Code: CodeStepLevelOmitted, Severity: SeverityWarning, Subject: s.ID}, s.Uses.Value)
 		}
@@ -220,6 +223,10 @@ func CheckPlaybook(p Playbook, d Checked) Plan {
 	}
 	if p.Unit.Kind != KindPlaybook {
 		report(-1, Diagnostic{Code: CodeStepsOnOtherKind, Severity: SeverityWarning, Subject: p.Unit.ID}, p.Unit.Kind)
+	}
+	if deny := pl.deny(); deny != nil && len(deny.Unreadable) > 0 {
+		// SPEC.md:2143: a validator MUST error on a malformed playbook deny.
+		report(-1, Diagnostic{Code: CodeScopeUnreadable, Severity: SeverityError, Subject: p.Unit.ID}, "")
 	}
 	switch {
 	case p.Scope == nil:
