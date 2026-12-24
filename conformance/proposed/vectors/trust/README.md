@@ -3,19 +3,19 @@
 Cases for the trust tier (SPEC.md §16.2, §16.2a, §16.2b, RFC-0018 §4.1 and §9) and for what a server may serve
 (§16.3, §4.21.2). The upstream suite has 28 serving cases; they cover the signature envelope well and the rest
 thinly: one case for the quantum-safe pin, none for an ordinary pin, origin evidence, the policy, the serving
-binding, a granted skill or the allowlist file itself. These 42 cases fill that in, and pin the answers this
+binding, a granted skill or the allowlist file itself. These 44 cases fill that in, and pin the answers this
 project proposes where the specification is silent. The findings are described in
 [`docs/findings-inbox/trust.md`](../../../../docs/findings-inbox/trust.md).
 
 `TestConformanceProposedTrust` in `conformance/serving_test.go` runs every case with the code that runs upstream's
-serving cases, and asserts the number of cases. `just conformance` runs it.
+serving cases, and asserts the number of cases and of open cases. `just conformance` runs it.
 
 The directory also holds three vector files for the pure functions these rules rest on, in the format of the other
 files of `conformance/proposed/vectors/`. The tests in `trust/vectors_test.go` read them and assert their counts.
 
 | File | Function | Finding | Vectors |
 |---|---|---|---|
-| `origin-normalisation.json` | the origin of a git remote or fetch URL (`trust.NormalizeOrigin`) | TR6 | 118 |
+| `origin-normalisation.json` | the origin of a git remote or fetch URL (`trust.NormalizeOrigin`) | TR6, TR21 | 121 |
 | `scope-matching.json` | whether a scope domain covers an origin (`trust.ScopeCovers`) | TR17 | 15 |
 | `serving-url-matching.json` | whether a retrieval URL is in `serving.manifest` (`trust.MatchServingURL`) | TR14 | 32 |
 
@@ -33,6 +33,7 @@ can state the input the upstream format has no place for and can say why a resul
 | Member | Meaning |
 |---|---|
 | `_note` | The finding the case pins, the specification text the expected values come from, and whether they are what the specification says today or a proposed answer |
+| `_open` | `true` when the specification does not decide the result: the case pins this implementation's proposed answer. 18 cases have it. `two-signatures-scoped-key-first` does not: the text gives `known` there, and the case proposes to change the text (TR3) |
 | `origin_evidence` | The evidence class of `origin`: `asserted` (the default), `fetched` or `derived` |
 | `origin_corroborated` | `true` when fetched evidence comes from corroborating a derived origin (C14) |
 | `retrieved_from` | The final URL the manifest was retrieved from over HTTP(S) (C22). Absent for a local file |
@@ -129,6 +130,8 @@ Caps from the manifest and the consumer:
 | `serving-url-declared` | TR17: the matching rules of §3.12 | `trusted` |
 | `serving-url-path-differs` | TR17: the path is compared exactly | `known` |
 | `serving-url-empty-list` | TR17: a present, empty list | `known` |
+| `serving-url-missing` | TR14: fetched, and the URL is not given | `failed`, `retrieval_url_missing` |
+| `unit-names-the-manifest` | TR22: a unit with `path: knowledge.yaml` | served; pins today's answer |
 | `manifest-expired` | T3: `temporal.valid_until` in the past, opt-in | `known`, `manifest_expired` |
 | `revoked-key` | T3: a revoked key, opt-in | `failed`, `key_revoked` |
 | `revoked-key-before-current-key` | T3 and TR3: signed with a revoked key and a current one, the revoked one first | `trusted` through the current key, with a warning |

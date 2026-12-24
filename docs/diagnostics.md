@@ -15,7 +15,7 @@ beside it may. Tests, CI scripts and other programs match the code.
   in [`spec-findings.md`](spec-findings.md).
 - Two packages may use one word for the same thing; such a code is listed under each.
 
-738 codes in 18 packages.
+741 codes in 18 packages.
 
 ## Reading and validating a manifest
 
@@ -423,6 +423,9 @@ Why an allowlist was refused, why a manifest has its trust tier, and why a unit 
 | `quantum_safe_signature_required` | - | The origin is quantum-safe pinned and no verified signature in a quantum-safe algorithm has allowlist standing. Decision.QuantumSafePinnedBy names the key id of the entry that created the pin (SPEC.md §16.2b, C27). | SPEC §16.2b |
 | `origin_unknown` | - | No origin could be derived, the allowlist pins some origin, and the consumer chose to refuse such a manifest (Options.RefuseUnknownOrigin). |  |
 | `declared_signature_missing` | - | The manifest declares that it is signed, it has no envelope, and the consumer chose to refuse such a manifest (Options.RequireDeclaredSignature). |  |
+| `manifest_model_missing` | - | The consumer chose a setting that limits by what the manifest declares (Options.CapExpired, Options.RequireDeclaredSignature) and no parsed manifest was given, so the setting cannot be applied. |  |
+| `retrieval_url_missing` | - | The origin has fetched evidence, the manifest has a serving.manifest list, and no retrieval URL was given to compare with it (SPEC.md §3.12, C22). | SPEC §3.12 |
+| `revoked_key_invalid` | - | An entry of Options.RevokedKeys names no key, or its public key is not in the encoding of any registered algorithm. It would match nothing, and the key it was meant for would stay accepted. |  |
 | `key_revoked` | - | A verified signature is from a key the consumer lists as revoked (Options.RevokedKeys). |  |
 | `no_verified_candidate` | - | The signature check reported the envelope as verified without a verified top-level signature. The signature package never does; the reason exists so that such a result fails. |  |
 | `key_not_allowlisted` | - | The signature verified and no allowlist entry equals it in key id, algorithm and public key. |  |

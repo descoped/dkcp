@@ -174,7 +174,9 @@ func (d Decision) ForUnit(ctx context.Context, root *os.Root, u *manifest.Unit, 
 // (SPEC.md §4.21.2, at load time; C12). The content is nil unless the outcome is served.
 //
 // Load serves a regular file of at most ServeOptions.MaxContentSize bytes. A unit whose path is a directory has
-// no single content and is refused with content_not_regular; a caller lists it and serves its files one by one.
+// no single content and is refused with content_not_regular. When the unit declares no content hash, a caller may
+// list the directory and serve its files. When it declares one, the files cannot be served one by one: the hash
+// covers the directory as a whole, so no single file is checked against it (C12).
 func (d Decision) Load(ctx context.Context, root *os.Root, u *manifest.Unit, opts ServeOptions) ([]byte, UnitDecision) {
 	out, path, declared, ok := d.gate(root, u)
 	if !ok {

@@ -96,6 +96,7 @@ All notable changes to this project are recorded here. The format follows
   one with an error (`manifest_invalid`) or with the trust tier `failed` (`manifest_refused`) is not served. The
   content of a unit is read and hashed at each request. New flags: `--allowlist` (default
   `~/.kcp/trusted-keys.yaml`), `--origin`, `--allow-derived-origin`, `--scorer`, `--usage-log` and `--usage-log-text`.
+  `--origin` takes the normal form of an origin or the URL of the remote, as in `dkcp render`.
 - `dkcp mcp` logs a change of the manifest, its envelope or the allowlist once (`manifest_changed`,
   `envelope_changed`, `allowlist_changed`) and keeps serving the version it judged until a restart.
 - `dkcp mcp` does not resolve `composition` or `manifests` yet. It serves the manifest's own units and reports
@@ -396,8 +397,8 @@ All notable changes to this project are recorded here. The format follows
   is an origin value that is not in normal form or that names port 443, 80, 22 or 9418.
 - Consumer options, off by default: `CapExpired`, `RevokedKeys`, `RequireDeclaredSignature`,
   `RefuseUnknownOrigin`, `AllowDerivedOrigin`.
-- Proposed cases for the trust tier and serving (42 cases in the layout of upstream's serving fixtures) and
-  vectors for origin normalisation, scope matching and serving URL matching (165 vectors).
+- Proposed cases for the trust tier and serving (44 cases in the layout of upstream's serving fixtures) and
+  vectors for origin normalisation, scope matching and serving URL matching (168 vectors).
 - `signature.ComponentKeys`: the component keys of a public key, for a reader that checks many keys at once.
 - `sync`: refreshes the fields of a manifest that follow from its files, without a model: `content_hash`,
   `hints.size_bytes`, `hints.token_estimate`, the root `hints.total_token_estimate` and `hints.unit_count`, and
@@ -520,3 +521,16 @@ All notable changes to this project are recorded here. The format follows
   `--require-unit-hashes`, `--root`, `--out`, `--check` and `--json`. Nothing is written when the trust tier is failed.
 - `trust.Decision.DecidedFor` says whether a decision was made for a parsed manifest.
 - 34 proposed vectors for the render (`conformance/proposed/vectors/render/`) and the findings RD1 to RD19.
+- `dkcp render` and `dkcp mcp` no longer show a refused origin or remote, which can hold a password: the message says
+  what is wrong and names the host at most. The retrieval URL in a warning has no credentials, query or fragment.
+- An IPv4-mapped IPv6 address in a remote is the IPv4 address it maps, so a pin on `192.0.2.1` covers
+  `https://[::ffff:192.0.2.1]/`.
+- A remote over ssh whose path starts in the home directory of the login user (`ssh://git@host/~/lib`) is refused with
+  `origin_not_normalized`. It was a second origin of `git@host:lib`, outside its pin.
+- A refusal by a pin names an allowlist entry that has a `key_id` before one that has none, and else the line of the
+  entry.
+- `trust.Decide` gives the tier `failed` where it left out a check without a word: `revoked_key_invalid` for a revoked
+  key that names no key, `manifest_model_missing` for `CapExpired` or `RequireDeclaredSignature` without the parsed
+  manifest, and `retrieval_url_missing` for a fetched manifest with a `serving.manifest` list and no retrieval URL.
+- `trust`: the warning `serving_url_not_declared` is given at every tier, and `OriginOf` gives the value
+  `trust.RefusedOrigin` for a remote it cannot read.

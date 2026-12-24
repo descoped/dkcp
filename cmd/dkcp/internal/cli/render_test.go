@@ -134,6 +134,17 @@ func TestRenderFailedWritesNothing(t *testing.T) {
 	}
 }
 
+// A refused --origin is not repeated: it can hold a password (finding TR19).
+func TestOriginIsNotRepeated(t *testing.T) {
+	keys := renderProject(t)
+	for _, args := range [][]string{{"render"}, {"render", "--json"}} {
+		code, out, errOut := run(t, append(args, "--allowlist", keys, "--origin", "https://bot:s3cr%40t@github.com/acme/handbook.git")...)
+		if shown := out + errOut; code != ExitFindings || strings.Contains(shown, "s3cr") || !strings.Contains(shown, "origin_not_normalized") || !strings.Contains(shown, "github.com") {
+			t.Errorf("%v: exit %d, stdout %q, stderr %q", args, code, out, errOut)
+		}
+	}
+}
+
 // A manifest above its includes needs no flag; one beside them needs --root.
 func TestRenderComposition(t *testing.T) {
 	renderProject(t)

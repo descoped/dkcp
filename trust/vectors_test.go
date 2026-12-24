@@ -10,7 +10,7 @@ const vectorDir = "../conformance/proposed/vectors/trust/"
 
 // The numbers of vectors the files hold. A test that reads fewer has lost cases, so each test asserts its count.
 const (
-	wantOriginVectors     = 118
+	wantOriginVectors     = 121
 	wantScopeVectors      = 15
 	wantServingURLVectors = 32
 )

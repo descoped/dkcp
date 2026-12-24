@@ -157,7 +157,7 @@ func FuzzNormalizeOrigin(f *testing.F) {
 			strings.Contains(remote, "://") && strings.TrimSpace(remote) == remote {
 			host := strings.TrimRight(strings.ToLower(parsed.Hostname()), ".")
 			if addr, err := netip.ParseAddr(host); err == nil {
-				host = addr.String()
+				host = addr.Unmap().String()
 			}
 			got := authority
 			if strings.HasPrefix(got, "[") {

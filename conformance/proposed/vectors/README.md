@@ -32,10 +32,10 @@ The Go tests of the package named below read each file as their test table and a
 | `question-terms.json` | `query` | 29 |
 | `normal-form.json` | `internal/textform` | 39 |
 | `federation/` (four files, see its `README.md`) | `federation` | 187 |
-| `trust/origin-normalisation.json` | `trust` | 118 |
+| `trust/origin-normalisation.json` | `trust` | 121 |
 | `trust/scope-matching.json` | `trust` | 15 |
 | `trust/serving-url-matching.json` | `trust` | 32 |
-| `trust/` (42 case directories in the layout of upstream's serving fixtures, see its `README.md`) | `trust`, run by `TestConformanceProposedTrust` in `conformance/serving_test.go` | 42 |
+| `trust/` (44 case directories in the layout of upstream's serving fixtures, see its `README.md`) | `trust`, run by `TestConformanceProposedTrust` in `conformance/serving_test.go` | 42 |
 | `sync/sync.json` | `sync` (the test is in `conformance/`) | 29 |
 | `render/render.json` | `render` (the test is in `conformance/`) | 34 |
 
@@ -183,7 +183,7 @@ The cases cover what a lower-casing function gets wrong (the final sigma, the Ke
 what full case folding would change and simple folding does not (the sharp s, the dotted capital I, the ligature
 `fi`), composition after folding (a capital J with a combining caron), the order of two combining marks, and
 compatibility forms, which are kept (Form C, not Form KC).
-## `trust/` (findings TR1 to TR17, T2, T3, T4 and SG1)
+## `trust/` (findings TR1 to TR23, T2, T3, T4 and SG1)
 
 Two kinds of files, described in [`trust/README.md`](trust/README.md).
 
@@ -197,7 +197,8 @@ Two kinds of files, described in [`trust/README.md`](trust/README.md).
   the expected tier depends on an allowlist and an origin, which a vector of the signature format cannot state.
   They cover what the 28 upstream serving cases do not: a pin for an ordinary key, origin evidence, the policy,
   the serving binding, the granted kinds, the allowlist file itself, an entry that was not checked and copies an
-  allowlisted key (TR7), two signatures in both orders (TR3) and a key rotation with a revoked key (T3).
+  allowlisted key (TR7), two signatures in both orders (TR3) and a key rotation with a revoked key (T3). 16 have
+  `"_open": true`: the specification does not decide their result.
 
 ## `sync/` (findings SY1 to SY10)
 

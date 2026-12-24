@@ -174,6 +174,11 @@ func TestDecideDoesNotDependOnSignatureOrder(t *testing.T) {
 			in.RetrievedFrom = "https://docs.acme.example/knowledge.yaml"
 		case 1:
 			in.RetrievedFrom = "https://mirror.example/knowledge.yaml"
+		default:
+			if in.Origin.Evidence == EvidenceFetched && !in.Origin.Corroborated {
+				// A fetched manifest with a serving list and no retrieval URL is refused before any signature.
+				in.RetrievedFrom = "https://docs.acme.example/knowledge.yaml"
+			}
 		}
 
 		// The signatures: one to five keys of the pool, and sometimes an entry that was not checked and that

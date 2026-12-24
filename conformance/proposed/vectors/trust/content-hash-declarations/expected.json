@@ -1,5 +1,6 @@
 {
   "_note": "Finding T4: upstream's content-hash-mismatch tests one well-formed digest that does not match. The specification does not say what a verifier does with a declaration it cannot evaluate. SPEC.md §4.21.2 and C11 (:4745): never emit content_verified: true without a matching digest. Proposed: a declared value of the wrong length, an algorithm that is not supported and a file that is missing each refuse the read, as a mismatch does, and never count as 'no hash declared'; hex is compared without regard to case. A unit with no hash whose file is missing is refused as not found. The expected values are the proposed answer, decided by hand; the digest of doc.md was computed with shasum -a 256.",
+  "_open": true,
   "server_startup": "ok",
   "signature_tier": "unsigned",
   "reasons": [],

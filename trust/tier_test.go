@@ -136,7 +136,7 @@ func TestDecideTrusted(t *testing.T) {
 			"second domain of the scope": {Allowlist: allow(t, Policy{}, k.entry("acme.example", "github.com/Acme")), Origin: asserted(acme)},
 		}
 		for name, in := range cases {
-			in.Manifest, in.Envelope = m, envelope
+			in.Manifest, in.Envelope, in.Model = m, envelope, parseManifest(t, plain)
 			d := Decide(in)
 			wantDecision(t, d, TierTrusted)
 			if d.SignatureStatus != StatusValid || d.Determining == nil || d.Determining.KeyID != "k" ||
@@ -583,7 +583,7 @@ func TestDecideOriginEvidence(t *testing.T) {
 		{"unscoped key, derived", allow(t, Policy{}, k.entry()), Origin{Value: acme, Evidence: EvidenceDerived}, Options{}, TierTrusted, nil},
 	}
 	for _, tc := range cases {
-		d := Decide(Input{Manifest: m, Envelope: envelope, Allowlist: tc.allowlist, Origin: tc.origin, Options: tc.options})
+		d := Decide(Input{Manifest: m, Envelope: envelope, Model: parseManifest(t, plain), Allowlist: tc.allowlist, Origin: tc.origin, Options: tc.options})
 		wantDecision(t, d, tc.tier, tc.reasons...)
 		if d.HasReason(ReasonOriginEvidenceDerived) && d.SignatureStatus != StatusValid {
 			t.Errorf("%s: a cap changed the signature status to %s", tc.name, d.SignatureStatus)
@@ -649,7 +649,7 @@ func TestDecideTrustedWithoutTheOriginBeforeTrustedThroughIt(t *testing.T) {
 }
 
 // TestDecideOriginNotNormalized: an origin that is not in the form NormalizeOrigin gives, or that names port 443,
-// is refused with its own reason and a text that names the form to use. Compared as it is, such an origin is
+// is refused with its own reason and a text that says what is wrong. Compared as it is, such an origin is
 // outside every scope: a signed manifest would be known and an unsigned one unsigned at an origin the consumer
 // pinned, with nothing to say why. The refusal does not depend on the envelope or on the allowlist.
 func TestDecideOriginNotNormalized(t *testing.T) {
@@ -658,10 +658,10 @@ func TestDecideOriginNotNormalized(t *testing.T) {
 	pinning := allow(t, Policy{}, k.entry("github.com/Acme"))
 	signed := EnvelopeBytes(sign(t, m, k))
 	for value, want := range map[string]string{
-		"GitHub.com/Acme/lib":         `"github.com/Acme/lib"`,
-		"github.com./Acme/lib":        `"github.com/Acme/lib"`,
-		"https://github.com/Acme/lib": `"github.com/Acme/lib"`,
-		"github.com/Acme/lib.git":     `"github.com/Acme/lib"`,
+		"GitHub.com/Acme/lib":         `"github.com" is not in normal form`,
+		"github.com./Acme/lib":        `"github.com" is not in normal form`,
+		"https://github.com/Acme/lib": `"github.com" is not in normal form`,
+		"github.com/Acme/lib.git":     `"github.com" is not in normal form`,
 		"github.com:443/Acme/lib":     `port 443`,
 		"github.com/Acme/lib?x":       `no origin can be read`,
 	} {
@@ -837,7 +837,7 @@ func TestDecideCorroboratedOriginRequiresUnitHashes(t *testing.T) {
 		{"corroborated is ignored with asserted evidence", k.entry("github.com/Acme"), Origin{Value: acme, Evidence: EvidenceAsserted, Corroborated: true}, false},
 	}
 	for _, tc := range cases {
-		d := Decide(Input{Manifest: m, Envelope: envelope, Allowlist: allow(t, Policy{}, tc.keys), Origin: tc.origin})
+		d := Decide(Input{Manifest: m, Envelope: envelope, Model: parseManifest(t, plain), Allowlist: allow(t, Policy{}, tc.keys), Origin: tc.origin})
 		wantDecision(t, d, TierTrusted)
 		if d.RequireUnitHashes != tc.want {
 			t.Errorf("%s: RequireUnitHashes is %v", tc.name, d.RequireUnitHashes)
@@ -982,7 +982,6 @@ func TestDecideRevokedKey(t *testing.T) {
 		tier    Tier
 	}{
 		{"none", nil, TierTrusted},
-		{"an empty entry revokes nothing", []RevokedKey{{}}, TierTrusted},
 		{"another key id", []RevokedKey{{KeyID: "other"}}, TierTrusted},
 		{"by key id", []RevokedKey{{KeyID: "k"}}, TierFailed},
 		{"by public key", []RevokedKey{{PublicKey: k.key.PublicKey()}}, TierFailed},
@@ -998,6 +997,16 @@ func TestDecideRevokedKey(t *testing.T) {
 			}
 		} else {
 			wantDecision(t, d, tc.tier)
+		}
+	}
+	// An entry that names no key is a revocation that cannot be read: nothing is judged, whatever stands beside it.
+	for _, r := range []RevokedKey{{}, {PublicKey: "not a key"}, {KeyID: "other", PublicKey: k.key.PublicKey() + "\n"}} {
+		for _, envelope := range []EnvelopeFile{envelope, NoEnvelope()} {
+			d := Decide(Input{Manifest: m, Envelope: envelope, Allowlist: a, Options: Options{RevokedKeys: []RevokedKey{{KeyID: "other"}, r}}})
+			wantDecision(t, d, TierFailed, ReasonRevokedKeyInvalid)
+			if !strings.Contains(d.Detail, "entry 2 ") {
+				t.Errorf("%q: %s", r, d.Detail)
+			}
 		}
 	}
 }

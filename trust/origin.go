@@ -27,6 +27,11 @@ const (
 // be satisfied by a manifest that has no origin.
 const UnknownOrigin = "unknown"
 
+// RefusedOrigin is the value recorded for an origin that was refused because it is not in normal form or because
+// no origin can be read from the remote. The text itself is not recorded: it can hold a password or a token. The
+// value is never an origin in normal form, so a decision made with it is refused again.
+const RefusedOrigin = "(refused)"
+
 // Origin is where a manifest was loaded from, with the evidence for it. The zero Origin is the unknown origin.
 //
 // Pinning accepts any evidence class, because a pin only ever moves a result toward failed. Reaching trusted
@@ -44,8 +49,8 @@ type Origin struct {
 	// compared equal (kcp render --corroborate). A trusted tier that rests on it gives standing-context
 	// eligibility only to units with a verified content hash (C14).
 	Corroborated bool
-	// unreadable is the remote from which [OriginOf] could read no origin. Such an origin is known, so that it
-	// is not the unknown origin, and [Decide] refuses it.
+	// unreadable says why [OriginOf] could read no origin from a remote. It never holds the remote. Such an
+	// origin is known, so that it is not the unknown origin, and [Decide] refuses it.
 	unreadable string
 }
 
@@ -93,39 +98,65 @@ var otherSchemes = map[string]bool{"file": true, "ftp": true, "ftps": true, "ws"
 // origin without the port. The same holds for ports 80, 22 and 9418. NormalizeOrigin removes the default port
 // of the URL's own scheme, so it gives such an origin only for a URL whose port is the default of another
 // scheme, such as "https://host:22/x". Every other port is a part of the origin and makes it a different one.
+//
+// The text never holds the value, which can be a URL with a password. It names the host at most.
 func originProblem(value string) string {
-	// The text names the form to use where there is one: for an origin with white space around it, and for a
-	// URL given where an origin belongs.
-	normal := canonicalOrigin(strings.Trim(value, asciiSpace))
+	normal, why := canonicalForm(strings.Trim(value, asciiSpace))
 	if normal == "" {
-		normal = NormalizeOrigin(value)
+		// A URL given where an origin belongs.
+		var urlWhy string
+		if normal, urlWhy = readRemote(value); strings.Contains(value, "://") || strings.Contains(value, "@") {
+			why = urlWhy
+		}
 	}
 	if normal == "" {
-		return fmt.Sprintf("no origin can be read from %q", clip(value))
+		return "no origin can be read from the value" + onHost(value) + ": " + why
 	}
-	// The form to use is named without a default port, so that following the text does not lead to a second
-	// refusal.
-	authority, rest, _ := strings.Cut(normal, "/")
-	usable, port, scheme := normal, "", ""
+	authority, _, _ := strings.Cut(normal, "/")
+	port, scheme := "", ""
 	if i := strings.LastIndex(authority, ":"); i >= 0 && !strings.HasSuffix(authority, "]") {
 		port = authority[i+1:]
-		if scheme = defaultPorts[port]; scheme != "" {
-			usable = authority[:i]
-			if rest != "" {
-				usable += "/" + rest
-			}
-		}
+		scheme = defaultPorts[port]
 	}
 	switch {
 	case scheme != "":
-		return fmt.Sprintf("the origin %q names port %s, the default port of %s; a scope for the same place is "+
+		return fmt.Sprintf("the origin%s names port %s, the default port of %s; a scope for the same place is "+
 			"written without it, so this origin would be outside every such scope and its pin: give the origin "+
-			"as %q", clip(value), port, scheme, clip(usable))
+			"without the port", onHost(value), port, scheme)
 	case normal != value:
-		return fmt.Sprintf("the origin %q is not in normal form; a scope is compared with it as text, and its "+
-			"normal form is %q", clip(value), clip(normal))
+		return "the origin" + onHost(value) + " is not in normal form, and a scope is compared with it as text: give " +
+			"the host in lower case or an address in its canonical text, and the path, with no scheme, no credentials, " +
+			"no .git suffix, no slash at the end and no escape that is not needed"
 	}
 	return ""
+}
+
+// onHost names the host of a refused remote or origin for a message, or returns "" when the host cannot be told
+// from the credentials with certainty. Nothing else of such a text is ever shown. A password that holds a "/", a
+// "?", a "#" or an "@" makes the text ambiguous, so an "@" anywhere but once before the host shows nothing.
+func onHost(s string) string {
+	s = strings.Trim(s, asciiSpace)
+	if i := schemeEnd(s); i >= 0 {
+		s = s[i:]
+	}
+	authority := s
+	if i := strings.IndexAny(s, "/?#"); i >= 0 {
+		authority = s[:i]
+	}
+	if strings.Count(s, "@") != strings.Count(authority, "@") || strings.Count(s, "@") > 1 {
+		return ""
+	}
+	host := authority[strings.Index(authority, "@")+1:]
+	if end := strings.Index(host, "]"); strings.HasPrefix(host, "[") && end >= 0 {
+		host = host[:end+1]
+	} else {
+		host, _, _ = strings.Cut(host, ":")
+	}
+	host, ok := hostPort(host)
+	if !ok {
+		return ""
+	}
+	return fmt.Sprintf(" on the host %q", clip(host))
 }
 
 // escalates reports whether the evidence may satisfy a scope for the trusted tier (C13).
@@ -144,7 +175,8 @@ func (o Origin) escalates(allowDerived bool) bool {
 //
 // A URL that is there and from which [NormalizeOrigin] reads no origin is not the unknown origin. The unknown
 // origin is never pinned, so a URL written in a way this package does not read would take a manifest out of
-// every pin. OriginOf marks such an origin, and [Decide] refuses it with origin_not_normalized. Only an empty
+// every pin. OriginOf marks such an origin, gives it the value [RefusedOrigin] in place of the remote, which can
+// hold a password, and [Decide] refuses it with origin_not_normalized. Only an empty
 // remote gives the unknown origin. A remote is itself evidence, so the class none with a remote is read as
 // derived, the weakest class that names an origin.
 func OriginOf(remote string, evidence Evidence) Origin {
@@ -155,10 +187,14 @@ func OriginOf(remote string, evidence Evidence) Origin {
 	if evidence == EvidenceNone || evidence == "" {
 		evidence = EvidenceDerived
 	}
-	value := NormalizeOrigin(trimmed)
-	if value == "" || value == UnknownOrigin {
+	value, why := readRemote(trimmed)
+	if value == UnknownOrigin {
 		// "https://unknown" names a host, and its origin would read as the unknown origin (finding TR5).
-		return Origin{Value: trimmed, Evidence: evidence, unreadable: trimmed}
+		value, why = "", "its origin would be the word for an origin that is not known"
+	}
+	if value == "" {
+		return Origin{Value: RefusedOrigin, Evidence: evidence,
+			unreadable: "no origin can be read from the remote" + onHost(trimmed) + ": " + why}
 	}
 	return Origin{Value: value, Evidence: evidence}
 }
@@ -184,7 +220,8 @@ func OriginOf(remote string, evidence Evidence) Origin {
 //
 //   - The host in lower case, without a trailing dot. A host name is ASCII: an internationalised name is given in
 //     its "xn--" form, because the mapping that clients apply to other spellings needs tables this package does
-//     not have. An IP address is in its canonical text.
+//     not have. An IP address is in its canonical text, and an IPv4-mapped IPv6 address is the IPv4 address: a
+//     client connects to the same place for both.
 //   - The port, without leading zeros, unless it is the default port of the scheme (443 for https, 80 for http,
 //     22 for ssh, 9418 for git), which is removed. Another port makes another origin.
 //   - The path, with one percent-encoding: a letter, a digit, "-", ".", "_" and "~" are never encoded, and a
@@ -205,47 +242,75 @@ func OriginOf(remote string, evidence Evidence) Origin {
 //   - a "%" that two hexadecimal digits do not follow, and any "%" in the scp-like form, where git sends it as
 //     written;
 //   - a path that still ends in ".git" after one was removed, or that ends in a dot segment then;
+//   - a path over ssh that starts in the home directory of the login user, "~/" or "~user/" for the user of the
+//     URL, or "~name/" when the URL has no user: "git@host:Acme/lib" names the same directory without it;
 //   - a scheme name before a single colon ("https:/github.com/Acme"), which is a URL to curl and to a browser
 //     and the scp-like form to git; and credentials with a password in a text without a scheme.
+//
+// "git@host:Acme/lib" is relative to a home directory and "ssh://git@host/Acme/lib" starts at the root of the file
+// system. They have one origin, because every hosting service serves one repository for both. On a plain ssh host
+// they can be two directories.
 //
 // An origin is not a remote: NormalizeOrigin("github.com/Acme/lib") is empty, because git reads that text as a
 // local directory.
 func NormalizeOrigin(remote string) string {
+	origin, _ := readRemote(remote)
+	return origin
+}
+
+// The reasons why a text gives no origin. They hold no part of the text.
+const (
+	whyCharacter   = "it has a backslash or a control character"
+	whyScheme      = "its scheme is not https, http, ssh, git, git+ssh or ssh+git"
+	whyGitQuery    = `it has a "?" or a "#", which git does not read as the end of the path`
+	whyCredentials = `its credentials have a character other than letters, digits, "-", ".", "_" and "~", which clients read in different ways`
+	whyNoRemote    = "it is neither a URL nor a remote of the form user@host:path"
+	whyAmbiguous   = "clients read it in different ways; write it as a URL with a scheme"
+	whyHost        = "its host or its port has a form that clients read in different ways or that no host has"
+	whyPath        = `its path has a dot segment, a bracket, a second ".git" or a percent-encoding that servers read in different ways`
+	whyHome        = "its path starts in a home directory; write the path relative to it"
+)
+
+// readRemote is NormalizeOrigin with the reason why there is no origin.
+func readRemote(remote string) (origin, why string) {
 	s := strings.Trim(remote, asciiSpace)
 	for i := 0; i < len(s); i++ {
 		if s[i] < ' ' || s[i] == 0x7f || s[i] == '\\' {
-			return ""
+			return "", whyCharacter
 		}
 	}
-	var authority, path string
-	schemePort := ""
+	var authority, path, login string
+	schemePort, overSSH := "", true
 	if i := schemeEnd(s); i >= 0 {
 		scheme := asciiLower(s[:i-len("://")])
 		port, known := schemePorts[scheme]
 		if !known {
-			return ""
+			return "", whyScheme
 		}
-		schemePort, s = port, s[i:]
+		schemePort, s, overSSH = port, s[i:], port == schemePorts["ssh"]
 		switch cut := strings.IndexAny(s, "?#"); {
 		case cut < 0:
 		case scheme == "https" || scheme == "http":
 			s = s[:cut]
 		default:
-			return ""
+			return "", whyGitQuery
 		}
 		authority, path, _ = strings.Cut(s, "/")
 		if at := strings.LastIndex(authority, "@"); at >= 0 {
 			user, password, _ := strings.Cut(authority[:at], ":")
 			if !credential(user) || !credential(password) {
-				return ""
+				return "", whyCredentials
 			}
-			authority = authority[at+1:]
+			authority, login = authority[at+1:], user
 		}
 	} else {
 		host, after, found := strings.Cut(s, ":")
-		if !found || strings.ContainsAny(s, "?#%") || strings.ContainsAny(host, "/[") {
+		if !found || strings.ContainsAny(host, "/[") {
 			// No colon, or a colon after a slash: a local path to git.
-			return ""
+			return "", whyNoRemote
+		}
+		if strings.ContainsAny(s, "?#%") {
+			return "", whyAmbiguous
 		}
 		user, host, hasUser := strings.Cut(host, "@")
 		if !hasUser {
@@ -256,54 +321,79 @@ func NormalizeOrigin(remote string) string {
 		_, isScheme := schemePorts[lower]
 		switch {
 		case !credential(user), strings.Contains(first, "@"):
-			return ""
+			return "", whyCredentials
 		case !hasUser && (isScheme || otherSchemes[lower]):
-			return ""
+			return "", whyAmbiguous
 		case !hasUser && first != "" && strings.Trim(first, "0123456789") == "":
-			return ""
+			return "", whyAmbiguous
 		}
-		authority, path = host, strings.TrimLeft(after, "/")
+		authority, path, login = host, strings.TrimLeft(after, "/"), user
 	}
 	authority, ok := hostPort(authority)
 	if !ok {
-		return ""
+		return "", whyHost
 	}
 	// The default port of the scheme names the place the URL names without it (RFC 3986 §6.2.3). Only the
 	// scheme says which port that is, so this is the one moment it can be removed.
 	if schemePort != "" {
 		authority = strings.TrimSuffix(authority, ":"+schemePort)
 	}
-	return joinOrigin(authority, path)
+	path, ok = originPath(path)
+	switch {
+	case !ok:
+		return "", whyPath
+	case overSSH && inHome(path, login):
+		return "", whyHome
+	}
+	return joinOrigin(authority, path), ""
+}
+
+// inHome reports whether an ssh path names the home directory of the login user, the directory that a path in
+// the scp-like form is relative to. "~name" is the home directory of another user when the URL names a user, and
+// a hosting service can use such names (git@git.sr.ht:~name/lib), so it is a place of its own. Without a user the
+// login name is not known. An empty segment before it does not change the directory.
+func inHome(path, login string) bool {
+	first, _, _ := strings.Cut(strings.TrimLeft(path, "/"), "/")
+	name, tilde := strings.CutPrefix(first, "~")
+	return tilde && (name == "" || login == "" || name == login)
 }
 
 // canonicalOrigin returns the normal form of an origin value: a host, an optional port and a path, with no
 // scheme and no credentials. It returns "" for a text that is no origin. A value is in normal form when
 // canonicalOrigin returns it unchanged, and what [NormalizeOrigin] gives is in normal form.
 func canonicalOrigin(value string) string {
+	origin, _ := canonicalForm(value)
+	return origin
+}
+
+// canonicalForm is canonicalOrigin with the reason why there is no origin.
+func canonicalForm(value string) (origin, why string) {
 	for i := 0; i < len(value); i++ {
-		if c := value[i]; c < ' ' || c == 0x7f || c == '\\' || c == '?' || c == '#' {
-			return ""
+		switch c := value[i]; {
+		case c < ' ', c == 0x7f, c == '\\':
+			return "", whyCharacter
+		case c == '?', c == '#':
+			return "", `it has a "?" or a "#"; an origin has no query and no fragment`
 		}
 	}
 	authority, path, _ := strings.Cut(value, "/")
 	if strings.HasSuffix(authority, ":") {
 		// "https://github.com/Acme" is a URL, and not the host "https" with an empty port.
-		return ""
+		return "", whyNoRemote
 	}
 	authority, ok := hostPort(authority)
 	if !ok {
-		return ""
+		return "", whyHost
 	}
-	return joinOrigin(authority, path)
+	if path, ok = originPath(path); !ok {
+		return "", whyPath
+	}
+	return joinOrigin(authority, path), ""
 }
 
-// joinOrigin joins a checked authority with the normal form of a path, or returns "" when the path has none.
+// joinOrigin joins a checked authority with a path in normal form.
 func joinOrigin(authority, path string) string {
-	path, ok := originPath(path)
-	switch {
-	case !ok:
-		return ""
-	case path == "":
+	if path == "" {
 		return authority
 	}
 	return authority + "/" + path
@@ -410,7 +500,8 @@ func unhex(c byte) byte {
 // mapping needs tables this package does not have, so an internationalised name is given in its "xn--" form. An
 // IPv6 address is written in
 // brackets and is given in the form of RFC 5952, so "[2001:DB8:0:0::1]" and "[2001:db8::1]" are one origin; an
-// address with a zone is refused. A host whose last label is a number is an IPv4 address to every client, also
+// IPv4-mapped address is the IPv4 address it maps, so "[::ffff:192.0.2.1]" is "192.0.2.1"; an address with a zone
+// is refused. A host whose last label is a number is an IPv4 address to every client, also
 // in forms such as "127.1" and "0x7f.0.0.1", so it must be the usual four decimal numbers or it is refused. A
 // port is a number from 1 to 65535.
 func hostPort(authority string) (string, bool) {
@@ -429,7 +520,9 @@ func hostPort(authority string) (string, bool) {
 		if err != nil || !addr.Is6() || addr.Zone() != "" {
 			return "", false
 		}
-		host = "[" + addr.String() + "]"
+		if host = "[" + addr.String() + "]"; addr.Is4In6() {
+			host = addr.Unmap().String()
+		}
 	} else {
 		if i := strings.Index(authority, ":"); i >= 0 {
 			host, port = authority[:i], authority[i+1:]

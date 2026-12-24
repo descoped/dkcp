@@ -1,5 +1,6 @@
 {
   "_note": "Finding TR9: the allowlist holds the key id acme-2026 twice, with two public keys. The specification does not say what that means. RFC-0032 §5.4 speaks of 'the allowlist entry with that key_id', which assumes one; upstream's reader takes the first entry that equals the candidate in three fields, so both keys are valid under the one name and a key appended by someone else is as good as the owner's. Proposed: a duplicate key_id is a configuration error, and like the one configuration error the specification defines (a non-boolean require_quantum_safe, SPEC.md §16.2b :4693) it gives failed for every manifest. The manifest here is validly signed by the first entry's key. The expected values are the proposed answer, decided by hand; no value was produced by the code under test.",
+  "_open": true,
   "server_startup": "refused",
   "signature_tier": "failed",
   "reasons": ["allowlist_invalid", "allowlist_duplicate_key_id"],

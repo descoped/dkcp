@@ -1,9 +1,11 @@
 package catalog
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/descoped/dkcp/trust"
@@ -152,5 +154,30 @@ func TestOriginDecidesTheTier(t *testing.T) {
 				t.Errorf("warnings %+v, want %s", c.Warnings(), tt.warning)
 			}
 		})
+	}
+}
+
+// TestOriginIsNotRepeated: a remote or an --origin with a password is refused
+// without the password in what the operator sees (finding TR19).
+func TestOriginIsNotRepeated(t *testing.T) {
+	const secret = "s3cr"
+	for name, url := range map[string]string{"refused": "https://bot:s3cr%40t@github.com/Acme/lib.git", "readable": "https://bot:s3cret@github.com/Acme/lib"} {
+		for _, asserted := range []bool{false, true} {
+			dir := writeTree(t, map[string]string{"knowledge.yaml": head + unitYAML("doc", "doc.md"), ".git/HEAD": "x",
+				".git/config": "[remote \"origin\"]\nurl = " + url + "\n"})
+			opts := options()
+			if asserted {
+				opts.Origin = url
+			}
+			c := open(t, dir, opts)
+			shown := fmt.Sprintf("%+v %+v %+v", c.Warnings(), c.desc, c.decision.Origin)
+			if strings.Contains(shown, secret) {
+				t.Errorf("%s, --origin %v: the password is shown: %s", name, asserted, shown)
+			}
+			refused := name == "refused" || asserted
+			if refused != (c.decision.Tier == trust.TierFailed) || refused && !strings.Contains(shown, "github.com") {
+				t.Errorf("%s, --origin %v: tier %s: %s", name, asserted, c.decision.Tier, shown)
+			}
+		}
 	}
 }

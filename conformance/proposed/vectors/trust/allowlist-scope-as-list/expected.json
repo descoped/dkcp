@@ -1,5 +1,6 @@
 {
   "_note": "Finding TR2: the allowlist writes scope as a list, the form of the example in RFC-0018 §4.1. RFC-0018 §9 and every fixture write scope as a mapping with domains. Upstream's reader takes domains from the value and finds none in a list, so the entry is treated as having no scope: the key the consumer meant to confine to github.com/Acme is valid for every origin, and that origin is not pinned. The manifest here is validly signed by the key and loaded from another origin, github.com/Mallory/fork; upstream gives trusted. Proposed: a scope that is not a mapping refuses the allowlist. A field that limits is never read as absent when it is written and unreadable. The expected values are the proposed answer, decided by hand; no value was produced by the code under test.",
+  "_open": true,
   "origin": "github.com/Mallory/fork",
   "server_startup": "refused",
   "signature_tier": "failed",
