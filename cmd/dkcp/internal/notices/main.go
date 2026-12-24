@@ -34,6 +34,7 @@ const (
 	outputFile  = "packaging/THIRD_PARTY_NOTICES.txt"
 	configFile  = ".goreleaser.yaml"
 	commandDir  = "cmd/dkcp"
+	ownModule   = "github.com/descoped/dkcp"
 	standardLib = "The Go standard library and runtime"
 )
 
@@ -180,9 +181,11 @@ func linkedComponents(dir string, targets []platform) ([]*component, error) {
 				std.dirs[pkg.Dir] = true
 			case m == nil:
 				return nil, fmt.Errorf("%s belongs to no module", pkg.Dir)
-			case m.Main || m.Replace != nil && m.Replace.Version == "":
+			case m.Main || m.Path == ownModule || strings.HasPrefix(m.Path, ownModule+"/"):
 				// The command itself, and the other modules of this
 				// repository, which a replace line points at.
+			case m.Replace != nil && m.Replace.Version == "":
+				return nil, fmt.Errorf("%s is replaced by a local directory, so its version and its licence are not known", m.Path)
 			default:
 				name := m.Path + " " + m.Version
 				if m.Replace != nil {
@@ -280,7 +283,11 @@ func (c *component) notices() ([]notice, error) {
 		seen[n.text] = true
 		return again
 	})
-	if !slices.ContainsFunc(found, func(n notice) bool { return !strings.HasPrefix(strings.ToUpper(path.Base(n.name)), "AUTHORS") }) {
+	// AUTHORS, NOTICE and PATENTS files come with a licence and are none.
+	if !slices.ContainsFunc(found, func(n notice) bool {
+		base := strings.ToUpper(path.Base(n.name))
+		return strings.HasPrefix(base, "LICEN") || strings.HasPrefix(base, "COPYING")
+	}) {
 		return nil, fmt.Errorf("%s has no licence file in %s", c.name, c.root)
 	}
 	return found, nil

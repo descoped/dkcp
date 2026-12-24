@@ -67,6 +67,8 @@ validation to the declared manifests, for `dkcp federation` and `dkcp query`. A 
 `integrity.Budget` is the one budget of a run for the content hashes of all units; whatever reads unit files for a hash
 takes it.
 `internal/rootfs` holds the file-system helpers that `integrity`, `validate`, `compose` and `federation` share.
+`packaging/` holds the scripts and texts for the packages and a test of `.goreleaser.yaml`; it is not part of the
+library.
 
 ## Commands
 

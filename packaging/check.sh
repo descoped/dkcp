@@ -97,7 +97,7 @@ case $part in
   *) arch=$(docker version --format '{{.Server.Arch}}') ;;
 esac
 case $part in
-  # The oldest and the newest package tools of the family that are supported.
+  # Debian 11 has the oldest dpkg that is tested, and Arch the newest tools of its own.
   ubuntu) container ubuntu:24.04 deb 'apt-get -qq install "$PACKAGE"' 'dpkg --listfiles dkcp' ;;
   debian) container debian:11 deb 'apt-get -qq install "$PACKAGE"' 'dpkg --listfiles dkcp' ;;
   # RPM 6 refuses a package without a signature; dnf installs a local one with a warning.

@@ -84,12 +84,14 @@ func TestNoticesOfAComponent(t *testing.T) {
 	}
 }
 
-// TestAComponentWithoutALicenceIsAnError: a list of authors gives no
-// permission, so it is no licence.
+// TestAComponentWithoutALicenceIsAnError: a list of authors, a notice and a
+// patent grant come with a licence and are none.
 func TestAComponentWithoutALicenceIsAnError(t *testing.T) {
 	root := t.TempDir()
-	if err := os.WriteFile(filepath.Join(root, "AUTHORS"), []byte("somebody"), 0o644); err != nil {
-		t.Fatal(err)
+	for _, name := range []string{"AUTHORS", "NOTICE", "PATENTS"} {
+		if err := os.WriteFile(filepath.Join(root, name), []byte("text of "+name), 0o644); err != nil {
+			t.Fatal(err)
+		}
 	}
 	c := &component{name: "example.com/m v1.0.0", root: root, dirs: map[string]bool{root: true}}
 	if got, err := c.notices(); err == nil || !strings.Contains(err.Error(), "no licence file") {
