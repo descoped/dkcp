@@ -281,7 +281,7 @@ units:
     audience:
       - human
       - agent
-    triggers: [intent, triggers, not_for, audience, temporal, knowledge.yaml]
+    triggers: [intent, triggers, exclusions, audience, temporal, knowledge.yaml]
     x-dkcp-review: draft
     content_hash:
       algorithm: sha256
@@ -302,10 +302,10 @@ units:
     x-dkcp-review: draft
     content_hash:
       algorithm: sha256
-      value: 4232d84d63f66d66806c24bac3c4f048dda335a863d3d1a4235301440051af00
+      value: 588449d50efb07d8b2bb2dffd397a599e7e07358bc8db0cad0457d92da5a0b49
     hints:
-      size_bytes: 3762
-      token_estimate: 941
+      size_bytes: 3801
+      token_estimate: 951
       token_estimate_method: estimated
   - id: ci
     path: docs/user/ci.md
@@ -319,10 +319,10 @@ units:
     x-dkcp-review: draft
     content_hash:
       algorithm: sha256
-      value: e7418a836296263c65ad3202262990051aec7661c203a94e408615da80a4676b
+      value: 0a4a1b117e5fd859da9a8ea7195829e64bdebfce389f4121b1fd8ad8b0ce49c2
     hints:
-      size_bytes: 3248
-      token_estimate: 812
+      size_bytes: 3392
+      token_estimate: 848
       token_estimate_method: estimated
   - id: mcp-server
     path: docs/user/mcp-server.md
@@ -529,6 +529,6 @@ units:
       token_estimate: 474
       token_estimate_method: estimated
 hints:
-  total_token_estimate: 171377
+  total_token_estimate: 171423
   unit_count: 30
 updated: "2026-12-24"

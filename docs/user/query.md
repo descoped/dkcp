@@ -55,7 +55,7 @@ load order: docs-deploy, docs-rollback, docs-api
 
 | Flag | Effect |
 |---|---|
-| `--limit <n>` | at most this many results; the default is 5 |
+| `--limit <n>` | at most this many results; the default is 5, or no limit with `--max-token-budget` |
 | `--max-token-budget <n>` | only units that fit in this many tokens together |
 | `--audience <value>` | only units for this audience, such as `agent` |
 | `--scope <value>` | only `global`, `project` or `module` |
