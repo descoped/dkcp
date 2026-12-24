@@ -291,7 +291,6 @@ func openAuthor(s authorSettings) (*author.Client, *refusal) {
 		return nil, refuse(ExitUsage, string(author.CodeNotConfigured), "%s", text)
 	}
 	client.MaxCalls = s.maxCalls
-	client.IncludeSensitive = len(s.include) > 0
 	if s.cacheDir != "" {
 		if _, err := os.Stat(s.cacheDir); s.config.DryRun && err != nil {
 			return client, nil

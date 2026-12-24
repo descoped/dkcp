@@ -14,6 +14,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/descoped/dkcp/author"
+	"github.com/descoped/dkcp/document"
+	"github.com/descoped/dkcp/manifest"
 	"github.com/descoped/dkcp/signature"
 )
 
@@ -303,6 +306,29 @@ func TestAuthorHoldsBack(t *testing.T) {
 	}
 	if len(f.sent()) != before {
 		t.Error("a denied unit was sent")
+	}
+}
+
+// Rule: --include-sensitive opens the client for the unit it names and for no
+// other one, also when a unit got past the gate of the command.
+func TestAuthorClientHoldsBackToo(t *testing.T) {
+	m, _ := manifest.Parse([]byte("kcp_version: \"0.34\"\nproject: demo\nversion: 1.0.0\nunits:\n"+
+		"  - {id: a, path: a.md, intent: \"What is a?\", sensitivity: confidential}\n"+
+		"  - {id: b, path: b.md, intent: \"What is b?\", sensitivity: confidential}\n"), document.Limits{})
+	settings := authorSettings{config: author.Config{Provider: "anthropic", Model: "m", DryRun: true}, maxCalls: 5, include: []string{"a"}}
+	client, refused := openAuthor(settings)
+	if refused != nil {
+		t.Fatal(refused.message)
+	}
+	defer client.Close()
+	r := &authorRun{authorCommand: authorCommand{name: "draft", marker: "scaffold"}, ctx: t.Context(), settings: settings, m: m, client: client}
+	for i := range m.Units.Value() {
+		u := &m.Units.Value()[i]
+		r.units = append(r.units, &authorUnit{ID: u.ID.Value(), Path: u.Path.Value(), unit: u, content: []byte("text")})
+	}
+	r.ask()
+	if a, b := r.units[0], r.units[1]; a.Outcome != outcomeWouldSend || b.Outcome != outcomeLeft || !strings.Contains(problemCodes(b.Problems), "sensitivity_confidential") {
+		t.Errorf("a: %s, b: %s %v", a.Outcome, b.Outcome, b.Problems)
 	}
 }
 

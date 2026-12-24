@@ -73,7 +73,7 @@ type Summarized struct {
 // refreshed.
 //
 // A unit is left as it is, and Plan.Left names it, when its kind is not
-// knowledge, schema or policy or it is a summary itself
+// knowledge, schema or policy, it has no intent or it is a summary itself
 // (diag.SummaryNotSupported), when another unit or file is in the place of
 // its summary (diag.SummaryUnitConflict), when the summary that is there has
 // other limits (diag.SummaryLimitsDiffer), or when it cannot be edited
@@ -144,6 +144,8 @@ func (s *summarizer) add(i int, content []byte) *diag.Diagnostic {
 		return s.about(i, u, diag.SummaryNotSupported, "kind", "only a unit of kind knowledge, schema or policy is summarized")
 	case !hints.SummaryOf.IsAbsent():
 		return s.about(i, u, diag.SummaryNotSupported, "hints.summary_of", "the unit is a summary itself")
+	case strings.TrimSpace(u.Intent.Value()) == "":
+		return s.about(i, u, diag.SummaryNotSupported, "intent", "the unit has no intent, and that of its summary is made from it")
 	case !ok:
 		return s.about(i, u, diag.SummaryNotSupported, "id", "the id is no file name that every platform has")
 	case u.Hints.IsInvalid():

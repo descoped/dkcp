@@ -94,6 +94,7 @@ func TestSummaryLeavesAUnit(t *testing.T) {
 	for _, tc := range []struct{ name, src, code string }{
 		{"a skill", head + unit("a", "a.md", "    kind: skill\n"), "summary_not_supported"},
 		{"a summary", head + unit("a", "a.md", "    hints: {summary_of: b}\n"), "summary_not_supported"},
+		{"no intent", strings.Replace(head+unit("a", "a.md", ""), "intent: ", "x-was: ", 1), "summary_not_supported"},
 		{"another summary", head + unit("a", "a.md", "    hints: {summary_unit: b}\n"), "summary_unit_conflict"},
 		{"the id is taken", head + unit("a", "a.md", "") + unit("a-summary", "b.md", ""), "summary_unit_conflict"},
 		{"the path is taken", head + unit("a", "a.md", "") + unit("b", ".kcp/summaries/a.md", ""), "summary_unit_conflict"},

@@ -529,6 +529,8 @@ func (r *authorRun) ask() {
 		if slices.Contains(unit.Overridden, author.CodeNoLogging) {
 			r.client.Cache = nil
 		}
+		// The client asks about the policy too, and for this unit only.
+		r.client.IncludeSensitive = slices.Contains(r.settings.include, unit.ID)
 		hits := r.client.Usage().CacheHits
 		err := r.askOne(unit)
 		unit.Cached = r.client.Usage().CacheHits > hits
