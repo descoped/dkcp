@@ -9,7 +9,7 @@ answers, and which pieces to load within a token budget.
 ## What it is
 
 - **A Go library** that reads, validates, queries and verifies KCP manifests.
-- **`dkcp`**, a command-line tool, and later an MCP server.
+- **`dkcp`**, a command-line tool and an MCP server.
 - **A second implementation.** It is written from the specification and its conformance suite, not ported from the
   reference code. Where the specification, its fixtures and the reference code disagree, the difference is recorded
   with a proposed resolution in [`docs/spec-findings.md`](docs/spec-findings.md) and pinned by a fixture in
@@ -53,6 +53,47 @@ code.
 A new project starts with `dkcp init --write`. Improve the fields, then confirm each unit with `dkcp accept`. After a
 change of a document, `dkcp sync --write` brings the manifest up to date and marks the unit until somebody accepts it
 again. `dkcp check` in CI finds what was forgotten. Sign last: a signature covers the bytes of the manifest.
+
+## Serving a manifest to an MCP client
+
+`dkcp mcp` serves the units of one `knowledge.yaml` over the Model Context Protocol. A client searches them with
+`search_knowledge`, reads one with `get_unit`, and lists them as resources.
+
+```sh
+just build                                       # writes bin/dkcp
+bin/dkcp mcp path/to/knowledge.yaml              # standard input and output
+bin/dkcp mcp --transport http --port 8787 path/to/knowledge.yaml
+```
+
+Most MCP clients start the server themselves and take a configuration of this form. Use absolute paths, because a
+client starts the server in a directory of its own choice:
+
+```json
+{
+  "mcpServers": {
+    "project-knowledge": {
+      "command": "/absolute/path/to/dkcp",
+      "args": ["mcp", "--agent-only", "/absolute/path/to/knowledge.yaml"]
+    }
+  }
+}
+```
+
+What the server does:
+
+- **It judges the manifest at the start.** A manifest with a validation error, or with a signature that is not
+  valid, is not served. Every answer names the trust tier: `trusted`, `known` or `unsigned`. Trust comes from your own
+  allowlist of signing keys, `~/.kcp/trusted-keys.yaml` or `--allowlist`. `--require-trusted` refuses the other tiers.
+- **It serves the version it judged.** A unit whose file no longer has its declared `content_hash` is refused. After a
+  change to the manifest, restart the server; until then it logs `manifest_changed`.
+- **It serves the units of that manifest only.** Units from `composition` and `manifests` are not loaded yet; the
+  server says so when it starts and in `list_manifests`.
+- **It hides what you tell it to**, on every path: `--agent-only`, `--sensitivity-max` and `--no-deprecated`.
+- **It records nothing by default.** `--usage-log`, or the variable `KCP_USAGE_DB`, records searches and units read in
+  a local database for `dkcp stats`. The text of a search is stored as a keyed hash unless you add `--usage-log-text`.
+
+Over HTTP the server listens on loopback, and binds another address only with a bearer token. `dkcp help mcp` lists
+every flag.
 
 ## Layout
 

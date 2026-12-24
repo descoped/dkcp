@@ -24,7 +24,7 @@ const (
 
 // invalidCases are the proposed cases whose manifest has a validation error on
 // purpose: they are about how one bad declaration is read. The server refuses
-// the whole manifest first (finding MC2). The runner checks that, and then
+// the whole manifest first (finding MC1). The runner checks that, and then
 // compares the reads with validation left out.
 var invalidCases = map[string]bool{
 	"content-hash-declarations": true, "kind-gates-trusted": true, "kind-grant-below-trusted": true,

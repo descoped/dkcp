@@ -64,6 +64,10 @@ All notable changes to this project are recorded here. The format follows
   A unit a gate hides has no id, alias or resource URI. `list_manifests` shows no text of a refused manifest.
   Lists and resource reads are marked `cacheScope: private`. On Windows the mode of the bearer token file is not
   checked; protect it with an ACL.
+  listens on loopback by default and binds no other address without a bearer token.
+  A unit a gate hides has no id, alias or resource URI. `list_manifests` shows no text of a refused manifest. Tool
+  arguments with a repeated key are refused with `invalid_arguments`. Lists and resource reads are marked
+  `cacheScope: private`. On Windows the mode of the bearer token file is not checked; protect it with an ACL.
 - A manifest that begins with a `%YAML 1.2` directive is read; it was refused as invalid YAML. Any other `%YAML`
   version is refused with `yaml_version_unsupported` (`%YAML 1.1` was read before), and a `%TAG` directive with
   `tag_directive_unsupported` (it was read before).
@@ -90,7 +94,17 @@ All notable changes to this project are recorded here. The format follows
 - Model tests and fuzz targets that compare `integrity`, `temporal` and `federation/netguard` with a second,
   independent statement of their rules.
 - The usage log: a SQLite recorder (`cmd/dkcp/internal/usage`) that writes the database the reference programs
-  write (`~/.kcp/usage.db` or `KCP_USAGE_DB`). It is not yet wired to `dkcp mcp`: no command records events today.
+  write (`~/.kcp/usage.db` or `KCP_USAGE_DB`). `dkcp mcp` records with it when it is asked to.
+- `dkcp mcp` serves a manifest from disk. It validates the manifest and judges its signature once, at the start:
+  one with an error (`manifest_invalid`) or with the trust tier `failed` (`manifest_refused`) is not served. The
+  content of a unit is read and hashed at each request. New flags: `--allowlist` (default
+  `~/.kcp/trusted-keys.yaml`), `--origin`, `--allow-derived-origin`, `--scorer`, `--usage-log` and `--usage-log-text`.
+- `dkcp mcp` logs a change of the manifest, its envelope or the allowlist once (`manifest_changed`,
+  `envelope_changed`, `allowlist_changed`) and keeps serving the version it judged until a restart.
+- `dkcp mcp` does not resolve `composition` or `manifests` yet. It serves the manifest's own units and reports
+  `composition_not_resolved` or `federation_not_resolved` at the start and in `list_manifests`.
+- `dkcp mcp` can record searches and units read in the usage log. It is off by default; `--usage-log` or `KCP_USAGE_DB`
+  turns it on, and queries are stored as a keyed hash.
   A new file is readable by its owner only; queries can be stored as a keyed hash. Several servers can open one
   database at the same moment; an opening that cannot get the lock in time fails with `usage_database_busy`.
 - `dkcp stats`: reads a usage database (`--db`, `--days`, `--since`, `--project`, `--json`), today one written by
