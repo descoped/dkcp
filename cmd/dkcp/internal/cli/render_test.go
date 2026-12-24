@@ -166,6 +166,24 @@ func TestRenderComposition(t *testing.T) {
 	}
 }
 
+// A composition that the manifests themselves forbid is the answer "no": a unit that cannot be read, and a requirement
+// of a manifest in the middle that would be lost.
+func TestRenderRefusesALostLimit(t *testing.T) {
+	renderProject(t)
+	head := "kcp_version: \"0.34\"\nproject: p\n"
+	include := func(source string) string { return "composition:\n  includes:\n    - source: " + source + "\n" }
+	writeFile(t, "base.yaml", projectManifest()+"    access: restricted\n")
+	writeFile(t, "middle.yaml", head+"trust: {agent_requirements: {require_attestation: true}}\n"+include("base.yaml"))
+	writeFile(t, "broken.yaml", projectManifest()+"  - text\n")
+	for source, want := range map[string]diag.Code{"middle.yaml": diag.CompositionAttestationLost, "broken.yaml": diag.CompositionEntryMalformed} {
+		writeFile(t, "all.yaml", head+include(source))
+		code, out, errOut := run(t, "render", "all.yaml")
+		if code != ExitFindings || out != "" || !strings.Contains(errOut, string(want)) {
+			t.Errorf("%s: exit %d, stderr %q", source, code, errOut)
+		}
+	}
+}
+
 // TestRenderOutLeavesItsInputsAlone: --out never replaces an included manifest or the content of a hashed unit, in the
 // manifest or in an included one.
 func TestRenderOutLeavesItsInputsAlone(t *testing.T) {
