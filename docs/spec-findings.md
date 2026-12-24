@@ -1129,12 +1129,12 @@ These sections are the newest, and they are where the spec is least settled, so 
 - **Recommendation.** Vector files for each: inputs and the expected level with its binding sources; an attempt
   against a scope with the expected verdict and matched pattern. Several implementations exist or are planned for these clauses; shared vectors are how they stay equal.
 
-### Governance evaluation: GA-1 to GA-64
+### Governance evaluation: GA-1 to GA-65
 
 Found while writing the `governance` package: the pure evaluation of the authority scale, `grant_ceiling`,
 `action_scope`, eligibility, escalation and spend, and of the playbook step graph, the state of a run and the
 decision for one step. G3 and C2 asked for vectors; they exist now, 546 cases in nine files in `conformance/proposed/vectors/governance/`, every expected value derived by hand from the spec text. GA-57 to
-GA-64 come from the `authority` package, which reads a manifest into these rules. The full evidence is in [`findings-inbox/governance.md`](findings-inbox/governance.md).
+GA-65 come from the `authority` package, which reads a manifest into these rules. The full evidence is in [`findings-inbox/governance.md`](findings-inbox/governance.md).
 
 | # | Finding | Resolution in dkcp | Relation |
 |---|---|---|---|
@@ -1200,6 +1200,7 @@ GA-64 come from the `authority` package, which reads a manifest into these rules
 | GA-62 | A playbook step whose `uses` names nothing loses a source of its level | The step is refused for good, so its level is never used; the higher level is not reported as authority | adds to GA-25 |
 | GA-63 | A misspelled name of a field that limits removes the limit | Not solved: the field is ignored, as the spec demands, and `near_miss_field` warns | adds to P3 |
 | GA-64 | What a report of authority says for a manifest that must be rejected | The report is made, says that a consumer that refuses the manifest gives nothing, and has exit code 1 | new |
+| GA-65 | §4.3c does not say whether the `load_eligible` of an included unit is a grant in the composed manifest; only the rendering rules (C17, RFC-0022 §2.2) deny it | It is not, in a report of authority as in the render and the server (`unit_include_grant`), and a step that uses such a unit is refused (`playbook_step_target_composed_unverified`) | adds to MC9 |
 
 **G1, sharpened.** Sixteen MUST clauses in these sections bind an actor a validator never sees (the list, with
 lines, is in section 6 of the inbox file). Each has a static half, which the package returns, and a runtime
@@ -1472,7 +1473,7 @@ depend on that: each refusal path is tested with a scripted answer in which the 
 
 ---
 
-## 13. Findings from the read path (V1 to V15)
+## 13. Findings from the read path (V1 to V16)
 
 Found while writing `document`, `manifest` and `validate` against the upstream validation suite (67 passed,
 0 failed, 62 skipped, with no waiver used). The full evidence is in
@@ -1513,6 +1514,7 @@ validation fixture and for all 26 upstream manifests.
 | V13 | P1 says what a field of the wrong type is. Nothing says what a list entry of the wrong type is: `units: [just-text, {…}]`, a grant ceiling source that is text, a deny entry that is a mapping. Dropped silently the manifest stays valid, and for a list that denies or limits the result is wider than what the author wrote (adds to P1) | The model counts dropped entries per list. The validator reports `list_entry_malformed` (error) for `units`, `steps`, `manifests`, `grant_ceiling.sources`, `mandatory_sources` and `scope.never`; `serving_not_https` for `serving`; `playbook_deny_malformed` (`SPEC.md:2143`) and `deny_malformed` for the `deny` of any other kind. Pairs `list-entries/*` | "An entry of the wrong type in a list of mappings is a validation error. An entry of the wrong type in a list that denies or limits is a validation error; a parser MUST NOT apply the list without it." |
 | V14 | A list shared through an anchor is decoded once per reference: a 19 KB file (1,000 empty steps behind an anchor, 990 units that reference it) is 98 MB as a typed model. A limit on text does not bound it; the node limit does, at about 100 MB for any file within the default limits (adds to P7) | Bounded, not proportional. A caller that needs less lowers `Limits.MaxNodes` | State the limits of P7 on the document after alias expansion, and note that a typed model is a multiple of the node limit |
 | V15 | A `%YAML` directive. `SPEC.md:135` requires YAML 1.2 and never mentions the directive that states the version (YAML 1.2.2 §6.8.1). Measured before the correction: `%YAML 1.2` was refused ("found incompatible YAML document"), `%YAML 1.1` and a `%TAG` directive were read, `%YAML 1.3` was refused. The YAML library is a 1.1 parser, like libyaml and its other ports, so any implementation built on one refuses a manifest that states the required version and reads one that states the wrong one. YAML itself is looser than a manifest can be: a 1.2 processor "must also accept documents with an explicit `%YAML 1.1` directive" and should process a higher minor version with a warning (§6.8.1) (adds to P1) | `%YAML 1.2` at the start of the file is read. Any other version is refused: `yaml_version_unsupported`. A `%TAG` directive is refused: `tag_directive_unsupported` (a handle serves only tags outside the core schema, which are refused already, and it can redefine `!!`). Two version directives, a directive after content and a directive in a second document keep their errors. A directive is recognised only at the start of the stream, among blank lines and comment lines before the first `---`; the same text in a block scalar or a quoted scalar is content. The library is given a copy in which the directive says 1.1, one byte changed, so every line and column is that of the file; the bytes for a signature check are the file's. What the library reports it read is checked against what was allowed, so a directive it finds elsewhere (it skips a leading `...` line) is refused. Pairs `yaml/yaml-1.2-directive`, `yaml/rejected-yaml-1.1-directive`, `yaml/rejected-yaml-1.3-directive`, `yaml/rejected-tag-directive` | After `SPEC.md:135`: "A manifest MAY begin with `%YAML 1.2`. A parser MUST reject any other `%YAML` version." And: "A manifest MUST NOT contain a `%TAG` directive." |
+| V16 | A reference into an included manifest. `SPEC.md:2082` makes a `uses` that names no "declared unit" an error; RFC-0027:588-590 says "within the manifest or its composed manifests", and `:1265` allows `namespace:id` for `superseded_by` only. A validator that reads one file cannot tell, and an error makes a valid composition unusable | A reference that an include may supply (an include without `as`, or one with the prefix of the id) is reported as not checked, `included_reference_unchecked`; the composed manifest is validated after the composition, and there it is an error or a warning as before. Ask §4.3b and §3.11 to say this for every reference to a unit | extends K1 |
 
 **The proposed pairs are run.** `TestConformanceProposedFixtures` runs every pair in
 `conformance/proposed/fixtures/` (73 pairs): 60 pass, 13 are open and agree with the code, none is open and differs,

@@ -166,6 +166,9 @@ func checkPlaybooks(c *checker) {
 			target := c.unitByID(uses)
 			if target == nil {
 				computable = false
+				if c.maybeIncluded(uses, at(step.Uses), stepPath.field("uses")) {
+					continue
+				}
 				c.errorf(diag.StepUsesUnknownUnit, at(step.Uses), stepPath.field("uses"),
 					"uses names the unknown unit %q", uses)
 				continue

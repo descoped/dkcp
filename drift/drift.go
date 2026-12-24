@@ -221,17 +221,13 @@ func (c *checker) files(ds []diag.Diagnostic) {
 	}
 }
 
-// references reports the references to units that do not exist. A unit that
-// another manifest supplies is not known here, so a manifest that includes
-// others keeps the warning of the validator.
+// references reports the references to units that do not exist, and those
+// that were not checked because an included manifest may supply the unit.
 func (c *checker) references() {
 	for _, d := range validate.Validate(c.m, validate.Options{Now: c.opts.Now}) {
 		switch d.Code {
-		case diag.DanglingDependsOn, diag.DanglingReference, diag.DanglingRelationship:
-			if !c.m.Composition.IsSet() {
-				d = raise(d)
-			}
-			c.found.Add(d)
+		case diag.DanglingDependsOn, diag.DanglingReference, diag.DanglingRelationship, diag.IncludedReferenceUnchecked:
+			c.found.Add(raise(d))
 		}
 	}
 }
