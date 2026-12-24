@@ -940,7 +940,7 @@ Why no manifest is judged when the rollback check is on: `dkcp render` and `dkcp
 | `trust_state_damaged` | - | The file is not a state of the rollback check, or is one that is damaged: another database, a file that is no database, a value that cannot be compared, or a size above the limit. The command changes nothing in it. Restore it from a backup, or move it away to start with an empty state. |  |
 | `trust_state_newer` | - | The file was written by a newer version of dkcp, whose rules this one does not know. |  |
 | `trust_state_busy` | - | Another process held the state locked for longer than the command waits. Trying again can succeed. |  |
-| `trust_state_full` | - | The state has the largest number of histories it may hold. The command never drops one to make room, because a dropped history is a manifest that can be rolled back. |  |
+| `trust_state_full` | - | The state has the largest number of histories it may hold: 10,000, and 5,000 when the new one is of a key without standing in the allowlist, so that strangers' keys leave room for the keys you trust. The command never drops one to make room, because a dropped history is a manifest that can be rolled back. |  |
 | `trust_state_in_manifest_tree` | - | The file that $DKCP_TRUST_STATE names is inside the directory of the manifest. Whoever writes the manifest would then choose what it is compared with. |  |
 | `trust_state_cancelled` | - | The command was interrupted before the decision was stored. |  |
 | `trust_state_created` | - | CodeCreated is a warning: there was no state, and an empty one was created. This manifest was compared with nothing. When it is not the first run with the check, the state was lost. |  |

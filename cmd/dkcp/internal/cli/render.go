@@ -55,9 +55,12 @@ one (rollback_suspected). The memory is ~/.kcp/dkcp-trust-state.db, or the file
 that $DKCP_TRUST_STATE names; setting that variable turns the check on, here
 and in dkcp mcp. A signed manifest without --origin, or without a version and a
 date, cannot be checked and is not above the tier known. A state that cannot be
-read or written stops the command. When a publisher went back to an older
+read or written stops the command. A manifest counts as accepted when its
+signature and the trust rules accept it, also with --check, and when the render
+then stops at a limit. When a publisher went back to an older
 manifest on purpose, --accept-rollback with the digest of that manifest sets
-the memory back to it.
+the memory back to it. That run needs --origin; dkcp mcp, which can read the
+origin from the checkout, uses the same memory.
 
 At the tier failed nothing is rendered and no file is written; a file that
 an earlier render wrote stays as it is. A unit has load_eligible: true only

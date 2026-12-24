@@ -1894,7 +1894,7 @@ var table = []Entry{
 	{Code: "trust_state_busy", Package: "cmd/dkcp/internal/truststate", Name: "CodeBusy",
 		Text: "Another process held the state locked for longer than the command waits. Trying again can succeed."},
 	{Code: "trust_state_full", Package: "cmd/dkcp/internal/truststate", Name: "CodeFull",
-		Text: "The state has the largest number of histories it may hold. The command never drops one to make room, because a dropped history is a manifest that can be rolled back."},
+		Text: "The state has the largest number of histories it may hold: 10,000, and 5,000 when the new one is of a key without standing in the allowlist, so that strangers' keys leave room for the keys you trust. The command never drops one to make room, because a dropped history is a manifest that can be rolled back."},
 	{Code: "trust_state_in_manifest_tree", Package: "cmd/dkcp/internal/truststate", Name: "CodeInManifestTree",
 		Text: "The file that $DKCP_TRUST_STATE names is inside the directory of the manifest. Whoever writes the manifest would then choose what it is compared with."},
 	{Code: "trust_state_cancelled", Package: "cmd/dkcp/internal/truststate", Name: "CodeCancelled",

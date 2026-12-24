@@ -27,7 +27,9 @@ const FileName = "dkcp-trust-state.db"
 
 // Limits. The file is the user's own, and still nothing read from it is unbounded.
 const (
-	// MaxHistories is the most histories a state holds.
+	// MaxHistories is the most histories a state holds. A key without standing gets a new one only while the state is
+	// less than half full: anyone can make such keys, and they must not stop the manifests of the keys that the user
+	// trusts.
 	MaxHistories = 10_000
 	// MaxFileSize is the largest state file that is opened. A state with MaxHistories histories whose versions all
 	// have the largest length is below it.
@@ -108,6 +110,7 @@ func (s Store) Decide(ctx context.Context, root string, in trust.Input, accept b
 	first := trust.Decide(in)
 	in.Options.CheckRollback = true
 	if first.Tier == trust.TierFailed {
+		first.Rollback = trust.RecencyNotChecked // The check was asked for, and there was nothing left to check.
 		return Outcome{Decision: first}, nil
 	}
 	histories := first.Histories()
@@ -142,7 +145,7 @@ func (s Store) Decide(ctx context.Context, root string, in trust.Input, accept b
 			if next == stored[h.ID] {
 				continue
 			}
-			if err := t.set(h.ID, next); err != nil {
+			if err := t.set(h, next); err != nil {
 				return err
 			}
 		}
@@ -317,22 +320,33 @@ func (t *table) get(history string) (trust.Seen, error) {
 }
 
 // set stores s for a history. The zero value takes the history away.
-func (t *table) set(history string, s trust.Seen) error {
+func (t *table) set(h trust.History, s trust.Seen) error {
 	if s == (trust.Seen{}) {
-		_, err := t.tx.ExecContext(t.ctx, "DELETE FROM histories WHERE history = ?", history)
+		_, err := t.tx.ExecContext(t.ctx, "DELETE FROM histories WHERE history = ?", h.ID)
 		return err
 	}
-	if _, err := t.tx.ExecContext(t.ctx, `INSERT INTO histories (history, version, updated) VALUES (?, ?, ?)
-		ON CONFLICT (history) DO UPDATE SET version = excluded.version, updated = excluded.updated`, history, s.Version, s.Updated); err != nil {
+	changed, err := t.tx.ExecContext(t.ctx, "UPDATE histories SET version = ?, updated = ? WHERE history = ?", s.Version, s.Updated, h.ID)
+	if err != nil {
+		return err
+	}
+	if n, err := changed.RowsAffected(); err != nil || n > 0 {
+		return err
+	}
+	if _, err := t.tx.ExecContext(t.ctx, `INSERT INTO histories (history, version, updated) VALUES (?, ?, ?)`,
+		h.ID, s.Version, s.Updated); err != nil {
 		return err
 	}
 	var n int
 	if err := t.tx.QueryRowContext(t.ctx, "SELECT count(*) FROM histories").Scan(&n); err != nil {
 		return err
 	}
-	if n > t.limit {
-		return &Error{Code: CodeFull, Msg: fmt.Sprintf("the trust state %s has %d histories, the most it may hold; move it away to start with an empty one",
-			t.path, t.limit)}
+	limit, whose := t.limit, "a manifest"
+	if !h.Standing {
+		limit, whose = t.limit/2, "a key without standing in the allowlist"
+	}
+	if n > limit {
+		return &Error{Code: CodeFull, Msg: fmt.Sprintf("the trust state %s has %d histories, the most it may hold for a new one of %s; "+
+			"put the key on the allowlist, or move the state away to start with an empty one", t.path, n-1, whose)}
 	}
 	return nil
 }

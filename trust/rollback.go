@@ -154,6 +154,9 @@ type History struct {
 	// KeyID is the key id of the signature, for a message. It is not part of ID: the signature does not cover it, so
 	// whoever delivers the files could start a new history by changing it (finding TR24).
 	KeyID string
+	// Standing says that the allowlist gives the key standing for the origin. A key without it can be anyone's, so a
+	// caller that keeps a bounded number of histories must not let those of such keys take all the room (finding TR26).
+	Standing bool
 	// Presented are the values of the manifest that was judged.
 	Presented Seen
 	// Recency is the answer for this signature, and RecencyOff when the check was not asked for.
@@ -177,7 +180,7 @@ func (d Decision) Histories() []History {
 		if c.history == "" {
 			continue
 		}
-		out = append(out, History{ID: c.history, KeyID: c.KeyID, Presented: presented, Recency: c.Recency})
+		out = append(out, History{ID: c.history, KeyID: c.KeyID, Standing: c.Standing, Presented: presented, Recency: c.Recency})
 	}
 	return out
 }

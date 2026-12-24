@@ -188,7 +188,7 @@ func TestOnlyAVerifiedManifestOpensTheState(t *testing.T) {
 		if out.Decision.Tier != c.tier || out.Created {
 			t.Errorf("%s: tier %s, created %t", name, out.Decision.Tier, out.Created)
 		}
-		if c.tier != trust.TierFailed && out.Decision.Rollback != trust.RecencyNotChecked {
+		if out.Decision.Rollback != trust.RecencyNotChecked {
 			t.Errorf("%s: rollback %s", name, out.Decision.Rollback)
 		}
 		if _, err := os.Stat(filepath.Dir(s.Path)); !errors.Is(err, os.ErrNotExist) {
@@ -413,13 +413,50 @@ func TestALockedStateRefuses(t *testing.T) {
 // TestAFullStateRefuses: no history is dropped to make room, and one that is there is still updated.
 func TestAFullStateRefuses(t *testing.T) {
 	s, a, b := newStore(t), newKey(t), newKey(t)
-	s.maxHistories = 1
+	s.maxHistories = 2
 	decide(t, s, signed(t, a, "1.0.0"))
 	if _, err := s.Decide(context.Background(), t.TempDir(), signed(t, b, "1.0.0"), false); CodeOf(err) != CodeFull {
 		t.Errorf("[%s] %v", CodeOf(err), err)
 	}
 	decide(t, s, signed(t, a, "2.0.0"))
 	wantStored(t, s, "2.0.0")
+}
+
+// TestStrangersLeaveRoomForTrustedKeys: keys without standing, which anyone can make, fill at most half of the state.
+// A manifest from a key on the allowlist is still remembered then, up to the whole of it.
+func TestStrangersLeaveRoomForTrustedKeys(t *testing.T) {
+	s, trusted := newStore(t), []*signature.PrivateKey{newKey(t), newKey(t), newKey(t)}
+	s.maxHistories = 4
+	text := "version: 1\nkeys:\n"
+	for i, key := range trusted {
+		text += fmt.Sprintf("  - {key_id: acme-%d", i) + ", public_key: " + key.PublicKey() + ", scope: {domains: [github.com/acme]}}\n"
+	}
+	list, ds := trust.ParseAllowlist([]byte(text))
+	if !list.Valid() {
+		t.Fatal(ds)
+	}
+	for i := range 3 {
+		_, err := s.Decide(context.Background(), t.TempDir(), signed(t, newKey(t), "1.0.0"), false)
+		if full := err != nil && CodeOf(err) == CodeFull; full != (i == 2) || err != nil && !full {
+			t.Fatalf("stranger %d: %v", i, err)
+		}
+	}
+	for i, key := range trusted {
+		envelope, err := signature.Sign([]byte(manifestText("1.0.0")), signature.Signer{KeyID: fmt.Sprintf("acme-%d", i), Key: key})
+		if err != nil {
+			t.Fatal(err)
+		}
+		in := input(manifestText("1.0.0"), trust.EnvelopeBytes(envelope))
+		in.Allowlist = list
+		out, err := s.Decide(context.Background(), t.TempDir(), in, false)
+		if i < 2 && (err != nil || out.Decision.Tier != trust.TierTrusted) {
+			t.Fatalf("trusted key %d: %v, tier %s", i, err, out.Decision.Tier)
+		}
+		if i == 2 && CodeOf(err) != CodeFull {
+			t.Errorf("above the limit: %v", err)
+		}
+	}
+	wantStored(t, s, "1.0.0", "1.0.0", "1.0.0", "1.0.0")
 }
 
 // TestALargestStateIsBelowTheSizeLimit: a state with every history it may hold can still be opened.

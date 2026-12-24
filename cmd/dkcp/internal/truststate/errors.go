@@ -24,7 +24,8 @@ const (
 	// CodeBusy means another process held the state locked for longer than the command waits. Trying again can
 	// succeed.
 	CodeBusy Code = "trust_state_busy"
-	// CodeFull means the state has the largest number of histories it may hold. The command never drops one to make
+	// CodeFull means the state has the largest number of histories it may hold: 10,000, and 5,000 when the new one is
+	// of a key without standing in the allowlist, so that strangers' keys leave room for the keys you trust. The command never drops one to make
 	// room, because a dropped history is a manifest that can be rolled back.
 	CodeFull Code = "trust_state_full"
 	// CodeInManifestTree means the file that $DKCP_TRUST_STATE names is inside the directory of the manifest.

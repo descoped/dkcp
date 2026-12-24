@@ -28,7 +28,7 @@ const (
 	FileMode fs.FileMode = 0o600
 )
 
-// Create creates an empty file with mode [FileMode] at path, unless a file is there. SQLite would create the file
+// Create creates an empty file with mode [FileMode] at path, unless something is there. SQLite would create the file
 // itself, but with the mode the process's umask gives, usually world-readable; an empty file is a valid empty
 // database, and SQLite gives the files beside it the mode of the database file.
 func Create(path string) error {
@@ -38,9 +38,12 @@ func Create(path string) error {
 		return f.Close()
 	case errors.Is(err, fs.ErrExist):
 		return nil
-	default:
-		return err
 	}
+	// Windows says of a directory that it is one, and not that something exists.
+	if _, there := os.Stat(path); there == nil {
+		return nil
+	}
+	return err
 }
 
 // DSN returns the database/sql data source name for the file at path. The path is made absolute and
