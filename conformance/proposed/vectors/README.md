@@ -37,7 +37,7 @@ The Go tests of the package named below read each file as their test table and a
 | `trust/serving-url-matching.json` | `trust` | 32 |
 | `trust/` (42 case directories in the layout of upstream's serving fixtures, see its `README.md`) | `trust`, run by `TestConformanceProposedTrust` in `conformance/serving_test.go` | 42 |
 | `sync/sync.json` | `sync` (the test is in `conformance/`) | 27 |
-| `sync/sync.json` | `sync` (the test is in `conformance/`) | 28 |
+| `sync/sync.json` | `sync` (the test is in `conformance/`) | 29 |
 
 ## `content-hash/` (findings T4 and T2)
 

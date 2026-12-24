@@ -1009,6 +1009,42 @@
       ]
     },
     {
+      "name": "composition-without-own-units",
+      "finding": "SY7",
+      "basis": "proposal",
+      "note": "A manifest that only includes others has nothing to compute. A count it declares is made true, and a sum it declares is left as it is.",
+      "files": [
+        {
+          "path": "knowledge.yaml",
+          "content": "kcp_version: \"0.34\"\nproject: p\nupdated: \"2026-01-01\"\ncomposition:\n  includes:\n    - source: base.yaml\nhints:\n  total_token_estimate: 5\n  unit_count: 5\n"
+        }
+      ],
+      "now": "2026-12-24T10:00:00Z",
+      "hashes": "all",
+      "changes": [
+        {
+          "field": "hints.unit_count",
+          "old": "5",
+          "new": "0"
+        },
+        {
+          "field": "updated",
+          "old": "2026-01-01",
+          "new": "2026-12-24"
+        }
+      ],
+      "diagnostics": [
+        {
+          "code": "sync_composition_not_synced",
+          "severity": "info"
+        },
+        {
+          "code": "sync_total_not_computed",
+          "severity": "warning"
+        }
+      ]
+    },
+    {
       "name": "missing-file-keeps-its-values",
       "finding": "SY9",
       "basis": "proposal",

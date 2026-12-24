@@ -568,6 +568,34 @@ func TestUnusableRoot(t *testing.T) {
 	}
 }
 
+// Rule: a manifest that only includes others is synced too. It gets no field
+// it does not have, and a count it declares is made true.
+func TestNoUnitsOfItsOwn(t *testing.T) {
+	const only = "kcp_version: \"0.34\"\nproject: p\ncomposition:\n  includes:\n    - source: base.yaml\n"
+	for _, tt := range []struct{ name, extra, codes, changes string }{
+		{"no units field", "", "sync_composition_not_synced:", ""},
+		{"an empty list", "units: []\n", "sync_composition_not_synced:", ""},
+		{"declared sums", "hints: {total_token_estimate: 5, unit_count: 5}\n",
+			"sync_composition_not_synced: sync_total_not_computed:", "hints.unit_count updated"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			root, _ := tree{"base.yaml": "x"}.build(t)
+			p := plan(t, root, only+tt.extra, sync.Options{})
+			var fields []string
+			for _, c := range p.Changes() {
+				fields = append(fields, c.Field)
+			}
+			if got := strings.Join(fields, " "); got != tt.changes {
+				t.Errorf("changes %q, want %q", got, tt.changes)
+			}
+			if got := codes(p.Diagnostics()); got != tt.codes {
+				t.Errorf("diagnostics %q, want %q", got, tt.codes)
+			}
+			apply(t, p)
+		})
+	}
+}
+
 // Rule: with a composition block only the units the manifest declares
 // itself are synced and counted, and the run says so.
 func TestComposition(t *testing.T) {

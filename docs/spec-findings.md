@@ -1752,7 +1752,7 @@ which the validation pairs cannot carry. The cases are the rows of `TestExitCode
 Found while writing `sync`, the package that keeps the computed fields of a manifest true: `content_hash`,
 `hints.size_bytes`, `hints.token_estimate`, the two sums in the root `hints`, and `updated`. The full evidence is in
 [`findings-inbox/sync.md`](findings-inbox/sync.md).
-`conformance/proposed/vectors/sync/sync.json` pins them: 28 vectors, each a small tree with a manifest in it, a clock,
+`conformance/proposed/vectors/sync/sync.json` pins them: 29 vectors, each a small tree with a manifest in it, a clock,
 and the complete list of changes.
 
 **The digest rule holds.** Over the tree of the specification repository at `v0.34.0`, `sync` reproduces all 27
