@@ -290,7 +290,8 @@ func renderRefusal(path string, d trust.Decision, err error) *refusal {
 	case diag.RenderCompositionUnresolved:
 		exit := ExitUsage
 		for _, code := range []diag.Code{diag.CompositionIntegrityFailed, diag.CompositionCycle, diag.CompositionSourceInvalid,
-			diag.CompositionEntryMalformed, diag.CompositionAttestationLost} {
+			diag.CompositionEntryMalformed, diag.CompositionAttestationLost, diag.CompositionPrefixInvalid,
+			diag.CompositionPrefixConflict, diag.CompositionIDInvalid} {
 			if diag.Has(e.Diagnostics, code) {
 				exit = ExitFindings
 			}

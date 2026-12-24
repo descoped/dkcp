@@ -182,6 +182,21 @@ func TestRenderRefusesALostLimit(t *testing.T) {
 			t.Errorf("%s: exit %d, stderr %q", source, code, errOut)
 		}
 	}
+
+	// The same for a prefix that is not one, a prefix that two manifests share, and a unit id with the separator.
+	writeFile(t, "other.yaml", projectManifest())
+	writeFile(t, "colon.yaml", projectManifest()+"  - {id: \"a:b\", path: README.md, intent: x, scope: global, audience: [agent]}\n")
+	for text, want := range map[string]diag.Code{
+		"    - {source: other.yaml, as: \"A B\"}\n":                             diag.CompositionPrefixInvalid,
+		"    - {source: base.yaml, as: x}\n    - {source: other.yaml, as: x}\n": diag.CompositionPrefixConflict,
+		"    - {source: colon.yaml, as: x}\n":                                   diag.CompositionIDInvalid,
+	} {
+		writeFile(t, "all.yaml", head+"composition:\n  includes:\n"+text)
+		code, out, errOut := run(t, "render", "all.yaml")
+		if code != ExitFindings || out != "" || !strings.Contains(errOut, string(want)) {
+			t.Errorf("%s: exit %d, stderr %q", want, code, errOut)
+		}
+	}
 }
 
 // TestRenderOutLeavesItsInputsAlone: --out never replaces an included manifest or the content of a hashed unit, in the
