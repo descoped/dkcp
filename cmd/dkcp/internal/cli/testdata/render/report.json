@@ -6,7 +6,8 @@
     "reasons": [],
     "origin": "github.com/acme/handbook",
     "origin_evidence": "asserted",
-    "pinned": true
+    "pinned": true,
+    "rollback": "off"
   },
   "units": [
     {

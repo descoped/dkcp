@@ -207,7 +207,7 @@ give the declared value. `chars / 4` is right only for `inject` (RFC-0017:110).
 `render_events` and `quarantine_events` are normative since v0.16 and no code creates them. Upstream records this
 itself (`CHANGELOG.md:515`, `docs/PARITY.md:134`), and that RFC-0026 justified a third table by "mirroring" a
 pattern that was never built (`docs/PARITY.md:127`). Not new; listed so that "five tables" is read correctly: two
-are written, one has a writer nobody calls, two are text.
+are written, one has a writer nobody calls, two are text. dkcp writes both since `dkcp render --usage-log`.
 
 ### U15. Writers that start together: SQLite refuses one at once, and the spec only says "WAL" (priority 2)
 
@@ -261,6 +261,20 @@ The Java-form database is built from the bridge's own `CREATE` and `INSERT` stat
 (`testdata/legacy/kcp-mcp-java.sql`, with the source lines). What that cannot show is the exact text of
 `Instant.toString()` on a given JDK; the fixture uses 0, 1 and 6 fractional digits. `kcp-dashboard` was read, not
 run.
+
+### U16, U17, U18. What a render event holds where the text is silent (priority 3)
+
+- **U16.** `SPEC.md:4877` names `source_path` and nothing defines it. dkcp stores the name that the render output has as
+  `source.path`: the two records of one render agree, and no directory of the user is stored.
+- **U17.** `RFC-0018:632` lists `failed` among the tiers of a render event, and at that tier nothing is rendered
+  (`SPEC.md:4531`). dkcp records the refusal with four zeros: it is the event an operator looks for, and the identity of
+  `SPEC.md:4721` holds. An unknown origin is NULL, which the column allows, and not the text `unknown` of
+  `SPEC.md:4544`. A render that ends for another reason, such as an include that is missing, is not recorded.
+- **U18.** `SPEC.md:4879` asks for one row for each quarantined field, without a limit. dkcp stores at most 1,000 rows
+  for one render; the counter `fields_quarantined` keeps the full number.
+
+`dkcp stats` shows the renders of the period as `renders` in its JSON output, and leaves the member out when there are
+none: the output for such a file stays that of `kcp stats`.
 
 ## 4. Decisions recorded here because the spec is silent
 

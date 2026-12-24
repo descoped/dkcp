@@ -11,6 +11,7 @@ import (
 	"github.com/descoped/dkcp/authority"
 	"github.com/descoped/dkcp/cmd/dkcp/internal/composed"
 	"github.com/descoped/dkcp/cmd/dkcp/internal/terms"
+	"github.com/descoped/dkcp/cmd/dkcp/internal/truststate"
 	"github.com/descoped/dkcp/cmd/dkcp/internal/usage"
 	"github.com/descoped/dkcp/diag"
 	"github.com/descoped/dkcp/federation"
@@ -245,6 +246,13 @@ func TestExitCodeRule(t *testing.T) {
 	add("render: the manifest as the output file", cannot, CodeUsage, "render", "--out", "knowledge.yaml")
 	add("render: an output file in a directory that does not exist", cannot, CodeWriteFailed, "render", "--out", "absent/x.yaml")
 	add("render: an include that is not fetched", cannot, string(diag.RenderCompositionUnresolved), "render", "remote.yaml")
+	writeFile(t, os.Getenv("HOME")+"/.kcp/"+truststate.FileName, "damaged")
+	rollback := []string{"render", "--rollback-check", "--origin", "github.com/acme/handbook"}
+	add("render: a state of the rollback check that is damaged", cannot, string(truststate.CodeDamaged), rollback...)
+	add("render: another manifest than the one accepted", no, CodeRollbackAcceptMismatch, append(rollback, "--accept-rollback", "sha256:"+strings.Repeat("0", 64))...)
+	add("render: a digest to accept that is none", cannot, integrity.CodeValueMalformed, append(rollback, "--accept-rollback", "sha256:0f")...)
+	add("render: an empty digest to accept", cannot, CodeUsage, append(rollback, "--accept-rollback", "")...)
+	add("render: a digest to accept without the check", cannot, CodeUsage, "render", "--accept-rollback", "sha256:"+strings.Repeat("0", 64))
 
 	// The files the manifest describes. A difference is a "no" about the
 	// manifest; files that were not all compared are no answer.

@@ -20,6 +20,7 @@ import (
 	"github.com/descoped/dkcp/cmd/dkcp/internal/composed"
 	"github.com/descoped/dkcp/cmd/dkcp/internal/mcpserver"
 	"github.com/descoped/dkcp/cmd/dkcp/internal/terms"
+	"github.com/descoped/dkcp/cmd/dkcp/internal/truststate"
 	"github.com/descoped/dkcp/cmd/dkcp/internal/usage"
 	"github.com/descoped/dkcp/compose"
 	"github.com/descoped/dkcp/diag"
@@ -100,6 +101,10 @@ type Options struct {
 	// AllowDerivedOrigin accepts derived evidence for the tier trusted. See
 	// trust.Options.
 	AllowDerivedOrigin bool
+	// Rollback is the state of the rollback check; nil means that the check is
+	// off. With it, a manifest that is older than one accepted before has the
+	// tier failed, and a state that cannot be used refuses the manifest.
+	Rollback *truststate.Store
 	// Scorer is terms.ScorerAuto, query.ScorerBaseline or query.ScorerGuarded;
 	// empty means terms.ScorerAuto.
 	Scorer string
@@ -283,7 +288,9 @@ func (c *Catalog) open(ctx context.Context, dir, full string, opts Options) erro
 	if opts.input != nil {
 		opts.input(&in)
 	}
-	c.decision = trust.Decide(in)
+	if c.decision, err = c.decide(ctx, in, opts.Rollback); err != nil {
+		return err
+	}
 	for _, w := range c.decision.Warnings {
 		c.warn(w.Code, "%s", w.Detail)
 	}
@@ -300,6 +307,27 @@ func (c *Catalog) open(ctx context.Context, dir, full string, opts Options) erro
 	}
 	c.describe(in.Allowlist)
 	return nil
+}
+
+// decide judges the manifest, with the rollback check when there is a state for it.
+func (c *Catalog) decide(ctx context.Context, in trust.Input, store *truststate.Store) (trust.Decision, error) {
+	if store == nil {
+		return trust.Decide(in), nil
+	}
+	out, err := store.Decide(ctx, c.tree.Name(), in, false)
+	if ctxErr := ctx.Err(); err != nil && ctxErr != nil {
+		return trust.Decision{}, ctxErr
+	}
+	if err != nil {
+		return trust.Decision{}, refuse(string(truststate.CodeOf(err)), "the manifest is not judged: %v", err)
+	}
+	if out.Created {
+		c.warn(string(truststate.CodeCreated), "%s", out.CreatedText(*store))
+	}
+	if advice := truststate.Advice(out.Decision, in.Manifest); advice != "" {
+		out.Decision.Detail += ". " + advice
+	}
+	return out.Decision, nil
 }
 
 // compose resolves the composition of data and puts the composed manifest in

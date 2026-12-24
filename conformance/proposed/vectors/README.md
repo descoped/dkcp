@@ -36,6 +36,7 @@ The Go tests of the package named below read each file as their test table and a
 | `trust/included-units.json` | `trust` | 14 |
 | `trust/scope-matching.json` | `trust` | 15 |
 | `trust/serving-url-matching.json` | `trust` | 32 |
+| `trust/rollback.json` | `trust` | 38 |
 | `trust/` (44 case directories in the layout of upstream's serving fixtures, see its `README.md`) | `trust`, run by `TestConformanceProposedTrust` in `conformance/serving_test.go` | 44 |
 | `sync/sync.json` | `sync` (the test is in `conformance/`) | 29 |
 | `render/render.json` | `render` (the test is in `conformance/`) | 34 |
@@ -186,7 +187,7 @@ The cases cover what a lower-casing function gets wrong (the final sigma, the Ke
 what full case folding would change and simple folding does not (the sharp s, the dotted capital I, the ligature
 `fi`), composition after folding (a capital J with a combining caron), the order of two combining marks, and
 compatibility forms, which are kept (Form C, not Form KC).
-## `trust/` (findings TR1 to TR23, T2, T3, T4 and SG1)
+## `trust/` (findings TR1 to TR29, T2, T3, T4 and SG1)
 
 Two kinds of files, described in [`trust/README.md`](trust/README.md).
 
@@ -197,6 +198,8 @@ Two kinds of files, described in [`trust/README.md`](trust/README.md).
   (`scope-matching.json`, TR17) and whether a retrieval URL is in `serving.manifest` (`serving-url-matching.json`,
   TR14). Each vector has a `basis`: `spec` when the expected value follows from the specification text, `proposed`
   when it decides a case the text does not cover.
+- `rollback.json` (T3, TR24 to TR29): what a consumer remembers of a manifest, the one it is given now, the answer of
+  the rollback check, the tier and what it remembers afterwards.
 - 42 case directories in the layout of `conformance/upstream/fixtures/serving/`: a manifest, an optional signature
   envelope, an optional allowlist, the content files and `expected.json`. They are not vectors of a pure function:
   the expected tier depends on an allowlist and an origin, which a vector of the signature format cannot state.

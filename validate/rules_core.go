@@ -5,6 +5,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/descoped/dkcp/diag"
+	"github.com/descoped/dkcp/internal/semver"
 	"github.com/descoped/dkcp/manifest"
 	"github.com/descoped/dkcp/temporal"
 )
@@ -38,7 +39,7 @@ func checkRoot(c *checker) {
 			"unknown kcp_version %q; the manifest is read with the rules of version %s", version, SpecVersion)
 	}
 
-	if version, ok := m.Version.Get(); ok && !isSemver(version) {
+	if version, ok := m.Version.Get(); ok && !semver.Valid(version) {
 		c.warnf(diag.VersionNotSemver, at(m.Version), field("version"),
 			"version %q is not a Semantic Versioning 2.0.0 version such as 1.2.0", version)
 	}

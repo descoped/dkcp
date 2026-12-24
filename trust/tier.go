@@ -81,8 +81,8 @@ const (
 	// consumer chose to refuse such a manifest (Options.RequireDeclaredSignature).
 	ReasonDeclaredSignatureMissing Reason = "declared_signature_missing"
 	// ReasonManifestModelMissing: the consumer chose a setting that limits by what the manifest declares
-	// (Options.CapExpired, Options.RequireDeclaredSignature) and no parsed manifest was given, so the setting
-	// cannot be applied.
+	// (Options.CapExpired, Options.RequireDeclaredSignature, Options.CheckRollback) and no parsed manifest was
+	// given, so the setting cannot be applied.
 	ReasonManifestModelMissing Reason = "manifest_model_missing"
 	// ReasonRetrievalURLMissing: the origin has fetched evidence, the manifest has a serving.manifest list, and no
 	// retrieval URL was given to compare with it (SPEC.md §3.12, C22).
@@ -93,6 +93,13 @@ const (
 	ReasonRevokedKeyInvalid Reason = "revoked_key_invalid"
 	// ReasonKeyRevoked: a verified signature is from a key the consumer lists as revoked (Options.RevokedKeys).
 	ReasonKeyRevoked Reason = "key_revoked"
+	// ReasonRollbackSuspected: the signature is valid, and the consumer has accepted a newer manifest of the same
+	// project from the same origin and key: the version or the updated date is older than the last one seen, or it is
+	// missing and was there before (Options.CheckRollback, finding T3).
+	ReasonRollbackSuspected Reason = "rollback_suspected"
+	// ReasonRollbackHistoryMissing: the rollback check was asked for and Input.Seen has no answer for a verified
+	// signature, or one that cannot be compared. "Not looked up" is never read as "not seen before".
+	ReasonRollbackHistoryMissing Reason = "rollback_history_missing"
 	// ReasonNoVerifiedCandidate: the signature check reported the envelope as verified without a verified
 	// top-level signature. The signature package never does; the reason exists so that such a result fails.
 	ReasonNoVerifiedCandidate Reason = "no_verified_candidate"
@@ -115,6 +122,10 @@ const (
 	// ReasonManifestExpired: the root temporal.valid_until of the manifest is in the past, or cannot be read, and
 	// the consumer chose to cap such a manifest (Options.CapExpired).
 	ReasonManifestExpired Reason = "manifest_expired"
+	// ReasonRollbackNotChecked: the consumer asked for the rollback check (Options.CheckRollback) and it could not be
+	// made: the origin is unknown, or the manifest has neither a version nor an updated date that compares. The tier
+	// is capped at known.
+	ReasonRollbackNotChecked Reason = "rollback_not_checked"
 )
 
 // Codes of the warnings of a decision.
@@ -139,6 +150,12 @@ const (
 	// WarningRevokedKeySignature: a verified signature is from a key in Options.RevokedKeys and another
 	// signature decided the tier. The revoked one gave no standing.
 	WarningRevokedKeySignature = "revoked_key_signature"
+	// WarningRollbackSuspected: a verified signature belongs to a history with a newer manifest, and another signature
+	// decided the tier. It has the code of the reason, because it says the same thing.
+	WarningRollbackSuspected = string(ReasonRollbackSuspected)
+	// WarningRollbackNotChecked: the rollback check was asked for and could not be made. It is given at every tier but
+	// failed, also for an unsigned manifest, where there is no signature the check could rest on.
+	WarningRollbackNotChecked = string(ReasonRollbackNotChecked)
 	// HintCRLFSuspected: the signature is not valid over the manifest bytes and is valid over the same text with
 	// the other line endings. Version control rewrote the file (finding T2). The tier stays failed.
 	HintCRLFSuspected = "crlf_suspected"
@@ -196,6 +213,13 @@ type Candidate struct {
 	// Status is valid for a candidate with standing, unknown-key for a verified candidate without it,
 	// unsupported for one that was not checked, and invalid for one that failed or whose key is revoked.
 	Status SignatureStatus
+	// Recency is the answer of the rollback check for this candidate. It is empty for a candidate that was not
+	// verified or whose key is revoked, and RecencyOff when the check was not asked for.
+	Recency Recency
+
+	// history is the ID of the history the candidate belongs to, or empty, and last what was seen of it.
+	history string
+	last    Seen
 }
 
 // Warning is something a caller must show and that did not change the tier.
@@ -241,6 +265,10 @@ type Decision struct {
 	Determining *Candidate
 	// Warnings are to be shown to the consumer. Warnings about single signatures are in envelope order.
 	Warnings []Warning
+	// Rollback is the answer of the rollback check for the manifest: that of the determining signature, or
+	// RecencyOlder when the check failed the tier. It is RecencyOff when the check was not asked for and
+	// RecencyNotChecked when it was asked for and not made.
+	Rollback Recency
 	// RequireUnitHashes says standing-context eligibility is limited to units with a verified content hash,
 	// because the trusted tier rests on a corroborated origin (C14).
 	RequireUnitHashes bool
@@ -378,6 +406,12 @@ type Options struct {
 	// the manifest failed, and beside other signatures it is reported with a warning and the others decide.
 	// This setting is this implementation's (finding T3); the allowlist format has no revocation.
 	RevokedKeys []RevokedKey
+	// CheckRollback compares the manifest with the last one seen of the same project from the same origin and key,
+	// which the caller gives in Input.Seen. An older manifest is failed (rollback_suspected), and one for which the
+	// check cannot be made is not tiered above known (rollback_not_checked). This setting is this implementation's
+	// (finding T3) and is off by default. It needs Input.Model: without it every manifest is failed
+	// (manifest_model_missing).
+	CheckRollback bool
 }
 
 // Input is everything a decision depends on. Decide reads nothing else: no file, no clock, no network.
@@ -401,6 +435,11 @@ type Input struct {
 	RetrievedFrom string
 	// Now is the time of the decision. It is used only by Options.CapExpired.
 	Now time.Time
+	// Seen is what the consumer remembers, by [History.ID]. It is used only with Options.CheckRollback, and then has
+	// an entry for each of [Decision.Histories]: the zero Seen for a history with no manifest yet. A missing entry
+	// fails the manifest (rollback_history_missing). A caller learns the histories from a first decision without the
+	// option, looks them up, and decides again.
+	Seen map[string]Seen
 	// Options are the consumer's settings.
 	Options Options
 }
@@ -428,12 +467,14 @@ type Input struct {
 //  7. With standing a candidate gives trusted, unless a cap lowers it to known: derived origin evidence under a
 //     scoped key (C13), a retrieval URL outside serving.manifest (C22), or the policy require_quantum_safe with
 //     a candidate that is not quantum-safe (C28). Every cap that applies is named.
-//  8. The tier of the manifest is the highest tier that any one verified candidate gives by itself, and
+//  8. With Options.CheckRollback a candidate gives failed when the last manifest seen in its history is newer than
+//     this one, and at most known when the check cannot be made. [Seen.Compare] has the rule.
+//  9. The tier of the manifest is the highest tier that any one verified candidate gives by itself, and
 //     Determining is that candidate.
 //
 // # The tier does not depend on the order of signatures
 //
-// Rule 8 departs from the text of the specification (finding TR3). SPEC.md §16.2a lets one candidate decide: the
+// Rule 9 departs from the text of the specification (finding TR3). SPEC.md §16.2a lets one candidate decide: the
 // first quantum-safe one with standing, or else the first with standing, in envelope order. Where that candidate
 // is capped and a later one is not, the text gives known and Decide gives trusted. Decide never gives a tier that
 // the text does not give for one of the signatures alone.
@@ -480,7 +521,10 @@ func Decide(in Input) Decision {
 // decide is Decide with the signature check as a parameter, so that a test can give the result of a build that
 // does not implement an algorithm.
 func decide(in Input, verify func(manifest, envelope []byte) signature.Result) Decision {
-	d := Decision{Tier: TierFailed, Origin: in.Origin.effective(), SignatureStatus: StatusUnchecked}
+	d := Decision{Tier: TierFailed, Origin: in.Origin.effective(), SignatureStatus: StatusUnchecked, Rollback: RecencyOff}
+	if in.Options.CheckRollback {
+		d.Rollback = RecencyNotChecked
+	}
 	if !in.Envelope.Present() && in.Envelope.state != envelopeUnset {
 		d.SignatureStatus = StatusAbsent
 	}
@@ -508,7 +552,7 @@ func decide(in Input, verify func(manifest, envelope []byte) signature.Result) D
 		}
 	}
 	d.model = in.Model
-	if in.Model == nil && (in.Options.CapExpired || in.Options.RequireDeclaredSignature) {
+	if in.Model == nil && (in.Options.CapExpired || in.Options.RequireDeclaredSignature || in.Options.CheckRollback) {
 		return d.fail(ReasonManifestModelMissing, "a setting depends on what the manifest declares and no parsed manifest was given")
 	}
 
@@ -572,6 +616,10 @@ func decide(in Input, verify func(manifest, envelope []byte) signature.Result) D
 		if declared {
 			d.warn(WarningSigningDeclaredEnvelopeAbsent, "", "the manifest declares that it is signed and has no envelope")
 		}
+		if in.Options.CheckRollback {
+			d.warn(WarningRollbackNotChecked, "", "the manifest is unsigned, so it cannot be told whether it is older than "+
+				"one seen before")
+		}
 		d.Tier = TierUnsigned
 		return d
 	}
@@ -617,10 +665,13 @@ func decide(in Input, verify func(manifest, envelope []byte) signature.Result) D
 		if !verified[c.Position] || c.Checked != signature.StatusVerified {
 			continue
 		}
-		c.Status = StatusUnknownKey
+		c.Status, c.Recency = StatusUnknownKey, RecencyOff
 		if revoked(in.Options.RevokedKeys, c) {
-			c.Revoked, c.Status = true, StatusInvalid
+			c.Revoked, c.Status, c.Recency = true, StatusInvalid, ""
 			continue
+		}
+		if d.Origin.Known() && d.model != nil {
+			c.history = historyID(d.Origin.Value, c, d.model)
 		}
 		entry := in.Allowlist.match(c.KeyID, c.Algorithm, c.PublicKey)
 		switch {
@@ -637,15 +688,20 @@ func decide(in Input, verify func(manifest, envelope []byte) signature.Result) D
 		d.warn(WarningDeclaredKeyIDMismatch, key, "the manifest declares a signing key id that no verified signature has")
 	}
 
-	// Rules 6 and 7. Each verified candidate is judged by itself. What the manifest and the consumer's settings
+	if in.Options.CheckRollback && !d.checkRollback(in.Seen) {
+		return d.fail(ReasonRollbackHistoryMissing, "the rollback check was asked for and nothing usable was given about "+
+			"the manifests seen before")
+	}
+
+	// Rules 6 to 8. Each verified candidate is judged by itself. What the manifest and the consumer's settings
 	// say is the same for every candidate, so it is worked out once.
 	rules := candidateRules{pin: pin, quantumSafePin: quantumSafePin,
 		escalates:          d.Origin.escalates(in.Options.AllowDerivedOrigin),
 		requireQuantumSafe: in.Allowlist.Policy().RequireQuantumSafe,
 		expired:            in.Options.CapExpired && expired(in.Model, in.Now),
-		servingReason:      servingReason, servingDetail: servingDetail}
+		servingReason:      servingReason, servingDetail: servingDetail, model: d.model, origin: d.Origin}
 
-	// Rule 8. The best outcome is found with a comparison that does not look at the position.
+	// Rule 9. The best outcome is found with a comparison that does not look at the position.
 	best, bestOutcome := -1, outcome{}
 	for i := range d.Candidates {
 		c := &d.Candidates[i]
@@ -662,20 +718,29 @@ func decide(in Input, verify func(manifest, envelope []byte) signature.Result) D
 		if c := &d.Candidates[i]; c.Revoked && i != best {
 			d.warn(WarningRevokedKeySignature, c.KeyID, fmt.Sprintf("the signature at position %d is from a revoked "+
 				"key; it gives no standing", c.Position))
+		} else if c.Recency == RecencyOlder && i != best {
+			d.warn(WarningRollbackSuspected, c.KeyID, fmt.Sprintf("the signature at position %d: %s", c.Position, c.olderText(d.model)))
 		}
 	}
 	d.SignatureStatus = bestOutcome.status
 	if bestOutcome.tier == TierFailed {
+		if det.Recency == RecencyOlder {
+			d.Rollback = RecencyOlder
+		}
 		return d.fail(bestOutcome.reasons[0], bestOutcome.detail, bestOutcome.reasons[1:]...)
 	}
 	det.Determining = true
 	d.Determining = det
 	d.Tier, d.Reasons, d.Detail = bestOutcome.tier, bestOutcome.reasons, bestOutcome.detail
+	d.Rollback = det.Recency
+	if d.Rollback == RecencyNotChecked {
+		d.warn(WarningRollbackNotChecked, "", notCheckedText(d.Origin))
+	}
 	d.RequireUnitHashes = d.Tier == TierTrusted && det.ViaScope && d.Origin.Corroborated
 	return d
 }
 
-// candidateRules holds what rules 6 and 7 need besides the candidate: the pins of the origin and what the
+// candidateRules holds what rules 6 to 8 need besides the candidate: the pins of the origin and what the
 // manifest and the consumer's settings say. It is the same for every candidate of one decision.
 type candidateRules struct {
 	pin, quantumSafePin *Key
@@ -684,6 +749,8 @@ type candidateRules struct {
 	expired             bool
 	servingReason       Reason
 	servingDetail       string
+	model               *manifest.Manifest
+	origin              Origin
 }
 
 // outcome is what one verified candidate gives by itself.
@@ -694,10 +761,19 @@ type outcome struct {
 	status  SignatureStatus
 }
 
-// judge applies rules 6 and 7 to one verified candidate. The result depends on the candidate and on the rules
+// judge applies rules 6 to 8 to one verified candidate. The result depends on the candidate and on the rules
 // only: not on its position and not on any other candidate. That is what makes the tier of the manifest, the
 // highest of these, the same for every order, and never lower for a signature more.
 func (r candidateRules) judge(c *Candidate) outcome {
+	o := r.judgeKey(c)
+	if c.Recency == RecencyOlder && o.tier != TierFailed {
+		return outcome{tier: TierFailed, reasons: []Reason{ReasonRollbackSuspected}, status: o.status, detail: c.olderText(r.model)}
+	}
+	return o
+}
+
+// judgeKey is judge for a manifest that is not older than one seen before.
+func (r candidateRules) judgeKey(c *Candidate) outcome {
 	switch {
 	case c.Revoked:
 		return outcome{tier: TierFailed, reasons: []Reason{ReasonKeyRevoked}, status: StatusInvalid,
@@ -740,6 +816,9 @@ func (r candidateRules) judge(c *Candidate) outcome {
 	}
 	if r.expired {
 		limit(ReasonManifestExpired, "the manifest's temporal.valid_until is in the past or cannot be read")
+	}
+	if c.Recency == RecencyNotChecked {
+		limit(ReasonRollbackNotChecked, notCheckedText(r.origin))
 	}
 	return o
 }

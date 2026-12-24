@@ -15,7 +15,7 @@ beside it may. Tests, CI scripts and other programs match the code.
   in [`spec-findings.md`](spec-findings.md).
 - Two packages may use one word for the same thing; such a code is listed under each.
 
-769 codes in 20 packages.
+781 codes in 21 packages.
 
 ## Reading and validating a manifest
 
@@ -369,6 +369,7 @@ Refusals and warnings of the commands themselves. Declared in `cmd/dkcp/internal
 | `no_results` | - | No unit of the manifest answers the query: no term matched, or every unit that matched was left out. Each unit is listed with the code of the step that removed it. |  |
 | `unit_unknown` | - | No unit of the manifest has the id given to the authority command with --unit. |  |
 | `allowlist_in_manifest_tree` | - | The allowlist named for the render command lies in the directory tree of the manifest it would judge. The tree is written by the party that is judged. |  |
+| `rollback_accept_mismatch` | - | --accept-rollback names the digest of another manifest than the one there is now. Nothing was accepted. |  |
 | `render_differs` | - | The file given to render --check is not the render of the manifest. |  |
 | `unknown_code` | - | The explain command was asked for a code that no package declares. |  |
 | `stats_period_invalid` | - | The --days or --since value of the stats command names no usable period: not a time, a date or an age, a start in the future or before the year 1, or both flags at once. |  |
@@ -395,7 +396,7 @@ Why a question or a list of terms is refused before it reaches the query engine:
 
 ## Trust
 
-Why an allowlist was refused, why a manifest has its trust tier, and why a unit was not served: `dkcp render`. Declared in `trust`.
+Why an allowlist was refused, why a manifest has its trust tier, and why a unit was not served: `dkcp render` and `dkcp mcp`. Declared in `trust`.
 
 | Code | Severity | Meaning | See |
 |---|---|---|---|
@@ -443,16 +444,19 @@ Why an allowlist was refused, why a manifest has its trust tier, and why a unit 
 | `quantum_safe_signature_required` | - | The origin is quantum-safe pinned and no verified signature in a quantum-safe algorithm has allowlist standing. Decision.QuantumSafePinnedBy names the key id of the entry that created the pin (SPEC.md §16.2b, C27). | SPEC §16.2b |
 | `origin_unknown` | - | No origin could be derived, the allowlist pins some origin, and the consumer chose to refuse such a manifest (Options.RefuseUnknownOrigin). |  |
 | `declared_signature_missing` | - | The manifest declares that it is signed, it has no envelope, and the consumer chose to refuse such a manifest (Options.RequireDeclaredSignature). |  |
-| `manifest_model_missing` | - | The consumer chose a setting that limits by what the manifest declares (Options.CapExpired, Options.RequireDeclaredSignature) and no parsed manifest was given, so the setting cannot be applied. |  |
+| `manifest_model_missing` | - | The consumer chose a setting that limits by what the manifest declares (Options.CapExpired, Options.RequireDeclaredSignature, Options.CheckRollback) and no parsed manifest was given, so the setting cannot be applied. |  |
 | `retrieval_url_missing` | - | The origin has fetched evidence, the manifest has a serving.manifest list, and no retrieval URL was given to compare with it (SPEC.md §3.12, C22). | SPEC §3.12 |
 | `revoked_key_invalid` | - | An entry of Options.RevokedKeys names no key, or its public key is not in the encoding of any registered algorithm. It would match nothing, and the key it was meant for would stay accepted. |  |
 | `key_revoked` | - | A verified signature is from a key the consumer lists as revoked (Options.RevokedKeys). |  |
+| `rollback_suspected` | - | The signature is valid, and the consumer has accepted a newer manifest of the same project from the same origin and key: the version or the updated date is older than the last one seen, or it is missing and was there before (Options.CheckRollback, finding T3). | finding T3 |
+| `rollback_history_missing` | - | The rollback check was asked for and Input.Seen has no answer for a verified signature, or one that cannot be compared. "Not looked up" is never read as "not seen before". |  |
 | `no_verified_candidate` | - | The signature check reported the envelope as verified without a verified top-level signature. The signature package never does; the reason exists so that such a result fails. |  |
 | `key_not_allowlisted` | - | The signature verified and no allowlist entry equals it in key id, algorithm and public key. |  |
 | `key_out_of_scope` | - | The signature verified and equals an allowlist entry whose scope does not cover the origin. |  |
 | `serving_url_not_declared` | - | The manifest was retrieved over HTTP(S) from a URL that its serving.manifest list does not hold. The tier is capped at known (SPEC.md §3.12, C22). | SPEC §3.12 |
 | `serving_binding_unchecked` | - | The manifest was retrieved over HTTP(S) and no parsed manifest was given, so its serving.manifest list could not be read. The tier is capped at known. |  |
 | `manifest_expired` | - | The root temporal.valid_until of the manifest is in the past, or cannot be read, and the consumer chose to cap such a manifest (Options.CapExpired). |  |
+| `rollback_not_checked` | - | The consumer asked for the rollback check (Options.CheckRollback) and it could not be made: the origin is unknown, or the manifest has neither a version nor an updated date that compares. The tier is capped at known. |  |
 | `signature_candidate_unsupported` | warning | An additional signature is in an algorithm that is not registered or not implemented. It was not checked and has no part in the tier. It must be shown, never dropped (C25). |  |
 | `shared_component_key` | warning | Two signatures of the envelope hold the same Ed25519 key or the same ML-DSA key (RFC-0033 §5.3). | RFC-0033 §5.3 |
 | `origin_unknown_pins_not_applied` | warning | No origin could be derived and the allowlist has scopes, so a manifest that should be pinned is not (SPEC.md §16.2). | SPEC §16.2 |
@@ -911,7 +915,7 @@ Why `dkcp mcp` does not open a manifest, and what it warns of when it opens or s
 
 ## The usage log
 
-Why the usage database cannot be read or written, or an event is not recorded: `dkcp stats` and the recorder of `dkcp mcp`. Declared in `cmd/dkcp/internal/usage`.
+Why the usage database cannot be read or written, or an event is not recorded: `dkcp stats`, and the usage log of `dkcp mcp` and `dkcp render`. Declared in `cmd/dkcp/internal/usage`.
 
 | Code | Severity | Meaning | See |
 |---|---|---|---|
@@ -925,3 +929,18 @@ Why the usage database cannot be read or written, or an event is not recorded: `
 | `usage_event_invalid` | - | An event lacks a required value or holds a value outside its range. |  |
 | `usage_queue_full` | - | The event was dropped because the queue was full. |  |
 | `usage_closed` | - | The recorder was closed before the event arrived. |  |
+
+## The state of the rollback check
+
+Why no manifest is judged when the rollback check is on: `dkcp render` and `dkcp mcp` with `--rollback-check`. The reason of an older manifest is `rollback_suspected`, in the list Trust. Declared in `cmd/dkcp/internal/truststate`.
+
+| Code | Severity | Meaning | See |
+|---|---|---|---|
+| `trust_state_unusable` | - | The state cannot be opened, read or written: a directory that cannot be made, a file without permission, a full disk, or a path in $DKCP_TRUST_STATE that is not absolute. |  |
+| `trust_state_damaged` | - | The file is not a state of the rollback check, or is one that is damaged: another database, a file that is no database, a value that cannot be compared, or a size above the limit. The command changes nothing in it. Restore it from a backup, or move it away to start with an empty state. |  |
+| `trust_state_newer` | - | The file was written by a newer version of dkcp, whose rules this one does not know. |  |
+| `trust_state_busy` | - | Another process held the state locked for longer than the command waits. Trying again can succeed. |  |
+| `trust_state_full` | - | The state has the largest number of histories it may hold: 10,000, and 5,000 when the new one is of a key without standing in the allowlist, so that strangers' keys leave room for the keys you trust. The command never drops one to make room, because a dropped history is a manifest that can be rolled back. |  |
+| `trust_state_in_manifest_tree` | - | The file that $DKCP_TRUST_STATE names is inside the directory of the manifest. Whoever writes the manifest would then choose what it is compared with. |  |
+| `trust_state_cancelled` | - | The command was interrupted before the decision was stored. |  |
+| `trust_state_created` | - | CodeCreated is a warning: there was no state, and an empty one was created. This manifest was compared with nothing. When it is not the first run with the check, the state was lost. |  |

@@ -30,8 +30,10 @@ func statsCommand() *Command { return newStatsCommand(time.Now) }
 // output is the same lines without the terminal colours. Characters in
 // stored values that act on a terminal are escaped in both, see [printable].
 func newStatsCommand(now func() time.Time) *Command {
-	const statsHelp = `The statistics are read from the usage database, which a server with its
-usage log on writes. The command only reads it.
+	const statsHelp = `The statistics are read from the usage database, which dkcp mcp and dkcp render
+write when their usage log is on. The command only reads it. The renders are
+counted only when there are any. A render has no project, so --project does not
+limit their number.
 
 A usage database that does not exist is an answer, not a missing file: it
 says that nothing has been recorded, and the exit code is 1. A database
@@ -251,7 +253,7 @@ func writeStatsText(t terminal, period statsPeriod, s usage.Stats) {
 		label = fmt.Sprintf("last %d days", period.days)
 	}
 	t.printf("\nKCP Usage Statistics (%s)\n\n", label)
-	if s.TotalEvents == 0 && s.Grants.Requests == 0 {
+	if s.TotalEvents == 0 && s.Grants.Requests == 0 && s.Renders == nil {
 		t.printf("  No usage events in this period.\n\n")
 		return
 	}
@@ -261,6 +263,9 @@ func writeStatsText(t terminal, period statsPeriod, s usage.Stats) {
 		t.printf("  Tokens saved:    %s\n", shortCount(s.TokensSaved))
 	} else {
 		t.printf("  Tokens saved:    N/A (add hints.token_estimate to knowledge.yaml)\n")
+	}
+	if r := s.Renders; r != nil {
+		t.printf("  Renders:         %d (%d refused, %s held back)\n", r.Total, r.Failed, plural(int(r.FieldsQuarantined), "field"))
 	}
 	if len(s.Projects) > 1 {
 		t.printf("  Projects:        %s\n", printable(strings.Join(s.Projects, ", ")))

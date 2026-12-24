@@ -14,6 +14,8 @@ import (
 	"path/filepath"
 	"time"
 	"unicode/utf8"
+
+	"github.com/descoped/dkcp/cmd/dkcp/internal/sqlitefile"
 )
 
 // HashPrefix starts a query that is stored as a keyed hash and not as text.
@@ -115,7 +117,7 @@ func createSalt(path, line string) error {
 		return nil
 	}
 
-	f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, fileMode)
+	f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, sqlitefile.FileMode)
 	switch {
 	case errors.Is(err, fs.ErrExist):
 		return nil

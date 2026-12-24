@@ -41,7 +41,7 @@ It implements the upstream format and does not fork it: a manifest written by dk
 | `dkcp keygen --algorithm <name> --out <file>` | Generates a signing key pair. |
 | `dkcp sign [file] --key <file>` | Writes the signature envelope `<file>.sig`. Refuses an invalid manifest, a stale `content_hash` and a unit nobody has reviewed. |
 | `dkcp verify [file] --key <file>` | Verifies the signature envelope against the public keys given. |
-| `dkcp render [file]` | Writes the trusted render: what an agent reads in place of the manifest, with every text checked and each unit marked load eligible or not. `--check <file>` compares with an earlier render. |
+| `dkcp render [file]` | Writes the trusted render: what an agent reads in place of the manifest, with every text checked and each unit marked load eligible or not. `--check <file>` compares with an earlier render. `--rollback-check` refuses an older manifest. |
 | `dkcp federation [file]` | Reports the manifests that the `manifests` block declares: the state of each, its version pin, where it was read from and its own trust tier. Reads local mirrors only; `--fetch` opens the network, for a manifest that you trust. |
 | `dkcp explain <code>` | Says what a diagnostic code means. |
 | `dkcp stats` | Shows usage statistics from the usage log. |
@@ -102,12 +102,39 @@ What the server does:
   `unit_restriction_not_cleared` for a restriction such as `no-external-llm`, until `--respects-restriction <name>` says
   that the environment of the clients respects it.
 - **It hides what you tell it to**, on every path: `--agent-only`, `--sensitivity-max` and `--no-deprecated`.
+- **It can refuse an older manifest.** With `--rollback-check` it does not start on a signed manifest that is older than
+  one it accepted before; see below.
 - **It records nothing by default.** `--usage-log`, or the variable `KCP_USAGE_DB`, records searches and units read in
   a local database for `dkcp stats`. The text of a search is stored as a keyed hash unless you add `--usage-log-text`.
   A read of a unit with the restriction `no-logging` is not recorded.
 
 Over HTTP the server listens on loopback, and binds another address only with a bearer token. `dkcp help mcp` lists
 every flag.
+
+## Refusing an older manifest
+
+A valid signature says who published a manifest, not that it is the current one. With `--rollback-check`, `dkcp render`
+and `dkcp mcp` remember the version and the date of the newest signed manifest they accepted, for each origin, key and
+project, and refuse an older one with `rollback_suspected`.
+
+```sh
+dkcp render --rollback-check --origin github.com/acme/handbook
+```
+
+- **It is off by default**, because it writes `~/.kcp/dkcp-trust-state.db`. The variable `DKCP_TRUST_STATE` names another
+  file, by an absolute path, and turns the check on for both commands.
+- **It says when it could not check**: a manifest that is unsigned, has no known origin, or has neither a version nor a
+  date gives the warning `rollback_not_checked` and is not trusted. A new state gives `trust_state_created`.
+- **It never goes on without its state.** A state that is damaged, locked or not writable stops the command.
+- **To accept a publisher's step back**, repeat the command with `--accept-rollback sha256:<digest>`; the refusal prints
+  the digest. It accepts that one manifest, once.
+- **It does not see** two manifests with the same version and date, nor an old manifest signed with an earlier key.
+
+## Usage log of the render
+
+`dkcp render --usage-log`, or the variable `KCP_USAGE_DB`, adds one row for each render to the usage database: the
+digest, origin and tier of the manifest, the counters, and where a field was held back and why. It stores no text of the
+manifest. `dkcp stats` counts the renders.
 
 ## Layout
 

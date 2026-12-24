@@ -95,6 +95,9 @@ const (
 	// lies in the directory tree of the manifest it would judge. The tree is
 	// written by the party that is judged.
 	CodeAllowlistInManifestTree = "allowlist_in_manifest_tree"
+	// CodeRollbackAcceptMismatch: --accept-rollback names the digest of
+	// another manifest than the one there is now. Nothing was accepted.
+	CodeRollbackAcceptMismatch = "rollback_accept_mismatch"
 	// CodeRenderDiffers: the file given to render --check is not the render
 	// of the manifest.
 	CodeRenderDiffers = "render_differs"

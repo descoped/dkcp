@@ -612,6 +612,17 @@ All notable changes to this project are recorded here. The format follows
   freshness policy allows.
 - `dkcp validate`: the counts, and with `--strict` the verdict, come from everything that was found, also when
   `--max-diagnostics` shortens the list. The limit now holds for the whole list, and errors are listed first.
+- `dkcp render --rollback-check` and `dkcp mcp --rollback-check`: refuse a signed manifest that is older than one accepted
+  before from the same origin and key (`rollback_suspected`). Off by default; the variable `DKCP_TRUST_STATE` turns it on
+  and names the state file, which is `~/.kcp/dkcp-trust-state.db` otherwise. `dkcp render --accept-rollback <digest>`
+  accepts one older manifest. A state that cannot be used stops the command (`trust_state_damaged`, `trust_state_busy`,
+  `trust_state_newer`, `trust_state_full`, `trust_state_unusable`, `trust_state_in_manifest_tree`).
+- `dkcp render --json`: `trust.rollback` says what the check found: `off`, `not_checked`, `first_seen` or `not_older`.
+- `trust`: `Options.CheckRollback`, `Input.Seen`, `Decision.Histories`, `Decision.Rollback` and the type `Seen`, the pure
+  rule of the rollback check, with 38 proposed vectors and the findings TR24 to TR29.
+- `dkcp render --usage-log`: records each render in the usage database (`render_events` and `quarantine_events` of SPEC
+  §17), also when `KCP_USAGE_DB` is set. No text of the manifest is stored, and a log that fails is a warning.
+- `dkcp stats`: counts the renders of the period, as `renders` with `--json`. The output without renders is unchanged.
 - `diag.Collector.Shortened`, and `Complete`, `Settled`, `Limited`, `Unread` and `Digest` on `sync.Plan`.
 
 Corrections after a review of `sync`, `yamledit`, `scaffold` and `drift`

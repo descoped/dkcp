@@ -5,19 +5,13 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
-	"io/fs"
 	"os"
 	"path/filepath"
 	"sync"
 	"sync/atomic"
 	"time"
-)
 
-// Modes of what the recorder creates. An existing file or directory keeps
-// the mode it has: it may belong to another program's installation.
-const (
-	dirMode  fs.FileMode = 0o700
-	fileMode fs.FileMode = 0o600
+	"github.com/descoped/dkcp/cmd/dkcp/internal/sqlitefile"
 )
 
 const insertSQL = `INSERT INTO usage_events
@@ -39,7 +33,7 @@ type Log struct {
 	// mu guards closed and the closing of queue against Record.
 	mu     sync.RWMutex
 	closed bool
-	queue  chan row
+	queue  chan entry
 	done   chan struct{} // closed when the writer goroutine has returned
 
 	accepted, written, dropped, failed atomic.Int64
@@ -109,7 +103,7 @@ func Open(ctx context.Context, cfg Config) (*Log, error) {
 		return nil, cancelled(err)
 	}
 
-	if err := os.MkdirAll(filepath.Dir(cfg.Path), dirMode); err != nil {
+	if err := os.MkdirAll(filepath.Dir(cfg.Path), sqlitefile.DirMode); err != nil {
 		return nil, errorf(CodeDatabaseUnusable, err, "cannot create the directory of the usage database")
 	}
 	// The salt comes before the database file, so that a configuration that
@@ -118,8 +112,8 @@ func Open(ctx context.Context, cfg Config) (*Log, error) {
 	if err != nil {
 		return nil, err
 	}
-	if err := createFile(cfg.Path); err != nil {
-		return nil, err
+	if err := sqlitefile.Create(cfg.Path); err != nil {
+		return nil, errorf(CodeDatabaseUnusable, err, "cannot create the usage database")
 	}
 	// From here on a failure leaves the file where it is, even when this
 	// call created it: another process may have opened it since, and its
@@ -128,27 +122,10 @@ func Open(ctx context.Context, cfg Config) (*Log, error) {
 	return open(ctx, cfg, query)
 }
 
-// createFile creates an empty file with mode 0600 at path, unless a file is
-// there. SQLite would create the file itself, but with the mode the
-// process's umask gives, usually world-readable; an empty file is a valid
-// empty database, and SQLite gives the -wal and -shm files the mode of the
-// database file.
-func createFile(path string) error {
-	f, err := os.OpenFile(path, os.O_RDWR|os.O_CREATE|os.O_EXCL, fileMode)
-	switch {
-	case err == nil:
-		return f.Close()
-	case errors.Is(err, fs.ErrExist):
-		return nil
-	default:
-		return errorf(CodeDatabaseUnusable, err, "cannot create the usage database")
-	}
-}
-
 func open(ctx context.Context, cfg Config, query func(string) string) (_ *Log, err error) {
 	// BEGIN IMMEDIATE takes the write lock at the start of a transaction, so
 	// a second writer waits for busy_timeout instead of failing halfway.
-	name, err := dsn(cfg.Path, busyParam(cfg.BusyTimeout), "_txlock=immediate")
+	name, err := dsn(cfg.Path, sqlitefile.BusyTimeout(cfg.BusyTimeout), "_txlock=immediate")
 	if err != nil {
 		return nil, err
 	}
@@ -173,7 +150,7 @@ func open(ctx context.Context, cfg Config, query func(string) string) (_ *Log, e
 		insert: insert,
 		now:    cfg.Now,
 		query:  query,
-		queue:  make(chan row, cfg.QueueSize),
+		queue:  make(chan entry, cfg.QueueSize),
 		done:   make(chan struct{}),
 	}
 	go l.run()
@@ -225,7 +202,7 @@ func tryPrepare(ctx context.Context, db *sql.DB) (*sql.Stmt, error) {
 	switch {
 	case err == nil:
 		return insert, nil
-	case isBusy(err):
+	case sqlitefile.IsBusy(err):
 		return nil, errorf(CodeDatabaseBusy, err, "cannot read the tables of the usage database")
 	default:
 		return nil, errorf(CodeSchemaMismatch, err, "the usage_events table does not accept the event's columns")
@@ -305,13 +282,24 @@ func (l *Log) Record(ctx context.Context, e Event) error {
 	if err != nil {
 		return err
 	}
+	return l.enqueue(entry{event: r})
+}
+
+// entry is what waits in the queue: a render when render is set, and else a usage event.
+type entry struct {
+	event  row
+	render *RenderEvent
+}
+
+// enqueue puts e in the queue, or drops it when the queue is full.
+func (l *Log) enqueue(e entry) error {
 	l.mu.RLock()
 	defer l.mu.RUnlock()
 	if l.closed {
 		return ErrClosed
 	}
 	select {
-	case l.queue <- r:
+	case l.queue <- e:
 		l.accepted.Add(1)
 		return nil
 	default:
@@ -323,7 +311,7 @@ func (l *Log) Record(ctx context.Context, e Event) error {
 // run is the writer goroutine. It ends when the queue is closed and empty.
 func (l *Log) run() {
 	defer close(l.done)
-	batch := make([]row, 0, cap(l.queue))
+	batch := make([]entry, 0, cap(l.queue))
 	for r := range l.queue {
 		batch = append(batch[:0], r)
 	fill:
@@ -347,7 +335,7 @@ func (l *Log) run() {
 // in memory without bound. The wait for another writer's lock is bounded by
 // the busy timeout, which is why no context is needed here; Close must be
 // able to drain after the server's own context has ended.
-func (l *Log) write(batch []row) {
+func (l *Log) write(batch []entry) {
 	err := l.writeTx(context.Background(), batch)
 	if err != nil {
 		l.failed.Add(int64(len(batch)))
@@ -359,14 +347,21 @@ func (l *Log) write(batch []row) {
 	l.written.Add(int64(len(batch)))
 }
 
-func (l *Log) writeTx(ctx context.Context, batch []row) error {
+func (l *Log) writeTx(ctx context.Context, batch []entry) error {
 	tx, err := l.db.BeginTx(ctx, nil)
 	if err != nil {
 		return err
 	}
 	defer tx.Rollback() // no effect after Commit
 	stmt := tx.StmtContext(ctx, l.insert)
-	for _, r := range batch {
+	for _, e := range batch {
+		if e.render != nil {
+			if err := insertRender(ctx, tx, e.render); err != nil {
+				return err
+			}
+			continue
+		}
+		r := e.event
 		if _, err := stmt.ExecContext(ctx, r.Timestamp, r.EventType, r.Project, r.Query, r.UnitID,
 			r.ResultCount, r.TokenEstimate, r.ManifestTokenTotal, r.CorrelationID, r.SessionID); err != nil {
 			return err
