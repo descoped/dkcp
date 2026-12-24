@@ -99,9 +99,20 @@ All notable changes to this project are recorded here. The format follows
   `--origin` takes the normal form of an origin or the URL of the remote, as in `dkcp render`.
 - `dkcp mcp` logs a change of the manifest, its envelope or the allowlist once (`manifest_changed`,
   `envelope_changed`, `allowlist_changed`) and keeps serving the version it judged until a restart.
-- `dkcp mcp` does not resolve `composition` or `manifests` yet. It serves the manifest's own units and reports
-  `composition_not_resolved` or `federation_not_resolved` at the start, as a warning of `list_manifests` and in the
-  manifest index. `search_knowledge` warns of a composition too, as `dkcp query` does.
+- `dkcp mcp` does not resolve `manifests` yet. It serves the units of its manifest and reports
+  `federation_not_resolved` at the start, as a warning of `list_manifests` and in the manifest index.
+- `dkcp query` and `dkcp mcp` answer from the composed manifest: includes, prefixes, overrides and excludes apply. A
+  composition that fails gives no answer: `dkcp mcp` does not start and `dkcp query` refuses, with the code of the
+  composition error. New flag `--root` for both, as in `dkcp render`. The code `composition_not_resolved` is gone.
+- A result of `dkcp query --json` and every answer of `dkcp mcp` about an included unit has the new member
+  `included_from`, the manifest that declares the unit; the server adds `include_integrity`.
+- `dkcp mcp` reads the content of an included unit below the directory of its own manifest. In a `trusted` manifest it
+  refuses the content of an include without a verified `manifest_hash` (`unit_include_unverified`); below that tier it
+  shows such a unit as `unsigned`. A skill or a playbook of an include is refused (`unit_include_grant`).
+- `dkcp mcp` logs a change of an included manifest (`manifest_changed`), as it does for the manifest itself.
+- `trust`: `Decision.ForIncluded`, `Decision.LoadIncluded`, `Decision.IncludedTier` and `IncludeReasons`, the one rule for
+  a unit of an included manifest. `dkcp render` uses it, and refuses the content of an included unit that is a symbolic
+  link out of the directory of its manifest. Proposed vectors (14 cases).
 - `dkcp mcp` names why the content of a unit is refused: the client gets the code, such as `content_hash_mismatch`,
   `content_not_found` or `kind_requires_grant`, and no path. Every one of them was `content_unavailable`.
 - `dkcp mcp` shows the warnings of the query engine, such as `manifest_not_for_match`, in the answer of
@@ -520,8 +531,7 @@ All notable changes to this project are recorded here. The format follows
   says why each matched. A question is scored by `guarded` and `--term` by `baseline`; `--scorer` chooses. Every
   field of the query request has a flag, `--show-excluded` lists what was left out, and `--json` prints the response
   of the `query` package. Exit code 1 means that no unit answers (`no_results`). A manifest with an error is not
-  queried (`manifest_invalid`, exit code 2). A manifest that includes others is queried without them, with the
-  warning `composition_not_resolved`. The command makes no trust decision.
+  queried (`manifest_invalid`, exit code 2). The command makes no trust decision.
 - `validate`: `file_checks_skipped` and `root_unusable` are listed whatever `MaxDiagnostics` is, from a limit of 3
   (`diag.Collector.AddNotice`). A manifest with many warnings could push them out of the list.
 - The interoperability report ([`docs/interop-report.md`](docs/interop-report.md)): dkcp is a subject of its own

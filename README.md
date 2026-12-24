@@ -89,8 +89,11 @@ What the server does:
   allowlist of signing keys, `~/.kcp/trusted-keys.yaml` or `--allowlist`. `--require-trusted` refuses the other tiers.
 - **It serves the version it judged.** A unit whose file no longer has its declared `content_hash` is refused. After a
   change to the manifest, restart the server; until then it logs `manifest_changed`.
-- **It serves the units of that manifest only.** Units from `composition` and `manifests` are not loaded yet; the
-  server says so when it starts and in the warnings of `list_manifests`.
+- **It serves the composed manifest.** The manifests that `composition` includes are read once, at the start, from the
+  directory of the manifest or from the one `--root` names. When the composition fails, the server does not start. A unit
+  of an include names its manifest in `included_from`. When the include has no `manifest_hash`, a `trusted` manifest does
+  not serve the content of its units, and any other manifest serves it with the trust tier `unsigned`. Units from
+  `manifests` (federation) are not loaded yet; the server says so when it starts and in the warnings of `list_manifests`.
 - **It hides what you tell it to**, on every path: `--agent-only`, `--sensitivity-max` and `--no-deprecated`.
 - **It records nothing by default.** `--usage-log`, or the variable `KCP_USAGE_DB`, records searches and units read in
   a local database for `dkcp stats`. The text of a search is stored as a keyed hash unless you add `--usage-log-text`.

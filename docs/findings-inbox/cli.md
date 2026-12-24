@@ -248,15 +248,18 @@ Section 2 lists where the API of a core package made a command awkward.
   manifest the file includes, and the answer looks complete. It can be wrong in the other direction too: a local
   unit superseded by a unit of an include (`SPEC.md:1265`) is returned as current, because its successor is not
   known.
-- **What dkcp does.** `dkcp query` does not resolve a composition yet. Every answer from a manifest with
-  `composition.includes`, or with a composition that cannot be read, carries the warning
-  `composition_not_resolved`. The exit code is that of the answer for the units the command has: a warning never
-  changes one.
-- **Proposed change.** In §15.1: "A query is evaluated over the composed manifest (§3.11). A processor that does
-  not resolve composition MUST say so in its response when the manifest has includes." The response needs a place
-  for warnings (Q10).
-- **Pinned by.** `TestQuerySaysThatACompositionIsNotResolved`. No query case yet: a case is one manifest file, and
-  the expected answer needs the included files.
+- **What dkcp does.** `dkcp query` resolves the composition from the bytes it read and queries the composed
+  manifest. A result of an included unit names the manifest that declares it, in `included_from` (MC10). A
+  composition that fails gives no answer, with the code of the composition error. The exit code is 2 for every
+  such error, also for one that the manifests cause themselves (a cycle, a hash that does not match): 1 is the
+  answer that no unit fits the question, and a script that reads it must not take a broken include for that.
+  `dkcp mcp` and `dkcp render` are asked about the manifest itself, and exit with 1 for those. An include
+  without a `manifest_hash` is not reported: the command makes no trust decision.
+- **Proposed change.** In §15.1: "A query is evaluated over the composed manifest (§3.11). When the composition
+  fails, the query is refused. A processor that does not resolve composition MUST say so in its response when the
+  manifest has includes." The response needs a place for warnings (Q10).
+- **Pinned by.** `TestQueryCompositionCases`, which runs the cases of `conformance/proposed/composition/` through the
+  command, `TestQueryAnswersFromTheComposedManifest` and `TestCompositionThatFailsGivesNoAnswer`.
 
 ### CL13. A filter or a term that is written and empty (priority 2, adds to Q10 and Q12)
 
