@@ -88,6 +88,7 @@ just docs-check                  # language, headings, page titles, links, front
 just generate && just manifest   # generated pages, hashes in knowledge.yaml
 just check
 pnpm --dir site build && pnpm --dir site check-links
+pnpm --dir site check:screens   # phones, tablets and desktops, portrait and landscape, WebKit and Chromium
 ```
 
 CI runs `just docs-check` for each pull request that changes `README.md`, `docs/`, `site/` or this skill. It fails on:
@@ -100,6 +101,8 @@ CI runs `just docs-check` for each pull request that changes `README.md`, `docs/
 The scripts detect known faults only. Consistency rule: **when the owner rejects a phrase, add it to "Rejected phrases"
 in the same pull request and correct every page with the same pattern.**
 
+- **Safari on an iPhone:** the WebKit of `check:screens` has no notch and does not enlarge text. After a change of the
+  header, the menu or the page width, also look at the page in an iPhone simulator, in portrait and landscape.
 - **Landing page:** run `scripts/measure.js` in the browser at 1657, 1280, 820 and 390 pixels. `over` must be 0. Every
   code block must report `fits` at the three wide sizes.
 - **Changed pages:** view in light and dark, wide and narrow.

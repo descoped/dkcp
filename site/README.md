@@ -10,7 +10,12 @@ pnpm install
 pnpm dev           # http://localhost:3000
 pnpm build         # static files in out/, with the search index
 pnpm check-links   # every link and anchor in out/
+pnpm check:screens # layout, menu and search on phones, tablets and desktops
 ```
+
+`pnpm check:screens` tests the files in `out/` in portrait and landscape, in WebKit (the engine of Safari) and Chromium.
+Install the browsers once with `pnpm exec playwright-core install --only-shell chromium webkit`. `pnpm check:screens
+<directory>` also writes screenshots.
 
 `pnpm dev` caches the Markdown files. Restart it after a change in `docs/` or `content/`.
 

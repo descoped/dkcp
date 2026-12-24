@@ -1,7 +1,8 @@
 name: site
 
-# Checks the language and the links of the documentation, builds the website (site/) and checks its links. A push to main
-# also deploys it to GitHub Pages at https://dkcp.descoped.io. The source of Pages is GitHub Actions.
+# Checks the language and the links of the documentation, builds the website (site/), and checks its links, and its layout
+# and menu on phones, tablets and desktops. A push to main also deploys it to GitHub Pages at https://dkcp.descoped.io.
+# The source of Pages is GitHub Actions.
 
 on:
   push:
@@ -55,6 +56,9 @@ jobs:
       - run: pnpm check-links
         env:
           KRANTHO_SITE_BASE_URL: https://dkcp.descoped.io
+      # Phones, tablets and desktops, upright and sideways, in the engines of Safari and Chrome.
+      - run: pnpm exec playwright-core install --with-deps --only-shell chromium webkit
+      - run: pnpm check:screens
       - if: github.ref == 'refs/heads/main'
         uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf  # v5.0.1
         with:
