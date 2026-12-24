@@ -80,15 +80,47 @@ func manifestArgument(positional []string) (string, *refusal) {
 // see the validate command.
 func limitFlags(fs *flag.FlagSet) func() (validate.FileLimits, *refusal) {
 	entries := fs.Int("max-dir-entries", validate.DefaultMaxDirEntries, "the most directory entries listed. Raise it for a unit in a very large directory")
-	hashed := fs.Int64("max-hash-bytes", validate.DefaultMaxHashBytes, "the most `bytes` hashed for all units together. Raise it for a project with more content")
+	budget := budgetFlags(fs, "")
 	one := maxFileFlag(fs, "")
 	return func() (validate.FileLimits, *refusal) {
-		if *entries < 1 || *hashed < 1 {
-			return validate.FileLimits{}, refuse(ExitUsage, CodeUsage, "--max-dir-entries and --max-hash-bytes must be at least 1")
-		}
-		hasher, r := one()
-		return validate.FileLimits{MaxDirEntries: *entries, MaxHashBytes: *hashed, Hasher: hasher}, r
+		return fileLimits(*entries, budget, one)
 	}
+}
+
+// fileLimits reads the limits of the rules about files from their flags.
+func fileLimits(entries int, budget func() (*integrity.Budget, *refusal), one func() (integrity.Hasher, *refusal)) (validate.FileLimits, *refusal) {
+	if entries < 1 {
+		return validate.FileLimits{}, refuse(ExitUsage, CodeUsage, "--max-dir-entries must be at least 1")
+	}
+	all, r := budget()
+	if r != nil {
+		return validate.FileLimits{}, r
+	}
+	hasher, r := one()
+	return validate.FileLimits{MaxDirEntries: entries, MaxHashBytes: all.MaxBytes, MaxHashEntries: all.MaxEntries, Hasher: hasher}, r
+}
+
+// budgetFlags declares the limits on what is read to hash the content of all
+// units together. Every command that hashes the units of a manifest has them,
+// because a command over the budget has no answer until it is raised. prefix
+// goes before the text of each flag.
+func budgetFlags(fs *flag.FlagSet, prefix string) func() (*integrity.Budget, *refusal) {
+	size := fs.Int64("max-hash-bytes", integrity.DefaultMaxRunBytes, prefix+"the most `bytes` hashed for all units together. Raise it for a project with more hashed content")
+	entries := fs.Int("max-hash-entries", integrity.DefaultMaxRunEntries, prefix+"the most entries (files, directories and links) hashed for all directory units together. Raise it for a project with more files in such units")
+	return func() (*integrity.Budget, *refusal) {
+		if *size < 1 || *entries < 1 {
+			return nil, refuse(ExitUsage, CodeUsage, "--max-hash-bytes and --max-hash-entries must be at least 1")
+		}
+		return &integrity.Budget{MaxBytes: *size, MaxEntries: *entries}, nil
+	}
+}
+
+// budgetFlag names the flag that raises a limit of the budget.
+func budgetFlag(limit integrity.Limit) string {
+	if limit == integrity.LimitEntries {
+		return "--max-hash-entries"
+	}
+	return "--max-hash-bytes"
 }
 
 // maxFileFlag declares the limits on the content of one unit: the bytes of
@@ -109,7 +141,7 @@ func maxFileFlag(fs *flag.FlagSet, prefix string) func() (integrity.Hasher, *ref
 }
 
 // notReadHelp tells a person what to do about content that was not read.
-const notReadHelp = "raise the limit the diagnostics name (--max-file-bytes, --max-unit-entries, --max-hash-bytes or --max-dir-entries), or make the file readable"
+const notReadHelp = "raise the limit the diagnostics name (--max-file-bytes, --max-unit-entries, --max-hash-bytes, --max-hash-entries or --max-dir-entries), or make the file readable"
 
 // hashPolicies are the values of --hashes.
 var hashPolicies = map[string]sync.HashPolicy{"all": sync.HashAll, "existing": sync.HashExisting}

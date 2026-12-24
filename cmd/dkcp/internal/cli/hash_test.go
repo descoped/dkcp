@@ -5,13 +5,16 @@ import (
 	"crypto/sha512"
 	"encoding/hex"
 	"encoding/json"
+	"fmt"
 	"os"
+	"slices"
 	"sort"
 	"strings"
 	"testing"
 
 	"github.com/descoped/dkcp/diag"
 	"github.com/descoped/dkcp/integrity"
+	"github.com/descoped/dkcp/signature"
 )
 
 // directoryDigest computes the digest of a directory unit from the text of
@@ -109,6 +112,61 @@ func TestHashNeverReadsOutsideTheRoot(t *testing.T) {
 	}
 	if got := strings.Count(errOut, " ["+integrity.CodeEscapesRoot+"]\n"); got != wantErrors || strings.Contains(errOut, sha256Hex("outside the root\n")) {
 		t.Errorf("stderr %q", errOut)
+	}
+}
+
+// Rule: the work of every command that hashes the units of a manifest is
+// bounded over all units, by bytes and by directory entries. One directory
+// that many units name is read once. Over the budget no command says that a
+// hash was verified, no file is written, and the message names the flag that
+// raises the limit.
+func TestHashBudgetOfTheCommands(t *testing.T) {
+	signedProject(t, signature.EdDSA)
+	inA, inB := map[string]string{"1": "ab", "2": ""}, map[string]string{"1": "", "2": "", "3": ""}
+	for name, content := range inA {
+		writeFile(t, "a/"+name, content)
+	}
+	for name, content := range inB {
+		writeFile(t, "b/"+name, content)
+	}
+	var b strings.Builder
+	b.WriteString("kcp_version: \"0.34\"\nproject: p\nversion: 1.0.0\nunits:\n")
+	for i, dir := range []string{"a", "a", "a", "b", "b"} {
+		digest := directoryDigest(map[string]map[string]string{"a": inA, "b": inB}[dir])
+		fmt.Fprintf(&b, "  - {id: u%d, path: %s/, intent: \"What is it?\", scope: global, audience: [agent], content_hash: {algorithm: sha256, value: \"%s\"}}\n", i, dir, digest)
+	}
+	writeFile(t, "knowledge.yaml", b.String())
+
+	for _, c := range []struct {
+		args []string
+		code string
+	}{
+		{[]string{"hash", "--check"}, integrity.CodeBudgetExceeded},
+		{[]string{"sign", "--key", "key.pem", "--out", "out.sig"}, integrity.CodeBudgetExceeded},
+		{[]string{"render", "--out", "out.yaml"}, string(diag.RenderHashBudgetExceeded)},
+		{[]string{"validate", "--check-files"}, string(diag.FileChecksSkipped)},
+		{[]string{"sync", "--write"}, string(diag.FileChecksSkipped)},
+	} {
+		for _, limit := range []struct {
+			flag, fits, over string
+		}{{"--max-hash-entries", "5", "4"}, {"--max-hash-bytes", "3", "1"}} {
+			with := func(value string) []string { return append(slices.Clone(c.args), limit.flag, value) }
+			if code, out, errOut := run(t, with(limit.fits)...); code != ExitOK {
+				t.Errorf("%v: exit %d, %q, %q", with(limit.fits), code, out, errOut)
+			}
+			os.Remove("out.sig")
+			os.Remove("out.yaml")
+			code, out, errOut := run(t, with(limit.over)...)
+			if code != ExitUsage || strings.Contains(out, "verified\n") || !strings.HasSuffix(errOut, " ["+c.code+"]\n") {
+				t.Errorf("%v: exit %d, %q, %q", with(limit.over), code, out, errOut)
+			}
+			if c.code != string(diag.FileChecksSkipped) && (out != "" || !strings.Contains(errOut, limit.flag)) {
+				t.Errorf("%v: %q, %q", with(limit.over), out, errOut)
+			}
+			if exists("out.sig") || exists("out.yaml") {
+				t.Errorf("%v wrote a file", with(limit.over))
+			}
+		}
 	}
 }
 

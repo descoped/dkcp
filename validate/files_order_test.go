@@ -184,8 +184,8 @@ func TestLimitsSkipAndNeverChangeAnAnswer(t *testing.T) {
 	limits := []struct {
 		name  string
 		files validate.FileLimits
-		// bytesOnly is true when only the budget of bytes is set low.
-		bytesOnly bool
+		// budgetOnly is true when only the budget for hashing is set low.
+		budgetOnly bool
 	}{
 		{"no limit of the run", validate.FileLimits{}, true},
 		{"1 byte", validate.FileLimits{MaxHashBytes: 1}, true},
@@ -194,6 +194,9 @@ func TestLimitsSkipAndNeverChangeAnAnswer(t *testing.T) {
 		{"11 bytes", validate.FileLimits{MaxHashBytes: 11}, true},
 		{"16 bytes", validate.FileLimits{MaxHashBytes: 16}, true},
 		{"30 bytes", validate.FileLimits{MaxHashBytes: 30}, true},
+		{"1 hashed entry", validate.FileLimits{MaxHashEntries: 1}, true},
+		{"4 hashed entries", validate.FileLimits{MaxHashEntries: 4}, true},
+		{"7 hashed entries and 11 bytes", validate.FileLimits{MaxHashEntries: 7, MaxHashBytes: 11}, true},
 		{"1 entry", validate.FileLimits{MaxEntries: 1}, false},
 		{"3 entries", validate.FileLimits{MaxEntries: 3}, false},
 		{"2 directory entries", validate.FileLimits{MaxDirEntries: 2}, false},
@@ -260,7 +263,7 @@ func TestLimitsSkipAndNeverChangeAnAnswer(t *testing.T) {
 							if got[f] {
 								continue
 							}
-							if u.noRead && limit.bytesOnly {
+							if u.noRead && limit.budgetOnly {
 								t.Fatalf("%s: %v needs no content to be read and is missing\n%v", where, f, diags)
 							}
 							if f.code == diag.ContentHashMismatch || f.code == diag.ContentHashNotVerified {

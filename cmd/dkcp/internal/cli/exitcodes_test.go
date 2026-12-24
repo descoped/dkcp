@@ -4,6 +4,7 @@ import (
 	"database/sql"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -365,6 +366,19 @@ func TestExitCodeRule(t *testing.T) {
 	add("hash --check: content that does not exist", no, integrity.CodeNotFound, "hash", "--check", "gone.yaml")
 	add("sign: content over the size limit", no, CodeContentHashNotFresh, "sign", "--key", "key.pem", "big.yaml")
 	add("sign: content that does not exist", no, CodeContentHashNotFresh, "sign", "--key", "key.pem", "gone.yaml")
+
+	// Over the budget for all units there is no answer, not a "no".
+	writeFile(t, "wrong.yaml", projectManifest(contentHashLines("another text")...))
+	for _, file := range []string{"synced.yaml", "wrong.yaml"} {
+		add("hash --check: the budget is spent, "+file, cannot, integrity.CodeBudgetExceeded, "hash", "--check", "--max-hash-bytes", "1", file)
+		add("sign: the budget is spent, "+file, cannot, integrity.CodeBudgetExceeded, "sign", "--key", "key.pem", "--max-hash-bytes", "1", file)
+		add("render: the budget is spent, "+file, cannot, string(diag.RenderHashBudgetExceeded), "render", "--max-hash-bytes", "1", file)
+	}
+	for _, args := range [][]string{{"hash", "--check"}, {"sign", "--key", "key.pem"}, {"render"}, {"validate", "--check-files"}, {"sync"}} {
+		add(args[0]+": a budget of no bytes", cannot, CodeUsage, append(slices.Clone(args), "--max-hash-bytes", "0")...)
+		add(args[0]+": a budget of no entries", cannot, CodeUsage, append(slices.Clone(args), "--max-hash-entries", "0")...)
+	}
+	add("hash: a budget without --check", cannot, CodeUsage, "hash", "--max-hash-entries", "5", "docs")
 
 	writeFile(t, "marked.yaml", projectManifest(append(contentHashLines(unitContent), "x-dkcp-review: draft")...))
 	add("sign: a unit that nobody has reviewed", no, CodeUnitsNotReviewed, "sign", "--key", "key.pem", "marked.yaml")

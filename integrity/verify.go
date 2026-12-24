@@ -40,13 +40,20 @@ type Result struct {
 	Hints []string
 	// Err is the *Error when Status is StatusError, and nil otherwise.
 	Err error
-	// Bytes is the number of bytes read from files during the run, whether
-	// it ended in a digest or in an error. A caller that bounds the work of
-	// many runs adds it up.
-	Bytes int64
+	// Bytes is the number of bytes read from files during the run, and
+	// Entries the number of directory entries it listed, whether it ended
+	// in a digest or in an error. Both are 0 when Hasher.Budget had the
+	// result of an earlier run.
+	Bytes   int64
+	Entries int
+	// Size is the number of bytes the digest covers: the size of the file,
+	// or the sum for a directory. It is set for StatusVerified and
+	// StatusMismatch.
+	Size int64
 	// Opened describes the file or the directory the run hashed, taken from
 	// the handle it was read through. It is nil when the run ended before
-	// the unit was opened.
+	// the unit was opened. For a result that Hasher.Budget had kept it is
+	// what the earlier run opened, the same file or directory.
 	//
 	// The run resolves the unit path once, when it opens it. A caller that
 	// has looked at the path itself made another read of the file system,
@@ -65,8 +72,9 @@ func (r Result) Verified() bool { return r.Status == StatusVerified }
 // It returns StatusError, never a wrong StatusVerified, when the declared
 // digest is not well formed, when the content is missing, leaves the root or
 // exceeds a limit, when the content includes the manifest or its signature
-// file (CodeCoversManifest), and when ctx is cancelled before the digest is
-// complete (CodeCancelled). It does not panic on any input.
+// file (CodeCoversManifest), when ctx is cancelled before the digest is
+// complete (CodeCancelled), and when Hasher.Budget is spent
+// (CodeBudgetExceeded). It does not panic on any input.
 //
 // A mismatch carries HintCRLFSuspected when the content holds a text file
 // with CRLF line endings. For a directory the hint means some file under it
@@ -77,23 +85,18 @@ func (h Hasher) Verify(ctx context.Context, root *os.Root, unitPath string, decl
 	if err != nil {
 		return failed(Digest{}, err)
 	}
-	w, err := h.newWalker(ctx, root, unitPath, declared.Algorithm)
-	if err != nil {
-		return failed(declared, err)
+	out := h.hash(ctx, root, unitPath, declared.Algorithm, wantEither)
+	r := Result{Status: StatusVerified, Declared: declared, Observed: out.digest}
+	switch {
+	case out.err != nil:
+		r = failed(declared, out.err)
+	case out.digest != declared:
+		r.Status, r.Code = StatusMismatch, CodeMismatch
+		if out.crlf {
+			r.Hints = append(r.Hints, HintCRLFSuspected)
+		}
 	}
-	observed, seen, err := w.run(unitPath, wantEither)
-	if err != nil {
-		r := failed(declared, err)
-		r.Bytes, r.Opened = w.read, w.opened
-		return r
-	}
-	if observed == declared {
-		return Result{Status: StatusVerified, Declared: declared, Observed: observed, Bytes: w.read, Opened: w.opened}
-	}
-	r := Result{Status: StatusMismatch, Code: CodeMismatch, Declared: declared, Observed: observed, Bytes: w.read, Opened: w.opened}
-	if seen.crlf {
-		r.Hints = append(r.Hints, HintCRLFSuspected)
-	}
+	r.Bytes, r.Entries, r.Size, r.Opened = out.bytes, out.entries, out.size, out.opened
 	return r
 }
 

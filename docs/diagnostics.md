@@ -15,7 +15,7 @@ beside it may. Tests, CI scripts and other programs match the code.
   in [`spec-findings.md`](spec-findings.md).
 - Two packages may use one word for the same thing; such a code is listed under each.
 
-766 codes in 20 packages.
+767 codes in 20 packages.
 
 ## Reading and validating a manifest
 
@@ -246,7 +246,7 @@ The diagnostics of `dkcp validate`, from the packages `document`, `manifest` and
 | `render_composition_unresolved` | error | The manifest has a composition block and no resolved composition of exactly these bytes was given (SPEC §16.5, C15). | SPEC §16.5 |
 | `render_option_invalid` | error | An option of the render cannot be read, such as an instant that is no date or a sensitivity ceiling that is no level. |  |
 | `render_too_large` | error | The output is larger than the limit. |  |
-| `render_hash_budget_exceeded` | error | Checking the declared content hashes reads more bytes than the limit. |  |
+| `render_hash_budget_exceeded` | error | Checking the declared content hashes reads more bytes or directory entries than the limit. |  |
 | `render_cancelled` | error | The context of the render ended before every unit was judged. |  |
 | `unit_tier_below_trusted` | info | The manifest is not trusted, so no unit is eligible for standing context (SPEC §16.2). | SPEC §16.2 |
 | `unit_hash_required` | info | Eligibility needs a verified content hash and the unit declares none (SPEC §4.21.2, C14). | SPEC §4.21.2 |
@@ -299,6 +299,7 @@ Why a `content_hash` could not be computed or did not verify: `dkcp hash` and `d
 | `content_not_directory` | - | HashDir was given something that is not a directory. |  |
 | `content_name_not_utf8` | - | A file or directory name under a directory unit is not valid UTF-8, so its entry in the directory digest is not defined. |  |
 | `content_hash_cancelled` | - | The context of the run was cancelled or its deadline passed before the digest was complete. The error wraps ctx.Err(). |  |
+| `content_hash_budget_exceeded` | - | The content was not hashed, because the units of the run together need more than Hasher.Budget allows. It says nothing about the content. |  |
 | `content_unreadable` | - | Any other failure to read the content. |  |
 | `crlf_suspected` | hint | HintCRLFSuspected is attached to a mismatch when the content holds a text file with CRLF line endings: the likely cause is end-of-line conversion by version control (finding T2 in docs/spec-findings.md). | finding T2 |
 

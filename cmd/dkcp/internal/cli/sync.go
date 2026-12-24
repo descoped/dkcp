@@ -72,7 +72,7 @@ func newSyncCommand(now func() time.Time) *Command {
 	return &Command{
 		Name:    "sync",
 		Summary: "Bring the hashes, sizes and token estimates of a manifest up to date.",
-		Usage:   "[--write] [--hashes all|existing] [--json] [--max-dir-entries <n>] [--max-hash-bytes <n>] [--max-file-bytes <n>] [--max-unit-entries <n>] [knowledge.yaml]",
+		Usage:   "[--write] [--hashes all|existing] [--json] [--max-dir-entries <n>] [--max-hash-bytes <n>] [--max-hash-entries <n>] [--max-file-bytes <n>] [--max-unit-entries <n>] [knowledge.yaml]",
 		Run: func(app *App, fs *flag.FlagSet, args []string) int {
 			return runSync(app, fs, args, now)
 		},

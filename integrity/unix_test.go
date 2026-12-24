@@ -100,7 +100,7 @@ func TestEntrySwappedForNamedPipe(t *testing.T) {
 			}
 			done := make(chan error, 1)
 			go func() {
-				_, _, err := w.run(c.unit, wantEither)
+				_, err := w.run(c.unit, wantEither)
 				done <- err
 			}()
 			select {
@@ -217,7 +217,7 @@ func TestOneHandlePerLevelAndNoneLeftOpen(t *testing.T) {
 					}
 				}
 			}
-			_, _, err = w.run("unit", wantEither)
+			_, err = w.run("unit", wantEither)
 			if codeOf(err) != c.code {
 				t.Fatalf("error = %v, want code %q", err, c.code)
 			}

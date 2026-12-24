@@ -72,7 +72,7 @@ func newValidateCommand(now func() time.Time) *Command {
 	return &Command{
 		Name:    "validate",
 		Summary: "Validate a manifest against the rules of the specification.",
-		Usage:   "[--strict] [--json] [--max-diagnostics <n>] [--now <time>] [knowledge.yaml]\n       dkcp validate --check-files [--root <dir>] [--max-dir-entries <n>] [--max-hash-bytes <n>] [--max-file-bytes <n>] [--max-unit-entries <n>] [flags] [knowledge.yaml]",
+		Usage:   "[--strict] [--json] [--max-diagnostics <n>] [--now <time>] [knowledge.yaml]\n       dkcp validate --check-files [--root <dir>] [--max-dir-entries <n>] [--max-hash-bytes <n>] [--max-hash-entries <n>] [--max-file-bytes <n>] [--max-unit-entries <n>] [flags] [knowledge.yaml]",
 		Run: func(app *App, fs *flag.FlagSet, args []string) int {
 			strict := fs.Bool("strict", false, "fail on a warning too, and raise to an error the warnings for input that breaks a MUST of the specification (a duplicate unit id, an id or alias outside its pattern, a trigger list over its limits)")
 			asJSON := fs.Bool("json", false, "print one JSON document")
@@ -89,7 +89,7 @@ func newValidateCommand(now func() time.Time) *Command {
 			// error here and not a skipped check: "dkcp sync" can write the hash
 			// of a larger file, and it has to verify.
 			maxDirEntries := fs.Int("max-dir-entries", validate.DefaultMaxDirEntries, "with --check-files: the most directory entries listed. Raise it for a unit in a very large directory")
-			maxHashBytes := fs.Int64("max-hash-bytes", validate.DefaultMaxHashBytes, "with --check-files: the most `bytes` hashed for all units together. Raise it for a project with more hashed content")
+			budget := budgetFlags(fs, "with --check-files: ")
 			maxFile := maxFileFlag(fs, "with --check-files: ")
 			withHelp(fs, validateHelp+exitCodesHelp(
 				"the manifest is valid; with --check-files, and every file was checked",
@@ -115,16 +115,14 @@ func newValidateCommand(now func() time.Time) *Command {
 			switch {
 			case *maxDiags < minDiags:
 				return app.fail("validate", *asJSON, refuse(ExitUsage, CodeUsage, "--max-diagnostics must be at least %d", minDiags))
-			case !*checkFiles && (set["root"] || set["max-dir-entries"] || set["max-hash-bytes"] || set["max-file-bytes"] || set["max-unit-entries"]):
-				return app.fail("validate", *asJSON, refuse(ExitUsage, CodeUsage, "--root, --max-dir-entries, --max-hash-bytes, --max-file-bytes and --max-unit-entries need --check-files"))
+			case !*checkFiles && (set["root"] || set["max-dir-entries"] || set["max-hash-bytes"] || set["max-hash-entries"] || set["max-file-bytes"] || set["max-unit-entries"]):
+				return app.fail("validate", *asJSON, refuse(ExitUsage, CodeUsage, "--root, --max-dir-entries, --max-hash-bytes, --max-hash-entries, --max-file-bytes and --max-unit-entries need --check-files"))
 			case set["root"] && *rootDir == "":
 				return app.fail("validate", *asJSON, refuse(ExitUsage, CodeUsage, "--root is empty; leave it out for the directory of the manifest"))
-			case *maxDirEntries < 1 || *maxHashBytes < 1:
-				return app.fail("validate", *asJSON, refuse(ExitUsage, CodeUsage, "--max-dir-entries and --max-hash-bytes must be at least 1"))
 			case set["now"] && *nowFlag == "":
 				return app.fail("validate", *asJSON, refuse(ExitUsage, CodeUsage, "--now is empty; leave it out to judge by the current time"))
 			}
-			hasher, r := maxFile()
+			limits, r := fileLimits(*maxDirEntries, budget, maxFile)
 			if r != nil {
 				return app.fail("validate", *asJSON, r)
 			}
@@ -147,7 +145,7 @@ func newValidateCommand(now func() time.Time) *Command {
 				ctx, cancel := interruptContext()
 				defer cancel()
 				opts.Root, opts.ManifestPath, opts.Context = root, name, ctx
-				opts.Files = validate.FileLimits{MaxDirEntries: *maxDirEntries, MaxHashBytes: *maxHashBytes, Hasher: hasher}
+				opts.Files = limits
 			}
 			// A file over the limit is passed on one byte too long: the
 			// reader refuses it with the diagnostic too_large.

@@ -715,7 +715,7 @@ func TestCancellation(t *testing.T) {
 				cancel()
 			}
 		}
-		_, _, err = w.run("unit", wantEither)
+		_, err = w.run("unit", wantEither)
 		check(t, err, context.Canceled)
 		if opened != 2 || len(w.lines) != 0 {
 			t.Fatalf("the run went on: %d opens, %d entries", opened, len(w.lines))
@@ -791,8 +791,8 @@ func TestResultCountsBytesRead(t *testing.T) {
 		{"missing", Hasher{}, "none.md", StatusError, 0},
 		// The size is known before the file is read, so nothing is read.
 		{"file over the limit", Hasher{MaxFileSize: 4}, "big/a.md", StatusError, 0},
-		// The total is known only after the files are read.
-		{"directory over the total", Hasher{MaxTotalSize: 6}, "unit", StatusError, 7},
+		// The second file is over the total, and its size is known too.
+		{"directory over the total", Hasher{MaxTotalSize: 6}, "unit", StatusError, 2},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {

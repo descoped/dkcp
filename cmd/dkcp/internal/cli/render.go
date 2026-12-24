@@ -13,6 +13,7 @@ import (
 	"github.com/descoped/dkcp/cmd/dkcp/internal/composed"
 	"github.com/descoped/dkcp/compose"
 	"github.com/descoped/dkcp/diag"
+	"github.com/descoped/dkcp/integrity"
 	"github.com/descoped/dkcp/manifest"
 	"github.com/descoped/dkcp/render"
 	"github.com/descoped/dkcp/temporal"
@@ -58,6 +59,10 @@ because nobody knows where a render will be read.
 A manifest that includes others is rendered with their units. Each included
 manifest must lie below the directory of the manifest, or below --root. A unit
 of an include without a verified pin is a pointer.
+
+The content of a unit with a content_hash is read to verify the hash. When the
+units together need more than --max-hash-bytes or --max-hash-entries allow,
+nothing is rendered, with render_hash_budget_exceeded and exit code 2.
 
 With --check nothing is written: the render is compared with a file, byte for
 byte. With --json the command prints a report in place of the render.
@@ -125,6 +130,7 @@ func runRender(app *App, flags *flag.FlagSet, args []string) int {
 	outFile := flags.String("out", "", "write the render to this `file` (default: standard output)")
 	checkFile := flags.String("check", "", "compare the render with this `file` and exit with 1 when it differs")
 	asJSON := flags.Bool("json", false, "print a report of the render as one JSON document, not the render")
+	budget, oneUnit := budgetFlags(flags, ""), maxFileFlag(flags, "")
 	withHelp(flags, renderHelp+exitCodesHelp(
 		"the render was written; with --check, the file is the render",
 		"the manifest is refused: its trust tier is failed, it cannot be read, or an include does not match its pin; with --check also: the file differs"))
@@ -154,6 +160,14 @@ func runRender(app *App, flags *flag.FlagSet, args []string) int {
 		return fail(refuse(ExitUsage, CodeUsage, "--out names the manifest or its signature envelope"))
 	case set["allowlist"] && sameTarget(*outFile, *allowlistFile):
 		return fail(refuse(ExitUsage, CodeUsage, "--out names the allowlist"))
+	}
+	all, r := budget()
+	if r != nil {
+		return fail(r)
+	}
+	hasher, r := oneUnit()
+	if r != nil {
+		return fail(r)
 	}
 	var instant temporal.Bound
 	if set["as-of"] {
@@ -197,7 +211,8 @@ func runRender(app *App, flags *flag.FlagSet, args []string) int {
 	ctx, cancel := interruptContext()
 	defer cancel()
 	in := render.Input{Manifest: checked.m, Decision: decision, Root: root, ManifestPath: name, AllowlistName: allowlistName,
-		Options: render.Options{AsOf: instant, SensitivityMax: *sensitivity, ApprovedUnits: approved, RequireUnitHashes: *hashes}}
+		Options: render.Options{AsOf: instant, SensitivityMax: *sensitivity, ApprovedUnits: approved, RequireUnitHashes: *hashes,
+			Hasher: hasher, MaxHashBytes: all.MaxBytes, MaxHashEntries: all.MaxEntries}}
 	if decision.ServingAllowed() && composed.Needed(checked.m) {
 		in.Composition = composed.Compose(ctx, root, name, data)
 		for _, d := range in.Composition.Diagnostics {
@@ -297,6 +312,8 @@ func renderRefusal(path string, d trust.Decision, err error) *refusal {
 			reasons[i] = string(reason)
 		}
 		return refuse(ExitFindings, string(e.Code), "%s is refused and nothing is rendered: %s (%s)", path, d.Detail, strings.Join(reasons, ", "))
+	case diag.RenderHashBudgetExceeded:
+		return refuse(ExitUsage, string(e.Code), "%s: %s; raise %s or %s", path, e.Detail, budgetFlag(integrity.LimitBytes), budgetFlag(integrity.LimitEntries))
 	case diag.RenderManifestInvalid:
 		return refuse(ExitFindings, string(e.Code), "%s: %s", path, e.Detail)
 	case diag.RenderCompositionUnresolved:
