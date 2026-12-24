@@ -131,6 +131,14 @@ func TestHTTPCleanEndAfterTheDeadline(t *testing.T) {
 	if resp != nil || !errors.As(err, &fe) || fe.State != StateTimedOut {
 		t.Errorf("Fetch after the timeout of the fetcher: %v, %v", resp, err)
 	}
+	// also when the timer of the fetch is late. No other timer may end the
+	// request: when the client had one of its own and it came first, the
+	// clean end of the body was read while the context had not ended yet.
+	own.timeout += 2 * short
+	resp, err = own.Fetch(t.Context(), Request{URL: s.at("/stalls/knowledge.yaml")})
+	if resp != nil || !errors.As(err, &fe) || fe.State != StateTimedOut {
+		t.Errorf("Fetch with a late timer: %v, %v", resp, err)
+	}
 	// and for a caller that cancels, who gets cancelled and not a body.
 	ctx, cancel := context.WithCancel(t.Context())
 	time.AfterFunc(short, cancel)

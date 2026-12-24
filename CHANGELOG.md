@@ -263,6 +263,7 @@ All notable changes to this project are recorded here. The format follows
 - `manifest`: the doc comments of `EffectiveSensitivity` and `SensitivityForCeiling` say which to use: the first
   is the label of a unit (`restricted` when it cannot be read), the second the rank under a ceiling (above every
   ceiling when it cannot be read).
+- `federation`: a fetch has one timer. An answer that ended cleanly just after its time could be taken as in time.
 - `federation`: the declared graph of a `manifests` block (`Declare`) and its resolution (`Resolve`) from local
   mirrors, read through `os.Root`, and over HTTPS through `federation/netguard`. Every entry ends in one state with
   a stable code, in declaration order. Limits: depth 5, 50 manifests, 1 MiB, 10,000 units and 10 seconds per fetch.

@@ -906,7 +906,7 @@ func TestReviewModelFetcherKeepsTheLimitOfTheRequest(t *testing.T) {
 func TestReviewModelFetchOptionsAreUsed(t *testing.T) {
 	f := NewHTTPFetcher(FetchOptions{Timeout: 3 * time.Second, MaxRedirects: 7})
 	defer f.Close()
-	if f.timeout != 3*time.Second || f.client.Timeout != 3*time.Second {
+	if f.timeout != 3*time.Second || f.client.Timeout != 0 { // one timer, that of the context
 		t.Errorf("timeout %v, client %v", f.timeout, f.client.Timeout)
 	}
 	req, err := http.NewRequest(http.MethodGet, site("a"), nil)

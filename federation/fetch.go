@@ -216,6 +216,10 @@ func newHTTPFetcher(client *http.Client, maxRedirects int) *HTTPFetcher {
 	}
 	// No cookie is kept between requests, whatever the wrapped client does.
 	guarded.Jar = nil
+	// The time of a fetch has one timer, that of the context (Fetch). A
+	// second one in the client can fire first; the request then ends while
+	// the context says that there is time left.
+	guarded.Timeout = 0
 	return &HTTPFetcher{client: &guarded, timeout: client.Timeout}
 }
 
@@ -240,9 +244,9 @@ func (f *HTTPFetcher) Fetch(ctx context.Context, req Request) (*Response, error)
 		max = DefaultMaxBytes
 	}
 	// The timeout of the fetcher goes into the context, and the context is
-	// asked again when the body is complete (below). The timeout of the
-	// client does not hold that rule alone: it turns a read that fails
-	// into a timeout, and a read that ends cleanly has not failed.
+	// asked again when the body is complete (below). It is the only timer:
+	// a timeout of the client turns a read that fails into a timeout, but a
+	// read that ends cleanly has not failed.
 	if f.timeout > 0 {
 		var stop context.CancelFunc
 		ctx, stop = context.WithTimeout(ctx, f.timeout)
