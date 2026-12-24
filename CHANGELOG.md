@@ -136,8 +136,11 @@ All notable changes to this project are recorded here. The format follows
 - `dkcp mcp`: the bearer token is compared exactly. A token file or variable loses one line break at its end and
   nothing else; a space around the token was dropped before and is refused now.
 - `dkcp mcp`: a panic while a request runs ends that request with `internal_error` and not the server.
-- `dkcp mcp`: every start failure and usage error has a stable code as its first word. All commands escape control
-  and format characters in what they write to standard error.
+- `dkcp mcp`: every start failure, usage error and session error ends in its code, as `[code]`, like the refusals of
+  the other commands. New codes: `session_failed`, `bearer_token_unreadable`, `bearer_token_file_permissive`.
+- All commands: every format character, every other character that is not shown and the variation selectors are
+  escaped, in text and in JSON. The zero width joiner and non-joiner and the text and emoji selectors (U+FE0E,
+  U+FE0F) are printed. A line on standard error has at most 8 KiB: a longer one loses its middle and keeps its code.
 - `dkcp mcp`: an `as_of` datetime without an offset is refused with `invalid_as_of`, as the core does; it was read
   as UTC.
 - `yamledit`: change, add or delete one value in a YAML file and leave every other byte as it was (comments,

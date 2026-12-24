@@ -48,6 +48,9 @@ const (
 	CodeInvalidAsOf = "invalid_as_of"
 	// CodeInvalidArguments answers tool arguments of the wrong type or size.
 	CodeInvalidArguments = "invalid_arguments"
+	// CodeExcluded is the code of an excluded unit for which the query engine
+	// gave no code the server can show.
+	CodeExcluded = "excluded"
 	// CodeInternalError answers a failure inside the server. The detail goes
 	// to the server's log, never to the client.
 	CodeInternalError = "internal_error"

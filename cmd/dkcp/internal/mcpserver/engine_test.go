@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/descoped/dkcp/cmd/dkcp/internal/codes"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
@@ -62,7 +63,7 @@ func TestEngineTextIsChecked(t *testing.T) {
 	if !slices.Equal(h.MatchReason, []string{"id", "alias"}) || h.MatchedAlias != "" || h.Caution != nil || h.SubstitutedFor != "" || out.Scoring != "" {
 		t.Errorf("hit %+v, scoring %q", h, out.Scoring)
 	}
-	if len(out.Excluded) != 1 || out.Excluded[0].Code != excludedUnnamed || !slices.Equal(out.LoadOrder, []string{"u"}) {
+	if len(out.Excluded) != 1 || out.Excluded[0].Code != CodeExcluded || !slices.Equal(out.LoadOrder, []string{"u"}) {
 		t.Errorf("excluded %+v, load order %v", out.Excluded, out.LoadOrder)
 	}
 
@@ -252,4 +253,24 @@ func indexTier(t *testing.T, text, id string) string {
 		}
 	}
 	return ""
+}
+
+// TestEngineWordsHoldEveryQueryCode compares engineWords with the codes the
+// query package declares. A code that is missing there would be blanked when
+// a hidden unit has it as its id, and so tell that the unit exists. The
+// reasons of a match are checked elsewhere, against a list of their own.
+func TestEngineWordsHoldEveryQueryCode(t *testing.T) {
+	n := 0
+	for _, e := range codes.All() {
+		if e.Package != "query" || strings.HasPrefix(e.Name, "Reason") {
+			continue
+		}
+		n++
+		if !engineWords[e.Code] {
+			t.Errorf("engineWords does not have %s", e.Code)
+		}
+	}
+	if n == 0 {
+		t.Error("the list of codes has none of the query package")
+	}
 }

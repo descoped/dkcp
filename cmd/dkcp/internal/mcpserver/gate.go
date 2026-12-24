@@ -690,6 +690,8 @@ var engineWords = map[string]bool{
 	CodeTemporalQueryConflict: true, CodeInvalidAsOf: true, "as_of_invalid": true, "too_many_terms": true,
 	"term_too_long": true, "term_invalid": true, "sensitivity_max_unknown": true, "max_token_budget_negative": true,
 	"limit_negative": true, "too_many_capabilities": true, "question_too_long": true, "question_invalid": true,
+	"request_invalid": true, "manifest_missing": true, "now_missing": true, "on_missing_estimate_unknown": true,
+	"federation_scope_unknown": true, "scorer_unknown": true,
 }
 
 // engineWord returns s when it is a word the engine may put in a response
@@ -805,7 +807,7 @@ func (g *gate) search(ctx context.Context, a ask, req SearchRequest) (searchOutc
 		if _, ok := allowed[x.Ref]; ok && !excluded[x.Ref] {
 			excluded[x.Ref] = true
 			if x.Code = g.engineWord(x.Code); x.Code == "" {
-				x.Code = excludedUnnamed
+				x.Code = CodeExcluded
 			}
 			out.excluded = append(out.excluded, x)
 		}
@@ -819,7 +821,3 @@ func (g *gate) search(ctx context.Context, a ask, req SearchRequest) (searchOutc
 	}
 	return out, nil
 }
-
-// excludedUnnamed is the code of an exclusion for which the engine gave no
-// usable code.
-const excludedUnnamed = "excluded"
