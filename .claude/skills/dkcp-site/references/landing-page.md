@@ -50,7 +50,8 @@ No cards and no tinted boxes. Colour only for the primary button, links and what
 phone.
 
 One figure is enough, in the hero (`site/components/figures.tsx`): the question of an agent, the entries in
-`knowledge.yaml`, and the selected document. Its text must be readable on a phone without scrolling. A developer who does not know KCP must understand it without the text.
+`knowledge.yaml`, and the selected document. Its text must be readable on a phone without scrolling. A
+developer who does not know KCP must understand it without the text.
 
 ## One section at a time
 

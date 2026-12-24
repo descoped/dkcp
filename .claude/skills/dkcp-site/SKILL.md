@@ -16,8 +16,8 @@ dkcp is a Go library, a command-line tool and an MCP server for Knowledge Contex
 says how its documentation and website are written.
 
 - `docs/` holds the documentation as plain GitHub Markdown. The site shows the same files.
-- `site/` holds the krantho static site (Next.js, `output: 'export'`). `site/README.md` describes its files. It is not published
-  yet.
+- `site/` holds the krantho static site (Next.js, `output: 'export'`). `site/README.md` describes its files. It is
+  not published yet.
 - `site/content/landing/home.md` holds the text of the landing page. Text is content, layout is code.
 
 | Read this | Before you |

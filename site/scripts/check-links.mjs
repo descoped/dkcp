@@ -1,10 +1,13 @@
 // Checks the built site (out/) before it is published: every link to a page of the site and every #anchor leads to a
 // page and a heading that exist, and every link to a file of the repository on GitHub names a file that exists in the
-// checkout. Exits with 1 and lists what is broken. Run after `pnpm build`, from site/.
+// checkout. On a branch, such a file can be missing on GitHub until the branch is merged. Exits with 1 and lists what
+// is broken. Run after `pnpm build`, from site/, with the same KRANTHO_SITE_BASE_URL as the build.
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 
 const OUT = 'out'
+// The path the site is served under, without a slash at the end: empty on a domain of its own
+const BASE = new URL(process.env.KRANTHO_SITE_BASE_URL || 'http://localhost').pathname.replace(/\/$/, '')
 const REPOSITORY = /^https:\/\/github\.com\/descoped\/dkcp\/(?:blob|tree)\/main\//
 
 const pages = []
@@ -31,8 +34,14 @@ for (const page of pages) {
       if (!existsSync(join('..', file))) broken.push(`${page}: ${href}`)
       continue
     }
-    if (/^([a-z][a-z0-9+.-]*:)/i.test(href) || href.startsWith('/_next/') || href.startsWith('/icon.svg')) continue
-    const [location, anchor] = href.split('#')
+    if (/^([a-z][a-z0-9+.-]*:)/i.test(href)) continue
+    if (href.startsWith('/') && href !== BASE && !href.startsWith(`${BASE}/`)) {
+      broken.push(`${page}: ${href}`)
+      continue
+    }
+    const local = href.startsWith('/') ? href.slice(BASE.length) || '/' : href
+    if (local.startsWith('/_next/') || local.startsWith('/icon.svg')) continue
+    const [location, anchor] = local.split('#')
     const path = location.split('?')[0]
     const from = path.startsWith('/') ? join(OUT, path) : join(dirname(page), path)
     const target = path === '' ? page : path.endsWith('/') ? join(from, 'index.html') : from

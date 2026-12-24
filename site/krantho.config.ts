@@ -6,8 +6,8 @@ const description =
 
 /**
  * The site of dkcp: a landing page and the documentation. The documentation pages are the markdown files
- * in ../docs, the same files GitHub shows in the repository. The Pages workflow sets KRANTHO_SITE_BASE_URL to the
- * address Pages serves the site at; its path is the path every page is served under.
+ * in ../docs, the same files GitHub shows in the repository. A build for publishing sets KRANTHO_SITE_BASE_URL
+ * to the address of the site; its path is the path every page is served under.
  */
 export default defineKranthoConfig({
   site: {
