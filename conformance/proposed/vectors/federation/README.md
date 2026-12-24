@@ -18,7 +18,7 @@ as their tables and assert the number of cases and the number of open ones.
 | `version-pin.json` | 62 | 24 | Whether a version satisfies a pin under a policy |
 | `url-identity.json` | 42 | 30 | The identity of a manifest URL, and the URL of its signature envelope |
 | `declared-entries.json` | 56 | 25 | The state of each entry of a `manifests` block at an instant |
-| `resolution.json` | 47 | 25 | The state of every source of a session, and the requests it made |
+| `resolution.json` | 50 | 28 | The state of every source of a session, and the requests it made |
 
 ## `version-pin.json`
 

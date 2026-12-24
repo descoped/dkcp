@@ -616,11 +616,11 @@ func (w *walk) plan(ctx context.Context, level []batch) []task {
 				if held >= w.start {
 					w.pins[held] = append(w.pins[held], e.Pin)
 				}
-			case !b.fetch && !(b.local && w.opts.Root != nil && (e.LocalMirror != "" || e.MirrorUnreadable)):
+			case !b.fetch && !w.hasMirror(b, e):
 				// Decided here and not when it is read, so that the entry does
 				// not hold its url: a manifest that may name what is fetched
 				// can name the same one.
-				s.MirrorIgnored = e.LocalMirror != "" || e.MirrorUnreadable
+				s.MirrorIgnored = (!b.local || w.opts.Root == nil) && (e.LocalMirror != "" || e.MirrorUnreadable)
 				notAllowed(s)
 			case w.res.Read >= w.lim.MaxManifests:
 				s.State, s.Detail = StateLimitCount, "the session has read its limit of manifests"
@@ -636,6 +636,22 @@ func (w *walk) plan(ctx context.Context, level []batch) []task {
 		}
 	}
 	return tasks
+}
+
+// hasMirror reports whether an entry has a local mirror to read, or one that
+// is refused with a state of its own. It is false when no file is there: the
+// url would be fetched instead.
+func (w *walk) hasMirror(b batch, e Entry) bool {
+	if !b.local || w.opts.Root == nil {
+		return false
+	}
+	if e.LocalMirror == "" {
+		return e.MirrorUnreadable
+	}
+	if code, _ := manifest.CheckPath(e.LocalMirror); code != "" {
+		return true
+	}
+	return existsLocal(w.opts.Root, path.Join(b.dir, e.LocalMirror))
 }
 
 // onPath reports whether the source at held is the primary manifest, or is

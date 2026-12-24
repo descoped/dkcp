@@ -3886,6 +3886,144 @@
       ],
       "_open": true,
       "note": "A manifest that may not name what is fetched cannot keep another one from getting it: the entry of `a` is not requested and does not count as the first to name the url. Finding FD27."
+    },
+    {
+      "name": "entry-with-an-absent-mirror-does-not-hold-its-url",
+      "primary_url": "https://hub.example/knowledge.yaml",
+      "follow": "all",
+      "may_not_fetch": [
+        "a"
+      ],
+      "primary": {
+        "kcp_version": "0.34",
+        "project": "hub",
+        "version": "1.0.0",
+        "manifests": [
+          {
+            "id": "a",
+            "url": "https://a.example/knowledge.yaml",
+            "local_mirror": "mirrors/a.yaml"
+          },
+          {
+            "id": "b",
+            "url": "https://b.example/knowledge.yaml"
+          }
+        ],
+        "units": [
+          {
+            "id": "hub-overview",
+            "path": "docs/hub-overview.md",
+            "intent": "What is hub-overview?"
+          }
+        ]
+      },
+      "files": {
+        "mirrors/a.yaml": {
+          "manifest": {
+            "kcp_version": "0.34",
+            "project": "a",
+            "version": "1.0.0",
+            "manifests": [
+              {
+                "id": "leaf",
+                "url": "https://leaf.example/knowledge.yaml",
+                "local_mirror": "leaf.yaml"
+              }
+            ],
+            "units": [
+              {
+                "id": "a-overview",
+                "path": "docs/a-overview.md",
+                "intent": "What is a-overview?"
+              }
+            ]
+          }
+        }
+      },
+      "remote": {
+        "https://b.example/knowledge.yaml": {
+          "status": 200,
+          "manifest": {
+            "kcp_version": "0.34",
+            "project": "b",
+            "version": "1.0.0",
+            "manifests": [
+              {
+                "id": "leaf",
+                "url": "https://leaf.example/knowledge.yaml"
+              }
+            ],
+            "units": [
+              {
+                "id": "b-overview",
+                "path": "docs/b-overview.md",
+                "intent": "What is b-overview?"
+              }
+            ]
+          }
+        },
+        "https://leaf.example/knowledge.yaml": {
+          "status": 200,
+          "manifest": {
+            "kcp_version": "0.34",
+            "project": "leaf",
+            "version": "1.0.0",
+            "units": [
+              {
+                "id": "leaf-overview",
+                "path": "docs/leaf-overview.md",
+                "intent": "What is leaf-overview?"
+              }
+            ]
+          }
+        }
+      },
+      "expected": [
+        {
+          "id": "a",
+          "depth": 1,
+          "parent": null,
+          "state": "resolved_mirror",
+          "mirror_path": "mirrors/a.yaml",
+          "unit_ids": [
+            "a-overview"
+          ]
+        },
+        {
+          "id": "b",
+          "depth": 1,
+          "parent": null,
+          "state": "resolved_url",
+          "unit_ids": [
+            "b-overview"
+          ]
+        },
+        {
+          "id": "leaf",
+          "depth": 2,
+          "parent": 0,
+          "state": "not_fetched",
+          "cause": "fetch_not_allowed",
+          "unit_ids": []
+        },
+        {
+          "id": "leaf",
+          "depth": 2,
+          "parent": 1,
+          "state": "resolved_url",
+          "unit_ids": [
+            "leaf-overview"
+          ]
+        }
+      ],
+      "requests": [
+        "https://b.example/knowledge.yaml",
+        "https://b.example/knowledge.yaml.sig",
+        "https://leaf.example/knowledge.yaml",
+        "https://leaf.example/knowledge.yaml.sig"
+      ],
+      "_open": true,
+      "note": "The entry of `a` declares a mirror that is not there, and `a` may not name what is fetched, so the entry has nothing to read. It does not count as the first to name the url, and the entry of `b` gets it. Finding FD27."
     }
   ]
 }

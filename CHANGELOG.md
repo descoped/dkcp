@@ -650,7 +650,6 @@ What an author says against loading a unit now holds wherever content is handed 
 - `author`: `Policy` has no fields to fill any more. `PolicyOf` reads it from the manifest and the unit, with
   `authority.read`, `delegation` and every restriction, and a unit without a policy is not sent (`policy_missing`).
   `Client.IncludeSensitive` no longer sends a unit that denies reading (`read_denied`).
-  `authority.read`, `delegation` and every restriction, and a unit without a policy is not sent (`policy_missing`). `Client.IncludeSensitive` no longer sends a unit that denies reading (`read_denied`).
 - `dkcp federation`: reports the manifests that the `manifests` block declares (SPEC §3.6): for each the state, the
   validity window, the version pin, where it was read from, its version, its number of units and its own trust tier, and
   what a limit left out. It reads local mirrors only. `--fetch` opens the network, for a manifest whose trust tier is

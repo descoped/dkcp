@@ -111,6 +111,21 @@ func Resolve(ctx context.Context, in Input) (*Resolution, error) {
 		return nil, err
 	}
 	depth := max(in.Depth, 1)
+	// A source is judged when its entries are considered and again for the
+	// answer. The manifest of a resolved source is its own, so it is the key.
+	judged := map[*manifest.Manifest]Source{}
+	judge := func(s *federation.Source) Source {
+		if !s.State.Resolved() {
+			return Source{Source: s}
+		}
+		known, ok := judged[s.Manifest]
+		if !ok {
+			known = judge(s, in)
+			judged[s.Manifest] = known
+		}
+		known.Source = s
+		return known
+	}
 	result, err := federation.Resolve(ctx, federation.Primary{Manifest: in.Manifest, Path: in.Name}, federation.Options{
 		At: in.At, IncludeAllTemporal: in.IncludeAllTemporal, Root: in.Root, Fetcher: in.Fetcher,
 		// A manifest that is not used names nothing that is read.
@@ -118,15 +133,15 @@ func Resolve(ctx context.Context, in Input) (*Resolution, error) {
 			if s.Depth >= depth {
 				return false
 			}
-			judged := judge(&s, in)
-			return judged.Usable()
+			source := judge(&s)
+			return source.Usable()
 		},
 		MayFetch: func(s *federation.Source) bool {
 			if s == nil {
 				return MayFetch(in.Decision, in.Invalid)
 			}
-			judged := judge(s, in)
-			return MayFetch(judged.Decision, !judged.Usable())
+			source := judge(s)
+			return MayFetch(source.Decision, !source.Usable())
 		},
 	})
 	if err != nil {
@@ -134,7 +149,7 @@ func Resolve(ctx context.Context, in Input) (*Resolution, error) {
 	}
 	r := &Resolution{Result: result, Sources: make([]Source, len(result.Sources)), declared: declared}
 	for i := range result.Sources {
-		r.Sources[i] = judge(&result.Sources[i], in)
+		r.Sources[i] = judge(&result.Sources[i])
 	}
 	return r, nil
 }
