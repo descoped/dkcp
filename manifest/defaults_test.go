@@ -72,9 +72,11 @@ func TestUnreadableFields(t *testing.T) {
 		"intent: [x]":              {"intent"},
 		"not_for: [x, {y: z}]":     {"not_for"},
 		"steps: [{depends_on: x}]": {"steps"},
-		"delegation: {human_in_the_loop: {required: maybe}}":        {"delegation"},
-		"visibility: {conditions: [{then: {sensitivity: secret}}]}": {"visibility"},
-		"authority: {deploy: maybe}":                                {"authority"},
+		"delegation: {human_in_the_loop: {required: maybe}}":             {"delegation"},
+		"visibility: {conditions: [{then: {sensitivity: secret}}]}":      {"visibility"},
+		"authority: {deploy: maybe}":                                     {"authority"},
+		"authority: {deploy: denied, x-note: free}":                      nil,
+		"visibility: {conditions: [{then: {authority: {deploy: [x]}}}]}": {"visibility"},
 	} {
 		_, u := parseUnit(t, "", unit)
 		if got := u.UnreadableFields(); !slices.Equal(got, want) {

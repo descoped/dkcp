@@ -1,6 +1,11 @@
 package manifest
 
-import "reflect"
+import (
+	"reflect"
+	"strings"
+
+	"github.com/descoped/dkcp/document"
+)
 
 // inherited remembers what a unit took from the root of its manifest when
 // WithRootDefaults wrote the root defaults onto it, for the two values where
@@ -200,7 +205,7 @@ func (u *Unit) knownWords(field string) bool {
 	case "compliance":
 		return level(u.Compliance.Value().Sensitivity)
 	case "authority":
-		return restrictAuthority(u.Authority) == u.Authority
+		return knownPermissions(u.Authority)
 	case "indexing":
 		return restrictIndexing(u.Indexing) == u.Indexing
 	case "freshness_policy":
@@ -216,9 +221,28 @@ func (u *Unit) knownWords(field string) bool {
 		}
 		for _, condition := range v.Conditions.Value() {
 			then := condition.Then.Value()
-			if !level(then.Sensitivity) || restrictAuthority(then.Authority) != then.Authority {
+			if !level(then.Sensitivity) || !knownPermissions(then.Authority) {
 				return false
 			}
+		}
+	}
+	return true
+}
+
+// knownPermissions reports whether every action of the block has a readable
+// permission, custom actions included: they are the fields the model does
+// not know (SPEC §4.17). An extension field, "x-" and a name, is no action
+// and is never reported (SPEC §13).
+func knownPermissions(o Opt[Authority]) bool {
+	if restrictAuthority(o) != o {
+		return false
+	}
+	for action, node := range o.Value().Extra {
+		if strings.HasPrefix(action, "x-") {
+			continue
+		}
+		if node == nil || node.Kind != document.ScalarKind || !isPermission(node.Text) {
+			return false
 		}
 	}
 	return true

@@ -278,7 +278,7 @@ func TestUnreportedOverrideLoosensNothing(t *testing.T) {
 func TestUnreadableLimitOnAnOverride(t *testing.T) {
 	for _, field := range []string{
 		"access: [restricted]", "access: secret", "sensitivity: secret", "compliance: {sensitivity: secret}", "compliance: 5",
-		"compliance: {regulations: [GDPR, {x: y}]}", "authority: {modify: maybe}", "authority: denied", "indexing: sometimes",
+		"compliance: {regulations: [GDPR, {x: y}]}", "authority: {modify: maybe}", "authority: denied", "authority: {deploy: maybe}", "indexing: sometimes",
 		"indexing: {deny: [fly]}", "delegation: {max_depth: many}", "delegation: {human_in_the_loop: {required: maybe}}",
 		"temporal: {valid_from: soon}", "temporal: {valid_until: [x]}", "temporal: never", "validated: soon",
 		"freshness_policy: {max_age_days: old}", "freshness_policy: {on_stale: explode}", "visibility: [x]", "visibility: {default: secret}",
