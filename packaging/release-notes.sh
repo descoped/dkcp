@@ -15,13 +15,15 @@ changelog=${2:-$(dirname "$0")/../CHANGELOG.md}
 
 awk -v heading="## [$1]" '
   function flush() { if (text != "") print text; text = "" }
-  /^## / { flush(); inside = (index($0, heading) == 1); next }
-  !inside || (!seen && !/[^ \t\r]/) { next }
+  { sub(/\r$/, "") }
+  !fence && /^## / { flush(); inside = (index($0, heading) == 1); next }
+  !inside || (!seen && !/[^ \t]/) { next }
   { seen = 1 }
   /^```/ { flush(); fence = !fence; print; next }
   fence { print; next }
-  /^[ \t\r]*$/ { flush(); print ""; next }
-  /^ *([-*]|[0-9]+\.) / || /^[#|]/ { flush(); text = $0; next }
+  /^[ \t]*$/ { flush(); print ""; next }
+  /^[#|]/ { flush(); print; next }
+  /^ *([-*]|[0-9]+\.) / { flush(); text = $0; next }
   { line = $0; if (text != "") { sub(/^ +/, "", line); text = text " " line } else text = line }
   END { flush(); exit !seen }
 ' "$changelog" || {
