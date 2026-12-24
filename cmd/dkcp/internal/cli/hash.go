@@ -386,6 +386,11 @@ func runHashCheck(ctx context.Context, app *App, path string, hasher integrity.H
 		return app.fail("hash", asJSON, refuse(ExitFindings, CodeManifestInvalid,
 			"%s cannot be read as a manifest (%s); run \"dkcp validate\" for the diagnostics", path, firstErrorCode(ds)))
 	}
+	if m.Units.IsInvalid() || m.Units.Dropped() > 0 {
+		// A unit that cannot be read may declare a hash.
+		return app.fail("hash", asJSON, refuse(ExitFindings, CodeManifestInvalid,
+			"the units of %s cannot all be read; run \"dkcp validate\" for the diagnostics", path))
+	}
 	units, r := verifyContentHashes(ctx, path, m, hasher)
 	if r != nil {
 		return app.fail("hash", asJSON, r)

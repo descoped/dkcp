@@ -722,3 +722,24 @@ What the reviews left over:
   (SPEC §4.6: the two are equivalent).
 - `dkcp render`: a unit with `discovery.verification_status: deprecated` is a pointer (`unit_deprecated`).
 - `manifest.IsIncludePrefix` and `manifest.HasAudience` are new. 5 more proposed validation pairs and one more render vector.
+
+The second code review, of the tools:
+
+- **A unit whose `path` is the manifest, or its signature envelope, is not served** (`unit_names_manifest`). `dkcp mcp`
+  gave out the raw manifest for it, with the entries of units that `--agent-only` or `--sensitivity-max` hides. The
+  file counts, so a link to the manifest is refused too, and in a composition every manifest of it. `dkcp render` makes
+  a pointer of such a unit, and `dkcp validate --check-files` warns.
+- `dkcp mcp`: an empty `--sensitivity-max`, `--bearer-token-env`, `--bearer-token-file` or `--manifest` is a usage
+  error. An empty ceiling served without a ceiling.
+- `dkcp hash --check`: refuses a manifest whose units cannot all be read (`manifest_invalid`); it answered yes for what
+  was left.
+- `dkcp sync`, `accept`, `check`: the time for a manifest on one line, as a JSON encoder writes it, grows with its
+  length and not with the square of it.
+- `dkcp init`: prints the same manifest as `--write` writes when a name or a heading has a variation selector or a soft
+  hyphen. `yamledit` writes these characters as escapes.
+- `dkcp authority`: a warning about an included manifest has the name of that file.
+- `dkcp render`: a failed write to standard output is an error (`write_failed`).
+- MCP server: a window that starts on 0001-01-01 is a window like any other, and `list_manifests` calls an entry whose
+  `superseded_by` cannot be read not active, as `dkcp federation` does.
+- author: `Client.Summarize` does not summarise a unit that denies it (`authority.summarize`, `summarise` in the deny list
+  of `indexing`): `summarize_denied`, which `IncludeSensitive` does not lift, or `approval_required`.

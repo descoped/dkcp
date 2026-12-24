@@ -208,6 +208,14 @@ var fileRules = []fileRule{
 		fmiss("no hash", aFile, doc("", at("a", "a.md"))),
 		fmiss("a missing file is not a mismatch", aFile, doc("", at("a", "b.md", hash(sha("a\n"))))),
 	}},
+	{diag.UnitNamesManifest, isWarning, []fileCase{
+		fhit("the manifest", aFile, doc("", at("a", "knowledge.yaml"))),
+		fhit("the manifest with ./", aFile, doc("", at("a", "./knowledge.yaml"))),
+		fhit("a link to the manifest", tree{files: files("a.md", "a\n"), symlinks: files("link.md", "knowledge.yaml")}, doc("", at("a", "link.md"))),
+		fhit("the signature file", tree{files: files("knowledge.yaml.sig", envelope("k1"))}, doc(signed, at("a", "knowledge.yaml.sig"))),
+		fmiss("a declared hash is an error of its own", aFile, doc("", at("a", "knowledge.yaml", hash(sha("x"))))),
+		fmiss("another file", aFile, doc("", at("a", "a.md"))),
+	}},
 	{diag.HashCoversManifest, isError, []fileCase{
 		fhit("the manifest's directory", aFile, doc("", at("a", ".", hash(sha("x"))))),
 		fhit("the manifest itself", aFile, doc("", at("a", "knowledge.yaml", hash(sha("x"))))),

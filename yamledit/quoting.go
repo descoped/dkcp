@@ -4,6 +4,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"unicode"
 	"unicode/utf8"
 )
 
@@ -35,6 +36,10 @@ func printable(r rune) bool {
 	case r == 0x2028, r == 0x2029, r == 0xfeff, r == 0xfffe, r == 0xffff:
 		return false
 	case r >= 0xd800 && r <= 0xdfff:
+		return false
+	case r == 0x200c, r == 0x200d, r == 0xfe0e, r == 0xfe0f:
+		return true
+	case unicode.In(r, unicode.Cf, unicode.Variation_Selector, unicode.Other_Default_Ignorable_Code_Point):
 		return false
 	}
 	return true

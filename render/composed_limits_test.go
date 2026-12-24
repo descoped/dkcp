@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/descoped/dkcp/diag"
+	"github.com/descoped/dkcp/trust"
 )
 
 const limitsHead = "kcp_version: \"0.34\"\nproject: p\n"
@@ -78,5 +79,24 @@ func TestComposedUnreadableUnitsGiveNoRender(t *testing.T) {
 	s := composedScenario(pinned("base.yaml", base), base, nil)
 	if err := s.refused(t, diag.RenderCompositionUnresolved); !diag.Has(err.Diagnostics, diag.CompositionEntryMalformed) {
 		t.Errorf("diagnostics = %v", err.Diagnostics)
+	}
+}
+
+// Rule (TR22): no unit of a composition names one of its manifests: not a unit of the composing manifest, not an
+// included one, and not through a link.
+func TestUnitThatNamesAManifestIsAPointer(t *testing.T) {
+	base := limitsHead + strings.Replace(limitsUnit("a", "license: MIT"), "a.md", "base.yaml", 1)
+	own := strings.TrimPrefix(limitsUnit("own", "license: MIT"), "units:\n") + strings.TrimPrefix(limitsUnit("inc", "license: MIT"), "units:\n") +
+		strings.TrimPrefix(limitsUnit("k", "license: MIT"), "units:\n")
+	own += strings.TrimPrefix(limitsUnit("sig", "license: MIT"), "units:\n")
+	own = strings.NewReplacer("own.md", "./knowledge.yaml", "inc.md", "base.yaml", "sig.md", "base.yaml.sig").Replace(own)
+	res := composedScenario(pinned("base.yaml", base)+"units:\n"+own, base, map[string]string{"base.yaml.sig": "{}\n"}).render(t)
+	for _, id := range []string{"own", "inc", "sig", "a"} {
+		if u := unitOf(t, res, id); u.LoadEligible || !slices.Contains(u.Reasons, trust.CodeUnitNamesManifest) {
+			t.Errorf("%s: %+v", id, u)
+		}
+	}
+	if u := unitOf(t, res, "k"); !u.LoadEligible {
+		t.Errorf("a unit beside them: %+v", u)
 	}
 }

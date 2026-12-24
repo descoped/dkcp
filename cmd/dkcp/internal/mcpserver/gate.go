@@ -20,6 +20,7 @@ import (
 	"github.com/descoped/dkcp/integrity"
 	"github.com/descoped/dkcp/manifest"
 	"github.com/descoped/dkcp/query"
+	"github.com/descoped/dkcp/temporal"
 	"github.com/descoped/dkcp/trust"
 )
 
@@ -143,7 +144,7 @@ func (t *Temporal) activeIn(w window) bool {
 		return true
 	}
 	if t.Invalid ||
-		(t.ValidFrom != "" && t.NotBefore.IsZero()) ||
+		(t.ValidFrom != "" && t.NotBefore.IsZero() && !startsAtZeroTime(t.ValidFrom)) ||
 		(t.ValidUntil != "" && t.NotAfter.IsZero()) ||
 		(!t.NotBefore.IsZero() && !t.NotAfter.IsZero() && t.NotAfter.Before(t.NotBefore)) {
 		return false
@@ -155,6 +156,13 @@ func (t *Temporal) activeIn(w window) bool {
 		return false
 	}
 	return true
+}
+
+// startsAtZeroTime reports whether the text is a bound whose first instant is
+// the zero time.Time: 0001-01-01 is a date like any other.
+func startsAtZeroTime(text string) bool {
+	b, err := temporal.ParseBound(text)
+	return err == nil && b.First().IsZero()
 }
 
 // sensitivityRank orders the sensitivity levels of SPEC.md §4.12. ok is
@@ -994,6 +1002,7 @@ var readMessages = map[string]string{
 	trust.CodeKindRequiresGrant:            "a skill or a playbook is served only when it declares load_eligible: true",
 	trust.CodeGrantWithoutActionScope:      "the unit declares load_eligible without an action_scope, so its content is not served",
 	trust.CodeGrantRequiresTrusted:         "a skill or a playbook is served only from a manifest with the trust tier trusted",
+	trust.CodeUnitNamesManifest:            "the unit's path names a manifest or its signature envelope, which is not served",
 	string(diag.UnitReadDenied):            "the publisher lets no agent load the unit's content",
 	string(diag.UnitApprovalRequired):      "a person must approve before an agent loads the unit's content, and the operator of this server has not stated that one did",
 	string(diag.UnitRestrictionNotCleared): "the publisher restricts the processing of the unit's content, and the operator of this server has not stated that its environment respects the restrictions",

@@ -80,6 +80,10 @@ apply to it. A unit is held back when one or more rows apply:
 | `sensitivity` | `confidential`, `restricted` | `public`, `internal` |
 | any of them | a value that cannot be read or that the spec does not define, also an entry of the `deny` list of `indexing` | |
 
+`Client.Summarize` performs the action that two more declarations are about, so it is held back too for
+`authority.summarize: denied` or a `deny` list with `summarise` (`summarize_denied`) and for
+`authority.summarize: requires_approval` (`approval_required`). The other operations do not write a summary.
+
 The first three rows are `manifest.LoadLimits`, which the trusted render and the MCP server ask too. Not looked at:
 `authority.share_externally`, because it is denied for every unit that does not grant it, `compliance.data_residency`,
 because this module cannot compare its regions with those of a provider, the trust tier and the text of the document.
@@ -93,8 +97,8 @@ because this module cannot compare its regions with those of a provider, the tru
 - A field that is not declared does not hold a unit back.
 - `Client.IncludeSensitive` is the explicit override. `Decision.Reasons` and `NotSentError.Reasons` carry a code for
   every row that applied, also under the override. It covers an approval too, so a command shows the reasons before it
-  uses it. It does not send a unit without a policy, nor one with `read_denied`: nothing lifts a denial, as in the
-  render and the MCP server. A value of `indexing` that cannot be read is `indexing_unknown` and `read_denied`, so a
+  uses it. It does not send a unit without a policy, nor one with `read_denied`, nor a summary with
+  `summarize_denied`: nothing lifts a denial, as in the render and the MCP server. A value of `indexing` that cannot be read is `indexing_unknown` and `read_denied`, so a
   misspelling has to be corrected in the manifest.
 
 ## Refusal codes
@@ -120,7 +124,7 @@ A code is stable; a message may change.
 | `dry_run`, `max_calls`, `not_configured`, `held_back` | the call was not sent (`NotSentError`) |
 | `manifest_unreadable` | the call was not sent: the manifest around the unit cannot be read, or the unit has no id or path, so a draft could not be checked. `NotSentError.Reasons` has the diagnostic codes, or `surround_too_large`: more than 10,000 other units, or more than 50,000 `depends_on` entries in them, which is refused before anything is written |
 | `rate_limited`, `quota_exhausted`, `request_filtered`, `context_exceeded`, `provider_timeout`, `provider_transient`, `provider_status`, `provider_configuration`, `provider_parse`, `call_cancelled`, `provider_error` | the call failed at the provider or on the way to it (`CallError`) |
-| `policy_missing`, `read_denied`, `approval_required`, `restriction_no_external_llm`, `restriction_no_logging`, `restriction_no_cross_border`, `restriction_no_ai_training`, `restriction_audit_required`, `restriction_unknown`, `indexing_none`, `indexing_no_train`, `indexing_read_only`, `indexing_denied`, `indexing_unknown`, `access_restricted`, `access_unknown`, `sensitivity_confidential`, `sensitivity_restricted`, `sensitivity_unknown` | why a unit's content is held back (`MaySend`, `NotSentError.Reasons`) |
+| `policy_missing`, `read_denied`, `summarize_denied`, `approval_required`, `restriction_no_external_llm`, `restriction_no_logging`, `restriction_no_cross_border`, `restriction_no_ai_training`, `restriction_audit_required`, `restriction_unknown`, `indexing_none`, `indexing_no_train`, `indexing_read_only`, `indexing_denied`, `indexing_unknown`, `access_restricted`, `access_unknown`, `sensitivity_confidential`, `sensitivity_restricted`, `sensitivity_unknown` | why a unit's content is held back (`MaySend`, `NotSentError.Reasons`) |
 
 ## A draft is a unit of a manifest
 

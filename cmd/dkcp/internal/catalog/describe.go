@@ -67,7 +67,9 @@ func (c *Catalog) describe(allowlist trust.Allowlist) {
 		if !f.Temporal.IsAbsent() {
 			t := f.Temporal.Value()
 			entry.Temporal = window(t.ValidFrom, t.ValidUntil, t.SupersededBy)
-			entry.Temporal.Invalid = entry.Temporal.Invalid || f.Temporal.IsInvalid()
+			next, written := t.SupersededBy.Get()
+			entry.Temporal.Invalid = entry.Temporal.Invalid || f.Temporal.IsInvalid() ||
+				t.SupersededBy.IsInvalid() || written && strings.TrimSpace(next) == ""
 		}
 		c.desc.Federation = append(c.desc.Federation, entry)
 	}

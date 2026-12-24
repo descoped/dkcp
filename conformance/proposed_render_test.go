@@ -21,8 +21,8 @@ const renderVectors = "proposed/vectors/render/render.json"
 // The number of vectors the file holds, and how many of them pin today's answer on a point the spec leaves open. A test
 // that reads fewer has lost cases.
 const (
-	wantRenderVectors     = 47
-	wantOpenRenderVectors = 29
+	wantRenderVectors     = 48
+	wantOpenRenderVectors = 30
 )
 
 type renderRecord struct {

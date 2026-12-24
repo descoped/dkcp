@@ -191,6 +191,7 @@ var rules = map[Code]rule{
 	PathAmbiguous:              {severity: SeverityWarning},
 	PathNotPortable:            {severity: SeverityWarning},
 	DuplicateUnitPath:          {severity: SeverityWarning},
+	UnitNamesManifest:          {severity: SeverityWarning},
 	ContentHashMismatch:        {severity: SeverityError},
 	HashCoversManifest:         {severity: SeverityError},
 	ContentHashNotVerified:     {severity: SeverityError},

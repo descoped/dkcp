@@ -1,5 +1,5 @@
 {
-  "_note": "Finding TR22: a unit whose path is the manifest itself, without a content_hash. SPEC.md:3950-3953 says that agents should never read the raw manifest, and no rule forbids such a path. The case pins what this implementation does today, decided by hand: the unit is served. The proposed answer is a refusal by file identity.",
+  "_note": "Finding TR22: a unit whose path is the manifest itself, without a content_hash. SPEC.md:3950-3953 says that agents should never read the raw manifest, and no rule forbids such a path. The expected values were decided by hand: the content is refused, because the raw manifest has the entries of every unit, also of those a consumer hides.",
   "_open": true,
   "server_startup": "ok",
   "signature_tier": "unsigned",
@@ -8,6 +8,9 @@
   "signature_status": "absent",
   "reads": {
     "doc": "served",
-    "raw-manifest": "served"
+    "raw-manifest": "refused"
+  },
+  "read_codes": {
+    "raw-manifest": "unit_names_manifest"
   }
 }

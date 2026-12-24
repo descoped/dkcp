@@ -654,9 +654,11 @@ below `trusted`), C17 and C21 (composition and governance tiers). They belong to
   context. The agent then reads the raw text of every unit, those of a governed kind too, past the render and its
   lint. With a `content_hash` a unit that names the manifest is refused already, because the hash would cover itself
   (`hash_covers_manifest`).
-- **Case.** `unit-names-the-manifest` pins today's answer and is open.
-- **Resolution in dkcp.** None yet: the unit is served. **Proposed:** refuse it in the serving decision, by file
-  identity as `integrity` recognises the manifest, with a code of its own, and report it in validation.
+- **Case.** `unit-names-the-manifest`: the unit is refused. The case is open.
+- **Resolution in dkcp.** `trust` refuses the unit with `unit_names_manifest`, by file identity, so a link to the
+  manifest is the manifest. In a composition this covers every manifest that was read. The render makes a pointer of
+  the unit, and `dkcp validate --check-files` warns with the same code. The code review of 2026-12-24 showed why it
+  matters: `dkcp mcp --agent-only --sensitivity-max` hides a unit on every path, and such a unit gave its entry out.
 - **Proposed spec change.** §4.21 or §16.3: "A unit MUST NOT name the manifest or its signature envelope. A verifier
   MUST NOT serve such a unit."
 

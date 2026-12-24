@@ -3,6 +3,7 @@ package render
 import (
 	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path"
 	"path/filepath"
@@ -225,7 +226,8 @@ func (r *renderer) verdict(i int, u *manifest.Unit) verdict {
 func (r *renderer) judgeOwn(u *manifest.Unit, v *verdict) {
 	hasher := r.hasher
 	hasher.Manifest = r.name
-	d := r.in.Decision.ForUnit(r.ctx, r.base, u, trust.ServeOptions{RequireUnitHashes: r.in.Options.RequireUnitHashes, Hasher: hasher})
+	d := r.in.Decision.ForUnit(r.ctx, r.base, u,
+		trust.ServeOptions{RequireUnitHashes: r.in.Options.RequireUnitHashes, Hasher: hasher, Manifests: r.manifests()})
 	v.contentVerified, v.hash = d.ContentVerified, d.Integrity
 	switch {
 	case d.Outcome != trust.Served:
@@ -264,6 +266,9 @@ func (r *renderer) judgeIncluded(i int, u *manifest.Unit, v *verdict) {
 	name, hasher := from.DeclaredPath, r.hasher
 	hasher.Manifest = path.Base(r.composed.Sources[from.PathBase].ID.Name)
 	r.verifyHash(u, root, name, hasher, v)
+	if root != nil && (trust.ServeOptions{Hasher: hasher, Manifests: r.manifests()}).NamesManifest(root, name) {
+		refuse(trust.CodeUnitNamesManifest)
+	}
 	switch v.contentVerified {
 	case trust.ContentVerifiedMismatch:
 		if root != nil {
@@ -281,6 +286,21 @@ func (r *renderer) judgeIncluded(i int, u *manifest.Unit, v *verdict) {
 			refuse(string(diag.UnitHashRequired))
 		}
 	}
+}
+
+// manifests are the files of the composition that no unit may name, looked up once.
+func (r *renderer) manifests() []fs.FileInfo {
+	if r.sources != nil || r.composed == nil || r.root == nil {
+		return r.sources
+	}
+	var names []string
+	for _, source := range r.composed.Sources {
+		if !source.ID.Remote {
+			names = append(names, source.ID.Name)
+		}
+	}
+	r.sources = trust.ManifestFiles(r.root, names)
+	return r.sources
 }
 
 // includeBase opens the directory of a manifest of the composition, once. The content of a unit is read below the

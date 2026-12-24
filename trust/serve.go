@@ -1,6 +1,7 @@
 package trust
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -8,12 +9,15 @@ import (
 	"io/fs"
 	"math"
 	"os"
+	"path/filepath"
+	"slices"
 	"syscall"
 
 	"github.com/descoped/dkcp/authority"
 	"github.com/descoped/dkcp/governance"
 	"github.com/descoped/dkcp/integrity"
 	"github.com/descoped/dkcp/manifest"
+	"github.com/descoped/dkcp/signature"
 )
 
 // Outcome says whether the content of a unit may be served, in the words of the serving fixtures.
@@ -74,6 +78,10 @@ const (
 	// CodeGrantRequiresTrusted: the unit carries an eligibility grant and the manifest is not trusted. A grant
 	// is the manifest's own statement, and below trusted nobody the consumer accepts has made it.
 	CodeGrantRequiresTrusted = "grant_requires_trusted_tier"
+	// CodeUnitNamesManifest: the path of the unit names a manifest or its signature envelope. The raw manifest
+	// has the entries of every unit, also of those a consumer hides, and an agent reads the rendered artifact,
+	// "never the raw manifest" (SPEC.md §14). Finding TR22.
+	CodeUnitNamesManifest = "unit_names_manifest"
 )
 
 // DefaultMaxContentSize is the largest unit content [Decision.Load] returns, 1 MiB.
@@ -90,6 +98,36 @@ type ServeOptions struct {
 	// MaxContentSize is the largest content Load returns, in bytes. Zero or less means
 	// [DefaultMaxContentSize].
 	MaxContentSize int64
+	// Manifests are further files that no unit may name: the manifests of a composition and their envelopes, from
+	// [ManifestFiles]. The manifest that Hasher names and its envelope always count.
+	Manifests []fs.FileInfo
+}
+
+// ManifestFiles looks up manifests by their path in root, with forward slashes, and the signature envelope beside
+// each. A file that does not exist or cannot be looked up is left out. The result is never nil.
+func ManifestFiles(root *os.Root, names []string) []fs.FileInfo {
+	files := []fs.FileInfo{}
+	for _, name := range names {
+		for _, own := range []string{name, name + signature.EnvelopeSuffix} {
+			if info, err := root.Stat(filepath.FromSlash(own)); err == nil {
+				files = append(files, info)
+			}
+		}
+	}
+	return files
+}
+
+// NamesManifest reports whether the path name in root leads to a manifest or to its signature envelope. It compares
+// files, not paths, so a link to the manifest is the manifest. A path that leads to nothing is no manifest.
+func (opts ServeOptions) NamesManifest(root *os.Root, name string) bool {
+	info, err := root.Stat(name)
+	return err == nil && opts.isManifest(root, info)
+}
+
+func (opts ServeOptions) isManifest(root *os.Root, info fs.FileInfo) bool {
+	same := func(have fs.FileInfo) bool { return os.SameFile(have, info) }
+	return slices.ContainsFunc(opts.Manifests, same) ||
+		slices.ContainsFunc(ManifestFiles(root, []string{cmp.Or(opts.Hasher.Manifest, integrity.DefaultManifest)}), same)
 }
 
 // UnitDecision is the result of [Decision.ForUnit] and [Decision.Load] for one unit.
@@ -132,7 +170,9 @@ type UnitDecision struct {
 //     and the manifest is trusted (SPEC.md §16.3, §4.3c). The grant is read by the governance package.
 //  4. A unit that declares a content hash is served only when the content has it. A mismatch, a declaration
 //     that cannot be read and content that cannot be hashed are all refused (SPEC.md §4.21.2, C11).
-//  5. A unit that declares no content hash is served when its path names a regular file or a directory inside
+//  5. A unit whose path names a manifest or its signature envelope is never served, by whatever path (SPEC.md §14).
+//     This comes before the content hash, so the code is unit_names_manifest and not that of the hash.
+//  6. A unit that declares no content hash is served when its path names a regular file or a directory inside
 //     the root.
 //
 // The answer is an upper bound: what the trust tier and the unit's own declarations allow at most. A server may
@@ -155,6 +195,9 @@ func (d Decision) forUnit(ctx context.Context, root *os.Root, u *manifest.Unit, 
 	out, path, declared, ok := d.gate(root, u, from)
 	if !ok {
 		return out
+	}
+	if opts.NamesManifest(root, path) {
+		return out.refuse(CodeUnitNamesManifest, "the path names a manifest or its signature envelope")
 	}
 	if !declared.IsZero() {
 		out.Integrity = opts.Hasher.Verify(ctx, root, path, declared)
@@ -224,6 +267,10 @@ func (d Decision) load(ctx context.Context, root *os.Root, u *manifest.Unit, fro
 	}
 	if !info.Mode().IsRegular() {
 		return nil, out.refuse(integrity.CodeNotRegular, "the path does not name a regular file")
+	}
+	// By the file that was opened: the path can lead to another one a moment later.
+	if opts.isManifest(root, info) {
+		return nil, out.refuse(CodeUnitNamesManifest, "the path names a manifest or its signature envelope")
 	}
 	if info.Size() > limit {
 		return nil, out.refuse(integrity.CodeTooLarge, fmt.Sprintf("the content is larger than %d bytes", limit))

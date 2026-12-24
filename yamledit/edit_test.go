@@ -1177,6 +1177,8 @@ func TestQuoting(t *testing.T) {
 		"*star", "&amp", "!bang", "#hash", "a: b", "a #b", "- item", "-", "?", "? q", ":x", "x:",
 		"[a]", "{a}", "'q", "\"q", "%p", "@at", "`tick", "|", ">", " lead", "trail ", "",
 		"---", "...", "a\tb", "\u00a0", "caf\u00e9: x",
+		// Characters that nobody sees: format characters, and variation selectors other than those of an emoji.
+		"a\u00adb", "a\u200bb", "a\ufeffb", "\u06001", "k\u180b", "\u845b\U000e0100",
 	} {
 		t.Run("always quoted/"+s, func(t *testing.T) {
 			src := "name: old\nflow: [x]\n"

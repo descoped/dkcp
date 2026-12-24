@@ -132,7 +132,7 @@ Caps from the manifest and the consumer:
 | `serving-url-path-differs` | TR17: the path is compared exactly | `known` |
 | `serving-url-empty-list` | TR17: a present, empty list | `known` |
 | `serving-url-missing` | TR14: fetched, and the URL is not given | `failed`, `retrieval_url_missing` |
-| `unit-names-the-manifest` | TR22: a unit with `path: knowledge.yaml` | served; pins today's answer |
+| `unit-names-the-manifest` | TR22: a unit with `path: knowledge.yaml` | the unit is refused, the other is served |
 | `manifest-expired` | T3: `temporal.valid_until` in the past, opt-in | `known`, `manifest_expired` |
 | `revoked-key` | T3: a revoked key, opt-in | `failed`, `key_revoked` |
 | `revoked-key-before-current-key` | T3 and TR3: signed with a revoked key and a current one, the revoked one first | `trusted` through the current key, with a warning |

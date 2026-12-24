@@ -30,6 +30,9 @@ type File struct {
 	spans    []span // the bytes of every placed scalar, in source order
 	unplaced []int  // the reported position of every scalar not placed, sorted
 	idx      indexes
+
+	last    struct{ line, col, offset int } // the position offsetOf found last
+	decoded int                             // the characters offsetOf went over, which a test counts
 }
 
 // nodeInfo is what the scanner worked out about one node.
@@ -231,14 +234,22 @@ func (f *File) offsetOf(line, col int) (int, bool) {
 	if line < 1 || line > len(f.lines) || col < 1 {
 		return 0, false
 	}
-	i := f.lines[line-1]
-	for c := 1; c < col; c++ {
+	// The nodes come in the order of the source, so the search goes on from
+	// the position before. From the start of the line, the work for a file
+	// written on one line would be quadratic.
+	i, c := f.lines[line-1], 1
+	if line == f.last.line && col >= f.last.col {
+		i, c = f.last.offset, f.last.col
+	}
+	for ; c < col; c++ {
 		if i >= len(f.src) || f.src[i] == '\n' || f.src[i] == '\r' {
 			return 0, false
 		}
 		_, size := utf8.DecodeRune(f.src[i:])
 		i += size
+		f.decoded++
 	}
+	f.last.line, f.last.col, f.last.offset = line, col, i
 	return i, true
 }
 

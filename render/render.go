@@ -7,6 +7,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path"
 
@@ -213,6 +214,8 @@ type renderer struct {
 	name       string
 	// bases are the opened directories of the manifests of the composition, by their index in its sources.
 	bases map[int]*os.Root
+	// sources are the files of the manifests of the composition; nil until they are looked up.
+	sources []fs.FileInfo
 	// first is the index of the first unit with each id.
 	first map[string]int
 	// withheld holds the ids of the units above the ceiling.
