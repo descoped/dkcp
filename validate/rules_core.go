@@ -765,7 +765,7 @@ func checkAccess(c *checker) {
 		// auth block like any other level that is not public.
 		access := u.EffectiveAccess()
 		if auth, ok := u.Auth.Get(); ok && access != manifest.AccessPublic {
-			// The unit's own block overrides the root block for it (SPEC §3.4).
+			// The unit's own block overrides the root block for it (SPEC §3.3).
 			c.onlyNone(auth, atBlock(u.Block), path.field("auth.methods"), "the unit needs authentication, but")
 		} else if access != manifest.AccessPublic {
 			gated = true
