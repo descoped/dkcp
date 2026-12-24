@@ -365,6 +365,7 @@ func TestTokenText(t *testing.T) {
 	for in, want := range map[string]string{
 		"t": "t", "t\n": "t", "t\r\n": "t", "t\n\n": "t\n", " t": " t", "t ": "t ", "t \n": "t ",
 		"\nt": "\nt", "\tt\t\r\n": "\tt\t", "t\u00a0\n": "t\u00a0", "": "",
+		"t\r": "t\r", "\r": "\r", "t\n\r": "t\n\r", "t\r\r\n": "t\r", "\n": "", "\r\n": "",
 	} {
 		if got := tokenText(in); got != want {
 			t.Errorf("tokenText(%q) = %q, want %q", in, got, want)

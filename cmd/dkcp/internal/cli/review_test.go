@@ -233,6 +233,7 @@ func TestReviewTokenFile(t *testing.T) {
 		"spaces and tabs around it":   " \t" + token + "\t \n\n",
 		"a space before it":           " " + token + "\n",
 		"a tab after it":              token + "\t\n",
+		"a carriage return after it":  token + "\r",
 		"two line feeds after it":     token + "\n\n",
 		"a no-break space before it":  "\u00a0" + token + "\n",
 		"two tokens on two lines":     token + "\n" + token + "\n",

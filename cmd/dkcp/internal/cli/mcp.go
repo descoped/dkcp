@@ -209,14 +209,18 @@ func startFailure(app *App, err error) int {
 	return app.fail("mcp", false, r)
 }
 
-// tokenText strips one line break from the end of a token's source, which is
-// what an editor or echo adds. Anything else around the token stays: the
+// tokenText strips one line break, LF or CR LF, from the end of a token's
+// source, which is what an editor or echo adds. Anything else, a CR alone
+// included, around the token stays: the
 // server then refuses the token (mcpserver.CodeBearerTokenWeak), because a
 // space that is dropped here in silence is a token the operator did not
 // write.
 func tokenText(s string) string {
-	s = strings.TrimSuffix(s, "\n")
-	return strings.TrimSuffix(s, "\r")
+	line, found := strings.CutSuffix(s, "\n")
+	if !found {
+		return s
+	}
+	return strings.TrimSuffix(line, "\r")
 }
 
 // bearerToken reads the bearer token from the environment variable or the
