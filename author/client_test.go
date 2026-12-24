@@ -535,3 +535,34 @@ func TestCachedAnswerAddsNoTokens(t *testing.T) {
 		t.Errorf("usage = %+v", usage)
 	}
 }
+
+// TestOpenForADryRun: a dry run reads no key and needs none, checks the rest of
+// the configuration, and sends nothing.
+func TestOpenForADryRun(t *testing.T) {
+	noEnv := func(name string) string {
+		t.Errorf("a dry run read %s", name)
+		return ""
+	}
+	for _, provider := range []string{"openai", "anthropic", "gemini", "openrouter"} {
+		client, err := Open(Config{Provider: provider, Model: "m", DryRun: true}, noEnv)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := client.Summarize(context.Background(), SummarizeInput{Project: "p", Unit: testUnit}); !IsDryRun(err) {
+			t.Errorf("%s: %v", provider, err)
+		}
+		if u := client.Usage(); u.Calls != 1 || u.Bytes == 0 {
+			t.Errorf("%s: %+v", provider, u)
+		}
+		if err := client.Close(); err != nil {
+			t.Error(err)
+		}
+	}
+	for _, cfg := range []Config{{Provider: "none", Model: "m"}, {Provider: "openai"}, {Provider: "openai_compatible", Model: "m"}} {
+		cfg.DryRun = true
+		if client, err := Open(cfg, noEnv); err == nil {
+			client.Close()
+			t.Errorf("%+v was opened", cfg)
+		}
+	}
+}

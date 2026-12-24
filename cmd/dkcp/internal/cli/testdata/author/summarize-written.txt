@@ -1,0 +1,19 @@
+knowledge.yaml: unit guide (docs/guide.md): summarized
+  | The guide shows how a deployment works.
+  | 
+  | - It has one step.
+knowledge.yaml: unit guide: hints.summary_available: (none) -> true [summarized]
+knowledge.yaml: unit guide: hints.summary_unit: (none) -> guide-summary [summarized]
+knowledge.yaml: unit guide-summary: id: (none) -> guide-summary [summarized]
+knowledge.yaml: unit guide-summary: path: (none) -> .kcp/summaries/guide.md [summarized]
+knowledge.yaml: unit guide-summary: intent: (none) -> In short: How do I deploy? [summarized]
+knowledge.yaml: unit guide-summary: format: (none) -> markdown [summarized]
+knowledge.yaml: unit guide-summary: scope: (none) -> global [summarized]
+knowledge.yaml: unit guide-summary: audience: (none) -> ["agent"] [summarized]
+knowledge.yaml: unit guide-summary: content_hash: (none) -> sha256:a81f27dcef900c73eba0c3bfb9f8eae6caf1384340c77a2357c573089e8d8afb [summarized]
+knowledge.yaml: unit guide-summary: hints: (none) -> summary_of guide, 158 bytes, 40 tokens [summarized]
+knowledge.yaml: unit guide-summary: discovery: (none) -> llm_inference [summarized]
+knowledge.yaml: unit guide-summary: x-dkcp-review: (none) -> draft [summarized]
+knowledge.yaml: root: updated: (none) -> 2026-12-24 [manifest_changed]
+.kcp/summaries/guide.md: written
+knowledge.yaml: 13 changes written; read each unit, then run "dkcp accept"

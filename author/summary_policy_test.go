@@ -55,7 +55,7 @@ func TestSummarizeOverride(t *testing.T) {
 		"authority: {summarize: requires_approval}": {Send: true, Reasons: []Code{CodeApprovalRequired}, Overridden: true},
 	} {
 		p := policyFrom(t, "", unit)
-		if got := MaySend(p.forSummary(), true); !reflect.DeepEqual(got, want) {
+		if got := MaySummarize(p, true); !reflect.DeepEqual(got, want) {
 			t.Errorf("%s: %+v, want %+v", unit, got, want)
 		}
 		if got := MaySend(p, false); !got.Send || got.Reasons != nil {

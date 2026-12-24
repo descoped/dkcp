@@ -137,7 +137,12 @@ type Config struct {
 	Reasoning string
 	// CoerceViaToolUse is Client.CoerceViaToolUse.
 	CoerceViaToolUse bool
+	// DryRun is Client.DryRun. A dry run needs no key, and none is read.
+	DryRun bool
 }
+
+// noKey stands in for the key of a dry run, which sends nothing.
+const noKey = "dry-run-no-key"
 
 // KeyEnvFor returns the environment variables a provider's API key is usually
 // in (the first that is set wins), an empty list for openai_compatible, which
@@ -193,6 +198,7 @@ func Open(cfg Config, getenv func(string) string) (*Client, error) {
 		MaxOutputTokens:  cfg.MaxOutputTokens,
 		Reasoning:        reasoning,
 		CoerceViaToolUse: cfg.CoerceViaToolUse,
+		DryRun:           cfg.DryRun,
 		provider:         provider,
 	}
 	if embedder, ok := provider.Embedder(); ok {
@@ -223,9 +229,13 @@ func openProvider(cfg Config, getenv func(string) string) (llmclient.Provider, e
 
 	var cred *llmclient.ProviderCredential
 	key := ""
-	for _, name := range candidates {
-		if key = getenv(name); key != "" {
-			break
+	if cfg.DryRun {
+		key = noKey
+	} else {
+		for _, name := range candidates {
+			if key = getenv(name); key != "" {
+				break
+			}
 		}
 	}
 	switch {

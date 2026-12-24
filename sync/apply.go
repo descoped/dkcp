@@ -76,6 +76,10 @@ func (p *Plan) expected() any {
 	for _, c := range p.changes {
 		at := root
 		if c.Index >= 0 {
+			if c.Index == len(units) { // the first field of a unit that is added
+				units = append(units, map[string]any{})
+				root["units"] = units
+			}
 			at, _ = units[c.Index].(map[string]any)
 		}
 		for _, key := range c.path[:len(c.path)-1] {

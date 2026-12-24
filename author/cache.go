@@ -65,7 +65,8 @@ type Cache struct {
 }
 
 // OpenCache opens the cache in dir and creates the directory if it is not
-// there. The command line passes .kcp/cache.
+// there. The answers are about the content of documents, so the command line
+// passes a directory outside the project, that of the user's caches.
 func OpenCache(dir string) (*Cache, error) {
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return nil, fmt.Errorf("author: create the cache directory: %w", err)

@@ -121,13 +121,22 @@ func TestSyncAtALimit(t *testing.T) {
 // writers are the commands that replace a manifest, with arguments that make
 // each of them change that of authoringProject.
 var writers = map[string][]string{
-	"sync":   {"sync", "--write"},
-	"accept": {"accept", "faq"},
+	"sync":      {"sync", "--write"},
+	"accept":    {"accept", "faq"},
+	"draft":     {"draft", "--write", "faq"},
+	"summarize": {"summarize", "--write", "faq"},
 }
+
+// callsModel tells the writers that ask a model, a fake one here. They say on
+// standard error what they send, also with --json.
+func callsModel(args []string) bool { return args[0] == "draft" || args[0] == "summarize" }
 
 func eachWriter(t *testing.T, f func(t *testing.T, args []string)) {
 	for name, args := range writers {
 		t.Run(name, func(t *testing.T) {
+			if callsModel(args) {
+				model(t)
+			}
 			authoringProject(t)
 			f(t, args)
 		})
@@ -136,7 +145,7 @@ func eachWriter(t *testing.T, f func(t *testing.T, args []string)) {
 
 // with adds the manifest to the arguments of a writer.
 func with(args []string, file string) []string {
-	if args[0] == "accept" {
+	if args[0] != "sync" {
 		return append(append([]string{}, args...), "--manifest", file)
 	}
 	return append(append([]string{}, args...), file)
@@ -284,7 +293,7 @@ func TestWritersRefuseInJSON(t *testing.T) {
 		}
 		code, out, errOut := run(t, append(args[:len(args):len(args)], "--json")...)
 		var doc struct{ Error, Message string }
-		if err := json.Unmarshal([]byte(out), &doc); err != nil || code != ExitUsage || doc.Error != CodeWriteFailed || errOut != "" {
+		if err := json.Unmarshal([]byte(out), &doc); err != nil || code != ExitUsage || doc.Error != CodeWriteFailed || errOut != "" && !callsModel(args) {
 			t.Errorf("exit %d, %q, %q, %v", code, out, errOut, err)
 		}
 		if runtime.GOOS == "windows" {

@@ -1,0 +1,43 @@
+kcp_version: "0.34"
+project: cli-test
+version: 1.0.0
+units:
+  - id: guide
+    path: docs/guide.md
+    intent: "How do I deploy?"
+    scope: global
+    audience: [agent]
+    x-dkcp-review: scaffold
+    hints: {summary_available: true, summary_unit: guide-summary}
+  - id: faq
+    path: docs/faq.md
+    intent: "What is faq?"
+    scope: global
+    audience: [agent] # readers
+    x-dkcp-review: changed
+  - id: api
+    path: docs/api.md
+    intent: "What is api?"
+    scope: global
+    audience: [agent] # readers
+    triggers: [api]
+  - id: guide-summary
+    path: .kcp/summaries/guide.md
+    intent: "In short: How do I deploy?"
+    format: markdown
+    scope: global
+    audience: [agent]
+    content_hash:
+      algorithm: sha256
+      value: a81f27dcef900c73eba0c3bfb9f8eae6caf1384340c77a2357c573089e8d8afb
+    hints:
+      summary_of: guide
+      size_bytes: 158
+      token_estimate: 40
+      token_estimate_method: estimated
+    discovery:
+      verification_status: declared
+      source: llm_inference
+      confidence: 0.6
+    x-dkcp-review: draft
+updated: "2026-12-24"

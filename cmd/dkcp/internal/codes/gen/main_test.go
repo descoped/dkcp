@@ -166,9 +166,7 @@ func TestReferences(t *testing.T) {
 // sources, or here with the reason it is not. Without this a new package is
 // missing from the list of codes and nothing says so.
 func TestEveryPackageWithCodesIsRead(t *testing.T) {
-	notRead := map[string]string{
-		"author": "another module, and no command prints its codes yet",
-	}
+	notRead := map[string]string{}
 	root, err := repositoryRoot()
 	if err != nil {
 		t.Fatal(err)

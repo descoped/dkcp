@@ -1950,14 +1950,15 @@ by `TestValidateCheckFilesNeverSaysValidWhenALimitCutItShort`, `TestQueryComposi
 
 ---
 
-## 20. Findings from `sync` (SY1 to SY13)
+## 20. Findings from `sync` (SY1 to SY14)
 
 Found while writing `sync`, the package that keeps the computed fields of a manifest true: `content_hash`,
 `hints.size_bytes`, `hints.token_estimate`, the two sums in the root `hints`, and `updated`. The full evidence is in
 [`findings-inbox/sync.md`](findings-inbox/sync.md).
 `conformance/proposed/vectors/sync/sync.json` pins them: 30 vectors, each a small tree with a manifest in it, a clock,
-and the complete list of changes. SY11 to SY13 are about the commands and have no vector: they are pinned by
-`TestAcceptRefusals`, `TestAcceptDigest`, `TestSyncWarnsAboutTheSignature` and `TestAcceptWarnsAboutTheSignature`.
+and the complete list of changes. SY11 to SY14 are about the commands and have no vector: they are pinned by
+`TestAcceptRefusals`, `TestAcceptDigest`, `TestSyncWarnsAboutTheSignature`, `TestAcceptWarnsAboutTheSignature` and
+`TestNewSummary`.
 
 **The digest rule holds.** Over the tree of the specification repository at `v0.34.0`, `sync` reproduces all 27
 hashes that its own `knowledge.yaml` declares, and none is refreshed. All 27 are files. The one upstream manifest with
@@ -1979,6 +1980,7 @@ of the rule (`:3490`) is confirmed by the vectors of T4 only.
 | SY11 | `validated` is the day "a human last confirmed the content was accurate" (`:1639`). Not said: of which content, and by what act a tool may write it. A date and a hash that stand side by side need not be about the same bytes (adds to SY1) | `dkcp accept` is the one command that writes `validated` and removes the marker, for units a person names, or all that are marked with `--all`. It refuses when the content is not that of the declared hash, so the date and the hash are about the same bytes; the hash is refreshed by a sync first | "A tool MUST NOT write `validated` except on the instruction of a person, and MUST NOT write it on a unit whose content does not match its `content_hash`" |
 | SY12 | A tool that changes one field makes the signature file false, and nothing says who has to notice. A reader sees a broken signature, which is also what tampering looks like (relates to CL8) | `dkcp sync` and `dkcp accept` warn with `signature_stale` when there is a signature file; it is neither removed nor made again. `dkcp check` compares it with the bytes of the manifest | "A tool that changes a signed manifest MUST say that the signature has to be made again, and MUST NOT leave the impression that the file is still signed" |
 | SY13 | A confirmation is a day and stands beside a hash, and nothing says that the person read that content: a file that changes and is synced between the reading and the act is confirmed unread (`:1639`, adds to SY11) | `dkcp accept --hash <digest>` takes the digest of what was read and refuses other content (`accept_digest_mismatch`). `dkcp sync` and `dkcp check` show the digest. Without the flag the gap stays | "A tool that records a confirmation SHOULD bind it to the digest of the content the person was shown" |
+| SY14 | A summary is a unit of its own (`:2585-2587`), and a query returns it in place of its original (`:4150`). Not said: that it has the limits of the original. The summary of a restricted document that declares no `sensitivity` is open, and it says what the document says (relates to Q5) | `dkcp summarize` copies every field of the original that may limit it to the summary unit, one it does not know included. A summary whose copies differ is not refreshed (`summary_limits_differ`) | "A unit with `summary_of` MUST NOT be less restricted than the unit it names", and a validator warning for one that is |
 
 **Not decided by a rule of the spec, and only by dkcp:** a manifest that the new fields would take over the size limit
 for a manifest (1 MiB) is refused with `sync_result_invalid`, because no reader with that limit would accept it (P7).

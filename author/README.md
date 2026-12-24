@@ -5,7 +5,9 @@ take judgement (`intent`, `triggers`, `not_for`, `kind`, `audience`, `scope`, `d
 document has changed, writes summaries and writes eval questions. The model client is
 [llm-client](https://github.com/descoped/llm-client); there is no interface in front of it.
 
-Nothing in a trust path imports this module. Its inputs are plain types that the command fills from the manifest.
+`dkcp draft`, `dkcp review` and `dkcp summarize` call it (`cmd/dkcp/internal/cli/author*.go`), and no other command does.
+No command writes eval questions yet. Nothing in a trust path imports this module: a test of the core refuses the import.
+Its inputs are plain types that the command fills from the manifest.
 A draft is checked by the core's own read path (`document`, `manifest`, `validate`) and comes back with the unit as
 YAML and as the manifest model.
 
@@ -57,9 +59,9 @@ names another) and handed to llm-client. It is not stored, logged or printed.
 | A drafted unit is read as a manifest file is read: written as YAML, parsed under the normal limits, validated. A diagnostic it adds refuses the draft with the validator's code | `offer.go`, `Violation.Validator` |
 | A model never grants: an answer with a field that grants or widens is refused whole, and the unit a draft offers has the drafted fields, the `discovery` block, the review marker and nothing else | `Fields` has none; `authority_field`; `round_trip` |
 | Every drafted unit carries `x-dkcp-review: draft` | `ReviewMarker`, `Draft.YAML`, `Draft.Parsed` |
-| What the manifest declares about a unit decides whether it may be sent; every operation asks, and a unit without a policy is not sent | `PolicyOf` and `MaySend` in `policy.go`, `Unit.Policy`, `Client.IncludeSensitive` |
+| What the manifest declares about a unit decides whether it may be sent; every operation asks, and a unit without a policy is not sent | `PolicyOf`, `MaySend` and `MaySummarize` in `policy.go`, `Unit.Policy`, `Client.IncludeSensitive` |
 | The same request costs nothing the second time. The cache key covers every input of the request digest: content, prompt, model, the project, the other units, the current fields and the request settings | `Cache` and `CacheKey` in `cache.go` |
-| A dry run counts the calls and bytes of a batch and sends nothing | `Client.DryRun`, `Client.Usage` |
+| A dry run counts the calls and bytes of a batch and sends nothing. It reads no key and needs none | `Config.DryRun`, `Client.DryRun`, `Client.Usage` |
 | A prompt has a version that is part of the request | `prompt.go`, `TestPromptPins` |
 
 ## Which units are held back

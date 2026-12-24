@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"slices"
+	"strings"
 
 	"github.com/descoped/dkcp/manifest"
 	"github.com/descoped/dkcp/sync"
@@ -361,6 +362,10 @@ func (c *Client) Summarize(ctx context.Context, in SummarizeInput) (*Summary, er
 				return violations
 			}
 			var check checker
+			// Models often end a text of several lines with a line feed. It
+			// says nothing, and a refusal would cost the whole answer. Any
+			// other character around the text is judged as one inside it.
+			summary.Text = strings.Trim(summary.Text, " \n")
 			check.text("summary", summary.Text, MaxSummaryChars)
 			if len(check.violations) == 0 {
 				out = summary

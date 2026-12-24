@@ -243,3 +243,10 @@ func MaySend(p Policy, includeSensitive bool) Decision {
 	}
 	return Decision{Send: includeSensitive, Reasons: slices.Clone(p.reasons), Overridden: includeSensitive}
 }
+
+// MaySummarize is MaySend for Client.Summarize: the reasons include what
+// speaks against a summary alone (see PolicyOf). A command calls it to report
+// in advance which units a run skips.
+func MaySummarize(p Policy, includeSensitive bool) Decision {
+	return MaySend(p.forSummary(), includeSensitive)
+}
