@@ -5,6 +5,7 @@
 kcp_version: "0.34"
 project: dkcp
 version: 0.1.0
+license: Apache-2.0
 units:
   - id: contributor-rules
     path: .claude/CLAUDE.md
@@ -17,10 +18,10 @@ units:
     x-dkcp-review: scaffold
     content_hash:
       algorithm: sha256
-      value: 67751f3658ece965080ec62af0edc6dc9a7ccb005749b54c1aa6d7066a3610a9
+      value: baae45f0ae3a35b656204fc0ee127b35ea41463ab5c432df259cc05ce416caac
     hints:
-      size_bytes: 7220
-      token_estimate: 1805
+      size_bytes: 7299
+      token_estimate: 1825
       token_estimate_method: estimated
   - id: readme
     path: README.md
@@ -40,10 +41,10 @@ units:
     x-dkcp-review: scaffold
     content_hash:
       algorithm: sha256
-      value: 3ec940e201740bcd8cfd7867a5d2ddd5e8ccc2795ab4bc460ab5a02583a982bb
+      value: 21ad9121ffa893756d651dd997291719cf29a9cd62d05f7243c6f39d667a4f47
     hints:
-      size_bytes: 25630
-      token_estimate: 6408
+      size_bytes: 25733
+      token_estimate: 6434
       token_estimate_method: estimated
   - id: proposed-fixtures
     path: conformance/proposed/README.md
@@ -130,10 +131,10 @@ units:
     x-dkcp-review: scaffold
     content_hash:
       algorithm: sha256
-      value: 6a043e03c98b12d251fa99ae04a666718b7d5c89a6aa0c0827a1323df72654d4
+      value: 63f9b5cf14f7d8276d7c9eaa6eb4f0a78d75b0f0888f2ab64a22c14e4800290c
     hints:
-      size_bytes: 5666
-      token_estimate: 1417
+      size_bytes: 5573
+      token_estimate: 1394
       token_estimate_method: estimated
   - id: spec-changes
     path: docs/proposals/spec-changes/README.md
@@ -194,6 +195,6 @@ units:
       token_estimate: 78508
       token_estimate_method: estimated
 hints:
-  total_token_estimate: 154478
+  total_token_estimate: 154501
   unit_count: 10
 updated: "2026-12-24"

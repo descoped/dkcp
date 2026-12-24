@@ -27,8 +27,8 @@ OpenBSD, NetBSD and 32-bit Windows compile too, but no files are made for them.
 | `homebrew/Casks/dkcp.rb` | the Homebrew cask for macOS and Linux, meant for `descoped/homebrew-tap` |
 | `SHA256SUMS` | the SHA-256 checksum of every archive and package |
 
-Every archive and package holds the program and `THIRD_PARTY_NOTICES.txt`; an archive also holds `CHANGELOG.md`. A
-Linux package installs `/usr/bin/dkcp` and `/usr/share/doc/dkcp/THIRD_PARTY_NOTICES.txt`.
+Every archive and package holds the program, `LICENSE` and `THIRD_PARTY_NOTICES.txt`; an archive also holds
+`CHANGELOG.md`. A Linux package installs `/usr/bin/dkcp`, and the two texts in `/usr/share/doc/dkcp/`.
 
 ## Building and checking
 
@@ -87,7 +87,6 @@ root of their module. A module without a licence file is an error.
 
 ## Not there yet
 
-- **Licence field.** The packages and the cask have none, because no licence is chosen for `dkcp`.
 - **Signing.** No package has a signature. RPM 6 (Fedora) refuses an unsigned package with plain `rpm`; `dnf` installs
   a local one with a warning, and that is what the check uses. `apk` needs `--allow-untrusted`. The next step signs
   the macOS files with a Developer ID and has Apple notarise them; the `.rpm` gets a GPG signature before the first
