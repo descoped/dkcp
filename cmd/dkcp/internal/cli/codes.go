@@ -91,6 +91,9 @@ const (
 	// matched, or every unit that matched was left out. Each unit is listed
 	// with the code of the step that removed it.
 	CodeNoResults = "no_results"
+	// CodeUnitUnknown: no unit of the manifest has the id given to the
+	// authority command with --unit.
+	CodeUnitUnknown = "unit_unknown"
 	// CodeAllowlistInManifestTree: the allowlist named for the render command
 	// lies in the directory tree of the manifest it would judge. The tree is
 	// written by the party that is judged.

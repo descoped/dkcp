@@ -1,0 +1,176 @@
+{
+  "file": "knowledge.yaml",
+  "verdict": "ok",
+  "notice": "dkcp enacts nothing and grants nothing: this is what the manifest declares, and a runtime decides",
+  "scale": [
+    "observe",
+    "explain",
+    "suggest",
+    "prepare",
+    "commit"
+  ],
+  "units": [
+    {
+      "index": 1,
+      "id": "deploy",
+      "kind": "skill",
+      "declared_level": "commit",
+      "status": "level",
+      "level": "prepare",
+      "binding": [
+        {
+          "origin": "grant_ceiling",
+          "id": "org"
+        },
+        {
+          "origin": "grant_ceiling",
+          "id": "task"
+        }
+      ],
+      "reasons": [],
+      "permissions": [
+        {
+          "action": "read",
+          "declared": "initiative",
+          "written": true,
+          "cap": "initiative",
+          "effective": "initiative"
+        },
+        {
+          "action": "summarize",
+          "declared": "initiative",
+          "written": false,
+          "cap": "initiative",
+          "effective": "initiative"
+        },
+        {
+          "action": "modify",
+          "declared": "initiative",
+          "written": true,
+          "cap": "requires_approval",
+          "effective": "requires_approval"
+        },
+        {
+          "action": "share_externally",
+          "declared": "denied",
+          "written": false,
+          "cap": "requires_approval",
+          "effective": "denied"
+        },
+        {
+          "action": "execute",
+          "declared": "requires_approval",
+          "written": true,
+          "cap": "requires_approval",
+          "effective": "requires_approval"
+        }
+      ],
+      "eligible": true,
+      "refusals": [],
+      "allow": {
+        "tools": [
+          "git",
+          "a, b"
+        ],
+        "paths": [
+          "docs/**"
+        ],
+        "capabilities": [],
+        "unreadable": []
+      },
+      "deny": {
+        "tools": [],
+        "paths": [
+          "docs/secrets/**"
+        ],
+        "capabilities": [],
+        "unreadable": []
+      },
+      "spend": {
+        "max_spend": 20.5,
+        "currency": "EUR",
+        "allowed_vendors": [
+          "acme"
+        ]
+      },
+      "steps": 0,
+      "inline_steps": 0,
+      "diagnostics": []
+    },
+    {
+      "index": 2,
+      "id": "release",
+      "kind": "playbook",
+      "declared_level": "suggest",
+      "status": "level",
+      "level": "suggest",
+      "binding": [
+        {
+          "origin": "subject",
+          "id": "release"
+        }
+      ],
+      "reasons": [],
+      "permissions": [
+        {
+          "action": "read",
+          "declared": "initiative",
+          "written": false,
+          "cap": "initiative",
+          "effective": "initiative"
+        },
+        {
+          "action": "summarize",
+          "declared": "denied",
+          "written": true,
+          "cap": "initiative",
+          "effective": "denied"
+        },
+        {
+          "action": "modify",
+          "declared": "denied",
+          "written": false,
+          "cap": "requires_approval",
+          "effective": "denied"
+        },
+        {
+          "action": "share_externally",
+          "declared": "denied",
+          "written": false,
+          "cap": "denied",
+          "effective": "denied"
+        },
+        {
+          "action": "execute",
+          "declared": "denied",
+          "written": false,
+          "cap": "denied",
+          "effective": "denied"
+        }
+      ],
+      "eligible": true,
+      "refusals": [],
+      "allow": {
+        "tools": [],
+        "paths": [],
+        "capabilities": [],
+        "unreadable": []
+      },
+      "deny": {
+        "tools": [
+          "sh"
+        ],
+        "paths": [],
+        "capabilities": [],
+        "unreadable": []
+      },
+      "spend": null,
+      "steps": 1,
+      "inline_steps": 0,
+      "diagnostics": []
+    }
+  ],
+  "units_not_governed": 1,
+  "findings": [],
+  "diagnostics": []
+}

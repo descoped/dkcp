@@ -15,7 +15,7 @@ change when the spec decides.
 
 Each file starts with `_note` (what the file pins and how its values were derived), `_finding` and `spec`. The
 tests in `governance/conformance_test.go` and `governance/steps_conformance_test.go` use the files as their tables
-and assert the number of cases.
+and assert the number of cases; `authority/conformance_test.go` does so for `unreadable.json`.
 
 | File | Cases | Function |
 |---|---|---|
@@ -27,6 +27,7 @@ and assert the number of cases.
 | `spend.json` | 15 | Whether a purchase is held |
 | `steps.json` | 34 + 11 + 54 + 35 | The `depends_on` graph; which steps are independent; the state of a run; small tables |
 | `step-enactment.json` | 21 + 50 | What a validator reports on a playbook; whether one step may be enacted now |
+| `unreadable.json` | 19 + 11 + 5 | Fields that are written and cannot be read: the level, a scope decision, a permission |
 
 ## `authority-level.json`
 
@@ -182,3 +183,15 @@ the `cycles` among playbooks that use each other, in the form of `graphs[].expec
 | `expect.reasons` | Every reason in order: the static ones, the run, authority, the step's triggers, the attempts. Each has `code` and `effect` (`refuse`, `suspend`, `wait`), and where they apply `final` (no grant and no later state of the run lifts it), `step` (the other step the reason points at), `binding` (the sources that hold the level), `trigger`, and for a refused attempt `attempt`, `source` and `pattern`. |
 | `expect.authority` | When given: the effective authority level of the step, as `expect` in `authority-level.json` without `codes`. |
 | `expect.scope` | When given: the code of the decision for each attempt. |
+
+## `unreadable.json`
+
+What a field says that is written with a value of the wrong type. The other files give the rules values that were
+read; here the manifest fragments are raw, and an implementation must give them to its reader, because the difference
+between "not written" and "cannot be read" is made there. A `null` is a field that is not written.
+
+| Key | Cases |
+|---|---|
+| `vectors[]` | The format of `authority-level.json`. |
+| `decisions[]` | `step.action_scope` is the raw value on the unit the step uses, `step.playbook_scope` the raw value on the playbook, and `step.inline` true for a step without a unit. `expect` has `verdict` and `code` as in `action-scope.json`. |
+| `permissions[]` | `authority` is the raw root block and `unit_authority` the raw block of the unit; null means not written. `expect.declared` is the §4.17 value before any cap. |

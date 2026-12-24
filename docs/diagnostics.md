@@ -15,7 +15,7 @@ beside it may. Tests, CI scripts and other programs match the code.
   in [`spec-findings.md`](spec-findings.md).
 - Two packages may use one word for the same thing; such a code is listed under each.
 
-751 codes in 18 packages.
+757 codes in 19 packages.
 
 ## Reading and validating a manifest
 
@@ -359,6 +359,7 @@ Refusals and warnings of the commands themselves. Declared in `cmd/dkcp/internal
 | `envelope_not_verified` | - | This signature is valid, and another signature of the same envelope failed, so no signature of the envelope counts (SPEC §16.2a, "Additional signatures"). | SPEC §16.2a |
 | `shared_component_key` | warning | Two verified signatures of one envelope share an Ed25519 key or an ML-DSA key, so one key counts twice (RFC-0033 §5.3). | RFC-0033 §5.3 |
 | `no_results` | - | No unit of the manifest answers the query: no term matched, or every unit that matched was left out. Each unit is listed with the code of the step that removed it. |  |
+| `unit_unknown` | - | No unit of the manifest has the id given to the authority command with --unit. |  |
 | `allowlist_in_manifest_tree` | - | The allowlist named for the render command lies in the directory tree of the manifest it would judge. The tree is written by the party that is judged. |  |
 | `render_differs` | - | The file given to render --check is not the render of the manifest. |  |
 | `unknown_code` | - | The explain command was asked for a code that no package declares. |  |
@@ -463,13 +464,13 @@ Why a value is not in the output of `dkcp render`: the reasons of its `sanitizat
 
 ## Governance
 
-Reasons for the decisions of the `governance` package. No command prints them yet. Declared in `governance`.
+Reasons for the decisions of the `governance` package: `dkcp authority`. The codes about one attempt, one purchase, one level or a run belong to a runtime, and no command prints them. Declared in `governance`.
 
 | Code | Severity | Meaning | See |
 |---|---|---|---|
 | `authority_scale_undeclared` | - | A level is declared but the manifest has no authority_level_scale, so no level can be ranked. | SPEC §3.13 |
 | `authority_scale_empty` | - | authority_level_scale is declared with no levels. | SPEC §3.13 |
-| `authority_scale_invalid_level` | - | authority_level_scale holds an empty name. | SPEC §3.13 |
+| `authority_scale_invalid_level` | - | authority_level_scale holds an empty name, or an entry that is not text, which a caller passes as an empty name. | SPEC §3.13 |
 | `authority_scale_duplicate_level` | - | authority_level_scale names a level twice, so it is not a total order. | SPEC §3.13 |
 | `authority_scale_too_long` | - | authority_level_scale has more than MaxScaleLevels levels. | SPEC §3.13 |
 | `authority_scale_nonstandard` | - | The scale is usable but is not the fixed scale of §3.13 (observe, explain, suggest, prepare, commit). | SPEC §3.13 |
@@ -484,6 +485,8 @@ Reasons for the decisions of the `governance` package. No command prints them ye
 | `grant_ceiling_mandatory_source_missing` | - | A block omits a source listed in mandatory_sources. | SPEC §3.13 |
 | `grant_ceiling_mandatory_source_non_binding` | - | A mandatory source is present but resolves to no level. | SPEC §3.13 |
 | `grant_ceiling_no_binding_source` | - | A grant_ceiling is declared, none of its sources is in error, and none resolves to a level. | SPEC §3.13 |
+| `grant_ceiling_unreadable` | - | A grant_ceiling is written and a part of it cannot be read: the block, its list of sources, a source or its id, or its mandatory_sources. | SPEC §3.13 |
+| `authority_entity_unreadable` | - | The units, task types or agents of the manifest have an entry, or an id, that cannot be read, so an entity that sets a ceiling may be missing. The subject is the kind of the entity. | SPEC §3.13 |
 | `grant_ceiling_too_many_sources` | - | A block or a request has more than MaxSources sources, or the mandatory_sources lists of the manifest name more than MaxSources distinct ids, which no block could hold. | SPEC §3.13 |
 | `authority_entities_limit_exceeded` | - | The declarations have more than MaxEntities units, task types and agents together. | SPEC §3.13 |
 | `authority_declarations_not_checked` | - | The declarations were not made by Check, so no check of the manifest stands behind them. The zero Checked is such a value. No request on it has any authority. | SPEC §3.13 |
@@ -501,6 +504,7 @@ Reasons for the decisions of the `governance` package. No command prints them ye
 | `action_scope_token_invalid` | - | The attempted token is empty or over MaxTokenLength. | SPEC §4.3a, §4.3b |
 | `action_scope_path_not_canonical` | - | The attempted path, or a paths entry that applies to it, is not in canonical form, so the two cannot be matched safely. | SPEC §4.3a, §4.3b |
 | `action_scope_limit_exceeded` | - | A list has more than MaxPatterns entries or an entry is over MaxPatternLength. | SPEC §4.3a, §4.3b |
+| `action_scope_unreadable` | - | A list of an action_scope or of its deny object is written and could not be read in full, so what it says is not known. | SPEC §4.3a, §4.3b |
 | `spend_undeclared` | - | The skill declares no spend. | SPEC §4.3a.1 |
 | `spend_vendor_not_allowed` | - | The vendor is not in allowed_vendors. | SPEC §4.3a.1 |
 | `spend_over_max` | - | The amount exceeds max_spend. | SPEC §4.3a.1 |
@@ -586,6 +590,15 @@ Reasons for the decisions of the `governance` package. No command prints them ye
 | `playbook_step_blocked` | - | The step can no longer be enacted in this run. |  |
 | `playbook_step_escalation_required` | - | An escalation trigger of the step fires, so a grant request must be raised before the step is enacted. |  |
 | `playbook_step_attempts_limit_exceeded` | - | A decision was asked for more than MaxAttempts attempts. |  |
+
+## Authority of a manifest
+
+What `dkcp authority` reports beside the codes of the `governance` package. Declared in `authority`.
+
+| Code | Severity | Meaning | See |
+|---|---|---|---|
+| `authority_ceiling_ignored` | warning | A unit or an agent declares a grant_ceiling. The specification gives the block to the manifest and to a task type only, and a parser must ignore a field it does not know there (SPEC.md:163), so the block sets no ceiling. | SPEC.md:163 |
+| `authority_field_unreadable` | error | A field that grants or limits is written with a value of the wrong type, and package governance reads that as it reads a field that permits nothing: load_eligible, kind, spend and its parts, a step's action and success_condition, a confidence_threshold. The refusal alone would not say that the author wrote something. |  |
 
 ## Queries
 

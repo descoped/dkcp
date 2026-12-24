@@ -36,7 +36,7 @@ All notable changes to this project are recorded here. The format follows
   matching (deny wins, bounded matcher), eligibility, escalation checks and spend adjudication, as pure functions
   with stable codes. A path has one accepted spelling, and the capping table is read on the fixed scale only. dkcp
   reports these decisions and enacts nothing.
-- Proposed vectors for governance (511 cases in eight files).
+- Proposed vectors for governance (546 cases in nine files).
 - Read and validate a `knowledge.yaml`: `document` (bytes to YAML nodes with positions), `manifest` (the typed
   model, with field types taken from KCP and not from YAML) and `validate` (115 rules), with a stable code on
   every diagnostic (`diag`).
@@ -575,3 +575,13 @@ All notable changes to this project are recorded here. The format follows
   manifest, and `retrieval_url_missing` for a fetched manifest with a `serving.manifest` list and no retrieval URL.
 - `trust`: the warning `serving_url_not_declared` is given at every tier, and `OriginOf` gives the value
   `trust.RefusedOrigin` for a remote it cannot read.
+- `dkcp authority`: reports what a manifest lets an agent do with each governed unit: the declared and the effective
+  authority level, the sources that bind it, the permission for each standard action with its cap, the scope, the
+  prohibitions, the spend limit and every error. It enacts nothing and grants nothing. Exit code 1 means that an error
+  took authority away.
+- `authority`: reads the governance declarations of a manifest into the inputs of `governance`. A field that is written
+  and cannot be read takes authority away; it is never read as absent.
+- `governance`: `Tokens.Unreadable`, `Ceiling.Unreadable` and `Declarations.Unreadable` say that a list, a
+  `grant_ceiling` or an entity is declared and cannot be read (`action_scope_unreadable`, `grant_ceiling_unreadable`,
+  `authority_entity_unreadable`).
+- 35 proposed vectors for governance fields that cannot be read, and the findings GA-57 to GA-64.

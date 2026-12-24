@@ -72,6 +72,14 @@ as the most restrictive value.
 | GA-54 | No limit on entities or on the union of `mandatory_sources` (review: R2) | 100,000 entities and 256 mandatory ids; one report for each block | adds to GA-4 |
 | GA-55 | A level from one scale compared on another (review: R6) | Refused | adds to GA-1 |
 | GA-56 | A validator and an evaluator of one manifest disagree on what is an error (review: "the rules exist twice") | Each difference is listed and tested; one was a defect of the validator | adds to G2 |
+| GA-57 | A field that limits, written with a value of the wrong type, has no reading in the spec | It takes authority away and is reported; only a field that is not written, or is null, is undeclared | adds to GA-2, GA-18, P1 |
+| GA-58 | A list of units, task types or agents that lost an entry for its type | The declarations are rejected: the entry may hold a ceiling or repeat an id | adds to GA-46, GA-48 |
+| GA-59 | An `action_scope` or `deny` list that cannot be read in full | Every attempt on that list is refused, on the allowlist too | adds to GA-5, GA-47 |
+| GA-60 | A `grant_ceiling` on a unit or an agent is an unknown field and is ignored | Ignored, with the warning `authority_ceiling_ignored` | new |
+| GA-61 | "A misspelled grant fails closed silently": the parse layer can tell the difference | Reported as an error, `authority_field_unreadable`; the refusal stays | closes the note of §4.3c |
+| GA-62 | A playbook step whose `uses` names nothing loses a source of its level | The step is refused for good, so its level is never used; the higher level is not reported as authority | adds to GA-25 |
+| GA-63 | A misspelled name of a field that limits removes the limit | Not solved: the field is ignored, as the spec demands, and `near_miss_field` warns | adds to P3 |
+| GA-64 | What a report of authority says for a manifest that must be rejected | The report is made, says that a consumer that refuses the manifest gives nothing, and has exit code 1 | new |
 
 ## 2. Authority level and `grant_ceiling`
 
@@ -513,7 +521,7 @@ every row above has a static half that this package returns and a runtime half t
 ## 7. G3 and C2: status
 
 G3 and C2 proposed vectors for effective authority and for `action_scope` matching. Both exist now, with six
-more files for rules that turned out to be as static: 511 cases in eight files, all derived by hand. Writing them
+more files for rules that turned out to be as static: 546 cases in nine files, all derived by hand. Writing them
 changed G3 in three ways: the pattern language is not settled by "`**` crosses segments" (GA-7); the cycle rule
 cannot be pinned until the spec says where a block may stand (GA-4); and the empty minimum has to be an error for
 the "cannot be raised" property to hold (GA-3).
@@ -1157,3 +1165,114 @@ R8, R9 and R10 were defects of the package alone and have no entry here.
   without steps has an unverified scope only in `governance`. And `governance` has warnings that `validate` has not:
   a scale that is not the standard one, a repeated source id, and nine about the steps of a playbook.
 - **Proposed spec change.** A validator MUST report as an error everything for which a runtime refuses to act.
+
+## 11. From reading a manifest
+
+Found while writing the `authority` package, which reads a manifest into the inputs of `governance`. Its package
+documentation has a table of every field: where it comes from, what absent means and what unreadable means.
+
+### GA-57. A field that limits and cannot be read
+
+- **Evidence.** §2.1 says that a value that is no boolean is undeclared (`SPEC.md:150-151`), and has no sentence for a
+  text, a number, a list or a mapping. For a grant, undeclared is the strict reading. For a limit it is the free one:
+  `authority_level: [observe]`, `grant_ceiling: observe` and `mandatory_sources: tenant` would each set no ceiling. An
+  undeclared level is non-binding (`SPEC.md:1465-1467`), and a level that is not on the scale "MUST be silently
+  ignored at runtime" (`SPEC.md:3693`), which GA-2 reads as no authority.
+- **Chosen.** A field that is not written, or is null, is undeclared. A field with a value of the wrong type is
+  declared and unreadable, and so is a list that lost an entry for its type:
+
+  | Field | Unreadable means |
+  |---|---|
+  | `authority_level` of an entity, a source or a step | a level that is not on the scale: no authority |
+  | `authority_level_scale`, or an entry of it | an empty scale, or a level without a name: no authority |
+  | `grant_ceiling`, `sources`, a source, its `id`, `mandatory_sources` | `grant_ceiling_unreadable`: no authority |
+  | `unit_ref`, `task_type_ref`, `agent_ref` | a reference that names nothing (GA-49): no authority |
+  | `authority`, or an action in it | an unknown permission: `denied` (GA-18). A unit's block still replaces the root's |
+  | `confidence_threshold` | a threshold that nothing reaches: every output escalates |
+  | `load_eligible`, `kind` | not granted; not a kind that can be enacted |
+  | `spend` and its parts | every purchase is held |
+
+  `TestDamageNeverRaises` damages every one of these fields in generated manifests and compares every decision with
+  the one before the damage.
+- **Proposed spec change.** In §2.1: "A value of the wrong type in a field that limits or grants takes the field's most
+  restrictive meaning. It MUST NOT be read as undeclared." This is the rule of proposal 06, with one more sentence:
+  "An entry that is dropped from a list for its type makes the list unreadable."
+- **Vectors.** `unreadable.json`: `vectors[]` and `permissions[]`.
+
+### GA-58. An entity that was lost
+
+- **Evidence.** A task type can hold a `grant_ceiling` with `mandatory_sources`, which bind every block of the
+  manifest (`SPEC.md:1478-1481`), and a repeated id rejects the manifest (`SPEC.md:3704`). A reader that drops an entry
+  it cannot read loses both facts.
+- **Chosen.** An entry of `units`, `task_types` or `agents` that is no mapping, and an `id` that is no text, reject the
+  declarations (`authority_entity_unreadable`).
+- **Proposed spec change.** Add to the list of §7 that rejects a manifest: "An entry of `units[]`, `task_types[]` or
+  `agents[]` that is not a mapping, or has an `id` that is not a string."
+- **Vectors.** `task-types-lost-an-entry`, `an-unreadable-id-may-repeat-another`, `agents-is-a-string`,
+  `units-lost-an-entry`.
+
+### GA-59. A scope list that cannot be read in full
+
+- **Evidence.** A malformed `deny` of a playbook is an error for a validator (`SPEC.md:2143`). The spec says nothing of
+  a skill's, nor of what a runtime does with either.
+- **Chosen.** Every attempt on that dimension is refused (`action_scope_unreadable`), unless a readable deny entry
+  matches: then it is the final refusal of a prohibition. The allowlist follows the same rule. An entry that is
+  dropped from it seems harmless, but an allowlist with one entry in a refused form, or with one entry over the limit,
+  is refused as a whole (GA-5), and losing just that entry would repair it.
+- **Proposed spec change.** "An `action_scope` list with an entry that is not a string permits nothing on that
+  dimension", and extend `SPEC.md:2143` to `deny` on every unit.
+- **Vectors.** `unreadable.json`: `decisions[]`.
+
+### GA-60. A `grant_ceiling` where the spec has none
+
+- **Evidence.** The block belongs to the manifest and to a task type (§3.13). A unit and an agent can declare an
+  `authority_level`, so an author can expect the block there too. It is an unknown field, which a parser MUST silently
+  ignore (`SPEC.md:163`), and the ceiling the author wrote does not exist.
+- **Chosen.** It is ignored, and `dkcp authority` warns (`authority_ceiling_ignored`).
+- **Proposed spec change.** "A validator SHOULD warn about a field that this specification defines on another object
+  and that limits what an agent may do."
+- **Vectors.** None: the outcome is a warning of a tool.
+
+### GA-61. A grant that fails closed silently
+
+- **Evidence.** The note in §4.3c (`SPEC.md:2212-2215`) says that a `load_eligible` that is no boolean cannot be told
+  from an absent one, for want of diagnostics in the parse layer. A parser that keeps "written and unreadable" apart
+  from "absent" can tell.
+- **Chosen.** Not granted, as `SPEC.md:150-151` demands, and an error that names the field
+  (`authority_field_unreadable`). The same code covers `kind`, `spend`, a step's `action` and `success_condition`, and
+  `confidence_threshold`.
+- **Proposed spec change.** Replace the note: "A validator MUST report a `load_eligible` that is not a boolean."
+- **Vectors.** None: the grant itself is in `eligibility.json`.
+
+### GA-62. The level of a step whose `uses` names nothing
+
+- **Evidence.** dkcp takes the used unit's own `authority_level` as a source of the step's level. When `uses` cannot be
+  resolved or read, that source is gone and the computed level of the step can be higher than before. "An omitted
+  source is dropped from the minimum" (`SPEC.md:1998`) speaks of a source nobody declared.
+- **Chosen.** No change in `governance`: such a step is refused for good (`playbook_step_target_unresolved`), so nothing is
+  enacted at that level. The damage test counts the level of such a step as none.
+- **Proposed spec change.** "A step whose `uses` does not resolve has no effective authority."
+- **Vectors.** None yet: the refusal is in `step-enactment.json`, and the level of a refused step has no format.
+
+### GA-63. A misspelled name
+
+- **Evidence.** `authority_levle: observe` is an unknown field and MUST be silently ignored (`SPEC.md:163`), so the
+  unit has no ceiling. A misspelled `read: denied` leaves `read` at its default, `initiative` (§4.17). The rule of
+  GA-57 cannot help, because the field that limits is absent.
+- **Chosen.** Ignored. `validate` warns (`near_miss_field`), `dkcp authority` prints that warning and its help names
+  the gap. The damage test does not count a misspelled name as damage.
+- **Proposed spec change.** The near-miss warning of P3, as a SHOULD for every field that limits.
+- **Vectors.** None beyond those of P3.
+
+### GA-64. The authority in a manifest that must be rejected
+
+- **Evidence.** §7 lists what makes a parser reject a manifest. A report on authority is most useful for just such a
+  manifest, and must not suggest that its remaining levels are in force.
+- **Chosen.** `dkcp authority` reports on every manifest that can be modelled. For an invalid one it prints that a
+  consumer that refuses it gives no unit any authority, and exits with 1. Exit code 1 means that an error took
+  authority away. A manifest that grants little without an error has exit code 0.
+- **Proposed spec change.** None: this is about a tool.
+- **Vectors.** None.
+
+There is no field for an expiry in a manifest: `expires` and a forced expiry belong to a grant at runtime
+(`SPEC.md:1594-1598`), and `governance` decides on them from the request.

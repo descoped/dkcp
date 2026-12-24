@@ -1,0 +1,33 @@
+knowledge.yaml: 2 units reported, 1 not governed and left out
+dkcp enacts nothing and grants nothing: this is what the manifest declares, and a runtime decides
+scale: observe < explain < suggest < prepare < commit
+
+deploy (skill)
+  level:          prepare
+  declared level: commit
+  bound by:       grant_ceiling source "org", grant_ceiling source "task"
+  permissions:
+    read              initiative         (declared initiative, cap initiative)
+    summarize         initiative         (default initiative, cap initiative)
+    modify            requires_approval  (declared initiative, cap requires_approval)
+    share_externally  denied             (default denied, cap requires_approval)
+    execute           requires_approval  (declared requires_approval, cap requires_approval)
+  load_eligible:  granted by the declarations
+  allowed:        tools "git", "a, b"; paths "docs/**"
+  prohibited:     paths "docs/secrets/**"
+  spend:          at most 20.5 EUR a purchase, from "acme"
+
+release (playbook)
+  level:          suggest
+  declared level: suggest
+  bound by:       its own level
+  permissions:
+    read              initiative         (default initiative, cap initiative)
+    summarize         denied             (declared denied, cap initiative)
+    modify            denied             (default denied, cap requires_approval)
+    share_externally  denied             (default denied, cap denied)
+    execute           denied             (default denied, cap denied)
+  load_eligible:  granted by the declarations
+  allowed:        nothing
+  prohibited:     tools "sh"
+  steps:          1, 0 inline

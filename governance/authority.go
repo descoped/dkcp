@@ -46,6 +46,12 @@ type Ceiling struct {
 	// Mandatory is the block's mandatory_sources. Every such list in the
 	// manifest binds every block (SPEC.md:1478-1479).
 	Mandatory []string
+	// Unreadable is true when a part of the block is written and could not
+	// be read, and no other field here can say so: the block itself, the list
+	// of sources, one source, its id, or mandatory_sources. The block is then
+	// in error. An unreadable level or reference has its own expression, a
+	// field that is set and names nothing.
+	Unreadable bool
 }
 
 // Source is one entry of grant_ceiling.sources. Exactly one of Level,
@@ -70,6 +76,11 @@ type Declarations struct {
 	Units, TaskTypes, Agents []Entity
 	// Ceiling is the root grant_ceiling, nil when the manifest has none.
 	Ceiling *Ceiling
+	// Unreadable names the collections that have an entry, or the id of one,
+	// that is written and could not be read. What the entry declared is lost,
+	// a ceiling, a mandatory source or the repeated id of another entry, so
+	// the declarations are in error.
+	Unreadable []RefKind
 }
 
 // Subject names an entity that a request involves: the unit it touches, the
@@ -431,6 +442,11 @@ func check(d Declarations, ops *int) Checked {
 			add(Finding{Diagnostic: dg})
 		}
 	}
+	for _, list := range d.collections() {
+		if slices.Contains(d.Unreadable, list.kind) {
+			add(Finding{Diagnostic: Diagnostic{Code: CodeEntityUnreadable, Severity: SeverityError, Subject: string(list.kind)}})
+		}
+	}
 	scaleDeclared := d.Scale.Problem() != CodeScaleUndeclared
 	for _, list := range d.collections() {
 		for i := range list.entities {
@@ -757,6 +773,9 @@ func (e *evaluator) block(c *Ceiling) blockResult {
 	if len(c.Sources) > MaxSources {
 		fail(CodeTooManySources, "")
 		return b
+	}
+	if c.Unreadable {
+		fail(CodeCeilingUnreadable, "")
 	}
 	count(e.ops, 1+len(c.Sources))
 	seen := make(map[string]int, len(c.Sources))

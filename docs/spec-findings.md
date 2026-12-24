@@ -1129,12 +1129,12 @@ These sections are the newest, and they are where the spec is least settled, so 
 - **Recommendation.** Vector files for each: inputs and the expected level with its binding sources; an attempt
   against a scope with the expected verdict and matched pattern. Several implementations exist or are planned for these clauses; shared vectors are how they stay equal.
 
-### Governance evaluation: GA-1 to GA-56
+### Governance evaluation: GA-1 to GA-64
 
 Found while writing the `governance` package: the pure evaluation of the authority scale, `grant_ceiling`,
 `action_scope`, eligibility, escalation and spend, and of the playbook step graph, the state of a run and the
-decision for one step. G3 and C2 asked for vectors; they exist now, 511 cases in eight files in `conformance/proposed/vectors/governance/`, every expected value derived by hand from the spec text. The
-full evidence is in [`findings-inbox/governance.md`](findings-inbox/governance.md).
+decision for one step. G3 and C2 asked for vectors; they exist now, 546 cases in nine files in `conformance/proposed/vectors/governance/`, every expected value derived by hand from the spec text. GA-57 to
+GA-64 come from the `authority` package, which reads a manifest into these rules. The full evidence is in [`findings-inbox/governance.md`](findings-inbox/governance.md).
 
 | # | Finding | Resolution in dkcp | Relation |
 |---|---|---|---|
@@ -1192,6 +1192,14 @@ full evidence is in [`findings-inbox/governance.md`](findings-inbox/governance.m
 | GA-54 | No limit on entities or on the union of `mandatory_sources` (review R2) | 100,000 entities and 256 mandatory ids; one report for each block | adds to GA-4 |
 | GA-55 | A level from one scale compared on another (review R6) | Refused | adds to GA-1 |
 | GA-56 | A validator and an evaluator of one manifest disagree on what is an error (review "the rules exist twice") | Each difference is listed and tested; one was a defect of the validator | adds to G2 |
+| GA-57 | A field that limits, written with a value of the wrong type, has no reading in the spec | It takes authority away and is reported; only a field that is not written, or is null, is undeclared | adds to GA-2, GA-18, P1 |
+| GA-58 | A list of units, task types or agents that lost an entry for its type | The declarations are rejected: the entry may hold a ceiling or repeat an id | adds to GA-46, GA-48 |
+| GA-59 | An `action_scope` or `deny` list that cannot be read in full | Every attempt on that list is refused, on the allowlist too | adds to GA-5, GA-47 |
+| GA-60 | A `grant_ceiling` on a unit or an agent is an unknown field and is ignored | Ignored, with the warning `authority_ceiling_ignored` | new |
+| GA-61 | "A misspelled grant fails closed silently": the parse layer can tell the difference | Reported as an error, `authority_field_unreadable`; the refusal stays | closes the note of §4.3c |
+| GA-62 | A playbook step whose `uses` names nothing loses a source of its level | The step is refused for good, so its level is never used; the higher level is not reported as authority | adds to GA-25 |
+| GA-63 | A misspelled name of a field that limits removes the limit | Not solved: the field is ignored, as the spec demands, and `near_miss_field` warns | adds to P3 |
+| GA-64 | What a report of authority says for a manifest that must be rejected | The report is made, says that a consumer that refuses the manifest gives nothing, and has exit code 1 | new |
 
 **G1, sharpened.** Sixteen MUST clauses in these sections bind an actor a validator never sees (the list, with
 lines, is in section 6 of the inbox file). Each has a static half, which the package returns, and a runtime

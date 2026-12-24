@@ -356,6 +356,13 @@ func TestNoCommandWritesAHostileValue(t *testing.T) {
 	if code, _, errOut := run(t, "query", "--manifest", "query.yaml", "--include-all-temporal", "deploy"); code != ExitOK {
 		t.Fatalf("query.yaml gives no result, so its text is not printed: %s", errOut)
 	}
+	// A manifest with the value in every text the authority report prints.
+	writeFile(t, "authority.yaml", "kcp_version: \"0.34\"\nproject: p\nversion: 1.0.0\nauthority_level_scale: ["+hostileYAML+"]\n"+
+		"agents: [{id: "+hostileYAML+", grant_ceiling: {}}]\ngrant_ceiling: {sources: [{id: "+hostileYAML+", authority_level: "+hostileYAML+"}]}\nunits:\n"+
+		"  - id: "+hostileYAML+"\n    path: docs/guide.md\n    intent: deploy\n    scope: global\n    audience: [agent]\n    kind: playbook\n    authority_level: "+hostileYAML+"\n"+
+		"    action_scope: {tools: ["+hostileYAML+"], paths: ["+hostileYAML+"], deny: {tools: ["+hostileYAML+"], paths: ["+hostileYAML+"]}, spend: {max_spend: 1, currency: "+hostileYAML+", allowed_vendors: ["+hostileYAML+"]}}\n"+
+		"    steps: [{id: "+hostileYAML+", uses: "+hostileYAML+", depends_on: ["+hostileYAML+"], escalation: "+hostileYAML+", on_failure: "+hostileYAML+", timeout: "+hostileYAML+"}]\n"+
+		"  - id: other\n    path: docs/guide.md\n    intent: i\n    scope: global\n    audience: [agent]\n    kind: "+hostileYAML+"\n    load_eligible: true\n    authority: {read: "+hostileYAML+"}\n")
 	writeFile(t, "garbage.db", strings.Repeat("not a database\n", 200))
 
 	// The value as a file name. Some file systems refuse such a name; the
@@ -466,6 +473,15 @@ func TestNoCommandWritesAHostileValue(t *testing.T) {
 		{"init: a pattern", []string{"init", "--exclude", raw + "["}, false},
 		{"init: a flag it does not have", []string{"init", "--" + raw}, false},
 
+		{"authority: manifest text", []string{"authority", "text.yaml"}, false},
+		{"authority: every text it prints", []string{"authority", "authority.yaml"}, false},
+		{"authority: a unit id", []string{"authority", "--unit", hostile, "query.yaml"}, false},
+		{"authority: a unit id that does not exist", []string{"authority", "--unit", raw}, false},
+		{"authority: a file name", []string{"authority", hostile}, true},
+		{"authority: a manifest that does not exist", []string{"authority", raw + ".absent"}, false},
+		{"authority: a time", []string{"authority", "--now", raw}, false},
+		{"authority: a flag it does not have", []string{"authority", "--" + raw}, false},
+
 		{"explain: a code", []string{"explain", raw}, false},
 
 		{"stats: a database that does not exist", []string{"stats", "--db", raw + ".absent"}, false},
@@ -480,7 +496,7 @@ func TestNoCommandWritesAHostileValue(t *testing.T) {
 		{"mcp: a token file that does not exist", []string{"mcp", "--transport", "http", "--bearer-token-file", raw, "knowledge.yaml"}, false},
 		{"mcp: a flag it does not have", []string{"mcp", "--" + raw}, false},
 	}
-	jsonCommands := map[string]bool{"validate": true, "hash": true, "verify": true, "query": true, "stats": true, "sync": true, "check": true, "accept": true}
+	jsonCommands := map[string]bool{"validate": true, "hash": true, "verify": true, "query": true, "stats": true, "sync": true, "check": true, "accept": true, "authority": true}
 	printed := 0
 	for _, tc := range rows {
 		t.Run(tc.name, func(t *testing.T) {
