@@ -148,8 +148,9 @@ type UnitDecision struct {
 	// Integrity is the result of the content hash check, when the unit declares a hash and the check was made.
 	Integrity integrity.Result
 	// StandingContext says the content may be placed in an agent's standing context: the unit is served, the
-	// manifest is trusted, and the unit has a verified content hash where one is required. Below trusted,
-	// served content enters a context only inside an explicit untrusted-data frame (RFC-0018 §6.4).
+	// manifest is trusted, and the unit has a verified content hash where one is required. All other served
+	// content enters a context only inside an explicit untrusted-data frame (RFC-0018 §6.4). Content with
+	// standing is data as well: the signature says who published it, not that an agent may follow it.
 	StandingContext bool
 }
 
@@ -222,6 +223,10 @@ func (d Decision) forUnit(ctx context.Context, root *os.Root, u *manifest.Unit, 
 // Load decides as [Decision.ForUnit] does and, for a served unit, returns the content of its file. A declared
 // content hash is checked on exactly the bytes returned, so nothing can change between the check and the use
 // (SPEC.md §4.21.2, at load time; C12). The content is nil unless the outcome is served.
+//
+// As for ForUnit, served is an upper bound and not yet a permission to give the content to an agent. The caller
+// still applies what the author says against loading (manifest.LoadLimits), the access level and the sensitivity.
+// examples/agentcontext is a host that does.
 //
 // Load serves a regular file of at most ServeOptions.MaxContentSize bytes. A unit whose path is a directory has
 // no single content and is refused with content_not_regular. When the unit declares no content hash, a caller may

@@ -1,0 +1,57 @@
+# The manifest of the example. Each unit shows one gate; see ../README.md.
+kcp_version: "0.34"
+project: agentcontext-example
+version: 1.0.0
+units:
+  - id: deploy-runbook
+    path: docs/deploy.md
+    intent: "How do I deploy the service to production?"
+    scope: project
+    audience: [agent, operator]
+    triggers: [deploy, production]
+    depends_on: [release-checklist]
+    content_hash: {algorithm: sha256, value: 524bee805370be6378461d4ab432b243b50c995ed08309717addbcd5c1271c27}
+    hints: {token_estimate: 40}
+  - id: release-checklist
+    path: docs/checklist.md
+    intent: "What must be done before a release goes to production?"
+    scope: project
+    audience: [agent, operator]
+    triggers: [release, checklist]
+    hints: {token_estimate: 50}
+  # Held back: its author lets no agent load it.
+  - id: deploy-credentials
+    path: docs/credentials.md
+    intent: "Where does the deploy job get its production credentials?"
+    scope: project
+    audience: [agent, operator]
+    triggers: [deploy, credentials]
+    authority: {read: denied}
+    hints: {token_estimate: 25}
+  # Held back: the file changed after the hash was written.
+  - id: deploy-rollback
+    path: docs/rollback.md
+    intent: "How do I undo a deploy to production?"
+    scope: project
+    audience: [agent, operator]
+    triggers: [deploy, rollback]
+    content_hash: {algorithm: sha256, value: 3687ba18c240b36a0c1f436ff46af42b2b6c3ef6f147334fdb627ceae315f022}
+    hints: {token_estimate: 25}
+  # Left out: its author says that it is not for production.
+  - id: local-setup
+    path: docs/local.md
+    intent: "How do I run the service on a laptop?"
+    scope: project
+    audience: [agent, developer]
+    triggers: [service, laptop]
+    not_for: ["Anything in production"]
+    not_for_strict: true
+    hints: {token_estimate: 20}
+  # Left out: it is not written for agents.
+  - id: on-call
+    path: docs/oncall.md
+    intent: "Who do I call when a deploy fails?"
+    scope: project
+    audience: [human]
+    triggers: [deploy, on-call]
+    hints: {token_estimate: 15}
