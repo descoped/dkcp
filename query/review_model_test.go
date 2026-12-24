@@ -600,6 +600,8 @@ func rvRequestErrors(req query.Request) (codes []string) {
 	}
 	oneOf := func(value string, allowed ...string) bool { return value == "" || slices.Contains(allowed, value) }
 	add(req.Now.IsZero(), "now_missing")
+	year := req.Now.UTC().Year()
+	add(year < 0 || year > 9999, "now_invalid")
 	add(len(req.Terms) > 64, "too_many_terms")
 	for _, term := range req.Terms {
 		add(!utf8.ValidString(term), "term_invalid")
@@ -1328,7 +1330,7 @@ func (pick rvPick) request() query.Request {
 		req.Limit = new(pick(5))
 	}
 	if pick.chance(1) {
-		switch pick(8) {
+		switch pick(9) {
 		case 0:
 			req.Now = time.Time{}
 		case 1:
@@ -1345,6 +1347,8 @@ func (pick rvPick) request() query.Request {
 			req.Limit = new(-1)
 		case 7:
 			req.MaxTokenBudget = new(int64(-1))
+		case 8:
+			req.Now = time.Date(9999, 12, 31, 23, 0, 0, 0, time.FixedZone("", -2*3600))
 		}
 	}
 	return req
@@ -1473,7 +1477,7 @@ func TestModelAgrees(t *testing.T) {
 		"excluded sensitivity", "excluded sensitivity_unknown", "excluded capabilities", "excluded stale",
 		"excluded outside_validity", "excluded no_match", "excluded not_for_strict", "excluded superseded",
 		"excluded estimate_missing", "excluded over_budget", "excluded limit",
-		"error now_missing", "error too_many_terms", "error term_too_long", "error term_invalid",
+		"error now_missing", "error now_invalid", "error too_many_terms", "error term_too_long", "error term_invalid",
 		"error scorer_unknown", "error sensitivity_max_unknown", "error max_token_budget_negative",
 		"error limit_negative", "error as_of_invalid", "error temporal_query_conflict",
 		"warning duplicate_unit_id", "warning unit_id_missing", "warning federation_scope_local",
@@ -1814,9 +1818,6 @@ func FuzzModelRequest(f *testing.F) {
 				t.Fatalf("%s: code %s", data, err.Code)
 			}
 			return
-		}
-		if year := req.Now.UTC().Year(); year < 0 || year > 9999 {
-			return // finding R5
 		}
 		if problem := rvCompare(index.Run(req), rvAsk(root, req)); problem != "" {
 			t.Fatalf("%s\nrequest %s", problem, data)

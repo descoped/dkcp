@@ -117,12 +117,16 @@ const (
 	// CodeTemporalQueryConflict: include_all_temporal together with an as_of
 	// other than today (SPEC §15.13).
 	CodeTemporalQueryConflict = "temporal_query_conflict"
-	// CodeRequestInvalid: the request could not be read as JSON.
+	// CodeRequestInvalid: the request could not be read as a request object
+	// in JSON, or a field of it is written as "" (see ParseRequest).
 	CodeRequestInvalid = "request_invalid"
 	// CodeManifestMissing: there is no manifest to query.
 	CodeManifestMissing = "manifest_missing"
 	// CodeNowMissing: the request has no evaluation time.
 	CodeNowMissing = "now_missing"
+	// CodeNowInvalid: the evaluation time is outside the years 0000 to 9999
+	// in UTC.
+	CodeNowInvalid = "now_invalid"
 	// CodeTooManyTerms: more than MaxTerms terms.
 	CodeTooManyTerms = "too_many_terms"
 	// CodeTermTooLong: a term longer than MaxTermLength.

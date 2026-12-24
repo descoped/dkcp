@@ -160,8 +160,14 @@ func NewIndex(m *manifest.Manifest) *Index {
 }
 
 // Len returns the number of units a query can return or exclude: the units
-// of the manifest with an id, the first of each id.
-func (ix *Index) Len() int { return len(ix.units) }
+// of the manifest with an id, the first of each id. It is 0 for a nil Index,
+// which Run refuses.
+func (ix *Index) Len() int {
+	if ix == nil {
+		return 0
+	}
+	return len(ix.units)
+}
 
 // tally collects the units one warning is about. A response carries one
 // warning for each kind of problem, with the count and the first unit, so the

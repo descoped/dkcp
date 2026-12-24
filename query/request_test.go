@@ -1,6 +1,7 @@
 package query
 
 import (
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -86,6 +87,11 @@ func TestParseRequestStrict(t *testing.T) {
 		"invalid UTF-8":         "{\"audience\": \"\xff\"}",
 		"now without an offset": `{"now": "2026-07-01T12:00:00"}`,
 		"now as a date":         `{"now": "2026-07-01"}`,
+		"null":                  `null`,
+		"null among the terms":  `{"terms": ["deploy", null]}`,
+		"only a null term":      `{"terms": [null]}`,
+		"null capability":       `{"has_capabilities": ["tool:kubectl", null]}`,
+		"empty with a field":    `{"sensitivity_max": "public", "audience": ""}`,
 		"too large":             `{"terms": ["` + strings.Repeat("a", MaxRequestBytes) + `"]}`,
 	}
 	for name, in := range cases {
@@ -101,6 +107,53 @@ func TestParseRequestStrict(t *testing.T) {
 	}
 }
 
+// TestParseRequestEmptyText checks that every text field of a request is
+// refused when it is written as "". The fields are read from the Request
+// type, so a field that is added is checked too. In Go "" is "not set".
+func TestParseRequestEmptyText(t *testing.T) {
+	checked := 0
+	for field := range reflect.TypeFor[Request]().Fields() {
+		if field.Type.Kind() != reflect.String {
+			continue
+		}
+		checked++
+		name, _, _ := strings.Cut(field.Tag.Get("json"), ",")
+		for _, value := range []string{`""`, " \"\" "} {
+			_, err := ParseRequest([]byte(`{"now": "2026-07-01T12:00:00Z", "` + name + `":` + value + `}`))
+			if err == nil {
+				t.Errorf("%s: %s is accepted", name, value)
+				continue
+			}
+			if err.Code != CodeRequestInvalid || !strings.Contains(err.Message, name) {
+				t.Errorf("%s: %v; want %s with the name of the field", name, err, CodeRequestInvalid)
+			}
+		}
+	}
+	if checked != 9 {
+		t.Errorf("%d text fields were checked, want 9", checked)
+	}
+	// An empty term is dropped and does not make the request invalid (case
+	// score-empty-term-ignored).
+	if _, err := ParseRequest([]byte(`{"terms": ["", "deploy"]}`)); err != nil {
+		t.Errorf("an empty term: %v", err)
+	}
+}
+
+// TestNilCapabilitiesAreNoFilter pins the difference that the comment of
+// HasCapabilities warns of: nil is a request without the filter, and an
+// empty list an agent without capabilities.
+func TestNilCapabilitiesAreNoFilter(t *testing.T) {
+	m := parse(t, `
+units:
+  - {id: open, path: a.md, intent: "x"}
+  - {id: guarded, path: b.md, intent: "x", requires_capabilities: ["tool:kubectl"]}
+`)
+	wantIDs(t, mustRun(t, m, Request{HasCapabilities: nil}), "open", "guarded")
+	resp := mustRun(t, m, Request{HasCapabilities: []string{}})
+	wantIDs(t, resp, "open")
+	wantExcluded(t, resp, "guarded", ExcludedCapabilities)
+}
+
 // TestRequestRefused checks the stable code of every request Run refuses.
 func TestRequestRefused(t *testing.T) {
 	m := parse(t, `
@@ -114,6 +167,9 @@ units:
 		want string
 	}{
 		{"no evaluation time", Request{}, CodeNowMissing},
+		{"evaluation time after the year 9999", Request{Now: time.Date(9999, 12, 31, 23, 59, 59, 0, time.FixedZone("", -10*3600))}, CodeNowInvalid},
+		{"evaluation time before the year 0", Request{Now: time.Date(0, 1, 1, 0, 0, 0, 0, time.FixedZone("", 14*3600))}, CodeNowInvalid},
+		{"as_of after the year 9999", Request{Now: testNow, AsOf: "9999-12-31T23:59:59-10:00"}, CodeAsOfInvalid},
 		{"too many terms", Request{Now: testNow, Terms: make([]string, MaxTerms+1)}, CodeTooManyTerms},
 		{"term too long", Request{Now: testNow, Terms: []string{long}}, CodeTermTooLong},
 		{"term not UTF-8", Request{Now: testNow, Terms: []string{"de\xffploy"}}, CodeTermInvalid},
@@ -191,6 +247,12 @@ func TestRunWithoutManifest(t *testing.T) {
 	var ix *Index
 	if resp := ix.Run(Request{Now: testNow}); resp.Error == nil || resp.Error.Code != CodeManifestMissing {
 		t.Errorf("nil Index: %+v", resp)
+	}
+	if n := ix.Len(); n != 0 {
+		t.Errorf("nil Index: Len() = %d", n)
+	}
+	if n := NewIndex(nil).Len(); n != 0 {
+		t.Errorf("Index of no manifest: Len() = %d", n)
 	}
 }
 
