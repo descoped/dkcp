@@ -842,8 +842,7 @@ The second code review, of the tools:
   `MaySummarize` says in advance whether a unit may be summarised.
 - `examples/agentcontext`: a small Go host that uses the library from end to end. It validates and judges a manifest,
   queries it for a task, loads the selected units through the trust package, and returns their content as untrusted
-  context with the code of every unit that was held back. Its README shows the use with `agent-loops`, which is no
-  dependency.
+  context with the code of every unit that was held back.
 - `dkcp summarize` marks the unit of a summary as a draft whenever a model wrote the text that is there: also when it
   replaces a summary that a person had accepted, which was marked `changed` and read as verified, and when a person had
   declared the unit without a hash, which got no marker and could be signed (finding SY15). Text that a person has
