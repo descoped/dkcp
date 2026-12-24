@@ -10,8 +10,8 @@ const (
 	// CodeTemporallyUnavailable refuses a unit outside its validity window,
 	// or from a federation source outside its window (C18).
 	CodeTemporallyUnavailable = "temporally_unavailable"
-	// CodeUnitDeprecated is the warning on a deprecated unit that is
-	// returned.
+	// CodeUnitDeprecated is the warning on a unit that is returned and is
+	// deprecated, or that discovery.verification_status calls deprecated.
 	CodeUnitDeprecated = "unit_deprecated"
 	// CodeKindNotServable refuses the content of a unit whose kind is a
 	// pointer and not content: skill, service, executable or an unknown kind.

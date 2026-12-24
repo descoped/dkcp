@@ -1950,7 +1950,7 @@ var table = []Entry{
 	{Code: "temporally_unavailable", Package: "cmd/dkcp/internal/mcpserver", Name: "CodeTemporallyUnavailable",
 		Text: "CodeTemporallyUnavailable refuses a unit outside its validity window, or from a federation source outside its window (C18)."},
 	{Code: "unit_deprecated", Package: "cmd/dkcp/internal/mcpserver", Name: "CodeUnitDeprecated",
-		Text: "CodeUnitDeprecated is the warning on a deprecated unit that is returned."},
+		Text: "CodeUnitDeprecated is the warning on a unit that is returned and is deprecated, or that discovery.verification_status calls deprecated."},
 	{Code: "kind_not_servable", Package: "cmd/dkcp/internal/mcpserver", Name: "CodeKindNotServable",
 		Text: "CodeKindNotServable refuses the content of a unit whose kind is a pointer and not content: skill, service, executable or an unknown kind."},
 	{Code: "restricted_not_served", Package: "cmd/dkcp/internal/mcpserver", Name: "CodeRestrictedNotServed",

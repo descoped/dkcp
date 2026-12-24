@@ -77,10 +77,10 @@ units:
     x-dkcp-review: scaffold
     content_hash:
       algorithm: sha256
-      value: d4a48125b794646bf131b6006025807059ddc231a5aa80df55aca162e1148234
+      value: 2d81953b71891bcdf22bbf450302fbf2687167fc86afaabc0acf10f86e1ef450
     hints:
-      size_bytes: 129843
-      token_estimate: 32461
+      size_bytes: 129906
+      token_estimate: 32477
       token_estimate_method: estimated
   - id: interop-report
     path: docs/interop-report.md
@@ -188,12 +188,12 @@ units:
     x-dkcp-review: scaffold
     content_hash:
       algorithm: sha256
-      value: 55ea8c91184f8ba7a622c3879fb7f7b467e29e18e8d9db609d6c69a2573a150c
+      value: 0ba25e170486e3ea1709c89fcc73e9ef57da449f3f04fdd61c694bf888305820
     hints:
-      size_bytes: 311999
-      token_estimate: 78000
+      size_bytes: 312389
+      token_estimate: 78098
       token_estimate_method: estimated
 hints:
-  total_token_estimate: 153681
+  total_token_estimate: 153795
   unit_count: 10
 updated: "2026-12-24"

@@ -954,7 +954,7 @@ Refusals and warnings of `dkcp mcp`, in a tool result, an HTTP response or a sta
 |---|---|---|---|
 | `unit_not_found` | - | CodeUnitNotFound answers an id or URI that names no unit, and equally one that names a hidden unit. |  |
 | `temporally_unavailable` | - | CodeTemporallyUnavailable refuses a unit outside its validity window, or from a federation source outside its window (C18). |  |
-| `unit_deprecated` | - | CodeUnitDeprecated is the warning on a deprecated unit that is returned. |  |
+| `unit_deprecated` | - | CodeUnitDeprecated is the warning on a unit that is returned and is deprecated, or that discovery.verification_status calls deprecated. |  |
 | `kind_not_servable` | - | CodeKindNotServable refuses the content of a unit whose kind is a pointer and not content: skill, service, executable or an unknown kind. |  |
 | `restricted_not_served` | - | CodeRestrictedNotServed refuses an access: restricted unit when the server has no credential check configured. |  |
 | `attestation_required` | - | CodeAttestationRequired refuses an access: restricted unit when the client presented no credential, or one the check did not accept (C20). |  |

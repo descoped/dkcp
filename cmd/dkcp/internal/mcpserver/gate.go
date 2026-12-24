@@ -521,7 +521,7 @@ func (g *gate) hiddenByPolicy(e *entry) bool {
 	}
 	// 4. Deprecated: when the server does not serve deprecated units they
 	// do not exist for the client.
-	return u.Deprecated && g.policy.noDeprecated
+	return (u.Deprecated || u.Withdrawn) && g.policy.noDeprecated
 }
 
 // decide is the gate. Every path that returns a unit, or says that one
@@ -554,6 +554,12 @@ func (g *gate) decide(ctx context.Context, p Path, e *entry, a ask) verdict {
 		}
 		v.warnings = append(v.warnings, Warning{
 			Code: CodeUnitDeprecated, Message: "the unit is deprecated", UnitID: u.ID,
+		})
+	} else if u.Withdrawn {
+		// The filter exclude_deprecated names the field deprecated alone
+		// (SPEC.md:4080), so the unit is a result and says so (finding RD27).
+		v.warnings = append(v.warnings, Warning{
+			Code: CodeUnitDeprecated, Message: "discovery.verification_status says that what the unit describes is deprecated; it should not be used for live operation", UnitID: u.ID,
 		})
 	}
 
