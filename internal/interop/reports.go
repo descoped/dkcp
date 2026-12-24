@@ -3,6 +3,7 @@ package interop
 import (
 	"bytes"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -21,7 +22,7 @@ func LoadRecords(root string) (map[string][]Record, error) {
 		if !e.IsDir() {
 			continue
 		}
-		for _, op := range []Operation{OpValidate, OpQuery} {
+		for _, op := range Operations {
 			recs, err := ReadRecords(filepath.Join(base, e.Name(), string(op)+".json"))
 			if os.IsNotExist(err) {
 				continue
@@ -45,15 +46,14 @@ func LoadRecords(root string) (map[string][]Record, error) {
 // relative to the data directory, with forward slashes. The reports are a function of the records alone, so a
 // test can check the committed ones without running any tool.
 func Reports(bySubject map[string][]Record) (map[string][]byte, error) {
-	names := make([]string, 0, len(bySubject))
-	for name := range bySubject {
-		names = append(names, name)
-	}
-	slices.Sort(names)
+	names := slices.Sorted(maps.Keys(bySubject))
 
 	out := map[string][]byte{}
 	for i, a := range names {
 		for _, b := range names[i+1:] {
+			if a == DkcpName || b == DkcpName {
+				continue // docs/interop-report.md compares dkcp with the reference tools
+			}
 			if !shareOperation(bySubject[a], bySubject[b]) {
 				continue
 			}
@@ -81,6 +81,8 @@ func fixtureReport(names []string, bySubject map[string][]Record) []byte {
 	var b strings.Builder
 	b.WriteString("# Conformance fixtures on which a subject and the suite's expected outcome disagree\n")
 	b.WriteString("# Rules: conformance/upstream/README.md, applied as written; see docs/interop.md.\n")
+	b.WriteString("# dkcp is asked with its file checks on, which the conformance suite does not do: a fixture that names a file\n")
+	b.WriteString("# the suite does not have disagrees here (finding F6) and passes in `just conformance`.\n")
 	for _, name := range names {
 		recs := slices.Clone(bySubject[name])
 		SortRecords(recs)
@@ -115,26 +117,34 @@ func fixtureReport(names []string, bySubject map[string][]Record) []byte {
 	return []byte(b.String())
 }
 
-// WriteReports writes the reports for the records under root, replacing the two report directories.
-func WriteReports(root string) error {
+// WriteReports writes the reports for the records under root, replacing the two report directories, and the
+// interoperability report. It returns what makes a run fail: see Problems.
+func WriteReports(root string) ([]string, error) {
 	bySubject, err := LoadRecords(root)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	reports, err := Reports(bySubject)
 	if err != nil {
-		return err
+		return nil, err
+	}
+	report, problems, err := InteropReport(root, bySubject)
+	if err != nil {
+		return nil, err
+	}
+	if err := writeFile(filepath.Join(root, filepath.FromSlash(ReportFile)), report); err != nil {
+		return nil, err
 	}
 	data := filepath.Join(root, filepath.FromSlash(DataDir))
 	for _, dir := range []string{"diffs", "reports"} {
 		if err := os.RemoveAll(filepath.Join(data, dir)); err != nil {
-			return err
+			return nil, err
 		}
 	}
 	for rel, content := range reports {
 		if err := writeFile(filepath.Join(data, filepath.FromSlash(rel)), content); err != nil {
-			return err
+			return nil, err
 		}
 	}
-	return nil
+	return problems, nil
 }

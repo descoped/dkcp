@@ -1,0 +1,1101 @@
+[
+  {
+    "case": "serving/additional-signature-malformed-poisons-envelope",
+    "input": "conformance/upstream/fixtures/serving/additional-signature-malformed-poisons-envelope/knowledge.yaml",
+    "input_sha256": "b96fd04f113f18dc0b1f62ea1473f5cbe0f76c48475b683b080af43243ab92ac",
+    "operation": "signature",
+    "signature": {
+      "reason": "additional_signatures element has a member other than the four allowed, or lacks one of them — in particular, an element MUST NOT itself contain additional_signatures (no nesting) (RFC-0032 §6.2 rule 4)",
+      "result": "malformed"
+    },
+    "subject": "kcp-cli",
+    "subject_version": "0.34.0"
+  },
+  {
+    "case": "serving/additional-signature-trusted-via-secondary-key",
+    "input": "conformance/upstream/fixtures/serving/additional-signature-trusted-via-secondary-key/knowledge.yaml",
+    "input_sha256": "b96fd04f113f18dc0b1f62ea1473f5cbe0f76c48475b683b080af43243ab92ac",
+    "operation": "signature",
+    "signature": {
+      "candidates": [
+        "0 conformance-key-1 EdDSA verified",
+        "1 conformance-key-2-additional-real EdDSA verified"
+      ],
+      "result": "verified"
+    },
+    "subject": "kcp-cli",
+    "subject_version": "0.34.0"
+  },
+  {
+    "case": "serving/additional-signature-unsupported-algorithm-recorded",
+    "input": "conformance/upstream/fixtures/serving/additional-signature-unsupported-algorithm-recorded/knowledge.yaml",
+    "input_sha256": "b96fd04f113f18dc0b1f62ea1473f5cbe0f76c48475b683b080af43243ab92ac",
+    "operation": "signature",
+    "signature": {
+      "candidates": [
+        "0 conformance-key-1 EdDSA verified",
+        "1 conformance-key-3-unsupported RSA-PSS unsupported"
+      ],
+      "result": "verified"
+    },
+    "subject": "kcp-cli",
+    "subject_version": "0.34.0"
+  },
+  {
+    "case": "serving/allowlist-algorithm-mismatch",
+    "input": "conformance/upstream/fixtures/serving/allowlist-algorithm-mismatch/knowledge.yaml",
+    "input_sha256": "b96fd04f113f18dc0b1f62ea1473f5cbe0f76c48475b683b080af43243ab92ac",
+    "operation": "signature",
+    "signature": {
+      "candidates": [
+        "0 conformance-key-1 EdDSA verified"
+      ],
+      "result": "verified"
+    },
+    "subject": "kcp-cli",
+    "subject_version": "0.34.0"
+  },
+  {
+    "case": "serving/clean-signed",
+    "input": "conformance/upstream/fixtures/serving/clean-signed/knowledge.yaml",
+    "input_sha256": "b96fd04f113f18dc0b1f62ea1473f5cbe0f76c48475b683b080af43243ab92ac",
+    "operation": "signature",
+    "signature": {
+      "candidates": [
+        "0 conformance-key-1 EdDSA verified"
+      ],
+      "result": "verified"
+    },
+    "subject": "kcp-cli",
+    "subject_version": "0.34.0"
+  },
+  {
+    "case": "serving/malformed-envelope-absent-key-id",
+    "input": "conformance/upstream/fixtures/serving/malformed-envelope-absent-key-id/knowledge.yaml",
+    "input_sha256": "b96fd04f113f18dc0b1f62ea1473f5cbe0f76c48475b683b080af43243ab92ac",
+    "operation": "signature",
+    "signature": {
+      "reason": "envelope 'key_id' is absent, not a string, or empty (RFC-0032 §3.3 rule 6)",
+      "result": "malformed"
+    },
+    "subject": "kcp-cli",
+    "subject_version": "0.34.0"
+  },
+  {
+    "case": "serving/malformed-envelope-base64-newline",
+    "input": "conformance/upstream/fixtures/serving/malformed-envelope-base64-newline/knowledge.yaml",
+    "input_sha256": "b96fd04f113f18dc0b1f62ea1473f5cbe0f76c48475b683b080af43243ab92ac",
+    "operation": "signature",
+    "signature": {
+      "reason": "envelope 'public_key' or 'signature' is not canonical base64 (RFC-0032 §3.3 rule 7)",
+      "result": "malformed"
+    },
+    "subject": "kcp-cli",
+    "subject_version": "0.34.0"
+  },
+  {
+    "case": "serving/malformed-envelope-base64-urlsafe",
+    "input": "conformance/upstream/fixtures/serving/malformed-envelope-base64-urlsafe/knowledge.yaml",
+    "input_sha256": "b96fd04f113f18dc0b1f62ea1473f5cbe0f76c48475b683b080af43243ab92ac",
+    "operation": "signature",
+    "signature": {
+      "reason": "envelope 'public_key' or 'signature' is not canonical base64 (RFC-0032 §3.3 rule 7)",
+      "result": "malformed"
+    },
+    "subject": "kcp-cli",
+    "subject_version": "0.34.0"
+  },
+  {
+    "case": "serving/malformed-envelope-bom",
+    "input": "conformance/upstream/fixtures/serving/malformed-envelope-bom/knowledge.yaml",
+    "input_sha256": "b96fd04f113f18dc0b1f62ea1473f5cbe0f76c48475b683b080af43243ab92ac",
+    "operation": "signature",
+    "signature": {
+      "reason": "envelope starts with a UTF-8 byte order mark (RFC-0032 §3.3 rule 2)",
+      "result": "malformed"
+    },
+    "subject": "kcp-cli",
+    "subject_version": "0.34.0"
+  },
+  {
+    "case": "serving/malformed-envelope-duplicate-member",
+    "input": "conformance/upstream/fixtures/serving/malformed-envelope-duplicate-member/knowledge.yaml",
+    "input_sha256": "b96fd04f113f18dc0b1f62ea1473f5cbe0f76c48475b683b080af43243ab92ac",
+    "operation": "signature",
+    "signature": {
+      "reason": "envelope object has a repeated member name (RFC-0032 §3.3 rule 5)",
+      "result": "malformed"
+    },
+    "subject": "kcp-cli",
+    "subject_version": "0.34.0"
+  },
+  {
+    "case": "serving/malformed-envelope-null-value",
+    "input": "conformance/upstream/fixtures/serving/malformed-envelope-null-value/knowledge.yaml",
+    "input_sha256": "b96fd04f113f18dc0b1f62ea1473f5cbe0f76c48475b683b080af43243ab92ac",
+    "operation": "signature",
+    "signature": {
+      "reason": "envelope JSON value is not an object (RFC-0032 §3.3 rule 4)",
+      "result": "malformed"
+    },
+    "subject": "kcp-cli",
+    "subject_version": "0.34.0"
+  },
+  {
+    "case": "serving/malformed-envelope-yaml-syntax",
+    "input": "conformance/upstream/fixtures/serving/malformed-envelope-yaml-syntax/knowledge.yaml",
+    "input_sha256": "b96fd04f113f18dc0b1f62ea1473f5cbe0f76c48475b683b080af43243ab92ac",
+    "operation": "signature",
+    "signature": {
+      "reason": "envelope is not exactly one well-formed JSON value — not JSON, YAML-only syntax, an empty file, or content after the value (RFC-0032 §3.3 rule 3)",
+      "result": "malformed"
+    },
+    "subject": "kcp-cli",
+    "subject_version": "0.34.0"
+  },
+  {
+    "case": "serving/manifest-signature-tampered",
+    "input": "conformance/upstream/fixtures/serving/manifest-signature-tampered/knowledge.yaml",
+    "input_sha256": "aa94c0dd46e6a9bd50f0bd05afaa9c37c9a0cd73096ea1805533e02539978d06",
+    "operation": "signature",
+    "signature": {
+      "reason": "signature verification failed",
+      "result": "failed"
+    },
+    "subject": "kcp-cli",
+    "subject_version": "0.34.0"
+  },
+  {
+    "case": "serving/ml-dsa-65-ed25519-cross-language-roundtrip",
+    "input": "conformance/upstream/fixtures/serving/ml-dsa-65-ed25519-cross-language-roundtrip/knowledge.yaml",
+    "input_sha256": "b96fd04f113f18dc0b1f62ea1473f5cbe0f76c48475b683b080af43243ab92ac",
+    "operation": "signature",
+    "signature": {
+      "candidates": [
+        "0 conformance-key-roundtrip-pq ML-DSA-65-Ed25519 verified"
+      ],
+      "result": "verified"
+    },
+    "subject": "kcp-cli",
+    "subject_version": "0.34.0"
+  },
+  {
+    "case": "serving/ml-dsa-65-ed25519-dual-additional-unsupported",
+    "input": "conformance/upstream/fixtures/serving/ml-dsa-65-ed25519-dual-additional-unsupported/knowledge.yaml",
+    "input_sha256": "b96fd04f113f18dc0b1f62ea1473f5cbe0f76c48475b683b080af43243ab92ac",
+    "operation": "signature",
+    "signature": {
+      "candidates": [
+        "0 conformance-key-1 EdDSA verified",
+        "1 conformance-key-pq-1 ML-DSA-65-Ed25519 verified"
+      ],
+      "result": "verified"
+    },
+    "subject": "kcp-cli",
+    "subject_version": "0.34.0"
+  },
+  {
+    "case": "serving/ml-dsa-65-ed25519-dual-signed-trusted",
+    "input": "conformance/upstream/fixtures/serving/ml-dsa-65-ed25519-dual-signed-trusted/knowledge.yaml",
+    "input_sha256": "b96fd04f113f18dc0b1f62ea1473f5cbe0f76c48475b683b080af43243ab92ac",
+    "operation": "signature",
+    "signature": {
+      "candidates": [
+        "0 conformance-key-dual-ed EdDSA verified",
+        "1 conformance-key-dual-pq ML-DSA-65-Ed25519 verified"
+      ],
+      "result": "verified"
+    },
+    "subject": "kcp-cli",
+    "subject_version": "0.34.0"
+  },
+  {
+    "case": "serving/ml-dsa-65-ed25519-hybrid-only",
+    "input": "conformance/upstream/fixtures/serving/ml-dsa-65-ed25519-hybrid-only/knowledge.yaml",
+    "input_sha256": "b96fd04f113f18dc0b1f62ea1473f5cbe0f76c48475b683b080af43243ab92ac",
+    "operation": "signature",
+    "signature": {
+      "candidates": [
+        "0 conformance-key-pq-1 ML-DSA-65-Ed25519 verified"
+      ],
+      "result": "verified"
+    },
+    "subject": "kcp-cli",
+    "subject_version": "0.34.0"
+  },
+  {
+    "case": "serving/quantum-safe-pin-refusal",
+    "input": "conformance/upstream/fixtures/serving/quantum-safe-pin-refusal/knowledge.yaml",
+    "input_sha256": "b96fd04f113f18dc0b1f62ea1473f5cbe0f76c48475b683b080af43243ab92ac",
+    "operation": "signature",
+    "signature": {
+      "candidates": [
+        "0 conformance-key-1 EdDSA verified"
+      ],
+      "result": "verified"
+    },
+    "subject": "kcp-cli",
+    "subject_version": "0.34.0"
+  },
+  {
+    "case": "serving/unknown-key-oid-labelled-eddsa",
+    "input": "conformance/upstream/fixtures/serving/unknown-key-oid-labelled-eddsa/knowledge.yaml",
+    "input_sha256": "ba92de258a9154b8e5ddd080a310db1d5d69435e7cf95a6583a8783a8ac18b44",
+    "operation": "signature",
+    "signature": {
+      "reason": "signature verification failed",
+      "result": "failed"
+    },
+    "subject": "kcp-cli",
+    "subject_version": "0.34.0"
+  },
+  {
+    "case": "serving/unregistered-algorithm-lowercase",
+    "input": "conformance/upstream/fixtures/serving/unregistered-algorithm-lowercase/knowledge.yaml",
+    "input_sha256": "697c3b15bafecc51dcc6fa8a28ffcd6be8e66fa01affee2a2c3f8a91ddd5f832",
+    "operation": "signature",
+    "signature": {
+      "reason": "unsupported signature algorithm 'eddsa'; not implemented by this runtime's REGISTRY (RFC-0032 §4, RFC-0033 §3.5)",
+      "result": "failed"
+    },
+    "subject": "kcp-cli",
+    "subject_version": "0.34.0"
+  },
+  {
+    "case": "serving/unregistered-algorithm-made-up-name",
+    "input": "conformance/upstream/fixtures/serving/unregistered-algorithm-made-up-name/knowledge.yaml",
+    "input_sha256": "bb05b9a92c00e39f688f212a0e5d7803c9aec14962abd14856f862d08f825024",
+    "operation": "signature",
+    "signature": {
+      "reason": "unsupported signature algorithm 'FOOBAR'; not implemented by this runtime's REGISTRY (RFC-0032 §4, RFC-0033 §3.5)",
+      "result": "failed"
+    },
+    "subject": "kcp-cli",
+    "subject_version": "0.34.0"
+  },
+  {
+    "case": "serving/unregistered-algorithm-missing",
+    "input": "conformance/upstream/fixtures/serving/unregistered-algorithm-missing/knowledge.yaml",
+    "input_sha256": "cc91c02c5f50c01ff7e48628f8d8648432e6c960acd4359e881a9fc09e626d4c",
+    "operation": "signature",
+    "signature": {
+      "reason": "envelope 'algorithm' is absent or not a string (RFC-0032 §3.3 rule 6)",
+      "result": "malformed"
+    },
+    "subject": "kcp-cli",
+    "subject_version": "0.34.0"
+  },
+  {
+    "case": "serving/unregistered-algorithm-null",
+    "input": "conformance/upstream/fixtures/serving/unregistered-algorithm-null/knowledge.yaml",
+    "input_sha256": "63093c8b9264e02a11ad87308d57ff9c069bfd21aac9995acc8c505a8f74ad8f",
+    "operation": "signature",
+    "signature": {
+      "reason": "envelope 'algorithm' is absent or not a string (RFC-0032 §3.3 rule 6)",
+      "result": "malformed"
+    },
+    "subject": "kcp-cli",
+    "subject_version": "0.34.0"
+  },
+  {
+    "case": "serving/unregistered-algorithm-number",
+    "input": "conformance/upstream/fixtures/serving/unregistered-algorithm-number/knowledge.yaml",
+    "input_sha256": "241a8b31ebbee1d454f93a8f5b53ed02e9492c91c2ea32343b581aa85df7af11",
+    "operation": "signature",
+    "signature": {
+      "reason": "envelope 'algorithm' is absent or not a string (RFC-0032 §3.3 rule 6)",
+      "result": "malformed"
+    },
+    "subject": "kcp-cli",
+    "subject_version": "0.34.0"
+  },
+  {
+    "case": "serving/unregistered-algorithm-test-row",
+    "input": "conformance/upstream/fixtures/serving/unregistered-algorithm-test-row/knowledge.yaml",
+    "input_sha256": "0a3deeab823894d157b3110669ac0a85fe6ca2ecc8e045205dc88ca6640e66be",
+    "operation": "signature",
+    "signature": {
+      "reason": "unsupported signature algorithm 'X-KCP-TEST'; not implemented by this runtime's REGISTRY (RFC-0032 §4, RFC-0033 §3.5)",
+      "result": "failed"
+    },
+    "subject": "kcp-cli",
+    "subject_version": "0.34.0"
+  },
+  {
+    "case": "serving/wrong-algorithm-signature",
+    "input": "conformance/upstream/fixtures/serving/wrong-algorithm-signature/knowledge.yaml",
+    "input_sha256": "0c9f2918d9b98ef3d74158c931586920edb31bab01371293bdad8c96dfca10b2",
+    "operation": "signature",
+    "signature": {
+      "reason": "signature verification failed",
+      "result": "failed"
+    },
+    "subject": "kcp-cli",
+    "subject_version": "0.34.0"
+  },
+  {
+    "case": "envelope/malformed-absent-key-id",
+    "input": "conformance/upstream/vectors/envelope/strict-parsing.json",
+    "input_sha256": "d148087a14faaa4aa7063a2f02d0cbf179f528e0f693816a5a51c4e5c45bfd2e",
+    "operation": "signature",
+    "signature": {
+      "reason": "envelope 'key_id' is absent, not a string, or empty (RFC-0032 §3.3 rule 6)",
+      "result": "malformed"
+    },
+    "subject": "kcp-cli",
+    "subject_version": "0.34.0"
+  },
+  {
+    "case": "envelope/malformed-additional-signatures-empty-key-id",
+    "input": "conformance/upstream/vectors/envelope/strict-parsing.json",
+    "input_sha256": "d148087a14faaa4aa7063a2f02d0cbf179f528e0f693816a5a51c4e5c45bfd2e",
+    "operation": "signature",
+    "signature": {
+      "reason": "additional_signatures element has an empty key_id (RFC-0032 §6.2 rule 5)",
+      "result": "malformed"
+    },
+    "subject": "kcp-cli",
+    "subject_version": "0.34.0"
+  },
+  {
+    "case": "envelope/malformed-additional-signatures-missing-member",
+    "input": "conformance/upstream/vectors/envelope/strict-parsing.json",
+    "input_sha256": "d148087a14faaa4aa7063a2f02d0cbf179f528e0f693816a5a51c4e5c45bfd2e",
+    "operation": "signature",
+    "signature": {
+      "reason": "additional_signatures element has a member other than the four allowed, or lacks one of them — in particular, an element MUST NOT itself contain additional_signatures (no nesting) (RFC-0032 §6.2 rule 4)",
+      "result": "malformed"
+    },
+    "subject": "kcp-cli",
+    "subject_version": "0.34.0"
+  },
+  {
+    "case": "envelope/malformed-additional-signatures-nested",
+    "input": "conformance/upstream/vectors/envelope/strict-parsing.json",
+    "input_sha256": "d148087a14faaa4aa7063a2f02d0cbf179f528e0f693816a5a51c4e5c45bfd2e",
+    "operation": "signature",
+    "signature": {
+      "reason": "additional_signatures element has a member other than the four allowed, or lacks one of them — in particular, an element MUST NOT itself contain additional_signatures (no nesting) (RFC-0032 §6.2 rule 4)",
+      "result": "malformed"
+    },
+    "subject": "kcp-cli",
+    "subject_version": "0.34.0"
+  },
+  {
+    "case": "envelope/malformed-additional-signatures-not-array",
+    "input": "conformance/upstream/vectors/envelope/strict-parsing.json",
+    "input_sha256": "d148087a14faaa4aa7063a2f02d0cbf179f528e0f693816a5a51c4e5c45bfd2e",
+    "operation": "signature",
+    "signature": {
+      "reason": "additional_signatures is not an array, or has more than 4 elements (RFC-0032 §6.2 rule 2)",
+      "result": "malformed"
+    },
+    "subject": "kcp-cli",
+    "subject_version": "0.34.0"
+  },
+  {
+    "case": "envelope/malformed-additional-signatures-too-many",
+    "input": "conformance/upstream/vectors/envelope/strict-parsing.json",
+    "input_sha256": "d148087a14faaa4aa7063a2f02d0cbf179f528e0f693816a5a51c4e5c45bfd2e",
+    "operation": "signature",
+    "signature": {
+      "reason": "additional_signatures is not an array, or has more than 4 elements (RFC-0032 §6.2 rule 2)",
+      "result": "malformed"
+    },
+    "subject": "kcp-cli",
+    "subject_version": "0.34.0"
+  },
+  {
+    "case": "envelope/malformed-additional-signatures-under-non-eddsa-top",
+    "input": "conformance/upstream/vectors/envelope/strict-parsing.json",
+    "input_sha256": "d148087a14faaa4aa7063a2f02d0cbf179f528e0f693816a5a51c4e5c45bfd2e",
+    "operation": "signature",
+    "signature": {
+      "reason": "additional_signatures is present but the top-level algorithm is not EdDSA (RFC-0032 §6.2 rule 1)",
+      "result": "malformed"
+    },
+    "subject": "kcp-cli",
+    "subject_version": "0.34.0"
+  },
+  {
+    "case": "envelope/malformed-additional-signatures-unknown-member",
+    "input": "conformance/upstream/vectors/envelope/strict-parsing.json",
+    "input_sha256": "d148087a14faaa4aa7063a2f02d0cbf179f528e0f693816a5a51c4e5c45bfd2e",
+    "operation": "signature",
+    "signature": {
+      "reason": "additional_signatures element has a member other than the four allowed, or lacks one of them — in particular, an element MUST NOT itself contain additional_signatures (no nesting) (RFC-0032 §6.2 rule 4)",
+      "result": "malformed"
+    },
+    "subject": "kcp-cli",
+    "subject_version": "0.34.0"
+  },
+  {
+    "case": "envelope/malformed-array-value",
+    "input": "conformance/upstream/vectors/envelope/strict-parsing.json",
+    "input_sha256": "d148087a14faaa4aa7063a2f02d0cbf179f528e0f693816a5a51c4e5c45bfd2e",
+    "operation": "signature",
+    "signature": {
+      "reason": "envelope JSON value is not an object (RFC-0032 §3.3 rule 4)",
+      "result": "malformed"
+    },
+    "subject": "kcp-cli",
+    "subject_version": "0.34.0"
+  },
+  {
+    "case": "envelope/malformed-base64-newline",
+    "input": "conformance/upstream/vectors/envelope/strict-parsing.json",
+    "input_sha256": "d148087a14faaa4aa7063a2f02d0cbf179f528e0f693816a5a51c4e5c45bfd2e",
+    "operation": "signature",
+    "signature": {
+      "reason": "envelope 'public_key' or 'signature' is not canonical base64 (RFC-0032 §3.3 rule 7)",
+      "result": "malformed"
+    },
+    "subject": "kcp-cli",
+    "subject_version": "0.34.0"
+  },
+  {
+    "case": "envelope/malformed-base64-trailing-chars",
+    "input": "conformance/upstream/vectors/envelope/strict-parsing.json",
+    "input_sha256": "d148087a14faaa4aa7063a2f02d0cbf179f528e0f693816a5a51c4e5c45bfd2e",
+    "operation": "signature",
+    "signature": {
+      "reason": "envelope 'public_key' or 'signature' is not canonical base64 (RFC-0032 §3.3 rule 7)",
+      "result": "malformed"
+    },
+    "subject": "kcp-cli",
+    "subject_version": "0.34.0"
+  },
+  {
+    "case": "envelope/malformed-base64-urlsafe",
+    "input": "conformance/upstream/vectors/envelope/strict-parsing.json",
+    "input_sha256": "d148087a14faaa4aa7063a2f02d0cbf179f528e0f693816a5a51c4e5c45bfd2e",
+    "operation": "signature",
+    "signature": {
+      "reason": "envelope 'public_key' or 'signature' is not canonical base64 (RFC-0032 §3.3 rule 7)",
+      "result": "malformed"
+    },
+    "subject": "kcp-cli",
+    "subject_version": "0.34.0"
+  },
+  {
+    "case": "envelope/malformed-bom",
+    "input": "conformance/upstream/vectors/envelope/strict-parsing.json",
+    "input_sha256": "d148087a14faaa4aa7063a2f02d0cbf179f528e0f693816a5a51c4e5c45bfd2e",
+    "operation": "signature",
+    "signature": {
+      "reason": "envelope starts with a UTF-8 byte order mark (RFC-0032 §3.3 rule 2)",
+      "result": "malformed"
+    },
+    "subject": "kcp-cli",
+    "subject_version": "0.34.0"
+  },
+  {
+    "case": "envelope/malformed-duplicate-member",
+    "input": "conformance/upstream/vectors/envelope/strict-parsing.json",
+    "input_sha256": "d148087a14faaa4aa7063a2f02d0cbf179f528e0f693816a5a51c4e5c45bfd2e",
+    "operation": "signature",
+    "signature": {
+      "reason": "envelope object has a repeated member name (RFC-0032 §3.3 rule 5)",
+      "result": "malformed"
+    },
+    "subject": "kcp-cli",
+    "subject_version": "0.34.0"
+  },
+  {
+    "case": "envelope/malformed-empty-file",
+    "input": "conformance/upstream/vectors/envelope/strict-parsing.json",
+    "input_sha256": "d148087a14faaa4aa7063a2f02d0cbf179f528e0f693816a5a51c4e5c45bfd2e",
+    "operation": "signature",
+    "signature": {
+      "reason": "envelope is not exactly one well-formed JSON value — not JSON, YAML-only syntax, an empty file, or content after the value (RFC-0032 §3.3 rule 3)",
+      "result": "malformed"
+    },
+    "subject": "kcp-cli",
+    "subject_version": "0.34.0"
+  },
+  {
+    "case": "envelope/malformed-empty-key-id",
+    "input": "conformance/upstream/vectors/envelope/strict-parsing.json",
+    "input_sha256": "d148087a14faaa4aa7063a2f02d0cbf179f528e0f693816a5a51c4e5c45bfd2e",
+    "operation": "signature",
+    "signature": {
+      "reason": "envelope 'key_id' is absent, not a string, or empty (RFC-0032 §3.3 rule 6)",
+      "result": "malformed"
+    },
+    "subject": "kcp-cli",
+    "subject_version": "0.34.0"
+  },
+  {
+    "case": "envelope/malformed-non-string-algorithm",
+    "input": "conformance/upstream/vectors/envelope/strict-parsing.json",
+    "input_sha256": "d148087a14faaa4aa7063a2f02d0cbf179f528e0f693816a5a51c4e5c45bfd2e",
+    "operation": "signature",
+    "signature": {
+      "reason": "envelope 'algorithm' is absent or not a string (RFC-0032 §3.3 rule 6)",
+      "result": "malformed"
+    },
+    "subject": "kcp-cli",
+    "subject_version": "0.34.0"
+  },
+  {
+    "case": "envelope/malformed-not-utf8",
+    "input": "conformance/upstream/vectors/envelope/strict-parsing.json",
+    "input_sha256": "d148087a14faaa4aa7063a2f02d0cbf179f528e0f693816a5a51c4e5c45bfd2e",
+    "operation": "signature",
+    "signature": {
+      "reason": "envelope is not valid UTF-8 (RFC-0032 §3.3 rule 2)",
+      "result": "malformed"
+    },
+    "subject": "kcp-cli",
+    "subject_version": "0.34.0"
+  },
+  {
+    "case": "envelope/malformed-null-value",
+    "input": "conformance/upstream/vectors/envelope/strict-parsing.json",
+    "input_sha256": "d148087a14faaa4aa7063a2f02d0cbf179f528e0f693816a5a51c4e5c45bfd2e",
+    "operation": "signature",
+    "signature": {
+      "reason": "envelope JSON value is not an object (RFC-0032 §3.3 rule 4)",
+      "result": "malformed"
+    },
+    "subject": "kcp-cli",
+    "subject_version": "0.34.0"
+  },
+  {
+    "case": "envelope/malformed-oversize",
+    "input": "conformance/upstream/vectors/envelope/strict-parsing.json",
+    "input_sha256": "d148087a14faaa4aa7063a2f02d0cbf179f528e0f693816a5a51c4e5c45bfd2e",
+    "operation": "signature",
+    "signature": {
+      "reason": "envelope is larger than 65536 bytes (RFC-0032 §3.3 rule 1)",
+      "result": "malformed"
+    },
+    "subject": "kcp-cli",
+    "subject_version": "0.34.0"
+  },
+  {
+    "case": "envelope/malformed-raw-base64-profile",
+    "input": "conformance/upstream/vectors/envelope/strict-parsing.json",
+    "input_sha256": "d148087a14faaa4aa7063a2f02d0cbf179f528e0f693816a5a51c4e5c45bfd2e",
+    "operation": "signature",
+    "signature": {
+      "reason": "envelope is not exactly one well-formed JSON value — not JSON, YAML-only syntax, an empty file, or content after the value (RFC-0032 §3.3 rule 3)",
+      "result": "malformed"
+    },
+    "subject": "kcp-cli",
+    "subject_version": "0.34.0"
+  },
+  {
+    "case": "envelope/malformed-trailing-content",
+    "input": "conformance/upstream/vectors/envelope/strict-parsing.json",
+    "input_sha256": "d148087a14faaa4aa7063a2f02d0cbf179f528e0f693816a5a51c4e5c45bfd2e",
+    "operation": "signature",
+    "signature": {
+      "reason": "envelope is not exactly one well-formed JSON value — not JSON, YAML-only syntax, an empty file, or content after the value (RFC-0032 §3.3 rule 3)",
+      "result": "malformed"
+    },
+    "subject": "kcp-cli",
+    "subject_version": "0.34.0"
+  },
+  {
+    "case": "envelope/malformed-yaml-syntax",
+    "input": "conformance/upstream/vectors/envelope/strict-parsing.json",
+    "input_sha256": "d148087a14faaa4aa7063a2f02d0cbf179f528e0f693816a5a51c4e5c45bfd2e",
+    "operation": "signature",
+    "signature": {
+      "reason": "envelope is not exactly one well-formed JSON value — not JSON, YAML-only syntax, an empty file, or content after the value (RFC-0032 §3.3 rule 3)",
+      "result": "malformed"
+    },
+    "subject": "kcp-cli",
+    "subject_version": "0.34.0"
+  },
+  {
+    "case": "envelope/valid-additional-signatures-clean",
+    "input": "conformance/upstream/vectors/envelope/strict-parsing.json",
+    "input_sha256": "d148087a14faaa4aa7063a2f02d0cbf179f528e0f693816a5a51c4e5c45bfd2e",
+    "operation": "signature",
+    "signature": {
+      "reason": "signature verification failed for additional candidate 'conformance-key-2-additional'",
+      "result": "failed"
+    },
+    "subject": "kcp-cli",
+    "subject_version": "0.34.0"
+  },
+  {
+    "case": "envelope/valid-baseline",
+    "input": "conformance/upstream/vectors/envelope/strict-parsing.json",
+    "input_sha256": "d148087a14faaa4aa7063a2f02d0cbf179f528e0f693816a5a51c4e5c45bfd2e",
+    "operation": "signature",
+    "signature": {
+      "candidates": [
+        "0 conformance-key-1 EdDSA verified"
+      ],
+      "result": "verified"
+    },
+    "subject": "kcp-cli",
+    "subject_version": "0.34.0"
+  },
+  {
+    "case": "eddsa/additional-container-second-key",
+    "input": "conformance/upstream/vectors/signature/eddsa.json",
+    "input_sha256": "7cebf6bfdee97afd7b20600a3420d8f1f41c308ac6022de875e628e1af2814e4",
+    "operation": "signature",
+    "signature": {
+      "candidates": [
+        "0 vector EdDSA verified"
+      ],
+      "result": "verified"
+    },
+    "subject": "kcp-cli",
+    "subject_version": "0.34.0"
+  },
+  {
+    "case": "eddsa/eddsa-tampered-signature",
+    "input": "conformance/upstream/vectors/signature/eddsa.json",
+    "input_sha256": "7cebf6bfdee97afd7b20600a3420d8f1f41c308ac6022de875e628e1af2814e4",
+    "operation": "signature",
+    "signature": {
+      "reason": "signature verification failed",
+      "result": "failed"
+    },
+    "subject": "kcp-cli",
+    "subject_version": "0.34.0"
+  },
+  {
+    "case": "eddsa/eddsa-truncated-signature",
+    "input": "conformance/upstream/vectors/signature/eddsa.json",
+    "input_sha256": "7cebf6bfdee97afd7b20600a3420d8f1f41c308ac6022de875e628e1af2814e4",
+    "operation": "signature",
+    "signature": {
+      "reason": "signature verification failed",
+      "result": "failed"
+    },
+    "subject": "kcp-cli",
+    "subject_version": "0.34.0"
+  },
+  {
+    "case": "eddsa/eddsa-valid",
+    "input": "conformance/upstream/vectors/signature/eddsa.json",
+    "input_sha256": "7cebf6bfdee97afd7b20600a3420d8f1f41c308ac6022de875e628e1af2814e4",
+    "operation": "signature",
+    "signature": {
+      "candidates": [
+        "0 vector EdDSA verified"
+      ],
+      "result": "verified"
+    },
+    "subject": "kcp-cli",
+    "subject_version": "0.34.0"
+  },
+  {
+    "case": "eddsa/eddsa-wrong-message",
+    "input": "conformance/upstream/vectors/signature/eddsa.json",
+    "input_sha256": "7cebf6bfdee97afd7b20600a3420d8f1f41c308ac6022de875e628e1af2814e4",
+    "operation": "signature",
+    "signature": {
+      "reason": "signature verification failed",
+      "result": "failed"
+    },
+    "subject": "kcp-cli",
+    "subject_version": "0.34.0"
+  },
+  {
+    "case": "ml-dsa-65-ed25519/components-over-raw-message",
+    "input": "conformance/upstream/vectors/signature/ml-dsa-65-ed25519.json",
+    "input_sha256": "53924945ad998c3e0a6f438f7eb60ebe88cab3682b3e315058309dd8104b7d61",
+    "operation": "signature",
+    "signature": {
+      "reason": "signature verification failed",
+      "result": "failed"
+    },
+    "subject": "kcp-cli",
+    "subject_version": "0.34.0"
+  },
+  {
+    "case": "ml-dsa-65-ed25519/components-over-raw-message-with-label",
+    "input": "conformance/upstream/vectors/signature/ml-dsa-65-ed25519.json",
+    "input_sha256": "53924945ad998c3e0a6f438f7eb60ebe88cab3682b3e315058309dd8104b7d61",
+    "operation": "signature",
+    "signature": {
+      "reason": "signature verification failed",
+      "result": "failed"
+    },
+    "subject": "kcp-cli",
+    "subject_version": "0.34.0"
+  },
+  {
+    "case": "ml-dsa-65-ed25519/empty-application-context",
+    "input": "conformance/upstream/vectors/signature/ml-dsa-65-ed25519.json",
+    "input_sha256": "53924945ad998c3e0a6f438f7eb60ebe88cab3682b3e315058309dd8104b7d61",
+    "operation": "signature",
+    "signature": {
+      "reason": "signature verification failed",
+      "result": "failed"
+    },
+    "subject": "kcp-cli",
+    "subject_version": "0.34.0"
+  },
+  {
+    "case": "ml-dsa-65-ed25519/halves-swapped",
+    "input": "conformance/upstream/vectors/signature/ml-dsa-65-ed25519.json",
+    "input_sha256": "53924945ad998c3e0a6f438f7eb60ebe88cab3682b3e315058309dd8104b7d61",
+    "operation": "signature",
+    "signature": {
+      "reason": "signature verification failed",
+      "result": "failed"
+    },
+    "subject": "kcp-cli",
+    "subject_version": "0.34.0"
+  },
+  {
+    "case": "ml-dsa-65-ed25519/kcp-ed25519-half-flipped",
+    "input": "conformance/upstream/vectors/signature/ml-dsa-65-ed25519.json",
+    "input_sha256": "53924945ad998c3e0a6f438f7eb60ebe88cab3682b3e315058309dd8104b7d61",
+    "operation": "signature",
+    "signature": {
+      "reason": "signature verification failed",
+      "result": "failed"
+    },
+    "subject": "kcp-cli",
+    "subject_version": "0.34.0"
+  },
+  {
+    "case": "ml-dsa-65-ed25519/kcp-ed25519-key-flipped",
+    "input": "conformance/upstream/vectors/signature/ml-dsa-65-ed25519.json",
+    "input_sha256": "53924945ad998c3e0a6f438f7eb60ebe88cab3682b3e315058309dd8104b7d61",
+    "operation": "signature",
+    "signature": {
+      "reason": "signature verification failed",
+      "result": "failed"
+    },
+    "subject": "kcp-cli",
+    "subject_version": "0.34.0"
+  },
+  {
+    "case": "ml-dsa-65-ed25519/kcp-last-byte-flipped",
+    "input": "conformance/upstream/vectors/signature/ml-dsa-65-ed25519.json",
+    "input_sha256": "53924945ad998c3e0a6f438f7eb60ebe88cab3682b3e315058309dd8104b7d61",
+    "operation": "signature",
+    "signature": {
+      "reason": "signature verification failed",
+      "result": "failed"
+    },
+    "subject": "kcp-cli",
+    "subject_version": "0.34.0"
+  },
+  {
+    "case": "ml-dsa-65-ed25519/kcp-mldsa-half-flipped",
+    "input": "conformance/upstream/vectors/signature/ml-dsa-65-ed25519.json",
+    "input_sha256": "53924945ad998c3e0a6f438f7eb60ebe88cab3682b3e315058309dd8104b7d61",
+    "operation": "signature",
+    "signature": {
+      "reason": "signature verification failed",
+      "result": "failed"
+    },
+    "subject": "kcp-cli",
+    "subject_version": "0.34.0"
+  },
+  {
+    "case": "ml-dsa-65-ed25519/kcp-mldsa-key-flipped",
+    "input": "conformance/upstream/vectors/signature/ml-dsa-65-ed25519.json",
+    "input_sha256": "53924945ad998c3e0a6f438f7eb60ebe88cab3682b3e315058309dd8104b7d61",
+    "operation": "signature",
+    "signature": {
+      "reason": "signature verification failed",
+      "result": "failed"
+    },
+    "subject": "kcp-cli",
+    "subject_version": "0.34.0"
+  },
+  {
+    "case": "ml-dsa-65-ed25519/kcp-valid",
+    "input": "conformance/upstream/vectors/signature/ml-dsa-65-ed25519.json",
+    "input_sha256": "53924945ad998c3e0a6f438f7eb60ebe88cab3682b3e315058309dd8104b7d61",
+    "operation": "signature",
+    "signature": {
+      "candidates": [
+        "0 vector ML-DSA-65-Ed25519 verified"
+      ],
+      "result": "verified"
+    },
+    "subject": "kcp-cli",
+    "subject_version": "0.34.0"
+  },
+  {
+    "case": "ml-dsa-65-ed25519/kcp-valid-signed-with-node-crypto",
+    "input": "conformance/upstream/vectors/signature/ml-dsa-65-ed25519.json",
+    "input_sha256": "53924945ad998c3e0a6f438f7eb60ebe88cab3682b3e315058309dd8104b7d61",
+    "operation": "signature",
+    "signature": {
+      "candidates": [
+        "0 vector ML-DSA-65-Ed25519 verified"
+      ],
+      "result": "verified"
+    },
+    "subject": "kcp-cli",
+    "subject_version": "0.34.0"
+  },
+  {
+    "case": "ml-dsa-65-ed25519/kcp-wrong-message",
+    "input": "conformance/upstream/vectors/signature/ml-dsa-65-ed25519.json",
+    "input_sha256": "53924945ad998c3e0a6f438f7eb60ebe88cab3682b3e315058309dd8104b7d61",
+    "operation": "signature",
+    "signature": {
+      "reason": "signature verification failed",
+      "result": "failed"
+    },
+    "subject": "kcp-cli",
+    "subject_version": "0.34.0"
+  },
+  {
+    "case": "ml-dsa-65-ed25519/mldsa-primitive-context-empty",
+    "input": "conformance/upstream/vectors/signature/ml-dsa-65-ed25519.json",
+    "input_sha256": "53924945ad998c3e0a6f438f7eb60ebe88cab3682b3e315058309dd8104b7d61",
+    "operation": "signature",
+    "signature": {
+      "reason": "signature verification failed",
+      "result": "failed"
+    },
+    "subject": "kcp-cli",
+    "subject_version": "0.34.0"
+  },
+  {
+    "case": "ml-dsa-65-ed25519/mldsa-primitive-context-is-application-context",
+    "input": "conformance/upstream/vectors/signature/ml-dsa-65-ed25519.json",
+    "input_sha256": "53924945ad998c3e0a6f438f7eb60ebe88cab3682b3e315058309dd8104b7d61",
+    "operation": "signature",
+    "signature": {
+      "reason": "signature verification failed",
+      "result": "failed"
+    },
+    "subject": "kcp-cli",
+    "subject_version": "0.34.0"
+  },
+  {
+    "case": "ml-dsa-65-ed25519/other-application-context",
+    "input": "conformance/upstream/vectors/signature/ml-dsa-65-ed25519.json",
+    "input_sha256": "53924945ad998c3e0a6f438f7eb60ebe88cab3682b3e315058309dd8104b7d61",
+    "operation": "signature",
+    "signature": {
+      "reason": "signature verification failed",
+      "result": "failed"
+    },
+    "subject": "kcp-cli",
+    "subject_version": "0.34.0"
+  },
+  {
+    "case": "ml-dsa-65-ed25519/public-key-one-byte-long",
+    "input": "conformance/upstream/vectors/signature/ml-dsa-65-ed25519.json",
+    "input_sha256": "53924945ad998c3e0a6f438f7eb60ebe88cab3682b3e315058309dd8104b7d61",
+    "operation": "signature",
+    "signature": {
+      "reason": "signature verification failed",
+      "result": "failed"
+    },
+    "subject": "kcp-cli",
+    "subject_version": "0.34.0"
+  },
+  {
+    "case": "ml-dsa-65-ed25519/public-key-one-byte-short",
+    "input": "conformance/upstream/vectors/signature/ml-dsa-65-ed25519.json",
+    "input_sha256": "53924945ad998c3e0a6f438f7eb60ebe88cab3682b3e315058309dd8104b7d61",
+    "operation": "signature",
+    "signature": {
+      "reason": "signature verification failed",
+      "result": "failed"
+    },
+    "subject": "kcp-cli",
+    "subject_version": "0.34.0"
+  },
+  {
+    "case": "ml-dsa-65-ed25519/public-key-raw-not-spki",
+    "input": "conformance/upstream/vectors/signature/ml-dsa-65-ed25519.json",
+    "input_sha256": "53924945ad998c3e0a6f438f7eb60ebe88cab3682b3e315058309dd8104b7d61",
+    "operation": "signature",
+    "signature": {
+      "reason": "signature verification failed",
+      "result": "failed"
+    },
+    "subject": "kcp-cli",
+    "subject_version": "0.34.0"
+  },
+  {
+    "case": "ml-dsa-65-ed25519/public-key-wrong-oid",
+    "input": "conformance/upstream/vectors/signature/ml-dsa-65-ed25519.json",
+    "input_sha256": "53924945ad998c3e0a6f438f7eb60ebe88cab3682b3e315058309dd8104b7d61",
+    "operation": "signature",
+    "signature": {
+      "reason": "signature verification failed",
+      "result": "failed"
+    },
+    "subject": "kcp-cli",
+    "subject_version": "0.34.0"
+  },
+  {
+    "case": "ml-dsa-65-ed25519/rfc10073-empty-context",
+    "input": "conformance/upstream/vectors/signature/ml-dsa-65-ed25519.json",
+    "input_sha256": "53924945ad998c3e0a6f438f7eb60ebe88cab3682b3e315058309dd8104b7d61",
+    "operation": "signature",
+    "signature": {
+      "reason": "signature verification failed",
+      "result": "failed"
+    },
+    "subject": "kcp-cli",
+    "subject_version": "0.34.0"
+  },
+  {
+    "case": "ml-dsa-65-ed25519/rfc10073-empty-context-under-kcp-context",
+    "input": "conformance/upstream/vectors/signature/ml-dsa-65-ed25519.json",
+    "input_sha256": "53924945ad998c3e0a6f438f7eb60ebe88cab3682b3e315058309dd8104b7d61",
+    "operation": "signature",
+    "signature": {
+      "reason": "signature verification failed",
+      "result": "failed"
+    },
+    "subject": "kcp-cli",
+    "subject_version": "0.34.0"
+  },
+  {
+    "case": "ml-dsa-65-ed25519/rfc10073-with-context",
+    "input": "conformance/upstream/vectors/signature/ml-dsa-65-ed25519.json",
+    "input_sha256": "53924945ad998c3e0a6f438f7eb60ebe88cab3682b3e315058309dd8104b7d61",
+    "operation": "signature",
+    "signature": {
+      "reason": "signature verification failed",
+      "result": "failed"
+    },
+    "subject": "kcp-cli",
+    "subject_version": "0.34.0"
+  },
+  {
+    "case": "ml-dsa-65-ed25519/rfc10073-with-context-under-empty-context",
+    "input": "conformance/upstream/vectors/signature/ml-dsa-65-ed25519.json",
+    "input_sha256": "53924945ad998c3e0a6f438f7eb60ebe88cab3682b3e315058309dd8104b7d61",
+    "operation": "signature",
+    "signature": {
+      "reason": "signature verification failed",
+      "result": "failed"
+    },
+    "subject": "kcp-cli",
+    "subject_version": "0.34.0"
+  },
+  {
+    "case": "ml-dsa-65-ed25519/signature-one-byte-long",
+    "input": "conformance/upstream/vectors/signature/ml-dsa-65-ed25519.json",
+    "input_sha256": "53924945ad998c3e0a6f438f7eb60ebe88cab3682b3e315058309dd8104b7d61",
+    "operation": "signature",
+    "signature": {
+      "reason": "signature verification failed",
+      "result": "failed"
+    },
+    "subject": "kcp-cli",
+    "subject_version": "0.34.0"
+  },
+  {
+    "case": "ml-dsa-65-ed25519/signature-one-byte-short",
+    "input": "conformance/upstream/vectors/signature/ml-dsa-65-ed25519.json",
+    "input_sha256": "53924945ad998c3e0a6f438f7eb60ebe88cab3682b3e315058309dd8104b7d61",
+    "operation": "signature",
+    "signature": {
+      "reason": "signature verification failed",
+      "result": "failed"
+    },
+    "subject": "kcp-cli",
+    "subject_version": "0.34.0"
+  },
+  {
+    "case": "ml-dsa-65-ed25519/wrong-parameter-set-mldsa44",
+    "input": "conformance/upstream/vectors/signature/ml-dsa-65-ed25519.json",
+    "input_sha256": "53924945ad998c3e0a6f438f7eb60ebe88cab3682b3e315058309dd8104b7d61",
+    "operation": "signature",
+    "signature": {
+      "reason": "signature verification failed",
+      "result": "failed"
+    },
+    "subject": "kcp-cli",
+    "subject_version": "0.34.0"
+  },
+  {
+    "case": "corpus/upstream",
+    "input": "testdata/corpus/upstream/knowledge.yaml",
+    "input_sha256": "6758d03d37f75e1bf7e8d94d89be6f46d25579d6b375fdffdc4542a5c7b849e9",
+    "operation": "signature",
+    "signature": {
+      "reason": "signature verification failed",
+      "result": "failed"
+    },
+    "subject": "kcp-cli",
+    "subject_version": "0.34.0"
+  },
+  {
+    "case": "signed/dkcp-eddsa",
+    "input": "testdata/interop/signed/dkcp-eddsa/knowledge.yaml",
+    "input_sha256": "a15d4fac48f2ea750c23595d0e790d91c4eb35a64ec27cdd99b789ebf6da090c",
+    "operation": "signature",
+    "signature": {
+      "candidates": [
+        "0 interop-dkcp-eddsa EdDSA verified"
+      ],
+      "result": "verified"
+    },
+    "subject": "kcp-cli",
+    "subject_version": "0.34.0"
+  },
+  {
+    "case": "signed/dkcp-hybrid",
+    "input": "testdata/interop/signed/dkcp-hybrid/knowledge.yaml",
+    "input_sha256": "3ee438eef702605267c8dc45d580d5cf7ed695eed4eefa0b8ab3877047245e38",
+    "operation": "signature",
+    "signature": {
+      "candidates": [
+        "0 interop-dkcp-hybrid ML-DSA-65-Ed25519 verified"
+      ],
+      "result": "verified"
+    },
+    "subject": "kcp-cli",
+    "subject_version": "0.34.0"
+  },
+  {
+    "case": "signed/kcp-dual",
+    "input": "testdata/interop/signed/kcp-dual/knowledge.yaml",
+    "input_sha256": "8d11596ea3c253d92a720f4c67bc8dd00ba85629b2227bd8d7447d5f45709a7e",
+    "operation": "signature",
+    "signature": {
+      "candidates": [
+        "0 interop-kcp-eddsa EdDSA verified",
+        "1 interop-kcp-hybrid ML-DSA-65-Ed25519 verified"
+      ],
+      "result": "verified"
+    },
+    "subject": "kcp-cli",
+    "subject_version": "0.34.0"
+  },
+  {
+    "case": "signed/kcp-eddsa",
+    "input": "testdata/interop/signed/kcp-eddsa/knowledge.yaml",
+    "input_sha256": "9b01c6bd5c7f29c6cf97dcbc04eebbde145cf73424442be83b6b8b462058989b",
+    "operation": "signature",
+    "signature": {
+      "candidates": [
+        "0 interop-kcp-eddsa EdDSA verified"
+      ],
+      "result": "verified"
+    },
+    "subject": "kcp-cli",
+    "subject_version": "0.34.0"
+  },
+  {
+    "case": "signed/kcp-hybrid",
+    "input": "testdata/interop/signed/kcp-hybrid/knowledge.yaml",
+    "input_sha256": "4fadd8a984e452d80da1e7954902150a36fb2e9d788d9d4d91f6c8accc1808e9",
+    "operation": "signature",
+    "signature": {
+      "candidates": [
+        "0 interop-kcp-hybrid ML-DSA-65-Ed25519 verified"
+      ],
+      "result": "verified"
+    },
+    "subject": "kcp-cli",
+    "subject_version": "0.34.0"
+  }
+]

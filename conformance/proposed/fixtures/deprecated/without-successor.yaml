@@ -1,0 +1,13 @@
+# A deprecated unit that no other unit supersedes (finding IR4). An agent is told not to use the unit and not what
+# to use in its place.
+kcp_version: "0.34"
+project: deprecated-without-successor
+version: "1.0.0"
+
+units:
+  - id: old-guide
+    path: docs/old-guide.md
+    intent: "How was the service deployed before?"
+    scope: global
+    audience: [agent]
+    deprecated: true

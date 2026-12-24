@@ -1,0 +1,365 @@
+[
+  {
+    "case": "directory-deep",
+    "digest": {
+      "digest": "6035272431f4f1832f97737a98ab18edd24b27afa47180537ccf1252d9bce374"
+    },
+    "input": "conformance/proposed/vectors/content-hash/content-hash.json",
+    "input_sha256": "a3c5f915c5e8884280c545643f7b8cc19bce9a4e01cb4708216d7b47d09a3bea",
+    "operation": "digest",
+    "subject": "kcp-cli",
+    "subject_version": "0.34.0"
+  },
+  {
+    "case": "directory-nested",
+    "digest": {
+      "digest": "250e263f2c5c3a8a56f5046a7bcfe3b9a8bc685f69ba958d8cb48ae81eaa9381"
+    },
+    "input": "conformance/proposed/vectors/content-hash/content-hash.json",
+    "input_sha256": "a3c5f915c5e8884280c545643f7b8cc19bce9a4e01cb4708216d7b47d09a3bea",
+    "operation": "digest",
+    "subject": "kcp-cli",
+    "subject_version": "0.34.0"
+  },
+  {
+    "case": "directory-root-sha256",
+    "digest": {
+      "digest": "d801de1a818a250e101a82a7d6af2510bfa593d8e493e92b22f76c5a98d1cbb4"
+    },
+    "input": "conformance/proposed/vectors/content-hash/content-hash.json",
+    "input_sha256": "a3c5f915c5e8884280c545643f7b8cc19bce9a4e01cb4708216d7b47d09a3bea",
+    "operation": "digest",
+    "subject": "kcp-cli",
+    "subject_version": "0.34.0"
+  },
+  {
+    "case": "directory-root-sha384",
+    "digest": {
+      "digest": "0d5e4edbd5557d33fc45f948d7dcaf64a6fd4cb67bae9f90fc93b5e7add21a1112745cd7faacd7d22fd3516955275bd0"
+    },
+    "input": "conformance/proposed/vectors/content-hash/content-hash.json",
+    "input_sha256": "a3c5f915c5e8884280c545643f7b8cc19bce9a4e01cb4708216d7b47d09a3bea",
+    "operation": "digest",
+    "subject": "kcp-cli",
+    "subject_version": "0.34.0"
+  },
+  {
+    "case": "directory-root-sha512",
+    "digest": {
+      "digest": "efc3e14da7caf2a7d1dd2dd4993d986e19e4c676e735019eda5f0ffb5835ce016cd61df636d333afe1bc6bf021990a3d336ed07ccb3cb630bdf20f89ef79934f"
+    },
+    "input": "conformance/proposed/vectors/content-hash/content-hash.json",
+    "input_sha256": "a3c5f915c5e8884280c545643f7b8cc19bce9a4e01cb4708216d7b47d09a3bea",
+    "operation": "digest",
+    "subject": "kcp-cli",
+    "subject_version": "0.34.0"
+  },
+  {
+    "case": "directory-sub",
+    "digest": {
+      "digest": "ffd4440a5a6eee8d60c58ff6653c5ffa5129adfca03cb14fd65f1b236e333bbf"
+    },
+    "input": "conformance/proposed/vectors/content-hash/content-hash.json",
+    "input_sha256": "a3c5f915c5e8884280c545643f7b8cc19bce9a4e01cb4708216d7b47d09a3bea",
+    "operation": "digest",
+    "subject": "kcp-cli",
+    "subject_version": "0.34.0"
+  },
+  {
+    "case": "directory-trailing-slash",
+    "digest": {
+      "digest": "250e263f2c5c3a8a56f5046a7bcfe3b9a8bc685f69ba958d8cb48ae81eaa9381"
+    },
+    "input": "conformance/proposed/vectors/content-hash/content-hash.json",
+    "input_sha256": "a3c5f915c5e8884280c545643f7b8cc19bce9a4e01cb4708216d7b47d09a3bea",
+    "operation": "digest",
+    "subject": "kcp-cli",
+    "subject_version": "0.34.0"
+  },
+  {
+    "case": "empty-directory",
+    "digest": {
+      "digest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "input": "conformance/proposed/vectors/content-hash/content-hash.json",
+    "input_sha256": "a3c5f915c5e8884280c545643f7b8cc19bce9a4e01cb4708216d7b47d09a3bea",
+    "operation": "digest",
+    "subject": "kcp-cli",
+    "subject_version": "0.34.0"
+  },
+  {
+    "case": "empty-subdirectories-leave-no-trace",
+    "digest": {
+      "digest": "4cbddb0011b1b98e11f8d1ec3538e3f522e05b95f1d782d6c84262518ee41269"
+    },
+    "input": "conformance/proposed/vectors/content-hash/content-hash.json",
+    "input_sha256": "a3c5f915c5e8884280c545643f7b8cc19bce9a4e01cb4708216d7b47d09a3bea",
+    "operation": "digest",
+    "subject": "kcp-cli",
+    "subject_version": "0.34.0"
+  },
+  {
+    "case": "entry-order-is-bytewise",
+    "digest": {
+      "digest": "64dd3544cbad0728d57cf01e7a47f060296fc5c04b84905f7566ff1a18ebd074"
+    },
+    "input": "conformance/proposed/vectors/content-hash/content-hash.json",
+    "input_sha256": "a3c5f915c5e8884280c545643f7b8cc19bce9a4e01cb4708216d7b47d09a3bea",
+    "operation": "digest",
+    "subject": "kcp-cli",
+    "subject_version": "0.34.0"
+  },
+  {
+    "case": "file-binary",
+    "digest": {
+      "digest": "9d0c38e7aafe062c3a6dfc561e42771ec997d9359bb3d417ac4775a303292964"
+    },
+    "input": "conformance/proposed/vectors/content-hash/content-hash.json",
+    "input_sha256": "a3c5f915c5e8884280c545643f7b8cc19bce9a4e01cb4708216d7b47d09a3bea",
+    "operation": "digest",
+    "subject": "kcp-cli",
+    "subject_version": "0.34.0"
+  },
+  {
+    "case": "file-crlf",
+    "digest": {
+      "digest": "a6ad0f6d0647ff79b6c9fbce44e1f9955b395b563f661705a691949bf6e0a75e"
+    },
+    "input": "conformance/proposed/vectors/content-hash/content-hash.json",
+    "input_sha256": "a3c5f915c5e8884280c545643f7b8cc19bce9a4e01cb4708216d7b47d09a3bea",
+    "operation": "digest",
+    "subject": "kcp-cli",
+    "subject_version": "0.34.0"
+  },
+  {
+    "case": "file-empty-sha256",
+    "digest": {
+      "digest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "input": "conformance/proposed/vectors/content-hash/content-hash.json",
+    "input_sha256": "a3c5f915c5e8884280c545643f7b8cc19bce9a4e01cb4708216d7b47d09a3bea",
+    "operation": "digest",
+    "subject": "kcp-cli",
+    "subject_version": "0.34.0"
+  },
+  {
+    "case": "file-empty-sha384",
+    "digest": {
+      "digest": "38b060a751ac96384cd9327eb1b1e36a21fdb71114be07434c0cc7bf63f6e1da274edebfe76f65fbd51ad2f14898b95b"
+    },
+    "input": "conformance/proposed/vectors/content-hash/content-hash.json",
+    "input_sha256": "a3c5f915c5e8884280c545643f7b8cc19bce9a4e01cb4708216d7b47d09a3bea",
+    "operation": "digest",
+    "subject": "kcp-cli",
+    "subject_version": "0.34.0"
+  },
+  {
+    "case": "file-empty-sha512",
+    "digest": {
+      "digest": "cf83e1357eefb8bdf1542850d66d8007d620e4050b5715dc83f4a921d36ce9ce47d0d13c5d85f2b0ff8318d2877eec2f63b931bd47417a81a538327af927da3e"
+    },
+    "input": "conformance/proposed/vectors/content-hash/content-hash.json",
+    "input_sha256": "a3c5f915c5e8884280c545643f7b8cc19bce9a4e01cb4708216d7b47d09a3bea",
+    "operation": "digest",
+    "subject": "kcp-cli",
+    "subject_version": "0.34.0"
+  },
+  {
+    "case": "file-nested",
+    "digest": {
+      "digest": "a451c4602e428032b704716f7a2ef3a4518bc23b75af32d16a8e17b73a14a577"
+    },
+    "input": "conformance/proposed/vectors/content-hash/content-hash.json",
+    "input_sha256": "a3c5f915c5e8884280c545643f7b8cc19bce9a4e01cb4708216d7b47d09a3bea",
+    "operation": "digest",
+    "subject": "kcp-cli",
+    "subject_version": "0.34.0"
+  },
+  {
+    "case": "file-no-final-newline",
+    "digest": {
+      "digest": "e421985de8560d2d2847361afd20f82baf462e4ae68b199b19d664a7e4c2428d"
+    },
+    "input": "conformance/proposed/vectors/content-hash/content-hash.json",
+    "input_sha256": "a3c5f915c5e8884280c545643f7b8cc19bce9a4e01cb4708216d7b47d09a3bea",
+    "operation": "digest",
+    "subject": "kcp-cli",
+    "subject_version": "0.34.0"
+  },
+  {
+    "case": "file-non-ascii-name",
+    "digest": {
+      "digest": "3dd2850f452238f4fc44f395d6a470916b757fe4577ff1bcde88f68a5a55cb6f"
+    },
+    "input": "conformance/proposed/vectors/content-hash/content-hash.json",
+    "input_sha256": "a3c5f915c5e8884280c545643f7b8cc19bce9a4e01cb4708216d7b47d09a3bea",
+    "operation": "digest",
+    "subject": "kcp-cli",
+    "subject_version": "0.34.0"
+  },
+  {
+    "case": "file-text",
+    "digest": {
+      "digest": "3852a9f05a0ef32dac9e803f7aedcdbfe747791d9568390c8cca54af238a4c63"
+    },
+    "input": "conformance/proposed/vectors/content-hash/content-hash.json",
+    "input_sha256": "a3c5f915c5e8884280c545643f7b8cc19bce9a4e01cb4708216d7b47d09a3bea",
+    "operation": "digest",
+    "subject": "kcp-cli",
+    "subject_version": "0.34.0"
+  },
+  {
+    "case": "file-through-dot-dot",
+    "digest": {
+      "digest": "3852a9f05a0ef32dac9e803f7aedcdbfe747791d9568390c8cca54af238a4c63"
+    },
+    "input": "conformance/proposed/vectors/content-hash/content-hash.json",
+    "input_sha256": "a3c5f915c5e8884280c545643f7b8cc19bce9a4e01cb4708216d7b47d09a3bea",
+    "operation": "digest",
+    "subject": "kcp-cli",
+    "subject_version": "0.34.0"
+  },
+  {
+    "case": "manifest-outside-directory-unit",
+    "digest": {
+      "digest": "725789117d271646f253dc710caf9d517b64aba5ba5e88eebaf46405d4465a94"
+    },
+    "input": "conformance/proposed/vectors/content-hash/content-hash.json",
+    "input_sha256": "a3c5f915c5e8884280c545643f7b8cc19bce9a4e01cb4708216d7b47d09a3bea",
+    "operation": "digest",
+    "subject": "kcp-cli",
+    "subject_version": "0.34.0"
+  },
+  {
+    "case": "mismatch-binary-with-crlf-bytes",
+    "digest": {
+      "digest": "9d0c38e7aafe062c3a6dfc561e42771ec997d9359bb3d417ac4775a303292964"
+    },
+    "input": "conformance/proposed/vectors/content-hash/content-hash.json",
+    "input_sha256": "a3c5f915c5e8884280c545643f7b8cc19bce9a4e01cb4708216d7b47d09a3bea",
+    "operation": "digest",
+    "subject": "kcp-cli",
+    "subject_version": "0.34.0"
+  },
+  {
+    "case": "mismatch-crlf-file",
+    "digest": {
+      "digest": "a6ad0f6d0647ff79b6c9fbce44e1f9955b395b563f661705a691949bf6e0a75e"
+    },
+    "input": "conformance/proposed/vectors/content-hash/content-hash.json",
+    "input_sha256": "a3c5f915c5e8884280c545643f7b8cc19bce9a4e01cb4708216d7b47d09a3bea",
+    "operation": "digest",
+    "subject": "kcp-cli",
+    "subject_version": "0.34.0"
+  },
+  {
+    "case": "mismatch-directory-with-crlf-file",
+    "digest": {
+      "digest": "d801de1a818a250e101a82a7d6af2510bfa593d8e493e92b22f76c5a98d1cbb4"
+    },
+    "input": "conformance/proposed/vectors/content-hash/content-hash.json",
+    "input_sha256": "a3c5f915c5e8884280c545643f7b8cc19bce9a4e01cb4708216d7b47d09a3bea",
+    "operation": "digest",
+    "subject": "kcp-cli",
+    "subject_version": "0.34.0"
+  },
+  {
+    "case": "mismatch-directory-without-crlf",
+    "digest": {
+      "digest": "ffd4440a5a6eee8d60c58ff6653c5ffa5129adfca03cb14fd65f1b236e333bbf"
+    },
+    "input": "conformance/proposed/vectors/content-hash/content-hash.json",
+    "input_sha256": "a3c5f915c5e8884280c545643f7b8cc19bce9a4e01cb4708216d7b47d09a3bea",
+    "operation": "digest",
+    "subject": "kcp-cli",
+    "subject_version": "0.34.0"
+  },
+  {
+    "case": "mismatch-file",
+    "digest": {
+      "digest": "3852a9f05a0ef32dac9e803f7aedcdbfe747791d9568390c8cca54af238a4c63"
+    },
+    "input": "conformance/proposed/vectors/content-hash/content-hash.json",
+    "input_sha256": "a3c5f915c5e8884280c545643f7b8cc19bce9a4e01cb4708216d7b47d09a3bea",
+    "operation": "digest",
+    "subject": "kcp-cli",
+    "subject_version": "0.34.0"
+  },
+  {
+    "case": "only-a",
+    "digest": {
+      "digest": "4cbddb0011b1b98e11f8d1ec3538e3f522e05b95f1d782d6c84262518ee41269"
+    },
+    "input": "conformance/proposed/vectors/content-hash/content-hash.json",
+    "input_sha256": "a3c5f915c5e8884280c545643f7b8cc19bce9a4e01cb4708216d7b47d09a3bea",
+    "operation": "digest",
+    "subject": "kcp-cli",
+    "subject_version": "0.34.0"
+  },
+  {
+    "case": "open-file-with-the-bytes-of-a-directory-entry-list",
+    "digest": {
+      "digest": "a792bd06752e01b405b161662293054ffe36687527ee856a13d91785e227fa11"
+    },
+    "input": "conformance/proposed/vectors/content-hash/content-hash.json",
+    "input_sha256": "a3c5f915c5e8884280c545643f7b8cc19bce9a4e01cb4708216d7b47d09a3bea",
+    "operation": "digest",
+    "subject": "kcp-cli",
+    "subject_version": "0.34.0"
+  },
+  {
+    "case": "other-manifest-is-content",
+    "digest": {
+      "digest": "4f4653c0bc27445e9504f713c992b8368d99c1b5937fbd58685e0dc5a2a20a26"
+    },
+    "input": "conformance/proposed/vectors/content-hash/content-hash.json",
+    "input_sha256": "a3c5f915c5e8884280c545643f7b8cc19bce9a4e01cb4708216d7b47d09a3bea",
+    "operation": "digest",
+    "subject": "kcp-cli",
+    "subject_version": "0.34.0"
+  },
+  {
+    "case": "verify-directory-match",
+    "digest": {
+      "digest": "d801de1a818a250e101a82a7d6af2510bfa593d8e493e92b22f76c5a98d1cbb4"
+    },
+    "input": "conformance/proposed/vectors/content-hash/content-hash.json",
+    "input_sha256": "a3c5f915c5e8884280c545643f7b8cc19bce9a4e01cb4708216d7b47d09a3bea",
+    "operation": "digest",
+    "subject": "kcp-cli",
+    "subject_version": "0.34.0"
+  },
+  {
+    "case": "verify-match",
+    "digest": {
+      "digest": "3852a9f05a0ef32dac9e803f7aedcdbfe747791d9568390c8cca54af238a4c63"
+    },
+    "input": "conformance/proposed/vectors/content-hash/content-hash.json",
+    "input_sha256": "a3c5f915c5e8884280c545643f7b8cc19bce9a4e01cb4708216d7b47d09a3bea",
+    "operation": "digest",
+    "subject": "kcp-cli",
+    "subject_version": "0.34.0"
+  },
+  {
+    "case": "verify-mixed-case-hex",
+    "digest": {
+      "digest": "3852a9f05a0ef32dac9e803f7aedcdbfe747791d9568390c8cca54af238a4c63"
+    },
+    "input": "conformance/proposed/vectors/content-hash/content-hash.json",
+    "input_sha256": "a3c5f915c5e8884280c545643f7b8cc19bce9a4e01cb4708216d7b47d09a3bea",
+    "operation": "digest",
+    "subject": "kcp-cli",
+    "subject_version": "0.34.0"
+  },
+  {
+    "case": "verify-upper-case-hex",
+    "digest": {
+      "digest": "3852a9f05a0ef32dac9e803f7aedcdbfe747791d9568390c8cca54af238a4c63"
+    },
+    "input": "conformance/proposed/vectors/content-hash/content-hash.json",
+    "input_sha256": "a3c5f915c5e8884280c545643f7b8cc19bce9a4e01cb4708216d7b47d09a3bea",
+    "operation": "digest",
+    "subject": "kcp-cli",
+    "subject_version": "0.34.0"
+  }
+]

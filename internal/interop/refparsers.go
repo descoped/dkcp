@@ -13,6 +13,7 @@ import (
 
 // Python is the reference Python parser: package kcp, installed in a virtual environment under env.Work.
 type Python struct {
+	valuesOnly
 	env Env
 }
 
@@ -55,6 +56,7 @@ func (*Python) Query(context.Context, string, Request) (QueryOutcome, Raw, error
 
 // Java is the reference Java parser: artifact no.cantara.kcp:kcp-parser, built with Maven under env.Work.
 type Java struct {
+	valuesOnly
 	env Env
 }
 

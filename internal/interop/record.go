@@ -36,6 +36,11 @@ type Record struct {
 	Validation *Validation   `json:"validation,omitempty"`
 	Expected   *Expectation  `json:"expected,omitempty"`
 	Query      *QueryOutcome `json:"query,omitempty"`
+	// The answers of the operations a probe asks for; see Prober.
+	Values      *ValuesOutcome      `json:"values,omitempty"`
+	Signature   *SignatureOutcome   `json:"signature,omitempty"`
+	Digest      *DigestOutcome      `json:"digest,omitempty"`
+	Composition *CompositionOutcome `json:"composition,omitempty"`
 }
 
 // Validation is the normalised result of a validate operation.
@@ -45,8 +50,10 @@ type Validation struct {
 	// ParseError is true when the tool rejected the manifest while parsing, before validation.
 	ParseError bool `json:"parse_error"`
 	// Errors and Warnings are the tool's own messages, in the order it printed them.
-	Errors       []string `json:"errors"`
-	Warnings     []string `json:"warnings"`
+	Errors   []string `json:"errors"`
+	Warnings []string `json:"warnings"`
+	// Infos are the messages of the severity below a warning. Only dkcp has one.
+	Infos        []string `json:"infos,omitempty"`
 	ErrorCount   int      `json:"error_count"`
 	WarningCount int      `json:"warning_count"`
 	// UnitCount and RelationshipCount are nil when the tool did not print them.

@@ -1389,7 +1389,7 @@ disagrees with two: `edge-cases/valid-empty-units` (expected invalid, the CLI sa
 - **Against the reference tools** (`TestQuestionsAgainstReference`, `TestProbesAgainstReference`). On the 30
   questions dkcp's first result is the CLI's for 15 and its first five for 8. The bridge answers 14 of the 30;
   of those the first result is the same for 10. On the 57 probe requests of the harness the same units come back
-  in the same order as the CLI's for 27 and as the bridge's for 34. Every difference traces to a finding of this
+  in the same order as the CLI's for 26 and as the bridge's for 35. Every difference traces to a finding of this
   section, not to a defect in either engine's arithmetic.
 
 ### Smaller observations
@@ -1493,7 +1493,7 @@ validation fixture and for all 26 upstream manifests.
 | V15 | A `%YAML` directive. `SPEC.md:135` requires YAML 1.2 and never mentions the directive that states the version (YAML 1.2.2 §6.8.1). Measured before the correction: `%YAML 1.2` was refused ("found incompatible YAML document"), `%YAML 1.1` and a `%TAG` directive were read, `%YAML 1.3` was refused. The YAML library is a 1.1 parser, like libyaml and its other ports, so any implementation built on one refuses a manifest that states the required version and reads one that states the wrong one. YAML itself is looser than a manifest can be: a 1.2 processor "must also accept documents with an explicit `%YAML 1.1` directive" and should process a higher minor version with a warning (§6.8.1) (adds to P1) | `%YAML 1.2` at the start of the file is read. Any other version is refused: `yaml_version_unsupported`. A `%TAG` directive is refused: `tag_directive_unsupported` (a handle serves only tags outside the core schema, which are refused already, and it can redefine `!!`). Two version directives, a directive after content and a directive in a second document keep their errors. A directive is recognised only at the start of the stream, among blank lines and comment lines before the first `---`; the same text in a block scalar or a quoted scalar is content. The library is given a copy in which the directive says 1.1, one byte changed, so every line and column is that of the file; the bytes for a signature check are the file's. What the library reports it read is checked against what was allowed, so a directive it finds elsewhere (it skips a leading `...` line) is refused. Pairs `yaml/yaml-1.2-directive`, `yaml/rejected-yaml-1.1-directive`, `yaml/rejected-yaml-1.3-directive`, `yaml/rejected-tag-directive` | After `SPEC.md:135`: "A manifest MAY begin with `%YAML 1.2`. A parser MUST reject any other `%YAML` version." And: "A manifest MUST NOT contain a `%TAG` directive." |
 
 **The proposed pairs are run.** `TestConformanceProposedFixtures` runs every pair in
-`conformance/proposed/fixtures/` (71 pairs): 58 pass, 13 are open and agree with the code, none is open and differs,
+`conformance/proposed/fixtures/` (73 pairs): 60 pass, 13 are open and agree with the code, none is open and differs,
 none fails. The two cycle pairs, `depends-on/cycle-of-two` and `depends-on/self-dependency`, first expected an error;
 they now expect what the spec text and the upstream fixture `level2/invalid-circular-dependency` say, a valid
 manifest with no warning, and name the edge a consumer ignores (A10). Four open pairs pin rules the spec does not have and the validator now
@@ -1853,3 +1853,39 @@ of the rule (`:3490`) is confirmed by the vectors of T4 only.
 
 **Not decided by a rule of the spec, and only by dkcp:** a manifest that the new fields would take over the size limit
 for a manifest (1 MiB) is refused with `sync_result_invalid`, because no reader with that limit would accept it (P7).
+
+---
+
+## 21. Findings from the interoperability report (IR1 to IR5)
+
+Found by asking dkcp and the reference tools the same questions: the validation of 145 manifests, the parsed values
+of 144, 88 queries, 88 signature envelopes, 33 content hashes and 46 compositions. The report is
+[`interop-report.md`](interop-report.md). It is generated, lists every answer that differs, and names for each the
+finding that explains it. This section has the causes that the register did not have.
+
+**What is the same.** All 88 signature results and all 33 digests, also for the manifests that one implementation
+signed and the other verified, in both algorithms and with two signatures in one envelope. Two implementations
+written apart from each other read RFC-0032, RFC-0033 and §4.21 alike.
+
+**What explains the queries.** For the 30 questions, three findings together give exactly the units, the scores and
+the match reasons that each reference tool returned: how the question becomes terms (Q12), how a term is counted
+(Q1), and that the CLI has no filter for deprecated units (Q6). `TestQuestionsDifferOnlyByThreeFindings` computes the
+tool's answer from the three and finds no other cause.
+
+| # | Finding | Resolution in dkcp | Proposed spec change |
+|---|---|---|---|
+| IR1 | Includes inside an included manifest. A circular include "MUST be detected and reported as a manifest error" (`:1263`), without a condition, while recursive composition is a Level 2 feature (`:1286-1287`) that RFC-0014 only recommends: "MUST detect cycles if implemented" (`RFC-0014:290`). The reference CLI resolves the includes of the first manifest and not theirs, and its output does not say so: with five levels it returns 2 of 6 units, and for a cycle of two manifests it returns both units and no error (adds to K10, K11, C1). Nothing tells a reader of a composed manifest that a part is missing | Nested includes are resolved, to a depth of 5, and a cycle is an error | The rule at `:1263` gets the condition of the RFC, and: "A consumer that does not resolve the includes of an included manifest MUST report that it did not." |
+| IR2 | A reference to a unit that is declared later. §7 warns for a `contradicted_by` that names "an unknown unit" (`:3685`), and the example of §4.18 has two units that name each other (`:3314-3328`), so one of them names a later unit. The reference CLI checks `summary_unit`, `chunk_of` and `contradicted_by` while it goes through the units and warns for that example, for upstream's own `examples/hints-and-chunking` and for the fixtures `level2/valid-with-hints` and `level2/valid-with-discovery`. It checks `depends_on` after all units are read and does not warn there | A reference is checked against all units of the manifest | One sentence in §7: "The order of units has no meaning for a reference." The two fixtures state that no warning is expected |
+| IR3 | How many diagnostics one mistake gives. A cycle in `superseded_by` "MUST be detected and reported as a manifest error" (`:3568`): dkcp reports one error for a cycle of two units, the three reference validators report two. After a unit without an `id` the Java validator goes on with the next unit; dkcp also reports the other conditions of that unit (adds to CL7) | One error for a cycle, at the unit that is first in the file. A condition is reported wherever it holds | With the output form that CL7 asks for: a cycle is one diagnostic that names its members, and a validator reports every condition it can evaluate |
+| IR4 | A validator "SHOULD warn when `deprecated: true` is declared but no other unit declares `supersedes`" (`:2838-2839`), and `version` "follows Semantic Versioning 2.0.0" (`:3657`). Neither is in the list of §7 (`:3668-3692`), and none of the three reference validators warns. Upstream's own manifest has the version `0.21` (adds to V1) | `deprecated_without_successor` and `version_not_semver`, both warnings | The list of §7 holds every condition for which the spec asks for a diagnostic |
+| IR5 | An alias in a query. An implementation of search "MUST also match against declared aliases" (`:1722-1723`). The scoring table of §15.4 has no row for an alias (`:4129-4133`), and the reference CLI, which has the table, does not find a unit by its alias; the bridge does (adds to E13) | An alias match scores 1, in the same field as `id` and `path` | The table: "+1 per term in `id`, `path` or `aliases`" |
+
+**Fixtures.** IR1 is pinned by the composition cases `depth-five-allowed`, `cycle-is-an-error` and
+`cycle-members-in-stable-order`, IR2 by the pair `references/forward-reference`, IR4 by
+`deprecated/without-successor`, and IR5 by the query cases `score-alias-*`. IR3 has none: the format of a pair has no
+key for the number of errors. The upstream fixture `level2/invalid-temporal-superseded-cycle` passes with one error
+or two.
+
+**Limits of the comparison.** The proposed signature vectors for points the text leaves open (SG3 to SG7) are not
+asked of the reference. The trust tier that `kcp render` gives with an allowlist is not compared, and seven
+composition cases are not asked; the report names them. The answers of the Python and Java bridges are not recorded.

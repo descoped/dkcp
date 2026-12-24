@@ -68,6 +68,23 @@ just conformance  # the upstream suite and the proposed fixtures
 `docs/diagnostics.md` is generated from the declarations of the codes: run `just generate` after
 a code is added or its comment changes. A test fails when the file is stale.
 
+## Interoperability
+
+[`docs/interop-report.md`](docs/interop-report.md) compares dkcp with the reference implementations: the TypeScript
+command-line tool and MCP bridge, the Python parser and the Java parser, all at the pinned upstream tag. It asks them
+the same questions about validation, parsed values, queries, signatures, content hashes and composition, and lists
+every answer that differs with the finding that explains it.
+
+```sh
+just interop-setup  # once: build the reference tools under .interop/ (Node; Python, Java and Maven for the parsers)
+just interop        # ask dkcp and the tools everything again and write the report
+```
+
+`just interop` fails when an answer differs and nobody has classified the difference, when a classified difference no
+longer occurs, and when the records or the report are not the committed ones. The records are committed, so the tests
+in `just check` hold dkcp and the report to them without any reference tool. How it works, and how to classify a
+difference, is in [`docs/interop.md`](docs/interop.md).
+
 ## Licence
 
 No licence has been chosen yet; until one is, all rights are reserved. The test material copied from the Knowledge
