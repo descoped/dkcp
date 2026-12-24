@@ -718,7 +718,7 @@ var table = []Entry{
 	{Code: "draft_discovery_kept", Package: "diag", Name: "DraftDiscoveryKept", Severity: "warning",
 		Text: "The unit declares in discovery how far it can be trusted, in a block that is not that of a draft. No draft was written to the unit."},
 	{Code: "summary_not_supported", Package: "diag", Name: "SummaryNotSupported", Severity: "error",
-		Text: "The unit cannot have a summary: of its kind there is none, it is a summary itself, it has no intent, or its id is no file name."},
+		Text: "The unit cannot have a summary: of its kind there is none, it is a summary itself, or its id is no file name."},
 	{Code: "summary_unit_conflict", Package: "diag", Name: "SummaryUnitConflict", Severity: "error",
 		Text: "The unit names another summary, or another unit has the id or the path of the summary."},
 	{Code: "summary_limits_differ", Package: "diag", Name: "SummaryLimitsDiffer", Severity: "error",

@@ -288,7 +288,7 @@ The diagnostics of `dkcp validate`, from the packages `document`, `manifest` and
 | `accept_discovery_kept` | info | The discovery block of a drafted unit is not the one a draft is written with, so accepting the unit left it as it is. |  |
 | `draft_field_kept` | info | A drafted field was not written, because the value would open the unit to more readers or uses before a person has confirmed it. The field is as it was. |  |
 | `draft_discovery_kept` | warning | The unit declares in discovery how far it can be trusted, in a block that is not that of a draft. No draft was written to the unit. |  |
-| `summary_not_supported` | error | The unit cannot have a summary: of its kind there is none, it is a summary itself, it has no intent, or its id is no file name. |  |
+| `summary_not_supported` | error | The unit cannot have a summary: of its kind there is none, it is a summary itself, or its id is no file name. |  |
 | `summary_unit_conflict` | error | The unit names another summary, or another unit has the id or the path of the summary. |  |
 | `summary_limits_differ` | error | The summary that is there does not have the limits of the unit it summarizes, so it was not refreshed. |  |
 

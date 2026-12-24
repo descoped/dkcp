@@ -86,8 +86,7 @@ const (
 	DraftDiscoveryKept Code = "draft_discovery_kept"
 
 	// SummaryNotSupported (error): the unit cannot have a summary: of its
-	// kind there is none, it is a summary itself, it has no intent, or its id
-	// is no file name.
+	// kind there is none, it is a summary itself, or its id is no file name.
 	SummaryNotSupported Code = "summary_not_supported"
 	// SummaryUnitConflict (error): the unit names another summary, or
 	// another unit has the id or the path of the summary.
