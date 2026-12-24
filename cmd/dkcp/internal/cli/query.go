@@ -3,14 +3,14 @@ package cli
 import (
 	"flag"
 	"fmt"
+	"path/filepath"
 	"sort"
 	"strings"
 	"time"
 
-	"github.com/descoped/dkcp/cmd/dkcp/internal/catalog"
+	"github.com/descoped/dkcp/cmd/dkcp/internal/composed"
 	"github.com/descoped/dkcp/cmd/dkcp/internal/terms"
 	"github.com/descoped/dkcp/diag"
-	"github.com/descoped/dkcp/manifest"
 	"github.com/descoped/dkcp/query"
 	"github.com/descoped/dkcp/validate"
 )
@@ -18,8 +18,9 @@ import (
 func queryCommand() *Command { return newQueryCommand(time.Now) }
 
 const queryHelp = `The command ranks the units of a manifest for a question and prints which to
-load. Nothing but the manifest is read: no unit file, no include, no
-network. A path in the output is relative to the directory of the manifest.
+load. Nothing but the manifest and the manifests it includes is read: no unit
+file, no network. A path in the output is relative to the directory of the
+manifest.
 
 The arguments that are not flags are the question, with or without quotes.
 Put "--" before a word that starts with a dash. The question is split on
@@ -50,15 +51,24 @@ loaded. The filters, --sensitivity-max among them, are for navigation and
 are not access control (SPEC 15.9).
 
 A manifest with an error is not queried. Warnings about the manifest are not
-printed; run "dkcp validate". A manifest that includes others is queried
-without them, with the warning composition_not_resolved.
+printed; run "dkcp validate".
+
+A manifest that includes others is composed first (SPEC 3.11), and the
+composed manifest is queried: its includes, overrides and excludes apply, and
+"included from" names the manifest that declares a unit. An include is read
+from the directory of the manifest, or from the one --root names, and never
+from outside it. When the composition fails (an include is missing, does not
+match its manifest_hash or includes itself in a cycle), there is no answer:
+the exit code is 2, with the code of the error. Warnings of the composition
+are printed. A manifest_hash that is not declared is no warning here, because
+the command makes no trust decision.
 
 With --json the output is one JSON document, the response of the query
 engine:
 
   {"scoring": ..., "results": [{"unit_id", "score", "path", "token_estimate",
    "summary_unit", "match_reason", "matched_alias", "caution",
-   "substituted_for", "temporal", "source_manifest"}],
+   "substituted_for", "temporal", "source_manifest", "included_from"}],
    "excluded": [{"unit_id", "code"}], "load_order": [...],
    "budget_exact": ..., "budget_used": ..., "warnings": [...]}
 
@@ -85,6 +95,7 @@ func newQueryCommand(now func() time.Time) *Command {
 func runQuery(app *App, fs *flag.FlagSet, args []string, now func() time.Time) int {
 	var given, capabilities listFlag
 	path := fs.String("manifest", defaultManifest, "the manifest `file`")
+	rootDir := fs.String("root", "", "the `directory` that holds the manifest and the manifests it includes (default: the directory of the manifest)")
 	fs.Var(&given, "term", "a search `term`, used as given in place of a question; may be repeated")
 	scorer := fs.String("scorer", "", "the `scorer`: guarded or baseline (default: guarded for a question, baseline for --term)")
 	audience := fs.String("audience", "", "only units whose audience has this `value`, such as agent or developer")
@@ -121,7 +132,7 @@ func runQuery(app *App, fs *flag.FlagSet, args []string, now func() time.Time) i
 	// An empty value is what a shell variable that is not set gives. The
 	// engine reads it as "no filter", so the query would answer with units
 	// the caller meant to leave out.
-	for _, name := range []string{"manifest", "scorer", "audience", "scope", "kind", "format", "sensitivity-max", "as-of", "on-missing-estimate", "federation-scope", "now"} {
+	for _, name := range []string{"manifest", "root", "scorer", "audience", "scope", "kind", "format", "sensitivity-max", "as-of", "on-missing-estimate", "federation-scope", "now"} {
 		if set[name] && fs.Lookup(name).Value.String() == "" {
 			return out.refuse(refuse(ExitUsage, CodeUsage, "--%s is empty; leave the flag out if it is not meant", name), nil)
 		}
@@ -180,12 +191,34 @@ func runQuery(app *App, fs *flag.FlagSet, args []string, now func() time.Time) i
 		return out.refuse(refuse(ExitUsage, CodeManifestInvalid, "%s is invalid (%s) and was not queried", *path, plural(len(errs), "error")), errs)
 	}
 
-	resp := query.Run(c.m, req)
+	m := c.m
+	var resolved *composed.Resolution
+	if composed.Needed(m) || set["root"] {
+		root, name, r := openManifestRoot(*path, *rootDir)
+		if r != nil {
+			return out.refuse(r, nil)
+		}
+		defer root.Close()
+		if composed.Needed(m) {
+			ctx, cancel := interruptContext()
+			defer cancel()
+			var failed *composed.Failure
+			if resolved, failed = composed.Resolve(ctx, root, name, data, at); failed != nil {
+				// The manifest is what the question is asked of, so one that is
+				// refused is no answer: 1 would read as "no unit answers".
+				return out.refuse(refuse(ExitUsage, failed.Code, "the composition of %s cannot be used, so the manifest was not queried: %s",
+					*path, failed.Message), failed.Diagnostics)
+			}
+			m = resolved.Manifest
+		}
+	}
+	resp := query.Run(m, req)
 	if resp.Error != nil {
 		return out.refuse(refuse(ExitUsage, resp.Error.Code, "%s", resp.Error.Message), nil)
 	}
-	if w, composed := compositionNotResolved(c.m); composed {
-		resp.Warnings = append(resp.Warnings, w)
+	if resolved != nil {
+		resp.Warnings = append(resp.Warnings, resolved.Warnings()...)
+		out.includedFrom = includedUnits(resolved)
 	}
 	return out.answer(&req, &resp)
 }
@@ -212,42 +245,43 @@ func searchTerms(req *query.Request, question, explicit []string) *refusal {
 	return nil
 }
 
-// compositionNotResolved returns the warning for a manifest that includes
-// others. Their units are part of the composed manifest (SPEC §3.11) and
-// the engine is given this file only, so an answer from it can miss a unit
-// and must say so.
-func compositionNotResolved(m *manifest.Manifest) (diag.Diagnostic, bool) {
-	includes := m.Composition.Value().Includes
-	n := len(includes.Value()) + includes.Dropped()
-	line, column := includes.Pos()
-	switch {
-	case !catalog.Includes(m):
-		return diag.Diagnostic{}, false
-	case m.Composition.IsInvalid():
-		line, column = m.Composition.Pos()
+// includedUnits returns the manifest that declares each included unit, by the
+// id of the unit.
+func includedUnits(resolved *composed.Resolution) map[string]string {
+	from := map[string]string{}
+	for i, u := range resolved.Manifest.Units.Value() {
+		if name := resolved.IncludedFrom(i); name != "" {
+			from[u.ID.Or("")] = name
+		}
 	}
-	what := "other manifests"
-	if n > 0 {
-		what = plural(n, "other manifest")
-	}
-	return diag.Diagnostic{
-		Code:     catalog.CodeCompositionNotResolved,
-		Severity: diag.SeverityWarning,
-		Message:  "the manifest includes " + what + " and this command does not resolve a composition yet; the units they supply are not in this answer",
-		Path:     "composition.includes",
-		Line:     line,
-		Column:   column,
-	}, true
+	return from
 }
 
-// queryJSON is the --json output of query: the response as package query
-// defines it. Every refusal has the form of a refused request, so that one
-// type reads every document of the command.
+// queryJSON is the --json output of query: the members of the response as
+// package query defines them, in its order. Every refusal has the form of a
+// refused request, so that one type reads every document of the command.
 type queryJSON struct {
-	query.Response
+	Error       *query.Error      `json:"error,omitzero"`
+	Scoring     string            `json:"scoring,omitzero"`
+	Results     []queryResult     `json:"results,omitzero"`
+	Excluded    []query.Exclusion `json:"excluded,omitzero"`
+	LoadOrder   []string          `json:"load_order,omitzero"`
+	BudgetExact *bool             `json:"budget_exact,omitzero"`
+	BudgetUsed  *int64            `json:"budget_used,omitzero"`
+	Warnings    []diag.Diagnostic `json:"warnings,omitzero"`
 	// Diagnostics are the errors of a manifest that was refused with
-	// manifest_invalid. An answer never has the member.
+	// manifest_invalid, or of its composition. An answer never has the member.
 	Diagnostics []diag.Diagnostic `json:"diagnostics,omitempty"`
+}
+
+// queryResult is a result as package query defines it, and where the unit
+// comes from.
+type queryResult struct {
+	query.Result
+	// IncludedFrom is the manifest that declares the unit, relative to the
+	// directory of the manifest that was queried. It is left out for a unit
+	// that this manifest declares itself.
+	IncludedFrom string `json:"included_from,omitzero"`
 }
 
 // queryOutput prints the one result of a run.
@@ -256,17 +290,19 @@ type queryOutput struct {
 	asJSON       bool
 	file         string
 	showExcluded bool
+	// includedFrom is the origin of the included units, by id.
+	includedFrom map[string]string
 }
 
 // refuse reports why there is no answer and returns the exit code.
 func (o queryOutput) refuse(r *refusal, errs []diag.Diagnostic) int {
 	if o.asJSON {
-		doc := queryJSON{Response: query.Response{Error: &query.Error{Code: r.code, Message: r.message}}, Diagnostics: errs}
+		doc := queryJSON{Error: &query.Error{Code: r.code, Message: r.message}, Diagnostics: errs}
 		if err := o.app.writeJSON(doc, "  "); err == nil {
 			return r.exit
 		}
 	}
-	writeDiagnostics(o.app.err(), o.file, errs)
+	o.diagnostics(o.app.err(), errs)
 	return o.app.fail("query", false, r)
 }
 
@@ -274,7 +310,14 @@ func (o queryOutput) refuse(r *refusal, errs []diag.Diagnostic) int {
 // answers.
 func (o queryOutput) answer(req *query.Request, resp *query.Response) int {
 	if o.asJSON {
-		if err := o.app.writeJSON(queryJSON{Response: *resp}, "  "); err != nil {
+		doc := queryJSON{
+			Scoring: resp.Scoring, Results: make([]queryResult, len(resp.Results)), Excluded: resp.Excluded, LoadOrder: resp.LoadOrder,
+			BudgetExact: resp.BudgetExact, BudgetUsed: resp.BudgetUsed, Warnings: resp.Warnings,
+		}
+		for i, r := range resp.Results {
+			doc.Results[i] = queryResult{Result: r, IncludedFrom: o.includedFrom[r.UnitID]}
+		}
+		if err := o.app.writeJSON(doc, "  "); err != nil {
 			return o.app.fail("query", false, refuse(ExitUsage, CodeWriteFailed, "%v", err))
 		}
 	} else {
@@ -309,6 +352,9 @@ func (o queryOutput) text(req *query.Request, resp *query.Response) {
 		app.outf("\n%d. %s (score %d)\n", i+1, r.UnitID, r.Score)
 		field := func(name, value string) { app.outf("   %-14s %s\n", trusted(name+":"), value) }
 		field("path", r.Path)
+		if from := o.includedFrom[r.UnitID]; from != "" {
+			field("included from", from)
+		}
 		if len(r.MatchReason) > 0 {
 			field("matched", strings.Join(r.MatchReason, ", "))
 		}
@@ -368,7 +414,19 @@ func (o queryOutput) text(req *query.Request, resp *query.Response) {
 			app.outf("  %s: %s\n", e.UnitID, e.Code)
 		}
 	}
-	writeDiagnostics(app.out(), o.file, resp.Warnings)
+	o.diagnostics(app.out(), resp.Warnings)
+}
+
+// diagnostics prints a list, each entry with the file it is about: the
+// manifest that was queried, or the included one that the entry names.
+func (o queryOutput) diagnostics(t terminal, ds []diag.Diagnostic) {
+	for _, d := range ds {
+		file := o.file
+		if d.Source != "" {
+			file = filepath.ToSlash(filepath.Join(filepath.Dir(o.file), filepath.FromSlash(d.Source)))
+		}
+		writeDiagnostics(t, file, []diag.Diagnostic{d})
+	}
 }
 
 // inRankOrder reports whether the load order is the order of the results,

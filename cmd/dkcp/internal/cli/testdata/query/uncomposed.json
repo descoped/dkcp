@@ -1,0 +1,16 @@
+{
+  "error": {
+    "code": "composition_integrity_failed",
+    "message": "the composition of testdata/query/uncomposed.yaml cannot be used, so the manifest was not queried: the include of \"base/knowledge.yaml\" fails its manifest_hash pin: the bytes read have another digest (expected \"sha256:0000000000000000000000000000000000000000000000000000000000000000\", observed \"sha256:ed27c281a58ddc3073fed45fe384d7d40ccee3e86c062eeba2912318e00de5bb\"); the manifest is not read"
+  },
+  "diagnostics": [
+    {
+      "code": "composition_integrity_failed",
+      "severity": "error",
+      "message": "the include of \"base/knowledge.yaml\" fails its manifest_hash pin: the bytes read have another digest (expected \"sha256:0000000000000000000000000000000000000000000000000000000000000000\", observed \"sha256:ed27c281a58ddc3073fed45fe384d7d40ccee3e86c062eeba2912318e00de5bb\"); the manifest is not read",
+      "path": "composition.includes[0].integrity.manifest_hash",
+      "line": 8,
+      "column": 9
+    }
+  ]
+}

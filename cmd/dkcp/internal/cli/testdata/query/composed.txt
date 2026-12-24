@@ -1,8 +1,18 @@
-testdata/query/composed.yaml: 1 result from 1 unit, scorer guarded
+testdata/query/composed.yaml: 3 results from 3 units, scorer guarded
 terms: "deploy"
 
-1. deploy-guide (score 4)
+1. deploy-basics (score 4)
+   path:          base/docs/basics.md
+   included from: base/knowledge.yaml
+   matched:       id, intent
+
+2. platform:deploy-guide (score 4)
+   path:          platform/docs/deploy.md
+   included from: platform/knowledge.yaml
+   matched:       id, intent, path
+
+3. deploy-guide (score 4)
    path:          docs/deploy.md
    matched:       id, intent, path
 
-testdata/query/composed.yaml:6:5: warning composition_not_resolved: the manifest includes 2 other manifests and this command does not resolve a composition yet; the units they supply are not in this answer (composition.includes)
+testdata/query/composed.yaml:10:11: warning composition_target_unknown: the override names unit "no-such-unit", which no include supplies (composition.overrides[0].id, unit no-such-unit)

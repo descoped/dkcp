@@ -1,0 +1,9 @@
+kcp_version: "0.34"
+project: platform
+version: 1.0.0
+units:
+  - id: deploy-guide
+    path: docs/deploy.md
+    intent: "How does the platform deploy?"
+    scope: global
+    audience: [agent]

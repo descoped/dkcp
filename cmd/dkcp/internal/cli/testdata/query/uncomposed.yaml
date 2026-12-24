@@ -1,0 +1,16 @@
+kcp_version: "0.34"
+project: uncomposed
+version: 1.0.0
+composition:
+  includes:
+    - source: ./base/knowledge.yaml
+      integrity:
+        manifest_hash:
+          algorithm: sha256
+          value: "0000000000000000000000000000000000000000000000000000000000000000"
+units:
+  - id: deploy-guide
+    path: docs/deploy.md
+    intent: "How do I deploy?"
+    scope: global
+    audience: [agent]
