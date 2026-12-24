@@ -102,13 +102,19 @@ func TestRepeatedTextIsBounded(t *testing.T) {
 	if m == nil {
 		t.Fatal(ds)
 	}
-	in := Input{Manifest: m, Decision: trust.Decide(trust.Input{Manifest: data, Envelope: trust.NoEnvelope(), Model: m}),
-		Options: Options{MaxOutputBytes: 1 << 20}}
-	if res, err := Render(context.Background(), in); res != nil || CodeOf(err) != diag.RenderTooLarge {
-		t.Errorf("%v", err)
-	}
-	in.Options = Options{}
-	if res, err := Render(context.Background(), in); err != nil || len(res.Output) > DefaultMaxOutputBytes {
-		t.Errorf("%v", err)
-	}
+	in := Input{Manifest: m, Decision: trust.Decide(trust.Input{Manifest: data, Envelope: trust.NoEnvelope(), Model: m})}
+	t.Run("over the limit", func(t *testing.T) {
+		t.Parallel()
+		in := in
+		in.Options = Options{MaxOutputBytes: 1 << 20}
+		if res, err := Render(context.Background(), in); res != nil || CodeOf(err) != diag.RenderTooLarge {
+			t.Errorf("%v", err)
+		}
+	})
+	t.Run("default limit", func(t *testing.T) {
+		t.Parallel()
+		if res, err := Render(context.Background(), in); err != nil || len(res.Output) > DefaultMaxOutputBytes {
+			t.Errorf("%v", err)
+		}
+	})
 }

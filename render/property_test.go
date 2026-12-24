@@ -7,6 +7,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"testing"
 
 	"github.com/descoped/dkcp/compose"
@@ -141,33 +142,42 @@ units:
 relationships: [{from: "uX", to: "uX", type: "contextX"}]
 manifests: [{id: "mX", url: "https://example.com/X", relationship: "peerX", context: ["prodX"], agent_identity: {credential_hint: "hX", docs_url: "https://example.com/X"}}]
 `
-	checked := 0
-	for r := rune(0); r <= 0x10FFFF; r++ {
-		if r > 0x3200 && r < 0xD800 || r > 0xFFFF && r < 0xE0000 || r > 0xE0200 && r%4099 != 0 {
-			continue // letters of large scripts, and private use, which a sample covers
+	// Every character is checked. The shards only run at the same time.
+	const shards = 16
+	var checked atomic.Int64
+	t.Run("shards", func(t *testing.T) {
+		for shard := range rune(shards) {
+			t.Run(fmt.Sprint(shard), func(t *testing.T) {
+				t.Parallel()
+				for r := shard; r <= 0x10FFFF; r += shards {
+					if r > 0x3200 && r < 0xD800 || r > 0xFFFF && r < 0xE0000 || r > 0xE0200 && r%4099 != 0 {
+						continue // letters of large scripts, and private use, which a sample covers
+					}
+					if !unsafe(r) || r >= 0xD800 && r < 0xE000 {
+						continue
+					}
+					escape := fmt.Sprintf(`\U%08X`, r)
+					text := strings.ReplaceAll(template, "X", escape)
+					m, _ := manifest.Parse([]byte(text), document.Limits{})
+					if m == nil {
+						t.Fatalf("%U: the manifest cannot be read", r)
+					}
+					checked.Add(1)
+					d := trust.Decide(trust.Input{Manifest: []byte(text), Envelope: trust.NoEnvelope(), Model: m})
+					res, err := Render(context.Background(), Input{Manifest: m, Decision: d})
+					if err != nil {
+						t.Fatalf("%U: %v", r, err)
+					}
+					if out := string(res.Output); strings.ContainsRune(out, r) && r != '\n' || strings.Contains(out, `\u`) || strings.Contains(out, `\U`) {
+						t.Fatalf("%U is in the output:\n%s", r, out)
+					}
+					checkOutput(t, res)
+				}
+			})
 		}
-		if !unsafe(r) || r >= 0xD800 && r < 0xE000 {
-			continue
-		}
-		escape := fmt.Sprintf(`\U%08X`, r)
-		text := strings.ReplaceAll(template, "X", escape)
-		m, _ := manifest.Parse([]byte(text), document.Limits{})
-		if m == nil {
-			t.Fatalf("%U: the manifest cannot be read", r)
-		}
-		checked++
-		d := trust.Decide(trust.Input{Manifest: []byte(text), Envelope: trust.NoEnvelope(), Model: m})
-		res, err := Render(context.Background(), Input{Manifest: m, Decision: d})
-		if err != nil {
-			t.Fatalf("%U: %v", r, err)
-		}
-		if out := string(res.Output); strings.ContainsRune(out, r) && r != '\n' || strings.Contains(out, `\u`) || strings.Contains(out, `\U`) {
-			t.Fatalf("%U is in the output:\n%s", r, out)
-		}
-		checkOutput(t, res)
-	}
-	if checked < 1000 {
-		t.Fatalf("only %d characters were checked", checked)
+	})
+	if n := checked.Load(); n < 1000 {
+		t.Fatalf("only %d characters were checked", n)
 	}
 }
 
