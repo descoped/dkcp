@@ -681,6 +681,9 @@ func compareWithModel(t testing.TB, seed uint64) *modelResult {
 		var a, b strings.Builder
 		for i := range got.Sources {
 			g := &got.Sources[i]
+			if g.State.Resolved() != (g.Manifest != nil) {
+				t.Fatalf("seed %d: source %d is %s and holds a manifest: %v", seed, i, g.State, g.Manifest != nil)
+			}
 			cause := ""
 			if g.State == StatePinNotSatisfied || g.State == StateEntryMalformed {
 				cause = g.Cause

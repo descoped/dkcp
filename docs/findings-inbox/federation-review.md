@@ -329,23 +329,31 @@ Proposed: a sentence on `Source.Units`, a flag on `Source`, and an entry in sect
 | `Fetch` returns a body over the limit of the request | Missed. Now `TestReviewModelFetcherKeepsTheLimitOfTheRequest` |
 | `NewHTTPFetcher` does not pass on the timeout, or the number of redirects | Missed. Now `TestReviewModelFetchOptionsAreUsed` |
 | `netguard` asks for gzip | Missed. Now `TestReviewNoContentCodingIsAskedFor` |
-| `NewHTTPFetcher` does not pass on `MaxBytes` | Still missed: it needs a server the guard allows |
-| A cookie jar is kept | Still missed: the client of the tests has none |
-| A mirror file that grows while it is read is cut | Still missed: it needs a change between two system calls |
+| `NewHTTPFetcher` does not pass on `MaxBytes` | Missed. Now `TestReviewFetcherPassesItsSizeLimit` |
+| A cookie jar is kept | Missed. Now `TestReviewFetcherKeepsNoCookies` |
+| A mirror file that grows while it is read is cut | Missed. Now `TestReviewMirrorThatGrows` |
 
-The HTTP tests of `federation` wrap a client of their own, not the one `netguard.NewClient` returns. The two clients
-differ in more than the comment at the top of `http_test.go` says ("in one point"): the handshake, the header limit
-and the body limit of `netguard` are not in the test client.
+The HTTP tests of `federation` wrapped a client of their own, which differed from the one `netguard.NewClient` returns
+in more than the comment at the top of `http_test.go` said. They use the client of `netguard` now, made by
+`fetcherWith` as `NewHTTPFetcher` does. The hook is `federation/internal/testclient`: only code under `federation/` can
+import it, and `TestTestClientIsForTests` fails when a file that is not a test does, apart from the one in `netguard`
+that offers it. The exported functions of `netguard` are as they were.
+
+**After the fixes** the 75 defects were planted again, with 56 new ones in the code the fixes added or changed. The
+tests find 126 of the 131. The other five make no observable difference: the four in the first row, and a copy of a
+list that is exactly at the entry limit.
 
 ## 4. What was checked and found sound
 
 - **Order and timing.** An independent model of a session (`federation/review_model_test.go`) covers the states, the
-  parent and `SameAs` of each source, the pins, the counts and the exact list of requests. It agrees with `Resolve`
-  on 2,873 of 3,000 generated sessions, with one and with five fetches at a time and random yields. The other 127 run
-  into R4, R5 or R6 and are not compared. The test in the repository runs the first 1,500. 60 seconds of fuzzing
-  (70,966 sessions) found no other difference. Cycles, diamonds, two ids or two spellings for one URL, and the limits
-  on depth, manifests, requests, units and entries are all in the generated sessions.
-- **Failures.** Apart from R1, R4 and R7, every failure has a state of its own, and none reads as a source without
+  parent and `SameAs` of each source, the pins, the counts and the exact list of requests, with one and with five
+  fetches at a time and random yields. At the review it agreed with `Resolve` on 2,873 of 3,000 generated sessions; the
+  other 127 ran into R4, R5 or R6 and were not compared. The model has the decided rules now, skips no session and
+  agrees on all; the test in the repository runs 1,500. The part of it for R4 and R5 was written after the fix by the
+  same author, so it is a weaker check there than elsewhere; `TestReviewPinsDoNotDependOnOrder` states the rule by
+  itself. Cycles, diamonds, two ids or two spellings for one URL, and the limits on depth, manifests, requests, units
+  and entries are all in the generated sessions.
+- **Failures.** Apart from R1, R4 and R7 (fixed), every failure has a state of its own, and none reads as a source without
   units. An envelope that could not be fetched is never "absent".
 - **Address rules.** Each connection is checked at the moment it is made, by the address it goes to: after a
   redirect, after a second name lookup, and for each address of a name that has several. No proxy is used. The ranges
@@ -371,5 +379,4 @@ and the body limit of `netguard` are not in the test client.
 - A connection to a public server: the tests use the loopback interface only.
 - The IANA registries at their source, and Windows and Linux: the review ran on macOS.
 - The date arithmetic of package `temporal` and the YAML limits of `document`, which have reviews of their own.
-- `staticcheck`: it needs the network to load.
 - A `Fetcher` that ignores its context: `Resolve` then waits for it, as the interface documents.

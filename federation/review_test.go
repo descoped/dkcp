@@ -278,6 +278,21 @@ func TestReviewPinsDoNotDependOnOrder(t *testing.T) {
 	}
 }
 
+// R4 and R5. An entry that redirects back to an ancestor is a cycle, also
+// when a pin has withheld that ancestor by then.
+func TestReviewRedirectToAWithheldAncestor(t *testing.T) {
+	pinned := `{id: pinned, url: "` + site("a") + `", version_pin: "9.0.0"}`
+	f := newFake(nil).serve("a", doc("a", ref("mid"), pinned)).serve("mid", doc("mid", ref("back")))
+	f.remote[site("back")] = answer{redirect: site("a")}
+	res := resolve(t, doc("hub", ref("a")), Options{Fetcher: f, Follow: FollowAll, EnforcePins: true})
+	if got := only(t, res, "a"); got.State != StatePinNotSatisfied || got.Cause != CausePinElsewhere {
+		t.Errorf("a: %s (%s)", got.State, got.Cause)
+	}
+	if got := only(t, res, "back"); got.State != StateCycle || got.SameAs != 0 || got.Manifest != nil {
+		t.Errorf("back: %s, same as %d, want %s, same as 0", got.State, got.SameAs, StateCycle)
+	}
+}
+
 // permute calls do with every order of the names.
 func permute(names []string, do func([]string)) {
 	var step func(done, left []string)
@@ -315,7 +330,7 @@ func TestReviewRedirectToAHeldManifest(t *testing.T) {
 		f.serve("hub", doc("hub", ref("a"))+"# newer\n")
 		f.remote[site("again")] = answer{redirect: site(c.target)}
 		res := resolve(t, doc("hub", ref("a"), ref("x")), Options{Fetcher: f, Follow: FollowAll})
-		if got := &res.Sources[2]; got.State != c.state || got.SameAs != c.sameAs || len(got.Units()) != 0 {
+		if got := &res.Sources[2]; got.State != c.state || got.SameAs != c.sameAs || len(got.Units()) != 0 || got.Manifest != nil {
 			t.Errorf("a redirect to %s: %s, same as %d, %d units; want %s, same as %d, no units",
 				c.name, got.State, got.SameAs, len(got.Units()), c.state, c.sameAs)
 		}
