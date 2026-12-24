@@ -60,15 +60,8 @@ func (c *Catalog) Read(ctx context.Context, ref mcpserver.UnitRef, limit int64) 
 
 // load reads a unit from the manifest it comes from.
 func (c *Catalog) load(ctx context.Context, u *manifest.Unit, opts trust.ServeOptions) ([]byte, trust.UnitDecision) {
-	// Every manifest that was read, by the file at its path now: an editor can have replaced it since.
-	for _, f := range c.files {
-		if f.code == CodeAllowlistChanged {
-			continue
-		}
-		if info, err := f.stat(); err == nil {
-			opts.Manifests = append(opts.Manifests, info)
-		}
-	}
+	// The files at these paths now: an editor can have replaced one since it was read.
+	opts.Manifests = trust.ManifestFiles(c.tree, c.manifests)
 	from, included := c.provenance(u.ID.Or(""))
 	if !included {
 		return c.decision.Load(ctx, c.root, u, opts)

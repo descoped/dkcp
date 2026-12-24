@@ -293,15 +293,13 @@ func (r *renderer) manifests() []fs.FileInfo {
 	if r.sources != nil || r.composed == nil || r.root == nil {
 		return r.sources
 	}
-	r.sources = []fs.FileInfo{}
+	var names []string
 	for _, source := range r.composed.Sources {
-		if source.ID.Remote {
-			continue
-		}
-		if info, err := r.root.Stat(filepath.FromSlash(source.ID.Name)); err == nil {
-			r.sources = append(r.sources, info)
+		if !source.ID.Remote {
+			names = append(names, source.ID.Name)
 		}
 	}
+	r.sources = trust.ManifestFiles(r.root, names)
 	return r.sources
 }
 

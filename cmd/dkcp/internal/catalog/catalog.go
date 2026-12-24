@@ -144,6 +144,8 @@ type Catalog struct {
 	units    []mcpserver.Unit
 	warnings []Warning
 	files    []*watched
+	// manifests are the paths in tree of every manifest that was read.
+	manifests []string
 
 	scorer   string
 	recorder usage.Recorder
@@ -231,6 +233,7 @@ func (c *Catalog) open(ctx context.Context, dir, full string, opts Options) erro
 	if err != nil {
 		return unreadable(err)
 	}
+	c.manifests = []string{full}
 	c.watch(CodeManifestChanged, name, int64(document.DefaultMaxBytes), written, info, nil)
 
 	now := c.now()
@@ -330,6 +333,7 @@ func (c *Catalog) compose(ctx context.Context, full string, data []byte, now tim
 	}
 	for i := range resolved.Sources {
 		if source := &resolved.Sources[i]; !source.Entry {
+			c.manifests = append(c.manifests, source.ID.Name)
 			c.watchInclude(source)
 		}
 	}

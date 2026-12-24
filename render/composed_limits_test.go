@@ -88,9 +88,10 @@ func TestUnitThatNamesAManifestIsAPointer(t *testing.T) {
 	base := limitsHead + strings.Replace(limitsUnit("a", "license: MIT"), "a.md", "base.yaml", 1)
 	own := strings.TrimPrefix(limitsUnit("own", "license: MIT"), "units:\n") + strings.TrimPrefix(limitsUnit("inc", "license: MIT"), "units:\n") +
 		strings.TrimPrefix(limitsUnit("k", "license: MIT"), "units:\n")
-	own = strings.Replace(strings.Replace(own, "own.md", "./knowledge.yaml", 1), "inc.md", "base.yaml", 1)
-	res := composedScenario(pinned("base.yaml", base)+"units:\n"+own, base, nil).render(t)
-	for _, id := range []string{"own", "inc", "a"} {
+	own += strings.TrimPrefix(limitsUnit("sig", "license: MIT"), "units:\n")
+	own = strings.NewReplacer("own.md", "./knowledge.yaml", "inc.md", "base.yaml", "sig.md", "base.yaml.sig").Replace(own)
+	res := composedScenario(pinned("base.yaml", base)+"units:\n"+own, base, map[string]string{"base.yaml.sig": "{}\n"}).render(t)
+	for _, id := range []string{"own", "inc", "sig", "a"} {
 		if u := unitOf(t, res, id); u.LoadEligible || !slices.Contains(u.Reasons, trust.CodeUnitNamesManifest) {
 			t.Errorf("%s: %+v", id, u)
 		}

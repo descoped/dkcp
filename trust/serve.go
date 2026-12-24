@@ -9,6 +9,7 @@ import (
 	"io/fs"
 	"math"
 	"os"
+	"path/filepath"
 	"slices"
 	"syscall"
 
@@ -97,9 +98,23 @@ type ServeOptions struct {
 	// MaxContentSize is the largest content Load returns, in bytes. Zero or less means
 	// [DefaultMaxContentSize].
 	MaxContentSize int64
-	// Manifests are further files that no unit may name: the other manifests of a composition. The manifest that
-	// Hasher names and its envelope always count.
+	// Manifests are further files that no unit may name: the manifests of a composition and their envelopes, from
+	// [ManifestFiles]. The manifest that Hasher names and its envelope always count.
 	Manifests []fs.FileInfo
+}
+
+// ManifestFiles looks up manifests by their path in root, with forward slashes, and the signature envelope beside
+// each. A file that does not exist or cannot be looked up is left out. The result is never nil.
+func ManifestFiles(root *os.Root, names []string) []fs.FileInfo {
+	files := []fs.FileInfo{}
+	for _, name := range names {
+		for _, own := range []string{name, name + signature.EnvelopeSuffix} {
+			if info, err := root.Stat(filepath.FromSlash(own)); err == nil {
+				files = append(files, info)
+			}
+		}
+	}
+	return files
 }
 
 // NamesManifest reports whether the path name in root leads to a manifest or to its signature envelope. It compares
@@ -110,13 +125,9 @@ func (opts ServeOptions) NamesManifest(root *os.Root, name string) bool {
 }
 
 func (opts ServeOptions) isManifest(root *os.Root, info fs.FileInfo) bool {
-	own := cmp.Or(opts.Hasher.Manifest, integrity.DefaultManifest)
-	for _, name := range []string{own, own + signature.EnvelopeSuffix} {
-		if have, err := root.Stat(name); err == nil && os.SameFile(have, info) {
-			return true
-		}
-	}
-	return slices.ContainsFunc(opts.Manifests, func(have fs.FileInfo) bool { return os.SameFile(have, info) })
+	same := func(have fs.FileInfo) bool { return os.SameFile(have, info) }
+	return slices.ContainsFunc(opts.Manifests, same) ||
+		slices.ContainsFunc(ManifestFiles(root, []string{cmp.Or(opts.Hasher.Manifest, integrity.DefaultManifest)}), same)
 }
 
 // UnitDecision is the result of [Decision.ForUnit] and [Decision.Load] for one unit.
@@ -160,6 +171,7 @@ type UnitDecision struct {
 //  4. A unit that declares a content hash is served only when the content has it. A mismatch, a declaration
 //     that cannot be read and content that cannot be hashed are all refused (SPEC.md §4.21.2, C11).
 //  5. A unit whose path names a manifest or its signature envelope is never served, by whatever path (SPEC.md §14).
+//     This comes before the content hash, so the code is unit_names_manifest and not that of the hash.
 //  6. A unit that declares no content hash is served when its path names a regular file or a directory inside
 //     the root.
 //
