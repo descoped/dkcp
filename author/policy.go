@@ -197,13 +197,17 @@ func PolicyOf(m *manifest.Manifest, u *manifest.Unit) Policy {
 //
 // includeSensitive is the explicit override: the content is sent, and
 // Reasons still says what was overridden. It does not send a unit without a
-// policy, because nobody would know what it overrides.
+// policy, because nobody would know what it overrides, nor one that no agent
+// may load (read_denied): nothing lifts a denial, in the trusted render and
+// the MCP server either. Who wants to send such a unit changes its manifest.
 func MaySend(p Policy, includeSensitive bool) Decision {
 	switch {
 	case !p.read:
 		return Decision{Reasons: []Code{CodePolicyMissing}}
 	case len(p.reasons) == 0:
 		return Decision{Send: true}
+	case slices.Contains(p.reasons, CodeReadDenied):
+		return Decision{Reasons: slices.Clone(p.reasons)}
 	}
 	return Decision{Send: includeSensitive, Reasons: slices.Clone(p.reasons), Overridden: includeSensitive}
 }

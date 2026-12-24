@@ -54,7 +54,8 @@ type Client struct {
 	// MaxCalls stops the client after that many calls; 0 means no limit.
 	MaxCalls int
 	// IncludeSensitive sends units that their own policy would hold back
-	// (see MaySend). It is the explicit override, --include-sensitive.
+	// (see MaySend). It is the explicit override, --include-sensitive. It
+	// does not lift a denial.
 	IncludeSensitive bool
 
 	mu       sync.Mutex

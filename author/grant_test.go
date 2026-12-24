@@ -35,11 +35,11 @@ var grants = []struct {
 	{"the review marker, cleared", ReviewMarker, "accepted", ReviewMarker + `: accepted`},
 }
 
-// restricted is a unit whose manifest limits it in every way. The override
+// restricted is a unit whose manifest limits it in every way but a denial. The override
 // is on, so its content is sent and a model gets the chance to answer.
 func restricted(t testing.TB) (*Client, Unit) {
 	unit := testUnit
-	unit.Policy = policyFrom(t, "", "indexing: none, access: restricted, sensitivity: restricted")
+	unit.Policy = policyFrom(t, "", "authority: {read: requires_approval}, indexing: no-train, access: restricted, sensitivity: restricted")
 	return &Client{Model: testModel, IncludeSensitive: true}, unit
 }
 

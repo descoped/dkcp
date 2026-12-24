@@ -130,11 +130,17 @@ func TestPolicyIsReadFromAManifest(t *testing.T) {
 
 // TestMaySendOverride: the override sends what the policy would hold back,
 // and still says what it overrode. It changes nothing for a unit that may be
-// sent anyway.
+// sent anyway, and it does not lift a denial.
 func TestMaySendOverride(t *testing.T) {
-	got := MaySend(policyFrom(t, "", "authority: {read: denied}, access: restricted"), true)
-	if !got.Send || !got.Overridden || !slices.Equal(got.Reasons, []Code{CodeReadDenied, CodeAccessRestricted}) {
+	got := MaySend(policyFrom(t, "", "authority: {read: requires_approval}, access: restricted"), true)
+	if !got.Send || !got.Overridden || !slices.Equal(got.Reasons, []Code{CodeApprovalRequired, CodeAccessRestricted}) {
 		t.Errorf("MaySend with the override = %+v", got)
+	}
+	for _, denied := range []string{"authority: {read: denied}", "indexing: none", "indexing: {deny: [read]}", "delegation: {max_depth: 0}"} {
+		got = MaySend(policyFrom(t, "", denied+", access: restricted"), true)
+		if got.Send || got.Overridden || !slices.Contains(got.Reasons, CodeReadDenied) || !slices.Contains(got.Reasons, CodeAccessRestricted) {
+			t.Errorf("MaySend for %s with the override = %+v", denied, got)
+		}
 	}
 	got = MaySend(policyFrom(t, "", "indexing: open"), true)
 	if !got.Send || got.Overridden || got.Reasons != nil {

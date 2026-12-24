@@ -92,8 +92,9 @@ because this module cannot compare its regions with those of a provider, the tru
   permission.
 - A field that is not declared does not hold a unit back.
 - `Client.IncludeSensitive` is the explicit override. `Decision.Reasons` and `NotSentError.Reasons` carry a code for
-  every row that applied, also under the override. It overrides every row, a denial and an approval included, so a
-  command shows the reasons before it uses it. It does not send a unit without a policy.
+  every row that applied, also under the override. It covers an approval too, so a command shows the reasons before it
+  uses it. It does not send a unit without a policy, nor one with `read_denied`: nothing lifts a denial, as in the
+  render and the MCP server.
 
 ## Refusal codes
 
