@@ -1,0 +1,10 @@
+{
+  "kcp_version": "0.34",
+  "project": "json",
+  "updated": "2026-02-01",
+  "hints": {"unit_count": 9, "recommended_entry_point": "a"},
+  "units": [
+    {"id": "a", "path": "a.md", "intent": "What is a?", "scope": "global", "audience": ["agent"]},
+    {"id": "b", "path": "b.md", "intent": "What is b?", "scope": "global", "audience": ["agent"], "hints": {"size_bytes": 1}}
+  ]
+}

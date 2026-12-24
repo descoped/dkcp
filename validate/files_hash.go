@@ -29,6 +29,10 @@ type hashRun struct {
 	// crlf is true when the content holds a text file with CRLF line
 	// endings and did not have the digest the run was started with.
 	crlf bool
+	// size is the number of bytes hashed: the size of the file, or of all
+	// the files the digest of a directory covers. It is set only when
+	// observed is.
+	size int64
 }
 
 // declaredDigest is a content_hash that the static rules accepted: both fields
@@ -58,6 +62,7 @@ func declaredHash(u *manifest.Unit) (declaredDigest, bool) {
 // over in silence. The one exception is a run that a limit or the context
 // ended, which the notice file_checks_skipped counts.
 func (f *fileChecker) notVerified(u *manifest.Unit, where loc, reason ownText) {
+	f.withhold(reason)
 	if d, ok := declaredHash(u); ok {
 		f.c.errorf(diag.ContentHashNotVerified, atBlock(d.hash.Block), where.field("content_hash"),
 			"the declared hash was not verified: %s", reason)
@@ -187,7 +192,7 @@ func (f *fileChecker) hash(e *entry, clean string, want integrity.Digest) *hashR
 	case r.Code == integrity.CodeTooLarge && bounded && !f.overUnitLimit(r, clean, regular):
 		return f.stopHashing()
 	}
-	run := &hashRun{observed: r.Observed}
+	run := &hashRun{observed: r.Observed, size: r.Bytes}
 	switch {
 	case r.Opened != nil && !os.SameFile(r.Opened, e.info), r.Opened == nil && r.Status != integrity.StatusError:
 		*run = hashRun{code: codeChanged, detail: "the path changed while it was examined: what was hashed is not the file or the directory the other rules looked at"}

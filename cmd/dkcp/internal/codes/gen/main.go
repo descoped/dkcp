@@ -65,6 +65,8 @@ var sources = []source{
 		about: "Reasons for the decisions of the `governance` package. No command prints them yet."},
 	{dir: "query", title: "Queries",
 		about: "Why the `query` package refuses a request, leaves a unit out, or matched it. No command prints them yet. Its warnings are in the first list."},
+	{dir: "sync", title: "Computed fields",
+		about: "Why the `sync` package changes a field. No command prints them yet. Its refusals and warnings are in the first list."},
 	{dir: "yamledit", title: "Edits of a YAML file",
 		about: "Why the `yamledit` package refuses a file or an edit. No command prints them yet."},
 	{dir: "temporal", title: "Validity windows",

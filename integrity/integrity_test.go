@@ -287,6 +287,27 @@ func TestCRLFHintOnBufferEdge(t *testing.T) {
 	}
 }
 
+// Rule: a mismatch gives the digest, the size and the CRLF hint of the whole
+// content, whatever digest was declared. validate.Contents reads content that
+// has no declared digest this way, with a digest of zeros.
+func TestMismatchReadsTheWholeContent(t *testing.T) {
+	root, _ := newTree(t, map[string]string{"a.txt": "a\r\nb\n", "d/x.md": "x\n", "d/y.md": "yy\n"})
+	zeros := Digest{SHA256, strings.Repeat("0", len(emptySHA256))}
+	for _, tt := range []struct {
+		path  string
+		bytes int64
+		hints int
+	}{{"a.txt", 5, 1}, {"d", 5, 0}} {
+		r := Verify(bg, root, tt.path, zeros)
+		if r.Status != StatusMismatch || r.Err != nil || r.Bytes != tt.bytes || len(r.Hints) != tt.hints {
+			t.Errorf("%s: %+v", tt.path, r)
+		}
+		if again := Verify(bg, root, tt.path, r.Observed); !again.Verified() {
+			t.Errorf("%s: the observed digest is not that of the content: %+v", tt.path, again)
+		}
+	}
+}
+
 // Rule: a symbolic link inside a directory unit is never followed, wherever
 // it points, and a path component that leaves the root is refused.
 func TestSymlinksInsideADirectory(t *testing.T) {

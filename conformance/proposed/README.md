@@ -8,6 +8,8 @@ and names that finding.
 - Vector files: one JSON file per pure function, as in `conformance/upstream/vectors/`.
 - File system vectors: `vectors/file-system/file-system.json`, small trees with a manifest in them and the
   diagnostics a validator gives for each. Upstream has no such family; the format is defined in `vectors/README.md`.
+- Sync vectors: `vectors/sync/sync.json`, small trees and the changes that make the computed fields of the manifest
+  true. Upstream has no such family; the format is defined in `vectors/README.md`.
 - Query cases: `query/<name>/` with `knowledge.yaml`, `request.json` and `expected.json`. Upstream has no query
   fixtures; the format is defined in `query/README.md`.
 

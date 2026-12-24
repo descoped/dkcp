@@ -334,3 +334,16 @@ All notable changes to this project are recorded here. The format follows
 - Proposed cases for the trust tier and serving (42 cases in the layout of upstream's serving fixtures) and
   vectors for origin normalisation, scope matching and serving URL matching (165 vectors).
 - `signature.ComponentKeys`: the component keys of a public key, for a reader that checks many keys at once.
+- `sync`: refreshes the fields of a manifest that follow from its files, without a model: `content_hash`,
+  `hints.size_bytes`, `hints.token_estimate`, the root `hints.total_token_estimate` and `hints.unit_count`, and
+  `updated` when something else changed. `NewPlan` lists the changes and `Plan.Apply` returns the new bytes; nothing is
+  written to disk. Every other byte stays, and a second run changes nothing. All 27 hashes of the specification's own
+  manifest are reproduced. The `dkcp sync` command is not there yet.
+- `sync` never writes `validated`. A unit whose declared hash did not match is marked `x-dkcp-review: changed`; one
+  whose marker has an unknown value is left as it is, so the mismatch stays visible. A
+  measured token estimate is never overwritten. A unit whose file cannot be used, or that a limit left out, keeps its
+  values and is reported with `sync_unit_skipped`. 12 new codes.
+- `validate.Contents` reads the digest and the size of every unit under the file system rules and their limits.
+- `yamledit.File.Check` tells whether an edit can be made, without making it; `document.Document.Directive11` gives
+  the bytes the YAML library reads for a file with a `%YAML 1.2` directive.
+- Proposed vectors for `sync` (27 vectors), run by the conformance tests.

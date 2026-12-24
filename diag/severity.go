@@ -204,6 +204,20 @@ var rules = map[Code]rule{
 	// The query package.
 	FederationScopeLocal: {severity: SeverityWarning},
 	ManifestNotForMatch:  {severity: SeverityWarning},
+
+	// codes_sync.go
+	SyncManifestInvalid:      {severity: SeverityError},
+	SyncClockInvalid:         {severity: SeverityError},
+	SyncResultInvalid:        {severity: SeverityError},
+	SyncNotEditable:          {severity: SeverityError},
+	SyncUnitSkipped:          {severity: SeverityWarning},
+	SyncEstimateKept:         {severity: SeverityInfo},
+	SyncEstimateStale:        {severity: SeverityWarning},
+	SyncReviewMarkerUnknown:  {severity: SeverityWarning},
+	SyncContentCRLF:          {severity: SeverityWarning},
+	SyncTotalIncomplete:      {severity: SeverityInfo},
+	SyncTotalNotComputed:     {severity: SeverityWarning},
+	SyncCompositionNotSynced: {severity: SeverityInfo},
 }
 
 // DefaultSeverity returns the severity of a diagnostic with the given code
