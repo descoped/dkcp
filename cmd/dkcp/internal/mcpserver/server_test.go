@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"reflect"
+	"slices"
 	"sort"
 	"strings"
 	"testing"
@@ -269,6 +270,56 @@ func TestSearchResultShape(t *testing.T) {
 	// have a successor, or be one.
 	if len(req.Candidates) != 4 {
 		t.Errorf("candidates %v, want every unit that is not hidden", req.Candidates)
+	}
+}
+
+// TestSearchCandidates: the engine gets every unit that is not hidden, also
+// one that the request leaves out. It cannot know the window of a federation
+// source, so a unit of a source that is not served is kept from it.
+func TestSearchCandidates(t *testing.T) {
+	past := &Temporal{ValidUntil: "2026-01-31", NotAfter: day(2026, 2, 1).Add(-time.Nanosecond)}
+	f := newFake("Docs")
+	for _, id := range []string{"open", "deprecated", "ended", "human"} {
+		u := agentUnit(id)
+		switch id {
+		case "deprecated":
+			u.Deprecated = true
+		case "ended":
+			u.Temporal = past
+		case "human":
+			u.Audience = []string{"human"}
+		}
+		f.add("", u, id)
+	}
+	for _, id := range []string{"active", "inactive"} {
+		f.source(Manifest{ID: id, Project: id, Trust: Trust{Tier: TierUnsigned}})
+		f.add(id, agentUnit("of-"+id), id)
+	}
+	f.manifests[0].Federation[1].Temporal = past
+
+	for _, tt := range []struct {
+		name string
+		cfg  func(*Config)
+		args map[string]any
+		want []string
+	}{
+		{"the defaults", func(*Config) {}, nil, []string{"open", "deprecated", "ended", "human", "of-active"}},
+		{"every window", func(*Config) {}, map[string]any{"include_all_temporal": true}, []string{"open", "deprecated", "ended", "human", "of-active", "of-inactive"}},
+		{"deprecated units and units for people are hidden", func(c *Config) { c.NoDeprecated, c.AgentOnly = true, true }, nil, []string{"open", "ended", "of-active"}},
+	} {
+		cfg := testConfig()
+		tt.cfg(&cfg)
+		if tt.args == nil {
+			tt.args = map[string]any{}
+		}
+		call(t, connect(t, f, cfg), ToolSearch, tt.args, nil)
+		var got []string
+		for _, ref := range f.lastSearch(t).Candidates {
+			got = append(got, ref.Unit)
+		}
+		if !slices.Equal(got, tt.want) {
+			t.Errorf("%s: candidates %v, want %v", tt.name, got, tt.want)
+		}
 	}
 }
 

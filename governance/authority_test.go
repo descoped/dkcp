@@ -183,6 +183,28 @@ func chain(n int) Declarations {
 	return d
 }
 
+// Rule: a problem of the root ceiling is in the result once, however many of
+// its sources have it.
+func TestEvaluateNamesAProblemOnce(t *testing.T) {
+	first := Source{ID: "org", Level: OptLevel{Set: true, Name: "no"}}
+	repeated := Source{ID: "law", Level: OptLevel{Set: true, Name: "no"}}
+	c := Check(Declarations{Scale: NewScale([]string{"observe", "commit"}), Ceiling: &Ceiling{Sources: []Source{first, repeated, repeated, repeated}}})
+	r := Evaluate(c, Request{Levels: []InlineLevel{{Label: "org", Level: OptLevel{Set: true, Name: "no"}}}})
+	want := []Diagnostic{
+		{Code: CodeLevelUnknown, Severity: SeverityError, Subject: "org"},
+		{Code: CodeLevelUnknown, Severity: SeverityError, Subject: "law"},
+		{Code: CodeSourceDuplicate, Severity: SeverityWarning, Subject: "law"},
+	}
+	if len(r.Diagnostics) != len(want) {
+		t.Errorf("diagnostics %v, want %v in any order", r.Diagnostics, want)
+	}
+	for _, d := range want {
+		if !slices.Contains(r.Diagnostics, d) {
+			t.Errorf("diagnostics %v, without %v", r.Diagnostics, d)
+		}
+	}
+}
+
 // TestEvaluateLongChain: a chain far over the depth limit is refused, and
 // resolving it does not recurse.
 func TestEvaluateLongChain(t *testing.T) {
