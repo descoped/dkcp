@@ -795,6 +795,9 @@ The second code review, of the tools:
 - `dkcp index`: an embedding model makes a vector of the intent, the triggers and the summary of each unit, in
   `.kcp/index/`. Only units whose text changed are embedded again, and a unit that the manifest holds back has no vector.
   A vector that cannot be used (`vector_invalid`) refuses its own unit, and the other vectors of the call are kept.
+- `dkcp index` holds back a unit whose `indexing` denies `index` or is `read-only`, with the code `index_denied` (finding
+  A14). `--include-sensitive` does not lift it, and a vector that the index had leaves it with the next `--write`.
+  `author.MayIndex` says it in advance.
   The provider is `--provider` and `--model`, or `DKCP_EMBED_PROVIDER` and `DKCP_EMBED_MODEL`.
 - `dkcp query --scorer hybrid` and `dkcp eval --scorer hybrid`, an experiment: the ranking by words and one by similarity,
   merged by reciprocal rank fusion. The question is sent to the provider. A similarity can bring a unit in and lifts no

@@ -31,9 +31,8 @@ const CodeVectorInvalid Code = "vector_invalid"
 type UnitText struct {
 	// Text is what is embedded, from IndexText.
 	Text string
-	// Policies are what the manifest says against sending the unit, and, when
-	// the text has a summary, against sending the summary unit. A text without
-	// a policy is not sent.
+	// Policies are what the manifest says about the unit, and, when the text has
+	// a summary, about the summary unit. A text without a policy is not sent.
 	Policies []Policy
 	// IncludeSensitive is Client.IncludeSensitive for this unit.
 	IncludeSensitive bool
@@ -41,28 +40,7 @@ type UnitText struct {
 
 // decide joins the decisions about all policies: one that holds back is enough.
 func (u UnitText) decide() Decision {
-	return MaySendAll(u.Policies, u.IncludeSensitive)
-}
-
-// MaySendAll is MaySend for a text that comes from more than one unit. It may be
-// sent when each may, and Reasons has the codes of all. Without a policy it may
-// not.
-func MaySendAll(policies []Policy, includeSensitive bool) Decision {
-	if len(policies) == 0 {
-		policies = []Policy{{}}
-	}
-	all := Decision{Send: true}
-	for _, p := range policies {
-		d := MaySend(p, includeSensitive)
-		all.Send = all.Send && d.Send
-		for _, code := range d.Reasons {
-			if !slices.Contains(all.Reasons, code) {
-				all.Reasons = append(all.Reasons, code)
-			}
-		}
-	}
-	all.Overridden = all.Send && len(all.Reasons) > 0
-	return all
+	return MayIndex(u.Policies, u.IncludeSensitive)
 }
 
 // Embedded is the vector of one text.

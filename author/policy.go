@@ -16,6 +16,9 @@ type Policy struct {
 	reasons []Code
 	// summary holds what speaks against a summary and not against sending.
 	summary []Code
+	// index holds what speaks against an index of vectors and not against
+	// sending.
+	index []Code
 }
 
 // The codes of a unit that is not sent to a model.
@@ -29,6 +32,10 @@ const (
 	// CodeSummarizeDenied: no agent may summarize the unit: authority.summarize
 	// is denied, or indexing denies summarise.
 	CodeSummarizeDenied Code = "summarize_denied"
+	// CodeIndexDenied: no agent may add the unit to a searchable index: indexing
+	// is read-only or denies index. It holds a unit back from an index of vectors
+	// only.
+	CodeIndexDenied Code = "index_denied"
 	// CodeApprovalRequired: a person must approve before an agent loads the
 	// content.
 	CodeApprovalRequired Code = "approval_required"
@@ -77,13 +84,17 @@ const (
 	CodeSensitivityUnknown Code = "sensitivity_unknown"
 )
 
+// denials are the reasons that includeSensitive does not lift.
+var denials = []Code{CodeReadDenied, CodeSummarizeDenied, CodeIndexDenied}
+
 // Decision is the answer of MaySend.
 type Decision struct {
 	// Send says whether the content may be sent to a model.
 	Send bool
 	// Reasons are the codes of everything the unit declares that speaks
 	// against sending, in the order load, restrictions, indexing, access,
-	// sensitivity, summary. They are set also when Overridden is true, so a run can say what it overrode.
+	// sensitivity, summary or index. They are set also when Overridden is true,
+	// so a run can say what it overrode.
 	Reasons []Code
 	// Overridden says that Reasons is not empty and the content may be sent
 	// only because the caller asked for it (--include-sensitive).
@@ -120,7 +131,8 @@ var restrictionCodes = map[string]Code{
 //   - indexing, structured form: the deny list names read, train or
 //     share-externally (indexing_denied). The other permissions of the
 //     spec (index, reproduce-in-response, cache-permanently, summarise) say
-//     nothing against it; summarise speaks against a summary, see below. The allow list is not read: a unit is held back for
+//     nothing against it; index speaks against an index and summarise against a
+//     summary, see below. The allow list is not read: a unit is held back for
 //     what it denies, never for what it leaves out of allow.
 //   - access: restricted (access_restricted). public and authenticated say
 //     nothing against it.
@@ -140,6 +152,10 @@ var restrictionCodes = map[string]Code{
 // (summarize_denied) or requires_approval (approval_required), and summarise
 // in the deny list of indexing (SPEC.md §4.6c), which is summarize_denied. A
 // draft, a review and an eval set of such a unit are not a summary of it.
+//
+// In the same way index in the deny list of indexing, and read-only, which means
+// "no indexing" (SPEC.md §4.6c), speak against Client.EmbedUnits alone
+// (index_denied): the vectors are made for a searchable index.
 //
 // A field that is not declared says nothing. Not read, because each is denied
 // for every unit that does not grant it: authority.share_externally.
@@ -200,27 +216,37 @@ func PolicyOf(m *manifest.Manifest, u *manifest.Unit) Policy {
 	if summarize == manifest.PermissionRequiresApproval {
 		p.summary = append(p.summary, CodeApprovalRequired)
 	}
+	if indexing.Mode.Value() == manifest.IndexingReadOnly || slices.Contains(indexing.Deny.Value(), "index") {
+		p.index = append(p.index, CodeIndexDenied)
+	}
 	return p
 }
 
 // forSummary is the policy of a summary of the unit: what speaks against
 // sending it, and what speaks against the action summarize.
-func (p Policy) forSummary() Policy {
-	reasons := slices.Clone(p.reasons)
-	for _, code := range p.summary {
-		if !slices.Contains(reasons, code) {
-			reasons = append(reasons, code)
+func (p Policy) forSummary() Policy { return p.with(p.summary) }
+
+// forIndex is the policy of a vector of the unit in an index: what speaks
+// against sending it, and what speaks against the index.
+func (p Policy) forIndex() Policy { return p.with(p.index) }
+
+// with is the policy with the reasons against one action among the others.
+func (p Policy) with(action []Code) Policy {
+	p.reasons = slices.Clone(p.reasons)
+	for _, code := range action {
+		if !slices.Contains(p.reasons, code) {
+			p.reasons = append(p.reasons, code)
 		}
 	}
-	return Policy{read: p.read, reasons: reasons}
+	return p
 }
 
 // MaySend decides from a unit's policy whether its content may be sent to a
 // model: it is held back when anything speaks against it (see PolicyOf), and
 // Reasons has the code of each. Every operation of a Client applies it to
-// Unit.Policy, and Summarize adds what speaks against a summary (see
-// PolicyOf); a command calls it itself to report in advance which units a run
-// skips.
+// Unit.Policy; Summarize adds what speaks against a summary, and EmbedUnits what
+// speaks against an index (see PolicyOf). A command calls it itself to report in
+// advance which units a run skips.
 //
 // The rule covers what the manifest declares about the unit and nothing
 // else. It does not look at the trust tier or the validity of the unit, at
@@ -230,15 +256,16 @@ func (p Policy) forSummary() Policy {
 // includeSensitive is the explicit override: the content is sent, and
 // Reasons still says what was overridden. It does not send a unit without a
 // policy, because nobody would know what it overrides, nor one that no agent
-// may load (read_denied) or summarize (summarize_denied): nothing lifts a
-// denial, in the trusted render and the MCP server either. Who wants to send such a unit changes its manifest.
+// may load (read_denied), summarize (summarize_denied) or index (index_denied):
+// nothing lifts a denial, in the trusted render and the MCP server either. Who
+// wants to send such a unit changes its manifest.
 func MaySend(p Policy, includeSensitive bool) Decision {
 	switch {
 	case !p.read:
 		return Decision{Reasons: []Code{CodePolicyMissing}}
 	case len(p.reasons) == 0:
 		return Decision{Send: true}
-	case slices.Contains(p.reasons, CodeReadDenied), slices.Contains(p.reasons, CodeSummarizeDenied):
+	case slices.ContainsFunc(p.reasons, func(c Code) bool { return slices.Contains(denials, c) }):
 		return Decision{Reasons: slices.Clone(p.reasons)}
 	}
 	return Decision{Send: includeSensitive, Reasons: slices.Clone(p.reasons), Overridden: includeSensitive}
@@ -249,4 +276,26 @@ func MaySend(p Policy, includeSensitive bool) Decision {
 // in advance which units a run skips.
 func MaySummarize(p Policy, includeSensitive bool) Decision {
 	return MaySend(p.forSummary(), includeSensitive)
+}
+
+// MayIndex is MaySend for a text of Client.EmbedUnits, which may come from more
+// than one unit: its own and that of its summary. It may be sent when each may,
+// and Reasons has the codes of all, those that speak against an index alone
+// included (see PolicyOf). Without a policy it may not.
+func MayIndex(policies []Policy, includeSensitive bool) Decision {
+	if len(policies) == 0 {
+		policies = []Policy{{}}
+	}
+	all := Decision{Send: true}
+	for _, p := range policies {
+		d := MaySend(p.forIndex(), includeSensitive)
+		all.Send = all.Send && d.Send
+		for _, code := range d.Reasons {
+			if !slices.Contains(all.Reasons, code) {
+				all.Reasons = append(all.Reasons, code)
+			}
+		}
+	}
+	all.Overridden = all.Send && len(all.Reasons) > 0
+	return all
 }

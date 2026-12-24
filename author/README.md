@@ -64,7 +64,7 @@ others.
 | A drafted unit is read as a manifest file is read: written as YAML, parsed under the normal limits, validated. A diagnostic it adds refuses the draft with the validator's code | `offer.go`, `Violation.Validator` |
 | A model never grants: an answer with a field that grants or widens is refused whole, and the unit a draft offers has the drafted fields, the `discovery` block, the review marker and nothing else | `Fields` has none; `authority_field`; `round_trip` |
 | Every drafted unit carries `x-dkcp-review: draft` | `ReviewMarker`, `Draft.YAML`, `Draft.Parsed` |
-| What the manifest declares about a unit decides whether it may be sent; every operation asks, and a unit without a policy is not sent | `PolicyOf`, `MaySend` and `MaySummarize` in `policy.go`, `Unit.Policy`, `Client.IncludeSensitive` |
+| What the manifest declares about a unit decides whether it may be sent; every operation asks, and a unit without a policy is not sent | `PolicyOf`, `MaySend`, `MaySummarize` and `MayIndex` in `policy.go`, `Unit.Policy`, `Client.IncludeSensitive` |
 | The same request costs nothing the second time. The cache key covers the provider, its address and every input of the request digest: content, prompt, model, the project, the other units, the current fields and the request settings | `Cache` and `CacheKey` in `cache.go` |
 | A dry run counts the calls and bytes of a batch and sends nothing. It reads no key and needs none | `Config.DryRun`, `Client.DryRun`, `Client.Usage` |
 | A prompt has a version that is part of the request | `prompt.go`, `TestPromptPins` |
@@ -91,6 +91,9 @@ apply to it. A unit is held back when one or more rows apply:
 `authority.summarize: denied` or a `deny` list with `summarise` (`summarize_denied`) and for
 `authority.summarize: requires_approval` (`approval_required`). The other operations do not write a summary.
 
+`Client.EmbedUnits` makes vectors for a searchable index, so it is held back too for a `deny` list with `index` and for
+`indexing: read-only`, which means "no indexing" (`index_denied`).
+
 The first three rows are `manifest.LoadLimits`, which the trusted render and the MCP server ask too. Not looked at:
 `authority.share_externally`, because it is denied for every unit that does not grant it, `compliance.data_residency`,
 because this module cannot compare its regions with those of a provider, the trust tier and the text of the document.
@@ -105,7 +108,7 @@ because this module cannot compare its regions with those of a provider, the tru
 - `Client.IncludeSensitive` is the explicit override. `Decision.Reasons` and `NotSentError.Reasons` carry a code for
   every row that applied, also under the override. It covers an approval too, so a command shows the reasons before it
   uses it. It does not send a unit without a policy, nor one with `read_denied`, nor a summary with
-  `summarize_denied`: nothing lifts a denial, as in the render and the MCP server. A value of `indexing` that cannot be read is `indexing_unknown` and `read_denied`, so a
+  `summarize_denied` or a vector with `index_denied`: nothing lifts a denial, as in the render and the MCP server. A value of `indexing` that cannot be read is `indexing_unknown` and `read_denied`, so a
   misspelling has to be corrected in the manifest.
 
 ## Refusal codes
@@ -134,7 +137,7 @@ A code is stable; a message may change.
 | `vector_invalid` | a vector is not finite, has zeros only, or has another length than those before it |
 | `index_invalid`, `index_too_large`, `index_model_differs` | an index file cannot be used (`IndexError`) |
 | `rate_limited`, `quota_exhausted`, `request_filtered`, `context_exceeded`, `provider_timeout`, `provider_transient`, `provider_status`, `provider_configuration`, `provider_parse`, `call_cancelled`, `provider_error` | the call failed at the provider or on the way to it (`CallError`) |
-| `policy_missing`, `read_denied`, `summarize_denied`, `approval_required`, `restriction_no_external_llm`, `restriction_no_logging`, `restriction_no_cross_border`, `restriction_no_ai_training`, `restriction_audit_required`, `restriction_unknown`, `indexing_none`, `indexing_no_train`, `indexing_read_only`, `indexing_denied`, `indexing_unknown`, `access_restricted`, `access_unknown`, `sensitivity_confidential`, `sensitivity_restricted`, `sensitivity_unknown` | why a unit's content is held back (`MaySend`, `NotSentError.Reasons`) |
+| `policy_missing`, `read_denied`, `summarize_denied`, `index_denied`, `approval_required`, `restriction_no_external_llm`, `restriction_no_logging`, `restriction_no_cross_border`, `restriction_no_ai_training`, `restriction_audit_required`, `restriction_unknown`, `indexing_none`, `indexing_no_train`, `indexing_read_only`, `indexing_denied`, `indexing_unknown`, `access_restricted`, `access_unknown`, `sensitivity_confidential`, `sensitivity_restricted`, `sensitivity_unknown` | why a unit's content is held back (`MaySend`, `NotSentError.Reasons`) |
 
 ## A draft is a unit of a manifest
 

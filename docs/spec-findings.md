@@ -1516,7 +1516,7 @@ disagrees with two: `edge-cases/valid-empty-units` (expected invalid, the CLI sa
 
 ---
 
-## 12. Findings from drafting with a model (A1 to A13)
+## 12. Findings from drafting with a model (A1 to A14)
 
 Found while writing the `author` module, which drafts the fields of a unit with a model and checks every answer
 before a person sees it. A tool that writes manifests meets the limits of free-text fields that a reader never
@@ -1539,13 +1539,14 @@ the difference shows what the spec leaves open. The full evidence is in
 | A11 | A list of names may hold the same name twice: `depends_on: [a, a]`, `audience: [agent, agent]`. `:2522` and `:2388` do not say the lists are sets, and section 7 names a duplicate only for unit ids (`:3678`) | The validator warns at the later entry, `list_entry_duplicate`, also in strict mode. A draft with a repeated name is refused with that code | The entries of `depends_on` and of `audience` are unique; a validator warns and a consumer uses the first occurrence |
 | A12 | A required text that holds only white space is present: `intent: "   "` and `project: " "` are not "absent or empty" (`:3699`, `:3701`), so the manifest is valid and routes nothing | Missing: the validator reports what the absent field gives, for every required text. White space is the Unicode property, as for an empty trigger (A2). No upstream result changed. A draft is held to more: a text that starts or ends with white space is refused | A required text field is missing when nothing is left after white space is removed from both ends |
 | A13 | Every recovery of section 7 and 4.7 is written for the reader ("truncate and warn", "ignore excess and warn", drop the edge). Nothing says that a tool that writes a manifest must not need one, so a generator passes with 25 triggers and a dangling dependency, and the reader silently has another manifest (RFC 9413) | A draft is refused for every diagnostic it adds, an error, a warning and a notice alike. Strict mode of the validator raises only some warnings | Conformance for a producer: a manifest that needs a recovery MUST NOT be written. That gives "strict" one definition |
+| A14 | `indexing` names actions and no programs. "Agent/crawler may add to a searchable index" (`:2498`) does not say whether vectors for a search by similarity are such an index, and of the shorthand values only `read-only` says "no indexing" (`:2478`) | A file of vectors that a query is compared with is a searchable index. `dkcp index` holds a unit back for `deny: [index]` and for `read-only` (`index_denied`), and holds back a text that has the summary of such a unit. `--include-sensitive` does not lift it, as it lifts no other denial (A7). The commands that make no index send the unit | Say that an index of embeddings is a searchable index; the fixed sets of A7 settle the shorthand values |
 
 **Fixtures.** A9 is pinned by 76 lint vectors in `conformance/proposed/vectors/lint/imperative.json` (8 open, where
 the rule table and the boundary "describing against instructing" disagree). A2, A10, A11 and A12 are pinned by
 eight validation pairs in `conformance/proposed/fixtures/` (`triggers/`, `depends-on/`, `audience/`,
 `required-text/`). The two for A10 state what the spec says and pass. The other six are open, and all six agree
 with the code since the validator has the rules. A1, A3 to A8 and A13 settle what a tool that writes a manifest
-does, which a manifest fixture cannot express.
+does, which a manifest fixture cannot express. The same holds for A14, about what a tool does with the content of a unit.
 
 **Drafts go through the read path.** Since 2026-12-23 `author` has no reading of a manifest of its own. A drafted
 unit is written as YAML, read by `document` and `manifest` under the normal limits and judged by `validate`; a

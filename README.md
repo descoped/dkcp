@@ -87,7 +87,7 @@ dkcp accept <unit>                                  # after you have read the un
   (`draft_field_kept`).
 - **The manifest decides what may be sent.** Before the first call the command prints the provider, the units it sends
   and the units it holds back with the reasons, such as `sensitivity_confidential`. `--include-sensitive <unit>` sends
-  one all the same. A denial (`read_denied`, `summarize_denied`) is never lifted.
+  one all the same. A denial (`read_denied`, `summarize_denied`, `index_denied`) is never lifted.
 - **An answer is checked** and refused whole when a check fails. The unit then stays as it is, and the others go on.
 - **Limits.** `--max-calls` (50) bounds a run. Answers are cached in your cache directory, outside the project;
   `--no-cache` turns that off.
@@ -199,8 +199,9 @@ clear gain on your own questions.
 - **Similarity never lifts a filter.** It can bring in a unit that no word matched. `audience`, `--sensitivity-max`, the
   validity window, `not_for`, the limit and the budget leave a unit out with the same code as without it.
 - **What is sent.** `dkcp index` sends the intent, the triggers and the summary of each unit, by the rules of
-  [drafting](#drafting-with-a-model): a unit that the manifest holds back is not sent and has no vector. A query sends the
-  question alone, and says so on standard error. `dkcp eval` does not send a question that a held-back unit answers.
+  [drafting](#drafting-with-a-model): a unit that the manifest holds back is not sent and has no vector. That includes
+  a unit whose `indexing` denies `index` or is `read-only` (`index_denied`). A query sends the question
+  alone, and says so on standard error. `dkcp eval` does not send a question that a held-back unit answers.
 - **The provider comes from you.** `DKCP_EMBED_PROVIDER` and `DKCP_EMBED_MODEL`, or `--provider` and `--model`; Anthropic
   has no embeddings. The index file never decides where a question goes, and an index of another model is refused.
 - **Never a silent fallback.** Without an index the answer is the error `index_missing`. A unit that changed since the

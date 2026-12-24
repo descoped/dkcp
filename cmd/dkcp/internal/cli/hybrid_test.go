@@ -247,6 +247,32 @@ func TestIndexHoldsBack(t *testing.T) {
 	}
 }
 
+// Rule: a unit that denies index is not sent for the index and has no vector in
+// it, also when it had one, and --include-sensitive does not lift that. A summary
+// unit that denies index holds back the text it would go into. The commands that
+// make no index send the unit.
+func TestIndexObeysADeniedIndex(t *testing.T) {
+	f := indexed(t)
+	writeFile(t, "knowledge.yaml", projectManifest("indexing: {deny: [index]}"))
+	doc := authored(t, ExitFindings, "index", "--write", "--include-sensitive", "guide")
+	if texts, _ := f.sent(); doc.outcomes() != "guide:held_back:index_denied" || len(texts) != 0 || strings.Contains(readFile(t, indexFileName), `"guide"`) {
+		t.Errorf("%s, sent %q, the file:\n%s", doc.outcomes(), texts, readFile(t, indexFileName))
+	}
+
+	summary := "  - id: s\n    path: docs/faq.md\n    intent: \"In short?\"\n    scope: global\n    audience: [agent]\n    indexing: {deny: [index]}\n"
+	writeFile(t, "knowledge.yaml", projectManifest("hints: {summary_unit: s}")+summary)
+	doc = authored(t, ExitFindings, "index", "--write")
+	if texts, _ := f.sent(); doc.outcomes() != "guide:held_back:index_denied s:held_back:index_denied" || len(texts) != 0 {
+		t.Errorf("%s, sent %q", doc.outcomes(), texts)
+	}
+
+	model(t)
+	authorProject(t, "indexing: {deny: [index]}")
+	if doc = authored(t, ExitOK, "draft"); doc.outcomes() != "guide:drafted" {
+		t.Errorf("%s", doc.outcomes())
+	}
+}
+
 // Rule: the summary is part of the text, without its digest line. One that is not
 // as the manifest describes it is left out and named.
 func TestIndexReadsTheSummary(t *testing.T) {

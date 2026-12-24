@@ -1583,6 +1583,8 @@ var table = []Entry{
 		Text: "No agent may load the content: authority.read is denied, indexing is none or denies read, or delegation.max_depth is 0."},
 	{Code: "summarize_denied", Package: "author", Name: "CodeSummarizeDenied",
 		Text: "No agent may summarize the unit: authority.summarize is denied, or indexing denies summarise."},
+	{Code: "index_denied", Package: "author", Name: "CodeIndexDenied",
+		Text: "No agent may add the unit to a searchable index: indexing is read-only or denies index. It holds a unit back from an index of vectors only."},
 	{Code: "approval_required", Package: "author", Name: "CodeApprovalRequired",
 		Text: "A person must approve before an agent loads the content."},
 	{Code: "restriction_no_external_llm", Package: "author", Name: "CodeNoExternalLLM",
