@@ -1,0 +1,29 @@
+# The dkcp website
+
+A static site: a landing page, and the documentation in `../docs`. It is built with [krantho](https://krantho.com) and
+Next.js. It is not published yet.
+
+```sh
+cd site
+pnpm install
+pnpm dev           # http://localhost:3000
+pnpm build         # static files in out/, with the search index
+pnpm check-links   # every link and anchor in out/
+```
+
+`pnpm dev` caches the Markdown files. Restart it after a change in `docs/` or `content/`.
+
+| Address | Source |
+|---|---|
+| `/` | `content/landing/home.md`; the front matter is the hero, and each `##` section is a row |
+| `/docs/` | `../docs/README.md` |
+| `/docs/<name>/` | `../docs/<name>.md` |
+| `/docs/user/<name>/`, `/docs/developer/<name>/` | the files in `../docs/user` and `../docs/developer` |
+| `/llms.txt`, `/sitemap.xml`, `/robots.txt` | generated from the pages |
+
+- `krantho.collections.ts` lists the sections of the landing page. A heading in `home.md` must match it exactly.
+- `lib/krantho.ts` sets the sidebar groups. The order within a group is the `order` in the front matter of a page.
+- `components/figures.tsx` has the figure of the landing page.
+- `app/globals.css` has the colours and sizes, for light and dark.
+
+How to write the text is in the skill `.claude/skills/dkcp-site`.
