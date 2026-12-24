@@ -1,0 +1,13 @@
+# List entries (finding V13). `serving.manifest` is one URL and not a list.
+kcp_version: "0.34"
+project: list-entries-serving-not-a-list
+version: "1.0.0"
+serving:
+  manifest: "http://example.com/knowledge.yaml"
+
+units:
+  - id: alpha
+    path: docs/alpha.md
+    intent: "What is the overview?"
+    scope: global
+    audience: [agent]

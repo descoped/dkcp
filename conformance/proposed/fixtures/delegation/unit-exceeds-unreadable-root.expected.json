@@ -1,0 +1,9 @@
+{
+  "_note": "Findings P1 and V10. A proposal. SPEC.md:565-567: `max_depth` at unit level MUST NOT exceed `max_depth` at root level. The root value is text, so nobody can read it (SPEC.md:150-151), and a limit that cannot be read counts as its most restrictive value, 0 here. Every unit depth above 0 exceeds it. Read as undeclared, a pair of quotes in the root would let the unit go past the limit the author wrote.",
+  "valid": false,
+  "errors": [
+    "units[0].delegation.max_depth exceeds the root max_depth"
+  ],
+  "unit_count": 1,
+  "relationship_count": 0
+}

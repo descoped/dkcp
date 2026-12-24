@@ -1,0 +1,9 @@
+{
+  "_note": "Finding V13, open question 3 of proposal 22. A proposal. SPEC.md:1321: 'Every entry MUST be HTTPS - an `http://` entry is a manifest validation error.' The same URL without the list around it is no better. An absent list and a list that cannot be read mean different things to a verifier (SPEC.md:1318-1320), so it may not be read as absent.",
+  "valid": false,
+  "errors": [
+    "serving.manifest is not a list"
+  ],
+  "unit_count": 1,
+  "relationship_count": 0
+}

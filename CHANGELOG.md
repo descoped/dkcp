@@ -668,6 +668,14 @@ What an author says against loading a unit now holds wherever content is handed 
   FD27 to FD32, CL19 and CL20.
 Corrections after a review of `validate` and `compose`:
 
+- `dkcp validate`: a whole value of the wrong type is an error where one bad entry in it is: `grant_ceiling` (at the root
+  and on a task type) and its lists, `serving` and its lists, `manifests`, `composition` and its lists, and the pin of an
+  include. Such a manifest was valid with a warning, while `dkcp authority` and `dkcp render` refused the value.
+- `dkcp validate`: a unit `delegation` is compared with a root limit that cannot be read as with the strictest value
+  (`delegation_depth_exceeds_root`, `delegation_relaxed`). Before, the comparison was left out.
+- `dkcp validate`: the `unit_ref` of a grant ceiling source and the local end of an external relationship that an include
+  may supply are reported as not checked (`included_reference_unchecked`) and no longer as unknown. The source still
+  gives no authority until it can be resolved.
 - `compose`: an included file without `project`, or with neither units nor includes, is refused
   (`composition_source_invalid`). It was read as a manifest with no units, so a misspelt `units` lost them in silence.
 - `compose`: an override that gives a unit an `action_scope` or `steps` it did not have is reported
@@ -677,4 +685,4 @@ Corrections after a review of `validate` and `compose`:
   has the relationship `governs`, a misspelt one or one that cannot be read.
 - `manifest`: `Manifest.Missing`, what a file lacks to be a manifest, is the one rule for `validate`, `compose` and
   `federation`. `ManifestRef.MayGovern` and `IsManifestRelationship` are new.
-- 5 more proposed composition cases.
+- 7 more proposed validation pairs and 5 more composition cases.

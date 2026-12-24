@@ -13,10 +13,15 @@ import (
 // checkDelegationAndCompliance applies the rules for the delegation and
 // compliance blocks at the root and on units (SPEC §3.4, §3.5).
 func checkDelegationAndCompliance(c *checker) {
-	root, hasRoot := c.m.Delegation.Get()
-	if hasRoot {
-		c.delegation(root, field("delegation"))
+	written, ok := c.m.Delegation.Get()
+	if ok {
+		c.delegation(written, field("delegation"))
 	}
+	// The units are compared with the root as a consumer reads it: a root
+	// limit that cannot be read is the strictest one (finding P1), and a
+	// unit that goes past it is not let through because of a slip there.
+	hasRoot := !c.m.Delegation.IsAbsent()
+	root := c.m.EffectiveDelegation(&manifest.Unit{})
 	if compliance, ok := c.m.Compliance.Get(); ok {
 		c.complianceSensitivity(compliance, field("compliance"))
 	}
@@ -37,21 +42,29 @@ func checkDelegationAndCompliance(c *checker) {
 		unitDepth, unitHas := own.MaxDepth.Get()
 		rootDepth, rootHas := root.MaxDepth.Get()
 		if unitHas && rootHas && unitDepth > rootDepth {
+			why := ""
+			if !written.MaxDepth.IsSet() {
+				why = ", which cannot be read and counts as the strictest value"
+			}
 			c.errorf(diag.DelegationDepthExceedsRoot, at(own.MaxDepth), path.field("max_depth"),
-				"the unit max_depth %d exceeds the root max_depth %d", unitDepth, rootDepth)
+				"the unit max_depth %d exceeds the root max_depth %d%s", unitDepth, rootDepth, why)
 		}
 		for _, flag := range []struct {
-			name      string
-			root, own manifest.Opt[bool]
+			name               string
+			root, written, own manifest.Opt[bool]
 		}{
-			{"require_capability_attenuation", root.RequireCapabilityAttenuation, own.RequireCapabilityAttenuation},
-			{"require_delegation_proof", root.RequireDelegationProof, own.RequireDelegationProof},
-			{"audit_chain", root.AuditChain, own.AuditChain},
-			{"human_in_the_loop.required", root.HumanInTheLoop.Value().Required, own.HumanInTheLoop.Value().Required},
+			{"require_capability_attenuation", root.RequireCapabilityAttenuation, written.RequireCapabilityAttenuation, own.RequireCapabilityAttenuation},
+			{"require_delegation_proof", root.RequireDelegationProof, written.RequireDelegationProof, own.RequireDelegationProof},
+			{"audit_chain", root.AuditChain, written.AuditChain, own.AuditChain},
+			{"human_in_the_loop.required", root.HumanInTheLoop.Value().Required, written.HumanInTheLoop.Value().Required, own.HumanInTheLoop.Value().Required},
 		} {
 			if unit, set := flag.own.Get(); set && !unit && flag.root.Or(false) {
+				why := "the root requires it"
+				if !flag.written.IsSet() {
+					why = "the root value cannot be read and counts as required"
+				}
 				c.warnf(diag.DelegationRelaxed, at(flag.own), path.field(flag.name),
-					"the unit sets %s to false where the root requires it; a unit may not relax a root constraint", flag.name)
+					"the unit sets %s to false where %s; a unit may not relax a root constraint", flag.name, why)
 			}
 		}
 	})
@@ -98,7 +111,7 @@ func (c *checker) complianceSensitivity(compliance manifest.Compliance, path loc
 func checkFederation(c *checker) {
 	// An empty mapping in the list is a reference with no id and no url,
 	// which is an error; an entry that is not a mapping is no better.
-	c.malformedEntries(c.m.Manifests, field("manifests"), "a manifest reference is a mapping with id and url")
+	c.malformed(c.m.Manifests, field("manifests"), "a manifest reference is a mapping with id and url")
 	refs := c.m.Manifests.Value()
 	index := map[string]int{}
 	for i, ref := range refs {
@@ -225,7 +238,8 @@ func checkFederation(c *checker) {
 			{"from_unit", r.FromUnit, r.FromManifest.IsSet()},
 			{"to_unit", r.ToUnit, r.ToManifest.IsSet()},
 		} {
-			if c.required(end.unit, here, path.field(end.name)) && !end.external && !c.hasUnit(end.unit.Value()) {
+			if c.required(end.unit, here, path.field(end.name)) && !end.external && !c.hasUnit(end.unit.Value()) &&
+				!c.maybeIncluded(end.unit.Value(), at(end.unit), path.field(end.name)) {
 				c.warnf(diag.DanglingRelationship, at(end.unit), path.field(end.name),
 					"%s names the unknown unit %q", end.name, end.unit.Value())
 			}
@@ -298,10 +312,17 @@ func isNumber(s string) bool {
 // pin that does not match and most override and exclude targets, needs the
 // included files and is not done here.
 func checkComposition(c *checker) {
+	// What cannot be read here fails the composition (findings K17 and K14):
+	// a dropped exclude or override may have been a limit, and a pin that
+	// nobody can read holds for nothing.
+	c.malformed(c.m.Composition, field("composition"), "composition is a mapping with includes, overrides and excludes")
 	composition, ok := c.m.Composition.Get()
 	if !ok {
 		return
 	}
+	c.malformed(composition.Includes, field("composition.includes"), "an include is a mapping with source")
+	c.malformed(composition.Overrides, field("composition.overrides"), "an override is a mapping with id")
+	c.malformed(composition.Excludes, field("composition.excludes"), "an exclude is a mapping with id")
 	includes := composition.Includes.Value()
 	prefixes := map[string]bool{}
 	for i, include := range includes {
@@ -326,8 +347,17 @@ func checkComposition(c *checker) {
 			}
 			prefixes[prefix] = true
 		}
-		if pin, ok := include.Integrity.Value().ManifestHash.Get(); ok {
+		c.malformed(include.Integrity, path.field("integrity"), "integrity is a mapping with manifest_hash or expected_signer")
+		pins := include.Integrity.Value()
+		if pin, ok := pins.ManifestHash.Get(); ok {
 			c.hash(pin, path.field("integrity.manifest_hash"))
+		} else if !pins.ManifestHash.IsAbsent() {
+			c.errorf(diag.ContentHashMalformed, at(pins.ManifestHash), path.field("integrity.manifest_hash"),
+				"the manifest_hash must be a mapping with algorithm and value")
+		}
+		if signer, ok := pins.ExpectedSigner.Get(); !pins.ExpectedSigner.IsAbsent() && (!ok || signer == "") {
+			c.errorf(diag.ListEntryMalformed, at(pins.ExpectedSigner), path.field("integrity.expected_signer"),
+				"the value could not be read; expected_signer is the id of a key, as text")
 		}
 	}
 
@@ -391,6 +421,7 @@ func (c *checker) hash(h manifest.Hash, path loc) {
 // error; any other entry that is not HTTPS breaks the same MUST and is
 // refused the same way, because a verifier could never match it.
 func checkServing(c *checker) {
+	c.malformed(c.m.Serving, field("serving"), "serving is a mapping with the lists manifest and mcp")
 	serving, ok := c.m.Serving.Get()
 	if !ok {
 		return
@@ -400,6 +431,10 @@ func checkServing(c *checker) {
 		entries manifest.Opt[[]string]
 	}{{"manifest", serving.Manifest}, {"mcp", serving.MCP}} {
 		path := field("serving").field(list.name)
+		if list.entries.IsInvalid() {
+			c.errorf(diag.ServingNotHTTPS, at(list.entries), path,
+				"the value is not a list; it must be a list of https URLs")
+		}
 		// An entry that is not text is not an https URL either.
 		if n := list.entries.Dropped(); n > 0 {
 			c.errorf(diag.ServingNotHTTPS, at(list.entries), path,

@@ -55,8 +55,14 @@ func compositionCases(t *testing.T) map[string]compositionCase {
 // the composed manifest, so the case's own list of units is what must come
 // out: the ids in order, the manifest each unit is from, and its path. A case
 // with an error must give no answer, with that code. The case is the only
-// source of the expectations.
+// source of the expectations, but for the two in invalidAsWritten.
 func TestQueryCompositionCases(t *testing.T) {
+	// The composing manifest of these cases is an error before it is composed
+	// (V13): the command validates it first, and refuses it with that code.
+	invalidAsWritten := map[string]diag.Code{
+		"exclude-without-id-refused":     diag.ListEntryMalformed,
+		"integrity-unreadable-pin-fails": diag.ContentHashMalformed,
+	}
 	ran, refused, unstated, compared := 0, 0, 0, 0
 	for dir, want := range compositionCases(t) {
 		t.Run(filepath.Base(dir), func(t *testing.T) {
@@ -78,6 +84,12 @@ func TestQueryCompositionCases(t *testing.T) {
 				refused++
 				if code != ExitUsage || doc.Error == nil || doc.Results != nil {
 					t.Fatalf("exit %d, %s%s", code, out, errOut)
+				}
+				if code, ok := invalidAsWritten[filepath.Base(dir)]; ok {
+					if doc.Error.Code != CodeManifestInvalid || !diag.Has(doc.Diagnostics, code) {
+						t.Errorf("code %s, want %s with %s: %s", doc.Error.Code, CodeManifestInvalid, code, out)
+					}
+					return
 				}
 				if want.Error != "" && doc.Error.Code != want.Error && !diag.Has(doc.Diagnostics, diag.Code(want.Error)) {
 					t.Errorf("code %s, want %s: %s", doc.Error.Code, want.Error, out)

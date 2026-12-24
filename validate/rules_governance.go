@@ -559,14 +559,16 @@ func checkGrantCeiling(c *checker) {
 		owner string // the id of the task type; empty for the root block
 	}
 	var ceilings []ceiling
+	const ceilingShape = "a grant_ceiling is a mapping with sources"
+	c.malformed(m.GrantCeiling, field("grant_ceiling"), ceilingShape)
 	if root, ok := m.GrantCeiling.Get(); ok {
 		ceilings = append(ceilings, ceiling{block: root, path: field("grant_ceiling")})
 	}
 	for i, task := range m.TaskTypes.Value() {
+		path := field("task_types").item(i).field("grant_ceiling")
+		c.malformed(task.GrantCeiling, path, ceilingShape)
 		if block, ok := task.GrantCeiling.Get(); ok {
-			ceilings = append(ceilings, ceiling{
-				block: block, path: field("task_types").item(i).field("grant_ceiling"), owner: task.ID.Value(),
-			})
+			ceilings = append(ceilings, ceiling{block: block, path: path, owner: task.ID.Value()})
 		}
 	}
 
@@ -576,9 +578,9 @@ func checkGrantCeiling(c *checker) {
 	var mandatory []string
 	isMandatory := map[string]bool{}
 	for _, b := range ceilings {
-		// A list of mandatory sources that lost an entry binds less than
-		// was written.
-		c.malformedEntries(b.block.MandatorySources, b.path.field("mandatory_sources"), "a mandatory source is the id of a source")
+		// A list of mandatory sources that cannot be read in full binds
+		// less than was written.
+		c.malformed(b.block.MandatorySources, b.path.field("mandatory_sources"), "mandatory_sources is a list of source ids")
 		for _, id := range b.block.MandatorySources.Value() {
 			if !isMandatory[id] {
 				isMandatory[id] = true
@@ -596,7 +598,7 @@ func checkGrantCeiling(c *checker) {
 		// An empty mapping among the sources declares none of the four
 		// fields, which is an error; an entry that is not a mapping
 		// declares no more.
-		c.malformedEntries(b.block.Sources, b.path.field("sources"), "a source is a mapping")
+		c.malformed(b.block.Sources, b.path.field("sources"), "sources is a list of mappings")
 		declared := map[string]bool{}
 		// found counts the mandatory sources this block declares.
 		found := 0
@@ -616,7 +618,8 @@ func checkGrantCeiling(c *checker) {
 				c.errorf(diag.GrantSourceNotExactlyOne, sourceHere, sourcePath,
 					"a source declares exactly one of authority_level, unit_ref, task_type_ref and agent_ref; this one declares %d", count)
 			}
-			if id, ok := source.UnitRef.Get(); ok && !c.hasUnit(id) {
+			if id, ok := source.UnitRef.Get(); ok && !c.hasUnit(id) &&
+				!c.maybeIncluded(id, at(source.UnitRef), sourcePath.field("unit_ref")) {
 				c.errorf(diag.GrantSourceUnknownRef, at(source.UnitRef), sourcePath.field("unit_ref"),
 					"unit_ref names the unknown unit %q", id)
 			}

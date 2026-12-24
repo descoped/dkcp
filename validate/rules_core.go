@@ -89,6 +89,10 @@ func (c *checker) notInFuture(o manifest.Opt[string], path loc) {
 // an empty mapping is already an error, and an entry that is not a mapping
 // cannot be less of one. Without this rule such an entry would escape every
 // rule for the list, because no rule ever sees it.
+//
+// A list whose rule already reports a value that is no list, such as steps
+// (playbook_without_steps), is checked with this one. Any other is checked
+// with malformed.
 func (c *checker) malformedEntries(list interface {
 	Dropped() int
 	Pos() (line, column int)
@@ -98,6 +102,23 @@ func (c *checker) malformedEntries(list interface {
 		c.errorf(diag.ListEntryMalformed, pos{line, column}, path,
 			"%d of the entries of the list could not be read; %s", n, want)
 	}
+}
+
+// malformed reports a block or a list that limits, or that says where units
+// come from, when the whole value is of the wrong type, and else the entries
+// malformedEntries reports. With nothing read, less is known of the limit than
+// with one entry lost, so the first is no less an error than the second.
+func (c *checker) malformed(value interface {
+	IsInvalid() bool
+	Dropped() int
+	Pos() (line, column int)
+}, path loc, want string) {
+	if value.IsInvalid() {
+		line, column := value.Pos()
+		c.errorf(diag.ListEntryMalformed, pos{line, column}, path, "the value could not be read; %s", want)
+		return
+	}
+	c.malformedEntries(value, path, want)
 }
 
 // indexing checks a written indexing value (SPEC §4.6c). The field limits,

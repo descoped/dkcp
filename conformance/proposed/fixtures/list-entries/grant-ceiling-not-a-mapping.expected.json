@@ -1,0 +1,9 @@
+{
+  "_note": "Finding V13, open question 3 of proposal 22. A proposal. A `grant_ceiling` without a mandatory source, or with a source that declares no level, is an error (SPEC.md:1479-1480, :3702-3703). The text `suggest` declares no source at all. Ignored, the manifest is valid and has no ceiling, although its author wrote one.",
+  "valid": false,
+  "errors": [
+    "grant_ceiling is not a mapping"
+  ],
+  "unit_count": 1,
+  "relationship_count": 0
+}

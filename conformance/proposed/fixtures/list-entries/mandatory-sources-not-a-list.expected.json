@@ -1,0 +1,9 @@
+{
+  "_note": "Finding V13, open question 3 of proposal 22. A proposal. SPEC.md:1479-1480: 'A `grant_ceiling` missing a mandatory source MUST be reported as a manifest error'. The mandatory source org-policy is missing here. When the value is ignored because it is no list, nobody reports that.",
+  "valid": false,
+  "errors": [
+    "grant_ceiling.mandatory_sources is not a list"
+  ],
+  "unit_count": 1,
+  "relationship_count": 0
+}

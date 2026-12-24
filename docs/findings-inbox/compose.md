@@ -428,7 +428,9 @@ checked is treated as the restrictive case.
 - **Evidence.** `source` and `id` are REQUIRED (`SPEC.md:1243`, `:1252`, `:1259`). No consequence is given for an
   include without a source, an override or an exclude without an id, an entry that is text and not a mapping, or
   a `composition` block that is a list. V13 found the same gap for other lists.
-- **What dkcp does.** Each is the error `composition_entry_malformed`, and the composition fails.
+- **What dkcp does.** Each is the error `composition_entry_malformed`, and the composition fails. `dkcp validate`,
+  which reads the composing file only, gives an error too for an entry, a list or a block of the wrong type
+  (`list_entry_malformed`, V13) and for a pin that cannot be read.
 - **Rule.** R3, as in V13: what the entry would have done is unknown. An exclude written as `- alpha` and dropped
   in silence leaves in the result the unit the author meant to suppress; a dropped override may have been the one
   that narrowed `access`.

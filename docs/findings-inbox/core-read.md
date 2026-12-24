@@ -425,7 +425,8 @@ error is applied to every playbook, eligible or not, as the sentence is written.
   least what an empty entry in the same place gives: `list_entry_malformed` (error) for `units`, `steps`,
   `manifests`, `grant_ceiling.sources`, `grant_ceiling.mandatory_sources` and a charter's `scope.never`;
   `serving_not_https` for `serving`; `playbook_deny_malformed` for a playbook's `deny` (`SPEC.md:2143`) and
-  `deny_malformed` for the `deny` of any other unit. Proposed pairs: `list-entries/*`.
+  `deny_malformed` for the `deny` of any other unit. A whole value of the wrong type in a list or block that limits is
+  an error too (V13 in the register). Proposed pairs: `list-entries/*`.
 - **Proposed spec text.** "An entry of the wrong type in a list of mappings is a validation error. An entry of
   the wrong type in a list that denies or limits is a validation error; a parser MUST NOT apply the list
   without it."
@@ -490,7 +491,7 @@ error is applied to every playbook, eligible or not, as the sentence is written.
 
 ## 4. Proposed pairs for these findings
 
-`TestConformanceProposedFixtures` runs all 73 pairs under `conformance/proposed/fixtures/`: 60 passed, 13 open and
+`TestConformanceProposedFixtures` runs all 81 pairs under `conformance/proposed/fixtures/`: 68 passed, 13 open and
 agreeing, 0 open and differing, 0 failed. The two pairs from the author module, `depends-on/cycle-of-two` and
 `depends-on/self-dependency`, first expected a `depends_on` cycle to be an error. They now expect what upstream's
 `level2/invalid-circular-dependency` expects, `valid: true` with no warning; the code reports the cycle as info

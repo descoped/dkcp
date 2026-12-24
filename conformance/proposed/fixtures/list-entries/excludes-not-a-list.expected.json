@@ -1,0 +1,9 @@
+{
+  "_note": "Finding V13, open question 3 of proposal 22. A proposal. The author meant to suppress a unit (SPEC.md:1259). Ignored, the unit is in the composed manifest. The composition fails for this value (finding K17), so the file is invalid before it is composed too.",
+  "valid": false,
+  "errors": [
+    "composition.excludes is not a list"
+  ],
+  "unit_count": 1,
+  "relationship_count": 0
+}

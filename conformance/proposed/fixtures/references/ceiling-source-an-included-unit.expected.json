@@ -1,0 +1,9 @@
+{
+  "_note": "Finding V16. A `unit_ref` of a grant ceiling names a unit under the prefix of an include (SPEC.md:1244: ids are applied as `<prefix>:<id>`). A validator that reads this file alone cannot know whether the include has the unit, so the file is valid and the reference is reported as not checked, as the `uses` of a playbook step is. This is about the verdict on the file only: a program that computes a grant and cannot resolve the source gives no authority.",
+  "valid": true,
+  "errors": [],
+  "warnings": [],
+  "warning_count": 0,
+  "unit_count": 1,
+  "relationship_count": 0
+}
