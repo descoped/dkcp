@@ -1,0 +1,183 @@
+package catalog
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"reflect"
+	"strings"
+	"testing"
+
+	"github.com/descoped/dkcp/cmd/dkcp/internal/mcpserver"
+	"github.com/descoped/dkcp/query"
+)
+
+func refs(ids ...string) []mcpserver.UnitRef {
+	var out []mcpserver.UnitRef
+	for _, id := range ids {
+		out = append(out, mcpserver.UnitRef{Unit: id})
+	}
+	return out
+}
+
+// TestScorer: a question is matched by the guarded scorer and explicit terms
+// by the baseline, unless the operator chose one for both.
+func TestScorer(t *testing.T) {
+	dir := writeTree(t, map[string]string{"knowledge.yaml": head + unitYAML("doc", "doc.md")})
+	for scorer, want := range map[string][2]string{
+		"":                   {query.ScorerGuarded, query.ScorerBaseline},
+		ScorerAuto:           {query.ScorerGuarded, query.ScorerBaseline},
+		query.ScorerBaseline: {query.ScorerBaseline, query.ScorerBaseline},
+		query.ScorerGuarded:  {query.ScorerGuarded, query.ScorerGuarded},
+	} {
+		opts := options()
+		opts.Scorer = scorer
+		c := open(t, dir, opts)
+		for i, req := range []mcpserver.SearchRequest{{Query: "a handbook?"}, {Terms: []string{"handbook"}, Query: "ignored"}} {
+			req.Now, req.Candidates = testNow, refs("doc")
+			resp, err := c.Search(context.Background(), req)
+			if err != nil || resp.Scoring != want[i] || len(resp.Results) != 1 {
+				t.Errorf("scorer %q, request %d: %+v, %v; want %s", scorer, i, resp, err, want[i])
+			}
+		}
+	}
+}
+
+// TestSearchErrorsHaveTheEngineCode: a request the engine refuses reaches the
+// server as an *mcpserver.Error, and a request that is accepted as no error
+// at all, not as a nil pointer in an error.
+func TestSearchErrorsHaveTheEngineCode(t *testing.T) {
+	c := open(t, writeTree(t, map[string]string{"knowledge.yaml": head + unitYAML("doc", "doc.md")}), options())
+	minus := -1
+	for code, req := range map[string]mcpserver.SearchRequest{
+		"":                              {Query: "handbook"},
+		query.CodeQuestionTooLong:       {Query: strings.Repeat("x", query.MaxQuestionBytes+1)},
+		query.CodeTooManyTerms:          {Terms: strings.Fields(strings.Repeat("a ", query.MaxTerms+1))},
+		query.CodeAsOfInvalid:           {AsOf: "June"},
+		query.CodeBudgetNegative:        {MaxTokenBudget: &minus},
+		query.CodeLimitNegative:         {Limit: &minus},
+		query.CodeSensitivityMaxUnknown: {SensitivityMax: "top"},
+	} {
+		req.Now, req.Candidates = testNow, refs("doc")
+		_, err := c.Search(context.Background(), req)
+		var coded *mcpserver.Error
+		switch {
+		case code == "" && err != nil:
+			t.Errorf("a good request: %v", err)
+		case code != "" && (!errors.As(err, &coded) || coded.Code != code):
+			t.Errorf("%v, want %s", err, code)
+		}
+	}
+}
+
+// TestSearchPassesEveryField has one request for each field of the request
+// that changes the answer.
+func TestSearchPassesEveryField(t *testing.T) {
+	c := open(t, writeTree(t, map[string]string{"knowledge.yaml": head +
+		unitYAML("big", "big.md", "triggers: [topic, topics]", "hints: {token_estimate: 900, summary_unit: small}", "depends_on: [base]") +
+		unitYAML("small", "small.md", "hints: {token_estimate: 10, summary_of: big}") +
+		unitYAML("base", "base.md", "triggers: [topic]", "hints: {token_estimate: 20}") +
+		unitYAML("old", "old.md", "triggers: [topic]", "deprecated: true") +
+		unitYAML("later", "later.md", "triggers: [topic]", "temporal: {valid_from: \"2027-01-01\"}") +
+		unitYAML("needs", "needs.md", "triggers: [topic]", "requires_capabilities: [shell]") +
+		unitYAML("open", "open.md", "triggers: [topic]", "sensitivity: public", "audience: [human]") +
+		unitYAML("nick", "nick.md", "triggers: [other]", "aliases: [topical]", "not_for: [\"a topic of others\"]"),
+	}), options())
+	all := refs("big", "small", "base", "old", "later", "needs", "open", "nick")
+	zero, one, budget := 0, 1, 100
+	base := mcpserver.SearchRequest{Query: "topic", ExcludeDeprecated: true, IncludeSummaries: true, Limit: &zero, Now: testNow, Candidates: all}
+	tests := []struct {
+		name string
+		edit func(*mcpserver.SearchRequest)
+		want []string
+	}{
+		{"nothing else", func(*mcpserver.SearchRequest) {}, []string{"big", "base", "needs", "open", "nick"}},
+		{"limit", func(r *mcpserver.SearchRequest) { r.Limit = &one }, []string{"big"}},
+		{"deprecated", func(r *mcpserver.SearchRequest) { r.ExcludeDeprecated = false }, []string{"big", "base", "old", "needs", "open", "nick"}},
+		{"as_of", func(r *mcpserver.SearchRequest) { r.AsOf = "2027-02-01" }, []string{"big", "base", "later", "needs", "open", "nick"}},
+		{"include_all_temporal", func(r *mcpserver.SearchRequest) { r.IncludeAllTemporal = true }, []string{"big", "base", "later", "needs", "open", "nick"}},
+		{"capabilities", func(r *mcpserver.SearchRequest) { r.HasCapabilities = []string{} }, []string{"big", "base", "open", "nick"}},
+		{"audience", func(r *mcpserver.SearchRequest) { r.Audience = "human" }, []string{"open"}},
+		{"sensitivity", func(r *mcpserver.SearchRequest) { r.SensitivityMax = "public" }, []string{"open"}},
+		{"budget", func(r *mcpserver.SearchRequest) { r.MaxTokenBudget = &budget; r.Limit = nil }, []string{"small", "base", "needs", "open", "nick"}},
+		{"candidates", func(r *mcpserver.SearchRequest) { r.Candidates = refs("open", "base") }, []string{"base", "open"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			req := base
+			tt.edit(&req)
+			resp, err := c.Search(context.Background(), req)
+			var got []string
+			for _, r := range resp.Results {
+				got = append(got, r.Ref.Unit)
+				if r.Ref.Unit == "nick" && (r.MatchedAlias != "topical" || r.Caution == "") {
+					t.Errorf("nick: %+v", r)
+				}
+				if tt.name == "budget" && r.Ref.Unit == "small" && r.SubstitutedFor != "big" {
+					t.Errorf("small: %+v", r)
+				}
+			}
+			if err != nil || !reflect.DeepEqual(got, tt.want) {
+				t.Errorf("%v, %v; want %v", got, err, tt.want)
+			}
+			if tt.name == "nothing else" && !reflect.DeepEqual(resp.LoadOrder[:2], refs("base", "big")) {
+				t.Errorf("load order %v", resp.LoadOrder)
+			}
+			if resp.BudgetInexact != (tt.name == "budget") {
+				t.Errorf("budget inexact: %v", resp.BudgetInexact)
+			}
+		})
+	}
+}
+
+// TestIndexCacheIsBounded: any number of candidate sets keeps a few indexes.
+func TestIndexCacheIsBounded(t *testing.T) {
+	text := head
+	for i := range 40 {
+		text += unitYAML(fmt.Sprintf("u%d", i), "x.md")
+	}
+	c := open(t, writeTree(t, map[string]string{"knowledge.yaml": text}), options())
+	for i := range 40 {
+		id := fmt.Sprintf("u%d", i)
+		resp, err := c.Search(context.Background(), mcpserver.SearchRequest{Now: testNow, Candidates: refs(id)})
+		if err != nil || len(resp.Results) != 1 || resp.Results[0].Ref.Unit != id {
+			t.Fatalf("%s: %+v, %v", id, resp, err)
+		}
+	}
+	if n := len(c.indexes.byKey); n != maxIndexes || len(c.indexes.order) != maxIndexes {
+		t.Errorf("%d indexes kept, want %d", n, maxIndexes)
+	}
+}
+
+// TestUnitFields: the restrictive reading of the fields the server's gate
+// decides on, and the type of the content.
+func TestUnitFields(t *testing.T) {
+	c := open(t, writeTree(t, map[string]string{"knowledge.yaml": "compliance: {sensitivity: internal}\n" + head +
+		unitYAML("plain", "a.md", "aliases: [first, dated]") +
+		unitYAML("dated", "a.yaml", "temporal: {valid_from: \"2026-01-01\", valid_until: \"2026-12-31\", superseded_by: plain}", "sensitivity: public") +
+		unitYAML("typed", "a.md", "content_type: \"application/vnd.oai.openapi+yaml;version=3.1\"", "format: json", "access: restricted") +
+		unitYAML("formatted", "a.bin", "format: csv", "hints: {token_estimate: 7}"),
+	}), options())
+	units, err := c.Units(context.Background(), "")
+	if err != nil || len(units) != 4 {
+		t.Fatalf("%d units, %v", len(units), err)
+	}
+	plain, dated, typed, formatted := units[0], units[1], units[2], units[3]
+	if !reflect.DeepEqual(plain.Aliases, []string{"first"}) || plain.Sensitivity != "internal" || plain.Temporal != nil || plain.MIMEType != "text/markdown" {
+		t.Errorf("plain: %+v", plain)
+	}
+	if w := dated.Temporal; w == nil || w.Invalid || w.SupersededBy != "plain" ||
+		w.NotBefore.Format("2006-01-02T15:04") != "2026-01-01T00:00" || w.NotAfter.Format("2006-01-02T15:04") != "2026-12-31T23:59" ||
+		dated.Sensitivity != "public" || dated.MIMEType != "application/yaml" {
+		t.Errorf("dated: %+v %+v", dated, dated.Temporal)
+	}
+	if typed.MIMEType != "application/vnd.oai.openapi+yaml" || typed.Access != "restricted" {
+		t.Errorf("typed: %+v", typed)
+	}
+	if formatted.MIMEType != "text/csv" || formatted.TokenEstimate == nil || *formatted.TokenEstimate != 7 {
+		t.Errorf("formatted: %+v", formatted)
+	}
+	if _, err := c.Units(context.Background(), "other"); err == nil {
+		t.Error("units of another manifest")
+	}
+}

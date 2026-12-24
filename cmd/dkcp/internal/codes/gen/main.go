@@ -79,6 +79,8 @@ var sources = []source{
 		about: "Why an address or a fetch is refused. No command fetches yet."},
 	{dir: "cmd/dkcp/internal/mcpserver", title: "The MCP server",
 		about: "Refusals and warnings of `dkcp mcp`, in a tool result, an HTTP response or a start error."},
+	{dir: "cmd/dkcp/internal/catalog", title: "The catalog of the MCP server",
+		about: "Why `dkcp mcp` does not open a manifest, and what it warns of when it opens or serves one."},
 	{dir: "cmd/dkcp/internal/usage", title: "The usage log",
 		about: "Why the usage database cannot be read or written, or an event is not recorded: `dkcp stats` and the recorder of `dkcp mcp`."},
 }
