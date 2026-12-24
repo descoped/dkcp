@@ -20,9 +20,9 @@ load. Nothing but the manifest is read: no unit file, no include, no
 network. A path in the output is relative to the directory of the manifest.
 
 The arguments that are not flags are the question, with or without quotes.
-Put "--" before a word that starts with a dash. The question is split on white space,
-punctuation at both ends of a word is dropped, and each word is one search
-term. A term scores 5 when a trigger of the unit contains it, 3 when the
+Put "--" before a word that starts with a dash. The question is split on
+white space, punctuation at both ends of a word is dropped, and each word is
+one search term. A term scores 5 when a trigger of the unit contains it, 3 when the
 intent does, and 1 when the id, the path or an alias does. --term gives a
 search term as it is, with its spaces; give --term or a question, not both.
 With neither, every unit that passes the filters is a result with score 0.
@@ -101,8 +101,8 @@ func runQuery(app *App, fs *flag.FlagSet, args []string, now func() time.Time) i
 	limit := fs.Int("limit", query.DefaultLimit, "the most results; 0 for no limit. With --max-token-budget there is no limit unless this is given")
 	budget := fs.Int64("max-token-budget", 0, "the most `tokens` the results may cost together (default: no budget)")
 	noSummaries := fs.Bool("no-summaries", false, "with a budget: do not return the summary unit of a unit that does not fit")
-	missing := fs.String("on-missing-estimate", "", "with a budget: include or exclude a unit that declares no `cost` (default: include, at cost 0)")
-	federation := fs.String("federation-scope", "", "local or declared. Federated manifests are not queried yet: declared is answered as local, with a warning (default: local)")
+	missing := fs.String("on-missing-estimate", "", "with a budget, for a unit that declares no cost: the `choice` include or exclude (default: include, at cost 0)")
+	federation := fs.String("federation-scope", "", "the `scope` local or declared. Federated manifests are not queried yet: declared is answered as local, with a warning (default: local)")
 	nowFlag := fs.String("now", "", "the evaluation `time`, in RFC 3339 (2026-12-01T08:00:00Z); default: the current time")
 	showExcluded := fs.Bool("show-excluded", false, "list every unit that was left out, with its code; --json always does")
 	asJSON := fs.Bool("json", false, "print one JSON document")

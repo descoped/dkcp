@@ -196,6 +196,10 @@ func TestHelpOfEveryNewCommand(t *testing.T) {
 				t.Errorf("%s: the help does not contain %q", name, want)
 			}
 		}
+		// A synopsis of two lines is printed on two lines.
+		if strings.Contains(out, `\x0a`) {
+			t.Errorf("%s: the help has an escaped line feed", name)
+		}
 		if strings.ContainsRune(out, '\x1b') {
 			t.Errorf("%s: the help contains an escape character", name)
 		}
