@@ -743,3 +743,6 @@ The second code review, of the tools:
   `superseded_by` cannot be read not active, as `dkcp federation` does.
 - author: `Client.Summarize` does not summarise a unit that denies it (`authority.summarize`, `summarise` in the deny list
   of `indexing`): `summarize_denied`, which `IncludeSensitive` does not lift, or `approval_required`.
+- `dkcp validate`: `auth_block_missing` and `auth_only_none` read the `auth` block of the unit, which overrides the root
+  block for it. A unit with its own block had a warning that no block exists.
+- Proposal 18 has the text for the answer to a federated query (FD27 to FD32).
