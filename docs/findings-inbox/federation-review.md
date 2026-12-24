@@ -353,8 +353,8 @@ list that is exactly at the entry limit.
   same author, so it is a weaker check there than elsewhere; `TestReviewPinsDoNotDependOnOrder` states the rule by
   itself. Cycles, diamonds, two ids or two spellings for one URL, and the limits on depth, manifests, requests, units
   and entries are all in the generated sessions.
-- **Failures.** Apart from R1, R4 and R7 (fixed), every failure has a state of its own, and none reads as a source without
-  units. An envelope that could not be fetched is never "absent".
+- **Failures.** Apart from R1, R4 and R7 (fixed), every failure has a state of its own, and none reads as a source
+  without units. An envelope that could not be fetched is never "absent".
 - **Address rules.** Each connection is checked at the moment it is made, by the address it goes to: after a
   redirect, after a second name lookup, and for each address of a name that has several. No proxy is used. The ranges
   of `classify.go` were compared with the IANA registries from memory, not online; no missing range was found.
