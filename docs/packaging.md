@@ -1,103 +1,113 @@
 ---
 title: "Packaging"
-description: "How the archives and packages of dkcp are built and tested."
+description: "Build, test and signing of the dkcp archives and packages."
 order: 70
 ---
 
 # Packaging
 
-One [GoReleaser](https://goreleaser.com) run builds every archive and package of `dkcp` from
-[`.goreleaser.yaml`](../.goreleaser.yaml). `dkcp` is pure Go, so one machine builds for every platform, and the
-program needs no system library.
+[GoReleaser](https://goreleaser.com) builds all archives and packages of `dkcp` from
+[`.goreleaser.yaml`](../.goreleaser.yaml) in one run. `dkcp` is pure Go: one machine cross-compiles for every platform,
+and the binary has no system library dependencies.
 
-**Nothing is released yet.** The configuration builds files and cannot upload any: the release is disabled, the
-Homebrew cask is only written to `dist/`, and no other channel is configured. A test holds it to that.
+**There is no release yet.** The configuration cannot upload files: the release is disabled, the Homebrew cask is only
+written to `dist/`, and no other publisher is configured. `TestNothingCanBeUploaded` enforces this.
 
-## What is built
+## Artifacts
 
-| Level | Platforms | Promise |
+| Level | Platforms | Tests |
 |---|---|---|
-| 1 | macOS arm64 and amd64, Linux amd64 and arm64, Windows amd64 and arm64 | built for each pull request; will be installed and run in CI for each release |
+| 1 | macOS arm64 and amd64, Linux amd64 and arm64, Windows amd64 and arm64 | built for each pull request; to be installed and run in CI for each release |
 | 2 | Linux armv7, 386, riscv64, ppc64le, s390x and loong64; FreeBSD amd64 and arm64 | built, not tested |
 
-OpenBSD, NetBSD and 32-bit Windows compile too, but no files are made for them.
+OpenBSD, NetBSD and 32-bit Windows compile, but no artifacts are built for them.
 
-| File | For |
+| File | Target |
 |---|---|
-| `.tar.gz` | macOS, FreeBSD, and every Linux distribution |
+| `.tar.gz` | macOS, FreeBSD and all Linux distributions |
 | `.zip` | Windows |
-| `.deb` | Debian, Ubuntu and distributions based on them |
+| `.deb` | Debian, Ubuntu and derivatives |
 | `.rpm` | Fedora, RHEL, Rocky, Alma, Amazon Linux, openSUSE |
 | `.apk` | Alpine |
-| `.pkg.tar.zst` | Arch Linux, for amd64, arm64, armv7 and 386 |
-| `homebrew/Casks/dkcp.rb` | the Homebrew cask for macOS and Linux, meant for `descoped/homebrew-tap` |
-| `SHA256SUMS` | the SHA-256 checksum of every archive and package |
+| `.pkg.tar.zst` | Arch Linux on amd64, arm64, armv7 and 386 |
+| `homebrew/Casks/dkcp.rb` | Homebrew cask for macOS and Linux, intended for `descoped/homebrew-tap` |
+| `SHA256SUMS` | SHA-256 checksums of all archives and packages |
 
-Every archive and package holds the program, `LICENSE` and `THIRD_PARTY_NOTICES.txt`; an archive also holds
-`CHANGELOG.md`. A Linux package installs `/usr/bin/dkcp`, and the two texts in `/usr/share/doc/dkcp/`.
+Every archive and package contains the binary, `LICENSE` and `THIRD_PARTY_NOTICES.txt`. Archives also contain
+`CHANGELOG.md`. Linux packages install `/usr/bin/dkcp`, and the two text files in `/usr/share/doc/dkcp/`.
 
-## Building and checking
+## Build and test
 
 ```sh
-just package        # every archive and package of the current commit, in dist/
-just package-check  # install them and run the program; needs Docker
-just smoke          # the same run of the program, on a build of the working tree
+just package        # build all archives and packages of the current commit in dist/
+just package-check  # install the packages and run the smoke test; requires Docker
+just smoke          # run the smoke test on a build of the working tree
 ```
 
-`just package` makes a snapshot. Its version is the next patch version with the commit, such as
-`0.0.1-dev.ga46fe2ca41`. The version of GoReleaser is pinned in the `justfile`, as for the other tools.
+`just package` builds a snapshot. The version is the next patch version with the commit hash, for example
+`0.0.1-dev.ga46fe2ca41`. The GoReleaser version is pinned in the `justfile`.
 
-`just package-check` installs the packages in containers without a network (Ubuntu 24.04, Debian 11, Fedora 45, Alpine
-3.25 and Arch Linux) and unpacks the archive for the system it runs on. Each file is first compared with `SHA256SUMS`.
-Then [`packaging/smoke.sh`](../packaging/smoke.sh) runs `version`, `init --write`, `validate`, `query` and one request
-to the MCP server over standard input and output. `just package-check-part <part>` runs one of them.
+`just package-check` verifies each file against `SHA256SUMS`, then:
 
-CI does the same for each pull request, in the jobs `package-build` and `package-install`: the Linux packages for
-amd64, and the archives on Windows amd64 and macOS arm64. The other three files of level 1 (macOS amd64, Linux arm64
-and Windows arm64) are built but not run there. On a Mac with Apple silicon, `just package-check` runs the Linux
-packages for arm64, except on Arch Linux, whose image exists for amd64 only.
+- installs the Linux packages in containers without network access: Ubuntu 24.04, Debian 11, Fedora 45, Alpine 3.25 and
+  Arch Linux
+- unpacks the archive for the host system
+- runs [`packaging/smoke.sh`](../packaging/smoke.sh) on each: `version`, `init --write`, `validate`, `query` and one
+  request to the MCP server over stdio
 
-### Reproducible files
+`just package-check-part <part>` runs one part: `ubuntu`, `debian`, `fedora`, `alpine`, `arch` or `archive`.
 
-Two builds of one commit with the same version of Go give the same `SHA256SUMS`. Every date in the files is the date
-of the commit, and no path, user name or host name of the machine is in them. Between a build on macOS and one on
-Linux only the two macOS archives differ, because only macOS can sign them.
+On Apple silicon, `just package-check` tests the arm64 Linux packages, except for Arch Linux, whose image is available
+for amd64 only.
 
-`dkcp version` names the commit, whether the working tree had other changes, and the version of Go. With `--json` a
-program can read them.
+For each pull request, the CI jobs `package-build` and `package-install` run the same steps. They test the Linux
+packages on amd64 and the archives on Windows amd64 and macOS arm64. The other level 1 platforms (macOS amd64,
+Linux arm64 and Windows arm64) are built but not tested.
 
-## The macOS signature
+## Reproducible builds
 
-[`packaging/sign-macos.sh`](../packaging/sign-macos.sh) signs each macOS program before the archives are made, with
-the hardened runtime and the identifier `io.descoped.dkcp`.
+Two builds of the same commit with the same Go version produce the same `SHA256SUMS`. All timestamps in the files are
+the commit date. The files contain no path, user name or host name of the build machine.
+
+Builds on macOS and Linux differ only in the two macOS archives, because signing requires macOS.
+
+`dkcp version` prints the version, the commit, whether the working tree was modified, and the Go version.
+`dkcp version --json` prints JSON.
+
+## macOS code signing
+
+[`packaging/sign-macos.sh`](../packaging/sign-macos.sh) signs each macOS binary before the archives are created, with
+the hardened runtime and the identifier `io.descoped.dkcp`. `DKCP_SIGN_IDENTITY` selects the certificate.
 
 | `DKCP_SIGN_IDENTITY` | On macOS | On a system without `codesign` |
 |---|---|---|
-| not set | an ad hoc signature, which names nobody | a message, and the file stays as the Go linker made it |
-| the name of a certificate | a signature with that certificate and a timestamp from Apple | an error |
+| not set | ad hoc signature, without a signer identity | prints a message and leaves the binary unchanged |
+| certificate name | signature with the certificate and an Apple timestamp | fails |
 
-The Go linker gives an arm64 program an ad hoc signature itself, because macOS runs no arm64 program without one. CI
-builds on Linux; the macOS job then signs the unpacked program ad hoc and runs it again, which tests the script and
+The Go linker adds an ad hoc signature to arm64 binaries, because macOS does not run unsigned arm64 binaries. CI builds
+on Linux. The macOS job then signs the unpacked binary ad hoc and runs the smoke test again, which tests the script and
 the hardened runtime.
 
 ## Third-party notices
 
-`packaging/THIRD_PARTY_NOTICES.txt` holds the licence texts of everything in the program that is the work of others:
-the Go standard library and every module that is linked in. `just generate` writes it, and a test in `just check`
-fails when it is out of date. A pull request that updates a dependency, also one from Renovate, needs that command run
-on its branch.
+`packaging/THIRD_PARTY_NOTICES.txt` contains the licence texts of all third-party software in the binary: the Go
+standard library and every linked module. `just generate` writes the file, and a test in `just check` fails if it is out
+of date. Run `just generate` on the branch of every pull request that updates a dependency, including those from
+Renovate.
 
-The generator, `cmd/dkcp/internal/notices`, asks `go list -deps` for each platform in `.goreleaser.yaml`, because the
-modules differ between platforms, and takes every licence file from the directories of the linked packages up to the
-root of their module. A module without a licence file is an error.
+The generator, `cmd/dkcp/internal/notices`, runs `go list -deps` for each platform in `.goreleaser.yaml`, because the
+linked modules differ between platforms. It collects every licence file from the directories of the linked packages up
+to the module root. A module without a licence file is an error.
 
-## Not there yet
+## Not yet available
 
-- **Signing.** No package has a signature. RPM 6 (Fedora) refuses an unsigned package with plain `rpm`; `dnf` installs
-  a local one with a warning, and that is what the check uses. `apk` needs `--allow-untrusted`. The next step signs
-  the macOS files with a Developer ID and has Apple notarise them; the `.rpm` gets a GPG signature before the first
-  public release.
-- **Releases.** There is no release workflow, no tag and no download. The release workflow has to turn on the release
-  in `.goreleaser.yaml` and change the test `TestNothingCanBeUploaded` with it.
-- **Channels.** The cask is not in the tap. Scoop, winget, the AUR, apt and dnf repositories and a container image are
-  not configured.
+- **Package signatures.** No package is signed.
+  - RPM 6 (Fedora) rejects unsigned packages with `rpm`. `dnf` installs a local unsigned package with a warning; the
+    package check uses `dnf`.
+  - `apk` requires `--allow-untrusted`.
+  - Planned next: Developer ID signatures and Apple notarisation for the macOS files. Planned before the first public
+    release: a GPG signature for the `.rpm`.
+- **Releases.** There is no release workflow, tag or download. The release workflow must enable the release in
+  `.goreleaser.yaml` and update `TestNothingCanBeUploaded`.
+- **Distribution channels.** The cask is not in the tap. Scoop, winget, the AUR, apt and dnf repositories and a
+  container image are not configured.

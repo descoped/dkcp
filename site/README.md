@@ -23,7 +23,7 @@ pnpm check-links   # every link and anchor in out/
 
 - `krantho.collections.ts` lists the sections of the landing page. A heading in `home.md` must match it exactly.
 - `lib/krantho.ts` sets the sidebar groups. The order within a group is the `order` in the front matter of a page.
-- `components/figures.tsx` has the figure of the landing page.
-- `app/globals.css` has the colours and sizes, for light and dark.
+- `components/figures.tsx` renders the landing page figure.
+- `app/globals.css` defines colours and sizes for the light and dark themes.
 
-How to write the text is in the skill `.claude/skills/dkcp-site`.
+Style guide: `.claude/skills/dkcp-site/references/language.md`. `just docs-check` enforces it.

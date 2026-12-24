@@ -37,30 +37,35 @@ type Reason string
 
 // The reasons of the specification's own vocabulary.
 const (
-	// ReasonOriginEvidenceDerived: every condition of trusted holds, and the origin that satisfies the key's scope
-	// has only derived evidence. The tier is capped at known (SPEC.md §16.2, C13).
+	// ReasonOriginEvidenceDerived: every condition of trusted holds, but the
+	// origin that satisfies the scope of the key has only derived evidence. The
+	// tier is capped at known (SPEC §16.2, C13).
 	ReasonOriginEvidenceDerived Reason = "origin_evidence_derived"
-	// ReasonSignatureNotQuantumSafe: the allowlist policy require_quantum_safe is set and the determining
-	// signature is not in a quantum-safe algorithm. The tier is capped at known (SPEC.md §16.2b, C28).
+	// ReasonSignatureNotQuantumSafe: the allowlist policy require_quantum_safe
+	// is set, and the algorithm of the determining signature is not
+	// quantum-safe. The tier is capped at known (SPEC §16.2b, C28).
 	ReasonSignatureNotQuantumSafe Reason = "signature_not_quantum_safe"
 )
 
 // Reasons for the failed tier.
 const (
-	// ReasonAllowlistInvalid: the allowlist was refused when it was read. The second reason of the decision is
-	// the code of the error, such as allowlist_duplicate_key_id.
+	// ReasonAllowlistInvalid: the allowlist was rejected when it was parsed. The
+	// second reason of the decision is the code of the error, such as
+	// allowlist_duplicate_key_id.
 	ReasonAllowlistInvalid Reason = "allowlist_invalid"
-	// ReasonOriginNotNormalized: Input.Origin.Value is not an origin in normal form, or names a default port
-	// (443, 80, 22, 9418). A scope is compared with the origin as text, so such an origin would be outside every
-	// scope and every pin.
+	// ReasonOriginNotNormalized: Input.Origin.Value is not a normalized origin,
+	// or contains a default port (443, 80, 22, 9418). A scope is compared with
+	// the origin as text, so such an origin would match no scope and no pin.
 	ReasonOriginNotNormalized Reason = "origin_not_normalized"
-	// ReasonEnvelopeNotProvided: the Input does not say whether a signature envelope exists. A caller sets
-	// Envelope with [NoEnvelope], [EnvelopeBytes] or [ReadEnvelope]; a missing answer is never read as unsigned.
+	// ReasonEnvelopeNotProvided: the Input does not state whether a signature
+	// envelope exists. The caller sets Envelope with [NoEnvelope],
+	// [EnvelopeBytes] or [ReadEnvelope]. An unset value is never treated as
+	// unsigned.
 	ReasonEnvelopeNotProvided Reason = "envelope_not_provided"
 	// ReasonEnvelopeUnreadable: the envelope file exists and could not be read.
 	ReasonEnvelopeUnreadable Reason = "envelope_unreadable"
-	// ReasonManifestModelMismatch: the parsed manifest in Input.Model was not parsed from Input.Manifest.
-	// A verifier judges the bytes it parsed.
+	// ReasonManifestModelMismatch: the parsed manifest in Input.Model was not
+	// parsed from the bytes in Input.Manifest.
 	ReasonManifestModelMismatch Reason = "manifest_model_mismatch"
 	// ReasonPinnedOriginUnsigned: the origin is pinned and the manifest has no signature envelope.
 	ReasonPinnedOriginUnsigned Reason = "pinned_origin_unsigned"
@@ -70,85 +75,97 @@ const (
 	// ReasonPinnedOriginKeyOutOfScope: the origin is pinned and the signature is from an allowlisted key whose
 	// scope does not cover the origin.
 	ReasonPinnedOriginKeyOutOfScope Reason = "pinned_origin_key_out_of_scope"
-	// ReasonQuantumSafeSignatureRequired: the origin is quantum-safe pinned and no verified signature in a
-	// quantum-safe algorithm has allowlist standing. Decision.QuantumSafePinnedBy names the key id of the entry
-	// that created the pin (SPEC.md §16.2b, C27).
+	// ReasonQuantumSafeSignatureRequired: the origin is quantum-safe pinned, and
+	// no verified signature with a quantum-safe algorithm is from an allowlisted
+	// key in scope. Decision.QuantumSafePinnedBy contains the key id of the
+	// entry that created the pin (SPEC §16.2b, C27).
 	ReasonQuantumSafeSignatureRequired Reason = "quantum_safe_signature_required"
-	// ReasonOriginUnknown: no origin could be derived, the allowlist pins some origin, and the consumer chose to
-	// refuse such a manifest (Options.RefuseUnknownOrigin).
+	// ReasonOriginUnknown: the origin could not be derived, the allowlist pins
+	// an origin, and Options.RefuseUnknownOrigin is set.
 	ReasonOriginUnknown Reason = "origin_unknown"
-	// ReasonDeclaredSignatureMissing: the manifest declares that it is signed, it has no envelope, and the
-	// consumer chose to refuse such a manifest (Options.RequireDeclaredSignature).
+	// ReasonDeclaredSignatureMissing: the manifest declares a signature, no
+	// envelope exists, and Options.RequireDeclaredSignature is set.
 	ReasonDeclaredSignatureMissing Reason = "declared_signature_missing"
-	// ReasonManifestModelMissing: the consumer chose a setting that limits by what the manifest declares
-	// (Options.CapExpired, Options.RequireDeclaredSignature, Options.CheckRollback) and no parsed manifest was
-	// given, so the setting cannot be applied.
+	// ReasonManifestModelMissing: an option that depends on declared fields is
+	// set (Options.CapExpired, Options.RequireDeclaredSignature,
+	// Options.CheckRollback), and no parsed manifest was given.
 	ReasonManifestModelMissing Reason = "manifest_model_missing"
-	// ReasonRetrievalURLMissing: the origin has fetched evidence, the manifest has a serving.manifest list, and no
-	// retrieval URL was given to compare with it (SPEC.md §3.12, C22).
+	// ReasonRetrievalURLMissing: the origin has fetched evidence and the
+	// manifest has a serving.manifest list, but no retrieval URL was given to
+	// compare with it (SPEC §3.12, C22).
 	ReasonRetrievalURLMissing Reason = "retrieval_url_missing"
-	// ReasonRevokedKeyInvalid: an entry of Options.RevokedKeys names no key, or its public key is not in the
-	// encoding of any registered algorithm. It would match nothing, and the key it was meant for would stay
-	// accepted.
+	// ReasonRevokedKeyInvalid: an entry of Options.RevokedKeys has neither a key
+	// id nor a public key, or its public key is not in the encoding of a
+	// registered algorithm. The entry would match nothing, and the intended key
+	// would stay accepted.
 	ReasonRevokedKeyInvalid Reason = "revoked_key_invalid"
-	// ReasonKeyRevoked: a verified signature is from a key the consumer lists as revoked (Options.RevokedKeys).
+	// ReasonKeyRevoked: a verified signature is from a key in
+	// Options.RevokedKeys.
 	ReasonKeyRevoked Reason = "key_revoked"
-	// ReasonRollbackSuspected: the signature is valid, and the consumer has accepted a newer manifest of the same
-	// project from the same origin and key: the version or the updated date is older than the last one seen, or it is
-	// missing and was there before (Options.CheckRollback, finding T3).
+	// ReasonRollbackSuspected: the signature is valid, but the version or the
+	// updated date is lower than in the last accepted manifest of the same
+	// project, origin and key, or is now missing (Options.CheckRollback, finding
+	// T3).
 	ReasonRollbackSuspected Reason = "rollback_suspected"
-	// ReasonRollbackHistoryMissing: the rollback check was asked for and Input.Seen has no answer for a verified
-	// signature, or one that cannot be compared. "Not looked up" is never read as "not seen before".
+	// ReasonRollbackHistoryMissing: Options.CheckRollback is set, and Input.Seen
+	// has no entry for a verified signature, or one that cannot be compared. A
+	// missing lookup is never treated as an empty history.
 	ReasonRollbackHistoryMissing Reason = "rollback_history_missing"
-	// ReasonNoVerifiedCandidate: the signature check reported the envelope as verified without a verified
-	// top-level signature. The signature package never does; the reason exists so that such a result fails.
+	// ReasonNoVerifiedCandidate: the signature check reported the envelope as
+	// verified without a verified top-level signature. The signature package
+	// never returns such a result; the reason exists so that it fails.
 	ReasonNoVerifiedCandidate Reason = "no_verified_candidate"
 )
 
 // Reasons for a tier of known.
 const (
-	// ReasonKeyNotAllowlisted: the signature verified and no allowlist entry equals it in key id, algorithm and
-	// public key.
+	// ReasonKeyNotAllowlisted: the signature is valid, and no allowlist entry
+	// matches its key id, algorithm and public key.
 	ReasonKeyNotAllowlisted Reason = "key_not_allowlisted"
-	// ReasonKeyOutOfScope: the signature verified and equals an allowlist entry whose scope does not cover the
-	// origin.
+	// ReasonKeyOutOfScope: the signature is valid and matches an allowlist
+	// entry, but the scope of the entry does not cover the origin.
 	ReasonKeyOutOfScope Reason = "key_out_of_scope"
-	// ReasonServingURLNotDeclared: the manifest was retrieved over HTTP(S) from a URL that its serving.manifest
-	// list does not hold. The tier is capped at known (SPEC.md §3.12, C22).
+	// ReasonServingURLNotDeclared: the manifest was retrieved over HTTP(S) from
+	// a URL that is not in its serving.manifest list. The tier is capped at
+	// known (SPEC §3.12, C22).
 	ReasonServingURLNotDeclared Reason = "serving_url_not_declared"
 	// ReasonServingBindingUnchecked: the manifest was retrieved over HTTP(S) and no parsed manifest was given, so
 	// its serving.manifest list could not be read. The tier is capped at known.
 	ReasonServingBindingUnchecked Reason = "serving_binding_unchecked"
-	// ReasonManifestExpired: the root temporal.valid_until of the manifest is in the past, or cannot be read, and
-	// the consumer chose to cap such a manifest (Options.CapExpired).
+	// ReasonManifestExpired: the root temporal.valid_until of the manifest is in
+	// the past or cannot be read, and Options.CapExpired is set. The tier is
+	// capped at known.
 	ReasonManifestExpired Reason = "manifest_expired"
-	// ReasonRollbackNotChecked: the consumer asked for the rollback check (Options.CheckRollback) and it could not be
-	// made: the origin is unknown, or the manifest has neither a version nor an updated date that compares. The tier
-	// is capped at known.
+	// ReasonRollbackNotChecked: Options.CheckRollback is set, but the check is
+	// not possible: the origin is unknown, or the manifest has neither a version
+	// nor an updated date that can be compared. The tier is capped at known.
 	ReasonRollbackNotChecked Reason = "rollback_not_checked"
 )
 
 // Codes of the warnings of a decision.
 const (
-	// WarningCandidateUnsupported: an additional signature is in an algorithm that is not registered or not
-	// implemented. It was not checked and has no part in the tier. It must be shown, never dropped (C25).
+	// WarningCandidateUnsupported: the algorithm of an additional signature is
+	// not registered or not implemented. The signature was not verified and does
+	// not affect the tier. A consumer must show it (C25).
 	WarningCandidateUnsupported = "signature_candidate_unsupported"
-	// WarningSharedComponentKey: two signatures of the envelope hold the same Ed25519 key or the same ML-DSA
-	// key (RFC-0033 §5.3).
+	// WarningSharedComponentKey: two signatures of the envelope contain the same
+	// Ed25519 key or the same ML-DSA key (RFC-0033 §5.3).
 	WarningSharedComponentKey = "shared_component_key"
-	// WarningOriginUnknown: no origin could be derived and the allowlist has scopes, so a manifest that should be
-	// pinned is not (SPEC.md §16.2).
+	// WarningOriginUnknown: the origin could not be derived and the allowlist
+	// has scopes, so origin pins are not applied (SPEC §16.2).
 	WarningOriginUnknown = "origin_unknown_pins_not_applied"
 	// WarningServingURLNotDeclared names the retrieval URL and the declared list when C22 applies. It has the code
 	// of the reason, because it says the same thing.
 	WarningServingURLNotDeclared = string(ReasonServingURLNotDeclared)
-	// WarningSigningDeclaredEnvelopeAbsent: the manifest declares trust.content_integrity.signing.enabled and
-	// has no envelope.
+	// WarningSigningDeclaredEnvelopeAbsent: the manifest declares
+	// trust.content_integrity.signing.enabled, and no envelope exists.
 	WarningSigningDeclaredEnvelopeAbsent = "signing_declared_envelope_absent"
-	// WarningDeclaredKeyIDMismatch: the manifest declares a signing key id and no verified signature has it.
+	// WarningDeclaredKeyIDMismatch: the manifest declares a signing key id that
+	// matches no verified signature.
 	WarningDeclaredKeyIDMismatch = "declared_key_id_mismatch"
-	// WarningRevokedKeySignature: a verified signature is from a key in Options.RevokedKeys and another
-	// signature decided the tier. The revoked one gave no standing.
+	// WarningRevokedKeySignature: a verified signature is from a key in
+	// Options.RevokedKeys, and another signature determined the tier. The
+	// revoked signature had no effect.
 	WarningRevokedKeySignature = "revoked_key_signature"
 	// WarningRollbackSuspected: a verified signature belongs to a history with a newer manifest, and another signature
 	// decided the tier. It has the code of the reason, because it says the same thing.
@@ -156,12 +173,13 @@ const (
 	// WarningRollbackNotChecked: the rollback check was asked for and could not be made. It is given at every tier but
 	// failed, also for an unsigned manifest, where there is no signature the check could rest on.
 	WarningRollbackNotChecked = string(ReasonRollbackNotChecked)
-	// HintCRLFSuspected: the signature is not valid over the manifest bytes and is valid over the same text with
-	// the other line endings. Version control rewrote the file (finding T2). The tier stays failed.
+	// HintCRLFSuspected: the signature is not valid for the manifest bytes, but
+	// valid for the same text with the other line endings. Version control
+	// converted the file (finding T2). The tier stays failed.
 	HintCRLFSuspected = "crlf_suspected"
-	// HintStaleEnvelopeSuspected: the envelope is well formed and its signature is not valid over the manifest
-	// bytes, with either line ending. The usual cause is an envelope made for another version of the manifest
-	// (finding SG1).
+	// HintStaleEnvelopeSuspected: the envelope is well formed, but its signature
+	// is not valid for the manifest bytes with either line ending. The usual
+	// cause is an envelope for another version of the manifest (finding SG1).
 	HintStaleEnvelopeSuspected = "stale_envelope_suspected"
 )
 

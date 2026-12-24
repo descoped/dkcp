@@ -272,9 +272,9 @@ type fieldDiff struct{ name, a, b string }
 
 // The reasons for which two answers are not compared at all.
 const (
-	reasonRefusedValues = "dkcp, the tool or both refuse the manifest while reading it, so there are no values to compare; the verdicts are compared under validation"
-	reasonRequestFields = "the tool has no way to receive a field of the request"
-	reasonCommandLine   = "the case is about the arguments of one command-line tool, not about a query"
+	reasonRefusedValues = "no parsed values, because dkcp, the tool or both reject the manifest during parsing; the verdicts are compared under Validation"
+	reasonRequestFields = "unsupported request fields"
+	reasonCommandLine   = "the case tests the command-line arguments of one tool, not a query"
 )
 
 // compareAnswers compares one answer with another. It returns the parts that differ, or the reason the two do

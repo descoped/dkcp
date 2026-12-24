@@ -39,42 +39,42 @@ import (
 // unknown scorer query.CodeScorerUnknown, and a manifest above
 // document.DefaultMaxBytes diag.TooLarge, as in every other command.
 const (
-	// CodeManifestNotFound means there is no file at the manifest's path.
+	// CodeManifestNotFound: no file exists at the path of the manifest.
 	CodeManifestNotFound = "manifest_not_found"
-	// CodeManifestUnreadable means the file cannot be read, is not a regular
-	// file, or is a symbolic link that leaves its directory.
+	// CodeManifestUnreadable: the manifest file cannot be read, is not a regular
+	// file, or is a symbolic link to a file outside its directory.
 	CodeManifestUnreadable = "manifest_unreadable"
-	// CodeManifestInvalid means the manifest has at least one validation
-	// error. The reasons name the first of them.
+	// CodeManifestInvalid: the manifest has at least one validation error. The
+	// reasons list the first errors.
 	CodeManifestInvalid = "manifest_invalid"
-	// CodeAllowlistNotFound means the operator named an allowlist file that
-	// does not exist.
+	// CodeAllowlistNotFound: the configured allowlist file does not exist.
 	CodeAllowlistNotFound = "allowlist_not_found"
 )
 
 // Codes of a [Warning], besides the codes of package trust.
 const (
-	// CodeFederationNotResolved (warning): the manifest has a manifests block: the
-	// units of the manifests it names are not served. --federation-scope declared
-	// serves them from their local mirrors.
+	// CodeFederationNotResolved (warning): the manifest has a manifests block,
+	// and the units of the declared manifests are not served. --federation-scope
+	// declared serves them from their local mirrors.
 	CodeFederationNotResolved = "federation_not_resolved"
-	// CodeOriginUnreadable (warning): the manifest is in a checkout whose origin
-	// cannot be read. The origin is then unknown, and the manifest is refused
+	// CodeOriginUnreadable (warning): the manifest is in a Git checkout, and its
+	// origin cannot be read. The origin is unknown, and the manifest is refused
 	// when the allowlist has a scope.
 	CodeOriginUnreadable = "origin_unreadable"
 )
 
 // Codes in the log when a file that the verdict was made from changes.
 const (
-	// CodeManifestChanged (warning): the manifest file, a manifest it includes
-	// or the local mirror of one it declares changed after the server read it.
-	// The version that was judged stays served until a restart.
+	// CodeManifestChanged (warning): the manifest file, an included manifest or
+	// the local mirror of a declared manifest changed after the server read it.
+	// The server continues to serve the version that it validated until a
+	// restart.
 	CodeManifestChanged = "manifest_changed"
 	// CodeEnvelopeChanged (warning): the signature envelope changed after the
-	// manifest was judged. The verdict stays as it was until a restart.
+	// trust evaluation. The result of the evaluation applies until a restart.
 	CodeEnvelopeChanged = "envelope_changed"
-	// CodeAllowlistChanged (warning): the allowlist changed after the manifest
-	// was judged. A key that was removed or revoked counts until a restart.
+	// CodeAllowlistChanged (warning): the allowlist changed after the trust
+	// evaluation. A removed or revoked key remains accepted until a restart.
 	CodeAllowlistChanged = "allowlist_changed"
 )
 

@@ -67,27 +67,27 @@ type Reason string
 const (
 	// ReasonAbsent: the field was not declared.
 	ReasonAbsent Reason = "absent"
-	// ReasonStale: the declared value is not the computed one.
+	// ReasonStale: the declared value differs from the computed value.
 	ReasonStale Reason = "stale"
-	// ReasonContentChanged: the declared hash does not match the content,
-	// or, for a file without one, the declared size. It is the reason for
-	// the new hash and for the review marker.
+	// ReasonContentChanged: the content does not match the declared hash or, for
+	// a file without one, the declared size. This is the reason for the new hash
+	// and for the review marker.
 	ReasonContentChanged Reason = "content_changed"
-	// ReasonManifestChanged: another field of the manifest changes. It is
-	// the reason for "updated".
+	// ReasonManifestChanged: another field of the manifest changes. This is the
+	// reason for a new value of updated.
 	ReasonManifestChanged Reason = "manifest_changed"
-	// ReasonAccepted: a person confirmed the unit. It is the reason for
-	// every change of a unit that NewAcceptance plans.
+	// ReasonAccepted: the unit was reviewed. This is the reason for every change
+	// that NewAcceptance plans for a unit.
 	ReasonAccepted Reason = "accepted"
-	// ReasonDrafted: a model drafted the field. It is the reason for every
-	// change of a unit that NewDrafting plans.
+	// ReasonDrafted: an LLM drafted the field. This is the reason for every
+	// change that NewDrafting plans for a unit.
 	ReasonDrafted Reason = "drafted"
-	// ReasonTuned: a model proposed other triggers or another not_for, so that
-	// questions reach the right unit. It is the reason for every change of a
-	// unit that NewTuning plans.
+	// ReasonTuned: an LLM proposed other triggers or not_for entries to improve
+	// retrieval. This is the reason for every change that NewTuning plans for a
+	// unit.
 	ReasonTuned Reason = "tuned"
-	// ReasonSummarized: a summary of the unit was written. It is the reason
-	// for the unit of the summary and for the hints that name it.
+	// ReasonSummarized: a summary of the unit was written. This is the reason
+	// for the changes to the summary unit and to the hints that refer to it.
 	ReasonSummarized Reason = "summarized"
 )
 

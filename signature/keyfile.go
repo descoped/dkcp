@@ -14,10 +14,12 @@ import (
 // Reasons a public key file or a key id is refused. ReasonPublicKeyEncoding and ReasonKeyIDInvalid, declared with
 // the other reasons, are used here too.
 const (
-	// ReasonPublicKeyFileTooLarge: the public key file is larger than [MaxPublicKeyFileSize] bytes.
+	// ReasonPublicKeyFileTooLarge: the public key file exceeds 16 KiB
+	// ([MaxPublicKeyFileSize]).
 	ReasonPublicKeyFileTooLarge Reason = "public_key_file_too_large"
-	// ReasonPublicKeyMalformed: the public key file is neither one PEM block of type PUBLIC KEY nor one line of
-	// canonical base64, with nothing but white space around it.
+	// ReasonPublicKeyMalformed: the public key file is neither one PEM block of
+	// type PUBLIC KEY nor one line of canonical base64. Only surrounding white
+	// space is allowed.
 	ReasonPublicKeyMalformed Reason = "public_key_malformed"
 )
 

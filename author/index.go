@@ -37,17 +37,17 @@ const indexFormat = "dkcp-index/1"
 
 // The codes of an index file.
 const (
-	// CodeIndexInvalid: the file is not an index that "dkcp index" wrote, or a
-	// value in it is wrong: an unknown field, two vectors for one unit, vectors
-	// of different lengths, a number that is not finite, a vector of zeros. No
-	// vector of such a file is used.
+	// CodeIndexInvalid: the file is not an index written by "dkcp index", or
+	// contains an invalid value: an unknown field, two embeddings for one unit,
+	// embeddings of different lengths, a non-finite number, or an embedding of
+	// zeros. No embedding of the file is used.
 	CodeIndexInvalid Code = "index_invalid"
-	// CodeIndexTooLarge: the file is larger, or has more vectors, than this
-	// package reads or writes.
+	// CodeIndexTooLarge: the index exceeds 64 MiB (MaxIndexBytes) or 20,000
+	// embeddings (MaxIndexUnits).
 	CodeIndexTooLarge Code = "index_too_large"
-	// CodeIndexModelDiffers: the file was made with another provider or model
-	// than the configured one, or the model gives vectors of another length
-	// now. Vectors of two models cannot be compared.
+	// CodeIndexModelDiffers: the index was created with another provider or
+	// model than the configured one, or the model now returns embeddings of
+	// another length. Embeddings of two models are not comparable.
 	CodeIndexModelDiffers Code = "index_model_differs"
 )
 

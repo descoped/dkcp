@@ -5,9 +5,9 @@ export default function NotFound(): React.ReactElement {
   return (
     <main className="not-found">
       <h1>Page not found</h1>
-      <p className="lead">There is no page at this address.</p>
+      <p className="lead">404: no page at this URL.</p>
       <p>
-        <Link href="/">Go to the home page</Link> or <Link href="/docs/">read the documentation</Link>.
+        <Link href="/">Home</Link> · <Link href="/docs/">Documentation</Link>
       </p>
     </main>
   )

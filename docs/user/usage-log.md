@@ -1,22 +1,22 @@
 ---
 title: "Usage log"
-description: "Record searches and document reads of a Knowledge Context Protocol (KCP) manifest locally, and show them with dkcp stats."
+description: "Log Knowledge Context Protocol (KCP) searches and content reads locally, and report them with dkcp stats."
 order: 130
 ---
 
 # Usage log
 
-The usage log records searches and document reads on the [MCP server](mcp-server.md) for a Knowledge Context Protocol
-(KCP) manifest. `dkcp stats` shows the totals. The log is a SQLite database on your machine and is off by default. dkcp
-never sends it anywhere.
+The usage log records the searches and content reads of the [MCP server](mcp-server.md) and the runs of
+[`dkcp render`](trusted-render.md) for a Knowledge Context Protocol (KCP) manifest. It is a local SQLite database and is
+disabled by default. dkcp never sends it over the network.
 
-Start the server with the log on:
+Enable the log:
 
 ```sh
 dkcp mcp --usage-log knowledge.yaml
 ```
 
-After some use, show the statistics:
+Print a report:
 
 ```console
 $ dkcp stats
@@ -36,35 +36,39 @@ Top Queries
      1x "hmac-sha256:57e3ebfd208ce5df9a9f24f4c067d88c9097c72401d2e76a39afa7b3495fbe50"
 ```
 
-A unit is one entry in the manifest, usually one document. "Tokens saved" compares each read with loading every
-document. For each read, dkcp adds the token estimate of the whole manifest minus that of the unit.
+"Tokens saved": for each read, dkcp adds the token estimates of all units in the manifest and subtracts the estimate of
+the [unit](../glossary.md) that was read.
 
-## Turn the log on
+## Configuration
 
 | Setting | Effect |
 |---|---|
-| `--usage-log` | turns the log on for `dkcp mcp` or [`dkcp render`](trusted-render.md) |
-| `KCP_USAGE_DB=<path>` | turns the log on for both commands and sets the path of the database |
-| `--usage-log=false` | turns the log off for one command when `KCP_USAGE_DB` is set |
+| `--usage-log` | enables the log for `dkcp mcp` or `dkcp render` |
+| `KCP_USAGE_DB=<path>` | enables the log for both commands and sets the database path |
+| `--usage-log=false` | disables the log for one command when `KCP_USAGE_DB` is set |
 
-The default path is `~/.kcp/usage.db`. Other KCP tools can use the same database.
+Default path: `~/.kcp/usage.db`. Other KCP tools can use the same database.
 
 `dkcp query` and the other commands do not write to the log.
 
-## What is recorded
+## Schema
 
-| Event | Recorded |
-|---|---|
-| search | time, project name, a hash of the query, number of results, token estimate of the manifest |
-| read of a unit | time, project name, unit id, token estimates of the unit and the manifest |
-| render | time, file name, hash, origin and trust tier of the manifest, field counts, and the path of each rejected field with the reason and a hash of the value |
+| Table | Row | Recorded fields |
+|---|---|---|
+| `usage_events` | one search (`event_type` = `search`) | time, project, query hash, result count, manifest token estimate |
+| `usage_events` | one content read (`event_type` = `get_unit`) | time, project, unit ID, unit and manifest token estimates |
+| `render_events` | `dkcp render` run | time, file name, SHA-256, origin and trust tier of the manifest, field counts |
+| `quarantine_events` | quarantined field of a render | field path, reason, SHA-256 of the value |
 
-Documents are never stored. A read of a unit with the restriction `no-logging` is not recorded.
+The log never contains document content. Reads of a unit with the restriction `no-logging`, or with a restriction name
+that KCP does not define, are not recorded.
 
-## Store the text of queries
+## Query text
 
-By default, a query is stored as a keyed hash. The random key is in `usage.db.salt` beside the database. Equal queries
-have the same hash, so dkcp can count them. To store the text, add `--usage-log-text`:
+By default, the log stores each query as an HMAC-SHA-256 hash. The random key is in `usage.db.salt` in the same
+directory as the database. Equal queries have equal hashes, so `dkcp stats` can count them.
+
+`--usage-log-text` stores the query text:
 
 ```sh
 dkcp mcp --usage-log --usage-log-text knowledge.yaml
@@ -78,10 +82,11 @@ Top Queries
      1x "rate limit"
 ```
 
-Queries can contain personal or confidential information. Tell the people who use the server before you store them.
-Frequent queries are good [test questions](evaluation.md).
+Queries can contain personal or confidential data. Inform the users of the server before you enable this flag.
 
-## Select a period or a project
+Frequent queries are candidates for [retrieval evaluation](evaluation.md) cases.
+
+## Reports
 
 ```sh
 dkcp stats --days 7
@@ -91,20 +96,21 @@ dkcp stats --project acme
 dkcp stats --json
 ```
 
-`--project` uses the `project` field of the manifest. It does not filter renders, because a render has no project.
+The default period is 30 days. `--project` filters by the `project` field of the manifest. It does not filter renders,
+because they have no project.
 
-## Delete the log
+## Deletion
 
 dkcp does not delete old events. To delete the log, stop the server and delete `usage.db`, `usage.db.salt`,
-`usage.db-wal` and `usage.db-shm` in `~/.kcp`.
+`usage.db-wal` and `usage.db-shm` in `~/.kcp`, or the corresponding files at the path in `KCP_USAGE_DB`.
 
 ## Errors
 
-| Code | Cause and fix |
-|---|---|
-| `no_data` | There is no database at this path. Start the server with `--usage-log`, or check `--db` and `KCP_USAGE_DB`. The exit code is 1. |
-| `usage_database_unusable` | The file cannot be read, or it is not a usage database. |
-| `stats_period_invalid` | `--days` or `--since` has a wrong value, or both are given. |
+| Code | Exit code | Cause | Fix |
+|---|---|---|---|
+| `no_data` | 1 | no database at the path | start the server with `--usage-log`, or check `--db` and `KCP_USAGE_DB` |
+| `usage_database_unusable` | 2 | unreadable file, or not a usage database | check the path and the file permissions |
+| `stats_period_invalid` | 2 | invalid `--days` or `--since`, or both set | set one of them to a valid value |
 
-The log never stops a command. If the database cannot be opened, `dkcp mcp` and `dkcp render` print a warning and
-continue without it. Under heavy load, the server can drop events.
+Logging errors do not stop `dkcp mcp` or `dkcp render`. If the database cannot be opened, they print a warning and
+continue without the log. The server drops events when its write queue is full.

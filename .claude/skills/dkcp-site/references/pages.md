@@ -1,16 +1,16 @@
 # Pages
 
-Each topic has one page. Other pages link to it.
+One page per topic. Other pages link to it.
 
 ## Folders
 
-| Folder | Reader | In the sidebar |
+| Folder | Audience | Sidebar group |
 |---|---|---|
-| `docs/` | everyone | Introduction, Reference, Development, KCP specification |
-| `docs/user/` | developers who use the command, the MCP server or the library | User guide |
-| `docs/developer/` | developers who change dkcp | Development |
+| `docs/` | all | Introduction, Reference, Development, KCP specification |
+| `docs/user/` | users of the CLI, the MCP server and the library | User guide |
+| `docs/developer/` | contributors | Development |
 
-Pages in `docs/user/` do not name internal Go packages, except on the Go library page.
+`docs/user/` does not mention internal Go packages, except in `go-library.md`.
 
 ## The pages
 
@@ -42,59 +42,58 @@ Pages in `docs/user/` do not name internal Go packages, except on the Go library
 | `docs/interop.md` | Interoperability tests | the interoperability harness |
 | `docs/packaging.md` | Packaging | archives and packages |
 
-Leave existing files where they are when code or tests name their path (`docs/spec-findings.md`, `docs/diagnostics.md`,
-`docs/interop-report.md`, `docs/interop.md`, `docs/packaging.md`). The site puts them in the right sidebar group. A generated page gets its front matter from its generator, because a test compares the file with the output.
+Do not move `docs/spec-findings.md`, `docs/diagnostics.md`, `docs/interop-report.md`, `docs/interop.md` or
+`docs/packaging.md`: code and tests refer to these paths. `site/lib/krantho.ts` maps them to sidebar groups. The front
+matter of a generated page is in its generator.
 
-`docs/findings-inbox/` and `docs/proposals/` are working material. They are not on the site and need no front matter.
+`docs/findings-inbox/` and `docs/proposals/` are working material: not on the site, no front matter.
 
-## The root README
+## README.md
 
-The README is for somebody who decides whether to use dkcp. Keep it to about two screens:
+About two screens: definition (two sentences), example with real output, features, installation, documentation table,
+conformance, development, licence. Everything else belongs in `docs/user/`.
 
-1. what dkcp is, in two sentences
-2. a short example with real output
-3. installation, or how to build it before the first release
-4. a table of links to the pages
-5. status, development and licence
+## Structure of a user page
 
-Everything else belongs in `docs/user/`.
+1. **Title and first sentence:** command or feature, technical verb, object.
+2. **Example:** the shortest useful command and its output.
+3. **Topic sections:** noun phrases as headings.
+4. **Options:** table with name, value, default. `dkcp help <command>` has the complete list; do not copy it.
+5. **Errors:** table with code, cause, fix.
+6. **Limitations.**
 
-## A user page
+Maximum: 150 lines, or 180 for a page that consists mostly of reference tables. Split a longer page by topic.
 
-1. **Title and first sentence:** the command or feature, a technical verb and its object.
-2. **Example:** the shortest command that is useful, and its output.
-3. **Topic sections**, one heading each, a noun phrase.
-4. **Options** in a table: name, value, default. `dkcp help <command>` has the complete list, so do not copy it.
-5. **Errors** in a table: code, cause, fix.
-6. **Limitations**.
+Form, the same on every page:
 
-Aim for less than 150 lines. If a page needs more, it probably covers two topics.
+- "ID" in prose, `id` for the field.
+- Table cells: lower case, no full stop. This includes the columns Cause and Fix.
+- Exit code tables start at 0.
+- A missing feature is a bullet in Limitations: "- Not supported: semantic search."
 
-An AI assistant copies examples as they are. So write complete commands, exact field names and closed lists of values,
-and never "and so on".
+LLM agents copy examples verbatim: write complete commands, exact field names and closed value lists. Never "and so on".
 
 ## Front matter
 
 ```yaml
 ---
 title: "Semantic search"
-description: "Add embedding-based search to dkcp query with the experimental hybrid scorer."
+description: "Embedding index and experimental hybrid scorer for Knowledge Context Protocol (KCP) queries."
 order: 80
 ---
 ```
 
-`title` is the name in the sidebar. `description` is one sentence for search results and `llms.txt`. The page then
-starts with its own `# Title`.
+`title`: sidebar label, equal to the title in the table above. `description`: one sentence for search results and
+`llms.txt`. `order`: position in the sidebar group. The page body starts with `# <title>`.
 
 ## Examples
 
-- Use one fictional project, Acme, on all pages: `docs/deploy.md`, `docs/rollback.md`, `docs/api.md`.
-- Put commands in a `console` block with `$` before each command, followed by the output.
-- Name the language of each code block. Format JSON with two spaces.
-- Use an environment variable for a key, and a placeholder such as `<model>` for a model name that gets old.
+- Project: Acme, with `docs/deploy.md`, `docs/rollback.md` and `docs/api.md`, on every page.
+- Commands: `console` block, `$` before each command, followed by the output.
+- Language tag on every code block. JSON with two-space indentation.
+- API keys as environment variables. Placeholders such as `<model>` for model IDs.
 
 ## Diagrams
 
-Use a diagram when it is faster to read than text: how a question becomes a selection of documents, how the three
-modules depend on each other, how a signature is checked. Use Mermaid for a flow and SVG with light and dark colours
-for a structure. One idea in a diagram, twelve boxes at most, and the same terms as the text.
+Mermaid for flows, SVG with light and dark colours for structures. One subject per diagram, at most twelve nodes, labels
+from the terms table.

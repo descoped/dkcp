@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""Finds awkward phrases and headings in Markdown files and prints the term to use.
+"""Finds rejected phrases and headings in Markdown files and prints the term to use.
 
-The phrases come from the table "Awkward phrases" in references/language.md, so there is one list. Code blocks, inline
-code and front matter keys are not checked. A file without findings can still be hard to read: read it.
+The phrases come from the table "Rejected phrases" in references/language.md, and the page titles from the table "The
+pages" in references/pages.md. Code blocks, inline code and front matter keys are not checked. The check finds known
+faults only: read the text too.
 
 Usage: check-language.py <file or folder>...
 Exit status 0 when nothing is found, 1 when something is, 2 when a path or the table cannot be read.
@@ -14,6 +15,9 @@ import sys
 TABLE = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'references', 'language.md')
 
 
+PAGES = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'references', 'pages.md')
+
+
 def fail(message):
     print(message, file=sys.stderr)
     sys.exit(2)
@@ -22,7 +26,7 @@ def fail(message):
 def phrases():
     """The (phrase, advice) pairs of the table, longest phrase first."""
     text = open(TABLE, encoding='utf-8').read()
-    section = re.search(r'^## Awkward phrases\n(.*?)(?=^## )', text, re.M | re.S)
+    section = re.search(r'^## Rejected phrases\n(.*?)(?=^## )', text, re.M | re.S)
     pairs = []
     for row in re.findall(r'^\| (.+?) \| (.+?) \|$', section.group(1) if section else '', re.M):
         if row[0] != 'Do not write':
@@ -30,6 +34,12 @@ def phrases():
     if not pairs:
         fail('no phrases in %s' % TABLE)
     return sorted(pairs, key=lambda pair: -len(pair[0]))
+
+
+def titles():
+    """The title of each page by its path in the repository."""
+    rows = re.findall(r'^\| `(docs/[^`]+\.md)` \| (.+?) \|', open(PAGES, encoding='utf-8').read(), re.M)
+    return dict(rows) or fail('no pages in %s' % PAGES)
 
 
 def blank(match):
@@ -52,6 +62,7 @@ if len(sys.argv) < 2:
     fail(__doc__)
 rules = [(re.compile(r'(?<!\w)' + r'\s+'.join(map(re.escape, p.split())) + r'(?!\w)', re.I), a) for p, a in phrases()]
 HEADING = re.compile(r'^(?:#{1,6} |title: *"?)(?:What|How|Why|Where|When|Which|Keep|Keeping|Decide|Read|Get|Give|After|Before)\b(?! started).*$', re.M)
+TITLES = titles()
 files = found = 0
 for path in markdown(sys.argv[1:]):
     files += 1
@@ -59,6 +70,10 @@ for path in markdown(sys.argv[1:]):
     text = re.sub(r'^(`{3,}|~{3,}).*?^\1[^\n]*$', blank, text, flags=re.M | re.S)
     text = re.sub(r'(`+)(?!`).+?(?<!`)\1(?!`)', blank, text, flags=re.S)
     hits = []
+    want = next((t for page, t in TITLES.items() if os.path.abspath(path).replace(os.sep, '/').endswith('/' + page)), None)
+    title = re.search(r'^title: *"?(.*?)"?$', text, re.M)
+    if want and (not title or title.group(1) != want):
+        hits.append((0, 0, title.group(1) if title else 'no title', 'the title is "%s" (references/pages.md)' % want))
     for m in HEADING.finditer(text):
         hits.append((m.start(), m.end(), m.group(0).strip(), 'a noun phrase, see "Headings and titles"'))
     for pattern, advice in rules:

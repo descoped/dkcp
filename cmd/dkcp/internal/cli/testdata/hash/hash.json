@@ -9,7 +9,7 @@
     {
       "path": "absent.md",
       "error": "content_not_found",
-      "message": "nothing exists at the path"
+      "message": "no file or directory exists at the path"
     },
     {
       "path": "docs/api",

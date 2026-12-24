@@ -1,12 +1,13 @@
 ---
-title: "CI"
-description: "Update hashes with dkcp sync, and fail a build with dkcp check when a KCP manifest does not match its files."
+title: "Drift detection and CI"
+description: "Detect drift between a Knowledge Context Protocol (KCP) manifest and its files with dkcp check."
 order: 50
 ---
 
-# CI
+# Drift detection and CI
 
-`dkcp check` fails a build when a Knowledge Context Protocol (KCP) manifest is out of date. `dkcp sync` updates it.
+`dkcp check` compares a Knowledge Context Protocol (KCP) manifest with the file system and exits with code 1 on drift.
+`dkcp sync` recomputes the content hashes, file sizes and token estimates.
 
 ```console
 $ dkcp check
@@ -15,17 +16,19 @@ knowledge.yaml: error computed_field_stale: the field is "139", and the files gi
 knowledge.yaml: drift (4 errors, 0 warnings, 0 infos)
 ```
 
-## After you change a document
+## Update the manifest
 
-1. Update the hashes, the sizes and the token estimates:
+After a change to a document:
+
+1. Update the generated fields. Without `--write`, `dkcp sync` only prints the changes.
 
    ```sh
    dkcp sync --write
    ```
 
-2. Read the units that `sync` marked with `x-dkcp-review: changed`, and correct their `intent` if the document now
-   answers another question.
-3. Accept them:
+2. Review each [unit](../glossary.md) that has the marker `x-dkcp-review: changed`. Update `intent` if it no longer
+   matches the document.
+3. Remove the review marker:
 
    ```console
    $ dkcp accept docs-rollback
@@ -35,35 +38,36 @@ knowledge.yaml: drift (4 errors, 0 warnings, 0 infos)
 
 4. If the manifest is signed, [sign it again](signing.md).
 
-Without `--write`, `dkcp sync` only prints the changes.
+## Detected drift
 
-## What `dkcp check` finds
-
-- a hash, size or token estimate that does not match the file
-- a unit whose file is missing
-- a document that no unit covers
-- a unit that is stale according to its `freshness_policy`
-- a signature that does not match the manifest
-- a validation error
-
-A unit that nobody has reviewed is a warning. With `--strict`, warnings fail the build too.
+| Condition | Severity |
+|---|---|
+| content hash, file size or token estimate missing or different from the file | error |
+| unit with a missing file | error |
+| document without a unit | error |
+| unit that is stale by its `freshness_policy` | error |
+| reference to a unit that does not exist, in a manifest without composition | error |
+| declared signature file missing, or signature that does not match the manifest | error |
+| validation error | error |
+| included manifest missing, or different from its `manifest_hash` | error |
+| unreviewed unit | warning |
+| entry in `overrides` or `excludes` that matches no included unit | warning |
 
 | Exit code | Meaning |
 |---|---|
-| 0 | the manifest is up to date |
-| 1 | the manifest is out of date or invalid; with `--strict`, there was a warning |
-| 2 | the check could not run, or a file could not be compared |
+| 0 | no drift; warnings are possible |
+| 1 | drift or an invalid manifest; with `--strict`, also any warning |
+| 2 | the check failed to run, or a file or signature could not be compared |
 
-If you used `--include` or `--exclude` with `dkcp init`, use the same patterns with `dkcp check`.
+If you ran `dkcp init` with `--include` or `--exclude`, use the same patterns with `dkcp check`.
 
-With [composition](composition-and-federation.md), `dkcp check` also fails when an included manifest is missing or does
-not match its `manifest_hash`. An override that names no included unit is a warning. The command does not compare the
-documents of the included manifest. Run `dkcp check` on that manifest too.
+`dkcp check` does not compare the documents of an [included manifest](composition-and-federation.md). Run it separately
+on that manifest.
 
 ## GitHub Actions
 
-There are no packages yet, so the job builds dkcp first. Replace `<commit>` with a commit of dkcp, so that a change in
-dkcp does not affect your builds.
+dkcp has no release yet, so the workflow builds it from source. Replace `<commit>` with a dkcp commit hash to pin the
+version.
 
 ```yaml
 name: knowledge
@@ -89,19 +93,19 @@ jobs:
       - run: $RUNNER_TEMP/dkcp check --strict
 ```
 
-`dkcp check` ignores directories whose name starts with a dot, so it does not read `.dkcp`.
+`dkcp check` does not scan directories whose name starts with a dot, such as `.dkcp`.
 
 ## Line endings
 
-Hashes and signatures cover exact bytes. Git can change line endings on Windows, and the hashes then differ. Add this to
-`.gitattributes`, and set `-text` or `eol=lf` for the documents too:
+Content hashes and signatures cover exact bytes. Line ending conversion by Git on Windows changes the hashes. Disable it
+in `.gitattributes`, and set `-text` or `eol=lf` for the documents:
 
 ```text
 knowledge.yaml -text
 *.sig -text
 ```
 
-## Test retrieval too
+## Retrieval evaluation in CI
 
-`dkcp eval` can fail a build when questions no longer return the right document. See
+`dkcp eval` exits with code 1 if the results miss a threshold, such as `--min-hit-at-1`. See
 [Retrieval evaluation](evaluation.md).

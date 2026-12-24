@@ -73,20 +73,20 @@ type ScanOptions struct {
 type Reason string
 
 const (
-	// ReasonDirectoryExcluded: the directory has the name of dependencies or
-	// build output.
+	// ReasonDirectoryExcluded: the directory name is that of a dependency or
+	// build output directory.
 	ReasonDirectoryExcluded Reason = "directory_excluded"
-	// ReasonNestedManifest: the directory has a manifest of its own, called
-	// knowledge.yaml or by the name of the manifest in the root.
+	// ReasonNestedManifest: the directory contains its own manifest, named
+	// knowledge.yaml or like the manifest in the root.
 	ReasonNestedManifest Reason = "nested_manifest"
-	// ReasonNotRegularFile: a symbolic link, or something else that is not a
-	// regular file. Links are not followed.
+	// ReasonNotRegularFile: the entry is a symbolic link or another file that is
+	// not regular. Links are not followed.
 	ReasonNotRegularFile Reason = "not_a_regular_file"
-	// ReasonNameUnusable: the name cannot be written as a unit path, is not
-	// a file name on every platform, or holds a character that is not shown.
+	// ReasonNameUnusable: the name is not valid as a unit path, is not a valid
+	// file name on every platform, or contains an invisible character.
 	ReasonNameUnusable Reason = "name_not_usable"
-	// ReasonTypeUnknown: the extension is not that of a document, and no
-	// pattern asks for it by its ending.
+	// ReasonTypeUnknown: the extension is not a known document type, and no
+	// pattern names it.
 	ReasonTypeUnknown Reason = "file_type_unknown"
 )
 

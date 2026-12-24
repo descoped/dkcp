@@ -50,50 +50,50 @@ func diagSeverity(code string) (severity string, strict, known bool) {
 
 // sources are the packages read, in the order of the document.
 var sources = []source{
-	{dir: "diag", title: "Reading and validating a manifest", severity: diagSeverity,
-		about: "The diagnostics of `dkcp validate`, from the packages `document`, `manifest` and `validate`, and those of `dkcp sync`, `dkcp check`, `dkcp accept`, `dkcp draft`, `dkcp review`, `dkcp summarize`, `dkcp eval`, `dkcp eval generate`, `dkcp tune` and `dkcp index`, from the packages `sync`, `drift` and `eval`."},
+	{dir: "diag", title: "Manifest validation", severity: diagSeverity,
+		about: "The diagnostics of `dkcp validate`, from the packages `document`, `manifest` and `validate`. Also the diagnostics of composition, federation, rendering and drift detection, and of `dkcp sync`, `dkcp accept`, `dkcp eval` and the LLM commands."},
 	{dir: "integrity", title: "Content hashes",
-		about: "Why a `content_hash` could not be computed or did not verify: `dkcp hash` and `dkcp sign`."},
+		about: "Errors in the computation and verification of a `content_hash`: `dkcp hash` and `dkcp sign`."},
 	{dir: "signature", title: "Signature envelopes and keys",
-		about: "Why an envelope is malformed, a signature did not verify, or a key or a signing request was refused: `dkcp keygen`, `dkcp sign` and `dkcp verify`."},
-	{dir: "cmd/dkcp/internal/cli", title: "The commands",
-		about: "Refusals and warnings of the commands themselves."},
-	{dir: "cmd/dkcp/internal/composed", title: "The composition of a manifest",
-		about: "Why the directory tree that a manifest and its includes are read from cannot be used: every command with `--root`. The codes of a composition are in the first list."},
-	{dir: "cmd/dkcp/internal/terms", title: "Search terms",
-		about: "Why a question or a list of terms is refused before it reaches the query engine: `dkcp query`, `dkcp eval` and `dkcp mcp`."},
-	{dir: "trust", title: "Trust",
-		about: "Why an allowlist was refused, why a manifest has its trust tier, and why a unit was not served: `dkcp render` and `dkcp mcp`."},
-	{dir: "render", title: "The trusted render",
-		about: "Why a value is not in the output of `dkcp render`: the reasons of its `sanitization.dropped` and `sanitization.quarantined`. Its refusals, and the reasons that make a unit a pointer, are in the first list."},
+		about: "Malformed envelopes, failed signature verification, and rejected keys and signing requests: `dkcp keygen`, `dkcp sign` and `dkcp verify`."},
+	{dir: "cmd/dkcp/internal/cli", title: "Commands",
+		about: "Refusals and warnings of the commands."},
+	{dir: "cmd/dkcp/internal/composed", title: "Composition root",
+		about: "Errors of `--root`, the directory tree that contains a manifest and its includes. [Manifest validation](#manifest-validation) lists the codes of composition."},
+	{dir: "cmd/dkcp/internal/terms", title: "Query terms",
+		about: "Rejected questions and term lists, before the query engine runs: `dkcp query`, `dkcp eval` and `dkcp mcp`."},
+	{dir: "trust", title: "Trust evaluation",
+		about: "Allowlist errors, reasons for a trust tier, and reasons for refused content: `dkcp render` and `dkcp mcp`."},
+	{dir: "render", title: "Trusted render",
+		about: "Reasons for values in `sanitization.dropped` and `sanitization.quarantined` of the output of `dkcp render`. [Manifest validation](#manifest-validation) lists the refusals of a render and the reasons for a unit rendered as a pointer."},
 	{dir: "governance", title: "Governance",
-		about: "Reasons for the decisions of the `governance` package: `dkcp authority`. The codes about one attempt, one purchase, one level or a run belong to a runtime, and no command prints them."},
-	{dir: "authority", title: "Authority of a manifest",
-		about: "What `dkcp authority` reports beside the codes of the `governance` package."},
+		about: "Reasons for the decisions of the `governance` package: `dkcp authority`. The codes for a single attempt, a purchase, a level check or a playbook run are for agent runtimes. No command prints them."},
+	{dir: "authority", title: "Authority report",
+		about: "Diagnostics of `dkcp authority` in addition to the codes of the `governance` package."},
 	{dir: "query", title: "Queries",
-		about: "Why the `query` package refuses a request, leaves a unit out, or matched it: `dkcp query`. Its warnings are in the first list."},
+		about: "Rejected requests, exclusion reasons and match reasons of the `query` package: `dkcp query`. [Manifest validation](#manifest-validation) lists the warnings."},
 	{dir: "sync", title: "Computed fields",
-		about: "Why `dkcp sync`, `dkcp accept`, `dkcp draft`, `dkcp review`, `dkcp summarize` or `dkcp tune` changes a field. Its refusals and warnings are in the first list."},
-	{dir: "author", title: "Calls to a model",
-		about: "Why a unit was not sent to a model, why its answer was refused, and why a call failed: `dkcp draft`, `dkcp review`, `dkcp summarize`, `dkcp eval generate`, `dkcp tune` and `dkcp index`. The codes of an index and of a call are also those of `--scorer hybrid`."},
-	{dir: "scaffold", title: "Scaffolds",
-		about: "Why `dkcp init` leaves a file out or has no manifest to give, and why the scan of `dkcp check` failed."},
-	{dir: "yamledit", title: "Edits of a YAML file",
-		about: "Why the `yamledit` package refuses a file or an edit. The commands that write a manifest name them in the message of `sync_not_editable`."},
+		about: "Reasons for field changes by `dkcp sync`, `dkcp accept`, `dkcp draft`, `dkcp review`, `dkcp summarize` and `dkcp tune`. [Manifest validation](#manifest-validation) lists the refusals and warnings."},
+	{dir: "author", title: "LLM calls",
+		about: "Reasons for units that are not sent, rejected responses and failed calls: `dkcp draft`, `dkcp review`, `dkcp summarize`, `dkcp eval generate`, `dkcp tune` and `dkcp index`. The codes for the embedding index and for calls also apply to `--scorer hybrid`."},
+	{dir: "scaffold", title: "Scaffolding",
+		about: "Files and directories that `dkcp init` skips, and errors of `dkcp init` and of the scan of `dkcp check`."},
+	{dir: "yamledit", title: "YAML editing",
+		about: "Files and edits that the `yamledit` package rejects. The commands that write a manifest print the code in the message of `sync_not_editable`."},
 	{dir: "temporal", title: "Validity windows",
-		about: "The `temporal` package. No command prints its code yet."},
+		about: "Errors of the `temporal` package. No command prints these codes."},
 	{dir: "federation", title: "Federation",
-		about: "The state each declared source ends in, the state of its signature file, and the cause of a refusal: `dkcp federation`, the warnings of `dkcp query --federation-scope declared`, and the warnings and the `refusal` of `dkcp mcp --federation-scope declared`."},
+		about: "The state of each declared source, the state of its signature file and the cause of a refusal: `dkcp federation`, the warnings of `dkcp query --federation-scope declared`, and the warnings and the `refusal` of `dkcp mcp --federation-scope declared`."},
 	{dir: "federation/netguard", title: "Remote addresses and fetches",
-		about: "Why an address or a fetch is refused, as the cause of a state of `dkcp federation --fetch`."},
-	{dir: "cmd/dkcp/internal/mcpserver", title: "The MCP server",
+		about: "Rejected addresses and failed fetches, as the cause of a state of `dkcp federation --fetch`."},
+	{dir: "cmd/dkcp/internal/mcpserver", title: "MCP server",
 		about: "Refusals and warnings of `dkcp mcp`, in a tool result, an HTTP response or a start error."},
-	{dir: "cmd/dkcp/internal/catalog", title: "The catalog of the MCP server",
-		about: "Why `dkcp mcp` does not open a manifest, and what it warns of when it opens or serves one."},
-	{dir: "cmd/dkcp/internal/usage", title: "The usage log",
-		about: "Why the usage database cannot be read or written, or an event is not recorded: `dkcp stats`, and the usage log of `dkcp mcp` and `dkcp render`."},
-	{dir: "cmd/dkcp/internal/truststate", title: "The state of the rollback check",
-		about: "Why no manifest is judged when the rollback check is on: `dkcp render` and `dkcp mcp` with `--rollback-check`. The reason of an older manifest is `rollback_suspected`, in the list Trust."},
+	{dir: "cmd/dkcp/internal/catalog", title: "MCP server catalog",
+		about: "Errors and warnings of `dkcp mcp` when it opens or serves a manifest."},
+	{dir: "cmd/dkcp/internal/usage", title: "Usage log",
+		about: "Errors in reading or writing the usage database, and dropped events: `dkcp stats`, and the usage log of `dkcp mcp` and `dkcp render`."},
+	{dir: "cmd/dkcp/internal/truststate", title: "Rollback protection state",
+		about: "Errors of the state file of `--rollback-check`: `dkcp render` and `dkcp mcp`. Except for `trust_state_created`, no manifest is rendered or served. [Trust evaluation](#trust-evaluation) lists `rollback_suspected`, the reason for a rejected older version."},
 }
 
 const (
@@ -366,7 +366,13 @@ func upperFirst(text string) string {
 }
 
 // oneLine joins the lines of a comment.
-func oneLine(text string) string { return strings.Join(strings.Fields(text), " ") }
+func oneLine(text string) string {
+	return docLink.ReplaceAllString(strings.Join(strings.Fields(text), " "), "$1")
+}
+
+// docLink matches a Go doc link, such as [MaxBytes] or [trust.Decide]. Its
+// brackets have no meaning outside Go documentation.
+var docLink = regexp.MustCompile(`\[((?:[a-z]\w*\.)?[A-Z]\w*)\]`)
 
 var validSeverity = map[string]bool{"": true, "error": true, "warning": true, "info": true, "hint": true}
 
@@ -396,28 +402,69 @@ func tableSource(entries []codes.Entry) ([]byte, error) {
 	return format.Source(b.Bytes())
 }
 
+// introduction is the text of the document before its tables. It takes the
+// number of codes and the number of packages. A tilde stands for a backtick,
+// which a raw string cannot hold.
+const introduction = `A diagnostic code is a stable identifier of a diagnostic, a refusal or a warning of dkcp. A released code never
+changes; the message may change. Match the code, not the message, in CI scripts, tests and other programs. dkcp has
+%d codes in %d packages.
+
+## Usage
+
+~dkcp explain <code>~ prints the entry of a code:
+
+~~~sh
+dkcp explain unit_id_pattern
+~~~
+
+A command prints a diagnostic with its code before the message, and a refusal with its code in square brackets at the
+end:
+
+~~~text
+knowledge.yaml:5:9: warning unit_id_pattern: the id "A b" may contain only lowercase letters, digits, dots and hyphens (units[0].id, unit A b)
+dkcp validate: absent.yaml: the file does not exist [file_unreadable]
+~~~
+
+With ~--json~ the code is a field of the output.
+
+## Severity levels
+
+| Severity | Definition |
+|---|---|
+| ~error~ | The input is invalid or has drifted, or the operation failed. |
+| ~warning~ | The input is valid and has a problem that the author should correct. |
+| ~info~ | A default was applied, a value was recovered or a check did not run. |
+| ~hint~ | The likely cause of another diagnostic. |
+| - | The code is the reason for a refusal, a decision or a state, and has no severity. |
+
+~dkcp validate --strict~ reports a warning marked "error with ~--strict~" as an error.
+
+## Exit codes
+
+| Exit code | Condition |
+|---|---|
+| 0 | The command succeeded. A warning does not change the exit code of ~dkcp validate~. |
+| 1 | The result is negative, such as an invalid manifest, drift, a failed signature, a missed threshold or no query result. ~dkcp validate --strict~ and ~dkcp check --strict~ also exit with 1 on a warning. |
+| 2 | The command could not run or the check is incomplete, for example because of invalid arguments, an unreadable file or a limit. ~dkcp query~ and ~dkcp eval~ also exit with 2 for an invalid manifest. |
+
+## References
+
+The See column contains the source of a rule: a section or a line of ~SPEC.md~ at tag ~v0.34.0~, a KCP RFC, or a finding in
+[~spec-findings.md~](spec-findings.md). A code that two packages declare is listed in both sections.
+`
+
 // document returns docs/diagnostics.md.
 func document(entries []codes.Entry) string {
 	var b strings.Builder
 	// The front matter is for the website, which shows this file as a page.
 	b.WriteString("---\ntitle: \"Diagnostic codes\"\ndescription: \"Every diagnostic, refusal and warning code of dkcp, " +
-		"with its severity and meaning.\"\norder: 40\n---\n\n")
+		"with its severity and condition.\"\norder: 40\n---\n\n")
 	b.WriteString("# Diagnostic codes\n\n")
 	b.WriteString("<!-- Generated by `go generate ./...` in cmd/dkcp, from the doc comments of the constants. Do not edit. -->\n\n")
-	b.WriteString("Every diagnostic, refusal and warning of dkcp carries a code. A code never changes once released; the message\n")
-	b.WriteString("beside it may. Tests, CI scripts and other programs match the code.\n\n")
-	b.WriteString("`dkcp explain <code>` prints the entry of one code.\n\n")
-	b.WriteString("- **Severity** is `error` (the manifest is invalid), `warning` (the author should fix it; the manifest is valid),\n")
-	b.WriteString("  `info` (a default was applied or a recovery was made) or `hint` (a likely cause). A warning marked \"error with\n")
-	b.WriteString("  `--strict`\" is raised by `dkcp validate --strict`. A dash marks a code that is the reason of a refusal or of a\n")
-	b.WriteString("  decision and has no severity.\n")
-	b.WriteString("- **See** is what the declaration cites: a section or a line of `SPEC.md` at tag `v0.34.0`, a KCP RFC, or a finding\n")
-	b.WriteString("  in [`spec-findings.md`](spec-findings.md).\n")
-	b.WriteString("- Two packages may use one word for the same thing; such a code is listed under each.\n\n")
-	fmt.Fprintf(&b, "%d codes in %d packages.\n", len(entries), len(sources))
+	fmt.Fprintf(&b, strings.ReplaceAll(introduction, "~", "`"), len(entries), len(sources))
 	for _, src := range sources {
 		fmt.Fprintf(&b, "\n## %s\n\n%s Declared in `%s`.\n\n", src.title, src.about, src.dir)
-		b.WriteString("| Code | Severity | Meaning | See |\n|---|---|---|---|\n")
+		b.WriteString("| Code | Severity | Condition | See |\n|---|---|---|---|\n")
 		for _, e := range entries {
 			if e.Package != src.dir {
 				continue

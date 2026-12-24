@@ -1,13 +1,19 @@
 name: site
 
-# Builds the website (site/) and checks its links. It publishes nothing.
+# Checks the language and the links of the documentation, builds the website (site/) and checks its links. It publishes
+# nothing.
 
 on:
   push:
     branches: [main]
-    paths: ['docs/**', 'site/**', '.github/workflows/site.yml']
+    paths: &paths
+      - 'README.md'
+      - 'docs/**'
+      - 'site/**'
+      - '.claude/skills/dkcp-site/**'
+      - '.github/workflows/site.yml'
   pull_request:
-    paths: ['docs/**', 'site/**', '.github/workflows/site.yml']
+    paths: *paths
 
 permissions:
   contents: read
@@ -29,6 +35,9 @@ jobs:
           # Each page is dated by the last commit of its file.
           fetch-depth: 0
           persist-credentials: false
+      - uses: extractions/setup-just@53165ef7e734c5c07cb06b3c8e7b647c5aa16db3  # v4
+      - run: just docs-check
+        working-directory: .
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115  # v6.1.1
         with:
           package_json_file: site/package.json

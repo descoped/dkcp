@@ -69,18 +69,18 @@ const GuardedTermLength = 3
 // The match reasons: the places a term was found. A result lists them
 // sorted.
 const (
-	// ReasonAlias: a term matched an alias of the unit.
+	// ReasonAlias: a query term matched an alias of the unit.
 	ReasonAlias = "alias"
-	// ReasonID: a term matched the unit's id.
+	// ReasonID: a query term matched the id of the unit.
 	ReasonID = "id"
-	// ReasonIntent: a term matched the unit's intent.
+	// ReasonIntent: a query term matched the intent of the unit.
 	ReasonIntent = "intent"
-	// ReasonPath: a term matched the unit's path.
+	// ReasonPath: a query term matched the path of the unit.
 	ReasonPath = "path"
-	// ReasonSemantic: the unit has a place in the semantic ranking of
-	// ScorerHybrid. No other scorer gives it.
+	// ReasonSemantic: the unit is in the semantic ranking of ScorerHybrid. No
+	// other scorer returns this reason.
 	ReasonSemantic = "semantic"
-	// ReasonTrigger: a term matched one of the unit's triggers.
+	// ReasonTrigger: a query term matched a trigger of the unit.
 	ReasonTrigger = "trigger"
 )
 
@@ -89,108 +89,111 @@ const (
 // predicate has the code of the first in the order of this list; that order
 // decides the code only, never the result.
 const (
-	// ExcludedPathInvalid: the unit's path is written and was refused, such
-	// as one that leaves the directory of the manifest. There is nothing to
-	// load, so the unit is never returned.
+	// ExcludedPathInvalid: the path of the unit was rejected, for example
+	// because it leaves the manifest directory. No content can be loaded, so the
+	// unit is never returned.
 	ExcludedPathInvalid = "path_invalid"
-	// ExcludedAudience: the unit's audience does not include the request's.
+	// ExcludedAudience: the audience of the unit does not include the requested
+	// audience.
 	ExcludedAudience = "audience"
-	// ExcludedScope: the unit's scope is not the request's.
+	// ExcludedScope: the scope of the unit differs from the requested scope.
 	ExcludedScope = "scope"
-	// ExcludedKind: the unit's kind is not the request's.
+	// ExcludedKind: the kind of the unit differs from the requested kind.
 	ExcludedKind = "kind"
-	// ExcludedFormat: the unit's format is not the request's.
+	// ExcludedFormat: the format of the unit differs from the requested format.
 	ExcludedFormat = "format"
 	// ExcludedDeprecated: the unit is deprecated.
 	ExcludedDeprecated = "deprecated"
-	// ExcludedSensitivity: the unit's sensitivity is above the ceiling.
+	// ExcludedSensitivity: the sensitivity of the unit exceeds the ceiling.
 	ExcludedSensitivity = "sensitivity"
-	// ExcludedSensitivityUnknown: a ceiling is set and the unit declares no
-	// sensitivity, or one outside the vocabulary.
+	// ExcludedSensitivityUnknown: a sensitivity ceiling is set, and the unit
+	// declares no sensitivity or an unknown one.
 	ExcludedSensitivityUnknown = "sensitivity_unknown"
-	// ExcludedCapabilities: the unit requires a capability the agent lacks,
-	// or something it requires cannot be read.
+	// ExcludedCapabilities: the unit requires a capability that the agent does
+	// not have, or its requirements cannot be read.
 	ExcludedCapabilities = "capabilities"
-	// ExcludedStale: the unit is stale by its freshness policy.
+	// ExcludedStale: the unit is stale under its freshness policy.
 	ExcludedStale = "stale"
-	// ExcludedOutsideValidity: the evaluation date is outside the unit's
-	// validity window.
+	// ExcludedOutsideValidity: the evaluation date is outside the validity
+	// window of the unit.
 	ExcludedOutsideValidity = "outside_validity"
-	// ExcludedNoMatch: terms were given and the unit scored 0. Under
-	// ScorerHybrid it has no place in the semantic ranking either.
+	// ExcludedNoMatch: the query has terms, and the score of the unit is 0. With
+	// ScorerHybrid, the unit is not in the semantic ranking either.
 	ExcludedNoMatch = "no_match"
 	// ExcludedNotForStrict: a not_for entry matched and not_for_strict is
 	// true.
 	ExcludedNotForStrict = "not_for_strict"
-	// ExcludedNotForUnreadable: terms were given, not_for_strict is true,
-	// and the unit's not_for or one of its entries cannot be read, so it is
-	// not known whether it matches.
+	// ExcludedNotForUnreadable: the query has terms, not_for_strict is true, and
+	// the not_for value of the unit or one of its entries cannot be read, so it
+	// is unknown whether it matches.
 	ExcludedNotForUnreadable = "not_for_unreadable"
-	// ExcludedSuperseded: the unit's superseded_by successor is selectable:
-	// active at the evaluation date and for the request's audience.
+	// ExcludedSuperseded: the unit that superseded_by refers to is selectable:
+	// active at the evaluation date and for the requested audience.
 	ExcludedSuperseded = "superseded"
 	// ExcludedEstimateMissing: a budget is set, on_missing_estimate is
 	// exclude, and the unit declares neither token_estimate nor size_bytes.
 	ExcludedEstimateMissing = "estimate_missing"
-	// ExcludedOverBudget: the unit did not fit the remaining budget. A unit
+	// ExcludedOverBudget: the unit exceeds the remaining token budget. A unit
 	// that was replaced by its summary has this code too.
 	ExcludedOverBudget = "over_budget"
-	// ExcludedLimit: the unit ranked below the limit.
+	// ExcludedLimit: the unit ranks below the result limit.
 	ExcludedLimit = "limit"
 )
 
 // The error codes of a request that is refused.
 const (
-	// CodeTemporalQueryConflict: include_all_temporal together with an as_of
-	// other than today (SPEC §15.13).
+	// CodeTemporalQueryConflict: the request combines include_all_temporal with
+	// an as_of other than today (SPEC §15.13).
 	CodeTemporalQueryConflict = "temporal_query_conflict"
-	// CodeRequestInvalid: the request could not be read as a request object
-	// in JSON, or a field of it is written as "" (see ParseRequest).
+	// CodeRequestInvalid: the request is not a JSON request object, exceeds 64
+	// KiB (MaxRequestBytes), or sets a field to "" (see ParseRequest).
 	CodeRequestInvalid = "request_invalid"
-	// CodeManifestMissing: there is no manifest to query.
+	// CodeManifestMissing: no manifest was given.
 	CodeManifestMissing = "manifest_missing"
 	// CodeNowMissing: the request has no evaluation time.
 	CodeNowMissing = "now_missing"
 	// CodeNowInvalid: the evaluation time is outside the years 0000 to 9999
 	// in UTC.
 	CodeNowInvalid = "now_invalid"
-	// CodeTooManyTerms: more than MaxTerms terms.
+	// CodeTooManyTerms: the query has more than 64 terms (MaxTerms).
 	CodeTooManyTerms = "too_many_terms"
-	// CodeTermTooLong: a term longer than MaxTermLength.
+	// CodeTermTooLong: a term exceeds 256 Unicode code points (MaxTermLength).
 	CodeTermTooLong = "term_too_long"
-	// CodeTermInvalid: a term that is not valid UTF-8.
+	// CodeTermInvalid: a term is not valid UTF-8.
 	CodeTermInvalid = "term_invalid"
-	// CodeSensitivityMaxUnknown: sensitivity_max outside the vocabulary.
+	// CodeSensitivityMaxUnknown: sensitivity_max is not a defined sensitivity
+	// level.
 	CodeSensitivityMaxUnknown = "sensitivity_max_unknown"
-	// CodeBudgetNegative: a negative max_token_budget.
+	// CodeBudgetNegative: max_token_budget is negative.
 	CodeBudgetNegative = "max_token_budget_negative"
-	// CodeLimitNegative: a negative limit.
+	// CodeLimitNegative: the limit is negative.
 	CodeLimitNegative = "limit_negative"
-	// CodeOnMissingEstimateUnknown: on_missing_estimate outside its three
-	// values.
+	// CodeOnMissingEstimateUnknown: on_missing_estimate is not include,
+	// size_bytes or exclude.
 	CodeOnMissingEstimateUnknown = "on_missing_estimate_unknown"
-	// CodeTooManyCapabilities: more than MaxCapabilities capabilities.
+	// CodeTooManyCapabilities: the request has more than 1,024 capabilities
+	// (MaxCapabilities).
 	CodeTooManyCapabilities = "too_many_capabilities"
-	// CodeFederationScopeUnknown: federation_scope outside its two values.
+	// CodeFederationScopeUnknown: federation_scope is not local or declared.
 	CodeFederationScopeUnknown = "federation_scope_unknown"
 	// CodeAsOfInvalid: as_of is neither a date nor an RFC 3339 datetime.
 	CodeAsOfInvalid = "as_of_invalid"
 	// CodeScorerUnknown: scorer is not baseline, guarded or hybrid.
 	CodeScorerUnknown = "scorer_unknown"
-	// CodeSemanticMissing: the scorer is hybrid and the request has no semantic
-	// input. The engine never answers with another scorer in its place.
+	// CodeSemanticMissing: the scorer is hybrid, and the request has no semantic
+	// input. The engine does not fall back to another scorer.
 	CodeSemanticMissing = "semantic_missing"
-	// CodeSemanticInvalid: the semantic input has no cut-off, a similarity that
-	// is not a number from -1 to 1 or one for a unit that the manifest does not
-	// have; or it came without search terms or with a scorer that does not use
-	// it.
+	// CodeSemanticInvalid: the semantic input has no minimum similarity, a
+	// similarity that is not a number from -1 to 1, or a similarity for a unit
+	// that is not in the manifest. The code also applies to semantic input
+	// without query terms or with a scorer that does not use it.
 	CodeSemanticInvalid = "semantic_invalid"
-	// CodeSemanticScope: the scorer is hybrid under federation_scope: declared.
-	// The similarities name units of the local manifest only, and the units of
-	// the others would rank lower for want of a number.
+	// CodeSemanticScope: the scorer is hybrid, and federation_scope is declared.
+	// The similarities cover only units of the local manifest, so units of other
+	// manifests would rank lower.
 	CodeSemanticScope = "semantic_scope_unsupported"
-	// CodeQuestionTooLong: the text given to SplitQuestion is longer than
-	// MaxQuestionBytes.
+	// CodeQuestionTooLong: the text given to SplitQuestion exceeds 8 KiB
+	// (MaxQuestionBytes).
 	CodeQuestionTooLong = "question_too_long"
 	// CodeQuestionInvalid: the text given to SplitQuestion is not valid
 	// UTF-8.

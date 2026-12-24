@@ -29,7 +29,7 @@ func readConfig(t *testing.T) map[string]any {
 
 // TestNothingCanBeUploaded holds the configuration to building only, also
 // when somebody runs GoReleaser without --snapshot and with a token. The
-// release workflow (docs/packaging.md, "Not there yet") changes this test
+// release workflow (docs/packaging.md, "Not yet available") changes this test
 // on purpose.
 func TestNothingCanBeUploaded(t *testing.T) {
 	config := readConfig(t)

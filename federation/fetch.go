@@ -98,24 +98,25 @@ func (e *FetchError) Unwrap() error { return e.Err }
 
 // Causes of a FetchError that no lower layer has a code for.
 const (
-	// CauseContentCoding: the body was served in a content coding, such as
-	// gzip, that was not asked for. The bytes are then not the manifest's.
+	// CauseContentCoding: the response body has a content coding that was not
+	// requested, such as gzip, so the bytes are not those of the manifest.
 	CauseContentCoding = "content_coding"
-	// CauseBodyIncomplete: the connection ended before the body did.
+	// CauseBodyIncomplete: the connection closed before the response body was
+	// complete.
 	CauseBodyIncomplete = "body_incomplete"
-	// CauseContextCanceled: the source is StateCancelled because the context
+	// CauseContextCanceled: the source has StateCancelled, because the context
 	// was cancelled.
 	CauseContextCanceled = "context_canceled"
-	// CauseContextDeadline: the source is StateCancelled because the
-	// deadline of the context passed.
+	// CauseContextDeadline: the source has StateCancelled, because the deadline
+	// of the context passed.
 	CauseContextDeadline = "context_deadline_exceeded"
 	// CauseTimeout: the fetch passed the per-fetch timeout. It has the
 	// text of the timeout code of package netguard.
 	CauseTimeout = netguard.CodeTimeout
-	// CauseNoClient: the HTTPFetcher was not made by NewHTTPFetcher and has
+	// CauseNoClient: the HTTPFetcher was not created by NewHTTPFetcher and has
 	// no client. No request was made.
 	CauseNoClient = "fetcher_without_client"
-	// CauseFinalURL: a Fetcher reported a final URL that is not https.
+	// CauseFinalURL: a Fetcher returned a final URL that does not use HTTPS.
 	CauseFinalURL = "final_url_invalid"
 )
 

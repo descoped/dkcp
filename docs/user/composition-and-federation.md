@@ -1,24 +1,24 @@
 ---
 title: "Composition and federation"
-description: "Use several Knowledge Context Protocol (KCP) manifests together: include local ones, or refer to other projects."
+description: "Include units from other Knowledge Context Protocol (KCP) manifests, or reference independent manifests."
 order: 120
 ---
 
 # Composition and federation
 
-A Knowledge Context Protocol (KCP) manifest can use the units, its entries for documents, of other manifests in two
-ways:
+Composition includes the units of other Knowledge Context Protocol (KCP) manifests in the same file tree. Federation
+references independent manifests, each with its own signature and [trust tier](signing.md#trust-tiers).
 
 | | Composition | Federation |
 |---|---|---|
 | Field | `composition` | `manifests` |
-| Use it for | manifests in the same project | manifests of other projects |
-| Result | one manifest with all units | separate manifests, each with its own trust tier |
-| Used by default | yes | no, only with `--federation-scope declared` |
+| Use case | manifests in the same project | manifests of other projects |
+| Result | one composed manifest | separate manifests, each with its own trust tier |
+| Default | enabled | disabled; enable with `--federation-scope declared` |
 
-## Include a manifest
+## Composition
 
-This manifest includes the manifest of the directory `platform`:
+This manifest includes `platform/knowledge.yaml`:
 
 ```yaml
 composition:
@@ -49,28 +49,34 @@ terms: "who", "do", "i", "call", "in", "an", "outage"
 ...
 ```
 
-- `as` adds a prefix to the ids of the included units.
-- `overrides` replaces fields of an included unit, and `excludes` removes a unit.
-- `source` must be inside the directory of the main manifest. `--root <directory>` allows a larger directory.
+| Field | Effect |
+|---|---|
+| `source` | path of the included manifest; must be inside the directory of the main manifest, or inside `--root <directory>` |
+| `as` | namespace prefix for the IDs of the included units |
+| `overrides` | replaces fields of an included unit |
+| `excludes` | removes an included unit |
 
-### Pin the included manifest
+## Include integrity
 
-Always set `manifest_hash`. Your [signature](signing.md) covers only your own manifest. The hash protects the
-included one:
+Set `manifest_hash` for every include. The [signature](signing.md) of the main manifest covers only that manifest. The
+hash extends the integrity check to the included manifest:
 
 | `manifest_hash` | Effect |
 |---|---|
-| matches | the included units have the same trust tier as your manifest |
-| missing | if your manifest is `trusted`, the included units are not served and not loadable; otherwise they are `unsigned` |
+| matches | the included units have the trust tier of the main manifest |
+| missing | If the main manifest is `trusted`, the included units are not served and not load-eligible. In every other tier, they have the tier `unsigned`. |
 | does not match | the command fails with `composition_integrity_failed` |
 
-Compute it with `dkcp hash platform/knowledge.yaml`, and update it after every change to that file. The hash covers the
-included manifest and not its documents, so run `dkcp sync --write` in its directory first.
+Compute the hash with `dkcp hash platform/knowledge.yaml`, and update it after every change to that file. The hash
+covers the included manifest, not its documents. Run `dkcp sync --write` in the directory of the included manifest
+first.
 
-Run `dkcp check` in [CI](ci.md). It exits with code 1 when `manifest_hash` does not match. `dkcp validate` and
-`dkcp sign` do not read included manifests, so they do not find a wrong hash.
+Run `dkcp check` in [CI](ci.md). It exits with code 1 on a `manifest_hash` mismatch. `dkcp validate` and `dkcp sign` do
+not read included manifests, so they do not detect a mismatch.
 
-## Refer to other projects
+## Federation
+
+The `manifests` block declares the federated manifests:
 
 ```yaml
 manifests:
@@ -82,8 +88,8 @@ manifests:
     version_pin: "1.4.0"
 ```
 
-`local_mirror` is a copy of the manifest inside your project. When the file exists, dkcp reads it and never requests
-`url`. `dkcp federation` shows the state of each manifest:
+`local_mirror` is a copy of the manifest inside the project. If the file exists, dkcp reads it and never requests `url`.
+`dkcp federation` reports the state of each manifest:
 
 ```console
 $ dkcp federation
@@ -99,12 +105,12 @@ knowledge.yaml: 1 manifest declared, 1 read; the tier of the manifest is unsigne
    tier:          unsigned
 ```
 
-`version_policy` sets how `version_pin` is compared: `exact`, `minimum`, or `compatible` (the same major version), which
-is the default.
+`version_policy` sets the comparison with `version_pin`: `exact`, `minimum` or `compatible` (same major version).
+Default: `compatible`.
 
-### Search and serve them
+## Federated queries
 
-`--federation-scope declared` adds the units of these manifests to `dkcp query` and `dkcp mcp`:
+`--federation-scope declared` adds the units of federated manifests to `dkcp query` and `dkcp mcp`:
 
 ```console
 $ dkcp query --federation-scope declared --limit 1 "how do I reach the platform team"
@@ -120,40 +126,43 @@ terms: "how", "do", "i", "reach", "the", "platform", "team"
 ...
 ```
 
-Each manifest has the trust tier of its own signature. Your signature does not cover it. When a manifest cannot be used,
-the result has the warning `federation_scope_partial`, or `federation_scope_local` when none could be used.
+The trust tier of a federated manifest is evaluated from its own signature. The signature of the declaring manifest does
+not cover it. If a federated manifest cannot be used, the result has the warning `federation_scope_partial`, or
+`federation_scope_local` if none can be used.
 
-The [MCP server](mcp-server.md) reads only local mirrors. It returns the content of a unit only when the unit has a
-content hash and the file next to the mirror matches it. So copy the documents too, and give each mirror its own
-directory.
+The [MCP server](mcp-server.md) reads only local mirrors. It returns the content of a unit only if the unit has a
+content hash and the file next to the mirror matches it. Copy the documents together with the manifest, and use a
+separate directory for each mirror.
 
-### Fetch over HTTPS
+## Remote fetch
 
-`dkcp federation --fetch` and `dkcp query --federation-scope declared --fetch` request the `url` of each manifest that
-has no local mirror. Only the manifest and its signature file are fetched, not the documents.
+`dkcp federation --fetch` and `dkcp query --federation-scope declared --fetch` request the `url` of each manifest
+without a local mirror. They fetch the manifest and its signature file, not the documents.
 
-A manifest decides which hosts are contacted, so your manifest must have the trust tier `trusted`. Otherwise nothing is
-requested, and the cause is `fetch_not_allowed`. The address must use HTTPS and must not be in a private network.
+The declaring manifest determines which hosts are contacted. Requirements:
+
+- The declaring manifest is valid and has the trust tier `trusted`. Otherwise dkcp sends no request and reports
+  `fetch_not_allowed`.
+- The URL uses HTTPS and resolves to a public address, not to a private network.
 
 ## Errors
 
-| Code | Cause and fix |
-|---|---|
-| `composition_integrity_failed` | The included manifest changed. Review the change and update `manifest_hash`. |
-| `path_escapes_root` | `source` is outside the directory. Use `--root`. |
-| `composition_remote_unsupported` | `source` is a URL. Copy the manifest into the project. |
-| `unit_include_unverified` | The include has no `manifest_hash`, and your manifest is trusted. Add the hash. |
-| `version_pin_not_satisfied` | The mirror has another version than `version_pin` allows. |
-| `unit_hash_required` | The unit in the mirror has no content hash. Its project must run `dkcp sync --write`. |
+| Code | Cause | Fix |
+|---|---|---|
+| `composition_integrity_failed` | the included manifest changed | review the change and update `manifest_hash` |
+| `path_escapes_root` | `source` is outside the root directory | set `--root` |
+| `composition_remote_unsupported` | `source` is a URL | copy the manifest into the project |
+| `unit_include_unverified` | the include has no `manifest_hash`, and the main manifest is trusted | set `manifest_hash` |
+| `version_pin_not_satisfied` | the version of the federated manifest does not satisfy `version_pin`; queries still use the manifest, and `dkcp federation` exits with code 1 | update the mirror or `version_pin` |
+| `unit_hash_required` | the unit in the mirror has no content hash | run `dkcp sync --write` in the source project |
 
-The warning `composition_root_not_carried` for `hints.unit_count` or `hints.total_token_estimate` needs no action. The
-totals of your manifest do not include the included units.
+The warning `composition_root_not_carried` for `hints.unit_count` or `hints.total_token_estimate` requires no action.
+The totals of the main manifest do not count the included units.
 
-## Limits
+## Limitations
 
-- `dkcp federation` reads one level by default, and up to 5 with `--depth`. `--federation-scope declared` reads one.
-- At most 50 manifests are read, with at most 1 MiB and 10 seconds for each.
-- [Rollback protection](signing.md) does not apply to federated manifests.
-- Skills and playbooks of an included manifest are never served or loadable.
-
-Not supported: including a manifest from a URL, and checking `expected_signer` of an include. Use `manifest_hash`.
+- `dkcp federation` reads one level by default; `--depth` sets up to 5. `--federation-scope declared` reads one level.
+- Maximum: 50 manifests, with 1 MiB and 10 seconds per manifest.
+- [Rollback protection](signing.md#rollback-protection) does not apply to federated manifests.
+- Skills and playbooks from included manifests are never served or load-eligible.
+- Not supported: remote includes, and verification of `expected_signer`. Use `manifest_hash`.

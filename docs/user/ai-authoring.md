@@ -1,14 +1,13 @@
 ---
-title: "AI-assisted authoring"
-description: "Generate intent, triggers, not_for and summaries for a Knowledge Context Protocol (KCP) manifest with an AI model."
+title: "LLM-assisted authoring"
+description: "Generate unit fields and summaries for a Knowledge Context Protocol (KCP) manifest with an LLM."
 order: 60
 ---
 
-# AI-assisted authoring
+# LLM-assisted authoring
 
-`dkcp draft`, `dkcp review` and `dkcp summarize` use an AI model to write fields and summaries for a Knowledge Context
-Protocol (KCP) manifest. The model reads the document of a unit, which is one entry in `knowledge.yaml`. You review the
-result before you accept it.
+`dkcp draft`, `dkcp review` and `dkcp summarize` generate unit fields and summaries for a Knowledge Context Protocol
+(KCP) manifest with an LLM. A generated [unit](../glossary.md) has a review marker until `dkcp accept` removes it.
 
 ```console
 $ export DKCP_PROVIDER=anthropic DKCP_MODEL=<model>
@@ -19,34 +18,36 @@ knowledge.yaml: unit docs-rollback (docs/rollback.md): would send
 knowledge.yaml: a dry run; 3 calls with 16205 bytes would be sent to anthropic, model <model>
 ```
 
-`--dry-run` needs no API key and sends nothing.
+`--dry-run` requires no API key and sends no data.
 
-## Configure a provider
+## Provider configuration
 
-There is no default provider. Name one with environment variables or flags:
+There is no default provider. Set the provider with environment variables or flags:
 
 | Variable | Flag | Value |
 |---|---|---|
 | `DKCP_PROVIDER` | `--provider` | `openai`, `anthropic`, `gemini`, `openrouter` or `openai_compatible` |
-| `DKCP_MODEL` | `--model` | the name of the model |
-| `DKCP_BASE_URL` | `--base-url` | the address of the server; required for `openai_compatible` |
-| `DKCP_KEY_ENV` | `--key-env` | the name of the variable that holds the API key |
+| `DKCP_MODEL` | `--model` | model ID |
+| `DKCP_BASE_URL` | `--base-url` | base URL; required for `openai_compatible` |
+| `DKCP_KEY_ENV` | `--key-env` | name of the environment variable with the API key |
 
-With `--provider`, the four variables are ignored, so give `--model` too.
+With `--provider`, dkcp ignores all four variables. Set `--model` too.
 
-By default, the API key is read from `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `GEMINI_API_KEY` (or `GOOGLE_API_KEY`) or
+Default API key variables: `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `GEMINI_API_KEY` (or `GOOGLE_API_KEY`) and
 `OPENROUTER_API_KEY`. For a local server with an OpenAI-compatible API, use `openai_compatible`:
 
 ```sh
 export DKCP_PROVIDER=openai_compatible DKCP_BASE_URL=http://localhost:8099/v1 DKCP_MODEL=<model>
 ```
 
-The examples below ran against a local test server that returns fixed answers. They show the output format, not the
-quality of a model.
+The examples below use a local test server with fixed responses. They show the output format, not the output quality of
+an LLM.
 
-## Generate fields
+## Draft unit fields
 
-`dkcp draft` takes the units that `dkcp init` created and nobody has reviewed, or the units that you name:
+`dkcp draft` generates `intent`, `triggers`, `not_for`, `kind`, `audience`, `scope` and `depends_on`. See [Manifest
+format](manifest.md) for these fields. Without arguments, it processes the unreviewed units that `dkcp init` created.
+Unit IDs select specific units:
 
 ```console
 $ dkcp draft docs-rollback
@@ -59,22 +60,21 @@ knowledge.yaml: unit docs-rollback: not_for: (none) -> ["Deploying a new version
 knowledge.yaml: 5 changes, not written; write with --write
 ```
 
-The model proposes `intent`, `triggers`, `not_for`, `kind`, `audience`, `scope` and `depends_on`.
-[Write a manifest](manifest.md) explains these fields.
-
 1. Run `dkcp draft --write` to write the changes. It uses the cached responses of the first run.
-2. Read each unit and correct it. Written units have the marker `x-dkcp-review: draft`.
+2. Review and correct each unit. Written units have the marker `x-dkcp-review: draft`.
 3. Run `dkcp accept <unit>` to remove the marker.
 
-`dkcp check --strict` fails while a unit has a marker, so [CI](ci.md) can find units that nobody has reviewed.
+`dkcp check --strict` exits with code 1 while a unit has a review marker. Use it in [CI](ci.md) to detect unreviewed
+units.
 
 ## Review changed documents
 
-When a document changes, `dkcp sync --write` marks its unit with `x-dkcp-review: changed`. `dkcp review` then checks
-whether the fields still describe the document:
+`dkcp sync --write` marks the unit of a changed document with `x-dkcp-review: changed`. `dkcp review` sends the document
+and the current fields of these units to the LLM:
 
-- If they do, dkcp changes nothing and prints the `dkcp accept` command to run after you have read the document.
-- If they do not, dkcp prints new fields. `--write` writes them as a draft.
+- If the fields still match the document, dkcp changes nothing and prints the `dkcp accept` command. Read the document
+  before you run it.
+- If they do not match, dkcp prints new fields. `--write` writes them as a draft.
 
 ```console
 $ dkcp review
@@ -84,22 +84,29 @@ knowledge.yaml: unit docs-deploy: triggers: ["deploy","release","health check"] 
 ...
 ```
 
-## Summarise long documents
+## Summary units
 
-`dkcp summarize` writes a summary of each document of 2,000 tokens or more. `--min-tokens` changes the limit, and you
-can also name units. One token is estimated as four bytes.
+`dkcp summarize` generates a summary of each document of at least 2,000 tokens. `--min-tokens` sets another threshold.
+Unit IDs select specific units. Token counts are estimates: four bytes per token.
 
-With `--write`, the summary of `docs-deploy` is stored in `.kcp/summaries/docs-deploy.md`. The manifest gets a unit
-`docs-deploy-summary`, which has the same access rules as the document and is marked as a draft. A
-[query](query.md) with a token budget returns the summary when the document does not fit.
+With `--write`, dkcp stores the summary of `docs-deploy` in `.kcp/summaries/docs-deploy.md` and adds the unit
+`docs-deploy-summary` to the manifest. The summary unit has the access rules of the document and the marker
+`x-dkcp-review: draft`. A [query](query.md) with a token budget returns the summary if the document does not fit.
 
-## What is sent
+## Data sent to the provider
 
-Each request contains the document, up to 24,000 bytes, and the headings of the rest. `draft` and `review` also send the
-`id` and `intent` of the other units. dkcp prints the provider and the units before the first request.
+Each request contains the first 24,000 bytes of the document. For a longer Markdown document, it also contains the
+headings of the rest. `draft` and `review` also send the `id` and `intent` of the other units, without the `intent` of
+excluded units. dkcp prints the provider and the units before the first request.
 
-A unit is not sent when the manifest restricts it, for example with `sensitivity: confidential`, `access: restricted`,
-`indexing: no-train` or a processing restriction such as `no-external-llm`:
+A unit is excluded if the manifest declares any of these, or an invalid value in one of the fields:
+
+- `sensitivity: confidential` or `restricted`
+- `access: restricted`
+- `indexing: none`, `no-train` or `read-only`, or `read`, `train` or `share-externally` in `indexing.deny`
+- any processing restriction, such as `no-external-llm`
+- a required approval, or denied read access
+- for `dkcp summarize`: `authority.summarize: denied` or `requires_approval`, or `summarise` in `indexing.deny`
 
 ```console
 $ dkcp draft --dry-run docs-api
@@ -108,31 +115,36 @@ knowledge.yaml: unit docs-api (docs/api.md): held back
 ...
 ```
 
-`--include-sensitive docs-api` sends the unit anyway. It does not override `read_denied` or `summarize_denied`; for
-these, the manifest must change. [Access control](access-control.md) describes the fields.
+`--include-sensitive docs-api` sends the unit anyway. It does not override `read_denied` or `summarize_denied`. For
+these, change the manifest. See [Access control](access-control.md) for the fields.
 
-## Cost and cache
+## Cost and caching
 
-- `--max-calls` limits the number of requests in one run. The default is 50.
-- Responses are cached in `dkcp/author` in your user cache directory. `--no-cache` turns the cache off.
-- Responses for units with the restriction `no-logging`, or whose `indexing` denies `cache-permanently`, are not cached.
+- `--max-calls` limits the number of requests per run. Default: 50.
+- Responses are cached in `dkcp/author` in the user cache directory. `--no-cache` disables the cache.
+- Responses are not cached for units with the restriction `no-logging` or with `cache-permanently` in `indexing.deny`.
 
 ## Errors
 
-| Code | Cause and fix |
+| Code | Cause | Fix |
+|---|---|---|
+| `not_configured` | the provider, model or API key is missing | set the value named in the message |
+| `max_calls` | the run reached `--max-calls` | run the command again with a higher limit |
+| `malformed_output` | the response does not match the required schema | set `--coerce-tool-use` or use another LLM |
+| `provider_transient` | the request failed, for example because the server is unreachable | retry later |
+| `draft_field_kept` | the generated value would widen access, so it was not written | edit the field manually if the value is correct |
+
+dkcp validates each response and rejects invalid ones as a whole. The unit does not change.
+
+| Exit code | Meaning |
 |---|---|
-| `not_configured` | No provider, model or API key is configured. The message says which one is missing. |
-| `max_calls` | The run reached `--max-calls`. Run the command again with a higher limit. |
-| `malformed_output` | The response does not follow the required format. Try `--coerce-tool-use` or another model. |
-| `provider_transient` | The request failed, for example because the server cannot be reached. Try again later. |
-| `draft_field_kept` | The new value would give more access, so it was not written. Edit the field yourself if it is correct. |
+| 0 | all units were processed |
+| 1 | a unit was excluded or has an unknown ID, a response was rejected, or the manifest is invalid |
+| 2 | the command failed, or a request failed or was not sent; exit code 1 has precedence |
 
-A response that fails a check is rejected as a whole, and the unit does not change. Exit code 1 means that at least one
-unit was not sent or its response was rejected. Exit code 2 means that the command or a request failed.
-
-## Limits
+## Limitations
 
 - A generated `intent` can be wrong. Read the document before you accept the unit.
-- The model writes with the words of the document. Add the words that people use to `triggers`, and test them with
+- Generated `triggers` use the vocabulary of the document. Add the terms that users search for, and test them with
   [retrieval evaluation](evaluation.md).
-- Writing the manifest makes its signature invalid. [Sign](signing.md) after the review.
+- Writing the manifest invalidates its signature. [Sign](signing.md) it again after the review.

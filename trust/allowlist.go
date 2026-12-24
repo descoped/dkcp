@@ -36,56 +36,68 @@ const (
 const (
 	// CodeAllowlistNotMapping (error): the top level of the file is not a mapping.
 	CodeAllowlistNotMapping diag.Code = "allowlist_not_mapping"
-	// CodeAllowlistUnknownMember (error): the file, an entry or a scope has a member this package does not know.
-	// A misspelled scope would otherwise allowlist the key for every origin, and a member of a later format, such
-	// as a revocation, would be ignored.
+	// CodeAllowlistUnknownMember (error): the file, an entry or a scope has an
+	// unknown member. A misspelled scope would allowlist the key for every
+	// origin, and a member of a later format, such as a revocation, would be
+	// ignored.
 	CodeAllowlistUnknownMember diag.Code = "allowlist_unknown_member"
-	// CodeAllowlistVersionUnsupported (error): version is written and is not 1.
+	// CodeAllowlistVersionUnsupported (error): the version field is present and
+	// is not 1.
 	CodeAllowlistVersionUnsupported diag.Code = "allowlist_version_unsupported"
-	// CodeAllowlistKeysNotList (error): keys is not a list.
+	// CodeAllowlistKeysNotList (error): the keys field is not a list.
 	CodeAllowlistKeysNotList diag.Code = "allowlist_keys_not_list"
-	// CodeAllowlistTooManyKeys (error): keys has more than [MaxAllowlistKeys] entries.
+	// CodeAllowlistTooManyKeys (error): the keys list has more than 1,024
+	// entries ([MaxAllowlistKeys]).
 	CodeAllowlistTooManyKeys diag.Code = "allowlist_too_many_keys"
-	// CodeAllowlistEntryNotMapping (error): an entry of keys is not a mapping.
+	// CodeAllowlistEntryNotMapping (error): an entry of the keys list is not a
+	// mapping.
 	CodeAllowlistEntryNotMapping diag.Code = "allowlist_entry_not_mapping"
-	// CodeAllowlistDuplicateKeyID (error): two entries have the same key_id. The allowlist maps a key id to one
-	// key (SPEC.md §16.2); with two, which one applies would depend on their order.
+	// CodeAllowlistDuplicateKeyID (error): two entries have the same key_id. The
+	// allowlist maps a key id to one key (SPEC §16.2), and the result would
+	// depend on the order of the entries.
 	CodeAllowlistDuplicateKeyID diag.Code = "allowlist_duplicate_key_id"
-	// CodeAllowlistScopeInvalid (error): scope is not a mapping with a domains list of non-empty strings.
-	// A scope limits a key and pins an origin, so one that cannot be read is never guessed.
+	// CodeAllowlistScopeInvalid (error): the scope of an entry is not a mapping
+	// with a domains list of non-empty strings. An unreadable scope is always an
+	// error, because a scope limits a key and pins an origin.
 	CodeAllowlistScopeInvalid diag.Code = "allowlist_scope_invalid"
-	// CodeAllowlistPolicyInvalid (error): policy is not a mapping.
+	// CodeAllowlistPolicyInvalid (error): the policy field is not a mapping.
 	CodeAllowlistPolicyInvalid diag.Code = "allowlist_policy_invalid"
-	// CodeAllowlistRequireQuantumSafeNotBoolean (error): policy.require_quantum_safe is written and is not true or
-	// false. SPEC.md §16.2b: the verifier assigns failed and does not guess.
+	// CodeAllowlistRequireQuantumSafeNotBoolean (error):
+	// policy.require_quantum_safe is present and is not a boolean. The verifier
+	// assigns the tier failed (SPEC §16.2b).
 	CodeAllowlistRequireQuantumSafeNotBoolean diag.Code = "allowlist_require_quantum_safe_not_boolean"
 
-	// CodeAllowlistEntryIncomplete (warning): an entry has no key_id or no public_key, or one of them is not
-	// text. The entry matches nothing (SPEC.md §16.2a). Its scope still pins.
+	// CodeAllowlistEntryIncomplete (warning): an entry has no key_id or no
+	// public_key, or one of them is not a string. The entry matches nothing
+	// (SPEC §16.2a). Its scope still pins.
 	CodeAllowlistEntryIncomplete diag.Code = "allowlist_entry_incomplete"
-	// CodeAllowlistAlgorithmUnregistered (warning): an entry's algorithm is written and is not a registered name.
-	// The entry matches nothing (SPEC.md §16.2a). Its scope still pins.
+	// CodeAllowlistAlgorithmUnregistered (warning): the algorithm of an entry is
+	// present and is not registered. The entry matches nothing (SPEC §16.2a).
+	// Its scope still pins.
 	CodeAllowlistAlgorithmUnregistered diag.Code = "allowlist_algorithm_unregistered"
-	// CodeAllowlistPublicKeyEncoding (warning): an entry's public_key is not the canonical base64 of a key in the
-	// encoding of its algorithm, such as a hybrid key written without algorithm. The entry matches nothing
-	// (RFC-0032 §7, RFC-0033 §8). Its scope still pins.
+	// CodeAllowlistPublicKeyEncoding (warning): the public_key of an entry is
+	// not the canonical base64 encoding of a key for its algorithm, such as a
+	// hybrid key without algorithm. The entry matches nothing (RFC-0032 §7,
+	// RFC-0033 §8). Its scope still pins.
 	CodeAllowlistPublicKeyEncoding diag.Code = "allowlist_public_key_encoding"
-	// CodeAllowlistSharedComponentKey (warning): two entries hold the same Ed25519 key or the same ML-DSA key,
-	// as a whole key or as a component of a hybrid key (RFC-0033 §5.3).
+	// CodeAllowlistSharedComponentKey (warning): two entries contain the same
+	// Ed25519 key or the same ML-DSA key, as a whole key or as a component of a
+	// hybrid key (RFC-0033 §5.3).
 	CodeAllowlistSharedComponentKey diag.Code = "allowlist_shared_component_key"
-	// CodeAllowlistScopeEmpty (warning): an entry has a scope with no domains. The scope covers no origin, so the
-	// entry has standing nowhere and pins nothing.
+	// CodeAllowlistScopeEmpty (warning): the scope of an entry has no domains.
+	// It covers no origin, so the key is trusted for no origin and pins none.
 	CodeAllowlistScopeEmpty diag.Code = "allowlist_scope_empty"
-	// CodeAllowlistScopeNotNormalized (error): a scope domain has a form no derived origin has: a scheme,
-	// credentials, an upper-case host, a trailing slash, a .git suffix or white space. Scope matching is exact,
-	// so the domain would cover nothing and the pin its author meant would be missing without a word.
+	// CodeAllowlistScopeNotNormalized (error): a scope domain is not a
+	// normalized origin: it has a scheme, credentials, an upper-case host, a
+	// trailing slash, a .git suffix or white space. Scope matching is exact, so
+	// the domain would cover no origin and the intended pin would be missing.
 	CodeAllowlistScopeNotNormalized diag.Code = "allowlist_scope_not_normalized"
-	// CodeAllowlistPolicyUnknownMember (warning): policy has a member other than require_quantum_safe. It is
-	// ignored (SPEC.md §16.2b).
+	// CodeAllowlistPolicyUnknownMember (warning): the policy has a member other
+	// than require_quantum_safe. The member is ignored (SPEC §16.2b).
 	CodeAllowlistPolicyUnknownMember diag.Code = "allowlist_policy_unknown_member"
 
-	// CodeAllowlistEntryUnscoped (info): an entry has no scope. The key has standing for every origin and pins
-	// none.
+	// CodeAllowlistEntryUnscoped (info): an entry has no scope. The key is
+	// trusted for every origin and pins none.
 	CodeAllowlistEntryUnscoped diag.Code = "allowlist_entry_unscoped"
 
 	// CodeAllowlistUnreadable (error): the allowlist file exists and could not be read.

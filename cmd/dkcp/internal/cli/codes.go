@@ -9,166 +9,164 @@ package cli
 // mcpserver.
 // docs/diagnostics.md lists them all.
 const (
-	// CodeUsage: the arguments of the command are wrong: an unknown value
-	// of a flag, a flag that is missing, too many arguments.
+	// CodeUsage: the command arguments are invalid: an unknown flag value, a
+	// missing flag or too many arguments.
 	CodeUsage = "usage_error"
-	// CodeFileUnreadable: a file the command was told to read does not
-	// exist or cannot be opened or read.
+	// CodeFileUnreadable: an input file does not exist or cannot be opened or
+	// read.
 	CodeFileUnreadable = "file_unreadable"
-	// CodeFileNotRegular: a path the command was told to read names a
-	// directory, a device or a pipe, not a regular file.
+	// CodeFileNotRegular: a path given to the command is a directory, a device
+	// or a pipe, not a regular file.
 	CodeFileNotRegular = "file_not_regular"
-	// CodeFileTooLarge: a key file is larger than 16 KiB, so it is not
-	// read. A manifest over its limit has the code too_large of diag, and
-	// an envelope over its limit envelope_too_large of signature.
+	// CodeFileTooLarge: a key file exceeds 16 KiB and is not read. A manifest
+	// over its limit has the code too_large of diag, and an envelope over its
+	// limit envelope_too_large of signature.
 	CodeFileTooLarge = "file_too_large"
-	// CodeFileExists: a file the command must create exists already. A key
-	// file is never overwritten.
+	// CodeFileExists: the output file of dkcp init or dkcp keygen already
+	// exists. Neither command overwrites a file.
 	CodeFileExists = "file_exists"
 	// CodeWriteFailed: a file could not be created, written or renamed.
 	CodeWriteFailed = "write_failed"
-	// CodeLinkLeavesDirectory: the manifest is a symbolic link to a file that
-	// is not in the directory the manifest was named in. The commands that
-	// compare a manifest with its files, or write it, do not take one.
+	// CodeLinkLeavesDirectory: the manifest path is a symbolic link to a file in
+	// another directory. The commands that compare a manifest with its files, or
+	// write it, reject such a link.
 	CodeLinkLeavesDirectory = "link_leaves_directory"
-	// CodeFileChanged: the manifest was changed by something else between
-	// the moment the command read it and the moment it would have replaced
-	// it, so nothing was written.
+	// CodeFileChanged: another process changed a file between the read and the
+	// write of the command: the manifest, the file of test cases or the
+	// embedding index. Nothing was written.
 	CodeFileChanged = "file_changed"
-	// CodeOutputInHashedUnit: the file the sign or the render command would
-	// write lies inside the content of a unit that declares a content_hash,
-	// or is that content. Writing it would make the hash wrong.
+	// CodeOutputInHashedUnit: the output file of dkcp sign or dkcp render is, or
+	// is inside, the content of a unit that declares a content_hash. Writing it
+	// would invalidate the hash.
 	CodeOutputInHashedUnit = "output_in_hashed_unit"
-	// CodeTimeInvalid: the value of --now is not an RFC 3339 time, or that of
-	// render --as-of is neither one nor a date.
+	// CodeTimeInvalid: the value of --now is not an RFC 3339 time, or the value
+	// of --as-of (dkcp render, dkcp federation) is neither an RFC 3339 time nor
+	// a date.
 	CodeTimeInvalid = "time_invalid"
-	// CodeManifestInvalid: the manifest has a diagnostic of error severity,
-	// so the command refuses to work on it. The sign command refuses such a
-	// manifest unless --allow-invalid is given; hash --check cannot read its
-	// units.
+	// CodeManifestInvalid: the manifest has a diagnostic of error severity, so
+	// the command rejects it. The sign command accepts such a manifest only with
+	// --allow-invalid; hash --check cannot read its units.
 	CodeManifestInvalid = "manifest_invalid"
-	// CodeContentHashNotFresh: a content_hash the manifest declares does not
-	// verify against the content on disk, so the sign command refuses
-	// (SPEC.md:3507). Each unit that failed is listed with its own code.
+	// CodeContentHashNotFresh: a declared content_hash does not match the
+	// content on disk, so dkcp sign refuses to sign (SPEC.md:3507). Each failed
+	// unit is listed with its own code.
 	CodeContentHashNotFresh = "content_hash_not_fresh"
 	// CodeUnitsNotReviewed: a unit of the manifest has a review marker
-	// (x-dkcp-review), so no person has confirmed it as it is now. The sign
-	// command refuses such a manifest unless --allow-unreviewed is given.
+	// (x-dkcp-review) and is unreviewed. The sign command refuses the manifest.
+	// With --allow-unreviewed it signs and reports the code as a warning.
 	CodeUnitsNotReviewed = "units_not_reviewed"
 	// CodeUnitPathUnusable: a unit declares a content_hash and has no usable
-	// path, so there is no content to verify the hash against.
+	// path, so the hash cannot be verified.
 	CodeUnitPathUnusable = "unit_path_unusable"
-	// CodeKeyFilePermissive (warning): the private key file can be read by
-	// other users. Checked on Unix only; on Windows the file mode says
-	// nothing and the file is protected with an ACL.
+	// CodeKeyFilePermissive (warning): other users can read the private key
+	// file. The mode is checked on Unix only; on Windows an ACL protects the
+	// file and the file mode has no meaning.
 	CodeKeyFilePermissive = "key_file_permissive"
-	// CodeKeyIDDiffers (warning): the key id given to the sign command is
-	// not the trust.content_integrity.signing.key_id the manifest declares
-	// (SPEC.md:302).
+	// CodeKeyIDDiffers (warning): the key id given to dkcp sign differs from the
+	// trust.content_integrity.signing.key_id of the manifest (SPEC.md:302).
 	CodeKeyIDDiffers = "key_id_differs_from_manifest"
-	// CodeEnvelopeMissing: there is no signature envelope beside the
-	// manifest, so there is nothing to verify (SPEC §16.2a).
+	// CodeEnvelopeMissing: no signature envelope exists beside the manifest
+	// (SPEC §16.2a).
 	CodeEnvelopeMissing = "envelope_missing"
-	// CodeNoKeyGiven: the verify command was given no --key. It reports the
-	// structure of the envelope and gives no verdict: a signature checked
-	// against the key in its own envelope says nothing about who signed.
+	// CodeNoKeyGiven: the verify command has no --key. It reports the structure
+	// of the envelope and gives no verdict, because the key embedded in an
+	// envelope does not authenticate the signer.
 	CodeNoKeyGiven = "no_key_given"
 	// CodeKeyNotMatched: a signature is valid for the public key in its
-	// envelope, and that key is none of the keys given with --key.
+	// envelope, and no --key matches that key.
 	CodeKeyNotMatched = "key_not_matched"
-	// CodeEnvelopeNotVerified: this signature is valid, and another
-	// signature of the same envelope failed, so no signature of the
-	// envelope counts (SPEC §16.2a, "Additional signatures").
+	// CodeEnvelopeNotVerified: this signature is valid, but another signature of
+	// the same envelope failed, so no signature of the envelope counts (SPEC
+	// §16.2a, "Additional signatures").
 	CodeEnvelopeNotVerified = "envelope_not_verified"
-	// CodeSharedComponentKey (warning): two verified signatures of one
-	// envelope share an Ed25519 key or an ML-DSA key, so one key counts
-	// twice (RFC-0033 §5.3).
+	// CodeSharedComponentKey (warning): two verified signatures of one envelope
+	// share an Ed25519 key or an ML-DSA key, so one key counts twice (RFC-0033
+	// §5.3).
 	CodeSharedComponentKey = "shared_component_key"
-	// CodeNoResults: no unit of the manifest answers the query: no term
-	// matched, or every unit that matched was left out. Each unit is listed
-	// with the code of the step that removed it.
+	// CodeNoResults: no unit matches the query: no term matched, or every
+	// matching unit was excluded. Each unit is listed with its exclusion code.
 	CodeNoResults = "no_results"
-	// CodeEvalFileInvalid: the file of cases for the eval command has an
-	// error, or a case in it names a unit that the manifest does not have, so
-	// nothing was measured. Each error is listed with its own code.
+	// CodeEvalFileInvalid: the file of test cases has an error, or a test case
+	// refers to a unit that is not in the manifest. No test case was evaluated.
+	// Each error is listed with its own code.
 	CodeEvalFileInvalid = "eval_file_invalid"
-	// CodeThresholdMissed: a number that the eval command measured does not
-	// reach the threshold given for it.
+	// CodeThresholdMissed: a metric of dkcp eval does not meet its threshold: a
+	// hit rate is below the minimum, or the number of unwanted units exceeds the
+	// maximum.
 	CodeThresholdMissed = "threshold_missed"
-	// CodeThresholdNotMeasured: the eval command was given a threshold for a
-	// hit rate, and no case names a unit that should answer its question.
+	// CodeThresholdNotMeasured: the eval command has a hit rate threshold, and
+	// no test case has expect.
 	CodeThresholdNotMeasured = "threshold_not_measured"
-	// CodeUnitUnknown: no unit of the manifest has an id that a command was
-	// given: the authority command with --unit, or the commands that call a
-	// model (draft, review, summarize, eval generate, tune, index).
+	// CodeUnitUnknown: no unit of the manifest has the given id. The code
+	// applies to dkcp authority --unit and to the LLM commands (draft, review,
+	// summarize, eval generate, tune, index).
 	CodeUnitUnknown = "unit_unknown"
-	// CodeAllowlistInManifestTree: the allowlist named with --allowlist lies in
-	// the directory tree of the manifest it would judge. The tree is written by
-	// the party that is judged.
+	// CodeAllowlistInManifestTree: the --allowlist file is inside the directory
+	// tree of the manifest. The author of the manifest controls that tree and
+	// could change the allowlist.
 	CodeAllowlistInManifestTree = "allowlist_in_manifest_tree"
-	// CodeRollbackAcceptMismatch: --accept-rollback names the digest of
-	// another manifest than the one there is now. Nothing was accepted.
+	// CodeRollbackAcceptMismatch: the digest given with --accept-rollback does
+	// not match the current manifest. Nothing was accepted.
 	CodeRollbackAcceptMismatch = "rollback_accept_mismatch"
-	// CodeRenderDiffers: the file given to render --check is not the render
-	// of the manifest.
+	// CodeRenderDiffers: the file given to dkcp render --check differs from the
+	// render of the manifest.
 	CodeRenderDiffers = "render_differs"
-	// CodeUnknownCode: the explain command was asked for a code that no
-	// package declares.
+	// CodeUnknownCode: no package declares the code given to dkcp explain.
 	CodeUnknownCode = "unknown_code"
-	// CodePeriodInvalid: the --days or --since value of the stats command
-	// names no usable period: not a time, a date or an age, a start in the
-	// future or before the year 1, or both flags at once.
+	// CodePeriodInvalid: the --days or --since value of dkcp stats is invalid:
+	// it is not a time, a date or an age, or the start is in the future or
+	// before the year 1. The code also applies when both flags are set.
 	CodePeriodInvalid = "stats_period_invalid"
-	// CodeSessionFailed: the MCP server ran and stopped with an error. A
-	// server that does not start has a code of package mcpserver.
+	// CodeSessionFailed: the MCP server stopped with an error after it had
+	// started. A start error has a code of package mcpserver.
 	CodeSessionFailed = "session_failed"
-	// CodeTokenUnreadable: the file or the environment variable that holds
-	// the bearer token cannot be read, is too large, or is empty.
+	// CodeTokenUnreadable: the file or the environment variable with the bearer
+	// token cannot be read, is too large or is empty.
 	CodeTokenUnreadable = "bearer_token_unreadable"
-	// CodeTokenFilePermissive (warning): the bearer token file can be read
-	// by other users. Checked on Unix only, as for a private key file.
+	// CodeTokenFilePermissive (warning): other users can read the bearer token
+	// file. The mode is checked on Unix only, as for a private key file.
 	CodeTokenFilePermissive = "bearer_token_file_permissive"
 
-	// CodeUnitRepeated: more than one unit has the id of a unit that a model
-	// was to read, so which one is meant is not known.
+	// CodeUnitRepeated: more than one unit has the id of a unit to send to an
+	// LLM, so the id is ambiguous.
 	CodeUnitRepeated = "unit_repeated"
-	// CodeContentNotText: the content of a unit is not text, so it is not
-	// sent to a model.
+	// CodeContentNotText: the content of a unit is not text, so it is not sent
+	// to an LLM.
 	CodeContentNotText = "content_not_text"
-	// CodeContentUnreadable: there is no content of a unit to send to a
-	// model: no file, a directory, a file over a limit, or one that changed
-	// while it was read.
+	// CodeContentUnreadable: the unit has no content to send to an LLM: no file,
+	// a directory, a file over a limit, or a file that changed during the read.
+	// With dkcp index, the unit has no intent, trigger or summary to embed.
 	CodeContentUnreadable = "content_unreadable"
-	// CodeSummaryFileForeign: a file, a directory or a symbolic link that
-	// "dkcp summarize" did not write is where a summary would go. It is never
-	// replaced.
+	// CodeSummaryFileForeign: the path of a summary is a file, a directory or a
+	// symbolic link that dkcp summarize did not write. It is never replaced.
 	CodeSummaryFileForeign = "summary_file_foreign"
-	// CodeIndexMissing: there is no index of vectors for the provider and the
-	// model of the scorer hybrid. "dkcp index --write" makes one. No other
-	// scorer answers in its place.
+	// CodeIndexMissing: no embedding index exists for the configured provider
+	// and model of the hybrid scorer. Create it with "dkcp index --write". There
+	// is no fallback to another scorer.
 	CodeIndexMissing = "index_missing"
-	// CodeIndexFileForeign: a directory, a symbolic link or another thing that
-	// is no regular file is where the index of vectors would be. It is neither
-	// read nor replaced.
+	// CodeIndexFileForeign: the path of the embedding index is a directory, a
+	// symbolic link or another file that is not regular. It is neither read nor
+	// replaced.
 	CodeIndexFileForeign = "index_file_foreign"
-	// CodeCacheUnusable: the directory of the cache of a model's answers
-	// cannot be created or opened.
+	// CodeCacheUnusable: the directory of the LLM response cache cannot be
+	// created or opened.
 	CodeCacheUnusable = "cache_unusable"
-	// CodeTuneTooFewCases: the file of cases leaves one of the two parts of
-	// "dkcp tune" without a case that has expect: the part the model is shown or
-	// the part that is held out. A manifest that is fitted to the questions it
-	// is measured with proves nothing, so nothing was tuned.
+	// CodeTuneTooFewCases: one of the two parts of the test cases of dkcp tune,
+	// the tuning part or the held-out part, has no case with expect. Without
+	// held-out cases the effect of tuning cannot be measured, so nothing was
+	// tuned.
 	CodeTuneTooFewCases = "tune_too_few_cases"
-	// CodeTuneNoChange: the model proposed no other term for a unit, or none
-	// that may be written, so there was nothing to measure.
+	// CodeTuneNoChange: the LLM proposed no other term for a unit, or none that
+	// may be written, so there was nothing to measure.
 	CodeTuneNoChange = "tune_no_change"
-	// CodeTuneNoGain: with the proposed terms no case of the tuning part went
-	// better, so they were not kept.
+	// CodeTuneNoGain: the proposed terms improve no test case of the tuning
+	// part. They were discarded.
 	CodeTuneNoGain = "tune_no_gain"
-	// CodeTuneCaseWorse: with the proposed terms the named case would get a
-	// worse rank or lose it, so they were not kept.
+	// CodeTuneCaseWorse: the proposed terms lower the rank of the named test
+	// case or remove its result. They were discarded.
 	CodeTuneCaseWorse = "tune_case_worse"
-	// CodeTuneUnwantedUnit: with the proposed terms the named case would find a
-	// unit of its not_expect that it does not find now, so they were not kept.
+	// CodeTuneUnwantedUnit: with the proposed terms, the named test case returns
+	// a unit of its not_expect list that it does not return now. The terms were
+	// discarded.
 	CodeTuneUnwantedUnit = "tune_unwanted_unit"
 )

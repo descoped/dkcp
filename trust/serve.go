@@ -48,39 +48,47 @@ const (
 // the integrity package instead: content_hash_mismatch, content_hash_value_malformed,
 // content_hash_algorithm_unsupported, content_not_found, content_escapes_root, content_too_large and the others.
 const (
-	// CodeManifestFailed: the manifest's tier is failed, or was never decided. Nothing is served from it.
+	// CodeManifestFailed: the trust tier of the manifest is failed or was not
+	// evaluated. No content is served.
 	CodeManifestFailed = "manifest_tier_failed"
 	// CodeUnitMissing: no unit was given.
 	CodeUnitMissing = "unit_missing"
-	// CodeUnitDuplicateID: the unit repeats the id of an earlier unit of the manifest. The first unit with an id
-	// is the unit; a later one is not a unit of the manifest (SPEC.md §7, manifest.EffectiveUnits).
+	// CodeUnitDuplicateID: the unit has the same id as an earlier unit of the
+	// manifest. Only the first unit with an id counts (SPEC §7,
+	// manifest.EffectiveUnits).
 	CodeUnitDuplicateID = "unit_duplicate_id"
-	// CodeUnitNotInManifest: the unit is not in the list of units of the manifest the decision was made for: a
-	// unit of another manifest, or an entry of composition.overrides. The tier says nothing about it.
+	// CodeUnitNotInManifest: the unit is not in the manifest that the trust
+	// decision was made for: it is from another manifest, or an entry of
+	// composition.overrides. The tier does not apply to it. The code also
+	// applies when the decision was made without a parsed manifest
+	// (Input.Model).
 	CodeUnitNotInManifest = "unit_not_in_manifest"
-	// CodeRootMissing: no directory was given to read the content from.
+	// CodeRootMissing: no root directory for the content was given.
 	CodeRootMissing = "root_missing"
-	// CodeUnitPathMissing: the unit has no path, or its path is not text. A path that breaks the lexical path
-	// rule is refused with the code of that rule, such as path_escapes_root.
+	// CodeUnitPathMissing: the unit has no path, or the path is not a string. A
+	// path that violates a lexical path rule has the code of that rule, such as
+	// path_escapes_root.
 	CodeUnitPathMissing = "unit_path_missing"
-	// CodeKindNeverServed: the unit's kind is service or executable. Such a unit is a pointer at every tier
-	// (SPEC.md §16.3, C4).
+	// CodeKindNeverServed: the kind of the unit is service or executable. Such a
+	// unit is a pointer at every tier (SPEC §16.3, C4).
 	CodeKindNeverServed = "kind_never_served"
-	// CodeKindUnknown: the unit's kind is not a kind of the specification, or is not text. It fails closed
-	// (SPEC.md §16.3).
+	// CodeKindUnknown: the kind of the unit is not defined by the specification,
+	// or is not a string. The content is not served (SPEC §16.3).
 	CodeKindUnknown = "kind_unknown"
-	// CodeKindRequiresGrant: the unit's kind is skill or playbook and it carries no eligibility grant,
-	// load_eligible: true (SPEC.md §4.3c, §16.3).
+	// CodeKindRequiresGrant: the kind of the unit is skill or playbook, and the
+	// unit has no eligibility grant, load_eligible: true (SPEC §4.3c, §16.3).
 	CodeKindRequiresGrant = "kind_requires_grant"
-	// CodeGrantWithoutActionScope: a skill carries the grant and declares no action_scope, so nothing bounds
-	// what it may touch (SPEC.md §4.3c).
+	// CodeGrantWithoutActionScope: a skill has an eligibility grant and declares
+	// no action_scope, so its actions are unbounded (SPEC §4.3c).
 	CodeGrantWithoutActionScope = "grant_without_action_scope"
-	// CodeGrantRequiresTrusted: the unit carries an eligibility grant and the manifest is not trusted. A grant
-	// is the manifest's own statement, and below trusted nobody the consumer accepts has made it.
+	// CodeGrantRequiresTrusted: the unit has an eligibility grant, and the trust
+	// tier of the manifest is below trusted. A grant counts only when a trusted
+	// key signed the manifest.
 	CodeGrantRequiresTrusted = "grant_requires_trusted_tier"
-	// CodeUnitNamesManifest: the path of the unit names a manifest or its signature envelope. The raw manifest
-	// has the entries of every unit, also of those a consumer hides, and an agent reads the rendered artifact,
-	// "never the raw manifest" (SPEC.md §14). Finding TR22.
+	// CodeUnitNamesManifest: the path of the unit is a manifest or its signature
+	// envelope. The raw manifest contains the entries of every unit, including
+	// units that a consumer hides. An agent reads the rendered artifact, "never
+	// the raw manifest" (SPEC §14, finding TR22).
 	CodeUnitNamesManifest = "unit_names_manifest"
 )
 

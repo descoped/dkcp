@@ -6,33 +6,36 @@ order: 80
 
 # Semantic search
 
-The `hybrid` scorer adds semantic search to `dkcp query` and `dkcp eval` for Knowledge Context Protocol (KCP)
-manifests. It can find a unit when the question uses other words than the manifest. A unit is one entry in the
-manifest, usually one document. The scorer is experimental and never the default.
+The `hybrid` scorer combines keyword search with embedding similarity in `dkcp query` and `dkcp eval`. It can match
+[units](../glossary.md) of a Knowledge Context Protocol (KCP) manifest that share no terms with the query. It is
+experimental and never the default.
 
 ```sh
-export DKCP_EMBED_PROVIDER=openai DKCP_EMBED_MODEL=<model>    # the key is read from OPENAI_API_KEY
+export DKCP_EMBED_PROVIDER=openai DKCP_EMBED_MODEL=<model>    # reads the API key from OPENAI_API_KEY
 dkcp index --write
 dkcp query --scorer hybrid "revert yesterday's change"
 ```
 
-`dkcp index` creates one embedding for each unit. The query creates an embedding for the question and compares them.
+`dkcp index` computes one embedding per unit. `dkcp query` computes the embedding of the query and ranks the units by
+similarity.
 
-## Configure a provider
+## Provider configuration
 
 | Variable | Flag | Value |
 |---|---|---|
 | `DKCP_EMBED_PROVIDER` | `--provider` | `openai`, `gemini`, `openrouter` or `openai_compatible` |
-| `DKCP_EMBED_MODEL` | `--model` | the name of the embedding model |
-| `DKCP_EMBED_BASE_URL` | `--base-url` | the address of the server; required for `openai_compatible` |
-| `DKCP_EMBED_KEY_ENV` | `--key-env` | the name of the variable that holds the API key |
+| `DKCP_EMBED_MODEL` | `--model` | embedding model ID; no default |
+| `DKCP_EMBED_BASE_URL` | `--base-url` | base URL; required for `openai_compatible` |
+| `DKCP_EMBED_KEY_ENV` | `--key-env` | environment variable with the API key; default: the standard variable of the provider |
 
-These variables are separate from `DKCP_PROVIDER` and `DKCP_MODEL`, which [AI-assisted authoring](ai-authoring.md) uses.
-Use the same provider and model for `index` and `query`.
+With `--provider`, dkcp ignores all four variables. [LLM-assisted authoring](ai-authoring.md) has separate variables,
+`DKCP_PROVIDER` and `DKCP_MODEL`. Use the same provider and model for `dkcp index` and `dkcp query`.
 
 Not supported: `anthropic`, which has no embedding models.
 
-## Create the index
+## Build the index
+
+`--dry-run` lists the units and the request size. It needs no API key and sends nothing:
 
 ```console
 $ dkcp index --dry-run
@@ -42,12 +45,12 @@ knowledge.yaml: unit docs-rollback (docs/rollback.md): would send
 knowledge.yaml: a dry run; 1 call with 339 bytes would be sent to openai_compatible at http://localhost:8099/v1, model test-embedding
 ```
 
-`dkcp index --write` stores the embeddings in `.kcp/index/`. Add this directory to `.gitignore`. Run the command again
-after a change to the manifest; it sends only the units whose text changed.
+`dkcp index --write` stores the embeddings in `.kcp/index/`, one file per provider and model. Add this directory to
+`.gitignore`. After a manifest change, run the command again. It sends only units with changed text.
 
-## Query with the hybrid scorer
+## Hybrid scorer
 
-Keyword search finds nothing here, because no word of the question is in the manifest:
+Keyword search returns no result for this query, because the manifest contains none of its terms:
 
 ```console
 $ dkcp query "revert yesterday's change"
@@ -55,8 +58,7 @@ knowledge.yaml: none of 3 units answers the query, scorer guarded [no_results]
 ...
 ```
 
-The next output is from a local test server with fixed embeddings. It shows the output format, not the quality of a
-model:
+The `hybrid` output below is from a local test server with fixed embeddings. It shows the output format only:
 
 ```console
 $ dkcp query --scorer hybrid "revert yesterday's change"
@@ -70,59 +72,61 @@ dkcp query: sending the question to openai_compatible at http://localhost:8099/v
 ...
 ```
 
-The scorer ranks the units by keyword and by similarity, and merges the two rankings with reciprocal rank fusion. Its
-scores cannot be compared with those of the other scorers. All [filters](query.md), the limit and the token budget apply
-as usual.
+The scorer merges the keyword ranking and the similarity ranking with reciprocal rank fusion. The scores are not
+comparable with those of other scorers. All [filters](query.md), the result limit and the token budget apply.
 
-## Decide whether to use it
+## Benchmarking
 
-Run your own [test questions](evaluation.md) with both scorers:
+Compare both scorers on your own [test cases](evaluation.md):
 
 ```sh
 dkcp eval
 dkcp eval --scorer hybrid
 ```
 
-Use `hybrid` only if it is better by more than one or two questions. These are the results of one measurement:
+Use `hybrid` only if it improves the result of more than one or two test cases. Results of one measurement:
 
-| Manifest | Scorer | Hit rate at 1 | Hit rate at 3 | Mean reciprocal rank |
+| Manifest | Scorer | Hit rate at 1 | Hit rate at 3 | MRR |
 |---|---|---|---|---|
-| dkcp, 10 units, 25 questions | `guarded` (default) | 0.560 | 0.720 | 0.655 |
+| dkcp, 10 units, 25 queries | `guarded` (default) | 0.560 | 0.720 | 0.655 |
 | | `hybrid`, OpenAI `text-embedding-3-small` | 0.640 | 0.720 | 0.703 |
 | | `hybrid`, Gemini `gemini-embedding-001` | 0.560 | 0.720 | 0.655 |
-| KCP specification, 53 units, 30 questions | `guarded` (default) | 0.300 | 0.533 | 0.441 |
+| KCP specification, 53 units, 30 queries | `guarded` (default) | 0.300 | 0.533 | 0.441 |
 | | `hybrid`, OpenAI `text-embedding-3-small` | 0.533 | 0.900 | 0.694 |
 | | `hybrid`, Gemini `gemini-embedding-001` | 0.467 | 0.667 | 0.590 |
 
-It helped on the larger manifest, where the questions use other words than the units. On the small one it helped little
-or not at all. Two manifests and 55 questions are weak evidence, and the 30 questions about the specification were
-written for this measurement.
+`hybrid` improved the results on the larger manifest, where the vocabulary of the queries differs from the manifest. On
+the small manifest, the improvement was small or zero. The sample is small: two manifests and 55 queries. The 30 queries
+for the KCP specification were written for this measurement.
 
-## What is sent
+## Data sent to the provider
 
-- `dkcp index` sends the `intent`, the `triggers` and the [summary](ai-authoring.md) of each unit, not the document.
-- `dkcp query` sends the question. `dkcp eval` sends all questions, except those of cases that name a restricted unit.
+- `dkcp index` sends the `intent`, `triggers` and [summary](ai-authoring.md) of each unit. It does not send the
+  document.
+- `dkcp query` sends the query.
+- `dkcp eval` sends the queries of all test cases, except those that reference a restricted unit.
 
-Units that the manifest restricts are not sent, by the same rules as for [AI-assisted authoring](ai-authoring.md). A
-unit is also excluded when its `indexing` is `read-only` or denies `index` or `cache-permanently`.
+Restricted units are excluded by the same rules as in [LLM-assisted authoring](ai-authoring.md). `dkcp index` also
+excludes units with `index` or `cache-permanently` in `indexing.deny`. `--include-sensitive` does not override these
+two, or `indexing: read-only`.
 
-The embedding of a question is cached in your user cache directory. Much of a question can be recovered from its
-embedding, so use `--no-cache` for a sensitive question.
+Query embeddings are cached in the user cache directory. An embedding can reveal much of the query text. Use
+`--no-cache` for sensitive queries.
 
 ## Errors
 
-| Code | Cause and fix |
-|---|---|
-| `index_missing` | There is no index for this provider and model. Run `dkcp index --write`. |
-| `index_vector_stale` | A unit changed after the index was created, so only keyword search was used for it. Run `dkcp index --write`. |
-| `not_configured` | No provider, model or API key is configured, or the provider has no embeddings. |
-| `index_denied` | The manifest does not allow an index of this unit. The unit has no embedding. |
+| Code | Cause | Fix |
+|---|---|---|
+| `index_missing` | no index for this provider and model | run `dkcp index --write` |
+| `index_vector_stale` | the unit changed after indexing; it is ranked by keyword search only | run `dkcp index --write` |
+| `not_configured` | missing provider, model or API key, or a provider without embeddings | set the variables above |
+| `index_denied` | the `indexing` field of the unit denies indexing; the unit has no embedding | change `indexing` in the manifest |
 
-If the provider does not respond, the query fails. It does not use another scorer instead.
+If a provider request fails, the query fails. There is no fallback to another scorer.
 
-## Limits
+## Limitations
 
 - The [MCP server](mcp-server.md) does not support the `hybrid` scorer.
-- `--term` and `--federation-scope declared` cannot be combined with it.
-- The index does not record the server address. Delete it when `--base-url` changes to another server that has a model
-  with the same name.
+- `hybrid` cannot be combined with `--term` or `--federation-scope declared`.
+- The index does not record the base URL. Delete the index when `--base-url` changes to another server that uses the
+  same model ID.

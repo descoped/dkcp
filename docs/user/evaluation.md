@@ -1,15 +1,16 @@
 ---
 title: "Retrieval evaluation"
-description: "Measure with dkcp eval whether questions return the right units of a Knowledge Context Protocol (KCP) manifest."
+description: "Measure hit rate and MRR of a Knowledge Context Protocol (KCP) manifest with dkcp eval, and set thresholds in CI."
 order: 70
 ---
 
 # Retrieval evaluation
 
-`dkcp eval` runs a list of test questions against a Knowledge Context Protocol (KCP) manifest and reports how often the
-right unit comes first. A unit is one entry in the manifest, usually one document. The command uses no AI model.
+`dkcp eval` runs test queries against a Knowledge Context Protocol (KCP) manifest and reports hit rate and mean
+reciprocal rank (MRR) of the expected [units](../glossary.md). It is deterministic and uses no LLM. Only the
+experimental [`hybrid` scorer](semantic-search.md) sends the queries to a provider.
 
-Write the questions in `.kcp/eval.yaml`, beside `knowledge.yaml`:
+Test cases are in `.kcp/eval.yaml`, relative to the directory of `knowledge.yaml`:
 
 ```yaml
 cases:
@@ -46,38 +47,38 @@ deploy: "How do I deploy to the EU region?"
 ...
 ```
 
-## Write cases
+## Test cases
 
 | Field | Value |
 |---|---|
-| `id` | required, unique in the file |
-| `question` | required |
-| `expect` | units that answer the question; one of them is enough |
-| `not_expect` | units that must not be in the results |
+| `id` | required; unique in the file |
+| `question` | required; the query text |
+| `expect` | IDs of correct units; one of them in the results is sufficient |
+| `not_expect` | IDs of units that must not be in the results |
 
-A case needs `expect`, `not_expect` or both. Use questions that people have asked, in their own words.
+Each test case requires `expect`, `not_expect` or both. Use real user queries with their original wording.
 
-## Read the result
+## Metrics
 
-Each question runs like [`dkcp query`](query.md) with the same defaults, so only the first five results count. The rank
-of a case is the best position of its expected units.
+Each test case runs as a [`dkcp query`](query.md) with the same defaults, so only the top five results count. The rank
+of a test case is the best rank of its expected units.
 
-| Metric | Meaning |
+| Metric | Definition |
 |---|---|
-| hit rate at 1 | the share of cases with rank 1 |
-| hit rate at 3 | the share of cases with rank 1, 2 or 3 |
-| mean reciprocal rank | the mean of 1/rank; a case without a rank counts as 0 |
-| `misroutes` | the number of cases whose rank is not 1 |
-| unwanted units | the number of cases where a `not_expect` unit is in the results |
+| hit rate at 1 | share of test cases with rank 1 |
+| hit rate at 3 | share of test cases with rank 1, 2 or 3 |
+| mean reciprocal rank | mean of 1/rank; 0 for a test case without an expected unit in the results |
+| `misroutes` | number of test cases without an expected unit at rank 1, including those with no expected unit in the results |
+| unwanted units | number of test cases with a `not_expect` unit in the results |
 
-A case with only `not_expect` counts in the last metric and not in the others.
+Test cases with only `not_expect` count only towards unwanted units.
 
-When a case has the wrong rank, improve `intent`, `triggers` or `not_for` of the two units and run the command again.
-[Write a manifest](manifest.md) has advice for each field.
+To fix an incorrect result, edit `intent`, `triggers` or `not_for` of the expected unit and of the unit ranked above
+it. See [Manifest format](manifest.md).
 
-## Fail a build
+## CI thresholds
 
-Set thresholds to use the command in [CI](ci.md):
+`--min-hit-at-1`, `--min-hit-at-3` and `--max-unwanted` set thresholds for [CI](ci.md):
 
 ```console
 $ dkcp eval --min-hit-at-1 0.8 --max-unwanted 0
@@ -86,15 +87,19 @@ knowledge.yaml: 5 cases from .kcp/eval.yaml, scorer guarded
 ...
 ```
 
-`--min-hit-at-3` is also available. The exit code is 1 when a threshold is missed, and 2 when the evaluation could not
-run. Without a threshold, a completed evaluation exits with code 0.
+| Exit code | Meaning |
+|---|---|
+| 0 | the evaluation completed; no threshold is set, or all thresholds are met |
+| 1 | a threshold is missed |
+| 2 | the evaluation failed |
 
-## Generate cases
+## Case generation
 
-`dkcp eval generate` uses an AI model to write questions for the units that no case has in `expect`. It uses the same
-provider settings, and sends documents by the same rules, as [AI-assisted authoring](ai-authoring.md).
+`dkcp eval generate` uses an LLM to generate test cases for units that are not in the `expect` list of any test case.
+Without unit IDs, it skips summaries and units of the kinds `service`, `executable`, `skill` and `playbook`. Provider
+configuration and content restrictions are the same as in [LLM-assisted authoring](ai-authoring.md).
 
-This output is from a local test server with fixed answers:
+The output below is from a local test server with fixed responses:
 
 ```console
 $ dkcp eval generate docs-rollback
@@ -106,19 +111,20 @@ $ dkcp eval generate docs-rollback
 ...
 ```
 
-`--write` adds the cases to the end of the file, each marked with `x-dkcp-review: draft`. Read each case and delete the
-marker. Generated questions tend to use the words of the document, so the hit rate can be too high.
+`--write` appends the test cases to the file, each with `x-dkcp-review: draft`. Review each test case and delete the
+marker. Generated queries tend to repeat the vocabulary of the document, which can inflate the hit rate.
 
-## Tune the search terms
+## Keyword tuning
 
-`dkcp tune` uses an AI model to propose new `triggers` and `not_for` for the units of failed cases. It runs the
-evaluation again for each proposal and keeps a proposal only if:
+`dkcp tune` uses an LLM to propose `triggers` and `not_for` for the units of failed test cases. It evaluates each
+proposal and keeps it only if both conditions are true:
 
-- at least one of the cases that the model saw improves, and
-- no case gets a lower rank or a new unwanted unit.
+- At least one test case of the tuning set improves: a better rank or fewer unwanted units.
+- No test case gets a lower rank or a new unwanted unit.
 
-About one case in three is held out: its question is not sent to the model. Check whether the held-out cases improve
-too. The other cases improve by design, because the terms were written for them.
+About one third of the test cases are held out: their queries are not sent to the LLM. Queries of test cases that
+reference a restricted unit are not sent either. The tuning set improves by design. Only an improvement of the held-out
+set indicates better retrieval for other queries.
 
 ```console
 $ dkcp tune
@@ -129,22 +135,24 @@ $ dkcp tune
 knowledge.yaml: 8 changes, not written; write with --write
 ```
 
-This output is also from the test server. With `--write`, each changed unit is marked as a draft. Review it, then run
-`dkcp accept <unit>`. Run `dkcp draft` and `dkcp review` before `dkcp tune`, because they skip units that are already
-marked as drafts.
+This output is also from the test server. `--write` marks each changed unit with `x-dkcp-review: draft`. Review the
+unit, then run `dkcp accept <unit>`.
+
+Run `dkcp draft` and `dkcp review` before `dkcp tune`. Without unit IDs, both commands skip units with the `draft`
+marker.
 
 ## Errors
 
-| Code | Cause and fix |
-|---|---|
-| `file_unreadable` | There is no `.kcp/eval.yaml`. Create it, or name another file with `--eval`. |
-| `eval_file_invalid` | The file has an error, so nothing was measured. The line above gives its position. |
-| `eval_unit_unknown` | A case names a unit that is not in the manifest. |
-| `tune_too_few_cases` | All cases with `expect` are in one of the two parts. Add cases. |
+| Code | Cause | Fix |
+|---|---|---|
+| `file_unreadable` | `.kcp/eval.yaml` does not exist | create it, or set another path with `--eval` |
+| `eval_file_invalid` | the file is invalid; no test case ran | fix the errors listed above this message |
+| `eval_unit_unknown` | a test case references a unit that is not in the manifest | correct the unit ID |
+| `tune_too_few_cases` | the tuning set or the held-out set has no test case with `expect` | add test cases |
 
-## Limits
+## Limitations
 
-- A few questions are weak evidence. One case in five changes the hit rate by 0.2.
-- After tuning, test with new questions that were not in the file.
-- Manifests that are included through `composition` are evaluated. Those in the `manifests` block are not. See
+- Few test cases give imprecise metrics. With five test cases, each one changes the hit rate by 0.2.
+- After tuning, evaluate the manifest with new queries that are not in the file.
+- Units included through `composition` are evaluated. Federated manifests in the `manifests` block are not. See
   [Composition and federation](composition-and-federation.md).

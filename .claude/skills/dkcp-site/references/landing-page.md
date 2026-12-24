@@ -4,7 +4,8 @@ The reader is a developer. The page is a technical summary of dkcp: one section 
 
 ## Hero
 
-- **Headline:** Knowledge Context Protocol implementation in Go.
+- **Eyebrow:** Knowledge Context Protocol (KCP). Nothing else.
+- **Headline:** KCP implementation in Go.
 - **Subline:** the three deliverables (CLI, MCP server, Go library) and the main functions.
 - **Shows:** the retrieval figure: query, units in `knowledge.yaml`, selected document.
 - **Buttons:** Get started, View on GitHub.
@@ -36,22 +37,17 @@ change it there too.
 
 ## Layout
 
-Use the three row types of the reference site, one type for each section:
+| Row type | Use |
+|---|---|
+| `row-wide` | text beside code or the figure; default |
+| `row-halves` | two short sections side by side; currently unused |
+| `row-thirds` | heading and three columns, from `###` headings |
 
-- `row-wide`: text beside code or a figure. Most sections.
-- `row-halves`: two short sections side by side. No section uses it now.
-- `row-thirds`: a heading and three options.
+- No cards, no tinted boxes. Accent colour only for the primary button, links and the selected unit in the figure.
+- One column on a phone.
+- One figure, in the hero (`site/components/figures.tsx`), readable on a phone without scrolling.
 
-No cards and no tinted boxes. Colour only for the primary button, links and what a figure highlights. One column on a
-phone.
+## Revision
 
-One figure is enough, in the hero (`site/components/figures.tsx`): the question of an agent, the entries in
-`knowledge.yaml`, and the selected document. Its text must be readable on a phone without scrolling. A
-developer who does not know KCP must understand it without the text.
-
-## One section at a time
-
-1. Write the text and run its commands. Put the draft in the site plan.
-2. Build the section into `site/content/landing/home.md`.
-3. Run the checks in `SKILL.md`.
-4. Show it to the owner on localhost. When the owner approves it, mark it as done in the plan and start the next one.
+Revise one section at a time: edit `site/content/landing/home.md`, run its commands, run the checks in `SKILL.md`, show
+the section to the owner on localhost, record the approval in the site plan.

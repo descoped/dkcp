@@ -19,28 +19,29 @@ var areas = []struct {
 	op          Operation
 	title, what string
 }{
-	{OpValidate, "Validation", "The verdict on a manifest and the conditions that were reported. The tools word their messages in different " +
-		"ways; a message is compared by the condition it states, under dkcp's code for it. \"Verdict\" is valid or " +
-		"invalid; a tool that ends without a verdict is an error. The unit files are looked up beside the manifest, as the tools always do."},
-	{OpValues, "Parsed values", "What the fields of a manifest hold once it is read: the root fields, the fields of each unit and the " +
-		"relationships. The values come from the parser of each tool, through a short program that calls it."},
-	{OpQuery, "Query", "The answer to a question or a list of terms: 30 questions in plain language over five of upstream's own " +
-		"manifests, and 58 requests that each ask about one rule. dkcp answers with the scorer `baseline`, which is the " +
-		"text of the specification. \"Units\" is the units returned, in their order; the scores, the match reasons and " +
-		"the cautions are compared for the units that both return."},
-	{OpSignature, "Signature verification", "The result for a manifest and its signature envelope, and for each signature in it: upstream's vectors, " +
-		"malformed envelopes, manifests with a content hash, and five manifests signed for this report, two by dkcp and " +
-		"three by the reference CLI."},
-	{OpDigest, "Content hashes", "The digest of a file or a directory (SPEC §4.21)."},
-	{OpComposition, "Composition", "The result of resolving the includes, overrides and excludes of a manifest (SPEC §3.11): the state of each " +
-		"include, and the ids of the units in their order. Upstream's suite has no such case, so the cases are the " +
-		"proposed ones of this repository, and the comparison is with what `kcp render` resolves."},
+	{OpValidate, "Validation", "Compares the verdict, the unit and relationship counts, and the reported conditions. Message texts differ " +
+		"between the tools, so each message is mapped to the dkcp diagnostic code of its condition. The verdict is " +
+		"`valid`, `invalid`, or `error` for a tool that ends without a verdict. dkcp runs with file checks enabled, " +
+		"because the reference tools always check the unit files."},
+	{OpValues, "Parsed values", "Compares the parsed values of the root fields, the unit fields and the relationships. A probe program calls " +
+		"the parser of each tool and prints the values."},
+	{OpQuery, "Query", "Compares the results of 30 natural-language questions over five upstream manifests and of 58 requests that " +
+		"each test one rule. dkcp uses the scorer `baseline`, which implements the scoring in the specification. " +
+		"\"Units\" is the ordered list of returned units. Scores, match reasons and cautions are compared for the units " +
+		"that both sides return."},
+	{OpSignature, "Signature verification", "Compares the verification result of each signature envelope and of each signature in it. Inputs: upstream " +
+		"vectors, malformed envelopes, manifests with a content hash, and five manifests signed for this report, two by " +
+		"dkcp and three by the reference CLI."},
+	{OpDigest, "Content hashes", "Compares the digest of a file or a directory (SPEC §4.21)."},
+	{OpComposition, "Composition", "Compares the resolved includes, overrides and excludes of a manifest (SPEC §3.11): the state of each include " +
+		"and the ordered unit IDs. The upstream suite has no composition cases, so the inputs are the proposed fixtures " +
+		"of this repository. The reference result is the resolution by `kcp render`."},
 }
 
-// partNames are the parts of an answer in the words of the report. The other parts are diagnostic codes and
+// partNames are the display names of the parts of an answer. The other parts are diagnostic codes and
 // fields of a manifest, and stand as they are.
 var partNames = map[string]string{
-	"verdict": "verdict", "reason": "reason of the refusal", "unit_count": "number of units", "relationship_count": "number of relationships",
+	"verdict": "verdict", "reason": "rejection reason", "unit_count": "unit count", "relationship_count": "relationship count",
 	"units": "units", "scores": "scores", "match_reason": "match reasons", "caution": "cautions", "refusal": "refusal",
 	"includes": "includes", "result": "result", "candidates": "signatures", "digest": "digest",
 }
@@ -83,7 +84,7 @@ func writeReport(comparisons []Comparison, ref Reference) []byte {
 	// The front matter is for the website, which shows this file as a page.
 	p("---")
 	p("title: \"Interoperability report\"")
-	p("description: \"Where dkcp and other Knowledge Context Protocol implementations give different answers.\"")
+	p("description: \"Differences between dkcp and other Knowledge Context Protocol implementations for the same inputs.\"")
 	p("order: 90")
 	p("---")
 	p("")
@@ -91,22 +92,23 @@ func writeReport(comparisons []Comparison, ref Reference) []byte {
 	p("")
 	p("<!-- Generated by `just interop` from testdata/interop. Do not edit; a test compares it with the records. -->")
 	p("")
-	p("dkcp was written from the specification, not from the reference code. This report asks dkcp and the reference")
-	p("implementations of the Knowledge Context Protocol the same questions and lists every answer that differs. A")
-	p("difference is not a defect of the one or the other by itself: most of them are places where the specification can be")
-	p("read in two ways, and each names the finding in [`spec-findings.md`](spec-findings.md) that explains it, with the")
-	p("lines of the text and a proposal.")
+	p("This report lists every difference between dkcp and the reference implementations of the Knowledge Context Protocol")
+	p("for the same inputs. dkcp is implemented from the specification, not from the reference code.")
 	p("")
-	p("%s", wrap(fmt.Sprintf("The reference is upstream at tag `%s`: %s. How the comparison is made, and how to run it, is in "+
-		"[`interop.md`](interop.md).", ref.Upstream["tag"], subjectList(ref))))
+	p("Each difference refers to the finding in [KCP specification findings](spec-findings.md) that explains it, with the")
+	p("lines of the specification and a proposed change. A difference is not in itself a defect in either implementation:")
+	p("most differences occur where the specification allows two interpretations.")
+	p("")
+	p("%s", wrap(fmt.Sprintf("Reference: upstream tag `%s` with %s. [Interoperability tests](interop.md) documents the method and "+
+		"the commands.", ref.Upstream["tag"], subjectList(ref))))
 	p("")
 
-	p("## Totals")
+	p("## Summary")
 	p("")
-	p("\"Compared\" leaves out the inputs whose answers do not compare; they are listed with the reason in each section. One")
-	p("input can have more than one difference, because the parts of an answer are compared separately.")
+	p("\"Compared\" excludes inputs without comparable results; each section lists them with the reason. The parts of a result")
+	p("are compared separately, so one input can have several differences.")
 	p("")
-	p("| Area | Tool | Inputs | Compared | Same answer | Differences | Expected | Not comparable | Unclassified |")
+	p("| Area | Tool | Inputs | Compared | Identical | Differences | Expected | Not comparable | Unclassified |")
 	p("|---|---|--:|--:|--:|--:|--:|--:|--:|")
 	var sum struct{ inputs, compared, same, diffs, expected, other, open int }
 	for _, a := range areas {
@@ -133,10 +135,10 @@ func writeReport(comparisons []Comparison, ref Reference) []byte {
 	p("| **All** | | **%d** | **%d** | **%d** | **%d** | **%d** | **%d** | **%d** |",
 		sum.inputs, sum.compared, sum.same, sum.diffs, sum.expected, sum.other, sum.open)
 	p("")
-	p("- **Expected**: explained by a finding of the register.")
-	p("- **Not comparable**: the two answers are not answers to one question; the reason is given.")
-	p("- **Unclassified**: not yet looked at. `just interop` fails while there is one, and also when an expected difference")
-	p("  no longer occurs.")
+	p("- **Expected**: explained by a finding in the register.")
+	p("- **Not comparable**: the two results do not answer the same request; the reason is given.")
+	p("- **Unclassified**: not yet analysed. `just interop` fails on an unclassified difference, and on a classified")
+	p("  difference that no longer occurs.")
 	p("")
 
 	writeFindingTotals(p, comparisons)
@@ -175,7 +177,7 @@ func writeFindingTotals(p func(string, ...any), comparisons []Comparison) {
 			t.areas[d.Operation] = true
 		}
 	}
-	p("## By finding")
+	p("## Differences by finding")
 	p("")
 	p("| Finding | Differences | Areas |")
 	p("|---|--:|---|")
@@ -263,12 +265,12 @@ func writeArea(p func(string, ...any), op Operation, title, what string, compari
 		}
 	}
 	if tools == 0 {
-		p("Not compared yet.")
+		p("No comparison is available.")
 		p("")
 		return
 	}
 	if differ == 0 {
-		p("Every answer that was compared is the same.")
+		p("All compared results are identical.")
 		p("")
 	}
 	// What needs work comes first.
@@ -283,7 +285,7 @@ func writeArea(p func(string, ...any), op Operation, title, what string, compari
 		}
 		p("%s", wrap(strings.TrimSpace("**"+head+".** "+g.why)))
 		p("")
-		p("| Input | What differs | dkcp | Reference | Tools |")
+		p("| Input | Field | dkcp | Reference | Tools |")
 		p("|---|---|---|---|---|")
 		slices.SortStableFunc(g.rows, func(a, b row) int {
 			return cmp.Or(strings.Compare(a.name, b.name), strings.Compare(a.field, b.field), strings.Compare(a.tools[0], b.tools[0]))
@@ -300,20 +302,24 @@ func writeArea(p func(string, ...any), op Operation, title, what string, compari
 			if skipped[why] == nil {
 				skipped[why] = map[string][]string{}
 			}
-			skipped[why][name] = append(skipped[why][name], "not asked")
+			skipped[why][name] = nil // no tool runs the case
 		}
 	}
 	if len(skipped) == 0 {
 		return
 	}
-	p("**Not compared**, with the reason:")
+	p("**Excluded from the comparison**, by reason:")
 	p("")
 	for _, why := range slices.Sorted(maps.Keys(skipped)) {
 		var inputs []string
 		for _, name := range slices.Sorted(maps.Keys(skipped[why])) {
-			inputs = append(inputs, fmt.Sprintf("%s (%s)", code(shortName(name)), toolNames(skipped[why][name])))
+			input := code(shortName(name))
+			if tools := skipped[why][name]; len(tools) > 0 {
+				input += " (" + toolNames(tools) + ")"
+			}
+			inputs = append(inputs, input)
 		}
-		p("%s", wrapItem(strings.ToUpper(why[:1])+why[1:]+": "+strings.Join(inputs, ", ")+"."))
+		p("%s", wrapItem(strings.ToUpper(why[:1])+why[1:]+". Inputs: "+strings.Join(inputs, ", ")+"."))
 	}
 	p("")
 }

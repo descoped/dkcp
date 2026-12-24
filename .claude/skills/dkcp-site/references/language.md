@@ -123,7 +123,7 @@ Use these terms, and only these, for these things.
 
 Check a definition against the code before you use it. Change it here and in the glossary together.
 
-## Awkward phrases
+## Rejected phrases
 
 `scripts/check-language.py` reports each phrase in the left column. Separate several with a semicolon.
 

@@ -26,18 +26,17 @@ type localFile struct {
 
 // Causes of a mirror that is refused or cannot be read.
 const (
-	// CauseEscapesRoot: the path leaves the root directory, by its text or
-	// through a symbolic link. The operating system decides the second.
+	// CauseEscapesRoot: the path leaves the root directory, lexically or through
+	// a symbolic link. The operating system detects the second case.
 	CauseEscapesRoot = "path_escapes_root"
-	// CauseMirrorNotText: local_mirror was written with a value that is
-	// not text, such as a list.
+	// CauseMirrorNotText: the value of local_mirror is not a string, for example
+	// a list.
 	CauseMirrorNotText = "local_mirror_not_text"
-	// CauseMirrorEmpty: local_mirror was written as an empty text.
+	// CauseMirrorEmpty: the value of local_mirror is an empty string.
 	CauseMirrorEmpty = "local_mirror_empty"
-	// CauseNotRegular: the path names a directory, a named pipe or a
-	// device.
+	// CauseNotRegular: the path is a directory, a named pipe or a device.
 	CauseNotRegular = "not_regular_file"
-	// CauseReadFailed: any other failure to open or read the file.
+	// CauseReadFailed: the file cannot be opened or read for any other reason.
 	CauseReadFailed = "read_failed"
 )
 
