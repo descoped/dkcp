@@ -10,31 +10,26 @@ order: 70
 [`.goreleaser.yaml`](../.goreleaser.yaml) in one run. `dkcp` is pure Go: one machine cross-compiles for every platform,
 and the binary has no system library dependencies.
 
-**There is no release yet.** The configuration cannot upload files: the release is disabled, the Homebrew cask is only
-written to `dist/`, and no other publisher is configured. `TestNothingCanBeUploaded` enforces this.
+**There is no release yet.** GoReleaser cannot upload files: its release is disabled and the Homebrew cask is only
+written to `dist/`. `TestNothingCanBeUploaded` enforces this. The [release workflow](#release-workflow) creates the
+GitHub release.
 
 ## Artifacts
 
-| Level | Platforms | Tests |
-|---|---|---|
-| 1 | macOS arm64 and amd64, Linux amd64 and arm64, Windows amd64 and arm64 | built for each pull request; to be installed and run in CI for each release |
-| 2 | Linux armv7, 386, riscv64, ppc64le, s390x and loong64; FreeBSD amd64 and arm64 | built, not tested |
-
-OpenBSD, NetBSD and 32-bit Windows compile, but no artifacts are built for them.
-
-| File | Target |
+| File | Platform |
 |---|---|
-| `.tar.gz` | macOS, FreeBSD and all Linux distributions |
-| `.zip` | Windows |
-| `.deb` | Debian, Ubuntu and derivatives |
-| `.rpm` | Fedora, RHEL, Rocky, Alma, Amazon Linux, openSUSE |
-| `.apk` | Alpine |
-| `.pkg.tar.zst` | Arch Linux on amd64, arm64, armv7 and 386 |
+| `dkcp_<version>_darwin_arm64.tar.gz` | macOS on Apple silicon |
+| `dkcp_<version>_linux_<arch>.tar.gz` | all Linux distributions, amd64 and arm64 |
+| `dkcp_<version>_linux_<arch>.deb` | Debian, Ubuntu and derivatives, amd64 and arm64 |
+| `dkcp_<version>_linux_<arch>.apk` | Alpine, amd64 and arm64 |
 | `homebrew/Casks/dkcp.rb` | Homebrew cask for macOS and Linux, intended for `descoped/homebrew-tap` |
 | `SHA256SUMS` | SHA-256 checksums of all archives and packages |
 
 Every archive and package contains the binary, `LICENSE` and `THIRD_PARTY_NOTICES.txt`. Archives also contain
 `CHANGELOG.md`. Linux packages install `/usr/bin/dkcp`, and the two text files in `/usr/share/doc/dkcp/`.
+
+`dkcp` also compiles for Windows, macOS on Intel, FreeBSD and other processors. No artifacts are built for them. The
+test suite runs on Linux and Windows for each pull request.
 
 ## Build and test
 
@@ -49,27 +44,44 @@ just smoke          # run the smoke test on a build of the working tree
 
 `just package-check` verifies each file against `SHA256SUMS`, then:
 
-- installs the Linux packages in containers without network access: Ubuntu 24.04, Debian 11, Fedora 45, Alpine 3.25 and
-  Arch Linux
+- installs the Linux packages in containers without network access: Ubuntu 24.04, Debian 11 and Alpine 3.25
 - unpacks the archive for the host system
 - runs [`packaging/smoke.sh`](../packaging/smoke.sh) on each: `version`, `init --write`, `validate`, `query` and one
   request to the MCP server over stdio
 
-`just package-check-part <part>` runs one part: `ubuntu`, `debian`, `fedora`, `alpine`, `arch` or `archive`.
-
-On Apple silicon, `just package-check` tests the arm64 Linux packages, except for Arch Linux, whose image is available
-for amd64 only.
+`just package-check-part <part>` runs one part: `ubuntu`, `debian`, `alpine` or `archive`. The packages are tested on
+the processor architecture of the host.
 
 For each pull request, the CI jobs `package-build` and `package-install` run the same steps. They test the Linux
-packages on amd64 and the archives on Windows amd64 and macOS arm64. The other level 1 platforms (macOS amd64,
-Linux arm64 and Windows arm64) are built but not tested.
+packages on amd64 and the archive on macOS 26. The release workflow also tests Linux on arm64.
+
+## Release workflow
+
+[`release.yml`](../.github/workflows/release.yml) runs when a tag `v<version>` is pushed:
+
+1. `check`: the tag is a semantic version on `main`, CI succeeded for the commit, and `CHANGELOG.md` has a section for
+   the version.
+2. `build`: builds all files on macOS 26, signs the macOS binary with the Developer ID certificate and submits it to
+   Apple for notarisation.
+3. `install`: installs and runs every file on macOS 26 and on Linux amd64 and arm64. On macOS, it verifies the Developer
+   ID signature and the notarisation.
+4. `draft`: creates a build provenance attestation for each file and a **draft** GitHub release, with the changelog
+   section as release notes.
+
+The files are not public until a person publishes the draft. The cask is an artifact of the workflow run and goes into
+the tap after that.
+
+Started manually, the workflow is a dry run: it builds a snapshot, tests it and creates no release. It signs ad hoc by
+default. With the option `notarise`, available on `main` only, it uses the Developer ID certificate and Apple's notary
+service.
 
 ## Reproducible builds
 
 Two builds of the same commit with the same Go version produce the same `SHA256SUMS`. All timestamps in the files are
 the commit date. The files contain no path, user name or host name of the build machine.
 
-Builds on macOS and Linux differ only in the two macOS archives, because signing requires macOS.
+Builds on macOS and Linux differ only in the macOS archive and its checksum, because signing requires macOS. A Developer
+ID signature contains a timestamp, so the macOS archive of a release cannot be reproduced byte for byte.
 
 `dkcp version` prints the version, the commit, whether the working tree was modified, and the Go version.
 `dkcp version --json` prints JSON.
@@ -88,6 +100,12 @@ The Go linker adds an ad hoc signature to arm64 binaries, because macOS does not
 on Linux. The macOS job then signs the unpacked binary ad hoc and runs the smoke test again, which tests the script and
 the hardened runtime.
 
+### Notarisation
+
+[`packaging/notarize-macos.sh`](../packaging/notarize-macos.sh) submits the signed binary to Apple with `notarytool`,
+waits for the result and verifies it. The archive does not change: Apple stores the ticket for the code signature. A
+ticket cannot be stapled to a plain executable, so Gatekeeper requests it from Apple when the program first runs.
+
 ## Third-party notices
 
 `packaging/THIRD_PARTY_NOTICES.txt` contains the licence texts of all third-party software in the binary: the Go
@@ -101,13 +119,6 @@ to the module root. A module without a licence file is an error.
 
 ## Not yet available
 
-- **Package signatures.** No package is signed.
-  - RPM 6 (Fedora) rejects unsigned packages with `rpm`. `dnf` installs a local unsigned package with a warning; the
-    package check uses `dnf`.
-  - `apk` requires `--allow-untrusted`.
-  - Planned next: Developer ID signatures and Apple notarisation for the macOS files. Planned before the first public
-    release: a GPG signature for the `.rpm`.
-- **Releases.** There is no release workflow, tag or download. The release workflow must enable the release in
-  `.goreleaser.yaml` and update `TestNothingCanBeUploaded`.
-- **Distribution channels.** The cask is not in the tap. Scoop, winget, the AUR, apt and dnf repositories and a
-  container image are not configured.
+- **Releases.** There is no tag or download.
+- **Signatures of the Linux packages.** `apk` requires `--allow-untrusted`.
+- **Distribution channels.** The cask is not in the tap. There is no apt or apk repository.

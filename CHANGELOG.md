@@ -731,9 +731,9 @@ Limits that count all work, and one answer from the search and the query:
   server hides (`--no-deprecated`) stays unknown to the search.
 - `dkcp version` names the commit it was built from, whether the working tree had other changes, and the version of Go.
   `--json` prints the same as one JSON document. The first line is unchanged.
-- Archives and packages of `dkcp` can be built: `just package` makes them for 14 platforms (macOS, Linux, Windows,
-  FreeBSD) with the third-party notices in each, and `just package-check` installs them. Nothing is released yet, and
-  they are not signed. See `docs/packaging.md`.
+- Archives and packages of `dkcp`: `.tar.gz` for macOS on Apple silicon and Linux (amd64, arm64), `.deb` and `.apk` for
+  Linux, each with the third-party notices. The release workflow signs and notarises the macOS binary, tests every file
+  and creates a draft release. Nothing is released yet. See `docs/packaging.md`.
 
 What the reviews left over:
 

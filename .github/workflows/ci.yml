@@ -61,17 +61,14 @@ jobs:
             .goreleaser.yaml
       - uses: extractions/setup-just@53165ef7e734c5c07cb06b3c8e7b647c5aa16db3  # v4
       - run: just package
-      # Only the files that package-install installs; all of them would be 280 MB for each push.
+      # Only the files that package-install installs.
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
         with:
           name: packages
           path: |
             dist/SHA256SUMS
             dist/*_linux_amd64.deb
-            dist/*_linux_amd64.rpm
             dist/*_linux_amd64.apk
-            dist/*_linux_amd64.pkg.tar.zst
-            dist/*_windows_amd64.zip
             dist/*_darwin_arm64.tar.gz
           if-no-files-found: error
           compression-level: 0
@@ -85,10 +82,9 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-latest]
-        part: [ubuntu, debian, fedora, alpine, arch]
+        part: [ubuntu, debian, alpine]
         include:
-          - {os: windows-latest, part: archive}
-          - {os: macos-latest, part: archive}
+          - {os: macos-26, part: archive}
     name: package-install (${{ matrix.part == 'archive' && matrix.os || matrix.part }})
     runs-on: ${{ matrix.os }}
     timeout-minutes: 10
