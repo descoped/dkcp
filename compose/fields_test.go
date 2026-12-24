@@ -20,26 +20,13 @@ func unitFieldNames() []string {
 }
 
 // Rule: a unit field that the manifest package reads as its most
-// restrictive value when it cannot be read replaces the unit's own value on
-// an override too, whatever its type (R3). The list of the manifest package
-// is the authority; load_eligible is the one addition, for the reason given
-// at limitingOnOverride.
-func TestLimitingFieldsReplaceOnOverride(t *testing.T) {
-	want := map[string]bool{"load_eligible": true}
+// restrictive value when it cannot be read is one that an override must
+// write readably (K24). The list of the manifest package is the authority.
+func TestLimitingFieldsMustBeReadableOnAnOverride(t *testing.T) {
 	for _, field := range manifest.LimitingFields() {
 		name, _, _ := strings.Cut(field.Field, ".")
-		if slices.Contains(unitFieldNames(), name) {
-			want[name] = true
-		}
-	}
-	for name := range want {
-		if !limitingOnOverride[name] {
-			t.Errorf("%s limits, and an override that cannot be read would leave the unit's own value", name)
-		}
-	}
-	for name := range limitingOnOverride {
-		if !want[name] {
-			t.Errorf("%s is in limitingOnOverride and does not limit by manifest.LimitingFields", name)
+		if len(limiting([]string{name})) == 0 {
+			t.Errorf("%s limits, and an override of it that cannot be read is left out without a word", name)
 		}
 	}
 }
@@ -47,9 +34,9 @@ func TestLimitingFieldsReplaceOnOverride(t *testing.T) {
 // overrideExample is a unit and an override that replaces one limit of it.
 type overrideExample struct{ unit, override string }
 
-// comparedFields are the fields that widened judges, each with an override
+// comparedExamples are the fields that widened judges, each with an override
 // that it must report.
-var comparedFields = map[string]overrideExample{
+var comparedExamples = map[string]overrideExample{
 	"access":           {"access: restricted", "access: public"},
 	"sensitivity":      {"sensitivity: restricted", "sensitivity: public"},
 	"compliance":       {"compliance:\n  regulations: [GDPR]", "compliance:\n  regulations: []"},
@@ -61,10 +48,13 @@ var comparedFields = map[string]overrideExample{
 	"not_for_strict":   {"not_for: [x]\nnot_for_strict: true", "not_for_strict: false"},
 	"temporal":         {"temporal:\n  valid_until: \"2026-01-01\"", "temporal:\n  valid_until: \"2027-01-01\""},
 	"freshness_policy": {"freshness_policy:\n  max_age_days: 1", "freshness_policy:\n  max_age_days: 2"},
+	"audience":         {"language: en", "audience: [agent, human]"},
+	"kind":             {"kind: executable", "kind: knowledge"},
+	"deprecated":       {"deprecated: true", "deprecated: false"},
 }
 
-// uncomparedFields has an override to report for each field of uncompared.
-var uncomparedFields = map[string]overrideExample{
+// uncomparedExamples has an override to report for each field of uncompared.
+var uncomparedExamples = map[string]overrideExample{
 	"action_scope":          {"kind: skill\naction_scope:\n  tools: [read]", "action_scope:\n  tools: [shell]"},
 	"authority_level":       {"kind: skill\nauthority_level: observe", "authority_level: act"},
 	"charter":               {"kind: policy\ncharter:\n  purpose: \"a\"", "charter:\n  purpose: \"b\""},
@@ -86,19 +76,16 @@ var describingFields = map[string]string{
 	"aliases":             "names for lookup, never for a reference (SPEC §4.2a)",
 	"path":                "which content the unit is; Provenance names the file whose override replaced it",
 	"intent":              "text for selection",
-	"kind":                "a kind grants nothing itself; what it changes for load_eligible is compared there",
 	"format":              "how to read the content",
 	"content_type":        "how to read the content",
 	"language":            "how to read the content",
 	"scope":               "text for selection",
-	"audience":            "who the unit is written for; access says who may read it (SPEC §4.6, §4.11)",
 	"license":             "a statement about the content",
 	"update_frequency":    "a statement about the content",
 	"depends_on":          "a reference",
 	"supersedes":          "a reference",
 	"triggers":            "text for selection",
 	"hints":               "never change validity or access (SPEC §4.10)",
-	"deprecated":          "a statement about the content",
 	"payment":             "advisory for an agent; the serving system enforces it",
 	"rate_limits":         "advisory (SPEC §4.15)",
 	"discovery":           "how the unit was found and how certain it is",
@@ -114,10 +101,10 @@ var describingFields = map[string]string{
 func TestEveryUnitFieldIsClassified(t *testing.T) {
 	names := unitFieldNames()
 	for _, name := range names {
-		_, compared := comparedFields[name]
+		_, judged := comparedExamples[name]
 		_, describes := describingFields[name]
 		places := 0
-		for _, in := range []bool{compared, slices.Contains(uncompared, name), describes} {
+		for _, in := range []bool{judged, slices.Contains(uncompared, name), describes} {
 			if in {
 				places++
 			}
@@ -125,24 +112,23 @@ func TestEveryUnitFieldIsClassified(t *testing.T) {
 		if places != 1 {
 			t.Errorf("the unit field %s is in %d places; it must be judged by widened, or named in uncompared, or be in describingFields", name, places)
 		}
-		if limitingOnOverride[name] && describes {
-			t.Errorf("the unit field %s limits (limitingOnOverride) and is listed as describing", name)
+		if judged != slices.Contains(compared, name) {
+			t.Errorf("the unit field %s: in compared = %v, has an example = %v", name, !judged, judged)
 		}
 	}
-	for _, list := range [][]string{uncompared, slices.Collect(maps.Keys(comparedFields)), slices.Collect(maps.Keys(describingFields)),
-		slices.Collect(maps.Keys(limitingOnOverride))} {
+	for _, list := range [][]string{uncompared, slices.Collect(maps.Keys(comparedExamples)), slices.Collect(maps.Keys(describingFields)), compared} {
 		for _, name := range list {
 			if !slices.Contains(names, name) {
 				t.Errorf("%s is not a field of the unit model", name)
 			}
 		}
 	}
-	if len(uncomparedFields) != len(uncompared) {
-		t.Errorf("%d examples for the %d fields of uncompared", len(uncomparedFields), len(uncompared))
+	if len(uncomparedExamples) != len(uncompared) {
+		t.Errorf("%d examples for the %d fields of uncompared", len(uncomparedExamples), len(uncompared))
 	}
 
-	examples := maps.Clone(comparedFields)
-	maps.Copy(examples, uncomparedFields)
+	examples := maps.Clone(comparedExamples)
+	maps.Copy(examples, uncomparedExamples)
 	for name, example := range examples {
 		t.Run(name, func(t *testing.T) {
 			res := ok(t, map[string]string{

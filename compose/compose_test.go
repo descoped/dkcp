@@ -225,8 +225,9 @@ func TestOverride(t *testing.T) {
       triggers: [three]
     - id: p:c
       intent: [not, text]
-      access: [restricted]
-      load_eligible: maybe
+      language: [x]
+      access: restricted
+      load_eligible: false
     - id: missing
       intent: "No such unit"
     - id: a
@@ -271,8 +272,8 @@ func TestOverride(t *testing.T) {
 		t.Errorf("temporal was not added: %+v", b.Temporal)
 	}
 
-	// A value of the wrong type: a describing field keeps the unit's own
-	// value, a limiting field takes its most restrictive reading.
+	// A describing field with a value of the wrong type keeps the unit's
+	// own value.
 	c, pc := unitOf(t, res, "p:c")
 	if c.Intent.Value() != "What is c?" || c.EffectiveAccess() != "restricted" || c.IsLoadEligible() {
 		t.Errorf("c: intent %q, access %s, load eligible %v", c.Intent.Value(), c.EffectiveAccess(), c.IsLoadEligible())
@@ -346,8 +347,18 @@ func TestOverrideWidens(t *testing.T) {
 		{"not_for entry added while strict", []string{"not_for: [x]", "not_for_strict: true"}, "not_for: [x, y]", nil},
 		{"age limit raised", []string{"freshness_policy:\n  max_age_days: 30"}, "freshness_policy:\n  max_age_days: 31", []string{"freshness_policy.max_age_days"}},
 		{"age limit removed", []string{"freshness_policy:\n  max_age_days: 30"}, "freshness_policy:\n  on_stale: block", []string{"freshness_policy.max_age_days"}},
+		{"stale units no longer blocked", []string{"freshness_policy:\n  on_stale: block"}, "freshness_policy:\n  on_stale: degrade", []string{"freshness_policy.on_stale"}},
+		{"stale units blocked", []string{"freshness_policy:\n  on_stale: warn"}, "freshness_policy:\n  on_stale: block", nil},
+		{"successor changed", []string{"temporal:\n  superseded_by: b"}, "temporal:\n  superseded_by: c", []string{"temporal.superseded_by"}},
+		{"successor added", nil, "temporal:\n  superseded_by: c", nil},
+		{"reader added", nil, "audience: [agent, human]", []string{"audience"}},
+		{"reader removed", nil, "audience: []", nil},
+		{"invoked kind made one that is read", []string{"kind: service"}, "kind: policy", []string{"kind"}},
+		{"read kind made one that is invoked", nil, "kind: service", nil},
+		{"deprecation removed", []string{"deprecated: true"}, "deprecated: false", []string{"deprecated"}},
+		{"visibility default lowered under a sensitivity", []string{"sensitivity: restricted"}, "visibility:\n  default: internal", []string{"sensitivity"}},
+		{"visibility default raised", []string{"sensitivity: internal"}, "visibility:\n  default: restricted", nil},
 		{"age limit lowered", []string{"freshness_policy:\n  max_age_days: 30"}, "freshness_policy:\n  max_age_days: 7", nil},
-		{"age limit that cannot be read", []string{"freshness_policy:\n  max_age_days: 30"}, "freshness_policy: never", nil},
 		{"not_for_strict switched on", []string{"not_for: [x]"}, "not_for_strict: true", nil},
 	}
 	for _, tt := range tests {
@@ -375,7 +386,7 @@ func TestOverrideWidens(t *testing.T) {
 			}
 			before := res.Sources[1].Manifest.Units.Value()[0]
 			after, _ := unitOf(t, res, "a")
-			if names := widened(&before, after); !slices.Equal(names, tt.want) {
+			if names := widened(&before, after, func(...string) bool { return true }); !slices.Equal(names, tt.want) {
 				t.Errorf("widened = %v, want %v", names, tt.want)
 			}
 		})
@@ -431,7 +442,7 @@ func TestOverrideReplacesGovernanceBound(t *testing.T) {
 		"base.yaml":      doc("", u("a", "access: restricted", "authority_level: observe")),
 	})
 	got := find(res.Diagnostics, diag.CompositionOverrideWidens)
-	if len(got) != 1 || !strings.Contains(got[0].Message, "more permissive in: access; and it replaces a bound that is not compared here: authority_level") {
+	if len(got) != 1 || !strings.Contains(got[0].Message, "more permissive in: access; and it writes a bound that is not compared here: authority_level") {
 		t.Errorf("diagnostics = %v", res.Diagnostics)
 	}
 }

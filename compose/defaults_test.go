@@ -139,6 +139,8 @@ func view(m *manifest.Manifest, un *manifest.Unit, content, source bool) string 
 		opt("freshness_policy", ok, freshness.MaxAgeDays.Value())
 		visibility, ok := m.EffectiveVisibility(un).Get()
 		opt("visibility", ok, visibility.Default.Value())
+		level, known := m.SensitivityForCeiling(un)
+		line("ceiling", row(level, known))
 		authority := m.EffectiveAuthority(un).Value()
 		for _, action := range []string{"read", "summarize", "modify", "share_externally", "execute", "deploy"} {
 			line("authority."+action, authority.Permission(action))
@@ -327,9 +329,18 @@ func TestAttestationLost(t *testing.T) {
 		{"the composer's trust block cannot be read", "trust: 7\n", requires, []string{u("gated", "access: restricted")}, "", true},
 		{"the composer trusts another provider", "trust:\n  agent_requirements:\n    require_attestation: true\n    trusted_providers: [x, anyone]\n",
 			requires, []string{u("gated", "access: restricted")}, "", true},
+		// A shorter list is another decision about who is trusted (K22).
 		{"the composer trusts fewer providers", "trust:\n  agent_requirements:\n    require_attestation: true\n    trusted_providers: [x]\n",
 			"trust:\n  agent_requirements:\n    require_attestation: true\n    trusted_providers: [x, y]\n",
+			[]string{u("gated", "access: restricted")}, "", true},
+		{"the same providers in another order", "trust:\n  agent_requirements:\n    require_attestation: true\n    trusted_providers: [y, x]\n",
+			"trust:\n  agent_requirements:\n    require_attestation: true\n    trusted_providers: [x, y]\n",
 			[]string{u("gated", "access: restricted")}, "", false},
+		{"providers with no requirement", "", "trust:\n  agent_requirements:\n    trusted_providers: [x]\n",
+			[]string{u("gated", "access: restricted")}, "", true},
+		{"a key set that cannot be read", "", "trust:\n  agent_requirements:\n    attestation_jwks: [x]\n",
+			[]string{u("gated", "access: restricted")}, "", true},
+		{"only the composer states attesters", requires, "", []string{u("gated", "access: restricted")}, "", false},
 		{"the composer names another attestation URL",
 			"trust:\n  agent_requirements:\n    require_attestation: true\n    attestation_url: \"https://a.example/attest\"\n",
 			"trust:\n  agent_requirements:\n    require_attestation: true\n    attestation_url: \"https://b.example/attest\"\n",

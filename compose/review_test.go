@@ -19,8 +19,7 @@ import (
 )
 
 // One test for each confirmed defect of the review of this package
-// (docs/findings-inbox/compose-review.md). Each fails until the defect is
-// fixed.
+// (docs/findings-inbox/compose-review.md). Each failed before its fix.
 
 // reviewOverride is a composition of base.yaml with one override of unit a.
 func reviewOverride(fields, unit string) map[string]string {
@@ -253,8 +252,8 @@ func TestReviewUnreadableUnitsAreLeftOut(t *testing.T) {
 			t.Fatalf("%s: the file is valid on its own", name)
 		}
 		res := run(t, files)
-		if res.Manifest != nil && !diag.HasErrors(validate.Validate(res.Manifest, validate.Options{QualifiedIDs: true})) {
-			t.Errorf("%s: the composed manifest %v is valid: %v", name, ids(res), res.Diagnostics)
+		if got := find(res.Diagnostics, diag.CompositionEntryMalformed); res.Manifest != nil || len(got) != 1 || got[0].Source != broken {
+			t.Errorf("%s: %v", name, res.Diagnostics)
 		}
 	}
 }
@@ -348,8 +347,7 @@ func TestReviewRemotePathNamesALocalFile(t *testing.T) {
 
 // Rule (K6): the composed manifest gives every unit that no override
 // touched the sensitivity under a ceiling that its own manifest gives it.
-// It fails for R1, R2 and R3 together. TestDefaultsAreResolvedWhereAUnitIsDeclared
-// has no line for this value.
+// It failed for R1, R2 and R3 together.
 func TestReviewCeilingIsKeptByComposition(t *testing.T) {
 	rng := rand.New(rand.NewSource(5))
 	levels := append(slices.Clone(rvSensitivity), "secret")

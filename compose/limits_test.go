@@ -437,3 +437,34 @@ func TestHostileExcludeOfAUnitOthersDependOn(t *testing.T) {
 		t.Error("the step was rewritten")
 	}
 }
+
+// Rule (K10): the work of the overrides is linear in the bytes of the
+// manifests. The files are near the size limit for one manifest and take
+// minutes when each override costs the size of the unit; the memory a run
+// allocates is measured, and not the time, so the answer is the same on
+// every machine.
+func TestManyOverridesOfOneLargeUnit(t *testing.T) {
+	const n = 12_000
+	var list, lines strings.Builder
+	for i := range n {
+		fmt.Fprintf(&list, "r%d,", i)
+		fmt.Fprintf(&lines, "    - {id: a, intent: x, x%d: 1, not_for_strict: true}\n", i)
+	}
+	long := "[" + list.String() + "]"
+	files := map[string]string{
+		"knowledge.yaml": doc(includes("source: base.yaml") + "  overrides:\n" + lines.String()),
+		"base.yaml": doc("", u("a", "not_for: "+long, "not_for_strict: true", "requires_capabilities: "+long,
+			"compliance: {regulations: "+long+", data_residency: "+long+"}", "indexing: {allow: "+long+"}")),
+	}
+	size := len(files["knowledge.yaml"]) + len(files["base.yaml"])
+	var before, after runtime.MemStats
+	runtime.ReadMemStats(&before)
+	res := ok(t, files)
+	runtime.ReadMemStats(&after)
+	if used := int(after.TotalAlloc - before.TotalAlloc); used > 400*size {
+		t.Errorf("%d bytes allocated for %d bytes of input", used, size)
+	}
+	if a, _ := unitOf(t, res, "a"); len(a.Extra) != n {
+		t.Errorf("%d unknown fields, want %d", len(a.Extra), n)
+	}
+}

@@ -51,10 +51,9 @@ type rvUnit struct {
 	file, base        int
 	declared, written string
 	overridden        bool
-	// mixed is true when the unit states a sensitivity and its root has a
-	// default for one. What the two blocks must then hold is the subject of
-	// findings R1 and R3 (TestReviewCeilingIsKeptByComposition).
-	mixed bool
+	// rootVisibility and rootLevel are true while the visibility block and
+	// compliance.sensitivity are defaults of the declaring root (K21).
+	rootVisibility, rootLevel bool
 }
 
 type rvResult struct {
@@ -179,9 +178,51 @@ func rvRank(order []string, v any, absent int) int {
 	return slices.Index(order, v.(string))
 }
 
+// ceiling is what a sensitivity ceiling is compared with, by the order of
+// §4.16: the unit's visibility default; the higher of what the unit states
+// and the default of the root; the root's compliance. 9 is unknown.
+func (un *rvUnit) ceiling() int {
+	visibility := rvRank(rvSensitivity, rvAt(un.fields, "visibility", "default"), 9)
+	level := rvRank(rvSensitivity, rvAt(un.fields, "compliance", "sensitivity"), 9)
+	if visibility < 9 && !un.rootVisibility {
+		return visibility
+	}
+	var stated []int
+	if s := rvRank(rvSensitivity, un.fields["sensitivity"], 9); s < 9 {
+		stated = append(stated, s)
+	}
+	if level < 9 && !un.rootLevel {
+		stated = append(stated, level)
+	}
+	if visibility < 9 {
+		stated = append(stated, visibility)
+	}
+	if len(stated) == 0 {
+		return level
+	}
+	return slices.Max(stated)
+}
+
 // rvWider says whether an override that changed before into after must be
-// reported by K8. Only readable values are generated.
+// reported by K8 and K23, apart from the ceiling. Only readable values are
+// generated.
 func rvWider(before, after, override rvMap) bool {
+	for _, reader := range rvList(after["audience"]) {
+		if !slices.Contains(rvList(before["audience"]), reader) {
+			return true
+		}
+	}
+	read := func(kind any) bool { return kind == nil || kind == "knowledge" || kind == "policy" }
+	if read(after["kind"]) && !read(before["kind"]) || before["deprecated"] == true && after["deprecated"] != true {
+		return true
+	}
+	if by := rvAt(before, "temporal", "superseded_by"); by != nil && by != rvAt(after, "temporal", "superseded_by") {
+		return true
+	}
+	if stale := []string{"warn", "degrade", "block"}; rvRank(stale, rvAt(after, "freshness_policy", "on_stale"), 0) <
+		rvRank(stale, rvAt(before, "freshness_policy", "on_stale"), 0) {
+		return true
+	}
 	if rvRank(rvAccess, after["access"], 0) < rvRank(rvAccess, before["access"], 0) {
 		return true
 	}
@@ -304,7 +345,7 @@ func (w rvWorld) compose(i int, entry bool) rvResult {
 			if un.fields["id"] != override["id"] {
 				continue
 			}
-			before := rvClone(un.fields)
+			before, ceiling := rvClone(un.fields), un.ceiling()
 			for key, value := range rvClone(override) {
 				un.fields[key] = value
 				if key == "path" {
@@ -312,7 +353,9 @@ func (w rvWorld) compose(i int, entry bool) rvResult {
 				}
 			}
 			un.overridden = un.overridden || len(override) > 1
-			if rvWider(before, un.fields, override) {
+			un.rootVisibility = un.rootVisibility && override["visibility"] == nil
+			un.rootLevel = un.rootLevel && override["compliance"] == nil
+			if rvWider(before, un.fields, override) || un.ceiling() < ceiling {
 				res.wider[fmt.Sprintf("%s#%d", f.name, k)] = true
 			}
 		}
@@ -332,10 +375,10 @@ func (w rvWorld) compose(i int, entry bool) rvResult {
 		if strings.Contains(id, ":") && !replaceable[id] {
 			res.refused = true
 		}
-		stated := un["sensitivity"] != nil || rvAt(un, "compliance", "sensitivity") != nil
 		res.units = append(res.units, rvUnit{fields: rvSeal(f.root, un, !entry), file: i, base: i, declared: id,
 			written: un["path"].(string),
-			mixed:   stated && (f.root["visibility"] != nil || rvAt(f.root, "compliance", "sensitivity") != nil)})
+
+			rootVisibility: un["visibility"] == nil, rootLevel: rvAt(un, "compliance", "sensitivity") == nil})
 	}
 	res.rels = append(res.rels, f.rels...)
 	return res
@@ -392,19 +435,6 @@ func (w rvWorld) files() map[string]string {
 	return out
 }
 
-// overrideWrites reports whether an override of a file writes one of the
-// keys.
-func (w rvWorld) overrideWrites(file, index string, keys ...string) bool {
-	for i := range w {
-		for k, o := range w[i].overrides {
-			if w[i].name == file && fmt.Sprint(k) == index {
-				return slices.ContainsFunc(keys, func(key string) bool { return o[key] != nil })
-			}
-		}
-	}
-	return false
-}
-
 // rvRelative names a file from a directory. Every name of the model lies at
 // most one directory deep.
 func rvRelative(dir, name string) string {
@@ -434,7 +464,13 @@ func rvRandom(rng *rand.Rand, n int) rvWorld {
 		put("language", func() any { return pick("en", "no") })
 		put("license", func() any { return pick("MIT", "CC0-1.0") })
 		put("indexing", func() any { return pick("open", "none", "no-train") })
-		put("freshness_policy", func() any { return rvMap{"max_age_days": 1 + rng.Intn(90)} })
+		put("freshness_policy", func() any {
+			d := rvMap{"max_age_days": 1 + rng.Intn(90)}
+			if some(50) {
+				d["on_stale"] = pick("warn", "degrade", "block")
+			}
+			return d
+		})
 		put("visibility", func() any { return rvMap{"default": pick(rvSensitivity...)} })
 		put("authority", func() any {
 			a := rvMap{}
@@ -529,6 +565,8 @@ func rvRandom(rng *rand.Rand, n int) rvWorld {
 		put("action_scope", rvMap{"tools": []string{pick("git", "sh")}})
 		put("x_note", pick("one", "two"))
 		put("deprecated", some(50))
+		put("audience", []string{pick("agent", "human"), "operator"})
+		put("kind", pick("knowledge", "policy", "service", "executable"))
 		return m
 	}
 	names := []string{"knowledge.yaml", "b.yaml", "one/c.yaml", "two/d.yaml", "one/e.yaml"}
@@ -669,16 +707,12 @@ func rvCompare(t *testing.T, w rvWorld) (refused, wider int) {
 		got, expected := rvPrune(rvGot(res.Manifest, &units[i])).(rvMap), rvPrune(rvClone(un.fields)).(rvMap)
 		delete(got, "path")
 		delete(expected, "path")
-		if un.mixed {
-			for _, side := range []rvMap{got, expected} {
-				delete(side, "visibility")
-				if block, ok := side["compliance"].(rvMap); ok {
-					delete(block, "sensitivity")
-					if len(block) == 0 {
-						delete(side, "compliance")
-					}
-				}
-			}
+		ceiling := 9
+		if level, known := res.Manifest.SensitivityForCeiling(&units[i]); known {
+			ceiling = slices.Index(rvSensitivity, level)
+		}
+		if ceiling != un.ceiling() {
+			t.Fatalf("the ceiling of %v = %d, the model has %d\n%v", un.fields["id"], ceiling, un.ceiling(), files)
 		}
 		for key, value := range expected {
 			if !reflect.DeepEqual(got[key], value) {
@@ -721,9 +755,7 @@ func rvCompare(t *testing.T, w rvWorld) (refused, wider int) {
 		}
 	}
 	for at := range reported {
-		// The model does not judge what finding R7 adds: reports about these
-		// blocks may be more than it expects, and no other may.
-		if file, index, _ := strings.Cut(at, "#"); !want.wider[at] && !w.overrideWrites(file, index, "visibility", "compliance", "temporal") {
+		if !want.wider[at] {
 			t.Fatalf("the override %s is reported and makes nothing wider: %v\n%v", at, res.Diagnostics, files)
 		}
 	}

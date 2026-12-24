@@ -38,8 +38,9 @@ const (
 	// as a manifest.
 	CompositionSourceInvalid Code = "composition_source_invalid"
 	// CompositionEntryMalformed (error): an include has no source, an
-	// override or an exclude has no id, or an entry of one of the three
-	// lists has the wrong type.
+	// override or an exclude has no id, an entry of one of the three lists
+	// or of units has the wrong type, or an override writes a field that
+	// limits with a value that cannot be read in full.
 	CompositionEntryMalformed Code = "composition_entry_malformed"
 	// CompositionPrefixInvalid (error): the "as" prefix of an include is
 	// empty, is not text, is longer than 64 characters, or contains a
@@ -86,27 +87,31 @@ const (
 	CompositionLocalReplaces Code = "composition_local_replaces"
 	// CompositionOverrideWidens (warning): an override makes a field that
 	// limits more permissive than the included unit declared it, or
-	// replaces a bound of the unit whose values have no order to compare
+	// writes a bound whose values have no order to compare
 	// (action_scope, authority_level, charter, steps, visibility, auth,
-	// auth_scope, requires_capabilities, content_hash, validated).
+	// auth_scope, requires_capabilities, content_hash, validated) where the
+	// unit had one, or conditions of visibility where it had none.
 	CompositionOverrideWidens Code = "composition_override_widens"
 	// CompositionExcludeReferenced (warning): an excluded unit is still
 	// named by a unit or a relationship of the composed manifest.
 	CompositionExcludeReferenced Code = "composition_exclude_referenced"
-	// CompositionAttestationLost (error): an included manifest requires
-	// attestation for its restricted units and the composing manifest does
-	// not, or accepts an attester the included manifest does not; the
-	// requirement has no place on a unit.
+	// CompositionAttestationLost (error): an included manifest that
+	// declares or passes on restricted units says who may read them
+	// (require_attestation, trusted_providers, attestation_url,
+	// attestation_jwks of trust.agent_requirements), and the composing
+	// manifest does not require attestation, or its other three fields are
+	// not the same or cannot be read. The statement has no place on a unit.
 	CompositionAttestationLost Code = "composition_attestation_lost"
-	// CompositionRootNotCarried (warning): an included manifest declares a
-	// root block that binds an agent, or relates its units to other
-	// manifests, and has no place on a unit; the composed manifest does not
-	// carry it. Also: the composing manifest declares a computed root hint
+	// CompositionRootNotCarried (warning): an included manifest that
+	// declares or passes on a unit of the result has a root block that binds
+	// an agent, or relates its units to other manifests, and has no place on
+	// a unit; the composed manifest does not carry it. Also: relationships
+	// that cannot be read are not carried. Also: the composing manifest declares a computed root hint
 	// (unit_count, total_token_estimate, has_summaries, has_chunks) that
 	// does not hold for the composed manifest, and the value is dropped.
 	CompositionRootNotCarried Code = "composition_root_not_carried"
-	// CompositionExternalDropped (warning): units of an included manifest
-	// declare external_depends_on; the manifests block it refers to is not
+	// CompositionExternalDropped (warning): units or overrides of an
+	// included manifest declare external_depends_on; the manifests block it refers to is not
 	// carried, so the entries are dropped.
 	CompositionExternalDropped Code = "composition_external_dropped"
 )

@@ -9,56 +9,14 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/descoped/dkcp/diag"
 	"github.com/descoped/dkcp/document"
 	"github.com/descoped/dkcp/manifest"
 )
 
-// applyDefaults returns the unit with the root defaults of its own manifest
-// written onto it, so that it means in a composed manifest what it means in
-// the file that declares it. Each value is the one the Effective method of
-// the manifest gives, so the merge rule of every field is the manifest
-// package's and is not repeated here.
-//
-// The defaults for content are always written. With source set, the blocks
-// that describe the serving source (auth, payment, rate_limits) are written
-// too: an included unit keeps what its own manifest said about them, where
-// the composing manifest keeps its own at the root.
-func applyDefaults(m *manifest.Manifest, u manifest.Unit, source bool) manifest.Unit {
-	// Every default is read from the unit as written.
-	w := u
-	u.Language = m.EffectiveLanguage(&w)
-	u.License = m.EffectiveLicense(&w)
-	u.Indexing = m.EffectiveIndexing(&w)
-	u.FreshnessPolicy = m.EffectiveFreshnessPolicy(&w)
-	u.Visibility = m.EffectiveVisibility(&w)
-	u.Authority = m.EffectiveAuthority(&w)
-	// The four blocks below merge field by field. Discovery describes: where
-	// neither side can be read there is nothing to write, and the unit keeps
-	// what it has.
-	if w.Discovery.IsSet() || m.Discovery.IsSet() {
-		u.Discovery = w.Discovery.With(m.EffectiveDiscovery(&w))
-	}
-	// Temporal, delegation and compliance limit: a block that is written and
-	// cannot be read has a restrictive reading, which is written too.
-	if !w.Temporal.IsAbsent() || !m.Temporal.IsAbsent() {
-		u.Temporal = w.Temporal.With(m.EffectiveTemporal(&w))
-	}
-	if !w.Delegation.IsAbsent() || !m.Delegation.IsAbsent() {
-		u.Delegation = w.Delegation.With(m.EffectiveDelegation(&w))
-	}
-	if !w.Compliance.IsAbsent() || !m.Compliance.IsAbsent() {
-		u.Compliance = w.Compliance.With(m.EffectiveCompliance(&w))
-	}
-	if source {
-		u.Auth = m.EffectiveAuth(&w)
-		u.Payment = m.EffectivePayment(&w)
-		u.RateLimits = m.EffectiveRateLimits(&w)
-	}
-	return u
-}
-
 // clearContentDefaults removes from the root of a composed manifest the
-// defaults that applyDefaults has written onto the manifest's own units.
+// defaults that manifest.WithRootDefaults has written onto the manifest's own
+// units.
 // Left in place they would apply to the included units as well.
 func clearContentDefaults(m *manifest.Manifest) {
 	m.Language = manifest.Opt[string]{}
@@ -215,23 +173,38 @@ func (c *composer) rebase(parent int, u manifest.Unit, p Provenance) manifest.Un
 	}
 	base := c.res.Sources[p.PathBase].ID
 	if base.Remote {
-		at, err := url.Parse(base.Name)
-		if err != nil {
-			return u
+		// The name was parsed when the include was resolved.
+		if name, ok := remoteLocation(base.Name, p.DeclaredPath); ok {
+			u.Path = u.Path.With(name)
 		}
-		ref, err := url.Parse(p.DeclaredPath)
-		if err != nil {
-			return u
-		}
-		u.Path = u.Path.With(at.ResolveReference(ref).String())
 		return u
 	}
 	joined := path.Join(relDir(path.Dir(c.res.Sources[parent].ID.Name), path.Dir(base.Name)), p.DeclaredPath)
 	if strings.HasSuffix(p.DeclaredPath, "/") && !strings.HasSuffix(joined, "/") {
 		joined += "/"
 	}
+	if code, _ := manifest.CheckPath(joined); code == diag.PathHasScheme {
+		// Joining drops the "./" that makes "./a:b.md" a file name.
+		joined = "./" + joined
+	}
 	u.Path = u.Path.With(joined)
 	return u
+}
+
+// remoteLocation resolves the path of a unit against the URL of the remote
+// manifest that declares it. The path is a URL reference; text that is not
+// one, such as "100%.md", is taken as the name of a file and is encoded. ok
+// is false when base is not a URL.
+func remoteLocation(base, declared string) (name string, ok bool) {
+	at, err := url.Parse(base)
+	if err != nil {
+		return "", false
+	}
+	ref, err := url.Parse(declared)
+	if err != nil {
+		ref = &url.URL{Path: declared}
+	}
+	return at.ResolveReference(ref).String(), true
 }
 
 // relDir returns the path from directory from to directory to. Both are
@@ -286,24 +259,22 @@ type optState interface {
 	IsInvalid() bool
 }
 
-// limitingOnOverride names the unit fields whose value, written on an
-// override with the wrong type, still replaces the field of the unit. They
-// are the fields the manifest package reads as their most restrictive value
-// when they cannot be read (manifest.LimitingFields), and load_eligible,
-// where anything but true is no grant. For any other field a value of the
-// wrong type counts as not written, and the unit keeps its own.
-var limitingOnOverride = map[string]bool{
-	"access": true, "sensitivity": true, "compliance": true, "authority": true,
-	"indexing": true, "delegation": true, "load_eligible": true,
-	"temporal": true, "validated": true, "freshness_policy": true, "visibility": true,
-}
-
 // applyOverride returns the unit with every field that the override writes
 // replaced, and the names of those fields. A field is replaced as a whole:
 // a block on the override takes the place of the block on the unit, and is
 // not merged with it (SPEC §3.11: "Any unit field declared here replaces
 // the corresponding field"). The id is the target and never changes.
-func applyOverride(u manifest.Unit, o *manifest.Unit) (manifest.Unit, []string) {
+//
+// A field written with a value of the wrong type counts as not written, and
+// the unit keeps its own. That is right for a field that describes; an
+// override with an unreadable value in a field that limits does not come
+// here (applyOverrides).
+//
+// ownExtra says that the map of unknown fields already belongs to this
+// merge. Otherwise it is shared with the manifest as written and is copied:
+// once for each unit, and not once for each override, whose number times
+// the size of the map has no limit.
+func applyOverride(u manifest.Unit, o *manifest.Unit, ownExtra bool) (manifest.Unit, []string) {
 	uv := reflect.ValueOf(&u).Elem()
 	ov := reflect.ValueOf(o).Elem()
 	var fields []string
@@ -312,20 +283,19 @@ func applyOverride(u manifest.Unit, o *manifest.Unit) (manifest.Unit, []string) 
 			continue
 		}
 		written, ok := ov.Field(f.index).Interface().(optState)
-		if !ok || written.IsAbsent() {
-			continue
-		}
-		if written.IsInvalid() && !limitingOnOverride[f.name] {
+		if !ok || written.IsAbsent() || written.IsInvalid() {
 			continue
 		}
 		uv.Field(f.index).Set(ov.Field(f.index))
 		fields = append(fields, f.name)
 	}
 	if len(o.Extra) > 0 {
-		// Fields the model does not know are replaced one by one. The map
-		// is shared with the manifest as written, so it is copied.
-		extra := make(map[string]*document.Node, len(u.Extra)+len(o.Extra))
-		maps.Copy(extra, u.Extra)
+		// Fields the model does not know are replaced one by one.
+		extra := u.Extra
+		if !ownExtra {
+			extra = make(map[string]*document.Node, len(u.Extra)+len(o.Extra))
+			maps.Copy(extra, u.Extra)
+		}
 		for _, key := range slices.Sorted(maps.Keys(o.Extra)) {
 			extra[key] = o.Extra[key]
 			fields = append(fields, key)
