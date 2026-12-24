@@ -81,6 +81,9 @@ func (c *Catalog) search(req mcpserver.SearchRequest) (mcpserver.SearchResponse,
 		q.Scorer = scorer
 	}
 
+	if len(c.sources) > 0 {
+		q.FederationScope = query.FederationDeclared
+	}
 	resp := c.indexOf(req.Candidates).Run(q)
 	if resp.Error != nil {
 		return none, &mcpserver.Error{Code: resp.Error.Code, Message: resp.Error.Message}
@@ -89,24 +92,41 @@ func (c *Catalog) search(req mcpserver.SearchRequest) (mcpserver.SearchResponse,
 		Scoring:       resp.Scoring,
 		BudgetInexact: resp.BudgetExact != nil && !*resp.BudgetExact,
 	}
-	for _, r := range resp.Results {
+	refOf := func(source *string, unit string) mcpserver.UnitRef {
+		if source == nil {
+			return mcpserver.UnitRef{Unit: unit}
+		}
+		return mcpserver.UnitRef{Manifest: *source, Unit: unit}
+	}
+	// The load order has the names that Result.Ref gives, and lists results only.
+	named := make(map[string]mcpserver.UnitRef, len(resp.Results))
+	for i := range resp.Results {
+		r := &resp.Results[i]
+		ref := refOf(r.SourceManifest, r.UnitID)
+		named[r.Ref()] = ref
 		out.Results = append(out.Results, mcpserver.SearchResult{
-			Ref: mcpserver.UnitRef{Unit: r.UnitID}, Score: r.Score, MatchReason: r.MatchReason,
+			Ref: ref, Score: r.Score, MatchReason: r.MatchReason,
 			MatchedAlias: r.MatchedAlias, Caution: r.Caution, SubstitutedFor: r.SubstitutedFor,
 		})
 	}
 	for _, x := range resp.Excluded {
-		out.Excluded = append(out.Excluded, mcpserver.Exclusion{Ref: mcpserver.UnitRef{Unit: x.UnitID}, Code: x.Code})
+		out.Excluded = append(out.Excluded, mcpserver.Exclusion{Ref: refOf(x.SourceManifest, x.UnitID), Code: x.Code})
 	}
-	for _, id := range resp.LoadOrder {
-		out.LoadOrder = append(out.LoadOrder, mcpserver.UnitRef{Unit: id})
+	for _, name := range resp.LoadOrder {
+		if ref, ok := named[name]; ok {
+			out.LoadOrder = append(out.LoadOrder, ref)
+		}
 	}
 	for _, w := range resp.Warnings {
 		warning := mcpserver.CatalogWarning{Code: string(w.Code), Message: w.Message, Field: fieldOf(w.Path)}
 		// A diagnostic shortens a long id. The engine has seen candidates only,
 		// so its warning can be shown without the unit.
-		if _, ok := c.position[w.Unit]; ok {
-			warning.Ref.Unit = w.Unit
+		if ref := (mcpserver.UnitRef{Manifest: w.Source, Unit: w.Unit}); w.Unit != "" {
+			if _, ok := c.position[ref]; ok {
+				warning.Ref = ref
+			}
+		} else if c.sourceOf(w.Source) != nil {
+			warning.Ref.Manifest = w.Source
 		}
 		out.Warnings = append(out.Warnings, warning)
 	}
@@ -138,7 +158,7 @@ type indexCache struct {
 func (c *Catalog) indexOf(candidates []mcpserver.UnitRef) *query.Index {
 	set := make([]byte, (len(c.engine)+7)/8)
 	for _, ref := range candidates {
-		if i, ok := c.position[ref.Unit]; ok && ref.Manifest == "" {
+		if i, ok := c.position[ref]; ok {
 			set[i/8] |= 1 << (i % 8)
 		}
 	}
@@ -152,15 +172,35 @@ func (c *Catalog) indexOf(candidates []mcpserver.UnitRef) *query.Index {
 		return ix
 	}
 
-	units := make([]manifest.Unit, 0, len(candidates))
-	for i := range c.engine {
-		if set[i/8]&(1<<(i%8)) != 0 {
-			units = append(units, c.engine[i])
+	// only is the manifest m with those of its units that are candidates; they
+	// are in engine from first on.
+	only := func(m *manifest.Manifest, first, count int) (*manifest.Manifest, int) {
+		var units []manifest.Unit
+		for i := first; i < first+count; i++ {
+			if set[i/8]&(1<<(i%8)) != 0 {
+				units = append(units, c.engine[i])
+			}
 		}
+		copied := *m
+		copied.Units = manifest.Some(units)
+		return &copied, len(units)
 	}
-	m := *c.model
-	m.Units = manifest.Some(units)
-	ix = query.NewIndex(&m)
+	local, _ := only(c.model, 0, len(c.units))
+	if len(c.sources) == 0 {
+		ix = query.NewIndex(local)
+	} else {
+		// A source without a candidate takes no part: its own not_for would tell
+		// of a manifest that is outside its window. The server says what is
+		// missing (mcpserver.FederationEntry), because it knows the date and the
+		// operator's configuration.
+		var f query.Federation
+		for _, s := range c.sources {
+			if m, n := only(s.model, s.first, len(s.units)); n > 0 {
+				f.Sources = append(f.Sources, query.Source{ID: s.desc.ID, Manifest: m})
+			}
+		}
+		ix = query.NewFederatedIndex(local, f)
+	}
 
 	cache.mu.Lock()
 	defer cache.mu.Unlock()

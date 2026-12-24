@@ -82,6 +82,7 @@ func runMCP(app *App, fs *flag.FlagSet, args []string) int {
 	var (
 		manifest    = fs.String("manifest", "", "path of the manifest to serve (default \""+defaultManifest+"\")")
 		rootDir     = fs.String("root", "", "the directory that holds the manifest and the manifests it includes (default: the directory of the manifest). An include outside it is refused")
+		federation  = fs.String("federation-scope", query.FederationLocal, "the `scope` local or declared: the units of the manifest alone, or also those of the manifests it declares, from their local mirrors. Nothing is fetched. A unit of a mirror is served only when its file has the content_hash it declares")
 		transport   = fs.String("transport", "stdio", "transport: stdio or http")
 		listen      = fs.String("listen", "", "address of the HTTP transport, host:port (default \""+mcpserver.DefaultListen+"\")")
 		port        = fs.Int("port", 0, "port of the HTTP transport on 127.0.0.1; short for --listen 127.0.0.1:<port>")
@@ -158,10 +159,13 @@ func runMCP(app *App, fs *flag.FlagSet, args []string) int {
 	given := setFlags(fs)
 	// An empty value is most likely a variable that is not set. Reading it as
 	// "not given" would trust something else than the operator asked for.
-	for _, name := range []string{"allowlist", "origin", "root", "manifest", "sensitivity-max", "bearer-token-env", "bearer-token-file"} {
+	for _, name := range []string{"allowlist", "origin", "root", "manifest", "sensitivity-max", "federation-scope", "bearer-token-env", "bearer-token-file"} {
 		if given[name] && fs.Lookup(name).Value.String() == "" {
 			return usageError("--%s is empty", name)
 		}
+	}
+	if *federation != query.FederationLocal && *federation != query.FederationDeclared {
+		return usageError("--federation-scope must be %s or %s", query.FederationLocal, query.FederationDeclared)
 	}
 	record := *usageLog || !given["usage-log"] && os.Getenv(usage.EnvPath) != ""
 	if *usageText && !record {
@@ -211,6 +215,7 @@ func runMCP(app *App, fs *flag.FlagSet, args []string) int {
 		Allowlist:          *allowlist,
 		Origin:             originFlag(*origin).Value,
 		AllowDerivedOrigin: *derived,
+		Federated:          *federation == query.FederationDeclared,
 		Scorer:             *scorer,
 		Recorder:           recorder,
 		Logger:             cfg.Logger,

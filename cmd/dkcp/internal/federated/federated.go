@@ -1,7 +1,7 @@
 // Package federated reads the manifests that a manifest declares in its
 // manifests block (SPEC.md §3.6) for the commands that report on them or
-// answer from them: dkcp federation and dkcp query. What the two must do alike
-// is here once: which declaring manifest may name what is fetched, which trust
+// answer from them: dkcp federation, dkcp query and dkcp mcp. What they must do
+// alike is here once: which declaring manifest may name what is fetched, which trust
 // tier a federated manifest has, and when one is not used although it was read.
 //
 // Package federation reads the manifests and makes no trust decision. The
@@ -152,6 +152,43 @@ func Resolve(ctx context.Context, in Input) (*Resolution, error) {
 		r.Sources[i] = judge(&result.Sources[i])
 	}
 	return r, nil
+}
+
+// ResolveEach reads the local mirror of each entry for itself and returns one
+// source for each, in the order written. It is for a server, which reads the
+// mirrors once and answers for any date afterwards. So no entry is left out for
+// its validity window, and an entry with the url of an earlier one is read too:
+// which of the two has the manifest depends on the date (Source.Entry.Identity
+// is equal). Everything else is decided as Resolve decides it.
+//
+// It never opens a connection, reads one hop, and reads
+// federation.DefaultMaxManifests entries at most: a later one has the state
+// limit_count.
+func ResolveEach(ctx context.Context, in Input) ([]Source, error) {
+	in.Fetcher, in.Depth, in.IncludeAllTemporal = nil, 1, true
+	refs := in.Manifest.Manifests.Value()
+	declared, err := federation.Declare(in.Manifest, federation.DeclareOptions{IncludeAllTemporal: true, MaxEntries: max(1, len(refs))})
+	if err != nil {
+		return nil, err
+	}
+	out := make([]Source, 0, len(declared.Entries))
+	for i, entry := range declared.Entries {
+		if i >= federation.DefaultMaxManifests {
+			out = append(out, Source{Source: &federation.Source{Entry: entry, Parent: federation.PrimaryIndex, Depth: 1,
+				State: federation.StateLimitCount, SameAs: federation.PrimaryIndex}})
+			continue
+		}
+		one := *in.Manifest
+		one.Manifests = manifest.Some(refs[i : i+1])
+		in := in
+		in.Manifest = &one
+		r, err := Resolve(ctx, in)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, r.Sources[0])
+	}
+	return out, ctx.Err()
 }
 
 // MayFetch reports whether a manifest may name what is fetched: only one with

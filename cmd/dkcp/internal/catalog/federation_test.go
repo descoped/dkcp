@@ -1,0 +1,699 @@
+package catalog
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"os"
+	"path/filepath"
+	"reflect"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/descoped/dkcp/cmd/dkcp/internal/composed"
+	"github.com/descoped/dkcp/cmd/dkcp/internal/federated"
+	"github.com/descoped/dkcp/cmd/dkcp/internal/mcpserver"
+	"github.com/descoped/dkcp/cmd/dkcp/internal/usage"
+	"github.com/descoped/dkcp/diag"
+	"github.com/descoped/dkcp/document"
+	"github.com/descoped/dkcp/federation"
+	"github.com/descoped/dkcp/manifest"
+	"github.com/descoped/dkcp/query"
+	"github.com/descoped/dkcp/temporal"
+	"github.com/descoped/dkcp/trust"
+)
+
+const proposedFederation = repository + "/conformance/proposed/federation"
+
+// declaring is a manifest with a manifests block; each entry is the text of one.
+func declaring(entries []string, units ...string) string {
+	return strings.TrimSuffix(head, "units:\n") + "manifests:\n  - " + strings.Join(entries, "\n  - ") + "\nunits:\n" + strings.Join(units, "")
+}
+
+// entryYAML declares the mirror mirrors/<id>.yaml; more are further fields.
+func entryYAML(id string, more ...string) string {
+	return fmt.Sprintf("{id: %s, url: \"https://%s.example/knowledge.yaml\", local_mirror: mirrors/%s.yaml%s}",
+		id, id, id, strings.Join(append([]string{""}, more...), ", "))
+}
+
+func federatedOptions() Options {
+	opts := options()
+	opts.Federated = true
+	return opts
+}
+
+// federatedServer serves the tree with the manifests it declares.
+func federatedServer(t testing.TB, files map[string]string, cfg mcpserver.Config) (*mcpserver.Server, *Catalog) {
+	t.Helper()
+	c := open(t, writeTree(t, files), federatedOptions())
+	return newServer(t, c, cfg), c
+}
+
+func refusals(out mcpserver.ManifestsOutput) map[string]string {
+	got := map[string]string{}
+	for _, r := range out.Results {
+		got[r.ID] = r.Refusal
+	}
+	return got
+}
+
+// hitRefs are the results as <source_manifest>#<id>.
+func hitRefs(out mcpserver.SearchOutput) []string {
+	var got []string
+	for _, r := range out.Results {
+		got = append(got, (&query.Result{UnitID: r.UnitID, SourceManifest: r.SourceManifest}).Ref())
+	}
+	return got
+}
+
+// oracle answers req as dkcp query --federation-scope declared does, over the
+// manifest without the units that have no name of their own in a server.
+func oracle(t *testing.T, path string, req query.Request) query.Response {
+	t.Helper()
+	root, name, err := composed.OpenRoot(path, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer root.Close()
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	m, _ := manifest.Parse(data, document.Limits{})
+	at := temporal.Day(req.Now)
+	if req.AsOf != "" {
+		if at, err = temporal.ParseBound(req.AsOf); err != nil {
+			t.Fatal(err)
+		}
+	}
+	r, err := federated.Resolve(context.Background(), federated.Input{Manifest: m, Root: root, Name: name, At: at, Now: req.Now,
+		IncludeAllTemporal: req.IncludeAllTemporal})
+	if err != nil {
+		t.Fatal(err)
+	}
+	f, _ := r.Query()
+	taken := map[string]bool{}
+	named := func(m *manifest.Manifest) *manifest.Manifest {
+		var kept []manifest.Unit
+		units := m.EffectiveUnits()
+		for _, u := range units {
+			if !taken[u.ID.Or("")] {
+				kept = append(kept, u)
+			}
+		}
+		for _, u := range units {
+			taken[u.ID.Or("")] = true
+			for _, a := range u.Aliases.Value() {
+				taken[a] = true
+			}
+		}
+		copied := *m
+		copied.Units = manifest.Some(kept)
+		return &copied
+	}
+	local := named(m)
+	for i := range f.Sources {
+		f.Sources[i].Manifest = named(f.Sources[i].Manifest)
+	}
+	req.FederationScope = query.FederationDeclared
+	resp := query.NewFederatedIndex(local, f).Run(req)
+	if resp.Error != nil {
+		t.Fatal(resp.Error)
+	}
+	return resp
+}
+
+// compareWithQuery sends req to the server and to the oracle and compares the
+// results, the exclusions, the load order and the warnings of the query.
+func compareWithQuery(t *testing.T, path string, req query.Request) {
+	t.Helper()
+	raw, err := json.Marshal(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	args := map[string]any{}
+	if err := json.Unmarshal(raw, &args); err != nil {
+		t.Fatal(err)
+	}
+	delete(args, "now")
+	delete(args, "federation_scope")
+	c := open(t, filepath.Dir(path), federatedOptions())
+	got := search(t, overMemory(t, newServer(t, c, mcpserver.Config{})), args)
+	want := oracle(t, path, req)
+
+	var gotLines, wantLines, gotWarns, wantWarns []string
+	// The two write the reasons of a match and the warnings in another order.
+	sorted := func(reasons []string) []string { return slices.Sorted(slices.Values(reasons)) }
+	bypassed := func(caution string) string {
+		// The server has its own words for the bypass (finding M29).
+		for _, text := range []string{"outside its validity window", "source_manifest inactive_window", "source_manifest inactive_superseded"} {
+			caution = strings.ReplaceAll(caution, text, "bypassed")
+		}
+		return caution
+	}
+	for _, r := range got.Results {
+		caution := ""
+		if r.Caution != nil {
+			caution = *r.Caution
+		}
+		gotLines = append(gotLines, fmt.Sprint((&query.Result{UnitID: r.UnitID, SourceManifest: r.SourceManifest}).Ref(), r.Score, sorted(r.MatchReason), bypassed(caution)))
+	}
+	for _, r := range want.Results {
+		wantLines = append(wantLines, fmt.Sprint(r.Ref(), r.Score, sorted(r.MatchReason), bypassed(r.Caution)))
+	}
+	for _, x := range got.Excluded {
+		gotLines = append(gotLines, fmt.Sprint("excluded ", (&query.Result{UnitID: x.UnitID, SourceManifest: x.SourceManifest}).Ref(), x.Code))
+	}
+	for _, x := range want.Excluded {
+		wantLines = append(wantLines, fmt.Sprint("excluded ", (&query.Result{UnitID: x.UnitID, SourceManifest: x.SourceManifest}).Ref(), x.Code))
+	}
+	own := []string{mcpserver.WarnTemporalFilterBypassed, mcpserver.WarnSourceTrustLower}
+	for _, w := range got.Warnings {
+		if !slices.Contains(own, w.Code) {
+			gotWarns = append(gotWarns, w.Code)
+		}
+	}
+	for _, w := range want.Warnings {
+		wantWarns = append(wantWarns, string(w.Code))
+	}
+	gotLines, wantLines = append(gotLines, got.LoadOrder...), append(wantLines, want.LoadOrder...)
+	if !slices.Equal(gotLines, wantLines) || !sameSet(gotWarns, wantWarns) {
+		t.Errorf("%s:\nthe server %q, warns %v\ndkcp query %q, warns %v", raw, gotLines, gotWarns, wantLines, wantWarns)
+	}
+}
+
+// TestFederatedSearchAnswersAsQueryDoes: over the cases of
+// conformance/proposed/federation, and over each of them with other dates,
+// limits and budgets, search_knowledge gives what dkcp query
+// --federation-scope declared gives for the units that have a name.
+func TestFederatedSearchAnswersAsQueryDoes(t *testing.T) {
+	entries, err := os.ReadDir(proposedFederation)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ran := 0
+	for _, entry := range entries {
+		if !entry.IsDir() {
+			continue
+		}
+		ran++
+		t.Run(entry.Name(), func(t *testing.T) {
+			dir := filepath.Join(proposedFederation, entry.Name())
+			data, err := os.ReadFile(filepath.Join(dir, "request.json"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			var req query.Request
+			if err := json.Unmarshal(data, &req); err != nil {
+				t.Fatal(err)
+			}
+			path := filepath.Join(dir, "knowledge.yaml")
+			compareWithQuery(t, path, req)
+			one, budget := 1, int64(30)
+			for _, edit := range []func(*query.Request){
+				func(r *query.Request) { r.AsOf, r.IncludeAllTemporal = "2020-01-01", false },
+				func(r *query.Request) { r.AsOf, r.IncludeAllTemporal = "2030-01-01", false },
+				func(r *query.Request) { r.IncludeAllTemporal = true },
+				func(r *query.Request) { r.Limit = &one },
+				func(r *query.Request) { r.MaxTokenBudget = &budget },
+			} {
+				changed := req
+				edit(&changed)
+				compareWithQuery(t, path, changed)
+			}
+		})
+	}
+	if ran != 10 {
+		t.Errorf("%d cases, want 10", ran)
+	}
+}
+
+// yearly declares one url for two years, with a mirror for each, and a third
+// manifest that replaces another by superseded_by. All have a unit policy.
+var yearly = map[string]string{
+	"knowledge.yaml": declaring([]string{
+		`{id: p-2025, url: "https://p.example/k.yaml", local_mirror: mirrors/p-2025.yaml, temporal: {valid_until: "2026-06-14"}}`,
+		`{id: p-2026, url: "https://p.example/k.yaml", local_mirror: mirrors/p-2026.yaml, temporal: {valid_from: "2026-06-10"}}`,
+		entryYAML("old", `temporal: {superseded_by: new}`),
+		entryYAML("new", `temporal: {valid_from: "2026-06-12"}`),
+		entryYAML("absent", `temporal: {valid_from: "2026-06-20"}`),
+	}, unitYAML("own", "own.md")),
+	"own.md":              "own",
+	"mirrors/p-2025.yaml": head + unitYAML("policy", "2025.md", hashLine("2025"), "aliases: [rules]") + unitYAML("only-2025", "2025.md", hashLine("2025")),
+	"mirrors/p-2026.yaml": head + unitYAML("policy", "2026.md", hashLine("2026"), "aliases: [rules]") + unitYAML("only-2026", "2026.md", hashLine("2026")),
+	"mirrors/old.yaml":    head + unitYAML("guide", "old.md", hashLine("old")),
+	"mirrors/new.yaml":    head + unitYAML("guide", "new.md", hashLine("new")),
+	"mirrors/2025.md":     "2025",
+	"mirrors/2026.md":     "2026",
+	"mirrors/old.md":      "old",
+	"mirrors/new.md":      "new",
+}
+
+// TestFederationFollowsTheDate: which manifest is active, which of two entries
+// with one url has the manifest, and what is missing follow the date of the
+// request as dkcp query decides them.
+func TestFederationFollowsTheDate(t *testing.T) {
+	path := filepath.Join(writeTree(t, yearly), "knowledge.yaml")
+	for day := 8; day <= 22; day++ {
+		compareWithQuery(t, path, query.Request{Terms: []string{"handbook"}, Now: testNow, AsOf: fmt.Sprintf("2026-06-%02d", day)})
+	}
+	compareWithQuery(t, path, query.Request{Terms: []string{"handbook"}, Now: testNow, AsOf: "2026-06-12T00:00:00+02:00"})
+}
+
+// TestTwoEntriesWithOneURL (finding FD35): the first active entry has the
+// manifest. While it has it, the units of the other are nowhere, and a first
+// entry that is refused leaves the second one unread, as in dkcp query.
+func TestTwoEntriesWithOneURL(t *testing.T) {
+	path := filepath.Join(writeTree(t, yearly), "knowledge.yaml")
+	c := open(t, filepath.Dir(path), federatedOptions())
+	june12 := func() time.Time { return time.Date(2026, 6, 12, 0, 0, 0, 0, time.UTC) }
+	srv, err := mcpserver.New(context.Background(), c, mcpserver.Config{Now: june12})
+	if err != nil {
+		t.Fatal(err)
+	}
+	cs := overMemory(t, srv)
+	if got, code := getUnit(t, cs, "only-2025"); got != "2025" {
+		t.Errorf("the first entry: %q, code %q", got, code)
+	}
+	if _, code := getUnit(t, cs, "only-2026"); code != mcpserver.CodeUnitNotFound {
+		t.Errorf("the second entry: code %q", code)
+	}
+	// With every window open, today is not asked: p-2025 has the manifest.
+	cs = overMemory(t, newServer(t, c, mcpserver.Config{}))
+	all := hitRefs(search(t, cs, map[string]any{"query": "handbook", "include_all_temporal": true, "limit": 0}))
+	if !slices.Contains(all, "p-2025#only-2025") || slices.Contains(all, "p-2026#only-2026") {
+		t.Errorf("every window: %v", all)
+	}
+
+	dir := writeTree(t, map[string]string{
+		"knowledge.yaml": declaring([]string{
+			`{id: first, url: "https://p.example/k.yaml", local_mirror: gone.yaml}`,
+			`{id: second, url: "https://P.example:443/k.yaml", local_mirror: here.yaml}`}, unitYAML("own", "own.md")),
+		"here.yaml": head + unitYAML("a", "a.md"),
+	})
+	compareWithQuery(t, filepath.Join(dir, "knowledge.yaml"), query.Request{Terms: []string{"handbook"}, Now: testNow})
+	cs = overMemory(t, newServer(t, open(t, dir, federatedOptions()), mcpserver.Config{}))
+	if _, code := getUnit(t, cs, "a"); code != mcpserver.CodeUnitNotFound {
+		t.Errorf("behind a refused entry: code %q", code)
+	}
+}
+
+// TestExpiredSourceKeepsNoName: a source that has expired or is superseded does
+// not keep an id, an alias or a resource URI from its successor.
+func TestExpiredSourceKeepsNoName(t *testing.T) {
+	c := open(t, writeTree(t, yearly), federatedOptions())
+	now := testNow
+	srv, err := mcpserver.New(context.Background(), c, mcpserver.Config{Now: func() time.Time { return now }})
+	if err != nil {
+		t.Fatal(err)
+	}
+	cs := overMemory(t, srv)
+	for _, tt := range []struct{ day, policy, guide string }{{"06-08", "2025", "old"}, {"06-15", "2026", "new"}} {
+		if now, err = time.Parse("2006-01-02", "2026-"+tt.day); err != nil {
+			t.Fatal(err)
+		}
+		for name, want := range map[string]string{"policy": tt.policy, "rules": tt.policy, "guide": tt.guide} {
+			if got, code := getUnit(t, cs, name); got != want {
+				t.Errorf("%s: get_unit %s: %q, code %q; want %q", tt.day, name, got, code, want)
+			}
+		}
+		if got, code := resourceCode(cs, "knowledge://catalog-test/policy"); got != tt.policy {
+			t.Errorf("%s: the resource: %q, code %q", tt.day, got, code)
+		}
+		if got := listed(t, cs); !reflect.DeepEqual(got, []string{"guide", "only-" + tt.policy, "own", "policy"}) {
+			t.Errorf("%s: listed %v", tt.day, got)
+		}
+		for r, err := range cs.Resources(context.Background(), nil) {
+			if err != nil {
+				t.Fatal(err)
+			}
+			if r.Name == "policy" && !strings.Contains(r.Description, "Source manifest: p-"+tt.policy) {
+				t.Errorf("%s: the entry is that of the other manifest: %s", tt.day, r.Description)
+			}
+		}
+	}
+}
+
+// TestMirrorContentNeedsAHash (finding FD33): the content of a unit of a mirror
+// is served when the bytes below the mirror's directory have its content_hash,
+// and refused otherwise.
+func TestMirrorContentNeedsAHash(t *testing.T) {
+	srv, _ := federatedServer(t, map[string]string{
+		"knowledge.yaml": declaring([]string{entryYAML("leaf")}, unitYAML("own", "own.md")),
+		"own.md":         "own",
+		"mirrors/leaf.yaml": head + unitYAML("good", "docs/good.md", hashLine("good")) + unitYAML("bare", "docs/bare.md") +
+			unitYAML("other", "docs/other.md", hashLine("the content")) + unitYAML("gone", "docs/gone.md", hashLine("gone")) +
+			unitYAML("dir", "docs", hashLine("docs")) + unitYAML("denied", "docs/good.md", hashLine("good"), "authority: {read: denied}"),
+		"mirrors/docs/good.md": "good", "mirrors/docs/bare.md": "bare", "mirrors/docs/other.md": "a file of this project",
+	}, mcpserver.Config{})
+	cs := overMemory(t, srv)
+	for id, want := range map[string]string{"own": "", "good": "", "bare": string(diag.UnitHashRequired), "other": "content_hash_mismatch",
+		"gone": "content_not_found", "dir": "content_not_regular", "denied": string(diag.UnitReadDenied)} {
+		content, code := getUnit(t, cs, id)
+		if code != want || (code == "") != (content == id) {
+			t.Errorf("get_unit %s: %q, code %q; want %q", id, content, code, want)
+		}
+		if _, code := resourceCode(cs, "knowledge://catalog-test/"+id); code != want {
+			t.Errorf("the resource %s: code %q, want %q", id, code, want)
+		}
+	}
+	for _, r := range search(t, cs, map[string]any{"query": "handbook", "limit": 0}).Results {
+		if (r.ContentRefusal == string(diag.UnitHashRequired)) != (r.UnitID == "bare") {
+			t.Errorf("search: %s has the content_refusal %q", r.UnitID, r.ContentRefusal)
+		}
+	}
+}
+
+// TestMirrorBesideThePrimary: a mirror in the directory of the manifest does not
+// give out the file of a unit that the manifest hides, also through a link.
+func TestMirrorBesideThePrimary(t *testing.T) {
+	const secret = "for people only"
+	dir := writeTree(t, map[string]string{
+		"knowledge.yaml": declaring([]string{`{id: leaf, url: "https://leaf.example/k.yaml", local_mirror: leaf.yaml}`},
+			unitYAML("people", "people.md", "audience: [human]"), unitYAML("folder", "private", "audience: [human]")),
+		"leaf.yaml": head + unitYAML("a", "people.md", hashLine(secret)) + unitYAML("b", "link.md", hashLine(secret)) +
+			unitYAML("c", "private/x.md", hashLine(secret)) + unitYAML("d", "copy.md", hashLine("free")),
+		"people.md": secret, "private/x.md": secret, "copy.md": "free",
+	})
+	if err := os.Symlink("people.md", filepath.Join(dir, "link.md")); err != nil {
+		t.Fatal(err)
+	}
+	cs := overMemory(t, newServer(t, open(t, dir, federatedOptions()), mcpserver.Config{AgentOnly: true}))
+	for id, want := range map[string]string{"a": mcpserver.CodeFileOfPrimary, "b": mcpserver.CodeFileOfPrimary, "c": mcpserver.CodeFileOfPrimary, "d": ""} {
+		if content, code := getUnit(t, cs, id); code != want || strings.Contains(content, secret) {
+			t.Errorf("%s: %q, code %q; want %q", id, content, code, want)
+		}
+	}
+}
+
+// TestSourceUnitThatNamesAManifest: no unit gives out a manifest or a mirror,
+// which hold the entries of hidden units.
+func TestSourceUnitThatNamesAManifest(t *testing.T) {
+	leaf := head + hiddenUnits["by audience"]
+	root := func(leafHash, badHash string) map[string]string {
+		return map[string]string{
+			"knowledge.yaml": declaring([]string{`{id: leaf, url: "https://leaf.example/k.yaml", local_mirror: leaf.yaml}`,
+				`{id: peek, url: "https://peek.example/k.yaml", local_mirror: peek.yaml}`,
+				`{id: bad, url: "https://bad.example/k.yaml", local_mirror: bad.yaml}`},
+				unitYAML("raw", "leaf.yaml", "sensitivity: public"), unitYAML("raw-bad", "bad.yaml", "sensitivity: public"),
+				unitYAML("raw-sig", "leaf.yaml.sig", "sensitivity: public")),
+			"leaf.yaml": leaf, "bad.yaml": "units: 7 # " + marker,
+			"peek.yaml": head + unitYAML("theirs", "leaf.yaml", leafHash, "sensitivity: public") + unitYAML("theirs-bad", "bad.yaml", badHash, "sensitivity: public"),
+		}
+	}
+	files := root(hashLine(leaf), hashLine("units: 7 # "+marker))
+	dir := writeTree(t, files)
+	c := open(t, dir, federatedOptions())
+	write(t, dir, "leaf.yaml.sig", "{}")
+	cs := overMemory(t, newServer(t, c, hidingConfig()))
+	for _, id := range []string{"raw", "raw-bad", "raw-sig", "theirs", "theirs-bad"} {
+		if content, code := getUnit(t, cs, id); code != trust.CodeUnitNamesManifest || strings.Contains(content, marker) {
+			t.Errorf("%s: code %q, content %.60q", id, code, content)
+		}
+	}
+}
+
+// TestHiddenUnitOfASource: a unit of a source that the operator hides shows on
+// no path: not in a result, a count, a warning, the load order, a reference or
+// the text of an error.
+func TestHiddenUnitOfASource(t *testing.T) {
+	for name, hidden := range hiddenUnits {
+		t.Run(name, func(t *testing.T) {
+			srv, _ := federatedServer(t, map[string]string{
+				"knowledge.yaml": declaring([]string{entryYAML("leaf"), entryYAML("only")},
+					unitYAML("own", "own.md", "sensitivity: public", "depends_on: [m-"+marker+"]")),
+				"own.md": "own", "mirrors/m.md": marker, "mirrors/seen.md": "seen",
+				"mirrors/leaf.yaml": "not_for: [\"handbook\"]\n" + head + hidden +
+					unitYAML("seen", "seen.md", "sensitivity: public", hashLine("seen"), "depends_on: [m-"+marker+"]", "temporal: {superseded_by: m-"+marker+"}"),
+				// Every unit is hidden: its own not_for must not tell of it.
+				"mirrors/only.yaml": "not_for: [\"handbook\"]\n" + head + hidden,
+			}, hidingConfig())
+			cs := overMemory(t, srv)
+			var texts []string
+			keep := func(v any) {
+				raw, err := json.Marshal(v)
+				if err != nil {
+					t.Fatal(err)
+				}
+				texts = append(texts, string(raw))
+			}
+			found := search(t, cs, map[string]any{"query": "handbook", "limit": 0, "include_all_temporal": true, "exclude_deprecated": false})
+			keep(found)
+			for _, w := range found.Warnings {
+				if w.Code == string(diag.ManifestNotForMatch) && w.SourceManifest != "leaf" {
+					t.Errorf("a warning of a manifest without a visible unit: %+v", w)
+				}
+			}
+			if got := hitRefs(found); !slices.Contains(got, "leaf#seen") || !slices.Contains(got, "own") || len(got) != 2 {
+				t.Errorf("results %v", got)
+			}
+			var list mcpserver.ManifestsOutput
+			call(t, cs, mcpserver.ToolListManifests, nil, &list)
+			keep(list)
+			index, _ := resourceCode(cs, "knowledge://catalog-test/manifest")
+			texts = append(texts, index)
+			for r, err := range cs.Resources(context.Background(), nil) {
+				if err != nil {
+					t.Fatal(err)
+				}
+				keep(r)
+			}
+			for _, text := range texts {
+				if strings.Contains(text, marker) {
+					t.Errorf("the hidden unit shows: %.600s", text)
+				}
+			}
+			if _, code := getUnit(t, cs, "m-"+marker); code != mcpserver.CodeUnitNotFound {
+				t.Errorf("get_unit: %s", code)
+			}
+		})
+	}
+}
+
+// TestSourcesHaveTheirOwnTier: trust does not pass from the manifest to one that
+// it declares, or back (SPEC.md §16.4), and each reason for a source that is not
+// served has its code in list_manifests and one warning in every answer.
+func TestSourcesHaveTheirOwnTier(t *testing.T) {
+	key := newKey(t)
+	files := map[string]string{
+		"knowledge.yaml": declaring([]string{entryYAML("signed"), entryYAML("plain"), entryYAML("forged"), entryYAML("invalid"), entryYAML("absent"),
+			`{id: self, url: "https://self.example/k.yaml", local_mirror: knowledge.yaml}`}, unitYAML("own", "own.md")),
+		"mirrors/signed.yaml":     head + unitYAML("a", "a.md"),
+		"mirrors/plain.yaml":      head + unitYAML("b", "b.md"),
+		"mirrors/forged.yaml":     head + unitYAML("c-"+marker, "c.md"),
+		"mirrors/forged.yaml.sig": "{}",
+		"mirrors/invalid.yaml":    head + unitYAML("d-"+marker, "d.md") + unitYAML("", "e.md"),
+	}
+	files["mirrors/signed.yaml.sig"] = signed(t, files["mirrors/signed.yaml"], "k", key)
+	files["knowledge.yaml.sig"] = signed(t, files["knowledge.yaml"], "k", key)
+	opts := federatedOptions()
+	opts.Allowlist = allowlistFile(t, allowlistYAML("k", key))
+	c := open(t, writeTree(t, files), opts)
+	cs := overMemory(t, newServer(t, c, mcpserver.Config{}))
+
+	found := search(t, cs, map[string]any{"query": "handbook", "limit": 0})
+	tiers := map[string]string{}
+	for _, r := range found.Results {
+		tiers[r.UnitID] = r.TrustTier
+	}
+	if want := map[string]string{"own": "trusted", "a": "trusted", "b": "unsigned"}; !reflect.DeepEqual(tiers, want) {
+		t.Errorf("tiers %v, want %v", tiers, want)
+	}
+	if got := warned(found.Warnings); !slices.Contains(got, string(diag.FederationScopePartial)) {
+		t.Errorf("warnings %v", got)
+	}
+	var list mcpserver.ManifestsOutput
+	call(t, cs, mcpserver.ToolListManifests, nil, &list)
+	want := map[string]string{"signed": "", "plain": "", "forged": mcpserver.CodeManifestRefused, "invalid": composed.CodeInvalid,
+		"absent": string(federation.StateNotFetched), "self": ""}
+	if got := refusals(list); !reflect.DeepEqual(got, want) {
+		t.Errorf("refusals %v, want %v", got, want)
+	}
+	if text := fmt.Sprintf("%+v %+v", list, found); strings.Contains(text, marker) {
+		t.Errorf("a refused manifest shows: %s", text)
+	}
+	for _, w := range c.Warnings() {
+		if w.Code == CodeFederationNotResolved {
+			t.Error("the operator is told that the manifests are not read")
+		}
+	}
+
+	// The operator's own rule holds for a source alike.
+	cs = overMemory(t, newServer(t, c, mcpserver.Config{RequireTrusted: true}))
+	list = mcpserver.ManifestsOutput{}
+	call(t, cs, mcpserver.ToolListManifests, nil, &list)
+	if got := refusals(list)["plain"]; got != mcpserver.CodeManifestUntrusted {
+		t.Errorf("--require-trusted: %q", got)
+	}
+	if got := hitRefs(search(t, cs, map[string]any{"query": "handbook", "limit": 0})); !slices.Equal(got, []string{"own", "signed#a"}) {
+		t.Errorf("--require-trusted: %v", got)
+	}
+}
+
+// TestNoSourceServedIsLocal: without one served source the answer says local,
+// and an entry outside its window is not reported at all.
+func TestNoSourceServedIsLocal(t *testing.T) {
+	for want, entries := range map[string][]string{
+		string(diag.FederationScopeLocal): {entryYAML("absent")},
+		"":                                {entryYAML("absent", `temporal: {valid_until: "2020-01-01"}`)},
+	} {
+		srv, _ := federatedServer(t, map[string]string{"knowledge.yaml": declaring(entries, unitYAML("own", "own.md"))}, mcpserver.Config{})
+		if got := strings.Join(warned(search(t, overMemory(t, srv), map[string]any{"query": "handbook"}).Warnings), " "); got != want {
+			t.Errorf("warnings %q, want %q", got, want)
+		}
+	}
+}
+
+// TestMirrorPaths: a mirror that is a link out of the project is refused, one
+// that is the manifest itself adds nothing, and of two entries with one mirror
+// the first has the units.
+func TestMirrorPaths(t *testing.T) {
+	outside := writeTree(t, map[string]string{"k.yaml": head + unitYAML("x-"+marker, "x.md")})
+	dir := writeTree(t, map[string]string{
+		"knowledge.yaml": declaring([]string{entryYAML("link"),
+			`{id: self, url: "https://self.example/k.yaml", local_mirror: self.yaml}`,
+			`{id: one, url: "https://one.example/k.yaml", local_mirror: mirrors/same.yaml}`,
+			`{id: two, url: "https://two.example/k.yaml", local_mirror: mirrors/same.yaml}`}, unitYAML("own", "own.md")),
+		"mirrors/same.yaml": head + unitYAML("shared", "s.md", hashLine("s")), "mirrors/s.md": "s", "own.md": "own",
+	})
+	for link, to := range map[string]string{"mirrors/link.yaml": filepath.Join(outside, "k.yaml"), "self.yaml": "knowledge.yaml"} {
+		if err := os.Symlink(to, filepath.Join(dir, link)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	cs := overMemory(t, newServer(t, open(t, dir, federatedOptions()), mcpserver.Config{}))
+	found := search(t, cs, map[string]any{"query": "handbook", "limit": 0})
+	if got := hitRefs(found); !slices.Equal(got, []string{"own", "one#shared"}) {
+		t.Errorf("results %v", got)
+	}
+	var list mcpserver.ManifestsOutput
+	call(t, cs, mcpserver.ToolListManifests, nil, &list)
+	if got, want := refusals(list), (map[string]string{"link": string(federation.StateMirrorRefused), "self": "", "one": "", "two": ""}); !reflect.DeepEqual(got, want) {
+		t.Errorf("refusals %v, want %v", got, want)
+	}
+}
+
+// TestSourceTakesNoNameOfThePrimary: an id or an alias of the manifest itself
+// stands for its own unit, whatever a source calls its units.
+func TestSourceTakesNoNameOfThePrimary(t *testing.T) {
+	srv, _ := federatedServer(t, map[string]string{
+		"knowledge.yaml":    declaring([]string{entryYAML("leaf")}, unitYAML("own", "own.md", "aliases: [guide]")),
+		"own.md":            "own",
+		"mirrors/leaf.yaml": head + unitYAML("own", "x.md", hashLine("x")) + unitYAML("guide", "x.md", hashLine("x")) + unitYAML("free", "x.md", hashLine("x"), "aliases: [own, guide, spare]"),
+		"mirrors/x.md":      "x",
+	}, mcpserver.Config{})
+	cs := overMemory(t, srv)
+	for name, want := range map[string]string{"own": "own", "guide": "own", "free": "x", "spare": "x"} {
+		if got, code := getUnit(t, cs, name); got != want {
+			t.Errorf("%s: %q, code %q; want %q", name, got, code, want)
+		}
+	}
+	if got := hitRefs(search(t, cs, map[string]any{"query": "handbook", "limit": 0})); !slices.Equal(got, []string{"own", "leaf#free"}) {
+		t.Errorf("results %v", got)
+	}
+}
+
+// TestFederationOfAComposition: the block of the manifest is read beside its
+// composition, and that of an included manifest is not.
+func TestFederationOfAComposition(t *testing.T) {
+	lib := strings.TrimSuffix(head, "units:\n") + "manifests: [{id: far, url: \"https://far.example/k.yaml\", local_mirror: far.yaml}]\nunits:\n" + unitYAML("b", "b.md")
+	text := strings.Replace(composing("{includes: [{source: lib/knowledge.yaml, "+pin(lib)+"}]}", unitYAML("own", "own.md")),
+		"units:\n", "manifests: ["+entryYAML("leaf")+"]\nunits:\n", 1)
+	srv, _ := federatedServer(t, map[string]string{
+		"knowledge.yaml": text, "lib/knowledge.yaml": lib,
+		"mirrors/leaf.yaml": head + unitYAML("a", "a.md"), "lib/far.yaml": head + unitYAML("far", "far.md"),
+	}, mcpserver.Config{})
+	got := hitRefs(search(t, overMemory(t, srv), map[string]any{"query": "handbook", "limit": 0}))
+	slices.Sort(got)
+	if !slices.Equal(got, []string{"b", "leaf#a", "own"}) {
+		t.Errorf("results %v", got)
+	}
+}
+
+// TestSourceWarnings: the operator is told of a pin that does not hold and the
+// client of includes that were not read.
+func TestSourceWarnings(t *testing.T) {
+	srv, c := federatedServer(t, map[string]string{
+		"knowledge.yaml":    declaring([]string{entryYAML("leaf", `version_pin: "2.0.0"`, "version_policy: exact")}, unitYAML("own", "own.md")),
+		"mirrors/leaf.yaml": composing("{includes: [{source: lib.yaml}]}", unitYAML("a", "a.md")),
+	}, mcpserver.Config{})
+	var codes []string
+	for _, w := range c.Warnings() {
+		codes = append(codes, w.Code)
+	}
+	if want := []string{string(diag.FederationCompositionNotRead), string(federation.PinNotSatisfied)}; !slices.Equal(codes, want) {
+		t.Errorf("the operator is told %v, want %v", codes, want)
+	}
+	var list mcpserver.ManifestsOutput
+	call(t, overMemory(t, srv), mcpserver.ToolListManifests, nil, &list)
+	if len(list.Warnings) != 1 || list.Warnings[0].Code != string(diag.FederationCompositionNotRead) || list.Warnings[0].SourceManifest != "leaf" {
+		t.Errorf("list_manifests warns %+v", list.Warnings)
+	}
+}
+
+// TestChangedMirrorIsReported: the version that was judged stays served, and a
+// changed mirror, a new envelope and a mirror that appears are each logged once.
+func TestChangedMirrorIsReported(t *testing.T) {
+	dir := writeTree(t, map[string]string{
+		"knowledge.yaml":    declaring([]string{entryYAML("leaf"), entryYAML("absent")}, unitYAML("own", "own.md")),
+		"mirrors/leaf.yaml": head + unitYAML("a", "a.md", hashLine("a")), "mirrors/a.md": "a",
+	})
+	var log logBuffer
+	opts := federatedOptions()
+	opts.Logger = log.logger()
+	c := open(t, dir, opts)
+	read := func() {
+		if content, err := c.Read(context.Background(), mcpserver.UnitRef{Manifest: "leaf", Unit: "a"}, 100); err != nil || string(content.Data) != "a" {
+			t.Fatalf("read: %q, %v", content.Data, err)
+		}
+	}
+	if read(); log.String() != "" {
+		t.Fatalf("nothing changed: %s", log.String())
+	}
+	write(t, dir, "mirrors/leaf.yaml", head+unitYAML("z", "z.md"))
+	write(t, dir, "mirrors/leaf.yaml.sig", "{}")
+	write(t, dir, "mirrors/absent.yaml", head)
+	read()
+	read()
+	for text, want := range map[string]int{"code=" + CodeManifestChanged: 2, "code=" + CodeEnvelopeChanged: 1} {
+		if n := strings.Count(log.String(), text); n != want {
+			t.Errorf("%s is logged %d times, want %d:\n%s", text, n, want, log.String())
+		}
+	}
+}
+
+// TestUsageOfASource: an event names the manifest of the unit, and a unit with
+// no-logging has none.
+func TestUsageOfASource(t *testing.T) {
+	r := &memoryRecorder{}
+	opts := federatedOptions()
+	opts.Recorder = r
+	c := open(t, writeTree(t, map[string]string{
+		"knowledge.yaml":    declaring([]string{entryYAML("leaf"), entryYAML("quiet")}, unitYAML("own", "own.md", "hints: {token_estimate: 5}")),
+		"mirrors/leaf.yaml": head + unitYAML("a", "a.md", hashLine("a"), "hints: {token_estimate: 7}"),
+		// The restriction is a default of the source, not of the manifest.
+		"mirrors/quiet.yaml": "compliance: {restrictions: [no-logging]}\n" + head + unitYAML("quiet", "a.md", hashLine("a")),
+		"mirrors/a.md":       "a",
+	}), opts)
+	cs := overMemory(t, newServer(t, c, mcpserver.Config{RespectedRestrictions: []string{"no-logging"}}))
+	for _, id := range []string{"a", "quiet"} {
+		if content, code := getUnit(t, cs, id); content != "a" {
+			t.Errorf("%s: %q, code %q", id, content, code)
+		}
+	}
+	if len(r.events) != 1 || r.events[0].Type != usage.GetUnit || r.events[0].UnitID != "leaf#a" || *r.events[0].ManifestTokenTotal != 12 {
+		t.Errorf("events %+v", r.events)
+	}
+}
+
+// TestFederationIsOptIn: without the option no mirror is read, and the warning
+// is as before.
+func TestFederationIsOptIn(t *testing.T) {
+	c := open(t, writeTree(t, yearly), options())
+	manifests, err := c.Manifests(context.Background())
+	if err != nil || len(manifests) != 1 || len(c.files) != 2 || len(c.Warnings()) != 1 || c.Warnings()[0].Code != CodeFederationNotResolved {
+		t.Errorf("%d manifests, %d files watched, warnings %v, %v", len(manifests), len(c.files), c.Warnings(), err)
+	}
+}

@@ -2,6 +2,7 @@ package mcpserver
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"crypto/sha256"
 	"crypto/sha512"
@@ -288,13 +289,13 @@ type gate struct {
 	// entries is every unit of every manifest, hidden ones too, in load
 	// order. The listing paths walk it and ask decide about each.
 	entries []*entry
-	// byID, byAlias and byURI are the names a client can use. Only a unit
-	// that is not hidden has an entry in them: a hidden unit claims no id,
-	// no alias and no URI, so it cannot be found and cannot take a name
-	// from a unit that is served.
-	byID    map[string]*entry
-	byAlias map[string]*entry
-	byURI   map[string]*entry
+	// claims holds, for each name a client can use, the units that have it, in
+	// the order in which they get it (see claimant), and byURI the id behind
+	// each resource URI. Only a unit that is not hidden is in them: a hidden
+	// unit claims no id, no alias and no URI, so it cannot be found and cannot
+	// take a name from a unit that is served.
+	claims map[string][]claim
+	byURI  map[string]string
 	// hiddenIDs holds the ids of hidden units, so that a reference to one
 	// (a dependency, a summary unit, a successor) is not shown.
 	hiddenIDs map[string]bool
@@ -302,6 +303,16 @@ type gate struct {
 	// ambiguousID the ids that two entries of the block have.
 	federation  map[string]*FederationEntry
 	ambiguousID map[string]bool
+	// sources are the federation sources the catalog gave, by id, and earlier
+	// the ids of the entries before each entry that have the same address.
+	sources map[string]*source
+	earlier map[string][]string
+}
+
+// claim is one unit that has a name, as its id or as an alias.
+type claim struct {
+	e     *entry
+	alias bool
 }
 
 // manifestRefusal returns why a manifest is not served, or nil. An unknown
@@ -354,6 +365,85 @@ func (g *gate) sourceActive(manifestID string, w window) bool {
 	return true
 }
 
+// held reports whether an earlier entry of the manifests block has the same
+// address and is active for the request. The manifest is then that entry's, and
+// this source adds nothing: a url is resolved once in a session (SPEC.md:940-942).
+// It depends on the request, because two entries can name one url for different
+// periods (finding FD35).
+func (g *gate) held(manifestID string, a ask) bool {
+	return slices.ContainsFunc(g.earlier[manifestID], func(id string) bool {
+		return a.allTemporal || g.sourceActive(id, a.at)
+	})
+}
+
+// claimant returns the unit that a name stands for in this request: the first
+// one, in load order, whose source is active. So the unit of a manifest that
+// has expired does not keep the name from that of its successor. When no source
+// is active, the first unit has the name. The primary manifest is always active
+// and first, so no other manifest takes a name from it.
+func (g *gate) claimant(name string, a ask) claim {
+	var first claim
+	for _, c := range g.claims[name] {
+		id := c.e.ref.Manifest
+		if g.held(id, a) {
+			continue
+		}
+		if g.sourceActive(id, a.at) {
+			return c
+		}
+		if first.e == nil {
+			first = c
+		}
+	}
+	return first
+}
+
+// entryRefusal is the code of why the manifest of an entry of the manifests
+// block is not served, or empty.
+func (g *gate) entryRefusal(f *FederationEntry) string {
+	if src := g.sources[f.ID]; src != nil {
+		if src.refusal != nil {
+			return src.refusal.Code
+		}
+		return ""
+	}
+	if f.Refusal == "" {
+		return ""
+	}
+	return cmp.Or(g.engineWord(f.Refusal), CodeCatalogInvalid)
+}
+
+// scopeWarnings says that an answer lacks the units of a declared manifest that
+// should take part and does not: federation_scope_local when none takes part,
+// and otherwise federation_scope_partial (SPEC.md §15.8, finding FD30). An entry
+// that is not active is not reported, "identical to a sub-manifest with no
+// matching units" (SPEC.md §3.6), and neither is a source whose units are all
+// hidden.
+func (g *gate) scopeWarnings(a ask) []Warning {
+	missing, served := false, false
+	for i := range g.primary.Federation {
+		f := &g.primary.Federation[i]
+		if !a.allTemporal && !g.sourceActive(f.ID, a.at) || g.held(f.ID, a) {
+			continue
+		}
+		if g.entryRefusal(f) != "" {
+			missing = true
+		} else if g.sources[f.ID] != nil {
+			served = true
+		}
+	}
+	if !missing {
+		return nil
+	}
+	w := Warning{Code: string(diag.FederationScopePartial), Field: "manifests",
+		Message: "the answer lacks the units of one or more manifests that the served manifest declares; list_manifests gives the reason for each"}
+	if !served {
+		w.Code = string(diag.FederationScopeLocal)
+		w.Message = "the answer is from the served manifest alone: none of the manifests it declares is served; list_manifests gives the reason for each"
+	}
+	return []Warning{w}
+}
+
 // hiddenByPolicy reports whether a unit does not exist for any client of
 // this server. It is the first four rules of the gate. They depend only on
 // the unit, its manifest and the operator's configuration: never on the
@@ -395,6 +485,13 @@ func (g *gate) decide(ctx context.Context, p Path, e *entry, a ask) verdict {
 
 	// 1 to 4. The rules that hide.
 	if g.hiddenByPolicy(e) {
+		return verdict{hidden: true}
+	}
+
+	// 4, continued. One name stands for one unit at a time, and Read is asked
+	// by name: a unit whose id stands for another one does not exist for this
+	// request, and neither does one whose manifest another entry has.
+	if g.held(e.ref.Manifest, a) || g.claimant(u.ID, a).e != e {
 		return verdict{hidden: true}
 	}
 
@@ -484,6 +581,13 @@ func (g *gate) decide(ctx context.Context, p Path, e *entry, a ask) verdict {
 				UnitID: u.ID,
 			})
 		}
+	}
+
+	// 9. What the catalog refuses at every request. It comes last: what the
+	// author says about the unit is the better reason.
+	if u.Refusal != "" {
+		r := codedRefusal(u.Refusal)
+		v.refuse(r.Code, r.Message, nil)
 	}
 	return v
 }
@@ -583,14 +687,17 @@ func (g *gate) list(ctx context.Context, p Path, a ask) []listed {
 	return out
 }
 
-// listedURI reports whether a resource URI may appear in the resource list.
-func (g *gate) listedURI(ctx context.Context, uri string, a ask) bool {
-	e := g.byURI[uri]
-	if e == nil {
-		return false
+// listedURI returns the unit that a resource URI stands for in the resource
+// list now, or nil. shared says that another unit has the URI at another time.
+func (g *gate) listedURI(ctx context.Context, uri string, a ask) (e *entry, shared bool) {
+	id := g.byURI[uri]
+	if e = g.claimant(id, a).e; e == nil {
+		return nil, false
 	}
-	v := g.decide(ctx, PathResourceList, e, a)
-	return !v.hidden && v.listed
+	if v := g.decide(ctx, PathResourceList, e, a); v.hidden || !v.listed || e.uri != uri {
+		return nil, false
+	}
+	return e, len(g.claims[id]) > 1
 }
 
 // names reports whether an id may be shown as a reference: a dependency, a
@@ -601,8 +708,8 @@ func (g *gate) listedURI(ctx context.Context, uri string, a ask) bool {
 // The answer does not depend on the request or on the clock. The resource
 // descriptions are built once, when the server starts, and rely on that.
 func (g *gate) names(id string) bool {
-	if e := g.byID[id]; e != nil {
-		return !g.hiddenByPolicy(e)
+	if slices.ContainsFunc(g.claims[id], func(c claim) bool { return !c.alias }) {
+		return true
 	}
 	return !g.hiddenIDs[id]
 }
@@ -627,30 +734,30 @@ func notFound() *Refusal {
 	return &Refusal{Code: CodeUnitNotFound, Message: "no unit with this id"}
 }
 
-// lookup finds a unit by id, then by alias. alias is set when the alias
-// matched.
-func (g *gate) lookup(id string) (e *entry, alias string) {
-	if id == "" {
-		return nil, ""
+// lookup finds the unit that a name stands for in this request. alias is set
+// when the name is an alias of the unit.
+func (g *gate) lookup(name string, a ask) (e *entry, alias string) {
+	c := g.claimant(name, a)
+	if c.alias {
+		alias = name
 	}
-	if e := g.byID[id]; e != nil {
-		return e, ""
-	}
-	if e := g.byAlias[id]; e != nil {
-		return e, id
-	}
-	return nil, ""
+	return c.e, alias
 }
 
 // readByID serves get_unit: the content of the unit with this id or alias.
 func (g *gate) readByID(ctx context.Context, id string, a ask) (*served, *Refusal, error) {
-	e, alias := g.lookup(id)
+	e, alias := g.lookup(id, a)
 	return g.read(ctx, PathGetUnit, e, alias, a)
 }
 
 // readByURI serves resources/read of a unit.
 func (g *gate) readByURI(ctx context.Context, uri string, a ask) (*served, *Refusal, error) {
-	return g.read(ctx, PathResourceRead, g.byURI[uri], "", a)
+	e, alias := g.lookup(g.byURI[uri], a)
+	if alias != "" {
+		// The unit whose id this is does not have the name now.
+		return nil, notFound(), nil
+	}
+	return g.read(ctx, PathResourceRead, e, "", a)
 }
 
 // read is the only caller of Catalog.Read. It asks decide first, then
@@ -848,14 +955,14 @@ func (r *SearchRequest) satisfies(u *Unit) bool {
 //   - Caution is kept when it quotes an entry of this unit's own not_for;
 //   - SubstitutedFor is kept when it names a unit of the same manifest that
 //     this search may return.
-func (g *gate) checkResult(e *entry, r SearchResult, allowed map[UnitRef]listed) SearchResult {
+func (g *gate) checkResult(e *entry, r SearchResult, allowed map[UnitRef]listed, a ask) SearchResult {
 	out := SearchResult{Ref: r.Ref, Score: r.Score}
 	for _, known := range matchReasons {
 		if slices.Contains(r.MatchReason, known) {
 			out.MatchReason = append(out.MatchReason, known)
 		}
 	}
-	if found, alias := g.lookup(r.MatchedAlias); found == e && alias != "" {
+	if found, alias := g.lookup(r.MatchedAlias, a); found == e && alias != "" {
 		out.MatchedAlias = alias
 	}
 	if quoted, ok := strings.CutPrefix(r.Caution, cautionPrefix); ok {
@@ -912,7 +1019,7 @@ func (g *gate) search(ctx context.Context, a ask, req SearchRequest) (searchOutc
 			continue
 		}
 		seen[r.Ref] = true
-		out.hits = append(out.hits, hit{listed: c, result: g.checkResult(c.e, r, allowed)})
+		out.hits = append(out.hits, hit{listed: c, result: g.checkResult(c.e, r, allowed, a)})
 	}
 	// Each list names a unit once, so the answer is bounded by the number of
 	// candidates and not by the engine.
@@ -933,7 +1040,7 @@ func (g *gate) search(ctx context.Context, a ask, req SearchRequest) (searchOutc
 			out.loadOrder = append(out.loadOrder, ref)
 		}
 	}
-	out.warnings = g.checkWarnings(resp.Warnings, func(ref UnitRef) bool { return candidate[ref] })
+	out.warnings = append(g.checkWarnings(resp.Warnings, func(ref UnitRef) bool { return candidate[ref] }), g.scopeWarnings(a)...)
 	return out, nil
 }
 
@@ -1003,6 +1110,8 @@ var readMessages = map[string]string{
 	trust.CodeGrantWithoutActionScope:      "the unit declares load_eligible without an action_scope, so its content is not served",
 	trust.CodeGrantRequiresTrusted:         "a skill or a playbook is served only from a manifest with the trust tier trusted",
 	trust.CodeUnitNamesManifest:            "the unit's path names a manifest or its signature envelope, which is not served",
+	CodeFileOfPrimary:                      "the unit's file is that of a unit of the served manifest, whose own limits decide; ask for that unit",
+	string(diag.UnitHashRequired):          "the unit is from a manifest that is read from a local mirror and declares no content_hash, so nothing shows that the file here is its content",
 	string(diag.UnitReadDenied):            "the publisher lets no agent load the unit's content",
 	string(diag.UnitApprovalRequired):      "a person must approve before an agent loads the unit's content, and the operator of this server has not stated that one did",
 	string(diag.UnitRestrictionNotCleared): "the publisher restricts the processing of the unit's content, and the operator of this server has not stated that its environment respects the restrictions",

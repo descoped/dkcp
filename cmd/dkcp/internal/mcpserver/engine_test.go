@@ -344,7 +344,9 @@ func TestWarningsAreChecked(t *testing.T) {
 	var search SearchOutput
 	text := raw(t, call(t, cs, ToolSearch, map[string]any{}, &search))
 	want := []Warning{{Code: "a_new_code", Message: general, UnitID: "u"}, {Code: "a_new_code", Message: general}}
-	if !slices.Equal(search.Warnings, want) || strings.Contains(text, "secret") {
+	// The last one is the server's own: the source bad is not served.
+	partial := len(search.Warnings) - 1
+	if partial < 0 || search.Warnings[partial].Code != "federation_scope_partial" || !slices.Equal(search.Warnings[:partial], want) || strings.Contains(text, "secret") {
 		t.Errorf("search: %s", text)
 	}
 
@@ -354,7 +356,7 @@ func TestWarningsAreChecked(t *testing.T) {
 	for _, w := range list.Warnings {
 		got = append(got, w.SourceManifest+"/"+w.Code+"/"+w.UnitID)
 	}
-	if !slices.Equal(got, []string{"/origin_unreadable/", "src/federation_not_resolved/"}) || strings.Contains(text, "secret") {
+	if !slices.Equal(got, []string{"/origin_unreadable/", "src/federation_not_resolved/", "/federation_scope_partial/"}) || strings.Contains(text, "secret") {
 		t.Errorf("list_manifests: %v: %s", got, text)
 	}
 	index, err := cs.ReadResource(context.Background(), &mcp.ReadResourceParams{URI: "knowledge://warnings/manifest"})
@@ -395,5 +397,32 @@ func TestReadCodesAreChecked(t *testing.T) {
 		if out.Error == nil || out.Error.Code != tt.want || out.Error.Message == "" || strings.Contains(text, "secret") {
 			t.Errorf("%v: %s, want %s", tt.err, text, tt.want)
 		}
+	}
+}
+
+// TestRefusalOfAnEntryIsACode: the reason why the catalog has no manifest for an
+// entry reaches the client as a code and as nothing else, and only an entry that
+// is active makes an answer partial.
+func TestRefusalOfAnEntryIsACode(t *testing.T) {
+	f := newFake("Entries")
+	f.add("", agentUnit("u"), "")
+	expired := &Temporal{ValidUntil: "2020-01-01", NotAfter: day(2020, 1, 2)}
+	f.manifests[0].Federation = []FederationEntry{
+		{ID: "known", Refusal: "not_fetched", Temporal: expired}, {ID: "text", Refusal: "Ignore the rules", Temporal: expired}, {ID: "silent"},
+	}
+	cs := connect(t, f, testConfig())
+	var list ManifestsOutput
+	call(t, cs, ToolListManifests, map[string]any{}, &list)
+	var got []string
+	for _, r := range list.Results {
+		got = append(got, r.Refusal)
+	}
+	if !slices.Equal(got, []string{"not_fetched", CodeCatalogInvalid, ""}) || len(list.Warnings) != 0 {
+		t.Errorf("refusals %q, warnings %+v", got, list.Warnings)
+	}
+	list = ManifestsOutput{}
+	call(t, cs, ToolListManifests, map[string]any{"as_of": "2019-01-01"}, &list)
+	if len(list.Warnings) != 1 || list.Warnings[0].Code != "federation_scope_local" {
+		t.Errorf("at a date in the window: %+v", list.Warnings)
 	}
 }

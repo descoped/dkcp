@@ -1,5 +1,6 @@
 // Package catalog connects the MCP server to a manifest on disk: it is the
-// [mcpserver.Catalog] of one knowledge.yaml.
+// [mcpserver.Catalog] of one knowledge.yaml and, when it is asked for, of the
+// manifests that it declares.
 //
 // [Open] reads the manifest once, with a size limit, and decides everything
 // on those bytes: it parses and validates them and asks package trust for the
@@ -23,8 +24,17 @@
 // one only through a verified manifest_hash. The included manifests are watched
 // as the manifest itself is.
 //
-// Federation is not resolved: a manifest with a manifests block is served
-// without the units of the manifests it names, and [Catalog.Warnings] says so.
+// Federation (SPEC.md §3.6) is resolved when Options.Federated is set. The
+// declared manifests are read once, from their local mirrors, by package
+// federated, which decides what a mirror may be and gives each manifest a trust
+// tier of its own; no connection is opened. Every entry is read whatever its
+// validity window, because the server applies the window at each request. A
+// source that is not used is named by its entry or its tier and changes nothing
+// else. The mirrors are watched, and no unit gives one out. The content of a unit
+// of a mirror is served only when it has the content_hash of the unit (see
+// loadSource). The rollback check is made for the manifest itself and for no
+// source. Without the option a manifest with a manifests block is served without
+// the units of the manifests it names, and [Catalog.Warnings] says so.
 //
 // The catalog has no gate of its own beyond trust: which units a client may
 // know of is decided by package mcpserver, which passes the units of a search

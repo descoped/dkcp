@@ -62,10 +62,12 @@ func (s *Server) addResources() {
 	}
 	s.mcp.AddResource(index, s.readIndex)
 
+	registered := map[string]bool{}
 	for _, e := range s.gate.entries {
-		if e.uri == "" {
+		if e.uri == "" || registered[e.uri] {
 			continue
 		}
+		registered[e.uri] = true
 		// AddResource panics on a URI it cannot parse. The URI is built from
 		// a slug of a-z, 0-9 and hyphens and an escaped id, so this holds;
 		// the check keeps a surprise from becoming a panic.
@@ -122,6 +124,9 @@ func (s *Server) unitResource(e *entry) *mcp.Resource {
 	}
 	if from := e.includedFrom(); from != "" {
 		lines = append(lines, "Included from: "+clean(from, 200))
+	}
+	if from := e.ref.Manifest; from != "" {
+		lines = append(lines, "Source manifest: "+clean(from, 200))
 	}
 
 	return &mcp.Resource{
@@ -215,9 +220,19 @@ func (s *Server) filterResourceList(next mcp.MethodHandler) mcp.MethodHandler {
 		a := ask{at: s.today()}
 		kept := make([]*mcp.Resource, 0, len(list.Resources))
 		for _, r := range list.Resources {
-			if r.URI == s.indexURI || s.gate.listedURI(ctx, r.URI, a) {
+			if r.URI == s.indexURI {
 				kept = append(kept, r)
+				continue
 			}
+			e, shared := s.gate.listedURI(ctx, r.URI, a)
+			if e == nil {
+				continue
+			}
+			if shared {
+				// The registered entry can be that of the other unit.
+				r = s.unitResource(e)
+			}
+			kept = append(kept, r)
 		}
 		list.Resources = kept
 		return list, nil
@@ -293,7 +308,7 @@ func (s *Server) readIndex(ctx context.Context, req *mcp.ReadResourceRequest) (*
 		Trust:         *s.trust(),
 		Units:         []indexUnit{},
 		Relationships: []indexRelationship{},
-		Warnings:      s.gate.manifestWarnings(m),
+		Warnings:      append(s.gate.manifestWarnings(m), s.gate.scopeWarnings(a)...),
 	}
 	for _, l := range s.gate.list(ctx, p, a) {
 		u := l.e.unit

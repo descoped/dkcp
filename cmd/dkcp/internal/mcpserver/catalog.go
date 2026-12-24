@@ -163,6 +163,16 @@ type FederationEntry struct {
 	VersionPolicy   string
 	// Temporal is the validity window of the source, or nil.
 	Temporal *Temporal
+	// Address is the url in the form in which two entries are compared: at any
+	// date the first active entry with an address has the manifest, and the
+	// others add nothing (SPEC.md:940-942). It is empty for an entry that was
+	// not read, which takes the address from no other.
+	Address string
+	// Refusal is the code of why the catalog has no manifest for the entry
+	// although it was asked for it, or empty. An answer then lacks the units of
+	// the entry, and the server says so. The refusal of a manifest that the
+	// catalog has is in its trust tier.
+	Refusal string
 }
 
 // Temporal is a validity window of SPEC.md §4.22 and §3.6. The declared
@@ -231,6 +241,9 @@ type Unit struct {
 	// MIMEType is resolved from content_type, format and the file extension.
 	// Empty means text/plain.
 	MIMEType string
+	// Refusal is the code of why the content of the unit is never served,
+	// whatever the request, or empty. Read refuses the unit with the same code.
+	Refusal string
 	// Included says where a unit comes from that the manifest includes from
 	// another one (SPEC.md §3.11). It is nil for a unit the manifest declares
 	// itself.
