@@ -32,8 +32,6 @@ The Go tests of the package named below read each file as their test table and a
 | `question-terms.json` | `query` | 29 |
 | `normal-form.json` | `internal/textform` | 35 |
 | `federation/` (four files, see its `README.md`) | `federation` | 187 |
-| `trust/origin-normalisation.json` | `trust` | 53 |
-| `trust/origin-normalisation.json` | `trust` | 95 |
 | `trust/origin-normalisation.json` | `trust` | 118 |
 | `trust/scope-matching.json` | `trust` | 15 |
 | `trust/serving-url-matching.json` | `trust` | 32 |
