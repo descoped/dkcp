@@ -31,7 +31,8 @@ longer agree. It is made for CI, and it writes nothing. Drift is
     composition;
   - an included manifest that does not match its manifest_hash or does not
     exist, and every other error in the composition that the manifests cause
-    themselves. An include is read from the directory of the manifest, or
+    themselves. An override or an exclude that names no included unit is a
+    warning. An include is read from the directory of the manifest, or
     from the one --root names. The files of an included manifest are not
     compared: run the check on that manifest too;
   - a signature file that is declared and missing, that is malformed, or that
@@ -54,7 +55,7 @@ summary line. With --json the output is one JSON document:
 its end is left out (diagnostics_truncated).
 
 A file that was not read, because of a limit or because it cannot be opened,
-or an included manifest that is outside the directory, was not compared, and neither was a signature in an algorithm this command
+or an included manifest that could not be read, was not compared, and neither was a signature in an algorithm this command
 does not have. When no drift was found, the question is then not answered: the
 verdict is "incomplete", with the code file_checks_skipped or
 signature_not_checked and exit code 2, never "clean". Drift that was found is
@@ -220,20 +221,37 @@ func checkComposition(ctx context.Context, report *drift.Report, p *projectFiles
 	if !needed {
 		return nil
 	}
-	_, failed := composed.Resolve(ctx, root, name, p.data, now)
-	if failed == nil {
-		return nil
-	}
-	if failed.Code == composed.CodeInvalid || composed.Forbids(failed.Code) || failed.Code == string(diag.CompositionSourceNotFound) {
-		report.Diagnostics = append(report.Diagnostics, failed.Diagnostics...)
-		report.Counts.Error += len(failed.Diagnostics)
-	} else {
-		report.Diagnostics = append(report.Diagnostics, diag.Diagnostic{Code: diag.FileChecksSkipped, Severity: diag.SeverityInfo, Path: "composition",
-			Message: fmt.Sprintf("the included manifests were not compared: %s [%s]; --root allows a larger directory", failed.Message, failed.Code)})
+	resolved, failed := composed.Resolve(ctx, root, name, p.data, now)
+	var found []diag.Diagnostic
+	switch {
+	case failed == nil:
+		// The other warnings are about how the manifests are combined, and
+		// "dkcp query" prints them. One of them, composition_root_not_carried,
+		// is there for every manifest with the unit_count that a sync writes.
+		for _, d := range resolved.Warnings() {
+			if d.Code == diag.CompositionTargetUnknown {
+				found = append(found, d)
+			}
+		}
+		report.Counts.Warning += len(found)
+	case failed.Code == composed.CodeInvalid, composed.Forbids(failed.Code),
+		// For a query a missing include is no answer. Here it is the finding,
+		// as a unit whose path names no file is.
+		failed.Code == string(diag.CompositionSourceNotFound):
+		found = failed.Diagnostics
+		report.Counts.Error += len(found)
+	default:
+		hint := ""
+		if failed.Code == string(diag.PathEscapesRoot) {
+			hint = "; --root allows a larger directory"
+		}
+		found = []diag.Diagnostic{{Code: diag.FileChecksSkipped, Severity: diag.SeverityInfo, Path: "composition",
+			Message: fmt.Sprintf("the included manifests were not compared: %s [%s]%s", failed.Message, failed.Code, hint)}}
 		report.Counts.Info++
 		report.Complete = false
 	}
-	diag.Sort(report.Diagnostics)
+	// First in the list: the notice of truncation, when there is one, stays last.
+	report.Diagnostics = append(found, report.Diagnostics...)
 	return nil
 }
 

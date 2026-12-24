@@ -319,10 +319,10 @@ units:
     x-dkcp-review: draft
     content_hash:
       algorithm: sha256
-      value: 96144e94e94feb4ac4dee27c0ae78d5648e701e17b48c9e85ea363e8d2abf347
+      value: 1abcee1aed5471a40c5e8476287dc16ce2857d2239b4709c7306e45e66b746e6
     hints:
-      size_bytes: 3426
-      token_estimate: 857
+      size_bytes: 3489
+      token_estimate: 873
       token_estimate_method: estimated
   - id: mcp-server
     path: docs/user/mcp-server.md
@@ -529,6 +529,6 @@ units:
       token_estimate: 474
       token_estimate_method: estimated
 hints:
-  total_token_estimate: 171482
+  total_token_estimate: 171498
   unit_count: 30
 updated: "2026-12-24"

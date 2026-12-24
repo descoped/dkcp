@@ -112,6 +112,15 @@ func TestCheckComposition(t *testing.T) {
 	check("knowledge.yaml", include("lib/knowledge.yaml", pinOf(included)), ExitOK, "warnings", "")
 	check("knowledge.yaml", include("lib/knowledge.yaml", wrong), ExitFindings, "drift", "composition_integrity_failed")
 	check("knowledge.yaml", include("lib/gone.yaml", pinOf(included)), ExitFindings, "drift", "composition_source_not_found")
+	// An override that names no included unit does nothing.
+	stale := include("lib/knowledge.yaml", pinOf(included)) + "  overrides:\n    - {id: \"lib:renamed\", triggers: [x]}\n"
+	check("knowledge.yaml", stale, ExitOK, "warnings", "composition_target_unknown")
+	check("knowledge.yaml", stale, ExitFindings, "drift", "composition_target_unknown", "--strict")
+	// What --root does not settle does not name it.
+	writeFile(t, "knowledge.yaml", include("https://example.com/knowledge.yaml", pinOf(included)))
+	if code, out, _ := runWithClock(t, testClock, "check", "--json", "--include", "*.txt"); code != ExitUsage || !strings.Contains(out, "composition_remote_unsupported") || strings.Contains(out, "--root") {
+		t.Errorf("a URL: exit %d, %s", code, out)
+	}
 	// The manifest in a directory of its own, with an include beside it.
 	writeFile(t, "app/docs/guide.md", readFile(t, "docs/guide.md"))
 	writeFile(t, "app/docs/faq.md", readFile(t, "docs/faq.md"))
