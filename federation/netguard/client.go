@@ -12,6 +12,8 @@ import (
 	"net/netip"
 	"syscall"
 	"time"
+
+	"github.com/descoped/dkcp/federation/internal/testclient"
 )
 
 // Codes of the refusals of the client, beside the Reason codes of a refused
@@ -21,6 +23,10 @@ const (
 	CodeSchemeNotHTTPS = "scheme_not_https"
 	// CodeTooManyRedirects: more redirects than Options.MaxRedirects.
 	CodeTooManyRedirects = "too_many_redirects"
+	// CodeRedirectUserInformation: a redirect target has a user name or a
+	// password in its URL. The client would send them to the target as an
+	// Authorization header, and it sends no credentials.
+	CodeRedirectUserInformation = "redirect_user_information"
 	// CodeResponseTooLarge: the body is larger than Options.MaxResponseBytes.
 	CodeResponseTooLarge = "response_too_large"
 	// CodeTimeout: the exchange took longer than Options.Timeout. A TLS
@@ -36,14 +42,16 @@ const (
 	CodeFailed = "fetch_failed"
 )
 
-// The defaults SPEC §14.3 recommends.
+// The defaults of Options.
 const (
-	// DefaultMaxRedirects is the number of redirects followed.
+	// DefaultMaxRedirects is the number of redirects followed. The number is
+	// dkcp's: the specification sets no limit on redirects (finding FD12).
 	DefaultMaxRedirects = 5
-	// DefaultMaxResponseBytes is the largest response body accepted, 1 MiB.
+	// DefaultMaxResponseBytes is the largest response body accepted, 1 MiB,
+	// the size SPEC §3.6 and §14.3 recommend.
 	DefaultMaxResponseBytes int64 = 1 << 20
 	// DefaultTimeout bounds one fetch: connecting, every redirect and
-	// reading the body.
+	// reading the body. It is the time SPEC §3.6 and §14.3 recommend.
 	DefaultTimeout = 10 * time.Second
 )
 
@@ -137,6 +145,16 @@ type hooks struct {
 	rootCAs *x509.CertPool
 	// resolver replaces name resolution, for the DNS rebinding test.
 	resolver *net.Resolver
+	// wrap stands between the client and each network connection.
+	wrap func(net.Conn) net.Conn
+}
+
+// The tests of package federation reach the hooks through an internal
+// package that no code outside the federation directory can import.
+func init() {
+	testclient.New = func(l testclient.Limits, h testclient.Hooks) *http.Client {
+		return newClient(Options(l), hooks{allow: h.Allow, rootCAs: h.RootCAs, wrap: h.Wrap})
+	}
 }
 
 // NewClient returns an HTTP client for fetching remote manifests:
@@ -145,7 +163,8 @@ type hooks struct {
 //     a byte of TLS is sent;
 //   - only https URLs are requested, also after a redirect, and the server
 //     must offer TLS 1.3;
-//   - at most Options.MaxRedirects redirects are followed;
+//   - at most Options.MaxRedirects redirects are followed, none of them to a
+//     URL with user information, and a redirected request names no referrer;
 //   - a body larger than Options.MaxResponseBytes is refused, when the
 //     server announces it and otherwise while it is read;
 //   - the whole fetch is bounded by Options.Timeout;
@@ -178,7 +197,11 @@ func newClient(o Options, h hooks) *http.Client {
 				return nil, &net.OpError{Op: "dial", Net: network, Err: err}
 			}
 		}
-		return dialer.DialContext(ctx, network, address)
+		conn, err := dialer.DialContext(ctx, network, address)
+		if err != nil || h.wrap == nil {
+			return conn, err
+		}
+		return h.wrap(conn), nil
 	}
 	tlsConfig := &tls.Config{MinVersion: tls.VersionTLS13, RootCAs: h.rootCAs}
 	transport := &http.Transport{
@@ -207,13 +230,28 @@ func newClient(o Options, h hooks) *http.Client {
 			if len(via) > o.MaxRedirects {
 				return &Error{Code: CodeTooManyRedirects, Detail: fmt.Sprintf("more than %d redirects", o.MaxRedirects)}
 			}
-			return requireHTTPS(req)
+			if err := requireHTTPS(req); err != nil {
+				return err
+			}
+			if req.URL.User != nil {
+				return &Error{Code: CodeRedirectUserInformation, Detail: "a redirect to a URL with user information"}
+			}
+			// net/http names the URL that redirected, its query included,
+			// to the next host.
+			req.Header.Del("Referer")
+			return nil
 		},
 	}
 }
 
 // dialTLS connects through dial, which checks the address, and then does
 // the TLS handshake itself, within timeout.
+//
+// It stops when the request it was started for is cancelled. net/http
+// detaches the context of a dial from that of its request, so that a later
+// request can use the connection, and a connection would stay open until the
+// timeout after its fetch was given up. RoundTrip leaves the context of the
+// request among the values, which net/http keeps.
 //
 // The handshake is done here and not by net/http so that its failure gets a
 // code. crypto/tls reports a failure in several forms: a typed error for a
@@ -223,6 +261,11 @@ func newClient(o Options, h hooks) *http.Client {
 // here, every error of the handshake that is not about time is a failed
 // handshake, whatever its form.
 func dialTLS(ctx context.Context, dial func(context.Context, string, string) (net.Conn, error), base *tls.Config, timeout time.Duration, network, address string) (net.Conn, error) {
+	ctx, stop := context.WithCancel(ctx)
+	defer stop()
+	if request, ok := ctx.Value(requestKey{}).(context.Context); ok {
+		defer context.AfterFunc(request, stop)()
+	}
 	conn, err := dial(ctx, network, address)
 	if err != nil {
 		return nil, err
@@ -273,15 +316,21 @@ type guardedTransport struct {
 	maxBytes int64
 }
 
+// requestKey is the key under which the context of a request holds that
+// context as a value; see dialTLS.
+type requestKey struct{}
+
 // RoundTrip implements http.RoundTripper.
 func (g *guardedTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 	if err := requireHTTPS(req); err != nil {
 		return nil, err
 	}
-	resp, err := g.base.RoundTrip(req)
+	ctx := req.Context()
+	resp, err := g.base.RoundTrip(req.WithContext(context.WithValue(ctx, requestKey{}, ctx)))
 	if err != nil {
 		return nil, err
 	}
+	resp.Request = req
 	if resp.ContentLength > g.maxBytes {
 		resp.Body.Close()
 		return nil, tooLarge(g.maxBytes)

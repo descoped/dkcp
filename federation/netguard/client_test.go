@@ -78,7 +78,8 @@ func get(t *testing.T, c *http.Client, url string) (string, error) {
 	return string(body), err
 }
 
-// Rule: the zero Options are the defaults SPEC §14.3 recommends.
+// Rule: the zero Options are the size and the time SPEC §3.6 and §14.3
+// recommend, and five redirects, which is dkcp's own number.
 func TestDefaults(t *testing.T) {
 	o := Options{}.withDefaults()
 	if o.MaxRedirects != 5 || o.MaxResponseBytes != 1<<20 || o.Timeout != 10*time.Second {
