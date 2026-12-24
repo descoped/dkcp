@@ -442,7 +442,7 @@ func (g *gate) decide(ctx context.Context, p Path, e *entry, a ask) verdict {
 		v.refuse(r.Code, r.Message, r.Data)
 	}
 	if names := e.unit.Load.Restrictions; len(names) > 0 {
-		v.warnings = append(v.warnings, Warning{Code: WarnRestrictionsApply, Message: restrictionsText(names), UnitID: u.ID})
+		v.warnings = append(v.warnings, Warning{Code: WarnRestrictionsApply, Message: "the publisher restricts the processing of the unit's content: " + restrictionsText(names), UnitID: u.ID})
 	}
 
 	// 8. Restricted access. An unknown access value is read as restricted.
@@ -489,9 +489,10 @@ func (p policy) loadRefusal(e *entry) *Refusal {
 	return r
 }
 
-// restrictionsText is the message of WarnRestrictionsApply. It names what the
-// specification defines; any other name is text of the publisher, which does
-// not belong in the words of the server.
+// restrictionsText names restrictions in the words of the server: those that
+// the specification defines. Any other name is text of the publisher, and
+// only the data of a refusal carries it, for the operator who has to give it
+// to the server as it is written.
 func restrictionsText(names []string) string {
 	var known []string
 	for _, name := range names {
@@ -502,7 +503,7 @@ func restrictionsText(names []string) string {
 	if len(known) < len(names) {
 		known = append(known, "a restriction that the specification does not define")
 	}
-	return "the publisher restricts the processing of the unit's content: " + strings.Join(known, ", ")
+	return strings.Join(known, ", ")
 }
 
 // refuse records the first reason the content is not served.

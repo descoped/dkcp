@@ -94,7 +94,8 @@ because this module cannot compare its regions with those of a provider, the tru
 - `Client.IncludeSensitive` is the explicit override. `Decision.Reasons` and `NotSentError.Reasons` carry a code for
   every row that applied, also under the override. It covers an approval too, so a command shows the reasons before it
   uses it. It does not send a unit without a policy, nor one with `read_denied`: nothing lifts a denial, as in the
-  render and the MCP server.
+  render and the MCP server. A value of `indexing` that cannot be read is `indexing_unknown` and `read_denied`, so a
+  misspelling has to be corrected in the manifest.
 
 ## Refusal codes
 

@@ -147,6 +147,11 @@ units:
 	if d := m.EffectiveDiscovery(bad); d.Confidence.Value() != 0.7 {
 		t.Errorf("discovery with an invalid unit value = %+v", d)
 	}
+	// Where the root has nothing to give, it stays a value that was written
+	// and cannot be read, and gives the zero value.
+	if d := (&manifest.Manifest{}).EffectiveDiscovery(bad); !d.Confidence.IsInvalid() || d.Confidence.Value() != 0 || !d.Source.IsAbsent() {
+		t.Errorf("discovery with an invalid unit value and no root = %+v", d)
+	}
 	if w := m.EffectiveTemporal(over); w.ValidFrom.Value() != "2026-01-01" || w.ValidUntil.Value() != "2026-06-30" || w.SupersededBy.Value() != "inherits" {
 		t.Errorf("merged temporal = %+v", w)
 	}
