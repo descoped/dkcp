@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Register ids | T6, T7 (with the fetch points of P7); the federation points of V6 and V10; FD19 to FD32 |
+| Register ids | T6, T7 (with the fetch points of P7); the federation points of V6 and V10; FD19 to FD35 |
 | Priority | 1 |
 | Sections of SPEC.md | §3.6 (transitive resolution, fetch limits); §14.3; §15.3; §15.8; §16.4 |
 | Breaks a valid manifest | No |
@@ -308,6 +308,33 @@ Added to §15.8:
 `caution`: `source_manifest inactive_window` or `source_manifest inactive_superseded`. With a `not_for` match too, it
 follows that text after "; ".
 
+### Change F. Serving the units of a mirror
+
+A server that serves the declared manifests from their mirrors met three more (register FD33 to FD35).
+
+Added to §3.6, after "Local mirror resolution order":
+
+```text
+A `local_mirror` is a copy of the remote manifest and not of the files its units name. A file
+found at the `path` of such a unit, relative to the mirror, is the content of the unit only
+when the unit declares a `content_hash` and the file has it. A consumer MUST NOT load or serve
+any other file as its content, and MUST NOT serve a file that a unit of the declaring manifest
+names under the terms of a unit of the mirror. The unit MAY still be listed.
+
+Two entries MAY have the same `url` when their `temporal` blocks differ. The visited set holds
+the URLs of the entries that remain after the manifest-level temporal filter. When two of them
+have the same `url`, the first one in the list has the manifest.
+```
+
+Added to §15.8:
+
+```text
+Where a unit is requested by one name (`get_unit`), the names are given in this order: the
+declaring manifest, then each sub-manifest in the order of `manifests`. In one manifest an `id`
+wins over an alias (§4.2a). A sub-manifest MUST NOT take an `id` or an alias from an earlier
+manifest, and one that the manifest-level temporal filter leaves out has no names.
+```
+
 ## 4. Conformance
 
 - **Upstream fixtures.** None fetches. The federation pairs in `conformance/upstream/fixtures/edge-cases/` (for
@@ -331,6 +358,9 @@ follows that text after "; ".
   - The rules of Change E: a hub with one sub-manifest that is good, one whose signature fails and one outside its
     window; expected: units of the first, a warning that names the second, nothing about the third. Two manifests
     with one unit id and one score; expected: both, the hub's first.
+  - The rules of Change F: a mirror with a unit that has the hash of the file beside it, one with the hash of another
+    file and one with no hash; expected: the content of the first only. Two entries with one `url` and two windows;
+    expected: the units of the entry that is active. This implementation has a test for each.
   - A name that resolves to an allowed address first and to a refused one at connect time. This needs a test
     server, not a vector; the register records such a test in this implementation.
 
@@ -349,6 +379,8 @@ follows that text after "; ".
   use such manifests.
 - **Answers.** A client that takes `unit_id` for unique in a federated answer has to read `source_manifest` too. The
   warnings are new fields; no field changes its meaning.
+- **Content.** A unit of a mirror without a `content_hash` is listed and its content is not served. A publisher who wants
+  it served from mirrors declares the hash, which `kcp sign` writes.
 - **Entries.** An entry with an empty `version_pin`, `version_policy`, `local_mirror` or `superseded_by` is no longer
   fetched. No example or fixture has one.
 - **Migration.** A tool that relied on implicit transitive resolution asks for it one hop at a time.
@@ -383,7 +415,8 @@ follows that text after "; ".
    failed sub-manifest, and names it only by its id in the `manifests` block, with its tier
    (`docs/findings-inbox/mcp.md`, open point 5).
 6. A sub-manifest may define a unit id that the declaring manifest also defines. Change E tells the two apart in a
-   result. How does a lookup by id (`get_unit`) name the unit of a sub-manifest?
+   result, and Change F gives the name to the earlier manifest. How does a lookup by id (`get_unit`) reach the other
+   unit? The form `<manifest id>#<unit id>` of `load_order` is a candidate. This implementation does not accept it yet.
 7. Change D leaves the includes of a fetched manifest unread, because no text says which base a relative `source`
    has there and which limits count. Should a later version resolve them (FD26)?
 

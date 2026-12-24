@@ -128,9 +128,17 @@ What the server does:
 - **It serves the composed manifest.** The manifests that `composition` includes are read once, at the start, from the
   directory of the manifest or from the one `--root` names. When the composition fails, the server does not start. A unit
   of an include names its manifest in `included_from`. When the include has no `manifest_hash`, a `trusted` manifest does
-  not serve the content of its units, and any other manifest serves it with the trust tier `unsigned`. Units from
-  `manifests` (federation) are not served yet; the server says so when it starts and in the warnings of
-  `list_manifests`. `dkcp query --federation-scope declared` answers from them.
+  not serve the content of its units, and any other manifest serves it with the trust tier `unsigned`.
+- **It serves the manifests that `manifests` declares when you ask for it.** `--federation-scope declared` adds their
+  units, from their local mirrors only: the server never opens a connection. Each manifest has its own trust tier and its
+  validity window, and a search answers from all of them with one budget and one limit, as `dkcp query
+  --federation-scope declared` does. The content of such a unit is served only when the unit declares a `content_hash`
+  and the file beside the mirror has it; otherwise the unit is listed and `get_unit` answers `unit_hash_required` or
+  `content_hash_mismatch`. Give each mirror a directory of its own: two mirrors in one directory can name each other's
+  files. A name belongs to the first manifest that has it, yours first. When a declared manifest is
+  not served, the answers say `federation_scope_partial` or `federation_scope_local`, and `list_manifests` gives the
+  reason. Without the flag the server says at the start, and in the warnings of `list_manifests`, that these units are
+  not served.
 - **It keeps to what the author of a unit says about loading.** The unit stays listed with the reason, and its content
   is refused: `unit_read_denied` for `authority.read: denied`, `indexing: none` or a denied `read`;
   `unit_approval_required` when a person must approve first, until `--approved-unit <id>` says that one did; and
