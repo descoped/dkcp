@@ -212,6 +212,30 @@
       "text": "U+10400",
       "normal": "U+10428",
       "note": "A capital letter outside the Basic Multilingual Plane (Deseret) folds."
+    },
+    {
+      "name": "ligature-long-s-t",
+      "text": "U+FB05",
+      "normal": "U+FB06",
+      "note": "The ligature of a long s and t folds to the ligature of s and t (CaseFolding.txt: FB05; S; FB06)."
+    },
+    {
+      "name": "ligature-s-t",
+      "text": "U+FB06",
+      "normal": "U+FB06",
+      "note": "The ligature of s and t has a full folding only and keeps its code point."
+    },
+    {
+      "name": "forty-marks-in-a-row",
+      "text": "U+0078 U+0316 U+0316 U+0316 U+0316 U+0316 U+0317 U+0317 U+0317 U+0317 U+0317 U+0317 U+0317 U+0317 U+0317 U+0317 U+0317 U+0317 U+0317 U+0317 U+0317 U+0317 U+0317 U+0317 U+0317 U+0317 U+0317 U+0317 U+0317 U+0317 U+0317 U+0317 U+0317 U+0317 U+0317 U+0317 U+0317 U+0317 U+0317 U+0317 U+0317",
+      "normal": "U+0078 U+0316 U+0316 U+0316 U+0316 U+0316 U+0317 U+0317 U+0317 U+0317 U+0317 U+0317 U+0317 U+0317 U+0317 U+0317 U+0317 U+0317 U+0317 U+0317 U+0317 U+0317 U+0317 U+0317 U+0317 U+0317 U+0317 U+0317 U+0317 U+0317 U+0317 U+0317 U+0317 U+0317 U+0317 U+0317 U+0317 U+0317 U+0317 U+0317 U+0317",
+      "note": "Form C has no limit on combining marks in a row. All forty marks have the combining class 220 and none composes with x, so the text is unchanged. The stream-safe text format of UAX #15, which some libraries write in place of Form C, has U+034F after the thirtieth mark."
+    },
+    {
+      "name": "composes-across-thirty-marks",
+      "text": "U+0065 U+0327 U+0327 U+0327 U+0327 U+0327 U+0327 U+0327 U+0327 U+0327 U+0327 U+0327 U+0327 U+0327 U+0327 U+0327 U+0327 U+0327 U+0327 U+0327 U+0327 U+0327 U+0327 U+0327 U+0327 U+0327 U+0327 U+0327 U+0327 U+0327 U+0327 U+0327 U+0301",
+      "normal": "U+0229 U+0327 U+0327 U+0327 U+0327 U+0327 U+0327 U+0327 U+0327 U+0327 U+0327 U+0327 U+0327 U+0327 U+0327 U+0327 U+0327 U+0327 U+0327 U+0327 U+0327 U+0327 U+0327 U+0327 U+0327 U+0327 U+0327 U+0327 U+0327 U+0327 U+0327 U+0301",
+      "note": "The cedilla has the class 202 and the acute accent the class 230, so none of the cedillas after the first blocks the accent: e and the first cedilla compose to U+0229. U+0229 and the accent have no composed form, so the accent stays last."
     }
   ]
 }

@@ -111,14 +111,83 @@ func rvList(m rvMap, key string) (items []string, written, lost bool) {
 func rvNormal(text string) string {
 	fold := rvFold()
 	var b strings.Builder
-	for _, r := range norm.NFC.String(text) {
+	for _, r := range rvFormC(text) {
 		if to, ok := fold[r]; ok {
 			r = to
 		}
 		b.WriteRune(r)
 	}
-	return norm.NFC.String(b.String())
+	return rvFormC(b.String())
 }
+
+// rvFormC is Normalization Form C with no limit on the marks in a row, which
+// norm.NFC has (finding R7). A text without marks in a row is left to
+// norm.NFC. For any other the three steps are written out: decompose, order
+// each pair of neighbours until none is out of order, and compose by a table
+// of the pairs that compose.
+func rvFormC(text string) string {
+	class := func(r rune) uint8 { return norm.NFD.PropertiesString(string(r)).CCC() }
+	run, longest := 0, 0
+	for _, r := range text {
+		if run++; r < 0x300 {
+			run = 0
+		}
+		longest = max(longest, run)
+	}
+	if longest < 8 {
+		return norm.NFC.String(text)
+	}
+	var runes []rune
+	for _, r := range text {
+		runes = append(runes, []rune(norm.NFD.String(string(r)))...)
+	}
+	for i := range runes {
+		for j := i; j > 0 && class(runes[j]) != 0 && class(runes[j-1]) > class(runes[j]); j-- {
+			runes[j-1], runes[j] = runes[j], runes[j-1]
+		}
+	}
+	pairs := rvPairs()
+	var out []rune
+	starter := -1
+	for _, r := range runes {
+		if starter >= 0 {
+			free := true
+			for _, between := range out[starter+1:] {
+				free = free && class(between) != 0 && class(between) < class(r)
+			}
+			if composed, ok := pairs[[2]rune{out[starter], r}]; ok && free {
+				out[starter] = composed
+				continue
+			}
+		}
+		if class(r) == 0 {
+			starter = len(out)
+		}
+		out = append(out, r)
+	}
+	return string(out)
+}
+
+// rvPairs is every pair of code points that Form C composes: a code point
+// that is in Form C decomposes into its last code point and what the others
+// compose to.
+var rvPairs = sync.OnceValue(func() map[[2]rune]rune {
+	pairs := map[[2]rune]rune{}
+	for r := rune(0xC0); r <= unicode.MaxRune; r++ {
+		if !utf8.ValidRune(r) || !norm.NFC.IsNormalString(string(r)) {
+			continue
+		}
+		parts := []rune(norm.NFD.String(string(r)))
+		if len(parts) < 2 {
+			continue
+		}
+		last := len(parts) - 1
+		if first := []rune(norm.NFC.String(string(parts[:last]))); len(first) == 1 {
+			pairs[[2]rune{first[0], parts[last]}] = r
+		}
+	}
+	return pairs
+})
 
 // rvFold is the simple case folding of every code point that has one: the
 // entries with status C and S of the Unicode file CaseFolding.txt. The full
@@ -1609,7 +1678,7 @@ func TestModelNormalForm(t *testing.T) {
 	}
 	wrong := 0
 	for r := rune(0); r <= unicode.MaxRune; r++ {
-		if !utf8.ValidRune(r) || r == '\uFB05' || r == '\uFB06' { // finding R8
+		if !utf8.ValidRune(r) {
 			continue
 		}
 		c := string(r)
@@ -1623,6 +1692,19 @@ func TestModelNormalForm(t *testing.T) {
 	}
 	if wrong > 0 {
 		t.Errorf("%d differences", wrong)
+	}
+
+	// Runs of marks longer than norm.NFC keeps in Form C.
+	random := rand.New(rand.NewPCG(30, 30))
+	marks := []rune{0x0316, 0x0317, 0x0301, 0x0308, 0x0323, 0x0327, 0x0334, 0x0345, 0x0344, 0x3099}
+	for range 2_000 {
+		text := []rune{[]rune("exJK\u00C5\uAC00\u0301")[random.IntN(7)]}
+		for range 20 + random.IntN(40) {
+			text = append(text, marks[random.IntN(len(marks))])
+		}
+		if got, want := query.Normalize(string(text)), rvNormal(string(text)); got != want {
+			t.Fatalf("Normalize(%+q) = %+q, want %+q", string(text), got, want)
+		}
 	}
 }
 

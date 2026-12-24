@@ -30,7 +30,7 @@ The Go tests of the package named below read each file as their test table and a
 | `usage/tie-order.json` | `cmd/dkcp/internal/usage` (run by `just check`) | 13 |
 | `file-system/file-system.json` | `validate` (the test is in `conformance/`) | 52 |
 | `question-terms.json` | `query` | 29 |
-| `normal-form.json` | `internal/textform` | 35 |
+| `normal-form.json` | `internal/textform` | 39 |
 | `federation/` (four files, see its `README.md`) | `federation` | 187 |
 | `trust/origin-normalisation.json` | `trust` | 118 |
 | `trust/scope-matching.json` | `trust` | 15 |
@@ -219,3 +219,6 @@ in YAML is not part of a vector; `sync/testdata/golden/` holds the exact bytes t
 `x-dkcp-review` is an extension field of this implementation; SY1 proposes a field of the specification for it.
 
 `TestConformanceProposedSync` in `conformance/proposed_sync_test.go` runs them.
+`fi`), composition after folding (a capital J with a combining caron), the order of two combining marks,
+compatibility forms, which are kept (Form C, not Form KC), and more than thirty combining marks in a row. Form C has
+no limit there; a library that writes stream-safe text (UAX #15) inserts U+034F and is not in Form C.
