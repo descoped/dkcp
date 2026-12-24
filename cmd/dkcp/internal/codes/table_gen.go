@@ -511,7 +511,7 @@ var table = []Entry{
 	{Code: "index_vector_stale", Package: "diag", Name: "IndexVectorStale", Severity: "warning",
 		Text: "The intent, the triggers or the summary of units changed after their vectors were made. The vectors are not used, and the units are ranked by their words alone."},
 	{Code: "index_vector_denied", Package: "diag", Name: "IndexVectorDenied", Severity: "warning",
-		Text: "The index has vectors of units that the manifest now lets nobody add to an index. They are not used, and the units are ranked by their words alone."},
+		Text: "The index has vectors of units that the manifest now keeps out of an index, by a denial that no option lifts or a value that cannot be read. They are not used, and the units are ranked by their words alone."},
 	{Code: "question_held_back", Package: "diag", Name: "QuestionHeldBack", Severity: "warning",
 		Text: "Questions of an evaluation with the hybrid scorer were not sent to the provider, because the manifest speaks against sending a unit that a case with the question names. They were answered by words alone."},
 	{Code: "composition_cycle", Package: "diag", Name: "CompositionCycle", Severity: "error",

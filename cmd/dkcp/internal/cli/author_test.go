@@ -452,6 +452,15 @@ func TestAuthorReportsTheComposition(t *testing.T) {
 			}
 		})
 	}
+	// A run that is refused later says it as well.
+	model(t)
+	composition(t)
+	for _, args := range [][]string{{"draft", "lip"}, withJSON([]string{"draft", "lip"})} {
+		exit, out, errOut := runWithClock(t, testClock, args...)
+		if exit != ExitFindings || strings.Count(errOut, code) != 2 || len(args) > 2 && strings.Count(out, "composition_target_unknown") != 2 {
+			t.Errorf("%v: exit %d\n%s\nstderr:\n%s", args, exit, out, errOut)
+		}
+	}
 }
 
 // Rule: nothing derived from a unit that denies cache-permanently stays on this

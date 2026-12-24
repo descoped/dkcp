@@ -234,6 +234,9 @@ func (c authorCommand) run(app *App, fs *flag.FlagSet, args []string) int {
 		case ctx.Err() != nil:
 			return fail(refuse(ExitUsage, string(author.CodeCallCancelled), "interrupted; nothing was written")), true
 		case r != nil:
+			if *asJSON {
+				ds = append(append([]diag.Diagnostic{}, run.warnings...), ds...)
+			}
 			return app.failWith(c.name, *asJSON, file, r, ds), true
 		}
 		return 0, false
@@ -242,6 +245,10 @@ func (c authorCommand) run(app *App, fs *flag.FlagSet, args []string) int {
 	if exit, yes := ended(*path, r, ds); yes {
 		return exit
 	}
+	// An exclude or an override that names no unit can be what was to hold one
+	// back, so a person sees it before the first call, and also when the run is
+	// refused for another reason. With --json it is in the document too.
+	writeSourced(app.err(), run.path, run.warnings)
 	if evalFlag != nil {
 		r, ds := run.openCases(*evalFlag)
 		if r == nil {
@@ -642,11 +649,8 @@ func (r *authorRun) plan() (*sync.Plan, error) {
 }
 
 // announce says on standard error, also with --json, what is about to be sent
-// to whom. A run that sends nothing gives only the warnings of the composition.
+// to whom. A run that sends nothing says nothing here.
 func (r *authorRun) announce() {
-	// An exclude or an override that names no unit can be what was to hold one
-	// back, so a person sees it before the first call.
-	writeSourced(r.app.err(), r.path, r.warnings)
 	open := r.open()
 	if len(open) == 0 || r.settings.config.DryRun {
 		return
@@ -941,7 +945,7 @@ func (r *authorRun) show(out authorJSON, exit int, asJSON bool) int {
 		if out.Changes == nil {
 			out.Changes = []sync.Change{}
 		}
-		// announce has printed those of the composition for a person.
+		// run has printed those of the composition for a person.
 		out.Diagnostics = append(append([]diag.Diagnostic{}, r.warnings...), out.Diagnostics...)
 		if err := r.app.writeJSON(out, "  "); err != nil {
 			return r.app.fail(r.name, false, refuse(ExitUsage, CodeWriteFailed, "%v", err))

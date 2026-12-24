@@ -183,7 +183,7 @@ func openHybrid(app *App, command, manifestPath, rootDir string, q queriedManife
 	}
 	h.warn(diag.IndexUnitUnknown, unknown, "%s has %s of units that the manifest does not have: %s; \"dkcp index --write\" removes them", "vector")
 	h.warn(diag.IndexVectorStale, stale, "%s has %s of an earlier text of the unit, not used: %s; run \"dkcp index --write\"", "vector")
-	h.warn(diag.IndexVectorDenied, refusedUnits, "%s has %s of units that the manifest now denies an index, not used: %s; \"dkcp index --write\" removes them", "vector")
+	h.warn(diag.IndexVectorDenied, refusedUnits, "%s has %s of units that the manifest now keeps out of an index, not used: %s; \"dkcp index --write\" removes them", "vector")
 	return h, nil
 }
 
