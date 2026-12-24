@@ -426,7 +426,8 @@
       "policy": "compatible",
       "version": "2.1.0",
       "result": "pin_invalid",
-      "note": "SPEC.md:762: version_pin is a \"Semver version\". 2.1 is not one, so nothing satisfies it."
+      "_open": true,
+      "note": "SPEC.md:762: version_pin is a \"Semver version\". 2.1 is not one, so nothing satisfies it. SPEC.md does not say what a value that is not a version means. Finding FD5."
     },
     {
       "name": "pin-v-prefix",
@@ -434,7 +435,8 @@
       "policy": "compatible",
       "version": "2.1.0",
       "result": "pin_invalid",
-      "note": "SemVer 2.0.0 FAQ: \"v1.2.3\" is not a semantic version."
+      "_open": true,
+      "note": "SemVer 2.0.0 FAQ: \"v1.2.3\" is not a semantic version. SPEC.md does not say what a value that is not a version means. Finding FD5."
     },
     {
       "name": "pin-leading-zero",
@@ -442,7 +444,8 @@
       "policy": "compatible",
       "version": "2.1.0",
       "result": "pin_invalid",
-      "note": "A numeric identifier has no leading zero (section 2)."
+      "_open": true,
+      "note": "A numeric identifier has no leading zero (section 2). SPEC.md does not say what a value that is not a version means. Finding FD5."
     },
     {
       "name": "pin-range-syntax",
@@ -450,7 +453,8 @@
       "policy": "compatible",
       "version": "2.1.0",
       "result": "pin_invalid",
-      "note": "A range is not a version; the policy is the range."
+      "_open": true,
+      "note": "A range is not a version; the policy is the range. SPEC.md does not say what a value that is not a version means. Finding FD5."
     },
     {
       "name": "pin-empty-prerelease",
@@ -458,7 +462,8 @@
       "policy": "exact",
       "version": "2.1.0",
       "result": "pin_invalid",
-      "note": "An identifier is never empty (section 9)."
+      "_open": true,
+      "note": "An identifier is never empty (section 9). SPEC.md does not say what a value that is not a version means. Finding FD5."
     },
     {
       "name": "pin-not-semver-same-text",
@@ -475,7 +480,8 @@
       "policy": "compatible",
       "version": null,
       "result": "unverifiable",
-      "note": "The manifest declares no version, so the pin cannot be shown to hold. It is a warning like any mismatch (SPEC.md:1041) and is never read as satisfied."
+      "_open": true,
+      "note": "The manifest declares no version, so the pin cannot be shown to hold. It is a warning like any mismatch (SPEC.md:1041) and is never read as satisfied. SPEC.md does not say what a value that is not a version means. Finding FD5."
     },
     {
       "name": "version-two-parts",
@@ -483,7 +489,8 @@
       "policy": "compatible",
       "version": "1.0",
       "result": "unverifiable",
-      "note": "The manifest's version is not a SemVer version."
+      "_open": true,
+      "note": "The manifest's version is not a SemVer version. SPEC.md does not say what a value that is not a version means. Finding FD5."
     },
     {
       "name": "version-v-prefix",
@@ -491,7 +498,8 @@
       "policy": "exact",
       "version": "v1.0.0",
       "result": "unverifiable",
-      "note": "As above."
+      "_open": true,
+      "note": "As above. SPEC.md does not say what a value that is not a version means. Finding FD5."
     },
     {
       "name": "version-leading-zero-in-prerelease",
@@ -499,7 +507,8 @@
       "policy": "minimum",
       "version": "1.0.0-01",
       "result": "unverifiable",
-      "note": "A numeric pre-release identifier has no leading zero (section 9)."
+      "_open": true,
+      "note": "A numeric pre-release identifier has no leading zero (section 9). SPEC.md does not say what a value that is not a version means. Finding FD5."
     },
     {
       "name": "version-surrounding-space",
@@ -507,7 +516,8 @@
       "policy": "exact",
       "version": " 1.0.0",
       "result": "unverifiable",
-      "note": "No trimming: the field is compared as written."
+      "_open": true,
+      "note": "No trimming: the field is compared as written. SPEC.md does not say what a value that is not a version means. Finding FD5."
     },
     {
       "name": "version-build-leading-zero-allowed",

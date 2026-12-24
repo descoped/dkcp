@@ -201,6 +201,9 @@ var rules = map[Code]rule{
 	RootUnusable:               {severity: SeverityError},
 	FileChecksSkipped:          {severity: SeverityInfo},
 
+	// The federation package.
+	FederationCompositionNotRead: {severity: SeverityWarning},
+
 	// The query package.
 	FederationScopeLocal: {severity: SeverityWarning},
 	ManifestNotForMatch:  {severity: SeverityWarning},

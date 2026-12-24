@@ -22,7 +22,7 @@ import (
 )
 
 // Rule: whole sessions, as the specification describes them (SPEC §3.6,
-// §14.3, §16.2a, §16.4; findings FD1 to FD18).
+// §14.3, §16.2a, §16.4; findings FD1 to FD26).
 func TestConformanceResolutionVectors(t *testing.T) {
 	type content struct {
 		Manifest json.RawMessage `json:"manifest"`
@@ -229,6 +229,7 @@ func TestSourceStates(t *testing.T) {
 		ref("fetched"),
 		`{id: Bad_ID, url: "https://bad-id.example/knowledge.yaml"}`,
 		`{id: no-url}`,
+		ref("odd-pin", `version_pin: ["1.0.0"]`),
 		`{id: plain-http, url: "http://plain.example/knowledge.yaml"}`,
 		`{id: myself, url: "` + site("hub") + `"}`,
 		`{id: twin, url: "` + site("fetched") + `"}`,
@@ -244,7 +245,7 @@ func TestSourceStates(t *testing.T) {
 		"mirrored": StateResolvedMirror, "fetched": StateResolvedURL,
 		"expired": StateInactiveWindow, "replaced": StateInactiveSuperseded,
 		"dev-only": StateSkippedContext, "old": StateSkippedArchive,
-		"Bad_ID": StateIDInvalid, "no-url": StateURLInvalid, "plain-http": StateURLNotHTTPS,
+		"Bad_ID": StateIDInvalid, "no-url": StateURLInvalid, "odd-pin": StateEntryMalformed, "plain-http": StateURLNotHTTPS,
 		"myself": StateCycle, "twin": StateAlreadyResolved, "parent": StateResolvedURL,
 		"child": StateNotFollowed, "grandchild": StateLimitDepth,
 		"address": StateRefusedAddress, "scheme": StateRefusedScheme, "redirects": StateRefusedRedirects, "tls": StateRefusedTLS,

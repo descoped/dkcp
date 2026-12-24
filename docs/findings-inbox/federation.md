@@ -1,7 +1,7 @@
 # Findings from federation
 
 From building the `federation` package: the declared graph of a `manifests` block and its resolution from local
-mirrors and over HTTPS. To be merged into [`docs/spec-findings.md`](../spec-findings.md) (section 17, FD1 to FD18).
+mirrors and over HTTPS. To be merged into [`docs/spec-findings.md`](../spec-findings.md) (section 17, FD1 to FD26).
 `SPEC.md:n` is a line in the spec at tag `v0.34.0`; `RFC-0003:n` is a line in `RFC-0003-Federation.md` at the same
 tag. Each entry gives the evidence, what dkcp does, the rule it rests on, the proposed spec change and the vector
 that pins it.
@@ -113,6 +113,21 @@ bytes: what is hashed and signed is what was received).
 - **Vectors.** `resolution.json`: `count-limit-counts-attempts`, `request-limit-includes-envelopes`,
   `too-many-units`, `too-many-units-in-a-mirror`.
 
+### FD23. A redirect to a manifest the session already holds. Extends FD3
+
+- **Evidence.** `SPEC.md:940-942`: "a visited set of resolved manifest URLs"; "A manifest URL already in the visited
+  set MUST NOT be fetched again." `SPEC.md:4016-4017`: "A manifest URL that appears in its own transitive fetch chain
+  MUST be silently ignored." The `url` of an entry can be new and redirect to a URL that is in the set. That is known
+  only when the answer is there.
+- **dkcp.** When the final URL was read at an earlier level, the source is `already_resolved`, or `cycle` when the
+  holder is on the path to the entry or is the primary manifest. It has no manifest and no units, and its entries
+  are not followed; its bytes and digest are kept, because they were read. A read that failed holds nothing: then
+  the redirect gives the only copy and the source resolves. Two redirects of one level to one URL both resolve, as
+  FD3 decides.
+- **Proposed spec change.** "The final URL of a fetch, after redirects, is looked up in the visited set too. If it is
+  there, the manifest is not used a second time."
+- **Vectors.** `resolution.json`: `redirect-to-a-manifest-that-is-held`, `redirect-to-an-ancestor`.
+
 ### FD17. The order of resolution is not stated
 
 - **Evidence.** §3.6 gives no order in which the entries of a `manifests` block are resolved. The example
@@ -146,7 +161,10 @@ bytes: what is hashed and signed is what was received).
   the outcome for a value that is not a version.
 - **Vectors.** `version-pin.json` (all); open: `compatible-lower-minor`, `compatible-major-zero`,
   `compatible-prerelease-same-major`, `compatible-prerelease-of-the-pin`, `exact-build-metadata-differs`,
-  `exact-build-metadata-on-one-side`, `pin-not-semver-same-text`, `version-build-leading-zero-allowed`.
+  `exact-build-metadata-on-one-side`, `pin-not-semver-same-text`, `version-build-leading-zero-allowed`, and the
+  values that are not versions: `pin-two-parts`, `pin-v-prefix`, `pin-leading-zero`, `pin-range-syntax`,
+  `pin-empty-prerelease`, `version-absent`, `version-two-parts`, `version-v-prefix`,
+  `version-leading-zero-in-prerelease`, `version-surrounding-space`.
 
 ### FD6. A pin is advisory, and an unknown policy widens it
 
@@ -171,6 +189,57 @@ bytes: what is hashed and signed is what was received).
   `resolution.json`: `version-pin-mismatch-is-a-warning`, `version-pin-enforced-by-the-consumer`,
   `version-pin-unknown-policy-is-compatible`, `version-pin-unknown-policy-enforced`,
   `version-pin-is-checked-against-the-mirror`.
+
+### FD20. A field of an entry that is written and says nothing. Extends FD6 and FD9
+
+- **Evidence.** `SPEC.md:762-763`: `version_pin` and `version_policy` are strings. `SPEC.md:763`: "Unknown values
+  MUST be treated as `compatible`." `SPEC.md:814`: "a sub-manifest whose `temporal.superseded_by` references another
+  `manifests[]` entry". No text says what `version_pin: ["2.1.0"]`, `version_pin: ""`, `version_policy: [exact]`,
+  `version_policy: ""` or `superseded_by: [new]` means. Read as "not set", each removes a limit its author wrote:
+  any version satisfies the entry, or the older source is served beside its successor.
+- **dkcp.** Such an entry is not fetched. It ends in `entry_malformed`, with the cause `version_pin_unreadable`,
+  `version_policy_unreadable` or `superseded_by_unreadable`, whether pins are enforced or not. A text of white space
+  is empty. `null` is the absence of a value, as everywhere in a manifest. A text that can be read keeps its
+  reading: a pin that is not a version is `version_pin_invalid` (FD5), a policy outside the vocabulary is `compatible`
+  and `exact` under enforcement (FD6), a successor no entry has supersedes nothing (FD9). `superseded_by` is part of
+  the temporal filter, so with `include_all_temporal` it is not asked for, like the bounds. The entry can still be
+  the successor of another: that rests on its window only.
+- **Rule.** R3: a limiting field that is written and cannot be read takes its most restrictive reading, and for an
+  entry that is "do not fetch". An empty `version_policy` can be called an unknown value of `:763`; dkcp does not,
+  because it names no policy, and the default would widen the pin without a trace.
+- **Proposed spec change.** In §3.6: "A field of an entry that is present and is empty, or not of the type this table
+  gives, makes the entry invalid. A resolver MUST NOT fetch an invalid entry."
+- **Vectors.** `declared-entries.json`: `version-pin-not-text`, `version-pin-empty`, `version-pin-null-is-absent`,
+  `version-policy-empty`, `version-policy-not-text`, `version-policy-unknown-is-read`, `superseded-by-not-text`,
+  `superseded-by-empty`, `superseded-by-unreadable-with-the-filter-off`.
+
+### FD22. The pins of several entries that name one manifest
+
+- **Evidence.** `SPEC.md:1027`: "A `manifests` entry MAY declare a `version_pin`"; `:1028`: when it is present it is
+  compared. `SPEC.md:940-942`: a manifest is fetched once for the whole session. Two entries can name one manifest
+  with different pins, in one block or in the blocks of two manifests. Nothing says which pin counts.
+- **dkcp.** All of them, in any order. The pin of an entry that was not read itself (`already_resolved`, `cycle`) is
+  compared with the version its holder read, and reported at that entry. Without enforcement nothing else changes.
+  Under `Options.EnforcePins` one pin that does not hold withholds the manifest from every entry that names it: the
+  entry with the pin ends in `version_pin_not_satisfied` with its own pin code as the cause, and the others in the
+  same state with the cause `version_pin_of_another_entry`. An entry names a manifest by its `url`, or by the URL its
+  redirect ends at.
+  1. *Order.* The entries of a level are compared before the next level is built, so the entries of a manifest
+     withheld there are not read. Which state an entry gets does not depend on where it stands in the block.
+  2. *A pin further down.* The manifest has been read, and its own entries too, when a pin one or more levels below
+     it is found. It is withheld then. The sources it declared keep their state: they are manifests of their own,
+     and undoing them could remove the entry whose pin is the reason. `Source.Parent` leads to the withheld one.
+  3. *A cycle.* An entry that names an ancestor stays a `cycle` and its pin counts for the ancestor. An entry that
+     names the primary manifest has its pin compared and reported; the primary manifest is the caller's and is not
+     withheld.
+  4. *An entry that is not acted on* (outside its window, not followed, past a limit) has no say: a pin in a manifest
+     the caller does not follow cannot take a source from the primary manifest.
+- **Rule.** R3: a pin that is enforced limits, and two limits on one manifest both hold.
+- **Proposed spec change.** "The pin of every entry that names a manifest is compared with the version that was read.
+  A consumer that enforces pins uses the manifest only when all of them are satisfied."
+- **Vectors.** `resolution.json`: `pin-of-a-second-entry-for-one-manifest`, `pin-of-a-second-entry-enforced`,
+  `pin-of-a-first-entry-enforced`, `pin-further-down-enforced`. Test `TestReviewPinsDoNotDependOnOrder`: every order
+  of five entries, with each of them, and one a level down, as the one whose pin does not hold.
 
 ---
 
@@ -201,6 +270,18 @@ bytes: what is hashed and signed is what was received).
   network MUST be ignored." "The path MUST stay inside the directory of the primary manifest."
 - **Vectors.** `resolution.json`: `mirror-is-read-and-the-url-is-not`, `mirror-absent-so-the-url-is-fetched`,
   `mirror-that-is-not-a-manifest`, `mirror-declared-by-a-fetched-manifest`, `mirror-declared-by-a-mirror`.
+
+### FD21. An empty `local_mirror`. Extends FD7
+
+- **Evidence.** `SPEC.md:955-957` has two cases: "`local_mirror` is present and the referenced file exists", and
+  "`local_mirror` is absent or the file does not exist". `local_mirror: ""` is present and references no file.
+- **dkcp.** The entry ends in `mirror_refused` with the cause `local_mirror_empty`, as a value that is not text does
+  (`local_mirror_not_text`), and the `url` is not fetched: the author asked for a local file. A text of white space is
+  empty. Where a mirror is not consulted, in a fetched manifest or without a root directory (FD7), the value is not
+  looked at and `Source.MirrorIgnored` is set, as for any mirror.
+- **Rule.** FD7, and finding L10: an empty text was written.
+- **Proposed spec change.** "An empty `local_mirror` is invalid. The entry is not fetched."
+- **Vectors.** `resolution.json`: `mirror-path-empty`.
 
 ### FD8. Where the signature envelope of a fetched manifest is
 
@@ -308,7 +389,64 @@ bytes: what is hashed and signed is what was received).
 
 ---
 
+### FD24. A declaration nobody can read
+
+- **Evidence.** `SPEC.md:755-756`: an entry has a REQUIRED `id` and `url`. `manifests: ["https://b.example/k.yaml"]`,
+  or a `manifests` that is a mapping, declares something and has neither. No text says what a resolver does with it.
+  The same gap exists for a composition (K17).
+- **dkcp.** The entries that can be read are resolved. The others have no source, because they have no id and no url
+  to report; they are counted in `Declared.Unreadable` and `Result.Unreadable` (`entry_unreadable`), one for a
+  `manifests` that is not a list, for the primary manifest and for every resolved source. The number is apart from
+  `Omitted`, which counts sound entries past a limit. `validate` reports each with its position
+  (`list_entry_malformed`, `wrong_type`). `Entry.Index` counts the entries that could be read; `Entry.Line` is the
+  position in the file.
+- **Rule.** R1: the recovery is to drop the entry, and it is reported.
+- **Proposed spec change.** "An entry that is not a mapping is ignored. A resolver reports that the block was not
+  read in full."
+- **Vectors.** `declared-entries.json`: `entry-that-is-not-a-mapping`, `manifests-that-is-not-a-list`.
+
 ## The request
+
+### FD19. An answer that is not a manifest
+
+- **Evidence.** `SPEC.md:3695-3700`: a file whose `project` or `units` is absent or empty MUST be rejected. That is a
+  rule for a parser of a file. §3.6 and §14.3 speak of a fetch that fails and of size and time, and not of a fetch
+  that gives another document. A server that answers 200 with `{"error": "not found"}` is common.
+- **dkcp.** The source ends in `malformed`, for a fetch and for a mirror, with the code `validate` gives as the cause:
+  `project_missing`, `units_missing`, `units_empty`, or `list_entry_malformed` when no entry of `units` can be read.
+  Read as a manifest, such an answer would be a source that has nothing to say. For an empty `units` list upstream's
+  fixture `edge-cases/valid-empty-units` expects `valid: false` and its note accepts a warning too; `validate` reports
+  an error, and so does this. A manifest with includes may have no units (K18). The other errors of §7 (a unit with
+  no `path`, a repeated id) do not end the source: its units are there, and the caller validates or tiers it.
+- **Proposed spec change.** In §14.3: "A response that §7 requires a parser to reject is a failed fetch."
+- **Vectors.** `resolution.json`: `answer-that-is-not-a-manifest`, `manifest-that-only-composes`.
+
+### FD25. What a redirected request carries. Extends FD11 and FD12
+
+- **Evidence.** `SPEC.md:4010-4014` gives rules for the address and the scheme. Nothing says what a request after a
+  redirect may carry. A common HTTP client sends the URL it was redirected from, with its query, as `Referer`, and
+  sends user information in the target URL as `Authorization`. A query can hold an access token, and it would go to
+  whatever host the redirect names.
+- **dkcp.** A redirected request has no `Referer`. A redirect to a URL with user information is not followed: the
+  source is `refused_redirects` with the cause `redirect_user_information`, and nothing is sent to the target. The
+  client of `federation/netguard` and `HTTPFetcher` each hold both rules.
+- **Proposed spec change.** In §14.3: "A request that follows a redirect MUST NOT carry a referrer or a credential. A
+  redirect to a URL with user information MUST be refused."
+- **Vectors.** None in JSON: the behaviour is in headers. Tests `TestReviewRedirectSendsNoReferrer`,
+  `TestReviewRedirectWithUserInformationIsRefused` and `TestReviewRedirectCarriesNothingOver` (`netguard`).
+
+### FD26. A federated manifest that composes
+
+- **Evidence.** `SPEC.md:4755`: "When a `composition` block is present, resolves all includes/overrides/excludes
+  before trust tiering". That is a rule for a renderer that holds the composing file. For a manifest reached through
+  `manifests` nothing says who resolves the includes, what a relative `source` is relative to when the file came from
+  a URL, or whether an include counts against the limit of 50 manifests.
+- **dkcp.** `federation` does not read includes. The source resolves, `Source.Units` has the units the file declares
+  itself, and `Source.Diagnostics` has the warning `federation_composition_not_read` when the block has includes or
+  cannot be read. A source with no units of its own is then not taken for one that has nothing to say.
+- **Proposed spec change.** Say whether a resolver composes a federated manifest. If it does: the base of a relative
+  `source` is the final URL of the manifest, and every include counts against the limits of the session.
+- **Vectors.** `resolution.json`: `manifest-that-only-composes`. Test `TestReviewCompositionIsReported`.
 
 ### FD11. No cache, no conditional request, no media type, no `User-Agent`
 
@@ -397,4 +535,4 @@ bytes: what is hashed and signed is what was received).
   resolves the corpus example `scenario6-federation-resolution` against the mirror files it ships.
 - **Proposed spec change.** A resolution family in the suite: a directory per case with the primary manifest, the
   remote manifests by URL and the expected state of each entry. The format of `resolution.json` is offered for it.
-- **Vectors.** `resolution.json` (38 sessions).
+- **Vectors.** `resolution.json` (47 sessions).

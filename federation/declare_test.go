@@ -21,7 +21,7 @@ func errorCode(err error) string {
 }
 
 // Rule: what can be decided about an entry without reading another file
-// (SPEC §3.6, C18; findings FD3, FD9, FD10, FD13, FD14).
+// (SPEC §3.6, C18; findings FD3, FD9, FD10, FD13, FD14, FD20, FD24).
 func TestConformanceDeclaredVectors(t *testing.T) {
 	var file struct {
 		Vectors []struct {
@@ -36,9 +36,11 @@ func TestConformanceDeclaredVectors(t *testing.T) {
 			Expected           []struct {
 				ID       string  `json:"id"`
 				State    string  `json:"state"`
+				Cause    string  `json:"cause"`
 				Relation *string `json:"relation"`
 			} `json:"expected"`
-			Open bool `json:"_open"`
+			Unreadable int  `json:"unreadable"`
+			Open       bool `json:"_open"`
 		} `json:"vectors"`
 	}
 	readVectors(t, "declared-entries.json", &file)
@@ -60,10 +62,16 @@ func TestConformanceDeclaredVectors(t *testing.T) {
 			if len(d.Entries) != len(v.Expected) {
 				t.Fatalf("%d entries, want %d", len(d.Entries), len(v.Expected))
 			}
+			if d.Unreadable != v.Unreadable {
+				t.Errorf("%d unreadable, want %d", d.Unreadable, v.Unreadable)
+			}
 			for i, want := range v.Expected {
 				got := d.Entries[i]
 				if got.ID != want.ID || string(got.State) != want.State {
 					t.Errorf("entry %d = %q %s, want %q %s (%s)", i, got.ID, got.State, want.ID, want.State, got.Detail)
+				}
+				if got.Cause != want.Cause {
+					t.Errorf("entry %d cause = %q, want %q", i, got.Cause, want.Cause)
 				}
 				if want.Relation != nil && string(got.Relation) != *want.Relation {
 					t.Errorf("entry %d relation = %q, want %q", i, got.Relation, *want.Relation)

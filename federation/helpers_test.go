@@ -20,13 +20,13 @@ const vectorDir = "../conformance/proposed/vectors/federation/"
 // each test asserts both.
 const (
 	wantPinVectors        = 62
-	wantPinOpen           = 14
+	wantPinOpen           = 24
 	wantURLVectors        = 42
 	wantURLOpen           = 30
-	wantDeclaredVectors   = 45
-	wantDeclaredOpen      = 14
-	wantResolutionVectors = 38
-	wantResolutionOpen    = 18
+	wantDeclaredVectors   = 56
+	wantDeclaredOpen      = 25
+	wantResolutionVectors = 47
+	wantResolutionOpen    = 25
 )
 
 func readVectors(t *testing.T, name string, into any) {

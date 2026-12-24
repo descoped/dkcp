@@ -30,7 +30,7 @@
 //     default, 50 for manifests and 50 for envelopes.
 //   - A version pin that is not satisfied is a warning and never an error
 //     (§3.6 "Version pinning"). [Options.EnforcePins] is for a consumer that
-//     wants more.
+//     wants more. The pin of every entry that names a manifest is compared.
 //
 // # What a fetched manifest may do
 //
@@ -41,7 +41,8 @@
 // "Every federated manifest is rendered and tiered independently"). Nothing
 // here merges it into the primary manifest: unit ids of two sources are
 // never compared or joined, and no field of a fetched manifest changes the
-// units, the defaults or the trust of the primary one.
+// units, the defaults or the trust of the primary one. A composition block
+// of a fetched manifest is not resolved; the source says so with a warning.
 //
 // The manifests block of a fetched manifest is followed only when the
 // caller says so, one source at a time, through [Options.Follow]. The
@@ -53,8 +54,10 @@
 //
 // # Results
 //
-// Every declared entry ends in exactly one [State]. The states are stable
-// codes; messages and details may change. One source that fails never fails
+// Every declared entry that can be read ends in exactly one [State]. An entry
+// that is not a mapping has nothing to report a state for: it is counted in
+// [Result.Unreadable]. The states are stable codes; messages and details may
+// change. One source that fails never fails
 // another. Sources are returned in declaration order, level by level,
 // whatever order the fetches finished in. No goroutine started by Resolve
 // outlives the call.

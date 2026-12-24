@@ -263,6 +263,7 @@ All notable changes to this project are recorded here. The format follows
 - `manifest`: the doc comments of `EffectiveSensitivity` and `SensitivityForCeiling` say which to use: the first
   is the label of a unit (`restricted` when it cannot be read), the second the rank under a ceiling (above every
   ceiling when it cannot be read).
+- `federation`: a fetch has one timer. An answer that ended cleanly just after its time could be taken as in time.
 - `federation`: the declared graph of a `manifests` block (`Declare`) and its resolution (`Resolve`) from local
   mirrors, read through `os.Root`, and over HTTPS through `federation/netguard`. Every entry ends in one state with
   a stable code, in declaration order. Limits: depth 5, 50 manifests, 1 MiB, 10,000 units and 10 seconds per fetch.
@@ -287,7 +288,24 @@ All notable changes to this project are recorded here. The format follows
 - `federation`: a body shorter than its `Content-Length`, and a chunked body without its last chunk, are
   `fetch_failed` with the cause `body_incomplete`. A body with no declared length that ends early and cleanly is
   not detected by a fetch; the digest and the signature envelope that `federation` returns are what detect it.
-- Proposed vectors for federation (187 cases in four files), and a conformance test over the 15 upstream fixtures
+- `federation`: a document with no `project` or no units is `malformed`, for a fetch and for a mirror, with the code
+  `validate` gives it. A server that answers 200 with something else is not a source without units.
+- `federation`: a `version_pin`, `version_policy` or `superseded_by` that is written and is empty or not text ends its
+  entry in the new state `entry_malformed`, with the field as the cause, and the entry is not fetched. An empty
+  `local_mirror` is `mirror_refused` (`local_mirror_empty`).
+- `federation`: the version pins of all entries that name one manifest count, in any order. Each is compared and
+  reported at its own entry; under `Options.EnforcePins` one that does not hold withholds the manifest from all of
+  them (`version_pin_of_another_entry`).
+- `federation`: a redirect to a manifest that an earlier level holds is `already_resolved` or `cycle` and gives no
+  second copy of its units. A successor past the entry limit still supersedes.
+- `federation`: declarations that cannot be read are counted in `Declared.Unreadable` and `Result.Unreadable`
+  (`entry_unreadable`). A source whose includes were not read carries the warning
+  `federation_composition_not_read`.
+- `federation` and `federation/netguard`: a redirected request carries no `Referer`, and a redirect to a URL with user
+  information is refused (`redirect_user_information`). A `Content-Encoding` in a second header line is seen. A
+  cancelled fetch ends its TLS handshake. The largest `MaxBytes` no longer reads every body as empty. A nil
+  `*FetchError` and an `HTTPFetcher` that `NewHTTPFetcher` did not make are a failed fetch, not a panic.
+- Proposed vectors for federation (207 cases in four files), and a conformance test over the 15 upstream fixtures
   with a `manifests` block (19 entries).
 - `author`: a drafted unit is read as a manifest file is read. It is written as YAML, parsed by `document` and
   `manifest` under the normal limits and validated; a diagnostic it adds refuses the draft with the validator's

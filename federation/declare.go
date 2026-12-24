@@ -2,6 +2,7 @@ package federation
 
 import (
 	"slices"
+	"strings"
 
 	"github.com/descoped/dkcp/manifest"
 	"github.com/descoped/dkcp/temporal"
@@ -65,7 +66,10 @@ func relationOf(o manifest.Opt[string]) (Relation, string) {
 // Entry is one entry of a manifests block with everything that can be
 // decided about it without reading another file.
 type Entry struct {
-	// Index is the position of the entry in the manifests list.
+	// Index is the position of the entry among the entries of the manifests
+	// list that could be read. An entry that is not a mapping has no Entry
+	// and no index (Declared.Unreadable), so after such an entry Index is
+	// smaller than the position in the file; Line and Column are exact.
 	Index int
 	// Line and Column are the source position of the entry, zero when the
 	// manifest was built in code.
@@ -93,7 +97,8 @@ type Entry struct {
 	// Resolve refuses it too and does not fetch the url in its place.
 	LocalMirror string
 	// MirrorUnreadable is true when local_mirror was written with a value
-	// that is not text. Which file was meant is not known.
+	// that is not text, or with an empty text. Which file was meant is not
+	// known.
 	MirrorUnreadable bool
 	// Pin is the version expectation.
 	Pin Pin
@@ -101,7 +106,8 @@ type Entry struct {
 	// the entry has no temporal block, which makes it valid at any time.
 	Window    temporal.Window
 	HasWindow bool
-	// SupersededBy is temporal.superseded_by as written.
+	// SupersededBy is temporal.superseded_by as written. A value that is
+	// empty or is not text is StateEntryMalformed.
 	SupersededBy string
 	// Context is the context list, and nil when the entry has none.
 	Context []string
@@ -110,6 +116,9 @@ type Entry struct {
 	Ref manifest.ManifestRef
 	// State is StateActive, or the state that rules the entry out.
 	State State
+	// Cause is the code of the field that cannot be read, for
+	// StateEntryMalformed, and "" for every other state.
+	Cause string
 	// Detail says more about State for a person. It is never matched by
 	// tests.
 	Detail string
@@ -136,7 +145,7 @@ type DeclareOptions struct {
 	// caller knows it. An entry with the same Identity names the manifest
 	// itself and gets StateCycle.
 	PrimaryURL string
-	// MaxEntries is the largest number of entries read. Zero means
+	// MaxEntries is the largest number of entries returned. Zero means
 	// DefaultMaxEntries. Entries past it are counted in Declared.Omitted.
 	MaxEntries int
 }
@@ -145,9 +154,16 @@ type DeclareOptions struct {
 type Declared struct {
 	// Entries are the entries of the manifests block, in the order written.
 	Entries []Entry
-	// Omitted is the number of entries past MaxEntries. They are not read
-	// and cannot be named as a successor (code CodeLimitEntries).
+	// Omitted is the number of entries past MaxEntries (code
+	// CodeLimitEntries). They are read, and the states of the entries
+	// returned take account of them: a limit of this package on the length
+	// of a list does not make a superseded entry current.
 	Omitted int
+	// Unreadable is the number of declarations that are in neither count
+	// (code CodeEntryUnreadable): the entries that are not mappings, or 1
+	// when manifests was written and is not a list. What they declare is not
+	// known.
+	Unreadable int
 }
 
 // Active returns the entries with StateActive, in the order written.
@@ -169,19 +185,26 @@ func (d Declared) Active() []Entry {
 //  2. A url that is missing, is not https or cannot be requested is
 //     StateURLInvalid or StateURLNotHTTPS.
 //  3. An id used by an earlier entry is StateDuplicateID: the first wins.
-//  4. An entry whose window does not hold the effective date is
+//  4. An entry whose version_pin or version_policy was written and is empty
+//     or not text is StateEntryMalformed: what its author expects of the
+//     manifest is not known. A text that is not a version, or not one of the
+//     three policies, can be read, and CheckPin says what it means.
+//  5. An entry whose window does not hold the effective date is
 //     StateInactiveWindow. A bound that cannot be read never holds it.
-//  5. An entry whose superseded_by names an entry whose own window holds the
+//  6. An entry whose superseded_by was written and is empty or not text is
+//     StateEntryMalformed: which entry replaces it cannot be found out.
+//  7. An entry whose superseded_by names an entry whose own window holds the
 //     effective date is StateInactiveSuperseded. Only the successor's window
 //     is asked, as the specification defines "temporally included"; a chain
 //     a -> b -> c with every window open therefore leaves only c. A
 //     superseded_by that names no entry supersedes nothing.
-//  6. With an Environment, an entry whose context does not hold it is
+//  8. With an Environment, an entry whose context does not hold it is
 //     StateSkippedContext.
-//  7. With SkipArchive, an archive entry is StateSkippedArchive.
-//  8. An entry whose url is the PrimaryURL is StateCycle.
+//  9. With SkipArchive, an archive entry is StateSkippedArchive.
+//  10. An entry whose url is the PrimaryURL is StateCycle.
 //
-// Every other entry is StateActive.
+// Every other entry is StateActive. IncludeAllTemporal switches rules 5, 6
+// and 7 off.
 //
 // The error is an *Error: CodePrimaryMissing, CodeInstantInvalid or
 // CodePrimaryURLInvalid.
@@ -206,12 +229,7 @@ func Declare(m *manifest.Manifest, o DeclareOptions) (Declared, error) {
 	}
 
 	refs := m.Manifests.Value()
-	var d Declared
-	if len(refs) > limit {
-		d.Omitted = len(refs) - limit
-		refs = refs[:limit]
-	}
-	d.Entries = make([]Entry, len(refs))
+	d := Declared{Entries: make([]Entry, len(refs)), Unreadable: unreadableEntries(m)}
 	first := make(map[string]int, len(refs))
 	for i, ref := range refs {
 		e := &d.Entries[i]
@@ -231,6 +249,9 @@ func Declare(m *manifest.Manifest, o DeclareOptions) (Declared, error) {
 			} else {
 				e.MirrorUnreadable = true
 			}
+		}
+		if emptyText(ref.LocalMirror) {
+			e.LocalMirror, e.MirrorUnreadable = "", true
 		}
 		e.Relation, e.RelationText = relationOf(ref.Relationship)
 		if pin, ok := ref.VersionPin.Get(); ok {
@@ -272,8 +293,14 @@ func Declare(m *manifest.Manifest, o DeclareOptions) (Declared, error) {
 			e.State, e.Detail = urlState, urlDetail
 		case first[e.ID] != i:
 			e.State, e.Detail = StateDuplicateID, "the id is used by an earlier entry"
+		case unreadableText(e.Ref.VersionPin):
+			e.State, e.Cause, e.Detail = StateEntryMalformed, CausePinUnreadable, "version_pin is empty or is not text"
+		case unreadableText(e.Ref.VersionPolicy):
+			e.State, e.Cause, e.Detail = StateEntryMalformed, CausePolicyUnreadable, "version_policy is empty or is not text"
 		case !o.IncludeAllTemporal && e.HasWindow && !e.Window.ActiveOn(o.At):
 			e.State, e.Detail = StateInactiveWindow, "the effective date is outside the validity window"
+		case !o.IncludeAllTemporal && unreadableText(e.Ref.Temporal.Value().SupersededBy):
+			e.State, e.Cause, e.Detail = StateEntryMalformed, CauseSuccessorUnreadable, "superseded_by is empty or is not text"
 		case !o.IncludeAllTemporal && supersededAt(d.Entries, first, e, o.At):
 			e.State, e.Detail = StateInactiveSuperseded, "the successor "+e.SupersededBy+" is valid on the effective date"
 		case o.Environment != "" && e.Context != nil && !slices.Contains(e.Context, o.Environment):
@@ -284,8 +311,26 @@ func Declare(m *manifest.Manifest, o DeclareOptions) (Declared, error) {
 			e.State, e.Detail = StateCycle, "the url is the declaring manifest's own"
 		}
 	}
+	// The list is cut last: an entry past the limit can be the successor of
+	// one before it. The copy lets go of the entries that are not returned.
+	if len(d.Entries) > limit {
+		d.Omitted = len(d.Entries) - limit
+		d.Entries = append([]Entry(nil), d.Entries[:limit]...)
+	}
 	return d, nil
 }
+
+// emptyText reports whether a field was written as a text with nothing in
+// it but white space.
+func emptyText(o manifest.Opt[string]) bool {
+	text, ok := o.Get()
+	return ok && strings.TrimSpace(text) == ""
+}
+
+// unreadableText reports whether a field was written and says nothing: its
+// value is not text, or is empty. That is never the same as a field that
+// was not written, which has a default.
+func unreadableText(o manifest.Opt[string]) bool { return o.IsInvalid() || emptyText(o) }
 
 // supersededAt reports whether e names a successor whose own window holds
 // the date. The successor is the first entry with that id. Whether the

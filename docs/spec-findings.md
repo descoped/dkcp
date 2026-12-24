@@ -930,8 +930,9 @@ closed registry, vectors with oracle cases. The findings are at its edges.
 - **Correction to the recommendation above:** the IANA registries alone are not enough. They mark NAT64
   (`64:ff9b::/96`) as globally reachable, yet `64:ff9b::a00:1` reaches `10.0.0.1` through a translator; and they
   omit multicast and undelegated IPv6 space. The rule that works: IPv4 is refused when it is in a special-purpose
-  range; IPv6 is allowed only inside `2000::/3` and outside its special-purpose ranges; an IPv4-mapped,
-  IPv4-compatible or NAT64 address takes the verdict of the IPv4 address it embeds.
+  range; IPv6 is allowed only inside `2000::/3` and outside its special-purpose ranges; an IPv4-mapped or NAT64
+  address takes the verdict of the IPv4 address it embeds. An IPv4-compatible address (`::/96`, deprecated by
+  RFC 4291) is refused whatever address it embeds: `::8.8.8.8` is `address_ipv4_compatible`.
 - **More gaps in §14.3:** it says nothing about redirects (dkcp: at most 5, each hop checked, `https` only); a
   fetcher behind an HTTP proxy cannot check the address it reaches (dkcp ignores proxy settings); "1 MB" has no
   defined unit and no rule for compressed bodies (dkcp: 1 MiB of bytes as served, compression off, and a truncated
@@ -1761,14 +1762,16 @@ K15: a composition that goes on past a failed include holds no unit that the ful
 
 ---
 
-## 17. Findings from federation (FD1 to FD18)
+## 17. Findings from federation (FD1 to FD26)
 
 Found while writing `federation`: the declared graph of a `manifests` block and its resolution from local mirrors
 and over HTTPS, through `federation/netguard`. The full evidence is in
 [`findings-inbox/federation.md`](findings-inbox/federation.md). The 15 upstream fixtures with a `manifests` block
 hold 19 entries, which read as 15 active, 1 `id_invalid`, 1 `duplicate_id` and 2 `url_not_https`
-(`conformance/federation_test.go`). No upstream fixture resolves a federation, so the decisions are pinned by 187
-proposed vectors in `conformance/proposed/vectors/federation/`, 76 of them marked open.
+(`conformance/federation_test.go`). No upstream fixture resolves a federation, so the decisions are pinned by 207
+proposed vectors in `conformance/proposed/vectors/federation/`, 104 of them marked open.
+FD19 to FD26 come from an independent review of the package
+([`findings-inbox/federation-review.md`](findings-inbox/federation-review.md)).
 
 ### State of the earlier findings after implementation
 
@@ -1803,6 +1806,14 @@ proposed vectors in `conformance/proposed/vectors/federation/`, 76 of them marke
 | FD16 | The suite judges its 15 federation fixtures as documents. The cycle and diamond fixtures hold only the hub; two have no expected file (adds to C1, C5, V6) | A conformance test with asserted totals, and resolution against the manifests the fixtures' comments describe | A resolution family; the format of `resolution.json` is offered |
 | FD17 | No order of resolution is given; the corpus example orders by relationship. With a limit of 50 the order decides what is read | Declaration order, breadth first; results in that order | State the order |
 | FD18 | The fetch timeout (`:951-952`) does not say what it covers, and nothing says that a manifest must arrive whole. A response can be complete after the timeout, and a body without a declared length can end early and cleanly | The timeout runs to the last byte of the body; a response complete after it is `timed_out`, a session that ended is `cancelled`, for the manifest and its signature file. A body shorter than its declared length is `fetch_failed`. A clean short body is not detected by the fetch: the digest and the signature are what detect it | State what the timeout covers and that a late response is not used |
+| FD19 | §7 has a parser reject a file with no `project` or no `units` (`:3695-3700`). §3.6 and §14.3 do not say it for a manifest that was fetched, where a server can answer 200 with any document | `malformed`, for a fetch and for a mirror, with the code `validate` gives (`project_missing`, `units_missing`, `units_empty`). A manifest that only composes needs no units (K18). The other errors of §7 are left to the caller | An answer that §7 rejects is a failed fetch, never a manifest with no units |
+| FD20 | Nothing says what an entry means whose `version_pin`, `version_policy` or `temporal.superseded_by` is not text or is empty. `:763` covers an unknown value of `version_policy`, and an empty text can be read as one (extends FD6, FD9) | The entry is not fetched: `entry_malformed` with the code of the field. A value that is written and says nothing is never "not set"; `null` is. A text outside the vocabulary keeps the reading of FD5 and FD6 | A field of an entry that is present and is empty or of the wrong type makes the entry invalid; a resolver MUST NOT fetch it |
+| FD21 | `local_mirror` that is an empty text: the resolution order knows "present and the file exists" and "absent or the file does not exist" (`:955-957`) (extends FD7) | `mirror_refused` with `local_mirror_empty`; the `url` is not fetched. Where no mirror is consulted (FD7) it changes nothing | An empty `local_mirror` is invalid |
+| FD22 | A pin belongs to an entry (`:1027`), and a manifest is fetched once for all entries that name it (`:940-942`). Nothing says what the pins of the other entries do | Each pin is compared with the version that was read and reported at its own entry. A consumer that enforces pins withholds the manifest from every entry that names it when one pin does not hold, whatever the order of the entries | The pin of every entry that names a manifest is compared. For a consumer that enforces, all must hold |
+| FD23 | An entry whose `url` redirects to a manifest an earlier level holds: the `url` is not in the visited set, the final URL is (extends FD3) | The source is `already_resolved`, or `cycle` on the path to the entry, and has no manifest or units of its own. A read that failed holds nothing | The visited set is also asked for the final URL of a fetch |
+| FD24 | An entry that is not a mapping, or a `manifests` that is not a list, has no `id` to report and no stated consequence (as K17 for composition) | Counted in `Result.Unreadable` (`entry_unreadable`), apart from the entries past a limit. The other entries resolve | A resolver reports that the block could not be read in full |
+| FD25 | Nothing says what a redirected request may carry. HTTP clients send the previous URL, its query included, as `Referer`, and user information in the target as `Authorization` (extends FD11, FD12) | No referrer. A redirect to a URL with user information is `refused_redirects` with `redirect_user_information` | A redirected request carries no referrer and no credential; a target with user information MUST be refused |
+| FD26 | C15 resolves includes before tiering (`:4755`). Nothing says who does it for a manifest that was reached through `manifests`, or whether its includes count against the limits of the session | The includes are not read. The source resolves with the units the file declares itself and carries the warning `federation_composition_not_read` | Say whether a resolver composes a federated manifest, with which base for a relative `source` and under which limits |
 
 ---
 

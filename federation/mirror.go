@@ -2,7 +2,6 @@ package federation
 
 import (
 	"errors"
-	"io"
 	"io/fs"
 	"os"
 	"syscall"
@@ -31,6 +30,8 @@ const (
 	// CauseMirrorNotText: local_mirror was written with a value that is
 	// not text, such as a list.
 	CauseMirrorNotText = "local_mirror_not_text"
+	// CauseMirrorEmpty: local_mirror was written as an empty text.
+	CauseMirrorEmpty = "local_mirror_empty"
 	// CauseNotRegular: the path names a directory, a named pipe or a
 	// device.
 	CauseNotRegular = "not_regular_file"
@@ -57,6 +58,12 @@ func readLocal(root *os.Root, name string, max int64, escape error) localFile {
 		return localFile{exists: true, state: StateMirrorUnreadable, cause: CauseReadFailed, detail: "the file cannot be opened"}
 	}
 	defer f.Close()
+	return readRegular(f, max)
+}
+
+// readRegular reads an open file, refusing anything but a regular file and
+// more than max bytes.
+func readRegular(f fs.File, max int64) localFile {
 	info, err := f.Stat()
 	if err != nil {
 		return localFile{exists: true, state: StateMirrorUnreadable, cause: CauseReadFailed, detail: "the file cannot be examined"}
@@ -68,12 +75,12 @@ func readLocal(root *os.Root, name string, max int64, escape error) localFile {
 		return localFile{exists: true, state: StateTooLarge, detail: "the file is larger than the limit"}
 	}
 	// The size can change between the check and the read, so the read is
-	// bounded too. One byte more than the limit tells the two cases apart.
-	data, err := io.ReadAll(io.LimitReader(f, max+1))
+	// bounded too.
+	data, whole, err := readUpTo(f, max)
 	if err != nil {
 		return localFile{exists: true, state: StateMirrorUnreadable, cause: CauseReadFailed, detail: "the file cannot be read"}
 	}
-	if int64(len(data)) > max {
+	if !whole {
 		return localFile{exists: true, state: StateTooLarge, detail: "the file is larger than the limit"}
 	}
 	return localFile{exists: true, data: data}

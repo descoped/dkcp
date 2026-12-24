@@ -36,6 +36,11 @@ const (
 	StateDuplicateID State = "duplicate_id"
 	// StateIDInvalid: the entry has no id, or one outside ^[a-z0-9.\-]+$.
 	StateIDInvalid State = "id_invalid"
+	// StateEntryMalformed: a field of the entry that limits what may be
+	// loaded was written and is empty or not text, so its limit is not
+	// known. Never fetched. The cause names the field: CausePinUnreadable,
+	// CausePolicyUnreadable or CauseSuccessorUnreadable.
+	StateEntryMalformed State = "entry_malformed"
 	// StateURLInvalid: the entry has no url, or one that cannot be parsed,
 	// has no host or carries user information.
 	StateURLInvalid State = "url_invalid"
@@ -46,14 +51,17 @@ const (
 // The states the walk decides before a source is read.
 const (
 	// StateCycle: the url is the primary manifest's, or that of a manifest
-	// on the path from the primary manifest to this entry, or the bytes read
-	// are the primary manifest's own. Not fetched again (SPEC §14.3).
+	// on the path from the primary manifest to this entry, or redirects to
+	// one of them, or the bytes read are the primary manifest's own. Not
+	// fetched again (SPEC §14.3).
 	StateCycle State = "cycle"
 	// StateAlreadyResolved: another entry of the session has the same url,
-	// and that entry was given the one read of it (SPEC §3.6, the diamond).
+	// and that entry was given the one read of it (SPEC §3.6, the diamond),
+	// or the url redirects to a manifest an earlier level holds.
 	// Source.SameAs points at that entry. The state says that this entry
-	// was not read, not that a manifest is there: the read it points at may
-	// have failed. Result.Holder follows the pointer and says which.
+	// has no manifest of its own, not that the other one has it: the read it
+	// points at may have failed. Result.Holder follows the pointer and says
+	// which.
 	StateAlreadyResolved State = "already_resolved"
 	// StateNotFollowed: the entry is declared by a fetched manifest whose
 	// manifests block the caller did not ask to follow. It is a pointer and
@@ -78,7 +86,9 @@ const (
 	StateRefusedAddress State = "refused_address"
 	// StateRefusedScheme: a redirect led to a URL that is not https.
 	StateRefusedScheme State = "refused_scheme"
-	// StateRefusedRedirects: more redirects than the fetcher follows.
+	// StateRefusedRedirects: a redirect that is not followed: more of them
+	// than the fetcher follows, or one to a URL with user information. The
+	// cause says which.
 	StateRefusedRedirects State = "refused_redirects"
 	// StateRefusedTLS: the TLS handshake failed.
 	StateRefusedTLS State = "refused_tls"
@@ -99,9 +109,9 @@ const (
 	// StateCancelled: the context was cancelled, or its deadline passed,
 	// before the source was finished.
 	StateCancelled State = "cancelled"
-	// StateMirrorRefused: the local_mirror path breaks the path rule, or
-	// leaves the root directory through a symbolic link. The url is not
-	// fetched in its place.
+	// StateMirrorRefused: the local_mirror is empty or not text, its path
+	// breaks the path rule, or it leaves the root directory through a
+	// symbolic link. The url is not fetched in its place.
 	StateMirrorRefused State = "mirror_refused"
 	// StateMirrorUnreadable: something exists at the local_mirror path and
 	// cannot be read as a file. The url is not fetched in its place.
@@ -110,15 +120,18 @@ const (
 
 // The states of a source that was read and is not used.
 const (
-	// StateMalformed: the bytes are not a manifest. Source.Diagnostics
-	// holds the errors.
+	// StateMalformed: the bytes are not a manifest: they do not parse, or
+	// they lack a project or units, without which SPEC §7 has a parser
+	// reject a file. Source.Diagnostics holds the errors and Source.Cause
+	// the code of the first.
 	StateMalformed State = "malformed"
 	// StateTooManyUnits: the manifest declares more units than
 	// Limits.MaxUnits.
 	StateTooManyUnits State = "too_many_units"
-	// StatePinNotSatisfied: the entry's version_pin is not satisfied and
-	// the caller set Options.EnforcePins. Without that option the source
-	// resolves and Source.Pin carries the warning.
+	// StatePinNotSatisfied: the caller set Options.EnforcePins, and the
+	// version_pin of this entry, or of another entry that names the same
+	// manifest (CausePinElsewhere), is not satisfied. Without that option
+	// the source resolves and Source.Pin carries the warning.
 	StatePinNotSatisfied State = "version_pin_not_satisfied"
 )
 
@@ -126,6 +139,28 @@ const (
 // session already holds Limits.MaxEntries sources. They are counted in
 // Result.Omitted and never read.
 const CodeLimitEntries = "limit_entries"
+
+// CodeEntryUnreadable is the code for declarations that have no source
+// because the parser could not read them: an entry that is not a mapping, or
+// a manifests value that is not a list. They are counted in
+// Declared.Unreadable and Result.Unreadable.
+const CodeEntryUnreadable = "entry_unreadable"
+
+// Causes of StateEntryMalformed.
+const (
+	// CausePinUnreadable: version_pin is empty or is not text.
+	CausePinUnreadable = "version_pin_unreadable"
+	// CausePolicyUnreadable: version_policy is empty or is not text.
+	CausePolicyUnreadable = "version_policy_unreadable"
+	// CauseSuccessorUnreadable: temporal.superseded_by is empty or is not
+	// text.
+	CauseSuccessorUnreadable = "superseded_by_unreadable"
+)
+
+// CausePinElsewhere is the cause of a source in StatePinNotSatisfied whose
+// own pin holds, or that has none: the pin of another entry that names the
+// same manifest does not hold.
+const CausePinElsewhere = "version_pin_of_another_entry"
 
 // Resolved reports whether the source was read and its manifest is usable.
 func (s State) Resolved() bool {
@@ -138,7 +173,7 @@ func States() []State {
 	return []State{
 		StateResolvedMirror, StateResolvedURL,
 		StateInactiveWindow, StateInactiveSuperseded, StateSkippedContext, StateSkippedArchive,
-		StateDuplicateID, StateIDInvalid, StateURLInvalid, StateURLNotHTTPS,
+		StateDuplicateID, StateIDInvalid, StateEntryMalformed, StateURLInvalid, StateURLNotHTTPS,
 		StateCycle, StateAlreadyResolved, StateNotFollowed, StateLimitDepth, StateLimitCount, StateNotFetched,
 		StateRefusedAddress, StateRefusedScheme, StateRefusedRedirects, StateRefusedTLS,
 		StateTooLarge, StateTimedOut, StateNotFound, StateUnauthorized, StateFetchFailed, StateCancelled,
