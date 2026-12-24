@@ -49,6 +49,11 @@
 //  8. Load order: the results again, in rank order, with the units a result
 //     depends on moved before it.
 //
+// Under federation_scope: declared an index of NewFederatedIndex answers from
+// several manifests by the same steps: their units are one list, the local ones
+// first and then those of each source as declared. A reference (superseded_by,
+// summary_unit, depends_on) stays in the manifest that makes it.
+//
 // # Matching
 //
 // Terms are taken as given and never split into words. All matching is "the

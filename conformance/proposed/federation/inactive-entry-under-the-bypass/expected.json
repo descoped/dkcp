@@ -1,0 +1,32 @@
+{
+  "results": [
+    {
+      "unit_id": "local",
+      "source_manifest": null,
+      "score": 3,
+      "match_reason": [
+        "intent"
+      ]
+    },
+    {
+      "unit_id": "remote",
+      "source_manifest": "leaf",
+      "score": 3,
+      "match_reason": [
+        "intent"
+      ],
+      "caution": "source_manifest inactive_window"
+    }
+  ],
+  "excluded": [],
+  "load_order": [
+    "local",
+    "leaf#remote"
+  ],
+  "warnings": [],
+  "_finding": [
+    "FD32"
+  ],
+  "_open": true,
+  "_derivation": "include_all_temporal reads the entry (SPEC.md:825-827), and \"query results returned through the bypass SHOULD carry a caution marker\". The text of the marker is not given."
+}

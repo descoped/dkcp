@@ -1,0 +1,24 @@
+{
+  "results": [
+    {
+      "unit_id": "local",
+      "source_manifest": null,
+      "score": 3,
+      "match_reason": [
+        "intent"
+      ]
+    }
+  ],
+  "excluded": [],
+  "load_order": [
+    "local"
+  ],
+  "warnings": [
+    "federation_scope_local"
+  ],
+  "_finding": [
+    "FD30"
+  ],
+  "_open": true,
+  "_derivation": "No declared manifest took part, so the answer is that of the local scope, as SPEC.md:4212-4213 has it for an implementation without federation. The warning says so."
+}

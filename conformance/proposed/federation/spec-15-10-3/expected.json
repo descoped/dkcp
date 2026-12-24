@@ -1,0 +1,50 @@
+{
+  "results": [
+    {
+      "unit_id": "api-key-rotation",
+      "source_manifest": "payments-service",
+      "score": 6,
+      "match_reason": [
+        "id",
+        "path",
+        "trigger"
+      ],
+      "path": "docs/api-keys.md",
+      "token_estimate": 2100
+    },
+    {
+      "unit_id": "oauth2-token-exchange",
+      "source_manifest": "identity-service",
+      "score": 5,
+      "match_reason": [
+        "trigger"
+      ],
+      "path": "docs/oauth2.md",
+      "token_estimate": 3800
+    }
+  ],
+  "excluded": [
+    {
+      "unit_id": "portal-getting-started",
+      "source_manifest": null,
+      "code": "no_match"
+    }
+  ],
+  "load_order": [
+    "payments-service#api-key-rotation",
+    "identity-service#oauth2-token-exchange"
+  ],
+  "warnings": [],
+  "_finding": [
+    "FD31"
+  ],
+  "_derivation": "api-key-rotation: trigger 5; id and path both contain \"api-key\", one award of 1. oauth2-token-exchange: trigger 5. portal-getting-started: neither term is in its intent, id or path. Every manifest took part, so there is no warning.",
+  "_spec_differs": [
+    {
+      "line": "SPEC.md:4356",
+      "quote": "score: 1                           # path(\"api-key\")=1 substring match",
+      "difference": "The path printed for the unit, docs/getting-started.md, does not contain \"api-key\", so the unit does not match."
+    }
+  ],
+  "_note": "The manifests of SPEC.md:4319-4361, each with a local mirror so that no case needs a network."
+}

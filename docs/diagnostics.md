@@ -15,7 +15,7 @@ beside it may. Tests, CI scripts and other programs match the code.
   in [`spec-findings.md`](spec-findings.md).
 - Two packages may use one word for the same thing; such a code is listed under each.
 
-764 codes in 20 packages.
+766 codes in 20 packages.
 
 ## Reading and validating a manifest
 
@@ -197,7 +197,8 @@ The diagnostics of `dkcp validate`, from the packages `document`, `manifest` and
 | `signature_key_id_mismatch` | warning | signing.key_id names a key that no signature of the envelope carries. | SPEC §3.2, §16.2a |
 | `root_unusable` | error | The file system rules were asked for and could not run: the root directory cannot be read, or the manifest path is not a relative path inside it. |  |
 | `file_checks_skipped` | info | The file system rules stopped before they had checked everything, because a limit of the run was reached or the context ended. A sync and a check of drift, which read the content of every unit, report it too when one file was not read, because it is over the limit for one unit or cannot be read. The message counts the units and the hashes that were not checked. Units are checked in the order the manifest declares them, so which ones a spent limit leaves out depends on that order; a check that was skipped gives no other diagnostic. |  |
-| `federation_scope_local` | warning | The request asked for federation_scope: declared and was answered from the local manifest only, because the engine that answered does not follow federation (SPEC §15.8). The caller is told, so that an answer without the federated units is not taken for the whole answer. | SPEC §15.8 |
+| `federation_scope_local` | warning | The request asked for federation_scope: declared and was answered from the local manifest only (SPEC §15.8): the engine that answered does not follow federation, or none of the declared manifests could be used. The caller is told, so that an answer without the federated units is not taken for the whole answer. | SPEC §15.8 |
+| `federation_scope_partial` | warning | The request asked for federation_scope: declared and was answered without the units of one or more declared manifests, which were not fetched, could not be read or were refused (SPEC §15.8, finding FD30). The message names them with the reason. An entry outside its validity window, or superseded, is not counted: its manifest is no part of the answer at that date. | SPEC §15.8; finding FD30 |
 | `manifest_not_for_match` | warning | An entry of the manifest's own not_for matches a term of the request. The whole manifest may be the wrong place to search; no unit is demoted or left out for it (SPEC §15.11). | SPEC §15.11 |
 | `not_for_unreadable` | warning | A unit was returned, or the manifest was queried, although its not_for or one of its entries cannot be read, so it is not known whether it matches the terms. A unit with not_for_strict: true is left out instead. |  |
 | `budget_estimate_missing` | warning | A unit was returned under a token budget at cost 0, because it declares no hints.token_estimate (SPEC §15.5) or none that can be read. The results may cost more than the budget. | SPEC §15.5 |
@@ -736,7 +737,7 @@ The `temporal` package. No command prints its code yet. Declared in `temporal`.
 
 ## Federation
 
-The state each declared source ends in, the state of its signature file, and the cause of a refusal. No command prints them yet. Declared in `federation`.
+The state each declared source ends in, the state of its signature file, and the cause of a refusal: `dkcp federation`, and the warnings of `dkcp query --federation-scope declared`. Declared in `federation`.
 
 | Code | Severity | Meaning | See |
 |---|---|---|---|
@@ -752,6 +753,7 @@ The state each declared source ends in, the state of its signature file, and the
 | `not_regular_file` | - | The path names a directory, a named pipe or a device. |  |
 | `read_failed` | - | Any other failure to open or read the file. |  |
 | `limit_requests` | - | CauseLimitRequests is the cause of a source in StateLimitCount that was not read because fewer than two requests were left of Limits.MaxRequests. |  |
+| `fetch_not_allowed` | - | CauseFetchNotAllowed is the cause of a source in StateNotFetched whose url was not requested because Options.MayFetch refused its declaring manifest. |  |
 | `signature_found` | - | Source.Signature holds the bytes of the file. |  |
 | `signature_absent` | - | There is no signature file: no file beside the mirror, or a 404 or 410 at the signature URL. |  |
 | `signature_unavailable` | - | Whether there is a signature file could not be found out. It is not the same as absent: a caller must not tier such a source as unsigned on this evidence. |  |
@@ -773,7 +775,7 @@ The state each declared source ends in, the state of its signature file, and the
 | `not_followed` | - | The entry is declared by a fetched manifest whose manifests block the caller did not ask to follow. It is a pointer and nothing more. |  |
 | `limit_depth` | - | The entry is deeper than Limits.MaxDepth. |  |
 | `limit_count` | - | The session already read Limits.MaxManifests manifests, or, with the cause CauseLimitRequests, has fewer than two requests left of Limits.MaxRequests. |  |
-| `not_fetched` | - | The entry has no usable local mirror and the caller gave no Fetcher. |  |
+| `not_fetched` | - | The entry has no local mirror to read, and its url was not requested: the caller gave no Fetcher, or, with the cause CauseFetchNotAllowed, does not let the declaring manifest name what is fetched. |  |
 | `refused_address` | - | The address the connection would go to is not a public one. No connection was made. Source.Cause is the reason code of package netguard. |  |
 | `refused_scheme` | - | A redirect led to a URL that is not https. |  |
 | `refused_redirects` | - | A redirect that is not followed: more of them than the fetcher follows, or one to a URL with user information. The cause says which. |  |
@@ -801,7 +803,7 @@ The state each declared source ends in, the state of its signature file, and the
 
 ## Remote addresses and fetches
 
-Why an address or a fetch is refused. No command fetches yet. Declared in `federation/netguard`.
+Why an address or a fetch is refused, as the cause of a state of `dkcp federation --fetch`. Declared in `federation/netguard`.
 
 | Code | Severity | Meaning | See |
 |---|---|---|---|

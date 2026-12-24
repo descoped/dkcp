@@ -1,0 +1,16 @@
+kcp_version: "0.34"
+project: hub
+version: 1.0.0
+manifests:
+  - id: zulu
+    url: "https://zulu.example/knowledge.yaml"
+    local_mirror: mirrors/zulu.yaml
+  - id: alpha
+    url: "https://alpha.example/knowledge.yaml"
+    local_mirror: mirrors/alpha.yaml
+units:
+  - id: mike
+    path: docs/mike.md
+    intent: "How do I deploy?"
+    scope: global
+    audience: [agent]

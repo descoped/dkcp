@@ -73,8 +73,10 @@ const (
 	// manifests, or, with the cause CauseLimitRequests, has fewer than two
 	// requests left of Limits.MaxRequests.
 	StateLimitCount State = "limit_count"
-	// StateNotFetched: the entry has no usable local mirror and the caller
-	// gave no Fetcher.
+	// StateNotFetched: the entry has no local mirror to read, and its url was
+	// not requested: the caller gave no Fetcher, or, with the cause
+	// CauseFetchNotAllowed, does not let the declaring manifest name what is
+	// fetched.
 	StateNotFetched State = "not_fetched"
 )
 

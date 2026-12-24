@@ -182,7 +182,7 @@ func TestWarningCodesAreDeclaredInDiag(t *testing.T) {
 		}
 	}
 	codes := []string{
-		CodeFederationScopeLocal, CodeManifestNotFor, CodeUnitIDMissing, CodeDuplicateUnitID, CodeSupersededCycle,
+		CodeFederationScopeLocal, CodeFederationScopePartial, CodeManifestNotFor, CodeUnitIDMissing, CodeDuplicateUnitID, CodeSupersededCycle,
 		CodeNotForUnreadable, CodeBudgetEstimateMissing, CodeValidityUnreadable, CodeWrongType,
 	}
 	for _, code := range codes {
@@ -229,6 +229,7 @@ units:
 	check("the units", mustRun(t, m, Request{
 		Terms: []string{"billing"}, IncludeAllTemporal: true, MaxTokenBudget: new(int64(1)),
 	}))
+	check("a federation", federate(t, "\nunits: []\n", Federation{Sources: []Source{{ID: "leaf", Manifest: m}}, Unlisted: 1}, Request{}))
 	for _, code := range codes {
 		if !seen[code] {
 			t.Errorf("no response of this test carried the warning %q", code)

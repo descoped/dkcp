@@ -1,6 +1,6 @@
 {
-  "_note": "Findings FD1 to FD26 in docs/spec-findings.md. Whole sessions of federation resolution (SPEC §3.6, §14.3). `primary` is the primary manifest as JSON, which is also YAML. `primary_url` is where it is served, when known. `as_of` is the effective date (default 2026-01-01). `remote` maps a URL to what a GET returns: `status` with `manifest` (JSON) or `body` (text), `redirect` (the URL the request ends at, whose entry gives the answer), or `body_is_primary` (the exact bytes of the primary manifest); a URL that is not listed answers 404. `late: true` on an answer means that the response is complete only after the fetch timeout has passed. `files` are the files under the primary manifest's directory, as `manifest` or `body`. `follow` is `all` (read the manifests block of every resolved source) or `none`. `limits` (`max_depth`, `max_manifests`, `max_requests`, `max_units`), `enforce_pins` and `environment` set options. `expected` lists the sources in order: the entries of the primary manifest as written, then the entries of each resolved source, level by level. Each has the `id` of its entry, its `depth` in hops from the primary manifest, `parent` (the index in `expected` of the declaring source; null for the primary manifest), `state`, and where the vector is about them `same_as`, `cause`, `pin`, `signature`, `signature_from`, `mirror_path`, `mirror_ignored`, `retrieved_from` and `unit_ids`. `requests` is the sorted list of every URL requested; a URL that must not be fetched is not in it. A vector with `_open: true` pins a choice the spec text does not settle. The expected values were written from SPEC.md, not produced by the code under test.",
-  "finding": "FD1 to FD26",
+  "_note": "Findings FD1 to FD27 in docs/spec-findings.md. Whole sessions of federation resolution (SPEC §3.6, §14.3). `primary` is the primary manifest as JSON, which is also YAML. `primary_url` is where it is served, when known. `as_of` is the effective date (default 2026-01-01). `remote` maps a URL to what a GET returns: `status` with `manifest` (JSON) or `body` (text), `redirect` (the URL the request ends at, whose entry gives the answer), or `body_is_primary` (the exact bytes of the primary manifest); a URL that is not listed answers 404. `late: true` on an answer means that the response is complete only after the fetch timeout has passed. `files` are the files under the primary manifest's directory, as `manifest` or `body`. `follow` is `all` (read the manifests block of every resolved source) or `none`. `limits` (`max_depth`, `max_manifests`, `max_requests`, `max_units`), `enforce_pins` and `environment` set options. `may_not_fetch` lists the declaring manifests, by their `project`, whose entries must not be requested over the network. `expected` lists the sources in order: the entries of the primary manifest as written, then the entries of each resolved source, level by level. Each has the `id` of its entry, its `depth` in hops from the primary manifest, `parent` (the index in `expected` of the declaring source; null for the primary manifest), `state`, and where the vector is about them `same_as`, `cause`, `pin`, `signature`, `signature_from`, `mirror_path`, `mirror_ignored`, `retrieved_from` and `unit_ids`. `requests` is the sorted list of every URL requested; a URL that must not be fetched is not in it. A vector with `_open: true` pins a choice the spec text does not settle. The expected values were written from SPEC.md, not produced by the code under test.",
+  "finding": "FD1 to FD27",
   "spec": "SPEC.md §3.6 (733-1047), §14.3 (4005-4030), §16.2a (4578-4580), §16.4 (4727-4732)",
   "vectors": [
     {
@@ -3620,6 +3620,272 @@
       ],
       "_open": true,
       "note": "SPEC.md:4016-4017: \"A manifest URL that appears in its own transitive fetch chain MUST be silently ignored.\" A redirect leads back to it. Finding FD23."
+    },
+    {
+      "name": "declaring-manifest-may-not-fetch",
+      "primary_url": "https://hub.example/knowledge.yaml",
+      "follow": "all",
+      "may_not_fetch": [
+        "hub"
+      ],
+      "primary": {
+        "kcp_version": "0.34",
+        "project": "hub",
+        "version": "1.0.0",
+        "manifests": [
+          {
+            "id": "a",
+            "url": "https://a.example/knowledge.yaml"
+          },
+          {
+            "id": "b",
+            "url": "https://b.example/knowledge.yaml",
+            "local_mirror": "mirrors/b.yaml"
+          },
+          {
+            "id": "c",
+            "url": "https://c.example/knowledge.yaml",
+            "local_mirror": "mirrors/absent.yaml"
+          }
+        ],
+        "units": [
+          {
+            "id": "hub-overview",
+            "path": "docs/hub-overview.md",
+            "intent": "What is hub-overview?"
+          }
+        ]
+      },
+      "files": {
+        "mirrors/b.yaml": {
+          "manifest": {
+            "kcp_version": "0.34",
+            "project": "b",
+            "version": "1.0.0",
+            "units": [
+              {
+                "id": "b-overview",
+                "path": "docs/b-overview.md",
+                "intent": "What is b-overview?"
+              }
+            ]
+          }
+        }
+      },
+      "remote": {
+        "https://a.example/knowledge.yaml": {
+          "status": 200,
+          "manifest": {
+            "kcp_version": "0.34",
+            "project": "a",
+            "version": "1.0.0",
+            "units": [
+              {
+                "id": "a-overview",
+                "path": "docs/a-overview.md",
+                "intent": "What is a-overview?"
+              }
+            ]
+          }
+        },
+        "https://b.example/knowledge.yaml": {
+          "status": 200,
+          "manifest": {
+            "kcp_version": "0.34",
+            "project": "b",
+            "version": "1.0.0",
+            "units": [
+              {
+                "id": "b-overview",
+                "path": "docs/b-overview.md",
+                "intent": "What is b-overview?"
+              }
+            ]
+          }
+        },
+        "https://c.example/knowledge.yaml": {
+          "status": 200,
+          "manifest": {
+            "kcp_version": "0.34",
+            "project": "c",
+            "version": "1.0.0",
+            "units": [
+              {
+                "id": "c-overview",
+                "path": "docs/c-overview.md",
+                "intent": "What is c-overview?"
+              }
+            ]
+          }
+        }
+      },
+      "expected": [
+        {
+          "id": "a",
+          "depth": 1,
+          "parent": null,
+          "state": "not_fetched",
+          "cause": "fetch_not_allowed",
+          "unit_ids": []
+        },
+        {
+          "id": "b",
+          "depth": 1,
+          "parent": null,
+          "state": "resolved_mirror",
+          "mirror_path": "mirrors/b.yaml",
+          "unit_ids": [
+            "b-overview"
+          ]
+        },
+        {
+          "id": "c",
+          "depth": 1,
+          "parent": null,
+          "state": "not_fetched",
+          "cause": "fetch_not_allowed",
+          "unit_ids": []
+        }
+      ],
+      "requests": [],
+      "_open": true,
+      "note": "SPEC.md:4730: \"Renderers MUST NOT auto-traverse federation edges from manifests below `trusted` tier.\" The rule is applied to the network: a manifest below trusted names no host that is contacted, and a local mirror, a file of the project, is read. Finding FD27."
+    },
+    {
+      "name": "entry-that-may-not-fetch-does-not-hold-its-url",
+      "primary_url": "https://hub.example/knowledge.yaml",
+      "follow": "all",
+      "may_not_fetch": [
+        "a"
+      ],
+      "primary": {
+        "kcp_version": "0.34",
+        "project": "hub",
+        "version": "1.0.0",
+        "manifests": [
+          {
+            "id": "a",
+            "url": "https://a.example/knowledge.yaml"
+          },
+          {
+            "id": "b",
+            "url": "https://b.example/knowledge.yaml"
+          }
+        ],
+        "units": [
+          {
+            "id": "hub-overview",
+            "path": "docs/hub-overview.md",
+            "intent": "What is hub-overview?"
+          }
+        ]
+      },
+      "remote": {
+        "https://a.example/knowledge.yaml": {
+          "status": 200,
+          "manifest": {
+            "kcp_version": "0.34",
+            "project": "a",
+            "version": "1.0.0",
+            "manifests": [
+              {
+                "id": "leaf",
+                "url": "https://leaf.example/knowledge.yaml"
+              }
+            ],
+            "units": [
+              {
+                "id": "a-overview",
+                "path": "docs/a-overview.md",
+                "intent": "What is a-overview?"
+              }
+            ]
+          }
+        },
+        "https://b.example/knowledge.yaml": {
+          "status": 200,
+          "manifest": {
+            "kcp_version": "0.34",
+            "project": "b",
+            "version": "1.0.0",
+            "manifests": [
+              {
+                "id": "leaf",
+                "url": "https://leaf.example/knowledge.yaml"
+              }
+            ],
+            "units": [
+              {
+                "id": "b-overview",
+                "path": "docs/b-overview.md",
+                "intent": "What is b-overview?"
+              }
+            ]
+          }
+        },
+        "https://leaf.example/knowledge.yaml": {
+          "status": 200,
+          "manifest": {
+            "kcp_version": "0.34",
+            "project": "leaf",
+            "version": "1.0.0",
+            "units": [
+              {
+                "id": "leaf-overview",
+                "path": "docs/leaf-overview.md",
+                "intent": "What is leaf-overview?"
+              }
+            ]
+          }
+        }
+      },
+      "expected": [
+        {
+          "id": "a",
+          "depth": 1,
+          "parent": null,
+          "state": "resolved_url",
+          "unit_ids": [
+            "a-overview"
+          ]
+        },
+        {
+          "id": "b",
+          "depth": 1,
+          "parent": null,
+          "state": "resolved_url",
+          "unit_ids": [
+            "b-overview"
+          ]
+        },
+        {
+          "id": "leaf",
+          "depth": 2,
+          "parent": 0,
+          "state": "not_fetched",
+          "cause": "fetch_not_allowed",
+          "unit_ids": []
+        },
+        {
+          "id": "leaf",
+          "depth": 2,
+          "parent": 1,
+          "state": "resolved_url",
+          "unit_ids": [
+            "leaf-overview"
+          ]
+        }
+      ],
+      "requests": [
+        "https://a.example/knowledge.yaml",
+        "https://a.example/knowledge.yaml.sig",
+        "https://b.example/knowledge.yaml",
+        "https://b.example/knowledge.yaml.sig",
+        "https://leaf.example/knowledge.yaml",
+        "https://leaf.example/knowledge.yaml.sig"
+      ],
+      "_open": true,
+      "note": "A manifest that may not name what is fetched cannot keep another one from getting it: the entry of `a` is not requested and does not count as the first to name the url. Finding FD27."
     }
   ]
 }

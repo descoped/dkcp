@@ -1,0 +1,11 @@
+kcp_version: "0.34"
+project: identity
+version: 1.0.0
+units:
+  - id: oauth2-token-exchange
+    path: docs/oauth2.md
+    intent: "How does one service obtain a token on behalf of another?"
+    scope: global
+    audience: [agent]
+    triggers: [authentication]
+    hints: {token_estimate: 3800}

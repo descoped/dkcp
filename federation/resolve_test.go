@@ -22,7 +22,7 @@ import (
 )
 
 // Rule: whole sessions, as the specification describes them (SPEC §3.6,
-// §14.3, §16.2a, §16.4; findings FD1 to FD26).
+// §14.3, §16.2a, §16.4; findings FD1 to FD27).
 func TestConformanceResolutionVectors(t *testing.T) {
 	type content struct {
 		Manifest json.RawMessage `json:"manifest"`
@@ -49,6 +49,7 @@ func TestConformanceResolutionVectors(t *testing.T) {
 			} `json:"limits"`
 			EnforcePins bool               `json:"enforce_pins"`
 			Environment string             `json:"environment"`
+			MayNotFetch []string           `json:"may_not_fetch"`
 			Files       map[string]content `json:"files"`
 			Remote      map[string]struct {
 				content
@@ -120,6 +121,15 @@ func TestConformanceResolutionVectors(t *testing.T) {
 				t.Fatalf("unknown follow %q in the vector", v.Follow)
 			}
 			primary := parse(t, string(v.Primary))
+			if v.MayNotFetch != nil {
+				o.MayFetch = func(s *Source) bool {
+					declaring := primary
+					if s != nil {
+						declaring = s.Manifest
+					}
+					return !slices.Contains(v.MayNotFetch, declaring.Project.Value())
+				}
+			}
 			res, err := Resolve(t.Context(), Primary{Manifest: primary, URL: v.PrimaryURL}, o)
 			if err != nil {
 				t.Fatal(err)

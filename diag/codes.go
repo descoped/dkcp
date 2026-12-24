@@ -596,10 +596,18 @@ const (
 const (
 	// FederationScopeLocal (warning): the request asked for
 	// federation_scope: declared and was answered from the local manifest
-	// only, because the engine that answered does not follow federation
-	// (SPEC §15.8). The caller is told, so that an answer without the
-	// federated units is not taken for the whole answer.
+	// only (SPEC §15.8): the engine that answered does not follow federation,
+	// or none of the declared manifests could be used. The caller is told, so
+	// that an answer without the federated units is not taken for the whole
+	// answer.
 	FederationScopeLocal Code = "federation_scope_local"
+	// FederationScopePartial (warning): the request asked for
+	// federation_scope: declared and was answered without the units of one or
+	// more declared manifests, which were not fetched, could not be read or
+	// were refused (SPEC §15.8, finding FD30). The message names them with the
+	// reason. An entry outside its validity window, or superseded, is not
+	// counted: its manifest is no part of the answer at that date.
+	FederationScopePartial Code = "federation_scope_partial"
 	// ManifestNotForMatch (warning): an entry of the manifest's own not_for
 	// matches a term of the request. The whole manifest may be the wrong
 	// place to search; no unit is demoted or left out for it (SPEC §15.11).

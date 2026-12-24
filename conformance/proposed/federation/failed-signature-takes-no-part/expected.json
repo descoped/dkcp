@@ -1,0 +1,33 @@
+{
+  "results": [
+    {
+      "unit_id": "local",
+      "source_manifest": null,
+      "score": 3,
+      "match_reason": [
+        "intent"
+      ]
+    },
+    {
+      "unit_id": "other",
+      "source_manifest": "plain",
+      "score": 3,
+      "match_reason": [
+        "intent"
+      ]
+    }
+  ],
+  "excluded": [],
+  "load_order": [
+    "local",
+    "plain#other"
+  ],
+  "warnings": [
+    "federation_scope_partial"
+  ],
+  "_finding": [
+    "FD29"
+  ],
+  "_open": true,
+  "_derivation": "The envelope beside the mirror of leaf cannot be read, so its tier is failed and none of its units may be loaded. plain has no envelope: its tier is unsigned, and it takes part."
+}

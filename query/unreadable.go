@@ -100,15 +100,19 @@ const maxNamedUnits = 10
 type unitGroup struct {
 	count int
 	first *unit
-	names []string
+	// source is the federated manifest of the first.
+	source string
+	names  []string
 }
 
-func (g *unitGroup) add(u *unit) {
+// add takes a unit; source is the id of its federated manifest, "" for a unit
+// of the local one.
+func (g *unitGroup) add(u *unit, source string) {
 	if g.count == 0 {
-		g.first = u
+		g.first, g.source = u, source
 	}
 	if g.count++; g.count <= maxNamedUnits {
-		g.names = append(g.names, "'"+diag.Clip(u.id, diag.MaxValueLength/2)+"'")
+		g.names = append(g.names, "'"+ref(source, diag.Clip(u.id, diag.MaxValueLength/2))+"'")
 	}
 }
 
@@ -131,6 +135,7 @@ func (g *unitGroup) warning(code diag.Code, field, matter string) diag.Diagnosti
 		Unit:     diag.Clip(g.first.id, diag.MaxValueLength),
 		Line:     g.first.src.Line,
 		Column:   g.first.src.Column,
+		Source:   g.source,
 	}
 }
 
@@ -151,7 +156,11 @@ func (ix *Index) resultWarnings(s *settings, state []candidate, selected []taken
 		var g unitGroup
 		for _, i := range units {
 			if concerns(i) {
-				g.add(&ix.units[i])
+				source := ""
+				if ix.federated != nil {
+					source = ix.federated.ids[ix.units[i].part]
+				}
+				g.add(&ix.units[i], source)
 			}
 		}
 		if g.count > 0 {

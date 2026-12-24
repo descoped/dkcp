@@ -1,0 +1,51 @@
+{
+  "results": [
+    {
+      "unit_id": "best",
+      "source_manifest": "zulu",
+      "score": 8,
+      "match_reason": [
+        "intent",
+        "trigger"
+      ]
+    },
+    {
+      "unit_id": "mike",
+      "source_manifest": null,
+      "score": 3,
+      "match_reason": [
+        "intent"
+      ]
+    },
+    {
+      "unit_id": "bravo",
+      "source_manifest": "zulu",
+      "score": 3,
+      "match_reason": [
+        "intent"
+      ]
+    },
+    {
+      "unit_id": "able",
+      "source_manifest": "alpha",
+      "score": 3,
+      "match_reason": [
+        "intent"
+      ]
+    }
+  ],
+  "excluded": [],
+  "load_order": [
+    "zulu#best",
+    "mike",
+    "zulu#bravo",
+    "alpha#able"
+  ],
+  "warnings": [],
+  "_finding": [
+    "FD31"
+  ],
+  "_open": true,
+  "_derivation": "best: trigger 5 + intent 3 = 8. The other three have 3 for the intent. At equal score: the local unit, then the manifests in the order they are declared (zulu before alpha), and in each the units in the order they are declared.",
+  "_note": "SPEC.md:4136 breaks a tie by declaration order and does not say what that is across manifests."
+}

@@ -116,6 +116,10 @@ const requestsPerSource = 2
 // not read because fewer than two requests were left of Limits.MaxRequests.
 const CauseLimitRequests = "limit_requests"
 
+// CauseFetchNotAllowed is the cause of a source in StateNotFetched whose url
+// was not requested because Options.MayFetch refused its declaring manifest.
+const CauseFetchNotAllowed = "fetch_not_allowed"
+
 func (l Limits) withDefaults() Limits {
 	if l.MaxDepth <= 0 {
 		l.MaxDepth = DefaultMaxDepth
@@ -189,6 +193,21 @@ type Options struct {
 	// from manifests below trusted tier." A caller that wants the "full
 	// transitive graph" of §3.6 passes FollowAll.
 	Follow func(Source) bool
+
+	// MayFetch decides, for one declaring manifest, whether the urls of its
+	// entries may be requested. declaring is nil for the primary manifest and
+	// otherwise a resolved source, which the function must not change. An
+	// entry whose url may not be requested is still read from its local
+	// mirror; without one it ends in StateNotFetched with the cause
+	// CauseFetchNotAllowed. MayFetch is called as Follow is, once for each
+	// manifest whose entries are read, after Follow.
+	//
+	// It is where a caller applies the rule of SPEC §16.4 to the network
+	// alone: a manifest below the trusted tier does not choose which hosts
+	// are contacted, and its mirrors, which are files of the project, can be
+	// read all the same (finding FD27). With no MayFetch every entry that is
+	// read may be fetched. It has no effect without a Fetcher.
+	MayFetch func(declaring *Source) bool
 
 	// EnforcePins makes a version pin that is not satisfied end the source
 	// in StatePinNotSatisfied, with its manifest withheld. The default is
@@ -474,7 +493,7 @@ func Resolve(ctx context.Context, p Primary, o Options) (*Result, error) {
 
 	level := []batch{{
 		parent: primaryIndex, depth: 1, entries: declared.Entries,
-		local: true, dir: path.Dir(path.Clean(primaryPath)), follow: true,
+		local: true, dir: path.Dir(path.Clean(primaryPath)), follow: true, fetch: w.mayFetch(nil),
 	}}
 	for len(level) > 0 {
 		tasks := w.plan(ctx, level)
@@ -504,6 +523,14 @@ type batch struct {
 	dir   string
 	// follow is false when the caller did not ask to read these entries.
 	follow bool
+	// fetch is false when Options.MayFetch refused the declaring manifest.
+	fetch bool
+}
+
+// mayFetch reports whether the urls that a manifest declares may be
+// requested.
+func (w *walk) mayFetch(declaring *Source) bool {
+	return w.opts.Fetcher == nil || w.opts.MayFetch == nil || w.opts.MayFetch(declaring)
 }
 
 // task is one source that the plan gave a read.
@@ -511,6 +538,7 @@ type task struct {
 	index int
 	local bool
 	dir   string
+	fetch bool
 }
 
 type walk struct {
@@ -588,6 +616,12 @@ func (w *walk) plan(ctx context.Context, level []batch) []task {
 				if held >= w.start {
 					w.pins[held] = append(w.pins[held], e.Pin)
 				}
+			case !b.fetch && !(b.local && w.opts.Root != nil && (e.LocalMirror != "" || e.MirrorUnreadable)):
+				// Decided here and not when it is read, so that the entry does
+				// not hold its url: a manifest that may name what is fetched
+				// can name the same one.
+				s.MirrorIgnored = e.LocalMirror != "" || e.MirrorUnreadable
+				notAllowed(s)
 			case w.res.Read >= w.lim.MaxManifests:
 				s.State, s.Detail = StateLimitCount, "the session has read its limit of manifests"
 			case w.reserved > w.lim.MaxRequests-requestsPerSource:
@@ -597,7 +631,7 @@ func (w *walk) plan(ctx context.Context, level []batch) []task {
 				w.visited[e.Identity] = index
 				w.res.Read++
 				w.reserved += requestsPerSource
-				tasks = append(tasks, task{index: index, local: b.local, dir: b.dir})
+				tasks = append(tasks, task{index: index, local: b.local, dir: b.dir, fetch: b.fetch})
 			}
 		}
 	}
@@ -697,6 +731,9 @@ func (w *walk) next(ctx context.Context, tasks []task) []batch {
 		wanted := b.depth <= w.lim.MaxDepth && ctx.Err() == nil && len(declared.Active()) > 0
 		if wanted && w.opts.Follow != nil {
 			b.follow = w.opts.Follow(s)
+		}
+		if b.follow {
+			b.fetch = w.mayFetch(&s)
 		}
 		level = append(level, b)
 	}
@@ -850,7 +887,18 @@ func (w *walk) resolve(ctx context.Context, s *Source, t task) {
 		s.State, s.Detail = StateNotFetched, "no fetcher was given"
 		return
 	}
+	if !t.fetch {
+		notAllowed(s)
+		return
+	}
 	w.fromURL(ctx, s, t.index)
+}
+
+// notAllowed gives a source the state of a url that Options.MayFetch keeps
+// from being requested.
+func notAllowed(s *Source) {
+	s.State, s.Cause = StateNotFetched, CauseFetchNotAllowed
+	s.Detail = "the declaring manifest may not name what is fetched"
 }
 
 // fromMirror reads the source from its local mirror. It reports false when

@@ -1,0 +1,30 @@
+kcp_version: "0.34"
+project: leaf
+version: 1.0.0
+units:
+  - id: remote
+    path: docs/remote.md
+    intent: "How do I deploy?"
+    scope: global
+    audience: [agent]
+    sensitivity: public
+    hints: {token_estimate: 60}
+  - id: small
+    path: docs/small.md
+    intent: "How do I deploy?"
+    scope: global
+    audience: [agent]
+    sensitivity: public
+    hints: {token_estimate: 30}
+  - id: people
+    path: docs/people.md
+    intent: "How do I deploy?"
+    scope: global
+    audience: [human]
+    sensitivity: public
+  - id: secret
+    path: docs/secret.md
+    intent: "How do I deploy?"
+    scope: global
+    audience: [agent]
+    sensitivity: restricted

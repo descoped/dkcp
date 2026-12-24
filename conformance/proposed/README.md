@@ -13,6 +13,8 @@ register says which findings those are.
   true. Upstream has no such family; the format is defined in `vectors/README.md`.
 - Query cases: `query/<name>/` with `knowledge.yaml`, `request.json` and `expected.json`. Upstream has no query
   fixtures; the format is defined in `query/README.md`.
+- Federated query cases: `federation/<name>/` with `knowledge.yaml`, the local mirrors of the manifests it declares,
+  `request.json` and `expected.json`; the format is defined in `federation/README.md`.
 - Composition cases: `composition/<name>/` with `knowledge.yaml`, the manifests it includes and `expected.json`.
   Upstream has no fixtures for manifest composition (SPEC §3.11); the format, which keeps the keys of the validation
   pairs, is defined in `composition/README.md`.

@@ -1,0 +1,10 @@
+{
+  "federation_scope": "declared",
+  "now": "2026-06-15T12:00:00Z",
+  "terms": [
+    "deploy"
+  ],
+  "audience": "agent",
+  "sensitivity_max": "internal",
+  "max_token_budget": 100
+}

@@ -207,8 +207,9 @@ var rules = map[Code]rule{
 	FederationCompositionNotRead: {severity: SeverityWarning},
 
 	// The query package.
-	FederationScopeLocal: {severity: SeverityWarning},
-	ManifestNotForMatch:  {severity: SeverityWarning},
+	FederationScopeLocal:   {severity: SeverityWarning},
+	FederationScopePartial: {severity: SeverityWarning},
+	ManifestNotForMatch:    {severity: SeverityWarning},
 
 	// codes_sync.go
 	SyncManifestInvalid:      {severity: SeverityError},

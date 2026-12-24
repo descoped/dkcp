@@ -30,6 +30,10 @@ type Index struct {
 	// cannot be read.
 	rootNotForUnreadable bool
 	warnings             []diag.Diagnostic
+	// federated is set on the index of NewFederatedIndex. Of the fields
+	// above, only manifest and units are then set: the units are those of
+	// all the manifests, and the rest is in the part of each manifest.
+	federated *federated
 }
 
 // unit is one unit of the manifest with its request-independent facts.
@@ -38,6 +42,8 @@ type unit struct {
 	id  string
 	// position is the index of the unit in the units list as written.
 	position int
+	// part is the index of the manifest of the unit in federated.parts.
+	part int
 
 	// The matched text, in normal form.
 	idNormal, pathNormal, intentNormal string
@@ -185,8 +191,8 @@ func NewIndex(m *manifest.Manifest) *Index {
 }
 
 // Len returns the number of units a query can return or exclude: the units
-// of the manifest with an id, the first of each id. It is 0 for a nil Index,
-// which Run refuses.
+// of the manifest with an id, the first of each id, and those of the
+// federated manifests. It is 0 for a nil Index, which Run refuses.
 func (ix *Index) Len() int {
 	if ix == nil {
 		return 0

@@ -129,9 +129,11 @@ type Request struct {
 	// ExcludeStale leaves out units that are stale by their freshness
 	// policy on the day of Now.
 	ExcludeStale bool `json:"exclude_stale,omitzero"`
-	// FederationScope is local or declared. This engine queries one
-	// manifest: declared is answered as local, with a warning, as SPEC
-	// §15.8 requires of an implementation without federation.
+	// FederationScope is local or declared. Under declared an index of
+	// NewFederatedIndex answers from the local manifest and the manifests it
+	// was given. An Index of NewIndex, and Run, have one manifest: declared is
+	// then answered as local, with a warning, as SPEC §15.8 requires of an
+	// implementation without federation.
 	FederationScope string `json:"federation_scope,omitzero"`
 
 	// AsOf is the evaluation date of the validity windows: a date
@@ -256,12 +258,8 @@ type settings struct {
 	includeAllTemporal bool
 	limit              int // 0 means no limit
 
-	warnings []warning
-}
-
-type warning struct {
-	code    string
-	message string
+	// declared is set for federation_scope: declared.
+	declared bool
 }
 
 // check validates the request and applies the defaults. It refuses the first
@@ -373,10 +371,7 @@ func (req *Request) check() (*settings, *Error) {
 	switch req.FederationScope {
 	case "", FederationLocal:
 	case FederationDeclared:
-		s.warnings = append(s.warnings, warning{
-			code:    CodeFederationScopeLocal,
-			message: "federation_scope: declared is answered as local; this engine queries one manifest",
-		})
+		s.declared = true
 	default:
 		return nil, newError(CodeFederationScopeUnknown, "federation_scope must be local or declared")
 	}
