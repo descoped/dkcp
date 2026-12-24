@@ -73,6 +73,24 @@ func (c *checker) date(o manifest.Opt[string], path loc) {
 	}
 }
 
+// notInFuture warns when a set date is later than tomorrow. Nobody has
+// confirmed the content on a day that has not come, and the age of the unit
+// would be negative until then (SPEC §15.7). A date has no time zone, so the
+// author's today can be tomorrow in UTC. Without a clock nothing is said.
+func (c *checker) notInFuture(o manifest.Opt[string], path loc) {
+	value, ok := o.Get()
+	if !ok || !isDate(value) {
+		return
+	}
+	date, err := temporal.ParseBound(value)
+	if err != nil {
+		return
+	}
+	if age, ok := temporal.AgeDays(date, temporal.Day(c.opts.Now)); ok && age < -1 {
+		c.warnf(diag.ValidatedInFuture, at(o), path, "%q is %d days ahead; validated is a day on which a person confirmed the content", value, -age)
+	}
+}
+
 // malformedEntries reports the entries of a list that were left out when
 // the manifest was read because they were not of the type the list holds.
 //
@@ -175,6 +193,7 @@ func checkUnits(c *checker) {
 			c.indexing(indexing, path.field("indexing"))
 		}
 		c.date(u.Validated, path.field("validated"))
+		c.notInFuture(u.Validated, path.field("validated"))
 		c.repeatedNames(u.DependsOn, path.field("depends_on"))
 
 		checkTriggers(c, u, path)

@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"io"
 	"io/fs"
 	"os"
 	"path"
@@ -15,6 +14,7 @@ import (
 
 	"github.com/descoped/dkcp/diag"
 	"github.com/descoped/dkcp/document"
+	"github.com/descoped/dkcp/internal/rootfs"
 	"github.com/descoped/dkcp/manifest"
 )
 
@@ -153,7 +153,7 @@ func (l *RootLoader) Read(ctx context.Context, id Identity) ([]byte, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, &LoadError{Code: diag.CompositionCancelled, Ref: id.Name, Detail: "the run was cancelled", Err: err}
 	}
-	f, err := openRead(l.root, filepath.FromSlash(id.Name))
+	f, err := rootfs.OpenRead(l.root, filepath.FromSlash(id.Name))
 	if err != nil {
 		return nil, l.failure(err, id.Name)
 	}
@@ -166,25 +166,16 @@ func (l *RootLoader) Read(ctx context.Context, id Identity) ([]byte, error) {
 // readOpen reads an open file. It takes the interface so that a test can
 // give it a file that changes between Stat and the read.
 func (l *RootLoader) readOpen(f fs.File, name string) ([]byte, error) {
-	info, err := f.Stat()
-	if err != nil {
-		return nil, l.failure(err, name)
-	}
-	if !info.Mode().IsRegular() {
+	data, err := rootfs.ReadRegular(f, int64(l.maxBytes))
+	switch {
+	case err == nil:
+		return data, nil
+	case errors.Is(err, rootfs.ErrNotRegular):
 		return nil, &LoadError{Code: diag.CompositionSourceUnreadable, Ref: name, Detail: "the source is not a regular file"}
-	}
-	if info.Size() > int64(l.maxBytes) {
+	case errors.Is(err, rootfs.ErrTooLarge):
 		return nil, l.tooLarge(name)
 	}
-	// The size can change after Stat, so the read itself is bounded too.
-	data, err := io.ReadAll(io.LimitReader(f, int64(l.maxBytes)+1))
-	if err != nil {
-		return nil, l.failure(err, name)
-	}
-	if len(data) > l.maxBytes {
-		return nil, l.tooLarge(name)
-	}
-	return data, nil
+	return nil, l.failure(err, name)
 }
 
 func (l *RootLoader) tooLarge(name string) *LoadError {
@@ -207,19 +198,9 @@ func (l *RootLoader) failure(err error, name string) *LoadError {
 	return e
 }
 
-// escapes reports whether err is the error os.Root gives for a path or a
-// symbolic link that leaves the root. The standard library does not export
-// that error, so it is obtained from the root itself: ".." always escapes.
+// escapes reports whether err is the error the root gives for a path or a
+// symbolic link that leaves it.
 func (l *RootLoader) escapes(err error) bool {
-	l.escapeOnce.Do(func() {
-		_, probe := l.root.Lstat("..")
-		var pathErr *fs.PathError
-		// If a platform reported the probe as a plain system error,
-		// comparing with it would match unrelated failures.
-		var errno syscall.Errno
-		if errors.As(probe, &pathErr) && !errors.As(pathErr.Err, &errno) {
-			l.escapeErr = pathErr.Err
-		}
-	})
+	l.escapeOnce.Do(func() { l.escapeErr = rootfs.EscapeError(l.root) })
 	return l.escapeErr != nil && errors.Is(err, l.escapeErr)
 }

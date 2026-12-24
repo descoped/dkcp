@@ -15,7 +15,7 @@ beside it may. Tests, CI scripts and other programs match the code.
   in [`spec-findings.md`](spec-findings.md).
 - Two packages may use one word for the same thing; such a code is listed under each.
 
-759 codes in 20 packages.
+760 codes in 20 packages.
 
 ## Reading and validating a manifest
 
@@ -64,6 +64,7 @@ The diagnostics of `dkcp validate`, from the packages `document`, `manifest` and
 | `unit_audience_missing` | error | A unit has no audience list. | SPEC §4 |
 | `unit_audience_empty` | warning | The audience list of a unit is empty. | SPEC §4 |
 | `unit_scope_invalid` | error | Scope is written and is not global, project or module. | SPEC §4 |
+| `validated_in_future` | warning | Validated is a day that has not come, so the unit would count as fresh for longer than its freshness policy allows (SPEC §15.7). Reported only when the caller gives the time. One day ahead is accepted: a date has no time zone. | SPEC §15.7 |
 | `unit_scope_defaulted` | info | A unit declares no scope; global applies. | SPEC §4 |
 | `unit_id_pattern` | warning (error with `--strict`) | An id has characters outside lowercase letters, digits, dots and hyphens. | SPEC §4 |
 | `duplicate_unit_id` | warning (error with `--strict`) | Two units share an id. The first wins. | SPEC §4 |

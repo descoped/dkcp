@@ -139,7 +139,9 @@ gives today to a question the spec does not decide.
   `validated` of `9999-12-31` is fresh for ever.
 - **What dkcp does.** As the formula says: the age is negative and the unit is not stale. `AgeDays` returns the
   negative number so that a caller can see it.
-- **The rule it rests on.** The spec text decides until the spec says otherwise. The case is recorded, not changed.
+  `validate` warns when the date is more than one day after the clock it is given (`validated_in_future`,
+  `validate/rules_test.go`: the fixture format has no clock).
+- **The rule it rests on.** The spec text decides until the spec says otherwise. Staleness is not changed.
 - **Vectors.** `validated-in-the-future` (age −9, not stale) and `validated-at-the-end-of-the-calendar`, both marked
   `open`.
 - **Proposed spec change.** Say what a `validated` after the evaluation date means. Proposed: a validator SHOULD

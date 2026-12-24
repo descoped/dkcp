@@ -1,9 +1,9 @@
 // Package rootfs holds what the readers of unit files need from an os.Root
-// beyond its methods: an open that never waits, and the error a root gives
-// for a path that leaves it.
+// beyond its methods: an open that never waits, the error a root gives for a
+// path that leaves it, and a bounded read of a regular file.
 //
-// It is below every package that reads files (integrity, validate), so the
-// two decide these questions in one place. It imports only the standard
+// It is below every package that reads files (integrity, validate, compose,
+// federation), so they decide these questions in one place. It imports only the standard
 // library.
 package rootfs
 

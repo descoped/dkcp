@@ -126,6 +126,11 @@ const (
 	// UnitScopeInvalid (error): scope is written and is not global, project
 	// or module.
 	UnitScopeInvalid Code = "unit_scope_invalid"
+	// ValidatedInFuture (warning): validated is a day that has not come, so
+	// the unit would count as fresh for longer than its freshness policy
+	// allows (SPEC §15.7). Reported only when the caller gives the time. One day ahead is
+	// accepted: a date has no time zone.
+	ValidatedInFuture Code = "validated_in_future"
 	// UnitScopeDefaulted (info): a unit declares no scope; global applies.
 	UnitScopeDefaulted Code = "unit_scope_defaulted"
 	// UnitIDPattern (warning, strict): an id has characters outside

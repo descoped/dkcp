@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Register ids | T6, T7 (with the fetch points of P7); the federation points of V6 and V10 |
+| Register ids | T6, T7 (with the fetch points of P7); the federation points of V6 and V10; FD19 to FD26 |
 | Priority | 1 |
 | Sections of SPEC.md | §3.6 (transitive resolution, fetch limits); §14.3; §15.8; §16.4 |
 | Breaks a valid manifest | No |
@@ -242,6 +242,29 @@ default.
   control. The control is the check at connect time.
 ```
 
+### Change D. What an entry and an answer mean
+
+The implementation of §3.6 met eight questions the text does not answer (register FD19 to FD26). Added to §3.6, after
+the resolution order (`SPEC.md:955-957`):
+
+```text
+- A fetched document that §7 rejects because it has no `project` or no `units` is a failed
+  fetch. It is never a manifest with no units.
+- An entry whose `version_pin`, `version_policy`, `local_mirror` or `temporal.superseded_by`
+  is present and is empty or not text is invalid. A resolver MUST NOT fetch it. `null` reads
+  as absent.
+- A manifest that several entries name is fetched once. The `version_pin` of each entry is
+  compared with the version that was read. A consumer that enforces pins MUST NOT use the
+  manifest when one of them does not hold, whatever the order of the entries.
+- The set of visited manifests holds the URL of the entry and the final URL after redirects.
+  An entry that redirects to a visited manifest gives no second copy of it.
+- A resolver reports an entry it could not read, and a `manifests` value that is not a list.
+- A redirected request carries no `Referer` and no credential. A redirect to a URL with user
+  information MUST be refused.
+- `composition.includes` of a fetched manifest are not resolved in the same request. The
+  consumer reports that the manifest declares includes that were not read.
+```
+
 ## 4. Conformance
 
 - **Upstream fixtures.** None fetches. The federation pairs in `conformance/upstream/fixtures/edge-cases/` (for
@@ -259,6 +282,9 @@ default.
   - Traversal: a hub whose sub-manifest declares a further manifest; expected: the request fetches one hop.
   - A hub below `trusted` with `federation_scope: declared`; expected: no fetch, and the response says so.
   - Limits: 51 manifests; a manifest of 1 048 577 bytes; a sixth redirect; a redirect to `http:`.
+  - The rules of Change D: an answer with no `units`; an empty `version_pin`; two entries for one manifest of which
+    one has a pin that does not hold; a redirect to a manifest that was visited. This implementation has a test for
+    each, with a local server.
   - A name that resolves to an allowed address first and to a refused one at connect time. This needs a test
     server, not a vector; the register records such a test in this implementation.
 
@@ -275,6 +301,8 @@ default.
 - **Deployments.** A federation inside a private network, with manifests at private addresses, is refused by the
   rule of Change C as it is by `SPEC.md:4011-4014` today. `local_mirror` (`SPEC.md:761`) is the supported way to
   use such manifests.
+- **Entries.** An entry with an empty `version_pin`, `version_policy`, `local_mirror` or `superseded_by` is no longer
+  fetched. No example or fixture has one.
 - **Migration.** A tool that relied on implicit transitive resolution asks for it one hop at a time.
 
 ## 6. Alternatives considered
@@ -310,6 +338,9 @@ default.
 6. May a sub-manifest define a unit id that the declaring manifest also defines? The text does not forbid it,
    and it does not say which unit an id then names. `source_manifest` (§15.3) tells the two apart in a result
    and not in a lookup by id.
+
+7. Change D leaves the includes of a fetched manifest unread, because no text says which base a relative `source`
+   has there and which limits count. Should a later version resolve them (FD26)?
 
 ## Corrections to the register
 

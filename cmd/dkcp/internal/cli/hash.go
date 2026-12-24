@@ -50,7 +50,7 @@ func hashCommand() *Command {
 	return &Command{
 		Name:    "hash",
 		Summary: "Print the content hash of files and directories, or check the hashes a manifest declares.",
-		Usage:   "[--algorithm <name>] [--root <dir>] [--max-file-bytes <n>] [--json] <path>...\n       dkcp hash --check [--max-file-bytes <n>] [--json] [knowledge.yaml]",
+		Usage:   "[--algorithm <name>] [--root <dir>] [--max-file-bytes <n>] [--max-unit-entries <n>] [--json] <path>...\n       dkcp hash --check [--max-file-bytes <n>] [--max-unit-entries <n>] [--json] [knowledge.yaml]",
 		Run:     runHash,
 	}
 }
@@ -158,7 +158,7 @@ func hashAlgorithmList() string {
 // integrityCode returns the stable code of an error of package integrity.
 func integrityCode(err error) string {
 	var e *integrity.Error
-	if errors.As(err, &e) {
+	if errors.As(err, &e) && e != nil {
 		return e.Code
 	}
 	return integrity.CodeUnreadable
@@ -172,7 +172,7 @@ func integrityCode(err error) string {
 // when it is not the path that was asked for: a file under a directory.
 func integrityMessage(err error, asked string) string {
 	var e *integrity.Error
-	if !errors.As(err, &e) {
+	if !errors.As(err, &e) || e == nil {
 		return err.Error()
 	}
 	text := e.Detail

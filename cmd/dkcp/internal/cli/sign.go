@@ -44,7 +44,7 @@ func newSignCommand(now func() time.Time) *Command {
 	return &Command{
 		Name:    "sign",
 		Summary: "Sign a manifest: write its signature envelope.",
-		Usage:   "--key <private key file> [--key-id <id>] [--out <file>] [--allow-invalid] [--allow-unreviewed] [--max-file-bytes <n>] [knowledge.yaml]",
+		Usage:   "--key <private key file> [--key-id <id>] [--out <file>] [--allow-invalid] [--allow-unreviewed] [--max-file-bytes <n>] [--max-unit-entries <n>] [knowledge.yaml]",
 		Run: func(app *App, fs *flag.FlagSet, args []string) int {
 			return runSign(app, fs, args, now)
 		},

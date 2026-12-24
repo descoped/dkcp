@@ -91,23 +91,25 @@ func limitFlags(fs *flag.FlagSet) func() (validate.FileLimits, *refusal) {
 	}
 }
 
-// maxFileFlag declares the limit on one file. Every command that hashes has
-// it: a file over the limit keeps a sync and a check from an answer, and a
+// maxFileFlag declares the limits on the content of one unit: the bytes of
+// one file, and the entries of one directory. Every command that hashes has
+// them: a unit over a limit keeps a sync and a check from an answer, and a
 // hash written with a higher limit has to verify with the same one. prefix
-// goes before the text of the flag.
+// goes before the text of each flag.
 func maxFileFlag(fs *flag.FlagSet, prefix string) func() (integrity.Hasher, *refusal) {
 	size := fs.Int64("max-file-bytes", integrity.DefaultMaxFileSize, prefix+"the largest file hashed, in `bytes`. Raise it for a project with a larger file")
+	entries := fs.Int("max-unit-entries", integrity.DefaultMaxEntries, prefix+"the most entries (files, directories and links) under one directory unit. Raise it for a unit with a larger tree")
 	return func() (integrity.Hasher, *refusal) {
-		if *size < 1 {
-			return integrity.Hasher{}, refuse(ExitUsage, CodeUsage, "--max-file-bytes must be at least 1")
+		if *size < 1 || *entries < 1 {
+			return integrity.Hasher{}, refuse(ExitUsage, CodeUsage, "--max-file-bytes and --max-unit-entries must be at least 1")
 		}
 		// A directory may hold the file, so its limit is at least as high.
-		return integrity.Hasher{MaxFileSize: *size, MaxTotalSize: max(*size, integrity.DefaultMaxTotalSize)}, nil
+		return integrity.Hasher{MaxFileSize: *size, MaxTotalSize: max(*size, integrity.DefaultMaxTotalSize), MaxEntries: *entries}, nil
 	}
 }
 
 // notReadHelp tells a person what to do about content that was not read.
-const notReadHelp = "raise the limit the diagnostics name (--max-file-bytes, --max-hash-bytes or --max-dir-entries), or make the file readable"
+const notReadHelp = "raise the limit the diagnostics name (--max-file-bytes, --max-unit-entries, --max-hash-bytes or --max-dir-entries), or make the file readable"
 
 // hashPolicies are the values of --hashes.
 var hashPolicies = map[string]sync.HashPolicy{"all": sync.HashAll, "existing": sync.HashExisting}

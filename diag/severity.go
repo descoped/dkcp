@@ -60,6 +60,7 @@ var rules = map[Code]rule{
 	KCPVersionUnknown:                  {severity: SeverityWarning},
 	VersionNotSemver:                   {severity: SeverityWarning},
 	InvalidDate:                        {severity: SeverityWarning},
+	ValidatedInFuture:                  {severity: SeverityWarning},
 	UnitIDMissing:                      {severity: SeverityError},
 	UnitPathMissing:                    {severity: SeverityError},
 	UnitIntentMissing:                  {severity: SeverityError},

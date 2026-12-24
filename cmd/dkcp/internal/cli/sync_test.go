@@ -332,6 +332,25 @@ func TestMaxFileBytes(t *testing.T) {
 	}
 }
 
+// Rule: the limit on the entries of one directory unit has a flag, and a
+// project over it is not checked, never clean.
+func TestMaxUnitEntries(t *testing.T) {
+	project(t)
+	writeFile(t, "docs/more.md", "more")
+	writeFile(t, "knowledge.yaml", strings.Replace(projectManifest(), "docs/guide.md", "docs/", 1))
+	if code, _, errOut := run(t, "sync", "--write"); code != ExitFindings && code != ExitOK {
+		t.Fatalf("exit %d\n%s", code, errOut)
+	}
+	for limit, exit := range map[string]int{"1": ExitUsage, "2": ExitOK} {
+		if code, out, errOut := run(t, "sync", "--max-unit-entries", limit); code != exit {
+			t.Errorf("sync with %s: exit %d, want %d\n%s%s", limit, code, exit, out, errOut)
+		}
+		if code, _, errOut := run(t, "hash", "--max-unit-entries", limit, "docs"); code != exit {
+			t.Errorf("hash with %s: exit %d, want %d\n%s", limit, code, exit, errOut)
+		}
+	}
+}
+
 // Rule: when a field that is not true had to be left, the other changes are
 // written, and the run does not say that the manifest is in sync.
 func TestSyncInPart(t *testing.T) {

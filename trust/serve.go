@@ -10,6 +10,7 @@ import (
 	"os"
 	"syscall"
 
+	"github.com/descoped/dkcp/authority"
 	"github.com/descoped/dkcp/governance"
 	"github.com/descoped/dkcp/integrity"
 	"github.com/descoped/dkcp/manifest"
@@ -337,10 +338,7 @@ func (d Decision) kindRefusal(u *manifest.Unit) (code, detail string) {
 	// The eligibility grant is the governance package's rule (SPEC.md §4.3c). It reads a load_eligible that is
 	// not a boolean, and an action_scope that is not a mapping, as not written.
 	kind := u.KindOrDefault()
-	grant := governance.Unit{ID: u.ID.Or(""), Kind: kind, HasActionScope: u.ActionScope.IsSet()}
-	if value, ok := u.LoadEligible.Get(); ok {
-		grant.LoadEligible = governance.Bool(value)
-	}
+	grant := authority.Unit(u)
 	switch {
 	case !grant.Granted():
 		return CodeKindRequiresGrant, "a unit of kind " + kind + " is served only with load_eligible: true"

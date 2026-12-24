@@ -76,7 +76,7 @@ func newInitCommand(now func() time.Time) *Command {
 	return &Command{
 		Name:    "init",
 		Summary: "Make a first manifest from the documents of a directory.",
-		Usage:   "[--write] [--project <name>] [--include <pattern>]... [--exclude <pattern>]... [--max-hash-bytes <n>] [--max-file-bytes <n>] [directory]",
+		Usage:   "[--write] [--project <name>] [--include <pattern>]... [--exclude <pattern>]... [--max-hash-bytes <n>] [--max-file-bytes <n>] [--max-unit-entries <n>] [directory]",
 		Run: func(app *App, fs *flag.FlagSet, args []string) int {
 			return runInit(app, fs, args, now)
 		},
