@@ -184,6 +184,7 @@ func TestExitCodeRule(t *testing.T) {
 	add("keygen: a key file that exists", cannot, CodeFileExists, "keygen", "--algorithm", signature.EdDSA, "--out", "key.pem")
 	add("keygen: an algorithm that is not registered", cannot, string(signature.ReasonAlgorithmUnregistered), "keygen", "--algorithm", "RSA", "--out", "new.pem")
 	add("validate: a time that is none", cannot, CodeTimeInvalid, "validate", "--now", "yesterday")
+	add("validate: an empty time", cannot, CodeUsage, "validate", "--now", "")
 	add("explain: a code that no package declares", no, CodeUnknownCode, "explain", "no_such_code")
 	add("explain: no code", cannot, CodeUsage, "explain")
 	// The usage log. A database that does not exist is the answer "nothing

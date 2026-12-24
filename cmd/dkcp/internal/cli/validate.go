@@ -113,6 +113,8 @@ func newValidateCommand(now func() time.Time) *Command {
 				return app.fail("validate", *asJSON, refuse(ExitUsage, CodeUsage, "--root is empty; leave it out for the directory of the manifest"))
 			case *maxDirEntries < 1 || *maxHashBytes < 1:
 				return app.fail("validate", *asJSON, refuse(ExitUsage, CodeUsage, "--max-dir-entries and --max-hash-bytes must be at least 1"))
+			case set["now"] && *nowFlag == "":
+				return app.fail("validate", *asJSON, refuse(ExitUsage, CodeUsage, "--now is empty; leave it out to judge by the current time"))
 			}
 			at, r := evaluationTime(now, *nowFlag)
 			if r != nil {
@@ -229,6 +231,10 @@ func messageOf(ds []diag.Diagnostic, code diag.Code) string {
 // directories and not by the text of the two paths, so two spellings of one
 // place, through a symbolic link or "..", are one place. The caller closes
 // the root.
+//
+// The manifest has been read by its path before this, so a directory that is
+// renamed in between can give the root of another manifest. The command takes
+// the files to be still while it runs.
 func openManifestRoot(manifestPath, rootDir string) (*os.Root, string, *refusal) {
 	// Split does not clean the path: "link/../x" is what the operating
 	// system makes of it, as when the manifest was read.
