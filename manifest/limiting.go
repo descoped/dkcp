@@ -34,8 +34,9 @@ type LimitingField struct {
 var limitingFields = []LimitingField{
 	{"access", AccessRestricted, "Unit.EffectiveAccess"},
 	{"sensitivity", SensitivityRestricted, "Manifest.EffectiveSensitivity"},
-	{"compliance", "sensitivity: " + SensitivityRestricted, "Manifest.EffectiveCompliance"},
+	{"compliance", "sensitivity: " + SensitivityRestricted + ", every restriction", "Manifest.EffectiveCompliance"},
 	{"compliance.sensitivity", SensitivityRestricted, "Manifest.EffectiveCompliance"},
+	{"compliance.restrictions", "every restriction", "Manifest.EffectiveCompliance"},
 	{"authority", "every action " + PermissionDenied, "Manifest.EffectiveAuthority"},
 	{"authority.<action>", PermissionDenied, "Manifest.EffectiveAuthority, Authority.Permission"},
 	{"indexing", IndexingNone, "Manifest.EffectiveIndexing"},
@@ -291,6 +292,11 @@ func restrictHumanInTheLoop(o Opt[HumanInTheLoop]) Opt[HumanInTheLoop] {
 	return o.with(h)
 }
 
+// restrictCompliance reads a sensitivity that cannot be read as restricted,
+// and a list of restrictions that cannot be read in full as every restriction
+// the specification defines: the author restricted the processing, and what
+// was meant is not known. A name outside the vocabulary stays as written; see
+// LoadLimits for what it limits.
 func restrictCompliance(o Opt[Compliance]) Opt[Compliance] {
 	if o.IsAbsent() {
 		return o
@@ -298,13 +304,17 @@ func restrictCompliance(o Opt[Compliance]) Opt[Compliance] {
 	c, ok := o.Get()
 	if !ok {
 		line, column := o.Pos()
-		return o.with(Compliance{Block: Block{Line: line, Column: column}, Sensitivity: Some(SensitivityRestricted)})
+		return o.with(Compliance{Block: Block{Line: line, Column: column},
+			Sensitivity: Some(SensitivityRestricted), Restrictions: Some(Restrictions())})
 	}
-	restricted := restrictText(c.Sensitivity, isSensitivity, SensitivityRestricted)
-	if restricted == c.Sensitivity {
+	before := c
+	c.Sensitivity = restrictText(c.Sensitivity, isSensitivity, SensitivityRestricted)
+	if c.Restrictions.IsInvalid() || c.Restrictions.Dropped() > 0 {
+		c.Restrictions = c.Restrictions.with(Restrictions())
+	}
+	if c.Sensitivity == before.Sensitivity && c.Restrictions == before.Restrictions {
 		return o
 	}
-	c.Sensitivity = restricted
 	return o.with(c)
 }
 

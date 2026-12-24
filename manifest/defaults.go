@@ -78,7 +78,7 @@ func (m *Manifest) WithRootDefaults(u Unit, source bool) Unit {
 	}
 	if !w.Compliance.IsAbsent() || !m.Compliance.IsAbsent() {
 		own := spreadCompliance(w.Compliance)
-		merged := mergeFields(own, spreadCompliance(m.Compliance), "sensitivity")
+		merged := mergeFields(own, spreadCompliance(m.Compliance), "sensitivity", "restrictions")
 		if own.Value().Sensitivity.IsAbsent() {
 			u.inherited.sensitivity = merged.Sensitivity
 		}
@@ -129,13 +129,13 @@ func spreadDelegation(o Opt[Delegation]) Opt[Delegation] {
 }
 
 // spreadCompliance returns a compliance block that is not a mapping as a
-// block whose sensitivity cannot be read.
+// block whose sensitivity and restrictions cannot be read.
 func spreadCompliance(o Opt[Compliance]) Opt[Compliance] {
 	if !o.IsInvalid() {
 		return o
 	}
 	line, column := o.Pos()
-	return o.with(Compliance{Block: Block{Line: line, Column: column}, Sensitivity: unreadable[string](o)})
+	return o.with(Compliance{Block: Block{Line: line, Column: column}, Sensitivity: unreadable[string](o), Restrictions: unreadable[[]string](o)})
 }
 
 // UnreadableFields names the fields of the unit that were written and cannot

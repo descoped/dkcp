@@ -200,7 +200,11 @@ units:
 			return expect(m.EffectiveSensitivity(u).Value(), "restricted")
 		}},
 		"compliance": {"compliance: nope", func(m *manifest.Manifest, u *manifest.Unit) string {
-			return expect(m.EffectiveSensitivity(u).Value(), "restricted")
+			return expect(m.EffectiveSensitivity(u).Value()+" "+strings.Join(m.EffectiveCompliance(u).Restrictions.Value(), " "),
+				"restricted "+strings.Join(manifest.Restrictions(), " "))
+		}},
+		"compliance.restrictions": {"compliance: {restrictions: [no-logging, [x]]}", func(m *manifest.Manifest, u *manifest.Unit) string {
+			return expect(strings.Join(m.EffectiveCompliance(u).Restrictions.Value(), " "), strings.Join(manifest.Restrictions(), " "))
 		}},
 		"compliance.sensitivity": {"compliance: {sensitivity: {a: b}}", func(m *manifest.Manifest, u *manifest.Unit) string {
 			return expect(m.EffectiveCompliance(u).Sensitivity.Value(), "restricted")

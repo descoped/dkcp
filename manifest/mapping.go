@@ -27,7 +27,7 @@ type plainer interface {
 //   - the triggers of a unit are EffectiveTriggers;
 //   - a limiting field that is written and cannot be read holds its most
 //     restrictive value, at the root and on a unit: access, sensitivity,
-//     compliance.sensitivity, the five actions of authority, indexing,
+//     compliance.sensitivity and compliance.restrictions, the five actions of authority, indexing,
 //     the constraints of delegation, the age limit of a freshness policy
 //     and the default of a visibility block (see LimitingFields). A custom
 //     action of an authority block is kept as written; Authority.Permission
