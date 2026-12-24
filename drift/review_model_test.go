@@ -91,7 +91,7 @@ func rvRun(t *testing.T, seed uint64, tally map[string]int) {
 		src += "freshness_policy: " + rootPolicy + "\n"
 	}
 	if composed {
-		src += "composition: {includes: [{id: part, path: part/knowledge.yaml}]}\n"
+		src += "composition: {includes: [{source: part/knowledge.yaml}]}\n"
 	}
 	src += "units:\n"
 	for i, u := range units {
@@ -126,7 +126,7 @@ func rvRun(t *testing.T, seed uint64, tally map[string]int) {
 			drifted = true
 		}
 		drifted = drifted || missing || u.depends == "gone" && !composed
-		marked = marked || u.marker != "" || u.depends == "gone"
+		marked = marked || u.marker != "" || u.depends == "gone" && !composed // an include may supply it
 		marked = marked || covered[path.Clean(u.path)] // two units for one file (F7)
 		covered[path.Clean(u.path)] = true
 
