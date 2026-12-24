@@ -828,6 +828,27 @@
       "origin": "",
       "basis": "proposed",
       "note": "A scheme name is not case sensitive."
+    },
+    {
+      "name": "ssh-home-directory",
+      "remote": "ssh://git@host.example/~/Acme/lib.git",
+      "origin": "",
+      "basis": "proposed",
+      "note": "git sends '~/Acme/lib.git' for this URL, the path in the home directory of the login user. That is the place git@host.example:Acme/lib.git names, so it is a second spelling and gives no origin (TR21)."
+    },
+    {
+      "name": "scp-home-directory",
+      "remote": "git@host.example:~/Acme/lib.git",
+      "origin": "",
+      "basis": "proposed",
+      "note": "The same place in the form without a scheme (TR21)."
+    },
+    {
+      "name": "scp-home-directory-of-another-user",
+      "remote": "git@git.sr.ht:~name/lib",
+      "origin": "git.sr.ht/~name/lib",
+      "basis": "proposed",
+      "note": "The directory of another user is a place of its own. Hosting services write their accounts in this way (TR21)."
     }
   ]
 }

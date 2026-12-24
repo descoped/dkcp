@@ -1,0 +1,23 @@
+kcp_version: "0.6"
+project: trust-unit-names-the-manifest
+version: 1.0.0
+updated: "2026-12-24"
+language: en
+indexing: open
+
+units:
+  - id: doc
+    path: doc.md
+    intent: "An ordinary unit."
+    scope: global
+    audience: [human, agent]
+    triggers: [handbook]
+    kind: knowledge
+
+  - id: raw-manifest
+    path: knowledge.yaml
+    intent: "A unit whose content is the manifest itself."
+    scope: global
+    audience: [human, agent]
+    triggers: [manifest]
+    kind: knowledge

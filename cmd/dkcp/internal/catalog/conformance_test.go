@@ -19,7 +19,7 @@ const (
 	repository       = "../../../.."
 	upstreamServing  = repository + "/conformance/upstream/fixtures/serving"
 	proposedServing  = repository + "/conformance/proposed/vectors/trust"
-	wantServingCases = 28 + 42
+	wantServingCases = 28 + 44
 )
 
 // invalidCases are the proposed cases whose manifest has a validation error on

@@ -392,8 +392,8 @@ type Input struct {
 	Origin Origin
 	// Model is the manifest parsed from the same bytes, for what it declares about itself: serving.manifest and
 	// trust.content_integrity.signing. It may be nil when no option needs it; the decision then gives the tier
-	// only, ForUnit and Load refuse every unit, and a fetched manifest is not tiered above known. A model that was parsed from other bytes, or built
-	// in code and so parsed from none, is refused.
+	// only, ForUnit and Load refuse every unit, and a fetched manifest is not tiered above known. A model that was
+	// parsed from other bytes, or built in code and so parsed from none, is refused.
 	Model *manifest.Manifest
 	// RetrievedFrom is the final URL, after redirects, when the manifest was retrieved over HTTP(S). It is empty
 	// for a manifest read from a file or a checkout. With fetched evidence that does not come from corroborating
@@ -461,7 +461,8 @@ type Input struct {
 // Nothing that follows an order changes a tier. Each of these names something to a person:
 //
 //   - Candidates is in envelope order, because it mirrors the file; Position says where each entry stands.
-//   - Warnings about single signatures (not checked, revoked) are in envelope order.
+//   - Warnings about single signatures (not checked, revoked) are in envelope order. A warning about where the
+//     manifest is served comes before those about the origin and its pins.
 //   - For an envelope that fails, the reason is that of the first failing signature in envelope order, as
 //     signature.Result gives it, and for a malformed envelope the first parsing rule it breaks. The tier is
 //     failed in every order, and each candidate's own result is in Candidates.

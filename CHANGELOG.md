@@ -397,8 +397,8 @@ All notable changes to this project are recorded here. The format follows
   is an origin value that is not in normal form or that names port 443, 80, 22 or 9418.
 - Consumer options, off by default: `CapExpired`, `RevokedKeys`, `RequireDeclaredSignature`,
   `RefuseUnknownOrigin`, `AllowDerivedOrigin`.
-- Proposed cases for the trust tier and serving (42 cases in the layout of upstream's serving fixtures) and
-  vectors for origin normalisation, scope matching and serving URL matching (165 vectors).
+- Proposed cases for the trust tier and serving (44 cases in the layout of upstream's serving fixtures) and
+  vectors for origin normalisation, scope matching and serving URL matching (168 vectors).
 - `signature.ComponentKeys`: the component keys of a public key, for a reader that checks many keys at once.
 - `sync`: refreshes the fields of a manifest that follow from its files, without a model: `content_hash`,
   `hints.size_bytes`, `hints.token_estimate`, the root `hints.total_token_estimate` and `hints.unit_count`, and

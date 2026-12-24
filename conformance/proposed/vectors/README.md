@@ -32,10 +32,10 @@ The Go tests of the package named below read each file as their test table and a
 | `question-terms.json` | `query` | 29 |
 | `normal-form.json` | `internal/textform` | 39 |
 | `federation/` (four files, see its `README.md`) | `federation` | 187 |
-| `trust/origin-normalisation.json` | `trust` | 118 |
+| `trust/origin-normalisation.json` | `trust` | 121 |
 | `trust/scope-matching.json` | `trust` | 15 |
 | `trust/serving-url-matching.json` | `trust` | 32 |
-| `trust/` (42 case directories in the layout of upstream's serving fixtures, see its `README.md`) | `trust`, run by `TestConformanceProposedTrust` in `conformance/serving_test.go` | 42 |
+| `trust/` (44 case directories in the layout of upstream's serving fixtures, see its `README.md`) | `trust`, run by `TestConformanceProposedTrust` in `conformance/serving_test.go` | 42 |
 | `sync/sync.json` | `sync` (the test is in `conformance/`) | 29 |
 | `render/render.json` | `render` (the test is in `conformance/`) | 34 |
 

@@ -1,0 +1,15 @@
+{
+  "_note": "Finding TR14: the manifest of serving-url-declared, fetched, by a caller that does not say from which URL. C22 (SPEC.md:4803-4806) compares the retrieval URL with serving.manifest, and the specification does not say what follows when the URL is not known. Proposed: the comparison cannot be made, so the manifest is not judged as if it had been made: failed. The expected values are the proposed answer, decided by hand; no value was produced by the code under test.",
+  "_open": true,
+  "origin": "docs.acme.example/kcp",
+  "origin_evidence": "fetched",
+  "server_startup": "refused",
+  "signature_tier": "failed",
+  "reasons": [
+    "retrieval_url_missing"
+  ],
+  "warnings": [],
+  "reads": {
+    "doc": "refused"
+  }
+}

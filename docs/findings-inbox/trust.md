@@ -46,7 +46,7 @@ and most of the MUSTs of these sections have no fixture.
 | — | Raw bytes; a hint for the two usual causes of a failed signature | confirmed by tests | confirms T1, T2, R6 and SG1 |
 | — | Expiry and revocation as opt-in policy | implemented | implements two of the three parts of T3 |
 
-Proposed cases for the findings are in `conformance/proposed/vectors/trust/`: 42 cases in the layout of the
+Proposed cases for the findings are in `conformance/proposed/vectors/trust/`: 44 cases in the layout of the
 serving fixtures, run by `TestConformanceProposedTrust`, and three vector files for pure functions (165 vectors),
 run by the tests in `trust/vectors_test.go`. T4 (content hash), T6 and T7 (federation) and T8 (attestation) are outside this
 package, except that the serving decision uses the `integrity` package and adds one point to T4 (below).
@@ -377,8 +377,8 @@ A text member takes the source text of any scalar (rule R2): `key_id: 2026` is t
   caller gives MUST be in this form; a consumer MUST refuse one that is not, and MUST NOT compare it with a
   scope." Decide the path's case for hosts that fold it, or say that a pin should be written in the spelling
   the host reports.
-- **Vectors and fixtures.** `conformance/proposed/vectors/trust/origin-normalisation.json`, 118 vectors: 10 follow
-  from the parenthesis, 108 decide a case it does not cover. The cases `origin-default-https-port` and
+- **Vectors and fixtures.** `conformance/proposed/vectors/trust/origin-normalisation.json`, 121 vectors: 10 follow
+  from the parenthesis, 111 decide a case it does not cover. The cases `origin-default-https-port` and
   `origin-not-normalized-host`. Tests: `TestDecideOriginNotNormalized`, `TestOriginProblem`.
 
 ## TR7. Nothing tests the entry that was not checked (priority 1)
@@ -654,6 +654,7 @@ below `trusted`), C17 and C21 (composition and governance tiers). They belong to
   context. The agent then reads the raw text of every unit, those of a governed kind too, past the render and its
   lint. With a `content_hash` a unit that names the manifest is refused already, because the hash would cover itself
   (`hash_covers_manifest`).
+- **Case.** `unit-names-the-manifest` pins today's answer and is open.
 - **Resolution in dkcp.** None yet: the unit is served. **Proposed:** refuse it in the serving decision, by file
   identity as `integrity` recognises the manifest, with a code of its own, and report it in validation.
 - **Proposed spec change.** §4.21 or §16.3: "A unit MUST NOT name the manifest or its signature envelope. A verifier

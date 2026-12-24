@@ -216,8 +216,8 @@ func (a Allowlist) HasScopes() bool {
 	return false
 }
 
-// pins returns the first entry whose scope covers the origin, and the first such entry whose algorithm is
-// quantum-safe. Every entry with a scope pins, also one that matches nothing (RFC-0033 §8). An entry with a key id
+// pins returns the entry that names a pin of the origin, and the one that names a quantum-safe pin: the first entry
+// with a key id whose scope covers the origin, or else the first one without. Every entry with a scope pins, also one that matches nothing (RFC-0033 §8). An entry with a key id
 // is returned before one without, because the reason of a pin names the key id (SPEC.md §16.2b).
 //
 // Whether an origin is pinned does not depend on the order of the entries. Which entry is returned does. It is

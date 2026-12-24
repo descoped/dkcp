@@ -30,11 +30,11 @@ const (
 
 // The number of proposed trust cases in conformance/proposed/vectors/trust. A case that is added or removed
 // changes this number and the table in that directory's README.
-const wantProposedTrustCases = 42
+const wantProposedTrustCases = 44
 
 // Of these, the cases with "_open": true, whose result the specification does not decide. They pin the answer this
 // implementation proposes and gives.
-const wantProposedTrustOpen = 16
+const wantProposedTrustOpen = 18
 
 const (
 	servingDir       = "upstream/fixtures/serving"

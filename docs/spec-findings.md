@@ -1034,7 +1034,7 @@ could be written from the text. The findings are of three kinds: the allowlist f
 reader turns a restriction into a grant; several statements exist in two versions; and most of the MUSTs of these
 sections have no fixture. The full evidence, the allowlist schema with its decision table and the list of
 untested MUSTs are in [`findings-inbox/trust.md`](findings-inbox/trust.md). Proposed cases are in
-`conformance/proposed/vectors/trust/`: 42 cases in the layout of the serving fixtures and three vector files (165
+`conformance/proposed/vectors/trust/`: 44 cases in the layout of the serving fixtures and three vector files (168
 vectors).
 
 | # | Finding | Priority | Resolution in dkcp | Proposed spec change |
