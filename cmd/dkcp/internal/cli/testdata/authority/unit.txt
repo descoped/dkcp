@@ -1,11 +1,12 @@
 knowledge.yaml: 1 unit reported
 dkcp enacts nothing and grants nothing: this is what the manifest declares, and a runtime decides
 scale: observe < explain < suggest < prepare < commit
+root grant_ceiling bound by: "org", "task"
 
 guide (knowledge)
   level:          prepare
   declared level: not declared
-  bound by:       grant_ceiling source "org", grant_ceiling source "task"
+  bound by:       the root grant_ceiling
   permissions:
     read              initiative         (declared initiative, cap initiative)
     summarize         initiative         (default initiative, cap initiative)

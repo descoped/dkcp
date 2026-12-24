@@ -3,6 +3,7 @@ package cli
 import (
 	"encoding/json"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -243,6 +244,57 @@ units:
 		if code, out, errOut := run(t, "authority"); code != tc.exit || out != "" || !strings.HasSuffix(errOut, "["+tc.code+"]\n") {
 			t.Errorf("%s: exit %d, %q, %q", tc.name, code, out, errOut)
 		}
+	}
+}
+
+// Rule: the report grows with the manifest. What the manifest writes once, a
+// source of the root grant_ceiling, its id, a level or the id of a mandatory
+// source, is not written again in full for every unit or finding.
+func TestAuthorityReportGrowsWithTheManifest(t *testing.T) {
+	project(t)
+	const units = 300
+	long := strings.Repeat("x", 20_000)
+	list := func(n int, format string) string {
+		var b strings.Builder
+		for i := range n {
+			b.WriteString(strings.ReplaceAll(format, "#", strconv.Itoa(i)))
+		}
+		return b.String()
+	}
+	head := func(scale string) string {
+		return "kcp_version: \"0.34\"\nproject: p\nversion: 1.0.0\nauthority_level_scale: [" + scale + "]\n"
+	}
+	skills := "units:\n" + list(units, "- {id: u#, kind: skill}\n")
+	for _, tc := range []struct {
+		name, text string
+	}{
+		{"one source", head("observe, commit") + "grant_ceiling: {sources: [{id: s, authority_level: observe}]}\n" + skills},
+		{"the most sources", head("observe, commit") + "grant_ceiling:\n  sources:\n" + list(governance.MaxSources, "  - {id: s#, authority_level: observe}\n") + skills},
+		{"the most sources, all in error", head("observe, commit") + "grant_ceiling:\n  sources:\n" + list(governance.MaxSources, "  - {id: s#, authority_level: no}\n") + skills},
+		{"a long source id", head("observe, commit") + "grant_ceiling: {sources: [{id: " + long + ", authority_level: observe}]}\n" + skills},
+		{"a long level", head("observe, "+long) + "grant_ceiling: {sources: [{id: s, authority_level: " + long + "}]}\n" + skills},
+		{"a long mandatory source that every task type lacks", head("observe, commit") + "grant_ceiling: {mandatory_sources: [" + long + "], sources: [{id: " + long + ", authority_level: observe}]}\n" +
+			"task_types:\n" + list(units, "- {id: t#, grant_ceiling: {sources: [{id: s, authority_level: observe}]}}\n") + skills},
+		{"a playbook that uses a long id", head("observe, commit") + "units:\n- id: p\n  kind: playbook\n  load_eligible: true\n  steps:\n  - {id: s, uses: &long " + long + "}\n" + list(3, "  - {id: s#, uses: *long}\n")},
+	} {
+		writeFile(t, "knowledge.yaml", tc.text)
+		for _, args := range [][]string{{"authority"}, {"authority", "--json"}} {
+			_, out, _ := run(t, args...)
+			// Beside the manifest itself, 2,000 bytes for each unit and task type.
+			if most := 4*len(tc.text) + 2000*2*units; len(out) > most {
+				t.Errorf("%s, %v: %d bytes from a manifest of %d, want at most %d", tc.name, args, len(out), len(tc.text), most)
+			}
+			if !strings.Contains(out, enactsNothing) {
+				t.Errorf("%s, %v: no report: %.200s", tc.name, args, out)
+			}
+		}
+	}
+
+	// Every source is still named, once.
+	writeFile(t, "knowledge.yaml", head("observe, commit")+"grant_ceiling: {sources: [{id: "+long+", authority_level: observe}, {id: other, authority_level: observe}]}\n"+skills)
+	doc, _ := reportOf(t)
+	if !slices.Equal(doc.CeilingBinding, []string{long, "other"}) || len(doc.Units) != units || !slices.Equal(doc.Units[7].Binding, []governance.Origin{governance.OriginCeiling}) {
+		t.Errorf("%d binding sources, unit %+v", len(doc.CeilingBinding), doc.Units[7])
 	}
 }
 

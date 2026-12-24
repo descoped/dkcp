@@ -339,12 +339,12 @@ func observe(t *testing.T, text string) map[string]int {
 		}
 		out[fmt.Sprintf(key, args...)] = n
 	}
-	rank := func(res governance.Result) int {
-		switch res.Status {
+	rank := func(status governance.Status, level string) int {
+		switch status {
 		case governance.StatusUnconstrained:
 			return unconstrained
 		case governance.StatusLevel:
-			return 1 + res.Rank()
+			return 1 + r.Checked().Scale().Rank(level)
 		}
 		return 0
 	}
@@ -368,7 +368,7 @@ func observe(t *testing.T, text string) map[string]int {
 		}
 		for with, subjects := range requests {
 			res := governance.Evaluate(r.Checked(), governance.Request{Subjects: subjects})
-			out["level "+name+with] = rank(res)
+			out["level "+name+with] = rank(res.Status, res.Level)
 			for _, action := range append(Actions(), "deploy") {
 				d := governance.EffectivePermission(r.Checked().Scale(), action, Permission(m, u, action), res.Status, res.Level)
 				out["action "+action+" "+name+with] = permission[d.Effective]
@@ -386,7 +386,7 @@ func observe(t *testing.T, text string) map[string]int {
 
 		// The report says no more than the package it reports from.
 		rep := r.Unit(i)
-		out["report level "+name] = rank(rep.Effective)
+		out["report level "+name] = rank(rep.Status, rep.Level)
 		for _, a := range rep.Actions {
 			out["report "+a.Name+" "+name] = permission[a.Effective]
 		}
@@ -430,7 +430,7 @@ func observe(t *testing.T, text string) map[string]int {
 					if e.Run != governance.RunRefused && !slices.ContainsFunc(e.Reasons, func(r governance.Reason) bool {
 						return r.Code == governance.CodeStepTargetUnresolved
 					}) {
-						n = rank(e.Authority)
+						n = rank(e.Authority.Status, e.Authority.Level)
 					}
 					out["level of step "+step+" of "+name] = n
 				}

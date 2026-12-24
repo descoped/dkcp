@@ -50,8 +50,8 @@ func TestCeilingIgnored(t *testing.T) {
 	if !slices.Equal(got, want) {
 		t.Errorf("findings %q, want %q", got, want)
 	}
-	if u := r.Unit(0); u.Effective.Level != "commit" || u.Denied() {
-		t.Errorf("the block of the unit changed its level: %+v", u.Effective)
+	if u := r.Unit(0); u.Level != "commit" || u.Denied() {
+		t.Errorf("the block of the unit changed its level: %+v", u)
 	}
 	if ds := Read(parse(t, unitWith("", "grant_ceiling: null"))).Findings(); len(ds) != 0 {
 		t.Errorf("a null is reported: %v", ds)
@@ -124,6 +124,81 @@ func TestRefusals(t *testing.T) {
 		u := Read(parse(t, unitWith("", tc.unit)+skill)).Unit(0)
 		if u.Governed != tc.governed || (len(u.Refusals) > 0) != tc.refused {
 			t.Errorf("%s: governed %v, refusals %v", tc.name, u.Governed, u.Refusals)
+		}
+	}
+}
+
+// Rule: an error that takes a skill's authority away is among its refusals,
+// as it is for a playbook that uses the skill. A level that is only low, or no
+// ceiling at all, is not a refusal.
+func TestNoAuthorityIsARefusal(t *testing.T) {
+	const skill = "kind: skill\n    load_eligible: true\n    action_scope: {tools: [git]}"
+	for _, tc := range []struct {
+		name, root, unit string
+		want             []governance.Code
+	}{
+		{"no ceiling", standard, skill, nil},
+		{"the lowest level", standard + "grant_ceiling: {sources: [{id: org, authority_level: observe}]}\n", skill, nil},
+		{"every action denied", standard + "authority: {execute: denied}\n", skill, nil},
+		{"a level of the root ceiling that is not on the scale", standard + "grant_ceiling: {sources: [{id: org, authority_level: comit}]}\n", skill, []governance.Code{governance.CodeLevelUnknown}},
+		{"its own level is not on the scale", standard, skill + "\n    authority_level: comit", []governance.Code{governance.CodeLevelUnknown}},
+		{"a mandatory source is missing", standard + "grant_ceiling: {mandatory_sources: [law], sources: [{id: org, authority_level: commit}]}\n", skill, []governance.Code{governance.CodeMandatoryMissing}},
+		{"an error on a task type", standard + "task_types: [{id: a, authority_level: nope}]\n", skill, []governance.Code{governance.CodeLevelUnknown}},
+		{"a level without a scale", "", skill + "\n    authority_level: commit", []governance.Code{governance.CodeScaleUndeclared}},
+		{"no grant either", standard, "kind: skill\n    authority_level: comit", []governance.Code{governance.CodeUnitNotEligible, governance.CodeLevelUnknown}},
+	} {
+		r := Read(parse(t, unitWith(tc.root, tc.unit)+
+			"  - {id: p, path: p.md, kind: playbook, load_eligible: true, steps: [{id: a, uses: u, success_condition: ok}]}\n"+
+			"  - {id: k, path: k.md}\n"))
+		s, p, k := r.Unit(0), r.Unit(1), r.Unit(2)
+		if !slices.Equal(s.Refusals, tc.want) || (s.Status == governance.StatusNone) != (len(tc.want) > 0) {
+			t.Errorf("%s: status %s, refusals %v, want %v", tc.name, s.Status, s.Refusals, tc.want)
+		}
+		for _, code := range s.Reasons {
+			if !slices.Contains(p.Refusals, code) {
+				t.Errorf("%s: the playbook is refused with %v, without %s", tc.name, p.Refusals, code)
+			}
+		}
+		if (len(p.Refusals) > 0) != (len(tc.want) > 0) || len(k.Refusals) != 0 {
+			t.Errorf("%s: the playbook is refused with %v, and a unit that nobody enacts with %v", tc.name, p.Refusals, k.Refusals)
+		}
+	}
+}
+
+// Rule: a unit says whether its own level or the root grant_ceiling binds it,
+// and the sources of the ceiling are named once, for all units.
+func TestBoundBy(t *testing.T) {
+	const subject, ceiling = governance.OriginSubject, governance.OriginCeiling
+	sources := func(list string) string { return standard + "grant_ceiling: {sources: [" + list + "]}\n" }
+	const three = "{id: org, authority_level: suggest}, {id: law, authority_level: commit}, {id: team, authority_level: suggest}"
+	for _, tc := range []struct {
+		name, root, unit string
+		bound            []governance.Origin
+		binding          []string
+	}{
+		{"nothing binds", standard, "kind: skill", nil, nil},
+		{"its own level alone", standard, "authority_level: commit", []governance.Origin{subject}, nil},
+		{"the ceiling", sources(three), "kind: skill", []governance.Origin{ceiling}, []string{"org", "team"}},
+		{"the ceiling is lower", sources(three), "authority_level: prepare", []governance.Origin{ceiling}, []string{"org", "team"}},
+		{"both", sources(three), "authority_level: suggest", []governance.Origin{subject, ceiling}, []string{"org", "team"}},
+		{"its own level is lower", sources(three), "authority_level: observe", []governance.Origin{subject}, []string{"org", "team"}},
+		{"sources that cannot be read", sources(three + ", {id: x, authority_level: no}, {id: y, authority_level: [no]}"), "authority_level: observe", []governance.Origin{ceiling}, []string{"x", "y"}},
+		{"its own level cannot be read", sources(three), "authority_level: no", []governance.Origin{subject}, nil},
+	} {
+		r := Read(parse(t, unitWith(tc.root, tc.unit)))
+		u := r.Unit(0)
+		if !slices.Equal(u.BoundBy, tc.bound) || !slices.Equal(r.CeilingBinding(), tc.binding) {
+			t.Errorf("%s: bound by %v, ceiling %v; want %v and %v", tc.name, u.BoundBy, r.CeilingBinding(), tc.bound, tc.binding)
+		}
+		// The unit's result, computed whole, names the same sources.
+		var full []string
+		for _, b := range governance.Evaluate(r.Checked(), governance.Request{Subjects: []governance.Subject{{Kind: governance.RefUnit, ID: u.ID}}}).Binding {
+			if b.Origin == ceiling {
+				full = append(full, b.ID)
+			}
+		}
+		if slices.Contains(u.BoundBy, ceiling) && !slices.Equal(full, tc.binding) || !slices.Contains(u.BoundBy, ceiling) && full != nil {
+			t.Errorf("%s: the sources that bind the unit are %v, and the report says %v", tc.name, full, tc.binding)
 		}
 	}
 }

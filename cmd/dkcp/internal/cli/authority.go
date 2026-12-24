@@ -38,11 +38,14 @@ For each unit the report has:
                  grant_ceiling. "unconstrained" means that nothing sets a
                  ceiling, which is not a grant. "none" means that a
                  declaration is in error, so there is no authority
-  bound by       the sources that hold the level down
+  bound by       what holds the level down: its own level, the root
+                 grant_ceiling, or both. The sources of the root
+                 grant_ceiling that do are named once, at the top
   permissions    for each standard action the value the authority block gives
                  it, the cap of the level, and the lower of the two (SPEC 4.17)
   load_eligible  for a skill and a playbook: whether the declarations allow
-                 enacting it, and if not, why
+                 enacting it, and if not, why. An error that takes the
+                 authority away is a reason
   allowed,       the action_scope and its deny lists. A prohibition is final:
   prohibited     no grant and no approval lifts it
 
@@ -70,15 +73,19 @@ Errors and warnings of "dkcp validate" about the manifest are printed on
 standard error. With --json they are in the one document:
 
   {"file", "verdict": "ok" or "withheld", "notice", "scale": [...],
+   "ceiling_binding": [source ids],
    "units": [{"index", "id", "kind", "included_from", "declared_level",
      "status", "level",
-     "binding": [{"origin", "id"}], "reasons": [...],
+     "binding": ["subject", "grant_ceiling"], "reasons": [...],
      "permissions": [{"action", "declared", "written", "cap", "effective"}],
      "eligible", "refusals": [...], "allow", "deny", "spend",
      "steps", "inline_steps",
      "diagnostics": [{"code", "severity", "step", "subject"}]}],
    "units_not_governed", "findings": [{"code", "severity", "kind", "id",
    "subject"}], "diagnostics": [...]}
+
+A level that is repeated for a unit, and the id and the subject of a finding
+or a diagnostic, are cut after 120 bytes and then end in "...".
 
 `
 
@@ -94,6 +101,10 @@ type authorityReport struct {
 	// Scale is the authority_level_scale, lowest level first. It is empty
 	// when the manifest declares none that can be used.
 	Scale []string `json:"scale"`
+	// CeilingBinding are the ids of the sources that hold the root
+	// grant_ceiling down, or that cannot be read. They bind each unit whose
+	// Binding has "grant_ceiling".
+	CeilingBinding []string `json:"ceiling_binding"`
 	// Units are the reported units in the order of the manifest, and
 	// UnitsNotGoverned the number left out because they say nothing about
 	// authority. It is 0 with --unit.
@@ -118,11 +129,13 @@ type authorityUnit struct {
 	// and "" when it cannot be read.
 	DeclaredLevel *string `json:"declared_level"`
 	// Status is "level", "none" or "unconstrained", and Level the effective
-	// level when it is "level".
+	// level when it is "level", cut as every repeated value.
 	Status string `json:"status"`
 	Level  string `json:"level,omitempty"`
-	// Binding are the sources that hold the level, or that cannot be read.
-	Binding []authoritySource `json:"binding"`
+	// Binding says what holds the level, or cannot be read: "subject" for
+	// the unit's own level, "grant_ceiling" for the root block, whose
+	// sources are in the ceiling_binding of the document.
+	Binding []governance.Origin `json:"binding"`
 	// Reasons are the codes of the errors behind the status "none".
 	Reasons     []governance.Code     `json:"reasons"`
 	Permissions []authorityPermission `json:"permissions"`
@@ -140,13 +153,6 @@ type authorityUnit struct {
 	// StepsUnreadable is set when steps is written and is not a list.
 	StepsUnreadable bool                  `json:"steps_unreadable,omitempty"`
 	Diagnostics     []authorityDiagnostic `json:"diagnostics"`
-}
-
-type authoritySource struct {
-	// Origin is "subject" for the unit's own level and "grant_ceiling" for a
-	// source of the root block; ID is the unit id or the source id.
-	Origin governance.Origin `json:"origin"`
-	ID     string            `json:"id"`
 }
 
 type authorityPermission struct {
@@ -290,11 +296,11 @@ func runAuthority(app *App, flags *flag.FlagSet, args []string, now func() time.
 	}
 
 	reading := authority.ReadComposed(m, func(i int) bool { return includedFrom(i) != "" })
-	report.Scale = listOf(reading.Checked().Scale().Levels())
+	report.Scale, report.CeilingBinding = listOf(reading.Checked().Scale().Levels()), listOf(reading.CeilingBinding())
 	withheld := c.invalid()
 	for _, f := range reading.Findings() {
 		withheld = withheld || f.Severity == governance.SeverityError
-		report.Findings = append(report.Findings, authorityFinding{Code: f.Code, Severity: f.Severity, Kind: f.Entity.Kind, ID: f.Entity.ID, Subject: f.Subject})
+		report.Findings = append(report.Findings, authorityFinding{Code: f.Code, Severity: f.Severity, Kind: f.Entity.Kind, ID: repeated(f.Entity.ID), Subject: repeated(f.Subject)})
 	}
 	units := m.Units.Value()
 	// The composition writes the root defaults of a manifest, authority among
@@ -351,18 +357,20 @@ func runAuthority(app *App, flags *flag.FlagSet, args []string, now func() time.
 	return exit
 }
 
+// repeated cuts a value of the manifest that the report says once for each
+// unit or finding. The manifest writes it once, so without the cut a small
+// file with one long value would give a report of any size.
+func repeated(value string) string { return diag.Clip(value, diag.MaxValueLength) }
+
 // authorityUnitOf gives the report on a unit its JSON form.
 func authorityUnitOf(u authority.UnitReport) authorityUnit {
 	out := authorityUnit{
-		Index: u.Index, ID: u.ID, Kind: u.Kind, Status: string(u.Effective.Status), Level: u.Effective.Level,
-		Binding: []authoritySource{}, Reasons: listOf(noAuthorityReasons(u.Effective)), Refusals: listOf(u.Refusals),
+		Index: u.Index, ID: u.ID, Kind: u.Kind, Status: string(u.Status), Level: repeated(u.Level),
+		Binding: listOf(u.BoundBy), Reasons: listOf(u.Reasons), Refusals: listOf(u.Refusals),
 		Steps: u.Steps, InlineSteps: u.InlineSteps, StepsUnreadable: u.StepsUnreadable, Diagnostics: []authorityDiagnostic{},
 	}
 	if u.Declared.Set {
 		out.DeclaredLevel = &u.Declared.Name
-	}
-	for _, b := range u.Effective.Binding {
-		out.Binding = append(out.Binding, authoritySource{Origin: b.Origin, ID: b.ID})
 	}
 	for _, a := range u.Actions {
 		out.Permissions = append(out.Permissions, authorityPermission{Action: a.Name, Declared: a.Declared, Written: a.Written, Cap: a.Cap, Effective: a.Effective})
@@ -384,22 +392,11 @@ func authorityUnitOf(u authority.UnitReport) authorityUnit {
 		}
 	}
 	for _, d := range u.Diagnostics {
-		one := authorityDiagnostic{Code: d.Code, Severity: d.Severity, Subject: d.Subject}
+		one := authorityDiagnostic{Code: d.Code, Severity: d.Severity, Subject: repeated(d.Subject)}
 		if d.Step >= 0 {
 			one.Step = &d.Step
 		}
 		out.Diagnostics = append(out.Diagnostics, one)
-	}
-	return out
-}
-
-// noAuthorityReasons returns the codes of the errors behind a result of none.
-func noAuthorityReasons(r governance.Result) []governance.Code {
-	var out []governance.Code
-	for _, d := range r.Diagnostics {
-		if d.Severity == governance.SeverityError && !slices.Contains(out, d.Code) {
-			out = append(out, d.Code)
-		}
 	}
 	return out
 }
@@ -416,6 +413,9 @@ func writeAuthority(app *App, report authorityReport, details []authority.UnitRe
 		app.outf("scale: %s\n", strings.Join(report.Scale, " < "))
 	default:
 		app.outf("scale: no level is known [%s]\n", scale.Problem())
+	}
+	if len(report.CeilingBinding) > 0 {
+		app.outf("root grant_ceiling bound by: %s\n", quotedList(report.CeilingBinding))
 	}
 	if invalid {
 		app.outf("the manifest is invalid; a consumer that refuses it gives no unit any authority [%s]\n", CodeManifestInvalid)
@@ -449,13 +449,13 @@ func writeAuthorityUnit(app *App, u authority.UnitReport, includedFrom string) {
 	if includedFrom != "" {
 		field("included from", includedFrom)
 	}
-	level := u.Effective.Level
-	switch u.Effective.Status {
+	level := repeated(u.Level)
+	switch u.Status {
 	case governance.StatusUnconstrained:
 		level = "unconstrained: nothing sets a ceiling, which is not a grant"
 	case governance.StatusLevel:
 	default:
-		level = "none: no authority" + codeList(noAuthorityReasons(u.Effective))
+		level = "none: no authority" + codeList(u.Reasons)
 	}
 	field("level", level)
 	switch {
@@ -466,13 +466,13 @@ func writeAuthorityUnit(app *App, u authority.UnitReport, includedFrom string) {
 	default:
 		field("declared level", u.Declared.Name)
 	}
-	if len(u.Effective.Binding) > 0 {
+	if len(u.BoundBy) > 0 {
 		var by []string
-		for _, b := range u.Effective.Binding {
-			if b.Origin == governance.OriginSubject {
+		for _, origin := range u.BoundBy {
+			if origin == governance.OriginSubject {
 				by = append(by, "its own level")
 			} else {
-				by = append(by, "grant_ceiling source "+quoted(b.ID))
+				by = append(by, "the root grant_ceiling")
 			}
 		}
 		field("bound by", strings.Join(by, ", "))
@@ -516,7 +516,7 @@ func writeAuthorityUnit(app *App, u authority.UnitReport, includedFrom string) {
 			app.outf(" at steps[%d]", d.Step)
 		}
 		if d.Subject != "" {
-			app.outf(": %s", d.Subject)
+			app.outf(": %s", repeated(d.Subject))
 		}
 		app.outf("\n")
 	}

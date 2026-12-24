@@ -66,10 +66,21 @@ type UnitReport struct {
 	// Declared is the unit's own authority_level. A level that is set and
 	// has no name could not be read.
 	Declared governance.OptLevel
-	// Effective is the effective authority level with the sources that bind
-	// it: the unit's own level and every source of the root grant_ceiling. A
-	// task type, an agent or a step can lower it further.
-	Effective governance.Result
+	// Status and Level are the effective authority level: the lowest of the
+	// unit's own level and every source of the root grant_ceiling. A task
+	// type, an agent or a step can lower it further. Level is "" unless
+	// Status is [governance.StatusLevel].
+	Status governance.Status
+	Level  string
+	// BoundBy says what holds the level down, or cannot be read:
+	// [governance.OriginSubject] for the unit's own level, and
+	// [governance.OriginCeiling] for the root grant_ceiling. The sources of
+	// the ceiling are the same for every unit it binds, so they are not
+	// here: [Reading.CeilingBinding] names them once.
+	BoundBy []governance.Origin
+	// Reasons are the codes of the errors behind [governance.StatusNone],
+	// each once.
+	Reasons []governance.Code
 	// Actions are the permissions of the standard actions under that level,
 	// in the order of [Actions].
 	Actions []Action
@@ -77,8 +88,9 @@ type UnitReport struct {
 	Scope *governance.Scope
 	Spend *governance.Spend
 	// Governed is true for a skill or a playbook, the kinds that can be
-	// enacted. Refusals is then why the declarations do not allow that, for a
-	// playbook also what blocks its steps; it is empty when they do. The code
+	// enacted. Refusals is then why the declarations do not allow that: the
+	// missing grant, an error that takes the authority away, and for a
+	// playbook also what blocks its steps. It is empty when they do. The code
 	// for a unit of an included manifest is [diag.UnitIncludeGrant].
 	Governed bool
 	Refusals []governance.Code
@@ -108,7 +120,7 @@ func badAmount(v float64) bool { return math.IsNaN(v) || math.IsInf(v, 0) || v <
 // authority declarations of the manifest, or one on the unit itself. A unit
 // that was given little is not denied.
 func (u UnitReport) Denied() bool {
-	return u.Effective.Status == governance.StatusNone || slices.ContainsFunc(u.Diagnostics, func(d Diagnostic) bool {
+	return u.Status == governance.StatusNone || slices.ContainsFunc(u.Diagnostics, func(d Diagnostic) bool {
 		return d.Severity == governance.SeverityError
 	})
 }
@@ -154,18 +166,32 @@ func Governs(u *manifest.Unit) bool {
 		!u.Authority.IsAbsent() || !u.ActionScope.IsAbsent() || !u.LoadEligible.IsAbsent() || !u.Steps.IsAbsent()
 }
 
+// CeilingBinding returns the ids of the sources that hold the root
+// grant_ceiling down, in declaration order: all sources tied for its lowest
+// level, or all that cannot be read. They bind every unit whose BoundBy has
+// [governance.OriginCeiling]: a unit adds only its own level to the minimum,
+// so it changes whether the ceiling binds and never which of its sources do.
+func (r *Reading) CeilingBinding() []string {
+	var out []string
+	for _, b := range governance.Evaluate(r.checked, governance.Request{}).Binding {
+		out = append(out, b.ID)
+	}
+	return out
+}
+
 // Unit reports on the unit at an index of the manifest's list. The index must be one of that list: it panics
-// otherwise, as the list itself does.
+// otherwise, as the list itself does. The size of the report follows what the unit writes, not the number of sources of
+// the root grant_ceiling.
 func (r *Reading) Unit(index int) UnitReport {
 	u := &r.m.Units.Value()[index]
 	unit := Unit(u)
 	out := UnitReport{
 		Index: index, ID: unit.ID, Kind: unit.Kind, Declared: level(u.AuthorityLevel), Scope: Scope(u), Spend: Spend(u),
 		Governed: governance.GovernedKind(unit.Kind),
-		Effective: governance.Evaluate(r.checked, governance.Request{
-			Subjects: []governance.Subject{{Kind: governance.RefUnit, ID: unit.ID}},
-		}),
 	}
+	out.effective(governance.Evaluate(r.checked, governance.Request{
+		Subjects: []governance.Subject{{Kind: governance.RefUnit, ID: unit.ID}},
+	}))
 	seen := map[Diagnostic]bool{}
 	report := func(code governance.Code, sev governance.Severity, step int, subject string) {
 		d := Diagnostic{Code: code, Severity: sev, Step: step, Subject: subject}
@@ -176,7 +202,7 @@ func (r *Reading) Unit(index int) UnitReport {
 	}
 	for _, name := range Actions() {
 		written := Permission(r.m, u, name)
-		d := governance.EffectivePermission(r.checked.Scale(), name, written, out.Effective.Status, out.Effective.Level)
+		d := governance.EffectivePermission(r.checked.Scale(), name, written, out.Status, out.Level)
 		if slices.Contains(d.Codes, governance.CodePermissionUnknown) {
 			report(governance.CodePermissionUnknown, governance.SeverityError, -1, name)
 		}
@@ -214,6 +240,12 @@ func (r *Reading) Unit(index int) UnitReport {
 		refuse(governance.Code(diag.UnitIncludeGrant))
 	}
 	refuse(unit.Refusal())
+	if unit.Kind == governance.KindSkill {
+		// For a playbook the same codes are among the reasons of its steps.
+		for _, code := range out.Reasons {
+			refuse(code)
+		}
+	}
 	if u.Steps.IsAbsent() && unit.Kind != governance.KindPlaybook {
 		for _, d := range governance.CheckUnitEligibility(unit) {
 			report(d.Code, d.Severity, -1, "")
@@ -239,6 +271,23 @@ func (r *Reading) Unit(index int) UnitReport {
 		}
 	}
 	return out
+}
+
+// effective takes over the effective level. The result names every source of
+// the root grant_ceiling and repeats what is wrong with each, which is the
+// same for all units.
+func (u *UnitReport) effective(r governance.Result) {
+	u.Status, u.Level = r.Status, r.Level
+	for _, b := range r.Binding {
+		if !slices.Contains(u.BoundBy, b.Origin) {
+			u.BoundBy = append(u.BoundBy, b.Origin)
+		}
+	}
+	for _, d := range r.Diagnostics {
+		if d.Severity == governance.SeverityError && !slices.Contains(u.Reasons, d.Code) {
+			u.Reasons = append(u.Reasons, d.Code)
+		}
+	}
 }
 
 // checkScope reports the lists of an action_scope that package governance
