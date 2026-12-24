@@ -81,6 +81,58 @@ func TestReviewFetcherKeepsNoCookies(t *testing.T) {
 	}
 }
 
+// trip answers a request without a network.
+type trip func(*http.Request) *http.Response
+
+func (f trip) RoundTrip(r *http.Request) (*http.Response, error) { return f(r), nil }
+
+// Rule: the redirect rules hold whichever client is wrapped. The client
+// here has none of its own and never opens a connection.
+func TestReviewFetcherHoldsTheRedirectRules(t *testing.T) {
+	var asked []*http.Request
+	to := map[string]string{
+		"/five": "/4", "/six": "/5", "/5": "/4", "/4": "/3", "/3": "/2", "/2": "/1", "/1": "/end",
+		"/plain": "http://a.example/end", "/user": "https://name:word@a.example/end",
+	}
+	client := &http.Client{Transport: trip(func(r *http.Request) *http.Response {
+		asked = append(asked, r)
+		w := httptest.NewRecorder()
+		if location := to[r.URL.Path]; location != "" {
+			w.Header().Set("Location", location)
+			w.WriteHeader(http.StatusFound)
+		}
+		w.WriteString(doc("a"))
+		resp := w.Result()
+		resp.Request = r
+		return resp
+	})}
+	for _, c := range []struct {
+		path, cause string
+		state       State
+		requests    int
+	}{
+		{"/five?key=secret", "", "", 6},
+		{"/six", netguard.CodeTooManyRedirects, StateRefusedRedirects, 6},
+		{"/plain", netguard.CodeSchemeNotHTTPS, StateRefusedScheme, 1},
+		{"/user", netguard.CodeRedirectUserInformation, StateRefusedRedirects, 1},
+	} {
+		asked = nil
+		_, err := newHTTPFetcher(client, 0).Fetch(t.Context(), Request{URL: "https://a.example" + c.path})
+		var f *FetchError
+		if !errors.As(err, &f) {
+			f = &FetchError{}
+		}
+		if f.State != c.state || f.Cause != c.cause || len(asked) != c.requests {
+			t.Errorf("%s: %v after %d requests, want %q (%s) after %d", c.path, err, len(asked), c.state, c.cause, c.requests)
+		}
+		for _, r := range asked {
+			if got := r.Header.Get("Referer"); got != "" {
+				t.Errorf("%s: %s carries the referrer %q", c.path, r.URL, got)
+			}
+		}
+	}
+}
+
 // grown is a file that had grown between the check of its size and the read.
 type grown struct {
 	fs.File
