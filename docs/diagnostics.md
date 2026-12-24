@@ -15,7 +15,7 @@ beside it may. Tests, CI scripts and other programs match the code.
   in [`spec-findings.md`](spec-findings.md).
 - Two packages may use one word for the same thing; such a code is listed under each.
 
-741 codes in 18 packages.
+751 codes in 18 packages.
 
 ## Reading and validating a manifest
 
@@ -235,6 +235,7 @@ The diagnostics of `dkcp validate`, from the packages `document`, `manifest` and
 | `unit_content_changed` | warning | The unit has the review marker "changed": its content changed after a person confirmed it. |  |
 | `signature_stale` | error | The signature file beside the manifest does not cover the bytes the manifest has now. |  |
 | `signature_not_checked` | warning | The signature file is in an algorithm this build cannot verify, so whether it covers the manifest is not known. |  |
+| `federation_composition_not_read` | warning | A manifest that was read through a manifests entry includes others (SPEC §3.11), and federation does not read them. The units of the source are the ones the file declares itself, so units its author published are missing. | SPEC §3.11 |
 | `list_entry_duplicate` | warning | A list of names holds the same name twice. The path is that of the later entry. The specification does not say that such a list is a set (finding A11), so Options.Strict does not raise it. | finding A11 |
 | `render_tier_failed` | error | The trust tier of the manifest is failed, so nothing is emitted (SPEC §16.1, C2). | SPEC §16.1 |
 | `render_decision_mismatch` | error | The trust decision was not made for the manifest that is to be rendered. |  |
@@ -716,9 +717,11 @@ The state each declared source ends in, the state of its signature file, and the
 | `body_incomplete` | - | The connection ended before the body did. |  |
 | `context_canceled` | - | The source is StateCancelled because the context was cancelled. |  |
 | `context_deadline_exceeded` | - | The source is StateCancelled because the deadline of the context passed. |  |
+| `fetcher_without_client` | - | The HTTPFetcher was not made by NewHTTPFetcher and has no client. No request was made. |  |
 | `final_url_invalid` | - | A Fetcher reported a final URL that is not https. |  |
 | `path_escapes_root` | - | The path leaves the root directory, by its text or through a symbolic link. The operating system decides the second. |  |
 | `local_mirror_not_text` | - | local_mirror was written with a value that is not text, such as a list. |  |
+| `local_mirror_empty` | - | local_mirror was written as an empty text. |  |
 | `not_regular_file` | - | The path names a directory, a named pipe or a device. |  |
 | `read_failed` | - | Any other failure to open or read the file. |  |
 | `limit_requests` | - | CauseLimitRequests is the cause of a source in StateLimitCount that was not read because fewer than two requests were left of Limits.MaxRequests. |  |
@@ -735,6 +738,7 @@ The state each declared source ends in, the state of its signature file, and the
 | `skipped_archive` | - | The entry's relationship is archive and the caller asked to skip archives (SPEC §3.6: "Agents MAY skip"). | SPEC §3.6 |
 | `duplicate_id` | - | An earlier entry has the same id. The first wins. |  |
 | `id_invalid` | - | The entry has no id, or one outside ^[a-z0-9.\-]+$. |  |
+| `entry_malformed` | - | A field of the entry that limits what may be loaded was written and is empty or not text, so its limit is not known. Never fetched. The cause names the field: CausePinUnreadable, CausePolicyUnreadable or CauseSuccessorUnreadable. |  |
 | `url_invalid` | - | The entry has no url, or one that cannot be parsed, has no host or carries user information. |  |
 | `url_not_https` | - | The url does not use https (SPEC §14.3). | SPEC §14.3 |
 | `cycle` | - | The url is the primary manifest's, or that of a manifest on the path from the primary manifest to this entry, or redirects to one of them, or the bytes read are the primary manifest's own. Not fetched again (SPEC §14.3). | SPEC §14.3 |
@@ -745,7 +749,7 @@ The state each declared source ends in, the state of its signature file, and the
 | `not_fetched` | - | The entry has no usable local mirror and the caller gave no Fetcher. |  |
 | `refused_address` | - | The address the connection would go to is not a public one. No connection was made. Source.Cause is the reason code of package netguard. |  |
 | `refused_scheme` | - | A redirect led to a URL that is not https. |  |
-| `refused_redirects` | - | More redirects than the fetcher follows. |  |
+| `refused_redirects` | - | A redirect that is not followed: more of them than the fetcher follows, or one to a URL with user information. The cause says which. |  |
 | `refused_tls` | - | The TLS handshake failed. |  |
 | `too_large` | - | The manifest is larger than Limits.MaxBytes. |  |
 | `timed_out` | - | The fetch took longer than Limits.FetchTimeout. A response that was complete after it is in this state too. |  |
@@ -753,12 +757,17 @@ The state each declared source ends in, the state of its signature file, and the
 | `unauthorized` | - | The server answered 401 or 403. This package sends no credentials. |  |
 | `fetch_failed` | - | Any other failure of the fetch: a name that does not resolve, a connection that is cut, a body that ends early, a status other than 200, a body in a content coding. |  |
 | `cancelled` | - | The context was cancelled, or its deadline passed, before the source was finished. |  |
-| `mirror_refused` | - | The local_mirror path breaks the path rule, or leaves the root directory through a symbolic link. The url is not fetched in its place. |  |
+| `mirror_refused` | - | The local_mirror is empty or not text, its path breaks the path rule, or it leaves the root directory through a symbolic link. The url is not fetched in its place. |  |
 | `mirror_unreadable` | - | Something exists at the local_mirror path and cannot be read as a file. The url is not fetched in its place. |  |
-| `malformed` | - | The bytes are not a manifest. Source.Diagnostics holds the errors. |  |
+| `malformed` | - | The bytes are not a manifest: they do not parse, or they lack a project or units, without which SPEC §7 has a parser reject a file. Source.Diagnostics holds the errors and Source.Cause the code of the first. | SPEC §7 |
 | `too_many_units` | - | The manifest declares more units than Limits.MaxUnits. |  |
-| `version_pin_not_satisfied` | - | The entry's version_pin is not satisfied and the caller set Options.EnforcePins. Without that option the source resolves and Source.Pin carries the warning. |  |
+| `version_pin_not_satisfied` | - | The caller set Options.EnforcePins, and the version_pin of this entry, or of another entry that names the same manifest (CausePinElsewhere), is not satisfied. Without that option the source resolves and Source.Pin carries the warning. |  |
 | `limit_entries` | - | CodeLimitEntries is the code for entries that are not listed because the session already holds Limits.MaxEntries sources. They are counted in Result.Omitted and never read. |  |
+| `entry_unreadable` | - | CodeEntryUnreadable is the code for declarations that have no source because the parser could not read them: an entry that is not a mapping, or a manifests value that is not a list. They are counted in Declared.Unreadable and Result.Unreadable. |  |
+| `version_pin_unreadable` | - | version_pin is empty or is not text. |  |
+| `version_policy_unreadable` | - | version_policy is empty or is not text. |  |
+| `superseded_by_unreadable` | - | temporal.superseded_by is empty or is not text. |  |
+| `version_pin_of_another_entry` | - | CausePinElsewhere is the cause of a source in StatePinNotSatisfied whose own pin holds, or that has none: the pin of another entry that names the same manifest does not hold. |  |
 | `primary_missing` | - | No primary manifest was given. |  |
 | `instant_invalid` | - | The instant is absent or is not a date or a datetime. A caller that wants no temporal filter says so with IncludeAllTemporal; a missing clock is never read as "now" (C18). |  |
 | `primary_url_invalid` | - | The URL given for the primary manifest is not an https URL. |  |
@@ -786,6 +795,7 @@ Why an address or a fetch is refused. No command fetches yet. Declared in `feder
 | `address_zone` | - | An address with an IPv6 zone that would otherwise be allowed. A zone selects a local interface; a global address has none. |  |
 | `scheme_not_https` | - | The URL, or a redirect target, is not https. |  |
 | `too_many_redirects` | - | More redirects than Options.MaxRedirects. |  |
+| `redirect_user_information` | - | A redirect target has a user name or a password in its URL. The client would send them to the target as an Authorization header, and it sends no credentials. |  |
 | `response_too_large` | - | The body is larger than Options.MaxResponseBytes. |  |
 | `fetch_timeout` | - | The exchange took longer than Options.Timeout. A TLS handshake that runs out of time lands here too, not in CodeTLS. |  |
 | `tls_failed` | - | The TLS handshake failed for any reason but time: a certificate that does not verify, a name the certificate does not cover, a server that offers no TLS 1.3, a server that does not speak TLS, a connection that ends during the handshake. |  |
