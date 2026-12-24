@@ -302,6 +302,9 @@ manifest. `dkcp stats` counts the renders.
 | author | `github.com/descoped/dkcp/author` | everything that calls a model |
 | command | `github.com/descoped/dkcp/cmd/dkcp` | the CLI and the MCP server |
 
+[`examples/agentcontext`](examples/agentcontext/README.md), in the core module, is a small host that selects units for a
+task and gives their content to an agent as untrusted context. It is a program to read and copy, not a part of the library.
+
 `conformance/upstream/` is the upstream conformance suite at spec tag `v0.34.0`, copied unchanged.
 
 ## Development

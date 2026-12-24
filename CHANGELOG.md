@@ -807,3 +807,7 @@ The second code review, of the tools:
 - `dkcp explain` and `docs/diagnostics.md` have the codes of the `author` module.
 - Core: `sync.NewDrafting` and `sync.NewSummaries`. author: `Config.DryRun` opens a client without a key, and
   `MaySummarize` says in advance whether a unit may be summarised.
+- `examples/agentcontext`: a small Go host that uses the library from end to end. It validates and judges a manifest,
+  queries it for a task, loads the selected units through the trust package, and returns their content as untrusted
+  context with the code of every unit that was held back. Its README shows the use with `agent-loops`, which is no
+  dependency.
