@@ -2,6 +2,7 @@ package cli
 
 import (
 	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -65,6 +66,11 @@ func TestMCPRefusesABadManifest(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	link := filepath.Join(home, "linked-keys.yaml")
+	if err := errors.Join(os.WriteFile(filepath.Join(dir, "keys.yaml"), []byte("version: \"1\"\nkeys: []\n"), 0o644),
+		os.Symlink(filepath.Join(dir, "keys.yaml"), link)); err != nil {
+		t.Fatal(err)
+	}
 	tests := []struct {
 		name string
 		args []string
@@ -76,6 +82,8 @@ func TestMCPRefusesABadManifest(t *testing.T) {
 		{"below trusted", []string{path, "--require-trusted"}, ExitFindings, mcpserver.CodeManifestUntrusted},
 		{"no file", []string{filepath.Join(dir, "none.yaml")}, ExitUsage, catalog.CodeManifestNotFound},
 		{"no allowlist", []string{path, "--allowlist", filepath.Join(home, "none.yaml")}, ExitUsage, catalog.CodeAllowlistNotFound},
+		{"an allowlist beside the manifest", []string{path, "--allowlist", filepath.Join(filepath.Dir(path), "keys.yaml")}, ExitUsage, CodeAllowlistInManifestTree},
+		{"an allowlist that links into the tree", []string{path, "--allowlist", link}, ExitUsage, CodeAllowlistInManifestTree},
 		{"an unknown scorer", []string{path, "--scorer", "best"}, ExitUsage, "scorer_unknown"},
 		{"the scorer that sends the question away", []string{path, "--scorer", "hybrid"}, ExitUsage, "scorer_unknown"},
 	}

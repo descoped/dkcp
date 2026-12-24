@@ -526,13 +526,8 @@ func readAllowlist(file, root string) (trust.Allowlist, string, *refusal) {
 		if err != nil {
 			return trust.Allowlist{}, "", refuse(ExitUsage, CodeFileUnreadable, "%s: %v", file, underlying(err))
 		}
-		for _, place := range []string{file, real} {
-			if _, err := composed.Below(root, filepath.Dir(place)); err == nil {
-				return trust.Allowlist{}, "", refuse(ExitUsage, CodeAllowlistInManifestTree,
-					"the allowlist %s is inside the directory of the manifest; keep it in a directory of your own", file)
-			} else if !errors.Is(err, composed.ErrOutsideRoot) {
-				return trust.Allowlist{}, "", rootRefusal(err)
-			}
+		if r := allowlistOutside(file, real, root); r != nil {
+			return trust.Allowlist{}, "", r
 		}
 		file = real
 	}
@@ -546,6 +541,20 @@ func readAllowlist(file, root string) (trust.Allowlist, string, *refusal) {
 		return trust.Allowlist{}, "", refuse(ExitUsage, string(allowlist.InvalidCode()), "%s is refused: %s", file, firstError(ds))
 	}
 	return allowlist, filepath.Base(file), nil
+}
+
+// allowlistOutside refuses an allowlist in the directory of the manifest: whoever writes the manifest would then choose
+// the keys it is judged with. file is the path as given, and real the same with its links resolved.
+func allowlistOutside(file, real, root string) *refusal {
+	for _, place := range []string{file, real} {
+		if _, err := composed.Below(root, filepath.Dir(place)); err == nil {
+			return refuse(ExitUsage, CodeAllowlistInManifestTree,
+				"the allowlist %s is inside the directory of the manifest; keep it in a directory of your own", file)
+		} else if !errors.Is(err, composed.ErrOutsideRoot) {
+			return rootRefusal(err)
+		}
+	}
+	return nil
 }
 
 // firstDifference returns the number of the first line that differs.

@@ -335,6 +335,10 @@ func TestTrustIsNotInherited(t *testing.T) {
 	if code != ExitFindings || doc.Reason != trust.CodeManifestFailed {
 		t.Errorf("exit %d, reason %s", code, doc.Reason)
 	}
+	// The text does not say of the trusted manifest what holds for the declared one.
+	if _, text, _ := runWithFetcher(t, fixedClock, w.open, append([]string{"federation", "--fetch"}, hubArgs...)...); strings.Contains(text, "the manifest itself is refused") {
+		t.Errorf("text:\n%s", text)
+	}
 
 	// The failed one gives no unit, and the answer says so.
 	_, out, _ := runWithFetcher(t, fixedClock, w.open, append([]string{"query", "--json", "--federation-scope", "declared", "--fetch", "what is"}, hubArgs...)...)

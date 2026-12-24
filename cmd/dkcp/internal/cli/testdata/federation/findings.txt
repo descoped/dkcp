@@ -28,4 +28,5 @@ testdata/federation/findings.yaml: 4 manifests declared, and 1 by those, 2 read;
 5. ledger, declared by 2: not_followed
    url:           https://ledger.acme.example/knowledge.yaml
 
+the manifest itself is refused by a consumer [manifest_invalid]
 dkcp federation: warning: testdata/federation/findings.yaml is invalid (1 error); see dkcp validate [manifest_invalid]
