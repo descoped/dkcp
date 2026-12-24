@@ -268,6 +268,70 @@ func TestCachedAnswerIsCheckedAgain(t *testing.T) {
 	}
 }
 
+// TestCacheIsOfOneProvider: a server at another address, or another kind of
+// provider, is asked although the model has the same name.
+func TestCacheIsOfOneProvider(t *testing.T) {
+	cache, _ := openCache(t)
+	ask := func(kind, baseURL, text string) string {
+		t.Helper()
+		client, _ := scripted(encode(t, map[string]any{"summary": text}))
+		client.Cache, client.kind, client.baseURL = cache, kind, baseURL
+		s, err := client.Summarize(context.Background(), SummarizeInput{Project: "demo", Unit: testUnit})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return s.Text
+	}
+	const first, second, third = "The first server says this.", "The second server says that.", "The third one differs."
+	ask("openai_compatible", "http://127.0.0.1:1111/v1", first)
+	if got := ask("openai_compatible", "http://127.0.0.1:1111/v1", second); got != first {
+		t.Errorf("the same server was asked twice: %q", got)
+	}
+	if got := ask("openai_compatible", "http://127.0.0.1:2222/v1", second); got != second {
+		t.Errorf("another address got %q", got)
+	}
+	if got := ask("openrouter", "http://127.0.0.1:1111/v1", third); got != third {
+		t.Errorf("another provider got %q", got)
+	}
+}
+
+// TestCacheHasNothingOfAUnitThatForbidsIt: no answer about a unit whose
+// restriction is no-logging or whose indexing denies cache-permanently is stored,
+// and one that was stored before is not served.
+func TestCacheHasNothingOfAUnitThatForbidsIt(t *testing.T) {
+	for _, tc := range []struct{ root, unit string }{
+		{"", "indexing: {deny: [cache-permanently]}"},
+		{"indexing: {deny: [cache-permanently]}\n", ""},
+		{"", "compliance: {restrictions: [no-logging]}"},
+	} {
+		t.Run(tc.root+tc.unit, func(t *testing.T) {
+			cache, dir := openCache(t)
+			client, chat := scripted(encode(t, map[string]any{"summary": "The page explains how clients authenticate."}))
+			client.Cache, client.IncludeSensitive = cache, true
+			unit := testUnit
+			unit.Policy = policyFrom(t, tc.root, tc.unit)
+			ask := func(calls int) {
+				t.Helper()
+				if _, err := client.Summarize(context.Background(), SummarizeInput{Project: "demo", Unit: unit}); err != nil {
+					t.Fatal(err)
+				}
+				if chat.calls() != calls {
+					t.Errorf("%d calls, want %d", chat.calls(), calls)
+				}
+			}
+			ask(1)
+			if entries, _ := os.ReadDir(dir); len(entries) != 0 {
+				t.Errorf("the cache has %v", entries)
+			}
+			unit.Policy = openPolicy()
+			ask(2)
+			ask(2) // from the cache
+			unit.Policy = policyFrom(t, tc.root, tc.unit)
+			ask(3)
+		})
+	}
+}
+
 // draftKey returns the cache key the client uses for a draft of in. It asks a
 // second client that has no cache and reads the request that client sent.
 func draftKey(t *testing.T, client *Client, in DraftInput) CacheKey {
@@ -284,7 +348,7 @@ func draftKey(t *testing.T, client *Client, in DraftInput) CacheKey {
 	}
 	return CacheKey{
 		Operation: OpDraft, PromptVersion: DraftPromptVersion, Model: client.Model,
-		ContentHash: Frame(in.Unit.Path, in.Unit.Content).SHA256, Variant: digest,
+		ContentHash: Frame(in.Unit.Path, in.Unit.Content).SHA256, Variant: client.variant(digest),
 	}
 }
 

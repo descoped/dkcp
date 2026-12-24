@@ -2,8 +2,6 @@ package author
 
 import (
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
 	"encoding/json"
 	jsonv2 "encoding/json/v2"
 	"errors"
@@ -33,9 +31,8 @@ const CodeVectorInvalid Code = "vector_invalid"
 type UnitText struct {
 	// Text is what is embedded, from IndexText.
 	Text string
-	// Policies are what the manifest says against sending the unit, and, when
-	// the text has a summary, against sending the summary unit. A text without
-	// a policy is not sent.
+	// Policies are what the manifest says about the unit, and, when the text has
+	// a summary, about the summary unit. A text without a policy is not sent.
 	Policies []Policy
 	// IncludeSensitive is Client.IncludeSensitive for this unit.
 	IncludeSensitive bool
@@ -43,28 +40,7 @@ type UnitText struct {
 
 // decide joins the decisions about all policies: one that holds back is enough.
 func (u UnitText) decide() Decision {
-	return MaySendAll(u.Policies, u.IncludeSensitive)
-}
-
-// MaySendAll is MaySend for a text that comes from more than one unit. It may be
-// sent when each may, and Reasons has the codes of all. Without a policy it may
-// not.
-func MaySendAll(policies []Policy, includeSensitive bool) Decision {
-	if len(policies) == 0 {
-		policies = []Policy{{}}
-	}
-	all := Decision{Send: true}
-	for _, p := range policies {
-		d := MaySend(p, includeSensitive)
-		all.Send = all.Send && d.Send
-		for _, code := range d.Reasons {
-			if !slices.Contains(all.Reasons, code) {
-				all.Reasons = append(all.Reasons, code)
-			}
-		}
-	}
-	all.Overridden = all.Send && len(all.Reasons) > 0
-	return all
+	return MayIndex(u.Policies, u.IncludeSensitive)
 }
 
 // Embedded is the vector of one text.
@@ -73,8 +49,8 @@ type Embedded struct {
 	Vector Vector
 	// Cached says that it came from the cache.
 	Cached bool
-	// Tried says that a call with the text was made and gave no vector. The
-	// texts after that call were not sent.
+	// Tried says that a call with the text was made and gave no vector for it.
+	// The texts after that call were not sent.
 	Tried bool
 }
 
@@ -91,8 +67,7 @@ func (c *Client) EmbedUnits(ctx context.Context, units []UnitText) ([]Embedded, 
 			c.count(func(use *Usage) { use.HeldBack++ })
 			return make([]Embedded, len(units)), &NotSentError{Code: CodeHeldBack, Reasons: decision.Reasons, Message: "the unit's own policy holds its text back"}
 		}
-		// A cache is a log of what the unit says, on this machine.
-		texts[i] = embedText{text: u.Text, uncached: slices.Contains(decision.Reasons, CodeNoLogging)}
+		texts[i] = embedText{text: u.Text, uncached: slices.ContainsFunc(u.Policies, func(p Policy) bool { return p.uncached })}
 	}
 	return c.embed(ctx, OpIndex, texts, nil)
 }
@@ -176,10 +151,14 @@ func (c *Client) embed(ctx context.Context, op Operation, texts []embedText, bef
 			}
 			return out, err
 		}
+		// A vector that cannot be used costs its own text only: the others of the
+		// call were sent and paid for.
+		var refused error
 		for n, vector := range vectors {
 			if !accept(vector) {
 				out[batch[n]].Tried = true
-				return out, &RefusedError{Operation: string(op), Violations: []Violation{{Code: CodeVectorInvalid, Message: "the provider gave a vector that cannot be used"}}}
+				refused = &RefusedError{Operation: string(op), Violations: []Violation{{Code: CodeVectorInvalid, Message: "the provider gave a vector that cannot be used"}}}
+				continue
 			}
 			i := batch[n]
 			out[i] = Embedded{Vector: vector}
@@ -193,6 +172,9 @@ func (c *Client) embed(ctx context.Context, op Operation, texts []embedText, bef
 			if err != nil {
 				c.count(func(u *Usage) { u.CacheErrors++ })
 			}
+		}
+		if refused != nil {
+			return out, refused
 		}
 	}
 	return out, dry
@@ -253,9 +235,7 @@ func (c *Client) embedKey(op Operation, text string) CacheKey {
 	if t := c.inputType(op); t != nil {
 		inputType = *t
 	}
-	source, _ := json.Marshal([]string{c.kind, c.baseURL, inputType})
-	sum := sha256.Sum256(source)
-	return CacheKey{Operation: op, PromptVersion: embedVersion, Model: c.EmbedModel, ContentHash: TextDigest(text), Variant: hex.EncodeToString(sum[:])}
+	return CacheKey{Operation: op, PromptVersion: embedVersion, Model: c.EmbedModel, ContentHash: TextDigest(text), Variant: c.variant(inputType)}
 }
 
 func decodeVector(raw []byte, v *Vector) error { return jsonv2.Unmarshal(raw, v) }

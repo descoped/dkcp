@@ -315,6 +315,7 @@ var rules = map[Code]rule{
 	ValidityUnreadable:    {severity: SeverityWarning},
 	IndexUnitUnknown:      {severity: SeverityWarning},
 	IndexVectorStale:      {severity: SeverityWarning},
+	IndexVectorDenied:     {severity: SeverityWarning},
 	QuestionHeldBack:      {severity: SeverityWarning},
 }
 

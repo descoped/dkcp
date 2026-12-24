@@ -16,12 +16,15 @@ import (
 // maxCacheFile bounds one cache file when it is read.
 const maxCacheFile = 1 << 20
 
-// CacheKey says which answer a cache entry holds. The key covers every input
-// of the request digest: the client sets Variant to the digest of the whole
-// request, so an answer is served again only for a request that is the same
-// in every part. The other fields repeat parts of the request in a form a
+// CacheKey says which answer a cache entry holds. The client sets Variant to a
+// digest of the provider and of the whole request, so an answer is served again
+// only for a request that is the same in every part and goes to the same
+// address. The other fields repeat parts of the request in a form a
 // person can read in a cache file. Unchanged content, asked the same way of
-// the same model, costs nothing the second time.
+// the same model of the same provider, costs nothing the second time.
+//
+// Only Open knows the provider. Clients that are built as a literal and share a
+// cache also share the answers of models with the same name.
 type CacheKey struct {
 	// Operation is the operation that asked.
 	Operation Operation
@@ -31,8 +34,9 @@ type CacheKey struct {
 	Model string
 	// ContentHash is the hex SHA-256 of the document.
 	ContentHash string
-	// Variant is the digest of the request (llm-client's RequestDigest, a
-	// SHA-256 over the canonical JSON of the request). It covers what the
+	// Variant is a SHA-256 over the kind and the address of the provider and
+	// the digest of the request (llm-client's RequestDigest, over the
+	// canonical JSON of the request). It covers what the
 	// other fields leave out: the unit's id and path, the project, the ids
 	// and intents of the other units, the unit's current fields, the
 	// reasoning setting, the output limit, the schema and how it is bound
@@ -81,6 +85,13 @@ func OpenCache(dir string) (*Cache, error) {
 // Close releases the directory.
 func (c *Cache) Close() error {
 	return c.root.Close()
+}
+
+// variant is CacheKey.Variant: the provider and what else the entry depends on.
+func (c *Client) variant(rest string) string {
+	source, _ := json.Marshal([]string{c.kind, c.baseURL, rest}) // strings always encode
+	sum := sha256.Sum256(source)
+	return hex.EncodeToString(sum[:])
 }
 
 // file returns the directory and the file name of a key. The name is a hash

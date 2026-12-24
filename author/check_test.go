@@ -768,7 +768,7 @@ func TestCodesAreStable(t *testing.T) {
 		CodeHeldBack: "held_back", CodeManifestUnreadable: "manifest_unreadable",
 		CodeIndexingNone: "indexing_none", CodeIndexingNoTrain: "indexing_no_train",
 		CodeIndexingReadOnly: "indexing_read_only", CodeIndexingDenied: "indexing_denied",
-		CodeIndexingUnknown: "indexing_unknown", CodeAccessRestricted: "access_restricted",
+		CodeIndexingUnknown: "indexing_unknown", CodeIndexDenied: "index_denied", CodeCachePermanentlyDenied: "cache_permanently_denied", CodeAccessRestricted: "access_restricted",
 		CodeAccessUnknown: "access_unknown", CodeSensitivityConfidential: "sensitivity_confidential",
 		CodeSensitivityRestricted: "sensitivity_restricted", CodeSensitivityUnknown: "sensitivity_unknown",
 	}

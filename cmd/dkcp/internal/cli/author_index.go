@@ -71,11 +71,16 @@ GOOGLE_API_KEY, OPENROUTER_API_KEY); a server on this machine may need none.
 
 const indexOutputHelp = `
 Before the first call the command prints on standard error the provider, the
-units it sends and the units it holds back.
+units it sends and the units it holds back, and first the warnings about the
+manifests it includes, such as an exclude that names no unit
+(composition_target_unknown).
 
 A unit is held back by what the manifest says about it or about its summary, by
 the rules and with the codes of "dkcp draft". --include-sensitive <unit id> sends
-that unit all the same; it does not lift a denial.
+that unit all the same; it does not lift a denial. A unit whose indexing is
+read-only or denies index is held back from this command alone (index_denied),
+and so is the text that such a summary would go into. The same holds for one that
+denies cache-permanently (cache_permanently_denied), because the file is kept.
 
 --dry-run prints how many calls and bytes would be sent, needs no key and sends
 nothing. One call has up to 100 texts; --max-calls bounds the calls of one run.
@@ -92,7 +97,7 @@ With --json the result is one JSON document, with the members of "dkcp draft":
      "held_back", "left", "refused", "failed" or "not_sent",
      "problems": [{"code", "field", "message"}], "overridden": [codes],
      "cached"}],
-   "changes": [], "files": [paths written], "diagnostics": [],
+   "changes": [], "files": [paths written], "diagnostics": [...],
    "usage": {"calls", "bytes", "input_tokens", "output_tokens",
      "cache_hits"},
    "index": {"file", "vectors", "dimensions"}}
@@ -288,7 +293,7 @@ func (r *authorRun) chooseTexts() *refusal {
 		case !decision.Send:
 			unit.Outcome = outcomeHeldBack
 			for _, code := range decision.Reasons {
-				unit.Problems = append(unit.Problems, authorProblem{Code: string(code), Message: "the manifest speaks against sending the unit to a model"})
+				unit.Problems = append(unit.Problems, authorProblem{Code: string(code), Message: "the manifest speaks against sending the unit to a model for an index"})
 			}
 			continue
 		case t.text == "":
@@ -307,7 +312,7 @@ func (r *authorRun) chooseTexts() *refusal {
 }
 
 func (r *authorRun) mayEmbed(i int) author.Decision {
-	return author.MaySendAll(r.vectors.texts[i].policies, slices.Contains(r.settings.include, r.m.Units.Value()[i].ID.Value()))
+	return author.MayIndex(r.vectors.texts[i].policies, slices.Contains(r.settings.include, r.m.Units.Value()[i].ID.Value()))
 }
 
 // embed asks for the vectors, many texts in a call.

@@ -247,6 +247,32 @@ func TestIndexHoldsBack(t *testing.T) {
 	}
 }
 
+// Rule: a unit that denies index is not sent for the index and has no vector in
+// it, also when it had one, and --include-sensitive does not lift that. A summary
+// unit that denies index holds back the text it would go into. The commands that
+// make no index send the unit.
+func TestIndexObeysADeniedIndex(t *testing.T) {
+	f := indexed(t)
+	writeFile(t, "knowledge.yaml", projectManifest("indexing: {deny: [index]}"))
+	doc := authored(t, ExitFindings, "index", "--write", "--include-sensitive", "guide")
+	if texts, _ := f.sent(); doc.outcomes() != "guide:held_back:index_denied" || len(texts) != 0 || strings.Contains(readFile(t, indexFileName), `"guide"`) {
+		t.Errorf("%s, sent %q, the file:\n%s", doc.outcomes(), texts, readFile(t, indexFileName))
+	}
+
+	summary := "  - id: s\n    path: docs/faq.md\n    intent: \"In short?\"\n    scope: global\n    audience: [agent]\n    indexing: {deny: [index]}\n"
+	writeFile(t, "knowledge.yaml", projectManifest("hints: {summary_unit: s}")+summary)
+	doc = authored(t, ExitFindings, "index", "--write")
+	if texts, _ := f.sent(); doc.outcomes() != "guide:held_back:index_denied s:held_back:index_denied" || len(texts) != 0 {
+		t.Errorf("%s, sent %q", doc.outcomes(), texts)
+	}
+
+	model(t)
+	authorProject(t, "indexing: {deny: [index]}")
+	if doc = authored(t, ExitOK, "draft"); doc.outcomes() != "guide:drafted" {
+		t.Errorf("%s", doc.outcomes())
+	}
+}
+
 // Rule: the summary is part of the text, without its digest line. One that is not
 // as the manifest describes it is left out and named.
 func TestIndexReadsTheSummary(t *testing.T) {
@@ -361,7 +387,7 @@ func TestIndexFailures(t *testing.T) {
 	}
 	f.status = 200
 	f.vector = func(string) []float64 { return []float64{0, 0} }
-	if doc := authored(t, ExitFindings, "index", "--write"); doc.outcomes() != "guide:refused:vector_invalid faq:not_sent:vector_invalid api:not_sent:vector_invalid" || exists(".kcp") {
+	if doc := authored(t, ExitFindings, "index", "--write"); doc.outcomes() != "guide:refused:vector_invalid faq:refused:vector_invalid api:refused:vector_invalid" || exists(".kcp") {
 		t.Errorf("%s", doc.outcomes())
 	}
 	f.vector = subjectVector
@@ -376,6 +402,27 @@ func TestIndexFailures(t *testing.T) {
 	f.vector = func(string) []float64 { return []float64{1, 2} }
 	if doc := authored(t, ExitUsage, "index", "--write"); doc.Error != "index_model_differs" {
 		t.Errorf("%+v", doc)
+	}
+}
+
+// Rule: a vector that cannot be used refuses its own unit. The others of the call
+// are written, so the next run sends that unit alone.
+func TestIndexKeepsTheOtherVectors(t *testing.T) {
+	f := embedder(t)
+	authorProject(t)
+	f.vector = func(text string) []float64 {
+		if text == "What is faq?" {
+			return []float64{0, 0, 0, 0, 0}
+		}
+		return subjectVector(text)
+	}
+	if doc := authored(t, ExitFindings, "index", "--write"); doc.outcomes() != "guide:embedded faq:refused:vector_invalid api:embedded" || doc.Verdict != "written" || !doc.Complete {
+		t.Errorf("%+v", doc)
+	}
+	f.sent()
+	doc := authored(t, ExitFindings, "index", "--write")
+	if texts, _ := f.sent(); doc.outcomes() != "guide:current faq:refused:vector_invalid api:current" || !slices.Equal(texts, []string{"What is faq?"}) {
+		t.Errorf("%s, sent %q", doc.outcomes(), texts)
 	}
 }
 
@@ -488,6 +535,27 @@ func TestQueryHybridStaleVectors(t *testing.T) {
 	}
 }
 
+// Rule: a denial that the manifest got after the index was made holds at once: the
+// vector is not used. Of a unit that is only confidential now it is, because
+// --include-sensitive may have put it there.
+func TestQueryHybridDeniedVectors(t *testing.T) {
+	for field, want := range map[string]string{
+		"indexing: {deny: [index]}":             "index_vector_denied",
+		"indexing: read-only":                   "index_vector_denied",
+		"indexing: {deny: [cache-permanently]}": "index_vector_denied",
+		"sensitivity: confidential":             "",
+	} {
+		t.Run(field, func(t *testing.T) {
+			indexed(t)
+			writeFile(t, "knowledge.yaml", strings.Replace(readFile(t, "knowledge.yaml"), "id: faq", field+"\n    id: faq", 1))
+			doc, _ := askHybrid(t, ExitOK, "deploy")
+			if doc.codes() != want || want != "" && (doc.Semantic.Without != 1 || !strings.Contains(doc.Warnings[0].Message, "'faq'")) {
+				t.Errorf("%+v", doc)
+			}
+		})
+	}
+}
+
 // Rule: a filter and not_for_strict leave a unit out under the hybrid scorer with
 // the code they have without it.
 func TestQueryHybridKeepsTheFilters(t *testing.T) {
@@ -555,5 +623,23 @@ func TestEvalHybrid(t *testing.T) {
 	}
 	if _, calls := f.sent(); calls != 0 {
 		t.Errorf("%d calls", calls)
+	}
+}
+
+// Rule: a question is held back when any case that asks the same names a
+// held-back unit, as for "dkcp tune".
+func TestEvalHybridHoldsBackARepeatedQuestion(t *testing.T) {
+	f := embedder(t)
+	authorProject(t, "sensitivity: confidential")
+	run(t, "index", "--write")
+	f.sent()
+	writeFile(t, ".kcp/eval.yaml", `cases:
+  - {id: repeated, question: "when is the merger with acme", not_expect: [api]}
+  - {id: secret, question: "When is the merger with Acme?", expect: [guide]}
+  - {id: api, question: "list the endpoints", expect: [api]}
+`)
+	_, out, errOut := run(t, "eval", "--scorer", "hybrid")
+	if texts, _ := f.sent(); !slices.Equal(texts, []string{"list the endpoints"}) || !strings.Contains(out, "'repeated', 'secret'") {
+		t.Errorf("sent %q\n%s%s", texts, out, errOut)
 	}
 }

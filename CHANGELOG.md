@@ -794,7 +794,15 @@ The second code review, of the tools:
   `generate` is now measured with `dkcp eval ./generate`.
 - `dkcp index`: an embedding model makes a vector of the intent, the triggers and the summary of each unit, in
   `.kcp/index/`. Only units whose text changed are embedded again, and a unit that the manifest holds back has no vector.
+  A vector that cannot be used (`vector_invalid`) refuses its own unit, and the other vectors of the call are kept.
   The provider is `--provider` and `--model`, or `DKCP_EMBED_PROVIDER` and `DKCP_EMBED_MODEL`.
+- `dkcp index` holds back a unit whose `indexing` denies `index` or is `read-only`, with the code `index_denied` (finding
+  A14). `--include-sensitive` does not lift it, and a vector that the index had leaves it with the next `--write`. Until
+  then `--scorer hybrid` does not use that vector (`index_vector_denied`).
+  `author.MayIndex` says it in advance.
+- No answer and no vector of a unit whose `indexing` denies `cache-permanently` goes into the cache of the commands that
+  call a model, and `dkcp index` holds such a unit back (`cache_permanently_denied`), because its file stays (finding A14).
+  The library now does the same as the command for the restriction `no-logging`.
 - `dkcp query --scorer hybrid` and `dkcp eval --scorer hybrid`, an experiment: the ranking by words and one by similarity,
   merged by reciprocal rank fusion. The question is sent to the provider. A similarity can bring a unit in and lifts no
   filter. The README has what was measured; the default scorers and their answers are as before. `dkcp mcp` does not
@@ -807,6 +815,10 @@ The second code review, of the tools:
   when the measurement of `dkcp eval` rises and no case gets worse (`tune_no_gain`, `tune_case_worse`,
   `tune_unwanted_unit`). About one question in three is held out from the model, and the output has the numbers of both
   parts; without two parts nothing is tuned (`tune_too_few_cases`). A changed unit is a draft again (finding SY15).
+- `dkcp tune` and `dkcp eval --scorer hybrid` hold a question back when any case that asks the same names a unit that may
+  not be sent. Before, a second case with that question sent it, and the scorer compared the exact text only.
+- `dkcp tune` works out once for a run which questions may be shown: 3,000 units and 4,000 cases take one second in place of
+  one minute, and an interrupt ends the choice of the units and a measurement. `eval.Run` takes a context.
 - `author`: `Client.Tune`, with the code `question_copied` for a term that copies a question. Core: `sync.NewTuning`,
   `eval.Append`, `Case.HeldOut`, `Report.Part` and `eval.Compare`.
 - `dkcp draft`, `dkcp review` and `dkcp summarize`: a model drafts the fields that take judgement, compares the fields of
@@ -815,6 +827,11 @@ The second code review, of the tools:
 - The provider and the model are named with `--provider` and `--model`, or `DKCP_PROVIDER` and `DKCP_MODEL`; there is no
   default. `--dry-run` counts the calls and bytes and sends nothing, `--max-calls` bounds a run, and answers are cached
   outside the project.
+- A cached answer is given again only for the provider and the address that gave it, as a cached vector is. Before, a
+  second server with a model of the same name was not asked. Answers that were cached before are asked for once more.
+- The commands that call a model print the warnings of the composition before the first call and have them in
+  `diagnostics`, as `dkcp query` does: an exclude or an override that names no unit (`composition_target_unknown`), or one
+  that makes a unit more open (`composition_override_widens`). Before, they said nothing.
 - A unit whose manifest speaks against sending it is held back, with the reasons; `--include-sensitive <unit>` names one
   to send all the same and lifts no denial.
 - A draft does not open a unit before a person accepts it (`draft_field_kept`), and a summary has every limit of its

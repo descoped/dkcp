@@ -200,7 +200,8 @@ its question, and the output lists it. The part of a case follows from a hash of
 the words of its question, so it is the same in every run and does not move
 when cases are added. When one of the two parts has no case with expect, nothing
 is tuned (tune_too_few_cases). The question of a case that names a unit which is
-held back goes with no request either; the case is measured.
+held back goes with no request either, also when another case asks the same; the
+case is measured.
 
 A proposal is kept only when it measures better, one unit after the other, each
 on top of what was kept before:
@@ -244,7 +245,9 @@ The variables are read only when --provider is not given. The key comes from
 the usual variable of the provider (ANTHROPIC_API_KEY, OPENAI_API_KEY,
 GEMINI_API_KEY or GOOGLE_API_KEY, OPENROUTER_API_KEY); a server on this
 machine may need none. Before the first call the command prints on standard
-error the provider, the units it sends and the units it holds back.
+error the provider, the units it sends and the units it holds back, and first the
+warnings about the manifests it includes, such as an exclude that names no unit
+(composition_target_unknown).
 
 A unit is held back by what the manifest says about it: sensitivity
 confidential or restricted, access restricted, indexing that forbids training
@@ -258,9 +261,10 @@ of a unit that is held back does not, and neither do its other fields.
 sends nothing. --max-calls bounds the calls of one run. A call that fails for
 a moment is sent again by the client and counts once. Answers are kept in a
 cache in the directory for caches of the user (dkcp/author), so the same
-question costs nothing the second time: "dkcp draft" and then "dkcp draft
---write" is one call for each unit. The answer about a unit with the
-restriction no-logging is not kept.
+question to the same server costs nothing the second time: "dkcp draft" and then
+"dkcp draft --write" is one call for each unit. The answer about a unit with the
+restriction no-logging, or whose indexing denies cache-permanently, is neither
+kept there nor taken from there, so it is paid for each time.
 
 An answer that fails a check is refused whole. Its unit stays as it is, with
 the codes, and the others go on. The manifest is written as "dkcp sync --write"

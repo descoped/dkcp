@@ -406,6 +406,114 @@ func TestAuthorCache(t *testing.T) {
 	}
 }
 
+// Rule: the warnings of the composition (SPEC.md:1252, :1259) are on standard
+// error before anything is sent, and in the JSON. A misspelt exclude or override
+// can be what was to hold a unit back. A dry run says it too.
+func TestAuthorReportsTheComposition(t *testing.T) {
+	composition := func(t *testing.T) {
+		authorProject(t)
+		writeFile(t, "lib/lib.yaml", strings.NewReplacer("id: guide", "id: lib", "cli-test", "lib").Replace(projectManifest()))
+		writeFile(t, "lib/docs/guide.md", unitContent)
+		writeFile(t, "knowledge.yaml", strings.Replace(projectManifest(), "units:\n",
+			"composition:\n  includes: [{source: lib/lib.yaml}]\n  overrides: [{id: libb, sensitivity: restricted}]\n  excludes: [{id: lip}]\nunits:\n", 1))
+		writeFile(t, ".kcp/eval.yaml", tuningCases(t))
+	}
+	const code = "warning composition_target_unknown: "
+	for _, command := range []string{"draft guide", "review guide", "summarize guide", "eval generate guide", "tune", "index"} {
+		t.Run(command, func(t *testing.T) {
+			model(t)
+			if command == "index" {
+				embedder(t)
+			}
+			composition(t)
+			args := strings.Fields(command)
+			_, out, errOut := runWithClock(t, testClock, args...)
+			first, sending := strings.Index(errOut, code), strings.Index(errOut, ": sending ")
+			if strings.Count(errOut, code) != 2 || sending < 0 || first > sending || strings.Contains(out, code) {
+				t.Errorf("stderr:\n%s\nstdout:\n%s", errOut, out)
+			}
+			for _, extra := range [][]string{{"--write"}, {"--dry-run"}} {
+				_, out, errOut = runWithClock(t, testClock, append(withJSON(args), extra...)...)
+				var doc struct {
+					Diagnostics []struct{ Code, Severity string }
+				}
+				if err := json.Unmarshal([]byte(out), &doc); err != nil {
+					t.Fatalf("%v\n%s", err, out)
+				}
+				n := 0
+				for _, d := range doc.Diagnostics {
+					if d.Code == "composition_target_unknown" && d.Severity == "warning" {
+						n++
+					}
+				}
+				if n != 2 || strings.Count(errOut, code) != 2 {
+					t.Errorf("%v: %d warnings in\n%s\nstderr:\n%s", extra, n, out, errOut)
+				}
+			}
+		})
+	}
+	// A run that is refused later says it as well.
+	model(t)
+	composition(t)
+	for _, args := range [][]string{{"draft", "lip"}, withJSON([]string{"draft", "lip"})} {
+		exit, out, errOut := runWithClock(t, testClock, args...)
+		if exit != ExitFindings || strings.Count(errOut, code) != 2 || len(args) > 2 && strings.Count(out, "composition_target_unknown") != 2 {
+			t.Errorf("%v: exit %d\n%s\nstderr:\n%s", args, exit, out, errOut)
+		}
+	}
+}
+
+// Rule: nothing derived from a unit that denies cache-permanently stays on this
+// machine: no answer in the cache, and no vector in the cache or in the index.
+func TestAuthorKeepsNothingOfAUnitThatDeniesTheCache(t *testing.T) {
+	const denies = "indexing: {deny: [cache-permanently]}"
+	kept := func() (files []string) {
+		filepath.WalkDir(os.Getenv("HOME"), func(p string, d os.DirEntry, _ error) error {
+			if d != nil && !d.IsDir() {
+				files = append(files, p)
+			}
+			return nil
+		})
+		return files
+	}
+	for _, command := range []string{"draft", "review", "summarize", "eval generate"} {
+		f := model(t)
+		authorProject(t, denies)
+		for range 2 {
+			if doc := authored(t, ExitOK, append(strings.Fields(command), "guide")...); doc.Units[0].Cached {
+				t.Errorf("%s: %+v", command, doc)
+			}
+		}
+		if files := kept(); len(files) != 0 || len(f.sent()) != 2 {
+			t.Errorf("%s: the cache has %v after %d calls", command, files, len(f.sent()))
+		}
+	}
+
+	f := indexed(t)
+	writeFile(t, "knowledge.yaml", projectManifest(denies))
+	before := len(kept())
+	doc := authored(t, ExitFindings, "index", "--write", "--include-sensitive", "guide")
+	if _, calls := f.sent(); doc.outcomes() != "guide:held_back:cache_permanently_denied" || calls != 0 || len(kept()) != before || strings.Contains(readFile(t, indexFileName), `"guide"`) {
+		t.Errorf("%s after %d calls, the cache has %v, the file:\n%s", doc.outcomes(), calls, kept(), readFile(t, indexFileName))
+	}
+}
+
+// Rule: the answer of one server is never given as that of another, also when
+// the model has the same name.
+func TestAuthorCacheIsOfOneServer(t *testing.T) {
+	model(t)
+	authorProject(t)
+	home, cache := os.Getenv("HOME"), os.Getenv("XDG_CACHE_HOME")
+	authored(t, ExitOK, "draft")
+	second := model(t)
+	for name, value := range map[string]string{"HOME": home, "XDG_CACHE_HOME": cache, "LocalAppData": cache} {
+		t.Setenv(name, value)
+	}
+	if doc := authored(t, ExitOK, "draft"); len(second.sent()) != 1 || doc.Units[0].Cached {
+		t.Errorf("%d calls to the second server, %+v", len(second.sent()), doc)
+	}
+}
+
 // Rule: content is read as the other commands read it, and what cannot be
 // read or is not what the manifest describes is not sent.
 func TestAuthorContent(t *testing.T) {

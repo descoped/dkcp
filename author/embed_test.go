@@ -243,6 +243,41 @@ func TestEmbedRefusals(t *testing.T) {
 	}
 }
 
+// TestEmbedKeepsTheOtherVectorsOfACall: a vector that cannot be used costs its
+// own text only. The others of the call are returned and cached, and no later
+// call is made.
+func TestEmbedKeepsTheOtherVectorsOfACall(t *testing.T) {
+	cache, _ := openCache(t)
+	f := &fakeEmbedder{vector: func(text string) []float32 {
+		if text == "bad" {
+			return []float32{0, 0}
+		}
+		return []float32{1, 2}
+	}}
+	c := &Client{Embedder: f, EmbedModel: "e", Cache: cache}
+	units := make([]UnitText, maxEmbedTexts+1)
+	for i := range units {
+		units[i] = openUnit(strings.Repeat("x", i+1))
+	}
+	units[1] = openUnit("bad")
+	got, err := c.EmbedUnits(context.Background(), units)
+	var refused *RefusedError
+	if !errors.As(err, &refused) || refused.Violations[0].Code != CodeVectorInvalid || len(f.requests) != 1 {
+		t.Fatalf("%v after %d calls", err, len(f.requests))
+	}
+	for i, e := range got[:maxEmbedTexts] {
+		if (e.Vector == nil) != (i == 1) || e.Tried != (i == 1) {
+			t.Errorf("text %d: %+v", i, e)
+		}
+	}
+	if last := got[maxEmbedTexts]; last.Vector != nil || last.Tried {
+		t.Errorf("the text of the call that was not made: %+v", last)
+	}
+	if got, err := c.EmbedUnits(context.Background(), units[2:4]); err != nil || !got[0].Cached || !got[1].Cached {
+		t.Errorf("the vectors that arrived were not cached: %+v, %v", got, err)
+	}
+}
+
 // TestOpenForEmbeddingsOnly: an embedding model needs no chat model, and a
 // provider without embeddings is refused.
 func TestOpenForEmbeddingsOnly(t *testing.T) {

@@ -45,8 +45,8 @@ type Client struct {
 	// without structured output, and never the default: the newest Claude
 	// models refuse a forced tool choice.
 	CoerceViaToolUse bool
-	// Cache keeps answers by content hash, prompt version, operation and
-	// model; nil turns caching off.
+	// Cache keeps answers and vectors, see CacheKey; nil turns caching off. What
+	// is derived from a unit whose policy forbids it is not kept (see PolicyOf).
 	Cache *Cache
 	// DryRun counts the calls and bytes that would be sent, and sends
 	// nothing: every operation returns a NotSentError with CodeDryRun.
@@ -61,8 +61,8 @@ type Client struct {
 	mu       sync.Mutex
 	usage    Usage
 	provider io.Closer
-	// kind and baseURL say which provider this is, for the embeddings: a vector
-	// in the cache is of one provider, and Gemini is told what a text is for.
+	// kind and baseURL say which provider this is: what is in the cache is of
+	// one provider, and Gemini is told what an embedded text is for.
 	kind, baseURL string
 }
 
@@ -335,9 +335,10 @@ func (c *Client) run(ctx context.Context, p prompt, m material, accept func(raw 
 	if err != nil {
 		return fmt.Errorf("author: encode the %s request: %w", p.operation, err)
 	}
-	// The key holds the digest of the whole request, so everything the answer
-	// depends on is in it: the other units, the project, the current fields,
-	// the reasoning setting, the output limit and the way the schema is bound.
+	// The key holds the provider and the digest of the whole request, so
+	// everything the answer depends on is in it: the other units, the project,
+	// the current fields, the reasoning setting, the output limit and the way
+	// the schema is bound.
 	digest, err := llmclient.RequestDigest(req)
 	if err != nil {
 		return fmt.Errorf("author: digest of the %s request: %w", p.operation, err)
@@ -347,10 +348,14 @@ func (c *Client) run(ctx context.Context, p prompt, m material, accept func(raw 
 		PromptVersion: p.version,
 		Model:         c.Model,
 		ContentHash:   m.frame.SHA256,
-		Variant:       digest,
+		Variant:       c.variant(digest),
 	}
-	if c.Cache != nil {
-		if raw, ok := c.Cache.Get(key); ok && len(accept(raw)) == 0 {
+	cache := c.Cache
+	if m.policy.uncached {
+		cache = nil
+	}
+	if cache != nil {
+		if raw, ok := cache.Get(key); ok && len(accept(raw)) == 0 {
 			c.count(func(u *Usage) { u.CacheHits++ })
 			if c.DryRun {
 				return &NotSentError{Code: CodeDryRun, Message: "the answer is in the cache"}
@@ -381,8 +386,8 @@ func (c *Client) run(ctx context.Context, p prompt, m material, accept func(raw 
 	if len(violations) > 0 {
 		return &RefusedError{Operation: string(p.operation), Violations: violations}
 	}
-	if c.Cache != nil {
-		if err := c.Cache.Put(key, raw); err != nil {
+	if cache != nil {
+		if err := cache.Put(key, raw); err != nil {
 			c.count(func(u *Usage) { u.CacheErrors++ })
 		}
 	}
@@ -390,7 +395,7 @@ func (c *Client) run(ctx context.Context, p prompt, m material, accept func(raw 
 }
 
 // request builds the request of one call. Everything that reaches the model
-// is in it, which is why its digest is the cache key's Variant.
+// is in it, which is why its digest is in the cache key's Variant.
 func (c *Client) request(p prompt, m material) (llmclient.LlmRequest, error) {
 	block, err := contextBlock(m.frame.Tag, m.facts)
 	if err != nil {

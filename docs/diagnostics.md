@@ -15,7 +15,7 @@ beside it may. Tests, CI scripts and other programs match the code.
   in [`spec-findings.md`](spec-findings.md).
 - Two packages may use one word for the same thing; such a code is listed under each.
 
-884 codes in 22 packages.
+887 codes in 22 packages.
 
 ## Reading and validating a manifest
 
@@ -206,7 +206,8 @@ The diagnostics of `dkcp validate`, from the packages `document`, `manifest` and
 | `validity_unreadable` | warning | A unit was returned under include_all_temporal and its validity window cannot be read. Such a unit is never active, so no other request returns it. |  |
 | `index_unit_unknown` | warning | The index of the hybrid scorer has vectors for units that the manifest does not have. They are not used. |  |
 | `index_vector_stale` | warning | The intent, the triggers or the summary of units changed after their vectors were made. The vectors are not used, and the units are ranked by their words alone. |  |
-| `question_held_back` | warning | Questions of an evaluation with the hybrid scorer were not sent to the provider, because the manifest speaks against sending a unit that their case names. They were answered by words alone. |  |
+| `index_vector_denied` | warning | The index has vectors of units that the manifest now keeps out of an index, by a denial that no option lifts or a value that cannot be read. They are not used, and the units are ranked by their words alone. |  |
+| `question_held_back` | warning | Questions of an evaluation with the hybrid scorer were not sent to the provider, because the manifest speaks against sending a unit that a case with the question names. They were answered by words alone. |  |
 | `composition_cycle` | error | The includes lead back to a manifest that is being resolved (SPEC §3.11). | SPEC §3.11 |
 | `composition_too_deep` | error | A chain of includes is longer than the depth limit. | SPEC §3.11 |
 | `composition_too_many_includes` | error | The manifests of the composition declare more include entries than the limit. | SPEC §3.11 |
@@ -733,6 +734,8 @@ Why a unit was not sent to a model, why its answer was refused, and why a call f
 | `policy_missing` | - | The policy was not read from a manifest, so nobody knows what the unit declares. |  |
 | `read_denied` | - | No agent may load the content: authority.read is denied, indexing is none or denies read, or delegation.max_depth is 0. |  |
 | `summarize_denied` | - | No agent may summarize the unit: authority.summarize is denied, or indexing denies summarise. |  |
+| `index_denied` | - | No agent may add the unit to a searchable index: indexing is read-only or denies index. It holds a unit back from an index of vectors only. |  |
+| `cache_permanently_denied` | - | Nothing derived from the unit may be kept beyond the session: indexing denies cache-permanently. The file of an index is kept, so the unit has no vector in it. An answer about the unit is not cached. |  |
 | `approval_required` | - | A person must approve before an agent loads the content. |  |
 | `restriction_no_external_llm` | - | The restriction no-external-llm. The tool cannot know where the model of a client runs. |  |
 | `restriction_no_logging` | - | The restriction no-logging. The tool cannot prove what a provider logs. |  |

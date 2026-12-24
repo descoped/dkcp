@@ -257,7 +257,8 @@ func ceilingRank(u *manifest.Unit) int {
 }
 
 // isWithdrawn reports whether discovery says that what the unit describes is
-// gone.
+// gone. The unit carries its own value here, that of its root included (see
+// widened), so the block at the root is not asked.
 func isWithdrawn(u *manifest.Unit) bool {
 	return u.Discovery.Value().VerificationStatus.Value() == "deprecated"
 }

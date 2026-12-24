@@ -89,11 +89,11 @@ func (r *authorRun) heldOut() []string {
 // questionsAbout returns the questions of the tuning part that should reach the
 // unit and do not, and those it is found for wrongly, by the manifest with what
 // was kept so far. It is the one place that hands questions to a request, and
-// only a case that mayShow accepts passes it.
+// only a case that showable lets through passes it.
 func (r *authorRun) questionsAbout(id string) (missed []author.Missed, wrong []string) {
 	for i := range r.measured.Cases {
 		c := &r.measured.Cases[i]
-		if !r.mayShow(c.Case) {
+		if !r.shown[i] {
 			continue
 		}
 		expected := names(c.Case.Expect, id)
@@ -112,24 +112,40 @@ func (r *authorRun) questionsAbout(id string) (missed []author.Missed, wrong []s
 	return missed, wrong
 }
 
-// mayShow reports whether a request may have the question of a case: the case is
-// not held out, and every unit that the case names may be sent. Which question a
-// unit answers, or does not, says something about its content, as its intent
-// does, so the policy of the unit covers it.
-func (r *authorRun) mayShow(c *eval.Case) bool {
-	return !c.HeldOut() && mayAsk(r.all, c, r.maySend)
+// showable says for each case of the suite whether a request may have its
+// question: the case is not held out, and heldQuestions does not name the
+// question. It is worked out once for a run, because questionsAbout goes through
+// every case for every unit, and a tuning changes nothing that a policy reads.
+func (r *authorRun) showable(suite *eval.Suite) []bool {
+	held := heldQuestions(r.all, suite, r.maySend)
+	shown := make([]bool, len(suite.Cases))
+	for i := range suite.Cases {
+		c := &suite.Cases[i]
+		shown[i] = !c.HeldOut() && !held[eval.QuestionKey(c.Question)]
+	}
+	return shown
 }
 
-// mayAsk reports whether the question of a case may go to a provider: whether
-// every unit that the case names may be sent.
-func mayAsk(m *manifest.Manifest, c *eval.Case, maySend func(int) bool) bool {
-	units := m.Units.Value()
-	for i := range units {
-		if id := units[i].ID.Value(); (names(c.Expect, id) || names(c.NotExpect, id)) && !maySend(i) {
-			return false
+// heldQuestions returns the questions that may not go to a provider, by
+// eval.QuestionKey: those of the cases that name a unit that may not be sent.
+// Which question a unit answers, or does not, says something about its content,
+// as its intent does, so the policy of the unit covers it. The same question in
+// another case says the same.
+func heldQuestions(m *manifest.Manifest, suite *eval.Suite, maySend func(int) bool) map[string]bool {
+	units := map[string]bool{}
+	for i, u := range m.Units.Value() {
+		if !maySend(i) {
+			units[u.ID.Value()] = true
 		}
 	}
-	return true
+	isHeld := func(ref eval.UnitRef) bool { return units[ref.ID] }
+	held := map[string]bool{}
+	for i := range suite.Cases {
+		if c := &suite.Cases[i]; slices.ContainsFunc(c.Expect, isHeld) || slices.ContainsFunc(c.NotExpect, isHeld) {
+			held[eval.QuestionKey(c.Question)] = true
+		}
+	}
+	return held
 }
 
 func (r *authorRun) misrouted(id string) bool {
@@ -158,13 +174,18 @@ func (r *authorRun) rival(id string) *author.Rival {
 // orderForTuning puts the units that miss a question before those that are only
 // found wrongly: the right unit is to be found, and often that settles both.
 func (r *authorRun) orderForTuning() {
-	rank := func(unit *authorUnit) int {
-		if missed, _ := r.questionsAbout(unit.ID); len(missed) > 0 {
-			return 0
+	var missing, others []*authorUnit
+	for _, unit := range r.units {
+		if r.ctx.Err() != nil {
+			return
 		}
-		return 1
+		if missed, _ := r.questionsAbout(unit.ID); len(missed) > 0 {
+			missing = append(missing, unit)
+		} else {
+			others = append(others, unit)
+		}
 	}
-	slices.SortStableFunc(r.units, func(a, b *authorUnit) int { return cmp.Compare(rank(a), rank(b)) })
+	r.units = append(missing, others...)
 }
 
 // judge decides about the terms that a model proposed for a unit: they are
