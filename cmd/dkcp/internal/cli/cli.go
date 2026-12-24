@@ -65,6 +65,7 @@ func commands() []*Command {
 		queryCommand(),
 		signCommand(),
 		statsCommand(),
+		syncCommand(),
 		validateCommand(),
 		verifyCommand(),
 		versionCommand(),

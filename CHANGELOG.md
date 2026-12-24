@@ -385,7 +385,7 @@ All notable changes to this project are recorded here. The format follows
   `hints.size_bytes`, `hints.token_estimate`, the root `hints.total_token_estimate` and `hints.unit_count`, and
   `updated` when something else changed. `NewPlan` lists the changes and `Plan.Apply` returns the new bytes; nothing is
   written to disk. Every other byte stays, and a second run changes nothing. All 27 hashes of the specification's own
-  manifest are reproduced. The `dkcp sync` command is not there yet.
+  manifest are reproduced.
 - `sync` never writes `validated`. A unit whose declared hash did not match is marked `x-dkcp-review: changed`; one
   whose marker has an unknown value is left as it is, so the mismatch stays visible. A
   measured token estimate is never overwritten. A unit whose file cannot be used, or that a limit left out, keeps its
@@ -469,3 +469,8 @@ All notable changes to this project are recorded here. The format follows
   and compositions with the reference tools. Every difference names the finding that explains it; an unclassified
   difference, and a classified one that no longer occurs, make the command fail.
 - Findings IR1 to IR5, and the proposed pairs `references/forward-reference` and `deprecated/without-successor`.
+- `dkcp sync`: prints what `sync` would change, one line for each field with the old and the new value, and exits
+  with 1 when there is something. `--write` replaces the file through a temporary file and a rename and keeps its
+  permission bits. Nothing is written over a file that changed in the meantime (`file_changed`), a read-only file
+  (`write_failed`) or a symbolic link to a file outside the directory (`link_leaves_directory`). A signature file that
+  the change makes stale gives the warning `signature_stale`.

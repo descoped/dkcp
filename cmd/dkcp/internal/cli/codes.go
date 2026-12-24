@@ -27,6 +27,14 @@ const (
 	CodeFileExists = "file_exists"
 	// CodeWriteFailed: a file could not be created, written or renamed.
 	CodeWriteFailed = "write_failed"
+	// CodeLinkLeavesDirectory: the manifest is a symbolic link to a file that
+	// is not in the directory the manifest was named in. The commands that
+	// compare a manifest with its files, or write it, do not take one.
+	CodeLinkLeavesDirectory = "link_leaves_directory"
+	// CodeFileChanged: the manifest was changed by something else between
+	// the moment the command read it and the moment it would have replaced
+	// it, so nothing was written.
+	CodeFileChanged = "file_changed"
 	// CodeOutputInHashedUnit: the file the sign command would write lies
 	// inside the content of a unit that declares a content_hash, or is that
 	// content. Writing it would make the hash wrong straight after signing.

@@ -66,7 +66,7 @@ var sources = []source{
 	{dir: "query", title: "Queries",
 		about: "Why the `query` package refuses a request, leaves a unit out, or matched it: `dkcp query`. Its warnings are in the first list."},
 	{dir: "sync", title: "Computed fields",
-		about: "Why the `sync` package changes a field. No command prints them yet. Its refusals and warnings are in the first list."},
+		about: "Why `dkcp sync` changes a field. Its refusals and warnings are in the first list."},
 	{dir: "scaffold", title: "Scaffolds",
 		about: "Why the `scaffold` package leaves a file out, or has no manifest to give."},
 	{dir: "yamledit", title: "Edits of a YAML file",
