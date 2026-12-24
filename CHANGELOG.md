@@ -10,11 +10,6 @@ All notable changes to this project are recorded here. The format follows
 
 - Documentation: a page for each topic in `docs/`, with an index in `docs/README.md`. `README.md` is short and links to
   them.
-- `dkcp mcp` refuses an `--allowlist` file in the directory of the manifest (`allowlist_in_manifest_tree`), as `render`,
-  `query` and `federation` do. The author of the manifest could otherwise choose the keys that it is trusted with.
-- `dkcp federation` no longer prints that the manifest itself is refused when only a declared manifest is.
-- `dkcp draft` on an accepted unit changes nothing when the generated fields are the ones the unit has. It used to mark
-  the unit as a draft again. `dkcp help eval generate` prints the help of `dkcp eval generate`.
 - `dkcp help`: the summary of each command uses the established terms, such as "test questions" and "embedding". No
   command, flag, code or JSON field changed.
 - The Apache License 2.0 (`LICENSE`). Every archive and package holds the file, and the packages name it.
