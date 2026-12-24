@@ -10,7 +10,7 @@ no model, and reads files only through a loader (`RootLoader`, over `os.Root`).
 
 Each entry below is a place where the text contradicts itself, an RFC and the text differ, or the text is silent
 and a choice had to be made. Each gives the evidence, what dkcp does, the rule it rests on, the proposed spec
-change and the case that pins it. They are K1 to K20 in section 16 of
+change and the case that pins it. They are K1 to K25 in section 16 of
 [`docs/spec-findings.md`](../spec-findings.md).
 
 The rule behind most choices is R3: a field that limits or grants must never become more permissive through
@@ -21,7 +21,7 @@ checked is treated as the restrictive case.
 
 | # | Finding | Chosen | Relation |
 |---|---|---|---|
-| K1 | The suite has no fixture for composition | A case format and 53 cases | adds to C1, C2 |
+| K1 | The suite has no fixture for composition | A case format and 68 cases | adds to C1, C2 |
 | K2 | The prefix separator is `:` in the spec and `/` in RFC-0014; `as` has no grammar; a prefixed id is outside the id pattern | `:`; the id pattern for `as`; prefixes stack | adds to P5 |
 | K3 | References inside an included manifest under a prefix | Every reference to a unit id takes the prefix; aliases do not, and a collision of aliases is reported | new |
 | K4 | A collision between two includes: silent or not, and where the winner stands | Later wins, a warning, the later position; a diamond is silent | answers RFC-0014 open question 3 |
@@ -41,6 +41,11 @@ checked is treated as the restrictive case.
 | K18 | A manifest that only composes | Needs no units of its own | settles P4 |
 | K19 | The computed root hints after composition | Carried only when they hold for the composed units | new |
 | K20 | Whether the namespace of a prefix is closed | A prefix belongs to one manifest; anything else is an error | adds to K2, K3 |
+| K21 | A ceiling reads a value by who stated it, and a composed unit has one place for a default and a statement | Every accessor gives the answer of the unit's own manifest; unreadable stays unreadable | adds to K6 |
+| K22 | For which units a root statement speaks, and which of two statements about attestation holds | For every unit a manifest declares or passes on; the statements must be the same | adds to K7 |
+| K23 | An override can widen through a field it is not obviously about | Reported like the others | adds to K8 |
+| K24 | An override with a limit that cannot be read | An error | adds to K8, K17 |
+| K25 | A unit that cannot be read | An error | adds to V13, K17 |
 
 ## 2. The entries
 
@@ -52,12 +57,12 @@ checked is treated as the restrictive case.
   `integrity` and recursion at Level 2, and C15 and C17 (`SPEC.md:4755-4760`, `:4767-4772`) are conformance
   requirements. None has a test in the suite.
 - **What dkcp does.** `TestConformanceUpstreamComposition` finds every upstream fixture with a root composition
-  block and asserts the totals: 0 passed, 0 failed, 0 skipped. `conformance/proposed/composition/` holds 53 cases
+  block and asserts the totals: 0 passed, 0 failed, 0 skipped. `conformance/proposed/composition/` holds 68 cases
   in a directory-per-case format that keeps the keys of the validation pairs (`valid`, `unit_count`, `values`,
   `warnings`), so a runner that composes before it validates can run them.
 - **Rule.** R4: every MUST a test.
-- **Proposed spec change.** Adopt the format and the nine cases that pin the text as it is; decide the 44 open
-  ones.
+- **Proposed spec change.** Adopt the format and the nine cases that pin the text as it is; decide the 57 open
+  ones and the two that depart from the text (K15).
 - **Cases.** `order-includes-overrides-excludes-local`, `override-replaces-field-and-inherits`,
   `override-and-exclude-of-unknown-id-warn`.
 
@@ -94,7 +99,9 @@ checked is treated as the restrictive case.
   exclude (`SPEC.md:1724`), and may hold no colon (`SPEC.md:1709`). An alias must be unique "after composition
   resolution" (`SPEC.md:1714-1715`), so two files that are right on their own can collide, and so can one file under
   two prefixes. `composition_alias_collision`, a warning, names both units and the file of the first. The alias
-  stays on both.
+  stays on both. `RFC-0023:372-373` says the opposite: "Namespace prefixes (`as`) apply to aliases: if a source is
+  included with `as: upstream`, alias `foo` becomes `upstream/foo` in the composed result". The text of the spec wins
+  over an RFC, and its pattern for an alias allows neither a slash nor a colon.
   A consumer that looks the alias up in the composed manifest finds, by the tie-break of `SPEC.md:1716-1719`, the
   unit with that id if there is one, else the unit that declares the alias first. Included units stand in the order
   of the includes and local units last, so for an alias the earlier include wins and the composing manifest loses,
@@ -108,7 +115,8 @@ checked is treated as the restrictive case.
   of this entry said that the prefix on every reference is enough for that. It is not: another file could supply a
   unit under the same prefix. K20 closes the prefix. Without a prefix the ids are merged flat and a dangling
   reference may come to name a unit of another file; RFC-0014:86-87 leaves that to the author.
-- **Proposed spec change.** List the fields that are rewritten with the id, and say that aliases are not. Say that
+- **Proposed spec change.** List the fields that are rewritten with the id, and say that aliases are not, and correct
+  `RFC-0023:372-373`. Say that
   the tie-break between colliding aliases follows the order of the units in the composed manifest. Say that the
   relationships of an included manifest are carried.
 - **Cases.** `prefix-references-rewritten`, `alias-of-two-includes-warns`, `relationships-that-differ-are-kept`.
@@ -159,7 +167,8 @@ checked is treated as the restrictive case.
   consumer can apply them to an included unit. The blocks that describe the serving source (`trust`, `auth`,
   `payment`, `rate_limits`, `serving` and the rest of the root) are the composing manifest's. For every value the
   manifest model can compute for a unit, the composed manifest gives the value the declaring manifest gives
-  (`TestDefaultsAreResolvedWhereAUnitIsDeclared`, 16 root pairs).
+  (`TestDefaultsAreResolvedWhereAUnitIsDeclared`, 16 root pairs). **Correction.** That was not so for the sensitivity
+  under a ceiling and for values that cannot be read; K21 is the rule and its test.
 - **Rule.** R3. By the RFC's proposal a composing root with `authority: {modify: initiative}`, `indexing: open` or
   `compliance: {sensitivity: public}` grants that to every unit of every include that left the field out, and a
   unit that declared no sensitivity (unknown, `SPEC.md:2813-2814`) becomes `public`. Writing the values onto the units
@@ -178,21 +187,21 @@ checked is treated as the restrictive case.
   `external_relationships` refer to. The text says nothing of them.
 - **What dkcp does.** If an included manifest requires attestation, a restricted unit of it is in the result, and
   the composing manifest does not keep the requirement, the composition fails: `composition_attestation_lost`.
-  The composing manifest keeps it when it requires attestation itself, with a flag that can be read, and admits no
-  attester the included manifest does not: each of its `trusted_providers` is one of the included manifest's, and
-  its `attestation_url`, if it has one, is the same. The author states the requirement in the composing manifest,
+  What it takes to keep it, and for which units a manifest speaks, is K22. The author states the requirement in the composing manifest,
   or excludes the unit. The other statements are named in
   one warning for each manifest that still has a unit in the result (`composition_root_not_carried`); an audit
   flag that the composing manifest also sets, and a scale equal to the composing manifest's, are not lost and are
   not named. `external_depends_on` of an included
-  unit is dropped with the warning `composition_external_dropped`: the id it uses could name another manifest in
+  unit, or written by an override of an included manifest, is dropped with the warning
+  `composition_external_dropped`: the id it uses could name another manifest in
   the composing file.
 - **Rule.** R3: attestation is a gate on restricted units, and dropping it opens them. The audit flags and the
   authority ceilings are not gates this package can transfer, so they are reported and not guessed.
 - **Proposed spec change.** Say what composition does with each root block. At the least: "A composing manifest
   MUST state every `agent_requirements` and `audit` requirement of the manifests it includes; a validator MUST
   reject a composition that drops one."
-- **Cases.** `attestation-requirement-lost`, `attestation-requirement-kept`, `root-statements-not-carried`.
+- **Cases.** `attestation-requirement-lost`, `attestation-requirement-kept`, `root-statements-not-carried`,
+  `external-dependency-of-an-override-dropped`.
 
 ### K8. Overrides: what a field is, and widening
 
@@ -202,15 +211,15 @@ checked is treated as the restrictive case.
   limit on what an override may change: `access: public` on a restricted unit of another team's manifest is "any
   unit field".
 - **What dkcp does.** A field is a top-level field of the unit, and a block is replaced as a whole. Overrides are
-  applied in order, so a later one wins; the `id` never changes. A field of the unit model that is written with a
-  value of the wrong type replaces only when it is a limiting field, which then reads as its most restrictive
-  value; a describing field keeps the unit's own value. A `path` written on an override is relative to the file
+  applied in order, so a later one wins; the `id` never changes. A describing field that is written with a value of
+  the wrong type keeps the unit's own value; a limiting field is an error (K24). A `path` written on an override is relative to the file
   the override is in. When an override makes a unit more permissive than its manifest declares it, the override is
   applied and the warning `composition_override_widens` names the unit, the fields and the declaring manifest. The
   fields compared are `access`, `sensitivity`, each `authority` action, `load_eligible`, `indexing`, the
   `delegation` constraints, the `compliance` lists (a regulation or restriction removed, any change to
-  `data_residency`), `not_for_strict` and the entries of a strict `not_for`, the age limit of `freshness_policy` and
-  the validity window. A sensitivity or an indexing permission declared where the
+  `data_residency`), `not_for_strict` and the entries of a strict `not_for`, the age limit of `freshness_policy`,
+  the validity window, and those of K23. An override of `payment` or `rate_limits` is not reported, on purpose: what a
+  unit costs says nothing about who may read it. A sensitivity or an indexing permission declared where the
   unit had none counts as wider: a unit without them is of unknown sensitivity and declares no permission
   (`SPEC.md:2813-2814`, `:2508-2509`). A bound that the unit declared and the override replaces
   (`action_scope`, `authority_level`, `charter`, `steps`, `visibility`, `auth`, `auth_scope`,
@@ -252,7 +261,8 @@ checked is treated as the restrictive case.
   (`composition_too_large`), besides the document limits on each file. A unit, a relationship, a reference and an alias
   count every time they are merged into a manifest: ten includes per level over five levels multiply a leaf by
   100,000, so a count of files or of bytes read does not bound the result. A manifest reached by two paths is read and
-  composed once. Ten thousand includes of one file are refused at the fifty-first entry; a diamond twenty wide reads
+  composed once. No limit counts an override: the work of all of them is linear in the bytes read, and the context is
+  checked for each, so a deadline ends a run in the middle of a file. Ten thousand includes of one file are refused at the fifty-first entry; a diamond twenty wide reads
   the shared file once.
 - **Rule.** Bounded input (P7). A limit that is passed in silence would give a manifest without the
   deeper files, and with them their excludes and overrides, so each limit is an error.
@@ -286,7 +296,9 @@ checked is treated as the restrictive case.
   regular files only. The `path` of an included unit is relative to its own manifest. In the composed manifest it
   is rewritten to be relative to the composing manifest, which gives `../platform/docs/deploy.md` for a sibling
   include and an absolute URL for a remote one: neither can be opened as a file under the composing manifest's
-  directory by a consumer that does not know about composition. `Provenance` keeps the path as written and the
+  directory by a consumer that does not know about composition. A file name such as `./a:b.md` keeps its `./`, without
+  which it would begin with a scheme, and the path of a remote unit that is no URL reference (`docs/100%.md`) is
+  encoded into the URL. `Provenance` keeps the path as written and the
   manifest it is relative to, and `Result.Location` gives the file. A remote manifest cannot include a local file,
   whatever the loader would resolve the reference to.
 - **Rule.** P6 and R3: the boundary is the root the consumer was given, and a consumer that does not know about
@@ -294,7 +306,7 @@ checked is treated as the restrictive case.
 - **Proposed spec change.** "A relative `source` is resolved against the manifest that declares it. A consumer
   MUST refuse a source outside the root it was given. The `path` of an included unit is relative to the manifest
   that declares the unit."
-- **Cases.** `source-relative-to-declaring-manifest`, `source-leaves-the-root`.
+- **Cases.** `source-relative-to-declaring-manifest`, `source-leaves-the-root`, `path-with-a-colon-stays-a-file`.
 
 ### K13. Remote sources
 
@@ -383,7 +395,9 @@ checked is treated as the restrictive case.
   value. Its units are not part of the result." If the units are to stay: say which of their fields a consumer
   may still use, and what a later-wins collision between a failed unit and a verified one gives.
 - **Cases.** `integrity-hash-mismatch-fails`, `integrity-one-pin-fails`; with the option,
-  `integrity-failed-include-kept-as-pointer` and `integrity-failed-include-not-kept-without-prefix`.
+  `integrity-failed-include-kept-as-pointer` and `integrity-failed-include-not-kept-without-prefix`. The text settles
+  the outcome of the first and the third, and both depart from it on purpose. They have `_departs` and not `_open`, and
+  are counted apart.
 
 ### K16. Unverified includes, recursion and trust
 
@@ -507,6 +521,100 @@ checked is treated as the restrictive case.
   `namespace-one-manifest-by-two-paths`, `namespace-same-string-from-two-parents-refused`,
   `namespace-local-unit-added-refused`, `namespace-local-unit-replaces`, `namespace-prefix-equal-to-an-id`,
   `namespace-flat-include-shares-ids`.
+
+### K21. The sensitivity under a ceiling, and values that cannot be read
+
+- **Evidence.** The precedence of `SPEC.md:3102-3116` is the unit's `visibility.default`, the unit's `sensitivity`, the
+  root `compliance.sensitivity`. For a `visibility` block at the root the text says two things (Q8), and
+  `manifest.SensitivityForCeiling` takes the higher of the root default and what the unit states. So the answer depends
+  on who stated a value. K6 writes the defaults of the root onto the unit, and there the two are one field: a unit with
+  `sensitivity: restricted` under a root `visibility: {default: public}` became `public` under a ceiling. The other way
+  round, a root `compliance: {sensitivity: restricted}` raised a unit that states `public`. And a level that cannot be
+  read, which is above every ceiling, was written as its label `restricted`, which a ceiling of `restricted` admits.
+- **What dkcp does.** For every accessor of package `manifest` that takes a unit, the composed manifest gives the answer
+  that the unit's own manifest gives, unless an override that is reported changed it. `Manifest.WithRootDefaults` writes
+  the defaults. A value is written as it was written, readable or not. The unit remembers, in memory, which visibility
+  block and which compliance sensitivity came from the root. The mark is the value itself: an override that replaces the
+  block replaces the mark with it.
+- **What it does not give.** The manifest format has no field for the mark. A composed manifest that is written to a file
+  and parsed again has the defaults as statements of the unit.
+- **The exception.** `auth`, `payment` and `rate_limits` describe the source that serves the manifest (K6). A unit whose
+  own manifest has none takes those of the composing manifest.
+- **Rule.** R3 and R5: composition does not change what is said about a unit.
+- **Proposed spec change.** "The root defaults of an included manifest keep their place in the precedence of §4.16."
+  And a form for a tool that writes a composed manifest to a file.
+- **Tests.** `TestEveryAccessorAnswersAsInTheOwnManifest` finds the accessors by reflection and compares 9,000 random
+  compositions, with unreadable values in every field.
+- **Cases.** `ceiling-stated-sensitivity-before-root-visibility`, `ceiling-stated-sensitivity-before-root-compliance`,
+  `ceiling-unreadable-sensitivity-stays-unknown`.
+
+### K22. Whose units a root statement is about, and two different statements about attestation
+
+- **Evidence.** A manifest may declare no unit and only compose (K18). Composed on its own, its root applies to the units
+  it includes. Nothing says that this still holds when a third manifest includes it. Nothing says either what holds when
+  the included and the composing manifest both require attestation and name different `trusted_providers` (`SPEC.md:352`),
+  another `attestation_url` (`:353`) or another `attestation_jwks` (`:354`, the trust anchor for the answers of the URL).
+- **What dkcp does.** A manifest speaks for the units it declares and for those it passes on, on every path by which a
+  unit arrives. `Provenance.Through` lists the manifests a unit passed through. An included manifest that supplies a
+  restricted unit in either way and says anything about attestation must find the same in the composing manifest: a
+  readable `require_attestation: true` when it requires attestation itself, the same set of providers, the same URL and
+  the same key set, absent where they are absent. Otherwise, and when one of them cannot be read, the composition fails
+  with `composition_attestation_lost`. An included manifest that says nothing about attestation is content with whatever
+  the composing manifest requires. The other root statements (K7) are named in a warning, also for a manifest in the
+  middle, and one that cannot be read counts as one that binds.
+- **Rule.** R3. A shorter list of providers looks stricter and is refused as well: the author of the included manifest
+  chose whom to trust, and a list is not a limit on another list when only one of them can be carried.
+- **Proposed spec change.** "The root statements of a manifest hold for every unit of its composed result. A composing
+  manifest MUST state the same `agent_requirements` as each manifest that supplies a restricted unit."
+- **Tests.** `TestThrough`, `TestReviewAttestationOfAComposingIncludeIsLost`, `TestReviewAttesterListIsLost`,
+  `TestReviewAttestationKeySetIsReplaced`.
+- **Cases.** `attestation-required-by-a-manifest-in-the-middle`, `root-statements-of-a-manifest-in-the-middle`,
+  `attestation-other-providers-refused`, `attestation-other-key-set-refused`, `attestation-same-statement-kept`.
+
+### K23. Overrides that widen through another field
+
+- **Evidence.** K8 asks for a report when an override makes a unit more permissive. Some fields do that for another one:
+  a `visibility` block comes before the unit's `sensitivity` (`SPEC.md:3114-3116`) and a condition in it can grant an
+  `authority`; a unit is not selected while its `superseded_by` successor is active (`:3562-3566`); `on_stale: block`
+  stops a stale unit where the default only warns (`:1077`).
+- **What dkcp does.** `composition_override_widens` also reports: a lower or newly known sensitivity under a ceiling,
+  named `sensitivity`; `superseded_by` removed or changed; a weaker `on_stale` (block, degrade, warn); a reader added to
+  `audience`; a `kind` that is invoked (or unknown) made one that is read; `deprecated` switched off. `visibility` is
+  named without a verdict where the unit had a block, and where it had none and the override writes conditions.
+- **Rule.** R3, as for K8: applied, and never in silence.
+- **Proposed spec change.** Name the fields whose loosening a tool must report, with the order of each.
+- **Tests.** `TestReviewOverrideWidensWithoutAReport`, `TestOverrideWidens`, `TestUnreportedOverrideLoosensNothing`.
+- **Cases.** `override-visibility-lowers-the-ceiling`, `override-removes-a-successor`.
+
+### K24. An override with a limit that cannot be read
+
+- **Evidence.** `SPEC.md:1253` replaces "any unit field declared here". Nothing says what `requires_capabilities: admin`
+  (text, not a list) or `access: secret` on an override does. "Unknown `sensitivity` values MUST be silently ignored by
+  parsers" (`:2816`) is about a unit, where an ignored value leaves the sensitivity unknown. On an override it would
+  leave the value of the included unit, which may be `public`.
+- **What dkcp does.** `composition_entry_malformed`, an error, when a field that limits is written with a value that
+  cannot be read in full: the wrong type at any depth, a list with an entry that cannot be read, text outside the
+  vocabulary of the field (a permission of a custom action too, but not an `x-` extension field, §13), a validity bound
+  or a `validated` that is no date, a `content_hash` that is no digest. The fields are those of K8 and K23. Unknown text
+  as a `kind` is legal and is applied. A describing field that cannot be read counts as not written (§2.1).
+- **Rule.** R3, as in K17. The first version read such a value as the most restrictive one. That is no limit the author
+  wrote, and for a field without a most restrictive value it was left out.
+- **Proposed spec change.** "An override whose value for a limiting field cannot be read is a manifest error."
+- **Tests.** `TestUnreadableLimitOnAnOverride`, `TestLimitingFieldsMustBeReadableOnAnOverride`.
+- **Cases.** `override-with-an-unreadable-limit-refused`, `override-with-an-unreadable-description-ignored`.
+
+### K25. A unit that cannot be read
+
+- **Evidence.** V13 and K17 are about lists of the manifest and of the composition block. For `units` of a manifest that
+  takes part in a composition nothing is said. An entry that is text, or a `units` that is a mapping, is an error of that
+  file on its own; composed, the unit was gone and the composed manifest valid.
+- **What dkcp does.** `composition_entry_malformed`, an error, for each manifest of the composition. A manifest without a
+  composition block is returned as written, and the validator reports it. `relationships` that cannot be read are named in
+  `composition_root_not_carried`: they limit nothing.
+- **Rule.** R3: a local unit replaces an included one (K5), and the one that is missing may have been the stricter.
+- **Proposed spec change.** "A list of units that cannot be read in full fails the composition."
+- **Tests.** `TestReviewUnreadableUnitsAreLeftOut`, `TestUnreadableRelationshipsAreReported`.
+- **Case.** `unit-that-is-no-mapping-refused`.
 
 ## 3. What was not decided here
 

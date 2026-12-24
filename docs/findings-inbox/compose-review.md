@@ -4,7 +4,10 @@ A review of the package as it was on `main` at `65c992d`, by a reviewer who did 
 in the spec at tag `v0.34.0`; `RFC-0014:n` and `RFC-0023:n` are lines of the RFC files at the same tag; `K-n` is an
 entry in section 16 of [`spec-findings.md`](../spec-findings.md). No reference implementation was read or run.
 
-Every entry R1 to R13 is **confirmed**: a test in [`compose/review_test.go`](../../compose/review_test.go) fails
+**Every finding is fixed.** The last line of each entry says where and which test holds it. The entries describe the
+package as it was reviewed, and so do the line numbers in them.
+
+Every entry R1 to R13 is **confirmed**: a test in [`compose/review_test.go`](../../compose/review_test.go) failed
 because of it. For each one a small fix was tried through `go test -overlay`; the result is under
 [The fixes that were tried](#the-fixes-that-were-tried). R14 to R17 have no test: they are about documents and
 about tests. The model and the tests that pass are in
@@ -60,6 +63,10 @@ about tests. The model and the tests that pass are in
   after composition (R1 and R2 together) and 17 above it (R3).
 - **Fix.** When the unit has no visibility block and states a sensitivity, write the root block with its `default`
   set to what `SensitivityForCeiling` gives for the unit in its own manifest.
+- **Fixed in** `4da6ca6` and `b3fa0e1`: the root block is carried as written and the unit remembers that it is a default
+  (`Manifest.WithRootDefaults`); the text of the fix above would have changed what `EffectiveVisibility` answers. Test:
+  `TestReviewRootVisibilityLowersASensitivity`, `TestEveryAccessorAnswersAsInTheOwnManifest`,
+  `TestWithRootDefaultsRemembersWhoStatedAValue`, and in `render` `TestComposedSensitivityDecidesTheRender`.
 
 ### R2. A sensitivity that cannot be read becomes a known `restricted`
 
@@ -74,6 +81,8 @@ about tests. The model and the tests that pass are in
 - **Fix.** Write the root value as written, not its reading. The reading is applied again by every consumer. A
   compliance block that is not a mapping needs an unreadable `sensitivity` beside the fields taken from the root;
   `manifest` has no exported way to make one and needs it.
+- **Fixed in** `4da6ca6` and `b3fa0e1`: every value is carried as written, readable or not. Test:
+  `TestReviewUnreadableSensitivityBecomesKnown`, `TestEveryAccessorAnswersAsInTheOwnManifest`.
 
 ### R3. A root `compliance.sensitivity` raises the sensitivity that a unit states itself
 
@@ -84,6 +93,8 @@ about tests. The model and the tests that pass are in
 - **Why.** By `SPEC.md:3105-3112` the unit's `sensitivity` comes before the root's `compliance.sensitivity`. Two values
   on one unit are the higher of the two.
 - **Fix.** Do not write the root's `compliance.sensitivity` onto a unit that states `sensitivity`.
+- **Fixed in** `4da6ca6` and `b3fa0e1`: with R1: an inherited `compliance.sensitivity` is read as the default of the
+  root. Test: `TestReviewRootComplianceRaisesASensitivity`, `TestReviewCeilingIsKeptByComposition`.
 
 ### R4. The root statements of an included manifest that itself only composes are lost
 
@@ -100,6 +111,10 @@ about tests. The model and the tests that pass are in
 - **Fix.** Count a unit for every manifest it passed through, not only for the one that declares it. The fix that was
   tried takes the units of `composer.done[idx]`. It may count a unit that reached the result by another path, which
   refuses too much; a list of the manifests in `Provenance` is exact.
+- **Fixed in** `b3fa0e1`: `Provenance.Through` lists the manifests a unit passed through, on every path, and each is
+  judged. The other root statements stay warnings (K7). Test: `TestReviewAttestationOfAComposingIncludeIsLost`,
+  `TestReviewRootStatementsOfAComposingIncludeAreLost`, `TestThrough`, `TestUnreadableRootStatementIsReported`, and in
+  `render` `TestComposedAttestationIsNotLost`.
 
 ### R5. The list of attesters can be dropped
 
@@ -111,6 +126,8 @@ about tests. The model and the tests that pass are in
   not matching SHOULD be refused access to restricted units." K7 says that a unit that gets a wider set of attesters
   fails the composition.
 - **Fix.** Fail when the included manifest names a provider or a URL and the composing one names neither.
+- **Fixed in** `b3fa0e1`: the providers must be the same set, and the URL the same text; a shorter list is an error too.
+  Test: `TestReviewAttesterListIsLost`, `TestAttestationLost`.
 
 ### R6. The key set of the attestation URL can be replaced
 
@@ -119,6 +136,8 @@ about tests. The model and the tests that pass are in
 - **Result.** The composition succeeds. `SPEC.md:354` makes the key set the trust anchor for the answers of the URL,
   so the composing manifest decides who can sign an attestation for the included units.
 - **Fix.** With an `attestation_url` in the composing manifest, `attestation_jwks` must be equal too, absent included.
+- **Fixed in** `b3fa0e1`: `attestation_jwks` must be the same, with or without a URL. Test:
+  `TestReviewAttestationKeySetIsReplaced`, `TestAttestationLost`.
 
 ### R7. Five kinds of override make a unit more permissive and are not reported
 
@@ -137,6 +156,9 @@ about tests. The model and the tests that pass are in
 - **Why it matters.** K8 lets an override widen and gives one condition: "never in silence".
 - **Fix.** Compare `SensitivityForCeiling` besides the label; compare `superseded_by` and `on_stale`; name
   `visibility` whenever an override writes it.
+- **Fixed in** `b3fa0e1`: the five are reported, and so are a reader added to `audience`, a `kind` that is invoked made
+  one that is read, and `deprecated` switched off. Test: `TestReviewOverrideWidensWithoutAReport`, `TestOverrideWidens`,
+  `TestUnreportedOverrideLoosensNothing`.
 
 ### R8. A limit that an override writes with an unreadable value is left out
 
@@ -151,6 +173,9 @@ about tests. The model and the tests that pass are in
   manifest say nothing.
 - **Fix.** The rule of K17: an override that writes a bound which cannot be read is `composition_entry_malformed`. This
   should hold for every field of `uncompared` and for `not_for` and `not_for_strict`.
+- **Fixed in** `b3fa0e1` and `82ff245`: an error for every field that limits, also for text outside a vocabulary and for
+  a field inside a block. Test: `TestReviewUnreadableLimitOnAnOverrideIsDropped`, `TestUnreadableLimitOnAnOverride`,
+  `TestLimitingFieldsMustBeReadableOnAnOverride`.
 
 ### R9. `external_depends_on` of an override in an included manifest is carried and captured
 
@@ -163,6 +188,7 @@ about tests. The model and the tests that pass are in
   that K7 drops the field for.
 - **Fix.** Drop the field, with `composition_external_dropped`, when an override of any manifest but the entry one
   writes it.
+- **Fixed in** `b3fa0e1`: as proposed. Test: `TestReviewExternalDependencyOfAnOverrideIsCaptured`.
 
 ### R10. Units that cannot be read are left out, and the composed manifest is valid
 
@@ -175,6 +201,9 @@ about tests. The model and the tests that pass are in
   dropped entry of the composing manifest's own list survives into the validation.
 - **Also.** `relationships` that cannot be read are lost in the same way.
 - **Fix.** `checkList` for `units` in `mergeLocal`, as K17 does for the lists of the composition block.
+- **Fixed in** `b3fa0e1`: as proposed; `relationships` that cannot be read are named in a warning. Test:
+  `TestReviewUnreadableUnitsAreLeftOut`, `TestUnreadableRelationshipsAreReported`, and in `render`
+  `TestComposedUnreadableUnitsGiveNoRender`.
 
 ### R11. The work of the overrides grows with their number times the size of the unit
 
@@ -194,6 +223,8 @@ about tests. The model and the tests that pass are in
   not end it.
 - **Fix.** Copy the unknown fields of a unit once for each merge, as is done for `Overridden`; compare a list only when
   it is another list; check the context in the loop.
+- **Fixed in** `b3fa0e1`: as proposed. Test: `TestReviewOverridesCostQuadraticWork`, `TestManyOverridesOfOneLargeUnit`,
+  `TestCancelledInTheLoops`.
 
 ### R12. `./a:b.md` becomes `a:b.md`
 
@@ -203,6 +234,7 @@ about tests. The model and the tests that pass are in
 - **Result.** The composed path is `a:b.md`. `validate` with a root refuses it with `path_has_scheme`. The composed
   manifest is refused although both parts are sound.
 - **Fix.** Put `./` in front when the joined path begins with a scheme.
+- **Fixed in** `b3fa0e1`: as proposed. Test: `TestReviewPathWithAColonBecomesAScheme`.
 
 ### R13. The path of a remote unit can come to name a local file
 
@@ -212,6 +244,8 @@ about tests. The model and the tests that pass are in
   composition opens that file beside `knowledge.yaml`. `doc.go` says that it "does not open another one in its place".
   `Result.Location` gives nothing. No diagnostic.
 - **Fix.** Escape the path (`url.URL{Path: ...}`) in `rebase` and in `Location`, or refuse the include.
+- **Fixed in** `b3fa0e1`: the path is encoded, in the composed path and in `Location`. Test:
+  `TestReviewRemotePathNamesALocalFile`.
 
 ### R14. K3 does not record that RFC-0023 says the opposite about aliases
 
@@ -221,6 +255,9 @@ about tests. The model and the tests that pass are in
 nor a colon. The contradiction is evidence for the proposed spec change and is not recorded, against rule 2 of the
 project. **Fix.** Name `RFC-0023:372-373` in K3 and in `alias-of-two-includes-warns`.
 
+- **Fixed in** the documents: K3, [`compose.md`](compose.md) and the case name `RFC-0023:372-373`. Test: `_spec` of
+  `alias-of-two-includes-warns`.
+
 ### R15. That an override of `audience` or `payment` is not reported is decided in a test only
 
 An override may turn `audience: [human]` into `[human, agent]`, or a `payment` tier into `free`. Both are applied and
@@ -228,6 +265,10 @@ neither is reported. `SPEC.md:3565` calls a unit "audience/access-eligible", and
 what an agent is shown (`SPEC.md:4075`). The reason for the choice, that `access` and not `audience` says who may read,
 is good, and it stands only in `describingFields` in `compose/fields_test.go`. K8 lists the fields that are reported and
 does not say that these two are left out on purpose. **Fix.** One sentence in K8.
+
+- **Fixed in** `b3fa0e1` and the documents: an added reader is now reported (R7), because the invariant of the fix
+  counts `audience`; K8 says that `payment` and `rate_limits` are not, on purpose. Test: `TestOverrideWidens`,
+  `TestEveryUnitFieldIsClassified`.
 
 ### R16. Rules that no test holds
 
@@ -244,11 +285,14 @@ does not say that these two are left out on purpose. **Fix.** One sentence in K8
 | An included `trust` block that cannot be read requires no attestation | `TestModelAttestationThatCannotBeRead` |
 | A list of providers in the composing manifest that cannot be read is taken as kept | `TestModelAttestationThatCannotBeRead` |
 | `auth`, `payment` and `rate_limits` of the composing root are written onto its own units | `TestModelAgreesOnWholeUnits`; the values that apply do not change |
-| A file that grows between `Stat` and the read is cut short | nothing; it needs a file that changes during the test |
+| A file that grows between `Stat` and the read is cut short | `TestFileThatGrowsWhileItIsRead`, written with the fix |
 
 `view` in `compose/defaults_test.go` has no line for `SensitivityForCeiling`, which is why R1, R2 and R3 were not seen:
 with such a line in place of the one for `visibility.default`, `TestDefaultsAreResolvedWhereAUnitIsDeclared` fails. No
 proposed case covers a chain of three manifests for K7.
+
+- **Fixed in** `b3fa0e1`: the tenth defect: `RootLoader` reads an open file through an interface, and a test gives it a
+  file that grows. Test: `TestFileThatGrowsWhileItIsRead`.
 
 ### R17. Two cases marked open are departures from a MUST, not open questions
 
@@ -259,6 +303,9 @@ the notes of the cases state the departure and its reason (the ids are known onl
 `load_eligible` is an error on a `knowledge` unit, `SPEC.md:2193-2194`), and the reason is good. The flag alone reads as
 "the spec does not say". **Fix.** Mark the two as a conflict with the text, for example with a key of their own, and
 keep them out of the count of open questions.
+
+- **Fixed in** the proposed cases: the two have `_departs`, a mark of its own with its own count. Test:
+  `TestConformanceProposedComposition`.
 
 ---
 
@@ -306,7 +353,7 @@ each unit and the reports of K8 on plain maps, for whole units over up to five m
 | `TestModelSourcesAreNotChanged` | no manifest that was read is changed |
 | `TestModelSoundPartsGiveASoundWhole` | no error in a whole of sound parts but a `superseded_by` cycle |
 
-The model leaves out the sensitivity of units that R1 and R3 are about.
+The model left out the sensitivity of units that R1 and R3 are about. Since the fix it has it.
 
 - The order of the resolution, "later wins", whole replacement by a local unit, and the inheritance of an override.
 - The merge of each root default, and that none is left in the composed root.
