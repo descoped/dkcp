@@ -1,7 +1,8 @@
 # The dkcp website
 
-A static site: a landing page, and the documentation in `../docs`. It is built with [krantho](https://krantho.com) and
-Next.js. It is not published yet.
+The source of https://dkcp.descoped.io, a static site: a landing page, and the documentation in `../docs`. It is built
+with [krantho](https://krantho.com) and Next.js. On each push to `main` that changes the documentation or the site,
+`.github/workflows/site.yml` deploys it to GitHub Pages.
 
 ```sh
 cd site

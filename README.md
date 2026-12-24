@@ -7,6 +7,8 @@ select documents.
 
 **Status:** early development, with no release yet.
 
+**Documentation:** https://dkcp.descoped.io
+
 ## Example
 
 ```console
