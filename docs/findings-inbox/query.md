@@ -1,8 +1,8 @@
 # Findings inbox: the query engine
 
 What building the query engine (`query/`) against the proposed fixture cases in `conformance/proposed/query/`
-(112 when the work began, 167 now) showed about the findings in [`docs/spec-findings.md`](../spec-findings.md). `SPEC.md:n` is a line at tag
-`v0.34.0`. A case name is a directory of `conformance/proposed/query/`. A record is a file under
+(112 when the work began, 176 now) showed about the findings in [`docs/spec-findings.md`](../spec-findings.md).
+`SPEC.md:n` is a line at tag `v0.34.0`. A case name is a directory of `conformance/proposed/query/`. A record is a file under
 `testdata/interop/records/`, written by the interoperability harness from the reference tools at the same tag.
 
 Each finding below is **confirmed** (the engine and the fixtures bear it out), **corrected** (the finding needs a
@@ -10,9 +10,10 @@ change, stated here) or **added to** (a case the finding does not settle, decide
 Decisions that belong to no existing finding are in section 3 as E1 to E14.
 
 Every number in this file is asserted by a test in `query/`, named beside it. Existing fixture cases were changed
-twice, each time on a decision of the coordinator: `temporal-superseded-successor-no-match` was corrected against
-`SPEC.md:3563-3566` (Q6 below), and five `not_for` cases were corrected when the baseline scorer was made to
-follow `SPEC.md:4372-4373` (section 9). No other existing case was edited.
+three times, each time on a decision of the coordinator: `temporal-superseded-successor-no-match` was corrected against
+`SPEC.md:3563-3566` (Q6 below), five `not_for` cases were corrected when the baseline scorer was made to
+follow `SPEC.md:4372-4373` (section 10), and `budget-size-bytes-rounded-up` when the default budget rule was made to
+follow `SPEC.md:4154-4155` (section 11). In no other existing case did an expected value change.
 
 The register has the result of this file: `docs/spec-findings.md` Q1 to Q12 carry a "State: confirmed in code"
 block each, Q13 and Q14 are new, and E1 to E14 are a table there. This file keeps the evidence.
@@ -23,21 +24,23 @@ block each, Q13 and Q14 are new, and E1 to E14 are a table there. This file keep
 
 | | Cases |
 |---|---|
-| Passed (not open) | 104 |
-| Open, and the engine agrees with the choice in the case's note | 63 |
+| Passed (not open) | 106 |
+| Open, and the engine agrees with the choice in the case's note | 70 |
 | Open, and the engine differs | 0 |
 | Failed | 0 |
-| Total | 167 |
+| Total | 176 |
 
 The suite had 112 cases (91 and 21 open) when the engine was written. All 112 kept their verdicts through the
 rebase onto the merged core and through the move of the limiting rules into `manifest`. One verdict then changed
 by decision: the open case `temporal-superseded-successor-no-match` expected the old unit back, the engine now
 follows the spec text and returns nothing, and the case was corrected (Q6). 45 cases were added (section 7): 12
 that are not open and 33 that are. Every expected value of the 45 was derived by hand before the engine ran it,
-and all 45 agreed on the first run. The review round added 10 more, all open, and corrected five (section 9).
+and all 45 agreed on the first run. The review round added 10 more, all open, and corrected five (section 10). The
+independent review added 9, of which 3 are not open, and changed one (section 11).
 
-A case may pin three optional keys, which the runner compares only when present: `budget_used`, `load_order` and
-`warnings` (the codes, in any order). A request that cannot be read is the error `request_invalid`.
+A case may pin optional keys, which the runner compares only when present: `budget_used`, `load_order`, `scoring`
+and `warnings` (the codes, in any order), and `path`, `token_estimate`, `summary_unit`, `matched_alias` and
+`temporal` of a result. A request that cannot be read is the error `request_invalid`.
 
 Each case is run twice and the two responses are compared byte for byte as JSON. The runner was checked by
 mutation: with the trigger award changed from 5 to 4, 32 cases fail; with the caution key taken out of the sort,
@@ -111,7 +114,7 @@ first five for 9; matching them as whole words keeps the first result for 23 and
   it, substring at every length: an implementation asked with explicit `terms` must score as the text says, or
   its scores cannot be compared with another's. `guarded` changes one thing in the table: a term of fewer than
   three code points (`GuardedTermLength`) matches a field only as a whole word, by the word rule of Q12. It also
-  has its own `not_for` rule, whole words, where `baseline` has the substring rule of the spec (section 9). The
+  has its own `not_for` rule, whole words, where `baseline` has the substring rule of the spec (section 10). The
   callers that turn a question into terms with `SplitQuestion` ask for `guarded`. `TestGuardedScorer` (17 cases),
   `TestGuardedScorerLeavesTheRestAlone`, cases `guarded-*` (open) and `score-short-terms-substring`.
 - **Why whole words and not a length filter.** It keeps the words (`a`, `I`, `C`, `Go`, `ID`, `CI` stay usable
@@ -172,10 +175,14 @@ guarded   1 1 1 1 1 19 1 1 1 1 1 1 1 1 1 1 1 1 2 1 1 1 1 1 1 1 1 1 1 1
   against a final sigma (records `probe-case-folding/*`). This is the price of a rule that never changes the
   length of a text; the finding should say so, so that nobody reads "case-insensitive" as more.
 - **Note on the library.** `norm.NFC` writes stream-safe text (UAX #15): after 30 combining marks in a row it
-  inserts U+034F. Both sides of a comparison go through the same function, so matching is unaffected.
-  `TestNormalizeLongText`.
+  inserts U+034F. The place depends on what stands before the marks, so it differs between a field and a term, and
+  a match was lost (review finding R7; this file said the opposite before). `textform.Normalize` now composes such a
+  text itself, by the algorithm of the Unicode standard. `TestNormalizeManyMarks`, `TestComposeAllIsFormC`,
+  `TestNormalizeWorkIsBounded`.
 - **Cherokee** folds to capitals in Unicode (the capitals were encoded first). `foldRune` handles it; the folding
-  of a set of code points is always one member of the set (`TestFoldRuneIsOneFoldingPerSet`, exhaustive).
+  of a set of code points is always one member of the set (`TestFoldRuneIsOneFoldingPerSet`, exhaustive). U+FB05 and
+  U+FB06 fold to U+FB06, as `CaseFolding.txt` says (review finding R8). `TestFoldRuneIsCaseFolding` compares all
+  1512 mappings of status C and S.
 
 ### Q3. Alternative scorers: confirmed
 
@@ -183,10 +190,12 @@ The response carries `scoring`, the name of the scorer that was used. The engine
 `guarded` (Q1). A request that names none is answered byte for byte as one that names `baseline`
 (`TestRequestWithoutExtensionsIsTheSpecRequest`).
 
-### Q4. A unit with no estimate: confirmed, one addition
+### Q4. A unit with no estimate: the default corrected, one addition
 
-Cost is `token_estimate`, else `size_bytes / 4` rounded up, else 0 with `budget_exact: false`.
-`on_missing_estimate: exclude` leaves such a unit out with the new code `estimate_missing`.
+Cost is `token_estimate`, else 0 with `budget_exact: false` and the warning `budget_estimate_missing`. Under
+`on_missing_estimate: size_bytes` it is `token_estimate`, else `size_bytes / 4` rounded up, else 0 as before. Under
+`exclude` the cost is counted the same way, and a unit with neither figure is left out with the code
+`estimate_missing`. Section 11 (R4) has the reasons for the default. `TestOnMissingEstimate`.
 
 - **Added: a negative figure is not a cost.** `token_estimate: -5` would enlarge the budget of every unit after
   it. A negative `token_estimate` or `size_bytes` is read as not declared (R3). `TestNegativeEstimateIsNotACost`.
@@ -314,7 +323,7 @@ have two. A stop list is per language and would be a second vocabulary to mainta
 terms. The guard therefore belongs in matching, not in splitting.
 
 **The guard for `not_for`: whole words, under the scorer `guarded`.** (The scorer `baseline` has no guard: it
-matches by substring, as `SPEC.md:4372-4373` says; section 9.) A term fires an entry when the entry contains it
+matches by substring, as `SPEC.md:4372-4373` says; section 10.) A term fires an entry when the entry contains it
 beginning and ending at word boundaries of the entry. A multi-word term such as `end-user login` still fires
 "End-user login and session management"; `log` does not fire "login page styling"; `i` does not fire anything but
 the word "I".
@@ -417,8 +426,10 @@ limit and one past it), `TestSplitQuestionNormalFormCanGrow`, `FuzzSplitQuestion
 ### E2. The request is checked before anything is read
 
 `ParseRequest` refuses unknown fields, duplicate names, names in another case, invalid UTF-8 and trailing data
-(`request_invalid`), and input over 64 KiB. A filter that is misspelled must not be a filter that is silently
-off: `sensitivty_max: public` would return restricted units. Further codes, one per cause: `now_missing`,
+(`request_invalid`), and input over 64 KiB. It also refuses a field of text that is written and empty, a null entry
+in a list and the request `null`: each would read as "not set". The Go type `Request` has no way to tell `""` from
+"not set", and documents that `""` is the second. A filter that is misspelled must not be a filter that is silently
+off: `sensitivty_max: public` would return restricted units. Further codes, one per cause: `now_missing`, `now_invalid`,
 `too_many_terms` (64), `term_too_long` (256 code points), `term_invalid`, `sensitivity_max_unknown`,
 `max_token_budget_negative`, `limit_negative`, `on_missing_estimate_unknown`, `too_many_capabilities` (1024),
 `federation_scope_unknown`, `as_of_invalid`, `temporal_query_conflict`, `manifest_missing`. The spec has one
@@ -452,8 +463,9 @@ fixture case a request without the added fields is answered as the spec's reques
 
 ### E6. `on_missing_estimate` and the code `estimate_missing`
 
-Q4 proposes the field. Implemented: `include` (default) or `exclude`. `TestOnMissingEstimateExclude`, case
-`budget-missing-estimate-excluded`.
+Q4 proposes the field with two values. Implemented: `include` (default), `size_bytes` or `exclude`.
+`TestOnMissingEstimate`, `TestOnMissingEstimateExclude`, cases `budget-size-bytes-is-not-an-estimate`,
+`budget-size-bytes-rounded-up` and `budget-missing-estimate-excluded`.
 
 ### E7. Which summary may stand in for its original (adds to Q5)
 
@@ -483,20 +495,40 @@ both are left out, and the query returns neither version. Recovery: walking the 
 
 | Field written with a wrong type | Read as |
 |---|---|
-| `requires_capabilities` | requires a capability nobody has: fails every capability filter, passes without one |
+| `requires_capabilities`, or one entry of it | requires a capability nobody has: fails every capability filter, passes without one |
+| `not_for`, or one entry of it, with terms in the request | may match: a strict unit is left out (`not_for_unreadable`), any other gets a warning (Q9) |
+| `path` | the unit is left out (`path_invalid`) |
+| `audience`, or one entry of it | an entry that cannot be read admits nobody |
 | `sensitivity`, `compliance`, `visibility` | unknown sensitivity (E1) |
 | `temporal`, `valid_from`, `valid_until` | never active |
 | `validated`, with a `max_age_days` in force | stale (`temporal.Stale` already does this) |
 | `freshness_policy` or its `max_age_days` | an age limit of 0 days: a unit validated before today is stale; the root policy does not stand in for an unreadable unit policy |
 | `token_estimate`, `size_bytes` (also negative) | not declared: cost unknown |
 
-`TestLimitingFieldOfWrongType`.
+`TestLimitingFieldOfWrongType`, `TestNotForThatCannotBeRead`, `TestUnitWithARefusedPath`,
+`TestUnitWithoutAudienceFailsTheFilter`.
+
+**Fields that do not limit** count as not declared, which `SPEC.md:150-151` requires of the booleans. The unit is
+returned, and the warning `wrong_type` names it when the request made the query read the field:
+
+| Field | Warning when |
+|---|---|
+| `deprecated` | `exclude_deprecated` is on |
+| `scope`, `kind` | the request filters on it |
+| `not_for_strict` | terms were given, and an entry matched or cannot be read |
+| `temporal.superseded_by` | always: a newer version may exist |
+| `depends_on`, or one entry of it | the unit is a result, or a result depends on it: `load_order` may lack an edge |
+| `units`, or one entry of it | always: the entry has no id to list as excluded |
+
+A window that cannot be read gives `validity_unreadable` under `include_all_temporal`. A trigger or an alias that
+cannot be read can only lower a score and is not reported. `access` is not read: a request does not say what access
+the caller has. `TestFieldsReadAsUndeclaredAreReported`, `TestUnitsThatAreLost`.
 
 The rows for sensitivity, the temporal fields and the freshness policy are now rows of the one table in
 `manifest` (`manifest.LimitingFields`), and the query reads them through `SensitivityForCeiling`,
 `EffectiveTemporal` and `EffectiveFreshnessPolicy`. One reading changed with the move: an unreadable
 `max_age_days` used to make every dated unit stale; as an age limit of 0 days it leaves a unit validated on the
-evaluation date fresh. `requires_capabilities` and the costs stay in `query`: the first has no most restrictive
+evaluation date fresh. `requires_capabilities`, `not_for` and the costs stay in `query`: the first two have no most restrictive
 value to give, and a cost is not a limiting field of the model.
 
 ### E10. Units without an identity
@@ -533,7 +565,9 @@ the manifest. `TestMatchedAlias`.
 The response has `load_order`: the results again, with every unit after the units it depends on
 (`depends_on`, read through `manifest.Dependencies().Kept`, so dangling and cyclic edges are already dropped).
 Dependencies are followed through units that are not results, so `a → b → c` with `b` filtered out still puts
-`c` before `a`. Among units with no order between them, rank order is kept. The walk is iterative; a chain of
+`c` before `a`. The walk goes from each result in rank order and
+places what it needs before it. The rank order is therefore kept only where no result depends on another: with the
+rank `x, y, z` and `x` depending on `z`, the order is `z, x, y`. The walk is iterative; a chain of
 12,000 units does not grow the stack (`TestLoadOrder`, 8 cases; `TestLoadOrderLongChain`). The spec has no such
 field; the design (§5) asks for it.
 
@@ -712,7 +746,7 @@ Still open, for others:
 shows the standard library, this module, the YAML parser and those two packages. The Go standard library has
 case mapping (`unicode.SimpleFold`) and no normalisation, which is why the dependency is needed.
 
-## 9. The review round
+## 10. The review round
 
 Pull request #18 was reviewed with no critical finding. What the review and the rebase onto the merged core
 changed, by point. Every number is asserted by the test named beside it.
@@ -739,7 +773,7 @@ two triggers that have one key and differ by more than letter case: the two fixt
 no other. One existing trigger is not in Form C, in the query case `score-nfc-normalisation`, and it has no
 second spelling beside it. The upstream suite stays at 67 passed. New:
 the validation pair `triggers/triggers-differ-only-in-normal-form` (open with A2), the query case
-`score-trigger-repeated-normal-form`, and 35 vectors of the form itself, derived by hand from the Unicode data
+`score-trigger-repeated-normal-form`, and 35 vectors of the form itself (39 since section 11), derived by hand from the Unicode data
 files (`conformance/proposed/vectors/normal-form.json`, `TestConformanceProposedNormalForm`).
 
 One thing the cut decides: the 60 code points of a trigger are counted on the value as written, before the
@@ -819,3 +853,59 @@ which also removed the engine's own `neverActive` flag.
 | `score-trigger-repeated`, `score-trigger-empty`, `score-trigger-repeated-normal-form` | The trigger recovery before the limit of 20 (P8, A2, Q2) | yes |
 | `temporal-as-of-instant-of-today` | An instant of today gives another answer than today's date (Q7) | yes |
 | `error-temporal-conflict-instant-of-today` | E4 | yes |
+
+## 11. The independent review
+
+[`query-review.md`](query-review.md) reviewed the package at `d8b96e9` with a model written from the text. Each of
+its findings was checked against the code and the spec, and all of R1 to R12 are right.
+
+| Id | What changed |
+|---|---|
+| R1 | An entry of `requires_capabilities` that cannot be read makes the requirement unknown: the unit is left out as `capabilities`. The other fields the query reads were checked for the same defect (E9) |
+| R2, R9 | `ParseRequest` refuses an empty text in every one of the nine text fields, a null entry and the request `null`, as `request_invalid` with the name of the field (E2) |
+| R3 | `not_for` that cannot be read: `not_for_unreadable`, an exclusion for a strict unit and a warning for any other (register Q9) |
+| R4 | The default follows the text, see below |
+| R5 | `now_invalid` for a clock whose UTC date is outside the years 0000 to 9999 |
+| R6 | The warning `validity_unreadable` under `include_all_temporal` |
+| R7, R8 | Form C for any number of marks, and U+FB05 folds to U+FB06 (Q2) |
+| R10 | A named test for each of the nine planted defects, and a runner that compares every field a case states |
+| R11, R12 | The citations and statements are corrected |
+
+### R4: the default follows the text
+
+Two readings were possible: something normative contradicts `SPEC.md:4154-4155`, or nothing does. Nothing does.
+
+- `:4145` makes the algorithm a MUST, and `:4154-4155` is its last paragraph: a unit without `hints.token_estimate`
+  has "an estimate of 0" and is "always included".
+- `:4078` defines the budget as the "maximum total `hints.token_estimate` across all returned results", and `:4149`
+  tests `hints.token_estimate`. Neither names another figure.
+- `:2581` defines `size_bytes`. No line of the spec converts it to tokens.
+- `:4152` ends the walk "when the budget is exhausted", which is about the walk and was settled before
+  (`budget-no-estimate-costs-zero`).
+
+So the default is the text, and the former default is the value `size_bytes`. The text is still the fail-open
+choice (register Q4), so the response names each unit it took at an unknown cost.
+
+### The points the review only suspected
+
+- **`HasCapabilities` nil** stays "no filter": the JSON request needs to tell an absent field from an empty list, and
+  so does Go. The field says it, with the mistake to avoid. `TestNilCapabilitiesAreNoFilter`.
+- **`Limit` 0** stays "no cap": it is the register's rule (Q5), and a cap leaves nothing in that a filter would have
+  left out. The field says it.
+- **`(*Index)(nil).Len()`** is 0, since `Run` accepts a nil index.
+- **A unit with a refused path** is left out as `path_invalid`. A result with an empty path names nothing to load.
+  Entries of `units` that are no mapping give the warning `wrong_type`.
+
+### The 9 cases added
+
+| Case | Rule | Open |
+|---|---|---|
+| `budget-size-bytes-is-not-an-estimate` | The default of the budget (Q4) | no |
+| `filter-capabilities-entry-unreadable` | R1 | no |
+| `score-result-path-as-written` | `path` is not in normal form (Q2) | no |
+| `not-for-strict-unreadable`, `not-for-unreadable-warning` | R3 (Q9) | yes |
+| `temporal-include-all-unreadable-window` | R6 | yes |
+| `error-now-invalid` | R5 | yes |
+| `error-request-empty-field`, `error-request-null-term` | R2, R9 | yes |
+
+`budget-size-bytes-rounded-up` keeps its results, asks for them with `on_missing_estimate: size_bytes`, and is open.

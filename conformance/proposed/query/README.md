@@ -95,12 +95,12 @@ The design names `audience`, `deprecated`, `stale`, `not_for_strict`, `outside_v
 `over_budget` and `sensitivity_unknown`. This suite adds `scope`, `sensitivity`, `capabilities`, `no_match`,
 `limit`, `estimate_missing`, `kind`, `format`, `not_for_unreadable` and `path_invalid`.
 
-**Error codes.** The spec names one, `temporal_query_conflict` (cases `temporal-query-conflict`, and for an
-`as_of` that is an instant of today `error-temporal-conflict-instant-of-today`). The others are this suite's, with
-one `error-` case each and three for `request_invalid`: `now_missing`, `now_invalid`, `request_invalid`, `too_many_terms`, `term_too_long`, `scorer_unknown`,
-`sensitivity_max_unknown`, `max_token_budget_negative`, `limit_negative`, `on_missing_estimate_unknown`,
-`federation_scope_unknown` and `as_of_invalid`. Two have no case: `term_invalid` (a term that is not UTF-8 cannot
-be written in JSON) and `too_many_capabilities` (more than 1024 entries).
+**Error codes.** The spec names one, `temporal_query_conflict` (cases `temporal-query-conflict`, and for an `as_of`
+that is an instant of today `error-temporal-conflict-instant-of-today`). The others are this suite's, with one
+`error-` case each and three for `request_invalid`: `now_missing`, `now_invalid`, `request_invalid`, `too_many_terms`,
+`term_too_long`, `scorer_unknown`, `sensitivity_max_unknown`, `max_token_budget_negative`, `limit_negative`,
+`on_missing_estimate_unknown`, `federation_scope_unknown` and `as_of_invalid`. Two have no case: `term_invalid` (a
+term that is not UTF-8 cannot be written in JSON) and `too_many_capabilities` (more than 1024 entries).
 
 **Warning codes.** `manifest_not_for_match` (a root-level `not_for` entry matched), `temporal_superseded_cycle`
 (a `superseded_by` cycle was broken), `federation_scope_local` (`federation_scope: declared` was answered from the
@@ -163,8 +163,9 @@ again, the same in every locale.
 
    **The summary rule.** A summary may stand in for its original when it exists, is not already a result, and no
    filter of this request removed it: it passed the predicates, it is not superseded, and it is not strict with a
-   `not_for` entry that matches the terms or a `not_for` that cannot be read. It need not match the terms itself. It is returned at the original's
-   rank with the original's `score`, `match_reason` and `caution`, and `substituted_for` names the original.
+   `not_for` entry that matches the terms or a `not_for` that cannot be read. It need not match the terms itself. It
+   is returned at the original's rank with the original's `score`, `match_reason` and `caution`, and `substituted_for`
+   names the original.
 7. **Cap** at `limit`. The default of 5 applies only when no budget is set.
 
 Dates: all evaluation is in UTC. A date is the whole UTC day and a datetime is an instant; bounds are inclusive. A
@@ -226,9 +227,9 @@ such scorer.
 176 cases, 70 of them open.
 
 The first 21 open cases and what each one chose are listed in
-[`docs/findings-inbox/fixtures.md`](../../../docs/findings-inbox/fixtures.md); the 42 added with the engine and the 7 added after its review are in
-[`docs/findings-inbox/query.md`](../../../docs/findings-inbox/query.md). Every open case says in its `_note` what
-was chosen and why.
+[`docs/findings-inbox/fixtures.md`](../../../docs/findings-inbox/fixtures.md); the 42 added with the engine and the 7
+that followed its independent review are in [`docs/findings-inbox/query.md`](../../../docs/findings-inbox/query.md).
+Every open case says in its `_note` what was chosen and why.
 
 `budget-size-bytes-rounded-up` pinned the count by bytes as the default until the review of the engine. The default now
 follows `SPEC.md:4154-4155`, the case asks for the count with `on_missing_estimate`, and

@@ -11,6 +11,9 @@ code was changed and no reference implementation was run or read. `SPEC.md:n` is
 For each of R1 to R9 a minimal fix was tried through `go test -overlay`. Each made its own test pass and left the
 other eight failing.
 
+**Status.** All of R1 to R12 and the points of section 2 are settled on the branch `query/review-fixes`; what was done is
+in [`query.md`](query.md), section 11. The text below is the review as it was written, about `d8b96e9`.
+
 ## 1. Findings
 
 | Id | Severity | Class | Finding | Test |

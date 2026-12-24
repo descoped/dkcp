@@ -182,6 +182,7 @@ nor `hints.size_bytes`".
   | Rule | Cases |
   |---|---|
   | Cost: estimate, then bytes rounded up, then 0 | `budget-token-estimate-before-size-bytes`, `budget-size-bytes-rounded-up`, `budget-no-estimate-costs-zero` |
+  | `on_missing_estimate: exclude` | `budget-missing-estimate-excluded` |
   | The walk continues past a unit that does not fit | `budget-skip-then-take-smaller`, `budget-walk-in-score-order`, `budget-everything-fits` |
   | Substitution | `budget-summary-substitution`, `budget-summary-keeps-rank`, `budget-include-summaries-false` |
   | Conditions on the summary unit | `budget-summary-dangling`, `budget-summary-too-large`, `budget-summary-already-in-results`, `budget-summary-is-later-candidate`, `budget-summary-fails-predicate` |
@@ -189,17 +190,21 @@ nor `hints.size_bytes`".
   | The limit | `budget-no-default-limit`, `budget-with-limit`, `score-limit-zero-no-cap` |
   | The example of §15.10.1 | `spec-15-10-1-budget-summary` |
 
-  Six of these are marked open in the suite (`docs/findings-inbox/fixtures.md`, section 3).
-- **Needed.** No case exists for `on_missing_estimate: exclude`, and no exclusion code is named for it. No case
-  for a summary unit of unknown cost, nor for a summary unit that has a summary unit (one step is followed).
+  Cases that the current text does not settle are marked open in the suite.
+- **What changes with the proposal.** dkcp follows the current text by default, so a unit with `size_bytes` alone
+  costs 0 (`budget-size-bytes-is-not-an-estimate`). It counts the bytes only when the request has
+  `on_missing_estimate: size_bytes`, as `budget-size-bytes-rounded-up` does. With the text proposed here the count by
+  bytes is the default, the first case changes its expected values, and the second drops the field.
+- **Needed.** No case for a summary unit of unknown cost, nor for a summary unit that has a summary unit (one step is followed).
 
 ## 5. Compatibility
 
 - **Manifests.** None changes validity. A manifest whose large units have no estimate gets a new warning.
 - **Query processor.** The reference CLI and TypeScript bridge implement no budget, so they add the algorithm.
   Their limit of five stays as it is for requests without a budget.
-- **Callers.** The default `on_missing_estimate: include` keeps the result that `SPEC.md:4154-4155` gives today.
-  The new information is `budget_exact`.
+- **Callers.** For a unit that declares neither figure the default `on_missing_estimate: include` keeps the result
+  that `SPEC.md:4154-4155` gives today, and the new information is `budget_exact`. A unit that declares `size_bytes`
+  and no estimate costs 0 today and a quarter of its size after the change, so it can be left out.
 - **Migration.** An author adds `hints.token_estimate` or `hints.size_bytes` to each unit; a tool can write both
   from the file.
 

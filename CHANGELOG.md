@@ -211,15 +211,31 @@ All notable changes to this project are recorded here. The format follows
   `temporal` block that is not a mapping (never active), `freshness_policy` and its `max_age_days` (an age limit of
   0 days) and `visibility` and its `default` (`restricted`). `EffectiveFreshnessPolicy`, `EffectiveVisibility` and
   `Manifest.Map` apply it.
-- 55 more proposed query cases, 167 in all, run by the conformance tests: 104 pass and 63 are open and agree. A
-  case may now pin `budget_used`, `load_order` and `warnings`.
+- 64 more proposed query cases, 176 in all, run by the conformance tests: 106 pass and 70 are open and agree. A
+  case may now pin `budget_used`, `load_order`, `scoring` and `warnings`, and the `path`, `token_estimate`,
+  `summary_unit`, `matched_alias` and `temporal` of a result.
+- `query`: under a token budget a unit without `token_estimate` costs 0 and is included, as `SPEC.md:4154-4155` says,
+  also when it declares `size_bytes`. The response names such units in the warning `budget_estimate_missing`.
+  `on_missing_estimate: size_bytes` counts a quarter of `size_bytes` instead, which was the default before, and
+  `exclude` also leaves out a unit that has neither figure.
+- `query`: an entry of `requires_capabilities` that cannot be read fails every capability filter. Before, the entry
+  was dropped and the unit returned to an agent without that capability.
+- `query`: a strict unit whose `not_for` cannot be read in full is left out as `not_for_unreadable` when the request
+  has terms. For any other unit the response has a warning with the same code.
+- `query`: a unit whose `path` was refused is never a result (`path_invalid`).
+- `query`: `ParseRequest` refuses a field of text that is written and empty, a null entry in a list and the request
+  `null`, with `request_invalid`. An empty filter was silently off before. A `now` whose UTC date is outside the years
+  0000 to 9999 is refused with `now_invalid`.
+- `query`: the warnings `validity_unreadable` (a unit returned under `include_all_temporal` whose window cannot be
+  read) and `wrong_type` (a field that a rule of the request read and that counted as not declared).
 - A new dependency of the core module: `golang.org/x/text`, for Unicode normalisation (NFC) in the normal form
   that every match is made in. The Go standard library has no normalisation.
 - One normal form for the whole core, in the new leaf package `internal/textform` (NFC, simple case folding, NFC;
-  35 proposed vectors in `conformance/proposed/vectors/normal-form.json`). The query matches in it, and
+  39 proposed vectors in `conformance/proposed/vectors/normal-form.json`). The query matches in it, and
   `manifest.TriggerKey` now compares triggers in it. Two triggers of a unit that differ only in Unicode
   normalization form (`caf\u00E9` and `cafe\u0301`) are therefore one trigger, in the first spelling, and the
-  validator reports the second as `trigger_duplicate`. Before, only letter case was folded for triggers.
+  validator reports the second as `trigger_duplicate`. Before, only letter case was folded for triggers. The form is
+  Form C for any number of combining marks, and the folding is the C and S mappings of Unicode's `CaseFolding.txt`.
 - `query`: the warning codes `federation_scope_local` and `manifest_not_for_match` are declared in `diag`, as
   every other code of a diagnostic is. The values are unchanged.
 - `query`: the conflict of `as_of` with `include_all_temporal` is documented and pinned for an `as_of` that is an

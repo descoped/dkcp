@@ -13,7 +13,9 @@ import (
 	"github.com/descoped/dkcp/query"
 )
 
-// One failing test for each defect the review of the package found. The
+// One test for each defect the review of the package found, written while the
+// package had it: what "the package" does in the comments is what it did at
+// commit d8b96e9. All are fixed, and each test failed before its fix. The
 // findings are in docs/findings-inbox/query-review.md under the same numbers.
 // SPEC.md:n is a line at tag v0.34.0.
 

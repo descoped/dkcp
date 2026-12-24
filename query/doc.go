@@ -10,7 +10,7 @@
 //
 // The specification's text, its worked examples and the reference code do
 // not agree on the algorithm. This package implements the baseline that
-// docs/spec-findings.md proposes (findings Q1 to Q12), and the fixtures in
+// docs/spec-findings.md proposes (findings Q1 to Q14), and the fixtures in
 // conformance/proposed/query pin it case by case.
 //
 // # The pipeline
@@ -29,7 +29,9 @@
 //     with not_for_strict is left out, and any other gets the score
 //     max(1, score/2) and a caution. "Contains" is substring under
 //     ScorerBaseline, as SPEC.md:4372-4373 says, and whole words under
-//     ScorerGuarded (finding Q9).
+//     ScorerGuarded (finding Q9). Where not_for cannot be read in full and
+//     no other entry matches, a strict unit is left out and any other gets
+//     a warning.
 //  4. Supersession: a unit is left out when its superseded_by successor is
 //     selectable, which SPEC §4.22 defines as active at the evaluation
 //     instant and passing the audience filter. The successor need not match
@@ -40,10 +42,12 @@
 //     before a unit with one; then declaration order.
 //  6. Budget, when max_token_budget is set: walk the whole sorted list and
 //     take each unit that fits what is left; for a unit that does not fit,
-//     take its summary unit instead when that fits.
+//     take its summary unit instead when that fits. The cost of a unit is
+//     its token_estimate, and 0 without one, which SPEC.md:4154-4155 says
+//     and on_missing_estimate can change (finding Q4).
 //  7. Cap at the limit. The default of five applies only without a budget.
-//  8. Load order: the results again, ordered so that every unit comes after
-//     the units it depends on.
+//  8. Load order: the results again, in rank order, with the units a result
+//     depends on moved before it.
 //
 // # Matching
 //
@@ -72,8 +76,9 @@
 //   - now: the evaluation time. Required, because the engine reads no clock.
 //   - limit: the cap that SPEC §15.4 fixes at five.
 //   - scorer: baseline or guarded.
-//   - on_missing_estimate: exclude leaves a unit of unknown cost out of a
-//     budget, with the code estimate_missing.
+//   - on_missing_estimate: size_bytes counts the size of a unit that has no
+//     token_estimate, and exclude also leaves out a unit that has neither,
+//     with the code estimate_missing.
 //   - kind and format: filters on the unit's kind and format. They are dkcp
 //     extensions: the specification defines no such request field. Their
 //     exclusion codes are kind and format.
@@ -90,8 +95,13 @@
 // written value cannot be read. A temporal bound that cannot be read makes
 // the unit never active, and a validated date or a max_age_days that cannot
 // be read makes a dated unit stale. requires_capabilities has no most
-// restrictive value, so a unit that writes it with a wrong type fails every
-// capability filter.
+// restrictive value, so a unit that writes it with a wrong type, or with
+// one entry that cannot be read, fails every capability filter. A unit whose
+// path was refused is never returned.
+//
+// A field that does not limit counts as not declared when it cannot be read.
+// The unit is returned, and the response has a warning when that decided the
+// answer to this request: a rule that could not be applied is never silent.
 //
 // # Bounds
 //
