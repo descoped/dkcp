@@ -303,6 +303,14 @@ func TestNoCommandWritesAHostileValue(t *testing.T) {
 	writeFile(t, "keyid.sig", strings.Replace(envelope, `"key_id":"`, `"key_id":"`+hostileJSON, 1))
 	writeFile(t, "algorithm.sig", strings.Replace(envelope, `"algorithm":"EdDSA"`, `"algorithm":"`+hostileJSON+`"`, 1))
 	writeFile(t, "member.sig", strings.Replace(envelope, `{`, `{"`+hostileJSON+`":"`+hostileJSON+`",`, 1))
+	// A manifest that is valid and has the value in every text a query
+	// prints. A path cannot hold it: the reader refuses a control character.
+	writeFile(t, "query.yaml", "kcp_version: \"0.34\"\nproject: p\nversion: 1.0.0\nnot_for: ["+strings.Replace(hostileYAML, `"h`, `"deploy h`, 1)+"]\nunits:\n"+
+		"  - id: "+hostileYAML+"\n    path: docs/guide.md\n    intent: deploy\n    scope: global\n    audience: [agent]\n    aliases: ["+strings.Replace(hostileYAML, `"h`, `"deploy h`, 1)+"]\n"+
+		"    not_for: ["+strings.Replace(hostileYAML, `"h`, `"deploy h`, 1)+"]\n    hints:\n      summary_unit: "+hostileYAML+"\n    temporal:\n      superseded_by: "+strings.Replace(hostileYAML, `"h`, `"next h`, 1)+"\n")
+	if code, _, errOut := run(t, "query", "--manifest", "query.yaml", "--include-all-temporal", "deploy"); code != ExitOK {
+		t.Fatalf("query.yaml gives no result, so its text is not printed: %s", errOut)
+	}
 	writeFile(t, "garbage.db", strings.Repeat("not a database\n", 200))
 
 	// The value as a file name. Some file systems refuse such a name; the
@@ -371,6 +379,21 @@ func TestNoCommandWritesAHostileValue(t *testing.T) {
 		{"verify: a key file that is no key", []string{"verify", "--key", hostile, "knowledge.yaml"}, true},
 		{"verify: no key and a hostile envelope", []string{"verify", "--sig", "keyid.sig", "knowledge.yaml"}, false},
 
+		{"query: a question", []string{"query", hostile}, false},
+		{"query: a question that is no text", []string{"query", raw}, false},
+		{"query: a term", []string{"query", "--term", hostile}, false},
+		{"query: a manifest file name", []string{"query", "--manifest", hostile, "deploy"}, true},
+		{"query: a manifest that does not exist", []string{"query", "--manifest", raw + ".absent", "deploy"}, false},
+		{"query: a manifest that is not valid", []string{"query", "--manifest", "text.yaml", "deploy"}, false},
+		{"query: unit text in a result", []string{"query", "--manifest", "query.yaml", "--show-excluded", "--include-all-temporal", "deploy"}, false},
+		{"query: unit text in the left out list", []string{"query", "--manifest", "query.yaml", "--show-excluded", "zeppelin"}, false},
+		{"query: a filter", []string{"query", "--audience", raw, "deploy"}, false},
+		{"query: a date", []string{"query", "--as-of", raw, "deploy"}, false},
+		{"query: a time", []string{"query", "--now", raw, "deploy"}, false},
+		{"query: a scorer", []string{"query", "--scorer", raw, "deploy"}, false},
+		{"query: a number", []string{"query", "--limit", raw, "deploy"}, false},
+		{"query: a flag it does not have", []string{"query", "--" + raw}, false},
+
 		{"explain: a code", []string{"explain", raw}, false},
 
 		{"stats: a database that does not exist", []string{"stats", "--db", raw + ".absent"}, false},
@@ -385,7 +408,7 @@ func TestNoCommandWritesAHostileValue(t *testing.T) {
 		{"mcp: a token file that does not exist", []string{"mcp", "--transport", "http", "--bearer-token-file", raw, "knowledge.yaml"}, false},
 		{"mcp: a flag it does not have", []string{"mcp", "--" + raw}, false},
 	}
-	jsonCommands := map[string]bool{"validate": true, "hash": true, "verify": true, "stats": true}
+	jsonCommands := map[string]bool{"validate": true, "hash": true, "verify": true, "query": true, "stats": true}
 	printed := 0
 	for _, tc := range rows {
 		t.Run(tc.name, func(t *testing.T) {

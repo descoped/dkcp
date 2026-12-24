@@ -1,0 +1,2 @@
+testdata/query/invalid.yaml:6:11: error path_escapes_root: the path leaves the directory of the manifest: "../outside.md" (units[0].path, unit deploy-guide)
+dkcp query: testdata/query/invalid.yaml is invalid (1 error) and was not queried [manifest_invalid]

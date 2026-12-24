@@ -1,0 +1,4 @@
+testdata/query/knowledge.yaml: none of 6 units answers the query, scorer guarded [no_results]
+terms: "zeppelin"
+
+left out: 4 no_match, 1 deprecated, 1 outside_validity; --show-excluded lists them

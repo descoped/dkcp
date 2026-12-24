@@ -9,6 +9,7 @@ import (
 	"github.com/descoped/dkcp/cmd/dkcp/internal/usage"
 	"github.com/descoped/dkcp/diag"
 	"github.com/descoped/dkcp/integrity"
+	"github.com/descoped/dkcp/query"
 	"github.com/descoped/dkcp/signature"
 )
 
@@ -17,13 +18,15 @@ import (
 //
 //   - exit code 1 is the answer "no" about what the command was asked
 //     about (the manifest, its envelope, the content its hashes cover, a
-//     code), and an input over its size limit is such an answer;
+//     code, a question), and an input over its size limit is such an answer;
 //   - exit code 2 is no answer: wrong arguments, a file that is missing or
 //     cannot be read at all, a key file that cannot be used, a file that
-//     cannot be written.
+//     cannot be written, a limit that ended the work early.
 //
 // One condition has one code and one exit code in every command that can
-// meet it.
+// meet it. The exception is a manifest that is refused: for query, which is
+// asked a question, the manifest is what it answers from and not what it is
+// asked about, so there it is no answer, as a key file is for verify.
 func TestExitCodeRule(t *testing.T) {
 	signed(t, signature.EdDSA)
 	envelope := readFile(t, "knowledge.yaml.sig")
@@ -70,6 +73,8 @@ func TestExitCodeRule(t *testing.T) {
 		args []string
 		exit int
 		code string
+		// json is what the --json output holds, when it is not the code.
+		json string
 		// linked rows need a symbolic link.
 		linked bool
 	}
@@ -97,6 +102,32 @@ func TestExitCodeRule(t *testing.T) {
 	add("hash --check: a manifest the reader refuses", no, CodeManifestInvalid, "hash", "--check", "bad.yaml")
 	add("sign: a manifest the reader refuses", no, CodeManifestInvalid, "sign", "--key", "key.pem", "bad.yaml")
 	add("sign: a key id in the manifest that cannot be used", no, string(signature.ReasonKeyIDInvalid), "sign", "--key", "key.pem", "keyid.yaml")
+
+	// A question. The manifest is what it is asked of.
+	add("query: a question no unit answers", no, CodeNoResults, "query", "zeppelin")
+	rows[len(rows)-1].json = `"results": []`
+	add("query: every unit is left out by a filter", no, CodeNoResults, "query", "--audience", "human", "deploy")
+	rows[len(rows)-1].json = `"code": "audience"`
+	add("query: a manifest over the size limit", cannot, string(diag.TooLarge), "query", "--manifest", "large.yaml", "deploy")
+	add("query: a manifest that does not exist", cannot, CodeFileUnreadable, "query", "--manifest", "absent.yaml", "deploy")
+	add("query: a directory as the manifest", cannot, CodeFileNotRegular, "query", "--manifest", "adir", "deploy")
+	add("query: a symbolic link to nothing as the manifest", cannot, CodeFileUnreadable, "query", "--manifest", "dangling", "deploy")
+	add("query: a manifest the reader refuses", cannot, CodeManifestInvalid, "query", "--manifest", "bad.yaml", "deploy")
+	add("query: a question and --term", cannot, CodeUsage, "query", "--term", "deploy", "deploy")
+	add("query: an empty question", cannot, CodeNoSearchTerm, "query", "")
+	add("query: a question of punctuation", cannot, CodeNoSearchTerm, "query", "???")
+	add("query: an empty term", cannot, CodeNoSearchTerm, "query", "--term", "")
+	add("query: a time that is none", cannot, CodeTimeInvalid, "query", "--now", "yesterday", "deploy")
+	add("query: a question over the limit", cannot, query.CodeQuestionTooLong, "query", strings.Repeat("word ", 2000))
+	add("query: a term over the limit", cannot, query.CodeTermTooLong, "query", "--term", strings.Repeat("a", 300))
+	add("query: a scorer that does not exist", cannot, query.CodeScorerUnknown, "query", "--scorer", "best", "deploy")
+	add("query: a level that does not exist", cannot, query.CodeSensitivityMaxUnknown, "query", "--sensitivity-max", "secret", "deploy")
+	add("query: a negative limit", cannot, query.CodeLimitNegative, "query", "--limit", "-1", "deploy")
+	add("query: a negative budget", cannot, query.CodeBudgetNegative, "query", "--max-token-budget", "-1", "deploy")
+	add("query: a date that is none", cannot, query.CodeAsOfInvalid, "query", "--as-of", "soon", "deploy")
+	add("query: a federation scope that does not exist", cannot, query.CodeFederationScopeUnknown, "query", "--federation-scope", "all", "deploy")
+	add("query: a value of --on-missing-estimate that does not exist", cannot, query.CodeOnMissingEstimateUnknown, "query", "--on-missing-estimate", "guess", "deploy")
+	add("query: all temporal and another date", cannot, query.CodeTemporalQueryConflict, "query", "--include-all-temporal", "--as-of", "2020-01-01", "deploy")
 
 	// The files the manifest describes. A difference is a "no" about the
 	// manifest; files that were not all compared are no answer.
@@ -166,13 +197,13 @@ func TestExitCodeRule(t *testing.T) {
 	add("stats: a time that is none", cannot, CodePeriodInvalid, "stats", "--db", "empty.db", "--since", "soon")
 	add("stats: an argument it does not take", cannot, CodeUsage, "stats", "--db", "empty.db", "extra")
 
-	for _, command := range []string{"validate", "hash", "keygen", "sign", "verify", "explain", "stats"} {
+	for _, command := range []string{"validate", "hash", "keygen", "sign", "verify", "query", "explain", "stats"} {
 		add(command+": a flag it does not have", cannot, CodeUsage, command, "--nope")
 	}
 
 	// jsonCommands print one JSON document with --json; the exit code and
 	// the code must be the same there.
-	jsonCommands := map[string]bool{"validate": true, "hash": true, "verify": true, "stats": true}
+	jsonCommands := map[string]bool{"validate": true, "hash": true, "verify": true, "query": true, "stats": true}
 	for _, tc := range rows {
 		t.Run(tc.name, func(t *testing.T) {
 			if tc.linked && !links {
@@ -199,8 +230,12 @@ func TestExitCodeRule(t *testing.T) {
 				return
 			}
 			jcode, jout, jerr := run(t, append([]string{tc.args[0], "--json"}, tc.args[1:]...)...)
-			if jcode != tc.exit || !strings.Contains(jout, `"`+tc.code+`"`) {
-				t.Errorf("--json: exit %d, want %d; the code %s must be in the document\nstdout %q\nstderr %q", jcode, tc.exit, tc.code, jout, jerr)
+			want := tc.json
+			if want == "" {
+				want = `"` + tc.code + `"`
+			}
+			if jcode != tc.exit || !strings.Contains(jout, want) || jerr != "" {
+				t.Errorf("--json: exit %d, want %d; %s must be in the document\nstdout %q\nstderr %q", jcode, tc.exit, want, jout, jerr)
 			}
 		})
 	}
@@ -220,7 +255,7 @@ func TestExitCodeRule(t *testing.T) {
 // command that can answer "no", and a command that cannot says so.
 func TestEveryHelpStatesTheExitCodeRule(t *testing.T) {
 	for command, answers := range map[string]bool{
-		"validate": true, "hash": true, "sign": true, "verify": true, "explain": true, "stats": true, "keygen": false,
+		"validate": true, "hash": true, "sign": true, "verify": true, "explain": true, "stats": true, "query": true, "keygen": false,
 	} {
 		_, help, _ := run(t, "help", command)
 		if !strings.Contains(help, "exit codes:\n  0  ") || !strings.Contains(help, "\n  2  the command could not do what was asked") {

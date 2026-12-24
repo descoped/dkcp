@@ -1,0 +1,6 @@
+{
+  "error": {
+    "code": "sensitivity_max_unknown",
+    "message": "sensitivity_max must be public, internal, confidential or restricted"
+  }
+}

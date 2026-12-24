@@ -1,0 +1,14 @@
+kcp_version: "0.34"
+project: composed
+version: 1.0.0
+composition:
+  includes:
+    - source: ./base/knowledge.yaml
+    - source: ./platform/knowledge.yaml
+      as: platform
+units:
+  - id: deploy-guide
+    path: docs/deploy.md
+    intent: "How do I deploy?"
+    scope: global
+    audience: [agent]

@@ -1,0 +1,20 @@
+testdata/query/knowledge.yaml: 2 results from 6 units, scorer guarded
+terms: "deploy"
+
+1. deploy-runbook (score 9)
+   path:          runbooks/deploy.md
+   matched:       id, intent, path, trigger
+   tokens:        6000
+   summary unit:  deploy-tldr
+
+2. cluster-setup (score 3)
+   path:          runbooks/cluster.md
+   matched:       intent
+   tokens:        900
+
+load order: cluster-setup, deploy-runbook
+left out: 4 audience
+  deploy-tldr: audience
+  api-auth: audience
+  old-deploy: audience
+  ftp-deploy: audience

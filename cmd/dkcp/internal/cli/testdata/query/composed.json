@@ -1,0 +1,32 @@
+{
+  "scoring": "guarded",
+  "results": [
+    {
+      "unit_id": "deploy-guide",
+      "score": 4,
+      "path": "docs/deploy.md",
+      "token_estimate": null,
+      "summary_unit": null,
+      "match_reason": [
+        "id",
+        "intent",
+        "path"
+      ],
+      "source_manifest": null
+    }
+  ],
+  "excluded": [],
+  "load_order": [
+    "deploy-guide"
+  ],
+  "warnings": [
+    {
+      "code": "composition_not_resolved",
+      "severity": "warning",
+      "message": "the manifest includes 2 other manifests and this command does not resolve a composition yet; the units they supply are not in this answer",
+      "path": "composition.includes",
+      "line": 6,
+      "column": 5
+    }
+  ]
+}

@@ -1,0 +1,7 @@
+testdata/query/knowledge.yaml: 1 result from 6 units, scorer baseline
+terms: none, so every unit that passes the filters has score 0
+
+1. api-auth (score 0)
+   path:          docs/api-auth.md
+
+left out: 5 scope; --show-excluded lists them

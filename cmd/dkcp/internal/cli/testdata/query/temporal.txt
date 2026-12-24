@@ -1,0 +1,11 @@
+testdata/query/knowledge.yaml: 1 result from 6 units, scorer guarded
+terms: "2024"
+
+1. old-deploy (score 4)
+   path:          runbooks/deploy-2024.md
+   matched:       intent, path
+   from:          2024-01-01
+   until:         2024-12-31
+   superseded by: deploy-runbook
+
+left out: 4 no_match, 1 deprecated; --show-excluded lists them

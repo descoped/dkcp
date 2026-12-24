@@ -1,0 +1,40 @@
+{
+  "scoring": "baseline",
+  "results": [
+    {
+      "unit_id": "api-auth",
+      "score": 0,
+      "path": "docs/api-auth.md",
+      "token_estimate": null,
+      "summary_unit": null,
+      "match_reason": [],
+      "source_manifest": null
+    }
+  ],
+  "excluded": [
+    {
+      "unit_id": "deploy-runbook",
+      "code": "scope"
+    },
+    {
+      "unit_id": "deploy-tldr",
+      "code": "scope"
+    },
+    {
+      "unit_id": "cluster-setup",
+      "code": "scope"
+    },
+    {
+      "unit_id": "old-deploy",
+      "code": "scope"
+    },
+    {
+      "unit_id": "ftp-deploy",
+      "code": "scope"
+    }
+  ],
+  "load_order": [
+    "api-auth"
+  ],
+  "warnings": []
+}

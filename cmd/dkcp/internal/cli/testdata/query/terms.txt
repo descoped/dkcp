@@ -1,0 +1,15 @@
+testdata/query/knowledge.yaml: 2 results from 6 units, scorer baseline
+terms: "login", "kubernetes"
+
+1. api-auth (score 2)
+   path:          docs/api-auth.md
+   matched:       trigger
+   caution:       not_for match: 'End-user login'
+
+2. cluster-setup (score 1)
+   path:          runbooks/cluster.md
+   matched:       alias
+   alias:         kubernetes-setup
+   tokens:        900
+
+left out: 2 no_match, 1 deprecated, 1 outside_validity; --show-excluded lists them

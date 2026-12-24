@@ -1,0 +1,9 @@
+testdata/query/knowledge.yaml: 1 result from 6 units, scorer guarded
+terms: "authentication"
+
+1. api-auth (score 5)
+   path:          docs/api-auth.md
+   matched:       trigger
+
+budget: at least 0 of 1500 tokens used; a result declares no cost and is counted as 0
+left out: 3 no_match, 1 deprecated, 1 outside_validity; --show-excluded lists them
