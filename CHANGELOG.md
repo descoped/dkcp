@@ -520,3 +520,16 @@ All notable changes to this project are recorded here. The format follows
   `--require-unit-hashes`, `--root`, `--out`, `--check` and `--json`. Nothing is written when the trust tier is failed.
 - `trust.Decision.DecidedFor` says whether a decision was made for a parsed manifest.
 - 34 proposed vectors for the render (`conformance/proposed/vectors/render/`) and the findings RD1 to RD19.
+- `dkcp render` and `dkcp mcp` no longer show a refused origin or remote, which can hold a password: the message says
+  what is wrong and names the host at most. The retrieval URL in a warning has no credentials, query or fragment.
+- An IPv4-mapped IPv6 address in a remote is the IPv4 address it maps, so a pin on `192.0.2.1` covers
+  `https://[::ffff:192.0.2.1]/`.
+- A remote over ssh whose path starts in the home directory of the login user (`ssh://git@host/~/lib`) is refused with
+  `origin_not_normalized`. It was a second origin of `git@host:lib`, outside its pin.
+- A refusal by a pin names an allowlist entry that has a `key_id` before one that has none, and else the line of the
+  entry.
+- `trust.Decide` gives the tier `failed` where it left out a check without a word: `revoked_key_invalid` for a revoked
+  key that names no key, `manifest_model_missing` for `CapExpired` or `RequireDeclaredSignature` without the parsed
+  manifest, and `retrieval_url_missing` for a fetched manifest with a `serving.manifest` list and no retrieval URL.
+- `trust`: the warning `serving_url_not_declared` is given at every tier, and `OriginOf` gives the value
+  `trust.RefusedOrigin` for a remote it cannot read.
