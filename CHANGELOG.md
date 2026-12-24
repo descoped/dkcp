@@ -464,3 +464,8 @@ All notable changes to this project are recorded here. The format follows
   warning `composition_not_resolved`. The command makes no trust decision.
 - `validate`: `file_checks_skipped` and `root_unusable` are listed whatever `MaxDiagnostics` is, from a limit of 3
   (`diag.Collector.AddNotice`). A manifest with many warnings could push them out of the list.
+- The interoperability report ([`docs/interop-report.md`](docs/interop-report.md)): dkcp is a subject of its own
+  harness, and `just interop` compares its validation, parsed values, query results, signature results, content hashes
+  and compositions with the reference tools. Every difference names the finding that explains it; an unclassified
+  difference, and a classified one that no longer occurs, make the command fail.
+- Findings IR1 to IR5, and the proposed pairs `references/forward-reference` and `deprecated/without-successor`.
