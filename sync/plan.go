@@ -254,7 +254,7 @@ func NewPlan(ctx context.Context, src []byte, opts Options) (*Plan, error) {
 	}
 	estimates := make([]manifest.Opt[int64], len(units))
 	for i := range units {
-		estimates[i] = p.unit(i, &units[i], p.nodes[i], contents[i])
+		estimates[i], _ = p.unit(i, &units[i], p.nodes[i], contents[i])
 	}
 	p.rootHints(estimates)
 	p.updated()

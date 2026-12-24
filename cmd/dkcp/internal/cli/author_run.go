@@ -411,6 +411,9 @@ func (r *authorRun) wants(u *manifest.Unit) bool {
 	case author.OpIndex:
 		return true
 	}
+	if r.op == author.OpSummarize && r.m.EffectiveDiscovery(u).VerificationStatus.Value() == "deprecated" {
+		return false // it is withdrawn, and has no summary (diag.SummaryNotSupported)
+	}
 	// A summary is not summarized and gets no questions, and neither does what
 	// no agent reads as a document.
 	return u.Hints.Value().SummaryOf.IsAbsent() &&
@@ -573,10 +576,13 @@ func (r *authorRun) probe() (*refusal, []diag.Diagnostic) {
 	return nil, nil
 }
 
-// leaveFor leaves a unit for the reasons the plan has.
+// leaveFor leaves a unit for the reasons the plan has. What stands in the way
+// of a summary may be in the unit of the summary.
 func (r *authorRun) leaveFor(unit *authorUnit, plan *sync.Plan) {
+	inSummary := []diag.Code{diag.SummaryLimitsDiffer, diag.DraftDiscoveryKept, diag.SyncReviewMarkerUnknown, diag.SyncNotEditable}
 	for _, d := range plan.Diagnostics() {
-		if d.Unit == diag.Clip(unit.ID, diag.MaxValueLength) && d.Severity != diag.SeverityInfo || d.Code == diag.SummaryLimitsDiffer && d.Unit == diag.Clip(sync.SummaryID(unit.ID), diag.MaxValueLength) {
+		if d.Unit == diag.Clip(unit.ID, diag.MaxValueLength) && d.Severity != diag.SeverityInfo ||
+			r.op == author.OpSummarize && d.Unit == diag.Clip(sync.SummaryID(unit.ID), diag.MaxValueLength) && slices.Contains(inSummary, d.Code) {
 			unit.leave(string(d.Code), d.Path, d.Message)
 		}
 	}

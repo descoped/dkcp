@@ -734,7 +734,7 @@ the units.
   asked).
 - The case is about a warning, which the compared output does not show: `governing-manifest-not-carried` (not asked),
   `override-gives-a-scope-and-steps` (not asked), `override-removes-a-successor` (not asked),
-  `root-statements-of-a-manifest-in-the-middle` (not asked).
+  `override-removes-a-withdrawal` (not asked), `root-statements-of-a-manifest-in-the-middle` (not asked).
 - The case is about external_depends_on, which the compared output does not show:
   `external-dependency-of-an-override-dropped` (not asked).
 - The case sets an option of dkcp: `integrity-failed-include-kept-as-pointer` (not asked),

@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -260,5 +261,40 @@ func TestCancelledCallReturnsPromptly(t *testing.T) {
 	}
 	if _, err := await(context.Background(), make(chan struct{}, 1), func() (int, error) { panic("x") }); err == nil {
 		t.Error("await: a panic was lost")
+	}
+}
+
+// TestWithdrawnUnitIsMarked (finding RD27): a unit that discovery calls
+// deprecated, by its own block or that of the root, is a result with a warning.
+// An operator who hides deprecated units hides it too.
+func TestWithdrawnUnitIsMarked(t *testing.T) {
+	const unit = "units:\n  - {id: guide, path: guide.md, intent: \"How is a login made?\", scope: global, audience: [agent]"
+	for name, text := range map[string]string{
+		"unit": unit + ", discovery: {verification_status: deprecated}}\n",
+		"root": "discovery: {verification_status: deprecated}\n" + unit + "}\n",
+	} {
+		t.Run(name, func(t *testing.T) {
+			dir := writeTree(t, map[string]string{"guide.md": "Text.\n",
+				"knowledge.yaml": "kcp_version: \"0.34\"\nproject: p\nversion: 1.0.0\n" + text})
+			c := open(t, dir, Options{})
+			cs := overMemory(t, newServer(t, c, mcpserver.Config{}))
+			marked := func(warnings []mcpserver.Warning) bool {
+				return slices.ContainsFunc(warnings, func(w mcpserver.Warning) bool {
+					return w.Code == mcpserver.CodeUnitDeprecated && w.UnitID == "guide"
+				})
+			}
+			if out := search(t, cs, map[string]any{"query": "login"}); !slices.Equal(hitIDs(out), []string{"guide"}) || !marked(out.Warnings) {
+				t.Errorf("search: %v, %+v", hitIDs(out), out.Warnings)
+			}
+			var out mcpserver.UnitOutput
+			call(t, cs, mcpserver.ToolGetUnit, map[string]any{"unit_id": "guide"}, &out)
+			if out.Error != nil || !marked(out.Warnings) {
+				t.Errorf("get_unit: %+v", out)
+			}
+			hidden := overMemory(t, newServer(t, c, mcpserver.Config{NoDeprecated: true}))
+			if _, code := getUnit(t, hidden, "guide"); code != mcpserver.CodeUnitNotFound {
+				t.Errorf("with NoDeprecated: %q", code)
+			}
+		})
 	}
 }

@@ -3,6 +3,7 @@ package sync
 import (
 	"bytes"
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 	"time"
@@ -63,8 +64,11 @@ type Summarized struct {
 // unit SummaryID at the end of the list for each, with hints.summary_of and
 // the marker ReviewDraft, and hints.summary_available and hints.summary_unit
 // on the summarized unit (SPEC §4.10). Of a unit that has its summary already
-// the hash and the size are refreshed, as a sync refreshes them. No file is
-// read and nothing is written.
+// the hash and the size are refreshed, and the summary is marked as a draft
+// again, also when a person had accepted or declared it: a model wrote the
+// text that is there now. Only text with the hash of an unmarked summary
+// changes nothing, because a person has accepted it. No file is read and
+// nothing is written.
 //
 // A summary says what its document says, so it is never more open: the new
 // unit has a copy of every field of the summarized one, but for those listed
@@ -73,11 +77,13 @@ type Summarized struct {
 // refreshed.
 //
 // A unit is left as it is, and Plan.Left names it, when its kind is not
-// knowledge, schema or policy or it is a summary itself
-// (diag.SummaryNotSupported), when another unit or file is in the place of
-// its summary (diag.SummaryUnitConflict), when the summary that is there has
-// other limits (diag.SummaryLimitsDiffer), or when it cannot be edited
-// exactly (diag.SyncNotEditable).
+// knowledge, schema or policy, it is a summary itself or discovery says that
+// it is withdrawn (diag.SummaryNotSupported), when another unit or file is in
+// the place of its summary (diag.SummaryUnitConflict), when the summary that
+// is there has other limits (diag.SummaryLimitsDiffer) or cannot be marked as
+// a draft (diag.DraftDiscoveryKept, diag.SyncReviewMarkerUnknown), or when
+// one of the two units cannot be edited exactly (diag.SyncNotEditable,
+// diag.SyncUnitSkipped).
 func NewSummaries(src []byte, now time.Time, summaries []Summarized) (*Plan, error) {
 	p, err := read(src, now)
 	if err != nil {
@@ -114,11 +120,12 @@ func NewSummaries(src []byte, now time.Time, summaries []Summarized) (*Plan, err
 // notCopied are the fields that a summary unit does not take over: what
 // identifies and describes the document, and what grants. Every other field,
 // one this package does not know included, may limit the document and so
-// limits its summary.
+// limits its summary. A document that discovery withdraws has no summary: the
+// block of a draft takes the place of that statement.
 var notCopied = []string{
 	"id", "aliases", "path", "intent", "kind", "format", "content_type", "content_structure",
 	"triggers", "depends_on", "external_depends_on", "supersedes", "hints", "content_hash", "validated", "discovery",
-	"load_eligible", "action_scope", "steps", "authority_level", "charter", ReviewField,
+	"load_eligible", "action_scope", "steps", "charter", ReviewField,
 }
 
 // summarizer is the state of one NewSummaries.
@@ -132,7 +139,9 @@ type summarizer struct {
 	added []yamledit.Edit
 }
 
-// add plans the summary of unit i. It returns why there is none, or nil.
+// add plans the summary of unit i. It returns why there is none, or nil. One
+// rule holds for a new unit and for one that is there: the text is a draft
+// until a person accepts it, and never more open than its document.
 func (s *summarizer) add(i int, content []byte) *diag.Diagnostic {
 	units := s.m.Units.Value()
 	u, node := &units[i], s.nodes[i]
@@ -144,6 +153,8 @@ func (s *summarizer) add(i int, content []byte) *diag.Diagnostic {
 		return s.about(i, u, diag.SummaryNotSupported, "kind", "only a unit of kind knowledge, schema or policy is summarized")
 	case !hints.SummaryOf.IsAbsent():
 		return s.about(i, u, diag.SummaryNotSupported, "hints.summary_of", "the unit is a summary itself")
+	case s.m.EffectiveDiscovery(u).VerificationStatus.Value() == "deprecated":
+		return s.about(i, u, diag.SummaryNotSupported, "discovery", "discovery says that what the unit describes is gone, and a summary would not say so")
 	case !ok:
 		return s.about(i, u, diag.SummaryNotSupported, "id", "the id is no file name that every platform has")
 	case u.Hints.IsInvalid():
@@ -151,12 +162,6 @@ func (s *summarizer) add(i int, content []byte) *diag.Diagnostic {
 	case !hints.SummaryUnit.IsAbsent() && hints.SummaryUnit.Value() != newID:
 		return s.about(i, u, diag.SummaryUnitConflict, "hints.summary_unit", "the unit names another summary unit than %q", clip(newID))
 	}
-	digest, err := integrity.Sum(integrity.SHA256, content)
-	if err != nil {
-		return s.about(i, u, diag.SyncResultInvalid, "", "the summary has no digest: %s", clip(err.Error()))
-	}
-	size := int64(len(content))
-
 	have := -1
 	for at := range units {
 		other := &units[at]
@@ -183,11 +188,14 @@ func (s *summarizer) add(i int, content []byte) *diag.Diagnostic {
 		if field, same := sameLimits(node, s.nodes[have]); !same {
 			return s.about(have, &units[have], diag.SummaryLimitsDiffer, field, "the summary of unit %q does not have the same value here; correct it, or remove the summary unit and its file to have both written again", clip(id))
 		}
-		s.accept(h.changes, edits)
-		s.estimates[have] = s.unit(have, &units[have], s.nodes[have], validate.UnitContent{Digest: digest, Size: size, Exists: true})
-		return nil
+		return s.refresh(i, have, content, h.changes, edits)
 	}
 
+	digest, err := integrity.Sum(integrity.SHA256, content)
+	if err != nil {
+		return s.about(i, u, diag.SyncResultInvalid, "", "the summary has no digest: %s", clip(err.Error()))
+	}
+	size := int64(len(content))
 	added := &addedUnit{index: len(s.estimates), id: newID}
 	added.text("id", newID)
 	added.text("path", path)
@@ -223,6 +231,57 @@ func (s *summarizer) add(i int, content []byte) *diag.Diagnostic {
 	s.added = append(s.added, edit)
 	s.estimates = append(s.estimates, manifest.Some(tokens))
 	return nil
+}
+
+// refresh plans that the summary unit at have describes content, together with
+// the changes of unit i, the document. It returns why it cannot, or nil; no
+// change is then planned for either unit.
+func (s *summarizer) refresh(i, have int, content []byte, changes []Change, edits []yamledit.Edit) *diag.Diagnostic {
+	units := s.m.Units.Value()
+	summary := units[have]
+	declared, hashed := summary.ContentHash.Get()
+	algorithm := integrity.SHA256
+	if hashed {
+		algorithm = integrity.Algorithm(declared.Algorithm.Value())
+	}
+	digest, err := integrity.Sum(algorithm, content)
+	if err != nil {
+		return s.about(have, &units[have], diag.SyncResultInvalid, "content_hash", "the summary has no digest: %s", clip(err.Error()))
+	}
+	warning := func(d *diag.Diagnostic) *diag.Diagnostic {
+		d.Severity = diag.SeverityWarning
+		return d
+	}
+
+	// A person accepted the text that an unmarked unit declares the hash of.
+	// Any other text is one that a model wrote and nobody has read.
+	w := unitWriter{index: have, id: summary.ID.Value(), reason: ReasonSummarized}
+	if _, marked := Marker(&summary); marked || !hashed || !strings.EqualFold(declared.Value.Value(), digest.Value) {
+		if code, field, why := s.undraftable(have, &summary); code != "" {
+			return warning(s.about(have, &units[have], code, field, "%s; the summary of unit %q was left as it is", why, clip(units[i].ID.Value())))
+		}
+		s.markDraft(&w, &summary)
+		// With the marker in place the refresh does not write one of its own.
+		extra := map[string]*document.Node{}
+		maps.Copy(extra, summary.Extra)
+		extra[ReviewField] = &document.Node{Kind: document.ScalarKind, Text: ReviewDraft}
+		summary.Extra = extra
+	}
+
+	hadChanges, hadEdits := len(s.changes), len(s.edits)
+	s.accept(changes, edits)
+	after, ok := s.unit(have, &summary, s.nodes[have], validate.UnitContent{Digest: digest, Size: int64(len(content)), Exists: true})
+	s.accept(w.changes, w.edits)
+	err = s.file.Check(s.edits[hadEdits:]...)
+	if ok && err == nil {
+		s.estimates[have] = after
+		return nil
+	}
+	s.changes, s.edits = s.changes[:hadChanges], s.edits[:hadEdits]
+	if !ok {
+		return warning(s.about(i, &units[i], diag.SyncUnitSkipped, "hints.summary_unit", "its summary unit %q cannot be refreshed, so both were left as they are", clip(summary.ID.Value())))
+	}
+	return s.about(have, &units[have], diag.SyncNotEditable, "", "the unit cannot be edited exactly: %s", clip(err.Error()))
 }
 
 // sameLimits compares the copied fields of a unit with those of its summary

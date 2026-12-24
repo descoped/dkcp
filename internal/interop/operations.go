@@ -328,6 +328,7 @@ var NotAskedCompositions = map[string]string{
 	"integrity-unreadable-pin-fails":                    "the case has a malformed pin, which is not an ordinary input",
 	"override-gives-a-scope-and-steps":                  "the case is about a warning, which the compared output does not show",
 	"override-removes-a-successor":                      "the case is about a warning, which the compared output does not show",
+	"override-removes-a-withdrawal":                     "the case is about a warning, which the compared output does not show",
 	"override-replaces-an-unreadable-exclusion":         "the case has a value of the wrong type, which is not an ordinary input",
 	"override-visibility-lowers-the-ceiling":            "the case is about a sensitivity ceiling, which the compared output does not show",
 	"override-with-an-unreadable-description-ignored":   "the case has a value of the wrong type, which is not an ordinary input",

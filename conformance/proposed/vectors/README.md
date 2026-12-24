@@ -38,9 +38,9 @@ The Go tests of the package named below read each file as their test table and a
 | `trust/serving-url-matching.json` | `trust` | 32 |
 | `trust/rollback.json` | `trust` | 38 |
 | `trust/` (44 case directories in the layout of upstream's serving fixtures, see its `README.md`) | `trust`, run by `TestConformanceProposedTrust` in `conformance/serving_test.go` | 44 |
-| `render/render.json` | `render` (the test is in `conformance/`) | 34 |
+| `render/render.json` | `render` (the test is in `conformance/`) | 48 |
 | `sync/sync.json` | `sync` (the test is in `conformance/`) | 30 |
-| `sync/authored.json` | `sync` (the test is in `conformance/`) | 5 |
+| `sync/authored.json` | `sync` (the test is in `conformance/`) | 10 |
 
 ## `content-hash/` (findings T4 and T2)
 

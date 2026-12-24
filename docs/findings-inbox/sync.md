@@ -7,7 +7,7 @@ the proposed spec change and the vector that pins it.
 
 The vectors are in [`conformance/proposed/vectors/sync/sync.json`](../../conformance/proposed/vectors/sync/sync.json)
 (30 vectors, run by `TestConformanceProposedSync`) and in
-[`authored.json`](../../conformance/proposed/vectors/sync/authored.json) (5 vectors for SY14 and SY15, run by
+[`authored.json`](../../conformance/proposed/vectors/sync/authored.json) (10 vectors for SY14 and SY15, run by
 `TestConformanceProposedAuthored`). The tests are in `sync/*_test.go`.
 
 Every entry is **confirmed** in the sense of the register: a test here reproduces it. SY11 to SY15 come from the
@@ -235,13 +235,17 @@ Everything below is a case these sentences leave open.
 - **Why it matters.** The two units declare `access`, `sensitivity`, `authority` and `indexing` each for itself. A summary
   that a tool adds without them is a public digest of a restricted document.
 - **dkcp.** `dkcp summarize` (`sync.NewSummaries`) copies every field of the original to the summary unit, but for those
-  that identify or describe the document or grant something. A field it does not know is copied too. When the limits of
-  the original change later, the summary is not refreshed until the two agree (`summary_limits_differ`).
+  that identify or describe the document or grant something. A field it does not know is copied too, and so is `authority_level`:
+  it is "a unit-level ceiling" (`:3588`), so a task that reads the summary has the ceiling of the document. When the limits of
+  the original change later, the summary is not refreshed until the two agree (`summary_limits_differ`). `discovery` is
+  not copied, because the summary has the block of a draft and none after a person accepts it. So a document with
+  `verification_status: deprecated` (`:3288-3289`), its own or from the root, has no summary (`summary_not_supported`).
   `dkcp validate` does not compare the two units: no rule of the spec asks for it.
 - **Rule.** R3.
 - **Proposed spec change.** "A unit with `summary_of` MUST NOT be less restricted than the unit it names." A validator
   warns when it is.
-- **Tests.** `vectors/sync/authored.json`, `TestNewSummary`, `TestSummaryLeavesAUnit`.
+- **Tests.** `vectors/sync/authored.json`, `TestNewSummary`, `TestSummaryLeavesAUnit`,
+  `TestSummarizeWithdrawnDocument`.
 
 ### SY15. Nothing says how a unit is declared when a tool wrote one of its fields. Relates to SY11
 
@@ -252,10 +256,18 @@ Everything below is a case these sentences leave open.
 - **dkcp.** `dkcp tune` (`sync.NewTuning`) changes `triggers` and `not_for` only. The whole unit gets the `discovery` block
   of a draft and the marker `x-dkcp-review: draft`, also when a person had accepted it, and the output says so. `validated`
   stays, as for every draft: it is about the content, which did not change.
+  The content of a summary is a text that a tool wrote. `dkcp summarize` (`sync.NewSummaries`) gives its unit the same
+  two marks each time the text changes, also when a person had accepted the old text or had declared the unit before
+  there was a file. Text with the hash that an unmarked unit declares is text that a person accepted, and nothing
+  changes. When somebody else wrote the discovery block or the marker, the document is not sent and the summary stays
+  (`draft_discovery_kept`, `sync_review_marker_unknown`). `validated` stays here too, although the content changed: only a
+  person writes it (SY1).
 - **Rule.** R3.
 - **Proposed spec change.** "`discovery` describes the least certain field of the unit. A tool that changes a field of a
   unit MUST NOT leave a `discovery` that claims more than the tool can."
-- **Tests.** `vectors/sync/authored.json`, `TestTuningWritesTwoFields`, `TestTuneSaysThatAUnitIsADraftAgain`.
+- **Tests.** `vectors/sync/authored.json`, `TestTuningWritesTwoFields`, `TestTuneSaysThatAUnitIsADraftAgain`,
+  `TestRefreshedSummary`, `TestSummaryThatWasAcceptedStays`, `TestSummaryThatCannotBeDescribedIsLeft`,
+  `TestSummarizeSendsNothingItCannotDescribe`.
 
 ### SY12. A tool's change makes the signature file false. Relates to CL8
 

@@ -145,6 +145,7 @@ signature of an included manifest.
 | `attestation-same-statement-kept` | K22 | yes | The same providers in another order are the same statement |
 | `override-visibility-lowers-the-ceiling` | K23 | yes | A `visibility` block on an override that lowers the ceiling is reported |
 | `override-removes-a-successor` | K23, K8 | yes | An override that makes a superseded unit selectable again is reported |
+| `override-removes-a-withdrawal` | K23, K8, RD27 | yes | An override that removes the status `deprecated` from `discovery` is reported |
 | `override-with-an-unreadable-limit-refused` | K24 | yes | A limit on an override that cannot be read is an error |
 | `override-with-an-unreadable-description-ignored` | K24 | yes | A describing field that cannot be read counts as not written |
 | `unit-that-is-no-mapping-refused` | K25 | yes | A unit that cannot be read fails the composition |
@@ -152,5 +153,5 @@ signature of an included manifest.
 | `path-with-a-colon-stays-a-file` | K12 | yes | The rewritten path of `./a:b.md` keeps its `./` |
 | `included-manifest-with-yaml-directive` | V15 | | An included manifest may begin with `%YAML 1.2`; the pin covers the directive |
 
-`TestConformanceProposedComposition` in `conformance/composition_test.go` runs every case: 9 pass, 62 are open and
+`TestConformanceProposedComposition` in `conformance/composition_test.go` runs every case: 9 pass, 63 are open and
 agree with the code, 2 depart from the text and agree with the code, none differs and none fails.

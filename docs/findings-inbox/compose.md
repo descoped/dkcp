@@ -21,7 +21,7 @@ checked is treated as the restrictive case.
 
 | # | Finding | Chosen | Relation |
 |---|---|---|---|
-| K1 | The suite has no fixture for composition | A case format and 73 cases | adds to C1, C2 |
+| K1 | The suite has no fixture for composition | A case format and 74 cases | adds to C1, C2 |
 | K2 | The prefix separator is `:` in the spec and `/` in RFC-0014; `as` has no grammar; a prefixed id is outside the id pattern | `:`; the id pattern for `as`; prefixes stack | adds to P5 |
 | K3 | References inside an included manifest under a prefix | Every reference to a unit id takes the prefix; aliases do not, and a collision of aliases is reported | new |
 | K4 | A collision between two includes: silent or not, and where the winner stands | Later wins, a warning, the later position; a diamond is silent | answers RFC-0014 open question 3 |
@@ -57,11 +57,11 @@ checked is treated as the restrictive case.
   `integrity` and recursion at Level 2, and C15 and C17 (`SPEC.md:4755-4760`, `:4767-4772`) are conformance
   requirements. None has a test in the suite.
 - **What dkcp does.** `TestConformanceUpstreamComposition` finds every upstream fixture with a root composition
-  block and asserts the totals: 0 passed, 0 failed, 0 skipped. `conformance/proposed/composition/` holds 73 cases
+  block and asserts the totals: 0 passed, 0 failed, 0 skipped. `conformance/proposed/composition/` holds 74 cases
   in a directory-per-case format that keeps the keys of the validation pairs (`valid`, `unit_count`, `values`,
   `warnings`), so a runner that composes before it validates can run them.
 - **Rule.** R4: every MUST a test.
-- **Proposed spec change.** Adopt the format and the nine cases that pin the text as it is; decide the 62 open
+- **Proposed spec change.** Adopt the format and the nine cases that pin the text as it is; decide the 63 open
   ones and the two that depart from the text (K15).
 - **Cases.** `order-includes-overrides-excludes-local`, `override-replaces-field-and-inherits`,
   `override-and-exclude-of-unknown-id-warn`.
@@ -588,12 +588,14 @@ checked is treated as the restrictive case.
   stops a stale unit where the default only warns (`:1077`).
 - **What dkcp does.** `composition_override_widens` also reports: a lower or newly known sensitivity under a ceiling,
   named `sensitivity`; `superseded_by` removed or changed; a weaker `on_stale` (block, degrade, warn); a reader added to
-  `audience`; a `kind` that is invoked (or unknown) made one that is read; `deprecated` switched off. `visibility` is
+  `audience`; a `kind` that is invoked (or unknown) made one that is read; `deprecated` switched off; the status
+  `deprecated` taken out of `discovery`, which withdraws a unit too (`:3288-3289`, RD27). `visibility` is
   named without a verdict where the unit had a block, and where it had none and the override writes conditions.
 - **Rule.** R3, as for K8: applied, and never in silence.
 - **Proposed spec change.** Name the fields whose loosening a tool must report, with the order of each.
-- **Tests.** `TestReviewOverrideWidensWithoutAReport`, `TestOverrideWidens`, `TestUnreportedOverrideLoosensNothing`.
-- **Cases.** `override-visibility-lowers-the-ceiling`, `override-removes-a-successor`.
+- **Tests.** `TestReviewOverrideWidensWithoutAReport`, `TestOverrideWidens`, `TestUnreportedOverrideLoosensNothing`,
+  `TestOverrideOfAWithdrawnUnitIsReported`.
+- **Cases.** `override-visibility-lowers-the-ceiling`, `override-removes-a-successor`, `override-removes-a-withdrawal`.
 
 ### K24. An override with a limit that cannot be read
 

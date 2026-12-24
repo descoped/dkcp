@@ -81,14 +81,8 @@ func (p *planner) draftUnit(i int, u, draft *manifest.Unit, tuning bool) {
 		p.report(diag.SeverityWarning, code, i, u, field, format, args...)
 		p.kept = append(p.kept, i)
 	}
-	marker, marked := Marker(u)
-	if marked && marker != ReviewScaffold && marker != ReviewDraft && marker != ReviewChanged {
-		leave(diag.SyncReviewMarkerUnknown, ReviewField, "the marker has a value that is not scaffold, draft or changed; the unit was left as it is")
-		return
-	}
-	hasDiscovery := p.nodes[i].Get("discovery") != nil && !p.nodes[i].Get("discovery").IsNull()
-	if hasDiscovery && !p.draftedDiscovery(i) || !hasDiscovery && p.m.EffectiveDiscovery(u).VerificationStatus.Value() == "deprecated" {
-		leave(diag.DraftDiscoveryKept, "discovery", "somebody said in discovery how far this unit can be trusted, and a draft would replace that; the unit was left as it is")
+	if code, field, why := p.undraftable(i, u); code != "" {
+		leave(code, field, "%s; the unit was left as it is", why)
 		return
 	}
 
@@ -124,17 +118,41 @@ func (p *planner) draftUnit(i int, u, draft *manifest.Unit, tuning bool) {
 	default:
 		w.text("kind", u.Kind, kind)
 	}
-	if !hasDiscovery {
-		w.discovery()
-	}
-	if marker != ReviewDraft {
-		w.set(ReviewField, marker, ReviewDraft, ReviewDraft, yamledit.String(ReviewDraft))
-	}
+	p.markDraft(&w, u)
 	if err := p.file.Check(w.edits...); err != nil {
 		leave(diag.SyncNotEditable, "", "the unit cannot be edited exactly: %s", clip(err.Error()))
 		return
 	}
 	p.accept(w.changes, w.edits)
+}
+
+// undraftable says why unit i cannot be marked as a draft, or returns no code.
+func (p *planner) undraftable(i int, u *manifest.Unit) (code diag.Code, field, why string) {
+	marker, marked := Marker(u)
+	if marked && marker != ReviewScaffold && marker != ReviewDraft && marker != ReviewChanged {
+		return diag.SyncReviewMarkerUnknown, ReviewField, "the marker has a value that is not scaffold, draft or changed"
+	}
+	declared := p.hasDiscovery(i)
+	if declared && !p.draftedDiscovery(i) || !declared && p.m.EffectiveDiscovery(u).VerificationStatus.Value() == "deprecated" {
+		return diag.DraftDiscoveryKept, "discovery", "somebody said in discovery how far this unit can be trusted, and a draft would replace that"
+	}
+	return "", "", ""
+}
+
+func (p *planner) hasDiscovery(i int) bool {
+	block := p.nodes[i].Get("discovery")
+	return block != nil && !block.IsNull()
+}
+
+// markDraft plans the two marks of a draft, the discovery block and the
+// marker, on a unit that undraftable has nothing against.
+func (p *planner) markDraft(w *unitWriter, u *manifest.Unit) {
+	if !p.hasDiscovery(w.index) {
+		w.discovery()
+	}
+	if marker, _ := Marker(u); marker != ReviewDraft {
+		w.set(ReviewField, marker, ReviewDraft, ReviewDraft, yamledit.String(ReviewDraft))
+	}
 }
 
 // subset reports whether every entry of a is in b.

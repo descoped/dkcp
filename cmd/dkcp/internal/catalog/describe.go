@@ -189,6 +189,7 @@ func unitOf(m *manifest.Manifest, u *manifest.Unit) mcpserver.Unit {
 		DependsOn:   u.DependsOn.Value(),
 		Access:      u.EffectiveAccess(),
 		Deprecated:  u.IsDeprecated(),
+		Withdrawn:   m.EffectiveDiscovery(u).VerificationStatus.Value() == "deprecated",
 		Load:        m.LoadLimits(u),
 		SummaryUnit: hints.SummaryUnit.Or(""),
 		MIMEType:    mimeType(u),

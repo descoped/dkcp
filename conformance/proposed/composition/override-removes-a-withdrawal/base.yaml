@@ -1,0 +1,12 @@
+kcp_version: "0.34"
+project: base
+units:
+  - id: alpha
+    path: alpha.md
+    intent: "What is alpha?"
+    scope: global
+    audience: [agent]
+    discovery:
+      verification_status: deprecated
+      source: manual
+      confidence: 0.9

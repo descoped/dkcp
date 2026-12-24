@@ -28,6 +28,9 @@ import (
 //   - kind: a kind that is invoked replaced by one that is read (knowledge,
 //     schema, policy), which a consumer may load without a grant;
 //   - deprecated: switched off;
+//   - discovery: the verification_status deprecated removed or replaced,
+//     which keeps a unit from being loaded as deprecated does (SPEC §4.18).
+//     The other states and fields of the block say how certain the unit is;
 //   - each action of authority: initiative, requires_approval, denied;
 //   - load_eligible: a grant that was not there;
 //   - indexing: any change away from a declared value, unless the old value
@@ -79,6 +82,9 @@ func widened(before, after *manifest.Unit, written func(names ...string) bool) [
 	}
 	if written("deprecated") && !after.IsDeprecated() && (before.IsDeprecated() || before.Deprecated.IsInvalid()) {
 		out = append(out, "deprecated")
+	}
+	if written("discovery") && isWithdrawn(before) && !isWithdrawn(after) {
+		out = append(out, "discovery.verification_status")
 	}
 	if written("authority") {
 		out = append(out, widerAuthority(flat.EffectiveAuthority(before).Value(), flat.EffectiveAuthority(after).Value())...)
@@ -133,7 +139,7 @@ func widened(before, after *manifest.Unit, written func(names ...string) bool) [
 // compared are the unit fields that widened judges.
 var compared = []string{
 	"access", "sensitivity", "audience", "kind", "deprecated", "authority", "load_eligible", "indexing",
-	"delegation", "compliance", "not_for", "not_for_strict", "freshness_policy", "temporal",
+	"delegation", "compliance", "not_for", "not_for_strict", "freshness_policy", "temporal", "discovery",
 }
 
 // limiting returns the names that are fields which grant or limit: those
@@ -153,6 +159,10 @@ func unreadableLimits(o *manifest.Unit) []string {
 		if bad && !slices.Contains(out, name) {
 			out = append(out, name)
 		}
+	}
+	if d := o.Discovery; d.IsSet() && !d.Value().VerificationStatus.IsInvalid() {
+		// Of this block the status limits, and the rest describes.
+		out = slices.DeleteFunc(out, func(name string) bool { return name == "discovery" })
 	}
 	window := o.Temporal.Value()
 	_, from := temporal.ParseField(window.ValidFrom)
@@ -244,6 +254,12 @@ func ceilingRank(u *manifest.Unit) int {
 		return sensitivityRank(level)
 	}
 	return 4
+}
+
+// isWithdrawn reports whether discovery says that what the unit describes is
+// gone.
+func isWithdrawn(u *manifest.Unit) bool {
+	return u.Discovery.Value().VerificationStatus.Value() == "deprecated"
 }
 
 // isRead reports whether the content of the unit is read, and not invoked,

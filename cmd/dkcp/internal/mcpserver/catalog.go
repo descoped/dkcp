@@ -242,6 +242,9 @@ type Unit struct {
 	// compliance.sensitivity, else empty for undeclared.
 	Sensitivity string
 	Deprecated  bool
+	// Withdrawn says that discovery calls what the unit describes deprecated
+	// (verification_status, SPEC.md §4.18), its own block or that of the root.
+	Withdrawn bool
 	// Load is what the author says against an agent that loads the content,
 	// from manifest.LoadLimits, with the root defaults.
 	Load manifest.LoadLimits

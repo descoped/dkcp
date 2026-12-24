@@ -18,7 +18,7 @@ const authoredVectors = "proposed/vectors/sync/authored.json"
 
 // The number of vectors the file holds. A test that reads fewer has lost
 // cases.
-const wantAuthoredVectors = 5
+const wantAuthoredVectors = 10
 
 // TestConformanceProposedAuthored runs the proposed vectors about what a tool
 // declares when it adds a summary or changes the search terms of a unit
