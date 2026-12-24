@@ -83,6 +83,9 @@ type UnitReport struct {
 	// Steps is the number of steps and InlineSteps of those that name no
 	// unit, whose scope nothing bounds but the playbook's deny.
 	Steps, InlineSteps int
+	// StepsUnreadable says that steps is written and is not a list. The
+	// playbook is refused, and there is nothing to count.
+	StepsUnreadable bool
 	// Diagnostics are the findings on the unit and its steps.
 	Diagnostics []Diagnostic
 }
@@ -149,7 +152,8 @@ func Governs(u *manifest.Unit) bool {
 		!u.Authority.IsAbsent() || !u.ActionScope.IsAbsent() || !u.LoadEligible.IsAbsent() || !u.Steps.IsAbsent()
 }
 
-// Unit reports on the unit at an index of the manifest's list.
+// Unit reports on the unit at an index of the manifest's list. The index must be one of that list: it panics
+// otherwise, as the list itself does.
 func (r *Reading) Unit(index int) UnitReport {
 	u := &r.m.Units.Value()[index]
 	unit := Unit(u)
@@ -211,6 +215,7 @@ func (r *Reading) Unit(index int) UnitReport {
 		return out
 	}
 	plan := governance.CheckPlaybook(r.Playbook(u), r.checked)
+	out.StepsUnreadable = u.Steps.IsInvalid()
 	out.Steps, out.InlineSteps = len(u.Steps.Value())+u.Steps.Dropped(), plan.InlineSteps()
 	for _, d := range plan.Diagnostics() {
 		subject := d.Ref

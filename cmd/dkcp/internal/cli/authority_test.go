@@ -208,3 +208,16 @@ func TestAuthorityRepeatedUnit(t *testing.T) {
 		t.Errorf("exit %d, units %+v", code, doc.Units)
 	}
 }
+
+// A playbook whose steps is not a list is refused, and the report says why there is no count.
+func TestAuthoritySteps(t *testing.T) {
+	t.Chdir(t.TempDir())
+	writeFile(t, "knowledge.yaml", projectManifest("kind: playbook", "load_eligible: true", "steps: soon"))
+	code, out, _ := run(t, "authority", "knowledge.yaml")
+	if code != ExitFindings || !strings.Contains(strings.Join(strings.Fields(out), " "), "steps: unreadable") {
+		t.Errorf("exit %d:\n%s", code, out)
+	}
+	if _, out, _ = run(t, "authority", "--json", "knowledge.yaml"); !strings.Contains(out, `"steps_unreadable": true`) {
+		t.Errorf("JSON:\n%s", out)
+	}
+}

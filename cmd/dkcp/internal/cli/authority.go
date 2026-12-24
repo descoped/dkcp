@@ -121,9 +121,11 @@ type authorityUnit struct {
 	Deny  *authorityTokens `json:"deny"`
 	Spend *authoritySpend  `json:"spend"`
 	// Steps and InlineSteps count the steps, and those that name no unit.
-	Steps       int                   `json:"steps"`
-	InlineSteps int                   `json:"inline_steps"`
-	Diagnostics []authorityDiagnostic `json:"diagnostics"`
+	Steps       int `json:"steps"`
+	InlineSteps int `json:"inline_steps"`
+	// StepsUnreadable is set when steps is written and is not a list.
+	StepsUnreadable bool                  `json:"steps_unreadable,omitempty"`
+	Diagnostics     []authorityDiagnostic `json:"diagnostics"`
 }
 
 type authoritySource struct {
@@ -309,7 +311,7 @@ func authorityUnitOf(u authority.UnitReport) authorityUnit {
 	out := authorityUnit{
 		Index: u.Index, ID: u.ID, Kind: u.Kind, Status: string(u.Effective.Status), Level: u.Effective.Level,
 		Binding: []authoritySource{}, Reasons: listOf(noAuthorityReasons(u.Effective)), Refusals: listOf(u.Refusals),
-		Steps: u.Steps, InlineSteps: u.InlineSteps, Diagnostics: []authorityDiagnostic{},
+		Steps: u.Steps, InlineSteps: u.InlineSteps, StepsUnreadable: u.StepsUnreadable, Diagnostics: []authorityDiagnostic{},
 	}
 	if u.Declared.Set {
 		out.DeclaredLevel = &u.Declared.Name
@@ -455,7 +457,9 @@ func writeAuthorityUnit(app *App, u authority.UnitReport) {
 		}
 		field("spend", limit)
 	}
-	if u.Steps > 0 {
+	if u.StepsUnreadable {
+		field("steps", "unreadable")
+	} else if u.Steps > 0 {
 		field("steps", fmt.Sprintf("%d, %d inline", u.Steps, u.InlineSteps))
 	}
 	for _, d := range u.Diagnostics {

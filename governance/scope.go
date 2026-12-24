@@ -118,8 +118,9 @@ type Decision struct {
 	Matches []Match
 	// Fault is the first error of a list that applies to the attempt:
 	// CodeScopeUnreadable, CodeScopeLimit or CodeScopePathNotCanonical, ""
-	// when the lists can be read. A deny entry that matches decides before it, so Fault can stand
-	// beside CodeScopeDeny; with no deny match it is also Code. FaultPattern
+	// when the lists can be read. A deny entry that matches decides before
+	// it, so Fault can stand beside CodeScopeDeny; with no deny match it is
+	// also Code. FaultPattern
 	// is the paths entry that is not canonical.
 	Fault        Code
 	FaultPattern string
@@ -167,8 +168,8 @@ func Decide(scope *Scope, a Attempt) Decision {
 //
 // An attempt that no deny entry matches is denied with CodeScopeUnreadable
 // when a list that applies could not be read in full
-// ([Tokens.Unreadable]), and with CodeScopeLimit when a list that applies is over MaxPatterns or holds an entry over
-// MaxPatternLength. The error does not hide a prohibition: the deny entries
+// ([Tokens.Unreadable]), and with CodeScopeLimit when a list that applies is
+// over MaxPatterns or holds an entry over MaxPatternLength. The error does not hide a prohibition: the deny entries
 // that can be read are matched first, and a match is reported as one, with
 // the error beside it in Decision.Fault. A list over MaxPatterns is not read.
 //
