@@ -2,7 +2,7 @@
 # must never go through end-of-line conversion.
 * text=auto eol=lf
 conformance/** -text
-testdata/** -text
+**/testdata/** -text
 knowledge.yaml -text
 *.sig -text
 

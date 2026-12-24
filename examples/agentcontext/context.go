@@ -30,8 +30,9 @@ const (
 	defaultMaxBytes    = 128 << 10
 )
 
-// The codes of the rules that this host applies itself. "dkcp mcp" has the same rules and, for all but the last two,
-// the same codes. Every other code comes from the library.
+// The codes of the rules that this host applies itself. They are codes of the dkcp command too, except for
+// not_for_match, which only this example has: the command shows the caution of a unit without a code. Every other code
+// comes from the library.
 const (
 	codeManifestInvalid   = "manifest_invalid"
 	codeNoSearchTerm      = "no_search_term"
