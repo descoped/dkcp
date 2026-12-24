@@ -868,6 +868,9 @@ The second code review, of the tools:
 
 ### Fixed
 
+- `dkcp check` reports an included manifest that is missing or does not match its `manifest_hash`, and every other error
+  in the composition, as drift. Before, it did not read the included manifests and said "clean". `--root` names a larger
+  directory for the includes, as in `dkcp query`.
 - `dkcp mcp` refuses an `--allowlist` file in the directory of the manifest (`allowlist_in_manifest_tree`), as `render`,
   `query` and `federation` do. The author of the manifest could otherwise choose the keys that it is trusted with.
 - `dkcp federation` no longer prints that the manifest itself is refused when only a declared manifest is.

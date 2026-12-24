@@ -83,3 +83,45 @@ func TestCheckNow(t *testing.T) {
 		t.Errorf("exit %d, %q", code, out)
 	}
 }
+
+// Rule: the check reads the included manifests. One that does not match its
+// manifest_hash, or is not there, is drift; one that could not be read was
+// not compared, and the verdict is never "clean".
+func TestCheckComposition(t *testing.T) {
+	authoringProject(t)
+	if code, _, errOut := runWithClock(t, testClock, "sync", "--write"); code != ExitOK {
+		t.Fatal(errOut)
+	}
+	included := strings.NewReplacer("id: guide", "id: lib", "docs/guide.md", "guide.md").Replace(projectManifest())
+	writeFile(t, "lib/guide.md", "# Guide\n")
+	writeFile(t, "lib/knowledge.yaml", included)
+	own := readFile(t, "knowledge.yaml")
+	include := func(source, integrity string) string {
+		return own + "composition:\n  includes:\n    - source: " + source + "\n      as: lib\n      " + integrity + "\n"
+	}
+	wrong := "integrity: {manifest_hash: {algorithm: sha256, value: \"" + strings.Repeat("0", 64) + "\"}}"
+	check := func(name, manifest string, exit int, verdict, code string, args ...string) {
+		t.Helper()
+		writeFile(t, name, manifest)
+		args = append([]string{"check", "--json", "--include", "*.txt"}, append(args, name)...)
+		got, out, errOut := runWithClock(t, testClock, args...)
+		if got != exit || errOut != "" || !strings.Contains(out, `"verdict": "`+verdict+`"`) || !strings.Contains(out, code) {
+			t.Errorf("%s %v: exit %d, %s%s", name, args, got, out, errOut)
+		}
+	}
+	check("knowledge.yaml", include("lib/knowledge.yaml", pinOf(included)), ExitOK, "warnings", "")
+	check("knowledge.yaml", include("lib/knowledge.yaml", wrong), ExitFindings, "drift", "composition_integrity_failed")
+	check("knowledge.yaml", include("lib/gone.yaml", pinOf(included)), ExitFindings, "drift", "composition_source_not_found")
+	// The manifest in a directory of its own, with an include beside it.
+	writeFile(t, "app/docs/guide.md", readFile(t, "docs/guide.md"))
+	writeFile(t, "app/docs/faq.md", readFile(t, "docs/faq.md"))
+	outside := include("../lib/knowledge.yaml", pinOf(included))
+	check("app/knowledge.yaml", outside, ExitUsage, "incomplete", "file_checks_skipped")
+	check("app/knowledge.yaml", outside, ExitOK, "warnings", "", "--root", ".")
+	if code, _, errOut := run(t, "check", "--root", "docs"); code != ExitUsage || !strings.Contains(errOut, "manifest_outside_root") {
+		t.Errorf("--root without the manifest: exit %d, %s", code, errOut)
+	}
+	if code, _, errOut := run(t, "check", "--root", ""); code != ExitUsage || !strings.Contains(errOut, "[usage_error]") {
+		t.Errorf("an empty --root: exit %d, %s", code, errOut)
+	}
+}

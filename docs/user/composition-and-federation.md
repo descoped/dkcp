@@ -67,8 +67,8 @@ included one:
 Compute it with `dkcp hash platform/knowledge.yaml`, and update it after every change to that file. The hash covers the
 included manifest and not its documents, so run `dkcp sync --write` in its directory first.
 
-`dkcp validate`, `dkcp check` and `dkcp sign` do not read included manifests, so they do not find a wrong hash. Run
-`dkcp authority` in [CI](ci.md) as well. It exits with code 1 when `manifest_hash` does not match.
+Run `dkcp check` in [CI](ci.md). It exits with code 1 when `manifest_hash` does not match. `dkcp validate` and
+`dkcp sign` do not read included manifests, so they do not find a wrong hash.
 
 ## Refer to other projects
 
