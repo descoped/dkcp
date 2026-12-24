@@ -1,0 +1,9 @@
+{
+  "_note": "Findings V13 and GA-58. A proposal. A task type can hold a `grant_ceiling`, which limits. An evaluator gives no authority from such a manifest, so the file is invalid.",
+  "valid": false,
+  "errors": [
+    "the value could not be read; a task type is a mapping with id"
+  ],
+  "unit_count": 1,
+  "relationship_count": 0
+}

@@ -77,7 +77,7 @@ The diagnostics of `dkcp validate`, from the packages `document`, `manifest` and
 | `trigger_duplicate` | warning | A trigger equals an earlier trigger of the same unit in the normal form a query term is matched in, so without regard to letter case and to the Unicode normalization form (manifest.TriggerKey). A consumer reads the first. | SPEC §4 |
 | `not_for_strict_without_not_for` | warning | not_for_strict is set on a unit with no not_for entries. | SPEC §4 |
 | `deprecated_without_successor` | warning | A unit is deprecated and no unit supersedes it. | SPEC §4 |
-| `content_hash_malformed` | error | A hash is not a mapping of algorithm and a hexadecimal value. | SPEC §4 |
+| `content_hash_malformed` | error | A hash is not a mapping of algorithm and a hexadecimal value, or the pin of an include has a digest of the wrong length, which the composition always refuses. | SPEC §4 |
 | `content_hash_algorithm` | error | A hash names an algorithm other than sha256, sha384 or sha512. | SPEC §4 |
 | `content_hash_length` | warning | A digest has the wrong number of digits for its algorithm. | SPEC §4 |
 | `summary_unit_missing` | warning | summary_available is true and no summary_unit is named. | SPEC §4 |
@@ -126,7 +126,7 @@ The diagnostics of `dkcp validate`, from the packages `document`, `manifest` and
 | `eligible_skill_without_action_scope` | error | An eligible skill declares no action_scope. | SPEC §4.3a to §4.3d |
 | `deny_empty` | warning | An action_scope.deny block forbids nothing. | SPEC §4.3a to §4.3d |
 | `deny_overlaps_allow` | warning | A token is both allowed and denied. | SPEC §4.3a to §4.3d |
-| `list_entry_malformed` | error | An entry of a list is not of the type the list holds, in a list where an empty entry is already an error or where a missing entry would widen what is allowed: units, steps, manifests, the sources and mandatory_sources of a grant_ceiling, the never list of a charter, and the includes, overrides and excludes of a composition. Also: the whole value is not of its type, in one of these lists that has no code of its own for that, or in grant_ceiling, serving, composition, or the integrity block or expected_signer of an include. | SPEC §4.3a to §4.3d |
+| `list_entry_malformed` | error | An entry of a list is not of the type the list holds, in a list where an empty entry is already an error or where a missing entry would widen what is allowed: units, steps, manifests, the sources and mandatory_sources of a grant_ceiling, the never list of a charter, task_types, agents, and the includes, overrides and excludes of a composition, where an entry without its source or id counts too. Also: the whole value is not of its type, in one of these lists that has no code of its own for that, or in grant_ceiling, serving, composition, or the integrity block or expected_signer of an include. | SPEC §4.3a to §4.3d |
 | `deny_malformed` | error | The deny block of an action_scope on a unit that is not a playbook is not a mapping of lists of text. A deny that cannot be read in full would forbid less than its author wrote. | SPEC §4.3a to §4.3d |
 | `lint_budget_exceeded` | info | The step_self_nullified lint stopped before it had judged every step, because the comparisons it needs grew out of proportion to the manifest. | SPEC §4.3a to §4.3d |
 | `playbook_deny_malformed` | error | The deny block of a playbook is not a mapping of lists. | SPEC §4.3a to §4.3d |

@@ -1,0 +1,9 @@
+{
+  "_note": "Findings K2 and K17. A proposal. A prefix with a colon makes \"<prefix>:<id>\" (SPEC.md:1244) ambiguous. The composition fails for this value, so the file is invalid before it is composed too.",
+  "valid": false,
+  "errors": [
+    "the prefix is not usable"
+  ],
+  "unit_count": 1,
+  "relationship_count": 0
+}

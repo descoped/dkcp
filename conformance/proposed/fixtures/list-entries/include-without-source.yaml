@@ -1,0 +1,14 @@
+# List entries (finding K17). An include has no `source`.
+kcp_version: "0.34"
+project: list-entries-include-without-source
+version: "1.0.0"
+composition:
+  includes:
+    - as: base
+
+units:
+  - id: alpha
+    path: docs/alpha.md
+    intent: "What is the overview?"
+    scope: global
+    audience: [agent]

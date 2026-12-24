@@ -363,3 +363,21 @@ func TestUnitFields(t *testing.T) {
 		t.Error("units of another manifest")
 	}
 }
+
+// TestAudienceOfOneMeaning: the gate reads the audience as the query does, so
+// a search for operator finds the unit for devops, and the other way round
+// (finding E15).
+func TestAudienceOfOneMeaning(t *testing.T) {
+	c := open(t, writeTree(t, map[string]string{"knowledge.yaml": head +
+		unitYAML("runbook", "a.md", "audience: [devops]") +
+		unitYAML("console", "a.md", "audience: [operator]") +
+		unitYAML("guide", "a.md", "audience: [human]")}), options())
+	cs := overMemory(t, newServer(t, c, mcpserver.Config{}))
+	for _, audience := range []string{"operator", "devops"} {
+		got := hitIDs(search(t, cs, map[string]any{"terms": []string{"handbook"}, "audience": audience}))
+		slices.Sort(got)
+		if !slices.Equal(got, []string{"console", "runbook"}) {
+			t.Errorf("audience %s: %v", audience, got)
+		}
+	}
+}

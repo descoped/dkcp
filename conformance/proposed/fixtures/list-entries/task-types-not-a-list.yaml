@@ -1,0 +1,14 @@
+# List entries (findings V13 and GA-58). `task_types` is a mapping.
+kcp_version: "0.34"
+project: list-entries-task-types-not-a-list
+version: "1.0.0"
+task_types:
+  deploy:
+    authority_level: observe
+
+units:
+  - id: alpha
+    path: docs/alpha.md
+    intent: "What is the overview?"
+    scope: global
+    audience: [agent]

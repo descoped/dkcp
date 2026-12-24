@@ -476,6 +476,10 @@ func checkAuthorityLevels(c *checker) {
 		}
 	}
 
+	// With an entry lost, no authority is computed from the manifest
+	// (finding GA-58).
+	c.malformed(m.TaskTypes, field("task_types"), "a task type is a mapping with id")
+	c.malformed(m.Agents, field("agents"), "an agent is a mapping with id")
 	seen := map[string]bool{}
 	for i, task := range m.TaskTypes.Value() {
 		path := field("task_types").item(i)

@@ -723,7 +723,8 @@ func rvAsk(root rvMap, req query.Request) rvAnswer {
 			return true
 		}
 		list, _, _ := rvList(u.rvMap, "audience")
-		return slices.Contains(list, req.Audience)
+		canon := func(s string) string { return strings.ReplaceAll(s, "devops", "operator") } // SPEC.md:2398
+		return slices.ContainsFunc(list, func(entry string) bool { return canon(entry) == canon(req.Audience) })
 	}
 	superseded := func(u *unit) bool {
 		next := successor[u]

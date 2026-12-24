@@ -327,7 +327,7 @@ func checkComposition(c *checker) {
 	prefixes := map[string]bool{}
 	for i, include := range includes {
 		path := field("composition.includes").item(i)
-		c.required(include.Source, atBlock(include.Block), path.field("source"))
+		c.needed(include.Source, atBlock(include.Block), path.field("source"), "the include has no source")
 		if source, ok := include.Source.Get(); ok && hasScheme(source) {
 			if !isHTTPS(source) {
 				c.warnf(diag.HTTPSRequired, at(include.Source), path.field("source"),
@@ -340,7 +340,10 @@ func checkComposition(c *checker) {
 					"the source %q names %s; a consumer refuses to connect to it", source, private)
 			}
 		}
-		if prefix, ok := include.As.Get(); ok && prefix != "" {
+		if prefix, ok := include.As.Get(); !include.As.IsAbsent() && (!ok || !manifest.IsIncludePrefix(prefix)) {
+			c.errorf(diag.CompositionPrefixInvalid, at(include.As), path.field("as"),
+				"the prefix is not usable: it must be 1 to 64 lowercase letters, digits, dots and hyphens")
+		} else if ok {
 			if prefixes[prefix] {
 				c.warnf(diag.DuplicateIncludePrefix, at(include.As), path.field("as"),
 					"the prefix %q is used by more than one include", prefix)
@@ -350,7 +353,14 @@ func checkComposition(c *checker) {
 		c.malformed(include.Integrity, path.field("integrity"), "integrity is a mapping with manifest_hash or expected_signer")
 		pins := include.Integrity.Value()
 		if pin, ok := pins.ManifestHash.Get(); ok {
-			c.hash(pin, path.field("integrity.manifest_hash"))
+			if algorithm, value := pin.Algorithm.Value(), pin.Value.Value(); isHex(value) && contains(hashAlgorithms, algorithm) && len(value) != hexDigits[algorithm] {
+				// No file has this digest, so the include would always be
+				// refused.
+				c.errorf(diag.ContentHashMalformed, at(pin.Value), path.field("integrity.manifest_hash.value"),
+					"a %s digest has %d hexadecimal digits; the value has %d", algorithm, hexDigits[algorithm], len(value))
+			} else {
+				c.hash(pin, path.field("integrity.manifest_hash"))
+			}
 		} else if !pins.ManifestHash.IsAbsent() {
 			c.errorf(diag.ContentHashMalformed, at(pins.ManifestHash), path.field("integrity.manifest_hash"),
 				"the manifest_hash must be a mapping with algorithm and value")
@@ -364,7 +374,7 @@ func checkComposition(c *checker) {
 	// A target can be judged here only when no include can supply it. Local
 	// units are merged last and are not targets.
 	target := func(id manifest.Opt[string], block manifest.Block, path loc, what string) {
-		if !c.required(id, atBlock(block), path.field("id")) {
+		if !c.needed(id, atBlock(block), path.field("id"), "the "+what+" has no id") {
 			return
 		}
 		if !c.includes.supply(id.Value()) {
@@ -378,6 +388,16 @@ func checkComposition(c *checker) {
 	for i, exclude := range composition.Excludes.Value() {
 		target(exclude.ID, exclude.Block, field("composition.excludes").item(i), "exclude")
 	}
+}
+
+// needed reports a field without which an entry of the composition cannot be
+// applied. The composition fails then (finding K17), so it is an error.
+func (c *checker) needed(o manifest.Opt[string], parent pos, path loc, problem string) bool {
+	if value, ok := o.Get(); ok && !blank(value) {
+		return true
+	}
+	c.errorf(diag.ListEntryMalformed, at(o).or(parent), path, "%s", problem)
+	return false
 }
 
 // hasScheme reports whether s starts with a URL scheme followed by "://".
@@ -459,6 +479,9 @@ func checkTrustAndAuth(c *checker) {
 		integrity := trust.ContentIntegrity.Value()
 		if hash, ok := integrity.ManifestHash.Get(); ok {
 			c.hash(hash, field("trust.content_integrity.manifest_hash"))
+		} else if !integrity.ManifestHash.IsAbsent() {
+			c.errorf(diag.ContentHashMalformed, at(integrity.ManifestHash), field("trust.content_integrity.manifest_hash"),
+				"the manifest_hash must be a mapping with algorithm and value")
 		}
 		if signing, ok := integrity.Signing.Get(); ok {
 			path := field("trust.content_integrity.signing")

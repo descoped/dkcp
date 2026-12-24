@@ -61,6 +61,7 @@ func TestQueryCompositionCases(t *testing.T) {
 	// (V13): the command validates it first, and refuses it with that code.
 	invalidAsWritten := map[string]diag.Code{
 		"exclude-without-id-refused":     diag.ListEntryMalformed,
+		"include-without-source-refused": diag.ListEntryMalformed,
 		"integrity-unreadable-pin-fails": diag.ContentHashMalformed,
 	}
 	ran, refused, unstated, compared := 0, 0, 0, 0

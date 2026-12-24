@@ -1,0 +1,9 @@
+{
+  "_note": "Finding K17. A proposal. No file has a sha256 digest of 4 digits, so the include would always be refused. The composition fails for this value, so the file is invalid before it is composed too.",
+  "valid": false,
+  "errors": [
+    "a sha256 digest has 64 hexadecimal digits"
+  ],
+  "unit_count": 1,
+  "relationship_count": 0
+}

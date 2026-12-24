@@ -711,3 +711,14 @@ Limits that count all work, and one answer from the search and the query:
 - Archives and packages of `dkcp` can be built: `just package` makes them for 14 platforms (macOS, Linux, Windows,
   FreeBSD) with the third-party notices in each, and `just package-check` installs them. Nothing is released yet, and
   they are not signed. See `docs/packaging.md`.
+
+What the reviews left over:
+
+- `dkcp validate`: an error for what a composition refuses anyway: an include without `source`, an override or an
+  exclude without `id`, a prefix that is not usable (`composition_prefix_invalid`) and a pin whose digest has the wrong
+  length. Also an error: `task_types` or `agents` that cannot be read, in full or for one entry, and a
+  `trust.content_integrity.manifest_hash` that is not a mapping. These were warnings or silent.
+- `dkcp query`, `search_knowledge`: `--audience operator` finds a unit for `devops`, and the other way round
+  (SPEC §4.6: the two are equivalent).
+- `dkcp render`: a unit with `discovery.verification_status: deprecated` is a pointer (`unit_deprecated`).
+- `manifest.IsIncludePrefix` and `manifest.HasAudience` are new. 5 more proposed validation pairs and one more render vector.

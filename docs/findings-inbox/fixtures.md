@@ -164,7 +164,7 @@ conflict). Not covered: `source_manifest`, `matched_alias`, the `temporal` block
 - Addition: `SPEC.md:641` cites "§4.11" for unit-level `sensitivity`; it is §4.12.
 - `filter-capabilities-tool-prefix` needs the bare and `tool:` forms to be equal, so it needs the MUST.
 - `SPEC.md:2398` calls the audience value `devops` "Equivalent to `operator`". No rule says the audience filter
-  applies that. Open case `filter-audience-devops-operator` compares literally.
+  applies that. Open case `filter-audience-devops-operator` first compared literally; since E15 the two values are one.
 
 ## 2. Parsing findings
 
@@ -229,7 +229,7 @@ Each has `_open: true` and a `_note`.
 | `score-limit-zero-no-cap` | Meaning of `limit: 0` | No cap (the design) |
 | `score-duplicate-terms` | A term given twice | Counted once (R1: first wins) |
 | `score-empty-term-ignored` | An empty term | Dropped (R1: treated as absent) |
-| `filter-audience-devops-operator` | `devops` "equivalent to" `operator` | Literal comparison |
+| `filter-audience-devops-operator` | `devops` "equivalent to" `operator` | One value for the filter (E15) |
 | `filter-sensitivity-unit-overrides-root` | Unit against root sensitivity | The unit wins (Q8, against `SPEC.md:641`) |
 | `filter-capabilities-empty-list` | `has_capabilities: []` | A set filter with no capabilities (R3) |
 | `not-for-first-matching-entry` | Several entries match | First in list order, one demotion |
