@@ -19,7 +19,8 @@ const (
 	RenderOptionInvalid Code = "render_option_invalid"
 	// RenderTooLarge (error): the output is larger than the limit.
 	RenderTooLarge Code = "render_too_large"
-	// RenderHashBudgetExceeded (error): checking the declared content hashes reads more bytes than the limit.
+	// RenderHashBudgetExceeded (error): checking the declared content hashes reads more bytes or directory entries
+	// than the limit.
 	RenderHashBudgetExceeded Code = "render_hash_budget_exceeded"
 	// RenderCancelled (error): the context of the render ended before every unit was judged.
 	RenderCancelled Code = "render_cancelled"

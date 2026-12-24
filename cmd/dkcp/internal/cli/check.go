@@ -68,7 +68,7 @@ func newCheckCommand(now func() time.Time) *Command {
 	return &Command{
 		Name:    "check",
 		Summary: "Report where a manifest and its files no longer agree, for CI.",
-		Usage:   "[--strict] [--json] [--hashes all|existing] [--include <pattern>]... [--exclude <pattern>]... [--now <time>]\n       [--max-dir-entries <n>] [--max-hash-bytes <n>] [--max-file-bytes <n>] [--max-unit-entries <n>] [knowledge.yaml]",
+		Usage:   "[--strict] [--json] [--hashes all|existing] [--include <pattern>]... [--exclude <pattern>]... [--now <time>]\n       [--max-dir-entries <n>] [--max-hash-bytes <n>] [--max-hash-entries <n>] [--max-file-bytes <n>] [--max-unit-entries <n>] [knowledge.yaml]",
 		Run: func(app *App, fs *flag.FlagSet, args []string) int {
 			return runCheck(app, fs, args, now)
 		},

@@ -14,7 +14,7 @@ deploy (skill)
     modify            denied             (declared initiative, cap denied)
     share_externally  denied             (default denied, cap denied)
     execute           denied             (declared requires_approval, cap denied)
-  load_eligible:  not granted [unit_not_eligible]
+  load_eligible:  not granted [unit_not_eligible, authority_level_unknown]
   allowed:        tools "git", "a, b"; paths "docs/**"
   prohibited:     paths unreadable in part or whole
   spend:          at most 20.5 EUR a purchase, from "acme"

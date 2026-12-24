@@ -60,6 +60,10 @@ const (
 	// CodeCancelled: the context of the run was cancelled or its deadline
 	// passed before the digest was complete. The error wraps ctx.Err().
 	CodeCancelled = "content_hash_cancelled"
+	// CodeBudgetExceeded: the content was not hashed, because the units of
+	// the run together need more than Hasher.Budget allows. It says nothing
+	// about the content.
+	CodeBudgetExceeded = "content_hash_budget_exceeded"
 	// CodeUnreadable: any other failure to read the content.
 	CodeUnreadable = "content_unreadable"
 )

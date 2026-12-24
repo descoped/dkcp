@@ -391,7 +391,8 @@ func TestPathReplacedBetweenLookupAndHash(t *testing.T) {
 			if codes := codesOf(f); !slices.Equal(codes, want) {
 				t.Fatalf("diagnostics %v, want %v", codes, want)
 			}
-			if f.hashed == 0 {
+			// The budget has kept the result of the run, so this reads nothing.
+			if r := f.lim.Hasher.Verify(f.ctx, f.root, clean, integrity.Digest{Algorithm: integrity.SHA256, Value: digestOf("x")}); r.Observed.IsZero() || r.Bytes != 0 {
 				t.Error("nothing was hashed: the case did not reach the comparison of the two reads")
 			}
 		})

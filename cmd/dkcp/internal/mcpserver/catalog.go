@@ -299,8 +299,10 @@ type SearchRequest struct {
 	Limit *int
 	// Now is the evaluation time. The engine never reads the clock.
 	Now time.Time
-	// Candidates are the only units the query may select, substitute or
-	// report. They are in catalog order.
+	// Candidates are the only units the query may know of, in catalog order:
+	// every unit that is not hidden from the client. The filters above are
+	// not applied to them: a deprecated unit and one outside its validity
+	// window are among them, and Search leaves them out as the request says.
 	Candidates []UnitRef
 }
 

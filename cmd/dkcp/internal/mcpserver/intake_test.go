@@ -237,7 +237,7 @@ func TestLoggedCatalogText(t *testing.T) {
 	}
 
 	text := log.String()
-	for _, want := range []string{"manifest refused", "unusable id", "content unavailable", "not a candidate", "search failed", "refused a request"} {
+	for _, want := range []string{"manifest refused", "unusable id", "content unavailable", "may not return", "search failed", "refused a request"} {
 		if !strings.Contains(text, want) {
 			t.Errorf("no log line says %q", want)
 		}

@@ -12,6 +12,8 @@ import (
 	"github.com/descoped/dkcp/cmd/dkcp/internal/mcpserver"
 	"github.com/descoped/dkcp/cmd/dkcp/internal/terms"
 	"github.com/descoped/dkcp/diag"
+	"github.com/descoped/dkcp/document"
+	"github.com/descoped/dkcp/manifest"
 	"github.com/descoped/dkcp/query"
 )
 
@@ -209,6 +211,104 @@ func TestSearchPassesEveryField(t *testing.T) {
 				t.Errorf("budget inexact: %v", resp.BudgetInexact)
 			}
 		})
+	}
+}
+
+// TestSearchAnswersAsQueryDoes: search_knowledge gives the results, the
+// exclusions with their codes and the load order that the query engine, and so
+// dkcp query, gives for the same request on the same manifest. Units that the
+// operator hides are left out of that manifest, and of nothing else: a hidden
+// successor supersedes nothing.
+func TestSearchAnswersAsQueryDoes(t *testing.T) {
+	const human, agent = "audience: [human]", "audience: [agent, human]"
+	type part struct{ id, text string }
+	unit := func(id string, extra ...string) part { return part{id, unitYAML(id, id+".md", extra...)} }
+	parts := []part{
+		// The middle of the chain is deprecated.
+		unit("v1", "temporal: {superseded_by: v2}"),
+		unit("v2", "deprecated: true", "temporal: {superseded_by: v3}"),
+		unit("v3"),
+		// The successor is outside its window today, or its predecessor is.
+		unit("early", "temporal: {superseded_by: later}"),
+		unit("later", "temporal: {valid_from: \"2026-09-01\"}"),
+		unit("ended", "temporal: {valid_until: \"2026-03-01\", superseded_by: ending}"),
+		unit("ending", "deprecated: true", "temporal: {valid_until: \"2026-07-01\"}"),
+		// The successor is left out by a filter of the request.
+		unit("for-all", agent, "temporal: {superseded_by: for-people}"),
+		unit("for-people", human),
+		unit("open", "sensitivity: public", "temporal: {superseded_by: secret}"),
+		unit("secret", "sensitivity: confidential", "deprecated: true"),
+		unit("plain", "temporal: {superseded_by: needs}"),
+		unit("needs", "requires_capabilities: [tool:x]", "depends_on: [v3]"),
+		// A deprecated unit with no part in a chain, and a long one with a
+		// deprecated summary.
+		unit("old", "deprecated: true"),
+		unit("long", "hints: {token_estimate: 5000, summary_unit: short}"),
+		unit("short", "deprecated: true", "hints: {token_estimate: 10}"),
+	}
+	files := map[string]string{"knowledge.yaml": head}
+	for _, p := range parts {
+		files["knowledge.yaml"] += p.text
+		files[p.id+".md"] = p.id
+	}
+	c := open(t, writeTree(t, files), options())
+	no, budget, limit := false, 100, 3
+	budget64 := int64(budget)
+	for _, server := range []struct {
+		name   string
+		cfg    mcpserver.Config
+		hidden []string
+	}{
+		{"nothing hidden", mcpserver.Config{}, nil},
+		{"no deprecated units", mcpserver.Config{NoDeprecated: true}, []string{"v2", "ending", "secret", "old", "short"}},
+		{"units for agents only", mcpserver.Config{AgentOnly: true}, []string{"for-people"}},
+	} {
+		text := head
+		for _, p := range parts {
+			if !slices.Contains(server.hidden, p.id) {
+				text += p.text
+			}
+		}
+		m, _ := manifest.Parse([]byte(text), document.Limits{})
+		cs := overMemory(t, newServer(t, c, server.cfg))
+		for _, tc := range []struct {
+			name string
+			args map[string]any
+			req  query.Request
+		}{
+			{"the defaults", map[string]any{}, query.Request{}},
+			{"with deprecated units", map[string]any{"exclude_deprecated": false}, query.Request{ExcludeDeprecated: &no}},
+			{"a later date", map[string]any{"as_of": "2026-10-01"}, query.Request{AsOf: "2026-10-01"}},
+			{"an earlier date", map[string]any{"as_of": "2026-02-01"}, query.Request{AsOf: "2026-02-01"}},
+			{"an instant", map[string]any{"as_of": "2026-09-01T00:00:00Z"}, query.Request{AsOf: "2026-09-01T00:00:00Z"}},
+			{"every window", map[string]any{"include_all_temporal": true}, query.Request{IncludeAllTemporal: true}},
+			{"an audience", map[string]any{"audience": "agent"}, query.Request{Audience: "agent"}},
+			{"a sensitivity ceiling", map[string]any{"sensitivity_max": "public"}, query.Request{SensitivityMax: "public"}},
+			{"no capability", map[string]any{"has_capabilities": []string{}}, query.Request{HasCapabilities: []string{}}},
+			{"a budget", map[string]any{"max_token_budget": budget}, query.Request{MaxTokenBudget: &budget64}},
+			{"a limit", map[string]any{"limit": limit}, query.Request{Limit: &limit}},
+		} {
+			tc.args["terms"], tc.req.Terms, tc.req.Now = []string{"handbook"}, []string{"handbook"}, testNow
+			want := query.Run(m, tc.req)
+			if want.Error != nil {
+				t.Fatal(want.Error)
+			}
+			var ids, left, gotLeft []string
+			for _, r := range want.Results {
+				ids = append(ids, r.UnitID)
+			}
+			for _, x := range want.Excluded {
+				left = append(left, x.UnitID+": "+x.Code)
+			}
+			got := search(t, cs, tc.args)
+			for _, x := range got.Excluded {
+				gotLeft = append(gotLeft, x.UnitID+": "+x.Code)
+			}
+			if !slices.Equal(hitIDs(got), ids) || !slices.Equal(gotLeft, left) || !slices.Equal(got.LoadOrder, want.LoadOrder) {
+				t.Errorf("%s, %s:\n got %v, excluded %v, load order %v\nwant %v, excluded %v, load order %v",
+					server.name, tc.name, hitIDs(got), gotLeft, got.LoadOrder, ids, left, want.LoadOrder)
+			}
+		}
 	}
 }
 

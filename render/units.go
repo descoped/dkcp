@@ -38,10 +38,6 @@ func (r *renderer) units() (list, error) {
 			base.Close()
 		}
 	}()
-	limit := r.in.Options.MaxHashBytes
-	if limit <= 0 {
-		limit = DefaultMaxHashBytes
-	}
 	out := list{}
 	units := r.m.Units.Value()
 	for i := range units {
@@ -59,8 +55,9 @@ func (r *renderer) units() (list, error) {
 			continue
 		}
 		out = append(out, r.unit(i, u, where))
-		if r.hashBytes > limit {
-			return nil, refuse(diag.RenderHashBudgetExceeded, "checking the content hashes needs more than %d bytes", limit)
+		if limit, most := r.hasher.Budget.Exceeded(); limit != "" {
+			// The unit was judged without its content, so there is no answer.
+			return nil, refuse(diag.RenderHashBudgetExceeded, "checking the content hashes needs more than %d %s", most, limit)
 		}
 	}
 	if err := r.ctx.Err(); err != nil {
@@ -203,7 +200,6 @@ func (r *renderer) verdict(i int, u *manifest.Unit) verdict {
 	} else {
 		r.judgeOwn(u, &v)
 	}
-	r.hashBytes += v.hash.Bytes
 	limits := r.m.LoadLimits(u)
 	approved := slices.Contains(r.in.Options.ApprovedUnits, u.ID.Value())
 	// No restriction is cleared here: a render is read by any agent, at any model, in any place.
@@ -225,7 +221,7 @@ func (r *renderer) verdict(i int, u *manifest.Unit) verdict {
 
 // judgeOwn asks package trust, whose answer for standing context is the answer of the render schema's load_eligible.
 func (r *renderer) judgeOwn(u *manifest.Unit, v *verdict) {
-	hasher := r.in.Options.Hasher
+	hasher := r.hasher
 	hasher.Manifest = r.name
 	d := r.in.Decision.ForUnit(r.ctx, r.base, u, trust.ServeOptions{RequireUnitHashes: r.in.Options.RequireUnitHashes, Hasher: hasher})
 	v.contentVerified, v.hash = d.ContentVerified, d.Integrity
@@ -263,7 +259,7 @@ func (r *renderer) judgeIncluded(i int, u *manifest.Unit, v *verdict) {
 			refuse(statCode(err))
 		}
 	}
-	name, hasher := from.DeclaredPath, r.in.Options.Hasher
+	name, hasher := from.DeclaredPath, r.hasher
 	hasher.Manifest = path.Base(r.composed.Sources[from.PathBase].ID.Name)
 	r.verifyHash(u, root, name, hasher, v)
 	switch v.contentVerified {

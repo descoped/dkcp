@@ -2,6 +2,7 @@ package validate_test
 
 import (
 	"context"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -123,6 +124,70 @@ func TestContentsLimits(t *testing.T) {
 			}
 			if !diag.Has(ds, diag.FileChecksSkipped) {
 				t.Errorf("diagnostics: %v", ds)
+			}
+		})
+	}
+}
+
+// Rule: the budget for hashing counts the entries of directories, because an
+// empty file has no bytes and still has to be opened, and one directory is
+// read once, whatever the number of units and links that lead to it. A unit
+// that did not fit is counted and never taken as compared.
+func TestHashBudgetCountsEntries(t *testing.T) {
+	const units, files = 6, 5
+	src := "project: p\nunits:\n"
+	tr := tree{files: map[string]string{}, symlinks: map[string]string{}}
+	for i := range units {
+		// Every unit has its own directory (own), and a link to one (link).
+		src += fmt.Sprintf("  - {id: u%d, path: DIR%d/, intent: i, scope: global, audience: [agent], content_hash: {algorithm: sha256, value: \"%s\"}}\n", i, i, strings.Repeat("0", 64))
+		tr.symlinks[fmt.Sprintf("link%d", i)] = "own0"
+		for f := range files {
+			tr.files[fmt.Sprintf("own%d/f%d", i, f)] = ""
+		}
+	}
+	for _, tt := range []struct {
+		dir     string
+		entries int
+		skipped int
+	}{
+		{"own", 0, 0}, {"own", units * files, 0}, {"own", units*files - 1, 1}, {"own", 2 * files, units - 2},
+		{"link", files, 0}, {"link", files - 1, units},
+	} {
+		t.Run(fmt.Sprintf("%s/%d", tt.dir, tt.entries), func(t *testing.T) {
+			src, opts := strings.ReplaceAll(src, "DIR", tt.dir), validate.Options{Files: validate.FileLimits{MaxHashEntries: tt.entries}}
+			got, ds := contents(t, src, tr, opts)
+			unread := 0
+			for _, c := range got {
+				if c.Limited != c.Unread || c.Unread != c.Digest.IsZero() {
+					t.Errorf("%+v", c)
+				}
+				if c.Unread {
+					unread++
+				}
+			}
+			if unread != tt.skipped || diag.Has(ds, diag.FileChecksSkipped) != (tt.skipped > 0) {
+				t.Errorf("Contents: %d units not read, want %d\n%v", unread, tt.skipped, ds)
+			}
+
+			root, _ := tr.build(t, src)
+			m, _ := manifest.Parse([]byte(src), document.Limits{})
+			opts.Root = root
+			ds = validate.Validate(m, opts)
+			mismatches, notice := 0, ""
+			for _, d := range ds {
+				switch d.Code {
+				case diag.ContentHashMismatch:
+					mismatches++
+				case diag.FileChecksSkipped:
+					notice = d.Message
+				}
+			}
+			want := ""
+			if tt.skipped > 0 {
+				want = fmt.Sprintf("the limit on directory entries hashed (%d) was reached; declared hashes not verified: %d", tt.entries, tt.skipped)
+			}
+			if mismatches != units-tt.skipped || notice != want {
+				t.Errorf("Validate: %d mismatches, notice %q; want %d and %q", mismatches, notice, units-tt.skipped, want)
 			}
 		})
 	}

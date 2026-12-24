@@ -154,7 +154,7 @@ func TestAncestorReplacedByLinkIsNotFollowed(t *testing.T) {
 			t.Skipf("cannot create a symbolic link here: %v", err)
 		}
 	}
-	got, _, err := w.run("unit", wantEither)
+	got, err := w.run("unit", wantEither)
 	if !swapped {
 		t.Fatal("the directory was never swapped: the test did not test anything")
 	}

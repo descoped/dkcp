@@ -232,6 +232,13 @@ type verdict struct {
 	hidden bool
 	// listed means the unit appears in the listing this path returns.
 	listed bool
+	// candidate means that a search gives the unit to the query engine. The
+	// engine applies the filters of a request itself, because a unit that
+	// one of them leaves out can still supersede another unit. So a unit
+	// that is only deprecated or outside its own window is a candidate and
+	// not listed. A unit of a federation source that is not served is
+	// neither: the engine does not know the window of a source.
+	candidate bool
 	// refusal is why the unit's content is not served, or nil when it may
 	// be read. The checks that need the bytes (hash and size) come later,
 	// in read.
@@ -385,7 +392,7 @@ func (g *gate) decide(ctx context.Context, p Path, e *entry, a ask) verdict {
 
 	// 4, continued. A deprecated unit that is served is left out of a
 	// search unless the search asks for it, and every path marks it.
-	v := verdict{listed: true}
+	v := verdict{listed: true, candidate: true}
 	if u.Deprecated {
 		if p == PathSearch && !a.includeDeprecated {
 			v.listed = false
@@ -410,7 +417,8 @@ func (g *gate) decide(ctx context.Context, p Path, e *entry, a ask) verdict {
 	}
 
 	// 5. Validity: the federation source first, then the unit (C18).
-	if !g.sourceActive(e.ref.Manifest, a.at) || !u.Temporal.activeIn(a.at) {
+	sourceActive := g.sourceActive(e.ref.Manifest, a.at)
+	if !sourceActive || !u.Temporal.activeIn(a.at) {
 		if p == PathSearch && a.allTemporal {
 			v.outsideWindow = true
 			v.warnings = append(v.warnings, Warning{
@@ -419,7 +427,7 @@ func (g *gate) decide(ctx context.Context, p Path, e *entry, a ask) verdict {
 				UnitID:  u.ID,
 			})
 		} else {
-			v.listed = false
+			v.listed, v.candidate = false, sourceActive
 		}
 		v.refuse(CodeTemporallyUnavailable, "the unit is outside its validity window", nil)
 	}
@@ -830,7 +838,8 @@ func (r *SearchRequest) satisfies(u *Unit) bool {
 //   - MatchedAlias is kept when it is an alias by which a client gets this
 //     very unit;
 //   - Caution is kept when it quotes an entry of this unit's own not_for;
-//   - SubstitutedFor is kept when it names a candidate of the same manifest.
+//   - SubstitutedFor is kept when it names a unit of the same manifest that
+//     this search may return.
 func (g *gate) checkResult(e *entry, r SearchResult, allowed map[UnitRef]listed) SearchResult {
 	out := SearchResult{Ref: r.Ref, Score: r.Score}
 	for _, known := range matchReasons {
@@ -858,19 +867,27 @@ func (g *gate) checkResult(e *entry, r SearchResult, allowed map[UnitRef]listed)
 	return out
 }
 
-// search is the only caller of Catalog.Search. It gives the engine the
-// units that passed decide as its only candidates, and then checks every
-// unit the engine names against the same set, so a hidden unit cannot come
-// back in a result, in a substitution, in the exclusions or in the load
-// order, whatever the engine does. checkResult and engineWord do the same
-// for the texts in the response.
+// search is the only caller of Catalog.Search. It gives the engine every unit
+// that decide does not hide as its only candidates, so that the engine
+// answers as "dkcp query" does on a manifest without the hidden units
+// (finding MC5). It then checks every unit the engine names: a result has to
+// be one that decide lists for this request, and the exclusions, the load
+// order and the warnings can name candidates only. A hidden unit therefore
+// cannot come back, whatever the engine does. checkResult and engineWord do
+// the same for the texts in the response.
 func (g *gate) search(ctx context.Context, a ask, req SearchRequest) (searchOutcome, error) {
-	candidates := g.list(ctx, PathSearch, a)
-	allowed := make(map[UnitRef]listed, len(candidates))
-	req.Candidates = make([]UnitRef, 0, len(candidates))
-	for _, c := range candidates {
-		allowed[c.e.ref] = c
-		req.Candidates = append(req.Candidates, c.e.ref)
+	allowed, candidate := map[UnitRef]listed{}, map[UnitRef]bool{}
+	req.Candidates = make([]UnitRef, 0, len(g.entries))
+	for _, e := range g.entries {
+		v := g.decide(ctx, PathSearch, e, a)
+		if v.hidden || !v.candidate {
+			continue
+		}
+		candidate[e.ref] = true
+		req.Candidates = append(req.Candidates, e.ref)
+		if v.listed {
+			allowed[e.ref] = listed{e: e, v: v}
+		}
 	}
 
 	resp, err := g.catalog.Search(ctx, req)
@@ -879,11 +896,11 @@ func (g *gate) search(ctx context.Context, a ask, req SearchRequest) (searchOutc
 	}
 
 	out := searchOutcome{scoring: g.engineWord(resp.Scoring), budgetInexact: resp.BudgetInexact}
-	seen := make(map[UnitRef]bool, len(candidates))
+	seen := make(map[UnitRef]bool, len(allowed))
 	for _, r := range resp.Results {
 		c, ok := allowed[r.Ref]
 		if !ok || seen[r.Ref] || !req.satisfies(&c.e.unit) {
-			g.log.Error("the query engine returned a unit that was not a candidate, or returned one twice", "unit", logged(r.Ref.Unit))
+			g.log.Error("the query engine returned a unit that this search may not return, or returned one twice", "unit", logged(r.Ref.Unit))
 			continue
 		}
 		seen[r.Ref] = true
@@ -893,7 +910,7 @@ func (g *gate) search(ctx context.Context, a ask, req SearchRequest) (searchOutc
 	// candidates and not by the engine.
 	excluded := map[UnitRef]bool{}
 	for _, x := range resp.Excluded {
-		if _, ok := allowed[x.Ref]; ok && !excluded[x.Ref] {
+		if candidate[x.Ref] && !excluded[x.Ref] {
 			excluded[x.Ref] = true
 			if x.Code = g.engineWord(x.Code); x.Code == "" {
 				x.Code = CodeExcluded
@@ -908,7 +925,7 @@ func (g *gate) search(ctx context.Context, a ask, req SearchRequest) (searchOutc
 			out.loadOrder = append(out.loadOrder, ref)
 		}
 	}
-	out.warnings = g.checkWarnings(resp.Warnings, func(ref UnitRef) bool { _, ok := allowed[ref]; return ok })
+	out.warnings = g.checkWarnings(resp.Warnings, func(ref UnitRef) bool { return candidate[ref] })
 	return out, nil
 }
 

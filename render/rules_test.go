@@ -3,6 +3,7 @@ package render
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -254,6 +255,70 @@ func TestRequiresAttestation(t *testing.T) {
 	}
 }
 
+// The budget for content hashes counts bytes and directory entries over all units, those of an include too. Content
+// that several units name is read once. Over the budget there is no render.
+func TestHashBudget(t *testing.T) {
+	const units, files = 4, 3
+	hashed := func(id, dir string) string {
+		return fmt.Sprintf("  - {id: %s, path: %s, intent: i, scope: global, audience: [agent], content_hash: {algorithm: sha256, value: \"%s\"}}\n", id, dir, strings.Repeat("0", 64))
+	}
+	for _, tc := range []struct {
+		name    string
+		same    bool // every unit names one directory
+		content string
+		options Options
+		detail  string // "" for a render
+	}{
+		{"the defaults", false, "ab", Options{}, ""},
+		{"all bytes", false, "ab", Options{MaxHashBytes: 2 * units * files}, ""},
+		{"a byte too many", false, "ab", Options{MaxHashBytes: 2*units*files - 1}, "checking the content hashes needs more than 23 bytes"},
+		{"all entries", false, "", Options{MaxHashEntries: units * files}, ""},
+		{"an entry too many", false, "", Options{MaxHashEntries: units*files - 1}, "checking the content hashes needs more than 11 directory entries"},
+		{"one directory for every unit", true, "ab", Options{MaxHashBytes: 2 * files, MaxHashEntries: files}, ""},
+		{"one directory that does not fit", true, "", Options{MaxHashEntries: files - 1}, "checking the content hashes needs more than 2 directory entries"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			s := trusted()
+			s.files, s.options = map[string]string{}, tc.options
+			included := "project: other\nunits:\n"
+			s.manifest = "project: test\nunits:\n"
+			for i := range units {
+				dir := fmt.Sprintf("d%d", i)
+				if tc.same {
+					dir = "d0"
+				}
+				// The last unit comes from an include in the same directory.
+				if i == units-1 && !tc.same {
+					included += hashed(fmt.Sprintf("u%d", i), dir)
+				} else {
+					s.manifest += hashed(fmt.Sprintf("u%d", i), dir)
+				}
+				for f := range files {
+					s.files[fmt.Sprintf("d%d/f%d", i, f)] = tc.content
+				}
+			}
+			if !tc.same {
+				s.files["other.yaml"] = included
+				s.manifest += "composition: {includes: [{source: other.yaml, as: lib}]}\n"
+			}
+			result, err := Render(context.Background(), s.input(t))
+			if tc.detail == "" {
+				if err != nil {
+					t.Fatal(err)
+				}
+				if got := strings.Count(string(result.Output), `content_verified: "mismatch"`); len(result.Units) != units || got != units {
+					t.Errorf("%d units, %d mismatches:\n%s", len(result.Units), got, result.Output)
+				}
+				return
+			}
+			var e *Error
+			if result != nil || !errors.As(err, &e) || e.Code != diag.RenderHashBudgetExceeded || e.Detail != tc.detail {
+				t.Errorf("%v, want %s", err, tc.detail)
+			}
+		})
+	}
+}
+
 // Every refusal gives no output and a stable code.
 func TestRefusals(t *testing.T) {
 	base := trusted(unit("u", ""))
@@ -268,12 +333,6 @@ func TestRefusals(t *testing.T) {
 	})
 	t.Run("output over the limit", func(t *testing.T) {
 		base.with(func(s *scenario) { s.options.MaxOutputBytes = 200 }).refused(t, diag.RenderTooLarge)
-	})
-	t.Run("hash budget", func(t *testing.T) {
-		hashed := unit("u", "content_hash: {algorithm: sha256, value: \""+strings.Repeat("0", 64)+"\"}")
-		s := trusted(hashed, strings.Replace(hashed, "id: u", "id: v", 1))
-		s.options.MaxHashBytes = 1
-		s.refused(t, diag.RenderHashBudgetExceeded)
 	})
 	t.Run("a unit that is no mapping", func(t *testing.T) {
 		base.with(func(s *scenario) { s.manifest += "  - text\n" }).refused(t, diag.RenderManifestInvalid)

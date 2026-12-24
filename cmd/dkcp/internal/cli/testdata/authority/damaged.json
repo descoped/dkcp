@@ -9,6 +9,7 @@
     "prepare",
     "commit"
   ],
+  "ceiling_binding": [],
   "units": [
     {
       "index": 1,
@@ -17,10 +18,7 @@
       "declared_level": "",
       "status": "none",
       "binding": [
-        {
-          "origin": "subject",
-          "id": "deploy"
-        }
+        "subject"
       ],
       "reasons": [
         "authority_level_unknown"
@@ -64,7 +62,8 @@
       ],
       "eligible": false,
       "refusals": [
-        "unit_not_eligible"
+        "unit_not_eligible",
+        "authority_level_unknown"
       ],
       "allow": {
         "tools": [

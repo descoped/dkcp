@@ -1,7 +1,7 @@
 # Findings inbox: the query engine
 
 What building the query engine (`query/`) against the proposed fixture cases in `conformance/proposed/query/`
-(112 when the work began, 176 now) showed about the findings in [`docs/spec-findings.md`](../spec-findings.md).
+(112 when the work began, 177 now) showed about the findings in [`docs/spec-findings.md`](../spec-findings.md).
 `SPEC.md:n` is a line at tag `v0.34.0`. A case name is a directory of `conformance/proposed/query/`. A record is a file under
 `testdata/interop/records/`, written by the interoperability harness from the reference tools at the same tag.
 
@@ -25,10 +25,10 @@ block each, Q13 and Q14 are new, and E1 to E14 are a table there. This file keep
 | | Cases |
 |---|---|
 | Passed (not open) | 106 |
-| Open, and the engine agrees with the choice in the case's note | 70 |
+| Open, and the engine agrees with the choice in the case's note | 71 |
 | Open, and the engine differs | 0 |
 | Failed | 0 |
-| Total | 176 |
+| Total | 177 |
 
 The suite had 112 cases (91 and 21 open) when the engine was written. All 112 kept their verdicts through the
 rebase onto the merged core and through the move of the limiting rules into `manifest`. One verdict then changed
@@ -37,6 +37,7 @@ follows the spec text and returns nothing, and the case was corrected (Q6). 45 c
 that are not open and 33 that are. Every expected value of the 45 was derived by hand before the engine ran it,
 and all 45 agreed on the first run. The review round added 10 more, all open, and corrected five (section 10). The
 independent review added 9, of which 3 are not open, and changed one (section 11).
+One more, open, pins a chain with a deprecated middle (`temporal-superseded-chain-middle-deprecated`).
 
 A case may pin optional keys, which the runner compares only when present: `budget_used`, `load_order`, `scoring`
 and `warnings` (the codes, in any order), and `path`, `token_estimate`, `summary_unit`, `matched_alias` and

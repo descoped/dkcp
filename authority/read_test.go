@@ -94,15 +94,15 @@ func TestDeclarations(t *testing.T) {
 	} {
 		t.Run(row.name, func(t *testing.T) {
 			r := Read(parse(t, unitWith(row.root, row.unit)))
-			res := r.Unit(0).Effective
+			res := r.Unit(0)
 			if row.want == "" {
 				if res.Status != governance.StatusLevel || res.Level != "commit" {
-					t.Errorf("%s %q, codes %v, want commit", res.Status, res.Level, codesOf(res))
+					t.Errorf("%s %q, codes %v, want commit", res.Status, res.Level, res.Reasons)
 				}
 				return
 			}
-			if res.Status != governance.StatusNone || !slices.Contains(codesOf(res), row.want) {
-				t.Errorf("%s %q, codes %v, want none with %s", res.Status, res.Level, codesOf(res), row.want)
+			if res.Status != governance.StatusNone || !slices.Contains(res.Reasons, row.want) {
+				t.Errorf("%s %q, codes %v, want none with %s", res.Status, res.Level, res.Reasons, row.want)
 			}
 		})
 	}

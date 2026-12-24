@@ -687,3 +687,22 @@ Corrections after a review of `validate` and `compose`:
   `federation`. `ManifestRef.MayGovern` and `IsManifestRelationship` are new.
 - 7 more proposed validation pairs and 5 more composition cases.
 
+Limits that count all work, and one answer from the search and the query:
+
+- One budget for the content hashes of all units of a manifest: 4 GiB and 100,000 directory entries (`integrity.Budget`).
+  `validate --check-files`, `sync`, `check`, `render`, `hash --check` and `sign` use it. A directory of empty files now
+  counts, and content that many units name is read once.
+- `dkcp hash --check` and `dkcp sign` refuse with `content_hash_budget_exceeded` and exit code 2 when the budget is spent.
+  They had no limit on all units together.
+- `--max-hash-entries` for `validate --check-files`, `sync`, `check`, `init`, `render`, `hash --check` and `sign`, and
+  `--max-hash-bytes` for those that did not have it, raise the budget. `dkcp render` also has `--max-file-bytes` and
+  `--max-unit-entries`.
+- `integrity`: `Result.Entries` and `Result.Size` say what a run looked at, also a run that ended early.
+- `dkcp authority`: the output grows with the manifest and no longer with units times sources. The sources of the root
+  `grant_ceiling` that bind are named once: in `--json` the document has `ceiling_binding`, and `binding` of a unit is a
+  list of `subject` and `grant_ceiling`. A value that a finding repeats is cut to 120 bytes.
+- `dkcp authority`: a skill whose authority an error took away is not eligible, and the code of the error is among its
+  `refusals`, as for a playbook.
+- `search_knowledge` gives the answer of `dkcp query`: a deprecated unit, which is left out by default, still supersedes
+  the unit that names it. `excluded` now names the units left out as `deprecated` or `outside_validity`. A unit that the
+  server hides (`--no-deprecated`) stays unknown to the search.

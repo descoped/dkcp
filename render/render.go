@@ -32,7 +32,9 @@ const (
 	// DefaultMaxOutputBytes is the largest output, 16 MiB.
 	DefaultMaxOutputBytes = 16 << 20
 	// DefaultMaxHashBytes is the most bytes read to verify the content hashes of all units together, 4 GiB.
-	DefaultMaxHashBytes int64 = 4 << 30
+	DefaultMaxHashBytes = integrity.DefaultMaxRunBytes
+	// DefaultMaxHashEntries is the most directory entries listed to verify them.
+	DefaultMaxHashEntries = integrity.DefaultMaxRunEntries
 )
 
 // Options are the consumer's settings. The zero value applies the defaults.
@@ -50,11 +52,13 @@ type Options struct {
 	ApprovedUnits []string
 	// RequireUnitHashes makes a verified content hash a condition of load_eligible true (SPEC.md §4.21.2).
 	RequireUnitHashes bool
-	// Hasher holds the limits for the content of one unit. Its Manifest field is not read.
+	// Hasher holds the limits for the content of one unit. Its Manifest and Budget fields are not read.
 	Hasher integrity.Hasher
-	// MaxHashBytes is the budget of bytes read to verify all content hashes. When it is spent the render is
-	// refused. The run that spends it can read the content of one unit more.
-	MaxHashBytes int64
+	// MaxHashBytes is the budget of bytes read to verify all content hashes, and MaxHashEntries the budget of
+	// directory entries listed for that. When content does not fit in one of them the render is refused. Content
+	// that several units name is read once, see integrity.Budget.
+	MaxHashBytes   int64
+	MaxHashEntries int
 	// MaxOutputBytes is the largest output.
 	MaxOutputBytes int
 }
@@ -214,10 +218,11 @@ type renderer struct {
 	// withheld holds the ids of the units above the ceiling.
 	withheld map[string]bool
 	// approved holds the ids of the units that needed an approval and have one in Options.ApprovedUnits.
-	approved  []string
-	hashBytes int64
-	attest    bool
-	outUnits  []Unit
+	approved []string
+	// hasher has the limits for one unit and the budget of the render.
+	hasher   integrity.Hasher
+	attest   bool
+	outUnits []Unit
 }
 
 func newRenderer(ctx context.Context, in Input) (*renderer, error) {
@@ -236,7 +241,8 @@ func newRenderer(ctx context.Context, in Input) (*renderer, error) {
 			return nil, refuse(diag.RenderOptionInvalid, "%q is no sensitivity level", diag.Clip(level, 64))
 		}
 	}
-	r := &renderer{ctx: ctx, in: in, written: m, m: m, root: in.Root, withheld: map[string]bool{}}
+	r := &renderer{ctx: ctx, in: in, written: m, m: m, root: in.Root, withheld: map[string]bool{}, hasher: in.Options.Hasher}
+	r.hasher.Budget = &integrity.Budget{MaxBytes: in.Options.MaxHashBytes, MaxEntries: in.Options.MaxHashEntries}
 	data := m.Document().Bytes()
 	sum := sha256.Sum256(data)
 	r.source = hex.EncodeToString(sum[:])

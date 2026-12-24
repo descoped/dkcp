@@ -44,13 +44,17 @@ With --check:
 "status" is "verified", "mismatch" or "error"; a unit with any status but
 "verified" is not verified.
 
+Content that several units name is read once. When the units together need
+more than --max-hash-bytes or --max-hash-entries allow, there is no answer:
+the exit code is 2, with content_hash_budget_exceeded.
+
 `
 
 func hashCommand() *Command {
 	return &Command{
 		Name:    "hash",
 		Summary: "Print the content hash of files and directories, or check the hashes a manifest declares.",
-		Usage:   "[--algorithm <name>] [--root <dir>] [--max-file-bytes <n>] [--max-unit-entries <n>] [--json] <path>...\n       dkcp hash --check [--max-file-bytes <n>] [--max-unit-entries <n>] [--json] [knowledge.yaml]",
+		Usage:   "[--algorithm <name>] [--root <dir>] [--max-file-bytes <n>] [--max-unit-entries <n>] [--json] <path>...\n       dkcp hash --check [--max-file-bytes <n>] [--max-unit-entries <n>] [--max-hash-bytes <n>] [--max-hash-entries <n>] [--json] [knowledge.yaml]",
 		Run:     runHash,
 	}
 }
@@ -61,6 +65,7 @@ func runHash(app *App, fs *flag.FlagSet, args []string) int {
 	check := fs.Bool("check", false, "verify every content_hash the manifest declares")
 	asJSON := fs.Bool("json", false, "print one JSON document")
 	limit := maxFileFlag(fs, "")
+	budget := budgetFlags(fs, "with --check: ")
 	withHelp(fs, hashHelp+exitCodesHelp(
 		"every hash was computed; with --check, every declared content_hash verified",
 		"with --check: a declared content_hash did not verify, or the manifest is refused. Never without --check, which asks no question: a path that cannot be hashed is exit code 2"))
@@ -91,9 +96,15 @@ func runHash(app *App, fs *flag.FlagSet, args []string) int {
 		if len(positional) == 1 {
 			path = positional[0]
 		}
+		if hasher.Budget, r = budget(); r != nil {
+			return app.fail("hash", *asJSON, r)
+		}
 		return runHashCheck(ctx, app, path, hasher, *asJSON)
 	}
 
+	if set["max-hash-bytes"] || set["max-hash-entries"] {
+		return app.fail("hash", *asJSON, refuse(ExitUsage, CodeUsage, "--max-hash-bytes and --max-hash-entries need --check"))
+	}
 	alg := integrity.Algorithm(*algorithm)
 	if !alg.Supported() {
 		return app.fail("hash", *asJSON, refuse(ExitUsage, integrity.CodeAlgorithmUnsupported,
@@ -265,6 +276,10 @@ func (u unitHash) verified() bool { return u.Status == string(integrity.StatusVe
 //
 // Reads go through an os.Root opened at the manifest's directory, so a unit
 // path or a symbolic link cannot reach a file outside it.
+//
+// The budget of the hasher bounds all units together. When it is spent there
+// is a refusal and no result: a list that leaves hashes out would read as the
+// answer about the manifest.
 func verifyContentHashes(ctx context.Context, manifestPath string, m *manifest.Manifest, hasher integrity.Hasher) ([]unitHash, *refusal) {
 	units := m.Units.Value()
 	declared := false
@@ -309,6 +324,10 @@ func verifyContentHashes(ctx context.Context, manifestPath string, m *manifest.M
 			v := hasher.Verify(ctx, root, path, integrity.Digest{
 				Algorithm: integrity.Algorithm(h.Algorithm.Value()), Value: h.Value.Value(),
 			})
+			if v.Code == integrity.CodeBudgetExceeded {
+				limit, most := hasher.Budget.Exceeded()
+				return nil, refuse(ExitUsage, v.Code, "verifying the content hashes of %s needs more than %d %s; raise %s", manifestPath, most, limit, budgetFlag(limit))
+			}
 			res.Status, res.Code, res.Hints = string(v.Status), v.Code, v.Hints
 			res.Declared, res.Observed = digestOf(v.Declared), digestOf(v.Observed)
 			switch {

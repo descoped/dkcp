@@ -361,8 +361,13 @@ func EvaluateWithGrants(c Checked, r Request, grants []Grant) Result {
 		// The trace is the caller's to change, and a grant raises sources
 		// in it, so each call works on its own copy.
 		ceiling = slices.Clone(c.root.sources)
+		// Check left no repeats in the list, so each is compared only with
+		// what is there already, and not with the others of the block.
+		known := res.Diagnostics
 		for _, dg := range c.root.diags {
-			add(dg)
+			if !slices.Contains(known, dg) {
+				res.Diagnostics = append(res.Diagnostics, dg)
+			}
 		}
 	}
 	res.Diagnostics = append(res.Diagnostics, applyGrants(c.scale, ceiling, grants)...)
@@ -441,6 +446,7 @@ func check(d Declarations, ops *int) Checked {
 		for _, dg := range b.diags {
 			add(Finding{Diagnostic: dg})
 		}
+		c.root.diags = distinct(b.diags)
 	}
 	for _, list := range d.collections() {
 		if slices.Contains(d.Unreadable, list.kind) {
@@ -497,6 +503,19 @@ func check(d Declarations, ops *int) Checked {
 		c.entities[k] = e.memo[k]
 	}
 	return c
+}
+
+// distinct returns the diagnostics without repeats, in their order.
+func distinct(ds []Diagnostic) []Diagnostic {
+	seen := make(map[Diagnostic]bool, len(ds))
+	var out []Diagnostic
+	for _, d := range ds {
+		if !seen[d] {
+			seen[d] = true
+			out = append(out, d)
+		}
+	}
+	return out
 }
 
 // collection is one of the three lists of entities with its kind.

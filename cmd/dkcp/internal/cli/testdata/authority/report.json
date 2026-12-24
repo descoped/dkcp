@@ -9,6 +9,10 @@
     "prepare",
     "commit"
   ],
+  "ceiling_binding": [
+    "org",
+    "task"
+  ],
   "units": [
     {
       "index": 1,
@@ -18,14 +22,7 @@
       "status": "level",
       "level": "prepare",
       "binding": [
-        {
-          "origin": "grant_ceiling",
-          "id": "org"
-        },
-        {
-          "origin": "grant_ceiling",
-          "id": "task"
-        }
+        "grant_ceiling"
       ],
       "reasons": [],
       "permissions": [
@@ -105,10 +102,7 @@
       "status": "level",
       "level": "suggest",
       "binding": [
-        {
-          "origin": "subject",
-          "id": "release"
-        }
+        "subject"
       ],
       "reasons": [],
       "permissions": [

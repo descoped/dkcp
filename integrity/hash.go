@@ -61,6 +61,10 @@ type Hasher struct {
 	// is no manifest; one that cannot be looked up for another reason (it
 	// leaves the root) ends every run with an error.
 	Manifest string
+	// Budget, when it is set, bounds the bytes and the directory entries
+	// that all runs with it read together, and keeps their results. Set one
+	// for the units of a manifest. The other limits hold for one unit.
+	Budget *Budget
 }
 
 func (h Hasher) withDefaults() Hasher {
@@ -94,8 +98,8 @@ func (h Hasher) withDefaults() Hasher {
 // chunks read, and a run that is cancelled returns an error with
 // CodeCancelled that wraps ctx.Err(). The error is an *Error.
 func (h Hasher) HashFile(ctx context.Context, root *os.Root, name string, algorithm Algorithm) (Digest, error) {
-	d, _, err := h.hash(ctx, root, name, algorithm, wantFile)
-	return d, err
+	out := h.hash(ctx, root, name, algorithm, wantFile)
+	return out.digest, out.err
 }
 
 // HashDir returns the digest of the directory at name (SPEC §4.21.1): for
@@ -120,16 +124,16 @@ func (h Hasher) HashFile(ctx context.Context, root *os.Root, name string, algori
 // between the chunks of a file; a cancelled run has CodeCancelled. The error
 // is always an *Error.
 func (h Hasher) HashDir(ctx context.Context, root *os.Root, name string, algorithm Algorithm) (Digest, error) {
-	d, _, err := h.hash(ctx, root, name, algorithm, wantDir)
-	return d, err
+	out := h.hash(ctx, root, name, algorithm, wantDir)
+	return out.digest, out.err
 }
 
 // Hash returns the digest of the unit content at name: HashFile for a
 // regular file and HashDir for a directory. What is on disk decides, not a
 // trailing slash in the path.
 func (h Hasher) Hash(ctx context.Context, root *os.Root, name string, algorithm Algorithm) (Digest, error) {
-	d, _, err := h.hash(ctx, root, name, algorithm, wantEither)
-	return d, err
+	out := h.hash(ctx, root, name, algorithm, wantEither)
+	return out.digest, out.err
 }
 
 // HashFile is Hasher.HashFile with the default limits.
@@ -155,10 +159,21 @@ const (
 	wantDir
 )
 
-// facts is what a hash run saw beside the digest.
-type facts struct {
-	// crlf: a text file with CRLF line endings was read.
+// outcome is what one hash run found: the digest, or the error it ended in.
+type outcome struct {
+	digest Digest
+	err    error
+	// size is the number of bytes the digest covers, and crlf says that a
+	// text file with CRLF line endings is among them. Both are set with the
+	// digest only.
+	size int64
 	crlf bool
+	// bytes and entries are what the run read and listed, also a run that
+	// ended in an error. They are 0 for a result that a Budget had kept.
+	bytes   int64
+	entries int
+	// opened describes the unit as it was opened, nil when it was not.
+	opened fs.FileInfo
 }
 
 // walker is the state of one hash run.
@@ -189,6 +204,9 @@ type walker struct {
 
 	entries int
 	total   int64
+	// listed counts every directory entry listed, also in a run that fails.
+	// entries counts only the directories that were listed to their end.
+	listed int
 	// read counts every byte read from a file, also in a run that fails.
 	// total counts only the files that were read to their end.
 	read int64
@@ -202,12 +220,38 @@ type walker struct {
 	lines  []string
 }
 
-func (h Hasher) hash(ctx context.Context, root *os.Root, name string, algorithm Algorithm, wanted want) (Digest, facts, error) {
+// hash is the one way to a digest: a result the budget has, or a new run.
+func (h Hasher) hash(ctx context.Context, root *os.Root, name string, algorithm Algorithm, wanted want) outcome {
 	w, err := h.newWalker(ctx, root, name, algorithm)
 	if err != nil {
-		return Digest{}, facts{}, err
+		return outcome{err: err}
 	}
-	return w.run(name, wanted)
+	if err := w.cancelled(w.unit); err != nil {
+		return outcome{err: err}
+	}
+	// A run that accepts only a file, or only a directory, can fail where
+	// another one does not, so its result is not kept.
+	b := w.lim.Budget
+	if b == nil || wanted != wantEither {
+		return w.outcome(name, wanted)
+	}
+	key := contentKey{root: root, manifest: w.lim.Manifest, path: name, algorithm: algorithm}
+	if out, ok := b.lookup(key, w.unit, filepath.FromSlash(name)); ok {
+		return out
+	}
+	out := w.outcome(name, wanted)
+	b.keep(key, out)
+	return out
+}
+
+// outcome hashes the unit content at name and adds what the run read.
+func (w *walker) outcome(name string, wanted want) outcome {
+	digest, err := w.run(name, wanted)
+	out := outcome{digest: digest, err: err, bytes: w.read, entries: w.listed, opened: w.opened}
+	if err == nil {
+		out.size, out.crlf = w.total, w.crlf
+	}
+	return out
 }
 
 // newWalker checks the arguments of a hash run and prepares its state.
@@ -230,7 +274,6 @@ func (h Hasher) newWalker(ctx context.Context, root *os.Root, name string, algor
 		root:      root,
 		algorithm: algorithm,
 		unit:      unitForMessages(name),
-		buf:       make([]byte, 64<<10),
 	}
 	var err error
 	if w.manifestInfo, err = w.identity(w.lim.Manifest); err != nil {
@@ -284,10 +327,7 @@ func (w *walker) at(rel string) string {
 }
 
 // run hashes the unit content at name.
-func (w *walker) run(name string, wanted want) (Digest, facts, error) {
-	if err := w.cancelled(w.unit); err != nil {
-		return Digest{}, facts{}, err
-	}
+func (w *walker) run(name string, wanted want) (Digest, error) {
 	algorithm := w.algorithm
 	// The path is handed to the root as it was given. The root resolves it
 	// the way the operating system does, links and ".." included, and that
@@ -295,27 +335,30 @@ func (w *walker) run(name string, wanted want) (Digest, facts, error) {
 	osName := filepath.FromSlash(name)
 	info, err := w.root.Stat(osName)
 	if err != nil {
-		return Digest{}, facts{}, w.failure(err, w.unit)
+		return Digest{}, w.failure(err, w.unit)
 	}
 	var value string
 	switch {
 	case info.IsDir():
 		if wanted == wantFile {
-			return Digest{}, facts{}, &Error{Code: CodeNotRegular, Path: w.unit, Detail: "a directory, not a file"}
+			return Digest{}, &Error{Code: CodeNotRegular, Path: w.unit, Detail: "a directory, not a file"}
+		}
+		if err := w.affordable(true); err != nil {
+			return Digest{}, err
 		}
 		// The unit path itself may be a symbolic link; nothing below it may.
 		dir, err := w.openDir(w.root, osName, "")
 		if err != nil {
-			return Digest{}, facts{}, err
+			return Digest{}, err
 		}
 		if w.opened, err = dir.Stat("."); err != nil {
 			dir.Close()
-			return Digest{}, facts{}, w.failure(err, w.unit)
+			return Digest{}, w.failure(err, w.unit)
 		}
 		err = w.walk(dir, "", 0)
 		dir.Close()
 		if err != nil {
-			return Digest{}, facts{}, err
+			return Digest{}, err
 		}
 		// Sorting the whole entries bytewise is what the spec says. It gives
 		// the order of the paths, because "\0" sorts before every byte a
@@ -328,24 +371,24 @@ func (w *walker) run(name string, wanted want) (Digest, facts, error) {
 		value = hex.EncodeToString(sum.Sum(nil))
 	case info.Mode().IsRegular():
 		if wanted == wantDir {
-			return Digest{}, facts{}, &Error{Code: CodeNotDirectory, Path: w.unit, Detail: "a file, not a directory"}
+			return Digest{}, &Error{Code: CodeNotDirectory, Path: w.unit, Detail: "a file, not a directory"}
 		}
 		if value, err = w.file(w.root, osName, "", false); err != nil {
-			return Digest{}, facts{}, err
+			return Digest{}, err
 		}
 	default:
-		return Digest{}, facts{}, &Error{Code: CodeNotRegular, Path: w.unit, Detail: "neither a regular file nor a directory"}
+		return Digest{}, &Error{Code: CodeNotRegular, Path: w.unit, Detail: "neither a regular file nor a directory"}
 	}
 	digest := Digest{Algorithm: algorithm, Value: value}
 	if w.covers {
-		return Digest{}, facts{}, &Error{
+		return Digest{}, &Error{
 			Code:     CodeCoversManifest,
 			Path:     w.unit,
 			Detail:   "the content includes the manifest or its signature file, so the declared hash would have to cover itself",
 			Observed: digest,
 		}
 	}
-	return digest, facts{crlf: w.crlf}, nil
+	return digest, nil
 }
 
 // walk adds an entry line for every regular file under the directory.
@@ -448,8 +491,8 @@ func (w *walker) openDir(parent *os.Root, name, rel string) (*os.Root, error) {
 }
 
 // readDir reads the entries of one directory, within what is left of
-// MaxEntries, and returns them sorted by name. The listing is closed before
-// the walk goes deeper.
+// MaxEntries and of the budget, and returns them sorted by name. The listing
+// is closed before the walk goes deeper.
 func (w *walker) readDir(dir *os.Root, rel string) ([]fs.DirEntry, error) {
 	dirPath := w.at(rel)
 	list, err := rootfs.OpenRead(dir, ".")
@@ -457,7 +500,10 @@ func (w *walker) readDir(dir *os.Root, rel string) ([]fs.DirEntry, error) {
 		return nil, w.failure(err, dirPath)
 	}
 	defer list.Close()
-	room := w.lim.MaxEntries - w.entries
+	room, budgeted := w.lim.MaxEntries-w.entries, false
+	if b := w.lim.Budget; b != nil && b.entriesLeft() < room {
+		room, budgeted = b.entriesLeft(), true
+	}
 	var all []fs.DirEntry
 	for {
 		if err := w.cancelled(dirPath); err != nil {
@@ -474,7 +520,14 @@ func (w *walker) readDir(dir *os.Root, rel string) ([]fs.DirEntry, error) {
 		}
 		batch, err := list.ReadDir(want)
 		all = append(all, batch...)
+		w.listed += len(batch)
+		if w.lim.Budget != nil {
+			w.lim.Budget.entries += len(batch)
+		}
 		if len(all) > room {
+			if budgeted {
+				return nil, w.overBudget(LimitEntries)
+			}
 			return nil, &Error{Code: CodeTooManyFiles, Path: w.unit, Detail: fmt.Sprintf("more than %d entries", w.lim.MaxEntries)}
 		}
 		if err == io.EOF {
@@ -569,17 +622,38 @@ func (w *walker) file(dir *os.Root, name, rel string, noLink bool) (string, erro
 		(w.signatureInfo != nil && os.SameFile(info, w.signatureInfo)) {
 		w.covers = true
 	}
+	// A file that does not fit is not read. The limits for one unit come
+	// first: the size of a file is known without reading it, so content over
+	// one of them is an error of its unit also after the budget is spent.
+	if info.Size() > w.lim.MaxTotalSize-w.total {
+		return "", w.tooLarge(w.unit, "the content", w.lim.MaxTotalSize)
+	}
+	if !noLink {
+		if err := w.affordable(false); err != nil {
+			return "", err
+		}
+	}
+	most, budgeted := w.lim.MaxFileSize, false
+	if b := w.lim.Budget; b != nil && b.bytesLeft() < most {
+		most, budgeted = b.bytesLeft(), true
+	}
+	if budgeted && info.Size() > most {
+		return "", w.overBudget(LimitBytes)
+	}
+	if w.buf == nil {
+		w.buf = make([]byte, 64<<10)
+	}
 	sum := w.algorithm.newHash()
 	var scan textScan
 	// Read one byte more than the limit, in case the file grew after Stat.
 	var n int64
-	for n <= w.lim.MaxFileSize {
+	for n <= most {
 		if err := w.cancelled(rootPath); err != nil {
 			return "", err
 		}
 		chunk := w.buf
 		// Written so that a limit of the largest int64 does not overflow.
-		if left := w.lim.MaxFileSize - n; left < int64(len(chunk)) {
+		if left := most - n; left < int64(len(chunk)) {
 			chunk = chunk[:left+1]
 		}
 		m, err := f.Read(chunk)
@@ -588,6 +662,9 @@ func (w *walker) file(dir *os.Root, name, rel string, noLink bool) (string, erro
 			scan.Write(chunk[:m])
 			n += int64(m)
 			w.read += int64(m)
+			if w.lim.Budget != nil {
+				w.lim.Budget.bytes += int64(m)
+			}
 		}
 		if err == io.EOF {
 			break
@@ -596,12 +673,15 @@ func (w *walker) file(dir *os.Root, name, rel string, noLink bool) (string, erro
 			return "", w.failure(err, rootPath)
 		}
 	}
-	if n > w.lim.MaxFileSize {
+	if n > most {
+		if budgeted {
+			return "", w.overBudget(LimitBytes)
+		}
 		return "", w.tooLarge(rootPath, "the file", w.lim.MaxFileSize)
 	}
 	// Compared before the sum is made, so that the sum cannot overflow.
 	if n > w.lim.MaxTotalSize-w.total {
-		return "", w.tooLarge(w.unit, "the directory", w.lim.MaxTotalSize)
+		return "", w.tooLarge(w.unit, "the content", w.lim.MaxTotalSize)
 	}
 	w.total += n
 	if scan.crlfText() {
@@ -617,6 +697,25 @@ func (w *walker) cancelled(name string) error {
 		return &Error{Code: CodeCancelled, Path: name, Err: err}
 	}
 	return nil
+}
+
+// affordable returns the error of a budget that is spent before the unit is
+// opened, and nil while there is something left.
+func (w *walker) affordable(dir bool) error {
+	if b := w.lim.Budget; b != nil {
+		if limit := b.spent(dir); limit != "" {
+			return w.overBudget(limit)
+		}
+	}
+	return nil
+}
+
+// overBudget ends the run, and with it every later run of the budget that
+// would have to read.
+func (w *walker) overBudget(limit Limit) *Error {
+	w.lim.Budget.exceeded = limit
+	_, most := w.lim.Budget.Exceeded()
+	return &Error{Code: CodeBudgetExceeded, Path: w.unit, Detail: fmt.Sprintf("the units together need more than %d %s", most, limit)}
 }
 
 func (w *walker) tooLarge(name, what string, limit int64) *Error {

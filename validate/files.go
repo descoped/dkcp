@@ -28,7 +28,10 @@ const (
 	DefaultMaxDirEntries = 100_000
 	// DefaultMaxHashBytes is the most bytes hashed for all units together,
 	// 4 GiB.
-	DefaultMaxHashBytes int64 = 4 << 30
+	DefaultMaxHashBytes = integrity.DefaultMaxRunBytes
+	// DefaultMaxHashEntries is the most directory entries listed to hash
+	// the directories of all units together.
+	DefaultMaxHashEntries = integrity.DefaultMaxRunEntries
 )
 
 // FileLimits bound the work of the file system rules, so that a manifest
@@ -51,9 +54,9 @@ const (
 //
 //   - Which units a spent limit skips. Units are checked in the order they
 //     are declared. MaxEntries and MaxDirEntries are used up by the paths
-//     of the earlier units, and MaxHashBytes by their content: units are
-//     hashed up to the first whose content does not fit in what is left,
-//     and no later content is hashed. Because a unit that would be an
+//     of the earlier units, and MaxHashBytes and MaxHashEntries by their
+//     content: units are hashed up to the first whose content does not fit
+//     in what is left, and no later content is hashed. Because a unit that would be an
 //     error can be among the skipped, two orders of the same units can
 //     give a valid and an invalid manifest; the one with skipped units
 //     says so in its notice.
@@ -78,22 +81,23 @@ type FileLimits struct {
 	// letter case and another does not.
 	MaxDirEntries int
 	// MaxHashBytes is the budget of bytes read to verify the declared
-	// hashes of all units together. A file or directory is hashed once for
-	// each algorithm, however many units declare a hash for it. Nothing is
-	// read from a file unit that does not fit in what is left. A directory
-	// unit is read until its files no longer fit, so the run that spends
-	// the budget can read one file more: at most Hasher.MaxFileSize bytes
-	// over MaxHashBytes, once.
-	MaxHashBytes int64
+	// hashes of all units together, and MaxHashEntries the budget of
+	// directory entries listed for that: an empty file has no bytes, and it
+	// still has to be opened. A file or directory is hashed once for each
+	// algorithm, however many units declare a hash for it and by whatever
+	// path. A file that does not fit in what is left is not read. See
+	// integrity.Budget.
+	MaxHashBytes   int64
+	MaxHashEntries int
 	// Hasher holds the limits for the content of one unit: the size of a
 	// file, and the size, the number of entries and the depth of a
 	// directory. Content beyond them is the error
-	// content_hash_not_verified, whatever is left of MaxHashBytes: the
-	// size of a file unit is compared before anything is read, and a
-	// directory unit is an error when a file in it is over the limit or
-	// more than the limit was read. A directory that the budget ends
-	// before that is known is skipped. Its Manifest field is not read; the
-	// manifest is the one Options.ManifestPath names.
+	// content_hash_not_verified, whatever is left of the budget: the size
+	// of a file is known before it is read, and a directory unit is an
+	// error as soon as the walk has seen that it is over a limit. A
+	// directory that the budget ends before that is known is skipped. Its
+	// Manifest and Budget fields are not read; the manifest is the one
+	// Options.ManifestPath names.
 	Hasher integrity.Hasher
 }
 
@@ -107,12 +111,10 @@ func (l FileLimits) withDefaults() FileLimits {
 	if l.MaxHashBytes <= 0 {
 		l.MaxHashBytes = DefaultMaxHashBytes
 	}
-	if l.Hasher.MaxFileSize <= 0 {
-		l.Hasher.MaxFileSize = integrity.DefaultMaxFileSize
+	if l.MaxHashEntries <= 0 {
+		l.MaxHashEntries = DefaultMaxHashEntries
 	}
-	if l.Hasher.MaxTotalSize <= 0 {
-		l.Hasher.MaxTotalSize = integrity.DefaultMaxTotalSize
-	}
+	l.Hasher.Budget = &integrity.Budget{MaxBytes: l.MaxHashBytes, MaxEntries: l.MaxHashEntries}
 	return l
 }
 
@@ -153,10 +155,6 @@ type fileChecker struct {
 	// os.SameFile is asked only about files that could be the same one.
 	identity    map[identityKey][]identityMember
 	comparisons int
-
-	hashes      map[hashKey]*hashRun
-	hashed      int64
-	hashStopped bool
 
 	// contents is set for a run of Contents, which reads the content of
 	// every unit instead of comparing it with what the unit declares. It
@@ -263,7 +261,6 @@ func newFileChecker(c *checker) (*fileChecker, ownText) {
 		dirs:      map[string]*listing{},
 		firstUnit: map[string]int{},
 		identity:  map[identityKey][]identityMember{},
-		hashes:    map[hashKey]*hashRun{},
 	}
 	f.lim.Hasher.Manifest = base
 	return f, ""

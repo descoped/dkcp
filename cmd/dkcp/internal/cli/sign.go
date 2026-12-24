@@ -44,7 +44,7 @@ func newSignCommand(now func() time.Time) *Command {
 	return &Command{
 		Name:    "sign",
 		Summary: "Sign a manifest: write its signature envelope.",
-		Usage:   "--key <private key file> [--key-id <id>] [--out <file>] [--allow-invalid] [--allow-unreviewed] [--max-file-bytes <n>] [--max-unit-entries <n>] [knowledge.yaml]",
+		Usage:   "--key <private key file> [--key-id <id>] [--out <file>] [--allow-invalid] [--allow-unreviewed] [--max-file-bytes <n>] [--max-unit-entries <n>] [--max-hash-bytes <n>] [--max-hash-entries <n>] [knowledge.yaml]",
 		Run: func(app *App, fs *flag.FlagSet, args []string) int {
 			return runSign(app, fs, args, now)
 		},
@@ -58,6 +58,7 @@ func runSign(app *App, fs *flag.FlagSet, args []string, now func() time.Time) in
 	allowInvalid := fs.Bool("allow-invalid", false, "sign a manifest that has validation errors")
 	allowUnreviewed := fs.Bool("allow-unreviewed", false, "sign a manifest with units that no person has confirmed")
 	limit := maxFileFlag(fs, "")
+	budget := budgetFlags(fs, "")
 	withHelp(fs, signHelp+exitCodesHelp(
 		"the envelope was written",
 		"refused: the manifest is invalid or over its size limit, a declared content_hash does not verify,\n     or a unit has a review marker"))
@@ -68,6 +69,9 @@ func runSign(app *App, fs *flag.FlagSet, args []string, now func() time.Time) in
 	fail := func(r *refusal) int { return app.fail("sign", false, r) }
 	hasher, r := limit()
 	if r != nil {
+		return fail(r)
+	}
+	if hasher.Budget, r = budget(); r != nil {
 		return fail(r)
 	}
 	set := map[string]bool{}

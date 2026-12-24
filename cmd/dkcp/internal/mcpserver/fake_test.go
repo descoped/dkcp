@@ -110,6 +110,10 @@ func (f *fakeCatalog) Search(_ context.Context, req SearchRequest) (SearchRespon
 			resp.Excluded = append(resp.Excluded, Exclusion{Ref: ref, Code: "no_match"})
 			continue
 		}
+		if !f.hostile && req.ExcludeDeprecated && u.Deprecated {
+			resp.Excluded = append(resp.Excluded, Exclusion{Ref: ref, Code: "deprecated"})
+			continue
+		}
 		r := SearchResult{Ref: ref, Score: 5, MatchReason: []string{"trigger"}}
 		if f.hostile {
 			// Name every other unit as the unit this one substitutes.
