@@ -41,10 +41,10 @@ func TestDamageNeverRaises(t *testing.T) {
 	}
 	r := rand.New(rand.NewPCG(57, 58))
 	hits, lowered := map[string]int{}, map[string]int{}
-	granted := map[string]int{}
+	granted, defects := map[string]int{}, map[string]int{}
 	failures := 0
 	for range rounds {
-		doc := generate(r)
+		doc, defect := generate(r)
 		before := observe(t, encode(t, doc))
 		for key, v := range before {
 			if v > 0 {
@@ -63,11 +63,17 @@ func TestDamageNeverRaises(t *testing.T) {
 			}
 			sort.Strings(fields)
 			field := fields[r.IntN(len(fields))]
+			if near := repairs[defect]; near != "" && r.IntN(2) == 0 && len(sites[near]) > 0 {
+				field = near
+			}
 			s := sites[field][r.IntN(len(sites[field]))]
 			value := s.values[r.IntN(len(s.values))]
 			s.set(broken{value})
 			hits[field]++
 			done = append(done, fmt.Sprintf("%s = %v", s.path, value))
+		}
+		if defect != "" {
+			defects[defect]++
 		}
 		after := observe(t, encode(t, damaged))
 		less := false
@@ -108,7 +114,13 @@ func TestDamageNeverRaises(t *testing.T) {
 			t.Errorf("undamaged manifests grant %q %d times in %d rounds; there is little to raise from or to", kind, granted[kind], rounds)
 		}
 	}
+	for defect := range repairs {
+		if defects[defect] < rounds/100 {
+			t.Errorf("the defect %q was in %d manifests of %d", defect, defects[defect], rounds)
+		}
+	}
 	t.Logf("damaged, by field: %v", hits)
+	t.Logf("manifests with a defect that damage could repair: %v", defects)
 	t.Logf("granted before the damage, by question: %v", granted)
 	t.Logf("rounds with one damage that lowered something, by field: %v", lowered)
 }
@@ -387,6 +399,7 @@ func observe(t *testing.T, text string) map[string]int {
 		runs := map[string][]governance.StepRecord{
 			"at the start":       nil,
 			"one confirmed":      {{Step: "one", Phase: governance.PhaseTerminated, Condition: governance.ConditionConfirmed}},
+			"two confirmed":      {{Step: "two", Phase: governance.PhaseTerminated, Condition: governance.ConditionConfirmed}},
 			"one not evaluated":  {{Step: "one", Phase: governance.PhaseTerminated}},
 			"one failed":         {{Step: "one", Phase: governance.PhaseAbnormal}},
 			"one timed out":      {{Step: "one", Phase: governance.PhaseTimedOut}},
@@ -456,11 +469,43 @@ func clone(t *testing.T, doc obj) obj {
 	return out
 }
 
+// repairs lists the defects of an undamaged manifest that take authority
+// away, each with a field. When the part of the manifest that is in error is
+// damaged and then forgotten, the defect is gone and the authority is back.
+// Half of the damage to such a manifest is aimed at that field, since damage
+// at a random place would rarely meet the defect.
+var repairs = map[string]string{
+	"a repeated level":              "authority_level_scale[]",
+	"no scale":                      "authority_level_scale[]",
+	"a mandatory source is absent":  "grant_ceiling.mandatory_sources[]",
+	"a mandatory source is \"\"":    "grant_ceiling.sources[].id",
+	"a source names nothing":        "grant_ceiling.sources[]",
+	"an unknown level of a source":  "grant_ceiling.sources[].authority_level",
+	"a unit without an id":          "units[].steps[].uses",
+	"a repeated unit":               "units[].id",
+	"a repeated task type":          "task_types[].id",
+	"a repeated agent":              "agents[].id",
+	"a dependency on no step":       "units[].steps[].depends_on",
+	"a repeated step":               "units[].steps[].id",
+	"an unknown level of a unit":    "units[].authority_level",
+	"a path in another form":        "units[].action_scope.paths[]",
+	"a denied path in another form": "units[].action_scope.deny.paths[]",
+	"one tool too many":             "units[].action_scope.tools[]",
+	"one vendor too many":           "units[].action_scope.spend.allowed_vendors[]",
+}
+
 // generate writes a manifest that is mostly right, because damage shows only
-// where something was granted. A few have a defect of the kinds that a lost
-// entry could repair: a repeated id, a list over its limit, a level or a
-// reference that is unknown, a path in another form.
-func generate(r *rand.Rand) obj {
+// where something was granted. A third have one defect of repairs, which is
+// returned.
+func generate(r *rand.Rand) (doc obj, defect string) {
+	if r.IntN(3) == 0 {
+		var names []string
+		for name := range repairs {
+			names = append(names, name)
+		}
+		sort.Strings(names)
+		defect = names[r.IntN(len(names))]
+	}
 	pick := func(s ...string) string { return s[r.IntN(len(s))] }
 	one := func(n int) bool { return r.IntN(n) == 0 }
 	texts := func(s ...string) []any {
@@ -480,13 +525,10 @@ func generate(r *rand.Rand) obj {
 		return out
 	}
 	level := func() string {
-		if one(60) {
-			return "bogus"
-		}
 		return pick("observe", "explain", "suggest", "prepare", "commit", "commit", "commit", "commit")
 	}
 	taskIDs, agentIDs := []string{"a", "b", "c"}, []string{"bot", "human"}
-	mandatory := one(3)
+	mandatory := one(3) || strings.HasPrefix(defect, "a mandatory source")
 	block := func(refs ...string) obj {
 		sources := []any{obj{"id": "org", "authority_level": level()}}
 		for i := range r.IntN(4) {
@@ -501,17 +543,21 @@ func generate(r *rand.Rand) obj {
 			default:
 				s[kind] = level()
 			}
-			if one(80) {
-				s["agent_ref"] = "nope"
-			}
 			sources = append(sources, s)
 		}
 		b := obj{"sources": sources}
 		if mandatory {
 			b["mandatory_sources"] = texts("org")
-			if one(12) {
-				b["mandatory_sources"] = texts("org", pick("absent", ""))
-			}
+		}
+		switch defect {
+		case "a mandatory source is absent":
+			b["mandatory_sources"] = texts("org", "absent")
+		case "a mandatory source is \"\"":
+			b["mandatory_sources"] = texts("org", "")
+		case "a source names nothing":
+			b["sources"] = append(sources, obj{"id": "gone", "agent_ref": "nope"})
+		case "an unknown level of a source":
+			b["sources"] = append(sources, obj{"id": "odd", "authority_level": "bogus"})
 		}
 		return b
 	}
@@ -526,28 +572,31 @@ func generate(r *rand.Rand) obj {
 	}
 	scope := func() obj {
 		s := obj{"tools": some("git", "sh"), "paths": some("docs/**", "docs/key/*"), "capabilities": some("net", "pay")}
-		if one(20) {
+		if defect == "a path in another form" {
 			s["paths"] = append(s["paths"].([]any), "/etc/*")
 		}
-		if one(25) {
+		if defect == "one tool too many" {
 			full := []any{}
 			for i := range governance.MaxPatterns {
 				full = append(full, fmt.Sprint("t", i))
 			}
 			s["tools"] = append(full, "git")
 		}
-		if !one(3) {
+		if !one(3) || defect == "a denied path in another form" {
 			deny := obj{}
 			for dim, list := range map[string][]any{"tools": some("sh"), "paths": some("docs/key/**"), "capabilities": some("pay")} {
 				if len(list) > 0 {
 					deny[dim] = list
 				}
 			}
+			if defect == "a denied path in another form" {
+				deny["paths"] = texts("docs/../etc/*")
+			}
 			s["deny"] = deny
 		}
 		if !one(3) {
 			vendors := texts("acme", "beta")
-			if one(12) {
+			if defect == "one vendor too many" {
 				for i := range governance.MaxVendors - 1 {
 					vendors = append(vendors, fmt.Sprint("v", i))
 				}
@@ -589,28 +638,35 @@ func generate(r *rand.Rand) obj {
 			}
 			out = append(out, s)
 		}
-		if one(40) {
+		if defect == "a dependency on no step" {
+			out[len(out)-1].(obj)["depends_on"] = texts("nope")
+		}
+		if defect == "a repeated step" {
 			out = append(out, obj{"id": "one", "uses": "u0"})
 		}
 		return out
 	}
 
 	m := obj{"kcp_version": "0.34", "project": "p", "version": "1.0.0"}
-	if !one(30) {
+	switch defect {
+	case "no scale":
+	case "a repeated level":
+		m["authority_level_scale"] = texts("observe", "explain", "suggest", "prepare", "observe", "commit")
+	default:
 		m["authority_level_scale"] = texts("observe", "explain", "suggest", "prepare", "commit")
 	}
-	if one(30) {
-		m["authority_level_scale"] = texts("observe", "commit", "observe")
-	}
-	levels := !one(4)
+	levels := !one(4) || defect != ""
 	units := []any{}
 	for i, kind := range []string{"skill", "skill", "knowledge", "playbook", "playbook"} {
 		u := obj{"id": fmt.Sprint("u", i), "path": fmt.Sprintf("u%d.md", i), "kind": kind}
-		if one(40) {
+		if i == 1 && defect == "a repeated unit" {
 			u["id"] = "u0"
 		}
 		if levels && !one(3) {
 			u["authority_level"] = level()
+		}
+		if i == 0 && defect == "an unknown level of a unit" {
+			u["authority_level"] = "bogus"
 		}
 		if !one(3) {
 			u["authority"] = authority()
@@ -627,6 +683,11 @@ func generate(r *rand.Rand) obj {
 		}
 		units = append(units, u)
 	}
+	if defect == "a unit without an id" {
+		// The unit allows more than the others do.
+		units = append(units, obj{"path": "u5.md", "kind": "skill", "load_eligible": true, "action_scope": obj{
+			"tools": texts("git", "sh"), "paths": texts("**"), "capabilities": texts("net", "pay")}})
+	}
 	m["units"] = units
 	if !one(3) {
 		m["authority"] = authority()
@@ -634,8 +695,8 @@ func generate(r *rand.Rand) obj {
 	tasks := []any{}
 	for i, id := range taskIDs {
 		task := obj{"id": id, "intent": id}
-		if one(60) {
-			task["id"], task["intent"] = "a", id
+		if i == 1 && defect == "a repeated task type" {
+			task["id"] = "a"
 		}
 		if levels {
 			task["authority_level"] = level()
@@ -652,9 +713,9 @@ func generate(r *rand.Rand) obj {
 	}
 	m["task_types"] = tasks
 	agents := []any{}
-	for _, id := range agentIDs {
+	for i, id := range agentIDs {
 		agent := obj{"id": id, "name": id}
-		if one(60) {
+		if i == 1 && defect == "a repeated agent" {
 			agent["id"] = "bot"
 		}
 		if levels {
@@ -663,10 +724,10 @@ func generate(r *rand.Rand) obj {
 		agents = append(agents, agent)
 	}
 	m["agents"] = agents
-	if levels && !one(3) {
+	if levels && (!one(3) || strings.Contains(defect, "source")) {
 		m["grant_ceiling"] = block("unit_ref", "task_type_ref", "agent_ref")
 	}
-	return m
+	return m, defect
 }
 
 // TestFieldOf pins how a damaged place is counted.

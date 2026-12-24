@@ -650,7 +650,7 @@ func TestConformanceVectorNotes(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	wantCount(t, "vector files", len(files), 8)
+	wantCount(t, "vector files", len(files), 9)
 	for _, f := range files {
 		data, err := os.ReadFile(f)
 		if err != nil {
