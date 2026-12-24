@@ -108,7 +108,6 @@ type rvCase struct {
 	total     string
 	count     string
 	updated   string
-	composed  bool
 	existing  bool
 	flow      bool
 	crlf      bool
@@ -505,18 +504,15 @@ func TestReviewModelGaps(t *testing.T) {
 	if marker, _ := sync.Marker(&parse(t, out).Units.Value()[0]); marker != sync.ReviewChanged {
 		t.Errorf("the marker is %q", marker)
 	}
-	// A plan is about the bytes it was made from.
-	src := []byte(head + unit("a", "a.md", ""))
+	// A plan is about the bytes it was made from, also one with no change.
+	src := []byte(apply(t, plan(t, root, head+unit("a", "a.md", ""), sync.Options{})))
 	p, err := sync.NewPlan(context.Background(), src, sync.Options{Root: root, Now: now})
 	if err != nil {
 		t.Fatal(err)
 	}
-	want, err := p.Apply()
-	if err != nil {
-		t.Fatal(err)
-	}
+	want := string(src)
 	clear(src)
-	if got, err := p.Apply(); err != nil || string(got) != string(want) {
+	if got, err := p.Apply(); err != nil || string(got) != want {
 		t.Errorf("the plan changed with the bytes of the caller: %v", err)
 	}
 }
