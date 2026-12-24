@@ -35,10 +35,10 @@ units:
     x-dkcp-review: scaffold
     content_hash:
       algorithm: sha256
-      value: 2ae323359b4313a685c91f4148d96780896f967ea1cd0fd7a477f79d5647af83
+      value: 8676c4587f4a04bfe9194c13caee37da04aaab426bfd0577a6af838153a32079
     hints:
-      size_bytes: 3582
-      token_estimate: 896
+      size_bytes: 3820
+      token_estimate: 955
       token_estimate_method: estimated
   - id: proposed-fixtures
     path: conformance/proposed/README.md
@@ -125,10 +125,10 @@ units:
     x-dkcp-review: scaffold
     content_hash:
       algorithm: sha256
-      value: 52d8aa6dd2ce4962368504fc9ae3440db471234e9d71aa7bc39c1cf1dfeaf6d0
+      value: b89a089803732038de67fb214cc5a08b3f3934a58457010e1719452ebbbd8c81
     hints:
-      size_bytes: 6501
-      token_estimate: 1626
+      size_bytes: 6619
+      token_estimate: 1655
       token_estimate_method: estimated
   - id: spec-changes
     path: docs/proposals/spec-changes/README.md
@@ -529,6 +529,6 @@ units:
       token_estimate: 490
       token_estimate_method: estimated
 hints:
-  total_token_estimate: 175256
+  total_token_estimate: 175344
   unit_count: 30
 updated: "2026-12-24"

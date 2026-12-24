@@ -5,7 +5,7 @@ CLI, MCP server and Go library for
 `knowledge.yaml`, declares one unit per document with intent, triggers, audience and dependencies. AI agents query it to
 select documents.
 
-**Status:** early development, with no release yet.
+**Status:** early development. The API and the CLI can change before version 1.0.
 
 **Documentation:** https://dkcp.descoped.io
 
@@ -40,13 +40,15 @@ index` and the experimental `hybrid` scorer send requests to a provider. There i
 
 ## Installation
 
-Requires Go 1.27 or later. Binary packages are not available before the first release.
+Homebrew, on macOS (Apple silicon) and Linux:
 
 ```sh
-git clone https://github.com/descoped/dkcp.git
-cd dkcp/cmd/dkcp
-go build -o ../../bin/dkcp .
+brew install --cask descoped/tap/dkcp
 ```
+
+The [releases](https://github.com/descoped/dkcp/releases) contain `.deb`, `.apk` and `.tar.gz` files for Linux on amd64
+and arm64, and a `.tar.gz` for macOS. The macOS binary is signed and notarised.
+[Getting started](docs/user/getting-started.md) describes each installation and the build from source.
 
 ## Documentation
 

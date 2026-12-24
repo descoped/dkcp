@@ -3,6 +3,7 @@
 #
 #   packaging/release-notes.sh <version> [changelog]
 #
+# A wrapped paragraph or list item becomes one line, because GitHub shows a line break in release notes as written.
 # It fails when the changelog has no such section, or an empty one.
 set -eu
 
@@ -13,9 +14,16 @@ fi
 changelog=${2:-$(dirname "$0")/../CHANGELOG.md}
 
 awk -v heading="## [$1]" '
-  /^## / { inside = (index($0, heading) == 1); next }
-  inside && (seen || /[^ \t\r]/) { seen = 1; print }
-  END { exit !seen }
+  function flush() { if (text != "") print text; text = "" }
+  /^## / { flush(); inside = (index($0, heading) == 1); next }
+  !inside || (!seen && !/[^ \t\r]/) { next }
+  { seen = 1 }
+  /^```/ { flush(); fence = !fence; print; next }
+  fence { print; next }
+  /^[ \t\r]*$/ { flush(); print ""; next }
+  /^ *([-*]|[0-9]+\.) / || /^[#|]/ { flush(); text = $0; next }
+  { line = $0; if (text != "") { sub(/^ +/, "", line); text = text " " line } else text = line }
+  END { flush(); exit !seen }
 ' "$changelog" || {
   echo "release-notes: no text for version $1 in $changelog" >&2
   exit 1
