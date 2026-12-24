@@ -61,18 +61,19 @@ func (c *Catalog) describe(allowlist trust.Allowlist) {
 		c.desc.Federation = append(c.desc.Federation, entry)
 	}
 
-	// mcpserver.Manifest has no place for a warning. The reasons of the trust
-	// verdict are what list_manifests shows for the manifest that is served,
-	// so the two codes stand there too.
-	if !m.Composition.IsAbsent() {
-		c.warn(CodeCompositionNotResolved, "the manifest has a composition block, which this server does not resolve: "+
+	// A client is told of these two as well. The other warnings are for the
+	// operator only: one can be about a unit that the server hides.
+	unresolved := func(code, message string) {
+		c.warn(code, "%s", message)
+		c.desc.Warnings = append(c.desc.Warnings, mcpserver.CatalogWarning{Code: code, Message: message})
+	}
+	if Includes(m) {
+		unresolved(CodeCompositionNotResolved, "the manifest includes others, which this server does not resolve: "+
 			"only the units the manifest declares itself are served")
-		c.desc.Trust.Reasons = append(c.desc.Trust.Reasons, CodeCompositionNotResolved)
 	}
 	if !m.Manifests.IsAbsent() {
-		c.warn(CodeFederationNotResolved, "the manifest federates others, which this server does not load: "+
+		unresolved(CodeFederationNotResolved, "the manifest federates others, which this server does not load: "+
 			"only the units the manifest declares itself are served")
-		c.desc.Trust.Reasons = append(c.desc.Trust.Reasons, CodeFederationNotResolved)
 	}
 
 	units := m.EffectiveUnits()
@@ -110,6 +111,15 @@ func (c *Catalog) describe(allowlist trust.Allowlist) {
 	}
 }
 
+// Includes reports whether the composed manifest can have units that this one
+// does not declare (SPEC.md §3.11). Overrides and excludes change included
+// units only: local units are merged last and win. A block that cannot be read
+// counts.
+func Includes(m *manifest.Manifest) bool {
+	includes := m.Composition.Value().Includes
+	return m.Composition.IsInvalid() || includes.IsInvalid() || len(includes.Value())+includes.Dropped() > 0
+}
+
 // unitOf returns the unit as the server's gate reads it, with the root
 // defaults merged in.
 func unitOf(m *manifest.Manifest, u *manifest.Unit) mcpserver.Unit {
@@ -122,6 +132,7 @@ func unitOf(m *manifest.Manifest, u *manifest.Unit) mcpserver.Unit {
 		Kind:        u.KindOrDefault(),
 		Scope:       u.ScopeOrDefault(),
 		Audience:    u.Audience.Value(),
+		NotFor:      u.NotFor.Value(),
 		Triggers:    u.EffectiveTriggers(),
 		DependsOn:   u.DependsOn.Value(),
 		Access:      u.EffectiveAccess(),

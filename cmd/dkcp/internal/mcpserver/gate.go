@@ -14,6 +14,11 @@ import (
 	"slices"
 	"strings"
 	"time"
+
+	"github.com/descoped/dkcp/cmd/dkcp/internal/codes"
+	"github.com/descoped/dkcp/integrity"
+	"github.com/descoped/dkcp/query"
+	"github.com/descoped/dkcp/trust"
 )
 
 // Path names one way a unit can reach a client. Every path asks the gate.
@@ -104,6 +109,9 @@ type Warning struct {
 	Message string `json:"message"`
 	// UnitID names the unit the warning is about, when there is one.
 	UnitID string `json:"unit_id,omitempty"`
+	// SourceManifest is the id of the federation source the warning is about;
+	// it is left out for the primary manifest.
+	SourceManifest string `json:"source_manifest,omitempty"`
 }
 
 // window is a closed interval of time that a validity window is compared
@@ -571,7 +579,7 @@ func (g *gate) read(ctx context.Context, p Path, e *entry, alias string, a ask) 
 	default:
 		// The error text may hold a file system path; it stays in the log.
 		g.log.Warn("unit content unavailable", "unit", logged(e.ref.Unit), "manifest", logged(e.ref.Manifest), "error", logged(err.Error()))
-		return nil, &Refusal{Code: CodeContentUnavailable, Message: "the unit's content cannot be read"}, nil
+		return nil, readRefusal(err), nil
 	}
 	if int64(len(content.Data)) > limit {
 		return nil, tooLarge(limit), nil
@@ -661,6 +669,7 @@ type searchOutcome struct {
 	loadOrder     []UnitRef
 	scoring       string
 	budgetInexact bool
+	warnings      []Warning
 }
 
 // matchReasons are the scoring rules a result may name.
@@ -676,28 +685,17 @@ const maxCautionRunes = 200
 // maxWordBytes bounds a word of the query engine.
 const maxWordBytes = 64
 
-// engineWords are the scorers and the codes of dkcp's own query engine.
-// They pass whatever the ids of the hidden units are: if a hidden unit with
-// the id "limit" changed how the code limit is shown, the change would tell
-// that the unit exists.
-var engineWords = map[string]bool{
-	"baseline": true, "guarded": true,
-
-	"audience": true, "scope": true, "kind": true, "format": true, "deprecated": true, "sensitivity": true,
-	"sensitivity_unknown": true, "capabilities": true, "stale": true, "outside_validity": true, "no_match": true,
-	"not_for_strict": true, "superseded": true, "estimate_missing": true, "over_budget": true, "limit": true,
-
-	CodeTemporalQueryConflict: true, CodeInvalidAsOf: true, "as_of_invalid": true, "too_many_terms": true,
-	"term_too_long": true, "term_invalid": true, "sensitivity_max_unknown": true, "max_token_budget_negative": true,
-	"limit_negative": true, "too_many_capabilities": true, "question_too_long": true, "question_invalid": true,
-	"request_invalid": true, "manifest_missing": true, "now_missing": true, "on_missing_estimate_unknown": true,
-	"federation_scope_unknown": true, "scorer_unknown": true, "now_invalid": true, "path_invalid": true,
-	"not_for_unreadable": true,
-
-	// Codes of package diag that a response of the engine has as warnings.
-	"budget_estimate_missing": true, "validity_unreadable": true, "wrong_type": true, "manifest_not_for_match": true,
-	"temporal_superseded_cycle": true,
-}
+// engineWords are the scorers and every code of dkcp (package codes), those of
+// its query engine included. They pass whatever the ids of the hidden units
+// are: if a hidden unit with the id "limit" changed how the code limit is
+// shown, the change would tell that the unit exists.
+var engineWords = func() map[string]bool {
+	words := map[string]bool{query.ScorerBaseline: true, query.ScorerGuarded: true}
+	for _, e := range codes.All() {
+		words[e.Code] = true
+	}
+	return words
+}()
 
 // engineWord returns s when it is a word the engine may put in a response
 // on its own: the name of a scorer, an exclusion code or an error code. That
@@ -824,5 +822,78 @@ func (g *gate) search(ctx context.Context, a ask, req SearchRequest) (searchOutc
 			out.loadOrder = append(out.loadOrder, ref)
 		}
 	}
+	out.warnings = g.checkWarnings(resp.Warnings, func(ref UnitRef) bool { _, ok := allowed[ref]; return ok })
 	return out, nil
+}
+
+// checkWarnings returns the warnings of the catalog as the client sees them,
+// each once: the code, and the meaning of the code as the message. The text of
+// the catalog goes to the log. A warning about a unit that is not shown is
+// dropped as a whole, because the code alone would tell of the unit.
+func (g *gate) checkWarnings(warnings []CatalogWarning, shown func(UnitRef) bool) []Warning {
+	var out []Warning
+	seen := map[Warning]bool{}
+	for _, w := range warnings {
+		code := g.engineWord(w.Code)
+		if code == "" || w.Ref.Unit != "" && !shown(w.Ref) {
+			g.log.Error("a warning of the catalog cannot be shown", "code", logged(w.Code), "unit", logged(w.Ref.Unit), "message", logged(w.Message))
+			continue
+		}
+		v := Warning{Code: code, Message: meaning(code), UnitID: w.Ref.Unit, SourceManifest: w.Ref.Manifest}
+		if !seen[v] {
+			seen[v] = true
+			out = append(out, v)
+		}
+	}
+	return out
+}
+
+// manifestWarnings returns the warnings of a manifest that is served.
+func (g *gate) manifestWarnings(m *Manifest) []Warning {
+	ws := slices.Clone(m.Warnings)
+	for i := range ws {
+		// They are about the manifest and never about a unit.
+		ws[i].Ref = UnitRef{Manifest: m.ID}
+	}
+	return g.checkWarnings(ws, nil)
+}
+
+// meaning is what dkcp explain prints for a code.
+func meaning(code string) string {
+	if entries := codes.Lookup(code); len(entries) > 0 {
+		return entries[0].Text
+	}
+	return "the catalog reports this code"
+}
+
+// readMessages words the refusals of a read that a client meets. A code that
+// is not here has a general message.
+var readMessages = map[string]string{
+	integrity.CodeMismatch:             "the unit's content does not match its declared content_hash",
+	integrity.CodeAlgorithmUnsupported: "the unit declares a content_hash in an algorithm this server does not implement",
+	integrity.CodeValueMalformed:       "the unit's declared content_hash cannot be read",
+	integrity.CodeNotFound:             "there is no file at the unit's path",
+	integrity.CodeNotRegular:           "the unit's path does not name a file",
+	trust.CodeUnitPathMissing:          "the unit has no usable path",
+	trust.CodeKindNeverServed:          "a unit of this kind is a pointer and has no content to serve",
+	trust.CodeKindUnknown:              "the unit's kind is not known, so its content is not served",
+	trust.CodeKindRequiresGrant:        "a skill or a playbook is served only when it declares load_eligible: true",
+	trust.CodeGrantWithoutActionScope:  "the unit declares load_eligible without an action_scope, so its content is not served",
+	trust.CodeGrantRequiresTrusted:     "a skill or a playbook is served only from a manifest with the trust tier trusted",
+}
+
+// readRefusal is the refusal for an error of Catalog.Read. The code of an
+// *Error reaches the client when it is one of dkcp's codes; no other word does
+// and no text of the error does.
+func readRefusal(err error) *Refusal {
+	r := &Refusal{Code: CodeContentUnavailable, Message: "the unit's content cannot be read"}
+	var coded *Error
+	if !errors.As(err, &coded) || coded == nil || len(codes.Lookup(coded.Code)) == 0 {
+		return r
+	}
+	r.Code = coded.Code
+	if text := readMessages[coded.Code]; text != "" {
+		r.Message = text
+	}
+	return r
 }

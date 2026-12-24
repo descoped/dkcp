@@ -353,7 +353,8 @@ or the federation resolver makes of it. None holds a request to a server and its
   when neither the unit nor the root declares one. The gate reads `""` access as public and `""` sensitivity as
   unknown.
 - `Catalog.Read` reads through `os.Root`, stops at the limit and returns `ErrTooLarge`, `ErrOutsideRoot` or
-  `ErrNoContent`. Any other error becomes `content_unavailable`; its text goes to the log only.
+  `ErrNoContent`, or an `*Error` with one of dkcp's codes, which the client gets. Any other error becomes
+  `content_unavailable`. The text of an error goes to the log only.
 - A unit that is hidden (its manifest is refused, or the audience, the ceiling or `--no-deprecated` hides it) is
   decided once, when the server is built, from the unit, its manifest and the configuration. It gets no id, no
   alias and no resource URI. The rules that hide must therefore never depend on the time or on a request; a

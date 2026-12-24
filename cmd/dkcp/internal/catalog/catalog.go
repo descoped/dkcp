@@ -45,8 +45,8 @@ const (
 
 // Codes of a [Warning], besides the codes of package trust.
 const (
-	// CodeCompositionNotResolved (warning): the manifest has a composition block:
-	// the units of its includes are not served.
+	// CodeCompositionNotResolved (warning): the manifest includes others
+	// (SPEC §3.11): the units they supply are not served.
 	CodeCompositionNotResolved = "composition_not_resolved"
 	// CodeFederationNotResolved (warning): the manifest has a manifests block: the
 	// units of the manifests it names are not served.

@@ -101,6 +101,21 @@ func (c *Catalog) search(req mcpserver.SearchRequest) (mcpserver.SearchResponse,
 	for _, id := range resp.LoadOrder {
 		out.LoadOrder = append(out.LoadOrder, mcpserver.UnitRef{Unit: id})
 	}
+	for _, w := range resp.Warnings {
+		warning := mcpserver.CatalogWarning{Code: string(w.Code), Message: w.Message}
+		// A diagnostic shortens a long id. The engine has seen candidates only,
+		// so its warning can be shown without the unit.
+		if _, ok := c.position[w.Unit]; ok {
+			warning.Ref.Unit = w.Unit
+		}
+		out.Warnings = append(out.Warnings, warning)
+	}
+	// An answer that can miss a unit says so, as that of dkcp query does.
+	for _, w := range c.desc.Warnings {
+		if w.Code == CodeCompositionNotResolved {
+			out.Warnings = append(out.Warnings, w)
+		}
+	}
 	return out, nil
 }
 

@@ -18,6 +18,7 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"github.com/descoped/dkcp/cmd/dkcp/internal/mcpserver"
+	"github.com/descoped/dkcp/integrity"
 	"github.com/descoped/dkcp/signature"
 )
 
@@ -87,6 +88,29 @@ func startCode(t testing.TB, err error) string {
 		t.Fatalf("not a StartError: %v", err)
 	}
 	return start.Code
+}
+
+// codeOf is the code of an error of Read, as package trust gave it.
+func codeOf(err error) string {
+	var coded *mcpserver.Error
+	switch {
+	case errors.As(err, &coded):
+		return coded.Code
+	case errors.Is(err, mcpserver.ErrTooLarge):
+		return integrity.CodeTooLarge
+	case errors.Is(err, mcpserver.ErrOutsideRoot):
+		return integrity.CodeEscapesRoot
+	}
+	return ""
+}
+
+// warned are the codes of the warnings of an answer.
+func warned(warnings []mcpserver.Warning) []string {
+	var codes []string
+	for _, w := range warnings {
+		codes = append(codes, w.Code)
+	}
+	return codes
 }
 
 func newKey(t testing.TB) *signature.PrivateKey {

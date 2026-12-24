@@ -56,7 +56,8 @@ that exists. The named tests are the pins.
 
 ## 2. Decisions that are not about the specification
 
-- **The scorer** (`--scorer`, default `auto`): `guarded` for a question and `baseline` for explicit terms. The
+- **The scorer** (`--scorer`, default `auto`): `guarded` for a question and `baseline` for explicit terms, by the rule
+  `dkcp query` uses (`cmd/dkcp/internal/terms`). A question without a term is refused with `no_search_term`. The
   measurements are those of Q1 and Q9: over 30 questions `guarded` puts the right unit first for 28 and `baseline`
   for 23 (mean reciprocal rank 0.95 and 0.86), and `baseline` fires 345 of 570 pairs of question and `not_for`
   where `guarded` fires 43. Explicit terms follow the text of the specification, so a result can be compared with
@@ -74,15 +75,12 @@ that exists. The named tests are the pins.
 
 ## 3. What the packages around it lack
 
-`cmd/dkcp/internal/mcpserver`:
-
-- `Catalog.Read` cannot give a code. A hash mismatch, a kind that needs a grant and a missing file all reach the
-  client as `content_unavailable`, and `content_hash_mismatch` is in the log only. The catalog returns a
-  `*catalog.ReadError` with the code of package `trust`; the port needs an error with a code that the server shows,
-  as `Search` has with `*Error`.
-- `Manifest` and `SearchResponse` have no field for warnings. The two codes of MC4 stand in `Trust.Reasons` for that
-  reason, where they are not reasons of the tier, and `manifest_not_for_match` of the query engine is lost.
-- `servableKind` lets a playbook through that package `trust` then refuses for want of a grant.
+`cmd/dkcp/internal/mcpserver`: nothing is open. `Catalog.Read` returns a refusal with its code, and `Manifest` and
+`SearchResponse` have warnings. The client gets a code and a text of the server; the text of the catalog goes to the
+log. The codes the server knows are the generated list (package `codes`), so a new warning of `query` reaches the
+client after `just generate`, and `TestGeneratedFilesAreCurrent` fails until that is run. Tests:
+`TestEveryCodeIsShownUnchanged`, `TestQueryWarningsReachTheClient`, `TestReadRefusalReachesTheClient`. `servableKind` lets a playbook through that package `trust` then refuses with
+`kind_requires_grant`; a search shows no `content_refusal` for it (MC8).
 
 `query`:
 
@@ -94,5 +92,6 @@ that exists. The named tests are the pins.
 
 - `ReadAllowlist` does not tell an absent file from an empty one, which a caller needs when the operator named the
   file.
-- The bounded, non-blocking read of a file through an `os.Root` exists in `trust` and here. An exported
-  `ReadFile(root *os.Root, name string, limit int64) ([]byte, error)` would be one.
+- The bounded read of a regular file through an `os.Root` exists in `trust` and here; both open the file without
+  waiting. A `ReadFile(root *os.Root, name string, limit int64) ([]byte, fs.FileInfo, error)` in `internal/rootfs`,
+  beside `OpenRead`, would be one.

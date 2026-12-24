@@ -42,7 +42,10 @@ type Catalog interface {
 	// Read returns the bytes of a unit's file, read through the root of the
 	// manifest's directory. It returns ErrTooLarge when the file is larger
 	// than limit bytes, ErrOutsideRoot when the path leaves the manifest's
-	// directory, and ErrNoContent when there is no regular file at the path.
+	// directory, and ErrNoContent when there is no regular file at the path. For
+	// any other refusal it returns an *Error: the client gets the code when it
+	// is one of dkcp's codes, with a message of the server; Message goes to
+	// the log. Every other error is content_unavailable to the client.
 	Read(ctx context.Context, ref UnitRef, limit int64) (Content, error)
 }
 
@@ -102,6 +105,21 @@ type Manifest struct {
 	Federation []FederationEntry
 	// Relationships holds the entries of the relationships block.
 	Relationships []Relationship
+	// Warnings are what a client should know about the manifest as a whole,
+	// such as units that are not loaded. They go to every client: one must
+	// not depend on a unit that a gate can hide.
+	Warnings []CatalogWarning
+}
+
+// CatalogWarning is a warning of the catalog that the server passes on. The
+// client gets the code with the meaning that dkcp explain prints for it.
+type CatalogWarning struct {
+	Code string
+	// Message is for the operator's log.
+	Message string
+	// Ref names the unit the warning is about; its Unit is empty when there
+	// is none.
+	Ref UnitRef
 }
 
 // Relationship is one entry of a manifest's relationships block.
@@ -270,6 +288,9 @@ type SearchResponse struct {
 	// BudgetInexact is true when a budget was set and a selected unit had no
 	// token estimate.
 	BudgetInexact bool
+	// Warnings are those of the query engine. One about a unit that was not a
+	// candidate is not shown.
+	Warnings []CatalogWarning
 }
 
 // SearchResult is one selected unit. The server takes only the fields below

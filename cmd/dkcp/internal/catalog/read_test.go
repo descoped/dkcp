@@ -15,6 +15,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/modelcontextprotocol/go-sdk/jsonrpc"
+	"github.com/modelcontextprotocol/go-sdk/mcp"
+
 	"github.com/descoped/dkcp/cmd/dkcp/internal/mcpserver"
 	"github.com/descoped/dkcp/integrity"
 	"github.com/descoped/dkcp/trust"
@@ -30,18 +33,17 @@ func TestReadRefusals(t *testing.T) {
 	c := open(t, dir, options())
 	tests := []struct {
 		unit, code string
-		kind       error
 	}{
-		{"missing", integrity.CodeNotFound, mcpserver.ErrNoContent},
-		{"directory", integrity.CodeNotRegular, mcpserver.ErrNoContent},
-		{"large", integrity.CodeTooLarge, mcpserver.ErrTooLarge},
-		{"fits", "", nil},
-		{"changed", integrity.CodeMismatch, nil},
-		{"no-such", trust.CodeUnitMissing, mcpserver.ErrNoContent},
+		{"missing", integrity.CodeNotFound},
+		{"directory", integrity.CodeNotRegular},
+		{"large", integrity.CodeTooLarge},
+		{"fits", ""},
+		{"changed", integrity.CodeMismatch},
+		{"no-such", trust.CodeUnitMissing},
 	}
 	for _, tt := range tests {
 		content, err := c.Read(context.Background(), mcpserver.UnitRef{Unit: tt.unit}, 100)
-		if CodeOf(err) != tt.code || tt.kind != nil && !errors.Is(err, tt.kind) || (err != nil) != (content.Data == nil) {
+		if codeOf(err) != tt.code || (err != nil) != (content.Data == nil) {
 			t.Errorf("%s: %d bytes, %v; want %q", tt.unit, len(content.Data), err, tt.code)
 		}
 	}
@@ -52,6 +54,42 @@ func TestReadRefusals(t *testing.T) {
 	}
 	if _, err := c.Read(context.Background(), mcpserver.UnitRef{Manifest: "other", Unit: "fits"}, 100); err == nil {
 		t.Error("a unit of another manifest was read")
+	}
+}
+
+// TestReadRefusalReachesTheClient: the client gets the code of the refusal on
+// both ways to read, and neither a path nor the text of the operating system.
+func TestReadRefusalReachesTheClient(t *testing.T) {
+	dir := writeTree(t, map[string]string{
+		"knowledge.yaml": head + unitYAML("missing", "private/gone.md") + unitYAML("directory", "private") +
+			unitYAML("changed", "private/a.md", hashLine("before")) + unitYAML("skill", "private/a.md", "kind: skill", "load_eligible: true", "action_scope: {tools: [read]}") +
+			unitYAML("playbook", "private/a.md", "kind: playbook", "steps: [{id: one, uses: changed}]"),
+		"private/a.md": "after",
+	})
+	cs := overMemory(t, newServer(t, open(t, dir, options()), mcpserver.Config{}))
+	for unit, want := range map[string]string{
+		"missing": integrity.CodeNotFound, "directory": integrity.CodeNotRegular, "changed": integrity.CodeMismatch,
+		"playbook": trust.CodeKindRequiresGrant,
+		// The server refuses this kind before it asks the catalog.
+		"skill": mcpserver.CodeKindNotServable,
+	} {
+		var out mcpserver.UnitOutput
+		call(t, cs, mcpserver.ToolGetUnit, map[string]any{"unit_id": unit}, &out)
+		if out.Error == nil || out.Error.Code != want {
+			t.Errorf("get_unit %s: %+v, want %s", unit, out.Error, want)
+			continue
+		}
+		_, err := cs.ReadResource(context.Background(), &mcp.ReadResourceParams{URI: "knowledge://catalog-test/" + unit})
+		var rpc *jsonrpc.Error
+		if !errors.As(err, &rpc) || !strings.Contains(string(rpc.Data), `"`+want+`"`) {
+			t.Errorf("resources/read %s: %v, want %s", unit, err, want)
+			continue
+		}
+		for _, text := range []string{out.Error.Message, fmt.Sprint(out.Error.Data), rpc.Message, string(rpc.Data)} {
+			if strings.Contains(text, "private") || strings.Contains(text, dir) || strings.Contains(text, "no such file") {
+				t.Errorf("%s: the refusal tells too much: %q", unit, text)
+			}
+		}
 	}
 }
 

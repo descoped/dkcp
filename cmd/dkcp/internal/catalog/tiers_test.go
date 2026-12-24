@@ -13,6 +13,7 @@ import (
 
 	"github.com/descoped/dkcp/cmd/dkcp/internal/mcpserver"
 	"github.com/descoped/dkcp/diag"
+	"github.com/descoped/dkcp/integrity"
 	"github.com/descoped/dkcp/trust"
 )
 
@@ -55,8 +56,8 @@ func TestServerForEachTier(t *testing.T) {
 		playbook string
 	}{
 		{trust.TierTrusted, signed(t, tierManifest, "acme-2026", key), ""},
-		{trust.TierKnown, signed(t, tierManifest, "stranger", stranger), mcpserver.CodeContentUnavailable},
-		{trust.TierUnsigned, "", mcpserver.CodeContentUnavailable},
+		{trust.TierKnown, signed(t, tierManifest, "stranger", stranger), trust.CodeGrantRequiresTrusted},
+		{trust.TierUnsigned, "", trust.CodeGrantRequiresTrusted},
 	}
 	for _, tt := range tests {
 		for name, connect := range transports {
@@ -81,8 +82,8 @@ func TestServerForEachTier(t *testing.T) {
 				}
 				for id, want := range map[string]string{
 					"doc": "", "plain": "", "old": "",
-					"other-bytes": mcpserver.CodeContentUnavailable,
-					"missing":     mcpserver.CodeContentUnavailable,
+					"other-bytes": integrity.CodeMismatch,
+					"missing":     integrity.CodeNotFound,
 					"secret":      mcpserver.CodeRestrictedNotServed,
 					"expired":     mcpserver.CodeTemporallyUnavailable,
 					"procedure":   mcpserver.CodeKindNotServable,
@@ -148,7 +149,7 @@ func TestFailedManifestIsNotServed(t *testing.T) {
 			if err != nil || len(resp.Results)+len(resp.Excluded)+len(resp.LoadOrder) != 0 {
 				t.Errorf("Search: %+v, %v", resp, err)
 			}
-			if data, err := c.Read(context.Background(), mcpserver.UnitRef{Unit: "doc"}, 1<<20); data.Data != nil || CodeOf(err) != trust.CodeManifestFailed {
+			if data, err := c.Read(context.Background(), mcpserver.UnitRef{Unit: "doc"}, 1<<20); data.Data != nil || codeOf(err) != trust.CodeManifestFailed {
 				t.Errorf("Read: %q, %v", data.Data, err)
 			}
 		})
@@ -290,6 +291,13 @@ func TestCompositionAndFederationAreNamed(t *testing.T) {
 	if !reflect.DeepEqual(codes, want) {
 		t.Errorf("warnings %v, want %v", codes, want)
 	}
+	// Without an include nothing is missing: an exclude changes included units.
+	without := open(t, writeTree(t, map[string]string{
+		"knowledge.yaml": "composition:\n  excludes: [own]\n" + head + unitYAML("own", "own.md"),
+	}), options())
+	if ws := without.Warnings(); len(ws) != 0 || len(without.units) != 1 {
+		t.Errorf("a composition without includes: %+v, %d units", ws, len(without.units))
+	}
 	cs := overMemory(t, newServer(t, c, mcpserver.Config{}))
 	if got := listed(t, cs); !reflect.DeepEqual(got, []string{"own"}) {
 		t.Errorf("listed %v", got)
@@ -299,8 +307,18 @@ func TestCompositionAndFederationAreNamed(t *testing.T) {
 	if len(list.Results) != 1 || list.Results[0].ID != "other" {
 		t.Errorf("federation: %+v", list.Results)
 	}
-	if len(list.Served) != 1 || !reflect.DeepEqual(list.Served[0].Trust.Reasons, want) {
-		t.Errorf("served: %+v", list.Served)
+	if len(list.Served) != 1 || !reflect.DeepEqual(list.Served[0].Trust.Reasons, []string{}) {
+		t.Errorf("served: %+v; a unit that is not loaded is no reason of the tier", list.Served)
+	}
+	if got := warned(list.Warnings); !reflect.DeepEqual(got, want) {
+		t.Errorf("list_manifests warns %v, want %v", got, want)
+	}
+	// A search looks at this manifest only, unless it asks for others; a
+	// composition is part of this manifest.
+	var found mcpserver.SearchOutput
+	call(t, cs, mcpserver.ToolSearch, map[string]any{"query": "handbook"}, &found)
+	if got := warned(found.Warnings); !reflect.DeepEqual(got, want[:1]) {
+		t.Errorf("search_knowledge warns %v, want %v", got, want[:1])
 	}
 }
 

@@ -32,7 +32,7 @@ func TestNamedPipes(t *testing.T) {
 			return
 		}
 		defer c.Close()
-		if _, err := c.Read(context.Background(), mcpserver.UnitRef{Unit: "pipe"}, 100); CodeOf(err) != integrity.CodeNotRegular {
+		if _, err := c.Read(context.Background(), mcpserver.UnitRef{Unit: "pipe"}, 100); codeOf(err) != integrity.CodeNotRegular {
 			t.Errorf("a unit that is a pipe: %v", err)
 		}
 		if _, err := Open(context.Background(), filepath.Join(other, "knowledge.yaml"), options()); startCode(t, err) != CodeManifestUnreadable {

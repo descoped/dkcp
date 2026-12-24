@@ -25,7 +25,7 @@ func TestChangedManifestIsReportedOnce(t *testing.T) {
 	read := func(unit string) string {
 		content, err := c.Read(context.Background(), mcpserver.UnitRef{Unit: unit}, 100)
 		if err != nil {
-			return CodeOf(err)
+			return codeOf(err)
 		}
 		return string(content.Data)
 	}

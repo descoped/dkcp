@@ -2,7 +2,7 @@ package catalog
 
 import (
 	"context"
-	"errors"
+	"fmt"
 
 	"github.com/descoped/dkcp/cmd/dkcp/internal/mcpserver"
 	"github.com/descoped/dkcp/cmd/dkcp/internal/usage"
@@ -11,26 +11,11 @@ import (
 	"github.com/descoped/dkcp/trust"
 )
 
-// ReadError is a unit that package trust refused to load. It unwraps to the
-// error of package mcpserver that its code corresponds to, where there is one.
-type ReadError struct {
-	// Code is the code of the trust.UnitDecision, such as
-	// content_hash_mismatch or kind_requires_grant.
-	Code string
-	// Detail is for the operator's log. It can name a path.
-	Detail string
-	kind   error
-}
-
-// Error implements the error interface.
-func (e *ReadError) Error() string { return e.Code + ": " + e.Detail }
-
-// Unwrap returns mcpserver.ErrTooLarge, ErrOutsideRoot, ErrNoContent or nil.
-func (e *ReadError) Unwrap() error { return e.kind }
-
 // Read returns the content of a unit through trust.Decision.Load: the bytes
 // returned are the bytes that were hashed. The unit is the first with the id,
-// the one that Units describes (SPEC.md §7).
+// the one that Units describes (SPEC.md §7). A unit that package trust refuses
+// to load is an *mcpserver.Error with the code of the trust.UnitDecision, such
+// as content_hash_mismatch or kind_requires_grant.
 func (c *Catalog) Read(ctx context.Context, ref mcpserver.UnitRef, limit int64) (mcpserver.Content, error) {
 	var none mcpserver.Content
 	var u *manifest.Unit
@@ -39,16 +24,16 @@ func (c *Catalog) Read(ctx context.Context, ref mcpserver.UnitRef, limit int64) 
 	}
 	switch {
 	case u == nil:
-		return none, &ReadError{Code: trust.CodeUnitMissing, Detail: "the catalog has no such unit", kind: mcpserver.ErrNoContent}
+		return none, &mcpserver.Error{Code: trust.CodeUnitMissing, Message: "the catalog has no such unit"}
 	case limit <= 0:
 		// Load takes a limit of zero for its default.
-		return none, &ReadError{Code: integrity.CodeTooLarge, Detail: "the limit is not above zero", kind: mcpserver.ErrTooLarge}
+		return none, fmt.Errorf("%w: the limit is not above zero", mcpserver.ErrTooLarge)
 	}
 	data, err := await(ctx, c.slots, func() ([]byte, error) {
 		c.checkFiles()
 		data, d := c.decision.Load(ctx, c.root, u, trust.ServeOptions{MaxContentSize: limit})
 		if d.Outcome != trust.Served {
-			return nil, &ReadError{Code: d.Code, Detail: d.Detail, kind: kindOf(d.Code)}
+			return nil, refusal(d)
 		}
 		return data, nil
 	})
@@ -66,23 +51,14 @@ func (c *Catalog) Read(ctx context.Context, ref mcpserver.UnitRef, limit int64) 
 	return mcpserver.Content{Data: data}, nil
 }
 
-func kindOf(code string) error {
-	switch code {
+// refusal is a decision of package trust as an error of the server's port.
+// The detail is for the operator's log: it can name a path.
+func refusal(d trust.UnitDecision) error {
+	switch d.Code {
 	case integrity.CodeTooLarge:
-		return mcpserver.ErrTooLarge
+		return fmt.Errorf("%w: %s", mcpserver.ErrTooLarge, d.Detail)
 	case integrity.CodeEscapesRoot:
-		return mcpserver.ErrOutsideRoot
-	case integrity.CodeNotFound, integrity.CodeNotRegular:
-		return mcpserver.ErrNoContent
+		return fmt.Errorf("%w: %s", mcpserver.ErrOutsideRoot, d.Detail)
 	}
-	return nil
-}
-
-// CodeOf returns the code of a ReadError in err, or "".
-func CodeOf(err error) string {
-	var e *ReadError
-	if errors.As(err, &e) {
-		return e.Code
-	}
-	return ""
+	return &mcpserver.Error{Code: d.Code, Message: d.Detail}
 }

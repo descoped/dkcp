@@ -256,6 +256,7 @@ type indexDocument struct {
 	Units         []indexUnit         `json:"units"`
 	Relationships []indexRelationship `json:"relationships"`
 	Manifests     []indexFederation   `json:"manifests,omitempty"`
+	Warnings      []Warning           `json:"warnings,omitempty"`
 }
 
 // readIndex serves the manifest index: the units the gate lists now, and
@@ -271,6 +272,7 @@ func (s *Server) readIndex(ctx context.Context, req *mcp.ReadResourceRequest) (*
 		Trust:         *s.trust(),
 		Units:         []indexUnit{},
 		Relationships: []indexRelationship{},
+		Warnings:      s.gate.manifestWarnings(m),
 	}
 	for _, l := range s.gate.list(ctx, p, a) {
 		u := l.e.unit
