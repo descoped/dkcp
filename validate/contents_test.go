@@ -143,3 +143,36 @@ func TestContentsUnusableRoot(t *testing.T) {
 		}
 	}
 }
+
+// Rule: SignatureFile returns the envelope of a well-formed signature file
+// and nothing of another, with the diagnostics of Validate.
+func TestSignatureFile(t *testing.T) {
+	const signed = "trust: {content_integrity: {signing: {enabled: true, method: jws}}}\n"
+	for _, tc := range []struct{ name, src, file, want string }{
+		{"declared", contentsManifest + signed, envelope("k1"), ""},
+		{"not declared", contentsManifest, envelope("k1"), "signature_not_declared"},
+		{"missing", contentsManifest + signed, "", "signature_file_missing"},
+		{"neither", contentsManifest, "", ""},
+		{"malformed", contentsManifest + signed, "{}", "signature_envelope_malformed"},
+	} {
+		tr := tree{files: map[string]string{"a.md": "a"}}
+		if tc.file != "" {
+			tr.files["knowledge.yaml.sig"] = tc.file
+		}
+		root, _ := tr.build(t, tc.src)
+		m, _ := manifest.Parse([]byte(tc.src), document.Limits{})
+		data, ds := validate.SignatureFile(m, validate.Options{Root: root})
+		var codes []string
+		for _, d := range ds {
+			codes = append(codes, string(d.Code))
+		}
+		wellFormed := tc.file == envelope("k1")
+		if got := strings.Join(codes, " "); got != tc.want || (string(data) == tc.file) != wellFormed && tc.file != "" || (data != nil) != wellFormed {
+			t.Errorf("%s: %q, %s", tc.name, data, got)
+		}
+	}
+	m, _ := manifest.Parse([]byte(contentsManifest), document.Limits{})
+	if _, ds := validate.SignatureFile(m, validate.Options{}); !diag.Has(ds, diag.RootUnusable) {
+		t.Errorf("no root: %v", ds)
+	}
+}

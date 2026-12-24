@@ -191,3 +191,11 @@ func SignatureFile(m *manifest.Manifest, opts Options) (envelope []byte, ds []di
 	envelope = f.checkSignatureFile()
 	return envelope, c.diags.Diagnostics()
 }
+
+// PortablePath reports whether every segment of a path is a file name on
+// every platform. The rules about files do not look up a path that is not,
+// so a tool that writes unit paths leaves such a file out.
+func PortablePath(p string) bool {
+	_, problem := notPortable(p)
+	return problem == ""
+}

@@ -1,0 +1,143 @@
+kcp_version: "0.34"
+project: the-tool
+version: 0.1.0
+units:
+  - id: agents
+    path: AGENTS.md
+    intent: How do I work here?
+    format: markdown
+    scope: global
+    audience:
+      - agent
+    depends_on:
+      - readme
+    x-dkcp-review: scaffold
+    content_hash:
+      algorithm: sha256
+      value: fd914f3fcf7e1e23a1230a801d3a107ec17b6c48ad9a8e41f1e8ad7f44e2da18
+    hints:
+      size_bytes: 40
+      token_estimate: 10
+      token_estimate_method: estimated
+  - id: readme
+    path: README.md
+    intent: What does The Tool cover?
+    format: markdown
+    scope: global
+    audience:
+      - human
+      - agent
+    depends_on:
+      - docs-guide
+      - api-openapi
+    x-dkcp-review: scaffold
+    content_hash:
+      algorithm: sha256
+      value: 05e150cdc2fa55239ab114ad9d7f2f73c86b637030186e51f6df78023670dd61
+    hints:
+      size_bytes: 76
+      token_estimate: 19
+      token_estimate_method: estimated
+  - id: api-openapi
+    path: api/openapi.yaml
+    kind: schema
+    intent: What does Orders API cover?
+    format: openapi
+    scope: project
+    audience:
+      - human
+      - agent
+    x-dkcp-review: scaffold
+    content_hash:
+      algorithm: sha256
+      value: 3d22096da687cb3b7ae3d15cd00142e54741335ffa3aca1c9bd11996414ed849
+    hints:
+      size_bytes: 57
+      token_estimate: 15
+      token_estimate_method: estimated
+  - id: docs-data-order
+    path: docs/data/order.json
+    kind: schema
+    intent: What does Order cover?
+    format: json-schema
+    scope: module
+    audience:
+      - human
+      - agent
+    x-dkcp-review: scaffold
+    content_hash:
+      algorithm: sha256
+      value: 1b1a684b76680b0ab94715a11c7df52eefa445b5e928546037bee047de0b0137
+    hints:
+      size_bytes: 77
+      token_estimate: 20
+      token_estimate_method: estimated
+  - id: docs-data-prices
+    path: docs/data/prices.csv
+    intent: What does docs/data/prices.csv contain?
+    format: csv
+    scope: module
+    audience:
+      - human
+      - agent
+    x-dkcp-review: scaffold
+    content_hash:
+      algorithm: sha256
+      value: 5be08c9684a1d25efcee09318204824278b08bbfb4aef973ffefd0b9d7478313
+    hints:
+      size_bytes: 4
+      token_estimate: 1
+      token_estimate_method: estimated
+  - id: docs-faq
+    path: docs/faq.md
+    intent: What does docs/faq.md contain?
+    format: markdown
+    scope: project
+    audience:
+      - human
+      - agent
+    x-dkcp-review: scaffold
+    content_hash:
+      algorithm: sha256
+      value: 79800c468e87b7b66cd791ff1c6f6f022ca567ce32e83190cb1676a8cb7e2465
+    hints:
+      size_bytes: 11
+      token_estimate: 3
+      token_estimate_method: estimated
+  - id: docs-guide
+    path: docs/guide.md
+    intent: How do I deploy?
+    format: markdown
+    scope: project
+    audience:
+      - human
+      - agent
+    depends_on:
+      - docs-faq
+    x-dkcp-review: scaffold
+    content_hash:
+      algorithm: sha256
+      value: b453393266c5b6a2c5bac847a9121918cf9281e67905ef0c66f6a5804bb05df2
+    hints:
+      size_bytes: 78
+      token_estimate: 20
+      token_estimate_method: estimated
+  - id: llms
+    path: llms.txt
+    intent: What does The Tool cover?
+    format: markdown
+    scope: global
+    audience:
+      - agent
+    x-dkcp-review: scaffold
+    content_hash:
+      algorithm: sha256
+      value: 29f146f0de6d08971c2c97f51f7387b8daa255a1340a7fbb002e9d6649b4dcfe
+    hints:
+      size_bytes: 11
+      token_estimate: 3
+      token_estimate_method: estimated
+hints:
+  total_token_estimate: 91
+  unit_count: 8
+updated: "2026-12-24"
