@@ -6,6 +6,11 @@ All notable changes to this project are recorded here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- Documentation: installation with Homebrew, `.deb`, `.apk` and `.tar.gz`, and a GitHub Actions workflow that downloads a
+  release.
+
 ## [0.1.0] - 2026-12-24
 
 The first release: a command-line tool, an MCP server and a Go library for Knowledge Context Protocol (KCP) manifests,

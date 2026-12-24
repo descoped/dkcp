@@ -70,8 +70,11 @@ Before the tag, a pull request changes the heading `## [Unreleased]` in `CHANGEL
 4. `draft`: creates a build provenance attestation for each file and a **draft** GitHub release, with the changelog
    section as release notes.
 
-The files are not public until a person publishes the draft. The cask is an artifact of the workflow run and goes into
-the tap after that.
+The files are not public until a person publishes the draft. After that:
+
+1. Download the cask, artifact `homebrew-cask` of the workflow run. `brew style --fix` corrects the order of its stanzas.
+2. Commit it as `Casks/dkcp.rb` in [`descoped/homebrew-tap`](https://github.com/descoped/homebrew-tap).
+3. Update the version, and in `ci.md` the checksum, in the documentation.
 
 Started manually, the workflow is a dry run: it builds a snapshot, tests it and creates no release. It signs ad hoc by
 default. With the option `notarise`, available on `main` only, it uses the Developer ID certificate and Apple's notary

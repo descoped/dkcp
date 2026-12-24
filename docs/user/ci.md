@@ -79,7 +79,7 @@ jobs:
     runs-on: ubuntu-latest
     env:
       DKCP_VERSION: 0.1.0
-      DKCP_SHA256: SHA256-LINUX-AMD64-TAR-GZ
+      DKCP_SHA256: 04bfec4d55ae1f922f757bf9818ab4d655a7e57ba7839c4b57047463adcea280
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
       - name: Install dkcp
