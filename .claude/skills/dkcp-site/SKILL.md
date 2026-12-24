@@ -33,7 +33,9 @@ it before you change `site/`. Where it differs from this page, this page applies
 
 Made by the owner:
 
-1. **Plain technical English.** Short sentences and the established technical term. No awkward wording.
+1. **Direct, concrete, technical English for developers.** The established technical term in every heading and sentence.
+   No circumlocution. The owner rejected the first version of the site for "What a manifest contains" (now "Manifest
+   format"). Read `references/language.md` before you write one line.
 2. **dkcp is open source under Apache-2.0**, the licence of KCP itself.
 
 Defaults, which the owner can change:
@@ -51,10 +53,10 @@ Defaults, which the owner can change:
 
 1. **Start with what the reader can do.** The first sentence says what the command or feature does. The first code
    block works. Limits and special cases come later.
-2. **Use the established term.** Write "semantic search", not "searching by meaning". `references/language.md` has the
-   list, and `scripts/check-language.py` finds the phrases on it.
-3. **Explain a KCP term once.** Most readers do not know KCP. Explain "unit" or "trust tier" in one sentence where it
-   first appears on a page, and link to the glossary.
+2. **Use the technical term, in headings too.** "Manifest format", "Drift detection", "Data sent to the provider".
+   `references/language.md` has the terms, and `scripts/check-language.py` reports known faults.
+3. **Define a KCP term once.** Link to the glossary where a term such as "unit" or "trust tier" first appears on a
+   page. Do not paraphrase it.
 4. **Explain each topic on one page.** Other pages have one sentence and a link.
 5. **Write only what you have checked.** Run the command and copy its output, or find the behaviour in the code.
 
@@ -88,7 +90,8 @@ called KCP too, and a reader from a search engine must see which one this is.
 2. List what the page says, and check each statement against the code or by running it.
 3. Write the example first, then the text around it.
 4. Remove what the reader does not need. If a sentence repeats the one before it, delete one.
-5. Read it aloud. A sentence that nobody would say to a colleague needs rewriting.
+5. Compare each heading and sentence with the documentation of Go, Kubernetes or Terraform. Rewrite what they would not
+   print.
 6. Run the checks below, and look at the page on GitHub.
 
 ## Building the site

@@ -6,41 +6,41 @@ Each topic has one page. Other pages link to it.
 
 | Folder | Reader | In the sidebar |
 |---|---|---|
-| `docs/` | everyone | Start here, and KCP specification |
-| `docs/user/` | developers who use the command, the MCP server or the library | Using dkcp |
-| `docs/developer/` | developers who change dkcp | Developing dkcp |
+| `docs/` | everyone | Introduction, Reference, Development, KCP specification |
+| `docs/user/` | developers who use the command, the MCP server or the library | User guide |
+| `docs/developer/` | developers who change dkcp | Development |
 
 Pages in `docs/user/` do not name internal Go packages, except on the Go library page.
 
 ## The pages
 
-| Page | Explains |
-|---|---|
-| `docs/README.md` | index of all pages |
-| `docs/concepts.md` | what KCP is, what a manifest and a unit are, how an agent uses them, where dkcp fits |
-| `docs/glossary.md` | each KCP and dkcp term, defined once |
-| `docs/diagnostics.md` | every diagnostic code |
-| `docs/spec-findings.md` | open questions in the specification, with proposals |
-| `docs/interop-report.md` | differences from other implementations |
-| `docs/user/getting-started.md` | build, `init`, `accept`, `query`, `check` on a small project |
-| `docs/user/commands.md` | all commands, exit codes and JSON output |
-| `docs/user/manifest.md` | writing good units: `intent`, `triggers`, `not_for`, `depends_on` |
-| `docs/user/query.md` | `dkcp query`: scoring, filters, token budget, dates |
-| `docs/user/mcp-server.md` | `dkcp mcp`: client configuration, tools, HTTP transport, what is served |
-| `docs/user/ci.md` | `sync`, `check` and `accept`; a complete GitHub Actions example |
-| `docs/user/ai-authoring.md` | `draft`, `review`, `summarize`: providers, what is sent, review |
-| `docs/user/evaluation.md` | `eval`, `eval generate`, `tune`: the case file, the metrics, thresholds |
-| `docs/user/semantic-search.md` | `index` and the `hybrid` scorer, marked as experimental |
-| `docs/user/signing.md` | `keygen`, `sign`, `verify`, the allowlist, trust tiers, rollback protection |
-| `docs/user/trusted-render.md` | `dkcp render` and what it leaves out |
-| `docs/user/access-control.md` | sensitivity, restrictions, approvals, attestation, `dkcp authority` |
-| `docs/user/composition-and-federation.md` | including and referring to other manifests |
-| `docs/user/usage-log.md` | the local usage database and `dkcp stats` |
-| `docs/user/go-library.md` | the packages, one example that reads and queries a manifest |
-| `docs/developer/architecture.md` | the three modules and which package may import which |
-| `docs/developer/conformance.md` | the upstream suite, the proposed fixtures, how a finding is recorded |
-| `docs/interop.md` | the interoperability tests |
-| `docs/packaging.md` | building the archives and packages |
+| Page | Title | Content |
+|---|---|---|
+| `docs/README.md` | Overview | index of all pages |
+| `docs/concepts.md` | Concepts | KCP, manifest, unit, retrieval flow, trust |
+| `docs/glossary.md` | Glossary | definitions of KCP and dkcp terms |
+| `docs/diagnostics.md` | Diagnostic codes | generated: every diagnostic code |
+| `docs/spec-findings.md` | KCP specification findings | open points in the specification, with proposals |
+| `docs/interop-report.md` | Interoperability report | generated: differences from other implementations |
+| `docs/user/getting-started.md` | Getting started | build, `init`, `accept`, `query`, `check` |
+| `docs/user/commands.md` | CLI reference | commands, exit codes, JSON output |
+| `docs/user/manifest.md` | Manifest format | unit fields: types, values, defaults, limits |
+| `docs/user/query.md` | Query | scoring, filters, token budget, validity |
+| `docs/user/mcp-server.md` | MCP server | client configuration, tools, HTTP transport, content access rules |
+| `docs/user/ci.md` | Drift detection and CI | `sync`, `check`, `accept`; GitHub Actions workflow |
+| `docs/user/ai-authoring.md` | LLM-assisted authoring | `draft`, `review`, `summarize`: providers, data sent, review |
+| `docs/user/evaluation.md` | Retrieval evaluation | `eval`, `eval generate`, `tune`: case file, metrics, thresholds |
+| `docs/user/semantic-search.md` | Semantic search | `index` and the experimental `hybrid` scorer |
+| `docs/user/signing.md` | Signing and verification | `keygen`, `sign`, `verify`, allowlist, trust tiers, rollback protection |
+| `docs/user/trusted-render.md` | Trusted render | `dkcp render`, load eligibility, sanitisation |
+| `docs/user/access-control.md` | Access control | sensitivity, restrictions, approvals, attestation, `dkcp authority` |
+| `docs/user/composition-and-federation.md` | Composition and federation | includes, overrides, federated manifests |
+| `docs/user/usage-log.md` | Usage log | local usage database, `dkcp stats` |
+| `docs/user/go-library.md` | Go library | packages, example, error handling |
+| `docs/developer/architecture.md` | Architecture | modules, packages, dependency rules |
+| `docs/developer/conformance.md` | Conformance | upstream suite, proposed fixtures, findings |
+| `docs/interop.md` | Interoperability tests | the interoperability harness |
+| `docs/packaging.md` | Packaging | archives and packages |
 
 Leave existing files where they are when code or tests name their path (`docs/spec-findings.md`, `docs/diagnostics.md`,
 `docs/interop-report.md`, `docs/interop.md`, `docs/packaging.md`). The site puts them in the right sidebar group. A generated page gets its front matter from its generator, because a test compares the file with the output.
@@ -61,12 +61,12 @@ Everything else belongs in `docs/user/`.
 
 ## A user page
 
-1. **Title and first sentence:** what the command or feature does.
+1. **Title and first sentence:** the command or feature, a technical verb and its object.
 2. **Example:** the shortest command that is useful, and its output.
-3. **Common tasks**, one heading each.
-4. **Options** that need explaining, in a table. `dkcp help <command>` has the complete list, so do not copy it.
-5. **Errors** that a reader is likely to meet: the code, the cause and the fix.
-6. **Limits**, and links to related pages.
+3. **Topic sections**, one heading each, a noun phrase.
+4. **Options** in a table: name, value, default. `dkcp help <command>` has the complete list, so do not copy it.
+5. **Errors** in a table: code, cause, fix.
+6. **Limitations**.
 
 Aim for less than 150 lines. If a page needs more, it probably covers two topics.
 

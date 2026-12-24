@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Finds awkward phrases in Markdown files and prints the term to use.
+"""Finds awkward phrases and headings in Markdown files and prints the term to use.
 
 The phrases come from the table "Awkward phrases" in references/language.md, so there is one list. Code blocks, inline
 code and front matter keys are not checked. A file without findings can still be hard to read: read it.
@@ -51,6 +51,7 @@ def markdown(paths):
 if len(sys.argv) < 2:
     fail(__doc__)
 rules = [(re.compile(r'(?<!\w)' + r'\s+'.join(map(re.escape, p.split())) + r'(?!\w)', re.I), a) for p, a in phrases()]
+HEADING = re.compile(r'^(?:#{1,6} |title: *"?)(?:What|How|Why|Where|When|Which|Keep|Keeping|Decide|Read|Get|Give|After|Before)\b(?! started).*$', re.M)
 files = found = 0
 for path in markdown(sys.argv[1:]):
     files += 1
@@ -58,6 +59,8 @@ for path in markdown(sys.argv[1:]):
     text = re.sub(r'^(`{3,}|~{3,}).*?^\1[^\n]*$', blank, text, flags=re.M | re.S)
     text = re.sub(r'(`+)(?!`).+?(?<!`)\1(?!`)', blank, text, flags=re.S)
     hits = []
+    for m in HEADING.finditer(text):
+        hits.append((m.start(), m.end(), m.group(0).strip(), 'a noun phrase, see "Headings and titles"'))
     for pattern, advice in rules:
         for m in pattern.finditer(text):
             if not any(start < m.end() and m.start() < end for start, end, _, _ in hits):
