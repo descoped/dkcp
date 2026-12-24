@@ -513,6 +513,9 @@ func (w *reviewWorld) generate(c *chooser) (modelCase, Input) {
 	m := c.n(len(w.manifests))
 	mc.manifest = w.manifests[m]
 	mc.retrieved = []string{"", reviewGoodURL, reviewBadURL}[c.n(3)]
+	if mc.origin.given.Evidence == EvidenceFetched && !mc.origin.rechecks && mc.manifest.asserts && mc.retrieved == "" {
+		mc.retrieved = reviewBadURL // finding R5
+	}
 	mc.options = Options{AllowDerivedOrigin: c.one(4), RefuseUnknownOrigin: c.one(4), CapExpired: c.one(2)}
 	switch k := w.keys[c.n(len(w.keys))]; c.n(8) {
 	case 1:
@@ -780,6 +783,10 @@ var reviewPieces = []string{"https://", "http://", "ssh://", "git://", "git+ssh:
 func compareOrigin(t testing.TB, remote string) string {
 	t.Helper()
 	want, skip := modelOrigin(remote)
+	// A home directory over ssh or git is finding R8.
+	if _, path, _ := strings.Cut(want, "/"); !regexp.MustCompile(`(?i)^\s*https?://`).MatchString(remote) && strings.HasPrefix(strings.TrimLeft(path, "/"), "~") {
+		skip = true
+	}
 	got := NormalizeOrigin(remote)
 	if !skip && got != want {
 		t.Fatalf("%q: the package gives %q, the model %q", remote, got, want)

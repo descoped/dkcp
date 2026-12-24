@@ -207,3 +207,127 @@ func TestClosedRootIsUnreadable(t *testing.T) {
 		t.Errorf("Load: %+v", got)
 	}
 }
+
+// ---------------------------------------------------------------------
+// The independent review of docs/findings-inbox/trust-review.md. Each test fails because of the finding it names.
+// ---------------------------------------------------------------------
+
+// TestReviewMappedAddressLeavesThePin (R1): an IPv4 address and its IPv4-mapped IPv6 form are one address to a
+// client, and netguard classifies them as one. An unsigned manifest from a pinned address is failed in both.
+func TestReviewMappedAddressLeavesThePin(t *testing.T) {
+	a := allow(t, Policy{}, newKey(t, signature.EdDSA, "acme").entry("192.0.2.1/Acme"))
+	for _, url := range []string{"https://192.0.2.1/Acme/k.yaml", "https://[::ffff:192.0.2.1]/Acme/k.yaml", "https://[::ffff:c000:201]/Acme/k.yaml"} {
+		d := Decide(Input{Manifest: []byte(plain), Envelope: NoEnvelope(), Allowlist: a, Origin: OriginOf(url, EvidenceFetched)})
+		if d.Tier != TierFailed {
+			t.Errorf("%s: tier %s, pinned %v, origin %q; want failed", url, d.Tier, d.Pinned, d.Origin.Value)
+		}
+	}
+}
+
+// TestReviewCredentialsStayOutOfTheDecision (R2): an origin has no credentials (RFC-0018 §4.1). A URL that is
+// refused, and a retrieval URL that a warning names, must not carry a password into the decision, which is
+// recorded and shown.
+func TestReviewCredentialsStayOutOfTheDecision(t *testing.T) {
+	const secret = "s3cr%40t"
+	k := newKey(t, signature.EdDSA, "acme")
+	text := plain + "serving:\n  manifest: []\n"
+	m := []byte(text)
+	in := Input{Manifest: m, Envelope: EnvelopeBytes(sign(t, m, k)), Model: parseManifest(t, text), Allowlist: allow(t, Policy{}, k.entry())}
+	remote, given, retrieved := in, in, in
+	remote.Origin = OriginOf("https://bot:"+secret+"@github.com/Acme/lib.git", EvidenceDerived)
+	given.Origin = asserted("https://bot:" + secret + "@github.com/Acme/lib.git")
+	retrieved.RetrievedFrom = "https://bot:" + secret + "@docs.acme.example/k.yaml"
+	for name, in := range map[string]Input{"remote": remote, "origin": given, "retrieval URL": retrieved} {
+		d := Decide(in)
+		shown := fmt.Sprintf("%s\n%s\n%v", d.Detail, d.Origin.Value, d.Warnings)
+		if strings.Contains(shown, secret) {
+			t.Errorf("%s: the decision (%s %v) shows the password:\n%s", name, d.Tier, d.Reasons, shown)
+		}
+	}
+}
+
+// TestReviewRevocationThatNamesNoKey (R3): a revoked key limits. An entry that names no key, or whose public key
+// can equal none, is a revocation that cannot be read, and must not leave the manifest trusted without a word.
+func TestReviewRevocationThatNamesNoKey(t *testing.T) {
+	k := newKey(t, signature.EdDSA, "acme")
+	m := []byte(plain)
+	public := k.key.PublicKey()
+	for _, r := range []RevokedKey{{}, {PublicKey: public + "\n"}, {PublicKey: strings.TrimRight(public, "=")}, {KeyID: "acme", PublicKey: "not a key"}} {
+		d := Decide(Input{Manifest: m, Envelope: EnvelopeBytes(sign(t, m, k)), Allowlist: allow(t, Policy{}, k.entry()),
+			Options: Options{RevokedKeys: []RevokedKey{r}}})
+		if d.Tier == TierTrusted && len(d.Warnings) == 0 {
+			t.Errorf("revoked %q: trusted with no warning", r)
+		}
+	}
+}
+
+// TestReviewSettingsNeedTheModel (R4): CapExpired and RequireDeclaredSignature limit by what the manifest says.
+// Without the parsed manifest that cannot be read, so the setting takes its restrictive answer, as the serving
+// binding does (serving_binding_unchecked).
+func TestReviewSettingsNeedTheModel(t *testing.T) {
+	k := newKey(t, signature.EdDSA, "acme")
+	m := []byte(plain + "temporal:\n  valid_until: \"2020-01-01\"\ntrust:\n  content_integrity:\n    signing:\n      enabled: true\n")
+	in := Input{Manifest: m, Envelope: EnvelopeBytes(sign(t, m, k)), Allowlist: allow(t, Policy{}, k.entry()),
+		Now: time.Date(2026, 12, 23, 0, 0, 0, 0, time.UTC), Options: Options{CapExpired: true, RequireDeclaredSignature: true}}
+	if d := Decide(in); d.Tier == TierTrusted {
+		t.Errorf("CapExpired with no model: %s %v", d.Tier, d.Reasons)
+	}
+	in.Envelope = NoEnvelope()
+	if d := Decide(in); d.Tier != TierFailed {
+		t.Errorf("RequireDeclaredSignature with no model: %s %v", d.Tier, d.Reasons)
+	}
+}
+
+// TestReviewFetchedWithoutARetrievalURL (R5): evidence fetched, not by corroboration, says the manifest came from
+// a URL. When the URL is not given and the manifest has a serving.manifest list, C22 was not checked, and the
+// decision must say so.
+func TestReviewFetchedWithoutARetrievalURL(t *testing.T) {
+	k := newKey(t, signature.EdDSA, "acme")
+	text := plain + "serving:\n  manifest: [\"https://docs.acme.example/k.yaml\"]\n"
+	m := []byte(text)
+	d := Decide(Input{Manifest: m, Envelope: EnvelopeBytes(sign(t, m, k)), Model: parseManifest(t, text), Allowlist: allow(t, Policy{}, k.entry()),
+		Origin: OriginOf("https://mirror.example/k.yaml", EvidenceFetched)})
+	if d.Tier == TierTrusted && len(d.Warnings) == 0 {
+		t.Errorf("trusted with no warning; the serving list was not compared with anything")
+	}
+}
+
+// TestReviewServingWarningBelowTrusted (R6): C22 (SPEC.md:4803-4806) asks for the warning whenever the retrieval
+// URL is not in the list, also when the tier is known for another reason.
+func TestReviewServingWarningBelowTrusted(t *testing.T) {
+	k := newKey(t, signature.EdDSA, "stranger")
+	text := plain + "serving:\n  manifest: [\"https://docs.acme.example/k.yaml\"]\n"
+	m := []byte(text)
+	d := Decide(Input{Manifest: m, Envelope: EnvelopeBytes(sign(t, m, k)), Model: parseManifest(t, text), RetrievedFrom: "https://mirror.example/k.yaml"})
+	if d.Tier != TierKnown || !d.HasWarning(WarningServingURLNotDeclared) {
+		t.Errorf("tier %s, warnings %v", d.Tier, d.Warnings)
+	}
+}
+
+// TestReviewQuantumSafePinNamesAKeyID (R7): the reason of a quantum-safe pin names the key_id of an entry that
+// created it (SPEC.md:4680-4682). An entry with no readable key_id has none to name; when another entry pins the
+// origin too, that one is named.
+func TestReviewQuantumSafePinNamesAKeyID(t *testing.T) {
+	a := parseAllow(t, "keys:\n"+
+		"  - {key_id: [x], algorithm: ML-DSA-65-Ed25519, public_key: k, scope: {domains: [github.com/Acme]}}\n"+
+		"  - {key_id: acme-pq, algorithm: ML-DSA-65-Ed25519, public_key: k, scope: {domains: [github.com/Acme]}}\n")
+	d := Decide(Input{Manifest: []byte(plain), Envelope: NoEnvelope(), Allowlist: a, Origin: asserted(acme)})
+	wantDecision(t, d, TierFailed, ReasonQuantumSafeSignatureRequired)
+	if d.QuantumSafePinnedBy != "acme-pq" || d.PinnedBy != "acme-pq" || !strings.Contains(d.Detail, "acme-pq") {
+		t.Errorf("pinned by %q, quantum-safe by %q: %s", d.PinnedBy, d.QuantumSafePinnedBy, d.Detail)
+	}
+}
+
+// TestReviewHomeDirectoryLeavesThePin (R8): git sends "~/Acme/lib.git" for ssh://git@host/~/Acme/lib.git, the
+// directory that git@host:Acme/lib.git names from the same home directory. One place has one origin or none, so
+// the unsigned manifest is failed for both.
+func TestReviewHomeDirectoryLeavesThePin(t *testing.T) {
+	a := allow(t, Policy{}, newKey(t, signature.EdDSA, "acme").entry("git.acme.example/Acme"))
+	for _, remote := range []string{"git@git.acme.example:Acme/lib.git", "ssh://git@git.acme.example/~/Acme/lib.git",
+		"git@git.acme.example:~/Acme/lib.git", "ssh://git@git.acme.example/~git/Acme/lib.git"} {
+		d := Decide(Input{Manifest: []byte(plain), Envelope: NoEnvelope(), Allowlist: a, Origin: OriginOf(remote, EvidenceDerived)})
+		if d.Tier != TierFailed {
+			t.Errorf("%s: tier %s, origin %q; want failed", remote, d.Tier, d.Origin.Value)
+		}
+	}
+}
