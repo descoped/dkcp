@@ -245,6 +245,10 @@ const (
 	// (summary_unit, chunk_of, superseded_by, contradicted_by,
 	// recommended_entry_point) names no declared unit.
 	DanglingReference Code = "dangling_reference"
+	// IncludedReferenceUnchecked (info): a reference or the uses of a
+	// playbook step names no unit of this manifest, and an included manifest
+	// may supply it. Only the composed manifest can tell.
+	IncludedReferenceUnchecked Code = "included_reference_unchecked"
 
 	// Temporal validity (SPEC §4.22).
 

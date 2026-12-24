@@ -15,7 +15,7 @@ beside it may. Tests, CI scripts and other programs match the code.
   in [`spec-findings.md`](spec-findings.md).
 - Two packages may use one word for the same thing; such a code is listed under each.
 
-757 codes in 19 packages.
+758 codes in 20 packages.
 
 ## Reading and validating a manifest
 
@@ -105,6 +105,7 @@ The diagnostics of `dkcp validate`, from the packages `document`, `manifest` and
 | `depends_on_cycle` | info | A depends_on entry closes a cycle and is dropped. | SPEC §4.7, §4.10, §5 |
 | `dangling_relationship` | warning | A relationship names no declared unit. | SPEC §4.7, §4.10, §5 |
 | `dangling_reference` | warning | Another reference to a unit (summary_unit, chunk_of, superseded_by, contradicted_by, recommended_entry_point) names no declared unit. | SPEC §4.7, §4.10, §5 |
+| `included_reference_unchecked` | info | A reference or the uses of a playbook step names no unit of this manifest, and an included manifest may supply it. Only the composed manifest can tell. | SPEC §4.7, §4.10, §5 |
 | `temporal_superseded_cycle` | error | A superseded_by chain leads back to its start. | SPEC §4.22 |
 | `temporal_window_empty` | warning | valid_until is earlier than valid_from. | SPEC §4.22 |
 | `temporal_expired` | warning | valid_until is in the past and no superseded_by is set. Reported only when the caller gives the time. | SPEC §4.22 |
@@ -346,7 +347,6 @@ Refusals and warnings of the commands themselves. Declared in `cmd/dkcp/internal
 | `file_changed` | - | The manifest was changed by something else between the moment the command read it and the moment it would have replaced it, so nothing was written. |  |
 | `output_in_hashed_unit` | - | The file the sign or the render command would write lies inside the content of a unit that declares a content_hash, or is that content. Writing it would make the hash wrong. |  |
 | `time_invalid` | - | The value of --now is not an RFC 3339 time, or that of render --as-of is neither one nor a date. |  |
-| `manifest_outside_root` | - | The manifest is not in the directory --root names, nor in a directory below it. |  |
 | `manifest_invalid` | - | The manifest has a diagnostic of error severity, so the command refuses to work on it. The sign command refuses such a manifest unless --allow-invalid is given; hash --check cannot read its units. |  |
 | `content_hash_not_fresh` | - | A content_hash the manifest declares does not verify against the content on disk, so the sign command refuses (SPEC.md:3507). Each unit that failed is listed with its own code. | SPEC.md:3507 |
 | `units_not_reviewed` | - | A unit of the manifest has a review marker (x-dkcp-review), so no person has confirmed it as it is now. The sign command refuses such a manifest unless --allow-unreviewed is given. |  |
@@ -367,6 +367,15 @@ Refusals and warnings of the commands themselves. Declared in `cmd/dkcp/internal
 | `session_failed` | - | The MCP server ran and stopped with an error. A server that does not start has a code of package mcpserver. |  |
 | `bearer_token_unreadable` | - | The file or the environment variable that holds the bearer token cannot be read, is too large, or is empty. |  |
 | `bearer_token_file_permissive` | warning | The bearer token file can be read by other users. Checked on Unix only, as for a private key file. |  |
+
+## The composition of a manifest
+
+Why the directory tree that a manifest and its includes are read from cannot be used: every command with `--root`. The codes of a composition are in the first list. Declared in `cmd/dkcp/internal/composed`.
+
+| Code | Severity | Meaning | See |
+|---|---|---|---|
+| `manifest_invalid` | - | A composed manifest with a validation error: the one that a manifest with an error has in every command. |  |
+| `manifest_outside_root` | - | The manifest is not in the directory --root names, nor in a directory below it. |  |
 
 ## Search terms
 
@@ -883,10 +892,9 @@ Why `dkcp mcp` does not open a manifest, and what it warns of when it opens or s
 | `manifest_unreadable` | - | The file cannot be read, is not a regular file, or is a symbolic link that leaves its directory. |  |
 | `manifest_invalid` | - | The manifest has at least one validation error. The reasons name the first of them. |  |
 | `allowlist_not_found` | - | The operator named an allowlist file that does not exist. |  |
-| `composition_not_resolved` | warning | The manifest includes other manifests (SPEC §3.11), and this one only is read. The units the includes supply are not served, and a search neither finds them nor lists them as left out. | SPEC §3.11 |
 | `federation_not_resolved` | warning | The manifest has a manifests block: the units of the manifests it names are not served. |  |
 | `origin_unreadable` | warning | The manifest is in a checkout whose origin cannot be read. The origin is then unknown, and the manifest is refused when the allowlist has a scope. |  |
-| `manifest_changed` | warning | The manifest file changed after the server read it. The version that was judged stays served until a restart. |  |
+| `manifest_changed` | warning | The manifest file, or a manifest it includes, changed after the server read it. The version that was judged stays served until a restart. |  |
 | `envelope_changed` | warning | The signature envelope changed after the manifest was judged. The verdict stays as it was until a restart. |  |
 | `allowlist_changed` | warning | The allowlist changed after the manifest was judged. A key that was removed or revoked counts until a restart. |  |
 

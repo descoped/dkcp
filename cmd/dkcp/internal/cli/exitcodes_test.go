@@ -8,7 +8,7 @@ import (
 	"testing"
 
 	"github.com/descoped/dkcp/authority"
-	"github.com/descoped/dkcp/cmd/dkcp/internal/catalog"
+	"github.com/descoped/dkcp/cmd/dkcp/internal/composed"
 	"github.com/descoped/dkcp/cmd/dkcp/internal/terms"
 	"github.com/descoped/dkcp/cmd/dkcp/internal/usage"
 	"github.com/descoped/dkcp/diag"
@@ -120,14 +120,15 @@ func TestExitCodeRule(t *testing.T) {
 	add("sign: a key id in the manifest that cannot be used", no, string(signature.ReasonKeyIDInvalid), "sign", "--key", "key.pem", "keyid.yaml")
 
 	// The authority a manifest gives. An error that takes authority away is a
-	// "no" about the manifest; a unit that an include may supply is no answer.
+	// "no" about the manifest; a manifest that cannot be composed is no answer.
 	writeFile(t, "ceiling.yaml", strings.Replace(projectManifest("kind: skill"), "units:\n", "grant_ceiling: commit\nunits:\n", 1))
 	writeFile(t, "grant.yaml", projectManifest("kind: skill", "load_eligible: yes"))
 	add("authority: a manifest the reader refuses", no, CodeManifestInvalid, "authority", "bad.yaml")
 	add("authority: a grant_ceiling that cannot be read", no, string(governance.CodeCeilingUnreadable), "authority", "ceiling.yaml")
 	add("authority: a grant that cannot be read", no, string(authority.CodeFieldUnreadable), "authority", "grant.yaml")
 	add("authority: an id that no unit has", no, CodeUnitUnknown, "authority", "--unit", "nope")
-	add("authority: an id that no unit has, beside an include", cannot, catalog.CodeCompositionNotResolved, "authority", "--unit", "nope", "remote.yaml")
+	add("authority: an include that is not fetched", cannot, string(diag.CompositionRemoteUnsupported), "authority", "remote.yaml")
+	add("authority: an empty root", cannot, CodeUsage, "authority", "--root", "")
 	add("authority: an empty id", cannot, CodeUsage, "authority", "--unit", "")
 	add("authority: two manifests", cannot, CodeUsage, "authority", "knowledge.yaml", "gone.yaml")
 	add("authority: a time that is none", cannot, CodeTimeInvalid, "authority", "--now", "yesterday")
@@ -194,7 +195,7 @@ func TestExitCodeRule(t *testing.T) {
 	add("validate --check-files: a limit reached", cannot, string(diag.FileChecksSkipped), "validate", "--check-files", "--max-hash-bytes", "1")
 	add("validate --check-files: a name that cannot be looked up", cannot, string(diag.RootUnusable), "validate", "--check-files", "a%2fb.yaml")
 	add("validate --check-files: a root that does not exist", cannot, CodeFileUnreadable, "validate", "--check-files", "--root", "absent")
-	add("validate --check-files: a root that does not hold the manifest", cannot, CodeManifestOutsideRoot, "validate", "--check-files", "--root", "docs")
+	add("validate --check-files: a root that does not hold the manifest", cannot, composed.CodeManifestOutsideRoot, "validate", "--check-files", "--root", "docs")
 	add("validate: a root without --check-files", cannot, CodeUsage, "validate", "--root", ".")
 
 	// The fields a tool computes. A difference is a "no" about the manifest.

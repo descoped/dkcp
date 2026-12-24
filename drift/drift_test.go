@@ -230,15 +230,20 @@ func TestFreshness(t *testing.T) {
 	expect(t, check(t, root, src, drift.Options{Now: time.Date(2026, 12, 11, 0, 0, 0, 0, time.UTC)}), false, false)
 }
 
-// Rule: a reference to a unit that does not exist is drift, unless other
-// manifests are included, which may supply it.
+// Rule: a reference to a unit that does not exist is drift, unless an
+// included manifest may supply it. Then it was not checked, and that is said.
 func TestDanglingReferences(t *testing.T) {
 	root := files.build(t)
 	body := units + unit("a", "a.md", "    depends_on: [gone]\n") + unit("b", "docs/b.md", "")
 	expect(t, check(t, root, synced(t, root, head+body), drift.Options{}), true, true, "error dangling_depends_on a")
-	composed := synced(t, root, head+"composition: {includes: [{id: part, path: part/knowledge.yaml}]}\n"+body)
-	if got := found(check(t, root, composed, drift.Options{})); strings.Contains(got, "error") || !strings.Contains(got, "warning dangling_depends_on a") {
-		t.Error(got)
+	for include, want := range map[string]string{
+		"{source: part/knowledge.yaml}":               "info included_reference_unchecked a",
+		"{source: part/knowledge.yaml, as: \"part\"}": "error dangling_depends_on a",
+	} {
+		composed := synced(t, root, head+"composition: {includes: ["+include+"]}\n"+body)
+		if got := found(check(t, root, composed, drift.Options{})); !strings.Contains(got, want) || strings.Contains(got, "error") != strings.HasPrefix(want, "error") {
+			t.Errorf("%s: %s", include, got)
+		}
 	}
 }
 

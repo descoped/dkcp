@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/descoped/dkcp/cmd/dkcp/internal/composed"
 	"github.com/descoped/dkcp/diag"
 	"github.com/descoped/dkcp/document"
 	"github.com/descoped/dkcp/manifest"
@@ -117,8 +118,8 @@ func TestValidateRoot(t *testing.T) {
 		{"a directory above", "team/a/knowledge.yaml", []string{"."}, ExitOK, ""},
 		{"a directory above, another spelling", "team/../team/a/knowledge.yaml", []string{"elsewhere/.."}, ExitOK, ""},
 		{"an absolute path and a relative root", filepath.Join(dir, "team", "a", "knowledge.yaml"), []string{"team"}, ExitOK, ""},
-		{"a directory beside", "team/a/knowledge.yaml", []string{"elsewhere"}, ExitUsage, CodeManifestOutsideRoot},
-		{"a directory below", "knowledge.yaml", []string{"team"}, ExitUsage, CodeManifestOutsideRoot},
+		{"a directory beside", "team/a/knowledge.yaml", []string{"elsewhere"}, ExitUsage, composed.CodeManifestOutsideRoot},
+		{"a directory below", "knowledge.yaml", []string{"team"}, ExitUsage, composed.CodeManifestOutsideRoot},
 		{"a directory that does not exist", "knowledge.yaml", []string{"absent"}, ExitUsage, CodeFileUnreadable},
 		{"a file", "knowledge.yaml", []string{"elsewhere/x"}, ExitUsage, CodeFileUnreadable},
 		{"an empty value", "knowledge.yaml", []string{""}, ExitUsage, CodeUsage},

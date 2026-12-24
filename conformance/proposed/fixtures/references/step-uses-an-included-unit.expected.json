@@ -1,0 +1,9 @@
+{
+  "_note": "Finding V16. RFC-0027:588-590 asks for an error when `uses` names a unit that does not resolve 'within the manifest or its composed manifests'; SPEC.md:2082 leaves out the second half and says 'a declared unit'. A validator that reads this file alone cannot know whether the include has the unit, so the file is valid, and the reference is reported as not checked (RFC-0028:253-255 has the validator report that case as unverified). After the composition the same reference is an error when the unit is not there.",
+  "valid": true,
+  "errors": [],
+  "warnings": [],
+  "warning_count": 0,
+  "unit_count": 1,
+  "relationship_count": 0
+}

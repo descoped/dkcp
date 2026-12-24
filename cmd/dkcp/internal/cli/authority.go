@@ -9,7 +9,7 @@ import (
 	"time"
 
 	"github.com/descoped/dkcp/authority"
-	"github.com/descoped/dkcp/cmd/dkcp/internal/catalog"
+	"github.com/descoped/dkcp/cmd/dkcp/internal/composed"
 	"github.com/descoped/dkcp/diag"
 	"github.com/descoped/dkcp/governance"
 	"github.com/descoped/dkcp/validate"
@@ -28,7 +28,8 @@ a runtime decides, and must enforce the bounds itself.
 A unit is governed when it is a skill or a playbook, or writes
 authority_level, authority, action_scope, load_eligible or steps. The other
 units are counted: the root grant_ceiling and the root authority hold for
-them too. --unit reports on any unit; it may be repeated.
+them too. The root authority of an included manifest counts as written on
+its units. --unit reports on any unit; it may be repeated.
 
 For each unit the report has:
 
@@ -54,14 +55,23 @@ under a misspelled name cannot be seen this way. It is ignored, as the
 specification demands, and reported on standard error as near_miss_field.
 
 The command makes no trust decision and does not look at the signature of
-the manifest. A manifest that includes others is reported on its own, with
-the warning composition_not_resolved: the units they supply are missing.
+the manifest.
+
+A manifest that includes others is composed first (SPEC 3.11), and the report
+is on the composed manifest; "included from" names the manifest that declares
+a unit. An include is read from the directory of the manifest, or from the
+one --root names, and never from outside it. The load_eligible of an included
+skill or playbook does not count (unit_include_grant), and no step can use
+it. When the composition fails there is no report. The exit code is then 1
+when the manifests themselves rule it out (a wrong manifest_hash, a cycle, a
+composed manifest that is invalid), and 2 when it could not be read.
 
 Errors and warnings of "dkcp validate" about the manifest are printed on
 standard error. With --json they are in the one document:
 
   {"file", "verdict": "ok" or "withheld", "notice", "scale": [...],
-   "units": [{"index", "id", "kind", "declared_level", "status", "level",
+   "units": [{"index", "id", "kind", "included_from", "declared_level",
+     "status", "level",
      "binding": [{"origin", "id"}], "reasons": [...],
      "permissions": [{"action", "declared", "written", "cap", "effective"}],
      "eligible", "refusals": [...], "allow", "deny", "spend",
@@ -97,9 +107,13 @@ type authorityReport struct {
 
 type authorityUnit struct {
 	// Index is the position in units, which tells apart units with one id.
+	// With a composition it is the position in the composed manifest.
 	Index int    `json:"index"`
 	ID    string `json:"id"`
 	Kind  string `json:"kind"`
+	// IncludedFrom is the manifest that declares the unit, relative to the
+	// directory of the reported one. It is left out for a unit of its own.
+	IncludedFrom string `json:"included_from,omitempty"`
 	// DeclaredLevel is the unit's own authority_level, null when it has none
 	// and "" when it cannot be read.
 	DeclaredLevel *string `json:"declared_level"`
@@ -194,7 +208,7 @@ func newAuthorityCommand(now func() time.Time) *Command {
 	return &Command{
 		Name:    "authority",
 		Summary: "Report what a manifest lets an agent do with each governed unit. It enacts nothing.",
-		Usage:   "[--unit <id>]... [--json] [--now <time>] [knowledge.yaml]",
+		Usage:   "[--unit <id>]... [--root <directory>] [--json] [--now <time>] [knowledge.yaml]",
 		Run: func(app *App, fs *flag.FlagSet, args []string) int {
 			return runAuthority(app, fs, args, now)
 		},
@@ -204,6 +218,7 @@ func newAuthorityCommand(now func() time.Time) *Command {
 func runAuthority(app *App, flags *flag.FlagSet, args []string, now func() time.Time) int {
 	var ids listFlag
 	flags.Var(&ids, "unit", "report on the unit with this `id`, governed or not; may be repeated (default: every governed unit)")
+	rootDir := flags.String("root", "", "the `directory` that holds the manifest and the manifests it includes (default: the directory of the manifest)")
 	asJSON := flags.Bool("json", false, "print one JSON document")
 	nowFlag := flags.String("now", "", "the `time` the diagnostics on validity windows are judged against, in RFC 3339 (2026-12-01T08:00:00Z); default: the current time. No authority depends on it")
 	withHelp(flags, authorityHelp+exitCodesHelp(
@@ -224,6 +239,8 @@ func runAuthority(app *App, flags *flag.FlagSet, args []string, now func() time.
 	switch {
 	case slices.Contains(ids, ""):
 		return fail(refuse(ExitUsage, CodeUsage, "--unit is empty"))
+	case setFlags(flags)["root"] && *rootDir == "":
+		return fail(refuse(ExitUsage, CodeUsage, "--root is empty; leave it out for the directory of the manifest"))
 	case setFlags(flags)["now"] && *nowFlag == "":
 		return fail(refuse(ExitUsage, CodeUsage, "--now is empty; leave it out to judge by the current time"))
 	}
@@ -249,19 +266,52 @@ func runAuthority(app *App, flags *flag.FlagSet, args []string, now func() time.
 			report.Diagnostics = append(report.Diagnostics, d)
 		}
 	}
-	composition, composed := compositionNotResolved(c.m)
-	if composed {
-		report.Diagnostics = append(report.Diagnostics, composition)
+	m, includedFrom := c.m, func(int) string { return "" }
+	if composed.Needed(m) || *rootDir != "" {
+		root, name, r := openManifestRoot(path, *rootDir)
+		if r != nil {
+			return fail(r)
+		}
+		defer root.Close()
+		if composed.Needed(m) {
+			ctx, cancel := interruptContext()
+			defer cancel()
+			resolved, failed := composed.Resolve(ctx, root, name, data, at)
+			if failed != nil {
+				exit := ExitUsage
+				if failed.Code == composed.CodeInvalid || composed.Forbids(failed.Code) {
+					exit = ExitFindings
+				}
+				return fail(refuse(exit, failed.Code, "the composition of %s cannot be used, so there is no report: %s", path, failed.Message))
+			}
+			m, includedFrom = resolved.Manifest, resolved.IncludedFrom
+			report.Diagnostics = append(report.Diagnostics, resolved.Warnings()...)
+		}
 	}
 
-	reading := authority.Read(c.m)
+	reading := authority.ReadComposed(m, func(i int) bool { return includedFrom(i) != "" })
 	report.Scale = listOf(reading.Checked().Scale().Levels())
 	withheld := c.invalid()
 	for _, f := range reading.Findings() {
 		withheld = withheld || f.Severity == governance.SeverityError
 		report.Findings = append(report.Findings, authorityFinding{Code: f.Code, Severity: f.Severity, Kind: f.Entity.Kind, ID: f.Entity.ID, Subject: f.Subject})
 	}
-	units := c.m.Units.Value()
+	units := m.Units.Value()
+	// The composition writes the root defaults of a manifest, authority among
+	// them, onto its units. The manifest's own units are judged as written:
+	// its root blocks are not a reason to list them. Those of an included
+	// manifest are, because they are not the ones the reader sees at the root.
+	written := map[string]bool{}
+	for i := range c.m.Units.Value() {
+		u := &c.m.Units.Value()[i]
+		written[u.ID.Value()] = written[u.ID.Value()] || authority.Governs(u)
+	}
+	governs := func(i int) bool {
+		if includedFrom(i) == "" {
+			return written[units[i].ID.Value()]
+		}
+		return authority.Governs(&units[i])
+	}
 	found := map[string]bool{}
 	var details []authority.UnitReport
 	for i := range units {
@@ -270,24 +320,19 @@ func runAuthority(app *App, flags *flag.FlagSet, args []string, now func() time.
 		switch {
 		case len(ids) > 0 && !slices.Contains(ids, id):
 			continue
-		case len(ids) == 0 && !authority.Governs(&units[i]):
+		case len(ids) == 0 && !governs(i):
 			report.UnitsNotGoverned++
 			continue
 		}
 		u := reading.Unit(i)
 		withheld = withheld || u.Denied()
 		details = append(details, u)
-		report.Units = append(report.Units, authorityUnitOf(u))
+		one := authorityUnitOf(u)
+		one.IncludedFrom = includedFrom(i)
+		report.Units = append(report.Units, one)
 	}
 	for _, id := range ids {
-		switch {
-		case found[id]:
-		case composed:
-			// The unit may come from an include, so its absence here is no
-			// answer about the composed manifest.
-			return fail(refuse(ExitUsage, catalog.CodeCompositionNotResolved,
-				"%s has no unit %q, and it includes other manifests, which this command does not resolve", path, id))
-		default:
+		if !found[id] {
 			return fail(refuse(ExitFindings, CodeUnitUnknown, "%s has no unit %q", path, id))
 		}
 	}
@@ -385,12 +430,12 @@ func writeAuthority(app *App, report authorityReport, details []authority.UnitRe
 		}
 		app.outf("\n")
 	}
-	for _, u := range details {
-		writeAuthorityUnit(app, u)
+	for i, u := range details {
+		writeAuthorityUnit(app, u, report.Units[i].IncludedFrom)
 	}
 }
 
-func writeAuthorityUnit(app *App, u authority.UnitReport) {
+func writeAuthorityUnit(app *App, u authority.UnitReport, includedFrom string) {
 	name, kind := u.ID, u.Kind
 	if name == "" {
 		name = fmt.Sprintf("units[%d]", u.Index)
@@ -401,6 +446,9 @@ func writeAuthorityUnit(app *App, u authority.UnitReport) {
 	app.outf("\n%s (%s)\n", name, kind)
 	field := func(name, value string) { app.outf("  %-15s %s\n", trusted(name+":"), value) }
 
+	if includedFrom != "" {
+		field("included from", includedFrom)
+	}
 	level := u.Effective.Level
 	switch u.Effective.Status {
 	case governance.StatusUnconstrained:

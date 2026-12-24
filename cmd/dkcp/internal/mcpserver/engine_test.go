@@ -323,7 +323,7 @@ func TestWarningsAreChecked(t *testing.T) {
 	hidden.Audience = []string{"human"}
 	f.add("", hidden, "")
 	f.add("", agentUnit("u"), "")
-	f.manifests[0].Warnings = []CatalogWarning{{Code: "composition_not_resolved", Message: "secret", Ref: UnitRef{Unit: "secret-unit"}}}
+	f.manifests[0].Warnings = []CatalogWarning{{Code: "origin_unreadable", Message: "secret", Ref: UnitRef{Unit: "secret-unit"}}}
 	f.source(Manifest{ID: "src", Trust: Trust{Tier: TierUnsigned}, Warnings: []CatalogWarning{{Code: "federation_not_resolved"}}})
 	f.source(Manifest{ID: "bad", Trust: Trust{Tier: TierFailed}, Warnings: []CatalogWarning{{Code: "manifest_changed"}}})
 	cat := &answering{fakeCatalog: f}
@@ -354,14 +354,14 @@ func TestWarningsAreChecked(t *testing.T) {
 	for _, w := range list.Warnings {
 		got = append(got, w.SourceManifest+"/"+w.Code+"/"+w.UnitID)
 	}
-	if !slices.Equal(got, []string{"/composition_not_resolved/", "src/federation_not_resolved/"}) || strings.Contains(text, "secret") {
+	if !slices.Equal(got, []string{"/origin_unreadable/", "src/federation_not_resolved/"}) || strings.Contains(text, "secret") {
 		t.Errorf("list_manifests: %v: %s", got, text)
 	}
 	index, err := cs.ReadResource(context.Background(), &mcp.ReadResourceParams{URI: "knowledge://warnings/manifest"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if text := index.Contents[0].Text; !strings.Contains(text, "composition_not_resolved") || strings.Contains(text, "secret") {
+	if text := index.Contents[0].Text; !strings.Contains(text, "origin_unreadable") || strings.Contains(text, "secret") {
 		t.Errorf("the manifest index: %s", text)
 	}
 }

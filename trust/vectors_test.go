@@ -1,6 +1,7 @@
 package trust
 
 import (
+	"context"
 	"encoding/json"
 	"os"
 	"testing"
@@ -10,9 +11,10 @@ const vectorDir = "../conformance/proposed/vectors/trust/"
 
 // The numbers of vectors the files hold. A test that reads fewer has lost cases, so each test asserts its count.
 const (
-	wantOriginVectors     = 121
-	wantScopeVectors      = 15
-	wantServingURLVectors = 32
+	wantOriginVectors       = 121
+	wantScopeVectors        = 15
+	wantServingURLVectors   = 32
+	wantIncludedUnitVectors = 14
 )
 
 // readVectors reads a vector file and checks what every vector must carry: a name that is not used twice, a
@@ -129,5 +131,43 @@ func TestConformanceProposedServingURLVectors(t *testing.T) {
 	}
 	if ran != wantServingURLVectors {
 		t.Errorf("ran %d vectors, want %d", ran, wantServingURLVectors)
+	}
+}
+
+// TestConformanceProposedIncludedUnitVectors: what a unit of an included manifest may do has the answer of every
+// vector (findings MC9 and RD4).
+func TestConformanceProposedIncludedUnitVectors(t *testing.T) {
+	type vector struct {
+		Name            string `json:"name"`
+		Tier            Tier   `json:"tier"`
+		Include         string `json:"include"`
+		Kind            string `json:"kind"`
+		LoadEligible    bool   `json:"load_eligible"`
+		Content         string `json:"content"`
+		Code            string `json:"code"`
+		StandingContext bool   `json:"standing_context"`
+		ShownTier       Tier   `json:"shown_tier"`
+		Basis           string `json:"basis"`
+		Note            string `json:"note"`
+	}
+	vectors := readVectors(t, "included-units.json", wantIncludedUnitVectors,
+		func(v vector) (string, string, string) { return v.Name, v.Basis, v.Note })
+	root, _ := contentDir(t)
+	for _, v := range vectors {
+		if v.Include != "verified" && v.Include != "unverified" {
+			t.Errorf("%s: include %q", v.Name, v.Include)
+		}
+		lines := "path: x\nkind: " + v.Kind + "\naction_scope:\n  tools: [Read]\n"
+		if v.LoadEligible {
+			lines += "load_eligible: true\n"
+		}
+		d, verified := Decision{Tier: v.Tier}, v.Include == "verified"
+		got := d.ForIncluded(context.Background(), root, unitOf(t, lines), Included{Verified: verified, Path: "doc.md"}, ServeOptions{})
+		if string(got.Outcome) != v.Content || got.Code != v.Code || got.StandingContext != v.StandingContext {
+			t.Errorf("%s: %s %q, standing context %t", v.Name, got.Outcome, got.Code, got.StandingContext)
+		}
+		if tier := d.IncludedTier(verified); tier != v.ShownTier {
+			t.Errorf("%s: tier %s, want %s", v.Name, tier, v.ShownTier)
+		}
 	}
 }

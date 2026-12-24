@@ -6,6 +6,11 @@ composition:
     - source: ./base/knowledge.yaml
     - source: ./platform/knowledge.yaml
       as: platform
+  overrides:
+    - id: no-such-unit
+      deprecated: true
+  excludes:
+    - id: old-deploy
 units:
   - id: deploy-guide
     path: docs/deploy.md

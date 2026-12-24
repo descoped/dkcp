@@ -2,6 +2,33 @@
   "scoring": "guarded",
   "results": [
     {
+      "unit_id": "deploy-basics",
+      "score": 4,
+      "path": "base/docs/basics.md",
+      "token_estimate": null,
+      "summary_unit": null,
+      "match_reason": [
+        "id",
+        "intent"
+      ],
+      "source_manifest": null,
+      "included_from": "base/knowledge.yaml"
+    },
+    {
+      "unit_id": "platform:deploy-guide",
+      "score": 4,
+      "path": "platform/docs/deploy.md",
+      "token_estimate": null,
+      "summary_unit": null,
+      "match_reason": [
+        "id",
+        "intent",
+        "path"
+      ],
+      "source_manifest": null,
+      "included_from": "platform/knowledge.yaml"
+    },
+    {
       "unit_id": "deploy-guide",
       "score": 4,
       "path": "docs/deploy.md",
@@ -17,16 +44,19 @@
   ],
   "excluded": [],
   "load_order": [
+    "deploy-basics",
+    "platform:deploy-guide",
     "deploy-guide"
   ],
   "warnings": [
     {
-      "code": "composition_not_resolved",
+      "code": "composition_target_unknown",
       "severity": "warning",
-      "message": "the manifest includes 2 other manifests and this command does not resolve a composition yet; the units they supply are not in this answer",
-      "path": "composition.includes",
-      "line": 6,
-      "column": 5
+      "message": "the override names unit \"no-such-unit\", which no include supplies",
+      "path": "composition.overrides[0].id",
+      "unit": "no-such-unit",
+      "line": 10,
+      "column": 11
     }
   ]
 }

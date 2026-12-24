@@ -80,6 +80,7 @@ as the most restrictive value.
 | GA-62 | A playbook step whose `uses` names nothing loses a source of its level | The step is refused for good, so its level is never used; the higher level is not reported as authority | adds to GA-25 |
 | GA-63 | A misspelled name of a field that limits removes the limit | Not solved: the field is ignored, as the spec demands, and `near_miss_field` warns | adds to P3 |
 | GA-64 | What a report of authority says for a manifest that must be rejected | The report is made, says that a consumer that refuses the manifest gives nothing, and has exit code 1 | new |
+| GA-65 | §4.3c does not say whether the `load_eligible` of an included unit is a grant in the composed manifest; only the rendering rules (C17, RFC-0022 §2.2) deny it | It is not, in a report of authority as in the render and the server (`unit_include_grant`), and a step that uses such a unit is refused (`playbook_step_target_composed_unverified`) | adds to MC9 |
 
 ## 2. Authority level and `grant_ceiling`
 
@@ -1273,6 +1274,17 @@ documentation has a table of every field: where it comes from, what absent means
   authority away. A manifest that grants little without an error has exit code 0.
 - **Proposed spec change.** None: this is about a tool.
 - **Vectors.** None.
+
+### GA-65. The grant of an included unit
+
+- **Evidence.** §4.3c makes `load_eligible: true` a grant in "the manifest". C17 (`SPEC.md:1274-1282`) and RFC-0022 §2.2
+  deny it for a render when the include is not verified, and RFC-0028:253-255 forbids enacting a step whose `uses`
+  resolves into a composed manifest. No text says what a report of the authority in a composed manifest shows.
+- **Chosen.** No grant, whatever the hash of the include says: `unit_include_grant`, the code of the render and the
+  server (MC9). A step that uses such a unit is refused with `playbook_step_target_composed_unverified`. The root
+  `grant_ceiling` and the root `authority` hold for an included unit as for the manifest's own.
+- **Proposed spec change.** §4.3c: "`load_eligible` in an included manifest is not a grant in the composed manifest."
+- **Vectors.** `trust/included-units.json` (MC9) for the refusal; none for the report.
 
 There is no field for an expiry in a manifest: `expires` and a forced expiry belong to a grant at runtime
 (`SPEC.md:1594-1598`), and `governance` decides on them from the request.

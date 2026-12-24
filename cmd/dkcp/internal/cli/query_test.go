@@ -12,7 +12,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/descoped/dkcp/cmd/dkcp/internal/catalog"
 	"github.com/descoped/dkcp/diag"
 	"github.com/descoped/dkcp/document"
 	"github.com/descoped/dkcp/manifest"
@@ -36,6 +35,34 @@ func decodeQuery(t *testing.T, out string) queryJSON {
 		t.Fatalf("%v\n%s", err, out)
 	}
 	return doc
+}
+
+// responseOf is the document as a response of package query.
+func responseOf(doc queryJSON) query.Response {
+	resp := query.Response{Error: doc.Error, Scoring: doc.Scoring, Excluded: doc.Excluded, LoadOrder: doc.LoadOrder,
+		BudgetExact: doc.BudgetExact, BudgetUsed: doc.BudgetUsed, Warnings: doc.Warnings}
+	if doc.Results != nil {
+		resp.Results = make([]query.Result, len(doc.Results))
+	}
+	for i, r := range doc.Results {
+		resp.Results[i] = r.Result
+	}
+	return resp
+}
+
+// TestQueryJSONHasTheMembersOfTheResponse: a member that package query adds
+// is not lost by the command, and the order is that of the package.
+func TestQueryJSONHasTheMembersOfTheResponse(t *testing.T) {
+	members := func(v any) (names []string) {
+		typ := reflect.TypeOf(v)
+		for i := range typ.NumField() {
+			names = append(names, typ.Field(i).Tag.Get("json"))
+		}
+		return names
+	}
+	if got, want := members(queryJSON{}), append(members(query.Response{}), "diagnostics,omitempty"); !reflect.DeepEqual(got, want) {
+		t.Errorf("%v, want %v", got, want)
+	}
 }
 
 func resultIDs(resp query.Response) string {
@@ -64,6 +91,7 @@ func TestQueryOutput(t *testing.T) {
 		{"no unit answers", "no-results", queryManifest, []string{"zeppelin"}, ExitFindings},
 		{"warnings of the query", "warnings", queryManifest, []string{"--federation-scope", "declared", "billing"}, ExitFindings},
 		{"a manifest that includes others", "composed", composedManifest, []string{"deploy"}, ExitOK},
+		{"a composition that fails", "uncomposed", "testdata/query/uncomposed.yaml", []string{"deploy"}, ExitUsage},
 		{"a manifest with errors", "invalid", "testdata/query/invalid.yaml", []string{"deploy"}, ExitUsage},
 		{"a refused request", "refused", queryManifest, []string{"--sensitivity-max", "secret", "deploy"}, ExitUsage},
 	} {
@@ -237,8 +265,8 @@ func TestQueryAnswersAQuestionAsThePackageDoes(t *testing.T) {
 		for _, words := range [][]string{{q.Question}, strings.Fields(q.Question)} {
 			_, out, errOut := run(t, append([]string{"query", "--json", "--now", fixedNow, "--manifest", repository + q.Manifest}, words...)...)
 			got := decodeQuery(t, out)
-			if got.Scoring != query.ScorerGuarded || !reflect.DeepEqual(got.Results, want.Results) || !reflect.DeepEqual(got.Excluded, want.Excluded) {
-				t.Errorf("%s: %s, want %s\n%s", q.Name, resultIDs(got.Response), resultIDs(want), errOut)
+			if got.Scoring != query.ScorerGuarded || !reflect.DeepEqual(responseOf(got).Results, want.Results) || !reflect.DeepEqual(got.Excluded, want.Excluded) {
+				t.Errorf("%s: %s, want %s\n%s", q.Name, resultIDs(responseOf(got)), resultIDs(want), errOut)
 			}
 		}
 	}
@@ -331,7 +359,7 @@ func TestQueryFlagsReachTheRequest(t *testing.T) {
 		{"--limit 0", "deploy-runbook deploy-tldr cluster-setup api-auth"},
 	} {
 		code, out, errOut := run(t, append([]string{"query", "--json", "--now", fixedNow, "--manifest", queryManifest}, strings.Fields(tc.args)...)...)
-		if got := resultIDs(decodeQuery(t, out).Response); got != tc.want || (code == ExitOK) != (tc.want != "") {
+		if got := resultIDs(responseOf(decodeQuery(t, out))); got != tc.want || (code == ExitOK) != (tc.want != "") {
 			t.Errorf("%s: exit %d, results %q, want %q\n%s", tc.args, code, got, tc.want, errOut)
 		}
 	}
@@ -348,7 +376,7 @@ func TestQueryFlagsReachTheRequest(t *testing.T) {
 		"--exclude-stale":                               "",
 	} {
 		_, out, _ := run(t, append([]string{"query", "--json", "--manifest", path}, strings.Fields(args)...)...)
-		if got := resultIDs(decodeQuery(t, out).Response); got != want {
+		if got := resultIDs(responseOf(decodeQuery(t, out))); got != want {
 			t.Errorf("%q: results %q, want %q", args, got, want)
 		}
 	}
@@ -369,42 +397,8 @@ func TestQueryDoesNotQueryAnInvalidManifest(t *testing.T) {
 	}
 }
 
-// TestQuerySaysThatACompositionIsNotResolved: with every kind of answer to
-// a query over a manifest that includes others, and only there.
-func TestQuerySaysThatACompositionIsNotResolved(t *testing.T) {
-	for _, words := range [][]string{{"deploy"}, {"zeppelin"}, {"--audience", "human"}, nil} {
-		args := append([]string{"query", "--manifest", composedManifest}, words...)
-		if _, out, _ := run(t, args...); !strings.Contains(out, " warning "+catalog.CodeCompositionNotResolved+": ") {
-			t.Errorf("%v: %s", words, out)
-		}
-		_, out, _ := run(t, append(args, "--json")...)
-		if !diag.Has(decodeQuery(t, out).Warnings, catalog.CodeCompositionNotResolved) {
-			t.Errorf("%v --json: %s", words, out)
-		}
-	}
-
-	unit := strings.TrimPrefix(projectManifest(), "kcp_version: \"0.34\"\n")
-	path := filepath.Join(t.TempDir(), "knowledge.yaml")
-	for name, tc := range map[string]struct {
-		block string
-		want  bool
-	}{
-		"no composition":                {"", false},
-		"an empty list of includes":     {"composition: {includes: []}\n", false},
-		"overrides without an include":  {"composition: {overrides: [{id: guide, intent: x}]}\n", false},
-		"includes that cannot be read":  {"composition: {includes: base.yaml}\n", true},
-		"a block that cannot be read":   {"composition: base.yaml\n", true},
-		"an include with a single file": {"composition: {includes: [{source: base.yaml}]}\n", true},
-	} {
-		writeFile(t, path, "kcp_version: \"0.34\"\n"+tc.block+unit)
-		code, out, errOut := run(t, "query", "--manifest", path, "deploy")
-		if got := strings.Contains(out, catalog.CodeCompositionNotResolved); got != tc.want && code != ExitUsage {
-			t.Errorf("%s: the warning is there: %v, want %v\n%s%s", name, got, tc.want, out, errOut)
-		}
-	}
-}
-
-// TestQueryReadsNothingButTheManifest: the answer is the same with the unit
+// TestQueryReadsNothingButTheManifest: the answer about a manifest without a
+// composition is the same with the unit
 // files and the envelope there and without them.
 func TestQueryReadsNothingButTheManifest(t *testing.T) {
 	signed(t, signature.EdDSA)

@@ -304,13 +304,7 @@ func checkComposition(c *checker) {
 	}
 	includes := composition.Includes.Value()
 	prefixes := map[string]bool{}
-	// An include without a prefix can supply any id, also one with a colon:
-	// the manifest it names may itself include others under a prefix.
-	flat := false
 	for i, include := range includes {
-		if prefix, ok := include.As.Get(); !ok || prefix == "" {
-			flat = true
-		}
 		path := field("composition.includes").item(i)
 		c.required(include.Source, atBlock(include.Block), path.field("source"))
 		if source, ok := include.Source.Get(); ok && hasScheme(source) {
@@ -337,15 +331,13 @@ func checkComposition(c *checker) {
 		}
 	}
 
-	// A target can be judged here only when no include can supply it: there
-	// are no includes at all, or every include has a prefix and the id
-	// carries none of them. Local units are merged last and are not targets.
+	// A target can be judged here only when no include can supply it. Local
+	// units are merged last and are not targets.
 	target := func(id manifest.Opt[string], block manifest.Block, path loc, what string) {
 		if !c.required(id, atBlock(block), path.field("id")) {
 			return
 		}
-		prefix, _, prefixed := strings.Cut(id.Value(), ":")
-		if len(includes) == 0 || (!flat && !(prefixed && prefixes[prefix])) {
+		if !c.includes.supply(id.Value()) {
 			c.warnf(diag.CompositionTargetUnknown, at(id), path.field("id"),
 				"the %s names unit %q, which no include supplies", what, id.Value())
 		}

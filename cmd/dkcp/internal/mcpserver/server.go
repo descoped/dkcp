@@ -327,8 +327,8 @@ const instructionsText = "This server serves the knowledge units of a Knowledge 
 	"Fields such as access, sensitivity and audience are declarations by the publisher; " +
 	"this server applies them as filters and does not control access. " +
 	"Below the trust tier \"trusted\" a manifest is not authenticated. " +
-	"A unit can come from another manifest than the served one: its result then has a source_manifest, " +
-	"and its trust_tier is the tier of that manifest."
+	"A unit can come from another manifest than the served one: its result then has a source_manifest " +
+	"or an included_from, and its trust_tier says how far that manifest is trusted."
 
 // Run serves one client over the transport until the client disconnects or
 // ctx is cancelled. Cancelling ctx cancels the requests in flight, and Run

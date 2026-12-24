@@ -25,6 +25,9 @@ type rule struct {
 func hit(name, src string) ruleCase  { return ruleCase{name: name, src: src, hit: true} }
 func miss(name, src string) ruleCase { return ruleCase{name: name, src: src} }
 
+// includeBase is a composition whose one include has the prefix "base".
+const includeBase = "composition: {includes: [{source: base.yaml, as: base}]}"
+
 const (
 	isError   = diag.SeverityError
 	isWarning = diag.SeverityWarning
@@ -430,7 +433,25 @@ var rules = []rule{
 		miss("known ends", doc("relationships:\n  - {from: a, to: b, type: enables}", unit("a"), unit("b"))),
 		miss("the far end is not checked", doc(manifests(platform)+"external_relationships:\n  - {from_unit: a, to_manifest: platform, to_unit: anything, type: context}", unit("a"))),
 	}},
+	{diag.IncludedReferenceUnchecked, isInfo, []ruleCase{
+		hit("uses under a prefix", doc(includeBase, playbook("steps: [{id: one, uses: \"base:s\"}]"))),
+		hit("uses that an include without a prefix may supply", doc("composition: {includes: [{source: base.yaml}]}", playbook("steps: [{id: one, uses: s}]"))),
+		hit("depends_on", doc(includeBase, unit("a", "depends_on: [\"base:b\"]"))),
+		hit("summary_unit", doc(includeBase, unit("a", "hints: {summary_available: true, summary_unit: \"base:b\"}"))),
+		hit("summary_of", doc(includeBase, unit("a", "hints: {summary_of: \"base:b\"}"))),
+		hit("chunk_of", doc(includeBase, unit("a", "hints: {chunk_of: \"base:b\"}"))),
+		hit("superseded_by", doc(includeBase, unit("a", "temporal: {superseded_by: \"base:b\"}"))),
+		hit("contradicted_by", doc(includeBase, unit("a", "discovery: {contradicted_by: \"base:b\"}"))),
+		hit("recommended_entry_point", root(includeBase+"\nhints: {recommended_entry_point: \"base:b\"}")),
+		hit("relationship", doc(includeBase+"\nrelationships:\n  - {from: a, to: \"base:b\", type: context}", unit("a"))),
+		miss("a prefix that no include has", doc(includeBase, unit("a", "depends_on: [\"other:b\"]"))),
+		miss("no prefix, and every include has one", doc(includeBase, unit("a", "depends_on: [b]"))),
+		miss("no includes", one("depends_on: [\"base:b\"]")),
+		miss("a unit of the manifest", doc("composition: {includes: [{source: base.yaml}]}", unit("a", "depends_on: [b]"), unit("b"))),
+	}},
 	{diag.DanglingReference, isWarning, []ruleCase{
+		hit("a prefix that no include has", doc(includeBase, unit("a", "temporal: {superseded_by: \"other:b\"}"))),
+		miss("an include without a prefix may supply it", doc("composition: {includes: [{source: base.yaml}]}", unit("a", "temporal: {superseded_by: b}"))),
 		hit("summary_unit", one("hints: {summary_available: true, summary_unit: ghost}")),
 		hit("summary_of", one("hints: {summary_of: ghost}")),
 		hit("chunk_of", one("hints: {chunk_of: ghost}")),
@@ -617,6 +638,8 @@ var rules = []rule{
 	}},
 	{diag.StepUsesUnknownUnit, isError, []ruleCase{
 		hit("unknown unit", doc("", playbook("steps: [{id: one, uses: ghost}]"))),
+		hit("no include can supply it", doc(includeBase, playbook("steps: [{id: one, uses: ghost}]"))),
+		miss("an include may supply it", doc(includeBase, playbook("steps: [{id: one, uses: \"base:s\"}]"))),
 		miss("known unit", doc("", plainSkill, playbook("steps: [{id: one, uses: s}]"))),
 	}},
 	{diag.StepUsesPlaybook, isError, []ruleCase{

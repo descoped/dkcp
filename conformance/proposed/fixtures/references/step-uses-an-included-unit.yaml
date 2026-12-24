@@ -1,0 +1,18 @@
+kcp_version: "0.34"
+project: step-uses-an-included-unit
+version: 1.0.0
+composition:
+  includes:
+    - source: ./platform/knowledge.yaml
+      as: platform
+units:
+  - id: release
+    path: release.md
+    intent: "How is a release made?"
+    scope: project
+    audience: [agent]
+    kind: playbook
+    steps:
+      - id: ship
+        uses: platform:ship
+        success_condition: "The release is published"

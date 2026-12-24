@@ -1,14 +1,15 @@
 package cli
 
 import (
+	"errors"
 	"flag"
 	"fmt"
+	"io/fs"
 	"os"
-	"path/filepath"
 	"strings"
-	"syscall"
 	"time"
 
+	"github.com/descoped/dkcp/cmd/dkcp/internal/composed"
 	"github.com/descoped/dkcp/diag"
 	"github.com/descoped/dkcp/document"
 	"github.com/descoped/dkcp/manifest"
@@ -27,6 +28,11 @@ Without --check-files nothing but the named file is read: no unit file, no
 include, no network. The manifest is always a file: this command does not
 read standard input, because unit paths are relative to where the manifest
 is.
+
+A manifest that includes others is judged as written, not composed. A
+reference that an include may supply is reported as not checked
+(included_reference_unchecked), so a misspelled one shows only in a command
+that composes the manifest, such as "dkcp query" or "dkcp render".
 
 Text output is one line for each diagnostic, in the form editors and CI
 annotate, and then one summary line:
@@ -236,61 +242,23 @@ func messageOf(ds []diag.Diagnostic, code diag.Code) string {
 // renamed in between can give the root of another manifest. The command takes
 // the files to be still while it runs.
 func openManifestRoot(manifestPath, rootDir string) (*os.Root, string, *refusal) {
-	// Split does not clean the path: "link/../x" is what the operating
-	// system makes of it, as when the manifest was read.
-	dir, name := filepath.Split(manifestPath)
-	if dir == "" {
-		dir = "."
-	}
-	open := dir
-	if rootDir != "" {
-		below, r := pathInside(rootDir, dir)
-		if r != nil {
-			return nil, "", r
-		}
-		open, name = rootDir, filepath.Join(below, name)
-	}
-	root, err := os.OpenRoot(open)
+	root, name, err := composed.OpenRoot(manifestPath, rootDir)
 	if err != nil {
-		return nil, "", refuse(ExitUsage, CodeFileUnreadable, "%s: %v", open, underlying(err))
+		return nil, "", rootRefusal(err)
 	}
-	return root, filepath.ToSlash(name), nil
+	return root, name, nil
 }
 
-// pathInside returns the path of dir relative to root, or a refusal when dir
-// is not root or a directory below it.
-func pathInside(root, dir string) (string, *refusal) {
-	unreadable := func(path string, err error) *refusal {
-		return refuse(ExitUsage, CodeFileUnreadable, "%s: %v", path, underlying(err))
+// rootRefusal is an error of composed.OpenRoot or composed.Below as a refusal.
+func rootRefusal(err error) *refusal {
+	var pathErr *fs.PathError
+	switch {
+	case errors.Is(err, composed.ErrOutsideRoot):
+		return refuse(ExitUsage, composed.CodeManifestOutsideRoot, "%v", err)
+	case errors.As(err, &pathErr):
+		return refuse(ExitUsage, CodeFileUnreadable, "%s: %v", pathErr.Path, pathErr.Err)
 	}
-	rootInfo, err := os.Stat(root)
-	if err != nil {
-		return "", unreadable(root, err)
-	}
-	if !rootInfo.IsDir() {
-		return "", unreadable(root, syscall.ENOTDIR)
-	}
-	real, err := filepath.EvalSymlinks(dir)
-	if err == nil {
-		real, err = filepath.Abs(real)
-	}
-	if err != nil {
-		return "", unreadable(dir, err)
-	}
-	for at := real; ; at = filepath.Dir(at) {
-		info, err := os.Stat(at)
-		if err == nil && os.SameFile(info, rootInfo) {
-			rel, err := filepath.Rel(at, real)
-			if err != nil {
-				return "", unreadable(dir, err)
-			}
-			return rel, nil
-		}
-		if filepath.Dir(at) == at {
-			return "", refuse(ExitUsage, CodeManifestOutsideRoot,
-				"the manifest is in %s, which is not inside --root %s", dir, root)
-		}
-	}
+	return refuse(ExitUsage, CodeFileUnreadable, "%v", err)
 }
 
 // validateJSON is the --json output of validate. The names and the order of

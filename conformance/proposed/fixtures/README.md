@@ -17,7 +17,7 @@ judges the upstream suite.
 | `depends-on/` | A10, A11 | A cycle in `depends_on` is not invalid and produces no warning: a cycle of two units, and a unit that depends on itself. The note names the edge a consumer ignores, by a fixed order. A name twice in one `depends_on` list is a warning (`duplicate-entry`, open) |
 | `audience/` | A11 | A value twice in one `audience` list is a warning (open) |
 | `required-text/` | A12 | A required text that holds only white space is missing: an `intent` of three spaces, a `project` of one (both open) |
-| `references/` | IR2 | A `summary_unit` and a `contradicted_by` that name a unit declared later in the file: no warning |
+| `references/` | IR2, V16 | A `summary_unit` and a `contradicted_by` that name a unit declared later in the file: no warning; a step that uses a unit an include may supply: valid |
 | `deprecated/` | IR4 | A deprecated unit that no unit supersedes is a warning |
 | `versions/` | S2 | `kcp_version` unknown, absent and current |
 | `yaml/` | P1 | What is refused when the file is read: a duplicate key, the merge key `<<`, a key that is not a scalar, two documents, a byte order mark, a tag outside the YAML 1.2 core schema, and the three characters that break a line in YAML 1.1 only (U+0085, U+2028, U+2029). A YAML null is a field that is not written |

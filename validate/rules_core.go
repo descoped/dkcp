@@ -57,7 +57,8 @@ func checkRoot(c *checker) {
 		c.indexing(indexing, field("indexing"))
 	}
 	if hints, ok := m.Hints.Get(); ok {
-		if entry, ok := hints.RecommendedEntryPoint.Get(); ok && !c.hasUnit(entry) {
+		if entry, ok := hints.RecommendedEntryPoint.Get(); ok && !c.hasUnit(entry) &&
+			!c.maybeIncluded(entry, at(hints.RecommendedEntryPoint), field("hints.recommended_entry_point")) {
 			c.warnf(diag.DanglingReference, at(hints.RecommendedEntryPoint), field("hints.recommended_entry_point"),
 				"recommended_entry_point names the unknown unit %q", entry)
 		}
@@ -389,7 +390,11 @@ func checkReferences(c *checker) {
 	for _, edge := range graph.Dangling {
 		c.unit = edge.From
 		u := &c.units[edge.Unit]
-		c.warnf(diag.DanglingDependsOn, at(u.DependsOn), field("units").item(edge.Unit).field("depends_on").item(edge.Index),
+		path := field("units").item(edge.Unit).field("depends_on").item(edge.Index)
+		if c.maybeIncluded(edge.To, at(u.DependsOn), path) {
+			continue
+		}
+		c.warnf(diag.DanglingDependsOn, at(u.DependsOn), path,
 			"depends_on names the unknown unit %q; the entry is ignored", edge.To)
 	}
 	// A cycle is not an error: the specification defines the recovery, and
@@ -426,12 +431,14 @@ func checkReferences(c *checker) {
 			return
 		}
 		path = path.field("hints")
-		if target, ok := hints.SummaryUnit.Get(); ok && !c.hasUnit(target) {
+		if target, ok := hints.SummaryUnit.Get(); ok && !c.hasUnit(target) &&
+			!c.maybeIncluded(target, at(hints.SummaryUnit), path.field("summary_unit")) {
 			c.warnf(diag.DanglingReference, at(hints.SummaryUnit), path.field("summary_unit"),
 				"summary_unit names the unknown unit %q", target)
 		}
 		if target, ok := hints.SummaryOf.Get(); ok {
 			switch original := c.unitByID(target); {
+			case original == nil && c.maybeIncluded(target, at(hints.SummaryOf), path.field("summary_of")):
 			case original == nil:
 				c.warnf(diag.DanglingReference, at(hints.SummaryOf), path.field("summary_of"),
 					"summary_of names the unknown unit %q", target)
@@ -440,7 +447,8 @@ func checkReferences(c *checker) {
 					"summary_of names unit %q, which does not declare summary_available: true", target)
 			}
 		}
-		if target, ok := hints.ChunkOf.Get(); ok && !c.hasUnit(target) {
+		if target, ok := hints.ChunkOf.Get(); ok && !c.hasUnit(target) &&
+			!c.maybeIncluded(target, at(hints.ChunkOf), path.field("chunk_of")) {
 			c.warnf(diag.DanglingReference, at(hints.ChunkOf), path.field("chunk_of"),
 				"chunk_of names the unknown unit %q", target)
 		}
@@ -461,7 +469,7 @@ func checkRelationships(c *checker) {
 			if !c.required(end.unit, here, path.field(end.name)) {
 				continue
 			}
-			if !c.hasUnit(end.unit.Value()) {
+			if !c.hasUnit(end.unit.Value()) && !c.maybeIncluded(end.unit.Value(), at(end.unit), path.field(end.name)) {
 				c.warnf(diag.DanglingRelationship, at(end.unit), path.field(end.name),
 					"the relationship names the unknown unit %q; it is ignored", end.unit.Value())
 			}
@@ -481,10 +489,6 @@ func checkTemporal(c *checker) {
 		c.bound(root.ValidUntil, path.field("valid_until"))
 		c.moment(root.RecordedAt, path.field("recorded_at"))
 	}
-	// A reference in the form prefix:id points into an included manifest and
-	// cannot be checked without it.
-	composed := len(c.m.Composition.Value().Includes.Value()) > 0
-
 	successor := make([]int, len(c.units)) // index of the unit that supersedes, or -1
 	c.eachUnit(func(i int, u *manifest.Unit, path loc) {
 		successor[i] = -1
@@ -504,7 +508,7 @@ func checkTemporal(c *checker) {
 		}
 		if next, known := c.byID[target]; known {
 			successor[i] = next
-		} else if !composed || !hasPrefix(target) {
+		} else if !c.maybeIncluded(target, at(window.SupersededBy).or(here), path.field("superseded_by")) {
 			c.warnf(diag.DanglingReference, at(window.SupersededBy).or(here), path.field("superseded_by"),
 				"superseded_by names the unknown unit %q", target)
 		}
@@ -596,15 +600,6 @@ func reportRulesNotRun(c *checker) {
 		c.infof(diag.TemporalExpiryNotChecked, atBlock(c.m.Block), field("temporal"),
 			"the manifest has a valid_until with no successor, and the rule for an expired window did not run: %s", reason)
 	}
-}
-
-func hasPrefix(id string) bool {
-	for i := 0; i < len(id); i++ {
-		if id[i] == ':' {
-			return true
-		}
-	}
-	return false
 }
 
 // cycleStarts finds the cycles in a graph where each node has at most one
@@ -701,7 +696,8 @@ func checkDiscovery(c *checker) {
 			c.warnf(diag.VerifiedAtUnexpected, at(d.VerifiedAt).or(here), path.field("verified_at"),
 				"verified_at is set but the verification_status is %s", status)
 		}
-		if target, ok := d.ContradictedBy.Get(); ok && !c.hasUnit(target) {
+		if target, ok := d.ContradictedBy.Get(); ok && !c.hasUnit(target) &&
+			!c.maybeIncluded(target, at(d.ContradictedBy).or(here), path.field("contradicted_by")) {
 			c.warnf(diag.DanglingReference, at(d.ContradictedBy).or(here), path.field("contradicted_by"),
 				"contradicted_by names the unknown unit %q", target)
 		}

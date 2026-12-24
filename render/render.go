@@ -200,6 +200,8 @@ type renderer struct {
 	// root is Input.Root, base the directory of the manifest in it, and name the manifest's own name in base.
 	root, base *os.Root
 	name       string
+	// bases are the opened directories of the manifests of the composition, by their index in its sources.
+	bases map[int]*os.Root
 	// first is the index of the first unit with each id.
 	first map[string]int
 	// withheld holds the ids of the units above the ceiling.

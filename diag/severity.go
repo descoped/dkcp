@@ -108,6 +108,7 @@ var rules = map[Code]rule{
 	DependsOnCycle:                     {severity: SeverityInfo},
 	DanglingRelationship:               {severity: SeverityWarning},
 	DanglingReference:                  {severity: SeverityWarning},
+	IncludedReferenceUnchecked:         {severity: SeverityInfo},
 	TemporalSupersededCycle:            {severity: SeverityError},
 	TemporalWindowEmpty:                {severity: SeverityWarning},
 	TemporalExpired:                    {severity: SeverityWarning},

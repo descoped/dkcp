@@ -54,7 +54,7 @@ reports), `compose`, `render`, `federation`,
 `governance`, `signature` and `yamledit` know nothing above them; `document` knows only `diag`; `manifest` knows
 only `document`, `diag` and `internal/textform` (the one normal form for comparing text); `validate` adds
 `temporal`, `federation/netguard`, `integrity` and `signature` (the envelope parser only, never a trust decision);
-`query` adds `temporal`; `authority` knows `manifest`, `document` and `governance`; `trust` adds `temporal`,
+`query` adds `temporal`; `authority` knows `manifest`, `document`, `diag` and `governance`; `trust` adds `temporal`,
 `integrity`, `signature` and `governance`; `sync` adds `temporal`, `validate` and `yamledit`, and reads unit files only through `validate.Contents`. `scaffold` stands on `sync`, and
 `drift` on both; neither writes a file. `lint` (the imperative lint) imports only the
 standard library. `render` is at the top: it uses `trust`, `compose`, `manifest`, `document`, `integrity`,

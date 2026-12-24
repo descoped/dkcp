@@ -1,0 +1,14 @@
+kcp_version: "0.34"
+project: base
+version: 1.0.0
+units:
+  - id: deploy-basics
+    path: docs/basics.md
+    intent: "What does every deploy need?"
+    scope: global
+    audience: [agent]
+  - id: old-deploy
+    path: docs/old.md
+    intent: "How did we deploy before?"
+    scope: global
+    audience: [agent]

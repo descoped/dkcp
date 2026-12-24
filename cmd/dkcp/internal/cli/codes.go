@@ -42,9 +42,6 @@ const (
 	// CodeTimeInvalid: the value of --now is not an RFC 3339 time, or that of
 	// render --as-of is neither one nor a date.
 	CodeTimeInvalid = "time_invalid"
-	// CodeManifestOutsideRoot: the manifest is not in the directory --root
-	// names, nor in a directory below it.
-	CodeManifestOutsideRoot = "manifest_outside_root"
 	// CodeManifestInvalid: the manifest has a diagnostic of error severity,
 	// so the command refuses to work on it. The sign command refuses such a
 	// manifest unless --allow-invalid is given; hash --check cannot read its

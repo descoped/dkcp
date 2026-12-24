@@ -16,14 +16,26 @@ type Reading struct {
 	checked      governance.Checked
 	// units holds the first unit with each id, for the steps that name one.
 	units map[string]*manifest.Unit
+	// included holds the units that an included manifest declares.
+	included map[*manifest.Unit]bool
 }
 
-// Read reads the authority declarations of a manifest and checks them.
-func Read(m *manifest.Manifest) *Reading {
-	r := &Reading{m: m, declarations: declarations(m), units: map[string]*manifest.Unit{}}
+// Read reads the authority declarations of a manifest and checks them. For a
+// composed manifest use [ReadComposed].
+func Read(m *manifest.Manifest) *Reading { return ReadComposed(m, nil) }
+
+// ReadComposed is [Read] for a composed manifest. included says for the index
+// of a unit whether an included manifest declares it. An eligibility grant is
+// a statement of the manifest the consumer judges, so the grant of such a
+// skill or playbook does not count, and a step cannot use it.
+func ReadComposed(m *manifest.Manifest, included func(index int) bool) *Reading {
+	r := &Reading{m: m, declarations: declarations(m), units: map[string]*manifest.Unit{}, included: map[*manifest.Unit]bool{}}
 	r.checked = governance.Check(r.declarations)
 	units := m.Units.Value()
 	for i := range units {
+		if included != nil && included(i) {
+			r.included[&units[i]] = true
+		}
 		// A unit without a readable id cannot be named. Indexed under "", it
 		// would be what an unreadable uses resolves to.
 		id := units[i].ID.Value()
@@ -285,7 +297,7 @@ func (r *Reading) Playbook(u *manifest.Unit) governance.Playbook {
 		if target == nil {
 			continue
 		}
-		t := governance.StepTarget{Unit: Unit(target), Scope: Scope(target)}
+		t := governance.StepTarget{Unit: Unit(target), Scope: Scope(target), Composed: r.included[target]}
 		if target.ActionScope.IsInvalid() {
 			// CheckPlaybook takes a scope for a declared action_scope, which
 			// makes a skill eligible. No scope refuses the unit and every

@@ -1,6 +1,6 @@
 # Findings inbox: the catalog of the MCP server
 
-What connecting `dkcp mcp` to a manifest on disk (`cmd/dkcp/internal/catalog`) showed. The rows MC1 to MC8 of
+What connecting `dkcp mcp` to a manifest on disk (`cmd/dkcp/internal/catalog`) showed. The rows MC1 to MC10 of
 section 14 in [`docs/spec-findings.md`](../spec-findings.md) are the findings about the specification. This file has
 the evidence for them, the decisions, and what the packages around the catalog lack.
 
@@ -37,10 +37,15 @@ An origin that exists and cannot be read is not "unknown" in silence: `origin_un
 scope on the allowlist the manifest is refused, because a pin could apply. Tests: `TestOriginURL`,
 `TestCheckoutOrigin`, `TestOriginDecidesTheTier`.
 
-**MC4, composition and federation.** `SPEC.md:1235-1237`: local units are merged last and win, so no override and no
-exclude changes a unit the manifest declares itself. Serving those units is a part of the right answer and never a
-wrong one. `SPEC.md:761` says a parser MUST load a `local_mirror` that exists; this server does not yet, and says so.
-Test: `TestCompositionAndFederationAreNamed`.
+**MC4, composition and federation.** The composition is resolved once, when the server starts, from the bytes that the
+signature and the tier are about (`TestTheJudgedBytesAreComposed`). The tier of the composing manifest is computed
+before the includes are read, as in `dkcp render`: it depends on that file only (`SPEC.md:1280`), and a manifest that
+is refused then makes the server read nothing it names (`TestRefusedManifestIsNotComposed`). No unit gets a tier or is
+shown before the resolution is complete, which is what `:1237` is for. A composition that fails serves nothing: part of
+it would show a unit that an exclude takes out or an override limits. A composed manifest with a validation error is
+refused as a manifest with one is (MC1). Test: `TestCompositionThatFailsGivesNoAnswer`.
+`SPEC.md:761` says a parser MUST load a `local_mirror` that exists; this server does not yet, and says so.
+Test: `TestFederationIsNamed`.
 
 **MC5 and MC6, what a hidden unit changes.** The test `TestHiddenUnitIsAUnitThatDoesNotExist` sends the same requests
 to a server whose manifest has a hidden unit and to one whose manifest lacks it, for every method, in both protocol
@@ -52,9 +57,51 @@ versions. The answers are equal byte for byte. That holds only because the query
 **MC8, a unit that cannot be read.** Compare `content_refusal`, which names the refusals the server can tell without
 reading a file.
 
-No fixture in `conformance/proposed/` pins these rows. A serving fixture states the verdict on one tree; these are
+**MC9, what a unit of an include may do.** The text has one rule, for the render at `trusted` (`SPEC.md:1273-1279`,
+`:4767-4772`). RFC-0022 §2.2 adds that below `trusted` the rule is a no-op and that a verified include is treated as
+local units are. The table is what follows for a server, and the last column is what it shows as `trust_tier`.
+
+| Composing manifest | Include | Content on request | Standing context | Tier shown |
+|---|---|---|---|---|
+| `trusted` | verified | given | yes, as for a local unit | `trusted` |
+| `trusted` | not verified | refused, `unit_include_unverified` | no | `unsigned` |
+| `known` | verified | given | no | `known` |
+| `known` | not verified | given | no | `unsigned` |
+| `unsigned` | either | given | no | `unsigned` |
+| `failed` | not read | nothing is served | no | `failed` |
+
+At `trusted` a client takes content as authenticated, so content that nobody signed is not mixed in. Below it a client
+has to frame all content as untrusted data (RFC-0018 §6.4), and that of the include is no worse than that of an unsigned
+manifest; refusing it would make a manifest without a signature unable to use a composition. The tier shown is a rule of
+dkcp: the signature of a `known` manifest says who wrote the source directive and nothing about the bytes behind it.
+"Verified" is about the whole chain: one entry without a hash makes everything behind it unverified (K16).
+A skill or a playbook of an include is refused at every tier (`unit_include_grant`), and a service, an executable and an
+unknown kind as in the manifest itself. The rule is one function, `trust.IncludeReasons`; the render and the server call
+it, and `TestMCPGivesNoMoreThanTheRender` compares the two commands. Vectors:
+`conformance/proposed/vectors/trust/included-units.json`.
+The limits of a unit (sensitivity, access, audience, `not_for`, validity, kind) are those of the composed unit, with the
+defaults of its own root and never of the composing one: `TestLimitsHoldForAnIncludedUnit` compares every limit and
+configuration with a manifest that declares the unit itself.
+
+**MC10, where a unit comes from.** `included_from` is a new member. `source_manifest` is not used, because a client
+that knows §15.3 looks its value up in `manifests` and resolves the path against the base URL of that entry
+(`SPEC.md:4120`). The value is a path relative to the directory of the served manifest, as `path` is, and may begin with
+`../` when `--root` names a directory above it; it never holds a path of the machine. Only a unit that a client may see
+names its manifest. The list of includes is not shown anywhere: it would tell of a manifest whose units are all hidden
+(`TestHiddenIncludeLeavesNoTrace`). For the same reason a warning of the composition, which can name such a unit, goes to
+the operator only.
+The content is read through an `os.Root` on the directory of the manifest that wrote the path, so a link from one include
+into another, or up to the composing manifest, is refused as a link out of the manifest's directory is (P6). When an
+override of the composing manifest replaces the path, that manifest wrote it. `dkcp render` reads the same way.
+The URI of a unit with a prefix has the colon as it is, `knowledge://<manifest>/lib:guide`: RFC 3986 §3.3 allows it in a
+path, and `%3A` is another URI there (§2.2). Only the listed spelling is a resource, as for every other id; a client uses
+the `uri` it was given (`TestPrefixedIDsWorkEverywhere`).
+Each included manifest is watched as the composing one is (MC2). The composition gives the digest of the bytes and not
+the state of the file, so the first request reads the included manifests once more.
+
+No fixture in `conformance/proposed/` pins the other rows. A serving fixture states the verdict on one tree; these are
 about a server over time, about two trees compared, or about the answer to a method, and M0 is open: no format for
-that exists. The named tests are the pins. MC1 to MC8 become fixtures when M0 has a format for them.
+that exists. The named tests are the pins. MC1 to MC8 and MC10 become fixtures when M0 has a format for them.
 
 ## 2. Decisions that are not about the specification
 

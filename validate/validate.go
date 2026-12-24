@@ -143,7 +143,7 @@ func newChecker(m *manifest.Manifest, opts Options) *checker {
 	if limit <= 0 {
 		limit = DefaultMaxDiagnostics
 	}
-	c := &checker{m: m, opts: opts, units: m.Units.Value(), byID: map[string]int{}, diags: diag.NewCollector(limit)}
+	c := &checker{m: m, opts: opts, units: m.Units.Value(), byID: map[string]int{}, includes: includesOf(m), diags: diag.NewCollector(limit)}
 	for i := range c.units {
 		if id, ok := c.units[i].ID.Get(); ok && id != "" {
 			if _, seen := c.byID[id]; !seen {
@@ -187,6 +187,8 @@ type checker struct {
 	units []manifest.Unit
 	// byID maps a unit id to the index of its first occurrence.
 	byID map[string]int
+	// includes says which ids an include may supply.
+	includes includes
 	// unit is the id of the unit being checked, for diagnostics.
 	unit string
 	// expiryNotChecked is set when a window that the expiry rule would
@@ -356,6 +358,46 @@ func (c *checker) unitByID(id string) *manifest.Unit {
 		return &c.units[i]
 	}
 	return nil
+}
+
+// includes says which ids the includes of the manifest can supply.
+type includes struct {
+	// flat is true when an include has no prefix. It can supply any id, also
+	// one with a colon: the manifest it names may itself include others under
+	// a prefix.
+	flat     bool
+	prefixes map[string]bool
+}
+
+func includesOf(m *manifest.Manifest) includes {
+	out := includes{prefixes: map[string]bool{}}
+	for _, include := range m.Composition.Value().Includes.Value() {
+		// A prefix that cannot be read is "", so nothing is said to be
+		// unknown because of it. The composition refuses such an entry.
+		prefix := include.As.Value()
+		out.flat = out.flat || prefix == ""
+		out.prefixes[prefix] = true
+	}
+	return out
+}
+
+// supply reports whether an include may supply the unit with the id. Whether
+// one does is known after the composition only.
+func (in includes) supply(id string) bool {
+	prefix, _, prefixed := strings.Cut(id, ":")
+	return in.flat || prefixed && in.prefixes[prefix]
+}
+
+// maybeIncluded reports whether an include may supply a unit that this
+// manifest does not declare, and says that the reference was not checked. A
+// composed manifest has no includes left, so there every reference is checked.
+func (c *checker) maybeIncluded(id string, p pos, path loc) bool {
+	if !c.includes.supply(id) {
+		return false
+	}
+	c.infof(diag.IncludedReferenceUnchecked, p, path,
+		"unit %q is not in this manifest; an included manifest may supply it, which is not checked here", id)
+	return true
 }
 
 // oneOf warns when a set value is not in the vocabulary.

@@ -2,21 +2,26 @@ package catalog
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"io"
 	"io/fs"
 	"log/slog"
 	"os"
+	"path"
 	"path/filepath"
 	"runtime"
 	"slices"
 	"sync"
 	"time"
 
+	"github.com/descoped/dkcp/cmd/dkcp/internal/composed"
 	"github.com/descoped/dkcp/cmd/dkcp/internal/mcpserver"
 	"github.com/descoped/dkcp/cmd/dkcp/internal/terms"
 	"github.com/descoped/dkcp/cmd/dkcp/internal/usage"
+	"github.com/descoped/dkcp/compose"
 	"github.com/descoped/dkcp/diag"
 	"github.com/descoped/dkcp/document"
 	"github.com/descoped/dkcp/manifest"
@@ -46,11 +51,6 @@ const (
 
 // Codes of a [Warning], besides the codes of package trust.
 const (
-	// CodeCompositionNotResolved (warning): the manifest includes other
-	// manifests (SPEC §3.11), and this one only is read. The units the includes
-	// supply are not served, and a search neither finds them nor lists them as
-	// left out.
-	CodeCompositionNotResolved = "composition_not_resolved"
 	// CodeFederationNotResolved (warning): the manifest has a manifests block: the
 	// units of the manifests it names are not served.
 	CodeFederationNotResolved = "federation_not_resolved"
@@ -62,8 +62,9 @@ const (
 
 // Codes in the log when a file that the verdict was made from changes.
 const (
-	// CodeManifestChanged (warning): the manifest file changed after the
-	// server read it. The version that was judged stays served until a restart.
+	// CodeManifestChanged (warning): the manifest file, or a manifest it
+	// includes, changed after the server read it. The version that was judged
+	// stays served until a restart.
 	CodeManifestChanged = "manifest_changed"
 	// CodeEnvelopeChanged (warning): the signature envelope changed after the
 	// manifest was judged. The verdict stays as it was until a restart.
@@ -82,6 +83,10 @@ const recordTimeout = 5 * time.Second
 // Options configure Open. The zero value reads no allowlist, takes the origin
 // from the checkout, chooses the scorer by the request and records nothing.
 type Options struct {
+	// Root is the directory that holds the manifest and the manifests it
+	// includes. Empty means the directory of the manifest. An include outside
+	// it is refused.
+	Root string
 	// Allowlist is the path of the operator's allowlist file; empty means no
 	// allowlist. A file that does not exist is refused, unless
 	// AllowlistOptional is set: it then is an allowlist with no keys.
@@ -122,9 +127,19 @@ type Warning struct {
 
 // Catalog is the catalog of one manifest. It is safe for concurrent use.
 type Catalog struct {
-	root     *os.Root
+	// tree is the directory tree that the manifests are read from, and root
+	// the directory of the manifest in it, for its own units.
+	tree, root *os.Root
+	// model is the manifest that is served: the composed one when the
+	// manifest has a composition. decision is about the bytes of the manifest
+	// itself, and holds its own model.
 	model    *manifest.Manifest
 	decision trust.Decision
+	// composed is the resolved composition, or nil, and dirs the directory of
+	// each manifest of it that a unit is read from, by its index in the
+	// sources of the composition.
+	composed *composed.Resolution
+	dirs     map[int]*os.Root
 	desc     mcpserver.Manifest
 	units    []mcpserver.Unit
 	warnings []Warning
@@ -135,6 +150,8 @@ type Catalog struct {
 	now      func() time.Time
 	log      *slog.Logger
 
+	// index is the index of each unit in the units of model, by its id.
+	index map[string]int
 	// position is the index of each served unit in engine, which holds the
 	// same units prepared for the query engine.
 	position map[string]int
@@ -151,13 +168,13 @@ type Catalog struct {
 
 var _ mcpserver.Catalog = (*Catalog)(nil)
 
-// Open opens the manifest at path. Every error but that of a cancelled
+// Open opens the manifest at manifestPath. Every error but that of a cancelled
 // context is a *mcpserver.StartError with a stable code.
 //
 // A manifest whose trust tier is failed is opened without an error, so that
 // the server refuses it with its own code and names the reasons. Such a
 // catalog has no units and its Read refuses everything.
-func Open(ctx context.Context, path string, opts Options) (*Catalog, error) {
+func Open(ctx context.Context, manifestPath string, opts Options) (*Catalog, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
@@ -186,28 +203,38 @@ func Open(ctx context.Context, path string, opts Options) (*Catalog, error) {
 		c.log = slog.New(slog.NewTextHandler(io.Discard, nil))
 	}
 
-	dir, name := filepath.Dir(path), filepath.Base(path)
-	root, err := os.OpenRoot(dir)
-	if err != nil {
+	tree, full, err := composed.OpenRoot(manifestPath, opts.Root)
+	switch {
+	case errors.Is(err, composed.ErrOutsideRoot):
+		return nil, refuse(composed.CodeManifestOutsideRoot, "%v", err)
+	case err != nil:
 		return nil, unreadable(err)
 	}
-	c.root = root
-	if err := c.open(ctx, dir, name, opts); err != nil {
-		root.Close()
+	c.tree = tree
+	if err := c.open(ctx, filepath.Dir(manifestPath), full, opts); err != nil {
+		c.Close()
 		return nil, err
 	}
 	return c, nil
 }
 
-func (c *Catalog) open(ctx context.Context, dir, name string, opts Options) error {
-	data, info, err := readFile(c.root, name, int64(document.DefaultMaxBytes))
+// open reads and judges the manifest at full, its path in the tree. dir is
+// its directory as the operator named it.
+func (c *Catalog) open(ctx context.Context, dir, full string, opts Options) error {
+	name := path.Base(full)
+	var err error
+	if c.root, err = c.tree.OpenRoot(filepath.FromSlash(path.Dir(full))); err != nil {
+		return unreadable(err)
+	}
+	// Everything below is about these bytes: the manifest is read once.
+	written, info, err := readFile(c.root, name, int64(document.DefaultMaxBytes))
 	if err != nil {
 		return unreadable(err)
 	}
-	c.watch(CodeManifestChanged, name, int64(document.DefaultMaxBytes), data, info, nil)
+	c.watch(CodeManifestChanged, name, int64(document.DefaultMaxBytes), written, info, nil)
 
 	now := c.now()
-	doc, diags := document.Parse(data, document.Limits{})
+	doc, diags := document.Parse(written, document.Limits{})
 	if doc != nil {
 		var found []diag.Diagnostic
 		c.model, found = manifest.FromDocument(doc)
@@ -228,7 +255,7 @@ func (c *Catalog) open(ctx context.Context, dir, name string, opts Options) erro
 	}
 
 	in := trust.Input{
-		Manifest: data,
+		Manifest: written,
 		Model:    c.model,
 		Now:      now,
 		Options:  trust.Options{AllowDerivedOrigin: opts.AllowDerivedOrigin},
@@ -236,7 +263,7 @@ func (c *Catalog) open(ctx context.Context, dir, name string, opts Options) erro
 	// The state to compare with later is read first. When the file changes
 	// between the two reads, the next request reports it.
 	envelope := name + signature.EnvelopeSuffix
-	data, info, err = readFile(c.root, envelope, signature.MaxEnvelopeSize)
+	data, info, err := readFile(c.root, envelope, signature.MaxEnvelopeSize)
 	c.watch(CodeEnvelopeChanged, envelope, signature.MaxEnvelopeSize, data, info, err)
 	in.Envelope = trust.ReadEnvelope(c.root, name)
 	if in.Allowlist, err = c.readAllowlist(opts); err != nil {
@@ -260,7 +287,52 @@ func (c *Catalog) open(ctx context.Context, dir, name string, opts Options) erro
 	if err := ctx.Err(); err != nil {
 		return err
 	}
+	// The composition is resolved from the bytes that were judged, and before
+	// any unit gets a tier (SPEC.md:1237). A manifest that is refused is not
+	// composed: nothing it names is read.
+	if c.decision.ServingAllowed() && composed.Needed(c.model) {
+		if err := c.compose(ctx, full, written, now); err != nil {
+			return err
+		}
+	}
 	c.describe(in.Allowlist)
+	return nil
+}
+
+// compose resolves the composition of data and puts the composed manifest in
+// the place of the manifest as written. Part of a composition is never served:
+// without an exclude or an override the client would see a unit that the
+// author took out or limited.
+func (c *Catalog) compose(ctx context.Context, full string, data []byte, now time.Time) error {
+	resolved, failed := composed.Resolve(ctx, c.tree, full, data, now)
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	if failed != nil {
+		if failed.Code == composed.CodeInvalid {
+			return invalid(failed.Diagnostics)
+		}
+		return uncomposed(failed)
+	}
+	for _, d := range resolved.Warnings() {
+		c.warn(string(d.Code), "%s", d)
+	}
+	c.composed, c.model, c.dirs = resolved, resolved.Manifest, map[int]*os.Root{}
+	for _, from := range resolved.Units {
+		if !from.Included || c.dirs[from.PathBase] != nil {
+			continue
+		}
+		dir, err := c.tree.OpenRoot(filepath.FromSlash(path.Dir(resolved.Sources[from.PathBase].ID.Name)))
+		if err != nil {
+			return unreadable(err)
+		}
+		c.dirs[from.PathBase] = dir
+	}
+	for i := range resolved.Sources {
+		if source := &resolved.Sources[i]; !source.Entry {
+			c.watchInclude(source)
+		}
+	}
 	return nil
 }
 
@@ -307,6 +379,22 @@ func (c *Catalog) watch(code, name string, limit int64, data []byte, info fs.Fil
 		data, info, err))
 }
 
+// watchInclude adds a manifest that the composition read. The composition gives
+// the digest of the bytes and no information about the file, so the first
+// request reads the file once more.
+func (c *Catalog) watchInclude(source *compose.Source) {
+	name, limit := source.ID.Name, int64(document.DefaultMaxBytes)
+	w := newWatched(CodeManifestChanged, name,
+		func() (fs.FileInfo, error) { return c.tree.Stat(filepath.FromSlash(name)) },
+		func() ([]byte, fs.FileInfo, error) { return readFile(c.tree, filepath.FromSlash(name), limit) },
+		nil, nil, nil)
+	w.state = fileState{kind: "read"}
+	if n, err := hex.Decode(w.state.digest[:], []byte(source.Digest.Value)); err != nil || n != sha256.Size {
+		w.state.kind = "unreadable" // Cannot happen: the digest is a SHA-256.
+	}
+	c.files = append(c.files, w)
+}
+
 func (c *Catalog) checkFiles() {
 	for _, f := range c.files {
 		f.check(c.log)
@@ -321,8 +409,17 @@ func (c *Catalog) warn(code, format string, args ...any) {
 // order it was found. It does not change while the catalog is open.
 func (c *Catalog) Warnings() []Warning { return slices.Clone(c.warnings) }
 
-// Close releases the manifest's directory. A Read after Close fails.
-func (c *Catalog) Close() error { return c.root.Close() }
+// Close releases the directories of the manifests. A Read after Close fails.
+func (c *Catalog) Close() error {
+	var errs []error
+	for _, dir := range c.dirs {
+		errs = append(errs, dir.Close())
+	}
+	if c.root != nil {
+		errs = append(errs, c.root.Close())
+	}
+	return errors.Join(append(errs, c.tree.Close())...)
+}
 
 // Manifests returns the one manifest of the catalog.
 func (c *Catalog) Manifests(ctx context.Context) ([]mcpserver.Manifest, error) {
@@ -414,6 +511,19 @@ func unreadable(err error) error {
 		return refuse(string(diag.TooLarge), "the manifest is larger than %d bytes", document.DefaultMaxBytes)
 	}
 	return refuse(CodeManifestUnreadable, "the manifest cannot be read: %v", err)
+}
+
+// uncomposed is the refusal of a manifest whose composition fails. It has the
+// code of the composition error and names the first errors.
+func uncomposed(f *composed.Failure) error {
+	e := &mcpserver.StartError{Code: f.Code, Message: "the composition of the manifest cannot be resolved; the errors:"}
+	for i, d := range f.Diagnostics {
+		if i == maxListedErrors {
+			break
+		}
+		e.Reasons = append(e.Reasons, d.String())
+	}
+	return e
 }
 
 // invalid is the refusal of a manifest with errors. It names the first ones.

@@ -33,6 +33,7 @@ The Go tests of the package named below read each file as their test table and a
 | `normal-form.json` | `internal/textform` | 39 |
 | `trust/origin-normalisation.json` | `trust` | 121 |
 | `federation/` (four files, see its `README.md`) | `federation` | 207 |
+| `trust/included-units.json` | `trust` | 14 |
 | `trust/scope-matching.json` | `trust` | 15 |
 | `trust/serving-url-matching.json` | `trust` | 32 |
 | `trust/` (44 case directories in the layout of upstream's serving fixtures, see its `README.md`) | `trust`, run by `TestConformanceProposedTrust` in `conformance/serving_test.go` | 44 |
@@ -187,6 +188,8 @@ compatibility forms, which are kept (Form C, not Form KC).
 
 Two kinds of files, described in [`trust/README.md`](trust/README.md).
 
+- `included-units.json` (MC9, RD4), in the format above: what a consumer may do with a unit of an included manifest,
+  by the tier of the composing manifest and by whether the include is verified. Each vector has a `basis`, as below.
 - Three vector files in the format above, for the pure functions the trust tier rests on: the origin of a git
   remote or a fetch URL (`origin-normalisation.json`, TR6), whether a scope domain covers an origin
   (`scope-matching.json`, TR17) and whether a retrieval URL is in `serving.manifest` (`serving-url-matching.json`,

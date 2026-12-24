@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/descoped/dkcp/cmd/dkcp/internal/codes"
+	"github.com/descoped/dkcp/diag"
 	"github.com/descoped/dkcp/integrity"
 	"github.com/descoped/dkcp/query"
 	"github.com/descoped/dkcp/trust"
@@ -181,8 +182,35 @@ type entry struct {
 }
 
 // trustTier is the tier of the manifest the unit comes from: the one value
-// that every path reports.
-func (e *entry) trustTier() string { return tierWord(e.source.manifest.Trust.Tier) }
+// that every path reports. The tier of an included unit is the one the catalog
+// gives it, and never above that of the manifest that includes it.
+func (e *entry) trustTier() string {
+	tier := tierWord(e.source.manifest.Trust.Tier)
+	if in := e.unit.Included; in != nil && tierRank(in.Tier) < tierRank(tier) {
+		return tierWord(in.Tier)
+	}
+	return tier
+}
+
+// includedFrom and includeIntegrity are what every path shows of the origin
+// of an included unit. Both are empty for a unit that the served manifest
+// declares itself.
+func (e *entry) includedFrom() string {
+	if e.unit.Included == nil {
+		return ""
+	}
+	return e.unit.Included.From
+}
+
+func (e *entry) includeIntegrity() string {
+	switch {
+	case e.unit.Included == nil:
+		return ""
+	case e.unit.Included.Verified:
+		return "verified"
+	}
+	return "unverified"
+}
 
 // ask is what a request brings to the gate.
 type ask struct {
@@ -367,10 +395,10 @@ func (g *gate) decide(ctx context.Context, p Path, e *entry, a ask) verdict {
 	// below the primary manifest's, a warning says so too: a client that
 	// looks only at the tier of the served manifest would read more into the
 	// unit than its publisher proved.
-	if own := e.source.manifest.Trust.Tier; tierRank(own) < tierRank(g.primary.Trust.Tier) {
+	if own := e.trustTier(); tierRank(own) < tierRank(g.primary.Trust.Tier) {
 		v.warnings = append(v.warnings, Warning{
 			Code: WarnSourceTrustLower,
-			Message: "the unit is from another manifest, whose trust tier is " + tierWord(own) +
+			Message: "the unit is from another manifest, whose trust tier is " + own +
 				" and not " + tierWord(g.primary.Trust.Tier),
 			UnitID: u.ID,
 		})
@@ -394,6 +422,14 @@ func (g *gate) decide(ctx context.Context, p Path, e *entry, a ask) verdict {
 	// 6. Kind: some kinds are pointers, not content.
 	if !servableKind(u.Kind) {
 		v.refuse(CodeKindNotServable, "a unit of this kind is a pointer, not content; its content is not served", nil)
+	}
+
+	// 6, continued. What a unit of an included manifest may not do (SPEC.md
+	// §3.11, C17). The catalog refuses the read as well; here the refusal is
+	// known before one, so a search result names it.
+	if in := u.Included; in != nil && in.Refusal != "" {
+		r := codedRefusal(in.Refusal)
+		v.refuse(r.Code, r.Message, nil)
 	}
 
 	// 7. Restricted access. An unknown access value is read as restricted.
@@ -832,7 +868,7 @@ func (g *gate) search(ctx context.Context, a ask, req SearchRequest) (searchOutc
 // warningFields are the fields a warning can name. Any other text is left out,
 // because a field name that the catalog makes up could name a hidden unit.
 var warningFields = map[string]bool{
-	"composition.includes": true, "depends_on": true, "deprecated": true, "hints.token_estimate": true, "kind": true,
+	"depends_on": true, "deprecated": true, "hints.token_estimate": true, "kind": true,
 	"manifests": true, "not_for": true, "not_for_strict": true, "scope": true, "temporal": true, "temporal.superseded_by": true,
 }
 
@@ -894,19 +930,30 @@ var readMessages = map[string]string{
 	trust.CodeKindRequiresGrant:        "a skill or a playbook is served only when it declares load_eligible: true",
 	trust.CodeGrantWithoutActionScope:  "the unit declares load_eligible without an action_scope, so its content is not served",
 	trust.CodeGrantRequiresTrusted:     "a skill or a playbook is served only from a manifest with the trust tier trusted",
+	string(diag.UnitIncludeGrant):      "the unit is a skill or a playbook of an included manifest, whose load_eligible does not count, so its content is not served",
+	string(diag.UnitIncludeUnverified): "the unit is from an included manifest that no manifest_hash verifies, so its content is not served",
 }
 
 // readRefusal is the refusal for an error of Catalog.Read. The code of an
 // *Error reaches the client when it is one of dkcp's codes; no other word does
 // and no text of the error does.
 func readRefusal(err error) *Refusal {
-	r := &Refusal{Code: CodeContentUnavailable, Message: "the unit's content cannot be read"}
 	var coded *Error
-	if !errors.As(err, &coded) || coded == nil || len(codes.Lookup(coded.Code)) == 0 {
+	if !errors.As(err, &coded) || coded == nil {
+		return codedRefusal("")
+	}
+	return codedRefusal(coded.Code)
+}
+
+// codedRefusal is the refusal of a unit's content with a code of the catalog,
+// or content_unavailable when the word is not one of dkcp's codes.
+func codedRefusal(code string) *Refusal {
+	r := &Refusal{Code: CodeContentUnavailable, Message: "the unit's content cannot be read"}
+	if len(codes.Lookup(code)) == 0 {
 		return r
 	}
-	r.Code = coded.Code
-	if text := readMessages[coded.Code]; text != "" {
+	r.Code = code
+	if text := readMessages[code]; text != "" {
 		r.Message = text
 	}
 	return r

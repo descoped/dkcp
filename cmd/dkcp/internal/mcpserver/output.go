@@ -83,6 +83,13 @@ type SearchHit struct {
 	SubstitutedFor      string        `json:"substituted_for,omitempty"`
 	Deprecated          bool          `json:"deprecated,omitempty"`
 	Temporal            *TemporalInfo `json:"temporal,omitempty"`
+	// IncludedFrom is the manifest that declares the unit, relative to the
+	// directory of the served manifest, for a unit that the served manifest
+	// includes (SPEC.md §3.11). IncludeIntegrity is "verified" when a
+	// manifest_hash fixed the bytes of that manifest, and "unverified" when
+	// not. Neither is there for a unit of the served manifest itself.
+	IncludedFrom     string `json:"included_from,omitempty"`
+	IncludeIntegrity string `json:"include_integrity,omitempty"`
 	// ContentRefusal is the code get_unit would answer with for this unit
 	// and this request, when it would refuse.
 	ContentRefusal string `json:"content_refusal,omitempty"`
@@ -136,6 +143,9 @@ type UnitContent struct {
 	// publisher of the manifest.
 	Content    string `json:"content"`
 	Deprecated bool   `json:"deprecated,omitempty"`
+	// IncludedFrom and IncludeIntegrity are those of a [SearchHit].
+	IncludedFrom     string `json:"included_from,omitempty"`
+	IncludeIntegrity string `json:"include_integrity,omitempty"`
 }
 
 // UnitOutput is the structured output of get_unit.
