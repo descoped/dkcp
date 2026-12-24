@@ -127,7 +127,7 @@ func rvRun(t *testing.T, seed uint64, tally map[string]int) {
 		}
 		drifted = drifted || missing || u.depends == "gone" && !composed
 		marked = marked || u.marker != "" || u.depends == "gone" && !composed // an include may supply it
-		marked = marked || covered[path.Clean(u.path)] // two units for one file (F7)
+		marked = marked || covered[path.Clean(u.path)]                        // two units for one file (F7)
 		covered[path.Clean(u.path)] = true
 
 		policy := rootPolicy
