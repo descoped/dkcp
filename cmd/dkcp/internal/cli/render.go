@@ -43,13 +43,17 @@ At the tier failed nothing is rendered and no file is written; a file that
 an earlier render wrote stays as it is. A unit has load_eligible: true only
 in a trusted manifest, and only when nothing speaks against it: its kind,
 its content hash, its validity window, a successor, deprecated, a sensitivity
-nobody cleared, a text held back for review. Any other unit is a pointer, and
+nobody cleared, a text held back for review, or its author: a unit that no
+agent may read, that a person must approve first, or that has a processing
+restriction such as no-external-llm. Any other unit is a pointer, and
 the output counts the pointers by reason.
 
 Without --as-of a unit with a validity window is a pointer, because the
 render never reads the clock. Without --sensitivity-max a unit marked
 confidential or restricted is a pointer; with it, a unit above the level is
-left out as a whole.
+left out as a whole. A unit that needs the approval of a person is a pointer
+unless --approved-unit names it. No flag clears a processing restriction,
+because nobody knows where a render will be read.
 
 A manifest that includes others is rendered with their units. Each included
 manifest must lie below the directory of the manifest, or below --root. A unit
@@ -115,6 +119,8 @@ func runRender(app *App, flags *flag.FlagSet, args []string) int {
 	asOf := flags.String("as-of", "", "the `date` (YYYY-MM-DD) or RFC 3339 time that validity windows are judged at")
 	sensitivity := flags.String("sensitivity-max", "", "leave out units above this `level`: public, internal, confidential or restricted. A unit whose level is not known is left out too")
 	hashes := flags.Bool("require-unit-hashes", false, "make a verified content_hash a condition of load_eligible: true")
+	var approved listFlag
+	flags.Var(&approved, "approved-unit", "the `id` of a unit that a person approved for the agents that read this render; may be repeated")
 	rootDir := flags.String("root", "", "the `directory` that holds the manifest and the manifests it includes (default: the directory of the manifest)")
 	outFile := flags.String("out", "", "write the render to this `file` (default: standard output)")
 	checkFile := flags.String("check", "", "compare the render with this `file` and exit with 1 when it differs")
@@ -194,7 +200,7 @@ func runRender(app *App, flags *flag.FlagSet, args []string) int {
 	ctx, cancel := interruptContext()
 	defer cancel()
 	in := render.Input{Manifest: checked.m, Decision: decision, Root: root, ManifestPath: name, AllowlistName: allowlistName,
-		Options: render.Options{AsOf: instant, SensitivityMax: *sensitivity, RequireUnitHashes: *hashes}}
+		Options: render.Options{AsOf: instant, SensitivityMax: *sensitivity, ApprovedUnits: approved, RequireUnitHashes: *hashes}}
 	if decision.ServingAllowed() && composed.Needed(checked.m) {
 		in.Composition = composed.Compose(ctx, root, name, data)
 		for _, d := range in.Composition.Diagnostics {

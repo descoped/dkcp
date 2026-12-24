@@ -46,6 +46,10 @@ func (c *Catalog) Read(ctx context.Context, ref mcpserver.UnitRef, limit int64) 
 		}
 		return none, err
 	}
+	if !c.model.LoadLimits(u).MayLog() {
+		// no-logging: the usage log is a persistent log (SPEC.md §3.5).
+		return mcpserver.Content{Data: data}, nil
+	}
 	event := usage.Event{Type: usage.GetUnit, UnitID: ref.Unit, ManifestTokenTotal: usage.Int(c.tokens)}
 	if n, ok := u.Hints.Value().TokenEstimate.Get(); ok {
 		event.TokenEstimate = &n

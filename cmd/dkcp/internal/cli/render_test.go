@@ -92,6 +92,28 @@ func TestRenderJSON(t *testing.T) {
 	}
 }
 
+// A unit that needs the approval of a person is a pointer until --approved-unit names it.
+func TestRenderApprovedUnit(t *testing.T) {
+	keys := renderProject(t)
+	writeFile(t, "knowledge.yaml", strings.Replace(renderManifest, "audience: [agent]\n", "audience: [agent]\n    authority: {read: requires_approval}\n", 1))
+	if code, _, errOut := run(t, "sign", "--key", "key.pem", "--key-id", "acme-2026"); code != ExitOK {
+		t.Fatal(errOut)
+	}
+	args := []string{"render", "--allowlist", keys, "--origin", "github.com/acme/handbook"}
+	code, out, _ := run(t, args...)
+	if code != ExitOK || strings.Contains(out, "load_eligible: true") || !strings.Contains(out, string(diag.UnitApprovalRequired)) {
+		t.Errorf("exit %d\n%s", code, out)
+	}
+	code, out, _ = run(t, append(args, "--approved-unit", "guide")...)
+	if code != ExitOK || strings.Count(out, "load_eligible: true") != 1 || !strings.Contains(out, `approved_units: ["guide"]`) {
+		t.Errorf("exit %d\n%s", code, out)
+	}
+	code, out, errOut := run(t, append(args, "--approved-unit", "guides")...)
+	if code != ExitUsage || out != "" || !strings.Contains(errOut, "["+string(diag.RenderOptionInvalid)+"]") {
+		t.Errorf("exit %d, stdout %q, stderr %q", code, out, errOut)
+	}
+}
+
 // Without an allowlist and an origin the signature is by an unknown key: the tier is known and no unit is eligible.
 func TestRenderWithoutAllowlist(t *testing.T) {
 	renderProject(t)

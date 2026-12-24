@@ -156,6 +156,9 @@ const (
 	// WarnAttestationNotVerified says the server saw that a credential was
 	// presented and did not verify it: a protocol step, not access control.
 	WarnAttestationNotVerified = "attestation_not_verified"
+	// WarnRestrictionsApply says that the unit has processing restrictions,
+	// such as no-ai-training, which whoever loads its content has to respect.
+	WarnRestrictionsApply = "restrictions_apply"
 	// WarnTemporalFilterBypassed says include_all_temporal returned units
 	// that may be outside their validity window.
 	WarnTemporalFilterBypassed = "temporal_filter_bypassed"

@@ -7,6 +7,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/descoped/dkcp/diag"
+	"github.com/descoped/dkcp/manifest"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
@@ -255,6 +257,63 @@ func gateRows() []gateRow {
 		{name: "kind: schema is content",
 			setup: func(u *Unit, _ *fakeCatalog, _ *Config) { u.Kind = "schema" },
 			want:  want{list: true, index: true, search: true}},
+
+		// The author's own limits on loading.
+		{name: "load: denied",
+			setup: func(u *Unit, _ *fakeCatalog, _ *Config) { u.Load.Denied = true },
+			want:  refused(string(diag.UnitReadDenied))},
+		{name: "load: no statement of the operator lifts a denial",
+			setup: func(u *Unit, _ *fakeCatalog, cfg *Config) {
+				u.Load = manifest.LoadLimits{Denied: true, NeedsApproval: true, Restrictions: []string{"no-logging"}}
+				cfg.ApprovedUnits, cfg.RespectedRestrictions = []string{targetID}, []string{"no-logging"}
+				cfg.Credential = CredentialPresented
+			},
+			want: refused(string(diag.UnitReadDenied))},
+		{name: "load: an approval is needed",
+			setup: func(u *Unit, _ *fakeCatalog, cfg *Config) {
+				u.Load.NeedsApproval = true
+				cfg.ApprovedUnits = []string{plainID}
+			},
+			want: refused(string(diag.UnitApprovalRequired))},
+		{name: "load: there is no wildcard for an approval",
+			setup: func(u *Unit, _ *fakeCatalog, cfg *Config) {
+				u.Load.NeedsApproval = true
+				cfg.ApprovedUnits = []string{"*"}
+			},
+			want: refused(string(diag.UnitApprovalRequired))},
+		{name: "load: approved by the operator",
+			setup: func(u *Unit, _ *fakeCatalog, cfg *Config) {
+				u.Load.NeedsApproval = true
+				cfg.ApprovedUnits = []string{targetID}
+			},
+			want: want{list: true, index: true, search: true}},
+		{name: "load: an approval is for a unit of the primary manifest", sub: true,
+			setup: func(u *Unit, _ *fakeCatalog, cfg *Config) {
+				u.Load.NeedsApproval = true
+				cfg.ApprovedUnits = []string{targetID}
+			},
+			want: refused(string(diag.UnitApprovalRequired))},
+		{name: "load: a restriction nobody cleared",
+			setup: func(u *Unit, _ *fakeCatalog, cfg *Config) {
+				u.Load.Restrictions = []string{"no-external-llm", "no-logging"}
+				cfg.RespectedRestrictions = []string{"no-logging"}
+			},
+			want: refused(string(diag.UnitRestrictionNotCleared))},
+		{name: "load: every restriction is respected",
+			setup: func(u *Unit, _ *fakeCatalog, cfg *Config) {
+				u.Load.Restrictions = []string{"no-external-llm", "no-logging"}
+				cfg.RespectedRestrictions = []string{"no-logging", "no-external-llm"}
+			},
+			want: want{list: true, index: true, search: true}},
+		{name: "load: no-ai-training does not limit reading",
+			setup: func(u *Unit, _ *fakeCatalog, _ *Config) { u.Load.Restrictions = []string{"no-ai-training"} },
+			want:  want{list: true, index: true, search: true}},
+		{name: "load: a denial comes before the credential",
+			setup: func(u *Unit, _ *fakeCatalog, cfg *Config) {
+				u.Load.Denied, u.Access = true, "restricted"
+				cfg.Credential = CredentialPresented
+			},
+			want: refused(string(diag.UnitReadDenied))},
 
 		// Restricted access.
 		{name: "restricted: no credential check configured",

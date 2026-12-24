@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"time"
+
+	"github.com/descoped/dkcp/manifest"
 )
 
 // Catalog is the port between the server and the rest of dkcp: the parser,
@@ -212,6 +214,9 @@ type Unit struct {
 	// compliance.sensitivity, else empty for undeclared.
 	Sensitivity string
 	Deprecated  bool
+	// Load is what the author says against an agent that loads the content,
+	// from manifest.LoadLimits, with the root defaults.
+	Load manifest.LoadLimits
 	// TokenEstimate is hints.token_estimate, or nil when not declared.
 	TokenEstimate *int
 	// SummaryUnit is hints.summary_unit, or empty.

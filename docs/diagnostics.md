@@ -15,7 +15,7 @@ beside it may. Tests, CI scripts and other programs match the code.
   in [`spec-findings.md`](spec-findings.md).
 - Two packages may use one word for the same thing; such a code is listed under each.
 
-760 codes in 20 packages.
+764 codes in 20 packages.
 
 ## Reading and validating a manifest
 
@@ -249,10 +249,13 @@ The diagnostics of `dkcp validate`, from the packages `document`, `manifest` and
 | `render_cancelled` | error | The context of the render ended before every unit was judged. |  |
 | `unit_tier_below_trusted` | info | The manifest is not trusted, so no unit is eligible for standing context (SPEC §16.2). | SPEC §16.2 |
 | `unit_hash_required` | info | Eligibility needs a verified content hash and the unit declares none (SPEC §4.21.2, C14). | SPEC §4.21.2 |
+| `unit_read_denied` | info | The author lets no agent load the content: authority.read is denied, indexing is none or denies read, or delegation.max_depth is 0; or one of these fields cannot be read (SPEC §4.17, §4.6c, §3.4). The MCP server refuses the content with the same code. | SPEC §4.17, §4.6c, §3.4 |
+| `unit_approval_required` | info | A person must approve before an agent loads the content, and no operator stated that one did: authority.read is requires_approval, delegation.human_in_the_loop.required is true, or the restriction human-approval-required is there; or one of these fields cannot be read (SPEC §4.17, §3.4, §3.5). The MCP server refuses the content with the same code. | SPEC §4.17, §3.4, §3.5 |
+| `unit_restriction_not_cleared` | info | The unit has a processing restriction, such as no-external-llm, and no operator stated that the environment respects it; or the list of restrictions cannot be read (SPEC §3.5, §14.1). The MCP server refuses the content with the same code. | SPEC §3.5, §14.1 |
 | `unit_deprecated` | info | The unit is deprecated, or its deprecated field cannot be read (SPEC §4.13). | SPEC §4.13 |
 | `unit_outside_validity` | info | The unit is not valid at the instant of the render, or its validity window cannot be read (SPEC §4.22). | SPEC §4.22 |
 | `unit_validity_not_judged` | info | The unit, or the unit that supersedes it, has a validity window and the render was given no instant. |  |
-| `unit_superseded` | info | The unit that this unit names in superseded_by is active (SPEC §4.22). | SPEC §4.22 |
+| `unit_superseded` | info | The unit that this unit names in superseded_by is active, or the name cannot be read (SPEC §4.22). | SPEC §4.22 |
 | `unit_sensitivity_not_cleared` | info | The unit is confidential or restricted, or its sensitivity cannot be read, and the consumer set no sensitivity ceiling that admits it (SPEC §4.12). | SPEC §4.12 |
 | `unit_include_unverified` | info | The unit comes from an included manifest whose bytes are not pinned by a verified hash or signer (SPEC §3.11, C17). | SPEC §3.11 |
 | `unit_include_grant` | info | The unit is a skill or a playbook of an included manifest; a grant counts only in the manifest that is signed. |  |
@@ -880,6 +883,7 @@ Refusals and warnings of `dkcp mcp`, in a tool result, an HTTP response or a sta
 | `content_type_unsupported` | - | CodeContentTypeUnsupported answers, with status 415, a request whose body is not application/json. |  |
 | `bad_request` | - | CodeBadRequest answers, with status 400, a request whose headers the transport does not accept, such as Accept or MCP-Protocol-Version. |  |
 | `attestation_not_verified` | warning | WarnAttestationNotVerified says the server saw that a credential was presented and did not verify it: a protocol step, not access control. |  |
+| `restrictions_apply` | warning | WarnRestrictionsApply says that the unit has processing restrictions, such as no-ai-training, which whoever loads its content has to respect. |  |
 | `temporal_filter_bypassed` | warning | WarnTemporalFilterBypassed says include_all_temporal returned units that may be outside their validity window. |  |
 | `unknown_argument` | warning | WarnUnknownArgument says the client sent an argument the tool does not declare; it was ignored. |  |
 | `source_trust_lower` | warning | WarnSourceTrustLower says a unit is from a manifest whose trust tier is below that of the primary manifest. |  |
