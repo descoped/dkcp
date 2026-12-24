@@ -39,7 +39,10 @@ import (
 //   - compliance: a regulation or a restriction removed, or any change to a
 //     declared data_residency list;
 //   - not_for_strict: switched off, and while it is on, an entry of not_for
-//     removed: an entry then keeps the unit out of a result (SPEC §4.20);
+//     removed: an entry then keeps the unit out of a result (SPEC §4.20). In
+//     this list and in the three of compliance, an entry that could not be read
+//     counts as removed: nobody knows what it was, so the new list cannot be
+//     shown to have it;
 //   - freshness_policy: a higher max_age_days, or none where there was one,
 //     and a weaker on_stale (block, degrade, warn);
 //   - temporal: a bound of the validity window removed or moved outwards, or
@@ -97,7 +100,7 @@ func widened(before, after *manifest.Unit, written func(names ...string) bool) [
 	if written("not_for", "not_for_strict") && before.NotForStrict.Or(false) {
 		if !after.NotForStrict.Or(false) {
 			out = append(out, "not_for_strict")
-		} else if written("not_for") && lacks(after.NotFor.Value(), before.NotFor.Value()) {
+		} else if written("not_for") && removed(before.NotFor, after.NotFor) {
 			out = append(out, "not_for")
 		}
 	}
@@ -220,14 +223,14 @@ func widerDelegation(was, now manifest.Delegation) []string {
 // counts. The sensitivity is judged with the other fields that state one.
 func widerCompliance(was, now manifest.Compliance) []string {
 	var out []string
-	if lacks(now.Regulations.Value(), was.Regulations.Value()) {
+	if removed(was.Regulations, now.Regulations) {
 		out = append(out, "compliance.regulations")
 	}
-	if lacks(now.Restrictions.Value(), was.Restrictions.Value()) {
+	if removed(was.Restrictions, now.Restrictions) {
 		out = append(out, "compliance.restrictions")
 	}
-	if regions := was.DataResidency.Value(); len(regions) > 0 &&
-		(lacks(now.DataResidency.Value(), regions) || lacks(regions, now.DataResidency.Value())) {
+	if removed(was.DataResidency, now.DataResidency) ||
+		len(was.DataResidency.Value()) > 0 && lacks(was.DataResidency.Value(), now.DataResidency.Value()) {
 		out = append(out, "compliance.data_residency")
 	}
 	return out
@@ -265,6 +268,12 @@ func staleRank(v string) int {
 		return 2
 	}
 	return 0
+}
+
+// removed reports whether a list that limits lost an entry: one that now does
+// not have, or one that could not be read before the override replaced it.
+func removed(was, now manifest.Opt[[]string]) bool {
+	return was.IsInvalid() || was.Dropped() > 0 || lacks(now.Value(), was.Value())
 }
 
 // lacks reports whether list is missing an entry of want.
@@ -362,15 +371,18 @@ var uncompared = []string{
 
 // replacedBounds names the fields of uncompared that the unit declared, or
 // took from the root of its manifest, and that an override replaced. Whether
-// the new value is wider is not judged here. The conditions of a visibility
-// block are named also where the unit had no such block, because a condition
+// the new value is wider is not judged here.
+//
+// Three are named also where the unit had none, because there absence is the
+// strictest value: nothing is allowed without an action_scope (SPEC §4.3a), a
+// playbook without steps does nothing, and a condition of a visibility block
 // can grant.
 func replacedBounds(before, after *manifest.Unit, written func(names ...string) bool) []string {
 	declared := map[string]bool{
-		"action_scope":          !before.ActionScope.IsAbsent(),
+		"action_scope":          true,
 		"authority_level":       !before.AuthorityLevel.IsAbsent(),
 		"charter":               !before.Charter.IsAbsent(),
-		"steps":                 !before.Steps.IsAbsent(),
+		"steps":                 true,
 		"visibility":            !before.Visibility.IsAbsent() || !after.Visibility.Value().Conditions.IsAbsent(),
 		"auth":                  !before.Auth.IsAbsent(),
 		"auth_scope":            !before.AuthScope.IsAbsent(),

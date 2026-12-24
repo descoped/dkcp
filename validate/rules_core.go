@@ -18,24 +18,15 @@ func checkRoot(c *checker) {
 	m := c.m
 	root := atBlock(m.Block)
 
-	if project, ok := m.Project.Get(); !ok || blank(project) {
-		c.errorf(diag.ProjectMissing, at(m.Project).or(root), field("project"), "the project field is absent or empty")
-	}
-
-	// A manifest that includes others may leave out its own units: its
-	// units come from the includes, and the rule is judged on the composed
-	// manifest (finding K18).
-	composes := len(m.Composition.Value().Includes.Value()) > 0
-	switch {
-	case composes && (m.Units.IsAbsent() || (m.Units.IsSet() && len(c.units) == 0 && m.Units.Dropped() == 0)):
-	case !m.Units.IsSet():
-		c.errorf(diag.UnitsMissing, at(m.Units).or(root), field("units"), "the units field is absent or is not a list")
-	case len(c.units) == 0 && m.Units.Dropped() == 0:
-		c.errorf(diag.UnitsEmpty, at(m.Units), field("units"), "the units list is empty; a manifest declares at least one unit")
+	for _, d := range m.Missing() {
+		c.errorf(d.Code, pos{d.Line, d.Column}, field(d.Path), "%s", d.Message)
 	}
 	// An empty mapping in the list is a unit with no id, which is an error;
-	// an entry that is not a mapping at all declares no more than that.
-	c.malformedEntries(m.Units, field("units"), "a unit is a mapping with id, path and intent")
+	// an entry that is not a mapping at all declares no more than that. A list
+	// with no readable entry is reported above.
+	if len(c.units) > 0 {
+		c.malformedEntries(m.Units, field("units"), "a unit is a mapping with id, path and intent")
+	}
 
 	// Any version is processed with the rules implemented here; an unknown
 	// or absent one is only reported (finding S2).

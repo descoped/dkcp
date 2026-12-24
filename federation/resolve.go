@@ -1116,9 +1116,12 @@ func (w *walk) accept(s *Source, index int, data []byte, resolved State) {
 		}
 		return
 	}
-	if d, lacks := lacking(m); lacks {
-		s.State, s.Cause, s.Detail = StateMalformed, string(d.Code), d.Message
-		s.Diagnostics = append(s.Diagnostics, d)
+	// A server that answers with some other document must not read as a
+	// manifest that has nothing to say. The other errors of validation are
+	// left to the caller.
+	if missing := m.Missing(); len(missing) > 0 {
+		s.State, s.Cause, s.Detail = StateMalformed, string(missing[0].Code), missing[0].Message
+		s.Diagnostics = append(s.Diagnostics, missing...)
 		return
 	}
 	if len(m.Units.Value()) > w.lim.MaxUnits {
@@ -1145,36 +1148,6 @@ func (w *walk) accept(s *Source, index int, data []byte, resolved State) {
 		})
 	}
 	s.Manifest, s.State, s.Detail = m, resolved, ""
-}
-
-// lacking reports what a parsed document lacks to be a manifest: a project,
-// and at least one unit unless it includes other manifests (finding K18).
-// SPEC §7 has a parser reject a file without them. A server that answers
-// with some other document must not read as a manifest that has nothing to
-// say. The rules and the codes are those of package validate; the other
-// errors of validation are left to the caller.
-func lacking(m *manifest.Manifest) (diag.Diagnostic, bool) {
-	d := diag.Diagnostic{Severity: diag.SeverityError}
-	units := m.Units.Value()
-	switch {
-	case strings.TrimSpace(m.Project.Value()) == "":
-		d.Code, d.Path, d.Message = diag.ProjectMissing, "project", "the project field is absent or empty"
-		d.Line, d.Column = m.Project.Pos()
-	case len(units) > 0:
-		return diag.Diagnostic{}, false
-	case m.Units.Dropped() > 0:
-		d.Code, d.Path, d.Message = diag.ListEntryMalformed, "units", "no entry of the units list can be read"
-	case !m.Units.IsInvalid() && len(m.Composition.Value().Includes.Value()) > 0:
-		return diag.Diagnostic{}, false
-	case !m.Units.IsSet():
-		d.Code, d.Path, d.Message = diag.UnitsMissing, "units", "the units field is absent or is not a list"
-	default:
-		d.Code, d.Path, d.Message = diag.UnitsEmpty, "units", "the units list is empty"
-	}
-	if d.Path == "units" {
-		d.Line, d.Column = m.Units.Pos()
-	}
-	return d, true
 }
 
 // includes reports whether the manifest takes units from others: it has a

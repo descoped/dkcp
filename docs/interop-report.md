@@ -721,9 +721,9 @@ the units.
 **Not compared**, with the reason:
 
 - The case has a malformed pin, which is not an ordinary input: `integrity-unreadable-pin-fails` (not asked).
-- The case has a value of the wrong type, which is not an ordinary input:
-  `override-with-an-unreadable-description-ignored` (not asked), `override-with-an-unreadable-limit-refused` (not
-  asked), `unit-that-is-no-mapping-refused` (not asked).
+- The case has a value of the wrong type, which is not an ordinary input: `override-replaces-an-unreadable-exclusion`
+  (not asked), `override-with-an-unreadable-description-ignored` (not asked),
+  `override-with-an-unreadable-limit-refused` (not asked), `unit-that-is-no-mapping-refused` (not asked).
 - The case has an include with contradicting pins, which is not an ordinary input: `integrity-one-pin-fails` (not
   asked).
 - The case is about a root requirement, which the compared output does not show: `attestation-same-statement-kept` (not
@@ -732,12 +732,15 @@ the units.
   `ceiling-stated-sensitivity-before-root-compliance` (not asked), `ceiling-stated-sensitivity-before-root-visibility`
   (not asked), `ceiling-unreadable-sensitivity-stays-unknown` (not asked), `override-visibility-lowers-the-ceiling` (not
   asked).
-- The case is about a warning, which the compared output does not show: `override-removes-a-successor` (not asked),
+- The case is about a warning, which the compared output does not show: `governing-manifest-not-carried` (not asked),
+  `override-gives-a-scope-and-steps` (not asked), `override-removes-a-successor` (not asked),
   `root-statements-of-a-manifest-in-the-middle` (not asked).
 - The case is about external_depends_on, which the compared output does not show:
   `external-dependency-of-an-override-dropped` (not asked).
 - The case sets an option of dkcp: `integrity-failed-include-kept-as-pointer` (not asked),
   `integrity-failed-include-not-kept-without-prefix` (not asked).
+- The included file is no manifest, which is not an ordinary input: `included-file-without-project-refused` (not asked),
+  `included-file-without-units-refused` (not asked).
 - The path has a colon, which is not an ordinary input: `path-with-a-colon-stays-a-file` (not asked).
 - The refusal is about a root requirement, which the compared output does not show: `attestation-other-key-set-refused`
   (not asked), `attestation-other-providers-refused` (not asked), `attestation-required-by-a-manifest-in-the-middle`

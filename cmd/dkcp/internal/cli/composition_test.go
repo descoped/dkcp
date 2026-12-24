@@ -125,7 +125,7 @@ func TestQueryCompositionCases(t *testing.T) {
 			}
 		})
 	}
-	if ran != 66 || refused != 23 || unstated != 1 || compared != 23 {
+	if ran != 71 || refused != 25 || unstated != 1 || compared != 23 {
 		t.Errorf("%d cases ran, %d refused, %d without a statement, %d compared; find out why the numbers changed", ran, refused, unstated, compared)
 	}
 }

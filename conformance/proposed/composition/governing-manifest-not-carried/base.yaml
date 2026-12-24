@@ -1,0 +1,12 @@
+kcp_version: "0.34"
+project: base
+manifests:
+  - id: policy
+    url: "https://policy.example.com/knowledge.yaml"
+    relationship: Governs
+units:
+  - id: alpha
+    path: alpha.md
+    intent: "What is alpha?"
+    scope: global
+    audience: [agent]

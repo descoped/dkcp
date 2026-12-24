@@ -21,7 +21,7 @@ checked is treated as the restrictive case.
 
 | # | Finding | Chosen | Relation |
 |---|---|---|---|
-| K1 | The suite has no fixture for composition | A case format and 68 cases | adds to C1, C2 |
+| K1 | The suite has no fixture for composition | A case format and 73 cases | adds to C1, C2 |
 | K2 | The prefix separator is `:` in the spec and `/` in RFC-0014; `as` has no grammar; a prefixed id is outside the id pattern | `:`; the id pattern for `as`; prefixes stack | adds to P5 |
 | K3 | References inside an included manifest under a prefix | Every reference to a unit id takes the prefix; aliases do not, and a collision of aliases is reported | new |
 | K4 | A collision between two includes: silent or not, and where the winner stands | Later wins, a warning, the later position; a diamond is silent | answers RFC-0014 open question 3 |
@@ -57,11 +57,11 @@ checked is treated as the restrictive case.
   `integrity` and recursion at Level 2, and C15 and C17 (`SPEC.md:4755-4760`, `:4767-4772`) are conformance
   requirements. None has a test in the suite.
 - **What dkcp does.** `TestConformanceUpstreamComposition` finds every upstream fixture with a root composition
-  block and asserts the totals: 0 passed, 0 failed, 0 skipped. `conformance/proposed/composition/` holds 68 cases
+  block and asserts the totals: 0 passed, 0 failed, 0 skipped. `conformance/proposed/composition/` holds 73 cases
   in a directory-per-case format that keeps the keys of the validation pairs (`valid`, `unit_count`, `values`,
   `warnings`), so a runner that composes before it validates can run them.
 - **Rule.** R4: every MUST a test.
-- **Proposed spec change.** Adopt the format and the nine cases that pin the text as it is; decide the 57 open
+- **Proposed spec change.** Adopt the format and the nine cases that pin the text as it is; decide the 62 open
   ones and the two that depart from the text (K15).
 - **Cases.** `order-includes-overrides-excludes-local`, `override-replaces-field-and-inherits`,
   `override-and-exclude-of-unknown-id-warn`.
@@ -194,14 +194,16 @@ checked is treated as the restrictive case.
   not named. `external_depends_on` of an included
   unit, or written by an override of an included manifest, is dropped with the warning
   `composition_external_dropped`: the id it uses could name another manifest in
-  the composing file.
+  the composing file. The `manifests` block is named when an entry has the relationship `governs`, or one that is
+  misspelt or cannot be read, or when the block cannot be read: a governing manifest can put a floor on the units
+  (C21, FD13), and the other relationships bind nothing.
 - **Rule.** R3: attestation is a gate on restricted units, and dropping it opens them. The audit flags and the
   authority ceilings are not gates this package can transfer, so they are reported and not guessed.
 - **Proposed spec change.** Say what composition does with each root block. At the least: "A composing manifest
   MUST state every `agent_requirements` and `audit` requirement of the manifests it includes; a validator MUST
   reject a composition that drops one."
 - **Cases.** `attestation-requirement-lost`, `attestation-requirement-kept`, `root-statements-not-carried`,
-  `external-dependency-of-an-override-dropped`.
+  `external-dependency-of-an-override-dropped`, `governing-manifest-not-carried`.
 
 ### K8. Overrides: what a field is, and widening
 
@@ -225,6 +227,9 @@ checked is treated as the restrictive case.
   (`action_scope`, `authority_level`, `charter`, `steps`, `visibility`, `auth`, `auth_scope`,
   `requires_capabilities`, `content_hash`, `validated`) is named in the same warning without a verdict: a scope, a
   level, a list of conditions, a list of methods and a digest have no order that composition can compare.
+  `action_scope` and `steps` are named also where the unit had none, because a unit without them may do nothing. An
+  entry of a strict `not_for` or of a `compliance` list that could not be read counts as removed when the list is
+  replaced.
   `TestEveryUnitFieldIsClassified` fails for a unit field that is neither compared, nor named this way, nor listed
   as describing with a reason.
 - **Rule.** The text allows it, and refusing it would protect nothing: the composing author can write a local unit
@@ -440,13 +445,15 @@ checked is treated as the restrictive case.
   directly in the file", while `SPEC.md:1286` puts includes at Level 1.
 - **What dkcp does.** A manifest with at least one include may leave out `units` or write an empty list: the
   validator does not report `units_missing` or `units_empty` for it. The rule is judged on the composed manifest,
-  which is invalid when it has no units.
+  which is invalid when it has no units. An included file without `project`, or with neither units nor includes, is
+  refused (`composition_source_invalid`), as `SPEC.md:3695-3700` has a parser reject it and as federation does (FD19).
 - **Rule.** The purpose stated in `SPEC.md:1201-1204`: sharing a base without copying. A regional manifest that
   only includes, overrides and excludes is the plainest use of it.
 - **Proposed spec change.** "`units` MAY be absent when `composition.includes` is not empty. The composed manifest
   MUST have at least one unit." Drop the "silently ignore" sentence of the RFC, or keep it and take composition
   out of Level 1.
-- **Case.** `includes-only-no-local-units`.
+- **Cases.** `includes-only-no-local-units`, `included-file-without-units-refused`,
+  `included-file-without-project-refused`.
 
 ### K19. The computed root hints after composition
 

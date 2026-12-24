@@ -666,3 +666,15 @@ What an author says against loading a unit now holds wherever content is handed 
   read whatever it answers.
 - 10 proposed cases for federated queries (`conformance/proposed/federation/`), two federation vectors, and the findings
   FD27 to FD32, CL19 and CL20.
+Corrections after a review of `validate` and `compose`:
+
+- `compose`: an included file without `project`, or with neither units nor includes, is refused
+  (`composition_source_invalid`). It was read as a manifest with no units, so a misspelt `units` lost them in silence.
+- `compose`: an override that gives a unit an `action_scope` or `steps` it did not have is reported
+  (`composition_override_widens`), and so is one that replaces a strict `not_for` or a list of `compliance` with an entry
+  that could not be read.
+- `compose`: the lost `manifests` block of an included manifest is named (`composition_root_not_carried`) when an entry
+  has the relationship `governs`, a misspelt one or one that cannot be read.
+- `manifest`: `Manifest.Missing`, what a file lacks to be a manifest, is the one rule for `validate`, `compose` and
+  `federation`. `ManifestRef.MayGovern` and `IsManifestRelationship` are new.
+- 5 more proposed composition cases.

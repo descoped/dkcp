@@ -155,11 +155,16 @@ func TestRelationFailSafe(t *testing.T) {
 		if c.written != "" {
 			entry = ref("a", c.written)
 		}
-		d, err := Declare(parse(t, doc("hub", entry)), DeclareOptions{At: day})
+		m := parse(t, doc("hub", entry))
+		d, err := Declare(m, DeclareOptions{At: day})
 		if err != nil {
 			t.Fatal(err)
 		}
 		got := d.Entries[0]
+		// Composition asks the entry itself (manifest.ManifestRef).
+		if may := m.Manifests.Value()[0].MayGovern(); may != c.mayGovern {
+			t.Errorf("%q: the entry may govern: %v, want %v", c.written, may, c.mayGovern)
+		}
 		if got.Relation != c.want || got.Relation.Governs() != c.governs || got.Relation.MayGovern() != c.mayGovern {
 			t.Errorf("%q: relation %q governs %v may govern %v; want %q %v %v", c.written,
 				got.Relation, got.Relation.Governs(), got.Relation.MayGovern(), c.want, c.governs, c.mayGovern)

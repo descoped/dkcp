@@ -1,0 +1,17 @@
+{
+  "valid": true,
+  "unit_count": 1,
+  "codes": [
+    "composition_root_not_carried"
+  ],
+  "_finding": [
+    "K7",
+    "FD13"
+  ],
+  "_spec": [
+    "SPEC.md:774",
+    "SPEC.md:4798-4801"
+  ],
+  "_open": true,
+  "_note": "A manifest that governs another can put an attestation floor on it (C21). The manifests block of an included manifest is not carried, so whoever reads the composed manifest never looks for the floor. Proposed: the block is named in a warning. The value here is misspelt: SPEC.md:778 has a consumer ignore it, but nobody can tell that the author did not mean `governs`, so it is named too (FD13). A block whose entries all have another relationship is not named."
+}

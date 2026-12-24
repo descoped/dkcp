@@ -1,0 +1,12 @@
+{
+  "error": "composition_source_invalid",
+  "_finding": [
+    "K18",
+    "FD19"
+  ],
+  "_spec": [
+    "SPEC.md:3695-3700"
+  ],
+  "_open": true,
+  "_note": "The key of base.yaml is `unit`, not `units`. §7 has a parser reject a manifest whose units field is absent or empty; §3.11 does not say so for an included one. Read as a manifest with no units, alpha is missing from the result and nothing says so. Proposed: the include is refused, as §7 refuses the file. An included manifest that has includes of its own needs no units (K18)."
+}

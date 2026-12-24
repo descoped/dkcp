@@ -38,7 +38,9 @@ var unitValues = map[string][]string{
 	"kind":                  {"knowledge", "skill", "service", "novel", "[x]"},
 	"load_eligible":         {"true", "false", "maybe"},
 	"deprecated":            {"true", "false", "maybe"},
-	"not_for":               {"[x, y]", "[x]", "word"},
+	"not_for":               {"[x, y]", "[x]", "word", "[x, [y]]"},
+	"action_scope":          {"{tools: [git]}", "{}", "{tools: git}"},
+	"steps":                 {"[{id: one, uses: b}]", "[]", "run"},
 	"not_for_strict":        {"true", "maybe"},
 	"triggers":              {"[one, ONE, two]", "word"},
 	"requires_capabilities": {"[x]", "admin"},
@@ -233,6 +235,9 @@ func TestUnreportedOverrideLoosensNothing(t *testing.T) {
 		flag("strict", un.IsNotForStrict())
 		flag("capabilities", !un.RequiresCapabilities.IsAbsent())
 		flag("deprecated", un.IsDeprecated())
+		flag("no scope", un.ActionScope.IsAbsent())
+		flag("no steps", un.Steps.IsAbsent())
+		flag("unreadable exclusion", un.IsNotForStrict() && (un.NotFor.IsInvalid() || un.NotFor.Dropped() > 0))
 		return out
 	}
 	rng := rand.New(rand.NewSource(23))

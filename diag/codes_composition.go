@@ -35,7 +35,8 @@ const (
 	// read, or is not a regular file.
 	CompositionSourceUnreadable Code = "composition_source_unreadable"
 	// CompositionSourceInvalid (error): the bytes of a source cannot be read
-	// as a manifest.
+	// as a manifest, or an included file has no project, or neither units nor
+	// includes (SPEC §7).
 	CompositionSourceInvalid Code = "composition_source_invalid"
 	// CompositionEntryMalformed (error): an include has no source, an
 	// override or an exclude has no id, an entry of one of the three lists
@@ -90,7 +91,9 @@ const (
 	// writes a bound whose values have no order to compare
 	// (action_scope, authority_level, charter, steps, visibility, auth,
 	// auth_scope, requires_capabilities, content_hash, validated) where the
-	// unit had one, or conditions of visibility where it had none.
+	// unit had one, or an action_scope, steps or conditions of visibility
+	// where it had none. A list that limits and that could not be read in full
+	// counts as more permissive once it is replaced.
 	CompositionOverrideWidens Code = "composition_override_widens"
 	// CompositionExcludeReferenced (warning): an excluded unit is still
 	// named by a unit or a relationship of the composed manifest.
@@ -105,8 +108,11 @@ const (
 	// CompositionRootNotCarried (warning): an included manifest that
 	// declares or passes on a unit of the result has a root block that binds
 	// an agent, or relates its units to other manifests, and has no place on
-	// a unit; the composed manifest does not carry it. Also: relationships
-	// that cannot be read are not carried. Also: the composing manifest declares a computed root hint
+	// a unit; the composed manifest does not carry it. The manifests block is
+	// named when an entry has the relationship governs, or one that is
+	// misspelt or cannot be read, or when the block cannot be read. Also:
+	// relationships that cannot be read are not carried. Also: the composing
+	// manifest declares a computed root hint
 	// (unit_count, total_token_estimate, has_summaries, has_chunks) that
 	// does not hold for the composed manifest, and the value is dropped.
 	CompositionRootNotCarried Code = "composition_root_not_carried"

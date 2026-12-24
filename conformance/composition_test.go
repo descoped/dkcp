@@ -102,7 +102,7 @@ const proposedCompositionDir = "proposed/composition"
 // pass.
 const (
 	wantProposedCompositionPassed        = 9
-	wantProposedCompositionOpenAgreeing  = 57
+	wantProposedCompositionOpenAgreeing  = 62
 	wantProposedCompositionDeparting     = 2
 	wantProposedCompositionOpenDiffering = 0
 	wantProposedCompositionFailed        = 0

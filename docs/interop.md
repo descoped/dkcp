@@ -166,7 +166,7 @@ argument, and lists the ones the tool's own input schema (from `tools/list`) doe
 | `values` (144) | every validation input but the generated one |
 | `signature` (88) | upstream's EdDSA and hybrid vectors, its envelope parsing vectors, the serving cases of `conformance/proposed`, the signature of upstream's own manifest, and `testdata/interop/signed/`: five small manifests signed once with `dkcp sign` and `kcp sign`, whose private keys were not kept |
 | `digest` (33) | the vectors of `conformance/proposed/vectors/content-hash` that expect a digest and hold no symbolic link |
-| `composition` (46) | the cases of `conformance/proposed/composition`, less 22 that are not asked; `NotAskedCompositions` has the reason for each, and so has the report |
+| `composition` (46) | the cases of `conformance/proposed/composition`, less 27 that are not asked; `NotAskedCompositions` has the reason for each, and so has the report |
 
 ## What is recorded
 

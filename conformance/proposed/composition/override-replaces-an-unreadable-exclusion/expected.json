@@ -1,0 +1,16 @@
+{
+  "valid": true,
+  "unit_count": 1,
+  "codes": [
+    "composition_override_widens"
+  ],
+  "_finding": [
+    "K8",
+    "Q9"
+  ],
+  "_spec": [
+    "SPEC.md:1253"
+  ],
+  "_open": true,
+  "_note": "One entry of the strict not_for cannot be read, so a query leaves alpha out: the entry may match. The override has a list that can be read in full, and alpha is served. Nobody knows which topic was lost. Proposed: a warning, as when an entry that can be read is removed."
+}

@@ -56,9 +56,8 @@ func relationOf(o manifest.Opt[string]) (Relation, string) {
 	if !ok {
 		return RelationUnknown, o.Raw()
 	}
-	switch r := Relation(text); r {
-	case RelationChild, RelationFoundation, RelationGoverns, RelationPeer, RelationArchive:
-		return r, text
+	if manifest.IsManifestRelationship(text) {
+		return Relation(text), text
 	}
 	return RelationUnknown, text
 }
