@@ -814,6 +814,10 @@ The second code review, of the tools:
   when the measurement of `dkcp eval` rises and no case gets worse (`tune_no_gain`, `tune_case_worse`,
   `tune_unwanted_unit`). About one question in three is held out from the model, and the output has the numbers of both
   parts; without two parts nothing is tuned (`tune_too_few_cases`). A changed unit is a draft again (finding SY15).
+- `dkcp tune` and `dkcp eval --scorer hybrid` hold a question back when any case that asks the same names a unit that may
+  not be sent. Before, a second case with that question sent it, and the scorer compared the exact text only.
+- `dkcp tune` works out once for a run which questions may be shown: 3,000 units and 4,000 cases take one second in place of
+  one minute, and an interrupt ends the choice of the units and a measurement. `eval.Run` takes a context.
 - `author`: `Client.Tune`, with the code `question_copied` for a term that copies a question. Core: `sync.NewTuning`,
   `eval.Append`, `Case.HeldOut`, `Report.Part` and `eval.Compare`.
 - `dkcp draft`, `dkcp review` and `dkcp summarize`: a model drafts the fields that take judgement, compares the fields of

@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"context"
 	"errors"
 	"flag"
 	"fmt"
@@ -88,9 +89,9 @@ With --json the output is one JSON document:
 null when no expected unit is among the results, and "first" is null when there
 was no result. With --scorer hybrid the document has "semantic" and "hybrid" too,
 as that of "dkcp query".
-` + hybridHelp + `The questions go in as few calls as they fit in. One whose case names a
-unit that is held back, by the rules of "dkcp index", is not sent; it is answered
-by its words alone (question_held_back). "units_without_similarity" counts the
+` + hybridHelp + `The questions go in as few calls as they fit in. A question is not sent
+when a case that asks it names a unit that may not be sent, by the rules of "dkcp
+draft"; it is answered by its words alone (question_held_back). "units_without_similarity" counts the
 units without a vector and not such questions. When a call fails, nothing is
 measured.
 
@@ -249,7 +250,9 @@ func runEval(app *App, flags *flag.FlagSet, args []string, clock func() time.Tim
 		// the questions are sent after it.
 		ask = askedWith(req, nil)
 	}
-	report, err := eval.Run(q.m, suite, ask)
+	// An interrupt ends the process while the questions are asked.
+	ctx := context.Background()
+	report, err := eval.Run(ctx, q.m, suite, ask)
 	var search *hybridSearch
 	if err == nil && settings != nil {
 		if search, r = openHybrid(app, "eval", path, *rf.rootDir, q, *settings); r != nil {
@@ -260,7 +263,7 @@ func runEval(app *App, flags *flag.FlagSet, args []string, clock func() time.Tim
 		if r != nil {
 			return fail(r, "", nil)
 		}
-		report, err = eval.Run(q.m, suite, askedWith(req, semantic))
+		report, err = eval.Run(ctx, q.m, suite, askedWith(req, semantic))
 	}
 	var invalid *eval.InvalidError
 	var refused *query.Error

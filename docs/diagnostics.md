@@ -206,7 +206,7 @@ The diagnostics of `dkcp validate`, from the packages `document`, `manifest` and
 | `validity_unreadable` | warning | A unit was returned under include_all_temporal and its validity window cannot be read. Such a unit is never active, so no other request returns it. |  |
 | `index_unit_unknown` | warning | The index of the hybrid scorer has vectors for units that the manifest does not have. They are not used. |  |
 | `index_vector_stale` | warning | The intent, the triggers or the summary of units changed after their vectors were made. The vectors are not used, and the units are ranked by their words alone. |  |
-| `question_held_back` | warning | Questions of an evaluation with the hybrid scorer were not sent to the provider, because the manifest speaks against sending a unit that their case names. They were answered by words alone. |  |
+| `question_held_back` | warning | Questions of an evaluation with the hybrid scorer were not sent to the provider, because the manifest speaks against sending a unit that a case with the question names. They were answered by words alone. |  |
 | `composition_cycle` | error | The includes lead back to a manifest that is being resolved (SPEC §3.11). | SPEC §3.11 |
 | `composition_too_deep` | error | A chain of includes is longer than the depth limit. | SPEC §3.11 |
 | `composition_too_many_includes` | error | The manifests of the composition declare more include entries than the limit. | SPEC §3.11 |

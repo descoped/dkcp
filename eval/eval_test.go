@@ -1,6 +1,7 @@
 package eval
 
 import (
+	"context"
 	"errors"
 	"math"
 	"reflect"
@@ -55,7 +56,7 @@ func ask(base query.Request) func(string) (query.Request, *query.Error) {
 
 func measure(t *testing.T, base query.Request, cases string) *Report {
 	t.Helper()
-	r, err := Run(load(t, fruit), parse(t, "cases:\n"+cases), ask(base))
+	r, err := Run(t.Context(), load(t, fruit), parse(t, "cases:\n"+cases), ask(base))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -189,7 +190,7 @@ func TestRunRefusesACaseThatCannotBeRun(t *testing.T) {
   - {id: b, question: apple, expect: [first], not_expect: [other]}
   - {id: c, question: "`+strings.Repeat("a", query.MaxTermLength+1)+`", expect: [first]}
 `)
-	_, err := Run(load(t, fruit), s, ask(query.Request{}))
+	_, err := Run(t.Context(), load(t, fruit), s, ask(query.Request{}))
 	var invalid *InvalidError
 	if !errors.As(err, &invalid) {
 		t.Fatalf("got %v", err)
@@ -215,11 +216,21 @@ func TestRunRefusesACaseThatCannotBeRun(t *testing.T) {
 // Rule: a request that the engine refuses is the error of the engine, with its
 // code: it is about the settings and not about a case.
 func TestRunPassesOnARefusedRequest(t *testing.T) {
-	_, err := Run(load(t, fruit), parse(t, "cases:\n  - {id: a, question: apple, expect: [first]}\n"),
+	_, err := Run(t.Context(), load(t, fruit), parse(t, "cases:\n  - {id: a, question: apple, expect: [first]}\n"),
 		ask(query.Request{SensitivityMax: "secret"}))
 	var refused *query.Error
 	if !errors.As(err, &refused) || refused.Code != query.CodeSensitivityMaxUnknown {
 		t.Errorf("got %v", err)
+	}
+}
+
+// Rule: a run that is cancelled gives no numbers.
+func TestRunStopsWhenTheContextEnds(t *testing.T) {
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	report, err := Run(ctx, load(t, fruit), parse(t, "cases:\n  - {id: a, question: apple, expect: [first]}\n"), ask(query.Request{}))
+	if report != nil || !errors.Is(err, context.Canceled) {
+		t.Errorf("got %v, %v", report, err)
 	}
 }
 

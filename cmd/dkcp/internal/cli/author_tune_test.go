@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"context"
 	"fmt"
 	"os"
 	"runtime"
@@ -9,7 +10,11 @@ import (
 	"testing"
 	"time"
 
+	"github.com/descoped/dkcp/author"
+	"github.com/descoped/dkcp/document"
 	"github.com/descoped/dkcp/eval"
+	"github.com/descoped/dkcp/manifest"
+	"github.com/descoped/dkcp/validate"
 )
 
 // caseLine is one case, in the part of the file that the test wants it in: a
@@ -215,6 +220,82 @@ func TestTuneHoldsBack(t *testing.T) {
 	}
 	if !strings.Contains(request, `\"first\":\"faq\"`) || strings.Contains(request, "What is faq") || strings.Contains(request, "[\\\"treasury") || strings.Contains(request, `\"rivals\"`) {
 		t.Errorf("the request:\n%s", request)
+	}
+}
+
+// Rule: a question that a case with a held-back unit asks goes with no request,
+// also when another case asks the same with another order of words, letter case
+// or punctuation.
+func TestTuneHoldsBackARepeatedQuestion(t *testing.T) {
+	f := model(t)
+	secret := caseLine(t, "secret", "merger with acme", false, "expect: [faq]")
+	question := strings.Split(secret, `"`)[1]
+	repeated := fmt.Sprintf("  - {id: repeated, question: %q, expect: [guide]}\n", strings.ToUpper(question[strings.LastIndex(question, " ")+1:]+", merger with acme?"))
+	tuningProject(t, tuningCases(t)+secret+repeated)
+	writeFile(t, "knowledge.yaml", strings.Replace(readFile(t, "knowledge.yaml"), "x-dkcp-review: changed", "sensitivity: confidential", 1))
+	_, _, errOut := run(t, "tune", "--no-cache")
+	if sent := strings.Join(f.sent(), "\n"); len(f.sent()) != 1 || strings.Contains(strings.ToLower(sent), "merger") || !strings.Contains(sent, "rollout") {
+		t.Errorf("the requests:\n%s", sent)
+	}
+	if !strings.Contains(errOut, "the questions of 1 case go along; those of the 1 case held out do not\n  the questions of 2 cases do not either") {
+		t.Errorf("the announcement: %s", errOut)
+	}
+}
+
+// Rule: which questions may be shown is worked out once for a run, so choosing
+// the units does not grow with the units times the units times the cases. The
+// time of "dkcp eval", which asks every question too, is the yardstick.
+func TestTuneChoosesInTheTimeOfAnEval(t *testing.T) {
+	model(t)
+	project(t)
+	const n = 800
+	var units, cases strings.Builder
+	for i := range n {
+		question := fmt.Sprintf("w%d", i)
+		if i == 0 {
+			question = "nothing"
+		}
+		fmt.Fprintf(&units, "  - {id: u%d, path: docs/guide.md, intent: w%d, scope: global, audience: [agent]}\n", i, i)
+		fmt.Fprintf(&cases, "  - {id: c%d, question: %s, expect: [u%d]}\n", i, question, i)
+	}
+	writeFile(t, "knowledge.yaml", "kcp_version: \"0.34\"\nproject: p\nversion: 1.0.0\nunits:\n"+units.String())
+	writeFile(t, ".kcp/eval.yaml", "cases:\n"+cases.String())
+	took := func(args ...string) time.Duration {
+		start := time.Now()
+		if code, out, errOut := run(t, args...); code != ExitOK {
+			t.Fatalf("%v: exit %d\n%s%s", args, code, out, errOut)
+		}
+		return time.Since(start)
+	}
+	// It was 40 times as long at this size, and is about twice as long now.
+	if eval, tune := took("eval"), took("tune", "--dry-run"); tune > 12*eval {
+		t.Errorf("tune took %v, and eval %v", tune, eval)
+	}
+}
+
+// Rule: an interrupt ends the choice of the units too, before anything is sent.
+func TestTuneInterruptedWhileItChooses(t *testing.T) {
+	m, _ := manifest.Parse([]byte(projectManifest()), document.Limits{})
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	r := &authorRun{authorCommand: authorCommand{name: "tune", op: author.OpTune}, ctx: ctx, m: m, all: m}
+	if refused, ds := r.choose(nil, validate.FileLimits{}); refused != nil || ds != nil || len(r.units) != 0 {
+		t.Errorf("%v %v, %d units", refused, ds, len(r.units))
+	}
+	if runtime.GOOS == "windows" {
+		return // a process cannot interrupt itself here
+	}
+	f := model(t)
+	tuningProject(t, tuningCases(t))
+	clock := func() time.Time { // read after the command listens for an interrupt
+		self, _ := os.FindProcess(os.Getpid())
+		self.Signal(os.Interrupt)
+		time.Sleep(200 * time.Millisecond)
+		return testClock
+	}
+	code, out, errOut := runWithClockFunc(t, clock, "tune")
+	if code != ExitUsage || out != "" || strings.Contains(errOut, "sending") || !strings.HasSuffix(errOut, " [call_cancelled]\n") || len(f.sent()) != 0 {
+		t.Errorf("exit %d after %d calls\n%s%s", code, len(f.sent()), out, errOut)
 	}
 }
 

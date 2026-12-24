@@ -647,6 +647,7 @@ const (
 	IndexVectorStale Code = "index_vector_stale"
 	// QuestionHeldBack (warning): questions of an evaluation with the hybrid
 	// scorer were not sent to the provider, because the manifest speaks against
-	// sending a unit that their case names. They were answered by words alone.
+	// sending a unit that a case with the question names. They were answered by
+	// words alone.
 	QuestionHeldBack Code = "question_held_back"
 )

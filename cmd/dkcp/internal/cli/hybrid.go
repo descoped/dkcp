@@ -238,15 +238,15 @@ func (h *hybridSearch) use() *hybridUse {
 }
 
 // askSuite returns the semantic input for the questions of a file of cases, by
-// the question. A question goes to the provider under the policy of the units
-// that its case names, as for "dkcp tune": it says something about their content.
+// the question. heldQuestions says which go to the provider, as for "dkcp tune".
 func (h *hybridSearch) askSuite(q queriedManifest, suite *eval.Suite) (map[string]*query.Semantic, *refusal) {
 	units := q.m.Units.Value()
 	maySend := func(i int) bool { return author.MaySend(author.PolicyOf(q.m, &units[i]), false).Send }
 	in := map[string]*query.Semantic{}
 	var held, questions []string
+	keys := heldQuestions(q.m, suite, maySend)
 	for i := range suite.Cases {
-		if c := &suite.Cases[i]; !mayAsk(q.m, c, maySend) {
+		if c := &suite.Cases[i]; keys[eval.QuestionKey(c.Question)] {
 			held = append(held, c.ID)
 			in[c.Question] = noSemantic()
 		}
@@ -257,7 +257,7 @@ func (h *hybridSearch) askSuite(q queriedManifest, suite *eval.Suite) (map[strin
 			questions = append(questions, text)
 		}
 	}
-	h.warn(diag.QuestionHeldBack, held, "%[2]s not sent, because a unit that its case names is held back, and answered by words alone: %[3]s", "question")
+	h.warn(diag.QuestionHeldBack, held, "%[2]s not sent, because a unit that a case with the question names is held back, and answered by words alone: %[3]s", "question")
 	semantic, refused := h.ask(questions)
 	if refused != nil {
 		return nil, refused

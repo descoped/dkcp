@@ -167,6 +167,8 @@ type authorRun struct {
 	// measured is the report about the manifest with what was kept, for tune,
 	// and before the one about the manifest as it is.
 	before, measured *eval.Report
+	// shown says for each case whether a request may have its question, for tune.
+	shown []bool
 	// vectors is the index, for index.
 	vectors *vectorFile
 	// broken ends the run: there is no answer, whatever a unit has.
@@ -223,27 +225,42 @@ func (c authorCommand) run(app *App, fs *flag.FlagSet, args []string) int {
 	defer cancel()
 
 	run := &authorRun{authorCommand: c, app: app, ctx: ctx, path: *path, rootDir: *rootDir, p: p, settings: s, now: c.now()}
-	if r, ds := run.load(); r != nil {
-		return app.failWith(c.name, *asJSON, *path, r, ds)
+	// ended returns the exit code when a step of the run was refused. After an
+	// interrupt that is the reason, whatever the step says.
+	ended := func(file string, r *refusal, ds []diag.Diagnostic) (exit int, yes bool) {
+		switch {
+		case ctx.Err() != nil:
+			return fail(refuse(ExitUsage, string(author.CodeCallCancelled), "interrupted; nothing was written")), true
+		case r != nil:
+			return app.failWith(c.name, *asJSON, file, r, ds), true
+		}
+		return 0, false
+	}
+	r, ds := run.load()
+	if exit, yes := ended(*path, r, ds); yes {
+		return exit
 	}
 	if evalFlag != nil {
-		if r, ds := run.openCases(*evalFlag); r != nil {
-			return app.failWith(c.name, *asJSON, run.casesPath(*evalFlag), r, ds)
+		r, ds := run.openCases(*evalFlag)
+		if r == nil {
+			defer run.cases.close()
 		}
-		defer run.cases.close()
+		if exit, yes := ended(run.casesPath(*evalFlag), r, ds); yes {
+			return exit
+		}
 	}
 	if run.client, r = openAuthor(s); r != nil {
 		return fail(r)
 	}
 	defer run.client.Close()
-	r, ds := run.choose(ids, files)
-	if r != nil {
-		return app.failWith(c.name, *asJSON, *path, r, ds)
+	r, ds = run.choose(ids, files)
+	if exit, yes := ended(*path, r, ds); yes {
+		return exit
 	}
 	run.announce()
 	run.ask()
-	if ctx.Err() != nil {
-		return fail(refuse(ExitUsage, string(author.CodeCallCancelled), "interrupted; nothing was written"))
+	if exit, yes := ended(*path, nil, nil); yes {
+		return exit
 	}
 	if run.broken != nil {
 		return fail(run.broken)
@@ -332,7 +349,8 @@ func (r *authorRun) whole(data []byte) (all *manifest.Manifest, own func(int) bo
 	return resolved.Manifest, func(i int) bool { return resolved.IncludedFrom(i) == "" }, nil, nil
 }
 
-// choose lists the units of the run and reads those that are sent.
+// choose lists the units of the run and reads those that are sent. After an
+// interrupt the list is not complete.
 func (r *authorRun) choose(ids []string, files validate.FileLimits) (*refusal, []diag.Diagnostic) {
 	units := r.m.Units.Value()
 	count := map[string]int{}
@@ -345,6 +363,9 @@ func (r *authorRun) choose(ids []string, files validate.FileLimits) (*refusal, [
 		}
 	}
 	for i := range units {
+		if r.ctx.Err() != nil {
+			return nil, nil
+		}
 		u := &units[i]
 		id := u.ID.Value()
 		wanted := slices.Contains(ids, id)
@@ -382,6 +403,9 @@ func (r *authorRun) choose(ids []string, files validate.FileLimits) (*refusal, [
 	}
 	kept := r.units[:0]
 	for at, unit := range r.units {
+		if r.ctx.Err() != nil {
+			return nil, nil
+		}
 		if len(ids) == 0 && r.op == author.OpSummarize && !r.wantsSummary(unit, contents[at]) {
 			continue
 		}
@@ -626,14 +650,14 @@ func (r *authorRun) announce() {
 	r.app.errf("dkcp %s: sending %s to %s, model %s, at most %s\n", r.name, plural(len(open), what), providerName(r.settings.config), r.settings.model(), plural(r.settings.maxCalls, "call"))
 	if r.op == author.OpTune {
 		held, shown := len(r.heldOut()), 0
-		for i := range r.measured.Cases {
-			if r.mayShow(r.measured.Cases[i].Case) {
+		for _, may := range r.shown {
+			if may {
 				shown++
 			}
 		}
 		r.app.errf("  the questions of %s go along; those of the %s held out do not\n", plural(shown, "case"), plural(held, "case"))
 		if rest := len(r.measured.Cases) - held - shown; rest > 0 {
-			r.app.errf("  the questions of %s do not either: a unit that they name is not to be sent\n", plural(rest, "case"))
+			r.app.errf("  the questions of %s do not either: a unit that a case with the question names is not to be sent\n", plural(rest, "case"))
 		}
 	}
 	for _, unit := range r.units {

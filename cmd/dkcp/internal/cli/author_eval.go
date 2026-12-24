@@ -111,7 +111,7 @@ func (r *authorRun) checkCases() (*refusal, []diag.Diagnostic) {
 		return refused, nil
 	}
 	if r.op == author.OpTune {
-		r.before, r.measured = report, report
+		r.before, r.measured, r.shown = report, report, r.showable(f.suite)
 		return r.enoughCases(), nil
 	}
 	// A case that no file has shows whether one can be added.
@@ -131,7 +131,7 @@ func (r *authorRun) askCases(suite *eval.Suite) (*eval.Report, []diag.Diagnostic
 	if refused != nil {
 		return nil, nil, refused
 	}
-	report, err := eval.Run(r.all, suite, askedAs(req))
+	report, err := eval.Run(r.ctx, r.all, suite, askedAs(req))
 	var invalid *eval.InvalidError
 	var asked *query.Error
 	switch {

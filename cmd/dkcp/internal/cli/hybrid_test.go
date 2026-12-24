@@ -604,3 +604,21 @@ func TestEvalHybrid(t *testing.T) {
 		t.Errorf("%d calls", calls)
 	}
 }
+
+// Rule: a question is held back when any case that asks the same names a
+// held-back unit, as for "dkcp tune".
+func TestEvalHybridHoldsBackARepeatedQuestion(t *testing.T) {
+	f := embedder(t)
+	authorProject(t, "sensitivity: confidential")
+	run(t, "index", "--write")
+	f.sent()
+	writeFile(t, ".kcp/eval.yaml", `cases:
+  - {id: repeated, question: "when is the merger with acme", not_expect: [api]}
+  - {id: secret, question: "When is the merger with Acme?", expect: [guide]}
+  - {id: api, question: "list the endpoints", expect: [api]}
+`)
+	_, out, errOut := run(t, "eval", "--scorer", "hybrid")
+	if texts, _ := f.sent(); !slices.Equal(texts, []string{"list the endpoints"}) || !strings.Contains(out, "'repeated', 'secret'") {
+		t.Errorf("sent %q\n%s%s", texts, out, errOut)
+	}
+}

@@ -1,6 +1,7 @@
 package eval
 
 import (
+	"context"
 	"fmt"
 
 	"github.com/descoped/dkcp/diag"
@@ -107,8 +108,9 @@ func (e *InvalidError) Error() string {
 // query engine refuses, such as one without a time.
 //
 // The work is one query for each case, and what is kept for a case is no more
-// than the units it names.
-func Run(m *manifest.Manifest, s *Suite, request func(question string) (query.Request, *query.Error)) (*Report, error) {
+// than the units it names. When ctx ends, the run stops before the next case
+// with its error.
+func Run(ctx context.Context, m *manifest.Manifest, s *Suite, request func(question string) (query.Request, *query.Error)) (*Report, error) {
 	requests, err := prepare(m, s, request)
 	if err != nil {
 		return nil, err
@@ -116,6 +118,9 @@ func Run(m *manifest.Manifest, s *Suite, request func(question string) (query.Re
 	ix := query.NewIndex(m)
 	out := &Report{Cases: make([]Result, len(s.Cases))}
 	for i := range s.Cases {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
 		resp := ix.Run(requests[i])
 		if resp.Error != nil {
 			return nil, resp.Error

@@ -200,7 +200,8 @@ its question, and the output lists it. The part of a case follows from a hash of
 the words of its question, so it is the same in every run and does not move
 when cases are added. When one of the two parts has no case with expect, nothing
 is tuned (tune_too_few_cases). The question of a case that names a unit which is
-held back goes with no request either; the case is measured.
+held back goes with no request either, also when another case asks the same; the
+case is measured.
 
 A proposal is kept only when it measures better, one unit after the other, each
 on top of what was kept before:
