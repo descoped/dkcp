@@ -1,13 +1,17 @@
 package cli
 
 import (
+	"context"
 	"errors"
 	"flag"
 	"fmt"
 	"time"
 
+	"github.com/descoped/dkcp/cmd/dkcp/internal/composed"
 	"github.com/descoped/dkcp/diag"
+	"github.com/descoped/dkcp/document"
 	"github.com/descoped/dkcp/drift"
+	"github.com/descoped/dkcp/manifest"
 	"github.com/descoped/dkcp/scaffold"
 )
 
@@ -25,6 +29,12 @@ longer agree. It is made for CI, and it writes nothing. Drift is
   - a unit whose validated is older than its freshness_policy allows;
   - a reference to a unit that does not exist, in a manifest without
     composition;
+  - an included manifest that does not match its manifest_hash or does not
+    exist, and every other error in the composition that the manifests cause
+    themselves. An override or an exclude that names no included unit is a
+    warning. An include is read from the directory of the manifest, or
+    from the one --root names. The files of an included manifest are not
+    compared: run the check on that manifest too;
   - a signature file that is declared and missing, that is malformed, or that
     does not cover the manifest as it is now. Who signed is not judged:
     "dkcp verify" does that, with a key.
@@ -45,11 +55,11 @@ summary line. With --json the output is one JSON document:
 its end is left out (diagnostics_truncated).
 
 A file that was not read, because of a limit or because it cannot be opened,
-was not compared, and neither was a signature in an algorithm this command
-does not have. When no drift was found, the question is then not answered: the
-verdict is "incomplete", with the code file_checks_skipped or
-signature_not_checked and exit code 2, never "clean". Drift that was found is
-drift whatever was left out.
+or an included manifest that could not be read, was not compared, and neither
+was a signature in an algorithm this command does not have. When no drift was
+found, the question is then not answered: the verdict is "incomplete", with
+the code file_checks_skipped or signature_not_checked and exit code 2, never
+"clean". Drift that was found is drift whatever was left out.
 
 `
 
@@ -68,7 +78,7 @@ func newCheckCommand(now func() time.Time) *Command {
 	return &Command{
 		Name:    "check",
 		Summary: "Report where a manifest is out of date, for CI.",
-		Usage:   "[--strict] [--json] [--hashes all|existing] [--include <pattern>]... [--exclude <pattern>]... [--now <time>]\n       [--max-dir-entries <n>] [--max-hash-bytes <n>] [--max-hash-entries <n>] [--max-file-bytes <n>] [--max-unit-entries <n>] [knowledge.yaml]",
+		Usage:   "[--strict] [--json] [--hashes all|existing] [--include <pattern>]... [--exclude <pattern>]... [--now <time>]\n       [--root <directory>] [--max-dir-entries <n>] [--max-hash-bytes <n>] [--max-hash-entries <n>] [--max-file-bytes <n>] [--max-unit-entries <n>] [knowledge.yaml]",
 		Run: func(app *App, fs *flag.FlagSet, args []string) int {
 			return runCheck(app, fs, args, now)
 		},
@@ -102,6 +112,7 @@ func runCheck(app *App, fs *flag.FlagSet, args []string, clock func() time.Time)
 	hashes := hashesFlag(fs)
 	scan := scanFlags(fs)
 	nowFlag := fs.String("now", "", "the `time` the age of validated is judged against, in RFC 3339 (2026-12-01T08:00:00Z); default: the current time")
+	rootDir := fs.String("root", "", "the `directory` that holds the manifest and the manifests it includes (default: the directory of the manifest)")
 	limits := limitFlags(fs)
 	withHelp(fs, checkHelp+exitCodesHelp(
 		"no drift, and everything was compared",
@@ -114,6 +125,9 @@ func runCheck(app *App, fs *flag.FlagSet, args []string, clock func() time.Time)
 	path, r := manifestArgument(positional)
 	if r != nil {
 		return fail(r)
+	}
+	if setFlags(fs)["root"] && *rootDir == "" {
+		return fail(refuse(ExitUsage, CodeUsage, "--root is empty; leave it out for the directory of the manifest"))
 	}
 	policy, r := hashes()
 	if r != nil {
@@ -144,6 +158,9 @@ func runCheck(app *App, fs *flag.FlagSet, args []string, clock func() time.Time)
 		}
 		r, ds := syncRefusal(path, err)
 		return app.failWith("check", *asJSON, path, r, ds)
+	}
+	if r := checkComposition(ctx, report, p, *rootDir, at); r != nil {
+		return fail(r)
 	}
 
 	out := checkJSON{File: path, Verdict: verdictClean, Strict: *strict, Counts: severityCounts(report.Counts), Diagnostics: report.Diagnostics}
@@ -183,6 +200,59 @@ func runCheck(app *App, fs *flag.FlagSet, args []string, clock func() time.Time)
 	}
 	app.outf("%s: %s (%s)\n", path, verdict, tally)
 	return exit
+}
+
+// checkComposition adds the errors of the composition to the report. One that
+// the manifests cause themselves is drift, and so is an included manifest that
+// does not exist: "dkcp query" has no answer until it is settled. After any
+// other error, such as an include outside the root, the included manifests
+// were not compared.
+func checkComposition(ctx context.Context, report *drift.Report, p *projectFiles, rootDir string, now time.Time) *refusal {
+	m, _ := manifest.Parse(p.data, document.Limits{}) // drift.Check read the same bytes
+	needed := composed.Needed(m)
+	if !needed && rootDir == "" {
+		return nil
+	}
+	root, name, r := openManifestRoot(p.path, rootDir)
+	if r != nil {
+		return r
+	}
+	defer root.Close()
+	if !needed {
+		return nil
+	}
+	resolved, failed := composed.Resolve(ctx, root, name, p.data, now)
+	var found []diag.Diagnostic
+	switch {
+	case failed == nil:
+		// The other warnings are about how the manifests are combined, and
+		// "dkcp query" prints them. One of them, composition_root_not_carried,
+		// is there for every manifest with the unit_count that a sync writes.
+		for _, d := range resolved.Warnings() {
+			if d.Code == diag.CompositionTargetUnknown {
+				found = append(found, d)
+			}
+		}
+		report.Counts.Warning += len(found)
+	case failed.Code == composed.CodeInvalid, composed.Forbids(failed.Code),
+		// For a query a missing include is no answer. Here it is the finding,
+		// as a unit whose path names no file is.
+		failed.Code == string(diag.CompositionSourceNotFound):
+		found = failed.Diagnostics
+		report.Counts.Error += len(found)
+	default:
+		hint := ""
+		if failed.Code == string(diag.PathEscapesRoot) {
+			hint = "; --root allows a larger directory"
+		}
+		found = []diag.Diagnostic{{Code: diag.FileChecksSkipped, Severity: diag.SeverityInfo, Path: "composition",
+			Message: fmt.Sprintf("the included manifests were not compared: %s [%s]%s", failed.Message, failed.Code, hint)}}
+		report.Counts.Info++
+		report.Complete = false
+	}
+	// First in the list: the notice of truncation, when there is one, stays last.
+	report.Diagnostics = append(found, report.Diagnostics...)
+	return nil
 }
 
 // scaffoldRefusal gives an error of package scaffold its exit code. That

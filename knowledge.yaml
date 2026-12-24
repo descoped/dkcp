@@ -72,10 +72,10 @@ units:
     x-dkcp-review: scaffold
     content_hash:
       algorithm: sha256
-      value: 354fa201f0ceef7ce3e6ae25d9e05ed7e70cc3a6353e92fbfc962315183b51d5
+      value: 9247583cb58786c395f1988823df403da14f50c7c6047654d9ef72f46f661f39
     hints:
-      size_bytes: 130724
-      token_estimate: 32681
+      size_bytes: 130946
+      token_estimate: 32737
       token_estimate_method: estimated
   - id: interop-report
     path: docs/interop-report.md
@@ -319,10 +319,10 @@ units:
     x-dkcp-review: draft
     content_hash:
       algorithm: sha256
-      value: 0a4a1b117e5fd859da9a8ea7195829e64bdebfce389f4121b1fd8ad8b0ce49c2
+      value: 1abcee1aed5471a40c5e8476287dc16ce2857d2239b4709c7306e45e66b746e6
     hints:
-      size_bytes: 3392
-      token_estimate: 848
+      size_bytes: 3489
+      token_estimate: 873
       token_estimate_method: estimated
   - id: mcp-server
     path: docs/user/mcp-server.md
@@ -455,10 +455,10 @@ units:
     x-dkcp-review: draft
     content_hash:
       algorithm: sha256
-      value: fe5f1e906c0f2a68d24a23efc8567f1da6319cc2d7506160f70b7043e54aa642
+      value: 37cba5f15b1119d25f6c0503c404627896b1198bcbd9de46fb0d9dd4d554fb50
     hints:
-      size_bytes: 6431
-      token_estimate: 1608
+      size_bytes: 6405
+      token_estimate: 1602
       token_estimate_method: estimated
   - id: usage-log
     path: docs/user/usage-log.md
@@ -529,6 +529,6 @@ units:
       token_estimate: 474
       token_estimate_method: estimated
 hints:
-  total_token_estimate: 171423
+  total_token_estimate: 171498
   unit_count: 30
 updated: "2026-12-24"

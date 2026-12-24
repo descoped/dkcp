@@ -56,8 +56,9 @@ A unit that nobody has reviewed is a warning. With `--strict`, warnings fail the
 
 If you used `--include` or `--exclude` with `dkcp init`, use the same patterns with `dkcp check`.
 
-`dkcp check` does not read the manifests that yours includes. If you use [composition](composition-and-federation.md),
-run `dkcp authority` too: it fails when an included manifest does not match its `manifest_hash`.
+With [composition](composition-and-federation.md), `dkcp check` also fails when an included manifest is missing or does
+not match its `manifest_hash`. An override that names no included unit is a warning. The command does not compare the
+documents of the included manifest. Run `dkcp check` on that manifest too.
 
 ## GitHub Actions
 

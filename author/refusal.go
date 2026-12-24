@@ -142,7 +142,9 @@ const (
 	CodeDryRun Code = "dry_run"
 	// CodeMaxCalls: the client has made as many calls as it may.
 	CodeMaxCalls Code = "max_calls"
-	// CodeNotConfigured: the client lacks a chat or a model.
+	// CodeNotConfigured: a setting of the provider is missing or cannot be
+	// used: the provider, the model, the API key or the reasoning effort is
+	// not set or not known, or the provider has no chat or no embeddings.
 	CodeNotConfigured Code = "not_configured"
 	// CodeHeldBack: the unit's own policy does not let its content be sent.
 	CodeHeldBack Code = "held_back"
