@@ -156,7 +156,7 @@ func runMCP(app *App, fs *flag.FlagSet, args []string) int {
 	given := setFlags(fs)
 	// An empty value is most likely a variable that is not set. Reading it as
 	// "not given" would trust something else than the operator asked for.
-	for _, name := range []string{"allowlist", "origin", "root"} {
+	for _, name := range []string{"allowlist", "origin", "root", "manifest", "sensitivity-max", "bearer-token-env", "bearer-token-file"} {
 		if given[name] && fs.Lookup(name).Value.String() == "" {
 			return usageError("--%s is empty", name)
 		}

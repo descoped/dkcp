@@ -396,6 +396,29 @@
       "quarantined": []
     },
     {
+      "name": "unit-names-the-manifest",
+      "finding": "TR22",
+      "note": "SPEC.md:3950-3953: agents should never read the raw manifest. A unit whose path is the manifest is a pointer.",
+      "tier": "trusted",
+      "files": [
+        {
+          "path": "knowledge.yaml",
+          "content": "kcp_version: \"0.34\"\nproject: test\nversion: 1.0.0\nunits:\n  - {id: u, path: knowledge.yaml, intent: \"About u\", scope: global, audience: [agent]}\n"
+        }
+      ],
+      "open": true,
+      "units": [
+        {
+          "id": "u",
+          "load_eligible": false,
+          "content_verified": "absent",
+          "reason": "unit_names_manifest"
+        }
+      ],
+      "dropped": [],
+      "quarantined": []
+    },
+    {
       "name": "deprecated",
       "finding": "RD2",
       "note": "SPEC.md:2835. The render schema has no deprecated field.",

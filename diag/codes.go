@@ -531,6 +531,10 @@ const (
 	// file. It is reported on every unit after the first, in the order
 	// the manifest declares them.
 	DuplicateUnitPath Code = "duplicate_unit_path"
+	// UnitNamesManifest (warning): a unit path names the manifest or its
+	// signature envelope, and no content_hash is declared. The raw manifest
+	// has the entries of every unit, so the content is never served.
+	UnitNamesManifest Code = "unit_names_manifest"
 
 	// Content hashes (SPEC §4.21).
 

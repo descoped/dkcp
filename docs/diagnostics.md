@@ -15,7 +15,7 @@ beside it may. Tests, CI scripts and other programs match the code.
   in [`spec-findings.md`](spec-findings.md).
 - Two packages may use one word for the same thing; such a code is listed under each.
 
-767 codes in 20 packages.
+769 codes in 20 packages.
 
 ## Reading and validating a manifest
 
@@ -186,6 +186,7 @@ The diagnostics of `dkcp validate`, from the packages `document`, `manifest` and
 | `path_ambiguous` | warning | A unit path goes up ("..") from a symbolic link, a file or a name that does not exist. The file system and a reader that removes ".." as text then name different files, and so do two platforms. The path is not examined further. | SPEC §4.3, §7, §14 |
 | `path_not_portable` | warning | A unit path has a segment that is not a file name on every platform: a reserved character, a reserved device name, or a trailing dot or space. The file system is not consulted for it. | SPEC §4.3, §7, §14 |
 | `duplicate_unit_path` | warning | Two units name the same file or directory, by the same path once cleaned or by two paths to one file. It is reported on every unit after the first, in the order the manifest declares them. | SPEC §4.3, §7, §14 |
+| `unit_names_manifest` | warning | A unit path names the manifest or its signature envelope, and no content_hash is declared. The raw manifest has the entries of every unit, so the content is never served. | SPEC §4.3, §7, §14 |
 | `content_hash_mismatch` | error | The content at a unit path does not have the declared digest. The word is the specification's. | SPEC §4.21 |
 | `hash_covers_manifest` | error | The content of a unit with a declared hash includes the manifest or its signature file, so the hash would have to cover itself and can never be stable. | SPEC §4.21 |
 | `content_hash_not_verified` | error | A declared hash could not be compared with the content: the path names no readable file or directory, the value is not a digest of the algorithm, or the content is beyond a limit for one unit. It is a fact about the unit and does not depend on the limits of the run or on where the unit stands in the manifest. | SPEC §4.21 |
@@ -428,6 +429,7 @@ Why an allowlist was refused, why a manifest has its trust tier, and why a unit 
 | `kind_requires_grant` | - | The unit's kind is skill or playbook and it carries no eligibility grant, load_eligible: true (SPEC.md §4.3c, §16.3). | SPEC §4.3c, §16.3 |
 | `grant_without_action_scope` | - | A skill carries the grant and declares no action_scope, so nothing bounds what it may touch (SPEC.md §4.3c). | SPEC §4.3c |
 | `grant_requires_trusted_tier` | - | The unit carries an eligibility grant and the manifest is not trusted. A grant is the manifest's own statement, and below trusted nobody the consumer accepts has made it. |  |
+| `unit_names_manifest` | - | The path of the unit names a manifest or its signature envelope. The raw manifest has the entries of every unit, also of those a consumer hides, and an agent reads the rendered artifact, "never the raw manifest" (SPEC.md §14). Finding TR22. | SPEC §14 |
 | `origin_evidence_derived` | - | Every condition of trusted holds, and the origin that satisfies the key's scope has only derived evidence. The tier is capped at known (SPEC.md §16.2, C13). | SPEC §16.2 |
 | `signature_not_quantum_safe` | - | The allowlist policy require_quantum_safe is set and the determining signature is not in a quantum-safe algorithm. The tier is capped at known (SPEC.md §16.2b, C28). | SPEC §16.2b |
 | `allowlist_invalid` | - | The allowlist was refused when it was read. The second reason of the decision is the code of the error, such as allowlist_duplicate_key_id. |  |

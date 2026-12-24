@@ -354,7 +354,7 @@ type Summary struct {
 func (c *Client) Summarize(ctx context.Context, in SummarizeInput) (*Summary, error) {
 	frame := Frame(in.Unit.Path, in.Unit.Content)
 	var out Summary
-	err := c.run(ctx, prompts[OpSummarize], material{policy: in.Unit.Policy, frame: frame, facts: newFacts(in.Project, in.Unit, nil, nil)},
+	err := c.run(ctx, prompts[OpSummarize], material{policy: in.Unit.Policy.forSummary(), frame: frame, facts: newFacts(in.Project, in.Unit, nil, nil)},
 		func(raw []byte) []Violation {
 			var summary Summary
 			if violations := decodeStrict(raw, summaryShape, &summary); violations != nil {

@@ -187,3 +187,17 @@ func TestCommentSearchReadsOnlyTheRange(t *testing.T) {
 		}
 	}
 }
+
+// TestParseOfOneLongLineIsLinear: a manifest on one line, as a JSON encoder
+// writes it, has every node on that line. The characters Parse goes over to
+// place the nodes are at most those of the file, and not nodes times length.
+func TestParseOfOneLongLineIsLinear(t *testing.T) {
+	src := []byte(`{"units": [` + strings.Repeat(`{"id": "å", "path": a.md}, `, 2000) + "]}\n")
+	f, err := Parse(src)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if f.decoded < len(src)/2 || f.decoded > len(src) {
+		t.Errorf("Parse went over %d characters to place the nodes of %d bytes", f.decoded, len(src))
+	}
+}

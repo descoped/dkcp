@@ -352,7 +352,7 @@ func runAuthority(app *App, flags *flag.FlagSet, args []string, now func() time.
 		}
 		return exit
 	}
-	writeDiagnostics(app.err(), path, report.Diagnostics)
+	writeSourced(app.err(), path, report.Diagnostics)
 	writeAuthority(app, report, details, reading.Checked().Scale(), c.invalid())
 	return exit
 }

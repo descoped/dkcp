@@ -523,13 +523,19 @@ func (o queryOutput) text(app terminal, req *query.Request, resp *query.Response
 // diagnostics prints a list, each entry with the file it is about: the
 // manifest that was queried, or the included one that the entry names.
 func (o queryOutput) diagnostics(t terminal, ds []diag.Diagnostic) {
+	writeSourced(t, o.file, ds)
+}
+
+// writeSourced is writeDiagnostics for a result about more than one manifest:
+// the source of a diagnostic is the file it lies in, seen from manifestFile.
+func writeSourced(t terminal, manifestFile string, ds []diag.Diagnostic) {
 	for _, d := range ds {
-		file := o.file
+		file := manifestFile
 		switch {
 		case strings.HasPrefix(d.Source, "https://"):
 			file = d.Source
 		case d.Source != "":
-			file = filepath.ToSlash(filepath.Join(filepath.Dir(o.file), filepath.FromSlash(d.Source)))
+			file = filepath.ToSlash(filepath.Join(filepath.Dir(manifestFile), filepath.FromSlash(d.Source)))
 		}
 		writeDiagnostics(t, file, []diag.Diagnostic{d})
 	}

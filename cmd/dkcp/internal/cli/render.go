@@ -284,7 +284,10 @@ func runRender(app *App, flags *flag.FlagSet, args []string) int {
 			plural(len(result.Units), "unit"), eligible, plural(result.Stats.Dropped, "field"), plural(result.Stats.Quarantined, "field"))
 	default:
 		// The renderer wrote every value of the manifest in quotes and with escapes.
-		app.outf("%s", trusted(result.Output))
+		// A render that was cut is a file that another program loads, so the write is checked.
+		if _, err := app.outText().Write(result.Output); err != nil {
+			return fail(refuse(ExitUsage, CodeWriteFailed, "%v", err))
+		}
 	}
 	return exit
 }

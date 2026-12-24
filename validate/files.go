@@ -14,6 +14,7 @@ import (
 	"github.com/descoped/dkcp/integrity"
 	"github.com/descoped/dkcp/internal/rootfs"
 	"github.com/descoped/dkcp/manifest"
+	"github.com/descoped/dkcp/signature"
 )
 
 // The limits a zero FileLimits applies. The specification gives none for
@@ -454,8 +455,24 @@ func (f *fileChecker) checkUnit(i int, u *manifest.Unit, where loc) {
 		f.readContent(u, where, e, clean)
 		return
 	}
+	if !u.ContentHash.IsSet() && f.isManifest(e) {
+		// With a hash it is an error already: the hash covers itself.
+		c.warnf(diag.UnitNamesManifest, here, pathLoc,
+			"the path %q names the manifest or its signature file; the raw manifest is not content for an agent, and its content is not served", written)
+	}
 	f.checkSize(u, where, e)
 	f.checkHash(u, where, e, clean)
+}
+
+// isManifest reports whether the entry is the manifest that is validated or
+// its signature envelope, also under another name (finding TR22).
+func (f *fileChecker) isManifest(e *entry) bool {
+	for _, name := range []string{f.manifest, f.manifest + signature.EnvelopeSuffix} {
+		if info, err := f.root.Stat(name); err == nil && os.SameFile(info, e.info) {
+			return true
+		}
+	}
+	return false
 }
 
 // hasParentSegment reports whether a path has a ".." segment.

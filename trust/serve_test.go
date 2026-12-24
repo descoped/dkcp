@@ -388,3 +388,39 @@ func TestForUnitRefusedUnitKeepsItsIdentity(t *testing.T) {
 		t.Errorf("%+v", got)
 	}
 }
+
+// TestUnitThatNamesAManifest: ForUnit and Load refuse a unit whose path leads to the manifest, to its envelope or to
+// another manifest of the composition, by whatever name and also with the right content hash (TR22).
+func TestUnitThatNamesAManifest(t *testing.T) {
+	root, dir := contentDir(t)
+	for name, content := range map[string]string{"kcp.yaml": "own\n", "kcp.yaml.sig": "envelope\n", "docs/lib.yaml": "lib\n", "docs/other.yaml": "other\n"} {
+		if err := os.WriteFile(filepath.Join(dir, filepath.FromSlash(name)), []byte(content), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.Symlink("kcp.yaml", filepath.Join(dir, "notes.md")); err != nil {
+		t.Fatal(err)
+	}
+	lib, err := root.Stat("docs/lib.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	opts := ServeOptions{Hasher: integrity.Hasher{Manifest: "kcp.yaml"}, Manifests: []os.FileInfo{lib}}
+	for lines, refused := range map[string]bool{
+		"path: kcp.yaml":      true,
+		"path: ./kcp.yaml":    true,
+		"path: notes.md":      true,
+		"path: kcp.yaml.sig":  true,
+		"path: docs/lib.yaml": true,
+		"path: docs/lib.yaml\ncontent_hash:\n  algorithm: sha256\n  value: \"" + sha("lib\n") + "\"": true,
+		"path: docs/other.yaml": false,
+		"path: doc.md":          false,
+	} {
+		u := unitOf(t, lines)
+		data, loaded := of(trusted, u).Load(context.Background(), root, u, opts)
+		judged := of(trusted, u).ForUnit(context.Background(), root, u, opts)
+		if got := loaded.Code == CodeUnitNamesManifest; got != refused || (data == nil) != refused || loaded.Code != judged.Code {
+			t.Errorf("%s: Load gives %q and %q, ForUnit gives %q", lines, data, loaded.Code, judged.Code)
+		}
+	}
+}
