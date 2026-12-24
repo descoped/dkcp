@@ -15,7 +15,7 @@ beside it may. Tests, CI scripts and other programs match the code.
   in [`spec-findings.md`](spec-findings.md).
 - Two packages may use one word for the same thing; such a code is listed under each.
 
-640 codes in 14 packages.
+666 codes in 14 packages.
 
 ## Reading and validating a manifest
 
@@ -325,6 +325,9 @@ Refusals and warnings of the commands themselves. Declared in `cmd/dkcp/internal
 | `composition_not_resolved` | warning | The manifest includes other manifests (SPEC §3.11), and the query command reads this one only. The units the includes supply are neither results nor listed as left out. | SPEC §3.11 |
 | `unknown_code` | - | The explain command was asked for a code that no package declares. |  |
 | `stats_period_invalid` | - | The --days or --since value of the stats command names no usable period: not a time, a date or an age, a start in the future or before the year 1, or both flags at once. |  |
+| `session_failed` | - | The MCP server ran and stopped with an error. A server that does not start has a code of package mcpserver. |  |
+| `bearer_token_unreadable` | - | The file or the environment variable that holds the bearer token cannot be read, is too large, or is empty. |  |
+| `bearer_token_file_permissive` | warning | The bearer token file can be read by other users. Checked on Unix only, as for a private key file. |  |
 
 ## Trust
 
@@ -722,8 +725,26 @@ Refusals and warnings of `dkcp mcp`, in a tool result, an HTTP response or a sta
 | `temporal_query_conflict` | - | CodeTemporalQueryConflict answers a query with both include_all_temporal and an as_of other than today (SPEC.md §15.13). | SPEC §15.13 |
 | `invalid_as_of` | - | CodeInvalidAsOf answers an as_of that is not a date or a datetime. |  |
 | `invalid_arguments` | - | CodeInvalidArguments answers tool arguments of the wrong type or size. |  |
+| `excluded` | - | An excluded unit for which the query engine gave no code the server can show. |  |
 | `internal_error` | - | CodeInternalError answers a failure inside the server. The detail goes to the server's log, never to the client. |  |
-| `catalog_not_available` | - | The StartError a build returns when it has no catalog to serve: no manifest parser and no query engine. |  |
+| `parse_error` | - | CodeParseError answers a message that is not JSON in UTF-8. |  |
+| `invalid_request` | - | CodeInvalidRequest answers JSON that is not a JSON-RPC 2.0 message, or a batch with two requests of one id. |  |
+| `duplicate_key` | - | CodeDuplicateKey answers a message with a key twice in one object. |  |
+| `message_too_deep` | - | CodeMessageTooDeep answers a message nested deeper than the limit. |  |
+| `batch_too_large` | - | CodeBatchTooLarge answers a batch of more messages than the limit. No request of it has run. |  |
+| `request_too_large` | - | CodeRequestTooLarge answers a message of more bytes than the limit. |  |
+| `call_timeout` | - | CodeCallTimeout answers a request that took longer than Config.CallTimeout. |  |
+| `call_cancelled` | - | CodeCallCancelled answers a request that ended because the client went away, cancelled it or the server stops. |  |
+| `server_busy` | - | CodeServerBusy answers a request that found no place among the calls in flight. |  |
+| `answer_too_large` | - | CodeAnswerTooLarge replaces an answer that is over the size limit. |  |
+| `catalog_not_available` | - | The build has no catalog to serve: no manifest parser and no query engine. |  |
+| `config_invalid` | - | A value of the Config is not usable. |  |
+| `catalog_failed` | - | The catalog returned an error, gave no answer in time or panicked while the server read the manifests and the units. |  |
+| `catalog_invalid` | - | The catalog has no manifest, or its first manifest is not the primary one. |  |
+| `catalog_too_large` | - | The catalog has more manifests or more units than the server holds. |  |
+| `duplicate_unit_id` | - | Two units of one manifest have the same id. |  |
+| `duplicate_manifest_id` | - | Two manifests, or two entries of the manifests block, have the same id. |  |
+| `manifest_undeclared` | - | A federation source has no entry in the primary manifest's manifests block. |  |
 | `listen_invalid` | - | The listen address is not host:port. |  |
 | `listen_failed` | - | The listen address could not be bound. |  |
 | `bearer_token_required` | - | The listen address is not loopback and no bearer token is configured. |  |
@@ -733,10 +754,15 @@ Refusals and warnings of `dkcp mcp`, in a tool result, an HTTP response or a sta
 | `host_not_allowed` | - | CodeHostNotAllowed answers, with status 403, a request whose Host header does not name this server. |  |
 | `origin_not_allowed` | - | CodeOriginNotAllowed answers, with status 403, a request whose Origin header is not an allowed origin. |  |
 | `unauthorized` | - | CodeUnauthorized answers, with status 401, a request without the bearer token. |  |
+| `request_unreadable` | - | CodeRequestUnreadable answers, with status 400, a request whose body ended before it was complete. |  |
+| `method_not_allowed` | - | CodeMethodNotAllowed answers, with status 405, a request that is not a POST. |  |
+| `content_type_unsupported` | - | CodeContentTypeUnsupported answers, with status 415, a request whose body is not application/json. |  |
+| `bad_request` | - | CodeBadRequest answers, with status 400, a request whose headers the transport does not accept, such as Accept or MCP-Protocol-Version. |  |
 | `attestation_not_verified` | warning | WarnAttestationNotVerified says the server saw that a credential was presented and did not verify it: a protocol step, not access control. |  |
 | `temporal_filter_bypassed` | warning | WarnTemporalFilterBypassed says include_all_temporal returned units that may be outside their validity window. |  |
 | `unknown_argument` | warning | WarnUnknownArgument says the client sent an argument the tool does not declare; it was ignored. |  |
 | `budget_inexact` | warning | WarnBudgetInexact says a token budget was applied to at least one unit without a token estimate. |  |
+| `source_trust_lower` | warning | WarnSourceTrustLower says a unit is from a manifest whose trust tier is below that of the primary manifest. |  |
 
 ## The usage log
 
