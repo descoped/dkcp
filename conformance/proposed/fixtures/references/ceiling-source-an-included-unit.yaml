@@ -1,0 +1,19 @@
+# References (finding V16). A ceiling source reads the level of a unit that an include may supply.
+kcp_version: "0.34"
+project: references-ceiling-source-an-included-unit
+version: "1.0.0"
+composition:
+  includes:
+    - source: ./platform/knowledge.yaml
+      as: platform
+grant_ceiling:
+  sources:
+    - id: platform-policy
+      unit_ref: platform:policy
+
+units:
+  - id: alpha
+    path: docs/alpha.md
+    intent: "What is the overview?"
+    scope: global
+    audience: [agent]

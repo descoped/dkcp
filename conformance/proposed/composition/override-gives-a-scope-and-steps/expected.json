@@ -1,0 +1,17 @@
+{
+  "valid": true,
+  "unit_count": 2,
+  "codes": [
+    "composition_override_widens",
+    "composition_override_widens"
+  ],
+  "_finding": [
+    "K8"
+  ],
+  "_spec": [
+    "SPEC.md:1253",
+    "SPEC.md:1937"
+  ],
+  "_open": true,
+  "_note": "alpha has no action_scope and bravo has no steps, so in their own manifest neither may do anything. The overrides make both usable. For these two fields a missing value is the strictest one. Proposed: the overrides are applied and each is named in a warning, as when the unit had a scope or steps that are replaced."
+}

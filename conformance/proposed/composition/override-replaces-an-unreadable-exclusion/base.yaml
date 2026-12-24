@@ -1,0 +1,10 @@
+kcp_version: "0.34"
+project: base
+units:
+  - id: alpha
+    path: alpha.md
+    intent: "What is alpha?"
+    scope: global
+    audience: [agent]
+    not_for: [billing, {topic: payments}]
+    not_for_strict: true

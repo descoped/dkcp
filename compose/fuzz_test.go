@@ -108,8 +108,9 @@ func decodeWorld(data []byte) world {
 	return w
 }
 
-// randomWorld draws a world. With forward set, a file includes only files
-// after it, so the world has no cycle.
+// randomWorld draws a world in which every file is a manifest: one that has
+// neither units nor includes is given a unit. With forward set, a file
+// includes only files after it, so the world has no cycle.
 func randomWorld(rng *rand.Rand, forward bool) world {
 	data := make([]byte, 192)
 	for i := range data {
@@ -127,8 +128,17 @@ func randomWorld(rng *rand.Rand, forward bool) world {
 			w[i].includes = kept
 		}
 	}
+	for i := range w {
+		if w[i].empty() {
+			w[i].units = []worldUnit{{id: worldIDs[i]}}
+		}
+	}
 	return w
 }
+
+// empty reports whether the file has neither units nor includes. Such a file
+// is no manifest (SPEC §7), so no other may include it.
+func (f *worldFile) empty() bool { return len(f.units)+len(f.includes) == 0 }
 
 func (f *worldFile) composes() bool {
 	return len(f.includes)+len(f.overrides)+len(f.excludes) > 0
@@ -252,8 +262,8 @@ type modelClaim struct {
 }
 
 // modelResult is the composition of one file. refused is set when two
-// manifests would share a prefix, or a unit declares an id with a colon and
-// replaces nothing.
+// manifests would share a prefix, when a unit declares an id with a colon and
+// replaces nothing, or when an included file is empty.
 type modelResult struct {
 	units   []modelUnit
 	rels    [][2]modelRef
@@ -296,7 +306,7 @@ func (w *world) model(i int, entry bool) modelResult {
 		}
 		return out
 	}
-	var res modelResult
+	res := modelResult{refused: !entry && f.empty()}
 	declare := func(k int) modelUnit {
 		un := f.units[k]
 		return modelUnit{
@@ -423,7 +433,8 @@ func checkWorld(t *testing.T, w world) {
 	}
 	want := w.model(0, true)
 	if want.refused {
-		if !diag.Has(res.Diagnostics, diag.CompositionPrefixConflict) && !diag.Has(res.Diagnostics, diag.CompositionIDInvalid) {
+		if !diag.Has(res.Diagnostics, diag.CompositionPrefixConflict) && !diag.Has(res.Diagnostics, diag.CompositionIDInvalid) &&
+			!diag.Has(res.Diagnostics, diag.CompositionSourceInvalid) {
 			t.Fatalf("the model refuses the composition: %v\n%v", codesOf(res.Diagnostics), files)
 		}
 		return

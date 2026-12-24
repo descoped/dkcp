@@ -282,7 +282,10 @@ func rvWider(before, after, override rvMap) bool {
 			}
 		}
 	}
-	for _, key := range []string{"action_scope", "authority_level", "charter", "steps", "visibility", "auth", "auth_scope",
+	if override["action_scope"] != nil || override["steps"] != nil {
+		return true // a unit without one may do nothing
+	}
+	for _, key := range []string{"authority_level", "charter", "visibility", "auth", "auth_scope",
 		"requires_capabilities", "content_hash", "validated"} {
 		if override[key] != nil && before[key] != nil {
 			return true

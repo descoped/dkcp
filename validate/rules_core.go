@@ -18,24 +18,15 @@ func checkRoot(c *checker) {
 	m := c.m
 	root := atBlock(m.Block)
 
-	if project, ok := m.Project.Get(); !ok || blank(project) {
-		c.errorf(diag.ProjectMissing, at(m.Project).or(root), field("project"), "the project field is absent or empty")
-	}
-
-	// A manifest that includes others may leave out its own units: its
-	// units come from the includes, and the rule is judged on the composed
-	// manifest (finding K18).
-	composes := len(m.Composition.Value().Includes.Value()) > 0
-	switch {
-	case composes && (m.Units.IsAbsent() || (m.Units.IsSet() && len(c.units) == 0 && m.Units.Dropped() == 0)):
-	case !m.Units.IsSet():
-		c.errorf(diag.UnitsMissing, at(m.Units).or(root), field("units"), "the units field is absent or is not a list")
-	case len(c.units) == 0 && m.Units.Dropped() == 0:
-		c.errorf(diag.UnitsEmpty, at(m.Units), field("units"), "the units list is empty; a manifest declares at least one unit")
+	for _, d := range m.Missing() {
+		c.errorf(d.Code, pos{d.Line, d.Column}, field(d.Path), "%s", d.Message)
 	}
 	// An empty mapping in the list is a unit with no id, which is an error;
-	// an entry that is not a mapping at all declares no more than that.
-	c.malformedEntries(m.Units, field("units"), "a unit is a mapping with id, path and intent")
+	// an entry that is not a mapping at all declares no more than that. A list
+	// with no readable entry is reported above.
+	if len(c.units) > 0 {
+		c.malformedEntries(m.Units, field("units"), "a unit is a mapping with id, path and intent")
+	}
 
 	// Any version is processed with the rules implemented here; an unknown
 	// or absent one is only reported (finding S2).
@@ -98,6 +89,10 @@ func (c *checker) notInFuture(o manifest.Opt[string], path loc) {
 // an empty mapping is already an error, and an entry that is not a mapping
 // cannot be less of one. Without this rule such an entry would escape every
 // rule for the list, because no rule ever sees it.
+//
+// A list whose rule already reports a value that is no list, such as steps
+// (playbook_without_steps), is checked with this one. Any other is checked
+// with malformed.
 func (c *checker) malformedEntries(list interface {
 	Dropped() int
 	Pos() (line, column int)
@@ -107,6 +102,23 @@ func (c *checker) malformedEntries(list interface {
 		c.errorf(diag.ListEntryMalformed, pos{line, column}, path,
 			"%d of the entries of the list could not be read; %s", n, want)
 	}
+}
+
+// malformed reports a block or a list that limits, or that says where units
+// come from, when the whole value is of the wrong type, and else the entries
+// malformedEntries reports. With nothing read, less is known of the limit than
+// with one entry lost, so the first is no less an error than the second.
+func (c *checker) malformed(value interface {
+	IsInvalid() bool
+	Dropped() int
+	Pos() (line, column int)
+}, path loc, want string) {
+	if value.IsInvalid() {
+		line, column := value.Pos()
+		c.errorf(diag.ListEntryMalformed, pos{line, column}, path, "the value could not be read; %s", want)
+		return
+	}
+	c.malformedEntries(value, path, want)
 }
 
 // indexing checks a written indexing value (SPEC §4.6c). The field limits,

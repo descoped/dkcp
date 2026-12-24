@@ -171,6 +171,9 @@ func (c *composer) parse(idx int, at where) bool {
 	if !src.parsed {
 		src.parsed = true
 		src.Manifest, src.Diagnostics = manifest.Parse(src.data, c.opts.Document)
+		if src.Manifest != nil && !src.Entry {
+			src.Diagnostics = append(src.Diagnostics, missing(src.Manifest)...)
+		}
 		if diag.HasErrors(src.Diagnostics) {
 			src.Manifest = nil
 		}
@@ -184,6 +187,15 @@ func (c *composer) parse(idx int, at where) bool {
 	}
 	c.errorf(diag.CompositionSourceInvalid, at, "the manifest %q cannot be read: %s", src.ID.Name, first)
 	return false
+}
+
+// missing returns what an included file lacks to be a manifest. The unit
+// entries that cannot be read are left to checkList, which reports them for
+// every manifest of the composition alike (K25).
+func missing(m *manifest.Manifest) []diag.Diagnostic {
+	return slices.DeleteFunc(m.Missing(), func(d diag.Diagnostic) bool {
+		return d.Path == "units" && (m.Units.IsInvalid() || m.Units.Dropped() > 0)
+	})
 }
 
 // run resolves the composition that starts at the manifest id with the
@@ -1157,6 +1169,12 @@ func (c *composer) checkRootStatements(r *resolved) {
 		}
 		if !m.Agents.IsAbsent() {
 			lost = append(lost, "agents")
+		}
+		// The other relationships say where related knowledge is, and bind
+		// nothing.
+		if m.Manifests.IsInvalid() || m.Manifests.Dropped() > 0 ||
+			slices.ContainsFunc(m.Manifests.Value(), manifest.ManifestRef.MayGovern) {
+			lost = append(lost, "manifests")
 		}
 		if !m.ExternalRelationships.IsAbsent() {
 			lost = append(lost, "external_relationships")

@@ -250,9 +250,10 @@ const (
 	// (summary_unit, chunk_of, superseded_by, contradicted_by,
 	// recommended_entry_point) names no declared unit.
 	DanglingReference Code = "dangling_reference"
-	// IncludedReferenceUnchecked (info): a reference or the uses of a
-	// playbook step names no unit of this manifest, and an included manifest
-	// may supply it. Only the composed manifest can tell.
+	// IncludedReferenceUnchecked (info): a reference, the uses of a
+	// playbook step or the unit_ref of a grant_ceiling source names no unit of
+	// this manifest, and an included manifest may supply it. Only the
+	// composed manifest can tell.
 	IncludedReferenceUnchecked Code = "included_reference_unchecked"
 
 	// Temporal validity (SPEC §4.22).
@@ -324,8 +325,12 @@ const (
 	// ListEntryMalformed (error): an entry of a list is not of the type the
 	// list holds, in a list where an empty entry is already an error or
 	// where a missing entry would widen what is allowed: units, steps,
-	// manifests, the sources and mandatory_sources of a grant_ceiling, and
-	// the never list of a charter.
+	// manifests, the sources and mandatory_sources of a grant_ceiling, the
+	// never list of a charter, and the includes, overrides and excludes of a
+	// composition. Also: the whole value is not of its type, in one of these
+	// lists that has no code of its own for that, or in grant_ceiling,
+	// serving, composition, or the integrity block or expected_signer of an
+	// include.
 	ListEntryMalformed Code = "list_entry_malformed"
 	// DenyMalformed (error): the deny block of an action_scope on a unit
 	// that is not a playbook is not a mapping of lists of text. A deny that
@@ -419,10 +424,11 @@ const (
 	// Delegation and compliance (SPEC §3.4, §3.5).
 
 	// DelegationDepthExceedsRoot (error): a unit max_depth is greater than
-	// the root max_depth.
+	// the root max_depth. A root value that cannot be read counts as 0.
 	DelegationDepthExceedsRoot Code = "delegation_depth_exceeds_root"
 	// DelegationRelaxed (warning): a unit switches off a delegation
-	// constraint the root switches on.
+	// constraint the root switches on. A root value that cannot be read counts
+	// as switched on.
 	DelegationRelaxed Code = "delegation_relaxed"
 	// ApprovalMechanismInvalid (error): approval_mechanism is not
 	// oauth_consent, uma or custom.
@@ -464,7 +470,7 @@ const (
 	// unit that no include supplies.
 	CompositionTargetUnknown Code = "composition_target_unknown"
 	// ServingNotHTTPS (error): an entry of serving.manifest or serving.mcp
-	// is not an HTTPS URL.
+	// is not an HTTPS URL, or the value is not a list.
 	ServingNotHTTPS Code = "serving_not_https"
 )
 

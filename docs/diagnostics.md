@@ -106,7 +106,7 @@ The diagnostics of `dkcp validate`, from the packages `document`, `manifest` and
 | `depends_on_cycle` | info | A depends_on entry closes a cycle and is dropped. | SPEC §4.7, §4.10, §5 |
 | `dangling_relationship` | warning | A relationship names no declared unit. | SPEC §4.7, §4.10, §5 |
 | `dangling_reference` | warning | Another reference to a unit (summary_unit, chunk_of, superseded_by, contradicted_by, recommended_entry_point) names no declared unit. | SPEC §4.7, §4.10, §5 |
-| `included_reference_unchecked` | info | A reference or the uses of a playbook step names no unit of this manifest, and an included manifest may supply it. Only the composed manifest can tell. | SPEC §4.7, §4.10, §5 |
+| `included_reference_unchecked` | info | A reference, the uses of a playbook step or the unit_ref of a grant_ceiling source names no unit of this manifest, and an included manifest may supply it. Only the composed manifest can tell. | SPEC §4.7, §4.10, §5 |
 | `temporal_superseded_cycle` | error | A superseded_by chain leads back to its start. | SPEC §4.22 |
 | `temporal_window_empty` | warning | valid_until is earlier than valid_from. | SPEC §4.22 |
 | `temporal_expired` | warning | valid_until is in the past and no superseded_by is set. Reported only when the caller gives the time. | SPEC §4.22 |
@@ -126,7 +126,7 @@ The diagnostics of `dkcp validate`, from the packages `document`, `manifest` and
 | `eligible_skill_without_action_scope` | error | An eligible skill declares no action_scope. | SPEC §4.3a to §4.3d |
 | `deny_empty` | warning | An action_scope.deny block forbids nothing. | SPEC §4.3a to §4.3d |
 | `deny_overlaps_allow` | warning | A token is both allowed and denied. | SPEC §4.3a to §4.3d |
-| `list_entry_malformed` | error | An entry of a list is not of the type the list holds, in a list where an empty entry is already an error or where a missing entry would widen what is allowed: units, steps, manifests, the sources and mandatory_sources of a grant_ceiling, and the never list of a charter. | SPEC §4.3a to §4.3d |
+| `list_entry_malformed` | error | An entry of a list is not of the type the list holds, in a list where an empty entry is already an error or where a missing entry would widen what is allowed: units, steps, manifests, the sources and mandatory_sources of a grant_ceiling, the never list of a charter, and the includes, overrides and excludes of a composition. Also: the whole value is not of its type, in one of these lists that has no code of its own for that, or in grant_ceiling, serving, composition, or the integrity block or expected_signer of an include. | SPEC §4.3a to §4.3d |
 | `deny_malformed` | error | The deny block of an action_scope on a unit that is not a playbook is not a mapping of lists of text. A deny that cannot be read in full would forbid less than its author wrote. | SPEC §4.3a to §4.3d |
 | `lint_budget_exceeded` | info | The step_self_nullified lint stopped before it had judged every step, because the comparisons it needs grew out of proportion to the manifest. | SPEC §4.3a to §4.3d |
 | `playbook_deny_malformed` | error | The deny block of a playbook is not a mapping of lists. | SPEC §4.3a to §4.3d |
@@ -158,8 +158,8 @@ The diagnostics of `dkcp validate`, from the packages `document`, `manifest` and
 | `grant_source_not_exactly_one` | error | A source does not declare exactly one of authority_level, unit_ref, task_type_ref and agent_ref. | SPEC §3.13 |
 | `grant_source_unknown_ref` | error | A source refers to a unit, task type or agent that does not exist. | SPEC §3.13 |
 | `grant_ceiling_cycle` | error | The grant_ceiling references form a cycle. | SPEC §3.13 |
-| `delegation_depth_exceeds_root` | error | A unit max_depth is greater than the root max_depth. | SPEC §3.4, §3.5 |
-| `delegation_relaxed` | warning | A unit switches off a delegation constraint the root switches on. | SPEC §3.4, §3.5 |
+| `delegation_depth_exceeds_root` | error | A unit max_depth is greater than the root max_depth. A root value that cannot be read counts as 0. | SPEC §3.4, §3.5 |
+| `delegation_relaxed` | warning | A unit switches off a delegation constraint the root switches on. A root value that cannot be read counts as switched on. | SPEC §3.4, §3.5 |
 | `approval_mechanism_invalid` | error | approval_mechanism is not oauth_consent, uma or custom. | SPEC §3.4, §3.5 |
 | `compliance_sensitivity_invalid` | error | compliance.sensitivity is not one of the four sensitivity levels. | SPEC §3.4, §3.5 |
 | `manifest_ref_id_invalid` | error | A manifests entry has no id, or one outside the pattern. | SPEC §3.6, §3.11, §3.12 |
@@ -173,7 +173,7 @@ The diagnostics of `dkcp validate`, from the packages `document`, `manifest` and
 | `external_relationship_local` | warning | An external relationship names no other manifest. | SPEC §3.6, §3.11, §3.12 |
 | `duplicate_include_prefix` | warning | Two includes use the same prefix. | SPEC §3.6, §3.11, §3.12 |
 | `composition_target_unknown` | warning | An override or an exclude names a unit that no include supplies. | SPEC §3.6, §3.11, §3.12 |
-| `serving_not_https` | error | An entry of serving.manifest or serving.mcp is not an HTTPS URL. | SPEC §3.6, §3.11, §3.12 |
+| `serving_not_https` | error | An entry of serving.manifest or serving.mcp is not an HTTPS URL, or the value is not a list. | SPEC §3.6, §3.11, §3.12 |
 | `path_not_found` | warning | Nothing exists at a unit path. The manifest may describe a file that is not written yet (SPEC §4.3). | SPEC §4.3 |
 | `path_is_directory` | warning | A unit path names a directory, and the unit says nowhere that a directory is meant: the path has no trailing slash and no content_hash is declared. | SPEC §4.3, §7, §14 |
 | `path_not_directory` | warning | A unit path ends in "/" and names a file. | SPEC §4.3, §7, §14 |
@@ -213,7 +213,7 @@ The diagnostics of `dkcp validate`, from the packages `document`, `manifest` and
 | `composition_remote_unsupported` | error | A source is a URL and the loader does not fetch remote manifests. | SPEC §3.11 |
 | `composition_source_not_found` | error | Nothing exists at the source. | SPEC §3.11 |
 | `composition_source_unreadable` | error | The source exists and cannot be read, or is not a regular file. | SPEC §3.11 |
-| `composition_source_invalid` | error | The bytes of a source cannot be read as a manifest. | SPEC §3.11 |
+| `composition_source_invalid` | error | The bytes of a source cannot be read as a manifest, or an included file has no project, or neither units nor includes (SPEC §7). | SPEC §7 |
 | `composition_entry_malformed` | error | An include has no source, an override or an exclude has no id, an entry of one of the three lists or of units has the wrong type, or an override writes a field that limits with a value that cannot be read in full. | SPEC §3.11 |
 | `composition_prefix_invalid` | error | The "as" prefix of an include is empty, is not text, is longer than 64 characters, or contains a character outside lowercase letters, digits, dots and hyphens. | SPEC §3.11 |
 | `composition_prefix_conflict` | error | Two manifests would have units under one prefix, by the same "as" value on two includes or through an include without a prefix that uses the prefix itself. A reference in one of them could then name a unit of the other. | SPEC §3.11 |
@@ -225,10 +225,10 @@ The diagnostics of `dkcp validate`, from the packages `document`, `manifest` and
 | `composition_id_collision` | warning | Two includes supply a unit with the same id; the later include wins (SPEC §3.11). | SPEC §3.11 |
 | `composition_alias_collision` | warning | An alias of a unit is also the id or an alias of a unit that another manifest of the composition supplies, or the same manifest under another prefix. A lookup finds the id first and then the alias that comes first in the composed manifest (SPEC §4.2a). A collision inside one file is the finding alias_collision of the validator. | SPEC §4.2a |
 | `composition_local_replaces` | info | A unit of the composing manifest has the id of an included unit and replaces it (SPEC §3.11). | SPEC §3.11 |
-| `composition_override_widens` | warning | An override makes a field that limits more permissive than the included unit declared it, or writes a bound whose values have no order to compare (action_scope, authority_level, charter, steps, visibility, auth, auth_scope, requires_capabilities, content_hash, validated) where the unit had one, or conditions of visibility where it had none. | SPEC §3.11 |
+| `composition_override_widens` | warning | An override makes a field that limits more permissive than the included unit declared it, or writes a bound whose values have no order to compare (action_scope, authority_level, charter, steps, visibility, auth, auth_scope, requires_capabilities, content_hash, validated) where the unit had one, or an action_scope, steps or conditions of visibility where it had none. A list that limits and that could not be read in full counts as more permissive once it is replaced. | SPEC §3.11 |
 | `composition_exclude_referenced` | warning | An excluded unit is still named by a unit or a relationship of the composed manifest. | SPEC §3.11 |
 | `composition_attestation_lost` | error | An included manifest that declares or passes on restricted units says who may read them (require_attestation, trusted_providers, attestation_url, attestation_jwks of trust.agent_requirements), and the composing manifest does not require attestation, or its other three fields are not the same or cannot be read. The statement has no place on a unit. | SPEC §3.11 |
-| `composition_root_not_carried` | warning | An included manifest that declares or passes on a unit of the result has a root block that binds an agent, or relates its units to other manifests, and has no place on a unit; the composed manifest does not carry it. Also: relationships that cannot be read are not carried. Also: the composing manifest declares a computed root hint (unit_count, total_token_estimate, has_summaries, has_chunks) that does not hold for the composed manifest, and the value is dropped. | SPEC §3.11 |
+| `composition_root_not_carried` | warning | An included manifest that declares or passes on a unit of the result has a root block that binds an agent, or relates its units to other manifests, and has no place on a unit; the composed manifest does not carry it. The manifests block is named when an entry has the relationship governs, or one that is misspelt or cannot be read, or when the block cannot be read. Also: relationships that cannot be read are not carried. Also: the composing manifest declares a computed root hint (unit_count, total_token_estimate, has_summaries, has_chunks) that does not hold for the composed manifest, and the value is dropped. | SPEC §3.11 |
 | `composition_external_dropped` | warning | Units or overrides of an included manifest declare external_depends_on; the manifests block it refers to is not carried, so the entries are dropped. | SPEC §3.11 |
 | `computed_field_absent` | error | A field that sync computes is not declared. |  |
 | `computed_field_stale` | error | A field that sync computes is declared with another value than the files give. |  |

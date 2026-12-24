@@ -1,0 +1,16 @@
+# List entries (findings V13 and K14). The pin of an include is text.
+kcp_version: "0.34"
+project: list-entries-include-pin-not-a-mapping
+version: "1.0.0"
+composition:
+  includes:
+    - source: ./base.yaml
+      integrity:
+        manifest_hash: "sha256:9f86d081884c7d659a2f0d0a8c9e1e0b5c2a3f4e5d6c7b8a9f0e1d2c3b4a5968"
+
+units:
+  - id: alpha
+    path: docs/alpha.md
+    intent: "What is the overview?"
+    scope: global
+    audience: [agent]

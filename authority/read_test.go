@@ -73,6 +73,7 @@ func TestDeclarations(t *testing.T) {
 		{"an unreadable source id is not the mandatory empty name", standard + "grant_ceiling: {sources: [{id: [org], authority_level: commit}], mandatory_sources: [\"\"]}\n", commit, governance.CodeCeilingUnreadable},
 		{"a source level is a list", standard + "grant_ceiling: {sources: [{id: a, authority_level: commit}, {id: org, authority_level: [observe]}]}\n", commit, governance.CodeLevelUnknown},
 		{"unit_ref is a list", standard + "grant_ceiling: {sources: [{id: a, authority_level: commit}, {id: org, unit_ref: [u]}]}\n", commit, governance.CodeReferenceUnknown},
+		{"unit_ref names a unit an include may supply", standard + "composition: {includes: [{source: b.yaml, as: p}]}\ngrant_ceiling: {sources: [{id: a, authority_level: commit}, {id: org, unit_ref: \"p:u\"}]}\n", commit, governance.CodeReferenceUnknown},
 		{"task_type_ref is a list", standard + "grant_ceiling: {sources: [{id: a, authority_level: commit}, {id: org, task_type_ref: [u]}]}\n", commit, governance.CodeReferenceUnknown},
 		{"agent_ref is a list", standard + "grant_ceiling: {sources: [{id: a, authority_level: commit}, {id: org, agent_ref: [u]}]}\n", commit, governance.CodeReferenceUnknown},
 		{"an unreadable reference beside a level is a second field", standard + "grant_ceiling: {sources: [{id: org, authority_level: commit, agent_ref: [u]}]}\n", commit, governance.CodeSourceAmbiguous},

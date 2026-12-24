@@ -189,6 +189,81 @@ func TestListEntryOfTheWrongTypeIsAtLeastTheErrorOfAnEmptyEntry(t *testing.T) {
 	}
 }
 
+// TestLimitThatCannotBeReadAtAllIsAnError: a value that is wholly of the wrong
+// type says less than a list with one bad entry, so it is an error too
+// (V13, K17). It is one error, also where the value has a code of its own.
+func TestLimitThatCannotBeReadAtAllIsAnError(t *testing.T) {
+	const ceiling = "grant_ceiling: {sources: [{id: s, authority_level: observe}], "
+	include := func(integrity string) string {
+		return root("composition: {includes: [{source: a.yaml, integrity: " + integrity + "}]}")
+	}
+	for name, tt := range map[string]struct {
+		src  string
+		code diag.Code
+		path string
+	}{
+		"grant_ceiling is text":                {root("grant_ceiling: observe"), diag.ListEntryMalformed, "grant_ceiling"},
+		"grant_ceiling is a list":              {root("grant_ceiling: [{id: s, authority_level: observe}]"), diag.ListEntryMalformed, "grant_ceiling"},
+		"grant_ceiling of a task type is text": {root("task_types: [{id: t}, {id: u, grant_ceiling: observe}]"), diag.ListEntryMalformed, "task_types[1].grant_ceiling"},
+		"sources is a mapping":                 {root("grant_ceiling: {sources: {s: observe}}"), diag.ListEntryMalformed, "grant_ceiling.sources"},
+		"mandatory_sources is text":            {root(ceiling + "mandatory_sources: s}"), diag.ListEntryMalformed, "grant_ceiling.mandatory_sources"},
+		"mandatory_sources of a task type":     {root("task_types: [{id: t, " + ceiling + "mandatory_sources: s}}]"), diag.ListEntryMalformed, "task_types[0].grant_ceiling.mandatory_sources"},
+		"serving is text":                      {root("serving: \"https://example.com/k.yaml\""), diag.ListEntryMalformed, "serving"},
+		"serving.manifest is text":             {root("serving: {manifest: \"https://example.com/k.yaml\"}"), diag.ServingNotHTTPS, "serving.manifest"},
+		"serving.mcp is a mapping":             {root("serving: {mcp: {url: \"https://example.com/mcp\"}}"), diag.ServingNotHTTPS, "serving.mcp"},
+		"composition is a list":                {root("composition: [a.yaml]"), diag.ListEntryMalformed, "composition"},
+		"includes is text":                     {root("composition: {includes: a.yaml}"), diag.ListEntryMalformed, "composition.includes"},
+		"overrides is a mapping":               {root("composition: {includes: [{source: a.yaml}], overrides: {id: x}}"), diag.ListEntryMalformed, "composition.overrides"},
+		"excludes is a mapping":                {root("composition: {includes: [{source: a.yaml}], excludes: {id: x}}"), diag.ListEntryMalformed, "composition.excludes"},
+		"integrity is text":                    {include("\"sha256:abcd\""), diag.ListEntryMalformed, "composition.includes[0].integrity"},
+		"manifest_hash is text":                {include("{manifest_hash: \"sha256:abcd\"}"), diag.ContentHashMalformed, "composition.includes[0].integrity.manifest_hash"},
+		"expected_signer is a list":            {include("{expected_signer: [k]}"), diag.ListEntryMalformed, "composition.includes[0].integrity.expected_signer"},
+		"expected_signer is empty":             {include("{expected_signer: \"\"}"), diag.ListEntryMalformed, "composition.includes[0].integrity.expected_signer"},
+		"manifests is text":                    {root("manifests: platform"), diag.ListEntryMalformed, "manifests"},
+		"units is text":                        {head + "units: later\n", diag.UnitsMissing, "units"},
+		"no entry of units can be read":        {head + "units: [later]\n", diag.ListEntryMalformed, "units"},
+		"steps is text":                        {doc("", playbook("steps: later")), diag.PlaybookWithoutSteps, "units[0].steps"},
+		"the never list of a charter is text":  {one("charter: {scope: {never: deploy}, authority: suggest}"), diag.CharterNeverEmpty, "units[0].charter.scope.never"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			got := diag.WithSeverity(run(t, tt.src, validate.Options{}), diag.SeverityError)
+			if len(got) != 1 || got[0].Code != tt.code || got[0].Path != tt.path || got[0].Line == 0 {
+				t.Errorf("errors = %v, want one %s at %s", got, tt.code, tt.path)
+			}
+		})
+	}
+	// A null is a field that is not written, and a field that only describes
+	// stays a warning.
+	for name, src := range map[string]string{
+		"null blocks":              root("grant_ceiling: null\nserving: null\ncomposition: null\nmanifests: null"),
+		"null lists":               root("grant_ceiling: {sources: null, mandatory_sources: null}\nserving: {manifest: null, mcp: null}\ncomposition: {includes: null, overrides: null, excludes: null}"),
+		"a null pin":               include("{manifest_hash: null, expected_signer: null}"),
+		"a null integrity block":   include("null"),
+		"a list that only informs": one("triggers: word", "not_for: word"),
+	} {
+		if diags := run(t, src, validate.Options{}); diag.HasErrors(diags) {
+			t.Errorf("%s: %v", name, diags)
+		}
+	}
+}
+
+// TestUnreadableRootDelegationIsNamed: the value a unit exceeds is one nobody
+// wrote when the root cannot be read, and the message says so.
+func TestUnreadableRootDelegationIsNamed(t *testing.T) {
+	const own = "delegation: {max_depth: 3, audit_chain: false}"
+	for root, unreadable := range map[string]bool{
+		"delegation: {max_depth: 1, audit_chain: true}": false, "delegation: {max_depth: \"1\", audit_chain: yes}": true, "delegation: strict": true,
+	} {
+		diags := run(t, doc(root, unit("a", own)), validate.Options{})
+		for _, code := range []diag.Code{diag.DelegationDepthExceedsRoot, diag.DelegationRelaxed} {
+			i := slices.IndexFunc(diags, func(d diag.Diagnostic) bool { return d.Code == code })
+			if i < 0 || strings.Contains(diags[i].Message, "cannot be read") != unreadable {
+				t.Errorf("%s: %s in %v", root, code, diags)
+			}
+		}
+	}
+}
+
 // TestDiagnosticsLimitIsTheNumberReturned: MaxDiagnostics: 1 returned three
 // entries and the default returned 1002.
 func TestDiagnosticsLimitIsTheNumberReturned(t *testing.T) {

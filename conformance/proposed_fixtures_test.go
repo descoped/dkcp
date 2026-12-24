@@ -17,7 +17,7 @@ const proposedFixturesDir = "proposed/fixtures"
 // A change in these numbers means a pair or the implementation changed. Find
 // out which; never adjust the numbers, or a pair, to make the test pass.
 const (
-	wantProposedPassed        = 61
+	wantProposedPassed        = 68
 	wantProposedOpenAgreeing  = 13
 	wantProposedOpenDiffering = 0
 	wantProposedFailed        = 0

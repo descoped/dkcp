@@ -1,0 +1,12 @@
+# List entries (finding V13). The whole `grant_ceiling` is text.
+kcp_version: "0.34"
+project: list-entries-grant-ceiling-not-a-mapping
+version: "1.0.0"
+grant_ceiling: suggest
+
+units:
+  - id: alpha
+    path: docs/alpha.md
+    intent: "What is the overview?"
+    scope: global
+    audience: [agent]

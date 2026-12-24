@@ -1,0 +1,16 @@
+# List entries (finding V13). `mandatory_sources` is one name and not a list.
+kcp_version: "0.34"
+project: list-entries-mandatory-sources-not-a-list
+version: "1.0.0"
+grant_ceiling:
+  sources:
+    - id: team-policy
+      authority_level: suggest
+  mandatory_sources: org-policy
+
+units:
+  - id: alpha
+    path: docs/alpha.md
+    intent: "What is the overview?"
+    scope: global
+    audience: [agent]

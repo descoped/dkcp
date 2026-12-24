@@ -17,16 +17,16 @@ judges the upstream suite.
 | `depends-on/` | A10, A11 | A cycle in `depends_on` is not invalid and produces no warning: a cycle of two units, and a unit that depends on itself. The note names the edge a consumer ignores, by a fixed order. A name twice in one `depends_on` list is a warning (`duplicate-entry`, open) |
 | `audience/` | A11 | A value twice in one `audience` list is a warning (open) |
 | `required-text/` | A12 | A required text that holds only white space is missing: an `intent` of three spaces, a `project` of one (both open) |
-| `references/` | IR2, V16 | A `summary_unit` and a `contradicted_by` that name a unit declared later in the file: no warning; a step that uses a unit an include may supply: valid |
+| `references/` | IR2, V16 | A `summary_unit` and a `contradicted_by` that name a unit declared later in the file: no warning; a step or a `grant_ceiling` source that names a unit an include may supply: valid |
 | `deprecated/` | IR4 | A deprecated unit that no unit supersedes is a warning |
 | `versions/` | S2 | `kcp_version` unknown, absent and current |
 | `yaml/` | P1 | What is refused when the file is read: a duplicate key, the merge key `<<`, a key that is not a scalar, two documents, a byte order mark, a tag outside the YAML 1.2 core schema, and the three characters that break a line in YAML 1.1 only (U+0085, U+2028, U+2029). A YAML null is a field that is not written |
 | `yaml/` | V15 | The directives: a manifest that begins with `%YAML 1.2` is read (`yaml-1.2-directive`); any other `%YAML` version (`rejected-yaml-1.1-directive`, `rejected-yaml-1.3-directive`) and a `%TAG` directive (`rejected-tag-directive`) are parse errors |
 | `limiting-fields/` | P1 | A field that limits (`access`, `sensitivity`, `authority` and one of its actions, `indexing`, a `delegation` constraint) and is written with a value that cannot be read takes its most restrictive value. It is never read as undeclared, and never takes the root value |
-| `list-entries/` | P1 | An entry of the wrong type in `units`, `grant_ceiling.sources`, `steps`, `manifests`, `serving.manifest` and a playbook's `deny` list is an error, as an empty entry in its place is |
+| `list-entries/` | P1, V13 | An entry of the wrong type in `units`, `grant_ceiling.sources`, `steps`, `manifests`, `serving.manifest` and a playbook's `deny` list is an error, as an empty entry in its place is. So is a whole value of the wrong type: a `grant_ceiling`, its `mandatory_sources`, a `serving.manifest`, `composition.excludes` and the `manifest_hash` of an include |
 | `grant-ceiling/` | V3 | A `grant_ceiling` block on a task type that leaves out a mandatory source is an error |
 | `content-type/` | M26 | A `content_type` that is not a MIME type leaves the manifest valid and the unit in place, and is read as written |
-| `delegation/` | V10 | A unit `delegation` block is merged with the root block field by field, also inside `human_in_the_loop` |
+| `delegation/` | V10, P1 | A unit `delegation` block is merged with the root block field by field, also inside `human_in_the_loop`; a unit may not go past a root limit that cannot be read, which counts as the strictest value |
 
 ## Three additions to upstream's format
 

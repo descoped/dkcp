@@ -1,0 +1,9 @@
+{
+  "_note": "Finding V13, open question 3 of proposal 22. A proposal. SPEC.md:1245: `manifest_hash` is an object `{algorithm, value}`. A pin that is written and cannot be read is a failed pin (finding K14), never the absence of one. It is an error in the file, as a `content_hash` that is text is.",
+  "valid": false,
+  "errors": [
+    "composition.includes[0].integrity.manifest_hash is not a mapping"
+  ],
+  "unit_count": 1,
+  "relationship_count": 0
+}

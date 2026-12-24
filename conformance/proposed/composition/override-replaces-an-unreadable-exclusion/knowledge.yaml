@@ -1,0 +1,8 @@
+kcp_version: "0.34"
+project: root
+composition:
+  includes:
+    - source: base.yaml
+  overrides:
+    - id: alpha
+      not_for: [billing]

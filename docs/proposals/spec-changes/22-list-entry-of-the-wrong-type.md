@@ -87,6 +87,10 @@ is different: dropping it changes what the list says.
 - An entry that is not a string, in a list of strings that describes (`triggers`, `not_for`,
   `audience`, `tags`), is left out, and a validator SHOULD warn.
 
+A value of the wrong type in place of a whole list that denies or limits, or in place of the
+block that holds it (`deny`, `grant_ceiling`, `serving`, `composition`, the `integrity` of an
+include), is a validation error too. It says less than a list with one bad entry.
+
 A parser MUST report each entry it leaves out, with the list and the position.
 ```
 
@@ -127,6 +131,11 @@ Add to the list at `SPEC.md:3695-3704`:
   | `grant-source-not-a-mapping` | a string in `grant_ceiling.sources` | invalid |
   | `serving-entry-not-text` | a list in `serving.manifest` | invalid |
   | `playbook-deny-entry-not-text` | a mapping in a playbook's `deny.tools` | invalid |
+  | `grant-ceiling-not-a-mapping` | text in place of `grant_ceiling` | invalid |
+  | `mandatory-sources-not-a-list` | text in place of `grant_ceiling.mandatory_sources` | invalid |
+  | `serving-not-a-list` | one URL in place of `serving.manifest` | invalid |
+  | `excludes-not-a-list` | a mapping in place of `composition.excludes` | invalid |
+  | `include-pin-not-a-mapping` | text in place of the `manifest_hash` of an include | invalid |
 
 - **Needed.** A non-string entry in the `deny` of a skill; in `mandatory_sources`; in `indexing.deny`; in
   `relationships`, `task_types` and `agents`; a non-string entry in `triggers` (valid, with a warning).
@@ -137,7 +146,7 @@ Add to the list at `SPEC.md:3695-3704`:
   Every one of them is a mistake of the author today: the entry carries no information a consumer can use.
 - **Parser.** Reports the entries it left out. A parser that builds a typed model already has to skip them; it
   now counts them.
-- **Validator.** One new error. This implementation reports `list_entry_malformed` for a list of mappings and
+- **Validator.** One new error. This implementation reports `list_entry_malformed` for a list of mappings, for a whole value of the wrong type and
   for `mandatory_sources` and `scope.never`, `serving_not_https` for `serving`, `playbook_deny_malformed` for a
   playbook's `deny` and `deny_malformed` for the `deny` of any other unit.
 - **Bridge and checker.** A consumer that does not validate MUST NOT apply a deny or limiting list that lost an
@@ -162,6 +171,7 @@ Add to the list at `SPEC.md:3695-3704`:
    two be the same severity? See proposal 23.
 2. Is `requires_capabilities` a list that limits? It is in the list above because a unit read with fewer
    requirements is offered to an agent that lacks one.
-3. A scalar where a list belongs (`deny: {tools: git}`): proposal 05 says a scalar in a list field is not a list
-   of one, so `deny.tools` would be undeclared. Under Change B it is malformed and an error. Should every list
-   that denies or limits follow Change B in this case?
+
+Settled: a scalar where a list belongs (`deny: {tools: git}`, `mandatory_sources: org-policy`). Proposal 05 says that a
+scalar in a list field is not a list of one, so the list would be undeclared. Every list that denies or limits follows
+Change B in this case, and so does the block that holds it: the value is an error.

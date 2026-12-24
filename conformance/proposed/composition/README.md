@@ -108,6 +108,9 @@ signature of an included manifest.
 | `attestation-requirement-lost` | K7 | yes | A lost `require_attestation` refuses the composition |
 | `attestation-requirement-kept` | K7 | yes | The same composition with the requirement stated by the composing manifest |
 | `root-statements-not-carried` | K7 | yes | A root block that is not carried is named; `external_depends_on` is dropped |
+| `governing-manifest-not-carried` | K7, FD13 | yes | A `manifests` block with an entry that may govern is named, also when `governs` is misspelt |
+| `override-gives-a-scope-and-steps` | K8 | yes | An override that makes a unit without a scope or steps usable is reported |
+| `override-replaces-an-unreadable-exclusion` | K8, Q9 | yes | An entry of a strict `not_for` that could not be read counts as removed |
 | `override-replaces-block-whole` | K8 | yes | A block on an override replaces the block |
 | `override-widens-access` | K8 | yes | An override that makes a unit more permissive is applied and reported |
 | `exclude-leaves-references` | K9 | yes | A reference to an excluded unit is left dangling, with a warning |
@@ -129,6 +132,7 @@ signature of an included manifest.
 | `integrity-weakest-along-the-chain` | K16 | yes | A unit has the weakest state of the includes it passed through |
 | `include-without-source-refused`, `exclude-without-id-refused` | K17 | yes | An entry that cannot be read is an error |
 | `includes-only-no-local-units` | K18 | yes | A manifest that only composes needs no units of its own |
+| `included-file-without-units-refused`, `included-file-without-project-refused` | K18, FD19 | yes | An included file that §7 rejects is refused, not read as a manifest with no units |
 | `root-hints-recomputed` | K19 | yes | A computed root hint that does not hold for the composed units is not carried, and is named |
 | `root-hints-that-hold-are-kept` | K19 | yes | A computed root hint that holds is carried |
 | `ceiling-stated-sensitivity-before-root-visibility` | K21 | yes | A root `visibility` default does not lower a sensitivity the unit states |
@@ -148,5 +152,5 @@ signature of an included manifest.
 | `path-with-a-colon-stays-a-file` | K12 | yes | The rewritten path of `./a:b.md` keeps its `./` |
 | `included-manifest-with-yaml-directive` | V15 | | An included manifest may begin with `%YAML 1.2`; the pin covers the directive |
 
-`TestConformanceProposedComposition` in `conformance/composition_test.go` runs every case: 9 pass, 57 are open and
+`TestConformanceProposedComposition` in `conformance/composition_test.go` runs every case: 9 pass, 62 are open and
 agree with the code, 2 depart from the text and agree with the code, none differs and none fails.

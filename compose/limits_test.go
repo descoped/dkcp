@@ -302,9 +302,9 @@ func TestHostileWideDiamond(t *testing.T) {
 }
 
 // Hostile input: a few kilobytes that multiply. Every level includes the
-// next ten times under ten prefixes, over a leaf with relationships and no
-// units, so the relationships grow tenfold per level while no unit is ever
-// counted. The reference limit stops it.
+// next ten times under ten prefixes, over a leaf that has relationships and
+// excludes its only unit, so the relationships grow tenfold per level while no
+// unit is counted. The reference limit stops it.
 func TestHostileRelationshipsMultiply(t *testing.T) {
 	files := map[string]string{}
 	for level := 0; level < 5; level++ {
@@ -319,7 +319,8 @@ func TestHostileRelationshipsMultiply(t *testing.T) {
 	for i := 0; i < 20; i++ {
 		fmt.Fprintf(&rels, "  - from: a%d\n    to: b%d\n    type: context\n", i, i)
 	}
-	files["n5.yaml"] = doc(rels.String())
+	files["n5.yaml"] = doc(rels.String() + includes("source: unit.yaml") + "  excludes:\n    - id: a\n")
+	files["unit.yaml"] = doc("", u("a"))
 	res := Compose(bg, newMem(files), "n0.yaml", Options{})
 	checkInvariants(t, res)
 	if !diag.Has(res.Diagnostics, diag.CompositionTooManyReferences) {

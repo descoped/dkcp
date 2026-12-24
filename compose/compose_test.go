@@ -6,7 +6,9 @@ import (
 	"testing"
 
 	"github.com/descoped/dkcp/diag"
+	"github.com/descoped/dkcp/document"
 	"github.com/descoped/dkcp/manifest"
+	"github.com/descoped/dkcp/validate"
 )
 
 // Rule: a manifest without a composition block is its own composition, as
@@ -344,6 +346,16 @@ func TestOverrideWidens(t *testing.T) {
 		{"not_for_strict switched off", []string{"not_for: [x]", "not_for_strict: true"}, "not_for_strict: false", []string{"not_for_strict"}},
 		{"not_for entry removed while strict", []string{"not_for: [x, y]", "not_for_strict: true"}, "not_for: [y]", []string{"not_for"}},
 		{"not_for entry removed, not strict", []string{"not_for: [x, y]"}, "not_for: [y]", nil},
+		{"unreadable not_for replaced while strict", []string{"not_for: x", "not_for_strict: true"}, "not_for: [y]", []string{"not_for"}},
+		{"not_for with an unreadable entry replaced while strict", []string{"not_for: [x, {topic: y}]", "not_for_strict: true"}, "not_for: [x]", []string{"not_for"}},
+		{"not_for with only unreadable entries emptied while strict", []string{"not_for: [[y]]", "not_for_strict: true"}, "not_for: []", []string{"not_for"}},
+		{"unreadable not_for replaced, not strict", []string{"not_for: x"}, "not_for: [y]", nil},
+		{"unreadable not_for kept while strict", []string{"not_for: x", "not_for_strict: true"}, "not_for_strict: true", nil},
+		{"unreadable successor removed", []string{"temporal:\n  superseded_by: [b]"}, "temporal:\n  recorded_at: \"2026-01-01\"", nil},
+		{"compliance lists with an unreadable entry replaced",
+			[]string{"compliance:\n  regulations: [GDPR, [x]]\n  restrictions: no-export\n  data_residency: [EEA, {x: y}]"},
+			"compliance:\n  regulations: [GDPR]\n  restrictions: [no-export]\n  data_residency: [EEA]",
+			[]string{"compliance.regulations", "compliance.restrictions", "compliance.data_residency"}},
 		{"not_for entry added while strict", []string{"not_for: [x]", "not_for_strict: true"}, "not_for: [x, y]", nil},
 		{"age limit raised", []string{"freshness_policy:\n  max_age_days: 30"}, "freshness_policy:\n  max_age_days: 31", []string{"freshness_policy.max_age_days"}},
 		{"age limit removed", []string{"freshness_policy:\n  max_age_days: 30"}, "freshness_policy:\n  on_stale: block", []string{"freshness_policy.max_age_days"}},
@@ -395,7 +407,8 @@ func TestOverrideWidens(t *testing.T) {
 
 // Rule: an override that replaces a governance bound the unit declared is
 // reported, whichever way the bound moved: a scope and a level have no order
-// that composition can compare.
+// that composition can compare. A scope or steps are reported also where the
+// unit had none, because without them it may do nothing.
 func TestOverrideReplacesGovernanceBound(t *testing.T) {
 	scope := "action_scope:\n  tools: [read]\n  deny:\n    tools: [shell]"
 	tests := []struct {
@@ -405,7 +418,10 @@ func TestOverrideReplacesGovernanceBound(t *testing.T) {
 		want     []string
 	}{
 		{"scope replaced", []string{"kind: skill", scope}, "action_scope:\n  tools: [read, shell]", []string{"action_scope"}},
-		{"scope added where there was none", []string{"kind: skill"}, "action_scope:\n  tools: [read]", nil},
+		{"scope added where there was none", []string{"kind: skill"}, "action_scope:\n  tools: [read]", []string{"action_scope"}},
+		{"steps added where there were none", []string{"kind: playbook"}, "steps:\n  - id: one\n    uses: a", []string{"steps"}},
+		{"level added where there was none", []string{"kind: skill"}, "authority_level: observe", nil},
+		{"scope and steps written as null", []string{"kind: skill"}, "action_scope: null\nsteps: null\ntriggers: [x]", nil},
 		{"level replaced", []string{"kind: skill", "authority_level: observe"}, "authority_level: commit", []string{"authority_level"}},
 		{"steps replaced", []string{"kind: playbook", "steps:\n  - id: one\n    action: \"Look\""},
 			"steps:\n  - id: one\n    action: \"Act\"", []string{"steps"}},
@@ -545,20 +561,111 @@ func TestSourceInvalid(t *testing.T) {
 	wantCodes(t, res, diag.CompositionSourceNotFound)
 }
 
-// Rule: a manifest that only composes needs no units of its own, and an
-// included manifest without units contributes none.
+// Rule (K18): a manifest that only composes needs no units of its own, also
+// when another manifest includes it.
 func TestNoUnits(t *testing.T) {
 	files := map[string]string{
-		"knowledge.yaml": doc(includes("source: base.yaml", "source: empty.yaml")),
+		"knowledge.yaml": doc(includes("source: middle.yaml", "source: bare.yaml")),
+		"middle.yaml":    doc(includes("source: base.yaml")),
+		"bare.yaml":      doc(includes("source: base.yaml") + "units: []\n"),
 		"base.yaml":      doc("", u("a")),
-		"empty.yaml":     doc(""),
 	}
-	res := ok(t, files)
-	wantIDs(t, res, "a")
-	files["base.yaml"] = doc("")
-	res = ok(t, files)
-	if !res.Manifest.Units.IsAbsent() {
+	wantIDs(t, ok(t, files), "a")
+	files["knowledge.yaml"] += "  excludes:\n    - id: a\n"
+	if res := ok(t, files); !res.Manifest.Units.IsAbsent() {
 		t.Errorf("units = %+v", res.Manifest.Units)
+	}
+}
+
+// Rule (K18, FD19): a file that SPEC §7 has a parser reject, because it has no
+// project or no units, is not a manifest that has nothing to say: the include
+// is refused, with the code that validation gives the file.
+func TestIncludedFileThatIsNoManifest(t *testing.T) {
+	for _, tt := range []struct {
+		name, base string
+		code       diag.Code // of the composition
+		cause      diag.Code // of the file
+	}{
+		{"another YAML file", "services:\n  web:\n    image: nginx\n", diag.CompositionSourceInvalid, diag.ProjectMissing},
+		{"no project", "units:\n" + u("a"), diag.CompositionSourceInvalid, diag.ProjectMissing},
+		{"a blank project", "project: \" \"\nunits:\n" + u("a"), diag.CompositionSourceInvalid, diag.ProjectMissing},
+		{"no project, and includes", includes("source: x.yaml"), diag.CompositionSourceInvalid, diag.ProjectMissing},
+		{"units misspelt", "project: p\nunit:\n" + u("a"), diag.CompositionSourceInvalid, diag.UnitsMissing},
+		{"units null", "project: p\nunits:\n", diag.CompositionSourceInvalid, diag.UnitsMissing},
+		{"units empty", "project: p\nunits: []\n", diag.CompositionSourceInvalid, diag.UnitsEmpty},
+		{"units empty, and no include", "project: p\ncomposition: {includes: []}\nunits: []\n", diag.CompositionSourceInvalid, diag.UnitsEmpty},
+		{"only relationships", "project: p\nrelationships: [{from: a, to: b, type: context}]\n", diag.CompositionSourceInvalid, diag.UnitsMissing},
+		// The entries of the list have a code of their own (K25).
+		{"units is text", "project: p\nunits: none\n", diag.CompositionEntryMalformed, ""},
+		{"no unit can be read", "project: p\nunits: [none]\n", diag.CompositionEntryMalformed, ""},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			res := run(t, map[string]string{
+				"knowledge.yaml": doc(includes("source: base.yaml"), u("local")), "base.yaml": tt.base, "x.yaml": doc("", u("x")),
+			})
+			got := diag.WithSeverity(res.Diagnostics, diag.SeverityError)
+			if len(got) != 1 || got[0].Code != tt.code || !strings.Contains(got[0].Message, string(tt.cause)) {
+				t.Fatalf("diagnostics = %v", res.Diagnostics)
+			}
+			if tt.cause == "" {
+				return
+			}
+			if !diag.Has(res.Sources[1].Diagnostics, tt.cause) || res.Sources[1].Manifest != nil {
+				t.Errorf("the source has the diagnostics %v", res.Sources[1].Diagnostics)
+			}
+			m, _ := manifest.Parse([]byte(tt.base), document.Limits{})
+			if !diag.Has(validate.Validate(m, validate.Options{}), tt.cause) {
+				t.Errorf("validation does not report %s", tt.cause)
+			}
+		})
+	}
+	// The manifest the composition starts at is judged once composed.
+	wantIDs(t, ok(t, map[string]string{"knowledge.yaml": includes("source: base.yaml"), "base.yaml": doc("", u("a"))}), "a")
+}
+
+// Rule (K7): the manifests block of an included manifest is not carried. That
+// is named when an entry may be the edge to a manifest that governs this one,
+// also when nobody can read whether it is (FD13).
+func TestLostGoverningManifestIsNamed(t *testing.T) {
+	entry := func(fields string) string {
+		return "manifests:\n  - {id: policy, url: \"https://policy.example/knowledge.yaml\"" + fields + "}\n"
+	}
+	for name, tt := range map[string]struct {
+		block string
+		named bool
+	}{
+		"governs":                        {entry(", relationship: governs"), true},
+		"misspelt":                       {entry(", relationship: Governs"), true},
+		"empty":                          {entry(", relationship: \"\""), true},
+		"a list":                         {entry(", relationship: [governs]"), true},
+		"governs after another":          {entry(", relationship: child") + "  - {id: other, url: \"https://o.example/k.yaml\", relationship: governs}\n", true},
+		"an entry that cannot be read":   {entry(", relationship: child") + "  - policy\n", true},
+		"the block cannot be read":       {"manifests: policy\n", true},
+		"another relationship":           {entry(", relationship: child"), false},
+		"no relationship":                {entry(""), false},
+		"a relationship written as null": {entry(", relationship: null"), false},
+		"no block":                       {"", false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			for place, files := range map[string]map[string]string{
+				"included": {"knowledge.yaml": doc(includes("source: own.yaml")), "own.yaml": doc(tt.block, u("a"))},
+				"in the middle": {"knowledge.yaml": doc(includes("source: own.yaml")),
+					"own.yaml": doc(tt.block + includes("source: base.yaml")), "base.yaml": doc("", u("a"))},
+			} {
+				got := find(ok(t, files).Diagnostics, diag.CompositionRootNotCarried)
+				if (len(got) == 1) != tt.named {
+					t.Fatalf("%s: %v, want it named: %v", place, got, tt.named)
+				}
+				if tt.named && (got[0].Source != "own.yaml" || got[0].Path != "manifests" || got[0].Severity != diag.SeverityWarning) {
+					t.Errorf("%s: %+v", place, got[0])
+				}
+			}
+			// The composing manifest keeps its own block.
+			own := map[string]string{"knowledge.yaml": doc(tt.block + includes("source: base.yaml")), "base.yaml": doc("", u("a"))}
+			if got := find(ok(t, own).Diagnostics, diag.CompositionRootNotCarried); len(got) != 0 {
+				t.Errorf("composing: %v", got)
+			}
+		})
 	}
 }
 

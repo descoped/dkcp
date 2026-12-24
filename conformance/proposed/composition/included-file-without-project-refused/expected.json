@@ -1,0 +1,12 @@
+{
+  "error": "composition_source_invalid",
+  "_finding": [
+    "K18",
+    "FD19"
+  ],
+  "_spec": [
+    "SPEC.md:3695-3699"
+  ],
+  "_open": true,
+  "_note": "The source names a file that is some other YAML document. It has no project, so §7 has a parser reject it. Proposed: the include is refused; the wrong file name is an error and not a manifest that has nothing to say."
+}

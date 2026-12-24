@@ -1,0 +1,15 @@
+# Delegation (findings P1 and V10). The root depth is a quoted number, which is no integer.
+kcp_version: "0.34"
+project: delegation-unit-exceeds-unreadable-root
+version: "1.0.0"
+delegation:
+  max_depth: "1"
+
+units:
+  - id: alpha
+    path: docs/alpha.md
+    intent: "What is the overview?"
+    scope: global
+    audience: [agent]
+    delegation:
+      max_depth: 9

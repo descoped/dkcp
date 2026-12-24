@@ -1,0 +1,17 @@
+# List entries (findings V13 and K17). `composition.excludes` is a mapping.
+kcp_version: "0.34"
+project: list-entries-excludes-not-a-list
+version: "1.0.0"
+composition:
+  includes:
+    - source: ./base.yaml
+      as: base
+  excludes:
+    id: base:deploy
+
+units:
+  - id: alpha
+    path: docs/alpha.md
+    intent: "What is the overview?"
+    scope: global
+    audience: [agent]

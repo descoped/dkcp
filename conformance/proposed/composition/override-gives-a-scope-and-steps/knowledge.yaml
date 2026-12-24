@@ -1,0 +1,14 @@
+kcp_version: "0.34"
+project: root
+composition:
+  includes:
+    - source: base.yaml
+  overrides:
+    - id: alpha
+      action_scope:
+        tools: [shell]
+    - id: bravo
+      steps:
+        - id: run
+          uses: alpha
+          success_condition: "The tool has run"
