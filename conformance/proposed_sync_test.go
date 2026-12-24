@@ -18,7 +18,7 @@ const syncVectors = "proposed/vectors/sync/sync.json"
 
 // The number of vectors the file holds. A test that reads fewer has lost
 // cases.
-const wantSyncVectors = 29
+const wantSyncVectors = 30
 
 type syncVector struct {
 	Name     string           `json:"name"`

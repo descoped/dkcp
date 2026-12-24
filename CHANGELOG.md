@@ -554,8 +554,9 @@ All notable changes to this project are recorded here. The format follows
   change is an error, as are a unit path that names no file, a file that no unit covers (`unlisted_file`), a unit older
   than its freshness policy allows (`unit_stale`), a reference to a unit that does not exist, and a signature file that
   is missing, malformed or does not cover the manifest (`signature_stale`). A review marker is a warning
-  (`unit_not_reviewed`, `unit_content_changed`) and fails the check with `--strict` only. Exit code 2 means that a
-  limit ended the check before drift was found.
+  (`unit_not_reviewed`, `unit_content_changed`) and fails the check with `--strict` only; the verdict is then `warnings`
+  and not `clean`. Exit code 2 (`incomplete`) means that no drift was found and something was not compared: a file that
+  was not read, or a signature in an algorithm this build does not have.
 - `drift`: the rules behind `dkcp check`, as a package of the core module.
 - `dkcp accept`: records that a person confirmed units. It removes the review marker, and the discovery block of a draft
   when nobody changed it, and sets `validated` to today. Units are named, or `--all` takes every unit with a marker;
@@ -601,3 +602,25 @@ All notable changes to this project are recorded here. The format follows
   `grant_ceiling` or an entity is declared and cannot be read (`action_scope_unreadable`, `grant_ceiling_unreadable`,
   `authority_entity_unreadable`).
 - 35 proposed vectors for governance fields that cannot be read, and the findings GA-57 to GA-64.
+- `dkcp accept --hash <digest>`: confirms one unit only while its content has the digest of what the person read
+  (`accept_digest_mismatch`). `dkcp sync` prints the digest of each unit it marks, and `dkcp check` names it.
+- `--max-file-bytes` for `sync`, `check`, `accept`, `init`, `validate --check-files`, `hash` and `sign`: the limit on one
+  file, 64 MiB by default.
+- `diag.Collector.Shortened`, and `Complete`, `Settled`, `Limited`, `Unread` and `Digest` on `sync.Plan`.
+
+Corrections after a review of `sync`, `yamledit`, `scaffold` and `drift`
+([`docs/findings-inbox/sync-review.md`](docs/findings-inbox/sync-review.md)):
+
+- `dkcp check`: the verdict, the counts and the exit code come from everything that was found, not from the list, which
+  stops at 1,000 diagnostics. A path in another letter case or Unicode form, an ambiguous one and one that is no file
+  name on every platform are drift. A file over the size limit or one that cannot be opened makes the check incomplete.
+- `dkcp sync` never says "in sync" when a file was not read (exit code 2) or when a value that is not true was left
+  (`not_synced` and `written_in_part`, exit code 1). With `--write` it writes nothing when a file was not read.
+- `sync`: a declared `size_bytes` that is not the size of a file without a hash shows that the content changed: the unit
+  is marked, and `dkcp accept` refuses it (`size_bytes_mismatch`).
+- `dkcp accept` works on a draft in flow style and at the end of a file without a final line break. A file that was not
+  read is refused as not read, exit code 2, and no longer as missing.
+- `yamledit`: neighbours at the end of a collection or a file can be deleted in one call, the only entry of a flow
+  collection goes with the comma after it, and a value for a last `key:` can be written together with a line below it.
+- `scaffold`: a byte order mark and a cut inside a character no longer hide a heading, a heading without a letter or
+  digit is not used, a directory called `knowledge.yaml` is no manifest, and a nil context is accepted.

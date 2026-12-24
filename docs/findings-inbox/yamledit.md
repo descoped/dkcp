@@ -159,12 +159,12 @@ Every refusal is an `*Error` with a stable `Code`. Messages may change; codes ma
 | Code | When |
 |---|---|
 | `overlapping_edits` | Two edits change the same bytes: the same node twice, or a node and a block that holds it. |
-| `conflicting_edits` | The same key inserted twice (also two keys under one missing parent as two edits: use one `Set` with a `Map`); every entry of a collection deleted one by one (use `Set` with an empty `Seq()` or `Map()`); the only entry deleted while another edit adds one. |
-| `edit_verification_failed` | The re-parse check found a difference. This means a plan was wrong. It has no known trigger in the current code; section 5 says how hard that was tested. |
+| `conflicting_edits` | The same key inserted twice (also two keys under one missing parent as two edits: use one `Set` with a `Map`); every entry of a collection deleted one by one (use `Set` with an empty `Seq()` or `Map()`; some layouts give `overlapping_edits` or `unsupported_layout`); the only entry deleted while another edit adds one. |
+| `edit_verification_failed` | The re-parse check found a difference. This means a plan was wrong. A review found two inputs that reached it, and both are written correctly now: the only entry of a flow collection with a comma after it, and the value of a last `key:` together with a new line below it. No other input is known; section 5 says how hard that was tested. |
 
-Two known cases of `overlapping_edits` that a caller could meet: deleting the last two lines of a file without a
-final line break in one `Apply`, and changing the header of a block scalar that ends such a file while adding a
-line after it. Do them in two calls.
+One known case of `overlapping_edits` that a caller could meet: changing the header of a block scalar that ends a file
+without a final line break while adding a line after it. Do it in two calls. Deletes of neighbours at an end, the last
+entries of a flow collection or the last lines of such a file, are joined into one.
 
 ## 5. Numbers
 

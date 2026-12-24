@@ -233,4 +233,17 @@ func TestReviewModelGaps(t *testing.T) {
 	if len(got) != 3 || !slices.IsSorted(got) {
 		t.Errorf("skipped %q", got)
 	}
+
+	// A name without a character of an id gives an id all the same.
+	root = tree{"\u00e9.md": "# A\n", "docs/_.md": "# B\n"}.build(t)
+	made, err := scaffold.Build(context.Background(), scaffold.Options{Root: root, Project: "p", Now: now})
+	if err != nil {
+		t.Fatal(err)
+	}
+	m, _ := manifest.Parse(made.Manifest, document.Limits{})
+	for _, u := range m.Units.Value() {
+		if u.ID.Value() == "" {
+			t.Errorf("%s has no id", u.Path.Value())
+		}
+	}
 }

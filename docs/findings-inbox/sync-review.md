@@ -1,15 +1,17 @@
 # Review of the packages sync, yamledit, scaffold and drift
 
 Reviewed: branch `cli/authoring` at `0fc2407`, against `SPEC.md` at tag `v0.34.0` and the decisions SY1 to SY12 and
-CL15 to CL18 of the register. No production code was changed, and no reference implementation was run or read.
-`SPEC.md:n` is a line at the tag.
+CL15 to CL18 of the register. No reference implementation was run or read. `SPEC.md:n` is a line at the tag.
 
-- `<package>/review_test.go`: the failing tests, at least one for each of R1 to R14.
+**All findings are fixed.** Section 6 says how, and by which test. Sections 1 to 5 describe the code as it was reviewed;
+the line numbers are those of that commit.
+
+- `<package>/review_test.go`: the tests, at least one for each of R1 to R14. They failed on the reviewed code.
 - `<package>/review_model_test.go`: an independent model of each package, the comparison with it (`TestReviewModel`), a
   fuzz target (`FuzzReviewModel`), and the inputs for the planted defects that no test found (`TestReviewModelGaps`;
   not in `yamledit`). All pass.
 
-A minimal fix was tried for each of R1 to R14 through `go test -overlay`. Each made the tests of its finding pass. Two
+During the review a minimal fix was tried for each of R1 to R14 through `go test -overlay`. Each made the tests of its finding pass. Two
 did more: the fix of R4 also fixes R7, and the fix of R5 makes the model of `sync` fail until its constant
 `rvSizeCounts` is set, because the model follows SY1 as it is written. With all fixes together every test of the four
 packages and of `conformance` passes, except two existing expectations that pin the behaviour reported here:
@@ -62,10 +64,12 @@ packages and of `conformance` passes, except two existing expectations that pin 
 - **Input.** `path: src/X.go` where the file is `src/x.go`, on a volume that ignores letter case; and
   `path: src/gone/../x.go`. The unit is not compared, and the check is clean.
 - **Grounding.** CL15 and the help of `dkcp check` (`cmd/dkcp/internal/cli/check.go:21`): "a unit whose path names no
-  file" is drift. On a volume that tells letter case apart the first input is `path_not_found`, an error, so the verdict
-  also differs between a Mac and a build server.
-- **Fix.** Add `path_case_mismatch`, `path_name_mismatch`, `path_ambiguous` and `path_unreadable` to `raised`
-  (`drift/drift.go:182`).
+  file" is drift.
+- **Correction.** The first version of this text said that the first input is `path_not_found` on a volume that tells
+  letter case apart. That is wrong: `validate` compares the name with the directory listing and reports
+  `path_case_mismatch` on every volume. Only a name in another Unicode form or a short name depends on the file system:
+  `path_name_mismatch` where it is found, `path_not_found` where it is not.
+- **Fix.** Add the codes for such paths to `raised` (`drift/drift.go:182`).
 
 ### R4. A file over the limit is reported as compared (major, code)
 
@@ -198,19 +202,57 @@ entry it leaves out as an error first, and an edit of an anchored node is refuse
 | `drift` | 18,859 | no difference |
 | `scaffold` | 17,279 | no difference |
 
-The model of `sync` leaves out one refusal by name, the overlap of R6.
+During the review the model of `sync` left out one refusal by name, the overlap of R6. It leaves out none now.
 
 ## 4. A limit of the design, not a defect
 
 `accept` confirms the content that is on disk when it runs. If a person reads version 2, and the file then changes and is
 synced again, the marker is `changed` before and after, and `accept` confirms version 3. The interface has no way to say
-which digest was read. An optional digest for each unit would close this.
+which digest was read. An optional digest closes this: `dkcp accept --hash` (SY13, section 6).
 
 ## 5. Not checked
 
-- Other platforms than macOS on a volume that ignores letter case. The first input of R3 takes another path elsewhere.
+- Other platforms than macOS on a volume that ignores letter case.
 - Files that change while a sync, a check or an acceptance reads them, apart from reading the code.
 - The commands themselves, apart from reading `check`, `accept`, `sync` and their write step, and the runs of R1 and R5.
 - Signature verification inside `drift`; only that its result is passed on.
 - The numbers in section 5 of `yamledit.md`: the full run and the benchmarks were not repeated.
 - Memory and time at the limits of 10,000 entries and 1 GiB.
+
+## 6. How each finding was fixed
+
+| Id | Fix | Test |
+|---|---|---|
+| R1 | `sync.NewPlan` and `drift.Check` collect everything (up to 262,144 diagnostics, and a check that meets that number is not complete). The counts, the verdict and `Complete` come from that; only then `diag.Collector.Shortened` cuts the list, infos first and errors last, with `diagnostics_truncated` | `TestReviewTruncatedPlanHidesAChange`, `TestReviewTruncatedPlanHidesAMissingFile`, `TestReviewTruncatedValidatorHidesAReference`, `TestReviewLimitOnlyShortensTheList`, `TestCollectorShortened` |
+| R2 | `Report.Counts` holds the numbers of all findings, and `Drifted` reads those. The command has the verdict `warnings` when there is no drift and a warning, so `clean` means that neither was found | `TestReviewStrictDependsOnTheLimit`, `TestReviewLimitOnlyShortensTheList`, `TestCheckOutput` |
+| R3 | `path_case_mismatch`, `path_name_mismatch`, `path_ambiguous` and `path_not_portable` are drift. `path_unreadable` is not: such a file was not read (R4). The test names the code, which comes from the directory listing and so is the same on both kinds of volume | `TestReviewPathThatNamesNoFile`, `TestExitCodeRule` |
+| R4 | `validate.UnitContent.Unread` marks content that is there and was not read, for a limit of the run, a limit of one unit, the end of the context or an error of the file system. `file_checks_skipped` counts it, `sync.Plan.Complete` and `drift.Report.Complete` are false, and the diagnostics about the unit are infos. A signature in an unknown algorithm also makes the check incomplete. `sync` and `check` follow one rule for exit codes (section 19 of the register) | `TestReviewFileOverTheLimit`, `TestReviewPlanComplete`, `TestContentsLimits`, `TestContentsUnreadable`, `TestSignature`, `TestExitCodeRule` |
+| R5 | For a file without a hash, a declared size that differs sets the marker, and `accept` refuses the unit with `size_bytes_mismatch`. SY1 says so, and says what stays invisible | `TestReviewSizeShowsTheChange`, `TestReviewAcceptOfAnotherSize`, `TestReviewModel`, `TestGolden/flow`, the vector `size-that-differs-sets-the-marker` |
+| R6 | `yamledit` joins the deletes of neighbours at the end of a flow collection, or of a file without a final line break, into one. A comment between them, and a block scalar above, are refused with a code | `TestReviewAcceptOfADraft`, `TestReviewDeleteTheLastTwoEntries`, `TestFlowDeletesAtTheEnd`, `TestLineEndings` |
+| R7 | `accept` refuses content that was not read with `file_checks_skipped`, exit code 2, and with exit code 1 when another unit is refused for a reason of its own | `TestReviewAcceptOfALargeFile`, `TestExitCodeRule` |
+| R8 | The only entry of a flow collection goes with the comma after it. A comment between the two is refused | `TestReviewDeleteBeforeATrailingComma`, `TestFlowDeletesAtTheEnd` |
+| R9 | The value of a key that had none is placed before every insertion at the same offset | `TestReviewValueAndEntryAtTheEnd` |
+| R10 | A leading byte order mark is dropped before the text is read | `TestReviewByteOrderMark` |
+| R11 | A text that was cut loses the start of a character at its end | `TestReviewLargeFileCutInACharacter` |
+| R12 | A heading needs a letter or a digit, and so does what follows "How to" | `TestReviewHeadingWithoutAWord` |
+| R13 | Only a file is a nested manifest | `TestReviewDirectoryNamedAsTheManifest` |
+| R14 | `Scan` and `Build` take a nil context as `context.Background()` | `TestReviewNilContext` |
+| R15 | The tests of section 2, and one for the empty id by name. The two second lines of defence have a comment that says so | `TestReviewModelGaps`, `TestReviewModel` |
+| R16 | The statements in `yamledit.md` and SY1 are corrected, and the two vectors have `basis: proposal` | `TestConformanceProposedSync` |
+| Section 4 | `dkcp accept --hash`, SY13 | `TestAcceptDigest`, `TestAcceptHash`, `TestReviewMarkerNamesTheDigest` |
+
+Two existing expectations changed. `TestGolden/flow` has a unit without a hash that declares 1 byte over a file of 3, so
+it gets the marker (R5). The row of `TestLineEndings` that expected `overlapping_edits` for the last two lines of a file
+expects the edit (R6).
+
+**A file over 64 MiB needed a way out.** With R4 a project with one such file can get neither "in sync" nor a written
+sync. `--max-file-bytes` raises the limit in every command that reads content, so that a hash one command writes verifies
+in the next (`TestMaxFileBytes`).
+
+**Seen on the way, not changed.**
+
+- `dkcp validate --strict` counts the warnings of the list after it was cut, so with more than `--max-diagnostics`
+  findings its counts, and with `--strict` its verdict, can depend on the limit, as in R2. Its help says that the verdict
+  does not. An error is never lost.
+- The limits on one directory unit, 10,000 entries and 1 GiB together, have no flag of their own. `--max-file-bytes`
+  raises the second when it is higher; a directory over the first cannot be synced.
