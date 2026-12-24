@@ -385,7 +385,7 @@ func TestTextRules(t *testing.T) {
 
 // Text of any script passes, with the joiners and the presentation selectors it needs.
 func TestTextOfAnyScriptPasses(t *testing.T) {
-	for _, s := range []string{"Hvordan bygger vi blåbærsyltetøy?", "知識の使い方", "می‌خواهم", "👩‍💻 and ❤️", "a \"quote\", a \\ and a # sign: x", "two\nlines\tand a tab", "- item", "{a: b}"} {
+	for _, s := range []string{"Hvordan bygger vi blåbærsyltetøy?", "知識の使い方", "می\u200cخواهم", "👩\u200d💻 and ❤\ufe0f", "a \"quote\", a \\ and a # sign: x", "two\nlines\tand a tab", "- item", "{a: b}"} {
 		if reason, _ := text("intent", s); reason != "" {
 			t.Errorf("%q: %s", s, reason)
 		}
