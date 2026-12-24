@@ -1,0 +1,69 @@
+#!/usr/bin/env python3
+"""Finds awkward phrases in Markdown files and prints the term to use.
+
+The phrases come from the table "Awkward phrases" in references/language.md, so there is one list. Code blocks, inline
+code and front matter keys are not checked. A file without findings can still be hard to read: read it.
+
+Usage: check-language.py <file or folder>...
+Exit status 0 when nothing is found, 1 when something is, 2 when a path or the table cannot be read.
+"""
+import os
+import re
+import sys
+
+TABLE = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'references', 'language.md')
+
+
+def fail(message):
+    print(message, file=sys.stderr)
+    sys.exit(2)
+
+
+def phrases():
+    """The (phrase, advice) pairs of the table, longest phrase first."""
+    text = open(TABLE, encoding='utf-8').read()
+    section = re.search(r'^## Awkward phrases\n(.*?)(?=^## )', text, re.M | re.S)
+    pairs = []
+    for row in re.findall(r'^\| (.+?) \| (.+?) \|$', section.group(1) if section else '', re.M):
+        if row[0] != 'Do not write':
+            pairs += [(p.strip(), row[1]) for p in row[0].split(';') if p.strip()]
+    if not pairs:
+        fail('no phrases in %s' % TABLE)
+    return sorted(pairs, key=lambda pair: -len(pair[0]))
+
+
+def blank(match):
+    """Spaces in place of the match, so that line numbers stay right."""
+    return re.sub(r'[^\n]', ' ', match.group(0))
+
+
+def markdown(paths):
+    for path in paths:
+        if os.path.isdir(path):
+            for folder, _, names in sorted(os.walk(path)):
+                yield from (os.path.join(folder, n) for n in sorted(names) if n.endswith('.md'))
+        elif os.path.isfile(path):
+            yield path
+        else:
+            fail('no such file or folder: %s' % path)
+
+
+if len(sys.argv) < 2:
+    fail(__doc__)
+rules = [(re.compile(r'(?<!\w)' + r'\s+'.join(map(re.escape, p.split())) + r'(?!\w)', re.I), a) for p, a in phrases()]
+files = found = 0
+for path in markdown(sys.argv[1:]):
+    files += 1
+    text = open(path, encoding='utf-8').read()
+    text = re.sub(r'^(`{3,}|~{3,}).*?^\1[^\n]*$', blank, text, flags=re.M | re.S)
+    text = re.sub(r'(`+)(?!`).+?(?<!`)\1(?!`)', blank, text, flags=re.S)
+    hits = []
+    for pattern, advice in rules:
+        for m in pattern.finditer(text):
+            if not any(start < m.end() and m.start() < end for start, end, _, _ in hits):
+                hits.append((m.start(), m.end(), ' '.join(m.group(0).split()), advice))
+    for start, _, phrase, advice in sorted(hits):
+        print('%s:%d: "%s" -> %s' % (path, text.count('\n', 0, start) + 1, phrase, advice))
+    found += len(hits)
+print('%d files, %d phrases to change' % (files, found))
+sys.exit(1 if found else 0)
