@@ -55,17 +55,18 @@ Dependencies point one way: `diag`, `integrity`, `temporal`,
 `governance`, `signature` and `yamledit` know nothing above them; `document` knows only `diag`; `manifest` knows
 only `document`, `diag` and `internal/textform` (the one normal form for comparing text); `validate` adds
 `temporal`, `federation/netguard`, `integrity` and `signature` (the envelope parser only, never a trust decision);
-`query` adds `temporal`; `eval` adds `query` and gets each request from its caller, so a case is asked as `dkcp query`
-asks it; `authority` knows `manifest`, `document`, `diag` and `governance`; `trust` adds `temporal`,
+`query` adds `temporal`; `eval` adds `query` and `yamledit` and gets each request from its caller, so a case is asked as
+`dkcp query` asks it; `Case.HeldOut` is the one rule for the cases that `dkcp tune` never shows a model; `authority`
+knows `manifest`, `document`, `diag` and `governance`; `trust` adds `temporal`,
 `integrity`, `signature`, `governance` and `authority`; `sync` adds `temporal`, `validate` and `yamledit`, and reads unit files only through `validate.Contents`. `scaffold` stands on `sync`, and
 `drift` on both; neither writes a file. `lint` (the imperative lint) imports only the
 standard library. `render` is at the top: it uses `trust`, `compose`, `manifest`, `document`, `integrity`,
 `temporal`, `lint` and `diag`, and no core package imports it. `compose` adds `diag`, `document`,
 `integrity` and `temporal` to `manifest`; `federation` adds the same four and `federation/netguard`.
-`sync` also plans what a model drafted (`NewDrafting`, `NewSummaries`): it takes the fields or the text and never calls a
-model, and what it writes never opens a unit before a person accepts it. `cmd/dkcp/internal/cli/author*.go`
-(`dkcp draft`, `review`, `summarize`) is the one place where the core and `author` meet; `TestCoreImportsNoModel`
-holds the core to that.
+`sync` also plans what a model drafted (`NewDrafting`, `NewTuning`, `NewSummaries`): it takes the fields or the text and
+never calls a model, and what it writes never opens a unit before a person accepts it.
+`cmd/dkcp/internal/cli/author*.go` (`dkcp draft`, `review`, `summarize`, `eval generate`, `tune`) is the one place where
+the core and `author` meet; `TestCoreImportsNoModel` holds the core to that.
 `manifest.LoadLimits` is the one place that says whether the author of a unit lets an agent load it; `render`, the MCP
 server and `author` ask it and never read those fields themselves.
 `federation` makes no trust decision and `query` does not import it: `cmd/dkcp/internal/federated` applies trust and

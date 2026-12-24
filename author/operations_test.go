@@ -217,7 +217,8 @@ func TestOperationNamesInRefusals(t *testing.T) {
 	_, reviewErr := client.Review(ctx, ReviewInput{Unit: testUnit})
 	_, summaryErr := client.Summarize(ctx, SummarizeInput{Unit: testUnit})
 	_, evalErr := client.GenerateEval(ctx, EvalInput{Unit: testUnit})
-	for want, err := range map[Operation]error{OpDraft: draftErr, OpReview: reviewErr, OpSummarize: summaryErr, OpEvalGenerate: evalErr} {
+	_, tuneErr := client.Tune(ctx, TuneInput{Unit: testUnit})
+	for want, err := range map[Operation]error{OpDraft: draftErr, OpReview: reviewErr, OpSummarize: summaryErr, OpEvalGenerate: evalErr, OpTune: tuneErr} {
 		if got := refusal(t, err).Operation; got != string(want) {
 			t.Errorf("Operation = %q, want %q", got, want)
 		}

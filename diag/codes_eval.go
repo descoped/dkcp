@@ -25,4 +25,8 @@ const (
 	// EvalUnitUnknown (error): a case names a unit that the manifest does not
 	// have. An alias is not an id.
 	EvalUnitUnknown Code = "eval_unit_unknown"
+	// EvalNotEditable (error): the file of cases is right, and it is written in
+	// a form that a case cannot be added to without changing another line, such
+	// as a list behind an anchor.
+	EvalNotEditable Code = "eval_not_editable"
 )

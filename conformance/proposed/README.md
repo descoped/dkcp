@@ -11,6 +11,8 @@ register says which findings those are.
   diagnostics a validator gives for each. Upstream has no such family; the format is defined in `vectors/README.md`.
 - Sync vectors: `vectors/sync/sync.json`, small trees and the changes that make the computed fields of the manifest
   true. Upstream has no such family; the format is defined in `vectors/README.md`.
+- Vectors about what a tool declares: `vectors/sync/authored.json`, the units after a tool added a summary or changed
+  the search terms of a unit. The format is defined in `vectors/README.md`.
 - Query cases: `query/<name>/` with `knowledge.yaml`, `request.json` and `expected.json`. Upstream has no query
   fixtures; the format is defined in `query/README.md`.
 - Federated query cases: `federation/<name>/` with `knowledge.yaml`, the local mirrors of the manifests it declares,

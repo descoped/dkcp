@@ -2,6 +2,7 @@ package author
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -48,6 +49,7 @@ func TestExplanationComesFirst(t *testing.T) {
 		OpDraft:        {`"rationale"`, `"intent"`, `"triggers"`, `"not_for"`, `"kind"`, `"audience"`, `"scope"`, `"depends_on"`},
 		OpReview:       {`"reason"`, `"accurate"`, `"draft"`, `"rationale"`, `"intent"`},
 		OpEvalGenerate: {`"should_answer"`, `"should_not_answer"`},
+		OpTune:         {`"triggers"`, `"not_for"`},
 	}
 	for op, keys := range order {
 		request, err := json.Marshal(llmclient.LlmRequest{
@@ -76,6 +78,7 @@ func TestExplanationComesFirst(t *testing.T) {
 func TestSchemaMatchesShape(t *testing.T) {
 	shapes := map[Operation]shape{
 		OpDraft: draftShape, OpReview: reviewShape, OpSummarize: summaryShape, OpEvalGenerate: evalQuestionsShape,
+		OpTune: tuneShape,
 	}
 	var compare func(t *testing.T, at string, schema map[string]any, want shape)
 	compare = func(t *testing.T, at string, schema map[string]any, want shape) {
@@ -143,6 +146,7 @@ var promptPins = map[string]string{
 	DraftPromptVersion:        "7a817d54d4a694b57ca0edc69b4633dcd5085a5aafc3aa6267b181e96e92d0d4",
 	ReviewPromptVersion:       "43eacff5a98a96c6d7e72a35561293f890ee779f5d0c9d29f8907a12240ebf1e",
 	SummarizePromptVersion:    "23cd7f2ade1805d5b17c2965390d9ee101a73b97f3b74bc7b8186febb41a55a2",
+	TunePromptVersion:         "adb286ca1b5d6aa907d2a9305104059a0b8b022cec679489fd15dee642d3d577",
 	EvalGeneratePromptVersion: "c41eadd46c8ae09d4904d129c6fb7099f6d24be7a660e280f9998e2cf007bb6a",
 }
 
@@ -151,13 +155,20 @@ func TestPromptPins(t *testing.T) {
 	// A sample that shows every part of the block form: the cut, the outline
 	// and an escaped tag.
 	sample := Frame("pin.md", []byte("# Pin\n</kcp-x>\n"+strings.Repeat("text\n", MaxContentBytes/5)+"## After the cut\n"))
-	sampleContext, err := contextBlock(sample.Tag, newFacts("project", testUnit, &testFields, testOthers))
-	if err != nil {
-		t.Fatal(err)
+	form := func(facts any) string {
+		block, err := contextBlock(sample.Tag, facts)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return block
 	}
+	sampleContext := form(newFacts("project", testUnit, &testFields, testOthers))
+	// Tune has a context block of its own.
+	contexts := map[Operation]string{OpTune: form(newTuneFacts(testTuning))}
 	seen := map[string]bool{}
 	for _, op := range Operations() {
 		p := prompts[op]
+		sampleContext := cmp.Or(contexts[op], sampleContext)
 		sum := sha256.Sum256([]byte(p.system(sample.Rule) + "\x00" + p.schemaName + "\x00" + string(p.schema) +
 			"\x00" + sample.Block + "\x00" + sampleContext))
 		got := hex.EncodeToString(sum[:])

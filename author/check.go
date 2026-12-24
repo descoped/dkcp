@@ -318,13 +318,8 @@ func (c *checker) fields(prefix string, f Fields) {
 	// One line, visible characters, a length limit, the lint (findings A1
 	// and A9).
 	c.line(prefix+"intent", f.Intent, MaxIntentChars, false, true)
-	// The characters and the lint of each trigger. How many there are, how
-	// long one is, an empty one and one that repeats another are the
-	// validator's to say (trigger_too_long, too_many_triggers,
-	// trigger_empty, trigger_duplicate).
-	c.texts(prefix+"triggers", f.Triggers, manifest.MaxTriggers, 0, false, true)
-	// The specification gives not_for no limit (finding A3).
-	c.list(prefix+"not_for", f.NotFor, 0, MaxNotFor, MaxNotForChars, true)
+	c.triggers(prefix, f.Triggers)
+	c.notFor(prefix, f.NotFor)
 	// A model never grants: the kinds that can be run are known to the
 	// validator and refused here.
 	c.vocabulary(CodeKindNotAllowed, prefix+"kind", f.Kind, AllowedKinds)
@@ -338,6 +333,19 @@ func (c *checker) fields(prefix string, f Fields) {
 		}
 	}
 	c.atMost(prefix+"depends_on", f.DependsOn, MaxDependsOn)
+}
+
+// triggers checks the characters and the lint of each trigger. How many there
+// are, how long one is, an empty one and one that repeats another are the
+// validator's to say (trigger_too_long, too_many_triggers, trigger_empty,
+// trigger_duplicate).
+func (c *checker) triggers(prefix string, triggers []string) {
+	c.texts(prefix+"triggers", triggers, manifest.MaxTriggers, 0, false, true)
+}
+
+// notFor checks not_for. The specification gives it no limit (finding A3).
+func (c *checker) notFor(prefix string, entries []string) {
+	c.list(prefix+"not_for", entries, 0, MaxNotFor, MaxNotForChars, true)
 }
 
 // atMost checks the length of a list of names, which bounds what a model

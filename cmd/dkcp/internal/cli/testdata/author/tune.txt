@@ -1,0 +1,15 @@
+knowledge.yaml: unit guide (docs/guide.md): tuned
+knowledge.yaml: unit guide: triggers: (none) -> ["rollout","release"] [tuned]
+knowledge.yaml: unit guide: not_for: (none) -> ["billing"] [tuned]
+knowledge.yaml: unit guide: discovery: (none) -> llm_inference [tuned]
+knowledge.yaml: unit guide: x-dkcp-review: scaffold -> draft [tuned]
+knowledge.yaml: root: updated: (none) -> 2026-12-24 [manifest_changed]
+
+.kcp/eval.yaml, scorer guarded
+  tuning part, 1 case: hit rate at 1 0.000 -> 1.000, at 3 0.000 -> 1.000, mean reciprocal rank 0.000 -> 1.000, unwanted units in 0 -> 0
+  held out, 1 case: hit rate at 1 0.000 -> 1.000, at 3 0.000 -> 1.000, mean reciprocal rank 0.000 -> 1.000, unwanted units in 0 -> 0
+  held out, in no request: kept-back
+  shown: rank none -> 1
+  kept-back (held out): rank none -> 1
+
+knowledge.yaml: 5 changes, not written; write with --write

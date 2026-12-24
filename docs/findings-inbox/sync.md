@@ -6,10 +6,12 @@ spec at tag `v0.34.0`. Each entry gives the evidence, what dkcp does, the rule i
 the proposed spec change and the vector that pins it.
 
 The vectors are in [`conformance/proposed/vectors/sync/sync.json`](../../conformance/proposed/vectors/sync/sync.json)
-(30 vectors, run by `TestConformanceProposedSync`). The tests are in `sync/*_test.go`.
+(30 vectors, run by `TestConformanceProposedSync`) and in
+[`authored.json`](../../conformance/proposed/vectors/sync/authored.json) (5 vectors for SY14 and SY15, run by
+`TestConformanceProposedAuthored`). The tests are in `sync/*_test.go`.
 
-Every entry is **confirmed** in the sense of the register: a test here reproduces it. SY11 to SY14 come from the
-commands `accept`, `sync` and `summarize` and have no vector.
+Every entry is **confirmed** in the sense of the register: a test here reproduces it. SY11 to SY15 come from the
+commands `accept`, `sync`, `summarize` and `tune`; SY11 to SY13 have no vector.
 
 ---
 
@@ -239,7 +241,21 @@ Everything below is a case these sentences leave open.
 - **Rule.** R3.
 - **Proposed spec change.** "A unit with `summary_of` MUST NOT be less restricted than the unit it names." A validator
   warns when it is.
-- **Tests.** `TestNewSummary`, `TestSummaryLeavesAUnit`.
+- **Tests.** `vectors/sync/authored.json`, `TestNewSummary`, `TestSummaryLeavesAUnit`.
+
+### SY15. Nothing says how a unit is declared when a tool wrote one of its fields. Relates to SY11
+
+- **Evidence.** `SPEC.md:3223` and `:3262-3266` define `discovery` for a unit as a whole. `:3290` reads a unit without the
+  block as `verified`. No sentence is about a unit whose fields have different origins.
+- **Why it matters.** A tool that changes the search terms of a confirmed unit and leaves the rest of the unit alone lets
+  the old confirmation cover the new terms.
+- **dkcp.** `dkcp tune` (`sync.NewTuning`) changes `triggers` and `not_for` only. The whole unit gets the `discovery` block
+  of a draft and the marker `x-dkcp-review: draft`, also when a person had accepted it, and the output says so. `validated`
+  stays, as for every draft: it is about the content, which did not change.
+- **Rule.** R3.
+- **Proposed spec change.** "`discovery` describes the least certain field of the unit. A tool that changes a field of a
+  unit MUST NOT leave a `discovery` that claims more than the tool can."
+- **Tests.** `vectors/sync/authored.json`, `TestTuningWritesTwoFields`, `TestTuneSaysThatAUnitIsADraftAgain`.
 
 ### SY12. A tool's change makes the signature file false. Relates to CL8
 

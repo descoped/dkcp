@@ -15,11 +15,11 @@ beside it may. Tests, CI scripts and other programs match the code.
   in [`spec-findings.md`](spec-findings.md).
 - Two packages may use one word for the same thing; such a code is listed under each.
 
-862 codes in 22 packages.
+870 codes in 22 packages.
 
 ## Reading and validating a manifest
 
-The diagnostics of `dkcp validate`, from the packages `document`, `manifest` and `validate`, and those of `dkcp sync`, `dkcp check`, `dkcp accept`, `dkcp draft`, `dkcp review`, `dkcp summarize` and `dkcp eval`, from the packages `sync`, `drift` and `eval`. Declared in `diag`.
+The diagnostics of `dkcp validate`, from the packages `document`, `manifest` and `validate`, and those of `dkcp sync`, `dkcp check`, `dkcp accept`, `dkcp draft`, `dkcp review`, `dkcp summarize`, `dkcp eval`, `dkcp eval generate` and `dkcp tune`, from the packages `sync`, `drift` and `eval`. Declared in `diag`.
 
 | Code | Severity | Meaning | See |
 |---|---|---|---|
@@ -245,6 +245,7 @@ The diagnostics of `dkcp validate`, from the packages `document`, `manifest` and
 | `eval_case_invalid` | error | A case is not a mapping, has no id or no question, names no unit, names one unit twice (in one list, or in expect and in not_expect), or has a field with a value that cannot be read. |  |
 | `eval_case_duplicate` | error | Two cases have the same id. |  |
 | `eval_unit_unknown` | error | A case names a unit that the manifest does not have. An alias is not an id. |  |
+| `eval_not_editable` | error | The file of cases is right, and it is written in a form that a case cannot be added to without changing another line, such as a list behind an anchor. |  |
 | `federation_composition_not_read` | warning | A manifest that was read through a manifests entry includes others (SPEC §3.11), and federation does not read them. The units of the source are the ones the file declares itself, so units its author published are missing. | SPEC §3.11 |
 | `list_entry_duplicate` | warning | A list of names holds the same name twice. The path is that of the later entry. The specification does not say that such a list is a set (finding A11), so Options.Strict does not raise it. | finding A11 |
 | `render_tier_failed` | error | The trust tier of the manifest is failed, so nothing is emitted (SPEC §16.1, C2). | SPEC §16.1 |
@@ -381,7 +382,7 @@ Refusals and warnings of the commands themselves. Declared in `cmd/dkcp/internal
 | `eval_file_invalid` | - | The file of cases for the eval command has an error, or a case in it names a unit that the manifest does not have, so nothing was measured. Each error is listed with its own code. |  |
 | `threshold_missed` | - | A number that the eval command measured does not reach the threshold given for it. |  |
 | `threshold_not_measured` | - | The eval command was given a threshold for a hit rate, and no case names a unit that should answer its question. |  |
-| `unit_unknown` | - | No unit of the manifest has an id that a command was given: the authority command with --unit, or the commands that call a model (draft, review, summarize). |  |
+| `unit_unknown` | - | No unit of the manifest has an id that a command was given: the authority command with --unit, or the commands that call a model (draft, review, summarize, eval generate, tune). |  |
 | `allowlist_in_manifest_tree` | - | The allowlist named for the render command lies in the directory tree of the manifest it would judge. The tree is written by the party that is judged. |  |
 | `rollback_accept_mismatch` | - | --accept-rollback names the digest of another manifest than the one there is now. Nothing was accepted. |  |
 | `render_differs` | - | The file given to render --check is not the render of the manifest. |  |
@@ -395,6 +396,11 @@ Refusals and warnings of the commands themselves. Declared in `cmd/dkcp/internal
 | `content_unreadable` | - | There is no content of a unit to send to a model: no file, a directory, a file over a limit, or one that changed while it was read. |  |
 | `summary_file_foreign` | - | A file, a directory or a symbolic link that "dkcp summarize" did not write is where a summary would go. It is never replaced. |  |
 | `cache_unusable` | - | The directory of the cache of a model's answers cannot be created or opened. |  |
+| `tune_too_few_cases` | - | The file of cases leaves one of the two parts of "dkcp tune" without a case that has expect: the part the model is shown or the part that is held out. A manifest that is fitted to the questions it is measured with proves nothing, so nothing was tuned. |  |
+| `tune_no_change` | - | The model proposed no other term for a unit, or none that may be written, so there was nothing to measure. |  |
+| `tune_no_gain` | - | With the proposed terms no case of the tuning part went better, so they were not kept. |  |
+| `tune_case_worse` | - | With the proposed terms the named case would get a worse rank or lose it, so they were not kept. |  |
+| `tune_unwanted_unit` | - | With the proposed terms the named case would find a unit of its not_expect that it does not find now, so they were not kept. |  |
 
 ## The composition of a manifest
 
@@ -691,7 +697,7 @@ Why the `query` package refuses a request, leaves a unit out, or matched it: `dk
 
 ## Computed fields
 
-Why `dkcp sync`, `dkcp accept`, `dkcp draft`, `dkcp review` or `dkcp summarize` changes a field. Its refusals and warnings are in the first list. Declared in `sync`.
+Why `dkcp sync`, `dkcp accept`, `dkcp draft`, `dkcp review`, `dkcp summarize` or `dkcp tune` changes a field. Its refusals and warnings are in the first list. Declared in `sync`.
 
 | Code | Severity | Meaning | See |
 |---|---|---|---|
@@ -701,11 +707,12 @@ Why `dkcp sync`, `dkcp accept`, `dkcp draft`, `dkcp review` or `dkcp summarize` 
 | `manifest_changed` | - | Another field of the manifest changes. It is the reason for "updated". |  |
 | `accepted` | - | A person confirmed the unit. It is the reason for every change of a unit that NewAcceptance plans. |  |
 | `drafted` | - | A model drafted the field. It is the reason for every change of a unit that NewDrafting plans. |  |
+| `tuned` | - | A model proposed other triggers or another not_for, so that questions reach the right unit. It is the reason for every change of a unit that NewTuning plans. |  |
 | `summarized` | - | A summary of the unit was written. It is the reason for the unit of the summary and for the hints that name it. |  |
 
 ## Calls to a model
 
-Why a unit was not sent to a model, why its answer was refused, and why a call failed: `dkcp draft`, `dkcp review` and `dkcp summarize`. Declared in `author`.
+Why a unit was not sent to a model, why its answer was refused, and why a call failed: `dkcp draft`, `dkcp review`, `dkcp summarize`, `dkcp eval generate` and `dkcp tune`. Declared in `author`.
 
 | Code | Severity | Meaning | See |
 |---|---|---|---|
@@ -750,6 +757,7 @@ Why a unit was not sent to a model, why its answer was refused, and why a call f
 | `duplicate` | - | not_for or a list of eval questions has the same entry twice, or a question is in both lists. |  |
 | `imperative` | - | The imperative lint flagged a text. |  |
 | `inconsistent` | - | The parts of the answer contradict each other. |  |
+| `question_copied` | - | A trigger or a not_for entry of a tuning is one of the questions it was asked to fix, and no term of the document. |  |
 | `round_trip` | - | The drafted unit, written as YAML and read back, is not the unit that was written. Nothing is repaired. |  |
 | `dry_run` | - | The client is in dry-run mode. |  |
 | `max_calls` | - | The client has made as many calls as it may. |  |

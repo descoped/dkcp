@@ -80,6 +80,7 @@ func commands() []*Command {
 		statsCommand(),
 		summarizeCommand(),
 		syncCommand(),
+		tuneCommand(),
 		validateCommand(),
 		verifyCommand(),
 		versionCommand(),

@@ -100,7 +100,7 @@ const (
 	CodeThresholdNotMeasured = "threshold_not_measured"
 	// CodeUnitUnknown: no unit of the manifest has an id that a command was
 	// given: the authority command with --unit, or the commands that call a
-	// model (draft, review, summarize).
+	// model (draft, review, summarize, eval generate, tune).
 	CodeUnitUnknown = "unit_unknown"
 	// CodeAllowlistInManifestTree: the allowlist named for the render command
 	// lies in the directory tree of the manifest it would judge. The tree is
@@ -146,4 +146,21 @@ const (
 	// CodeCacheUnusable: the directory of the cache of a model's answers
 	// cannot be created or opened.
 	CodeCacheUnusable = "cache_unusable"
+	// CodeTuneTooFewCases: the file of cases leaves one of the two parts of
+	// "dkcp tune" without a case that has expect: the part the model is shown or
+	// the part that is held out. A manifest that is fitted to the questions it
+	// is measured with proves nothing, so nothing was tuned.
+	CodeTuneTooFewCases = "tune_too_few_cases"
+	// CodeTuneNoChange: the model proposed no other term for a unit, or none
+	// that may be written, so there was nothing to measure.
+	CodeTuneNoChange = "tune_no_change"
+	// CodeTuneNoGain: with the proposed terms no case of the tuning part went
+	// better, so they were not kept.
+	CodeTuneNoGain = "tune_no_gain"
+	// CodeTuneCaseWorse: with the proposed terms the named case would get a
+	// worse rank or lose it, so they were not kept.
+	CodeTuneCaseWorse = "tune_case_worse"
+	// CodeTuneUnwantedUnit: with the proposed terms the named case would find a
+	// unit of its not_expect that it does not find now, so they were not kept.
+	CodeTuneUnwantedUnit = "tune_unwanted_unit"
 )

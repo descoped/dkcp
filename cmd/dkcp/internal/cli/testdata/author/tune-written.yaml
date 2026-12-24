@@ -1,0 +1,26 @@
+kcp_version: "0.34"
+project: cli-test
+version: 1.0.0
+units:
+  - id: guide
+    path: docs/guide.md
+    intent: "How do I deploy?"
+    scope: global
+    audience: [agent]
+    x-dkcp-review: draft
+    triggers: [rollout, release]
+    not_for: [billing]
+    discovery: {verification_status: declared, source: llm_inference, confidence: 0.6}
+  - id: faq
+    path: docs/faq.md
+    intent: "What is faq?"
+    scope: global
+    audience: [agent] # readers
+    x-dkcp-review: changed
+  - id: api
+    path: docs/api.md
+    intent: "What is api?"
+    scope: global
+    audience: [agent] # readers
+    triggers: [api]
+updated: "2026-12-24"

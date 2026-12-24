@@ -143,7 +143,8 @@ too_large or envelope_too_large. Exit code 2 is no answer: the arguments are wro
 file is missing or cannot be read at all, a key file cannot be used, a file
 cannot be written, or a limit ended the work before the answer was known.
 "dkcp query" and "dkcp eval" ask questions of the manifest and are not asked
-about it, so there a manifest that is refused is exit code 2.
+about it, so there a manifest that is refused is exit code 2. "dkcp eval
+generate" and "dkcp tune" are asked about its units, so there it is a "no".
 `
 
 // exitCodesHelp is the paragraph on exit codes in the help of a command.

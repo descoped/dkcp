@@ -14,10 +14,12 @@ import (
 	"github.com/descoped/dkcp/author"
 )
 
-// The commands draft, review and summarize. They are the only ones that call
-// a model, and this package is the only one that knows both the core and the
-// author module. author.go has the commands and their configuration,
-// author_run.go what a run does, author_summary.go the files of summaries.
+// The commands draft, review, summarize, eval generate and tune. They are the
+// only ones that call a model, and this package is the only one that knows both
+// the core and the author module. author.go has the commands and their
+// configuration, author_run.go what a run does, author_summary.go the files of
+// summaries, author_eval.go the file of cases, author_tune.go the measurement
+// that decides about a tuning.
 
 // The environment variables that name the provider and the model. They are
 // one set: they are read only when --provider is not given, so that the model
@@ -36,11 +38,13 @@ const defaultMaxCalls = 50
 // summary when no unit is named.
 const defaultMinTokens = 2000
 
-// authorCommand is one of the three commands.
+// authorCommand is one of the five commands.
 type authorCommand struct {
 	name string
-	// marker is the review marker of the units that are taken when none is
-	// named, and "" for summarize, which goes by the size.
+	// op is what the model is asked to do.
+	op author.Operation
+	// marker is the review marker of the units that draft and review take when
+	// none is named, and "" for the others.
 	marker string
 	// does says what the command does with a unit, for a message.
 	does string
@@ -50,11 +54,12 @@ type authorCommand struct {
 func draftCommand() *Command     { return newDraftCommand(time.Now) }
 func reviewCommand() *Command    { return newReviewCommand(time.Now) }
 func summarizeCommand() *Command { return newSummarizeCommand(time.Now) }
+func tuneCommand() *Command      { return newTuneCommand(time.Now) }
 
 const authorUsage = "[--provider <name>] [--model <name>] [--base-url <url>] [--key-env <name>] [--write | --dry-run] [--max-calls <n>] [--cache <directory> | --no-cache] [--include-sensitive <unit id>]... [--manifest <file>] [--root <directory>] [--json] [<unit id>...]"
 
 func newDraftCommand(now func() time.Time) *Command {
-	c := authorCommand{name: "draft", marker: "scaffold", does: "draft", now: now}
+	c := authorCommand{name: "draft", op: author.OpDraft, marker: "scaffold", does: "draft", now: now}
 	return &Command{
 		Name:    c.name,
 		Summary: "Let a model draft the fields that take judgement (intent, triggers, not_for, ...), marked for review.",
@@ -64,7 +69,7 @@ func newDraftCommand(now func() time.Time) *Command {
 }
 
 func newReviewCommand(now func() time.Time) *Command {
-	c := authorCommand{name: "review", marker: "changed", does: "review", now: now}
+	c := authorCommand{name: "review", op: author.OpReview, marker: "changed", does: "review", now: now}
 	return &Command{
 		Name:    c.name,
 		Summary: "Let a model compare the fields of changed units with their content and propose new ones.",
@@ -74,11 +79,31 @@ func newReviewCommand(now func() time.Time) *Command {
 }
 
 func newSummarizeCommand(now func() time.Time) *Command {
-	c := authorCommand{name: "summarize", does: "summarize", now: now}
+	c := authorCommand{name: "summarize", op: author.OpSummarize, does: "summarize", now: now}
 	return &Command{
 		Name:    c.name,
 		Summary: "Let a model write summaries of long documents, each as a unit that is marked for review.",
 		Usage:   "[--min-tokens <n>] " + authorUsage,
+		Run:     c.run,
+	}
+}
+
+func newEvalGenerateCommand(now func() time.Time) *Command {
+	c := authorCommand{name: "eval generate", op: author.OpEvalGenerate, does: "write questions for", now: now}
+	return &Command{
+		Name:    c.name,
+		Summary: "Let a model write questions for units, as cases for \"dkcp eval\" that are marked for review.",
+		Usage:   "[--eval <file>] " + authorUsage,
+		Run:     c.run,
+	}
+}
+
+func newTuneCommand(now func() time.Time) *Command {
+	c := authorCommand{name: "tune", op: author.OpTune, does: "tune", now: now}
+	return &Command{
+		Name:    c.name,
+		Summary: "Let a model propose triggers and not_for for misrouted questions, and keep what measures better.",
+		Usage:   "[--eval <file>] " + authorUsage,
 		Run:     c.run,
 	}
 }
@@ -123,6 +148,71 @@ replaced. When its unit no longer has the limits of the document it is left
 (summary_file_foreign).
 `
 
+const evalGenerateHelp = `A model reads the file of a unit and writes questions that the unit answers and
+questions on nearby topics that it does not. They become cases of the file that
+"dkcp eval" reads: .kcp/eval.yaml in the directory of the manifest, or the one
+--eval names. Without --write they are printed and nothing is written.
+
+Without a unit id the units are taken that no case names in expect. Units of a
+kind that no agent reads as a document (service, executable, skill, playbook)
+and summaries are taken only when they are named.
+
+A question that the unit answers has it in expect, the other has it in
+not_expect. Every case has x-dkcp-review: draft: a question that a model wrote
+from the document tends to use the words of the document, which people do not.
+Read each case, correct it, and delete that line.
+
+The cases that are there and the comments stay byte for byte; new ones are added
+at the end. A question that is there already, in other letter case, punctuation
+or order of words too, is not added again. A file that has an error or cannot be
+edited is refused before anything is sent (eval_file_invalid), and so is one
+that is a symbolic link (file_not_regular). The manifest is not changed.
+`
+
+const tuneHelp = `The questions of .kcp/eval.yaml, or of the file --eval names, are asked as "dkcp
+eval" asks them without a flag. A model is then shown a unit with the questions
+that should have reached it and did not, what came first in its place, and the
+questions it was found for wrongly. It may propose triggers and not_for for that
+unit and nothing else. Without --write the changes are printed and nothing is
+written.
+
+A manifest that is fitted to the questions it is measured with proves nothing.
+So the cases are in two parts. About one in three is held out: no request has
+its question, and the output lists it. The part of a case follows from a hash of
+the words of its question, so it is the same in every run and does not move
+when cases are added. When one of the two parts has no case with expect, nothing
+is tuned (tune_too_few_cases). The question of a case that names a unit which is
+held back goes with no request either; the case is measured.
+
+A proposal is kept only when it measures better, one unit after the other, each
+on top of what was kept before:
+
+  - a case of the tuning part gets a better rank or loses an unwanted unit, else
+    tune_no_gain;
+  - no case of either part gets a worse rank or loses it (tune_case_worse);
+  - no case of either part finds a new unwanted unit (tune_unwanted_unit).
+
+A proposal that is not kept is listed with its code and the case that spoke
+against it. A unit whose questions reach it by then is not asked about.
+
+What the numbers show. The output has the hit rate at 1 and at 3, the mean
+reciprocal rank and the unwanted units before and after, for both parts. The
+numbers of the tuning part rise by design and say nothing about other questions.
+Those of the held-out part cannot fall, because a change that makes one of its
+cases worse is not kept; only a rise there is evidence, and with few cases a weak
+one. When they stay the same, nothing shows that the change helps with questions
+nobody wrote down. Terms that were dropped and that no case asks for are not
+noticed at all, so read the changes.
+
+A unit that is changed gets the marker x-dkcp-review: draft and the discovery
+block of a draft, also when a person had confirmed it: the output says so. The
+marker takes the place of scaffold or changed too, and "dkcp draft" and "dkcp
+review" then take the unit only when it is named, so run these first. The rules of "dkcp draft"
+hold: a not_for with not_for_strict loses no entry (draft_field_kept), and a
+discovery block that somebody else wrote is left (draft_discovery_kept). Units
+of included manifests are measured and not tuned.
+`
+
 const authorHelp = `
 A document is sent to a provider that you name, and never without one:
 
@@ -143,8 +233,8 @@ confidential or restricted, access restricted, indexing that forbids training
 or reading, a processing restriction, or an approval that is needed. Each
 reason has a code. --include-sensitive <unit id> sends that unit all the same;
 it does not lift a denial (read_denied, summarize_denied). The id and the
-intent of the other units go with each request; the intent of a unit that is
-held back does not.
+intent of the other units go with each request (not for summarize); the intent
+of a unit that is held back does not, and neither do its other fields.
 
 --dry-run prints how many calls and bytes would be sent, needs no key and
 sends nothing. --max-calls bounds the calls of one run. A call that fails for
@@ -166,26 +256,42 @@ With --json the result is one JSON document:
      "changes" or "written",
    "complete", "provider", "model", "base_url",
    "units": [{"id", "path", "outcome": "drafted", "accurate", "summarized",
-     "would_send", "held_back", "left", "refused", "failed" or "not_sent",
-     "problems": [{"code", "field", "message"}], "overridden": [codes],
+     "generated", "tuned", "not_kept", "not_needed", "would_send",
+     "held_back", "left", "refused", "failed" or "not_sent",
+     "problems": [{"code", "field", "case", "message"}], "overridden": [codes],
      "comment", "summary", "content_hash", "shown_bytes", "total_bytes",
-     "cached"}],
+     "cached",
+     "cases": [{"id", "question", "expect", "not_expect"}],
+     "repeated_questions": [...],
+     "proposed": {"triggers", "not_for"}, "was_confirmed"}],
    "changes": [{"index", "unit", "field", "old", "new", "reason"}],
    "files": [paths written], "diagnostics": [...],
    "usage": {"calls", "bytes", "input_tokens", "output_tokens",
-     "cache_hits"}}
+     "cache_hits"},
+   "eval_file",
+   "measurement": {"scoring", "held_out": [case ids],
+     "tuning_part" and "held_out_part": {"cases", "ranked_cases",
+       "before" and "after": {"hit_rate_at_1", "hit_rate_at_3",
+         "mean_reciprocal_rank", "unwanted"}},
+     "moved": [{"id", "held_out", "rank_before", "rank_after"}]}}
 
-A token count that the provider did not report is null. "complete" is false
+"cases" and "repeated_questions" are of "dkcp eval generate"; "proposed",
+"was_confirmed" and "measurement" are of "dkcp tune". A token count that the provider did not report is null. "complete" is false
 when a call failed or was not made.
 
 `
 
 func (c authorCommand) help() string {
-	text := map[string]string{"draft": draftHelp, "review": reviewHelp, "summarize": summarizeHelp}[c.name]
+	text := map[author.Operation]string{author.OpDraft: draftHelp, author.OpReview: reviewHelp, author.OpSummarize: summarizeHelp,
+		author.OpEvalGenerate: evalGenerateHelp, author.OpTune: tuneHelp}[c.op]
+	refused := "an answer that was refused"
+	if c.op == author.OpTune {
+		refused += " or did not measure better"
+	}
 	return text + authorHelp + exitCodesHelp(
 		"every unit has its answer, shown or written, or there was no unit to "+c.does,
 		"a unit was left as it is because of what it is or what the model answered: held back, content that\n"+
-			"     cannot be used, an answer that was refused, an id that no unit has; or the manifest is invalid") +
+			"     cannot be used, "+refused+", an id that no unit has; or the manifest is invalid") +
 		`
 When calls failed or were not made (the provider, the key, --max-calls) and
 no unit has the code 1, the exit code is 2. What was answered before is still

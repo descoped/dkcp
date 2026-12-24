@@ -1,0 +1,18 @@
+# Ours. Do not reorder.
+cases:
+  - id: how   # the first one
+    question: 'How do I deploy?'
+    expect: [guide]
+  - {id: faq-1, question: "Is this id taken?", not_expect: [guide]}
+  - id: faq-2
+    question: "How does a rollout start?"
+    expect: [faq]
+    x-dkcp-review: draft
+  - id: faq-3
+    question: "Who may deploy?"
+    expect: [faq]
+    x-dkcp-review: draft
+  - id: faq-not-1
+    question: "What does an invoice cost?"
+    not_expect: [faq]
+    x-dkcp-review: draft

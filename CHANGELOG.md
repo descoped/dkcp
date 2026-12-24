@@ -774,6 +774,15 @@ The second code review, of the tools:
   manifest `<source_manifest>#<id>`, and so does `unit_id` in the usage log. An expired or superseded manifest no longer
   keeps an id from its successor (FD34).
 
+- `dkcp eval generate`: a model writes questions for units, as cases of `.kcp/eval.yaml` that are marked
+  `x-dkcp-review: draft`. New cases go to the end of the file and every other byte stays. A manifest that is called
+  `generate` is now measured with `dkcp eval ./generate`.
+- `dkcp tune`: a model proposes `triggers` and `not_for` for questions that reach the wrong unit. A proposal is kept only
+  when the measurement of `dkcp eval` rises and no case gets worse (`tune_no_gain`, `tune_case_worse`,
+  `tune_unwanted_unit`). About one question in three is held out from the model, and the output has the numbers of both
+  parts; without two parts nothing is tuned (`tune_too_few_cases`). A changed unit is a draft again (finding SY15).
+- `author`: `Client.Tune`, with the code `question_copied` for a term that copies a question. Core: `sync.NewTuning`,
+  `eval.Append`, `Case.HeldOut`, `Report.Part` and `eval.Compare`.
 - `dkcp draft`, `dkcp review` and `dkcp summarize`: a model drafts the fields that take judgement, compares the fields of
   changed units with their content, and writes summaries to `.kcp/summaries/` with a unit for each. They print the
   changes and write with `--write`. What they write is marked `x-dkcp-review: draft`, and only `dkcp accept` removes that.

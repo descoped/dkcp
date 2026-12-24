@@ -46,6 +46,8 @@ func runWithFetcher(t *testing.T, clock func() time.Time, fetcher openFetcher, a
 	app.commands["draft"] = newDraftCommand(clock)
 	app.commands["review"] = newReviewCommand(clock)
 	app.commands["summarize"] = newSummarizeCommand(clock)
+	app.commands["eval"] = newEvalCommand(clock)
+	app.commands["tune"] = newTuneCommand(clock)
 	return app.Run(args), out.String(), errOut.String()
 }
 

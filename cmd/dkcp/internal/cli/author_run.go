@@ -2,6 +2,7 @@ package cli
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"errors"
 	"flag"
@@ -16,6 +17,7 @@ import (
 	"github.com/descoped/dkcp/cmd/dkcp/internal/composed"
 	"github.com/descoped/dkcp/diag"
 	"github.com/descoped/dkcp/document"
+	"github.com/descoped/dkcp/eval"
 	"github.com/descoped/dkcp/integrity"
 	"github.com/descoped/dkcp/internal/rootfs"
 	"github.com/descoped/dkcp/manifest"
@@ -29,11 +31,17 @@ const (
 	outcomeDrafted    = "drafted"
 	outcomeAccurate   = "accurate"
 	outcomeSummarized = "summarized"
-	outcomeWouldSend  = "would_send"
-	// The next three leave a unit as it is, exit code 1.
+	outcomeGenerated  = "generated"
+	outcomeTuned      = "tuned"
+	// outcomeNotNeeded: tune has no question left that is misrouted at the unit.
+	outcomeNotNeeded = "not_needed"
+	outcomeWouldSend = "would_send"
+	// The next four leave a unit as it is, exit code 1.
 	outcomeHeldBack = "held_back"
 	outcomeLeft     = "left"
 	outcomeRefused  = "refused"
+	// outcomeNotKept: the measurement spoke against what the model proposed.
+	outcomeNotKept = "not_kept"
 	// The last two are no answer, exit code 2.
 	outcomeFailed  = "failed"
 	outcomeNotSent = "not_sent"
@@ -41,8 +49,10 @@ const (
 
 // authorProblem is one reason why a unit has no answer.
 type authorProblem struct {
-	Code    string `json:"code"`
-	Field   string `json:"field,omitempty"`
+	Code  string `json:"code"`
+	Field string `json:"field,omitempty"`
+	// Case is the id of the eval case that spoke against a tuning.
+	Case    string `json:"case,omitempty"`
 	Message string `json:"message"`
 }
 
@@ -65,6 +75,14 @@ type authorUnit struct {
 	TotalBytes  int    `json:"total_bytes,omitempty"`
 	// Cached is true when the answer came from the cache.
 	Cached bool `json:"cached,omitempty"`
+	// Cases are the new cases of "dkcp eval generate", and RepeatedQuestions
+	// what the model wrote and the file has already.
+	Cases             []newCase `json:"cases,omitempty"`
+	RepeatedQuestions []string  `json:"repeated_questions,omitempty"`
+	// Proposed are the lists that the model proposed to "dkcp tune", kept or
+	// not. WasConfirmed says that the unit had no review marker and has one now.
+	Proposed     *proposedTerms `json:"proposed,omitempty"`
+	WasConfirmed bool           `json:"was_confirmed,omitempty"`
 
 	index   int
 	unit    *manifest.Unit
@@ -74,7 +92,7 @@ type authorUnit struct {
 	file    []byte         // the summary file, when there is one
 }
 
-// authorJSON is the --json output of the three commands. The names and the
+// authorJSON is the --json output of the five commands. The names and the
 // order of its members are part of their contract.
 type authorJSON struct {
 	File    string `json:"file"`
@@ -92,6 +110,10 @@ type authorJSON struct {
 	Files       []string          `json:"files"`
 	Diagnostics []diag.Diagnostic `json:"diagnostics"`
 	Usage       authorUsageJSON   `json:"usage"`
+	// EvalFile is the file of cases of "dkcp eval generate" and "dkcp tune".
+	EvalFile string `json:"eval_file,omitempty"`
+	// Measurement is what "dkcp tune" measured.
+	Measurement *measurement `json:"measurement,omitempty"`
 }
 
 type authorUsageJSON struct {
@@ -114,10 +136,15 @@ type authorRun struct {
 	app      *App
 	ctx      context.Context
 	path     string
+	rootDir  string
 	p        *projectFiles
 	settings authorSettings
 	now      time.Time
 	m        *manifest.Manifest
+	// all is the manifest with what it includes, and own says which of its
+	// units are not from an included one.
+	all *manifest.Manifest
+	own func(int) bool
 	// others are the units a model is told about, those of the included
 	// manifests too.
 	others []author.Other
@@ -125,6 +152,13 @@ type authorRun struct {
 	serve  trust.ServeOptions
 	client *author.Client
 	units  []*authorUnit
+	// cases is the file of cases, for eval generate and tune.
+	cases *caseFile
+	// measured is the report about the manifest with what was kept, for tune,
+	// and before the one about the manifest as it is.
+	before, measured *eval.Report
+	// broken ends the run: there is no answer, whatever a unit has.
+	broken *refusal
 }
 
 func (c authorCommand) run(app *App, fs *flag.FlagSet, args []string) int {
@@ -133,7 +167,11 @@ func (c authorCommand) run(app *App, fs *flag.FlagSet, args []string) int {
 	write := fs.Bool("write", false, "write the changes")
 	dryRun := fs.Bool("dry-run", false, "print how many calls and bytes would be sent, and send nothing")
 	asJSON := fs.Bool("json", false, "print one JSON document")
-	settings := authorFlags(fs, c.marker == "")
+	var evalFlag *string
+	if c.op == author.OpEvalGenerate || c.op == author.OpTune {
+		evalFlag = fs.String("eval", "", "the `file` with the cases (default: "+eval.DefaultFile+" in the directory of the manifest)")
+	}
+	settings := authorFlags(fs, c.op == author.OpSummarize)
 	limits := limitFlags(fs)
 	withHelp(fs, c.help())
 	ids, exit, stop := app.parseInterleaved(fs, args)
@@ -148,6 +186,8 @@ func (c authorCommand) run(app *App, fs *flag.FlagSet, args []string) int {
 		return fail(refuse(ExitUsage, CodeUsage, "a unit id is empty"))
 	case setFlags(fs)["root"] && *rootDir == "":
 		return fail(refuse(ExitUsage, CodeUsage, "--root is empty; leave it out for the directory of the manifest"))
+	case setFlags(fs)["eval"] && *evalFlag == "":
+		return fail(refuse(ExitUsage, CodeUsage, "--eval is empty; leave the flag out if it is not meant"))
 	}
 	s, r := settings(*dryRun)
 	if r != nil {
@@ -165,9 +205,15 @@ func (c authorCommand) run(app *App, fs *flag.FlagSet, args []string) int {
 	ctx, cancel := interruptContext()
 	defer cancel()
 
-	run := &authorRun{authorCommand: c, app: app, ctx: ctx, path: *path, p: p, settings: s, now: c.now()}
-	if r, ds := run.load(*rootDir); r != nil {
+	run := &authorRun{authorCommand: c, app: app, ctx: ctx, path: *path, rootDir: *rootDir, p: p, settings: s, now: c.now()}
+	if r, ds := run.load(); r != nil {
 		return app.failWith(c.name, *asJSON, *path, r, ds)
+	}
+	if evalFlag != nil {
+		if r, ds := run.openCases(*evalFlag); r != nil {
+			return app.failWith(c.name, *asJSON, run.casesPath(*evalFlag), r, ds)
+		}
+		defer run.cases.close()
 	}
 	if run.client, r = openAuthor(s); r != nil {
 		return fail(r)
@@ -182,52 +228,79 @@ func (c authorCommand) run(app *App, fs *flag.FlagSet, args []string) int {
 	if ctx.Err() != nil {
 		return fail(refuse(ExitUsage, string(author.CodeCallCancelled), "interrupted; nothing was written"))
 	}
+	if run.broken != nil {
+		return fail(run.broken)
+	}
 	return run.finish(*write, *asJSON)
 }
 
 // load reads the manifest and what it includes.
-func (r *authorRun) load(rootDir string) (*refusal, []diag.Diagnostic) {
+func (r *authorRun) load() (*refusal, []diag.Diagnostic) {
 	// A plan without drafts refuses what no draft could be written to.
 	if _, err := sync.NewDrafting(r.p.data, r.now, nil); err != nil {
 		return syncRefusal(r.path, err)
 	}
 	r.m, _ = manifest.Parse(r.p.data, document.Limits{})
-	r.serve = trust.ServeOptions{Hasher: integrity.Hasher{Manifest: r.p.name}}
-	all, own := r.m, func(int) bool { return true }
-	if composed.Needed(r.m) || rootDir != "" {
-		root, name, refused := openManifestRoot(r.path, rootDir)
-		if refused != nil {
-			return refused, nil
-		}
-		defer root.Close()
-		if composed.Needed(r.m) {
-			resolved, failed := composed.Resolve(r.ctx, root, name, r.p.data, r.now)
-			if failed != nil {
-				exit := ExitUsage
-				if failed.Code == composed.CodeInvalid || composed.Forbids(failed.Code) {
-					exit = ExitFindings
-				}
-				return refuse(exit, failed.Code, "the composition of %s cannot be used, so no unit was sent: %s", r.path, failed.Message), failed.Diagnostics
-			}
-			all, own = resolved.Manifest, func(i int) bool { return resolved.IncludedFrom(i) == "" }
-			var manifests []string
-			for _, source := range resolved.Sources {
-				manifests = append(manifests, source.ID.Name)
-			}
-			r.serve.Manifests = trust.ManifestFiles(root, manifests)
-		}
+	all, own, refused, ds := r.whole(r.p.data)
+	if refused != nil {
+		return refused, ds
 	}
+	r.all, r.own = all, own
 	for i := range all.Units.Value() {
 		u := &all.Units.Value()[i]
 		other := author.Other{ID: u.ID.Value(), DependsOn: u.DependsOn.Value()}
 		// The intent is a text about the content, so the policy of the unit
 		// covers it. The id has to go along: a draft may depend on it.
-		if author.MaySend(author.PolicyOf(all, u), own(i) && slices.Contains(r.settings.include, other.ID)).Send {
+		if r.maySend(i) {
 			other.Intent = u.Intent.Value()
 		}
 		r.others = append(r.others, other)
 	}
 	return nil, nil
+}
+
+// maySend reports whether what the manifest says about a unit may go along with
+// a request about another one.
+func (r *authorRun) maySend(i int) bool {
+	u := &r.all.Units.Value()[i]
+	return author.MaySend(author.PolicyOf(r.all, u), r.own(i) && slices.Contains(r.settings.include, u.ID.Value())).Send
+}
+
+// whole returns data, the bytes of the manifest, with the units it includes,
+// and the function that says which units are its own.
+func (r *authorRun) whole(data []byte) (all *manifest.Manifest, own func(int) bool, refused *refusal, ds []diag.Diagnostic) {
+	own = func(int) bool { return true }
+	all, ds = manifest.Parse(data, document.Limits{})
+	if all == nil {
+		// Cannot happen: a plan reads the bytes before this.
+		return nil, nil, refuse(ExitUsage, CodeManifestInvalid, "%s cannot be read", r.path), ds
+	}
+	r.serve = trust.ServeOptions{Hasher: integrity.Hasher{Manifest: r.p.name}}
+	if !composed.Needed(all) && r.rootDir == "" {
+		return all, own, nil, nil
+	}
+	root, name, refused := openManifestRoot(r.path, r.rootDir)
+	if refused != nil {
+		return nil, nil, refused, nil
+	}
+	defer root.Close()
+	if !composed.Needed(all) {
+		return all, own, nil, nil
+	}
+	resolved, failed := composed.Resolve(r.ctx, root, name, data, r.now)
+	if failed != nil {
+		exit := ExitUsage
+		if failed.Code == composed.CodeInvalid || composed.Forbids(failed.Code) {
+			exit = ExitFindings
+		}
+		return nil, nil, refuse(exit, failed.Code, "the composition of %s cannot be used, so no unit was sent: %s", r.path, failed.Message), failed.Diagnostics
+	}
+	var manifests []string
+	for _, source := range resolved.Sources {
+		manifests = append(manifests, source.ID.Name)
+	}
+	r.serve.Manifests = trust.ManifestFiles(root, manifests)
+	return resolved.Manifest, func(i int) bool { return resolved.IncludedFrom(i) == "" }, nil, nil
 }
 
 // choose lists the units of the run and reads those that are sent.
@@ -247,16 +320,15 @@ func (r *authorRun) choose(ids []string, files validate.FileLimits) (*refusal, [
 		id := u.ID.Value()
 		wanted := slices.Contains(ids, id)
 		if len(ids) == 0 {
-			marker, _ := sync.Marker(u)
-			// A summary is not summarized, and neither is what no agent
-			// reads as a document.
-			wanted = r.marker != "" && marker == r.marker ||
-				r.marker == "" && u.Hints.Value().SummaryOf.IsAbsent() && slices.Contains([]string{manifest.KindKnowledge, manifest.KindSchema, manifest.KindPolicy}, u.KindOrDefault())
+			wanted = r.wants(u)
 		}
 		if !wanted {
 			continue
 		}
 		unit := &authorUnit{ID: id, Path: u.Path.Value(), index: i, unit: u}
+		if r.op == author.OpTune && !r.misrouted(id) {
+			unit.Outcome = outcomeNotNeeded
+		}
 		if count[id] > 1 {
 			unit.leave(CodeUnitRepeated, "id", "more than one unit has this id; give each its own id first")
 		}
@@ -277,7 +349,7 @@ func (r *authorRun) choose(ids []string, files validate.FileLimits) (*refusal, [
 	}
 	kept := r.units[:0]
 	for at, unit := range r.units {
-		if len(ids) == 0 && r.marker == "" && !r.wantsSummary(unit, contents[at]) {
+		if len(ids) == 0 && r.op == author.OpSummarize && !r.wantsSummary(unit, contents[at]) {
 			continue
 		}
 		kept = append(kept, unit)
@@ -289,7 +361,26 @@ func (r *authorRun) choose(ids []string, files validate.FileLimits) (*refusal, [
 		}
 	}
 	r.units = kept
+	if r.op == author.OpTune {
+		r.orderForTuning()
+	}
 	return r.probe()
+}
+
+// wants reports whether a unit is taken when none is named.
+func (r *authorRun) wants(u *manifest.Unit) bool {
+	switch r.op {
+	case author.OpDraft, author.OpReview:
+		marker, _ := sync.Marker(u)
+		return marker == r.marker
+	case author.OpTune:
+		return r.misrouted(u.ID.Value())
+	}
+	// A summary is not summarized and gets no questions, and neither does what
+	// no agent reads as a document.
+	return u.Hints.Value().SummaryOf.IsAbsent() &&
+		slices.Contains([]string{manifest.KindKnowledge, manifest.KindSchema, manifest.KindPolicy}, u.KindOrDefault()) &&
+		(r.op != author.OpEvalGenerate || !r.cases.expects(u.ID.Value()))
 }
 
 // wantsSummary reports whether a unit that was not named gets a summary.
@@ -316,7 +407,7 @@ func (r *authorRun) beside(name string) string { return path.Join(path.Dir(r.p.n
 func (r *authorRun) gate(unit *authorUnit) {
 	policy, named := author.PolicyOf(r.m, unit.unit), slices.Contains(r.settings.include, unit.ID)
 	decision := author.MaySend(policy, named)
-	if r.marker == "" {
+	if r.op == author.OpSummarize {
 		decision = author.MaySummarize(policy, named)
 	}
 	if decision.Send {
@@ -369,7 +460,7 @@ func (r *authorRun) read(unit *authorUnit, content validate.UnitContent) {
 		return
 	}
 	unit.content, unit.digest, unit.ContentHash = data, content.Digest, content.Digest.String()
-	if r.marker == "" {
+	if r.op == author.OpSummarize {
 		if name, ok := sync.SummaryPath(unit.ID); ok {
 			if state, _ := lookAtSummary(r.p.root, r.beside(name)); state == summaryForeign {
 				unit.leave(CodeSummaryFileForeign, "", name+" is there and is not a file that dkcp summarize wrote")
@@ -407,9 +498,12 @@ func (r *authorRun) open() []*authorUnit {
 // probe plans an answer for each unit before one is asked for, so that no
 // document is sent whose answer could not be written.
 func (r *authorRun) probe() (*refusal, []diag.Diagnostic) {
+	if r.op == author.OpEvalGenerate {
+		return nil, nil // the manifest is not changed, and openCases has tried the file
+	}
 	list := func(s string) manifest.Opt[[]string] { return manifest.Some([]string{s}) }
 	for _, unit := range r.open() {
-		if r.marker == "" {
+		if r.op == author.OpSummarize {
 			unit.file = sync.SummaryFile(unit.digest, "A summary.")
 		} else {
 			// Every field that can change is another one than it is.
@@ -465,8 +559,11 @@ func (r *authorRun) plan() (*sync.Plan, error) {
 			summaries = append(summaries, sync.Summarized{Unit: unit.index, Content: unit.file})
 		}
 	}
-	if r.marker == "" {
+	switch r.op {
+	case author.OpSummarize:
 		return sync.NewSummaries(r.p.data, r.now, summaries)
+	case author.OpTune:
+		return sync.NewTuning(r.p.data, r.now, drafts)
 	}
 	return sync.NewDrafting(r.p.data, r.now, drafts)
 }
@@ -479,6 +576,18 @@ func (r *authorRun) announce() {
 		return
 	}
 	r.app.errf("dkcp %s: sending %s to %s, model %s, at most %s\n", r.name, plural(len(open), "document"), providerName(r.settings.config), r.settings.config.Model, plural(r.settings.maxCalls, "call"))
+	if r.op == author.OpTune {
+		held, shown := len(r.heldOut()), 0
+		for i := range r.measured.Cases {
+			if r.mayShow(r.measured.Cases[i].Case) {
+				shown++
+			}
+		}
+		r.app.errf("  the questions of %s go along; those of the %s held out do not\n", plural(shown, "case"), plural(held, "case"))
+		if rest := len(r.measured.Cases) - held - shown; rest > 0 {
+			r.app.errf("  the questions of %s do not either: a unit that they name is not to be sent\n", plural(rest, "case"))
+		}
+	}
 	for _, unit := range r.units {
 		switch {
 		case unit.Outcome == "" && len(unit.Overridden) > 0:
@@ -517,7 +626,7 @@ func (r *authorRun) ask() {
 	defer func() { r.client.Cache = cache }()
 	var ended *authorProblem
 	for _, unit := range r.open() {
-		if r.ctx.Err() != nil {
+		if r.ctx.Err() != nil || r.broken != nil {
 			return
 		}
 		if ended != nil {
@@ -605,8 +714,10 @@ func (r *authorRun) askOne(unit *authorUnit) error {
 			}
 		}
 	}
-	switch r.marker {
-	case sync.ReviewScaffold:
+	current := author.Fields{Intent: u.Intent.Value(), Triggers: u.Triggers.Value(), NotFor: u.NotFor.Value(), Kind: u.KindOrDefault(),
+		Audience: u.Audience.Value(), Scope: u.ScopeOrDefault(), DependsOn: u.DependsOn.Value()}
+	switch r.op {
+	case author.OpDraft:
 		d, err := r.client.Draft(r.ctx, author.DraftInput{Project: project, Unit: in, Others: others})
 		if err != nil {
 			return err
@@ -614,9 +725,7 @@ func (r *authorRun) askOne(unit *authorUnit) error {
 		shown(d.Source)
 		unit.Comment = d.Rationale
 		keep(d)
-	case sync.ReviewChanged:
-		current := author.Fields{Intent: u.Intent.Value(), Triggers: u.Triggers.Value(), NotFor: u.NotFor.Value(), Kind: u.KindOrDefault(),
-			Audience: u.Audience.Value(), Scope: u.ScopeOrDefault(), DependsOn: u.DependsOn.Value()}
+	case author.OpReview:
 		review, err := r.client.Review(r.ctx, author.ReviewInput{Project: project, Unit: in, Current: current, Others: others})
 		if err != nil {
 			return err
@@ -626,7 +735,26 @@ func (r *authorRun) askOne(unit *authorUnit) error {
 		if review.Draft != nil {
 			keep(review.Draft)
 		}
-	default:
+	case author.OpEvalGenerate:
+		q, err := r.client.GenerateEval(r.ctx, author.EvalInput{Project: project, Unit: in, Current: current, Others: others})
+		if err != nil {
+			return err
+		}
+		shown(q.Source)
+		r.addCases(unit, q)
+	case author.OpTune:
+		missed, wrong := r.questionsAbout(unit.ID)
+		if len(missed)+len(wrong) == 0 {
+			unit.Outcome = outcomeNotNeeded
+			return nil
+		}
+		t, err := r.client.Tune(r.ctx, author.TuneInput{Project: project, Unit: in, Current: current, Others: others, Missed: missed, Wrong: wrong})
+		if err != nil {
+			return err
+		}
+		shown(t.Source)
+		r.judge(unit, t)
+	case author.OpSummarize:
 		s, err := r.client.Summarize(r.ctx, author.SummarizeInput{Project: project, Unit: in})
 		if err != nil {
 			return err
@@ -655,10 +783,17 @@ func (r *authorRun) finish(write, asJSON bool) int {
 	out := authorJSON{File: r.path, Command: r.name, Verdict: verdictUnchanged, Complete: true, Provider: r.settings.config.Provider,
 		Model: r.settings.config.Model, BaseURL: r.settings.config.BaseURL, Units: r.units, Changes: changes, Files: []string{},
 		Diagnostics: plan.Diagnostics(), Usage: usageOf(r.client.Usage())}
+	added := 0
+	if r.cases != nil {
+		out.EvalFile, added = r.cases.path, r.cases.added
+	}
+	if r.op == author.OpTune {
+		out.Measurement = r.measurement()
+	}
 	exit, code := ExitOK, ""
 	for _, unit := range r.units {
 		switch unit.Outcome {
-		case outcomeHeldBack, outcomeLeft, outcomeRefused:
+		case outcomeHeldBack, outcomeLeft, outcomeRefused, outcomeNotKept:
 			exit = ExitFindings
 		case outcomeFailed, outcomeNotSent:
 			out.Complete = false
@@ -676,6 +811,13 @@ func (r *authorRun) finish(write, asJSON bool) int {
 		out.Verdict = verdictNothingToDo
 	case r.settings.config.DryRun:
 		out.Verdict = verdictDryRun
+	case added > 0 && !write:
+		out.Verdict = verdictChanges
+	case added > 0:
+		if refused := r.cases.write(); refused != nil {
+			return r.app.fail(r.name, asJSON, refused)
+		}
+		out.Files, out.Verdict = append(out.Files, r.cases.path), verdictWritten
 	case len(changes) > 0 && !write:
 		out.Verdict = verdictChanges
 		out.Diagnostics = append(out.Diagnostics, r.p.signatureStale(false)...)
@@ -761,8 +903,8 @@ func (r *authorRun) print(out authorJSON) {
 		}
 		r.app.outf("%s: unit %s (%s): %s%s\n", r.path, unit.ID, unit.Path, strings.ReplaceAll(unit.Outcome, "_", " "), cached)
 		for _, p := range unit.Problems {
-			if p.Field != "" {
-				r.app.outf("  %s: %s [%s]\n", p.Field, p.Message, p.Code)
+			if at := cmp.Or(p.Field, p.Case); at != "" {
+				r.app.outf("  %s: %s [%s]\n", at, p.Message, p.Code)
 			} else {
 				r.app.outf("  %s [%s]\n", p.Message, p.Code)
 			}
@@ -778,6 +920,8 @@ func (r *authorRun) print(out authorJSON) {
 				r.app.outf("  | %s\n", strings.TrimSuffix(line, "\n"))
 			}
 		}
+		r.printCases(unit)
+		r.printProposal(unit)
 		if unit.Outcome == outcomeAccurate {
 			r.app.outf("  nothing was changed; read the file, then: %s\n", acceptLine(r.path, reviewJSON{Unit: unit.ID, ContentHash: unit.ContentHash}))
 		}
@@ -787,7 +931,15 @@ func (r *authorRun) print(out authorJSON) {
 	for _, name := range out.Files {
 		r.app.outf("%s: written\n", name)
 	}
+	if out.Measurement != nil {
+		r.printMeasurement(out.Measurement)
+	}
 	u := out.Usage
+	// What the run changes: fields of the manifest, or cases.
+	where, what, next := r.path, plural(len(out.Changes), "change"), "read each unit, then run \"dkcp accept\""
+	if r.op == author.OpEvalGenerate {
+		where, what, next = r.cases.path, plural(r.cases.added, "case"), "read each case, then delete its line "+eval.ReviewField
+	}
 	switch out.Verdict {
 	case verdictNothingToDo:
 		r.app.outf("%s: no unit to %s\n", r.path, r.does)
@@ -799,9 +951,9 @@ func (r *authorRun) print(out authorJSON) {
 		}
 		return
 	case verdictChanges:
-		r.app.outf("%s: %s, not written; write with --write\n", r.path, plural(len(out.Changes), "change"))
+		r.app.outf("%s: %s, not written; write with --write\n", where, what)
 	case verdictWritten:
-		r.app.outf("%s: %s written; read each unit, then run \"dkcp accept\"\n", r.path, plural(len(out.Changes), "change"))
+		r.app.outf("%s: %s written; %s\n", where, what, next)
 	default:
 		r.app.outf("%s: nothing to change\n", r.path)
 	}
