@@ -207,11 +207,18 @@ func (s *Server) handleSearch(ctx context.Context, req *mcp.CallToolRequest) (*m
 		if ctx.Err() != nil {
 			return nil, ctx.Err()
 		}
+		// errors.As also succeeds for a nil *Error in the error value. Such
+		// an error says nothing about the request: it is an internal one.
 		var coded *Error
-		if errors.As(err, &coded) && coded.Code != "" {
-			return fail(failure(clean(coded.Code, 80), clean(coded.Message, 400), nil))
+		if errors.As(err, &coded) && coded != nil {
+			// The code reaches the client. The message is free text of a
+			// component that reads hidden units, so it goes to the log.
+			if code := s.gate.engineWord(coded.Code); code != "" {
+				s.log.Info("the query engine refused a request", "code", code, "message", logged(coded.Message))
+				return fail(failure(code, "the query engine refused the request", nil))
+			}
 		}
-		s.log.Error("search failed", "error", err)
+		s.log.Error("search failed", "error", logged(err.Error()))
 		return fail(failure(CodeInternalError, "the search failed inside the server", nil))
 	}
 
@@ -233,8 +240,9 @@ func (s *Server) handleSearch(ctx context.Context, req *mcp.CallToolRequest) (*m
 			Score:               h.result.Score,
 			MatchReason:         nonNil(h.result.MatchReason),
 			TokenEstimate:       u.TokenEstimate,
-			Caution:             optional(h.result.Caution),
+			Caution:             optional(caution(h)),
 			SourceManifest:      sourceManifest(h.e.ref),
+			TrustTier:           h.e.trustTier(),
 			RequiresAttestation: h.v.needsAttestation,
 			MatchedAlias:        h.result.MatchedAlias,
 			SubstitutedFor:      h.result.SubstitutedFor,
@@ -254,7 +262,7 @@ func (s *Server) handleSearch(ctx context.Context, req *mcp.CallToolRequest) (*m
 	}
 	for _, x := range found.excluded {
 		out.Excluded = append(out.Excluded, ExcludedUnit{
-			UnitID: x.Ref.Unit, Code: clean(x.Code, 80), SourceManifest: sourceManifest(x.Ref),
+			UnitID: x.Ref.Unit, Code: x.Code, SourceManifest: sourceManifest(x.Ref),
 		})
 	}
 	for _, ref := range found.loadOrder {
@@ -273,6 +281,23 @@ func (s *Server) handleSearch(ctx context.Context, req *mcp.CallToolRequest) (*m
 
 	texts := append([]string{mustJSON(out.Results, true)}, warningsText(out.Warnings)...)
 	return toolResult(out, false, texts...), nil
+}
+
+// cautionOutsideWindow marks a result that only include_all_temporal
+// returned (SPEC.md §3.6: such a result SHOULD carry a caution).
+const cautionOutsideWindow = "outside its validity window"
+
+// caution is the caution of a result: the not_for match, the validity
+// window that was bypassed, or both.
+func caution(h hit) string {
+	switch {
+	case !h.v.outsideWindow:
+		return h.result.Caution
+	case h.result.Caution == "":
+		return cautionOutsideWindow
+	default:
+		return h.result.Caution + "; " + cautionOutsideWindow
+	}
 }
 
 // handleGetUnit is the tool get_unit.
@@ -310,6 +335,7 @@ func (s *Server) handleGetUnit(ctx context.Context, req *mcp.CallToolRequest) (*
 		UnitID:          u.ID,
 		URI:             sv.e.uri,
 		SourceManifest:  sourceManifest(sv.e.ref),
+		TrustTier:       sv.e.trustTier(),
 		MIMEType:        sv.mime,
 		SizeBytes:       len(sv.data),
 		ContentHash:     HashInfo{Algorithm: sv.digest.Algorithm, Value: sv.digest.Value},
@@ -379,14 +405,14 @@ func (s *Server) handleListManifests(_ context.Context, req *mcp.CallToolRequest
 			TemporallyActive: s.gate.sourceActive(f.ID, at),
 		})
 	}
-	for i := range s.manifests {
-		m := &s.manifests[i]
+	for _, src := range s.sources {
+		m := &src.manifest
 		sm := ServedManifest{
 			ID:     m.ID,
-			Trust:  TrustInfo{Tier: tierWord(m.Trust.Tier), Reasons: nonNil(m.Trust.Reasons)},
+			Trust:  *trustInfo(m.Trust),
 			Served: true,
 		}
-		if r := s.gate.policy.manifestRefusal(m); r != nil {
+		if r := src.refusal; r != nil {
 			// A refused manifest is named by what the primary manifest and
 			// the verifier say about it: its id in the manifests block, its
 			// tier and the reasons. Nothing read from the refused manifest

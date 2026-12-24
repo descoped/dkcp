@@ -48,17 +48,74 @@ const (
 	CodeInvalidAsOf = "invalid_as_of"
 	// CodeInvalidArguments answers tool arguments of the wrong type or size.
 	CodeInvalidArguments = "invalid_arguments"
+	// CodeExcluded is the code of an excluded unit for which the query engine
+	// gave no code the server can show.
+	CodeExcluded = "excluded"
 	// CodeInternalError answers a failure inside the server. The detail goes
 	// to the server's log, never to the client.
 	CodeInternalError = "internal_error"
 )
 
-// CodeCatalogNotAvailable is the code of the StartError a build returns
-// when it has no catalog to serve: no manifest parser and no query engine.
-const CodeCatalogNotAvailable = "catalog_not_available"
+// Codes in the data of a JSON-RPC error, under "code". They are about the
+// message or the server and not about a unit.
+const (
+	// CodeParseError answers a message that is not JSON in UTF-8.
+	CodeParseError = "parse_error"
+	// CodeInvalidRequest answers JSON that is not a JSON-RPC 2.0 message, or
+	// a batch with two requests of one id.
+	CodeInvalidRequest = "invalid_request"
+	// CodeDuplicateKey answers a message with a key twice in one object.
+	CodeDuplicateKey = "duplicate_key"
+	// CodeMessageTooDeep answers a message nested deeper than the limit.
+	CodeMessageTooDeep = "message_too_deep"
+	// CodeBatchTooLarge answers a batch of more messages than the limit. No
+	// request of it has run.
+	CodeBatchTooLarge = "batch_too_large"
+	// CodeRequestTooLarge answers a message of more bytes than the limit.
+	CodeRequestTooLarge = "request_too_large"
+	// CodeCallTimeout answers a request that took longer than
+	// Config.CallTimeout.
+	CodeCallTimeout = "call_timeout"
+	// CodeCallCancelled answers a request that ended because the client went
+	// away, cancelled it or the server stops.
+	CodeCallCancelled = "call_cancelled"
+	// CodeServerBusy answers a request that found no place among the calls
+	// in flight.
+	CodeServerBusy = "server_busy"
+	// CodeAnswerTooLarge replaces an answer that is over the size limit.
+	CodeAnswerTooLarge = "answer_too_large"
+)
 
-// Codes of the HTTP transport. The first six are in a StartError; the last
-// three are in the body of an HTTP response.
+// Codes of a StartError, besides CodeManifestRefused and
+// CodeManifestUntrusted. The last three are also the code of a federation
+// source that is not served while the server runs.
+const (
+	// CodeCatalogNotAvailable means the build has no catalog to serve: no
+	// manifest parser and no query engine.
+	CodeCatalogNotAvailable = "catalog_not_available"
+	// CodeConfigInvalid means a value of the Config is not usable.
+	CodeConfigInvalid = "config_invalid"
+	// CodeCatalogFailed means the catalog returned an error, gave no answer
+	// in time or panicked while the server read the manifests and the units.
+	CodeCatalogFailed = "catalog_failed"
+	// CodeCatalogInvalid means the catalog has no manifest, or its first
+	// manifest is not the primary one.
+	CodeCatalogInvalid = "catalog_invalid"
+	// CodeCatalogTooLarge means the catalog has more manifests or more units
+	// than the server holds.
+	CodeCatalogTooLarge = "catalog_too_large"
+	// CodeDuplicateUnitID means two units of one manifest have the same id.
+	CodeDuplicateUnitID = "duplicate_unit_id"
+	// CodeDuplicateManifestID means two manifests, or two entries of the
+	// manifests block, have the same id.
+	CodeDuplicateManifestID = "duplicate_manifest_id"
+	// CodeManifestUndeclared means a federation source has no entry in the
+	// primary manifest's manifests block.
+	CodeManifestUndeclared = "manifest_undeclared"
+)
+
+// Codes of the HTTP transport. The first six are in a StartError; the others
+// are in the body of an HTTP response.
 const (
 	// CodeListenInvalid means the listen address is not host:port.
 	CodeListenInvalid = "listen_invalid"
@@ -83,6 +140,18 @@ const (
 	// CodeUnauthorized answers, with status 401, a request without the
 	// bearer token.
 	CodeUnauthorized = "unauthorized"
+	// CodeRequestUnreadable answers, with status 400, a request whose body
+	// ended before it was complete.
+	CodeRequestUnreadable = "request_unreadable"
+	// CodeMethodNotAllowed answers, with status 405, a request that is not a
+	// POST.
+	CodeMethodNotAllowed = "method_not_allowed"
+	// CodeContentTypeUnsupported answers, with status 415, a request whose
+	// body is not application/json.
+	CodeContentTypeUnsupported = "content_type_unsupported"
+	// CodeBadRequest answers, with status 400, a request whose headers the
+	// transport does not accept, such as Accept or MCP-Protocol-Version.
+	CodeBadRequest = "bad_request"
 )
 
 // Warning codes. A warning accompanies a result; it never replaces one.
@@ -99,4 +168,7 @@ const (
 	// WarnBudgetInexact says a token budget was applied to at least one unit
 	// without a token estimate.
 	WarnBudgetInexact = "budget_inexact"
+	// WarnSourceTrustLower says a unit is from a manifest whose trust tier is
+	// below that of the primary manifest.
+	WarnSourceTrustLower = "source_trust_lower"
 )

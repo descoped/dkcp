@@ -16,6 +16,12 @@
 //     and never placed in a tool description or in the server's instructions.
 //   - A refusal carries a stable code from codes.go. A hidden unit is answered
 //     exactly like a unit that does not exist.
-//   - No input from a client can make the server panic, and every read is
-//     bounded.
+//   - Every read is bounded, and so is every request: in its size, its
+//     nesting, the number of its messages, its time and its answer (message.go
+//     and calls.go).
+//
+// The catalog is a component that can be wrong, slow or hostile. Its lists
+// are checked when the server starts (intake.go), what it returns for a
+// request is checked against them (gate.go), and a call that panics or does
+// not return ends one request and not the server (calls.go).
 package mcpserver

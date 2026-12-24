@@ -3,6 +3,8 @@ package cli
 import (
 	"fmt"
 	"strings"
+	"unicode"
+	"unicode/utf16"
 	"unicode/utf8"
 )
 
@@ -18,11 +20,18 @@ import (
 //   - the C0 controls, DEL and the C1 controls (U+0000 to U+001F, U+007F,
 //     U+0080 to U+009F), as \xNN with the code point's value. ESC and the C1
 //     control U+009B start control sequences; a line feed would forge a line;
-//   - the characters that reorder or hide text, as \u{NNNN}: the
-//     bidirectional controls, which are the directional marks (U+061C,
-//     U+200E, U+200F) and the embeddings, overrides and isolates (U+202A to
-//     U+202E, U+2066 to U+2069), and the line and paragraph separators
-//     (U+2028, U+2029).
+//   - the characters that reorder or hide text, as \u{NNNN}: every format
+//     character (category Cf: the bidirectional controls, the zero width
+//     space, the byte order mark, the tag characters), the other characters
+//     that are shown as nothing (Other_Default_Ignorable_Code_Point, such as
+//     the Hangul fillers), the variation selectors, and the line and
+//     paragraph separators (U+2028, U+2029).
+//
+// Four characters that are not shown stay, because ordinary text needs them
+// and they reorder nothing: the zero width joiner and non-joiner (U+200D,
+// U+200C), for emoji and several scripts, and the text and emoji variation
+// selectors (U+FE0E, U+FE0F). A key id that dkcp writes holds none of them
+// either: signature.CheckKeyID is a rule for writing and is stricter.
 //
 // All other text is returned unchanged, so a backslash in the value is not
 // escaped: the result is for reading, not for parsing back.
@@ -60,19 +69,22 @@ func isControl(r rune) bool {
 }
 
 // isReordering reports whether r changes the direction of the text around
-// it, or breaks the line without being a control character: the Unicode
-// property Bidi_Control, and the line and paragraph separators. A
-// directional mark is invisible and moves the punctuation and digits next
-// to it, so it is in the set with the overrides.
+// it, is shown as nothing, or breaks the line without being a control
+// character. See [printable] for the four characters that are left out.
 func isReordering(r rune) bool {
-	return r == 0x061c || r == 0x200e || r == 0x200f ||
-		(r >= 0x202a && r <= 0x202e) || (r >= 0x2066 && r <= 0x2069) || r == 0x2028 || r == 0x2029
+	switch {
+	case r <= unicode.MaxASCII, r == 0x200c, r == 0x200d, r == 0xfe0e, r == 0xfe0f:
+		return false
+	case r == 0x2028, r == 0x2029:
+		return true
+	}
+	return unicode.In(r, unicode.Cf, unicode.Other_Default_Ignorable_Code_Point, unicode.Variation_Selector)
 }
 
 // terminalSafeJSON returns JSON text with the characters of [printable]
 // written as \uNNNN escapes. encoding/json escapes the C0 controls and
 // U+2028 and U+2029 itself and replaces invalid UTF-8 with U+FFFD; DEL, the
-// C1 controls and the directional characters it writes as they are, and
+// C1 controls and the format characters it writes as they are, and
 // they would reach the terminal of whoever prints the JSON. Outside a
 // string JSON has only ASCII, so every such character is inside one, and
 // the escape denotes the same string.
@@ -84,7 +96,9 @@ func terminalSafeJSON(text []byte) []byte {
 			if out == nil {
 				out = append(make([]byte, 0, len(text)+16), text[:i]...)
 			}
-			out = fmt.Appendf(out, `\u%04x`, r)
+			for _, unit := range utf16.AppendRune(nil, r) {
+				out = fmt.Appendf(out, `\u%04x`, unit)
+			}
 		} else if out != nil {
 			out = append(out, text[i:i+size]...)
 		}

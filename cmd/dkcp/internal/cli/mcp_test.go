@@ -110,7 +110,7 @@ func TestMCPHelp(t *testing.T) {
 
 func TestMCPIsNotAvailableYet(t *testing.T) {
 	// The code is what a program matches: it is the code of a StartError,
-	// and the first word of the line on standard error.
+	// and it ends the line on standard error.
 	_, err := openCatalog(context.Background(), "knowledge.yaml")
 	var start *mcpserver.StartError
 	if !errors.As(err, &start) || start.Code != mcpserver.CodeCatalogNotAvailable {
@@ -121,7 +121,7 @@ func TestMCPIsNotAvailableYet(t *testing.T) {
 	}
 
 	code, out, errOut := run(t, "mcp")
-	if code != ExitUsage || out != "" || !strings.HasPrefix(errOut, "dkcp mcp: catalog_not_available: ") {
+	if code != ExitUsage || out != "" || !strings.HasPrefix(errOut, "dkcp mcp: ") || !strings.HasSuffix(errOut, " [catalog_not_available]\n") {
 		t.Errorf("code %d, stdout %q, stderr %q", code, out, errOut)
 	}
 }
@@ -146,6 +146,8 @@ func TestMCPUsageErrors(t *testing.T) {
 		{"a token file that does not exist", []string{"--transport", "http", "--bearer-token-file", filepath.Join(t.TempDir(), "none")}, "--bearer-token-file"},
 		{"two token sources", []string{"--transport", "http", "--bearer-token-env", "A", "--bearer-token-file", "b"}, "not both"},
 		{"an unknown ceiling", []string{"--sensitivity-max", "secret"}, "sensitivity"},
+		{"a call timeout of zero", []string{"--call-timeout", "0s"}, "--call-timeout must be above zero [usage_error]"},
+		{"a content limit above any answer", []string{"--max-content-bytes", "17000000"}, mcpserver.CodeConfigInvalid},
 		{"a content limit of zero", []string{"--max-content-bytes", "0"}, "--max-content-bytes"},
 		{"an address that is not loopback, without a token", []string{"--transport", "http", "--listen", "0.0.0.0:8000"}, mcpserver.CodeBearerTokenRequired},
 		{"every interface, without a token", []string{"--transport", "http", "--listen", ":8000"}, mcpserver.CodeBearerTokenRequired},
@@ -156,6 +158,10 @@ func TestMCPUsageErrors(t *testing.T) {
 			code, out, errOut := run(t, append([]string{"mcp"}, tt.args...)...)
 			if code != ExitUsage || out != "" || !strings.Contains(errOut, tt.want) {
 				t.Errorf("code %d, stdout %q, stderr %q, want %q", code, out, errOut, tt.want)
+			}
+			// Every refusal is one line that ends in a stable code.
+			if !regexp.MustCompile(`^dkcp mcp: [^\n]+ \[[a-z_]+\]\n$`).MatchString(errOut) {
+				t.Errorf("no code: %q", errOut)
 			}
 		})
 	}
@@ -353,6 +359,67 @@ func TestMCPHTTP(t *testing.T) {
 	}
 }
 
+// TestTokenText pins what is stripped from a token's source: one line break
+// at the end, and nothing else.
+func TestTokenText(t *testing.T) {
+	for in, want := range map[string]string{
+		"t": "t", "t\n": "t", "t\r\n": "t", "t\n\n": "t\n", " t": " t", "t ": "t ", "t \n": "t ",
+		"\nt": "\nt", "\tt\t\r\n": "\tt\t", "t\u00a0\n": "t\u00a0", "": "",
+		"t\r": "t\r", "\r": "\r", "t\n\r": "t\n\r", "t\r\r\n": "t\r", "\n": "", "\r\n": "",
+	} {
+		if got := tokenText(in); got != want {
+			t.Errorf("tokenText(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
+
+// TestArgumentsCannotForgeALine puts text that acts on a terminal in every
+// argument the command repeats, for each command.
+func TestArgumentsCannotForgeALine(t *testing.T) {
+	withCatalog(t, mcpserver.TierUnsigned)
+	for _, args := range [][]string{
+		{reviewHostile},
+		{"help", reviewHostile},
+		{"mcp", "--" + reviewHostile},
+		{"mcp", "--port", reviewHostile},
+		{"mcp", "--transport", reviewHostile},
+		{"mcp", "--sensitivity-max", reviewHostile},
+		{"mcp", "--transport", "http", "--listen", reviewHostile},
+		{"mcp", "--transport", "http", "--listen", "127.0.0.1:" + reviewHostile},
+		{"mcp", "--transport", "http", "--allow-host", reviewHostile},
+		{"mcp", "--transport", "http", "--allow-origin", reviewHostile},
+		{"mcp", "--transport", "http", "--bearer-token-env", reviewHostile},
+		{"mcp", "--transport", "http", "--bearer-token-file", reviewHostile},
+		{"stats", reviewHostile},
+		{"stats", "--since", reviewHostile},
+		{"stats", "--db", filepath.Join(t.TempDir(), reviewHostile)},
+		{"version", "--" + reviewHostile},
+	} {
+		code, _, errOut := run(t, args...)
+		if code == ExitOK || errOut == "" {
+			t.Errorf("%q: code %d, stderr %q", args, code, errOut)
+		}
+		if found := reviewRaw(errOut); len(found) > 0 {
+			t.Errorf("%q: standard error holds %v: %q", args, found, errOut)
+		}
+	}
+}
+
+// TestNilStartErrorIsReported gives the command a nil *StartError as an
+// error, which errors.As finds. It must be reported, not dereferenced.
+func TestNilStartErrorIsReported(t *testing.T) {
+	old := openCatalog
+	t.Cleanup(func() { openCatalog = old })
+	openCatalog = func(context.Context, string) (mcpserver.Catalog, error) {
+		var none *mcpserver.StartError
+		return nil, none
+	}
+	code, out, errOut := run(t, "mcp")
+	if code != ExitUsage || out != "" || !strings.HasPrefix(errOut, "dkcp mcp: ") || !strings.Contains(errOut, "["+mcpserver.CodeCatalogFailed+"]") {
+		t.Errorf("code %d, stdout %q, stderr %q", code, out, errOut)
+	}
+}
+
 func TestBearerToken(t *testing.T) {
 	dir := t.TempDir()
 	write := func(name, content string, mode os.FileMode) string {
@@ -366,26 +433,26 @@ func TestBearerToken(t *testing.T) {
 		}
 		return path
 	}
-	t.Setenv("DKCP_TEST_TOKEN", "  from-the-environment\n")
+	t.Setenv("DKCP_TEST_TOKEN", "from-the-environment\n")
 
 	var warn bytes.Buffer
-	if got, err := bearerToken("DKCP_TEST_TOKEN", "", &warn); err != nil || got != "from-the-environment" {
+	if got, err := bearerToken("DKCP_TEST_TOKEN", "", errTerminal(&warn)); err != nil || got != "from-the-environment" {
 		t.Errorf("from the environment: %q, %v", got, err)
 	}
 	// A file only its owner can read gives no warning, on any system.
-	if got, err := bearerToken("", write("private", "from-a-file\r\n", 0o600), &warn); err != nil || got != "from-a-file" || warn.Len() != 0 {
+	if got, err := bearerToken("", write("private", "from-a-file\r\n", 0o600), errTerminal(&warn)); err != nil || got != "from-a-file" || warn.Len() != 0 {
 		t.Errorf("from a file: %q, %v, warning %q", got, err, warn.String())
 	}
-	if got, err := bearerToken("", "", &warn); err != nil || got != "" {
+	if got, err := bearerToken("", "", errTerminal(&warn)); err != nil || got != "" {
 		t.Errorf("no source: %q, %v", got, err)
 	}
-	if _, err := bearerToken("", write("empty", " \n", 0o600), &warn); err == nil {
+	if _, err := bearerToken("", write("empty", " \n", 0o600), errTerminal(&warn)); err == nil {
 		t.Error("an empty file was accepted")
 	}
-	if _, err := bearerToken("", write("big", strings.Repeat("a", maxTokenFileBytes+1), 0o600), &warn); err == nil {
+	if _, err := bearerToken("", write("big", strings.Repeat("a", maxTokenFileBytes+1), 0o600), errTerminal(&warn)); err == nil {
 		t.Error("a file over the limit was accepted")
 	}
-	if _, err := bearerToken("A", "b", &warn); err == nil || errors.Is(err, os.ErrNotExist) {
+	if _, err := bearerToken("A", "b", errTerminal(&warn)); err == nil || err.code != CodeUsage {
 		t.Errorf("two sources: %v", err)
 	}
 	if warn.Len() != 0 {
@@ -401,11 +468,11 @@ func TestBearerToken(t *testing.T) {
 		t.Fatal(err)
 	}
 	_, modeIsKnown := tokenFileIsPrivate(info)
-	got, err := bearerToken("", shared, &warn)
-	if err != nil || got != "from-a-shared-file" {
-		t.Errorf("a file other users can read: %q, %v", got, err)
+	got, r := bearerToken("", shared, errTerminal(&warn))
+	if r != nil || got != "from-a-shared-file" {
+		t.Errorf("a file other users can read: %q, %v", got, r)
 	}
-	if warned := strings.Contains(warn.String(), "can be read by other users"); warned != modeIsKnown {
+	if warned := strings.Contains(warn.String(), "can be read by other users") && strings.Contains(warn.String(), "["+CodeTokenFilePermissive+"]"); warned != modeIsKnown {
 		t.Errorf("warning %q; permission bits are known here: %v", warn.String(), modeIsKnown)
 	}
 	if strings.Contains(warn.String(), "from-a-shared-file") {

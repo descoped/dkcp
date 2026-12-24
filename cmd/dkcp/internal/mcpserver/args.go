@@ -3,9 +3,7 @@ package mcpserver
 import (
 	"bytes"
 	"encoding/json"
-	"errors"
 	"fmt"
-	"io"
 	"sort"
 	"strconv"
 	"unicode/utf8"
@@ -56,68 +54,23 @@ func parseArgs(raw json.RawMessage) (*arguments, *ErrorInfo) {
 	return a, nil
 }
 
-// checkKeys reads a JSON document token by token and returns an error when
-// an object has the same key twice, or when the document is nested deeper
-// than maxArgumentDepth. Keys are compared as decoded strings, so "a" and
-// "\u0061" are one key. The work is bounded by the size of the document,
-// which the transport has already limited.
+// checkKeys returns an error when an object in the arguments has the same
+// key twice, or when they are nested deeper than maxArgumentDepth. Over HTTP
+// and stdio the whole message was checked before (see screen); a transport
+// of the caller's own has only this check.
 func checkKeys(raw []byte) *ErrorInfo {
-	// frame is one open object or array. keys is nil for an array. wantKey
-	// says that the next token of an object is a key.
-	type frame struct {
-		keys    map[string]bool
-		wantKey bool
-	}
-	var stack []frame
-	// closed marks that a value has ended: in an object, a key comes next.
-	closed := func() {
-		if n := len(stack); n > 0 && stack[n-1].keys != nil {
-			stack[n-1].wantKey = true
-		}
-	}
-
-	dec := json.NewDecoder(bytes.NewReader(raw))
-	dec.UseNumber() // a number is not parsed here, so its size cannot fail the walk
-	for {
-		tok, err := dec.Token()
-		if errors.Is(err, io.EOF) {
-			return nil
-		}
-		if err != nil {
-			return failure(CodeInvalidArguments, "the arguments must be a JSON object", nil)
-		}
-		if d, ok := tok.(json.Delim); ok {
-			switch d {
-			case '{', '[':
-				if len(stack) == maxArgumentDepth {
-					return failure(CodeInvalidArguments,
-						fmt.Sprintf("the arguments are nested more than %d levels deep", maxArgumentDepth), nil)
-				}
-				f := frame{}
-				if d == '{' {
-					f = frame{keys: map[string]bool{}, wantKey: true}
-				}
-				stack = append(stack, f)
-			default:
-				if len(stack) > 0 {
-					stack = stack[:len(stack)-1]
-				}
-				closed()
-			}
-			continue
-		}
-		if n := len(stack); n > 0 && stack[n-1].wantKey {
-			key, _ := tok.(string)
-			if stack[n-1].keys[key] {
-				name := clean(key, 64)
-				return failure(CodeInvalidArguments, fmt.Sprintf("the key %q is given more than once", name),
-					map[string]any{"argument": name})
-			}
-			stack[n-1].keys[key] = true
-			stack[n-1].wantKey = false
-			continue
-		}
-		closed()
+	switch problem, key := walkJSON(raw, maxArgumentDepth, 0); problem {
+	case jsonFine:
+		return nil
+	case jsonTooDeep:
+		return failure(CodeInvalidArguments,
+			fmt.Sprintf("the arguments are nested more than %d levels deep", maxArgumentDepth), nil)
+	case jsonDuplicateKey:
+		name := clean(key, 64)
+		return failure(CodeInvalidArguments, fmt.Sprintf("the key %q is given more than once", name),
+			map[string]any{"argument": name})
+	default:
+		return failure(CodeInvalidArguments, "the arguments must be a JSON object", nil)
 	}
 }
 
@@ -166,14 +119,24 @@ func (a *arguments) texts(name string, maxCount, maxLen int, dst *[]string) bool
 	if !ok {
 		return false
 	}
-	var list []string
-	if err := json.Unmarshal(v, &list); err != nil {
+	// The items are pointers because the decoder writes nothing for a null
+	// and reports no error: in a []string a null would be an empty string.
+	var items []*string
+	if err := json.Unmarshal(v, &items); err != nil {
 		a.fail(name, "a list of strings")
 		return false
 	}
-	if len(list) > maxCount {
+	if len(items) > maxCount {
 		a.fail(name, fmt.Sprintf("a list of at most %d strings", maxCount))
 		return false
+	}
+	list := make([]string, 0, len(items))
+	for _, item := range items {
+		if item == nil {
+			a.fail(name, "a list of strings with no null in it")
+			return false
+		}
+		list = append(list, *item)
 	}
 	for _, s := range list {
 		if len(s) > maxLen || !utf8.ValidString(s) {
@@ -181,7 +144,7 @@ func (a *arguments) texts(name string, maxCount, maxLen int, dst *[]string) bool
 			return false
 		}
 	}
-	*dst = nonNil(list)
+	*dst = list
 	return true
 }
 

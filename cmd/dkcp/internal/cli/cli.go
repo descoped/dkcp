@@ -117,7 +117,7 @@ func (a *App) Parse(fs *flag.FlagSet, args []string) (ok, help bool) {
 		fs.Usage()
 		return false, true
 	default:
-		terminal{out}.printf("%v\n", err)
+		a.errf("%v\n", err)
 		fs.Usage()
 		return false, false
 	}

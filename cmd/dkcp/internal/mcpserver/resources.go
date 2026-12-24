@@ -70,7 +70,7 @@ func (s *Server) addResources() {
 		// a slug of a-z, 0-9 and hyphens and an escaped id, so this holds;
 		// the check keeps a surprise from becoming a panic.
 		if u, err := url.Parse(e.uri); err != nil || u.Scheme != uriScheme {
-			s.log.Warn("unit has no valid resource URI and is reachable only by get_unit", "unit", e.ref.Unit)
+			s.log.Warn("unit has no valid resource URI and is reachable only by get_unit", "unit", logged(e.ref.Unit))
 			delete(s.gate.byURI, e.uri)
 			e.uri = ""
 			continue
@@ -82,8 +82,7 @@ func (s *Server) addResources() {
 
 // unitResource is the list entry of a unit, in the shape of the reference
 // server: the id as name, the intent as title, and a description built from
-// the unit's fields. All of it is manifest text, bounded and stripped of
-// control characters.
+// the unit's fields. All of it is manifest text that went through clean.
 func (s *Server) unitResource(e *entry) *mcp.Resource {
 	u := e.unit
 	title := clean(u.Intent, maxTitleRunes+1)
@@ -123,20 +122,14 @@ func (s *Server) unitResource(e *entry) *mcp.Resource {
 		Description: strings.Join(lines, "\n"),
 		MIMEType:    mimeOf(u),
 		Annotations: &mcp.Annotations{Audience: audienceRoles(u.Audience), Priority: scopePriority(u.Scope)},
+		Meta:        mcp.Meta{metaPrefix + "trust_tier": e.trustTier()},
 	}
 }
 
 // joinClean joins a list of manifest strings for a description, bounded in
 // count and length.
 func joinClean(items []string) string {
-	if len(items) > maxListItems {
-		items = items[:maxListItems]
-	}
-	out := make([]string, len(items))
-	for i, it := range items {
-		out[i] = clean(it, 80)
-	}
-	return strings.Join(out, ", ")
+	return strings.Join(cleanList(items, 80), ", ")
 }
 
 // audienceRoles maps a KCP audience to MCP roles as the reference server
@@ -231,6 +224,7 @@ type indexUnit struct {
 	ContentHash         *HashInfo     `json:"content_hash,omitempty"`
 	URI                 string        `json:"uri,omitempty"`
 	SourceManifest      string        `json:"source_manifest,omitempty"`
+	TrustTier           string        `json:"trust_tier"`
 	RequiresAttestation bool          `json:"requires_attestation,omitempty"`
 	ContentRefusal      string        `json:"content_refusal,omitempty"`
 }
@@ -295,6 +289,7 @@ func (s *Server) readIndex(ctx context.Context, req *mcp.ReadResourceRequest) (*
 			Temporal:            s.temporalFor(u.Temporal),
 			URI:                 l.e.uri,
 			SourceManifest:      l.e.ref.Manifest,
+			TrustTier:           l.e.trustTier(),
 			RequiresAttestation: l.v.needsAttestation,
 		}
 		if l.v.refusal != nil {
@@ -332,7 +327,7 @@ func (s *Server) readIndex(ctx context.Context, req *mcp.ReadResourceRequest) (*
 		URI:      s.indexURI,
 		MIMEType: "application/json",
 		Text:     string(text),
-		Meta:     mcp.Meta{metaPrefix + "trust_tier": m.Trust.Tier},
+		Meta:     mcp.Meta{metaPrefix + "trust_tier": tierWord(m.Trust.Tier)},
 	}}}, nil
 }
 
@@ -366,7 +361,7 @@ func (s *Server) readUnit(ctx context.Context, req *mcp.ReadResourceRequest) (*m
 			metaPrefix + "unit_id":          sv.e.unit.ID,
 			metaPrefix + "content_hash":     sv.digest.Algorithm + ":" + sv.digest.Value,
 			metaPrefix + "content_verified": contentVerified(sv.verified),
-			metaPrefix + "trust_tier":       sv.e.manifest.Trust.Tier,
+			metaPrefix + "trust_tier":       sv.e.trustTier(),
 		},
 	}
 	if len(sv.warnings) > 0 {

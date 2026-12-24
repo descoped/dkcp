@@ -56,8 +56,8 @@ func TestEveryDiagnosticHasASeverity(t *testing.T) {
 }
 
 func TestLookup(t *testing.T) {
-	if got := Lookup("duplicate_unit_id"); len(got) != 1 || got[0].Package != "diag" || !got[0].Strict || got[0].Severity != "warning" {
-		t.Errorf("duplicate_unit_id: %+v", got)
+	if got := Lookup("unit_id_pattern"); len(got) != 1 || got[0].Package != "diag" || !got[0].Strict || got[0].Severity != "warning" {
+		t.Errorf("unit_id_pattern: %+v", got)
 	}
 	if got := Lookup("content_hash_mismatch"); len(got) != 3 {
 		t.Errorf("content_hash_mismatch has %d entries, want one each for diag, integrity and the MCP server", len(got))

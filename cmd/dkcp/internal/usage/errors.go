@@ -54,6 +54,9 @@ type Error struct {
 
 // Error returns the message, with the cause when there is one.
 func (e *Error) Error() string {
+	if e == nil {
+		return "usage: a nil *Error returned as an error"
+	}
 	if e.Err != nil {
 		return "usage: " + e.Msg + ": " + e.Err.Error()
 	}
@@ -61,13 +64,18 @@ func (e *Error) Error() string {
 }
 
 // Unwrap returns the cause.
-func (e *Error) Unwrap() error { return e.Err }
+func (e *Error) Unwrap() error {
+	if e == nil {
+		return nil
+	}
+	return e.Err
+}
 
 // Is reports whether target is an *Error with the same code, so that
 // errors.Is(err, ErrQueueFull) matches any error with that code.
 func (e *Error) Is(target error) bool {
 	t, ok := target.(*Error)
-	return ok && t.Code == e.Code
+	return ok && t != nil && e != nil && t.Code == e.Code
 }
 
 // Sentinel errors, for errors.Is. An error returned by this package may carry
@@ -87,10 +95,11 @@ var (
 	ErrEventInvalid = &Error{Code: CodeEventInvalid, Msg: "invalid usage event"}
 )
 
-// CodeOf returns the code of err, or "" when err carries none.
+// CodeOf returns the code of err, or "" when err carries none. A nil *Error
+// in an error value carries none: errors.As finds it, and it has no fields.
 func CodeOf(err error) Code {
 	var e *Error
-	if errors.As(err, &e) {
+	if errors.As(err, &e) && e != nil {
 		return e.Code
 	}
 	return ""

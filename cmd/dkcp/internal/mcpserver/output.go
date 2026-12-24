@@ -27,12 +27,23 @@ type ErrorInfo struct {
 	Data map[string]any `json:"data,omitempty"`
 }
 
-// TrustInfo is the trust tier of the primary manifest, part of every
-// result so that the client knows what it is reading.
+// TrustInfo is the trust tier of a manifest. On an envelope it is the
+// primary manifest's; the unit of another manifest has its own tier in
+// trust_tier.
 type TrustInfo struct {
 	Tier    string   `json:"tier"`
 	Reasons []string `json:"reasons"`
 }
+
+// trustInfo is a verdict as the client sees it: a tier that is one of the
+// four words, and the reasons through clean. A reason comes from the
+// verifier, which may quote the manifest it refused.
+func trustInfo(t Trust) *TrustInfo {
+	return &TrustInfo{Tier: tierWord(t.Tier), Reasons: cleanList(t.Reasons, maxReasonRunes)}
+}
+
+// maxReasonRunes bounds one reason of a trust verdict in a result.
+const maxReasonRunes = 200
 
 // TemporalInfo is a validity window as declared.
 type TemporalInfo struct {
@@ -53,18 +64,20 @@ type HashInfo struct {
 // matched_alias) and those of SPEC.md §15.3 that the reference server
 // leaves out (unit_id, source_manifest).
 type SearchHit struct {
-	ID                  string        `json:"id"`
-	UnitID              string        `json:"unit_id"`
-	Intent              string        `json:"intent"`
-	Path                string        `json:"path"`
-	Audience            []string      `json:"audience"`
-	URI                 string        `json:"uri"`
-	Score               int           `json:"score"`
-	MatchReason         []string      `json:"match_reason"`
-	TokenEstimate       *int          `json:"token_estimate"`
-	SummaryUnit         *string       `json:"summary_unit"`
-	Caution             *string       `json:"caution"`
-	SourceManifest      *string       `json:"source_manifest"`
+	ID             string   `json:"id"`
+	UnitID         string   `json:"unit_id"`
+	Intent         string   `json:"intent"`
+	Path           string   `json:"path"`
+	Audience       []string `json:"audience"`
+	URI            string   `json:"uri"`
+	Score          int      `json:"score"`
+	MatchReason    []string `json:"match_reason"`
+	TokenEstimate  *int     `json:"token_estimate"`
+	SummaryUnit    *string  `json:"summary_unit"`
+	Caution        *string  `json:"caution"`
+	SourceManifest *string  `json:"source_manifest"`
+	// TrustTier is the tier of the manifest the unit comes from.
+	TrustTier           string        `json:"trust_tier"`
 	RequiresAttestation bool          `json:"requires_attestation,omitempty"`
 	MatchedAlias        string        `json:"matched_alias,omitempty"`
 	SubstitutedFor      string        `json:"substituted_for,omitempty"`
@@ -104,6 +117,8 @@ type UnitContent struct {
 	UnitID         string  `json:"unit_id"`
 	URI            string  `json:"uri"`
 	SourceManifest *string `json:"source_manifest"`
+	// TrustTier is the tier of the manifest the unit comes from.
+	TrustTier string `json:"trust_tier"`
 	// MatchedAlias and CanonicalID are set when the client asked by alias.
 	MatchedAlias string `json:"matched_alias,omitempty"`
 	CanonicalID  string `json:"canonical_id,omitempty"`

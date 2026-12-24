@@ -57,6 +57,12 @@ func (f *fakeCatalog) add(manifestID string, u Unit, content string) {
 	f.files[UnitRef{Manifest: manifestID, Unit: u.ID}] = []byte(content)
 }
 
+// source adds a federation source with its entry in the primary manifest.
+func (f *fakeCatalog) source(m Manifest) {
+	f.manifests[0].Federation = append(f.manifests[0].Federation, FederationEntry{ID: m.ID, URL: "https://example.org/knowledge.yaml"})
+	f.manifests = append(f.manifests, m)
+}
+
 func (f *fakeCatalog) Manifests(context.Context) ([]Manifest, error) { return f.manifests, nil }
 
 func (f *fakeCatalog) Units(_ context.Context, manifestID string) ([]Unit, error) {

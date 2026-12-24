@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"strings"
+	"unicode/utf8"
 )
 
 // A command writes to its two streams only through this file. A test reads
@@ -27,8 +28,22 @@ import (
 // that came from outside is never converted to it.
 type trusted string
 
+// maxLineBytes bounds one line on standard error, without its line feed.
+const maxLineBytes = 8 << 10
+
+// keptTailBytes is how much of the end of a line that is too long is kept:
+// a refusal ends in its code, and a script matches the code.
+const keptTailBytes = 256
+
 // terminal writes text for a person to one stream of a command.
-type terminal struct{ w io.Writer }
+type terminal struct {
+	w io.Writer
+	// maxLine is the longest line in bytes; zero means no limit. Standard
+	// error has one: its lines are messages, and a message that repeats a
+	// value of any size hides the others. Standard output has none: it is
+	// the result of the command, and a result is not cut.
+	maxLine int
+}
 
 // printf is fmt.Fprintf with every argument made safe for a terminal on one
 // line: the argument is formatted with its own verb and flags, and the
@@ -46,7 +61,33 @@ func (t terminal) printf(format string, args ...any) {
 			args[i] = printableValue{arg}
 		}
 	}
-	fmt.Fprintf(t.w, format, args...)
+	text := fmt.Sprintf(format, args...)
+	if t.maxLine > 0 && len(text) > t.maxLine {
+		// Every line feed left is the program's own.
+		lines := strings.Split(text, "\n")
+		for i, line := range lines {
+			lines[i] = cutLine(line, t.maxLine)
+		}
+		text = strings.Join(lines, "\n")
+	}
+	io.WriteString(t.w, text)
+}
+
+// cutLine returns a line of at most limit bytes: a longer one loses its
+// middle, which " ... " replaces. No character is cut in two.
+func cutLine(line string, limit int) string {
+	if len(line) <= limit {
+		return line
+	}
+	const mark = " ... "
+	head, tail := limit-len(mark)-keptTailBytes, len(line)-keptTailBytes
+	for head > 0 && !utf8.RuneStart(line[head]) {
+		head--
+	}
+	for tail < len(line) && !utf8.RuneStart(line[tail]) {
+		tail++
+	}
+	return line[:head] + mark + line[tail:]
 }
 
 // printableValue formats a value as fmt would and escapes the result.
@@ -71,10 +112,14 @@ func (p printableValue) Format(f fmt.State, verb rune) {
 }
 
 // out returns the terminal on standard output.
-func (a *App) out() terminal { return terminal{a.Stdout} }
+func (a *App) out() terminal { return terminal{w: a.Stdout} }
 
 // err returns the terminal on standard error.
-func (a *App) err() terminal { return terminal{a.Stderr} }
+func (a *App) err() terminal { return errTerminal(a.Stderr) }
+
+// errTerminal returns the terminal on w, which is standard error: its lines
+// are bounded.
+func errTerminal(w io.Writer) terminal { return terminal{w: w, maxLine: maxLineBytes} }
 
 // outf prints text for a person on standard output, see terminal.printf.
 func (a *App) outf(format string, args ...any) { a.out().printf(format, args...) }
@@ -109,7 +154,8 @@ func marshalJSON(v any, indent string) ([]byte, error) {
 }
 
 // errText returns standard error as a writer for code that formats its own
-// lines: the flag package and a logger. See textWriter.
+// lines: the flag package and a logger. See textWriter. A line of the log is
+// not cut here: the server bounds what it logs, and a stack trace is long.
 func (a *App) errText() io.Writer { return textWriter{a.Stderr} }
 
 // outText is errText for standard output; the help of a command goes there.

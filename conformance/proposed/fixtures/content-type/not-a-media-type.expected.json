@@ -1,0 +1,13 @@
+{
+  "_note": "Finding M26. SPEC.md:2357: `content_type` 'MUST be a valid MIME type string'. SPEC section 7 has no condition for one that is not, so the manifest is valid and no unit is dropped. The value is read as written, also its parameters. What a consumer that serves the unit does with it is not in this format: dkcp's server uses `application/octet-stream` for the first unit and drops the parameter of the second. Whether a validator warns is left out on purpose; dkcp's does not today.",
+  "valid": true,
+  "errors": [],
+  "unit_count": 2,
+  "relationship_count": 0,
+  "values": {
+    "units.0.id": "alpha",
+    "units.0.content_type": "markdown, please",
+    "units.1.id": "bravo",
+    "units.1.content_type": "application/vnd.oai.openapi+yaml;version=3.1"
+  }
+}

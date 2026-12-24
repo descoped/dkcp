@@ -127,7 +127,7 @@ func withHelp(flags *flag.FlagSet, text string) {
 	usage := flags.Usage
 	flags.Usage = func() {
 		usage()
-		terminal{flags.Output()}.printf("\n%s", trusted(text))
+		terminal{w: flags.Output()}.printf("\n%s", trusted(text))
 	}
 }
 

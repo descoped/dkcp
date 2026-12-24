@@ -36,7 +36,7 @@ func markedFixture() *fakeCatalog {
 		Kind: "knowledge", Scope: inject("scope"), Audience: []string{"agent", inject("audience")},
 		Triggers: []string{inject("trigger")}, DependsOn: []string{inject("dependency")},
 		Access: "public", Sensitivity: "public", TokenEstimate: &estimate, SummaryUnit: inject("summary"),
-		Temporal: &Temporal{ValidFrom: inject("valid_from"), SupersededBy: inject("successor")},
+		Temporal: &Temporal{ValidFrom: inject("valid_from"), NotBefore: day(2026, 1, 1), SupersededBy: inject("successor")},
 		MIMEType: "text/markdown",
 	}, inject("content"))
 	return f

@@ -486,7 +486,7 @@ func TestGetUnit(t *testing.T) {
 		}
 		want := UnitContent{
 			ID: "deploy-guide", UnitID: "deploy-guide", URI: "knowledge://acme-docs/deploy-guide",
-			MIMEType: "text/markdown", SizeBytes: 9, ContentHash: HashInfo(*sha256Hex("# Deploy\n")),
+			TrustTier: TierUnsigned, MIMEType: "text/markdown", SizeBytes: 9, ContentHash: HashInfo(*sha256Hex("# Deploy\n")),
 			ContentVerified: "verified", Encoding: "utf-8", Content: "# Deploy\n",
 		}
 		if !reflect.DeepEqual(out.Results, []UnitContent{want}) {
@@ -824,10 +824,8 @@ func TestFederationNamespace(t *testing.T) {
 // refused does not take an id from a manifest that is served.
 func TestRefusedManifestCannotShadow(t *testing.T) {
 	f := newFake("Acme Docs")
-	f.manifests = append(f.manifests,
-		Manifest{ID: "bad", Project: "Bad", Trust: Trust{Tier: TierFailed}},
-		Manifest{ID: "good", Project: "Good", Trust: Trust{Tier: TierUnsigned}},
-	)
+	f.source(Manifest{ID: "bad", Project: "Bad", Trust: Trust{Tier: TierFailed}})
+	f.source(Manifest{ID: "good", Project: "Good", Trust: Trust{Tier: TierUnsigned}})
 	f.add("bad", Unit{ID: "guide", Path: "g.md", Intent: "from the refused manifest", Audience: []string{"agent"}}, "bad\n")
 	f.add("good", Unit{ID: "guide", Path: "g.md", Intent: "from the served manifest", Audience: []string{"agent"}}, "good\n")
 	cs := connect(t, f, testConfig())
@@ -916,24 +914,24 @@ func TestStartIsRefused(t *testing.T) {
 		}
 	})
 	t.Run("configuration errors", func(t *testing.T) {
-		for _, change := range []func(*Config){
-			func(c *Config) { c.SensitivityMax = "secret" },
-			func(c *Config) { c.MaxContentBytes = -1 },
-		} {
-			cfg := testConfig()
-			change(&cfg)
-			if _, err := New(context.Background(), docsFixture(), cfg); err == nil {
-				t.Errorf("New accepted %+v", cfg)
+		coded := func(what, code string, cat Catalog, cfg Config) {
+			t.Helper()
+			srv, err := New(context.Background(), cat, cfg)
+			var start *StartError
+			if srv != nil || !errors.As(err, &start) || start.Code != code {
+				t.Errorf("%s: server %v, error %v, want the code %s", what, srv != nil, err, code)
 			}
 		}
-		if _, err := New(context.Background(), nil, testConfig()); err == nil {
-			t.Error("New accepted a nil catalog")
-		}
+		cfg := testConfig()
+		cfg.SensitivityMax = "secret"
+		coded("an unknown ceiling", CodeConfigInvalid, docsFixture(), cfg)
+		cfg = testConfig()
+		cfg.MaxContentBytes = -1
+		coded("a negative content limit", CodeConfigInvalid, docsFixture(), cfg)
+		coded("no catalog", CodeConfigInvalid, nil, testConfig())
 		empty := newFake("x")
 		empty.manifests = nil
-		if _, err := New(context.Background(), empty, testConfig()); err == nil {
-			t.Error("New accepted a catalog with no manifest")
-		}
+		coded("no manifest", CodeCatalogInvalid, empty, testConfig())
 	})
 }
 

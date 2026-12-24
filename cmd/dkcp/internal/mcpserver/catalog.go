@@ -16,18 +16,27 @@ import (
 type Catalog interface {
 	// Manifests returns the manifests to serve. The first is the primary
 	// manifest; the others are federation sources loaded from a local mirror.
+	// No two have the same id, and each source has one entry in the primary
+	// manifest's manifests block. The server does not serve a manifest that
+	// breaks this.
 	Manifests(ctx context.Context) ([]Manifest, error)
 
 	// Units returns the units of the manifest with the given id, in
-	// declaration order. Duplicate unit ids are already resolved (the first
-	// wins) and root defaults are already merged into each unit.
+	// declaration order, with the root defaults merged into each unit. No two
+	// units have the same id: a duplicate is resolved before (the first wins).
+	// The server does not serve a manifest that has an id twice, because Read
+	// names a unit by its id.
 	Units(ctx context.Context, manifestID string) ([]Unit, error)
 
 	// Search runs the query of SPEC.md §15 over req.Candidates and nothing
 	// else. The server has already passed every candidate through its gates.
 	//
 	// An error that the client caused is returned as an *Error with a code;
-	// any other error is reported to the client as an internal error.
+	// any other error is reported to the client as an internal error. The
+	// client gets the code; the message goes to the server's log.
+	//
+	// The server shows of the response only what it can check against its own
+	// unit list (see gate.checkResult).
 	Search(ctx context.Context, req SearchRequest) (SearchResponse, error)
 
 	// Read returns the bytes of a unit's file, read through the root of the
@@ -48,15 +57,22 @@ var (
 	ErrNoContent = errors.New("unit has no readable file")
 )
 
-// Error is an error with a stable code that the server may show to the
-// client, such as temporal_query_conflict. Message is for people.
+// Error is an error with a stable code that the server shows to the client,
+// such as temporal_query_conflict. The code is lower-case letters, digits,
+// "_", "-" and ".". Message is for the operator.
 type Error struct {
 	Code    string
 	Message string
 }
 
-// Error implements the error interface.
-func (e *Error) Error() string { return e.Code + ": " + e.Message }
+// Error implements the error interface. A nil *Error in an error value is a
+// mistake of the catalog, and formatting it must not panic.
+func (e *Error) Error() string {
+	if e == nil {
+		return "a nil *Error returned as an error"
+	}
+	return e.Code + ": " + e.Message
+}
 
 // Trust tiers of SPEC.md §16.2. Any other value is read as TierFailed.
 const (
@@ -141,7 +157,8 @@ type Temporal struct {
 	NotAfter  time.Time
 	// Invalid means a bound was declared and could not be read. Such a
 	// window never holds, because a field that limits is read as its most
-	// restrictive value.
+	// restrictive value. A declared text without its instant is read the
+	// same way.
 	Invalid bool
 }
 
@@ -180,6 +197,9 @@ type Unit struct {
 	SummaryUnit string
 	// Temporal is the effective validity window, or nil for always valid.
 	Temporal *Temporal
+	// NotFor is the declared not_for list. The server shows none of it; it
+	// checks a caution of the query engine against it.
+	NotFor []string
 	// Hash is the declared content_hash, or nil.
 	Hash *Hash
 	// MIMEType is resolved from content_type, format and the file extension.
@@ -262,7 +282,8 @@ type SearchResult struct {
 	MatchReason []string
 	// MatchedAlias is the alias a term matched, or empty.
 	MatchedAlias string
-	// Caution is the not_for caution, or empty.
+	// Caution is the not_for caution of SPEC.md §15.3, "not_for match: "
+	// followed by an entry of the unit's NotFor in single quotes, or empty.
 	Caution string
 	// SubstitutedFor is the id of the unit this summary unit stands in for
 	// under a token budget, or empty.

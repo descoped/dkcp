@@ -5,18 +5,19 @@ import (
 	"testing"
 
 	"github.com/descoped/dkcp/cmd/dkcp/internal/codes"
+	"github.com/descoped/dkcp/cmd/dkcp/internal/mcpserver"
 	"github.com/descoped/dkcp/diag"
 	"github.com/descoped/dkcp/integrity"
 	"github.com/descoped/dkcp/signature"
 )
 
 func TestExplainPrintsTheEntryOfACode(t *testing.T) {
-	code, out, errOut := run(t, "explain", string(diag.DuplicateUnitID))
-	want := "duplicate_unit_id\n" +
+	code, out, errOut := run(t, "explain", string(diag.UnitIDPattern))
+	want := "unit_id_pattern\n" +
 		"  severity:  warning (error with --strict)\n" +
-		"  declared:  diag (DuplicateUnitID)\n" +
+		"  declared:  diag (UnitIDPattern)\n" +
 		"  see:       SPEC §4\n" +
-		"  Two units share an id. The first wins.\n"
+		"  An id has characters outside lowercase letters, digits, dots and hyphens.\n"
 	if code != ExitOK || out != want || errOut != "" {
 		t.Errorf("exit %d, stderr %q\n got %q\nwant %q", code, errOut, out, want)
 	}
@@ -32,7 +33,8 @@ func TestExplainKnowsEveryCodeACommandPrints(t *testing.T) {
 		CodeUsage, CodeFileUnreadable, CodeFileNotRegular, CodeFileTooLarge, CodeFileExists, CodeWriteFailed, CodeOutputInHashedUnit, CodeTimeInvalid,
 		CodeManifestInvalid, CodeContentHashNotFresh, CodeUnitPathUnusable, CodeKeyFilePermissive, CodeKeyIDDiffers,
 		string(signature.ReasonPublicKeyMalformed), CodeEnvelopeMissing, CodeNoKeyGiven, CodeKeyNotMatched, CodeEnvelopeNotVerified,
-		CodeSharedComponentKey, CodeUnknownCode,
+		CodeSharedComponentKey, CodeUnknownCode, CodePeriodInvalid, CodeSessionFailed, CodeTokenUnreadable, CodeTokenFilePermissive,
+		mcpserver.CodeCatalogFailed, mcpserver.CodeDuplicateKey, mcpserver.CodeServerBusy, mcpserver.CodeExcluded,
 	} {
 		exit, out, errOut := run(t, "explain", code)
 		if exit != ExitOK || !strings.HasPrefix(out, code+"\n") || errOut != "" {

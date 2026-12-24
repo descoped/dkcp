@@ -18,7 +18,7 @@ const sqliteBusy = 5
 // connection holds a lock.
 func isBusy(err error) bool {
 	var se *sqlite.Error
-	return errors.As(err, &se) && se.Code()&0xff == sqliteBusy
+	return errors.As(err, &se) && se != nil && se.Code()&0xff == sqliteBusy
 }
 
 // Pauses between two tries of [retryBusy] while another program holds a lock.

@@ -2,6 +2,8 @@ package usage
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -232,5 +234,26 @@ func TestEveryErrorHasACode(t *testing.T) {
 				t.Errorf("the message does not name the package: %q", err)
 			}
 		})
+	}
+}
+
+// TestNilErrorHasNoCode gives CodeOf a nil *Error in an error value, alone
+// and wrapped. errors.As and errors.Is find it; it has no code, matches no
+// sentinel and is never dereferenced.
+func TestNilErrorHasNoCode(t *testing.T) {
+	var none *Error
+	for _, err := range []error{none, fmt.Errorf("open the log: %w", none)} {
+		if got := CodeOf(err); got != "" {
+			t.Errorf("CodeOf(%v) = %q", err, got)
+		}
+		if errors.Is(err, ErrNoData) || errors.Is(ErrNoData, err) {
+			t.Errorf("%v matches a sentinel", err)
+		}
+		if err.Error() == "" || errors.Unwrap(none) != nil {
+			t.Errorf("the text %q, the cause %v", err, errors.Unwrap(none))
+		}
+	}
+	if CodeOf(nil) != "" {
+		t.Error("no error has a code")
 	}
 }

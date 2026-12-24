@@ -210,6 +210,8 @@ It sees a difference here:
 | Resource `_meta` | none | `io.descoped.dkcp/unit_id`, `content_hash`, `content_verified`, `trust_tier`, `warnings` | content comes with its id and its hash |
 | The index | every field of a unit (`mapper.ts:252-374`) | the fields the catalog port carries, gated | M1; see section 6 |
 | `list_manifests` | the federation entries | the same, plus `served`: every manifest loaded, its tier and whether it is served | a refused source is named with its reason |
+| Trust | none | `trust_tier` on every result, the tier of the unit's own manifest | M22 |
+| Limits | none | a batch, a message, a call and an answer are bounded, each with a code | M18 to M21 |
 | Tools | also `get_command_syntax`, `resolve_grant_ceiling` | not present | outside this task |
 | Prompts | `sdd-review`, `kcp-explore` | none | M13; outside this task |
 | HTTP | one shared session | loopback by default, Host, Origin and token checks, no session | M12 |
@@ -251,7 +253,8 @@ instead, because the text is what an existing client parses. When there are warn
    visible `x`, the client gets the source's `x`, marked with its `source_manifest`. The other choice, letting
    the hidden unit keep the id, would tell a client who knows the source that the primary manifest hides an `x`.
 7. **Limits.** No size limit for served content, no limit on the number of results and none on the length of a
-   query. dkcp: 1 MiB of content by default, 1 MiB per request, and bounds on every argument.
+   query. dkcp: 1 MiB of content by default, 1 MiB per request, and bounds on every argument, on a batch, on a
+   call's time, on the calls in flight and on the size of an answer (M18 to M21).
 8. **`Content-Type` of a unit.** The reference derives the MIME type from `content_type`, then `format`, then the
    file extension. The specification lists the fields and gives no order. The catalog port leaves the decision to
    the parser (`Unit.MIMEType`); the server falls back on `text/plain` and serves bytes that are not UTF-8 as a
@@ -269,9 +272,12 @@ instead, because the text is what an existing client parses. When there are warn
    request. dkcp registers every unit that is not hidden and filters the list for validity windows in a receiving
    middleware, which type-asserts the result and answers with an error when the type is not the expected one.
 4. **No error code for a refused resource.** `ResourceNotFoundError` is the only helper. See M8.
-5. **A message nested deeper than 1000 levels ends a stdio session.** The JSON decoder's limit is reached before
-   any handler runs, and `Server.Run` returns the error. It is not a crash and a new session works, but one bad
-   message costs a stdio client its session. Pinned by `TestTooDeepMessageEndsTheSession`.
+5. **A line that is not a JSON-RPC message ends a stdio session, and the SDK writes no answer.** dkcp reads each
+   line before the SDK does and answers it with -32700 or -32600 and a code; the session still ends, because after
+   such a line the two sides may not agree where a message starts. A message that is well formed and breaks a rule
+   (a repeated key, more than 64 levels, a batch over 16) is answered and the session goes on. A caller of
+   `Server.Run` with a transport of its own has only the SDK's behaviour, pinned by
+   `TestTooDeepMessageEndsTheSession`: 1000 levels end the session.
 6. **Stateless HTTP mode is documented as "still being defined".** dkcp uses it (`Stateless: true`,
    `JSONResponse: true`) because the server keeps nothing per client and sends nothing on its own. A client that
    insists on a session id will not get one. `GET` and `DELETE` answer 405.
@@ -282,8 +288,9 @@ instead, because the text is what an existing client parses. When there are warn
 8. **The SDK sets `Cache-Control` on its responses** and overwrites a value set by a middleware in front of it.
    dkcp sets `no-store` on its own refusals only.
 9. **A tool call is not cancelled when the HTTP request is**, for protocol versions before 2026-07-28
-   (`PropagateRequestCancellation` applies from that version). The catalog's reads are bounded, so a call ends
-   on its own.
+   (`PropagateRequestCancellation` applies from that version). The SDK also has no option for a deadline, for the
+   number of requests at a time, for the size of a batch or of an answer, and it does not recover a panic. dkcp
+   does all of these in a receiving middleware (`calls.go`) and in front of the SDK (`message.go`).
 10. **A middleware filters a result after the SDK has built it from registered state.** The page cursor of
     `resources/list` is base64 of a gob-encoded struct holding the URI of the last registered resource of the
     page (`mcp/server.go:2530-2565`). A filter that removes a resource from a page does not remove it from the
@@ -302,8 +309,8 @@ instead, because the text is what an existing client parses. When there are warn
     (`logging/setLevel`, `notifications/message`) is deprecated. dkcp sends no log message to a client on any
     version; its log is the operator's.
 13. **Tool arguments reach the handler as the bytes the client sent**, repeated keys included, and
-    `encoding/json` keeps the last value of a repeated key. dkcp reads the arguments token by token first and
-    refuses a repeated key at any depth with `invalid_arguments`. Test: `TestDuplicateKeysAreRefused`.
+    `encoding/json` keeps the last value of a repeated key. dkcp reads the message token by token first and
+    refuses a repeated key anywhere in it (M19). Tests: `TestScreen`, `TestDuplicateKeysAreRefused`.
 
 ## 5. For `docs/spec-findings.md`
 
@@ -324,8 +331,21 @@ Candidates for a finding of their own, each with a proposed change to the specif
   conflict rule.
 - **Section 3, item 1 (new, priority 1).** The MCP surface belongs in the specification or in an annex.
 
-Fixtures for `conformance/proposed/` need the real catalog and are not written here. The cases are the rows of
-`TestGateTable`: each row is one manifest, one unit and the expected result on five paths.
+**Fixtures.** The formats of `conformance/proposed/` hold a manifest and what a parser, a validator, the query engine
+or the federation resolver makes of it. None holds a request to a server and its answer.
+
+- **M1 to M17** need the real catalog and are not written here. The cases are the rows of `TestGateTable`: each row is
+  one manifest, one unit and the expected result on five paths.
+- **M23** (a unit id twice): the pair `identifiers/duplicate-unit-id`. The parsed manifest has the first unit only, so a
+  catalog that follows it never gives the server the id twice.
+- **M24** (a source and its entry): the vectors `duplicate-id-first-wins` and `superseded-by-a-duplicated-id` in
+  `vectors/federation/declared-entries.json` pin two entries with one id. A source without an entry has no case: the
+  resolver takes its sources from the entries, so no manifest can produce one. Only a catalog that is wrong can.
+- **M26** (`content_type`): the pair `content-type/not-a-media-type`. What the server serves instead is not in the format.
+- **M18 to M21, M28** are about a JSON-RPC message and the limits of a server, and no manifest is involved. **M22, M25,
+  M27 and M29** are about what a server writes in an answer. All of them are pinned by the tests of
+  `cmd/dkcp/internal/mcpserver`: `message_test.go`, `calls_test.go`, `engine_test.go`, `intake_test.go`, `text_test.go`.
+  A format for a server, with a manifest, a request and its answer, is part of the annex that M0 proposes.
 
 ## 6. Decisions the real catalog has to honour
 
@@ -346,3 +366,31 @@ Fixtures for `conformance/proposed/` need the real catalog and are not written h
   `load_eligible`, `steps`, `format`, `content_type`, `language`, `validated`, `update_frequency`, `supersedes`,
   `auth_scope`, `payment`, and the root blocks). When the manifest model exists, the port needs those fields, or
   a JSON form of the unit that the server can filter.
+- `Catalog.Units` returns no id twice, `Catalog.Manifests` no manifest id twice and no source without its entry in
+  the `manifests` block. The server refuses a manifest that breaks this (M23, M24).
+- `Unit.NotFor` holds the unit's `not_for` list. A caution of the engine is returned only when it is
+  `not_for match: '<entry>'` with an entry of that list (M27).
+- Every method of the catalog returns when its context ends. One that does not keeps one of 32 places until it
+  returns, and the server answers `server_busy` when all are taken.
+- A panic in a goroutine that the catalog starts itself ends the process: the server can recover only its own.
+
+## 7. The ten observations of the review
+
+Section 4 of [`mcp-review.md`](mcp-review.md) lists behaviour that is no defect. What was decided:
+
+1. **Start errors without a code:** fixed. Every start failure has a code (`config_invalid`, `catalog_failed`,
+   `catalog_invalid`, `catalog_too_large` and others).
+2. **A refused source that cannot be read stops the server:** stays. Without its units the server does not know
+   which ids it must not name.
+3. **One-line inputs that end a session:** each is answered with a code now; the session still ends (section 4,
+   item 5).
+4. **No limit on units, manifests or connections:** fixed: 20,000 units, 51 manifests, 256 HTTP connections.
+5. **The separator in a description:** stays. The description is text for a person, in the shape of the reference
+   server; the index has the lists.
+6. **Ids that cannot be asked for:** fixed. A unit whose id is longer than 512 bytes or not UTF-8 is not listed.
+7. **A declared hash compared without regard to case and white space:** stays. Hexadecimal has no case, and the
+   digest must still be equal.
+8. **The token file:** stays, with the warning. Who may read the file is the operator's decision.
+9. **Two SHOULD rules:** the caution on a bypassed window is given (M29). Supersession between units stays with the
+   query engine, which knows the other filters of the query.
+10. **Filters of one query:** fixed. `audience`, `scope` and `sensitivity_max` are checked on the results.

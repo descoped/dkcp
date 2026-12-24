@@ -18,19 +18,28 @@ import (
 )
 
 // actsOnATerminal is the rule of [printable], stated with the Unicode
-// tables instead of its own ranges: a control character (category Cc), a
-// bidirectional control (property Bidi_Control), or the line or the
-// paragraph separator.
+// tables: a control character (category Cc), a line or paragraph separator
+// (Zl, Zp), or a character that is not shown (Cf, the other default
+// ignorable code points, the variation selectors), without the four that
+// ordinary text needs.
 func actsOnATerminal(r rune) bool {
-	return unicode.IsControl(r) || unicode.Is(unicode.Bidi_Control, r) || r == 0x2028 || r == 0x2029
+	if strings.ContainsRune("\u200c\u200d\ufe0e\ufe0f", r) {
+		return false
+	}
+	return unicode.In(r, unicode.Cc, unicode.Zl, unicode.Zp, unicode.Cf,
+		unicode.Other_Default_Ignorable_Code_Point, unicode.Variation_Selector)
 }
 
-// Rule: printable escapes exactly the control characters, the bidirectional
-// controls and the two separators, and nothing else, over every code point.
+// Rule: printable escapes exactly the characters of actsOnATerminal, and
+// nothing else, over every code point. The bidirectional controls are all
+// among them.
 func TestPrintableOfEveryCodePoint(t *testing.T) {
 	for r := rune(0); r <= unicode.MaxRune; r++ {
 		if r >= 0xd800 && r <= 0xdfff {
 			continue
+		}
+		if unicode.Is(unicode.Bidi_Control, r) && !isReordering(r) {
+			t.Errorf("%U: a bidirectional control is not escaped", r)
 		}
 		in := string(r)
 		got := printable("a" + in + "b")
@@ -144,10 +153,46 @@ func TestTerminalPrintf(t *testing.T) {
 		{"no arguments", "done\n", nil, "done\n"},
 	} {
 		var buf bytes.Buffer
-		terminal{&buf}.printf(tc.format, tc.args...)
+		terminal{w: &buf}.printf(tc.format, tc.args...)
 		if buf.String() != tc.want {
 			t.Errorf("%s: %q, want %q", tc.name, buf.String(), tc.want)
 		}
+	}
+}
+
+// Rule: a line on standard error has at most maxLineBytes bytes. A longer
+// one loses its middle, never its end, where the code is, and no character
+// is cut in two. Standard output is not cut.
+func TestLineLimitOfStandardError(t *testing.T) {
+	long := func(n int) string { return strings.Repeat("a", n) }
+	print := func(format string, args ...any) string {
+		var b strings.Builder
+		errTerminal(&b).printf(format, args...)
+		return b.String()
+	}
+	if got := print("%s\n", long(maxLineBytes)); got != long(maxLineBytes)+"\n" {
+		t.Errorf("at the limit: %d bytes", len(got))
+	}
+	if got := print("%s\n", long(maxLineBytes+1)); len(got) != maxLineBytes+1 || !strings.Contains(got, " ... ") {
+		t.Errorf("one over the limit: %d bytes", len(got))
+	}
+	// The limit counts the text as it is written, and each line by itself.
+	if got := print("%s\nsecond\n", strings.Repeat("\x1b", maxLineBytes/4)); len(got) != maxLineBytes+len("\nsecond\n") {
+		t.Errorf("escaped text at the limit: %d bytes", len(got))
+	}
+	if got := print("%s\n", strings.Repeat("\u00e9\u6587\U0001f600", maxLineBytes)); len(got) > maxLineBytes+1 || !utf8.ValidString(got) {
+		t.Errorf("%d bytes, valid %v", len(got), utf8.ValidString(got))
+	}
+
+	var out, errOut strings.Builder
+	app := New("test", strings.NewReader(""), &out, &errOut)
+	app.fail("stats", false, refuse(ExitUsage, CodeUsage, "%s", long(1<<20)))
+	if got := errOut.String(); len(got) > maxLineBytes+1 || !strings.HasPrefix(got, "dkcp stats: aaa") || !strings.HasSuffix(got, "a [usage_error]\n") {
+		t.Errorf("a refusal of 1 MiB: %d bytes, ends in %q", len(got), got[max(0, len(got)-40):])
+	}
+	app.outf("%s\n", long(maxLineBytes+1))
+	if out.Len() != maxLineBytes+2 {
+		t.Errorf("standard output: %d bytes", out.Len())
 	}
 }
 
