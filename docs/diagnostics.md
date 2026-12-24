@@ -15,7 +15,7 @@ beside it may. Tests, CI scripts and other programs match the code.
   in [`spec-findings.md`](spec-findings.md).
 - Two packages may use one word for the same thing; such a code is listed under each.
 
-707 codes in 17 packages.
+738 codes in 18 packages.
 
 ## Reading and validating a manifest
 
@@ -236,6 +236,24 @@ The diagnostics of `dkcp validate`, from the packages `document`, `manifest` and
 | `signature_stale` | error | The signature file beside the manifest does not cover the bytes the manifest has now. |  |
 | `signature_not_checked` | warning | The signature file is in an algorithm this build cannot verify, so whether it covers the manifest is not known. |  |
 | `list_entry_duplicate` | warning | A list of names holds the same name twice. The path is that of the later entry. The specification does not say that such a list is a set (finding A11), so Options.Strict does not raise it. | finding A11 |
+| `render_tier_failed` | error | The trust tier of the manifest is failed, so nothing is emitted (SPEC §16.1, C2). | SPEC §16.1 |
+| `render_decision_mismatch` | error | The trust decision was not made for the manifest that is to be rendered. |  |
+| `render_manifest_invalid` | error | The list of units is not a list, or an entry of it is not a mapping, so not every unit is known. |  |
+| `render_composition_unresolved` | error | The manifest has a composition block and no resolved composition of exactly these bytes was given (SPEC §16.5, C15). | SPEC §16.5 |
+| `render_option_invalid` | error | An option of the render cannot be read, such as an instant that is no date or a sensitivity ceiling that is no level. |  |
+| `render_too_large` | error | The output is larger than the limit. |  |
+| `render_hash_budget_exceeded` | error | Checking the declared content hashes reads more bytes than the limit. |  |
+| `render_cancelled` | error | The context of the render ended before every unit was judged. |  |
+| `unit_tier_below_trusted` | info | The manifest is not trusted, so no unit is eligible for standing context (SPEC §16.2). | SPEC §16.2 |
+| `unit_hash_required` | info | Eligibility needs a verified content hash and the unit declares none (SPEC §4.21.2, C14). | SPEC §4.21.2 |
+| `unit_deprecated` | info | The unit is deprecated, or its deprecated field cannot be read (SPEC §4.13). | SPEC §4.13 |
+| `unit_outside_validity` | info | The unit is not valid at the instant of the render, or its validity window cannot be read (SPEC §4.22). | SPEC §4.22 |
+| `unit_validity_not_judged` | info | The unit, or the unit that supersedes it, has a validity window and the render was given no instant. |  |
+| `unit_superseded` | info | The unit that this unit names in superseded_by is active (SPEC §4.22). | SPEC §4.22 |
+| `unit_sensitivity_not_cleared` | info | The unit is confidential or restricted, or its sensitivity cannot be read, and the consumer set no sensitivity ceiling that admits it (SPEC §4.12). | SPEC §4.12 |
+| `unit_include_unverified` | info | The unit comes from an included manifest whose bytes are not pinned by a verified hash or signer (SPEC §3.11, C17). | SPEC §3.11 |
+| `unit_include_grant` | info | The unit is a skill or a playbook of an included manifest; a grant counts only in the manifest that is signed. |  |
+| `unit_held_for_review` | info | A field of the unit was quarantined, or its id could not be rendered, so a person has to look at the unit first (SPEC §16.3). | SPEC §16.3 |
 | `sync_manifest_invalid` | error | The manifest has an error of the reading or the static rules, so nothing in it is synced. The diagnostics that say so are on the error. |  |
 | `sync_clock_invalid` | error | The time given is the zero time or lies outside the years 0000 to 9999, so it cannot be a value of "updated". |  |
 | `sync_result_invalid` | error | The edited bytes are not the manifest the plan describes, or the validator refuses them. No bytes are returned. |  |
@@ -326,7 +344,7 @@ Refusals and warnings of the commands themselves. Declared in `cmd/dkcp/internal
 | `link_leaves_directory` | - | The manifest is a symbolic link to a file that is not in the directory the manifest was named in. The commands that compare a manifest with its files, or write it, do not take one. |  |
 | `file_changed` | - | The manifest was changed by something else between the moment the command read it and the moment it would have replaced it, so nothing was written. |  |
 | `output_in_hashed_unit` | - | The file the sign command would write lies inside the content of a unit that declares a content_hash, or is that content. Writing it would make the hash wrong straight after signing. |  |
-| `time_invalid` | - | The value of --now is not an RFC 3339 time. |  |
+| `time_invalid` | - | The value of --now is not an RFC 3339 time, or that of render --as-of is neither one nor a date. |  |
 | `manifest_outside_root` | - | The manifest is not in the directory --root names, nor in a directory below it. |  |
 | `manifest_invalid` | - | The manifest has a diagnostic of error severity, so the command refuses to work on it. The sign command refuses such a manifest unless --allow-invalid is given; hash --check cannot read its units. |  |
 | `content_hash_not_fresh` | - | A content_hash the manifest declares does not verify against the content on disk, so the sign command refuses (SPEC.md:3507). Each unit that failed is listed with its own code. | SPEC.md:3507 |
@@ -340,6 +358,8 @@ Refusals and warnings of the commands themselves. Declared in `cmd/dkcp/internal
 | `envelope_not_verified` | - | This signature is valid, and another signature of the same envelope failed, so no signature of the envelope counts (SPEC §16.2a, "Additional signatures"). | SPEC §16.2a |
 | `shared_component_key` | warning | Two verified signatures of one envelope share an Ed25519 key or an ML-DSA key, so one key counts twice (RFC-0033 §5.3). | RFC-0033 §5.3 |
 | `no_results` | - | No unit of the manifest answers the query: no term matched, or every unit that matched was left out. Each unit is listed with the code of the step that removed it. |  |
+| `allowlist_in_manifest_tree` | - | The allowlist named for the render command lies in the directory tree of the manifest it would judge. The tree is written by the party that is judged. |  |
+| `render_differs` | - | The file given to render --check is not the render of the manifest. |  |
 | `unknown_code` | - | The explain command was asked for a code that no package declares. |  |
 | `stats_period_invalid` | - | The --days or --since value of the stats command names no usable period: not a time, a date or an age, a start in the future or before the year 1, or both flags at once. |  |
 | `session_failed` | - | The MCP server ran and stopped with an error. A server that does not start has a code of package mcpserver. |  |
@@ -356,7 +376,7 @@ Why a question or a list of terms is refused before it reaches the query engine:
 
 ## Trust
 
-Why an allowlist was refused, why a manifest has its trust tier, and why a unit was not served. No command prints them yet. Declared in `trust`.
+Why an allowlist was refused, why a manifest has its trust tier, and why a unit was not served: `dkcp render`. Declared in `trust`.
 
 | Code | Severity | Meaning | See |
 |---|---|---|---|
@@ -418,6 +438,24 @@ Why an allowlist was refused, why a manifest has its trust tier, and why a unit 
 | `revoked_key_signature` | warning | A verified signature is from a key in Options.RevokedKeys and another signature decided the tier. The revoked one gave no standing. |  |
 | `crlf_suspected` | hint | The signature is not valid over the manifest bytes and is valid over the same text with the other line endings. Version control rewrote the file (finding T2). The tier stays failed. | finding T2 |
 | `stale_envelope_suspected` | hint | The envelope is well formed and its signature is not valid over the manifest bytes, with either line ending. The usual cause is an envelope made for another version of the manifest (finding SG1). | finding SG1 |
+
+## The trusted render
+
+Why a value is not in the output of `dkcp render`: the reasons of its `sanitization.dropped` and `sanitization.quarantined`. Its refusals, and the reasons that make a unit a pointer, are in the first list. Declared in `render`.
+
+| Code | Severity | Meaning | See |
+|---|---|---|---|
+| `not_in_schema` | - | The render schema has no such field. | SPEC §16.3, §4.21.2; RFC-0018 §5.2 |
+| `unknown_kind` | - | The kind is not a kind of the specification. | SPEC §16.3, §4.21.2; RFC-0018 §5.2 |
+| `content_hash_mismatch` | - | The content does not have the declared hash, or could not be hashed. | SPEC §16.3, §4.21.2; RFC-0018 §5.2 |
+| `invalid_value` | - | The value does not have the type or the form of its field. | SPEC §16.3, §4.21.2; RFC-0018 §5.2 |
+| `value_too_long` | - | The text is longer than MaxTextLength. | SPEC §16.3, §4.21.2; RFC-0018 §5.2 |
+| `over_limit` | - | The list of triggers was cut to what a consumer reads (SPEC.md §4.9). | SPEC §4.9 |
+| `unit_duplicate_id` | - | The unit repeats the id of an earlier unit. | SPEC §16.3, §4.21.2; RFC-0018 §5.2 |
+| `sensitivity_above_max` | - | The unit is above the consumer's ceiling, or names a unit that is. | SPEC §16.3, §4.21.2; RFC-0018 §5.2 |
+| `composition_resolved` | - | The composition block was resolved, and its result is what is rendered. | SPEC §16.3, §4.21.2; RFC-0018 §5.2 |
+| `imperative_mood` | - | The imperative lint flagged the text (SPEC.md §16.3). | SPEC §16.3 |
+| `unsafe_characters` | - | The text holds a control character, a bidirectional control or an invisible character, so what a person reviews is not what an agent reads. |  |
 
 ## Governance
 

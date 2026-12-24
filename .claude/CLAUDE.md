@@ -55,7 +55,9 @@ only `document`, `diag` and `internal/textform` (the one normal form for compari
 `temporal`, `federation/netguard`, `integrity` and `signature` (the envelope parser only, never a trust decision);
 `query` adds `temporal`; `trust` adds `temporal`, `integrity`, `signature` and `governance`; `sync` adds `temporal`,
 `validate` and `yamledit`, and reads unit files only through `validate.Contents`. `scaffold` stands on `sync`, and
-`drift` on both; neither writes a file. `compose` adds `diag`, `document`,
+`drift` on both; neither writes a file. `lint` (the imperative lint) imports only the
+standard library. `render` is at the top: it uses `trust`, `compose`, `manifest`, `document`, `integrity`,
+`temporal`, `lint` and `diag`, and no core package imports it. `compose` adds `diag`, `document`,
 `integrity` and `temporal` to `manifest`; `federation` adds the same four and `federation/netguard`.
 `internal/rootfs` holds the two file-system helpers that `integrity` and `validate` share.
 

@@ -31,5 +31,5 @@
 // came through is pinned by a verified hash or signer (C17). A grant for a skill or a playbook counts only in the
 // composing file.
 //
-// The findings behind these choices are in section 21 of docs/spec-findings.md.
+// The findings behind these choices are in section 22 of docs/spec-findings.md.
 package render

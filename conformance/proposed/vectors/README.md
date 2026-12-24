@@ -209,12 +209,10 @@ A vector is a small tree with the manifest in it, in the node format of `file-sy
 
 | Field | Meaning |
 |---|---|
-| `files` | the tree; the manifest is `knowledge.yaml` |
 | `now` | the clock, RFC 3339 with an offset |
 | `hashes` | `all`: every local unit gets a `content_hash`; `existing`: only declared ones are refreshed |
 | `changes` | the complete list: the units in declaration order, then the root. Each has `field`, `old` (empty when the field is not declared), `new`, and `unit` when it is a field of a unit. A `content_hash` is written `algorithm:value` |
 | `diagnostics` | the complete list, as in `file-system/` |
-| `error` | in place of the two: the code of a manifest that is not synced at all |
 | `basis`, `finding` | as in `file-system/` |
 
 The runner also makes the changes and runs again a day later: the second run must have none. How a change is written

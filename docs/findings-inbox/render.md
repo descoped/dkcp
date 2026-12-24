@@ -1,7 +1,7 @@
 # Findings from `render`, the trusted render of a manifest
 
 From writing `render` and `dkcp render` from SPEC §16 and RFC-0018. To be merged into
-[`docs/spec-findings.md`](../spec-findings.md), where they are section 21. `SPEC.md:n` is a line in the spec at tag
+[`docs/spec-findings.md`](../spec-findings.md), where they are section 22. `SPEC.md:n` is a line in the spec at tag
 `v0.34.0`. R1 to R6 are the rules of section 1 of the register; the findings here are numbered RD, because RFC-0018
 has an R1 to R5 of its own too.
 
@@ -193,7 +193,7 @@ The vectors are in [`conformance/proposed/vectors/render/render.json`](../../con
 
 ## The cases of the render experiment
 
-`experiments/rfc-0018-render/` has 33 cases. 29 are golden tests here (`TestExperiment`, `TestExperimentComposition`):
+`experiments/rfc-0018-render/` has 33 cases. 29 are tests here, 25 of them with a golden file (`TestExperiment`, `TestExperimentComposition`):
 A1 to A4, A6, A7, A9 to A12, B1, B3 to B7, B9, B11 to B13, B15 to B18, B17b and B20 to B23. Their inputs are copied
 unchanged to `render/testdata/experiment/`, and the expected decisions follow from the text. A8 (the same input gives
 the same bytes) is `TestSameInputSameBytes`.
