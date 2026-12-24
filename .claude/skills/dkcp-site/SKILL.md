@@ -6,7 +6,7 @@ description: >-
   avoid, how every statement and command is checked, the sections of the landing page, and the checks before
   publishing. Use this whenever a task writes, revises, shortens, reviews or translates dkcp documentation, the root
   README.md, a glossary entry, a diagram, a code example or the landing page, touches site/ or
-  .github/workflows/pages.yml, or asks to build, design, reword or publish the dkcp site or landing page. Use it also
+  .github/workflows/site.yml, or asks to build, design, reword or publish the dkcp site or landing page. Use it also
   when somebody says that dkcp's text is hard to read, wordy or awkward, even if they do not mention a site.
 ---
 
@@ -16,8 +16,8 @@ dkcp is a Go library, a command-line tool and an MCP server for Knowledge Contex
 says how its documentation and website are written.
 
 - `docs/` holds the documentation as plain GitHub Markdown. The site shows the same files.
-- `site/` holds the krantho static site (Next.js, `output: 'export'`). It does not exist yet; "Building the site" below
-  says how it starts.
+- `site/` holds the krantho static site (Next.js, `output: 'export'`). `site/README.md` describes its files. It is
+  not published yet.
 - `site/content/landing/home.md` holds the text of the landing page. Text is content, layout is code.
 
 | Read this | Before you |
@@ -38,7 +38,8 @@ Made by the owner:
 
 Defaults, which the owner can change:
 
-3. **Address:** `https://dkcp.descoped.io`, on GitHub Pages, built by `.github/workflows/pages.yml`.
+3. **Address:** `https://dkcp.descoped.io`, on GitHub Pages, after the owner approves it. Until then
+   `.github/workflows/site.yml` builds the site and checks its links, and publishes nothing.
 4. **Readers:** developers who use dkcp (`docs/user/`), and developers who change it (`docs/developer/`). AI assistants
    read the same pages.
 5. **Describe the product, do not pitch it.** Say what dkcp does, how to use it and what its limits are. No "The
@@ -96,9 +97,10 @@ Do this in order. Each step ends with something the owner can look at.
 
 1. **Documentation.** The pages in `references/pages.md` exist. Before the site is built, read each one again as a new
    reader. The site is only as good as these pages.
-2. **Scaffold.** Build `site/` from the reference site that `krantho-docs-site` names. One collection for each folder:
-   `docs`, `docs/user` and `docs/developer`. `docs/findings-inbox/` and `docs/proposals/` are not on the site.
-3. **Landing page**, one section at a time, as `references/landing-page.md` says.
+2. **Framework.** `site/` exists, with one collection for each folder: `docs`, `docs/user` and `docs/developer`.
+   `docs/findings-inbox/` and `docs/proposals/` are not on the site.
+3. **Landing page.** All ten sections have a first version. Revise one section at a time, as
+   `references/landing-page.md` says.
 4. **Publish** when the owner says so. The DNS record is made in another repository. GitHub Pages and the domain follow
    the owner's notes for Pages sites, which `krantho-docs-site` names.
 
@@ -114,7 +116,7 @@ python3 -I .claude/skills/dkcp-site/scripts/check-md.py docs --skip findings-inb
 python3 -I .claude/skills/dkcp-site/scripts/check-language.py README.md docs/README.md docs/concepts.md docs/user
 just generate && just manifest    # the generated pages, and the hashes in knowledge.yaml
 just check
-pnpm --dir site build             # when site/ exists
+pnpm --dir site build && pnpm --dir site check-links
 ```
 
 - `check-md.py` checks links, anchors, front matter and line length. It also reports long lines in the generated pages

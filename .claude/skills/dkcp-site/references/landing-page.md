@@ -8,7 +8,7 @@ try it.
 
 - **Says:** dkcp is a command-line tool, an MCP server and a Go library for Knowledge Context Protocol manifests. A
   manifest tells an AI agent which documents a project has and which question each one answers.
-- **Shows:** a question to `dkcp query` and its real output.
+- **Shows:** the figure: a question, the entries in `knowledge.yaml`, and the selected document.
 - **Buttons:** Get started, View on GitHub.
 - **Avoid:** "knowledge layer", "supercharge", "AI-ready", and every claim about saved tokens or cost.
 
@@ -49,8 +49,9 @@ Use the three row types of the reference site, one type for each section:
 No cards and no tinted boxes. Colour only for the primary button, links and what a figure highlights. One column on a
 phone.
 
-One figure is enough: documents and `knowledge.yaml` on the left, a question from an agent, the selected documents on
-the right. A developer who does not know KCP must understand it without the text.
+One figure is enough, in the hero (`site/components/figures.tsx`): the question of an agent, the entries in
+`knowledge.yaml`, and the selected document. Its text must be readable on a phone without scrolling. A
+developer who does not know KCP must understand it without the text.
 
 ## One section at a time
 
