@@ -75,7 +75,7 @@
     "deploy-runbook-tldr"
   ],
   "budget_exact": false,
-  "budget_used": 1751,
+  "budget_used": 1500,
   "warnings": [
     {
       "code": "duplicate_unit_id",
@@ -98,6 +98,15 @@
       "path": "not_for",
       "line": 4,
       "column": 10
+    },
+    {
+      "code": "budget_estimate_missing",
+      "severity": "warning",
+      "message": "2 units 'internal-deploy', 'concepts': the cost is not known and was counted as 0, so the results may cost more than the budget",
+      "path": "units[5].hints.token_estimate",
+      "unit": "internal-deploy",
+      "line": 33,
+      "column": 5
     }
   ]
 }

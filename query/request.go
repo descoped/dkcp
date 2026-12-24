@@ -29,12 +29,22 @@ const (
 	DefaultLimit = 5
 )
 
-// The values of Request.OnMissingEstimate.
+// The values of Request.OnMissingEstimate. All three count a declared
+// token_estimate. They differ in a unit without one, and only under a token
+// budget.
 const (
-	// EstimateInclude takes a unit that declares no cost at cost 0, as the
-	// specification says (SPEC §15.5). It is the default.
+	// EstimateInclude counts such a unit as 0 tokens, so it is always
+	// included, as the specification says (SPEC.md:4154-4155). Its
+	// size_bytes is not looked at. It is the default. The unit can be of any
+	// size: the response names it in the warning budget_estimate_missing and
+	// has budget_exact false.
 	EstimateInclude = "include"
-	// EstimateExclude leaves such a unit out when a budget is set.
+	// EstimateSizeBytes counts a quarter of its size_bytes, rounded up. A
+	// unit that declares neither counts as 0, with the same warning.
+	EstimateSizeBytes = "size_bytes"
+	// EstimateExclude counts a quarter of its size_bytes too, and leaves a
+	// unit that declares neither out, with the code estimate_missing. It is
+	// the value for a budget that must hold.
 	EstimateExclude = "exclude"
 )
 
@@ -98,8 +108,8 @@ type Request struct {
 	// when the unit itself does not fit. Nil means true.
 	IncludeSummaries *bool `json:"include_summaries,omitzero"`
 	// OnMissingEstimate says what the budget step does with a unit that
-	// declares neither token_estimate nor size_bytes: EstimateInclude (the
-	// default) or EstimateExclude.
+	// declares no token_estimate: EstimateInclude (the default),
+	// EstimateSizeBytes or EstimateExclude (finding Q4).
 	OnMissingEstimate string `json:"on_missing_estimate,omitzero"`
 
 	// ExcludeDeprecated leaves out deprecated units. Nil means true.
@@ -235,7 +245,9 @@ type settings struct {
 	budget           int64
 	budgetSet        bool
 	includeSummaries bool
-	excludeNoCost    bool
+	// costFromSize counts size_bytes where a unit has no token_estimate,
+	// and excludeNoCost leaves out a unit whose cost is still not known.
+	costFromSize, excludeNoCost bool
 
 	excludeDeprecated bool
 	capabilities      map[string]struct{} // nil when not set
@@ -336,10 +348,12 @@ func (req *Request) check() (*settings, *Error) {
 	}
 	switch req.OnMissingEstimate {
 	case "", EstimateInclude:
+	case EstimateSizeBytes:
+		s.costFromSize = true
 	case EstimateExclude:
-		s.excludeNoCost = true
+		s.costFromSize, s.excludeNoCost = true, true
 	default:
-		return nil, newError(CodeOnMissingEstimateUnknown, "on_missing_estimate must be include or exclude")
+		return nil, newError(CodeOnMissingEstimateUnknown, "on_missing_estimate must be include, size_bytes or exclude")
 	}
 
 	if req.ExcludeDeprecated != nil {

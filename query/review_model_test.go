@@ -504,8 +504,8 @@ func rvSuccessor(root, unit rvMap) string {
 
 // rvTemporalBlock is the effective block a result carries under
 // include_all_temporal (SPEC.md:4458), as text; "" when there is none. A
-// bound that cannot be read is left out here, as the package does; that it is
-// left out without a word is finding R6.
+// bound that is not text is left out; the warning validity_unreadable says so
+// (finding R6).
 func rvTemporalBlock(root, unit rvMap) string {
 	show := func(key, value string) string {
 		if value == "" {
@@ -609,7 +609,7 @@ func rvRequestErrors(req query.Request) (codes []string) {
 	}
 	add(!oneOf(req.Scorer, "baseline", "guarded"), "scorer_unknown")
 	add(!oneOf(req.SensitivityMax, "public", "internal", "confidential", "restricted"), "sensitivity_max_unknown")
-	add(!oneOf(req.OnMissingEstimate, "include", "exclude"), "on_missing_estimate_unknown")
+	add(!oneOf(req.OnMissingEstimate, "include", "size_bytes", "exclude"), "on_missing_estimate_unknown")
 	add(!oneOf(req.FederationScope, "local", "declared"), "federation_scope_unknown")
 	add(req.MaxTokenBudget != nil && *req.MaxTokenBudget < 0, "max_token_budget_negative")
 	add(req.Limit != nil && *req.Limit < 0, "limit_negative")
@@ -729,9 +729,15 @@ func rvAsk(root rvMap, req query.Request) rvAnswer {
 		next := successor[u]
 		return !req.IncludeAllTemporal && next != nil && rvActive(root, next.rvMap, at) && hasAudience(next)
 	}
+	// notForLost says that a term might match an entry that nobody can read:
+	// the text is silent, and Q9 records what follows.
+	notForLost := func(m rvMap) bool {
+		_, _, lost := rvList(m, "not_for")
+		return lost && len(terms) > 0
+	}
 	strictHit := func(u *unit) bool {
 		_, matched := notFor(u.rvMap)
-		return matched && rvTrue(u.rvMap, "not_for_strict")
+		return (matched || notForLost(u.rvMap)) && rvTrue(u.rvMap, "not_for_strict")
 	}
 
 	// predicate gives the first filter that leaves the unit out.
@@ -839,6 +845,9 @@ func rvAsk(root rvMap, req query.Request) rvAnswer {
 			}
 			u.score = max(1, u.score/2)
 			u.caution = "not_for match: '" + entry + "'"
+		} else if strictHit(u) {
+			u.code = "not_for_unreadable"
+			continue
 		}
 		if superseded(u) {
 			u.code = "superseded"
@@ -868,7 +877,10 @@ func rvAsk(root rvMap, req query.Request) rvAnswer {
 		if n, _, ok := rvInt(hints, "token_estimate"); ok && n >= 0 {
 			return n, true
 		}
-		if n, _, ok := rvInt(hints, "size_bytes"); ok && n >= 0 {
+		// SPEC.md:4154-4155 looks at token_estimate only. The other two
+		// values of on_missing_estimate count the bytes (Q4).
+		bySize := req.OnMissingEstimate == "size_bytes" || req.OnMissingEstimate == "exclude"
+		if n, _, ok := rvInt(hints, "size_bytes"); bySize && ok && n >= 0 {
 			tokens = n / 4
 			if n%4 != 0 {
 				tokens++
@@ -978,8 +990,50 @@ func rvAsk(root rvMap, req query.Request) rvAnswer {
 	warn(req.FederationScope == "declared", "federation_scope_local")
 	_, rootHit := notFor(root)
 	warn(rootHit, "manifest_not_for_match")
+	warn(!rootHit && notForLost(root), "not_for_unreadable")
 	warn(cycle, "temporal_superseded_cycle")
 	warn(noID, "unit_id_missing")
+	warn(out.budget && !out.exact, "budget_estimate_missing")
+	// A rule that could not judge a unit it let through says so, once for
+	// each field. wrong is a value that is there and has another type.
+	wrong := func(m rvMap, key string) bool {
+		v := m[key]
+		switch v.(type) {
+		case nil:
+			return false
+		case []any, rvMap:
+			return true
+		}
+		_, isBool := v.(bool)
+		return (key == "deprecated" || key == "not_for_strict") && !isBool
+	}
+	about := map[string]bool{}
+	for _, pick := range picks {
+		u, ranked := pick.unit.rvMap, pick.unit
+		if pick.instead != nil {
+			ranked = pick.instead
+		}
+		unread := ranked.caution == "" && notForLost(ranked.rvMap)
+		about["not_for"] = about["not_for"] || unread
+		about["strict"] = about["strict"] || (unread || ranked.caution != "") && wrong(ranked.rvMap, "not_for_strict")
+		about["deprecated"] = about["deprecated"] || isTrue(req.ExcludeDeprecated) && wrong(u, "deprecated")
+		about["scope"] = about["scope"] || req.Scope != "" && wrong(u, "scope")
+		about["kind"] = about["kind"] || req.Kind != "" && wrong(u, "kind")
+		for _, key := range []string{"valid_from", "valid_until"} {
+			text, written, readable := rvTemporal(root, u, key)
+			about["window"] = about["window"] || req.IncludeAllTemporal && written && (!readable || rvDate(text) == nil)
+		}
+		own, _, _ := rvBlock(u, "temporal")
+		if own["superseded_by"] == nil {
+			own, _, _ = rvBlock(root, "temporal")
+		}
+		about["superseded_by"] = about["superseded_by"] || wrong(own, "superseded_by")
+	}
+	warn(about["not_for"], "not_for_unreadable")
+	warn(about["window"], "validity_unreadable")
+	for _, field := range []string{"strict", "deprecated", "scope", "kind", "superseded_by"} {
+		warn(about[field], "wrong_type")
+	}
 
 	// Dependencies (SPEC.md:2522-2528): the entry that closes a cycle is
 	// ignored.
@@ -1019,6 +1073,19 @@ func rvAsk(root rvMap, req query.Request) rvAnswer {
 		collect(u)
 		out.before[u.id] = needs
 	}
+	// The load order reads the depends_on of the results and of all they
+	// need.
+	partial := false
+	for _, u := range units {
+		loaded := isResult[u]
+		for _, pick := range picks {
+			loaded = loaded || out.before[pick.unit.id][u.id]
+		}
+		_, _, lost := rvList(u.rvMap, "depends_on")
+		partial = partial || loaded && lost
+	}
+	warn(partial, "wrong_type")
+	slices.Sort(out.warnings)
 	return out
 }
 
@@ -1306,8 +1373,8 @@ func (pick rvPick) request() query.Request {
 	if pick.chance(15) {
 		req.IncludeSummaries = new(pick.chance(50))
 	}
-	if pick.chance(15) {
-		req.OnMissingEstimate = pick.one("include", "exclude")
+	if pick.chance(35) {
+		req.OnMissingEstimate = pick.one("include", "size_bytes", "exclude")
 	}
 	if pick.chance(25) {
 		req.ExcludeDeprecated = new(pick.chance(30))
@@ -1455,13 +1522,14 @@ func TestModelAgrees(t *testing.T) {
 		"reason trigger", "reason intent", "reason id", "reason path", "reason alias",
 		"excluded audience", "excluded scope", "excluded kind", "excluded format", "excluded deprecated",
 		"excluded sensitivity", "excluded sensitivity_unknown", "excluded capabilities", "excluded stale",
-		"excluded outside_validity", "excluded no_match", "excluded not_for_strict", "excluded superseded",
+		"excluded outside_validity", "excluded no_match", "excluded not_for_strict", "excluded not_for_unreadable", "excluded superseded",
 		"excluded estimate_missing", "excluded over_budget", "excluded limit",
 		"error now_missing", "error now_invalid", "error too_many_terms", "error term_too_long", "error term_invalid",
 		"error scorer_unknown", "error sensitivity_max_unknown", "error max_token_budget_negative",
 		"error limit_negative", "error as_of_invalid", "error temporal_query_conflict",
 		"warning duplicate_unit_id", "warning unit_id_missing", "warning federation_scope_local",
-		"warning manifest_not_for_match", "warning temporal_superseded_cycle",
+		"warning manifest_not_for_match", "warning temporal_superseded_cycle", "warning not_for_unreadable",
+		"warning budget_estimate_missing", "warning validity_unreadable", "warning wrong_type",
 	} {
 		if reached[name] == 0 {
 			t.Errorf("no generated case has %s", name)
@@ -1883,9 +1951,10 @@ func TestModelExtremes(t *testing.T) {
 		{},
 		{ID: text("")},
 	})}
-	got := query.Run(m, query.Request{Now: rvNow, MaxTokenBudget: new(int64(math.MaxInt64)), Limit: new(math.MaxInt)})
+	got := query.Run(m, query.Request{Now: rvNow, MaxTokenBudget: new(int64(math.MaxInt64)), Limit: new(math.MaxInt),
+		OnMissingEstimate: "size_bytes"})
 	answer := fmt.Sprint(got.LoadOrder, got.Excluded, *got.BudgetUsed, *got.BudgetExact, len(got.Warnings))
-	if want := fmt.Sprint([]string{"a", "c"}, []query.Exclusion{{UnitID: "b", Code: "over_budget"}}, int64(math.MaxInt64), false, 2); answer != want {
+	if want := fmt.Sprint([]string{"a", "c"}, []query.Exclusion{{UnitID: "b", Code: "over_budget"}}, int64(math.MaxInt64), false, 3); answer != want {
 		t.Errorf("got %s, want %s", answer, want)
 	}
 	for name, refused := range map[string]query.Response{

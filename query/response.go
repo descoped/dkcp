@@ -73,6 +73,10 @@ const (
 // predicate has the code of the first in the order of this list; that order
 // decides the code only, never the result.
 const (
+	// ExcludedPathInvalid: the unit's path is written and was refused, such
+	// as one that leaves the directory of the manifest. There is nothing to
+	// load, so the unit is never returned.
+	ExcludedPathInvalid = "path_invalid"
 	// ExcludedAudience: the unit's audience does not include the request's.
 	ExcludedAudience = "audience"
 	// ExcludedScope: the unit's scope is not the request's.
@@ -88,7 +92,8 @@ const (
 	// ExcludedSensitivityUnknown: a ceiling is set and the unit declares no
 	// sensitivity, or one outside the vocabulary.
 	ExcludedSensitivityUnknown = "sensitivity_unknown"
-	// ExcludedCapabilities: the unit requires a capability the agent lacks.
+	// ExcludedCapabilities: the unit requires a capability the agent lacks,
+	// or something it requires cannot be read.
 	ExcludedCapabilities = "capabilities"
 	// ExcludedStale: the unit is stale by its freshness policy.
 	ExcludedStale = "stale"
@@ -100,7 +105,12 @@ const (
 	// ExcludedNotForStrict: a not_for entry matched and not_for_strict is
 	// true.
 	ExcludedNotForStrict = "not_for_strict"
-	// ExcludedSuperseded: the unit's superseded_by successor is a candidate.
+	// ExcludedNotForUnreadable: terms were given, not_for_strict is true,
+	// and the unit's not_for or one of its entries cannot be read, so it is
+	// not known whether it matches.
+	ExcludedNotForUnreadable = "not_for_unreadable"
+	// ExcludedSuperseded: the unit's superseded_by successor is selectable:
+	// active at the evaluation date and for the request's audience.
 	ExcludedSuperseded = "superseded"
 	// ExcludedEstimateMissing: a budget is set, on_missing_estimate is
 	// exclude, and the unit declares neither token_estimate nor size_bytes.
@@ -139,7 +149,7 @@ const (
 	CodeBudgetNegative = "max_token_budget_negative"
 	// CodeLimitNegative: a negative limit.
 	CodeLimitNegative = "limit_negative"
-	// CodeOnMissingEstimateUnknown: on_missing_estimate outside its two
+	// CodeOnMissingEstimateUnknown: on_missing_estimate outside its three
 	// values.
 	CodeOnMissingEstimateUnknown = "on_missing_estimate_unknown"
 	// CodeTooManyCapabilities: more than MaxCapabilities capabilities.
@@ -181,6 +191,22 @@ const (
 	// The entry that closes the cycle is ignored. The same code as the
 	// validator's.
 	CodeSupersededCycle = string(diag.TemporalSupersededCycle)
+	// CodeNotForUnreadable: a returned unit, or the manifest itself, has a
+	// not_for with something in it that cannot be read, so a match may have
+	// been missed.
+	CodeNotForUnreadable = string(diag.NotForUnreadable)
+	// CodeBudgetEstimateMissing: a unit was returned under a token budget at
+	// cost 0 because its cost is not known, so the results may cost more
+	// than the budget.
+	CodeBudgetEstimateMissing = string(diag.BudgetEstimateMissing)
+	// CodeValidityUnreadable: include_all_temporal returned a unit whose
+	// validity window cannot be read. No other request returns it.
+	CodeValidityUnreadable = string(diag.ValidityUnreadable)
+	// CodeWrongType: a returned unit has a value of the wrong type in
+	// another field the query reads, and a rule took the field as not
+	// declared; or an entry of the units list cannot be read. The same code
+	// as the parser's.
+	CodeWrongType = string(diag.WrongType)
 )
 
 // Response is the answer to a query. Either Error is set and nothing else
@@ -202,12 +228,16 @@ type Response struct {
 	Excluded []Exclusion `json:"excluded,omitzero"`
 	// LoadOrder is the ids of the results in an order in which every unit
 	// comes after the units it depends on, directly or through others.
-	// Units that do not depend on each other keep their rank order.
+	// It is the rank order when no result depends on another. A dependency
+	// moves the units it needs forward, so two units that do not depend on
+	// each other can change places: with the rank x, y, z and x depending on
+	// z, the order is z, x, y.
 	LoadOrder []string `json:"load_order,omitzero"`
 	// BudgetExact and BudgetUsed are set when the request has a token
 	// budget. BudgetUsed is the summed cost of the results. BudgetExact is
-	// false when a result was taken at cost 0 because it declares neither
-	// token_estimate nor size_bytes; BudgetUsed is then a lower bound.
+	// false when the cost of a result is not known and was counted as 0
+	// (Request.OnMissingEstimate); BudgetUsed is then a lower bound, and the
+	// warning budget_estimate_missing names the units.
 	BudgetExact *bool  `json:"budget_exact,omitzero"`
 	BudgetUsed  *int64 `json:"budget_used,omitzero"`
 	// Warnings report what the caller should know and what does not change
@@ -232,7 +262,10 @@ type Result struct {
 	// Score is the relevance score. With SubstitutedFor set it is the score
 	// of the unit the summary replaced.
 	Score int `json:"score"`
-	// Path is the unit's path, relative to the manifest.
+	// Path is the unit's path, relative to the manifest, as written. It is
+	// "" for a unit that declares none, which the validator reports as an
+	// error. A unit whose path was refused is never a result
+	// (ExcludedPathInvalid).
 	Path string `json:"path"`
 	// TokenEstimate is the unit's hints.token_estimate, nil when it declares
 	// none.

@@ -128,6 +128,12 @@ func (ix *Index) run(req Request) Response {
 			}
 			c.notFor = s.notFor.firstMatch(ix.units[i].notForNormal, s.terms)
 			if c.notFor < 0 {
+				// What cannot be read may be the entry that matches. For a
+				// strict unit a match excludes, so the unit is left out;
+				// any other gets a warning (resultWarnings).
+				if u := &ix.units[i]; u.strict && u.cannotRead.has(notForField) {
+					c.excluded = ExcludedNotForUnreadable
+				}
 				continue
 			}
 			if ix.units[i].strict {
@@ -206,10 +212,9 @@ func (ix *Index) run(req Request) Response {
 		var used int64
 		exact := true
 		for _, t := range selected {
-			used += ix.units[t.unit].cost
-			if !ix.units[t.unit].costKnown {
-				exact = false
-			}
+			cost, known := ix.units[t.unit].cost(s)
+			used += cost
+			exact = exact && known
 		}
 		resp.BudgetExact, resp.BudgetUsed = &exact, &used
 	}
@@ -228,9 +233,10 @@ func (ix *Index) run(req Request) Response {
 	}
 
 	// Step 8, load order.
-	resp.LoadOrder = ix.loadOrder(ids)
+	var loaded []int
+	resp.LoadOrder, loaded = ix.loadOrder(ids)
 
-	resp.Warnings = ix.responseWarnings(s)
+	resp.Warnings = append(ix.responseWarnings(s), ix.resultWarnings(s, state, selected, loaded)...)
 	return resp
 }
 
@@ -242,6 +248,9 @@ func refuse(err *Error) Response {
 // failsPredicate returns the exclusion code of the first predicate the unit
 // fails, or "" when it passes all of them.
 func (u *unit) failsPredicate(s *settings, today, asOf temporal.Bound) string {
+	if u.cannotRead.has(pathField) {
+		return ExcludedPathInvalid
+	}
 	if s.audience != "" && !containsString(u.audience, s.audience) {
 		return ExcludedAudience
 	}
@@ -417,8 +426,9 @@ func caution(entry string) string {
 	return "not_for match: '" + entry + "'"
 }
 
-// responseWarnings returns the warnings of a response: those of the index,
-// those of the request, and the advisory match of the manifest's own not_for.
+// responseWarnings returns the warnings of a response that do not depend on
+// the results: those of the index, those of the request, and the advisory
+// match of the manifest's own not_for.
 func (ix *Index) responseWarnings(s *settings) []diag.Diagnostic {
 	out := make([]diag.Diagnostic, 0, len(ix.warnings)+len(s.warnings)+1)
 	out = append(out, ix.warnings...)
@@ -432,6 +442,17 @@ func (ix *Index) responseWarnings(s *settings) []diag.Diagnostic {
 			Severity: diag.SeverityWarning,
 			Message: "the manifest says it is not for '" + diag.Clip(ix.rootNotFor[entry], diag.MaxValueLength) +
 				"'; another manifest may be the place to search",
+			Path:   "not_for",
+			Line:   line,
+			Column: column,
+		})
+	} else if ix.rootNotForUnreadable && len(s.terms) > 0 {
+		line, column := ix.manifest.NotFor.Pos()
+		out = append(out, diag.Diagnostic{
+			Code:     diag.NotForUnreadable,
+			Severity: diag.SeverityWarning,
+			Message: "the manifest's own not_for or one of its entries cannot be read, " +
+				"so it is not known whether it matches the terms",
 			Path:   "not_for",
 			Line:   line,
 			Column: column,

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -165,6 +166,7 @@ func TestInvariantsOnFixtures(t *testing.T) {
 		{Now: testNow},
 		{Now: testNow, Terms: []string{"deploy", "login", "policy"}, Limit: new(0)},
 		{Now: testNow, Terms: []string{"e"}, MaxTokenBudget: new(int64(700))},
+		{Now: testNow, MaxTokenBudget: new(int64(700)), OnMissingEstimate: EstimateSizeBytes},
 		{Now: testNow, Terms: []string{"a", "i"}, MaxTokenBudget: new(int64(0)), OnMissingEstimate: EstimateExclude},
 		{Now: testNow, IncludeAllTemporal: true, Limit: new(1)},
 		{Now: testNow, Audience: "agent", SensitivityMax: "internal", ExcludeStale: true, HasCapabilities: []string{}},
@@ -190,7 +192,7 @@ var exclusionCodes = map[string]bool{
 	ExcludedDeprecated: true, ExcludedSensitivity: true, ExcludedSensitivityUnknown: true,
 	ExcludedCapabilities: true, ExcludedStale: true, ExcludedOutsideValidity: true, ExcludedNoMatch: true,
 	ExcludedNotForStrict: true, ExcludedSuperseded: true, ExcludedEstimateMissing: true,
-	ExcludedOverBudget: true, ExcludedLimit: true,
+	ExcludedOverBudget: true, ExcludedLimit: true, ExcludedPathInvalid: true, ExcludedNotForUnreadable: true,
 }
 
 // checkInvariants checks what must hold for every response, whatever the
@@ -206,7 +208,8 @@ var exclusionCodes = map[string]bool{
 //  4. With a limit there are no more results than the limit.
 //  5. With a budget, the summed cost of the results is budget_used and is
 //     not more than the budget. This holds whether or not budget_exact is
-//     true, because a unit of unknown cost counts 0.
+//     true, because a unit of unknown cost counts 0. The warning
+//     budget_estimate_missing is there exactly when budget_exact is false.
 //  6. The load order is the results in another order, with every unit after
 //     the units it depends on.
 //  7. The response is the same when the query is run again.
@@ -337,7 +340,7 @@ func checkInvariants(m *manifest.Manifest, req Request, resp Response) string {
 		var sum int64
 		exact := true
 		for _, r := range resp.Results {
-			cost, known := costOf(units[r.UnitID])
+			cost, known := costOf(units[r.UnitID], req.OnMissingEstimate)
 			if !known {
 				exact = false
 			}
@@ -351,6 +354,10 @@ func checkInvariants(m *manifest.Manifest, req Request, resp Response) string {
 		}
 		if exact != *resp.BudgetExact {
 			return fmt.Sprintf("budget_exact is %v, want %v", *resp.BudgetExact, exact)
+		}
+		warned := slices.ContainsFunc(resp.Warnings, func(w diag.Diagnostic) bool { return w.Code == diag.BudgetEstimateMissing })
+		if warned == exact {
+			return fmt.Sprintf("budget_exact is %v and the warning %s is %v", exact, CodeBudgetEstimateMissing, warned)
 		}
 	}
 
@@ -396,9 +403,10 @@ func checkInvariants(m *manifest.Manifest, req Request, resp Response) string {
 }
 
 // costOf computes the cost of a unit under a budget from the manifest, apart
-// from the engine: token_estimate, else a quarter of size_bytes rounded up,
-// else unknown and 0. A negative figure is not a cost.
-func costOf(u *manifest.Unit) (cost int64, known bool) {
+// from the engine: token_estimate, else a quarter of size_bytes rounded up
+// unless onMissing is the default, else unknown and 0. A negative figure is
+// not a cost.
+func costOf(u *manifest.Unit, onMissing string) (cost int64, known bool) {
 	hints, ok := u.Hints.Get()
 	if !ok {
 		return 0, false
@@ -406,7 +414,8 @@ func costOf(u *manifest.Unit) (cost int64, known bool) {
 	if estimate, ok := hints.TokenEstimate.Get(); ok && estimate >= 0 {
 		return estimate, true
 	}
-	if size, ok := hints.SizeBytes.Get(); ok && size >= 0 {
+	bySize := onMissing == EstimateSizeBytes || onMissing == EstimateExclude
+	if size, ok := hints.SizeBytes.Get(); bySize && ok && size >= 0 {
 		return size/4 + min(size%4, 1), true
 	}
 	return 0, false
