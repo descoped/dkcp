@@ -1,0 +1,29 @@
+{
+  "results": [
+    {
+      "unit_id": "charlie",
+      "score": 0,
+      "match_reason": []
+    }
+  ],
+  "excluded": [
+    {
+      "unit_id": "alpha",
+      "code": "superseded"
+    },
+    {
+      "unit_id": "bravo",
+      "code": "deprecated"
+    }
+  ],
+  "_finding": [
+    "Q6"
+  ],
+  "_derivation": [
+    "bravo is deprecated and exclude_deprecated defaults to true: left out.",
+    "alpha: its successor bravo is active and no audience is asked for. That is all 'selectable' asks (SPEC.md:3563-3566), so alpha is left out.",
+    "charlie has no successor and is returned."
+  ],
+  "_open": true,
+  "_note": "An engine that removes the deprecated units before it looks at supersession returns alpha beside charlie: the oldest unit of the chain and the newest."
+}

@@ -13,14 +13,16 @@ import (
 	"github.com/descoped/dkcp/query"
 )
 
-// maxIndexes is the number of candidate sets whose index is kept. A server
-// has a few: the set changes with the day, with as_of and with the
-// deprecated and temporal arguments.
+// maxIndexes is the number of candidate sets whose index is kept. The gate of
+// a server gives one set, the units it does not hide; the rest is room for a
+// caller whose set changes.
 const maxIndexes = 8
 
 // Search runs the query over req.Candidates. The engine sees a manifest that
 // holds those units and no other, so a unit that is not a candidate changes
 // neither the limit nor the budget, supersedes nothing and is named nowhere.
+// Every filter of the request is applied by the engine, so that a candidate
+// that a filter leaves out supersedes as SPEC §4.22 says.
 //
 // A request the engine refuses is returned as an *mcpserver.Error with the
 // engine's code.

@@ -238,7 +238,7 @@ func TestQueryEqualsThePackageOnTheProposedCases(t *testing.T) {
 			}
 		}
 	}
-	if want := 176 - len(differs); compared != want {
+	if want := 177 - len(differs); compared != want {
 		t.Errorf("%d cases compared, want %d", compared, want)
 	}
 }

@@ -265,8 +265,10 @@ func TestSearchResultShape(t *testing.T) {
 		req.MaxTokenBudget != nil || !req.Now.Equal(testNow) {
 		t.Errorf("search request: %+v", req)
 	}
-	if len(req.Candidates) != 3 {
-		t.Errorf("candidates %v, want every unit but the deprecated one", req.Candidates)
+	// The engine leaves the deprecated unit out, not the gate: the unit may
+	// have a successor, or be one.
+	if len(req.Candidates) != 4 {
+		t.Errorf("candidates %v, want every unit that is not hidden", req.Candidates)
 	}
 }
 
