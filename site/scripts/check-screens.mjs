@@ -91,6 +91,7 @@ async function checkScreen(browser, engine, screen, base) {
   const press = async (locator) => {
     // At the place on the screen, as a person does: Playwright's own click scrolls the page first
     const box = await locator.boundingBox()
+    if (!box) return report([`not shown, so it cannot be pressed: ${locator}`])
     const at = [box.x + box.width / 2, box.y + box.height / 2]
     await (screen.touch ? page.touchscreen.tap(...at) : page.mouse.click(...at))
   }
@@ -100,8 +101,11 @@ async function checkScreen(browser, engine, screen, base) {
     await page.screenshot({ path: join(shots, `${engine}-${screen.name}-${name}${what}.png`) })
   }
   page.on('pageerror', (error) => {
-    // WebKit says this when the test leaves a page whose links are still being loaded ahead
-    if (!error.message.endsWith('due to access control checks.')) report([`error: ${error.message}`])
+    // WebKit says this when the test leaves a page whose links are still being loaded ahead. Only for the site's own
+    // address: a request to another one can really be refused
+    const own = error.message.includes(`/${new URL(base).host}/`)
+    const left = engine === 'webkit' && own && error.message.endsWith('due to access control checks.')
+    if (!left) report([`error: ${error.message}`])
   })
 
   for (const path of pages) {
@@ -146,7 +150,8 @@ async function checkScreen(browser, engine, screen, base) {
         if (links.some((link) => link.height === 0)) found.push('a link of the open menu is not shown')
         if (links.some((link) => link.height > 0 && link.height < 32)) found.push('a link of the open menu is under 32 px')
         const header = document.querySelector('.header-actions').getBoundingClientRect()
-        if (links[0].top - header.bottom > 16) found.push('a gap above the first link of the open menu')
+        if (links.length === 0) found.push('the open menu has no links')
+        else if (links[0].top - header.bottom > 16) found.push('a gap above the first link of the open menu')
         return found
       }),
     )
@@ -189,8 +194,8 @@ async function checkScreen(browser, engine, screen, base) {
 
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.json': 'application/json', '.wasm': 'application/wasm' }
 const server = createServer(async (request, response) => {
-  const path = normalize(decodeURIComponent(new URL(request.url, 'http://localhost').pathname))
   try {
+    const path = normalize(decodeURIComponent(new URL(request.url, 'http://localhost').pathname))
     const data = await readFile(join(root, path.endsWith('/') ? `${path}index.html` : path))
     response.writeHead(200, { 'content-type': types[extname(path) || '.html'] ?? 'application/octet-stream' })
     response.end(data)
