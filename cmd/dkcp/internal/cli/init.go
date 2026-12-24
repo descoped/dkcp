@@ -18,7 +18,7 @@ var initHelp = `The command writes a first manifest for the documents of a direc
 a model: one unit for each file found. The id comes from the path, the intent
 from the first heading, depends_on from the relative links between the
 documents, and the hashes and sizes from the content. Every unit is marked
-x-dkcp-review: scaffold, because no person has confirmed any of this. Improve
+x-dkcp-review: scaffold, because nobody has reviewed it. Improve
 the fields, the intent first, and confirm each unit with "dkcp accept".
 
 Without --write the manifest is printed on standard output and no file is
@@ -75,7 +75,7 @@ func patternLines(names []string) []string {
 func newInitCommand(now func() time.Time) *Command {
 	return &Command{
 		Name:    "init",
-		Summary: "Make a first manifest from the documents of a directory.",
+		Summary: "Create a manifest from the documents of a directory.",
 		Usage:   "[--write] [--project <name>] [--include <pattern>]... [--exclude <pattern>]... [--max-hash-bytes <n>] [--max-hash-entries <n>] [--max-file-bytes <n>] [--max-unit-entries <n>] [directory]",
 		Run: func(app *App, fs *flag.FlagSet, args []string) int {
 			return runInit(app, fs, args, now)

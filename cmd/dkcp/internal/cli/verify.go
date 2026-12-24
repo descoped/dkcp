@@ -48,7 +48,7 @@ With --json the output is one JSON document:
 func verifyCommand() *Command {
 	return &Command{
 		Name:    "verify",
-		Summary: "Verify the signature envelope of a manifest against public keys.",
+		Summary: "Verify the signature of a manifest.",
 		Usage:   "[--sig <file>] [--key <public key file>]... [--json] [knowledge.yaml]",
 		Run:     runVerify,
 	}

@@ -213,7 +213,7 @@ const (
 func newAuthorityCommand(now func() time.Time) *Command {
 	return &Command{
 		Name:    "authority",
-		Summary: "Report what a manifest lets an agent do with each governed unit. It enacts nothing.",
+		Summary: "Report what a manifest lets an agent do with each governed unit. It makes no changes.",
 		Usage:   "[--unit <id>]... [--root <directory>] [--json] [--now <time>] [knowledge.yaml]",
 		Run: func(app *App, fs *flag.FlagSet, args []string) int {
 			return runAuthority(app, fs, args, now)

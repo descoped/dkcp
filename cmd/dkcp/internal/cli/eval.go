@@ -20,9 +20,9 @@ func evalCommand() *Command { return newEvalCommand(time.Now) }
 // evalGenerateWord after "dkcp eval" makes it the command that writes cases.
 const evalGenerateWord = "generate"
 
-const evalHelp = `"dkcp eval generate", with generate as the first argument, lets a model write
-cases; "dkcp eval generate -h" has its help. A manifest that is called generate
-is given as ./generate. The rest of this text is about measuring.
+const evalHelp = `"dkcp eval generate", with generate as the first argument, generates cases with
+an AI model; "dkcp eval generate -h" has its help. A manifest that is called
+generate is given as ./generate. The rest of this text is about measuring.
 
 The command asks a list of questions of a manifest and reports how often the
 right unit comes first. It is deterministic: it uses no model and no network,
@@ -91,9 +91,9 @@ was no result. With --scorer hybrid the document has "semantic" and "hybrid" too
 as that of "dkcp query".
 ` + hybridHelp + `The questions go in as few calls as they fit in. A question is not sent
 when a case that asks it names a unit that may not be sent, by the rules of "dkcp
-draft"; it is answered by its words alone (question_held_back). "units_without_similarity" counts the
-units without a vector and not such questions. When a call fails, nothing is
-measured.
+draft"; it is answered by keyword search (question_held_back).
+"units_without_similarity" counts the units without a vector and not such
+questions. When a call fails, nothing is measured.
 
 `
 
@@ -104,7 +104,7 @@ const verdictMeasured = "measured"
 func newEvalCommand(now func() time.Time) *Command {
 	return &Command{
 		Name:    "eval",
-		Summary: "Measure how well a manifest leads questions to the right units.",
+		Summary: "Measure whether questions return the right unit.",
 		Usage:   "[--eval <file>] [--min-hit-at-1 <rate>] [--min-hit-at-3 <rate>] [--max-unwanted <n>] [flags] [knowledge.yaml]",
 		Run: func(app *App, fs *flag.FlagSet, args []string) int {
 			if len(args) > 0 && args[0] == evalGenerateWord {

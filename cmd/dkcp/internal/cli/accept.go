@@ -59,7 +59,7 @@ const (
 func newAcceptCommand(now func() time.Time) *Command {
 	return &Command{
 		Name:    "accept",
-		Summary: "Record that a person confirmed units: remove the review marker and set validated.",
+		Summary: "Record that units were reviewed: remove the review marker and set the validated date.",
 		Usage:   "[--manifest <file>] [--dry-run] [--json] <unit id>...\n       dkcp accept --hash <algorithm:hex> [--manifest <file>] [--dry-run] [--json] <unit id>\n       dkcp accept --all [--manifest <file>] [--dry-run] [--json]",
 		Run: func(app *App, fs *flag.FlagSet, args []string) int {
 			return runAccept(app, fs, args, now)

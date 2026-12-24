@@ -73,7 +73,7 @@ func newDraftCommand(now func() time.Time) *Command {
 	c := authorCommand{name: "draft", op: author.OpDraft, marker: "scaffold", does: "draft", now: now}
 	return &Command{
 		Name:    c.name,
-		Summary: "Let a model draft the fields that take judgement (intent, triggers, not_for, ...), marked for review.",
+		Summary: "Generate intent, triggers, not_for and similar fields with an AI model, marked for review.",
 		Usage:   authorUsage,
 		Run:     c.run,
 	}
@@ -83,7 +83,7 @@ func newReviewCommand(now func() time.Time) *Command {
 	c := authorCommand{name: "review", op: author.OpReview, marker: "changed", does: "review", now: now}
 	return &Command{
 		Name:    c.name,
-		Summary: "Let a model compare the fields of changed units with their content and propose new ones.",
+		Summary: "Generate new fields with an AI model for units whose content changed.",
 		Usage:   authorUsage,
 		Run:     c.run,
 	}
@@ -93,7 +93,7 @@ func newSummarizeCommand(now func() time.Time) *Command {
 	c := authorCommand{name: "summarize", op: author.OpSummarize, does: "summarize", now: now}
 	return &Command{
 		Name:    c.name,
-		Summary: "Let a model write summaries of long documents, each as a unit that is marked for review.",
+		Summary: "Generate summaries of long documents with an AI model, each as a unit marked for review.",
 		Usage:   "[--min-tokens <n>] " + authorUsage,
 		Run:     c.run,
 	}
@@ -103,7 +103,7 @@ func newEvalGenerateCommand(now func() time.Time) *Command {
 	c := authorCommand{name: "eval generate", op: author.OpEvalGenerate, does: "write questions for", now: now}
 	return &Command{
 		Name:    c.name,
-		Summary: "Let a model write questions for units, as cases for \"dkcp eval\" that are marked for review.",
+		Summary: "Generate test questions for \"dkcp eval\" with an AI model, marked for review.",
 		Usage:   "[--eval <file>] " + authorUsage,
 		Run:     c.run,
 	}
@@ -113,7 +113,7 @@ func newTuneCommand(now func() time.Time) *Command {
 	c := authorCommand{name: "tune", op: author.OpTune, does: "tune", now: now}
 	return &Command{
 		Name:    c.name,
-		Summary: "Let a model propose triggers and not_for for misrouted questions, and keep what measures better.",
+		Summary: "Generate better triggers and not_for with an AI model, and keep those that improve the evaluation.",
 		Usage:   "[--eval <file>] " + authorUsage,
 		Run:     c.run,
 	}
@@ -225,7 +225,7 @@ noticed at all, so read the changes.
 
 A unit that is changed gets the marker x-dkcp-review: draft and the discovery
 block of a draft, also when a person had confirmed it: the output says so. The
-marker takes the place of scaffold or changed too, and "dkcp draft" and "dkcp
+marker replaces scaffold or changed too, and "dkcp draft" and "dkcp
 review" then take the unit only when it is named, so run these first. The rules of "dkcp draft"
 hold: a not_for with not_for_strict loses no entry (draft_field_kept), and a
 discovery block that somebody else wrote is left (draft_discovery_kept). Units
@@ -245,17 +245,17 @@ The variables are read only when --provider is not given. The key comes from
 the usual variable of the provider (ANTHROPIC_API_KEY, OPENAI_API_KEY,
 GEMINI_API_KEY or GOOGLE_API_KEY, OPENROUTER_API_KEY); a server on this
 machine may need none. Before the first call the command prints on standard
-error the provider, the units it sends and the units it holds back, and first the
+error the provider, the units it sends and the units it excludes, and first the
 warnings about the manifests it includes, such as an exclude that names no unit
 (composition_target_unknown).
 
-A unit is held back by what the manifest says about it: sensitivity
+A unit is excluded because of what the manifest says about it: sensitivity
 confidential or restricted, access restricted, indexing that forbids training
 or reading, a processing restriction, or an approval that is needed. Each
 reason has a code. --include-sensitive <unit id> sends that unit all the same;
-it does not lift a denial (read_denied, summarize_denied). The id and the
+it does not override a denial (read_denied, summarize_denied). The id and the
 intent of the other units go with each request (not for summarize); the intent
-of a unit that is held back does not, and neither do its other fields.
+of an excluded unit does not, and neither do its other fields.
 
 --dry-run prints how many calls and bytes would be sent, needs no key and
 sends nothing. --max-calls bounds the calls of one run. A call that fails for
@@ -375,7 +375,7 @@ func authorFlags(fs *flag.FlagSet, op author.Operation) func(dryRun bool) (autho
 	noCache := fs.Bool("no-cache", false, "neither read nor write the cache of answers")
 	var include listFlag
 	if op != author.OpQuestion {
-		fs.Var(&include, "include-sensitive", "send the unit with this `id` although the manifest speaks against it; may be repeated. It does not lift a denial")
+		fs.Var(&include, "include-sensitive", "send the unit with this `id` although the policy in the manifest excludes it; may be repeated. It does not override a denial")
 	}
 	tokens := int64(defaultMinTokens)
 	if op == author.OpSummarize {
