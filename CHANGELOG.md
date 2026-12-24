@@ -797,7 +797,8 @@ The second code review, of the tools:
   A vector that cannot be used (`vector_invalid`) refuses its own unit, and the other vectors of the call are kept.
   The provider is `--provider` and `--model`, or `DKCP_EMBED_PROVIDER` and `DKCP_EMBED_MODEL`.
 - `dkcp index` holds back a unit whose `indexing` denies `index` or is `read-only`, with the code `index_denied` (finding
-  A14). `--include-sensitive` does not lift it, and a vector that the index had leaves it with the next `--write`.
+  A14). `--include-sensitive` does not lift it, and a vector that the index had leaves it with the next `--write`. Until
+  then `--scorer hybrid` does not use that vector (`index_vector_denied`).
   `author.MayIndex` says it in advance.
 - No answer and no vector of a unit whose `indexing` denies `cache-permanently` goes into the cache of the commands that
   call a model, and `dkcp index` holds such a unit back (`cache_permanently_denied`), because its file stays (finding A14).

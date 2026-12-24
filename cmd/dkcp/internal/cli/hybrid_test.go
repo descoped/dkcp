@@ -535,6 +535,27 @@ func TestQueryHybridStaleVectors(t *testing.T) {
 	}
 }
 
+// Rule: a denial that the manifest got after the index was made holds at once: the
+// vector is not used. Of a unit that is only confidential now it is, because
+// --include-sensitive may have put it there.
+func TestQueryHybridDeniedVectors(t *testing.T) {
+	for field, want := range map[string]string{
+		"indexing: {deny: [index]}":             "index_vector_denied",
+		"indexing: read-only":                   "index_vector_denied",
+		"indexing: {deny: [cache-permanently]}": "index_vector_denied",
+		"sensitivity: confidential":             "",
+	} {
+		t.Run(field, func(t *testing.T) {
+			indexed(t)
+			writeFile(t, "knowledge.yaml", strings.Replace(readFile(t, "knowledge.yaml"), "id: faq", field+"\n    id: faq", 1))
+			doc, _ := askHybrid(t, ExitOK, "deploy")
+			if doc.codes() != want || want != "" && (doc.Semantic.Without != 1 || !strings.Contains(doc.Warnings[0].Message, "'faq'")) {
+				t.Errorf("%+v", doc)
+			}
+		})
+	}
+}
+
 // Rule: a filter and not_for_strict leave a unit out under the hybrid scorer with
 // the code they have without it.
 func TestQueryHybridKeepsTheFilters(t *testing.T) {

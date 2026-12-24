@@ -645,6 +645,10 @@ const (
 	// units changed after their vectors were made. The vectors are not used, and
 	// the units are ranked by their words alone.
 	IndexVectorStale Code = "index_vector_stale"
+	// IndexVectorDenied (warning): the index has vectors of units that the
+	// manifest now lets nobody add to an index. They are not used, and the
+	// units are ranked by their words alone.
+	IndexVectorDenied Code = "index_vector_denied"
 	// QuestionHeldBack (warning): questions of an evaluation with the hybrid
 	// scorer were not sent to the provider, because the manifest speaks against
 	// sending a unit that a case with the question names. They were answered by

@@ -208,7 +208,8 @@ clear gain on your own questions.
 - **The provider comes from you.** `DKCP_EMBED_PROVIDER` and `DKCP_EMBED_MODEL`, or `--provider` and `--model`; Anthropic
   has no embeddings. The index file never decides where a question goes, and an index of another model is refused.
 - **Never a silent fallback.** Without an index the answer is the error `index_missing`. A unit that changed since the
-  index was made is ranked by its words alone, with the warning `index_vector_stale`, and the output counts such units.
+  index was made is ranked by its words alone, with the warning `index_vector_stale`, and so is one that the manifest now
+  denies an index (`index_vector_denied`). The output counts such units.
 - **The file is a cache.** Put `.kcp/index/` in `.gitignore`. Only units whose text changed are embedded again.
 - **`dkcp mcp` does not have it.** Its server opens no connection to a provider, and `--scorer hybrid` is refused there.
 

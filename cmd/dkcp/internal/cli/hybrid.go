@@ -153,19 +153,25 @@ func openHybrid(app *App, command, manifestPath, rootDir string, q queriedManife
 		return nil, refused
 	}
 
-	digests := map[string]string{}
+	// A denial that the manifest got after the index was made holds from now on,
+	// and not from the next "dkcp index". Another reason to hold a unit back is
+	// one that --include-sensitive may have lifted, so its vector stays.
+	digests, denied := map[string]string{}, map[string]bool{}
 	for i, u := range q.m.Units.Value() {
 		if _, seen := digests[u.ID.Value()]; !seen {
 			digests[u.ID.Value()] = author.TextDigest(h.file.texts[i].text)
+			denied[u.ID.Value()] = !author.MayIndex(h.file.texts[i].policies, true).Send
 		}
 	}
 	h.usable = *h.file.old
 	h.usable.Entries = nil
-	var unknown, stale []string
+	var unknown, stale, refusedUnits []string
 	for _, e := range h.file.old.Entries {
 		switch digest, known := digests[e.ID]; {
 		case !known:
 			unknown = append(unknown, e.ID)
+		case denied[e.ID]:
+			refusedUnits = append(refusedUnits, e.ID)
 		case digest != e.TextSHA256:
 			stale = append(stale, e.ID)
 		default:
@@ -177,6 +183,7 @@ func openHybrid(app *App, command, manifestPath, rootDir string, q queriedManife
 	}
 	h.warn(diag.IndexUnitUnknown, unknown, "%s has %s of units that the manifest does not have: %s; \"dkcp index --write\" removes them", "vector")
 	h.warn(diag.IndexVectorStale, stale, "%s has %s of an earlier text of the unit, not used: %s; run \"dkcp index --write\"", "vector")
+	h.warn(diag.IndexVectorDenied, refusedUnits, "%s has %s of units that the manifest now denies an index, not used: %s; \"dkcp index --write\" removes them", "vector")
 	return h, nil
 }
 
