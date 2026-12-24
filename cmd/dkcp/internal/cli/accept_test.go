@@ -102,3 +102,30 @@ func TestAcceptWarnsAboutTheSignature(t *testing.T) {
 		t.Errorf("exit %d, %q", code, out)
 	}
 }
+
+// TestAcceptHash takes the digest from the text of a sync, as a person does.
+// The file then changes once more and is synced again, so the manifest is
+// true, and only the digest shows that this content was not read.
+func TestAcceptHash(t *testing.T) {
+	authoringProject(t)
+	_, out, _ := runWithClock(t, testClock, "sync", "--write")
+	_, digest, ok := strings.Cut(out, "dkcp accept --hash ")
+	digest, _, _ = strings.Cut(digest, "\n")
+	if !ok || !strings.HasPrefix(digest, "sha256:") {
+		t.Fatalf("no digest in\n%s", out)
+	}
+	before := readFile(t, "docs/guide.md")
+	writeFile(t, "docs/guide.md", "# Another guide\n")
+	if code, _, errOut := runWithClock(t, testClock, "sync", "--write"); code != ExitOK {
+		t.Fatal(errOut)
+	}
+	manifest := readFile(t, "knowledge.yaml")
+	if code, _, errOut := runWithClock(t, testClock, "accept", "--hash", digest, "guide"); code != ExitFindings || readFile(t, "knowledge.yaml") != manifest {
+		t.Errorf("exit %d\n%s", code, errOut)
+	}
+	writeFile(t, "docs/guide.md", before)
+	runWithClock(t, testClock, "sync", "--write")
+	if code, _, errOut := runWithClock(t, testClock, "accept", "--hash", digest, "guide"); code != ExitOK {
+		t.Errorf("exit %d\n%s", code, errOut)
+	}
+}

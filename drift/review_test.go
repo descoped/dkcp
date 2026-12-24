@@ -1,10 +1,13 @@
 package drift_test
 
-// One failing test for each defect the review confirmed. See
+// One test for each defect the review confirmed. See
 // docs/findings-inbox/sync-review.md for the evidence and the fixes.
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 
@@ -91,12 +94,28 @@ func TestReviewStrictDependsOnTheLimit(t *testing.T) {
 // Finding R3. A path that differs from the file in letter case names nothing
 // on a file system that tells the two apart, and the unit is not compared at
 // all. CL15 calls a path that names no file drift.
+//
+// The answer has to be the same on a file system that ignores letter case and
+// on one that does not. The rule compares the name with the listing of the
+// directory, and not with what the file system opens, so the code below is
+// the same one on both. This test therefore names the code, and it runs on
+// both kinds: macOS and Windows ignore case, Linux in CI does not. A name
+// that the listing does not have in any case is path_not_found on both. A
+// name in another Unicode form has two codes, by the file system, and both
+// are drift.
 func TestReviewPathThatNamesNoFile(t *testing.T) {
-	root := tree{"a.md": "a\n", "src/x.go": "x\n"}.build(t)
-	for _, name := range []string{"src/X.go", "src/gone/../x.go"} {
+	root := tree{"a.md": "a\n", "src/x.go": "x\n", "caf\u00e9/y.go": "y\n"}.build(t)
+	for name, codes := range map[string][]diag.Code{
+		"src/X.go":         {diag.PathCaseMismatch},
+		"SRC/x.go":         {diag.PathCaseMismatch},
+		"src/y.go":         {diag.PathNotFound},
+		"src/gone/../x.go": {diag.PathAmbiguous},
+		"cafe\u0301/y.go":  {diag.PathNameMismatch, diag.PathNotFound},
+	} {
 		src := synced(t, root, head+units+unit("a", "a.md", "")+unit("x", name, ""))
-		if r := check(t, root, src, drift.Options{}); !r.Drifted(false) {
-			t.Errorf("%s: no drift\n%s", name, found(r))
+		r := check(t, root, src, drift.Options{})
+		if !r.Drifted(false) || !r.Complete || !slices.ContainsFunc(errorsOf(r), func(d diag.Diagnostic) bool { return slices.Contains(codes, d.Code) }) {
+			t.Errorf("%s: drift %v, want the error %v\n%s", name, r.Drifted(false), codes, found(r))
 		}
 	}
 }
@@ -111,7 +130,55 @@ func TestReviewFileOverTheLimit(t *testing.T) {
 	opts := drift.Options{Scan: scaffold.ScanOptions{}}
 	opts.Files.Hasher.MaxFileSize = 4
 	r := check(t, root, src, opts)
-	if !r.Drifted(false) && r.Complete {
-		t.Errorf("no drift and complete\n%s", found(r))
+	if r.Drifted(true) || r.Complete || !rvHas(r.Diagnostics, diag.FileChecksSkipped) {
+		t.Errorf("drift %v, complete %v\n%s", r.Drifted(true), r.Complete, found(r))
+	}
+	// A declared hash that was not compared is not a hash that is wrong.
+	hashed := strings.Replace(src, "    path: src/big.bin\n", "    path: src/big.bin\n"+hash("other"), 1)
+	if r := check(t, root, hashed, opts); r.Drifted(true) || r.Complete {
+		t.Errorf("with a hash: drift %v, complete %v\n%s", r.Drifted(true), r.Complete, found(r))
+	}
+	// Drift that was found is drift.
+	if r := check(t, root, strings.Replace(src, "size_bytes: 2", "size_bytes: 3", 1), opts); !r.Drifted(false) || r.Complete {
+		t.Errorf("with drift: drift %v, complete %v\n%s", r.Drifted(false), r.Complete, found(r))
+	}
+}
+
+// Findings R1 and R2. The limit shortens the list and changes nothing else:
+// the counts, the verdict and Complete are the same under every limit, and a
+// list that was cut says so.
+func TestReviewLimitOnlyShortensTheList(t *testing.T) {
+	tr, src := rvMany(6, rvMeasured)
+	root := tr.build(t)
+	src = synced(t, root, src+unit("last", "src/last.txt", "    x-dkcp-review: scaffold\n"))
+	src = strings.Replace(src, "path: src/f5.txt", "path: src/gone.txt", 1)
+	all := check(t, root, src, drift.Options{})
+	if all.Counts.Error == 0 || all.Counts.Warning == 0 || all.Counts.Info == 0 {
+		t.Fatalf("the case needs every severity: %+v", all.Counts)
+	}
+	total := all.Counts.Error + all.Counts.Warning + all.Counts.Info
+	if total != len(all.Diagnostics) {
+		t.Fatalf("%+v and %d diagnostics", all.Counts, len(all.Diagnostics))
+	}
+	for limit := diag.MinLimit; limit <= total; limit++ {
+		r := check(t, root, src, drift.Options{MaxDiagnostics: limit})
+		if r.Counts != all.Counts || r.Complete != all.Complete || r.Drifted(false) != all.Drifted(false) || r.Drifted(true) != all.Drifted(true) {
+			t.Errorf("limit %d: %+v, complete %v", limit, r.Counts, r.Complete)
+		}
+		if cut := limit < total; len(r.Diagnostics) > limit || rvHas(r.Diagnostics, diag.DiagnosticsTruncated) != cut || len(errorsOf(r)) == 0 {
+			t.Errorf("limit %d: %d listed\n%s", limit, len(r.Diagnostics), found(r))
+		}
+	}
+}
+
+// The digest in the message about a unit nobody has confirmed is the one an
+// acceptance takes.
+func TestReviewMarkerNamesTheDigest(t *testing.T) {
+	root := tree{"a.md": "a\n"}.build(t)
+	src := synced(t, root, head+units+unit("a", "a.md", "    x-dkcp-review: draft\n"))
+	r := check(t, root, src, drift.Options{})
+	h := sha256.Sum256([]byte("a\n"))
+	if want := "sha256:" + hex.EncodeToString(h[:]); len(r.Diagnostics) != 1 || !strings.Contains(r.Diagnostics[0].Message, want) {
+		t.Errorf("%v", r.Diagnostics)
 	}
 }

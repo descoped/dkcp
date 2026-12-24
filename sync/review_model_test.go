@@ -77,16 +77,10 @@ func (c rvContent) digest(algorithm string) string {
 	return rvHex(algorithm, c.bytes)
 }
 
-// rvSizeCounts says whether a declared size that differs from the file shows
-// that the content changed, for a unit without a hash. The register says no
-// (SY1), and finding R5 of the review says that it should. Set it to true
-// with the fix of R5.
-const rvSizeCounts = false
-
 // rvOtherSize reports a unit without a hash that declares another size than
-// its file has.
+// its file has, which shows that the content changed (SY1).
 func (u rvUnit) rvOtherSize() bool {
-	return rvSizeCounts && u.hash == "" && u.at.readable && u.at.path != "d/" && u.size == "999"
+	return u.hash == "" && u.at.readable && u.at.path != "d/" && u.size == "999"
 }
 
 // rvUnit is what one unit declares. An empty text is a field that is absent.
@@ -391,11 +385,6 @@ func rvRoot(t testing.TB) *os.Root {
 	return root
 }
 
-// rvKnown reports a refusal that a finding of the review is about.
-func rvKnown(err error) bool {
-	return codeOf(err) == diag.SyncNotEditable && strings.Contains(err.Error(), "overlapping_edits")
-}
-
 func rvRun(t *testing.T, root *os.Root, seed uint64, tally map[string]int) {
 	r := rand.New(rand.NewPCG(seed, 11))
 	c := rvNewCase(r)
@@ -458,10 +447,6 @@ func rvRun(t *testing.T, root *os.Root, seed uint64, tally map[string]int) {
 	}
 	out, err = ap.Apply()
 	if err != nil {
-		if rvKnown(err) {
-			tally["known"]++
-			return
-		}
 		t.Fatalf("seed %d: accept %v: %v\n%s", seed, ids, err, src)
 	}
 	got, sameTotal, sameCount, gotUpdated := rvRead(t, string(out))

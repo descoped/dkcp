@@ -397,7 +397,7 @@ func (f *fileChecker) checkUnit(i int, u *manifest.Unit, where loc) {
 	case entryUnreadable:
 		f.symlink(here, pathLoc, e)
 		c.warnf(diag.PathUnreadable, here, pathLoc, "%q cannot be examined: %s", e.at, e.cause)
-		f.notVerified(u, where, "the path cannot be read")
+		f.unread(u, where, "the path cannot be read", unreadError)
 		return
 	}
 
@@ -439,11 +439,11 @@ func (f *fileChecker) checkUnit(i int, u *manifest.Unit, where loc) {
 	case e.changed:
 		c.warnf(diag.PathUnreadable, here, pathLoc,
 			"the path %q changed while it was examined; nothing was read from what it is now", written)
-		f.notVerified(u, where, "the path changed while it was examined")
+		f.unread(u, where, "the path changed while it was examined", unreadError)
 		return
 	case e.cause != "":
 		c.warnf(diag.PathUnreadable, here, pathLoc, "the path %q cannot be opened for reading: %s", written, e.cause)
-		f.notVerified(u, where, "the path cannot be read")
+		f.unread(u, where, "the path cannot be read", unreadError)
 		return
 	}
 

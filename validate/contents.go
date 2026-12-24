@@ -32,8 +32,15 @@ type UnitContent struct {
 	// opened, also when Reason says why it has no digest: a directory that
 	// holds the manifest is there, and no hash of it could be right.
 	Exists bool
-	// Limited is true when the reason is a limit of the run or its
-	// context, and not the unit: a run with more room may read it.
+	// Unread is true when there is content to read, as far as the run could
+	// tell, and it was not read in full: a limit of the run or of one unit,
+	// the end of the context, or an error of the file system. Nothing is
+	// then known about the content, so a caller must not take the unit as
+	// compared. The notice file_checks_skipped counts these units.
+	Unread bool
+	// Limited is true when the reason is a limit of the whole run or its
+	// context, and not the unit: the units after it may not have been read
+	// either. Such a unit is Unread too.
 	Limited bool
 }
 
@@ -45,8 +52,8 @@ type UnitContent struct {
 //
 // Options.Root must be set. Options.Files bounds the run as it bounds
 // Validate, with the content of every unit counted against MaxHashBytes and
-// not only that of the units that declare a hash. A unit a limit skipped has
-// Limited set.
+// not only that of the units that declare a hash. A unit whose content is
+// there and was not read has Unread set.
 //
 // The diagnostics are those of Validate about the paths of the units. The
 // declared hashes and sizes are not compared with the content: that is the
@@ -108,9 +115,28 @@ func (f *fileChecker) withholdExisting(reason ownText) {
 // limited records that a limit or the context kept the unit from being read.
 func (f *fileChecker) limited() {
 	if f.contents != nil {
-		f.contents[f.current] = UnitContent{Reason: strings.Join(f.reasons, ", "), Limited: true}
+		f.contents[f.current] = UnitContent{Reason: strings.Join(f.reasons, ", "), Unread: true, Limited: true}
 	}
 }
+
+// unread is notVerified for content that is there and was not read, because
+// of a limit for one unit or an error of the file system. A run of Contents
+// counts the unit in its notice. A run of Validate reports the declared hash
+// as not verified, which is an error there, and nothing else.
+func (f *fileChecker) unread(u *manifest.Unit, where loc, reason ownText, notice string) {
+	f.notVerified(u, where, reason)
+	if f.contents != nil {
+		f.contents[f.current].Unread = true
+		f.stop(notice)
+		f.skippedContents++
+	}
+}
+
+// Why the content of one unit was not read, for the notice.
+const (
+	unreadError = "the content of a unit could not be read"
+	unreadLimit = "a limit for one unit was reached"
+)
 
 // readContent reads the content of a unit whose path passed every check.
 func (f *fileChecker) readContent(u *manifest.Unit, where loc, e *entry, clean string) {
@@ -148,7 +174,12 @@ func (f *fileChecker) readContent(u *manifest.Unit, where loc, e *entry, clean s
 		}
 		f.withholdExisting("the content includes the manifest or its signature file, so a hash or a size would have to cover itself")
 	case run.code != "":
-		f.notVerified(u, where, ownText(run.detail))
+		notice := unreadError
+		switch run.code {
+		case integrity.CodeTooLarge, integrity.CodeTooManyFiles, integrity.CodeTreeTooDeep:
+			notice = unreadLimit
+		}
+		f.unread(u, where, ownText(run.detail), notice)
 	default:
 		f.contents[f.current] = UnitContent{Digest: run.observed, Size: run.size, Directory: e.info.IsDir(), CRLF: run.crlf, Exists: true}
 	}

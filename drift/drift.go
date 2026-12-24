@@ -26,8 +26,14 @@
 // caller asks for strictness: a review marker is a warning, so that a build
 // can pass between the change of a file and the day somebody has read it.
 // Some codes that a validator gives as warnings are errors here, because
-// they are the drift this package is for: path_not_found,
-// signature_file_missing and the references to unknown units.
+// they are the drift this package is for: a path that names no file, or
+// names it in a way that only some platforms find, signature_file_missing
+// and the references to unknown units.
+//
+// What was not compared is neither drift nor the absence of it. Content that
+// was not read, because of a limit or an error of the file system, and a
+// signature file in an algorithm this build does not have make the report
+// not Complete, with diagnostics of info severity.
 package drift
 
 import (
@@ -66,10 +72,21 @@ type Options struct {
 	// Scan says which files a unit has to cover. Its Manifest field is not
 	// read.
 	Scan scaffold.ScanOptions
-	// MaxDiagnostics is the most diagnostics a report holds, the notice of
-	// truncation included; zero means validate.DefaultMaxDiagnostics.
+	// MaxDiagnostics is the most diagnostics a report lists, the notice of
+	// truncation included; zero means validate.DefaultMaxDiagnostics. The
+	// infos are left out first and the errors last. It limits the list and
+	// nothing else: Counts, Drifted and Complete are about everything that
+	// was found.
 	MaxDiagnostics int
 }
+
+// maxFindings is the most diagnostics a check holds in memory while it
+// works. It is far over what a manifest of 1 MiB gives. A check that meets
+// it all the same is not complete.
+const maxFindings = 1 << 18
+
+// Counts are the numbers of findings by severity.
+type Counts struct{ Error, Warning, Info int }
 
 // Report is the result of a check.
 type Report struct {
@@ -77,21 +94,23 @@ type Report struct {
 	// diagnostic of a file that no unit covers has the path of the file in
 	// Source.
 	Diagnostics []diag.Diagnostic
-	// Complete is false when a limit or the context ended the check before
-	// everything was compared. The diagnostic file_checks_skipped then says
-	// what was left out, and a report without drift says nothing.
+	// Counts are the numbers of all findings, those that are not listed
+	// included.
+	Counts Counts
+	// Complete is false when something was not compared: a limit, the end of
+	// the context or an error of the file system kept content from being
+	// read, or the signature could not be checked. The diagnostic
+	// file_checks_skipped or signature_not_checked then says what was left
+	// out. A report that is not complete and has no drift says nothing about
+	// the manifest, and it must not be read as "no drift".
 	Complete bool
 }
 
 // Drifted reports whether the manifest has drifted from its files: there is
-// a diagnostic of error severity, or with strict a warning.
+// a finding of error severity, or with strict a warning. It does not depend
+// on how many diagnostics are listed.
 func (r *Report) Drifted(strict bool) bool {
-	for _, d := range r.Diagnostics {
-		if d.Severity == diag.SeverityError || strict && d.Severity == diag.SeverityWarning {
-			return true
-		}
-	}
-	return false
+	return r.Counts.Error > 0 || strict && r.Counts.Warning > 0
 }
 
 type checker struct {
@@ -114,6 +133,7 @@ func Check(ctx context.Context, src []byte, opts Options) (*Report, error) {
 	}
 	plan, err := sync.NewPlan(ctx, src, sync.Options{
 		Root: opts.Root, ManifestPath: opts.ManifestPath, Now: opts.Now, Hashes: opts.Hashes, Files: opts.Files,
+		MaxDiagnostics: maxFindings,
 	})
 	if err != nil {
 		return nil, err
@@ -123,20 +143,29 @@ func Check(ctx context.Context, src []byte, opts Options) (*Report, error) {
 	if limit <= 0 {
 		limit = validate.DefaultMaxDiagnostics
 	}
-	c := &checker{opts: opts, m: m, units: m.Units.Value(), found: diag.NewCollector(limit)}
+	c := &checker{opts: opts, m: m, units: m.Units.Value(), found: diag.NewCollector(maxFindings)}
 	c.fields(plan)
-	c.files(plan.Diagnostics())
+	c.files(plan)
 	c.references()
 	c.age()
-	for _, d := range sync.Unreviewed(m) {
-		c.found.Add(d)
-	}
+	c.unreviewed(plan)
 	c.signature(src)
 	if err := c.unlisted(ctx); err != nil {
 		return nil, err
 	}
 	c.found.Sort()
-	return &Report{Diagnostics: c.found.Diagnostics(), Complete: !c.incomplete}, nil
+	report := &Report{Diagnostics: c.found.Shortened(limit), Complete: !c.incomplete && !c.found.Truncated()}
+	for _, d := range c.found.Diagnostics() {
+		switch d.Severity {
+		case diag.SeverityError:
+			report.Counts.Error++
+		case diag.SeverityWarning:
+			report.Counts.Warning++
+		default:
+			report.Counts.Info++
+		}
+	}
+	return report, nil
 }
 
 // add adds a finding about a unit, or about the root for an index below 0.
@@ -177,10 +206,21 @@ func (c *checker) fields(plan *sync.Plan) {
 }
 
 // raised are the codes that are more serious here than where they come from.
+//
+// The five about a path say that it names no file, or none on every
+// platform. All of them are errors, so the answer does not depend on the
+// file system: a name in another letter case is path_case_mismatch where the
+// file system ignores case and where it does not, and a name in another
+// Unicode form is path_name_mismatch on one and path_not_found on the other.
+//
 // The last two are the codes of a unit whose fields could not be compared,
 // or not be made true: "no drift was found" would be wrong about it.
 var raised = map[diag.Code]bool{
 	diag.PathNotFound:            true,
+	diag.PathCaseMismatch:        true,
+	diag.PathNameMismatch:        true,
+	diag.PathAmbiguous:           true,
+	diag.PathNotPortable:         true,
 	diag.SignatureFileMissing:    true,
 	diag.DanglingDependsOn:       true,
 	diag.DanglingReference:       true,
@@ -197,8 +237,13 @@ func raise(d diag.Diagnostic) diag.Diagnostic {
 }
 
 // files passes on what the sync could not look at.
-func (c *checker) files(ds []diag.Diagnostic) {
-	c.incomplete = c.incomplete || diag.Has(ds, diag.FileChecksSkipped)
+func (c *checker) files(plan *sync.Plan) {
+	ds := plan.Diagnostics()
+	c.incomplete = c.incomplete || !plan.Complete() || diag.Has(ds, diag.DiagnosticsTruncated)
+	unread := map[string]bool{}
+	for _, i := range plan.Unread() {
+		unread[fmt.Sprintf("units[%d", i)] = true
+	}
 	explained := map[string]bool{}
 	for _, d := range ds {
 		if unit, _, ok := strings.Cut(d.Path, "]"); ok && raise(d).Severity == diag.SeverityError {
@@ -206,26 +251,51 @@ func (c *checker) files(ds []diag.Diagnostic) {
 		}
 	}
 	for _, d := range ds {
-		if d.Code == diag.SyncUnitSkipped {
-			unit, _, _ := strings.Cut(d.Path, "]")
-			if explained[unit] {
-				continue // the error about the same unit says why
-			}
-			if c.incomplete {
-				// It may be one of the units the limit left out, and a limit
-				// is no finding about a unit.
-				d.Severity = diag.SeverityInfo
-			}
+		unit, _, _ := strings.Cut(d.Path, "]")
+		switch {
+		case unread[unit] && aboutReading[d.Code]:
+			// That content was not read says nothing about it. The report
+			// is not complete, and this says which unit is the reason.
+			d.Severity = diag.SeverityInfo
+			c.found.Add(d)
+			continue
+		case d.Code == diag.SyncUnitSkipped && explained[unit]:
+			continue // the error about the same unit says why
 		}
 		c.found.Add(raise(d))
+	}
+}
+
+// aboutReading are the codes that say of a unit that its content was not
+// read. For a validator a declared hash that was not verified is an error;
+// here the question is whether the content changed, and that is not known.
+var aboutReading = map[diag.Code]bool{
+	diag.SyncUnitSkipped:        true,
+	diag.PathUnreadable:         true,
+	diag.ContentHashNotVerified: true,
+}
+
+// unreviewed reports the units with a review marker, with the digest a person
+// can give to an acceptance to confirm this content and no later one.
+func (c *checker) unreviewed(plan *sync.Plan) {
+	for _, d := range sync.Unreviewed(c.m) {
+		var i int
+		if _, err := fmt.Sscanf(d.Path, "units[%d]", &i); err == nil {
+			if digest := plan.Digest(i); !digest.IsZero() {
+				d.Message += "; the content now has the digest " + digest.String()
+			}
+		}
+		c.found.Add(d)
 	}
 }
 
 // references reports the references to units that do not exist, and those
 // that were not checked because an included manifest may supply the unit.
 func (c *checker) references() {
-	for _, d := range validate.Validate(c.m, validate.Options{Now: c.opts.Now}) {
+	for _, d := range validate.Validate(c.m, validate.Options{Now: c.opts.Now, MaxDiagnostics: maxFindings}) {
 		switch d.Code {
+		case diag.DiagnosticsTruncated:
+			c.incomplete = true
 		case diag.DanglingDependsOn, diag.DanglingReference, diag.DanglingRelationship, diag.IncludedReferenceUnchecked:
 			c.found.Add(raise(d))
 		}
@@ -277,6 +347,7 @@ func (c *checker) signature(src []byte) {
 			return
 		}
 	}
+	c.incomplete = true
 	c.add(diag.SignatureNotChecked, -1, field, "whether the signature file covers the manifest is not known: %s", result.Reason)
 }
 

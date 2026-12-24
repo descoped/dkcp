@@ -190,3 +190,43 @@ func TestCollectorAddNotice(t *testing.T) {
 		}
 	}
 }
+
+// Rule: a list that is shortened keeps its order and says how many entries
+// it left out. An error stays before a warning, a warning before an info,
+// and the notice that files were not checked before all but one error.
+func TestCollectorShortened(t *testing.T) {
+	notice := diag.Diagnostic{Code: diag.FileChecksSkipped, Severity: diag.SeverityInfo, Line: 3}
+	info := func(i int) diag.Diagnostic { return diag.Diagnostic{Code: "i", Severity: diag.SeverityInfo, Line: i} }
+	c := diag.NewCollector(100)
+	for _, d := range []diag.Diagnostic{info(1), warning(2), notice, problem(4), warning(5), problem(6)} {
+		c.Add(d)
+	}
+	for limit, want := range map[int]string{
+		0: "4", 2: "4", 3: "3 4", 4: "3 4 6", 5: "2 3 4 6", 6: "1 2 3 4 5 6", 7: "1 2 3 4 5 6",
+	} {
+		got := c.Shortened(limit)
+		var lines []string
+		for _, d := range got {
+			if d.Code != diag.DiagnosticsTruncated {
+				lines = append(lines, fmt.Sprint(d.Line))
+			}
+		}
+		if strings.Join(lines, " ") != want || len(got) > max(limit, diag.MinLimit) {
+			t.Errorf("limit %d: %v", limit, got)
+		}
+		if left := 6 - len(lines); left > 0 && got[len(got)-1].Message != fmt.Sprintf("%d more diagnostics are not listed", left) {
+			t.Errorf("limit %d: %v", limit, got[len(got)-1])
+		}
+	}
+	if c.Truncated() {
+		t.Error("nothing was dropped")
+	}
+	// What a full collector dropped counts too.
+	c = diag.NewCollector(4)
+	for i := range 10 {
+		c.Add(warning(i))
+	}
+	if got := c.Shortened(3); !c.Truncated() || len(got) != 3 || got[2].Message != "8 more diagnostics are not listed" {
+		t.Errorf("%v", got)
+	}
+}

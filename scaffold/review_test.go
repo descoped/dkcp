@@ -1,6 +1,6 @@
 package scaffold_test
 
-// One failing test for each defect the review confirmed. See
+// One test for each defect the review confirmed. See
 // docs/findings-inbox/sync-review.md for the evidence and the fixes.
 
 import (

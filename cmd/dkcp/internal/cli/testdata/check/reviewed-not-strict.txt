@@ -1,2 +1,2 @@
-knowledge.yaml:18:20: warning unit_content_changed: the content changed after the unit was confirmed (validated 2026-12-01) (units[0].x-dkcp-review, unit guide)
+knowledge.yaml:18:20: warning unit_content_changed: the content changed after the unit was confirmed (validated 2026-12-01); the content now has the digest sha256:7aaac83c8ab819a4253c4972d3f2f53ac1db8cd336a61b814ec9a099e6a597cf (units[0].x-dkcp-review, unit guide)
 knowledge.yaml: drift (0 errors, 1 warning, 0 infos)

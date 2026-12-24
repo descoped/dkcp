@@ -28,8 +28,8 @@ const (
 	// SignatureStale (error): the signature file beside the manifest does
 	// not cover the bytes the manifest has now.
 	SignatureStale Code = "signature_stale"
-	// SignatureNotChecked (warning): the signature file is in an algorithm
+	// SignatureNotChecked (info): the signature file is in an algorithm
 	// this build cannot verify, so whether it covers the manifest is not
-	// known.
+	// known, and the check is not complete.
 	SignatureNotChecked Code = "signature_not_checked"
 )

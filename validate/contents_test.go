@@ -3,6 +3,7 @@ package validate_test
 import (
 	"context"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -105,7 +106,7 @@ func TestContentsLimits(t *testing.T) {
 		name    string
 		opts    validate.Options
 		read    [2]bool
-		limited [2]bool
+		limited [2]bool // the rest of the units that were not read are over their own limit
 	}{
 		{"budget", validate.Options{Files: validate.FileLimits{MaxHashBytes: 5}}, [2]bool{true, false}, [2]bool{false, true}},
 		{"entries", validate.Options{Files: validate.FileLimits{MaxEntries: 1}}, [2]bool{true, false}, [2]bool{false, true}},
@@ -116,14 +117,43 @@ func TestContentsLimits(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			got, ds := contents(t, src, tr, tt.opts)
 			for i, c := range got {
-				if c.Digest.IsZero() == tt.read[i] || c.Limited != tt.limited[i] || (c.Reason == "") != tt.read[i] {
+				if c.Digest.IsZero() == tt.read[i] || c.Limited != tt.limited[i] || (c.Reason == "") != tt.read[i] || c.Unread == tt.read[i] {
 					t.Errorf("unit %d: %+v", i, c)
 				}
 			}
-			if skipped := tt.limited[0] || tt.limited[1]; diag.Has(ds, diag.FileChecksSkipped) != skipped {
+			if !diag.Has(ds, diag.FileChecksSkipped) {
 				t.Errorf("diagnostics: %v", ds)
 			}
 		})
+	}
+}
+
+// Rule: a file that cannot be opened was not read, and that is said. A path
+// that names nothing has no content that could be read.
+func TestContentsUnreadable(t *testing.T) {
+	src := "project: p\nunits:\n" +
+		"  - {id: a, path: a.md, intent: i, scope: global, audience: [agent]}\n" +
+		"  - {id: b, path: b.md, intent: i, scope: global, audience: [agent]}\n"
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "a.md"), []byte("a"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(filepath.Join(dir, "a.md"), 0); err != nil {
+		t.Fatal(err)
+	}
+	if f, err := os.Open(filepath.Join(dir, "a.md")); err == nil {
+		f.Close()
+		t.Skip("this user and system can read a file without permission bits")
+	}
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer root.Close()
+	m, _ := manifest.Parse([]byte(src), document.Limits{})
+	got, ds := validate.Contents(m, validate.Options{Root: root, ManifestPath: "knowledge.yaml"})
+	if len(got) != 2 || !got[0].Unread || got[0].Limited || got[1].Unread || !diag.Has(ds, diag.FileChecksSkipped) {
+		t.Errorf("%+v\n%v", got, ds)
 	}
 }
 

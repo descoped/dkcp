@@ -292,3 +292,65 @@ func TestWritersRefuseInJSON(t *testing.T) {
 		}
 	})
 }
+
+// Rule: a hash written with a higher limit on one file verifies with the same
+// limit in every command that reads the content.
+func TestMaxFileBytes(t *testing.T) {
+	project(t)
+	writeFile(t, "docs/guide.md", "0123456789")
+	writeFile(t, "knowledge.yaml", projectManifest())
+	if code, _, errOut := run(t, "keygen", "--algorithm", signature.EdDSA, "--out", "key.pem"); code != ExitOK {
+		t.Fatal(errOut)
+	}
+	for _, c := range []struct {
+		limit string
+		args  []string
+		exit  int
+	}{
+		{"9", []string{"sync", "--write"}, ExitUsage},
+		{"10", []string{"sync", "--write"}, ExitOK},
+		{"9", []string{"check"}, ExitUsage},
+		{"10", []string{"check"}, ExitOK},
+		{"9", []string{"validate", "--check-files"}, ExitFindings},
+		{"10", []string{"validate", "--check-files"}, ExitOK},
+		{"9", []string{"hash", "--check"}, ExitFindings},
+		{"10", []string{"hash", "--check"}, ExitOK},
+		{"9", []string{"sign", "--key", "key.pem"}, ExitFindings},
+		{"10", []string{"sign", "--key", "key.pem"}, ExitOK},
+		{"9", []string{"accept", "guide"}, ExitUsage},
+		{"10", []string{"accept", "guide"}, ExitOK},
+	} {
+		code, out, errOut := run(t, append(c.args, "--max-file-bytes", c.limit)...)
+		if code != c.exit {
+			t.Errorf("%v with %s: exit %d, want %d\n%s%s", c.args, c.limit, code, c.exit, out, errOut)
+		}
+	}
+	for limit, exit := range map[string]int{"9": ExitUsage, "10": ExitOK} {
+		if code, _, errOut := run(t, "hash", "--max-file-bytes", limit, "docs/guide.md"); code != exit {
+			t.Errorf("hash with %s: exit %d\n%s", limit, code, errOut)
+		}
+	}
+}
+
+// Rule: when a field that is not true had to be left, the other changes are
+// written, and the run does not say that the manifest is in sync.
+func TestSyncInPart(t *testing.T) {
+	project(t)
+	writeFile(t, "docs/other.txt", "other\n")
+	odd := "  - id: odd\n    path: docs/other.txt\n    intent: \"What is it?\"\n    scope: global\n    audience: [agent]\n    x-dkcp-review: odd\n"
+	for _, line := range contentHashLines("x") {
+		odd += "    " + line + "\n"
+	}
+	writeFile(t, "knowledge.yaml", projectManifest()+odd)
+	for _, c := range []struct{ verdict string }{
+		{verdictWrittenInPart}, {verdictNotSynced},
+	} {
+		code, out, _ := run(t, "sync", "--write", "--json")
+		if code != ExitFindings || !strings.Contains(out, `"verdict": "`+c.verdict+`"`) {
+			t.Errorf("exit %d, want the verdict %s\n%s", code, c.verdict, out)
+		}
+	}
+	if code, out, _ := run(t, "sync"); code != ExitFindings || !strings.Contains(out, "not in sync") {
+		t.Errorf("exit %d\n%s", code, out)
+	}
+}

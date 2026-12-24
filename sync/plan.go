@@ -8,10 +8,12 @@ import (
 	"os"
 	"slices"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/descoped/dkcp/diag"
 	"github.com/descoped/dkcp/document"
+	"github.com/descoped/dkcp/integrity"
 	"github.com/descoped/dkcp/manifest"
 	"github.com/descoped/dkcp/temporal"
 	"github.com/descoped/dkcp/validate"
@@ -47,10 +49,17 @@ type Options struct {
 	// defaults. The content of every unit is read, so MaxHashBytes counts
 	// the units without a declared hash too.
 	Files validate.FileLimits
-	// MaxDiagnostics is the most diagnostics a plan holds, the notice of
-	// truncation included; zero means validate.DefaultMaxDiagnostics.
+	// MaxDiagnostics is the most diagnostics a plan lists, the notice of
+	// truncation included; zero means validate.DefaultMaxDiagnostics. It
+	// limits the list and nothing else: the changes, Complete and Settled
+	// are worked out from everything that was found.
 	MaxDiagnostics int
 }
+
+// maxFindings is the most diagnostics a run holds in memory while it works.
+// It is far over what a manifest of 1 MiB gives, and it keeps a hostile one
+// from turning into a list without a bound.
+const maxFindings = 1 << 18
 
 // Reason says why a field changes.
 type Reason string
@@ -60,8 +69,9 @@ const (
 	ReasonAbsent Reason = "absent"
 	// ReasonStale: the declared value is not the computed one.
 	ReasonStale Reason = "stale"
-	// ReasonContentChanged: the declared hash does not match the content.
-	// It is the reason for the new hash and for the review marker.
+	// ReasonContentChanged: the declared hash does not match the content,
+	// or, for a file without one, the declared size. It is the reason for
+	// the new hash and for the review marker.
 	ReasonContentChanged Reason = "content_changed"
 	// ReasonManifestChanged: another field of the manifest changes. It is
 	// the reason for "updated".
@@ -108,6 +118,49 @@ type Plan struct {
 	changes []Change
 	edits   []yamledit.Edit
 	diags   []diag.Diagnostic
+	// digests holds what the content of each unit was, and unread the
+	// units whose content is not known. An acceptance fills neither.
+	digests []integrity.Digest
+	unread  []int
+	// limited is true when a limit of the whole run ended the reading.
+	limited bool
+	// skipped is true when a rule about the files did not run on every unit.
+	skipped bool
+	// left is true when a field that is not true was left as it is.
+	left bool
+}
+
+// Complete reports whether every unit was compared with its files. It is
+// false when content that is there was not read, because of a limit, the end
+// of the context or an error of the file system. The diagnostics then have
+// diag.FileChecksSkipped, and a plan without changes does not say that the
+// manifest is in sync. A unit whose path names nothing was compared: there
+// is no content, and a diagnostic says so.
+func (p *Plan) Complete() bool { return len(p.unread) == 0 && !p.skipped }
+
+// Limited reports whether a limit of the whole run, or the end of the
+// context, kept units from being read, as opposed to a limit or an error of
+// single units.
+func (p *Plan) Limited() bool { return p.limited }
+
+// Settled reports whether every declared computed field is true after the
+// changes, for the units that were compared. It is false when one that is not
+// true was left as it is: it cannot be edited exactly, the review marker has
+// an unknown value, or there is no file a declared hash could be that of.
+func (p *Plan) Settled() bool { return !p.left }
+
+// Unread returns the indexes of the units whose content is there and was not
+// read.
+func (p *Plan) Unread() []int { return slices.Clone(p.unread) }
+
+// Digest returns the digest of the content of unit i as NewPlan read it, with
+// the algorithm the unit declares or SHA-256. It is the zero Digest when
+// there is none. AcceptOptions.Digest takes it.
+func (p *Plan) Digest(i int) integrity.Digest {
+	if i < 0 || i >= len(p.digests) {
+		return integrity.Digest{}
+	}
+	return p.digests[i]
 }
 
 // Changes returns the planned changes: those of the units in declaration
@@ -128,6 +181,8 @@ type planner struct {
 	opts  Options
 	m     *manifest.Manifest
 	found *diag.Collector
+	// listed is the most diagnostics the plan lists.
+	listed int
 	// nodes holds the YAML node of each unit of m, by the same index.
 	nodes []*document.Node
 	// today is the UTC date of the clock.
@@ -155,17 +210,34 @@ func NewPlan(ctx context.Context, src []byte, opts Options) (*Plan, error) {
 	m := p.m
 	units := m.Units.Value()
 	contents, found := validate.Contents(m, validate.Options{
-		Root: opts.Root, ManifestPath: opts.ManifestPath, Context: ctx, Files: opts.Files, MaxDiagnostics: opts.MaxDiagnostics,
+		Root: opts.Root, ManifestPath: opts.ManifestPath, Context: ctx, Files: opts.Files, MaxDiagnostics: maxFindings,
 	})
 	if contents == nil && len(units) > 0 {
 		return nil, &Error{Code: diag.RootUnusable, Diagnostics: found}
 	}
 
 	if opts.MaxDiagnostics > 0 {
-		p.found = diag.NewCollector(opts.MaxDiagnostics)
+		p.listed = opts.MaxDiagnostics
 	}
 	for _, d := range found {
+		p.skipped = p.skipped || d.Code == diag.FileChecksSkipped
 		p.found.Add(d)
+	}
+	p.digests = make([]integrity.Digest, len(units))
+	for i, content := range contents {
+		p.digests[i] = content.Digest
+		p.limited = p.limited || content.Limited
+		if content.Unread {
+			p.unread = append(p.unread, i)
+		}
+	}
+	for _, d := range found {
+		// An error about a unit is a declared value that no file bears out,
+		// such as the hash of a file that is gone. That a hash was not
+		// verified because the content was not read is no such thing.
+		if d.Severity == diag.SeverityError && !(d.Code == diag.ContentHashNotVerified && p.isUnread(d)) {
+			p.left = true
+		}
 	}
 	estimates := make([]manifest.Opt[int64], len(units))
 	for i := range units {
@@ -174,6 +246,12 @@ func NewPlan(ctx context.Context, src []byte, opts Options) (*Plan, error) {
 	p.rootHints(estimates)
 	p.updated()
 	return p.finish(), nil
+}
+
+// isUnread reports whether a diagnostic is about a unit whose content was not
+// read.
+func (p *planner) isUnread(d diag.Diagnostic) bool {
+	return slices.ContainsFunc(p.unread, func(i int) bool { return strings.HasPrefix(d.Path, "units["+strconv.Itoa(i)+"]") })
 }
 
 // read reads a manifest that is to be changed. It refuses one with an error
@@ -195,7 +273,9 @@ func read(src []byte, now time.Time) (*planner, error) {
 	units := m.Units.Value()
 	// The index of a unit in the model addresses it in the file. They are
 	// the same as long as the reader left no entry out, which is an error
-	// above; an edit of the wrong unit would be worse than a refusal.
+	// above; an edit of the wrong unit would be worse than a refusal. So the
+	// comparison of the lengths below is a second line of defence: no input
+	// is known that reaches it, and no test does.
 	// A manifest that only includes others may have no units field at all.
 	var nodes []*document.Node
 	if list := doc.Root().Get("units"); list != nil {
@@ -209,24 +289,26 @@ func read(src []byte, now time.Time) (*planner, error) {
 		return nil, &Error{Code: diag.SyncNotEditable, Err: err}
 	}
 	return &planner{
-		Plan:  &Plan{src: src, doc: doc, file: file, now: now},
-		m:     m,
-		found: diag.NewCollector(validate.DefaultMaxDiagnostics),
-		nodes: nodes,
-		today: today.String(),
+		Plan:   &Plan{src: src, doc: doc, file: file, now: now},
+		m:      m,
+		found:  diag.NewCollector(maxFindings),
+		listed: validate.DefaultMaxDiagnostics,
+		nodes:  nodes,
+		today:  today.String(),
 	}, nil
 }
 
 // finish returns the plan with its diagnostics in order.
 func (p *planner) finish() *Plan {
 	p.found.Sort()
-	p.diags = p.found.Diagnostics()
+	p.diags = p.found.Shortened(p.listed)
 	return p.Plan
 }
 
 // report adds a diagnostic about a field of a unit, or of the root when u
 // is nil.
 func (p *planner) report(sev diag.Severity, code diag.Code, i int, u *manifest.Unit, field, format string, args ...any) {
+	p.left = p.left || code == diag.SyncNotEditable || code == diag.SyncReviewMarkerUnknown
 	d := diag.Diagnostic{Code: code, Severity: sev, Message: fmt.Sprintf(format, args...), Path: field}
 	if u != nil {
 		d.Path = "units[" + strconv.Itoa(i) + "]"
