@@ -249,6 +249,12 @@ expects the edit (R6).
 sync. `--max-file-bytes` raises the limit in every command that reads content, so that a hash one command writes verifies
 in the next (`TestMaxFileBytes`).
 
+**Checked again after the fixes.** The 65 defects of section 2 and 39 new ones in the changed code were planted: 102 of
+104 are caught. The two that are not are the second lines of defence. Four of the new ones were missed at first; each
+has a case now. Each fuzz target ran for 60 seconds with 4 workers and found no difference: `yamledit` 102,058
+executions, `sync` 75,678, `drift` 24,385, `scaffold` 18,282. For 17,998 generated files, several deletes in one call gave
+the same bytes as the deletes one after the other.
+
 **Seen on the way, not changed.**
 
 - `dkcp validate --strict` counts the warnings of the list after it was cut, so with more than `--max-diagnostics`

@@ -128,13 +128,18 @@ func TestReviewPlanSettled(t *testing.T) {
 			t.Errorf("%s: settled %v\n%v", name, p.Settled(), p.Diagnostics())
 		}
 	}
+	// A hash that was not compared is not known to be wrong.
+	small := validate.FileLimits{Hasher: integrity.Hasher{MaxFileSize: 1}}
+	if p := plan(t, root, head+unit("a", "a.md", hash("b\n")), sync.Options{Files: small}); !p.Settled() || p.Complete() {
+		t.Errorf("not read: settled %v, complete %v\n%v", p.Settled(), p.Complete(), p.Diagnostics())
+	}
 }
 
 // Rule: with the digest of what the person read, a unit is accepted only
 // while its content has that digest, also when the manifest was brought up to
 // date in between.
 func TestAcceptDigest(t *testing.T) {
-	root, _ := tree{"a.md": "new\n"}.build(t)
+	root, _ := tree{"a.md": "new\n", "d/x.md": "x\n"}.build(t)
 	digest := func(alg integrity.Algorithm, content string) integrity.Digest {
 		d, err := integrity.Sum(alg, []byte(content))
 		if err != nil {
@@ -157,9 +162,15 @@ func TestAcceptDigest(t *testing.T) {
 		"an older version":             {synced, digest(integrity.SHA256, "old\n"), "accept_digest_mismatch"},
 		"an older version, no hash":    {bare, digest(integrity.SHA256, "old\n"), "accept_digest_mismatch"},
 		"another algorithm":            {synced, digest(integrity.SHA512, "new\n"), "accept_digest_mismatch"},
+		// A directory that is not declared as one gets no digest (SY2).
+		"content without a digest": {head + unit("a", "d", ""), digest(integrity.SHA256, "new\n"), "accept_digest_mismatch"},
 	} {
 		_, err := acceptance(root, c.src, sync.AcceptOptions{Units: []string{"a"}, Digest: c.read})
 		if c.want == "" && err != nil || c.want != "" && (err == nil || !strings.Contains(refusals(t, err), c.want)) {
+			t.Errorf("%s: %v", name, err)
+		}
+		// The three reasons have one code, and the message tells them apart.
+		if says := map[string]string{"another algorithm": "is a sha512 digest", "content without a digest": "has no digest"}[name]; err != nil && !strings.Contains(err.Error(), says) {
 			t.Errorf("%s: %v", name, err)
 		}
 	}

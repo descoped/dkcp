@@ -110,6 +110,7 @@ func TestReviewPathThatNamesNoFile(t *testing.T) {
 		"SRC/x.go":         {diag.PathCaseMismatch},
 		"src/y.go":         {diag.PathNotFound},
 		"src/gone/../x.go": {diag.PathAmbiguous},
+		"src/aux.md":       {diag.PathNotPortable},
 		"cafe\u0301/y.go":  {diag.PathNameMismatch, diag.PathNotFound},
 	} {
 		src := synced(t, root, head+units+unit("a", "a.md", "")+unit("x", name, ""))
