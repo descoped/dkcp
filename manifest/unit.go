@@ -69,6 +69,9 @@ type Unit struct {
 	Auth              Opt[Auth]                 `kcp:"auth"`
 	Delegation        Opt[Delegation]           `kcp:"delegation"`
 	Compliance        Opt[Compliance]           `kcp:"compliance"`
+
+	// inherited is set by WithRootDefaults.
+	inherited inherited
 }
 
 // ActionScope bounds what a skill or a playbook may do (SPEC §4.3a). Tools,
