@@ -113,9 +113,9 @@ func (r *authorRun) questionsAbout(id string) (missed []author.Missed, wrong []s
 }
 
 // showable says for each case of the suite whether a request may have its
-// question: the case is not held out, and heldQuestions has not the question. It
-// is worked out once for a run: every unit is compared with every case, and a
-// tuning changes nothing that a policy reads.
+// question: the case is not held out, and heldQuestions does not name the
+// question. It is worked out once for a run, because questionsAbout goes through
+// every case for every unit, and a tuning changes nothing that a policy reads.
 func (r *authorRun) showable(suite *eval.Suite) []bool {
 	held := heldQuestions(r.all, suite, r.maySend)
 	shown := make([]bool, len(suite.Cases))
