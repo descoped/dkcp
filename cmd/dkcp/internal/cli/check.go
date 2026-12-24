@@ -168,10 +168,13 @@ func runCheck(app *App, fs *flag.FlagSet, args []string, clock func() time.Time)
 	tally := fmt.Sprintf("%s, %s, %s", plural(out.Counts.Error, "error"), plural(out.Counts.Warning, "warning"), plural(out.Counts.Info, "info"))
 	if out.Verdict == verdictIncomplete {
 		writeDiagnostics(app.err(), path, report.Diagnostics)
-		if !diag.Has(report.Diagnostics, diag.FileChecksSkipped) {
+		if diag.Has(report.Diagnostics, diag.FileChecksSkipped) {
+			return fail(refuse(exit, string(diag.FileChecksSkipped), "%s: no drift found, and not every file was compared (%s); %s", path, tally, notReadHelp))
+		}
+		if diag.Has(report.Diagnostics, diag.SignatureNotChecked) {
 			return fail(refuse(exit, string(diag.SignatureNotChecked), "%s: no drift found, and the signature file was not compared (%s)", path, tally))
 		}
-		return fail(refuse(exit, string(diag.FileChecksSkipped), "%s: no drift found, and not every file was compared (%s); %s", path, tally, notReadHelp))
+		return fail(refuse(exit, string(diag.DiagnosticsTruncated), "%s: no drift found, and there is more than was examined (%s)", path, tally))
 	}
 	writeDiagnostics(app.out(), path, report.Diagnostics)
 	verdict := out.Verdict

@@ -576,8 +576,8 @@ const (
 	// had checked everything, because a limit of the run was reached or
 	// the context ended. A sync and a check of drift, which read the content
 	// of every unit, report it too when one file was not read, because it is
-	// over the limit for one unit or cannot be read. The message counts the units and the hashes that
-	// were not checked. Units are checked in the order the manifest
+	// over the limit for one unit or cannot be read. The message counts the
+	// units and the hashes that were not checked. Units are checked in the order the manifest
 	// declares them, so which ones a spent limit leaves out depends on
 	// that order; a check that was skipped gives no other diagnostic.
 	FileChecksSkipped Code = "file_checks_skipped"

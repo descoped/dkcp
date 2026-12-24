@@ -603,7 +603,8 @@ All notable changes to this project are recorded here. The format follows
   `authority_entity_unreadable`).
 - 35 proposed vectors for governance fields that cannot be read, and the findings GA-57 to GA-64.
 - `dkcp accept --hash <digest>`: confirms one unit only while its content has the digest of what the person read
-  (`accept_digest_mismatch`). `dkcp sync` prints the digest of each unit it marks, and `dkcp check` names it.
+  (`accept_digest_mismatch`). `dkcp sync` prints the command for each unit it marks, and with `--json` lists the unit
+  and the digest in `to_review`; `dkcp check` names the digest.
 - `--max-file-bytes` for `sync`, `check`, `accept`, `init`, `validate --check-files`, `hash` and `sign`: the limit on one
   file, 64 MiB by default.
 - `diag.Collector.Shortened`, and `Complete`, `Settled`, `Limited`, `Unread` and `Digest` on `sync.Plan`.

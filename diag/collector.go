@@ -182,7 +182,7 @@ func (c *Collector) Truncated() bool { return c.omitted > 0 }
 func (c *Collector) Shortened(limit int) []Diagnostic {
 	limit = max(limit, MinLimit)
 	if c.omitted == 0 && len(c.kept) <= limit {
-		return c.kept
+		return slices.Clone(c.kept)
 	}
 	order := make([]int, len(c.kept))
 	ranks := make([]int, len(c.kept))

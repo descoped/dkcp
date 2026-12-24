@@ -2,6 +2,7 @@ package cli
 
 import (
 	"flag"
+	"regexp"
 	"time"
 
 	"github.com/descoped/dkcp/diag"
@@ -41,6 +42,7 @@ With --json the output is one JSON document:
   {"file": ..., "verdict": "in_sync", "changes", "written", "not_synced" or
    "written_in_part",
    "changes": [{"index", "unit", "field", "old", "new", "reason"}],
+   "to_review": [{"unit", "content_hash"}],
    "diagnostics": [...]}
 
 A file that was not read, because of a limit or because it cannot be opened,
@@ -84,9 +86,49 @@ type syncJSON struct {
 	// Verdict is "in_sync" or "written" (exit code 0), "changes" (exit code
 	// 1: there are changes and --write was not given), or "not_synced" or
 	// "written_in_part" (exit code 1: a field that is not true was left).
-	Verdict     string            `json:"verdict"`
-	Changes     []sync.Change     `json:"changes"`
+	Verdict string        `json:"verdict"`
+	Changes []sync.Change `json:"changes"`
+	// ToReview names the units whose content changed, each with the digest
+	// of the content. "dkcp accept --hash" takes it.
+	ToReview    []reviewJSON      `json:"to_review"`
 	Diagnostics []diag.Diagnostic `json:"diagnostics"`
+}
+
+type reviewJSON struct {
+	Unit        string `json:"unit"`
+	ContentHash string `json:"content_hash"`
+}
+
+// toReview returns the units that the plan marks as changed.
+func toReview(plan *sync.Plan) []reviewJSON {
+	units := []reviewJSON{}
+	for _, c := range plan.Changes() {
+		if digest := plan.Digest(c.Index); c.Field == sync.ReviewField && !digest.IsZero() {
+			units = append(units, reviewJSON{Unit: c.Unit, ContentHash: digest.String()})
+		}
+	}
+	return units
+}
+
+// plainArgument matches a text that a shell passes on as it is, and that is
+// not a flag.
+var plainArgument = regexp.MustCompile(`^[A-Za-z0-9_./][A-Za-z0-9_./-]*$`)
+
+// acceptLine returns the command that confirms the content of a unit. The
+// id comes from the manifest and people copy the line into a shell, so an id
+// or a path with any other character is not part of it.
+func acceptLine(path string, r reviewJSON) string {
+	command := "dkcp accept --hash " + r.ContentHash
+	if path != defaultManifest {
+		if !plainArgument.MatchString(path) {
+			path = "<file>"
+		}
+		command += " --manifest " + path
+	}
+	if !plainArgument.MatchString(r.Unit) {
+		return command + " <unit id>"
+	}
+	return command + " " + r.Unit
 }
 
 func runSync(app *App, fs *flag.FlagSet, args []string, now func() time.Time) int {
@@ -135,7 +177,7 @@ func runSync(app *App, fs *flag.FlagSet, args []string, now func() time.Time) in
 		return app.failWith("sync", *asJSON, path, refuse(ExitUsage, string(diag.FileChecksSkipped),
 			"%s: not every file was read, so the manifest was not synced; %s", path, notReadHelp), ds)
 	}
-	out := syncJSON{File: path, Verdict: verdictInSync, Changes: changes, Diagnostics: ds}
+	out := syncJSON{File: path, Verdict: verdictInSync, Changes: changes, ToReview: toReview(plan), Diagnostics: ds}
 	exit = ExitOK
 	if !plan.Settled() {
 		out.Verdict, exit = verdictNotSynced, ExitFindings
@@ -172,10 +214,8 @@ func runSync(app *App, fs *flag.FlagSet, args []string, now func() time.Time) in
 	}
 	writeChanges(app.out(), path, changes)
 	writeDiagnostics(app.out(), path, out.Diagnostics)
-	for _, c := range changes {
-		if digest := plan.Digest(c.Index); c.Field == "x-dkcp-review" && !digest.IsZero() {
-			app.outf("%s: unit %s: the content changed; read it, then: dkcp accept --hash %s\n", path, c.Unit, digest)
-		}
+	for _, r := range out.ToReview {
+		app.outf("%s: unit %s: the content changed; read it, then: %s\n", path, r.Unit, acceptLine(path, r))
 	}
 	switch out.Verdict {
 	case verdictInSync:

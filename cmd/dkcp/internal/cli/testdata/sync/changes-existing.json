@@ -88,5 +88,11 @@
       "reason": "manifest_changed"
     }
   ],
+  "to_review": [
+    {
+      "unit": "guide",
+      "content_hash": "sha256:7aaac83c8ab819a4253c4972d3f2f53ac1db8cd336a61b814ec9a099e6a597cf"
+    }
+  ],
   "diagnostics": []
 }

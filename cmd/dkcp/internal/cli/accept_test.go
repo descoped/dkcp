@@ -110,8 +110,8 @@ func TestAcceptHash(t *testing.T) {
 	authoringProject(t)
 	_, out, _ := runWithClock(t, testClock, "sync", "--write")
 	_, digest, ok := strings.Cut(out, "dkcp accept --hash ")
-	digest, _, _ = strings.Cut(digest, "\n")
-	if !ok || !strings.HasPrefix(digest, "sha256:") {
+	digest, rest, _ := strings.Cut(digest, " ")
+	if !ok || !strings.HasPrefix(digest, "sha256:") || !strings.HasPrefix(rest, "guide\n") {
 		t.Fatalf("no digest in\n%s", out)
 	}
 	before := readFile(t, "docs/guide.md")

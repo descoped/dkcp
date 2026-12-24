@@ -10,5 +10,5 @@ knowledge.yaml: unit faq: hints.token_estimate_method: (none) -> estimated [abse
 knowledge.yaml: root: hints.total_token_estimate: (none) -> 8 [absent]
 knowledge.yaml: root: hints.unit_count: (none) -> 2 [absent]
 knowledge.yaml: root: updated: (none) -> 2026-12-24 [manifest_changed]
-knowledge.yaml: unit guide: the content changed; read it, then: dkcp accept --hash sha256:7aaac83c8ab819a4253c4972d3f2f53ac1db8cd336a61b814ec9a099e6a597cf
+knowledge.yaml: unit guide: the content changed; read it, then: dkcp accept --hash sha256:7aaac83c8ab819a4253c4972d3f2f53ac1db8cd336a61b814ec9a099e6a597cf guide
 knowledge.yaml: 12 changes, not written; write with --write

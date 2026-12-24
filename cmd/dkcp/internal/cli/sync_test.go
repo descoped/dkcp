@@ -354,3 +354,25 @@ func TestSyncInPart(t *testing.T) {
 		t.Errorf("exit %d\n%s", code, out)
 	}
 }
+
+// Rule: the command that a sync prints can be copied into a shell. An id
+// comes from the manifest, so one with a character that a shell or the flag
+// parser reads is not in it.
+func TestAcceptLine(t *testing.T) {
+	const hash = "sha256:00"
+	for _, c := range []struct{ path, unit, want string }{
+		{"knowledge.yaml", "guide", "dkcp accept --hash sha256:00 guide"},
+		{"docs/k.yaml", "a.b-c", "dkcp accept --hash sha256:00 --manifest docs/k.yaml a.b-c"},
+		{"knowledge.yaml", "a;reboot", "dkcp accept --hash sha256:00 <unit id>"},
+		{"knowledge.yaml", "$(id)", "dkcp accept --hash sha256:00 <unit id>"},
+		{"knowledge.yaml", "a b", "dkcp accept --hash sha256:00 <unit id>"},
+		{"knowledge.yaml", "a\nb", "dkcp accept --hash sha256:00 <unit id>"},
+		{"knowledge.yaml", "--all", "dkcp accept --hash sha256:00 <unit id>"},
+		{"knowledge.yaml", "", "dkcp accept --hash sha256:00 <unit id>"},
+		{"my docs/k.yaml", "guide", "dkcp accept --hash sha256:00 --manifest <file> guide"},
+	} {
+		if got := acceptLine(c.path, reviewJSON{Unit: c.unit, ContentHash: hash}); got != c.want {
+			t.Errorf("%q, %q: %s, want %s", c.path, c.unit, got, c.want)
+		}
+	}
+}
