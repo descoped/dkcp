@@ -5,10 +5,13 @@ import (
 	"errors"
 	"fmt"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
 	"github.com/descoped/dkcp/cmd/dkcp/internal/mcpserver"
+	"github.com/descoped/dkcp/cmd/dkcp/internal/terms"
+	"github.com/descoped/dkcp/diag"
 	"github.com/descoped/dkcp/query"
 )
 
@@ -26,7 +29,7 @@ func TestScorer(t *testing.T) {
 	dir := writeTree(t, map[string]string{"knowledge.yaml": head + unitYAML("doc", "doc.md")})
 	for scorer, want := range map[string][2]string{
 		"":                   {query.ScorerGuarded, query.ScorerBaseline},
-		ScorerAuto:           {query.ScorerGuarded, query.ScorerBaseline},
+		terms.ScorerAuto:     {query.ScorerGuarded, query.ScorerBaseline},
 		query.ScorerBaseline: {query.ScorerBaseline, query.ScorerBaseline},
 		query.ScorerGuarded:  {query.ScorerGuarded, query.ScorerGuarded},
 	} {
@@ -51,6 +54,7 @@ func TestSearchErrorsHaveTheEngineCode(t *testing.T) {
 	minus := -1
 	for code, req := range map[string]mcpserver.SearchRequest{
 		"":                              {Query: "handbook"},
+		terms.CodeNoSearchTerm:          {Query: "?!"},
 		query.CodeQuestionTooLong:       {Query: strings.Repeat("x", query.MaxQuestionBytes+1)},
 		query.CodeTooManyTerms:          {Terms: strings.Fields(strings.Repeat("a ", query.MaxTerms+1))},
 		query.CodeAsOfInvalid:           {AsOf: "June"},
@@ -67,6 +71,42 @@ func TestSearchErrorsHaveTheEngineCode(t *testing.T) {
 		case code != "" && (!errors.As(err, &coded) || coded.Code != code):
 			t.Errorf("%v, want %s", err, code)
 		}
+	}
+}
+
+// TestQueryWarningsReachTheClient compares the warnings of the query engine
+// with those in the answer of the server: every one, with its code unchanged.
+func TestQueryWarningsReachTheClient(t *testing.T) {
+	// A cycle does not validate; the engine warns of one all the same.
+	opts := options()
+	opts.unchecked = true
+	c := open(t, writeTree(t, map[string]string{"knowledge.yaml": "not_for: [\"billing questions\"]\n" + head +
+		unitYAML("one", "one.md", "temporal: {superseded_by: two}") + unitYAML("two", "two.md", "temporal: {superseded_by: one}") +
+		unitYAML("doc", "doc.md", "not_for: [\"billing\"]", "triggers: [billing]"),
+	}), opts)
+	cs := overMemory(t, newServer(t, c, mcpserver.Config{}))
+	words, refused := query.SplitQuestion("billing questions")
+	if refused != nil {
+		t.Fatal(refused)
+	}
+	direct := query.NewIndex(c.model).Run(query.Request{Terms: words, Scorer: query.ScorerGuarded, Now: testNow})
+	var want []string
+	for _, w := range direct.Warnings {
+		want = append(want, string(w.Code))
+	}
+	if !slices.Contains(want, string(diag.ManifestNotForMatch)) || !slices.Contains(want, string(diag.TemporalSupersededCycle)) {
+		t.Fatalf("the engine warns %v; the test needs both warnings", want)
+	}
+	var out mcpserver.SearchOutput
+	call(t, cs, mcpserver.ToolSearch, map[string]any{"query": "billing questions"}, &out)
+	if got := warned(out.Warnings); !reflect.DeepEqual(got, want) {
+		t.Errorf("the server warns %v, the engine %v", got, want)
+	}
+	// The caution of a soft not_for match is checked against the unit's own
+	// list, which the catalog has to give.
+	if i := slices.IndexFunc(out.Results, func(h mcpserver.SearchHit) bool { return h.ID == "doc" }); i < 0 || out.Results[i].Caution == nil ||
+		*out.Results[i].Caution != "not_for match: 'billing'" {
+		t.Errorf("doc has no caution: %+v", out.Results)
 	}
 }
 

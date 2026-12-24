@@ -90,15 +90,6 @@ const (
 	// matched, or every unit that matched was left out. Each unit is listed
 	// with the code of the step that removed it.
 	CodeNoResults = "no_results"
-	// CodeNoSearchTerm: a question or a --term was given to the query
-	// command and holds no search term: it is empty, or punctuation only.
-	// Without terms every unit matches, so such a query would answer a
-	// question that was lost with every unit.
-	CodeNoSearchTerm = "no_search_term"
-	// CodeCompositionNotResolved (warning): the manifest includes other
-	// manifests (SPEC §3.11), and the query command reads this one only. The
-	// units the includes supply are neither results nor listed as left out.
-	CodeCompositionNotResolved = "composition_not_resolved"
 	// CodeUnknownCode: the explain command was asked for a code that no
 	// package declares.
 	CodeUnknownCode = "unknown_code"

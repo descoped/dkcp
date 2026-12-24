@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/descoped/dkcp/cmd/dkcp/internal/mcpserver"
+	"github.com/descoped/dkcp/cmd/dkcp/internal/terms"
 	"github.com/descoped/dkcp/cmd/dkcp/internal/usage"
 	"github.com/descoped/dkcp/diag"
 	"github.com/descoped/dkcp/document"
@@ -45,8 +46,10 @@ const (
 
 // Codes of a [Warning], besides the codes of package trust.
 const (
-	// CodeCompositionNotResolved (warning): the manifest includes others
-	// (SPEC §3.11): the units they supply are not served.
+	// CodeCompositionNotResolved (warning): the manifest includes other
+	// manifests (SPEC §3.11), and this one only is read. The units the includes
+	// supply are not served, and a search neither finds them nor lists them as
+	// left out.
 	CodeCompositionNotResolved = "composition_not_resolved"
 	// CodeFederationNotResolved (warning): the manifest has a manifests block: the
 	// units of the manifests it names are not served.
@@ -70,16 +73,6 @@ const (
 	CodeAllowlistChanged = "allowlist_changed"
 )
 
-// ScorerAuto selects the scorer by the form of the request: query.ScorerGuarded
-// for a question in free text and query.ScorerBaseline for explicit terms.
-//
-// It is the default. On the measured questions of finding Q1 the guarded
-// scorer puts the right unit first for 28 of 30 and the baseline for 23, and
-// the baseline lets the short words of a question fire most not_for entries
-// (finding Q9). Explicit terms have no such words, and the baseline is the
-// text of the specification.
-const ScorerAuto = "auto"
-
 // maxListedErrors is the number of validation errors a refusal names.
 const maxListedErrors = 10
 
@@ -99,8 +92,8 @@ type Options struct {
 	// AllowDerivedOrigin accepts derived evidence for the tier trusted. See
 	// trust.Options.
 	AllowDerivedOrigin bool
-	// Scorer is ScorerAuto, query.ScorerBaseline or query.ScorerGuarded;
-	// empty means ScorerAuto.
+	// Scorer is terms.ScorerAuto, query.ScorerBaseline or query.ScorerGuarded;
+	// empty means terms.ScorerAuto.
 	Scorer string
 	// Recorder receives a usage event for each search and each unit read; nil
 	// records nothing. The caller closes it.
@@ -174,11 +167,11 @@ func Open(ctx context.Context, path string, opts Options) (*Catalog, error) {
 	}
 	switch c.scorer {
 	case "":
-		c.scorer = ScorerAuto
-	case ScorerAuto, query.ScorerBaseline, query.ScorerGuarded:
+		c.scorer = terms.ScorerAuto
+	case terms.ScorerAuto, query.ScorerBaseline, query.ScorerGuarded:
 	default:
 		return nil, refuse(query.CodeScorerUnknown, "the scorer is %q; want %s, %s or %s",
-			c.scorer, ScorerAuto, query.ScorerBaseline, query.ScorerGuarded)
+			c.scorer, terms.ScorerAuto, query.ScorerBaseline, query.ScorerGuarded)
 	}
 	if c.recorder == nil {
 		c.recorder = usage.Nop{}

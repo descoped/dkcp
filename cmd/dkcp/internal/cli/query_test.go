@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/descoped/dkcp/cmd/dkcp/internal/catalog"
 	"github.com/descoped/dkcp/diag"
 	"github.com/descoped/dkcp/document"
 	"github.com/descoped/dkcp/manifest"
@@ -373,11 +374,11 @@ func TestQueryDoesNotQueryAnInvalidManifest(t *testing.T) {
 func TestQuerySaysThatACompositionIsNotResolved(t *testing.T) {
 	for _, words := range [][]string{{"deploy"}, {"zeppelin"}, {"--audience", "human"}, nil} {
 		args := append([]string{"query", "--manifest", composedManifest}, words...)
-		if _, out, _ := run(t, args...); !strings.Contains(out, " warning "+CodeCompositionNotResolved+": ") {
+		if _, out, _ := run(t, args...); !strings.Contains(out, " warning "+catalog.CodeCompositionNotResolved+": ") {
 			t.Errorf("%v: %s", words, out)
 		}
 		_, out, _ := run(t, append(args, "--json")...)
-		if !diag.Has(decodeQuery(t, out).Warnings, CodeCompositionNotResolved) {
+		if !diag.Has(decodeQuery(t, out).Warnings, catalog.CodeCompositionNotResolved) {
 			t.Errorf("%v --json: %s", words, out)
 		}
 	}
@@ -397,7 +398,7 @@ func TestQuerySaysThatACompositionIsNotResolved(t *testing.T) {
 	} {
 		writeFile(t, path, "kcp_version: \"0.34\"\n"+tc.block+unit)
 		code, out, errOut := run(t, "query", "--manifest", path, "deploy")
-		if got := strings.Contains(out, CodeCompositionNotResolved); got != tc.want && code != ExitUsage {
+		if got := strings.Contains(out, catalog.CodeCompositionNotResolved); got != tc.want && code != ExitUsage {
 			t.Errorf("%s: the warning is there: %v, want %v\n%s%s", name, got, tc.want, out, errOut)
 		}
 	}

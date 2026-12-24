@@ -7,6 +7,7 @@ import (
 	"sync"
 
 	"github.com/descoped/dkcp/cmd/dkcp/internal/mcpserver"
+	"github.com/descoped/dkcp/cmd/dkcp/internal/terms"
 	"github.com/descoped/dkcp/cmd/dkcp/internal/usage"
 	"github.com/descoped/dkcp/manifest"
 	"github.com/descoped/dkcp/query"
@@ -45,7 +46,6 @@ func (c *Catalog) Search(ctx context.Context, req mcpserver.SearchRequest) (mcps
 func (c *Catalog) search(req mcpserver.SearchRequest) (mcpserver.SearchResponse, error) {
 	var none mcpserver.SearchResponse
 	q := query.Request{
-		Terms:              req.Terms,
 		Scorer:             c.scorer,
 		Audience:           req.Audience,
 		Scope:              req.Scope,
@@ -66,19 +66,17 @@ func (c *Catalog) search(req mcpserver.SearchRequest) (mcpserver.SearchResponse,
 		budget := int64(*req.MaxTokenBudget)
 		q.MaxTokenBudget = &budget
 	}
-	question := len(req.Terms) == 0
-	if question {
-		terms, refused := query.SplitQuestion(req.Query)
-		if refused != nil {
-			return none, &mcpserver.Error{Code: refused.Code, Message: refused.Message}
-		}
-		q.Terms = terms
+	var question *string
+	if req.Query != "" {
+		question = &req.Query
 	}
-	if q.Scorer == ScorerAuto {
-		q.Scorer = query.ScorerBaseline
-		if question {
-			q.Scorer = query.ScorerGuarded
-		}
+	words, scorer, refused := terms.Of(question, req.Terms)
+	if refused != nil {
+		return none, &mcpserver.Error{Code: refused.Code, Message: refused.Message}
+	}
+	q.Terms = words
+	if q.Scorer == terms.ScorerAuto {
+		q.Scorer = scorer
 	}
 
 	resp := c.index(req.Candidates).Run(q)

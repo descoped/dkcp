@@ -59,6 +59,8 @@ var sources = []source{
 		about: "Why an envelope is malformed, a signature did not verify, or a key or a signing request was refused: `dkcp keygen`, `dkcp sign` and `dkcp verify`."},
 	{dir: "cmd/dkcp/internal/cli", title: "The commands",
 		about: "Refusals and warnings of the commands themselves."},
+	{dir: "cmd/dkcp/internal/terms", title: "Search terms",
+		about: "Why a question or a list of terms is refused before it reaches the query engine: `dkcp query` and `dkcp mcp`."},
 	{dir: "trust", title: "Trust",
 		about: "Why an allowlist was refused, why a manifest has its trust tier, and why a unit was not served. No command prints them yet."},
 	{dir: "governance", title: "Governance",
