@@ -68,6 +68,9 @@ func federate(c checked, m *manifest.Manifest, q federationRequest) (federatedQu
 		out.manifests = append(out.manifests, declaredManifest{
 			ID: s.Entry.ID, ReadFrom: from, Tier: string(s.Decision.Tier), TierReasons: tierReasons(s.Decision),
 		})
+		for _, w := range s.Decision.Warnings {
+			warn(w.Code, w.Detail, from)
+		}
 		for _, d := range diag.WithSeverity(s.Diagnostics, diag.SeverityWarning) {
 			// The other warnings are for "dkcp validate" of that manifest.
 			if d.Code == diag.FederationCompositionNotRead {

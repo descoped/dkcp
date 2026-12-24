@@ -566,6 +566,36 @@ func TestQueryDeclaredWarningsNameTheFile(t *testing.T) {
 	}
 }
 
+// TestQueryDeclaredTrustWarnings: what the trust decision about a declared
+// manifest warns of is in the answer, with the place it was read from. A
+// manifest that came from a URL its serving.manifest does not list needs a
+// warning that names both (C22, SPEC §3.12), also when it is unsigned and has
+// no tier to lower.
+func TestQueryDeclaredTrustWarnings(t *testing.T) {
+	const wrongURL = "https://other.example/k.yaml"
+	emptyProject(t)
+	w := newWeb(t)
+	w.files["https://a.example/knowledge.yaml"] = leaf("a", "one", "What is a?", "serving: {manifest: [\""+wrongURL+"\"]}\n")
+	writeFile(t, "m.yaml", leaf("m", "two", "What is m?", "trust: {content_integrity: {signing: {enabled: true}}}\n"))
+	args := signedHub(t, hub([2]string{"a", ""}, [2]string{"m", "    local_mirror: m.yaml\n"}))
+	code, out, errOut := runWithFetcher(t, fixedClock, w.open,
+		append([]string{"query", "--json", "--federation-scope", "declared", "--fetch", "--term", "what is"}, args...)...)
+	doc := decodeQuery(t, out)
+	if code != ExitOK || len(doc.Results) != 2 {
+		t.Fatalf("exit %d, stdout %s, stderr %s", code, out, errOut)
+	}
+	var got []string
+	for _, d := range doc.Warnings {
+		got = append(got, d.Source+" "+string(d.Code))
+		if d.Code == diag.Code(trust.WarningServingURLNotDeclared) &&
+			(!strings.Contains(d.Message, wrongURL) || !strings.Contains(d.Message, "https://a.example/knowledge.yaml")) {
+			t.Errorf("the warning does not name both URLs: %s", d.Message)
+		}
+	}
+	wantList(t, "warnings", got, "https://a.example/knowledge.yaml "+trust.WarningServingURLNotDeclared,
+		"m.yaml "+trust.WarningSigningDeclaredEnvelopeAbsent)
+}
+
 // TestQueryDeclaredPinIsAWarning: a version_pin that does not hold is reported
 // and the units are used (SPEC §3.6).
 func TestQueryDeclaredPinIsAWarning(t *testing.T) {

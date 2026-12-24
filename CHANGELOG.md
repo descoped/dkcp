@@ -775,6 +775,9 @@ The second code review, of the tools:
   keeps an id from its successor (FD34).
 - MCP server: `content_refusal` of a search result is about today for a search with `as_of` too, as `get_unit` is. A
   unit outside its window now, and one whose id another manifest has now, no longer look readable (finding M11).
+- `dkcp query --federation-scope declared` prints the warnings of the trust decision about each declared manifest that
+  took part, as `dkcp federation` does. A manifest fetched from a URL that its `serving.manifest` does not list was used
+  without a word: `serving_url_not_declared` (C22).
 
 - `dkcp eval generate`: a model writes questions for units, as cases of `.kcp/eval.yaml` that are marked
   `x-dkcp-review: draft`. New cases go to the end of the file and every other byte stays. A manifest that is called
