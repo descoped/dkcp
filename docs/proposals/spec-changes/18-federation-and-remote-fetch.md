@@ -2,9 +2,9 @@
 
 | | |
 |---|---|
-| Register ids | T6, T7 (with the fetch points of P7); the federation points of V6 and V10; FD19 to FD26 |
+| Register ids | T6, T7 (with the fetch points of P7); the federation points of V6 and V10; FD19 to FD32 |
 | Priority | 1 |
-| Sections of SPEC.md | §3.6 (transitive resolution, fetch limits); §14.3; §15.8; §16.4 |
+| Sections of SPEC.md | §3.6 (transitive resolution, fetch limits); §14.3; §15.3; §15.8; §16.4 |
 | Breaks a valid manifest | No |
 | Breaks an implementation | Yes, for a parser that resolves the transitive graph by itself, and for a fetcher that checks the address before connecting |
 | Adoption | Minor version |
@@ -265,6 +265,49 @@ the resolution order (`SPEC.md:955-957`):
   consumer reports that the manifest declares includes that were not read.
 ```
 
+### Change E. The answer to a federated query
+
+The implementation of `federation_scope: declared` met six more (register FD27 to FD32).
+
+Added to §3.6, after the rule of Change A:
+
+```text
+The limit on the tier is a limit on the network. A consumer MUST NOT contact a host that is
+named only by a manifest below `trusted`, for a query as for a render. A `local_mirror` is a
+file of the declaring project and MAY be read at any tier.
+```
+
+Added to §16.4:
+
+```text
+The origin of a manifest read from a `local_mirror` is the origin of the entry's `url`, as
+derived evidence: the declaring manifest states it, and nothing confirms it. A pin on that
+origin holds for the mirror. A key whose allowlist entry has a scope does not make the mirror
+`trusted` on derived evidence alone.
+```
+
+Added to §15.8:
+
+```text
+- A sub-manifest that is refused when it is used by itself (its tier is `failed`, or it is
+  not valid) takes no part in the answer. None of its units is a candidate, and its own
+  `manifests` are not read.
+- An answer in which a declared manifest took no part carries the warning
+  `federation_scope_partial`, with the `id` of the manifest and the reason. An answer in
+  which none took part carries `federation_scope_local`. An entry that the manifest-level
+  temporal filter leaves out (§3.6) is not named.
+- A unit is identified by the pair (`source_manifest`, `unit_id`). `depends_on`,
+  `superseded_by` and `summary_unit` name a unit of the same manifest. Where a list has only
+  ids, as `load_order`, a federated unit is written `<manifest id>#<unit id>`.
+- At equal score, the units of the declaring manifest come first, then those of each
+  sub-manifest in the order of `manifests`, each in declaration order.
+- `max_token_budget` and `limit` apply once, to the whole answer.
+```
+
+§15.3 gets a `warnings` list with the two codes, and for the marker of §3.6 (`SPEC.md:826-827`) the text of
+`caution`: `source_manifest inactive_window` or `source_manifest inactive_superseded`. With a `not_for` match too, it
+follows that text after "; ".
+
 ## 4. Conformance
 
 - **Upstream fixtures.** None fetches. The federation pairs in `conformance/upstream/fixtures/edge-cases/` (for
@@ -285,6 +328,9 @@ the resolution order (`SPEC.md:955-957`):
   - The rules of Change D: an answer with no `units`; an empty `version_pin`; two entries for one manifest of which
     one has a pin that does not hold; a redirect to a manifest that was visited. This implementation has a test for
     each, with a local server.
+  - The rules of Change E: a hub with one sub-manifest that is good, one whose signature fails and one outside its
+    window; expected: units of the first, a warning that names the second, nothing about the third. Two manifests
+    with one unit id and one score; expected: both, the hub's first.
   - A name that resolves to an allowed address first and to a refused one at connect time. This needs a test
     server, not a vector; the register records such a test in this implementation.
 
@@ -301,6 +347,8 @@ the resolution order (`SPEC.md:955-957`):
 - **Deployments.** A federation inside a private network, with manifests at private addresses, is refused by the
   rule of Change C as it is by `SPEC.md:4011-4014` today. `local_mirror` (`SPEC.md:761`) is the supported way to
   use such manifests.
+- **Answers.** A client that takes `unit_id` for unique in a federated answer has to read `source_manifest` too. The
+  warnings are new fields; no field changes its meaning.
 - **Entries.** An entry with an empty `version_pin`, `version_policy`, `local_mirror` or `superseded_by` is no longer
   fetched. No example or fixture has one.
 - **Migration.** A tool that relied on implicit transitive resolution asks for it one hop at a time.
@@ -326,19 +374,16 @@ the resolution order (`SPEC.md:955-957`):
 1. A minimum TLS version. `SPEC.md:4010` says HTTPS only. This implementation requires TLS 1.3, which is stricter
    than the text.
 2. Should a consumer be able to allow named private ranges for a federation inside its own network?
-3. Is the tier that permits a fetch the tier of the declaring manifest only, or must each fetched manifest also
-   be `trusted` before its units are returned? §16.4 tiers each manifest independently and does not say what a
-   bridge returns from an `unsigned` sub-manifest.
-4. `local_mirror`: is a mirror file tiered by its own signature, as a fetched manifest is? The register
-   recommends it (T6).
+3. Must a fetched manifest also be `trusted` before its units are returned? §16.4 tiers each manifest independently
+   and does not say what a bridge returns from an `unsigned` sub-manifest. Change E leaves out only the one that is
+   refused by itself.
+4. `caution` holds one text for two causes (FD32). Should it be a list?
 5. What does a bridge serve when a sub-manifest's tier is `failed` and the declaring manifest is good? §16.2
    gives the tiers and not this case. This implementation serves the declaring manifest, serves no unit of the
    failed sub-manifest, and names it only by its id in the `manifests` block, with its tier
    (`docs/findings-inbox/mcp.md`, open point 5).
-6. May a sub-manifest define a unit id that the declaring manifest also defines? The text does not forbid it,
-   and it does not say which unit an id then names. `source_manifest` (§15.3) tells the two apart in a result
-   and not in a lookup by id.
-
+6. A sub-manifest may define a unit id that the declaring manifest also defines. Change E tells the two apart in a
+   result. How does a lookup by id (`get_unit`) name the unit of a sub-manifest?
 7. Change D leaves the includes of a fetched manifest unread, because no text says which base a relative `source`
    has there and which limits count. Should a later version resolve them (FD26)?
 
