@@ -737,8 +737,8 @@ The state each declared source ends in, the state of its signature file, and the
 | `id_invalid` | - | The entry has no id, or one outside ^[a-z0-9.\-]+$. |  |
 | `url_invalid` | - | The entry has no url, or one that cannot be parsed, has no host or carries user information. |  |
 | `url_not_https` | - | The url does not use https (SPEC §14.3). | SPEC §14.3 |
-| `cycle` | - | The url is the primary manifest's, or that of a manifest on the path from the primary manifest to this entry, or the bytes read are the primary manifest's own. Not fetched again (SPEC §14.3). | SPEC §14.3 |
-| `already_resolved` | - | Another entry of the session has the same url, and that entry was given the one read of it (SPEC §3.6, the diamond). Source.SameAs points at that entry. The state says that this entry was not read, not that a manifest is there: the read it points at may have failed. Result.Holder follows the pointer and says which. | SPEC §3.6 |
+| `cycle` | - | The url is the primary manifest's, or that of a manifest on the path from the primary manifest to this entry, or redirects to one of them, or the bytes read are the primary manifest's own. Not fetched again (SPEC §14.3). | SPEC §14.3 |
+| `already_resolved` | - | Another entry of the session has the same url, and that entry was given the one read of it (SPEC §3.6, the diamond), or the url redirects to a manifest an earlier level holds. Source.SameAs points at that entry. The state says that this entry has no manifest of its own, not that the other one has it: the read it points at may have failed. Result.Holder follows the pointer and says which. | SPEC §3.6 |
 | `not_followed` | - | The entry is declared by a fetched manifest whose manifests block the caller did not ask to follow. It is a pointer and nothing more. |  |
 | `limit_depth` | - | The entry is deeper than Limits.MaxDepth. |  |
 | `limit_count` | - | The session already read Limits.MaxManifests manifests, or, with the cause CauseLimitRequests, has fewer than two requests left of Limits.MaxRequests. |  |
