@@ -3,7 +3,6 @@ package cli
 import (
 	"bytes"
 	"context"
-	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -15,7 +14,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/descoped/dkcp/cmd/dkcp/internal/catalog"
 	"github.com/descoped/dkcp/cmd/dkcp/internal/mcpserver"
+	"github.com/descoped/dkcp/cmd/dkcp/internal/usage"
 )
 
 // stubCatalog is a catalog of one manifest with two units: one for agents
@@ -48,8 +49,11 @@ func (stubCatalog) Read(_ context.Context, ref mcpserver.UnitRef, _ int64) (mcps
 func withCatalog(t *testing.T, tier string) *string {
 	t.Helper()
 	opened := new(string)
+	// The developer's own usage log and allowlist are not part of a test.
+	t.Setenv(usage.EnvPath, "")
+	setHome(t, t.TempDir())
 	old := openCatalog
-	openCatalog = func(_ context.Context, path string) (mcpserver.Catalog, error) {
+	openCatalog = func(_ context.Context, path string, _ catalog.Options) (mcpserver.Catalog, error) {
 		*opened = path
 		return stubCatalog{tier: tier}, nil
 	}
@@ -57,17 +61,29 @@ func withCatalog(t *testing.T, tier string) *string {
 	return opened
 }
 
+// setHome makes dir the home directory on every system.
+func setHome(t *testing.T, dir string) {
+	t.Helper()
+	t.Setenv("HOME", dir)
+	t.Setenv("USERPROFILE", dir)
+}
+
 // runSession runs dkcp with an MCP client's messages on standard input.
 // Like a client, it keeps standard input open until every answer has come,
 // then closes it, which ends the server.
 func runSession(t *testing.T, answers int, args ...string) (code int, stdout, stderr string) {
+	t.Helper()
+	return runSessionWith(t, session, answers, args...)
+}
+
+func runSessionWith(t *testing.T, messages string, answers int, args ...string) (code int, stdout, stderr string) {
 	t.Helper()
 	in, client := io.Pipe()
 	var out, errOut syncBuffer
 	app := New("1.2.3", in, &out, &errOut)
 	exit := make(chan int, 1)
 	go func() { exit <- app.Run(args) }()
-	go func() { _, _ = io.WriteString(client, session) }()
+	go func() { _, _ = io.WriteString(client, messages) }()
 
 	deadline := time.After(10 * time.Second)
 	for strings.Count(out.String(), "\n") < answers {
@@ -97,7 +113,8 @@ func TestMCPHelp(t *testing.T) {
 		t.Fatalf("code %d, stderr %q", code, errOut)
 	}
 	for _, want := range []string{"usage: dkcp mcp", "-manifest", "-transport", "-listen", "-agent-only",
-		"-sensitivity-max", "-bearer-token-env", "-bearer-token-file", "-require-trusted", "not access control"} {
+		"-sensitivity-max", "-bearer-token-env", "-bearer-token-file", "-require-trusted", "not access control",
+		"-allowlist", "-origin", "-allow-derived-origin", "-scorer", "-usage-log", "-usage-log-text", "KCP_USAGE_DB"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("the help text lacks %q:\n%s", want, out)
 		}
@@ -105,24 +122,6 @@ func TestMCPHelp(t *testing.T) {
 	// No flag takes the token itself: it would show in the process list.
 	if regexp.MustCompile(`(?m)^\s+-(bearer-)?token(\s|$)`).MatchString(out) {
 		t.Errorf("a flag takes the bearer token as its value:\n%s", out)
-	}
-}
-
-func TestMCPIsNotAvailableYet(t *testing.T) {
-	// The code is what a program matches: it is the code of a StartError,
-	// and it ends the line on standard error.
-	_, err := openCatalog(context.Background(), "knowledge.yaml")
-	var start *mcpserver.StartError
-	if !errors.As(err, &start) || start.Code != mcpserver.CodeCatalogNotAvailable {
-		t.Fatalf("openCatalog: %v, want a StartError with the code %s", err, mcpserver.CodeCatalogNotAvailable)
-	}
-	if mcpserver.CodeCatalogNotAvailable != "catalog_not_available" {
-		t.Errorf("the code changed to %q; codes are stable", mcpserver.CodeCatalogNotAvailable)
-	}
-
-	code, out, errOut := run(t, "mcp")
-	if code != ExitUsage || out != "" || !strings.HasPrefix(errOut, "dkcp mcp: ") || !strings.HasSuffix(errOut, " [catalog_not_available]\n") {
-		t.Errorf("code %d, stdout %q, stderr %q", code, out, errOut)
 	}
 }
 
@@ -148,6 +147,9 @@ func TestMCPUsageErrors(t *testing.T) {
 		{"an unknown ceiling", []string{"--sensitivity-max", "secret"}, "sensitivity"},
 		{"a call timeout of zero", []string{"--call-timeout", "0s"}, "--call-timeout must be above zero [usage_error]"},
 		{"a content limit above any answer", []string{"--max-content-bytes", "17000000"}, mcpserver.CodeConfigInvalid},
+		{"an empty origin", []string{"--origin", ""}, "--origin is empty"},
+		{"an empty allowlist path", []string{"--allowlist="}, "--allowlist is empty"},
+		{"query text without the usage log", []string{"--usage-log-text"}, "needs --usage-log"},
 		{"a content limit of zero", []string{"--max-content-bytes", "0"}, "--max-content-bytes"},
 		{"an address that is not loopback, without a token", []string{"--transport", "http", "--listen", "0.0.0.0:8000"}, mcpserver.CodeBearerTokenRequired},
 		{"every interface, without a token", []string{"--transport", "http", "--listen", ":8000"}, mcpserver.CodeBearerTokenRequired},
@@ -410,7 +412,7 @@ func TestArgumentsCannotForgeALine(t *testing.T) {
 func TestNilStartErrorIsReported(t *testing.T) {
 	old := openCatalog
 	t.Cleanup(func() { openCatalog = old })
-	openCatalog = func(context.Context, string) (mcpserver.Catalog, error) {
+	openCatalog = func(context.Context, string, catalog.Options) (mcpserver.Catalog, error) {
 		var none *mcpserver.StartError
 		return nil, none
 	}

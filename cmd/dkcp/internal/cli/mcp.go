@@ -9,11 +9,19 @@ import (
 	"net"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"syscall"
+	"time"
 
+	"github.com/descoped/dkcp/cmd/dkcp/internal/catalog"
 	"github.com/descoped/dkcp/cmd/dkcp/internal/mcpserver"
+	"github.com/descoped/dkcp/cmd/dkcp/internal/terms"
+	"github.com/descoped/dkcp/cmd/dkcp/internal/usage"
+	"github.com/descoped/dkcp/diag"
+	"github.com/descoped/dkcp/query"
+	"github.com/descoped/dkcp/trust"
 )
 
 // defaultManifest is the manifest served when none is named, as in the
@@ -23,19 +31,20 @@ const defaultManifest = "knowledge.yaml"
 // maxTokenFileBytes bounds the read of a bearer token file.
 const maxTokenFileBytes = 8 << 10
 
-// errCatalogNotAvailable is what openCatalog returns until the manifest
-// parser and the query engine exist. A program matches its code,
-// mcpserver.CodeCatalogNotAvailable, not its message.
-var errCatalogNotAvailable = &mcpserver.StartError{
-	Code:    mcpserver.CodeCatalogNotAvailable,
-	Message: "serving a manifest is not available yet: this build has no manifest parser and no query engine",
-}
+// usageBusyTimeout is how long the usage log may wait for another process's
+// lock on its database. It is short because a client waits for the server to
+// start.
+const usageBusyTimeout = time.Second
 
-// openCatalog opens the manifest at path as the catalog the server reads.
-// It is a variable so that the real constructor replaces it in one place,
-// and a test can put a catalog in.
-var openCatalog = func(ctx context.Context, path string) (mcpserver.Catalog, error) {
-	return nil, errCatalogNotAvailable
+// openCatalog opens the manifest at path as the catalog the server reads. A
+// test puts another catalog in.
+var openCatalog = func(ctx context.Context, path string, opts catalog.Options) (mcpserver.Catalog, error) {
+	c, err := catalog.Open(ctx, path, opts)
+	if err != nil {
+		// Not c: a nil *catalog.Catalog in the interface would not be nil.
+		return nil, err
+	}
+	return c, nil
 }
 
 // serveContext returns the context that ends the server: it is cancelled
@@ -82,6 +91,12 @@ func runMCP(app *App, fs *flag.FlagSet, args []string) int {
 		attestation = fs.Bool("accept-attestation", false, "serve access: restricted units to a client that sends any attestation argument; the value is not verified, so this is a protocol step and not access control")
 		tokenEnv    = fs.String("bearer-token-env", "", "name of the environment variable that holds the bearer token of the HTTP transport")
 		tokenFile   = fs.String("bearer-token-file", "", "path of the file that holds the bearer token of the HTTP transport. Keep it readable by its owner only: on Unix the command warns when it is not; on Windows it cannot tell, so protect the file with an ACL")
+		allowlist   = fs.String("allowlist", "", "path of your allowlist of signing keys (default ~/.kcp/"+trust.AllowlistFileName+", if it exists). A file named here must exist")
+		origin      = fs.String("origin", "", "where the manifest comes from, such as github.com/Acme/lib; the scopes of the allowlist are compared with it (default: the remote named origin in the checkout's .git/config, which counts as weaker evidence)")
+		derived     = fs.Bool("allow-derived-origin", false, "let an origin read from the checkout satisfy a scope for the tier trusted; whoever made the directory controls that value")
+		scorer      = fs.String("scorer", terms.ScorerAuto, "how search terms are matched: "+query.ScorerGuarded+" matches short words as whole words, "+query.ScorerBaseline+" is the text of the specification, "+terms.ScorerAuto+" uses guarded for a question and baseline for explicit terms")
+		usageLog    = fs.Bool("usage-log", false, "record searches and units read in the local usage database that dkcp stats reads (default: on when $"+usage.EnvPath+" is set, which also names the file; else ~/.kcp/usage.db)")
+		usageText   = fs.Bool("usage-log-text", false, "store the text of each search in the usage database, not a keyed hash of it")
 		origins     listFlag
 		hosts       listFlag
 	)
@@ -95,13 +110,13 @@ func runMCP(app *App, fs *flag.FlagSet, args []string) int {
 		return exit
 	}
 	fail := func(r *refusal) int { return app.fail("mcp", false, r) }
-	usage := func(format string, a ...any) int { return fail(refuse(ExitUsage, CodeUsage, format, a...)) }
+	usageError := func(format string, a ...any) int { return fail(refuse(ExitUsage, CodeUsage, format, a...)) }
 	path := defaultManifest
 	switch {
 	case len(positional) > 1:
-		return usage("one manifest at most, got %d", len(positional))
+		return usageError("one manifest at most, got %d", len(positional))
 	case len(positional) == 1 && *manifest != "":
-		return usage("the manifest is given twice: as an argument and with --manifest")
+		return usageError("the manifest is given twice: as an argument and with --manifest")
 	case len(positional) == 1:
 		path = positional[0]
 	case *manifest != "":
@@ -124,24 +139,36 @@ func runMCP(app *App, fs *flag.FlagSet, args []string) int {
 		cfg.Credential = mcpserver.CredentialPresented
 	}
 	if *maxBytes <= 0 {
-		return usage("--max-content-bytes must be above zero")
+		return usageError("--max-content-bytes must be above zero")
 	}
 	if *callTimeout <= 0 {
-		return usage("--call-timeout must be above zero")
+		return usageError("--call-timeout must be above zero")
+	}
+	given := setFlags(fs)
+	// An empty value is most likely a variable that is not set. Reading it as
+	// "not given" would trust something else than the operator asked for.
+	for _, name := range []string{"allowlist", "origin"} {
+		if given[name] && fs.Lookup(name).Value.String() == "" {
+			return usageError("--%s is empty", name)
+		}
+	}
+	record := *usageLog || !given["usage-log"] && os.Getenv(usage.EnvPath) != ""
+	if *usageText && !record {
+		return usageError("--usage-log-text needs --usage-log")
 	}
 
 	var httpCfg mcpserver.HTTPConfig
 	switch *transport {
 	case "stdio":
 		if *listen != "" || *port != 0 || *tokenEnv != "" || *tokenFile != "" || len(origins) > 0 || len(hosts) > 0 {
-			return usage("--listen, --port, --bearer-token-env, --bearer-token-file, --allow-origin and --allow-host need --transport http")
+			return usageError("--listen, --port, --bearer-token-env, --bearer-token-file, --allow-origin and --allow-host need --transport http")
 		}
 	case "http":
 		switch {
 		case *listen != "" && *port != 0:
-			return usage("give --listen or --port, not both")
+			return usageError("give --listen or --port, not both")
 		case *port < 0 || *port > 65535:
-			return usage("--port must be 1 to 65535")
+			return usageError("--port must be 1 to 65535")
 		case *port != 0:
 			httpCfg.Listen = net.JoinHostPort("127.0.0.1", strconv.Itoa(*port))
 		default:
@@ -155,17 +182,46 @@ func runMCP(app *App, fs *flag.FlagSet, args []string) int {
 		httpCfg.AllowedOrigins = origins
 		httpCfg.AllowedHosts = hosts
 	default:
-		return usage("unknown transport %q: stdio or http", *transport)
+		return usageError("unknown transport %q: stdio or http", *transport)
 	}
 
 	ctx, stop := serveContext()
 	defer stop()
 
-	catalog, err := openCatalog(ctx, path)
+	recorder := openRecorder(ctx, app, record, !*usageText)
+	// Closing writes what is still in the queue.
+	defer func() {
+		if err := recorder.Close(); err != nil {
+			app.warn("mcp", string(usage.CodeOf(err)), "%v", err)
+		}
+	}()
+	opts := catalog.Options{
+		Allowlist:          *allowlist,
+		Origin:             *origin,
+		AllowDerivedOrigin: *derived,
+		Scorer:             *scorer,
+		Recorder:           recorder,
+		Logger:             cfg.Logger,
+	}
+	if opts.Allowlist == "" {
+		home, err := os.UserHomeDir()
+		if err != nil {
+			return usageError("there is no home directory to read the allowlist from; name it with --allowlist: %v", err)
+		}
+		opts.Allowlist = filepath.Join(home, ".kcp", trust.AllowlistFileName)
+		opts.AllowlistOptional = true
+	}
+	cat, err := openCatalog(ctx, path, opts)
 	if err != nil {
 		return startFailure(app, err)
 	}
-	srv, err := mcpserver.New(ctx, catalog, cfg)
+	if c, ok := cat.(*catalog.Catalog); ok {
+		defer c.Close()
+		for _, w := range c.Warnings() {
+			app.warn("mcp", w.Code, "%s", w.Message)
+		}
+	}
+	srv, err := mcpserver.New(ctx, cat, cfg)
 	if err != nil {
 		return startFailure(app, err)
 	}
@@ -202,11 +258,32 @@ func startFailure(app *App, err error) int {
 	var start *mcpserver.StartError
 	if errors.As(err, &start) && start != nil {
 		r.code, r.message = start.Code, strings.TrimPrefix(start.Error(), start.Code+": ")
-		if start.Code == mcpserver.CodeManifestRefused || start.Code == mcpserver.CodeManifestUntrusted {
+		switch start.Code {
+		case mcpserver.CodeManifestRefused, mcpserver.CodeManifestUntrusted,
+			catalog.CodeManifestInvalid, string(diag.TooLarge):
 			r.exit = ExitFindings
 		}
 	}
 	return app.fail("mcp", false, r)
+}
+
+// openRecorder returns the recorder of the usage log, which stores nothing
+// when record is false. A usage log that cannot be opened does not keep the
+// server from serving: it is reported and the server records nothing.
+func openRecorder(ctx context.Context, app *App, record, hash bool) usage.Recorder {
+	if !record {
+		return usage.Nop{}
+	}
+	path, err := usage.DefaultPath()
+	if err == nil {
+		var r usage.Recorder
+		r, err = usage.New(ctx, usage.Config{Enabled: true, Path: path, HashQueries: hash, BusyTimeout: usageBusyTimeout})
+		if err == nil {
+			return r
+		}
+	}
+	app.warn("mcp", string(usage.CodeOf(err)), "the usage log is off: %v", err)
+	return usage.Nop{}
 }
 
 // tokenText strips one line break, LF or CR LF, from the end of a token's

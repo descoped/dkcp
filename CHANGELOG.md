@@ -59,8 +59,7 @@ All notable changes to this project are recorded here. The format follows
 - The proposed validation pairs are run by the conformance tests.
 - `dkcp mcp`: an MCP server over stdio and streamable HTTP, with the resources and tools of `kcp-mcp`
   (`search_knowledge`, `get_unit`, `list_manifests`). One gate decides on every path what a client may see. HTTP
-  listens on loopback by default and binds no other address without a bearer token. The command does not serve a
-  manifest yet: it waits for the manifest parser and the query engine.
+  listens on loopback by default and binds no other address without a bearer token.
   A unit a gate hides has no id, alias or resource URI. `list_manifests` shows no text of a refused manifest.
   Lists and resource reads are marked `cacheScope: private`. On Windows the mode of the bearer token file is not
   checked; protect it with an ACL.
@@ -90,9 +89,27 @@ All notable changes to this project are recorded here. The format follows
 - Model tests and fuzz targets that compare `integrity`, `temporal` and `federation/netguard` with a second,
   independent statement of their rules.
 - The usage log: a SQLite recorder (`cmd/dkcp/internal/usage`) that writes the database the reference programs
-  write (`~/.kcp/usage.db` or `KCP_USAGE_DB`). It is not yet wired to `dkcp mcp`: no command records events today.
+  write (`~/.kcp/usage.db` or `KCP_USAGE_DB`). `dkcp mcp` records with it when it is asked to.
   A new file is readable by its owner only; queries can be stored as a keyed hash. Several servers can open one
   database at the same moment; an opening that cannot get the lock in time fails with `usage_database_busy`.
+- `dkcp mcp` serves a manifest from disk. It validates the manifest and judges its signature once, at the start:
+  one with an error (`manifest_invalid`) or with the trust tier `failed` (`manifest_refused`) is not served. The
+  content of a unit is read and hashed at each request. New flags: `--allowlist` (default
+  `~/.kcp/trusted-keys.yaml`), `--origin`, `--allow-derived-origin`, `--scorer`, `--usage-log` and `--usage-log-text`.
+- `dkcp mcp` logs a change of the manifest, its envelope or the allowlist once (`manifest_changed`,
+  `envelope_changed`, `allowlist_changed`) and keeps serving the version it judged until a restart.
+- `dkcp mcp` does not resolve `composition` or `manifests` yet. It serves the manifest's own units and reports
+  `composition_not_resolved` or `federation_not_resolved` at the start, as a warning of `list_manifests` and in the
+  manifest index. `search_knowledge` warns of a composition too, as `dkcp query` does.
+- `dkcp mcp` names why the content of a unit is refused: the client gets the code, such as `content_hash_mismatch`,
+  `content_not_found` or `kind_requires_grant`, and no path. Every one of them was `content_unavailable`.
+- `dkcp mcp` shows the warnings of the query engine, such as `manifest_not_for_match`, in the answer of
+  `search_knowledge`, with the unit and the field. `budget_estimate_missing` replaces `budget_inexact`, which said the
+  same.
+- `dkcp query` and `dkcp mcp` turn a question into terms and choose the default scorer by one rule. A question
+  without a search term, such as `"?!"`, is refused by the server too (`no_search_term`); it matched every unit.
+- `dkcp mcp` can record searches and units read in the usage log. It is off by default; `--usage-log` or `KCP_USAGE_DB`
+  turns it on, and queries are stored as a keyed hash.
 - `dkcp stats`: reads a usage database (`--db`, `--days`, `--since`, `--project`, `--json`), today one written by
   the reference programs. Its numbers equal those of the reference `kcp stats` on the same file. A period that
   does not fit (more than 106751 days, or a start before the year 1) is refused with `stats_period_invalid`. A

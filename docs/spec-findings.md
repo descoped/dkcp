@@ -1514,7 +1514,7 @@ an expected code per fixture would close that.
 
 ---
 
-## 14. Serving a manifest over MCP (M0 to M29)
+## 14. Serving a manifest over MCP (M0 to M29, MC1 to MC8)
 
 Found while writing the MCP server (`cmd/dkcp/internal/mcpserver`). The full evidence, the list of deliberate
 differences from the reference server `kcp-mcp`, and notes on the Go SDK are in
@@ -1585,7 +1585,32 @@ size, result count and query length; the order in which `content_type`, `format`
 MIME type.
 
 **Fixtures.** None yet in `conformance/proposed/`: a serving fixture is a manifest plus the expected answer on
-each path, and needs the real catalog. The rows of `TestGateTable` are the cases and move there with it.
+each path. The real catalog exists now; the format of such a fixture does not. The rows of `TestGateTable` are the
+cases. The serving fixtures of upstream and the proposed trust cases run through the server
+(`TestServingFixturesThroughTheServer`).
+
+### Serving a manifest from disk (MC1 to MC8)
+
+Found while connecting the server to manifests on disk (`cmd/dkcp/internal/catalog`). The evidence, the tests and
+the decisions that are not about the specification are in [`findings-inbox/catalog.md`](findings-inbox/catalog.md).
+
+| # | Finding | Resolution in dkcp | Relation |
+|---|---|---|---|
+| MC1 | `SPEC.md` says what a parser rejects (`:3695`) and nothing about a server: whether a manifest with any other error is served. The serving fixtures state `server_startup` for the trust tier only, and three of dkcp's own proposed cases state `ok` for a manifest that does not validate | A manifest with a validation error is not served (`manifest_invalid`). A unit whose file is missing (`:3668`) or has another hash is no such error: that unit alone is refused when it is read | extends C5 |
+| MC2 | Nothing says what a server does when the manifest, its envelope or the allowlist changes while it runs. C12 (`:3501`) covers the content of a unit only | The version that was judged is served until a restart. A change is noticed at the next request and logged once (`manifest_changed`, `envelope_changed`, `allowlist_changed`). A unit whose bytes no longer have the declared hash is refused | new, priority 2 |
+| MC3 | "The git remote named `origin`" from "the checkout's `.git/config`" (`:4542`, `:4554`) leaves open: a manifest below the top of the checkout, a linked worktree and a submodule (where `.git` is a file), an `include`, `insteadOf`, a remote with two URLs | The file is read and no program is run. The search goes up to the top of the checkout; a `.git` file and `commondir` are followed; the first URL counts; `insteadOf` is not applied. A configuration that cannot be read, or that includes another file, gives no origin, and refuses the manifest when the allowlist has a scope | extends TR5, TR6 |
+| MC4 | "Resolution MUST complete before trust tiering" (`:1237`) and "parsers MUST load from that path" (`:761`, a `local_mirror` that exists) leave no word for a server that serves one manifest and resolves neither. A client cannot see that units are missing | The manifest's own units are served, which no override or exclude can change, because local units win. `composition_not_resolved` and `federation_not_resolved` are reported at the start, as warnings of `list_manifests` and in the manifest index; `search_knowledge` warns of a composition | extends section 7 |
+| MC5 | A unit is not selected when its successor is "active as of the evaluation date and audience/access-eligible" (`:3563-3565`). Whether a successor that a gate of the server hides counts is not said. If it does, a search that returns nothing tells that the hidden unit exists | The query engine is given the candidates only. A hidden successor supersedes nothing, takes no place under a limit and no tokens of a budget | extends M1, Q6 |
+| MC6 | "A canonical `id` always wins over any alias" (`:1717`). When the unit with that id is hidden, an alias equal to it can come back as `matched_alias`, or resolve to another unit than the text says | An alias that is the id of any unit of the manifest is not used, hidden or not | extends M27 |
+| MC7 | §17 has one event for a read, `get_unit` (`:4869`), and MCP has two ways to read: the tool and `resources/read` | Both are recorded as `get_unit`, after the content was read, under the canonical id | extends U13 |
+| MC8 | A unit whose content can never be served (its file is missing or has another hash, its kind needs a grant the tier does not allow) is still a search result. §4.21.2 fails the unit at render time and says nothing about a server's listing | It is listed and found; the read is refused. Checking the hash of every unit at every search reads the whole tree | new, priority 3 |
+
+**Proposed spec changes.** (1) §7: "a server MUST NOT serve a manifest that a parser must reject; whether it serves
+one with another error is its own choice, and it says so". (2) §16.2: a server serves the version it judged, and
+judges again before it serves another. (3) §16.2: where `.git/config` is looked for, and that a configuration
+that cannot be read is not the same as no origin. (4) §3.6 and §3.11: a server that does not resolve them says so
+in its answers, with a code. (5) §4.22: a successor that the consumer may not see does not supersede.
+(6) §4.2a: an alias equal to an id is ignored also when the unit with that id is hidden.
 
 ---
 

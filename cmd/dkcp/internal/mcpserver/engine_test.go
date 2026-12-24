@@ -3,6 +3,8 @@ package mcpserver
 import (
 	"context"
 	"encoding/json"
+	"errors"
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -255,22 +257,143 @@ func indexTier(t *testing.T, text, id string) string {
 	return ""
 }
 
-// TestEngineWordsHoldEveryQueryCode compares engineWords with the codes the
-// query package declares. A code that is missing there would be blanked when
-// a hidden unit has it as its id, and so tell that the unit exists. The
-// reasons of a match are checked elsewhere, against a list of their own.
-func TestEngineWordsHoldEveryQueryCode(t *testing.T) {
-	n := 0
-	for _, e := range codes.All() {
-		if e.Package != "query" || strings.HasPrefix(e.Name, "Reason") {
-			continue
+// TestEveryCodeIsShownUnchanged gives the client every code of dkcp as an
+// exclusion, as an error and as a warning, also when a hidden unit has the code
+// as its id: a code that is blanked then would tell that the unit exists. The
+// list is generated, so a new code of the query package is in it.
+func TestEveryCodeIsShownUnchanged(t *testing.T) {
+	for _, hiddenUnits := range []bool{false, true} {
+		f := newFake("Codes")
+		f.add("", agentUnit("u"), "")
+		var all []string
+		for _, e := range codes.All() {
+			if slices.Contains(all, e.Code) {
+				continue
+			}
+			all = append(all, e.Code)
+			if hiddenUnits {
+				hidden := agentUnit(e.Code)
+				hidden.Audience = []string{"human"}
+				f.add("", hidden, "")
+			}
 		}
-		n++
-		if !engineWords[e.Code] {
-			t.Errorf("engineWords does not have %s", e.Code)
+		cat := &answering{fakeCatalog: f}
+		cfg := testConfig()
+		cfg.AgentOnly = true
+		cs := connect(t, cat, cfg)
+		ref := UnitRef{Unit: "u"}
+
+		cat.answer = func(SearchRequest) (SearchResponse, error) {
+			var resp SearchResponse
+			for _, code := range all {
+				resp.Warnings = append(resp.Warnings, CatalogWarning{Code: code, Message: "secret", Ref: ref})
+			}
+			return resp, nil
+		}
+		var out SearchOutput
+		text := raw(t, call(t, cs, ToolSearch, map[string]any{}, &out))
+		var got []string
+		for _, w := range out.Warnings {
+			got = append(got, w.Code)
+			if w.Message == "" || w.UnitID != "u" {
+				t.Errorf("warning %+v", w)
+			}
+		}
+		if !slices.Equal(got, all) || strings.Contains(text, `"secret"`) {
+			t.Errorf("hidden units %v: %d warnings of %d", hiddenUnits, len(got), len(all))
+		}
+		for _, code := range all {
+			cat.answer = func(SearchRequest) (SearchResponse, error) {
+				return SearchResponse{Excluded: []Exclusion{{Ref: ref, Code: code}}}, nil
+			}
+			out = SearchOutput{}
+			if call(t, cs, ToolSearch, map[string]any{}, &out); len(out.Excluded) != 1 || out.Excluded[0].Code != code {
+				t.Errorf("hidden units %v: the exclusion %s is %+v", hiddenUnits, code, out.Excluded)
+			}
 		}
 	}
-	if n == 0 {
-		t.Error("the list of codes has none of the query package")
+}
+
+// TestWarningsAreChecked: a warning about a unit that is no candidate is not
+// shown, a text of the catalog never is, and an unknown code passes when it
+// has the form of a code.
+func TestWarningsAreChecked(t *testing.T) {
+	f := newFake("Warnings")
+	hidden := agentUnit("secret-unit")
+	hidden.Audience = []string{"human"}
+	f.add("", hidden, "")
+	f.add("", agentUnit("u"), "")
+	f.manifests[0].Warnings = []CatalogWarning{{Code: "composition_not_resolved", Message: "secret", Ref: UnitRef{Unit: "secret-unit"}}}
+	f.source(Manifest{ID: "src", Trust: Trust{Tier: TierUnsigned}, Warnings: []CatalogWarning{{Code: "federation_not_resolved"}}})
+	f.source(Manifest{ID: "bad", Trust: Trust{Tier: TierFailed}, Warnings: []CatalogWarning{{Code: "manifest_changed"}}})
+	cat := &answering{fakeCatalog: f}
+	cat.answer = func(SearchRequest) (SearchResponse, error) {
+		return SearchResponse{Warnings: []CatalogWarning{
+			{Code: "a_new_code", Message: "secret", Ref: UnitRef{Unit: "u"}},
+			{Code: "a_new_code", Message: "again", Ref: UnitRef{Unit: "u"}},
+			{Code: "a_new_code", Message: "secret"},
+			{Code: "temporal_superseded_cycle", Ref: UnitRef{Unit: "secret-unit"}},
+			{Code: "secret-unit"}, {Code: "Not a code"}, {},
+		}}, nil
+	}
+	cfg := testConfig()
+	cfg.AgentOnly = true
+	cs := connect(t, cat, cfg)
+
+	const general = "the catalog reports this code"
+	var search SearchOutput
+	text := raw(t, call(t, cs, ToolSearch, map[string]any{}, &search))
+	want := []Warning{{Code: "a_new_code", Message: general, UnitID: "u"}, {Code: "a_new_code", Message: general}}
+	if !slices.Equal(search.Warnings, want) || strings.Contains(text, "secret") {
+		t.Errorf("search: %s", text)
+	}
+
+	var list ManifestsOutput
+	text = raw(t, call(t, cs, ToolListManifests, map[string]any{}, &list))
+	var got []string
+	for _, w := range list.Warnings {
+		got = append(got, w.SourceManifest+"/"+w.Code+"/"+w.UnitID)
+	}
+	if !slices.Equal(got, []string{"/composition_not_resolved/", "src/federation_not_resolved/"}) || strings.Contains(text, "secret") {
+		t.Errorf("list_manifests: %v: %s", got, text)
+	}
+	index, err := cs.ReadResource(context.Background(), &mcp.ReadResourceParams{URI: "knowledge://warnings/manifest"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if text := index.Contents[0].Text; !strings.Contains(text, "composition_not_resolved") || strings.Contains(text, "secret") {
+		t.Errorf("the manifest index: %s", text)
+	}
+}
+
+// TestReadCodesAreChecked: the code of an *Error that Read returns reaches the
+// client when it is a code of dkcp, and no text of the error ever does.
+func TestReadCodesAreChecked(t *testing.T) {
+	f := newFake("Read")
+	f.add("", agentUnit("u"), "bytes")
+	cs := connect(t, f, testConfig())
+	ref := UnitRef{Unit: "u"}
+	for code := range readMessages {
+		if len(codes.Lookup(code)) == 0 {
+			t.Errorf("readMessages has %s, which is no code", code)
+		}
+	}
+	for _, tt := range []struct {
+		err  error
+		want string
+	}{
+		{&Error{Code: "content_hash_mismatch", Message: "/secret/path"}, "content_hash_mismatch"},
+		{&Error{Code: "kind_requires_grant", Message: "/secret/path"}, "kind_requires_grant"},
+		{fmt.Errorf("/secret/path: %w", &Error{Code: "content_unreadable"}), "content_unreadable"},
+		{&Error{Code: "secret_code", Message: "/secret/path"}, CodeContentUnavailable},
+		{&Error{}, CodeContentUnavailable},
+		{errors.New("open /secret/path: permission denied"), CodeContentUnavailable},
+	} {
+		f.readErr[ref] = tt.err
+		var out UnitOutput
+		text := raw(t, call(t, cs, ToolGetUnit, map[string]any{"unit_id": "u"}, &out))
+		if out.Error == nil || out.Error.Code != tt.want || out.Error.Message == "" || strings.Contains(text, "secret") {
+			t.Errorf("%v: %s, want %s", tt.err, text, tt.want)
+		}
 	}
 }

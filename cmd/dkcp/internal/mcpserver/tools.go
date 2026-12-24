@@ -268,15 +268,10 @@ func (s *Server) handleSearch(ctx context.Context, req *mcp.CallToolRequest) (*m
 	for _, ref := range found.loadOrder {
 		out.LoadOrder = append(out.LoadOrder, ref.Unit)
 	}
+	out.Warnings = append(out.Warnings, found.warnings...)
 	if sreq.MaxTokenBudget != nil {
 		exact := !found.budgetInexact
 		out.BudgetExact = &exact
-		if !exact {
-			out.Warnings = append(out.Warnings, Warning{
-				Code:    WarnBudgetInexact,
-				Message: "a result has no token estimate, so the total may be above the budget",
-			})
-		}
 	}
 
 	texts := append([]string{mustJSON(out.Results, true)}, warningsText(out.Warnings)...)
@@ -420,6 +415,7 @@ func (s *Server) handleListManifests(_ context.Context, req *mcp.CallToolRequest
 			sm.Served, sm.Refusal = false, r.Code
 		} else {
 			sm.Project = m.Project
+			out.Warnings = append(out.Warnings, s.gate.manifestWarnings(m)...)
 		}
 		out.Served = append(out.Served, sm)
 	}

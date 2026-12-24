@@ -196,6 +196,7 @@ func cloneManifest(m *Manifest) Manifest {
 		c.Federation[i].Temporal = clonePointer(c.Federation[i].Temporal)
 	}
 	c.Relationships = slices.Clone(m.Relationships)
+	c.Warnings = slices.Clone(m.Warnings)
 	return c
 }
 

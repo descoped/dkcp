@@ -90,9 +90,6 @@ const (
 // CodeManifestUntrusted. The last three are also the code of a federation
 // source that is not served while the server runs.
 const (
-	// CodeCatalogNotAvailable means the build has no catalog to serve: no
-	// manifest parser and no query engine.
-	CodeCatalogNotAvailable = "catalog_not_available"
 	// CodeConfigInvalid means a value of the Config is not usable.
 	CodeConfigInvalid = "config_invalid"
 	// CodeCatalogFailed means the catalog returned an error, gave no answer
@@ -165,9 +162,6 @@ const (
 	// WarnUnknownArgument says the client sent an argument the tool does not
 	// declare; it was ignored.
 	WarnUnknownArgument = "unknown_argument"
-	// WarnBudgetInexact says a token budget was applied to at least one unit
-	// without a token estimate.
-	WarnBudgetInexact = "budget_inexact"
 	// WarnSourceTrustLower says a unit is from a manifest whose trust tier is
 	// below that of the primary manifest.
 	WarnSourceTrustLower = "source_trust_lower"

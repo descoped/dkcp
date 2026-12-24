@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/descoped/dkcp/cmd/dkcp/internal/terms"
 	"github.com/descoped/dkcp/cmd/dkcp/internal/usage"
 	"github.com/descoped/dkcp/diag"
 	"github.com/descoped/dkcp/integrity"
@@ -123,9 +124,9 @@ func TestExitCodeRule(t *testing.T) {
 	add("query: a symbolic link to nothing as the manifest", cannot, CodeFileUnreadable, "query", "--manifest", "dangling", "deploy")
 	add("query: a manifest the reader refuses", cannot, CodeManifestInvalid, "query", "--manifest", "bad.yaml", "deploy")
 	add("query: a question and --term", cannot, CodeUsage, "query", "--term", "deploy", "deploy")
-	add("query: an empty question", cannot, CodeNoSearchTerm, "query", "")
-	add("query: a question of punctuation", cannot, CodeNoSearchTerm, "query", "???")
-	add("query: an empty term", cannot, CodeNoSearchTerm, "query", "--term", "")
+	add("query: an empty question", cannot, terms.CodeNoSearchTerm, "query", "")
+	add("query: a question of punctuation", cannot, terms.CodeNoSearchTerm, "query", "???")
+	add("query: an empty term", cannot, terms.CodeNoSearchTerm, "query", "--term", "")
 	add("query: a time that is none", cannot, CodeTimeInvalid, "query", "--now", "yesterday", "deploy")
 	add("query: a question over the limit", cannot, query.CodeQuestionTooLong, "query", strings.Repeat("word ", 2000))
 	add("query: a term over the limit", cannot, query.CodeTermTooLong, "query", "--term", strings.Repeat("a", 300))

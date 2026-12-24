@@ -7,6 +7,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/descoped/dkcp/cmd/dkcp/internal/catalog"
+	"github.com/descoped/dkcp/cmd/dkcp/internal/terms"
 	"github.com/descoped/dkcp/diag"
 	"github.com/descoped/dkcp/manifest"
 	"github.com/descoped/dkcp/query"
@@ -81,9 +83,9 @@ func newQueryCommand(now func() time.Time) *Command {
 }
 
 func runQuery(app *App, fs *flag.FlagSet, args []string, now func() time.Time) int {
-	var terms, capabilities listFlag
+	var given, capabilities listFlag
 	path := fs.String("manifest", defaultManifest, "the manifest `file`")
-	fs.Var(&terms, "term", "a search `term`, used as given in place of a question; may be repeated")
+	fs.Var(&given, "term", "a search `term`, used as given in place of a question; may be repeated")
 	scorer := fs.String("scorer", "", "the `scorer`: guarded or baseline (default: guarded for a question, baseline for --term)")
 	audience := fs.String("audience", "", "only units whose audience has this `value`, such as agent or developer")
 	scope := fs.String("scope", "", "only units with this `scope`: global, project or module")
@@ -161,7 +163,7 @@ func runQuery(app *App, fs *flag.FlagSet, args []string, now func() time.Time) i
 			}
 		}
 	}
-	if r := searchTerms(&req, positional, terms); r != nil {
+	if r := searchTerms(&req, positional, given); r != nil {
 		return out.refuse(r, nil)
 	}
 
@@ -189,39 +191,21 @@ func runQuery(app *App, fs *flag.FlagSet, args []string, now func() time.Time) i
 }
 
 // searchTerms puts the terms and the scorer into the request: the words of
-// the question, or the terms given with --term.
-//
-// The default scorer depends on where the terms come from (finding Q1 in
-// docs/spec-findings.md, measured on 30 questions): for the words of a
-// question the guarded scorer puts an expected unit first for 28 and the
-// baseline for 23, and by the baseline's substring rule 345 of 570 pairs of
-// a question and a not_for entry fire, against 43 (finding Q9). Explicit
-// terms get the baseline, the text of the specification, so that the answer
-// can be compared with that of another implementation.
-func searchTerms(req *query.Request, question, terms []string) *refusal {
-	scorer := query.ScorerBaseline
+// the question, or the terms given with --term, by the rule of package terms.
+func searchTerms(req *query.Request, question, explicit []string) *refusal {
+	var asked *string
 	switch {
-	case len(question) > 0 && len(terms) > 0:
+	case len(question) > 0 && len(explicit) > 0:
 		return refuse(ExitUsage, CodeUsage, "give a question or --term, not both")
 	case len(question) > 0:
-		scorer = query.ScorerGuarded
-		words, err := query.SplitQuestion(strings.Join(question, " "))
-		if err != nil {
-			return refuse(ExitUsage, err.Code, "%s", err.Message)
-		}
-		req.Terms = words
-	default:
-		for _, term := range terms {
-			if term != "" {
-				req.Terms = append(req.Terms, term)
-			}
-		}
+		text := strings.Join(question, " ")
+		asked = &text
 	}
-	if len(req.Terms) == 0 && len(question)+len(terms) > 0 {
-		// The engine would answer a request without terms with every unit,
-		// and that is not the answer to a question that was lost.
-		return refuse(ExitUsage, CodeNoSearchTerm, "there is no search term in what was given; leave it out to list every unit that passes the filters")
+	words, scorer, refused := terms.Of(asked, explicit)
+	if refused != nil {
+		return refuse(ExitUsage, refused.Code, "%s", refused.Message)
 	}
+	req.Terms = words
 	if req.Scorer == "" {
 		req.Scorer = scorer
 	}
@@ -231,24 +215,23 @@ func searchTerms(req *query.Request, question, terms []string) *refusal {
 // compositionNotResolved returns the warning for a manifest that includes
 // others. Their units are part of the composed manifest (SPEC §3.11) and
 // the engine is given this file only, so an answer from it can miss a unit
-// and must say so. Overrides and excludes change included units only: local
-// units are merged last and win.
+// and must say so.
 func compositionNotResolved(m *manifest.Manifest) (diag.Diagnostic, bool) {
 	includes := m.Composition.Value().Includes
 	n := len(includes.Value()) + includes.Dropped()
 	line, column := includes.Pos()
 	switch {
+	case !catalog.Includes(m):
+		return diag.Diagnostic{}, false
 	case m.Composition.IsInvalid():
 		line, column = m.Composition.Pos()
-	case n == 0 && !includes.IsInvalid():
-		return diag.Diagnostic{}, false
 	}
 	what := "other manifests"
 	if n > 0 {
 		what = plural(n, "other manifest")
 	}
 	return diag.Diagnostic{
-		Code:     CodeCompositionNotResolved,
+		Code:     catalog.CodeCompositionNotResolved,
 		Severity: diag.SeverityWarning,
 		Message:  "the manifest includes " + what + " and this command does not resolve a composition yet; the units they supply are not in this answer",
 		Path:     "composition.includes",
