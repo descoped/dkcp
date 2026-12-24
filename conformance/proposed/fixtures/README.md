@@ -23,6 +23,7 @@ judges the upstream suite.
 | `limiting-fields/` | P1 | A field that limits (`access`, `sensitivity`, `authority` and one of its actions, `indexing`, a `delegation` constraint) and is written with a value that cannot be read takes its most restrictive value. It is never read as undeclared, and never takes the root value |
 | `list-entries/` | P1 | An entry of the wrong type in `units`, `grant_ceiling.sources`, `steps`, `manifests`, `serving.manifest` and a playbook's `deny` list is an error, as an empty entry in its place is |
 | `grant-ceiling/` | V3 | A `grant_ceiling` block on a task type that leaves out a mandatory source is an error |
+| `content-type/` | M26 | A `content_type` that is not a MIME type leaves the manifest valid and the unit in place, and is read as written |
 | `delegation/` | V10 | A unit `delegation` block is merged with the root block field by field, also inside `human_in_the_loop` |
 
 ## Three additions to upstream's format
@@ -46,8 +47,8 @@ text compared.
 As upstream: a dotted path into the parsed manifest, compared by value and type. `null` means the field is
 undeclared. Paths used here: `version`, `kcp_version`, `updated`, `language`, and under `units.<n>`: `id`, `path`,
 `intent`, `scope`, `language`, `validated`, `deprecated`, `triggers`, `triggers.<n>`, `hints.token_estimate`,
-`temporal.valid_from`, `temporal.valid_until`, `temporal.recorded_at`, `temporal.superseded_by`, `kind`, `access`,
-`sensitivity`, `indexing`, `authority`, `authority.<action>`, `delegation`, `delegation.max_depth`,
+`temporal.valid_from`, `temporal.valid_until`, `temporal.recorded_at`, `temporal.superseded_by`, `kind`,
+`content_type`, `access`, `sensitivity`, `indexing`, `authority`, `authority.<action>`, `delegation`, `delegation.max_depth`,
 `delegation.require_capability_attenuation`, `delegation.audit_chain`, `delegation.human_in_the_loop.required`,
 `delegation.human_in_the_loop.approval_mechanism`.
 

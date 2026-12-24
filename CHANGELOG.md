@@ -135,6 +135,8 @@ All notable changes to this project are recorded here. The format follows
   strings is refused with `invalid_arguments`.
 - `dkcp mcp`: the bearer token is compared exactly. A token file or variable loses one line break at its end and
   nothing else; a space around the token was dropped before and is refused now.
+- `dkcp mcp`: ids, trust reasons and error texts of the catalog are cleaned and bounded in the log and in a start
+  error, as they are in a result.
 - `dkcp mcp`: a panic while a request runs ends that request with `internal_error` and not the server.
 - `dkcp mcp`: every start failure, usage error and session error ends in its code, as `[code]`, like the refusals of
   the other commands. New codes: `session_failed`, `bearer_token_unreadable`, `bearer_token_file_permissive`.
@@ -143,6 +145,7 @@ All notable changes to this project are recorded here. The format follows
   U+FE0F) are printed. A line on standard error has at most 8 KiB: a longer one loses its middle and keeps its code.
 - `dkcp mcp`: an `as_of` datetime without an offset is refused with `invalid_as_of`, as the core does; it was read
   as UTC.
+- One more proposed pair, `content-type/not-a-media-type` (71 pairs in all).
 - `yamledit`: change, add or delete one value in a YAML file and leave every other byte as it was (comments,
   order, quoting, line endings). An edit that cannot be made exactly is refused with a code; every result is parsed
   again and compared before it is returned.

@@ -331,8 +331,21 @@ Candidates for a finding of their own, each with a proposed change to the specif
   conflict rule.
 - **Section 3, item 1 (new, priority 1).** The MCP surface belongs in the specification or in an annex.
 
-Fixtures for `conformance/proposed/` need the real catalog and are not written here. The cases are the rows of
-`TestGateTable`: each row is one manifest, one unit and the expected result on five paths.
+**Fixtures.** The formats of `conformance/proposed/` hold a manifest and what a parser, a validator, the query engine
+or the federation resolver makes of it. None holds a request to a server and its answer.
+
+- **M1 to M17** need the real catalog and are not written here. The cases are the rows of `TestGateTable`: each row is
+  one manifest, one unit and the expected result on five paths.
+- **M23** (a unit id twice): the pair `identifiers/duplicate-unit-id`. The parsed manifest has the first unit only, so a
+  catalog that follows it never gives the server the id twice.
+- **M24** (a source and its entry): the vectors `duplicate-id-first-wins` and `superseded-by-a-duplicated-id` in
+  `vectors/federation/declared-entries.json` pin two entries with one id. A source without an entry has no case: the
+  resolver takes its sources from the entries, so no manifest can produce one. Only a catalog that is wrong can.
+- **M26** (`content_type`): the pair `content-type/not-a-media-type`. What the server serves instead is not in the format.
+- **M18 to M21, M28** are about a JSON-RPC message and the limits of a server, and no manifest is involved. **M22, M25,
+  M27 and M29** are about what a server writes in an answer. All of them are pinned by the tests of
+  `cmd/dkcp/internal/mcpserver`: `message_test.go`, `calls_test.go`, `engine_test.go`, `intake_test.go`, `text_test.go`.
+  A format for a server, with a manifest, a request and its answer, is part of the annex that M0 proposes.
 
 ## 6. Decisions the real catalog has to honour
 

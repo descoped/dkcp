@@ -1,0 +1,20 @@
+# Content type (finding M26). The value of the first unit is not a MIME type. The second is the example of SPEC section
+# 4.4b, with a parameter.
+kcp_version: "0.34"
+project: content-type-not-a-media-type
+version: "1.0.0"
+
+units:
+  - id: alpha
+    path: docs/alpha.md
+    intent: "What is the overview?"
+    scope: global
+    audience: [agent]
+    content_type: "markdown, please"
+
+  - id: bravo
+    path: api/openapi.yaml
+    intent: "What does the API offer?"
+    scope: global
+    audience: [agent]
+    content_type: "application/vnd.oai.openapi+yaml;version=3.1"
