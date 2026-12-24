@@ -102,9 +102,11 @@ const (
 	CauseContentCoding = "content_coding"
 	// CauseBodyIncomplete: the connection ended before the body did.
 	CauseBodyIncomplete = "body_incomplete"
-	// CauseContextCanceled and CauseContextDeadline say why a source is
-	// StateCancelled.
+	// CauseContextCanceled: the source is StateCancelled because the context
+	// was cancelled.
 	CauseContextCanceled = "context_canceled"
+	// CauseContextDeadline: the source is StateCancelled because the
+	// deadline of the context passed.
 	CauseContextDeadline = "context_deadline_exceeded"
 	// CauseTimeout: the fetch passed the per-fetch timeout. It has the
 	// text of the timeout code of package netguard.

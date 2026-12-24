@@ -1,0 +1,228 @@
+package cli
+
+import (
+	"database/sql"
+	"os"
+	"strings"
+	"testing"
+
+	"github.com/descoped/dkcp/cmd/dkcp/internal/usage"
+	"github.com/descoped/dkcp/diag"
+	"github.com/descoped/dkcp/integrity"
+	"github.com/descoped/dkcp/signature"
+)
+
+// TestExitCodeRule is the rule of the help text, for every command and
+// every input a command bounds or reads:
+//
+//   - exit code 1 is the answer "no" about what the command was asked
+//     about (the manifest, its envelope, the content its hashes cover, a
+//     code), and an input over its size limit is such an answer;
+//   - exit code 2 is no answer: wrong arguments, a file that is missing or
+//     cannot be read at all, a key file that cannot be used, a file that
+//     cannot be written.
+//
+// One condition has one code and one exit code in every command that can
+// meet it.
+func TestExitCodeRule(t *testing.T) {
+	signed(t, signature.EdDSA)
+	envelope := readFile(t, "knowledge.yaml.sig")
+	tooLarge := "project: x\n" + strings.Repeat("# padding\n", maxManifestBytes/10+1)
+	writeFile(t, "large.yaml", tooLarge)
+	writeFile(t, "large.yaml.sig", envelope)
+	writeFile(t, "bad.yaml", "project: [unclosed\n")
+	writeFile(t, "large.sig", envelope+strings.Repeat(" ", signature.MaxEnvelopeSize))
+	writeFile(t, "cut.sig", envelope[:len(envelope)/2])
+	writeFile(t, "large.pem", strings.Repeat("A", maxKeyFileBytes+1))
+	writeFile(t, "large.pub", strings.Repeat("A", maxKeyFileBytes+1))
+	writeFile(t, "garbage.pem", "not a key\n")
+	writeFile(t, "garbage.pub", "not a key\n")
+	if err := os.Mkdir("adir", 0o755); err != nil {
+		t.Fatal(err)
+	}
+	// A file one byte over the largest the hasher reads. It is never
+	// written: the size is enough for the hasher to refuse it.
+	writeFile(t, "big.bin", "")
+	if err := os.Truncate("big.bin", integrity.DefaultMaxFileSize+1); err != nil {
+		t.Fatal(err)
+	}
+	writeFile(t, "big.yaml", strings.Replace(projectManifest(contentHashLines("")...), "docs/guide.md", "big.bin", 1))
+	writeFile(t, "gone.yaml", strings.Replace(projectManifest(contentHashLines("")...), "docs/guide.md", "docs/absent.md", 1))
+	writeFile(t, "keyid.yaml", strings.Replace(projectManifest(contentHashLines(unitContent)...),
+		"units:\n", "trust:\n  content_integrity:\n    signing:\n      enabled: true\n      method: jws\n      key_id: \"a\\ab\"\nunits:\n", 1))
+	links := symlink(t, "nothing-here", "dangling")
+	// A usage database without events.
+	empty, err := sql.Open("sqlite", "empty.db")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := empty.Exec("PRAGMA user_version = 1"); err != nil {
+		t.Fatal(err)
+	}
+	empty.Close()
+
+	const (
+		no     = ExitFindings // an answer about the input
+		cannot = ExitUsage    // no answer
+	)
+	type row struct {
+		name string
+		args []string
+		exit int
+		code string
+		// linked rows need a symbolic link.
+		linked bool
+	}
+	var rows []row
+	add := func(name string, exit int, code string, args ...string) {
+		rows = append(rows, row{name: name, args: args, exit: exit, code: code, linked: strings.Contains(strings.Join(args, " "), "dangling")})
+	}
+
+	// The manifest, in each command that reads one.
+	manifestCommands := map[string][]string{
+		"validate":     {"validate"},
+		"hash --check": {"hash", "--check"},
+		"sign":         {"sign", "--key", "key.pem"},
+		"verify":       {"verify", "--key", "key.pub"},
+	}
+	for name, args := range manifestCommands {
+		with := func(file string) []string { return append(append([]string{}, args...), file) }
+		add(name+": a manifest over the size limit", no, string(diag.TooLarge), with("large.yaml")...)
+		add(name+": a manifest that does not exist", cannot, CodeFileUnreadable, with("absent.yaml")...)
+		add(name+": a directory as the manifest", cannot, CodeFileNotRegular, with("adir")...)
+		add(name+": a symbolic link to nothing as the manifest", cannot, CodeFileUnreadable, with("dangling")...)
+	}
+	add("sign --allow-invalid: a manifest over the size limit", no, string(diag.TooLarge), "sign", "--key", "key.pem", "--allow-invalid", "large.yaml")
+	add("validate: a manifest the reader refuses", no, string(diag.InvalidYAML), "validate", "bad.yaml")
+	add("hash --check: a manifest the reader refuses", no, CodeManifestInvalid, "hash", "--check", "bad.yaml")
+	add("sign: a manifest the reader refuses", no, CodeManifestInvalid, "sign", "--key", "key.pem", "bad.yaml")
+	add("sign: a key id in the manifest that cannot be used", no, string(signature.ReasonKeyIDInvalid), "sign", "--key", "key.pem", "keyid.yaml")
+
+	// The envelope.
+	add("verify: an envelope over the size limit", no, string(signature.ReasonEnvelopeTooLarge), "verify", "--key", "key.pub", "--sig", "large.sig")
+	add("verify: an envelope cut short", no, string(signature.ReasonEnvelopeNotJSON), "verify", "--key", "key.pub", "--sig", "cut.sig")
+	add("verify: no envelope", no, CodeEnvelopeMissing, "verify", "--key", "key.pub", "--sig", "absent.sig")
+	add("verify: no key", no, CodeNoKeyGiven, "verify")
+	add("verify: a directory as the envelope", cannot, CodeFileNotRegular, "verify", "--key", "key.pub", "--sig", "adir")
+	add("verify: a symbolic link to nothing as the envelope", cannot, CodeFileUnreadable, "verify", "--key", "key.pub", "--sig", "dangling")
+
+	// A key file is a tool of the command, not what it is asked about.
+	for name, c := range map[string]struct {
+		args      []string
+		malformed string
+	}{
+		"sign":   {[]string{"sign", "--key"}, string(signature.ReasonKeyMalformed)},
+		"verify": {[]string{"verify", "--key"}, string(signature.ReasonPublicKeyMalformed)},
+	} {
+		with := func(file string) []string { return append(append([]string{}, c.args...), file) }
+		ext := map[string]string{"sign": ".pem", "verify": ".pub"}[name]
+		add(name+": a key file over the size limit", cannot, CodeFileTooLarge, with("large"+ext)...)
+		add(name+": a key file that does not exist", cannot, CodeFileUnreadable, with("absent"+ext)...)
+		add(name+": a directory as the key file", cannot, CodeFileNotRegular, with("adir")...)
+		add(name+": a symbolic link to nothing as the key file", cannot, CodeFileUnreadable, with("dangling")...)
+		add(name+": a key file that holds no key", cannot, c.malformed, with("garbage"+ext)...)
+	}
+
+	// Content. hash asks no question, so it has no "no"; hash --check and
+	// sign ask whether the declared hashes hold.
+	add("hash: a path that does not exist", cannot, integrity.CodeNotFound, "hash", "absent.md")
+	add("hash: a file over the size limit", cannot, integrity.CodeTooLarge, "hash", "big.bin")
+	add("hash: a path that leaves the root", cannot, integrity.CodeEscapesRoot, "hash", "--root", "docs", "../big.bin")
+	add("hash: a symbolic link to nothing", cannot, integrity.CodeNotFound, "hash", "dangling")
+	add("hash: a root that does not exist", cannot, CodeFileUnreadable, "hash", "--root", "absent", "guide.md")
+	add("hash --check: content over the size limit", no, integrity.CodeTooLarge, "hash", "--check", "big.yaml")
+	add("hash --check: content that does not exist", no, integrity.CodeNotFound, "hash", "--check", "gone.yaml")
+	add("sign: content over the size limit", no, CodeContentHashNotFresh, "sign", "--key", "key.pem", "big.yaml")
+	add("sign: content that does not exist", no, CodeContentHashNotFresh, "sign", "--key", "key.pem", "gone.yaml")
+
+	// Arguments and files to write.
+	add("sign: an envelope file inside a hashed unit", cannot, CodeOutputInHashedUnit, "sign", "--key", "key.pem", "--out", "docs/guide.md")
+	add("sign: an envelope file over the manifest", cannot, CodeUsage, "sign", "--key", "key.pem", "--out", "knowledge.yaml")
+	add("sign: an envelope file in a directory that does not exist", cannot, CodeWriteFailed, "sign", "--key", "key.pem", "--out", "absent/x.sig")
+	add("keygen: a key file that exists", cannot, CodeFileExists, "keygen", "--algorithm", signature.EdDSA, "--out", "key.pem")
+	add("keygen: an algorithm that is not registered", cannot, string(signature.ReasonAlgorithmUnregistered), "keygen", "--algorithm", "RSA", "--out", "new.pem")
+	add("validate: a time that is none", cannot, CodeTimeInvalid, "validate", "--now", "yesterday")
+	add("explain: a code that no package declares", no, CodeUnknownCode, "explain", "no_such_code")
+	add("explain: no code", cannot, CodeUsage, "explain")
+	// The usage log. A database that does not exist is the answer "nothing
+	// has been recorded"; one that exists and cannot be used is no answer.
+	add("stats: no usage database", no, string(usage.CodeNoData), "stats", "--db", "absent.db")
+	add("stats: no usage database, in a directory that does not exist", no, string(usage.CodeNoData), "stats", "--db", "absent/usage.db")
+	add("stats: a file that is not a database", cannot, string(usage.CodeDatabaseUnusable), "stats", "--db", "garbage.pem")
+	add("stats: a directory as the database", cannot, string(usage.CodeDatabaseUnusable), "stats", "--db", "adir")
+	add("stats: a symbolic link to nothing as the database", cannot, CodeFileUnreadable, "stats", "--db", "dangling")
+	add("stats: a period of no days", cannot, CodePeriodInvalid, "stats", "--db", "empty.db", "--days", "0")
+	add("stats: a time that is none", cannot, CodePeriodInvalid, "stats", "--db", "empty.db", "--since", "soon")
+	add("stats: an argument it does not take", cannot, CodeUsage, "stats", "--db", "empty.db", "extra")
+
+	for _, command := range []string{"validate", "hash", "keygen", "sign", "verify", "explain", "stats"} {
+		add(command+": a flag it does not have", cannot, CodeUsage, command, "--nope")
+	}
+
+	// jsonCommands print one JSON document with --json; the exit code and
+	// the code must be the same there.
+	jsonCommands := map[string]bool{"validate": true, "hash": true, "verify": true, "stats": true}
+	for _, tc := range rows {
+		t.Run(tc.name, func(t *testing.T) {
+			if tc.linked && !links {
+				t.Skip("no symbolic link on this system")
+			}
+			code, out, errOut := run(t, tc.args...)
+			if code != tc.exit {
+				t.Fatalf("exit %d, want %d\nstdout %q\nstderr %q", code, tc.exit, out, errOut)
+			}
+			switch tc.exit {
+			case cannot:
+				// No answer: nothing on standard output, and the code is
+				// the last thing on standard error.
+				if out != "" || !strings.HasSuffix(errOut, " ["+tc.code+"]\n") {
+					t.Errorf("stdout %q\nstderr %q", out, errOut)
+				}
+			case no:
+				all := out + errOut
+				if !strings.Contains(all, "["+tc.code+"]") && !strings.Contains(all, " "+tc.code+": ") {
+					t.Errorf("the code %s is not in the output\nstdout %q\nstderr %q", tc.code, out, errOut)
+				}
+			}
+			if !jsonCommands[tc.args[0]] || tc.code == CodeUsage && strings.HasSuffix(tc.name, "does not have") {
+				return
+			}
+			jcode, jout, jerr := run(t, append([]string{tc.args[0], "--json"}, tc.args[1:]...)...)
+			if jcode != tc.exit || !strings.Contains(jout, `"`+tc.code+`"`) {
+				t.Errorf("--json: exit %d, want %d; the code %s must be in the document\nstdout %q\nstderr %q", jcode, tc.exit, tc.code, jout, jerr)
+			}
+		})
+	}
+
+	// None of the refusals left a file behind.
+	for _, file := range []string{"large.yaml.sig.tmp", "bad.yaml.sig", "big.yaml.sig", "gone.yaml.sig", "keyid.yaml.sig", "new.pem", "absent", "absent.db"} {
+		if exists(file) {
+			t.Errorf("%s was written", file)
+		}
+	}
+	if readFile(t, "large.yaml.sig") != envelope || readFile(t, "docs/guide.md") != unitContent {
+		t.Error("a refused command changed a file")
+	}
+}
+
+// TestEveryHelpStatesTheExitCodeRule: the rule is in the help of each
+// command that can answer "no", and a command that cannot says so.
+func TestEveryHelpStatesTheExitCodeRule(t *testing.T) {
+	for command, answers := range map[string]bool{
+		"validate": true, "hash": true, "sign": true, "verify": true, "explain": true, "stats": true, "keygen": false,
+	} {
+		_, help, _ := run(t, "help", command)
+		if !strings.Contains(help, "exit codes:\n  0  ") || !strings.Contains(help, "\n  2  the command could not do what was asked") {
+			t.Errorf("%s: the help has no list of exit codes:\n%s", command, help)
+		}
+		if got := strings.Contains(help, exitCodeRule); got != answers {
+			t.Errorf("%s: the rule is in the help: %v, want %v", command, got, answers)
+		}
+		if got := strings.Contains(help, "\n  1  "); got != answers {
+			t.Errorf("%s: the help lists exit code 1: %v, want %v", command, got, answers)
+		}
+		if !answers && !strings.Contains(help, "never exits with 1") {
+			t.Errorf("%s: the help does not say that the command has no exit code 1", command)
+		}
+	}
+}

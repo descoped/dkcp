@@ -1,0 +1,122 @@
+{
+  "file": "knowledge.yaml",
+  "declared": 8,
+  "verified": 2,
+  "units": [
+    {
+      "unit": "verified-file",
+      "path": "docs/guide.md",
+      "line": 11,
+      "column": 7,
+      "status": "verified",
+      "declared": {
+        "algorithm": "sha256",
+        "value": "7aaac83c8ab819a4253c4972d3f2f53ac1db8cd336a61b814ec9a099e6a597cf"
+      },
+      "observed": {
+        "algorithm": "sha256",
+        "value": "7aaac83c8ab819a4253c4972d3f2f53ac1db8cd336a61b814ec9a099e6a597cf"
+      }
+    },
+    {
+      "unit": "verified-directory",
+      "path": "docs/api",
+      "line": 19,
+      "column": 7,
+      "status": "verified",
+      "declared": {
+        "algorithm": "sha256",
+        "value": "799d99914b99f1afe6484f41933b1cd07853abe5aa2a7022690a1eb7aec6439f"
+      },
+      "observed": {
+        "algorithm": "sha256",
+        "value": "799d99914b99f1afe6484f41933b1cd07853abe5aa2a7022690a1eb7aec6439f"
+      }
+    },
+    {
+      "unit": "mismatch",
+      "path": "docs/api/index.md",
+      "line": 32,
+      "column": 7,
+      "status": "mismatch",
+      "code": "content_hash_mismatch",
+      "message": "the content has the digest sha256:06886e8bb04f52881e06ac404cdcf597afb41f8ea306120b75881ed214954f98, the manifest declares sha256:f41f3fa625ff120ddca7ef456bf66371ecea23c129f4e4c32367101edb516cf8",
+      "declared": {
+        "algorithm": "sha256",
+        "value": "f41f3fa625ff120ddca7ef456bf66371ecea23c129f4e4c32367101edb516cf8"
+      },
+      "observed": {
+        "algorithm": "sha256",
+        "value": "06886e8bb04f52881e06ac404cdcf597afb41f8ea306120b75881ed214954f98"
+      }
+    },
+    {
+      "unit": "crlf",
+      "path": "docs/crlf.md",
+      "line": 40,
+      "column": 7,
+      "status": "mismatch",
+      "code": "content_hash_mismatch",
+      "message": "the content has the digest sha256:6612d9c94c2da8d2544e1188348fc7baf717ffff1bacde51929a166404a41ffc, the manifest declares sha256:e9024f1a07d29d52ad3aa5e1a18e94db1f3a9fd32b89e39d47c472cd99071e13",
+      "declared": {
+        "algorithm": "sha256",
+        "value": "e9024f1a07d29d52ad3aa5e1a18e94db1f3a9fd32b89e39d47c472cd99071e13"
+      },
+      "observed": {
+        "algorithm": "sha256",
+        "value": "6612d9c94c2da8d2544e1188348fc7baf717ffff1bacde51929a166404a41ffc"
+      },
+      "hints": [
+        "crlf_suspected"
+      ]
+    },
+    {
+      "unit": "missing",
+      "path": "docs/absent.md",
+      "line": 48,
+      "column": 7,
+      "status": "error",
+      "code": "content_not_found",
+      "message": "nothing exists at the path",
+      "declared": {
+        "algorithm": "sha256",
+        "value": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      }
+    },
+    {
+      "unit": "short-value",
+      "path": "docs/guide.md",
+      "line": 56,
+      "column": 7,
+      "status": "error",
+      "code": "content_hash_value_malformed",
+      "message": "a sha256 digest has 64 hex digits, the value has 6 characters"
+    },
+    {
+      "unit": "unknown-algorithm",
+      "path": "docs/guide.md",
+      "line": 64,
+      "column": 7,
+      "status": "error",
+      "code": "content_hash_algorithm_unsupported",
+      "message": "algorithm \"md5\" is not sha256, sha384 or sha512"
+    },
+    {
+      "unit": "covers-manifest",
+      "path": ".",
+      "line": 72,
+      "column": 7,
+      "status": "error",
+      "code": "hash_covers_manifest",
+      "message": "the content includes the manifest or its signature file, so the declared hash would have to cover itself",
+      "declared": {
+        "algorithm": "sha256",
+        "value": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "observed": {
+        "algorithm": "sha256",
+        "value": "78de8dced78ce74ea43f7ac017fb2c71d8649bf190f372104790155b69d35321"
+      }
+    }
+  ]
+}

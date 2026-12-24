@@ -18,9 +18,11 @@ import (
 //   - the C0 controls, DEL and the C1 controls (U+0000 to U+001F, U+007F,
 //     U+0080 to U+009F), as \xNN with the code point's value. ESC and the C1
 //     control U+009B start control sequences; a line feed would forge a line;
-//   - the characters that reorder or hide text, as \u{NNNN}: the directional
-//     embeddings, overrides and isolates (U+202A to U+202E, U+2066 to
-//     U+2069) and the line and paragraph separators (U+2028, U+2029).
+//   - the characters that reorder or hide text, as \u{NNNN}: the
+//     bidirectional controls, which are the directional marks (U+061C,
+//     U+200E, U+200F) and the embeddings, overrides and isolates (U+202A to
+//     U+202E, U+2066 to U+2069), and the line and paragraph separators
+//     (U+2028, U+2029).
 //
 // All other text is returned unchanged, so a backslash in the value is not
 // escaped: the result is for reading, not for parsing back.
@@ -58,9 +60,13 @@ func isControl(r rune) bool {
 }
 
 // isReordering reports whether r changes the direction of the text around
-// it, or breaks the line without being a control character.
+// it, or breaks the line without being a control character: the Unicode
+// property Bidi_Control, and the line and paragraph separators. A
+// directional mark is invisible and moves the punctuation and digits next
+// to it, so it is in the set with the overrides.
 func isReordering(r rune) bool {
-	return (r >= 0x202a && r <= 0x202e) || (r >= 0x2066 && r <= 0x2069) || r == 0x2028 || r == 0x2029
+	return r == 0x061c || r == 0x200e || r == 0x200f ||
+		(r >= 0x202a && r <= 0x202e) || (r >= 0x2066 && r <= 0x2069) || r == 0x2028 || r == 0x2029
 }
 
 // terminalSafeJSON returns JSON text with the characters of [printable]

@@ -84,7 +84,8 @@ func infoFor(t reflect.Type) *structInfo {
 const MaxUnits = 100_000
 
 // MaxDiagnostics is the most diagnostics Parse and FromDocument return, the
-// notice of truncation included. When there are more, the first
+// notice of truncation included. ParseWith and FromDocumentWith take another
+// limit in their Options. When there are more, the first
 // MaxDiagnostics-1 are listed and the last entry, with the code
 // diagnostics_truncated, says how many are not. If any diagnostic is an
 // error, an error is among those listed.
@@ -112,7 +113,14 @@ type decoder struct {
 	dropped int
 }
 
-func newDecoder() *decoder { return &decoder{diags: diag.NewCollector(MaxDiagnostics)} }
+// newDecoder returns a decoder that keeps at most limit diagnostics; zero or
+// less means MaxDiagnostics.
+func newDecoder(limit int) *decoder {
+	if limit <= 0 {
+		limit = MaxDiagnostics
+	}
+	return &decoder{diags: diag.NewCollector(limit)}
+}
 
 func (d *decoder) push(key string, index int) { d.path = append(d.path, step{key, index}) }
 func (d *decoder) pop()                       { d.path = d.path[:len(d.path)-1] }

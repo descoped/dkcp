@@ -17,6 +17,13 @@ func parse(t *testing.T, src string) (*manifest.Manifest, []diag.Diagnostic) {
 	if m == nil {
 		t.Fatalf("no manifest: %v", diags)
 	}
+	// The reader is not strict, so every diagnostic has the severity the
+	// table of package diag gives its code.
+	for _, d := range diags {
+		if want, known := diag.DefaultSeverity(d.Code); !known || d.Severity != want {
+			t.Errorf("%s is reported as %s; the table of package diag says %s (known: %v)", d.Code, d.Severity, want, known)
+		}
+	}
 	return m, diags
 }
 

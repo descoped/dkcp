@@ -56,10 +56,15 @@ const GuardedTermLength = 3
 // The match reasons: the places a term was found. A result lists them
 // sorted.
 const (
-	ReasonAlias   = "alias"
-	ReasonID      = "id"
-	ReasonIntent  = "intent"
-	ReasonPath    = "path"
+	// ReasonAlias: a term matched an alias of the unit.
+	ReasonAlias = "alias"
+	// ReasonID: a term matched the unit's id.
+	ReasonID = "id"
+	// ReasonIntent: a term matched the unit's intent.
+	ReasonIntent = "intent"
+	// ReasonPath: a term matched the unit's path.
+	ReasonPath = "path"
+	// ReasonTrigger: a term matched one of the unit's triggers.
 	ReasonTrigger = "trigger"
 )
 

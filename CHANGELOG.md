@@ -89,13 +89,6 @@ All notable changes to this project are recorded here. The format follows
   `Hasher.MaxEntries`, `document` `Limits.MaxBytes` and the count of diagnostics not listed in `diag`.
 - Model tests and fuzz targets that compare `integrity`, `temporal` and `federation/netguard` with a second,
   independent statement of their rules.
-- The usage log: an opt-in SQLite recorder for the command (`~/.kcp/usage.db` or `KCP_USAGE_DB`), compatible with
-  the databases the reference programs write. A new file is readable by its owner only; queries can be stored as a
-  keyed hash. Several servers can open one database at the same moment; an opening that cannot get the lock in
-  time fails with `usage_database_busy`.
-- `dkcp stats`: reads the usage log (`--days`, `--since`, `--project`, `--json`). Its numbers equal those of the
-  reference `kcp stats` on the same file.
-- A proposed schema for the usage database (`docs/proposals/usage-schema/`).
 - The usage log: a SQLite recorder (`cmd/dkcp/internal/usage`) that writes the database the reference programs
   write (`~/.kcp/usage.db` or `KCP_USAGE_DB`). It is not yet wired to `dkcp mcp`: no command records events today.
   A new file is readable by its owner only; queries can be stored as a keyed hash. Several servers can open one
@@ -230,3 +223,73 @@ All notable changes to this project are recorded here. The format follows
   not detected by a fetch; the digest and the signature envelope that `federation` returns are what detect it.
 - Proposed vectors for federation (187 cases in four files), and a conformance test over the 15 upstream fixtures
   with a `manifests` block (19 entries).
+- `author`: a drafted unit is read as a manifest file is read. It is written as YAML, parsed by `document` and
+  `manifest` under the normal limits and validated; a diagnostic it adds refuses the draft with the validator's
+  code (`Violation.Validator`), a warning and a notice included. `unknown_dependency` and `dependency_cycle` are
+  gone: the codes are now `dangling_depends_on` and `depends_on_cycle`, and the limits on triggers, an unknown
+  audience or scope and a missing intent carry the validator's codes too.
+- `author`: a draft carries its unit as YAML (`Draft.YAML`) and as a `manifest.Unit` (`Draft.Parsed`), with
+  `x-dkcp-review: draft` and no field that grants. An answer that names `indexing`, `sensitivity`, `visibility`,
+  `delegation`, `signature` or the review marker is refused as `authority_field`, as `access`, `load_eligible`,
+  `authority`, `action_scope` and `trust` were.
+- `author`: `Draft` and `Review` need a unit with an id and a path and a manifest around it that can be read;
+  otherwise nothing is sent (`manifest_unreadable`).
+- Four proposed validation pairs, all open: a name twice in `depends_on` or `audience` (finding A11), and a
+  required text that holds only white space (A12). The proposed pairs are now 69: 57 pass, 8 are open and agree,
+  4 are open and differ.
+  required text that holds only white space (A12). The proposed pairs are now 69: 55 pass, 8 are open and agree,
+  6 are open and differ.
+- `author`: an empty trigger and a trigger that repeats another without regard to letter case refuse a draft with
+  the validator's codes, `trigger_empty` and `trigger_duplicate`; before, the codes were `empty` and `duplicate`.
+  `author` no longer compares triggers itself: `manifest.TriggerKey` is the one definition.
+- `dkcp validate [file]`: every static rule, one diagnostic per line as `file:line:column: severity code: message`
+  and a summary line, or one JSON document with `--json`. `--strict` fails on a warning too. `--now` sets the time
+  validity windows are judged against. Exit code 0 for a valid manifest, 1 for an invalid one, 2 when the command
+  could not run. It reads the named file only; checking unit files (`--check-files`) is not built yet.
+- `dkcp hash <path>...`: the content hash of files and directories as `algorithm:hex  path`, computed as a unit's
+  `content_hash` is. No read leaves `--root`. `dkcp hash --check [file]` verifies every `content_hash` a manifest
+  declares and exits 1 when one does not verify.
+- `dkcp keygen --algorithm <name> --out <file>`: a key pair in any algorithm of the registry that is built in
+  (`EdDSA`, `ML-DSA-65-Ed25519`). The private key file is created with mode 0600 and is never overwritten; the
+  private key is printed nowhere. Standard output is the key id, the algorithm and the public key.
+- `dkcp sign [file] --key <file>`: writes the signature envelope to `<file>.sig`. It refuses an invalid manifest
+  (unless `--allow-invalid`) and a manifest with a declared `content_hash` that does not verify
+  (`content_hash_not_fresh`). It never changes the manifest.
+- `dkcp verify [file] --key <public key file>`: says for each signature of the envelope whether it verified, with
+  a reason code when not. Only a valid signature by a key given with `--key` is called verified; without `--key`
+  the command gives no verdict and exits 1. It reports no trust tier.
+- `dkcp explain <code>` and [`docs/diagnostics.md`](docs/diagnostics.md): every diagnostic, refusal and warning
+  code with its severity, its meaning and the section of the specification it cites. The list is generated from the
+  code and a test fails when it is stale.
+- Every refusal of these commands carries a code, on standard error as `[code]` and with `--json` as
+  `{"error": code, "message": ...}`. Text from a manifest is printed with control characters escaped.
+- Exit codes follow one rule in every command: 1 is the answer "no" about the input the command was asked about,
+  2 means the command could not do what was asked. A manifest over 1 MiB is exit 1 with `too_large` in `validate`,
+  `hash --check`, `sign` and `verify`; a key file over its limit is exit 2 with `file_too_large`. The rule is in
+  the help of each command.
+- `dkcp sign` refuses to write the envelope into the content of a unit that declares a `content_hash`
+  (`output_in_hashed_unit`), by any spelling of the path and through a symbolic link. `dkcp keygen` refuses
+  `--out` and `--public-out` that name one place by different spellings.
+- A symbolic link to a file that does not exist is `file_unreadable`; at the place of an envelope `dkcp verify`
+  no longer answers `envelope_missing` for it.
+- `dkcp stats` follows the exit code rule and states it in its help: exit 1 only when there is no usage database
+  (`no_data`), exit 2 for a database that cannot be used, a wrong period or wrong arguments. Every refusal ends in
+  its code (`usage_error`, `stats_period_invalid`, `file_unreadable`, the `usage_*` codes) and with `--json` is one
+  JSON document on standard output. Flags may stand after an argument, as in the other commands.
+- Every command writes to the terminal through one escaping step. The directional marks U+061C, U+200E and
+  U+200F are now escaped too, in text and in JSON; a byte that is not valid UTF-8 is written as `\xNN` by every
+  command; an argument the flag package could not read is printed on one line.
+- `dkcp validate --max-diagnostics` bounds the reader of the file as well as the rules.
+- A key id that `dkcp keygen` or `dkcp sign` writes is 1 to 256 bytes of text with no control character, no
+  character that is not shown (a zero width space, a bidirectional control) and no white space at either end (`key_id_invalid`). An envelope from another tool is still
+  read with any non-empty key id.
+- `dkcp verify --key`: a file that is not a public key file is `public_key_malformed`; one whose key has the
+  encoding of no registered algorithm is `signature_public_key_encoding`; one over 16,384 bytes is
+  `file_too_large`.
+- [`docs/diagnostics.md`](docs/diagnostics.md) and `dkcp explain` now cover the codes of the usage log, and take
+  each severity from the `diag` package.
+- Library: `diag.DefaultSeverity`, `diag.RaisedByStrict`, `diag.StrictSeverity`, `diag.Codes`, `diag.ParseSeverity`
+  and `Severity.UnmarshalText` (a `diag.Diagnostic` now round-trips through JSON); `integrity.Algorithms` and JSON
+  member names on `integrity.Digest`; `signature.ParsePublicKeyFile`, `signature.MarshalPublicKeyPEM`,
+  `signature.Fingerprint` and `signature.CheckKeyID`, which `signature.Sign` applies; `manifest.ParseWith` and
+  `manifest.FromDocumentWith` with `manifest.Options.MaxDiagnostics`.

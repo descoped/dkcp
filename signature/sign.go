@@ -4,12 +4,11 @@ import (
 	"bytes"
 	"encoding/base64"
 	"encoding/json"
-	"unicode/utf8"
 )
 
 // Signer is one signature to put in an envelope: a private key and the key id consumers allowlist it under.
 type Signer struct {
-	// KeyID is the envelope's key_id. It is not covered by the signature.
+	// KeyID is the envelope's key_id. It is not covered by the signature. It must pass CheckKeyID.
 	KeyID string
 	// Key is the signing key. Its algorithm is the envelope's algorithm.
 	Key *PrivateKey
@@ -48,8 +47,8 @@ func Sign(manifest []byte, top Signer, additional ...Signer) ([]byte, error) {
 		if signer.Key == nil {
 			return nil, &Error{Reason: ReasonKeyMalformed, Detail: "a signer has no key"}
 		}
-		if signer.KeyID == "" || !utf8.ValidString(signer.KeyID) {
-			return nil, &Error{Reason: ReasonKeyIDInvalid, Detail: "a key id is empty or is not valid UTF-8"}
+		if err := CheckKeyID(signer.KeyID); err != nil {
+			return nil, err
 		}
 		if !Implemented(signer.Key.algorithm) {
 			return nil, &Error{Reason: ReasonAlgorithmUnimplemented,

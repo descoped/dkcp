@@ -1,0 +1,45 @@
+{
+  "file": "testdata/validate/errors.yaml",
+  "verdict": "invalid",
+  "strict": false,
+  "counts": {
+    "error": 3,
+    "warning": 1,
+    "info": 0
+  },
+  "diagnostics": [
+    {
+      "code": "project_missing",
+      "severity": "error",
+      "message": "the project field is absent or empty",
+      "path": "project",
+      "line": 1,
+      "column": 1
+    },
+    {
+      "code": "unit_path_missing",
+      "severity": "error",
+      "message": "the unit has no path",
+      "path": "units[0].path",
+      "unit": "guide",
+      "line": 4,
+      "column": 5
+    },
+    {
+      "code": "unit_id_missing",
+      "severity": "error",
+      "message": "the unit has no id",
+      "path": "units[1].id",
+      "line": 8,
+      "column": 5
+    },
+    {
+      "code": "unknown_audience",
+      "severity": "warning",
+      "message": "unknown audience value \"robots\"; known values are human, agent, developer, architect, operator, devops",
+      "path": "units[1].audience",
+      "line": 11,
+      "column": 15
+    }
+  ]
+}

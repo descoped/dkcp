@@ -65,7 +65,8 @@ const (
 const (
 	// ReasonKeyMalformed: the private key file is not one PKCS#8 PEM block of a registered algorithm.
 	ReasonKeyMalformed Reason = "key_malformed"
-	// ReasonKeyIDInvalid: a key id is empty or is not valid UTF-8.
+	// ReasonKeyIDInvalid: a key id to be written breaks the rule of CheckKeyID: it is empty, too long, not valid
+	// UTF-8, or holds a control character or white space at an end.
 	ReasonKeyIDInvalid Reason = "key_id_invalid"
 	// ReasonKeyReuse: two signatures of one envelope would share a public key, or the Ed25519 component of a hybrid
 	// key equals an EdDSA key of the same envelope (RFC-0033 §5.3).

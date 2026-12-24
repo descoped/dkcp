@@ -1,0 +1,47 @@
+{
+  "file": "testdata/validate/warnings.yaml",
+  "verdict": "invalid",
+  "strict": true,
+  "counts": {
+    "error": 1,
+    "warning": 2,
+    "info": 1
+  },
+  "diagnostics": [
+    {
+      "code": "kcp_version_missing",
+      "severity": "warning",
+      "message": "kcp_version is not declared; the manifest is read as version 0.34",
+      "path": "kcp_version",
+      "line": 1,
+      "column": 1
+    },
+    {
+      "code": "unit_scope_defaulted",
+      "severity": "info",
+      "message": "the unit declares no scope; \"global\" applies",
+      "path": "units[0].scope",
+      "unit": "guide",
+      "line": 4,
+      "column": 5
+    },
+    {
+      "code": "unknown_kind",
+      "severity": "warning",
+      "message": "unknown value \"recipe\"; known values are knowledge, schema, service, policy, executable, skill, playbook",
+      "path": "units[0].kind",
+      "unit": "guide",
+      "line": 8,
+      "column": 11
+    },
+    {
+      "code": "duplicate_unit_id",
+      "severity": "error",
+      "message": "the id \"guide\" is already used by units[0]; the first unit wins",
+      "path": "units[1].id",
+      "unit": "guide",
+      "line": 9,
+      "column": 9
+    }
+  ]
+}

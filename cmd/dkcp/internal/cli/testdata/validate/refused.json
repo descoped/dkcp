@@ -1,0 +1,19 @@
+{
+  "file": "testdata/validate/refused.yaml",
+  "verdict": "invalid",
+  "strict": false,
+  "counts": {
+    "error": 1,
+    "warning": 0,
+    "info": 0
+  },
+  "diagnostics": [
+    {
+      "code": "duplicate_key",
+      "severity": "error",
+      "message": "the key \"project\" appears twice in one mapping",
+      "line": 3,
+      "column": 1
+    }
+  ]
+}

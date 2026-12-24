@@ -1,0 +1,11 @@
+kcp_version: "0.34"
+version: 1.0.0
+units:
+  - id: guide
+    intent: "How do I deploy?"
+    scope: global
+    audience: [agent]
+  - path: docs/other.md
+    intent: "How do I roll back?"
+    scope: global
+    audience: [robots]

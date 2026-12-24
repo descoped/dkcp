@@ -96,6 +96,13 @@ func verdicts(t *testing.T, root string, files []string) string {
 				verdict = "invalid"
 			}
 		}
+		// One severity per code: what a stage reports is what the table of
+		// package diag says, for every file of the suite and the corpus.
+		for _, d := range diags {
+			if want, known := diag.DefaultSeverity(d.Code); !known || d.Severity != want {
+				t.Errorf("%s: %s is reported as %s; the table of package diag says %s (known: %v)", rel, d.Code, d.Severity, want, known)
+			}
+		}
 		fmt.Fprintf(&b, "%s: %s\n", filepath.ToSlash(rel), verdict)
 		for _, severity := range []diag.Severity{diag.SeverityError, diag.SeverityWarning, diag.SeverityInfo} {
 			if line := codeCounts(diag.WithSeverity(diags, severity)); line != "" {

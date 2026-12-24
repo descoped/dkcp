@@ -1,0 +1,2 @@
+testdata/validate/expired.yaml:11:20: warning temporal_expired: valid_until 2026-06-30 is in the past and no superseded_by is set (units[0].temporal.valid_until, unit guide)
+testdata/validate/expired.yaml: valid (0 errors, 1 warning, 0 infos)

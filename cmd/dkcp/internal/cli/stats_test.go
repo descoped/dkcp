@@ -234,9 +234,9 @@ func sameUpToTies(t *testing.T, now time.Time, path string, args []string, want,
 	if err := fs.Parse(args); err != nil {
 		t.Fatal(err)
 	}
-	period, err := periodOf(now, *days, true, "")
-	if err != nil {
-		t.Fatal(err)
+	period, refused := periodOf(now, *days, true, "")
+	if refused != nil {
+		t.Fatal(refused)
 	}
 	full, err := usage.ReadStats(context.Background(), path, usage.StatsQuery{Since: period.since, Project: *project, Limit: -1})
 	if err != nil {
@@ -247,7 +247,7 @@ func sameUpToTies(t *testing.T, now time.Time, path string, args []string, want,
 		// Every line upstream prints is a line dkcp prints for the full
 		// ranking, and the two outputs have the same lines outside the lists.
 		var all bytes.Buffer
-		writeStatsText(&all, period, full)
+		writeStatsText(terminal{&all}, period, full)
 		allowed := map[string]bool{}
 		for _, line := range strings.Split(all.String(), "\n") {
 			allowed[line] = true
@@ -393,7 +393,7 @@ func TestStatsPeriod(t *testing.T) {
 				if err == nil || !strings.Contains(err.Error(), tc.wantErr) {
 					t.Fatalf("error %v, want one with %q", err, tc.wantErr)
 				}
-				if !strings.HasSuffix(err.Error(), "["+codePeriodInvalid+"]") {
+				if !strings.HasSuffix(err.Error(), "["+CodePeriodInvalid+"]") {
 					t.Errorf("error %q does not end with its code", err)
 				}
 				return

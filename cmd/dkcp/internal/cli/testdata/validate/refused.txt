@@ -1,0 +1,2 @@
+testdata/validate/refused.yaml:3:1: error duplicate_key: the key "project" appears twice in one mapping
+testdata/validate/refused.yaml: invalid (1 error, 0 warnings, 0 infos)

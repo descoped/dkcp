@@ -1,0 +1,20 @@
+{
+  "root": ".",
+  "results": [
+    {
+      "path": "docs/guide.md",
+      "algorithm": "sha256",
+      "value": "7aaac83c8ab819a4253c4972d3f2f53ac1db8cd336a61b814ec9a099e6a597cf"
+    },
+    {
+      "path": "absent.md",
+      "error": "content_not_found",
+      "message": "nothing exists at the path"
+    },
+    {
+      "path": "docs/api",
+      "algorithm": "sha256",
+      "value": "799d99914b99f1afe6484f41933b1cd07853abe5aa2a7022690a1eb7aec6439f"
+    }
+  ]
+}

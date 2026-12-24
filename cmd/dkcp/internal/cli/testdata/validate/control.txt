@@ -1,0 +1,3 @@
+testdata/validate/control.yaml:5:9: warning unit_id_pattern: the id "gu\x1b[2Jide\u202e" may contain only lowercase letters, digits, dots and hyphens (units[0].id, unit gu\x1b[2Jide\u{202e})
+testdata/validate/control.yaml:10:11: warning unknown_kind: unknown value "\x1b[31mred\nline"; known values are knowledge, schema, service, policy, executable, skill, playbook (units[0].kind, unit gu\x1b[2Jide\u{202e})
+testdata/validate/control.yaml: valid (0 errors, 2 warnings, 0 infos)

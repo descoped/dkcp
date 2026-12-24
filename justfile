@@ -49,6 +49,11 @@ interop *args:
     fi
     @echo "interop: the committed records are reproduced"
 
+# Regenerate the list of diagnostic codes: docs/diagnostics.md and the table of `dkcp explain`. A test fails when
+# they are out of date.
+generate:
+    cd cmd/dkcp && go generate ./...
+
 # Build the command-line tool into bin/.
 build:
     cd cmd/dkcp && go build -o ../../bin/dkcp .

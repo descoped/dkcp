@@ -1,0 +1,5 @@
+testdata/validate/warnings.yaml:1:1: warning kcp_version_missing: kcp_version is not declared; the manifest is read as version 0.34 (kcp_version)
+testdata/validate/warnings.yaml:4:5: info unit_scope_defaulted: the unit declares no scope; "global" applies (units[0].scope, unit guide)
+testdata/validate/warnings.yaml:8:11: warning unknown_kind: unknown value "recipe"; known values are knowledge, schema, service, policy, executable, skill, playbook (units[0].kind, unit guide)
+testdata/validate/warnings.yaml:9:9: warning duplicate_unit_id: the id "guide" is already used by units[0]; the first unit wins (units[1].id, unit guide)
+testdata/validate/warnings.yaml: valid (0 errors, 3 warnings, 1 info)

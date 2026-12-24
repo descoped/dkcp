@@ -117,11 +117,14 @@ func (a Algorithm) hexLen() int {
 // from Parse or from a hash function of this package has a supported
 // algorithm and a lower-case value of the right length, so two of them are
 // equal exactly when == says so.
+//
+// As JSON a Digest has the two members of a content_hash block. Reading
+// one from JSON checks nothing: pass what was read through Parse.
 type Digest struct {
 	// Algorithm is content_hash.algorithm.
-	Algorithm Algorithm
+	Algorithm Algorithm `json:"algorithm"`
 	// Value is content_hash.value: the digest in lower-case hex.
-	Value string
+	Value string `json:"value"`
 }
 
 // Parse reads a declared content_hash. The algorithm must be sha256, sha384

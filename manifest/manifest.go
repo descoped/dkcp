@@ -35,17 +35,18 @@ import (
 // could be built. Warnings report fields of the wrong type and likely
 // misspellings.
 func Parse(data []byte, lim document.Limits) (*Manifest, []diag.Diagnostic) {
-	doc, ds := document.Parse(data, lim)
-	if doc == nil {
-		return nil, ds
-	}
-	return FromDocument(doc)
+	return ParseWith(data, Options{Limits: lim})
 }
 
 // FromDocument builds the model from a parsed document. It returns nil and
 // an error diagnostic when the top level of the document is not a mapping.
 // It never panics.
 func FromDocument(doc *document.Document) (*Manifest, []diag.Diagnostic) {
+	return FromDocumentWith(doc, Options{})
+}
+
+// fromDocument is FromDocument with a limit on the diagnostics.
+func fromDocument(doc *document.Document, maxDiagnostics int) (*Manifest, []diag.Diagnostic) {
 	if doc == nil || doc.Root() == nil {
 		return nil, []diag.Diagnostic{{
 			Code: diag.RootNotMapping, Severity: diag.SeverityError,
@@ -61,7 +62,7 @@ func FromDocument(doc *document.Document) (*Manifest, []diag.Diagnostic) {
 		}}
 	}
 	m := &Manifest{doc: doc}
-	d := newDecoder()
+	d := newDecoder(maxDiagnostics)
 	d.decodeStruct(reflect.ValueOf(m).Elem(), root)
 	m.effective, m.effectiveOf = withoutLaterDuplicates(m.Units.Value()), m.Units
 	return m, d.diags.Diagnostics()
