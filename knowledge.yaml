@@ -421,10 +421,10 @@ units:
     x-dkcp-review: draft
     content_hash:
       algorithm: sha256
-      value: f637880dcae47e49208aa6b607a5d777786aab081c9a9562fd7607134c5b2590
+      value: f443b49fa3b3e34d721cd30d907536c1371836730d1ef5a7e52a08624746157f
     hints:
-      size_bytes: 5882
-      token_estimate: 1471
+      size_bytes: 5923
+      token_estimate: 1481
       token_estimate_method: estimated
   - id: access-control
     path: docs/user/access-control.md
@@ -529,6 +529,6 @@ units:
       token_estimate: 490
       token_estimate_method: estimated
 hints:
-  total_token_estimate: 175067
+  total_token_estimate: 175077
   unit_count: 30
 updated: "2026-12-24"
