@@ -7,8 +7,7 @@ package trust
 // The model shares no code with the package. It works on the values the generator chose, not on what the package
 // read from them: an allowlist entry is known to have an unreadable scope because the generator wrote one.
 //
-// Inputs that show a finding of docs/findings-inbox/trust-review.md are not generated here. Each has a test in
-// review_test.go.
+// It holds the rules as they are after the findings of docs/findings-inbox/trust-review.md were fixed.
 
 import (
 	"context"
@@ -200,6 +199,19 @@ type modelCase struct {
 	candidates []modelCandidate
 	retrieved  string
 	options    Options
+	noModel    bool
+	// badRevocation says an entry of the revoked keys names no key.
+	badRevocation bool
+}
+
+// noURL says the evidence speaks of a fetch and no retrieval URL was given.
+func (c modelCase) noURL() bool {
+	return c.retrieved == "" && c.origin.given.Evidence == EvidenceFetched && !c.origin.rechecks && c.origin.value != ""
+}
+
+// undeclared is C22: the retrieval URL is outside the list.
+func (c modelCase) undeclared() bool {
+	return !c.noModel && c.retrieved != "" && c.manifest.asserts && !slices.Contains(c.manifest.declared, c.retrieved)
 }
 
 type modelResult struct {
@@ -217,8 +229,11 @@ func (c modelCase) capsOf(viaScope bool, algorithm string) []string {
 	if viaScope && !c.origin.strong && !c.options.AllowDerivedOrigin {
 		caps = append(caps, "origin_evidence_derived") // C13
 	}
-	if c.retrieved != "" && c.manifest.asserts && !slices.Contains(c.manifest.declared, c.retrieved) {
+	if c.undeclared() {
 		caps = append(caps, "serving_url_not_declared") // C22
+	}
+	if c.noModel && (c.retrieved != "" || c.noURL()) {
+		caps = append(caps, "serving_binding_unchecked")
 	}
 	if c.allowlist.requires && !quantumSafe(algorithm) {
 		caps = append(caps, "signature_not_quantum_safe") // C28
@@ -257,8 +272,17 @@ func (c modelCase) decide() modelResult {
 	if c.allowlist.refused {
 		return modelResult{tier: "failed", reasons: []string{"allowlist_invalid"}}
 	}
+	if c.badRevocation {
+		return modelResult{tier: "failed", reasons: []string{"revoked_key_invalid"}}
+	}
+	if c.noModel && (c.options.CapExpired || c.options.RequireDeclaredSignature) {
+		return modelResult{tier: "failed", reasons: []string{"manifest_model_missing"}}
+	}
 	if c.origin.refused {
 		return modelResult{tier: "failed", reasons: []string{"origin_not_normalized"}}
+	}
+	if c.noURL() && !c.noModel && c.manifest.asserts {
+		return modelResult{tier: "failed", reasons: []string{"retrieval_url_missing"}}
 	}
 	var r modelResult
 	scopes := false
@@ -468,6 +492,21 @@ func (w *reviewWorld) entry(c *chooser, n int) modelEntry {
 
 func (w *reviewWorld) allowlist(c *chooser) modelAllowlist {
 	var a modelAllowlist
+	if c.one(10) {
+		// A key with a scope and one without: the pair that TR3 is about.
+		a.yaml = "keys:\n"
+		for i, domains := range [][]string{{"github.com/Acme"}, nil} {
+			k := w.keys[i]
+			e := modelEntry{id: k.id, algorithm: k.key.Algorithm(), publicKey: k.key.PublicKey(), scoped: domains != nil, domains: domains}
+			scope := ""
+			if e.scoped {
+				scope = ", scope: {domains: [\"" + domains[0] + "\"]}"
+			}
+			a.entries = append(a.entries, e)
+			a.yaml += fmt.Sprintf("  - {key_id: %q, algorithm: %s, public_key: %q%s}\n", e.id, e.algorithm, e.publicKey, scope)
+		}
+		return a
+	}
 	switch c.n(12) {
 	case 1, 2:
 		a.yaml, a.requires = "policy: {require_quantum_safe: true}\n", true
@@ -513,10 +552,9 @@ func (w *reviewWorld) generate(c *chooser) (modelCase, Input) {
 	m := c.n(len(w.manifests))
 	mc.manifest = w.manifests[m]
 	mc.retrieved = []string{"", reviewGoodURL, reviewBadURL}[c.n(3)]
-	if mc.origin.given.Evidence == EvidenceFetched && !mc.origin.rechecks && mc.manifest.asserts && mc.retrieved == "" {
-		mc.retrieved = reviewBadURL // finding R5
-	}
-	mc.options = Options{AllowDerivedOrigin: c.one(4), RefuseUnknownOrigin: c.one(4), CapExpired: c.one(2)}
+	mc.options = Options{AllowDerivedOrigin: c.one(4), RefuseUnknownOrigin: c.one(4), CapExpired: c.one(2),
+		RequireDeclaredSignature: c.one(8)}
+	mc.noModel = c.one(8)
 	switch k := w.keys[c.n(len(w.keys))]; c.n(8) {
 	case 1:
 		mc.options.RevokedKeys = []RevokedKey{{KeyID: k.id}}
@@ -524,9 +562,17 @@ func (w *reviewWorld) generate(c *chooser) (modelCase, Input) {
 		mc.options.RevokedKeys = []RevokedKey{{PublicKey: k.key.PublicKey()}}
 	case 3:
 		mc.options.RevokedKeys = []RevokedKey{{KeyID: "nobody"}, {KeyID: k.id, PublicKey: k.key.PublicKey()}}
+	case 4:
+		if mc.badRevocation = c.one(3); mc.badRevocation {
+			bad := []RevokedKey{{}, {PublicKey: k.key.PublicKey() + "="}, {KeyID: k.id, PublicKey: " " + k.key.PublicKey()}}
+			mc.options.RevokedKeys = []RevokedKey{{KeyID: "nobody"}, bad[c.n(len(bad))]}
+		}
 	}
 	in := Input{Manifest: []byte(mc.manifest.text), Envelope: NoEnvelope(), Origin: mc.origin.given, Model: mc.manifest.model,
 		RetrievedFrom: mc.retrieved, Now: reviewNow, Options: mc.options}
+	if mc.noModel {
+		in.Model = nil
+	}
 	in.Allowlist, _ = ParseAllowlist([]byte(mc.allowlist.yaml))
 
 	if mc.enveloped = !c.one(7); mc.enveloped {
@@ -607,6 +653,11 @@ func (w *reviewWorld) compare(t testing.TB, data []byte) (modelCase, Decision) {
 		t.Fatalf("package: %s %v pinned=%v pq=%v hashes=%v\nmodel:   %+v\n%s", d.Tier, got, d.Pinned, d.QuantumSafePinned,
 			d.RequireUnitHashes, want, mc)
 	}
+	// C22 asks for the warning whenever the rules get as far as the manifest.
+	early := []string{"allowlist_invalid", "revoked_key_invalid", "manifest_model_missing", "origin_not_normalized"}
+	if warned := d.HasWarning(WarningServingURLNotDeclared); warned != mc.undeclared() && !(len(got) > 0 && slices.Contains(early, got[0])) {
+		t.Fatalf("the C22 warning: %v\n%s", warned, mc)
+	}
 	if (d.Determining != nil) != (d.Tier == TierTrusted || d.Tier == TierKnown) {
 		t.Fatalf("tier %s with the determining candidate %v\n%s", d.Tier, d.Determining, mc)
 	}
@@ -633,7 +684,7 @@ func TestReviewModelTier(t *testing.T) {
 		// The text as it stands reads the first candidate with standing. dkcp's answer differs only by TR3, and
 		// it is never above what the text gives for one of the signatures alone, which whoever delivers the
 		// envelope can arrange.
-		if len(mc.options.RevokedKeys) > 0 || mc.options.CapExpired || !mc.enveloped || mc.allowlist.refused || mc.origin.refused ||
+		if len(mc.options.RevokedKeys) > 0 || mc.noURL() || mc.noModel || mc.options.CapExpired || !mc.enveloped || mc.allowlist.refused || mc.origin.refused ||
 			slices.ContainsFunc(mc.candidates, func(s modelCandidate) bool { return s.broken }) || mc.candidates[0].unchecked || d.HasReason(ReasonOriginUnknown) {
 			continue
 		}
@@ -654,7 +705,8 @@ func TestReviewModelTier(t *testing.T) {
 	for _, want := range []string{"trusted", "known", "unsigned", "failed", "allowlist_invalid", "origin_not_normalized", "origin_unknown",
 		"signature_invalid", "signature_algorithm_unregistered", "key_revoked", "quantum_safe_signature_required", "pinned_origin_unsigned",
 		"pinned_origin_key_out_of_scope", "pinned_origin_key_not_allowlisted", "key_out_of_scope", "key_not_allowlisted",
-		"origin_evidence_derived", "serving_url_not_declared", "signature_not_quantum_safe", "manifest_expired"} {
+		"origin_evidence_derived", "serving_url_not_declared", "signature_not_quantum_safe", "manifest_expired",
+		"revoked_key_invalid", "manifest_model_missing", "retrieval_url_missing", "serving_binding_unchecked"} {
 		if seen[want] == 0 {
 			t.Errorf("no generated case gave %s", want)
 		}
@@ -698,9 +750,12 @@ func modelOrigin(remote string) (origin string, skip bool) {
 			return "", false
 		}
 	}
-	var host, port, path, scheme string
+	var host, port, path, scheme, login string
 	if m := reviewURL.FindStringSubmatch(s); m != nil {
 		scheme, host, port, path = strings.ToLower(m[1]), m[2], m[3], strings.TrimPrefix(m[4], "/")
+		if at := strings.Index(s, "@"); at >= 0 && at < strings.Index(s, "://")+3+strings.IndexAny(s[strings.Index(s, "://")+3:]+"/", "/?#") {
+			login, _, _ = strings.Cut(s[strings.Index(s, "://")+3:at], ":")
+		}
 		if m[5] != "" && !strings.HasPrefix(scheme, "http") {
 			return "", false
 		}
@@ -715,6 +770,7 @@ func modelOrigin(remote string) (origin string, skip bool) {
 			return "", false
 		}
 		path = strings.TrimLeft(path, "/")
+		scheme, login = "ssh", m[1]
 	} else {
 		return "", false
 	}
@@ -773,20 +829,20 @@ func modelOrigin(remote string) (origin string, skip bool) {
 	if out == "" {
 		return host, false
 	}
+	// The home directory of the login user (TR6).
+	if m := regexp.MustCompile(`^/*~([^/]*)`).FindStringSubmatch(out); m != nil && strings.Contains(scheme, "ssh") && (m[1] == "" || login == "" || m[1] == login) {
+		return "", false
+	}
 	return host + "/" + out, false
 }
 
 var reviewPieces = []string{"https://", "http://", "ssh://", "git://", "git+ssh://", "HTTPS://", "ftp://", "https:", "git@", "u:p@", "@", ":", "/", "//", "github.com",
 	"GitHub.COM", "github.com.", "evil.example", "192.0.2.1", "127.1", "0x7f.1", "h", ":443", ":22", ":80", ":9418", ":0443", ":8443", ":0", ":65536", ":99999999999999999999", "Acme", "acme", "lib", ".git",
-	".GIT", "..", ".", "...", "%41", "%2e", "%2F", "%40", "%7e", "%c3%A9", "%", "%4", "é", " ", "?x", "#y", "[", "]", "\\", "\t", "~", "a b", "8443", "-", "_", "unknown"}
+	".GIT", "..", ".", "...", "%41", "%2e", "%2F", "%40", "%7e", "%c3%A9", "%", "%4", "é", " ", "?x", "#y", "[", "]", "\\", "\t", "~", "~git", "~/", "a b", "8443", "-", "_", "unknown"}
 
 func compareOrigin(t testing.TB, remote string) string {
 	t.Helper()
 	want, skip := modelOrigin(remote)
-	// A home directory over ssh or git is finding R8.
-	if _, path, _ := strings.Cut(want, "/"); !regexp.MustCompile(`(?i)^\s*https?://`).MatchString(remote) && strings.HasPrefix(strings.TrimLeft(path, "/"), "~") {
-		skip = true
-	}
 	got := NormalizeOrigin(remote)
 	if !skip && got != want {
 		t.Fatalf("%q: the package gives %q, the model %q", remote, got, want)

@@ -217,24 +217,41 @@ func (a Allowlist) HasScopes() bool {
 }
 
 // pins returns the first entry whose scope covers the origin, and the first such entry whose algorithm is
-// quantum-safe. Every entry with a scope pins, also one that matches nothing (RFC-0033 §8).
+// quantum-safe. Every entry with a scope pins, also one that matches nothing (RFC-0033 §8). An entry with a key id
+// is returned before one without, because the reason of a pin names the key id (SPEC.md §16.2b).
 //
-// Whether an origin is pinned does not depend on the order of the entries. Which entry is returned does: the
-// first in the allowlist. It is used to name the pin to a person and for nothing else.
+// Whether an origin is pinned does not depend on the order of the entries. Which entry is returned does. It is
+// used to name the pin to a person and for nothing else.
 func (a Allowlist) pins(origin string) (ordinary, quantumSafe *Key) {
 	for i := range a.keys {
 		k := &a.keys[i]
 		if !k.Covers(origin) {
 			continue
 		}
-		if ordinary == nil {
+		if namesBetter(k, ordinary) {
 			ordinary = k
 		}
-		if quantumSafe == nil && k.QuantumSafe() {
+		if k.QuantumSafe() && namesBetter(k, quantumSafe) {
 			quantumSafe = k
 		}
 	}
 	return ordinary, quantumSafe
+}
+
+// namesBetter reports whether k is to name a pin in place of the entry found so far.
+func namesBetter(k, found *Key) bool {
+	return found == nil || found.KeyID == "" && k.KeyID != ""
+}
+
+// label names the entry in the text of a pin: by its key id, or by its line when it has none.
+func (k *Key) label() string {
+	switch {
+	case k.KeyID != "":
+		return fmt.Sprintf("%q", clip(k.KeyID))
+	case k.Line > 0:
+		return fmt.Sprintf("in line %d, which has no readable key_id", k.Line)
+	}
+	return "without a key_id"
 }
 
 // match returns the usable entry that equals the three strings in key id, algorithm and public key, the one join
@@ -675,7 +692,7 @@ func (a Allowlist) finish(ds []diag.Diagnostic) (Allowlist, []diag.Diagnostic) {
 // slash, no .git suffix, no white space (SPEC.md §16.2, origin derivation).
 func domainProblem(domain string) string {
 	if strings.ContainsAny(domain, asciiSpace) {
-		return fmt.Sprintf("%q holds white space", diag.Clip(domain, diag.MaxValueLength))
+		return "it holds white space"
 	}
 	return originProblem(domain)
 }

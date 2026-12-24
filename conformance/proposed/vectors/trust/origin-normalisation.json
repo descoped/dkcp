@@ -384,9 +384,9 @@
     {
       "name": "ipv6-mapped-ipv4",
       "remote": "https://[::ffff:192.0.2.1]/x",
-      "origin": "[::ffff:192.0.2.1]/x",
+      "origin": "192.0.2.1/x",
       "basis": "proposed",
-      "note": "An IPv4-mapped address keeps its RFC 5952 form."
+      "note": "An IPv4-mapped address is the IPv4 address it maps: a client connects to the same place for both (TR18)."
     },
     {
       "name": "ipv6-zone",

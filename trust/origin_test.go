@@ -1,7 +1,6 @@
 package trust
 
 import (
-	"strconv"
 	"strings"
 	"testing"
 
@@ -183,8 +182,7 @@ func TestOriginEscalates(t *testing.T) {
 }
 
 // TestOriginProblem: an origin value is compared with scopes only in the form NormalizeOrigin gives, and never
-// with a default port. Every other value has a text that says what is wrong and, where there is one, the form to
-// use, and that form is itself accepted.
+// with a default port. Every other value has a text that says what is wrong and names the host at most.
 func TestOriginProblem(t *testing.T) {
 	for _, value := range []string{"github.com/Acme/lib", "github.com", "git.acme.example:8443/team/lib", "git.acme.example:2222/team",
 		"[2001:db8::1]:8443/Acme", "[2001:db8::443]/Acme", "github.com/Acme/port:443", "github.com//Acme", "github.com/ACME",
@@ -197,30 +195,30 @@ func TestOriginProblem(t *testing.T) {
 		}
 	}
 	for value, want := range map[string]string{
-		"GitHub.com/Acme/lib":         `"github.com/Acme/lib"`,
-		"github.com./Acme/lib":        `"github.com/Acme/lib"`,
-		"https://github.com/Acme/lib": `"github.com/Acme/lib"`,
-		"git@github.com:Acme/lib.git": `"github.com/Acme/lib"`,
-		"github.com/Acme/lib.git":     `"github.com/Acme/lib"`,
-		"github.com/Acme/lib/":        `"github.com/Acme/lib"`,
+		"GitHub.com/Acme/lib":         `on the host "github.com" is not in normal form`,
+		"github.com./Acme/lib":        `on the host "github.com" is not in normal form`,
+		"https://github.com/Acme/lib": `on the host "github.com" is not in normal form`,
+		"git@github.com:Acme/lib.git": `on the host "github.com" is not in normal form`,
+		"github.com/Acme/lib.git":     `on the host "github.com" is not in normal form`,
+		"github.com/Acme/lib/":        `on the host "github.com" is not in normal form`,
 		"github.com/Acme/../Evil":     "no origin can be read",
 		"github.com/Acme/a%3Ab":       "no origin can be read",
 		"github.com/Acme/lib.git.git": "no origin can be read",
-		"github.com:/Acme":            `"github.com/Acme"`,
+		"github.com:/Acme":            `on the host "github.com" is not in normal form`,
 		"https:/github.com/Acme":      "no origin can be read",
-		" github.com/Acme":            `"github.com/Acme"`,
-		"github.com:443/Acme/lib":     `give the origin as "github.com/Acme/lib"`,
-		"github.com:443":              `give the origin as "github.com"`,
-		"[2001:db8::443:1]:443/Acme":  `give the origin as "[2001:db8::443:1]/Acme"`,
+		" github.com/Acme":            `on the host "github.com" is not in normal form`,
+		"github.com:443/Acme/lib":     `on the host "github.com" names port`,
+		"github.com:443":              `on the host "github.com" names port`,
+		"[2001:db8::443:1]:443/Acme":  `on the host "[2001:db8::443:1]" names port`,
 		"github.com:80/Acme":          `port 80, the default port of http`,
-		"git.acme.example:22/team":    `give the origin as "git.acme.example/team"`,
+		"git.acme.example:22/team":    `on the host "git.acme.example" names port`,
 		"github.com:9418/Acme":        `port 9418, the default port of git`,
-		"GitHub.com:443/Acme":         `give the origin as "github.com/Acme"`,
-		"github.com:0443/Acme":        `give the origin as "github.com/Acme"`,
-		"github.com/%41cme":           `"github.com/Acme"`,
-		"github.com/Acme/my lib":      `"github.com/Acme/my%20lib"`,
-		"github.com/Acme/caf\u00e9":   `"github.com/Acme/caf%C3%A9"`,
-		"github.com/Acme/caf%c3%a9":   `"github.com/Acme/caf%C3%A9"`,
+		"GitHub.com:443/Acme":         `on the host "github.com" names port`,
+		"github.com:0443/Acme":        `on the host "github.com" names port`,
+		"github.com/%41cme":           `on the host "github.com" is not in normal form`,
+		"github.com/Acme/my lib":      `on the host "github.com" is not in normal form`,
+		"github.com/Acme/caf\u00e9":   `on the host "github.com" is not in normal form`,
+		"github.com/Acme/caf%c3%a9":   `on the host "github.com" is not in normal form`,
 		"github.com/Acme%2flib":       "no origin can be read",
 		"github.com/Acme%5C..%5CEvil": "no origin can be read",
 		"github.com/Acme/a%00":        "no origin can be read",
@@ -233,22 +231,17 @@ func TestOriginProblem(t *testing.T) {
 		"git hub.com/Acme":            "no origin can be read",
 		"github.com\\Acme":            "no origin can be read",
 		"/Acme/lib":                   "no origin can be read",
-		"github.com:ssh/Acme":         `"github.com/ssh/Acme"`, // the scp-like form
+		"github.com:ssh/Acme":         `on the host "github.com" is not in normal form`, // the scp-like form
 	} {
 		if problem := originProblem(value); !strings.Contains(problem, want) {
 			t.Errorf("%q: %q, want a text with %s", value, problem, want)
 		}
 	}
-	// The form a text names is one that is accepted.
-	for _, value := range []string{"https://github.com:22/Acme/lib.git", "GitHub.com:443/Acme", "github.com:0443/Acme", "github.com./%41cme/"} {
-		problem := originProblem(value)
-		_, after, found := strings.Cut(problem, "give the origin as ")
-		if !found {
-			_, after, found = strings.Cut(problem, "its normal form is ")
-		}
-		named, err := strconv.Unquote(after)
-		if !found || err != nil || originProblem(named) != "" {
-			t.Errorf("%q: the text %q names %q, which is refused too: %s", value, problem, named, originProblem(named))
+	// The text holds nothing of the value but the host.
+	for _, value := range []string{"https://github.com:22/Acme/lib.git", "GitHub.com:443/Acme", "github.com./%41cme/", "github.com/Acme/../x", "https://bot:Acme@github.com/x",
+		"https://github.com/Acme?token=Acme", "bot:Acme@github.com/x", "https://bot:Acme/@github.com/x", "https://bot:Acme?@github.com/x"} {
+		if problem := originProblem(value); problem == "" || strings.Contains(problem, "Acme") || strings.Contains(problem, "bot") {
+			t.Errorf("%q: %s", value, problem)
 		}
 	}
 	// NormalizeOrigin removes the default port of the URL's own scheme. The default port of another scheme
@@ -336,8 +329,8 @@ func TestPinSurvivesSpelling(t *testing.T) {
 	}
 }
 
-// TestOriginOf: a URL gives its origin, no URL gives the unknown origin, and a URL that cannot be read stays as
-// the value so that Decide refuses it instead of treating the manifest as one with no origin.
+// TestOriginOf: a URL gives its origin, no URL gives the unknown origin, and a URL that cannot be read is
+// marked, so that Decide refuses it instead of treating the manifest as one with no origin. The URL is not kept.
 func TestOriginOf(t *testing.T) {
 	if got := OriginOf(" https://GitHub.com/Acme/lib.git\n", EvidenceDerived); got != (Origin{Value: "github.com/Acme/lib", Evidence: EvidenceDerived}) {
 		t.Errorf("a URL: %+v", got)
@@ -350,8 +343,12 @@ func TestOriginOf(t *testing.T) {
 	for _, remote := range []string{"https://\uff47ithub.com/Acme", "https://github.com/Acme/100%", "git@github.com:%41cme/lib", "https://unknown", "https://127.1/x", "a\\b", "unknown",
 		"github.com/Acme/lib", "git.corp:8443/Acme/lib", "https://github.com/Acme/../Evil"} {
 		got := OriginOf(remote, EvidenceFetched)
-		if !got.Known() || got.Value != remote {
-			t.Errorf("%q: %+v, want the URL kept as the value", remote, got)
+		if !got.Known() || got.Value != RefusedOrigin || strings.Contains(got.unreadable, remote) && remote != "unknown" {
+			t.Errorf("%q: %+v, want an origin that is refused and does not hold the URL", remote, got)
+		}
+		// The value alone is refused too, for a caller that copies it.
+		if d := Decide(Input{Manifest: []byte(plain), Envelope: NoEnvelope(), Origin: asserted(got.Value)}); !d.HasReason(ReasonOriginNotNormalized) {
+			t.Errorf("%q: the value %q gives %s %v", remote, got.Value, d.Tier, d.Reasons)
 		}
 		if d := Decide(Input{Manifest: []byte(plain), Envelope: NoEnvelope(), Origin: got}); !d.HasReason(ReasonOriginNotNormalized) {
 			t.Errorf("%q: %s %v", remote, d.Tier, d.Reasons)

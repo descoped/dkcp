@@ -80,6 +80,17 @@ const (
 	// ReasonDeclaredSignatureMissing: the manifest declares that it is signed, it has no envelope, and the
 	// consumer chose to refuse such a manifest (Options.RequireDeclaredSignature).
 	ReasonDeclaredSignatureMissing Reason = "declared_signature_missing"
+	// ReasonManifestModelMissing: the consumer chose a setting that limits by what the manifest declares
+	// (Options.CapExpired, Options.RequireDeclaredSignature) and no parsed manifest was given, so the setting
+	// cannot be applied.
+	ReasonManifestModelMissing Reason = "manifest_model_missing"
+	// ReasonRetrievalURLMissing: the origin has fetched evidence, the manifest has a serving.manifest list, and no
+	// retrieval URL was given to compare with it (SPEC.md §3.12, C22).
+	ReasonRetrievalURLMissing Reason = "retrieval_url_missing"
+	// ReasonRevokedKeyInvalid: an entry of Options.RevokedKeys names no key, or its public key is not in the
+	// encoding of any registered algorithm. It would match nothing, and the key it was meant for would stay
+	// accepted.
+	ReasonRevokedKeyInvalid Reason = "revoked_key_invalid"
 	// ReasonKeyRevoked: a verified signature is from a key the consumer lists as revoked (Options.RevokedKeys).
 	ReasonKeyRevoked Reason = "key_revoked"
 	// ReasonNoVerifiedCandidate: the signature check reported the envelope as verified without a verified
@@ -337,11 +348,12 @@ func ReadEnvelope(root *os.Root, manifestName string) EnvelopeFile {
 }
 
 // RevokedKey names a key the consumer no longer accepts. An entry with only a key id matches every key under
-// that id; one with only a public key matches that key under any id.
+// that id; one with only a public key matches that key under any id. An entry with neither, or with a public key
+// that no registered algorithm encodes that way, names no key and makes every decision failed.
 type RevokedKey struct {
 	// KeyID is the key id of the revoked key, or empty.
 	KeyID string
-	// PublicKey is the canonical base64 of the revoked key, or empty.
+	// PublicKey is the canonical base64 of the revoked key, as the allowlist and the envelope write it, or empty.
 	PublicKey string
 }
 
@@ -355,10 +367,12 @@ type Options struct {
 	RefuseUnknownOrigin bool
 	// RequireDeclaredSignature gives failed to a manifest that declares
 	// trust.content_integrity.signing.enabled: true and has no envelope. The specification gives such a manifest
-	// unsigned; this setting is this implementation's and is off by default.
+	// unsigned; this setting is this implementation's and is off by default. It needs Input.Model: without it
+	// every manifest is failed (manifest_model_missing).
 	RequireDeclaredSignature bool
 	// CapExpired caps at known a manifest whose root temporal.valid_until is before Input.Now, or cannot be
-	// read. This setting is this implementation's (finding T3) and is off by default.
+	// read. This setting is this implementation's (finding T3) and is off by default. It needs Input.Model:
+	// without it every manifest is failed (manifest_model_missing).
 	CapExpired bool
 	// RevokedKeys are keys the consumer no longer accepts. A signature from one gives no standing: alone it makes
 	// the manifest failed, and beside other signatures it is reported with a warning and the others decide.
@@ -377,12 +391,13 @@ type Input struct {
 	// Origin is where the manifest was loaded from. The zero Origin is unknown.
 	Origin Origin
 	// Model is the manifest parsed from the same bytes, for what it declares about itself: serving.manifest and
-	// trust.content_integrity.signing. It may be nil; the declarations then count as absent, and the decision
-	// gives the tier only: ForUnit and Load refuse every unit. A model that was parsed from other bytes, or built
+	// trust.content_integrity.signing. It may be nil when no option needs it; the decision then gives the tier
+	// only, ForUnit and Load refuse every unit, and a fetched manifest is not tiered above known. A model that was parsed from other bytes, or built
 	// in code and so parsed from none, is refused.
 	Model *manifest.Manifest
 	// RetrievedFrom is the final URL, after redirects, when the manifest was retrieved over HTTP(S). It is empty
-	// for a manifest read from a file or a checkout.
+	// for a manifest read from a file or a checkout. With fetched evidence that does not come from corroborating
+	// a checkout it must be set: a manifest with a serving.manifest list is failed without it.
 	RetrievedFrom string
 	// Now is the time of the decision. It is used only by Options.CapExpired.
 	Now time.Time
@@ -395,8 +410,10 @@ type Input struct {
 //
 // The rules, in order (SPEC.md §16.2, §16.2a, §16.2b; RFC-0032 §5; RFC-0033 §6.3):
 //
-//  1. A refused allowlist, an Input that does not say whether an envelope exists, a model parsed from other
-//     bytes, and an origin that is not in the form NormalizeOrigin gives each give failed.
+//  1. Input that cannot be judged gives failed: a refused allowlist, a revoked key that names no key, an Input
+//     that does not say whether an envelope exists, a model parsed from other bytes, no model for an option that
+//     needs one, an origin that is not in the form NormalizeOrigin gives, and a fetched manifest with a
+//     serving.manifest list and no retrieval URL.
 //  2. The origin is pinned when the scope of any allowlist entry covers it, and quantum-safe pinned when such an
 //     entry has a quantum-safe algorithm. An unknown origin is never pinned.
 //  3. With no envelope the tier is unsigned, or failed when the origin is pinned.
@@ -415,6 +432,11 @@ type Input struct {
 //     Determining is that candidate.
 //
 // # The tier does not depend on the order of signatures
+//
+// Rule 8 departs from the text of the specification (finding TR3). SPEC.md §16.2a lets one candidate decide: the
+// first quantum-safe one with standing, or else the first with standing, in envelope order. Where that candidate
+// is capped and a later one is not, the text gives known and Decide gives trusted. Decide never gives a tier that
+// the text does not give for one of the signatures alone.
 //
 // The envelope is not itself signed, so whoever delivers the files can reorder its signatures and remove any of
 // them. A rule that reads "the first signature with standing" is therefore decided by the party being judged,
@@ -443,8 +465,8 @@ type Input struct {
 //   - For an envelope that fails, the reason is that of the first failing signature in envelope order, as
 //     signature.Result gives it, and for a malformed envelope the first parsing rule it breaks. The tier is
 //     failed in every order, and each candidate's own result is in Candidates.
-//   - PinnedBy and QuantumSafePinnedBy name the first pinning entry in the order of the allowlist, and a
-//     refused allowlist is reported by the first error in that file. The allowlist is the consumer's own file.
+//   - PinnedBy and QuantumSafePinnedBy name the first pinning entry with a key id in the order of the allowlist,
+//     and a refused allowlist is reported by the first error in that file. The allowlist is the consumer's own file.
 //   - Reasons are in the order of the rules above, not in the order of anything in the input.
 //
 // Order-free besides the signatures: the entries of the allowlist, the domains of a scope, the entries of
@@ -467,6 +489,12 @@ func decide(in Input, verify func(manifest, envelope []byte) signature.Result) D
 		return d.fail(ReasonAllowlistInvalid, "the allowlist was refused: "+string(in.Allowlist.InvalidCode()),
 			Reason(in.Allowlist.InvalidCode()))
 	}
+	for i, r := range in.Options.RevokedKeys {
+		if !r.namesKey() {
+			return d.fail(ReasonRevokedKeyInvalid, fmt.Sprintf("entry %d of the revoked keys names no key: it has neither "+
+				"a key id nor a public key, or its public key is not the canonical base64 of a key", i+1))
+		}
+	}
 	switch in.Envelope.state {
 	case envelopeUnset:
 		return d.fail(ReasonEnvelopeNotProvided, "the input does not say whether a signature envelope exists")
@@ -479,14 +507,34 @@ func decide(in Input, verify func(manifest, envelope []byte) signature.Result) D
 		}
 	}
 	d.model = in.Model
+	if in.Model == nil && (in.Options.CapExpired || in.Options.RequireDeclaredSignature) {
+		return d.fail(ReasonManifestModelMissing, "a setting depends on what the manifest declares and no parsed manifest was given")
+	}
 
 	if d.Origin.Known() {
-		if d.Origin.unreadable != "" {
-			return d.fail(ReasonOriginNotNormalized, fmt.Sprintf("no origin can be read from the remote %q", clip(d.Origin.unreadable)))
+		problem := d.Origin.unreadable
+		if problem == "" {
+			problem = originProblem(d.Origin.Value)
 		}
-		if problem := originProblem(d.Origin.Value); problem != "" {
+		if problem != "" {
+			d.Origin.Value = RefusedOrigin
 			return d.fail(ReasonOriginNotNormalized, problem)
 		}
+	}
+	// A manifest that was fetched, and not only compared with a fetched one, has a retrieval URL.
+	urlMissing := in.RetrievedFrom == "" && d.Origin.Evidence == EvidenceFetched && !d.Origin.Corroborated
+	if urlMissing && assertsServing(in.Model) {
+		return d.fail(ReasonRetrievalURLMissing, "the manifest was fetched and has a serving.manifest list, and the URL it "+
+			"was retrieved from was not given")
+	}
+	servingReason, servingDetail := servingBinding(in.Model, in.RetrievedFrom)
+	switch {
+	case servingReason != "":
+		d.warn(string(servingReason), "", servingDetail)
+	case urlMissing && in.Model == nil:
+		servingReason, servingDetail = ReasonServingBindingUnchecked, "the manifest was fetched and neither its retrieval "+
+			"URL nor the parsed manifest was given, so serving.manifest could not be compared"
+		d.warn(string(servingReason), "", servingDetail)
 	}
 
 	// Rule 2.
@@ -513,10 +561,10 @@ func decide(in Input, verify func(manifest, envelope []byte) signature.Result) D
 		switch {
 		case quantumSafePin != nil:
 			return d.fail(ReasonQuantumSafeSignatureRequired, fmt.Sprintf("the manifest is unsigned and its origin is "+
-				"quantum-safe pinned by the allowlist entry %q", quantumSafePin.KeyID))
+				"quantum-safe pinned by the allowlist entry %s", quantumSafePin.label()))
 		case pin != nil:
 			return d.fail(ReasonPinnedOriginUnsigned, fmt.Sprintf("the manifest is unsigned and its origin is pinned "+
-				"by the allowlist entry %q", pin.KeyID))
+				"by the allowlist entry %s", pin.label()))
 		case declared && in.Options.RequireDeclaredSignature:
 			return d.fail(ReasonDeclaredSignatureMissing, "the manifest declares that it is signed and has no envelope")
 		}
@@ -593,8 +641,8 @@ func decide(in Input, verify func(manifest, envelope []byte) signature.Result) D
 	rules := candidateRules{pin: pin, quantumSafePin: quantumSafePin,
 		escalates:          d.Origin.escalates(in.Options.AllowDerivedOrigin),
 		requireQuantumSafe: in.Allowlist.Policy().RequireQuantumSafe,
-		expired:            in.Options.CapExpired && expired(in.Model, in.Now)}
-	rules.servingReason, rules.servingDetail = servingBinding(in.Model, in.RetrievedFrom)
+		expired:            in.Options.CapExpired && expired(in.Model, in.Now),
+		servingReason:      servingReason, servingDetail: servingDetail}
 
 	// Rule 8. The best outcome is found with a comparison that does not look at the position.
 	best, bestOutcome := -1, outcome{}
@@ -622,9 +670,6 @@ func decide(in Input, verify func(manifest, envelope []byte) signature.Result) D
 	det.Determining = true
 	d.Determining = det
 	d.Tier, d.Reasons, d.Detail = bestOutcome.tier, bestOutcome.reasons, bestOutcome.detail
-	if rules.servingReason != "" && det.Standing {
-		d.warn(string(rules.servingReason), "", rules.servingDetail)
-	}
 	d.RequireUnitHashes = d.Tier == TierTrusted && det.ViaScope && d.Origin.Corroborated
 	return d
 }
@@ -658,8 +703,8 @@ func (r candidateRules) judge(c *Candidate) outcome {
 			detail: fmt.Sprintf("the signature is from the revoked key %q", clip(c.KeyID))}
 	case r.quantumSafePin != nil && !(c.Standing && c.QuantumSafe):
 		return outcome{tier: TierFailed, reasons: []Reason{ReasonQuantumSafeSignatureRequired}, status: StatusUnknownKey,
-			detail: fmt.Sprintf("the origin is quantum-safe pinned by the allowlist entry %q and no verified "+
-				"quantum-safe signature has allowlist standing", r.quantumSafePin.KeyID)}
+			detail: fmt.Sprintf("the origin is quantum-safe pinned by the allowlist entry %s and no verified "+
+				"quantum-safe signature has allowlist standing", r.quantumSafePin.label())}
 	case !c.Standing:
 		reason, pinnedReason := ReasonKeyNotAllowlisted, ReasonPinnedOriginKeyNotAllowlisted
 		detail := "the signature is from a key that is not on the allowlist"
@@ -669,7 +714,7 @@ func (r candidateRules) judge(c *Candidate) outcome {
 		}
 		if r.pin != nil {
 			return outcome{tier: TierFailed, reasons: []Reason{pinnedReason}, status: StatusUnknownKey,
-				detail: detail + fmt.Sprintf("; the origin is pinned by the allowlist entry %q", r.pin.KeyID)}
+				detail: detail + fmt.Sprintf("; the origin is pinned by the allowlist entry %s", r.pin.label())}
 		}
 		return outcome{tier: TierKnown, reasons: []Reason{reason}, status: StatusUnknownKey, detail: detail}
 	}
@@ -803,12 +848,22 @@ func (d *Decision) failedSignatureHints(in Input, result signature.Result,
 		"bytes: the envelope was probably made for another version of the manifest")
 }
 
-// revoked reports whether the consumer lists the candidate's key as revoked.
+// namesKey reports whether the entry can match a key.
+func (r RevokedKey) namesKey() bool {
+	if r.PublicKey == "" {
+		return r.KeyID != ""
+	}
+	for _, row := range signature.Registry() {
+		if signature.ValidPublicKey(row.Name, r.PublicKey) {
+			return true
+		}
+	}
+	return false
+}
+
+// revoked reports whether the consumer lists the candidate's key as revoked. Every entry names a key.
 func revoked(list []RevokedKey, c *Candidate) bool {
 	for _, r := range list {
-		if r.KeyID == "" && r.PublicKey == "" {
-			continue
-		}
 		if (r.KeyID == "" || r.KeyID == c.KeyID) && (r.PublicKey == "" || r.PublicKey == c.PublicKey) {
 			return true
 		}
