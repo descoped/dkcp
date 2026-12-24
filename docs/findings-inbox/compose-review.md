@@ -51,10 +51,10 @@ about tests. The model and the tests that pass are in
   returns the unit. No error and no warning. The same happens to the units of the composing manifest itself as soon
   as it has an include.
 - **Why.** A visibility block on the unit has precedence over the unit's `sensitivity` (`SPEC.md:3114-3116`). For a root
-  default the text says two things (`SPEC.md:3102-3112`, `:3114`), and `manifest` has settled it: `SensitivityForCeiling`
-  takes the higher of the two. Writing the root block onto the unit turns
-  the second case into the first. K6 says "for every value the manifest model can compute for a unit, the composed
-  manifest gives the value the declaring manifest gives". That is not so for this value.
+  default the text says two things (`SPEC.md:3102-3112`, `:3114`), and `manifest` has settled it:
+  `SensitivityForCeiling` takes the higher of the two. Writing the root block onto the unit turns the second case into
+  the first. K6 says "for every value the manifest model can compute for a unit, the composed manifest gives the value
+  the declaring manifest gives". That is not so for this value.
 - **How common.** `TestReviewCeilingIsKeptByComposition` draws a sensitivity, a visibility default and a compliance
   sensitivity at random at the root and on the unit: of 2000 units, 525 are below the ceiling of their own manifest
   after composition (R1 and R2 together) and 17 above it (R3).
@@ -217,8 +217,8 @@ about tests. The model and the tests that pass are in
 
 `RFC-0023:372-373`: "Namespace prefixes (`as`) apply to aliases: if a source is included with `as: upstream`, alias
 `foo` becomes `upstream/foo` in the composed result". K3 and `compose.md` say that aliases take no prefix and rest it on
-`SPEC.md:1709` and `:1724`. The choice is right: the spec text wins over an RFC, and its pattern allows neither a slash nor
-a colon. The contradiction is evidence for the proposed spec change and is not recorded, against rule 2 of the
+`SPEC.md:1709` and `:1724`. The choice is right: the spec text wins over an RFC, and its pattern allows neither a slash
+nor a colon. The contradiction is evidence for the proposed spec change and is not recorded, against rule 2 of the
 project. **Fix.** Name `RFC-0023:372-373` in K3 and in `alias-of-two-includes-warns`.
 
 ### R15. That an override of `audience` or `payment` is not reported is decided in a test only
@@ -246,16 +246,16 @@ does not say that these two are left out on purpose. **Fix.** One sentence in K8
 | `auth`, `payment` and `rate_limits` of the composing root are written onto its own units | `TestModelAgreesOnWholeUnits`; the values that apply do not change |
 | A file that grows between `Stat` and the read is cut short | nothing; it needs a file that changes during the test |
 
-`view` in `compose/defaults_test.go` has no line for `SensitivityForCeiling`, which is why R1, R2 and R3 were not
-seen: with such a line in place of the one for `visibility.default`, `TestDefaultsAreResolvedWhereAUnitIsDeclared` fails.
-No proposed case covers a chain of three manifests for K7.
+`view` in `compose/defaults_test.go` has no line for `SensitivityForCeiling`, which is why R1, R2 and R3 were not seen:
+with such a line in place of the one for `visibility.default`, `TestDefaultsAreResolvedWhereAUnitIsDeclared` fails. No
+proposed case covers a chain of three manifests for K7.
 
 ### R17. Two cases marked open are departures from a MUST, not open questions
 
 `SPEC.md:1275-1276`: "A `failed` include MUST render its units `load_eligible: false` at *every* tier and MUST emit a §7
 warning". The text settles that the units stay, as pointers. `integrity-hash-mismatch-fails` expects the composition to
-fail, and `integrity-failed-include-kept-as-pointer` expects no unit of the include. Both have `_open: true`. K15 and the
-notes of the cases state the departure and its reason (the ids are known only by parsing the bytes that failed, and
+fail, and `integrity-failed-include-kept-as-pointer` expects no unit of the include. Both have `_open: true`. K15 and
+the notes of the cases state the departure and its reason (the ids are known only by parsing the bytes that failed, and
 `load_eligible` is an error on a `knowledge` unit, `SPEC.md:2193-2194`), and the reason is good. The flag alone reads as
 "the spec does not say". **Fix.** Mark the two as a conflict with the text, for example with a key of their own, and
 keep them out of the count of open questions.
@@ -318,17 +318,16 @@ The model leaves out the sensitivity of units that R1 and R3 are about.
   planted defects).
 - An excluded unit that a root `grant_ceiling` or `recommended_entry_point` names is not listed by
   `composition_exclude_referenced`; the validation of the composed manifest reports both.
-- **The proposed cases.** There are 53, 9 pinned and 44 open, as `conformance/composition_test.go` counts them. Sixteen were derived by hand
-  from the text and the K entries, and agree: `alias-of-two-includes-warns`, `exclude-leaves-references`,
-  `attestation-requirement-kept`, `root-statements-not-carried`, `prefix-references-rewritten`,
-  `override-replaces-field-and-inherits`, `integrity-weakest-along-the-chain`, `namespace-local-unit-replaces`, `cycle-is-an-error`,
-  `included-manifest-with-yaml-directive`, `integrity-hash-covers-raw-bytes`, `integrity-hash-verified`,
-  `integrity-no-pin-unverified`, `order-includes-overrides-excludes-local`,
-  `override-and-exclude-of-unknown-id-warn`, `prefix-applied-to-ids`. The three pinned hashes were computed again from
-  the files. The nine
-  pinned cases are settled by the text. The flag was read against the text on all 53 cases. In 42 of
-  the open ones the text is silent, or the part that is proposed goes beyond it. In two the text is not silent and
-  the case departs from it on purpose: see R17.
+- **The proposed cases.** There are 53, 9 pinned and 44 open, as `conformance/composition_test.go` counts them. Sixteen
+  were derived by hand from the text and the K entries, and agree: `alias-of-two-includes-warns`,
+  `exclude-leaves-references`, `attestation-requirement-kept`, `root-statements-not-carried`,
+  `prefix-references-rewritten`, `override-replaces-field-and-inherits`, `integrity-weakest-along-the-chain`,
+  `namespace-local-unit-replaces`, `cycle-is-an-error`, `included-manifest-with-yaml-directive`,
+  `integrity-hash-covers-raw-bytes`, `integrity-hash-verified`, `integrity-no-pin-unverified`,
+  `order-includes-overrides-excludes-local`, `override-and-exclude-of-unknown-id-warn`, `prefix-applied-to-ids`. The
+  three pinned hashes were computed again from the files. The nine pinned cases are settled by the text. The flag was
+  read against the text on all 53 cases. In 42 of the open ones the text is silent, or the part that is proposed goes
+  beyond it. In two the text is not silent and the case departs from it on purpose: see R17.
 - **The citations.** Every `SPEC.md:n` and `RFC-n:n` in section 16, in `compose.md` and in the `_spec` and `_note` of
   the cases was printed beside its line. None is wrong. `compose/*.go` cites sections and not lines.
 
