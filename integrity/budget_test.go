@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 // unknown is a digest that no content of these tests has, so that every run
@@ -185,6 +186,32 @@ func TestBudgetReadsContentOnce(t *testing.T) {
 	}
 	if r := h.Verify(bg, root, "crlf.md", unknown); len(r.Hints) != 1 || r.Bytes != 0 {
 		t.Errorf("a wrong digest for content that was verified: %+v", r)
+	}
+}
+
+// Rule: two files share a digest only when they are one file. The same size,
+// time and permissions, as every file of a checkout or an archive can have,
+// do not make them one.
+func TestBudgetSharesByFileIdentityOnly(t *testing.T) {
+	root, dir := newTree(t, map[string]string{"right.md": "abc", "other.md": "abd", "one/x": "abc", "two/x": "abd"})
+	when := time.Date(2026, 6, 1, 0, 0, 0, 0, time.UTC)
+	for _, name := range []string{"right.md", "other.md", "one/x", "two/x", "one", "two"} {
+		if err := os.Chtimes(filepath.Join(dir, filepath.FromSlash(name)), when, when); err != nil {
+			t.Fatal(err)
+		}
+	}
+	h := Hasher{Budget: &Budget{}}
+	for _, pair := range [][2]string{{"right.md", "other.md"}, {"one", "two"}} {
+		declared, err := Hash(bg, root, pair[0], SHA256)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if r := h.Verify(bg, root, pair[0], declared); r.Status != StatusVerified {
+			t.Errorf("%s: %+v", pair[0], r)
+		}
+		if r := h.Verify(bg, root, pair[1], declared); r.Status != StatusMismatch || r.Bytes != 3 {
+			t.Errorf("%s has other content than %s: status %s, %d bytes read", pair[1], pair[0], r.Status, r.Bytes)
+		}
 	}
 }
 
