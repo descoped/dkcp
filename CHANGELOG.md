@@ -36,7 +36,7 @@ All notable changes to this project are recorded here. The format follows
   matching (deny wins, bounded matcher), eligibility, escalation checks and spend adjudication, as pure functions
   with stable codes. A path has one accepted spelling, and the capping table is read on the fixed scale only. dkcp
   reports these decisions and enacts nothing.
-- Proposed vectors for governance (511 cases in eight files).
+- Proposed vectors for governance (546 cases in nine files).
 - Read and validate a `knowledge.yaml`: `document` (bytes to YAML nodes with positions), `manifest` (the typed
   model, with field types taken from KCP and not from YAML) and `validate` (115 rules), with a stable code on
   every diagnostic (`diag`).
@@ -584,3 +584,4 @@ All notable changes to this project are recorded here. The format follows
 - `governance`: `Tokens.Unreadable`, `Ceiling.Unreadable` and `Declarations.Unreadable` say that a list, a
   `grant_ceiling` or an entity is declared and cannot be read (`action_scope_unreadable`, `grant_ceiling_unreadable`,
   `authority_entity_unreadable`).
+- 35 proposed vectors for governance fields that cannot be read, and the findings GA-57 to GA-64.
