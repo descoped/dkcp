@@ -67,7 +67,7 @@
     {
       "code": "duplicate_unit_id",
       "severity": "warning",
-      "message": "units[6] repeats the id of an earlier unit and is ignored; the first wins",
+      "message": "units[6] has the id of an earlier unit and is ignored",
       "path": "units[6]",
       "unit": "deploy-guide",
       "line": 37,

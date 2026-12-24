@@ -267,7 +267,7 @@ func prepareSchema(ctx context.Context, db *sql.DB) error {
 
 func newer(found int) *Error {
 	return &Error{Code: CodeSchemaNewer, Msg: fmt.Sprintf(
-		"the usage database has schema version %d; this program writes version %d and will not write to a newer one",
+		"the usage database has schema version %d; this version of dkcp supports only version %d; update dkcp",
 		found, SchemaVersion)}
 }
 

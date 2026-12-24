@@ -1,7 +1,7 @@
 {
   "file": "knowledge.yaml",
   "verdict": "ok",
-  "notice": "dkcp enacts nothing and grants nothing: this is what the manifest declares, and a runtime decides",
+  "notice": "read-only report of the declared permissions; the agent runtime must enforce them",
   "scale": [
     "observe",
     "explain",

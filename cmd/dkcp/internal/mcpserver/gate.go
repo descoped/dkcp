@@ -326,7 +326,7 @@ func (p policy) manifestRefusal(m *Manifest) *Refusal {
 		if p.requireTrusted {
 			return &Refusal{
 				Code:    CodeManifestUntrusted,
-				Message: "the manifest's trust tier is " + m.Trust.Tier + " and the server requires trusted",
+				Message: "the trust tier of the manifest is " + m.Trust.Tier + "; the server requires trusted",
 				Data:    map[string]any{"trust_tier": m.Trust.Tier, "reasons": cleanList(m.Trust.Reasons, maxReasonRunes)},
 			}
 		}
@@ -334,7 +334,7 @@ func (p policy) manifestRefusal(m *Manifest) *Refusal {
 	default:
 		return &Refusal{
 			Code:    CodeManifestRefused,
-			Message: "the manifest's trust tier is failed; nothing in it is served",
+			Message: "the trust tier of the manifest is failed; none of its units is served",
 			Data:    map[string]any{"trust_tier": TierFailed, "reasons": cleanList(m.Trust.Reasons, maxReasonRunes)},
 		}
 	}
@@ -451,7 +451,7 @@ func (g *gate) floorWarnings(a ask) []Warning {
 	for _, by := range g.floors(a) {
 		if by.floor.Weaker != "" {
 			out = append(out, Warning{Code: string(diag.GovernedAttestationWeaker), Field: "manifests", SourceManifest: by.id,
-				Message: "the manifest that source_manifest names governs the served manifest, which declares weaker attestation requirements: " + by.floor.Weaker})
+				Message: "the manifest in source_manifest governs the served manifest, which declares weaker attestation requirements: " + by.floor.Weaker})
 		}
 	}
 	return out
@@ -486,10 +486,10 @@ func (g *gate) scopeWarnings(a ask) []Warning {
 		return nil
 	}
 	w := Warning{Code: string(diag.FederationScopePartial), Field: "manifests",
-		Message: "the answer lacks the units of one or more manifests that the served manifest declares; list_manifests gives the reason for each"}
+		Message: "the response does not include the units of one or more federated manifests; list_manifests returns the reason for each"}
 	if !served {
 		w.Code = string(diag.FederationScopeLocal)
-		w.Message = "the answer is from the served manifest alone: none of the manifests it declares is served; list_manifests gives the reason for each"
+		w.Message = "the response includes only units of the served manifest, because none of its federated manifests is served; list_manifests returns the reason for each"
 	}
 	return []Warning{w}
 }
@@ -559,7 +559,7 @@ func (g *gate) decide(ctx context.Context, p Path, e *entry, a ask) verdict {
 		// The filter exclude_deprecated names the field deprecated alone
 		// (SPEC.md:4080), so the unit is a result and says so (finding RD27).
 		v.warnings = append(v.warnings, Warning{
-			Code: CodeUnitDeprecated, Message: "discovery.verification_status says that what the unit describes is deprecated; it should not be used for live operation", UnitID: u.ID,
+			Code: CodeUnitDeprecated, Message: "the unit describes something deprecated (discovery.verification_status); do not use it for live operation", UnitID: u.ID,
 		})
 	}
 
@@ -571,8 +571,8 @@ func (g *gate) decide(ctx context.Context, p Path, e *entry, a ask) verdict {
 	if own := e.trustTier(); tierRank(own) < tierRank(g.primary.Trust.Tier) {
 		v.warnings = append(v.warnings, Warning{
 			Code: WarnSourceTrustLower,
-			Message: "the unit is from another manifest, whose trust tier is " + own +
-				" and not " + tierWord(g.primary.Trust.Tier),
+			Message: "the unit is from another manifest with the lower trust tier " + own +
+				"; the tier of the served manifest is " + tierWord(g.primary.Trust.Tier),
 			UnitID: u.ID,
 		})
 	}
@@ -595,7 +595,7 @@ func (g *gate) decide(ctx context.Context, p Path, e *entry, a ask) verdict {
 
 	// 6. Kind: some kinds are pointers, not content.
 	if !servableKind(u.Kind) {
-		v.refuse(CodeKindNotServable, "a unit of this kind is a pointer, not content; its content is not served", nil)
+		v.refuse(CodeKindNotServable, "the server does not serve the content of units of this kind", nil)
 	}
 
 	// 6, continued. What a unit of an included manifest may not do (SPEC.md
@@ -611,7 +611,7 @@ func (g *gate) decide(ctx context.Context, p Path, e *entry, a ask) verdict {
 		v.refuse(r.Code, r.Message, r.Data)
 	}
 	if names := e.unit.Load.Restrictions; len(names) > 0 {
-		v.warnings = append(v.warnings, Warning{Code: WarnRestrictionsApply, Message: "the publisher restricts the processing of the unit's content: " + restrictionsText(names), UnitID: u.ID})
+		v.warnings = append(v.warnings, Warning{Code: WarnRestrictionsApply, Message: "the manifest restricts the processing of the unit content: " + restrictionsText(names), UnitID: u.ID})
 	}
 
 	// 8. Restricted access. An unknown access value is read as restricted.
@@ -621,18 +621,18 @@ func (g *gate) decide(ctx context.Context, p Path, e *entry, a ask) verdict {
 		case g.policy.credential == nil:
 			v.needsAttestation = true
 			v.refuse(CodeRestrictedNotServed,
-				"the unit is access: restricted and this server has no credential check configured", nil)
+				"the unit has access: restricted, and the server does not accept attestation", nil)
 		case !g.policy.credential(ctx, Credential{Presented: a.credential, Requirements: req, Unit: e.ref}):
 			v.needsAttestation = true
 			v.refuse(CodeAttestationRequired,
-				"the unit is access: restricted; call get_unit with an attestation argument. "+
-					"The server checks that a credential is presented and does not verify it: "+
+				"the unit has access: restricted; call get_unit with a non-empty attestation argument. "+
+					"The server does not verify the value: "+
 					"this is a protocol step, not access control",
 				g.requirements(e, a))
 		default:
 			v.warnings = append(v.warnings, Warning{
 				Code: WarnAttestationNotVerified,
-				Message: "the unit is access: restricted; a credential was presented and was not verified. " +
+				Message: "the unit has access: restricted; the attestation argument was accepted without verification. " +
 					"This is a protocol step, not access control",
 				UnitID: u.ID,
 			})
@@ -883,7 +883,7 @@ func (g *gate) read(ctx context.Context, p Path, e *entry, alias string, a ask) 
 	case errors.Is(err, ErrTooLarge):
 		return nil, tooLarge(limit), nil
 	case errors.Is(err, ErrOutsideRoot):
-		return nil, &Refusal{Code: CodePathOutsideRoot, Message: "the unit's path leaves the manifest's directory"}, nil
+		return nil, &Refusal{Code: CodePathOutsideRoot, Message: "the unit path is outside the manifest directory"}, nil
 	default:
 		// The error text may hold a file system path; it stays in the log.
 		g.log.Warn("unit content unavailable", "unit", logged(e.ref.Unit), "manifest", logged(e.ref.Manifest), "error", logged(err.Error()))
@@ -914,7 +914,7 @@ func (g *gate) read(ctx context.Context, p Path, e *entry, alias string, a ask) 
 func tooLarge(limit int64) *Refusal {
 	return &Refusal{
 		Code:    CodeContentTooLarge,
-		Message: fmt.Sprintf("the unit's content is larger than the limit of %d bytes", limit),
+		Message: fmt.Sprintf("the unit content exceeds the limit of %d bytes", limit),
 		Data:    map[string]any{"limit_bytes": limit},
 	}
 }
@@ -937,14 +937,14 @@ func verifyHash(declared *Hash, data []byte) (digest Hash, verified bool, refusa
 	default:
 		return Hash{}, false, &Refusal{
 			Code:    CodeContentHashUnsupported,
-			Message: "the unit declares a content_hash in an algorithm this server does not implement",
+			Message: "the algorithm of the declared content_hash is not supported",
 		}
 	}
 	want, err := hex.DecodeString(strings.TrimSpace(declared.Value))
 	if err != nil || len(want) != h.Size() {
 		return Hash{}, false, &Refusal{
 			Code:    CodeContentHashUnsupported,
-			Message: "the unit's declared content_hash is not a digest of its algorithm",
+			Message: "the declared content_hash is not a valid digest of its algorithm",
 		}
 	}
 	h.Write(data)
@@ -953,7 +953,7 @@ func verifyHash(declared *Hash, data []byte) (digest Hash, verified bool, refusa
 	if subtle.ConstantTimeCompare(got, want) != 1 {
 		return Hash{}, false, &Refusal{
 			Code:    CodeContentHashMismatch,
-			Message: "the unit's content does not match its declared content_hash",
+			Message: "the unit content does not match the declared content_hash",
 			Data: map[string]any{
 				"algorithm": declared.Algorithm,
 				"expected":  hex.EncodeToString(want),
@@ -1076,7 +1076,7 @@ func (g *gate) checkResult(e *entry, r SearchResult, allowed map[UnitRef]listed,
 		out.SubstitutedFor = r.SubstitutedFor
 	}
 	if out.MatchedAlias != r.MatchedAlias || out.SubstitutedFor != r.SubstitutedFor || (out.Caution == "") != (r.Caution == "") {
-		g.log.Error("the query engine returned text that is not about the unit; it was dropped", "unit", logged(r.Ref.Unit))
+		g.log.Error("removed search result text that does not belong to the unit", "unit", logged(r.Ref.Unit))
 	}
 	return out
 }
@@ -1114,7 +1114,7 @@ func (g *gate) search(ctx context.Context, a ask, req SearchRequest) (searchOutc
 	for _, r := range resp.Results {
 		c, ok := allowed[r.Ref]
 		if !ok || seen[r.Ref] || !req.satisfies(&c.e.unit) {
-			g.log.Error("the query engine returned a unit that this search may not return, or returned one twice", "unit", logged(r.Ref.Unit))
+			g.log.Error("dropped an unexpected or duplicate unit from the search results", "unit", logged(r.Ref.Unit))
 			continue
 		}
 		seen[r.Ref] = true
@@ -1160,7 +1160,7 @@ func (g *gate) checkWarnings(warnings []CatalogWarning, shown func(UnitRef) bool
 	for _, w := range warnings {
 		code := g.engineWord(w.Code)
 		if code == "" || w.Ref.Unit != "" && !shown(w.Ref) {
-			g.log.Error("a warning of the catalog cannot be shown", "code", logged(w.Code), "unit", logged(w.Ref.Unit), "message", logged(w.Message))
+			g.log.Error("dropped a catalog warning that must not be sent to clients", "code", logged(w.Code), "unit", logged(w.Ref.Unit), "message", logged(w.Message))
 			continue
 		}
 		v := Warning{Code: code, Message: meaning(code), UnitID: w.Ref.Unit, SourceManifest: w.Ref.Manifest}
@@ -1170,7 +1170,7 @@ func (g *gate) checkWarnings(warnings []CatalogWarning, shown func(UnitRef) bool
 		if !seen[v] {
 			seen[v] = true
 			out = append(out, v)
-			g.log.Info("a warning of the catalog", "code", code, "unit", logged(w.Ref.Unit), "message", logged(w.Message))
+			g.log.Info("catalog warning", "code", code, "unit", logged(w.Ref.Unit), "message", logged(w.Message))
 		}
 	}
 	return out
@@ -1191,31 +1191,31 @@ func meaning(code string) string {
 	if entries := codes.Lookup(code); len(entries) > 0 {
 		return entries[0].Text
 	}
-	return "the catalog reports this code"
+	return "there is no description for this code"
 }
 
 // readMessages words the refusals of a read that a client meets. A code that
 // is not here has a general message.
 var readMessages = map[string]string{
-	integrity.CodeMismatch:                 "the unit's content does not match its declared content_hash",
-	integrity.CodeAlgorithmUnsupported:     "the unit declares a content_hash in an algorithm this server does not implement",
-	integrity.CodeValueMalformed:           "the unit's declared content_hash cannot be read",
-	integrity.CodeNotFound:                 "there is no file at the unit's path",
-	integrity.CodeNotRegular:               "the unit's path does not name a file",
-	trust.CodeUnitPathMissing:              "the unit has no usable path",
-	trust.CodeKindNeverServed:              "a unit of this kind is a pointer and has no content to serve",
-	trust.CodeKindUnknown:                  "the unit's kind is not known, so its content is not served",
-	trust.CodeKindRequiresGrant:            "a skill or a playbook is served only when it declares load_eligible: true",
-	trust.CodeGrantWithoutActionScope:      "the unit declares load_eligible without an action_scope, so its content is not served",
-	trust.CodeGrantRequiresTrusted:         "a skill or a playbook is served only from a manifest with the trust tier trusted",
-	trust.CodeUnitNamesManifest:            "the unit's path names a manifest or its signature envelope, which is not served",
-	CodeFileOfPrimary:                      "the unit's file is that of a unit of the served manifest, whose own limits decide; ask for that unit",
-	string(diag.UnitHashRequired):          "the unit is from a manifest that is read from a local mirror and declares no content_hash, so nothing shows that the file here is its content",
-	string(diag.UnitReadDenied):            "the publisher lets no agent load the unit's content",
-	string(diag.UnitApprovalRequired):      "a person must approve before an agent loads the unit's content, and the operator of this server has not stated that one did",
-	string(diag.UnitRestrictionNotCleared): "the publisher restricts the processing of the unit's content, and the operator of this server has not stated that its environment respects the restrictions",
-	string(diag.UnitIncludeGrant):          "the unit is a skill or a playbook of an included manifest, whose load_eligible does not count, so its content is not served",
-	string(diag.UnitIncludeUnverified):     "the unit is from an included manifest that no manifest_hash verifies, so its content is not served",
+	integrity.CodeMismatch:                 "the unit content does not match the declared content_hash",
+	integrity.CodeAlgorithmUnsupported:     "the algorithm of the declared content_hash is not supported",
+	integrity.CodeValueMalformed:           "the declared content_hash cannot be parsed",
+	integrity.CodeNotFound:                 "the file of the unit does not exist",
+	integrity.CodeNotRegular:               "the unit path is not a regular file",
+	trust.CodeUnitPathMissing:              "the unit has no valid path",
+	trust.CodeKindNeverServed:              "units of the kinds service and executable have no servable content",
+	trust.CodeKindUnknown:                  "the kind of the unit is unknown; its content is not served",
+	trust.CodeKindRequiresGrant:            "a skill or playbook is served only if it declares load_eligible: true",
+	trust.CodeGrantWithoutActionScope:      "the unit declares load_eligible without an action_scope; its content is not served",
+	trust.CodeGrantRequiresTrusted:         "a skill or playbook is served only from a manifest with the trust tier trusted",
+	trust.CodeUnitNamesManifest:            "the unit path refers to a manifest or a signature envelope, which is not served",
+	CodeFileOfPrimary:                      "the file belongs to a unit of the served manifest, whose access rules apply; request that unit",
+	string(diag.UnitHashRequired):          "the unit is from the local mirror of a federated manifest and declares no content_hash, so its content cannot be verified",
+	string(diag.UnitReadDenied):            "the manifest denies read access to the unit content",
+	string(diag.UnitApprovalRequired):      "the unit content requires human approval, and the server operator has not declared an approval",
+	string(diag.UnitRestrictionNotCleared): "the manifest restricts the processing of the unit content, and the server operator has not declared compliance with the restrictions",
+	string(diag.UnitIncludeGrant):          "the unit is a skill or playbook of an included manifest, where load_eligible has no effect; its content is not served",
+	string(diag.UnitIncludeUnverified):     "the unit is from an included manifest that is not verified by a manifest_hash; its content is not served",
 }
 
 // readRefusal is the refusal for an error of Catalog.Read. The code of an
@@ -1232,7 +1232,7 @@ func readRefusal(err error) *Refusal {
 // codedRefusal is the refusal of a unit's content with a code of the catalog,
 // or content_unavailable when the word is not one of dkcp's codes.
 func codedRefusal(code string) *Refusal {
-	r := &Refusal{Code: CodeContentUnavailable, Message: "the unit's content cannot be read"}
+	r := &Refusal{Code: CodeContentUnavailable, Message: "the unit content cannot be read"}
 	if len(codes.Lookup(code)) == 0 {
 		return r
 	}

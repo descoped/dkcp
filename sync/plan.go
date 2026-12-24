@@ -272,7 +272,7 @@ func (p *planner) isUnread(d diag.Diagnostic) bool {
 func read(src []byte, now time.Time) (*planner, error) {
 	today := temporal.Day(now)
 	if !today.Valid() {
-		return nil, &Error{Code: diag.SyncClockInvalid, Detail: "the clock is not set, or is outside the years 0000 to 9999"}
+		return nil, &Error{Code: diag.SyncClockInvalid, Detail: "the evaluation time is missing, or is outside the years 0000 to 9999"}
 	}
 	src = bytes.Clone(src)
 	m, ds := manifest.Parse(src, document.Limits{})
@@ -295,7 +295,7 @@ func read(src []byte, now time.Time) (*planner, error) {
 		nodes = list.Items
 	}
 	if len(nodes) != len(units) {
-		return nil, &Error{Code: diag.SyncManifestInvalid, Detail: "the list of units could not be read in full"}
+		return nil, &Error{Code: diag.SyncManifestInvalid, Detail: "the units list has an invalid entry"}
 	}
 	file, err := yamledit.Parse(doc.Directive11())
 	if err != nil {
@@ -349,11 +349,11 @@ func (p *planner) accept(changes []Change, edits []yamledit.Edit) {
 func (p *planner) rootHints(estimates []manifest.Opt[int64]) {
 	if p.m.Composition.IsSet() {
 		p.report(diag.SeverityInfo, diag.SyncCompositionNotSynced, -1, nil, "composition",
-			"only the units this manifest declares were synced and counted, not the included units or the overrides")
+			"only the units of this manifest were synced and counted, not included units or overrides")
 	}
 	const field = "hints"
 	if p.m.Hints.IsInvalid() {
-		p.report(diag.SeverityWarning, diag.SyncNotEditable, -1, nil, field, "hints is not a mapping; it was left as it is")
+		p.report(diag.SeverityWarning, diag.SyncNotEditable, -1, nil, field, "hints is not a mapping and was not changed")
 		return
 	}
 	declared := p.m.Hints.Value()
@@ -392,20 +392,20 @@ func (p *planner) rootHints(estimates []manifest.Opt[int64]) {
 		// and a sum it declares cannot be the sum of units it does not have.
 		if !declared.TotalTokenEstimate.IsAbsent() {
 			p.report(diag.SeverityWarning, diag.SyncTotalNotComputed, -1, nil, "hints.total_token_estimate",
-				"the manifest has no units of its own; the field was left as it is")
+				"the manifest declares no units; the field was not changed")
 		}
 	case overflow:
 		p.report(diag.SeverityWarning, diag.SyncTotalNotComputed, -1, nil, "hints.total_token_estimate",
-			"the sum of the estimates is out of range; the field was left as it is")
+			"the sum of the estimates is out of range; the field was not changed")
 	case without == count:
 		// A zero would tell an agent that the manifest costs nothing.
 		p.report(diag.SeverityWarning, diag.SyncTotalNotComputed, -1, nil, "hints.total_token_estimate",
-			"no unit has a token estimate; the field was left as it is")
+			"no unit has a token estimate; the field was not changed")
 	default:
 		h.integer("total_token_estimate", declared.TotalTokenEstimate, sum)
 		if without > 0 {
 			p.report(diag.SeverityInfo, diag.SyncTotalIncomplete, -1, nil, "hints.total_token_estimate",
-				"%d of %d units have no token estimate and add nothing to the sum", without, count)
+				"%d of %d units have no token estimate and count as 0 in the sum", without, count)
 		}
 	}
 	if count > 0 || !declared.UnitCount.IsAbsent() {
@@ -413,7 +413,7 @@ func (p *planner) rootHints(estimates []manifest.Opt[int64]) {
 	}
 	edits := h.edits()
 	if err := p.file.Check(edits...); err != nil {
-		p.report(diag.SeverityWarning, diag.SyncNotEditable, -1, nil, field, "hints cannot be edited and was left as it is: %s", clip(err.Error()))
+		p.report(diag.SeverityWarning, diag.SyncNotEditable, -1, nil, field, "hints cannot be edited and was not changed: %s", clip(err.Error()))
 		return
 	}
 	p.accept(h.changes, edits)
@@ -435,7 +435,7 @@ func (p *planner) updated() {
 	}
 	edit := yamledit.Set(yamledit.Path{yamledit.Key("updated")}, yamledit.String(today))
 	if err := p.file.Check(edit); err != nil {
-		p.report(diag.SeverityWarning, diag.SyncNotEditable, -1, nil, "updated", "updated cannot be edited and was left as it is: %s", clip(err.Error()))
+		p.report(diag.SeverityWarning, diag.SyncNotEditable, -1, nil, "updated", "updated cannot be edited and was not changed: %s", clip(err.Error()))
 		return
 	}
 	p.accept([]Change{{Index: -1, Field: "updated", Old: old, New: today, Reason: ReasonManifestChanged,

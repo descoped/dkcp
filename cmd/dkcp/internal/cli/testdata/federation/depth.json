@@ -33,7 +33,7 @@
       "relation": "component",
       "url": "https://identity.acme.example/knowledge.yaml",
       "state": "not_fetched",
-      "detail": "no fetcher was given",
+      "detail": "no fetcher is configured",
       "outcome": "ok"
     },
     {
@@ -67,7 +67,7 @@
       "depth": 2,
       "url": "https://ledger.acme.example/knowledge.yaml",
       "state": "not_fetched",
-      "detail": "no fetcher was given",
+      "detail": "no fetcher is configured",
       "outcome": "ok"
     }
   ],

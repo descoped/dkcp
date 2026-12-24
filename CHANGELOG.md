@@ -14,8 +14,9 @@ All notable changes to this project are recorded here. The format follows
 - `docs/diagnostics.md` and `dkcp explain`: rewritten descriptions of the diagnostic codes, with sections on usage,
   severity levels and exit codes. Some messages of `dkcp hash` and warnings of `dkcp mcp` use the new text. No code or
   severity changed.
-- `dkcp help`: the summary of each command uses the established terms, such as "test questions" and "embedding". No
-  command, flag, code or JSON field changed.
+- `dkcp help`, printed messages, MCP tool descriptions and diagnostic messages: rewritten in direct technical English. No
+  command, flag, code, exit code or JSON field name changed. The text output of `dkcp query` has "excluded" in place of
+  "left out", and `dkcp eval` "incorrect top result" in place of "misroutes".
 - The Apache License 2.0 (`LICENSE`). Every archive and package holds the file, and the packages name it.
 - Repository layout: the core, `author` and `cmd/dkcp` modules.
 - The upstream conformance suite and example manifests at spec tag `v0.34.0`, vendored unchanged with checksums.

@@ -302,7 +302,7 @@ func TestAuthorHoldsBack(t *testing.T) {
 			t.Errorf("the unit was sent:\n%s", request)
 		}
 	}
-	if _, _, errOut := run(t, "draft", "--no-cache", "guide", "faq"); !strings.Contains(errOut, "not to send: guide (docs/guide.md): held_back [restriction_no_logging, sensitivity_confidential]") {
+	if _, _, errOut := run(t, "draft", "--no-cache", "guide", "faq"); !strings.Contains(errOut, "not to send: guide (docs/guide.md): excluded [restriction_no_logging, sensitivity_confidential]") {
 		t.Errorf("the announcement: %s", errOut)
 	}
 

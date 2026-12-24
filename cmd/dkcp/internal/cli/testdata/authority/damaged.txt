@@ -1,13 +1,13 @@
-damaged.yaml: 2 units reported, 1 not governed and left out
-dkcp enacts nothing and grants nothing: this is what the manifest declares, and a runtime decides
+damaged.yaml: 2 units reported, 1 not governed (excluded)
+read-only report of the declared permissions; the agent runtime must enforce them
 scale: observe < explain < suggest < prepare < commit
-the manifest is invalid; a consumer that refuses it gives no unit any authority [manifest_invalid]
+the manifest is invalid; a consumer that rejects it grants no authority [manifest_invalid]
 error authority_level_unknown (unit deploy)
 
 deploy (skill)
   level:          none: no authority [authority_level_unknown]
   declared level: unreadable or empty
-  bound by:       its own level
+  bound by:       its authority_level
   permissions:
     read              denied             (declared initiative, cap denied)
     summarize         denied             (default initiative, cap denied)
@@ -16,8 +16,8 @@ deploy (skill)
     execute           denied             (declared requires_approval, cap denied)
   load_eligible:  not granted [unit_not_eligible, authority_level_unknown]
   allowed:        tools "git", "a, b"; paths "docs/**"
-  prohibited:     paths unreadable in part or whole
-  spend:          at most 20.5 EUR a purchase, from "acme"
+  prohibited:     paths partly or fully unreadable
+  spend:          maximum 20.5 EUR per purchase, vendors "acme"
   error authority_field_unreadable: load_eligible
   error action_scope_unreadable: deny.paths
 
@@ -31,7 +31,7 @@ release (playbook)
     share_externally  denied             (default denied, cap denied)
     execute           denied             (default denied, cap denied)
   load_eligible:  not granted [playbook_step_target_ineligible, authority_level_unknown]
-  allowed:        nothing
+  allowed:        none
   prohibited:     tools "sh"
   steps:          1, 0 inline
   error playbook_step_target_ineligible at steps[0]: deploy

@@ -72,7 +72,7 @@ func Contents(m *manifest.Manifest, opts Options) ([]UnitContent, []diag.Diagnos
 	}
 	c := newChecker(m, opts)
 	var f *fileChecker
-	problem := ownText("no root directory was given")
+	problem := ownText("no root directory")
 	if opts.Root != nil {
 		f, problem = newFileChecker(c)
 	}
@@ -135,7 +135,7 @@ func (f *fileChecker) unread(u *manifest.Unit, where loc, reason ownText, notice
 // Why the content of one unit was not read, for the notice.
 const (
 	unreadError = "the content of a unit could not be read"
-	unreadLimit = "a limit for one unit was reached"
+	unreadLimit = "a limit per unit was exceeded"
 )
 
 // readContent reads the content of a unit whose path passed every check.
@@ -151,11 +151,11 @@ func (f *fileChecker) readContent(u *manifest.Unit, where loc, e *entry, clean s
 			// None is added: RFC-0019 §3.2 calls such a directory "not a
 			// suitable hash target", and its size is as volatile.
 			if !hasHash {
-				f.withholdExisting(ownText("the directory holds " + name + ", so its hash and its size change with every commit"))
+				f.withholdExisting(ownText("the directory contains " + name + ", so its hash and its size change with every commit"))
 				return
 			}
 			f.c.warnf(diag.HashCoversVCSMetadata, atBlock(declared.hash.Block), where.field("content_hash"),
-				"the directory holds %q, and a directory digest has no exclusions: the hash changes with every commit", name)
+				"the directory contains %q, and a directory hash has no exclusions: the hash changes with every commit", name)
 		}
 	}
 	// Package integrity compares, and here there is nothing to compare
@@ -170,9 +170,9 @@ func (f *fileChecker) readContent(u *manifest.Unit, where loc, e *entry, clean s
 	case run.code == integrity.CodeCoversManifest:
 		if hasHash {
 			f.c.errorf(diag.HashCoversManifest, atBlock(declared.hash.Block), where.field("content_hash"),
-				"the content at %q includes the manifest or its signature file, so the hash would have to cover itself", clean)
+				"the content at %q includes the manifest or its signature file, so the hash would depend on itself", clean)
 		}
-		f.withholdExisting("the content includes the manifest or its signature file, so a hash or a size would have to cover itself")
+		f.withholdExisting("the content includes the manifest or its signature file, so its hash and size would depend on themselves")
 	case run.code != "":
 		notice := unreadError
 		switch run.code {
@@ -208,12 +208,12 @@ func SignatureFile(m *manifest.Manifest, opts Options) (envelope []byte, ds []di
 	}
 	c := newChecker(m, opts)
 	var f *fileChecker
-	problem := ownText("no root directory was given")
+	problem := ownText("no root directory")
 	if opts.Root != nil {
 		f, problem = newFileChecker(c)
 	}
 	if problem != "" {
-		c.errorf(diag.RootUnusable, pos{}, loc{}, "the signature file was not looked for: %s", problem)
+		c.errorf(diag.RootUnusable, pos{}, loc{}, "the signature file was not checked: %s", problem)
 		return nil, c.diags.Diagnostics()
 	}
 	if f.root != opts.Root {

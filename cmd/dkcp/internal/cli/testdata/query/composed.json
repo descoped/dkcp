@@ -52,7 +52,7 @@
     {
       "code": "composition_target_unknown",
       "severity": "warning",
-      "message": "the override names unit \"no-such-unit\", which no include supplies",
+      "message": "the override references unit \"no-such-unit\", which no include declares",
       "path": "composition.overrides[0].id",
       "unit": "no-such-unit",
       "line": 10,

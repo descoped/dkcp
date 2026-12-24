@@ -20,7 +20,7 @@ $ dkcp sign --key ../acme-signing.key --key-id acme-2026
 knowledge.yaml.sig: signature of knowledge.yaml by key_id "acme-2026", algorithm EdDSA
 $ dkcp verify --key ../acme-signing.pub
 knowledge.yaml.sig: signature 0: key_id "acme-2026" algorithm EdDSA key sha256:1a84fd2c18732ea411f9e3dc894c32a59ebe6b137fb93cf87a2ca6321182c54d: verified
-knowledge.yaml: verified: 1 of 1 signature is by a key given with --key
+knowledge.yaml: verified: 1 of 1 signature verified with a key from --key
 ```
 
 `dkcp keygen` writes the private key unencrypted. Store it outside the repository, for example in a secret store.
@@ -79,7 +79,7 @@ Set the origin with `--origin`:
 
 ```console
 $ dkcp render --origin github.com/acme/handbook --out ../render.yaml
-../render.yaml: rendered from knowledge.yaml, tier trusted, 3 units, 3 load eligible, 21 fields dropped, 0 fields quarantined
+../render.yaml: rendered from knowledge.yaml, tier trusted, 3 units, 3 load-eligible, 21 fields dropped, 0 fields quarantined
 ```
 
 Without `--origin`, `dkcp mcp` uses the URL of the Git remote `origin`. The author of the directory controls that value,
@@ -104,7 +104,7 @@ newest accepted version and reject older ones:
 
 ```console
 $ dkcp render --rollback-check --origin github.com/acme/handbook --out ../render.yaml
-dkcp render: knowledge.yaml is refused and nothing is rendered: a newer manifest of this project was accepted before from the same origin and key (version 0.2.0, updated 2026-12-24); this one has version 0.1.0, updated 2026-12-24 (rollback_suspected). Accept it only when you know that the publisher went back to it, with the same manifest file and allowlist: dkcp render --rollback-check --origin github.com/acme/handbook --accept-rollback sha256:e746ed90c400ec71a2d68b572d13bc6332bc3355f4b39e5ae5d5987925b7fcf2 [render_tier_failed]
+dkcp render: knowledge.yaml is refused, no render was written: a newer manifest of this project from the same origin and key was already accepted (version 0.2.0, updated 2026-12-24); this one has version 0.1.0, updated 2026-12-24 (rollback_suspected). If the publisher intentionally reverted to this version, accept it with the same manifest file and allowlist: dkcp render --rollback-check --origin github.com/acme/handbook --accept-rollback sha256:e746ed90c400ec71a2d68b572d13bc6332bc3355f4b39e5ae5d5987925b7fcf2 [render_tier_failed]
 ```
 
 The versions are stored in `~/.kcp/dkcp-trust-state.db`. The environment variable `DKCP_TRUST_STATE` sets another

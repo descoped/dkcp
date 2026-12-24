@@ -113,7 +113,7 @@ func NewRootLoader(root *os.Root, lim document.Limits) *RootLoader {
 func (l *RootLoader) Resolve(from Identity, ref string) (Identity, error) {
 	if from.Remote {
 		return Identity{}, &LoadError{Code: diag.CompositionRemoteUnsupported, Ref: from.Name,
-			Detail: "the including manifest is remote; this loader reads local files only"}
+			Detail: "the including manifest is remote; this loader supports only local files"}
 	}
 	switch code, problem := manifest.CheckPath(ref); code {
 	case "", diag.PathEscapesRoot:
@@ -122,7 +122,7 @@ func (l *RootLoader) Resolve(from Identity, ref string) (Identity, error) {
 	case diag.PathHasScheme:
 		if strings.Contains(ref, "://") {
 			return Identity{}, &LoadError{Code: diag.CompositionRemoteUnsupported, Ref: ref,
-				Detail: "the source is a URL; this loader reads local files only"}
+				Detail: "the source is a URL; this loader supports only local files"}
 		}
 		return Identity{}, &LoadError{Code: code, Ref: ref, Detail: problem}
 	default:
@@ -133,7 +133,7 @@ func (l *RootLoader) Resolve(from Identity, ref string) (Identity, error) {
 		joined = dir + "/" + ref
 	}
 	if code, _ := manifest.CheckPath(joined); code != "" {
-		return Identity{}, &LoadError{Code: code, Ref: ref, Detail: "the source leaves the root of the composition"}
+		return Identity{}, &LoadError{Code: code, Ref: ref, Detail: "the source is outside the root of the composition"}
 	}
 	name := path.Clean(joined)
 	if name == "." || ref == "" || strings.HasSuffix(ref, "/") {
@@ -148,7 +148,7 @@ func (l *RootLoader) Resolve(from Identity, ref string) (Identity, error) {
 func (l *RootLoader) Read(ctx context.Context, id Identity) ([]byte, error) {
 	if id.Remote {
 		return nil, &LoadError{Code: diag.CompositionRemoteUnsupported, Ref: id.Name,
-			Detail: "this loader reads local files only"}
+			Detail: "this loader supports only local files"}
 	}
 	if err := ctx.Err(); err != nil {
 		return nil, &LoadError{Code: diag.CompositionCancelled, Ref: id.Name, Detail: "the run was cancelled", Err: err}
@@ -180,7 +180,7 @@ func (l *RootLoader) readOpen(f fs.File, name string) ([]byte, error) {
 
 func (l *RootLoader) tooLarge(name string) *LoadError {
 	return &LoadError{Code: diag.TooLarge, Ref: name,
-		Detail: fmt.Sprintf("the file is larger than %d bytes", l.maxBytes)}
+		Detail: fmt.Sprintf("the file exceeds the limit of %d bytes", l.maxBytes)}
 }
 
 // failure turns an error of the operating system into a *LoadError.
@@ -191,7 +191,7 @@ func (l *RootLoader) failure(err error, name string) *LoadError {
 		// ENOTDIR: a component of the path is a file, so nothing is there.
 		e.Code, e.Detail = diag.CompositionSourceNotFound, "no such file"
 	case l.escapes(err):
-		e.Code, e.Detail = diag.PathEscapesRoot, "the source, or a symbolic link on it, leaves the root of the composition"
+		e.Code, e.Detail = diag.PathEscapesRoot, "the source, or a symbolic link in its path, points outside the root of the composition"
 	default:
 		e.Code, e.Detail = diag.CompositionSourceUnreadable, "the file cannot be read"
 	}

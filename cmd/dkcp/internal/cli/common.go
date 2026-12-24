@@ -85,7 +85,7 @@ func (a *App) parseInterleaved(flags *flag.FlagSet, args []string) (positional [
 			}
 			// The flag package has said what is wrong and printed the
 			// usage. This line adds the code a script matches.
-			a.errf("%s: the arguments could not be read [%s]\n", flags.Name(), CodeUsage)
+			a.errf("%s: invalid arguments [%s]\n", flags.Name(), CodeUsage)
 			return nil, ExitUsage, true
 		}
 		if flags.NArg() == 0 {
@@ -135,16 +135,10 @@ func withHelp(flags *flag.FlagSet, text string) {
 // each. A script relies on it: 1 always says something about the input, 2
 // never does.
 const exitCodeRule = `
-Exit code 1 is the answer "no" to what the command was asked about: the
-manifest, its signature envelope, the content its hashes cover, a directory,
-the usage log, a code, a question, a threshold. A manifest or an envelope that
-is over its size limit is refused as such, so it is a "no" too, with the code
-too_large or envelope_too_large. Exit code 2 is no answer: the arguments are wrong, a
-file is missing or cannot be read at all, a key file cannot be used, a file
-cannot be written, or a limit ended the work before the answer was known.
-"dkcp query" and "dkcp eval" ask questions of the manifest and are not asked
-about it, so there a manifest that is refused is exit code 2. "dkcp eval
-generate" and "dkcp tune" are asked about its units, so there it is a "no".
+Exit code 1 is a negative result for the input. With exit code 2, there is no
+result. A manifest over the size limit of 1 MiB exits with code 1 (too_large).
+Exception: "dkcp query" and "dkcp eval", but not "dkcp eval generate", exit with
+code 2 for every manifest error.
 `
 
 // exitCodesHelp is the paragraph on exit codes in the help of a command.
@@ -155,9 +149,9 @@ func exitCodesHelp(ok, found string) string {
 	if found != "" {
 		text += "  1  " + found + "\n"
 	}
-	text += "  2  the command could not do what was asked: wrong arguments, or a file that cannot be read or written\n"
+	text += "  2  execution error: invalid arguments, a file that cannot be read or written, or an exceeded limit\n"
 	if found == "" {
-		return text + "\nThis command asks no question of its input, so it never exits with 1.\n"
+		return text + "\nThis command never exits with code 1.\n"
 	}
 	return text + exitCodeRule
 }
@@ -222,7 +216,7 @@ func readManifest(path string) ([]byte, *refusal) {
 		return nil, r
 	}
 	if over {
-		return nil, refuse(ExitFindings, string(diag.TooLarge), "%s is larger than %d bytes, the limit for a manifest", path, maxManifestBytes)
+		return nil, refuse(ExitFindings, string(diag.TooLarge), "%s exceeds the manifest size limit of %d bytes", path, maxManifestBytes)
 	}
 	return data, nil
 }
@@ -274,7 +268,7 @@ func createExclusive(path string, data []byte, perm fs.FileMode) *refusal {
 	f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, perm)
 	if err != nil {
 		if errors.Is(err, fs.ErrExist) {
-			return refuse(ExitUsage, CodeFileExists, "%s exists already and is not overwritten", path)
+			return refuse(ExitUsage, CodeFileExists, "%s already exists and is not overwritten", path)
 		}
 		return refuse(ExitUsage, CodeWriteFailed, "%s: %v", path, underlying(err))
 	}

@@ -15,4 +15,4 @@ terms: "deploy"
    path:          docs/deploy.md
    matched:       id, intent, path
 
-testdata/query/composed.yaml:10:11: warning composition_target_unknown: the override names unit "no-such-unit", which no include supplies (composition.overrides[0].id, unit no-such-unit)
+testdata/query/composed.yaml:10:11: warning composition_target_unknown: the override references unit "no-such-unit", which no include declares (composition.overrides[0].id, unit no-such-unit)

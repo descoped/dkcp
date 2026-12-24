@@ -40,7 +40,7 @@
       "url": "https://broken.acme.example/knowledge.yaml",
       "state": "malformed",
       "cause": "invalid_yaml",
-      "detail": "the bytes are not a manifest",
+      "detail": "the content is not a manifest",
       "outcome": "finding",
       "mirror": "mirrors/broken.yaml",
       "digest": "sha256:38e8acdf8e09476621e957a571213900fb79418595cc360887af72f859505a80",
@@ -85,7 +85,7 @@
       "depth": 2,
       "url": "https://ledger.acme.example/knowledge.yaml",
       "state": "not_followed",
-      "detail": "the declaring manifest's entries are not followed",
+      "detail": "the entries of the declaring manifest are not followed",
       "outcome": "ok"
     }
   ],

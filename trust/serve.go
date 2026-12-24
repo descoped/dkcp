@@ -206,13 +206,13 @@ func (d Decision) forUnit(ctx context.Context, root *os.Root, u *manifest.Unit, 
 		return out
 	}
 	if opts.NamesManifest(root, path) {
-		return out.refuse(CodeUnitNamesManifest, "the path names a manifest or its signature envelope")
+		return out.refuse(CodeUnitNamesManifest, "the path is that of a manifest or its signature envelope")
 	}
 	if !declared.IsZero() {
 		out.Integrity = opts.Hasher.Verify(ctx, root, path, declared)
 		if !out.Integrity.Verified() {
 			out.ContentVerified = ContentVerifiedMismatch
-			return out.refuse(out.Integrity.Code, "the content does not have the declared content hash")
+			return out.refuse(out.Integrity.Code, "the content does not match the declared content hash")
 		}
 		out.ContentVerified = ContentVerifiedTrue
 		return d.serve(out, opts)
@@ -220,7 +220,7 @@ func (d Decision) forUnit(ctx context.Context, root *os.Root, u *manifest.Unit, 
 	out.ContentVerified = ContentVerifiedAbsent
 	info, err := root.Stat(path)
 	if err != nil {
-		return out.refuse(classify(root, err), "the content could not be found: "+err.Error())
+		return out.refuse(classify(root, err), "the content was not found: "+err.Error())
 	}
 	if !info.Mode().IsRegular() && !info.IsDir() {
 		return out.refuse(integrity.CodeNotRegular, "the path is neither a regular file nor a directory")
@@ -279,21 +279,21 @@ func (d Decision) load(ctx context.Context, root *os.Root, u *manifest.Unit, fro
 		return nil, out.refuse(integrity.CodeUnreadable, err.Error())
 	}
 	if !info.Mode().IsRegular() {
-		return nil, out.refuse(integrity.CodeNotRegular, "the path does not name a regular file")
+		return nil, out.refuse(integrity.CodeNotRegular, "the path is not a regular file")
 	}
 	// By the file that was opened: the path can lead to another one a moment later.
 	if opts.isManifest(root, info) {
-		return nil, out.refuse(CodeUnitNamesManifest, "the path names a manifest or its signature envelope")
+		return nil, out.refuse(CodeUnitNamesManifest, "the path is that of a manifest or its signature envelope")
 	}
 	if info.Size() > limit {
-		return nil, out.refuse(integrity.CodeTooLarge, fmt.Sprintf("the content is larger than %d bytes", limit))
+		return nil, out.refuse(integrity.CodeTooLarge, fmt.Sprintf("the content exceeds the limit of %d bytes", limit))
 	}
 	data, err := io.ReadAll(io.LimitReader(f, limit+1))
 	if err != nil {
 		return nil, out.refuse(integrity.CodeUnreadable, err.Error())
 	}
 	if int64(len(data)) > limit {
-		return nil, out.refuse(integrity.CodeTooLarge, fmt.Sprintf("the content is larger than %d bytes", limit))
+		return nil, out.refuse(integrity.CodeTooLarge, fmt.Sprintf("the content exceeds the limit of %d bytes", limit))
 	}
 	if !declared.IsZero() {
 		observed, err := integrity.Sum(declared.Algorithm, data)
@@ -304,7 +304,7 @@ func (d Decision) load(ctx context.Context, root *os.Root, u *manifest.Unit, fro
 			return nil, out.refuse(out.Integrity.Code, err.Error())
 		case observed != declared:
 			out.Integrity.Status, out.Integrity.Code = integrity.StatusMismatch, integrity.CodeMismatch
-			return nil, out.refuse(integrity.CodeMismatch, "the content does not have the declared content hash")
+			return nil, out.refuse(integrity.CodeMismatch, "the content does not match the declared content hash")
 		}
 		out.Integrity.Status = integrity.StatusVerified
 		out.ContentVerified = ContentVerifiedTrue
@@ -318,12 +318,12 @@ func (d Decision) load(ctx context.Context, root *os.Root, u *manifest.Unit, fro
 func (d Decision) gate(root *os.Root, u *manifest.Unit, from *Included) (out UnitDecision, path string, declared integrity.Digest, ok bool) {
 	out.Outcome = Refused
 	if u == nil {
-		return out.refuse(CodeUnitMissing, "no unit was given"), "", declared, false
+		return out.refuse(CodeUnitMissing, "no unit"), "", declared, false
 	}
 	out.UnitID = u.ID.Or("")
 	out.Kind = u.KindOrDefault()
 	if !d.ServingAllowed() {
-		return out.refuse(CodeManifestFailed, "the manifest's trust tier is failed; nothing is served from it"), "", declared, false
+		return out.refuse(CodeManifestFailed, "the trust tier of the manifest is failed; no unit is served"), "", declared, false
 	}
 
 	if from == nil {
@@ -362,13 +362,13 @@ func (d Decision) gate(root *os.Root, u *manifest.Unit, from *Included) (out Uni
 		}
 	}
 	if !hasPath || path == "" {
-		return out.refuse(CodeUnitPathMissing, "the unit has no usable path"), "", declared, false
+		return out.refuse(CodeUnitPathMissing, "the unit has no valid path"), "", declared, false
 	}
 	if code, problem := manifest.CheckPath(path); code != "" {
 		return out.refuse(string(code), problem), "", declared, false
 	}
 	if root == nil {
-		return out.refuse(CodeRootMissing, "no directory was given to read the content from"), "", declared, false
+		return out.refuse(CodeRootMissing, "no root directory for the content"), "", declared, false
 	}
 
 	switch {
@@ -376,7 +376,7 @@ func (d Decision) gate(root *os.Root, u *manifest.Unit, from *Included) (out Uni
 	case u.ContentHash.IsInvalid():
 		// The author wrote an integrity claim that cannot be read. It is not read as no claim.
 		out.ContentVerified = ContentVerifiedMismatch
-		return out.refuse(integrity.CodeValueMalformed, "content_hash is written and is not a mapping"), "", declared, false
+		return out.refuse(integrity.CodeValueMalformed, "content_hash is not a mapping"), "", declared, false
 	default:
 		hash := u.ContentHash.Value()
 		parsed, err := integrity.Parse(hash.Algorithm.Or(""), hash.Value.Or(""))
@@ -404,9 +404,9 @@ func (d Decision) kindRefusal(u *manifest.Unit) (code, detail string) {
 	case !grant.Granted():
 		return CodeKindRequiresGrant, "a unit of kind " + kind + " is served only with load_eligible: true"
 	case !grant.Eligible():
-		return CodeGrantWithoutActionScope, "a skill with a grant and no action_scope is bounded in nothing"
+		return CodeGrantWithoutActionScope, "a skill with load_eligible: true requires an action_scope"
 	case d.Tier != TierTrusted:
-		return CodeGrantRequiresTrusted, "an eligibility grant counts only in a trusted manifest"
+		return CodeGrantRequiresTrusted, "load_eligible: true requires the trust tier trusted"
 	}
 	return "", ""
 }
@@ -418,15 +418,15 @@ func kindRule(u *manifest.Unit) (code, detail string, governed bool) {
 	switch {
 	case u.Kind.IsInvalid():
 		// kind limits what may be served, so a value of the wrong type is not read as the default.
-		return CodeKindUnknown, "kind is not text", false
+		return CodeKindUnknown, "kind is not a string", false
 	case kind == manifest.KindKnowledge, kind == manifest.KindSchema, kind == manifest.KindPolicy:
 		return "", "", false
 	case kind == manifest.KindService, kind == manifest.KindExecutable:
-		return CodeKindNeverServed, "a unit of kind " + kind + " is a pointer at every tier", false
+		return CodeKindNeverServed, "a unit of kind " + kind + " is a pointer in every trust tier", false
 	case governance.GovernedKind(kind):
 		return "", "", true
 	}
-	return CodeKindUnknown, "the kind is not one this implementation knows", false
+	return CodeKindUnknown, "unknown kind", false
 }
 
 // ownUnit checks rule 2 of ForUnit and returns the unit of the judged manifest that u stands for. code and detail
@@ -440,8 +440,8 @@ func kindRule(u *manifest.Unit) (code, detail string, governed bool) {
 // own unit.
 func (d Decision) ownUnit(u *manifest.Unit) (own *manifest.Unit, code, detail string) {
 	if d.model == nil {
-		return nil, CodeUnitNotInManifest, "the decision was made without the parsed manifest (Input.Model), so no unit " +
-			"can be shown to be one of its units"
+		return nil, CodeUnitNotInManifest, "the trust decision has no parsed manifest (Input.Model), so the unit cannot be " +
+			"matched with it"
 	}
 	units := d.model.Units.Value()
 	id := u.ID.Or("")
@@ -461,11 +461,11 @@ func (d Decision) ownUnit(u *manifest.Unit) (own *manifest.Unit, code, detail st
 	}
 	if own == nil || own.ID.Or("") != id {
 		// Also an entry of composition.overrides, which is a manifest.Unit and is no unit of the manifest.
-		return nil, CodeUnitNotInManifest, "the unit is not a unit of the manifest the decision was made for"
+		return nil, CodeUnitNotInManifest, "the unit is not in the manifest of the trust decision"
 	}
 	if first := d.model.UnitByID(id); id != "" && first != own {
-		return nil, CodeUnitDuplicateID, fmt.Sprintf("the unit repeats the id of the unit at line %d; the first unit "+
-			"with an id is the unit", first.Line)
+		return nil, CodeUnitDuplicateID, fmt.Sprintf("the unit has the same id as the unit at line %d; only the first "+
+			"unit with an id is used", first.Line)
 	}
 	return own, "", ""
 }

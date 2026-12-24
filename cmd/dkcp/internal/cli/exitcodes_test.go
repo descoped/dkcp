@@ -569,7 +569,7 @@ func TestEveryHelpStatesTheExitCodeRule(t *testing.T) {
 		"validate": true, "hash": true, "sign": true, "verify": true, "explain": true, "stats": true, "query": true, "render": true, "sync": true, "check": true, "accept": true, "init": true, "authority": true, "federation": true, "eval": true, "draft": true, "review": true, "summarize": true, "tune": true, "index": true, "keygen": false,
 	} {
 		_, help, _ := run(t, "help", command)
-		if !strings.Contains(help, "exit codes:\n  0  ") || !strings.Contains(help, "\n  2  the command could not do what was asked") {
+		if !strings.Contains(help, "exit codes:\n  0  ") || !strings.Contains(help, "\n  2  execution error: ") {
 			t.Errorf("%s: the help has no list of exit codes:\n%s", command, help)
 		}
 		if got := strings.Contains(help, exitCodeRule); got != answers {
@@ -578,7 +578,7 @@ func TestEveryHelpStatesTheExitCodeRule(t *testing.T) {
 		if got := strings.Contains(help, "\n  1  "); got != answers {
 			t.Errorf("%s: the help lists exit code 1: %v, want %v", command, got, answers)
 		}
-		if !answers && !strings.Contains(help, "never exits with 1") {
+		if !answers && !strings.Contains(help, "never exits with code 1") {
 			t.Errorf("%s: the help does not say that the command has no exit code 1", command)
 		}
 	}

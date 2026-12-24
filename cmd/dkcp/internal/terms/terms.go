@@ -47,7 +47,7 @@ func Of(question *string, explicit []string) (words []string, scorer string, ref
 	}
 	if len(words) == 0 {
 		return nil, "", &query.Error{Code: CodeNoSearchTerm,
-			Message: "there is no search term in what was given; leave it out to list every unit that passes the filters"}
+			Message: "the query contains no term; omit it to list every unit that passes the filters"}
 	}
 	return words, scorer, nil
 }

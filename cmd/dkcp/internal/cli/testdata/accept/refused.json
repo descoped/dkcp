@@ -1,6 +1,6 @@
 {
   "error": "accept_refused",
-  "message": "knowledge.yaml: 2 problems, so no unit was accepted",
+  "message": "knowledge.yaml: no unit was accepted (2 problems)",
   "diagnostics": [
     {
       "code": "accept_unit_unknown",

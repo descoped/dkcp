@@ -405,7 +405,7 @@ func segmentProblem(segment string) ownText {
 		return `a character that Windows does not allow in a file name (one of < > : " | ? *)`
 	}
 	if last := segment[len(segment)-1]; last == '.' || last == ' ' {
-		return "a trailing dot or space, which Windows does not keep"
+		return "a trailing dot or space, which Windows removes"
 	}
 	// A device name is reserved with any extension, and with spaces before
 	// the dot.

@@ -64,10 +64,10 @@ func checkKeys(raw []byte) *ErrorInfo {
 		return nil
 	case jsonTooDeep:
 		return failure(CodeInvalidArguments,
-			fmt.Sprintf("the arguments are nested more than %d levels deep", maxArgumentDepth), nil)
+			fmt.Sprintf("the arguments exceed the maximum nesting depth of %d", maxArgumentDepth), nil)
 	case jsonDuplicateKey:
 		name := clean(key, 64)
-		return failure(CodeInvalidArguments, fmt.Sprintf("the key %q is given more than once", name),
+		return failure(CodeInvalidArguments, fmt.Sprintf("duplicate key %q", name),
 			map[string]any{"argument": name})
 	default:
 		return failure(CodeInvalidArguments, "the arguments must be a JSON object", nil)
@@ -121,7 +121,7 @@ func (a *arguments) filter(name string, dst *string) bool {
 		return false
 	}
 	if *dst == "" {
-		a.fail(name, "a string that is not empty; leave the argument out if it is not meant")
+		a.fail(name, "a non-empty string; omit the argument to disable the filter")
 		return false
 	}
 	return true
@@ -148,7 +148,7 @@ func (a *arguments) texts(name string, maxCount, maxLen int, dst *[]string) bool
 	list := make([]string, 0, len(items))
 	for _, item := range items {
 		if item == nil {
-			a.fail(name, "a list of strings with no null in it")
+			a.fail(name, "a list of strings without null values")
 			return false
 		}
 		list = append(list, *item)
@@ -171,7 +171,7 @@ func (a *arguments) integer(name string, min, max int, dst **int) bool {
 	}
 	n, err := strconv.ParseInt(string(bytes.TrimSpace(v)), 10, 64)
 	if err != nil {
-		a.fail(name, "a whole number")
+		a.fail(name, "an integer")
 		return false
 	}
 	if n < int64(min) || n > int64(max) {
@@ -191,7 +191,7 @@ func (a *arguments) boolean(name string, def bool) bool {
 	}
 	var b bool
 	if err := json.Unmarshal(v, &b); err != nil {
-		a.fail(name, "true or false")
+		a.fail(name, "a boolean")
 		return def
 	}
 	return b
@@ -215,7 +215,7 @@ func (a *arguments) warnings() []Warning {
 	for _, name := range unknown {
 		out = append(out, Warning{
 			Code:    WarnUnknownArgument,
-			Message: fmt.Sprintf("argument %q is not known to this tool and was ignored", clean(name, 64)),
+			Message: fmt.Sprintf("unknown argument %q was ignored", clean(name, 64)),
 		})
 	}
 	return out

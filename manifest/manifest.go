@@ -50,7 +50,7 @@ func fromDocument(doc *document.Document, maxDiagnostics int) (*Manifest, []diag
 	if doc == nil || doc.Root() == nil {
 		return nil, []diag.Diagnostic{{
 			Code: diag.RootNotMapping, Severity: diag.SeverityError,
-			Message: "there is no document to read a manifest from",
+			Message: "no document to read a manifest from",
 		}}
 	}
 	root := doc.Root()

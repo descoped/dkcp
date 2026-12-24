@@ -26,7 +26,7 @@ func checkRoot(c *checker) {
 	// an entry that is not a mapping at all declares no more than that. A list
 	// with no readable entry is reported above.
 	if len(c.units) > 0 {
-		c.malformedEntries(m.Units, field("units"), "a unit is a mapping with id, path and intent")
+		c.malformedEntries(m.Units, field("units"), "a unit must be a mapping with id, path and intent")
 	}
 
 	// Any version is processed with the rules implemented here; an unknown
@@ -79,7 +79,7 @@ func (c *checker) notInFuture(o manifest.Opt[string], path loc) {
 		return
 	}
 	if age, ok := temporal.AgeDays(date, temporal.Day(c.opts.Now)); ok && age < -1 {
-		c.warnf(diag.ValidatedInFuture, at(o), path, "%q is %d days ahead; validated is a day on which a person confirmed the content", value, -age)
+		c.warnf(diag.ValidatedInFuture, at(o), path, "%q is %d days in the future; validated is the date of the last review", value, -age)
 	}
 }
 
@@ -101,7 +101,7 @@ func (c *checker) malformedEntries(list interface {
 	if n := list.Dropped(); n > 0 {
 		line, column := list.Pos()
 		c.errorf(diag.ListEntryMalformed, pos{line, column}, path,
-			"%d of the entries of the list could not be read; %s", n, want)
+			"%d entries of the list are invalid; %s", n, want)
 	}
 }
 
@@ -116,7 +116,7 @@ func (c *checker) malformed(value interface {
 }, path loc, want string) {
 	if value.IsInvalid() {
 		line, column := value.Pos()
-		c.errorf(diag.ListEntryMalformed, pos{line, column}, path, "the value could not be read; %s", want)
+		c.errorf(diag.ListEntryMalformed, pos{line, column}, path, "the value is invalid; %s", want)
 		return
 	}
 	c.malformedEntries(value, path, want)
@@ -133,7 +133,7 @@ func (c *checker) indexing(x manifest.Indexing, path loc) {
 		}
 		if !manifest.IsIndexingPermission(permission) {
 			c.warnf(diag.UnknownIndexingMode, at(x.Deny), path.field("deny").item(i),
-				"unknown permission %q in a deny list; the indexing value is read as none", permission)
+				"unknown permission %q in a deny list; the indexing value counts as none", permission)
 		}
 	}
 }
@@ -174,7 +174,7 @@ func checkUnits(c *checker) {
 		} else {
 			if len(audience) == 0 {
 				c.warnf(diag.UnitAudienceEmpty, at(u.Audience), path.field("audience"),
-					"the audience list is empty; it names one or more audiences")
+					"the audience list is empty; it requires at least one value")
 			}
 			for j, a := range audience {
 				if !contains(audiences, a) {
@@ -193,7 +193,7 @@ func checkUnits(c *checker) {
 			c.infof(diag.UnitScopeDefaulted, here, path.field("scope"),
 				"the unit declares no scope; %q applies", manifest.ScopeGlobal)
 		case !ok:
-			c.errorf(diag.UnitScopeInvalid, at(u.Scope), path.field("scope"), "the scope is not text")
+			c.errorf(diag.UnitScopeInvalid, at(u.Scope), path.field("scope"), "the scope is not a string")
 		case !contains(scopes, scope):
 			c.errorf(diag.UnitScopeInvalid, at(u.Scope), path.field("scope"),
 				"the scope %q must be one of %s", scope, list(scopes))
@@ -271,7 +271,7 @@ func checkTriggers(c *checker, u *manifest.Unit, path loc) {
 		key := manifest.TriggerKey(trigger)
 		if key == "" {
 			c.warnf(diag.TriggerEmpty, at(u.Triggers), path.field("triggers").item(j),
-				"the trigger is empty; a consumer leaves it out")
+				"the trigger is empty; a consumer ignores it")
 			continue
 		}
 		if earlier, repeated := first[key]; repeated {
@@ -347,12 +347,12 @@ func checkHintValues(c *checker, u *manifest.Unit, path loc) {
 		{"chunk_index", hints.ChunkIndex}, {"total_chunks", hints.TotalChunks},
 	} {
 		if n, ok := count.value.Get(); ok && n < 0 {
-			c.warnf(diag.NegativeValue, at(count.value), path.field(count.name), "%s is %d; it cannot be negative", count.name, n)
+			c.warnf(diag.NegativeValue, at(count.value), path.field(count.name), "%s is %d; it must be at least 0", count.name, n)
 		}
 	}
 	if hints.SummaryAvailable.Or(false) && !hints.SummaryUnit.IsSet() {
 		c.warnf(diag.SummaryUnitMissing, at(hints.SummaryAvailable), path.field("summary_unit"),
-			"summary_available is true but no summary_unit is named")
+			"summary_available is true, but summary_unit is missing")
 	}
 	index, hasIndex := hints.ChunkIndex.Get()
 	total, hasTotal := hints.TotalChunks.Get()
@@ -396,7 +396,7 @@ func checkContentHash(c *checker, u *manifest.Unit, path loc) {
 	switch {
 	case !hasAlgorithm || !hasValue:
 		c.errorf(diag.ContentHashMalformed, atBlock(hash.Block), path,
-			"content_hash needs both algorithm and value")
+			"content_hash requires algorithm and value")
 		return
 	case !contains(hashAlgorithms, algorithm):
 		c.errorf(diag.ContentHashAlgorithm, at(hash.Algorithm), path.field("algorithm"),
@@ -476,7 +476,7 @@ func checkReferences(c *checker) {
 					"summary_of names the unknown unit %q", target)
 			case !original.Hints.Value().SummaryAvailable.Or(false):
 				c.warnf(diag.SummaryNotAnnounced, at(hints.SummaryOf), path.field("summary_of"),
-					"summary_of names unit %q, which does not declare summary_available: true", target)
+					"summary_of references unit %q, which does not declare summary_available: true", target)
 			}
 		}
 		if target, ok := hints.ChunkOf.Get(); ok && !c.hasUnit(target) &&
@@ -579,7 +579,7 @@ func (c *checker) bound(o manifest.Opt[string], path loc) {
 	if value, ok := o.Get(); ok {
 		if _, err := temporal.ParseBound(value); err != nil {
 			c.warnf(diag.InvalidDate, at(o), path,
-				"%q is not %s; a window with an end that cannot be read is never active", value, momentForms)
+				"%q is not %s; a window with an invalid bound is never active", value, momentForms)
 		}
 	}
 }
@@ -625,12 +625,12 @@ func (c *checker) window(from, until manifest.Opt[string], hasSuccessor bool, he
 // that a caller who forgot the option does not read silence as a pass.
 func reportRulesNotRun(c *checker) {
 	if c.expiryNotChecked {
-		reason := "no evaluation time was given"
+		reason := "no evaluation time"
 		if !c.opts.Now.IsZero() {
 			reason = "the evaluation time is outside the years 0000 to 9999"
 		}
 		c.infof(diag.TemporalExpiryNotChecked, atBlock(c.m.Block), field("temporal"),
-			"the manifest has a valid_until with no successor, and the rule for an expired window did not run: %s", reason)
+			"the manifest has a valid_until without a successor, and the check for an expired window was skipped: %s", reason)
 	}
 }
 
@@ -726,7 +726,7 @@ func checkDiscovery(c *checker) {
 		}
 		if d.VerifiedAt.IsSet() && (status == "rumored" || status == "declared" || status == "observed") {
 			c.warnf(diag.VerifiedAtUnexpected, at(d.VerifiedAt).or(here), path.field("verified_at"),
-				"verified_at is set but the verification_status is %s", status)
+				"verified_at is set, but verification_status is %s", status)
 		}
 		if target, ok := d.ContradictedBy.Get(); ok && !c.hasUnit(target) &&
 			!c.maybeIncluded(target, at(d.ContradictedBy).or(here), path.field("contradicted_by")) {
@@ -767,7 +767,7 @@ func checkAccess(c *checker) {
 		access := u.EffectiveAccess()
 		if auth, ok := u.Auth.Get(); ok && access != manifest.AccessPublic {
 			// The unit's own block overrides the root block for it (SPEC §3.3).
-			c.onlyNone(auth, atBlock(u.Block), path.field("auth.methods"), "the unit needs authentication, but")
+			c.onlyNone(auth, atBlock(u.Block), path.field("auth.methods"), "the unit requires authentication, but")
 		} else if access != manifest.AccessPublic {
 			gated = true
 		}
@@ -818,7 +818,7 @@ func (c *checker) visibility(v manifest.Visibility, path loc) {
 		conditionPath := path.field("conditions").item(j)
 		if !condition.When.IsSet() || !condition.Then.IsSet() {
 			c.warnf(diag.VisibilityConditionIncomplete, atBlock(condition.Block), conditionPath,
-				"a visibility condition needs both when and then")
+				"a visibility condition requires when and then")
 		}
 		if then, ok := condition.Then.Get(); ok {
 			c.oneOf(then.Sensitivity, sensitivities, diag.UnknownSensitivity, conditionPath.field("then.sensitivity"))

@@ -72,9 +72,9 @@ const BusyErrorCode = -32051
 // Errors that say why a call ended without a result of its own.
 var (
 	errPanicked = errors.New("the call panicked")
-	errTimeout  = errors.New("the call took longer than the server allows")
-	errBusy     = errors.New("too many calls run or wait")
-	errGone     = errors.New("the client is gone or the server is stopping")
+	errTimeout  = errors.New("the call exceeded the timeout")
+	errBusy     = errors.New("too many calls are running or queued")
+	errGone     = errors.New("the client disconnected or the server is stopping")
 )
 
 // codedError is a JSON-RPC error whose data holds a stable code.
@@ -91,11 +91,11 @@ func codedError(rpcCode int64, code, message string) *jsonrpc.Error {
 func callError(err error) error {
 	switch {
 	case errors.Is(err, errPanicked):
-		return codedError(jsonrpc.CodeInternalError, CodeInternalError, "the request failed inside the server")
+		return codedError(jsonrpc.CodeInternalError, CodeInternalError, "the request failed with an internal server error")
 	case errors.Is(err, errTimeout):
-		return codedError(jsonrpc.CodeInternalError, CodeCallTimeout, "the request took longer than the server allows")
+		return codedError(jsonrpc.CodeInternalError, CodeCallTimeout, "the request exceeded the timeout")
 	case errors.Is(err, errBusy):
-		return codedError(BusyErrorCode, CodeServerBusy, "the server is busy; send the request again later")
+		return codedError(BusyErrorCode, CodeServerBusy, "the server is busy; retry later")
 	case errors.Is(err, errGone):
 		return codedError(jsonrpc.CodeInternalError, CodeCallCancelled, "the request was cancelled")
 	default:
@@ -179,9 +179,9 @@ func (s *Server) guardCalls(next mcp.MethodHandler) mcp.MethodHandler {
 			err = callError(err)
 		}
 		if !conn.fits(answerSize(res, err)) {
-			s.log.Warn("an answer is over the limit and was replaced by an error", "method", method, "limit", maxAnswerBytes)
+			s.log.Warn("a response exceeded the size limit and was replaced by an error", "method", method, "limit", maxAnswerBytes)
 			return nil, codedError(jsonrpc.CodeInternalError, CodeAnswerTooLarge,
-				fmt.Sprintf("the answer, or the answers of the batch together, would be larger than %d bytes", maxAnswerBytes))
+				fmt.Sprintf("the response, or the responses of the batch together, would exceed %d bytes", maxAnswerBytes))
 		}
 		return res, err
 	}
@@ -238,7 +238,7 @@ func bounded[T any](ctx context.Context, c *calls, conn *connection, name string
 			if errors.Is(cause, errTimeout) {
 				level = slog.LevelWarn
 			}
-			c.log.Log(ctx, level, "a call was left behind", "call", name, "cause", cause)
+			c.log.Log(ctx, level, "abandoned a call that did not return in time", "call", name, "cause", cause)
 			return none, cause
 		}
 	}

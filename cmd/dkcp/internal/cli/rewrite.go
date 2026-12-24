@@ -56,9 +56,9 @@ func (p *projectFiles) signatureStale(written bool) []diag.Diagnostic {
 	if _, err := p.root.Lstat(p.name + signature.EnvelopeSuffix); err != nil {
 		return nil
 	}
-	says := ` does not cover the changed manifest; sign it again with "dkcp sign"`
+	says := ` does not cover the changed manifest; run "dkcp sign" again`
 	if !written {
-		says = ` will not cover the manifest once these changes are written; sign it again after that with "dkcp sign"`
+		says = ` will not cover the manifest after these changes are written; then run "dkcp sign" again`
 	}
 	return []diag.Diagnostic{{Code: diag.SignatureStale, Severity: diag.SeverityWarning,
 		Message: "the signature file " + quoted(p.path+signature.EnvelopeSuffix) + says}}
@@ -73,13 +73,13 @@ func manifestArgument(positional []string) (string, *refusal) {
 	case 1:
 		return positional[0], nil
 	}
-	return "", refuse(ExitUsage, CodeUsage, "one manifest at most, got %d", len(positional))
+	return "", refuse(ExitUsage, CodeUsage, "at most one manifest is allowed, got %d", len(positional))
 }
 
 // limitFlags declares the limits on reading that a real project can meet,
 // see the validate command.
 func limitFlags(fs *flag.FlagSet) func() (validate.FileLimits, *refusal) {
-	entries := fs.Int("max-dir-entries", validate.DefaultMaxDirEntries, "the most directory entries listed. Raise it for a unit in a very large directory")
+	entries := fs.Int("max-dir-entries", validate.DefaultMaxDirEntries, "maximum number of listed directory entries")
 	budget := budgetFlags(fs, "")
 	one := maxFileFlag(fs, "")
 	return func() (validate.FileLimits, *refusal) {
@@ -105,8 +105,8 @@ func fileLimits(entries int, budget func() (*integrity.Budget, *refusal), one fu
 // because a command over the budget has no answer until it is raised. prefix
 // goes before the text of each flag.
 func budgetFlags(fs *flag.FlagSet, prefix string) func() (*integrity.Budget, *refusal) {
-	size := fs.Int64("max-hash-bytes", integrity.DefaultMaxRunBytes, prefix+"the most `bytes` hashed for all units together. Raise it for a project with more hashed content")
-	entries := fs.Int("max-hash-entries", integrity.DefaultMaxRunEntries, prefix+"the most entries (files, directories and links) hashed for all directory units together. Raise it for a project with more files in such units")
+	size := fs.Int64("max-hash-bytes", integrity.DefaultMaxRunBytes, prefix+"maximum total size of the hashed content of all units, in `bytes`")
+	entries := fs.Int("max-hash-entries", integrity.DefaultMaxRunEntries, prefix+"maximum total number of hashed entries (files, directories and links) of all directory units")
 	return func() (*integrity.Budget, *refusal) {
 		if *size < 1 || *entries < 1 {
 			return nil, refuse(ExitUsage, CodeUsage, "--max-hash-bytes and --max-hash-entries must be at least 1")
@@ -129,8 +129,8 @@ func budgetFlag(limit integrity.Limit) string {
 // hash written with a higher limit has to verify with the same one. prefix
 // goes before the text of each flag.
 func maxFileFlag(fs *flag.FlagSet, prefix string) func() (integrity.Hasher, *refusal) {
-	size := fs.Int64("max-file-bytes", integrity.DefaultMaxFileSize, prefix+"the largest file hashed, in `bytes`. Raise it for a project with a larger file")
-	entries := fs.Int("max-unit-entries", integrity.DefaultMaxEntries, prefix+"the most entries (files, directories and links) under one directory unit. Raise it for a unit with a larger tree")
+	size := fs.Int64("max-file-bytes", integrity.DefaultMaxFileSize, prefix+"maximum size of one hashed file, in `bytes`")
+	entries := fs.Int("max-unit-entries", integrity.DefaultMaxEntries, prefix+"maximum number of entries (files, directories and links) in one directory unit")
 	return func() (integrity.Hasher, *refusal) {
 		if *size < 1 || *entries < 1 {
 			return integrity.Hasher{}, refuse(ExitUsage, CodeUsage, "--max-file-bytes and --max-unit-entries must be at least 1")
@@ -141,13 +141,13 @@ func maxFileFlag(fs *flag.FlagSet, prefix string) func() (integrity.Hasher, *ref
 }
 
 // notReadHelp tells a person what to do about content that was not read.
-const notReadHelp = "raise the limit the diagnostics name (--max-file-bytes, --max-unit-entries, --max-hash-bytes, --max-hash-entries or --max-dir-entries), or make the file readable"
+const notReadHelp = "raise the limit named in the diagnostics (--max-file-bytes, --max-unit-entries, --max-hash-bytes, --max-hash-entries or --max-dir-entries), or make the file readable"
 
 // hashPolicies are the values of --hashes.
 var hashPolicies = map[string]sync.HashPolicy{"all": sync.HashAll, "existing": sync.HashExisting}
 
 func hashesFlag(fs *flag.FlagSet) func() (sync.HashPolicy, *refusal) {
-	value := fs.String("hashes", "all", "which units have a content_hash: `all`, or \"existing\" for those that declare one")
+	value := fs.String("hashes", "all", "units that get a content_hash: `all`, or \"existing\" for units that already declare one")
 	return func() (sync.HashPolicy, *refusal) {
 		policy, ok := hashPolicies[*value]
 		if !ok {
@@ -159,7 +159,7 @@ func hashesFlag(fs *flag.FlagSet) func() (sync.HashPolicy, *refusal) {
 
 // manifestInvalid refuses a manifest that a command would work on.
 func manifestInvalid(path string, errs []diag.Diagnostic) *refusal {
-	return refuse(ExitFindings, CodeManifestInvalid, "%s is invalid (%s); \"dkcp validate\" says more", path, plural(len(errs), "error"))
+	return refuse(ExitFindings, CodeManifestInvalid, "%s is invalid (%s); run \"dkcp validate\" for the diagnostics", path, plural(len(errs), "error"))
 }
 
 // syncRefusal gives an error of package sync its exit code. A manifest that
@@ -274,7 +274,7 @@ func (p *projectFiles) replaceManifest(changed []byte) *refusal {
 	}
 	if err == nil && !bytes.Equal(now, p.data) {
 		root.Remove(temp)
-		return refuse(ExitUsage, CodeFileChanged, "%s was changed by something else while the command ran; nothing was written, run it again", p.path)
+		return refuse(ExitUsage, CodeFileChanged, "%s was changed by another process; nothing was written, run the command again", p.path)
 	}
 	if err == nil {
 		err = root.Rename(temp, name)

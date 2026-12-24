@@ -116,8 +116,8 @@ func TestAuthorityReport(t *testing.T) {
 			checkGolden(t, "authority/damaged.stderr.txt", o.errOut)
 		}
 	}
-	if _, help, _ := run(t, "help", "authority"); !strings.Contains(help, "enacts nothing and grants nothing") {
-		t.Error("the help does not say that nothing is enacted")
+	if _, help, _ := run(t, "help", "authority"); !strings.Contains(help, "the agent runtime must enforce the permissions") {
+		t.Error("the help does not say that the runtime enforces the permissions")
 	}
 }
 

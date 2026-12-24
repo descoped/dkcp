@@ -66,7 +66,7 @@ var (
 
 // errSaltIncomplete is readSalt's answer for a file without its final line
 // end: another process is writing it, or it is damaged.
-var errSaltIncomplete = errors.New("the salt file does not end with a line end")
+var errSaltIncomplete = errors.New("the salt file does not end with a line break")
 
 // loadOrCreateSalt reads the salt file at path, or creates it with random
 // bytes and mode 0600. Processes that start at once agree on one salt: the
@@ -179,14 +179,14 @@ func readSalt(path string) ([]byte, error) {
 		return nil, errorf(CodeConfigInvalid, err, "cannot read the salt file")
 	}
 	if len(buf) > maxSaltFileBytes {
-		return nil, errorf(CodeConfigInvalid, nil, "the salt file "+path+" is too long to be a salt")
+		return nil, errorf(CodeConfigInvalid, nil, "the salt file "+path+" is too long for a salt")
 	}
 	if !bytes.HasSuffix(buf, []byte("\n")) {
 		return nil, errSaltIncomplete
 	}
 	salt, err := hex.DecodeString(string(bytes.TrimSpace(buf)))
 	if err != nil || len(salt) < minSaltBytes {
-		return nil, errorf(CodeConfigInvalid, err, "the salt file "+path+" does not hold at least 16 bytes of hex")
+		return nil, errorf(CodeConfigInvalid, err, "the salt file "+path+" does not contain at least 16 bytes in hex")
 	}
 	return salt, nil
 }

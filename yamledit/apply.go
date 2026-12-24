@@ -82,7 +82,7 @@ func (p *plan) growth() int {
 }
 
 func tooLarge() *Error {
-	return refuse(CodeTooLarge, "the result would be larger than 8 MiB")
+	return refuse(CodeTooLarge, "the result would exceed 8 MiB")
 }
 
 // run splices the planned edits into the original bytes and verifies the result.
@@ -181,7 +181,7 @@ func (f *File) verify(out []byte, want *mnode) (*yaml.Node, *Error) {
 	failed := func(detail string) (*yaml.Node, *Error) { return nil, refuse(CodeVerificationFailed, detail) }
 	root, err := accepts(out)
 	if err != nil {
-		return failed("the result does not parse: " + err.Error())
+		return failed("the result cannot be parsed: " + err.Error())
 	}
 	if d := diff(want, buildModel(root, nil), ""); d != "" {
 		return failed("the result differs from the intended structure at " + d)
@@ -195,7 +195,7 @@ func (f *File) verify(out []byte, want *mnode) (*yaml.Node, *Error) {
 	lf, crlf := countBreaks(f.src)
 	outLF, outCRLF := countBreaks(out)
 	if (crlf > 0 && lf == 0 && outLF > 0) || (lf > 0 && crlf == 0 && outCRLF > 0) {
-		return failed("the edit would introduce another line ending")
+		return failed("the edit would introduce a different line ending")
 	}
 	return root, nil
 }

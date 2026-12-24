@@ -97,7 +97,7 @@ func NewSummaries(src []byte, now time.Time, summaries []Summarized) (*Plan, err
 	s := &summarizer{planner: p, estimates: estimates}
 	for _, summary := range summaries {
 		if summary.Unit < 0 || summary.Unit >= len(units) {
-			return nil, &Error{Code: diag.SyncResultInvalid, Detail: "a summary names no unit of the manifest"}
+			return nil, &Error{Code: diag.SyncResultInvalid, Detail: "a summary references an unknown unit"}
 		}
 		if d := s.add(summary.Unit, summary.Content); d != nil {
 			p.found.Add(*d)
@@ -150,24 +150,24 @@ func (s *summarizer) add(i int, content []byte) *diag.Diagnostic {
 	newID := SummaryID(id)
 	switch {
 	case !slices.Contains(draftKinds, u.KindOrDefault()) || u.Kind.IsInvalid():
-		return s.about(i, u, diag.SummaryNotSupported, "kind", "only a unit of kind knowledge, schema or policy is summarized")
+		return s.about(i, u, diag.SummaryNotSupported, "kind", "only units of kind knowledge, schema or policy can be summarized")
 	case !hints.SummaryOf.IsAbsent():
-		return s.about(i, u, diag.SummaryNotSupported, "hints.summary_of", "the unit is a summary itself")
+		return s.about(i, u, diag.SummaryNotSupported, "hints.summary_of", "the unit is itself a summary")
 	case s.m.EffectiveDiscovery(u).VerificationStatus.Value() == "deprecated":
-		return s.about(i, u, diag.SummaryNotSupported, "discovery", "discovery says that what the unit describes is gone, and a summary would not say so")
+		return s.about(i, u, diag.SummaryNotSupported, "discovery", "discovery.verification_status is deprecated, which a summary would not show")
 	case !ok:
-		return s.about(i, u, diag.SummaryNotSupported, "id", "the id is no file name that every platform has")
+		return s.about(i, u, diag.SummaryNotSupported, "id", "the id is not a valid file name on every platform")
 	case u.Hints.IsInvalid():
 		return s.about(i, u, diag.SyncNotEditable, "hints", "hints is not a mapping")
 	case !hints.SummaryUnit.IsAbsent() && hints.SummaryUnit.Value() != newID:
-		return s.about(i, u, diag.SummaryUnitConflict, "hints.summary_unit", "the unit names another summary unit than %q", clip(newID))
+		return s.about(i, u, diag.SummaryUnitConflict, "hints.summary_unit", "the declared summary_unit is not %q", clip(newID))
 	}
 	have := -1
 	for at := range units {
 		other := &units[at]
 		if other.ID.Value() == newID || other.Path.Value() == path {
 			if have >= 0 || other.ID.Value() != newID || other.Path.Value() != path || other.Hints.Value().SummaryOf.Value() != id {
-				return s.about(i, u, diag.SummaryUnitConflict, "", "unit %q is in the place of the summary: its id, its path or its hints.summary_of are other ones", clip(other.ID.Value()))
+				return s.about(i, u, diag.SummaryUnitConflict, "", "unit %q conflicts with the summary unit: its id, path or hints.summary_of differs", clip(other.ID.Value()))
 			}
 			have = at
 		}
@@ -186,7 +186,7 @@ func (s *summarizer) add(i int, content []byte) *diag.Diagnostic {
 
 	if have >= 0 {
 		if field, same := sameLimits(node, s.nodes[have]); !same {
-			return s.about(have, &units[have], diag.SummaryLimitsDiffer, field, "the summary of unit %q does not have the same value here; correct it, or remove the summary unit and its file to have both written again", clip(id))
+			return s.about(have, &units[have], diag.SummaryLimitsDiffer, field, "the value differs from that of the summarized unit %q; correct it, or delete the summary unit and its file to generate them again", clip(id))
 		}
 		return s.refresh(i, have, content, h.changes, edits)
 	}
@@ -258,7 +258,7 @@ func (s *summarizer) refresh(i, have int, content []byte, changes []Change, edit
 	w := unitWriter{index: have, id: summary.ID.Value(), reason: ReasonSummarized}
 	if _, marked := Marker(&summary); marked || !hashed || !strings.EqualFold(declared.Value.Value(), digest.Value) {
 		if code, field, why := s.undraftable(have, &summary); code != "" {
-			return warning(s.about(have, &units[have], code, field, "%s; the summary of unit %q was left as it is", why, clip(units[i].ID.Value())))
+			return warning(s.about(have, &units[have], code, field, "%s; the summary of unit %q was not changed", why, clip(units[i].ID.Value())))
 		}
 		s.markDraft(&w, &summary)
 		// With the marker in place the refresh does not write one of its own.
@@ -279,7 +279,7 @@ func (s *summarizer) refresh(i, have int, content []byte, changes []Change, edit
 	}
 	s.changes, s.edits = s.changes[:hadChanges], s.edits[:hadEdits]
 	if !ok {
-		return warning(s.about(i, &units[i], diag.SyncUnitSkipped, "hints.summary_unit", "its summary unit %q cannot be refreshed, so both were left as they are", clip(summary.ID.Value())))
+		return warning(s.about(i, &units[i], diag.SyncUnitSkipped, "hints.summary_unit", "its summary unit %q cannot be updated, so neither unit was changed", clip(summary.ID.Value())))
 	}
 	return s.about(have, &units[have], diag.SyncNotEditable, "", "the unit cannot be edited exactly: %s", clip(err.Error()))
 }

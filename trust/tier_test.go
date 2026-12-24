@@ -663,7 +663,7 @@ func TestDecideOriginNotNormalized(t *testing.T) {
 		"https://github.com/Acme/lib": `"github.com" is not in normal form`,
 		"github.com/Acme/lib.git":     `"github.com" is not in normal form`,
 		"github.com:443/Acme/lib":     `port 443`,
-		"github.com/Acme/lib?x":       `no origin can be read`,
+		"github.com/Acme/lib?x":       `not a valid origin`,
 	} {
 		for _, evidence := range []Evidence{EvidenceAsserted, EvidenceFetched, EvidenceDerived} {
 			origin := Origin{Value: value, Evidence: evidence}

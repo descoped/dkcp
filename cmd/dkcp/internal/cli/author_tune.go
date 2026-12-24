@@ -67,11 +67,11 @@ func (r *authorRun) enoughCases() *refusal {
 	if !slices.ContainsFunc(r.before.Cases, func(c eval.Result) bool { return wentWrong(&c) }) || held.Ranked > 0 && held.Ranked < r.before.Ranked {
 		return nil
 	}
-	part := "the part that is held out"
+	part := "the held-out set"
 	if held.Ranked > 0 {
-		part = "the part that is not held out"
+		part = "the tuning set"
 	}
-	return refuse(ExitUsage, CodeTuneTooFewCases, "%s has %s with expect, and %s has none of them, so nothing was tuned; add cases",
+	return refuse(ExitUsage, CodeTuneTooFewCases, "%s has %s with expect, but none in %s; nothing was tuned. Add test cases",
 		r.cases.path, plural(r.before.Ranked, "case"), part)
 }
 
@@ -211,7 +211,7 @@ func (r *authorRun) judge(unit *authorUnit, t *author.Tuned) {
 	if !slices.ContainsFunc(plan.Changes(), func(c sync.Change) bool {
 		return c.Index == unit.index && (c.Field == "triggers" || c.Field == "not_for")
 	}) {
-		drop(outcomeNotKept, authorProblem{Code: CodeTuneNoChange, Message: "the model proposed no other term that may be written"})
+		drop(outcomeNotKept, authorProblem{Code: CodeTuneNoChange, Message: "the LLM proposed no change that may be written"})
 		return
 	}
 	changed, err := plan.Apply()
@@ -221,19 +221,19 @@ func (r *authorRun) judge(unit *authorUnit, t *author.Tuned) {
 			r.broken, _ = syncRefusal(r.path, err)
 			return
 		}
-		drop(outcomeLeft, authorProblem{Code: string(e.Code), Message: "the manifest cannot be written with these terms"})
+		drop(outcomeLeft, authorProblem{Code: string(e.Code), Message: "the manifest cannot be written with the proposed terms"})
 		return
 	}
 	was, wasOwn := r.all, r.own
 	all, own, refused, _ := r.whole(changed)
 	if refused != nil {
-		r.broken = refuse(refused.exit, refused.code, "%s cannot be read with the proposed terms, so nothing was written; what it includes may have changed while the command ran", r.path)
+		r.broken = refuse(refused.exit, refused.code, "%s cannot be read with the proposed terms; nothing was written. An included manifest may have changed while the command ran", r.path)
 		return
 	}
 	r.all, r.own = all, own
 	report, ds, refused := r.askCases(r.cases.suite)
 	if ds != nil {
-		refused = refuse(ExitUsage, CodeEvalFileInvalid, "%s cannot be asked of the changed manifest", r.cases.path)
+		refused = refuse(ExitUsage, CodeEvalFileInvalid, "%s cannot be evaluated against the changed manifest", r.cases.path)
 	}
 	if refused != nil {
 		r.broken = refused
@@ -257,22 +257,22 @@ func speakAgainst(differences []eval.Difference) []authorProblem {
 	gain := false
 	for i := range differences {
 		d := &differences[i]
-		part := "a case of the tuning part"
+		part := "a test case of the tuning set"
 		if d.Case.HeldOut() {
-			part = "a case that is held out"
+			part = "a held-out test case"
 		}
 		if d.Worse() {
 			against = append(against, authorProblem{Code: CodeTuneCaseWorse, Case: d.Case.ID,
-				Message: fmt.Sprintf("%s would go from rank %s to %s", part, rankText(d.Before), rankText(d.After))})
+				Message: fmt.Sprintf("%s would change from rank %s to %s", part, rankText(d.Before), rankText(d.After))})
 		}
 		for _, id := range d.NewUnwanted {
 			against = append(against, authorProblem{Code: CodeTuneUnwantedUnit, Case: d.Case.ID,
-				Message: fmt.Sprintf("%s would find the unwanted unit %s", part, id)})
+				Message: fmt.Sprintf("%s would return the unwanted unit %s", part, id)})
 		}
 		gain = gain || !d.Case.HeldOut() && (d.Better() || len(d.GoneUnwanted) > 0)
 	}
 	if len(against) == 0 && !gain {
-		return []authorProblem{{Code: CodeTuneNoGain, Message: "no case of the tuning part would go better"}}
+		return []authorProblem{{Code: CodeTuneNoGain, Message: "no test case of the tuning set would improve"}}
 	}
 	return against[:min(len(against), maxTuneProblems)]
 }
@@ -331,7 +331,7 @@ func (r *authorRun) printProposal(unit *authorUnit) {
 		r.app.outf("  proposed triggers: %s\n  proposed not_for: %s\n", cmp.Or(quotedList(unit.Proposed.Triggers), "(none)"), cmp.Or(quotedList(unit.Proposed.NotFor), "(none)"))
 	}
 	if unit.WasConfirmed {
-		r.app.outf("  the unit had no review marker; with this change it is a draft again until a person accepts it\n")
+		r.app.outf("  the unit had no review marker; this change marks it as a draft that requires a review\n")
 	}
 }
 
@@ -347,13 +347,13 @@ func (r *authorRun) printMeasurement(m *measurement) {
 	for _, part := range []struct {
 		name string
 		measuredPart
-	}{{"tuning part", m.TuningPart}, {"held out", m.HeldOutPart}} {
+	}{{"tuning set", m.TuningPart}, {"held-out set", m.HeldOutPart}} {
 		b, a := part.Before, part.After
 		r.app.outf("  %s, %s: hit rate at 1 %s -> %s, at 3 %s -> %s, mean reciprocal rank %s -> %s, unwanted units in %d -> %d\n",
 			part.name, plural(part.Cases, "case"), number(b.HitRateAt1), number(a.HitRateAt1), number(b.HitRateAt3), number(a.HitRateAt3),
 			number(b.MeanReciprocalRank), number(a.MeanReciprocalRank), b.Unwanted, a.Unwanted)
 	}
-	r.app.outf("  held out, in no request: %s\n", cmp.Or(strings.Join(m.HeldOut, ", "), "(none)"))
+	r.app.outf("  held out, not sent: %s\n", cmp.Or(strings.Join(m.HeldOut, ", "), "(none)"))
 	for _, c := range m.Moved {
 		part := ""
 		if c.HeldOut {

@@ -66,7 +66,7 @@ func TestRenderTrusted(t *testing.T) {
 	if code != ExitOK || readFile(t, "out.yaml") != out {
 		t.Fatalf("exit %d, the file is not the render", code)
 	}
-	if code, same, _ := run(t, append(args, "--check", "out.yaml")...); code != ExitOK || same != "out.yaml: the render of knowledge.yaml\n" {
+	if code, same, _ := run(t, append(args, "--check", "out.yaml")...); code != ExitOK || same != "out.yaml: matches the render of knowledge.yaml\n" {
 		t.Errorf("exit %d, %q", code, same)
 	}
 	// Another instant is another render.

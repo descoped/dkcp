@@ -53,7 +53,7 @@ func readLocal(root *os.Root, name string, max int64, escape error) localFile {
 	case isAbsent(err):
 		return localFile{}
 	case escape != nil && errors.Is(err, escape):
-		return localFile{exists: true, state: StateMirrorRefused, cause: CauseEscapesRoot, detail: "the path leaves the root directory"}
+		return localFile{exists: true, state: StateMirrorRefused, cause: CauseEscapesRoot, detail: "the path is outside the root directory"}
 	default:
 		return localFile{exists: true, state: StateMirrorUnreadable, cause: CauseReadFailed, detail: "the file cannot be opened"}
 	}

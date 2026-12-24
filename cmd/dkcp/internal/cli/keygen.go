@@ -9,24 +9,22 @@ import (
 	"github.com/descoped/dkcp/signature"
 )
 
-const keygenHelp = `The private key is written to --out as one unencrypted PKCS#8 PEM block, the
-form "dkcp sign --key" reads. The file is created with mode 0600 and is
-never overwritten: the command refuses when a file is already there. The
-private key is written to that file and nowhere else, never to standard
-output and never to a log.
+const keygenHelp = `Generates a key pair for "dkcp sign". The private key is written to --out as an
+unencrypted PKCS#8 PEM block, created with mode 0600 and never overwritten. The
+command never prints the private key.
 
-On Windows a file mode says nothing about who can read a file. Protect the
-private key file with an ACL, for example:
+On Windows, a file mode does not restrict read access. Protect the private key
+file with an ACL, for example:
   icacls <file> /inheritance:r /grant:r "%USERNAME%:R"
 
-Standard output is the public half, as the three fields of an allowlist
-entry (key_id, algorithm, public_key). The public key is the string a
-signature envelope carries. --public-out also writes it as one PEM block of
-type PUBLIC KEY, the form "dkcp verify --key" reads.
+Standard output contains the public key as the three fields of an allowlist entry:
+key_id, algorithm and public_key. The public_key string is the one in a signature
+envelope. --public-out also writes the public key as a PEM block of type PUBLIC
+KEY, the input of "dkcp verify --key".
 
-Without --key-id the key id is "key-" and the first 16 hex digits of the
-SHA-256 of the public key; "dkcp sign" computes the same id from the
-private key. A key id is a lookup hint that a signature does not cover.
+The default key id is "key-" and the first 16 hex digits of the SHA-256 of the
+public key; "dkcp sign" derives the same id from the private key. A key id is a
+lookup hint that the signature does not cover.
 
 `
 
@@ -40,10 +38,10 @@ func keygenCommand() *Command {
 }
 
 func runKeygen(app *App, fs *flag.FlagSet, args []string) int {
-	algorithm := fs.String("algorithm", "", "the signature algorithm, a `name` of the KCP Signature Algorithm Registry: "+strings.Join(implementedAlgorithms(), " or "))
-	out := fs.String("out", "", "the `file` the private key is written to, created with mode 0600 and never overwritten. On Windows protect it with an ACL: the mode means nothing there")
-	publicOut := fs.String("public-out", "", "a `file` the public key is written to as a PEM block; never overwritten")
-	keyID := fs.String("key-id", "", "the key `id` consumers will allowlist the key under (default: derived from the public key)")
+	algorithm := fs.String("algorithm", "", "signature algorithm `name` from the KCP Signature Algorithm Registry: "+strings.Join(implementedAlgorithms(), " or "))
+	out := fs.String("out", "", "output `file` for the private key, created with mode 0600 and never overwritten. On Windows, protect it with an ACL")
+	publicOut := fs.String("public-out", "", "output `file` for the public key, as a PEM block; never overwritten")
+	keyID := fs.String("key-id", "", "key `id` for the allowlist entry (default: derived from the public key)")
 	withHelp(fs, keygenHelp+exitCodesHelp("the key pair was generated and written", ""))
 	positional, exit, stop := app.parseInterleaved(fs, args)
 	if stop {
@@ -59,7 +57,7 @@ func runKeygen(app *App, fs *flag.FlagSet, args []string) int {
 	case *algorithm == "":
 		return fail(refuse(ExitUsage, CodeUsage, "--algorithm is required: %s", strings.Join(implementedAlgorithms(), " or ")))
 	case *out == "":
-		return fail(refuse(ExitUsage, CodeUsage, "--out is required: the file the private key is written to"))
+		return fail(refuse(ExitUsage, CodeUsage, "--out is required: the output file for the private key"))
 	case set["key-id"] && signature.CheckKeyID(*keyID) != nil:
 		return fail(refuse(ExitUsage, string(signature.ReasonKeyIDInvalid), keyIDRule, "--key-id"))
 	case sameTarget(*publicOut, *out):
@@ -79,7 +77,7 @@ func runKeygen(app *App, fs *flag.FlagSet, args []string) int {
 			continue
 		}
 		if _, err := os.Lstat(path); err == nil {
-			return fail(refuse(ExitUsage, CodeFileExists, "%s exists already and is not overwritten", path))
+			return fail(refuse(ExitUsage, CodeFileExists, "%s already exists and is not overwritten", path))
 		}
 	}
 
@@ -122,11 +120,11 @@ func runKeygen(app *App, fs *flag.FlagSet, args []string) int {
 		case !known:
 			// The same point as for the bearer token file of the mcp
 			// command: on this system the mode 0600 protects nothing.
-			app.errf("dkcp keygen: file modes do not restrict access on this system: protect %s with an ACL\n", printable(*out))
+			app.errf("dkcp keygen: file modes do not restrict access on this system; protect %s with an ACL\n", printable(*out))
 		case !private:
 			// A file system without permissions, such as FAT, gives every
 			// file the same mode whatever was asked for.
-			app.warn("keygen", CodeKeyFilePermissive, "the private key file %s can be read by other users (mode %04o)", *out, info.Mode().Perm())
+			app.warn("keygen", CodeKeyFilePermissive, "other users can read the private key file %s (mode %04o)", *out, info.Mode().Perm())
 		}
 	}
 	return ExitOK

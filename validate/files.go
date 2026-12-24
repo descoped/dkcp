@@ -184,7 +184,7 @@ func checkFiles(c *checker) {
 	if problem != "" {
 		// The caller asked for the rules and none could run. Saying nothing
 		// would read as "the tree agrees with the manifest".
-		c.notice(diag.SeverityError, diag.RootUnusable, pos{}, loc{}, "the file system rules did not run: %s", problem)
+		c.notice(diag.SeverityError, diag.RootUnusable, pos{}, loc{}, "the files were not checked: %s", problem)
 		return
 	}
 	if f.root != c.opts.Root {
@@ -203,19 +203,19 @@ func newFileChecker(c *checker) (*fileChecker, ownText) {
 		name = integrity.DefaultManifest
 	}
 	if _, problem := manifest.CheckPath(name); problem != "" {
-		return nil, ownText("the manifest path must be a relative path inside the root: " + problem)
+		return nil, ownText("the manifest path must be relative and inside the root: " + problem)
 	}
 	// A ".." is not removed as text: after a symbolic link the file system
 	// reads it another way (finding L1). The caller knows where the manifest
 	// is and can say so without one.
 	for segment := range strings.SplitSeq(name, "/") {
 		if segment == ".." {
-			return nil, `the manifest path has a ".." segment`
+			return nil, `the manifest path contains a ".." segment`
 		}
 	}
 	dir, base := path.Split(path.Clean(name))
 	if base == "." || strings.HasSuffix(name, "/") {
-		return nil, "the manifest path names a directory"
+		return nil, "the manifest path is a directory"
 	}
 	if _, reason := notPortable(name); reason != "" {
 		return nil, "the manifest path has " + reason
@@ -282,7 +282,7 @@ func (f *fileChecker) checkUnit(i int, u *manifest.Unit, where loc) {
 	// One built in code can, and nothing is looked up for it.
 	if code, problem := manifest.CheckPath(written); code != "" {
 		c.errorf(code, here, pathLoc, "%s", problem)
-		f.notVerified(u, where, "the path is refused")
+		f.notVerified(u, where, "the path is invalid")
 		return
 	}
 	// Windows cannot hold some names, and what os.Root says about them
@@ -291,7 +291,7 @@ func (f *fileChecker) checkUnit(i int, u *manifest.Unit, where loc) {
 	segment, unportable := notPortable(written)
 	if unportable != "" {
 		c.warnf(diag.PathNotPortable, here, pathLoc,
-			"the path segment %q has %s; whether the file exists was not checked", segment, unportable)
+			"the path segment %q has %s; the existence of the file was not checked", segment, unportable)
 	}
 
 	// The file a path names is the one the operating system opens for it,
@@ -303,7 +303,7 @@ func (f *fileChecker) checkUnit(i int, u *manifest.Unit, where loc) {
 	var e *entry
 	if hasParentSegment(written) {
 		if unportable != "" {
-			f.notVerified(u, where, "the path is not a file name on every platform")
+			f.notVerified(u, where, "the path is not a valid file name on every platform")
 			return
 		}
 		if f.done() {
@@ -316,7 +316,7 @@ func (f *fileChecker) checkUnit(i int, u *manifest.Unit, where loc) {
 			c.warnf(diag.PathAmbiguous, here, pathLoc,
 				`the path goes up ("..") from %q, %s: the file system and a reader that removes ".." as text do not agree on what the path names; it was not checked further`,
 				string(from), what)
-			f.notVerified(u, where, `the path does not name one file: it goes up ("..") from a symbolic link, a file or a name that does not exist`)
+			f.notVerified(u, where, `the path is ambiguous: it has a ".." segment after a symbolic link, a file or a missing name`)
 			return
 		}
 	}
@@ -329,12 +329,12 @@ func (f *fileChecker) checkUnit(i int, u *manifest.Unit, where loc) {
 			// one sensitivity for one file is what a consumer needs
 			// (finding F7).
 			c.warnf(diag.DuplicateUnitPath, here, pathLoc,
-				"the path %q is already named by units[%d]", written, first)
+				"the path %q is already used by units[%d]", written, first)
 		} else {
 			f.firstUnit[clean] = i
 		}
 		if unportable != "" {
-			f.notVerified(u, where, "the path is not a file name on every platform")
+			f.notVerified(u, where, "the path is not a valid file name on every platform")
 			return
 		}
 		if f.done() {
@@ -361,7 +361,7 @@ func (f *fileChecker) checkUnit(i int, u *manifest.Unit, where loc) {
 		f.symlink(here, pathLoc, e)
 		switch {
 		case e.dangling:
-			c.warnf(diag.PathNotFound, here, pathLoc, "the symbolic link %q leads to nothing", e.at)
+			c.warnf(diag.PathNotFound, here, pathLoc, "the target of the symbolic link %q does not exist", e.at)
 		case e.parentIsFile:
 			c.warnf(diag.PathNotFound, here, pathLoc, "the path %q does not exist: %q is a file, not a directory", written, path.Dir(e.at))
 		default:
@@ -374,22 +374,22 @@ func (f *fileChecker) checkUnit(i int, u *manifest.Unit, where loc) {
 		// is found, where it is not the path names nothing, and both are
 		// reported as this warning (finding F3).
 		c.warnf(diag.PathCaseMismatch, here, pathLoc,
-			"the path %q differs from the name on disk only in letter case: %q is stored as %q; the file was not checked further",
+			"the path %q differs from the file name only in letter case: %q is stored as %q; no further checks were made",
 			written, path.Base(e.at), e.real)
-		f.notVerified(u, where, "the path does not name the file exactly")
+		f.notVerified(u, where, "the path does not match the file name exactly")
 		return
 	case entryNameMismatch:
 		c.warnf(diag.PathNameMismatch, here, pathLoc,
-			"the file system finds %q, and no entry of its directory has exactly that name: the name on disk is written another way, such as in another Unicode normal form; the file was not checked further",
+			"the file system resolves %q, but no directory entry has exactly that name: the stored name differs, for example in its Unicode normal form; no further checks were made",
 			e.at)
-		f.notVerified(u, where, "the path does not name the file exactly")
+		f.notVerified(u, where, "the path does not match the file name exactly")
 		return
 	case entryEscapes:
 		// SPEC.md:3943: "Parsers MUST NOT resolve path values that traverse
 		// outside the manifest's root directory". A link does what ".."
 		// does (finding P6).
 		c.errorf(diag.PathSymlinkEscapesRoot, here, pathLoc,
-			"%q is a symbolic link that leaves the directory of the manifest", e.at)
+			"%q is a symbolic link to a target outside the directory of the manifest", e.at)
 		f.notVerified(u, where, "the path leaves the directory of the manifest")
 		return
 	case entryUnreadable:
@@ -411,23 +411,23 @@ func (f *fileChecker) checkUnit(i int, u *manifest.Unit, where loc) {
 		// accepted when the unit says so or declares a hash (finding F2).
 		if !saysDirectory && !u.ContentHash.IsSet() {
 			c.warnf(diag.PathIsDirectory, here, pathLoc,
-				"the path %q names a directory; write a trailing slash if a directory is meant", written)
+				"the path %q is a directory; add a trailing slash if this is intended", written)
 			if f.contents != nil {
-				f.withholdExisting("the path names a directory, and the unit does not say that a directory is meant")
+				f.withholdExisting("the path is a directory, but has no trailing slash")
 				return
 			}
 		}
 	case e.info.Mode().IsRegular():
 		if saysDirectory {
 			c.warnf(diag.PathNotDirectory, here, pathLoc,
-				"the path %q ends in a slash and names a file", written)
+				"the path %q ends with a slash, but is a file", written)
 		}
 	default:
 		// A named pipe, a device or a socket. Reading one can block or
 		// never end, so it is not opened, and no reading of the
 		// specification makes it content (finding F4).
 		c.errorf(diag.PathNotRegular, here, pathLoc,
-			"the path %q names neither a regular file nor a directory", written)
+			"the path %q is neither a regular file nor a directory", written)
 		f.notVerified(u, where, "the path is not a regular file or a directory")
 		return
 	}
@@ -436,8 +436,8 @@ func (f *fileChecker) checkUnit(i int, u *manifest.Unit, where loc) {
 	switch {
 	case e.changed:
 		c.warnf(diag.PathUnreadable, here, pathLoc,
-			"the path %q changed while it was examined; nothing was read from what it is now", written)
-		f.unread(u, where, "the path changed while it was examined", unreadError)
+			"the path %q changed during the check; the new content was not read", written)
+		f.unread(u, where, "the path changed during the check", unreadError)
 		return
 	case e.cause != "":
 		c.warnf(diag.PathUnreadable, here, pathLoc, "the path %q cannot be opened for reading: %s", written, e.cause)
@@ -448,7 +448,7 @@ func (f *fileChecker) checkUnit(i int, u *manifest.Unit, where loc) {
 	if !repeated {
 		if other, same := f.sameFile(e, i, clean); same {
 			c.warnf(diag.DuplicateUnitPath, here, pathLoc,
-				"the path %q is the same file as %q, which units[%d] names", written, other.path, other.unit)
+				"the path %q is the same file as %q of units[%d]", written, other.path, other.unit)
 		}
 	}
 	if f.contents != nil {
@@ -458,7 +458,7 @@ func (f *fileChecker) checkUnit(i int, u *manifest.Unit, where loc) {
 	if !u.ContentHash.IsSet() && f.isManifest(e) {
 		// With a hash it is an error already: the hash covers itself.
 		c.warnf(diag.UnitNamesManifest, here, pathLoc,
-			"the path %q names the manifest or its signature file; the raw manifest is not content for an agent, and its content is not served", written)
+			"the path %q is the manifest or its signature file, which is not served as content", written)
 	}
 	f.checkSize(u, where, e)
 	f.checkHash(u, where, e, clean)
@@ -558,7 +558,7 @@ func (f *fileChecker) checkSize(u *manifest.Unit, where loc, e *entry) {
 	}
 	if declared, ok := hints.SizeBytes.Get(); ok && declared != e.size {
 		f.c.warnf(diag.SizeBytesMismatch, at(hints.SizeBytes), where.field("hints.size_bytes"),
-			"size_bytes is %d and the file has %d bytes", declared, e.size)
+			"size_bytes is %d, but the file has %d bytes", declared, e.size)
 	}
 }
 
@@ -641,11 +641,11 @@ func (f *fileChecker) reportSkipped() {
 			counts = append(counts, fmt.Sprintf("%s: %d", what, n))
 		}
 	}
-	add("units whose path was not examined", f.skippedPaths)
-	add("units whose path could not be compared with the names on disk and was not checked further", f.skippedNames)
+	add("units with an unchecked path", f.skippedPaths)
+	add("units with a path that could not be compared with the stored file names", f.skippedNames)
 	add("declared hashes not verified", f.skippedHashes)
-	add("units whose content was not read", f.skippedContents)
-	add("units not compared with the files of the other units", f.skippedIdentity)
+	add("units with unread content", f.skippedContents)
+	add("units not checked for duplicate files", f.skippedIdentity)
 	if len(counts) == 0 {
 		return
 	}

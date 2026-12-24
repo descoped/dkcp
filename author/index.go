@@ -101,7 +101,7 @@ func (v *Vector) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
 		return err
 	}
 	if token.Kind() != jsontext.KindBeginArray {
-		return errors.New("a vector is not a list")
+		return errors.New("an embedding is not a list")
 	}
 	*v = nil
 	for {
@@ -112,13 +112,13 @@ func (v *Vector) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
 		case token.Kind() == jsontext.KindEndArray:
 			return nil
 		case token.Kind() != jsontext.KindNumber:
-			return errors.New("a vector has a value that is not a number")
+			return errors.New("an embedding contains a value that is not a number")
 		case len(*v) == MaxDimensions:
-			return fmt.Errorf("a vector has more than %d numbers", MaxDimensions)
+			return fmt.Errorf("an embedding has more than %d dimensions", MaxDimensions)
 		}
 		number, err := token.Float32()
 		if err != nil {
-			return errors.New("a vector has a number that is not finite")
+			return errors.New("an embedding contains a number that is not finite")
 		}
 		*v = append(*v, number)
 	}
@@ -130,17 +130,17 @@ func (v Vector) problem() string {
 	case len(v) == 0:
 		return "is empty"
 	case len(v) > MaxDimensions:
-		return fmt.Sprintf("has more than %d numbers", MaxDimensions)
+		return fmt.Sprintf("has more than %d dimensions", MaxDimensions)
 	}
 	zero := true
 	for _, number := range v {
 		if math.IsNaN(float64(number)) || math.IsInf(float64(number), 0) {
-			return "has a number that is not finite"
+			return "contains a number that is not finite"
 		}
 		zero = zero && number == 0
 	}
 	if zero {
-		return "has zeros only"
+		return "contains only zeros"
 	}
 	return ""
 }
@@ -173,7 +173,7 @@ var hexDigest = regexp.MustCompile(`^[0-9a-f]{64}$`)
 // repeats no more of the file than the place of what is wrong.
 func ParseIndex(data []byte) (*Index, error) {
 	if len(data) > MaxIndexBytes {
-		return nil, indexError(CodeIndexTooLarge, "the file is larger than %d bytes", MaxIndexBytes)
+		return nil, indexError(CodeIndexTooLarge, "the file exceeds %d bytes", MaxIndexBytes)
 	}
 	var file indexFile
 	if err := json.Unmarshal(data, &file, json.RejectUnknownMembers(true)); err != nil {
@@ -185,13 +185,13 @@ func ParseIndex(data []byte) (*Index, error) {
 		} else if errors.As(err, &semantic) {
 			at = semantic.ByteOffset
 		}
-		return nil, indexError(CodeIndexInvalid, "the file is not the JSON of an index (byte %d)", at)
+		return nil, indexError(CodeIndexInvalid, "the file is not a valid index (error at byte %d)", at)
 	}
 	switch {
 	case file.Format != indexFormat:
-		return nil, indexError(CodeIndexInvalid, "the file does not have the format %s", indexFormat)
+		return nil, indexError(CodeIndexInvalid, "the format of the file is not %s", indexFormat)
 	case file.Provider == "" || file.Model == "":
-		return nil, indexError(CodeIndexInvalid, "the file does not name its provider and model")
+		return nil, indexError(CodeIndexInvalid, "the file does not specify its provider and model")
 	case file.Units == nil:
 		return nil, indexError(CodeIndexInvalid, "the file has no list of units")
 	}
@@ -205,10 +205,10 @@ func ParseIndex(data []byte) (*Index, error) {
 // check holds for an index that is read and for one that is written.
 func (x *Index) check() error {
 	if len(x.Entries) > MaxIndexUnits {
-		return indexError(CodeIndexTooLarge, "there are more than %d vectors", MaxIndexUnits)
+		return indexError(CodeIndexTooLarge, "the index has more than %d embeddings", MaxIndexUnits)
 	}
 	if x.Dimensions < 1 || x.Dimensions > MaxDimensions {
-		return indexError(CodeIndexInvalid, "dimensions is not from 1 to %d", MaxDimensions)
+		return indexError(CodeIndexInvalid, "dimensions must be between 1 and %d", MaxDimensions)
 	}
 	seen := make(map[string]bool, len(x.Entries))
 	for i := range x.Entries {
@@ -218,13 +218,13 @@ func (x *Index) check() error {
 		case e.ID == "":
 			problem = "has no id"
 		case seen[e.ID]:
-			problem = "repeats the id of an earlier one"
+			problem = "has a duplicate id"
 		case !hexDigest.MatchString(e.TextSHA256):
-			problem = "has no SHA-256 of its text"
+			problem = "has no valid SHA-256 digest of its text"
 		case problem != "":
-			problem = "has a vector that " + problem
+			problem = "has an embedding that " + problem
 		case len(e.Vector) != x.Dimensions:
-			problem = fmt.Sprintf("has a vector of %d numbers and not of %d", len(e.Vector), x.Dimensions)
+			problem = fmt.Sprintf("has an embedding with %d dimensions; expected %d", len(e.Vector), x.Dimensions)
 		}
 		if problem != "" {
 			return indexError(CodeIndexInvalid, "units[%d] %s", i, problem)
@@ -259,7 +259,7 @@ func (x *Index) Encode() ([]byte, error) {
 	}
 	out.WriteString("\n]}\n")
 	if out.Len() > MaxIndexBytes {
-		return nil, indexError(CodeIndexTooLarge, "the file would be larger than %d bytes", MaxIndexBytes)
+		return nil, indexError(CodeIndexTooLarge, "the file would exceed %d bytes", MaxIndexBytes)
 	}
 	return out.Bytes(), nil
 }
@@ -267,7 +267,7 @@ func (x *Index) Encode() ([]byte, error) {
 // MadeWith refuses an index of another provider or model.
 func (x *Index) MadeWith(provider, model string) error {
 	if x.Provider != provider || x.Model != model {
-		return indexError(CodeIndexModelDiffers, "the index was made with another provider or model than %s, %s", provider, model)
+		return indexError(CodeIndexModelDiffers, "the index is not from the provider %s and the model %s", provider, model)
 	}
 	return nil
 }
@@ -307,10 +307,10 @@ func (x *Index) Baseline() (mean float64, ok bool) {
 // Similarities returns the cosine similarity of a question to each unit.
 func (x *Index) Similarities(question Vector) (map[string]float64, error) {
 	if len(question) != x.Dimensions {
-		return nil, indexError(CodeIndexModelDiffers, "the question has a vector of %d numbers and the index has %d", len(question), x.Dimensions)
+		return nil, indexError(CodeIndexModelDiffers, "the embedding of the query has %d dimensions; the index has %d", len(question), x.Dimensions)
 	}
 	if problem := question.problem(); problem != "" {
-		return nil, indexError(CodeIndexInvalid, "the vector of the question %s", problem)
+		return nil, indexError(CodeIndexInvalid, "the embedding of the query %s", problem)
 	}
 	norm := question.norm()
 	out := make(map[string]float64, len(x.Entries))

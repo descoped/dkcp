@@ -35,7 +35,7 @@ func (f *File) newRenderer() *renderer {
 // each indented a long way) is refused before it is allocated.
 func (r *renderer) spend(n int) *Error {
 	if r.budget -= n; r.budget < 0 {
-		return refuse(CodeTooLarge, "the value is larger than 8 MiB when written")
+		return refuse(CodeTooLarge, "the encoded value exceeds 8 MiB")
 	}
 	return nil
 }

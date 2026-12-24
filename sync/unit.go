@@ -132,8 +132,8 @@ func (p *planner) unit(i int, u *manifest.Unit, node *document.Node, content val
 			// Refreshing the hash or the size would remove the one sign that
 			// the content changed, and the marker cannot take its place.
 			p.report(diag.SeverityWarning, diag.SyncReviewMarkerUnknown, i, u, ReviewField,
-				"the content changed, and the marker has a value that is not scaffold, draft or changed; the unit was left as it is, so that the change stays visible")
-			return skip("the content changed and its review marker has an unknown value")
+				"the content changed, but the review marker is not scaffold, draft or changed; the unit was not changed, so that the drift stays visible")
+			return skip("the content changed, and the review marker is unknown")
 		}
 	}
 
@@ -151,15 +151,15 @@ func (p *planner) unit(i int, u *manifest.Unit, node *document.Node, content val
 		marked := marker != nil && marker.Kind == document.ScalarKind && marker.Text == ReviewChanged
 		if changed || marked || hasSize && size != content.Size {
 			p.report(diag.SeverityWarning, diag.SyncEstimateStale, i, u, "hints.token_estimate",
-				"the content changed, and the estimate was not computed by sync; it has to be counted again")
+				"the content changed, and the estimate was not computed by sync; update it manually")
 		} else {
 			p.report(diag.SeverityInfo, diag.SyncEstimateKept, i, u, "hints.token_estimate",
-				"the estimate was not computed by sync and was left as it is")
+				"the estimate was not computed by sync and was not changed")
 		}
 	}
 	if hashWritten && content.CRLF {
 		p.report(diag.SeverityWarning, diag.SyncContentCRLF, i, u, "content_hash",
-			"the hash was computed over a text file with CRLF line endings; if version control wrote them, it matches on no other checkout")
+			"the hashed text file has CRLF line endings; if they come from line ending conversion on checkout, the hash does not match on other checkouts")
 	}
 	return after, true
 }

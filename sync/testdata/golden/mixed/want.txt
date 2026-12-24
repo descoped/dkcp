@@ -15,6 +15,6 @@ notes hints.token_estimate_method "" -> "estimated" (absent)
 root hints.total_token_estimate "" -> "4027" (absent)
 root hints.unit_count "" -> "5" (absent)
 root updated "2026-02-01" -> "2026-12-24" (manifest_changed)
-warning sync_estimate_stale 24:5 units[1].hints.token_estimate (unit guide): the content changed, and the estimate was not computed by sync; it has to be counted again
+warning sync_estimate_stale 24:5 units[1].hints.token_estimate (unit guide): the content changed, and the estimate was not computed by sync; update it manually
 warning sync_unit_skipped 58:5 units[4] (unit gone): no computed field was written: the path does not exist
 warning path_not_found 59:11 units[4].path (unit gone): the path "docs/removed.md" does not exist: nothing is at "docs/removed.md"

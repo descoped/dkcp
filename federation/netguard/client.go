@@ -236,7 +236,7 @@ func newClient(o Options, h hooks) *http.Client {
 				return err
 			}
 			if req.URL.User != nil {
-				return &Error{Code: CodeRedirectUserInformation, Detail: "a redirect to a URL with user information"}
+				return &Error{Code: CodeRedirectUserInformation, Detail: "redirect to a URL with user information"}
 			}
 			// net/http names the URL that redirected, its query included,
 			// to the next host.
@@ -350,7 +350,7 @@ func (g *guardedTransport) CloseIdleConnections() {
 }
 
 func tooLarge(max int64) *Error {
-	return &Error{Code: CodeResponseTooLarge, Detail: fmt.Sprintf("body larger than %d bytes", max)}
+	return &Error{Code: CodeResponseTooLarge, Detail: fmt.Sprintf("the body exceeds the limit of %d bytes", max)}
 }
 
 // limitedBody fails the read that would pass the limit. io.LimitReader would

@@ -16,7 +16,7 @@ const CodeManifestOutsideRoot = "manifest_outside_root"
 // ErrOutsideRoot is in the error of [OpenRoot] and [Below] for a directory
 // that is not inside the root. Every other error of the two is one of the
 // operating system.
-var ErrOutsideRoot = errors.New("the directory is not inside the root")
+var ErrOutsideRoot = errors.New("the directory is outside the root")
 
 // OpenRoot opens the directory tree a manifest and the manifests it includes
 // are read from: rootDir, or the directory of the manifest when rootDir is
@@ -73,7 +73,7 @@ func Below(root, dir string) (string, error) {
 			return rel, nil
 		}
 		if filepath.Dir(at) == at {
-			return "", fmt.Errorf("%w: %s is not in %s", ErrOutsideRoot, dir, root)
+			return "", fmt.Errorf("%w: %s is not inside %s", ErrOutsideRoot, dir, root)
 		}
 	}
 }

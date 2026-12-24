@@ -181,8 +181,8 @@ func NewIndex(m *manifest.Manifest) *Index {
 
 	noID.warn(ix, CodeUnitIDMissing, "has no id and cannot be returned", "have no id and cannot be returned")
 	duplicate.warn(ix, CodeDuplicateUnitID,
-		"repeats the id of an earlier unit and is ignored; the first wins",
-		"repeat the id of an earlier unit and are ignored; the first wins")
+		"has the id of an earlier unit and is ignored",
+		"have the id of an earlier unit and are ignored")
 	cycle.warn(ix, CodeSupersededCycle,
 		"closes a superseded_by cycle; that entry is ignored",
 		"close a superseded_by cycle; those entries are ignored")

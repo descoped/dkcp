@@ -295,8 +295,8 @@ func TestReviewCredentialsStayOutOfTheDecision(t *testing.T) {
 	for url, named := range map[string]string{
 		"https://bot:s3cr%40t@mirror.example/k.yaml":             "https://mirror.example/k.yaml",
 		"https://mirror.example:8443/k.yaml?token=s3cret#s3cret": "https://mirror.example:8443/k.yaml",
-		"https://bot:s3cr/t@mirror.example/k.yaml":               "a URL that cannot be read",
-		"bot:s3cret@mirror.example/k.yaml":                       "a URL that cannot be read",
+		"https://bot:s3cr/t@mirror.example/k.yaml":               "an invalid URL",
+		"bot:s3cret@mirror.example/k.yaml":                       "an invalid URL",
 	} {
 		in := base
 		in.RetrievedFrom = url

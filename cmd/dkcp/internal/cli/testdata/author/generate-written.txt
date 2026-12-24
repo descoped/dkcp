@@ -3,8 +3,8 @@ knowledge.yaml: unit faq (docs/faq.md): generated
   faq-3: "Who may deploy?", expect faq
   faq-not-1: "What does an invoice cost?", not_expect faq
 knowledge.yaml: unit api (docs/api.md): generated
-  there already: "How does a rollout start?"
-  there already: "Who may deploy?"
-  there already: "What does an invoice cost?"
+  duplicate, not added: "How does a rollout start?"
+  duplicate, not added: "Who may deploy?"
+  duplicate, not added: "What does an invoice cost?"
 .kcp/eval.yaml: written
-.kcp/eval.yaml: 3 cases written; read each case, then delete its line x-dkcp-review
+.kcp/eval.yaml: 3 cases written; review each case, then delete its x-dkcp-review line

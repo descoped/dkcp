@@ -76,7 +76,7 @@ func Default() (Store, error) {
 	}
 	home, err := os.UserHomeDir()
 	if err != nil {
-		return Store{}, &Error{Code: CodeUnusable, Msg: "there is no home directory for the trust state; name a file with $" + EnvPath, Err: err}
+		return Store{}, &Error{Code: CodeUnusable, Msg: "no home directory for the rollback protection state; set a file with $" + EnvPath, Err: err}
 	}
 	return Store{Path: filepath.Join(home, ".kcp", FileName)}, nil
 }
@@ -91,7 +91,7 @@ type Outcome struct {
 
 // CreatedText says to a person what CodeCreated means.
 func (o Outcome) CreatedText(s Store) string {
-	return "there was no trust state, and " + s.Path + " was created; this manifest was compared with nothing"
+	return "no rollback protection state existed; created " + s.Path + ". This manifest was not compared with an earlier version"
 }
 
 // Decide is trust.Decide with the rollback check, against this state. root is the directory that holds the manifest.
@@ -177,11 +177,11 @@ func (s Store) checkPlace(root string) error {
 		}
 		_, err := composed.Below(root, dir)
 		if err == nil {
-			return &Error{Code: CodeInManifestTree, Msg: "the trust state " + s.Path + " is inside the directory of the manifest; " +
-				"keep it in a directory of your own"}
+			return &Error{Code: CodeInManifestTree, Msg: "the rollback protection state " + s.Path + " is inside the directory of the manifest; " +
+				"store it outside the repository"}
 		}
 		if !errors.Is(err, composed.ErrOutsideRoot) {
-			return failure(s.Path, "find the place of", err)
+			return failure(s.Path, "resolve the path of", err)
 		}
 	}
 	return nil
@@ -200,7 +200,7 @@ type table struct {
 // nil. A process that ends halfway leaves the state as it was: SQLite rolls its journal back.
 func (s Store) update(ctx context.Context, change func(*table) error) error {
 	if s.Path == "" {
-		return &Error{Code: CodeUnusable, Msg: "the trust state has no path"}
+		return &Error{Code: CodeUnusable, Msg: "the rollback protection state has no path"}
 	}
 	if err := ctx.Err(); err != nil {
 		return failure(s.Path, "open", err)
@@ -280,9 +280,9 @@ func (t *table) prepare() error {
 	}
 	switch {
 	case app != applicationID:
-		return damaged(t.path, "is a database of another program")
+		return damaged(t.path, "is the database of another program")
 	case version > SchemaVersion:
-		return &Error{Code: CodeNewer, Msg: fmt.Sprintf("the trust state %s has version %d and this program knows version %d; use the newer dkcp",
+		return &Error{Code: CodeNewer, Msg: fmt.Sprintf("the rollback protection state %s has schema version %d, but this version of dkcp supports only version %d; update dkcp",
 			t.path, version, SchemaVersion)}
 	}
 	var expected int
@@ -290,14 +290,14 @@ func (t *table) prepare() error {
 		return err
 	}
 	if version != SchemaVersion || objects != 1 || expected != 1 {
-		return damaged(t.path, "has another schema")
+		return damaged(t.path, "has an unexpected schema")
 	}
 	var check string
 	if err := t.tx.QueryRowContext(t.ctx, "PRAGMA quick_check(1)").Scan(&check); err != nil {
 		return err
 	}
 	if check != "ok" {
-		return damaged(t.path, "is damaged: "+check)
+		return damaged(t.path, "is corrupt: "+check)
 	}
 	return nil
 }
@@ -314,7 +314,7 @@ func (t *table) get(history string) (trust.Seen, error) {
 	}
 	// A row with nothing in it is never written, and would be read as "not seen before".
 	if !s.Valid() || s == (trust.Seen{}) {
-		return trust.Seen{}, damaged(t.path, "holds a value that is not a version or a date")
+		return trust.Seen{}, damaged(t.path, "contains an invalid version or date")
 	}
 	return s, nil
 }
@@ -342,11 +342,11 @@ func (t *table) set(h trust.History, s trust.Seen) error {
 	}
 	limit, whose := t.limit, "a manifest"
 	if !h.Standing {
-		limit, whose = t.limit/2, "a key without standing in the allowlist"
+		limit, whose = t.limit/2, "a key that the allowlist does not trust"
 	}
 	if n > limit {
-		return &Error{Code: CodeFull, Msg: fmt.Sprintf("the trust state %s has %d histories, the most it may hold for a new one of %s; "+
-			"put the key on the allowlist, or move the state away to start with an empty one", t.path, n-1, whose)}
+		return &Error{Code: CodeFull, Msg: fmt.Sprintf("the rollback protection state %s contains %d histories, the maximum for a new one of %s; "+
+			"add the key to the allowlist, or move the file to start with an empty state", t.path, n-1, whose)}
 	}
 	return nil
 }
@@ -366,7 +366,7 @@ func Advice(d trust.Decision, manifest []byte) string {
 	if !plainOrigin.MatchString(origin) {
 		origin = "<origin>"
 	}
-	return fmt.Sprintf("Accept it only when you know that the publisher went back to it, with the same manifest file and allowlist: "+
+	return fmt.Sprintf("If the publisher intentionally reverted to this version, accept it with the same manifest file and allowlist: "+
 		"dkcp render --rollback-check --origin %s --accept-rollback %s", origin, Digest(manifest))
 }
 

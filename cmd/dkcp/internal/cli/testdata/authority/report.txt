@@ -1,5 +1,5 @@
-knowledge.yaml: 2 units reported, 1 not governed and left out
-dkcp enacts nothing and grants nothing: this is what the manifest declares, and a runtime decides
+knowledge.yaml: 2 units reported, 1 not governed (excluded)
+read-only report of the declared permissions; the agent runtime must enforce them
 scale: observe < explain < suggest < prepare < commit
 root grant_ceiling bound by: "org", "task"
 
@@ -16,12 +16,12 @@ deploy (skill)
   load_eligible:  granted by the declarations
   allowed:        tools "git", "a, b"; paths "docs/**"
   prohibited:     paths "docs/secrets/**"
-  spend:          at most 20.5 EUR a purchase, from "acme"
+  spend:          maximum 20.5 EUR per purchase, vendors "acme"
 
 release (playbook)
   level:          suggest
   declared level: suggest
-  bound by:       its own level
+  bound by:       its authority_level
   permissions:
     read              initiative         (default initiative, cap initiative)
     summarize         denied             (declared denied, cap initiative)
@@ -29,6 +29,6 @@ release (playbook)
     share_externally  denied             (default denied, cap denied)
     execute           denied             (default denied, cap denied)
   load_eligible:  granted by the declarations
-  allowed:        nothing
+  allowed:        none
   prohibited:     tools "sh"
   steps:          1, 0 inline

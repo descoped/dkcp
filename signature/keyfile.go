@@ -62,7 +62,7 @@ func ParsePublicKeyFile(data []byte) (algorithm, publicKey string, err error) {
 		// pem.Decode skips a block it cannot decode and returns the next one, so a file with more than one block
 		// start is refused, as ParsePrivateKey refuses it.
 		if bytes.Count(data, []byte("-----BEGIN")) != 1 {
-			return bad(ReasonPublicKeyMalformed, "the file does not hold exactly one PEM block")
+			return bad(ReasonPublicKeyMalformed, "the file does not contain exactly one PEM block")
 		}
 		block, rest := pem.Decode(data)
 		switch {
@@ -82,7 +82,7 @@ func ParsePublicKeyFile(data []byte) (algorithm, publicKey string, err error) {
 	}
 	algorithm, ok := publicKeyAlgorithm(publicKey)
 	if !ok {
-		return bad(ReasonPublicKeyEncoding, "the key does not have the encoding of a registered algorithm")
+		return bad(ReasonPublicKeyEncoding, "the key does not match the encoding of a registered algorithm")
 	}
 	return algorithm, publicKey, nil
 }
@@ -94,7 +94,7 @@ func ParsePublicKeyFile(data []byte) (algorithm, publicKey string, err error) {
 func MarshalPublicKeyPEM(publicKey string) ([]byte, error) {
 	der, ok := decodeCanonicalBase64(publicKey)
 	if _, registered := publicKeyAlgorithm(publicKey); !ok || !registered {
-		return nil, &Error{Reason: ReasonPublicKeyEncoding, Detail: "the key does not have the encoding of a registered algorithm"}
+		return nil, &Error{Reason: ReasonPublicKeyEncoding, Detail: "the key does not match the encoding of a registered algorithm"}
 	}
 	return pem.EncodeToMemory(&pem.Block{Type: pemTypePublicKey, Bytes: der}), nil
 }
@@ -142,10 +142,10 @@ func CheckKeyID(id string) error {
 	for _, r := range id {
 		switch {
 		case unicode.IsControl(r) || r == 0x2028 || r == 0x2029:
-			return bad("a key id holds a control character")
+			return bad("a key id contains a control character")
 		case unicode.In(r, unicode.Cf, unicode.Variation_Selector, unicode.Other_Default_Ignorable_Code_Point):
 			// Cf has the bidirectional controls as well.
-			return bad("a key id holds a character that is not shown")
+			return bad("a key id contains an invisible character")
 		}
 	}
 	return nil

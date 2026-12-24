@@ -444,7 +444,7 @@ func TestQueryMakesNoTrustDecision(t *testing.T) {
 // units of the manifest.
 func TestQueryTextCountsEveryUnit(t *testing.T) {
 	_, out, _ := run(t, "query", "--now", fixedNow, "--manifest", queryManifest, "--limit", "1", "deploy")
-	_, left, _ := strings.Cut(out, "left out: ")
+	_, left, _ := strings.Cut(out, "excluded: ")
 	left, _, _ = strings.Cut(left, ";")
 	total := 1
 	for _, part := range strings.Split(left, ", ") {

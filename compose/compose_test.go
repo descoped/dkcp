@@ -447,7 +447,7 @@ func TestOverrideReplacesGovernanceBound(t *testing.T) {
 				}
 				return
 			}
-			if len(got) != 1 || !strings.Contains(got[0].Message, "not compared here: "+strings.Join(tt.want, ", ")) {
+			if len(got) != 1 || !strings.Contains(got[0].Message, "not compared: "+strings.Join(tt.want, ", ")) {
 				t.Errorf("diagnostics = %v", res.Diagnostics)
 			}
 		})
@@ -458,7 +458,7 @@ func TestOverrideReplacesGovernanceBound(t *testing.T) {
 		"base.yaml":      doc("", u("a", "access: restricted", "authority_level: observe")),
 	})
 	got := find(res.Diagnostics, diag.CompositionOverrideWidens)
-	if len(got) != 1 || !strings.Contains(got[0].Message, "more permissive in: access; and it writes a bound that is not compared here: authority_level") {
+	if len(got) != 1 || !strings.Contains(got[0].Message, "more permissive in: access; and it sets a limit that is not compared: authority_level") {
 		t.Errorf("diagnostics = %v", res.Diagnostics)
 	}
 }

@@ -54,12 +54,12 @@ type Catalog interface {
 // Errors a Catalog returns from Read. The server maps each to a refusal code.
 var (
 	// ErrTooLarge means the unit's file is larger than the limit given to Read.
-	ErrTooLarge = errors.New("unit content is larger than the limit")
+	ErrTooLarge = errors.New("the unit content exceeds the size limit")
 	// ErrOutsideRoot means the unit's path leaves the manifest's directory,
 	// by its text or through a symbolic link.
-	ErrOutsideRoot = errors.New("unit path leaves the manifest's directory")
+	ErrOutsideRoot = errors.New("the unit path is outside the manifest directory")
 	// ErrNoContent means there is no regular file at the unit's path.
-	ErrNoContent = errors.New("unit has no readable file")
+	ErrNoContent = errors.New("the unit has no readable file")
 )
 
 // Error is an error with a stable code that the server shows to the client,

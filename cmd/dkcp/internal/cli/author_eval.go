@@ -93,7 +93,7 @@ func (r *authorRun) openCases(given string) (*refusal, []diag.Diagnostic) {
 func (r *authorRun) checkCases() (*refusal, []diag.Diagnostic) {
 	f := r.cases
 	invalid := func(ds []diag.Diagnostic) (*refusal, []diag.Diagnostic) {
-		return refuse(ExitUsage, CodeEvalFileInvalid, "%s cannot be used (%s), so nothing was sent", f.path,
+		return refuse(ExitUsage, CodeEvalFileInvalid, "%s is invalid (%s); nothing was sent", f.path,
 			plural(len(diag.WithSeverity(ds, diag.SeverityError)), "error")), ds
 	}
 	if f.read != nil {
@@ -228,7 +228,7 @@ func (r *authorRun) addCases(unit *authorUnit, q *author.EvalQuestions) {
 // inside it a link could still lead the write to another file.
 func (f *caseFile) look() ([]byte, *refusal) {
 	notRegular := func(what string) ([]byte, *refusal) {
-		return nil, refuse(ExitUsage, CodeFileNotRegular, "%s: %s; nothing is written through it", f.path, what)
+		return nil, refuse(ExitUsage, CodeFileNotRegular, "%s: %s; the file is not written", f.path, what)
 	}
 	unreadable := func(err error) ([]byte, *refusal) {
 		return nil, refuse(ExitUsage, CodeFileUnreadable, "%s: %v", f.path, underlying(err))
@@ -241,7 +241,7 @@ func (f *caseFile) look() ([]byte, *refusal) {
 		case err != nil:
 			return unreadable(err)
 		case !info.IsDir():
-			return notRegular("its directory is a symbolic link or no directory")
+			return notRegular("its directory is a symbolic link or not a directory")
 		}
 	}
 	info, err := f.root.Lstat(f.name)
@@ -309,7 +309,7 @@ func (f *caseFile) write() *refusal {
 		var now []byte
 		now, refused = f.look()
 		if refused == nil && (!bytes.Equal(now, f.read) || (now == nil) != (f.read == nil)) {
-			refused = refuse(ExitUsage, CodeFileChanged, "%s was changed by something else while the command ran; nothing was written, run it again", f.path)
+			refused = refuse(ExitUsage, CodeFileChanged, "%s changed while the command ran; nothing was written. Run the command again", f.path)
 		}
 		if refused == nil {
 			err = f.root.Rename(temp, f.name)
@@ -334,6 +334,6 @@ func (r *authorRun) printCases(unit *authorUnit) {
 		r.app.outf("  %s: %s, %s %s\n", c.ID, quoted(c.Question), wants, unit.ID)
 	}
 	for _, question := range unit.RepeatedQuestions {
-		r.app.outf("  there already: %s\n", quoted(question))
+		r.app.outf("  duplicate, not added: %s\n", quoted(question))
 	}
 }

@@ -139,7 +139,7 @@ func newSurround(project string, unit Unit, others []Other) (*surround, error) {
 	}
 	if len(reasons) > 0 {
 		return nil, &NotSentError{Code: CodeManifestUnreadable, Reasons: reasons,
-			Message: "the manifest around the unit cannot be read, so a draft could not be checked"}
+			Message: "the manifest of the unit cannot be read, so a draft cannot be validated"}
 	}
 	return s, nil
 }
@@ -149,7 +149,7 @@ func newSurround(project string, unit Unit, others []Other) (*surround, error) {
 func checkSurroundSize(others []Other) error {
 	refuse := func(what string, limit int) error {
 		return &NotSentError{Code: CodeManifestUnreadable, Reasons: []Code{CodeSurroundTooLarge},
-			Message: fmt.Sprintf("the manifest around the unit has more than %d %s, so a draft could not be checked", limit, what)}
+			Message: fmt.Sprintf("the manifest of the unit has more than %d %s, so a draft cannot be validated", limit, what)}
 	}
 	if len(others) > maxSurroundOthers {
 		return refuse("other units", maxSurroundOthers)
@@ -290,7 +290,7 @@ func (s *surround) check(prefix string, f Fields) (*offer, []Violation) {
 			Code:      Code(d.Code),
 			Field:     s.field(prefix, d.Path),
 			Validator: true,
-			Message:   "the manifest validator reports this as " + severityWords[d.Severity],
+			Message:   "reported by the manifest validator as " + severityWords[d.Severity],
 		})
 	}
 	for _, i := range s.closingEntries(r.model) {
@@ -298,7 +298,7 @@ func (s *surround) check(prefix string, f Fields) (*offer, []Violation) {
 			Code:      Code(diag.DependsOnCycle),
 			Field:     fmt.Sprintf("%sdepends_on[%d]", prefix, i),
 			Validator: true,
-			Message:   "the dependency leads back to the unit; the manifest validator reports a cycle as " + severityWords[diag.SeverityInfo],
+			Message:   "the dependency creates a cycle; reported by the manifest validator as " + severityWords[diag.SeverityInfo],
 		})
 	}
 	if more > 0 {
@@ -306,7 +306,7 @@ func (s *surround) check(prefix string, f Fields) (*offer, []Violation) {
 			Code:      Code(diag.DiagnosticsTruncated),
 			Field:     strings.TrimSuffix(prefix, "."),
 			Validator: true,
-			Message:   fmt.Sprintf("%d more findings of the manifest validator are not listed", more),
+			Message:   fmt.Sprintf("%d more diagnostics of the manifest validator are not listed", more),
 		})
 	}
 	if len(violations) > 0 {
@@ -317,12 +317,12 @@ func (s *surround) check(prefix string, f Fields) (*offer, []Violation) {
 	// quotes and became a field is a difference here.
 	if r.doc == nil || r.model == nil || !sameTree(r.doc.Root(), tree) {
 		return nil, []Violation{{Code: CodeRoundTrip, Field: strings.TrimSuffix(prefix, "."),
-			Message: "the draft, written as YAML and read back, is not the draft"}}
+			Message: "the draft is different after it is written as YAML and parsed"}}
 	}
 	units := r.model.Units.Value()
 	if len(units) != len(s.others)+1 {
 		return nil, []Violation{{Code: CodeRoundTrip, Field: strings.TrimSuffix(prefix, "."),
-			Message: "the manifest that was read does not have the units that were written"}}
+			Message: "the parsed manifest does not have the expected units"}}
 	}
 	// The unit is the last entry of the units list, so its text is the end
 	// of the manifest text: the bytes offered are bytes that were read.
@@ -330,7 +330,7 @@ func (s *surround) check(prefix string, f Fields) (*offer, []Violation) {
 	yamlList{unit}.block(&entry, unitsIndent)
 	if !strings.HasSuffix(string(r.text), entry.String()) {
 		return nil, []Violation{{Code: CodeRoundTrip, Field: strings.TrimSuffix(prefix, "."),
-			Message: "the text of the drafted unit is not the end of the manifest text"}}
+			Message: "the YAML of the drafted unit is not at the end of the manifest"}}
 	}
 	return &offer{yaml: entry.String(), unit: units[len(units)-1]}, nil
 }

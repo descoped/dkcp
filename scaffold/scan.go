@@ -151,7 +151,7 @@ func Scan(ctx context.Context, root *os.Root, opts ScanOptions) (*Found, error) 
 		return nil, err
 	}
 	if root == nil {
-		return nil, &Error{Code: CodeScanUnreadable, Detail: "no root directory was given"}
+		return nil, &Error{Code: CodeScanUnreadable, Detail: "no root directory"}
 	}
 	s := &scanner{ctx: ctx, root: root, include: include, exclude: exclude, manifest: opts.Manifest, opts: opts}
 	if err := s.directory(nil); err != nil {
@@ -169,7 +169,7 @@ func limitReached(format string, args ...any) *Error {
 // directory scans the directory with the given path segments.
 func (s *scanner) directory(dir []string) *Error {
 	if len(dir) > s.opts.MaxDepth {
-		return limitReached("a directory lies more than %d directories deep", s.opts.MaxDepth)
+		return limitReached("the directories nest deeper than %d levels", s.opts.MaxDepth)
 	}
 	entries, err := s.list(dir)
 	if err != nil {
@@ -253,7 +253,7 @@ func (s *scanner) file(at []string, mode fs.FileMode) *Error {
 	case !byEnding && !knownType(name):
 		s.skip(at, ReasonTypeUnknown)
 	case len(s.found.Files) >= s.opts.MaxFiles:
-		return limitReached("there are more than %d files", s.opts.MaxFiles)
+		return limitReached("the scan found more than %d files", s.opts.MaxFiles)
 	default:
 		s.found.Files = append(s.found.Files, name)
 	}
@@ -299,11 +299,11 @@ func (s *scanner) list(dir []string) ([]fs.DirEntry, *Error) {
 	var entries []fs.DirEntry
 	for {
 		if err := s.ctx.Err(); err != nil {
-			return nil, &Error{Code: CodeScanLimit, Detail: "the scan was ended", Err: err}
+			return nil, &Error{Code: CodeScanLimit, Detail: "the scan was interrupted", Err: err}
 		}
 		batch, err := d.ReadDir(1024)
 		if len(batch) > s.opts.MaxEntries-s.entries {
-			return nil, limitReached("the directories hold more than %d entries", s.opts.MaxEntries)
+			return nil, limitReached("the directories contain more than %d entries", s.opts.MaxEntries)
 		}
 		s.entries += len(batch)
 		entries = append(entries, batch...)
@@ -330,7 +330,7 @@ func readUpTo(root *os.Root, name string, limit int64) ([]byte, error) {
 		return nil, err
 	}
 	if !info.Mode().IsRegular() {
-		return nil, fmt.Errorf("%q is not a regular file any more", name)
+		return nil, fmt.Errorf("%q is no longer a regular file", name)
 	}
 	return io.ReadAll(io.LimitReader(f, limit))
 }

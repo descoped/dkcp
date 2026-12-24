@@ -272,7 +272,7 @@ func (c *composer) spend(n int, at where) bool {
 	if c.units > c.lim.MaxUnits {
 		c.halted = true
 		c.errorf(diag.CompositionTooManyUnits, at,
-			"the composition handles more than %d units", c.lim.MaxUnits)
+			"the composition exceeds the limit of %d units", c.lim.MaxUnits)
 		return false
 	}
 	return true
@@ -290,7 +290,7 @@ func (c *composer) spendReferences(n int, at where) bool {
 	if c.references > c.lim.MaxReferences {
 		c.halted = true
 		c.errorf(diag.CompositionTooManyReferences, at,
-			"the composition handles more than %d relationships, references between units and aliases", c.lim.MaxReferences)
+			"the composition exceeds the limit of %d relationships, references between units and aliases", c.lim.MaxReferences)
 		return false
 	}
 	return true
@@ -323,7 +323,7 @@ func (c *composer) resolve(idx, depth int) *resolved {
 	if m.Composition.IsInvalid() {
 		line, column := m.Composition.Pos()
 		c.errorf(diag.CompositionEntryMalformed, where{source: idx, path: "composition", line: line, column: column},
-			"the composition block is not a mapping; nothing of it can be applied")
+			"the composition block is not a mapping and is not applied")
 	}
 	c.checkList(idx, "composition.includes", comp.Includes.IsInvalid(), comp.Includes.Dropped(), posOf(comp.Includes))
 	c.checkList(idx, "composition.overrides", comp.Overrides.IsInvalid(), comp.Overrides.Dropped(), posOf(comp.Overrides))
@@ -375,7 +375,7 @@ func (c *composer) checkList(idx int, path string, invalid bool, dropped int, po
 	case invalid:
 		c.errorf(diag.CompositionEntryMalformed, at, "%s is not a list", path)
 	case dropped > 0:
-		c.errorf(diag.CompositionEntryMalformed, at, "%d entries of %s are not mappings and cannot be applied", dropped, path)
+		c.errorf(diag.CompositionEntryMalformed, at, "%d entries of %s are not mappings and are not applied", dropped, path)
 	}
 }
 
@@ -396,7 +396,7 @@ func (c *composer) include(mg *merge, parent, i int, inc *manifest.Include, dept
 	if c.includes > c.lim.MaxIncludes {
 		c.halted = true
 		c.errorf(diag.CompositionTooManyIncludes, at,
-			"the composition has more than %d include entries", c.lim.MaxIncludes)
+			"the composition exceeds the limit of %d include entries", c.lim.MaxIncludes)
 		return 0, 0, "", false
 	}
 	c.res.Includes = append(c.res.Includes, Include{From: parent, Index: i, Source: -1})
@@ -414,7 +414,7 @@ func (c *composer) include(mg *merge, parent, i int, inc *manifest.Include, dept
 		if !set || !manifest.IsIncludePrefix(prefix) {
 			line, column := inc.As.Pos()
 			c.errorf(diag.CompositionPrefixInvalid, where{source: parent, path: path + ".as", line: line, column: column},
-				"the prefix %q is not usable: it must be 1 to 64 lowercase letters, digits, dots and hyphens",
+				"the prefix %q is invalid: it must have 1 to 64 lowercase letters, digits, dots and hyphens",
 				inc.As.Or(inc.As.Raw()))
 			return 0, 0, "", false
 		}
@@ -451,7 +451,7 @@ func (c *composer) include(mg *merge, parent, i int, inc *manifest.Include, dept
 	}
 	if depth+1 > c.lim.MaxDepth {
 		c.errorf(diag.CompositionTooDeep, at,
-			"the include of %q is %d levels below the manifest the composition starts at; the limit is %d",
+			"the include of %q is %d levels below the main manifest; the limit is %d",
 			id.Name, depth+1, c.lim.MaxDepth)
 		return 0, 0, "", false
 	}
@@ -465,7 +465,7 @@ func (c *composer) include(mg *merge, parent, i int, inc *manifest.Include, dept
 		if c.bytes > c.lim.MaxBytes {
 			c.halted = true
 			c.errorf(diag.CompositionTooLarge, at,
-				"the manifests of the composition are together larger than %d bytes", c.lim.MaxBytes)
+				"the manifests of the composition exceed the total limit of %d bytes", c.lim.MaxBytes)
 			return 0, 0, "", false
 		}
 		child = c.addSource(id, data, false)
@@ -488,7 +488,7 @@ func (c *composer) include(mg *merge, parent, i int, inc *manifest.Include, dept
 		}
 		rec.Pointer = true
 		c.warnf(diag.CompositionIncludeFailed, at,
-			"the bytes of %q fail the pin of another include; the manifest is not read, and the include is kept as a pointer with no units",
+			"the bytes of %q fail the pin of another include; the manifest is not read, and the include is kept as a pointer without units",
 			id.Name)
 		c.claimPrefix(mg, at, parent, i, child, claim{prefix, child})
 		return 0, 0, "", false
@@ -514,7 +514,7 @@ func (c *composer) include(mg *merge, parent, i int, inc *manifest.Include, dept
 		// chain below it must still fit under this entry.
 		if depth+1+c.done[child].height > c.lim.MaxDepth {
 			c.errorf(diag.CompositionTooDeep, at,
-				"the includes below %q reach %d levels below the manifest the composition starts at; the limit is %d",
+				"the includes below %q reach %d levels below the main manifest; the limit is %d",
 				id.Name, depth+1+c.done[child].height, c.lim.MaxDepth)
 			return 0, 0, "", false
 		}
@@ -545,9 +545,9 @@ func (c *composer) keepable(child int, prefix string) (keep bool, why string) {
 	case !c.opts.KeepFailedIncludesAsPointers:
 		return false, ""
 	case c.res.Sources[child].parsed:
-		return false, "; it cannot be kept as a pointer: another include has already read these bytes into the composition"
+		return false, "; it cannot be kept as a pointer: another include already added this manifest to the composition"
 	case prefix == "":
-		return false, "; it cannot be kept as a pointer: it has no \"as\" prefix, so its units could have replaced units of earlier includes"
+		return false, "; it cannot be kept as a pointer: it has no \"as\" prefix, so its units could replace units of earlier includes"
 	}
 	return true, ""
 }
@@ -581,7 +581,7 @@ func (c *composer) claimPrefix(mg *merge, at where, parent, i, child int, cl cla
 			via = fmt.Sprintf(", which %q includes,", diag.Clip(c.res.Sources[child].ID.Name, diag.MaxValueLength))
 		}
 		c.errorf(diag.CompositionPrefixConflict, at,
-			"the prefix %q belongs to %q in this manifest; %q%s cannot use it too, because a reference in one of them could then name a unit of the other",
+			"the prefix %q is already used by %q in this manifest; %q%s cannot use it, because a reference in one of them could resolve to a unit of the other",
 			cl.prefix, c.res.Sources[held.source].ID.Name, c.res.Sources[cl.source].ID.Name, fixed(via))
 		return false
 	}
@@ -849,7 +849,7 @@ func (c *composer) applyOverrides(mg *merge, idx int, overrides []manifest.Unit)
 		at.unit = id
 		target, found := mg.index[id]
 		if !found {
-			c.warnf(diag.CompositionTargetUnknown, at, "the override names unit %q, which no include supplies", id)
+			c.warnf(diag.CompositionTargetUnknown, at, "the override references unit %q, which no include declares", id)
 			continue
 		}
 		if unreadable := unreadableLimits(o); len(unreadable) > 0 {
@@ -857,7 +857,7 @@ func (c *composer) applyOverrides(mg *merge, idx int, overrides []manifest.Unit)
 			// wider value than the author may have meant, and its most
 			// restrictive value is not what the author wrote.
 			at.path = fmt.Sprintf("composition.overrides[%d]", i)
-			c.errorf(diag.CompositionEntryMalformed, at, "the override of unit %q writes a limit that cannot be read: %s",
+			c.errorf(diag.CompositionEntryMalformed, at, "the override of unit %q declares an invalid limit: %s",
 				id, fixed(strings.Join(unreadable, ", ")))
 			continue
 		}
@@ -866,8 +866,8 @@ func (c *composer) applyOverrides(mg *merge, idx int, overrides []manifest.Unit)
 			here := at
 			here.path = fmt.Sprintf("composition.overrides[%d].external_depends_on", i)
 			c.warnf(diag.CompositionExternalDropped, here,
-				"the override of unit %q writes external_depends_on, which refers to the manifests block of this file; "+
-					"that block is not carried into a composing manifest, so the entries are dropped", id)
+				"the override of unit %q declares external_depends_on, which refers to the manifests block of this file; "+
+					"the composed manifest does not contain that block, so the entries are dropped", id)
 			without := *o
 			without.ExternalDependsOn = manifest.Opt[[]manifest.ExternalDependency]{}
 			o = &without
@@ -914,10 +914,10 @@ func (c *composer) applyOverrides(mg *merge, idx int, overrides []manifest.Unit)
 				what = append(what, "makes it more permissive in: "+strings.Join(wider, ", "))
 			}
 			if len(bounds) > 0 {
-				what = append(what, "writes a bound that is not compared here: "+strings.Join(bounds, ", "))
+				what = append(what, "sets a limit that is not compared: "+strings.Join(bounds, ", "))
 			}
 			c.warnf(diag.CompositionOverrideWidens, at,
-				"the override of unit %q changes what %q declares for it: it %s",
+				"the override of unit %q changes the declaration of %q: it %s",
 				id, c.res.Sources[p.Source].ID.Name, strings.Join(what, "; and it "))
 		}
 	}
@@ -947,7 +947,7 @@ func (c *composer) applyExcludes(mg *merge, idx int, excludes []manifest.Exclude
 			delete(mg.index, id)
 			excluded[id] = i
 		case !again:
-			c.warnf(diag.CompositionTargetUnknown, at, "the exclude names unit %q, which no include supplies", id)
+			c.warnf(diag.CompositionTargetUnknown, at, "the exclude references unit %q, which no include declares", id)
 		}
 	}
 	return excluded
@@ -996,13 +996,13 @@ func (c *composer) mergeLocal(mg *merge, idx int, m *manifest.Manifest, isEntry 
 			earlier, taken := mg.index[id]
 			if _, removed := excluded[id]; seal && !taken && !removed && strings.Contains(id, separator) {
 				c.errorf(diag.CompositionIDInvalid, here,
-					"the unit id %q contains %q, which joins a prefix and an id; a unit may be declared under such an id only to replace the unit that an include of this manifest supplies, and none does",
+					"the unit id %q contains %q, the separator between a prefix and an id; such an id is allowed only to replace a unit of an include, and no include declares this unit",
 					id, separator)
 				continue
 			}
 			if taken {
 				c.infof(diag.CompositionLocalReplaces, here,
-					"the unit %q replaces the unit of that id included from %q",
+					"the unit %q replaces the unit with that id from %q",
 					id, c.res.Sources[mg.prov[earlier].Source].ID.Name)
 				mg.kill(earlier)
 			}
@@ -1012,7 +1012,7 @@ func (c *composer) mergeLocal(mg *merge, idx int, m *manifest.Manifest, isEntry 
 	if dropped > 0 {
 		c.warnf(diag.CompositionExternalDropped, where{source: idx, path: "units", unit: firstDropped},
 			"%d units declare external_depends_on, which refers to the manifests block of this file; "+
-				"that block is not carried into a composing manifest, so the entries are dropped", dropped)
+				"the composed manifest does not contain that block, so the entries are dropped", dropped)
 	}
 	if !c.spendReferences(len(m.Relationships.Value()), where{source: idx, path: "relationships"}) {
 		return
@@ -1029,9 +1029,9 @@ func (c *composer) checkRelationships(idx int, m *manifest.Manifest) {
 	at.line, at.column = m.Relationships.Pos()
 	switch {
 	case m.Relationships.IsInvalid():
-		c.warnf(diag.CompositionRootNotCarried, at, "relationships is not a list; none is carried")
+		c.warnf(diag.CompositionRootNotCarried, at, "relationships is not a list; the composed manifest does not contain it")
 	case m.Relationships.Dropped() > 0:
-		c.warnf(diag.CompositionRootNotCarried, at, "%d entries of relationships are not mappings and are not carried",
+		c.warnf(diag.CompositionRootNotCarried, at, "%d entries of relationships are not mappings and are dropped",
 			m.Relationships.Dropped())
 	}
 }
@@ -1092,7 +1092,7 @@ func (c *composer) checkExcluded(mg *merge, idx int, excludes []manifest.Exclude
 		}
 		c.warnf(diag.CompositionExcludeReferenced,
 			where{source: idx, path: fmt.Sprintf("composition.excludes[%d].id", i), unit: id, line: line, column: column},
-			"the excluded unit %q is still named by %s%s; those references now name no unit",
+			"the excluded unit %q is still referenced by %s%s; these references are unresolved",
 			id, strings.Join(refs, ", "), more)
 	}
 }
@@ -1142,8 +1142,8 @@ func (c *composer) checkRootStatements(r *resolved) {
 				}
 				c.errorf(diag.CompositionAttestationLost,
 					where{source: idx, path: "trust.agent_requirements", unit: ids[0], line: line, column: column},
-					"this manifest states who may read its restricted units (%s%s) and %s; "+
-						"state the same in the composing manifest or exclude the units",
+					"this manifest declares attestation requirements for its restricted units (%s%s), but %s; "+
+						"declare the same requirements in the composing manifest, or exclude the units",
 					strings.Join(ids, ", "), more, fixed(why))
 			}
 		}
@@ -1181,8 +1181,8 @@ func (c *composer) checkRootStatements(r *resolved) {
 		}
 		if len(lost) > 0 {
 			c.warnf(diag.CompositionRootNotCarried, where{source: idx, path: lost[0]},
-				"this manifest declares %s at its root; the composed manifest does not carry it, "+
-					"because the field has no place on a unit", fixed(strings.Join(lost, ", ")))
+				"this manifest declares %s at its root; the composed manifest does not contain it, "+
+					"because the field is not allowed on a unit", fixed(strings.Join(lost, ", ")))
 		}
 	}
 }
@@ -1239,8 +1239,8 @@ func (c *composer) checkRootHints(r *resolved) {
 	c.hints = entry.Hints.With(hints)
 	line, column := entry.Hints.Pos()
 	c.warnf(diag.CompositionRootNotCarried, where{source: 0, path: stale[0], line: line, column: column},
-		"this manifest declares %s at its root; the value does not hold for the composed units, "+
-			"so the composed manifest does not carry it", fixed(strings.Join(stale, ", ")))
+		"this manifest declares %s at its root; the value does not apply to the composed units, "+
+			"so the composed manifest does not contain it", fixed(strings.Join(stale, ", ")))
 }
 
 // auditFlags returns the two audit flags of the manifest that bind an agent
@@ -1293,17 +1293,17 @@ func attestationKept(entry, included *manifest.Manifest) string {
 	case requiresAttestation(included) && !ours.RequireAttestation.Or(false):
 		return "the composing manifest does not require attestation"
 	case unreadable(entry, ours):
-		return "what the composing manifest accepts as attestation cannot be read"
+		return "the attestation requirements of the composing manifest are invalid"
 	case unreadable(included, theirs):
-		return "what it accepts as attestation cannot be read"
+		return "its own attestation requirements are invalid"
 	case ours.TrustedProviders.IsAbsent() != theirs.TrustedProviders.IsAbsent() ||
 		lacks(ours.TrustedProviders.Value(), theirs.TrustedProviders.Value()) ||
 		lacks(theirs.TrustedProviders.Value(), ours.TrustedProviders.Value()):
-		return "the composing manifest has another trusted_providers"
+		return "trusted_providers differs in the composing manifest"
 	case !sameText(ours.AttestationURL, theirs.AttestationURL):
-		return "the composing manifest has another attestation_url"
+		return "attestation_url differs in the composing manifest"
 	case !sameText(ours.AttestationJWKS, theirs.AttestationJWKS):
-		return "the composing manifest has another attestation_jwks"
+		return "attestation_jwks differs in the composing manifest"
 	}
 	return ""
 }

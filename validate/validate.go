@@ -396,7 +396,7 @@ func (c *checker) maybeIncluded(id string, p pos, path loc) bool {
 		return false
 	}
 	c.infof(diag.IncludedReferenceUnchecked, p, path,
-		"unit %q is not in this manifest; an included manifest may supply it, which is not checked here", id)
+		"unit %q is not in this manifest; an included manifest may declare it, which is not checked", id)
 	return true
 }
 

@@ -189,7 +189,7 @@ type Request struct {
 // The values themselves are checked by Run.
 func ParseRequest(data []byte) (Request, *Error) {
 	if len(data) > MaxRequestBytes {
-		return Request{}, newError(CodeRequestInvalid, "the request is larger than %d bytes", MaxRequestBytes)
+		return Request{}, newError(CodeRequestInvalid, "the request exceeds the limit of %d bytes", MaxRequestBytes)
 	}
 	var req Request
 	if err := json.Unmarshal(data, &req, json.RejectUnknownMembers(true)); err != nil {
@@ -219,12 +219,12 @@ func checkWritten(data []byte) *Error {
 		case jsontext.KindString:
 			var text string
 			if err := json.Unmarshal(value, &text); err != nil || text == "" {
-				return newError(CodeRequestInvalid, "%s is empty; leave the field out to set nothing", name)
+				return newError(CodeRequestInvalid, "%s is empty; set a value or omit the field", name)
 			}
 		case jsontext.KindBeginArray:
 			var entries []jsontext.Value
 			if err := json.Unmarshal(value, &entries); err != nil {
-				return newError(CodeRequestInvalid, "%s cannot be read", name)
+				return newError(CodeRequestInvalid, "%s is invalid", name)
 			}
 			for i, entry := range entries {
 				if entry.Kind() == jsontext.KindNull {
@@ -233,7 +233,7 @@ func checkWritten(data []byte) *Error {
 			}
 		case jsontext.KindBeginObject:
 			if hasNull(value) {
-				return newError(CodeRequestInvalid, "%s has a value that is null", name)
+				return newError(CodeRequestInvalid, "%s contains a null value", name)
 			}
 		}
 	}
@@ -292,7 +292,7 @@ type settings struct {
 // problems is always the same.
 func (req *Request) check() (*settings, *Error) {
 	if req.Now.IsZero() {
-		return nil, newError(CodeNowMissing, "now is required: the engine does not read a clock")
+		return nil, newError(CodeNowMissing, "now is required")
 	}
 	if !temporal.Day(req.Now).Valid() {
 		return nil, newError(CodeNowInvalid, "now is outside the years 0000 to 9999 in UTC")
@@ -362,7 +362,7 @@ func (req *Request) check() (*settings, *Error) {
 
 	if req.MaxTokenBudget != nil {
 		if *req.MaxTokenBudget < 0 {
-			return nil, newError(CodeBudgetNegative, "max_token_budget is negative")
+			return nil, newError(CodeBudgetNegative, "max_token_budget must be at least 0")
 		}
 		s.budget, s.budgetSet = *req.MaxTokenBudget, true
 		// The budget is the limit; the default of five applies only
@@ -400,7 +400,7 @@ func (req *Request) check() (*settings, *Error) {
 	case "", FederationLocal:
 	case FederationDeclared:
 		if s.scorer == ScorerHybrid {
-			return nil, newError(CodeSemanticScope, "the scorer %s answers from one manifest; federation_scope must be local", ScorerHybrid)
+			return nil, newError(CodeSemanticScope, "the scorer %s supports only one manifest; federation_scope must be local", ScorerHybrid)
 		}
 		s.declared = true
 	default:
@@ -409,7 +409,7 @@ func (req *Request) check() (*settings, *Error) {
 
 	if req.Limit != nil {
 		if *req.Limit < 0 {
-			return nil, newError(CodeLimitNegative, "limit is negative")
+			return nil, newError(CodeLimitNegative, "limit must be at least 0")
 		}
 		s.limit = *req.Limit
 	}

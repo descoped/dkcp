@@ -340,7 +340,7 @@ func TestWarningsAreChecked(t *testing.T) {
 	cfg.AgentOnly = true
 	cs := connect(t, cat, cfg)
 
-	const general = "the catalog reports this code"
+	const general = "there is no description for this code"
 	var search SearchOutput
 	text := raw(t, call(t, cs, ToolSearch, map[string]any{}, &search))
 	want := []Warning{{Code: "a_new_code", Message: general, UnitID: "u"}, {Code: "a_new_code", Message: general}}

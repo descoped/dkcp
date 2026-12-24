@@ -28,14 +28,14 @@ func (m *Manifest) Missing() []diag.Diagnostic {
 	}
 	if strings.TrimSpace(m.Project.Value()) == "" {
 		line, column := m.Project.Pos()
-		add(diag.ProjectMissing, "project", line, column, "the project field is absent or empty")
+		add(diag.ProjectMissing, "project", line, column, "the project field is missing or empty")
 	}
 	line, column := m.Units.Pos()
 	switch {
 	case len(m.Units.Value()) > 0:
 	case m.Units.Dropped() > 0:
 		add(diag.ListEntryMalformed, "units", line, column,
-			"no entry of the units list can be read; a unit is a mapping with id, path and intent")
+			"the units list has no valid entry; a unit must be a mapping with id, path and intent")
 	case !m.Units.IsInvalid() && len(m.Composition.Value().Includes.Value()) > 0:
 	case !m.Units.IsSet():
 		add(diag.UnitsMissing, "units", line, column, "the units field is absent or is not a list")

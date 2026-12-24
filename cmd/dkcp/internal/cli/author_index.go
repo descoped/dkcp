@@ -28,68 +28,69 @@ func newIndexCommand(now func() time.Time) *Command {
 	c := authorCommand{name: "index", op: author.OpIndex, does: "embed", now: now}
 	return &Command{
 		Name:    c.name,
-		Summary: "Compute an embedding for each unit with an AI model, for semantic search (experimental).",
+		Summary: "Compute one embedding per unit for semantic search (experimental).",
 		Usage:   authorUsage,
 		Run:     c.run,
 	}
 }
 
-const indexHelp = `An embedding model gives a vector for the text of each unit: its intent, its
-triggers and, when hints.summary_unit names one, its summary. "dkcp query
---scorer hybrid" and "dkcp eval --scorer hybrid" compare the vector of a question
-with them. The scorer is an experiment; "dkcp help query" has what was measured.
+const indexHelp = `Computes one embedding per unit from its intent, its triggers and the summary in
+hints.summary_unit, if there is one. "dkcp query --scorer hybrid" and "dkcp eval
+--scorer hybrid" compare the embedding of a query with these embeddings. The
+scorer is experimental; "dkcp help query" has benchmark results.
 
-Without --write nothing is written. With it the vectors go to .kcp/index/ beside
-the manifest, one file for each provider and model, with a digest of each text.
-Without a unit id all units are taken, those of included manifests too. Only a
-unit whose text changed is embedded again. A unit that left the manifest or is
-held back has no vector in the written file.
+Without --write, nothing is written. With --write, the embeddings are stored in
+.kcp/index/, relative to the manifest, one file per provider and model, with a
+digest of each text. Without unit ids, the command processes all units, including
+those of included manifests. Only units with changed text are embedded again. The
+written file has no embedding for a unit that is excluded or no longer in the
+manifest.
 
-A summary that cannot be read, or is not the content the manifest describes, is
-left out of the text, and the output says so. A text is cut at 8,000 characters.
-A symbolic link on the way to the file (index_file_foreign) and a file that this
-command did not write (index_invalid) are never replaced. The file does not know
-the address of a server: delete it when --base-url names another server with a
-model of the same name. The file is a cache:
-keep it out of version control, with .kcp/index/ in .gitignore.
+If a summary cannot be read or does not match the manifest, the unit is embedded
+without it, and the output reports this. A text is truncated at 8,000 characters.
+A symbolic link in the path (index_file_foreign) and a file that this command did
+not write (index_invalid) are never replaced.
+
+The index does not record the base URL. Delete the file when --base-url changes to
+another server with the same model ID. The file can be generated again: add
+.kcp/index/ to .gitignore.
 `
 
 const embedProviderHelp = `
-The text is sent to a provider that you name, and never without one:
+Provider configuration (there is no default provider and no default model):
 
   --provider or $DKCP_EMBED_PROVIDER  openai, gemini, openrouter or
-                                      openai_compatible (with a base URL)
-  --model    or $DKCP_EMBED_MODEL     the embedding model; there is no default
-  --base-url or $DKCP_EMBED_BASE_URL  another address, such as a local server
-  --key-env  or $DKCP_EMBED_KEY_ENV   the variable that holds the API key
+                                      openai_compatible (requires a base URL)
+  --model    or $DKCP_EMBED_MODEL     embedding model ID
+  --base-url or $DKCP_EMBED_BASE_URL  base URL, for example of a local server
+  --key-env  or $DKCP_EMBED_KEY_ENV   environment variable with the API key
 
-The variables are read only when --provider is not given. DKCP_PROVIDER and
-DKCP_MODEL do not count here: they name a model that writes texts. The key comes
-from the usual variable of the provider (OPENAI_API_KEY, GEMINI_API_KEY or
-GOOGLE_API_KEY, OPENROUTER_API_KEY); a server on this machine may need none.
+With --provider, all four variables are ignored. DKCP_PROVIDER and DKCP_MODEL
+configure text generation and are not used here. Default API key variables:
+OPENAI_API_KEY, GEMINI_API_KEY or GOOGLE_API_KEY, and OPENROUTER_API_KEY. A local
+server may need no key.
 `
 
 const indexOutputHelp = `
-Before the first call the command prints on standard error the provider, the
-units it sends and the units it excludes, and first the warnings about the
-manifests it includes, such as an exclude that names no unit
-(composition_target_unknown).
+Before the first call, the command prints to standard error the warnings about
+included manifests, such as an exclude that matches no unit
+(composition_target_unknown), then the provider, the units it sends and the units
+it excludes.
 
-A unit is excluded because of what the manifest says about it or about its
-summary, by the rules and with the codes of "dkcp draft". --include-sensitive
-<unit id> sends that unit all the same; it does not override a denial. A unit
-whose indexing is read-only or denies index is excluded from this command alone
-(index_denied), and so is the text that such a summary would go into. The same
-holds for one that denies cache-permanently (cache_permanently_denied), because
-the file is kept.
+A unit is excluded by the rules of "dkcp draft", applied to the unit and to its
+summary unit, with the same codes. The command also excludes units with indexing:
+read-only or with index in indexing.deny (index_denied), and units with
+cache-permanently in indexing.deny (cache_permanently_denied), because the index
+is a persistent file. --include-sensitive <unit id> sends the unit anyway; it
+does not override read_denied, index_denied and cache_permanently_denied.
 
---dry-run prints how many calls and bytes would be sent, needs no key and sends
-nothing. One call has up to 100 texts; --max-calls bounds the calls of one run.
-Vectors are kept in the cache of the other commands (dkcp/author), so "dkcp
-index" and then "dkcp index --write" is paid once. That of a unit with the
-restriction no-logging is not kept there.
+--dry-run prints the number of calls and bytes, requires no API key and sends
+nothing. One call contains up to 100 texts. --max-calls limits the calls of one
+run. Embeddings are cached in dkcp/author in the user cache directory, so "dkcp
+index" followed by "dkcp index --write" sends each text once. Embeddings of a unit
+with the restriction no-logging are not cached.
 
-With --json the result is one JSON document, with the members of "dkcp draft":
+With --json, the output is one JSON document with the members of "dkcp draft":
 
   {"file", "command", "verdict": "nothing_to_do", "dry_run", "unchanged",
      "changes" or "written",
@@ -102,6 +103,9 @@ With --json the result is one JSON document, with the members of "dkcp draft":
    "usage": {"calls", "bytes", "input_tokens", "output_tokens",
      "cache_hits"},
    "index": {"file", "vectors", "dimensions"}}
+
+The text output shows the outcomes "held_back", "left" and "refused" as
+"excluded", "skipped" and "response rejected".
 
 `
 
@@ -201,7 +205,7 @@ func unitTexts(ctx context.Context, manifestPath, rootDir string, m *manifest.Ma
 			s := summaries[at]
 			text = s.text
 			if s.problem != nil {
-				t.note = &authorProblem{Code: s.problem.Code, Field: "hints.summary_unit", Message: "embedded without its summary: " + s.problem.Message}
+				t.note = &authorProblem{Code: s.problem.Code, Field: "hints.summary_unit", Message: "embedded without the summary: " + s.problem.Message}
 			} else {
 				t.policies = append(t.policies, author.PolicyOf(m, &units[at]))
 			}
@@ -235,9 +239,9 @@ func (f *vectorFile) look(root *os.Root) *refusal {
 	data, there, err := readOwnFile(root, f.name, author.MaxIndexBytes)
 	switch {
 	case errors.Is(err, rootfs.ErrTooLarge):
-		return refuse(ExitUsage, string(author.CodeIndexTooLarge), "%s is larger than %d bytes, the limit for an index", f.shown, author.MaxIndexBytes)
+		return refuse(ExitUsage, string(author.CodeIndexTooLarge), "%s exceeds the index size limit of %d bytes", f.shown, author.MaxIndexBytes)
 	case errors.Is(err, rootfs.ErrNotRegular):
-		return refuse(ExitUsage, CodeIndexFileForeign, "%s: it, or a directory on the way, is not a plain file or directory", f.shown)
+		return refuse(ExitUsage, CodeIndexFileForeign, "%s: the path is not a regular file or contains a symbolic link", f.shown)
 	case err != nil:
 		return refuse(ExitUsage, CodeFileUnreadable, "%s: %v", f.shown, underlying(err))
 	}
@@ -253,7 +257,7 @@ func (f *vectorFile) refuse(err error) *refusal {
 	if !errors.As(err, &e) {
 		return refuse(ExitUsage, string(author.CodeIndexInvalid), "%s: %v", f.shown, err)
 	}
-	return refuse(ExitUsage, string(e.Code), "%s: %s; delete the file and run \"dkcp index --write\" to make it again", f.shown, e.Message)
+	return refuse(ExitUsage, string(e.Code), "%s: %s; delete the file and run \"dkcp index --write\" to create it again", f.shown, e.Message)
 }
 
 // current returns the old vector of a unit when it was made from its text as it
@@ -294,7 +298,7 @@ func (r *authorRun) chooseTexts() *refusal {
 		case !decision.Send:
 			unit.Outcome = outcomeHeldBack
 			for _, code := range decision.Reasons {
-				unit.Problems = append(unit.Problems, authorProblem{Code: string(code), Message: "the policy in the manifest excludes the unit from an index"})
+				unit.Problems = append(unit.Problems, authorProblem{Code: string(code), Message: "the manifest does not allow an embedding of the unit"})
 			}
 			continue
 		case t.text == "":
@@ -358,7 +362,7 @@ func embedRefusal(err error) *refusal {
 	case errors.As(err, &refused) && len(refused.Violations) > 0:
 		return refuse(ExitUsage, string(refused.Violations[0].Code), "%s", refused.Violations[0].Message)
 	case errors.As(err, &notSent) && notSent.Code == author.CodeMaxCalls:
-		return refuse(ExitUsage, string(notSent.Code), "%s; raise it with --max-calls", notSent.Message)
+		return refuse(ExitUsage, string(notSent.Code), "%s; increase --max-calls", notSent.Message)
 	case errors.As(err, &notSent):
 		return refuse(ExitUsage, string(notSent.Code), "%s", notSent.Message)
 	case errors.As(err, &call):
@@ -401,7 +405,7 @@ func (r *authorRun) finishIndex(write, asJSON bool) int {
 			if len(index.Entries[i].Vector) != index.Dimensions {
 				// Vectors that are kept and new ones cannot be compared.
 				return r.app.fail(r.name, asJSON, refuse(ExitUsage, string(author.CodeIndexModelDiffers),
-					"the model gives vectors of another length than those in %s; delete the file and run \"dkcp index --write\" to make it again", f.shown))
+					"the model returned embeddings with other dimensions than those in %s; delete the file and run \"dkcp index --write\" to create it again", f.shown))
 			}
 		}
 		var err error
@@ -424,7 +428,7 @@ func (r *authorRun) finishIndex(write, asJSON bool) int {
 				return refused
 			}
 			if !bytes.Equal(f.read, read) {
-				return refuse(ExitUsage, CodeFileChanged, "%s was changed by something else; nothing was written", f.shown)
+				return refuse(ExitUsage, CodeFileChanged, "%s changed while the command ran; nothing was written", f.shown)
 			}
 			return nil
 		})

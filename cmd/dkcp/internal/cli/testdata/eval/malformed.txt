@@ -1,2 +1,2 @@
-testdata/eval/malformed.yaml:4:5: error eval_field_unknown: a case has the fields id, question, expect, not_expect and x-dkcp-review (cases[0].expects)
-dkcp eval: testdata/eval/malformed.yaml cannot be used (1 error), so nothing was measured [eval_file_invalid]
+testdata/eval/malformed.yaml:4:5: error eval_field_unknown: unknown field; the fields of a test case are id, question, expect, not_expect and x-dkcp-review (cases[0].expects)
+dkcp eval: testdata/eval/malformed.yaml is invalid (1 error), nothing was evaluated [eval_file_invalid]

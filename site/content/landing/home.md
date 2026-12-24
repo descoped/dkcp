@@ -164,7 +164,7 @@ $ dkcp sign --key acme.key
 ...
 $ dkcp verify --key acme.pub
 ...
-knowledge.yaml: verified: 1 of 1 signature is by a key given with --key
+knowledge.yaml: verified: 1 of 1 signature verified with a key from --key
 ```
 
 ## Go library

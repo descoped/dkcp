@@ -44,7 +44,7 @@ func checkDelegationAndCompliance(c *checker) {
 		if unitHas && rootHas && unitDepth > rootDepth {
 			why := ""
 			if !written.MaxDepth.IsSet() {
-				why = ", which cannot be read and counts as the strictest value"
+				why = ", which is invalid and counts as the strictest value"
 			}
 			c.errorf(diag.DelegationDepthExceedsRoot, at(own.MaxDepth), path.field("max_depth"),
 				"the unit max_depth %d exceeds the root max_depth %d%s", unitDepth, rootDepth, why)
@@ -61,10 +61,10 @@ func checkDelegationAndCompliance(c *checker) {
 			if unit, set := flag.own.Get(); set && !unit && flag.root.Or(false) {
 				why := "the root requires it"
 				if !flag.written.IsSet() {
-					why = "the root value cannot be read and counts as required"
+					why = "the root value is invalid and counts as required"
 				}
 				c.warnf(diag.DelegationRelaxed, at(flag.own), path.field(flag.name),
-					"the unit sets %s to false where %s; a unit may not relax a root constraint", flag.name, why)
+					"the unit sets %s to false, but %s; a unit must not relax a root constraint", flag.name, why)
 			}
 		}
 	})
@@ -72,7 +72,7 @@ func checkDelegationAndCompliance(c *checker) {
 
 func (c *checker) delegation(d manifest.Delegation, path loc) {
 	if depth, ok := d.MaxDepth.Get(); ok && depth < 0 {
-		c.warnf(diag.NegativeValue, at(d.MaxDepth), path.field("max_depth"), "max_depth is %d; it cannot be negative", depth)
+		c.warnf(diag.NegativeValue, at(d.MaxDepth), path.field("max_depth"), "max_depth is %d; it must be at least 0", depth)
 	}
 	hitl, ok := d.HumanInTheLoop.Get()
 	if !ok {
@@ -111,7 +111,7 @@ func (c *checker) complianceSensitivity(compliance manifest.Compliance, path loc
 func checkFederation(c *checker) {
 	// An empty mapping in the list is a reference with no id and no url,
 	// which is an error; an entry that is not a mapping is no better.
-	c.malformed(c.m.Manifests, field("manifests"), "a manifest reference is a mapping with id and url")
+	c.malformed(c.m.Manifests, field("manifests"), "a manifest reference must be a mapping with id and url")
 	refs := c.m.Manifests.Value()
 	index := map[string]int{}
 	for i, ref := range refs {
@@ -142,10 +142,10 @@ func checkFederation(c *checker) {
 			switch unreadable, private := urlHost(target); {
 			case unreadable:
 				c.errorf(diag.ManifestRefURLInvalid, at(ref.URL), path.field("url"),
-					"the url %q cannot be parsed, so no host can be read from it", target)
+					"the url %q cannot be parsed", target)
 			case private != "":
 				c.warnf(diag.PrivateAddress, at(ref.URL), path.field("url"),
-					"the url %q names %s; a consumer refuses to connect to it", target, private)
+					"the url %q has %s; consumers refuse the connection", target, private)
 			}
 		}
 
@@ -157,7 +157,7 @@ func checkFederation(c *checker) {
 		}
 		if context, ok := ref.Context.Get(); ok && len(context) == 0 {
 			c.warnf(diag.ContextEmpty, at(ref.Context), path.field("context"),
-				"context is an empty list, so the reference applies in no environment; leave the field out to apply in all")
+				"context is an empty list, so the reference applies in no environment; omit the field to apply it in all")
 		}
 		if identity, ok := ref.AgentIdentity.Get(); ok {
 			hint, hasHint := identity.CredentialHint.Get()
@@ -167,7 +167,7 @@ func checkFederation(c *checker) {
 			}
 			if identity.IssuerHint.IsSet() && hint != "oauth2" {
 				c.warnf(diag.AgentIdentityIncomplete, at(identity.IssuerHint), path.field("agent_identity.issuer_hint"),
-					"issuer_hint only has meaning when the credential_hint is oauth2")
+					"issuer_hint applies only with credential_hint: oauth2")
 			}
 		}
 		if window, ok := ref.Temporal.Get(); ok {
@@ -270,7 +270,7 @@ func urlHost(raw string) (unreadable bool, private string) {
 	}
 	host := strings.ToLower(strings.TrimSuffix(u.Hostname(), "."))
 	if host == "localhost" || strings.HasSuffix(host, ".localhost") {
-		return false, "this machine (localhost)"
+		return false, "the host localhost"
 	}
 	if addr, err := netip.ParseAddr(host); err == nil {
 		if verdict := netguard.Classify(addr); !verdict.Allowed {
@@ -285,7 +285,7 @@ func urlHost(raw string) (unreadable bool, private string) {
 	// machine. No public host is written that way, so each counts as not
 	// public.
 	if last := host[strings.LastIndexByte(host, '.')+1:]; isNumber(last) {
-		return false, "an IPv4 address in a spelling that hides which one"
+		return false, "an IPv4 address in an obfuscated notation"
 	}
 	return false, ""
 }
@@ -315,14 +315,14 @@ func checkComposition(c *checker) {
 	// What cannot be read here fails the composition (findings K17 and K14):
 	// a dropped exclude or override may have been a limit, and a pin that
 	// nobody can read holds for nothing.
-	c.malformed(c.m.Composition, field("composition"), "composition is a mapping with includes, overrides and excludes")
+	c.malformed(c.m.Composition, field("composition"), "composition must be a mapping with includes, overrides and excludes")
 	composition, ok := c.m.Composition.Get()
 	if !ok {
 		return
 	}
-	c.malformed(composition.Includes, field("composition.includes"), "an include is a mapping with source")
-	c.malformed(composition.Overrides, field("composition.overrides"), "an override is a mapping with id")
-	c.malformed(composition.Excludes, field("composition.excludes"), "an exclude is a mapping with id")
+	c.malformed(composition.Includes, field("composition.includes"), "an include must be a mapping with source")
+	c.malformed(composition.Overrides, field("composition.overrides"), "an override must be a mapping with id")
+	c.malformed(composition.Excludes, field("composition.excludes"), "an exclude must be a mapping with id")
 	includes := composition.Includes.Value()
 	prefixes := map[string]bool{}
 	for i, include := range includes {
@@ -331,18 +331,18 @@ func checkComposition(c *checker) {
 		if source, ok := include.Source.Get(); ok && hasScheme(source) {
 			if !isHTTPS(source) {
 				c.warnf(diag.HTTPSRequired, at(include.Source), path.field("source"),
-					"the source %q is a URL that does not use https", source)
+					"the source %q must use https", source)
 			} else if unreadable, private := urlHost(source); unreadable || private != "" {
 				if unreadable {
-					private = "no host that can be read"
+					private = "no valid host"
 				}
 				c.warnf(diag.PrivateAddress, at(include.Source), path.field("source"),
-					"the source %q names %s; a consumer refuses to connect to it", source, private)
+					"the source %q has %s; consumers refuse the connection", source, private)
 			}
 		}
 		if prefix, ok := include.As.Get(); !include.As.IsAbsent() && (!ok || !manifest.IsIncludePrefix(prefix)) {
 			c.errorf(diag.CompositionPrefixInvalid, at(include.As), path.field("as"),
-				"the prefix is not usable: it must be 1 to 64 lowercase letters, digits, dots and hyphens")
+				"the prefix is invalid: it must have 1 to 64 lowercase letters, digits, dots and hyphens")
 		} else if ok {
 			if prefixes[prefix] {
 				c.warnf(diag.DuplicateIncludePrefix, at(include.As), path.field("as"),
@@ -350,7 +350,7 @@ func checkComposition(c *checker) {
 			}
 			prefixes[prefix] = true
 		}
-		c.malformed(include.Integrity, path.field("integrity"), "integrity is a mapping with manifest_hash or expected_signer")
+		c.malformed(include.Integrity, path.field("integrity"), "integrity must be a mapping with manifest_hash or expected_signer")
 		pins := include.Integrity.Value()
 		if pin, ok := pins.ManifestHash.Get(); ok {
 			if algorithm, value := pin.Algorithm.Value(), pin.Value.Value(); isHex(value) && contains(hashAlgorithms, algorithm) && len(value) != hexDigits[algorithm] {
@@ -367,7 +367,7 @@ func checkComposition(c *checker) {
 		}
 		if signer, ok := pins.ExpectedSigner.Get(); !pins.ExpectedSigner.IsAbsent() && (!ok || signer == "") {
 			c.errorf(diag.ListEntryMalformed, at(pins.ExpectedSigner), path.field("integrity.expected_signer"),
-				"expected_signer is empty or not text; it is the id of a key")
+				"expected_signer must be a non-empty key id")
 		}
 	}
 
@@ -379,7 +379,7 @@ func checkComposition(c *checker) {
 		}
 		if !c.includes.supply(id.Value()) {
 			c.warnf(diag.CompositionTargetUnknown, at(id), path.field("id"),
-				"the %s names unit %q, which no include supplies", what, id.Value())
+				"the %s references unit %q, which no include declares", what, id.Value())
 		}
 	}
 	for i, override := range composition.Overrides.Value() {
@@ -424,7 +424,7 @@ func (c *checker) hash(h manifest.Hash, path loc) {
 	value, hasValue := h.Value.Get()
 	switch {
 	case !hasAlgorithm || !hasValue:
-		c.errorf(diag.ContentHashMalformed, atBlock(h.Block), path, "a hash needs both algorithm and value")
+		c.errorf(diag.ContentHashMalformed, atBlock(h.Block), path, "a hash requires algorithm and value")
 	case !contains(hashAlgorithms, algorithm):
 		c.errorf(diag.ContentHashAlgorithm, at(h.Algorithm), path.field("algorithm"),
 			"the algorithm %q must be one of %s", algorithm, list(hashAlgorithms))
@@ -441,7 +441,7 @@ func (c *checker) hash(h manifest.Hash, path loc) {
 // error; any other entry that is not HTTPS breaks the same MUST and is
 // refused the same way, because a verifier could never match it.
 func checkServing(c *checker) {
-	c.malformed(c.m.Serving, field("serving"), "serving is a mapping with the lists manifest and mcp")
+	c.malformed(c.m.Serving, field("serving"), "serving must be a mapping with the lists manifest and mcp")
 	serving, ok := c.m.Serving.Get()
 	if !ok {
 		return
@@ -458,7 +458,7 @@ func checkServing(c *checker) {
 		// An entry that is not text is not an https URL either.
 		if n := list.entries.Dropped(); n > 0 {
 			c.errorf(diag.ServingNotHTTPS, at(list.entries), path,
-				"%d of the serving entries are not text; every entry must be an https URL", n)
+				"%d serving entries are not strings; every entry must be an https URL", n)
 		}
 		for i, entry := range list.entries.Value() {
 			if !isHTTPS(entry) {
@@ -580,7 +580,7 @@ func (c *checker) payment(p manifest.Payment, path loc) {
 		}
 		if n, ok := method.FreeRequestsPerDay.Get(); ok && n < 0 {
 			c.warnf(diag.NegativeValue, at(method.FreeRequestsPerDay), methodPath.field("free_requests_per_day"),
-				"free_requests_per_day is %d; it cannot be negative", n)
+				"free_requests_per_day is %d; it must be at least 0", n)
 		}
 	}
 }
@@ -589,7 +589,7 @@ func (c *checker) rateLimits(r manifest.RateLimits, path loc) {
 	c.oneOf(r.Backoff, backoffValues, diag.UnknownValue, path.field("backoff"))
 	count := func(o manifest.Opt[manifest.Count], path loc) {
 		if n, ok := o.Get(); ok && !n.Unlimited && n.N < 1 {
-			c.warnf(diag.NegativeValue, at(o), path, "the limit is %d; a limit is a positive number or unlimited", n.N)
+			c.warnf(diag.NegativeValue, at(o), path, "the limit is %d; it must be a positive number or unlimited", n.N)
 		}
 	}
 	tokens := r.Tokens.Value()
@@ -615,6 +615,6 @@ func (c *checker) rateLimits(r manifest.RateLimits, path loc) {
 func (c *checker) freshness(p manifest.FreshnessPolicy, path loc) {
 	c.oneOf(p.OnStale, onStaleValues, diag.UnknownValue, path.field("on_stale"))
 	if days, ok := p.MaxAgeDays.Get(); ok && days < 0 {
-		c.warnf(diag.NegativeValue, at(p.MaxAgeDays), path.field("max_age_days"), "max_age_days is %d; it cannot be negative", days)
+		c.warnf(diag.NegativeValue, at(p.MaxAgeDays), path.field("max_age_days"), "max_age_days is %d; it must be at least 0", days)
 	}
 }

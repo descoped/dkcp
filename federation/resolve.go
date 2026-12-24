@@ -602,17 +602,17 @@ func (w *walk) plan(ctx context.Context, level []batch) []task {
 			held, seen := w.visited[e.Identity]
 			switch {
 			case b.depth > w.lim.MaxDepth:
-				s.State, s.Detail = StateLimitDepth, "deeper than the depth limit"
+				s.State, s.Detail = StateLimitDepth, "the entry exceeds the depth limit"
 			case ctx.Err() != nil:
 				w.cancel(ctx, s)
 			case !b.follow:
-				s.State, s.Detail = StateNotFollowed, "the declaring manifest's entries are not followed"
+				s.State, s.Detail = StateNotFollowed, "the entries of the declaring manifest are not followed"
 			case seen && w.onPath(held, b.parent):
 				s.State, s.SameAs = StateCycle, held
-				s.Detail = "the url is that of a manifest on the path to this entry"
+				s.Detail = "the url is that of an ancestor manifest of this entry (cycle)"
 			case seen:
 				s.State, s.SameAs = StateAlreadyResolved, held
-				s.Detail = "another entry of the session has the same url"
+				s.Detail = "another entry has the same url"
 				if held >= w.start {
 					w.pins[held] = append(w.pins[held], e.Pin)
 				}
@@ -623,10 +623,10 @@ func (w *walk) plan(ctx context.Context, level []batch) []task {
 				s.MirrorIgnored = (!b.local || w.opts.Root == nil) && (e.LocalMirror != "" || e.MirrorUnreadable)
 				notAllowed(s)
 			case w.res.Read >= w.lim.MaxManifests:
-				s.State, s.Detail = StateLimitCount, "the session has read its limit of manifests"
+				s.State, s.Detail = StateLimitCount, "the limit of manifests is reached"
 			case w.reserved > w.lim.MaxRequests-requestsPerSource:
 				s.State, s.Cause = StateLimitCount, CauseLimitRequests
-				s.Detail = "the session has no requests left for a manifest and its signature envelope"
+				s.Detail = "the limit of requests is reached"
 			default:
 				w.visited[e.Identity] = index
 				w.res.Read++
@@ -787,10 +787,10 @@ func (w *walk) redirected(tasks []task) {
 			continue
 		}
 		s.State, s.SameAs, s.Manifest = StateAlreadyResolved, holder, nil
-		s.Detail = "the url redirects to a manifest the session holds"
+		s.Detail = "the url redirects to a manifest that was already read"
 		if w.onPath(holder, s.Parent) {
 			s.State = StateCycle
-			s.Detail = "the url redirects to a manifest on the path to this entry"
+			s.Detail = "the url redirects to an ancestor manifest of this entry (cycle)"
 		}
 		w.visited[s.Entry.Identity] = holder
 	}
@@ -866,10 +866,10 @@ func (w *walk) manifestKey(index int) string {
 // hold: its own, or that of another entry with the same manifest.
 func withhold(s *Source) {
 	s.State, s.SameAs, s.Manifest = StatePinNotSatisfied, primaryIndex, nil
-	s.Cause, s.Detail = string(s.Pin.Code), "the version pin is not satisfied and pins are enforced"
+	s.Cause, s.Detail = string(s.Pin.Code), "the version pin is not satisfied, and pins are enforced"
 	if s.Pin.Satisfied() {
 		s.Cause = CausePinElsewhere
-		s.Detail = "the version pin of another entry that names this manifest is not satisfied and pins are enforced"
+		s.Detail = "the version pin of another entry for this manifest is not satisfied, and pins are enforced"
 	}
 }
 
@@ -890,7 +890,7 @@ func (w *walk) resolve(ctx context.Context, s *Source, t task) {
 		case !t.local || w.opts.Root == nil:
 			s.MirrorIgnored = true
 		case s.Entry.MirrorUnreadable:
-			s.State, s.Cause, s.Detail = StateMirrorRefused, CauseMirrorNotText, "local_mirror is not text"
+			s.State, s.Cause, s.Detail = StateMirrorRefused, CauseMirrorNotText, "local_mirror is not a string"
 			if s.Entry.Ref.LocalMirror.IsSet() {
 				s.Cause, s.Detail = CauseMirrorEmpty, "local_mirror is empty"
 			}
@@ -900,7 +900,7 @@ func (w *walk) resolve(ctx context.Context, s *Source, t task) {
 		}
 	}
 	if w.opts.Fetcher == nil {
-		s.State, s.Detail = StateNotFetched, "no fetcher was given"
+		s.State, s.Detail = StateNotFetched, "no fetcher is configured"
 		return
 	}
 	if !t.fetch {
@@ -914,7 +914,7 @@ func (w *walk) resolve(ctx context.Context, s *Source, t task) {
 // from being requested.
 func notAllowed(s *Source) {
 	s.State, s.Cause = StateNotFetched, CauseFetchNotAllowed
-	s.Detail = "the declaring manifest may not name what is fetched"
+	s.Detail = "the declaring manifest is not allowed to trigger requests"
 }
 
 // fromMirror reads the source from its local mirror. It reports false when
@@ -929,7 +929,7 @@ func (w *walk) fromMirror(s *Source, index int, dir string) bool {
 	}
 	name := path.Join(dir, mirror)
 	if name == ".." || strings.HasPrefix(name, "../") {
-		s.State, s.Cause, s.Detail = StateMirrorRefused, CauseEscapesRoot, "the path leaves the root directory"
+		s.State, s.Cause, s.Detail = StateMirrorRefused, CauseEscapesRoot, "the path is outside the root directory"
 		return true
 	}
 	file := readLocal(w.opts.Root, name, w.lim.MaxBytes, w.escape)
@@ -971,7 +971,7 @@ func (w *walk) fromURL(ctx context.Context, s *Source, index int) {
 	// The limit and the final URL are checked here too: the walk does not
 	// rest on a Fetcher keeping its contract.
 	if int64(len(resp.Body)) > w.lim.MaxBytes {
-		s.State, s.Detail = StateTooLarge, "the body is larger than the limit"
+		s.State, s.Detail = StateTooLarge, "the body exceeds the size limit"
 		return
 	}
 	final := resp.URL
@@ -980,7 +980,7 @@ func (w *walk) fromURL(ctx context.Context, s *Source, index int) {
 	}
 	origin, state, _ := Identity(final)
 	if state != "" {
-		s.State, s.Cause, s.Detail = StateFetchFailed, CauseFinalURL, "the fetcher reported a final URL that is not https"
+		s.State, s.Cause, s.Detail = StateFetchFailed, CauseFinalURL, "the final URL does not use https"
 		return
 	}
 	s.RetrievedFrom, s.ContentType = origin, resp.ContentType
@@ -1031,9 +1031,9 @@ func (w *walk) fetch(ctx context.Context, req Request) (*Response, error) {
 		// The session ended. The caller reports the source as cancelled.
 		return nil, &FetchError{State: StateCancelled, Err: ctx.Err()}
 	case err == nil && late:
-		return nil, &FetchError{State: StateTimedOut, Cause: CauseTimeout, Err: errors.New("the response was complete after the deadline")}
+		return nil, &FetchError{State: StateTimedOut, Cause: CauseTimeout, Err: errors.New("the response completed after the deadline")}
 	case err == nil && resp == nil:
-		return nil, &FetchError{State: StateFetchFailed, Err: errors.New("the fetcher returned nothing")}
+		return nil, &FetchError{State: StateFetchFailed, Err: errors.New("the fetcher returned no result")}
 	case err == nil:
 		return resp, nil
 	}
@@ -1103,14 +1103,14 @@ func (w *walk) accept(s *Source, index int, data []byte, resolved State) {
 	s.Digest, _ = integrity.Sum(integrity.SHA256, data)
 	if !w.primaryDigest.IsZero() && s.Digest == w.primaryDigest {
 		s.State, s.SameAs = StateCycle, primaryIndex
-		s.Detail = "the bytes are the primary manifest's own"
+		s.Detail = "the content is identical to the primary manifest"
 		s.Pin = CheckPin(w.pinOf(s.Entry.Pin), w.version)
 		return
 	}
 	m, ds := manifest.Parse(data, document.Limits{MaxBytes: int(w.lim.MaxBytes)})
 	s.Diagnostics = ds
 	if m == nil || diag.HasErrors(ds) {
-		s.State, s.Detail = StateMalformed, "the bytes are not a manifest"
+		s.State, s.Detail = StateMalformed, "the content is not a manifest"
 		if errs := diag.WithSeverity(ds, diag.SeverityError); len(errs) > 0 {
 			s.Cause = string(errs[0].Code)
 		}
@@ -1125,7 +1125,7 @@ func (w *walk) accept(s *Source, index int, data []byte, resolved State) {
 		return
 	}
 	if len(m.Units.Value()) > w.lim.MaxUnits {
-		s.State, s.Detail = StateTooManyUnits, "more units than the limit"
+		s.State, s.Detail = StateTooManyUnits, "the manifest exceeds the limit of units"
 		return
 	}
 	s.Pin = CheckPin(w.pinOf(s.Entry.Pin), m.Version.Value())
@@ -1143,7 +1143,7 @@ func (w *walk) accept(s *Source, index int, data []byte, resolved State) {
 		line, column := m.Composition.Pos()
 		s.Diagnostics = append(s.Diagnostics, diag.Diagnostic{
 			Code: diag.FederationCompositionNotRead, Severity: diag.SeverityWarning,
-			Message: "the manifest includes others, which were not read; its units are only those it declares itself",
+			Message: "the manifest includes others, which were not read; only its own units are available",
 			Path:    "composition", Line: line, Column: column,
 		})
 	}

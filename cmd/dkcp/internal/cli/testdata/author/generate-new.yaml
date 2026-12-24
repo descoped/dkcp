@@ -1,5 +1,5 @@
-# The questions that "dkcp eval" asks of the manifest, and the units that should answer them.
-# x-dkcp-review marks a case that a model wrote and no person has confirmed. To confirm a case, delete that line.
+# Test cases of "dkcp eval": queries and their correct units.
+# x-dkcp-review marks an unreviewed test case that an LLM generated. After the review, delete that line.
 cases:
   - id: faq-1
     question: How does a rollout start?

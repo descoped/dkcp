@@ -1,5 +1,5 @@
 knowledge.yaml: unit faq (docs/faq.md): drafted
-  the model says: It is about releases now.
+  LLM comment: It is about releases now.
 knowledge.yaml: unit faq: intent: What is faq? -> How do I roll a release out? [drafted]
 knowledge.yaml: unit faq: scope: global -> module [drafted]
 knowledge.yaml: unit faq: triggers: (none) -> ["rollout","release"] [drafted]

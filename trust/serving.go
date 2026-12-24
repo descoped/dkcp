@@ -20,8 +20,8 @@ func servingBinding(m *manifest.Manifest, retrievedFrom string) (Reason, string)
 		return "", ""
 	}
 	if m == nil {
-		return ReasonServingBindingUnchecked, fmt.Sprintf("retrieved from %s and no parsed manifest was given, so "+
-			"serving.manifest could not be read", shownURL(retrievedFrom))
+		return ReasonServingBindingUnchecked, fmt.Sprintf("retrieved from %s without a parsed manifest, so "+
+			"serving.manifest was not checked", shownURL(retrievedFrom))
 	}
 	var declared []string
 	switch {
@@ -63,7 +63,7 @@ func assertsServing(m *manifest.Manifest) bool {
 // path is part of the path, as in "/gh/acme/kcp@1.0/knowledge.yaml". onHost is stricter, because nobody has
 // connected to the refused text it reads.
 func shownURL(raw string) string {
-	const unreadable = "a URL that cannot be read"
+	const unreadable = "an invalid URL"
 	i := schemeEnd(raw)
 	if i < 0 {
 		return unreadable

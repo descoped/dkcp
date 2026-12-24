@@ -12,13 +12,13 @@
     {
       "code": "file_checks_skipped",
       "severity": "info",
-      "message": "the limit on bytes hashed (25) was reached; declared hashes not verified: 1",
+      "message": "the limit of hashed bytes (25) was reached; declared hashes not verified: 1",
       "path": "units"
     },
     {
       "code": "content_hash_mismatch",
       "severity": "error",
-      "message": "the content has the sha256 digest 7aaac83c8ab819a4253c4972d3f2f53ac1db8cd336a61b814ec9a099e6a597cf, and the manifest declares 923b805711041e23a99f07e146591c500261d1c289f62a9d39f8581ceb8a10ca",
+      "message": "the content has the sha256 digest 7aaac83c8ab819a4253c4972d3f2f53ac1db8cd336a61b814ec9a099e6a597cf, but the manifest declares 923b805711041e23a99f07e146591c500261d1c289f62a9d39f8581ceb8a10ca",
       "path": "units[0].content_hash.value",
       "unit": "guide",
       "line": 12,
@@ -36,7 +36,7 @@
     {
       "code": "size_bytes_mismatch",
       "severity": "warning",
-      "message": "size_bytes is 4 and the file has 5 bytes",
+      "message": "size_bytes is 4, but the file has 5 bytes",
       "path": "units[2].hints.size_bytes",
       "unit": "big",
       "line": 24,

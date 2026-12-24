@@ -13,7 +13,7 @@ terms: "deploy"
    tokens:        900
 
 load order: cluster-setup, deploy-runbook
-left out: 4 audience
+excluded: 4 audience
   deploy-tldr: audience
   api-auth: audience
   old-deploy: audience

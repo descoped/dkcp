@@ -201,13 +201,13 @@ func newHTTPFetcher(client *http.Client, maxRedirects int) *HTTPFetcher {
 	inner := client.CheckRedirect
 	guarded.CheckRedirect = func(req *http.Request, via []*http.Request) error {
 		if req.URL == nil || req.URL.Scheme != "https" {
-			return &netguard.Error{Code: netguard.CodeSchemeNotHTTPS, Detail: "a redirect to a URL that is not https"}
+			return &netguard.Error{Code: netguard.CodeSchemeNotHTTPS, Detail: "redirect to a URL that does not use https"}
 		}
 		if len(via) > maxRedirects {
 			return &netguard.Error{Code: netguard.CodeTooManyRedirects, Detail: fmt.Sprintf("more than %d redirects", maxRedirects)}
 		}
 		if req.URL.User != nil {
-			return &netguard.Error{Code: netguard.CodeRedirectUserInformation, Detail: "a redirect to a URL with user information"}
+			return &netguard.Error{Code: netguard.CodeRedirectUserInformation, Detail: "redirect to a URL with user information"}
 		}
 		req.Header.Del("Referer")
 		if inner != nil {
@@ -234,7 +234,7 @@ func (f *HTTPFetcher) Close() {
 // Fetch implements Fetcher.
 func (f *HTTPFetcher) Fetch(ctx context.Context, req Request) (*Response, error) {
 	if f == nil || f.client == nil {
-		return nil, &FetchError{State: StateFetchFailed, Cause: CauseNoClient, Err: errors.New("the fetcher was not made by NewHTTPFetcher")}
+		return nil, &FetchError{State: StateFetchFailed, Cause: CauseNoClient, Err: errors.New("the fetcher was not created by NewHTTPFetcher")}
 	}
 	identity, state, detail := Identity(req.URL)
 	if state != "" {

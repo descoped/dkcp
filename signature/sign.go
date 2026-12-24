@@ -41,7 +41,7 @@ type envelopeJSON struct {
 func Sign(manifest []byte, top Signer, additional ...Signer) ([]byte, error) {
 	signers := append([]Signer{top}, additional...)
 	if len(additional) > MaxAdditionalSignatures {
-		return nil, &Error{Reason: ReasonSignShape, Detail: "an envelope carries at most four additional signatures"}
+		return nil, &Error{Reason: ReasonSignShape, Detail: "an envelope supports at most four additional signatures"}
 	}
 	for _, signer := range signers {
 		if signer.Key == nil {
@@ -86,11 +86,11 @@ func Sign(manifest []byte, top Signer, additional ...Signer) ([]byte, error) {
 	enc.SetEscapeHTML(false)
 	enc.SetIndent("", "  ")
 	if err := enc.Encode(out); err != nil {
-		return nil, &Error{Reason: ReasonSignFailed, Detail: "the envelope does not encode"}
+		return nil, &Error{Reason: ReasonSignFailed, Detail: "the envelope cannot be encoded"}
 	}
 	// A signer must never hand out an envelope its own verifier refuses.
 	if result := Verify(manifest, buf.Bytes()); !result.Verified || len(result.Unsupported()) != 0 {
-		return nil, &Error{Reason: ReasonSignFailed, Detail: "the written envelope does not verify: " + result.Detail}
+		return nil, &Error{Reason: ReasonSignFailed, Detail: "the generated envelope failed verification: " + result.Detail}
 	}
 	return buf.Bytes(), nil
 }

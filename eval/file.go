@@ -88,7 +88,7 @@ func (r *reader) refuse(at *document.Node, code diag.Code, path, format string, 
 
 func (r *reader) suite(root *document.Node) *Suite {
 	if root.Kind != document.MappingKind {
-		r.refuse(root, diag.RootNotMapping, "", "the top level of a file of cases is a mapping with the field cases")
+		r.refuse(root, diag.RootNotMapping, "", "the top level of a test case file must be a mapping with the field cases")
 		return nil
 	}
 	var list *document.Node
@@ -98,17 +98,17 @@ func (r *reader) suite(root *document.Node) *Suite {
 			continue
 		}
 		name := diag.Clip(e.Key.Text, diag.MaxValueLength)
-		r.refuse(e.Key, diag.EvalFieldUnknown, name, "a file of cases has the one field cases, not %q", name)
+		r.refuse(e.Key, diag.EvalFieldUnknown, name, "unknown field %q; the only field of a test case file is cases", name)
 	}
 	switch {
 	case list == nil:
-		r.refuse(root, diag.EvalCasesMissing, "cases", "the field cases is absent")
+		r.refuse(root, diag.EvalCasesMissing, "cases", "the field cases is missing")
 		return nil
 	case list.Kind != document.SequenceKind || len(list.Items) == 0:
-		r.refuse(list, diag.EvalCasesMissing, "cases", "cases is a list with at least one case")
+		r.refuse(list, diag.EvalCasesMissing, "cases", "cases must be a list with at least one test case")
 		return nil
 	case len(list.Items) > MaxCases:
-		r.refuse(list, diag.EvalTooManyCases, "cases", "there are %d cases; the limit is %d", len(list.Items), MaxCases)
+		r.refuse(list, diag.EvalTooManyCases, "cases", "the file has %d test cases; the limit is %d", len(list.Items), MaxCases)
 		return nil
 	}
 	s := &Suite{Cases: make([]Case, len(list.Items))}
@@ -116,7 +116,7 @@ func (r *reader) suite(root *document.Node) *Suite {
 	for i, item := range list.Items {
 		path := fmt.Sprintf("cases[%d]", i)
 		if item.Kind != document.MappingKind {
-			r.refuse(item, diag.EvalCaseInvalid, path, "a case is a mapping")
+			r.refuse(item, diag.EvalCaseInvalid, path, "a test case must be a mapping")
 			continue
 		}
 		id := r.readCase(item, path, &s.Cases[i])
@@ -124,7 +124,7 @@ func (r *reader) suite(root *document.Node) *Suite {
 			continue
 		}
 		if first, taken := lines[id.Text]; taken {
-			r.refuse(id, diag.EvalCaseDuplicate, path+".id", "the case in line %d has the id %q too",
+			r.refuse(id, diag.EvalCaseDuplicate, path+".id", "the test case in line %d already has the id %q",
 				first, diag.Clip(id.Text, diag.MaxValueLength))
 			continue
 		}
@@ -146,7 +146,7 @@ func (r *reader) readCase(n *document.Node, path string, c *Case) (id *document.
 		switch e.Key.Text {
 		case "id", "question":
 			if !isText(e.Value) {
-				r.refuse(e.Value, diag.EvalCaseInvalid, at, "%s is text that is not empty", e.Key.Text)
+				r.refuse(e.Value, diag.EvalCaseInvalid, at, "%s must be a non-empty string", e.Key.Text)
 				continue
 			}
 			if e.Key.Text == "id" {
@@ -165,24 +165,24 @@ func (r *reader) readCase(n *document.Node, path string, c *Case) (id *document.
 			}
 		case ReviewField:
 			if e.Value.Kind != document.ScalarKind || e.Value.Text != ReviewDraft {
-				r.refuse(e.Value, diag.EvalCaseInvalid, at, "%s is %s, or is left out for a case that a person has confirmed",
+				r.refuse(e.Value, diag.EvalCaseInvalid, at, "%s must be %s; omit it for a reviewed test case",
 					ReviewField, ReviewDraft)
 				continue
 			}
 			c.Draft = true
 		default:
 			broken = true
-			r.refuse(e.Key, diag.EvalFieldUnknown, at, "a case has the fields id, question, expect, not_expect and %s", ReviewField)
+			r.refuse(e.Key, diag.EvalFieldUnknown, at, "unknown field; the fields of a test case are id, question, expect, not_expect and %s", ReviewField)
 		}
 	}
 	if id == nil && n.Get("id") == nil {
-		r.refuse(n, diag.EvalCaseInvalid, path, "the case has no id")
+		r.refuse(n, diag.EvalCaseInvalid, path, "the test case has no id")
 	}
 	if question == nil && n.Get("question") == nil {
-		r.refuse(n, diag.EvalCaseInvalid, path, "the case has no question")
+		r.refuse(n, diag.EvalCaseInvalid, path, "the test case has no question")
 	}
 	if len(seen) == 0 && !broken {
-		r.refuse(n, diag.EvalCaseInvalid, path, "the case names no unit in expect or not_expect, so it tests nothing")
+		r.refuse(n, diag.EvalCaseInvalid, path, "the test case has no unit in expect or not_expect")
 	}
 	return id
 }
@@ -191,7 +191,7 @@ func (r *reader) readCase(n *document.Node, path string, c *Case) (id *document.
 // in either list.
 func (r *reader) units(n *document.Node, path string, seen map[string]bool) (refs []UnitRef, ok bool) {
 	if n.Kind != document.SequenceKind {
-		r.refuse(n, diag.EvalCaseInvalid, path, "the value is a list of unit ids")
+		r.refuse(n, diag.EvalCaseInvalid, path, "the value must be a list of unit ids")
 		return nil, false
 	}
 	ok = true
@@ -199,10 +199,10 @@ func (r *reader) units(n *document.Node, path string, seen map[string]bool) (ref
 		at := fmt.Sprintf("%s[%d]", path, i)
 		switch {
 		case !isText(item):
-			r.refuse(item, diag.EvalCaseInvalid, at, "an entry is the id of a unit")
+			r.refuse(item, diag.EvalCaseInvalid, at, "an entry must be a unit id")
 			ok = false
 		case seen[item.Text]:
-			r.refuse(item, diag.EvalCaseInvalid, at, "the case names the unit %q twice", diag.Clip(item.Text, diag.MaxValueLength))
+			r.refuse(item, diag.EvalCaseInvalid, at, "the test case contains the unit %q twice", diag.Clip(item.Text, diag.MaxValueLength))
 			ok = false
 		default:
 			seen[item.Text] = true

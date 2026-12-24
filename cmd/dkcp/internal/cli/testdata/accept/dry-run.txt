@@ -1,4 +1,4 @@
 knowledge.yaml: unit guide (docs/guide.md, changed): How do I deploy?
 knowledge.yaml: unit faq (docs/faq.md, scaffold): What is often asked?
 knowledge.yaml: unit api (docs/api.md, draft): Which calls does the API have?
-knowledge.yaml: 3 units to accept, not written because of --dry-run
+knowledge.yaml: 3 units to accept, not written (--dry-run)

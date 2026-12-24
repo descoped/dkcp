@@ -65,11 +65,11 @@ func Identity(raw string) (identity string, state State, detail string) {
 		return "", StateURLInvalid, "the url has no host"
 	}
 	if u.User != nil {
-		return "", StateURLInvalid, "the url carries user information"
+		return "", StateURLInvalid, "the url contains user information"
 	}
 	if strings.Contains(u.Hostname(), "%") {
 		// A zone selects an interface of this machine; no public host has one.
-		return "", StateURLInvalid, "the host is an address with a zone"
+		return "", StateURLInvalid, "the host is an IP address with a zone"
 	}
 	// A port is a number from 1 to 65535. It is compared as a number, so
 	// that 0443 and 443 are one server and one manifest.

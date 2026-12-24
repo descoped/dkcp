@@ -123,7 +123,7 @@ func (e *RefusedError) Error() string {
 	for i, v := range e.Violations {
 		parts[i] = v.String()
 	}
-	return fmt.Sprintf("author: %s output refused: %s", e.Operation, strings.Join(parts, "; "))
+	return fmt.Sprintf("author: %s output rejected: %s", e.Operation, strings.Join(parts, "; "))
 }
 
 // Has reports whether any violation carries the code.

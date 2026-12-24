@@ -275,7 +275,7 @@ func TestKeygenAsksThePackageForItsAlgorithms(t *testing.T) {
 
 func TestKeygenHelpSaysHowTheKeyFileIsProtected(t *testing.T) {
 	_, help, _ := run(t, "help", "keygen")
-	for _, want := range []string{"0600", "never overwritten", "Windows", "ACL", "never to standard\noutput"} {
+	for _, want := range []string{"0600", "never overwritten", "Windows", "ACL", "never prints the private key"} {
 		if !strings.Contains(help, want) {
 			t.Errorf("the help of keygen does not say %q", want)
 		}

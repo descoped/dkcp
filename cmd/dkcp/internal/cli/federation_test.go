@@ -336,7 +336,7 @@ func TestTrustIsNotInherited(t *testing.T) {
 		t.Errorf("exit %d, reason %s", code, doc.Reason)
 	}
 	// The text does not say of the trusted manifest what holds for the declared one.
-	if _, text, _ := runWithFetcher(t, fixedClock, w.open, append([]string{"federation", "--fetch"}, hubArgs...)...); strings.Contains(text, "the manifest itself is refused") {
+	if _, text, _ := runWithFetcher(t, fixedClock, w.open, append([]string{"federation", "--fetch"}, hubArgs...)...); strings.Contains(text, "consumers refuse this manifest") {
 		t.Errorf("text:\n%s", text)
 	}
 
@@ -548,7 +548,7 @@ func TestQueryDeclaredCountsWhatALimitLeftOut(t *testing.T) {
 	}
 	writeFile(t, "knowledge.yaml", hub(entries...))
 	code, out, _ := runWithClock(t, fixedClock(), "query", "--json", "--federation-scope", "declared", "zeppelin")
-	if code != ExitUsage || !strings.Contains(out, "took part: 2 that a limit left out") {
+	if code != ExitUsage || !strings.Contains(out, "queried: 2 that were excluded by a limit") {
 		t.Errorf("exit %d, %.2000s", code, out)
 	}
 }

@@ -13,7 +13,7 @@ select documents.
 
 ```console
 $ dkcp init --write
-knowledge.yaml: written with 3 units, each marked x-dkcp-review: scaffold; read them and run "dkcp accept"
+knowledge.yaml: 3 units written, each with x-dkcp-review: scaffold; review them, then run "dkcp accept"
 $ dkcp query "how do I roll back a deployment?"
 knowledge.yaml: 1 result from 3 units, scorer guarded
 terms: "how", "do", "i", "roll", "back", "a", "deployment"
@@ -23,7 +23,7 @@ terms: "how", "do", "i", "roll", "back", "a", "deployment"
    matched:       id, intent, path
    tokens:        49
 
-left out: 2 no_match; --show-excluded lists them
+excluded: 2 no_match; --show-excluded lists them
 ```
 
 ## Features

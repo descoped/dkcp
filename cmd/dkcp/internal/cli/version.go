@@ -5,18 +5,16 @@ import (
 	"runtime/debug"
 )
 
-const versionHelp = `The first line is "dkcp" and the version. The lines after it say which build
-this is, as the Go toolchain recorded it in the program:
+const versionHelp = `Prints the version and the build information that the Go toolchain recorded:
 
-  commit    the commit it was built from
-  modified  whether the working tree had changes that are not in that commit
-  go        the version of Go that built it
+  commit    commit of the source
+  modified  whether the working tree had uncommitted changes
+  go        Go version of the build
 
-What the build did not record is "unknown": a build outside a git checkout has
-no commit.
+A value that was not recorded is "unknown". A build outside a git checkout has no
+commit.
 
-With --json the output is one JSON document, and a member that is unknown is
-left out:
+With --json, the output is one JSON document without the unknown fields:
 
   {"version": ..., "commit": ..., "modified": false, "go_version": ...}
 
@@ -35,7 +33,7 @@ type versionJSON struct {
 func versionCommand() *Command {
 	return &Command{
 		Name:    "version",
-		Summary: "Print the version of dkcp and the commit it was built from.",
+		Summary: "Print the version and the build information.",
 		Usage:   "[--json]",
 		Run: func(app *App, fs *flag.FlagSet, args []string) int {
 			asJSON := fs.Bool("json", false, "print one JSON document")

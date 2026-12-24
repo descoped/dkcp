@@ -14,4 +14,4 @@ terms: "rotate"
    matched:       intent
 
 load order: payments-service#getting-started, payments-service#api-key-rotation
-left out: 3 no_match; --show-excluded lists them
+excluded: 3 no_match; --show-excluded lists them

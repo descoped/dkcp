@@ -90,7 +90,7 @@
       "column": 7,
       "status": "error",
       "code": "content_hash_value_malformed",
-      "message": "a sha256 digest has 64 hex digits, the value has 6 characters"
+      "message": "a sha256 digest has 64 hex digits, but the value has 6 characters"
     },
     {
       "unit": "unknown-algorithm",
@@ -99,7 +99,7 @@
       "column": 7,
       "status": "error",
       "code": "content_hash_algorithm_unsupported",
-      "message": "algorithm \"md5\" is not sha256, sha384 or sha512"
+      "message": "unsupported algorithm \"md5\"; must be sha256, sha384 or sha512"
     },
     {
       "unit": "covers-manifest",
@@ -108,7 +108,7 @@
       "column": 7,
       "status": "error",
       "code": "hash_covers_manifest",
-      "message": "the content includes the manifest or its signature file, so the declared hash would have to cover itself",
+      "message": "the content includes the manifest or its signature file, so the hash would depend on itself",
       "declared": {
         "algorithm": "sha256",
         "value": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"

@@ -23,45 +23,42 @@ const maxManifestBytes = document.DefaultMaxBytes
 
 func validateCommand() *Command { return newValidateCommand(time.Now) }
 
-const validateHelp = `The manifest is read and every static rule of the specification is applied.
-Without --check-files nothing but the named file is read: no unit file, no
-include, no network. The manifest is always a file: this command does not
-read standard input, because unit paths are relative to where the manifest
-is.
+const validateHelp = `Validates a manifest against the static rules of the KCP specification. Without
+--check-files, the command reads only the named file: no unit file, no include and
+no network. It does not read standard input, because unit paths are relative to the
+location of the manifest.
 
-A manifest that includes others is judged as written, not composed. A
-reference that an include may supply is reported as not checked
-(included_reference_unchecked), so a misspelled one shows only in a command
-that composes the manifest, such as "dkcp query" or "dkcp render".
+A manifest that includes others is validated as written, not composed. A reference
+to a unit that an include may contain is reported as not checked
+(included_reference_unchecked). Commands that compose the manifest, such as "dkcp
+query" and "dkcp render", detect a misspelled reference.
 
-Text output is one line for each diagnostic, in the form editors and CI
-annotate, and then one summary line:
+The text output has one line for each diagnostic, in the format that editors and CI
+systems parse, and a summary line:
 
   file:line:column: severity code: message
   file: valid (0 errors, 1 warning, 2 infos)
 
-A diagnostic about the file as a whole has no line and column. The code is
-stable; "dkcp explain <code>" says what it means. With --json the output is
-one JSON document:
+A diagnostic about the whole file has no line and column. Codes are stable; run
+"dkcp explain <code>" for a description. With --json, the output is one JSON
+document:
 
   {"file": ..., "verdict": "valid" or "invalid", "strict": false,
    "counts": {"error": 0, "warning": 1, "info": 2},
    "diagnostics": [{"code", "severity", "message", "path", "unit", "line", "column"}]}
 
-With --check-files the manifest is also compared with the directory it is
-in: every unit path, every declared content_hash and size_bytes, and the
-signature file beside the manifest (its form; "dkcp verify" checks the
-signature). Unit paths are relative to the directory of the manifest, and no
-read leaves that directory, also not through a symbolic link. --root names a
-directory above it: the manifest must then be inside that directory. A file
-that no unit names is not reported.
+--check-files also compares the manifest with the files in its directory: every unit
+path, every declared content_hash and size_bytes, and the format of the signature
+file ("dkcp verify" verifies the signature). Unit paths are relative to the
+directory of the manifest. No file outside that directory is read, also not through
+a symbolic link. --root sets a parent directory that contains the manifest. Files
+without a unit are not reported; run "dkcp check".
 
-The summary line then says "files checked", and the JSON output has the
-member "file_checks": "complete", "partial" or "not_run". It is "not_run"
-when the file could not be read as a manifest. The work has limits. When one
-is reached and no error was found, the question is not answered: the verdict
-is "incomplete", with the code file_checks_skipped and exit code 2, never
-"valid". An error that was found is an error whatever was left out.
+The summary line then contains "files checked", and the JSON output has the field
+"file_checks": "complete", "partial" or "not_run". The value is "not_run" if the
+file cannot be parsed as a manifest. If a limit was reached and no error was found,
+the verdict is "incomplete", with the code file_checks_skipped and exit code 2. If
+an error was found, the verdict is "invalid".
 
 `
 
@@ -71,15 +68,15 @@ is "incomplete", with the code file_checks_skipped and exit code 2, never
 func newValidateCommand(now func() time.Time) *Command {
 	return &Command{
 		Name:    "validate",
-		Summary: "Validate a manifest against the rules of the specification.",
+		Summary: "Validate a manifest against the KCP specification.",
 		Usage:   "[--strict] [--json] [--max-diagnostics <n>] [--now <time>] [knowledge.yaml]\n       dkcp validate --check-files [--root <dir>] [--max-dir-entries <n>] [--max-hash-bytes <n>] [--max-hash-entries <n>] [--max-file-bytes <n>] [--max-unit-entries <n>] [flags] [knowledge.yaml]",
 		Run: func(app *App, fs *flag.FlagSet, args []string) int {
-			strict := fs.Bool("strict", false, "fail on a warning too, and raise to an error the warnings for input that breaks a MUST of the specification (a duplicate unit id, an id or alias outside its pattern, a trigger list over its limits)")
+			strict := fs.Bool("strict", false, "treat warnings as failures. Violations of a MUST rule become errors (duplicate unit id, invalid id or alias, trigger list over its limits)")
 			asJSON := fs.Bool("json", false, "print one JSON document")
-			maxDiags := fs.Int("max-diagnostics", validate.DefaultMaxDiagnostics, "the most diagnostics listed, the notice of what is left out included; at least 2, and 3 with --check-files. The errors are listed first. The counts and the verdict do not depend on it")
-			nowFlag := fs.String("now", "", "the `time` validity windows are judged against, in RFC 3339 (2026-12-01T08:00:00Z); default: the current time")
+			maxDiags := fs.Int("max-diagnostics", validate.DefaultMaxDiagnostics, "maximum number of listed diagnostics, including the truncation notice; at least 2, or 3 with --check-files. Errors have priority. Counts and verdict are not affected")
+			nowFlag := fs.String("now", "", "evaluation `time` for validity windows, in RFC 3339, such as 2026-12-01T08:00:00Z (default: the current time)")
 			checkFiles := fs.Bool("check-files", false, "compare the manifest with the files in its directory")
-			rootDir := fs.String("root", "", "with --check-files: the `directory` that holds the manifest, directly or below it (default: the directory of the manifest)")
+			rootDir := fs.String("root", "", "with --check-files: root `directory` that contains the manifest (default: the directory of the manifest)")
 			// A limit has a flag when a real project can meet it, because the
 			// answer is then "incomplete" until it is raised: the size of a
 			// directory and the amount of hashed content are the project's, not
@@ -88,12 +85,12 @@ func newValidateCommand(now func() time.Time) *Command {
 			// The limit on one file has one too, although content over it is an
 			// error here and not a skipped check: "dkcp sync" can write the hash
 			// of a larger file, and it has to verify.
-			maxDirEntries := fs.Int("max-dir-entries", validate.DefaultMaxDirEntries, "with --check-files: the most directory entries listed. Raise it for a unit in a very large directory")
+			maxDirEntries := fs.Int("max-dir-entries", validate.DefaultMaxDirEntries, "with --check-files: maximum number of listed directory entries")
 			budget := budgetFlags(fs, "with --check-files: ")
 			maxFile := maxFileFlag(fs, "with --check-files: ")
 			withHelp(fs, validateHelp+exitCodesHelp(
-				"the manifest is valid; with --check-files, and every file was checked",
-				"the manifest is invalid: it has an error (a file over the size limit is one), or with --strict a warning"))
+				"the manifest is valid; with --check-files, all files were checked",
+				"the manifest is invalid: it has an error, or a warning with --strict"))
 			positional, exit, stop := app.parseInterleaved(fs, args)
 			if stop {
 				return exit
@@ -102,7 +99,7 @@ func newValidateCommand(now func() time.Time) *Command {
 			path := defaultManifest
 			switch {
 			case len(positional) > 1:
-				return app.fail("validate", *asJSON, refuse(ExitUsage, CodeUsage, "one manifest at most, got %d", len(positional)))
+				return app.fail("validate", *asJSON, refuse(ExitUsage, CodeUsage, "at most one manifest is allowed, got %d", len(positional)))
 			case len(positional) == 1:
 				path = positional[0]
 			}
@@ -116,11 +113,11 @@ func newValidateCommand(now func() time.Time) *Command {
 			case *maxDiags < minDiags:
 				return app.fail("validate", *asJSON, refuse(ExitUsage, CodeUsage, "--max-diagnostics must be at least %d", minDiags))
 			case !*checkFiles && (set["root"] || set["max-dir-entries"] || set["max-hash-bytes"] || set["max-hash-entries"] || set["max-file-bytes"] || set["max-unit-entries"]):
-				return app.fail("validate", *asJSON, refuse(ExitUsage, CodeUsage, "--root, --max-dir-entries, --max-hash-bytes, --max-hash-entries, --max-file-bytes and --max-unit-entries need --check-files"))
+				return app.fail("validate", *asJSON, refuse(ExitUsage, CodeUsage, "--root, --max-dir-entries, --max-hash-bytes, --max-hash-entries, --max-file-bytes and --max-unit-entries require --check-files"))
 			case set["root"] && *rootDir == "":
-				return app.fail("validate", *asJSON, refuse(ExitUsage, CodeUsage, "--root is empty; leave it out for the directory of the manifest"))
+				return app.fail("validate", *asJSON, refuse(ExitUsage, CodeUsage, "--root is empty; omit it to use the directory of the manifest"))
 			case set["now"] && *nowFlag == "":
-				return app.fail("validate", *asJSON, refuse(ExitUsage, CodeUsage, "--now is empty; leave it out to judge by the current time"))
+				return app.fail("validate", *asJSON, refuse(ExitUsage, CodeUsage, "--now is empty; omit it to use the current time"))
 			}
 			limits, r := fileLimits(*maxDirEntries, budget, maxFile)
 			if r != nil {
@@ -180,10 +177,10 @@ func newValidateCommand(now func() time.Time) *Command {
 				writeDiagnostics(app.err(), path, c.diags)
 				if !all {
 					return app.fail("validate", false, refuse(exit, string(diag.DiagnosticsTruncated),
-						"%s: no error found, and there is more than the %d findings that are examined (%s)", path, maxFindings, tally))
+						"%s: no error found, but the number of findings exceeds the limit of %d (%s)", path, maxFindings, tally))
 				}
 				return app.fail("validate", false, refuse(exit, string(diag.FileChecksSkipped),
-					"%s: no error found, and not every file was checked (%s)", path, tally))
+					"%s: no error found, but not all files were checked (%s)", path, tally))
 			}
 			writeDiagnostics(app.out(), path, c.diags)
 			app.outf("%s: %s%s (%s)\n", path, verdict, trusted(fileChecksText[files]), tally)
@@ -212,7 +209,7 @@ const (
 var fileChecksText = map[string]string{
 	fileChecksOff:      "",
 	fileChecksComplete: ", files checked",
-	fileChecksPartial:  ", files checked in part",
+	fileChecksPartial:  ", files partially checked",
 	fileChecksNotRun:   ", files not checked",
 }
 

@@ -8,4 +8,4 @@ terms: "2024"
    until:         2024-12-31
    superseded by: deploy-runbook
 
-left out: 4 no_match, 1 deprecated; --show-excluded lists them
+excluded: 4 no_match, 1 deprecated; --show-excluded lists them

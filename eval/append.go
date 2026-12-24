@@ -10,8 +10,8 @@ import (
 
 // emptyFile is a file without a case, which [Append] starts from when there is
 // no file yet.
-const emptyFile = `# The questions that "dkcp eval" asks of the manifest, and the units that should answer them.
-# x-dkcp-review marks a case that a model wrote and no person has confirmed. To confirm a case, delete that line.
+const emptyFile = `# Test cases of "dkcp eval": queries and their correct units.
+# x-dkcp-review marks an unreviewed test case that an LLM generated. After the review, delete that line.
 cases: []
 `
 
@@ -79,7 +79,7 @@ func Append(data []byte, cases []Case) ([]byte, *Suite, error) {
 		}
 	}
 	if err != nil {
-		return nil, nil, notEditable("the cases cannot be added to the file: %v", err)
+		return nil, nil, notEditable("the test cases cannot be added to the file: %v", err)
 	}
 	got, ds := Parse(out)
 	if got == nil {
@@ -87,7 +87,7 @@ func Append(data []byte, cases []Case) ([]byte, *Suite, error) {
 	}
 	want = &Suite{Cases: append(want.Cases[:len(want.Cases):len(want.Cases)], cases...)}
 	if !reflect.DeepEqual(plain(got), plain(want)) {
-		return nil, nil, notEditable("the file with the new cases does not read as the cases it should have")
+		return nil, nil, notEditable("the file with the new test cases does not parse to the expected test cases")
 	}
 	return out, got, nil
 }

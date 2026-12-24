@@ -42,7 +42,7 @@ $ dkcp index --dry-run
 knowledge.yaml: unit docs-api (docs/api.md): would send
 knowledge.yaml: unit docs-deploy (docs/deploy.md): would send
 knowledge.yaml: unit docs-rollback (docs/rollback.md): would send
-knowledge.yaml: a dry run; 1 call with 339 bytes would be sent to openai_compatible at http://localhost:8099/v1, model test-embedding
+knowledge.yaml: dry run: 1 call with 339 bytes would be sent to openai_compatible at http://localhost:8099/v1, model test-embedding
 ```
 
 `dkcp index --write` stores the embeddings in `.kcp/index/`, one file per provider and model. Add this directory to
@@ -54,7 +54,7 @@ Keyword search returns no result for this query, because the manifest contains n
 
 ```console
 $ dkcp query "revert yesterday's change"
-knowledge.yaml: none of 3 units answers the query, scorer guarded [no_results]
+knowledge.yaml: 0 results from 3 units, scorer guarded [no_results]
 ...
 ```
 
@@ -62,12 +62,12 @@ The `hybrid` output below is from a local test server with fixed embeddings. It 
 
 ```console
 $ dkcp query --scorer hybrid "revert yesterday's change"
-dkcp query: sending the question to openai_compatible at http://localhost:8099/v1, model test-embedding
+dkcp query: sending the query to openai_compatible at http://localhost:8099/v1, model test-embedding
 ...
 1. docs-rollback (score 16393442)
    path:          docs/rollback.md
    matched:       semantic
-   ranks:         none by words, 1 by similarity (0.949)
+   ranks:         keyword none, semantic 1 (0.949)
    tokens:        49
 ...
 ```

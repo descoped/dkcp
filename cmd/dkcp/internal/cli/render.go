@@ -29,72 +29,69 @@ import (
 	"github.com/descoped/dkcp/validate"
 )
 
-const renderHelp = `The render is what an agent reads in place of the manifest (SPEC §16): the
-fields of the render schema and no others, every text checked, and for each
-unit whether its content may be loaded into standing context. No model and
-no network connection is used. The same files and flags give the same bytes.
+const renderHelp = `Writes the trusted render of a manifest (SPEC 16): a validated version for agents.
+It contains only the fields of the render schema, with every text checked, and
+states for each unit whether its content may be loaded into standing context
+(load_eligible). The render is deterministic and uses no LLM and no network.
 
-The trust tier comes from the signature envelope beside the manifest, the
+The trust tier is evaluated from the signature envelope beside the manifest, the
 allowlist and the origin:
 
-  --allowlist  your own list of trusted keys. The default is
-               ~/.kcp/trusted-keys.yaml, when that file exists. A file inside
-               the directory of the manifest, or inside --root, is refused:
-               a repository cannot say who is trusted. Only these directories
-               are looked at, so do not name a file from another place in the
-               same repository.
-  --origin     where the manifest was loaded from, as you know it, such as
-               github.com/acme/handbook or the URL of a git remote. Without it
-               the origin is unknown: no key with a scope gives the tier
-               trusted, and no scope can demand a signature.
+  --allowlist  file with trusted public keys. The default is
+               ~/.kcp/trusted-keys.yaml, if it exists. A file inside the directory
+               of the manifest, or inside --root, is refused, because a repository
+               must not define its own trusted keys. Other directories are not
+               checked, so do not use a file from the same repository.
+  --origin     location that the manifest was loaded from, such as
+               github.com/acme/handbook or the URL of a git remote. Without it, the
+               origin is unknown: a key with a scope cannot give the tier trusted,
+               and no scope can require a signature.
 
-An older manifest with a valid signature still verifies. With --rollback-check
-the command remembers the version and the updated date of the newest signed
-manifest it accepted, for each origin, key and project, and refuses an older
-one (rollback_suspected). The memory is ~/.kcp/dkcp-trust-state.db, or the file
-that $DKCP_TRUST_STATE names; setting that variable turns the check on, here
-and in dkcp mcp. A signed manifest without --origin, or without a version and a
-date, cannot be checked and is not above the tier known. A state that cannot be
-read or written stops the command. A manifest counts as accepted when its
-signature and the trust rules accept it, also with --check, and when the render
-then stops at a limit. When a publisher went back to an older
-manifest on purpose, --accept-rollback with the digest of that manifest sets
-the memory back to it. That run needs --origin; dkcp mcp, which can read the
-origin from the checkout, uses the same memory.
+Rollback protection: an outdated manifest with a valid signature still passes
+verification. With --rollback-check, the command stores the version and the updated
+date of the newest accepted signed manifest per origin, key and project, and
+refuses an older one (rollback_suspected). The database is
+~/.kcp/dkcp-trust-state.db, or the file in $DKCP_TRUST_STATE. That variable also
+enables rollback protection, here and in "dkcp mcp". A signed manifest cannot be
+checked without --origin, or if it has neither version nor updated; its tier is
+then at most known. If the database cannot be read or written, the command fails.
+A manifest counts as accepted if its signature and the trust rules accept it, also
+with --check and if the render then exceeds a limit. If a publisher intentionally
+reverted to an older manifest, --accept-rollback with the digest of that manifest
+resets the stored version. That run requires --origin. "dkcp mcp" uses the same
+database and can detect the origin from the checkout.
 
-At the tier failed nothing is rendered and no file is written; a file that
-an earlier render wrote stays as it is. A unit has load_eligible: true only
-in a trusted manifest, and only when nothing prevents it: its kind,
-its content hash, its validity window, a successor, deprecated, a sensitivity
-nobody cleared, a text held back for review, or its author: a unit that no
-agent may read, that a person must approve first, or that has a processing
-restriction such as no-external-llm. Any other unit is a pointer, and
-the output counts the pointers by reason.
+A manifest with the tier failed is refused: no render is written, and an existing
+output file is not changed. A unit has load_eligible: true only if the tier is
+trusted and none of these conditions applies:
 
-Without --as-of a unit with a validity window is a pointer, because the
-render never reads the clock. Without --sensitivity-max a unit marked
-confidential or restricted is a pointer; with it, a unit above the level is
-left out as a whole. A unit that needs the approval of a person is a pointer
-unless --approved-unit names it. No flag clears a processing restriction,
-because nobody knows where a render will be read.
+  - a kind that cannot be loaded, or a deprecated or superseded unit
+  - a content hash that does not match the content
+  - outside the validity window, or a validity window without --as-of
+  - sensitivity confidential or restricted without --sensitivity-max
+  - a quarantined text
+  - denied read access, or a required approval without --approved-unit
+  - a processing restriction, such as no-external-llm. No flag overrides it
+  - an included manifest without a verified manifest_hash
 
-A manifest that includes others is rendered with their units. Each included
-manifest must lie below the directory of the manifest, or below --root. A unit
-of an include without a verified pin is a pointer.
+Every other unit is a pointer. The report of --json counts the pointers by reason.
+With --sensitivity-max, units above the level are excluded.
 
-The content of a unit with a content_hash is read to verify the hash. When the
-units together need more than --max-hash-bytes or --max-hash-entries allow,
-nothing is rendered, with render_hash_budget_exceeded and exit code 2.
+If a manifest includes others, their units are part of the render. Included
+manifests must be inside the directory of the manifest, or inside --root.
 
-With --usage-log each render is one row in the local usage database that
-dkcp stats reads: when it ran, the name and the digest of the manifest, its
-origin and tier, the four counters, and the place and the reason of each field
-held back. No text of the manifest is stored. A manifest refused with the tier
-failed is recorded too. A log that cannot be written gives a warning and
-changes nothing else.
+The content of a unit with a content_hash is read to verify the hash. If the units
+exceed --max-hash-bytes or --max-hash-entries, no render is written and the exit
+code is 2 (render_hash_budget_exceeded).
 
-With --check nothing is written: the render is compared with a file, byte for
-byte. With --json the command prints a report in place of the render.
+--usage-log records each render in the local usage database of "dkcp stats": time,
+file name and digest of the manifest, origin, tier, four counters, and the path and
+reason of each quarantined field. No text of the manifest is stored. A manifest
+that is refused with the tier failed is also recorded. If the log cannot be
+written, the command prints a warning and continues.
+
+--check writes nothing and compares the render with a file, byte for byte. --json
+prints a report instead of the render.
 
 `
 
@@ -148,31 +145,31 @@ func renderCommand() *Command { return newRenderCommand(time.Now) }
 func newRenderCommand(now func() time.Time) *Command {
 	return &Command{
 		Name:    "render",
-		Summary: "Write the trusted render of a manifest: a checked version for agents.",
+		Summary: "Write the trusted render of a manifest, a validated version for agents.",
 		Usage:   "[--allowlist <file>] [--origin <origin>] [--as-of <date>] [--rollback-check] [--out <file> | --check <file>] [--json] [flags] [knowledge.yaml]",
 		Run:     func(app *App, flags *flag.FlagSet, args []string) int { return runRender(app, now, flags, args) },
 	}
 }
 
 func runRender(app *App, now func() time.Time, flags *flag.FlagSet, args []string) int {
-	allowlistFile := flags.String("allowlist", "", "the allowlist `file` with the keys you trust (default: ~/.kcp/trusted-keys.yaml, when it exists)")
-	origin := flags.String("origin", "", "the `origin` the manifest was loaded from")
-	asOf := flags.String("as-of", "", "the `date` (YYYY-MM-DD) or RFC 3339 time that validity windows are judged at")
-	sensitivity := flags.String("sensitivity-max", "", "leave out units above this `level`: public, internal, confidential or restricted. A unit whose level is not known is left out too")
-	hashes := flags.Bool("require-unit-hashes", false, "make a verified content_hash a condition of load_eligible: true")
+	allowlistFile := flags.String("allowlist", "", "allowlist `file` with trusted public keys (default: ~/.kcp/trusted-keys.yaml, if it exists)")
+	origin := flags.String("origin", "", "`origin` of the manifest, such as github.com/acme/handbook")
+	asOf := flags.String("as-of", "", "evaluation `date` (YYYY-MM-DD) or RFC 3339 time for validity windows")
+	sensitivity := flags.String("sensitivity-max", "", "exclude units above this sensitivity `level`: public, internal, confidential or restricted. Units with an unknown level are also excluded")
+	hashes := flags.Bool("require-unit-hashes", false, "require a verified content_hash for load_eligible: true")
 	var approved listFlag
-	flags.Var(&approved, "approved-unit", "the `id` of a unit that a person approved for the agents that read this render; may be repeated")
-	rollback := flags.Bool("rollback-check", false, "refuse a signed manifest that is older than one accepted before, and remember this one (default: on when $"+truststate.EnvPath+" is set)")
-	acceptRollback := flags.String("accept-rollback", "", "with the rollback check: accept the manifest with this `digest` (sha256:<hex>) although it is older, and remember it as the newest")
-	usageLog := flags.Bool("usage-log", false, "record the render in the local usage database that dkcp stats reads (default: on when $"+usage.EnvPath+" is set, which also names the file; else ~/.kcp/usage.db)")
-	rootDir := flags.String("root", "", "the `directory` that holds the manifest and the manifests it includes (default: the directory of the manifest)")
-	outFile := flags.String("out", "", "write the render to this `file` (default: standard output)")
-	checkFile := flags.String("check", "", "compare the render with this `file` and exit with 1 when it differs")
-	asJSON := flags.Bool("json", false, "print a report of the render as one JSON document, not the render")
+	flags.Var(&approved, "approved-unit", "`id` of a unit that is approved for the agents that read this render; repeatable")
+	rollback := flags.Bool("rollback-check", false, "enable rollback protection: refuse a signed manifest that is older than the newest accepted one (default: enabled if $"+truststate.EnvPath+" is set)")
+	acceptRollback := flags.String("accept-rollback", "", "with rollback protection: accept the older manifest with this `digest` (sha256:<hex>) and store it as the newest")
+	usageLog := flags.Bool("usage-log", false, "record the render in the usage database (default: enabled if $"+usage.EnvPath+" is set). The database is the file in $"+usage.EnvPath+", or ~/.kcp/usage.db")
+	rootDir := flags.String("root", "", "root `directory` that contains the manifest and its included manifests (default: the directory of the manifest)")
+	outFile := flags.String("out", "", "output `file` for the render (default: standard output)")
+	checkFile := flags.String("check", "", "compare the render with this `file`; exit code 1 if it differs")
+	asJSON := flags.Bool("json", false, "print a report as one JSON document instead of the render")
 	budget, oneUnit := budgetFlags(flags, ""), maxFileFlag(flags, "")
 	withHelp(flags, renderHelp+exitCodesHelp(
-		"the render was written; with --check, the file is the render",
-		"the manifest is refused: its trust tier is failed, it cannot be read, or an include does not match its pin; with --check also: the file differs"))
+		"the render was written; with --check, the file matches the render",
+		"the manifest is refused: its trust tier is failed, it cannot be parsed, or an include does not\n     match its manifest_hash; with --check also: the file differs"))
 	positional, exit, stop := app.parseInterleaved(flags, args)
 	if stop {
 		return exit
@@ -183,18 +180,18 @@ func runRender(app *App, now func() time.Time, flags *flag.FlagSet, args []strin
 	path := defaultManifest
 	switch {
 	case len(positional) > 1:
-		return fail(refuse(ExitUsage, CodeUsage, "one manifest at most, got %d", len(positional)))
+		return fail(refuse(ExitUsage, CodeUsage, "at most one manifest is allowed, got %d", len(positional)))
 	case len(positional) == 1:
 		path = positional[0]
 	}
 	for _, name := range []string{"allowlist", "origin", "as-of", "sensitivity-max", "root", "out", "check", "accept-rollback"} {
 		if set[name] && flags.Lookup(name).Value.String() == "" {
-			return fail(refuse(ExitUsage, CodeUsage, "--%s is empty", name))
+			return fail(refuse(ExitUsage, CodeUsage, "--%s is empty; set a value or omit the flag", name))
 		}
 	}
 	switch {
 	case set["out"] && set["check"]:
-		return fail(refuse(ExitUsage, CodeUsage, "--out and --check exclude each other"))
+		return fail(refuse(ExitUsage, CodeUsage, "--out and --check are mutually exclusive"))
 	case sameTarget(*outFile, path) || sameTarget(*outFile, path+".sig"):
 		return fail(refuse(ExitUsage, CodeUsage, "--out names the manifest or its signature envelope"))
 	case set["allowlist"] && sameTarget(*outFile, *allowlistFile):
@@ -212,7 +209,7 @@ func runRender(app *App, now func() time.Time, flags *flag.FlagSet, args []strin
 	var accepted integrity.Digest
 	if set["accept-rollback"] {
 		if !checkRollback {
-			return fail(refuse(ExitUsage, CodeUsage, "--accept-rollback needs --rollback-check"))
+			return fail(refuse(ExitUsage, CodeUsage, "--accept-rollback requires --rollback-check"))
 		}
 		algorithm, value, _ := strings.Cut(*acceptRollback, ":")
 		var err error
@@ -234,7 +231,7 @@ func runRender(app *App, now func() time.Time, flags *flag.FlagSet, args []strin
 	}
 	// The digest names the bytes that a person looked at. Without it the flag would accept whatever is there now.
 	if digest := truststate.Digest(data); set["accept-rollback"] && accepted.String() != digest {
-		return fail(refuse(ExitFindings, CodeRollbackAcceptMismatch, "%s has the digest %s and not the one of --accept-rollback, %s", path, digest, accepted))
+		return fail(refuse(ExitFindings, CodeRollbackAcceptMismatch, "%s has the digest %s, but --accept-rollback is %s", path, digest, accepted))
 	}
 	root, name, r := openManifestRoot(path, *rootDir)
 	if r != nil {
@@ -249,14 +246,14 @@ func runRender(app *App, now func() time.Time, flags *flag.FlagSet, args []strin
 	// Without the time, because a render reads no clock.
 	checked := checkManifest(data, validate.Options{})
 	if checked.m == nil || !checked.ruled {
-		return fail(refuse(ExitFindings, CodeManifestInvalid, "%s cannot be read as a manifest: %s", path, firstError(checked.diags)))
+		return fail(refuse(ExitFindings, CodeManifestInvalid, "%s cannot be parsed as a manifest: %s", path, firstError(checked.diags)))
 	}
 	var warnings []renderWarning
 	warn := func(code, format string, args ...any) {
 		warnings = append(warnings, renderWarning{Code: code, Message: fmt.Sprintf(format, args...)})
 	}
 	if n := countSeverities(checked.diags).Error; n > 0 {
-		warn(CodeManifestInvalid, "%s is invalid (%s); see dkcp validate", path, plural(n, "error"))
+		warn(CodeManifestInvalid, "%s is invalid (%s); run \"dkcp validate\" for the diagnostics", path, plural(n, "error"))
 	}
 
 	ctx, cancel := interruptContext()
@@ -270,7 +267,7 @@ func runRender(app *App, now func() time.Time, flags *flag.FlagSet, args []strin
 			outcome, err = store.Decide(ctx, root.Name(), judged, set["accept-rollback"])
 		}
 		if err != nil {
-			return fail(refuse(ExitUsage, string(truststate.CodeOf(err)), "%s is not judged: %v", path, err))
+			return fail(refuse(ExitUsage, string(truststate.CodeOf(err)), "%s: rollback protection failed: %v", path, err))
 		}
 		if outcome.Created {
 			warn(string(truststate.CodeCreated), "%s", outcome.CreatedText(store))
@@ -351,9 +348,9 @@ func runRender(app *App, now func() time.Time, flags *flag.FlagSet, args []strin
 	}
 	switch {
 	case report.Verdict == verdictDifferent:
-		app.outf("%s: not the render of %s; the first difference is in line %d [%s]\n", *checkFile, path, line, CodeRenderDiffers)
+		app.outf("%s: differs from the render of %s; first difference in line %d [%s]\n", *checkFile, path, line, CodeRenderDiffers)
 	case report.Verdict == verdictSame:
-		app.outf("%s: the render of %s\n", *checkFile, path)
+		app.outf("%s: matches the render of %s\n", *checkFile, path)
 	case set["out"]:
 		eligible := 0
 		for _, u := range result.Units {
@@ -361,7 +358,7 @@ func runRender(app *App, now func() time.Time, flags *flag.FlagSet, args []strin
 				eligible++
 			}
 		}
-		app.outf("%s: rendered from %s, tier %s, %s, %d load eligible, %s dropped, %s quarantined\n", *outFile, path, decision.Tier,
+		app.outf("%s: rendered from %s, tier %s, %s, %d load-eligible, %s dropped, %s quarantined\n", *outFile, path, decision.Tier,
 			plural(len(result.Units), "unit"), eligible, plural(result.Stats.Dropped, "field"), plural(result.Stats.Quarantined, "field"))
 	default:
 		// The renderer wrote every value of the manifest in quotes and with escapes.
@@ -411,7 +408,7 @@ func recordRender(app *App, at time.Time, name string, data []byte, d trust.Deci
 		}
 	}
 	if err != nil {
-		app.warn("render", string(usage.CodeOf(err)), "the render is not in the usage log: %v", err)
+		app.warn("render", string(usage.CodeOf(err)), "the render was not recorded in the usage log: %v", err)
 	}
 }
 
@@ -432,7 +429,7 @@ func renderRefusal(path string, data []byte, d trust.Decision, err error) *refus
 		if advice != "" {
 			advice = ". " + advice
 		}
-		return refuse(ExitFindings, string(e.Code), "%s is refused and nothing is rendered: %s (%s)%s", path, d.Detail, strings.Join(reasons, ", "), advice)
+		return refuse(ExitFindings, string(e.Code), "%s is refused, no render was written: %s (%s)%s", path, d.Detail, strings.Join(reasons, ", "), advice)
 	case diag.RenderHashBudgetExceeded:
 		return refuse(ExitUsage, string(e.Code), "%s: %s; raise %s or %s", path, e.Detail, budgetFlag(integrity.LimitBytes), budgetFlag(integrity.LimitEntries))
 	case diag.RenderManifestInvalid:
@@ -455,7 +452,7 @@ func outputTarget(out, path, root string, m *manifest.Manifest, composition *com
 	inUnit := func(path string, m *manifest.Manifest) *refusal {
 		if unit, inside := hashedUnitAt(path, m, out); inside {
 			return refuse(ExitUsage, CodeOutputInHashedUnit,
-				"the output file %s is in the content of unit %s, which declares a content_hash: writing it would make that hash wrong; give another place with --out", out, unit)
+				"the output file %s is inside the content of unit %s, which has a content_hash; writing it would invalidate the hash. Set another path with --out", out, unit)
 		}
 		return nil
 	}
@@ -489,7 +486,7 @@ func firstError(ds []diag.Diagnostic) string {
 			return string(d.Code) + ": " + d.Message
 		}
 	}
-	return "no reason is known"
+	return "unknown error"
 }
 
 // originFlag reads the --origin flag: the URL of a git remote or of a fetch, or an origin in its normal form. What
@@ -538,7 +535,7 @@ func readAllowlist(file, root string) (trust.Allowlist, string, *refusal) {
 	defer dir.Close()
 	allowlist, ds := trust.ReadAllowlist(dir, filepath.Base(file))
 	if !allowlist.Valid() {
-		return trust.Allowlist{}, "", refuse(ExitUsage, string(allowlist.InvalidCode()), "%s is refused: %s", file, firstError(ds))
+		return trust.Allowlist{}, "", refuse(ExitUsage, string(allowlist.InvalidCode()), "the allowlist %s is invalid: %s", file, firstError(ds))
 	}
 	return allowlist, filepath.Base(file), nil
 }
@@ -549,7 +546,7 @@ func allowlistOutside(file, real, root string) *refusal {
 	for _, place := range []string{file, real} {
 		if _, err := composed.Below(root, filepath.Dir(place)); err == nil {
 			return refuse(ExitUsage, CodeAllowlistInManifestTree,
-				"the allowlist %s is inside the directory of the manifest; keep it in a directory of your own", file)
+				"the allowlist %s is inside the directory of the manifest; store it outside the repository", file)
 		} else if !errors.Is(err, composed.ErrOutsideRoot) {
 			return rootRefusal(err)
 		}

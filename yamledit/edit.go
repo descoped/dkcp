@@ -237,7 +237,7 @@ func (f *File) planReplace(n *yaml.Node, v Value) (*plan, *Error) {
 	case n.Kind == yaml.AliasNode:
 		return nil, refuse(CodeAlias, "the node is an alias")
 	case f.hasAnchor(n):
-		return nil, refuse(CodeAnchored, "the node is anchored, or holds an anchored node")
+		return nil, refuse(CodeAnchored, "the node is anchored, or contains an anchored node")
 	case in.err != nil:
 		return nil, in.err
 	case n.Style&yaml.TaggedStyle != 0:
@@ -871,7 +871,7 @@ func (f *File) planDelete(n *yaml.Node) (*plan, *Error) {
 	ki := f.info[key]
 	switch {
 	case f.hasAnchor(key) || f.hasAnchor(n):
-		return nil, refuse(CodeAnchored, "the entry holds an anchored node")
+		return nil, refuse(CodeAnchored, "the entry contains an anchored node")
 	case ki.err != nil:
 		return nil, ki.err
 	case in.err != nil:
@@ -1138,7 +1138,7 @@ func (f *File) planDeleteItem(n *yaml.Node) (*plan, *Error) {
 	si := f.info[s]
 	switch {
 	case f.hasAnchor(n):
-		return nil, refuse(CodeAnchored, "the item holds an anchored node")
+		return nil, refuse(CodeAnchored, "the item contains an anchored node")
 	case in.err != nil:
 		return nil, in.err
 	case si.err != nil:

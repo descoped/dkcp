@@ -6,10 +6,10 @@ knowledge.yaml: unit guide: x-dkcp-review: scaffold -> draft [tuned]
 knowledge.yaml: root: updated: (none) -> 2026-12-24 [manifest_changed]
 
 .kcp/eval.yaml, scorer guarded
-  tuning part, 1 case: hit rate at 1 0.000 -> 1.000, at 3 0.000 -> 1.000, mean reciprocal rank 0.000 -> 1.000, unwanted units in 0 -> 0
-  held out, 1 case: hit rate at 1 0.000 -> 1.000, at 3 0.000 -> 1.000, mean reciprocal rank 0.000 -> 1.000, unwanted units in 0 -> 0
-  held out, in no request: kept-back
+  tuning set, 1 case: hit rate at 1 0.000 -> 1.000, at 3 0.000 -> 1.000, mean reciprocal rank 0.000 -> 1.000, unwanted units in 0 -> 0
+  held-out set, 1 case: hit rate at 1 0.000 -> 1.000, at 3 0.000 -> 1.000, mean reciprocal rank 0.000 -> 1.000, unwanted units in 0 -> 0
+  held out, not sent: kept-back
   shown: rank none -> 1
   kept-back (held out): rank none -> 1
 
-knowledge.yaml: 5 changes written; read each unit, then run "dkcp accept"
+knowledge.yaml: 5 changes written; review each unit, then run "dkcp accept"

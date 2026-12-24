@@ -59,7 +59,7 @@ func newDrafting(src []byte, now time.Time, drafts []Drafted, tuning bool) (*Pla
 	units := p.m.Units.Value()
 	for _, d := range drafts {
 		if d.Unit < 0 || d.Unit >= len(units) {
-			return nil, &Error{Code: diag.SyncResultInvalid, Detail: "a draft names no unit of the manifest"}
+			return nil, &Error{Code: diag.SyncResultInvalid, Detail: "a draft references an unknown unit"}
 		}
 		p.draftUnit(d.Unit, &units[d.Unit], &d.Fields, tuning)
 	}
@@ -83,7 +83,7 @@ func (p *planner) draftUnit(i int, u, draft *manifest.Unit, tuning bool) {
 		p.kept = append(p.kept, i)
 	}
 	if code, field, why := p.undraftable(i, u); code != "" {
-		leave(code, field, "%s; the unit was left as it is", why)
+		leave(code, field, "%s; the unit was not changed", why)
 		return
 	}
 
@@ -100,7 +100,7 @@ func (p *planner) draftUnit(i int, u, draft *manifest.Unit, tuning bool) {
 		w.text("scope", u.Scope, draft.Scope.Value())
 		audience, was := draft.Audience.Value(), u.Audience.Value()
 		if slices.Contains(unreadable, "audience") || !u.Audience.IsAbsent() && !subset(audience, was) {
-			keep("audience", listText(audience), "it adds a reader the unit does not name")
+			keep("audience", listText(audience), "it adds an audience that the unit does not declare")
 		} else {
 			w.list("audience", u.Audience, audience)
 		}
@@ -108,14 +108,14 @@ func (p *planner) draftUnit(i int, u, draft *manifest.Unit, tuning bool) {
 	}
 	w.list("triggers", u.Triggers, draft.Triggers.Value())
 	if u.NotForStrict.Or(!u.NotForStrict.IsAbsent()) && (slices.Contains(unreadable, "not_for") || !subset(u.NotFor.Value(), draft.NotFor.Value())) {
-		keep("not_for", listText(draft.NotFor.Value()), "with not_for_strict an entry keeps the unit out of results, and this removes one")
+		keep("not_for", listText(draft.NotFor.Value()), "it removes an entry, and with not_for_strict each entry excludes the unit from results")
 	} else {
 		w.list("not_for", u.NotFor, draft.NotFor.Value())
 	}
 	switch kind := draft.Kind.Value(); {
 	case tuning || kind == "" || kind == u.KindOrDefault():
 	case u.Kind.IsInvalid() || !slices.Contains(draftKinds, u.KindOrDefault()) || !slices.Contains(draftKinds, kind):
-		keep("kind", kind, "only knowledge, schema and policy replace one another")
+		keep("kind", kind, "only the kinds knowledge, schema and policy are interchangeable")
 	default:
 		w.text("kind", u.Kind, kind)
 	}
@@ -134,11 +134,11 @@ func (p *planner) draftUnit(i int, u, draft *manifest.Unit, tuning bool) {
 func (p *planner) undraftable(i int, u *manifest.Unit) (code diag.Code, field, why string) {
 	marker, marked := Marker(u)
 	if marked && marker != ReviewScaffold && marker != ReviewDraft && marker != ReviewChanged {
-		return diag.SyncReviewMarkerUnknown, ReviewField, "the marker has a value that is not scaffold, draft or changed"
+		return diag.SyncReviewMarkerUnknown, ReviewField, "the review marker is not scaffold, draft or changed"
 	}
 	declared := p.hasDiscovery(i)
 	if declared && !p.draftedDiscovery(i) || !declared && p.m.EffectiveDiscovery(u).VerificationStatus.Value() == "deprecated" {
-		return diag.DraftDiscoveryKept, "discovery", "somebody said in discovery how far this unit can be trusted, and a draft would replace that"
+		return diag.DraftDiscoveryKept, "discovery", "the discovery block is not from a draft, and a draft would replace it"
 	}
 	return "", "", ""
 }

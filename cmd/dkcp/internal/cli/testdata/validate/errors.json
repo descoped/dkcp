@@ -11,7 +11,7 @@
     {
       "code": "project_missing",
       "severity": "error",
-      "message": "the project field is absent or empty",
+      "message": "the project field is missing or empty",
       "path": "project",
       "line": 1,
       "column": 1

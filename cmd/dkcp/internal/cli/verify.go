@@ -12,29 +12,31 @@ import (
 	"github.com/descoped/dkcp/signature"
 )
 
-const verifyHelp = `The envelope is checked against the exact bytes of the manifest file. For
-each signature in it the command prints the key id, the algorithm, the
-SHA-256 of the public key and whether the signature verified, with a stable
-reason code when it did not.
+const verifyHelp = `Verifies the signature envelope of a manifest against the exact bytes of the
+manifest file. For each signature, the output has the key id, the algorithm, the
+SHA-256 of the public key and the result, with a reason code if it is not verified.
 
-A signature counts as verified only when it is valid and its public key is
-one of the keys given with --key. A key file is one PEM block of type
-PUBLIC KEY ("dkcp keygen --public-out", "openssl pkey -pubout") or the
-base64 public_key string of an envelope on a line of its own. Get the key
-from its owner by a channel other than the envelope: the envelope carries
-the public key too, and a signature that is valid for the key beside it
-proves nothing about who signed.
+A signature is verified only if it is valid and its public key is one of the keys
+from --key. A key file contains one PEM block of type PUBLIC KEY ("dkcp keygen
+--public-out", "openssl pkey -pubout") or, on one line, the base64 public_key
+string of an envelope. Get the key from its owner, not from the envelope: a
+signature that is valid for the key in its own envelope does not authenticate the
+signer.
 
-The manifest is verified when the envelope is well formed, its top-level
-signature and every additional signature in an algorithm this build has are
-valid, and at least one of them is by a key given with --key. A key id is
-shown as the envelope claims it; a signature does not cover it.
+The manifest is verified if all these conditions are met:
 
-Without --key the command reports the structure of the envelope and gives
-no verdict. It never reports a trust tier: that depends on an allowlist and
-on the origin of the manifest, which this command does not read.
+  - the envelope is well-formed
+  - the top-level signature is valid, and so is every additional signature with an
+    algorithm that this build supports
+  - at least one of them uses a key from --key
 
-With --json the output is one JSON document:
+The key id is an unverified claim of the envelope: the signature does not cover it.
+
+Without --key, the command reports the structure of the envelope and gives no
+verdict. It never reports a trust tier, which also depends on the allowlist and the
+origin of the manifest; "dkcp render" does.
+
+With --json, the output is one JSON document:
 
   {"file": ..., "envelope": ..., "verdict": "verified", "not_verified" or "no_verdict",
    "reason": code, "rule": n, "message": ..., "keys_given": n, "hints": [...],
@@ -108,13 +110,13 @@ type signatureJSON struct {
 }
 
 func runVerify(app *App, fs *flag.FlagSet, args []string) int {
-	sig := fs.String("sig", "", "the envelope `file` (default: the manifest's name with \""+signature.EnvelopeSuffix+"\" added)")
+	sig := fs.String("sig", "", "envelope `file` (default: <manifest>"+signature.EnvelopeSuffix+")")
 	asJSON := fs.Bool("json", false, "print one JSON document")
 	var keyFiles listFlag
-	fs.Var(&keyFiles, "key", "a public key `file` a signature may be by; may be repeated")
+	fs.Var(&keyFiles, "key", "trusted public key `file`; repeatable")
 	withHelp(fs, verifyHelp+exitCodesHelp(
-		"verified: the envelope is valid and a signature is by a key given with --key",
-		"not verified (also: no envelope, a manifest or an envelope over its size limit), or no verdict because no --key was given"))
+		"verified: the envelope is valid, and a signature uses a key from --key",
+		"not verified (also: no envelope, or a manifest or an envelope over its size limit), or no verdict\n     because --key is not set"))
 	positional, exit, stop := app.parseInterleaved(fs, args)
 	if stop {
 		return exit
@@ -124,7 +126,7 @@ func runVerify(app *App, fs *flag.FlagSet, args []string) int {
 	path := defaultManifest
 	switch {
 	case len(positional) > 1:
-		return fail(refuse(ExitUsage, CodeUsage, "one manifest at most, got %d", len(positional)))
+		return fail(refuse(ExitUsage, CodeUsage, "at most one manifest is allowed, got %d", len(positional)))
 	case len(positional) == 1:
 		path = positional[0]
 	}
@@ -140,7 +142,7 @@ func runVerify(app *App, fs *flag.FlagSet, args []string) int {
 			return fail(r)
 		}
 		if over {
-			return fail(refuse(ExitUsage, CodeFileTooLarge, "%s is larger than %d bytes, the limit for a key file", file, maxKeyFileBytes))
+			return fail(refuse(ExitUsage, CodeFileTooLarge, "%s exceeds the key file limit of %d bytes", file, maxKeyFileBytes))
 		}
 		algorithm, encoded, err := signature.ParsePublicKeyFile(data)
 		if err != nil {
@@ -171,7 +173,7 @@ func runVerify(app *App, fs *flag.FlagSet, args []string) int {
 		// No envelope is another answer than a bad one, and it is not an
 		// error of the command: the manifest is not signed.
 		out.Verdict, out.Reason = verdictNotVerified, CodeEnvelopeMissing
-		out.Message = "there is no signature envelope at " + sigPath
+		out.Message = "no signature envelope at " + sigPath
 		return writeVerify(app, *asJSON, out)
 	}
 	// An envelope over the limit is passed on one byte too long, and the
@@ -219,7 +221,7 @@ func runVerify(app *App, fs *flag.FlagSet, args []string) int {
 		out.Verdict, out.Reason, out.Rule = verdictNotVerified, string(result.Reason), result.Rule
 		out.Message = withoutReason(result.Detail, result.Reason)
 		if result.Reason == signature.ReasonSignatureInvalid {
-			out.Message = "a signature is not valid for these manifest bytes: the manifest or the envelope changed after signing"
+			out.Message = "a signature is not valid for these manifest bytes; the manifest or the envelope was changed after signing"
 			// Version control with end-of-line conversion rewrites the
 			// signed bytes on checkout; nothing else in the result would
 			// name that cause.
@@ -229,16 +231,16 @@ func runVerify(app *App, fs *flag.FlagSet, args []string) int {
 		}
 	case len(keys) == 0:
 		out.Verdict, out.Reason = verdictNone, CodeNoKeyGiven
-		out.Message = "no --key was given; a signature that is valid for the key in its own envelope says nothing about who signed"
+		out.Message = "--key is not set; a signature that is valid for the key in its own envelope does not authenticate the signer"
 	case matched == 0:
 		out.Verdict, out.Reason = verdictNotVerified, CodeKeyNotMatched
-		out.Message = "the envelope is valid, and none of its signatures is by a key given with --key"
+		out.Message = "the envelope is valid, but no signature uses a key from --key"
 	default:
 		out.Verdict = verdictVerified
-		out.Message = fmt.Sprintf("%d of %s is by a key given with --key", matched, plural(len(out.Signatures), "signature"))
+		out.Message = fmt.Sprintf("%d of %s verified with a key from --key", matched, plural(len(out.Signatures), "signature"))
 	}
 	if result.SharedComponentKey() {
-		app.warn("verify", CodeSharedComponentKey, "two signatures of %s share a key or a component key, so one key counts twice", sigPath)
+		app.warn("verify", CodeSharedComponentKey, "two signatures of %s share a key or a component key and are not independent", sigPath)
 	}
 	return writeVerify(app, *asJSON, out)
 }
@@ -303,7 +305,7 @@ func writeVerify(app *App, asJSON bool, out verifyJSON) int {
 	app.outf("\n")
 	for _, hint := range out.Hints {
 		if hint == integrity.HintCRLFSuspected {
-			app.outf("%s: hint: the manifest has CRLF line endings; a checkout with end-of-line conversion changes the signed bytes [%s]\n",
+			app.outf("%s: hint: the manifest has CRLF line endings; line ending conversion on checkout changes the signed bytes [%s]\n",
 				printable(out.File), hint)
 		}
 	}

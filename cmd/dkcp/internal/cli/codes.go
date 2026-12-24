@@ -151,16 +151,15 @@ const (
 	// CodeCacheUnusable: the directory of the LLM response cache cannot be
 	// created or opened.
 	CodeCacheUnusable = "cache_unusable"
-	// CodeTuneTooFewCases: one of the two parts of the test cases of dkcp tune,
-	// the tuning part or the held-out part, has no case with expect. Without
-	// held-out cases the effect of tuning cannot be measured, so nothing was
-	// tuned.
+	// CodeTuneTooFewCases: the tuning set or the held-out set of dkcp tune has
+	// no test case with expect. Without held-out cases the effect of tuning
+	// cannot be measured, so nothing was tuned.
 	CodeTuneTooFewCases = "tune_too_few_cases"
 	// CodeTuneNoChange: the LLM proposed no other term for a unit, or none that
 	// may be written, so there was nothing to measure.
 	CodeTuneNoChange = "tune_no_change"
 	// CodeTuneNoGain: the proposed terms improve no test case of the tuning
-	// part. They were discarded.
+	// set. They were discarded.
 	CodeTuneNoGain = "tune_no_gain"
 	// CodeTuneCaseWorse: the proposed terms lower the rank of the named test
 	// case or remove its result. They were discarded.

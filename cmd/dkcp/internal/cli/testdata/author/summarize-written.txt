@@ -16,4 +16,4 @@ knowledge.yaml: unit guide-summary: discovery: (none) -> llm_inference [summariz
 knowledge.yaml: unit guide-summary: x-dkcp-review: (none) -> draft [summarized]
 knowledge.yaml: root: updated: (none) -> 2026-12-24 [manifest_changed]
 .kcp/summaries/guide.md: written
-knowledge.yaml: 13 changes written; read each unit, then run "dkcp accept"
+knowledge.yaml: 13 changes written; review each unit, then run "dkcp accept"

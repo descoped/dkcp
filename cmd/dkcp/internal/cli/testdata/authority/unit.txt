@@ -1,5 +1,5 @@
 knowledge.yaml: 1 unit reported
-dkcp enacts nothing and grants nothing: this is what the manifest declares, and a runtime decides
+read-only report of the declared permissions; the agent runtime must enforce them
 scale: observe < explain < suggest < prepare < commit
 root grant_ceiling bound by: "org", "task"
 

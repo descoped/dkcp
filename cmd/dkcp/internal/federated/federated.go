@@ -252,7 +252,7 @@ func judge(s *federation.Source, in Input) Source {
 // notChecked is what trust.Decide does with a manifest for which the rollback
 // check was asked for and cannot be made.
 func notChecked(d *trust.Decision) {
-	const detail = "the rollback check is not made for a declared manifest, so it cannot be told whether it is older than one seen before"
+	const detail = "rollback protection does not cover federated manifests, so an outdated version is not detected"
 	d.Rollback = trust.RecencyNotChecked
 	d.Warnings = append(d.Warnings, trust.Warning{Code: trust.WarningRollbackNotChecked, Detail: detail})
 	if d.Tier == trust.TierTrusted {

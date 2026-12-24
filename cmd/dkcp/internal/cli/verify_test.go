@@ -177,7 +177,7 @@ func TestVerifyWithoutAnEnvelope(t *testing.T) {
 		t.Errorf("exit %d, %+v", code, doc)
 	}
 	code, out, errOut := run(t, "verify", "--key", "key.pub")
-	if want := "knowledge.yaml: not verified: there is no signature envelope at knowledge.yaml.sig [envelope_missing]\n"; code != ExitFindings || out != want || errOut != "" {
+	if want := "knowledge.yaml: not verified: no signature envelope at knowledge.yaml.sig [envelope_missing]\n"; code != ExitFindings || out != want || errOut != "" {
 		t.Errorf("exit %d, stdout %q, stderr %q", code, out, errOut)
 	}
 }

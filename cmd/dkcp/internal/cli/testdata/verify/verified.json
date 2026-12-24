@@ -2,7 +2,7 @@
   "file": "knowledge.yaml",
   "envelope": "knowledge.yaml.sig",
   "verdict": "verified",
-  "message": "1 of 1 signature is by a key given with --key",
+  "message": "1 of 1 signature verified with a key from --key",
   "keys_given": 1,
   "signatures": [
     {

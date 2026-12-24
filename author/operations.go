@@ -312,9 +312,9 @@ func (c *Client) Review(ctx context.Context, in ReviewInput) (*Review, error) {
 			check.line("reason", review.Reason, MaxRationaleChars, true, false)
 			switch {
 			case review.Accurate && review.Draft != nil:
-				check.add(CodeInconsistent, "draft", "the fields are called accurate and a new draft is given")
+				check.add(CodeInconsistent, "draft", "accurate is true, but the response has a new draft")
 			case !review.Accurate && review.Draft == nil:
-				check.add(CodeInconsistent, "draft", "the fields are called inaccurate and no new draft is given")
+				check.add(CodeInconsistent, "draft", "accurate is false, but the response has no new draft")
 			case review.Draft != nil:
 				check.draft("draft.", review.Draft, around)
 			}

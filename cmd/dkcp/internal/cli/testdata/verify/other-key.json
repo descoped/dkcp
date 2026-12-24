@@ -3,7 +3,7 @@
   "envelope": "knowledge.yaml.sig",
   "verdict": "not_verified",
   "reason": "key_not_matched",
-  "message": "the envelope is valid, and none of its signatures is by a key given with --key",
+  "message": "the envelope is valid, but no signature uses a key from --key",
   "keys_given": 1,
   "signatures": [
     {

@@ -69,7 +69,7 @@ func TestWrongFlagsEndInTheUsageCode(t *testing.T) {
 		{"hash", "--nope"}, {"keygen", "--nope"}, {"sign", "--nope"}, {"verify", "--nope"}, {"query", "--nope"}, {"query", "--limit", "few", "word"}, {"explain", "--nope"},
 	} {
 		code, out, errOut := run(t, args...)
-		want := "dkcp " + args[0] + ": the arguments could not be read [" + CodeUsage + "]\n"
+		want := "dkcp " + args[0] + ": invalid arguments [" + CodeUsage + "]\n"
 		if code != ExitUsage || out != "" || !strings.HasSuffix(errOut, want) || !strings.Contains(errOut, "usage: dkcp "+args[0]) {
 			t.Errorf("%v: exit %d, stdout %q, stderr %q", args, code, out, errOut)
 		}

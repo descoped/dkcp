@@ -1,7 +1,7 @@
 knowledge.yaml:32:7: error content_hash_mismatch: unit mismatch (docs/api/index.md): the content has the digest sha256:06886e8bb04f52881e06ac404cdcf597afb41f8ea306120b75881ed214954f98, the manifest declares sha256:f41f3fa625ff120ddca7ef456bf66371ecea23c129f4e4c32367101edb516cf8
-knowledge.yaml:40:7: error content_hash_mismatch: unit crlf (docs/crlf.md): the content has the digest sha256:6612d9c94c2da8d2544e1188348fc7baf717ffff1bacde51929a166404a41ffc, the manifest declares sha256:e9024f1a07d29d52ad3aa5e1a18e94db1f3a9fd32b89e39d47c472cd99071e13; the content has CRLF line endings, which version control may have written on checkout [crlf_suspected]
+knowledge.yaml:40:7: error content_hash_mismatch: unit crlf (docs/crlf.md): the content has the digest sha256:6612d9c94c2da8d2544e1188348fc7baf717ffff1bacde51929a166404a41ffc, the manifest declares sha256:e9024f1a07d29d52ad3aa5e1a18e94db1f3a9fd32b89e39d47c472cd99071e13; the content has CRLF line endings, possibly from line ending conversion on checkout [crlf_suspected]
 knowledge.yaml:48:7: error content_not_found: unit missing (docs/absent.md): no file or directory exists at the path
-knowledge.yaml:56:7: error content_hash_value_malformed: unit short-value (docs/guide.md): a sha256 digest has 64 hex digits, the value has 6 characters
-knowledge.yaml:64:7: error content_hash_algorithm_unsupported: unit unknown-algorithm (docs/guide.md): algorithm "md5" is not sha256, sha384 or sha512
-knowledge.yaml:72:7: error hash_covers_manifest: unit covers-manifest (.): the content includes the manifest or its signature file, so the declared hash would have to cover itself
+knowledge.yaml:56:7: error content_hash_value_malformed: unit short-value (docs/guide.md): a sha256 digest has 64 hex digits, but the value has 6 characters
+knowledge.yaml:64:7: error content_hash_algorithm_unsupported: unit unknown-algorithm (docs/guide.md): unsupported algorithm "md5"; must be sha256, sha384 or sha512
+knowledge.yaml:72:7: error hash_covers_manifest: unit covers-manifest (.): the content includes the manifest or its signature file, so the hash would depend on itself
 knowledge.yaml: 2 of 8 content hashes verified

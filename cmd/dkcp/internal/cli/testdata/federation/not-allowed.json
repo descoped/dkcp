@@ -35,7 +35,7 @@
       "url": "https://identity.acme.example/knowledge.yaml",
       "state": "not_fetched",
       "cause": "fetch_not_allowed",
-      "detail": "the declaring manifest may not name what is fetched",
+      "detail": "the declaring manifest is not allowed to trigger requests",
       "outcome": "incomplete"
     },
     {
@@ -69,7 +69,7 @@
       "depth": 2,
       "url": "https://ledger.acme.example/knowledge.yaml",
       "state": "not_followed",
-      "detail": "the declaring manifest's entries are not followed",
+      "detail": "the entries of the declaring manifest are not followed",
       "outcome": "ok"
     }
   ],

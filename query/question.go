@@ -58,10 +58,10 @@ const MaxQuestionBytes = 8 << 10
 // matches every unit with score 0.
 func SplitQuestion(text string) ([]string, *Error) {
 	if len(text) > MaxQuestionBytes {
-		return nil, newError(CodeQuestionTooLong, "the question is %d bytes; the limit is %d", len(text), MaxQuestionBytes)
+		return nil, newError(CodeQuestionTooLong, "the query has %d bytes; the limit is %d", len(text), MaxQuestionBytes)
 	}
 	if !utf8.ValidString(text) {
-		return nil, newError(CodeQuestionInvalid, "the question is not valid UTF-8")
+		return nil, newError(CodeQuestionInvalid, "the query is not valid UTF-8")
 	}
 	var terms []string
 	seen := make(map[string]struct{})
@@ -74,10 +74,10 @@ func SplitQuestion(text string) ([]string, *Error) {
 			continue
 		}
 		if utf8.RuneCountInString(term) > MaxTermLength {
-			return nil, newError(CodeTermTooLong, "a word of the question is longer than %d characters", MaxTermLength)
+			return nil, newError(CodeTermTooLong, "a word of the query is longer than %d characters", MaxTermLength)
 		}
 		if len(terms) == MaxTerms {
-			return nil, newError(CodeTooManyTerms, "the question has more than %d different terms", MaxTerms)
+			return nil, newError(CodeTooManyTerms, "the query has more than %d different terms", MaxTerms)
 		}
 		seen[term] = struct{}{}
 		terms = append(terms, term)

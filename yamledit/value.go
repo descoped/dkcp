@@ -101,7 +101,7 @@ func (v Value) measure(depth int, budget *int) (int, *Error) {
 	}
 	spend := func(n int) *Error {
 		if *budget -= n; *budget < 0 {
-			return refuse(CodeTooLarge, "the value holds more than 8 MiB of text")
+			return refuse(CodeTooLarge, "the value contains more than 8 MiB of text")
 		}
 		return nil
 	}
