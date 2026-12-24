@@ -1,15 +1,14 @@
 # Findings inbox: review of federation and netguard
 
-An independent review of `federation` and `federation/netguard` at commit `4156e9a`. The review changed no
-production code. `SPEC.md:n` is a line at tag `v0.34.0`; FD, R3 and R6 without "finding" are entries and rules of
-[`docs/spec-findings.md`](../spec-findings.md). R1 to R18 below are the findings of this review; "rule R3" and
-"rule R6" are the register's rules.
+An independent review of `federation` and `federation/netguard` at commit `4156e9a`. The review itself changed no
+production code. **R1 to R18 are fixed**: each finding says where ("Fixed in") and which test holds the fix. The
+inputs, results and line numbers below describe the code as it was reviewed. `SPEC.md:n` is a line at tag `v0.34.0`;
+FD, R3 and R6 without "finding" are entries and rules of [`docs/spec-findings.md`](../spec-findings.md). R1 to R18
+below are the findings of this review; "rule R3" and "rule R6" are the register's rules.
 
-R1 to R15 have a test that fails until the finding is fixed, in `federation/review_test.go` and
-`federation/netguard/review_cancel_test.go`. Each proposed fix was tried alone through `go test -overlay`: it makes
-its own test pass and leaves the others as they were. The one exception is R1, which also needs a change to an
-existing test. No command calls `federation.Resolve`, at this commit or at `fc55e36` on `main`, where both packages
-are unchanged, so none of this reaches a user of `dkcp` today.
+R1 to R15 and R18 have a test that failed before the fix, in `federation/review_test.go` and
+`federation/netguard/review_cancel_test.go`. No command calls `federation.Resolve`, at this commit or at `fc55e36` on
+`main`, where both packages are unchanged, so none of this reached a user of `dkcp`.
 
 Severity: **critical** means a connection to a refused address, or bytes handed over that are not the bytes that
 were hashed. **Major** means a wrong decision or a broken guarantee for an ordinary input. **Minor** is everything
@@ -17,24 +16,24 @@ else. Nothing critical was found.
 
 | # | Severity | Class | Finding | Test |
 |---|---|---|---|---|
-| R1 | major | code | An answer with no `project` or no `units` resolves as a source with no units | `TestReviewAnAnswerThatIsNotAManifestResolves` |
-| R2 | major | code | A `version_pin` that cannot be read, or is empty, is no pin, also under `EnforcePins` | `TestReviewUnreadablePinIsNoPin` |
-| R3 | minor | code | An empty `version_policy` is the default under `EnforcePins` | `TestReviewEmptyPolicyIsTheDefault` |
-| R4 | major | code | The pin of an entry that shares its URL with an earlier entry is never compared | `TestReviewPinOfASharedURLIsNotCompared` |
+| R1 | major | code | An answer with no `project` or no `units` resolves as a source with no units | `TestReviewAnAnswerThatIsNotAManifestIsMalformed` |
+| R2 | major | code | A `version_pin` that cannot be read, or is empty, is no pin, also under `EnforcePins` | `TestReviewUnreadablePinFailsTheEntry` |
+| R3 | minor | code | An empty `version_policy` is the default under `EnforcePins` | `TestReviewUnreadablePinFailsTheEntry` |
+| R4 | major | code | The pin of an entry that shares its URL with an earlier entry is never compared | `TestReviewPinsOfASharedManifest` |
 | R5 | major | code | A redirect to a manifest the session already holds gives its units a second time | `TestReviewRedirectToAHeldManifest` |
 | R6 | major | code | A superseded entry is fetched when its successor is past the entry limit | `TestReviewSuccessorPastTheEntryLimit` |
-| R7 | major | code | Entries that are not mappings, and a `manifests` that is not a list, leave no trace in the result | `TestReviewUnreadableEntriesAreNotCounted` |
-| R8 | minor | code, spec gap | A `superseded_by` that is not text is read as none | `TestReviewUnreadableSuccessor` |
-| R9 | major | code | A redirect sends the previous URL, query included, as `Referer` | `TestReviewRedirectSendsAReferrer` |
-| R10 | minor | code | A redirect to a URL with user information sends it as `Authorization` | `TestReviewRedirectWithUserInformation` |
-| R11 | minor | code | A content coding in a second header line is accepted | `TestReviewContentCodingInASecondLine` |
-| R12 | minor | code | With `MaxBytes` at its largest value, every body and mirror is read as empty | `TestReviewLargestLimitReadsNothing` |
+| R7 | major | code | Entries that are not mappings, and a `manifests` that is not a list, leave no trace in the result | `TestReviewUnreadableEntriesAreCounted` |
+| R8 | minor | code, spec gap | A `superseded_by` that is not text is read as none | `TestReviewUnreadableSuccessorFailsTheEntry` |
+| R9 | major | code | A redirect sends the previous URL, query included, as `Referer` | `TestReviewRedirectSendsNoReferrer` |
+| R10 | minor | code | A redirect to a URL with user information sends it as `Authorization` | `TestReviewRedirectWithUserInformationIsRefused` |
+| R11 | minor | code | A content coding in a second header line is accepted | `TestReviewContentCodingInASecondLineIsRefused` |
+| R12 | minor | code | With `MaxBytes` at its largest value, every body and mirror is read as empty | `TestReviewLargestLimitReadsTheBody` |
 | R13 | minor | code | A nil `*FetchError` in an error, and a zero `HTTPFetcher`, panic | `TestReviewNilFetchErrorAndZeroFetcher` |
-| R14 | minor | code, spec gap | An empty `local_mirror` is read as none and the `url` is fetched | `TestReviewEmptyMirrorIsNoMirror` |
-| R15 | minor | code | A cancelled or timed-out fetch leaves its connection attempt running | `TestReviewCancelledFetchKeepsItsConnection` |
-| R16 | minor | documentation, wrong citation | Five statements that do not hold | none |
-| R17 | minor | test gap | Ten pin vectors decide an open case and are not marked open | none |
-| R18 | minor | spec gap, documentation | Nothing says that a fetched manifest that composes has units that were not read | none |
+| R14 | minor | code, spec gap | An empty `local_mirror` is read as none and the `url` is fetched | `TestReviewEmptyMirrorIsRefused` |
+| R15 | minor | code | A cancelled or timed-out fetch leaves its connection attempt running | `TestReviewCancelledFetchClosesItsConnection` |
+| R16 | minor | documentation, wrong citation | Five statements that do not hold | none (documentation) |
+| R17 | minor | test gap | Ten pin vectors decide an open case and are not marked open | `wantPinOpen` in `helpers_test.go` |
+| R18 | minor | spec gap, documentation | Nothing says that a fetched manifest that composes has units that were not read | `TestReviewCompositionIsReported` |
 
 ## 1. Defects
 
@@ -54,6 +53,12 @@ else. Nothing critical was found.
   unit. A fuller fix is to run the reject rules of `validate`, which also cover a unit with no `id`
   (`SPEC.md:3701`); `validate` does not import `federation`, so there is no cycle. If `accept` keeps its own
   check, `Source.Cause` should carry the codes `validate` uses.
+- **Fixed in.** `lacking`, called by `accept` (`resolve.go`). `malformed`, with the code of `validate` as the cause
+  and an error in `Source.Diagnostics`. The test compares the code with what `validate` reports for the same bytes. An
+  empty `units` list fails too: `validate` reports it as an error, and upstream's fixture
+  `edge-cases/valid-empty-units` expects `valid: false`. `TestHTTPOtherContentType` serves a manifest with a unit now.
+  Finding FD19.
+- **Test.** `TestReviewAnAnswerThatIsNotAManifestIsMalformed`.
 
 ### R2. A `version_pin` that cannot be read is no pin (major)
 
@@ -68,6 +73,10 @@ else. Nothing critical was found.
   value". FD5: a pin that is not a version is `version_pin_invalid`.
 - **Fix tried.** A field `Pin.Unreadable`, set when `version_pin` was written and holds no text; `IsZero` is false
   for it, and `CheckPin` then gives `PinInvalid`.
+- **Fixed in.** `Declare` (`declare.go`), rule 4. The entry ends in the new state `entry_malformed` with the cause
+  `version_pin_unreadable` and is not fetched, whether pins are enforced or not. This is stricter than the fix tried.
+  Finding FD20.
+- **Test.** `TestReviewUnreadablePinFailsTheEntry`.
 
 ### R3. An empty `version_policy` is the default under `EnforcePins` (minor)
 
@@ -78,6 +87,9 @@ else. Nothing critical was found.
 - **Why.** `Pin.Enforced` documents: "A version_policy that was written and is not one of the three values is
   PolicyExact". The empty text was written.
 - **Fix tried.** `Declare` keeps an empty text apart from an absent one in `Pin.Declared`.
+- **Fixed in.** `Declare` (`declare.go`), rule 4. `entry_malformed` with the cause `version_policy_unreadable`, for an
+  empty text and for a value that is not text. Finding FD20.
+- **Test.** `TestReviewUnreadablePinFailsTheEntry`.
 
 ### R4. The pin of an entry that shares its URL is never compared (major)
 
@@ -91,10 +103,15 @@ else. Nothing critical was found.
   the remote manifest's `version` field". A pin belongs to an entry (`SPEC.md:1027`), not to a URL.
 - **Fix tried.** After a level is read, compare the pin of each `already_resolved` entry with the version its holder
   read (`Pin.Version`), and under `EnforcePins` end it in `version_pin_not_satisfied`.
-- **Left to decide.** The order still matters the other way round. With `EnforcePins` and `pinned` first, the
-  manifest is withheld and `a`, which has no pin, is `already_resolved` with a holder that is not resolved. That
-  fails closed and is visible through `Holder`, but an entry loses its source to the pin of another. Resolving it
+- **Left to decide at the review.** The order still matters the other way round. With `EnforcePins` and `pinned`
+  first, the manifest is withheld and `a`, which has no pin, is `already_resolved` with a holder that is not resolved.
+  That fails closed and is visible through `Holder`, but an entry loses its source to the pin of another. Resolving it
   means keeping the parsed manifest and giving it to the first entry whose pin holds.
+- **Fixed in.** `plan`, `accept`, `judgePins` and `withhold` (`resolve.go`). Each pin is compared and reported at its
+  own entry, and under `EnforcePins` one that does not hold withholds the manifest from every entry that names it, in
+  any order (`TestReviewPinsDoNotDependOnOrder`), also through a redirect, from further down and for a cycle
+  (`TestReviewPinOfACycle`). That settles what was left to decide. Finding FD22.
+- **Test.** `TestReviewPinsOfASharedManifest`.
 
 ### R5. A redirect to a manifest the session already holds gives its units a second time (major)
 
@@ -109,6 +126,9 @@ else. Nothing critical was found.
 - **Fix tried.** In `next`, when the final URL was visited before this level, the source becomes `cycle` or
   `already_resolved`, points at the holder and has no manifest. The decision is taken in declaration order after
   the level, so it does not depend on timing. The vector `redirects-to-one-target-in-one-level` still passes.
+- **Fixed in.** `redirected` (`resolve.go`). As proposed, with one addition: when the earlier read of the final URL
+  failed, the redirect gives the only copy and the source resolves. Finding FD23.
+- **Test.** `TestReviewRedirectToAHeldManifest`.
 
 ### R6. A superseded entry is fetched when its successor is past the entry limit (major)
 
@@ -123,6 +143,8 @@ else. Nothing critical was found.
   successor". The limit is dkcp's own.
 - **Fix tried.** Evaluate every entry, then cut the list. The block is bounded by the size of the manifest, and the
   work is linear.
+- **Fixed in.** `Declare` (`declare.go`), last step. As proposed.
+- **Test.** `TestReviewSuccessorPastTheEntryLimit`.
 
 ### R7. Entries that are not mappings leave no trace in the result (major)
 
@@ -137,6 +159,9 @@ else. Nothing critical was found.
   would say more, since `Omitted` is documented as an effect of `MaxEntries`.
 - **Beside it.** `Entry.Index` is documented as "the position of the entry in the manifests list". After a dropped
   entry it is one too low; `Line` is right.
+- **Fixed in.** `unreadableEntries` (`resolve.go`), `Declared.Unreadable`, `Result.Unreadable`. A count of its own
+  with the code `entry_unreadable`. The comment on `Entry.Index` says what it counts. Finding FD24.
+- **Test.** `TestReviewUnreadableEntriesAreCounted`.
 
 ### R8. A `superseded_by` that is not text is read as none (minor)
 
@@ -147,6 +172,9 @@ else. Nothing critical was found.
   (rule R3). An unknown id is different: `RFC-0021:151-152` says that it supersedes nothing. The specification does
   not cover a value of the wrong type, so this extends FD9.
 - **Fix tried.** Treat it like an unreadable bound: `inactive_window`.
+- **Fixed in.** `Declare` (`declare.go`), rule 6. `entry_malformed` with the cause `superseded_by_unreadable`, for an
+  empty text too. It is part of the temporal filter and is not asked for with `IncludeAllTemporal`. Finding FD20.
+- **Test.** `TestReviewUnreadableSuccessorFailsTheEntry`.
 
 ### R9. A redirect sends the previous URL as `Referer` (major)
 
@@ -159,6 +187,9 @@ else. Nothing critical was found.
   own". `TestHTTPFetch` checks the headers, but only of requests that were not redirected.
 - **Fix tried.** `req.Header.Del("Referer")` in `CheckRedirect`. The client `netguard.NewClient` returns does the
   same and is exported, so the line belongs there as well.
+- **Fixed in.** `newHTTPFetcher` (`fetch.go`) and `newClient` (`netguard/client.go`). In both clients;
+  `TestReviewRedirectCarriesNothingOver` is the test of `netguard`. Finding FD25.
+- **Test.** `TestReviewRedirectSendsNoReferrer`.
 
 ### R10. A redirect to a URL with user information sends it (minor)
 
@@ -168,6 +199,9 @@ else. Nothing critical was found.
 - **Why.** FD3 refuses user information in a `url`, FD11 and FD12 say that no credential is sent. The text is chosen
   by the server that redirects, so nothing of the caller leaks.
 - **Fix tried.** `CheckRedirect` refuses a URL with user information. It should have a code of its own.
+- **Fixed in.** `newHTTPFetcher` (`fetch.go`) and `newClient` (`netguard/client.go`). `refused_redirects` with the
+  code `redirect_user_information`. Finding FD25.
+- **Test.** `TestReviewRedirectWithUserInformationIsRefused`.
 
 ### R11. A content coding in a second header line is accepted (minor)
 
@@ -175,6 +209,8 @@ else. Nothing critical was found.
 - **Result.** The body is returned. `fetch.go:247` reads the first line only.
 - **Why.** FD11 and rule R6: a body in a coding that was not asked for is refused.
 - **Fix tried.** Join all values before the comparison.
+- **Fixed in.** `HTTPFetcher.Fetch` (`fetch.go`). As proposed.
+- **Test.** `TestReviewContentCodingInASecondLineIsRefused`.
 
 ### R12. With `MaxBytes` at its largest value, everything is read as empty (minor)
 
@@ -185,6 +221,8 @@ else. Nothing critical was found.
   arithmetic (`client.go:321-327`).
 - **Why.** `Fetcher`: "must return the whole body or an error and never a part of it".
 - **Fix tried.** Add one only below the largest value.
+- **Fixed in.** `readUpTo` (`fetch.go`), used for a body and for a mirror. As proposed.
+- **Test.** `TestReviewLargestLimitReadsTheBody`.
 
 ### R13. A nil `*FetchError` and a zero `HTTPFetcher` panic (minor)
 
@@ -196,6 +234,9 @@ else. Nothing critical was found.
 - **Why.** "The walk does not rest on a Fetcher keeping its contract" (`resolve.go:735-736`). The review of the MCP
   server fixed the same slip in `usage`.
 - **Fix tried.** Both end the source in `fetch_failed`.
+- **Fixed in.** `failure` (`resolve.go`), `HTTPFetcher.Fetch` and `Close` (`fetch.go`). Both are `fetch_failed`; a
+  fetcher without a client has the cause `fetcher_without_client`.
+- **Test.** `TestReviewNilFetchErrorAndZeroFetcher`.
 
 ### R14. An empty `local_mirror` is read as none (minor)
 
@@ -206,6 +247,9 @@ else. Nothing critical was found.
   where the author asked for a local file". The specification does not say what an empty path means, so FD7 should
   name the case. The register already reads an empty bound as written (finding L10).
 - **Fix tried.** `mirror_refused`, as for a value that is not text.
+- **Fixed in.** `Declare` (`declare.go`) and `resolve` (`resolve.go`). `mirror_refused` with the cause
+  `local_mirror_empty`. Finding FD21.
+- **Test.** `TestReviewEmptyMirrorIsRefused`.
 
 ### R15. A cancelled fetch leaves its connection attempt running (minor)
 
@@ -222,6 +266,8 @@ else. Nothing critical was found.
   after the handshake and does not see it.
 - **Fix tried.** `RoundTrip` puts the context of the request into the context's values, which the detached context
   keeps, and `dialTLS` ends the dial when that context ends (`context.AfterFunc`).
+- **Fixed in.** `dialTLS` and `RoundTrip` (`netguard/client.go`). As proposed.
+- **Test.** `TestReviewCancelledFetchClosesItsConnection`.
 
 ## 2. Documentation, citations and vectors
 
@@ -242,6 +288,9 @@ else. Nothing critical was found.
 Every other quotation of `SPEC.md` in the package, in `findings-inbox/federation.md` and in the notes of the
 vectors was compared with the text, and every line number was found right.
 
+**Fixed in.** 1: finding T7 of the register. 2: the comments in `netguard/client.go` and on `TestDefaults`. 3 and 4: the
+comments on `Source.Bytes` and `Source.Units`; the second names the one exception. 5: the comment on `Entry.Index`.
+
 ### R17. Ten pin vectors are not marked open (minor)
 
 FD5 says that the specification does not state "what happens when the pin or the remote `version` is not a Semantic
@@ -250,12 +299,18 @@ Versioning version, or `version` is absent". These vectors decide exactly that a
 `version-two-parts`, `version-v-prefix`, `version-leading-zero-in-prerelease`, `version-surrounding-space`. The
 values follow FD5. With the marks, `version-pin.json` has 24 open cases, not 14, and the group has 86, not 76.
 
+**Fixed in.** The ten vectors of `version-pin.json` have `_open: true`, and FD5 lists them. `wantPinOpen` is 24.
+
 ### R18. A fetched manifest that composes (minor)
 
 `project: a` with `composition: {includes: [{source: b.yaml}]}` and no units of its own ends in `resolved_url` with
 zero units. C15 (`SPEC.md:4755-4760`) resolves includes before tiering; neither the specification nor FD1 to FD18
 says who does that for a federated manifest. The package should not fetch includes, but it should say that it did not.
 Proposed: a sentence on `Source.Units`, a flag on `Source`, and an entry in section 17 of the register.
+
+**Fixed in.** `accept` and `includes` (`resolve.go`): a resolved source whose includes were not read carries the warning
+`federation_composition_not_read` in `Source.Diagnostics`, and the comment on `Source.Units` says so. Finding FD26.
+**Test.** `TestReviewCompositionIsReported`.
 
 ## 3. Planted defects
 
