@@ -15,7 +15,7 @@ beside it may. Tests, CI scripts and other programs match the code.
   in [`spec-findings.md`](spec-findings.md).
 - Two packages may use one word for the same thing; such a code is listed under each.
 
-672 codes in 14 packages.
+700 codes in 15 packages.
 
 ## Reading and validating a manifest
 
@@ -227,6 +227,14 @@ The diagnostics of `dkcp validate`, from the packages `document`, `manifest` and
 | `composition_attestation_lost` | error | An included manifest requires attestation for its restricted units and the composing manifest does not, or accepts an attester the included manifest does not; the requirement has no place on a unit. | SPEC §3.11 |
 | `composition_root_not_carried` | warning | An included manifest declares a root block that binds an agent, or relates its units to other manifests, and has no place on a unit; the composed manifest does not carry it. Also: the composing manifest declares a computed root hint (unit_count, total_token_estimate, has_summaries, has_chunks) that does not hold for the composed manifest, and the value is dropped. | SPEC §3.11 |
 | `composition_external_dropped` | warning | Units of an included manifest declare external_depends_on; the manifests block it refers to is not carried, so the entries are dropped. | SPEC §3.11 |
+| `computed_field_absent` | error | A field that sync computes is not declared. |  |
+| `computed_field_stale` | error | A field that sync computes is declared with another value than the files give. |  |
+| `unlisted_file` | error | A file matches the scan patterns and no unit covers it, by its path or by a directory above it. |  |
+| `unit_stale` | error | Validated is older than the max_age_days of the freshness policy that applies to the unit (SPEC §3.7). | SPEC §3.7 |
+| `unit_not_reviewed` | warning | The unit has a review marker (x-dkcp-review): a tool or a model wrote its fields, and no person has confirmed them. |  |
+| `unit_content_changed` | warning | The unit has the review marker "changed": its content changed after a person confirmed it. |  |
+| `signature_stale` | error | The signature file beside the manifest does not cover the bytes the manifest has now. |  |
+| `signature_not_checked` | warning | The signature file is in an algorithm this build cannot verify, so whether it covers the manifest is not known. |  |
 | `list_entry_duplicate` | warning | A list of names holds the same name twice. The path is that of the later entry. The specification does not say that such a list is a set (finding A11), so Options.Strict does not raise it. | finding A11 |
 | `sync_manifest_invalid` | error | The manifest has an error of the reading or the static rules, so nothing in it is synced. The diagnostics that say so are on the error. |  |
 | `sync_clock_invalid` | error | The time given is the zero time or lies outside the years 0000 to 9999, so it cannot be a value of "updated". |  |
@@ -240,6 +248,11 @@ The diagnostics of `dkcp validate`, from the packages `document`, `manifest` and
 | `sync_total_incomplete` | info | hints.total_token_estimate is the sum of the estimates there are, and at least one unit has none. |  |
 | `sync_total_not_computed` | warning | hints.total_token_estimate was left as it is, because no unit has an estimate or the sum is out of range. |  |
 | `sync_composition_not_synced` | info | The manifest has a composition block. Only the units it declares itself were synced and counted, not the included units nor the overrides. |  |
+| `accept_refused` | error | At least one of the units a person confirmed cannot be accepted, so none is. The diagnostics that say why are on the error. |  |
+| `accept_unit_unknown` | error | A unit to accept is named by an id that no unit of the manifest has. |  |
+| `accept_unit_repeated` | error | A unit to accept is named by an id that more than one unit has, so which one was confirmed is not known. |  |
+| `accept_content_missing` | error | A unit to accept declares no hash and there is no content at its path that a person could have confirmed. |  |
+| `accept_discovery_kept` | info | The discovery block of a drafted unit is not the one a draft is written with, so accepting the unit left it as it is. |  |
 
 ## Content hashes
 
@@ -310,11 +323,14 @@ Refusals and warnings of the commands themselves. Declared in `cmd/dkcp/internal
 | `file_too_large` | - | A key file is larger than 16 KiB, so it is not read. A manifest over its limit has the code too_large of diag, and an envelope over its limit envelope_too_large of signature. |  |
 | `file_exists` | - | A file the command must create exists already. A key file is never overwritten. |  |
 | `write_failed` | - | A file could not be created, written or renamed. |  |
+| `link_leaves_directory` | - | The manifest is a symbolic link to a file that is not in the directory the manifest was named in. The commands that compare a manifest with its files, or write it, do not take one. |  |
+| `file_changed` | - | The manifest was changed by something else between the moment the command read it and the moment it would have replaced it, so nothing was written. |  |
 | `output_in_hashed_unit` | - | The file the sign command would write lies inside the content of a unit that declares a content_hash, or is that content. Writing it would make the hash wrong straight after signing. |  |
 | `time_invalid` | - | The value of --now is not an RFC 3339 time. |  |
 | `manifest_outside_root` | - | The manifest is not in the directory --root names, nor in a directory below it. |  |
 | `manifest_invalid` | - | The manifest has a diagnostic of error severity, so the command refuses to work on it. The sign command refuses such a manifest unless --allow-invalid is given; hash --check cannot read its units. |  |
 | `content_hash_not_fresh` | - | A content_hash the manifest declares does not verify against the content on disk, so the sign command refuses (SPEC.md:3507). Each unit that failed is listed with its own code. | SPEC.md:3507 |
+| `units_not_reviewed` | - | A unit of the manifest has a review marker (x-dkcp-review), so no person has confirmed it as it is now. The sign command refuses such a manifest unless --allow-unreviewed is given. |  |
 | `unit_path_unusable` | - | A unit declares a content_hash and has no usable path, so there is no content to verify the hash against. |  |
 | `key_file_permissive` | warning | The private key file can be read by other users. Checked on Unix only; on Windows the file mode says nothing and the file is protected with an ACL. |  |
 | `key_id_differs_from_manifest` | warning | The key id given to the sign command is not the trust.content_integrity.signing.key_id the manifest declares (SPEC.md:302). | SPEC.md:302 |
@@ -573,7 +589,7 @@ Why the `query` package refuses a request, leaves a unit out, or matched it: `dk
 
 ## Computed fields
 
-Why the `sync` package changes a field. No command prints them yet. Its refusals and warnings are in the first list. Declared in `sync`.
+Why `dkcp sync` changes a field. Its refusals and warnings are in the first list. Declared in `sync`.
 
 | Code | Severity | Meaning | See |
 |---|---|---|---|
@@ -581,10 +597,29 @@ Why the `sync` package changes a field. No command prints them yet. Its refusals
 | `stale` | - | The declared value is not the computed one. |  |
 | `content_changed` | - | The declared hash does not match the content. It is the reason for the new hash and for the review marker. |  |
 | `manifest_changed` | - | Another field of the manifest changes. It is the reason for "updated". |  |
+| `accepted` | - | A person confirmed the unit. It is the reason for every change of a unit that NewAcceptance plans. |  |
+
+## Scaffolds
+
+Why `dkcp init` leaves a file out or has no manifest to give, and why the scan of `dkcp check` failed. Declared in `scaffold`.
+
+| Code | Severity | Meaning | See |
+|---|---|---|---|
+| `scan_pattern_invalid` | - | An include or exclude pattern is empty, absolute, has a ".." segment or a backslash, or a "[" that is not closed. |  |
+| `scan_limit_reached` | - | The scan stopped at a limit (directory entries, files, depth, bytes read) or its context ended, so not every file was seen. |  |
+| `scan_directory_unreadable` | - | A directory that had to be scanned could not be listed. |  |
+| `scaffold_no_files` | - | No file matches the patterns, so there is nothing to write a manifest about. |  |
+| `scaffold_manifest_too_large` | - | The manifest for all the files found would be over the size limit of a manifest, so no reader would accept it. |  |
+| `scaffold_failed` | - | The manifest could not be put together from the files found. The error behind it says why. |  |
+| `directory_excluded` | - | The directory has the name of dependencies or build output. |  |
+| `nested_manifest` | - | The directory has a knowledge.yaml of its own. |  |
+| `not_a_regular_file` | - | A symbolic link, or something else that is not a regular file. Links are not followed. |  |
+| `name_not_usable` | - | The name cannot be written as a unit path, is not a file name on every platform, or holds a character that is not shown. |  |
+| `file_type_unknown` | - | The extension is not that of a document, and no pattern asks for it by its ending. |  |
 
 ## Edits of a YAML file
 
-Why the `yamledit` package refuses a file or an edit. No command prints them yet. Declared in `yamledit`.
+Why the `yamledit` package refuses a file or an edit. The commands that write a manifest name them in the message of `sync_not_editable`. Declared in `yamledit`.
 
 | Code | Severity | Meaning | See |
 |---|---|---|---|
