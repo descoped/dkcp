@@ -1,7 +1,7 @@
 package yamledit_test
 
 // One failing test for each defect the review confirmed. See
-// docs/findings-inbox/yamledit-review.md for the evidence and the fixes.
+// docs/findings-inbox/sync-review.md for the evidence and the fixes.
 
 import (
 	"testing"
@@ -27,7 +27,7 @@ func rvApply(t *testing.T, src, want string, edits ...yamledit.Edit) {
 
 func rvKey(name string) yamledit.Path { return yamledit.Path{yamledit.Key(name)} }
 
-// Finding R1. The last two entries of a file without a final line break are
+// Finding R6. The last two entries of a file without a final line break are
 // deleted together. Each delete takes a line break, and they take the same
 // one: overlapping_edits.
 func TestReviewDeleteTheLastTwoEntries(t *testing.T) {
@@ -35,14 +35,14 @@ func TestReviewDeleteTheLastTwoEntries(t *testing.T) {
 	rvApply(t, "a: 1\r\nb: 2\r\nc: 3", "a: 1", yamledit.Delete(rvKey("b")), yamledit.Delete(rvKey("c")))
 }
 
-// Finding R2. The only entry of a flow collection with a trailing comma: the
+// Finding R8. The only entry of a flow collection with a trailing comma: the
 // comma stays, and {,} is no YAML. The check of the result catches it.
 func TestReviewDeleteBeforeATrailingComma(t *testing.T) {
 	rvApply(t, "a: {b: 1,}\n", "a: {}\n", yamledit.Delete(yamledit.Path{yamledit.Key("a"), yamledit.Key("b")}))
 	rvApply(t, "a: [b, ]\n", "a: []\n", yamledit.Delete(yamledit.Path{yamledit.Key("a"), yamledit.Index(0)}))
 }
 
-// Finding R3. The file ends in "key:" without a line break. One edit gives
+// Finding R9. The file ends in "key:" without a line break. One edit gives
 // the key a value and another adds an entry. The new entry is written before
 // the value when it is asked for first, and in every nested mapping.
 func TestReviewValueAndEntryAtTheEnd(t *testing.T) {

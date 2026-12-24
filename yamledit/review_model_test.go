@@ -334,8 +334,7 @@ func rvPath(path []any) yamledit.Path {
 var rvComment = regexp.MustCompile(`#c\d+;`)
 
 func rvSame(a, b *rvNode) bool {
-	norm := func(n *rvNode) *rvNode { return n }
-	return reflect.DeepEqual(rvPlain(norm(a)), rvPlain(norm(b)))
+	return reflect.DeepEqual(rvPlain(a), rvPlain(b))
 }
 
 // rvPlain is the tree without the difference between a nil and an empty list.
@@ -544,11 +543,8 @@ func (c *rvTally) run(t *testing.T, seed uint64) {
 			if code == "" || out != nil {
 				bad("an error without a code, or bytes with it", out)
 			}
-			if code == yamledit.CodeVerificationFailed && kind != "delete" || code == yamledit.CodeOverlap {
-				c.refused["verification "+kind]++
-				if len(c.refused) < 40 && testing.Verbose() {
-					t.Logf("seed %d: %s %v: %v\n%s", seed, kind, path, err, src)
-				}
+			if testing.Verbose() && (code == yamledit.CodeVerificationFailed || code == yamledit.CodeOverlap) {
+				t.Logf("seed %d: %s %v: %v\n%s", seed, kind, path, err, src)
 			}
 			c.refused[kind+" "+string(code)]++
 			continue

@@ -1,7 +1,7 @@
 package scaffold_test
 
 // One failing test for each defect the review confirmed. See
-// docs/findings-inbox/scaffold-review.md for the evidence and the fixes.
+// docs/findings-inbox/sync-review.md for the evidence and the fixes.
 
 import (
 	"context"
@@ -24,7 +24,7 @@ func rvIntent(t *testing.T, content string) string {
 	return m.Units.Value()[0].Intent.Value()
 }
 
-// Finding R1. A byte order mark hides the first heading, and the second one
+// Finding R10. A byte order mark hides the first heading, and the second one
 // becomes the question.
 func TestReviewByteOrderMark(t *testing.T) {
 	if got := rvIntent(t, "\ufeff# Billing\n\n## Install\n"); got != "What does Billing cover?" {
@@ -32,7 +32,7 @@ func TestReviewByteOrderMark(t *testing.T) {
 	}
 }
 
-// Finding R2. The first MiB of a file is read. When it ends inside a
+// Finding R11. The first MiB of a file is read. When it ends inside a
 // character the text is taken for no text, and the heading is lost.
 func TestReviewLargeFileCutInACharacter(t *testing.T) {
 	for _, pad := range []int{0, 1} {
@@ -43,7 +43,7 @@ func TestReviewLargeFileCutInACharacter(t *testing.T) {
 	}
 }
 
-// Finding R3. A heading without a letter or a digit gives an intent that
+// Finding R12. A heading without a letter or a digit gives an intent that
 // asks nothing. CL17 names the path when there is no useful heading.
 func TestReviewHeadingWithoutAWord(t *testing.T) {
 	for _, heading := range []string{"...", "?", ":", "How to ..."} {
@@ -53,7 +53,7 @@ func TestReviewHeadingWithoutAWord(t *testing.T) {
 	}
 }
 
-// Finding R4. A directory called knowledge.yaml is not a manifest, and the
+// Finding R13. A directory called knowledge.yaml is not a manifest, and the
 // documents beside it are left out as if it were.
 func TestReviewDirectoryNamedAsTheManifest(t *testing.T) {
 	root := tree{"docs/a.md": "# a\n", "docs/knowledge.yaml/b.md": "# b\n"}.build(t)
@@ -62,7 +62,7 @@ func TestReviewDirectoryNamedAsTheManifest(t *testing.T) {
 	}
 }
 
-// Finding R5. A nil context is context.Background() for sync, drift and
+// Finding R14. A nil context is context.Background() for sync, drift and
 // validate, and a panic here.
 func TestReviewNilContext(t *testing.T) {
 	defer func() {

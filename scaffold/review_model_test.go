@@ -216,3 +216,21 @@ func FuzzReviewModel(f *testing.F) {
 	}
 	f.Fuzz(func(t *testing.T, seed uint64) { rvRun(t, seed, map[string]int{}) })
 }
+
+// TestReviewModelGaps holds the inputs that tell the package from the
+// planted defects no other test found. It passes.
+func TestReviewModelGaps(t *testing.T) {
+	// What is left out is listed by path, whatever the order of the walk.
+	root := tree{"a/z/knowledge.yaml": "", "a/z/x.md": "", "a-b/knowledge.yaml": "", "a-b/x.md": "", "a/b/knowledge.yaml": "", "a/b/x.md": ""}.build(t)
+	found, err := scaffold.Scan(context.Background(), root, scaffold.ScanOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for _, s := range found.Skipped {
+		got = append(got, s.Path)
+	}
+	if len(got) != 3 || !slices.IsSorted(got) {
+		t.Errorf("skipped %q", got)
+	}
+}

@@ -77,6 +77,18 @@ func (c rvContent) digest(algorithm string) string {
 	return rvHex(algorithm, c.bytes)
 }
 
+// rvSizeCounts says whether a declared size that differs from the file shows
+// that the content changed, for a unit without a hash. The register says no
+// (SY1), and finding R5 of the review says that it should. Set it to true
+// with the fix of R5.
+const rvSizeCounts = false
+
+// rvOtherSize reports a unit without a hash that declares another size than
+// its file has.
+func (u rvUnit) rvOtherSize() bool {
+	return rvSizeCounts && u.hash == "" && u.at.readable && u.at.path != "d/" && u.size == "999"
+}
+
 // rvUnit is what one unit declares. An empty text is a field that is absent.
 type rvUnit struct {
 	id        string
@@ -288,7 +300,7 @@ func (c rvCase) rvSynced(before []rvValues, total, count, updated string) ([]rvV
 			size, right = 8, rvHex(u.algorithm, rvListing(u.algorithm, rvDir))
 		}
 		marker := strings.Trim(u.marker, "\"")
-		if u.hash == "wrong" {
+		if u.hash == "wrong" || u.rvOtherSize() {
 			switch {
 			case u.marker == "" || u.marker == "null":
 				v.marker = "changed"
@@ -296,7 +308,9 @@ func (c rvCase) rvSynced(before []rvValues, total, count, updated string) ([]rvV
 			default:
 				continue // SY1: an unknown marker keeps the mismatch
 			}
-			v.hash = right
+			if u.hash == "wrong" {
+				v.hash = right
+			}
 		}
 		if u.hash == "" && !c.existing {
 			v.algorithm, v.hash = "sha256", right
@@ -355,7 +369,7 @@ func (c rvCase) rvAccepted(ids []string, before []rvValues, updated string) (aft
 			continue
 		}
 		readable := u.at.readable || u.at.path == "d" && u.hash != ""
-		if count[u.id] > 1 || u.hash == "wrong" || u.hash != "" && !readable || !u.at.exists {
+		if count[u.id] > 1 || u.hash == "wrong" || u.hash != "" && !readable || !u.at.exists || u.rvOtherSize() {
 			return nil, "", false
 		}
 		after[i].validated = "2026-12-24"
@@ -415,7 +429,7 @@ func rvRun(t *testing.T, root *os.Root, seed uint64, tally map[string]int) {
 	// A unit left out is reported, and so is every unit whose hash was
 	// declared, did not match, and still does not.
 	for i, u := range c.units {
-		skipped := !u.at.readable && !(u.at.path == "d" && u.hash != "") || u.hash == "wrong" && gotUnits[i].hash == units[i].hash
+		skipped := !u.at.readable && !(u.at.path == "d" && u.hash != "") || u.hash == "wrong" && gotUnits[i].hash == units[i].hash || u.rvOtherSize() && gotUnits[i].size == units[i].size
 		reported := false
 		for _, d := range p.Diagnostics() {
 			reported = reported || d.Code == diag.SyncUnitSkipped && strings.HasPrefix(d.Path, fmt.Sprintf("units[%d]", i))
@@ -480,4 +494,29 @@ func FuzzReviewModel(f *testing.F) {
 		f.Add(seed)
 	}
 	f.Fuzz(func(t *testing.T, seed uint64) { rvRun(t, root, seed, map[string]int{}) })
+}
+
+// TestReviewModelGaps holds the inputs that tell the package from the
+// planted defects no other test found. It passes.
+func TestReviewModelGaps(t *testing.T) {
+	root, _ := tree{"a.md": "a\n"}.build(t)
+	// A marker with the value null is no marker, so a change sets one.
+	out := apply(t, plan(t, root, head+unit("a", "a.md", hash("x\n")+"    x-dkcp-review: null\n"), sync.Options{}))
+	if marker, _ := sync.Marker(&parse(t, out).Units.Value()[0]); marker != sync.ReviewChanged {
+		t.Errorf("the marker is %q", marker)
+	}
+	// A plan is about the bytes it was made from.
+	src := []byte(head + unit("a", "a.md", ""))
+	p, err := sync.NewPlan(context.Background(), src, sync.Options{Root: root, Now: now})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want, err := p.Apply()
+	if err != nil {
+		t.Fatal(err)
+	}
+	clear(src)
+	if got, err := p.Apply(); err != nil || string(got) != string(want) {
+		t.Errorf("the plan changed with the bytes of the caller: %v", err)
+	}
 }

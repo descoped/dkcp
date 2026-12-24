@@ -17,6 +17,7 @@ import (
 
 	"github.com/descoped/dkcp/diag"
 	"github.com/descoped/dkcp/drift"
+	"github.com/descoped/dkcp/scaffold"
 	"github.com/descoped/dkcp/sync"
 )
 
@@ -197,4 +198,61 @@ func FuzzReviewModel(f *testing.F) {
 		f.Add(seed)
 	}
 	f.Fuzz(func(t *testing.T, seed uint64) { rvRun(t, seed, map[string]int{}) })
+}
+
+// TestReviewModelGaps holds the inputs that tell the package from the
+// planted defects no other test found. It passes.
+func TestReviewModelGaps(t *testing.T) {
+	root := tree{"a.md": "a\n", "sub/m.yaml": "", "sub/b.md": "b\n"}.build(t)
+	base := synced(t, root, head+units+unit("a", "a.md", "")+unit("b", "sub/b.md", ""))
+	with := func(old, new string) string {
+		t.Helper()
+		if !strings.Contains(base, old) {
+			t.Fatalf("no %q in\n%s", old, base)
+		}
+		return strings.Replace(base, old, new, 1)
+	}
+	stale := func(days int) string {
+		return head + "freshness_policy: {max_age_days: " + fmt.Sprint(days) + "}\n" + strings.TrimPrefix(base, head)
+	}
+	for _, c := range []struct {
+		name, src string
+		code      diag.Code
+		drift     bool
+	}{
+		{"nothing", base, "", false},
+		{"a unit that cannot be edited", with("size_bytes: 2", "size_bytes: &n 3"), diag.SyncNotEditable, true},
+		{"an unknown marker over other content", head + units + unit("a", "a.md", hash("x\n")+"    x-dkcp-review: odd\n"), diag.SyncReviewMarkerUnknown, true},
+		{"a relationship to no unit", base + "relationships:\n  - {from: a, to: nobody, type: context}\n", diag.DanglingRelationship, true},
+		{"a summary that is no unit", with("size_bytes: 2", "summary_unit: nobody, size_bytes: 2"), diag.DanglingReference, true},
+		{"validated on the last day", stale(23), "", false},
+		{"validated a day too long ago", stale(22), diag.UnitStale, true},
+		{"validated is no date", strings.Replace(stale(23), `"2026-12-01"`, `"soon"`, 1), diag.UnitStale, true},
+	} {
+		r := check(t, root, c.src, drift.Options{})
+		if c.code != "" && !diag.Has(errorsOf(r), c.code) || r.Drifted(false) != c.drift {
+			t.Errorf("%s: drift %v\n%s", c.name, r.Drifted(false), found(r))
+		}
+	}
+
+	// The manifest itself is no unlisted file, by any name and in any directory.
+	scan := scaffold.ScanOptions{Include: []string{"*.yaml", "*.md"}}
+	r, err := drift.Check(context.Background(), []byte(head+units+unit("b", "b.md", "")),
+		drift.Options{Root: root, ManifestPath: "sub/m.yaml", Now: now, Scan: scan})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if rvHas(r.Diagnostics, diag.UnlistedFile) {
+		t.Errorf("the manifest is reported as unlisted\n%s", found(r))
+	}
+}
+
+func errorsOf(r *drift.Report) []diag.Diagnostic {
+	var out []diag.Diagnostic
+	for _, d := range r.Diagnostics {
+		if d.Severity == diag.SeverityError {
+			out = append(out, d)
+		}
+	}
+	return out
 }
