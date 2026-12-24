@@ -93,6 +93,9 @@ the operator only.
 The content is read through an `os.Root` on the directory of the manifest that wrote the path, so a link from one include
 into another, or up to the composing manifest, is refused as a link out of the manifest's directory is (P6). When an
 override of the composing manifest replaces the path, that manifest wrote it. `dkcp render` reads the same way.
+The URI of a unit with a prefix has the colon as it is, `knowledge://<manifest>/lib:guide`: RFC 3986 §3.3 allows it in a
+path, and `%3A` is another URI there (§2.2). Only the listed spelling is a resource, as for every other id; a client uses
+the `uri` it was given (`TestPrefixedIDsWorkEverywhere`).
 Each included manifest is watched as the composing one is (MC2). The composition gives the digest of the bytes and not
 the state of the file, so the first request reads the included manifests once more.
 

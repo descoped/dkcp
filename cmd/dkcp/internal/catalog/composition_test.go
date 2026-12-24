@@ -370,6 +370,11 @@ func TestPrefixedIDsWorkEverywhere(t *testing.T) {
 			if text, code := resourceCode(cs, hit.URI); text != "the guide" || code != "" {
 				t.Errorf("the resource: %q %s", text, code)
 			}
+			// One unit has one URI: ":" is written as it is (RFC 3986, section 3.3),
+			// and the escaped spelling is not a second name.
+			if text, code := resourceCode(cs, strings.ReplaceAll(hit.URI, "eu:lib:", "eu%3Alib%3A")); code == "" {
+				t.Errorf("the escaped spelling reads %q", text)
+			}
 			if got := listed(t, cs); !sameSet(got, []string{id, "eu:lib:base", "own"}) {
 				t.Errorf("listed %v", got)
 			}
@@ -426,6 +431,15 @@ func TestChangedIncludeIsReportedOnce(t *testing.T) {
 	}
 	if got := codeOfOpen(t, dir, options()); got != "" {
 		t.Errorf("a restart: %s", got)
+	}
+
+	// The bytes that count are those of the composition and not those that the
+	// first request finds.
+	log = logBuffer{}
+	c = open(t, dir, opts)
+	write(t, dir, "lib/knowledge.yaml", lib)
+	if read("own"); strings.Count(log.String(), "code="+CodeManifestChanged) != 1 {
+		t.Errorf("a change before the first request:\n%s", log.String())
 	}
 }
 
