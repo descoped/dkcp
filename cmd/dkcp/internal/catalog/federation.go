@@ -105,6 +105,9 @@ func (c *Catalog) addSource(s *federated.Source) error {
 		return err
 	}
 	describeRoot(&out.desc, s.Manifest)
+	for _, w := range s.Decision.Warnings {
+		c.warnSource(s, w.Code, "is served, and the decision about its trust says: "+w.Detail)
+	}
 	for _, d := range s.Diagnostics {
 		if d.Code == diag.FederationCompositionNotRead {
 			c.warnSource(s, string(d.Code), "has includes, and their units are not served")

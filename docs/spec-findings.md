@@ -920,6 +920,10 @@ closed registry, vectors with oracle cases. The findings are at its edges.
     that is damaged, locked, full, newer or not writable stops the command (exit code 2) and is never replaced. A
     state that is missing is created with the warning `trust_state_created`. Only an accepted manifest changes it. A
     person accepts a deliberate downgrade once, by the digest of the manifest (`dkcp render --accept-rollback`).
+  - **A declared manifest is not checked.** `dkcp mcp --federation-scope declared` reads the manifests of the
+    `manifests` block, and two entries can name two editions of one manifest (FD35). They would share one history
+    (origin, key, project), and the older edition would look like a rollback. So the check is not made for them, and
+    what holds for a check that cannot be made holds here: `known` at most, with `rollback_not_checked`.
 
 ### T4. `content_hash` gaps (priority 2)
 

@@ -16,6 +16,7 @@ import (
 	"github.com/descoped/dkcp/cmd/dkcp/internal/composed"
 	"github.com/descoped/dkcp/cmd/dkcp/internal/federated"
 	"github.com/descoped/dkcp/cmd/dkcp/internal/mcpserver"
+	"github.com/descoped/dkcp/cmd/dkcp/internal/truststate"
 	"github.com/descoped/dkcp/cmd/dkcp/internal/usage"
 	"github.com/descoped/dkcp/diag"
 	"github.com/descoped/dkcp/document"
@@ -581,6 +582,64 @@ func TestSourcesHaveTheirOwnTier(t *testing.T) {
 	}
 	if got := hitRefs(search(t, cs, map[string]any{"query": "handbook", "limit": 0})); !slices.Equal(got, []string{"own", "signed#a"}) {
 		t.Errorf("--require-trusted: %v", got)
+	}
+}
+
+// TestSourceIsNotCheckedForRollback (finding T3): with the rollback check on, a
+// declared manifest is not compared with the one accepted before, so it is not
+// trusted, and the operator and the client are told. An older mirror with a
+// valid signature must not look current.
+func TestSourceIsNotCheckedForRollback(t *testing.T) {
+	key := newKey(t)
+	leaf := head + unitYAML("policy", "policy.md", hashLine("the rule")) +
+		unitYAML("steps", "policy.md", hashLine("the rule"), "kind: playbook", "load_eligible: true", "steps: [{id: one, uses: skill}]") +
+		unitYAML("skill", "policy.md", hashLine("the rule"), "kind: skill", "load_eligible: true", "action_scope: {tools: [git]}")
+	files := map[string]string{
+		"knowledge.yaml":     declaring([]string{entryYAML("signed"), entryYAML("plain"), entryYAML("forged")}, unitYAML("own", "own.md")),
+		"own.md":             "own",
+		"mirrors/policy.md":  "the rule",
+		"mirrors/plain.yaml": head + unitYAML("a", "a.md"), "mirrors/forged.yaml": head + unitYAML("b", "b.md"), "mirrors/forged.yaml.sig": "{}",
+		"mirrors/signed.yaml": leaf, "mirrors/signed.yaml.sig": signed(t, leaf, "k", key),
+	}
+	files["knowledge.yaml.sig"] = signed(t, files["knowledge.yaml"], "k", key)
+	dir := writeTree(t, files)
+	opts := federatedOptions()
+	opts.Allowlist = allowlistFile(t, allowlistYAML("k", key))
+	opts.Origin = "github.com/acme/hub"
+
+	for _, check := range []bool{false, true} {
+		tier, reasons, warnings, steps := mcpserver.TierTrusted, []string{}, 0, ""
+		if check {
+			opts.Rollback = &truststate.Store{Path: filepath.Join(t.TempDir(), "state.db")}
+			// The one with the tier failed is refused and needs no such warning.
+			tier, reasons, warnings, steps = mcpserver.TierKnown, []string{trust.WarningRollbackNotChecked}, 2, trust.CodeGrantRequiresTrusted
+		}
+		c := open(t, dir, opts)
+		cs := overMemory(t, newServer(t, c, mcpserver.Config{}))
+		var list mcpserver.ManifestsOutput
+		call(t, cs, mcpserver.ToolListManifests, nil, &list)
+		if got := list.Served[0].Trust.Tier; got != mcpserver.TierTrusted {
+			t.Errorf("check %v: the manifest itself, which is checked, is %s", check, got)
+		}
+		if got := list.Served[1].Trust; got.Tier != tier || !slices.Equal(got.Reasons, reasons) {
+			t.Errorf("check %v: the source is %+v, want %s %v", check, got, tier, reasons)
+		}
+		told := 0
+		for _, w := range c.Warnings() {
+			if w.Code == trust.WarningRollbackNotChecked {
+				told++
+			}
+		}
+		if told != warnings {
+			t.Errorf("check %v: the operator is told of %d sources, want %d: %v", check, told, warnings, c.Warnings())
+		}
+		if _, code := getUnit(t, cs, "steps"); code != steps {
+			t.Errorf("check %v: a playbook that needs a trusted manifest: code %q, want %q", check, code, steps)
+		}
+		cs = overMemory(t, newServer(t, c, mcpserver.Config{RequireTrusted: true}))
+		if _, code := getUnit(t, cs, "policy"); (code != "") != check {
+			t.Errorf("check %v: --require-trusted: code %q", check, code)
+		}
 	}
 }
 

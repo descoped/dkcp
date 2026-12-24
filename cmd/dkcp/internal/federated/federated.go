@@ -52,6 +52,12 @@ type Input struct {
 	Invalid  bool
 	// Allowlist is what the federated manifests are tiered with.
 	Allowlist trust.Allowlist
+	// RollbackCheck says that the operator asked for the rollback check. It is
+	// not made for a declared manifest: a history is that of an origin, a key and
+	// a project (package truststate), and two entries can name two editions of
+	// one manifest, of which the older one is no rollback. So such a manifest is
+	// at most known, and its decision says why (finding T3).
+	RollbackCheck bool
 
 	// At is the effective date of the declarations, and Now the time the
 	// manifests are validated at.
@@ -227,11 +233,26 @@ func judge(s *federation.Source, in Input) Source {
 		out.Refusal = trust.CodeManifestFailed
 		return out
 	}
+	if in.RollbackCheck {
+		notChecked(&out.Decision)
+	}
 	found := append(append([]diag.Diagnostic(nil), s.Diagnostics...), validate.Validate(s.Manifest, validate.Options{Now: in.Now})...)
 	if diag.HasErrors(found) {
 		out.Refusal, out.Errors = composed.CodeInvalid, diag.WithSeverity(found, diag.SeverityError)
 	}
 	return out
+}
+
+// notChecked is what trust.Decide does with a manifest for which the rollback
+// check was asked for and cannot be made.
+func notChecked(d *trust.Decision) {
+	const detail = "the rollback check is not made for a declared manifest, so it cannot be told whether it is older than one seen before"
+	d.Rollback = trust.RecencyNotChecked
+	d.Warnings = append(d.Warnings, trust.Warning{Code: trust.WarningRollbackNotChecked, Detail: detail})
+	if d.Tier == trust.TierTrusted {
+		d.Tier, d.Detail = trust.TierKnown, detail
+		d.Reasons = append(d.Reasons, trust.ReasonRollbackNotChecked)
+	}
 }
 
 // Location is where the manifest of a source was read from: the path of its

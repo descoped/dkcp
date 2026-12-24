@@ -111,7 +111,8 @@ type Options struct {
 	Federated bool
 	// Rollback is the state of the rollback check; nil means that the check is
 	// off. With it, a manifest that is older than one accepted before has the
-	// tier failed, and a state that cannot be used refuses the manifest.
+	// tier failed, and a state that cannot be used refuses the manifest. The check
+	// is not made for a declared manifest, which is therefore at most known.
 	Rollback *truststate.Store
 	// Scorer is terms.ScorerAuto, query.ScorerBaseline or query.ScorerGuarded;
 	// empty means terms.ScorerAuto.
@@ -328,7 +329,7 @@ func (c *Catalog) open(ctx context.Context, dir, full string, opts Options) erro
 	return c.federate(ctx, federated.Input{
 		// As written: the manifests block of an included manifest is not carried.
 		Manifest: declaring, Root: c.tree, Name: full, Decision: c.decision,
-		Allowlist: in.Allowlist, At: temporal.Day(now), Now: now,
+		Allowlist: in.Allowlist, RollbackCheck: opts.Rollback != nil, At: temporal.Day(now), Now: now,
 	})
 }
 

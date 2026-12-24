@@ -778,6 +778,10 @@ The second code review, of the tools:
 - `dkcp query --federation-scope declared` prints the warnings of the trust decision about each declared manifest that
   took part, as `dkcp federation` does. A manifest fetched from a URL that its `serving.manifest` does not list was used
   without a word: `serving_url_not_declared` (C22).
+- `dkcp mcp` with `--rollback-check` and `--federation-scope declared`: a declared manifest is at most `known`, with the
+  reason and the warning `rollback_not_checked`, because the check is not made for it (finding T3). An older mirror with
+  a valid signature was `trusted` without a word. With `--require-trusted` as well, no declared manifest is served.
+- `dkcp mcp` prints the other warnings of the trust decision about a declared manifest too.
 
 - `dkcp eval generate`: a model writes questions for units, as cases of `.kcp/eval.yaml` that are marked
   `x-dkcp-review: draft`. New cases go to the end of the file and every other byte stays. A manifest that is called
