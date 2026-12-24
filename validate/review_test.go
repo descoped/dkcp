@@ -449,8 +449,8 @@ func TestStepCycleIsReportedTheSameWayEveryTime(t *testing.T) {
 		"two cycles":           {"{id: a, uses: s, depends_on: [b]}, {id: b, uses: s, depends_on: [a]}, {id: c, uses: s, depends_on: [d]}, {id: d, uses: s, depends_on: [c]}", "units[1].steps[1].depends_on"},
 		// SPEC.md:2010-2012: a step without depends_on depends on the step
 		// before it.
-		"the default closes":       {"{id: a, uses: s, depends_on: [b]}, {id: b, uses: s}", "units[1].steps[1].depends_on"},
-		"two defaults":             {"{id: a, uses: s, depends_on: [c]}, {id: b, uses: s}, {id: c, uses: s}", "units[1].steps[1].depends_on"},
+		"the default closes":       {"{id: a, uses: s, depends_on: [b]}, {id: b, uses: s}", "units[1].steps[1]"},
+		"two defaults":             {"{id: a, uses: s, depends_on: [c]}, {id: b, uses: s}, {id: c, uses: s}", "units[1].steps[1]"},
 		"second dependency closes": {"{id: a, uses: s, depends_on: [b, c]}, {id: b, uses: s, depends_on: []}, {id: c, uses: s, depends_on: [a]}", "units[1].steps[2].depends_on"},
 	}
 	for name, tt := range tests {

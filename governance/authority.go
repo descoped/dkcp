@@ -265,8 +265,8 @@ func (c Checked) Findings() []Finding { return slices.Clone(c.findings) }
 //
 // SPEC.md:3702-3704 makes a reference cycle, a missing mandatory source and a
 // repeated id of a task type or an agent reasons to reject the manifest, and a
-// rejected manifest gives no authority. The package treats every error in the declarations alike: a
-// ceiling that cannot be read is a ceiling somebody set.
+// rejected manifest gives no authority. The package treats every error in the
+// declarations alike: a ceiling that cannot be read is a ceiling somebody set.
 func (c Checked) Rejected() []Diagnostic { return slices.Clone(c.rejected) }
 
 // Evaluate computes the effective authority level for a request: the minimum

@@ -128,6 +128,8 @@ func CheckLevel(scale Scale, effective Result, requested string) LevelCheck {
 	c := LevelCheck{CurrentLevel: effective.Level, RequestedLevel: requested}
 	want := scale.Rank(requested)
 	isLevel := effective.Rank() != RankNone
+	// RankNone is not the zero value, so a zero Result, which Evaluate did not
+	// return, is neither a level nor unconstrained.
 	isUnconstrained := effective.Status == StatusUnconstrained && effective.rank == RankNone && effective.Level == ""
 	switch {
 	case want == RankNone:

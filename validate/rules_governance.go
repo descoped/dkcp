@@ -210,7 +210,13 @@ func checkPlaybooks(c *checker) {
 
 		if cycle := stepCycle(steps, ids); cycle >= 0 {
 			step := steps[cycle]
-			c.errorf(diag.StepDependsOnCycle, at(step.DependsOn).or(atBlock(step.Block)), path.field("steps").item(cycle).field("depends_on"),
+			// The step before is a dependency nobody wrote, so the path is
+			// then that of the step and not of a field it does not have.
+			where := path.field("steps").item(cycle)
+			if !step.DependsOn.IsAbsent() {
+				where = where.field("depends_on")
+			}
+			c.errorf(diag.StepDependsOnCycle, at(step.DependsOn).or(atBlock(step.Block)), where,
 				"what step %q depends on leads back to the step itself; a step without depends_on depends on the step before it", step.ID.Value())
 		}
 
