@@ -6,7 +6,7 @@ From writing `render` and `dkcp render` from SPEC §16 and RFC-0018. To be merge
 has an R1 to R5 of its own too.
 
 The vectors are in [`conformance/proposed/vectors/render/render.json`](../../conformance/proposed/vectors/render/render.json)
-(34 vectors, 16 of them open, run by `TestConformanceProposedRender`). The tests are in `render/*_test.go`.
+(46 vectors, 28 of them open, run by `TestConformanceProposedRender`). The tests are in `render/*_test.go`.
 
 ---
 
@@ -190,6 +190,15 @@ The vectors are in [`conformance/proposed/vectors/render/render.json`](../../con
 - **What dkcp does.** Leaves it unchanged and exits with 1. `dkcp render --check <file>` renders again and compares the
   bytes, which is the check C10 asks for and works in CI.
 - **Proposed change.** Say what happens to an earlier file.
+
+## RD20 to RD26. What an author says against loading
+
+The evidence and the resolutions are in section 22 of [`../spec-findings.md`](../spec-findings.md). The rule is
+`manifest.LoadLimits`; `render`, the MCP server and `author` ask it and read none of the fields themselves.
+
+- **Pinned by** the vectors from `read-denied` to `restrictions-that-cannot-be-read` (open); `TestLoadLimits` in
+  `manifest`; `TestLoadLimitsMakeAPointer`, `TestApprovedUnits` and `TestComposedLoadLimits` in `render`;
+  `TestAuthorsLimitsOnLoading` in the catalog of the command.
 
 ---
 

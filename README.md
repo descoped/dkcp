@@ -94,9 +94,15 @@ What the server does:
   of an include names its manifest in `included_from`. When the include has no `manifest_hash`, a `trusted` manifest does
   not serve the content of its units, and any other manifest serves it with the trust tier `unsigned`. Units from
   `manifests` (federation) are not loaded yet; the server says so when it starts and in the warnings of `list_manifests`.
+- **It keeps to what the author of a unit says about loading.** The unit stays listed with the reason, and its content
+  is refused: `unit_read_denied` for `authority.read: denied`, `indexing: none` or a denied `read`;
+  `unit_approval_required` when a person must approve first, until `--approved-unit <id>` says that one did; and
+  `unit_restriction_not_cleared` for a restriction such as `no-external-llm`, until `--respects-restriction <name>` says
+  that the environment of the clients respects it.
 - **It hides what you tell it to**, on every path: `--agent-only`, `--sensitivity-max` and `--no-deprecated`.
 - **It records nothing by default.** `--usage-log`, or the variable `KCP_USAGE_DB`, records searches and units read in
   a local database for `dkcp stats`. The text of a search is stored as a keyed hash unless you add `--usage-log-text`.
+  A read of a unit with the restriction `no-logging` is not recorded.
 
 Over HTTP the server listens on loopback, and binds another address only with a bearer token. `dkcp help mcp` lists
 every flag.
