@@ -27,6 +27,20 @@ lint:
 test:
     @for m in {{modules}}; do (cd "$m" && go test -race -count=1 ./...); done
 
+# One part of `check`, for CI, which runs the parts at the same time: static, commands (the author and dkcp
+# modules), core-1, core-2 or core-rest. core-rest is every package of the core that the other two do not name, so
+# a new package is always tested.
+check-part part:
+    @core1="render governance trust"; core2="query sync compose"; \
+    case "{{part}}" in \
+      static) just fmt-check vet lint ;; \
+      commands) for m in author cmd/dkcp; do (cd "$m" && go test -race -count=1 ./...); done ;; \
+      core-1) go test -race -count=1 $(printf './%s ' $core1) ;; \
+      core-2) go test -race -count=1 $(printf './%s ' $core2) ;; \
+      core-rest) go test -race -count=1 $(go list ./... | grep -vxE "$(go list -m)/($(echo $core1 $core2 | tr ' ' '|'))") ;; \
+      *) echo "unknown part {{part}}"; exit 2 ;; \
+    esac
+
 # Known vulnerabilities in dependencies. Needs the network.
 vuln:
     @for m in {{modules}}; do (cd "$m" && go run {{govulncheck}} ./...); done

@@ -249,6 +249,11 @@ func (d Decision) ServingAllowed() bool {
 	return false
 }
 
+// DecidedFor reports whether the decision was made for this parsed manifest: m is the [Input.Model] whose bytes were
+// judged. A caller that emits something from a manifest asks before it relies on the tier, because a tier says
+// nothing about any other manifest.
+func (d Decision) DecidedFor(m *manifest.Manifest) bool { return m != nil && d.model == m }
+
 // HasReason reports whether the decision carries the reason.
 func (d Decision) HasReason(r Reason) bool {
 	for _, have := range d.Reasons {

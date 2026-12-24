@@ -22,7 +22,7 @@ The Go tests of the package named below read each file as their test table and a
 | `address-classification.json` | `federation/netguard` | 105 |
 | `signature/envelope-strict-parsing.json` | `signature` | 7 |
 | `signature/eddsa-edge-cases.json` | `signature` | 2 |
-| `lint/imperative.json` | `author/lint` (run by `just check`) | 76 |
+| `lint/imperative.json` | `lint` | 76 |
 | `governance/` (eight files, see its `README.md`) | `governance` | 511 |
 | `usage/traceparent.json` | `cmd/dkcp/internal/usage` (run by `just check`) | 27 |
 | `usage/timestamp-format.json` | `cmd/dkcp/internal/usage` (run by `just check`) | 15 |
@@ -37,6 +37,7 @@ The Go tests of the package named below read each file as their test table and a
 | `trust/serving-url-matching.json` | `trust` | 32 |
 | `trust/` (42 case directories in the layout of upstream's serving fixtures, see its `README.md`) | `trust`, run by `TestConformanceProposedTrust` in `conformance/serving_test.go` | 42 |
 | `sync/sync.json` | `sync` (the test is in `conformance/`) | 29 |
+| `render/render.json` | `render` (the test is in `conformance/`) | 34 |
 
 ## `content-hash/` (findings T4 and T2)
 
@@ -224,3 +225,21 @@ in YAML is not part of a vector; `sync/testdata/golden/` holds the exact bytes t
 `fi`), composition after folding (a capital J with a combining caron), the order of two combining marks,
 compatibility forms, which are kept (Form C, not Form KC), and more than thirty combining marks in a row. Form C has
 no limit there; a library that writes stream-safe text (UAX #15) inserts U+034F and is not in Form C.
+
+## `render/` (findings RD1 to RD19)
+
+What a trusted render says about a manifest: which units are load eligible, what is dropped and quarantined, and the
+leaf counts. The upstream suite has no such family; upstream's own cases are an experiment, not fixtures. A vector pins
+decisions and records, not the bytes of an output, because the output format is not specified that far (RD11).
+
+| Field | Meaning |
+|---|---|
+| `files` | the tree, in the node format of `file-system/`; the manifest is `knowledge.yaml` |
+| `tier` | the trust tier the consumer decided. The runner signs the manifest so that it gets it |
+| `as_of`, `sensitivity_max`, `require_unit_hashes` | the options; absent is not set |
+| `units` | the complete list of the units in the output, with the first `reason` of a pointer |
+| `dropped`, `quarantined` | the complete lists, in any order |
+| `stats` | the leaf counts, where the vector pins them |
+| `error` | in place of these: the code of a refusal |
+
+Sixteen vectors are `open`: they pin today's answer where the spec has none.

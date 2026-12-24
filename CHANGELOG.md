@@ -29,7 +29,7 @@ All notable changes to this project are recorded here. The format follows
 - `author` module: drafts, reviews and summarises the fields of a unit with a model through `llm-client`, with
   the document framed as untrusted data, a fixed output schema, checks on every answer, a policy gate that holds
   back units marked `no-train`, confidential or restricted, a cache, and tests that replay recorded answers
-  without a key or a network. `author/lint` is the imperative lint as a named rule table.
+  without a key or a network. The core package `lint` is the imperative lint as a named rule table.
 - `signature`: a private key never prints its seeds (`fmt`, wrapped errors, logs); a key file must hold exactly
   one PEM block; `Result.VerifiedCandidates` and `Result.SharedComponentKey`.
 - `governance`: the authority scale, the effective authority level with its binding sources, `action_scope`
@@ -512,3 +512,11 @@ All notable changes to this project are recorded here. The format follows
 - `scaffold`: the scan and the manifest behind `dkcp init`, as a package of the core module.
 - `dkcp sign` refuses a manifest with a unit that has a review marker (`units_not_reviewed`): a signature vouches for
   every unit. `--allow-unreviewed` signs it all the same, with a warning.
+- `render`: the trusted render of a manifest (SPEC §16): only the fields of the render schema, every string bounded,
+  linted and escaped, `load_eligible` for each unit with the reasons against it, and the record of what was withheld.
+  It reads no clock, calls no model and opens no connection. An included unit is load eligible only through verified
+  includes.
+- `dkcp render`: writes the render, with `--allowlist`, `--origin`, `--as-of`, `--sensitivity-max`,
+  `--require-unit-hashes`, `--root`, `--out`, `--check` and `--json`. Nothing is written when the trust tier is failed.
+- `trust.Decision.DecidedFor` says whether a decision was made for a parsed manifest.
+- 34 proposed vectors for the render (`conformance/proposed/vectors/render/`) and the findings RD1 to RD19.

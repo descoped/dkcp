@@ -40,13 +40,15 @@ It implements the upstream format and does not fork it: a manifest written by dk
 | `dkcp keygen --algorithm <name> --out <file>` | Generates a signing key pair. |
 | `dkcp sign [file] --key <file>` | Writes the signature envelope `<file>.sig`. Refuses an invalid manifest, a stale `content_hash` and a unit nobody has reviewed. |
 | `dkcp verify [file] --key <file>` | Verifies the signature envelope against the public keys given. |
+| `dkcp render [file]` | Writes the trusted render: what an agent reads in place of the manifest, with every text checked and each unit marked load eligible or not. `--check <file>` compares with an earlier render. |
 | `dkcp explain <code>` | Says what a diagnostic code means. |
 | `dkcp stats` | Shows usage statistics from the usage log. |
 | `dkcp mcp` | Serves a manifest's units to MCP clients. |
 
-The file defaults to `knowledge.yaml`; `dkcp query` and `dkcp accept` take another one with `--manifest`. Exit code 0 means yes, 1
-means no (invalid, not verified, refused, no unit answers) and 2 means the command could not do what was asked.
-`validate`, `query`, `hash`, `sync`, `check`, `accept`, `verify` and `stats` print one JSON document with `--json`.
+The file defaults to `knowledge.yaml`; `dkcp query` and `dkcp accept` take another one with `--manifest`. Exit code 0
+means yes, 1 means no (invalid, not verified, refused, a render that differs, no unit answers) and 2 means the command
+could not do what was asked. `validate`, `query`, `render`, `hash`, `sync`, `check`, `accept`, `verify` and `stats`
+print one JSON document with `--json`.
 `dkcp help <command>` describes the flags and the output; [`docs/diagnostics.md`](docs/diagnostics.md) lists every
 code.
 

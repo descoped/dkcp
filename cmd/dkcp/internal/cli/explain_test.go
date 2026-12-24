@@ -54,7 +54,7 @@ func TestExplainPrintsEveryEntryOfTheList(t *testing.T) {
 
 func TestExplainACodeOfSeveralPackagesPrintsAll(t *testing.T) {
 	_, out, _ := run(t, "explain", integrity.CodeMismatch)
-	if strings.Count(out, "content_hash_mismatch\n") != 3 || !strings.Contains(out, "diag (ContentHashMismatch)") || !strings.Contains(out, "integrity (CodeMismatch)") || !strings.Contains(out, "mcpserver (CodeContentHashMismatch)") {
+	if strings.Count(out, "content_hash_mismatch\n") != 4 || !strings.Contains(out, "diag (ContentHashMismatch)") || !strings.Contains(out, "integrity (CodeMismatch)") || !strings.Contains(out, "mcpserver (CodeContentHashMismatch)") || !strings.Contains(out, "render (ReasonContentHashMismatch)") {
 		t.Errorf("stdout %q", out)
 	}
 }

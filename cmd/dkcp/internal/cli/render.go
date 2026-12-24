@@ -1,0 +1,421 @@
+package cli
+
+import (
+	"bytes"
+	"errors"
+	"flag"
+	"fmt"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"strings"
+
+	"github.com/descoped/dkcp/compose"
+	"github.com/descoped/dkcp/diag"
+	"github.com/descoped/dkcp/document"
+	"github.com/descoped/dkcp/manifest"
+	"github.com/descoped/dkcp/render"
+	"github.com/descoped/dkcp/temporal"
+	"github.com/descoped/dkcp/trust"
+	"github.com/descoped/dkcp/validate"
+)
+
+const renderHelp = `The render is what an agent reads in place of the manifest (SPEC §16): the
+fields of the render schema and no others, every text checked, and for each
+unit whether its content may be loaded into standing context. No model and
+no network connection is used. The same files and flags give the same bytes.
+
+The trust tier comes from the signature envelope beside the manifest, the
+allowlist and the origin:
+
+  --allowlist  your own list of trusted keys. The default is
+               ~/.kcp/trusted-keys.yaml, when that file exists. A file inside
+               the directory of the manifest, or inside --root, is refused:
+               a repository cannot say who is trusted. Only these directories
+               are looked at, so do not name a file from another place in the
+               same repository.
+  --origin     where the manifest was loaded from, as you know it, such as
+               github.com/acme/handbook or the URL of a git remote. Without it
+               the origin is unknown: no key with a scope gives the tier
+               trusted, and no scope can demand a signature.
+
+At the tier failed nothing is rendered and no file is written; a file that
+an earlier render wrote stays as it is. A unit has load_eligible: true only
+in a trusted manifest, and only when nothing speaks against it: its kind,
+its content hash, its validity window, a successor, deprecated, a sensitivity
+nobody cleared, a text held back for review. Any other unit is a pointer, and
+the output counts the pointers by reason.
+
+Without --as-of a unit with a validity window is a pointer, because the
+render never reads the clock. Without --sensitivity-max a unit marked
+confidential or restricted is a pointer; with it, a unit above the level is
+left out as a whole.
+
+A manifest that includes others is rendered with their units. Each included
+manifest must lie below the directory of the manifest, or below --root. A unit
+of an include without a verified pin is a pointer.
+
+With --check nothing is written: the render is compared with a file, byte for
+byte. With --json the command prints a report in place of the render.
+
+`
+
+// renderReport is the --json output of render.
+type renderReport struct {
+	// File is the manifest as named.
+	File string `json:"file"`
+	// Verdict is "rendered", or with --check "same" or "different".
+	Verdict string `json:"verdict"`
+	// Reason is the stable code for the verdict "different".
+	Reason string `json:"reason,omitempty"`
+	// Out is the file that was written, and Check the file that was compared.
+	Out   string `json:"out,omitempty"`
+	Check string `json:"check,omitempty"`
+	// Trust is the decision the render rests on.
+	Trust       renderTrust         `json:"trust"`
+	Units       []render.Unit       `json:"units"`
+	Pointers    []render.Count      `json:"pointers"`
+	Dropped     []render.Drop       `json:"dropped"`
+	Quarantined []render.Quarantine `json:"quarantined"`
+	Stats       render.Stats        `json:"stats"`
+	Warnings    []renderWarning     `json:"warnings"`
+}
+
+type renderTrust struct {
+	Tier           string   `json:"tier"`
+	Reasons        []string `json:"reasons"`
+	Origin         string   `json:"origin"`
+	OriginEvidence string   `json:"origin_evidence"`
+	Pinned         bool     `json:"pinned"`
+}
+
+type renderWarning struct {
+	Code    string `json:"code"`
+	Message string `json:"message"`
+}
+
+const (
+	verdictRendered  = "rendered"
+	verdictSame      = "same"
+	verdictDifferent = "different"
+)
+
+func renderCommand() *Command {
+	return &Command{
+		Name:    "render",
+		Summary: "Write the trusted render of a manifest: what an agent reads in its place.",
+		Usage:   "[--allowlist <file>] [--origin <origin>] [--as-of <date>] [--out <file> | --check <file>] [--json] [flags] [knowledge.yaml]",
+		Run:     runRender,
+	}
+}
+
+func runRender(app *App, flags *flag.FlagSet, args []string) int {
+	allowlistFile := flags.String("allowlist", "", "the allowlist `file` with the keys you trust (default: ~/.kcp/trusted-keys.yaml, when it exists)")
+	origin := flags.String("origin", "", "the `origin` the manifest was loaded from")
+	asOf := flags.String("as-of", "", "the `date` (YYYY-MM-DD) or RFC 3339 time that validity windows are judged at")
+	sensitivity := flags.String("sensitivity-max", "", "leave out units above this `level`: public, internal, confidential or restricted. A unit whose level is not known is left out too")
+	hashes := flags.Bool("require-unit-hashes", false, "make a verified content_hash a condition of load_eligible: true")
+	rootDir := flags.String("root", "", "the `directory` that holds the manifest and the manifests it includes (default: the directory of the manifest)")
+	outFile := flags.String("out", "", "write the render to this `file` (default: standard output)")
+	checkFile := flags.String("check", "", "compare the render with this `file` and exit with 1 when it differs")
+	asJSON := flags.Bool("json", false, "print a report of the render as one JSON document, not the render")
+	withHelp(flags, renderHelp+exitCodesHelp(
+		"the render was written; with --check, the file is the render",
+		"the manifest is refused: its trust tier is failed, it cannot be read, or an include does not match its pin; with --check also: the file differs"))
+	positional, exit, stop := app.parseInterleaved(flags, args)
+	if stop {
+		return exit
+	}
+	fail := func(r *refusal) int { return app.fail("render", *asJSON, r) }
+	set := setFlags(flags)
+
+	path := defaultManifest
+	switch {
+	case len(positional) > 1:
+		return fail(refuse(ExitUsage, CodeUsage, "one manifest at most, got %d", len(positional)))
+	case len(positional) == 1:
+		path = positional[0]
+	}
+	for _, name := range []string{"allowlist", "origin", "as-of", "sensitivity-max", "root", "out", "check"} {
+		if set[name] && flags.Lookup(name).Value.String() == "" {
+			return fail(refuse(ExitUsage, CodeUsage, "--%s is empty", name))
+		}
+	}
+	switch {
+	case set["out"] && set["check"]:
+		return fail(refuse(ExitUsage, CodeUsage, "--out and --check exclude each other"))
+	case sameTarget(*outFile, path) || sameTarget(*outFile, path+".sig"):
+		return fail(refuse(ExitUsage, CodeUsage, "--out names the manifest or its signature envelope"))
+	case set["allowlist"] && sameTarget(*outFile, *allowlistFile):
+		return fail(refuse(ExitUsage, CodeUsage, "--out names the allowlist"))
+	}
+	var instant temporal.Bound
+	if set["as-of"] {
+		var err error
+		if instant, err = temporal.ParseBound(*asOf); err != nil {
+			return fail(refuse(ExitUsage, CodeTimeInvalid, "--as-of %q is neither a date (YYYY-MM-DD) nor an RFC 3339 time", *asOf))
+		}
+	}
+
+	data, r := readManifest(path)
+	if r != nil {
+		return fail(r)
+	}
+	root, name, r := openManifestRoot(path, *rootDir)
+	if r != nil {
+		return fail(r)
+	}
+	defer root.Close()
+	allowlist, allowlistName, r := readAllowlist(*allowlistFile, root.Name())
+	if r != nil {
+		return fail(r)
+	}
+
+	// Without the time, because a render reads no clock.
+	checked := checkManifest(data, validate.Options{})
+	if checked.m == nil || !checked.ruled {
+		return fail(refuse(ExitFindings, CodeManifestInvalid, "%s cannot be read as a manifest: %s", path, firstError(checked.diags)))
+	}
+	var warnings []renderWarning
+	warn := func(code, format string, args ...any) {
+		warnings = append(warnings, renderWarning{Code: code, Message: fmt.Sprintf(format, args...)})
+	}
+	if n := countSeverities(checked.diags).Error; n > 0 {
+		warn(CodeManifestInvalid, "%s is invalid (%s); see dkcp validate", path, plural(n, "error"))
+	}
+
+	decision := trust.Decide(trust.Input{
+		Manifest: data, Envelope: trust.ReadEnvelope(root, filepath.FromSlash(name)), Allowlist: allowlist,
+		Origin: originFlag(*origin), Model: checked.m,
+	})
+	for _, w := range decision.Warnings {
+		warn(w.Code, "%s", w.Detail)
+	}
+	ctx, cancel := interruptContext()
+	defer cancel()
+	in := render.Input{Manifest: checked.m, Decision: decision, Root: root, ManifestPath: name, AllowlistName: allowlistName,
+		Options: render.Options{AsOf: instant, SensitivityMax: *sensitivity, RequireUnitHashes: *hashes}}
+	if decision.ServingAllowed() && !checked.m.Composition.IsAbsent() {
+		in.Composition = compose.ComposeBytes(ctx, compose.NewRootLoader(root, document.Limits{}), name, data, compose.Options{})
+		for _, d := range in.Composition.Diagnostics {
+			if d.Severity == diag.SeverityWarning {
+				warn(string(d.Code), "%s", d.Message)
+			}
+		}
+	}
+	if set["out"] {
+		if r := outputTarget(*outFile, path, root.Name(), checked.m, in.Composition); r != nil {
+			return fail(r)
+		}
+	}
+	result, err := render.Render(ctx, in)
+	if err != nil {
+		return fail(renderRefusal(path, decision, err))
+	}
+
+	report := renderReport{
+		File: path, Verdict: verdictRendered, Out: *outFile, Check: *checkFile,
+		Trust: renderTrust{Tier: string(decision.Tier), Reasons: []string{}, Origin: decision.Origin.Value,
+			OriginEvidence: string(decision.Origin.Evidence), Pinned: decision.Pinned},
+		Units: listOf(result.Units), Pointers: listOf(result.Pointers), Dropped: listOf(result.Dropped),
+		Quarantined: listOf(result.Quarantined), Stats: result.Stats, Warnings: listOf(warnings),
+	}
+	for _, reason := range decision.Reasons {
+		report.Trust.Reasons = append(report.Trust.Reasons, string(reason))
+	}
+	exit = ExitOK
+	line := 0
+	switch {
+	case set["check"]:
+		written, over, r := readBounded(*checkFile, render.DefaultMaxOutputBytes)
+		if r != nil {
+			return fail(r)
+		}
+		report.Verdict = verdictSame
+		if over || !bytes.Equal(written, result.Output) {
+			report.Verdict, report.Reason, exit = verdictDifferent, CodeRenderDiffers, ExitFindings
+			line = firstDifference(written, result.Output)
+		}
+	case set["out"]:
+		if r := writeAtomic(*outFile, result.Output, 0o644); r != nil {
+			return fail(r)
+		}
+	}
+	if *asJSON {
+		if err := app.writeJSON(report, "  "); err != nil {
+			return app.fail("render", false, refuse(ExitUsage, CodeWriteFailed, "%v", err))
+		}
+		return exit
+	}
+	for _, w := range warnings {
+		app.warn("render", w.Code, "%s", w.Message)
+	}
+	switch {
+	case report.Verdict == verdictDifferent:
+		app.outf("%s: not the render of %s; the first difference is in line %d [%s]\n", *checkFile, path, line, CodeRenderDiffers)
+	case report.Verdict == verdictSame:
+		app.outf("%s: the render of %s\n", *checkFile, path)
+	case set["out"]:
+		eligible := 0
+		for _, u := range result.Units {
+			if u.LoadEligible {
+				eligible++
+			}
+		}
+		app.outf("%s: rendered from %s, tier %s, %s, %d load eligible, %s dropped, %s quarantined\n", *outFile, path, decision.Tier,
+			plural(len(result.Units), "unit"), eligible, plural(result.Stats.Dropped, "field"), plural(result.Stats.Quarantined, "field"))
+	default:
+		// The renderer wrote every value of the manifest in quotes and with escapes.
+		app.outf("%s", trusted(result.Output))
+	}
+	return exit
+}
+
+// renderRefusal says why there is no render. A manifest that the trust rules, its pins or its own form refuse is the
+// answer "no"; a limit, an option or an include that cannot be reached is no answer.
+func renderRefusal(path string, d trust.Decision, err error) *refusal {
+	var e *render.Error
+	if !errors.As(err, &e) {
+		return refuse(ExitUsage, CodeWriteFailed, "%v", err)
+	}
+	switch e.Code {
+	case diag.RenderTierFailed:
+		reasons := make([]string, len(d.Reasons))
+		for i, reason := range d.Reasons {
+			reasons[i] = string(reason)
+		}
+		return refuse(ExitFindings, string(e.Code), "%s is refused and nothing is rendered: %s (%s)", path, d.Detail, strings.Join(reasons, ", "))
+	case diag.RenderManifestInvalid:
+		return refuse(ExitFindings, string(e.Code), "%s: %s", path, e.Detail)
+	case diag.RenderCompositionUnresolved:
+		exit := ExitUsage
+		for _, code := range []diag.Code{diag.CompositionIntegrityFailed, diag.CompositionCycle, diag.CompositionSourceInvalid} {
+			if diag.Has(e.Diagnostics, code) {
+				exit = ExitFindings
+			}
+		}
+		return refuse(exit, string(e.Code), "%s: %s: %s", path, e.Detail, firstError(e.Diagnostics))
+	}
+	return refuse(ExitUsage, string(e.Code), "%s: %s", path, e.Detail)
+}
+
+// outputTarget refuses an output file whose writing would change what was rendered: an included manifest, or the
+// content of a unit that declares a content_hash, in the manifest or in an included one.
+func outputTarget(out, path, root string, m *manifest.Manifest, composed *compose.Result) *refusal {
+	inUnit := func(path string, m *manifest.Manifest) *refusal {
+		if unit, inside := hashedUnitAt(path, m, out); inside {
+			return refuse(ExitUsage, CodeOutputInHashedUnit,
+				"the output file %s is in the content of unit %s, which declares a content_hash: writing it would make that hash wrong; give another place with --out", out, unit)
+		}
+		return nil
+	}
+	if r := inUnit(path, m); r != nil {
+		return r
+	}
+	if composed == nil {
+		return nil
+	}
+	for _, source := range composed.Sources {
+		if source.Entry || source.ID.Remote {
+			continue
+		}
+		included := filepath.Join(root, filepath.FromSlash(source.ID.String()))
+		if sameTarget(out, included) {
+			return refuse(ExitUsage, CodeUsage, "--out names the included manifest %s", included)
+		}
+		if source.Manifest != nil {
+			if r := inUnit(included, source.Manifest); r != nil {
+				return r
+			}
+		}
+	}
+	return nil
+}
+
+// firstError returns the first error of a list with its code.
+func firstError(ds []diag.Diagnostic) string {
+	for _, d := range ds {
+		if d.Severity == diag.SeverityError {
+			return string(d.Code) + ": " + d.Message
+		}
+	}
+	return "no reason is known"
+}
+
+// originFlag reads the --origin flag: the URL of a git remote or of a fetch, or an origin in its normal form. What
+// the user states is asserted evidence. A value that is neither stays as it is, and the trust rules refuse it.
+func originFlag(value string) trust.Origin {
+	if value == "" {
+		return trust.Origin{}
+	}
+	if o := trust.NormalizeOrigin(value); o != "" {
+		value = o
+	}
+	return trust.Origin{Value: value, Evidence: trust.EvidenceAsserted}
+}
+
+// readAllowlist reads the consumer's allowlist. root is the directory of the manifest, which must not hold a file that
+// was named with the flag: whoever writes the manifest would then choose the keys it is judged with. The default file is
+// the consumer's own by its place.
+func readAllowlist(file, root string) (trust.Allowlist, string, *refusal) {
+	named := file != ""
+	if !named {
+		home, err := os.UserHomeDir()
+		if err != nil {
+			return trust.Allowlist{}, "", nil
+		}
+		file = filepath.Join(home, ".kcp", trust.AllowlistFileName)
+		if _, err := os.Lstat(file); errors.Is(err, fs.ErrNotExist) {
+			return trust.Allowlist{}, "", nil
+		}
+	} else {
+		if _, err := os.Stat(file); err != nil {
+			return trust.Allowlist{}, "", refuse(ExitUsage, CodeFileUnreadable, "%s: %v", file, underlying(err))
+		}
+		real, err := filepath.EvalSymlinks(file)
+		if err != nil {
+			return trust.Allowlist{}, "", refuse(ExitUsage, CodeFileUnreadable, "%s: %v", file, underlying(err))
+		}
+		for _, place := range []string{file, real} {
+			if _, r := pathInside(root, filepath.Dir(place)); r == nil {
+				return trust.Allowlist{}, "", refuse(ExitUsage, CodeAllowlistInManifestTree,
+					"the allowlist %s is inside the directory of the manifest; keep it in a directory of your own", file)
+			} else if r.code != CodeManifestOutsideRoot {
+				return trust.Allowlist{}, "", r
+			}
+		}
+		file = real
+	}
+	dir, err := os.OpenRoot(filepath.Dir(file))
+	if err != nil {
+		return trust.Allowlist{}, "", refuse(ExitUsage, CodeFileUnreadable, "%s: %v", file, underlying(err))
+	}
+	defer dir.Close()
+	allowlist, ds := trust.ReadAllowlist(dir, filepath.Base(file))
+	if !allowlist.Valid() {
+		return trust.Allowlist{}, "", refuse(ExitUsage, string(allowlist.InvalidCode()), "%s is refused: %s", file, firstError(ds))
+	}
+	return allowlist, filepath.Base(file), nil
+}
+
+// firstDifference returns the number of the first line that differs.
+func firstDifference(a, b []byte) int {
+	line := 1
+	for i := range min(len(a), len(b)) {
+		if a[i] != b[i] {
+			break
+		}
+		if a[i] == '\n' {
+			line++
+		}
+	}
+	return line
+}
+
+// listOf gives an empty list for a nil one, which JSON would write as null.
+func listOf[T any](s []T) []T {
+	if s == nil {
+		return []T{}
+	}
+	return s
+}
