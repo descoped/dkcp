@@ -339,7 +339,8 @@ All notable changes to this project are recorded here. The format follows
   `updated` when something else changed. `NewPlan` lists the changes and `Plan.Apply` returns the new bytes; nothing is
   written to disk. Every other byte stays, and a second run changes nothing. All 27 hashes of the specification's own
   manifest are reproduced. The `dkcp sync` command is not there yet.
-- `sync` never writes `validated`. A unit whose declared hash did not match is marked `x-dkcp-review: changed`. A
+- `sync` never writes `validated`. A unit whose declared hash did not match is marked `x-dkcp-review: changed`; one
+  whose marker has an unknown value is left as it is, so the mismatch stays visible. A
   measured token estimate is never overwritten. A unit whose file cannot be used, or that a limit left out, keeps its
   values and is reported with `sync_unit_skipped`. 12 new codes.
 - `validate.Contents` reads the digest and the size of every unit under the file system rules and their limits.

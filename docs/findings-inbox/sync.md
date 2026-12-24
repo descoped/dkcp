@@ -6,7 +6,7 @@ spec at tag `v0.34.0`. Each entry gives the evidence, what dkcp does, the rule i
 the proposed spec change and the vector that pins it.
 
 The vectors are in [`conformance/proposed/vectors/sync/sync.json`](../../conformance/proposed/vectors/sync/sync.json)
-(27 vectors, run by `TestConformanceProposedSync`). The tests are in `sync/*_test.go`.
+(28 vectors, run by `TestConformanceProposedSync`). The tests are in `sync/*_test.go`.
 
 Every entry is **confirmed** in the sense of the register: a test here reproduces it.
 
@@ -49,14 +49,15 @@ Everything below is a case these sentences leave open.
   that sets `validated` to today makes it worse: the field then says that a person did.
 - **dkcp.** A refresh of a declared hash that did not match sets the extension field `x-dkcp-review: changed` on the
   unit (extension fields: `SPEC.md:3931`). `validated` is never written. `scaffold` and `draft` say already that no
-  person has confirmed the unit, so they stay, as does a value dkcp does not know, which is reported
-  (`sync_review_marker_unknown`). The marker is never removed by `sync`, also when the hash matches again. A hash that
+  person has confirmed the unit, so they stay. With a value dkcp does not know, the unit is left as it is, the hash that does not
+  match included, and that is reported (`sync_review_marker_unknown`): the mismatch is then the only sign of the
+  change. The marker is never removed by `sync`, also when the hash matches again. A hash that
   is added where none was declared sets no marker: nothing shows that the content changed.
 - **Rule.** R3: the state that grants less trust is the one that is written down.
 - **Proposed spec change.** A field for "not confirmed since the content changed", and "A tool that refreshes a
   `content_hash` that did not match MUST NOT change `validated`, and MUST record that the content changed."
 - **Vectors.** `hash-refreshed-all`, `hash-refreshed-existing`, `marker-draft-stays`, `marker-scaffold-stays`,
-  `marker-is-never-cleared`. Tests: `TestReviewMarker`, `TestValidatedIsNeverWritten`.
+  `marker-unknown-keeps-the-mismatch`, `marker-is-never-cleared`. Tests: `TestReviewMarker`, `TestValidatedIsNeverWritten`.
 
 ### SY2. Which units a tool gives a hash. Adds to T4 and F2
 

@@ -232,7 +232,8 @@ func TestValidatedIsNeverWritten(t *testing.T) {
 }
 
 // Rule: a declared hash that did not match sets the marker; a marker that is
-// there stays, and nothing else sets one.
+// there stays, and nothing else sets one. With a marker that dkcp does not
+// know, the unit is left as it is: the mismatch is what shows the change.
 func TestReviewMarker(t *testing.T) {
 	for _, tt := range []struct {
 		name, extra string
@@ -249,7 +250,7 @@ func TestReviewMarker(t *testing.T) {
 		{"changed", hash("old\n") + "    x-dkcp-review: changed\n", "changed", ""},
 		{"never cleared", hash("a\n") + "    x-dkcp-review: changed\n", "changed", ""},
 		{"never cleared when a hash is added", "    x-dkcp-review: draft\n", "draft", ""},
-		{"unknown value", hash("old\n") + "    x-dkcp-review: later\n", "later", "sync_review_marker_unknown:a"},
+		{"unknown value", hash("old\n") + "    x-dkcp-review: later\n", "later", "sync_total_not_computed: sync_review_marker_unknown:a sync_unit_skipped:a"},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			root, _ := tree{"a.md": "a\n"}.build(t)
@@ -262,8 +263,12 @@ func TestReviewMarker(t *testing.T) {
 			if got != tt.want {
 				t.Errorf("marker %q, want %q", got, tt.want)
 			}
-			if u.ContentHash.Value().Value.Value() != sum("a\n") {
-				t.Error("the hash was not refreshed")
+			wantHash := sum("a\n")
+			if tt.want == "later" {
+				wantHash = sum("old\n")
+			}
+			if got := u.ContentHash.Value().Value.Value(); got != wantHash {
+				t.Errorf("hash %s, want %s", got, wantHash)
 			}
 			if got := codes(p.Diagnostics()); got != tt.codes {
 				t.Errorf("diagnostics %q, want %q", got, tt.codes)

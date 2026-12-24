@@ -20,8 +20,8 @@ import (
 // diag.SyncResultInvalid. That includes a result over the size a manifest may
 // have (document.DefaultMaxBytes): what Apply returns, NewPlan accepts. Edits
 // that can be made one by one and not together, which takes an unusual file,
-// are the error diag.SyncNotEditable. The files are not read a second time: the hashes
-// are those of the bytes NewPlan read. Every error is an *Error.
+// are the error diag.SyncNotEditable. The files are not read a second time:
+// the hashes are those of the bytes NewPlan read. Every error is an *Error.
 func (p *Plan) Apply() ([]byte, error) {
 	if len(p.changes) == 0 {
 		return bytes.Clone(p.src), nil

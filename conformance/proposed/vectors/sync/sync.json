@@ -296,6 +296,37 @@
       "diagnostics": []
     },
     {
+      "name": "marker-unknown-keeps-the-mismatch",
+      "finding": "SY1",
+      "basis": "proposal",
+      "note": "A marker with a value the tool does not know cannot say that the content changed. The unit is left as it is, so the hash that does not match still says it.",
+      "files": [
+        {
+          "path": "knowledge.yaml",
+          "content": "kcp_version: \"0.34\"\nproject: p\nupdated: \"2026-01-01\"\nunits:\n  - id: a\n    path: \"a.md\"\n    intent: \"What is a?\"\n    scope: global\n    audience: [agent]\n    validated: \"2026-01-01\"\n    content_hash:\n      algorithm: sha256\n      value: \"01d09d19c2139a46aebfb577780d123d7396e97201bc7ead210a2ebff8239dee\"\n    hints:\n      size_bytes: 2\n      token_estimate: 1\n      token_estimate_method: estimated\n    x-dkcp-review: later\nhints:\n  total_token_estimate: 1\n  unit_count: 1\n"
+        },
+        {
+          "path": "a.md",
+          "content": "a\n"
+        }
+      ],
+      "now": "2026-12-24T10:00:00Z",
+      "hashes": "all",
+      "changes": [],
+      "diagnostics": [
+        {
+          "code": "sync_review_marker_unknown",
+          "severity": "warning",
+          "unit": "a"
+        },
+        {
+          "code": "sync_unit_skipped",
+          "severity": "warning",
+          "unit": "a"
+        }
+      ]
+    },
+    {
       "name": "marker-is-never-cleared",
       "finding": "SY1",
       "basis": "proposal",

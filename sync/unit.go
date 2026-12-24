@@ -107,7 +107,6 @@ func (p *planner) unit(i int, u *manifest.Unit, node *document.Node, content val
 	changes = append(changes, h.changes...)
 	edits = append(edits, h.edits()...)
 
-	unknownMarker := false
 	marker := u.Extra[ReviewField]
 	if changed {
 		switch {
@@ -121,7 +120,11 @@ func (p *planner) unit(i int, u *manifest.Unit, node *document.Node, content val
 			(marker.Text == ReviewScaffold || marker.Text == ReviewDraft || marker.Text == ReviewChanged):
 			// The unit is marked as not confirmed already.
 		default:
-			unknownMarker = true
+			// Refreshing the hash would remove the one sign that the
+			// content changed, and the marker cannot take its place.
+			p.report(diag.SeverityWarning, diag.SyncReviewMarkerUnknown, i, u, ReviewField,
+				"the content changed, and the marker has a value that is not scaffold, draft or changed; the declared hash was left as it is, so that the change stays visible")
+			return skip("the content changed and its review marker has an unknown value")
 		}
 	}
 
@@ -144,10 +147,6 @@ func (p *planner) unit(i int, u *manifest.Unit, node *document.Node, content val
 			p.report(diag.SeverityInfo, diag.SyncEstimateKept, i, u, "hints.token_estimate",
 				"the estimate was not computed by sync and was left as it is")
 		}
-	}
-	if unknownMarker {
-		p.report(diag.SeverityWarning, diag.SyncReviewMarkerUnknown, i, u, ReviewField,
-			"the content changed, and the marker has a value that is not scaffold, draft or changed; it was left as it is")
 	}
 	if hashWritten && content.CRLF {
 		p.report(diag.SeverityWarning, diag.SyncContentCRLF, i, u, "content_hash",

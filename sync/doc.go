@@ -24,7 +24,9 @@
 // validated is never written: it says that a person confirmed the content.
 // When a declared hash did not match, the content changed after it was
 // confirmed, and the unit gets the extension field x-dkcp-review with the
-// value "changed". A marker that is there is neither replaced nor removed.
+// value "changed". A marker that is there is neither replaced nor removed;
+// when its value is not one this package knows, the unit is left as it is,
+// so that the hash that does not match still shows the change.
 //
 // NewPlan reads the files and returns the changes; Plan.Apply returns the
 // new bytes. Nothing in this package writes a file. Every edit goes through
