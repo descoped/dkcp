@@ -96,6 +96,7 @@ All notable changes to this project are recorded here. The format follows
   one with an error (`manifest_invalid`) or with the trust tier `failed` (`manifest_refused`) is not served. The
   content of a unit is read and hashed at each request. New flags: `--allowlist` (default
   `~/.kcp/trusted-keys.yaml`), `--origin`, `--allow-derived-origin`, `--scorer`, `--usage-log` and `--usage-log-text`.
+  `--origin` takes the normal form of an origin or the URL of the remote, as in `dkcp render`.
 - `dkcp mcp` logs a change of the manifest, its envelope or the allowlist once (`manifest_changed`,
   `envelope_changed`, `allowlist_changed`) and keeps serving the version it judged until a restart.
 - `dkcp mcp` does not resolve `composition` or `manifests` yet. It serves the manifest's own units and reports

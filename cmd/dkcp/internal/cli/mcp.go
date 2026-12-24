@@ -197,7 +197,7 @@ func runMCP(app *App, fs *flag.FlagSet, args []string) int {
 	}()
 	opts := catalog.Options{
 		Allowlist:          *allowlist,
-		Origin:             *origin,
+		Origin:             originFlag(*origin).Value,
 		AllowDerivedOrigin: *derived,
 		Scorer:             *scorer,
 		Recorder:           recorder,

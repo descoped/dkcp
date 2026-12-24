@@ -91,6 +91,24 @@ func TestMCPRefusesABadManifest(t *testing.T) {
 	}
 }
 
+// TestMCPOriginForms: --origin takes the URL of the remote as well as the
+// normal form of an origin, as render does.
+func TestMCPOriginForms(t *testing.T) {
+	keys := renderProject(t)
+	for origin, want := range map[string]int{
+		"github.com/acme/handbook":             ExitOK,
+		"https://github.com/acme/handbook.git": ExitOK,
+		"git@github.com:acme/handbook.git":     ExitOK,
+		"github.com/other/handbook":            ExitFindings,
+		"https://github.com/other/handbook":    ExitFindings,
+	} {
+		code, _, errOut := runSession(t, 3, "mcp", "--require-trusted", "--allowlist", keys, "--origin", origin, "knowledge.yaml")
+		if code != want {
+			t.Errorf("%s: code %d, want %d, stderr %q", origin, code, want, errOut)
+		}
+	}
+}
+
 // TestMCPWarnsWhatIsNotServed: a composition is named at the start.
 func TestMCPWarnsWhatIsNotServed(t *testing.T) {
 	path, _ := manifestTree(t, strings.Replace(servedManifest, "units:", "composition:\n  includes:\n    - source: ./base.yaml\nunits:", 1))
