@@ -13,10 +13,12 @@ func run(t *testing.T, args ...string) (code int, stdout, stderr string) {
 	return app.Run(args), out.String(), errOut.String()
 }
 
+// TestVersion holds the first line, which scripts read. The lines after it
+// depend on the build, see TestVersionDescribesTheBuild.
 func TestVersion(t *testing.T) {
 	for _, arg := range []string{"version", "--version"} {
 		code, out, errOut := run(t, arg)
-		if code != ExitOK || out != "dkcp 1.2.3\n" || errOut != "" {
+		if code != ExitOK || !strings.HasPrefix(out, "dkcp 1.2.3\n") || errOut != "" {
 			t.Errorf("%s: code %d, stdout %q, stderr %q", arg, code, out, errOut)
 		}
 	}

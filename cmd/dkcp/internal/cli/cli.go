@@ -5,6 +5,7 @@ package cli
 import (
 	"flag"
 	"io"
+	"runtime/debug"
 	"sort"
 	"strings"
 	"text/tabwriter"
@@ -42,13 +43,16 @@ type App struct {
 	Stdin   io.Reader
 	Stdout  io.Writer
 	Stderr  io.Writer
+	// BuildInfo returns what the Go toolchain recorded about this program.
+	// It is debug.ReadBuildInfo, except in a test.
+	BuildInfo func() (*debug.BuildInfo, bool)
 
 	commands map[string]*Command
 }
 
 // New returns an App with every built-in command registered.
 func New(version string, stdin io.Reader, stdout, stderr io.Writer) *App {
-	app := &App{Version: version, Stdin: stdin, Stdout: stdout, Stderr: stderr, commands: map[string]*Command{}}
+	app := &App{Version: version, Stdin: stdin, Stdout: stdout, Stderr: stderr, BuildInfo: debug.ReadBuildInfo, commands: map[string]*Command{}}
 	for _, c := range commands() {
 		app.commands[c.Name] = c
 	}

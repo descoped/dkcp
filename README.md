@@ -49,8 +49,8 @@ It implements the upstream format and does not fork it: a manifest written by dk
 
 The file defaults to `knowledge.yaml`; `dkcp query` and `dkcp accept` take another one with `--manifest`. Exit code 0
 means yes, 1 means no (invalid, not verified, refused, a render that differs, no unit answers, an error that takes
-authority away) and 2 means the command could not do what was asked. `validate`, `query`, `authority`, `render`, `federation`,
-`hash`, `sync`, `check`, `accept`, `verify` and `stats` print one JSON document with `--json`.
+authority away) and 2 means the command could not do what was asked. `validate`, `query`, `authority`, `render`,
+`federation`, `hash`, `sync`, `check`, `accept`, `verify`, `stats` and `version` print one JSON document with `--json`.
 `dkcp help <command>` describes the flags and the output; [`docs/diagnostics.md`](docs/diagnostics.md) lists every
 code.
 
@@ -129,7 +129,11 @@ just conformance  # the upstream suite and the proposed fixtures
 ```
 
 `docs/diagnostics.md` is generated from the declarations of the codes: run `just generate` after
-a code is added or its comment changes. A test fails when the file is stale.
+a code is added or its comment changes. A test fails when the file is stale. The same command and the same rule hold for
+the third-party notices, after a dependency changes.
+
+`just package` builds the archives and packages for every platform, and `just package-check` installs and runs them.
+Nothing is published. [`docs/packaging.md`](docs/packaging.md) has the platforms and what is missing.
 
 ## Interoperability
 
