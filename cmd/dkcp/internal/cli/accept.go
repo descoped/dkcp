@@ -131,7 +131,7 @@ func runAccept(app *App, fs *flag.FlagSet, args []string, now func() time.Time) 
 		out.Verdict = verdictAccepted
 	}
 	if len(changes) > 0 {
-		out.Diagnostics = append(out.Diagnostics, p.signatureStale()...)
+		out.Diagnostics = append(out.Diagnostics, p.signatureStale(!*dryRun)...)
 		if !*dryRun {
 			changed, err := plan.Apply()
 			if err != nil {

@@ -122,7 +122,7 @@ func runSync(app *App, fs *flag.FlagSet, args []string, now func() time.Time) in
 	out := syncJSON{File: path, Verdict: verdictInSync, Changes: changes, Diagnostics: ds}
 	exit = ExitOK
 	if len(changes) > 0 {
-		out.Diagnostics = append(p.signatureStale(), ds...)
+		out.Diagnostics = append(p.signatureStale(*write), ds...)
 		out.Verdict, exit = verdictChanges, ExitFindings
 		if *write {
 			changed, err := plan.Apply()

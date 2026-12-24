@@ -82,12 +82,14 @@ func golden(t *testing.T, name, got string) {
 }
 
 // Rule: a change of a manifest with a signature file beside it warns that
-// the signature is stale, before and after the write; no change, no warning.
+// the signature is stale after the write, and will be before it; no change, no
+// warning.
 func TestSyncWarnsAboutTheSignature(t *testing.T) {
 	signed(t, signature.EdDSA)
-	for _, args := range [][]string{{"sync"}, {"sync", "--write"}} {
+	for _, tc := range []struct{ write, says string }{{"", "will not cover"}, {"--write", "does not cover"}} {
+		args := strings.Fields("sync " + tc.write)
 		_, out, _ := run(t, args...)
-		if !strings.Contains(out, " warning signature_stale: ") || !strings.Contains(out, "dkcp sign") {
+		if !strings.Contains(out, " warning signature_stale: ") || !strings.Contains(out, tc.says) || !strings.Contains(out, "dkcp sign") {
 			t.Errorf("%v: %q", args, out)
 		}
 	}

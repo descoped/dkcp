@@ -12,7 +12,8 @@
 //   - a directory whose name starts with a dot, and one with a name that is
 //     usual for dependencies and build output (ExcludedDirectories), unless
 //     an include pattern writes the path of the directory out;
-//   - a directory below the top with a knowledge.yaml of its own: it is
+//   - a directory below the top with a manifest of its own, called
+//     knowledge.yaml or by the name of the manifest in the root: it is
 //     described there (SPEC §1.3);
 //   - symbolic links and everything else that is not a regular file, and a
 //     name that cannot be a unit path.

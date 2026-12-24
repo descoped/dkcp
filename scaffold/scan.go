@@ -76,7 +76,8 @@ const (
 	// ReasonDirectoryExcluded: the directory has the name of dependencies or
 	// build output.
 	ReasonDirectoryExcluded Reason = "directory_excluded"
-	// ReasonNestedManifest: the directory has a knowledge.yaml of its own.
+	// ReasonNestedManifest: the directory has a manifest of its own, called
+	// knowledge.yaml or by the name of the manifest in the root.
 	ReasonNestedManifest Reason = "nested_manifest"
 	// ReasonNotRegularFile: a symbolic link, or something else that is not a
 	// regular file. Links are not followed.
@@ -172,7 +173,7 @@ func (s *scanner) directory(dir []string) *Error {
 	}
 	if len(dir) > 0 {
 		for _, e := range entries {
-			if e.Name() == integrity.DefaultManifest {
+			if e.Name() == integrity.DefaultManifest || e.Name() == s.opts.Manifest {
 				s.skip(dir, ReasonNestedManifest)
 				return nil
 			}

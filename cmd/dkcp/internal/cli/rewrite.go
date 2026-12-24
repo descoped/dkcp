@@ -48,13 +48,19 @@ func openProject(path string) (*projectFiles, *refusal) {
 }
 
 // signatureStale returns the warning that the signature file beside the
-// manifest does not cover it after a change, when there is such a file.
-func (p *projectFiles) signatureStale() []diag.Diagnostic {
+// manifest does not cover it after a change, when there is such a file. With
+// written false the change is only shown, and the file still covers the
+// manifest that is there.
+func (p *projectFiles) signatureStale(written bool) []diag.Diagnostic {
 	if _, err := p.root.Lstat(p.name + signature.EnvelopeSuffix); err != nil {
 		return nil
 	}
+	says := ` does not cover the changed manifest; sign it again with "dkcp sign"`
+	if !written {
+		says = ` will not cover the manifest once these changes are written; sign it again after that with "dkcp sign"`
+	}
 	return []diag.Diagnostic{{Code: diag.SignatureStale, Severity: diag.SeverityWarning,
-		Message: "the signature file " + quoted(p.path+signature.EnvelopeSuffix) + ` does not cover the changed manifest; sign it again with "dkcp sign"`}}
+		Message: "the signature file " + quoted(p.path+signature.EnvelopeSuffix) + says}}
 }
 
 // manifestArgument returns the one manifest a command was given, or the

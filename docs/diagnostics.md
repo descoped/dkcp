@@ -606,13 +606,13 @@ Why `dkcp init` leaves a file out or has no manifest to give, and why the scan o
 | Code | Severity | Meaning | See |
 |---|---|---|---|
 | `scan_pattern_invalid` | - | An include or exclude pattern is empty, absolute, has a ".." segment or a backslash, or a "[" that is not closed. |  |
-| `scan_limit_reached` | - | The scan stopped at a limit (directory entries, files, depth, bytes read) or its context ended, so not every file was seen. |  |
+| `scan_limit_reached` | - | The scan stopped at a limit (directory entries, files, depth, bytes read) or its context ended, so not every file was seen. With a context that ended, errors.Is finds the error of the context. |  |
 | `scan_directory_unreadable` | - | A directory that had to be scanned could not be listed. |  |
 | `scaffold_no_files` | - | No file matches the patterns, so there is nothing to write a manifest about. |  |
 | `scaffold_manifest_too_large` | - | The manifest for all the files found would be over the size limit of a manifest, so no reader would accept it. |  |
 | `scaffold_failed` | - | The manifest could not be put together from the files found. The error behind it says why. |  |
 | `directory_excluded` | - | The directory has the name of dependencies or build output. |  |
-| `nested_manifest` | - | The directory has a knowledge.yaml of its own. |  |
+| `nested_manifest` | - | The directory has a manifest of its own, called knowledge.yaml or by the name of the manifest in the root. |  |
 | `not_a_regular_file` | - | A symbolic link, or something else that is not a regular file. Links are not followed. |  |
 | `name_not_usable` | - | The name cannot be written as a unit path, is not a file name on every platform, or holds a character that is not shown. |  |
 | `file_type_unknown` | - | The extension is not that of a document, and no pattern asks for it by its ending. |  |

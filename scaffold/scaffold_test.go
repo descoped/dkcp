@@ -121,6 +121,20 @@ func TestScanDefaults(t *testing.T) {
 	}
 }
 
+// Rule: a nested manifest is found by the default name and by the name the
+// manifest in the root has.
+func TestScanNestedManifestNames(t *testing.T) {
+	root := tree{
+		"kcp.yaml": "the manifest\n", "docs/a.md": "# a\n",
+		"docs/one/kcp.yaml": "project: one\n", "docs/one/x.md": "# x\n",
+		"docs/two/knowledge.yaml": "project: two\n", "docs/two/x.md": "# x\n",
+	}.build(t)
+	files, skipped := scan(t, root, scaffold.ScanOptions{Manifest: "kcp.yaml"})
+	if files != "docs/a.md" || skipped != "docs/one:nested_manifest docs/two:nested_manifest" {
+		t.Errorf("found %s, skipped %s", files, skipped)
+	}
+}
+
 func TestScanPatterns(t *testing.T) {
 	root := project.build(t)
 	for _, tc := range []struct {

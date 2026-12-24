@@ -9,6 +9,7 @@ const (
 	CodePatternInvalid Code = "scan_pattern_invalid"
 	// CodeScanLimit: the scan stopped at a limit (directory entries, files,
 	// depth, bytes read) or its context ended, so not every file was seen.
+	// With a context that ended, errors.Is finds the error of the context.
 	CodeScanLimit Code = "scan_limit_reached"
 	// CodeScanUnreadable: a directory that had to be scanned could not be
 	// listed.

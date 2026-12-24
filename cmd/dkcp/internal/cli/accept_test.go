@@ -95,7 +95,10 @@ func TestAcceptAfterAChange(t *testing.T) {
 // Rule: accepting a unit makes a signature stale, and says so.
 func TestAcceptWarnsAboutTheSignature(t *testing.T) {
 	signed(t, signature.EdDSA)
-	if code, out, _ := run(t, "accept", "guide"); code != ExitOK || !strings.Contains(out, " warning signature_stale: ") {
+	if code, out, _ := run(t, "accept", "--dry-run", "guide"); code != ExitOK || !strings.Contains(out, "will not cover") {
+		t.Errorf("dry run: exit %d, %q", code, out)
+	}
+	if code, out, _ := run(t, "accept", "guide"); code != ExitOK || !strings.Contains(out, " warning signature_stale: ") || !strings.Contains(out, "does not cover") {
 		t.Errorf("exit %d, %q", code, out)
 	}
 }
