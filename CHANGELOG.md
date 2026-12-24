@@ -474,3 +474,10 @@ All notable changes to this project are recorded here. The format follows
   permission bits. Nothing is written over a file that changed in the meantime (`file_changed`), a read-only file
   (`write_failed`) or a symbolic link to a file outside the directory (`link_leaves_directory`). A signature file that
   the change makes stale gives the warning `signature_stale`.
+- `dkcp check`: reports where a manifest and its files disagree, for CI, and writes nothing. Everything `sync` would
+  change is an error, as are a unit path that names no file, a file that no unit covers (`unlisted_file`), a unit older
+  than its freshness policy allows (`unit_stale`), a reference to a unit that does not exist, and a signature file that
+  is missing, malformed or does not cover the manifest (`signature_stale`). A review marker is a warning
+  (`unit_not_reviewed`, `unit_content_changed`) and fails the check with `--strict` only. Exit code 2 means that a
+  limit ended the check before drift was found.
+- `drift`: the rules behind `dkcp check`, as a package of the core module.

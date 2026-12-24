@@ -186,7 +186,7 @@ func TestFailPrintsTheCodeInTextAndInJSON(t *testing.T) {
 // usage, the flags and the exit codes on standard output, and nothing that
 // a terminal would read as a colour code.
 func TestHelpOfEveryNewCommand(t *testing.T) {
-	for _, name := range []string{"validate", "hash", "keygen", "sign", "verify", "query", "sync", "explain"} {
+	for _, name := range []string{"validate", "hash", "keygen", "sign", "verify", "query", "sync", "check", "explain"} {
 		code, out, errOut := run(t, "help", name)
 		if code != ExitOK || errOut != "" {
 			t.Errorf("%s: code %d, stderr %q", name, code, errOut)

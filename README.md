@@ -34,6 +34,7 @@ It implements the upstream format and does not fork it: a manifest written by dk
 | `dkcp query <question>` | Finds the units that answer a question, best first, and says why each matched. Filters, a token budget and explicit terms (`--term`) are flags. |
 | `dkcp hash <path>...` | Prints the content hash of files and directories. `--check [file]` verifies every `content_hash` a manifest declares. |
 | `dkcp sync [file]` | Compares the hashes, sizes and token estimates of a manifest with the files, and prints what is not up to date. `--write` writes it. |
+| `dkcp check [file]` | Fails when the manifest and the files disagree: a field that is not up to date, a missing file, a file no unit covers, a stale unit, a stale signature. For CI. `--strict` fails on an unreviewed unit too. |
 | `dkcp keygen --algorithm <name> --out <file>` | Generates a signing key pair. |
 | `dkcp sign [file] --key <file>` | Writes the signature envelope `<file>.sig`. Refuses an invalid manifest and a stale `content_hash`. |
 | `dkcp verify [file] --key <file>` | Verifies the signature envelope against the public keys given. |
@@ -43,7 +44,7 @@ It implements the upstream format and does not fork it: a manifest written by dk
 
 The file defaults to `knowledge.yaml`; `dkcp query` takes another one with `--manifest`. Exit code 0 means yes, 1
 means no (invalid, not verified, refused, no unit answers) and 2 means the command could not do what was asked.
-`validate`, `query`, `hash`, `sync`, `verify` and `stats` print one JSON document with `--json`.
+`validate`, `query`, `hash`, `sync`, `check`, `verify` and `stats` print one JSON document with `--json`.
 `dkcp help <command>` describes the flags and the output; [`docs/diagnostics.md`](docs/diagnostics.md) lists every
 code.
 

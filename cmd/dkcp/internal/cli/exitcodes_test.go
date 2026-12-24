@@ -10,6 +10,7 @@ import (
 	"github.com/descoped/dkcp/diag"
 	"github.com/descoped/dkcp/integrity"
 	"github.com/descoped/dkcp/query"
+	"github.com/descoped/dkcp/scaffold"
 	"github.com/descoped/dkcp/signature"
 	"github.com/descoped/dkcp/sync"
 )
@@ -94,6 +95,7 @@ func TestExitCodeRule(t *testing.T) {
 		"hash --check": {"hash", "--check"},
 		"sign":         {"sign", "--key", "key.pem"},
 		"verify":       {"verify", "--key", "key.pub"},
+		"check":        {"check"},
 		"sync":         {"sync"},
 		"sync --write": {"sync", "--write"},
 	}
@@ -157,6 +159,14 @@ func TestExitCodeRule(t *testing.T) {
 	add("sync: two manifests", cannot, CodeUsage, "sync", "knowledge.yaml", "gone.yaml")
 	add("sync: a name that cannot be looked up", cannot, string(diag.RootUnusable), "sync", "a%2fb.yaml")
 
+	add("check: fields that are not up to date", no, string(diag.ComputedFieldAbsent), "check")
+	add("check: a file that no unit covers", no, string(diag.UnlistedFile), "check", "--include", "big.bin", "synced.yaml")
+	add("check: a manifest the reader refuses", no, CodeManifestInvalid, "check", "bad.yaml")
+	add("check: a limit reached before drift was found", cannot, string(diag.FileChecksSkipped), "check", "--max-hash-bytes", "1", "synced.yaml")
+	add("check: a pattern that is none", cannot, string(scaffold.CodePatternInvalid), "check", "--include", "[")
+	add("check: a time that is none", cannot, CodeTimeInvalid, "check", "--now", "yesterday")
+	add("check: a value of --hashes that does not exist", cannot, CodeUsage, "check", "--hashes", "some")
+
 	// The envelope.
 	add("verify: an envelope over the size limit", no, string(signature.ReasonEnvelopeTooLarge), "verify", "--key", "key.pub", "--sig", "large.sig")
 	add("verify: an envelope cut short", no, string(signature.ReasonEnvelopeNotJSON), "verify", "--key", "key.pub", "--sig", "cut.sig")
@@ -215,13 +225,13 @@ func TestExitCodeRule(t *testing.T) {
 	add("stats: a time that is none", cannot, CodePeriodInvalid, "stats", "--db", "empty.db", "--since", "soon")
 	add("stats: an argument it does not take", cannot, CodeUsage, "stats", "--db", "empty.db", "extra")
 
-	for _, command := range []string{"validate", "hash", "keygen", "sign", "verify", "query", "explain", "stats", "sync"} {
+	for _, command := range []string{"validate", "hash", "keygen", "sign", "verify", "query", "explain", "stats", "sync", "check"} {
 		add(command+": a flag it does not have", cannot, CodeUsage, command, "--nope")
 	}
 
 	// jsonCommands print one JSON document with --json; the exit code and
 	// the code must be the same there.
-	jsonCommands := map[string]bool{"validate": true, "hash": true, "verify": true, "query": true, "stats": true, "sync": true}
+	jsonCommands := map[string]bool{"validate": true, "hash": true, "verify": true, "query": true, "stats": true, "sync": true, "check": true}
 	for _, tc := range rows {
 		t.Run(tc.name, func(t *testing.T) {
 			if tc.linked && !links {
@@ -273,7 +283,7 @@ func TestExitCodeRule(t *testing.T) {
 // command that can answer "no", and a command that cannot says so.
 func TestEveryHelpStatesTheExitCodeRule(t *testing.T) {
 	for command, answers := range map[string]bool{
-		"validate": true, "hash": true, "sign": true, "verify": true, "explain": true, "stats": true, "query": true, "sync": true, "keygen": false,
+		"validate": true, "hash": true, "sign": true, "verify": true, "explain": true, "stats": true, "query": true, "sync": true, "check": true, "keygen": false,
 	} {
 		_, help, _ := run(t, "help", command)
 		if !strings.Contains(help, "exit codes:\n  0  ") || !strings.Contains(help, "\n  2  the command could not do what was asked") {

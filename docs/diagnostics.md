@@ -19,7 +19,7 @@ beside it may. Tests, CI scripts and other programs match the code.
 
 ## Reading and validating a manifest
 
-The diagnostics of `dkcp validate`, from the packages `document`, `manifest` and `validate`. Declared in `diag`.
+The diagnostics of `dkcp validate`, from the packages `document`, `manifest` and `validate`, and those of `dkcp sync`, `dkcp check` and `dkcp accept`, from the packages `sync` and `drift`. Declared in `diag`.
 
 | Code | Severity | Meaning | See |
 |---|---|---|---|

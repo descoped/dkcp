@@ -52,7 +52,7 @@ func diagSeverity(code string) (severity string, strict, known bool) {
 // module is not here: no command prints its codes yet.
 var sources = []source{
 	{dir: "diag", title: "Reading and validating a manifest", severity: diagSeverity,
-		about: "The diagnostics of `dkcp validate`, from the packages `document`, `manifest` and `validate`."},
+		about: "The diagnostics of `dkcp validate`, from the packages `document`, `manifest` and `validate`, and those of `dkcp sync`, `dkcp check` and `dkcp accept`, from the packages `sync` and `drift`."},
 	{dir: "integrity", title: "Content hashes",
 		about: "Why a `content_hash` could not be computed or did not verify: `dkcp hash` and `dkcp sign`."},
 	{dir: "signature", title: "Signature envelopes and keys",
