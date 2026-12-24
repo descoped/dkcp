@@ -2,6 +2,8 @@ package cli
 
 import (
 	"encoding/json"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -72,6 +74,25 @@ func TestEvalThresholds(t *testing.T) {
 	} {
 		if code, out, errOut := run(t, append([]string{"eval", "--now", fixedNow, evalManifest}, tc.args...)...); code != tc.exit {
 			t.Errorf("%v: exit %d, want %d\n%s%s", tc.args, code, tc.exit, out, errOut)
+		}
+	}
+}
+
+// TestEvalThresholdIsNotARoundingQuestion: a rate that has no exact float, 4 of
+// 5, reaches the threshold 0.8.
+func TestEvalThresholdIsNotARoundingQuestion(t *testing.T) {
+	cases := "cases:\n"
+	for i, unit := range []string{"deploy-runbook", "deploy-runbook", "deploy-runbook", "deploy-runbook", "api-auth"} {
+		cases += "  - {id: c" + string(rune('0'+i)) + ", question: \"How do I deploy?\", expect: [" + unit + "]}\n"
+	}
+	file := filepath.Join(t.TempDir(), "eval.yaml")
+	if err := os.WriteFile(file, []byte(cases), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for threshold, want := range map[string]int{"0.8": ExitOK, "0.8000001": ExitFindings} {
+		code, out, errOut := run(t, "eval", "--now", fixedNow, "--eval", file, "--min-hit-at-1", threshold, evalManifest)
+		if code != want || !strings.Contains(out, "0.800 (4 of 5)") {
+			t.Errorf("%s: exit %d, want %d\n%s%s", threshold, code, want, out, errOut)
 		}
 	}
 }

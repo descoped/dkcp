@@ -88,6 +88,9 @@ type InvalidError struct {
 
 // Error implements the error interface.
 func (e *InvalidError) Error() string {
+	if len(e.Diagnostics) == 0 {
+		return "eval: the cases cannot be run"
+	}
 	return fmt.Sprintf("eval: the cases cannot be run: %v", e.Diagnostics[0])
 }
 

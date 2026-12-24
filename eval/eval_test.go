@@ -222,3 +222,10 @@ func TestRunPassesOnARefusedRequest(t *testing.T) {
 		t.Errorf("got %v", err)
 	}
 }
+
+// TestInvalidErrorWithoutDiagnostics: the type is exported, so its text must not depend on who made the value.
+func TestInvalidErrorWithoutDiagnostics(t *testing.T) {
+	if (&InvalidError{}).Error() == "" {
+		t.Error("no text")
+	}
+}

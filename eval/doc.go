@@ -41,8 +41,8 @@
 //   - Mean reciprocal rank: the sum of 1/rank over the ranked cases, divided by
 //     the ranked cases. A case without a rank adds 0. Under the default limit of
 //     five results a unit in the sixth place therefore adds 0 and not 1/6.
-//   - Misroute: a ranked case whose rank is not 1, one with no result at all
-//     among them.
+//   - Misroute: a ranked case whose rank is not 1. A case without a rank is one
+//     too, also when the query had no result at all.
 //   - Unwanted: a case, ranked or not, with a not_expect unit that has a place.
 //     It changes none of the numbers above.
 //
