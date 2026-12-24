@@ -1,12 +1,12 @@
 package cli
 
-// Codes of the commands validate, hash, keygen, sign, verify, query and
-// explain. A command prints the code in square brackets at the end of a
-// message, and as the "error" or "reason" member of its JSON output. A
-// script matches the code; the message may change.
+// Codes of the commands. A command prints the code in square brackets at the
+// end of a message, and as the "error" or "reason" member of its JSON output.
+// A script matches the code; the message may change.
 //
 // A command also passes on the codes of the packages it calls: a diagnostic
-// code of diag, a content hash code of integrity, a reason of signature.
+// code of diag, a content hash code of integrity, a reason of signature, a code of
+// mcpserver.
 // docs/diagnostics.md lists them all.
 const (
 	// CodeUsage: the arguments of the command are wrong: an unknown value
@@ -94,4 +94,13 @@ const (
 	// names no usable period: not a time, a date or an age, a start in the
 	// future or before the year 1, or both flags at once.
 	CodePeriodInvalid = "stats_period_invalid"
+	// CodeSessionFailed: the MCP server ran and stopped with an error. A
+	// server that does not start has a code of package mcpserver.
+	CodeSessionFailed = "session_failed"
+	// CodeTokenUnreadable: the file or the environment variable that holds
+	// the bearer token cannot be read, is too large, or is empty.
+	CodeTokenUnreadable = "bearer_token_unreadable"
+	// CodeTokenFilePermissive (warning): the bearer token file can be read
+	// by other users. Checked on Unix only, as for a private key file.
+	CodeTokenFilePermissive = "bearer_token_file_permissive"
 )

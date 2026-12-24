@@ -46,7 +46,14 @@ func TestPrintable(t *testing.T) {
 		{"isolates", "\u2066\u2067\u2068\u2069", `\u{2066}\u{2067}\u{2068}\u{2069}`},
 		{"line and paragraph separator", "a\u2028b\u2029c", `a\u{2028}b\u{2029}c`},
 		// The neighbours of the ranges are ordinary characters.
-		{"neighbours", "\u2027\u202f\u2065\u206a\u00a0", "\u2027\u202f\u2065\u206a\u00a0"},
+		{"neighbours", "\u2027\u202f\u00a0", "\u2027\u202f\u00a0"},
+		{"directional marks", "a\u200e\u200f\u061cb", `a\u{200e}\u{200f}\u{061c}b`},
+		{"zero width space, byte order mark and soft hyphen", "a\u200b\ufeff\u00adb", `a\u{200b}\u{feff}\u{00ad}b`},
+		{"tag characters", "a\U000e0001\U000e0041b", `a\u{e0001}\u{e0041}b`},
+		{"characters shown as nothing", "a\u034f\u3164\u2065b", `a\u{034f}\u{3164}\u{2065}b`},
+		{"variation selectors", "a\ufe00\U000e0100\u180bb", `a\u{fe00}\u{e0100}\u{180b}b`},
+		{"the text and emoji selectors stay", "\u2764\ufe0f \u2764\ufe0e", "\u2764\ufe0f \u2764\ufe0e"},
+		{"joiners stay", "\U0001f469\u200d\U0001f467 \u0645\u06cc\u200c\u062e", "\U0001f469\u200d\U0001f467 \u0645\u06cc\u200c\u062e"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -91,6 +98,7 @@ func TestTerminalSafeJSON(t *testing.T) {
 		"del":   "a\x7fb",
 		"bidi":  "safe\u202egnp.exe\u2066x\u2069",
 		"seps":  "a\u2028b\u2029c",
+		"tags":  "a\U000e0001\U000e0041b\u200b",
 		"plain": "blåbær-🫐 <&> \\ \"quoted\"",
 		"c0":    "a\x1b[31m\nb",
 	}

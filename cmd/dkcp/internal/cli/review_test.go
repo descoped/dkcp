@@ -187,17 +187,17 @@ func TestReviewTokenFile(t *testing.T) {
 		"a line feed after it":       token + "\n",
 		"a carriage return and a LF": token + "\r\n",
 	} {
-		if got, err := bearerToken("", write("ok", content, 0o600), &warn); err != nil || got != token {
+		if got, err := bearerToken("", write("ok", content, 0o600), errTerminal(&warn)); err != nil || got != token {
 			t.Errorf("%s: %q, %v", name, got, err)
 		}
 	}
-	if _, err := bearerToken("", dir, io.Discard); err == nil {
+	if _, err := bearerToken("", dir, errTerminal(io.Discard)); err == nil {
 		t.Error("a directory was accepted as the token file")
 	}
-	if _, err := bearerToken("", filepath.Join(dir, "missing"), &warn); err == nil {
+	if _, err := bearerToken("", filepath.Join(dir, "missing"), errTerminal(&warn)); err == nil {
 		t.Error("a file that does not exist was accepted")
 	}
-	if _, err := bearerToken("", write("exact", strings.Repeat("a", maxTokenFileBytes), 0o600), &warn); err != nil {
+	if _, err := bearerToken("", write("exact", strings.Repeat("a", maxTokenFileBytes), 0o600), errTerminal(&warn)); err != nil {
 		t.Errorf("a file of exactly the limit: %v", err)
 	}
 	if warn.Len() != 0 {
@@ -214,7 +214,7 @@ func TestReviewTokenFile(t *testing.T) {
 			t.Fatal(statErr)
 		}
 		_, modeIsKnown := tokenFileIsPrivate(info)
-		got, err := bearerToken("", link, &warn)
+		got, err := bearerToken("", link, errTerminal(&warn))
 		if err != nil || got != token {
 			t.Errorf("through a symbolic link: %q, %v", got, err)
 		}

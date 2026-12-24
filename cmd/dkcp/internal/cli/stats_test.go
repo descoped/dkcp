@@ -247,7 +247,7 @@ func sameUpToTies(t *testing.T, now time.Time, path string, args []string, want,
 		// Every line upstream prints is a line dkcp prints for the full
 		// ranking, and the two outputs have the same lines outside the lists.
 		var all bytes.Buffer
-		writeStatsText(terminal{&all}, period, full)
+		writeStatsText(terminal{w: &all}, period, full)
 		allowed := map[string]bool{}
 		for _, line := range strings.Split(all.String(), "\n") {
 			allowed[line] = true

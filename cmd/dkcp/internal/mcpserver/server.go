@@ -39,7 +39,9 @@ type Config struct {
 	// NoDeprecated hides deprecated units on every path.
 	NoDeprecated bool
 	// MaxContentBytes is the largest unit content returned. Zero means
-	// DefaultMaxContentBytes.
+	// DefaultMaxContentBytes. An answer has at most maxAnswerBytes (16 MiB)
+	// and get_unit holds text twice, so a unit of more than about 8 MiB is
+	// refused with answer_too_large whatever this limit says.
 	MaxContentBytes int64
 	// Credential decides whether a client may read an access: restricted
 	// unit. With nil, restricted units are never served.
@@ -134,6 +136,9 @@ func New(ctx context.Context, catalog Catalog, cfg Config) (*Server, error) {
 		pol.maxBytes = DefaultMaxContentBytes
 	case pol.maxBytes < 0:
 		return nil, &StartError{Code: CodeConfigInvalid, Message: "the content limit must not be negative"}
+	case pol.maxBytes > maxAnswerBytes:
+		return nil, &StartError{Code: CodeConfigInvalid, Message: fmt.Sprintf(
+			"the content limit must not be above %d bytes, the largest answer", maxAnswerBytes)}
 	}
 	timeout := cfg.CallTimeout
 	switch {

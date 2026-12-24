@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"flag"
-	"fmt"
 	"io"
 	"log/slog"
 	"net"
@@ -79,6 +78,7 @@ func runMCP(app *App, fs *flag.FlagSet, args []string) int {
 		trusted     = fs.Bool("require-trusted", false, "refuse a manifest whose trust tier is not trusted")
 		noDeprec    = fs.Bool("no-deprecated", false, "hide deprecated units on every path")
 		maxBytes    = fs.Int64("max-content-bytes", mcpserver.DefaultMaxContentBytes, "largest unit content returned, in bytes")
+		callTimeout = fs.Duration("call-timeout", mcpserver.DefaultCallTimeout, "longest time one request may take")
 		attestation = fs.Bool("accept-attestation", false, "serve access: restricted units to a client that sends any attestation argument; the value is not verified, so this is a protocol step and not access control")
 		tokenEnv    = fs.String("bearer-token-env", "", "name of the environment variable that holds the bearer token of the HTTP transport")
 		tokenFile   = fs.String("bearer-token-file", "", "path of the file that holds the bearer token of the HTTP transport. Keep it readable by its owner only: on Unix the command warns when it is not; on Windows it cannot tell, so protect the file with an ACL")
@@ -89,27 +89,13 @@ func runMCP(app *App, fs *flag.FlagSet, args []string) int {
 	fs.Var(&hosts, "allow-host", "a Host the HTTP transport accepts besides the loopback names, host[:port]; may be repeated")
 
 	// The reference server takes the manifest as a positional argument
-	// before or after the flags. The flag package stops at the first
-	// argument that is not a flag, so the rest is parsed again.
-	var positional []string
-	for rest := args; ; {
-		if ok, help := app.Parse(fs, rest); !ok {
-			if help {
-				return ExitOK
-			}
-			return ExitUsage
-		}
-		if fs.NArg() == 0 {
-			break
-		}
-		positional = append(positional, fs.Arg(0))
-		rest = fs.Args()[1:]
+	// before or after the flags.
+	positional, exit, stopped := app.parseInterleaved(fs, args)
+	if stopped {
+		return exit
 	}
-
-	usage := func(format string, a ...any) int {
-		app.errf("dkcp mcp: "+format+"\n", a...)
-		return ExitUsage
-	}
+	fail := func(r *refusal) int { return app.fail("mcp", false, r) }
+	usage := func(format string, a ...any) int { return fail(refuse(ExitUsage, CodeUsage, format, a...)) }
 	path := defaultManifest
 	switch {
 	case len(positional) > 1:
@@ -129,6 +115,7 @@ func runMCP(app *App, fs *flag.FlagSet, args []string) int {
 		RequireTrusted:  *trusted,
 		NoDeprecated:    *noDeprec,
 		MaxContentBytes: *maxBytes,
+		CallTimeout:     *callTimeout,
 		// The protocol stream owns standard output; the log goes to
 		// standard error.
 		Logger: slog.New(slog.NewTextHandler(app.errText(), &slog.HandlerOptions{Level: slog.LevelWarn})),
@@ -138,6 +125,9 @@ func runMCP(app *App, fs *flag.FlagSet, args []string) int {
 	}
 	if *maxBytes <= 0 {
 		return usage("--max-content-bytes must be above zero")
+	}
+	if *callTimeout <= 0 {
+		return usage("--call-timeout must be above zero")
 	}
 
 	var httpCfg mcpserver.HTTPConfig
@@ -157,9 +147,9 @@ func runMCP(app *App, fs *flag.FlagSet, args []string) int {
 		default:
 			httpCfg.Listen = *listen
 		}
-		token, err := bearerToken(*tokenEnv, *tokenFile, app.errText())
-		if err != nil {
-			return usage("%v", err)
+		token, r := bearerToken(*tokenEnv, *tokenFile, app.err())
+		if r != nil {
+			return fail(r)
 		}
 		httpCfg.BearerToken = token
 		httpCfg.AllowedOrigins = origins
@@ -198,22 +188,25 @@ func runMCP(app *App, fs *flag.FlagSet, args []string) int {
 	// A signal and a client that closes its end are the two ordinary ways
 	// for the server to stop.
 	if err != nil && !errors.Is(err, context.Canceled) && !errors.Is(err, io.EOF) {
-		app.errf("dkcp mcp: %v\n", err)
-		return ExitUsage
+		return fail(refuse(ExitUsage, CodeSessionFailed, "%v", err))
 	}
 	return ExitOK
 }
 
-// startFailure reports why the server did not start. A manifest that is
-// refused is a finding about the manifest; anything else is a usage error.
+// startFailure reports why the server did not start, with the code of the
+// mcpserver.StartError. A manifest that is refused is a finding about the
+// manifest; anything else is a usage error. An error that is no StartError
+// comes from opening the catalog.
 func startFailure(app *App, err error) int {
-	app.errf("dkcp mcp: %v\n", err)
+	r := refuse(ExitUsage, mcpserver.CodeCatalogFailed, "%v", err)
 	var start *mcpserver.StartError
-	if errors.As(err, &start) && start != nil &&
-		(start.Code == mcpserver.CodeManifestRefused || start.Code == mcpserver.CodeManifestUntrusted) {
-		return ExitFindings
+	if errors.As(err, &start) && start != nil {
+		r.code, r.message = start.Code, strings.TrimPrefix(start.Error(), start.Code+": ")
+		if start.Code == mcpserver.CodeManifestRefused || start.Code == mcpserver.CodeManifestUntrusted {
+			r.exit = ExitFindings
+		}
 	}
-	return ExitUsage
+	return app.fail("mcp", false, r)
 }
 
 // tokenText strips one line break from the end of a token's source, which is
@@ -229,41 +222,44 @@ func tokenText(s string) string {
 // bearerToken reads the bearer token from the environment variable or the
 // file the operator named; it returns "" when neither is named. There is
 // no flag that takes the token itself: a command line is visible to every
-// user of the machine in the process list.
-func bearerToken(envName, file string, stderr io.Writer) (string, error) {
+// user of the machine in the process list. No refusal holds the token.
+func bearerToken(envName, file string, warnings terminal) (string, *refusal) {
+	unreadable := func(format string, a ...any) (string, *refusal) {
+		return "", refuse(ExitUsage, CodeTokenUnreadable, format, a...)
+	}
 	switch {
 	case envName != "" && file != "":
-		return "", errors.New("give --bearer-token-env or --bearer-token-file, not both")
+		return "", refuse(ExitUsage, CodeUsage, "give --bearer-token-env or --bearer-token-file, not both")
 	case envName != "":
 		token := tokenText(os.Getenv(envName))
 		if strings.TrimSpace(token) == "" {
-			return "", fmt.Errorf("the environment variable %s named by --bearer-token-env is empty or not set", envName)
+			return unreadable("the environment variable %s named by --bearer-token-env is empty or not set", envName)
 		}
 		return token, nil
 	case file != "":
 		f, err := os.Open(file)
 		if err != nil {
-			return "", fmt.Errorf("--bearer-token-file: %v", err)
+			return unreadable("--bearer-token-file: %v", err)
 		}
 		defer f.Close()
 		// The check is made only where the permission bits mean something;
 		// see tokenFileIsPrivate.
 		if info, err := f.Stat(); err == nil {
 			if private, known := tokenFileIsPrivate(info); known && !private {
-				terminal{stderr}.printf("dkcp mcp: warning: the bearer token file %s can be read by other users (mode %04o)\n",
-					file, info.Mode().Perm())
+				warnings.printf("dkcp mcp: warning: the bearer token file %s can be read by other users (mode %04o) [%s]\n",
+					file, info.Mode().Perm(), CodeTokenFilePermissive)
 			}
 		}
 		data, err := io.ReadAll(io.LimitReader(f, maxTokenFileBytes+1))
 		if err != nil {
-			return "", fmt.Errorf("--bearer-token-file: %v", err)
+			return unreadable("--bearer-token-file: %v", err)
 		}
 		if len(data) > maxTokenFileBytes {
-			return "", fmt.Errorf("--bearer-token-file: the file is larger than %d bytes", maxTokenFileBytes)
+			return unreadable("--bearer-token-file: the file is larger than %d bytes", maxTokenFileBytes)
 		}
 		token := tokenText(string(data))
 		if strings.TrimSpace(token) == "" {
-			return "", errors.New("--bearer-token-file: the file is empty")
+			return unreadable("--bearer-token-file: the file is empty")
 		}
 		return token, nil
 	}
