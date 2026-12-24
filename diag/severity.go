@@ -65,6 +65,7 @@ var rules = map[Code]rule{
 	UnitIntentMissing:                  {severity: SeverityError},
 	UnitAudienceMissing:                {severity: SeverityError},
 	UnitAudienceEmpty:                  {severity: SeverityWarning},
+	ListEntryDuplicate:                 {severity: SeverityWarning},
 	UnitScopeInvalid:                   {severity: SeverityError},
 	UnitScopeDefaulted:                 {severity: SeverityInfo},
 	UnitIDPattern:                      {severity: SeverityWarning, strict: true},

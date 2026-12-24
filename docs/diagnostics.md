@@ -15,7 +15,7 @@ beside it may. Tests, CI scripts and other programs match the code.
   in [`spec-findings.md`](spec-findings.md).
 - Two packages may use one word for the same thing; such a code is listed under each.
 
-524 codes in 12 packages.
+525 codes in 12 packages.
 
 ## Reading and validating a manifest
 
@@ -51,14 +51,14 @@ The diagnostics of `dkcp validate`, from the packages `document`, `manifest` and
 | `path_control_character` | error | A path contains a control character. |  |
 | `too_many_units` | error | The manifest declares more units than the ceiling of this library. The file is refused. |  |
 | `diagnostics_truncated` | info | There were more diagnostics than the limit, and the rest are not listed. The verdict is not affected: when any diagnostic is an error, an error is among those listed. The validate package reports it too. |  |
-| `project_missing` | error | Project is absent, empty or not text. | SPEC §3.1, §6 |
+| `project_missing` | error | Project is absent, not text, or holds nothing but white space. | SPEC §3.1, §6 |
 | `units_missing` | error | Units is absent or is not a list. | SPEC §3.1, §6 |
 | `units_empty` | error | Units is an empty list. | SPEC §3.1, §6 |
 | `kcp_version_missing` | warning | kcp_version is not declared. | SPEC §3.1, §6 |
 | `kcp_version_unknown` | warning | kcp_version is not a version this library knows. The manifest is still processed (SPEC §6.1). | SPEC §6.1 |
 | `version_not_semver` | warning | Version is not a Semantic Versioning version. | SPEC §3.1, §6 |
 | `invalid_date` | warning | A date or datetime field does not hold one. | SPEC §3.1, §6 |
-| `unit_id_missing` | error | A unit has no id. | SPEC §4 |
+| `unit_id_missing` | error | A unit has no id, or one that holds nothing but white space. The same goes for its path and its intent. | SPEC §4 |
 | `unit_path_missing` | error | A unit has no path. | SPEC §4 |
 | `unit_intent_missing` | error | A unit has no intent. | SPEC §4 |
 | `unit_audience_missing` | error | A unit has no audience list. | SPEC §4 |
@@ -83,7 +83,7 @@ The diagnostics of `dkcp validate`, from the packages `document`, `manifest` and
 | `summary_not_announced` | warning | summary_of names a unit that does not declare summary_available. | SPEC §4 |
 | `chunk_index_out_of_range` | warning | chunk_index is greater than total_chunks. | SPEC §4 |
 | `negative_value` | warning | A count or a limit is below its minimum. | SPEC §4 |
-| `required_field_missing` | warning | A field that is required inside an optional block is absent. The entry cannot be used; the manifest stays valid. | SPEC §4 |
+| `required_field_missing` | warning | A field that is required inside an optional block is absent or holds nothing but white space. The entry cannot be used; the manifest stays valid. | SPEC §4 |
 | `https_required` | warning | A URL that must use HTTPS does not. | SPEC §4 |
 | `unknown_kind` | warning | An unknown kind. The unit is never load-eligible. |  |
 | `unknown_audience` | warning | An unknown audience value. |  |
@@ -197,6 +197,7 @@ The diagnostics of `dkcp validate`, from the packages `document`, `manifest` and
 | `file_checks_skipped` | info | The file system rules stopped before they had checked everything, because a limit of the run was reached or the context ended. The message counts the units and the hashes that were not checked. Units are checked in the order the manifest declares them, so which ones a spent limit leaves out depends on that order; a check that was skipped gives no other diagnostic. |  |
 | `federation_scope_local` | warning | The request asked for federation_scope: declared and was answered from the local manifest only, because the engine that answered does not follow federation (SPEC §15.8). The caller is told, so that an answer without the federated units is not taken for the whole answer. | SPEC §15.8 |
 | `manifest_not_for_match` | warning | An entry of the manifest's own not_for matches a term of the request. The whole manifest may be the wrong place to search; no unit is demoted or left out for it (SPEC §15.11). | SPEC §15.11 |
+| `list_entry_duplicate` | warning | A list of names holds the same name twice. The path is that of the later entry. The specification does not say that such a list is a set (finding A11), so Options.Strict does not raise it. | finding A11 |
 
 ## Content hashes
 
