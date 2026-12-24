@@ -254,8 +254,8 @@ What the server does:
   not served, the answers say `federation_scope_partial` or `federation_scope_local`, and `list_manifests` gives the
   reason. One with `relationship: governs` can require attestation of yours (`propagate_to_governed`): the refusal
   `attestation_required` has those requirements in `governing_requirements`, and the warning
-  `governed_attestation_weaker` says that your manifest asks for less. Without the flag the server says at the start, and in the warnings of `list_manifests`, that these units are
-  not served.
+  `governed_attestation_weaker` says that your manifest asks for less. Without the flag the server says at the start,
+  and in the warnings of `list_manifests`, that these units are not served.
 - **It keeps to what the author of a unit says about loading.** The unit stays listed with the reason, and its content
   is refused: `unit_read_denied` for `authority.read: denied`, `indexing: none` or a denied `read`;
   `unit_approval_required` when a person must approve first, until `--approved-unit <id>` says that one did; and

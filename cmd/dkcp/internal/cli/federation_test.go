@@ -596,6 +596,23 @@ func TestQueryDeclaredTrustWarnings(t *testing.T) {
 		"m.yaml "+trust.WarningSigningDeclaredEnvelopeAbsent)
 }
 
+// TestQueryDeclaredOwnTrustWarnings: the decision about the queried manifest
+// is made in this scope too, and its warnings are in the answer.
+func TestQueryDeclaredOwnTrustWarnings(t *testing.T) {
+	emptyProject(t)
+	writeFile(t, "m.yaml", leaf("m", "two", "What is m?", ""))
+	writeFile(t, "knowledge.yaml", leaf("own", "one", "What is this?", "trust: {content_integrity: {signing: {enabled: true}}}\n"+
+		"manifests:\n  - {id: m, url: \"https://m.example/knowledge.yaml\", local_mirror: m.yaml}\n"))
+	code, out, errOut := run(t, "query", "--json", "--federation-scope", "declared", "--term", "what is")
+	doc := decodeQuery(t, out)
+	if code != ExitOK || len(doc.Results) != 2 {
+		t.Fatalf("exit %d, stdout %s, stderr %s", code, out, errOut)
+	}
+	if len(doc.Warnings) != 1 || doc.Warnings[0].Code != diag.Code(trust.WarningSigningDeclaredEnvelopeAbsent) || doc.Warnings[0].Source != "" {
+		t.Errorf("warnings: %+v", doc.Warnings)
+	}
+}
+
 // TestGovernedAttestationFloor (C21, finding FD36): dkcp federation and dkcp
 // query warn when a declared manifest that governs this one passes stronger
 // attestation requirements on. The warning names both manifests and changes no

@@ -58,6 +58,9 @@ func federate(c checked, m *manifest.Manifest, q federationRequest) (federatedQu
 	if !decision.ServingAllowed() {
 		warn(trust.CodeManifestFailed, "a consumer that decides on trust refuses this manifest: "+decision.Detail, "")
 	}
+	for _, w := range decision.Warnings {
+		warn(w.Code, w.Detail, "")
+	}
 	if *q.flags.fetch && !federated.MayFetch(decision, q.checked.invalid()) {
 		warn(federation.CauseFetchNotAllowed, "nothing was fetched for this manifest: its trust tier is "+string(decision.Tier)+
 			reasonList(tierReasons(decision))+", and only a trusted manifest may name what is fetched", "")

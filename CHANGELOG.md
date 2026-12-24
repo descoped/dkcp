@@ -775,8 +775,8 @@ The second code review, of the tools:
   keeps an id from its successor (FD34).
 - MCP server: `content_refusal` of a search result is about today for a search with `as_of` too, as `get_unit` is. A
   unit outside its window now, and one whose id another manifest has now, no longer look readable (finding M11).
-- `dkcp query --federation-scope declared` prints the warnings of the trust decision about each declared manifest that
-  took part, as `dkcp federation` does. A manifest fetched from a URL that its `serving.manifest` does not list was used
+- `dkcp query --federation-scope declared` prints the warnings of the trust decision about the queried manifest and about
+  each declared one that took part, as `dkcp federation` does. A manifest fetched from a URL that its `serving.manifest` does not list was used
   without a word: `serving_url_not_declared` (C22).
 - `dkcp mcp` with `--rollback-check` and `--federation-scope declared`: a declared manifest is at most `known`, with the
   reason and the warning `rollback_not_checked`, because the check is not made for it (finding T3). An older mirror with
