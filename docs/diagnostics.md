@@ -441,9 +441,9 @@ Refusals and warnings of the commands. Declared in `cmd/dkcp/internal/cli`.
 | `index_missing` | - | No embedding index exists for the configured provider and model of the hybrid scorer. Create it with "dkcp index --write". There is no fallback to another scorer. |  |
 | `index_file_foreign` | - | The path of the embedding index is a directory, a symbolic link or another file that is not regular. It is neither read nor replaced. |  |
 | `cache_unusable` | - | The directory of the LLM response cache cannot be created or opened. |  |
-| `tune_too_few_cases` | - | One of the two parts of the test cases of dkcp tune, the tuning part or the held-out part, has no case with expect. Without held-out cases the effect of tuning cannot be measured, so nothing was tuned. |  |
+| `tune_too_few_cases` | - | The tuning set or the held-out set of dkcp tune has no test case with expect. Without held-out cases the effect of tuning cannot be measured, so nothing was tuned. |  |
 | `tune_no_change` | - | The LLM proposed no other term for a unit, or none that may be written, so there was nothing to measure. |  |
-| `tune_no_gain` | - | The proposed terms improve no test case of the tuning part. They were discarded. |  |
+| `tune_no_gain` | - | The proposed terms improve no test case of the tuning set. They were discarded. |  |
 | `tune_case_worse` | - | The proposed terms lower the rank of the named test case or remove its result. They were discarded. |  |
 | `tune_unwanted_unit` | - | With the proposed terms, the named test case returns a unit of its not_expect list that it does not return now. The terms were discarded. |  |
 
