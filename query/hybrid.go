@@ -143,12 +143,13 @@ func (f *fusion) similar(i int) bool { return f != nil && f.has[i] && f.similari
 
 // fuse gives every candidate its hybrid score: the sum of 1/(k+rank) over the
 // two rankings. Units that an earlier step left out take no place in either.
-// A unit that only its similarity kept, and that is not among the first
-// SemanticWindow, is left out as one that nothing matched.
+// A unit that only its similarity kept, and that gets no place there, is left
+// out as one that nothing matched.
 //
-// A unit with a caution has the score halved, by the rule of the not_for step.
-// Its place among the words is demoted already, but its similarity knows no
-// not_for, and could put it first for the very question it is not for.
+// A unit with a caution takes no place by similarity. The not_for step has
+// demoted its place among the words, but its similarity knows no not_for, and
+// could put it first for the very question it is not for. So without any
+// similarity the order is that of the guarded scorer.
 func (f *fusion) fuse(state []candidate) {
 	f.ranks = make([]Ranks, len(state))
 	var lexical, semantic []int
@@ -159,7 +160,7 @@ func (f *fusion) fuse(state []candidate) {
 		if state[i].score > 0 {
 			lexical = append(lexical, i)
 		}
-		if f.similar(i) {
+		if f.similar(i) && state[i].notFor < 0 {
 			semantic = append(semantic, i)
 		}
 	}
@@ -200,11 +201,8 @@ func (f *fusion) fuse(state []candidate) {
 		if r.Semantic != nil {
 			c.reasons |= bitSemantic
 		}
-		switch {
-		case c.score == 0:
+		if c.score == 0 {
 			c.excluded = ExcludedNoMatch
-		case c.notFor >= 0:
-			c.score = max(1, c.score/2)
 		}
 	}
 }

@@ -787,12 +787,15 @@ rewriting them.
   - **Filters first.** A unit that a step leaves out takes no place in either ranking. `TestHybridOnlyReorders`
     checks over random rankings that no unit is returned that `guarded` leaves out for another reason than
     `no_match`.
-  - **`not_for`** halves the merged score too. The similarity knows no `not_for`, and would put a cautioned unit first
-    for the very question it is not for.
+  - **`not_for`.** A unit with a caution takes no place in the semantic ranking. Its place among the words is demoted
+    by the table; the similarity knows no `not_for`, and would put it first for the very question it is not for. So
+    without similarities the order is that of `guarded` (`TestHybridOnlyReorders` checks this too).
   - **Codes:** `semantic_missing`, `semantic_invalid`, `semantic_scope_unsupported` (under `federation_scope:
     declared`: the units of the other manifests have no vectors and would rank lower for it).
   - Cases `hybrid-*` (open) and `error-semantic-missing`.
-- **Measured** (2026-12-24, `dkcp eval`, once; the constants were fixed before, and not changed after). Two manifests:
+- **Measured** (2026-12-24, `dkcp eval`; the constants were fixed before, and not changed after). The
+  `not_for` rule was corrected later that day, from halving the merged score; the same vectors measured again gave every
+  question the same rank. Two manifests:
   this repository (10 units, the 25 questions of `.kcp/eval.yaml`), and that of the specification repository (53 units,
   30 questions written before the first run).
 

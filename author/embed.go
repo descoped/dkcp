@@ -245,8 +245,9 @@ func (c *Client) inputType(op Operation) *string {
 	return &name
 }
 
-// embedKey is the cache key of one vector. It holds the text as a digest, so a
-// question cannot be read back from the cache.
+// embedKey is the cache key of one vector. It holds a digest and not the text.
+// The cached vector still says something about the text: much of a short one can
+// be recovered from its embedding.
 func (c *Client) embedKey(op Operation, text string) CacheKey {
 	inputType := ""
 	if t := c.inputType(op); t != nil {

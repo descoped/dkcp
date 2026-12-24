@@ -110,7 +110,8 @@ func TestHybridWindow(t *testing.T) {
 }
 
 // TestHybridNotFor: similarity does not lift not_for. A strict unit is left
-// out, any other is demoted and has the caution.
+// out. Any other keeps its place among the words, which is demoted, and gets
+// none by similarity: one that no word matched stays out.
 func TestHybridNotFor(t *testing.T) {
 	m := parse(t, `
 units:
@@ -118,16 +119,34 @@ units:
   - {id: soft, path: b.md, intent: "two", not_for: ["Refund rules"]}
   - {id: unread, path: c.md, intent: "three", not_for: [{Refund: rules}], not_for_strict: true}
   - {id: other, path: d.md, intent: "four"}
+  - {id: named, path: e.md, intent: "refund", not_for: ["Refund rules"]}
 `)
-	resp := mustRun(t, m, hybrid(0.2, map[string]float64{"strict": 0.9, "soft": 0.8, "unread": 0.85, "other": 0.3}, "refund"))
-	wantIDs(t, resp, "other", "soft")
+	resp := mustRun(t, m, hybrid(0.2, map[string]float64{"strict": 0.9, "soft": 0.8, "unread": 0.85, "other": 0.3, "named": 0.95}, "refund", "four"))
+	wantIDs(t, resp, "other", "named")
+	wantExcluded(t, resp, "soft", ExcludedNoMatch)
 	wantExcluded(t, resp, "strict", ExcludedNotForStrict)
 	wantExcluded(t, resp, "unread", ExcludedNotForUnreadable)
 	// The rule is that of guarded, whole words: "fun" in "Refund" is no match.
-	wantIDs(t, mustRun(t, m, hybrid(0.2, map[string]float64{"strict": 0.9, "soft": 0.8}, "fun")), "strict", "soft")
-	if soft := resp.Results[1]; soft.Score != 1_000_000_000/61/2 || soft.Caution == "" || *soft.Ranks.Semantic != 1 {
+	wantIDs(t, mustRun(t, m, hybrid(0.2, map[string]float64{"strict": 0.9, "soft": 0.8}, "fun")), "named", "strict", "soft")
+	if other := resp.Results[0]; *other.Ranks.Semantic != 1 {
+		t.Errorf("a unit with a caution took a place: %s", asJSON(t, resp))
+	}
+	if named := resp.Results[1]; named.Score != 1_000_000_000/62 || named.Caution == "" || named.Ranks.Semantic != nil || *named.Ranks.Similarity != 0.95 {
 		t.Errorf("%s", asJSON(t, resp))
 	}
+}
+
+// TestHybridWithoutSimilarities: with nothing similar the words alone decide,
+// so the order is that of guarded, also for units with a caution.
+func TestHybridWithoutSimilarities(t *testing.T) {
+	m := parse(t, `
+units:
+  - {id: cautioned, path: a.md, intent: "refund", triggers: [refund], not_for: ["Refund rules"]}
+  - {id: first, path: b.md, intent: "refund", triggers: [refund]}
+  - {id: last, path: c.md, intent: "refund"}
+`)
+	resp := mustRun(t, m, hybrid(1, nil, "refund"))
+	wantIDs(t, resp, "first", "cautioned", "last")
 }
 
 // TestHybridRefusals: every input that cannot be used is refused with its
@@ -240,6 +259,11 @@ func TestHybridOnlyReorders(t *testing.T) {
 			}
 			if asJSON(t, got) != asJSON(t, ix.Run(req)) {
 				t.Errorf("%s: two runs differ", c.name)
+			}
+			alone := req
+			alone.Semantic = &Semantic{MinSimilarity: &cut}
+			if words := ix.Run(alone); !slices.Equal(ids(words), ids(guarded)) {
+				t.Errorf("%s: without similarities %v, by the guarded scorer %v", c.name, ids(words), ids(guarded))
 			}
 			left := excluded(got)
 			for id, code := range excluded(guarded) {

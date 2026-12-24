@@ -90,7 +90,9 @@ was no result. With --scorer hybrid the document has "semantic" and "hybrid" too
 as that of "dkcp query".
 ` + hybridHelp + `The questions go in as few calls as they fit in. One whose case names a
 unit that is held back, by the rules of "dkcp index", is not sent; it is answered
-by its words alone (question_held_back). When a call fails, nothing is measured.
+by its words alone (question_held_back). "units_without_similarity" counts the
+units without a vector and not such questions. When a call fails, nothing is
+measured.
 
 `
 

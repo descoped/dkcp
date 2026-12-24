@@ -53,6 +53,7 @@ the score of another scorer. The second ranking has at most ten units, and none
 that is less similar to the question than two units of the index are to each other
 on average. Similarity can bring in a unit that no word matched. It lifts
 nothing else: every filter, not_for, the limit and the budget hold as for guarded.
+A unit whose not_for matches the question gets no place by similarity.
 
 ` + measuredHelp + `
 The question is sent to the provider, which standard error says before the call;
@@ -62,8 +63,9 @@ vectors: it never decides where a question goes. Without an index there is no
 answer (index_missing), and never one by another scorer. A unit without a vector
 of its text as it is now is ranked by its words alone; the output says how many.
 To compare the texts, the files of summaries are read. The vector of a question
-is kept in the cache, with a digest in place of the question; --no-cache turns
-that off. --term and --federation-scope declared do not go with this scorer.
+is kept in the cache, with a digest in place of the question. Much of a question
+can be recovered from its vector, so use --no-cache to keep no trace of it.
+--term and --federation-scope declared do not go with this scorer.
 ` + embedProviderHelp + "\n"
 
 // hybridFlags are the flags of query and eval that are for the scorer hybrid

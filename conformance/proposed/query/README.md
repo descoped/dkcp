@@ -219,9 +219,9 @@ no model.
 1. The predicates, `not_for` and supersession are those of `guarded`, with one difference: a unit that scores 0 stays
    when its similarity is at least `min_similarity`. Similarities are compared after rounding to six decimals.
 2. Two rankings of the units that are left: by the score of `guarded`, units with score 0 without a place, and by
-   similarity, at most ten units and none below the cut-off. Equal units keep declaration order.
+   similarity, at most ten units, none below the cut-off and none with a caution. Equal units keep declaration order.
 3. A place `n` gives `1000000000/(60+n)`, rounded down. The score is the sum over the two rankings. A unit without a
-   place is left out as `no_match`. A unit with a caution has the sum halved.
+   place is left out as `no_match`.
 4. The sort is by score, then units without a caution first, then the place by words, then declaration order. Budget
    and limit follow as for every scorer.
 
@@ -241,7 +241,7 @@ no model.
 | `error-` | One request error each | Q7, Q10 |
 | `load-order-` | `load_order` | Q3 |
 
-176 cases, 70 of them open.
+184 cases, 78 of them open.
 
 The first 21 open cases and what each one chose are listed in
 [`docs/findings-inbox/fixtures.md`](../../../docs/findings-inbox/fixtures.md); the 42 added with the engine and the 7
