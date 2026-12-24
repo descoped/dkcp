@@ -1,3 +1,9 @@
+---
+title: "KCP specification findings"
+description: "Open questions in the Knowledge Context Protocol specification, each with evidence and a proposal."
+order: 80
+---
+
 # KCP spec findings and proposed resolutions
 
 **Against:** [`Cantara/knowledge-context-protocol`](https://github.com/Cantara/knowledge-context-protocol), spec

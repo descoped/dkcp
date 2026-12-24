@@ -1,3 +1,9 @@
+---
+title: "Interoperability tests"
+description: "How dkcp is compared with other KCP implementations, and how a difference is classified."
+order: 60
+---
+
 # The interoperability harness
 
 The harness runs implementations of KCP over a fixed set of inputs and records exactly what each one does. The

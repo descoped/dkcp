@@ -25,19 +25,13 @@ units:
       token_estimate_method: estimated
   - id: readme
     path: README.md
-    intent: "What is dkcp, how is it installed, and which commands does it have?"
+    intent: "What is dkcp, what is its status, and where is its documentation?"
     format: markdown
     scope: global
     audience:
       - human
       - agent
-    depends_on:
-      - spec-findings
-      - diagnostics
-      - packaging
-      - interop-report
-      - interop
-    triggers: [overview, install, commands, cli, mcp, render, rollback, getting started]
+    triggers: [overview, status, features, licence]
     x-dkcp-review: scaffold
     content_hash:
       algorithm: sha256
@@ -194,6 +188,206 @@ units:
       size_bytes: 314029
       token_estimate: 78508
       token_estimate_method: estimated
+  - id: docs-index
+    path: docs/README.md
+    intent: "Which documentation pages does dkcp have?"
+    format: markdown
+    scope: project
+    audience:
+      - human
+      - agent
+    triggers: [documentation, index, pages, table of contents]
+    x-dkcp-review: draft
+  - id: concepts
+    path: docs/concepts.md
+    intent: "What is the Knowledge Context Protocol, and what does dkcp do with a manifest?"
+    format: markdown
+    scope: project
+    audience:
+      - human
+      - agent
+    triggers: [kcp, knowledge context protocol, manifest, unit, introduction]
+    x-dkcp-review: draft
+  - id: glossary
+    path: docs/glossary.md
+    intent: "What does a term of KCP or dkcp mean?"
+    format: markdown
+    scope: project
+    audience:
+      - human
+      - agent
+    triggers: [glossary, definition, terminology, trust tier, allowlist]
+    x-dkcp-review: draft
+  - id: commands
+    path: docs/user/commands.md
+    intent: "Which commands does dkcp have, and what does each exit code mean?"
+    format: markdown
+    scope: project
+    audience:
+      - human
+      - agent
+    triggers: [command, cli, exit code, json output, script]
+    x-dkcp-review: draft
+  - id: getting-started
+    path: docs/user/getting-started.md
+    intent: "How do I build dkcp and create the first manifest for a project?"
+    format: markdown
+    scope: project
+    audience:
+      - human
+      - agent
+    triggers: [getting started, install, build from source, init, first manifest, tutorial]
+    x-dkcp-review: draft
+  - id: write-manifest
+    path: docs/user/manifest.md
+    intent: "How do I write a good intent, triggers and not_for for a unit?"
+    format: markdown
+    scope: project
+    audience:
+      - human
+      - agent
+    triggers: [intent, triggers, not_for, audience, temporal, knowledge.yaml]
+    x-dkcp-review: draft
+  - id: query
+    path: docs/user/query.md
+    intent: "How does dkcp query rank units, and how do I filter by audience or token budget?"
+    format: markdown
+    scope: project
+    audience:
+      - human
+      - agent
+    triggers: [query, search, score, ranking, token budget, filter]
+    x-dkcp-review: draft
+  - id: ci
+    path: docs/user/ci.md
+    intent: "How do I fail a CI build when the manifest does not match its files?"
+    format: markdown
+    scope: project
+    audience:
+      - human
+      - agent
+    triggers: [ci, github actions, check, sync, accept, out of date, line endings]
+    x-dkcp-review: draft
+  - id: mcp-server
+    path: docs/user/mcp-server.md
+    intent: "How do I connect an AI assistant such as Claude Code to my manifest?"
+    format: markdown
+    scope: project
+    audience:
+      - human
+      - agent
+    triggers: [mcp, server, claude code, assistant, stdio, http, search_knowledge, get_unit]
+    x-dkcp-review: draft
+  - id: ai-authoring
+    path: docs/user/ai-authoring.md
+    intent: "How do I generate intent, triggers and summaries with an AI model, and what is sent to the provider?"
+    format: markdown
+    scope: project
+    audience:
+      - human
+      - agent
+    triggers: [draft, review, summarize, provider, api key, model]
+    x-dkcp-review: draft
+  - id: evaluation
+    path: docs/user/evaluation.md
+    intent: "How do I measure whether questions return the right unit?"
+    format: markdown
+    scope: project
+    audience:
+      - human
+      - agent
+    triggers: [eval, evaluation, hit rate, mrr, tune, test questions, retrieval]
+    x-dkcp-review: draft
+  - id: semantic-search
+    path: docs/user/semantic-search.md
+    intent: "How do I use embeddings to find units whose words differ from the question?"
+    format: markdown
+    scope: project
+    audience:
+      - human
+      - agent
+    triggers: [semantic, embedding, hybrid, index, vector]
+    x-dkcp-review: draft
+  - id: signing
+    path: docs/user/signing.md
+    intent: "How do I sign a manifest, verify a signature and reject an old signed manifest?"
+    format: markdown
+    scope: project
+    audience:
+      - human
+      - agent
+    triggers: [sign, signature, key, verify, keygen, allowlist, trust tier, rollback]
+    x-dkcp-review: draft
+  - id: trusted-render
+    path: docs/user/trusted-render.md
+    intent: "What is the trusted render, and how does an agent use it?"
+    format: markdown
+    scope: project
+    audience:
+      - human
+      - agent
+    triggers: [render, trusted render, load eligible]
+    x-dkcp-review: draft
+  - id: access-control
+    path: docs/user/access-control.md
+    intent: "How do I limit which units an agent may read or act on?"
+    format: markdown
+    scope: project
+    audience:
+      - human
+      - agent
+    triggers: [access, sensitivity, confidential, approval, attestation, authority, permission]
+    x-dkcp-review: draft
+  - id: composition-federation
+    path: docs/user/composition-and-federation.md
+    intent: "How do I use several manifests together, in one project or across projects?"
+    format: markdown
+    scope: project
+    audience:
+      - human
+      - agent
+    triggers: [composition, federation, include, mirror, fetch, several manifests]
+    x-dkcp-review: draft
+  - id: usage-log
+    path: docs/user/usage-log.md
+    intent: "What does the usage log store, and how do I show the statistics?"
+    format: markdown
+    scope: project
+    audience:
+      - human
+      - agent
+    triggers: [usage, statistics, stats, privacy, database]
+    x-dkcp-review: draft
+  - id: go-library
+    path: docs/user/go-library.md
+    intent: "How do I read, validate and query a manifest in a Go program?"
+    format: markdown
+    scope: project
+    audience:
+      - human
+      - agent
+    triggers: [go, golang, library, api, package, example]
+    x-dkcp-review: draft
+  - id: architecture
+    path: docs/developer/architecture.md
+    intent: "Which modules and packages does dkcp have, and how do they depend on each other?"
+    format: markdown
+    scope: module
+    audience:
+      - human
+      - agent
+    triggers: [architecture, module, package, dependency, design]
+    x-dkcp-review: draft
+  - id: conformance
+    path: docs/developer/conformance.md
+    intent: "How is dkcp tested against the KCP specification, and how do I record a finding?"
+    format: markdown
+    scope: module
+    audience:
+      - human
+      - agent
+    triggers: [conformance, test suite, fixture, finding, specification]
+    x-dkcp-review: draft
 hints:
   total_token_estimate: 154500
   unit_count: 10
