@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path"
+	"path/filepath"
 	"reflect"
 	"slices"
 
@@ -32,6 +33,11 @@ func (r *renderer) units() (list, error) {
 		defer base.Close()
 		r.base = base
 	}
+	defer func() {
+		for _, base := range r.bases {
+			base.Close()
+		}
+	}()
 	limit := r.in.Options.MaxHashBytes
 	if limit <= 0 {
 		limit = DefaultMaxHashBytes
@@ -206,38 +212,29 @@ func (r *renderer) judgeOwn(u *manifest.Unit, v *verdict) {
 	}
 }
 
-// judgeIncluded applies the rules of trust.Decision.ForUnit to a unit of an included manifest, which no decision
-// was made for, and the stricter ones of an include.
+// judgeIncluded gives every reason why a unit of an included manifest is not load-eligible: those of package trust,
+// which the MCP server applies too, and those of its content.
 func (r *renderer) judgeIncluded(i int, u *manifest.Unit, v *verdict) {
 	from := r.composed.Units[i]
 	refuse := func(code string) { v.reasons = append(v.reasons, code) }
-	switch {
-	case v.unknownKind:
-		refuse(trust.CodeKindUnknown)
-	case u.KindOrDefault() == manifest.KindService, u.KindOrDefault() == manifest.KindExecutable:
-		refuse(trust.CodeKindNeverServed)
-	case v.governed:
-		refuse(string(diag.UnitIncludeGrant))
-	}
-	if from.Integrity != compose.Verified {
-		refuse(string(diag.UnitIncludeUnverified))
-	}
+	v.reasons = append(v.reasons, trust.IncludeReasons(u, from.Integrity == compose.Verified)...)
 	at, ok := r.composed.Location(i)
+	var root *os.Root
 	switch {
 	case !ok:
 		refuse(trust.CodeUnitPathMissing)
 	case at.Remote:
 		refuse(string(diag.CompositionRemoteUnsupported))
-		ok = false
 	case r.root == nil:
 		refuse(trust.CodeRootMissing)
+	default:
+		var err error
+		if root, err = r.includeBase(from.PathBase); err != nil {
+			refuse(statCode(err))
+		}
 	}
-	root, name := r.root, at.Name
-	if !ok {
-		root = nil
-	}
-	hasher := r.in.Options.Hasher
-	hasher.Manifest = r.composed.Sources[from.Source].ID.Name
+	name, hasher := from.DeclaredPath, r.in.Options.Hasher
+	hasher.Manifest = path.Base(r.composed.Sources[from.PathBase].ID.Name)
 	r.verifyHash(u, root, name, hasher, v)
 	switch v.contentVerified {
 	case trust.ContentVerifiedMismatch:
@@ -256,6 +253,23 @@ func (r *renderer) judgeIncluded(i int, u *manifest.Unit, v *verdict) {
 			refuse(string(diag.UnitHashRequired))
 		}
 	}
+}
+
+// includeBase opens the directory of a manifest of the composition, once. The content of a unit is read below the
+// directory of the manifest that wrote its path and nowhere else, as for a unit of the manifest itself.
+func (r *renderer) includeBase(source int) (*os.Root, error) {
+	if base := r.bases[source]; base != nil {
+		return base, nil
+	}
+	base, err := r.root.OpenRoot(filepath.FromSlash(path.Dir(r.composed.Sources[source].ID.Name)))
+	if err != nil {
+		return nil, err
+	}
+	if r.bases == nil {
+		r.bases = map[int]*os.Root{}
+	}
+	r.bases[source] = base
+	return base, nil
 }
 
 func statCode(err error) string {

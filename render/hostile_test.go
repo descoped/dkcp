@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -117,4 +118,29 @@ func TestRepeatedTextIsBounded(t *testing.T) {
 			t.Errorf("%v", err)
 		}
 	})
+}
+
+// TestIncludedContentStaysInItsOwnDirectory: the content of an included unit is read below the directory of the
+// manifest that wrote its path. A link into another directory of the same tree is refused, as it is for a unit of the
+// manifest itself.
+func TestIncludedContentStaysInItsOwnDirectory(t *testing.T) {
+	included := manifestHead + "units:\n  - " + unit("u", "") + "\n"
+	sum, err := integrity.Sum(integrity.SHA256, []byte(included))
+	if err != nil {
+		t.Fatal(err)
+	}
+	in := scenario{signer: org, origin: pinnedOrigin,
+		manifest: manifestHead + "composition:\n  includes: [{source: lib/knowledge.yaml, as: lib, integrity: {manifest_hash: {algorithm: sha256, value: \"" +
+			sum.Value + "\"}}}]\nunits:\n  - " + unit("own", "") + "\n",
+		files: map[string]string{"lib/knowledge.yaml": included, "a.md": "private\n"}}.input(t)
+	if err := in.Root.Symlink(filepath.FromSlash("../a.md"), filepath.FromSlash("lib/a.md")); err != nil {
+		t.Skipf("no symbolic link on this system: %v", err)
+	}
+	res, err := Render(context.Background(), in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if u := unitOf(t, res, "lib:u"); !slices.Equal(u.Reasons, []string{integrity.CodeUnreadable}) {
+		t.Errorf("%+v", u)
+	}
 }

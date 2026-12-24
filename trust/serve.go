@@ -145,7 +145,12 @@ type UnitDecision struct {
 // ForUnit answers for the content as it is now. A caller that hands over the bytes of a file uses [Decision.Load],
 // which checks the hash on the bytes it returns (C12).
 func (d Decision) ForUnit(ctx context.Context, root *os.Root, u *manifest.Unit, opts ServeOptions) UnitDecision {
-	out, path, declared, ok := d.gate(root, u)
+	return d.forUnit(ctx, root, u, nil, opts)
+}
+
+// forUnit is ForUnit for a unit of the judged manifest, when from is nil, and ForIncluded otherwise.
+func (d Decision) forUnit(ctx context.Context, root *os.Root, u *manifest.Unit, from *Included, opts ServeOptions) UnitDecision {
+	out, path, declared, ok := d.gate(root, u, from)
 	if !ok {
 		return out
 	}
@@ -178,7 +183,12 @@ func (d Decision) ForUnit(ctx context.Context, root *os.Root, u *manifest.Unit, 
 // list the directory and serve its files. When it declares one, the files cannot be served one by one: the hash
 // covers the directory as a whole, so no single file is checked against it (C12).
 func (d Decision) Load(ctx context.Context, root *os.Root, u *manifest.Unit, opts ServeOptions) ([]byte, UnitDecision) {
-	out, path, declared, ok := d.gate(root, u)
+	return d.load(ctx, root, u, nil, opts)
+}
+
+// load is Load for a unit of the judged manifest, when from is nil, and LoadIncluded otherwise.
+func (d Decision) load(ctx context.Context, root *os.Root, u *manifest.Unit, from *Included, opts ServeOptions) ([]byte, UnitDecision) {
+	out, path, declared, ok := d.gate(root, u, from)
 	if !ok {
 		return nil, out
 	}
@@ -242,8 +252,8 @@ func (d Decision) Load(ctx context.Context, root *os.Root, u *manifest.Unit, opt
 
 // gate applies the rules that need no content: the tier, the kind and the declarations of the unit. It returns
 // the unit's path and its declared digest, the zero Digest when the unit declares none. ok is false when the
-// unit is already refused.
-func (d Decision) gate(root *os.Root, u *manifest.Unit) (out UnitDecision, path string, declared integrity.Digest, ok bool) {
+// unit is already refused. from is nil for a unit of the judged manifest.
+func (d Decision) gate(root *os.Root, u *manifest.Unit, from *Included) (out UnitDecision, path string, declared integrity.Digest, ok bool) {
 	out.Outcome = Refused
 	if u == nil {
 		return out.refuse(CodeUnitMissing, "no unit was given"), "", declared, false
@@ -254,42 +264,35 @@ func (d Decision) gate(root *os.Root, u *manifest.Unit) (out UnitDecision, path 
 		return out.refuse(CodeManifestFailed, "the manifest's trust tier is failed; nothing is served from it"), "", declared, false
 	}
 
-	// From here on the unit is the manifest's own, not the caller's value: what is decided and what is read
-	// are the fields of the manifest the tier was given to.
-	u, code, detail := d.ownUnit(u)
+	if from == nil {
+		// From here on the unit is the manifest's own, not the caller's value: what is decided and what is read
+		// are the fields of the manifest the tier was given to.
+		own, code, detail := d.ownUnit(u)
+		if code != "" {
+			return out.refuse(code, detail), "", declared, false
+		}
+		u = own
+		out.Kind = u.KindOrDefault()
+	}
+
+	if u.Kind.IsInvalid() {
+		out.Kind = u.Kind.Raw()
+	}
+	var code, detail string
+	if from == nil {
+		code, detail = d.kindRefusal(u)
+	} else {
+		code, detail = d.IncludedRefusal(u, from.Verified)
+	}
 	if code != "" {
 		return out.refuse(code, detail), "", declared, false
 	}
-	out.Kind = u.KindOrDefault()
-
-	// The eligibility grant is the governance package's rule (SPEC.md §4.3c). It reads a load_eligible that is
-	// not a boolean, and an action_scope that is not a mapping, as not written.
-	grant := governance.Unit{ID: out.UnitID, Kind: out.Kind, HasActionScope: u.ActionScope.IsSet()}
-	if value, ok := u.LoadEligible.Get(); ok {
-		grant.LoadEligible = governance.Bool(value)
-	}
-	switch {
-	case u.Kind.IsInvalid():
-		// kind limits what may be served, so a value of the wrong type is not read as the default.
-		out.Kind = u.Kind.Raw()
-		return out.refuse(CodeKindUnknown, "kind is not text"), "", declared, false
-	case out.Kind == manifest.KindKnowledge, out.Kind == manifest.KindSchema, out.Kind == manifest.KindPolicy:
-	case out.Kind == manifest.KindService, out.Kind == manifest.KindExecutable:
-		return out.refuse(CodeKindNeverServed, "a unit of kind "+out.Kind+" is a pointer at every tier"), "", declared, false
-	case governance.GovernedKind(out.Kind):
-		switch {
-		case !grant.Granted():
-			return out.refuse(CodeKindRequiresGrant, "a unit of kind "+out.Kind+" is served only with load_eligible: true"), "", declared, false
-		case !grant.Eligible():
-			return out.refuse(CodeGrantWithoutActionScope, "a skill with a grant and no action_scope is bounded in nothing"), "", declared, false
-		case d.Tier != TierTrusted:
-			return out.refuse(CodeGrantRequiresTrusted, "an eligibility grant counts only in a trusted manifest"), "", declared, false
-		}
-	default:
-		return out.refuse(CodeKindUnknown, "the kind is not one this implementation knows"), "", declared, false
-	}
 
 	path, hasPath := u.Path.Get()
+	if from != nil {
+		// The composed unit has its path relative to the composing manifest.
+		path = from.Path
+	}
 	if u.Path.IsInvalid() {
 		// The manifest reader refused the path and kept its text. The code says which rule it breaks.
 		if code, problem := manifest.CheckPath(u.Path.Raw()); code != "" {
@@ -323,6 +326,48 @@ func (d Decision) gate(root *os.Root, u *manifest.Unit) (out UnitDecision, path 
 		declared = parsed
 	}
 	return out, path, declared, true
+}
+
+// kindRefusal is rule 3 of ForUnit for a unit of the judged manifest: the code and the text of the refusal, or "".
+func (d Decision) kindRefusal(u *manifest.Unit) (code, detail string) {
+	code, detail, governed := kindRule(u)
+	if code != "" || !governed {
+		return code, detail
+	}
+	// The eligibility grant is the governance package's rule (SPEC.md §4.3c). It reads a load_eligible that is
+	// not a boolean, and an action_scope that is not a mapping, as not written.
+	kind := u.KindOrDefault()
+	grant := governance.Unit{ID: u.ID.Or(""), Kind: kind, HasActionScope: u.ActionScope.IsSet()}
+	if value, ok := u.LoadEligible.Get(); ok {
+		grant.LoadEligible = governance.Bool(value)
+	}
+	switch {
+	case !grant.Granted():
+		return CodeKindRequiresGrant, "a unit of kind " + kind + " is served only with load_eligible: true"
+	case !grant.Eligible():
+		return CodeGrantWithoutActionScope, "a skill with a grant and no action_scope is bounded in nothing"
+	case d.Tier != TierTrusted:
+		return CodeGrantRequiresTrusted, "an eligibility grant counts only in a trusted manifest"
+	}
+	return "", ""
+}
+
+// kindRule is the part of rule 3 of ForUnit that holds for every unit, wherever it is declared: the refusal of a kind
+// that is never served. governed says that the kind needs a grant.
+func kindRule(u *manifest.Unit) (code, detail string, governed bool) {
+	kind := u.KindOrDefault()
+	switch {
+	case u.Kind.IsInvalid():
+		// kind limits what may be served, so a value of the wrong type is not read as the default.
+		return CodeKindUnknown, "kind is not text", false
+	case kind == manifest.KindKnowledge, kind == manifest.KindSchema, kind == manifest.KindPolicy:
+		return "", "", false
+	case kind == manifest.KindService, kind == manifest.KindExecutable:
+		return CodeKindNeverServed, "a unit of kind " + kind + " is a pointer at every tier", false
+	case governance.GovernedKind(kind):
+		return "", "", true
+	}
+	return CodeKindUnknown, "the kind is not one this implementation knows", false
 }
 
 // ownUnit checks rule 2 of ForUnit and returns the unit of the judged manifest that u stands for. code and detail
