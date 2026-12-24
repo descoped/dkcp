@@ -28,7 +28,7 @@ func newIndexCommand(now func() time.Time) *Command {
 	c := authorCommand{name: "index", op: author.OpIndex, does: "embed", now: now}
 	return &Command{
 		Name:    c.name,
-		Summary: "Compute an embedding for each unit, for semantic search (experimental).",
+		Summary: "Compute an embedding for each unit with an AI model, for semantic search (experimental).",
 		Usage:   authorUsage,
 		Run:     c.run,
 	}
@@ -77,10 +77,11 @@ manifests it includes, such as an exclude that names no unit
 
 A unit is excluded because of what the manifest says about it or about its
 summary, by the rules and with the codes of "dkcp draft". --include-sensitive
-<unit id> sends that unit all the same; it does not override a denial. A unit whose indexing is
-read-only or denies index is excluded from this command alone (index_denied),
-and so is the text that such a summary would go into. The same holds for one that
-denies cache-permanently (cache_permanently_denied), because the file is kept.
+<unit id> sends that unit all the same; it does not override a denial. A unit
+whose indexing is read-only or denies index is excluded from this command alone
+(index_denied), and so is the text that such a summary would go into. The same
+holds for one that denies cache-permanently (cache_permanently_denied), because
+the file is kept.
 
 --dry-run prints how many calls and bytes would be sent, needs no key and sends
 nothing. One call has up to 100 texts; --max-calls bounds the calls of one run.

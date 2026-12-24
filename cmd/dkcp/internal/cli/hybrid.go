@@ -264,7 +264,7 @@ func (h *hybridSearch) askSuite(q queriedManifest, suite *eval.Suite) (map[strin
 			questions = append(questions, text)
 		}
 	}
-	h.warn(diag.QuestionHeldBack, held, "%[2]s not sent, because a unit that a case with the question names is held back, and answered by keyword search: %[3]s", "question")
+	h.warn(diag.QuestionHeldBack, held, "%[2]s not sent, because a unit that a case with the question names is excluded, and answered by keyword search: %[3]s", "question")
 	semantic, refused := h.ask(questions)
 	if refused != nil {
 		return nil, refused

@@ -225,11 +225,11 @@ noticed at all, so read the changes.
 
 A unit that is changed gets the marker x-dkcp-review: draft and the discovery
 block of a draft, also when a person had confirmed it: the output says so. The
-marker replaces scaffold or changed too, and "dkcp draft" and "dkcp
-review" then take the unit only when it is named, so run these first. The rules of "dkcp draft"
-hold: a not_for with not_for_strict loses no entry (draft_field_kept), and a
-discovery block that somebody else wrote is left (draft_discovery_kept). Units
-of included manifests are measured and not tuned.
+marker replaces scaffold or changed too, and "dkcp draft" and "dkcp review" then
+take the unit only when it is named, so run these first. The rules of "dkcp
+draft" hold: a not_for with not_for_strict loses no entry (draft_field_kept),
+and a discovery block that somebody else wrote is left (draft_discovery_kept).
+Units of included manifests are measured and not tuned.
 `
 
 const authorHelp = `
