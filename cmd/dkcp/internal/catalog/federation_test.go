@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -260,6 +261,57 @@ func TestFederationFollowsTheDate(t *testing.T) {
 		compareWithQuery(t, path, query.Request{Terms: []string{"handbook"}, Now: testNow, AsOf: fmt.Sprintf("2026-06-%02d", day)})
 	}
 	compareWithQuery(t, path, query.Request{Terms: []string{"handbook"}, Now: testNow, AsOf: "2026-06-12T00:00:00+02:00"})
+}
+
+// TestHitSaysWhatGetUnitAnswersNow (finding M11): get_unit has no as_of, so
+// content_refusal of a hit is about today, whatever date the search was for: the
+// code that get_unit gives, and temporally_unavailable where another manifest's
+// unit has the id today.
+func TestHitSaysWhatGetUnitAnswersNow(t *testing.T) {
+	files := maps.Clone(yearly)
+	files["knowledge.yaml"] += unitYAML("ended", "own.md", `temporal: {valid_until: "2026-06-10"}`) +
+		unitYAML("later", "own.md", `temporal: {valid_from: "2026-07-01"}`)
+	c := open(t, writeTree(t, files), federatedOptions())
+	for _, tt := range []struct {
+		today, asOf string
+		want        map[string]string
+	}{
+		{"2026-06-15", "2026-06-08", map[string]string{"own": "", "ended": mcpserver.CodeTemporallyUnavailable,
+			"p-2025#policy": mcpserver.CodeTemporallyUnavailable, "p-2025#only-2025": mcpserver.CodeTemporallyUnavailable,
+			"old#guide": mcpserver.CodeTemporallyUnavailable}},
+		{"2026-06-15", "2026-07-10", map[string]string{"own": "", "later": mcpserver.CodeTemporallyUnavailable,
+			"p-2026#policy": "", "p-2026#only-2026": "", "new#guide": ""}},
+		// p-2025 has the manifest on 12 June, so no unit has the id only-2026.
+		{"2026-06-12", "2026-06-20", map[string]string{"own": "", "p-2026#policy": mcpserver.CodeTemporallyUnavailable,
+			"p-2026#only-2026": mcpserver.CodeUnitNotFound, "new#guide": ""}},
+	} {
+		today, err := time.Parse(time.DateOnly, tt.today)
+		if err != nil {
+			t.Fatal(err)
+		}
+		srv, err := mcpserver.New(context.Background(), c, mcpserver.Config{Now: func() time.Time { return today }})
+		if err != nil {
+			t.Fatal(err)
+		}
+		cs := overMemory(t, srv)
+		found := search(t, cs, map[string]any{"query": "handbook", "as_of": tt.asOf, "limit": 0})
+		got := map[string]string{}
+		for i, ref := range hitRefs(found) {
+			hit := found.Results[i]
+			got[ref] = hit.ContentRefusal
+			var out mcpserver.UnitOutput
+			call(t, cs, mcpserver.ToolGetUnit, map[string]any{"unit_id": hit.UnitID}, &out)
+			switch {
+			case out.Error != nil && out.Error.Code != hit.ContentRefusal:
+				t.Errorf("%s: content_refusal %q, get_unit %q", ref, hit.ContentRefusal, out.Error.Code)
+			case out.Error == nil && (hit.ContentRefusal == "") != reflect.DeepEqual(out.Results[0].SourceManifest, hit.SourceManifest):
+				t.Errorf("%s: content_refusal %q, and get_unit gives a unit of %v", ref, hit.ContentRefusal, out.Results[0].SourceManifest)
+			}
+		}
+		if !maps.Equal(got, tt.want) {
+			t.Errorf("on %s, as of %s: %v, want %v", tt.today, tt.asOf, got, tt.want)
+		}
+	}
 }
 
 // TestTwoEntriesWithOneURL (finding FD35): the first active entry has the

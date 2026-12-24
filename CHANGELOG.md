@@ -773,6 +773,8 @@ The second code review, of the tools:
   units has the warning `federation_scope_partial` or `federation_scope_local`. `load_order` names a unit of a declared
   manifest `<source_manifest>#<id>`, and so does `unit_id` in the usage log. An expired or superseded manifest no longer
   keeps an id from its successor (FD34).
+- MCP server: `content_refusal` of a search result is about today for a search with `as_of` too, as `get_unit` is. A
+  unit outside its window now, and one whose id another manifest has now, no longer look readable (finding M11).
 
 - `dkcp eval generate`: a model writes questions for units, as cases of `.kcp/eval.yaml` that are marked
   `x-dkcp-review: draft`. New cases go to the end of the file and every other byte stays. A manifest that is called

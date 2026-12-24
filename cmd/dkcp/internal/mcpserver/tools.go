@@ -257,9 +257,7 @@ func (s *Server) handleSearch(ctx context.Context, req *mcp.CallToolRequest) (*m
 		if includeAll {
 			hit.Temporal = s.temporalFor(u.Temporal)
 		}
-		if h.v.refusal != nil {
-			hit.ContentRefusal = h.v.refusal.Code
-		}
+		hit.ContentRefusal = s.gate.contentRefusal(ctx, h.e, ask{at: today, credential: attestation})
 		out.Results = append(out.Results, hit)
 		out.Warnings = append(out.Warnings, h.v.warnings...)
 	}

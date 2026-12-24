@@ -750,6 +750,23 @@ func (g *gate) readByID(ctx context.Context, id string, a ask) (*served, *Refusa
 	return g.read(ctx, PathGetUnit, e, alias, a)
 }
 
+// contentRefusal is the code of why get_unit, asked for the id of e with a,
+// does not give the content of e, or "".
+func (g *gate) contentRefusal(ctx context.Context, e *entry, a ask) string {
+	switch now, _ := g.lookup(e.unit.ID, a); now {
+	case e:
+	case nil:
+		return CodeUnitNotFound
+	default:
+		// The id is that of another manifest's unit at the date of a.
+		return CodeTemporallyUnavailable
+	}
+	if r := g.decide(ctx, PathGetUnit, e, a).refusal; r != nil {
+		return r.Code
+	}
+	return ""
+}
+
 // readByURI serves resources/read of a unit.
 func (g *gate) readByURI(ctx context.Context, uri string, a ask) (*served, *Refusal, error) {
 	e, alias := g.lookup(g.byURI[uri], a)

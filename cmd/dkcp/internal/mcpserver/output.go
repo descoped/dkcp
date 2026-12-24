@@ -90,8 +90,11 @@ type SearchHit struct {
 	// not. Neither is there for a unit of the served manifest itself.
 	IncludedFrom     string `json:"included_from,omitempty"`
 	IncludeIntegrity string `json:"include_integrity,omitempty"`
-	// ContentRefusal is the code get_unit would answer with for this unit
-	// and this request, when it would refuse.
+	// ContentRefusal is the code of why get_unit does not give the content
+	// of this unit now, or empty. get_unit has no as_of, so the code is about
+	// today, whatever date the search was for. It is temporally_unavailable
+	// too when the unit of another manifest has the id today: get_unit then
+	// answers for that unit.
 	ContentRefusal string `json:"content_refusal,omitempty"`
 }
 
