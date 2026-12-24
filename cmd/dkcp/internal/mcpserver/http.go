@@ -354,7 +354,9 @@ func (g *httpGuard) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	// when the client closes the connection or the server stops, it bounds
 	// how many requests of a batch run at a time, and it holds the bytes left
 	// for the answer.
-	g.next.ServeHTTP(&codedWriter{ResponseWriter: w, guard: g}, r.WithContext(withConnection(r.Context(), true)))
+	coded := &codedWriter{ResponseWriter: w, guard: g}
+	g.next.ServeHTTP(coded, r.WithContext(withConnection(r.Context(), true)))
+	coded.finish()
 }
 
 // codedWriter turns a refusal the SDK writes as plain text into the JSON
@@ -362,8 +364,8 @@ func (g *httpGuard) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 type codedWriter struct {
 	http.ResponseWriter
 	guard *httpGuard
-	// code is set once a plain text refusal has started, and written once its
-	// body is out.
+	// code is set once a refusal has started: its status and headers are
+	// sent, and its body is still to come unless written is set.
 	code    string
 	status  int
 	written bool
@@ -372,9 +374,14 @@ type codedWriter struct {
 // Unwrap lets http.ResponseController reach the writer below.
 func (w *codedWriter) Unwrap() http.ResponseWriter { return w.ResponseWriter }
 
-// WriteHeader implements http.ResponseWriter.
+// WriteHeader implements http.ResponseWriter. It sends the status at once:
+// a handler may write no body, or flush before it does.
 func (w *codedWriter) WriteHeader(status int) {
-	if status >= 400 && strings.HasPrefix(w.Header().Get("Content-Type"), "text/plain") {
+	if w.code != "" {
+		return // the status is out
+	}
+	kind := w.Header().Get("Content-Type")
+	if status >= 400 && (kind == "" || strings.HasPrefix(kind, "text/plain")) {
 		w.status = status
 		switch status {
 		case http.StatusMethodNotAllowed:
@@ -388,6 +395,8 @@ func (w *codedWriter) WriteHeader(status int) {
 		default:
 			w.code = CodeInternalError
 		}
+		w.Header().Del("Content-Length") // it was that of the plain text
+		w.guard.writeHeader(w.ResponseWriter, status)
 		return
 	}
 	w.ResponseWriter.WriteHeader(status)
@@ -398,11 +407,22 @@ func (w *codedWriter) Write(p []byte) (int, error) {
 	if w.code == "" {
 		return w.ResponseWriter.Write(p)
 	}
+	w.writeBody(clean(string(p), 200))
+	return len(p), nil
+}
+
+// finish writes the body of a refusal for which the handler wrote none.
+func (w *codedWriter) finish() {
+	if w.code != "" {
+		w.writeBody(http.StatusText(w.status))
+	}
+}
+
+func (w *codedWriter) writeBody(message string) {
 	if !w.written {
 		w.written = true
-		w.guard.write(w.ResponseWriter, w.status, refusalBody(w.code, clean(string(p), 200)))
+		w.guard.writeBody(w.ResponseWriter, refusalBody(w.code, message))
 	}
-	return len(p), nil
 }
 
 // limitedListener is a listener with a largest number of open connections.
@@ -520,9 +540,17 @@ func refusalBody(code, message string) []byte {
 
 // write sends the JSON body of a refusal.
 func (g *httpGuard) write(w http.ResponseWriter, status int, body []byte) {
+	g.writeHeader(w, status)
+	g.writeBody(w, body)
+}
+
+func (g *httpGuard) writeHeader(w http.ResponseWriter, status int) {
 	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("Cache-Control", "no-store")
 	w.WriteHeader(status)
+}
+
+func (g *httpGuard) writeBody(w http.ResponseWriter, body []byte) {
 	if _, err := w.Write(body); err != nil && !errors.Is(err, http.ErrHandlerTimeout) {
 		g.log.Debug("writing a refusal", "error", err)
 	}

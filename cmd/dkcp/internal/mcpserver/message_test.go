@@ -5,7 +5,9 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"log/slog"
 	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
@@ -241,6 +243,77 @@ func TestHTTPRefusalsHaveACode(t *testing.T) {
 			res.Header.Get("Content-Type") != "application/json" {
 			t.Errorf("%s: status %d, %s: %s", tt.name, res.StatusCode, res.Header.Get("Content-Type"), body)
 		}
+	}
+}
+
+// TestCodedWriter gives the writer around the SDK handlers that refuse in
+// each way net/http allows. The status always arrives, with one JSON body
+// that has a code; an answer that is no refusal is passed on as it is.
+func TestCodedWriter(t *testing.T) {
+	plain := func(w http.ResponseWriter) { w.Header().Set("Content-Type", "text/plain; charset=utf-8") }
+	for name, tt := range map[string]struct {
+		handler http.HandlerFunc
+		status  int
+		code    string // empty: the body is passed on
+		body    string
+	}{
+		"a refusal with a body": {func(w http.ResponseWriter, _ *http.Request) { http.Error(w, "no", 400) }, 400, CodeBadRequest, "no"},
+		"a refusal without a body": {func(w http.ResponseWriter, _ *http.Request) { plain(w); w.WriteHeader(405) },
+			405, CodeMethodNotAllowed, "Method Not Allowed"},
+		"a status and nothing else": {func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(500) },
+			500, CodeInternalError, "Internal Server Error"},
+		"a flush before the body": {func(w http.ResponseWriter, _ *http.Request) {
+			plain(w)
+			w.WriteHeader(415)
+			_ = http.NewResponseController(w).Flush()
+			_, _ = io.WriteString(w, "no")
+		}, 415, CodeContentTypeUnsupported, "no"},
+		"a length of the plain text": {func(w http.ResponseWriter, _ *http.Request) {
+			plain(w)
+			w.Header().Set("Content-Length", "2")
+			w.WriteHeader(400)
+			_, _ = io.WriteString(w, "no")
+		}, 400, CodeBadRequest, "no"},
+		"two statuses and two writes": {func(w http.ResponseWriter, _ *http.Request) {
+			plain(w)
+			w.WriteHeader(400)
+			w.WriteHeader(500)
+			_, _ = io.WriteString(w, "first")
+			_, _ = io.WriteString(w, "second")
+		}, 400, CodeBadRequest, "first"},
+		"accepted, without a body": {func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(202) }, 202, "", ""},
+		"a JSON error": {func(w http.ResponseWriter, _ *http.Request) {
+			w.Header().Set("Content-Type", "application/json")
+			w.WriteHeader(400)
+			_, _ = io.WriteString(w, "{}")
+		}, 400, "", "{}"},
+		"nothing at all": {func(http.ResponseWriter, *http.Request) {}, 200, "", ""},
+	} {
+		t.Run(name, func(t *testing.T) {
+			g := &httpGuard{log: slog.New(slog.NewTextHandler(io.Discard, nil))}
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				coded := &codedWriter{ResponseWriter: w, guard: g}
+				tt.handler(coded, r)
+				coded.finish()
+			}))
+			defer srv.Close()
+			res, err := srv.Client().Get(srv.URL)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer res.Body.Close()
+			body, err := io.ReadAll(res.Body)
+			want := tt.body
+			if tt.code != "" {
+				want = string(refusalBody(tt.code, tt.body))
+			}
+			if err != nil || res.StatusCode != tt.status || string(body) != want {
+				t.Errorf("status %d, body %q, %v; want %d, %q", res.StatusCode, body, err, tt.status, want)
+			}
+			if tt.code != "" && res.Header.Get("Content-Type") != "application/json" {
+				t.Errorf("Content-Type %q", res.Header.Get("Content-Type"))
+			}
+		})
 	}
 }
 
