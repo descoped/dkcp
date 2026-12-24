@@ -238,12 +238,13 @@ validator had no rule for one. It has one now.
 
 ## B. llm-client (feedback)
 
-Written against `github.com/descoped/llm-client/go` v0.3.2 and checked again against v0.4.0 (2026-12-23), which
-`author` now uses. Each item has its state in 0.4.0. B1 to B8 are still open: 0.4.0 changed none of them. B9 is
-resolved but for one sentence. B10 to B14 are new, met during the upgrade. What worked without friction: one schema passed
-`ValidateDialect` and was accepted by Anthropic, OpenAI and Gemini at the first call, including a nullable object
-as `anyOf` with `null`; `json.RawMessage` kept the property order; record and replay needed about 40 lines of test
-code; a cassette holds no request and no header, so no credential can reach it.
+Written against `github.com/descoped/llm-client/go` v0.3.2 and checked again against v0.4.0 (2026-12-23). `author`
+now uses 0.4.1, which changed only the connect timeout, so the state each item has in 0.4.0 still holds. B1 to B8
+are still open: 0.4.0 changed none of them. B9 is resolved but for one sentence. B10 to B14 are new, met during the
+upgrade. What worked without friction: one schema passed `ValidateDialect` and was accepted by Anthropic, OpenAI
+and Gemini at the first call, including a nullable object as `anyOf` with `null`; `json.RawMessage` kept the
+property order; record and replay needed about 40 lines of test code; a cassette holds no request and no header, so
+no credential can reach it.
 
 ### B1. `DecodeJSON` cannot refuse unknown fields, and the final answer has no accessor
 
