@@ -405,3 +405,15 @@ All notable changes to this project are recorded here. The format follows
   that names no source (`grant_without_source`).
 - `validate`: a cycle of steps that the default dependency on the step before closes is reported
   (`step_depends_on_cycle`).
+- `dkcp validate --check-files`: compares the manifest with the directory it is in (unit paths, `content_hash`,
+  `size_bytes`, the signature file). `--root` names a directory above it; `--max-dir-entries` and
+  `--max-hash-bytes` raise the two limits a large project can meet. A run that a limit ended is `incomplete` with
+  `file_checks_skipped` and exit code 2, never `valid`. The JSON output has the member `file_checks`.
+- `dkcp query`: finds the units of a manifest that answer a question, or match the terms given with `--term`, and
+  says why each matched. A question is scored by `guarded` and `--term` by `baseline`; `--scorer` chooses. Every
+  field of the query request has a flag, `--show-excluded` lists what was left out, and `--json` prints the response
+  of the `query` package. Exit code 1 means that no unit answers (`no_results`). A manifest with an error is not
+  queried (`manifest_invalid`, exit code 2). A manifest that includes others is queried without them, with the
+  warning `composition_not_resolved`. The command makes no trust decision.
+- `validate`: `file_checks_skipped` and `root_unusable` are listed whatever `MaxDiagnostics` is, from a limit of 3
+  (`diag.Collector.AddNotice`). A manifest with many warnings could push them out of the list.

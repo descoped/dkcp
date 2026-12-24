@@ -1,0 +1,48 @@
+{
+  "scoring": "guarded",
+  "results": [
+    {
+      "unit_id": "old-deploy",
+      "score": 4,
+      "path": "runbooks/deploy-2024.md",
+      "token_estimate": null,
+      "summary_unit": null,
+      "match_reason": [
+        "intent",
+        "path"
+      ],
+      "temporal": {
+        "valid_from": "2024-01-01",
+        "valid_until": "2024-12-31",
+        "superseded_by": "deploy-runbook"
+      },
+      "source_manifest": null
+    }
+  ],
+  "excluded": [
+    {
+      "unit_id": "deploy-runbook",
+      "code": "no_match"
+    },
+    {
+      "unit_id": "deploy-tldr",
+      "code": "no_match"
+    },
+    {
+      "unit_id": "cluster-setup",
+      "code": "no_match"
+    },
+    {
+      "unit_id": "api-auth",
+      "code": "no_match"
+    },
+    {
+      "unit_id": "ftp-deploy",
+      "code": "deprecated"
+    }
+  ],
+  "load_order": [
+    "old-deploy"
+  ],
+  "warnings": []
+}

@@ -1,0 +1,17 @@
+{
+  "error": {
+    "code": "manifest_invalid",
+    "message": "testdata/query/invalid.yaml is invalid (1 error) and was not queried"
+  },
+  "diagnostics": [
+    {
+      "code": "path_escapes_root",
+      "severity": "error",
+      "message": "the path leaves the directory of the manifest: \"../outside.md\"",
+      "path": "units[0].path",
+      "unit": "deploy-guide",
+      "line": 6,
+      "column": 11
+    }
+  ]
+}

@@ -18,7 +18,7 @@ import (
 // fixedNow is the --now of the tests with golden output.
 const fixedNow = "2026-12-01T00:00:00Z"
 
-// runWithClock runs dkcp with the clock of validate and sign fixed.
+// runWithClock runs dkcp with the clock of validate, sign and query fixed.
 func runWithClock(t *testing.T, now time.Time, args ...string) (code int, stdout, stderr string) {
 	t.Helper()
 	var out, errOut bytes.Buffer
@@ -26,6 +26,7 @@ func runWithClock(t *testing.T, now time.Time, args ...string) (code int, stdout
 	clock := func() time.Time { return now }
 	app.commands["validate"] = newValidateCommand(clock)
 	app.commands["sign"] = newSignCommand(clock)
+	app.commands["query"] = newQueryCommand(clock)
 	return app.Run(args), out.String(), errOut.String()
 }
 

@@ -1,0 +1,5 @@
+wrong.yaml: info file_checks_skipped: the limit on bytes hashed (25) was reached; declared hashes not verified: 1 (units)
+wrong.yaml:12:14: error content_hash_mismatch: the content has the sha256 digest 7aaac83c8ab819a4253c4972d3f2f53ac1db8cd336a61b814ec9a099e6a597cf, and the manifest declares 923b805711041e23a99f07e146591c500261d1c289f62a9d39f8581ceb8a10ca (units[0].content_hash.value, unit guide)
+wrong.yaml:14:11: warning path_not_found: the path "docs/gone.md" does not exist: nothing is at "docs/gone.md" (units[1].path, unit gone)
+wrong.yaml:24:19: warning size_bytes_mismatch: size_bytes is 4 and the file has 5 bytes (units[2].hints.size_bytes, unit big)
+wrong.yaml: invalid, files checked in part (1 error, 2 warnings, 1 info)

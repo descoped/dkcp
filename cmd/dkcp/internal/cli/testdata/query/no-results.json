@@ -1,0 +1,32 @@
+{
+  "scoring": "guarded",
+  "results": [],
+  "excluded": [
+    {
+      "unit_id": "deploy-runbook",
+      "code": "no_match"
+    },
+    {
+      "unit_id": "deploy-tldr",
+      "code": "no_match"
+    },
+    {
+      "unit_id": "cluster-setup",
+      "code": "no_match"
+    },
+    {
+      "unit_id": "api-auth",
+      "code": "no_match"
+    },
+    {
+      "unit_id": "old-deploy",
+      "code": "outside_validity"
+    },
+    {
+      "unit_id": "ftp-deploy",
+      "code": "deprecated"
+    }
+  ],
+  "load_order": [],
+  "warnings": []
+}

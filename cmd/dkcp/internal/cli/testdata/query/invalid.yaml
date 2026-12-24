@@ -1,0 +1,13 @@
+kcp_version: "0.34"
+project: invalid
+version: 1.0.0
+units:
+  - id: deploy-guide
+    path: ../outside.md
+    intent: "How do I deploy?"
+    scope: global
+    audience: [agent]
+  - id: no-path
+    intent: "What has no path?"
+    scope: global
+    audience: [agent]

@@ -1,9 +1,9 @@
 package cli
 
-// Codes of the commands validate, hash, keygen, sign, verify and explain. A
-// command prints the code in square brackets at the end of a message, and
-// as the "error" or "reason" member of its JSON output. A script matches the
-// code; the message may change.
+// Codes of the commands validate, hash, keygen, sign, verify, query and
+// explain. A command prints the code in square brackets at the end of a
+// message, and as the "error" or "reason" member of its JSON output. A
+// script matches the code; the message may change.
 //
 // A command also passes on the codes of the packages it calls: a diagnostic
 // code of diag, a content hash code of integrity, a reason of signature.
@@ -33,6 +33,9 @@ const (
 	CodeOutputInHashedUnit = "output_in_hashed_unit"
 	// CodeTimeInvalid: the value of --now is not an RFC 3339 time.
 	CodeTimeInvalid = "time_invalid"
+	// CodeManifestOutsideRoot: the manifest is not in the directory --root
+	// names, nor in a directory below it.
+	CodeManifestOutsideRoot = "manifest_outside_root"
 	// CodeManifestInvalid: the manifest has a diagnostic of error severity,
 	// so the command refuses to work on it. The sign command refuses such a
 	// manifest unless --allow-invalid is given; hash --check cannot read its
@@ -71,6 +74,19 @@ const (
 	// envelope share an Ed25519 key or an ML-DSA key, so one key counts
 	// twice (RFC-0033 §5.3).
 	CodeSharedComponentKey = "shared_component_key"
+	// CodeNoResults: no unit of the manifest answers the query: no term
+	// matched, or every unit that matched was left out. Each unit is listed
+	// with the code of the step that removed it.
+	CodeNoResults = "no_results"
+	// CodeNoSearchTerm: a question or a --term was given to the query
+	// command and holds no search term: it is empty, or punctuation only.
+	// Without terms every unit matches, so such a query would answer a
+	// question that was lost with every unit.
+	CodeNoSearchTerm = "no_search_term"
+	// CodeCompositionNotResolved (warning): the manifest includes other
+	// manifests (SPEC §3.11), and the query command reads this one only. The
+	// units the includes supply are neither results nor listed as left out.
+	CodeCompositionNotResolved = "composition_not_resolved"
 	// CodeUnknownCode: the explain command was asked for a code that no
 	// package declares.
 	CodeUnknownCode = "unknown_code"

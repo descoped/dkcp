@@ -1,0 +1,46 @@
+{
+  "scoring": "guarded",
+  "results": [],
+  "excluded": [
+    {
+      "unit_id": "deploy-runbook",
+      "code": "no_match"
+    },
+    {
+      "unit_id": "deploy-tldr",
+      "code": "no_match"
+    },
+    {
+      "unit_id": "cluster-setup",
+      "code": "no_match"
+    },
+    {
+      "unit_id": "api-auth",
+      "code": "no_match"
+    },
+    {
+      "unit_id": "old-deploy",
+      "code": "outside_validity"
+    },
+    {
+      "unit_id": "ftp-deploy",
+      "code": "deprecated"
+    }
+  ],
+  "load_order": [],
+  "warnings": [
+    {
+      "code": "federation_scope_local",
+      "severity": "warning",
+      "message": "federation_scope: declared is answered as local; this engine queries one manifest"
+    },
+    {
+      "code": "manifest_not_for_match",
+      "severity": "warning",
+      "message": "the manifest says it is not for 'Billing and invoices'; another manifest may be the place to search",
+      "path": "not_for",
+      "line": 6,
+      "column": 10
+    }
+  ]
+}

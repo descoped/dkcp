@@ -1,0 +1,25 @@
+testdata/query/knowledge.yaml: 4 results from 6 units, scorer guarded
+terms: "how", "do", "i", "deploy"
+
+1. deploy-runbook (score 18)
+   path:          runbooks/deploy.md
+   matched:       id, intent, path, trigger
+   tokens:        6000
+   summary unit:  deploy-tldr
+
+2. cluster-setup (score 6)
+   path:          runbooks/cluster.md
+   matched:       intent
+   tokens:        900
+
+3. api-auth (score 6)
+   path:          docs/api-auth.md
+   matched:       intent
+
+4. deploy-tldr (score 1)
+   path:          runbooks/deploy-tldr.md
+   matched:       id, path
+   tokens:        400
+
+load order: cluster-setup, deploy-runbook, api-auth, deploy-tldr
+left out: 1 deprecated, 1 outside_validity; --show-excluded lists them

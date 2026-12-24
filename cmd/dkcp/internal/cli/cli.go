@@ -15,7 +15,8 @@ const (
 	// ExitOK means the command ran and found nothing to report.
 	ExitOK = 0
 	// ExitFindings means the command ran and the answer is negative: an
-	// invalid manifest, drift, a failed signature, a missed threshold.
+	// invalid manifest, drift, a failed signature, a missed threshold, a
+	// question that no unit answers.
 	ExitFindings = 1
 	// ExitUsage means the command could not run: bad arguments, a file that
 	// cannot be read, an internal error.
@@ -61,6 +62,7 @@ func commands() []*Command {
 		hashCommand(),
 		keygenCommand(),
 		mcpCommand(),
+		queryCommand(),
 		signCommand(),
 		statsCommand(),
 		validateCommand(),
@@ -154,7 +156,7 @@ func (a *App) commandHelp(name string) int {
 // commandUsage prints the synopsis of a command and its flags. The flags
 // are printed by the flag package, on the output the flag set has.
 func commandUsage(t terminal, cmd *Command, fs *flag.FlagSet) {
-	t.printf("usage: dkcp %s %s\n\n%s\n", cmd.Name, cmd.Usage, cmd.Summary)
+	t.printf("usage: dkcp %s %s\n\n%s\n", cmd.Name, trusted(cmd.Usage), trusted(cmd.Summary))
 	if hasFlags(fs) {
 		t.printf("\nflags:\n")
 		fs.PrintDefaults()

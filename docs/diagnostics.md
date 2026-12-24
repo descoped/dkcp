@@ -15,7 +15,7 @@ beside it may. Tests, CI scripts and other programs match the code.
   in [`spec-findings.md`](spec-findings.md).
 - Two packages may use one word for the same thing; such a code is listed under each.
 
-636 codes in 14 packages.
+640 codes in 14 packages.
 
 ## Reading and validating a manifest
 
@@ -309,6 +309,7 @@ Refusals and warnings of the commands themselves. Declared in `cmd/dkcp/internal
 | `write_failed` | - | A file could not be created, written or renamed. |  |
 | `output_in_hashed_unit` | - | The file the sign command would write lies inside the content of a unit that declares a content_hash, or is that content. Writing it would make the hash wrong straight after signing. |  |
 | `time_invalid` | - | The value of --now is not an RFC 3339 time. |  |
+| `manifest_outside_root` | - | The manifest is not in the directory --root names, nor in a directory below it. |  |
 | `manifest_invalid` | - | The manifest has a diagnostic of error severity, so the command refuses to work on it. The sign command refuses such a manifest unless --allow-invalid is given; hash --check cannot read its units. |  |
 | `content_hash_not_fresh` | - | A content_hash the manifest declares does not verify against the content on disk, so the sign command refuses (SPEC.md:3507). Each unit that failed is listed with its own code. | SPEC.md:3507 |
 | `unit_path_unusable` | - | A unit declares a content_hash and has no usable path, so there is no content to verify the hash against. |  |
@@ -319,6 +320,9 @@ Refusals and warnings of the commands themselves. Declared in `cmd/dkcp/internal
 | `key_not_matched` | - | A signature is valid for the public key in its envelope, and that key is none of the keys given with --key. |  |
 | `envelope_not_verified` | - | This signature is valid, and another signature of the same envelope failed, so no signature of the envelope counts (SPEC §16.2a, "Additional signatures"). | SPEC §16.2a |
 | `shared_component_key` | warning | Two verified signatures of one envelope share an Ed25519 key or an ML-DSA key, so one key counts twice (RFC-0033 §5.3). | RFC-0033 §5.3 |
+| `no_results` | - | No unit of the manifest answers the query: no term matched, or every unit that matched was left out. Each unit is listed with the code of the step that removed it. |  |
+| `no_search_term` | - | A question or a --term was given to the query command and holds no search term: it is empty, or punctuation only. Without terms every unit matches, so such a query would answer a question that was lost with every unit. |  |
+| `composition_not_resolved` | warning | The manifest includes other manifests (SPEC §3.11), and the query command reads this one only. The units the includes supply are neither results nor listed as left out. | SPEC §3.11 |
 | `unknown_code` | - | The explain command was asked for a code that no package declares. |  |
 | `stats_period_invalid` | - | The --days or --since value of the stats command names no usable period: not a time, a date or an age, a start in the future or before the year 1, or both flags at once. |  |
 
@@ -515,7 +519,7 @@ Reasons for the decisions of the `governance` package. No command prints them ye
 
 ## Queries
 
-Why the `query` package refuses a request, leaves a unit out, or matched it. No command prints them yet. Its warnings are in the first list. Declared in `query`.
+Why the `query` package refuses a request, leaves a unit out, or matched it: `dkcp query`. Its warnings are in the first list. Declared in `query`.
 
 | Code | Severity | Meaning | See |
 |---|---|---|---|

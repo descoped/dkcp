@@ -422,3 +422,30 @@ func TestDuplicateUnitPathFollowsDeclarationOrder(t *testing.T) {
 		}
 	})
 }
+
+// TestTheFileNoticesAreListedUnderEveryLimit: the diagnostics that say the
+// file system rules did not run, or did not check everything, are listed
+// with every MaxDiagnostics of 3 or more, whatever else is reported. A list
+// without them would read as the result of a complete run.
+func TestTheFileNoticesAreListedUnderEveryLimit(t *testing.T) {
+	var warned []string
+	for i := range 20 {
+		warned = append(warned, at("u"+strconv.Itoa(i), "a.md", "kind: nope"))
+	}
+	withError := append(append([]string{}, warned...), "  - {id: bad, intent: i, scope: global, audience: [agent]}\n")
+	root, _ := tree{files: files("a.md", "a\n")}.build(t, "x")
+	for name, units := range map[string][]string{"warnings": warned, "warnings and an error": withError} {
+		m, _ := manifest.Parse([]byte(doc("", units...)), document.Limits{})
+		for limit := 3; limit < 30; limit++ {
+			opts := validate.Options{Root: root, MaxDiagnostics: limit, Files: validate.FileLimits{MaxDirEntries: 1}}
+			ds := validate.Validate(m, opts)
+			if len(ds) > limit || !diag.Has(ds, diag.FileChecksSkipped) || diag.HasErrors(ds) != (name != "warnings") {
+				t.Fatalf("%s, limit %d: %v", name, limit, ds)
+			}
+			opts.ManifestPath = "../knowledge.yaml"
+			if ds = validate.Validate(m, opts); len(ds) > limit || !diag.Has(ds, diag.RootUnusable) {
+				t.Fatalf("%s, limit %d: %v", name, limit, ds)
+			}
+		}
+	}
+}

@@ -1,0 +1,53 @@
+{
+  "scoring": "guarded",
+  "results": [
+    {
+      "unit_id": "deploy-runbook",
+      "score": 9,
+      "path": "runbooks/deploy.md",
+      "token_estimate": 6000,
+      "summary_unit": "deploy-tldr",
+      "match_reason": [
+        "id",
+        "intent",
+        "path",
+        "trigger"
+      ],
+      "source_manifest": null
+    },
+    {
+      "unit_id": "cluster-setup",
+      "score": 3,
+      "path": "runbooks/cluster.md",
+      "token_estimate": 900,
+      "summary_unit": null,
+      "match_reason": [
+        "intent"
+      ],
+      "source_manifest": null
+    }
+  ],
+  "excluded": [
+    {
+      "unit_id": "deploy-tldr",
+      "code": "audience"
+    },
+    {
+      "unit_id": "api-auth",
+      "code": "audience"
+    },
+    {
+      "unit_id": "old-deploy",
+      "code": "audience"
+    },
+    {
+      "unit_id": "ftp-deploy",
+      "code": "audience"
+    }
+  ],
+  "load_order": [
+    "cluster-setup",
+    "deploy-runbook"
+  ],
+  "warnings": []
+}

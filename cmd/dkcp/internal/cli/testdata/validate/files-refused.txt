@@ -1,0 +1,2 @@
+refused.yaml:2:1: error invalid_yaml: not valid YAML: while parsing a flow sequence: did not find expected ',' or ']'
+refused.yaml: invalid, files not checked (1 error, 0 warnings, 0 infos)

@@ -66,7 +66,7 @@ func TestParseInterleavedStops(t *testing.T) {
 func TestWrongFlagsEndInTheUsageCode(t *testing.T) {
 	for _, args := range [][]string{
 		{"validate", "--nope"}, {"validate", "--max-diagnostics", "many"}, {"validate", "knowledge.yaml", "--nope"},
-		{"hash", "--nope"}, {"keygen", "--nope"}, {"sign", "--nope"}, {"verify", "--nope"}, {"explain", "--nope"},
+		{"hash", "--nope"}, {"keygen", "--nope"}, {"sign", "--nope"}, {"verify", "--nope"}, {"query", "--nope"}, {"query", "--limit", "few", "word"}, {"explain", "--nope"},
 	} {
 		code, out, errOut := run(t, args...)
 		want := "dkcp " + args[0] + ": the arguments could not be read [" + CodeUsage + "]\n"
@@ -186,7 +186,7 @@ func TestFailPrintsTheCodeInTextAndInJSON(t *testing.T) {
 // usage, the flags and the exit codes on standard output, and nothing that
 // a terminal would read as a colour code.
 func TestHelpOfEveryNewCommand(t *testing.T) {
-	for _, name := range []string{"validate", "hash", "keygen", "sign", "verify", "explain"} {
+	for _, name := range []string{"validate", "hash", "keygen", "sign", "verify", "query", "explain"} {
 		code, out, errOut := run(t, "help", name)
 		if code != ExitOK || errOut != "" {
 			t.Errorf("%s: code %d, stderr %q", name, code, errOut)
@@ -195,6 +195,10 @@ func TestHelpOfEveryNewCommand(t *testing.T) {
 			if !strings.Contains(out, want) {
 				t.Errorf("%s: the help does not contain %q", name, want)
 			}
+		}
+		// A synopsis of two lines is printed on two lines.
+		if strings.Contains(out, `\x0a`) {
+			t.Errorf("%s: the help has an escaped line feed", name)
 		}
 		if strings.ContainsRune(out, '\x1b') {
 			t.Errorf("%s: the help contains an escape character", name)

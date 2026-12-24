@@ -1,0 +1,2 @@
+knowledge.yaml: info file_checks_skipped: the limit on bytes hashed (3) was reached; declared hashes not verified: 1 (units)
+dkcp validate: knowledge.yaml: no error found, and not every file was checked (0 errors, 0 warnings, 1 info) [file_checks_skipped]

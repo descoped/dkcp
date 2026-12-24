@@ -67,6 +67,32 @@ func (c *Collector) Add(d Diagnostic) {
 	c.omit(1)
 }
 
+// AddNotice adds a diagnostic about the run as a whole, such as "not every
+// file was checked", which a reader must see to read the rest of the list
+// right. When the list is full it takes the place of the last diagnostic
+// kept that is not the first error. So it is listed whenever the limit is 3
+// or more; with a limit of 2 the first error comes before it. A rule adds
+// its notice after everything else: a later notice, or a first error that
+// comes after it, can take its place.
+func (c *Collector) AddNotice(d Diagnostic) {
+	if !c.Full() {
+		c.Add(d)
+		return
+	}
+	c.reserveNotice()
+	victim := len(c.kept) - 1
+	if victim == c.firstError {
+		victim--
+	}
+	if victim >= 0 {
+		c.kept[victim] = d
+		if d.Severity == SeverityError && (c.firstError < 0 || victim < c.firstError) {
+			c.firstError = victim
+		}
+	}
+	c.omit(1) // the diagnostic replaced, or d itself when there was no place
+}
+
 // Omit counts n diagnostics as not listed without building them. It is for a
 // rule that knows how many more it would report once the Collector is full.
 // The caller must add an error itself when Accepts(SeverityError) is true.

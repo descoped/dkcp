@@ -1,8 +1,9 @@
-# Findings from the commands `validate`, `hash`, `keygen`, `sign` and `verify`
+# Findings from the commands `validate`, `hash`, `keygen`, `sign`, `verify` and `query`
 
 Found while building the first commands of `dkcp` on the packages `manifest`, `validate`, `integrity` and
 `signature`. Summarised in section 19 of [`../spec-findings.md`](../spec-findings.md); CL1 to CL5, CL9 and CL10
-belong with "5. Integrity and trust" there, CL6 to CL8 with "2. Stability and process".
+belong with "5. Integrity and trust" there, CL6 to CL8 and CL11 with "2. Stability and process", and CL12 to CL14
+with "4. Query".
 
 Line numbers are those of `SPEC.md` at tag `v0.34.0`. `RFC-0019` is
 `RFC-0019-Unit-Content-Integrity-and-Origin-Evidence.md`. "The reference CLI" is upstream's `cli/src/cli.ts`; it was
@@ -25,6 +26,10 @@ renderer may answer.
 | CL8 | A manifest that says it is signed, with no envelope beside it | silent | relates to T3 |
 | CL9 | `manifest_hash` is a hash of the file that contains it | spec cannot be implemented | adds to T1 |
 | CL10 | A key id may hold any character and has no longest length | silent | adds to CL5 |
+| CL11 | A validator that did not check everything has no verdict to give | silent | adds to F10, CL7 |
+| CL12 | Nothing says that a query is over the composed manifest | silent | relates to E3 |
+| CL13 | A filter or a term that is written and empty | silent | adds to Q10, Q12 |
+| CL14 | A query result does not say that a unit has restricted access | silent | adds to Q10 |
 
 Section 2 lists where the API of a core package made a command awkward.
 
@@ -62,9 +67,10 @@ Section 2 lists where the API of a core package made a command awkward.
   said for validation.
 - **Why it matters.** Two validators can both follow the text and disagree on whether a manifest with a wrong
   digest is valid. The conformance suite cannot decide it: no fixture has unit files.
-- **What dkcp does.** `dkcp validate` applies the static rules and reads nothing but the manifest; the place where
-  `--check-files` will pass the manifest's directory to the rules is marked in the code. `dkcp hash --check` is the
-  comparison today: one line with a code for each unit that does not verify, exit 1.
+- **What dkcp does.** `dkcp validate` applies the static rules and reads nothing but the manifest.
+  `dkcp validate --check-files` compares it with its directory: a declared hash that does not match is the error
+  `content_hash_mismatch`, one that could not be verified is the error `content_hash_not_verified`, and a missing
+  path is a warning (findings F1 to F11). `dkcp hash --check` is the comparison of the hashes alone.
 - **Proposed change.** Add to §7, for a validator that is given the manifest's directory: a declared
   `content_hash` that does not match is an **error** with the reason `content_hash_mismatch` (the word of
   `SPEC.md:3500`), because the manifest states a digest that is false; a `path` that does not exist stays a
@@ -210,6 +216,73 @@ Section 2 lists where the API of a core package made a command awkward.
   in `conformance/proposed/vectors/signature/envelope-strict-parsing.json` (an envelope whose key id holds a
   control character parses) belongs with that file's owner.
 
+### CL11. A validator that did not check everything has no verdict to give (priority 2, adds to F10 and CL7)
+
+- **Evidence.** §7 knows two outcomes: a manifest is accepted, with or without warnings (`SPEC.md:3664`), or
+  rejected (`SPEC.md:3695`). A validator that "recomputes and compares" hashes (`SPEC.md:3508`) reads files of any
+  number and size. Finding F10 records that no limit is given for that, and that there is no word for a run that a
+  limit ended.
+- **Why it matters.** A CI job reads the exit code. A run that stopped after half of the files and exits 0 says that
+  a manifest with a false hash in the other half is valid. Exit 1 is wrong too: nothing was found.
+- **What dkcp does.** `dkcp validate --check-files` has a third verdict, `incomplete`, with the code
+  `file_checks_skipped` and exit code 2. What was found decides first: a manifest with an error is `invalid`,
+  exit 1, however much was left out. The JSON output says in `file_checks` whether the comparison was `complete`,
+  `partial` or `not_run`. A directory that cannot be used is a refusal (`root_unusable`, exit 2), not an invalid
+  manifest: the library reports it as an error, and it says nothing about the manifest.
+- **Proposed change.** In §7: "A validator that did not evaluate every condition it was asked to evaluate MUST NOT
+  report the manifest as valid; it reports that the validation is incomplete, and why."
+- **Pinned by.** `TestValidateCheckFilesNeverSaysValidWhenALimitCutItShort`. No fixture: a limit is a setting of the
+  validator, as in F10.
+
+### CL12. Nothing says that a query is over the composed manifest (priority 2)
+
+- **Evidence.** §3.11 gives the resolution order and one deadline: "Resolution MUST complete before trust tiering
+  (§16)" (`SPEC.md:1237`). §15 does not mention composition: "an empty query matches all units" (`SPEC.md:4054`)
+  does not say of which manifest. For federation the spec does say what a processor without it does: it treats
+  `federation_scope: declared` as `local` and does not return an error (`SPEC.md:4212-4213`).
+- **Why it matters.** A processor that reads the file alone answers "nothing matches" when the unit is in a base
+  manifest the file includes, and the answer looks complete. It can be wrong in the other direction too: a local
+  unit superseded by a unit of an include (`SPEC.md:1265`) is returned as current, because its successor is not
+  known.
+- **What dkcp does.** `dkcp query` does not resolve a composition yet. Every answer from a manifest with
+  `composition.includes`, or with a composition that cannot be read, carries the warning
+  `composition_not_resolved`. The exit code is that of the answer for the units the command has: a warning never
+  changes one.
+- **Proposed change.** In §15.1: "A query is evaluated over the composed manifest (§3.11). A processor that does
+  not resolve composition MUST say so in its response when the manifest has includes." The response needs a place
+  for warnings (Q10).
+- **Pinned by.** `TestQuerySaysThatACompositionIsNotResolved`. No query case yet: a case is one manifest file, and
+  the expected answer needs the included files.
+
+### CL13. A filter or a term that is written and empty (priority 2, adds to Q10 and Q12)
+
+- **Evidence.** A filter applies "if set" (`SPEC.md:4075-4076`), and the default of `sensitivity_max` is "absent"
+  (`SPEC.md:4077`). Whether `sensitivity_max: ""` is set is not said. `terms` defaults to an empty list
+  (`SPEC.md:4074`) and an empty query matches all units (`SPEC.md:4054`). A list that holds only an empty string,
+  and a question of which no term is left (`?`), are not mentioned; by the letter of the scoring table every field
+  contains the empty string.
+- **Why it matters.** An empty value is what a caller sends when a variable was not set. Read as "no filter",
+  `--sensitivity-max "$CEILING"` returns units above the ceiling the caller believes is there. Read as "no terms",
+  a question that was lost is answered with the first five units of the manifest.
+- **What dkcp does.** The command refuses both: a filter flag with an empty value is `usage_error`, and a question
+  or `--term` that leaves no search term is `no_search_term`, each with exit code 2. A query with neither a
+  question nor `--term` is the empty query of the spec. The package reads `""` in a request as absent and drops an
+  empty term (`score-empty-term-ignored`, `score-empty-terms`); see A13 below.
+- **Proposed change.** In §15.2: "A string field that is present and empty is an error, and so is a `terms` list
+  whose entries are all empty. Leaving a field out is the only way not to set it."
+- **Pinned by.** `TestQueryRefusesAnEmptyFilter` and the rows of `TestExitCodeRule`. No query case: the package
+  does not behave as proposed.
+
+### CL14. A query result does not say that a unit has restricted access (priority 3, adds to Q10)
+
+- **Evidence.** The fields of a result (`SPEC.md:4113-4120`) hold the path of the unit and not its `access`
+  (`SPEC.md:1646`). `path` is there as a convenience that "avoids a second lookup" (`SPEC.md:4115`).
+- **Why it matters.** A consumer that loads the path of a result skips the lookup in which it would have seen
+  `access: restricted`, the "lightweight advisory signal" of §4.11 (`SPEC.md:2721`).
+- **What dkcp does.** The response is that of the package, without the field. The help of `dkcp query` says that a
+  result is not a statement that the unit may be loaded.
+- **Proposed change.** Add `access` to the result of §15.3, REQUIRED when it is not `public`.
+
 ---
 
 ## 2. Where a core package made a command awkward
@@ -231,6 +304,8 @@ could not offer what its flag promises. Most are closed now; the last column say
 | A10 | `signature` | A rule for which key ids a signer accepts | Closed: `signature.CheckKeyID`, applied by `Sign` and by both commands. The envelope parser keeps the rule of the specification (finding CL10) |
 | A11 | `cli` | `tokenFileIsPrivate` under a name that covers a key file | Open: used as it is for the private key file; the rename belongs with the file's owner |
 | A12 | `usage` | A refusal for a database with a newer schema when it is read | Open: `usage.ReadStats` reads such a database as far as its tables allow, so `dkcp stats` exits 0 for it; `usage_schema_newer` is a refusal of the recorder only |
+| A13 | `query` | A request that tells an empty text from an absent one, so that `sensitivity_max: ""` can be refused (CL13) | Open: the command refuses the flag before it builds the request; `query.ParseRequest` reads the empty text as absent |
+| A14 | `validate` | The notice `file_checks_skipped` in every list, whatever `MaxDiagnostics` is | Closed: `diag.Collector.AddNotice`. Before, a manifest with many warnings pushed the notice out of the list, and nothing told the caller that files were skipped |
 
 The command module names `go.yaml.in/yaml/v4` in its `go.mod` as an indirect requirement. It is the core
 module's one dependency, at the core's version, and is needed by any module that imports `manifest`.
@@ -247,7 +322,30 @@ module's one dependency, at the core's version, and is needed by any module that
   is no usage database, so nothing has been recorded (`no_data`, exit 1, as upstream's `kcp stats` exits). That is
   an answer about the usage log, as "no envelope" is an answer about a manifest. A database that exists and
   cannot be used, a symbolic link to nothing at its place, a wrong period and wrong arguments are exit 2. A
-  database without events is exit 0. `TestExitCodeRule` has one row for each case.
+  database without events is exit 0. `dkcp query` is asked a question, and the manifest is what it answers from, as
+  a key file is for `verify`. So a question that no unit answers is exit 1 (`no_results`), and a manifest that is
+  invalid (`manifest_invalid`) or over the size limit (`too_large`) is exit 2 there, and in no other command. A run
+  that a limit ended before the answer was known is exit 2 (`file_checks_skipped`). `TestExitCodeRule` has one row
+  for each case.
+- **`dkcp validate --check-files` looks at the directory of the manifest.** `--root` names a directory above it and
+  moves nothing: unit paths stay relative to the manifest, and no read leaves its directory. A manifest that is not
+  inside `--root` is refused (`manifest_outside_root`), decided by the identity of the directories. The command
+  reads no manifest from standard input: a stream has no directory, so its unit paths would name nothing.
+- **Two of the validator's limits have a flag,** `--max-dir-entries` and `--max-hash-bytes`: a large directory and
+  much hashed content are properties of a real project, and without the flag its answer would stay `incomplete`.
+  The limit on paths examined (100,000) has none, because a manifest of 1 MiB does not name that many in practice.
+  The limit on the size of one file has none, because `dkcp hash` has the same one and content over it is an error.
+- **`dkcp query` has two default scorers.** The words of a question get `guarded` and `--term` gets `baseline`. Q1
+  measured the two on 30 questions: an expected unit is first for 28 under `guarded` and 23 under `baseline`, with
+  a mean reciprocal rank of 0.9518 against 0.8563; Q9 counted 43 pairs of a question and a `not_for` entry that
+  fire by whole words, against 345 by substring. Explicit terms are the request of the spec, so they get the text
+  of the spec and an answer that can be compared with another implementation's. The output names the scorer.
+- **`dkcp query --json` prints a `query.Response`, also for a refusal:** `{"error": {"code", "message"}}`, where the
+  other commands print `{"error": code, "message"}`. One type then reads every document of the command, whether the
+  engine or the command refused. The errors of an invalid manifest are in one more member, `diagnostics`.
+- **Filters that default to true are switches with the opposite name** (`--include-deprecated`, `--no-summaries`).
+  With `--exclude-deprecated false` the flag package would leave the filter on and make "false" a word of the
+  question.
 - **One way to a terminal.** Every command writes text through `terminal.printf`, which escapes each argument
   (`printable`), and JSON through `App.writeJSON`. A test reads the package and fails on a write to a stream
   anywhere else; `TestNoCommandWritesAHostileValue` runs every command with a value that forges a line in each

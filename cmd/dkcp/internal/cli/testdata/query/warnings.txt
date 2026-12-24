@@ -1,0 +1,6 @@
+testdata/query/knowledge.yaml: none of 6 units answers the query, scorer guarded [no_results]
+terms: "billing"
+
+left out: 4 no_match, 1 deprecated, 1 outside_validity; --show-excluded lists them
+testdata/query/knowledge.yaml: warning federation_scope_local: federation_scope: declared is answered as local; this engine queries one manifest
+testdata/query/knowledge.yaml:6:10: warning manifest_not_for_match: the manifest says it is not for 'Billing and invoices'; another manifest may be the place to search (not_for)

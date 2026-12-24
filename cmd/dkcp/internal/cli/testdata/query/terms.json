@@ -1,0 +1,52 @@
+{
+  "scoring": "baseline",
+  "results": [
+    {
+      "unit_id": "api-auth",
+      "score": 2,
+      "path": "docs/api-auth.md",
+      "token_estimate": null,
+      "summary_unit": null,
+      "match_reason": [
+        "trigger"
+      ],
+      "caution": "not_for match: 'End-user login'",
+      "source_manifest": null
+    },
+    {
+      "unit_id": "cluster-setup",
+      "score": 1,
+      "path": "runbooks/cluster.md",
+      "token_estimate": 900,
+      "summary_unit": null,
+      "match_reason": [
+        "alias"
+      ],
+      "matched_alias": "kubernetes-setup",
+      "source_manifest": null
+    }
+  ],
+  "excluded": [
+    {
+      "unit_id": "deploy-runbook",
+      "code": "no_match"
+    },
+    {
+      "unit_id": "deploy-tldr",
+      "code": "no_match"
+    },
+    {
+      "unit_id": "old-deploy",
+      "code": "outside_validity"
+    },
+    {
+      "unit_id": "ftp-deploy",
+      "code": "deprecated"
+    }
+  ],
+  "load_order": [
+    "api-auth",
+    "cluster-setup"
+  ],
+  "warnings": []
+}
