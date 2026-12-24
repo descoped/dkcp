@@ -82,7 +82,7 @@ var sources = []source{
 	{dir: "temporal", title: "Validity windows",
 		about: "The `temporal` package. No command prints its code yet."},
 	{dir: "federation", title: "Federation",
-		about: "The state each declared source ends in, the state of its signature file, and the cause of a refusal: `dkcp federation`, and the warnings of `dkcp query --federation-scope declared`."},
+		about: "The state each declared source ends in, the state of its signature file, and the cause of a refusal: `dkcp federation`, the warnings of `dkcp query --federation-scope declared`, and the warnings and the `refusal` of `dkcp mcp --federation-scope declared`."},
 	{dir: "federation/netguard", title: "Remote addresses and fetches",
 		about: "Why an address or a fetch is refused, as the cause of a state of `dkcp federation --fetch`."},
 	{dir: "cmd/dkcp/internal/mcpserver", title: "The MCP server",

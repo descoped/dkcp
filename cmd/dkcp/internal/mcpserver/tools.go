@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 
+	"github.com/descoped/dkcp/query"
 	"github.com/google/jsonschema-go/jsonschema"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
@@ -268,7 +269,9 @@ func (s *Server) handleSearch(ctx context.Context, req *mcp.CallToolRequest) (*m
 		})
 	}
 	for _, ref := range found.loadOrder {
-		out.LoadOrder = append(out.LoadOrder, ref.Unit)
+		// An id is of its own manifest, so one of a source is written with it.
+		name := query.Result{UnitID: ref.Unit, SourceManifest: sourceManifest(ref)}
+		out.LoadOrder = append(out.LoadOrder, name.Ref())
 	}
 	out.Warnings = append(out.Warnings, found.warnings...)
 	if sreq.MaxTokenBudget != nil {
@@ -391,7 +394,8 @@ func (s *Server) handleListManifests(_ context.Context, req *mcp.CallToolRequest
 	}
 
 	out := ManifestsOutput{Results: []FederationInfo{}, Warnings: args.warnings(), Trust: s.trust()}
-	for _, f := range s.gate.primary.Federation {
+	for i := range s.gate.primary.Federation {
+		f := &s.gate.primary.Federation[i]
 		out.Results = append(out.Results, FederationInfo{
 			ID:               f.ID,
 			URL:              f.URL,
@@ -403,6 +407,7 @@ func (s *Server) handleListManifests(_ context.Context, req *mcp.CallToolRequest
 			VersionPolicy:    optional(f.VersionPolicy),
 			Temporal:         temporalInfo(f.Temporal),
 			TemporallyActive: s.gate.sourceActive(f.ID, at),
+			Refusal:          s.gate.entryRefusal(f),
 		})
 	}
 	for _, src := range s.sources {
@@ -424,6 +429,7 @@ func (s *Server) handleListManifests(_ context.Context, req *mcp.CallToolRequest
 		}
 		out.Served = append(out.Served, sm)
 	}
+	out.Warnings = append(out.Warnings, s.gate.scopeWarnings(ask{at: at})...)
 
 	texts := append([]string{mustJSON(out.Results, true)}, warningsText(out.Warnings)...)
 	return toolResult(out, false, texts...), nil

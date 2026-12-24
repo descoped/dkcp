@@ -33,6 +33,9 @@ const (
 	// CodePathOutsideRoot refuses a unit whose path leaves the manifest's
 	// directory.
 	CodePathOutsideRoot = "path_outside_root"
+	// CodeFileOfPrimary refuses a unit of a federation source whose file is
+	// that of a unit of the served manifest, which has its own limits on it.
+	CodeFileOfPrimary = "file_of_primary_unit"
 	// CodeContentUnavailable refuses a unit whose file cannot be read.
 	CodeContentUnavailable = "content_unavailable"
 	// CodeManifestRefused means a manifest has trust tier failed and is not

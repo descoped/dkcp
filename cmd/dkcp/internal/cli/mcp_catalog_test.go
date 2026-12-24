@@ -157,6 +157,34 @@ func TestMCPWarnsWhatIsNotServed(t *testing.T) {
 	}
 }
 
+// TestMCPFederationScope: --federation-scope declared serves the declared
+// manifests from their mirrors, and an empty or unknown value is an error.
+func TestMCPFederationScope(t *testing.T) {
+	const searching = `{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"search_knowledge","arguments":{"query":"remote"}}}` + "\n"
+	path, _ := manifestTree(t, strings.Replace(servedManifest, "units:", "manifests:\n  - {id: other, url: \"https://example.org/knowledge.yaml\", local_mirror: other.yaml}\n"+
+		"  - {id: absent, url: \"https://example.net/knowledge.yaml\"}\nunits:", 1))
+	mirror := strings.Replace(strings.Replace(servedManifest, "for-agents", "remote", 1), "for-people", "remote-people", 1)
+	if err := os.WriteFile(filepath.Join(filepath.Dir(path), "other.yaml"), []byte(mirror), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	for value, want := range map[string]struct {
+		found   bool
+		warning string
+	}{"declared": {true, "not_fetched"}, "local": {false, catalog.CodeFederationNotResolved}} {
+		code, out, errOut := runSessionWith(t, session+searching, 4, "mcp", "--federation-scope", value, path)
+		if code != ExitOK || strings.Contains(out, `"source_manifest":"other"`) != want.found ||
+			strings.Contains(out, "federation_scope_partial") != want.found || !strings.HasSuffix(errOut, " ["+want.warning+"]\n") {
+			t.Errorf("%s: code %d, stdout %s, stderr %q", value, code, out, errOut)
+		}
+	}
+	for _, value := range []string{"", "all", "Declared"} {
+		code, out, errOut := run(t, "mcp", "--federation-scope", value, path)
+		if code != ExitUsage || out != "" || !strings.Contains(errOut, "--federation-scope") || !strings.Contains(errOut, "["+CodeUsage+"]") {
+			t.Errorf("%q: code %d, stdout %q, stderr %q", value, code, out, errOut)
+		}
+	}
+}
+
 // TestMCPUsageLog: the log is on with the flag or the variable, stores no
 // query text unless told to, and is what dkcp stats reads.
 func TestMCPUsageLog(t *testing.T) {

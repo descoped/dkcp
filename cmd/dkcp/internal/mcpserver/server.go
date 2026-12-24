@@ -231,9 +231,11 @@ func New(ctx context.Context, catalog Catalog, cfg Config) (*Server, error) {
 // can use.
 //
 // Units of all manifests share one namespace, as in the reference server.
-// A name is claimed in load order: the first unit with an id has it, an id
-// always wins over an alias, and among aliases the first declared wins
-// (SPEC.md §4.2a). Only a unit that is not hidden claims anything. A hidden
+// A name is claimed in load order, manifest by manifest, so no manifest takes a
+// name from an earlier one. In one manifest an id always wins over an alias,
+// and among aliases the first declared wins (SPEC.md §4.2a). Which claim holds
+// depends on the validity of the sources (see gate.claimant).
+// Only a unit that is not hidden claims anything. A hidden
 // unit, which includes every unit of a refused manifest, gets no id, no
 // alias and no resource URI: text from a manifest that is not served must
 // not change what is served, and a URI that is never registered cannot
@@ -245,25 +247,34 @@ func newGate(catalog Catalog, pol policy, log *slog.Logger, sources []*source, s
 		policy:      pol,
 		log:         log,
 		primary:     &sources[0].manifest,
-		byID:        map[string]*entry{},
-		byURI:       map[string]*entry{},
-		byAlias:     map[string]*entry{},
+		claims:      map[string][]claim{},
+		byURI:       map[string]string{},
 		hiddenIDs:   map[string]bool{},
 		federation:  map[string]*FederationEntry{},
 		ambiguousID: map[string]bool{},
+		sources:     map[string]*source{},
+		earlier:     map[string][]string{},
 	}
+	byAddress := map[string][]string{}
 	for i := range g.primary.Federation {
 		f := &g.primary.Federation[i]
 		if g.federation[f.ID] != nil {
 			g.ambiguousID[f.ID] = true
 		}
 		g.federation[f.ID] = f
+		if f.Address != "" {
+			g.earlier[f.ID] = slices.Clone(byAddress[f.Address])
+			byAddress[f.Address] = append(byAddress[f.Address], f.ID)
+		}
+	}
+	for _, src := range sources[1:] {
+		g.sources[src.manifest.ID] = src
 	}
 
 	index := indexURI(slug)
-	var claimed []*entry
 	for _, src := range sources {
 		m := &src.manifest
+		var claimed []*entry
 		for _, u := range src.units {
 			if !usableID(u.ID) {
 				// No request can name the unit, so no listing does either.
@@ -281,33 +292,36 @@ func newGate(catalog Catalog, pol policy, log *slog.Logger, sources []*source, s
 				g.hiddenIDs[u.ID] = true
 				continue
 			}
-			if g.byID[u.ID] != nil {
+			if before := g.claims[u.ID]; len(before) > 0 {
 				log.Warn("unit id is not unique; the unit of the earlier manifest wins", "unit", logged(u.ID), "manifest", logged(m.ID))
-				continue
+				if before[0].e.ref.Manifest == "" {
+					// The primary manifest has the name at every time.
+					continue
+				}
 			}
 			g.entries = append(g.entries, e)
-			g.byID[u.ID] = e
+			g.claims[u.ID] = append(g.claims[u.ID], claim{e: e})
 			claimed = append(claimed, e)
 			if uri := unitURI(slug, u.ID); uri == index {
 				// The index has this URI. The unit stays reachable by get_unit.
 				log.Warn("unit id collides with the manifest index; it has no resource URI", "unit", logged(u.ID))
 			} else {
 				e.uri = uri
-				g.byURI[uri] = e
+				g.byURI[uri] = u.ID
 			}
 		}
-	}
-	for _, e := range claimed {
-		for _, alias := range e.unit.Aliases {
-			if alias == "" || g.byID[alias] != nil || g.byAlias[alias] != nil {
-				continue
+		for _, e := range claimed {
+			for _, alias := range e.unit.Aliases {
+				taken := func(c claim) bool { return c.e.source == src }
+				if alias != "" && !slices.ContainsFunc(g.claims[alias], taken) {
+					g.claims[alias] = append(g.claims[alias], claim{e: e, alias: true})
+				}
 			}
-			g.byAlias[alias] = e
 		}
 	}
 	for _, id := range pol.approved {
 		// Most likely a mistake in the name; the unit that was meant stays refused.
-		if e := g.byID[id]; e == nil || e.ref.Manifest != "" {
+		if claims := g.claims[id]; len(claims) == 0 || claims[0].alias || claims[0].e.ref.Manifest != "" {
 			log.Warn("an approved unit is no unit that is served", "unit", logged(id))
 		}
 	}

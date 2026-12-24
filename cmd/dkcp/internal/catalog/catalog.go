@@ -18,16 +18,18 @@ import (
 	"time"
 
 	"github.com/descoped/dkcp/cmd/dkcp/internal/composed"
+	"github.com/descoped/dkcp/cmd/dkcp/internal/federated"
 	"github.com/descoped/dkcp/cmd/dkcp/internal/mcpserver"
 	"github.com/descoped/dkcp/cmd/dkcp/internal/terms"
 	"github.com/descoped/dkcp/cmd/dkcp/internal/truststate"
 	"github.com/descoped/dkcp/cmd/dkcp/internal/usage"
-	"github.com/descoped/dkcp/compose"
 	"github.com/descoped/dkcp/diag"
 	"github.com/descoped/dkcp/document"
+	"github.com/descoped/dkcp/integrity"
 	"github.com/descoped/dkcp/manifest"
 	"github.com/descoped/dkcp/query"
 	"github.com/descoped/dkcp/signature"
+	"github.com/descoped/dkcp/temporal"
 	"github.com/descoped/dkcp/trust"
 	"github.com/descoped/dkcp/validate"
 )
@@ -53,7 +55,8 @@ const (
 // Codes of a [Warning], besides the codes of package trust.
 const (
 	// CodeFederationNotResolved (warning): the manifest has a manifests block: the
-	// units of the manifests it names are not served.
+	// units of the manifests it names are not served. --federation-scope declared
+	// serves them from their local mirrors.
 	CodeFederationNotResolved = "federation_not_resolved"
 	// CodeOriginUnreadable (warning): the manifest is in a checkout whose origin
 	// cannot be read. The origin is then unknown, and the manifest is refused
@@ -63,9 +66,9 @@ const (
 
 // Codes in the log when a file that the verdict was made from changes.
 const (
-	// CodeManifestChanged (warning): the manifest file, or a manifest it
-	// includes, changed after the server read it. The version that was judged
-	// stays served until a restart.
+	// CodeManifestChanged (warning): the manifest file, a manifest it includes
+	// or the local mirror of one it declares changed after the server read it.
+	// The version that was judged stays served until a restart.
 	CodeManifestChanged = "manifest_changed"
 	// CodeEnvelopeChanged (warning): the signature envelope changed after the
 	// manifest was judged. The verdict stays as it was until a restart.
@@ -101,6 +104,11 @@ type Options struct {
 	// AllowDerivedOrigin accepts derived evidence for the tier trusted. See
 	// trust.Options.
 	AllowDerivedOrigin bool
+	// Federated also serves the manifests that the manifest declares in its
+	// manifests block, from their local mirrors. The catalog reads each mirror
+	// once, when it is opened, and opens no connection. Without it the block is
+	// listed and not read.
+	Federated bool
 	// Rollback is the state of the rollback check; nil means that the check is
 	// off. With it, a manifest that is older than one accepted before has the
 	// tier failed, and a state that cannot be used refuses the manifest.
@@ -130,7 +138,8 @@ type Warning struct {
 	Message string
 }
 
-// Catalog is the catalog of one manifest. It is safe for concurrent use.
+// Catalog is the catalog of one manifest and, when Options.Federated is set, of
+// those it declares. It is safe for concurrent use.
 type Catalog struct {
 	// tree is the directory tree that the manifests are read from, and root
 	// the directory of the manifest in it, for its own units.
@@ -147,9 +156,13 @@ type Catalog struct {
 	dirs     map[int]*os.Root
 	desc     mcpserver.Manifest
 	units    []mcpserver.Unit
+	// sources are the declared manifests that are served or refused by their
+	// tier, in declaration order.
+	sources  []*source
 	warnings []Warning
 	files    []*watched
-	// manifests are the paths in tree of every manifest that was read.
+	// manifests are the paths in tree of every manifest that was read, and of
+	// every local mirror that was asked for.
 	manifests []string
 
 	scorer   string
@@ -160,11 +173,13 @@ type Catalog struct {
 	// index is the index of each unit in the units of model, by its id.
 	index map[string]int
 	// position is the index of each served unit in engine, which holds the
-	// same units prepared for the query engine.
-	position map[string]int
+	// same units prepared for the query engine: those of the manifest itself,
+	// then those of each source.
+	position map[mcpserver.UnitRef]int
 	engine   []manifest.Unit
 	indexes  indexCache
-	// tokens is the sum of the token estimates of all units.
+	// tokens is the sum of the token estimates of all units, those of the
+	// sources included.
 	tokens int
 	// slots bounds the file reads and the queries that run at one time,
 	// those of a cancelled call that still run included.
@@ -297,6 +312,7 @@ func (c *Catalog) open(ctx context.Context, dir, full string, opts Options) erro
 	if err := ctx.Err(); err != nil {
 		return err
 	}
+	declaring := c.model
 	// The composition is resolved from the bytes that were judged, and before
 	// any unit gets a tier (SPEC.md:1237). A manifest that is refused is not
 	// composed: nothing it names is read.
@@ -305,8 +321,15 @@ func (c *Catalog) open(ctx context.Context, dir, full string, opts Options) erro
 			return err
 		}
 	}
-	c.describe(in.Allowlist)
-	return nil
+	c.describe(in.Allowlist, opts.Federated)
+	if !opts.Federated || !c.decision.ServingAllowed() {
+		return nil
+	}
+	return c.federate(ctx, federated.Input{
+		// As written: the manifests block of an included manifest is not carried.
+		Manifest: declaring, Root: c.tree, Name: full, Decision: c.decision,
+		Allowlist: in.Allowlist, At: temporal.Day(now), Now: now,
+	})
 }
 
 // decide judges the manifest, with the rollback check when there is a state for it.
@@ -362,7 +385,7 @@ func (c *Catalog) compose(ctx context.Context, full string, data []byte, now tim
 	for i := range resolved.Sources {
 		if source := &resolved.Sources[i]; !source.Entry {
 			c.manifests = append(c.manifests, source.ID.Name)
-			c.watchInclude(source)
+			c.watchTree(CodeManifestChanged, source.ID.Name, int64(document.DefaultMaxBytes), stateRead(source.Digest))
 		}
 	}
 	return nil
@@ -411,20 +434,25 @@ func (c *Catalog) watch(code, name string, limit int64, data []byte, info fs.Fil
 		data, info, err))
 }
 
-// watchInclude adds a manifest that the composition read. The composition gives
-// the digest of the bytes and no information about the file, so the first
-// request reads the file once more.
-func (c *Catalog) watchInclude(source *compose.Source) {
-	name, limit := source.ID.Name, int64(document.DefaultMaxBytes)
-	w := newWatched(CodeManifestChanged, name,
+// watchTree adds a file of the tree that another package read, with the state it
+// had then. There is no information about the file, so the first request reads it
+// once more.
+func (c *Catalog) watchTree(code, name string, limit int64, state fileState) {
+	w := newWatched(code, name,
 		func() (fs.FileInfo, error) { return c.tree.Stat(filepath.FromSlash(name)) },
 		func() ([]byte, fs.FileInfo, error) { return readFile(c.tree, filepath.FromSlash(name), limit) },
 		nil, nil, nil)
-	w.state = fileState{kind: "read"}
-	if n, err := hex.Decode(w.state.digest[:], []byte(source.Digest.Value)); err != nil || n != sha256.Size {
-		w.state.kind = "unreadable" // Cannot happen: the digest is a SHA-256.
-	}
+	w.state = state
 	c.files = append(c.files, w)
+}
+
+// stateRead is the state of a file with a SHA-256 digest.
+func stateRead(d integrity.Digest) fileState {
+	state := fileState{kind: "read"}
+	if n, err := hex.Decode(state.digest[:], []byte(d.Value)); err != nil || n != sha256.Size {
+		state.kind = "unreadable" // Cannot happen: the digest is a SHA-256.
+	}
+	return state
 }
 
 func (c *Catalog) checkFiles() {
@@ -447,31 +475,44 @@ func (c *Catalog) Close() error {
 	for _, dir := range c.dirs {
 		errs = append(errs, dir.Close())
 	}
+	for _, s := range c.sources {
+		if s.root != nil {
+			errs = append(errs, s.root.Close())
+		}
+	}
 	if c.root != nil {
 		errs = append(errs, c.root.Close())
 	}
 	return errors.Join(append(errs, c.tree.Close())...)
 }
 
-// Manifests returns the one manifest of the catalog.
+// Manifests returns the manifest of the catalog and the declared ones that it
+// has read, in declaration order.
 func (c *Catalog) Manifests(ctx context.Context) ([]mcpserver.Manifest, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
-	return []mcpserver.Manifest{c.desc}, nil
+	manifests := []mcpserver.Manifest{c.desc}
+	for _, s := range c.sources {
+		manifests = append(manifests, s.desc)
+	}
+	return manifests, nil
 }
 
-// Units returns the units of the manifest in declaration order. A unit that
+// Units returns the units of a manifest in declaration order. A unit that
 // repeats an id is left out, and so is one without an id. Those of a manifest
 // with the tier failed are none.
 func (c *Catalog) Units(ctx context.Context, manifestID string) ([]mcpserver.Unit, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
-	if manifestID != "" {
-		return nil, fmt.Errorf("the catalog has no manifest %q", manifestID)
+	if manifestID == "" {
+		return slices.Clone(c.units), nil
 	}
-	return slices.Clone(c.units), nil
+	if s := c.sourceOf(manifestID); s != nil {
+		return slices.Clone(s.units), nil
+	}
+	return nil, fmt.Errorf("the catalog has no manifest %q", manifestID)
 }
 
 // await runs f and returns its result, or the context's error as soon as the

@@ -9,6 +9,7 @@ import (
 	"github.com/descoped/dkcp/compose"
 	"github.com/descoped/dkcp/integrity"
 	"github.com/descoped/dkcp/manifest"
+	"github.com/descoped/dkcp/query"
 	"github.com/descoped/dkcp/trust"
 )
 
@@ -18,12 +19,19 @@ import (
 // read below the directory of the manifest that wrote its path, and has the
 // content_hash of the composed unit. A unit that package trust refuses
 // to load is an *mcpserver.Error with the code of the trust.UnitDecision, such
-// as content_hash_mismatch or kind_requires_grant.
+// as content_hash_mismatch or kind_requires_grant. For a unit of a source see
+// loadSource.
 func (c *Catalog) Read(ctx context.Context, ref mcpserver.UnitRef, limit int64) (mcpserver.Content, error) {
 	var none mcpserver.Content
 	var u *manifest.Unit
+	model, s := c.model, c.sourceOf(ref.Manifest)
+	if s != nil {
+		model = s.model
+	}
 	if i, ok := c.index[ref.Unit]; ok && ref.Manifest == "" {
 		u = &c.model.Units.Value()[i]
+	} else if _, ok := c.position[ref]; ok && s != nil {
+		u = s.model.UnitByID(ref.Unit)
 	}
 	switch {
 	case u == nil:
@@ -34,7 +42,15 @@ func (c *Catalog) Read(ctx context.Context, ref mcpserver.UnitRef, limit int64) 
 	}
 	data, err := await(ctx, c.slots, func() ([]byte, error) {
 		c.checkFiles()
-		data, d := c.load(ctx, u, trust.ServeOptions{MaxContentSize: limit})
+		opts := trust.ServeOptions{
+			MaxContentSize: limit,
+			// The files at these paths now: an editor can have replaced one since it was read.
+			Manifests: trust.ManifestFiles(c.tree, c.manifests),
+		}
+		if s != nil {
+			return c.loadSource(ctx, s, u, opts)
+		}
+		data, d := c.load(ctx, u, opts)
 		if d.Outcome != trust.Served {
 			return nil, refusal(d)
 		}
@@ -46,11 +62,15 @@ func (c *Catalog) Read(ctx context.Context, ref mcpserver.UnitRef, limit int64) 
 		}
 		return none, err
 	}
-	if !c.model.LoadLimits(u).MayLog() {
+	if !model.LoadLimits(u).MayLog() {
 		// no-logging: the usage log is a persistent log (SPEC.md §3.5).
 		return mcpserver.Content{Data: data}, nil
 	}
-	event := usage.Event{Type: usage.GetUnit, UnitID: ref.Unit, ManifestTokenTotal: usage.Int(c.tokens)}
+	name := query.Result{UnitID: ref.Unit}
+	if s != nil {
+		name.SourceManifest = &ref.Manifest
+	}
+	event := usage.Event{Type: usage.GetUnit, UnitID: name.Ref(), ManifestTokenTotal: usage.Int(c.tokens)}
 	if n, ok := u.Hints.Value().TokenEstimate.Get(); ok {
 		event.TokenEstimate = &n
 	}
@@ -60,8 +80,6 @@ func (c *Catalog) Read(ctx context.Context, ref mcpserver.UnitRef, limit int64) 
 
 // load reads a unit from the manifest it comes from.
 func (c *Catalog) load(ctx context.Context, u *manifest.Unit, opts trust.ServeOptions) ([]byte, trust.UnitDecision) {
-	// The files at these paths now: an editor can have replaced one since it was read.
-	opts.Manifests = trust.ManifestFiles(c.tree, c.manifests)
 	from, included := c.provenance(u.ID.Or(""))
 	if !included {
 		return c.decision.Load(ctx, c.root, u, opts)

@@ -15,7 +15,7 @@ beside it may. Tests, CI scripts and other programs match the code.
   in [`spec-findings.md`](spec-findings.md).
 - Two packages may use one word for the same thing; such a code is listed under each.
 
-790 codes in 21 packages.
+791 codes in 21 packages.
 
 ## Reading and validating a manifest
 
@@ -753,7 +753,7 @@ The `temporal` package. No command prints its code yet. Declared in `temporal`.
 
 ## Federation
 
-The state each declared source ends in, the state of its signature file, and the cause of a refusal: `dkcp federation`, and the warnings of `dkcp query --federation-scope declared`. Declared in `federation`.
+The state each declared source ends in, the state of its signature file, and the cause of a refusal: `dkcp federation`, the warnings of `dkcp query --federation-scope declared`, and the warnings and the `refusal` of `dkcp mcp --federation-scope declared`. Declared in `federation`.
 
 | Code | Severity | Meaning | See |
 |---|---|---|---|
@@ -862,6 +862,7 @@ Refusals and warnings of `dkcp mcp`, in a tool result, an HTTP response or a sta
 | `content_hash_unsupported` | - | CodeContentHashUnsupported refuses content whose declared content_hash names an algorithm the server does not implement, or is malformed. |  |
 | `content_too_large` | - | CodeContentTooLarge refuses content above the size limit. |  |
 | `path_outside_root` | - | CodePathOutsideRoot refuses a unit whose path leaves the manifest's directory. |  |
+| `file_of_primary_unit` | - | CodeFileOfPrimary refuses a unit of a federation source whose file is that of a unit of the served manifest, which has its own limits on it. |  |
 | `content_unavailable` | - | CodeContentUnavailable refuses a unit whose file cannot be read. |  |
 | `manifest_refused` | - | A manifest has trust tier failed and is not served. For the primary manifest the server does not start. |  |
 | `manifest_untrusted` | - | The server requires the tier trusted and the manifest has a lower one. |  |
@@ -916,9 +917,9 @@ Why `dkcp mcp` does not open a manifest, and what it warns of when it opens or s
 | `manifest_unreadable` | - | The file cannot be read, is not a regular file, or is a symbolic link that leaves its directory. |  |
 | `manifest_invalid` | - | The manifest has at least one validation error. The reasons name the first of them. |  |
 | `allowlist_not_found` | - | The operator named an allowlist file that does not exist. |  |
-| `federation_not_resolved` | warning | The manifest has a manifests block: the units of the manifests it names are not served. |  |
+| `federation_not_resolved` | warning | The manifest has a manifests block: the units of the manifests it names are not served. --federation-scope declared serves them from their local mirrors. |  |
 | `origin_unreadable` | warning | The manifest is in a checkout whose origin cannot be read. The origin is then unknown, and the manifest is refused when the allowlist has a scope. |  |
-| `manifest_changed` | warning | The manifest file, or a manifest it includes, changed after the server read it. The version that was judged stays served until a restart. |  |
+| `manifest_changed` | warning | The manifest file, a manifest it includes or the local mirror of one it declares changed after the server read it. The version that was judged stays served until a restart. |  |
 | `envelope_changed` | warning | The signature envelope changed after the manifest was judged. The verdict stays as it was until a restart. |  |
 | `allowlist_changed` | warning | The allowlist changed after the manifest was judged. A key that was removed or revoked counts until a restart. |  |
 

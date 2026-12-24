@@ -111,10 +111,12 @@ type SearchOutput struct {
 	Trust    *TrustInfo  `json:"trust,omitempty"`
 	// Excluded, LoadOrder, Scoring and BudgetExact are additions of dkcp to
 	// the response of SPEC.md §15.3.
-	Excluded    []ExcludedUnit `json:"excluded,omitempty"`
-	LoadOrder   []string       `json:"load_order,omitempty"`
-	Scoring     string         `json:"scoring,omitempty"`
-	BudgetExact *bool          `json:"budget_exact,omitempty"`
+	Excluded []ExcludedUnit `json:"excluded,omitempty"`
+	// LoadOrder has the id of each result, and <source_manifest>#<id> for a
+	// unit of a federation source.
+	LoadOrder   []string `json:"load_order,omitempty"`
+	Scoring     string   `json:"scoring,omitempty"`
+	BudgetExact *bool    `json:"budget_exact,omitempty"`
 }
 
 // UnitContent is the result of get_unit: the content of one unit as data,
@@ -169,6 +171,9 @@ type FederationInfo struct {
 	VersionPolicy    *string       `json:"version_policy"`
 	Temporal         *TemporalInfo `json:"temporal"`
 	TemporallyActive bool          `json:"temporally_active"`
+	// Refusal is the code of why the manifest is not served although the
+	// server was asked to serve it, an addition of dkcp.
+	Refusal string `json:"refusal,omitempty"`
 }
 
 // ServedManifest says whether the server serves a manifest, and why not.

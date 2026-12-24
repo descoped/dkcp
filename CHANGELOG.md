@@ -763,3 +763,12 @@ The second code review, of the tools:
   questions of `.kcp/eval.yaml` as `dkcp query` does and reports the hit rate at 1 and at 3, the mean reciprocal rank,
   each misroute with what came first, and each unit that must not be a result. `--min-hit-at-1`, `--min-hit-at-3` and
   `--max-unwanted` set exit code 1. The repository has a file with 25 questions about its own `knowledge.yaml`.
+
+- `dkcp mcp --federation-scope declared` also serves the manifests that `manifests` declares, from their local mirrors.
+  Nothing is fetched. Each has its own trust tier and validity window, and `search_knowledge` answers as `dkcp query
+  --federation-scope declared` does. The content of a unit of a mirror is served only when the file has the
+  `content_hash` of the unit (`unit_hash_required` when it declares none, finding FD33), and never when the file is that
+  of a unit of the served manifest (`file_of_primary_unit`). The default is as before.
+- MCP server: `list_manifests` gives a `refusal` for a declared manifest that is not served, and an answer without its
+  units has the warning `federation_scope_partial` or `federation_scope_local`. `load_order` names a unit of a declared
+  manifest `<source_manifest>#<id>`, and so does `unit_id` in the usage log. An expired or superseded manifest no longer keeps an id from its successor (FD34).

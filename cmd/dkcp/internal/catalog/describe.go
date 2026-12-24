@@ -15,8 +15,9 @@ import (
 
 // describe fills what the server reads once: the manifest and its units. Of
 // a manifest with the tier failed it takes the verdict and the ids, which Read
-// refuses, and nothing else.
-func (c *Catalog) describe(allowlist trust.Allowlist) {
+// refuses, and nothing else. federated says that the declared manifests are
+// read, which federate does afterwards.
+func (c *Catalog) describe(allowlist trust.Allowlist, federated bool) {
 	written := c.model.Units.Value()
 	c.index = make(map[string]int, len(written))
 	for i := range written {
@@ -26,10 +27,7 @@ func (c *Catalog) describe(allowlist trust.Allowlist) {
 			c.index[id] = i
 		}
 	}
-	c.desc.Trust.Tier = string(c.decision.Tier)
-	for _, r := range c.decision.Reasons {
-		c.desc.Trust.Reasons = append(c.desc.Trust.Reasons, string(r))
-	}
+	c.desc.Trust = tierOf(c.decision)
 	if !allowlist.Valid() {
 		c.desc.Trust.Reasons = append(c.desc.Trust.Reasons, string(allowlist.InvalidCode()))
 	}
@@ -41,18 +39,7 @@ func (c *Catalog) describe(allowlist trust.Allowlist) {
 	}
 
 	m := c.model
-	c.desc.Project = m.Project.Or("")
-	c.desc.Version = m.Version.Or("")
-	c.desc.KCPVersion = m.KCPVersion.Or("")
-	if tr := m.Trust.Value(); !tr.AgentRequirements.IsAbsent() {
-		req := tr.AgentRequirements.Value()
-		c.desc.Attestation = &mcpserver.Attestation{
-			// A flag that limits and cannot be read limits.
-			Required:         req.RequireAttestation.Or(false) || req.RequireAttestation.IsInvalid(),
-			TrustedProviders: req.TrustedProviders.Value(),
-			AttestationURL:   req.AttestationURL.Or(""),
-		}
-	}
+	describeRoot(&c.desc, m)
 	for _, r := range m.Relationships.Value() {
 		c.desc.Relationships = append(c.desc.Relationships, mcpserver.Relationship{
 			From: r.From.Or(""), To: r.To.Or(""), Type: r.Type.Or(""),
@@ -76,18 +63,54 @@ func (c *Catalog) describe(allowlist trust.Allowlist) {
 
 	// A client is told of this one as well. The other warnings are for the
 	// operator only: one can be about a unit that the server hides.
-	if !m.Manifests.IsAbsent() {
+	if !m.Manifests.IsAbsent() && !federated {
 		const message = "the manifest federates others, which this server does not load: only the units of this manifest are served"
 		c.warn(CodeFederationNotResolved, message)
 		c.desc.Warnings = append(c.desc.Warnings, mcpserver.CatalogWarning{Code: CodeFederationNotResolved, Message: message, Field: "manifests"})
 	}
 
+	c.position = map[mcpserver.UnitRef]int{}
+	c.units = c.addUnits("", m, func(unit *mcpserver.Unit, u *manifest.Unit) {
+		unit.Included = c.includedUnit(unit.ID, u)
+	})
+}
+
+// tierOf is a trust decision as the server reports it.
+func tierOf(d trust.Decision) mcpserver.Trust {
+	t := mcpserver.Trust{Tier: string(d.Tier)}
+	for _, r := range d.Reasons {
+		t.Reasons = append(t.Reasons, string(r))
+	}
+	return t
+}
+
+// describeRoot fills desc with the root fields that the server shows or decides
+// on, for the manifest itself and for a source.
+func describeRoot(desc *mcpserver.Manifest, m *manifest.Manifest) {
+	desc.Project = m.Project.Or("")
+	desc.Version = m.Version.Or("")
+	desc.KCPVersion = m.KCPVersion.Or("")
+	if tr := m.Trust.Value(); !tr.AgentRequirements.IsAbsent() {
+		req := tr.AgentRequirements.Value()
+		desc.Attestation = &mcpserver.Attestation{
+			// A flag that limits and cannot be read limits.
+			Required:         req.RequireAttestation.Or(false) || req.RequireAttestation.IsInvalid(),
+			TrustedProviders: req.TrustedProviders.Value(),
+			AttestationURL:   req.AttestationURL.Or(""),
+		}
+	}
+}
+
+// addUnits puts the units of a manifest in the list of the query engine and
+// returns them as the server's gate reads them. complete fills what depends on
+// where the manifest comes from.
+func (c *Catalog) addUnits(manifestID string, m *manifest.Manifest, complete func(*mcpserver.Unit, *manifest.Unit)) []mcpserver.Unit {
 	units := m.EffectiveUnits()
 	ids := make(map[string]bool, len(units))
 	for i := range units {
 		ids[units[i].ID.Or("")] = true
 	}
-	c.position = make(map[string]int, len(units))
+	out := make([]mcpserver.Unit, 0, len(units))
 	for i := range units {
 		// The copy gets the aliases a client can use; the model stays as it
 		// was judged.
@@ -108,15 +131,16 @@ func (c *Catalog) describe(allowlist trust.Allowlist) {
 		if !u.Aliases.IsAbsent() {
 			u.Aliases = manifest.Some(aliases)
 		}
-		c.position[id] = len(c.engine)
+		c.position[mcpserver.UnitRef{Manifest: manifestID, Unit: id}] = len(c.engine)
 		c.engine = append(c.engine, u)
 		unit := unitOf(m, &u)
-		unit.Included = c.includedUnit(id, &u)
-		c.units = append(c.units, unit)
+		complete(&unit, &u)
+		out = append(out, unit)
 		if n := u.Hints.Value().TokenEstimate.Or(0); n > 0 {
 			c.tokens += int(n)
 		}
 	}
+	return out
 }
 
 // includedUnit is the origin of a unit that another manifest declares, with
