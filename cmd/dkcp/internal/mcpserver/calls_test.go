@@ -241,10 +241,12 @@ func TestCallTimeout(t *testing.T) {
 		"ignores the context": func(context.Context) { <-block },
 	} {
 		cat := &hooked{fakeCatalog: docsFixture()}
-		var deadline atomic.Bool
+		// The server answers at the deadline and does not wait for the
+		// catalog, so the test does.
+		returned := make(chan error, 1)
 		cat.read = func(ctx context.Context, _ UnitRef) (Content, error) {
 			wait(ctx)
-			deadline.Store(ctx.Err() != nil)
+			returned <- ctx.Err()
 			return Content{}, ctx.Err()
 		}
 		cfg := testConfig()
@@ -254,8 +256,15 @@ func TestCallTimeout(t *testing.T) {
 		if rpc, code := codeOf(t, err); rpc != jsonrpc.CodeInternalError || code != CodeCallTimeout {
 			t.Errorf("%s: %v (%s)", name, err, code)
 		}
-		if name == "honours the context" && !deadline.Load() {
-			t.Errorf("%s: the catalog's context did not end", name)
+		if name == "honours the context" {
+			select {
+			case err := <-returned:
+				if err == nil {
+					t.Errorf("%s: the catalog's context did not end", name)
+				}
+			case <-time.After(10 * time.Second):
+				t.Errorf("%s: the catalog did not return", name)
+			}
 		}
 		if _, err := cs.ListTools(context.Background(), nil); err != nil {
 			t.Errorf("%s: the session is broken: %v", name, err)
