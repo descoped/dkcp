@@ -1,0 +1,17 @@
+{
+  "_note": "Finding TR17: no upstream fixture tests C13. The case scoped-key-asserted-origin with the origin read from the checkout's own git configuration. SPEC.md §16.2 (:4560) and C13 (:4750): a manifest that would otherwise qualify renders at known with reason origin_evidence_derived. The signature is still valid, and served content does not enter a standing context below trusted. The expected values were decided by hand from that text; no value was produced by the code under test.",
+  "origin": "github.com/Acme/handbook",
+  "origin_evidence": "derived",
+  "server_startup": "ok",
+  "signature_tier": "known",
+  "reasons": ["origin_evidence_derived"],
+  "warnings": [],
+  "signature_status": "valid",
+  "trust_pinned": true,
+  "standing_context": {
+    "doc": false
+  },
+  "reads": {
+    "doc": "served"
+  }
+}

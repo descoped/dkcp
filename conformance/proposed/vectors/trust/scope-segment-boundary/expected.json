@@ -1,0 +1,13 @@
+{
+  "_note": "Finding TR17: no upstream fixture tests the segment rule. The manifest is validly signed by acme-2026, whose scope is github.com/Acme, and is loaded from github.com/AcmeEvil/handbook. SPEC.md §16.2 (:4538): scope matching is exact per path segment; github.com/Acme never matches github.com/AcmeEvil. So the origin is not pinned and the key is out of its scope: known. The expected values were decided by hand from that text; no value was produced by the code under test.",
+  "origin": "github.com/AcmeEvil/handbook",
+  "server_startup": "ok",
+  "signature_tier": "known",
+  "reasons": ["key_out_of_scope"],
+  "warnings": [],
+  "signature_status": "unknown-key",
+  "trust_pinned": false,
+  "reads": {
+    "doc": "served"
+  }
+}

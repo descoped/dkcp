@@ -1,0 +1,13 @@
+{
+  "_note": "Finding TR1: an allowlist entry has the member scopes, a misspelling of scope. The specification has no schema for the allowlist and does not say what a reader does with an unknown member. A reader that ignores it sees an entry with no scope, which is a grant for every origin: the opposite of what was written. The manifest here is validly signed by the key and loaded from github.com/Mallory/fork; a lenient reader gives trusted. Proposed: an unknown member of the file, of an entry or of a scope refuses the allowlist. The envelope parser is already strict in the same way for additional_signatures (SPEC.md §16.2a :4649). The expected values are the proposed answer, decided by hand; no value was produced by the code under test.",
+  "origin": "github.com/Mallory/fork",
+  "server_startup": "refused",
+  "signature_tier": "failed",
+  "reasons": ["allowlist_invalid", "allowlist_unknown_member"],
+  "warnings": [],
+  "signature_status": "unchecked",
+  "allowlist_codes": ["allowlist_unknown_member"],
+  "reads": {
+    "doc": "refused"
+  }
+}

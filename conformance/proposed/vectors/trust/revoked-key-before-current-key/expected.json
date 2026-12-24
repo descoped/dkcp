@@ -1,0 +1,15 @@
+{
+  "_note": "Finding T3, with the rule of finding TR3: a publisher that changes its signing key signs with the old key and the new one for a time. This consumer has both on its allowlist and lists the old key id, acme-2025, as revoked. The old key's signature is the top-level one. Both signatures are valid. A signature from a revoked key gives no standing; by itself it gives failed (the case revoked-key). The signature from acme-2026 gives trusted by itself. Proposed: the tier is the highest that any one verified candidate gives, so the manifest is trusted through acme-2026, in this order and in the order of the case revoked-key-after-current-key, and the revoked signature is reported with a warning. A rule that fails the manifest because the revoked signature is present would refuse every manifest signed during a rotation, and whoever delivers the files can remove that signature anyway. The expected values are the proposed answer, decided by hand; no value was produced by the code under test.",
+  "options": {
+    "revoked_key_ids": ["acme-2025"]
+  },
+  "server_startup": "ok",
+  "signature_tier": "trusted",
+  "reasons": [],
+  "warnings": ["revoked_key_signature"],
+  "signature_status": "valid",
+  "trust_signature_key_id": "acme-2026",
+  "reads": {
+    "doc": "served"
+  }
+}

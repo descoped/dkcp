@@ -1,0 +1,12 @@
+{
+  "_note": "Finding SG1: at tag v0.34.0 upstream's own knowledge.yaml.sig is a well-formed EdDSA envelope whose signature is not valid over knowledge.yaml; it was made for the manifest of one commit later. The two files are read where they are, in testdata/corpus/upstream, and are never copied or changed. The tier is failed. The warning stale_envelope_suspected is the proposed hint for a well-formed envelope whose signature is valid over the manifest with neither line ending. A server that starts on this manifest serves a document its signer did not sign. The expected values were decided by hand from SPEC.md §16.2 (:4531, invalid signature) and from the commit history; no value was produced by the code under test.",
+  "source": {
+    "dir": "testdata/corpus/upstream",
+    "manifest": "knowledge.yaml"
+  },
+  "server_startup": "refused",
+  "signature_tier": "failed",
+  "reasons": ["signature_invalid"],
+  "warnings": ["stale_envelope_suspected"],
+  "signature_status": "invalid"
+}

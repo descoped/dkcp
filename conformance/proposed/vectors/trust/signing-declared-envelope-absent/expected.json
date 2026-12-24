@@ -1,0 +1,11 @@
+{
+  "_note": "Finding TR13: the manifest declares trust.content_integrity.signing.enabled: true and there is no knowledge.yaml.sig. The specification does not connect the declaration to the tier: the tier table (SPEC.md :4530) gives unsigned to a manifest with no signature, and the declaration is inside bytes that nothing has signed, so it cannot be relied on either way. An attacker who strips the envelope can also strip the declaration. Proposed: unsigned, with a warning, and a consumer setting that refuses instead. The expected values are the proposed answer, decided by hand; no value was produced by the code under test.",
+  "server_startup": "ok",
+  "signature_tier": "unsigned",
+  "reasons": [],
+  "warnings": ["signing_declared_envelope_absent"],
+  "signature_status": "absent",
+  "reads": {
+    "doc": "served"
+  }
+}

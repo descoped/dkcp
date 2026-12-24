@@ -1,0 +1,13 @@
+{
+  "_note": "Finding TR6: the case pinned-origin-unsigned with the origin given as github.com:443/Acme/handbook, as an operator gives it who copies it from the URL https://github.com:443/Acme/handbook. (Derived from that URL the origin has no port: the scheme is known there, and its default port is removed.) The allowlist entry has the scope github.com/Acme. An origin has no scheme, so port 443 may be the default port of https written out, which names the place that github.com/Acme names, or another service on that port (SSH over 443), which does not. Scope matching is exact (SPEC.md §16.2 :4538), so compared as it is the origin is outside the scope: not pinned, and the unsigned manifest is unsigned at a place the consumer pinned. Rewritten to github.com/Acme/handbook, a manifest from another service on the host is inside the scope. Proposed: neither. The origin is refused as not normalised, with a text that names the form to use, so the operator sees why. The expected values are the proposed answer, decided by hand; no value was produced by the code under test.",
+  "origin": "github.com:443/Acme/handbook",
+  "server_startup": "refused",
+  "signature_tier": "failed",
+  "reasons": ["origin_not_normalized"],
+  "warnings": [],
+  "signature_status": "absent",
+  "trust_pinned": false,
+  "reads": {
+    "doc": "refused"
+  }
+}

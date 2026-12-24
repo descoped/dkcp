@@ -59,6 +59,8 @@ var sources = []source{
 		about: "Why an envelope is malformed, a signature did not verify, or a key or a signing request was refused: `dkcp keygen`, `dkcp sign` and `dkcp verify`."},
 	{dir: "cmd/dkcp/internal/cli", title: "The commands",
 		about: "Refusals and warnings of the commands themselves."},
+	{dir: "trust", title: "Trust",
+		about: "Why an allowlist was refused, why a manifest has its trust tier, and why a unit was not served. No command prints them yet."},
 	{dir: "governance", title: "Governance",
 		about: "Reasons for the decisions of the `governance` package. No command prints them yet."},
 	{dir: "query", title: "Queries",
@@ -186,12 +188,12 @@ func readPackage(root string, src source) ([]codes.Entry, error) {
 
 // codeName matches the name of a constant that holds a code in a package
 // whose codes are untyped strings.
-var codeName = regexp.MustCompile(`^(Code|Reason|Warn|Hint|Excluded|Cause)[A-Z]`)
+var codeName = regexp.MustCompile(`^(Code|Reason|Warn|Warning|Hint|Excluded|Cause)[A-Z]`)
 
 // readFile returns the codes declared in one file: every string constant
 // of the type Code, Reason, State or SignatureState, and every untyped
-// string constant whose name starts with Code, Reason, Warn, Hint, Excluded
-// or Cause.
+// string constant whose name starts with Code, Reason, Warn, Warning, Hint,
+// Excluded or Cause.
 func readFile(file *ast.File) []codes.Entry {
 	var entries []codes.Entry
 	for _, decl := range file.Decls {

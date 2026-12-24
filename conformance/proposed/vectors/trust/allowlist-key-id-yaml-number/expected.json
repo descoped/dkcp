@@ -1,0 +1,13 @@
+{
+  "_note": "Finding TR1: the allowlist writes key_id: 2026 without quotes, and the envelope carries the key id as the JSON string \"2026\". The allowlist binding compares strings (SPEC.md §16.2a :4636). A YAML reader that applies the core schema makes the allowlist value a number, which equals no string, so the key silently matches nothing and a validly signed manifest is known. Proposed: the type of a field comes from the allowlist schema and not from YAML, so key_id is the text of the scalar as written, and the tier is trusted. The entry also has no algorithm, which is read as EdDSA (:4636). The expected values are the proposed answer, decided by hand; no value was produced by the code under test.",
+  "server_startup": "ok",
+  "signature_tier": "trusted",
+  "reasons": [],
+  "warnings": [],
+  "signature_status": "valid",
+  "allowlist_codes": [],
+  "trust_signature_key_id": "2026",
+  "reads": {
+    "doc": "served"
+  }
+}

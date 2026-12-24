@@ -1,0 +1,15 @@
+{
+  "_note": "Finding TR17: the envelope carries a valid EdDSA signature from the allowlisted, in-scope key acme-2026 and a valid ML-DSA-65-Ed25519 signature from a key that is not on the allowlist. A verifier that asks only 'is there a verified quantum-safe signature' and 'is there a signature with standing' gives trusted. SPEC.md §16.2b (:4675): the manifest MUST carry a verified signature in a quantum-safe algorithm that has allowlist standing; one candidate must be both. So the tier is failed. The expected values were decided by hand from that text; no value was produced by the code under test.",
+  "origin": "github.com/Acme/handbook",
+  "requires": ["signature:ML-DSA-65-Ed25519", "pin:quantum-safe-scope"],
+  "server_startup": "refused",
+  "signature_tier": "failed",
+  "reasons": ["quantum_safe_signature_required"],
+  "warnings": [],
+  "signature_status": "unknown-key",
+  "trust_quantum_safe_pinned": true,
+  "trust_quantum_safe_pinned_by": "acme-2027-pq",
+  "reads": {
+    "doc": "refused"
+  }
+}

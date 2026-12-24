@@ -1,0 +1,14 @@
+{
+  "_note": "Finding TR4: the origin is pinned by the entry acme-2026, and the manifest is validly signed by release-2026, an allowlisted key with no scope. SPEC.md §16.2 (:4531, :4536) words the pin as 'a valid signature from a key scoped to that origin', which this key is not. SPEC.md §16.2a (:4636) gives standing to an entry with no scope, and the pseudo-code of RFC-0033 §6.3 fails a pinned origin only when no candidate has standing. Proposed: standing satisfies the pin, so the tier is trusted, and §16.2 should say 'a key with allowlist standing for that origin'. The expected values are the proposed answer, decided by hand; no value was produced by the code under test.",
+  "origin": "github.com/Acme/handbook",
+  "server_startup": "ok",
+  "signature_tier": "trusted",
+  "reasons": [],
+  "warnings": [],
+  "signature_status": "valid",
+  "trust_pinned": true,
+  "trust_signature_key_id": "release-2026",
+  "reads": {
+    "doc": "served"
+  }
+}

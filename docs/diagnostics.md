@@ -15,7 +15,7 @@ beside it may. Tests, CI scripts and other programs match the code.
   in [`spec-findings.md`](spec-findings.md).
 - Two packages may use one word for the same thing; such a code is listed under each.
 
-525 codes in 12 packages.
+583 codes in 13 packages.
 
 ## Reading and validating a manifest
 
@@ -282,6 +282,71 @@ Refusals and warnings of the commands themselves. Declared in `cmd/dkcp/internal
 | `shared_component_key` | warning | Two verified signatures of one envelope share an Ed25519 key or an ML-DSA key, so one key counts twice (RFC-0033 §5.3). | RFC-0033 §5.3 |
 | `unknown_code` | - | The explain command was asked for a code that no package declares. |  |
 | `stats_period_invalid` | - | The --days or --since value of the stats command names no usable period: not a time, a date or an age, a start in the future or before the year 1, or both flags at once. |  |
+
+## Trust
+
+Why an allowlist was refused, why a manifest has its trust tier, and why a unit was not served. No command prints them yet. Declared in `trust`.
+
+| Code | Severity | Meaning | See |
+|---|---|---|---|
+| `allowlist_not_mapping` | error | The top level of the file is not a mapping. |  |
+| `allowlist_unknown_member` | error | The file, an entry or a scope has a member this package does not know. A misspelled scope would otherwise allowlist the key for every origin, and a member of a later format, such as a revocation, would be ignored. |  |
+| `allowlist_version_unsupported` | error | Version is written and is not 1. |  |
+| `allowlist_keys_not_list` | error | Keys is not a list. |  |
+| `allowlist_too_many_keys` | error | Keys has more than [MaxAllowlistKeys] entries. |  |
+| `allowlist_entry_not_mapping` | error | An entry of keys is not a mapping. |  |
+| `allowlist_duplicate_key_id` | error | Two entries have the same key_id. The allowlist maps a key id to one key (SPEC.md §16.2); with two, which one applies would depend on their order. | SPEC §16.2 |
+| `allowlist_scope_invalid` | error | Scope is not a mapping with a domains list of non-empty strings. A scope limits a key and pins an origin, so one that cannot be read is never guessed. |  |
+| `allowlist_policy_invalid` | error | Policy is not a mapping. |  |
+| `allowlist_require_quantum_safe_not_boolean` | error | policy.require_quantum_safe is written and is not true or false. SPEC.md §16.2b: the verifier assigns failed and does not guess. | SPEC §16.2b |
+| `allowlist_entry_incomplete` | warning | An entry has no key_id or no public_key, or one of them is not text. The entry matches nothing (SPEC.md §16.2a). Its scope still pins. | SPEC §16.2a |
+| `allowlist_algorithm_unregistered` | warning | An entry's algorithm is written and is not a registered name. The entry matches nothing (SPEC.md §16.2a). Its scope still pins. | SPEC §16.2a |
+| `allowlist_public_key_encoding` | warning | An entry's public_key is not the canonical base64 of a key in the encoding of its algorithm, such as a hybrid key written without algorithm. The entry matches nothing (RFC-0032 §7, RFC-0033 §8). Its scope still pins. | RFC-0032 §7; RFC-0033 §8 |
+| `allowlist_shared_component_key` | warning | Two entries hold the same Ed25519 key or the same ML-DSA key, as a whole key or as a component of a hybrid key (RFC-0033 §5.3). | RFC-0033 §5.3 |
+| `allowlist_scope_empty` | warning | An entry has a scope with no domains. The scope covers no origin, so the entry has standing nowhere and pins nothing. |  |
+| `allowlist_scope_not_normalized` | error | A scope domain has a form no derived origin has: a scheme, credentials, an upper-case host, a trailing slash, a .git suffix or white space. Scope matching is exact, so the domain would cover nothing and the pin its author meant would be missing without a word. |  |
+| `allowlist_policy_unknown_member` | warning | Policy has a member other than require_quantum_safe. It is ignored (SPEC.md §16.2b). | SPEC §16.2b |
+| `allowlist_entry_unscoped` | info | An entry has no scope. The key has standing for every origin and pins none. |  |
+| `allowlist_unreadable` | error | The allowlist file exists and could not be read. |  |
+| `manifest_tier_failed` | - | The manifest's tier is failed, or was never decided. Nothing is served from it. |  |
+| `unit_missing` | - | No unit was given. |  |
+| `unit_duplicate_id` | - | The unit repeats the id of an earlier unit of the manifest. The first unit with an id is the unit; a later one is not a unit of the manifest (SPEC.md §7, manifest.EffectiveUnits). | SPEC §7 |
+| `unit_not_in_manifest` | - | The unit is not in the list of units of the manifest the decision was made for: a unit of another manifest, or an entry of composition.overrides. The tier says nothing about it. |  |
+| `root_missing` | - | No directory was given to read the content from. |  |
+| `unit_path_missing` | - | The unit has no path, or its path is not text. A path that breaks the lexical path rule is refused with the code of that rule, such as path_escapes_root. |  |
+| `kind_never_served` | - | The unit's kind is service or executable. Such a unit is a pointer at every tier (SPEC.md §16.3, C4). | SPEC §16.3 |
+| `kind_unknown` | - | The unit's kind is not a kind of the specification, or is not text. It fails closed (SPEC.md §16.3). | SPEC §16.3 |
+| `kind_requires_grant` | - | The unit's kind is skill or playbook and it carries no eligibility grant, load_eligible: true (SPEC.md §4.3c, §16.3). | SPEC §4.3c, §16.3 |
+| `grant_without_action_scope` | - | A skill carries the grant and declares no action_scope, so nothing bounds what it may touch (SPEC.md §4.3c). | SPEC §4.3c |
+| `grant_requires_trusted_tier` | - | The unit carries an eligibility grant and the manifest is not trusted. A grant is the manifest's own statement, and below trusted nobody the consumer accepts has made it. |  |
+| `origin_evidence_derived` | - | Every condition of trusted holds, and the origin that satisfies the key's scope has only derived evidence. The tier is capped at known (SPEC.md §16.2, C13). | SPEC §16.2 |
+| `signature_not_quantum_safe` | - | The allowlist policy require_quantum_safe is set and the determining signature is not in a quantum-safe algorithm. The tier is capped at known (SPEC.md §16.2b, C28). | SPEC §16.2b |
+| `allowlist_invalid` | - | The allowlist was refused when it was read. The second reason of the decision is the code of the error, such as allowlist_duplicate_key_id. |  |
+| `origin_not_normalized` | - | Input.Origin.Value is not an origin in normal form, or names a default port (443, 80, 22, 9418). A scope is compared with the origin as text, so such an origin would be outside every scope and every pin. |  |
+| `envelope_not_provided` | - | The Input does not say whether a signature envelope exists. A caller sets Envelope with [NoEnvelope], [EnvelopeBytes] or [ReadEnvelope]; a missing answer is never read as unsigned. |  |
+| `envelope_unreadable` | - | The envelope file exists and could not be read. |  |
+| `manifest_model_mismatch` | - | The parsed manifest in Input.Model was not parsed from Input.Manifest. A verifier judges the bytes it parsed. |  |
+| `pinned_origin_unsigned` | - | The origin is pinned and the manifest has no signature envelope. |  |
+| `pinned_origin_key_not_allowlisted` | - | The origin is pinned and the signature is from a key that is not on the allowlist. |  |
+| `pinned_origin_key_out_of_scope` | - | The origin is pinned and the signature is from an allowlisted key whose scope does not cover the origin. |  |
+| `quantum_safe_signature_required` | - | The origin is quantum-safe pinned and no verified signature in a quantum-safe algorithm has allowlist standing. Decision.QuantumSafePinnedBy names the key id of the entry that created the pin (SPEC.md §16.2b, C27). | SPEC §16.2b |
+| `origin_unknown` | - | No origin could be derived, the allowlist pins some origin, and the consumer chose to refuse such a manifest (Options.RefuseUnknownOrigin). |  |
+| `declared_signature_missing` | - | The manifest declares that it is signed, it has no envelope, and the consumer chose to refuse such a manifest (Options.RequireDeclaredSignature). |  |
+| `key_revoked` | - | A verified signature is from a key the consumer lists as revoked (Options.RevokedKeys). |  |
+| `no_verified_candidate` | - | The signature check reported the envelope as verified without a verified top-level signature. The signature package never does; the reason exists so that such a result fails. |  |
+| `key_not_allowlisted` | - | The signature verified and no allowlist entry equals it in key id, algorithm and public key. |  |
+| `key_out_of_scope` | - | The signature verified and equals an allowlist entry whose scope does not cover the origin. |  |
+| `serving_url_not_declared` | - | The manifest was retrieved over HTTP(S) from a URL that its serving.manifest list does not hold. The tier is capped at known (SPEC.md §3.12, C22). | SPEC §3.12 |
+| `serving_binding_unchecked` | - | The manifest was retrieved over HTTP(S) and no parsed manifest was given, so its serving.manifest list could not be read. The tier is capped at known. |  |
+| `manifest_expired` | - | The root temporal.valid_until of the manifest is in the past, or cannot be read, and the consumer chose to cap such a manifest (Options.CapExpired). |  |
+| `signature_candidate_unsupported` | warning | An additional signature is in an algorithm that is not registered or not implemented. It was not checked and has no part in the tier. It must be shown, never dropped (C25). |  |
+| `shared_component_key` | warning | Two signatures of the envelope hold the same Ed25519 key or the same ML-DSA key (RFC-0033 §5.3). | RFC-0033 §5.3 |
+| `origin_unknown_pins_not_applied` | warning | No origin could be derived and the allowlist has scopes, so a manifest that should be pinned is not (SPEC.md §16.2). | SPEC §16.2 |
+| `signing_declared_envelope_absent` | warning | The manifest declares trust.content_integrity.signing.enabled and has no envelope. |  |
+| `declared_key_id_mismatch` | warning | The manifest declares a signing key id and no verified signature has it. |  |
+| `revoked_key_signature` | warning | A verified signature is from a key in Options.RevokedKeys and another signature decided the tier. The revoked one gave no standing. |  |
+| `crlf_suspected` | hint | The signature is not valid over the manifest bytes and is valid over the same text with the other line endings. Version control rewrote the file (finding T2). The tier stays failed. | finding T2 |
+| `stale_envelope_suspected` | hint | The envelope is well formed and its signature is not valid over the manifest bytes, with either line ending. The usual cause is an envelope made for another version of the manifest (finding SG1). | finding SG1 |
 
 ## Governance
 

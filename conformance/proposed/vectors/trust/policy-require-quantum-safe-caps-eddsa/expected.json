@@ -1,0 +1,12 @@
+{
+  "_note": "Finding TR17: no upstream fixture tests the policy. The manifest is validly signed with EdDSA by an allowlisted key, and the allowlist sets policy.require_quantum_safe: true. SPEC.md §16.2b (:4689) and C28 (:4843): the manifest never tiers above known, with reason signature_not_quantum_safe. It is a cap, not a refusal, so the server starts. The expected values were decided by hand from that text; no value was produced by the code under test.",
+  "server_startup": "ok",
+  "signature_tier": "known",
+  "reasons": ["signature_not_quantum_safe"],
+  "warnings": [],
+  "signature_status": "valid",
+  "trust_quantum_safe_pinned": false,
+  "reads": {
+    "doc": "served"
+  }
+}

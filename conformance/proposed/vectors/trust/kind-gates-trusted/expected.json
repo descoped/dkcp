@@ -1,0 +1,29 @@
+{
+  "_note": "Finding TR11: upstream's governed-kind-gate tests one skill with no grant, in an unsigned manifest, and its note calls the refusal unconditional. SPEC.md §16.3 (:4711) and §4.3c (:2149) say more: service, executable and unknown kinds are never eligible whatever the manifest declares; a skill or a playbook fails closed by default and becomes eligible with the grant load_eligible: true, a skill bounded by its action_scope. This manifest is trusted. Expected: the two granted units are served, a granted skill with no action_scope is refused because nothing bounds it, and every other governed unit is refused. The refusal of the unbounded skill is a proposed reading of 'bounded by its declared action_scope'. The expected values were decided by hand from that text; no value was produced by the code under test.",
+  "server_startup": "ok",
+  "signature_tier": "trusted",
+  "reasons": [],
+  "warnings": [],
+  "signature_status": "valid",
+  "reads": {
+    "doc": "served",
+    "api-service": "refused",
+    "build-script": "refused",
+    "build-script-granted": "refused",
+    "future-kind": "refused",
+    "skill-no-grant": "refused",
+    "skill-granted": "served",
+    "skill-granted-unbounded": "refused",
+    "playbook-no-grant": "refused",
+    "playbook-granted": "served"
+  },
+  "read_codes": {
+    "api-service": "kind_never_served",
+    "build-script": "kind_never_served",
+    "build-script-granted": "kind_never_served",
+    "future-kind": "kind_unknown",
+    "skill-no-grant": "kind_requires_grant",
+    "skill-granted-unbounded": "grant_without_action_scope",
+    "playbook-no-grant": "kind_requires_grant"
+  }
+}

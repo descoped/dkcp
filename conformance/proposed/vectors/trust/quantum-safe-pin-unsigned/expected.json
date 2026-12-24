@@ -1,0 +1,16 @@
+{
+  "_note": "Finding TR17: upstream's quantum-safe-pin-refusal covers a manifest signed with EdDSA only. Here the manifest from the quantum-safe-pinned origin has no envelope at all. SPEC.md §16.2b (:4677): the tier is failed, never unsigned, including when it carries no signature at all, and the reason names the key_id of the entry that created the pin. The expected values were decided by hand from that text; no value was produced by the code under test.",
+  "origin": "github.com/Acme/handbook",
+  "requires": ["pin:quantum-safe-scope"],
+  "server_startup": "refused",
+  "signature_tier": "failed",
+  "reasons": ["quantum_safe_signature_required"],
+  "warnings": [],
+  "signature_status": "absent",
+  "trust_pinned": true,
+  "trust_quantum_safe_pinned": true,
+  "trust_quantum_safe_pinned_by": "acme-2027-pq",
+  "reads": {
+    "doc": "refused"
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "_note": "Finding TR17: no upstream fixture tests C22. serving.manifest is present and empty. SPEC.md §3.12 (:1318): a present but empty list is the exhaustive-empty assertion, so every HTTP(S) retrieval demotes; a verifier MUST distinguish it from an absent list. The expected values were decided by hand from that text; no value was produced by the code under test.",
+  "retrieved_from": "https://docs.acme.example/kcp/knowledge.yaml",
+  "server_startup": "ok",
+  "signature_tier": "known",
+  "reasons": ["serving_url_not_declared"],
+  "warnings": ["serving_url_not_declared"],
+  "signature_status": "valid",
+  "reads": {
+    "doc": "served"
+  }
+}

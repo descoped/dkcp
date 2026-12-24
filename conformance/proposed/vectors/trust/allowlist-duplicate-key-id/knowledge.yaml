@@ -1,0 +1,15 @@
+kcp_version: "0.6"
+project: trust-allowlist-duplicate-key-id
+version: 1.0.0
+updated: "2026-12-23"
+language: en
+indexing: open
+
+units:
+  - id: doc
+    path: doc.md
+    intent: "A unit of a manifest whose consumer has one key id twice on the allowlist."
+    scope: global
+    audience: [human, agent]
+    triggers: [handbook]
+    kind: knowledge

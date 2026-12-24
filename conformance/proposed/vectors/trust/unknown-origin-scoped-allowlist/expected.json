@@ -1,0 +1,12 @@
+{
+  "_note": "Finding TR5: no origin can be derived, the allowlist has scopes, and the manifest is unsigned: the same files as pinned-origin-unsigned without the origin. SPEC.md §16.2 (:4542): no scope can match, and a consumer with a non-empty allowlist SHOULD warn, or refuse in strict mode. RFC-0018 §4.1 (:310) says such a manifest is treated as 'at most unsigned with a warning' and names the strict mode unknown_origin: failed; SPEC.md names no setting. Expected here is the default: unsigned, with the warning. The expected values were decided by hand from that text; no value was produced by the code under test.",
+  "server_startup": "ok",
+  "signature_tier": "unsigned",
+  "reasons": [],
+  "warnings": ["origin_unknown_pins_not_applied"],
+  "signature_status": "absent",
+  "trust_pinned": false,
+  "reads": {
+    "doc": "served"
+  }
+}

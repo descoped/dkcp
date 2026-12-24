@@ -1,0 +1,8 @@
+version: 1
+keys:
+  - key_id: "acme-2025"
+    algorithm: EdDSA
+    public_key: "MCowBQYDK2VwAyEA7iWu/e2zUUJRQL/Ds0qvjQ9cbusrAu5mqwIxAhfThCc="
+  - key_id: "acme-2026"
+    algorithm: EdDSA
+    public_key: "MCowBQYDK2VwAyEAlXi2OVqtaCGk/JhoVSfEu8gRVG14zNqyoq22eSHy6Gc="
