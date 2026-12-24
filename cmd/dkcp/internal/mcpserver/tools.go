@@ -272,12 +272,6 @@ func (s *Server) handleSearch(ctx context.Context, req *mcp.CallToolRequest) (*m
 	if sreq.MaxTokenBudget != nil {
 		exact := !found.budgetInexact
 		out.BudgetExact = &exact
-		if !exact {
-			out.Warnings = append(out.Warnings, Warning{
-				Code:    WarnBudgetInexact,
-				Message: "a result has no token estimate, so the total may be above the budget",
-			})
-		}
 	}
 
 	texts := append([]string{mustJSON(out.Results, true)}, warningsText(out.Warnings)...)

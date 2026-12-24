@@ -104,7 +104,8 @@ All notable changes to this project are recorded here. The format follows
 - `dkcp mcp` names why the content of a unit is refused: the client gets the code, such as `content_hash_mismatch`,
   `content_not_found` or `kind_requires_grant`, and no path. Every one of them was `content_unavailable`.
 - `dkcp mcp` shows the warnings of the query engine, such as `manifest_not_for_match`, in the answer of
-  `search_knowledge`.
+  `search_knowledge`, with the unit and the field. `budget_estimate_missing` replaces `budget_inexact`, which said the
+  same.
 - `dkcp query` and `dkcp mcp` turn a question into terms and choose the default scorer by one rule. A question
   without a search term, such as `"?!"`, is refused by the server too (`no_search_term`); it matched every unit.
 - `dkcp mcp` can record searches and units read in the usage log. It is off by default; `--usage-log` or `KCP_USAGE_DB`

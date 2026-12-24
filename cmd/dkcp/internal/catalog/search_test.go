@@ -75,38 +75,80 @@ func TestSearchErrorsHaveTheEngineCode(t *testing.T) {
 }
 
 // TestQueryWarningsReachTheClient compares the warnings of the query engine
-// with those in the answer of the server: every one, with its code unchanged.
+// with those in the answer of the server: every one, with its code, unit and
+// field. A hidden unit that would cause each of them stands first in the
+// manifest, and nothing in the answer tells of it.
 func TestQueryWarningsReachTheClient(t *testing.T) {
-	// A cycle does not validate; the engine warns of one all the same.
+	unreadable := []string{"triggers: [billing]", "not_for: billing", "not_for_strict: maybe", "deprecated: maybe", "kind: [knowledge]",
+		"depends_on: doc", "temporal: {valid_from: [x], superseded_by: [x]}"}
+	visible := unitYAML("one", "one.md", "temporal: {superseded_by: two}") + unitYAML("two", "two.md", "temporal: {superseded_by: one}") +
+		unitYAML("bad", "bad.md", unreadable...) + unitYAML("bad-too", "bad.md", unreadable...) +
+		unitYAML("free", "free.md", "triggers: [billing]") +
+		unitYAML("doc", "doc.md", "not_for: [\"billing\"]", "triggers: [billing]", "hints: {token_estimate: 5}")
+	hidden := unitYAML("m-"+marker, "m.md", append(unreadable, "audience: [human]")...) +
+		unitYAML("n-"+marker, "n.md", "audience: [human]", "triggers: [billing]", "temporal: {superseded_by: n-"+marker+"}")
+	root := "not_for: [\"billing questions\"]\n" + head
+	// These fields do not validate; the engine warns of them all the same.
 	opts := options()
 	opts.unchecked = true
-	c := open(t, writeTree(t, map[string]string{"knowledge.yaml": "not_for: [\"billing questions\"]\n" + head +
-		unitYAML("one", "one.md", "temporal: {superseded_by: two}") + unitYAML("two", "two.md", "temporal: {superseded_by: one}") +
-		unitYAML("doc", "doc.md", "not_for: [\"billing\"]", "triggers: [billing]"),
-	}), opts)
-	cs := overMemory(t, newServer(t, c, mcpserver.Config{}))
+	with := open(t, writeTree(t, map[string]string{"knowledge.yaml": root + hidden + visible}), opts)
+	without := open(t, writeTree(t, map[string]string{"knowledge.yaml": root + visible}), opts)
+	cs := overMemory(t, newServer(t, with, mcpserver.Config{AgentOnly: true}))
+
 	words, refused := query.SplitQuestion("billing questions")
 	if refused != nil {
 		t.Fatal(refused)
 	}
-	direct := query.NewIndex(c.model).Run(query.Request{Terms: words, Scorer: query.ScorerGuarded, Now: testNow})
-	var want []string
-	for _, w := range direct.Warnings {
-		want = append(want, string(w.Code))
+	budget, yes := int64(1000), true
+	found := map[string]bool{}
+	for name, req := range map[string]query.Request{
+		"plain":    {},
+		"budget":   {MaxTokenBudget: &budget},
+		"scope":    {Scope: "global"},
+		"temporal": {IncludeAllTemporal: yes},
+	} {
+		req.Terms, req.Scorer, req.Now = words, query.ScorerGuarded, testNow
+		args := map[string]any{"query": "billing questions"}
+		if req.MaxTokenBudget != nil {
+			args["max_token_budget"] = budget
+		}
+		if req.Scope != "" {
+			args["scope"] = req.Scope
+		}
+		if req.IncludeAllTemporal {
+			args["include_all_temporal"] = true
+		}
+		var want []string
+		for _, w := range query.NewIndex(without.model).Run(req).Warnings {
+			found[string(w.Code)] = true
+			want = append(want, string(w.Code)+" "+w.Unit+" "+fieldOf(w.Path))
+		}
+		var out mcpserver.SearchOutput
+		call(t, cs, mcpserver.ToolSearch, args, &out)
+		var got []string
+		for _, w := range out.Warnings {
+			if w.Code != mcpserver.WarnTemporalFilterBypassed {
+				got = append(got, w.Code+" "+w.UnitID+" "+w.Field)
+			}
+		}
+		if !reflect.DeepEqual(got, want) {
+			t.Errorf("%s: the server warns\n%q, the engine\n%q", name, got, want)
+		}
+		if text := fmt.Sprintf("%+v", out); strings.Contains(text, marker) {
+			t.Errorf("%s: the answer names the hidden unit: %s", name, text)
+		}
+		// The caution of a soft not_for match is checked against the unit's own
+		// list, which the catalog has to give.
+		i := slices.IndexFunc(out.Results, func(h mcpserver.SearchHit) bool { return h.ID == "doc" })
+		if i < 0 || out.Results[i].Caution == nil || *out.Results[i].Caution != "not_for match: 'billing'" {
+			t.Errorf("%s: doc has no caution: %+v", name, out.Results)
+		}
 	}
-	if !slices.Contains(want, string(diag.ManifestNotForMatch)) || !slices.Contains(want, string(diag.TemporalSupersededCycle)) {
-		t.Fatalf("the engine warns %v; the test needs both warnings", want)
-	}
-	var out mcpserver.SearchOutput
-	call(t, cs, mcpserver.ToolSearch, map[string]any{"query": "billing questions"}, &out)
-	if got := warned(out.Warnings); !reflect.DeepEqual(got, want) {
-		t.Errorf("the server warns %v, the engine %v", got, want)
-	}
-	// The caution of a soft not_for match is checked against the unit's own
-	// list, which the catalog has to give.
-	if i := slices.IndexFunc(out.Results, func(h mcpserver.SearchHit) bool { return h.ID == "doc" }); i < 0 || out.Results[i].Caution == nil ||
-		*out.Results[i].Caution != "not_for match: 'billing'" {
-		t.Errorf("doc has no caution: %+v", out.Results)
+	for _, code := range []diag.Code{diag.ManifestNotForMatch, diag.TemporalSupersededCycle, diag.WrongType, diag.NotForUnreadable,
+		diag.ValidityUnreadable, diag.BudgetEstimateMissing} {
+		if !found[string(code)] {
+			t.Errorf("no request of the test makes the engine warn %s", code)
+		}
 	}
 }
 

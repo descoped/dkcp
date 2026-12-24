@@ -117,8 +117,11 @@ type CatalogWarning struct {
 	Code string
 	// Message is for the operator's log.
 	Message string
-	// Ref names the unit the warning is about; its Unit is empty when there
-	// is none.
+	// Field is the field the warning is about, such as depends_on, or empty.
+	// The server shows the names it knows (warningFields).
+	Field string
+	// Ref names the unit the warning is about, or the first when there are
+	// several; its Unit is empty when there is none.
 	Ref UnitRef
 }
 

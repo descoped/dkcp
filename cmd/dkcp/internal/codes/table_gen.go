@@ -1675,8 +1675,6 @@ var table = []Entry{
 		Text: "WarnTemporalFilterBypassed says include_all_temporal returned units that may be outside their validity window."},
 	{Code: "unknown_argument", Package: "cmd/dkcp/internal/mcpserver", Name: "WarnUnknownArgument", Severity: "warning",
 		Text: "WarnUnknownArgument says the client sent an argument the tool does not declare; it was ignored."},
-	{Code: "budget_inexact", Package: "cmd/dkcp/internal/mcpserver", Name: "WarnBudgetInexact", Severity: "warning",
-		Text: "WarnBudgetInexact says a token budget was applied to at least one unit without a token estimate."},
 	{Code: "source_trust_lower", Package: "cmd/dkcp/internal/mcpserver", Name: "WarnSourceTrustLower", Severity: "warning",
 		Text: "WarnSourceTrustLower says a unit is from a manifest whose trust tier is below that of the primary manifest."},
 	{Code: "manifest_not_found", Package: "cmd/dkcp/internal/catalog", Name: "CodeManifestNotFound",

@@ -63,16 +63,16 @@ func (c *Catalog) describe(allowlist trust.Allowlist) {
 
 	// A client is told of these two as well. The other warnings are for the
 	// operator only: one can be about a unit that the server hides.
-	unresolved := func(code, message string) {
+	unresolved := func(code, field, message string) {
 		c.warn(code, "%s", message)
-		c.desc.Warnings = append(c.desc.Warnings, mcpserver.CatalogWarning{Code: code, Message: message})
+		c.desc.Warnings = append(c.desc.Warnings, mcpserver.CatalogWarning{Code: code, Message: message, Field: field})
 	}
 	if Includes(m) {
-		unresolved(CodeCompositionNotResolved, "the manifest includes others, which this server does not resolve: "+
+		unresolved(CodeCompositionNotResolved, "composition.includes", "the manifest includes others, which this server does not resolve: "+
 			"only the units the manifest declares itself are served")
 	}
 	if !m.Manifests.IsAbsent() {
-		unresolved(CodeFederationNotResolved, "the manifest federates others, which this server does not load: "+
+		unresolved(CodeFederationNotResolved, "manifests", "the manifest federates others, which this server does not load: "+
 			"only the units the manifest declares itself are served")
 	}
 

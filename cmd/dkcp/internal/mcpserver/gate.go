@@ -107,8 +107,11 @@ type Warning struct {
 	Code string `json:"code"`
 	// Message is for people.
 	Message string `json:"message"`
-	// UnitID names the unit the warning is about, when there is one.
+	// UnitID names the unit the warning is about, when there is one. A
+	// warning of the query engine can be about several: this is the first.
 	UnitID string `json:"unit_id,omitempty"`
+	// Field is the field the warning is about, when there is one.
+	Field string `json:"field,omitempty"`
 	// SourceManifest is the id of the federation source the warning is about;
 	// it is left out for the primary manifest.
 	SourceManifest string `json:"source_manifest,omitempty"`
@@ -826,6 +829,13 @@ func (g *gate) search(ctx context.Context, a ask, req SearchRequest) (searchOutc
 	return out, nil
 }
 
+// warningFields are the fields a warning can name. Any other text is left out,
+// because a field name that the catalog makes up could name a hidden unit.
+var warningFields = map[string]bool{
+	"composition.includes": true, "depends_on": true, "deprecated": true, "hints.token_estimate": true, "kind": true,
+	"manifests": true, "not_for": true, "not_for_strict": true, "scope": true, "temporal": true, "temporal.superseded_by": true,
+}
+
 // checkWarnings returns the warnings of the catalog as the client sees them,
 // each once: the code, and the meaning of the code as the message. The text of
 // the catalog goes to the log. A warning about a unit that is not shown is
@@ -840,9 +850,13 @@ func (g *gate) checkWarnings(warnings []CatalogWarning, shown func(UnitRef) bool
 			continue
 		}
 		v := Warning{Code: code, Message: meaning(code), UnitID: w.Ref.Unit, SourceManifest: w.Ref.Manifest}
+		if warningFields[w.Field] {
+			v.Field = w.Field
+		}
 		if !seen[v] {
 			seen[v] = true
 			out = append(out, v)
+			g.log.Info("a warning of the catalog", "code", code, "unit", logged(w.Ref.Unit), "message", logged(w.Message))
 		}
 	}
 	return out

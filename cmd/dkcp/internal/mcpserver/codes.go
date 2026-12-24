@@ -162,9 +162,6 @@ const (
 	// WarnUnknownArgument says the client sent an argument the tool does not
 	// declare; it was ignored.
 	WarnUnknownArgument = "unknown_argument"
-	// WarnBudgetInexact says a token budget was applied to at least one unit
-	// without a token estimate.
-	WarnBudgetInexact = "budget_inexact"
 	// WarnSourceTrustLower says a unit is from a manifest whose trust tier is
 	// below that of the primary manifest.
 	WarnSourceTrustLower = "source_trust_lower"

@@ -100,7 +100,7 @@ func (c *Catalog) search(req mcpserver.SearchRequest) (mcpserver.SearchResponse,
 		out.LoadOrder = append(out.LoadOrder, mcpserver.UnitRef{Unit: id})
 	}
 	for _, w := range resp.Warnings {
-		warning := mcpserver.CatalogWarning{Code: string(w.Code), Message: w.Message}
+		warning := mcpserver.CatalogWarning{Code: string(w.Code), Message: w.Message, Field: fieldOf(w.Path)}
 		// A diagnostic shortens a long id. The engine has seen candidates only,
 		// so its warning can be shown without the unit.
 		if _, ok := c.position[w.Unit]; ok {
@@ -115,6 +115,19 @@ func (c *Catalog) search(req mcpserver.SearchRequest) (mcpserver.SearchResponse,
 		}
 	}
 	return out, nil
+}
+
+// fieldOf is the field in the path of a diagnostic: depends_on for
+// "units[3].depends_on", and nothing for a whole unit. The position counts
+// candidates, so it means nothing to a client.
+func fieldOf(path string) string {
+	if _, field, ok := strings.Cut(path, "]."); ok {
+		return field
+	}
+	if strings.HasSuffix(path, "]") {
+		return ""
+	}
+	return path
 }
 
 // indexCache keeps the newest indexes by candidate set.

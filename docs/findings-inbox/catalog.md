@@ -87,6 +87,9 @@ client after `just generate`, and `TestGeneratedFilesAreCurrent` fails until tha
 - `Index.Run` takes no candidates and no context. The catalog builds an index for each set of candidates and keeps
   eight. `Request.Candidates []string` ("the only units the query may select, substitute, let supersede or name")
   and `func (ix *Index) RunContext(ctx context.Context, req Request) Response` would remove that.
+- A warning about several units names them in its message only; `Diagnostic.Unit` is the first. The server shows no text
+  of the engine, so a client gets the first unit and not the others. `Diagnostic.Units []string`, with the ids of the
+  message, would close that.
 
 `trust`:
 
