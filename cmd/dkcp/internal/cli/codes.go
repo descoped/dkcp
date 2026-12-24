@@ -88,6 +88,16 @@ const (
 	// matched, or every unit that matched was left out. Each unit is listed
 	// with the code of the step that removed it.
 	CodeNoResults = "no_results"
+	// CodeEvalFileInvalid: the file of cases for the eval command has an
+	// error, or a case in it names a unit that the manifest does not have, so
+	// nothing was measured. Each error is listed with its own code.
+	CodeEvalFileInvalid = "eval_file_invalid"
+	// CodeThresholdMissed: a number that the eval command measured does not
+	// reach the threshold given for it.
+	CodeThresholdMissed = "threshold_missed"
+	// CodeThresholdNotMeasured: the eval command was given a threshold for a
+	// hit rate, and no case names a unit that should answer its question.
+	CodeThresholdNotMeasured = "threshold_not_measured"
 	// CodeUnitUnknown: no unit of the manifest has the id given to the
 	// authority command with --unit.
 	CodeUnitUnknown = "unit_unknown"

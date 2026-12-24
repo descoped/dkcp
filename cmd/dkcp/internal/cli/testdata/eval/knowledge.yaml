@@ -1,0 +1,46 @@
+# The manifest of the golden files of dkcp eval: that of dkcp query.
+kcp_version: "0.34"
+project: eval-golden
+version: 1.0.0
+not_for: ["Billing and invoices"]
+units:
+  - id: deploy-runbook
+    path: runbooks/deploy.md
+    intent: "How do I deploy the service to production?"
+    scope: project
+    audience: [agent, operator]
+    triggers: [deploy, rollout]
+    depends_on: [cluster-setup]
+    hints: {token_estimate: 6000, summary_unit: deploy-tldr}
+  - id: deploy-tldr
+    path: runbooks/deploy-tldr.md
+    intent: "The rollout steps on one page."
+    scope: project
+    audience: [agent]
+    hints: {token_estimate: 400}
+  - id: cluster-setup
+    path: runbooks/cluster.md
+    intent: "How is the cluster set up before a deploy?"
+    scope: project
+    audience: [operator, agent]
+    aliases: [kubernetes-setup]
+    hints: {token_estimate: 900}
+  - id: api-auth
+    path: docs/api-auth.md
+    intent: "How do services authenticate to the API?"
+    scope: global
+    audience: [agent, developer]
+    triggers: [authentication, login tokens]
+    not_for: ["End-user login"]
+  - id: old-deploy
+    path: runbooks/deploy-2024.md
+    intent: "How did we deploy in 2024?"
+    scope: project
+    audience: [agent]
+    temporal: {valid_from: "2024-01-01", valid_until: "2024-12-31", superseded_by: deploy-runbook}
+  - id: ftp-deploy
+    path: runbooks/ftp.md
+    intent: "How do I deploy over FTP?"
+    scope: project
+    audience: [agent]
+    deprecated: true

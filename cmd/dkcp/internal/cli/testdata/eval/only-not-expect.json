@@ -1,0 +1,33 @@
+{
+  "file": "testdata/eval/knowledge.yaml",
+  "eval_file": "testdata/eval/only-not-expect.yaml",
+  "scoring": "guarded",
+  "verdict": "measured",
+  "cases": 1,
+  "ranked_cases": 0,
+  "draft_cases": 0,
+  "hits_at_1": 0,
+  "hits_at_3": 0,
+  "hit_rate_at_1": null,
+  "hit_rate_at_3": null,
+  "mean_reciprocal_rank": null,
+  "misroutes": 0,
+  "unwanted": 0,
+  "thresholds": [],
+  "results": [
+    {
+      "id": "ftp",
+      "question": "How do I deploy?",
+      "draft": false,
+      "rank": null,
+      "first": {
+        "unit_id": "deploy-runbook",
+        "place": 1,
+        "score": 18
+      },
+      "expected": [],
+      "unwanted": []
+    }
+  ],
+  "warnings": []
+}

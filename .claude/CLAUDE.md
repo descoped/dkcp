@@ -50,11 +50,13 @@ positions), `manifest` (typed model), `validate`, `query`, `temporal`, `integrit
 (envelope, registry, verify, sign), `trust` (allowlist, tiers), `governance`, `authority` (reads a manifest into the inputs of `governance`, and
 reports), `compose`, `render`, `federation`,
 `yamledit` (byte-exact edits of a YAML file), `sync`, `scaffold` (a first manifest from the files of a directory),
-`drift` (does a manifest still match its files). Dependencies point one way: `diag`, `integrity`, `temporal`,
+`drift` (does a manifest still match its files), `eval` (measures the routing of a manifest with a file of questions).
+Dependencies point one way: `diag`, `integrity`, `temporal`,
 `governance`, `signature` and `yamledit` know nothing above them; `document` knows only `diag`; `manifest` knows
 only `document`, `diag` and `internal/textform` (the one normal form for comparing text); `validate` adds
 `temporal`, `federation/netguard`, `integrity` and `signature` (the envelope parser only, never a trust decision);
-`query` adds `temporal`; `authority` knows `manifest`, `document`, `diag` and `governance`; `trust` adds `temporal`,
+`query` adds `temporal`; `eval` adds `query` and gets each request from its caller, so a case is asked as `dkcp query`
+asks it; `authority` knows `manifest`, `document`, `diag` and `governance`; `trust` adds `temporal`,
 `integrity`, `signature`, `governance` and `authority`; `sync` adds `temporal`, `validate` and `yamledit`, and reads unit files only through `validate.Contents`. `scaffold` stands on `sync`, and
 `drift` on both; neither writes a file. `lint` (the imperative lint) imports only the
 standard library. `render` is at the top: it uses `trust`, `compose`, `manifest`, `document`, `integrity`,

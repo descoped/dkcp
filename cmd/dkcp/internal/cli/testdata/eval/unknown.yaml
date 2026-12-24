@@ -1,0 +1,7 @@
+cases:
+  - id: typo
+    question: "How do I deploy?"
+    expect: [deploy-runbok]
+  - id: empty
+    question: "???"
+    not_expect: [api-auth]

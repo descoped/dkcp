@@ -1,0 +1,14 @@
+{
+  "error": "eval_file_invalid",
+  "message": "testdata/eval/malformed.yaml cannot be used (1 error), so nothing was measured",
+  "diagnostics": [
+    {
+      "code": "eval_field_unknown",
+      "severity": "error",
+      "message": "a case has the fields id, question, expect, not_expect and x-dkcp-review",
+      "path": "cases[0].expects",
+      "line": 4,
+      "column": 5
+    }
+  ]
+}

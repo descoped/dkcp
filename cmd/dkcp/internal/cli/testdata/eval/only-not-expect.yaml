@@ -1,0 +1,4 @@
+cases:
+  - id: ftp
+    question: "How do I deploy?"
+    not_expect: [ftp-deploy]

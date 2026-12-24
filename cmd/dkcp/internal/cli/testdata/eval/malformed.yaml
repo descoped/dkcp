@@ -1,0 +1,4 @@
+cases:
+  - id: typo
+    question: "How do I deploy?"
+    expects: [deploy-runbook]

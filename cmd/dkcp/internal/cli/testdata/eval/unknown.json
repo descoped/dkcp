@@ -1,0 +1,22 @@
+{
+  "error": "eval_file_invalid",
+  "message": "testdata/eval/unknown.yaml cannot be used (2 errors), so nothing was measured",
+  "diagnostics": [
+    {
+      "code": "eval_unit_unknown",
+      "severity": "error",
+      "message": "the manifest has no unit with the id \"deploy-runbok\"",
+      "path": "cases[0].expect[0]",
+      "line": 4,
+      "column": 14
+    },
+    {
+      "code": "no_search_term",
+      "severity": "error",
+      "message": "there is no search term in what was given; leave it out to list every unit that passes the filters",
+      "path": "cases[1].question",
+      "line": 6,
+      "column": 15
+    }
+  ]
+}

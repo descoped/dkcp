@@ -242,6 +242,14 @@ var rules = map[Code]rule{
 	SignatureStale:      {severity: SeverityError},
 	SignatureNotChecked: {severity: SeverityInfo},
 
+	// codes_eval.go
+	EvalFieldUnknown:  {severity: SeverityError},
+	EvalCasesMissing:  {severity: SeverityError},
+	EvalTooManyCases:  {severity: SeverityError},
+	EvalCaseInvalid:   {severity: SeverityError},
+	EvalCaseDuplicate: {severity: SeverityError},
+	EvalUnitUnknown:   {severity: SeverityError},
+
 	// codes_render.go
 	RenderTierFailed:            {severity: SeverityError},
 	RenderDecisionMismatch:      {severity: SeverityError},
