@@ -495,7 +495,8 @@ rewriting them.
     value that is written and cannot be read.
   - A `validated` in the future is never stale by the formula (`:4181`), and `max_age_days` has no range
     (`:1076`): zero is stale from the next day, a negative value always. dkcp keeps the formula; five vectors
-    marked open pin today's answers (L7, L8). Proposed: a one-day margin for a future `validated`, for authors
+    marked open pin today's answers (L7, L8). `validate` warns about a `validated` date more than one day ahead of the
+    clock (`validated_in_future`). That is pinned by its rule test, because the fixture format has no clock. Proposed: a one-day margin for a future `validated`, for authors
     east of UTC, and a stated range for `max_age_days`.
   - `as_of` is "ISO 8601 date" at `:4084` and `:4440` and "date/datetime" at `:4780` (L9).
   - A bound written as the empty string is neither absent nor null nor a date. dkcp reads it as invalid, so the

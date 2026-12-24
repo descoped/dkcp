@@ -180,6 +180,10 @@ func newValidateCommand(now func() time.Time) *Command {
 				// No answer, so nothing on standard output that a reader
 				// could take for one.
 				writeDiagnostics(app.err(), path, c.diags)
+				if !all {
+					return app.fail("validate", false, refuse(exit, string(diag.DiagnosticsTruncated),
+						"%s: no error found, and there is more than the %d findings that are examined (%s)", path, maxFindings, tally))
+				}
 				return app.fail("validate", false, refuse(exit, string(diag.FileChecksSkipped),
 					"%s: no error found, and not every file was checked (%s)", path, tally))
 			}

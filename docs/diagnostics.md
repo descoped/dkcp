@@ -58,13 +58,13 @@ The diagnostics of `dkcp validate`, from the packages `document`, `manifest` and
 | `kcp_version_unknown` | warning | kcp_version is not a version this library knows. The manifest is still processed (SPEC §6.1). | SPEC §6.1 |
 | `version_not_semver` | warning | Version is not a Semantic Versioning version. | SPEC §3.1, §6 |
 | `invalid_date` | warning | A date or datetime field does not hold one. | SPEC §3.1, §6 |
-| `validated_in_future` | warning | Validated is a day that has not come, so the unit would count as fresh for longer than its freshness policy allows. Reported only when the caller gives the time. One day ahead is accepted: a date has no time zone. | SPEC §3.1, §6 |
 | `unit_id_missing` | error | A unit has no id, or one that holds nothing but white space. The same goes for its path and its intent. | SPEC §4 |
 | `unit_path_missing` | error | A unit has no path. | SPEC §4 |
 | `unit_intent_missing` | error | A unit has no intent. | SPEC §4 |
 | `unit_audience_missing` | error | A unit has no audience list. | SPEC §4 |
 | `unit_audience_empty` | warning | The audience list of a unit is empty. | SPEC §4 |
 | `unit_scope_invalid` | error | Scope is written and is not global, project or module. | SPEC §4 |
+| `validated_in_future` | warning | Validated is a day that has not come, so the unit would count as fresh for longer than its freshness policy allows (SPEC §15.7). Reported only when the caller gives the time. One day ahead is accepted: a date has no time zone. | SPEC §15.7 |
 | `unit_scope_defaulted` | info | A unit declares no scope; global applies. | SPEC §4 |
 | `unit_id_pattern` | warning (error with `--strict`) | An id has characters outside lowercase letters, digits, dots and hyphens. | SPEC §4 |
 | `duplicate_unit_id` | warning (error with `--strict`) | Two units share an id. The first wins. | SPEC §4 |
