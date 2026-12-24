@@ -21,7 +21,7 @@ import (
 // The open cases are marked "_open": true because the findings and the
 // design do not settle them: the spec is silent or reads two ways, or
 // the case is about something this implementation adds (the scorer
-// "guarded", load_order, the request errors).
+// "guarded" or "hybrid", load_order, the request errors).
 //
 // A case that is not open must pass. An open case is run and reported, and
 // does not fail the test: it either agrees with the choice its _note records
@@ -30,7 +30,7 @@ import (
 // Find out which; never adjust the numbers to make the test pass.
 const (
 	wantQueryPassed        = 106
-	wantQueryOpenAgreeing  = 71
+	wantQueryOpenAgreeing  = 78
 	wantQueryOpenDiffering = 0
 	wantQueryFailed        = 0
 )

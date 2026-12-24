@@ -18,7 +18,7 @@ A small, valid manifest. Units are named `alpha`, `bravo`, ... unless the case i
 
 ### `request.json`
 
-The request of SPEC §15.2 with the same field names, and six more fields. A request with none of the six, apart
+The request of SPEC §15.2 with the same field names, and seven more fields. A request with none of the seven, apart
 from `now`, is the spec's request.
 
 | Field | Meaning |
@@ -26,7 +26,8 @@ from `now`, is the spec's request.
 | `terms`, `audience`, `scope`, `sensitivity_max`, `max_token_budget`, `include_summaries`, `exclude_deprecated`, `has_capabilities`, `exclude_stale`, `as_of`, `include_all_temporal` | As in SPEC §15.2. A field that is absent has its default. A field of text that is written is never empty. |
 | `now` | The evaluation time, an RFC 3339 instant in UTC. "Today" is its UTC date. The engine never reads a clock. Present in every case but `error-now-missing`. That date must be in the years 0000 to 9999. |
 | `limit` | The top-N limit. Absent means the default (5). `0` means no cap. |
-| `scorer` | `baseline` (the default) or `guarded`. See [The two scorers](#the-two-scorers). Only the `guarded-` cases and `error-scorer-unknown` set it; every other case is the baseline. |
+| `scorer` | `baseline` (the default), `guarded` or `hybrid`. See [The two scorers](#the-two-scorers) and [The hybrid scorer](#the-hybrid-scorer). Only the `guarded-` and `hybrid-` cases, `error-scorer-unknown` and `error-semantic-missing` set it; every other case is the baseline. |
+| `semantic` | For `hybrid` only, which needs it: `similarities`, an object with a number from -1 to 1 for each unit id that has one, and `min_similarity`, the cut-off. |
 | `on_missing_estimate` | What a unit without `token_estimate` costs under a budget. `include` (the default): 0, as SPEC §15.5 says, whatever its `size_bytes`. `size_bytes`: a quarter of its `size_bytes`, rounded up, and 0 without one. `exclude`: a quarter of its `size_bytes` too, and a unit without either is left out. |
 | `kind`, `format` | Filters on a unit's `kind` and `format`. They are dkcp extensions that the spec does not define, and no case sets them. |
 
@@ -34,7 +35,7 @@ from `now`, is the spec's request.
 
 A request is read strictly. A field that is not in this table, a value of the wrong type and a name written twice
 are the error `request_invalid`. So are a field of text that is written and empty, and a null entry in a list:
-reading either as "not set" drops what the caller wrote. An empty term is dropped, as the baseline says.
+reading either as "not set" drops what the caller wrote. A null inside `semantic` is refused too, because it would read as 0. An empty term is dropped, as the baseline says.
 
 ### `expected.json`
 
@@ -58,8 +59,8 @@ Keys that start with `_` are for readers. A runner ignores them.
 
 **Result fields.**
 
-- `match_reason` is the set of places a term was found: `trigger`, `intent`, `id`, `path`, `alias`. It is written
-  sorted, and is `[]` when the request has no terms.
+- `match_reason` is the set of places a term was found: `trigger`, `intent`, `id`, `path`, `alias`, and `semantic` for a
+  place in the semantic ranking of `hybrid`. It is written sorted, and is `[]` when the request has no terms.
 - `caution` is `not_for match: '<entry>'`, with the first matching `not_for` entry as written in the manifest. This
   is the form of the example at `SPEC.md:4394`.
 - `path` is the unit's path as written, not its normal form. `token_estimate` and `summary_unit` are the unit's
@@ -83,7 +84,7 @@ Keys that start with `_` are for readers. A runner ignores them.
 | `capabilities` | predicate | it requires a capability that `has_capabilities` lacks, or what it requires cannot be read |
 | `stale` | predicate | it is stale and `exclude_stale` is true |
 | `outside_validity` | predicate | the evaluation date is outside its validity window |
-| `no_match` | score | terms were given and it scored 0 |
+| `no_match` | score | terms were given and it scored 0; under `hybrid`, it has no place in the semantic ranking either |
 | `not_for_strict` | `not_for` | a `not_for` entry matched and `not_for_strict` is true |
 | `not_for_unreadable` | `not_for` | terms were given, `not_for_strict` is true, no entry that can be read matched, and `not_for` or one of its entries cannot be read |
 | `superseded` | supersession | its `superseded_by` successor is selectable: active at the evaluation instant and for the request's audience |
@@ -98,8 +99,9 @@ The design names `audience`, `deprecated`, `stale`, `not_for_strict`, `outside_v
 **Error codes.** The spec names one, `temporal_query_conflict` (cases `temporal-query-conflict`, and for an `as_of`
 that is an instant of today `error-temporal-conflict-instant-of-today`). The others are this suite's, with one
 `error-` case each and three for `request_invalid`: `now_missing`, `now_invalid`, `request_invalid`, `too_many_terms`,
-`term_too_long`, `scorer_unknown`, `sensitivity_max_unknown`, `max_token_budget_negative`, `limit_negative`,
-`on_missing_estimate_unknown`, `federation_scope_unknown` and `as_of_invalid`. Two have no case: `term_invalid` (a
+`term_too_long`, `scorer_unknown`, `semantic_missing`, `sensitivity_max_unknown`, `max_token_budget_negative`, `limit_negative`,
+`on_missing_estimate_unknown`, `federation_scope_unknown` and `as_of_invalid`. Four have no case: `semantic_invalid` and
+`semantic_scope_unsupported` (`query/hybrid_test.go` has them), `term_invalid` (a
 term that is not UTF-8 cannot be written in JSON) and `too_many_capabilities` (more than 1024 entries).
 
 **Warning codes.** `manifest_not_for_match` (a root-level `not_for` entry matched), `temporal_superseded_cycle`
@@ -209,12 +211,27 @@ terms under the two scorers).
 The response names the scorer it used in `scoring`. The `guarded-` cases are marked `_open`: the spec defines no
 such scorer.
 
+### The hybrid scorer
+
+`hybrid` is a proposal too ([finding Q15](../../../docs/spec-findings.md)). The similarities are input, so a runner needs
+no model.
+
+1. The predicates, `not_for` and supersession are those of `guarded`, with one difference: a unit that scores 0 stays
+   when its similarity is at least `min_similarity`. Similarities are compared after rounding to six decimals.
+2. Two rankings of the units that are left: by the score of `guarded`, units with score 0 without a place, and by
+   similarity, at most ten units, none below the cut-off and none with a caution. Equal units keep declaration order.
+3. A place `n` gives `1000000000/(60+n)`, rounded down. The score is the sum over the two rankings. A unit without a
+   place is left out as `no_match`.
+4. The sort is by score, then units without a caution first, then the place by words, then declaration order. Budget
+   and limit follow as for every scorer.
+
 ## The cases
 
 | Prefix | What | Findings |
 |---|---|---|
 | `score-` | The scoring table, matching, order, the limit, the trigger limits, empty and repeated triggers | Q1, Q2, Q10, P8, A2 |
 | `guarded-` | The scorer `guarded`: short terms in the table, and `not_for` by whole words (`guarded-not-for-`) | Q1, Q9, Q12, Q13 |
+| `hybrid-` | The scorer `hybrid`: two rankings merged by reciprocal rank fusion | Q3, Q15 |
 | `spec-` | The worked examples of SPEC §15.10.1 to §15.10.3 and §15.11, reconstructed, and the strict example of §4.20 as printed | Q1, Q5, Q9 |
 | `filter-` | The predicates | Q6, Q7, Q8, Q11, P1, P3 |
 | `not-for-` | `not_for` and `not_for_strict`, by substring | Q9 |
@@ -224,7 +241,7 @@ such scorer.
 | `error-` | One request error each | Q7, Q10 |
 | `load-order-` | `load_order` | Q3 |
 
-176 cases, 70 of them open.
+184 cases, 78 of them open.
 
 The first 21 open cases and what each one chose are listed in
 [`docs/findings-inbox/fixtures.md`](../../../docs/findings-inbox/fixtures.md); the 42 added with the engine and the 7

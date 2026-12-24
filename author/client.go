@@ -61,6 +61,9 @@ type Client struct {
 	mu       sync.Mutex
 	usage    Usage
 	provider io.Closer
+	// kind and baseURL say which provider this is, for the embeddings: a vector
+	// in the cache is of one provider, and Gemini is told what a text is for.
+	kind, baseURL string
 }
 
 // Usage is what a client has sent, or in dry-run mode would send.
@@ -119,9 +122,10 @@ type Config struct {
 	// Provider is the llm-client provider kind: openai, anthropic, gemini,
 	// openrouter or openai_compatible.
 	Provider string
-	// Model is the chat model.
+	// Model is the chat model; "" when only embeddings are used.
 	Model string
-	// EmbedModel is the embedding model; "" when embeddings are not used.
+	// EmbedModel is the embedding model; "" when embeddings are not used. One
+	// of the two models must be set.
 	EmbedModel string
 	// BaseURL replaces the provider's address. openai_compatible needs it.
 	BaseURL string
@@ -171,7 +175,7 @@ func KeyEnvFor(provider string) []string {
 // kept in the Client, not logged and not part of any error. Close the client
 // when done.
 func Open(cfg Config, getenv func(string) string) (*Client, error) {
-	if strings.TrimSpace(cfg.Model) == "" {
+	if strings.TrimSpace(cfg.Model) == "" && strings.TrimSpace(cfg.EmbedModel) == "" {
 		return nil, &NotSentError{Code: CodeNotConfigured, Message: "no model is configured"}
 	}
 	var reasoning *llmclient.ReasoningEffort
@@ -187,7 +191,7 @@ func Open(cfg Config, getenv func(string) string) (*Client, error) {
 		return nil, err
 	}
 	chat, ok := provider.Chat()
-	if !ok {
+	if !ok && cfg.Model != "" {
 		_ = provider.Close()
 		return nil, &NotSentError{Code: CodeNotConfigured, Message: fmt.Sprintf("provider %q has no chat", cfg.Provider)}
 	}
@@ -200,9 +204,14 @@ func Open(cfg Config, getenv func(string) string) (*Client, error) {
 		CoerceViaToolUse: cfg.CoerceViaToolUse,
 		DryRun:           cfg.DryRun,
 		provider:         provider,
+		kind:             cfg.Provider,
+		baseURL:          cfg.BaseURL,
 	}
 	if embedder, ok := provider.Embedder(); ok {
 		client.Embedder = embedder
+	} else if cfg.Model == "" {
+		_ = provider.Close()
+		return nil, &NotSentError{Code: CodeNotConfigured, Message: fmt.Sprintf("provider %q has no embeddings", cfg.Provider)}
 	}
 	return client, nil
 }
@@ -298,8 +307,8 @@ type material struct {
 // answer exactly as to a fresh one, because a cache file is input too. An
 // answer that accept refuses is never stored.
 //
-// This function and Open are the only places that use llm-client's request
-// and response types.
+// This function, embedCall and Open are the only places that use llm-client's
+// request and response types.
 func (c *Client) run(ctx context.Context, p prompt, m material, accept func(raw []byte) []Violation) error {
 	if c.Chat == nil {
 		return &NotSentError{Code: CodeNotConfigured, Message: "the client has no chat"}

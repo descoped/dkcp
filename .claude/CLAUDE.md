@@ -56,7 +56,8 @@ Dependencies point one way: `diag`, `integrity`, `temporal`,
 only `document`, `diag` and `internal/textform` (the one normal form for comparing text); `validate` adds
 `temporal`, `federation/netguard`, `integrity` and `signature` (the envelope parser only, never a trust decision);
 `query` adds `temporal`; `eval` adds `query` and `yamledit` and gets each request from its caller, so a case is asked as
-`dkcp query` asks it; `Case.HeldOut` is the one rule for the cases that `dkcp tune` never shows a model; `authority`
+`dkcp query` asks it; `Request.Semantic` is
+the input of the experimental scorer `hybrid`, so `query` never calls a model; `Case.HeldOut` is the one rule for the cases that `dkcp tune` never shows a model; `authority`
 knows `manifest`, `document`, `diag` and `governance`; `trust` adds `temporal`,
 `integrity`, `signature`, `governance` and `authority`; `sync` adds `temporal`, `validate` and `yamledit`, and reads unit files only through `validate.Contents`. `scaffold` stands on `sync`, and
 `drift` on both; neither writes a file. `lint` (the imperative lint) imports only the
@@ -65,8 +66,8 @@ standard library. `render` is at the top: it uses `trust`, `compose`, `manifest`
 `integrity` and `temporal` to `manifest`; `federation` adds the same four and `federation/netguard`.
 `sync` also plans what a model drafted (`NewDrafting`, `NewTuning`, `NewSummaries`): it takes the fields or the text and
 never calls a model, and what it writes never opens a unit before a person accepts it.
-`cmd/dkcp/internal/cli/author*.go` (`dkcp draft`, `review`, `summarize`, `eval generate`, `tune`) is the one place where
-the core and `author` meet; `TestCoreImportsNoModel` holds the core to that.
+`cmd/dkcp/internal/cli/author*.go` (`dkcp draft`, `review`, `summarize`, `eval generate`, `tune`, `index`) and `hybrid.go`
+(`--scorer hybrid` of `query` and `eval`) are the one place where the core and `author` meet; `TestCoreImportsNoModel` holds the core to that.
 `manifest.LoadLimits` is the one place that says whether the author of a unit lets an agent load it; `render`, the MCP
 server and `author` ask it and never read those fields themselves.
 `federation` makes no trust decision and `query` does not import it: `cmd/dkcp/internal/federated` applies trust and

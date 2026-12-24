@@ -17,7 +17,8 @@ import "unicode/utf8"
 //     of a word of the entry and end at the end of one. "login" fires
 //     "End-user login and session management"; "i", "in" and "log" do not.
 //     This is a deviation from the text of the specification, and finding
-//     Q9 in docs/spec-findings.md proposes it as the text.
+//     Q9 in docs/spec-findings.md proposes it as the text. ScorerHybrid has
+//     the same rule, because its lexical part is the guarded scorer.
 //
 // Whole words were chosen over a minimum term length after both were
 // measured on the 30 questions of testdata/interop/questions.json (see
@@ -37,10 +38,10 @@ type notForRule struct {
 }
 
 // notForRuleOf returns the not_for rule of a scorer: substring for the
-// baseline, as SPEC.md:4372-4373 says, and whole words for the guarded
-// scorer (finding Q9).
+// baseline, as SPEC.md:4372-4373 says, and whole words for the guarded and the
+// hybrid scorer (finding Q9).
 func notForRuleOf(scorer string) notForRule {
-	return notForRule{wholeWords: scorer == ScorerGuarded}
+	return notForRule{wholeWords: scorer != ScorerBaseline}
 }
 
 // firstMatch returns the index of the first entry, in list order, that a

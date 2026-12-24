@@ -1,6 +1,7 @@
 package query
 
 import (
+	"bytes"
 	"encoding/json/jsontext"
 	json "encoding/json/v2"
 	"maps"
@@ -55,8 +56,8 @@ const (
 )
 
 // Request is a query: the request of SPEC §15.2 with the same field names in
-// JSON, and Now, Limit, Scorer, OnMissingEstimate, Kind and Format added.
-// Kind and Format are dkcp extensions that the specification does not
+// JSON, and Now, Limit, Scorer, Semantic, OnMissingEstimate, Kind and Format
+// added. Kind and Format are dkcp extensions that the specification does not
 // define. A request that leaves the added fields out, apart from Now, is the
 // specification's request and is answered as the specification says.
 //
@@ -78,10 +79,14 @@ type Request struct {
 	Terms []string `json:"terms,omitzero"`
 	// Scorer names the scorer: ScorerBaseline (the default: substring, as
 	// the specification says, in the scoring table and in the not_for
-	// step) or ScorerGuarded (short terms score as whole words only, and a
-	// not_for entry matches whole words only). Set ScorerGuarded when the
-	// terms come from SplitQuestion.
+	// step), ScorerGuarded (short terms score as whole words only, and a
+	// not_for entry matches whole words only) or ScorerHybrid (guarded, merged
+	// with Semantic). Set ScorerGuarded when the terms come from
+	// SplitQuestion.
 	Scorer string `json:"scorer,omitzero"`
+	// Semantic is the semantic ranking for ScorerHybrid, which needs it. With
+	// any other scorer it is refused.
+	Semantic *Semantic `json:"semantic,omitzero"`
 
 	// Audience keeps the units whose audience list includes this value.
 	// The comparison is literal.
@@ -163,12 +168,14 @@ type Request struct {
 }
 
 // ParseRequest reads a request from JSON. The field names are those of SPEC
-// §15.2, with now, limit, scorer, on_missing_estimate, kind and format added.
+// §15.2, with now, limit, scorer, semantic, on_missing_estimate, kind and
+// format added.
 //
 // Reading is strict, because a request field that is misspelled and ignored
 // is a filter that silently does not apply. All of these are refused with the
 // code request_invalid: an unknown field, a field name in another case, a
-// name given twice, a value of the wrong type, null as an entry of a list,
+// name given twice, a value of the wrong type, null as an entry of a list or a
+// member of an object inside the request,
 // text that is not UTF-8, data after the object, a value that is no object,
 // and input larger than MaxRequestBytes. A field written as null is absent.
 //
@@ -196,7 +203,7 @@ func ParseRequest(data []byte) (Request, *Error) {
 
 // checkWritten refuses what a Request cannot show once it is read: a value
 // that is null as a whole, a text field written as "", and a null among the
-// entries of a list, which reads as "". The rule is by the form of the value
+// entries of a list or the members of an object, which reads as "" or 0. The rule is by the form of the value
 // and not by a list of names, so a field that is added later has it too. data
 // is known to be readable as a Request.
 func checkWritten(data []byte) *Error {
@@ -224,9 +231,26 @@ func checkWritten(data []byte) *Error {
 					return newError(CodeRequestInvalid, "%s[%d] is null", name, i)
 				}
 			}
+		case jsontext.KindBeginObject:
+			if hasNull(value) {
+				return newError(CodeRequestInvalid, "%s has a value that is null", name)
+			}
 		}
 	}
 	return nil
+}
+
+// hasNull reports whether an object has a null in it, at any depth.
+func hasNull(object jsontext.Value) bool {
+	for dec := jsontext.NewDecoder(bytes.NewReader(object)); ; {
+		token, err := dec.ReadToken()
+		if err != nil {
+			return false // the end: the value was read before
+		}
+		if token.Kind() == jsontext.KindNull {
+			return true
+		}
+	}
 }
 
 // settings is a request after its values are checked and its defaults are
@@ -234,11 +258,12 @@ func checkWritten(data []byte) *Error {
 type settings struct {
 	terms []string // in normal form, without empty and repeated terms
 	// wholeWord[i] is set when terms[i] matches a field only as a whole
-	// word: a short term under the guarded scorer. Nil under the baseline.
+	// word: a short term under the guarded and the hybrid scorer. Nil under
+	// the baseline.
 	wholeWord []bool
 	scorer    string
 	// notFor is the not_for rule of the scorer: substring under the
-	// baseline, whole words under the guarded scorer.
+	// baseline, whole words under the other two.
 	notFor notForRule
 
 	audience, scope, kind, format string
@@ -312,14 +337,17 @@ func (req *Request) check() (*settings, *Error) {
 	switch req.Scorer {
 	case "", ScorerBaseline:
 		s.scorer = ScorerBaseline
-	case ScorerGuarded:
-		s.scorer = ScorerGuarded
+	case ScorerGuarded, ScorerHybrid:
+		s.scorer = req.Scorer
 		s.wholeWord = make([]bool, len(s.terms))
 		for i, term := range s.terms {
 			s.wholeWord[i] = utf8.RuneCountInString(term) < GuardedTermLength
 		}
 	default:
-		return nil, newError(CodeScorerUnknown, "scorer must be %s or %s", ScorerBaseline, ScorerGuarded)
+		return nil, newError(CodeScorerUnknown, "scorer must be %s, %s or %s", ScorerBaseline, ScorerGuarded, ScorerHybrid)
+	}
+	if err := req.checkSemantic(s); err != nil {
+		return nil, err
 	}
 	s.notFor = notForRuleOf(s.scorer)
 
@@ -371,6 +399,9 @@ func (req *Request) check() (*settings, *Error) {
 	switch req.FederationScope {
 	case "", FederationLocal:
 	case FederationDeclared:
+		if s.scorer == ScorerHybrid {
+			return nil, newError(CodeSemanticScope, "the scorer %s answers from one manifest; federation_scope must be local", ScorerHybrid)
+		}
 		s.declared = true
 	default:
 		return nil, newError(CodeFederationScopeUnknown, "federation_scope must be local or declared")

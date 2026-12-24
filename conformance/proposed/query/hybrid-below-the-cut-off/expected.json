@@ -1,0 +1,27 @@
+{
+  "scoring": "hybrid",
+  "results": [],
+  "excluded": [
+    {
+      "unit_id": "alpha",
+      "code": "no_match"
+    },
+    {
+      "unit_id": "bravo",
+      "code": "no_match"
+    },
+    {
+      "unit_id": "charlie",
+      "code": "no_match"
+    }
+  ],
+  "_finding": [
+    "Q3",
+    "Q15"
+  ],
+  "_derivation": [
+    "No field contains 'soup', and no similarity reaches 0.3."
+  ],
+  "_open": true,
+  "_note": "The scorer 'hybrid' is a proposal (finding Q15): an alternative scorer that is named, as finding Q3 asks. The similarities are plain input of the request, so the case needs no model."
+}

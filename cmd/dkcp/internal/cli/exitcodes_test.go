@@ -41,6 +41,7 @@ import (
 // they are asked about, so there it is no answer, as a key file is for verify.
 func TestExitCodeRule(t *testing.T) {
 	t.Setenv(envProvider, "")
+	t.Setenv(envEmbedProvider, "")
 	t.Setenv("OPENAI_API_KEY", "")
 	signed(t, signature.EdDSA)
 	envelope := readFile(t, "knowledge.yaml.sig")
@@ -377,6 +378,34 @@ func TestExitCodeRule(t *testing.T) {
 		add(command+": no call", cannot, CodeUsage, dry("--max-calls", "0")...)
 		add(command+": a cache that is a file", cannot, CodeCacheUnusable, dry("--cache", "docs/guide.md")...)
 	}
+	// The index reads no unit file, so content that is missing is nothing to it.
+	index := func(more ...string) []string {
+		return append([]string{"index", "--dry-run", "--provider", "openai", "--model", "m"}, more...)
+	}
+	add("index: a manifest over the size limit", no, string(diag.TooLarge), index("--manifest", "large.yaml")...)
+	add("index: a manifest the reader refuses", no, CodeManifestInvalid, index("--manifest", "bad.yaml")...)
+	add("index: an id that no unit has", no, CodeUnitUnknown, index("nope")...)
+	add("index: no provider", cannot, "not_configured", "index")
+	add("index: no key", cannot, "not_configured", "index", "--provider", "openai", "--model", "m")
+	add("index: a provider without embeddings", cannot, "not_configured", "index", "--provider", "anthropic", "--model", "m")
+	add("index: --write and --dry-run", cannot, CodeUsage, index("--write")...)
+	add("index: no call", cannot, CodeUsage, index("--max-calls", "0")...)
+	add("index: a cache that is a file", cannot, CodeCacheUnusable, index("--cache", "docs/guide.md")...)
+	writeFile(t, ".kcp/index/openai-other.json", "{}")
+	add("index: a file that is no index", cannot, "index_invalid", "index", "--dry-run", "--provider", "openai", "--model", "other")
+	writeFile(t, ".kcp/index/openai-dir.json/x", "")
+	add("index: a directory as the index", cannot, CodeIndexFileForeign, "index", "--dry-run", "--provider", "openai", "--model", "dir")
+
+	// The scorer hybrid, as far as it goes without a provider.
+	local := []string{"--scorer", "hybrid", "--provider", "openai_compatible", "--base-url", "http://127.0.0.1:1", "--no-cache", "--model"}
+	hybridAsks := map[string][]string{"query": {"query", "deploy"}, "eval": {"eval"}}
+	for command, words := range hybridAsks {
+		add(command+": hybrid without a provider", cannot, "not_configured", append(slices.Clone(words), "--scorer", "hybrid")...)
+		add(command+": hybrid without an index", cannot, CodeIndexMissing, slices.Concat(words, local, []string{"m"})...)
+		add(command+": a provider for another scorer", cannot, CodeUsage, append(slices.Clone(words), "--provider", "openai")...)
+	}
+	add("query: hybrid with --term", cannot, CodeUsage, slices.Concat([]string{"query", "--term", "deploy"}, local, []string{"m"})...)
+
 	// The file of cases of the two commands that have one.
 	for _, words := range [][]string{{"eval", "generate"}, {"tune"}} {
 		with := func(file string) []string {
@@ -479,13 +508,13 @@ func TestExitCodeRule(t *testing.T) {
 	add("stats: a time that is none", cannot, CodePeriodInvalid, "stats", "--db", "empty.db", "--since", "soon")
 	add("stats: an argument it does not take", cannot, CodeUsage, "stats", "--db", "empty.db", "extra")
 
-	for _, command := range []string{"validate", "hash", "keygen", "sign", "verify", "query", "render", "explain", "stats", "sync", "check", "accept", "init", "authority", "federation", "eval", "eval generate", "draft", "review", "summarize", "tune"} {
+	for _, command := range []string{"validate", "hash", "keygen", "sign", "verify", "query", "render", "explain", "stats", "sync", "check", "accept", "init", "authority", "federation", "eval", "eval generate", "draft", "review", "summarize", "tune", "index"} {
 		add(command+": a flag it does not have", cannot, CodeUsage, append(strings.Fields(command), "--nope")...)
 	}
 
 	// jsonCommands print one JSON document with --json; the exit code and
 	// the code must be the same there.
-	jsonCommands := map[string]bool{"validate": true, "hash": true, "verify": true, "query": true, "render": true, "stats": true, "sync": true, "check": true, "accept": true, "authority": true, "federation": true, "eval": true, "draft": true, "review": true, "summarize": true, "tune": true}
+	jsonCommands := map[string]bool{"validate": true, "hash": true, "verify": true, "query": true, "render": true, "stats": true, "sync": true, "check": true, "accept": true, "authority": true, "federation": true, "eval": true, "draft": true, "review": true, "summarize": true, "tune": true, "index": true}
 	for _, tc := range rows {
 		t.Run(tc.name, func(t *testing.T) {
 			if tc.linked && !links {
@@ -537,7 +566,7 @@ func TestExitCodeRule(t *testing.T) {
 // command that can answer "no", and a command that cannot says so.
 func TestEveryHelpStatesTheExitCodeRule(t *testing.T) {
 	for command, answers := range map[string]bool{
-		"validate": true, "hash": true, "sign": true, "verify": true, "explain": true, "stats": true, "query": true, "render": true, "sync": true, "check": true, "accept": true, "init": true, "authority": true, "federation": true, "eval": true, "draft": true, "review": true, "summarize": true, "tune": true, "keygen": false,
+		"validate": true, "hash": true, "sign": true, "verify": true, "explain": true, "stats": true, "query": true, "render": true, "sync": true, "check": true, "accept": true, "init": true, "authority": true, "federation": true, "eval": true, "draft": true, "review": true, "summarize": true, "tune": true, "index": true, "keygen": false,
 	} {
 		_, help, _ := run(t, "help", command)
 		if !strings.Contains(help, "exit codes:\n  0  ") || !strings.Contains(help, "\n  2  the command could not do what was asked") {

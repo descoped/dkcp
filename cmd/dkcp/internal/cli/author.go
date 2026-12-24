@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"cmp"
 	"errors"
 	"flag"
 	"fmt"
@@ -14,12 +15,13 @@ import (
 	"github.com/descoped/dkcp/author"
 )
 
-// The commands draft, review, summarize, eval generate and tune. They are the
-// only ones that call a model, and this package is the only one that knows both
+// The commands draft, review, summarize, eval generate, tune and index. With the
+// scorer hybrid of query and eval they are all that calls a model, and this package is the only one that knows both
 // the core and the author module. author.go has the commands and their
 // configuration, author_run.go what a run does, author_summary.go the files of
 // summaries, author_eval.go the file of cases, author_tune.go the measurement
-// that decides about a tuning.
+// that decides about a tuning, author_index.go the index of vectors, and
+// hybrid.go what query and eval do with it.
 
 // The environment variables that name the provider and the model. They are
 // one set: they are read only when --provider is not given, so that the model
@@ -31,6 +33,15 @@ const (
 	envKeyEnv   = "DKCP_KEY_ENV"
 )
 
+// The same for the embeddings of index and of the scorer hybrid. The model of
+// the other set writes texts and gives no vectors, so it is never used for them.
+const (
+	envEmbedProvider = "DKCP_EMBED_PROVIDER"
+	envEmbedModel    = "DKCP_EMBED_MODEL"
+	envEmbedBaseURL  = "DKCP_EMBED_BASE_URL"
+	envEmbedKeyEnv   = "DKCP_EMBED_KEY_ENV"
+)
+
 // defaultMaxCalls is the most calls of one run without --max-calls.
 const defaultMaxCalls = 50
 
@@ -38,7 +49,7 @@ const defaultMaxCalls = 50
 // summary when no unit is named.
 const defaultMinTokens = 2000
 
-// authorCommand is one of the five commands.
+// authorCommand is one of the six commands.
 type authorCommand struct {
 	name string
 	// op is what the model is asked to do.
@@ -284,6 +295,18 @@ when a call failed or was not made.
 func (c authorCommand) help() string {
 	text := map[author.Operation]string{author.OpDraft: draftHelp, author.OpReview: reviewHelp, author.OpSummarize: summarizeHelp,
 		author.OpEvalGenerate: evalGenerateHelp, author.OpTune: tuneHelp}[c.op]
+	if c.op == author.OpIndex {
+		return indexHelp + embedProviderHelp + indexOutputHelp + exitCodesHelp(
+			"every unit has a vector of its text as it is now, or would have one after --write",
+			"a unit has none because of what it is or what the model answered: held back, an id that two units\n"+
+				"     have, an answer that was refused, an id that no unit has; or the manifest is invalid") +
+			`
+When calls failed or were not made (the provider, the key, --max-calls) and
+no unit has the code 1, the exit code is 2. The vectors that did arrive are
+still shown and, with --write, written. An index file that cannot be used is
+exit code 2 too: nothing is sent and the file stays.
+`
+	}
 	refused := "an answer that was refused"
 	if c.op == author.OpTune {
 		refused += " or did not measure better"
@@ -314,21 +337,37 @@ var envName = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
 
 // authorFlags declares the flags of the configuration and returns the
 // function that reads them.
-func authorFlags(fs *flag.FlagSet, minTokens bool) func(dryRun bool) (authorSettings, *refusal) {
-	provider := fs.String("provider", "", "the model `provider`: openai, anthropic, gemini, openrouter or openai_compatible (default: $"+envProvider+")")
-	model := fs.String("model", "", "the `model` (default: $"+envModel+", when --provider is not given)")
+//
+// author.OpQuestion is for query and eval, which send a question and no unit.
+func authorFlags(fs *flag.FlagSet, op author.Operation) func(dryRun bool) (authorSettings, *refusal) {
+	embeds := op == author.OpIndex || op == author.OpQuestion
+	envProvider, envModel, envBaseURL, envKeyEnv, kinds := envProvider, envModel, envBaseURL, envKeyEnv, "openai, anthropic, gemini, openrouter or openai_compatible"
+	if embeds {
+		envProvider, envModel, envBaseURL, envKeyEnv, kinds = envEmbedProvider, envEmbedModel, envEmbedBaseURL, envEmbedKeyEnv, "openai, gemini, openrouter or openai_compatible"
+	}
+	what := ""
+	if embeds {
+		what = "embedding "
+	}
+	provider := fs.String("provider", "", "the "+what+"model `provider`: "+kinds+" (default: $"+envProvider+")")
+	model := fs.String("model", "", "the "+what+"`model` (default: $"+envModel+", when --provider is not given)")
 	baseURL := fs.String("base-url", "", "the `address` of the provider in place of its usual one; openai_compatible needs it (default: $"+envBaseURL+", when --provider is not given)")
 	keyEnv := fs.String("key-env", "", "the `name` of the environment variable that holds the API key (default: $"+envKeyEnv+", when --provider is not given, else the usual one of the provider)")
-	maxOutput := fs.Uint("max-output-tokens", author.DefaultMaxOutputTokens, "the most `tokens` of one answer, the thinking of a model included")
-	reasoning := fs.String("reasoning", "", "the reasoning `effort`: none, minimal, low, medium, high, xhigh or max (default: that of the provider)")
-	coerce := fs.Bool("coerce-tool-use", false, "ask for the answer as a tool call, for a model without structured output")
+	maxOutput, reasoning, coerce := uint(author.DefaultMaxOutputTokens), "", false
+	if !embeds {
+		fs.UintVar(&maxOutput, "max-output-tokens", maxOutput, "the most `tokens` of one answer, the thinking of a model included")
+		fs.StringVar(&reasoning, "reasoning", "", "the reasoning `effort`: none, minimal, low, medium, high, xhigh or max (default: that of the provider)")
+		fs.BoolVar(&coerce, "coerce-tool-use", false, "ask for the answer as a tool call, for a model without structured output")
+	}
 	maxCalls := fs.Int("max-calls", defaultMaxCalls, "the most `calls` of this run")
 	cacheDir := fs.String("cache", "", "the `directory` of the cache of answers (default: dkcp/author in the user's directory for caches)")
 	noCache := fs.Bool("no-cache", false, "neither read nor write the cache of answers")
 	var include listFlag
-	fs.Var(&include, "include-sensitive", "send the unit with this `id` although the manifest speaks against it; may be repeated. It does not lift a denial")
+	if op != author.OpQuestion {
+		fs.Var(&include, "include-sensitive", "send the unit with this `id` although the manifest speaks against it; may be repeated. It does not lift a denial")
+	}
 	tokens := int64(defaultMinTokens)
-	if minTokens {
+	if op == author.OpSummarize {
 		fs.Int64Var(&tokens, "min-tokens", defaultMinTokens, "without a unit id, summarize documents of at least this many `tokens`")
 	}
 	return func(dryRun bool) (authorSettings, *refusal) {
@@ -351,7 +390,7 @@ func authorFlags(fs *flag.FlagSet, minTokens bool) func(dryRun bool) (authorSett
 		}
 		switch {
 		case *provider == "":
-			return authorSettings{}, refuse(ExitUsage, string(author.CodeNotConfigured), "no provider is named, and no document is sent without one: give --provider and --model, or set $%s and $%s", envProvider, envModel)
+			return authorSettings{}, refuse(ExitUsage, string(author.CodeNotConfigured), "no provider is named, and nothing is sent without one: give --provider and --model, or set $%s and $%s", envProvider, envModel)
 		case *model == "":
 			return authorSettings{}, refuse(ExitUsage, string(author.CodeNotConfigured), "no model is named: give --model, or set both $%s and $%s", envProvider, envModel)
 		case *keyEnv != "" && !envName.MatchString(*keyEnv):
@@ -360,7 +399,7 @@ func authorFlags(fs *flag.FlagSet, minTokens bool) func(dryRun bool) (authorSett
 			return authorSettings{}, refuse(ExitUsage, string(author.CodeNotConfigured), "the variable that --key-env or $%s names is not set", envKeyEnv)
 		case *maxCalls < 1:
 			return usage("--max-calls must be at least 1")
-		case *maxOutput < 1 || *maxOutput > 1<<20:
+		case maxOutput < 1 || maxOutput > 1<<20:
 			return usage("--max-output-tokens must be between 1 and %d", 1<<20)
 		case tokens < 1:
 			return usage("--min-tokens must be at least 1")
@@ -371,8 +410,11 @@ func authorFlags(fs *flag.FlagSet, minTokens bool) func(dryRun bool) (authorSett
 		}
 		s := authorSettings{
 			config: author.Config{Provider: *provider, Model: *model, BaseURL: *baseURL, KeyEnv: *keyEnv,
-				MaxOutputTokens: uint32(*maxOutput), Reasoning: *reasoning, CoerceViaToolUse: *coerce, DryRun: dryRun},
+				MaxOutputTokens: uint32(maxOutput), Reasoning: reasoning, CoerceViaToolUse: coerce, DryRun: dryRun},
 			maxCalls: *maxCalls, minTokens: tokens, include: include, cacheDir: *cacheDir,
+		}
+		if embeds {
+			s.config.Model, s.config.EmbedModel = "", *model
 		}
 		if s.cacheDir == "" && !*noCache {
 			dir, err := os.UserCacheDir()
@@ -384,6 +426,9 @@ func authorFlags(fs *flag.FlagSet, minTokens bool) func(dryRun bool) (authorSett
 		return s, nil
 	}
 }
+
+// model is the model that a run asks.
+func (s authorSettings) model() string { return cmp.Or(s.config.Model, s.config.EmbedModel) }
 
 // openAuthor opens the client and its cache. A dry run creates no directory.
 func openAuthor(s authorSettings) (*author.Client, *refusal) {

@@ -30,34 +30,13 @@ const (
 
 // lookAtSummary examines the path of a summary in the directory of the
 // manifest, and returns the digest that the file was written from.
-//
-// Nothing on the way may be a symbolic link. An os.Root keeps a link inside
-// the project, and inside it a link could still lead the write to a document.
 func lookAtSummary(root *os.Root, name string) (summaryState, integrity.Digest) {
-	for _, dir := range []string{path.Dir(path.Dir(name)), path.Dir(name)} {
-		info, err := root.Lstat(dir)
-		switch {
-		case errors.Is(err, fs.ErrNotExist):
-			return summaryAbsent, integrity.Digest{}
-		case err != nil || !info.IsDir():
-			return summaryForeign, integrity.Digest{}
-		}
-	}
-	info, err := root.Lstat(name)
+	content, there, err := readOwnFile(root, name, maxSummaryBytes)
 	switch {
-	case errors.Is(err, fs.ErrNotExist):
+	case err != nil:
+		return summaryForeign, integrity.Digest{}
+	case !there:
 		return summaryAbsent, integrity.Digest{}
-	case err != nil || !info.Mode().IsRegular():
-		return summaryForeign, integrity.Digest{}
-	}
-	f, err := rootfs.OpenRead(root, name)
-	if err != nil {
-		return summaryForeign, integrity.Digest{}
-	}
-	defer f.Close()
-	content, err := rootfs.ReadRegular(f, maxSummaryBytes)
-	if err != nil {
-		return summaryForeign, integrity.Digest{}
 	}
 	source, ok := sync.SummarySource(content)
 	if !ok {
@@ -66,15 +45,67 @@ func lookAtSummary(root *os.Root, name string) (summaryState, integrity.Digest) 
 	return summaryOurs, source
 }
 
-// writeSummary puts a summary in its place, through a temporary file and a
-// rename. The place is examined again: the model took its time.
-func writeSummary(root *os.Root, name string, content []byte) *refusal {
-	failed := func(err error) *refusal {
-		return refuse(ExitUsage, CodeWriteFailed, "%s: %v; the manifest was not written", name, underlying(err))
+// readOwnFile reads a file that a command writes in a directory below .kcp.
+// there is false when nothing is at the path.
+//
+// Nothing on the way may be a symbolic link. An os.Root keeps a link inside
+// the project, and inside it a link could still lead the write to a document.
+// The error is rootfs.ErrNotRegular for a link and for a directory.
+func readOwnFile(root *os.Root, name string, max int64) (content []byte, there bool, err error) {
+	for _, dir := range []string{path.Dir(path.Dir(name)), path.Dir(name)} {
+		info, err := root.Lstat(dir)
+		switch {
+		case errors.Is(err, fs.ErrNotExist):
+			return nil, false, nil
+		case err != nil:
+			return nil, true, err
+		case !info.IsDir():
+			return nil, true, rootfs.ErrNotRegular
+		}
 	}
-	for _, made := range []bool{false, true} {
+	info, err := root.Lstat(name)
+	switch {
+	case errors.Is(err, fs.ErrNotExist):
+		return nil, false, nil
+	case err != nil:
+		return nil, true, err
+	case !info.Mode().IsRegular():
+		return nil, true, rootfs.ErrNotRegular
+	}
+	f, err := rootfs.OpenRead(root, name)
+	if err != nil {
+		return nil, true, err
+	}
+	defer f.Close()
+	content, err = rootfs.ReadRegular(f, max)
+	return content, true, err
+}
+
+// writeSummary puts a summary in its place. The place is examined again: the
+// model took its time.
+func writeSummary(root *os.Root, name string, content []byte) *refusal {
+	refused := writeOwnFile(root, name, content, func() *refusal {
 		if state, _ := lookAtSummary(root, name); state == summaryForeign {
 			return refuse(ExitUsage, CodeSummaryFileForeign, "%s is not a file that dkcp summarize wrote; nothing was written to it", name)
+		}
+		return nil
+	})
+	if refused != nil && refused.code == CodeWriteFailed {
+		refused.message += "; the manifest was not written"
+	}
+	return refused
+}
+
+// writeOwnFile writes a file in a directory below .kcp, through a temporary file
+// and a rename. foreign refuses what is at the path and must stay; it is asked
+// before the directory is made and after.
+func writeOwnFile(root *os.Root, name string, content []byte, foreign func() *refusal) *refusal {
+	failed := func(err error) *refusal {
+		return refuse(ExitUsage, CodeWriteFailed, "%s: %v", name, underlying(err))
+	}
+	for _, made := range []bool{false, true} {
+		if refused := foreign(); refused != nil {
+			return refused
 		}
 		if made {
 			break

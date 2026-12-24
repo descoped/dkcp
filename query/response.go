@@ -44,6 +44,19 @@ const (
 	// SplitQuestion asks for it: the question form of the command line and
 	// the query string of the MCP tool do.
 	ScorerGuarded = "guarded"
+	// ScorerHybrid merges two rankings by reciprocal rank fusion: that of
+	// ScorerGuarded, and one by the similarities that the request brings along
+	// (Request.Semantic). It is an experiment, not the text of the
+	// specification, and never a default (finding Q15).
+	//
+	// A similarity can bring in a unit that no term matched, and it can change
+	// the order. It lifts no other step: the predicates, not_for, supersession,
+	// the budget and the limit leave a unit out under the code they have for it
+	// under ScorerGuarded.
+	//
+	// The score is not comparable with that of the other scorers. It is the sum
+	// of 1/(FusionConstant+rank) over the two rankings, in billionths.
+	ScorerHybrid = "hybrid"
 )
 
 // GuardedTermLength is the length, in Unicode code points, below which
@@ -64,6 +77,9 @@ const (
 	ReasonIntent = "intent"
 	// ReasonPath: a term matched the unit's path.
 	ReasonPath = "path"
+	// ReasonSemantic: the unit has a place in the semantic ranking of
+	// ScorerHybrid. No other scorer gives it.
+	ReasonSemantic = "semantic"
 	// ReasonTrigger: a term matched one of the unit's triggers.
 	ReasonTrigger = "trigger"
 )
@@ -100,7 +116,8 @@ const (
 	// ExcludedOutsideValidity: the evaluation date is outside the unit's
 	// validity window.
 	ExcludedOutsideValidity = "outside_validity"
-	// ExcludedNoMatch: terms were given and the unit scored 0.
+	// ExcludedNoMatch: terms were given and the unit scored 0. Under
+	// ScorerHybrid it has no place in the semantic ranking either.
 	ExcludedNoMatch = "no_match"
 	// ExcludedNotForStrict: a not_for entry matched and not_for_strict is
 	// true.
@@ -158,8 +175,20 @@ const (
 	CodeFederationScopeUnknown = "federation_scope_unknown"
 	// CodeAsOfInvalid: as_of is neither a date nor an RFC 3339 datetime.
 	CodeAsOfInvalid = "as_of_invalid"
-	// CodeScorerUnknown: scorer is neither baseline nor guarded.
+	// CodeScorerUnknown: scorer is not baseline, guarded or hybrid.
 	CodeScorerUnknown = "scorer_unknown"
+	// CodeSemanticMissing: the scorer is hybrid and the request has no semantic
+	// input. The engine never answers with another scorer in its place.
+	CodeSemanticMissing = "semantic_missing"
+	// CodeSemanticInvalid: the semantic input has no cut-off, a similarity that
+	// is not a number from -1 to 1 or one for a unit that the manifest does not
+	// have; or it came without search terms or with a scorer that does not use
+	// it.
+	CodeSemanticInvalid = "semantic_invalid"
+	// CodeSemanticScope: the scorer is hybrid under federation_scope: declared.
+	// The similarities name units of the local manifest only, and the units of
+	// the others would rank lower for want of a number.
+	CodeSemanticScope = "semantic_scope_unsupported"
 	// CodeQuestionTooLong: the text given to SplitQuestion is longer than
 	// MaxQuestionBytes.
 	CodeQuestionTooLong = "question_too_long"
@@ -222,9 +251,11 @@ const (
 type Response struct {
 	// Error is set when the request was refused.
 	Error *Error `json:"error,omitzero"`
-	// Scoring names the scorer that was used: ScorerBaseline or
-	// ScorerGuarded.
+	// Scoring names the scorer that was used: ScorerBaseline, ScorerGuarded or
+	// ScorerHybrid.
 	Scoring string `json:"scoring,omitzero"`
+	// Semantic is set under ScorerHybrid only.
+	Semantic *SemanticUse `json:"semantic,omitzero"`
 	// Results are the selected units, best first.
 	Results []Result `json:"results,omitzero"`
 	// Excluded lists every other unit with the reason it was left out, in
@@ -281,6 +312,10 @@ type Result struct {
 	// MatchReason is the set of places a term was found, sorted. It is
 	// empty when the request has no terms.
 	MatchReason []string `json:"match_reason"`
+	// Ranks says which part each ranking had in the score. It is set under
+	// ScorerHybrid only. With SubstitutedFor set it is about the unit the
+	// summary replaced.
+	Ranks *Ranks `json:"ranks,omitzero"`
 	// MatchedAlias is the first alias of the unit that contains a term,
 	// when "alias" is among the reasons (SPEC §4.2a).
 	MatchedAlias string `json:"matched_alias,omitzero"`

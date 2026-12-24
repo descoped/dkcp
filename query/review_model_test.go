@@ -1615,6 +1615,9 @@ func TestModelAgreesWithProposedCases(t *testing.T) {
 			continue
 		}
 		count++
+		if strings.HasPrefix(entry.Name(), "hybrid-") || entry.Name() == "error-semantic-missing" {
+			continue // the model has the two scorers that are about words; hybrid_test.go has the third
+		}
 		t.Run(entry.Name(), func(t *testing.T) {
 			read := func(name string) []byte {
 				data, err := os.ReadFile(filepath.Join(dir, entry.Name(), name))
@@ -1705,8 +1708,8 @@ func TestModelAgreesWithProposedCases(t *testing.T) {
 			}
 		})
 	}
-	if count != 177 {
-		t.Errorf("%d cases, want 177", count)
+	if count != 184 {
+		t.Errorf("%d cases, want 184", count)
 	}
 }
 

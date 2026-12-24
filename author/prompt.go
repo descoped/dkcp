@@ -18,9 +18,13 @@ const (
 	// OpTune proposes triggers and not_for so that questions reach the right
 	// unit.
 	OpTune Operation = "tune"
+	// OpIndex embeds the texts of units, and OpQuestion questions. They ask for
+	// vectors and have no prompt, no schema and no answer in words.
+	OpIndex    Operation = "index"
+	OpQuestion Operation = "question"
 )
 
-// Operations returns every operation, in a fixed order.
+// Operations returns every operation that has a prompt, in a fixed order.
 func Operations() []Operation {
 	return []Operation{OpDraft, OpReview, OpSummarize, OpEvalGenerate, OpTune}
 }

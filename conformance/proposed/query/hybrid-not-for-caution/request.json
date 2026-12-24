@@ -1,0 +1,14 @@
+{
+  "terms": [
+    "refund"
+  ],
+  "scorer": "hybrid",
+  "semantic": {
+    "min_similarity": 0.3,
+    "similarities": {
+      "alpha": 0.9,
+      "delta": 0.8
+    }
+  },
+  "now": "2026-07-01T12:00:00Z"
+}

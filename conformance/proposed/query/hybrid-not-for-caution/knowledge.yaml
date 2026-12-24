@@ -1,0 +1,33 @@
+# A unit with a caution takes no place by similarity.
+# Proposed query fixture (Q15). The format is in ../README.md.
+kcp_version: "0.34"
+project: hybrid-not-for-caution
+version: "1.0.0"
+
+units:
+  - id: alpha
+    path: docs/a.md
+    intent: "How is a refund paid?"
+    scope: global
+    audience: [agent]
+    triggers: [refund]
+    not_for: ["Refund rules"]
+  - id: bravo
+    path: docs/b.md
+    intent: "How is a refund booked?"
+    scope: global
+    audience: [agent]
+    triggers: [refund]
+  - id: charlie
+    path: docs/c.md
+    intent: "Who pays a refund?"
+    scope: global
+    audience: [agent]
+    triggers: [payer]
+  - id: delta
+    path: docs/d.md
+    intent: "What does an invoice hold?"
+    scope: global
+    audience: [agent]
+    triggers: [invoice]
+    not_for: ["Refund rules"]

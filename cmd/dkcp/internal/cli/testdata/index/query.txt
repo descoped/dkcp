@@ -1,0 +1,10 @@
+knowledge.yaml: 1 result from 3 units, scorer hybrid
+terms: "when", "may", "we", "ship", "our", "work"
+similar: 0.200 or more, by fake
+
+1. guide (score 16393442)
+   path:          docs/guide.md
+   matched:       semantic
+   ranks:         none by words, 1 by similarity (0.934)
+
+left out: 2 no_match; --show-excluded lists them

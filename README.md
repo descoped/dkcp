@@ -44,6 +44,7 @@ It implements the upstream format and does not fork it: a manifest written by dk
 | `dkcp summarize [unit]...` | Lets a model write summaries of long documents, to `.kcp/summaries/`, each with a unit that has the limits of its document. |
 | `dkcp eval generate [unit]...` | Lets a model write questions for units that no case of `.kcp/eval.yaml` expects, each marked for review. `--write` adds them to the file. |
 | `dkcp tune [unit]...` | Lets a model propose `triggers` and `not_for` for questions that reach the wrong unit, and keeps a proposal only when the questions measure better. About one question in three is held out from the model. |
+| `dkcp index [unit]...` | Lets an embedding model make a vector of each unit, in `.kcp/index/`, for the experimental scorer `hybrid` of `dkcp query` and `dkcp eval`. |
 | `dkcp keygen --algorithm <name> --out <file>` | Generates a signing key pair. |
 | `dkcp sign [file] --key <file>` | Writes the signature envelope `<file>.sig`. Refuses an invalid manifest, a stale `content_hash` and a unit nobody has reviewed. |
 | `dkcp verify [file] --key <file>` | Verifies the signature envelope against the public keys given. |
@@ -54,11 +55,11 @@ It implements the upstream format and does not fork it: a manifest written by dk
 | `dkcp mcp` | Serves a manifest's units to MCP clients. |
 
 The file defaults to `knowledge.yaml`; `dkcp query`, `accept`, `draft`, `review`,
-`summarize`, `eval generate` and `tune` take another one with `--manifest`. Exit code 0
+`summarize`, `eval generate`, `tune` and `index` take another one with `--manifest`. Exit code 0
 means yes, 1 means no (invalid, not verified, refused, a render that differs, no unit answers, an error that takes
 authority away, a missed threshold) and 2 means the command could not do what was asked. `validate`, `query`, `eval`,
-`authority`, `render`, `federation`, `hash`, `sync`, `check`, `accept`, `draft`, `review`, `summarize`, `tune`, `verify`,
-`stats` and `version` print one JSON document with `--json`.
+`authority`, `render`, `federation`, `hash`, `sync`, `check`, `accept`, `draft`, `review`, `summarize`, `tune`, `index`,
+`verify`, `stats` and `version` print one JSON document with `--json`.
 `dkcp help <command>` describes the flags and the output; [`docs/diagnostics.md`](docs/diagnostics.md) lists every
 code.
 
@@ -68,8 +69,8 @@ again. `dkcp check` in CI finds what was forgotten. Sign last: a signature cover
 
 ## Drafting with a model
 
-`dkcp draft`, `dkcp review`, `dkcp summarize`, `dkcp eval generate` and `dkcp tune` are the only commands that call a
-model. There is no default provider: a document is sent only to the one you name.
+`dkcp draft`, `dkcp review`, `dkcp summarize`, `dkcp eval generate` and `dkcp tune` call a model that writes; `dkcp index`
+and the scorer `hybrid` call [an embedding model](#searching-by-meaning-an-experiment). No other command calls one. There is no default provider: a document is sent only to the one you name.
 
 ```sh
 export DKCP_PROVIDER=anthropic DKCP_MODEL=<model>   # the key is read from ANTHROPIC_API_KEY
@@ -163,6 +164,49 @@ dkcp tune --write                   # writes them; each changed unit is a draft 
   no evidence that nothing else got worse. A rise there is evidence, and with a few cases a weak one. For a test
   that decides nothing, write new questions after the tuning and run `dkcp eval`.
 - **What it does not see.** A dropped trigger that no case asks for costs nothing in the numbers. Read the changes.
+
+## Searching by meaning, an experiment
+
+`dkcp query` matches words. The scorer `hybrid` also compares the meaning: an embedding model gives a vector for each unit
+and for the question, and the two rankings are merged by reciprocal rank fusion. It is never the default.
+
+```sh
+export DKCP_EMBED_PROVIDER=openai DKCP_EMBED_MODEL=text-embedding-3-small   # the key is read from OPENAI_API_KEY
+dkcp index --write                                    # one vector for each unit, in .kcp/index/
+dkcp query --scorer hybrid "how do I undo a release"  # sends the question to the provider
+dkcp eval --scorer hybrid                             # measures it with your own questions
+```
+
+Measured once, with every constant fixed before (the part of the questions whose unit came first, the part where it came
+in the first three, and the mean reciprocal rank):
+
+| Manifest | Scorer | At 1 | At 3 | MRR |
+|---|---|---|---|---|
+| this repository, 10 units, 25 questions | `baseline` | 0.440 | 0.720 | 0.583 |
+| | `guarded`, the default for a question | 0.560 | 0.720 | 0.655 |
+| | `hybrid`, OpenAI `text-embedding-3-small` | 0.640 | 0.720 | 0.703 |
+| | `hybrid`, Gemini `gemini-embedding-001` | 0.560 | 0.720 | 0.655 |
+| the KCP specification, 53 units, 30 questions | `baseline` | 0.300 | 0.500 | 0.396 |
+| | `guarded` | 0.300 | 0.533 | 0.441 |
+| | `hybrid`, OpenAI `text-embedding-3-small` | 0.533 | 0.900 | 0.694 |
+| | `hybrid`, Gemini `gemini-embedding-001` | 0.467 | 0.667 | 0.590 |
+
+It helped on the larger manifest, with questions in other words than those of the units, and little or not at all on the
+small one. Two manifests and 55 questions are weak evidence, and the questions about the specification were written for
+this measurement (finding Q15 in [`docs/spec-findings.md`](docs/spec-findings.md)). Use it only when `dkcp eval` shows a
+clear gain on your own questions.
+
+- **Similarity never lifts a filter.** It can bring in a unit that no word matched. `audience`, `--sensitivity-max`, the
+  validity window, `not_for`, the limit and the budget leave a unit out with the same code as without it.
+- **What is sent.** `dkcp index` sends the intent, the triggers and the summary of each unit, by the rules of
+  [drafting](#drafting-with-a-model): a unit that the manifest holds back is not sent and has no vector. A query sends the
+  question alone, and says so on standard error. `dkcp eval` does not send a question that a held-back unit answers.
+- **The provider comes from you.** `DKCP_EMBED_PROVIDER` and `DKCP_EMBED_MODEL`, or `--provider` and `--model`; Anthropic
+  has no embeddings. The index file never decides where a question goes, and an index of another model is refused.
+- **Never a silent fallback.** Without an index the answer is the error `index_missing`. A unit that changed since the
+  index was made is ranked by its words alone, with the warning `index_vector_stale`, and the output counts such units.
+- **The file is a cache.** Put `.kcp/index/` in `.gitignore`. Only units whose text changed are embedded again.
+- **`dkcp mcp` does not have it.** Its server opens no connection to a provider, and `--scorer hybrid` is refused there.
 
 ## Serving a manifest to an MCP client
 

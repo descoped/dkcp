@@ -1,0 +1,46 @@
+{
+  "scoring": "hybrid",
+  "results": [
+    {
+      "unit_id": "bravo",
+      "score": 16393442,
+      "match_reason": [
+        "intent",
+        "trigger"
+      ]
+    },
+    {
+      "unit_id": "alpha",
+      "score": 16129032,
+      "match_reason": [
+        "intent",
+        "trigger"
+      ],
+      "caution": "not_for match: 'Refund rules'"
+    },
+    {
+      "unit_id": "charlie",
+      "score": 15873015,
+      "match_reason": [
+        "intent"
+      ]
+    }
+  ],
+  "excluded": [
+    {
+      "unit_id": "delta",
+      "code": "no_match"
+    }
+  ],
+  "_finding": [
+    "Q3",
+    "Q15"
+  ],
+  "_derivation": [
+    "By words, as under 'guarded': bravo has 'refund' in a trigger +5 and in the intent +3 = 8. alpha has the same 8, and its not_for entry 'Refund rules' halves it to 4. charlie has 'refund' in the intent +3. delta 0.",
+    "By similarity alpha and delta are above the cut-off 0.3, and both have a caution, so neither takes a place. delta has no place in either ranking.",
+    "The order is that of 'guarded': 1000000000/61 = 16393442, 1000000000/62 = 16129032, 1000000000/63 = 15873015."
+  ],
+  "_open": true,
+  "_note": "The scorer 'hybrid' is a proposal (finding Q15): an alternative scorer that is named, as finding Q3 asks. The similarities are plain input of the request, so the case needs no model."
+}

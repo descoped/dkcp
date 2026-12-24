@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"math"
 	"os"
 	"path/filepath"
 	"slices"
@@ -203,7 +204,8 @@ var exclusionCodes = map[string]bool{
 //     in the excluded list, once. Each exclusion has a known code, and the
 //     list is in declaration order.
 //  3. The results are sorted: score, highest first; at equal score a result
-//     without a caution before one with; then declaration order, where a
+//     without a caution before one with; under the hybrid scorer the better
+//     place by words; then declaration order, where a
 //     substitute stands at the place of the unit it replaces.
 //  4. With a limit there are no more results than the limit.
 //  5. With a budget, the summed cost of the results is budget_used and is
@@ -288,6 +290,15 @@ func checkInvariants(m *manifest.Manifest, req Request, resp Response) string {
 		}
 		return position[r.UnitID]
 	}
+	byWords := func(r Result) int {
+		switch {
+		case r.Ranks == nil:
+			return 0
+		case r.Ranks.Lexical == nil:
+			return math.MaxInt
+		}
+		return *r.Ranks.Lexical
+	}
 	for i := 1; i < len(resp.Results); i++ {
 		a, b := resp.Results[i-1], resp.Results[i]
 		switch {
@@ -296,7 +307,12 @@ func checkInvariants(m *manifest.Manifest, req Request, resp Response) string {
 		case a.Score > b.Score:
 		case a.Caution != "" && b.Caution == "":
 			return fmt.Sprintf("the cautioned %q is ranked before %q at the same score", a.UnitID, b.UnitID)
-		case (a.Caution == "") == (b.Caution == "") && rank(a) > rank(b):
+		case (a.Caution == "") != (b.Caution == ""):
+		case byWords(a) != byWords(b):
+			if byWords(a) > byWords(b) {
+				return fmt.Sprintf("%q is ranked before %q, which has the better place by words", a.UnitID, b.UnitID)
+			}
+		case rank(a) > rank(b):
 			return fmt.Sprintf("%q is ranked before %q against declaration order", a.UnitID, b.UnitID)
 		}
 	}

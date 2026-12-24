@@ -1,0 +1,5 @@
+knowledge.yaml: unit guide (docs/guide.md): embedded
+knowledge.yaml: unit faq (docs/faq.md): embedded
+knowledge.yaml: unit api (docs/api.md): embedded
+.kcp/index/openai_compatible-fake.json: 3 vectors, not written; write with --write
+knowledge.yaml: 1 call, 102 bytes sent (7 input tokens), 0 answers from the cache

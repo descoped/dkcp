@@ -1,0 +1,15 @@
+{
+  "terms": [
+    "soup"
+  ],
+  "scorer": "hybrid",
+  "semantic": {
+    "min_similarity": 0.3,
+    "similarities": {
+      "alpha": 0.29,
+      "bravo": 0.1,
+      "charlie": -0.2
+    }
+  },
+  "now": "2026-07-01T12:00:00Z"
+}

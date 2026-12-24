@@ -20,7 +20,8 @@ func queryCommand() *Command { return newQueryCommand(time.Now, networkFetcher) 
 
 const queryHelp = `The command ranks the units of a manifest for a question and prints which to
 load. Nothing but the manifest and the manifests it includes is read: no unit
-file, no network. --federation-scope declared adds the manifests it declares. A
+file, no network. --federation-scope declared adds the manifests it declares, and
+--scorer hybrid asks an embedding model. A
 path in the output is relative to the directory of the manifest.
 
 The arguments that are not flags are the question, with or without quotes.
@@ -40,6 +41,7 @@ The scorer is named in the output:
             only, so that "I" and "a" do not decide the answer.
   baseline  the default for --term: the text of the specification, substring
             matching everywhere.
+  hybrid    an experiment that sends the question to a provider, see below.
 
 A value of a filter that is empty is refused, because the filter would
 silently not apply. A unit that is left out has the code of the step that
@@ -100,11 +102,15 @@ engine:
 manifests that took part. An entry of "load_order" from one of them is written
 as "id-of-the-manifest#id-of-the-unit".
 
+With --scorer hybrid the document has "semantic": {"min_similarity",
+"units_without_similarity"} and "hybrid": {"provider", "model", "base_url",
+"index", "calls", "cache_hits"} too, and each result "ranks": {"lexical_rank",
+"lexical_score", "semantic_rank", "similarity"}, null where it has none.
+
 or, when there is no answer:
 
   {"error": {"code", "message"}, "diagnostics": [...]}
-
-`
+` + hybridHelp
 
 // newQueryCommand returns the query command with its clock, so that a test
 // can fix "now". The clock is read once and passed to the engine, which
@@ -135,7 +141,7 @@ type requestFlags struct {
 func addRequestFlags(fs *flag.FlagSet) *requestFlags {
 	f := &requestFlags{}
 	f.rootDir = fs.String("root", "", "the `directory` that holds the manifest and the manifests it includes (default: the directory of the manifest)")
-	f.scorer = fs.String("scorer", "", "the `scorer`: guarded or baseline (default: guarded for a question, baseline for explicit terms)")
+	f.scorer = fs.String("scorer", "", "the `scorer`: guarded, baseline or hybrid, an experiment that sends the question to a provider (default: guarded for a question, baseline for explicit terms)")
 	f.audience = fs.String("audience", "", "only units whose audience has this `value`, such as agent or developer")
 	f.scope = fs.String("scope", "", "only units with this `scope`: global, project or module")
 	f.kind = fs.String("kind", "", "only units of this `kind`, such as knowledge or skill (not in the specification)")
@@ -265,6 +271,7 @@ func runQuery(app *App, fs *flag.FlagSet, args []string, now func() time.Time, f
 	qf := addRequestFlags(fs)
 	scopeFlag := fs.String("federation-scope", "", "the `scope` local or declared: the manifest alone, or also the manifests it declares, from their local mirrors (default: local)")
 	tf := addTrustFlags(fs)
+	hybridSettings := addHybridFlags(fs)
 	showExcluded := fs.Bool("show-excluded", false, "list every unit that was left out, with its code; --json always does")
 	asJSON := fs.Bool("json", false, "print one JSON document")
 	withHelp(fs, queryHelp+exitCodesHelp(
@@ -294,11 +301,38 @@ func runQuery(app *App, fs *flag.FlagSet, args []string, now func() time.Time, f
 		return out.refuse(r, nil)
 	}
 
+	settings, r := hybridSettings(req.Scorer)
+	if r != nil {
+		return out.refuse(r, nil)
+	}
+	if settings != nil {
+		if len(positional) == 0 {
+			return out.refuse(refuse(ExitUsage, CodeUsage, "--scorer %s needs a question; it does not take --term", query.ScorerHybrid), nil)
+		}
+		req.Semantic = noSemantic()
+	}
+
 	q, r, errs := readQueried(*path, *qf.rootDir, req.Now)
 	if r != nil {
 		return out.refuse(r, errs)
 	}
 	ix := query.NewIndex(q.m)
+	if settings != nil {
+		// The request is judged first: one that is refused must not have sent
+		// the question.
+		if resp := ix.Run(req); resp.Error != nil {
+			return out.refuse(refuse(ExitUsage, resp.Error.Code, "%s", resp.Error.Message), nil)
+		}
+		if out.hybrid, r = openHybrid(app, "query", *path, *qf.rootDir, q, *settings); r != nil {
+			return out.refuse(r, nil)
+		}
+		defer out.hybrid.close()
+		semantic, r := out.hybrid.ask([]string{strings.Join(positional, " ")})
+		if r != nil {
+			return out.refuse(r, nil)
+		}
+		req.Semantic = semantic[0]
+	}
 	var fed federatedQuery
 	if declared {
 		// The request is judged first: one that is refused must not have
@@ -319,6 +353,9 @@ func runQuery(app *App, fs *flag.FlagSet, args []string, now func() time.Time, f
 	if declared {
 		fed.locate(resp.Warnings)
 		resp.Warnings = append(resp.Warnings, fed.warnings...)
+	}
+	if out.hybrid != nil {
+		resp.Warnings = append(resp.Warnings, out.hybrid.warnings...)
 	}
 	if q.resolved != nil {
 		resp.Warnings = append(resp.Warnings, q.resolved.Warnings()...)
@@ -365,17 +402,21 @@ func includedUnits(resolved *composed.Resolution) map[string]string {
 // package query defines them, in its order. Every refusal has the form of a
 // refused request, so that one type reads every document of the command.
 type queryJSON struct {
-	Error       *query.Error      `json:"error,omitzero"`
-	Scoring     string            `json:"scoring,omitzero"`
-	Results     []queryResult     `json:"results,omitzero"`
-	Excluded    []query.Exclusion `json:"excluded,omitzero"`
-	LoadOrder   []string          `json:"load_order,omitzero"`
-	BudgetExact *bool             `json:"budget_exact,omitzero"`
-	BudgetUsed  *int64            `json:"budget_used,omitzero"`
-	Warnings    []diag.Diagnostic `json:"warnings,omitzero"`
+	Error   *query.Error `json:"error,omitzero"`
+	Scoring string       `json:"scoring,omitzero"`
+	// Semantic and Hybrid are there with --scorer hybrid only.
+	Semantic    *query.SemanticUse `json:"semantic,omitzero"`
+	Results     []queryResult      `json:"results,omitzero"`
+	Excluded    []query.Exclusion  `json:"excluded,omitzero"`
+	LoadOrder   []string           `json:"load_order,omitzero"`
+	BudgetExact *bool              `json:"budget_exact,omitzero"`
+	BudgetUsed  *int64             `json:"budget_used,omitzero"`
+	Warnings    []diag.Diagnostic  `json:"warnings,omitzero"`
 	// Manifests are the declared manifests that took part, under
 	// --federation-scope declared.
 	Manifests []declaredManifest `json:"manifests,omitzero"`
+	// Hybrid says what the semantic ranking came from.
+	Hybrid *hybridUse `json:"hybrid,omitzero"`
 	// Diagnostics are the errors of a manifest that was refused with
 	// manifest_invalid, or of its composition. An answer never has the member.
 	Diagnostics []diag.Diagnostic `json:"diagnostics,omitempty"`
@@ -405,6 +446,8 @@ type queryOutput struct {
 	includedFrom map[string]string
 	// federated is set for --federation-scope declared.
 	federated *federatedQuery
+	// hybrid is set for --scorer hybrid.
+	hybrid *hybridSearch
 }
 
 // refuse reports why there is no answer and returns the exit code.
@@ -427,7 +470,7 @@ func (o queryOutput) answer(req *query.Request, resp *query.Response) int {
 	unknown := len(resp.Results) == 0 && o.federated != nil && o.federated.incomplete
 	if o.asJSON {
 		doc := queryJSON{
-			Scoring: resp.Scoring, Results: make([]queryResult, len(resp.Results)), Excluded: resp.Excluded, LoadOrder: resp.LoadOrder,
+			Scoring: resp.Scoring, Semantic: resp.Semantic, Results: make([]queryResult, len(resp.Results)), Excluded: resp.Excluded, LoadOrder: resp.LoadOrder,
 			BudgetExact: resp.BudgetExact, BudgetUsed: resp.BudgetUsed, Warnings: resp.Warnings,
 		}
 		for i, r := range resp.Results {
@@ -435,6 +478,9 @@ func (o queryOutput) answer(req *query.Request, resp *query.Response) int {
 			if source := o.source(&r); source != nil {
 				doc.Results[i].SourceTier = source.Tier
 			}
+		}
+		if o.hybrid != nil {
+			doc.Hybrid = o.hybrid.use()
 		}
 		if o.federated != nil {
 			doc.Manifests = o.federated.manifests
@@ -495,6 +541,12 @@ func (o queryOutput) text(app terminal, req *query.Request, resp *query.Response
 		}
 		app.printf("terms: %s\n", strings.Join(quotedTerms, ", "))
 	}
+	if o.hybrid != nil {
+		app.printf("similar: %.3f or more, by %s\n", resp.Semantic.MinSimilarity, o.hybrid.settings.model())
+		if text := withoutVector(resp.Semantic.WithoutSimilarity); text != "" {
+			app.printf("vectors: %s\n", text)
+		}
+	}
 
 	for i, r := range resp.Results {
 		app.printf("\n%d. %s (score %d)\n", i+1, r.UnitID, r.Score)
@@ -509,6 +561,9 @@ func (o queryOutput) text(app terminal, req *query.Request, resp *query.Response
 		}
 		if len(r.MatchReason) > 0 {
 			field("matched", strings.Join(r.MatchReason, ", "))
+		}
+		if ranks := r.Ranks; ranks != nil {
+			field("ranks", ranksText(ranks))
 		}
 		if r.MatchedAlias != "" {
 			field("alias", r.MatchedAlias)
@@ -568,6 +623,21 @@ func (o queryOutput) text(app terminal, req *query.Request, resp *query.Response
 		}
 	}
 	o.diagnostics(app, resp.Warnings)
+}
+
+// ranksText says which part each ranking had in a hybrid score.
+func ranksText(r *query.Ranks) string {
+	words, similar := "none by words", "none by similarity"
+	if r.Lexical != nil {
+		words = fmt.Sprintf("%d by words (score %d)", *r.Lexical, r.LexicalScore)
+	}
+	if r.Semantic != nil {
+		similar = fmt.Sprintf("%d by similarity", *r.Semantic)
+	}
+	if r.Similarity != nil {
+		similar += fmt.Sprintf(" (%.3f)", *r.Similarity)
+	}
+	return words + ", " + similar
 }
 
 // diagnostics prints a list, each entry with the file it is about: the

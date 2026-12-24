@@ -86,7 +86,7 @@ func (c *Cache) Close() error {
 // file returns the directory and the file name of a key. The name is a hash
 // of the key, so nothing a manifest or a configuration says becomes a path.
 func (k CacheKey) file() (dir, name string, err error) {
-	if !slices.Contains(Operations(), k.Operation) {
+	if !slices.Contains(append(Operations(), OpIndex, OpQuestion), k.Operation) {
 		return "", "", fmt.Errorf("author: cache: %q is not an operation", k.Operation)
 	}
 	canonical, err := json.Marshal([]string{string(k.Operation), k.PromptVersion, k.Model, k.ContentHash, k.Variant})

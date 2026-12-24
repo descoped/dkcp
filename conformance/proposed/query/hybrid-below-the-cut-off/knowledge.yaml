@@ -1,0 +1,25 @@
+# A question about nothing in the manifest has no result.
+# Proposed query fixture (Q15). The format is in ../README.md.
+kcp_version: "0.34"
+project: hybrid-below-the-cut-off
+version: "1.0.0"
+
+units:
+  - id: alpha
+    path: docs/a.md
+    intent: "How is a release undone?"
+    scope: global
+    audience: [agent]
+    triggers: [rollback]
+  - id: bravo
+    path: docs/b.md
+    intent: "How is a release published?"
+    scope: global
+    audience: [agent]
+    triggers: [rollout]
+  - id: charlie
+    path: docs/c.md
+    intent: "What does an invoice hold?"
+    scope: global
+    audience: [agent]
+    triggers: [invoice]

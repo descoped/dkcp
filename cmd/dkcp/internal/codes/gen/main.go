@@ -51,7 +51,7 @@ func diagSeverity(code string) (severity string, strict, known bool) {
 // sources are the packages read, in the order of the document.
 var sources = []source{
 	{dir: "diag", title: "Reading and validating a manifest", severity: diagSeverity,
-		about: "The diagnostics of `dkcp validate`, from the packages `document`, `manifest` and `validate`, and those of `dkcp sync`, `dkcp check`, `dkcp accept`, `dkcp draft`, `dkcp review`, `dkcp summarize`, `dkcp eval`, `dkcp eval generate` and `dkcp tune`, from the packages `sync`, `drift` and `eval`."},
+		about: "The diagnostics of `dkcp validate`, from the packages `document`, `manifest` and `validate`, and those of `dkcp sync`, `dkcp check`, `dkcp accept`, `dkcp draft`, `dkcp review`, `dkcp summarize`, `dkcp eval`, `dkcp eval generate`, `dkcp tune` and `dkcp index`, from the packages `sync`, `drift` and `eval`."},
 	{dir: "integrity", title: "Content hashes",
 		about: "Why a `content_hash` could not be computed or did not verify: `dkcp hash` and `dkcp sign`."},
 	{dir: "signature", title: "Signature envelopes and keys",
@@ -75,7 +75,7 @@ var sources = []source{
 	{dir: "sync", title: "Computed fields",
 		about: "Why `dkcp sync`, `dkcp accept`, `dkcp draft`, `dkcp review`, `dkcp summarize` or `dkcp tune` changes a field. Its refusals and warnings are in the first list."},
 	{dir: "author", title: "Calls to a model",
-		about: "Why a unit was not sent to a model, why its answer was refused, and why a call failed: `dkcp draft`, `dkcp review`, `dkcp summarize`, `dkcp eval generate` and `dkcp tune`."},
+		about: "Why a unit was not sent to a model, why its answer was refused, and why a call failed: `dkcp draft`, `dkcp review`, `dkcp summarize`, `dkcp eval generate`, `dkcp tune` and `dkcp index`. The codes of an index and of a call are also those of `--scorer hybrid`."},
 	{dir: "scaffold", title: "Scaffolds",
 		about: "Why `dkcp init` leaves a file out or has no manifest to give, and why the scan of `dkcp check` failed."},
 	{dir: "yamledit", title: "Edits of a YAML file",

@@ -777,6 +777,17 @@ The second code review, of the tools:
 - `dkcp eval generate`: a model writes questions for units, as cases of `.kcp/eval.yaml` that are marked
   `x-dkcp-review: draft`. New cases go to the end of the file and every other byte stays. A manifest that is called
   `generate` is now measured with `dkcp eval ./generate`.
+- `dkcp index`: an embedding model makes a vector of the intent, the triggers and the summary of each unit, in
+  `.kcp/index/`. Only units whose text changed are embedded again, and a unit that the manifest holds back has no vector.
+  The provider is `--provider` and `--model`, or `DKCP_EMBED_PROVIDER` and `DKCP_EMBED_MODEL`.
+- `dkcp query --scorer hybrid` and `dkcp eval --scorer hybrid`, an experiment: the ranking by words and one by similarity,
+  merged by reciprocal rank fusion. The question is sent to the provider. A similarity can bring a unit in and lifts no
+  filter. The README has what was measured; the default scorers and their answers are as before. `dkcp mcp` does not
+  have it.
+- Core: `query.ScorerHybrid` with `Request.Semantic`, and the codes `semantic_missing`, `semantic_invalid` and
+  `semantic_scope_unsupported` (finding Q15). The engine still calls no model: the similarities are input. author:
+  `Client.EmbedUnits`, `Client.EmbedQuestions`, `Index` and `ParseIndex`; a client can be opened with an embedding model
+  alone.
 - `dkcp tune`: a model proposes `triggers` and `not_for` for questions that reach the wrong unit. A proposal is kept only
   when the measurement of `dkcp eval` rises and no case gets worse (`tune_no_gain`, `tune_case_worse`,
   `tune_unwanted_unit`). About one question in three is held out from the model, and the output has the numbers of both

@@ -312,6 +312,9 @@ var rules = map[Code]rule{
 	NotForUnreadable:      {severity: SeverityWarning},
 	BudgetEstimateMissing: {severity: SeverityWarning},
 	ValidityUnreadable:    {severity: SeverityWarning},
+	IndexUnitUnknown:      {severity: SeverityWarning},
+	IndexVectorStale:      {severity: SeverityWarning},
+	QuestionHeldBack:      {severity: SeverityWarning},
 }
 
 // DefaultSeverity returns the severity of a diagnostic with the given code

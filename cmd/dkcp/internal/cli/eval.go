@@ -25,7 +25,8 @@ is given as ./generate. The rest of this text is about measuring.
 
 The command asks a list of questions of a manifest and reports how often the
 right unit comes first. It is deterministic: it uses no model and no network,
-and it reads the manifest, the manifests it includes and the file of cases.
+and it reads the manifest, the manifests it includes and the file of cases. Only
+--scorer hybrid sends the questions to an embedding model, see below.
 
 The file of cases is .kcp/eval.yaml in the directory of the manifest, or the
 one --eval names:
@@ -85,7 +86,13 @@ With --json the output is one JSON document:
 
 "results" has every case. A rate is null when no case has expect, "rank" is
 null when no expected unit is among the results, and "first" is null when there
-was no result.
+was no result. With --scorer hybrid the document has "semantic" and "hybrid" too,
+as that of "dkcp query".
+` + hybridHelp + `The questions go in as few calls as they fit in. One whose case names a
+unit that is held back, by the rules of "dkcp index", is not sent; it is answered
+by its words alone (question_held_back). "units_without_similarity" counts the
+units without a vector and not such questions. When a call fails, nothing is
+measured.
 
 `
 
@@ -114,6 +121,9 @@ type evalJSON struct {
 	File     string `json:"file"`
 	EvalFile string `json:"eval_file"`
 	Scoring  string `json:"scoring"`
+	// Semantic and Hybrid are there with --scorer hybrid only.
+	Semantic *query.SemanticUse `json:"semantic,omitempty"`
+	Hybrid   *hybridUse         `json:"hybrid,omitempty"`
 	// Verdict is "measured" (exit code 0) or "threshold_missed" (exit code 1).
 	Verdict     string `json:"verdict"`
 	Cases       int    `json:"cases"`
@@ -174,6 +184,7 @@ func runEval(app *App, flags *flag.FlagSet, args []string, clock func() time.Tim
 	minAt3 := flags.Float64("min-hit-at-3", 0, "the lowest hit rate at 3 that passes, a `rate` from 0 to 1 (default: no threshold)")
 	maxUnwanted := flags.Int("max-unwanted", 0, "the most cases with an unwanted unit that pass, a `number` (default: no threshold)")
 	rf := addRequestFlags(flags)
+	hybridSettings := addHybridFlags(flags)
 	asJSON := flags.Bool("json", false, "print one JSON document")
 	withHelp(flags, evalHelp+exitCodesHelp(
 		"the questions were asked, and no threshold was missed",
@@ -207,6 +218,11 @@ func runEval(app *App, flags *flag.FlagSet, args []string, clock func() time.Tim
 		return fail(refuse(ExitUsage, CodeUsage, "--max-unwanted is negative"), "", nil)
 	}
 
+	settings, r := hybridSettings(req.Scorer)
+	if r != nil {
+		return fail(r, "", nil)
+	}
+
 	q, r, errs := readQueried(path, *rf.rootDir, req.Now)
 	if r != nil {
 		return fail(r, path, errs)
@@ -227,7 +243,25 @@ func runEval(app *App, flags *flag.FlagSet, args []string, clock func() time.Tim
 		return fail(evalFileInvalid(evalFile, ds), evalFile, ds)
 	}
 
-	report, err := eval.Run(q.m, suite, askedAs(req))
+	ask := askedAs(req)
+	if settings != nil {
+		// The first run finds what is wrong with the cases and the request, and
+		// the questions are sent after it.
+		ask = askedWith(req, nil)
+	}
+	report, err := eval.Run(q.m, suite, ask)
+	var search *hybridSearch
+	if err == nil && settings != nil {
+		if search, r = openHybrid(app, "eval", path, *rf.rootDir, q, *settings); r != nil {
+			return fail(r, "", nil)
+		}
+		defer search.close()
+		semantic, r := search.askSuite(q, suite)
+		if r != nil {
+			return fail(r, "", nil)
+		}
+		report, err = eval.Run(q.m, suite, askedWith(req, semantic))
+	}
 	var invalid *eval.InvalidError
 	var refused *query.Error
 	switch {
@@ -240,6 +274,11 @@ func runEval(app *App, flags *flag.FlagSet, args []string, clock func() time.Tim
 	}
 
 	doc := evalDocument(path, evalFile, report)
+	if search != nil {
+		doc.Hybrid = search.use()
+		doc.Semantic = &query.SemanticUse{MinSimilarity: search.min, WithoutSimilarity: query.NewIndex(q.m).Len() - len(search.usable.Entries)}
+		doc.Warnings = append(doc.Warnings, search.warnings...)
+	}
 	if q.resolved != nil {
 		doc.Warnings = append(doc.Warnings, q.resolved.Warnings()...)
 	}
@@ -291,6 +330,19 @@ func askedAs(req query.Request) func(string) (query.Request, *query.Error) {
 			return asked, &query.Error{Code: r.code, Message: r.message}
 		}
 		return asked, nil
+	}
+}
+
+// askedWith is askedAs for the scorer hybrid, with the semantic input of each
+// question.
+func askedWith(req query.Request, semantic map[string]*query.Semantic) func(string) (query.Request, *query.Error) {
+	ask := askedAs(req)
+	return func(question string) (query.Request, *query.Error) {
+		asked, err := ask(question)
+		if asked.Semantic = semantic[question]; asked.Semantic == nil {
+			asked.Semantic = noSemantic()
+		}
+		return asked, err
 	}
 }
 
@@ -389,6 +441,12 @@ func evalDocument(path, evalFile string, report *eval.Report) evalJSON {
 func writeEval(t terminal, doc evalJSON) {
 	t.printf("%s: %s from %s, scorer %s\n", doc.File, plural(doc.Cases, "case"), doc.EvalFile, doc.Scoring)
 	field := func(name, value string) { t.printf("  %-22s%s\n", name+":", value) }
+	if doc.Hybrid != nil {
+		field("similar", fmt.Sprintf("%.3f or more, by %s", doc.Semantic.MinSimilarity, doc.Hybrid.Model))
+		if text := withoutVector(doc.Semantic.WithoutSimilarity); text != "" {
+			field("vectors", text)
+		}
+	}
 	missed := func(name string) string {
 		for _, th := range doc.Thresholds {
 			if th.Name == name && !th.Passed {

@@ -1,0 +1,27 @@
+# A similarity does not lift not_for_strict.
+# Proposed query fixture (Q15). The format is in ../README.md.
+kcp_version: "0.34"
+project: hybrid-not-for-strict
+version: "1.0.0"
+
+units:
+  - id: alpha
+    path: docs/a.md
+    intent: "How is a release undone?"
+    scope: global
+    audience: [agent]
+    triggers: [rollback]
+  - id: bravo
+    path: docs/b.md
+    intent: "How is a release published?"
+    scope: global
+    audience: [agent]
+    triggers: [rollout]
+    not_for: ["Refund rules"]
+    not_for_strict: true
+  - id: charlie
+    path: docs/c.md
+    intent: "What does an invoice hold?"
+    scope: global
+    audience: [agent]
+    triggers: [invoice]

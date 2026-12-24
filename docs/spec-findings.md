@@ -275,7 +275,7 @@ rewriting them.
   prefixes. dkcp implements both as scorers and measures them with `dkcp eval` on real manifests; the
   numbers go to the spec discussion.
 - **Fixture.** A query fixture family (C1 below), starting with the corrected examples.
-- **State: confirmed in code** (`query`; 177 cases in `conformance/proposed/query/`, of which 106 pass and 71 are
+- **State: confirmed in code** (`query`; 183 cases in `conformance/proposed/query/`, of which 106 pass and 77 are
   open and agree). The table is implemented as recommended: one award per term and field, `id`, `path` and
   `aliases` one field, at most 9 points per term, a term matched whole. The worked examples by this table, on
   the manifests the interoperability harness reconstructed (`TestSpecWorkedExamples`): §15.10.1 gives the printed
@@ -754,6 +754,71 @@ rewriting them.
 - **dkcp until then.** The text as written: no substitution. `excluded` lists the old unit with the code
   `superseded`, so a caller can see that an answer existed. Cases `temporal-superseded-successor-no-match`,
   `-deprecated`, `-above-ceiling` (open).
+
+### Q15. A scorer that uses a model has no rules (priority 3, new)
+
+- **Evidence.** "Alternative scoring algorithms are permitted" (`:4126-4127`) covers an embedding search too, and says
+  nothing about one: whether the filters hold for a unit that only a model found, what the response says about it,
+  what a query does without the model, and where the question goes. The table (`:4129-4133`) makes the score a sum of points,
+  so the score of another algorithm cannot be compared with it. Two implementations of "semantic search over a
+  manifest" would differ in what they return, not only in the order.
+- **Why it matters.** `not_for_strict`, `audience`, `sensitivity_max` and the validity window are promises of the
+  author. A vector search that is merged after the filters, or beside them, breaks them and nobody notices. A response that
+  fell back to the words without saying so cannot be reproduced.
+- **Proposed text for §15.4,** after `:4127`:
+
+  > An alternative scorer MUST be named in the response (`scoring`). It changes the score and the order only:
+  > every filter of the request (§15.2), `not_for` (§15.11), the validity window, supersession and the budget apply to
+  > each unit as they do under the table, also to a unit that no term matches. When a scorer needs an input that is not there, the bridge MUST
+  > refuse the request and MUST NOT answer with another scorer. A bridge that sends the terms or the question to
+  > another service MUST tell the caller.
+
+- **dkcp until then.** The scorer `hybrid`, an experiment that is never a default. The similarities are input of the
+  request (`semantic`), so the engine calls no model and the same request gives the same bytes. The rules:
+  - **Two rankings, merged by reciprocal rank fusion.** By the score of `guarded`, and by similarity. A place `n`
+    gives `1/(60+n)`, in billionths rounded down, and the sums are the scores. k = 60 is the constant of Cormack,
+    Clarke and Büttcher (SIGIR 2009) and the usual default of search engines. Ranks are used and not scores because
+    points and cosines have no common scale.
+  - **A window of ten** for the semantic ranking, the default of the search engines that fuse rankings.
+  - **A cut-off**, which the request must give. `dkcp` takes the mean cosine similarity of two different units of
+    the index. A fixed number does not carry from one model to the next: unrelated texts have a similarity well
+    above 0, and how far above depends on the model (Ethayarajh, EMNLP 2019). Measured: 0.43 and 0.32 for one model on
+    two manifests, 0.78 and 0.74 for another.
+  - **Filters first.** A unit that a step leaves out takes no place in either ranking. `TestHybridOnlyReorders`
+    checks over random rankings that no unit is returned that `guarded` leaves out for another reason than
+    `no_match`.
+  - **`not_for`.** A unit with a caution takes no place in the semantic ranking. Its place among the words is demoted
+    by the table; the similarity knows no `not_for`, and would put it first for the very question it is not for. So
+    without similarities the order is that of `guarded` (`TestHybridOnlyReorders` checks this too).
+  - **Codes:** `semantic_missing`, `semantic_invalid`, `semantic_scope_unsupported` (under `federation_scope:
+    declared`: the units of the other manifests have no vectors and would rank lower for it).
+  - Cases `hybrid-*` (open) and `error-semantic-missing`.
+- **Measured** (2026-12-24, `dkcp eval`; the constants were fixed before, and not changed after). The
+  `not_for` rule was corrected later that day, from halving the merged score; the same vectors measured again gave every
+  question the same rank. Two manifests:
+  this repository (10 units, the 25 questions of `.kcp/eval.yaml`), and that of the specification repository (53 units,
+  30 questions written before the first run).
+
+  | Manifest | Scorer | Hit rate at 1 | At 3 | Mean reciprocal rank |
+  |---|---|---|---|---|
+  | this repository | `baseline` | 0.440 (11) | 0.720 (18) | 0.583 |
+  | | `guarded` | 0.560 (14) | 0.720 (18) | 0.655 |
+  | | `hybrid`, OpenAI `text-embedding-3-small` | 0.640 (16) | 0.720 (18) | 0.703 |
+  | | `hybrid`, Gemini `gemini-embedding-001` | 0.560 (14) | 0.720 (18) | 0.655 |
+  | specification | `baseline` | 0.300 (9) | 0.500 (15) | 0.396 |
+  | | `guarded` | 0.300 (9) | 0.533 (16) | 0.441 |
+  | | `hybrid`, OpenAI `text-embedding-3-small` | 0.533 (16) | 0.900 (27) | 0.694 |
+  | | `hybrid`, Gemini `gemini-embedding-001` | 0.467 (14) | 0.667 (20) | 0.590 |
+
+  Against `guarded`, question by question: on the specification OpenAI ranks 14 better and 1 worse, Gemini 5 better
+  and 0 worse; on this repository OpenAI 3 better and 0 worse, Gemini none either way.
+- **What the numbers do not show.** The questions about the specification were written by the author of the scorer, who
+  knew what it does; questions of users may share more words with the units. With 10 units the cut-off is a mean over 45
+  pairs that are all about one project, and it is high: OpenAI had a unit above it for 10 of 25 questions, Gemini
+  for 2 (on the specification: 30 and 10 of 30). For Gemini a question and a document are embedded for two purposes, so
+  their similarity is on another scale than that of two documents, and the cut-off is too strict there. A better
+  cut-off is open; it must be fixed on other questions than these. Ten questions about nothing in either manifest had no
+  semantic hit with either model.
 
 ### Decisions made while building the query engine (E1 to E14)
 
