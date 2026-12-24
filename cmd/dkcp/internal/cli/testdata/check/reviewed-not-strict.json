@@ -1,0 +1,21 @@
+{
+  "file": "knowledge.yaml",
+  "verdict": "drift",
+  "strict": true,
+  "counts": {
+    "error": 0,
+    "warning": 1,
+    "info": 0
+  },
+  "diagnostics": [
+    {
+      "code": "unit_content_changed",
+      "severity": "warning",
+      "message": "the content changed after the unit was confirmed (validated 2026-12-01)",
+      "path": "units[0].x-dkcp-review",
+      "unit": "guide",
+      "line": 18,
+      "column": 20
+    }
+  ]
+}

@@ -1,0 +1,2 @@
+knowledge.yaml:18:20: warning unit_content_changed: the content changed after the unit was confirmed (validated 2026-12-01) (units[0].x-dkcp-review, unit guide)
+knowledge.yaml: drift (0 errors, 1 warning, 0 infos)

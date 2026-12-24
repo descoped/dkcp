@@ -10,6 +10,7 @@ import (
 	"github.com/descoped/dkcp/diag"
 	"github.com/descoped/dkcp/manifest"
 	"github.com/descoped/dkcp/signature"
+	"github.com/descoped/dkcp/sync"
 	"github.com/descoped/dkcp/validate"
 )
 
@@ -24,7 +25,10 @@ Before it signs, the command
   - validates the manifest and refuses an invalid one, unless --allow-invalid;
   - verifies every content_hash the manifest declares against the content
     beside it and refuses when one does not verify. It does not rewrite the
-    manifest: correct the hash, or the content, and sign again.
+    manifest: correct the hash, or the content, and sign again;
+  - refuses a manifest with a unit that has a review marker (x-dkcp-review),
+    unless --allow-unreviewed: a signature vouches for every unit, and no
+    person has confirmed that one. "dkcp accept" confirms it.
 
 The key id is --key-id, or else trust.content_integrity.signing.key_id of
 the manifest, or else the id "dkcp keygen" derives from the public key.
@@ -40,7 +44,7 @@ func newSignCommand(now func() time.Time) *Command {
 	return &Command{
 		Name:    "sign",
 		Summary: "Sign a manifest: write its signature envelope.",
-		Usage:   "--key <private key file> [--key-id <id>] [--out <file>] [--allow-invalid] [knowledge.yaml]",
+		Usage:   "--key <private key file> [--key-id <id>] [--out <file>] [--allow-invalid] [--allow-unreviewed] [knowledge.yaml]",
 		Run: func(app *App, fs *flag.FlagSet, args []string) int {
 			return runSign(app, fs, args, now)
 		},
@@ -52,9 +56,10 @@ func runSign(app *App, fs *flag.FlagSet, args []string, now func() time.Time) in
 	keyID := fs.String("key-id", "", "the key `id` written to the envelope (default: the manifest's signing.key_id, or else derived from the public key)")
 	out := fs.String("out", "", "the envelope `file` (default: the manifest's name with \""+signature.EnvelopeSuffix+"\" added)")
 	allowInvalid := fs.Bool("allow-invalid", false, "sign a manifest that has validation errors")
+	allowUnreviewed := fs.Bool("allow-unreviewed", false, "sign a manifest with units that no person has confirmed")
 	withHelp(fs, signHelp+exitCodesHelp(
 		"the envelope was written",
-		"refused: the manifest is invalid or over its size limit, or a declared content_hash does not verify"))
+		"refused: the manifest is invalid or over its size limit, a declared content_hash does not verify,\n     or a unit has a review marker"))
 	positional, exit, stop := app.parseInterleaved(fs, args)
 	if stop {
 		return exit
@@ -134,6 +139,14 @@ func runSign(app *App, fs *flag.FlagSet, args []string, now func() time.Time) in
 			return fail(refuse(ExitFindings, CodeContentHashNotFresh,
 				"%d of %s did not verify and %s was not signed; correct the content_hash, or the content, and sign again",
 				len(units)-verified, contentHashes(len(units)), path))
+		}
+		if marked := sync.Unreviewed(c.m); len(marked) > 0 {
+			writeDiagnostics(app.err(), path, marked)
+			if !*allowUnreviewed {
+				return fail(refuse(ExitFindings, CodeUnitsNotReviewed,
+					"%s has %s with a review marker and was not signed; confirm each with \"dkcp accept\", or sign it as it is with --allow-unreviewed", path, plural(len(marked), "unit")))
+			}
+			app.warn("sign", CodeUnitsNotReviewed, "%s has %s with a review marker; it is signed because --allow-unreviewed was given", path, plural(len(marked), "unit"))
 		}
 	}
 

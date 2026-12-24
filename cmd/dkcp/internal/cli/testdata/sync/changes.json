@@ -1,0 +1,100 @@
+{
+  "file": "knowledge.yaml",
+  "verdict": "changes",
+  "changes": [
+    {
+      "index": 0,
+      "unit": "guide",
+      "field": "content_hash",
+      "old": "sha256:01d09d19c2139a46aebfb577780d123d7396e97201bc7ead210a2ebff8239dee",
+      "new": "sha256:7aaac83c8ab819a4253c4972d3f2f53ac1db8cd336a61b814ec9a099e6a597cf",
+      "reason": "content_changed"
+    },
+    {
+      "index": 0,
+      "unit": "guide",
+      "field": "hints.size_bytes",
+      "old": "",
+      "new": "24",
+      "reason": "absent"
+    },
+    {
+      "index": 0,
+      "unit": "guide",
+      "field": "hints.token_estimate",
+      "old": "",
+      "new": "6",
+      "reason": "absent"
+    },
+    {
+      "index": 0,
+      "unit": "guide",
+      "field": "hints.token_estimate_method",
+      "old": "",
+      "new": "estimated",
+      "reason": "absent"
+    },
+    {
+      "index": 0,
+      "unit": "guide",
+      "field": "x-dkcp-review",
+      "old": "",
+      "new": "changed",
+      "reason": "content_changed"
+    },
+    {
+      "index": 1,
+      "unit": "faq",
+      "field": "content_hash",
+      "old": "",
+      "new": "sha256:a1c60d9c54fb7cdca29f005c9f182d053b41df4662a9024d58a4da337ed1d64c",
+      "reason": "absent"
+    },
+    {
+      "index": 1,
+      "unit": "faq",
+      "field": "hints.size_bytes",
+      "old": "",
+      "new": "6",
+      "reason": "absent"
+    },
+    {
+      "index": 1,
+      "unit": "faq",
+      "field": "hints.token_estimate",
+      "old": "",
+      "new": "2",
+      "reason": "absent"
+    },
+    {
+      "index": 1,
+      "unit": "faq",
+      "field": "hints.token_estimate_method",
+      "old": "",
+      "new": "estimated",
+      "reason": "absent"
+    },
+    {
+      "index": -1,
+      "field": "hints.total_token_estimate",
+      "old": "",
+      "new": "8",
+      "reason": "absent"
+    },
+    {
+      "index": -1,
+      "field": "hints.unit_count",
+      "old": "",
+      "new": "2",
+      "reason": "absent"
+    },
+    {
+      "index": -1,
+      "field": "updated",
+      "old": "",
+      "new": "2026-12-24",
+      "reason": "manifest_changed"
+    }
+  ],
+  "diagnostics": []
+}

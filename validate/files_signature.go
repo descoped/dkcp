@@ -14,14 +14,15 @@ import (
 // no key: whether the file is there, whether it is an envelope a verifier
 // would parse, and whether the declared key id is in it. Whether a
 // signature verifies, and what tier that gives, is decided by the signature
-// and trust packages.
+// and trust packages. It returns the content of the file when it is a
+// well-formed envelope, and nil otherwise.
 //
 // SPEC.md:278: content_integrity "Declares that the manifest is
 // cryptographically signed and how to verify it." SPEC.md:4579: the
 // signature is "in a file named <manifest>.sig beside the manifest". The
 // specification does not say what a declaration without a file, or a file
 // without a declaration, means; both are warnings here (finding F9).
-func (f *fileChecker) checkSignatureFile() {
+func (f *fileChecker) checkSignatureFile() []byte {
 	c := f.c
 	trust := c.m.Trust.Value()
 	signing := trust.ContentIntegrity.Value().Signing
@@ -44,14 +45,14 @@ func (f *fileChecker) checkSignatureFile() {
 			c.warnf(diag.SignatureFileMissing, at(block.Enabled).or(here), where.field("enabled"),
 				"the manifest declares a signature and there is no %q beside it", name)
 		}
-		return
+		return nil
 	case envelopeUnusable:
 		// SPEC.md:4531: "an unsupported or malformed signature envelope"
 		// gives the tier failed, "Render refused; nothing emitted". That is
 		// worse than no signature, so it is an error.
 		c.errorf(diag.SignatureEnvelopeMalformed, here, where,
 			"the signature file %q is not usable: %s", name, ownText(data))
-		return
+		return nil
 	}
 	if !declared {
 		c.warnf(diag.SignatureNotDeclared, here, where,
@@ -66,7 +67,7 @@ func (f *fileChecker) checkSignatureFile() {
 		}
 		c.errorf(diag.SignatureEnvelopeMalformed, here, where,
 			"the signature file %q breaks the strict parsing rules of the specification: %s", name, ownText(reason))
-		return
+		return nil
 	}
 	// SPEC.md:302: signing.key_id is the "Identifier for the specific key
 	// used." A key id that no signature carries names another key.
@@ -80,6 +81,7 @@ func (f *fileChecker) checkSignatureFile() {
 				"no signature in %q carries the declared key id %q", name, keyID)
 		}
 	}
+	return []byte(data)
 }
 
 type envelopeState uint8

@@ -10,7 +10,8 @@ import (
 // no result. What concerns one unit is a diagnostic of the plan instead.
 type Error struct {
 	// Code is stable: diag.SyncManifestInvalid, diag.SyncClockInvalid,
-	// diag.SyncNotEditable, diag.SyncResultInvalid or diag.RootUnusable.
+	// diag.SyncNotEditable, diag.SyncResultInvalid, diag.RootUnusable or, for
+	// NewAcceptance, diag.AcceptRefused.
 	Code diag.Code
 	// Detail says more for a person. Tests never match it.
 	Detail string

@@ -1,0 +1,18 @@
+{
+  "error": "accept_refused",
+  "message": "knowledge.yaml: 2 problems, so no unit was accepted",
+  "diagnostics": [
+    {
+      "code": "accept_unit_unknown",
+      "severity": "error",
+      "message": "no unit has the id \"gone\"",
+      "unit": "gone"
+    },
+    {
+      "code": "accept_unit_unknown",
+      "severity": "error",
+      "message": "no unit has the id \"other\"",
+      "unit": "other"
+    }
+  ]
+}

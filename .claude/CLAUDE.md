@@ -48,12 +48,14 @@ Three Go modules. The split is by what may be imported.
 Core packages, one feature each: `diag` (the diagnostic type and every code), `document` (bytes, YAML nodes,
 positions), `manifest` (typed model), `validate`, `query`, `temporal`, `integrity` (content hashes), `signature`
 (envelope, registry, verify, sign), `trust` (allowlist, tiers), `governance`, `compose`, `render`, `federation`,
-`yamledit` (byte-exact edits of a YAML file), `sync`. Dependencies point one way: `diag`, `integrity`, `temporal`,
+`yamledit` (byte-exact edits of a YAML file), `sync`, `scaffold` (a first manifest from the files of a directory),
+`drift` (does a manifest still match its files). Dependencies point one way: `diag`, `integrity`, `temporal`,
 `governance`, `signature` and `yamledit` know nothing above them; `document` knows only `diag`; `manifest` knows
 only `document`, `diag` and `internal/textform` (the one normal form for comparing text); `validate` adds
 `temporal`, `federation/netguard`, `integrity` and `signature` (the envelope parser only, never a trust decision);
 `query` adds `temporal`; `trust` adds `temporal`, `integrity`, `signature` and `governance`; `sync` adds `temporal`,
-`validate` and `yamledit`, and reads unit files only through `validate.Contents`. `compose` adds `diag`, `document`,
+`validate` and `yamledit`, and reads unit files only through `validate.Contents`. `scaffold` stands on `sync`, and
+`drift` on both; neither writes a file. `compose` adds `diag`, `document`,
 `integrity` and `temporal` to `manifest`; `federation` adds the same four and `federation/netguard`.
 `internal/rootfs` holds the two file-system helpers that `integrity` and `validate` share.
 

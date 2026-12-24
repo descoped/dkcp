@@ -1,0 +1,61 @@
+{
+  "file": "knowledge.yaml",
+  "verdict": "accepted",
+  "units": [
+    {
+      "id": "guide",
+      "path": "docs/guide.md",
+      "intent": "How do I deploy?",
+      "marker": "changed"
+    },
+    {
+      "id": "api",
+      "path": "docs/api.md",
+      "intent": "Which calls does the API have?",
+      "marker": "draft"
+    }
+  ],
+  "changes": [
+    {
+      "index": 0,
+      "unit": "guide",
+      "field": "x-dkcp-review",
+      "old": "changed",
+      "new": "",
+      "reason": "accepted"
+    },
+    {
+      "index": 0,
+      "unit": "guide",
+      "field": "validated",
+      "old": "2026-12-01",
+      "new": "2026-12-24",
+      "reason": "accepted"
+    },
+    {
+      "index": 2,
+      "unit": "api",
+      "field": "x-dkcp-review",
+      "old": "draft",
+      "new": "",
+      "reason": "accepted"
+    },
+    {
+      "index": 2,
+      "unit": "api",
+      "field": "discovery",
+      "old": "llm_inference",
+      "new": "",
+      "reason": "accepted"
+    },
+    {
+      "index": 2,
+      "unit": "api",
+      "field": "validated",
+      "old": "",
+      "new": "2026-12-24",
+      "reason": "accepted"
+    }
+  ],
+  "diagnostics": []
+}

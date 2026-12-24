@@ -51,15 +51,16 @@ func TestContents(t *testing.T) {
 		directory bool
 		crlf      bool
 		reason    string
+		exists    bool
 	}{
-		{"a.md", integrity.SHA256, 3, false, false, ""},
-		{"a.md", integrity.SHA512, 3, false, false, ""},
-		{"d", integrity.SHA256, 8, true, false, ""},
-		{"crlf.md", integrity.SHA256, 3, false, true, ""},
+		{"a.md", integrity.SHA256, 3, false, false, "", true},
+		{"a.md", integrity.SHA512, 3, false, false, "", true},
+		{"d", integrity.SHA256, 8, true, false, "", true},
+		{"crlf.md", integrity.SHA256, 3, false, true, "", true},
 		{reason: "does not exist"},
-		{reason: "includes the manifest"},
-		{reason: "names a directory"},
-		{reason: ".git"},
+		{reason: "includes the manifest", exists: true},
+		{reason: "names a directory", exists: true},
+		{reason: ".git", exists: true},
 	}
 	if len(got) != len(want) {
 		t.Fatalf("%d contents, want %d", len(got), len(want))
@@ -67,7 +68,7 @@ func TestContents(t *testing.T) {
 	for i, w := range want {
 		g := got[i]
 		if w.reason != "" {
-			if !strings.Contains(g.Reason, w.reason) || g.Limited || !g.Digest.IsZero() || g.Size != 0 {
+			if !strings.Contains(g.Reason, w.reason) || g.Limited || !g.Digest.IsZero() || g.Size != 0 || g.Exists != w.exists {
 				t.Errorf("unit %d: %+v, want the reason %q", i, g, w.reason)
 			}
 			continue
@@ -76,7 +77,7 @@ func TestContents(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if g != (validate.UnitContent{Digest: digest, Size: w.size, Directory: w.directory, CRLF: w.crlf}) {
+		if g != (validate.UnitContent{Digest: digest, Size: w.size, Directory: w.directory, CRLF: w.crlf, Exists: w.exists}) {
 			t.Errorf("unit %d: %+v", i, g)
 		}
 	}
@@ -140,5 +141,38 @@ func TestContentsUnusableRoot(t *testing.T) {
 		if got != nil || len(ds) != 1 || ds[0].Code != diag.RootUnusable {
 			t.Errorf("%v, %v", got, ds)
 		}
+	}
+}
+
+// Rule: SignatureFile returns the envelope of a well-formed signature file
+// and nothing of another, with the diagnostics of Validate.
+func TestSignatureFile(t *testing.T) {
+	const signed = "trust: {content_integrity: {signing: {enabled: true, method: jws}}}\n"
+	for _, tc := range []struct{ name, src, file, want string }{
+		{"declared", contentsManifest + signed, envelope("k1"), ""},
+		{"not declared", contentsManifest, envelope("k1"), "signature_not_declared"},
+		{"missing", contentsManifest + signed, "", "signature_file_missing"},
+		{"neither", contentsManifest, "", ""},
+		{"malformed", contentsManifest + signed, "{}", "signature_envelope_malformed"},
+	} {
+		tr := tree{files: map[string]string{"a.md": "a"}}
+		if tc.file != "" {
+			tr.files["knowledge.yaml.sig"] = tc.file
+		}
+		root, _ := tr.build(t, tc.src)
+		m, _ := manifest.Parse([]byte(tc.src), document.Limits{})
+		data, ds := validate.SignatureFile(m, validate.Options{Root: root})
+		var codes []string
+		for _, d := range ds {
+			codes = append(codes, string(d.Code))
+		}
+		wellFormed := tc.file == envelope("k1")
+		if got := strings.Join(codes, " "); got != tc.want || (string(data) == tc.file) != wellFormed && tc.file != "" || (data != nil) != wellFormed {
+			t.Errorf("%s: %q, %s", tc.name, data, got)
+		}
+	}
+	m, _ := manifest.Parse([]byte(contentsManifest), document.Limits{})
+	if _, ds := validate.SignatureFile(m, validate.Options{}); !diag.Has(ds, diag.RootUnusable) {
+		t.Errorf("no root: %v", ds)
 	}
 }

@@ -325,6 +325,35 @@ func TestSignRefusesAStaleContentHash(t *testing.T) {
 	}
 }
 
+// Rule: a unit with a review marker stops the command, whatever the marker
+// says, and --allow-invalid does not lift that. --allow-unreviewed does, and
+// the command says so. A unit that was accepted does not stop it.
+func TestSignRefusesUnreviewedUnits(t *testing.T) {
+	for _, marker := range []string{"scaffold", "draft", "changed", "someday", "[draft]"} {
+		signedProject(t, signature.EdDSA)
+		writeFile(t, "knowledge.yaml", projectManifest(append(contentHashLines(unitContent), "x-dkcp-review: "+marker)...))
+		for _, args := range [][]string{{"sign", "--key", "key.pem"}, {"sign", "--key", "key.pem", "--allow-invalid"}} {
+			code, out, errOut := run(t, args...)
+			if code != ExitFindings || out != "" || exists("knowledge.yaml.sig") {
+				t.Errorf("%s: %v: exit %d, stdout %q", marker, args, code, out)
+			}
+			if !strings.Contains(errOut, "unit guide") || !strings.HasSuffix(errOut, " ["+CodeUnitsNotReviewed+"]\n") {
+				t.Errorf("%s: %v: stderr %q", marker, args, errOut)
+			}
+		}
+		code, _, errOut := run(t, "sign", "--key", "key.pem", "--allow-unreviewed")
+		if code != ExitOK || !strings.Contains(errOut, "["+CodeUnitsNotReviewed+"]") || !envelopeVerifies(t, "knowledge.yaml", "knowledge.yaml.sig").Verified {
+			t.Errorf("%s: --allow-unreviewed: exit %d, stderr %q", marker, code, errOut)
+		}
+		if code, _, errOut := run(t, "accept", "guide"); code != ExitOK {
+			t.Fatal(errOut)
+		}
+		if code, _, errOut := run(t, "sign", "--key", "key.pem"); code != ExitOK || errOut != "" {
+			t.Errorf("%s: accepted: exit %d, stderr %q", marker, code, errOut)
+		}
+	}
+}
+
 func TestSignKeyID(t *testing.T) {
 	withDeclared := strings.Replace(projectManifest(),
 		"units:\n", "trust:\n  content_integrity:\n    signing:\n      enabled: true\n      method: jws\n      key_id: \"declared-2026\"\nunits:\n", 1)

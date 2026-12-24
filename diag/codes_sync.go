@@ -53,4 +53,22 @@ const (
 	// block. Only the units it declares itself were synced and counted,
 	// not the included units nor the overrides.
 	SyncCompositionNotSynced Code = "sync_composition_not_synced"
+
+	// AcceptRefused (error): at least one of the units a person confirmed
+	// cannot be accepted, so none is. The diagnostics that say why are on
+	// the error.
+	AcceptRefused Code = "accept_refused"
+	// AcceptUnitUnknown (error): a unit to accept is named by an id that no
+	// unit of the manifest has.
+	AcceptUnitUnknown Code = "accept_unit_unknown"
+	// AcceptUnitRepeated (error): a unit to accept is named by an id that
+	// more than one unit has, so which one was confirmed is not known.
+	AcceptUnitRepeated Code = "accept_unit_repeated"
+	// AcceptContentMissing (error): a unit to accept declares no hash and
+	// there is no content at its path that a person could have confirmed.
+	AcceptContentMissing Code = "accept_content_missing"
+	// AcceptDiscoveryKept (info): the discovery block of a drafted unit is
+	// not the one a draft is written with, so accepting the unit left it as
+	// it is.
+	AcceptDiscoveryKept Code = "accept_discovery_kept"
 )

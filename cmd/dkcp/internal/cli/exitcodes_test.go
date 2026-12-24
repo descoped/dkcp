@@ -10,7 +10,9 @@ import (
 	"github.com/descoped/dkcp/diag"
 	"github.com/descoped/dkcp/integrity"
 	"github.com/descoped/dkcp/query"
+	"github.com/descoped/dkcp/scaffold"
 	"github.com/descoped/dkcp/signature"
+	"github.com/descoped/dkcp/sync"
 )
 
 // TestExitCodeRule is the rule of the help text, for every command and
@@ -53,6 +55,10 @@ func TestExitCodeRule(t *testing.T) {
 	writeFile(t, "gone.yaml", strings.Replace(projectManifest(contentHashLines("")...), "docs/guide.md", "docs/absent.md", 1))
 	writeFile(t, "keyid.yaml", strings.Replace(projectManifest(contentHashLines(unitContent)...),
 		"units:\n", "trust:\n  content_integrity:\n    signing:\n      enabled: true\n      method: jws\n      key_id: \"a\\ab\"\nunits:\n", 1))
+	writeFile(t, "synced.yaml", readFile(t, "knowledge.yaml"))
+	if code, _, errOut := run(t, "sync", "--write", "synced.yaml"); code != ExitOK {
+		t.Fatalf("sync: %s", errOut)
+	}
 	links := symlink(t, "nothing-here", "dangling")
 	// A usage database without events.
 	empty, err := sql.Open("sqlite", "empty.db")
@@ -89,6 +95,9 @@ func TestExitCodeRule(t *testing.T) {
 		"hash --check": {"hash", "--check"},
 		"sign":         {"sign", "--key", "key.pem"},
 		"verify":       {"verify", "--key", "key.pub"},
+		"check":        {"check"},
+		"sync":         {"sync"},
+		"sync --write": {"sync", "--write"},
 	}
 	for name, args := range manifestCommands {
 		with := func(file string) []string { return append(append([]string{}, args...), file) }
@@ -140,6 +149,54 @@ func TestExitCodeRule(t *testing.T) {
 	add("validate --check-files: a root that does not hold the manifest", cannot, CodeManifestOutsideRoot, "validate", "--check-files", "--root", "docs")
 	add("validate: a root without --check-files", cannot, CodeUsage, "validate", "--root", ".")
 
+	// The fields a tool computes. A difference is a "no" about the manifest.
+	add("sync: fields that are not up to date", no, string(sync.ReasonAbsent), "sync")
+	add("sync: a manifest the reader refuses", no, CodeManifestInvalid, "sync", "bad.yaml")
+	add("sync: a limit reached before a change was found", cannot, string(diag.FileChecksSkipped), "sync", "--hashes", "existing", "--max-hash-bytes", "1", "synced.yaml")
+	add("sync --write: a limit reached", cannot, string(diag.FileChecksSkipped), "sync", "--write", "--max-hash-bytes", "1")
+	add("sync: a value of --hashes that does not exist", cannot, CodeUsage, "sync", "--hashes", "some")
+	add("sync: a limit of nothing", cannot, CodeUsage, "sync", "--max-dir-entries", "0")
+	add("sync: two manifests", cannot, CodeUsage, "sync", "knowledge.yaml", "gone.yaml")
+	add("sync: a name that cannot be looked up", cannot, string(diag.RootUnusable), "sync", "a%2fb.yaml")
+
+	add("check: fields that are not up to date", no, string(diag.ComputedFieldAbsent), "check")
+	add("check: a file that no unit covers", no, string(diag.UnlistedFile), "check", "--include", "big.bin", "synced.yaml")
+	add("check: a manifest the reader refuses", no, CodeManifestInvalid, "check", "bad.yaml")
+	add("check: a limit reached before drift was found", cannot, string(diag.FileChecksSkipped), "check", "--max-hash-bytes", "1", "synced.yaml")
+	add("check: a limit on the entries", cannot, string(diag.FileChecksSkipped), "check", "--max-dir-entries", "1", "synced.yaml")
+	add("check: a pattern that is none", cannot, string(scaffold.CodePatternInvalid), "check", "--include", "[")
+	add("check: a time that is none", cannot, CodeTimeInvalid, "check", "--now", "yesterday")
+	add("check: a value of --hashes that does not exist", cannot, CodeUsage, "check", "--hashes", "some")
+
+	// A confirmation. A unit that cannot be confirmed is a "no" about the
+	// manifest.
+	for name, file := range map[string]string{"does not exist": "absent.yaml", "is a directory": "adir", "is a link to nothing": "dangling"} {
+		code := CodeFileUnreadable
+		if file == "adir" {
+			code = CodeFileNotRegular
+		}
+		add("accept: a manifest that "+name, cannot, code, "accept", "--manifest", file, "guide")
+	}
+	add("accept: a manifest over the size limit", no, string(diag.TooLarge), "accept", "--manifest", "large.yaml", "guide")
+	add("accept: a manifest the reader refuses", no, CodeManifestInvalid, "accept", "--manifest", "bad.yaml", "guide")
+	add("accept: an id that no unit has", no, string(diag.AcceptUnitUnknown), "accept", "nope")
+	add("accept: content that does not exist", no, string(diag.ContentHashNotVerified), "accept", "--manifest", "gone.yaml", "guide")
+	add("accept: a limit reached", cannot, string(diag.FileChecksSkipped), "accept", "--max-hash-bytes", "1", "guide")
+	add("accept: no unit", cannot, CodeUsage, "accept")
+	add("accept: units and --all", cannot, CodeUsage, "accept", "--all", "guide")
+
+	// A first manifest, asked of a directory.
+	add("init: no file to describe", no, string(scaffold.CodeNoFiles), "init", "adir")
+	add("init: a directory that does not exist", cannot, CodeFileUnreadable, "init", "--project", "p", "absent")
+	add("init: a directory that does not exist, and no name", cannot, CodeFileUnreadable, "init", "absent")
+	add("init: a file as the directory", cannot, CodeFileUnreadable, "init", "knowledge.yaml")
+	add("init: a manifest that exists", cannot, CodeFileExists, "init", "--write")
+	add("init: a pattern that is none", cannot, string(scaffold.CodePatternInvalid), "init", "--include", "/docs")
+	add("init: a limit on the entries", cannot, string(scaffold.CodeScanLimit), "init", "--max-dir-entries", "1")
+	add("init: a limit on the content", cannot, string(scaffold.CodeScanLimit), "init", "--max-hash-bytes", "1")
+	add("init: an empty project name", cannot, CodeUsage, "init", "--project", "")
+	add("init: two directories", cannot, CodeUsage, "init", ".", "docs")
+
 	// The envelope.
 	add("verify: an envelope over the size limit", no, string(signature.ReasonEnvelopeTooLarge), "verify", "--key", "key.pub", "--sig", "large.sig")
 	add("verify: an envelope cut short", no, string(signature.ReasonEnvelopeNotJSON), "verify", "--key", "key.pub", "--sig", "cut.sig")
@@ -177,6 +234,9 @@ func TestExitCodeRule(t *testing.T) {
 	add("sign: content over the size limit", no, CodeContentHashNotFresh, "sign", "--key", "key.pem", "big.yaml")
 	add("sign: content that does not exist", no, CodeContentHashNotFresh, "sign", "--key", "key.pem", "gone.yaml")
 
+	writeFile(t, "marked.yaml", projectManifest(append(contentHashLines(unitContent), "x-dkcp-review: draft")...))
+	add("sign: a unit that nobody has reviewed", no, CodeUnitsNotReviewed, "sign", "--key", "key.pem", "marked.yaml")
+
 	// Arguments and files to write.
 	add("sign: an envelope file inside a hashed unit", cannot, CodeOutputInHashedUnit, "sign", "--key", "key.pem", "--out", "docs/guide.md")
 	add("sign: an envelope file over the manifest", cannot, CodeUsage, "sign", "--key", "key.pem", "--out", "knowledge.yaml")
@@ -198,13 +258,13 @@ func TestExitCodeRule(t *testing.T) {
 	add("stats: a time that is none", cannot, CodePeriodInvalid, "stats", "--db", "empty.db", "--since", "soon")
 	add("stats: an argument it does not take", cannot, CodeUsage, "stats", "--db", "empty.db", "extra")
 
-	for _, command := range []string{"validate", "hash", "keygen", "sign", "verify", "query", "explain", "stats"} {
+	for _, command := range []string{"validate", "hash", "keygen", "sign", "verify", "query", "explain", "stats", "sync", "check", "accept", "init"} {
 		add(command+": a flag it does not have", cannot, CodeUsage, command, "--nope")
 	}
 
 	// jsonCommands print one JSON document with --json; the exit code and
 	// the code must be the same there.
-	jsonCommands := map[string]bool{"validate": true, "hash": true, "verify": true, "query": true, "stats": true}
+	jsonCommands := map[string]bool{"validate": true, "hash": true, "verify": true, "query": true, "stats": true, "sync": true, "check": true, "accept": true}
 	for _, tc := range rows {
 		t.Run(tc.name, func(t *testing.T) {
 			if tc.linked && !links {
@@ -256,7 +316,7 @@ func TestExitCodeRule(t *testing.T) {
 // command that can answer "no", and a command that cannot says so.
 func TestEveryHelpStatesTheExitCodeRule(t *testing.T) {
 	for command, answers := range map[string]bool{
-		"validate": true, "hash": true, "sign": true, "verify": true, "explain": true, "stats": true, "query": true, "keygen": false,
+		"validate": true, "hash": true, "sign": true, "verify": true, "explain": true, "stats": true, "query": true, "sync": true, "check": true, "accept": true, "init": true, "keygen": false,
 	} {
 		_, help, _ := run(t, "help", command)
 		if !strings.Contains(help, "exit codes:\n  0  ") || !strings.Contains(help, "\n  2  the command could not do what was asked") {

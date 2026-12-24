@@ -439,6 +439,33 @@ func TestNoCommandWritesAHostileValue(t *testing.T) {
 		{"query: a number", []string{"query", "--limit", raw, "deploy"}, false},
 		{"query: a flag it does not have", []string{"query", "--" + raw}, false},
 
+		{"sync: manifest text", []string{"sync", "text.yaml"}, false},
+		{"sync: a unit id", []string{"sync", "query.yaml"}, false},
+		{"sync: a file name", []string{"sync", hostile}, true},
+		{"sync: a manifest that does not exist", []string{"sync", raw + ".absent"}, false},
+		{"sync: a policy", []string{"sync", "--hashes", raw}, false},
+		{"sync: a flag it does not have", []string{"sync", "--" + raw}, false},
+		{"sync --write: a file name", []string{"sync", "--write", hostile}, true},
+
+		{"check: manifest text", []string{"check", "text.yaml"}, false},
+		{"check: a unit id, and file names that no unit has", []string{"check", "--include", "*", "--include", "*.absent", "--include", "*" + hostile[len(hostile)-1:], "query.yaml"}, false},
+		{"check: a file name", []string{"check", hostile}, true},
+		{"check: a pattern", []string{"check", "--include", raw + "["}, false},
+		{"check: a time", []string{"check", "--now", raw}, false},
+		{"check: a flag it does not have", []string{"check", "--" + raw}, false},
+
+		{"accept: manifest text", []string{"accept", "--manifest", "text.yaml", "guide"}, false},
+		{"accept: a unit id that is accepted", []string{"accept", "--dry-run", "--manifest", "query.yaml", hostile}, false},
+		{"accept: a unit id that does not exist", []string{"accept", raw}, false},
+		{"accept: a file name", []string{"accept", "--manifest", hostile, "guide"}, true},
+		{"accept: a flag it does not have", []string{"accept", "--" + raw}, false},
+
+		{"init: file names and headings", []string{"init", "--include", "**", "."}, false},
+		{"init: a project name", []string{"init", "--project", raw, "--include", "docs/**"}, false},
+		{"init: a directory", []string{"init", raw}, false},
+		{"init: a pattern", []string{"init", "--exclude", raw + "["}, false},
+		{"init: a flag it does not have", []string{"init", "--" + raw}, false},
+
 		{"explain: a code", []string{"explain", raw}, false},
 
 		{"stats: a database that does not exist", []string{"stats", "--db", raw + ".absent"}, false},
@@ -453,7 +480,7 @@ func TestNoCommandWritesAHostileValue(t *testing.T) {
 		{"mcp: a token file that does not exist", []string{"mcp", "--transport", "http", "--bearer-token-file", raw, "knowledge.yaml"}, false},
 		{"mcp: a flag it does not have", []string{"mcp", "--" + raw}, false},
 	}
-	jsonCommands := map[string]bool{"validate": true, "hash": true, "verify": true, "query": true, "stats": true}
+	jsonCommands := map[string]bool{"validate": true, "hash": true, "verify": true, "query": true, "stats": true, "sync": true, "check": true, "accept": true}
 	printed := 0
 	for _, tc := range rows {
 		t.Run(tc.name, func(t *testing.T) {

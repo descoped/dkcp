@@ -21,7 +21,7 @@
 //   - updated, the UTC date of the clock given, only when the run changed
 //     something else.
 //
-// validated is never written: it says that a person confirmed the content.
+// A sync never writes validated: it says that a person confirmed the content.
 // When a declared hash did not match, the content changed after it was
 // confirmed, and the unit gets the extension field x-dkcp-review with the
 // value "changed". A marker that is there is neither replaced nor removed;
@@ -32,6 +32,10 @@
 // new bytes. Nothing in this package writes a file. Every edit goes through
 // package yamledit, so comments, order, quoting and line endings stay, and a
 // second run on the result has nothing to change.
+//
+// NewAcceptance is the other half of the review marker. It plans the changes
+// that record that a person confirmed a unit: the marker goes and validated
+// gets the date. Nothing else in dkcp removes a marker.
 //
 // A signature over the manifest does not cover the new bytes. A manifest is
 // signed after it is synced.

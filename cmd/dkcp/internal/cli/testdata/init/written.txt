@@ -1,0 +1,1 @@
+shop/knowledge.yaml: written with 3 units, each marked x-dkcp-review: scaffold; read them and run "dkcp accept"

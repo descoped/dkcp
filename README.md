@@ -30,21 +30,29 @@ It implements the upstream format and does not fork it: a manifest written by dk
 
 | Command | What it does |
 |---|---|
+| `dkcp init [directory]` | Makes a first manifest from the documents of a directory, without a model. Every unit is marked as not reviewed. `--write` writes `knowledge.yaml`. |
 | `dkcp validate [file]` | Applies every static rule of the specification. `--strict` fails on a warning too. `--check-files` compares the manifest with the files in its directory: paths, content hashes, sizes. |
 | `dkcp query <question>` | Finds the units that answer a question, best first, and says why each matched. Filters, a token budget and explicit terms (`--term`) are flags. |
 | `dkcp hash <path>...` | Prints the content hash of files and directories. `--check [file]` verifies every `content_hash` a manifest declares. |
+| `dkcp sync [file]` | Compares the hashes, sizes and token estimates of a manifest with the files, and prints what is not up to date. `--write` writes it. |
+| `dkcp check [file]` | Fails when the manifest and the files disagree: a field that is not up to date, a missing file, a file no unit covers, a stale unit, a stale signature. For CI. `--strict` fails on an unreviewed unit too. |
+| `dkcp accept <unit>...` | Records that a person confirmed units: removes the review marker and sets `validated` to today. `--all` takes every unit with a marker. |
 | `dkcp keygen --algorithm <name> --out <file>` | Generates a signing key pair. |
-| `dkcp sign [file] --key <file>` | Writes the signature envelope `<file>.sig`. Refuses an invalid manifest and a stale `content_hash`. |
+| `dkcp sign [file] --key <file>` | Writes the signature envelope `<file>.sig`. Refuses an invalid manifest, a stale `content_hash` and a unit nobody has reviewed. |
 | `dkcp verify [file] --key <file>` | Verifies the signature envelope against the public keys given. |
 | `dkcp explain <code>` | Says what a diagnostic code means. |
 | `dkcp stats` | Shows usage statistics from the usage log. |
 | `dkcp mcp` | Serves a manifest's units to MCP clients. |
 
-The file defaults to `knowledge.yaml`; `dkcp query` takes another one with `--manifest`. Exit code 0 means yes, 1
+The file defaults to `knowledge.yaml`; `dkcp query` and `dkcp accept` take another one with `--manifest`. Exit code 0 means yes, 1
 means no (invalid, not verified, refused, no unit answers) and 2 means the command could not do what was asked.
-`validate`, `query`, `hash`, `verify` and `stats` print one JSON document with `--json`.
+`validate`, `query`, `hash`, `sync`, `check`, `accept`, `verify` and `stats` print one JSON document with `--json`.
 `dkcp help <command>` describes the flags and the output; [`docs/diagnostics.md`](docs/diagnostics.md) lists every
 code.
+
+A new project starts with `dkcp init --write`. Improve the fields, then confirm each unit with `dkcp accept`. After a
+change of a document, `dkcp sync --write` brings the manifest up to date and marks the unit until somebody accepts it
+again. `dkcp check` in CI finds what was forgotten. Sign last: a signature covers the bytes of the manifest.
 
 ## Layout
 

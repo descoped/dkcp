@@ -1,0 +1,12 @@
+knowledge.yaml: unit guide: content_hash: sha256:01d09d19c2139a46aebfb577780d123d7396e97201bc7ead210a2ebff8239dee -> sha256:7aaac83c8ab819a4253c4972d3f2f53ac1db8cd336a61b814ec9a099e6a597cf [content_changed]
+knowledge.yaml: unit guide: hints.size_bytes: (none) -> 24 [absent]
+knowledge.yaml: unit guide: hints.token_estimate: (none) -> 6 [absent]
+knowledge.yaml: unit guide: hints.token_estimate_method: (none) -> estimated [absent]
+knowledge.yaml: unit guide: x-dkcp-review: (none) -> changed [content_changed]
+knowledge.yaml: unit faq: hints.size_bytes: (none) -> 6 [absent]
+knowledge.yaml: unit faq: hints.token_estimate: (none) -> 2 [absent]
+knowledge.yaml: unit faq: hints.token_estimate_method: (none) -> estimated [absent]
+knowledge.yaml: root: hints.total_token_estimate: (none) -> 8 [absent]
+knowledge.yaml: root: hints.unit_count: (none) -> 2 [absent]
+knowledge.yaml: root: updated: (none) -> 2026-12-24 [manifest_changed]
+knowledge.yaml: 11 changes, not written; write with --write

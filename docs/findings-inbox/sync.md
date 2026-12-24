@@ -8,7 +8,8 @@ the proposed spec change and the vector that pins it.
 The vectors are in [`conformance/proposed/vectors/sync/sync.json`](../../conformance/proposed/vectors/sync/sync.json)
 (29 vectors, run by `TestConformanceProposedSync`). The tests are in `sync/*_test.go`.
 
-Every entry is **confirmed** in the sense of the register: a test here reproduces it.
+Every entry is **confirmed** in the sense of the register: a test here reproduces it. SY11 and SY12 come from the
+commands `accept` and `sync` and have no vector.
 
 ---
 
@@ -187,6 +188,32 @@ Everything below is a case these sentences leave open.
 - **Proposed spec change.** As T2.
 - **Vector.** `content-with-crlf`. Test: `TestCRLFContent`.
 
+### SY11. What `validated` confirms, and who may write it. Adds to SY1
+
+- **Evidence.** `validated` is the day "a human last confirmed the content was accurate" (`SPEC.md:1639`). The content is
+  not named, and neither is the act that lets a tool write the date.
+- **Why it matters.** `validated` and `content_hash` stand side by side and may be about different bytes: the person read
+  one version, and the hash is that of another. A tool that writes the date with every change makes it worthless.
+- **dkcp.** `dkcp accept` (`sync.NewAcceptance`) is the one place that writes `validated` and removes the marker. A person
+  names the units, or gives `--all` for those with a marker, and the command lists them. It refuses the whole run when
+  the content of one is not that of its declared hash, when the hash cannot be verified, or when there is no content.
+  It does not refresh the hash: a sync does, and the person then reads what is there. The `discovery` block that a draft
+  is written with goes too, when it still has exactly the values of the tool.
+- **Rule.** R3, as SY1.
+- **Proposed spec change.** "A tool MUST NOT write `validated` except on the instruction of a person, and MUST NOT write
+  it on a unit whose content does not match its `content_hash`."
+- **Tests.** `TestAcceptUnit`, `TestAcceptRefusals`, `TestCorpusAcceptChangesOnlyTheNamedUnit`.
+
+### SY12. A tool's change makes the signature file false. Relates to CL8
+
+- **Evidence.** The envelope covers the raw bytes of the manifest (§16.2a). Any change of a computed field breaks it, and
+  no sentence tells the tool that made the change to say so.
+- **Why it matters.** A reader cannot tell a forgotten signature from a changed manifest.
+- **dkcp.** `dkcp sync` and `dkcp accept` warn with `signature_stale` when there is a signature file, and leave it: the key
+  is not theirs. `dkcp check` compares the file with the manifest and calls a stale one drift.
+- **Proposed spec change.** "A tool that changes a signed manifest MUST say that the signature has to be made again."
+- **Tests.** `TestSyncWarnsAboutTheSignature`, `TestAcceptWarnsAboutTheSignature`, `TestSignature` in `drift`.
+
 ---
 
 ## Limits and order
@@ -215,3 +242,7 @@ Everything below is a case these sentences leave open.
 | `sync_total_incomplete` | info | SY6 |
 | `sync_total_not_computed` | warning | SY6 |
 | `sync_composition_not_synced` | info | SY7 |
+| `accept_refused` | the run | SY11 |
+| `accept_unit_unknown`, `accept_unit_repeated`, `accept_content_missing` | an acceptance | SY11 |
+| `accept_discovery_kept` | info | SY11 |
+| `signature_stale` | warning of a command that writes, error of a check | SY12 |

@@ -8,6 +8,7 @@ import (
 	"github.com/descoped/dkcp/diag"
 	"github.com/descoped/dkcp/document"
 	"github.com/descoped/dkcp/manifest"
+	"github.com/descoped/dkcp/sync"
 	"github.com/descoped/dkcp/validate"
 )
 
@@ -24,9 +25,9 @@ import (
 // a command that signs a manifest refuses one that does.
 const (
 	// ReviewMarker is the extension field that marks a unit.
-	ReviewMarker = "x-dkcp-review"
+	ReviewMarker = sync.ReviewField
 	// ReviewDraft is its value for a unit whose fields a model wrote.
-	ReviewDraft = "draft"
+	ReviewDraft = sync.ReviewDraft
 )
 
 // unitsIndent is the indent of the entries of the units list, as the writer

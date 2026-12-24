@@ -2,7 +2,8 @@
 
 Fixtures written by this project, in the formats of the upstream conformance suite, so that they can be offered
 upstream unchanged. Each one pins the resolution of a finding in [`docs/spec-findings.md`](../../docs/spec-findings.md)
-and names that finding.
+and names that finding. A finding about a command of a tool has no format here: a named Go test pins it, and the
+register says which findings those are.
 
 - Validation pairs: `fixtures/<family>/<name>.yaml` with `<name>.expected.json`, as in `conformance/upstream/fixtures/`.
 - Vector files: one JSON file per pure function, as in `conformance/upstream/vectors/`.

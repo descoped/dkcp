@@ -15,7 +15,7 @@ import (
 // person has confirmed since they, or the content, changed.
 const ReviewField = "x-dkcp-review"
 
-// The values of ReviewField. This package writes ReviewChanged only.
+// The values of ReviewField. A sync writes ReviewChanged only.
 const (
 	// ReviewScaffold: the fields come from file names and headings.
 	ReviewScaffold = "scaffold"

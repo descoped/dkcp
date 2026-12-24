@@ -1,0 +1,60 @@
+kcp_version: "0.34"
+project: shop
+version: 0.1.0
+units:
+  - id: readme
+    path: README.md
+    intent: What does Shop cover?
+    format: markdown
+    scope: global
+    audience:
+      - human
+      - agent
+    depends_on:
+      - docs-orders
+    x-dkcp-review: scaffold
+    content_hash:
+      algorithm: sha256
+      value: 80069a3e499727dd425a6694616c71e79cbbd4958d391b83a83e7f191f7e8953
+    hints:
+      size_bytes: 45
+      token_estimate: 12
+      token_estimate_method: estimated
+  - id: docs-orders
+    path: docs/orders.md
+    intent: How do I place an order?
+    format: markdown
+    scope: project
+    audience:
+      - human
+      - agent
+    depends_on:
+      - docs-returns
+    x-dkcp-review: scaffold
+    content_hash:
+      algorithm: sha256
+      value: 1db100d7e74776eeea938aed0067232f79294d85e2ea4c4031fe255ed5276d7a
+    hints:
+      size_bytes: 52
+      token_estimate: 13
+      token_estimate_method: estimated
+  - id: docs-returns
+    path: docs/returns.md
+    intent: When can I return something?
+    format: markdown
+    scope: project
+    audience:
+      - human
+      - agent
+    x-dkcp-review: scaffold
+    content_hash:
+      algorithm: sha256
+      value: a4a7ffb9b4e1546af6af24d4ff230e9453f958c66cf8969a926561ff5b466d34
+    hints:
+      size_bytes: 52
+      token_estimate: 13
+      token_estimate_method: estimated
+hints:
+  total_token_estimate: 38
+  unit_count: 3
+updated: "2026-12-24"

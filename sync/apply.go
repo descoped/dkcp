@@ -86,7 +86,11 @@ func (p *Plan) expected() any {
 			}
 			at = inner
 		}
-		at[c.path[len(c.path)-1]] = c.value
+		if last := c.path[len(c.path)-1]; c.remove {
+			delete(at, last)
+		} else {
+			at[last] = c.value
+		}
 	}
 	return root
 }

@@ -66,6 +66,9 @@ const (
 	// ReasonManifestChanged: another field of the manifest changes. It is
 	// the reason for "updated".
 	ReasonManifestChanged Reason = "manifest_changed"
+	// ReasonAccepted: a person confirmed the unit. It is the reason for
+	// every change of a unit that NewAcceptance plans.
+	ReasonAccepted Reason = "accepted"
 )
 
 // Change is one planned change of one field.
@@ -81,7 +84,8 @@ type Change struct {
 	// Old is the declared value as text, empty when there is none. A hash
 	// is written "sha256:4be1d6...".
 	Old string `json:"old"`
-	// New is the value that will be written.
+	// New is the value that will be written, empty when the field is
+	// removed, which only NewAcceptance plans.
 	New string `json:"new"`
 	// Reason says why.
 	Reason Reason `json:"reason"`
@@ -90,6 +94,8 @@ type Change struct {
 	// manifest. Apply uses them to check the result.
 	path  []string
 	value any
+	// remove is true when the field is taken out, and value is not used.
+	remove bool
 }
 
 // Plan is the changes of one run. It is immutable and safe for concurrent
@@ -116,12 +122,16 @@ func (p *Plan) Changes() []Change { return slices.Clone(p.changes) }
 // error is about its unit and did not stop the run.
 func (p *Plan) Diagnostics() []diag.Diagnostic { return slices.Clone(p.diags) }
 
-// planner is the state of one NewPlan.
+// planner is the state of one NewPlan or one NewAcceptance.
 type planner struct {
 	*Plan
 	opts  Options
 	m     *manifest.Manifest
 	found *diag.Collector
+	// nodes holds the YAML node of each unit of m, by the same index.
+	nodes []*document.Node
+	// today is the UTC date of the clock.
+	today string
 }
 
 // NewPlan compares the manifest in src with the files it describes and
@@ -137,14 +147,46 @@ type planner struct {
 // ctx bounds the time spent on files: the units not read when it ends are
 // reported like those a limit skipped. Every error is an *Error.
 func NewPlan(ctx context.Context, src []byte, opts Options) (*Plan, error) {
-	today := temporal.Day(opts.Now)
+	p, err := read(src, opts.Now)
+	if err != nil {
+		return nil, err
+	}
+	p.opts = opts
+	m := p.m
+	units := m.Units.Value()
+	contents, found := validate.Contents(m, validate.Options{
+		Root: opts.Root, ManifestPath: opts.ManifestPath, Context: ctx, Files: opts.Files, MaxDiagnostics: opts.MaxDiagnostics,
+	})
+	if contents == nil && len(units) > 0 {
+		return nil, &Error{Code: diag.RootUnusable, Diagnostics: found}
+	}
+
+	if opts.MaxDiagnostics > 0 {
+		p.found = diag.NewCollector(opts.MaxDiagnostics)
+	}
+	for _, d := range found {
+		p.found.Add(d)
+	}
+	estimates := make([]manifest.Opt[int64], len(units))
+	for i := range units {
+		estimates[i] = p.unit(i, &units[i], p.nodes[i], contents[i])
+	}
+	p.rootHints(estimates)
+	p.updated()
+	return p.finish(), nil
+}
+
+// read reads a manifest that is to be changed. It refuses one with an error
+// of the reading or the static rules, and one that cannot be edited.
+func read(src []byte, now time.Time) (*planner, error) {
+	today := temporal.Day(now)
 	if !today.Valid() {
 		return nil, &Error{Code: diag.SyncClockInvalid, Detail: "the clock is not set, or is outside the years 0000 to 9999"}
 	}
 	src = bytes.Clone(src)
 	m, ds := manifest.Parse(src, document.Limits{})
 	if m != nil {
-		ds = append(ds, validate.Validate(m, validate.Options{Now: opts.Now})...)
+		ds = append(ds, validate.Validate(m, validate.Options{Now: now})...)
 	}
 	if m == nil || diag.HasErrors(ds) {
 		return nil, &Error{Code: diag.SyncManifestInvalid, Diagnostics: ds}
@@ -166,35 +208,20 @@ func NewPlan(ctx context.Context, src []byte, opts Options) (*Plan, error) {
 	if err != nil {
 		return nil, &Error{Code: diag.SyncNotEditable, Err: err}
 	}
-	contents, found := validate.Contents(m, validate.Options{
-		Root: opts.Root, ManifestPath: opts.ManifestPath, Context: ctx, Files: opts.Files, MaxDiagnostics: opts.MaxDiagnostics,
-	})
-	if contents == nil && len(units) > 0 {
-		return nil, &Error{Code: diag.RootUnusable, Diagnostics: found}
-	}
-
-	limit := opts.MaxDiagnostics
-	if limit <= 0 {
-		limit = validate.DefaultMaxDiagnostics
-	}
-	p := &planner{
-		Plan:  &Plan{src: src, doc: doc, file: file, now: opts.Now},
-		opts:  opts,
+	return &planner{
+		Plan:  &Plan{src: src, doc: doc, file: file, now: now},
 		m:     m,
-		found: diag.NewCollector(limit),
-	}
-	for _, d := range found {
-		p.found.Add(d)
-	}
-	estimates := make([]manifest.Opt[int64], len(units))
-	for i := range units {
-		estimates[i] = p.unit(i, &units[i], nodes[i], contents[i])
-	}
-	p.rootHints(estimates)
-	p.updated(today.String())
+		found: diag.NewCollector(validate.DefaultMaxDiagnostics),
+		nodes: nodes,
+		today: today.String(),
+	}, nil
+}
+
+// finish returns the plan with its diagnostics in order.
+func (p *planner) finish() *Plan {
 	p.found.Sort()
 	p.diags = p.found.Diagnostics()
-	return p.Plan, nil
+	return p.Plan
 }
 
 // report adds a diagnostic about a field of a unit, or of the root when u
@@ -296,7 +323,8 @@ func (p *planner) rootHints(estimates []manifest.Opt[int64]) {
 
 // updated plans the root date, when the plan changes something else.
 // SPEC.md:208 defines it as the date "when this manifest was last modified".
-func (p *planner) updated(today string) {
+func (p *planner) updated() {
+	today := p.today
 	if len(p.changes) == 0 {
 		return
 	}

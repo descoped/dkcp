@@ -385,7 +385,7 @@ All notable changes to this project are recorded here. The format follows
   `hints.size_bytes`, `hints.token_estimate`, the root `hints.total_token_estimate` and `hints.unit_count`, and
   `updated` when something else changed. `NewPlan` lists the changes and `Plan.Apply` returns the new bytes; nothing is
   written to disk. Every other byte stays, and a second run changes nothing. All 27 hashes of the specification's own
-  manifest are reproduced. The `dkcp sync` command is not there yet.
+  manifest are reproduced.
 - `sync` never writes `validated`. A unit whose declared hash did not match is marked `x-dkcp-review: changed`; one
   whose marker has an unknown value is left as it is, so the mismatch stays visible. A
   measured token estimate is never overwritten. A unit whose file cannot be used, or that a limit left out, keeps its
@@ -469,3 +469,28 @@ All notable changes to this project are recorded here. The format follows
   and compositions with the reference tools. Every difference names the finding that explains it; an unclassified
   difference, and a classified one that no longer occurs, make the command fail.
 - Findings IR1 to IR5, and the proposed pairs `references/forward-reference` and `deprecated/without-successor`.
+- `dkcp sync`: prints what `sync` would change, one line for each field with the old and the new value, and exits
+  with 1 when there is something. `--write` replaces the file through a temporary file and a rename and keeps its
+  permission bits. Nothing is written over a file that changed in the meantime (`file_changed`), a read-only file
+  (`write_failed`) or a symbolic link to a file outside the directory (`link_leaves_directory`). A signature file that
+  the change makes stale gives the warning `signature_stale`.
+- `dkcp check`: reports where a manifest and its files disagree, for CI, and writes nothing. Everything `sync` would
+  change is an error, as are a unit path that names no file, a file that no unit covers (`unlisted_file`), a unit older
+  than its freshness policy allows (`unit_stale`), a reference to a unit that does not exist, and a signature file that
+  is missing, malformed or does not cover the manifest (`signature_stale`). A review marker is a warning
+  (`unit_not_reviewed`, `unit_content_changed`) and fails the check with `--strict` only. Exit code 2 means that a
+  limit ended the check before drift was found.
+- `drift`: the rules behind `dkcp check`, as a package of the core module.
+- `dkcp accept`: records that a person confirmed units. It removes the review marker, and the discovery block of a draft
+  when nobody changed it, and sets `validated` to today. Units are named, or `--all` takes every unit with a marker;
+  `--dry-run` lists them. All units are accepted or none: an id that no unit has, an id that two units have, and
+  content that is not that of the declared hash refuse the run (`accept_refused`).
+- `sync.NewAcceptance`: the changes of an acceptance, planned and applied as those of `sync.NewPlan`.
+- `dkcp init`: makes a first manifest from the documents of a directory, without a model. Ids come from the paths, intents
+  from the first headings, `depends_on` from the relative links, and every unit is marked `x-dkcp-review: scaffold`.
+  It prints the manifest, or writes it with `--write` and never over one that exists. `--include` and `--exclude` take
+  patterns with `**`. Directories of dependencies and build output, symbolic links and directories with a manifest of
+  their own are left out and listed. A `.gitignore` file is not read.
+- `scaffold`: the scan and the manifest behind `dkcp init`, as a package of the core module.
+- `dkcp sign` refuses a manifest with a unit that has a review marker (`units_not_reviewed`): a signature vouches for
+  every unit. `--allow-unreviewed` signs it all the same, with a warning.
