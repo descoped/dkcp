@@ -815,6 +815,8 @@ The second code review, of the tools:
 - The provider and the model are named with `--provider` and `--model`, or `DKCP_PROVIDER` and `DKCP_MODEL`; there is no
   default. `--dry-run` counts the calls and bytes and sends nothing, `--max-calls` bounds a run, and answers are cached
   outside the project.
+- A cached answer is given again only for the provider and the address that gave it, as a cached vector is. Before, a
+  second server with a model of the same name was not asked. Answers that were cached before are asked for once more.
 - A unit whose manifest speaks against sending it is held back, with the reasons; `--include-sensitive <unit>` names one
   to send all the same and lifts no denial.
 - A draft does not open a unit before a person accepts it (`draft_field_kept`), and a summary has every limit of its

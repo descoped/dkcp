@@ -406,6 +406,22 @@ func TestAuthorCache(t *testing.T) {
 	}
 }
 
+// Rule: the answer of one server is never given as that of another, also when
+// the model has the same name.
+func TestAuthorCacheIsOfOneServer(t *testing.T) {
+	model(t)
+	authorProject(t)
+	home, cache := os.Getenv("HOME"), os.Getenv("XDG_CACHE_HOME")
+	authored(t, ExitOK, "draft")
+	second := model(t)
+	for name, value := range map[string]string{"HOME": home, "XDG_CACHE_HOME": cache, "LocalAppData": cache} {
+		t.Setenv(name, value)
+	}
+	if doc := authored(t, ExitOK, "draft"); len(second.sent()) != 1 || doc.Units[0].Cached {
+		t.Errorf("%d calls to the second server, %+v", len(second.sent()), doc)
+	}
+}
+
 // Rule: content is read as the other commands read it, and what cannot be
 // read or is not what the manifest describes is not sent.
 func TestAuthorContent(t *testing.T) {

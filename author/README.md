@@ -65,7 +65,7 @@ others.
 | A model never grants: an answer with a field that grants or widens is refused whole, and the unit a draft offers has the drafted fields, the `discovery` block, the review marker and nothing else | `Fields` has none; `authority_field`; `round_trip` |
 | Every drafted unit carries `x-dkcp-review: draft` | `ReviewMarker`, `Draft.YAML`, `Draft.Parsed` |
 | What the manifest declares about a unit decides whether it may be sent; every operation asks, and a unit without a policy is not sent | `PolicyOf`, `MaySend` and `MaySummarize` in `policy.go`, `Unit.Policy`, `Client.IncludeSensitive` |
-| The same request costs nothing the second time. The cache key covers every input of the request digest: content, prompt, model, the project, the other units, the current fields and the request settings | `Cache` and `CacheKey` in `cache.go` |
+| The same request costs nothing the second time. The cache key covers the provider, its address and every input of the request digest: content, prompt, model, the project, the other units, the current fields and the request settings | `Cache` and `CacheKey` in `cache.go` |
 | A dry run counts the calls and bytes of a batch and sends nothing. It reads no key and needs none | `Config.DryRun`, `Client.DryRun`, `Client.Usage` |
 | A prompt has a version that is part of the request | `prompt.go`, `TestPromptPins` |
 

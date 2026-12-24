@@ -61,8 +61,8 @@ type Client struct {
 	mu       sync.Mutex
 	usage    Usage
 	provider io.Closer
-	// kind and baseURL say which provider this is, for the embeddings: a vector
-	// in the cache is of one provider, and Gemini is told what a text is for.
+	// kind and baseURL say which provider this is: what is in the cache is of
+	// one provider, and Gemini is told what an embedded text is for.
 	kind, baseURL string
 }
 
@@ -335,9 +335,10 @@ func (c *Client) run(ctx context.Context, p prompt, m material, accept func(raw 
 	if err != nil {
 		return fmt.Errorf("author: encode the %s request: %w", p.operation, err)
 	}
-	// The key holds the digest of the whole request, so everything the answer
-	// depends on is in it: the other units, the project, the current fields,
-	// the reasoning setting, the output limit and the way the schema is bound.
+	// The key holds the provider and the digest of the whole request, so
+	// everything the answer depends on is in it: the other units, the project,
+	// the current fields, the reasoning setting, the output limit and the way
+	// the schema is bound.
 	digest, err := llmclient.RequestDigest(req)
 	if err != nil {
 		return fmt.Errorf("author: digest of the %s request: %w", p.operation, err)
@@ -347,7 +348,7 @@ func (c *Client) run(ctx context.Context, p prompt, m material, accept func(raw 
 		PromptVersion: p.version,
 		Model:         c.Model,
 		ContentHash:   m.frame.SHA256,
-		Variant:       digest,
+		Variant:       c.variant(digest),
 	}
 	if c.Cache != nil {
 		if raw, ok := c.Cache.Get(key); ok && len(accept(raw)) == 0 {
@@ -390,7 +391,7 @@ func (c *Client) run(ctx context.Context, p prompt, m material, accept func(raw 
 }
 
 // request builds the request of one call. Everything that reaches the model
-// is in it, which is why its digest is the cache key's Variant.
+// is in it, which is why its digest is in the cache key's Variant.
 func (c *Client) request(p prompt, m material) (llmclient.LlmRequest, error) {
 	block, err := contextBlock(m.frame.Tag, m.facts)
 	if err != nil {

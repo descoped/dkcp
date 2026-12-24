@@ -2,8 +2,6 @@ package author
 
 import (
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
 	"encoding/json"
 	jsonv2 "encoding/json/v2"
 	"errors"
@@ -253,9 +251,7 @@ func (c *Client) embedKey(op Operation, text string) CacheKey {
 	if t := c.inputType(op); t != nil {
 		inputType = *t
 	}
-	source, _ := json.Marshal([]string{c.kind, c.baseURL, inputType})
-	sum := sha256.Sum256(source)
-	return CacheKey{Operation: op, PromptVersion: embedVersion, Model: c.EmbedModel, ContentHash: TextDigest(text), Variant: hex.EncodeToString(sum[:])}
+	return CacheKey{Operation: op, PromptVersion: embedVersion, Model: c.EmbedModel, ContentHash: TextDigest(text), Variant: c.variant(inputType)}
 }
 
 func decodeVector(raw []byte, v *Vector) error { return jsonv2.Unmarshal(raw, v) }
