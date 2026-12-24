@@ -234,6 +234,26 @@ var rules = map[Code]rule{
 	SignatureStale:      {severity: SeverityError},
 	SignatureNotChecked: {severity: SeverityWarning},
 
+	// codes_render.go
+	RenderTierFailed:            {severity: SeverityError},
+	RenderDecisionMismatch:      {severity: SeverityError},
+	RenderManifestInvalid:       {severity: SeverityError},
+	RenderCompositionUnresolved: {severity: SeverityError},
+	RenderOptionInvalid:         {severity: SeverityError},
+	RenderTooLarge:              {severity: SeverityError},
+	RenderHashBudgetExceeded:    {severity: SeverityError},
+	RenderCancelled:             {severity: SeverityError},
+	UnitTierBelowTrusted:        {severity: SeverityInfo},
+	UnitHashRequired:            {severity: SeverityInfo},
+	UnitDeprecated:              {severity: SeverityInfo},
+	UnitOutsideValidity:         {severity: SeverityInfo},
+	UnitValidityNotJudged:       {severity: SeverityInfo},
+	UnitSuperseded:              {severity: SeverityInfo},
+	UnitSensitivityNotCleared:   {severity: SeverityInfo},
+	UnitIncludeUnverified:       {severity: SeverityInfo},
+	UnitIncludeGrant:            {severity: SeverityInfo},
+	UnitHeldForReview:           {severity: SeverityInfo},
+
 	// codes_composition.go
 	CompositionCycle:             {severity: SeverityError},
 	CompositionTooDeep:           {severity: SeverityError},
