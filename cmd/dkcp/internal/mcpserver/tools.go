@@ -247,6 +247,8 @@ func (s *Server) handleSearch(ctx context.Context, req *mcp.CallToolRequest) (*m
 			MatchedAlias:        h.result.MatchedAlias,
 			SubstitutedFor:      h.result.SubstitutedFor,
 			Deprecated:          u.Deprecated,
+			IncludedFrom:        h.e.includedFrom(),
+			IncludeIntegrity:    h.e.includeIntegrity(),
 		}
 		if u.SummaryUnit != "" && s.gate.names(u.SummaryUnit) {
 			hit.SummaryUnit = &u.SummaryUnit
@@ -336,6 +338,9 @@ func (s *Server) handleGetUnit(ctx context.Context, req *mcp.CallToolRequest) (*
 		ContentHash:     HashInfo{Algorithm: sv.digest.Algorithm, Value: sv.digest.Value},
 		ContentVerified: contentVerified(sv.verified),
 		Deprecated:      u.Deprecated,
+
+		IncludedFrom:     sv.e.includedFrom(),
+		IncludeIntegrity: sv.e.includeIntegrity(),
 	}
 	var texts []string
 	if sv.alias != "" {

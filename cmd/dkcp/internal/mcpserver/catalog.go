@@ -226,6 +226,28 @@ type Unit struct {
 	// MIMEType is resolved from content_type, format and the file extension.
 	// Empty means text/plain.
 	MIMEType string
+	// Included says where a unit comes from that the manifest includes from
+	// another one (SPEC.md §3.11). It is nil for a unit the manifest declares
+	// itself.
+	Included *Included
+}
+
+// Included is the origin of a unit that a composition brought into the
+// manifest, and what follows from it. The catalog decides it, by the rule of
+// package trust; the server applies it.
+type Included struct {
+	// From is the manifest that declares the unit: its path relative to the
+	// directory of the composing manifest, as Unit.Path is.
+	From string
+	// Verified says that a manifest_hash fixed the bytes of every manifest on
+	// the way from the composing one.
+	Verified bool
+	// Tier is one of the Tier constants: how far the content is trusted. It
+	// is never above that of the composing manifest.
+	Tier string
+	// Refusal is the code why the content is never served, or empty. Read
+	// refuses the unit with the same code.
+	Refusal string
 }
 
 // UnitRef names one unit of one manifest.

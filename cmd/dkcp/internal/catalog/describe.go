@@ -7,14 +7,25 @@ import (
 	"time"
 
 	"github.com/descoped/dkcp/cmd/dkcp/internal/mcpserver"
+	"github.com/descoped/dkcp/compose"
 	"github.com/descoped/dkcp/manifest"
 	"github.com/descoped/dkcp/temporal"
 	"github.com/descoped/dkcp/trust"
 )
 
 // describe fills what the server reads once: the manifest and its units. Of
-// a manifest with the tier failed it takes the verdict and nothing else.
+// a manifest with the tier failed it takes the verdict and the ids, which Read
+// refuses, and nothing else.
 func (c *Catalog) describe(allowlist trust.Allowlist) {
+	written := c.model.Units.Value()
+	c.index = make(map[string]int, len(written))
+	for i := range written {
+		// The first unit with an id is the unit (SPEC.md §7).
+		id := written[i].ID.Or("")
+		if _, taken := c.index[id]; !taken && id != "" {
+			c.index[id] = i
+		}
+	}
 	c.desc.Trust.Tier = string(c.decision.Tier)
 	for _, r := range c.decision.Reasons {
 		c.desc.Trust.Reasons = append(c.desc.Trust.Reasons, string(r))
@@ -61,19 +72,12 @@ func (c *Catalog) describe(allowlist trust.Allowlist) {
 		c.desc.Federation = append(c.desc.Federation, entry)
 	}
 
-	// A client is told of these two as well. The other warnings are for the
+	// A client is told of this one as well. The other warnings are for the
 	// operator only: one can be about a unit that the server hides.
-	unresolved := func(code, field, message string) {
-		c.warn(code, "%s", message)
-		c.desc.Warnings = append(c.desc.Warnings, mcpserver.CatalogWarning{Code: code, Message: message, Field: field})
-	}
-	if Includes(m) {
-		unresolved(CodeCompositionNotResolved, "composition.includes", "the manifest includes others, which this server does not resolve: "+
-			"only the units the manifest declares itself are served")
-	}
 	if !m.Manifests.IsAbsent() {
-		unresolved(CodeFederationNotResolved, "manifests", "the manifest federates others, which this server does not load: "+
-			"only the units the manifest declares itself are served")
+		const message = "the manifest federates others, which this server does not load: only the units of this manifest are served"
+		c.warn(CodeFederationNotResolved, message)
+		c.desc.Warnings = append(c.desc.Warnings, mcpserver.CatalogWarning{Code: CodeFederationNotResolved, Message: message, Field: "manifests"})
 	}
 
 	units := m.EffectiveUnits()
@@ -104,20 +108,40 @@ func (c *Catalog) describe(allowlist trust.Allowlist) {
 		}
 		c.position[id] = len(c.engine)
 		c.engine = append(c.engine, u)
-		c.units = append(c.units, unitOf(m, &u))
+		unit := unitOf(m, &u)
+		unit.Included = c.includedUnit(id, &u)
+		c.units = append(c.units, unit)
 		if n := u.Hints.Value().TokenEstimate.Or(0); n > 0 {
 			c.tokens += int(n)
 		}
 	}
 }
 
-// Includes reports whether the composed manifest can have units that this one
-// does not declare (SPEC.md §3.11). Overrides and excludes change included
-// units only: local units are merged last and win. A block that cannot be read
-// counts.
-func Includes(m *manifest.Manifest) bool {
-	includes := m.Composition.Value().Includes
-	return m.Composition.IsInvalid() || includes.IsInvalid() || len(includes.Value())+includes.Dropped() > 0
+// includedUnit is the origin of a unit that another manifest declares, with
+// what package trust says about it, or nil for a unit of the manifest itself.
+func (c *Catalog) includedUnit(id string, u *manifest.Unit) *mcpserver.Included {
+	from, ok := c.provenance(id)
+	if !ok {
+		return nil
+	}
+	verified := from.Integrity == compose.Verified
+	refusal, _ := c.decision.IncludedRefusal(u, verified)
+	return &mcpserver.Included{
+		From:     c.composed.IncludedFrom(c.index[id]),
+		Verified: verified,
+		Tier:     string(c.decision.IncludedTier(verified)),
+		Refusal:  refusal,
+	}
+}
+
+// provenance is where the unit with the id comes from. ok is false for a unit
+// that the manifest declares itself.
+func (c *Catalog) provenance(id string) (from compose.Provenance, ok bool) {
+	i, known := c.index[id]
+	if c.composed == nil || !known || !c.composed.Units[i].Included {
+		return compose.Provenance{}, false
+	}
+	return c.composed.Units[i], true
 }
 
 // unitOf returns the unit as the server's gate reads it, with the root

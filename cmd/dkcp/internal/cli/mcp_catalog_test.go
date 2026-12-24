@@ -109,11 +109,11 @@ func TestMCPOriginForms(t *testing.T) {
 	}
 }
 
-// TestMCPWarnsWhatIsNotServed: a composition is named at the start.
+// TestMCPWarnsWhatIsNotServed: a federation is named at the start.
 func TestMCPWarnsWhatIsNotServed(t *testing.T) {
-	path, _ := manifestTree(t, strings.Replace(servedManifest, "units:", "composition:\n  includes:\n    - source: ./base.yaml\nunits:", 1))
+	path, _ := manifestTree(t, strings.Replace(servedManifest, "units:", "manifests:\n  - {id: other, url: \"https://example.org/knowledge.yaml\"}\nunits:", 1))
 	code, _, errOut := runSession(t, 3, "mcp", path)
-	if code != ExitOK || !strings.Contains(errOut, "dkcp mcp: warning: ") || !strings.HasSuffix(errOut, " ["+catalog.CodeCompositionNotResolved+"]\n") {
+	if code != ExitOK || !strings.Contains(errOut, "dkcp mcp: warning: ") || !strings.HasSuffix(errOut, " ["+catalog.CodeFederationNotResolved+"]\n") {
 		t.Errorf("code %d, stderr %q", code, errOut)
 	}
 }

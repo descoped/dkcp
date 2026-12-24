@@ -268,9 +268,9 @@ func TestAllowlistOfTheOperator(t *testing.T) {
 	}
 }
 
-// TestCompositionAndFederationAreNamed: the manifest's own units are served,
-// and the operator and the client are told what is not.
-func TestCompositionAndFederationAreNamed(t *testing.T) {
+// TestFederationIsNamed: the units of the manifest are served, and the
+// operator and the client are told that those of a federated one are not.
+func TestFederationIsNamed(t *testing.T) {
 	dir := writeTree(t, map[string]string{
 		"knowledge.yaml": "kcp_version: \"0.34\"\nproject: catalog-test\nversion: 1.0.0\nupdated: \"2026-06-01\"\n" +
 			"composition:\n  includes:\n    - source: ./base/knowledge.yaml\n" +
@@ -287,19 +287,12 @@ func TestCompositionAndFederationAreNamed(t *testing.T) {
 	for _, w := range c.Warnings() {
 		codes = append(codes, w.Code)
 	}
-	want := []string{CodeCompositionNotResolved, CodeFederationNotResolved}
+	want := []string{CodeFederationNotResolved}
 	if !reflect.DeepEqual(codes, want) {
 		t.Errorf("warnings %v, want %v", codes, want)
 	}
-	// Without an include nothing is missing: an exclude changes included units.
-	without := open(t, writeTree(t, map[string]string{
-		"knowledge.yaml": "composition:\n  excludes: [own]\n" + head + unitYAML("own", "own.md"),
-	}), options())
-	if ws := without.Warnings(); len(ws) != 0 || len(without.units) != 1 {
-		t.Errorf("a composition without includes: %+v, %d units", ws, len(without.units))
-	}
 	cs := overMemory(t, newServer(t, c, mcpserver.Config{}))
-	if got := listed(t, cs); !reflect.DeepEqual(got, []string{"own"}) {
+	if got := listed(t, cs); !reflect.DeepEqual(got, []string{"included", "own"}) {
 		t.Errorf("listed %v", got)
 	}
 	var list mcpserver.ManifestsOutput
@@ -313,12 +306,11 @@ func TestCompositionAndFederationAreNamed(t *testing.T) {
 	if got := warned(list.Warnings); !reflect.DeepEqual(got, want) {
 		t.Errorf("list_manifests warns %v, want %v", got, want)
 	}
-	// A search looks at this manifest only, unless it asks for others; a
-	// composition is part of this manifest.
+	// A search looks at this manifest only, unless it asks for others.
 	var found mcpserver.SearchOutput
 	call(t, cs, mcpserver.ToolSearch, map[string]any{"query": "handbook"}, &found)
-	if got := warned(found.Warnings); !reflect.DeepEqual(got, want[:1]) {
-		t.Errorf("search_knowledge warns %v, want %v", got, want[:1])
+	if len(found.Warnings) != 0 {
+		t.Errorf("search_knowledge warns %+v", found.Warnings)
 	}
 }
 

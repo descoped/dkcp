@@ -114,6 +114,9 @@ func (s *Server) unitResource(e *entry) *mcp.Resource {
 	if u.Deprecated {
 		lines = append(lines, "Deprecated: true")
 	}
+	if from := e.includedFrom(); from != "" {
+		lines = append(lines, "Included from: "+clean(from, 200))
+	}
 
 	return &mcp.Resource{
 		URI:         e.uri,
@@ -122,8 +125,18 @@ func (s *Server) unitResource(e *entry) *mcp.Resource {
 		Description: strings.Join(lines, "\n"),
 		MIMEType:    mimeOf(u),
 		Annotations: &mcp.Annotations{Audience: audienceRoles(u.Audience), Priority: scopePriority(u.Scope)},
-		Meta:        mcp.Meta{metaPrefix + "trust_tier": e.trustTier()},
+		Meta:        includeMeta(e, mcp.Meta{metaPrefix + "trust_tier": e.trustTier()}),
 	}
+}
+
+// includeMeta adds the origin of an included unit to the _meta of its
+// resource and returns it.
+func includeMeta(e *entry, meta mcp.Meta) mcp.Meta {
+	if from := e.includedFrom(); from != "" {
+		meta[metaPrefix+"included_from"] = from
+		meta[metaPrefix+"include_integrity"] = e.includeIntegrity()
+	}
+	return meta
 }
 
 // joinClean joins a list of manifest strings for a description, bounded in
@@ -224,6 +237,8 @@ type indexUnit struct {
 	ContentHash         *HashInfo     `json:"content_hash,omitempty"`
 	URI                 string        `json:"uri,omitempty"`
 	SourceManifest      string        `json:"source_manifest,omitempty"`
+	IncludedFrom        string        `json:"included_from,omitempty"`
+	IncludeIntegrity    string        `json:"include_integrity,omitempty"`
 	TrustTier           string        `json:"trust_tier"`
 	RequiresAttestation bool          `json:"requires_attestation,omitempty"`
 	ContentRefusal      string        `json:"content_refusal,omitempty"`
@@ -291,6 +306,8 @@ func (s *Server) readIndex(ctx context.Context, req *mcp.ReadResourceRequest) (*
 			Temporal:            s.temporalFor(u.Temporal),
 			URI:                 l.e.uri,
 			SourceManifest:      l.e.ref.Manifest,
+			IncludedFrom:        l.e.includedFrom(),
+			IncludeIntegrity:    l.e.includeIntegrity(),
 			TrustTier:           l.e.trustTier(),
 			RequiresAttestation: l.v.needsAttestation,
 		}
@@ -359,12 +376,12 @@ func (s *Server) readUnit(ctx context.Context, req *mcp.ReadResourceRequest) (*m
 	contents := &mcp.ResourceContents{
 		URI:      uri,
 		MIMEType: sv.mime,
-		Meta: mcp.Meta{
+		Meta: includeMeta(sv.e, mcp.Meta{
 			metaPrefix + "unit_id":          sv.e.unit.ID,
 			metaPrefix + "content_hash":     sv.digest.Algorithm + ":" + sv.digest.Value,
 			metaPrefix + "content_verified": contentVerified(sv.verified),
 			metaPrefix + "trust_tier":       sv.e.trustTier(),
-		},
+		}),
 	}
 	if len(sv.warnings) > 0 {
 		contents.Meta[metaPrefix+"warnings"] = sv.warnings

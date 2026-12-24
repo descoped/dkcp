@@ -79,7 +79,7 @@ func (c *Catalog) search(req mcpserver.SearchRequest) (mcpserver.SearchResponse,
 		q.Scorer = scorer
 	}
 
-	resp := c.index(req.Candidates).Run(q)
+	resp := c.indexOf(req.Candidates).Run(q)
 	if resp.Error != nil {
 		return none, &mcpserver.Error{Code: resp.Error.Code, Message: resp.Error.Message}
 	}
@@ -108,12 +108,6 @@ func (c *Catalog) search(req mcpserver.SearchRequest) (mcpserver.SearchResponse,
 		}
 		out.Warnings = append(out.Warnings, warning)
 	}
-	// An answer that can miss a unit says so, as that of dkcp query does.
-	for _, w := range c.desc.Warnings {
-		if w.Code == CodeCompositionNotResolved {
-			out.Warnings = append(out.Warnings, w)
-		}
-	}
 	return out, nil
 }
 
@@ -137,9 +131,9 @@ type indexCache struct {
 	byKey map[string]*query.Index
 }
 
-// index returns the query index of the candidates. A candidate that is no
+// indexOf returns the query index of the candidates. A candidate that is no
 // unit of the catalog is ignored.
-func (c *Catalog) index(candidates []mcpserver.UnitRef) *query.Index {
+func (c *Catalog) indexOf(candidates []mcpserver.UnitRef) *query.Index {
 	set := make([]byte, (len(c.engine)+7)/8)
 	for _, ref := range candidates {
 		if i, ok := c.position[ref.Unit]; ok && ref.Manifest == "" {

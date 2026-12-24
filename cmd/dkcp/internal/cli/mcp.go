@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/descoped/dkcp/cmd/dkcp/internal/catalog"
+	"github.com/descoped/dkcp/cmd/dkcp/internal/composed"
 	"github.com/descoped/dkcp/cmd/dkcp/internal/mcpserver"
 	"github.com/descoped/dkcp/cmd/dkcp/internal/terms"
 	"github.com/descoped/dkcp/cmd/dkcp/internal/usage"
@@ -79,6 +80,7 @@ func mcpCommand() *Command {
 func runMCP(app *App, fs *flag.FlagSet, args []string) int {
 	var (
 		manifest    = fs.String("manifest", "", "path of the manifest to serve (default \""+defaultManifest+"\")")
+		rootDir     = fs.String("root", "", "the directory that holds the manifest and the manifests it includes (default: the directory of the manifest). An include outside it is refused")
 		transport   = fs.String("transport", "stdio", "transport: stdio or http")
 		listen      = fs.String("listen", "", "address of the HTTP transport, host:port (default \""+mcpserver.DefaultListen+"\")")
 		port        = fs.Int("port", 0, "port of the HTTP transport on 127.0.0.1; short for --listen 127.0.0.1:<port>")
@@ -147,7 +149,7 @@ func runMCP(app *App, fs *flag.FlagSet, args []string) int {
 	given := setFlags(fs)
 	// An empty value is most likely a variable that is not set. Reading it as
 	// "not given" would trust something else than the operator asked for.
-	for _, name := range []string{"allowlist", "origin"} {
+	for _, name := range []string{"allowlist", "origin", "root"} {
 		if given[name] && fs.Lookup(name).Value.String() == "" {
 			return usageError("--%s is empty", name)
 		}
@@ -196,6 +198,7 @@ func runMCP(app *App, fs *flag.FlagSet, args []string) int {
 		}
 	}()
 	opts := catalog.Options{
+		Root:               *rootDir,
 		Allowlist:          *allowlist,
 		Origin:             originFlag(*origin).Value,
 		AllowDerivedOrigin: *derived,
@@ -262,6 +265,10 @@ func startFailure(app *App, err error) int {
 		case mcpserver.CodeManifestRefused, mcpserver.CodeManifestUntrusted,
 			catalog.CodeManifestInvalid, string(diag.TooLarge):
 			r.exit = ExitFindings
+		default:
+			if composed.Forbids(start.Code) {
+				r.exit = ExitFindings
+			}
 		}
 	}
 	return app.fail("mcp", false, r)
