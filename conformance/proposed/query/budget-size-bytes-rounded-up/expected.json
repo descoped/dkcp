@@ -13,19 +13,16 @@
     }
   ],
   "budget_exact": true,
+  "budget_used": 250,
+  "warnings": [],
   "_finding": [
     "Q4"
   ],
   "_derivation": [
     "No terms: every unit matches with score 0; the walk is in declaration order.",
-    "Budget 250: alpha has size_bytes 1001 and no token_estimate; 1001 / 4 = 250.25, rounded up to 251, does not fit, skipped. bravo has size_bytes 1000; 1000 / 4 = 250, fits, 0 left.",
+    "Budget 250: the request asks to count size_bytes where a unit has no token_estimate. alpha has size_bytes 1001 and no token_estimate; 1001 / 4 = 250.25, rounded up to 251, does not fit, skipped. bravo has size_bytes 1000; 1000 / 4 = 250, fits, 0 left.",
     "Both costs come from a declared size, so budget_exact is true."
   ],
-  "_spec_differs": [
-    {
-      "line": "SPEC.md:4154-4155",
-      "quote": "Units without `hints.token_estimate` are treated as having an estimate of 0 — they are always included, since their cost is unknown and presumed small.",
-      "difference": "By the spec both units cost 0 and both are returned. Finding Q4 uses the declared size_bytes before falling back to 0."
-    }
-  ]
+  "_open": true,
+  "_note": "on_missing_estimate is not a field of SPEC §15.2. Without it both units cost 0 and both are returned (SPEC.md:4154-4155; case budget-size-bytes-is-not-an-estimate). Until the review of the query package this case had no on_missing_estimate and pinned size_bytes / 4 as the default; the text is clear, so the default follows it, and the count by bytes is a value the caller asks for."
 }

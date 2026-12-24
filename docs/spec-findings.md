@@ -275,7 +275,7 @@ rewriting them.
   prefixes. dkcp implements both as scorers and measures them with `dkcp eval` on real manifests; the
   numbers go to the spec discussion.
 - **Fixture.** A query fixture family (C1 below), starting with the corrected examples.
-- **State: confirmed in code** (`query`; 167 cases in `conformance/proposed/query/`, of which 104 pass and 63 are
+- **State: confirmed in code** (`query`; 176 cases in `conformance/proposed/query/`, of which 106 pass and 70 are
   open and agree). The table is implemented as recommended: one award per term and field, `id`, `path` and
   `aliases` one field, at most 9 points per term, a term matched whole. The worked examples by this table, on
   the manifests the interoperability harness reconstructed (`TestSpecWorkedExamples`): §15.10.1 gives the printed
@@ -334,10 +334,17 @@ rewriting them.
   - **Simple folding, not full.** Simple folding maps one code point to one, so the sharp s stays a sharp s and
     does not match `ss`, and offsets in the folded text are offsets in the original. The final sigma folds to the
     sigma, which the reference tools do not do (`probe-case-folding/sigma`).
+  - **Form C has no limit on marks.** Libraries also offer "stream-safe" text (UAX #15), which puts U+034F after 30
+    combining marks in a row. That is not Form C, and the place of the U+034F depends on what stands before the
+    marks, so a field no longer contains a term that is in it. dkcp composes without that limit (vectors
+    `forty-marks-in-a-row`, `composes-across-thirty-marks`).
+  - **The folding is the C and S mappings of `CaseFolding.txt`,** all 1512 (`TestFoldRuneIsCaseFolding`). An orbit
+    of `unicode.SimpleFold` is the same relation, but its smallest member is not always the folding: U+FB05 folds
+    to U+FB06, and a capital Cherokee letter folds to itself.
   - **The Unicode version matters and is not stated.** Two implementations on different versions of the Unicode
     tables fold and compose new characters differently. dkcp uses Unicode 17.0.0 for both steps.
   - **One normal form for matching and for "the same trigger".** The form lives in one leaf package
-    (`internal/textform`; 35 vectors in `conformance/proposed/vectors/normal-form.json`, derived by hand), and both
+    (`internal/textform`; 39 vectors in `conformance/proposed/vectors/normal-form.json`, derived by hand), and both
     the query and `manifest.TriggerKey` call it. Two triggers of a unit are the same trigger exactly when they are
     equal in it (A2, P8), so two triggers with one key match the same terms, and two triggers with different keys
     are told apart by one of them used as a term (`TestTriggersWithOneKeyMatchTheSameTerms`). With case folding
@@ -365,7 +372,7 @@ rewriting them.
 
 ### Q4. A unit with no estimate costs nothing under a budget (priority 1)
 
-- **Evidence.** `:4154`: units without `token_estimate` "are always included, since their cost is unknown and
+- **Evidence.** `:4154-4155`: units without `token_estimate` "are always included, since their cost is unknown and
   presumed small".
 - **Analysis (R3).** A budget exists to protect a context window. Unknown cost presumed small is the fail-open
   choice: a 300-page PDF with no estimate passes every budget.
@@ -373,14 +380,28 @@ rewriting them.
   otherwise it is taken after all estimated units and the response carries `budget_exact: false`. A request field
   `on_missing_estimate: include | exclude` (default `include`, for compatibility) lets a strict caller exclude.
   Validators warn on a missing estimate. A maintained manifest has one on every unit, so the case disappears.
-- **dkcp until then.** Costs 0 as the spec says, uses `size_bytes / 4` when declared, sets
-  `budget_exact: false`, and offers the strict option. `dkcp sync` writes an estimate on every unit.
-- **State: confirmed in code** (`query`; cases `budget-no-estimate-costs-zero`, `budget-size-bytes-rounded-up`,
+- **The text is clear, so the default follows it.** The paragraph at `:4154-4155` belongs to the algorithm that
+  `:4145` makes a MUST, and it speaks of `hints.token_estimate` alone. Nothing normative contradicts it: `:4078`
+  defines the budget as the "maximum total `hints.token_estimate`" of the results, step 2a at `:4149` tests
+  `hints.token_estimate`, `:2581` defines `size_bytes` with no conversion to tokens, and no upstream fixture has a
+  budget. RFC-0007 says the same (its lines 141-142). `:4152` ("stop when the budget is exhausted") is in conflict
+  about where the walk ends, not about what a unit costs. The recommendation above is therefore a change of the
+  spec, and dkcp does not apply it unasked.
+- **dkcp until then.** A unit without `token_estimate` costs 0 and is included, also when it declares `size_bytes`.
+  The response says so: `budget_exact: false`, and the warning `budget_estimate_missing`, which names the units, so
+  the caller knows that the budget may be exceeded. Two values of `on_missing_estimate` give more: `size_bytes`
+  counts `size_bytes / 4` where there is no estimate, and `exclude` does the same and leaves out a unit that has
+  neither. `dkcp sync` writes an estimate on every unit.
+- **State: confirmed in code** (`query`; cases `budget-no-estimate-costs-zero`,
+  `budget-size-bytes-is-not-an-estimate`, `budget-size-bytes-rounded-up` (open),
   `budget-token-estimate-before-size-bytes`, `budget-missing-estimate-excluded`, `budget-negative-estimate`).
   - `size_bytes / 4` is rounded up, so a file of 1 byte costs 1 token and not 0.
   - "Taken after all estimated units" needs no rule: a unit of cost 0 always fits and uses nothing, so where in
     the walk it is taken cannot change which units are returned.
-  - `on_missing_estimate: exclude` leaves the unit out with the code `estimate_missing`.
+  - `on_missing_estimate: exclude` leaves a unit with neither figure out with the code `estimate_missing`.
+  - **Correction.** Until the review of the package dkcp counted `size_bytes / 4` by default, and the case
+    `budget-size-bytes-rounded-up` pinned that without being marked open. A request of the spec's own fields then
+    left out a unit that the spec always includes.
   - **A negative figure is not a cost.** `token_estimate: -500` taken as written adds 500 to the budget. It reads
     as not declared: cost 0 and `budget_exact: false`. The spec should require a non-negative integer.
   - The response also carries `budget_used`, the summed cost of the results; with `budget_exact: false` it is a
@@ -606,6 +627,21 @@ rewriting them.
   word boundaries of the entry, after the normalisation of §15.4. A word is a longest run of letters, digits and
   combining marks; each character of a script written without spaces is a word of its own." Until the spec says
   so, it is the rule of `guarded` only.
+- **A `not_for` that cannot be read** (not a list, or a list with an entry that is no text, such as the mapping
+  `Frontend: login flows` without quotes). The spec is silent: `:3443-3444` excludes a strict unit when an entry
+  "matches", and `:3460-3461` forbids to ignore `not_for` silently. Whether such an entry matches cannot be known.
+  dkcp's choice, for a request with terms and a unit where no entry that can be read matches:
+  - A strict unit is left out, with the code `not_for_unreadable`. Its author asked that a match excludes, so the
+    unknown answer is the one that denies (R3).
+  - Any other unit is returned at its score, and the response has the warning `not_for_unreadable`, which names it.
+    The unit would have been returned with a match too.
+  - The `not_for` of the manifest gives the same warning.
+
+  A `not_for_strict` that is not a boolean is undeclared by `:150-151`, so the unit is not strict; the response says
+  so with the warning `wrong_type` when it made a difference. Cases `not-for-strict-unreadable` and
+  `not-for-unreadable-warning` (open). Proposed sentence for §4.20: "A `not_for` value, or an entry of it, that is
+  not a string cannot be evaluated. When a query has terms, a unit with `not_for_strict: true` and such a value MUST
+  be excluded; for any other unit the response SHOULD carry a warning."
 - **A root-level match** changes no unit (`:4401-4404`). The spec names no field for the signal it describes;
   dkcp returns the warning `manifest_not_for_match` (`not-for-root-warning`, open).
 
@@ -633,16 +669,21 @@ rewriting them.
     `include_all_temporal` win silently.
   - **The other request errors.** The spec has the one code. A request that is wrong in another way is refused,
     one code per cause, because ignoring the value answers another question than the one asked:
-    `request_invalid` (not a request object, or a field that is not known: `sensitivty_max: public` must not be a
-    ceiling that is silently off), `now_missing`, `too_many_terms`, `term_too_long`, `term_invalid`,
+    `request_invalid` (not a request object; a field that is not known: `sensitivty_max: public` must not be a
+    ceiling that is silently off; a field of text that is written and empty: `sensitivity_max: ""` must not be one
+    either; a null entry in a list), `now_missing`, `now_invalid` (a clock whose UTC date is outside the years 0000
+    to 9999), `too_many_terms`, `term_too_long`, `term_invalid`,
     `scorer_unknown`, `sensitivity_max_unknown`, `max_token_budget_negative`, `limit_negative`,
     `on_missing_estimate_unknown`, `too_many_capabilities`, `federation_scope_unknown`, `as_of_invalid`,
     `manifest_missing`. Cases `error-*` (open).
   - **Warnings**, each with a code: `federation_scope_local` (`:4212-4213` forbids an error for
     `federation_scope: declared` without federation, not a warning), `manifest_not_for_match`,
-    `temporal_superseded_cycle`, `unit_id_missing`, `duplicate_unit_id`. A warning is a `diag.Diagnostic`, and all
-    five codes are declared in `diag/codes.go` (`TestWarningCodesAreDeclaredInDiag`); the codes of a refused
-    request are declared on `query.Error`.
+    `temporal_superseded_cycle`, `unit_id_missing`, `duplicate_unit_id`. Four more say that a rule could not judge
+    a unit it let through: `budget_estimate_missing` (Q4), `not_for_unreadable` (Q9), `validity_unreadable` (a unit
+    returned under `include_all_temporal` whose window cannot be read; `:4457-4459` wants audit tooling to see the
+    window, and there is none to show; case `temporal-include-all-unreadable-window`) and `wrong_type` (E9). A
+    warning is a `diag.Diagnostic`, and all nine codes are declared in `diag/codes.go`
+    (`TestWarningCodesAreDeclaredInDiag`); the codes of a refused request are declared on `query.Error`.
 
 ### Q11. Editorial (priority 3)
 
@@ -652,8 +693,8 @@ rewriting them.
 - **State: confirmed in code** (`query`; cases `filter-capabilities-*`). A bare value and the same value with
   the prefix `tool:` are one capability; any other prefix is part of the value. A `has_capabilities` that is set
   and empty is an agent with no capabilities and filters; one that is absent does not filter. A
-  `requires_capabilities` of the wrong type fails every capability filter (R3,
-  `filter-capabilities-wrong-type`).
+  `requires_capabilities` of the wrong type, or with one entry that cannot be read, fails every capability filter
+  (R3, `filter-capabilities-wrong-type`, `filter-capabilities-entry-unreadable`): what is required is not known.
 
 ### Q13. The strict `not_for` example excludes the unit from its own subject (priority 2, new)
 
@@ -720,19 +761,19 @@ Points that Q1 to Q12 do not cover, each decided in `query` and pinned by a test
 | # | Question | Resolution in dkcp | Proposed spec change |
 |---|---|---|---|
 | E1 | Which sensitivity a ceiling is compared with when a unit has a `visibility` block (adds to Q8) | `visibility.default` first, as Q8 now states; `manifest.SensitivityForCeiling` | §15.2 names the order; the request gains `environment` and `agent_role` |
-| E2 | What a wrong request gets | Read strictly, refused with one code per cause, before the manifest is looked at (Q10) | A registry of request error codes |
+| E2 | What a wrong request gets | Read strictly, refused with one code per cause, before the manifest is looked at (Q10). In JSON an empty text is refused; in the Go API `""` is "not set" | A registry of request error codes |
 | E3 | `federation_scope: declared` in an engine without federation | Answered locally, as `:4212-4213` requires, with the warning `federation_scope_local` | Say that the response should tell the caller |
 | E4 | Whether an `as_of` instant that falls on today conflicts with `include_all_temporal` | It does; only the date of today is the default `as_of`, by `:4085` and `:4765` (Q7; `error-temporal-conflict-instant-of-today` and `temporal-as-of-datetime-today-conflict`, open) | `:4463` says "a non-default `as_of`", and §15.13 says that an `as_of` with a time is never the default |
 | E5 | Filters on `kind` and `format` | Request fields `kind` and `format`, codes `kind` and `format`. **dkcp extensions: the spec defines neither.** A request without them is answered exactly as the spec's request (`TestRequestWithoutExtensionsIsTheSpecRequest`) | None proposed; an MCP tool that lists units by kind needs them |
-| E6 | The strict option of Q4 | `on_missing_estimate: exclude`, code `estimate_missing` | As Q4 |
+| E6 | The options of Q4 | `on_missing_estimate`: `include` (the text), `size_bytes`, or `exclude` with the code `estimate_missing` | As Q4 |
 | E7 | Which summary may stand in, and what it carries (adds to Q5) | Never past a filter; the original's score, reasons and caution | As Q5 |
 | E8 | A `superseded_by` cycle at query time (adds to Q6) | The entry that closes the cycle is ignored; warning `temporal_superseded_cycle` | Name the recovery (R1) |
-| E9 | Limiting fields of a wrong type (R3 applied) | One table, `manifest.LimitingFields`: unknown sensitivity, never active, an age limit of 0 days, a capability nobody has; a cost of the wrong type or below 0 is not declared | State the rule once (R3) |
+| E9 | Limiting fields of a wrong type (R3 applied) | One table, `manifest.LimitingFields`: unknown sensitivity, never active, an age limit of 0 days, a capability nobody has, also for one unreadable entry; a cost of the wrong type or below 0 is not declared. A field that does not limit (`deprecated`, `scope`, `kind`, `not_for_strict`, `superseded_by`, `depends_on`) counts as not declared, with the warning `wrong_type` when the request made the query read it. A unit whose `path` was refused is left out as `path_invalid` | State the rule once (R3) |
 | E10 | Units without an id, and a later unit with an id already used | Neither is a unit for a query (P5); one warning per kind with the count, not one per unit | As P5 |
 | E11 | Who applies the trigger limits (P8) | The consumer: `Unit.EffectiveTriggers`, each trigger cut to 60 code points, an empty and a repeated one left out, then the first 20; a term that only the 21st remaining trigger or the 61st character has does not match. "Repeated" is decided in the normal form a term is matched in (Q2), so the two rules cannot disagree (`score-trigger-repeated`, `score-trigger-empty`, `score-trigger-repeated-normal-form`, open with A2). The reference tools match the 21st trigger and the 61st character | As P8 and A2; say that "characters" are code points |
 | E12 | A root-level `not_for` match | No unit changes; warning `manifest_not_for_match`, by the `not_for` rule of the scorer (Q9) | A response field for the signal of `:4401-4404` |
 | E13 | Aliases in results | Reason `alias`; `matched_alias` is the first alias in list order that contains a term (`:1722`, `:1747`) | Add both to §15.3 |
-| E14 | The order to load the results in | `load_order`: the results with every unit after the units it depends on, also through units that are not results (`load-order-*`, open) | Optional response field |
+| E14 | The order to load the results in | `load_order`: the results in rank order, with what a unit depends on moved before it, also through units that are not results (`load-order-*`, open) | Optional response field |
 
 ---
 
@@ -1764,7 +1805,7 @@ are about what stands around it.
 | CL10 | A key id may hold any character and has no longest length: the envelope's `key_id` is a "string, non-empty" (`SPEC.md:4584`), strict parsing rule 5 refuses only an empty one (`SPEC.md:4605-4606`), and the value is "not covered by the signature" (`SPEC.md:4584`). It is the join key of the allowlist (`SPEC.md:4634-4636`) and is shown to people (`SPEC.md:4681`) (adds to CL5) | `signature.CheckKeyID` is the rule for a key id dkcp writes: 1 to 256 bytes of valid UTF-8, no control character, no character that is not shown (format characters, the bidirectional controls among them, and variation selectors), no white space at either end (`key_id_invalid`). `signature.ParseEnvelope` still reads every non-empty key id, as rule 5 has it. Every command escapes a key id it prints | Give `key_id` a form in §16.2a and §4: a MUST for a signer, a SHOULD-warn for a verifier, so existing envelopes stay valid |
 | CL11 | §7 knows a manifest that is accepted (`SPEC.md:3664`) and one that is rejected (`SPEC.md:3695`). A validator that compares hashes (`SPEC.md:3508`) and stops at a limit has done neither (adds to F10, CL7) | `dkcp validate --check-files` has a third verdict, `incomplete`, with `file_checks_skipped` and exit code 2. An error that was found is `invalid`, exit 1, whatever was left out | In §7: "A validator that did not evaluate every condition it was asked to evaluate MUST NOT report the manifest as valid; it reports that the validation is incomplete, and why" |
 | CL12 | §15 does not say that a query is over the composed manifest. §3.11 only orders resolution before trust tiering (`SPEC.md:1237`). A processor that reads the file alone gives an answer that looks complete and misses the units of the includes | `dkcp query` does not resolve a composition yet; every answer from a manifest with includes carries the warning `composition_not_resolved` | In §15.1: "A query is evaluated over the composed manifest (§3.11). A processor that does not resolve composition MUST say so in its response when the manifest has includes" |
-| CL13 | A filter applies "if set" (`SPEC.md:4075-4076`); whether `sensitivity_max: ""` is set is not said. Nor is what a `terms` list of empty strings, or a question with no term in it, asks for (`SPEC.md:4054`, `SPEC.md:4074`). An unset variable then removes a ceiling, or returns the first five units for a question that was lost (adds to Q10, Q12) | `dkcp query` refuses an empty filter value (`usage_error`) and a question or `--term` without a search term (`no_search_term`), exit 2. The package reads an empty filter as absent and drops an empty term | In §15.2: "A string field that is present and empty is an error, and so is a `terms` list whose entries are all empty" |
+| CL13 | A filter applies "if set" (`SPEC.md:4075-4076`); whether `sensitivity_max: ""` is set is not said. Nor is what a `terms` list of empty strings, or a question with no term in it, asks for (`SPEC.md:4054`, `SPEC.md:4074`). An unset variable then removes a ceiling, or returns the first five units for a question that was lost (adds to Q10, Q12) | `dkcp query` refuses an empty filter value (`usage_error`) and a question or `--term` without a search term (`no_search_term`), exit 2. The package refuses an empty text in a JSON request (`request_invalid`) and drops an empty term | In §15.2: "A string field that is present and empty is an error, and so is a `terms` list whose entries are all empty" |
 | CL14 | A result has the unit's `path`, which "avoids a second lookup" (`SPEC.md:4115`), and not its `access` (`SPEC.md:1646`). A consumer that loads the path never sees `access: restricted` (adds to Q10) | The response as the spec has it; the help of `dkcp query` says that a result is not a statement that the unit may be loaded | Add `access` to the result of §15.3, REQUIRED when it is not `public` |
 
 **Exit codes (adds to CL7).** The commands follow one rule: exit code 1 is the answer "no" about what the command

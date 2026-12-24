@@ -1,4 +1,4 @@
-# Without token_estimate, size_bytes divided by 4 and rounded up is the cost.
+# With on_missing_estimate 'size_bytes', size_bytes divided by 4 and rounded up is the cost of a unit without token_estimate.
 # Proposed query fixture (Q4). The format is in ../README.md.
 kcp_version: "0.34"
 project: budget-size-bytes-rounded-up

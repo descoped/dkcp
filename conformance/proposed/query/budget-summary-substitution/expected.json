@@ -6,7 +6,10 @@
       "match_reason": [
         "trigger"
       ],
-      "substituted_for": "alpha"
+      "substituted_for": "alpha",
+      "path": "docs/alpha-tldr.md",
+      "token_estimate": 600,
+      "summary_unit": null
     }
   ],
   "excluded": [
@@ -23,7 +26,8 @@
     "alpha: the trigger 'deploy' contains 'deploy' +5; intent, id and path do not = 5.",
     "alpha-tldr: no triggers; its intent 'What are the key points of shipping the service?', id and path do not contain 'deploy' = 0, so on its own it is not a candidate.",
     "Budget 1000: alpha costs 6000, does not fit. include_summaries defaults to true and alpha names the summary unit alpha-tldr, which costs 600 and fits, 400 left. alpha-tldr is returned with alpha's score 5 and reason trigger, and substituted_for names alpha.",
-    "Every unit that was taken has a declared estimate, so budget_exact is true."
+    "Every unit that was taken has a declared estimate, so budget_exact is true.",
+    "path, token_estimate and summary_unit are those of the summary, which is the unit to load."
   ],
   "_note": "SPEC.md:4150 says to include the summary unit, not with which score. The example at SPEC.md:4268-4273 keeps the original's score and reason; finding Q5 makes that the rule and adds substituted_for."
 }

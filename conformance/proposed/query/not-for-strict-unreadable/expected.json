@@ -1,0 +1,37 @@
+{
+  "results": [
+    {
+      "unit_id": "charlie",
+      "score": 5,
+      "match_reason": [
+        "trigger"
+      ]
+    }
+  ],
+  "excluded": [
+    {
+      "unit_id": "alpha",
+      "code": "not_for_unreadable"
+    },
+    {
+      "unit_id": "bravo",
+      "code": "not_for_unreadable"
+    },
+    {
+      "unit_id": "delta",
+      "code": "not_for_strict"
+    }
+  ],
+  "_finding": [
+    "Q9"
+  ],
+  "_derivation": [
+    "Every unit: the trigger 'authentication' contains the term +5; no intent, id or path contains it ('authenticate' is not 'authentication') = 5.",
+    "alpha: the second entry has an unquoted colon and is a mapping, not text. Whether it matches cannot be known. not_for_strict is true, so a match excludes; the unit is left out.",
+    "bravo: not_for is text and not a list. The same.",
+    "charlie: the one entry can be read and does not contain the term: kept.",
+    "delta: the first entry can be read and contains the term: the plain answer not_for_strict. The null entry changes nothing."
+  ],
+  "_open": true,
+  "_note": "The spec says nothing about a not_for entry that cannot be read. Chosen: fail closed for a strict unit, with a code of its own, because the author asked that a match excludes. Without terms there is nothing to match, and the unit is returned."
+}

@@ -1,0 +1,47 @@
+# A strict unit whose not_for has an entry that cannot be read is left out of a query with terms.
+# Proposed query fixture (Q9). The format is in ../README.md.
+kcp_version: "0.34"
+project: not-for-strict-unreadable
+version: "1.0.0"
+
+units:
+  - id: alpha
+    path: docs/alpha.md
+    intent: "How do we authenticate API clients?"
+    scope: global
+    audience: [agent]
+    triggers: [authentication]
+    not_for:
+      - "Database access"
+      - Frontend: login flows
+    not_for_strict: true
+
+  - id: bravo
+    path: docs/bravo.md
+    intent: "How do users sign in?"
+    scope: global
+    audience: [agent]
+    triggers: [authentication]
+    not_for: "Billing"
+    not_for_strict: true
+
+  - id: charlie
+    path: docs/charlie.md
+    intent: "How do service accounts sign in?"
+    scope: global
+    audience: [agent]
+    triggers: [authentication]
+    not_for:
+      - "Database access"
+    not_for_strict: true
+
+  - id: delta
+    path: docs/delta.md
+    intent: "How do we authenticate partners?"
+    scope: global
+    audience: [agent]
+    triggers: [authentication]
+    not_for:
+      - "Authentication of end users"
+      - null
+    not_for_strict: true

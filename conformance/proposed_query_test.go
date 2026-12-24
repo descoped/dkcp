@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"reflect"
 	"sort"
 	"strings"
 	"testing"
@@ -16,9 +17,9 @@ import (
 	"github.com/descoped/dkcp/query"
 )
 
-// The totals for the proposed query fixtures in conformance/proposed/query:
-// 157 cases, of which 54 are marked "_open": true because the findings and
-// the design do not settle them: the spec is silent or reads two ways, or
+// The totals for the proposed query fixtures in conformance/proposed/query.
+// The open cases are marked "_open": true because the findings and the
+// design do not settle them: the spec is silent or reads two ways, or
 // the case is about something this implementation adds (the scorer
 // "guarded", load_order, the request errors).
 //
@@ -28,8 +29,8 @@ import (
 // seen. A change in these numbers means the fixtures or the engine changed.
 // Find out which; never adjust the numbers to make the test pass.
 const (
-	wantQueryPassed        = 104
-	wantQueryOpenAgreeing  = 63
+	wantQueryPassed        = 106
+	wantQueryOpenAgreeing  = 70
 	wantQueryOpenDiffering = 0
 	wantQueryFailed        = 0
 )
@@ -40,12 +41,21 @@ const queryCasesDir = "proposed/query"
 // "_" are for readers; only _open is read, to tell an open case from a fixed
 // one.
 type queryExpected struct {
+	Scoring *string `json:"scoring"`
 	Results []struct {
 		UnitID         string   `json:"unit_id"`
 		Score          int      `json:"score"`
 		MatchReason    []string `json:"match_reason"`
 		Caution        *string  `json:"caution"`
 		SubstitutedFor *string  `json:"substituted_for"`
+
+		// The optional keys of a result. Each is nil when the case does not
+		// have it, and the text null when the case says there is no value.
+		Path          json.RawMessage `json:"path"`
+		TokenEstimate json.RawMessage `json:"token_estimate"`
+		SummaryUnit   json.RawMessage `json:"summary_unit"`
+		MatchedAlias  json.RawMessage `json:"matched_alias"`
+		Temporal      json.RawMessage `json:"temporal"`
 	} `json:"results"`
 	Excluded []struct {
 		UnitID string `json:"unit_id"`
@@ -71,10 +81,14 @@ type queryExpected struct {
 //  3. The excluded list is the same set of unit and code pairs, and every
 //     unit of the manifest is in the results or in the excluded list, once.
 //  4. budget_exact is equal when expected, and absent when not.
-//  5. budget_used, load_order and warnings are optional: each is compared
-//     only when the case has the key. budget_used is the summed cost of the
-//     results, load_order the ids of the results in load order, and
-//     warnings the codes of the warnings, compared as a multiset.
+//  5. budget_used, load_order, warnings and scoring are optional: each is
+//     compared only when the case has the key. budget_used is the summed cost
+//     of the results, load_order the ids of the results in load order,
+//     warnings the codes of the warnings, compared as a multiset, and scoring
+//     the name of the scorer.
+//  6. path, token_estimate, summary_unit, matched_alias and temporal of a
+//     result are optional in the same way. null in the case is null or
+//     absent in the response.
 //
 // A request that cannot be read is compared by its error code as well: the
 // case expects request_invalid.
@@ -206,6 +220,25 @@ func runQueryCase(t *testing.T, dir string) (open bool, problems []string) {
 		if wantFor := deref(w.SubstitutedFor); g.SubstitutedFor != wantFor {
 			fail("%s: substituted_for: got %q, want %q", at, g.SubstitutedFor, wantFor)
 		}
+		written := resultFields(t, g)
+		for name, wantValue := range map[string]json.RawMessage{
+			"path":           w.Path,
+			"token_estimate": w.TokenEstimate,
+			"summary_unit":   w.SummaryUnit,
+			"matched_alias":  w.MatchedAlias,
+			"temporal":       w.Temporal,
+		} {
+			if wantValue == nil {
+				continue
+			}
+			var value any
+			if err := json.Unmarshal(wantValue, &value); err != nil {
+				t.Fatalf("%s: expected.json: %s: %v", dir, name, err)
+			}
+			if !reflect.DeepEqual(written[name], value) {
+				fail("%s: %s: got %v, want %v", at, name, written[name], value)
+			}
+		}
 	}
 
 	// Excluded, as a set.
@@ -266,6 +299,9 @@ func runQueryCase(t *testing.T, dir string) (open bool, problems []string) {
 	}
 
 	// The optional keys.
+	if want.Scoring != nil && got.Scoring != *want.Scoring {
+		fail("scoring: got %q, want %q", got.Scoring, *want.Scoring)
+	}
 	if want.BudgetUsed != nil {
 		switch {
 		case got.BudgetUsed == nil:
@@ -290,6 +326,21 @@ func runQueryCase(t *testing.T, dir string) (open bool, problems []string) {
 		}
 	}
 	return open, problems
+}
+
+// resultFields returns a result as the values of its JSON, the form in which
+// a case states them. A key that is absent has the value nil, as null has.
+func resultFields(t *testing.T, r query.Result) map[string]any {
+	t.Helper()
+	data, err := json.Marshal(r)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var fields map[string]any
+	if err := json.Unmarshal(data, &fields); err != nil {
+		t.Fatal(err)
+	}
+	return fields
 }
 
 func resultIDs(r query.Response) []string {

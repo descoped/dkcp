@@ -112,6 +112,21 @@ func (a *arguments) text(name string, max int, dst *string) bool {
 	return true
 }
 
+// filter reads a string argument that limits what is returned. An empty one
+// is refused, as query.ParseRequest refuses it (finding CL13): it is what a
+// value that was never filled in looks like, and read as "not given" it
+// would remove the limit without a sign.
+func (a *arguments) filter(name string, dst *string) bool {
+	if !a.text(name, maxFilterBytes, dst) {
+		return false
+	}
+	if *dst == "" {
+		a.fail(name, "a string that is not empty; leave the argument out if it is not meant")
+		return false
+	}
+	return true
+}
+
 // texts reads an argument that is a list of strings. When it is given, dst
 // is never nil, so that an empty list differs from no list.
 func (a *arguments) texts(name string, maxCount, maxLen int, dst *[]string) bool {

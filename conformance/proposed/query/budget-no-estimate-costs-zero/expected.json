@@ -18,12 +18,15 @@
     }
   ],
   "budget_exact": false,
+  "warnings": [
+    "budget_estimate_missing"
+  ],
   "_finding": [
     "Q4"
   ],
   "_derivation": [
     "No terms: every unit matches with score 0; the walk is in declaration order.",
-    "Budget 500: alpha costs 500, fits, 0 left. bravo has no token_estimate and no size_bytes: it costs 0 (SPEC.md:4154-4155) and is taken. charlie costs 100, does not fit, skipped.",
+    "Budget 500: alpha costs 500, fits, 0 left. bravo has no token_estimate: it costs 0 (SPEC.md:4154-4155) and is taken. charlie costs 100, does not fit, skipped.",
     "bravo was taken at an unknown cost, so budget_exact is false."
   ],
   "_spec_differs": [

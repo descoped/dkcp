@@ -1,0 +1,21 @@
+{
+  "results": [
+    {
+      "unit_id": "alpha",
+      "score": 1,
+      "match_reason": [
+        "path"
+      ],
+      "path": "Docs/Café.md"
+    }
+  ],
+  "excluded": [],
+  "_finding": [
+    "Q2",
+    "Q3"
+  ],
+  "_derivation": [
+    "The normal form of the path is 'docs/café.md', with the e and U+0301 composed to U+00E9. It contains the term: +1.",
+    "path is the name of a file, so the result has it as written, with the capital letters and the combining mark."
+  ]
+}

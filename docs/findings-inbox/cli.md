@@ -304,7 +304,7 @@ could not offer what its flag promises. Most are closed now; the last column say
 | A10 | `signature` | A rule for which key ids a signer accepts | Closed: `signature.CheckKeyID`, applied by `Sign` and by both commands. The envelope parser keeps the rule of the specification (finding CL10) |
 | A11 | `cli` | `tokenFileIsPrivate` under a name that covers a key file | Open: used as it is for the private key file; the rename belongs with the file's owner |
 | A12 | `usage` | A refusal for a database with a newer schema when it is read | Open: `usage.ReadStats` reads such a database as far as its tables allow, so `dkcp stats` exits 0 for it; `usage_schema_newer` is a refusal of the recorder only |
-| A13 | `query` | A request that tells an empty text from an absent one, so that `sensitivity_max: ""` can be refused (CL13) | Open: the command refuses the flag before it builds the request; `query.ParseRequest` reads the empty text as absent |
+| A13 | `query` | A request that tells an empty text from an absent one, so that `sensitivity_max: ""` can be refused (CL13) | Closed: `query.ParseRequest` refuses an empty text in every field (`request_invalid`), and the command refuses the flag before that |
 | A14 | `validate` | The notice `file_checks_skipped` in every list, whatever `MaxDiagnostics` is | Closed: `diag.Collector.AddNotice`. Before, a manifest with many warnings pushed the notice out of the list, and nothing told the caller that files were skipped |
 
 The command module names `go.yaml.in/yaml/v4` in its `go.mod` as an indirect requirement. It is the core

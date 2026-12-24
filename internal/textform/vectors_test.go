@@ -10,7 +10,7 @@ import (
 
 // The number of vectors in normal-form.json. A change means the file
 // changed; never adjust the number to make the test pass.
-const wantNormalFormVectors = 35
+const wantNormalFormVectors = 39
 
 // TestConformanceProposedNormalForm reads the proposed vectors for the
 // normal form (finding Q2) and checks Normalize against each. The expected

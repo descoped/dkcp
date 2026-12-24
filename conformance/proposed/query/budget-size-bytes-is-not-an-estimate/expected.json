@@ -1,0 +1,35 @@
+{
+  "results": [
+    {
+      "unit_id": "alpha",
+      "score": 0,
+      "match_reason": []
+    },
+    {
+      "unit_id": "bravo",
+      "score": 0,
+      "match_reason": []
+    }
+  ],
+  "excluded": [
+    {
+      "unit_id": "charlie",
+      "code": "over_budget"
+    }
+  ],
+  "budget_exact": false,
+  "budget_used": 200,
+  "warnings": [
+    "budget_estimate_missing"
+  ],
+  "_finding": [
+    "Q4"
+  ],
+  "_derivation": [
+    "No terms: every unit matches with score 0; the walk is in declaration order.",
+    "Budget 250: alpha declares size_bytes 40000 and no token_estimate. The rule names hints.token_estimate only (SPEC.md:4154-4155): a unit without it has an estimate of 0 and is always included. 250 left.",
+    "bravo costs 200, fits, 50 left. charlie costs 100, does not fit, skipped.",
+    "budget_used is 0 + 200 = 200. alpha was taken at an unknown cost, so budget_exact is false and the response has the warning budget_estimate_missing."
+  ],
+  "_note": "budget_exact, budget_used and the warning are fields this implementation adds: alpha is about 10000 tokens at four bytes each, and the caller asked for 250. The results and the exclusion are the spec's. The case budget-size-bytes-rounded-up has the value of on_missing_estimate that counts the bytes."
+}

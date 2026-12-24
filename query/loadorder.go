@@ -10,11 +10,12 @@ package query
 // manifest package drops the entry that would close one.
 //
 // The walk keeps its own stack and visits a unit once, so its cost is the
-// size of the part of the graph that the results reach.
-func (ix *Index) loadOrder(ids []string) []string {
-	out := make([]string, 0, len(ids))
+// size of the part of the graph that the results reach. It also returns the
+// indexes of the units of that part, in the order they would be loaded.
+func (ix *Index) loadOrder(ids []string) (out []string, reached []int) {
+	out = make([]string, 0, len(ids))
 	if len(ids) == 0 {
-		return out
+		return out, nil
 	}
 	wanted := make(map[string]struct{}, len(ids))
 	for _, id := range ids {
@@ -47,8 +48,9 @@ func (ix *Index) loadOrder(ids []string) []string {
 			if _, ok := wanted[top.id]; ok {
 				out = append(out, top.id)
 			}
+			reached = append(reached, ix.byID[top.id])
 			stack = stack[:len(stack)-1]
 		}
 	}
-	return out
+	return out, reached
 }

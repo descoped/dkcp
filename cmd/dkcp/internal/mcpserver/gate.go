@@ -691,7 +691,12 @@ var engineWords = map[string]bool{
 	"term_too_long": true, "term_invalid": true, "sensitivity_max_unknown": true, "max_token_budget_negative": true,
 	"limit_negative": true, "too_many_capabilities": true, "question_too_long": true, "question_invalid": true,
 	"request_invalid": true, "manifest_missing": true, "now_missing": true, "on_missing_estimate_unknown": true,
-	"federation_scope_unknown": true, "scorer_unknown": true,
+	"federation_scope_unknown": true, "scorer_unknown": true, "now_invalid": true, "path_invalid": true,
+	"not_for_unreadable": true,
+
+	// Codes of package diag that a response of the engine has as warnings.
+	"budget_estimate_missing": true, "validity_unreadable": true, "wrong_type": true, "manifest_not_for_match": true,
+	"temporal_superseded_cycle": true,
 }
 
 // engineWord returns s when it is a word the engine may put in a response

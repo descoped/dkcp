@@ -1,11 +1,15 @@
 package query
 
 import (
+	"encoding/json/jsontext"
 	json "encoding/json/v2"
+	"maps"
+	"slices"
 	"time"
 	"unicode/utf8"
 
 	"github.com/descoped/dkcp/manifest"
+	"github.com/descoped/dkcp/temporal"
 )
 
 // The limits of a request. They bound the work of one query: the cost of
@@ -25,12 +29,22 @@ const (
 	DefaultLimit = 5
 )
 
-// The values of Request.OnMissingEstimate.
+// The values of Request.OnMissingEstimate. All three count a declared
+// token_estimate. They differ in a unit without one, and only under a token
+// budget.
 const (
-	// EstimateInclude takes a unit that declares no cost at cost 0, as the
-	// specification says (SPEC §15.5). It is the default.
+	// EstimateInclude counts such a unit as 0 tokens, so it is always
+	// included, as the specification says (SPEC.md:4154-4155). Its
+	// size_bytes is not looked at. It is the default. The unit can be of any
+	// size: the response names it in the warning budget_estimate_missing and
+	// has budget_exact false.
 	EstimateInclude = "include"
-	// EstimateExclude leaves such a unit out when a budget is set.
+	// EstimateSizeBytes counts a quarter of its size_bytes, rounded up. A
+	// unit that declares neither counts as 0, with the same warning.
+	EstimateSizeBytes = "size_bytes"
+	// EstimateExclude counts a quarter of its size_bytes too, and leaves a
+	// unit that declares neither out, with the code estimate_missing. It is
+	// the value for a budget that must hold.
 	EstimateExclude = "exclude"
 )
 
@@ -49,6 +63,9 @@ const (
 // The zero Request with Now set is the default query: no terms, no filter but
 // the defaults of the specification (deprecated units left out, units outside
 // their validity window left out), and the first five units.
+//
+// A text field that is "" is not set. That holds for a Request built in Go;
+// in JSON a field that is not set is left out, and ParseRequest refuses "".
 //
 // A field with a default other than its zero value is a pointer, and nil
 // means the default. In Go 1.26 and later new(true) and new(8000) write such
@@ -91,16 +108,23 @@ type Request struct {
 	// when the unit itself does not fit. Nil means true.
 	IncludeSummaries *bool `json:"include_summaries,omitzero"`
 	// OnMissingEstimate says what the budget step does with a unit that
-	// declares neither token_estimate nor size_bytes: EstimateInclude (the
-	// default) or EstimateExclude.
+	// declares no token_estimate: EstimateInclude (the default),
+	// EstimateSizeBytes or EstimateExclude (finding Q4).
 	OnMissingEstimate string `json:"on_missing_estimate,omitzero"`
 
 	// ExcludeDeprecated leaves out deprecated units. Nil means true.
 	ExcludeDeprecated *bool `json:"exclude_deprecated,omitzero"`
 	// HasCapabilities is the set of capabilities the agent has. A unit that
-	// requires a capability outside it is left out. Nil means no filter.
-	// A list that is set and empty is an agent with no capabilities: it
-	// filters, and only units that require nothing pass.
+	// requires a capability outside it is left out.
+	//
+	// Nil means no filter, and every unit passes. A list that is set and
+	// empty is an agent with no capabilities: it filters, and only units
+	// that require nothing pass. A caller that builds the list with append
+	// must therefore start from []string{} and not from a nil slice, or an
+	// agent for which it finds no capability is given every unit. Nil is not
+	// read as the empty list, because SPEC §15.2 makes the field optional
+	// and a request that leaves it out has no filter (SPEC §15.6); JSON
+	// tells the two apart as an absent field and [].
 	HasCapabilities []string `json:"has_capabilities,omitzero"`
 	// ExcludeStale leaves out units that are stale by their freshness
 	// policy on the day of Now.
@@ -122,11 +146,17 @@ type Request struct {
 
 	// Limit is the most results to return. Nil means DefaultLimit, or no
 	// limit when MaxTokenBudget is set, because the budget is then the
-	// limit (finding Q5). Zero means no limit.
+	// limit (finding Q5). Zero means no limit, unlike a MaxTokenBudget of
+	// zero, which is the smallest budget: a request for no results asks
+	// nothing, while a budget of zero still returns the units that cost
+	// nothing. SPEC §15.4 only says that the limit may be configurable; the
+	// case score-limit-zero-no-cap pins this reading as open.
 	Limit *int `json:"limit,omitzero"`
 
 	// Now is the evaluation time. It is required: the engine never reads a
-	// clock, so the same request always gives the same response.
+	// clock, so the same request always gives the same response. A time
+	// outside the years 0000 to 9999 in UTC is refused: no validity window
+	// can be compared with it.
 	Now time.Time `json:"now,omitzero"`
 }
 
@@ -136,9 +166,18 @@ type Request struct {
 // Reading is strict, because a request field that is misspelled and ignored
 // is a filter that silently does not apply. All of these are refused with the
 // code request_invalid: an unknown field, a field name in another case, a
-// name given twice, a value of the wrong type, text that is not UTF-8, data
-// after the object, and input larger than MaxRequestBytes. A field written as
-// null is absent. The values themselves are checked by Run.
+// name given twice, a value of the wrong type, null as an entry of a list,
+// text that is not UTF-8, data after the object, a value that is no object,
+// and input larger than MaxRequestBytes. A field written as null is absent.
+//
+// A text field that is written as "" is refused with request_invalid too. In
+// a Request "" means that the field is not set, so the filter would be off:
+// a client that fills sensitivity_max from a variable that is not set would
+// be given restricted units. "" is no level, audience, scope, kind, format,
+// date or name of a scorer, and a client that wants no filter leaves the
+// field out.
+//
+// The values themselves are checked by Run.
 func ParseRequest(data []byte) (Request, *Error) {
 	if len(data) > MaxRequestBytes {
 		return Request{}, newError(CodeRequestInvalid, "the request is larger than %d bytes", MaxRequestBytes)
@@ -147,7 +186,45 @@ func ParseRequest(data []byte) (Request, *Error) {
 	if err := json.Unmarshal(data, &req, json.RejectUnknownMembers(true)); err != nil {
 		return Request{}, newError(CodeRequestInvalid, "the request is not a valid request object: %v", err)
 	}
+	if err := checkWritten(data); err != nil {
+		return Request{}, err
+	}
 	return req, nil
+}
+
+// checkWritten refuses what a Request cannot show once it is read: a value
+// that is null as a whole, a text field written as "", and a null among the
+// entries of a list, which reads as "". The rule is by the form of the value
+// and not by a list of names, so a field that is added later has it too. data
+// is known to be readable as a Request.
+func checkWritten(data []byte) *Error {
+	var members map[string]jsontext.Value
+	if err := json.Unmarshal(data, &members); err != nil || members == nil {
+		return newError(CodeRequestInvalid, "the request is not a JSON object")
+	}
+	// In sorted order, so that a request with two problems always gives the
+	// same message.
+	for _, name := range slices.Sorted(maps.Keys(members)) {
+		value := members[name]
+		switch value.Kind() {
+		case jsontext.KindString:
+			var text string
+			if err := json.Unmarshal(value, &text); err != nil || text == "" {
+				return newError(CodeRequestInvalid, "%s is empty; leave the field out to set nothing", name)
+			}
+		case jsontext.KindBeginArray:
+			var entries []jsontext.Value
+			if err := json.Unmarshal(value, &entries); err != nil {
+				return newError(CodeRequestInvalid, "%s cannot be read", name)
+			}
+			for i, entry := range entries {
+				if entry.Kind() == jsontext.KindNull {
+					return newError(CodeRequestInvalid, "%s[%d] is null", name, i)
+				}
+			}
+		}
+	}
+	return nil
 }
 
 // settings is a request after its values are checked and its defaults are
@@ -168,7 +245,9 @@ type settings struct {
 	budget           int64
 	budgetSet        bool
 	includeSummaries bool
-	excludeNoCost    bool
+	// costFromSize counts size_bytes where a unit has no token_estimate,
+	// and excludeNoCost leaves out a unit whose cost is still not known.
+	costFromSize, excludeNoCost bool
 
 	excludeDeprecated bool
 	capabilities      map[string]struct{} // nil when not set
@@ -191,6 +270,9 @@ type warning struct {
 func (req *Request) check() (*settings, *Error) {
 	if req.Now.IsZero() {
 		return nil, newError(CodeNowMissing, "now is required: the engine does not read a clock")
+	}
+	if !temporal.Day(req.Now).Valid() {
+		return nil, newError(CodeNowInvalid, "now is outside the years 0000 to 9999 in UTC")
 	}
 	s := &settings{
 		audience:           req.Audience,
@@ -266,10 +348,12 @@ func (req *Request) check() (*settings, *Error) {
 	}
 	switch req.OnMissingEstimate {
 	case "", EstimateInclude:
+	case EstimateSizeBytes:
+		s.costFromSize = true
 	case EstimateExclude:
-		s.excludeNoCost = true
+		s.costFromSize, s.excludeNoCost = true, true
 	default:
-		return nil, newError(CodeOnMissingEstimateUnknown, "on_missing_estimate must be include or exclude")
+		return nil, newError(CodeOnMissingEstimateUnknown, "on_missing_estimate must be include, size_bytes or exclude")
 	}
 
 	if req.ExcludeDeprecated != nil {

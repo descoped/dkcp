@@ -25,8 +25,8 @@
   ],
   "_spec_differs": [
     {
-      "line": "SPEC.md:4129-4133",
-      "quote": "any trigger contains the term",
+      "line": "SPEC.md:4133",
+      "quote": "Per search term that appears as a substring in `id` or `path`, case-insensitive.",
       "difference": "By the table as written pricing scores 1 as well, and both units are returned."
     }
   ],

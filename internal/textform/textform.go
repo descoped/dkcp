@@ -16,8 +16,6 @@ import (
 	"strings"
 	"unicode"
 	"unicode/utf8"
-
-	"golang.org/x/text/unicode/norm"
 )
 
 // Normalize returns text in the normal form: Unicode Normalization Form C,
@@ -36,12 +34,15 @@ import (
 // form, the small j with a caron does (U+01F0), and without the second pass
 // the two would not match.
 //
+// Form C is kept for any number of combining marks in a row: no U+034F is
+// inserted, as the stream-safe text of golang.org/x/text has it (see nfc).
+//
 // Normalize is idempotent. Bytes that are not valid UTF-8 become U+FFFD.
 func Normalize(text string) string {
 	if isLowerASCII(text) {
 		return text
 	}
-	composed := norm.NFC.String(text)
+	composed := nfc(text)
 	var b strings.Builder
 	b.Grow(len(composed))
 	changed := false
@@ -55,7 +56,7 @@ func Normalize(text string) string {
 	if !changed && utf8.ValidString(composed) {
 		return composed
 	}
-	return norm.NFC.String(b.String())
+	return nfc(b.String())
 }
 
 // isLowerASCII reports whether text is ASCII with no capital letter. Such
@@ -71,15 +72,24 @@ func isLowerASCII(text string) bool {
 	return true
 }
 
+// The two ligatures of s and t: with a long s, and with a short one.
+const (
+	longST  = '\uFB05'
+	shortST = '\uFB06'
+)
+
 // foldRune returns the simple case folding of r: the mapping of status C and
 // S in the Unicode file CaseFolding.txt.
 //
 // The standard library does not give that mapping directly. It gives the set
 // of code points that fold together (unicode.SimpleFold walks it), and the
 // folding is one member of that set: the lower case of the upper case of any
-// member, except for Cherokee, where Unicode folds to the capital letter.
+// member, with two exceptions. Cherokee folds to the capital letter. The
+// ligatures U+FB05 and U+FB06 have no upper case, and the file folds the
+// first to the second ("FB05; S; FB06").
 // The result is computed from the smallest member, so every member of a set
 // has the same folding whatever the case tables say about each of them.
+// TestFoldRuneIsCaseFolding compares every code point with the file.
 func foldRune(r rune) rune {
 	if r < utf8.RuneSelf {
 		if 'A' <= r && r <= 'Z' {
@@ -92,6 +102,9 @@ func foldRune(r rune) rune {
 		if f < smallest {
 			smallest = f
 		}
+	}
+	if smallest == longST {
+		return shortST
 	}
 	if unicode.Is(unicode.Cherokee, smallest) {
 		return smallest

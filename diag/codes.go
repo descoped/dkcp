@@ -579,8 +579,8 @@ const (
 
 // Codes of the query package: the warnings of a query response that no
 // other package reports. A response also carries UnitIDMissing,
-// DuplicateUnitID and TemporalSupersededCycle, with the meaning they have
-// in validation. The codes of a refused request are not diagnostics; they
+// DuplicateUnitID, TemporalSupersededCycle and WrongType, with the meaning
+// they have in validation. The codes of a refused request are not diagnostics; they
 // are declared in the query package, on its Error type.
 const (
 	// FederationScopeLocal (warning): the request asked for
@@ -593,4 +593,18 @@ const (
 	// matches a term of the request. The whole manifest may be the wrong
 	// place to search; no unit is demoted or left out for it (SPEC §15.11).
 	ManifestNotForMatch Code = "manifest_not_for_match"
+	// NotForUnreadable (warning): a unit was returned, or the manifest was
+	// queried, although its not_for or one of its entries cannot be read, so
+	// it is not known whether it matches the terms. A unit with
+	// not_for_strict: true is left out instead.
+	NotForUnreadable Code = "not_for_unreadable"
+	// BudgetEstimateMissing (warning): a unit was returned under a token
+	// budget at cost 0, because it declares no hints.token_estimate (SPEC
+	// §15.5) or none that can be read. The results may cost more than the
+	// budget.
+	BudgetEstimateMissing Code = "budget_estimate_missing"
+	// ValidityUnreadable (warning): a unit was returned under
+	// include_all_temporal and its validity window cannot be read. Such a
+	// unit is never active, so no other request returns it.
+	ValidityUnreadable Code = "validity_unreadable"
 )

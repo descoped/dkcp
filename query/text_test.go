@@ -53,6 +53,8 @@ func TestContainsWord(t *testing.T) {
 		{"the abc of abcd", "abc", true},
 		{"abcd abc", "abc", true},
 		{"abcabc", "abc", false},
+		// The match that counts overlaps one that starts inside a word.
+		{"ba a a", "a a", true},
 		{"kundeservice og innlogging", "kunde", false},
 		{"kundeservice og innlogging", "og", true},
 		{"cafe\u0301 menu", "cafe", false},

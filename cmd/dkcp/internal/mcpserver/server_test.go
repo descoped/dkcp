@@ -319,6 +319,10 @@ func TestSearchErrors(t *testing.T) {
 		{"terms is a string", map[string]any{"terms": "deploy"}, CodeInvalidArguments},
 		{"a boolean is text", map[string]any{"exclude_deprecated": "no"}, CodeInvalidArguments},
 		{"sensitivity_max is unknown", map[string]any{"sensitivity_max": "secret"}, CodeInvalidArguments},
+		{"sensitivity_max is empty", map[string]any{"sensitivity_max": ""}, CodeInvalidArguments},
+		{"audience is empty", map[string]any{"audience": ""}, CodeInvalidArguments},
+		{"scope is empty", map[string]any{"scope": ""}, CodeInvalidArguments},
+		{"as_of is empty", map[string]any{"as_of": ""}, CodeInvalidArguments},
 		{"query is too long", map[string]any{"query": strings.Repeat("a", maxQueryBytes+1)}, CodeInvalidArguments},
 	}
 	f := docsFixture()

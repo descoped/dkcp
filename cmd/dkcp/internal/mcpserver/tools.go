@@ -164,15 +164,15 @@ func (s *Server) handleSearch(ctx context.Context, req *mcp.CallToolRequest) (*m
 	var attestation string
 	args.text("query", maxQueryBytes, &sreq.Query)
 	args.texts("terms", maxTermCount, maxTermBytes, &sreq.Terms)
-	args.text("audience", maxFilterBytes, &sreq.Audience)
-	args.text("scope", maxFilterBytes, &sreq.Scope)
-	args.text("sensitivity_max", maxFilterBytes, &sreq.SensitivityMax)
+	args.filter("audience", &sreq.Audience)
+	args.filter("scope", &sreq.Scope)
+	args.filter("sensitivity_max", &sreq.SensitivityMax)
 	args.integer("max_token_budget", 0, maxBudget, &sreq.MaxTokenBudget)
 	sreq.IncludeSummaries = args.boolean("include_summaries", true)
 	sreq.ExcludeDeprecated = args.boolean("exclude_deprecated", true)
 	args.texts("has_capabilities", maxCapabilities, maxTermBytes, &sreq.HasCapabilities)
 	sreq.ExcludeStale = args.boolean("exclude_stale", false)
-	args.text("as_of", maxFilterBytes, &sreq.AsOf)
+	args.filter("as_of", &sreq.AsOf)
 	includeAll = args.boolean("include_all_temporal", false)
 	args.integer("limit", 0, maxLimit, &sreq.Limit)
 	args.text("attestation", maxAttestationBytes, &attestation)
@@ -377,7 +377,7 @@ func (s *Server) handleListManifests(_ context.Context, req *mcp.CallToolRequest
 		return fail(info)
 	}
 	var asOf string
-	args.text("as_of", maxFilterBytes, &asOf)
+	args.filter("as_of", &asOf)
 	if args.err != nil {
 		return fail(args.err)
 	}

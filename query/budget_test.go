@@ -2,6 +2,7 @@ package query
 
 import (
 	"math"
+	"strings"
 	"testing"
 )
 
@@ -15,7 +16,7 @@ units:
   - {id: c, path: c.md, intent: "x", hints: {size_bytes: 1001}}
   - {id: d, path: d.md, intent: "x"}
 `)
-	resp := mustRun(t, m, Request{MaxTokenBudget: new(int64(700))})
+	resp := mustRun(t, m, Request{MaxTokenBudget: new(int64(700)), OnMissingEstimate: EstimateSizeBytes})
 	// a takes 400; b (700) does not fit the 300 left; c costs 251 and
 	// fits; d has no declared cost and is taken at 0.
 	wantIDs(t, resp, "a", "c", "d")
@@ -25,6 +26,103 @@ units:
 	}
 	if *resp.BudgetExact {
 		t.Error("budget_exact is true with a unit of unknown cost among the results")
+	}
+}
+
+// TestOnMissingEstimate pins the three values of the field on one manifest
+// (finding Q4). The default is SPEC.md:4154-4155: a unit without
+// token_estimate counts 0 and is always included, whatever its size_bytes
+// says, and the response names it.
+func TestOnMissingEstimate(t *testing.T) {
+	m := parse(t, `
+units:
+  - {id: known, path: a.md, intent: "x", hints: {token_estimate: 100}}
+  - {id: small, path: b.md, intent: "x", hints: {size_bytes: 401}}
+  - {id: large, path: c.md, intent: "x", hints: {size_bytes: 40000}}
+  - {id: unknown, path: d.md, intent: "x"}
+`)
+	cases := []struct {
+		value   string
+		results []string
+		used    int64
+		exact   bool
+		code    string // the exclusion code of every unit that is left out
+		named   string // the units the warning names
+	}{
+		{"", []string{"known", "small", "large", "unknown"}, 100, false, "", "3 units 'small', 'large', 'unknown':"},
+		{EstimateInclude, []string{"known", "small", "large", "unknown"}, 100, false, "", "3 units 'small', 'large', 'unknown':"},
+		{EstimateSizeBytes, []string{"known", "small", "unknown"}, 201, false, ExcludedOverBudget, "unit 'unknown':"},
+		{EstimateExclude, []string{"known", "small"}, 201, true, "", ""},
+	}
+	for _, tc := range cases {
+		t.Run(tc.value, func(t *testing.T) {
+			resp := mustRun(t, m, Request{MaxTokenBudget: new(int64(1000)), OnMissingEstimate: tc.value})
+			wantIDs(t, resp, tc.results...)
+			if *resp.BudgetUsed != tc.used || *resp.BudgetExact != tc.exact {
+				t.Errorf("used %d exact %v, want %d %v", *resp.BudgetUsed, *resp.BudgetExact, tc.used, tc.exact)
+			}
+			if tc.code != "" {
+				wantExcluded(t, resp, "large", tc.code)
+			}
+			if tc.value == EstimateExclude {
+				wantExcluded(t, resp, "large", ExcludedOverBudget)
+				wantExcluded(t, resp, "unknown", ExcludedEstimateMissing)
+			}
+			if tc.named == "" {
+				if len(resp.Warnings) != 0 {
+					t.Errorf("warnings: %v", resp.Warnings)
+				}
+				return
+			}
+			if len(resp.Warnings) != 1 || string(resp.Warnings[0].Code) != CodeBudgetEstimateMissing ||
+				!strings.HasPrefix(resp.Warnings[0].Message, tc.named) {
+				t.Errorf("warnings %v, want %s about %s", resp.Warnings, CodeBudgetEstimateMissing, tc.named)
+			}
+		})
+	}
+	// Without a budget the cost is not looked at.
+	if resp := mustRun(t, m, Request{}); len(resp.Warnings) != 0 || len(resp.Results) != 4 {
+		t.Errorf("without a budget: %v, %v", ids(resp), resp.Warnings)
+	}
+}
+
+// TestSummaryAtTheEdgeOfTheBudget pins three points of the substitution: a
+// summary that costs exactly what is left is taken, a summary that is a
+// result already is not returned again, and a summary of unknown cost is not
+// taken under on_missing_estimate: exclude.
+func TestSummaryAtTheEdgeOfTheBudget(t *testing.T) {
+	units := func(summary string) string {
+		return `
+units:
+  - {id: first, path: a.md, intent: "deploy", triggers: [deploy], hints: {token_estimate: 60}}
+  - {id: big, path: b.md, intent: "x", triggers: [deploy], hints: {token_estimate: 6000, summary_unit: tldr}}
+  - ` + summary + "\n"
+	}
+	req := Request{Terms: []string{"deploy"}, MaxTokenBudget: new(int64(100))}
+
+	exact := parse(t, units(`{id: tldr, path: t.md, intent: "y", hints: {token_estimate: 40}}`))
+	resp := mustRun(t, exact, req)
+	wantIDs(t, resp, "first", "tldr")
+	if *resp.BudgetUsed != 100 {
+		t.Errorf("budget_used %d, want 100", *resp.BudgetUsed)
+	}
+
+	taken := parse(t, units(`{id: tldr, path: t.md, intent: "deploy deploy", triggers: [deploy], hints: {token_estimate: 10}}`))
+	resp = mustRun(t, taken, req)
+	wantIDs(t, resp, "first", "tldr")
+	if resp.Results[1].SubstitutedFor != "" {
+		t.Errorf("the summary had a place of its own: %+v", resp.Results[1])
+	}
+	wantExcluded(t, resp, "big", ExcludedOverBudget)
+
+	unknown := parse(t, units(`{id: tldr, path: t.md, intent: "y"}`))
+	wantIDs(t, mustRun(t, unknown, req), "first", "tldr")
+	req.OnMissingEstimate = EstimateExclude
+	resp = mustRun(t, unknown, req)
+	wantIDs(t, resp, "first")
+	wantExcluded(t, resp, "tldr", ExcludedNoMatch)
+	if !*resp.BudgetExact {
+		t.Error("budget_exact is false under exclude")
 	}
 }
 
@@ -63,7 +161,7 @@ units:
   - {id: both, path: c.md, intent: "x", hints: {token_estimate: -1, size_bytes: -40}}
   - {id: big, path: d.md, intent: "x", hints: {token_estimate: 600}}
 `)
-	resp := mustRun(t, m, Request{MaxTokenBudget: new(int64(500))})
+	resp := mustRun(t, m, Request{MaxTokenBudget: new(int64(500)), OnMissingEstimate: EstimateSizeBytes})
 	wantIDs(t, resp, "negative", "fallback", "both")
 	wantExcluded(t, resp, "big", ExcludedOverBudget)
 	if *resp.BudgetUsed != 10 || *resp.BudgetExact {
@@ -80,14 +178,14 @@ units:
   - {id: b, path: b.md, intent: "x", hints: {size_bytes: 9223372036854775807}}
   - {id: c, path: c.md, intent: "x", hints: {token_estimate: 1}}
 `)
-	resp := mustRun(t, m, Request{MaxTokenBudget: new(int64(math.MaxInt64))})
+	resp := mustRun(t, m, Request{MaxTokenBudget: new(int64(math.MaxInt64)), OnMissingEstimate: EstimateSizeBytes})
 	// a takes the whole budget; b costs a quarter of it and no longer
 	// fits; neither does c.
 	wantIDs(t, resp, "a")
 	if *resp.BudgetUsed != math.MaxInt64 {
 		t.Errorf("used %d", *resp.BudgetUsed)
 	}
-	resp = mustRun(t, m, Request{MaxTokenBudget: new(int64(math.MaxInt64 - 1))})
+	resp = mustRun(t, m, Request{MaxTokenBudget: new(int64(math.MaxInt64 - 1)), OnMissingEstimate: EstimateSizeBytes})
 	// a no longer fits; b costs ceil(MaxInt64 / 4) and c fits after it.
 	wantIDs(t, resp, "b", "c")
 }

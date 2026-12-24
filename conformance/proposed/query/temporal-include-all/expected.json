@@ -3,17 +3,24 @@
     {
       "unit_id": "alpha",
       "score": 0,
-      "match_reason": []
+      "match_reason": [],
+      "temporal": {
+        "valid_until": "2025-12-31"
+      }
     },
     {
       "unit_id": "bravo",
       "score": 0,
-      "match_reason": []
+      "match_reason": [],
+      "temporal": {
+        "valid_from": "2027-01-01"
+      }
     },
     {
       "unit_id": "charlie",
       "score": 0,
-      "match_reason": []
+      "match_reason": [],
+      "temporal": null
     }
   ],
   "excluded": [],
@@ -23,6 +30,7 @@
   "_derivation": [
     "include_all_temporal is true: the validity window is not checked (SPEC.md:4456-4457).",
     "alpha (expired 2025-12-31), bravo (valid from 2027-01-01) and charlie are all kept.",
-    "No terms: every unit that passes the predicates matches with score 0, in declaration order."
+    "No terms: every unit that passes the predicates matches with score 0, in declaration order.",
+    "Under include_all_temporal a result has the unit's temporal block (SPEC.md:4457-4458). charlie declares none."
   ]
 }

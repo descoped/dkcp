@@ -26,7 +26,10 @@ type Index struct {
 	// rootNotFor is the manifest's own not_for, as written and in normal
 	// form.
 	rootNotFor, rootNotForNormal []string
-	warnings                     []diag.Diagnostic
+	// rootNotForUnreadable is set when that not_for or one of its entries
+	// cannot be read.
+	rootNotForUnreadable bool
+	warnings             []diag.Diagnostic
 }
 
 // unit is one unit of the manifest with its request-independent facts.
@@ -50,11 +53,13 @@ type unit struct {
 	// with, -1 when it is unknown (manifest.SensitivityForCeiling).
 	sensitivity int
 	// requires is the capabilities the unit requires, as capability keys.
-	// requiresInvalid is set when the field is written with a wrong type:
-	// what it requires cannot be read, so no set of capabilities satisfies
-	// it (rule R3).
-	requires        []string
-	requiresInvalid bool
+	// When the field or one of its entries cannot be read, what the unit
+	// requires is not known, and no set of capabilities satisfies it
+	// (cannotRead has requiresField, rule R3).
+	requires []string
+	// cannotRead is the set of fields the query reads and that are written
+	// with something in them that cannot be read.
+	cannotRead fieldSet
 
 	// validated and maxAge decide staleness. maxAgeSet is false when no
 	// freshness policy gives a max_age_days, and the unit is then never
@@ -73,11 +78,10 @@ type unit struct {
 	// none, it does not exist, or the entry closes a cycle.
 	successor int
 
-	// cost is the token cost under a budget. costKnown is false when the
-	// unit declares neither token_estimate nor size_bytes; the cost is
-	// then 0.
-	cost      int64
-	costKnown bool
+	// estimate is hints.token_estimate, and sizeCost the cost worked out
+	// from hints.size_bytes. Each is noCost when the unit does not declare
+	// it. The method cost says which of them a request counts.
+	estimate, sizeCost int64
 	// summary is the index of the summary unit, -1 when there is none or it
 	// does not exist.
 	summary int
@@ -87,6 +91,23 @@ type unit struct {
 	summaryUnit   *string
 }
 
+// noCost marks a cost that the unit does not declare. A declared cost is
+// never negative.
+const noCost = -1
+
+// cost is what the unit costs under the budget of the request: its
+// token_estimate; without one the cost of its size_bytes, when the request
+// asks for that; and otherwise 0, with known false.
+func (u *unit) cost(s *settings) (tokens int64, known bool) {
+	if u.estimate != noCost {
+		return u.estimate, true
+	}
+	if s.costFromSize && u.sizeCost != noCost {
+		return u.sizeCost, true
+	}
+	return 0, false
+}
+
 // NewIndex prepares a manifest for queries. A nil manifest gives an Index
 // whose every query is refused with the code manifest_missing.
 //
@@ -94,7 +115,9 @@ type unit struct {
 // response: a unit without an id is skipped, because a result names a unit by
 // its id; and a unit that repeats an earlier id is skipped, because the first
 // wins (SPEC §7, finding P5). Neither is a unit of the manifest for a query:
-// it is not scored, not returned and not listed as excluded.
+// it is not scored, not returned and not listed as excluded. An entry of the
+// units list that is no mapping is lost before that, in package manifest; its
+// loss is reported with the warning wrong_type.
 func NewIndex(m *manifest.Manifest) *Index {
 	ix := &Index{manifest: m}
 	if m == nil {
@@ -148,6 +171,7 @@ func NewIndex(m *manifest.Manifest) *Index {
 	ix.deps = m.Dependencies().Kept
 	ix.rootNotFor = m.NotFor.Value()
 	ix.rootNotForNormal = normalizeAll(ix.rootNotFor)
+	ix.rootNotForUnreadable = incomplete(m.NotFor)
 
 	noID.warn(ix, CodeUnitIDMissing, "has no id and cannot be returned", "have no id and cannot be returned")
 	duplicate.warn(ix, CodeDuplicateUnitID,
@@ -156,12 +180,19 @@ func NewIndex(m *manifest.Manifest) *Index {
 	cycle.warn(ix, CodeSupersededCycle,
 		"closes a superseded_by cycle; that entry is ignored",
 		"close a superseded_by cycle; those entries are ignored")
+	ix.unitsWarnings()
 	return ix
 }
 
 // Len returns the number of units a query can return or exclude: the units
-// of the manifest with an id, the first of each id.
-func (ix *Index) Len() int { return len(ix.units) }
+// of the manifest with an id, the first of each id. It is 0 for a nil Index,
+// which Run refuses.
+func (ix *Index) Len() int {
+	if ix == nil {
+		return 0
+	}
+	return len(ix.units)
+}
 
 // tally collects the units one warning is about. A response carries one
 // warning for each kind of problem, with the count and the first unit, so the
@@ -236,7 +267,7 @@ func newUnit(m *manifest.Manifest, src *manifest.Unit, id string, position int) 
 			u.requires[i] = capabilityKey(c)
 		}
 	}
-	u.requiresInvalid = src.RequiresCapabilities.IsInvalid()
+	u.cannotRead = unreadableFields(m, src)
 
 	// A date that is written and cannot be read, the empty string and a
 	// value that is not text included, is an invalid bound, which counts
@@ -250,6 +281,7 @@ func newUnit(m *manifest.Manifest, src *manifest.Unit, id string, position int) 
 
 	u.setTemporal(m, src)
 
+	u.estimate, u.sizeCost = noCost, noCost
 	if hints, ok := src.Hints.Get(); ok {
 		if estimate, ok := hints.TokenEstimate.Get(); ok {
 			u.tokenEstimate = &estimate
@@ -260,12 +292,13 @@ func newUnit(m *manifest.Manifest, src *manifest.Unit, id string, position int) 
 		// A negative figure is not a cost. It is read as not declared, so
 		// that it can never add to a budget.
 		if estimate, ok := hints.TokenEstimate.Get(); ok && estimate >= 0 {
-			u.cost, u.costKnown = estimate, true
-		} else if size, ok := hints.SizeBytes.Get(); ok && size >= 0 {
+			u.estimate = estimate
+		}
+		if size, ok := hints.SizeBytes.Get(); ok && size >= 0 {
 			// Four bytes to a token, rounded up (finding Q4).
-			u.cost, u.costKnown = size/4, true
+			u.sizeCost = size / 4
 			if size%4 != 0 {
-				u.cost++
+				u.sizeCost++
 			}
 		}
 	}
@@ -292,7 +325,10 @@ func (u *unit) setTemporal(m *manifest.Manifest, src *manifest.Unit) {
 	// A bound that cannot be read is invalid in the window, and such a
 	// window is never active: text that is not a date, the empty string,
 	// and a value that is not text.
-	u.window, _ = temporal.ParseWindow(effective.ValidFrom, effective.ValidUntil)
+	var err error
+	if u.window, err = temporal.ParseWindow(effective.ValidFrom, effective.ValidUntil); err != nil {
+		u.cannotRead |= windowField
+	}
 }
 
 // sameUnit reports whether a unit of the list as written is the given unit

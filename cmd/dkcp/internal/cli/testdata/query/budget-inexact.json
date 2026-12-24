@@ -40,5 +40,15 @@
   ],
   "budget_exact": false,
   "budget_used": 0,
-  "warnings": []
+  "warnings": [
+    {
+      "code": "budget_estimate_missing",
+      "severity": "warning",
+      "message": "unit 'api-auth': the cost is not known and was counted as 0, so the results may cost more than the budget",
+      "path": "units[3].hints.token_estimate",
+      "unit": "api-auth",
+      "line": 29,
+      "column": 5
+    }
+  ]
 }

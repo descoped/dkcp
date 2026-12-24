@@ -15,7 +15,7 @@ beside it may. Tests, CI scripts and other programs match the code.
   in [`spec-findings.md`](spec-findings.md).
 - Two packages may use one word for the same thing; such a code is listed under each.
 
-666 codes in 14 packages.
+672 codes in 14 packages.
 
 ## Reading and validating a manifest
 
@@ -197,6 +197,9 @@ The diagnostics of `dkcp validate`, from the packages `document`, `manifest` and
 | `file_checks_skipped` | info | The file system rules stopped before they had checked everything, because a limit of the run was reached or the context ended. The message counts the units and the hashes that were not checked. Units are checked in the order the manifest declares them, so which ones a spent limit leaves out depends on that order; a check that was skipped gives no other diagnostic. |  |
 | `federation_scope_local` | warning | The request asked for federation_scope: declared and was answered from the local manifest only, because the engine that answered does not follow federation (SPEC §15.8). The caller is told, so that an answer without the federated units is not taken for the whole answer. | SPEC §15.8 |
 | `manifest_not_for_match` | warning | An entry of the manifest's own not_for matches a term of the request. The whole manifest may be the wrong place to search; no unit is demoted or left out for it (SPEC §15.11). | SPEC §15.11 |
+| `not_for_unreadable` | warning | A unit was returned, or the manifest was queried, although its not_for or one of its entries cannot be read, so it is not known whether it matches the terms. A unit with not_for_strict: true is left out instead. |  |
+| `budget_estimate_missing` | warning | A unit was returned under a token budget at cost 0, because it declares no hints.token_estimate (SPEC §15.5) or none that can be read. The results may cost more than the budget. | SPEC §15.5 |
+| `validity_unreadable` | warning | A unit was returned under include_all_temporal and its validity window cannot be read. Such a unit is never active, so no other request returns it. |  |
 | `composition_cycle` | error | The includes lead back to a manifest that is being resolved (SPEC §3.11). | SPEC §3.11 |
 | `composition_too_deep` | error | A chain of includes is longer than the depth limit. | SPEC §3.11 |
 | `composition_too_many_includes` | error | The manifests of the composition declare more include entries than the limit. | SPEC §3.11 |
@@ -531,6 +534,7 @@ Why the `query` package refuses a request, leaves a unit out, or matched it: `dk
 | `intent` | - | A term matched the unit's intent. |  |
 | `path` | - | A term matched the unit's path. |  |
 | `trigger` | - | A term matched one of the unit's triggers. |  |
+| `path_invalid` | - | The unit's path is written and was refused, such as one that leaves the directory of the manifest. There is nothing to load, so the unit is never returned. |  |
 | `audience` | - | The unit's audience does not include the request's. |  |
 | `scope` | - | The unit's scope is not the request's. |  |
 | `kind` | - | The unit's kind is not the request's. |  |
@@ -538,26 +542,28 @@ Why the `query` package refuses a request, leaves a unit out, or matched it: `dk
 | `deprecated` | - | The unit is deprecated. |  |
 | `sensitivity` | - | The unit's sensitivity is above the ceiling. |  |
 | `sensitivity_unknown` | - | A ceiling is set and the unit declares no sensitivity, or one outside the vocabulary. |  |
-| `capabilities` | - | The unit requires a capability the agent lacks. |  |
+| `capabilities` | - | The unit requires a capability the agent lacks, or something it requires cannot be read. |  |
 | `stale` | - | The unit is stale by its freshness policy. |  |
 | `outside_validity` | - | The evaluation date is outside the unit's validity window. |  |
 | `no_match` | - | Terms were given and the unit scored 0. |  |
 | `not_for_strict` | - | A not_for entry matched and not_for_strict is true. |  |
-| `superseded` | - | The unit's superseded_by successor is a candidate. |  |
+| `not_for_unreadable` | - | Terms were given, not_for_strict is true, and the unit's not_for or one of its entries cannot be read, so it is not known whether it matches. |  |
+| `superseded` | - | The unit's superseded_by successor is selectable: active at the evaluation date and for the request's audience. |  |
 | `estimate_missing` | - | A budget is set, on_missing_estimate is exclude, and the unit declares neither token_estimate nor size_bytes. |  |
 | `over_budget` | - | The unit did not fit the remaining budget. A unit that was replaced by its summary has this code too. |  |
 | `limit` | - | The unit ranked below the limit. |  |
 | `temporal_query_conflict` | - | include_all_temporal together with an as_of other than today (SPEC §15.13). | SPEC §15.13 |
-| `request_invalid` | - | The request could not be read as JSON. |  |
+| `request_invalid` | - | The request could not be read as a request object in JSON, or a field of it is written as "" (see ParseRequest). |  |
 | `manifest_missing` | - | There is no manifest to query. |  |
 | `now_missing` | - | The request has no evaluation time. |  |
+| `now_invalid` | - | The evaluation time is outside the years 0000 to 9999 in UTC. |  |
 | `too_many_terms` | - | More than MaxTerms terms. |  |
 | `term_too_long` | - | A term longer than MaxTermLength. |  |
 | `term_invalid` | - | A term that is not valid UTF-8. |  |
 | `sensitivity_max_unknown` | - | sensitivity_max outside the vocabulary. |  |
 | `max_token_budget_negative` | - | A negative max_token_budget. |  |
 | `limit_negative` | - | A negative limit. |  |
-| `on_missing_estimate_unknown` | - | on_missing_estimate outside its two values. |  |
+| `on_missing_estimate_unknown` | - | on_missing_estimate outside its three values. |  |
 | `too_many_capabilities` | - | More than MaxCapabilities capabilities. |  |
 | `federation_scope_unknown` | - | federation_scope outside its two values. |  |
 | `as_of_invalid` | - | as_of is neither a date nor an RFC 3339 datetime. |  |

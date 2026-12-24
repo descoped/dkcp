@@ -1,0 +1,32 @@
+{
+  "results": [
+    {
+      "unit_id": "alpha",
+      "score": 0,
+      "match_reason": []
+    },
+    {
+      "unit_id": "bravo",
+      "score": 0,
+      "match_reason": [],
+      "temporal": {
+        "valid_from": "2026-01-01"
+      }
+    }
+  ],
+  "excluded": [],
+  "warnings": [
+    "validity_unreadable"
+  ],
+  "_finding": [
+    "Q7",
+    "P1"
+  ],
+  "_derivation": [
+    "include_all_temporal is true: the validity window is not checked and both units are returned (SPEC.md:4454-4457).",
+    "alpha: valid_until is a list and not a date. No other request returns the unit, because a window that cannot be read is never active (rule R3; case temporal-bound-wrong-type). The result can show no date for it, so the response has the warning validity_unreadable.",
+    "bravo: the result has the unit's temporal block."
+  ],
+  "_open": true,
+  "_note": "SPEC.md:4457-4458 says the temporal block is in every result so that audit tooling can inspect the windows. A bound that is not text cannot be shown in it. Without the warning alpha looks like a unit that is always valid. The spec does not say what to do; the warning is this suite's."
+}

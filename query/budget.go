@@ -17,8 +17,8 @@ func (ix *Index) applyBudget(s *settings, state []candidate, order []int) []take
 	inResults := make([]bool, len(ix.units))
 	remaining := s.budget
 
-	take := func(i, rankedAs int) {
-		remaining -= ix.units[i].cost
+	take := func(i, rankedAs int, cost int64) {
+		remaining -= cost
 		inResults[i] = true
 		selected = append(selected, taken{unit: i, rankedAs: rankedAs})
 	}
@@ -30,18 +30,21 @@ func (ix *Index) applyBudget(s *settings, state []candidate, order []int) []take
 			continue
 		}
 		u := &ix.units[i]
-		if s.excludeNoCost && !u.costKnown {
+		cost, known := u.cost(s)
+		if s.excludeNoCost && !known {
 			state[i].excluded = ExcludedEstimateMissing
 			continue
 		}
-		if u.cost <= remaining {
-			take(i, i)
+		if cost <= remaining {
+			take(i, i, cost)
 			continue
 		}
 		state[i].excluded = ExcludedOverBudget
 		if sum := u.summary; s.includeSummaries && sum >= 0 && ix.substitutable(s, state, sum) &&
-			!inResults[sum] && ix.units[sum].cost <= remaining {
-			take(sum, i)
+			!inResults[sum] {
+			if cost, _ := ix.units[sum].cost(s); cost <= remaining {
+				take(sum, i, cost)
+			}
 		}
 	}
 	return selected
@@ -51,7 +54,8 @@ func (ix *Index) applyBudget(s *settings, state []candidate, order []int) []take
 // summarises. A summary need not match the terms itself: it is returned for
 // the unit it summarises. A filter, though, is never bypassed (rule R3): a
 // summary that a predicate removed, that is superseded, or whose strict
-// not_for matches the request is not returned through another unit either.
+// not_for matches the request or cannot be read is not returned through
+// another unit either.
 // Nor is a summary of unknown cost when the request excludes those.
 func (ix *Index) substitutable(s *settings, state []candidate, sum int) bool {
 	u := &ix.units[sum]
@@ -59,7 +63,7 @@ func (ix *Index) substitutable(s *settings, state []candidate, sum int) bool {
 	case "":
 	case ExcludedNoMatch:
 		// It was not judged by the not_for step, so it is judged here.
-		if u.strict && s.notFor.firstMatch(u.notForNormal, s.terms) >= 0 {
+		if u.strict && (u.cannotRead.has(notForField) || s.notFor.firstMatch(u.notForNormal, s.terms) >= 0) {
 			return false
 		}
 		// Nor does its code say that it is superseded.
@@ -69,5 +73,6 @@ func (ix *Index) substitutable(s *settings, state []candidate, sum int) bool {
 	default:
 		return false
 	}
-	return u.costKnown || !s.excludeNoCost
+	_, known := u.cost(s)
+	return known || !s.excludeNoCost
 }

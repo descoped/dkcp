@@ -181,9 +181,11 @@ func TestWarningCodesAreDeclaredInDiag(t *testing.T) {
 			declared[value] = true
 		}
 	}
-	for _, code := range []string{
+	codes := []string{
 		CodeFederationScopeLocal, CodeManifestNotFor, CodeUnitIDMissing, CodeDuplicateUnitID, CodeSupersededCycle,
-	} {
+		CodeNotForUnreadable, CodeBudgetEstimateMissing, CodeValidityUnreadable, CodeWrongType,
+	}
+	for _, code := range codes {
 		if !declared[code] {
 			t.Errorf("the warning code %q is not declared in diag/codes.go", code)
 		}
@@ -219,10 +221,15 @@ units:
   - {id: a, path: a.md, intent: "again"}
   - {id: b, path: b.md, intent: "billing", temporal: {superseded_by: a}}
 `)
-	check("every warning", mustRun(t, m, Request{Terms: []string{"billing"}, FederationScope: FederationDeclared}))
-	for _, code := range []string{
-		CodeFederationScopeLocal, CodeManifestNotFor, CodeUnitIDMissing, CodeDuplicateUnitID, CodeSupersededCycle,
-	} {
+	check("the manifest", mustRun(t, m, Request{Terms: []string{"billing"}, FederationScope: FederationDeclared}))
+	m = parse(t, `
+units:
+  - {id: a, path: a.md, intent: "billing", not_for: "Refunds", deprecated: "yes", temporal: "2026"}
+`)
+	check("the units", mustRun(t, m, Request{
+		Terms: []string{"billing"}, IncludeAllTemporal: true, MaxTokenBudget: new(int64(1)),
+	}))
+	for _, code := range codes {
 		if !seen[code] {
 			t.Errorf("no response of this test carried the warning %q", code)
 		}

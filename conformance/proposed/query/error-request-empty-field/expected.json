@@ -1,0 +1,11 @@
+{
+  "error": "request_invalid",
+  "_finding": [
+    "Q10"
+  ],
+  "_derivation": [
+    "audience is written and is \"\". No unit has the audience \"\", and reading it as 'not set' drops the filter: the answer would be for every audience. The field is left out when no filter is wanted."
+  ],
+  "_open": true,
+  "_note": "The spec names one request error, temporal_query_conflict (SPEC.md:4463-4465), and says nothing about a request that is wrong in another way. Ignoring the value would answer another question than the one asked, so the request is refused. The code is this suite's."
+}

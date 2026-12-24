@@ -1,4 +1,5 @@
 {
+  "scoring": "guarded",
   "results": [
     {
       "unit_id": "alpha",
@@ -15,7 +16,8 @@
   ],
   "_derivation": [
     "alpha, term 'api', three characters: the guard does not apply, and the term matches by substring.",
-    "The trigger 'capital' contains it +5; the intent 'Rapid releases' contains it +3; the id 'alpha' and the path 'docs/alpha.md' do not = 8."
+    "The trigger 'capital' contains it +5; the intent 'Rapid releases' contains it +3; the id 'alpha' and the path 'docs/alpha.md' do not = 8.",
+    "The response names the scorer."
   ],
   "_open": true,
   "_note": "The scorer 'guarded' is a proposal (finding Q1): the scoring table as written, with one change: a term of fewer than three code points matches a field only as a whole word. Under it a not_for entry also matches whole words only (finding Q9; the guarded-not-for- cases). The spec does not define it. Over the 30 questions of the interoperability harness it puts a unit that answers the question first for 28, where the table as written does for 23. The length is counted in code points, and the guard ends at three: 'api', 'jwt' and 'sso' are terms people ask with, and they must still match 'api-gateway' or 'sso-login'."

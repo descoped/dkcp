@@ -119,7 +119,11 @@ func queryFlags(t *testing.T, raw []byte) (args []string, ok bool) {
 				args = append(args, flagName, "")
 			}
 			for _, entry := range v {
-				args = append(args, flagName, entry.(string))
+				text, ok := entry.(string)
+				if !ok {
+					return nil, false // a flag has a text value
+				}
+				args = append(args, flagName, text)
 			}
 		case bool:
 			switch name {
@@ -149,6 +153,8 @@ func TestQueryEqualsThePackageOnTheProposedCases(t *testing.T) {
 	differs := map[string]string{
 		"error-now-missing":           "the command always has a time",
 		"error-request-unknown-field": "a flag that does not exist is a usage error",
+		"error-request-empty-field":   "an empty flag value is a usage error",
+		"error-request-null-term":     "a flag value is a text",
 		"temporal-superseded-cycle":   "the validator refuses the manifest",
 		// The unit as SPEC §4.20 prints it, without scope and audience.
 		"spec-4-20-not-for-strict-example":         "the validator refuses the manifest",
@@ -203,7 +209,7 @@ func TestQueryEqualsThePackageOnTheProposedCases(t *testing.T) {
 			}
 		}
 	}
-	if want := 167 - len(differs); compared != want {
+	if want := 176 - len(differs); compared != want {
 		t.Errorf("%d cases compared, want %d", compared, want)
 	}
 }

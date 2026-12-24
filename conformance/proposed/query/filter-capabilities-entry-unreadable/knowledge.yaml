@@ -1,0 +1,27 @@
+# An entry of requires_capabilities that cannot be read is a requirement that is not known.
+# Proposed query fixture (Q11, P1). The format is in ../README.md.
+kcp_version: "0.34"
+project: filter-capabilities-entry-unreadable
+version: "1.0.0"
+
+units:
+  - id: alpha
+    path: docs/alpha.md
+    intent: "How do I restart the cluster?"
+    scope: global
+    audience: [agent]
+    requires_capabilities: ["tool:kubectl", permission: deploy-prod]
+
+  - id: bravo
+    path: docs/bravo.md
+    intent: "How do I scale the cluster?"
+    scope: global
+    audience: [agent]
+    requires_capabilities: ["tool:kubectl", null]
+
+  - id: charlie
+    path: docs/charlie.md
+    intent: "How do I list the nodes?"
+    scope: global
+    audience: [agent]
+    requires_capabilities: ["tool:kubectl"]

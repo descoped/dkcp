@@ -186,6 +186,23 @@ units:
 	resp = mustRun(t, m, Request{HasCapabilities: []string{"kubectl"}, Limit: new(0)})
 	wantExcluded(t, resp, "caps", ExcludedCapabilities)
 
+	// An entry that cannot be read is a requirement that is not known (R1).
+	// Without a capability filter such a unit is returned.
+	lost := parse(t, `
+units:
+  - {id: mapping, path: a.md, intent: "x", requires_capabilities: ["tool:kubectl", permission: deploy-prod]}
+  - {id: list, path: b.md, intent: "x", requires_capabilities: [[permission, deploy-prod]]}
+  - {id: "null", path: c.md, intent: "x", requires_capabilities: ["tool:kubectl", null]}
+  - {id: whole, path: d.md, intent: "x", requires_capabilities: ["tool:kubectl"]}
+  - {id: empty, path: e.md, intent: "x", requires_capabilities: []}
+`)
+	resp = mustRun(t, lost, Request{HasCapabilities: []string{"kubectl", "permission:deploy-prod"}})
+	wantIDs(t, resp, "whole", "empty")
+	for _, id := range []string{"mapping", "list", "null"} {
+		wantExcluded(t, resp, id, ExcludedCapabilities)
+	}
+	wantIDs(t, mustRun(t, lost, Request{}), "mapping", "list", "null", "whole", "empty")
+
 	// sensitivity written as a list: the root default does not stand in.
 	resp = mustRun(t, m, Request{SensitivityMax: "restricted", Limit: new(0)})
 	wantExcluded(t, resp, "sens", ExcludedSensitivityUnknown)
@@ -323,6 +340,64 @@ units:
 	}
 	if resp.Results[1].MatchedAlias != "" {
 		t.Errorf("matched_alias on a unit without aliases: %q", resp.Results[1].MatchedAlias)
+	}
+}
+
+// TestMatchedAliasIsTheFirstInTheList: the alias a result names is the first
+// of the unit's list that contains any term, not the alias of the first term
+// and not the last that matches.
+func TestMatchedAliasIsTheFirstInTheList(t *testing.T) {
+	m := parse(t, `
+units:
+  - {id: a, path: a.md, intent: "x", aliases: [none, one-rollout, two-release, three-rollout]}
+`)
+	for _, terms := range [][]string{{"release", "rollout"}, {"rollout", "release"}, {"rollout"}} {
+		if got := mustRun(t, m, Request{Terms: terms}).Results[0].MatchedAlias; got != "one-rollout" {
+			t.Errorf("terms %v: matched_alias %q, want one-rollout", terms, got)
+		}
+	}
+}
+
+// TestUnitWithoutAudienceFailsTheFilter: SPEC.md:4075 returns only units
+// whose audience list includes the value. A unit that declares no audience,
+// an empty one or one that cannot be read is not for every audience.
+func TestUnitWithoutAudienceFailsTheFilter(t *testing.T) {
+	m := parse(t, `
+units:
+  - {id: none, path: a.md, intent: "x"}
+  - {id: empty, path: b.md, intent: "x", audience: []}
+  - {id: text, path: c.md, intent: "x", audience: agent}
+  - {id: lost, path: d.md, intent: "x", audience: [[agent], null]}
+  - {id: agent, path: e.md, intent: "x", audience: [human, agent, null]}
+`)
+	resp := mustRun(t, m, Request{Audience: "agent"})
+	wantIDs(t, resp, "agent")
+	for _, id := range []string{"none", "empty", "text", "lost"} {
+		wantExcluded(t, resp, id, ExcludedAudience)
+	}
+}
+
+// TestTermsAreNotTrimmed: a term is taken as given, white space included.
+func TestTermsAreNotTrimmed(t *testing.T) {
+	m := parse(t, `
+units:
+  - {id: start, path: a.md, intent: "deploy the service"}
+  - {id: middle, path: b.md, intent: "how to deploy"}
+`)
+	wantIDs(t, mustRun(t, m, Request{Terms: []string{" deploy"}}), "middle")
+	wantIDs(t, mustRun(t, m, Request{Terms: []string{"deploy "}}), "start")
+	wantIDs(t, mustRun(t, m, Request{Terms: []string{" "}}), "start", "middle")
+}
+
+// TestResultPathIsAsWritten: matching reads the normal form of a path, and a
+// result gives the path of the file.
+func TestResultPathIsAsWritten(t *testing.T) {
+	const path = "Docs/Cafe\u0301-\u212A.md"
+	m := parse(t, "units:\n  - {id: a, path: \""+path+"\", intent: \"x\"}\n")
+	resp := mustRun(t, m, Request{Terms: []string{"docs/caf\u00E9-k"}})
+	wantIDs(t, resp, "a")
+	if got := resp.Results[0].Path; got != path {
+		t.Errorf("path %+q, want %+q", got, path)
 	}
 }
 

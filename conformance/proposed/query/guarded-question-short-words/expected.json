@@ -27,8 +27,8 @@
   ],
   "_spec_differs": [
     {
-      "line": "SPEC.md:4129-4133",
-      "quote": "any trigger contains the term",
+      "line": "SPEC.md:4131",
+      "quote": "Per search term that matches any entry in `triggers` (§4.9), case-insensitive substring.",
       "difference": "By the table as written bravo scores 18 and alpha 17: case score-short-terms-substring, which has the same manifest and terms."
     }
   ],
