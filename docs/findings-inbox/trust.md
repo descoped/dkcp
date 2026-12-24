@@ -3,10 +3,10 @@
 Found while implementing the allowlist, the trust tier and the serving decision from `SPEC.md` §16.2, §16.2a,
 §16.2b, §16.3, §3.12 and §4.21.2, RFC-0018 §4.1 and §9, RFC-0019, RFC-0032 §5 and RFC-0033 §5 to §8, at tag
 `v0.34.0`. The findings are in the register, [`../spec-findings.md`](../spec-findings.md), section 5, as the table
-"Trust tier and serving: TR1 to TR17". This file keeps the full evidence for each.
+"Trust tier and serving: TR1 to TR23". This file keeps the full evidence for each.
 
 Line numbers are those of the tag. `RFC-0018`, `RFC-0032` and `RFC-0033` are the files
-`RFC-0018-Agent-Safe-Manifest-Rendering.md`, `RFC-0032-Signature-Envelope-and-Algorithm-Registry.md` and
+`RFC-0018-Trusted-Render-Pipeline.md`, `RFC-0032-Signature-Envelope-and-Algorithm-Registry.md` and
 `RFC-0033-Hybrid-Post-Quantum-Signature-Registration.md`. "Reference" is upstream's `cli/src/render.ts`, read only
 to learn the allowlist file format and to explain a difference that was already found. "C13", "C22" and so on are
 the conformance clauses of SPEC.md §16.5; "C3 of the findings" is the finding of that name in `spec-findings.md`.
@@ -37,6 +37,12 @@ and most of the MUSTs of these sections have no fixture.
 | TR15 | The serving fixtures: one field read two ways, and a `reads` under a refused startup | defect in the suite | instance of C4 and C5 of the findings |
 | TR16 | "Served" and "load-eligible" are two things with one name in the suite | editorial | adds to T9 |
 | TR17 | MUSTs of these sections that no fixture tests | fixtures missing | instance of C1 to C3 of the findings |
+| TR18 | An IPv4-mapped IPv6 address is a second name for a pinned address | silent | adds to TR6 |
+| TR19 | A message that names a URL can show the credentials in it | silent; C22 requires the name | new |
+| TR20 | Whether C22 asks for its warning below `trusted` | spec states two things | adds to TR14 |
+| TR21 | A home directory in an ssh remote is a second name for a repository | silent | adds to TR6 |
+| TR22 | A unit whose `path` is the manifest or its envelope | silent | new |
+| TR23 | A pin made by an entry that has no `key_id` to name | silent | adds to TR1 |
 | — | Raw bytes; a hint for the two usual causes of a failed signature | confirmed by tests | confirms T1, T2, R6 and SG1 |
 | — | Expiry and revocation as opt-in policy | implemented | implements two of the three parts of T3 |
 
@@ -158,6 +164,8 @@ A text member takes the source text of any scalar (rule R2): `key_id: 2026` is t
   origin evidence. With the scoped key first the determining candidate rests on the origin and C13 caps the tier
   at `known`. With the other key first the tier is `trusted`. The same two signatures over the same bytes give
   two tiers.
+  - The rule is in four places: the text of §16.2a, C28 (`SPEC.md:4843`), C1, which makes the choice a part of the
+    render's determinism, and RFC-0033 §5.4 (`RFC-0033:506`), where it comes from.
   - The envelope is not itself signed. Whoever delivers the files can reorder its signatures and remove any of
     them. A rule that depends on the order is decided by the party being judged, and a rule that gives a lower
     tier because a second valid signature is present only invites dropping it.
@@ -165,6 +173,9 @@ A text member takes the source text of any scalar (rule R2): `key_id: 2026` is t
     the consumer's settings. The tier of the manifest is the highest tier that any one of them gives. Adding a
     valid signature never lowers the tier; removing one never raises it; every order gives the same tier, the
     same reasons and the same determining candidate.
+  - **This departs from the text.** In `two-signatures-scoped-key-first` the text gives `known` and dkcp gives
+    `trusted`. dkcp never gives a tier that the text does not give for one of the signatures alone, which whoever
+    delivers the envelope can arrange (`TestReviewModelTier`). The doc comment of `Decide` says so.
   - **The determining candidate** is the one that gave the tier. Among several that give the same tier it is
     chosen by a preference that does not look at the position: standing before an allowlisted key out of scope
     before a key that is not allowlisted before a revoked key; then a quantum-safe algorithm (the preference of
@@ -197,7 +208,9 @@ A text member takes the source text of any scalar (rule R2): `key_id: 2026` is t
   NOT let the position of a signature in the envelope change the tier: the envelope is not signed, so its
   signatures can be reordered and removed by whoever delivers it. The determining candidate is a candidate that
   gives that tier: a quantum-safe one when there is one, and among equals the one with the smallest `key_id` in
-  byte order."
+  byte order." The same change is needed in the three other places. C28: "Judges every verified candidate by itself
+  (§16.2a); when `policy.require_quantum_safe` is `true`, a candidate that is not quantum-safe gives `known` at
+  most." C1: the determining candidate is chosen without its position. RFC-0033 §5.4: a note that §16.2a replaces it.
 - **Fixtures.** `scoped-key-derived-origin`, `scoped-key-derived-origin-allowed`, upstream's own cases, and for
   the order `two-signatures-scoped-key-first`, `two-signatures-unscoped-key-first`,
   `revoked-key-before-current-key`, `revoked-key-after-current-key`.
@@ -313,8 +326,8 @@ A text member takes the source text of any scalar (rule R2): `key_id: 2026` is t
      unpinned.
 
   The cost is that some real URLs give no origin, such as one with a password that holds a `%`, or with a `..`
-  in its path. The manifest is then `failed` with a text that names the URL, and the operator writes the URL
-  in the plain form. The other choice fails without a word.
+  in its path. The manifest is then `failed` with a text that says what is wrong and names the host at most (TR19),
+  and the operator writes the URL in the plain form. The other choice fails without a word.
 
   What `NormalizeOrigin` gives is in normal form, the normal form is stable, and the result never holds a dot
   segment, a query, a backslash, a bracket in the path, an upper-case letter in the host or a byte outside
@@ -327,8 +340,16 @@ A text member takes the source text of any scalar (rule R2): `key_id: 2026` is t
   `github.com//Acme/lib` are other origins than `github.com/Acme/lib`, and on a host that folds them an
   unsigned manifest fetched through that spelling is `unsigned`, not `failed`. Folding is the server's rule and
   cannot be read from the URL. The same holds for `;param` on servlet servers.
+- **Two places with one origin on a plain ssh host (decided).** `git@host:Acme/lib` is relative to the home
+  directory of the login user, and `ssh://git@host/Acme/lib` starts at the root of the file system: git sends
+  `Acme/lib` for the first and `/Acme/lib` for the second. dkcp gives both the origin `host/Acme/lib`. Every hosting
+  service serves one repository for both, and people use both, so two origins would leave a pinned repository
+  unpinned for one of them. On a host that is only an ssh account they can be two directories, and a scope written
+  for one covers the other. Whoever can write in one of them has an account on that host. A consumer who needs the
+  difference has no way to state it. `ssh://git@host//Acme/lib` keeps its empty segment and is another origin, also
+  where the path is a file path.
 - **An origin given by the caller (decided).** `Decide` compares nothing with an origin that is not in the form
-  above. It refuses the manifest with `origin_not_normalized` and a text that names the form to use. This covers
+  above. It refuses the manifest with `origin_not_normalized` and a text that says what is wrong. This covers
   an upper-case host and a trailing dot (both are normalised when an origin is derived from a URL, and refused
   when an origin is given with them), a scheme, credentials, a `.git` suffix, a trailing slash and dot segments.
   Compared as written, each of them is silently outside every scope and every pin.
@@ -342,8 +363,8 @@ A text member takes the source text of any scalar (rule R2): `key_id: 2026` is t
   value is neither rewritten nor compared: `Decide` refuses it as not normalised, with a text that says to give
   the origin without the port, so an operator sees why the manifest is not pinned instead of a silent "outside
   scope". `NormalizeOrigin` gives such an origin only for the default port of another scheme
-  (`https://host:22/x`). A scope domain with a default port gets the same text as a warning when the allowlist
-  is read.
+  (`https://host:22/x`). A scope domain with a default port refuses the allowlist
+  (`allowlist_scope_not_normalized`).
 - **Proposed spec change.** Move the rule into §16.2 as a numbered procedure with vectors (finding C2 of the
   findings: pure functions have no vectors), with these sentences: "A port is part of the origin. A scope
   written without a port does not cover an origin with one. The default port of the URL's scheme is removed when
@@ -418,7 +439,8 @@ A text member takes the source text of any scalar (rule R2): `key_id: 2026` is t
   `envelope_not_provided`,
   `envelope_unreadable`, `manifest_model_mismatch`, `pinned_origin_unsigned`, `pinned_origin_key_not_allowlisted`,
   `pinned_origin_key_out_of_scope`, `quantum_safe_signature_required`, `origin_unknown`,
-  `declared_signature_missing`, `key_revoked`, `no_verified_candidate`, and the 21 codes of the signature package passed through. Known:
+  `declared_signature_missing`, `key_revoked`, `revoked_key_invalid`, `manifest_model_missing`,
+  `retrieval_url_missing`, `no_verified_candidate`, and the 21 codes of the signature package passed through. Known:
   `key_not_allowlisted`, `key_out_of_scope`, `origin_evidence_derived`, `serving_url_not_declared`,
   `serving_binding_unchecked`, `signature_not_quantum_safe`, `manifest_expired`. Per unit: `manifest_tier_failed`,
   `unit_duplicate_id`, `unit_not_in_manifest`, `kind_never_served`, `kind_unknown`, `kind_requires_grant`, `grant_without_action_scope`,
@@ -499,6 +521,11 @@ A text member takes the source text of any scalar (rule R2): `key_id: 2026` is t
   4. A verifier that has the retrieval URL and has not parsed the manifest. dkcp caps at `known`
      (`serving_binding_unchecked`).
   5. An entry with credentials or a non-HTTPS scheme. Validation refuses the manifest; the matcher matches nothing.
+  6. A manifest that was fetched when nobody says from where. In dkcp the evidence `fetched`, not from corroboration,
+     with a `serving.manifest` list and no retrieval URL is `failed` (`retrieval_url_missing`): leaving the URL out
+     would skip C22. A `serving` block without a `manifest` list asserts nothing and is not concerned. Without the
+     parsed manifest the cap of point 4 applies.
+  7. Whether the warning is due below `trusted` (TR20), and how the URL is named (TR19).
 - **Proposed spec change.** A vector file for the matching rule, with these cases.
 - **Vectors and fixtures.** `conformance/proposed/vectors/trust/serving-url-matching.json`, 32 vectors; the cases
   `serving-url-declared`, `serving-url-not-declared`, `serving-url-path-differs`, `serving-url-empty-list`.
@@ -555,7 +582,7 @@ Checked against the 28 serving cases, the only upstream cases that compute a tie
 | C28: other members of `policy` MUST be ignored | `SPEC.md:4694` | unit test `TestAllowlistPolicy` |
 | C24: standing on equality of three fields: a different `key_id` for the same key | `SPEC.md:4821` | unit test `TestDecideKnown` |
 | C25: an unsupported entry never contributes to the tier, when its key is allowlisted | `SPEC.md:4658` | `additional-unchecked-copies-allowlist-entry` |
-| C4: a skill with the grant; a playbook; a service, an executable, an unknown kind | `SPEC.md:4711` | `kind-gates-trusted` |
+| C4: a skill with the grant; a playbook; a service, an executable, an unknown kind | `SPEC.md:4712` | `kind-gates-trusted` |
 | C12: the hash is re-verified on the exact bytes that are loaded | `SPEC.md:4748` | unit test `TestLoadReturnsTheBytesItChecked` (a fixture cannot change a file between two reads) |
 | C11: never `content_verified: true` without a matching digest: a malformed declaration | `SPEC.md:4745` | `content-hash-declarations` |
 | A consumer with a scoped allowlist SHOULD warn on an unknown origin | `SPEC.md:4543` | `unknown-origin-scoped-allowlist` |
@@ -565,6 +592,82 @@ below `trusted`), C17 and C21 (composition and governance tiers). They belong to
 `governance`.
 
 ---
+
+## TR18. An IPv4-mapped IPv6 address (priority 2, adds to TR6)
+
+- **Evidence.** The text of §16.2 (`SPEC.md:4541`) and `RFC-0018:303-304` say nothing about an address as the host.
+- **The case.** A client connects to `192.0.2.1` for `https://[::ffff:192.0.2.1]/Acme/lib` (Go does, and
+  `federation/netguard` judges the two as one). With the scope `192.0.2.1/Acme`, an unsigned manifest from the first
+  spelling was `unsigned` and not pinned. Found by a review of dkcp ([`trust-review.md`](trust-review.md), R1).
+- **Resolution in dkcp.** A mapped address is the IPv4 address it maps. As an origin that a caller gives, and as a
+  scope domain, the mapped form is not in normal form and is refused.
+- **Proposed spec change.** In the procedure of TR6: "An IP address is written in its canonical text, and an
+  IPv4-mapped IPv6 address as the IPv4 address."
+- **Vector and test.** `ipv6-mapped-ipv4` in `origin-normalisation.json`; `TestReviewMappedAddressLeavesThePin`.
+
+## TR19. A message that names a URL can show its credentials (priority 1)
+
+- **Evidence.** C22 requires a warning that names the retrieval URL (`SPEC.md:4803-4806`). An origin has its
+  credentials stripped (`RFC-0018:303-304`), and nothing says so for a remote or a URL that is refused or reported.
+  Remotes with a token in them are common in CI, and a query can hold a signature or a token.
+- **The case.** dkcp quoted a remote it refused. `dkcp mcp` in a checkout whose remote is
+  `https://bot:p%40ss@github.com/Acme/lib` wrote the password to standard error, and so did `dkcp render` and
+  `dkcp mcp` for `--origin` with such a value. Found by the same review (R2).
+- **Resolution in dkcp.** Nothing of a refused remote, origin or scope domain leaves the package but the host, and
+  that only when it can be told from the credentials with certainty. The value of such an origin is `(refused)`. The
+  retrieval URL and the entries of `serving.manifest` are named by scheme, host, port and path, without credentials,
+  query and fragment, which have no part in the comparison.
+- **Proposed spec change.** In §16.2: "A verifier MUST NOT repeat the credentials, the query or the fragment of a
+  URL in its output, its warnings or its errors." In C22: "naming the retrieval URL without its credentials, its
+  query and its fragment".
+- **Tests.** `TestReviewCredentialsStayOutOfTheDecision`, `TestReviewSecretsAreNotRepeated`, and `TestOriginIsNotRepeated` in the
+  two commands.
+
+## TR20. C22 and its warning below `trusted` (priority 3, adds to TR14)
+
+- **Evidence.** C22 says that the render "MUST NOT tier above `known` and MUST emit" the warning when the URL is not
+  in the list (`SPEC.md:4803-4806`). §3.12 asks for it for "a render or plan that would tier `trusted`"
+  (`SPEC.md:1333-1336`). For a manifest that is `known` or `unsigned` for another reason they differ.
+- **Resolution in dkcp.** C22: the warning at every tier. The mirror is worth knowing at `unsigned` too, and a
+  consumer who then allowlists the key is not surprised.
+- **Proposed spec change.** §3.12: "the tier is `known` at most, and the verifier MUST surface a warning whatever the
+  tier is".
+- **Test.** `TestReviewServingWarningBelowTrusted`.
+
+## TR21. A home directory in an ssh remote (priority 2, adds to TR6)
+
+- **Evidence.** `SPEC.md:4541` says nothing about the path of a remote. git sends `~/Acme/lib` for
+  `ssh://git@host/~/Acme/lib` and for `git@host:~/Acme/lib`: the directory that `git@host:Acme/lib` names.
+- **The case.** With the scope `host/Acme` the last spelling was pinned and the others were not (R8 of the review).
+- **Resolution in dkcp.** No origin for a path over ssh that starts with `~/`, with `~user/` for the login user of
+  the URL, or with `~name/` when the URL names no user; also when `~` is written `%7E`. `~name` of another user is
+  another place and keeps its origin: hosting services use such names (`git@git.sr.ht:~name/lib`), and the `https`
+  URL of the repository has the same path.
+- **Proposed spec change.** In the procedure of TR6, in the list of what gives no origin.
+- **Test.** `TestReviewHomeDirectoryLeavesThePin`.
+
+## TR22. A unit whose path is the manifest or its envelope (priority 3)
+
+- **Evidence.** Agents "SHOULD consume the rendered artifact, never the raw manifest" (`SPEC.md:3950-3953`). Nothing
+  says that a unit cannot name `knowledge.yaml` or `knowledge.yaml.sig` as its `path`.
+- **The case.** Such a unit without a `content_hash` is served as any file, in a trusted manifest with a standing
+  context. The agent then reads the raw text of every unit, those of a governed kind too, past the render and its
+  lint. With a `content_hash` a unit that names the manifest is refused already, because the hash would cover itself
+  (`hash_covers_manifest`).
+- **Resolution in dkcp.** None yet: the unit is served. **Proposed:** refuse it in the serving decision, by file
+  identity as `integrity` recognises the manifest, with a code of its own, and report it in validation.
+- **Proposed spec change.** §4.21 or §16.3: "A unit MUST NOT name the manifest or its signature envelope. A verifier
+  MUST NOT serve such a unit."
+
+## TR23. A pin with no `key_id` to name (priority 3, adds to TR1)
+
+- **Evidence.** The reason of a pin MUST name the `key_id` of the entry that created it (`SPEC.md:4680-4682`). An
+  entry whose `key_id` cannot be read still pins (RFC-0033 §8), and has none.
+- **Resolution in dkcp.** An entry with a `key_id` is named before one without. When none has one, the text names
+  the line of the entry, and `PinnedBy` is empty.
+- **Proposed spec change.** With the schema of TR1: `key_id` is required, and an entry without one is named by its
+  place in the file.
+- **Test.** `TestReviewQuantumSafePinNamesAKeyID`.
 
 ## Confirmed: T1, T2, R6 and SG1
 
@@ -586,7 +689,8 @@ Two of the three checks T3 proposes exist as consumer options, off by default, s
 
 - `Options.CapExpired` with `Input.Now`: a root `temporal.valid_until` before that day, or one that cannot be
   read, caps `trusted` at `known` (`manifest_expired`). The time is an input; the package reads no clock.
-  Fixture: `manifest-expired`.
+  Fixture: `manifest-expired`. Without the parsed manifest the setting cannot be applied, and the manifest is
+  `failed` (`manifest_model_missing`); the same holds for `RequireDeclaredSignature` (TR13).
 - `Options.RevokedKeys`: a verified signature from a listed key id or public key gives no standing. By itself it
   gives `failed` (`key_revoked`); beside another signature the other one decides, by the rule of TR3, and the
   revoked one is reported with the warning `revoked_key_signature`. Fixtures: `revoked-key`,
@@ -594,7 +698,8 @@ Two of the three checks T3 proposes exist as consumer options, off by default, s
   has no `revoked_keys` member, and adding one is the spec change T3 proposes. **Correction to T3:** "a signature
   by a revoked key is `failed`" holds for a manifest that has no other signature. With another one it would
   refuse every manifest signed during a key rotation, and whoever delivers the files can remove the revoked
-  signature anyway.
+  signature anyway. An entry that names no key, or whose public key is in no registered encoding, refuses every
+  decision (`revoked_key_invalid`): it would match nothing, and the key it was meant for would stay accepted.
 - **Not implemented:** the rollback check (`rollback_suspected`). It needs state: the last `version` and `updated`
   seen for an origin and a key. A pure function cannot hold it. It belongs to the command, which can keep it in
   its database and pass the last seen values in.

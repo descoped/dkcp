@@ -4,8 +4,9 @@ A review of the package as it was on `main` at `65c992d`, with the parts of `sig
 by a reviewer who did not write it. `SPEC.md:n` is a line in the spec at tag `v0.34.0`; `TRn` is an entry in
 [`trust.md`](trust.md). No reference implementation was read or run.
 
-R1 to R8 are **confirmed in code**: a test in [`trust/review_test.go`](../../trust/review_test.go) fails because of
-each. The package is not changed. The independent model is in
+R1 to R8 were **confirmed in code**: a test in
+[`trust/review_test.go`](../../trust/review_test.go) failed because of each. The findings below are the review as
+written; [Status](#status) says what was done. The independent model is in
 [`trust/review_model_test.go`](../../trust/review_model_test.go).
 
 **Severity.** *Critical*: a decision more permissive than the spec. *Major*: a wrong decision, or a crash or a
@@ -32,7 +33,40 @@ resource exhaustion. *Minor*: the rest.
 decision TR3 (R9). R1 to R5 are places where the spec is silent, or where the caller leaves a field out or fills it
 wrongly.
 
-No command uses `trust.Decide` yet, so R2 to R5 reach no user today.
+Two commands call `trust.Decide`: `dkcp render` and `dkcp mcp`. Both give the parsed manifest and evidence `asserted`
+or `derived`, and neither has a flag for a revoked key, for expiry, for a declared signature or for a retrieval URL.
+So a user could meet R1, R2, R7 and R8, and not R3, R4, R5 and R6. For R2 the password was written to standard error:
+
+| Command | Input | What the user saw |
+|---|---|---|
+| `dkcp mcp` | a checkout with the remote `https://bot:s3cr%40t@github.com/Acme/lib.git` | the whole URL in a warning |
+| `dkcp mcp` | `--origin` with any URL that has a password | the whole URL in a warning |
+| `dkcp render` | `--origin` with a URL that is refused | the whole URL in the error |
+
+## Status
+
+Every finding is settled. "Fixed in" names the function.
+
+| | Done | Fixed in | Test | Register |
+|---|---|---|---|---|
+| R1 | A mapped address is the IPv4 address it maps; the vector is corrected | `hostPort` | `TestReviewMappedAddressLeavesThePin` | TR18 |
+| R2 | A refused text is not repeated; the host at most | `originProblem`, `OriginOf`, `shownURL` | `TestReviewCredentialsStayOutOfTheDecision`, `TestOriginIsNotRepeated` | TR19 |
+| R3 | `failed`, `revoked_key_invalid` | `Decide` | `TestReviewRevocationThatNamesNoKey` | own defect |
+| R4 | `failed`, `manifest_model_missing` | `Decide` | `TestReviewSettingsNeedTheModel` | own defect |
+| R5 | `failed`, `retrieval_url_missing`; without a parsed manifest `known`, `serving_binding_unchecked` | `Decide` | `TestReviewFetchedWithoutARetrievalURL` | own defect; TR14 |
+| R6 | The warning at every tier | `Decide` | `TestReviewServingWarningBelowTrusted` | TR20 |
+| R7 | An entry with a key id is named first, else the line | `Allowlist.pins` | `TestReviewQuantumSafePinNamesAKeyID` | TR23 |
+| R8 | No origin for the home directory of the login user | `readRemote` | `TestReviewHomeDirectoryLeavesThePin` | TR21; TR6 for the plain ssh host |
+| R9 | The departure is stated, and the four places of the rule are named | comment of `Decide` | `TestReviewModelTier` | TR3 |
+| R10 | 16 cases have `_open`; the runner counts them | the cases | `TestConformanceProposedTrust` | |
+| R11 | Corrected | the documents | | |
+| R12 | Corrected | comment of `Load` | | |
+| R13 | Recorded with a proposed resolution; what is served is unchanged | | | TR22 |
+| R14 | Four tests | | `TestReviewGap...` | |
+
+R8 is narrower than the fix proposed below. A path that starts with `~name` for another user than the one who logs in
+keeps its origin, because hosting services use such names (`git@git.sr.ht:~name/lib`). The first version of the test
+missed `%7E` for `~`; the fix covers it.
 
 ---
 
@@ -223,11 +257,11 @@ empty entry revokes nothing" in `TestDecideRevokedKey` (R3). With all eight appl
 | `FuzzReviewTier`, 60 s, 160,000 inputs | no failure |
 | `FuzzReviewOrigin`, 60 s, 3.7 million inputs | no failure |
 | `FuzzNormalizeOrigin`, 20 s | no failure |
-| `just check` | format, vet and staticcheck pass; the tests stop at the eight failing tests of R1 to R8 |
-| `go test` in `author` and `cmd/dkcp` | pass |
+| `just check`, before the fixes | format, vet and staticcheck pass; the tests stopped at the eight tests of R1 to R8 |
 | `just conformance` | passes |
 
-The model leaves out the inputs of R5 and R8, and does not read an IPv6 host (R1).
+The model left out the inputs of R5 and R8. After the fixes it covers them, and the new refusals of R3 and R4. It does
+not read an IPv6 host.
 
 ## Not checked
 
