@@ -57,6 +57,8 @@ packages on amd64 and the archive on macOS 26. The release workflow also tests L
 
 ## Release workflow
 
+Before the tag, a pull request changes the heading `## [Unreleased]` in `CHANGELOG.md` to `## [<version>] - <date>`.
+
 [`release.yml`](../.github/workflows/release.yml) runs when a tag `v<version>` is pushed:
 
 1. `check`: the tag is a semantic version on `main`, CI succeeded for the commit, and `CHANGELOG.md` has a section for
