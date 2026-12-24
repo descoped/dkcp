@@ -53,8 +53,9 @@ positions), `manifest` (typed model), `validate`, `query`, `temporal`, `integrit
 only `document`, `diag` and `internal/textform` (the one normal form for comparing text); `validate` adds
 `temporal`, `federation/netguard`, `integrity` and `signature` (the envelope parser only, never a trust decision);
 `query` adds `temporal`; `trust` adds `temporal`, `integrity`, `signature` and `governance`; `sync` adds `temporal`,
-`validate` and `yamledit`, and reads unit files only through `validate.Contents`. `internal/rootfs` holds the two
-file-system helpers that `integrity` and `validate` share.
+`validate` and `yamledit`, and reads unit files only through `validate.Contents`. `compose` adds `diag`, `document`,
+`integrity` and `temporal` to `manifest`; `federation` adds the same four and `federation/netguard`.
+`internal/rootfs` holds the two file-system helpers that `integrity` and `validate` share.
 
 ## Commands
 
