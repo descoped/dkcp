@@ -1,0 +1,199 @@
+# The manifest of this repository: which documents there are, and which question each one answers.
+# After a change to one of them run "just manifest". CHANGELOG.md is left out, because every pull request changes it.
+# When two branches meet in a hash or a sum of this file, take either side and run "just manifest" again.
+# x-dkcp-review marks a unit that no person has confirmed since it was made or changed; "dkcp accept" does.
+kcp_version: "0.34"
+project: dkcp
+version: 0.1.0
+units:
+  - id: contributor-rules
+    path: .claude/CLAUDE.md
+    intent: "What rules must a change to dkcp follow, and which package may import which?"
+    format: markdown
+    scope: project
+    audience:
+      - agent
+    triggers: [rules, layout, packages, dependencies, contributing, commands]
+    x-dkcp-review: scaffold
+    content_hash:
+      algorithm: sha256
+      value: 077cedc78aaeb2482ff5c64d14ed5980f043c53e566a738616e5be02e1327e42
+    hints:
+      size_bytes: 6335
+      token_estimate: 1584
+      token_estimate_method: estimated
+  - id: readme
+    path: README.md
+    intent: "What is dkcp, how is it installed, and which commands does it have?"
+    format: markdown
+    scope: global
+    audience:
+      - human
+      - agent
+    depends_on:
+      - spec-findings
+      - diagnostics
+      - packaging
+      - interop-report
+      - interop
+    triggers: [overview, install, commands, cli, mcp, render, rollback, getting started]
+    x-dkcp-review: scaffold
+    content_hash:
+      algorithm: sha256
+      value: 4fe4693e4688ac9ff7d708c5f15f37460c4c38db05d6778a62659f9ed0712427
+    hints:
+      size_bytes: 12468
+      token_estimate: 3117
+      token_estimate_method: estimated
+  - id: proposed-fixtures
+    path: conformance/proposed/README.md
+    intent: "Which conformance fixtures does this project propose, and how are they laid out?"
+    format: markdown
+    scope: module
+    audience:
+      - human
+      - agent
+    depends_on:
+      - spec-findings
+      - usage-schema
+    triggers: [conformance, fixtures, tests, vectors]
+    x-dkcp-review: scaffold
+    content_hash:
+      algorithm: sha256
+      value: b3cc3bc5c1e59a569095170c0bbaa76f49501ec46e15155262c86948aa97b3d9
+    hints:
+      size_bytes: 2165
+      token_estimate: 542
+      token_estimate_method: estimated
+  - id: diagnostics
+    path: docs/diagnostics.md
+    intent: "What does a diagnostic or refusal code of dkcp mean?"
+    format: markdown
+    scope: project
+    audience:
+      - human
+      - agent
+    triggers: [codes, errors, warnings, refusal, diagnostics]
+    x-dkcp-review: scaffold
+    content_hash:
+      algorithm: sha256
+      value: 517ae90dc9a8b7b0cdc8d56d73613443716be00d7f077f54d9b8f2fedb4d64a7
+    hints:
+      size_bytes: 115440
+      token_estimate: 28860
+      token_estimate_method: estimated
+  - id: interop-report
+    path: docs/interop-report.md
+    intent: "Where do dkcp and the reference implementations give different answers, and why?"
+    format: markdown
+    scope: project
+    audience:
+      - human
+      - agent
+    triggers: [interop, differences, reference implementation, report]
+    x-dkcp-review: scaffold
+    content_hash:
+      algorithm: sha256
+      value: f2d22f3f207f1a6f6491d0cc154d1d74bdf5295c844905a31b71815ddef86fbb
+    hints:
+      size_bytes: 61678
+      token_estimate: 15420
+      token_estimate_method: estimated
+  - id: interop
+    path: docs/interop.md
+    intent: "How is dkcp compared with the reference implementations, and how do I run the comparison?"
+    format: markdown
+    scope: project
+    audience:
+      - human
+      - agent
+    depends_on:
+      - interop-report
+    triggers: [interop, comparison, reference implementation, harness]
+    x-dkcp-review: scaffold
+    content_hash:
+      algorithm: sha256
+      value: 733a50fb0d65f4bf1834ee7ec74d9c4a4b65857e393314b38741378902947759
+    hints:
+      size_bytes: 23567
+      token_estimate: 5892
+      token_estimate_method: estimated
+  - id: packaging
+    path: docs/packaging.md
+    intent: "How are the archives and packages of dkcp built, checked and signed?"
+    format: markdown
+    scope: project
+    audience:
+      - human
+      - agent
+    triggers: [packages, release, install, homebrew, notarization, goreleaser]
+    x-dkcp-review: scaffold
+    content_hash:
+      algorithm: sha256
+      value: 6a043e03c98b12d251fa99ae04a666718b7d5c89a6aa0c0827a1323df72654d4
+    hints:
+      size_bytes: 5666
+      token_estimate: 1417
+      token_estimate_method: estimated
+  - id: spec-changes
+    path: docs/proposals/spec-changes/README.md
+    intent: "Which changes to the KCP specification does this project propose, and in which order?"
+    format: markdown
+    scope: module
+    audience:
+      - human
+      - agent
+    depends_on:
+      - spec-findings
+    triggers: [proposals, specification, changes, priority]
+    x-dkcp-review: scaffold
+    content_hash:
+      algorithm: sha256
+      value: 713728c682740b72bf977c85cbbd3a57b465790e00b54d931edaf3fc42c94713
+    hints:
+      size_bytes: 23849
+      token_estimate: 5963
+      token_estimate_method: estimated
+  - id: usage-schema
+    path: docs/proposals/usage-schema/README.md
+    intent: "What is the proposed schema of the KCP usage database?"
+    format: markdown
+    scope: module
+    audience:
+      - human
+      - agent
+    triggers: [usage, database, sqlite, schema, stats]
+    x-dkcp-review: scaffold
+    content_hash:
+      algorithm: sha256
+      value: a896a5c4e37fb9f5c8e7dc1bd29c7267ff81d28700337c9ebe9a1440d892ad5c
+    hints:
+      size_bytes: 23259
+      token_estimate: 5815
+      token_estimate_method: estimated
+  - id: spec-findings
+    path: docs/spec-findings.md
+    intent: "Where is the KCP specification silent, unclear or contradictory, and how does dkcp decide each case?"
+    format: markdown
+    scope: project
+    audience:
+      - human
+      - agent
+    depends_on:
+      - usage-schema
+      - interop
+      - diagnostics
+      - interop-report
+    triggers: [findings, register, specification, deviation, decision]
+    x-dkcp-review: scaffold
+    content_hash:
+      algorithm: sha256
+      value: bad67b06bb5cf8a029c239839296214ebd6019a9185b2da8d98d41f9bde85eef
+    hints:
+      size_bytes: 296143
+      token_estimate: 74036
+      token_estimate_method: estimated
+hints:
+  total_token_estimate: 142646
+  unit_count: 10
+updated: "2026-12-24"

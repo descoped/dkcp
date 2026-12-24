@@ -3,12 +3,15 @@ set shell := ["bash", "-euo", "pipefail", "-c"]
 modules := ". author cmd/dkcp"
 staticcheck := "honnef.co/go/tools/cmd/staticcheck@v0.8.2"
 govulncheck := "golang.org/x/vuln/cmd/govulncheck@v1.11.0"
+# The documents that must have a unit in knowledge.yaml. The single proposals and docs/findings-inbox are left out: they are
+# reached from the README of the proposals and from docs/spec-findings.md, which have one.
+manifest_scan := "--include README.md --include .claude/CLAUDE.md --include 'docs/*.md' --include 'docs/proposals/*/README.md' --include conformance/proposed/README.md"
 goreleaser := "github.com/goreleaser/goreleaser/v2@v2.20.6"
 
 # The full offline verification: format, vet, lint, tests with the race detector.
 default: check
 
-check: fmt-check vet lint test
+check: fmt-check vet lint manifest-check test
 
 # Format all Go files in place.
 fmt:
@@ -34,13 +37,21 @@ test:
 check-part part:
     @core1="render governance trust"; core2="query sync compose"; \
     case "{{part}}" in \
-      static) just fmt-check vet lint ;; \
+      static) just fmt-check vet lint manifest-check ;; \
       commands) for m in author cmd/dkcp; do (cd "$m" && go test -race -count=1 ./...); done ;; \
       core-1) go test -race -count=1 $(printf './%s ' $core1) ;; \
       core-2) go test -race -count=1 $(printf './%s ' $core2) ;; \
       core-rest) go test -race -count=1 $(go list ./... | grep -vxE "$(go list -m)/($(echo $core1 $core2 | tr ' ' '|'))") ;; \
       *) echo "unknown part {{part}}"; exit 2 ;; \
     esac
+
+# Bring the hashes and sizes in knowledge.yaml up to date with the documents it describes.
+manifest:
+    @cd cmd/dkcp && go run . sync --write ../../knowledge.yaml
+
+# Fail if knowledge.yaml and its documents no longer agree, or a new document has no unit.
+manifest-check:
+    @cd cmd/dkcp && go run . validate --check-files ../../knowledge.yaml && go run . check {{manifest_scan}} ../../knowledge.yaml
 
 # Known vulnerabilities in dependencies. Needs the network.
 vuln:
