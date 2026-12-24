@@ -193,9 +193,11 @@ func TestReviewUnreadableLimitOnAnOverrideIsDropped(t *testing.T) {
 		"requires_capabilities: admin": func(un *manifest.Unit) bool { return un.RequiresCapabilities.IsInvalid() },
 		"content_hash: \"sha256:00\"":  func(un *manifest.Unit) bool { return un.ContentHash.IsInvalid() },
 	} {
-		res := ok(t, reviewOverride(field, "license: MIT"))
-		un, _ := unitOf(t, res, "a")
-		if !invalid(un) && !diag.Has(res.Diagnostics, diag.CompositionEntryMalformed) {
+		res := run(t, reviewOverride(field, "license: MIT"))
+		if diag.Has(res.Diagnostics, diag.CompositionEntryMalformed) {
+			continue // refused, as an exclude that cannot be read is (K17)
+		}
+		if un, _ := unitOf(t, res, "a"); !invalid(un) {
 			t.Errorf("%s: the unit has no such limit and the composition does not say so: %v", field, res.Diagnostics)
 		}
 	}

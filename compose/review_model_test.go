@@ -51,6 +51,10 @@ type rvUnit struct {
 	file, base        int
 	declared, written string
 	overridden        bool
+	// mixed is true when the unit states a sensitivity and its root has a
+	// default for one. What the two blocks must then hold is the subject of
+	// findings R1 and R3 (TestReviewCeilingIsKeptByComposition).
+	mixed bool
 }
 
 type rvResult struct {
@@ -328,8 +332,10 @@ func (w rvWorld) compose(i int, entry bool) rvResult {
 		if strings.Contains(id, ":") && !replaceable[id] {
 			res.refused = true
 		}
+		stated := un["sensitivity"] != nil || rvAt(un, "compliance", "sensitivity") != nil
 		res.units = append(res.units, rvUnit{fields: rvSeal(f.root, un, !entry), file: i, base: i, declared: id,
-			written: un["path"].(string)})
+			written: un["path"].(string),
+			mixed:   stated && (f.root["visibility"] != nil || rvAt(f.root, "compliance", "sensitivity") != nil)})
 	}
 	res.rels = append(res.rels, f.rels...)
 	return res
@@ -663,6 +669,17 @@ func rvCompare(t *testing.T, w rvWorld) (refused, wider int) {
 		got, expected := rvPrune(rvGot(res.Manifest, &units[i])).(rvMap), rvPrune(rvClone(un.fields)).(rvMap)
 		delete(got, "path")
 		delete(expected, "path")
+		if un.mixed {
+			for _, side := range []rvMap{got, expected} {
+				delete(side, "visibility")
+				if block, ok := side["compliance"].(rvMap); ok {
+					delete(block, "sensitivity")
+					if len(block) == 0 {
+						delete(side, "compliance")
+					}
+				}
+			}
+		}
 		for key, value := range expected {
 			if !reflect.DeepEqual(got[key], value) {
 				t.Fatalf("%v.%s = %v, the model has %v\n%v", un.fields["id"], key, got[key], value, files)
