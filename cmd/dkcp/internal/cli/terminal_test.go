@@ -454,6 +454,12 @@ func TestNoCommandWritesAHostileValue(t *testing.T) {
 		{"check: a time", []string{"check", "--now", raw}, false},
 		{"check: a flag it does not have", []string{"check", "--" + raw}, false},
 
+		{"accept: manifest text", []string{"accept", "--manifest", "text.yaml", "guide"}, false},
+		{"accept: a unit id that is accepted", []string{"accept", "--dry-run", "--manifest", "query.yaml", hostile}, false},
+		{"accept: a unit id that does not exist", []string{"accept", raw}, false},
+		{"accept: a file name", []string{"accept", "--manifest", hostile, "guide"}, true},
+		{"accept: a flag it does not have", []string{"accept", "--" + raw}, false},
+
 		{"explain: a code", []string{"explain", raw}, false},
 
 		{"stats: a database that does not exist", []string{"stats", "--db", raw + ".absent"}, false},
@@ -468,7 +474,7 @@ func TestNoCommandWritesAHostileValue(t *testing.T) {
 		{"mcp: a token file that does not exist", []string{"mcp", "--transport", "http", "--bearer-token-file", raw, "knowledge.yaml"}, false},
 		{"mcp: a flag it does not have", []string{"mcp", "--" + raw}, false},
 	}
-	jsonCommands := map[string]bool{"validate": true, "hash": true, "verify": true, "query": true, "stats": true, "sync": true, "check": true}
+	jsonCommands := map[string]bool{"validate": true, "hash": true, "verify": true, "query": true, "stats": true, "sync": true, "check": true, "accept": true}
 	printed := 0
 	for _, tc := range rows {
 		t.Run(tc.name, func(t *testing.T) {

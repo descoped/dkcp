@@ -58,6 +58,7 @@ func New(version string, stdin io.Reader, stdout, stderr io.Writer) *App {
 // commands lists the built-in commands. A new command is added here.
 func commands() []*Command {
 	return []*Command{
+		acceptCommand(),
 		checkCommand(),
 		explainCommand(),
 		hashCommand(),

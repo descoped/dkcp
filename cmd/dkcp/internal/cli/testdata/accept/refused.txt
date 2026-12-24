@@ -1,0 +1,3 @@
+knowledge.yaml: error accept_unit_unknown: no unit has the id "gone" (unit gone)
+knowledge.yaml: error accept_unit_unknown: no unit has the id "other" (unit other)
+dkcp accept: knowledge.yaml: 2 problems, so no unit was accepted [accept_refused]

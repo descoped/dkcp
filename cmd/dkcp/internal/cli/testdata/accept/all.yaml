@@ -1,0 +1,44 @@
+kcp_version: "0.34"
+project: cli-test
+version: 1.0.0
+units:
+  - id: guide
+    path: docs/guide.md
+    intent: "How do I deploy?"
+    scope: global
+    audience: [agent]
+    validated: "2026-12-24" # by a person
+    content_hash:
+      algorithm: sha256
+      value: "7aaac83c8ab819a4253c4972d3f2f53ac1db8cd336a61b814ec9a099e6a597cf"
+    hints:
+      size_bytes: 24
+      token_estimate: 6
+      token_estimate_method: estimated
+  - id: faq
+    path: docs/faq.md
+    intent: "What is often asked?"
+    scope: global
+    audience: [agent]
+    content_hash:
+      algorithm: sha256
+      value: "a1c60d9c54fb7cdca29f005c9f182d053b41df4662a9024d58a4da337ed1d64c"
+    hints: {size_bytes: 6, token_estimate: 2, token_estimate_method: estimated}
+    validated: "2026-12-24"
+  - id: api
+    path: docs/api.md
+    intent: "Which calls does the API have?"
+    scope: global
+    audience: [agent]
+    content_hash:
+      algorithm: sha256
+      value: "06886e8bb04f52881e06ac404cdcf597afb41f8ea306120b75881ed214954f98"
+    hints:
+      size_bytes: 6
+      token_estimate: 2
+      token_estimate_method: estimated
+    validated: "2026-12-24"
+hints:
+  total_token_estimate: 10
+  unit_count: 3
+updated: "2026-12-24"

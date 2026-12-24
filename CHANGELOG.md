@@ -481,3 +481,8 @@ All notable changes to this project are recorded here. The format follows
   (`unit_not_reviewed`, `unit_content_changed`) and fails the check with `--strict` only. Exit code 2 means that a
   limit ended the check before drift was found.
 - `drift`: the rules behind `dkcp check`, as a package of the core module.
+- `dkcp accept`: records that a person confirmed units. It removes the review marker, and the discovery block of a draft
+  when nobody changed it, and sets `validated` to today. Units are named, or `--all` takes every unit with a marker;
+  `--dry-run` lists them. All units are accepted or none: an id that no unit has, an id that two units have, and
+  content that is not that of the declared hash refuse the run (`accept_refused`).
+- `sync.NewAcceptance`: the changes of an acceptance, planned and applied as those of `sync.NewPlan`.

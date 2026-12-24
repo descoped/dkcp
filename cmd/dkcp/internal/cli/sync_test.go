@@ -119,7 +119,8 @@ func TestSyncAtALimit(t *testing.T) {
 // writers are the commands that replace a manifest, with arguments that make
 // each of them change that of authoringProject.
 var writers = map[string][]string{
-	"sync": {"sync", "--write"},
+	"sync":   {"sync", "--write"},
+	"accept": {"accept", "faq"},
 }
 
 func eachWriter(t *testing.T, f func(t *testing.T, args []string)) {

@@ -31,6 +31,7 @@ func runWithClockFunc(t *testing.T, clock func() time.Time, args ...string) (cod
 	app.commands["validate"] = newValidateCommand(clock)
 	app.commands["sign"] = newSignCommand(clock)
 	app.commands["query"] = newQueryCommand(clock)
+	app.commands["accept"] = newAcceptCommand(clock)
 	app.commands["check"] = newCheckCommand(clock)
 	app.commands["sync"] = newSyncCommand(clock)
 	return app.Run(args), out.String(), errOut.String()
