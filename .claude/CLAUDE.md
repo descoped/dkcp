@@ -74,7 +74,8 @@ takes it.
 just check        # gofmt, go vet, staticcheck, go test -race in every module
 just conformance  # upstream suite and proposed fixtures
 just fmt          # format
-just generate     # the list of diagnostic codes, after a code is added or its comment changes
+just generate     # the list of diagnostic codes, and the licence notices of the linked modules
+just package      # every archive and package into dist/, unsigned; it uploads nothing (docs/packaging.md)
 ```
 
 Run `just check` before every commit.

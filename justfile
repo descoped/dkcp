@@ -3,6 +3,7 @@ set shell := ["bash", "-euo", "pipefail", "-c"]
 modules := ". author cmd/dkcp"
 staticcheck := "honnef.co/go/tools/cmd/staticcheck@v0.8.2"
 govulncheck := "golang.org/x/vuln/cmd/govulncheck@v1.11.0"
+goreleaser := "github.com/goreleaser/goreleaser/v2@v2.20.6"
 
 # The full offline verification: format, vet, lint, tests with the race detector.
 default: check
@@ -67,11 +68,29 @@ interop *args: build
     fi
     @echo "interop: the committed records and the report are reproduced"
 
-# Regenerate the list of diagnostic codes: docs/diagnostics.md and the table of `dkcp explain`. A test fails when
-# they are out of date.
+# Regenerate the list of diagnostic codes (docs/diagnostics.md and the table of `dkcp explain`) and the third-party
+# notices (packaging/THIRD_PARTY_NOTICES.txt). A test fails when they are out of date.
 generate:
     cd cmd/dkcp && go generate ./...
 
 # Build the command-line tool into bin/.
 build:
     cd cmd/dkcp && go build -o ../../bin/dkcp .
+
+# Build every archive and package of the current commit into dist/, as a snapshot: nothing is uploaded, and the run
+# has no token it could upload with. See docs/packaging.md.
+package:
+    env -u GITHUB_TOKEN -u GITLAB_TOKEN -u GITEA_TOKEN go run {{goreleaser}} release --snapshot --clean
+
+# Install what `just package` built and run it: the Linux packages in containers, the archive on this system.
+# Needs Docker.
+package-check:
+    @for part in ubuntu debian fedora alpine arch archive; do just package-check-part "$part"; done
+
+# One part of `package-check`, for CI, which runs the parts at the same time.
+package-check-part part:
+    ./packaging/check.sh {{part}}
+
+# Run the smoke test of the packages on a build of the working tree.
+smoke: build
+    ./packaging/smoke.sh bin/dkcp

@@ -706,3 +706,8 @@ Limits that count all work, and one answer from the search and the query:
 - `search_knowledge` gives the answer of `dkcp query`: a deprecated unit, which is left out by default, still supersedes
   the unit that names it. `excluded` now names the units left out as `deprecated` or `outside_validity`. A unit that the
   server hides (`--no-deprecated`) stays unknown to the search.
+- `dkcp version` names the commit it was built from, whether the working tree had other changes, and the version of Go.
+  `--json` prints the same as one JSON document. The first line is unchanged.
+- Archives and packages of `dkcp` can be built: `just package` makes them for 14 platforms (macOS, Linux, Windows,
+  FreeBSD) with the third-party notices in each, and `just package-check` installs them. Nothing is released yet, and
+  they are not signed. See `docs/packaging.md`.

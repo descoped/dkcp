@@ -1,0 +1,140 @@
+// Package packaging holds the scripts and files that .goreleaser.yaml uses,
+// and the tests of what must stay true about them. See docs/packaging.md.
+package packaging
+
+import (
+	"os"
+	"os/exec"
+	"path/filepath"
+	"runtime"
+	"slices"
+	"strings"
+	"testing"
+
+	"go.yaml.in/yaml/v4"
+)
+
+func readConfig(t *testing.T) map[string]any {
+	t.Helper()
+	data, err := os.ReadFile("../.goreleaser.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var config map[string]any
+	if err := yaml.Unmarshal(data, &config); err != nil {
+		t.Fatal(err)
+	}
+	return config
+}
+
+// TestNothingCanBeUploaded holds the configuration to building only, also
+// when somebody runs GoReleaser without --snapshot and with a token. The
+// release workflow (docs/packaging.md, "Not there yet") changes this test
+// on purpose.
+func TestNothingCanBeUploaded(t *testing.T) {
+	config := readConfig(t)
+	// GoReleaser publishes with a section of its own for each channel, such
+	// as dockers_v2, blobs, scoops or publishers. A section that is not
+	// known to be harmless here is refused.
+	allowed := []string{"version", "project_name", "builds", "archives", "nfpms", "checksum", "snapshot",
+		"changelog", "release", "announce", "homebrew_casks"}
+	for key := range config {
+		if !slices.Contains(allowed, key) {
+			t.Errorf("section %q: does it upload anything?", key)
+		}
+	}
+	if release, _ := config["release"].(map[string]any); release["disable"] != true {
+		t.Errorf("release.disable is %v, want true", release["disable"])
+	}
+	if announce, _ := config["announce"].(map[string]any); announce["skip"] != true {
+		t.Errorf("announce.skip is %v, want true", announce["skip"])
+	}
+	casks, _ := config["homebrew_casks"].([]any)
+	if len(casks) == 0 {
+		t.Error("no homebrew_casks")
+	}
+	for _, c := range casks {
+		if cask, _ := c.(map[string]any); cask["skip_upload"] != true {
+			t.Errorf("cask %v: skip_upload is %v, want true", cask["name"], cask["skip_upload"])
+		}
+	}
+}
+
+// TestNoLicenceIsClaimed: no licence is chosen for dkcp, so no package may
+// name one.
+func TestNoLicenceIsClaimed(t *testing.T) {
+	var walk func(path string, v any)
+	walk = func(path string, v any) {
+		switch v := v.(type) {
+		case map[string]any:
+			for key, value := range v {
+				if key == "license" || key == "licence" {
+					t.Errorf("%s.%s is %v", path, key, value)
+				}
+				walk(path+"."+key, value)
+			}
+		case []any:
+			for _, value := range v {
+				walk(path+"[]", value)
+			}
+		}
+	}
+	walk("", readConfig(t))
+}
+
+// signMacOS runs sign-macos.sh with a PATH that holds a codesign that only
+// records its arguments, or none. No certificate of this machine is used.
+func signMacOS(t *testing.T, hasCodesign bool, identity string, args ...string) (calls []string, output string, ok bool) {
+	t.Helper()
+	if runtime.GOOS == "windows" {
+		t.Skip("a shell script for macOS and Linux")
+	}
+	script, err := filepath.Abs("sign-macos.sh")
+	if err != nil {
+		t.Fatal(err)
+	}
+	bin, log := t.TempDir(), filepath.Join(t.TempDir(), "log")
+	if hasCodesign {
+		fake := "#!/bin/sh\nfor a in \"$@\"; do printf '%s|' \"$a\"; done >>\"$FAKE_LOG\"\necho >>\"$FAKE_LOG\"\n"
+		if err := os.WriteFile(filepath.Join(bin, "codesign"), []byte(fake), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	cmd := exec.Command("/bin/sh", append([]string{script}, args...)...)
+	cmd.Env = []string{"PATH=" + bin, "FAKE_LOG=" + log, "DKCP_SIGN_IDENTITY=" + identity}
+	out, err := cmd.CombinedOutput()
+	data, _ := os.ReadFile(log)
+	return strings.Split(strings.TrimSpace(string(data)), "\n"), string(out), err == nil
+}
+
+func TestSignMacOS(t *testing.T) {
+	const (
+		identity = "Developer ID Application: Nobody (TEAM)"
+		runtime  = "--options|runtime|--identifier|io.descoped.dkcp|a file|"
+		verify   = "--verify|--strict|a file|"
+	)
+	for _, tc := range []struct {
+		name        string
+		hasCodesign bool
+		identity    string
+		os          string
+		calls       []string
+		ok          bool
+		says        string
+	}{
+		{"ad hoc without an identity", true, "", "darwin",
+			[]string{"--force|--sign|-|--timestamp=none|" + runtime, verify}, true, "ad hoc"},
+		{"an identity takes a timestamp", true, identity, "darwin",
+			[]string{"--force|--sign|" + identity + "|--timestamp|" + runtime, verify}, true, ""},
+		{"a file for another system is left alone", true, identity, "linux", []string{""}, true, ""},
+		{"no codesign, no identity: not signed, and it says so", false, "", "darwin", []string{""}, true, "not signed: a file"},
+		{"no codesign and an identity is an error", false, identity, "darwin", []string{""}, false, "no codesign"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			calls, output, ok := signMacOS(t, tc.hasCodesign, tc.identity, tc.os, "a file")
+			if ok != tc.ok || !slices.Equal(calls, tc.calls) || !strings.Contains(output, tc.says) {
+				t.Errorf("ok %v, codesign %q, output %q\nwant ok %v, codesign %q, output with %q", ok, calls, output, tc.ok, tc.calls, tc.says)
+			}
+		})
+	}
+}

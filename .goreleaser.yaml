@@ -1,0 +1,127 @@
+# The packages of dkcp: archives, Linux packages and the Homebrew cask. See docs/packaging.md.
+#
+# Nothing can be uploaded with this file. The release is disabled, the cask is only written to dist/, and no other
+# publisher is configured. packaging/config_test.go holds it to that until the release workflow exists.
+version: 2
+project_name: dkcp
+
+builds:
+  - id: dkcp
+    dir: cmd/dkcp
+    main: .
+    binary: dkcp
+    env:
+      - CGO_ENABLED=0
+    flags:
+      - -trimpath
+    ldflags:
+      - -s -w -X main.version={{ .Version }}
+    # Two builds of one commit are identical: no path, and every date is the date of the commit.
+    mod_timestamp: "{{ .CommitTimestamp }}"
+    # One target per line: the generator of the third-party notices reads this list.
+    targets:
+      # Installed and run in CI.
+      - darwin_arm64
+      - darwin_amd64
+      - linux_amd64
+      - linux_arm64
+      - windows_amd64
+      - windows_arm64
+      # Built, not tested.
+      - linux_arm_7
+      - linux_386
+      - linux_riscv64
+      - linux_ppc64le
+      - linux_s390x
+      - linux_loong64
+      - freebsd_amd64
+      - freebsd_arm64
+    hooks:
+      post:
+        # Before the archives are made, so that they hold the signed file. The script leaves other systems' files alone.
+        - cmd: ./packaging/sign-macos.sh {{ .Os }} "{{ .Path }}"
+          output: true
+
+archives:
+  - id: archive
+    formats: [tar.gz]
+    format_overrides:
+      - goos: windows
+        formats: [zip]
+    name_template: "dkcp_{{ .Version }}_{{ .Os }}_{{ .Arch }}{{ with .Arm }}v{{ . }}{{ end }}"
+    # The default owner is the user who builds.
+    builds_info:
+      owner: root
+      group: root
+      mtime: "{{ .CommitDate }}"
+    files:
+      - src: CHANGELOG.md
+        info:
+          owner: root
+          group: root
+          mode: 0644
+          mtime: "{{ .CommitDate }}"
+      - src: packaging/THIRD_PARTY_NOTICES.txt
+        strip_parent: true
+        info:
+          owner: root
+          group: root
+          mode: 0644
+          mtime: "{{ .CommitDate }}"
+
+nfpms:
+  - id: linux-packages
+    package_name: dkcp
+    formats: [deb, rpm, apk, archlinux]
+    file_name_template: "dkcp_{{ .Version }}_{{ .Os }}_{{ .Arch }}{{ with .Arm }}v{{ . }}{{ end }}"
+    vendor: Descoped
+    maintainer: Descoped <https://github.com/descoped/dkcp>
+    homepage: https://github.com/descoped/dkcp
+    description: Tools for Knowledge Context Protocol manifests
+    section: utils
+    mtime: "{{ .CommitDate }}"
+    contents:
+      - src: packaging/THIRD_PARTY_NOTICES.txt
+        dst: /usr/share/doc/dkcp/THIRD_PARTY_NOTICES.txt
+        file_info:
+          mode: 0644
+          mtime: "{{ .CommitDate }}"
+    rpm:
+      # The default is the name of the machine that builds, which would make every machine's package different.
+      buildhost: localhost
+    overrides:
+      archlinux:
+        # Without an epoch the package version has no prerelease part, and pacman would see 0.1.0-rc.1 and 0.1.0 as the
+        # same version. 0 is the epoch of every package that names none.
+        epoch: "0"
+
+checksum:
+  name_template: SHA256SUMS
+  algorithm: sha256
+
+snapshot:
+  # "g" and the commit, as git describe writes it: a commit of digits only would be a number with a leading zero, which
+  # a semantic version may not have. The length is fixed, because git's own short form depends on the clone.
+  version_template: "{{ incpatch .Version }}-dev.g{{ slice .FullCommit 0 10 }}"
+
+changelog:
+  disable: true
+
+release:
+  disable: true
+
+announce:
+  skip: true
+
+homebrew_casks:
+  - name: dkcp
+    binaries: [dkcp]
+    description: Tools for Knowledge Context Protocol manifests
+    homepage: https://github.com/descoped/dkcp
+    url:
+      template: "https://github.com/descoped/dkcp/releases/download/{{ .Tag }}/{{ .ArtifactName }}"
+    repository:
+      owner: descoped
+      name: homebrew-tap
+      branch: master
+    skip_upload: true
