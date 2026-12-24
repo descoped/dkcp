@@ -53,17 +53,25 @@ const (
 	CodeTooMany Code = "too_many"
 	// CodeTooFew: a list has fewer entries than it needs.
 	CodeTooFew Code = "too_few"
-	// CodeDuplicate: a list names the same entry twice.
+	// CodeDuplicate: not_for or a list of eval questions has the same entry
+	// twice, or a question is in both lists.
 	CodeDuplicate Code = "duplicate"
-	// CodeUnknownDependency: depends_on names an id that was not given.
-	CodeUnknownDependency Code = "unknown_dependency"
-	// CodeDependencyCycle: depends_on would close a cycle.
-	CodeDependencyCycle Code = "dependency_cycle"
 	// CodeImperative: the imperative lint flagged a text.
 	CodeImperative Code = "imperative"
 	// CodeInconsistent: the parts of the answer contradict each other.
 	CodeInconsistent Code = "inconsistent"
+	// CodeRoundTrip: the drafted unit, written as YAML and read back, is not
+	// the unit that was written. Nothing is repaired.
+	CodeRoundTrip Code = "round_trip"
 )
+
+// A drafted unit is also read as a manifest is read, and a diagnostic it
+// adds refuses the draft with the diagnostic's own code (package diag):
+// unit_intent_missing, unit_scope_invalid, unit_audience_empty,
+// unknown_audience, trigger_too_long, too_many_triggers, trigger_empty,
+// trigger_duplicate, list_entry_duplicate, dangling_depends_on, depends_on_cycle and any other
+// the validator gives.
+// Such a Violation has Validator set.
 
 // Violation is one check that a model output failed.
 type Violation struct {
@@ -73,6 +81,10 @@ type Violation struct {
 	Field string
 	// Rule is the name of the lint rule when Code is CodeImperative.
 	Rule string
+	// Validator says that Code is a diagnostic code of the manifest
+	// validator (package diag), given when the drafted unit was read as a
+	// manifest is read. The codes of this package have Validator false.
+	Validator bool
 	// Message explains the check for people. It never quotes the answer.
 	Message string
 }
@@ -131,13 +143,24 @@ const (
 	CodeNotConfigured Code = "not_configured"
 	// CodeHeldBack: the unit's own policy does not let its content be sent.
 	CodeHeldBack Code = "held_back"
+	// CodeManifestUnreadable: the manifest around the unit cannot be read, or
+	// the unit has no id or no path, so a draft could not be checked.
+	CodeManifestUnreadable Code = "manifest_unreadable"
+	// CodeSurroundTooLarge is a reason of CodeManifestUnreadable: there are
+	// more other units, or more depends_on entries in them, than this
+	// package writes into the manifest a draft is checked in. Nothing of
+	// that manifest was written.
+	CodeSurroundTooLarge Code = "surround_too_large"
 )
 
 // NotSentError reports that the client did not make a call, with the reason.
 type NotSentError struct {
-	// Code is CodeDryRun, CodeMaxCalls, CodeNotConfigured or CodeHeldBack.
+	// Code is CodeDryRun, CodeMaxCalls, CodeNotConfigured, CodeHeldBack or
+	// CodeManifestUnreadable.
 	Code Code
 	// Reasons are the policy codes of MaySend when Code is CodeHeldBack.
+	// When Code is CodeManifestUnreadable they are the diagnostic codes of
+	// the manifest (package diag), or CodeRoundTrip or CodeSurroundTooLarge.
 	Reasons []Code
 	// Message explains the reason for people.
 	Message string

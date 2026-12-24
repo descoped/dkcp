@@ -1,0 +1,12 @@
+# audience (finding A11). `alpha` names the audience `agent` twice.
+# The repeat is reported; the unit has two audiences.
+kcp_version: "0.34"
+project: audience-duplicate
+version: "1.0.0"
+
+units:
+  - id: alpha
+    path: docs/alpha.md
+    intent: "What is the overview?"
+    scope: global
+    audience: [agent, developer, agent]

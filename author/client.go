@@ -276,6 +276,10 @@ type material struct {
 	policy Policy
 	frame  Framed
 	facts  any
+	// ready, when set, runs once the policy lets the content be sent and
+	// before anything else is done. An error from it ends the operation
+	// with nothing sent.
+	ready func() error
 }
 
 // run makes one model call for an operation, or takes the answer from the
@@ -297,6 +301,11 @@ func (c *Client) run(ctx context.Context, p prompt, m material, accept func(raw 
 	if decision := MaySend(m.policy, c.IncludeSensitive); !decision.Send {
 		c.count(func(u *Usage) { u.HeldBack++ })
 		return &NotSentError{Code: CodeHeldBack, Reasons: decision.Reasons, Message: "the unit's own policy holds its content back"}
+	}
+	if m.ready != nil {
+		if err := m.ready(); err != nil {
+			return err
+		}
 	}
 	req, err := c.request(p, m)
 	if err != nil {

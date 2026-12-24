@@ -37,7 +37,7 @@
       "code": "unknown_audience",
       "severity": "warning",
       "message": "unknown audience value \"robots\"; known values are human, agent, developer, architect, operator, devops",
-      "path": "units[1].audience",
+      "path": "units[1].audience[0]",
       "line": 11,
       "column": 15
     }

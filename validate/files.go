@@ -267,7 +267,7 @@ func newFileChecker(c *checker) (*fileChecker, ownText) {
 func (f *fileChecker) checkUnit(i int, u *manifest.Unit, where loc) {
 	c := f.c
 	written, ok := u.Path.Get()
-	if !ok || written == "" {
+	if !ok || blank(written) {
 		// The static rules report a unit without a path.
 		return
 	}

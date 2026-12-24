@@ -3,6 +3,7 @@ package validate_test
 import (
 	"math"
 	"reflect"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -665,4 +666,43 @@ func TestExpiryRuleDoesNotJudgeOnAnUnusableClock(t *testing.T) {
 	if diags := run(t, one(`temporal: {valid_until: "9999-12-31"}`), validate.Options{Now: last}); len(diags) != 0 {
 		t.Errorf("a window that ends on the day of the clock has not ended: %v", diags)
 	}
+}
+
+// pathsOf returns the paths of the diagnostics with the code, in order.
+func pathsOf(diags []diag.Diagnostic, code diag.Code) []string {
+	var paths []string
+	for _, d := range diags {
+		if d.Code == code {
+			paths = append(paths, d.Path)
+		}
+	}
+	return paths
+}
+
+// TestRepeatedNameIsReportedAtItsEntry: a name that is in a list again is
+// reported once for each repeat, at the entry that repeats it (finding A11).
+func TestRepeatedNameIsReportedAtItsEntry(t *testing.T) {
+	src := doc("",
+		unit("a"),
+		unit("b"),
+		unitFor("c", "[agent, human, agent, agent]", "depends_on: [a, b, b, gone, a]"))
+	got := pathsOf(run(t, src, validate.Options{}), diag.ListEntryDuplicate)
+	want := []string{"units[2].audience[2]", "units[2].audience[3]", "units[2].depends_on[2]", "units[2].depends_on[4]"}
+	if !slices.Equal(got, want) {
+		t.Errorf("got %v, want %v", got, want)
+	}
+}
+
+// TestUnknownAudienceIsReportedAtItsEntry: two unknown values give two
+// diagnostics with two paths.
+func TestUnknownAudienceIsReportedAtItsEntry(t *testing.T) {
+	got := pathsOf(run(t, doc("", unitFor("a", "[wizard, agent, researcher]")), validate.Options{}), diag.UnknownAudience)
+	if want := []string{"units[0].audience[0]", "units[0].audience[2]"}; !slices.Equal(got, want) {
+		t.Errorf("got %v, want %v", got, want)
+	}
+}
+
+// unitFor renders a valid unit with the given audience list and extra fields.
+func unitFor(id, audience string, fields ...string) string {
+	return strings.Replace(unit(id, fields...), "audience: [agent]", "audience: "+audience, 1)
 }

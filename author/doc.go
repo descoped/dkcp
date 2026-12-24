@@ -11,9 +11,14 @@
 //   - The answer is bound by a JSON Schema (Schema) that every provider
 //     takes.
 //   - The answer is untrusted too. It is decoded strictly and checked
-//     (lengths, characters, vocabularies, dependencies, the imperative lint
-//     of package lint). An answer that fails a check is refused whole with a
-//     RefusedError; nothing is repaired.
+//     (lengths, characters, the imperative lint of package lint). An answer
+//     that fails a check is refused whole with a RefusedError; nothing is
+//     repaired.
+//   - A drafted unit is read as a manifest file is read. It is written as
+//     YAML, parsed by the document and manifest packages under their normal
+//     limits and judged by the validator; a diagnostic it adds refuses the
+//     draft with the validator's code. This package has no reading of a
+//     manifest of its own.
 //   - A response is an answer or it is refused. Every way a response can
 //     end and every kind of block in it is either known to be part of an
 //     answer or refuses the response; output in a provider's own form
@@ -22,8 +27,10 @@
 //     schema's tool with tool coercion, else the text blocks joined, which
 //     must be one JSON object. A second tool call or a second object
 //     refuses the response.
-//   - A model never creates authority. The result types have no field that
-//     grants any, and an answer that carries one is refused.
+//   - A model never grants. The result types have no field that grants or
+//     widens, an answer that carries one is refused whole, and the unit a
+//     draft offers has the drafted fields, the review marker (ReviewMarker)
+//     and nothing else.
 //   - The manifest's own policy is obeyed: every operation asks MaySend
 //     whether the unit's content may leave the machine, and holds it back
 //     with a NotSentError when not.
@@ -35,6 +42,6 @@
 //     credit (quota_exhausted) is told apart from a rate limit
 //     (rate_limited), and a caller needs no import of llm-client.
 //
-// The package does not know the manifest model. Its inputs and results are
-// plain types that the command maps to and from the manifest.
+// The inputs are plain types that the command fills from the manifest. A
+// draft comes back with its unit as YAML and as a manifest.Unit.
 package author

@@ -1,0 +1,13 @@
+  - id: "auth"
+    path: "docs/auth.md"
+    kind: "knowledge"
+    intent: "How do API clients authenticate with OAuth 2.0 bearer tokens?"
+    scope: "project"
+    audience:
+      - "developer"
+      - "agent"
+    discovery:
+      verification_status: "declared"
+      source: "llm_inference"
+      confidence: 0.6
+    x-dkcp-review: "draft"

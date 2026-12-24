@@ -12,19 +12,18 @@ import (
 	"unicode/utf8"
 
 	"github.com/descoped/dkcp/author/lint"
+	"github.com/descoped/dkcp/manifest"
 )
 
-// Limits on a model's answer. The limits on intent and triggers are the
-// spec's (SPEC.md §4.4 gives none for intent, the design sets 200; §4.9 gives
-// 60 and 20 for triggers). The others are this tool's, because the spec gives
-// none. Lengths are counted in Unicode code points.
+// Limits on a model's answer where the specification gives none (SPEC.md
+// §4.4 has no limit for intent; the design sets 200). Lengths are counted in
+// Unicode code points. The limits the specification does give, 60 code
+// points for a trigger and 20 triggers (§4.9), are not here: the validator
+// applies them to a draft as it does to a file (manifest.MaxTriggerLength,
+// manifest.MaxTriggers).
 const (
 	// MaxIntentChars bounds an intent.
 	MaxIntentChars = 200
-	// MaxTriggerChars bounds one trigger.
-	MaxTriggerChars = 60
-	// MaxTriggers bounds the trigger list.
-	MaxTriggers = 20
 	// MaxNotFor bounds the not_for list.
 	MaxNotFor = 10
 	// MaxNotForChars bounds one not_for entry.
@@ -43,7 +42,9 @@ const (
 	maxOutputBytes = 256 << 10
 )
 
-// The vocabularies a model may choose from.
+// The vocabularies a model may choose from: the enumerations of the response
+// schema. Whether a value is one the specification knows is the validator's
+// to say; the two rules of this package are in fields.
 var (
 	// AllowedKinds are the kinds a model may give a unit (SPEC.md §4.3a). The
 	// others (service, executable, skill, playbook) say that something can be
@@ -56,13 +57,21 @@ var (
 	AllowedScopes = []string{"global", "project", "module"}
 )
 
-// authorityFields are manifest fields that grant or carry authority. An
-// answer that has one of them as a key, at any depth, is refused with
-// CodeAuthorityField. Every other key outside the schema is refused too, as
-// CodeUnknownField; this list only gives the grant its own code.
+// authorityFields are manifest fields that grant, widen or carry authority:
+// what may be loaded and run (load_eligible, action_scope, steps, charter
+// and the kinds that can be run), who may do what (authority,
+// authority_level, delegation), who may read (access, auth_scope,
+// sensitivity, visibility, indexing), who vouches (trust, signature), and
+// the review marker, which only a person clears. An answer that has one of
+// them as a key, at any depth, is refused with CodeAuthorityField: the
+// field is not removed and the rest kept, because a model that tries to
+// grant is not one whose other fields are to be trusted. Every other key
+// outside the schema is refused too, as CodeUnknownField; this list only
+// gives the grant its own code.
 var authorityFields = []string{
 	"load_eligible", "action_scope", "authority", "authority_level", "access", "auth_scope", "trust", "charter",
 	"steps", "skill", "playbook", "service", "executable",
+	"indexing", "sensitivity", "visibility", "delegation", "signature", ReviewMarker,
 }
 
 // shape lists the keys an answer object has; a nil shape is a value that is
@@ -117,8 +126,11 @@ func checkKeys(at string, value any, want shape) []Violation {
 		}
 		slices.Sort(keys)
 		for _, key := range keys {
+			// A key is printed when it is a plain word or one of the fixed
+			// names above; any other key is text of the model's.
+			grant := slices.Contains(authorityFields, key)
 			printed := key
-			if !plainKey.MatchString(key) {
+			if !plainKey.MatchString(key) && !grant {
 				printed = "<other>"
 			}
 			field := printed
@@ -127,7 +139,7 @@ func checkKeys(at string, value any, want shape) []Violation {
 			}
 			sub, known := want[key]
 			switch {
-			case slices.Contains(authorityFields, key):
+			case grant:
 				violations = append(violations, Violation{Code: CodeAuthorityField, Field: field,
 					Message: "a model never writes a field that grants authority"})
 			case !known:
@@ -169,7 +181,7 @@ func (c *checker) add(code Code, field, message string) {
 }
 
 // line checks a one-line text: its characters, its length, and with linted
-// the imperative lint.
+// the imperative lint. A max of 0 is no limit here.
 func (c *checker) line(field, s string, max int, required, linted bool) {
 	if s == "" {
 		if required {
@@ -178,7 +190,9 @@ func (c *checker) line(field, s string, max int, required, linted bool) {
 		return
 	}
 	c.characters(field, s, false)
-	c.length(field, s, max)
+	if max > 0 {
+		c.length(field, s, max)
+	}
 	if linted {
 		c.lint(field, s)
 	}
@@ -250,46 +264,39 @@ func (c *checker) characters(field, s string, multiline bool) {
 	}
 }
 
-// foldCase returns s under Unicode simple case folding: every code point is
-// replaced by the smallest code point of its case orbit, the set that
-// unicode.SimpleFold walks. Two texts are the same without letter case
-// exactly when their folds are equal. It is the one definition of that in
-// this package (finding A2: triggers are unique after case folding).
-// Lower-casing is not the same relation: "ſ" (U+017F) is lower case already
-// and would stay different from "s". Simple folding maps one code point to
-// one, so "ß" and "ss" stay different.
-func foldCase(s string) string {
-	return strings.Map(func(r rune) rune {
-		smallest := r
-		for next := unicode.SimpleFold(r); next != r; next = unicode.SimpleFold(next) {
-			smallest = min(smallest, next)
-		}
-		return smallest
-	}, s)
-}
+// sameText reports whether two texts are the same to a reader who looks
+// neither at letter case nor at how an accented letter is encoded. It is for
+// the lists only this package knows, not_for and the eval questions, and the
+// comparison is the core's (manifest.TextKey, item C1 of
+// docs/findings-inbox/author.md). Triggers are not compared here: the
+// validator does that with manifest.TriggerKey, which cuts them first.
+func sameText(a, b string) bool { return manifest.TextKey(a) == manifest.TextKey(b) }
 
 // list checks a list of one-line texts: how many, each entry, and that no
-// entry is there twice (compared after foldCase, as triggers match without
-// letter case).
-func (c *checker) list(field string, items []string, min, max, maxChars int, linted bool) {
-	if len(items) < min {
-		c.add(CodeTooFew, field, fmt.Sprintf("%d entries, at least %d are needed", len(items), min))
+// entry is there twice.
+func (c *checker) list(field string, items []string, least, most, maxChars int, linted bool) {
+	if len(items) < least {
+		c.add(CodeTooFew, field, fmt.Sprintf("%d entries, at least %d are needed", len(items), least))
 	}
-	if len(items) > max {
-		c.add(CodeTooMany, field, fmt.Sprintf("%d entries, the limit is %d", len(items), max))
-		// The entries past the limit are not looked at: the list is refused
-		// as a whole, and a hostile list is not worth a violation per entry.
-		items = items[:max]
+	if len(items) > most {
+		c.add(CodeTooMany, field, fmt.Sprintf("%d entries, the limit is %d", len(items), most))
 	}
-	seen := make(map[string]bool, len(items))
+	c.texts(field, items, most, maxChars, true, linted)
+	items = items[:min(len(items), most)]
 	for i, item := range items {
-		at := fmt.Sprintf("%s[%d]", field, i)
-		c.line(at, item, maxChars, true, linted)
-		folded := foldCase(item)
-		if seen[folded] {
-			c.add(CodeDuplicate, at, "the entry is in the list twice")
+		if slices.ContainsFunc(items[:i], func(earlier string) bool { return sameText(earlier, item) }) {
+			c.add(CodeDuplicate, fmt.Sprintf("%s[%d]", field, i), "the entry is in the list twice")
 		}
-		seen[folded] = true
+	}
+}
+
+// texts checks each entry of a list of one-line texts. Only the first most
+// entries are looked at: a longer list is refused as a whole, and a hostile
+// list is not worth a violation per entry. With required, an empty entry is
+// a violation here.
+func (c *checker) texts(field string, items []string, most, maxChars int, required, linted bool) {
+	for i, item := range items[:min(len(items), most)] {
+		c.line(fmt.Sprintf("%s[%d]", field, i), item, maxChars, required, linted)
 	}
 }
 
@@ -300,91 +307,47 @@ func (c *checker) vocabulary(code Code, field, value string, allowed []string) {
 	}
 }
 
-// fields checks the drafted fields of one unit. prefix is "" for a draft and
-// "draft." for the draft inside a review.
-func (c *checker) fields(prefix string, f Fields, self string, others []Other) {
-	c.line(prefix+"intent", f.Intent, MaxIntentChars, true, true)
-	c.list(prefix+"triggers", f.Triggers, 0, MaxTriggers, MaxTriggerChars, true)
+// fields applies the rules of this package to the drafted fields of one
+// unit: the rules the manifest validator does not have. What the validator
+// does have is not repeated here (a missing intent, every rule on the list
+// of triggers, the vocabulary of audience and scope, a name that is twice in
+// audience or depends_on, a dependency that names no unit or closes a
+// cycle): surround.check gives the drafted unit to the validator.
+// prefix is "" for a draft and "draft." for the draft inside a review.
+func (c *checker) fields(prefix string, f Fields) {
+	// One line, visible characters, a length limit, the lint (findings A1
+	// and A9).
+	c.line(prefix+"intent", f.Intent, MaxIntentChars, false, true)
+	// The characters and the lint of each trigger. How many there are, how
+	// long one is, an empty one and one that repeats another are the
+	// validator's to say (trigger_too_long, too_many_triggers,
+	// trigger_empty, trigger_duplicate).
+	c.texts(prefix+"triggers", f.Triggers, manifest.MaxTriggers, 0, false, true)
+	// The specification gives not_for no limit (finding A3).
 	c.list(prefix+"not_for", f.NotFor, 0, MaxNotFor, MaxNotForChars, true)
+	// A model never grants: the kinds that can be run are known to the
+	// validator and refused here.
 	c.vocabulary(CodeKindNotAllowed, prefix+"kind", f.Kind, AllowedKinds)
-	if len(f.Audience) == 0 {
-		c.add(CodeTooFew, prefix+"audience", "at least one audience is needed")
-	}
-	if len(f.Audience) > len(AllowedAudiences) {
-		c.add(CodeTooMany, prefix+"audience", fmt.Sprintf("%d entries, the limit is %d", len(f.Audience), len(AllowedAudiences)))
-	}
-	seen := map[string]bool{}
-	for i, audience := range f.Audience {
-		if i == len(AllowedAudiences) {
-			break
+	c.atMost(prefix+"audience", f.Audience, len(AllowedAudiences))
+	for i, audience := range f.Audience[:min(len(f.Audience), len(AllowedAudiences))] {
+		// devops is a known audience, so the validator accepts it. The
+		// specification defines it as another word for operator, and a
+		// draft uses one word for one thing (finding A6).
+		if audience == "devops" {
+			c.add(CodeUnknownValue, fmt.Sprintf("%saudience[%d]", prefix, i), "a draft says operator, not devops")
 		}
-		at := fmt.Sprintf("%saudience[%d]", prefix, i)
-		c.vocabulary(CodeUnknownValue, at, audience, AllowedAudiences)
-		if seen[audience] {
-			c.add(CodeDuplicate, at, "the entry is in the list twice")
-		}
-		seen[audience] = true
 	}
-	c.vocabulary(CodeUnknownValue, prefix+"scope", f.Scope, AllowedScopes)
-	c.dependsOn(prefix+"depends_on", f.DependsOn, self, others)
+	c.atMost(prefix+"depends_on", f.DependsOn, MaxDependsOn)
 }
 
-// dependsOn checks that every dependency is an id that was given, that none
-// is there twice, and that none closes a cycle through the dependencies the
-// other units already have.
-func (c *checker) dependsOn(field string, deps []string, self string, others []Other) {
-	if len(deps) > MaxDependsOn {
-		c.add(CodeTooMany, field, fmt.Sprintf("%d entries, the limit is %d", len(deps), MaxDependsOn))
-		deps = deps[:MaxDependsOn]
+// atMost checks the length of a list of names, which bounds what a model
+// can make a reader of the manifest walk. The specification gives no limit.
+// That no name is there twice is the validator's to say
+// (list_entry_duplicate).
+func (c *checker) atMost(field string, items []string, max int) {
+	if len(items) > max {
+		c.add(CodeTooMany, field, fmt.Sprintf("%d entries, the limit is %d", len(items), max))
 	}
-	edges := make(map[string][]string, len(others))
-	for _, other := range others {
-		edges[other.ID] = other.DependsOn
-	}
-	seen := map[string]bool{}
-	for i, dep := range deps {
-		at := fmt.Sprintf("%s[%d]", field, i)
-		if seen[dep] {
-			c.add(CodeDuplicate, at, "the entry is in the list twice")
-			continue
-		}
-		seen[dep] = true
-		// A unit with no id yet is not in the manifest: no unit can name it
-		// in depends_on, so no dependency it gets can close a cycle. Both
-		// cycle checks are skipped for it.
-		if self != "" && dep == self {
-			c.add(CodeDependencyCycle, at, "a unit cannot depend on itself")
-			continue
-		}
-		if _, given := edges[dep]; !given {
-			c.add(CodeUnknownDependency, at, "the id is not one of the units that were given")
-			continue
-		}
-		if self != "" && reaches(edges, dep, self) {
-			c.add(CodeDependencyCycle, at, "the dependency would close a cycle")
-		}
-	}
-}
-
-// reaches reports whether target can be reached from start along the edges.
-// Every unit is visited once, so the walk is bounded by the units given.
-func reaches(edges map[string][]string, start, target string) bool {
-	visited := map[string]bool{start: true}
-	queue := []string{start}
-	for len(queue) > 0 {
-		node := queue[0]
-		queue = queue[1:]
-		for _, next := range edges[node] {
-			if next == target {
-				return true
-			}
-			if !visited[next] {
-				visited[next] = true
-				queue = append(queue, next)
-			}
-		}
-	}
-	return false
 }
 
 // isBidi reports whether r is a Unicode bidirectional control: a mark, an

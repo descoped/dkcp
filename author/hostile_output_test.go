@@ -9,6 +9,8 @@ import (
 	"testing"
 	"unicode"
 	"unicode/utf8"
+
+	"github.com/descoped/dkcp/manifest"
 )
 
 // FuzzDraftOutput treats the model's answer as hostile input: whatever text
@@ -37,11 +39,12 @@ func FuzzDraftOutput(f *testing.F) {
 			}
 			return
 		}
+		wantOfferedUnit(t, testUnit.ID, testUnit.Path, draft)
 		if !slices.Contains(AllowedKinds, draft.Kind) || !slices.Contains(AllowedScopes, draft.Scope) {
 			t.Fatalf("kind %q or scope %q got through", draft.Kind, draft.Scope)
 		}
 		if draft.Intent == "" || utf8.RuneCountInString(draft.Intent) > MaxIntentChars ||
-			len(draft.Triggers) > MaxTriggers || len(draft.NotFor) > MaxNotFor || len(draft.Audience) == 0 {
+			len(draft.Triggers) > manifest.MaxTriggers || len(draft.NotFor) > MaxNotFor || len(draft.Audience) == 0 {
 			t.Fatalf("a draft outside the limits got through: %+v", draft.Fields)
 		}
 		texts := slices.Concat([]string{draft.Rationale, draft.Intent}, draft.Triggers, draft.NotFor)

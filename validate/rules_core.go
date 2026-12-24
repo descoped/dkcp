@@ -18,7 +18,7 @@ func checkRoot(c *checker) {
 	m := c.m
 	root := atBlock(m.Block)
 
-	if project, ok := m.Project.Get(); !ok || project == "" {
+	if project, ok := m.Project.Get(); !ok || blank(project) {
 		c.errorf(diag.ProjectMissing, at(m.Project).or(root), field("project"), "the project field is absent or empty")
 	}
 
@@ -111,7 +111,7 @@ func checkUnits(c *checker) {
 		// Required fields. A value of the wrong type is not declared, so it
 		// counts as missing (finding P1).
 		id, hasID := u.ID.Get()
-		if !hasID || id == "" {
+		if !hasID || blank(id) {
 			c.errorf(diag.UnitIDMissing, at(u.ID).or(here), path.field("id"), "the unit has no id")
 		} else {
 			if !isLocalID(id) {
@@ -125,10 +125,10 @@ func checkUnits(c *checker) {
 				seen[id] = i
 			}
 		}
-		if p, ok := u.Path.Get(); !ok || p == "" {
+		if p, ok := u.Path.Get(); !ok || blank(p) {
 			c.errorf(diag.UnitPathMissing, at(u.Path).or(here), path.field("path"), "the unit has no path")
 		}
-		if intent, ok := u.Intent.Get(); !ok || intent == "" {
+		if intent, ok := u.Intent.Get(); !ok || blank(intent) {
 			c.errorf(diag.UnitIntentMissing, at(u.Intent).or(here), path.field("intent"), "the unit has no intent")
 		}
 		if audience, ok := u.Audience.Get(); !ok {
@@ -139,12 +139,13 @@ func checkUnits(c *checker) {
 				c.warnf(diag.UnitAudienceEmpty, at(u.Audience), path.field("audience"),
 					"the audience list is empty; it names one or more audiences")
 			}
-			for _, a := range audience {
+			for j, a := range audience {
 				if !contains(audiences, a) {
-					c.warnf(diag.UnknownAudience, at(u.Audience), path.field("audience"),
+					c.warnf(diag.UnknownAudience, at(u.Audience), path.field("audience").item(j),
 						"unknown audience value %q; known values are %s", a, list(audiences))
 				}
 			}
+			c.repeatedNames(u.Audience, path.field("audience"))
 		}
 
 		// Scope. The fixtures settle the contradiction between §7 and §8: an
@@ -168,6 +169,7 @@ func checkUnits(c *checker) {
 			c.indexing(indexing, path.field("indexing"))
 		}
 		c.date(u.Validated, path.field("validated"))
+		c.repeatedNames(u.DependsOn, path.field("depends_on"))
 
 		checkTriggers(c, u, path)
 		checkHintValues(c, u, path)
@@ -180,6 +182,25 @@ func checkUnits(c *checker) {
 		}
 	})
 	checkAliases(c)
+}
+
+// repeatedNames reports each entry of a list of names that an earlier entry
+// already gives (finding A11). Names are compared exactly: an id and an
+// audience are case sensitive.
+func (c *checker) repeatedNames(names manifest.Opt[[]string], path loc) {
+	list := names.Value()
+	if len(list) < 2 {
+		return
+	}
+	first := make(map[string]int, len(list))
+	for i, name := range list {
+		if earlier, repeated := first[name]; repeated {
+			c.warnf(diag.ListEntryDuplicate, at(names), path.item(i),
+				"%q is already in the list, at index %d", name, earlier)
+			continue
+		}
+		first[name] = i
+	}
 }
 
 // checkTriggers reports every entry of the list as written that a consumer

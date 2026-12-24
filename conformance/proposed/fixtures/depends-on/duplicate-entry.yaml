@@ -1,0 +1,19 @@
+# depends_on (finding A11). `bravo` names `alpha` twice in `depends_on`.
+# The repeat is reported; `bravo` depends on `alpha` once.
+kcp_version: "0.34"
+project: depends-on-duplicate
+version: "1.0.0"
+
+units:
+  - id: alpha
+    path: docs/alpha.md
+    intent: "What is the overview?"
+    scope: global
+    audience: [agent]
+
+  - id: bravo
+    path: docs/bravo.md
+    intent: "How is the service deployed?"
+    scope: global
+    audience: [agent]
+    depends_on: [alpha, alpha]

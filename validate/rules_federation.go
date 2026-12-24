@@ -106,7 +106,7 @@ func checkFederation(c *checker) {
 		here := atBlock(ref.Block)
 
 		switch id, ok := ref.ID.Get(); {
-		case !ok || id == "":
+		case !ok || blank(id):
 			c.errorf(diag.ManifestRefIDInvalid, at(ref.ID).or(here), path.field("id"), "the manifest reference has no id")
 		case !isLocalID(id):
 			c.errorf(diag.ManifestRefIDInvalid, at(ref.ID), path.field("id"),
@@ -121,7 +121,7 @@ func checkFederation(c *checker) {
 		}
 
 		switch target, ok := ref.URL.Get(); {
-		case !ok || target == "":
+		case !ok || blank(target):
 			c.errorf(diag.ManifestRefURLInvalid, at(ref.URL).or(here), path.field("url"), "the manifest reference has no url")
 		case !isHTTPS(target):
 			c.errorf(diag.ManifestRefURLInvalid, at(ref.URL), path.field("url"), "the url %q must use https", target)

@@ -8,6 +8,9 @@ import (
 	"sync"
 	"testing"
 
+	"github.com/descoped/dkcp/diag"
+	"github.com/descoped/dkcp/manifest"
+	"github.com/descoped/dkcp/validate"
 	llmclient "github.com/descoped/llm-client/go"
 )
 
@@ -130,4 +133,22 @@ func wantViolation(t *testing.T, err error, code Code, field string) {
 	if !slices.ContainsFunc(refused.Violations, func(v Violation) bool { return v.Code == code && v.Field == field }) {
 		t.Errorf("want %s at %q, got %v", code, field, refused.Violations)
 	}
+}
+
+// wantDiagnostic fails the test unless err is a RefusedError with a
+// violation that carries that code of the manifest validator at that field.
+func wantDiagnostic(t *testing.T, err error, code diag.Code, field string) {
+	t.Helper()
+	refused := refusal(t, err)
+	if !slices.ContainsFunc(refused.Violations, func(v Violation) bool {
+		return v.Validator && v.Code == Code(code) && v.Field == field
+	}) {
+		t.Errorf("want the validator's %s at %q, got %v", code, field, refused.Violations)
+	}
+}
+
+// strictValidate is the validator as a command runs it on a file in strict
+// mode.
+func strictValidate(m *manifest.Manifest) []diag.Diagnostic {
+	return validate.Validate(m, validate.Options{Strict: true})
 }

@@ -5,22 +5,36 @@ import (
 	"go/ast"
 	"go/parser"
 	"go/token"
+	"path/filepath"
 	"reflect"
 	"strconv"
+	"strings"
 	"testing"
 
 	"github.com/descoped/dkcp/diag"
 )
 
-// declaredCodes reads the codes from the constants of codes.go.
+// declaredCodes reads the codes from the constants of codes.go and of every
+// codes_*.go.
 func declaredCodes(t *testing.T) map[diag.Code]string {
 	t.Helper()
-	file, err := parser.ParseFile(token.NewFileSet(), "codes.go", nil, 0)
+	names, err := filepath.Glob("codes*.go")
 	if err != nil {
 		t.Fatal(err)
 	}
+	var decls []ast.Decl
+	for _, name := range names {
+		if strings.HasSuffix(name, "_test.go") {
+			continue
+		}
+		file, err := parser.ParseFile(token.NewFileSet(), name, nil, 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		decls = append(decls, file.Decls...)
+	}
 	declared := map[diag.Code]string{}
-	for _, decl := range file.Decls {
+	for _, decl := range decls {
 		gen, ok := decl.(*ast.GenDecl)
 		if !ok || gen.Tok != token.CONST {
 			continue
@@ -41,12 +55,12 @@ func declaredCodes(t *testing.T) map[diag.Code]string {
 		}
 	}
 	if len(declared) < 100 {
-		t.Fatalf("found %d codes in codes.go", len(declared))
+		t.Fatalf("found %d codes", len(declared))
 	}
 	return declared
 }
 
-// TestEveryCodeHasASeverity: a code cannot be added to codes.go without an
+// TestEveryCodeHasASeverity: a code cannot be added to a codes file without an
 // entry in the table, and the table has no entry for a code that is gone.
 func TestEveryCodeHasASeverity(t *testing.T) {
 	declared := declaredCodes(t)
@@ -54,7 +68,7 @@ func TestEveryCodeHasASeverity(t *testing.T) {
 	for _, code := range diag.Codes() {
 		listed[code] = true
 		if _, ok := declared[code]; !ok {
-			t.Errorf("the table has the code %q, which codes.go does not declare", code)
+			t.Errorf("the table has the code %q, which no codes file declares", code)
 		}
 	}
 	for code, name := range declared {

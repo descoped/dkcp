@@ -3,6 +3,9 @@ package author
 import (
 	"context"
 	"fmt"
+	"slices"
+
+	"github.com/descoped/dkcp/manifest"
 )
 
 // Limits on the facts about the manifest that one request carries.
@@ -41,8 +44,9 @@ type Other struct {
 	ID string
 	// Intent is the unit's intent, "" when it has none.
 	Intent string
-	// DependsOn is what the unit depends on. It is not sent to the model; it
-	// is how a drafted dependency is checked for a cycle.
+	// DependsOn is what the unit depends on. It is not sent to the model;
+	// the validator reads it to see whether a drafted dependency closes a
+	// cycle.
 	DependsOn []string
 }
 
@@ -177,9 +181,9 @@ type DraftInput struct {
 	Others []Other
 }
 
-// Draft is a model's draft of a unit's fields. It has passed every check; it
-// is still a draft, to be written with the review marker and confirmed by a
-// person.
+// Draft is a model's draft of a unit's fields. It has passed every check,
+// the manifest validator among them; it is still a draft, marked for review
+// and to be confirmed by a person.
 type Draft struct {
 	// Rationale is the model's reason for the fields, for the reviewer. It
 	// is not written to the manifest.
@@ -187,22 +191,45 @@ type Draft struct {
 	Fields
 	// Source says what of the document the model was shown.
 	Source Source `json:"-"`
+	// YAML is the drafted unit as an entry of a manifest's units list: its
+	// id and path, the drafted fields, the discovery block that says a
+	// model wrote them, and the review marker (ReviewMarker). These are the
+	// bytes that were read and validated as part of a manifest. The unit
+	// has no other field, so nothing in it grants: a command that writes a
+	// draft replaces these entries of the unit and leaves its access,
+	// sensitivity, indexing and authority as the manifest has them.
+	YAML string `json:"-"`
+	// Parsed is the manifest model of YAML.
+	Parsed manifest.Unit `json:"-"`
 }
 
 // Draft asks the model for the fields of a unit. An answer that fails a
 // check is not returned: the error is a *RefusedError that names the check
 // and the field.
+//
+// The drafted unit is read as a manifest file is read: it is written as
+// YAML into a manifest with the other units, parsed under the normal limits
+// and validated, and a diagnostic it adds refuses the draft with the
+// validator's code. The unit needs an id and a path for that; without them,
+// or when the manifest around it cannot be read or is over a limit, nothing
+// is sent and the error is a *NotSentError with CodeManifestUnreadable.
 func (c *Client) Draft(ctx context.Context, in DraftInput) (*Draft, error) {
 	frame := Frame(in.Unit.Path, in.Unit.Content)
+	var around *surround
 	var out Draft
-	err := c.run(ctx, prompts[OpDraft], material{policy: in.Unit.Policy, frame: frame, facts: newFacts(in.Project, in.Unit, nil, in.Others)},
+	m := material{policy: in.Unit.Policy, frame: frame, facts: newFacts(in.Project, in.Unit, nil, in.Others)}
+	m.ready = func() (err error) {
+		around, err = newSurround(in.Project, in.Unit, in.Others)
+		return err
+	}
+	err := c.run(ctx, prompts[OpDraft], m,
 		func(raw []byte) []Violation {
 			var draft Draft
 			if violations := decodeStrict(raw, draftShape, &draft); violations != nil {
 				return violations
 			}
 			var check checker
-			check.draft("", draft, in.Unit.ID, in.Others)
+			check.draft("", &draft, around)
 			if len(check.violations) == 0 {
 				out = draft
 			}
@@ -216,10 +243,16 @@ func (c *Client) Draft(ctx context.Context, in DraftInput) (*Draft, error) {
 }
 
 // draft checks a draft: its rationale, which is shown and not stored and so
-// is not linted, and its fields.
-func (c *checker) draft(prefix string, d Draft, self string, others []Other) {
+// is not linted, its fields by the rules of this package, and the unit they
+// make by the manifest validator. A draft that passes carries the unit.
+func (c *checker) draft(prefix string, d *Draft, around *surround) {
 	c.line(prefix+"rationale", d.Rationale, MaxRationaleChars, false, false)
-	c.fields(prefix, d.Fields, self, others)
+	c.fields(prefix, d.Fields)
+	offered, violations := around.check(prefix, d.Fields)
+	c.violations = append(c.violations, violations...)
+	if offered != nil {
+		d.YAML, d.Parsed = offered.yaml, offered.unit
+	}
 }
 
 // ReviewInput is what Review needs.
@@ -247,12 +280,24 @@ type Review struct {
 }
 
 // Review asks the model whether a unit's fields still describe its document,
-// and for a new draft when they do not.
+// and for a new draft when they do not. The new draft is checked as Draft
+// checks one, the manifest validator included.
+//
+// The manifest around the unit is read before the model is asked, because
+// the answer may hold a draft. When it cannot be read, is over a limit, or
+// the unit has no id or no path, nothing is sent and the error is a
+// *NotSentError with CodeManifestUnreadable, also for a unit whose fields
+// the model would have called accurate.
 func (c *Client) Review(ctx context.Context, in ReviewInput) (*Review, error) {
 	frame := Frame(in.Unit.Path, in.Unit.Content)
-	f := newFacts(in.Project, in.Unit, &in.Current, in.Others)
+	var around *surround
 	var out Review
-	err := c.run(ctx, prompts[OpReview], material{policy: in.Unit.Policy, frame: frame, facts: f},
+	m := material{policy: in.Unit.Policy, frame: frame, facts: newFacts(in.Project, in.Unit, &in.Current, in.Others)}
+	m.ready = func() (err error) {
+		around, err = newSurround(in.Project, in.Unit, in.Others)
+		return err
+	}
+	err := c.run(ctx, prompts[OpReview], m,
 		func(raw []byte) []Violation {
 			var review Review
 			if violations := decodeStrict(raw, reviewShape, &review); violations != nil {
@@ -266,7 +311,7 @@ func (c *Client) Review(ctx context.Context, in ReviewInput) (*Review, error) {
 			case !review.Accurate && review.Draft == nil:
 				check.add(CodeInconsistent, "draft", "the fields are called inaccurate and no new draft is given")
 			case review.Draft != nil:
-				check.draft("draft.", *review.Draft, in.Unit.ID, in.Others)
+				check.draft("draft.", review.Draft, around)
 			}
 			if len(check.violations) == 0 {
 				out = review
@@ -362,12 +407,9 @@ func (c *Client) GenerateEval(ctx context.Context, in EvalInput) (*EvalQuestions
 			var check checker
 			check.list("should_answer", questions.ShouldAnswer, 1, MaxEvalQuestions, MaxQuestionChars, true)
 			check.list("should_not_answer", questions.ShouldNotAnswer, 0, MaxEvalQuestions, MaxQuestionChars, true)
-			asked := map[string]bool{}
-			for _, q := range questions.ShouldAnswer {
-				asked[foldCase(q)] = true
-			}
-			for i, q := range questions.ShouldNotAnswer {
-				if asked[foldCase(q)] {
+			asked := questions.ShouldAnswer[:min(len(questions.ShouldAnswer), MaxEvalQuestions)]
+			for i, q := range questions.ShouldNotAnswer[:min(len(questions.ShouldNotAnswer), MaxEvalQuestions)] {
+				if slices.ContainsFunc(asked, func(other string) bool { return sameText(other, q) }) {
 					check.add(CodeDuplicate, fmt.Sprintf("should_not_answer[%d]", i), "the question is in both lists")
 				}
 			}

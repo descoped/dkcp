@@ -234,11 +234,26 @@ All notable changes to this project are recorded here. The format follows
   `authority`, `action_scope` and `trust` were.
 - `author`: `Draft` and `Review` need a unit with an id and a path and a manifest around it that can be read;
   otherwise nothing is sent (`manifest_unreadable`).
+- `author`: a limit on the manifest around a unit, 10,000 other units and 50,000 `depends_on` entries in them,
+  checked before anything is written. Over it nothing is sent: `manifest_unreadable` with the reason
+  `surround_too_large`.
+- `author`: a draft answers for every dependency cycle that runs through its unit. A cycle that the validator breaks
+  at an entry it had already reported went unseen, and a draft could be refused for a cycle of other units that the
+  validator then reported at another entry. `depends_on_cycle` now names the entry of the draft.
 - Four proposed validation pairs, all open: a name twice in `depends_on` or `audience` (finding A11), and a
-  required text that holds only white space (A12). The proposed pairs are now 69: 57 pass, 8 are open and agree,
-  4 are open and differ.
-  required text that holds only white space (A12). The proposed pairs are now 69: 55 pass, 8 are open and agree,
-  6 are open and differ.
+  required text that holds only white space (A12). With the rules below, the proposed pairs are 70: 57 pass, 13 are
+  open and agree, none is open and differs.
+- `validate`: a name that is twice in the `audience` or the `depends_on` of a unit is a warning,
+  `list_entry_duplicate`, at the entry that repeats it (finding A11). No upstream fixture or example manifest gets it.
+- `validate`: a required text that holds nothing but white space (the Unicode property, as for an empty trigger) is
+  missing (finding A12): `project`, the `id`, `path` and `intent` of a unit, and every field that is required inside
+  a block. The code is the one an absent field gives. No result for an upstream fixture or example manifest changed.
+- `author`: a name that is twice in `audience` or `depends_on` refuses a draft with the validator's code,
+  `list_entry_duplicate`; before, the code was `duplicate`.
+- `manifest.TextKey`: the comparison key of a text of any length, in the normal form of the core. `TriggerKey` is that
+  key of the cut trigger. `author` compares `not_for` entries and eval questions with it, so two that differ only in
+  Unicode normalization form are one (`duplicate`); before, only letter case was folded.
+- `validate`: `unknown_audience` is reported at the entry, `units[n].audience[i]`; before, at the list.
 - `author`: an empty trigger and a trigger that repeats another without regard to letter case refuse a draft with
   the validator's codes, `trigger_empty` and `trigger_duplicate`; before, the codes were `empty` and `duplicate`.
   `author` no longer compares triggers itself: `manifest.TriggerKey` is the one definition.

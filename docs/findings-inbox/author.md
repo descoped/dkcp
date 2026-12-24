@@ -1,7 +1,8 @@
 # Findings from the `author` module
 
 From building the model-backed drafting of `intent`, `triggers`, `not_for`, `kind`, `audience`, `scope` and
-`depends_on`. Two lists: what in the KCP spec made drafting ambiguous, and what in llm-client was missing or awkward.
+`depends_on`. Three lists: what in the KCP spec made drafting ambiguous, what in llm-client was missing or awkward,
+and what `author` needs from the core.
 
 `SPEC.md:n` is a line of `SPEC.md` at tag `v0.34.0`. The evidence from models is in the cassettes under
 `author/testdata/cassettes/` (claude-haiku-5-5, gpt-6-luna, gemini-3.5-flash-lite, recorded 2026-12-23).
@@ -27,7 +28,9 @@ From building the model-backed drafting of `intent`, `triggers`, `not_for`, `kin
   triggers that differ only in letter case (`SPEC.md:2552` makes matching case-insensitive) are valid.
 - **What dkcp does.** Counts code points. A draft with a trigger over 60, more than 20 triggers, an empty
   trigger or the same trigger twice (letter case ignored) is refused, never truncated: a tool that writes a
-  manifest is a validator, not a consumer (rule R1).
+  manifest is a validator, not a consumer (rule R1). All four rules are the validator's (`trigger_too_long`,
+  `too_many_triggers`, `trigger_empty`, `trigger_duplicate`), and a draft is refused with its code; `author`
+  compares no triggers itself.
 - **Proposed change.** As P8, and: a trigger is not empty, and triggers are unique after case folding.
 - **Pinned by.** `conformance/proposed/fixtures/triggers/trigger-empty` and `triggers-differ-only-in-case`. Both are
   open: the finding does not say whether the diagnostic is a warning or an error. The pairs choose a warning, with
@@ -155,13 +158,83 @@ From building the model-backed drafting of `intent`, `triggers`, `not_for`, `kin
 - **Evidence.** `SPEC.md:2525-2528`: a parser ignores "the edge that would close the cycle". Which edge that is
   depends on the order of traversal.
 - **What dkcp does.** A drafted dependency that closes a cycle through the dependencies the other units
-  already have, or that names the unit itself, refuses the draft (`dependency_cycle`).
+  already have, or that names the unit itself, refuses the draft. Since drafts go through the validator, the code
+  is the validator's, `depends_on_cycle`. The validator reports a cycle as information, because upstream's
+  `level2/invalid-circular-dependency` requires such a manifest to be valid with no warning, and strict mode does
+  not raise it; `author` refuses a draft for any diagnostic it adds, information included (A13).
+- **The dropped edge does not say which cycles there are.** One dropped edge can break two cycles. With `entry`
+  depending on `b` and `auth`, and `b` on `entry`, the edge of `b` is dropped; when `auth` then gets a dependency on
+  `b`, the new cycle runs over the same edge and the notice is the same as before. An added edge can also change the
+  order of the walk, so that an old cycle is reported at another edge. A tool that compares the notices before and
+  after its change is wrong both ways. `author` therefore asks the graph as written whether a drafted dependency
+  leads back to its unit (`TestDraftAnswersForItsOwnCycles`). No other code of the validator is affected: every
+  other finding that a draft can cause stands at a field of the drafted unit.
 - **Proposed change.** A cycle is not invalid (`SPEC.md:2526-2527`). A validator reports it at a third severity,
   info (finding P2); a warning is the alternative and needs the upstream fixture
   `level2/invalid-circular-dependency` changed, which expects no warning. The recovery names the edge by a fixed
   order (manifest order of the units, then list order, depth first).
 - **Pinned by.** `conformance/proposed/fixtures/depends-on/cycle-of-two` and `self-dependency`: a valid manifest
   with no warning, and the ignored edge named by the fixed order in the note.
+
+### A11. A list of names may hold the same name twice
+
+Found when drafts were moved onto the manifest validator (2026-12-23): `author` refused a repeated entry, and the
+validator had no rule for one. It has one now.
+
+- **Evidence.** `SPEC.md:2522`: the values of `depends_on` "MUST be `id` strings of units declared in the same
+  manifest". `SPEC.md:2388`: `audience` is "a list of one or more values". Neither says the list is a set, and the
+  conditions of `SPEC.md:3665-3692` name a duplicate only for unit ids (`:3678`). `depends_on: [a, a]` and
+  `audience: [agent, agent]` are valid by every rule of the text.
+- **Why it matters.** A reader that loads each dependency once sees no difference; one that counts or walks the
+  list as written has two edges. The repeat is a sign of an edit or a merge that went wrong, which is what a
+  validator is for.
+- **What dkcp does.** The validator warns, `list_entry_duplicate`, at the entry that repeats an earlier one. Names
+  are compared exactly. Strict mode does not raise it, because the spec states no MUST. A draft with a repeat is
+  refused with that code (A13); `author` has no rule of its own. The dependency graph keeps the list as written.
+  No upstream fixture and no example manifest has a repeat.
+- **Proposed change.** The entries of `depends_on` and of `audience` are unique. A validator warns; a consumer
+  uses the first occurrence, the recovery the spec already names for a duplicate unit id.
+- **Pinned by.** `conformance/proposed/fixtures/depends-on/duplicate-entry` and `audience/duplicate-value`, both
+  open; dkcp agrees with both.
+
+### A12. A required text that holds only white space is present
+
+- **Evidence.** `SPEC.md:3699` rejects a manifest when "The `project` field is absent or empty", `:3701` a unit
+  that "is missing its `id`, `path`, `intent`, `scope`, or `audience` field". `intent: "   "` is present and is not
+  the empty string, so by the text the manifest is valid; upstream's `level1/invalid-missing-intent` covers only
+  the absent field.
+- **Why it matters.** The intent is "the primary signal for agent task routing" (`:2312`). Three spaces route
+  nothing, exactly as no intent does, and the file looks complete to every tool.
+- **What dkcp does.** The validator reports what a missing field gives: `project_missing`, `unit_id_missing`,
+  `unit_path_missing`, `unit_intent_missing`, and `required_field_missing` for a field that is required inside an
+  optional block. White space is the Unicode White_Space property, the rule an empty trigger has (A2). No upstream
+  result changed. `author` is stricter and keeps its rule: a drafted text that starts or ends with white space is
+  refused (`surrounding_space`), also when there is something between.
+- **Proposed change.** A required text field is missing when nothing is left after white space is removed from
+  both ends.
+- **Pinned by.** `conformance/proposed/fixtures/required-text/intent-only-white-space` and
+  `project-only-white-space`, both open; dkcp agrees with both.
+
+### A13. The spec defines recoveries and never says that a producer must not need them
+
+- **Evidence.** `SPEC.md:3665-3692` lists what "SHOULD produce warnings but MUST NOT cause the parser to reject
+  the manifest": a trigger over 60 characters "(truncate and warn)", more than 20 triggers "(ignore excess and
+  warn)", a `depends_on` reference to an unknown id, an unknown `audience` value. `:2525-2528` has a parser drop
+  the edge that closes a cycle with no message at all. Every one of these is written for the reader of a
+  manifest. Nothing says what a tool that writes a manifest owes: such a manifest is valid, and "valid" is the
+  only word the spec has.
+- **Why it matters.** A generator can pass every validator with 25 triggers and a dangling dependency. The reader
+  then silently has another manifest than the one that was written: five triggers are gone, one edge is gone.
+  RFC 9413 names this: tolerance that the sender starts to rely on becomes the protocol.
+- **What dkcp does.** `author` holds a draft to "no diagnostic at all": an error, a warning and a notice of the
+  validator each refuse it, with the validator's code. The validator has a strict mode that raises some of the
+  warnings to errors (a duplicate id, an id or alias outside its pattern, the two trigger limits); a dangling
+  `depends_on`, an unknown audience and a cycle stay a warning or a notice there.
+- **Proposed change.** Conformance for a producer, next to the parser's: a tool that writes a manifest MUST NOT
+  write one that needs a recovery of section 7 or of 4.7. That gives "strict" a definition the spec owns: every
+  condition with a recovery is an error for a producer.
+- **Pinned by.** Nothing: the rule is about who wrote the manifest, which a manifest fixture cannot say. The
+  tests of `author` hold it (`TestEveryDiagnosticRefuses`).
 
 ## B. llm-client (feedback)
 
@@ -329,3 +402,32 @@ code; a cassette holds no request and no header, so no credential can reach it.
   each had to be found by reading everything.
 - **Ask.** In "Upgrading", one line for each change that can alter what a 0.3 program sees at run time without a
   compile error.
+
+## C. Needed from the core
+
+`author` is its own module. It can import the exported packages of the core and nothing under `internal/`.
+
+### C1. An exported comparison key for text, without the cut
+
+- **State: done.** `manifest.TextKey`, beside `TriggerKey`, which is now the `TextKey` of the cut trigger.
+  `sameText` compares two of these keys. `query.Normalize` is the same form; `author` does not import the query
+  engine for it.
+- **Where.** `author/check.go`, `sameText`: the check that no `not_for` entry and no eval question is there twice.
+- **Problem.** The core has one definition of "the same text without regard to letter case", and `author` can
+  reach it only as `manifest.TriggerKey`, which first cuts the text to 60 code points. A `not_for` entry and an
+  eval question may be 200 code points long, so with `TriggerKey` two entries that share their first 60 would be
+  one. `author` used `strings.EqualFold` for these two lists. The core compares in the normal form of the query
+  engine (NFC, case fold, NFC), so "café" written in NFC and in NFD was one trigger and two `not_for` entries.
+- **Ask.** An exported function of the core that returns the comparison key of a text of any length: the normal
+  form `manifest.TriggerKey` and `query` use, with no cut. `TriggerKey` is then that key of the cut text, and
+  `sameText` becomes a comparison of two keys.
+
+### C2. The path of `unknown_audience` has no index
+
+- **State: done.** The path is `units[n].audience[i]` (`TestUnknownAudienceIsReportedAtItsEntry`). No proposed pair
+  names it: a pair compares no diagnostic path.
+- **Where.** `validate/rules_core.go`, `checkUnits`: `unknown_audience` was reported at `units[n].audience`, where
+  `dangling_depends_on` and the trigger diagnostics are reported at the entry (`units[n].depends_on[i]`).
+- **Problem.** A refusal of a draft names the list and not the entry, and two unknown values give two
+  diagnostics with one path.
+- **Ask.** Report it at `units[n].audience[i]`.

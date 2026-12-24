@@ -1,0 +1,11 @@
+{
+  "_open": true,
+  "_note": "Finding A11. Open: the spec does not say today whether `audience` may hold the same value twice. SPEC.md:2388: 'a list of one or more values', and SPEC.md:2400: 'A unit MAY have multiple audience values'; the conditions of SPEC.md:3665-3692 name an unknown audience value (SPEC.md:3672) and no repeated one. A filter by audience reads the list as a set, so the repeat has no meaning; it is a sign of an edit that went wrong. The finding proposes: the values of `audience` are unique; a validator warns, and the first occurrence is used. Pinned here: the manifest is valid and has a warning. dkcp reports list_entry_duplicate at the later entry.",
+  "valid": true,
+  "errors": [],
+  "warnings": [
+    "non-empty"
+  ],
+  "unit_count": 1,
+  "relationship_count": 0
+}

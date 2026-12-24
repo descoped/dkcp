@@ -1,0 +1,12 @@
+# Required text (finding A12). The project name is one space.
+# A required text that holds only white space is empty.
+kcp_version: "0.34"
+project: " "
+version: "1.0.0"
+
+units:
+  - id: alpha
+    path: docs/alpha.md
+    intent: "What is the overview?"
+    scope: global
+    audience: [agent]

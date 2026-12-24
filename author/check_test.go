@@ -3,12 +3,17 @@ package author
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"maps"
+	"math/rand/v2"
 	"reflect"
 	"slices"
 	"strings"
 	"testing"
 
+	"github.com/descoped/dkcp/diag"
+	"github.com/descoped/dkcp/manifest"
 	llmclient "github.com/descoped/llm-client/go"
 )
 
@@ -168,27 +173,35 @@ func TestNoSurroundingSpace(t *testing.T) {
 	wantViolation(t, err, CodeSurroundingSpace, "triggers[0]")
 }
 
-// TestIntentLength: an intent has at most 200 code points and is not empty.
+// TestIntentLength: an intent has at most 200 code points, which is this
+// package's limit, and is not empty, which the validator says.
 func TestIntentLength(t *testing.T) {
 	if _, err := draftWith(t, set("intent", strings.Repeat("é", MaxIntentChars))); err != nil {
 		t.Errorf("an intent of the limit was refused: %v", err)
 	}
 	_, err := draftWith(t, set("intent", strings.Repeat("é", MaxIntentChars+1)))
 	wantViolation(t, err, CodeTooLong, "intent")
-	_, err = draftWith(t, set("intent", ""))
-	wantViolation(t, err, CodeEmpty, "intent")
+	for _, missing := range []string{"", "   ", "\u00a0"} {
+		_, err = draftWith(t, set("intent", missing))
+		wantDiagnostic(t, err, diag.UnitIntentMissing, "intent")
+	}
 }
 
-// TestTriggerLength: a trigger has at most 60 code points (SPEC.md §4.9) and
-// is not empty.
+// TestTriggerLength: a trigger has at most 60 code points (SPEC.md §4.9)
+// and is not empty. The validator says both.
 func TestTriggerLength(t *testing.T) {
-	if _, err := draftWith(t, set("triggers", []any{strings.Repeat("ø", MaxTriggerChars)})); err != nil {
+	if _, err := draftWith(t, set("triggers", []any{strings.Repeat("ø", manifest.MaxTriggerLength)})); err != nil {
 		t.Errorf("a trigger of the limit was refused: %v", err)
 	}
-	_, err := draftWith(t, set("triggers", []any{"ok", strings.Repeat("ø", MaxTriggerChars+1)}))
-	wantViolation(t, err, CodeTooLong, "triggers[1]")
-	_, err = draftWith(t, set("triggers", []any{"ok", ""}))
-	wantViolation(t, err, CodeEmpty, "triggers[1]")
+	_, err := draftWith(t, set("triggers", []any{"ok", strings.Repeat("ø", manifest.MaxTriggerLength+1)}))
+	wantDiagnostic(t, err, diag.TriggerTooLong, "triggers[1]")
+	for _, empty := range []string{"", " ", "\u00a0", "\u3000 "} {
+		_, err = draftWith(t, set("triggers", []any{"ok", empty}))
+		wantDiagnostic(t, err, diag.TriggerEmpty, "triggers[1]")
+		if refusal(t, err).Has(CodeEmpty) {
+			t.Errorf("%q: this package has no rule of its own for an empty trigger", empty)
+		}
+	}
 }
 
 // TestTriggerCount: a unit has at most 20 triggers (SPEC.md §4.9). A longer
@@ -201,11 +214,11 @@ func TestTriggerCount(t *testing.T) {
 		}
 		return out
 	}
-	if _, err := draftWith(t, set("triggers", list(MaxTriggers))); err != nil {
+	if _, err := draftWith(t, set("triggers", list(manifest.MaxTriggers))); err != nil {
 		t.Errorf("a list of the limit was refused: %v", err)
 	}
-	_, err := draftWith(t, set("triggers", list(MaxTriggers+1)))
-	wantViolation(t, err, CodeTooMany, "triggers")
+	_, err := draftWith(t, set("triggers", list(manifest.MaxTriggers+1)))
+	wantDiagnostic(t, err, diag.TooManyTriggers, "triggers")
 
 	_, err = draftWith(t, set("triggers", list(500)))
 	refused := refusal(t, err)
@@ -230,65 +243,70 @@ func TestNotForLimits(t *testing.T) {
 	}
 }
 
-// TestNoDuplicates: the same entry twice in a list is refused; triggers
-// match without letter case, so "OAuth2" and "oauth2" are the same.
+// TestNoDuplicates: the same entry twice in a list is refused. The validator
+// says so for triggers, with manifest.TriggerKey as the one definition of
+// "the same" (letter case is not looked at), and for the names in audience
+// and depends_on, which it compares exactly. This package has no rule of its
+// own for the three lists.
 func TestNoDuplicates(t *testing.T) {
 	_, err := draftWith(t, set("triggers", []any{"oauth2", "jwt", "OAuth2"}))
-	wantViolation(t, err, CodeDuplicate, "triggers[2]")
-	_, err = draftWith(t, set("audience", []any{"developer", "developer"}))
-	wantViolation(t, err, CodeDuplicate, "audience[1]")
-	_, err = draftWith(t, set("depends_on", []any{"glossary", "glossary"}))
-	wantViolation(t, err, CodeDuplicate, "depends_on[1]")
-}
-
-// TestFoldCase: texts that differ only in letter case have one fold, under
-// Unicode simple case folding and not under lower-casing.
-func TestFoldCase(t *testing.T) {
-	same := [][2]string{
-		{"K", "\u212a"},             // KELVIN SIGN
-		{"kelvin", "\u212aelvin"},   // the same inside a word
-		{"s", "\u017f"},             // LATIN SMALL LETTER LONG S
-		{"session", "\u017fession"}, // the same inside a word
-		{"OAuth2", "oauth2"},
-		{"\u03a3", "\u03c3"}, // GREEK CAPITAL and SMALL LETTER SIGMA
-		{"\u03c3", "\u03c2"}, // SMALL LETTER SIGMA and FINAL SIGMA
-		{"\u00c5", "\u00e5"}, // LATIN LETTER A WITH RING ABOVE
-		{"", ""},
-	}
-	for _, pair := range same {
-		if foldCase(pair[0]) != foldCase(pair[1]) {
-			t.Errorf("%q and %q fold to %q and %q, want one fold", pair[0], pair[1], foldCase(pair[0]), foldCase(pair[1]))
+	wantDiagnostic(t, err, diag.TriggerDuplicate, "triggers[2]")
+	for _, key := range []string{"audience", "depends_on"} {
+		name := map[string]string{"audience": "developer", "depends_on": "glossary"}[key]
+		_, err = draftWith(t, set(key, []any{name, name}))
+		wantDiagnostic(t, err, diag.ListEntryDuplicate, key+"[1]")
+		if n := len(refusal(t, err).Violations); n != 1 {
+			t.Errorf("%s: %d violations for one repeat", key, n)
 		}
 	}
-	different := [][2]string{
-		{"stra\u00dfe", "strasse"}, // simple folding maps one code point to one
-		{"a", "b"},
-		{"a", "\u00e5"},
+}
+
+// TestTriggersAreComparedByTheValidator: whatever manifest.TriggerKey calls
+// one trigger refuses a draft, and nothing else does. The pairs are not a
+// second definition of the comparison: each expectation is read from
+// TriggerKey, so the test follows it when it changes.
+func TestTriggersAreComparedByTheValidator(t *testing.T) {
+	pairs := [][2]string{
+		{"K", "\u212a"},             // KELVIN SIGN
+		{"session", "\u017fession"}, // LATIN SMALL LETTER LONG S
+		{"OAuth2", "oauth2"},
+		{"\u03c3", "\u03c2"},        // SMALL LETTER SIGMA and FINAL SIGMA
+		{"stra\u00dfe", "strasse"},  // sharp s and ss
+		{"caf\u00e9", "cafe\u0301"}, // one letter in NFC and in NFD
 		{"oauth2", "oauth-2"},
 	}
-	for _, pair := range different {
-		if foldCase(pair[0]) == foldCase(pair[1]) {
-			t.Errorf("%q and %q have the fold %q, want two folds", pair[0], pair[1], foldCase(pair[0]))
+	for _, pair := range pairs {
+		same := manifest.TriggerKey(pair[0]) == manifest.TriggerKey(pair[1])
+		_, err := draftWith(t, set("triggers", []any{pair[0], "jwt", pair[1]}))
+		var refused *RefusedError
+		reported := errors.As(err, &refused) && refused.Has(Code(diag.TriggerDuplicate))
+		if reported != same {
+			t.Errorf("%q and %q: one trigger by TriggerKey %v, refused as trigger_duplicate %v (%v)", pair[0], pair[1], same, reported, err)
 		}
-	}
-	// The fold is the same for every member of an orbit, whichever is given.
-	for _, r := range "Kk\u212aSs\u017f\u03a3\u03c3\u03c2" {
-		if got := foldCase(string(r)); got != foldCase(got) {
-			t.Errorf("the fold of %q is %q, which folds on to %q", r, got, foldCase(got))
+		if refused != nil && refused.Has(CodeDuplicate) {
+			t.Errorf("%q and %q: this package compared two triggers itself", pair[0], pair[1])
 		}
 	}
 }
 
-// TestNoDuplicatesAfterCaseFolding: finding A2 proposes that triggers are
-// unique after case folding. "K" and the Kelvin sign, and "s" and the long
-// s, are one letter to a reader and one entry here.
-func TestNoDuplicatesAfterCaseFolding(t *testing.T) {
-	_, err := draftWith(t, set("triggers", []any{"K", "jwt", "\u212a"}))
-	wantViolation(t, err, CodeDuplicate, "triggers[2]")
-	_, err = draftWith(t, set("triggers", []any{"session", "\u017fession"}))
-	wantViolation(t, err, CodeDuplicate, "triggers[1]")
-	_, err = draftWith(t, set("not_for", []any{"Kelvin scale", "\u212aELVIN SCALE"}))
+// TestNotForIsComparedWithoutLetterCase: not_for is a list only this
+// package has a rule for. The same entry in another letter case, or in
+// another Unicode normalization form, is the same entry. All of an entry is
+// compared, also what a trigger would lose to the cut.
+func TestNotForIsComparedWithoutLetterCase(t *testing.T) {
+	_, err := draftWith(t, set("not_for", []any{"Kelvin scale", "KELVIN SCALE"}))
 	wantViolation(t, err, CodeDuplicate, "not_for[1]")
+	_, err = draftWith(t, set("not_for", []any{"Kelvin scale", "\u212aelvin scale"}))
+	wantViolation(t, err, CodeDuplicate, "not_for[1]")
+	_, err = draftWith(t, set("not_for", []any{"caf\u00e9 menus", "cafe\u0301 menus"}))
+	wantViolation(t, err, CodeDuplicate, "not_for[1]")
+	long := strings.Repeat("x", manifest.MaxTriggerLength)
+	if _, err := draftWith(t, set("not_for", []any{long + " one", long + " two"})); err != nil {
+		t.Errorf("two entries that differ after 60 characters were refused: %v", err)
+	}
+	if _, err := draftWith(t, set("not_for", []any{"Kelvin scale", "Celsius scale"})); err != nil {
+		t.Errorf("two entries were refused: %v", err)
+	}
 }
 
 // TestRationaleLength: the rationale is bounded; it may be empty.
@@ -301,10 +319,10 @@ func TestRationaleLength(t *testing.T) {
 }
 
 // TestDependsOnOnlyGivenIDs: a dependency must be the id of a unit that was
-// given.
+// given. The validator says so, as it does for a file.
 func TestDependsOnOnlyGivenIDs(t *testing.T) {
 	_, err := draftWith(t, set("depends_on", []any{"glossary", "no-such-unit"}))
-	wantViolation(t, err, CodeUnknownDependency, "depends_on[1]")
+	wantDiagnostic(t, err, diag.DanglingDependsOn, "depends_on[1]")
 	if _, err := draftWith(t, set("depends_on", []any{})); err != nil {
 		t.Errorf("an empty depends_on was refused: %v", err)
 	}
@@ -315,6 +333,8 @@ func TestDependsOnOnlyGivenIDs(t *testing.T) {
 
 // TestDependsOnWithoutCycle: a dependency must not be the unit itself and
 // must not lead back to it through the dependencies the other units have.
+// The validator reports a cycle as a notice, because the specification
+// defines a recovery; a draft that adds one is refused all the same.
 func TestDependsOnWithoutCycle(t *testing.T) {
 	draft := func(others []Other, deps ...any) error {
 		answer := validDraft()
@@ -324,12 +344,11 @@ func TestDependsOnWithoutCycle(t *testing.T) {
 		return err
 	}
 	t.Run("itself", func(t *testing.T) {
-		others := append([]Other{{ID: "auth"}}, testOthers...)
-		wantViolation(t, draft(others, "auth"), CodeDependencyCycle, "depends_on[0]")
+		wantDiagnostic(t, draft(testOthers, "auth"), diag.DependsOnCycle, "depends_on[0]")
 	})
 	t.Run("direct", func(t *testing.T) {
 		others := []Other{{ID: "overview", DependsOn: []string{"auth"}}}
-		wantViolation(t, draft(others, "overview"), CodeDependencyCycle, "depends_on[0]")
+		wantDiagnostic(t, draft(others, "overview"), diag.DependsOnCycle, "depends_on[0]")
 	})
 	t.Run("through two units", func(t *testing.T) {
 		others := []Other{
@@ -338,7 +357,41 @@ func TestDependsOnWithoutCycle(t *testing.T) {
 			{ID: "c", DependsOn: []string{"auth"}},
 			{ID: "d"},
 		}
-		wantViolation(t, draft(others, "d", "a"), CodeDependencyCycle, "depends_on[1]")
+		wantDiagnostic(t, draft(others, "d", "a"), diag.DependsOnCycle, "depends_on[1]")
+	})
+	t.Run("the validator drops another unit's entry", func(t *testing.T) {
+		// The walk of the validator enters the cycle at "entry", so the
+		// entry it drops is the one of "b" that leads back there. The
+		// violation names the entry of the draft all the same.
+		others := []Other{
+			{ID: "entry", DependsOn: []string{"auth"}},
+			{ID: "b", DependsOn: []string{"entry"}},
+		}
+		wantDiagnostic(t, draft(others, "b"), diag.DependsOnCycle, "depends_on[0]")
+	})
+	t.Run("at an entry that was dropped before the draft", func(t *testing.T) {
+		// "entry" and "b" are a cycle already, and the entry the validator
+		// drops for it is b's. The draft closes a second one, auth to b to
+		// entry to auth, which that same entry breaks: the validator has
+		// nothing to add to what it said without the draft.
+		others := []Other{
+			{ID: "entry", DependsOn: []string{"b", "auth"}},
+			{ID: "b", DependsOn: []string{"entry"}},
+			{ID: "d"},
+		}
+		wantDiagnostic(t, draft(others, "d", "b"), diag.DependsOnCycle, "depends_on[1]")
+	})
+	t.Run("a cycle of the others reported at another entry", func(t *testing.T) {
+		// "a" and "b" are a cycle, and the draft is on none. It only makes
+		// the validator enter the cycle at "b" and drop the other entry.
+		others := []Other{
+			{ID: "entry", DependsOn: []string{"auth"}},
+			{ID: "a", DependsOn: []string{"b"}},
+			{ID: "b", DependsOn: []string{"a"}},
+		}
+		if err := draft(others, "b"); err != nil {
+			t.Errorf("refused for a cycle that does not run through the unit: %v", err)
+		}
 	})
 	t.Run("a cycle among the others does not hang or count", func(t *testing.T) {
 		others := []Other{
@@ -354,6 +407,85 @@ func TestDependsOnWithoutCycle(t *testing.T) {
 			t.Errorf("refused: %v", err)
 		}
 	})
+}
+
+// TestDraftAnswersForItsOwnCycles compares the check with the definition on
+// small random graphs: a draft is refused exactly when one of its
+// dependencies leads back to the unit, and each such entry is named.
+func TestDraftAnswersForItsOwnCycles(t *testing.T) {
+	random := rand.New(rand.NewPCG(1, 2))
+	ids := []string{"a", "b", "c", "d", testUnit.ID}
+	some := func() []string {
+		var out []string
+		for _, i := range random.Perm(len(ids)) {
+			if random.IntN(3) == 0 {
+				out = append(out, ids[i])
+			}
+		}
+		return out
+	}
+	hidden := 0
+	for range 3000 {
+		others := make([]Other, len(ids)-1)
+		graph := map[string][]string{}
+		for i := range others {
+			others[i] = Other{ID: ids[i], DependsOn: some()}
+			graph[ids[i]] = others[i].DependsOn
+		}
+		fields := testFields
+		fields.DependsOn = some()
+
+		var leadsBack func(id string, seen map[string]bool) bool
+		leadsBack = func(id string, seen map[string]bool) bool {
+			if id == testUnit.ID {
+				return true
+			}
+			if seen[id] {
+				return false
+			}
+			seen[id] = true
+			return slices.ContainsFunc(graph[id], func(next string) bool { return leadsBack(next, seen) })
+		}
+		var want []string
+		for i, id := range fields.DependsOn {
+			if leadsBack(id, map[string]bool{}) {
+				want = append(want, fmt.Sprintf("depends_on[%d]", i))
+			}
+		}
+
+		around, err := newSurround("demo", testUnit, others)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, violations := around.check("", fields)
+		var got []string
+		for _, v := range violations {
+			if v.Code != Code(diag.DependsOnCycle) || !v.Validator {
+				t.Fatalf("others %v, draft %v: %v", others, fields.DependsOn, v)
+			}
+			got = append(got, v.Field)
+		}
+		if !slices.Equal(got, want) {
+			t.Fatalf("others %v, draft %v: cycles at %v, want %v", others, fields.DependsOn, got, want)
+		}
+
+		// How often the validator's own list has nothing new, so that the
+		// test is known to reach the case.
+		if len(want) > 0 {
+			added := false
+			left := maps.Clone(around.before)
+			for _, d := range read(writeYAML(around.tree(around.drafted(fields)))).diags {
+				left[findingOf(d)]--
+				added = added || left[findingOf(d)] < 0
+			}
+			if !added {
+				hidden++
+			}
+		}
+	}
+	if hidden == 0 {
+		t.Error("no graph had a cycle of the draft that the validator reports nothing new for")
+	}
 }
 
 // TestKindOnlyDescribes: kind is knowledge, schema or policy. The kinds that
@@ -373,19 +505,31 @@ func TestKindOnlyDescribes(t *testing.T) {
 }
 
 // TestAudienceAndScopeVocabulary: audience and scope come from the spec's
-// lists.
+// lists, and the validator is the one that knows them. This package adds
+// that a draft says operator and not devops, and a bound on the list.
 func TestAudienceAndScopeVocabulary(t *testing.T) {
 	_, err := draftWith(t, set("audience", []any{"developer", "root"}))
-	wantViolation(t, err, CodeUnknownValue, "audience[1]")
+	wantDiagnostic(t, err, diag.UnknownAudience, "audience[1]")
 	_, err = draftWith(t, set("audience", []any{}))
-	wantViolation(t, err, CodeTooFew, "audience")
+	wantDiagnostic(t, err, diag.UnitAudienceEmpty, "audience")
+	_, err = draftWith(t, set("audience", []any{"developer", "devops"}))
+	wantViolation(t, err, CodeUnknownValue, "audience[1]")
+	_, err = draftWith(t, set("audience", []any{"developer", "agent", "developer"}))
+	wantDiagnostic(t, err, diag.ListEntryDuplicate, "audience[2]")
 	_, err = draftWith(t, set("audience", []any{"human", "agent", "developer", "architect", "operator", "human"}))
 	wantViolation(t, err, CodeTooMany, "audience")
 	_, err = draftWith(t, set("scope", "universe"))
-	wantViolation(t, err, CodeUnknownValue, "scope")
+	wantDiagnostic(t, err, diag.UnitScopeInvalid, "scope")
+	_, err = draftWith(t, set("scope", ""))
+	wantDiagnostic(t, err, diag.UnitScopeInvalid, "scope")
 	for _, scope := range AllowedScopes {
 		if _, err := draftWith(t, set("scope", scope)); err != nil {
 			t.Errorf("scope %s refused: %v", scope, err)
+		}
+	}
+	for _, audience := range AllowedAudiences {
+		if _, err := draftWith(t, set("audience", []any{audience})); err != nil {
+			t.Errorf("audience %s refused: %v", audience, err)
 		}
 	}
 }
@@ -526,11 +670,11 @@ func TestMalformedOutputIsRefused(t *testing.T) {
 // around a check.
 func TestNullValuesAreRefusedOrEmpty(t *testing.T) {
 	_, err := draftWith(t, set("intent", nil))
-	wantViolation(t, err, CodeEmpty, "intent")
+	wantDiagnostic(t, err, diag.UnitIntentMissing, "intent")
 	_, err = draftWith(t, set("kind", nil))
 	wantViolation(t, err, CodeKindNotAllowed, "kind")
 	_, err = draftWith(t, set("audience", nil))
-	wantViolation(t, err, CodeTooFew, "audience")
+	wantDiagnostic(t, err, diag.UnitAudienceEmpty, "audience")
 }
 
 // TestTruncatedOrFilteredResponseIsRefused: a response that was cut at the
@@ -619,10 +763,9 @@ func TestCodesAreStable(t *testing.T) {
 		CodeControlCharacter: "control_character", CodeBidiCharacter: "bidi_character",
 		CodeInvisibleCharacter: "invisible_character", CodeSurroundingSpace: "surrounding_space",
 		CodeTooLong: "too_long", CodeTooMany: "too_many", CodeTooFew: "too_few", CodeDuplicate: "duplicate",
-		CodeUnknownDependency: "unknown_dependency", CodeDependencyCycle: "dependency_cycle",
-		CodeImperative: "imperative", CodeInconsistent: "inconsistent",
+		CodeImperative: "imperative", CodeInconsistent: "inconsistent", CodeRoundTrip: "round_trip",
 		CodeDryRun: "dry_run", CodeMaxCalls: "max_calls", CodeNotConfigured: "not_configured",
-		CodeHeldBack:     "held_back",
+		CodeHeldBack: "held_back", CodeManifestUnreadable: "manifest_unreadable",
 		CodeIndexingNone: "indexing_none", CodeIndexingNoTrain: "indexing_no_train",
 		CodeIndexingReadOnly: "indexing_read_only", CodeIndexingDenied: "indexing_denied",
 		CodeIndexingUnknown: "indexing_unknown", CodeAccessRestricted: "access_restricted",

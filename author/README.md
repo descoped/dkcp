@@ -5,8 +5,9 @@ take judgement (`intent`, `triggers`, `not_for`, `kind`, `audience`, `scope`, `d
 document has changed, writes summaries and writes eval questions. The model client is
 [llm-client](https://github.com/descoped/llm-client); there is no interface in front of it.
 
-Nothing in a trust path imports this module, and the module does not know the manifest model: its inputs and
-results are plain types that the command maps to and from the manifest.
+Nothing in a trust path imports this module. Its inputs are plain types that the command fills from the manifest.
+A draft is checked by the core's own read path (`document`, `manifest`, `validate`) and comes back with the unit as
+YAML and as the manifest model.
 
 ## Use
 
@@ -31,8 +32,11 @@ switch {
 case errors.As(err, &refused):
     // The model's answer failed a check. refused.Violations has the code and the field of each.
 case errors.As(err, &notSent):
-    // Nothing was sent: the unit's policy holds it back (notSent.Reasons), a dry run, or the call limit.
+    // Nothing was sent: the unit's policy holds it back (notSent.Reasons), a dry run, the call limit, or a
+    // manifest around the unit that cannot be read.
 }
+// draft.YAML is the unit as an entry of the units list, marked x-dkcp-review: draft.
+// draft.Parsed is the same unit as a manifest.Unit.
 ```
 
 The provider and the model are configuration. The API key is read from the provider's usual environment variable
@@ -50,7 +54,9 @@ names another) and handed to llm-client. It is not stored, logged or printed.
 | A response is an answer or it is refused: every ending and every kind of block is known, and output in a provider's own form (`provider_tool`) is never read | `Client.answer` in `client.go`, `unexpected_output` |
 | A response has exactly one answer. With tool coercion it is the input of the one call of the schema's tool; a second call refuses the response, and text beside the call is not read. Without it, it is the text blocks joined in their order, which must be one JSON object; a second object, or text around the object, refuses the response | `Client.answer`, `unexpected_output`, `malformed_output` |
 | Every text that would be written to the manifest passes the imperative lint | package `lint` |
-| A model never writes a field that grants authority | `Fields` has none; `authority_field` |
+| A drafted unit is read as a manifest file is read: written as YAML, parsed under the normal limits, validated. A diagnostic it adds refuses the draft with the validator's code | `offer.go`, `Violation.Validator` |
+| A model never grants: an answer with a field that grants or widens is refused whole, and the unit a draft offers has the drafted fields, the `discovery` block, the review marker and nothing else | `Fields` has none; `authority_field`; `round_trip` |
+| Every drafted unit carries `x-dkcp-review: draft` | `ReviewMarker`, `Draft.YAML`, `Draft.Parsed` |
 | A unit's own `indexing`, `access` and `sensitivity` decide whether it may be sent; every operation asks | `MaySend` in `policy.go`, `Unit.Policy`, `Client.IncludeSensitive` |
 | The same request costs nothing the second time. The cache key covers every input of the request digest: content, prompt, model, the project, the other units, the current fields and the request settings | `Cache` and `CacheKey` in `cache.go` |
 | A dry run counts the calls and bytes of a batch and sends nothing | `Client.DryRun`, `Client.Usage` |
@@ -91,17 +97,76 @@ A code is stable; a message may change.
 | `output_truncated` | the model stopped at the output token limit |
 | `output_filtered` | the provider withheld the answer |
 | `unknown_field`, `missing_field` | the answer has a field the schema lacks, or lacks one it requires |
-| `authority_field` | the answer has a field that grants authority (`load_eligible`, `action_scope`, `authority`, `access`, `trust` and the like) |
+| `authority_field` | the answer has a field that grants or widens: `load_eligible`, `action_scope`, `steps`, `charter`, `authority`, `authority_level`, `delegation`, `access`, `auth_scope`, `sensitivity`, `visibility`, `indexing`, `trust`, `signature`, a kind that can be run, or the review marker |
 | `kind_not_allowed` | `kind` is not `knowledge`, `schema` or `policy` |
-| `unknown_value` | `audience` or `scope` is outside the spec's list |
-| `empty`, `too_long`, `too_many`, `too_few`, `duplicate` | a text or a list is outside its limits |
+| `unknown_value` | `audience` holds `devops`; a draft says `operator` |
+| `empty`, `too_long`, `too_many`, `too_few`, `duplicate` | a text or a list is outside the limits of this module (the specification gives none for them) |
+| a code of the manifest validator, with `Violation.Validator` set | the drafted unit, read as a manifest is read, adds a diagnostic: `unit_intent_missing`, `unit_scope_invalid`, `unit_audience_empty`, `unknown_audience`, `trigger_too_long`, `too_many_triggers`, `trigger_empty`, `trigger_duplicate`, `list_entry_duplicate`, `dangling_depends_on`, `depends_on_cycle` or any other of package `diag` |
+| `round_trip` | the drafted unit, written as YAML and read back, is not the unit that was written |
 | `multiline`, `control_character`, `bidi_character`, `invisible_character`, `surrounding_space` | a text holds a character that is not shown as itself |
-| `unknown_dependency`, `dependency_cycle` | `depends_on` names an id that was not given, or closes a cycle |
 | `imperative` | the imperative lint flagged a text; `Violation.Rule` names the rule |
 | `inconsistent` | a review calls the fields accurate and gives a draft, or the reverse |
 | `dry_run`, `max_calls`, `not_configured`, `held_back` | the call was not sent (`NotSentError`) |
+| `manifest_unreadable` | the call was not sent: the manifest around the unit cannot be read, or the unit has no id or path, so a draft could not be checked. `NotSentError.Reasons` has the diagnostic codes, or `surround_too_large`: more than 10,000 other units, or more than 50,000 `depends_on` entries in them, which is refused before anything is written |
 | `rate_limited`, `quota_exhausted`, `request_filtered`, `context_exceeded`, `provider_timeout`, `provider_transient`, `provider_status`, `provider_configuration`, `provider_parse`, `call_cancelled`, `provider_error` | the call failed at the provider or on the way to it (`CallError`) |
 | `indexing_none`, `indexing_no_train`, `indexing_read_only`, `indexing_denied`, `indexing_unknown`, `access_restricted`, `access_unknown`, `sensitivity_confidential`, `sensitivity_restricted`, `sensitivity_unknown` | why a unit's content is held back (`MaySend`, `NotSentError.Reasons`) |
+
+## A draft is a unit of a manifest
+
+`Draft` and the draft inside a `Review` are checked in two steps.
+
+1. **The rules of this module**, for what the manifest validator does not know: one line and visible characters
+   in every text, the imperative lint, the limits the specification does not give (an intent of 200 code points,
+   ten `not_for` entries of 200, none of them twice), at most 5 audiences and 20 dependencies, `kind` only
+   `knowledge`, `schema` or `policy`, and `operator` in place of `devops`. It has no rule for the list of triggers
+   but the characters and the lint of each: how many, how long, an empty one and one that repeats another are the
+   validator's, which compares two triggers with `manifest.TriggerKey`.
+2. **The read path of a manifest file.** The unit is written as YAML into a manifest with the other units as
+   stubs (their id and `depends_on`). The bytes go through `document.Parse` and `manifest.FromDocument`, which
+   together are `manifest.Parse`, under `document.DefaultLimits()`, and then through `validate.Validate` in strict
+   mode. Every diagnostic that the manifest with the draft has and the manifest without it has not refuses the
+   draft, with the validator's code: an error, a warning and a notice alike. A reader recovers from a warning; a
+   tool that writes does not write what a reader has to recover from. What the validator already reports about
+   the other units does not count against a draft. A dependency cycle is judged by the graph, because the validator
+   may report it at another unit's entry, or at one it has already reported: a draft answers for every cycle that
+   runs through its own unit and for no other, and `depends_on_cycle` names the entry of the draft that leads back.
+
+This module reads no manifest itself. It has a small YAML writer (`yaml.go`), because the core has none and only
+the core may import the YAML library: every text is a double-quoted scalar on one line with everything outside
+printable Unicode escaped. The writer is not trusted. What it wrote is read back and compared with what was meant,
+key for key and text for text; a difference is `round_trip`, and `FuzzNoTextBecomesAField` holds the property for
+any text at any place.
+
+A draft that passes carries `Draft.YAML`, the bytes of the unit as they were read, and `Draft.Parsed`, its
+`manifest.Unit`:
+
+```yaml
+  - id: "auth"
+    path: "docs/auth.md"
+    kind: "knowledge"
+    intent: "How do API clients authenticate with OAuth 2.0 bearer tokens?"
+    scope: "project"
+    audience:
+      - "developer"
+      - "agent"
+    depends_on:
+      - "glossary"
+    triggers:
+      - "oauth2"
+    discovery:
+      verification_status: "declared"
+      source: "llm_inference"
+      confidence: 0.6
+    x-dkcp-review: "draft"
+```
+
+The unit has no other field. A command that writes a draft replaces these entries of the unit and leaves its
+`access`, `sensitivity`, `indexing` and `authority` as the manifest has them, so a draft cannot be the place a limit
+is widened. `x-dkcp-review: draft` stays until a person accepts the unit; a command that signs refuses a manifest
+that has the marker.
+
+No time is passed to the validator. Its one rule that needs the clock judges a validity window, and a drafted unit
+has none.
 
 ## When a call fails
 

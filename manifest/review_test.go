@@ -679,6 +679,27 @@ func TestTriggerKey(t *testing.T) {
 	}
 }
 
+// TestTextKey: the key of a text of any length. It is the key of a trigger
+// where nothing is cut, and it tells two long texts apart that a trigger's
+// key does not.
+func TestTextKey(t *testing.T) {
+	for _, pair := range [][2]string{{"OAuth2", "oauth2"}, {"caf\u00E9", "CAFE\u0301"}, {"J\u030C", "\u01F0"}, {"\u212A", "k"}} {
+		if manifest.TextKey(pair[0]) != manifest.TextKey(pair[1]) {
+			t.Errorf("%q and %q must have one key", pair[0], pair[1])
+		}
+		if manifest.TextKey(pair[0]) != manifest.TriggerKey(pair[0]) {
+			t.Errorf("%q: a text that is not cut has the key of a trigger", pair[0])
+		}
+	}
+	long := strings.Repeat("x", 200)
+	if manifest.TextKey(long+"a") == manifest.TextKey(long+"b") || manifest.TextKey(long+"A") != manifest.TextKey(long+"a") {
+		t.Error("the key of a long text is the key of all of it")
+	}
+	if manifest.TextKey("a b") == manifest.TextKey("a  b") || manifest.TextKey(" ") != " " {
+		t.Error("white space is kept")
+	}
+}
+
 // TestMapAppliesTheLimitingRule: the plain form is what a consumer that
 // does not use the typed model reads, so it must not be more permissive
 // than the Effective methods.

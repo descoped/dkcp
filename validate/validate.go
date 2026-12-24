@@ -341,10 +341,16 @@ func (c *checker) oneOf(o manifest.Opt[string], vocabulary []string, code diag.C
 	c.warnf(code, at(o), path, "unknown value %q; known values are %s", value, list(vocabulary))
 }
 
+// blank reports whether a text says nothing: it is empty, or holds only
+// white space. White space is the Unicode White_Space property, as it is for
+// an empty trigger (manifest.TriggerKey). A required text that is blank is
+// missing (finding A12): nothing can be read from it, as from no text.
+func blank(text string) bool { return strings.TrimSpace(text) == "" }
+
 // required warns when a field the specification marks REQUIRED inside an
-// optional block is absent, invalid or empty.
+// optional block is absent, invalid or blank.
 func (c *checker) required(o manifest.Opt[string], parent pos, path loc) bool {
-	if value, ok := o.Get(); ok && value != "" {
+	if value, ok := o.Get(); ok && !blank(value) {
 		return true
 	}
 	c.warnf(diag.RequiredFieldMissing, at(o).or(parent), path, "the required field is missing or empty")
