@@ -352,6 +352,9 @@ difference, is in [`docs/interop.md`](docs/interop.md).
 
 ## Licence
 
-No licence has been chosen yet; until one is, all rights are reserved. The test material copied from the Knowledge
-Context Protocol repository (`conformance/upstream/` and `testdata/corpus/upstream/`) is under the Apache License 2.0
-of that project; each directory has a `PROVENANCE.md` with the source tag and commit.
+[Apache License 2.0](LICENSE).
+
+`conformance/upstream/` and `testdata/corpus/upstream/` are unchanged copies of test material from the Knowledge Context
+Protocol repository, under the Apache License 2.0 of that project. Each directory has a `PROVENANCE.md` with the source
+tag and commit. The licences of the libraries in the `dkcp` program are in
+[`packaging/THIRD_PARTY_NOTICES.txt`](packaging/THIRD_PARTY_NOTICES.txt).

@@ -44,6 +44,7 @@ container() {
     "$1" sh -euc "
       $3
       $4 | grep -q usr/share/doc/dkcp/THIRD_PARTY_NOTICES.txt || { echo 'check: the package has no third-party notices' >&2; exit 1; }
+      $4 | grep -q usr/share/doc/dkcp/LICENSE || { echo 'check: the package has no licence' >&2; exit 1; }
       sh /packaging/smoke.sh \"\$(command -v dkcp)\" '$version'"
 }
 
@@ -72,7 +73,7 @@ archive() {
     *.zip) "$(cygpath -u "$SYSTEMROOT")/System32/tar.exe" -xf "$(cygpath -w "$dist/$file")" -C "$(cygpath -w "$work")" ;;
     *) tar -xzf "$dist/$file" -C "$work" ;;
   esac
-  for name in "$binary" THIRD_PARTY_NOTICES.txt CHANGELOG.md; do
+  for name in "$binary" LICENSE THIRD_PARTY_NOTICES.txt CHANGELOG.md; do
     [ -f "$work/$name" ] || fail "the archive has no $name"
   done
   "$here/smoke.sh" "$work/$binary" "$version"

@@ -60,15 +60,39 @@ func TestNothingCanBeUploaded(t *testing.T) {
 	}
 }
 
-// TestNoLicenceIsClaimed: no licence is chosen for dkcp, so no package may
-// name one.
-func TestNoLicenceIsClaimed(t *testing.T) {
+// TestLicence: every package names the licence of the LICENSE file, and every
+// archive and package holds that file.
+func TestLicence(t *testing.T) {
+	text, err := os.ReadFile("../LICENSE")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(text), "Apache License") || !strings.Contains(string(text), "Version 2.0, January 2004") {
+		t.Error("LICENSE is not the Apache License 2.0")
+	}
+	config := readConfig(t)
+	for _, section := range []string{"archives", "nfpms"} {
+		entries, _ := config[section].([]any)
+		if len(entries) == 0 {
+			t.Errorf("%s: no entry", section)
+		}
+		for _, e := range entries {
+			entry, _ := e.(map[string]any)
+			if section == "nfpms" && entry["license"] != "Apache-2.0" {
+				t.Errorf("%s %v: license is %v", section, entry["id"], entry["license"])
+			}
+			files, _ := entry[map[string]string{"archives": "files", "nfpms": "contents"}[section]].([]any)
+			if !slices.ContainsFunc(files, func(f any) bool { m, _ := f.(map[string]any); return m["src"] == "LICENSE" }) {
+				t.Errorf("%s %v: no LICENSE file", section, entry["id"])
+			}
+		}
+	}
 	var walk func(path string, v any)
 	walk = func(path string, v any) {
 		switch v := v.(type) {
 		case map[string]any:
 			for key, value := range v {
-				if key == "license" || key == "licence" {
+				if (key == "license" || key == "licence") && value != "Apache-2.0" {
 					t.Errorf("%s.%s is %v", path, key, value)
 				}
 				walk(path+"."+key, value)
@@ -79,7 +103,7 @@ func TestNoLicenceIsClaimed(t *testing.T) {
 			}
 		}
 	}
-	walk("", readConfig(t))
+	walk("", config)
 }
 
 // signMacOS runs sign-macos.sh with a PATH that holds a codesign that only

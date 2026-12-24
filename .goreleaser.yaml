@@ -55,6 +55,12 @@ archives:
       group: root
       mtime: "{{ .CommitDate }}"
     files:
+      - src: LICENSE
+        info:
+          owner: root
+          group: root
+          mode: 0644
+          mtime: "{{ .CommitDate }}"
       - src: CHANGELOG.md
         info:
           owner: root
@@ -77,10 +83,16 @@ nfpms:
     vendor: Descoped
     maintainer: Descoped <https://github.com/descoped/dkcp>
     homepage: https://github.com/descoped/dkcp
+    license: Apache-2.0
     description: Tools for Knowledge Context Protocol manifests
     section: utils
     mtime: "{{ .CommitDate }}"
     contents:
+      - src: LICENSE
+        dst: /usr/share/doc/dkcp/LICENSE
+        file_info:
+          mode: 0644
+          mtime: "{{ .CommitDate }}"
       - src: packaging/THIRD_PARTY_NOTICES.txt
         dst: /usr/share/doc/dkcp/THIRD_PARTY_NOTICES.txt
         file_info:

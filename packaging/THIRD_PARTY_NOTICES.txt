@@ -2,8 +2,8 @@ Third-party notices
 ===================
 
 The dkcp program contains the components listed here, which are the work of
-others. This file holds the licence texts that come with them. It says nothing
-about dkcp itself.
+others. This file holds the licence texts that come with them. dkcp itself is
+under the Apache License 2.0, see the file LICENSE.
 
 A component is listed when it is part of the program on at least one platform.
 

@@ -32,8 +32,9 @@ second implementation: written from the specification and its conformance suite,
 8. **Tests come with the code:** one named test per rule, table-driven where the rule has cases, golden files in
    `testdata/` beside the package. The clock is always a parameter, never read inside the library.
 9. **`CHANGELOG.md`** gets a line for every change a user can see.
-10. **No licence is chosen yet.** Do not add a `LICENSE` file, licence headers or a licence statement. The vendored
-    upstream material keeps its own notice in `PROVENANCE.md`.
+10. **The licence is Apache-2.0** (`LICENSE`), the licence of KCP itself. Files have no licence header. The vendored
+    upstream material keeps its own notice in `PROVENANCE.md`. A new dependency has a licence that allows
+    distribution under Apache-2.0.
 
 ## Layout
 
