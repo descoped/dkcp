@@ -1,0 +1,11 @@
+{
+  "error": "composition_attestation_lost",
+  "_finding": [
+    "K22"
+  ],
+  "_spec": [
+    "SPEC.md:351"
+  ],
+  "_open": true,
+  "_note": "middle.yaml declares no unit. Composed on its own it requires attestation for alpha, which it includes. Proposed: a root statement speaks for the units a manifest passes on as well as for those it declares, so the composition is refused."
+}

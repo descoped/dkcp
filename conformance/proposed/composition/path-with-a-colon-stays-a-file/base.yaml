@@ -1,0 +1,8 @@
+kcp_version: "0.34"
+project: base
+units:
+  - id: alpha
+    path: "./a:b.md"
+    intent: "What is alpha?"
+    scope: global
+    audience: [agent]

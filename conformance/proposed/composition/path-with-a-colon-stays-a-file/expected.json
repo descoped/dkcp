@@ -1,0 +1,18 @@
+{
+  "valid": true,
+  "units": [
+    {
+      "id": "alpha",
+      "from": "base.yaml",
+      "path": "./a:b.md"
+    }
+  ],
+  "_finding": [
+    "K12"
+  ],
+  "_spec": [
+    "SPEC.md:1243"
+  ],
+  "_open": true,
+  "_note": "The path is rewritten relative to the composing manifest. Without its \"./\" the result \"a:b.md\" begins with a scheme and names no file. Proposed: the \"./\" is kept."
+}

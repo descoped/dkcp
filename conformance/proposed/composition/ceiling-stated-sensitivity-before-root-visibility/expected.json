@@ -1,0 +1,15 @@
+{
+  "valid": true,
+  "ceiling": {
+    "alpha": "restricted",
+    "bravo": "public"
+  },
+  "_finding": [
+    "K21"
+  ],
+  "_spec": [
+    "SPEC.md:3102-3116"
+  ],
+  "_open": true,
+  "_note": "In its own manifest alpha is restricted: the root visibility is a default and alpha states its sensitivity. When the default is written onto the unit, the precedence of the text puts visibility above sensitivity, and alpha would be public. Proposed: a unit keeps in the composed manifest the sensitivity it has in its own, so the resolution must remember that the visibility is a default."
+}

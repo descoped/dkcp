@@ -72,7 +72,7 @@ func TestComposedAttestationIsNotLost(t *testing.T) {
 	}
 }
 
-// Rule (K17): an included manifest whose units cannot be read in full gives no render.
+// Rule (K25): an included manifest whose units cannot be read in full gives no render.
 func TestComposedUnreadableUnitsGiveNoRender(t *testing.T) {
 	base := limitsHead + limitsUnit("a", "license: MIT") + "  - b\n"
 	s := composedScenario(pinned("base.yaml", base), base, nil)

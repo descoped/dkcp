@@ -4,9 +4,11 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 	"testing"
@@ -14,6 +16,7 @@ import (
 	"github.com/descoped/dkcp/compose"
 	"github.com/descoped/dkcp/diag"
 	"github.com/descoped/dkcp/document"
+	"github.com/descoped/dkcp/manifest"
 	"github.com/descoped/dkcp/validate"
 )
 
@@ -90,12 +93,17 @@ const proposedCompositionDir = "proposed/composition"
 // reported and never fails the test, and its count is asserted so that a
 // change in what this implementation does with an open question is seen.
 //
+// A case that departs is different: the text settles the question, and the
+// case proposes another answer on purpose and says why in its _note. It is
+// counted apart, so that the number of open questions holds only questions.
+//
 // A change in these numbers means a case or the implementation changed.
 // Find out which; never adjust the numbers, or a case, to make the test
 // pass.
 const (
 	wantProposedCompositionPassed        = 9
-	wantProposedCompositionOpenAgreeing  = 44
+	wantProposedCompositionOpenAgreeing  = 57
+	wantProposedCompositionDeparting     = 2
 	wantProposedCompositionOpenDiffering = 0
 	wantProposedCompositionFailed        = 0
 )
@@ -109,7 +117,7 @@ func TestConformanceProposedComposition(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var passed, openAgreeing, openDiffering, failed int
+	var passed, openAgreeing, openDiffering, departing, failed int
 	for _, entry := range entries {
 		if !entry.IsDir() {
 			continue
@@ -127,14 +135,20 @@ func TestConformanceProposedComposition(t *testing.T) {
 		case len(o.failures) > 0:
 			failed++
 			t.Errorf("FAIL %s\n        - %s", name, strings.Join(o.failures, "\n        - "))
+		case o.departs:
+			departing++
+			t.Logf("DEPARTS, agrees %s%s", name, o.detail)
 		default:
 			passed++
 			t.Logf("PASS %s%s", name, o.detail)
 		}
 	}
 
-	t.Logf("Results: %d passed, %d open and agreeing, %d open and differing, %d failed",
-		passed, openAgreeing, openDiffering, failed)
+	t.Logf("Results: %d passed, %d open and agreeing, %d open and differing, %d departing from the text, %d failed",
+		passed, openAgreeing, openDiffering, departing, failed)
+	if departing != wantProposedCompositionDeparting {
+		t.Errorf("%d cases depart from the text, want %d", departing, wantProposedCompositionDeparting)
+	}
 	if failed != wantProposedCompositionFailed {
 		t.Errorf("%d cases failed, want %d", failed, wantProposedCompositionFailed)
 	}
@@ -164,7 +178,9 @@ type compositionExpected struct {
 	Warnings          *[]any         `json:"warnings"`
 	WarningCount      *int           `json:"warning_count"`
 	Effective         map[string]any `json:"effective"`
-	Units             *[]struct {
+	// Ceiling has null for a unit whose sensitivity is unknown.
+	Ceiling map[string]*string `json:"ceiling"`
+	Units   *[]struct {
 		ID        string  `json:"id"`
 		From      string  `json:"from"`
 		Integrity string  `json:"integrity"`
@@ -180,6 +196,7 @@ type compositionExpected struct {
 	Cycle   *[]string `json:"cycle"`
 	Finding []string  `json:"_finding"`
 	Open    bool      `json:"_open"`
+	Departs bool      `json:"_departs"`
 }
 
 // findingName is the form of a finding a case may name: K1 to K99 of
@@ -210,7 +227,9 @@ var findingName = regexp.MustCompile(`^[A-Z]{1,2}[0-9]{1,2}$`)
 //     the entry was kept as a pointer.
 //  7. codes is the code of every error and every warning, of the
 //     composition and of the validation, sorted.
-//  8. cycle is the list of the members of the include cycle.
+//  8. ceiling is, by unit id, the sensitivity that a ceiling is compared
+//     with (SPEC §4.12, §4.16), or null when it is unknown.
+//  9. cycle is the list of the members of the include cycle.
 func runComposition(dir, entry, expectedPath string, proposed bool) outcome {
 	raw, err := os.ReadFile(expectedPath)
 	if err != nil {
@@ -220,9 +239,12 @@ func runComposition(dir, entry, expectedPath string, proposed bool) outcome {
 	if err := json.Unmarshal(raw, &exp); err != nil {
 		return outcome{failures: []string{"cannot read expected: " + err.Error()}}
 	}
-	o := outcome{open: exp.Open}
+	o := outcome{open: exp.Open, departs: exp.Departs}
 	fail := func(format string, args ...any) { o.failures = append(o.failures, fmt.Sprintf(format, args...)) }
 	if proposed {
+		if exp.Open && exp.Departs {
+			fail("_departs: a case is open or departs from the text, and not both")
+		}
 		if len(exp.Finding) == 0 {
 			fail("_finding: the case names no finding")
 		}
@@ -341,6 +363,24 @@ func runComposition(dir, entry, expectedPath string, proposed bool) outcome {
 			}
 		}
 	}
+	for _, id := range slices.Sorted(maps.Keys(exp.Ceiling)) {
+		units := res.Manifest.Units.Value()
+		i := slices.IndexFunc(units, func(u manifest.Unit) bool { return u.ID.Value() == id })
+		if i < 0 {
+			fail("ceiling[%s]: no such unit", id)
+			continue
+		}
+		got, want := "unknown", "unknown"
+		if level, known := res.Manifest.SensitivityForCeiling(&units[i]); known {
+			got = level
+		}
+		if exp.Ceiling[id] != nil {
+			want = *exp.Ceiling[id]
+		}
+		if got != want {
+			fail("ceiling[%s]: expected %s, got %s", id, want, got)
+		}
+	}
 	if exp.Units != nil {
 		units := res.Manifest.Units.Value()
 		if len(units) != len(*exp.Units) {
@@ -386,6 +426,7 @@ func TestCompositionRunnerSeesDifferences(t *testing.T) {
 		"  excludes:\n    - id: nothing\n"
 	const right = `"valid": true, "unit_count": 1, "relationship_count": 0, "warning_count": 1,
 		"values": {"units.0.id": "alpha"}, "effective": {"units.0.access": "public"},
+		"ceiling": {"alpha": null},
 		"units": [{"id": "alpha", "from": "base.yaml", "integrity": "unverified", "path": "alpha.md", "location": "alpha.md"}],
 		"includes": [{"source": "base.yaml", "integrity": "unverified"}],
 		"codes": ["composition_target_unknown"], "_finding": ["K1"]`
@@ -402,6 +443,9 @@ func TestCompositionRunnerSeesDifferences(t *testing.T) {
 		{"values", `"values": {"units.0.id": "bravo"}`, "values[units.0.id]"},
 		{"values path", `"values": {"units.3.id": "alpha"}`, "values[units.3.id]"},
 		{"effective", `"effective": {"units.0.access": "restricted"}`, "effective[units.0.access]"},
+		{"ceiling", `"ceiling": {"alpha": "public"}`, "ceiling[alpha]"},
+		{"ceiling of no unit", `"ceiling": {"bravo": null}`, "ceiling"},
+		{"open and departing", `"_open": true, "_departs": true`, "_departs"},
 		{"unit id", `"units": [{"id": "bravo", "from": "base.yaml"}]`, "units[0].id"},
 		{"unit source", `"units": [{"id": "alpha", "from": "knowledge.yaml"}]`, "units[0].from"},
 		{"unit integrity", `"units": [{"id": "alpha", "from": "base.yaml", "integrity": "verified"}]`, "units[0].integrity"},

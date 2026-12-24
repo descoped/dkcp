@@ -1,0 +1,8 @@
+kcp_version: "0.34"
+project: middle
+trust:
+  agent_requirements:
+    require_attestation: true
+composition:
+  includes:
+    - source: base.yaml

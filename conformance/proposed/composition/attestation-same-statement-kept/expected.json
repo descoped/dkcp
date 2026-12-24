@@ -1,0 +1,16 @@
+{
+  "valid": true,
+  "unit_count": 1,
+  "values": {
+    "trust.agent_requirements.require_attestation": true,
+    "units.0.access": "restricted"
+  },
+  "_finding": [
+    "K22"
+  ],
+  "_spec": [
+    "SPEC.md:351-352"
+  ],
+  "_open": true,
+  "_note": "The same requirement and the same providers. The order of the list has no meaning."
+}

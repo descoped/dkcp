@@ -1,0 +1,11 @@
+{
+  "error": "composition_entry_malformed",
+  "_finding": [
+    "K25"
+  ],
+  "_spec": [
+    "SPEC.md:1235-1237"
+  ],
+  "_open": true,
+  "_note": "The second entry of units is text. Left out, the composed manifest is valid and nobody learns of the unit, which may have been the stricter replacement of an included one. Proposed: a list of units that cannot be read in full fails the composition."
+}

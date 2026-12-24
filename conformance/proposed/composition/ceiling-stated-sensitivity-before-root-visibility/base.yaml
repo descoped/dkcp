@@ -1,0 +1,16 @@
+kcp_version: "0.34"
+project: base
+visibility:
+  default: public
+units:
+  - id: alpha
+    path: alpha.md
+    intent: "What is alpha?"
+    scope: global
+    audience: [agent]
+    sensitivity: restricted
+  - id: bravo
+    path: bravo.md
+    intent: "What is bravo?"
+    scope: global
+    audience: [agent]

@@ -1,0 +1,11 @@
+{
+  "error": "composition_attestation_lost",
+  "_finding": [
+    "K22"
+  ],
+  "_spec": [
+    "SPEC.md:352"
+  ],
+  "_open": true,
+  "_note": "Both manifests require attestation and trust different providers. The composed manifest has one list. Proposed: the lists must name the same providers, also where the list of the composing manifest is the shorter one, because it is another decision about who is trusted and nobody has made it for the units of base.yaml."
+}

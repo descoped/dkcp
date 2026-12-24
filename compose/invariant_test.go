@@ -355,7 +355,7 @@ func TestUnreadableRootStatementIsReported(t *testing.T) {
 	}
 }
 
-// Rule (K17): relationships that cannot be read are named. They limit
+// Rule (K25): relationships that cannot be read are named. They limit
 // nothing, so the composition goes on.
 func TestUnreadableRelationshipsAreReported(t *testing.T) {
 	for _, relationships := range []string{"relationships: none\n", "relationships: [x, {from: a, to: a, type: context}]\n"} {
