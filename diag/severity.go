@@ -254,6 +254,7 @@ var rules = map[Code]rule{
 	EvalCaseInvalid:   {severity: SeverityError},
 	EvalCaseDuplicate: {severity: SeverityError},
 	EvalUnitUnknown:   {severity: SeverityError},
+	EvalNotEditable:   {severity: SeverityError},
 
 	// codes_render.go
 	RenderTierFailed:            {severity: SeverityError},

@@ -16,7 +16,14 @@ import (
 
 func evalCommand() *Command { return newEvalCommand(time.Now) }
 
-const evalHelp = `The command asks a list of questions of a manifest and reports how often the
+// evalGenerateWord after "dkcp eval" makes it the command that writes cases.
+const evalGenerateWord = "generate"
+
+const evalHelp = `"dkcp eval generate", with generate as the first argument, lets a model write
+cases; "dkcp eval generate -h" has its help. A manifest that is called generate
+is given as ./generate. The rest of this text is about measuring.
+
+The command asks a list of questions of a manifest and reports how often the
 right unit comes first. It is deterministic: it uses no model and no network,
 and it reads the manifest, the manifests it includes and the file of cases.
 
@@ -92,6 +99,10 @@ func newEvalCommand(now func() time.Time) *Command {
 		Summary: "Measure how well a manifest leads questions to the right units.",
 		Usage:   "[--eval <file>] [--min-hit-at-1 <rate>] [--min-hit-at-3 <rate>] [--max-unwanted <n>] [flags] [knowledge.yaml]",
 		Run: func(app *App, fs *flag.FlagSet, args []string) int {
+			if len(args) > 0 && args[0] == evalGenerateWord {
+				generate := newEvalGenerateCommand(now)
+				return generate.Run(app, app.flagSet(generate), args[1:])
+			}
 			return runEval(app, fs, args, now)
 		},
 	}
@@ -216,13 +227,7 @@ func runEval(app *App, flags *flag.FlagSet, args []string, clock func() time.Tim
 		return fail(evalFileInvalid(evalFile, ds), evalFile, ds)
 	}
 
-	report, err := eval.Run(q.m, suite, func(question string) (query.Request, *query.Error) {
-		asked := req
-		if r := searchTerms(&asked, []string{question}, nil); r != nil {
-			return asked, &query.Error{Code: r.code, Message: r.message}
-		}
-		return asked, nil
-	})
+	report, err := eval.Run(q.m, suite, askedAs(req))
 	var invalid *eval.InvalidError
 	var refused *query.Error
 	switch {
@@ -275,6 +280,18 @@ func runEval(app *App, flags *flag.FlagSet, args []string, clock func() time.Tim
 	}
 	writeEval(app.out(), doc)
 	return exit
+}
+
+// askedAs returns the function that makes a request of a question, with the
+// settings of req. It is the way a question of "dkcp query" goes.
+func askedAs(req query.Request) func(string) (query.Request, *query.Error) {
+	return func(question string) (query.Request, *query.Error) {
+		asked := req
+		if r := searchTerms(&asked, []string{question}, nil); r != nil {
+			return asked, &query.Error{Code: r.code, Message: r.message}
+		}
+		return asked, nil
+	}
 }
 
 // readBesideManifest reads the file of cases from the directory of the

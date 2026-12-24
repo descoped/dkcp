@@ -1,0 +1,6 @@
+knowledge.yaml: unit faq (docs/faq.md): generated
+  faq-1: "How does a rollout start?", expect faq
+  faq-2: "Who may deploy?", expect faq
+  faq-not-1: "What does an invoice cost?", not_expect faq
+.kcp/eval.yaml: written
+.kcp/eval.yaml: 3 cases written; read each case, then delete its line x-dkcp-review

@@ -38,6 +38,19 @@ type Drafted struct {
 // unknown (diag.SyncReviewMarkerUnknown) or when it cannot be edited exactly
 // (diag.SyncNotEditable).
 func NewDrafting(src []byte, now time.Time, drafts []Drafted) (*Plan, error) {
+	return newDrafting(src, now, drafts, false)
+}
+
+// NewTuning is NewDrafting for the two fields that lead a question to a unit:
+// triggers and not_for are written, and every other field of a draft is not
+// read. The rest is as for a draft: the unit gets its discovery block and the
+// marker ReviewDraft, also when a person had accepted it, because nobody has
+// confirmed what it says now; it is never opened; and the same units are left.
+func NewTuning(src []byte, now time.Time, tuned []Drafted) (*Plan, error) {
+	return newDrafting(src, now, tuned, true)
+}
+
+func newDrafting(src []byte, now time.Time, drafts []Drafted, tuning bool) (*Plan, error) {
 	p, err := read(src, now)
 	if err != nil {
 		return nil, err
@@ -47,22 +60,23 @@ func NewDrafting(src []byte, now time.Time, drafts []Drafted) (*Plan, error) {
 		if d.Unit < 0 || d.Unit >= len(units) {
 			return nil, &Error{Code: diag.SyncResultInvalid, Detail: "a draft names no unit of the manifest"}
 		}
-		p.draftUnit(d.Unit, &units[d.Unit], &d.Fields)
+		p.draftUnit(d.Unit, &units[d.Unit], &d.Fields, tuning)
 	}
 	p.updated()
 	return p.finish(), nil
 }
 
-// Left returns the indexes of the units that NewDrafting or NewSummaries was
-// asked to change and left as they are. A diagnostic says why.
+// Left returns the indexes of the units that NewDrafting, NewTuning or
+// NewSummaries was asked to change and left as they are. A diagnostic says why.
 func (p *Plan) Left() []int { return slices.Clone(p.kept) }
 
 // draftKinds are the kinds a draft may replace: each is a document that is
 // read, so none is more open than another.
 var draftKinds = []string{manifest.KindKnowledge, manifest.KindSchema, manifest.KindPolicy}
 
-// draftUnit plans the changes of one unit.
-func (p *planner) draftUnit(i int, u, draft *manifest.Unit) {
+// draftUnit plans the changes of one unit. With tuning only triggers and
+// not_for change.
+func (p *planner) draftUnit(i int, u, draft *manifest.Unit, tuning bool) {
 	leave := func(code diag.Code, field, format string, args ...any) {
 		p.report(diag.SeverityWarning, code, i, u, field, format, args...)
 		p.kept = append(p.kept, i)
@@ -84,15 +98,19 @@ func (p *planner) draftUnit(i int, u, draft *manifest.Unit) {
 		p.report(diag.SeverityInfo, diag.DraftFieldKept, i, u, field, "the drafted %s %s was not written: %s", field, clip(drafted), why)
 	}
 
-	w.text("intent", u.Intent, draft.Intent.Value())
-	w.text("scope", u.Scope, draft.Scope.Value())
-	audience, was := draft.Audience.Value(), u.Audience.Value()
-	if slices.Contains(unreadable, "audience") || !u.Audience.IsAbsent() && !subset(audience, was) {
-		keep("audience", listText(audience), "it adds a reader the unit does not name")
+	if tuning {
+		w.reason = ReasonTuned
 	} else {
-		w.list("audience", u.Audience, audience)
+		w.text("intent", u.Intent, draft.Intent.Value())
+		w.text("scope", u.Scope, draft.Scope.Value())
+		audience, was := draft.Audience.Value(), u.Audience.Value()
+		if slices.Contains(unreadable, "audience") || !u.Audience.IsAbsent() && !subset(audience, was) {
+			keep("audience", listText(audience), "it adds a reader the unit does not name")
+		} else {
+			w.list("audience", u.Audience, audience)
+		}
+		w.list("depends_on", u.DependsOn, draft.DependsOn.Value())
 	}
-	w.list("depends_on", u.DependsOn, draft.DependsOn.Value())
 	w.list("triggers", u.Triggers, draft.Triggers.Value())
 	if u.NotForStrict.Or(!u.NotForStrict.IsAbsent()) && (slices.Contains(unreadable, "not_for") || !subset(u.NotFor.Value(), draft.NotFor.Value())) {
 		keep("not_for", listText(draft.NotFor.Value()), "with not_for_strict an entry keeps the unit out of results, and this removes one")
@@ -100,7 +118,7 @@ func (p *planner) draftUnit(i int, u, draft *manifest.Unit) {
 		w.list("not_for", u.NotFor, draft.NotFor.Value())
 	}
 	switch kind := draft.Kind.Value(); {
-	case kind == "" || kind == u.KindOrDefault():
+	case tuning || kind == "" || kind == u.KindOrDefault():
 	case u.Kind.IsInvalid() || !slices.Contains(draftKinds, u.KindOrDefault()) || !slices.Contains(draftKinds, kind):
 		keep("kind", kind, "only knowledge, schema and policy replace one another")
 	default:

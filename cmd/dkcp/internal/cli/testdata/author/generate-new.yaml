@@ -1,0 +1,18 @@
+# The questions that "dkcp eval" asks of the manifest, and the units that should answer them.
+# x-dkcp-review marks a case that a model wrote and no person has confirmed. To confirm a case, delete that line.
+cases:
+  - id: faq-1
+    question: How does a rollout start?
+    expect:
+      - faq
+    x-dkcp-review: draft
+  - id: faq-2
+    question: Who may deploy?
+    expect:
+      - faq
+    x-dkcp-review: draft
+  - id: faq-not-1
+    question: What does an invoice cost?
+    not_expect:
+      - faq
+    x-dkcp-review: draft

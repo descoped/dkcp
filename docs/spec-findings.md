@@ -1950,15 +1950,15 @@ by `TestValidateCheckFilesNeverSaysValidWhenALimitCutItShort`, `TestQueryComposi
 
 ---
 
-## 20. Findings from `sync` (SY1 to SY14)
+## 20. Findings from `sync` (SY1 to SY15)
 
 Found while writing `sync`, the package that keeps the computed fields of a manifest true: `content_hash`,
 `hints.size_bytes`, `hints.token_estimate`, the two sums in the root `hints`, and `updated`. The full evidence is in
 [`findings-inbox/sync.md`](findings-inbox/sync.md).
 `conformance/proposed/vectors/sync/sync.json` pins them: 30 vectors, each a small tree with a manifest in it, a clock,
-and the complete list of changes. SY11 to SY14 are about the commands and have no vector: they are pinned by
-`TestAcceptRefusals`, `TestAcceptDigest`, `TestSyncWarnsAboutTheSignature`, `TestAcceptWarnsAboutTheSignature` and
-`TestNewSummary`.
+and the complete list of changes. SY11 to SY15 are about the commands and have no vector: they are pinned by
+`TestAcceptRefusals`, `TestAcceptDigest`, `TestSyncWarnsAboutTheSignature`, `TestAcceptWarnsAboutTheSignature`,
+`TestNewSummary` and `TestTuningWritesTwoFields`.
 
 **The digest rule holds.** Over the tree of the specification repository at `v0.34.0`, `sync` reproduces all 27
 hashes that its own `knowledge.yaml` declares, and none is refreshed. All 27 are files. The one upstream manifest with
@@ -1981,6 +1981,7 @@ of the rule (`:3490`) is confirmed by the vectors of T4 only.
 | SY12 | A tool that changes one field makes the signature file false, and nothing says who has to notice. A reader sees a broken signature, which is also what tampering looks like (relates to CL8) | `dkcp sync` and `dkcp accept` warn with `signature_stale` when there is a signature file; it is neither removed nor made again. `dkcp check` compares it with the bytes of the manifest | "A tool that changes a signed manifest MUST say that the signature has to be made again, and MUST NOT leave the impression that the file is still signed" |
 | SY13 | A confirmation is a day and stands beside a hash, and nothing says that the person read that content: a file that changes and is synced between the reading and the act is confirmed unread (`:1639`, adds to SY11) | `dkcp accept --hash <digest>` takes the digest of what was read and refuses other content (`accept_digest_mismatch`). `dkcp sync` and `dkcp check` show the digest. Without the flag the gap stays | "A tool that records a confirmation SHOULD bind it to the digest of the content the person was shown" |
 | SY14 | A summary is a unit of its own (`:2585-2587`), and a query returns it in place of its original (`:4150`). Not said: that it has the limits of the original. The summary of a restricted document that declares no `sensitivity` is open, and it says what the document says (relates to Q5) | `dkcp summarize` copies every field of the original that may limit it to the summary unit, one it does not know included. A summary whose copies differ is not refreshed (`summary_limits_differ`) | "A unit with `summary_of` MUST NOT be less restricted than the unit it names", and a validator warning for one that is |
+| SY15 | `discovery` says how a unit was discovered and how sure one is of it (`:3223`, `:3262-3266`), for the unit as a whole. Not said: how a unit is declared of which a person confirmed most fields and a tool wrote one. Without a block the unit is read as `verified` (`:3290`), so a changed field is covered by a confirmation that nobody gave it (relates to SY11) | The lowest claim counts for the whole unit. `dkcp tune` changes `triggers` and `not_for` only, and the unit gets the `discovery` block of a draft (`declared`, `llm_inference`, 0.6) and the marker `x-dkcp-review: draft`; the output says that the unit was not marked before | "`discovery` describes the least certain field of the unit. A tool that changes a field of a unit MUST NOT leave a `discovery` that claims more than the tool can" |
 
 **Not decided by a rule of the spec, and only by dkcp:** a manifest that the new fields would take over the size limit
 for a manifest (1 MiB) is refused with `sync_result_invalid`, because no reader with that limit would accept it (P7).

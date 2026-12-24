@@ -48,4 +48,14 @@
 //
 // Without a ranked case the hit rates and the mean reciprocal rank do not exist;
 // they are not 0 and not 1.
+//
+// # Two parts
+//
+// Who changes a manifest until the numbers rise has fitted it to the questions.
+// So a case is in one of two parts, see [Case.HeldOut]: a change is made from the
+// tuning part only, and the held-out part, about one question in three, shows
+// whether it helps with questions that nobody looked at. [Report.Part] gives the
+// numbers of one part, and [Compare] the cases that went another way.
+//
+// [Append] adds cases to a file and changes no other byte of it.
 package eval

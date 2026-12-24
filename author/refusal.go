@@ -60,6 +60,9 @@ const (
 	CodeImperative Code = "imperative"
 	// CodeInconsistent: the parts of the answer contradict each other.
 	CodeInconsistent Code = "inconsistent"
+	// CodeQuestionCopied: a trigger or a not_for entry of a tuning is one of
+	// the questions it was asked to fix, and no term of the document.
+	CodeQuestionCopied Code = "question_copied"
 	// CodeRoundTrip: the drafted unit, written as YAML and read back, is not
 	// the unit that was written. Nothing is repaired.
 	CodeRoundTrip Code = "round_trip"
@@ -108,8 +111,8 @@ func (v Violation) String() string {
 // returned. Nothing was repaired: the output is dropped whole. The error text
 // never quotes the output, which is hostile until a person has read it.
 type RefusedError struct {
-	// Operation is the operation that asked: draft, review, summarize or
-	// eval_generate.
+	// Operation is the operation that asked: draft, review, summarize,
+	// eval_generate or tune.
 	Operation string
 	// Violations has every failed check, in the order of the answer's fields.
 	Violations []Violation

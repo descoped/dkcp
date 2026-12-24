@@ -42,6 +42,8 @@ It implements the upstream format and does not fork it: a manifest written by dk
 | `dkcp draft [unit]...` | Lets a model draft the fields that take judgement, for the units that `dkcp init` made or those named. Every drafted unit is marked for review. `--write` writes it. |
 | `dkcp review [unit]...` | Lets a model compare the fields of the units marked as changed with their content, and propose new ones where they no longer fit. |
 | `dkcp summarize [unit]...` | Lets a model write summaries of long documents, to `.kcp/summaries/`, each with a unit that has the limits of its document. |
+| `dkcp eval generate [unit]...` | Lets a model write questions for units that no case of `.kcp/eval.yaml` expects, each marked for review. `--write` adds them to the file. |
+| `dkcp tune [unit]...` | Lets a model propose `triggers` and `not_for` for questions that reach the wrong unit, and keeps a proposal only when the questions measure better. About one question in three is held out from the model. |
 | `dkcp keygen --algorithm <name> --out <file>` | Generates a signing key pair. |
 | `dkcp sign [file] --key <file>` | Writes the signature envelope `<file>.sig`. Refuses an invalid manifest, a stale `content_hash` and a unit nobody has reviewed. |
 | `dkcp verify [file] --key <file>` | Verifies the signature envelope against the public keys given. |
@@ -51,12 +53,12 @@ It implements the upstream format and does not fork it: a manifest written by dk
 | `dkcp stats` | Shows usage statistics from the usage log. |
 | `dkcp mcp` | Serves a manifest's units to MCP clients. |
 
-The file defaults to `knowledge.yaml`; `dkcp query`, `accept`, `draft`, `review`
-and `summarize` take another one with `--manifest`. Exit code 0
+The file defaults to `knowledge.yaml`; `dkcp query`, `accept`, `draft`, `review`,
+`summarize`, `eval generate` and `tune` take another one with `--manifest`. Exit code 0
 means yes, 1 means no (invalid, not verified, refused, a render that differs, no unit answers, an error that takes
 authority away, a missed threshold) and 2 means the command could not do what was asked. `validate`, `query`, `eval`,
-`authority`, `render`, `federation`, `hash`, `sync`, `check`, `accept`, `draft`, `review`, `summarize`, `verify`, `stats`
-and `version` print one JSON document with `--json`.
+`authority`, `render`, `federation`, `hash`, `sync`, `check`, `accept`, `draft`, `review`, `summarize`, `tune`, `verify`,
+`stats` and `version` print one JSON document with `--json`.
 `dkcp help <command>` describes the flags and the output; [`docs/diagnostics.md`](docs/diagnostics.md) lists every
 code.
 
@@ -66,8 +68,8 @@ again. `dkcp check` in CI finds what was forgotten. Sign last: a signature cover
 
 ## Drafting with a model
 
-`dkcp draft`, `dkcp review` and `dkcp summarize` are the only commands that call a model. There is no default provider:
-a document is sent only to the one you name.
+`dkcp draft`, `dkcp review`, `dkcp summarize`, `dkcp eval generate` and `dkcp tune` are the only commands that call a
+model. There is no default provider: a document is sent only to the one you name.
 
 ```sh
 export DKCP_PROVIDER=anthropic DKCP_MODEL=<model>   # the key is read from ANTHROPIC_API_KEY
@@ -122,6 +124,41 @@ unit that the manifest does not have is an error with a position, and nothing is
 
 `--min-hit-at-1`, `--min-hit-at-3` and `--max-unwanted` are thresholds: exit code 1 when one is missed. Without them the
 command only measures.
+
+### Writing the questions with a model
+
+`dkcp eval generate` lets a model write questions for the units that no case has in `expect`, or for the units you name.
+Questions that the unit answers have it in `expect`, questions on nearby topics have it in `not_expect`.
+
+```sh
+dkcp eval generate                  # prints the new cases
+dkcp eval generate --write          # adds them at the end of .kcp/eval.yaml; the rest of the file stays as it is
+```
+
+Read each case before you trust a number: a model writes with the words of the document, and people ask with other words.
+The best cases are questions that somebody really asked. A manifest that is called `generate` is measured with
+`dkcp eval ./generate`.
+
+### Tuning the search terms
+
+`dkcp tune` takes the questions that reach the wrong unit, lets a model propose other `triggers` and another `not_for`
+for one unit at a time, and measures every proposal with `dkcp eval`'s own code.
+
+```sh
+dkcp tune                           # prints the changes that measure better, and the numbers before and after
+dkcp tune --write                   # writes them; each changed unit is a draft until you accept it
+```
+
+- **A part of the questions is held out**, about one in three. The model never sees them. Which ones follows from a hash
+  of the words of a question, so the parts stay the same when you add cases. Without enough cases for two parts nothing
+  is tuned (`tune_too_few_cases`).
+- **A proposal is kept only when** a case of the tuning part gets better, and no case of either part gets a worse rank or
+  a new unwanted unit. What is not kept is listed with the case that spoke against it.
+- **What the numbers show.** Those of the tuning part rise by design: the terms were made for these questions. Those of
+  the held-out part cannot fall, because a change that harms one of them is not kept, so a number that stays the same is
+  no evidence that nothing else got worse. A rise there is evidence, and with a few cases a weak one. For a test
+  that decides nothing, write new questions after the tuning and run `dkcp eval`.
+- **What it does not see.** A dropped trigger that no case asks for costs nothing in the numbers. Read the changes.
 
 ## Serving a manifest to an MCP client
 

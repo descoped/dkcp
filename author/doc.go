@@ -2,7 +2,7 @@
 // the manifest fields that take judgement. It is the only module that may
 // import an LLM client, and nothing in a trust path depends on it.
 //
-// A Client has four operations: Draft, Review, Summarize and GenerateEval.
+// A Client has five operations: Draft, Review, Summarize, GenerateEval and Tune.
 // The same rules hold for each of them:
 //
 //   - Content is data. The document goes into one delimited block with its

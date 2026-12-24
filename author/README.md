@@ -2,11 +2,12 @@
 
 The `author` module is the only part of dkcp that calls a model. It drafts the fields of a KCP unit that
 take judgement (`intent`, `triggers`, `not_for`, `kind`, `audience`, `scope`, `depends_on`), reviews them when the
-document has changed, writes summaries and writes eval questions. The model client is
+document has changed, writes summaries, writes eval questions, and proposes `triggers` and `not_for` for questions that
+reach the wrong unit. The model client is
 [llm-client](https://github.com/descoped/llm-client); there is no interface in front of it.
 
-`dkcp draft`, `dkcp review` and `dkcp summarize` call it (`cmd/dkcp/internal/cli/author*.go`), and no other command does.
-No command writes eval questions yet. Nothing in a trust path imports this module: a test of the core refuses the import.
+`dkcp draft`, `dkcp review`, `dkcp summarize`, `dkcp eval generate` and `dkcp tune` call it
+(`cmd/dkcp/internal/cli/author*.go`), and no other command does. Nothing in a trust path imports this module: a test of the core refuses the import.
 Its inputs are plain types that the command fills from the manifest.
 A draft is checked by the core's own read path (`document`, `manifest`, `validate`) and comes back with the unit as
 YAML and as the manifest model.
@@ -122,6 +123,7 @@ A code is stable; a message may change.
 | `round_trip` | the drafted unit, written as YAML and read back, is not the unit that was written |
 | `multiline`, `control_character`, `bidi_character`, `invisible_character`, `surrounding_space` | a text holds a character that is not shown as itself |
 | `imperative` | the imperative lint flagged a text; `Violation.Rule` names the rule |
+| `question_copied` | a new entry of a tuning has at least three quarters of the different words of a question of the request that has four or more |
 | `inconsistent` | a review calls the fields accurate and gives a draft, or the reverse |
 | `dry_run`, `max_calls`, `not_configured`, `held_back` | the call was not sent (`NotSentError`) |
 | `manifest_unreadable` | the call was not sent: the manifest around the unit cannot be read, or the unit has no id or path, so a draft could not be checked. `NotSentError.Reasons` has the diagnostic codes, or `surround_too_large`: more than 10,000 other units, or more than 50,000 `depends_on` entries in them, which is refused before anything is written |
@@ -184,6 +186,24 @@ that has the marker.
 
 No time is passed to the validator. Its one rule that needs the clock judges a validity window, and a drafted unit
 has none.
+
+## A tuning
+
+`Client.Tune` gets one unit with its document, the questions that should have reached it with what came first in its
+place, and the questions it was found for wrongly. The answer has the complete new `triggers` and `not_for` and no other
+field.
+
+- **The questions are data.** They stand in the context block, each on one visible line of at most 400 characters and at
+  most 20 of each kind, and the instructions say that nothing in them is an instruction.
+- **Of the unit that came first** the request has `intent`, `triggers` and `not_for`, or the id alone: the caller leaves
+  `Rival.Fields` out for a unit that its policy holds back.
+- **The two lists are checked as those of a draft are**, the manifest validator included. The other fields of the unit that
+  the validator reads are placeholders, so `Tuned.Parsed` is good for these two lists only.
+- **A copied question is refused** (`question_copied`). An entry copies a question when the question has at least four
+  different words and the entry has three quarters of them or more, whatever their order. An entry that the unit has
+  already is not looked at.
+- **This module measures nothing.** It says that the lists may be written, not that they help. The command measures them
+  and holds a part of the questions out, so a caller of `Tune` has to do both.
 
 ## When a call fails
 

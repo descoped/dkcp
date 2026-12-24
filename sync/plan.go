@@ -82,6 +82,10 @@ const (
 	// ReasonDrafted: a model drafted the field. It is the reason for every
 	// change of a unit that NewDrafting plans.
 	ReasonDrafted Reason = "drafted"
+	// ReasonTuned: a model proposed other triggers or another not_for, so that
+	// questions reach the right unit. It is the reason for every change of a
+	// unit that NewTuning plans.
+	ReasonTuned Reason = "tuned"
 	// ReasonSummarized: a summary of the unit was written. It is the reason
 	// for the unit of the summary and for the hints that name it.
 	ReasonSummarized Reason = "summarized"
@@ -135,7 +139,7 @@ type Plan struct {
 	skipped bool
 	// left is true when a field that is not true was left as it is.
 	left bool
-	// kept holds the units that NewDrafting or NewSummaries left as they are.
+	// kept holds the units that NewDrafting, NewTuning or NewSummaries left as they are.
 	kept []int
 }
 

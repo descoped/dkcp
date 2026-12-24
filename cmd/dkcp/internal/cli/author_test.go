@@ -27,7 +27,8 @@ type fakeModel struct {
 	mu       sync.Mutex
 	requests []string
 	// answer gives the status and the text of the answer to a request. op is
-	// the name of the schema: kcp_draft, kcp_review or kcp_summary.
+	// the name of the schema: kcp_draft, kcp_review, kcp_summary,
+	// kcp_eval_questions or kcp_tune.
 	answer func(op, request string) (int, string)
 }
 
@@ -35,6 +36,8 @@ const (
 	draftAnswer    = `{"rationale":"It says how.","intent":"How do I roll a release out?","triggers":["rollout","release"],"not_for":["billing"],"kind":"knowledge","audience":["agent"],"scope":"module","depends_on":[]}`
 	accurateAnswer = `{"reason":"It still says how to deploy.","accurate":true,"draft":null}`
 	reviewAnswer   = `{"reason":"It is about releases now.","accurate":false,"draft":` + draftAnswer + `}`
+	evalAnswer     = `{"should_answer":["How does a rollout start?","Who may deploy?"],"should_not_answer":["What does an invoice cost?"]}`
+	tuneAnswer     = `{"triggers":["rollout","release"],"not_for":["billing"]}`
 	summaryAnswer  = `{"summary":"The guide shows how a deployment works.\n\n- It has one step."}`
 )
 
@@ -43,7 +46,8 @@ const (
 func model(t *testing.T) *fakeModel {
 	t.Helper()
 	f := &fakeModel{answer: func(op, _ string) (int, string) {
-		return 200, map[string]string{"kcp_draft": draftAnswer, "kcp_review": reviewAnswer, "kcp_summary": summaryAnswer}[op]
+		return 200, map[string]string{"kcp_draft": draftAnswer, "kcp_review": reviewAnswer, "kcp_summary": summaryAnswer,
+			"kcp_eval_questions": evalAnswer, "kcp_tune": tuneAnswer}[op]
 	}}
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		body, _ := io.ReadAll(r.Body)
@@ -115,13 +119,17 @@ type authorOutput struct {
 	Complete bool
 	Units    []struct {
 		ID, Outcome, Summary string
-		Problems             []struct{ Code, Field string }
+		Problems             []struct{ Code, Field, Case string }
 		Overridden           []string
 		Cached               bool
+		Cases                []newCase
+		RepeatedQuestions    []string `json:"repeated_questions"`
+		WasConfirmed         bool     `json:"was_confirmed"`
 	}
-	Changes []struct{ Unit, Field, New string }
-	Files   []string
-	Usage   struct {
+	Measurement *measurement
+	Changes     []struct{ Unit, Field, New string }
+	Files       []string
+	Usage       struct {
 		Calls     int
 		Bytes     int64
 		CacheHits int `json:"cache_hits"`
@@ -132,12 +140,21 @@ type authorOutput struct {
 // authored runs a command with --json.
 func authored(t *testing.T, exit int, args ...string) authorOutput {
 	t.Helper()
-	code, out, errOut := runWithClock(t, testClock, append([]string{args[0], "--json"}, args[1:]...)...)
+	code, out, errOut := runWithClock(t, testClock, withJSON(args)...)
 	var doc authorOutput
 	if err := json.Unmarshal([]byte(out), &doc); err != nil || code != exit {
 		t.Fatalf("%v: exit %d, want %d, %v\nstdout %s\nstderr %s", args, code, exit, err, out, errOut)
 	}
 	return doc
+}
+
+// withJSON adds --json after the name of the command.
+func withJSON(args []string) []string {
+	name := 1
+	if len(args) > 1 && args[0] == "eval" && args[1] == evalGenerateWord {
+		name = 2
+	}
+	return slices.Insert(slices.Clone(args), name, "--json")
 }
 
 // outcomes renders "id:outcome[:code,...]" for each unit.
@@ -256,8 +273,9 @@ func TestAuthorDryRun(t *testing.T) {
 	f := model(t)
 	authorProject(t)
 	t.Setenv("ANTHROPIC_API_KEY", "")
-	for _, command := range []string{"draft", "review", "summarize"} {
-		doc := authored(t, ExitOK, command, "--dry-run", "--provider", "anthropic", "--model", "m", "guide", "faq")
+	writeFile(t, ".kcp/eval.yaml", tuningCases(t)+caseLine(t, "faq-asked", "xylophone", false, "expect: [faq]"))
+	for _, command := range []string{"draft", "review", "summarize", "eval generate", "tune"} {
+		doc := authored(t, ExitOK, append(strings.Fields(command), "--dry-run", "--provider", "anthropic", "--model", "m", "guide", "faq")...)
 		if doc.Verdict != "dry_run" || doc.Usage.Calls != 2 || doc.Usage.Bytes < 1000 || doc.outcomes() != "guide:would_send faq:would_send" {
 			t.Errorf("%s: %+v", command, doc)
 		}
