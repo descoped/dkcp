@@ -69,6 +69,7 @@ load order: docs-deploy, docs-rollback, docs-api
 | `--max-token-budget <n>` | maximum total tokens of the results |
 | `--audience <value>` | only units with this audience, such as `agent` |
 | `--scope <value>` | only units with this scope: `global`, `project` or `module` |
+| `--kind <kind>` | only units of this `kind`, such as `knowledge` or `skill` |
 | `--sensitivity-max <level>` | excludes units above this sensitivity level and units without a known level |
 | `--has-capability <name>` | declares a capability of the agent; excludes units that require a capability that is not declared; repeatable |
 | `--as-of <date>` | date for the validity check; default: today (UTC) |

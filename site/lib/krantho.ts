@@ -61,7 +61,7 @@ const orderOf = (fields: Record<string, unknown>): number =>
 
 /** The published docs pages in reading order: each group in turn, its pages by `order`, then title */
 export async function docLinks(): Promise<DocLink[]> {
-  const links: DocLink[] = []
+  const links: (DocLink & { order: number })[] = []
   for (const collection of docCollections) {
     const docs = await site.loader.listPublishedSummaries(collection)
     const sorted = [...docs].sort(
@@ -74,11 +74,12 @@ export async function docLinks(): Promise<DocLink[]> {
         slug: doc.slug,
         title: String(doc.fields.title),
         href: docHref(collection, doc.slug),
+        order: orderOf(doc.fields),
         group: (collection === 'docs' && groupOfPage[doc.slug]) || groupOf[collection],
         ...(typeof doc.fields.section === 'string' ? { section: doc.fields.section } : {}),
       })
     }
   }
-  // A stable sort: within a group the pages of docs/ come first, each collection by `order`
-  return links.sort((a, b) => groupOrder.indexOf(a.group) - groupOrder.indexOf(b.group))
+  // The sort is stable. A group can have pages of two collections, so `order` counts within the whole group.
+  return links.sort((a, b) => groupOrder.indexOf(a.group) - groupOrder.indexOf(b.group) || a.order - b.order)
 }

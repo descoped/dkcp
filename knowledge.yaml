@@ -302,10 +302,10 @@ units:
     x-dkcp-review: draft
     content_hash:
       algorithm: sha256
-      value: 4a60e157f0dc87dd6fe7c554717e421b300bf64f0e998acab0d87f8c18e1af88
+      value: 2a068dc292079f73112b2d34377c009bb79464d1b948cc02098e13cafbec9e0b
     hints:
-      size_bytes: 4273
-      token_estimate: 1069
+      size_bytes: 4353
+      token_estimate: 1089
       token_estimate_method: estimated
   - id: ci
     path: docs/user/ci.md
@@ -529,6 +529,6 @@ units:
       token_estimate: 490
       token_estimate_method: estimated
 hints:
-  total_token_estimate: 175035
+  total_token_estimate: 175055
   unit_count: 30
 updated: "2026-12-24"

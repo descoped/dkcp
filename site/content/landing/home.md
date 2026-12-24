@@ -64,8 +64,8 @@ terms: "how", "do", "i", "undo", "a", "deployment"
 
 ## MCP server
 
-`dkcp mcp` serves the manifest over the Model Context Protocol, over stdio or HTTP. Tools: `search_knowledge` ranks units,
-and `get_unit` returns the content of a unit.
+`dkcp mcp` serves the units to Model Context Protocol (MCP) clients over stdio or HTTP. Tools: `search_knowledge` ranks
+units, and `get_unit` returns the content of a unit.
 
 The server is read-only. It verifies the content hash of each document and enforces the access rules in the manifest.
 
