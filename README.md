@@ -42,13 +42,14 @@ It implements the upstream format and does not fork it: a manifest written by dk
 | `dkcp sign [file] --key <file>` | Writes the signature envelope `<file>.sig`. Refuses an invalid manifest, a stale `content_hash` and a unit nobody has reviewed. |
 | `dkcp verify [file] --key <file>` | Verifies the signature envelope against the public keys given. |
 | `dkcp render [file]` | Writes the trusted render: what an agent reads in place of the manifest, with every text checked and each unit marked load eligible or not. `--check <file>` compares with an earlier render. |
+| `dkcp federation [file]` | Reports the manifests that the `manifests` block declares: the state of each, its version pin, where it was read from and its own trust tier. Reads local mirrors only; `--fetch` opens the network, for a manifest that you trust. |
 | `dkcp explain <code>` | Says what a diagnostic code means. |
 | `dkcp stats` | Shows usage statistics from the usage log. |
 | `dkcp mcp` | Serves a manifest's units to MCP clients. |
 
 The file defaults to `knowledge.yaml`; `dkcp query` and `dkcp accept` take another one with `--manifest`. Exit code 0
 means yes, 1 means no (invalid, not verified, refused, a render that differs, no unit answers, an error that takes
-authority away) and 2 means the command could not do what was asked. `validate`, `query`, `authority`, `render`,
+authority away) and 2 means the command could not do what was asked. `validate`, `query`, `authority`, `render`, `federation`,
 `hash`, `sync`, `check`, `accept`, `verify` and `stats` print one JSON document with `--json`.
 `dkcp help <command>` describes the flags and the output; [`docs/diagnostics.md`](docs/diagnostics.md) lists every
 code.
@@ -93,7 +94,8 @@ What the server does:
   directory of the manifest or from the one `--root` names. When the composition fails, the server does not start. A unit
   of an include names its manifest in `included_from`. When the include has no `manifest_hash`, a `trusted` manifest does
   not serve the content of its units, and any other manifest serves it with the trust tier `unsigned`. Units from
-  `manifests` (federation) are not loaded yet; the server says so when it starts and in the warnings of `list_manifests`.
+  `manifests` (federation) are not served yet; the server says so when it starts and in the warnings of
+  `list_manifests`. `dkcp query --federation-scope declared` answers from them.
 - **It keeps to what the author of a unit says about loading.** The unit stays listed with the reason, and its content
   is refused: `unit_read_denied` for `authority.read: denied`, `indexing: none` or a denied `read`;
   `unit_approval_required` when a person must approve first, until `--approved-unit <id>` says that one did; and
@@ -111,7 +113,7 @@ every flag.
 
 | Module | Path | Holds |
 |---|---|---|
-| core | `github.com/descoped/dkcp` | everything deterministic; no model client, no network |
+| core | `github.com/descoped/dkcp` | everything deterministic; no model client; only `federation` opens the network, for a caller that gives it a fetcher |
 | author | `github.com/descoped/dkcp/author` | everything that calls a model |
 | command | `github.com/descoped/dkcp/cmd/dkcp` | the CLI and the MCP server |
 
