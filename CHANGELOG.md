@@ -835,3 +835,5 @@ The second code review, of the tools:
   `sync_unit_skipped`). It replaced the summary file, kept the old hash and ended with exit code 0.
 - A document with `discovery.verification_status: deprecated` gets no summary (`summary_not_supported`, finding SY14).
   Its summary did not say that the document is withdrawn, and a render made it load eligible.
+- `dkcp summarize` copies `authority_level` to the summary: it is a ceiling, and a task that reads the summary had none. A
+  summary written before, of a document with this field, is left until its unit has it (`summary_limits_differ`).

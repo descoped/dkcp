@@ -125,7 +125,7 @@ func NewSummaries(src []byte, now time.Time, summaries []Summarized) (*Plan, err
 var notCopied = []string{
 	"id", "aliases", "path", "intent", "kind", "format", "content_type", "content_structure",
 	"triggers", "depends_on", "external_depends_on", "supersedes", "hints", "content_hash", "validated", "discovery",
-	"load_eligible", "action_scope", "steps", "authority_level", "charter", ReviewField,
+	"load_eligible", "action_scope", "steps", "charter", ReviewField,
 }
 
 // summarizer is the state of one NewSummaries.

@@ -33,7 +33,7 @@ func summarized(t *testing.T, src string, summaries ...sync.Summarized) *sync.Pl
 // with every limit of the unit it summarizes and none of its grants. A sync
 // and the validator have nothing to say about the result.
 func TestNewSummary(t *testing.T) {
-	const limits = "    sensitivity: confidential\n    access: authenticated\n    authority: {read: requires_approval, summarize: allowed}\n    x-own-limit: [1, \"2\", {deep: true}]\n"
+	const limits = "    sensitivity: confidential\n    access: authenticated\n    authority: {read: requires_approval, summarize: allowed}\n    authority_level: suggest\n    x-own-limit: [1, \"2\", {deep: true}]\n"
 	src := head + unit("a", "a.md", limits+"    triggers: [t]\n"+hash("a\n")+"    hints: {size_bytes: 2, token_estimate: 1, token_estimate_method: estimated}\n") +
 		"hints:\n  total_token_estimate: 1\n  unit_count: 1\n"
 	content := summaryOf(t, "a\n", "It says a.")
@@ -56,7 +56,7 @@ func TestNewSummary(t *testing.T) {
 	if !now2.Triggers.IsAbsent() || !now2.Validated.IsAbsent() {
 		t.Errorf("the summary took a trigger or a confirmation over:\n%s", out)
 	}
-	if now2.Sensitivity.Value() != "confidential" || now2.Access.Value() != "authenticated" || !m.LoadLimits(&now2).NeedsApproval || now2.Extra["x-own-limit"] == nil {
+	if now2.Sensitivity.Value() != "confidential" || now2.Access.Value() != "authenticated" || !m.LoadLimits(&now2).NeedsApproval || now2.AuthorityLevel.Value() != "suggest" || now2.Extra["x-own-limit"] == nil {
 		t.Errorf("the summary lost a limit:\n%s", out)
 	}
 	for _, d := range validate.Validate(m, validate.Options{Now: now, Root: root}) {

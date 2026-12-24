@@ -235,7 +235,8 @@ Everything below is a case these sentences leave open.
 - **Why it matters.** The two units declare `access`, `sensitivity`, `authority` and `indexing` each for itself. A summary
   that a tool adds without them is a public digest of a restricted document.
 - **dkcp.** `dkcp summarize` (`sync.NewSummaries`) copies every field of the original to the summary unit, but for those
-  that identify or describe the document or grant something. A field it does not know is copied too. When the limits of
+  that identify or describe the document or grant something. A field it does not know is copied too, and so is `authority_level`:
+  it is "a unit-level ceiling" (`:3588`), so a task that reads the summary has the ceiling of the document. When the limits of
   the original change later, the summary is not refreshed until the two agree (`summary_limits_differ`). `discovery` is
   not copied, because the summary has the block of a draft and none after a person accepts it. So a document with
   `verification_status: deprecated` (`:3288-3289`), its own or from the root, has no summary (`summary_not_supported`).

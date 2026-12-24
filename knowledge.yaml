@@ -188,12 +188,12 @@ units:
     x-dkcp-review: scaffold
     content_hash:
       algorithm: sha256
-      value: f77100040c5502ca265792c8967e6fc1e2ede423423e876d0406ac68443c302f
+      value: bbb7f8d12745a8f4f1fc259004c8f98e2645ec4eb45dd9c4a15c215cae309e76
     hints:
-      size_bytes: 311629
-      token_estimate: 77908
+      size_bytes: 311701
+      token_estimate: 77926
       token_estimate_method: estimated
 hints:
-  total_token_estimate: 153578
+  total_token_estimate: 153596
   unit_count: 10
 updated: "2026-12-24"

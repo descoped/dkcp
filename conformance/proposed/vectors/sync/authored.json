@@ -8,7 +8,7 @@
       "finding": "SY14",
       "basis": "proposal",
       "note": "Every field that may limit the document is copied, an unknown one included. What identifies or describes the document is not, and neither is the confirmation (validated).",
-      "manifest": "kcp_version: \"0.34\"\nproject: p\nupdated: \"2026-01-01\"\nunits:\n  - id: a\n    path: \"a.md\"\n    intent: \"What is a?\"\n    scope: global\n    audience: [agent]\n    validated: \"2026-01-01\"\n    access: restricted\n    sensitivity: confidential\n    authority: {read: denied}\n    indexing: no-train\n    x-own: {limit: 1}\n    triggers: [one]\n",
+      "manifest": "kcp_version: \"0.34\"\nproject: p\nupdated: \"2026-01-01\"\nunits:\n  - id: a\n    path: \"a.md\"\n    intent: \"What is a?\"\n    scope: global\n    audience: [agent]\n    validated: \"2026-01-01\"\n    access: restricted\n    sensitivity: confidential\n    authority: {read: denied}\n    authority_level: suggest\n    indexing: no-train\n    x-own: {limit: 1}\n    triggers: [one]\n",
       "now": "2026-12-24T10:00:00Z",
       "summary": {
         "unit": "a",
@@ -39,7 +39,8 @@
           "indexing": "no-train",
           "x-own": {
             "limit": 1
-          }
+          },
+          "authority_level": "suggest"
         },
         {
           "id": "a-summary",
@@ -74,7 +75,8 @@
           "indexing": "no-train",
           "x-own": {
             "limit": 1
-          }
+          },
+          "authority_level": "suggest"
         }
       ],
       "diagnostics": []
