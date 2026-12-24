@@ -2,6 +2,7 @@ package mcpserver
 
 import (
 	"bufio"
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -246,6 +247,104 @@ func TestHTTPRefusalsHaveACode(t *testing.T) {
 	}
 }
 
+// otherSpellings returns the spellings of a key that a decoder which ignores
+// case takes for it: other letter cases, and the two characters outside
+// ASCII that encoding/json folds to a letter, U+017F to s and U+212A to k.
+func otherSpellings(key string) []string {
+	var out []string
+	for _, s := range []string{
+		strings.ToUpper(key), strings.ToUpper(key[:1]) + key[1:],
+		strings.ReplaceAll(key, "s", "\u017f"), strings.ReplaceAll(key, "k", "\u212a"),
+	} {
+		if s != key {
+			out = append(out, s)
+		}
+	}
+	return out
+}
+
+// TestKeysAreMatchedExactly pins that the SDK reads the keys of a message as
+// JSON-RPC 2.0 section 2 asks, with regard to case. "method" and "Method"
+// are then two keys and not one key twice, so screen lets both through, and
+// the server acts on the exact one whichever comes last. If an SDK ignores
+// case, this fails, and screen has to refuse such a message.
+func TestKeysAreMatchedExactly(t *testing.T) {
+	// encoding/json does ignore case: every spelling here is one that some
+	// decoder takes for the key.
+	for _, key := range []string{"method", "params", "jsonrpc", "cursor", "progressToken", "tasks"} {
+		for _, other := range otherSpellings(key) {
+			if !strings.EqualFold(key, other) {
+				t.Errorf("%q is no spelling of %q", other, key)
+			}
+		}
+	}
+
+	envelope := map[string]string{"jsonrpc": `"2.0"`, "id": "7", "method": `"ping"`, "params": `{"a":1}`}
+	wrong := map[string]string{"jsonrpc": `"1.0"`, "id": "8", "method": `"tools/list"`, "params": `{"a":2}`}
+	for key := range envelope {
+		for _, other := range otherSpellings(key) {
+			for _, first := range []bool{true, false} {
+				var parts []string
+				for k, v := range envelope {
+					parts = append(parts, fmt.Sprintf("%q:%s", k, v))
+				}
+				extra := fmt.Sprintf("%q:%s", other, wrong[key])
+				if first {
+					parts = append([]string{extra}, parts...)
+				} else {
+					parts = append(parts, extra)
+				}
+				text := []byte("{" + strings.Join(parts, ",") + "}")
+				if r := screen(text); r != nil {
+					t.Errorf("%s: refused: %s", text, r.answer())
+				}
+				m, err := jsonrpc.DecodeMessage(text)
+				req, ok := m.(*jsonrpc.Request)
+				if err != nil || !ok || req.Method != "ping" || req.ID.Raw() != int64(7) || string(req.Params) != `{"a":1}` {
+					t.Errorf("%s: read as %+v, %v", text, m, err)
+				}
+			}
+		}
+	}
+
+	// The keys of params, over a session: the other spelling names something
+	// that exists, or nothing, and the exact key decides.
+	f := docsFixture()
+	f.add("", agentUnit("other"), "OTHER CONTENT")
+	conn := reviewOpen(t, newServer(t, f, nil))
+	conn.initialize("2025-06-18")
+	id := 100
+	ask := func(method, params string) string {
+		id++
+		answer, ok := conn.request(id, method, params)
+		if !ok {
+			t.Fatalf("%s %s: no answer", method, params)
+		}
+		return answer
+	}
+	pair := func(key, value, other, wrong, rest string) []string {
+		a, b := fmt.Sprintf("%q:%s", key, value), fmt.Sprintf("%q:%s", other, wrong)
+		return []string{"{" + a + "," + b + rest + "}", "{" + b + "," + a + rest + "}"}
+	}
+	for _, tt := range []struct{ method, key, value, wrong, rest, want string }{
+		{"resources/read", "uri", `"knowledge://acme-docs/deploy-guide"`, `"knowledge://acme-docs/other"`, "", "# Deploy"},
+		{"tools/call", "name", `"get_unit"`, `"list_manifests"`, `,"arguments":{"unit_id":"deploy-guide"}`, "# Deploy"},
+		{"tools/call", "arguments", `{"unit_id":"deploy-guide"}`, `{"unit_id":"other"}`, `,"name":"get_unit"`, "# Deploy"},
+	} {
+		for _, other := range otherSpellings(tt.key) {
+			for _, params := range pair(tt.key, tt.value, other, tt.wrong, tt.rest) {
+				if answer := ask(tt.method, params); !strings.Contains(answer, tt.want) || strings.Contains(answer, "OTHER CONTENT") {
+					t.Errorf("%s %s: %.300s", tt.method, params, answer)
+				}
+			}
+			// The other spelling alone is a key the server does not know.
+			if answer := ask(tt.method, fmt.Sprintf("{%q:%s%s}", other, tt.value, tt.rest)); strings.Contains(answer, "# Deploy") {
+				t.Errorf("%s: the key %q is taken for %q: %.300s", tt.method, other, tt.key, answer)
+			}
+		}
+	}
+}
+
 // TestCodedWriter gives the writer around the SDK handlers that refuse in
 // each way net/http allows. The status always arrives, with one JSON body
 // that has a code; an answer that is no refusal is passed on as it is.
@@ -325,6 +424,7 @@ func FuzzScreen(f *testing.F) {
 	f.Add([]byte(`{"jsonrpc":"2.0","id":7,"method":"ping","\u006dethod":"x"}`))
 	f.Add([]byte(nested(maxMessageDepth + 1)))
 	f.Add([]byte("\xff{}"))
+	f.Add([]byte(`{"jsonrpc":"2.0","id":7,"method":"ping","Method":"x","param\u017f":{},"PARAMS":{},"ID":8}`))
 	f.Fuzz(func(t *testing.T, data []byte) {
 		r := screen(data)
 		if r != nil {
@@ -345,8 +445,21 @@ func FuzzScreen(f *testing.F) {
 			t.Fatalf("let through a batch of %d", len(batch))
 		}
 		for _, one := range batch {
-			if _, err := jsonrpc.DecodeMessage(one); err != nil {
+			m, err := jsonrpc.DecodeMessage(one)
+			if err != nil {
 				t.Fatalf("let through %q: %v", one, err)
+			}
+			// The SDK must read the keys that screen checked, and no other.
+			var keys map[string]json.RawMessage
+			if err := json.Unmarshal(one, &keys); err != nil {
+				t.Fatal(err)
+			}
+			req, isRequest := m.(*jsonrpc.Request)
+			if _, has := keys["method"]; has != isRequest {
+				t.Fatalf("%q: the SDK sees a method: %v, screen: %v", one, isRequest, has)
+			}
+			if isRequest && (req.ID.IsValid() != (requestID(one) != nil) || !bytes.Equal(req.Params, keys["params"])) {
+				t.Fatalf("%q: the SDK reads the id %v and the params %q", one, req.ID, req.Params)
 			}
 		}
 	})
