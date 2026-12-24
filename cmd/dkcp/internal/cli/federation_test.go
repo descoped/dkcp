@@ -738,6 +738,7 @@ func TestQueryAnswersTheProposedFederationCases(t *testing.T) {
 				}
 				LoadOrder []string `json:"load_order"`
 				Warnings  []string
+				Trust     []string `json:"trust_warnings"`
 			}
 			if err := json.Unmarshal([]byte(readFile(t, filepath.Join(dir, "expected.json"))), &want); err != nil {
 				t.Fatal(err)
@@ -762,11 +763,11 @@ func TestQueryAnswersTheProposedFederationCases(t *testing.T) {
 			for _, w := range doc.Warnings {
 				got = append(got, string(w.Code))
 			}
-			wantList(t, "answer", got, append(expected, want.Warnings...)...)
+			wantList(t, "answer", got, append(append(expected, want.Warnings...), want.Trust...)...)
 			wantList(t, "load order", doc.LoadOrder, want.LoadOrder...)
 		})
 	}
-	if ran != 10 {
-		t.Errorf("%d cases, want 10", ran)
+	if ran != 12 {
+		t.Errorf("%d cases, want 12", ran)
 	}
 }

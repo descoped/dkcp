@@ -59,6 +59,9 @@ func FloorOf(governing, governed *manifest.Manifest) *Floor {
 	switch {
 	case unreadable:
 		f.Weaker = "what the governing manifest requires cannot be read, so nothing shows that it is met"
+	case f.RequireAttestation && have.RequireAttestation.IsInvalid():
+		// dkcp mcp reads it as required, but another consumer may not.
+		f.Weaker = "its require_attestation cannot be read, so nothing shows that it requires attestation"
 	case f.RequireAttestation && !have.RequireAttestation.Or(false):
 		f.Weaker = "it does not require attestation"
 	case !names:

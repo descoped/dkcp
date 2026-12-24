@@ -1,0 +1,9 @@
+kcp_version: "0.34"
+project: policies
+version: 1.0.0
+units:
+  - id: policy
+    path: docs/policy.md
+    intent: "Who may deploy?"
+    scope: global
+    audience: [agent]

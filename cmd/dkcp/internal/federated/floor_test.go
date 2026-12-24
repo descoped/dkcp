@@ -78,7 +78,7 @@ func TestFloorOf(t *testing.T) {
 		{"governing: the endpoint unreadable", require + "attestation_url: [x]", require + url, otherURL},
 		{"governing: the keys unreadable", require + url + ", attestation_jwks: [x]", require + url, otherKeys},
 		// On the governed side it is nothing declared.
-		{"governed: the requirement unreadable", require, "require_attestation: maybe", noAttestation},
+		{"governed: the requirement unreadable", require, "require_attestation: maybe", "its require_attestation cannot be read"},
 		{"governed: the list unreadable", require + a, require + "trusted_providers: 5", noWay},
 		{"governed: the only entry unreadable", require + a, require + "trusted_providers: [[a.example]]", noWay},
 		{"governed: the endpoint unreadable", require + url, require + "attestation_url: [x]", noWay},

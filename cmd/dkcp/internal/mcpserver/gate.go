@@ -834,8 +834,11 @@ func (g *gate) contentRefusal(ctx context.Context, e *entry, a ask) string {
 		// The id is that of another manifest's unit at the date of a.
 		return CodeTemporallyUnavailable
 	}
-	if r := g.decide(ctx, PathGetUnit, e, a).refusal; r != nil {
-		return r.Code
+	switch v := g.decide(ctx, PathGetUnit, e, a); {
+	case v.hidden:
+		return CodeUnitNotFound
+	case v.refusal != nil:
+		return v.refusal.Code
 	}
 	return ""
 }

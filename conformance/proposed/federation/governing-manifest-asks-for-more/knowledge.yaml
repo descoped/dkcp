@@ -1,0 +1,14 @@
+kcp_version: "0.34"
+project: hub
+version: 1.0.0
+manifests:
+  - id: policies
+    url: "https://policies.example/knowledge.yaml"
+    relationship: governs
+    local_mirror: mirrors/policies.yaml
+units:
+  - id: local
+    path: docs/local.md
+    intent: "How do I deploy?"
+    scope: global
+    audience: [agent]

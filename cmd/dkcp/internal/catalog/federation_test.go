@@ -171,7 +171,8 @@ func compareWithQuery(t *testing.T, path string, req query.Request) {
 	for _, x := range want.Excluded {
 		wantLines = append(wantLines, fmt.Sprint("excluded ", (&query.Result{UnitID: x.UnitID, SourceManifest: x.SourceManifest}).Ref(), x.Code))
 	}
-	own := []string{mcpserver.WarnTemporalFilterBypassed, mcpserver.WarnSourceTrustLower}
+	// These are not of the query: the oracle makes no trust decision.
+	own := []string{mcpserver.WarnTemporalFilterBypassed, mcpserver.WarnSourceTrustLower, string(diag.GovernedAttestationWeaker)}
 	for _, w := range got.Warnings {
 		if !slices.Contains(own, w.Code) {
 			gotWarns = append(gotWarns, w.Code)
@@ -227,8 +228,8 @@ func TestFederatedSearchAnswersAsQueryDoes(t *testing.T) {
 			}
 		})
 	}
-	if ran != 10 {
-		t.Errorf("%d cases, want 10", ran)
+	if ran != 12 {
+		t.Errorf("%d cases, want 12", ran)
 	}
 }
 

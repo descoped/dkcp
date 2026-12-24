@@ -1,0 +1,34 @@
+{
+  "results": [
+    {
+      "unit_id": "local",
+      "source_manifest": null,
+      "score": 3,
+      "match_reason": [
+        "intent"
+      ]
+    },
+    {
+      "unit_id": "policy",
+      "source_manifest": "policies",
+      "score": 3,
+      "match_reason": [
+        "intent"
+      ]
+    }
+  ],
+  "excluded": [],
+  "load_order": [
+    "local",
+    "policies#policy"
+  ],
+  "warnings": [],
+  "trust_warnings": [
+    "governed_attestation_weaker"
+  ],
+  "_finding": [
+    "FD36"
+  ],
+  "_open": true,
+  "_derivation": "SPEC.md:774 says that a manifest declared with relationship governs holds the policies that govern the declaring one. So policies governs hub, passes its requirements on (propagate_to_governed), and hub requires no attestation: weaker, which C21 (SPEC.md:4798-4803) says to warn about. The warning changes no result: a floor is about restricted units, and none of these is."
+}

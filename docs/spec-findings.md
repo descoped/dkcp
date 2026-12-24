@@ -923,7 +923,8 @@ closed registry, vectors with oracle cases. The findings are at its edges.
   - **A declared manifest is not checked.** `dkcp mcp --federation-scope declared` reads the manifests of the
     `manifests` block, and two entries can name two editions of one manifest (FD35). They would share one history
     (origin, key, project), and the older edition would look like a rollback. So the check is not made for them, and
-    what holds for a check that cannot be made holds here: `known` at most, with `rollback_not_checked`.
+    what holds for a check that cannot be made holds here: `known` at most, with `rollback_not_checked`. An unsigned
+    manifest has the warning too, as the manifest that is served has when it is unsigned.
 
 ### T4. `content_hash` gaps (priority 2)
 
@@ -1884,11 +1885,12 @@ proposed vectors in `conformance/proposed/vectors/federation/`, 106 of them mark
 FD19 to FD26 come from an independent review of the package
 ([`findings-inbox/federation-review.md`](findings-inbox/federation-review.md)). FD27 to FD32 come from the commands
 that use it, `dkcp federation` and `dkcp query --federation-scope declared`. FD27 is pinned by two vectors, FD29 to
-FD32 by the 10 cases of `conformance/proposed/federation/`, and FD28, which needs a trusted key, by
+FD32 by 10 of the 12 cases of `conformance/proposed/federation/`, and FD28, which needs a trusted key, by
 `TestTrustIsNotInherited` in `cmd/dkcp/internal/cli`. FD33 to FD35 come from `dkcp mcp --federation-scope declared`. No
 fixture format describes a server (section 14), so the tests in `cmd/dkcp/internal/catalog/federation_test.go` pin them.
-One of them compares the server with the query over the 10 cases, and over other dates, limits and budgets.
-FD36 is a rule of package `cmd/dkcp/internal/federated`, for the three commands: `TestFloorOf` and `TestFloorOfAnEntry`
+One of them compares the server with the query over the 12 cases, and over other dates, limits and budgets.
+FD36 is pinned by the cases `governing-manifest-asks-for-more` and `governed-manifest-asks-for-more` there: the direction
+of `governs`, and the warning. It is a rule of package `cmd/dkcp/internal/federated`, for the three commands: `TestFloorOf` and `TestFloorOfAnEntry`
 there pin it, `TestGovernedAttestationFloor` in `cmd/dkcp/internal/cli` the warnings of the two commands, and
 `TestGoverningAttestationIsAFloor` in `cmd/dkcp/internal/catalog` the server.
 
