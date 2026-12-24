@@ -1,0 +1,13 @@
+kcp_version: "0.34"
+project: middle
+manifests:
+  - id: platform
+    url: "https://meant.example.com/knowledge.yaml"
+composition:
+  includes:
+    - source: base.yaml
+  overrides:
+    - id: alpha
+      external_depends_on:
+        - manifest: platform
+          unit: deploy

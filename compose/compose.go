@@ -2,7 +2,6 @@ package compose
 
 import (
 	"context"
-	"net/url"
 	"path"
 	"strings"
 
@@ -212,6 +211,12 @@ type Provenance struct {
 	Source int
 	// Included is false for a unit the entry manifest declares itself.
 	Included bool
+	// Through lists the included manifests the unit passed through on its
+	// way to the entry manifest, as indices in Result.Sources in ascending
+	// order: neither the declaring manifest nor the entry manifest is in it.
+	// A unit that arrived by two paths has the manifests of both. The slice
+	// is shared between units and must not be changed.
+	Through []int
 	// DeclaredID is the id as that manifest wrote it, before any prefix.
 	DeclaredID string
 	// PathBase and DeclaredPath locate the content of the unit: the path as
@@ -275,15 +280,8 @@ func (r *Result) Location(i int) (Identity, bool) {
 	}
 	base := r.Sources[p.PathBase].ID
 	if base.Remote {
-		at, err := url.Parse(base.Name)
-		if err != nil {
-			return Identity{}, false
-		}
-		ref, err := url.Parse(p.DeclaredPath)
-		if err != nil {
-			return Identity{}, false
-		}
-		return Identity{Name: at.ResolveReference(ref).String(), Remote: true}, true
+		name, ok := remoteLocation(base.Name, p.DeclaredPath)
+		return Identity{Name: name, Remote: ok}, ok
 	}
 	name := path.Join(path.Dir(base.Name), p.DeclaredPath)
 	if strings.HasSuffix(p.DeclaredPath, "/") && name != "." {

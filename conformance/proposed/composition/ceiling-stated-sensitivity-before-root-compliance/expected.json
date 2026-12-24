@@ -1,0 +1,15 @@
+{
+  "valid": true,
+  "ceiling": {
+    "alpha": "public",
+    "bravo": "restricted"
+  },
+  "_finding": [
+    "K21"
+  ],
+  "_spec": [
+    "SPEC.md:3102-3112"
+  ],
+  "_open": true,
+  "_note": "The root compliance is the lowest in the precedence, so alpha is public in its own manifest. Proposed: it is public in the composed one too, and is not raised by the default that the resolution writes onto it."
+}

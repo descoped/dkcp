@@ -1,0 +1,8 @@
+kcp_version: "0.34"
+project: middle
+trust:
+  audit:
+    agent_must_log: true
+composition:
+  includes:
+    - source: base.yaml

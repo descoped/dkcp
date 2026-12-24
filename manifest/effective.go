@@ -346,8 +346,9 @@ func (m *Manifest) EffectiveSensitivity(u *Unit) Opt[string] {
 // unknown fields are the unit block's when it was written, the root block's
 // otherwise.
 //
-// A field named in keepInvalid inherits only when it is absent: written
-// with a value of the wrong type, it stays invalid in the result.
+// A field named in keepInvalid, at any level, inherits only when it is
+// absent: written with a value of the wrong type, it stays invalid in the
+// result.
 func mergeFields[T any](unit, root Opt[T], keepInvalid ...string) T {
 	u, uok := unit.Get()
 	r, rok := root.Get()
@@ -388,7 +389,7 @@ func mergeStruct(uv, rv reflect.Value, keepInvalid []string) {
 		merged.Set(unitValue)
 		from := reflect.New(rootValue.Type()).Elem()
 		from.Set(rootValue)
-		mergeStruct(merged, from, nil)
+		mergeStruct(merged, from, keepInvalid)
 		unitField.replace(merged)
 	}
 }

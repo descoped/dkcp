@@ -1,0 +1,16 @@
+{
+  "effective": {
+    "units.0.language": "no"
+  },
+  "values": {
+    "units.0.intent": "What is new?"
+  },
+  "_finding": [
+    "K24"
+  ],
+  "_spec": [
+    "SPEC.md:1253"
+  ],
+  "_open": true,
+  "_note": "language describes and limits nothing. A value that cannot be read counts as not declared, so the unit keeps its own, and the rest of the override applies."
+}

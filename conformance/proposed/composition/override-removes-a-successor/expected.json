@@ -1,0 +1,19 @@
+{
+  "valid": true,
+  "values": {
+    "units.0.temporal.superseded_by": null
+  },
+  "codes": [
+    "composition_override_widens"
+  ],
+  "_finding": [
+    "K23",
+    "K8"
+  ],
+  "_spec": [
+    "SPEC.md:1253",
+    "SPEC.md:3562-3566"
+  ],
+  "_open": true,
+  "_note": "A block is replaced whole, so the override removes superseded_by, and a unit that was not to be selected is selected again. Proposed: reported."
+}

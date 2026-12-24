@@ -1,0 +1,11 @@
+{
+  "error": "composition_attestation_lost",
+  "_finding": [
+    "K22"
+  ],
+  "_spec": [
+    "SPEC.md:353-354"
+  ],
+  "_open": true,
+  "_note": "attestation_jwks is the trust anchor for the answers of attestation_url. With another key set, someone else decides whether an agent is attested. Proposed: the two fields must be the same in both manifests."
+}

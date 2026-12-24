@@ -310,13 +310,28 @@ const compositionDir = "conformance/proposed/composition"
 // NotAskedCompositions are the proposed composition cases that are not part of the comparison, each with the
 // reason. The harness gives the reference tools ordinary inputs, and it makes no network connection.
 var NotAskedCompositions = map[string]string{
-	"attestation-requirement-lost":                     "the refusal is about a root requirement, which the compared output does not show",
-	"integrity-failed-include-kept-as-pointer":         "the case sets an option of dkcp",
-	"integrity-failed-include-not-kept-without-prefix": "the case sets an option of dkcp",
-	"integrity-one-pin-fails":                          "the case has an include with contradicting pins, which is not an ordinary input",
-	"integrity-unreadable-pin-fails":                   "the case has a malformed pin, which is not an ordinary input",
-	"remote-source-not-fetched":                        "the source is a URL, and the harness makes no network connection",
-	"source-leaves-the-root":                           "the source is outside the directory of the case",
+	"attestation-other-key-set-refused":                 "the refusal is about a root requirement, which the compared output does not show",
+	"attestation-other-providers-refused":               "the refusal is about a root requirement, which the compared output does not show",
+	"attestation-required-by-a-manifest-in-the-middle":  "the refusal is about a root requirement, which the compared output does not show",
+	"attestation-requirement-lost":                      "the refusal is about a root requirement, which the compared output does not show",
+	"attestation-same-statement-kept":                   "the case is about a root requirement, which the compared output does not show",
+	"ceiling-stated-sensitivity-before-root-compliance": "the case is about a sensitivity ceiling, which the compared output does not show",
+	"ceiling-stated-sensitivity-before-root-visibility": "the case is about a sensitivity ceiling, which the compared output does not show",
+	"ceiling-unreadable-sensitivity-stays-unknown":      "the case is about a sensitivity ceiling, which the compared output does not show",
+	"external-dependency-of-an-override-dropped":        "the case is about external_depends_on, which the compared output does not show",
+	"integrity-failed-include-kept-as-pointer":          "the case sets an option of dkcp",
+	"integrity-failed-include-not-kept-without-prefix":  "the case sets an option of dkcp",
+	"integrity-one-pin-fails":                           "the case has an include with contradicting pins, which is not an ordinary input",
+	"integrity-unreadable-pin-fails":                    "the case has a malformed pin, which is not an ordinary input",
+	"override-removes-a-successor":                      "the case is about a warning, which the compared output does not show",
+	"override-visibility-lowers-the-ceiling":            "the case is about a sensitivity ceiling, which the compared output does not show",
+	"override-with-an-unreadable-description-ignored":   "the case has a value of the wrong type, which is not an ordinary input",
+	"override-with-an-unreadable-limit-refused":         "the case has a value of the wrong type, which is not an ordinary input",
+	"path-with-a-colon-stays-a-file":                    "the path has a colon, which is not an ordinary input",
+	"remote-source-not-fetched":                         "the source is a URL, and the harness makes no network connection",
+	"root-statements-of-a-manifest-in-the-middle":       "the case is about a warning, which the compared output does not show",
+	"source-leaves-the-root":                            "the source is outside the directory of the case",
+	"unit-that-is-no-mapping-refused":                   "the case has a value of the wrong type, which is not an ordinary input",
 }
 
 // CompositionCases lists the proposed composition cases, less those of NotAskedCompositions. The upstream suite

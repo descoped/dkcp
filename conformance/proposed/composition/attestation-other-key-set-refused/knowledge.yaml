@@ -1,0 +1,10 @@
+kcp_version: "0.34"
+project: root
+trust:
+  agent_requirements:
+    require_attestation: true
+    attestation_url: "https://attest.example.com/verify"
+    attestation_jwks: "https://other.example.com/jwks.json"
+composition:
+  includes:
+    - source: base.yaml

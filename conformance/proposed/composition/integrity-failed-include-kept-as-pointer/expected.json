@@ -35,6 +35,6 @@
   "_spec": [
     "SPEC.md:1273-1279"
   ],
-  "_open": true,
+  "_departs": true,
   "_note": "For a consumer that goes on past a failed include, as the text asks. Proposed: the bytes that failed the pin are not parsed, so the pointer is the include entry and not a unit: the entry is listed as failed, a warning records the pin, the declared value and the value found, and no unit of the include is in the result. The include has a prefix that no earlier unit carries, so no unit of it could have replaced a unit that is now in the result."
 }

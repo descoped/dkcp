@@ -39,9 +39,28 @@
 // never take one of them. The blocks that describe the source that serves
 // the manifest (trust, auth, payment, rate_limits) stay in the root.
 //
-// A requirement an included manifest states at its root, and that no unit
-// can hold, is not carried silently: a lost attestation requirement is an
-// error, and the other such blocks are named in a warning.
+// So every accessor of package manifest gives for a composed unit the answer
+// it gives in the unit's own manifest, unless an override that is reported
+// changed it. A value that cannot be read stays unreadable. One answer
+// depends on who stated a value: a sensitivity ceiling reads the unit's own
+// visibility and compliance before its sensitivity and the root defaults
+// after it. The composed unit remembers which it is in memory only, and a
+// composed manifest that is written to a file loses it
+// (manifest.Manifest.WithRootDefaults).
+//
+// The exception is auth, payment and rate_limits: where the unit's own
+// manifest has none, the composing manifest's apply.
+//
+// A requirement a manifest states at its root, and that no unit can hold,
+// is not carried silently, whether the manifest declares the unit or passes
+// it on from an include of its own (Provenance.Through). What it says about
+// attestation for restricted units must be the same in the composing
+// manifest, or it is an error; the other such blocks are named in a warning.
+//
+// An override that makes a unit more permissive is applied and reported. An
+// override that writes a limit with a value that cannot be read is an
+// error, and so is a list of units that cannot be read in full: a unit that
+// is missing may have been the stricter replacement of another.
 //
 // A prefix is put on every unit id of the included manifest and on every
 // reference to a unit id in it, also on a reference that names no unit. A

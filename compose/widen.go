@@ -4,6 +4,7 @@ import (
 	"maps"
 	"slices"
 
+	"github.com/descoped/dkcp/integrity"
 	"github.com/descoped/dkcp/manifest"
 	"github.com/descoped/dkcp/temporal"
 )
@@ -17,9 +18,16 @@ import (
 // ones the manifest package treats as limiting, each by its own order:
 //
 //   - access: public, authenticated, restricted;
-//   - sensitivity: public, internal, confidential, restricted. A unit
-//     that declares none is of unknown sensitivity (SPEC §4.12), which no
-//     ceiling admits, so declaring one where there was none is wider too;
+//   - sensitivity: public, internal, confidential, restricted, both as the
+//     label of the unit and as what a ceiling is compared with, which the
+//     visibility and the compliance block decide too. A unit that declares
+//     none is of unknown sensitivity (SPEC §4.12), which no ceiling admits,
+//     so declaring one where there was none is wider too;
+//   - audience: a reader added (SPEC §15.2 leaves out a unit whose audience
+//     does not name the reader);
+//   - kind: a kind that is invoked replaced by one that is read (knowledge,
+//     schema, policy), which a consumer may load without a grant;
+//   - deprecated: switched off;
 //   - each action of authority: initiative, requires_approval, denied;
 //   - load_eligible: a grant that was not there;
 //   - indexing: any change away from a declared value, unless the old value
@@ -32,115 +40,231 @@ import (
 //     declared data_residency list;
 //   - not_for_strict: switched off, and while it is on, an entry of not_for
 //     removed: an entry then keeps the unit out of a result (SPEC §4.20);
-//   - freshness_policy: a higher max_age_days, or none where there was one;
-//   - temporal: a bound of the validity window removed or moved outwards.
+//   - freshness_policy: a higher max_age_days, or none where there was one,
+//     and a weaker on_stale (block, degrade, warn);
+//   - temporal: a bound of the validity window removed or moved outwards, or
+//     superseded_by removed or changed, because an active successor keeps
+//     the unit from being selected (SPEC §4.22).
+//
+// written says whether the override wrote one of the named fields. A field
+// it did not write is not compared: each of many overrides of a unit would
+// otherwise cost the size of every list the unit has.
 //
 // A field of the unit model is judged here, or is named in uncompared, or
 // describes. TestEveryUnitFieldIsClassified fails for a field that is none
 // of the three.
-func widened(before, after *manifest.Unit) []string {
+func widened(before, after *manifest.Unit, written func(names ...string) bool) []string {
 	// Both units carry their own values, so the root has nothing to add.
 	var flat manifest.Manifest
 	var out []string
 
-	if accessRank(after.EffectiveAccess()) < accessRank(before.EffectiveAccess()) {
+	if written("access") && accessRank(after.EffectiveAccess()) < accessRank(before.EffectiveAccess()) {
 		out = append(out, "access")
 	}
-	was, declared := flat.EffectiveSensitivity(before).Get()
-	now, still := flat.EffectiveSensitivity(after).Get()
-	if still && (!declared || sensitivityRank(now) < sensitivityRank(was)) {
-		out = append(out, "sensitivity")
-	}
-
-	wasAuthority, nowAuthority := flat.EffectiveAuthority(before).Value(), flat.EffectiveAuthority(after).Value()
-	actions := []string{"read", "summarize", "modify", "share_externally", "execute"}
-	custom := map[string]bool{}
-	for key := range wasAuthority.Extra {
-		custom[key] = true
-	}
-	for key := range nowAuthority.Extra {
-		custom[key] = true
-	}
-	actions = append(actions, slices.Sorted(maps.Keys(custom))...)
-	for _, action := range actions {
-		if permissionRank(nowAuthority.Permission(action)) < permissionRank(wasAuthority.Permission(action)) {
-			out = append(out, "authority."+action)
+	if written("sensitivity", "compliance", "visibility") {
+		was, declared := flat.EffectiveSensitivity(before).Get()
+		now, still := flat.EffectiveSensitivity(after).Get()
+		if still && (!declared || sensitivityRank(now) < sensitivityRank(was)) || ceilingRank(after) < ceilingRank(before) {
+			out = append(out, "sensitivity")
 		}
 	}
-
+	if written("audience") && lacks(before.Audience.Value(), after.Audience.Value()) {
+		out = append(out, "audience")
+	}
+	if written("kind") && isRead(after) && !isRead(before) {
+		out = append(out, "kind")
+	}
+	if written("deprecated") && !after.IsDeprecated() && (before.IsDeprecated() || before.Deprecated.IsInvalid()) {
+		out = append(out, "deprecated")
+	}
+	if written("authority") {
+		out = append(out, widerAuthority(flat.EffectiveAuthority(before).Value(), flat.EffectiveAuthority(after).Value())...)
+	}
+	// Not only when load_eligible is written: a changed kind makes a grant that was without effect count. It costs the
+	// same for every unit.
 	if after.IsLoadEligible() && !before.IsLoadEligible() {
 		out = append(out, "load_eligible")
 	}
-
-	wasIndexing, nowIndexing := flat.EffectiveIndexing(before), flat.EffectiveIndexing(after)
-	nowNone := nowIndexing.IsSet() && nowIndexing.Value().Mode.Value() == manifest.IndexingNone
-	switch {
-	case nowNone:
-	case wasIndexing.IsAbsent():
-		if !nowIndexing.IsAbsent() {
-			out = append(out, "indexing")
-		}
-	case wasIndexing.Value().Mode.Value() != manifest.IndexingOpen && !sameIndexing(wasIndexing.Value(), nowIndexing.Value()):
+	if written("indexing") && widerIndexing(flat.EffectiveIndexing(before), flat.EffectiveIndexing(after)) {
 		out = append(out, "indexing")
 	}
+	if written("delegation") {
+		out = append(out, widerDelegation(flat.EffectiveDelegation(before), flat.EffectiveDelegation(after))...)
+	}
+	if written("compliance") {
+		out = append(out, widerCompliance(flat.EffectiveCompliance(before), flat.EffectiveCompliance(after))...)
+	}
+	if written("not_for", "not_for_strict") && before.NotForStrict.Or(false) {
+		if !after.NotForStrict.Or(false) {
+			out = append(out, "not_for_strict")
+		} else if written("not_for") && lacks(after.NotFor.Value(), before.NotFor.Value()) {
+			out = append(out, "not_for")
+		}
+	}
+	if written("freshness_policy") {
+		was, now := flat.EffectiveFreshnessPolicy(before).Value(), flat.EffectiveFreshnessPolicy(after).Value()
+		if limit, limited := was.MaxAgeDays.Get(); limited {
+			if age, still := now.MaxAgeDays.Get(); !still || age > limit {
+				out = append(out, "freshness_policy.max_age_days")
+			}
+		}
+		if staleRank(now.OnStale.Value()) < staleRank(was.OnStale.Value()) {
+			out = append(out, "freshness_policy.on_stale")
+		}
+	}
+	if written("temporal") {
+		was, now := flat.EffectiveTemporal(before), flat.EffectiveTemporal(after)
+		if boundWidened(was.ValidFrom, now.ValidFrom, false) {
+			out = append(out, "temporal.valid_from")
+		}
+		if boundWidened(was.ValidUntil, now.ValidUntil, true) {
+			out = append(out, "temporal.valid_until")
+		}
+		if successor := was.SupersededBy.Value(); successor != "" && successor != now.SupersededBy.Value() {
+			out = append(out, "temporal.superseded_by")
+		}
+	}
+	return out
+}
 
-	wasDelegation, nowDelegation := flat.EffectiveDelegation(before), flat.EffectiveDelegation(after)
-	if depth, limited := wasDelegation.MaxDepth.Get(); limited {
-		if now, still := nowDelegation.MaxDepth.Get(); !still || now > depth {
+// compared are the unit fields that widened judges.
+var compared = []string{
+	"access", "sensitivity", "audience", "kind", "deprecated", "authority", "load_eligible", "indexing",
+	"delegation", "compliance", "not_for", "not_for_strict", "freshness_policy", "temporal",
+}
+
+// limiting returns the names that are fields which grant or limit: those
+// that widened judges and those that are named in uncompared.
+func limiting(names []string) []string {
+	return slices.DeleteFunc(names, func(name string) bool {
+		return !slices.Contains(compared, name) && !slices.Contains(uncompared, name)
+	})
+}
+
+// unreadableLimits names the limiting fields that an override writes and
+// that cannot be read in full. The same value on a unit denies: a unit whose
+// requires_capabilities cannot be read is served to nobody.
+func unreadableLimits(o *manifest.Unit) []string {
+	out := limiting(o.UnreadableFields())
+	add := func(name string, bad bool) {
+		if bad && !slices.Contains(out, name) {
+			out = append(out, name)
+		}
+	}
+	window := o.Temporal.Value()
+	_, from := temporal.ParseField(window.ValidFrom)
+	_, until := temporal.ParseField(window.ValidUntil)
+	_, validated := temporal.ParseField(o.Validated)
+	add("temporal", from != nil || until != nil)
+	add("validated", validated != nil)
+	if hash, ok := o.ContentHash.Get(); ok {
+		_, err := integrity.Parse(hash.Algorithm.Value(), hash.Value.Value())
+		add("content_hash", err != nil)
+	}
+	return out
+}
+
+func widerAuthority(was, now manifest.Authority) []string {
+	custom := map[string]bool{}
+	for key := range was.Extra {
+		custom[key] = true
+	}
+	for key := range now.Extra {
+		custom[key] = true
+	}
+	actions := append([]string{"read", "summarize", "modify", "share_externally", "execute"}, slices.Sorted(maps.Keys(custom))...)
+	var out []string
+	for _, action := range actions {
+		if permissionRank(now.Permission(action)) < permissionRank(was.Permission(action)) {
+			out = append(out, "authority."+action)
+		}
+	}
+	return out
+}
+
+func widerIndexing(was, now manifest.Opt[manifest.Indexing]) bool {
+	switch {
+	case now.IsSet() && now.Value().Mode.Value() == manifest.IndexingNone:
+		return false
+	case was.IsAbsent():
+		return !now.IsAbsent()
+	}
+	return was.Value().Mode.Value() != manifest.IndexingOpen && !sameIndexing(was.Value(), now.Value())
+}
+
+func widerDelegation(was, now manifest.Delegation) []string {
+	var out []string
+	if depth, limited := was.MaxDepth.Get(); limited {
+		if to, still := now.MaxDepth.Get(); !still || to > depth {
 			out = append(out, "delegation.max_depth")
 		}
 	}
-	flags := []struct {
+	for _, flag := range []struct {
 		name     string
 		was, now manifest.Opt[bool]
 	}{
-		{"delegation.require_capability_attenuation", wasDelegation.RequireCapabilityAttenuation, nowDelegation.RequireCapabilityAttenuation},
-		{"delegation.require_delegation_proof", wasDelegation.RequireDelegationProof, nowDelegation.RequireDelegationProof},
-		{"delegation.audit_chain", wasDelegation.AuditChain, nowDelegation.AuditChain},
-		{"delegation.human_in_the_loop.required", wasDelegation.HumanInTheLoop.Value().Required, nowDelegation.HumanInTheLoop.Value().Required},
-	}
-	for _, flag := range flags {
+		{"delegation.require_capability_attenuation", was.RequireCapabilityAttenuation, now.RequireCapabilityAttenuation},
+		{"delegation.require_delegation_proof", was.RequireDelegationProof, now.RequireDelegationProof},
+		{"delegation.audit_chain", was.AuditChain, now.AuditChain},
+		{"delegation.human_in_the_loop.required", was.HumanInTheLoop.Value().Required, now.HumanInTheLoop.Value().Required},
+	} {
 		if flag.was.Or(false) && !flag.now.Or(false) {
 			out = append(out, flag.name)
 		}
 	}
+	return out
+}
 
-	// Compliance: a regulation or a restriction that is gone. The regions
-	// of data_residency have no order, so any change to a declared list
-	// counts.
-	wasCompliance, nowCompliance := flat.EffectiveCompliance(before), flat.EffectiveCompliance(after)
-	if lacks(nowCompliance.Regulations.Value(), wasCompliance.Regulations.Value()) {
+// widerCompliance names a list that lost a regulation or a restriction. The
+// regions of data_residency have no order, so any change to a declared list
+// counts. The sensitivity is judged with the other fields that state one.
+func widerCompliance(was, now manifest.Compliance) []string {
+	var out []string
+	if lacks(now.Regulations.Value(), was.Regulations.Value()) {
 		out = append(out, "compliance.regulations")
 	}
-	if lacks(nowCompliance.Restrictions.Value(), wasCompliance.Restrictions.Value()) {
+	if lacks(now.Restrictions.Value(), was.Restrictions.Value()) {
 		out = append(out, "compliance.restrictions")
 	}
-	if was := wasCompliance.DataResidency.Value(); len(was) > 0 {
-		now := nowCompliance.DataResidency.Value()
-		if lacks(now, was) || lacks(was, now) {
-			out = append(out, "compliance.data_residency")
-		}
-	}
-	if before.NotForStrict.Or(false) && !after.NotForStrict.Or(false) {
-		out = append(out, "not_for_strict")
-	} else if before.NotForStrict.Or(false) && lacks(after.NotFor.Value(), before.NotFor.Value()) {
-		out = append(out, "not_for")
-	}
-
-	if limit, limited := flat.EffectiveFreshnessPolicy(before).Value().MaxAgeDays.Get(); limited {
-		if now, still := flat.EffectiveFreshnessPolicy(after).Value().MaxAgeDays.Get(); !still || now > limit {
-			out = append(out, "freshness_policy.max_age_days")
-		}
-	}
-
-	wasWindow, nowWindow := flat.EffectiveTemporal(before), flat.EffectiveTemporal(after)
-	if boundWidened(wasWindow.ValidFrom, nowWindow.ValidFrom, false) {
-		out = append(out, "temporal.valid_from")
-	}
-	if boundWidened(wasWindow.ValidUntil, nowWindow.ValidUntil, true) {
-		out = append(out, "temporal.valid_until")
+	if regions := was.DataResidency.Value(); len(regions) > 0 &&
+		(lacks(now.DataResidency.Value(), regions) || lacks(regions, now.DataResidency.Value())) {
+		out = append(out, "compliance.data_residency")
 	}
 	return out
+}
+
+// ceilingRank orders what a sensitivity ceiling is compared with. An unknown
+// sensitivity is above every ceiling.
+func ceilingRank(u *manifest.Unit) int {
+	var flat manifest.Manifest
+	if level, known := flat.SensitivityForCeiling(u); known {
+		return sensitivityRank(level)
+	}
+	return 4
+}
+
+// isRead reports whether the content of the unit is read, and not invoked,
+// by its kind. A kind that cannot be read or is unknown is not.
+func isRead(u *manifest.Unit) bool {
+	if u.Kind.IsInvalid() {
+		return false
+	}
+	switch u.KindOrDefault() {
+	case manifest.KindKnowledge, manifest.KindSchema, manifest.KindPolicy:
+		return true
+	}
+	return false
+}
+
+// staleRank orders on_stale. Its default is warn (SPEC §3.7).
+func staleRank(v string) int {
+	switch v {
+	case "degrade":
+		return 1
+	case "block":
+		return 2
+	}
+	return 0
 }
 
 // lacks reports whether list is missing an entry of want.
@@ -237,16 +361,17 @@ var uncompared = []string{
 }
 
 // replacedBounds names the fields of uncompared that the unit declared, or
-// took from the root of its manifest, and that an override replaced. fields
-// are the names applyOverride returned. Whether the new value is wider is
-// not judged here.
-func replacedBounds(before *manifest.Unit, fields []string) []string {
+// took from the root of its manifest, and that an override replaced. Whether
+// the new value is wider is not judged here. The conditions of a visibility
+// block are named also where the unit had no such block, because a condition
+// can grant.
+func replacedBounds(before, after *manifest.Unit, written func(names ...string) bool) []string {
 	declared := map[string]bool{
 		"action_scope":          !before.ActionScope.IsAbsent(),
 		"authority_level":       !before.AuthorityLevel.IsAbsent(),
 		"charter":               !before.Charter.IsAbsent(),
 		"steps":                 !before.Steps.IsAbsent(),
-		"visibility":            !before.Visibility.IsAbsent(),
+		"visibility":            !before.Visibility.IsAbsent() || !after.Visibility.Value().Conditions.IsAbsent(),
 		"auth":                  !before.Auth.IsAbsent(),
 		"auth_scope":            !before.AuthScope.IsAbsent(),
 		"requires_capabilities": !before.RequiresCapabilities.IsAbsent(),
@@ -255,7 +380,7 @@ func replacedBounds(before *manifest.Unit, fields []string) []string {
 	}
 	var out []string
 	for _, name := range uncompared {
-		if declared[name] && slices.Contains(fields, name) {
+		if declared[name] && written(name) {
 			out = append(out, name)
 		}
 	}

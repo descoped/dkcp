@@ -421,7 +421,7 @@ All notable changes to this project are recorded here. The format follows
 - Composition fails closed, each case with its own code: an include cycle, a pin that does not match or cannot be
   read (the bytes are not parsed), a remote source that no loader accepts, a source outside the root, an entry that
   cannot be read, an unusable `as` prefix, a remote manifest that includes a local file, and a restricted unit
-  that would lose its manifest's `require_attestation` or get a wider set of attesters.
+  that would lose its manifest's `require_attestation` or get other attesters.
 - Composition limits: a chain of 5 includes, 50 include entries, 100,000 units, 1,000,000 relationships,
   references between units and aliases, 16 MiB in total, and an `as` prefix of at most 64 characters.
 - Composition warnings: a collision between two includes, an override that makes a unit more permissive or
@@ -433,8 +433,8 @@ All notable changes to this project are recorded here. The format follows
   least one include may leave out `units`; an override or exclude target is reported as unknown only when no
   include can supply it (an include without a prefix can supply a prefixed id).
 - `diag.Diagnostic.Source` names the file a diagnostic is about when a result covers more than one file.
-- Proposed composition cases (`conformance/proposed/composition/`, 53 cases, a family the upstream suite does not
-  have), run by the conformance tests; findings K1 to K20 in `docs/spec-findings.md`.
+- Proposed composition cases (`conformance/proposed/composition/`, 68 cases, a family the upstream suite does not
+  have), run by the conformance tests; findings K1 to K25 in `docs/spec-findings.md`.
 - `compose`: the composed manifest carries a computed root hint of the composing manifest (`unit_count`,
   `total_token_estimate`, `has_summaries`, `has_chunks`) only when it holds for the composed units. A value that
   does not hold is left out and named in the `composition_root_not_carried` warning.
@@ -449,9 +449,32 @@ All notable changes to this project are recorded here. The format follows
 - `compose`: an alias that two manifests of a composition use is reported (`composition_alias_collision`).
 - `compose`: two relationships with the same `from`, `to` and `type` and different other fields are both kept.
 - `compose`: `composition_override_widens` also reports a removed entry of a strict `not_for`, a higher age limit in
-  `freshness_policy`, and a replaced `content_hash` or `validated`. An override of `temporal`, `validated`,
-  `freshness_policy` or `visibility` with a value that cannot be read replaces the unit's own, and an unreadable
-  `temporal` block at the root of an included manifest limits its units in the composed manifest too.
+  `freshness_policy`, and a replaced `content_hash` or `validated`. An unreadable `temporal` block at the root of an
+  included manifest limits its units in the composed manifest too.
+- `compose`: a composed unit has the sensitivity under a ceiling that it has in its own manifest (finding K21). A root
+  `visibility` default no longer makes a unit that states `sensitivity: restricted` public, a root
+  `compliance.sensitivity` no longer raises one, and a sensitivity that cannot be read stays above every ceiling. This
+  changes what `query` and `dkcp render` give for a composed manifest.
+- `compose`: the root of an included manifest also speaks for the units it passes on from its own includes (finding
+  K22), so a `require_attestation` or a `trust.audit` in the middle of a chain is no longer lost without a report.
+  `Provenance.Through` names the manifests a unit passed through.
+- `compose`: for a restricted unit, `trusted_providers`, `attestation_url` and `attestation_jwks` must be the same in the
+  included and the composing manifest; otherwise the composition fails with `composition_attestation_lost`. A shorter
+  list of providers was accepted before.
+  This holds also when the included manifest states these fields without `require_attestation`.
+- `compose`: `composition_override_widens` also reports a `visibility` block that lowers the ceiling or has conditions, a
+  removed or changed `temporal.superseded_by`, a weaker `freshness_policy.on_stale`, a reader added to `audience`, a
+  `kind` that is invoked made one that is read, and `deprecated` switched off (finding K23).
+- `compose`: an override that writes a limit with a value that cannot be read is the error `composition_entry_malformed`
+  (finding K24). So is a unit, or a list of units, that cannot be read (finding K25). Unreadable `relationships` are
+  named in a warning.
+- `compose`: `external_depends_on` written by an override of an included manifest is dropped with a warning, as that of
+  an included unit is. The rewritten path of `./a:b.md` keeps its `./`, and the path of a remote unit that is no URL
+  reference is encoded into the URL.
+- `compose`: the work of the overrides is linear in the size of the manifests, and a cancelled run ends inside the loops.
+  A file of 1 MB with 41,000 overrides of one unit took 21 seconds.
+- `manifest`: `Manifest.WithRootDefaults` writes the root defaults of a manifest onto a unit that is moved to another
+  one, and `Unit.UnreadableFields` names the fields of a unit that cannot be read in full.
 - `diag`: the composition codes are in `diag/codes_composition.go`.
 - `governance`: `Check` returns a `Checked` value, and `Evaluate`, `EvaluateWithGrants` and `CheckPlaybook` take it.
   Declarations that were not checked give no authority (`authority_declarations_not_checked`). An error anywhere in

@@ -63,6 +63,8 @@ type outcome struct {
 	// so that the waiver never hides a difference without a trace.
 	waived []string
 	detail string
+	// departs is the _departs key of a composition case.
+	departs bool
 	// open is the _open key of the expected file.
 	open bool
 }

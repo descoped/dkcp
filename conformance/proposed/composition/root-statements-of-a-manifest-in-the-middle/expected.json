@@ -1,0 +1,14 @@
+{
+  "valid": true,
+  "codes": [
+    "composition_root_not_carried"
+  ],
+  "_finding": [
+    "K22"
+  ],
+  "_spec": [
+    "RFC-0014:81"
+  ],
+  "_open": true,
+  "_note": "As root-statements-not-carried, for a manifest that declares no unit and passes one on."
+}

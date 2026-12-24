@@ -1,0 +1,17 @@
+{
+  "valid": true,
+  "values": {
+    "units.0.external_depends_on": null
+  },
+  "codes": [
+    "composition_external_dropped"
+  ],
+  "_finding": [
+    "K7"
+  ],
+  "_spec": [
+    "RFC-0014:81"
+  ],
+  "_open": true,
+  "_note": "The override in middle.yaml names an entry of the manifests block of middle.yaml. That block is not carried, and the same id names another manifest in knowledge.yaml. Proposed: dropped with a warning, as for the external_depends_on of an included unit."
+}

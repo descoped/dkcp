@@ -27,7 +27,8 @@
     "K3"
   ],
   "_spec": [
-    "SPEC.md:1709-1719"
+    "SPEC.md:1709-1719",
+    "RFC-0023:372-373"
   ],
   "_open": true,
   "_note": "An alias is unique \"after composition resolution\" and takes no prefix. Proposed: the composition reports the collision with both files, and the alias stays on both units. A lookup of login finds one:x, the first declared in the composed manifest: for an alias the earlier include wins. The validator reports the collision of the composed manifest as well."

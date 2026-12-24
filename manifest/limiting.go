@@ -421,6 +421,9 @@ func SensitivityRank(level string) (rank int, ok bool) {
 // stricter than EffectiveSensitivity, which gives an unreadable value as
 // restricted: under a ceiling of restricted that would return the unit.
 //
+// A root default that WithRootDefaults wrote onto the unit is read as the
+// root default it is, not as a statement of the unit.
+//
 // The two functions answer two questions and both are right for theirs.
 // EffectiveSensitivity is the label of the unit: what to show, and what to
 // gate one unit on, where restricted is the strictest answer there is.
@@ -442,7 +445,13 @@ var sensitivityLevels = [...]string{SensitivityPublic, SensitivityInternal, Sens
 const unknownRank = -1
 
 func (m *Manifest) ceilingRank(u *Unit) int {
-	if !u.Visibility.IsAbsent() {
+	// The root blocks, which a unit that was moved to another manifest
+	// carries with it (WithRootDefaults).
+	rootVisibility, underRoot := m.Visibility, u.Visibility.IsAbsent()
+	if u.inheritsVisibility() {
+		rootVisibility, underRoot = u.Visibility, true
+	}
+	if !underRoot {
 		if rank, written := visibilityDefaultRank(u.Visibility); written {
 			return rank
 		}
@@ -454,7 +463,7 @@ func (m *Manifest) ceilingRank(u *Unit) int {
 		if !ok {
 			return unknownRank
 		}
-		if rank, written := levelRank(block.Sensitivity); written {
+		if rank, written := levelRank(block.Sensitivity); written && !u.inheritsSensitivity() {
 			if flatWritten {
 				rank = stricterRank(flat, rank)
 			}
@@ -462,8 +471,8 @@ func (m *Manifest) ceilingRank(u *Unit) int {
 		}
 	}
 
-	if u.Visibility.IsAbsent() {
-		if root, written := visibilityDefaultRank(m.Visibility); written {
+	if underRoot {
+		if root, written := visibilityDefaultRank(rootVisibility); written {
 			if flatWritten {
 				return stricterRank(flat, root)
 			}
@@ -472,6 +481,10 @@ func (m *Manifest) ceilingRank(u *Unit) int {
 	}
 	if flatWritten {
 		return flat
+	}
+	if u.inheritsSensitivity() {
+		rank, _ := levelRank(u.Compliance.Value().Sensitivity)
+		return rank
 	}
 	if m.Compliance.IsInvalid() {
 		return unknownRank

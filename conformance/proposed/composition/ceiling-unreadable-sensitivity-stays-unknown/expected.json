@@ -1,0 +1,13 @@
+{
+  "ceiling": {
+    "alpha": null
+  },
+  "_finding": [
+    "K21"
+  ],
+  "_spec": [
+    "SPEC.md:3102-3112"
+  ],
+  "_open": true,
+  "_note": "The root compliance of base.yaml is not in the vocabulary, so the sensitivity of alpha is unknown there and no ceiling admits it. Proposed: it stays unknown in the composed manifest. It does not become a known restricted, which a ceiling of restricted admits, and it does not take the default of the composing manifest."
+}

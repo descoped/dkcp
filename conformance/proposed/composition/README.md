@@ -3,7 +3,7 @@
 Cases for manifest composition, SPEC §3.11: the resolution order, the `as` prefix, overrides, excludes, include
 integrity, cycles and limits. Upstream's suite has none
 ([finding K1](../../../docs/spec-findings.md)). Each case pins one rule: either the text of the specification, or
-the resolution of a finding K1 to K20 in [`docs/spec-findings.md`](../../../docs/spec-findings.md) where the text
+the resolution of a finding K1 to K25 in [`docs/spec-findings.md`](../../../docs/spec-findings.md) where the text
 is silent or says two things.
 
 Every expected value was derived by hand from the rule the case names. No KCP implementation produced any of them.
@@ -53,11 +53,13 @@ The third group is for composition.
 | `options` | What the consumer is asked to do beyond the default. `keep_failed_includes_as_pointers: true`: go on past a failed include when that is safe (finding K15). A runner that cannot do so skips the case. |
 | `includes` | Every include entry in the order of the resolution: `source` as written, and `integrity` (`verified`, `unverified`, `failed`). `pointer: true` on a failed entry: the composition went on, and no unit of the include is in the result. |
 | `codes` | The code of every error and every warning, of the composition and of the validation of the composed manifest, one entry per diagnostic, in any order. Info notices are not listed. |
+| `ceiling` | By unit id, the sensitivity that a sensitivity ceiling is compared with for the unit (`SPEC.md:3102-3116`), or `null` when it is unknown and no ceiling admits the unit. |
+| `_departs` | `true` when the text of the specification settles the outcome and the case proposes another one on purpose; `_note` has the reason. Such a case is no open question and is counted apart. |
 | `cycle` | The members of the include cycle, in the order the error names them. |
 | `_finding` | The findings the case pins. Every case names at least one. |
 | `_spec` | The lines the case rests on, as `SPEC.md:n` or `RFC-nnnn:n`, at tag `v0.34.0`. |
 
-Keys that start with `_` are for readers. A runner ignores them, except `_open`.
+Keys that start with `_` are for readers. A runner ignores them, except `_open` and `_departs`.
 
 ## What a runner does
 
@@ -120,8 +122,8 @@ signature of an included manifest.
 | `integrity-signer-not-checked` | K14 | yes | Every declared pin must hold; a pin that was not checked leaves the include unverified |
 | `integrity-one-pin-fails` | K14, K15 | yes | One pin that does not hold is enough to fail |
 | `integrity-unreadable-pin-fails` | K14 | yes | A pin that is written and cannot be read is failed, not absent |
-| `integrity-hash-mismatch-fails` | K15 | yes | A failed include fails the composition |
-| `integrity-failed-include-kept-as-pointer` | K15 | yes | With the option to go on: the include entry is the pointer, the bytes are not parsed, no unit is in the result |
+| `integrity-hash-mismatch-fails` | K15 | departs | A failed include fails the composition |
+| `integrity-failed-include-kept-as-pointer` | K15 | departs | With the option to go on: the include entry is the pointer, the bytes are not parsed, no unit is in the result |
 | `integrity-failed-include-not-kept-without-prefix` | K15 | yes | With the same option: a failed include that could have replaced an earlier unit still fails the composition |
 | `integrity-no-pin-unverified` | K16 | | No pin: unverified, and the units are in the result |
 | `integrity-weakest-along-the-chain` | K16 | yes | A unit has the weakest state of the includes it passed through |
@@ -129,7 +131,22 @@ signature of an included manifest.
 | `includes-only-no-local-units` | K18 | yes | A manifest that only composes needs no units of its own |
 | `root-hints-recomputed` | K19 | yes | A computed root hint that does not hold for the composed units is not carried, and is named |
 | `root-hints-that-hold-are-kept` | K19 | yes | A computed root hint that holds is carried |
+| `ceiling-stated-sensitivity-before-root-visibility` | K21 | yes | A root `visibility` default does not lower a sensitivity the unit states |
+| `ceiling-stated-sensitivity-before-root-compliance` | K21 | yes | A root `compliance.sensitivity` does not raise one |
+| `ceiling-unreadable-sensitivity-stays-unknown` | K21 | yes | A sensitivity that cannot be read is above every ceiling after composition too |
+| `attestation-required-by-a-manifest-in-the-middle` | K22 | yes | A requirement speaks for the units a manifest passes on |
+| `root-statements-of-a-manifest-in-the-middle` | K22 | yes | The same for the statements that are only reported |
+| `attestation-other-providers-refused` | K22 | yes | Two lists of trusted providers that differ |
+| `attestation-other-key-set-refused` | K22 | yes | Two trust anchors for one attestation URL |
+| `attestation-same-statement-kept` | K22 | yes | The same providers in another order are the same statement |
+| `override-visibility-lowers-the-ceiling` | K23 | yes | A `visibility` block on an override that lowers the ceiling is reported |
+| `override-removes-a-successor` | K23, K8 | yes | An override that makes a superseded unit selectable again is reported |
+| `override-with-an-unreadable-limit-refused` | K24 | yes | A limit on an override that cannot be read is an error |
+| `override-with-an-unreadable-description-ignored` | K24 | yes | A describing field that cannot be read counts as not written |
+| `unit-that-is-no-mapping-refused` | K25 | yes | A unit that cannot be read fails the composition |
+| `external-dependency-of-an-override-dropped` | K7 | yes | `external_depends_on` written by an override of an included manifest |
+| `path-with-a-colon-stays-a-file` | K12 | yes | The rewritten path of `./a:b.md` keeps its `./` |
 | `included-manifest-with-yaml-directive` | V15 | | An included manifest may begin with `%YAML 1.2`; the pin covers the directive |
 
-`TestConformanceProposedComposition` in `conformance/composition_test.go` runs every case: 9 pass, 44 are open and
-agree with the code, none differs and none fails.
+`TestConformanceProposedComposition` in `conformance/composition_test.go` runs every case: 9 pass, 57 are open and
+agree with the code, 2 depart from the text and agree with the code, none differs and none fails.

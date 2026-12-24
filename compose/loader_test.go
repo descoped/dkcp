@@ -3,11 +3,13 @@ package compose
 import (
 	"context"
 	"errors"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
+	"testing/fstest"
 
 	"github.com/descoped/dkcp/diag"
 	"github.com/descoped/dkcp/document"
@@ -389,4 +391,33 @@ func (l failingLoader) Read(ctx context.Context, id Identity) ([]byte, error) {
 		return nil, &LoadError{}
 	}
 	return l.memLoader.Read(ctx, id)
+}
+
+// growingFile is a file that is longer when it is read than Stat said.
+type growingFile struct {
+	fs.File
+	data strings.Reader
+}
+
+func (f *growingFile) Read(p []byte) (int, error) { return f.data.Read(p) }
+
+// Rule: a file that grows while it is read is refused when it passes the
+// limit, and is never cut short: the first part of a manifest is another
+// manifest.
+func TestFileThatGrowsWhileItIsRead(t *testing.T) {
+	small, err := fstest.MapFS{"a.yaml": {Data: []byte("project: p\n")}}.Open("a.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	l := NewRootLoader(nil, document.Limits{MaxBytes: 100})
+	for size, refused := range map[int]bool{100: false, 101: true, 5000: true} {
+		data, err := l.readOpen(&growingFile{File: small, data: *strings.NewReader(strings.Repeat("x", size))}, "a.yaml")
+		var le *LoadError
+		if refused && (!errors.As(err, &le) || le.Code != diag.TooLarge || data != nil) {
+			t.Errorf("%d bytes: %d read, %v", size, len(data), err)
+		}
+		if !refused && (err != nil || len(data) != size) {
+			t.Errorf("%d bytes: %d read, %v", size, len(data), err)
+		}
+	}
 }

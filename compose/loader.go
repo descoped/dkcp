@@ -160,23 +160,29 @@ func (l *RootLoader) Read(ctx context.Context, id Identity) ([]byte, error) {
 	// The file is closed before Read returns, so a caller that removes the
 	// directory afterwards can do so on every system.
 	defer f.Close()
+	return l.readOpen(f, id.Name)
+}
+
+// readOpen reads an open file. It takes the interface so that a test can
+// give it a file that changes between Stat and the read.
+func (l *RootLoader) readOpen(f fs.File, name string) ([]byte, error) {
 	info, err := f.Stat()
 	if err != nil {
-		return nil, l.failure(err, id.Name)
+		return nil, l.failure(err, name)
 	}
 	if !info.Mode().IsRegular() {
-		return nil, &LoadError{Code: diag.CompositionSourceUnreadable, Ref: id.Name, Detail: "the source is not a regular file"}
+		return nil, &LoadError{Code: diag.CompositionSourceUnreadable, Ref: name, Detail: "the source is not a regular file"}
 	}
 	if info.Size() > int64(l.maxBytes) {
-		return nil, l.tooLarge(id.Name)
+		return nil, l.tooLarge(name)
 	}
 	// The size can change after Stat, so the read itself is bounded too.
 	data, err := io.ReadAll(io.LimitReader(f, int64(l.maxBytes)+1))
 	if err != nil {
-		return nil, l.failure(err, id.Name)
+		return nil, l.failure(err, name)
 	}
 	if len(data) > l.maxBytes {
-		return nil, l.tooLarge(id.Name)
+		return nil, l.tooLarge(name)
 	}
 	return data, nil
 }

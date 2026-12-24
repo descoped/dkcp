@@ -1,0 +1,11 @@
+{
+  "error": "composition_entry_malformed",
+  "_finding": [
+    "K24"
+  ],
+  "_spec": [
+    "SPEC.md:1253"
+  ],
+  "_open": true,
+  "_note": "requires_capabilities is a list, and the override has text. The author meant a limit. Left out, alpha has none and nothing says so; read as the strictest value, it is not what the author wrote. Proposed: an error, as for an override without an id (K17)."
+}

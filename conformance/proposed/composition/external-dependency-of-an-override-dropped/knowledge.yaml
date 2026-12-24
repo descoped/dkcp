@@ -1,0 +1,8 @@
+kcp_version: "0.34"
+project: root
+manifests:
+  - id: platform
+    url: "https://other.example.com/knowledge.yaml"
+composition:
+  includes:
+    - source: middle.yaml

@@ -134,6 +134,8 @@ type optional interface {
 	// replace makes the field hold v at the position it already has.
 	replace(v reflect.Value)
 	absent() bool
+	// lost is the number of list entries that were left out.
+	lost() int
 }
 
 func (o *Opt[T]) elemType() reflect.Type { return reflect.TypeFor[T]() }
@@ -166,6 +168,8 @@ func (o *Opt[T]) replace(v reflect.Value) {
 }
 
 func (o *Opt[T]) absent() bool { return o.box == nil }
+
+func (o *Opt[T]) lost() int { return o.Dropped() }
 
 // firstSet returns a when it is set and b otherwise. It is the rule for a
 // unit field that falls back to a root default.
