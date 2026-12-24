@@ -2,11 +2,11 @@ package cli
 
 import (
 	"encoding/json"
+	"slices"
 	"strings"
 	"testing"
 
-	"github.com/descoped/dkcp/cmd/dkcp/internal/catalog"
-	"github.com/descoped/dkcp/diag"
+	"github.com/descoped/dkcp/governance"
 )
 
 // authorityManifest has a unit that is not governed, a skill bound by two
@@ -173,28 +173,76 @@ func TestAuthorityVerdict(t *testing.T) {
 	}
 }
 
-// Rule: a manifest that includes others is reported on its own and says so,
-// with the code dkcp query uses. A unit that an include may supply is not
-// known to be missing.
+// Rule: the report is on the composed manifest. An included unit is there
+// with the manifest that declares it, the root's ceiling holds for it, and
+// its grant does not count, neither for itself nor for a step that uses it.
 func TestAuthorityComposition(t *testing.T) {
 	project(t)
-	writeFile(t, "knowledge.yaml", authorityManifest+"composition:\n  includes:\n    - source: other.yaml\n")
+	const included = `kcp_version: "0.34"
+project: other
+version: 1.0.0
+units:
+  - id: ship
+    path: SHIP.md
+    intent: How to ship
+    scope: global
+    audience: [agent]
+    kind: skill
+    load_eligible: true
+    action_scope:
+      tools: [git]
+`
+	const user = `  - id: use-ship
+    path: USE.md
+    intent: Ship by the shared skill
+    scope: global
+    audience: [agent]
+    kind: playbook
+    load_eligible: true
+    action_scope:
+      tools: [git]
+    steps:
+      - id: one
+        uses: lib:ship
+`
+	const block = "composition:\n  includes:\n    - source: other.yaml\n      as: lib\n"
+	writeFile(t, "other.yaml", included)
+	writeFile(t, "knowledge.yaml", authorityManifest+user+block)
 	doc, code := reportOf(t)
-	warned := 0
-	for _, d := range doc.Diagnostics {
-		if d.Code == catalog.CodeCompositionNotResolved && d.Severity == diag.SeverityWarning {
-			warned++
+	units := map[string]authorityUnit{}
+	for _, u := range doc.Units {
+		units[u.ID] = u
+	}
+	ship, use := units["lib:ship"], units["use-ship"]
+	if code != ExitOK || len(doc.Units) != 4 {
+		t.Fatalf("exit %d, %d units: %+v", code, len(doc.Units), doc.Units)
+	}
+	if ship.IncludedFrom != "other.yaml" || ship.Eligible == nil || *ship.Eligible || !slices.Contains(ship.Refusals, "unit_include_grant") {
+		t.Errorf("the included skill: %+v", ship)
+	}
+	if use.IncludedFrom != "" || use.Eligible == nil || *use.Eligible || !slices.Contains(use.Refusals, governance.CodeStepTargetComposed) {
+		t.Errorf("the playbook that uses it: %+v", use)
+	}
+	if ship.Status != units["deploy"].Status {
+		t.Errorf("the ceiling of the root gives %q to the included unit and %q to its own", ship.Status, units["deploy"].Status)
+	}
+	if _, out, _ := run(t, "authority", "--unit", "lib:ship"); !strings.Contains(out, "included from:") || !strings.Contains(out, "not granted [unit_include_grant]") {
+		t.Errorf("as text: %s", out)
+	}
+
+	// No composition, no report. Whether that is a "no" depends on the cause.
+	for _, tc := range []struct {
+		name, block string
+		exit        int
+		code        string
+	}{
+		{"an include that is not there", "composition:\n  includes:\n    - source: gone.yaml\n", ExitUsage, "composition_source_not_found"},
+		{"a hash that does not match", "composition:\n  includes:\n    - source: other.yaml\n      integrity: {manifest_hash: {algorithm: sha256, value: \"" + strings.Repeat("0", 64) + "\"}}\n", ExitFindings, "composition_integrity_failed"},
+	} {
+		writeFile(t, "knowledge.yaml", authorityManifest+tc.block)
+		if code, out, errOut := run(t, "authority"); code != tc.exit || out != "" || !strings.HasSuffix(errOut, "["+tc.code+"]\n") {
+			t.Errorf("%s: exit %d, %q, %q", tc.name, code, out, errOut)
 		}
-	}
-	if code != ExitOK || warned != 1 || len(doc.Units) != 2 {
-		t.Errorf("exit %d, %d warnings, %d units", code, warned, len(doc.Units))
-	}
-	if _, _, errOut := run(t, "authority"); !strings.Contains(errOut, string(catalog.CodeCompositionNotResolved)) {
-		t.Errorf("standard error %q", errOut)
-	}
-	code, out, errOut := run(t, "authority", "--unit", "deploy", "--unit", "elsewhere")
-	if code != ExitUsage || out != "" || !strings.HasSuffix(errOut, "["+catalog.CodeCompositionNotResolved+"]\n") {
-		t.Errorf("a unit an include may supply: exit %d, %q, %q", code, out, errOut)
 	}
 }
 

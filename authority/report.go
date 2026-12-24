@@ -4,6 +4,7 @@ import (
 	"math"
 	"slices"
 
+	"github.com/descoped/dkcp/diag"
 	"github.com/descoped/dkcp/governance"
 	"github.com/descoped/dkcp/manifest"
 )
@@ -77,7 +78,8 @@ type UnitReport struct {
 	Spend *governance.Spend
 	// Governed is true for a skill or a playbook, the kinds that can be
 	// enacted. Refusals is then why the declarations do not allow that, for a
-	// playbook also what blocks its steps; it is empty when they do.
+	// playbook also what blocks its steps; it is empty when they do. The code
+	// for a unit of an included manifest is [diag.UnitIncludeGrant].
 	Governed bool
 	Refusals []governance.Code
 	// Steps is the number of steps and InlineSteps of those that name no
@@ -206,6 +208,10 @@ func (r *Reading) Unit(index int) UnitReport {
 		if out.Governed && code != "" && !slices.Contains(out.Refusals, code) {
 			out.Refusals = append(out.Refusals, code)
 		}
+	}
+	if r.included[u] {
+		// The code that the render and the server refuse such a unit with.
+		refuse(governance.Code(diag.UnitIncludeGrant))
 	}
 	refuse(unit.Refusal())
 	if u.Steps.IsAbsent() && unit.Kind != governance.KindPlaybook {

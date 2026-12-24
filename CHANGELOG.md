@@ -101,6 +101,12 @@ All notable changes to this project are recorded here. The format follows
   `envelope_changed`, `allowlist_changed`) and keeps serving the version it judged until a restart.
 - `dkcp mcp` does not resolve `manifests` yet. It serves the units of its manifest and reports
   `federation_not_resolved` at the start, as a warning of `list_manifests` and in the manifest index.
+- `validate`: a reference that an included manifest may supply, such as `uses: platform:ship`, is no longer an error or
+  a warning in the manifest that includes it. It is reported as not checked (`included_reference_unchecked`, info) and
+  checked in the composed manifest. Before, such a manifest was invalid for every command.
+- `dkcp authority` reports on the composed manifest, with `included_from` and the flag `--root` as `dkcp query`. The
+  grant of an included skill or playbook does not count (`unit_include_grant`), and no step can use one.
+  `authority.ReadComposed` takes which units are included.
 - `dkcp query` and `dkcp mcp` answer from the composed manifest: includes, prefixes, overrides and excludes apply. A
   composition that fails gives no answer: `dkcp mcp` does not start and `dkcp query` refuses, with the code of the
   composition error. New flag `--root` for both, as in `dkcp render`. The code `composition_not_resolved` is gone.
