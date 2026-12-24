@@ -15,7 +15,7 @@ beside it may. Tests, CI scripts and other programs match the code.
   in [`spec-findings.md`](spec-findings.md).
 - Two packages may use one word for the same thing; such a code is listed under each.
 
-757 codes in 20 packages.
+758 codes in 20 packages.
 
 ## Reading and validating a manifest
 
@@ -374,6 +374,7 @@ Why the directory tree that a manifest and its includes are read from cannot be 
 
 | Code | Severity | Meaning | See |
 |---|---|---|---|
+| `manifest_invalid` | - | A composed manifest with a validation error: the one that a manifest with an error has in every command. |  |
 | `manifest_outside_root` | - | The manifest is not in the directory --root names, nor in a directory below it. |  |
 
 ## Search terms

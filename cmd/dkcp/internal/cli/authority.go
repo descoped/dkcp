@@ -279,7 +279,7 @@ func runAuthority(app *App, flags *flag.FlagSet, args []string, now func() time.
 			resolved, failed := composed.Resolve(ctx, root, name, data, at)
 			if failed != nil {
 				exit := ExitUsage
-				if failed.Code == CodeManifestInvalid || composed.Forbids(failed.Code) {
+				if failed.Code == composed.CodeInvalid || composed.Forbids(failed.Code) {
 					exit = ExitFindings
 				}
 				return fail(refuse(exit, failed.Code, "the composition of %s cannot be used, so there is no report: %s", path, failed.Message))

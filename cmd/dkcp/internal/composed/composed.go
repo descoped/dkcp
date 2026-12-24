@@ -19,9 +19,9 @@ import (
 	"github.com/descoped/dkcp/validate"
 )
 
-// codeInvalid is the code of a composed manifest with a validation error: the
+// CodeInvalid is the code of a composed manifest with a validation error: the
 // one that a manifest with an error has in every command.
-const codeInvalid = "manifest_invalid"
+const CodeInvalid = "manifest_invalid"
 
 // Needed reports whether the manifest has a composition to resolve. A block
 // that cannot be read counts: resolving it gives the error.
@@ -68,7 +68,7 @@ func Resolve(ctx context.Context, root *os.Root, name string, data []byte, now t
 		return nil, failure("", ds)
 	}
 	if found := r.validate(now); diag.HasErrors(found) {
-		return nil, failure(codeInvalid, found)
+		return nil, failure(CodeInvalid, found)
 	}
 	return r, nil
 }

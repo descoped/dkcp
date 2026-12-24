@@ -29,6 +29,11 @@ include, no network. The manifest is always a file: this command does not
 read standard input, because unit paths are relative to where the manifest
 is.
 
+A manifest that includes others is judged as written, not composed. A
+reference that an include may supply is reported as not checked
+(included_reference_unchecked), so a misspelled one shows only in a command
+that composes the manifest, such as "dkcp query" or "dkcp render".
+
 Text output is one line for each diagnostic, in the form editors and CI
 annotate, and then one summary line:
 

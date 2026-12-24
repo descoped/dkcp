@@ -309,7 +309,7 @@ func (c *Catalog) compose(ctx context.Context, full string, data []byte, now tim
 		return err
 	}
 	if failed != nil {
-		if failed.Code == CodeManifestInvalid {
+		if failed.Code == composed.CodeInvalid {
 			return invalid(failed.Diagnostics)
 		}
 		return uncomposed(failed)

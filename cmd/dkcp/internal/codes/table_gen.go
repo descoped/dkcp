@@ -851,6 +851,8 @@ var table = []Entry{
 		Text: "The file or the environment variable that holds the bearer token cannot be read, is too large, or is empty."},
 	{Code: "bearer_token_file_permissive", Package: "cmd/dkcp/internal/cli", Name: "CodeTokenFilePermissive", Severity: "warning",
 		Text: "The bearer token file can be read by other users. Checked on Unix only, as for a private key file."},
+	{Code: "manifest_invalid", Package: "cmd/dkcp/internal/composed", Name: "CodeInvalid",
+		Text: "A composed manifest with a validation error: the one that a manifest with an error has in every command."},
 	{Code: "manifest_outside_root", Package: "cmd/dkcp/internal/composed", Name: "CodeManifestOutsideRoot",
 		Text: "The manifest is not in the directory --root names, nor in a directory below it."},
 	{Code: "no_search_term", Package: "cmd/dkcp/internal/terms", Name: "CodeNoSearchTerm",

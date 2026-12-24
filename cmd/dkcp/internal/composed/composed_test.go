@@ -75,8 +75,8 @@ func TestFailureNamesTheFile(t *testing.T) {
 		composition, code, source string
 		line                      bool
 	}{
-		{"{includes: [{source: ../lib/knowledge.yaml}]}", codeInvalid, "../lib/knowledge.yaml", true},
-		{"{includes: [{source: ../lib/knowledge.yaml}], overrides: [{id: other, intent: \"Changed?\"}]}", codeInvalid, "../lib/knowledge.yaml", false},
+		{"{includes: [{source: ../lib/knowledge.yaml}]}", CodeInvalid, "../lib/knowledge.yaml", true},
+		{"{includes: [{source: ../lib/knowledge.yaml}], overrides: [{id: other, intent: \"Changed?\"}]}", CodeInvalid, "../lib/knowledge.yaml", false},
 		{"{includes: [{source: ../broken/list.yaml}]}", string(diag.CompositionSourceInvalid), "", true},
 		{"{includes: [{source: ../none.yaml}]}", string(diag.CompositionSourceNotFound), "", true},
 	} {

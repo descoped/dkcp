@@ -372,6 +372,8 @@ type includes struct {
 func includesOf(m *manifest.Manifest) includes {
 	out := includes{prefixes: map[string]bool{}}
 	for _, include := range m.Composition.Value().Includes.Value() {
+		// A prefix that cannot be read is "", so nothing is said to be
+		// unknown because of it. The composition refuses such an entry.
 		prefix := include.As.Value()
 		out.flat = out.flat || prefix == ""
 		out.prefixes[prefix] = true

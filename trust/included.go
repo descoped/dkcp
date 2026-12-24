@@ -64,8 +64,11 @@ func (d Decision) IncludedRefusal(u *manifest.Unit, verified bool) (code, detail
 			if d.Tier == TierTrusted {
 				return code, "the manifest that declares the unit was included without a verified manifest_hash"
 			}
+		case CodeUnitMissing:
+			return code, "no unit was given"
 		default:
-			return code, "a unit of this kind is never served from an included manifest"
+			_, detail, _ := kindRule(u)
+			return code, detail
 		}
 	}
 	return "", ""
