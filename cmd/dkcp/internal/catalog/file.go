@@ -9,6 +9,8 @@ import (
 	"os"
 	"path/filepath"
 	"sync"
+
+	"github.com/descoped/dkcp/internal/rootfs"
 )
 
 var (
@@ -20,7 +22,7 @@ var (
 // limit bytes without reading it in full. The file information is that of the
 // file the bytes came from.
 func readFile(root *os.Root, name string, limit int64) ([]byte, fs.FileInfo, error) {
-	f, err := openRead(root, name)
+	f, err := rootfs.OpenRead(root, name)
 	if err != nil {
 		return nil, nil, err
 	}
