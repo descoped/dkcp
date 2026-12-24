@@ -29,8 +29,8 @@ var visibleUnits = []string{
 
 // hiddenUnits are the ways a unit is hidden under --agent-only,
 // --sensitivity-max internal and --no-deprecated. Each would change a search
-// if the query engine saw it: it matches every term, is small, and is the
-// successor and the dependency of nothing a client is shown.
+// if the query engine saw it: it matches every term, stands first, is small,
+// and so takes a place under a limit and tokens under a budget.
 var hiddenUnits = map[string]string{
 	"by audience": unitYAML("m-"+marker, "m.md", "audience: [human]", "sensitivity: public",
 		"aliases: [alias-"+marker+"]", "triggers: [handbook, "+marker+"]", "hints: {token_estimate: 1}"),
@@ -176,7 +176,7 @@ var probes = [][2]string{
 	{"tools/call", `"name":"search_knowledge","arguments":{"query":"%[2]s","limit":0,"include_all_temporal":true,"exclude_deprecated":false}`},
 	{"tools/call", `"name":"search_knowledge","arguments":{"terms":["%[2]s","%[3]s","what"],"limit":0}`},
 	{"tools/call", `"name":"search_knowledge","arguments":{"query":"handbook","limit":1}`},
-	{"tools/call", `"name":"search_knowledge","arguments":{"query":"handbook","max_token_budget":41}`},
+	{"tools/call", `"name":"search_knowledge","arguments":{"query":"handbook","max_token_budget":40}`},
 	{"tools/call", `"name":"search_knowledge","arguments":{"query":"","audience":"human","limit":0}`},
 	{"tools/call", `"name":"list_manifests","arguments":{}`},
 	{"tools/call", `"name":"%[2]s","arguments":{"unit_id":"%[2]s"}`},
@@ -200,7 +200,7 @@ func TestHiddenUnitIsAUnitThatDoesNotExist(t *testing.T) {
 
 	for name, hidden := range hiddenUnits {
 		t.Run(name, func(t *testing.T) {
-			with := serve(t, visible[0], hidden, visible[1])
+			with := serve(t, hidden, visible[0], visible[1])
 			without := serve(t, visible...)
 			for _, protocol := range []string{"2025-06-18", "2026-07-28"} {
 				a, b := openRaw(t, with), openRaw(t, without)
