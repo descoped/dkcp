@@ -58,6 +58,10 @@ func assertsServing(m *manifest.Manifest) bool {
 // shownURL gives a URL for a message: the scheme, the host, the port and the path, in quotes. C22 requires the
 // text to name the retrieval URL. Credentials, the query and the fragment are left out, because each can hold a
 // secret and none has a part in the comparison. A text whose host cannot be told is not shown at all.
+//
+// The credentials end where a client ends them: at the last "@" before the first "/", "?" or "#". An "@" in the
+// path is part of the path, as in "/gh/acme/kcp@1.0/knowledge.yaml". onHost is stricter, because nobody has
+// connected to the refused text it reads.
 func shownURL(raw string) string {
 	const unreadable = "a URL that cannot be read"
 	i := schemeEnd(raw)

@@ -125,8 +125,8 @@ func originProblem(value string) string {
 			"without the port", onHost(value), port, scheme)
 	case normal != value:
 		return "the origin" + onHost(value) + " is not in normal form, and a scope is compared with it as text: give " +
-			"the host in lower case and the path, with no scheme, no credentials, no .git suffix, no slash at the " +
-			"end and no escape that is not needed"
+			"the host in lower case or an address in its canonical text, and the path, with no scheme, no credentials, " +
+			"no .git suffix, no slash at the end and no escape that is not needed"
 	}
 	return ""
 }

@@ -1118,3 +1118,36 @@ func TestReviewModelServingURL(t *testing.T) {
 		t.Errorf("only %d matches", matches)
 	}
 }
+
+// TestReviewSecretsAreNotRepeated: a password at any place before the host, with any character in or after it, is
+// in no text about a refused remote or origin. The generated texts are broken in many ways, so that where the
+// credentials end is often a guess. A retrieval URL is read as the client that fetched it reads it, so there the
+// password is hidden when the credentials are in the authority.
+func TestReviewSecretsAreNotRepeated(t *testing.T) {
+	r := rand.New(rand.NewPCG(11, 12))
+	pick := func(s ...string) string { return s[r.IntN(len(s))] }
+	refused := 0
+	for range 40000 {
+		scheme := pick("https://", "http://", "ssh://", "git://", "https:/", "https:", "ftp://", "")
+		text := scheme + pick("bot:", "", "a@b:") + "s3cr" + pick("", "%40", "/", "?", "#", "@", ":", "[", "\\", " ") + "s3cr" + "@" +
+			pick("github.com", "GitHub.com", "127.1", "[::1]", "h:x") + pick("/Acme/lib", "/Acme/../lib", "/Acme/", ":Acme/lib", "/a@b", "/%zz", "?x", "")
+		for _, o := range []Origin{OriginOf(text, EvidenceDerived), asserted(text)} {
+			if d := Decide(Input{Manifest: []byte(plain), Envelope: NoEnvelope(), Origin: o}); d.HasReason(ReasonOriginNotNormalized) {
+				refused++
+				if shown := fmt.Sprintf("%+v", d); strings.Contains(strings.ToLower(shown), "s3cr") {
+					t.Fatalf("%q: %s", text, shown)
+				}
+			}
+		}
+		_, rest, _ := strings.Cut(text, "://")
+		if end := strings.IndexAny(rest, "/?#"); end >= 0 {
+			rest = rest[:end]
+		}
+		if shown := shownURL(text); strings.Contains(rest, "@") && strings.Contains(strings.ToLower(shown), "s3cr") {
+			t.Fatalf("the retrieval URL %q is shown as %s", text, shown)
+		}
+	}
+	if refused < 20000 {
+		t.Errorf("only %d refused texts", refused)
+	}
+}
