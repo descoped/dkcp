@@ -3,7 +3,7 @@
 Found while implementing the allowlist, the trust tier and the serving decision from `SPEC.md` §16.2, §16.2a,
 §16.2b, §16.3, §3.12 and §4.21.2, RFC-0018 §4.1 and §9, RFC-0019, RFC-0032 §5 and RFC-0033 §5 to §8, at tag
 `v0.34.0`. The findings are in the register, [`../spec-findings.md`](../spec-findings.md), section 5, as the table
-"Trust tier and serving: TR1 to TR23". This file keeps the full evidence for each.
+"Trust tier and serving: TR1 to TR29". This file keeps the full evidence for each.
 
 Line numbers are those of the tag. `RFC-0018`, `RFC-0032` and `RFC-0033` are the files
 `RFC-0018-Trusted-Render-Pipeline.md`, `RFC-0032-Signature-Envelope-and-Algorithm-Registry.md` and
@@ -43,11 +43,17 @@ and most of the MUSTs of these sections have no fixture.
 | TR21 | A home directory in an ssh remote is a second name for a repository | silent | adds to TR6 |
 | TR22 | A unit whose `path` is the manifest or its envelope | silent | new |
 | TR23 | A pin made by an entry that has no `key_id` to name | silent | adds to TR1 |
+| TR24 | A rollback history named by `key_id`, which is not signed | silent | adds to T3 |
+| TR25 | The record of two maxima is a manifest that never existed | correction | corrects T3 |
+| TR26 | Several valid signatures, and a history for one of them | silent | adds to T3, TR3 |
+| TR27 | Several manifests from one origin with one key | silent | adds to T3 |
+| TR28 | A `version` or `updated` that cannot be compared | silent | adds to T3 |
+| TR29 | What a comparison of versions and dates does not see | limit | adds to T3 |
 | — | Raw bytes; a hint for the two usual causes of a failed signature | confirmed by tests | confirms T1, T2, R6 and SG1 |
-| — | Expiry and revocation as opt-in policy | implemented | implements two of the three parts of T3 |
+| — | Expiry, revocation and the rollback check as opt-in policy | implemented | implements the three parts of T3 |
 
 Proposed cases for the findings are in `conformance/proposed/vectors/trust/`: 44 cases in the layout of the
-serving fixtures, run by `TestConformanceProposedTrust`, and three vector files for pure functions (165 vectors),
+serving fixtures, run by `TestConformanceProposedTrust`, and vector files for pure functions,
 run by the tests in `trust/vectors_test.go`. T4 (content hash), T6 and T7 (federation) and T8 (attestation) are outside this
 package, except that the serving decision uses the `integrity` package and adds one point to T4 (below).
 
@@ -688,7 +694,7 @@ below `trusted`), C17 and C21 (composition and governance tiers). They belong to
 
 ## T3: what is implemented
 
-Two of the three checks T3 proposes exist as consumer options, off by default, so the default tier is upstream's:
+The three checks T3 proposes exist as consumer options, off by default, so the default tier is upstream's:
 
 - `Options.CapExpired` with `Input.Now`: a root `temporal.valid_until` before that day, or one that cannot be
   read, caps `trusted` at `known` (`manifest_expired`). The time is an input; the package reads no clock.
@@ -703,9 +709,33 @@ Two of the three checks T3 proposes exist as consumer options, off by default, s
   refuse every manifest signed during a key rotation, and whoever delivers the files can remove the revoked
   signature anyway. An entry that names no key, or whose public key is in no registered encoding, refuses every
   decision (`revoked_key_invalid`): it would match nothing, and the key it was meant for would stay accepted.
-- **Not implemented:** the rollback check (`rollback_suspected`). It needs state: the last `version` and `updated`
-  seen for an origin and a key. A pure function cannot hold it. It belongs to the command, which can keep it in
-  its database and pass the last seen values in.
+- `Options.CheckRollback` with `Input.Seen`: a manifest that is older than the last one seen is `failed`
+  (`rollback_suspected`). The comparison is `Seen.Compare`, what to remember is `Seen.Next`, and
+  `Decision.Histories` names what to look up. Vectors: `rollback.json`. The state itself is in the command
+  (`cmd/dkcp/internal/truststate`).
+
+### The evidence for TR24 to TR29
+
+- **TR24.** `SPEC.md:4584` calls `key_id` "a lookup hint only — not covered by the signature". A history under the
+  key id is a history that the attacker chooses. Test: `TestHistoryIdentity`.
+- **TR25.** `SPEC.md:207` tells the author to increment `version` when units change, and `SPEC.md:208` dates the last
+  change. Nothing ties their order together: a release that was prepared early and published late has a higher version
+  and an earlier date. Vectors: `higher-version-earlier-date`, `same-manifest-after-an-earlier-date`.
+- **TR26.** As TR3: whoever delivers the files can take a signature out of the envelope. Tests:
+  `TestDecideRollbackPerSignature`, `TestEverySignatureIsRemembered`.
+- **TR27.** The origin is the URL of a repository (`SPEC.md:4541-4543`); §1.2 allows a manifest in any directory. An
+  attacker who wants a new history needs a signature over another `project`, which only the holder of the key can
+  make. Test: `TestHistoryIdentity`.
+- **TR28.** The comparison in full: with a version in the history, the version decides; equal versions, and a history
+  without one, are decided by the date; a value that the history has and the manifest lacks counts as older. Once a
+  history has a version the pair only rises, so a replay has no detour through a manifest that lacks a value
+  (`TestSeenNeverGoesBack`, 5,000 random sequences). `rollback_suspected` is `failed` and not a cap at `known`
+  (open question 2 of proposal 17): at `known` an agent still gets the metadata of a manifest that the publisher has
+  replaced, and the case is one a person can settle with one command.
+- **TR29.** Equal version and date with other bytes could be told apart by a digest in the state. It would show that
+  the manifest differs and not which one is older, so an edit on the day of the release would be refused as often as a
+  replay. A new key starts a new history because the consumer cannot know that two keys are one publisher; the old
+  key must be revoked, which `RevokedKeys` does.
 
 ## One addition to T4
 

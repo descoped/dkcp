@@ -5,13 +5,9 @@ import (
 	"database/sql"
 	_ "embed"
 	"fmt"
-	"net/url"
-	"path/filepath"
-	"strconv"
 	"strings"
-	"time"
 
-	_ "modernc.org/sqlite" // the "sqlite" database/sql driver, pure Go
+	"github.com/descoped/dkcp/cmd/dkcp/internal/sqlitefile"
 )
 
 // SchemaVersion is the user_version this package writes, and the newest it
@@ -29,36 +25,15 @@ var schemaSQL string
 // file.
 func SchemaSQL() string { return schemaSQL }
 
-const driverName = "sqlite"
+const driverName = sqlitefile.Driver
 
-// dsn returns the database/sql data source name for the file at path. The
-// path is made absolute and percent-encoded, because in a "file:" name SQLite
-// reads "?" and "#" as the end of the path.
+// dsn is [sqlitefile.DSN] with the code of this package.
 func dsn(path string, params ...string) (string, error) {
-	abs, err := filepath.Abs(path)
+	name, err := sqlitefile.DSN(path, params...)
 	if err != nil {
 		return "", errorf(CodeConfigInvalid, err, "cannot resolve the path "+path)
 	}
-	return "file:" + uriPath(filepath.ToSlash(abs)) + "?" + strings.Join(params, "&"), nil
-}
-
-// uriPath returns the path part of a SQLite "file:" URI for an absolute path
-// with forward slashes. SQLite reads "/C:/dir" as drive C, and reads what
-// follows "file://" as a host name, so a Windows drive path gets a leading
-// slash and a network path ("//server/share") two more.
-func uriPath(slashed string) string {
-	switch {
-	case strings.HasPrefix(slashed, "//"):
-		slashed = "//" + slashed
-	case !strings.HasPrefix(slashed, "/"):
-		slashed = "/" + slashed
-	}
-	u := url.URL{Path: slashed}
-	return u.EscapedPath()
-}
-
-func busyParam(d time.Duration) string {
-	return "_pragma=busy_timeout(" + strconv.FormatInt(d.Milliseconds(), 10) + ")"
+	return name, nil
 }
 
 // queryer is the read side of *sql.DB and *sql.Tx.

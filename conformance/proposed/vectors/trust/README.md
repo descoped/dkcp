@@ -10,7 +10,7 @@ project proposes where the specification is silent. The findings are described i
 `TestConformanceProposedTrust` in `conformance/serving_test.go` runs every case with the code that runs upstream's
 serving cases, and asserts the number of cases and of open cases. `just conformance` runs it.
 
-The directory also holds three vector files for the pure functions these rules rest on, in the format of the other
+The directory also holds vector files for the pure functions these rules rest on, in the format of the other
 files of `conformance/proposed/vectors/`. The tests in `trust/vectors_test.go` read them and assert their counts.
 
 | File | Function | Finding | Vectors |
@@ -19,9 +19,15 @@ files of `conformance/proposed/vectors/`. The tests in `trust/vectors_test.go` r
 | `included-units.json` | what a unit of an included manifest may do (`trust.Decision.ForIncluded`) | MC9, RD4 | 14 |
 | `scope-matching.json` | whether a scope domain covers an origin (`trust.ScopeCovers`) | TR17 | 15 |
 | `serving-url-matching.json` | whether a retrieval URL is in `serving.manifest` (`trust.MatchServingURL`) | TR14 | 32 |
+| `rollback.json` | whether a manifest is older than the last one seen, and what to remember (`trust.Seen`) | T3, TR24 to TR29 | 38 |
 
 Each vector has a `basis`: `spec` when the expected value follows from the specification text, `proposed` when it
 decides a case the text does not cover.
+
+A vector of `rollback.json` has the memory of one history (`seen`), the `version` and `updated` of the manifest as they
+are written (`presented`), the answer (`recency`), the `tier` and `reasons` of a manifest that is trusted without the
+check, and the memory afterwards (`remembered`). An empty string is a field that is not written; null is no memory.
+`TestConformanceProposedRollbackVectors` in `trust/rollback_test.go` signs each manifest and runs `trust.Decide`.
 
 ## Format
 

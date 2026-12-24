@@ -1,6 +1,7 @@
 // Package usage is the usage log of dkcp: the local SQLite database that
 // SPEC.md §17 calls ~/.kcp/usage.db, in which a server records which units
-// were searched and read.
+// were searched and read, and in which dkcp render records its renders
+// ([RenderEvent]).
 //
 // The database file is the interface. Upstream's kcp stats and kcp-dashboard
 // read it, and three upstream programs write it, each with its own CREATE

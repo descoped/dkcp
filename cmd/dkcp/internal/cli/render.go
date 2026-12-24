@@ -2,18 +2,26 @@ package cli
 
 import (
 	"bytes"
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"flag"
 	"fmt"
 	"io/fs"
 	"os"
+	"path"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"github.com/descoped/dkcp/cmd/dkcp/internal/composed"
+	"github.com/descoped/dkcp/cmd/dkcp/internal/truststate"
+	"github.com/descoped/dkcp/cmd/dkcp/internal/usage"
 	"github.com/descoped/dkcp/compose"
 	"github.com/descoped/dkcp/diag"
 	"github.com/descoped/dkcp/integrity"
+	"github.com/descoped/dkcp/lint"
 	"github.com/descoped/dkcp/manifest"
 	"github.com/descoped/dkcp/render"
 	"github.com/descoped/dkcp/temporal"
@@ -40,6 +48,17 @@ allowlist and the origin:
                the origin is unknown: no key with a scope gives the tier
                trusted, and no scope can demand a signature.
 
+An older manifest with a valid signature still verifies. With --rollback-check
+the command remembers the version and the updated date of the newest signed
+manifest it accepted, for each origin, key and project, and refuses an older
+one (rollback_suspected). The memory is ~/.kcp/dkcp-trust-state.db, or the file
+that $DKCP_TRUST_STATE names; setting that variable turns the check on, here
+and in dkcp mcp. A signed manifest without --origin, or without a version and a
+date, cannot be checked and is not above the tier known. A state that cannot be
+read or written stops the command. When a publisher went back to an older
+manifest on purpose, --accept-rollback with the digest of that manifest sets
+the memory back to it.
+
 At the tier failed nothing is rendered and no file is written; a file that
 an earlier render wrote stays as it is. A unit has load_eligible: true only
 in a trusted manifest, and only when nothing speaks against it: its kind,
@@ -63,6 +82,13 @@ of an include without a verified pin is a pointer.
 The content of a unit with a content_hash is read to verify the hash. When the
 units together need more than --max-hash-bytes or --max-hash-entries allow,
 nothing is rendered, with render_hash_budget_exceeded and exit code 2.
+
+With --usage-log each render is one row in the local usage database that
+dkcp stats reads: when it ran, the name and the digest of the manifest, its
+origin and tier, the four counters, and the place and the reason of each field
+held back. No text of the manifest is stored. A manifest refused with the tier
+failed is recorded too. A log that cannot be written gives a warning and
+changes nothing else.
 
 With --check nothing is written: the render is compared with a file, byte for
 byte. With --json the command prints a report in place of the render.
@@ -96,6 +122,9 @@ type renderTrust struct {
 	Origin         string   `json:"origin"`
 	OriginEvidence string   `json:"origin_evidence"`
 	Pinned         bool     `json:"pinned"`
+	// Rollback is the answer of the rollback check: off, not_checked, first_seen or not_older. An older manifest has
+	// no report.
+	Rollback string `json:"rollback"`
 }
 
 type renderWarning struct {
@@ -109,16 +138,20 @@ const (
 	verdictDifferent = "different"
 )
 
-func renderCommand() *Command {
+func renderCommand() *Command { return newRenderCommand(time.Now) }
+
+// newRenderCommand returns the render command with its clock, so that a test can fix "now". Only the usage log reads
+// the clock; the render never does.
+func newRenderCommand(now func() time.Time) *Command {
 	return &Command{
 		Name:    "render",
 		Summary: "Write the trusted render of a manifest: what an agent reads in its place.",
-		Usage:   "[--allowlist <file>] [--origin <origin>] [--as-of <date>] [--out <file> | --check <file>] [--json] [flags] [knowledge.yaml]",
-		Run:     runRender,
+		Usage:   "[--allowlist <file>] [--origin <origin>] [--as-of <date>] [--rollback-check] [--out <file> | --check <file>] [--json] [flags] [knowledge.yaml]",
+		Run:     func(app *App, flags *flag.FlagSet, args []string) int { return runRender(app, now, flags, args) },
 	}
 }
 
-func runRender(app *App, flags *flag.FlagSet, args []string) int {
+func runRender(app *App, now func() time.Time, flags *flag.FlagSet, args []string) int {
 	allowlistFile := flags.String("allowlist", "", "the allowlist `file` with the keys you trust (default: ~/.kcp/trusted-keys.yaml, when it exists)")
 	origin := flags.String("origin", "", "the `origin` the manifest was loaded from")
 	asOf := flags.String("as-of", "", "the `date` (YYYY-MM-DD) or RFC 3339 time that validity windows are judged at")
@@ -126,6 +159,9 @@ func runRender(app *App, flags *flag.FlagSet, args []string) int {
 	hashes := flags.Bool("require-unit-hashes", false, "make a verified content_hash a condition of load_eligible: true")
 	var approved listFlag
 	flags.Var(&approved, "approved-unit", "the `id` of a unit that a person approved for the agents that read this render; may be repeated")
+	rollback := flags.Bool("rollback-check", false, "refuse a signed manifest that is older than one accepted before, and remember this one (default: on when $"+truststate.EnvPath+" is set)")
+	acceptRollback := flags.String("accept-rollback", "", "with the rollback check: accept the manifest with this `digest` (sha256:<hex>) although it is older, and remember it as the newest")
+	usageLog := flags.Bool("usage-log", false, "record the render in the local usage database that dkcp stats reads (default: on when $"+usage.EnvPath+" is set, which also names the file; else ~/.kcp/usage.db)")
 	rootDir := flags.String("root", "", "the `directory` that holds the manifest and the manifests it includes (default: the directory of the manifest)")
 	outFile := flags.String("out", "", "write the render to this `file` (default: standard output)")
 	checkFile := flags.String("check", "", "compare the render with this `file` and exit with 1 when it differs")
@@ -148,7 +184,7 @@ func runRender(app *App, flags *flag.FlagSet, args []string) int {
 	case len(positional) == 1:
 		path = positional[0]
 	}
-	for _, name := range []string{"allowlist", "origin", "as-of", "sensitivity-max", "root", "out", "check"} {
+	for _, name := range []string{"allowlist", "origin", "as-of", "sensitivity-max", "root", "out", "check", "accept-rollback"} {
 		if set[name] && flags.Lookup(name).Value.String() == "" {
 			return fail(refuse(ExitUsage, CodeUsage, "--%s is empty", name))
 		}
@@ -169,6 +205,18 @@ func runRender(app *App, flags *flag.FlagSet, args []string) int {
 	if r != nil {
 		return fail(r)
 	}
+	checkRollback := *rollback || !set["rollback-check"] && truststate.Enabled()
+	var accepted integrity.Digest
+	if set["accept-rollback"] {
+		if !checkRollback {
+			return fail(refuse(ExitUsage, CodeUsage, "--accept-rollback needs --rollback-check"))
+		}
+		algorithm, value, _ := strings.Cut(*acceptRollback, ":")
+		var err error
+		if accepted, err = integrity.Parse(algorithm, value); err != nil {
+			return fail(refuse(ExitUsage, integrityCode(err), "--accept-rollback %q is not a digest such as sha256:<64 hex digits>", *acceptRollback))
+		}
+	}
 	var instant temporal.Bound
 	if set["as-of"] {
 		var err error
@@ -180,6 +228,10 @@ func runRender(app *App, flags *flag.FlagSet, args []string) int {
 	data, r := readManifest(path)
 	if r != nil {
 		return fail(r)
+	}
+	// The digest names the bytes that a person looked at. Without it the flag would accept whatever is there now.
+	if digest := truststate.Digest(data); set["accept-rollback"] && accepted.String() != digest {
+		return fail(refuse(ExitFindings, CodeRollbackAcceptMismatch, "%s has the digest %s and not the one of --accept-rollback, %s", path, digest, accepted))
 	}
 	root, name, r := openManifestRoot(path, *rootDir)
 	if r != nil {
@@ -204,12 +256,29 @@ func runRender(app *App, flags *flag.FlagSet, args []string) int {
 		warn(CodeManifestInvalid, "%s is invalid (%s); see dkcp validate", path, plural(n, "error"))
 	}
 
-	decision := decideTrust(root, name, checked, allowlist, *origin)
+	ctx, cancel := interruptContext()
+	defer cancel()
+	judged := trustInput(root, name, checked, allowlist, *origin)
+	var decision trust.Decision
+	if checkRollback {
+		store, err := truststate.Default()
+		var outcome truststate.Outcome
+		if err == nil {
+			outcome, err = store.Decide(ctx, root.Name(), judged, set["accept-rollback"])
+		}
+		if err != nil {
+			return fail(refuse(ExitUsage, string(truststate.CodeOf(err)), "%s is not judged: %v", path, err))
+		}
+		if outcome.Created {
+			warn(string(truststate.CodeCreated), "%s", outcome.CreatedText(store))
+		}
+		decision = outcome.Decision
+	} else {
+		decision = trust.Decide(judged)
+	}
 	for _, w := range decision.Warnings {
 		warn(w.Code, "%s", w.Detail)
 	}
-	ctx, cancel := interruptContext()
-	defer cancel()
 	in := render.Input{Manifest: checked.m, Decision: decision, Root: root, ManifestPath: name, AllowlistName: allowlistName,
 		Options: render.Options{AsOf: instant, SensitivityMax: *sensitivity, ApprovedUnits: approved, RequireUnitHashes: *hashes,
 			Hasher: hasher, MaxHashBytes: all.MaxBytes, MaxHashEntries: all.MaxEntries}}
@@ -226,15 +295,20 @@ func runRender(app *App, flags *flag.FlagSet, args []string) int {
 			return fail(r)
 		}
 	}
+	record := *usageLog || !set["usage-log"] && os.Getenv(usage.EnvPath) != ""
 	result, err := render.Render(ctx, in)
 	if err != nil {
-		return fail(renderRefusal(path, decision, err))
+		if record && decision.Tier == trust.TierFailed {
+			defer recordRender(app, now(), name, data, decision, nil)
+		}
+		return fail(renderRefusal(path, data, decision, err))
 	}
 
 	report := renderReport{
 		File: path, Verdict: verdictRendered, Out: *outFile, Check: *checkFile,
 		Trust: renderTrust{Tier: string(decision.Tier), Reasons: []string{}, Origin: decision.Origin.Value,
-			OriginEvidence: string(decision.Origin.Evidence), Pinned: decision.Pinned},
+			OriginEvidence: string(decision.Origin.Evidence), Pinned: decision.Pinned,
+			Rollback: string(decision.Rollback)},
 		Units: listOf(result.Units), Pointers: listOf(result.Pointers), Dropped: listOf(result.Dropped),
 		Quarantined: listOf(result.Quarantined), Stats: result.Stats, Warnings: listOf(warnings),
 	}
@@ -258,6 +332,10 @@ func runRender(app *App, flags *flag.FlagSet, args []string) int {
 		if r := writeAtomic(*outFile, result.Output, 0o644); r != nil {
 			return fail(r)
 		}
+	}
+	if record {
+		// Deferred until after the output, so that a database that is slow or locked holds nothing back.
+		defer recordRender(app, now(), name, data, decision, result)
 	}
 	if *asJSON {
 		if err := app.writeJSON(report, "  "); err != nil {
@@ -292,18 +370,51 @@ func runRender(app *App, flags *flag.FlagSet, args []string) int {
 	return exit
 }
 
-// decideTrust decides the trust tier of the manifest at name in root, by the bytes that were checked and the envelope
-// beside it. origin is the value of an --origin flag.
-func decideTrust(root *os.Root, name string, c checked, allowlist trust.Allowlist, origin string) trust.Decision {
-	return trust.Decide(trust.Input{
+// trustInput is what the trust tier of the manifest at name in root is decided by: the bytes that were checked and the
+// envelope beside it. origin is the value of an --origin flag.
+func trustInput(root *os.Root, name string, c checked, allowlist trust.Allowlist, origin string) trust.Input {
+	return trust.Input{
 		Manifest: c.data, Envelope: trust.ReadEnvelope(root, filepath.FromSlash(name)), Allowlist: allowlist,
 		Origin: originFlag(origin), Model: c.m,
-	})
+	}
+}
+
+// recordRender writes one render to the usage log; result is nil for a manifest that was refused with the tier failed.
+// The render is done by now, so whatever goes wrong here is a warning.
+func recordRender(app *App, at time.Time, name string, data []byte, d trust.Decision, result *render.Result) {
+	sum := sha256.Sum256(data)
+	event := usage.RenderEvent{
+		Time: at, SourcePath: path.Base(name), SourceSHA256: hex.EncodeToString(sum[:]), Tier: string(d.Tier), Pinned: d.Pinned,
+		RendererVersion: render.Renderer, LintRules: lint.Version,
+	}
+	if d.Origin.Known() {
+		event.Origin = d.Origin.Value
+	}
+	if result != nil {
+		event.FieldsIn, event.FieldsRendered = int64(result.Stats.In), int64(result.Stats.Rendered)
+		event.FieldsDropped, event.FieldsQuarantined = int64(result.Stats.Dropped), int64(result.Stats.Quarantined)
+		for _, q := range result.Quarantined {
+			event.Quarantined = append(event.Quarantined, usage.QuarantinedField{Path: q.Path, Reason: string(q.Reason), OriginalSHA256: q.OriginalSHA256})
+		}
+	}
+	// Not the context of the render: an interrupt that ends the render must not lose the record of one that is done.
+	// The busy timeout bounds the wait.
+	ctx := context.Background()
+	file, err := usage.DefaultPath()
+	if err == nil {
+		var log *usage.Log
+		if log, err = usage.Open(ctx, usage.Config{Path: file, BusyTimeout: usageBusyTimeout, QueueSize: 1}); err == nil {
+			err = errors.Join(log.RecordRender(ctx, event), log.Close())
+		}
+	}
+	if err != nil {
+		app.warn("render", string(usage.CodeOf(err)), "the render is not in the usage log: %v", err)
+	}
 }
 
 // renderRefusal says why there is no render. A manifest that the trust rules, its pins or its own form refuse is the
 // answer "no"; a limit, an option or an include that cannot be reached is no answer.
-func renderRefusal(path string, d trust.Decision, err error) *refusal {
+func renderRefusal(path string, data []byte, d trust.Decision, err error) *refusal {
 	var e *render.Error
 	if !errors.As(err, &e) {
 		return refuse(ExitUsage, CodeWriteFailed, "%v", err)
@@ -314,7 +425,11 @@ func renderRefusal(path string, d trust.Decision, err error) *refusal {
 		for i, reason := range d.Reasons {
 			reasons[i] = string(reason)
 		}
-		return refuse(ExitFindings, string(e.Code), "%s is refused and nothing is rendered: %s (%s)", path, d.Detail, strings.Join(reasons, ", "))
+		advice := truststate.Advice(d, data)
+		if advice != "" {
+			advice = ". " + advice
+		}
+		return refuse(ExitFindings, string(e.Code), "%s is refused and nothing is rendered: %s (%s)%s", path, d.Detail, strings.Join(reasons, ", "), advice)
 	case diag.RenderHashBudgetExceeded:
 		return refuse(ExitUsage, string(e.Code), "%s: %s; raise %s or %s", path, e.Detail, budgetFlag(integrity.LimitBytes), budgetFlag(integrity.LimitEntries))
 	case diag.RenderManifestInvalid:

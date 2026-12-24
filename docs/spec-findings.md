@@ -833,7 +833,7 @@ closed registry, vectors with oracle cases. The findings are at its edges.
 - **Compatibility.** Additive. Manifests without `valid_until` behave as now.
 - **dkcp until then.** The three checks exist as opt-in policy in the consumer's own configuration, and a
   tier they lower names the reason. The default tier is upstream's.
-- **State: two of three in code** (`trust`), both off by default, so the default tier is upstream's.
+- **State: all three in code** (`trust`), each off by default, so the default tier is upstream's.
   - **Expiry, implemented.** `Options.CapExpired` with the time as an input: a root `temporal.valid_until` before
     it, or one that cannot be read, caps `trusted` at `known` (`manifest_expired`). Case: `manifest-expired`.
   - **Revocation, implemented, with a correction to (3) above.** `Options.RevokedKeys`: a signature from a
@@ -843,9 +843,18 @@ closed registry, vectors with oracle cases. The findings are at its edges.
     a rotation, and whoever delivers the files can remove the revoked signature anyway (TR3). Cases:
     `revoked-key`, `revoked-key-before-current-key`, `revoked-key-after-current-key`. The list is the caller's;
     the allowlist file has no `revoked_keys` member yet.
-  - **Rollback, waits for state in the command.** `rollback_suspected` needs the last `version` and `updated`
-    seen for an origin and a key. `trust.Decide` is a pure function and holds nothing; the command keeps the
-    values in its database and passes them in.
+  - **Rollback, implemented.** `Options.CheckRollback` with what was seen as an input (`Input.Seen`): an older
+    manifest is `failed` (`rollback_suspected`). `trust.Decide` stays a pure function; a history that the caller did
+    not look up is refused (`rollback_history_missing`). When the check cannot be made the tier is at most `known`
+    and the decision says so (`rollback_not_checked`). The rule and what (1) above leaves open are TR24 to TR29.
+    Vectors: `rollback.json` (38).
+  - **The state of the commands** (`cmd/dkcp/internal/truststate`). `dkcp render` and `dkcp mcp` check with
+    `--rollback-check`, or when `DKCP_TRUST_STATE` names the file; without either they write nothing in the home
+    directory. The default file is `~/.kcp/dkcp-trust-state.db`: not the usage database, which other programs write
+    and a person may delete. The state is read, compared and written in one transaction that holds the lock. A state
+    that is damaged, locked, full, newer or not writable stops the command (exit code 2) and is never replaced. A
+    state that is missing is created with the warning `trust_state_created`. Only an accepted manifest changes it. A
+    person accepts a deliberate downgrade once, by the digest of the manifest (`dkcp render --accept-rollback`).
 
 ### T4. `content_hash` gaps (priority 2)
 
@@ -1031,7 +1040,7 @@ are now part of the API:
 **Confirmed: T1, T2 and R6.** The package has no canonicalisation step and needed none. A trailing newline, CRLF
 line endings, a byte order mark or one changed bit each make a signature fail, for both algorithms.
 
-### Trust tier and serving: TR1 to TR23
+### Trust tier and serving: TR1 to TR29
 
 Found while writing the `trust` package from §16.2, §16.2a, §16.2b, §16.3, §3.12 and §4.21.2, RFC-0018, RFC-0019,
 RFC-0032 §5 and RFC-0033 §5 to §8. All 28 upstream serving cases pass with no exception list, and the tier rules
@@ -1067,6 +1076,12 @@ vectors).
 | TR21 | `ssh://git@host/~/Acme/lib` and `git@host:~/Acme/lib` name the directory that `git@host:Acme/lib` names, and were outside its pin (adds to TR6) | 2 | No origin for a path over ssh that starts in the home directory of the login user. `~name` of another user is a place of its own | A line in the procedure of TR6 |
 | TR22 | A unit can name `knowledge.yaml` or its envelope as its `path`. Without a `content_hash` it is served as the raw manifest, which §14 says agents should never read (`:3950-3953`) | 3 | Refused by file identity (`unit_names_manifest`), at every tier and also through a link: the raw manifest has the entries of the units a consumer hides. In a composition no unit may name any of its manifests or their envelopes. `dkcp validate --check-files` warns for the manifest it validates, which is all it reads | "A unit MUST NOT name the manifest or its signature envelope" |
 | TR23 | The reason of a pin MUST name the `key_id` of its entry (`:4680-4682`), and an entry whose `key_id` cannot be read pins too (adds to TR1) | 3 | An entry with a `key_id` is named first; without one the text names the line | `key_id` is required in the schema of TR1 |
+| TR24 | A history per "origin and key" (T3) needs a name for the key. `key_id` is "not covered by the signature" (`:4584`), so whoever delivers the files can start a new history by changing it | 1 | The history is named by the algorithm and the public key. The key id is for messages only | In the rollback rule: "the key is identified by `algorithm` and `public_key`, never by `key_id`" |
+| TR25 | T3 and proposal 17 record "the highest `version` and the latest `updated`". They can come from two manifests: after 2.0.0 of May, a 3.0.0 dated January is accepted, and refused the next time it is read, because the record is then 3.0.0 of May | 2 | The record is the pair of the one manifest accepted as the newest, and it is replaced as a whole | "record the `version` and the `updated` of the newest manifest accepted" |
+| TR26 | A manifest can carry several valid signatures. A record for the determining one only is avoided by taking that signature away, which needs no key | 1 | Every verified signature whose key is not revoked has its own history. An older manifest under one key gives no standing by that key; beside another signature that one decides, with the warning `rollback_suspected` (as TR3) | "for each verified candidate" |
+| TR27 | An origin is a repository (`:4541-4543`), and one repository can hold several manifests that one key signs. With one history per origin and key, the second manifest is a rollback of the first | 2 | `project` is part of the name of the history. It is inside the signed bytes, so only the holder of the key can change it | "for each origin, key and `project`" |
+| TR28 | `version` and `updated` are only RECOMMENDED (`:207-208`), and nothing says what a value that cannot be compared means: no SemVer, no date, or no value | 1 | It counts as missing. When the history has the value, the manifest is older (`rollback_suspected`); otherwise an old manifest from before the publisher used versions comes back. When there is no history either, the check is not made: at most `known`, `rollback_not_checked` | The two sentences, and `version` REQUIRED in a signed manifest |
+| TR29 | What the check does not see: two manifests with the same `version` on the same day, and the old manifests after a key rotation, because the new key starts a new history | 2 | Neither is guessed. The remedy for the second is to revoke the old key (`key_revoked`), or to take it off the allowlist | `version` MUST increase with every signed change, and a rotation lists the old key in `revoked_keys` |
 
 **The order of things (TR3).** Nothing in a decision that follows an order changes a tier, and each such thing
 is stated in the doc comment of `trust.Decide`: the list of candidates mirrors the envelope; a failing envelope is
@@ -1238,7 +1253,7 @@ Only the orchestrator rule (`SPEC.md:2068`) has no static half.
   shape, and define the event first as JSON, with SQLite as one store for it. The proposal is
   [`proposals/usage-schema/README.md`](proposals/usage-schema/README.md).
 
-### Usage log: U1 to U15
+### Usage log: U1 to U18
 
 Found while writing the usage log and `dkcp stats`. The full evidence is in
 [`findings-inbox/usage.md`](findings-inbox/usage.md).
@@ -1258,8 +1273,11 @@ Found while writing the usage log and `dkcp stats`. The full evidence is in
 | U11 | "Local-only" data sits in a file created with the process's default mode, with no retention rule; nothing says who on the machine may read it | A new database is `0600`, a new directory `0700`. An option stores each query as a keyed hash | 2 |
 | U12 | `token_estimate` has two definitions in `RFC-0017` (characters / 4, and the declared hint) | The declared hint | 3 |
 | U13 | What is recorded per event is stated only by the Java bridge's code | The same: a search with its result count and the manifest's token total; a unit read only after a successful read, under the canonical id | 3 |
-| U14 | `render_events` and `quarantine_events` exist in no code | Created, not written | 3 |
+| U14 | `render_events` and `quarantine_events` exist in no reference code | `dkcp render --usage-log` writes both in one transaction, and `dkcp stats` counts the renders when there are any | 3 |
 | U15 | Writers that start together: SQLite answers `PRAGMA journal_mode = WAL` with busy at once, whatever the busy timeout, when another connection holds the write lock (measured: one of six openers refused after about 1 ms with a 5 s timeout). §17 only says WAL | The opening is repeated for a bounded time and then fails with `usage_database_busy`. The schema is created or migrated in one `BEGIN IMMEDIATE` transaction that reads `user_version` again inside it. A failed opening never deletes the file: another writer may already have it open. Tested with eight real processes on four starting states | 2 |
+| U16 | `source_path` (`:4877`) has no definition: a path as typed, an absolute path or a name in the repository. An absolute path stores the user's directories, and a path as typed depends on the working directory | The name that the render gives as its `source.path`, which is the name of the file. `source_sha256` and `origin` say which manifest it was | 3 |
+| U17 | `RFC-0018:632` lists the tier `failed`, at which nothing is rendered (`:4531`), so there are no counters for four columns that are NOT NULL. For an unknown origin, `origin` allows NULL and the renderer records `unknown` (`:4544`) | A refused manifest is a row with four zeros, which keeps the sum of `:4721`. An unknown origin is NULL, so no query groups unrelated manifests under one name | 3 |
+| U18 | One row per quarantined field (`:4879`) has no bound: a hostile manifest writes as many rows as it has fields, at every render | At most 1,000 rows for one render. `fields_quarantined` keeps the full number, so a reader sees that rows are missing | 3 |
 
 **Checked against the reference tool.** The reference CLI at `v0.34.0` read a database written by dkcp's recorder,
 one in the Java bridge's form (before and after dkcp's migration) and one in `kcp-dashboard`'s form, in 18 runs.

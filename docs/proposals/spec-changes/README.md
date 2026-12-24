@@ -67,7 +67,7 @@ wrong or incomplete and has not been changed yet. A proposal does not build on s
 | 14 | [Signed and hashed bytes, and line endings](14-raw-bytes-and-line-endings.md) | T1, T2, SG1 | 2, 1, 1 | §3.2; §4.1; §4.21; §16.2a | No | No |
 | 15 | [Signature envelope: undecided cases](15-signature-envelope-edges.md) | SG3 to SG9; two review points | 2, 3 | §16.2a; RFC-0032 §3.3, §6.2; RFC-0033 §4.6 | No | Depends on the JSON reader and the Ed25519 library |
 | 16 | [`content_hash`: undecided cases](16-content-hash.md) | T4, V5 | 2 | §4.21; §4.21.1; §4.21.2 | No | Small: an error of its own for a unit that contains its manifest, and for a malformed value |
-| 17 | [Recency: expiry, rollback, revocation](17-rollback-and-expiry.md) | T3 | 1 | §3.12; §16.2c (new) | No | No (additive) |
+| 17 | [Recency: expiry, rollback, revocation](17-rollback-and-expiry.md) | T3, TR24 to TR29 | 1 | §3.12; §16.2c (new) | No | No (additive) |
 | 18 | [Federation traversal and remote fetches](18-federation-and-remote-fetch.md) | T6, T7, P7 (part), V6 and V10 (part) | 1 | §3.6; §14.3; §15.8; §16.4 | No | Yes: implicit transitive resolution; where the address is checked |
 | 19 | [Free-text fields and the imperative lint](19-free-text-fields.md) | A1, A2, A3, A9, P8 | 3 (P8) | §2 (new §2.3); §4.4; §4.9; §4.20; §7; §16.3 | None invalid; new warnings | Yes: counting unit and truncation |
 | 20 | [Five definitions for tools that write manifests](20-authoring-definitions.md) | A4, A5, A6, A10, A7 (part) | none given | §4.18; §4.3a; §4.6; §4.7; §4.6c | No; one new warning, one info | Small |
@@ -163,7 +163,7 @@ rules make most other changes small and local (register, section 10).
 | V10 | Whether a unit's `delegation`, `compliance` or `rate_limits` block merges with the root block. Pinned by the proposed pairs in `conformance/proposed/fixtures/delegation/`; a text change is not drafted. The `serving` point is in proposal 22 and the federation point in 18. |
 | M8, M11 to M17 | A code for a refused read, the content of a unit outside its window, the transport, manifest text in the server's own words, the reserved id, the empty slug, caching, a repeated argument key. M8, M14 and M15 are in the annex of proposal 29; M11 and M12 are open questions in 28 and 29; M13 is one sentence of the annex. M16 is about MCP, not KCP. M17 is not drafted. |
 | M18 to M31 | Rules of dkcp's MCP server from its review: limits on a batch, a call and an answer, a repeated key anywhere in a message, the tier of a result, duplicate and undeclared manifests, invisible characters, the MIME type, the fields of a search result. Not drafted. |
-| U7 to U14 | Smaller points of the usage log (the row key of `grant_request_events`, `kcp stats` on an empty file, the order among equal counts, file mode and retention, the two definitions of `token_estimate`). They are in `docs/proposals/usage-schema/README.md`; proposal 30 carries O1, U1 to U6 and U15. |
+| U7 to U14, U16 to U18 | Smaller points of the usage log (the row key of `grant_request_events`, `kcp stats` on an empty file, the order among equal counts, file mode and retention, the two definitions of `token_estimate`). They are in `docs/proposals/usage-schema/README.md`; proposal 30 carries O1, U1 to U6 and U15. |
 | X6 to X11 | Defects in the reference code. They are not specification changes. |
 
 The register and the findings inbox keep security defects of the reference code out, and so do these proposals.

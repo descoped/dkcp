@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Register ids | T3 |
+| Register ids | T3, TR24 to TR29 |
 | Priority | 1 |
 | Sections of SPEC.md | §3.12 (one sentence); §16.2 (a new §16.2c); RFC-0018 §2 and §9 |
 | Breaks a valid manifest | No. A manifest without a root `temporal.valid_until` behaves as now |
@@ -86,13 +86,18 @@ root `temporal.valid_until`, a verifier MUST NOT assign a tier above `known`, wi
 that sets it re-signs before it passes. A manifest without a root `temporal.valid_until`
 never expires.
 
-**Rollback.** A verifier that keeps state between runs SHOULD record, for each pair of origin
-and signing key, the highest `version` (by Semantic Versioning precedence) and the latest
-`updated` of the manifests it has verified. When a later manifest from the same origin and
-key has a lower `version`, or the same `version` and an earlier `updated`, the verifier
-SHOULD assign `failed` with `reason: rollback_suspected`. A manifest without `version` and
-`updated` cannot be checked; a verifier that requires the check MAY cap such a manifest at
-`known`.
+**Rollback.** A verifier that keeps state between runs SHOULD record the `version` and the
+`updated` of the newest manifest it has accepted, for each origin, signing key and `project`.
+The key is identified by `algorithm` and `public_key`, never by `key_id`, which the signature
+does not cover. Every verified candidate has its own record. A candidate is older than the
+record when its `version` is lower by Semantic Versioning precedence, or when the versions
+are equal, or none is recorded, and its `updated` is earlier. A value that the record has and
+the manifest lacks, or that cannot be parsed, counts as older. The verifier SHOULD assign
+`failed` with `reason: rollback_suspected` to a manifest whose candidates are all older. A
+manifest that is accepted as newer replaces the record as a whole; a manifest that did not
+verify, or was refused, MUST NOT change it. When the check cannot be made, because the origin
+is unknown or neither field can be compared and nothing is recorded, a verifier that requires
+it MUST NOT assign a tier above `known` and records `rollback_not_checked`.
 
 **Revoked keys.** The allowlist file MAY carry a top-level `revoked_keys` list. Each entry
 has `key_id`, `public_key` and optionally `algorithm`, compared as for an allowlist entry
@@ -119,8 +124,10 @@ and `SPEC.md:4494` "T1–T12" becomes "T1–T15".
 
 - **Upstream fixtures.** None covers recency. None changes verdict: no upstream serving fixture has a root
   `temporal.valid_until` in the past.
-- **Proposed fixtures.** None exist. This implementation has the three checks as optional consumer policy, off by
-  default, so its default tier equals upstream's (register T3).
+- **Proposed fixtures.** `conformance/proposed/vectors/trust/rollback.json` has 38 vectors for the comparison and for
+  what is recorded; `manifest-expired` and the three `revoked-key` cases beside it cover the other two rules. This
+  implementation has the three checks as optional consumer policy, off by default, so its default tier equals
+  upstream's (register T3).
 - **Cases needed** (serving fixtures: a manifest, an envelope, an allowlist, an evaluation time and, for
   rollback, the recorded state):
   - a root `temporal.valid_until` one day in the past, key on the allowlist: `known`, `manifest_expired`;
@@ -167,8 +174,10 @@ and `SPEC.md:4494` "T1–T12" becomes "T1–T15".
 
 1. The root `temporal.valid_until` is today a field-by-field default for units (`SPEC.md:3567`). Using it as the
    manifest's expiry gives it a second meaning. Is that acceptable, or should expiry have its own field?
-2. Rollback: `failed` (the register's "refuse") or a cap at `known`?
+2. Rollback: `failed` (the register's "refuse") or a cap at `known`? The text above and dkcp say `failed`: at
+   `known` an agent still gets the metadata that the publisher has replaced.
 3. Is the state keyed by origin and key, or by origin alone? With a key rotation the first choice starts a new
-   history.
+   history. The text above and dkcp say origin, key and `project`: one repository can hold several manifests
+   (TR27), and after a rotation the old key belongs in `revoked_keys` (TR29).
 4. `version` is RECOMMENDED and "Increment when units are added or removed" (`SPEC.md:207`). Does it become
    REQUIRED for a signed manifest, and must it increase on every signed change?

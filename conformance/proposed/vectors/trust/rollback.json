@@ -1,0 +1,794 @@
+{
+  "_note": "Findings T3 and TR24 to TR26 in docs/spec-findings.md. The rollback check for one signature: what a consumer remembers of the last manifest it accepted from one origin, key and project (seen), the version and updated of the manifest it is given now (presented, as they are written), and the answer. SPEC.md:1382-1383 says that protection against rollback requires consumer-side version pinning, and defines none, so every expected value is a proposed one. The tier is that of a manifest whose signature gives trusted without the check. remembered is what the consumer keeps afterwards. An empty string is a field that is not written, and null is no memory. Every expected value was decided by hand, from the rule in docs/proposals/spec-changes/17-rollback-and-expiry.md and Semantic Versioning 2.0.0; no value was produced by the code under test.",
+  "finding": "T3",
+  "spec": "SPEC.md \u00a73.12, \u00a716.2",
+  "vectors": [
+    {
+      "name": "first-manifest",
+      "seen": null,
+      "presented": {
+        "version": "2.1.0",
+        "updated": "2026-06-01"
+      },
+      "recency": "first_seen",
+      "tier": "trusted",
+      "reasons": [],
+      "remembered": {
+        "version": "2.1.0",
+        "updated": "2026-06-01"
+      },
+      "basis": "proposed",
+      "note": "Nothing was seen before. The first manifest is taken as it is, and remembered."
+    },
+    {
+      "name": "same-manifest",
+      "seen": {
+        "version": "2.1.0",
+        "updated": "2026-06-01"
+      },
+      "presented": {
+        "version": "2.1.0",
+        "updated": "2026-06-01"
+      },
+      "recency": "not_older",
+      "tier": "trusted",
+      "reasons": [],
+      "remembered": {
+        "version": "2.1.0",
+        "updated": "2026-06-01"
+      },
+      "basis": "proposed",
+      "note": "The manifest that was seen last is not older than itself."
+    },
+    {
+      "name": "lower-version",
+      "seen": {
+        "version": "2.1.0",
+        "updated": "2026-06-01"
+      },
+      "presented": {
+        "version": "2.0.0",
+        "updated": "2026-05-01"
+      },
+      "recency": "older",
+      "tier": "failed",
+      "reasons": [
+        "rollback_suspected"
+      ],
+      "remembered": {
+        "version": "2.1.0",
+        "updated": "2026-06-01"
+      },
+      "basis": "proposed",
+      "note": "The replay of finding T3: an older manifest with a valid signature."
+    },
+    {
+      "name": "lower-version-later-date",
+      "seen": {
+        "version": "2.1.0",
+        "updated": "2026-06-01"
+      },
+      "presented": {
+        "version": "2.0.9",
+        "updated": "2026-07-01"
+      },
+      "recency": "older",
+      "tier": "failed",
+      "reasons": [
+        "rollback_suspected"
+      ],
+      "remembered": {
+        "version": "2.1.0",
+        "updated": "2026-06-01"
+      },
+      "basis": "proposed",
+      "note": "The version decides before the date. A publisher who goes back to an earlier version publishes it under a higher one."
+    },
+    {
+      "name": "higher-version",
+      "seen": {
+        "version": "2.1.0",
+        "updated": "2026-06-01"
+      },
+      "presented": {
+        "version": "2.2.0",
+        "updated": "2026-07-01"
+      },
+      "recency": "not_older",
+      "tier": "trusted",
+      "reasons": [],
+      "remembered": {
+        "version": "2.2.0",
+        "updated": "2026-07-01"
+      },
+      "basis": "proposed",
+      "note": "The ordinary next manifest."
+    },
+    {
+      "name": "higher-version-earlier-date",
+      "seen": {
+        "version": "2.1.0",
+        "updated": "2026-06-01"
+      },
+      "presented": {
+        "version": "3.0.0",
+        "updated": "2026-01-01"
+      },
+      "recency": "not_older",
+      "tier": "trusted",
+      "reasons": [],
+      "remembered": {
+        "version": "3.0.0",
+        "updated": "2026-01-01"
+      },
+      "basis": "proposed",
+      "note": "The version decides. What is remembered is the date of this manifest and not the later one of the manifest before it: with the highest version and the latest date (3.0.0, 2026-06-01) this same manifest would be refused the next time (finding TR25)."
+    },
+    {
+      "name": "same-manifest-after-an-earlier-date",
+      "seen": {
+        "version": "3.0.0",
+        "updated": "2026-01-01"
+      },
+      "presented": {
+        "version": "3.0.0",
+        "updated": "2026-01-01"
+      },
+      "recency": "not_older",
+      "tier": "trusted",
+      "reasons": [],
+      "remembered": {
+        "version": "3.0.0",
+        "updated": "2026-01-01"
+      },
+      "basis": "proposed",
+      "note": "The second run of the case before (finding TR25)."
+    },
+    {
+      "name": "same-version-earlier-date",
+      "seen": {
+        "version": "2.1.0",
+        "updated": "2026-06-01"
+      },
+      "presented": {
+        "version": "2.1.0",
+        "updated": "2026-05-31"
+      },
+      "recency": "older",
+      "tier": "failed",
+      "reasons": [
+        "rollback_suspected"
+      ],
+      "remembered": {
+        "version": "2.1.0",
+        "updated": "2026-06-01"
+      },
+      "basis": "proposed",
+      "note": "With equal versions the date decides."
+    },
+    {
+      "name": "same-version-later-date",
+      "seen": {
+        "version": "2.1.0",
+        "updated": "2026-06-01"
+      },
+      "presented": {
+        "version": "2.1.0",
+        "updated": "2026-06-02"
+      },
+      "recency": "not_older",
+      "tier": "trusted",
+      "reasons": [],
+      "remembered": {
+        "version": "2.1.0",
+        "updated": "2026-06-02"
+      },
+      "basis": "proposed",
+      "note": "A publisher who does not raise the version for a small change still has a date."
+    },
+    {
+      "name": "numbers-not-text",
+      "seen": {
+        "version": "2.9.0",
+        "updated": "2026-06-01"
+      },
+      "presented": {
+        "version": "2.10.0",
+        "updated": "2026-06-02"
+      },
+      "recency": "not_older",
+      "tier": "trusted",
+      "reasons": [],
+      "remembered": {
+        "version": "2.10.0",
+        "updated": "2026-06-02"
+      },
+      "basis": "proposed",
+      "note": "The numbers of a version are compared as numbers. As text 2.10.0 is lower than 2.9.0."
+    },
+    {
+      "name": "numbers-not-text-older",
+      "seen": {
+        "version": "2.10.0",
+        "updated": "2026-06-02"
+      },
+      "presented": {
+        "version": "2.9.0",
+        "updated": "2026-06-01"
+      },
+      "recency": "older",
+      "tier": "failed",
+      "reasons": [
+        "rollback_suspected"
+      ],
+      "remembered": {
+        "version": "2.10.0",
+        "updated": "2026-06-02"
+      },
+      "basis": "proposed",
+      "note": "The other direction."
+    },
+    {
+      "name": "numbers-over-64-bits",
+      "seen": {
+        "version": "18446744073709551616.0.0",
+        "updated": ""
+      },
+      "presented": {
+        "version": "18446744073709551615.0.0",
+        "updated": ""
+      },
+      "recency": "older",
+      "tier": "failed",
+      "reasons": [
+        "rollback_suspected"
+      ],
+      "remembered": {
+        "version": "18446744073709551616.0.0",
+        "updated": ""
+      },
+      "basis": "proposed",
+      "note": "Semantic Versioning sets no limit on a number, so it does not wrap around."
+    },
+    {
+      "name": "release-after-pre-release",
+      "seen": {
+        "version": "2.1.0-rc.1",
+        "updated": "2026-06-01"
+      },
+      "presented": {
+        "version": "2.1.0",
+        "updated": "2026-06-01"
+      },
+      "recency": "not_older",
+      "tier": "trusted",
+      "reasons": [],
+      "remembered": {
+        "version": "2.1.0",
+        "updated": "2026-06-01"
+      },
+      "basis": "proposed",
+      "note": "A pre-release is lower than its release."
+    },
+    {
+      "name": "pre-release-after-release",
+      "seen": {
+        "version": "2.1.0",
+        "updated": "2026-06-01"
+      },
+      "presented": {
+        "version": "2.1.0-rc.1",
+        "updated": "2026-06-01"
+      },
+      "recency": "older",
+      "tier": "failed",
+      "reasons": [
+        "rollback_suspected"
+      ],
+      "remembered": {
+        "version": "2.1.0",
+        "updated": "2026-06-01"
+      },
+      "basis": "proposed",
+      "note": "The other direction."
+    },
+    {
+      "name": "pre-release-numbers",
+      "seen": {
+        "version": "2.1.0-rc.2",
+        "updated": "2026-06-01"
+      },
+      "presented": {
+        "version": "2.1.0-rc.10",
+        "updated": "2026-06-01"
+      },
+      "recency": "not_older",
+      "tier": "trusted",
+      "reasons": [],
+      "remembered": {
+        "version": "2.1.0-rc.10",
+        "updated": "2026-06-01"
+      },
+      "basis": "proposed",
+      "note": "A numeric identifier of a pre-release is compared as a number."
+    },
+    {
+      "name": "build-metadata-has-no-precedence",
+      "seen": {
+        "version": "2.1.0+20",
+        "updated": "2026-06-01"
+      },
+      "presented": {
+        "version": "2.1.0+10",
+        "updated": "2026-06-01"
+      },
+      "recency": "not_older",
+      "tier": "trusted",
+      "reasons": [],
+      "remembered": {
+        "version": "2.1.0+20",
+        "updated": "2026-06-01"
+      },
+      "basis": "proposed",
+      "note": "Two versions that differ in build metadata only are equal, and so are the dates."
+    },
+    {
+      "name": "build-metadata-and-earlier-date",
+      "seen": {
+        "version": "2.1.0+20",
+        "updated": "2026-06-01"
+      },
+      "presented": {
+        "version": "2.1.0+30",
+        "updated": "2026-05-01"
+      },
+      "recency": "older",
+      "tier": "failed",
+      "reasons": [
+        "rollback_suspected"
+      ],
+      "remembered": {
+        "version": "2.1.0+20",
+        "updated": "2026-06-01"
+      },
+      "basis": "proposed",
+      "note": "With versions of equal precedence the date decides."
+    },
+    {
+      "name": "version-gone",
+      "seen": {
+        "version": "2.1.0",
+        "updated": "2026-06-01"
+      },
+      "presented": {
+        "version": "",
+        "updated": "2026-07-01"
+      },
+      "recency": "older",
+      "tier": "failed",
+      "reasons": [
+        "rollback_suspected"
+      ],
+      "remembered": {
+        "version": "2.1.0",
+        "updated": "2026-06-01"
+      },
+      "basis": "proposed",
+      "note": "The history has a version and this manifest has none. Nothing shows that it is not older, also not its later date: a manifest from before the publisher used versions would come back this way."
+    },
+    {
+      "name": "version-not-semver",
+      "seen": {
+        "version": "2.1.0",
+        "updated": "2026-06-01"
+      },
+      "presented": {
+        "version": "3.0",
+        "updated": "2026-07-01"
+      },
+      "recency": "older",
+      "tier": "failed",
+      "reasons": [
+        "rollback_suspected"
+      ],
+      "remembered": {
+        "version": "2.1.0",
+        "updated": "2026-06-01"
+      },
+      "basis": "proposed",
+      "note": "A version that is not a Semantic Versioning version does not compare. It counts as missing, not as higher."
+    },
+    {
+      "name": "version-with-a-v",
+      "seen": {
+        "version": "2.1.0",
+        "updated": "2026-06-01"
+      },
+      "presented": {
+        "version": "v3.0.0",
+        "updated": "2026-07-01"
+      },
+      "recency": "older",
+      "tier": "failed",
+      "reasons": [
+        "rollback_suspected"
+      ],
+      "remembered": {
+        "version": "2.1.0",
+        "updated": "2026-06-01"
+      },
+      "basis": "proposed",
+      "note": "The same for a prefix that Semantic Versioning does not have."
+    },
+    {
+      "name": "version-too-long",
+      "seen": {
+        "version": "2.1.0",
+        "updated": "2026-06-01"
+      },
+      "presented": {
+        "version": "3.0.0-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "updated": "2026-07-01"
+      },
+      "recency": "older",
+      "tier": "failed",
+      "reasons": [
+        "rollback_suspected"
+      ],
+      "remembered": {
+        "version": "2.1.0",
+        "updated": "2026-06-01"
+      },
+      "basis": "proposed",
+      "note": "A version of 257 bytes is over the limit of 256 and is not compared."
+    },
+    {
+      "name": "version-at-the-limit",
+      "seen": {
+        "version": "2.1.0",
+        "updated": "2026-06-01"
+      },
+      "presented": {
+        "version": "3.0.0-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "updated": "2026-07-01"
+      },
+      "recency": "not_older",
+      "tier": "trusted",
+      "reasons": [],
+      "remembered": {
+        "version": "3.0.0-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "updated": "2026-07-01"
+      },
+      "basis": "proposed",
+      "note": "A version of 256 bytes is compared."
+    },
+    {
+      "name": "date-gone-same-version",
+      "seen": {
+        "version": "2.1.0",
+        "updated": "2026-06-01"
+      },
+      "presented": {
+        "version": "2.1.0",
+        "updated": ""
+      },
+      "recency": "older",
+      "tier": "failed",
+      "reasons": [
+        "rollback_suspected"
+      ],
+      "remembered": {
+        "version": "2.1.0",
+        "updated": "2026-06-01"
+      },
+      "basis": "proposed",
+      "note": "The history has a date for this version and this manifest has none."
+    },
+    {
+      "name": "date-gone-higher-version",
+      "seen": {
+        "version": "2.1.0",
+        "updated": "2026-06-01"
+      },
+      "presented": {
+        "version": "2.2.0",
+        "updated": ""
+      },
+      "recency": "not_older",
+      "tier": "trusted",
+      "reasons": [],
+      "remembered": {
+        "version": "2.2.0",
+        "updated": ""
+      },
+      "basis": "proposed",
+      "note": "The higher version has decided. The date is not carried over from the manifest before."
+    },
+    {
+      "name": "date-unreadable-same-version",
+      "seen": {
+        "version": "2.1.0",
+        "updated": "2026-06-01"
+      },
+      "presented": {
+        "version": "2.1.0",
+        "updated": "June 2026"
+      },
+      "recency": "older",
+      "tier": "failed",
+      "reasons": [
+        "rollback_suspected"
+      ],
+      "remembered": {
+        "version": "2.1.0",
+        "updated": "2026-06-01"
+      },
+      "basis": "proposed",
+      "note": "A date that cannot be read counts as missing."
+    },
+    {
+      "name": "date-added-same-version",
+      "seen": {
+        "version": "2.1.0",
+        "updated": ""
+      },
+      "presented": {
+        "version": "2.1.0",
+        "updated": "2026-06-01"
+      },
+      "recency": "not_older",
+      "tier": "trusted",
+      "reasons": [],
+      "remembered": {
+        "version": "2.1.0",
+        "updated": "2026-06-01"
+      },
+      "basis": "proposed",
+      "note": "The history has no date to compare with. The date is remembered from now on."
+    },
+    {
+      "name": "dates-only-later",
+      "seen": {
+        "version": "",
+        "updated": "2026-06-01"
+      },
+      "presented": {
+        "version": "",
+        "updated": "2026-06-02"
+      },
+      "recency": "not_older",
+      "tier": "trusted",
+      "reasons": [],
+      "remembered": {
+        "version": "",
+        "updated": "2026-06-02"
+      },
+      "basis": "proposed",
+      "note": "A publisher who uses no versions is checked by the date."
+    },
+    {
+      "name": "dates-only-earlier",
+      "seen": {
+        "version": "",
+        "updated": "2026-06-01"
+      },
+      "presented": {
+        "version": "",
+        "updated": "2026-05-31"
+      },
+      "recency": "older",
+      "tier": "failed",
+      "reasons": [
+        "rollback_suspected"
+      ],
+      "remembered": {
+        "version": "",
+        "updated": "2026-06-01"
+      },
+      "basis": "proposed",
+      "note": "The other direction."
+    },
+    {
+      "name": "version-added-later-date",
+      "seen": {
+        "version": "",
+        "updated": "2026-06-01"
+      },
+      "presented": {
+        "version": "0.1.0",
+        "updated": "2026-06-02"
+      },
+      "recency": "not_older",
+      "tier": "trusted",
+      "reasons": [],
+      "remembered": {
+        "version": "0.1.0",
+        "updated": "2026-06-02"
+      },
+      "basis": "proposed",
+      "note": "The history has no version, so the date decides. The version is remembered from now on."
+    },
+    {
+      "name": "version-added-same-date",
+      "seen": {
+        "version": "",
+        "updated": "2026-06-01"
+      },
+      "presented": {
+        "version": "0.1.0",
+        "updated": "2026-06-01"
+      },
+      "recency": "not_older",
+      "tier": "trusted",
+      "reasons": [],
+      "remembered": {
+        "version": "0.1.0",
+        "updated": "2026-06-01"
+      },
+      "basis": "proposed",
+      "note": "The same on one day."
+    },
+    {
+      "name": "version-added-earlier-date",
+      "seen": {
+        "version": "",
+        "updated": "2026-06-01"
+      },
+      "presented": {
+        "version": "9.0.0",
+        "updated": "2026-05-31"
+      },
+      "recency": "older",
+      "tier": "failed",
+      "reasons": [
+        "rollback_suspected"
+      ],
+      "remembered": {
+        "version": "",
+        "updated": "2026-06-01"
+      },
+      "basis": "proposed",
+      "note": "A high version does not help an earlier date when the history has no version."
+    },
+    {
+      "name": "version-added-date-gone",
+      "seen": {
+        "version": "",
+        "updated": "2026-06-01"
+      },
+      "presented": {
+        "version": "9.0.0",
+        "updated": ""
+      },
+      "recency": "older",
+      "tier": "failed",
+      "reasons": [
+        "rollback_suspected"
+      ],
+      "remembered": {
+        "version": "",
+        "updated": "2026-06-01"
+      },
+      "basis": "proposed",
+      "note": "There is nothing both have."
+    },
+    {
+      "name": "first-with-nothing-to-compare",
+      "seen": null,
+      "presented": {
+        "version": "",
+        "updated": ""
+      },
+      "recency": "not_checked",
+      "tier": "known",
+      "reasons": [
+        "rollback_not_checked"
+      ],
+      "remembered": null,
+      "basis": "proposed",
+      "note": "Neither a version nor a date. The check cannot be made now or later, so the tier is capped at known for a consumer who asked for it."
+    },
+    {
+      "name": "first-with-nothing-readable",
+      "seen": null,
+      "presented": {
+        "version": "latest",
+        "updated": "soon"
+      },
+      "recency": "not_checked",
+      "tier": "known",
+      "reasons": [
+        "rollback_not_checked"
+      ],
+      "remembered": null,
+      "basis": "proposed",
+      "note": "Values that do not compare are no values."
+    },
+    {
+      "name": "nothing-to-compare-after-a-history",
+      "seen": {
+        "version": "2.1.0",
+        "updated": "2026-06-01"
+      },
+      "presented": {
+        "version": "",
+        "updated": ""
+      },
+      "recency": "older",
+      "tier": "failed",
+      "reasons": [
+        "rollback_suspected"
+      ],
+      "remembered": {
+        "version": "2.1.0",
+        "updated": "2026-06-01"
+      },
+      "basis": "proposed",
+      "note": "With a history the same manifest is refused: it lacks what the history has."
+    },
+    {
+      "name": "date-and-time-on-that-day",
+      "seen": {
+        "version": "2.1.0",
+        "updated": "2026-06-01T10:00:00Z"
+      },
+      "presented": {
+        "version": "2.1.0",
+        "updated": "2026-06-01"
+      },
+      "recency": "not_older",
+      "tier": "trusted",
+      "reasons": [],
+      "remembered": {
+        "version": "2.1.0",
+        "updated": "2026-06-01T10:00:00Z"
+      },
+      "basis": "proposed",
+      "note": "A date is a whole day in UTC and holds the instant, so it is not earlier. The more precise value stays: were it replaced by the date, a manifest of 09:00 would be accepted next."
+    },
+    {
+      "name": "time-earlier-on-that-day",
+      "seen": {
+        "version": "2.1.0",
+        "updated": "2026-06-01T10:00:00Z"
+      },
+      "presented": {
+        "version": "2.1.0",
+        "updated": "2026-06-01T09:00:00Z"
+      },
+      "recency": "older",
+      "tier": "failed",
+      "reasons": [
+        "rollback_suspected"
+      ],
+      "remembered": {
+        "version": "2.1.0",
+        "updated": "2026-06-01T10:00:00Z"
+      },
+      "basis": "proposed",
+      "note": "Two instants are compared exactly."
+    },
+    {
+      "name": "time-with-an-offset",
+      "seen": {
+        "version": "2.1.0",
+        "updated": "2026-06-01T10:00:00Z"
+      },
+      "presented": {
+        "version": "2.1.0",
+        "updated": "2026-06-01T11:30:00+02:00"
+      },
+      "recency": "older",
+      "tier": "failed",
+      "reasons": [
+        "rollback_suspected"
+      ],
+      "remembered": {
+        "version": "2.1.0",
+        "updated": "2026-06-01T10:00:00Z"
+      },
+      "basis": "proposed",
+      "note": "11:30 at two hours east of UTC is 09:30 in UTC. As text it is later."
+    }
+  ]
+}

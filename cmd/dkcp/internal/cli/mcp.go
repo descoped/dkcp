@@ -19,6 +19,7 @@ import (
 	"github.com/descoped/dkcp/cmd/dkcp/internal/composed"
 	"github.com/descoped/dkcp/cmd/dkcp/internal/mcpserver"
 	"github.com/descoped/dkcp/cmd/dkcp/internal/terms"
+	"github.com/descoped/dkcp/cmd/dkcp/internal/truststate"
 	"github.com/descoped/dkcp/cmd/dkcp/internal/usage"
 	"github.com/descoped/dkcp/diag"
 	"github.com/descoped/dkcp/query"
@@ -97,6 +98,7 @@ func runMCP(app *App, fs *flag.FlagSet, args []string) int {
 		origin      = fs.String("origin", "", "where the manifest comes from, such as github.com/Acme/lib; the scopes of the allowlist are compared with it (default: the remote named origin in the checkout's .git/config, which counts as weaker evidence)")
 		derived     = fs.Bool("allow-derived-origin", false, "let an origin read from the checkout satisfy a scope for the tier trusted; whoever made the directory controls that value")
 		scorer      = fs.String("scorer", terms.ScorerAuto, "how search terms are matched: "+query.ScorerGuarded+" matches short words as whole words, "+query.ScorerBaseline+" is the text of the specification, "+terms.ScorerAuto+" uses guarded for a question and baseline for explicit terms")
+		rollback    = fs.Bool("rollback-check", false, "refuse a signed manifest that is older than one accepted before from the same origin and key, and remember this one in ~/.kcp/"+truststate.FileName+" (default: on when $"+truststate.EnvPath+" is set, which also names the file). See dkcp render --help")
 		usageLog    = fs.Bool("usage-log", false, "record searches and units read in the local usage database that dkcp stats reads (default: on when $"+usage.EnvPath+" is set, which also names the file; else ~/.kcp/usage.db)")
 		usageText   = fs.Bool("usage-log-text", false, "store the text of each search in the usage database, not a keyed hash of it")
 		approved    listFlag
@@ -212,6 +214,13 @@ func runMCP(app *App, fs *flag.FlagSet, args []string) int {
 		Scorer:             *scorer,
 		Recorder:           recorder,
 		Logger:             cfg.Logger,
+	}
+	if *rollback || !given["rollback-check"] && truststate.Enabled() {
+		store, err := truststate.Default()
+		if err != nil {
+			return fail(refuse(ExitUsage, string(truststate.CodeOf(err)), "%v", err))
+		}
+		opts.Rollback = &store
 	}
 	if opts.Allowlist == "" {
 		home, err := os.UserHomeDir()

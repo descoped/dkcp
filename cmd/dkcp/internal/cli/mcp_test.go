@@ -114,7 +114,8 @@ func TestMCPHelp(t *testing.T) {
 	}
 	for _, want := range []string{"usage: dkcp mcp", "-manifest", "-transport", "-listen", "-agent-only",
 		"-sensitivity-max", "-bearer-token-env", "-bearer-token-file", "-require-trusted", "not access control",
-		"-allowlist", "-origin", "-allow-derived-origin", "-scorer", "-usage-log", "-usage-log-text", "KCP_USAGE_DB"} {
+		"-allowlist", "-origin", "-allow-derived-origin", "-scorer", "-usage-log", "-usage-log-text", "KCP_USAGE_DB",
+		"-rollback-check", "DKCP_TRUST_STATE"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("the help text lacks %q:\n%s", want, out)
 		}

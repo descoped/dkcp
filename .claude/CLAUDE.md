@@ -66,6 +66,8 @@ server and `author` ask it and never read those fields themselves.
 validation to the declared manifests, for `dkcp federation` and `dkcp query`. A command fetches only with `--fetch`.
 `integrity.Budget` is the one budget of a run for the content hashes of all units; whatever reads unit files for a hash
 takes it.
+`trust.Decide` holds no state: the rollback check gets what was seen before as an input, and
+`cmd/dkcp/internal/truststate` keeps it in a file of its own. `internal/semver` is the one rule for versions.
 `internal/rootfs` holds the file-system helpers that `integrity`, `validate`, `compose` and `federation` share.
 `packaging/` holds the scripts and texts for the packages and a test of `.goreleaser.yaml`; it is not part of the
 library.

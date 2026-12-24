@@ -149,20 +149,20 @@ define (section 7). `kcp-commands` creates `idx_usage_type` on `event_type` alon
 
 ### 3.2 `render_events`: one row per render (§16)
 
-W: nobody. R: nobody. The DDL is RFC-0018:626-640 unchanged.
+W: `dkcp render --usage-log`. R: `dkcp stats`, which counts the rows. The DDL is RFC-0018:626-640 unchanged.
 
 | Column | Type | Null | Meaning |
 |---|---|---|---|
 | `id` | INTEGER PRIMARY KEY AUTOINCREMENT | no | Row id; `quarantine_events.render_event_id` refers to it. |
 | `timestamp` | TEXT | no | When the render ran. |
-| `source_path` | TEXT | no | The manifest that was rendered. |
+| `source_path` | TEXT | no | The manifest that was rendered, by the name in the render output (`source.path`). |
 | `source_sha256` | TEXT | no | SHA-256 of the manifest's bytes. |
-| `origin` | TEXT | yes | The origin string of RFC-0018 §4.1. |
+| `origin` | TEXT | yes | The origin string of RFC-0018 §4.1; NULL when it is unknown. |
 | `tier` | TEXT | no | `trusted`, `known`, `unsigned` or `failed`. |
 | `pinned` | INTEGER | no, default 0 | 1 when the origin is pinned in the allowlist. |
 | `renderer_version` | TEXT | no | The version of the renderer. |
 | `lint_rules` | TEXT | no | The lint rule set, as the render output records it (`render.lint_rules`, SPEC.md:4709). |
-| `fields_in` | INTEGER | no | Leaf fields in the source. |
+| `fields_in` | INTEGER | no | Leaf fields in the source. At the tier `failed` nothing is rendered, and the four counters are 0. |
 | `fields_rendered` | INTEGER | no | Leaf fields passed to the output. |
 | `fields_dropped` | INTEGER | no | Leaf fields dropped. |
 | `fields_quarantined` | INTEGER | no | Leaf fields held for review. |
@@ -172,8 +172,8 @@ render output, and `fields_in = fields_rendered + fields_dropped + fields_quaran
 
 ### 3.3 `quarantine_events`: one row per quarantined field
 
-W: nobody. R: nobody. The DDL is RFC-0018:642-648 unchanged, plus an index on `render_event_id`, the column every
-query on this table joins on.
+W: `dkcp render --usage-log`, at most 1,000 rows for one render. R: nobody. The DDL is RFC-0018:642-648 unchanged,
+plus an index on `render_event_id`, the column every query on this table joins on.
 
 | Column | Type | Null | Meaning |
 |---|---|---|---|

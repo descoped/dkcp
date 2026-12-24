@@ -335,7 +335,7 @@ func readFederation(ctx context.Context, q federationRequest) (*federated.Resolu
 	}
 	in := federated.Input{
 		Manifest: q.checked.m, Root: root, Name: name, Invalid: q.checked.invalid(), Allowlist: allowlist,
-		Decision: decideTrust(root, name, q.checked, allowlist, *q.flags.origin),
+		Decision: trust.Decide(trustInput(root, name, q.checked, allowlist, *q.flags.origin)),
 		At:       q.at, Now: q.now, IncludeAllTemporal: q.includeAllTemporal, Depth: q.depth,
 	}
 	if *q.flags.fetch {

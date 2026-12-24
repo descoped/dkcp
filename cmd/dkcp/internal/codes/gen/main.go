@@ -64,7 +64,7 @@ var sources = []source{
 	{dir: "cmd/dkcp/internal/terms", title: "Search terms",
 		about: "Why a question or a list of terms is refused before it reaches the query engine: `dkcp query` and `dkcp mcp`."},
 	{dir: "trust", title: "Trust",
-		about: "Why an allowlist was refused, why a manifest has its trust tier, and why a unit was not served: `dkcp render`."},
+		about: "Why an allowlist was refused, why a manifest has its trust tier, and why a unit was not served: `dkcp render` and `dkcp mcp`."},
 	{dir: "render", title: "The trusted render",
 		about: "Why a value is not in the output of `dkcp render`: the reasons of its `sanitization.dropped` and `sanitization.quarantined`. Its refusals, and the reasons that make a unit a pointer, are in the first list."},
 	{dir: "governance", title: "Governance",
@@ -90,7 +90,9 @@ var sources = []source{
 	{dir: "cmd/dkcp/internal/catalog", title: "The catalog of the MCP server",
 		about: "Why `dkcp mcp` does not open a manifest, and what it warns of when it opens or serves one."},
 	{dir: "cmd/dkcp/internal/usage", title: "The usage log",
-		about: "Why the usage database cannot be read or written, or an event is not recorded: `dkcp stats` and the recorder of `dkcp mcp`."},
+		about: "Why the usage database cannot be read or written, or an event is not recorded: `dkcp stats`, and the usage log of `dkcp mcp` and `dkcp render`."},
+	{dir: "cmd/dkcp/internal/truststate", title: "The state of the rollback check",
+		about: "Why no manifest is judged when the rollback check is on: `dkcp render` and `dkcp mcp` with `--rollback-check`. The reason of an older manifest is `rollback_suspected`, in the list Trust."},
 }
 
 const (

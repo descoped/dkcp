@@ -8,6 +8,8 @@ import (
 	"io/fs"
 	"os"
 	"time"
+
+	"github.com/descoped/dkcp/cmd/dkcp/internal/sqlitefile"
 )
 
 // TopLimit is the number of units and of queries in a [Stats], unless the
@@ -39,7 +41,8 @@ type StatsQuery struct {
 	// their timestamp text against [FormatTimestamp] of Since.
 	Since time.Time
 	// Project limits the usage events to one project when it is not empty.
-	// It does not limit the grant requests, which carry no project.
+	// It does not limit the grant requests and the renders, which carry no
+	// project.
 	Project string
 	// Limit is the number of units and of queries to list; zero means
 	// [TopLimit]. A negative number, or one above [MaxListRows], means
@@ -81,6 +84,9 @@ type Stats struct {
 	// MaxListRows in its order are kept), or one with a value that was cut
 	// at [MaxValueChars]. It is absent from the JSON when nothing was cut.
 	Truncated []string `json:"truncated,omitempty"`
+	// Renders summarises render_events. It is nil, and absent from the JSON, when the period has no render: upstream's
+	// kcp stats has no such member, and without a render the two outputs stay the same.
+	Renders *RenderStats `json:"renders,omitempty"`
 }
 
 // UnitCount is one unit's share of the get_unit events.
@@ -127,11 +133,21 @@ type TriggerCount struct {
 	Count int64 `json:"count"`
 }
 
+// RenderStats summarises the renders of the period, by the trust tier of the manifest.
+type RenderStats struct {
+	// Total is the number of renders, those at the tier failed included.
+	Total int64 `json:"total"`
+	// Failed is the number of manifests that were refused with the tier failed, for which nothing was rendered.
+	Failed int64 `json:"failed"`
+	// FieldsQuarantined is the number of fields that the renders held back for review.
+	FieldsQuarantined int64 `json:"fields_quarantined"`
+}
+
 // ReadStats reads the usage database at path and counts the events since
 // q.Since. The file is opened read-only and is never created: a missing file
 // gives [ErrNoData]. All numbers come from one snapshot, so they agree with
-// each other while a server is writing. A database without a usage_events
-// or grant_request_events table counts as having no such events.
+// each other while a server is writing. A database without a usage_events,
+// grant_request_events or render_events table counts as having no such events.
 //
 // Every list is bounded by [MaxListRows] and every text value by
 // [MaxValueChars]; what was cut is named in [Stats.Truncated]. A file that
@@ -156,7 +172,7 @@ func ReadStats(ctx context.Context, path string, q StatsQuery) (Stats, error) {
 		timeout = DefaultBusyTimeout
 	}
 	// mode=ro makes SQLite refuse to create the file and refuse every write.
-	name, err := dsn(path, "mode=ro", busyParam(timeout))
+	name, err := dsn(path, "mode=ro", sqlitefile.BusyTimeout(timeout))
 	if err != nil {
 		return emptyStats(), err
 	}
@@ -212,6 +228,9 @@ func readSnapshot(ctx context.Context, db *sql.DB, q StatsQuery) (Stats, error) 
 	}
 	if err := readGrants(ctx, tx, since, &s); err != nil {
 		return s, errorf(CodeDatabaseUnusable, err, "cannot read grant_request_events")
+	}
+	if err := readRenders(ctx, tx, since, &s); err != nil {
+		return s, errorf(CodeDatabaseUnusable, err, "cannot read render_events")
 	}
 	return s, nil
 }
@@ -416,6 +435,25 @@ func readGrants(ctx context.Context, tx *sql.Tx, since string, s *Stats) error {
 		return err
 	}
 	s.markTruncated(ListByTrigger, cut)
+	return nil
+}
+
+// readRenders fills s.Renders from render_events.
+func readRenders(ctx context.Context, tx *sql.Tx, since string, s *Stats) error {
+	if ok, err := tableExists(ctx, tx, "render_events"); err != nil || !ok {
+		return err
+	}
+	var r RenderStats
+	err := tx.QueryRowContext(ctx, `
+		SELECT COUNT(*), COUNT(CASE WHEN tier = 'failed' THEN 1 END), COALESCE(SUM(fields_quarantined), 0)
+		  FROM render_events
+		 WHERE timestamp >= ?`, since).Scan(&r.Total, &r.Failed, &r.FieldsQuarantined)
+	if err != nil {
+		return err
+	}
+	if r.Total > 0 {
+		s.Renders = &r
+	}
 	return nil
 }
 
