@@ -218,7 +218,8 @@ field.
 - **`Client.EmbedUnits`** takes the text of units with their policies and sends none when one policy speaks against it. A
   text that holds a summary has the policy of the summary unit too. **`Client.EmbedQuestions`** takes questions, and
   tells the caller before the first call, not when everything comes from the cache.
-- **Up to 100 texts go in one call**, and at most 256 KiB. With an error the result has the vectors that did arrive.
+- **Up to 100 texts go in one call**, and at most 256 KiB. With an error the result has the vectors that did arrive, those of
+  the same call too.
 - **The cache key** of a vector has the provider, its address, the model, the purpose and the digest of the text, never the
   text. The vector of a unit with the restriction `no-logging` is not kept.
 - **Gemini is told the purpose** of a text (`RETRIEVAL_DOCUMENT` or `RETRIEVAL_QUERY`), because `gemini-embedding-001` was

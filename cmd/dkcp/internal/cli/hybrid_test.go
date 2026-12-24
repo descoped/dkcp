@@ -361,7 +361,7 @@ func TestIndexFailures(t *testing.T) {
 	}
 	f.status = 200
 	f.vector = func(string) []float64 { return []float64{0, 0} }
-	if doc := authored(t, ExitFindings, "index", "--write"); doc.outcomes() != "guide:refused:vector_invalid faq:not_sent:vector_invalid api:not_sent:vector_invalid" || exists(".kcp") {
+	if doc := authored(t, ExitFindings, "index", "--write"); doc.outcomes() != "guide:refused:vector_invalid faq:refused:vector_invalid api:refused:vector_invalid" || exists(".kcp") {
 		t.Errorf("%s", doc.outcomes())
 	}
 	f.vector = subjectVector
@@ -376,6 +376,27 @@ func TestIndexFailures(t *testing.T) {
 	f.vector = func(string) []float64 { return []float64{1, 2} }
 	if doc := authored(t, ExitUsage, "index", "--write"); doc.Error != "index_model_differs" {
 		t.Errorf("%+v", doc)
+	}
+}
+
+// Rule: a vector that cannot be used refuses its own unit. The others of the call
+// are written, so the next run sends that unit alone.
+func TestIndexKeepsTheOtherVectors(t *testing.T) {
+	f := embedder(t)
+	authorProject(t)
+	f.vector = func(text string) []float64 {
+		if text == "What is faq?" {
+			return []float64{0, 0, 0, 0, 0}
+		}
+		return subjectVector(text)
+	}
+	if doc := authored(t, ExitFindings, "index", "--write"); doc.outcomes() != "guide:embedded faq:refused:vector_invalid api:embedded" || doc.Verdict != "written" || !doc.Complete {
+		t.Errorf("%+v", doc)
+	}
+	f.sent()
+	doc := authored(t, ExitFindings, "index", "--write")
+	if texts, _ := f.sent(); doc.outcomes() != "guide:current faq:refused:vector_invalid api:current" || !slices.Equal(texts, []string{"What is faq?"}) {
+		t.Errorf("%s, sent %q", doc.outcomes(), texts)
 	}
 }
 

@@ -71,8 +71,8 @@ type Embedded struct {
 	Vector Vector
 	// Cached says that it came from the cache.
 	Cached bool
-	// Tried says that a call with the text was made and gave no vector. The
-	// texts after that call were not sent.
+	// Tried says that a call with the text was made and gave no vector for it.
+	// The texts after that call were not sent.
 	Tried bool
 }
 
@@ -174,10 +174,14 @@ func (c *Client) embed(ctx context.Context, op Operation, texts []embedText, bef
 			}
 			return out, err
 		}
+		// A vector that cannot be used costs its own text only: the others of the
+		// call were sent and paid for.
+		var refused error
 		for n, vector := range vectors {
 			if !accept(vector) {
 				out[batch[n]].Tried = true
-				return out, &RefusedError{Operation: string(op), Violations: []Violation{{Code: CodeVectorInvalid, Message: "the provider gave a vector that cannot be used"}}}
+				refused = &RefusedError{Operation: string(op), Violations: []Violation{{Code: CodeVectorInvalid, Message: "the provider gave a vector that cannot be used"}}}
+				continue
 			}
 			i := batch[n]
 			out[i] = Embedded{Vector: vector}
@@ -191,6 +195,9 @@ func (c *Client) embed(ctx context.Context, op Operation, texts []embedText, bef
 			if err != nil {
 				c.count(func(u *Usage) { u.CacheErrors++ })
 			}
+		}
+		if refused != nil {
+			return out, refused
 		}
 	}
 	return out, dry
