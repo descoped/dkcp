@@ -220,6 +220,7 @@ All notable changes to this project are recorded here. The format follows
   `exclude` also leaves out a unit that has neither figure.
 - `query`: an entry of `requires_capabilities` that cannot be read fails every capability filter. Before, the entry
   was dropped and the unit returned to an agent without that capability.
+- `dkcp mcp`: an empty `audience`, `scope`, `sensitivity_max` or `as_of` is `invalid_arguments`. It was read as no filter.
 - `query`: a strict unit whose `not_for` cannot be read in full is left out as `not_for_unreadable` when the request
   has terms. For any other unit the response has a warning with the same code.
 - `query`: a unit whose `path` was refused is never a result (`path_invalid`).

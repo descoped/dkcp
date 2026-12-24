@@ -496,7 +496,7 @@ both are left out, and the query returns neither version. Recovery: walking the 
 | Field written with a wrong type | Read as |
 |---|---|
 | `requires_capabilities`, or one entry of it | requires a capability nobody has: fails every capability filter, passes without one |
-| `not_for`, or one entry of it, with terms in the request | may match: a strict unit is left out (`not_for_unreadable`), any other gets a warning (Q9) |
+| `not_for`, or one entry of it, with terms in the request | may match: a strict unit is left out (`not_for_unreadable`), any other gets a warning (Q9). A summary that stands in carries the caution of the unit it replaces (E7), so the warning names that unit |
 | `path` | the unit is left out (`path_invalid`) |
 | `audience`, or one entry of it | an entry that cannot be read admits nobody |
 | `sensitivity`, `compliance`, `visibility` | unknown sensitivity (E1) |

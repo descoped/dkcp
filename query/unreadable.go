@@ -136,8 +136,12 @@ func (g *unitGroup) warning(code diag.Code, field, matter string) diag.Diagnosti
 
 // resultWarnings returns the warnings about the units of the response: for
 // each rule of this request, the units it could not judge because a field
-// cannot be read or, for the budget, is missing. Only units that are returned count. For a unit that is
-// left out the exclusion code is the answer.
+// cannot be read or, for the budget, is missing. Only units that are returned
+// count. For a unit that is left out the exclusion code is the answer.
+//
+// A summary that stands in for another unit is a returned unit for every rule
+// but not_for: it carries the score and the caution of the unit it replaces
+// (finding E7), so the warnings about not_for are about that unit as well.
 //
 // loaded is the units the load order was built from: the results and what
 // they depend on.
