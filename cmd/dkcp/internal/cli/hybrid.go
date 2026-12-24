@@ -61,7 +61,7 @@ no part of the manifest is. The provider and the model are configured as for
 "dkcp index", and an index of another one is not used. The file only holds
 vectors: it never decides where a question goes. Without an index there is no
 answer (index_missing), and never one by another scorer. A unit without a vector
-of its text as it is now is ranked by its words alone; the output says how many.
+of its text as it is now is ranked by keyword search; the output says how many.
 To compare the texts, the files of summaries are read. The vector of a question
 is kept in the cache, with a digest in place of the question. Much of a question
 can be recovered from its vector, so use --no-cache to keep no trace of it.
@@ -264,7 +264,7 @@ func (h *hybridSearch) askSuite(q queriedManifest, suite *eval.Suite) (map[strin
 			questions = append(questions, text)
 		}
 	}
-	h.warn(diag.QuestionHeldBack, held, "%[2]s not sent, because a unit that a case with the question names is held back, and answered by words alone: %[3]s", "question")
+	h.warn(diag.QuestionHeldBack, held, "%[2]s not sent, because a unit that a case with the question names is excluded, and answered by keyword search: %[3]s", "question")
 	semantic, refused := h.ask(questions)
 	if refused != nil {
 		return nil, refused

@@ -43,7 +43,7 @@ users. On Windows it cannot tell: protect the file with an ACL.
 func newSignCommand(now func() time.Time) *Command {
 	return &Command{
 		Name:    "sign",
-		Summary: "Sign a manifest: write its signature envelope.",
+		Summary: "Sign a manifest.",
 		Usage:   "--key <private key file> [--key-id <id>] [--out <file>] [--allow-invalid] [--allow-unreviewed] [--max-file-bytes <n>] [--max-unit-entries <n>] [--max-hash-bytes <n>] [--max-hash-entries <n>] [knowledge.yaml]",
 		Run: func(app *App, fs *flag.FlagSet, args []string) int {
 			return runSign(app, fs, args, now)
@@ -56,7 +56,7 @@ func runSign(app *App, fs *flag.FlagSet, args []string, now func() time.Time) in
 	keyID := fs.String("key-id", "", "the key `id` written to the envelope (default: the manifest's signing.key_id, or else derived from the public key)")
 	out := fs.String("out", "", "the envelope `file` (default: the manifest's name with \""+signature.EnvelopeSuffix+"\" added)")
 	allowInvalid := fs.Bool("allow-invalid", false, "sign a manifest that has validation errors")
-	allowUnreviewed := fs.Bool("allow-unreviewed", false, "sign a manifest with units that no person has confirmed")
+	allowUnreviewed := fs.Bool("allow-unreviewed", false, "sign a manifest with units that nobody has reviewed")
 	limit := maxFileFlag(fs, "")
 	budget := budgetFlags(fs, "")
 	withHelp(fs, signHelp+exitCodesHelp(

@@ -67,7 +67,7 @@ const (
 func newCheckCommand(now func() time.Time) *Command {
 	return &Command{
 		Name:    "check",
-		Summary: "Report where a manifest and its files no longer agree, for CI.",
+		Summary: "Report where a manifest is out of date, for CI.",
 		Usage:   "[--strict] [--json] [--hashes all|existing] [--include <pattern>]... [--exclude <pattern>]... [--now <time>]\n       [--max-dir-entries <n>] [--max-hash-bytes <n>] [--max-hash-entries <n>] [--max-file-bytes <n>] [--max-unit-entries <n>] [knowledge.yaml]",
 		Run: func(app *App, fs *flag.FlagSet, args []string) int {
 			return runCheck(app, fs, args, now)
@@ -91,7 +91,7 @@ type checkJSON struct {
 // scanFlags declares the patterns of a scan, for check and init alike.
 func scanFlags(fs *flag.FlagSet) func() scaffold.ScanOptions {
 	var include, exclude listFlag
-	fs.Var(&include, "include", "a `pattern` for the files to find, such as \"docs/**/*.md\"; may be repeated. It takes the place of the default patterns")
+	fs.Var(&include, "include", "a `pattern` for the files to find, such as \"docs/**/*.md\"; may be repeated. It replaces the default patterns")
 	fs.Var(&exclude, "exclude", "a `pattern` for files and directories to leave out; may be repeated")
 	return func() scaffold.ScanOptions { return scaffold.ScanOptions{Include: include, Exclude: exclude} }
 }

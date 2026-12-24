@@ -28,7 +28,7 @@ func newIndexCommand(now func() time.Time) *Command {
 	c := authorCommand{name: "index", op: author.OpIndex, does: "embed", now: now}
 	return &Command{
 		Name:    c.name,
-		Summary: "Let a model make a vector of each unit, for the experimental scorer hybrid of query and eval.",
+		Summary: "Compute an embedding for each unit with an AI model, for semantic search (experimental).",
 		Usage:   authorUsage,
 		Run:     c.run,
 	}
@@ -71,16 +71,17 @@ GOOGLE_API_KEY, OPENROUTER_API_KEY); a server on this machine may need none.
 
 const indexOutputHelp = `
 Before the first call the command prints on standard error the provider, the
-units it sends and the units it holds back, and first the warnings about the
+units it sends and the units it excludes, and first the warnings about the
 manifests it includes, such as an exclude that names no unit
 (composition_target_unknown).
 
-A unit is held back by what the manifest says about it or about its summary, by
-the rules and with the codes of "dkcp draft". --include-sensitive <unit id> sends
-that unit all the same; it does not lift a denial. A unit whose indexing is
-read-only or denies index is held back from this command alone (index_denied),
-and so is the text that such a summary would go into. The same holds for one that
-denies cache-permanently (cache_permanently_denied), because the file is kept.
+A unit is excluded because of what the manifest says about it or about its
+summary, by the rules and with the codes of "dkcp draft". --include-sensitive
+<unit id> sends that unit all the same; it does not override a denial. A unit
+whose indexing is read-only or denies index is excluded from this command alone
+(index_denied), and so is the text that such a summary would go into. The same
+holds for one that denies cache-permanently (cache_permanently_denied), because
+the file is kept.
 
 --dry-run prints how many calls and bytes would be sent, needs no key and sends
 nothing. One call has up to 100 texts; --max-calls bounds the calls of one run.
@@ -293,7 +294,7 @@ func (r *authorRun) chooseTexts() *refusal {
 		case !decision.Send:
 			unit.Outcome = outcomeHeldBack
 			for _, code := range decision.Reasons {
-				unit.Problems = append(unit.Problems, authorProblem{Code: string(code), Message: "the manifest speaks against sending the unit to a model for an index"})
+				unit.Problems = append(unit.Problems, authorProblem{Code: string(code), Message: "the policy in the manifest excludes the unit from an index"})
 			}
 			continue
 		case t.text == "":

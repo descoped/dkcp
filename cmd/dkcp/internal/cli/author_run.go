@@ -490,7 +490,7 @@ func (r *authorRun) gate(unit *authorUnit) {
 	}
 	unit.Outcome = outcomeHeldBack
 	for _, code := range decision.Reasons {
-		unit.Problems = append(unit.Problems, authorProblem{Code: string(code), Message: "the manifest speaks against sending the content to a model"})
+		unit.Problems = append(unit.Problems, authorProblem{Code: string(code), Message: "the policy in the manifest excludes the content from AI models"})
 	}
 }
 

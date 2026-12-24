@@ -16,7 +16,7 @@ packages declare has two entries.
 func explainCommand() *Command {
 	return &Command{
 		Name:    "explain",
-		Summary: "Say what a diagnostic, refusal or warning code means.",
+		Summary: "Describe a diagnostic, refusal or warning code.",
 		Usage:   "<code>",
 		Run: func(app *App, fs *flag.FlagSet, args []string) int {
 			withHelp(fs, explainHelp+exitCodesHelp("the code is known", "no package declares the code"))

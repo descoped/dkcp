@@ -64,7 +64,7 @@ origin from the checkout, uses the same memory.
 
 At the tier failed nothing is rendered and no file is written; a file that
 an earlier render wrote stays as it is. A unit has load_eligible: true only
-in a trusted manifest, and only when nothing speaks against it: its kind,
+in a trusted manifest, and only when nothing prevents it: its kind,
 its content hash, its validity window, a successor, deprecated, a sensitivity
 nobody cleared, a text held back for review, or its author: a unit that no
 agent may read, that a person must approve first, or that has a processing
@@ -148,7 +148,7 @@ func renderCommand() *Command { return newRenderCommand(time.Now) }
 func newRenderCommand(now func() time.Time) *Command {
 	return &Command{
 		Name:    "render",
-		Summary: "Write the trusted render of a manifest: what an agent reads in its place.",
+		Summary: "Write the trusted render of a manifest: a checked version for agents.",
 		Usage:   "[--allowlist <file>] [--origin <origin>] [--as-of <date>] [--rollback-check] [--out <file> | --check <file>] [--json] [flags] [knowledge.yaml]",
 		Run:     func(app *App, flags *flag.FlagSet, args []string) int { return runRender(app, now, flags, args) },
 	}

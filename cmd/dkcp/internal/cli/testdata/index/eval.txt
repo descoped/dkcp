@@ -7,4 +7,4 @@ knowledge.yaml: 5 cases from .kcp/eval.yaml, scorer hybrid
   misroutes:            0
   unwanted units:       in 0 cases
 
-knowledge.yaml: warning question_held_back: 2 questions not sent, because a unit that a case with the question names is held back, and answered by words alone: 'secret', 'salt'
+knowledge.yaml: warning question_held_back: 2 questions not sent, because a unit that a case with the question names is excluded, and answered by keyword search: 'secret', 'salt'

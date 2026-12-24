@@ -223,7 +223,7 @@ func statsFailure(app *App, path string, asJSON bool, err error) int {
 }
 
 // statsJSON is the --json output: upstream's keys in upstream's order. With
-// --since, "since" takes the place of "period_days".
+// --since, "since" replaces "period_days".
 type statsJSON struct {
 	PeriodDays *int   `json:"period_days,omitempty"`
 	Since      string `json:"since,omitempty"`

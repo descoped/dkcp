@@ -202,7 +202,7 @@ func addTrustFlags(fs *flag.FlagSet) trustFlags {
 func newFederationCommand(now func() time.Time, fetcher openFetcher) *Command {
 	return &Command{
 		Name:    "federation",
-		Summary: "Report the manifests that a manifest declares, and what became of each.",
+		Summary: "Report the federated manifests of a manifest and the status of each.",
 		Usage:   "[--fetch] [--depth <n>] [--allowlist <file>] [--origin <origin>] [--root <dir>] [--as-of <date>] [--include-all-temporal] [--now <time>] [--json] [knowledge.yaml]",
 		Run: func(app *App, fs *flag.FlagSet, args []string) int {
 			return runFederation(app, fs, args, now, fetcher)

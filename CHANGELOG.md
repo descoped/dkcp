@@ -8,6 +8,8 @@ All notable changes to this project are recorded here. The format follows
 
 ### Added
 
+- `dkcp help`: the summary of each command uses the established terms, such as "test questions" and "embedding". No
+  command, flag, code or JSON field changed.
 - The Apache License 2.0 (`LICENSE`). Every archive and package holds the file, and the packages name it.
 - Repository layout: the core, `author` and `cmd/dkcp` modules.
 - The upstream conformance suite and example manifests at spec tag `v0.34.0`, vendored unchanged with checksums.
