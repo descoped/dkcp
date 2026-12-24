@@ -18,9 +18,12 @@ type memoryRecorder struct {
 	err    error
 }
 
-func (r *memoryRecorder) Record(_ context.Context, e usage.Event) error {
+func (r *memoryRecorder) Record(ctx context.Context, e usage.Event) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
+	if ctx.Err() != nil {
+		return ctx.Err()
+	}
 	if r.err != nil {
 		return r.err
 	}
@@ -67,6 +70,28 @@ func TestUsageEvents(t *testing.T) {
 			e.Project != "catalog-test" || !e.Time.Equal(testNow) || e.ManifestTokenTotal == nil || *e.ManifestTokenTotal != 42 {
 			t.Errorf("event %d: %+v, want %+v", i, e, want)
 		}
+	}
+}
+
+// TestUsageEventOfACallThatEnded: the content was handed out, so the event
+// counts also when the client has gone away.
+func TestUsageEventOfACallThatEnded(t *testing.T) {
+	r := &memoryRecorder{}
+	opts := options()
+	opts.Recorder = r
+	cat := open(t, writeTree(t, usageTree), opts)
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	cat.record(ctx, usage.Event{Type: usage.GetUnit, UnitID: "doc"})
+	if len(r.events) != 1 {
+		t.Errorf("%d events, want 1", len(r.events))
+	}
+}
+
+// TestRefusalWithoutAnError: a refusal never counts zero errors.
+func TestRefusalWithoutAnError(t *testing.T) {
+	if text := invalid(nil).Error(); strings.Contains(text, "0 errors") {
+		t.Error(text)
 	}
 }
 

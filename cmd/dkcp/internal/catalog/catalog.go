@@ -76,6 +76,9 @@ const (
 // maxListedErrors is the number of validation errors a refusal names.
 const maxListedErrors = 10
 
+// recordTimeout bounds one write to the usage log.
+const recordTimeout = 5 * time.Second
+
 // Options configure Open. The zero value reads no allowlist, takes the origin
 // from the checkout, chooses the scorer by the request and records nothing.
 type Options struct {
@@ -385,6 +388,10 @@ func await[T any](ctx context.Context, slots chan struct{}, f func() (T, error))
 func (c *Catalog) record(ctx context.Context, e usage.Event) {
 	e.Time = c.now()
 	e.Project = c.desc.Project
+	// The work is done and its result is on the way to the client, so the event
+	// counts also when the client goes away now.
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), recordTimeout)
+	defer cancel()
 	err := c.recorder.Record(ctx, e)
 	if err == nil {
 		return
@@ -420,6 +427,10 @@ func invalid(diags []diag.Diagnostic) error {
 		if count++; count <= maxListedErrors {
 			e.Reasons = append(e.Reasons, d.String())
 		}
+	}
+	if count == 0 {
+		e.Message = "the manifest cannot be read as a manifest"
+		return e
 	}
 	e.Message = fmt.Sprintf("the manifest has %d errors; the first:", count)
 	return e

@@ -29,6 +29,8 @@ ties a unit to the version that was judged.
 then the remote of the checkout (`derived`), then unknown. Nothing is fetched, so the evidence is never `fetched`.
 There is no class `local` in the specification or in package `trust`. The configuration is read as a file: running
 git in a directory that the publisher controls reads a configuration that can name programs.
+A `.git` file and `commondir` can name a directory anywhere, so a checkout can make the server read another regular
+file of at most 1 MiB as a configuration. Its text is never shown, and the most it gives is a derived origin.
 `insteadOf` rewrites a URL when git contacts it, and is also set outside the checkout, so the URL as written is
 used. Reaching `trusted` through a scope on derived evidence needs `--allow-derived-origin` (C13).
 An origin that exists and cannot be read is not "unknown" in silence: `origin_unreadable` is reported, and with a
@@ -52,7 +54,7 @@ reading a file.
 
 No fixture in `conformance/proposed/` pins these rows. A serving fixture states the verdict on one tree; these are
 about a server over time, about two trees compared, or about the answer to a method, and M0 is open: no format for
-that exists. The named tests are the pins.
+that exists. The named tests are the pins. MC1 to MC8 become fixtures when M0 has a format for them.
 
 ## 2. Decisions that are not about the specification
 
