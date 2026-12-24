@@ -115,7 +115,7 @@ The exit code is 1 if the files differ. Rendering is deterministic: the same fil
 
 - A unit with `access: restricted` can be load-eligible. If the manifest sets
   `trust.agent_requirements.require_attestation: true`, the unit also has `requires_attestation: true`, and the program
-  that loads the document must enforce it.
+  that loads the document must enforce it. An invalid value is evaluated as `true`.
 - A unit without a content hash can be load-eligible. Set `--require-unit-hashes` to exclude such units.
 - Older signed manifests are accepted by default. Set `--rollback-check` for
   [rollback protection](signing.md#rollback-protection).

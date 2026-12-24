@@ -218,3 +218,22 @@ func TestEveryPackageWithCodesIsRead(t *testing.T) {
 		}
 	}
 }
+
+// TestOneLine: a description is one line, and only the brackets of a Go doc
+// link are removed.
+func TestOneLine(t *testing.T) {
+	for _, tt := range []struct{ name, text, want string }{
+		{"line breaks", "The file\n exceeds  the limit.\n", "The file exceeds the limit."},
+		{"doc link", "The limit is [MaxBytes].", "The limit is MaxBytes."},
+		{"doc link with a package", "See [trust.Decide].", "See trust.Decide."},
+		{"diagnostic code", "It is refused [file_unreadable].", "It is refused [file_unreadable]."},
+		{"index", "The scope of units[0] is empty.", "The scope of units[0] is empty."},
+		{"list", "The value is [a, B].", "The value is [a, B]."},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := oneLine(tt.text); got != tt.want {
+				t.Errorf("oneLine(%q) = %q, want %q", tt.text, got, tt.want)
+			}
+		})
+	}
+}

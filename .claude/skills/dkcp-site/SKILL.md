@@ -32,11 +32,11 @@ Sources: `docs/` (plain GitHub Markdown, rendered unchanged), `site/content/land
 4. **Footer:** exactly "© 2026 Descoped · APL2". "Descoped" links to `https://descoped.io/`, "APL2" to `LICENSE` on
    GitHub.
 5. **Logo:** the Descoped mark `|>o|` with the name "dkcp".
+6. **URL:** `https://dkcp.descoped.io` on GitHub Pages. A push to `main` that changes the documentation or the site
+   deploys it (`.github/workflows/site.yml`). A pull request builds the site and does not deploy it.
 
 Defaults, open to change by the owner:
 
-6. **URL:** `https://dkcp.descoped.io` on GitHub Pages, after the owner approves publishing. Until then
-   `.github/workflows/site.yml` builds the site and publishes nothing.
 7. **Audience:** developers who use dkcp (`docs/user/`) and developers who change it (`docs/developer/`).
 8. **Tone:** technical reference. No problem statement, no benefits, no call to action beyond the two hero buttons.
 9. **No analytics.**

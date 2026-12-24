@@ -10,7 +10,7 @@ All notable changes to this project are recorded here. The format follows
 
 - Documentation: a page for each topic in `docs/`, with an index in `docs/README.md`. `README.md` is short and links to
   them.
-- `site/`: the source of the website, with a landing page and the pages of `docs/`. It is not published yet.
+- The website https://dkcp.descoped.io, with a landing page and the pages of `docs/`. Its source is `site/`.
 - `docs/diagnostics.md` and `dkcp explain`: rewritten descriptions of the diagnostic codes, with sections on usage,
   severity levels and exit codes. Some messages of `dkcp hash` and warnings of `dkcp mcp` use the new text. No code or
   severity changed.
