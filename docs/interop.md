@@ -332,7 +332,9 @@ several of these commands print the day they run on.
 - *Query*: the units in their order and, for the units both return, the scores, the match reasons and the cautions.
 - *Signature*: the result, and the result of each signature in the envelope. Reason codes are not compared.
 - *Digest*: the digest.
-- *Composition*: whether it was refused, the state of each include, and the unit ids in their order.
+- *Composition*: whether it was refused, the state of each include, and the unit ids in their order. The reason of a
+  refusal is not compared, because the reference has no codes: two refusals for different reasons count as the same
+  answer.
 
 **Every difference is in one class.**
 

@@ -81,6 +81,8 @@ func fixtureReport(names []string, bySubject map[string][]Record) []byte {
 	var b strings.Builder
 	b.WriteString("# Conformance fixtures on which a subject and the suite's expected outcome disagree\n")
 	b.WriteString("# Rules: conformance/upstream/README.md, applied as written; see docs/interop.md.\n")
+	b.WriteString("# dkcp is asked with its file checks on, which the conformance suite does not do: a fixture that names a file\n")
+	b.WriteString("# the suite does not have disagrees here (finding F6) and passes in `just conformance`.\n")
 	for _, name := range names {
 		recs := slices.Clone(bySubject[name])
 		SortRecords(recs)

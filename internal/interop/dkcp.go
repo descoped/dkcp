@@ -104,7 +104,7 @@ func (d *Dkcp) Query(_ context.Context, manifestPath string, req Request) (Query
 	}
 	m, diags := manifest.Parse(data, document.Limits{})
 	if m == nil || diag.HasErrors(diags) {
-		out.Error = string(diag.WithSeverity(diags, diag.SeverityError)[0].Code)
+		out.Error = firstErrorCode(diags)
 		return out, Raw{}, nil
 	}
 	terms, refused := query.SplitQuestion(req.Question)
@@ -230,7 +230,7 @@ func (*Dkcp) Compositions(ctx context.Context, cases []CompositionCase) ([]Compo
 			}
 		}
 		if res.Manifest == nil {
-			o.Error = string(diag.WithSeverity(res.Diagnostics, diag.SeverityError)[0].Code)
+			o.Error = firstErrorCode(res.Diagnostics)
 		} else {
 			units := res.Manifest.Units.Or(nil)
 			for j := range units {
@@ -240,4 +240,16 @@ func (*Dkcp) Compositions(ctx context.Context, cases []CompositionCase) ([]Compo
 		out[i] = o
 	}
 	return out, nil
+}
+
+// noErrorCode is recorded for a refusal that gives no error diagnostic. No code of dkcp has this form, so such an
+// answer is an unclassified difference and the run fails.
+const noErrorCode = "refused without an error diagnostic"
+
+// firstErrorCode returns the code of the first error among diags.
+func firstErrorCode(diags []diag.Diagnostic) string {
+	if errs := diag.WithSeverity(diags, diag.SeverityError); len(errs) > 0 {
+		return string(errs[0].Code)
+	}
+	return noErrorCode
 }

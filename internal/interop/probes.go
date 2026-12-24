@@ -55,7 +55,8 @@ func (c *CLI) probe(ctx context.Context, op Operation, request, answer any) erro
 
 // Values implements Prober.
 func (c *CLI) Values(ctx context.Context, manifests []string) (out []ValuesOutcome, err error) {
-	return out, c.probe(ctx, OpValues, valuesRequest(manifests), &out)
+	err = c.probe(ctx, OpValues, valuesRequest(manifests), &out)
+	return out, err
 }
 
 // Signatures implements Prober.
@@ -64,7 +65,8 @@ func (c *CLI) Signatures(ctx context.Context, cases []SignatureCase) (out []Sign
 	for i, sc := range cases {
 		request[i] = map[string][]byte{"manifest": sc.Manifest, "envelope": sc.Envelope}
 	}
-	return out, c.probe(ctx, OpSignature, request, &out)
+	err = c.probe(ctx, OpSignature, request, &out)
+	return out, err
 }
 
 // Digests implements Prober.
@@ -73,7 +75,8 @@ func (c *CLI) Digests(ctx context.Context, cases []DigestCase) (out []DigestOutc
 	for i, dc := range cases {
 		request[i] = map[string]string{"dir": dc.Dir, "path": dc.Path, "algorithm": dc.Algorithm}
 	}
-	return out, c.probe(ctx, OpDigest, request, &out)
+	err = c.probe(ctx, OpDigest, request, &out)
+	return out, err
 }
 
 // Compositions implements Prober.
@@ -82,12 +85,14 @@ func (c *CLI) Compositions(ctx context.Context, cases []CompositionCase) (out []
 	for i, cc := range cases {
 		request[i] = map[string]string{"dir": cc.Dir, "entry": cc.Entry}
 	}
-	return out, c.probe(ctx, OpComposition, request, &out)
+	err = c.probe(ctx, OpComposition, request, &out)
+	return out, err
 }
 
 // Values implements Prober.
 func (p *Python) Values(ctx context.Context, manifests []string) (out []ValuesOutcome, err error) {
-	return out, p.env.probe(ctx, valuesRequest(manifests), &out, p.python(), p.env.probeFile("probe.py"))
+	err = p.env.probe(ctx, valuesRequest(manifests), &out, p.python(), p.env.probeFile("probe.py"))
+	return out, err
 }
 
 // Values implements Prober.
@@ -96,8 +101,9 @@ func (j *Java) Values(ctx context.Context, manifests []string) (out []ValuesOutc
 	if err != nil {
 		return nil, err
 	}
-	return out, j.env.probe(ctx, valuesRequest(manifests), &out, "java",
+	err = j.env.probe(ctx, valuesRequest(manifests), &out, "java",
 		"-cp", parser+string(filepath.ListSeparator)+snakeyaml, j.env.probeFile("Probe.java"))
+	return out, err
 }
 
 // valuesOnly gives the parsers, which have no other function the harness asks for, the rest of Prober.
