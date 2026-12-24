@@ -129,6 +129,253 @@
       ]
     },
     {
+      "name": "withdrawn-document-has-no-summary",
+      "finding": "SY14",
+      "basis": "proposal",
+      "note": "discovery withdraws the document (SPEC.md:3288-3289). The summary would have the discovery block of a draft in place of that statement, and none after a person accepts it, so there is no summary.",
+      "manifest": "kcp_version: \"0.34\"\nproject: p\nupdated: \"2026-01-01\"\nunits:\n  - id: a\n    path: \"a.md\"\n    intent: \"What is a?\"\n    scope: global\n    audience: [agent]\n    discovery: {verification_status: deprecated, source: manual}\n",
+      "now": "2026-12-24T10:00:00Z",
+      "summary": {
+        "unit": "a",
+        "content": "A new summary.\n"
+      },
+      "units": [
+        {
+          "id": "a",
+          "path": "a.md",
+          "intent": "What is a?",
+          "scope": "global",
+          "audience": [
+            "agent"
+          ],
+          "discovery": {
+            "verification_status": "deprecated",
+            "source": "manual"
+          }
+        }
+      ],
+      "diagnostics": [
+        {
+          "code": "summary_not_supported",
+          "severity": "error",
+          "unit": "a"
+        }
+      ]
+    },
+    {
+      "name": "replaced-summary-is-a-draft-again",
+      "finding": "SY15",
+      "basis": "proposal",
+      "note": "A person had accepted the old text: the unit has no marker and no discovery block, so it reads as verified (SPEC.md:3290). A tool wrote the new text. validated is the statement of a person and is not changed (SY1).",
+      "manifest": "kcp_version: \"0.34\"\nproject: p\nupdated: \"2026-01-01\"\nunits:\n  - id: a\n    path: \"a.md\"\n    intent: \"What is a?\"\n    scope: global\n    audience: [agent]\n    hints: {summary_available: true, summary_unit: a-summary}\n  - id: a-summary\n    path: \".kcp/summaries/a.md\"\n    intent: \"In short: What is a?\"\n    scope: global\n    audience: [agent]\n    validated: \"2026-01-02\"\n    content_hash: {algorithm: sha256, value: \"46267e2d2dc737b8a9bd38c87b8dc05b879e0df4a8a9b7d53c928cad6c554567\"}\n    hints: {summary_of: a, size_bytes: 16, token_estimate: 4, token_estimate_method: estimated}\n",
+      "now": "2026-12-24T10:00:00Z",
+      "summary": {
+        "unit": "a",
+        "content": "A new summary.\n"
+      },
+      "units": [
+        {
+          "id": "a",
+          "path": "a.md",
+          "intent": "What is a?",
+          "scope": "global",
+          "audience": [
+            "agent"
+          ],
+          "hints": {
+            "summary_available": true,
+            "summary_unit": "a-summary"
+          }
+        },
+        {
+          "id": "a-summary",
+          "path": ".kcp/summaries/a.md",
+          "intent": "In short: What is a?",
+          "scope": "global",
+          "audience": [
+            "agent"
+          ],
+          "validated": "2026-01-02",
+          "content_hash": {
+            "algorithm": "sha256",
+            "value": "89f8413fa8cc7200121d1312d3eb084c9388ab1b4067f0ec51d22a4949380f1e"
+          },
+          "hints": {
+            "summary_of": "a",
+            "size_bytes": 15,
+            "token_estimate": 4,
+            "token_estimate_method": "estimated"
+          },
+          "discovery": {
+            "verification_status": "declared",
+            "source": "llm_inference",
+            "confidence": 0.6
+          },
+          "x-dkcp-review": "draft"
+        }
+      ],
+      "diagnostics": []
+    },
+    {
+      "name": "declared-summary-unit-gets-a-draft",
+      "finding": "SY15",
+      "basis": "proposal",
+      "note": "A person declared the unit of the summary before there was a file. No hash and no size says that the content is another one, and the tool knows that it wrote it.",
+      "manifest": "kcp_version: \"0.34\"\nproject: p\nupdated: \"2026-01-01\"\nunits:\n  - id: a\n    path: \"a.md\"\n    intent: \"What is a?\"\n    scope: global\n    audience: [agent]\n    hints: {summary_available: true, summary_unit: a-summary}\n  - id: a-summary\n    path: \".kcp/summaries/a.md\"\n    intent: \"In short: What is a?\"\n    scope: global\n    audience: [agent]\n    hints: {summary_of: a}\n",
+      "now": "2026-12-24T10:00:00Z",
+      "summary": {
+        "unit": "a",
+        "content": "A new summary.\n"
+      },
+      "units": [
+        {
+          "id": "a",
+          "path": "a.md",
+          "intent": "What is a?",
+          "scope": "global",
+          "audience": [
+            "agent"
+          ],
+          "hints": {
+            "summary_available": true,
+            "summary_unit": "a-summary"
+          }
+        },
+        {
+          "id": "a-summary",
+          "path": ".kcp/summaries/a.md",
+          "intent": "In short: What is a?",
+          "scope": "global",
+          "audience": [
+            "agent"
+          ],
+          "content_hash": {
+            "algorithm": "sha256",
+            "value": "89f8413fa8cc7200121d1312d3eb084c9388ab1b4067f0ec51d22a4949380f1e"
+          },
+          "hints": {
+            "summary_of": "a",
+            "size_bytes": 15,
+            "token_estimate": 4,
+            "token_estimate_method": "estimated"
+          },
+          "discovery": {
+            "verification_status": "declared",
+            "source": "llm_inference",
+            "confidence": 0.6
+          },
+          "x-dkcp-review": "draft"
+        }
+      ],
+      "diagnostics": []
+    },
+    {
+      "name": "accepted-summary-text-stays-accepted",
+      "finding": "SY15",
+      "basis": "proposal",
+      "note": "The tool gives the text that a person accepted, so nothing changes.",
+      "manifest": "kcp_version: \"0.34\"\nproject: p\nupdated: \"2026-01-01\"\nunits:\n  - id: a\n    path: \"a.md\"\n    intent: \"What is a?\"\n    scope: global\n    audience: [agent]\n    hints: {summary_available: true, summary_unit: a-summary}\n  - id: a-summary\n    path: \".kcp/summaries/a.md\"\n    intent: \"In short: What is a?\"\n    scope: global\n    audience: [agent]\n    validated: \"2026-01-02\"\n    content_hash: {algorithm: sha256, value: \"89f8413fa8cc7200121d1312d3eb084c9388ab1b4067f0ec51d22a4949380f1e\"}\n    hints: {summary_of: a, size_bytes: 15, token_estimate: 4, token_estimate_method: estimated}\n",
+      "now": "2026-12-24T10:00:00Z",
+      "summary": {
+        "unit": "a",
+        "content": "A new summary.\n"
+      },
+      "units": [
+        {
+          "id": "a",
+          "path": "a.md",
+          "intent": "What is a?",
+          "scope": "global",
+          "audience": [
+            "agent"
+          ],
+          "hints": {
+            "summary_available": true,
+            "summary_unit": "a-summary"
+          }
+        },
+        {
+          "id": "a-summary",
+          "path": ".kcp/summaries/a.md",
+          "intent": "In short: What is a?",
+          "scope": "global",
+          "audience": [
+            "agent"
+          ],
+          "validated": "2026-01-02",
+          "content_hash": {
+            "algorithm": "sha256",
+            "value": "89f8413fa8cc7200121d1312d3eb084c9388ab1b4067f0ec51d22a4949380f1e"
+          },
+          "hints": {
+            "summary_of": "a",
+            "size_bytes": 15,
+            "token_estimate": 4,
+            "token_estimate_method": "estimated"
+          }
+        }
+      ],
+      "diagnostics": []
+    },
+    {
+      "name": "summary-with-a-discovery-of-a-person-is-left",
+      "finding": "SY15",
+      "basis": "proposal",
+      "note": "Somebody declared how far the summary can be trusted. The tool can neither keep that claim for its own text nor replace it, so both units stay as they are and the file is not replaced.",
+      "manifest": "kcp_version: \"0.34\"\nproject: p\nupdated: \"2026-01-01\"\nunits:\n  - id: a\n    path: \"a.md\"\n    intent: \"What is a?\"\n    scope: global\n    audience: [agent]\n    hints: {summary_available: true, summary_unit: a-summary}\n  - id: a-summary\n    path: \".kcp/summaries/a.md\"\n    intent: \"In short: What is a?\"\n    scope: global\n    audience: [agent]\n    discovery: {verification_status: verified, source: manual, verified_by: kari}\n    content_hash: {algorithm: sha256, value: \"46267e2d2dc737b8a9bd38c87b8dc05b879e0df4a8a9b7d53c928cad6c554567\"}\n    hints: {summary_of: a, size_bytes: 16, token_estimate: 4, token_estimate_method: estimated}\n",
+      "now": "2026-12-24T10:00:00Z",
+      "summary": {
+        "unit": "a",
+        "content": "A new summary.\n"
+      },
+      "units": [
+        {
+          "id": "a",
+          "path": "a.md",
+          "intent": "What is a?",
+          "scope": "global",
+          "audience": [
+            "agent"
+          ],
+          "hints": {
+            "summary_available": true,
+            "summary_unit": "a-summary"
+          }
+        },
+        {
+          "id": "a-summary",
+          "path": ".kcp/summaries/a.md",
+          "intent": "In short: What is a?",
+          "scope": "global",
+          "audience": [
+            "agent"
+          ],
+          "discovery": {
+            "verification_status": "verified",
+            "source": "manual",
+            "verified_by": "kari"
+          },
+          "content_hash": {
+            "algorithm": "sha256",
+            "value": "46267e2d2dc737b8a9bd38c87b8dc05b879e0df4a8a9b7d53c928cad6c554567"
+          },
+          "hints": {
+            "summary_of": "a",
+            "size_bytes": 16,
+            "token_estimate": 4,
+            "token_estimate_method": "estimated"
+          }
+        }
+      ],
+      "diagnostics": [
+        {
+          "code": "draft_discovery_kept",
+          "severity": "warning",
+          "unit": "a-summary"
+        }
+      ]
+    },
+    {
       "name": "tuned-unit-is-a-draft-again",
       "finding": "SY15",
       "basis": "proposal",

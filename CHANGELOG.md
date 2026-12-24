@@ -826,3 +826,12 @@ The second code review, of the tools:
   queries it for a task, loads the selected units through the trust package, and returns their content as untrusted
   context with the code of every unit that was held back. Its README shows the use with `agent-loops`, which is no
   dependency.
+- `dkcp summarize` marks the unit of a summary as a draft whenever a model wrote the text that is there: also when it
+  replaces a summary that a person had accepted, which was marked `changed` and read as verified, and when a person had
+  declared the unit without a hash, which got no marker and could be signed (finding SY15). Text that a person has
+  accepted changes nothing.
+- `dkcp summarize` sends no document whose summary it cannot describe: the unit of the summary has a discovery block or a
+  review marker of somebody else, or cannot be edited (`draft_discovery_kept`, `sync_review_marker_unknown`,
+  `sync_unit_skipped`). It replaced the summary file, kept the old hash and ended with exit code 0.
+- A document with `discovery.verification_status: deprecated` gets no summary (`summary_not_supported`, finding SY14).
+  Its summary did not say that the document is withdrawn, and a render made it load eligible.

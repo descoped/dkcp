@@ -277,7 +277,7 @@ The diagnostics of `dkcp validate`, from the packages `document`, `manifest` and
 | `sync_clock_invalid` | error | The time given is the zero time or lies outside the years 0000 to 9999, so it cannot be a value of "updated". |  |
 | `sync_result_invalid` | error | The edited bytes are not the manifest the plan describes, or the validator refuses them. No bytes are returned. |  |
 | `sync_not_editable` | error | The file, or as a warning one unit or one root field, is written in a way that cannot be edited exactly, such as behind a YAML alias. The unit or the field is left as it is. |  |
-| `sync_unit_skipped` | warning | The unit got no computed field and keeps the values it has. Every such unit has this diagnostic; the message gives the reason, and a diagnostic of the file system rules about the same unit names the cause where there is one. |  |
+| `sync_unit_skipped` | warning | The unit got no computed field and keeps the values it has. Every such unit has this diagnostic; the message gives the reason, and a diagnostic of the file system rules about the same unit names the cause where there is one. It is also on a unit whose summary was not described, because the unit of the summary could not be refreshed. |  |
 | `sync_estimate_kept` | info | hints.token_estimate was not computed, because token_estimate_method says that it was measured or counted in a way other than the one sync uses. |  |
 | `sync_estimate_stale` | warning | As SyncEstimateKept, and the declared hash, the declared size or the marker x-dkcp-review: changed shows that the content changed. The estimate has to be measured again. |  |
 | `sync_review_marker_unknown` | warning | The content of the unit changed, and x-dkcp-review has a value that is not one of scaffold, draft and changed. The value was not replaced and the hash or the size was not refreshed: the difference is then the only sign that the content changed. |  |
@@ -292,8 +292,8 @@ The diagnostics of `dkcp validate`, from the packages `document`, `manifest` and
 | `accept_digest_mismatch` | error | The person gave the digest of the content they read, and the content of the unit has another one now, or none. |  |
 | `accept_discovery_kept` | info | The discovery block of a drafted unit is not the one a draft is written with, so accepting the unit left it as it is. |  |
 | `draft_field_kept` | info | A drafted field was not written, because the value would open the unit to more readers or uses before a person has confirmed it. The field is as it was. |  |
-| `draft_discovery_kept` | warning | The unit declares in discovery how far it can be trusted, in a block that is not that of a draft. No draft was written to the unit. |  |
-| `summary_not_supported` | error | The unit cannot have a summary: of its kind there is none, it is a summary itself, or its id is no file name. |  |
+| `draft_discovery_kept` | warning | The unit declares in discovery how far it can be trusted, in a block that is not that of a draft. No draft was written to the unit, and no summary when it is the unit of one. |  |
+| `summary_not_supported` | error | The unit cannot have a summary: of its kind there is none, it is a summary itself, its discovery says that it is withdrawn (verification_status: deprecated), or its id is no file name. |  |
 | `summary_unit_conflict` | error | The unit names another summary, or another unit has the id or the path of the summary. |  |
 | `summary_limits_differ` | error | The summary that is there does not have the limits of the unit it summarizes, so it was not refreshed. |  |
 

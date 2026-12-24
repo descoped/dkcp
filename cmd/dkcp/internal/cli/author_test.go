@@ -2,6 +2,7 @@ package cli
 
 import (
 	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -557,6 +558,99 @@ func TestSummarizeFiles(t *testing.T) {
 	}
 	if len(f.sent()) != sent {
 		t.Error("a document was sent whose summary could not be written")
+	}
+}
+
+// Rule: a summary that a model wrote stands as a draft until a person accepts
+// it, also when it takes the place of one that a person had accepted.
+func TestSummarizeReplacesAnAcceptedSummary(t *testing.T) {
+	f := model(t)
+	authorProject(t)
+	args := []string{"summarize", "--write", "guide"}
+	marks := func() string {
+		t.Helper()
+		_, summary, _ := strings.Cut(readFile(t, "knowledge.yaml"), "  - id: guide-summary\n")
+		return fmt.Sprint(strings.Contains(summary, "x-dkcp-review: draft"), strings.Contains(summary, "source: llm_inference"))
+	}
+	accept := func() {
+		t.Helper()
+		if code, out, errOut := run(t, "accept", "guide-summary"); code != ExitOK || marks() != "false false" {
+			t.Fatalf("accept: exit %d, marks %s\n%s%s", code, marks(), out, errOut)
+		}
+	}
+	authored(t, ExitOK, args...)
+	accept()
+	accepted := readFile(t, "knowledge.yaml")
+	if doc := authored(t, ExitOK, args...); doc.outcomes() != "guide:summarized" || readFile(t, "knowledge.yaml") != accepted {
+		t.Errorf("the same text again: %+v\n%s", doc, readFile(t, "knowledge.yaml"))
+	}
+	f.answers(func(string, string) (int, string) { return 200, `{"summary":"Another text, which nobody has read."}` })
+	writeFile(t, "docs/guide.md", unitContent+"More to say here.\n")
+	if doc := authored(t, ExitOK, args...); doc.outcomes() != "guide:summarized" || marks() != "true true" {
+		t.Errorf("%+v, marks %s\n%s", doc, marks(), readFile(t, "knowledge.yaml"))
+	}
+	accept()
+}
+
+// Rule: a manifest is not signed with a summary that nobody has read, also when
+// a person declared the unit before there was a file.
+func TestSummarizeForADeclaredUnitBlocksSigning(t *testing.T) {
+	model(t)
+	project(t)
+	writeFile(t, "knowledge.yaml", projectManifest("hints: {summary_available: true, summary_unit: guide-summary}")+
+		"  - id: guide-summary\n    path: .kcp/summaries/guide.md\n    intent: \"How do I deploy, in short?\"\n    scope: global\n    audience: [agent]\n    hints: {summary_of: guide}\n")
+	if doc := authored(t, ExitOK, "summarize", "--write", "guide"); doc.outcomes() != "guide:summarized" {
+		t.Fatalf("%+v", doc)
+	}
+	keygen(t, signature.EdDSA, "key")
+	if code, out, errOut := run(t, "sign", "--key", "key.pem"); code != ExitFindings || !strings.Contains(out+errOut, "units_not_reviewed") {
+		t.Errorf("exit %d\n%s%s", code, out, errOut)
+	}
+}
+
+// Rule: a document whose summary could not be described is not sent, and the
+// summary that is there stays.
+func TestSummarizeSendsNothingItCannotDescribe(t *testing.T) {
+	f := model(t)
+	const file = ".kcp/summaries/guide.md"
+	for name, tc := range map[string]struct{ old, new, outcomes string }{
+		"a marker of somebody":    {"x-dkcp-review: draft", "x-dkcp-review: reviewed", "guide:left:sync_review_marker_unknown"},
+		"a discovery of somebody": {"source: llm_inference", "source: manual", "guide:left:draft_discovery_kept"},
+		"a hash behind an alias":  {"content_hash:\n      algorithm: sha256\n", "content_hash: &shared\n      algorithm: sha256\n", "guide:left:sync_unit_skipped:sync_not_editable"},
+	} {
+		authorProject(t)
+		authored(t, ExitOK, "summarize", "--write", "guide")
+		sent, summary := len(f.sent()), readFile(t, file)
+		head, rest, _ := strings.Cut(readFile(t, "knowledge.yaml"), "  - id: guide-summary\n")
+		if !strings.Contains(rest, tc.old) {
+			t.Fatalf("%s: %q is not in\n%s", name, tc.old, rest)
+		}
+		src := head + "  - id: guide-summary\n" + strings.Replace(rest, tc.old, tc.new, 1)
+		if strings.Contains(tc.new, "&shared") {
+			src += "x-shared: *shared\n"
+		}
+		writeFile(t, "knowledge.yaml", src)
+		writeFile(t, "docs/guide.md", unitContent+"More to say here.\n")
+		doc := authored(t, ExitFindings, "summarize", "--write", "guide")
+		if doc.outcomes() != tc.outcomes || len(f.sent()) != sent || readFile(t, file) != summary || readFile(t, "knowledge.yaml") != src {
+			t.Errorf("%s: %+v, %d documents sent\n%s", name, doc, len(f.sent())-sent, readFile(t, "knowledge.yaml"))
+		}
+	}
+}
+
+// Rule: a document that somebody withdrew is not summarized: passed over when
+// no unit is named, and left when it is.
+func TestSummarizeWithdrawnDocument(t *testing.T) {
+	f := model(t)
+	authorProject(t, "discovery: {verification_status: deprecated}")
+	if doc := authored(t, ExitOK, "summarize", "--write", "--min-tokens", "6"); doc.Verdict != "nothing_to_do" {
+		t.Errorf("no unit named: %+v", doc)
+	}
+	if doc := authored(t, ExitFindings, "summarize", "--write", "guide"); doc.outcomes() != "guide:left:summary_not_supported" {
+		t.Errorf("named: %+v", doc)
+	}
+	if len(f.sent()) != 0 {
+		t.Error("the document was sent")
 	}
 }
 

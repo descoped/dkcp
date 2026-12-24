@@ -23,7 +23,9 @@ const (
 	// SyncUnitSkipped (warning): the unit got no computed field and keeps
 	// the values it has. Every such unit has this diagnostic; the message
 	// gives the reason, and a diagnostic of the file system rules about
-	// the same unit names the cause where there is one.
+	// the same unit names the cause where there is one. It is also on a unit
+	// whose summary was not described, because the unit of the summary could
+	// not be refreshed.
 	SyncUnitSkipped Code = "sync_unit_skipped"
 	// SyncEstimateKept (info): hints.token_estimate was not computed,
 	// because token_estimate_method says that it was measured or counted
@@ -82,11 +84,13 @@ const (
 	DraftFieldKept Code = "draft_field_kept"
 	// DraftDiscoveryKept (warning): the unit declares in discovery how far it
 	// can be trusted, in a block that is not that of a draft. No draft was
-	// written to the unit.
+	// written to the unit, and no summary when it is the unit of one.
 	DraftDiscoveryKept Code = "draft_discovery_kept"
 
 	// SummaryNotSupported (error): the unit cannot have a summary: of its
-	// kind there is none, it is a summary itself, or its id is no file name.
+	// kind there is none, it is a summary itself, its discovery says that it
+	// is withdrawn (verification_status: deprecated), or its id is no file
+	// name.
 	SummaryNotSupported Code = "summary_not_supported"
 	// SummaryUnitConflict (error): the unit names another summary, or
 	// another unit has the id or the path of the summary.

@@ -154,9 +154,16 @@ a unit <unit id>-summary with hints.summary_of, the marker x-dkcp-review: draft
 and a copy of every field that limits the document (access, sensitivity,
 authority, indexing and the others), and the document gets
 hints.summary_available and hints.summary_unit. A summary that is out of date is
-replaced. When its unit no longer has the limits of the document it is left
-(summary_limits_differ), and so is a file that this command did not write
-(summary_file_foreign).
+replaced, and its unit is marked as a draft again, also when a person had
+accepted the old text.
+
+A document is left, and not sent, when the unit of its summary no longer has
+its limits (summary_limits_differ), has a discovery block or a review marker of
+somebody else (draft_discovery_kept, sync_review_marker_unknown) or cannot be
+edited, when this command did not write the file that is there
+(summary_file_foreign), and when discovery.verification_status says that the
+document is deprecated (summary_not_supported). A deprecated one that is not
+named is passed over.
 `
 
 const evalGenerateHelp = `A model reads the file of a unit and writes questions that the unit answers and

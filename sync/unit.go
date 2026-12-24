@@ -40,12 +40,13 @@ func estimate(size int64) int64 {
 }
 
 // unit plans the changes of one unit and returns the token estimate the
-// unit has after the run. All the changes of a unit are made or none.
-func (p *planner) unit(i int, u *manifest.Unit, node *document.Node, content validate.UnitContent) manifest.Opt[int64] {
+// unit has after the run. All the changes of a unit are made or none, and ok
+// is false when the unit was skipped.
+func (p *planner) unit(i int, u *manifest.Unit, node *document.Node, content validate.UnitContent) (after manifest.Opt[int64], ok bool) {
 	hints := u.Hints.Value()
-	skip := func(why string) manifest.Opt[int64] {
+	skip := func(why string) (manifest.Opt[int64], bool) {
 		p.report(diag.SeverityWarning, diag.SyncUnitSkipped, i, u, "", "no computed field was written: %s", why)
-		return hints.TokenEstimate
+		return hints.TokenEstimate, false
 	}
 	if content.Digest.IsZero() {
 		return skip(content.Reason)
@@ -101,7 +102,7 @@ func (p *planner) unit(i int, u *manifest.Unit, node *document.Node, content val
 
 	h := newHints(i, id, node)
 	h.integer("size_bytes", hints.SizeBytes, content.Size)
-	after := hints.TokenEstimate
+	after = hints.TokenEstimate
 	method, declaredMethod := hints.TokenEstimateMethod.Get()
 	kept := hints.TokenEstimateMethod.IsInvalid() || declaredMethod && method != MethodEstimated
 	if !kept {
@@ -160,7 +161,7 @@ func (p *planner) unit(i int, u *manifest.Unit, node *document.Node, content val
 		p.report(diag.SeverityWarning, diag.SyncContentCRLF, i, u, "content_hash",
 			"the hash was computed over a text file with CRLF line endings; if version control wrote them, it matches on no other checkout")
 	}
-	return after
+	return after, true
 }
 
 // hintsPlan collects the changes of one hints block, of a unit or of the
