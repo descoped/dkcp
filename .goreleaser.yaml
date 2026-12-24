@@ -1,7 +1,7 @@
 # The packages of dkcp: archives, Linux packages and the Homebrew cask. See docs/packaging.md.
 #
 # Nothing can be uploaded with this file. The release is disabled, the cask is only written to dist/, and no other
-# publisher is configured. packaging/config_test.go holds it to that until the release workflow exists.
+# publisher is configured. packaging/packaging_test.go holds it to that until the release workflow exists.
 version: 2
 project_name: dkcp
 
