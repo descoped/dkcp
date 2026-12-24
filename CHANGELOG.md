@@ -611,6 +611,8 @@ All notable changes to this project are recorded here. The format follows
 Corrections after a review of `sync`, `yamledit`, `scaffold` and `drift`
 ([`docs/findings-inbox/sync-review.md`](docs/findings-inbox/sync-review.md)):
 
+- `dkcp init` does not enter a directory whose name cannot be in a unit path, and reports it. On Windows a directory
+  such as `CON` ended the whole run.
 - `dkcp check`: the verdict, the counts and the exit code come from everything that was found, not from the list, which
   stops at 1,000 diagnostics. A path in another letter case or Unicode form, an ambiguous one and one that is no file
   name on every platform are drift. A file over the size limit or one that cannot be opened makes the check incomplete.

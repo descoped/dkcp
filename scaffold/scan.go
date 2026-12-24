@@ -215,6 +215,11 @@ func (s *scanner) enter(dir []string) bool {
 	switch {
 	case !wanted:
 		return false
+	case !usable(strings.Join(dir, "/")):
+		// No file below it can be a unit path either, and Windows refuses to
+		// open a directory with the name of a device.
+		s.skip(dir, ReasonNameUnusable)
+		return false
 	case named:
 		return true
 	case strings.HasPrefix(name, "."):

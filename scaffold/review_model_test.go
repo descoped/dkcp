@@ -15,6 +15,7 @@ import (
 	"path"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -65,6 +66,9 @@ func rvBuild(t *testing.T, files tree) *os.Root {
 	}
 	t.Cleanup(func() { root.Close() })
 	err = fs.WalkDir(root.FS(), ".", func(name string, d fs.DirEntry, err error) error {
+		if err != nil && name != "." && !validate.PortablePath(name) {
+			return fs.SkipDir // Windows makes a directory "CON" and does not open it
+		}
 		if err == nil && !d.IsDir() {
 			files[name] = ""
 		}
@@ -215,6 +219,23 @@ func FuzzReviewModel(f *testing.F) {
 		f.Add(seed)
 	}
 	f.Fuzz(func(t *testing.T, seed uint64) { rvRun(t, seed, map[string]int{}) })
+}
+
+// Rule: a directory whose name cannot be in a unit path is not entered, and
+// is reported once. Windows does not open one with the name of a device.
+func TestDirectoryWithAnUnusableName(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("Windows cannot hold these names")
+	}
+	root := tree{"docs/a.md": "# A\n", "docs/CON/b.md": "# B\n", "docs/x./c.md": "# C\n", "docs/x./d.md": "# D\n"}.build(t)
+	found, err := scaffold.Scan(context.Background(), root, scaffold.ScanOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []scaffold.Skipped{{Path: "docs/CON", Reason: scaffold.ReasonNameUnusable}, {Path: "docs/x.", Reason: scaffold.ReasonNameUnusable}}
+	if !slices.Equal(found.Files, []string{"docs/a.md"}) || !slices.Equal(found.Skipped, want) {
+		t.Errorf("files %q, skipped %v", found.Files, found.Skipped)
+	}
 }
 
 // TestReviewModelGaps holds the inputs that tell the package from the
