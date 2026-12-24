@@ -424,10 +424,12 @@ func (c *composer) include(mg *merge, parent, i int, inc *manifest.Include, dept
 		return 0, 0, "", false
 	}
 
-	if _, err := url.Parse(id.Name); id.Remote && err != nil {
-		c.loadFailure(Identity{Name: ref}, c.entryDiagnostic(at), &LoadError{Code: diag.CompositionSourceUnreadable, Ref: ref,
-			Detail: "the name of the remote manifest is not a URL"})
-		return 0, 0, "", false
+	if id.Remote {
+		if _, err := url.Parse(id.Name); err != nil {
+			c.loadFailure(Identity{Name: ref}, c.entryDiagnostic(at), &LoadError{Code: diag.CompositionSourceUnreadable, Ref: ref,
+				Detail: "the name of the remote manifest is not a URL"})
+			return 0, 0, "", false
+		}
 	}
 
 	child, known := c.index[id]
@@ -858,6 +860,8 @@ func (c *composer) applyOverrides(mg *merge, idx int, overrides []manifest.Unit)
 			without.ExternalDependsOn = manifest.Opt[[]manifest.ExternalDependency]{}
 			o = &without
 		}
+		// The map of unknown fields is shared with after once a unit has its own copy: before.Extra is not the
+		// state before this override.
 		before := mg.units[target]
 		after, fields := applyOverride(before, o, mg.ownExtra[target])
 		if len(fields) == 0 {

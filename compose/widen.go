@@ -80,6 +80,8 @@ func widened(before, after *manifest.Unit, written func(names ...string) bool) [
 	if written("authority") {
 		out = append(out, widerAuthority(flat.EffectiveAuthority(before).Value(), flat.EffectiveAuthority(after).Value())...)
 	}
+	// Not only when load_eligible is written: a changed kind makes a grant that was without effect count. It costs the
+	// same for every unit.
 	if after.IsLoadEligible() && !before.IsLoadEligible() {
 		out = append(out, "load_eligible")
 	}

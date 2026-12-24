@@ -461,6 +461,7 @@ All notable changes to this project are recorded here. The format follows
 - `compose`: for a restricted unit, `trusted_providers`, `attestation_url` and `attestation_jwks` must be the same in the
   included and the composing manifest; otherwise the composition fails with `composition_attestation_lost`. A shorter
   list of providers was accepted before.
+  This holds also when the included manifest states these fields without `require_attestation`.
 - `compose`: `composition_override_widens` also reports a `visibility` block that lowers the ceiling or has conditions, a
   removed or changed `temporal.superseded_by`, a weaker `freshness_policy.on_stale`, a reader added to `audience`, a
   `kind` that is invoked made one that is read, and `deprecated` switched off (finding K23).
