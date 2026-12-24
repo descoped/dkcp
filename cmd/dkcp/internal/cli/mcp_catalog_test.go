@@ -13,9 +13,9 @@ import (
 	"github.com/descoped/dkcp/cmd/dkcp/internal/usage"
 )
 
-// realManifest is served by the real catalog. Its units are those the
+// servedManifest is served by the real catalog. Its units are those the
 // session of these tests asks for.
-const realManifest = `kcp_version: "0.34"
+const servedManifest = `kcp_version: "0.34"
 project: cli-test
 version: 1.0.0
 updated: "2026-06-01"
@@ -40,7 +40,7 @@ func manifestTree(t *testing.T, manifest string) (path, home string) {
 }
 
 func TestMCPServesARealManifest(t *testing.T) {
-	path, home := manifestTree(t, realManifest)
+	path, home := manifestTree(t, servedManifest)
 	code, out, errOut := runSession(t, 3, "mcp", "--agent-only", path)
 	if code != ExitOK || errOut != "" {
 		t.Fatalf("code %d, stderr %q", code, errOut)
@@ -56,11 +56,11 @@ func TestMCPServesARealManifest(t *testing.T) {
 }
 
 func TestMCPRefusesABadManifest(t *testing.T) {
-	path, home := manifestTree(t, realManifest)
+	path, home := manifestTree(t, servedManifest)
 	dir := filepath.Dir(path)
-	hostile := strings.Replace(realManifest, "project: cli-test", `project: cli-test
+	hostile := strings.Replace(servedManifest, "project: cli-test", `project: cli-test
 "\e]0;title\a": 1`, 1) + "  - {id: \"\\e[2J\", path: ../x.md}\n"
-	for name, text := range map[string]string{"hostile.yaml": hostile, "signed.yaml": realManifest, "signed.yaml.sig": "{}"} {
+	for name, text := range map[string]string{"hostile.yaml": hostile, "signed.yaml": servedManifest, "signed.yaml.sig": "{}"} {
 		if err := os.WriteFile(filepath.Join(dir, name), []byte(text), 0o644); err != nil {
 			t.Fatal(err)
 		}
@@ -93,7 +93,7 @@ func TestMCPRefusesABadManifest(t *testing.T) {
 
 // TestMCPWarnsWhatIsNotServed: a composition is named at the start.
 func TestMCPWarnsWhatIsNotServed(t *testing.T) {
-	path, _ := manifestTree(t, strings.Replace(realManifest, "units:", "composition:\n  includes:\n    - source: ./base.yaml\nunits:", 1))
+	path, _ := manifestTree(t, strings.Replace(servedManifest, "units:", "composition:\n  includes:\n    - source: ./base.yaml\nunits:", 1))
 	code, _, errOut := runSession(t, 3, "mcp", path)
 	if code != ExitOK || !strings.Contains(errOut, "dkcp mcp: warning: ") || !strings.HasSuffix(errOut, " ["+catalog.CodeCompositionNotResolved+"]\n") {
 		t.Errorf("code %d, stderr %q", code, errOut)
@@ -117,7 +117,7 @@ func TestMCPUsageLog(t *testing.T) {
 		{"with the text", []string{"--usage-log", "--usage-log-text"}, false, true, true},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
-			path, home := manifestTree(t, realManifest)
+			path, home := manifestTree(t, servedManifest)
 			db := filepath.Join(home, ".kcp", "usage.db")
 			if tt.env {
 				db = filepath.Join(home, "elsewhere.db")
@@ -151,7 +151,7 @@ func TestMCPUsageLog(t *testing.T) {
 // TestMCPServesWithoutAUsageLogThatFails: a log that cannot be opened is a
 // warning.
 func TestMCPServesWithoutAUsageLogThatFails(t *testing.T) {
-	path, home := manifestTree(t, realManifest)
+	path, home := manifestTree(t, servedManifest)
 	t.Setenv(usage.EnvPath, home) // a directory is no database
 	code, out, errOut := runSession(t, 3, "mcp", path)
 	if code != ExitOK || !strings.Contains(out, "content for agents") || !strings.Contains(errOut, "the usage log is off") {

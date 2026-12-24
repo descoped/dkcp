@@ -128,9 +128,12 @@ func TestPanicEndsOneRequest(t *testing.T) {
 	crashes := map[string]func(){
 		"panic":  func() { panic(panicText{}) },
 		"goexit": runtime.Goexit,
-		"nil dereference": func() {
-			var m *Manifest
-			_ = m.ID
+		// A panic of the runtime. Not a nil dereference, which is a hardware
+		// exception: on Windows with some processors Go 1.27.5 can end the
+		// process for one that is recovered (golang/go#81238).
+		"runtime error": func() {
+			var units []Unit
+			_ = units[len(units)]
 		},
 	}
 	for name, crash := range crashes {

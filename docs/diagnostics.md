@@ -15,7 +15,7 @@ beside it may. Tests, CI scripts and other programs match the code.
   in [`spec-findings.md`](spec-findings.md).
 - Two packages may use one word for the same thing; such a code is listed under each.
 
-700 codes in 15 packages.
+707 codes in 17 packages.
 
 ## Reading and validating a manifest
 
@@ -340,13 +340,19 @@ Refusals and warnings of the commands themselves. Declared in `cmd/dkcp/internal
 | `envelope_not_verified` | - | This signature is valid, and another signature of the same envelope failed, so no signature of the envelope counts (SPEC §16.2a, "Additional signatures"). | SPEC §16.2a |
 | `shared_component_key` | warning | Two verified signatures of one envelope share an Ed25519 key or an ML-DSA key, so one key counts twice (RFC-0033 §5.3). | RFC-0033 §5.3 |
 | `no_results` | - | No unit of the manifest answers the query: no term matched, or every unit that matched was left out. Each unit is listed with the code of the step that removed it. |  |
-| `no_search_term` | - | A question or a --term was given to the query command and holds no search term: it is empty, or punctuation only. Without terms every unit matches, so such a query would answer a question that was lost with every unit. |  |
-| `composition_not_resolved` | warning | The manifest includes other manifests (SPEC §3.11), and the query command reads this one only. The units the includes supply are neither results nor listed as left out. | SPEC §3.11 |
 | `unknown_code` | - | The explain command was asked for a code that no package declares. |  |
 | `stats_period_invalid` | - | The --days or --since value of the stats command names no usable period: not a time, a date or an age, a start in the future or before the year 1, or both flags at once. |  |
 | `session_failed` | - | The MCP server ran and stopped with an error. A server that does not start has a code of package mcpserver. |  |
 | `bearer_token_unreadable` | - | The file or the environment variable that holds the bearer token cannot be read, is too large, or is empty. |  |
 | `bearer_token_file_permissive` | warning | The bearer token file can be read by other users. Checked on Unix only, as for a private key file. |  |
+
+## Search terms
+
+Why a question or a list of terms is refused before it reaches the query engine: `dkcp query` and `dkcp mcp`. Declared in `cmd/dkcp/internal/terms`.
+
+| Code | Severity | Meaning | See |
+|---|---|---|---|
+| `no_search_term` | - | A question or a list of terms was given and holds no search term: it is empty, or punctuation only. Without terms every unit matches, so such a query would answer a question that was lost with every unit. |  |
 
 ## Trust
 
@@ -778,7 +784,6 @@ Refusals and warnings of `dkcp mcp`, in a tool result, an HTTP response or a sta
 | `call_cancelled` | - | CodeCallCancelled answers a request that ended because the client went away, cancelled it or the server stops. |  |
 | `server_busy` | - | CodeServerBusy answers a request that found no place among the calls in flight. |  |
 | `answer_too_large` | - | CodeAnswerTooLarge replaces an answer that is over the size limit. |  |
-| `catalog_not_available` | - | The build has no catalog to serve: no manifest parser and no query engine. |  |
 | `config_invalid` | - | A value of the Config is not usable. |  |
 | `catalog_failed` | - | The catalog returned an error, gave no answer in time or panicked while the server read the manifests and the units. |  |
 | `catalog_invalid` | - | The catalog has no manifest, or its first manifest is not the primary one. |  |
@@ -802,8 +807,24 @@ Refusals and warnings of `dkcp mcp`, in a tool result, an HTTP response or a sta
 | `attestation_not_verified` | warning | WarnAttestationNotVerified says the server saw that a credential was presented and did not verify it: a protocol step, not access control. |  |
 | `temporal_filter_bypassed` | warning | WarnTemporalFilterBypassed says include_all_temporal returned units that may be outside their validity window. |  |
 | `unknown_argument` | warning | WarnUnknownArgument says the client sent an argument the tool does not declare; it was ignored. |  |
-| `budget_inexact` | warning | WarnBudgetInexact says a token budget was applied to at least one unit without a token estimate. |  |
 | `source_trust_lower` | warning | WarnSourceTrustLower says a unit is from a manifest whose trust tier is below that of the primary manifest. |  |
+
+## The catalog of the MCP server
+
+Why `dkcp mcp` does not open a manifest, and what it warns of when it opens or serves one. Declared in `cmd/dkcp/internal/catalog`.
+
+| Code | Severity | Meaning | See |
+|---|---|---|---|
+| `manifest_not_found` | - | There is no file at the manifest's path. |  |
+| `manifest_unreadable` | - | The file cannot be read, is not a regular file, or is a symbolic link that leaves its directory. |  |
+| `manifest_invalid` | - | The manifest has at least one validation error. The reasons name the first of them. |  |
+| `allowlist_not_found` | - | The operator named an allowlist file that does not exist. |  |
+| `composition_not_resolved` | warning | The manifest includes other manifests (SPEC §3.11), and this one only is read. The units the includes supply are not served, and a search neither finds them nor lists them as left out. | SPEC §3.11 |
+| `federation_not_resolved` | warning | The manifest has a manifests block: the units of the manifests it names are not served. |  |
+| `origin_unreadable` | warning | The manifest is in a checkout whose origin cannot be read. The origin is then unknown, and the manifest is refused when the allowlist has a scope. |  |
+| `manifest_changed` | warning | The manifest file changed after the server read it. The version that was judged stays served until a restart. |  |
+| `envelope_changed` | warning | The signature envelope changed after the manifest was judged. The verdict stays as it was until a restart. |  |
+| `allowlist_changed` | warning | The allowlist changed after the manifest was judged. A key that was removed or revoked counts until a restart. |  |
 
 ## The usage log
 
