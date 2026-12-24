@@ -60,6 +60,8 @@ only `document`, `diag` and `internal/textform` (the one normal form for compari
 standard library. `render` is at the top: it uses `trust`, `compose`, `manifest`, `document`, `integrity`,
 `temporal`, `lint` and `diag`, and no core package imports it. `compose` adds `diag`, `document`,
 `integrity` and `temporal` to `manifest`; `federation` adds the same four and `federation/netguard`.
+`manifest.LoadLimits` is the one place that says whether the author of a unit lets an agent load it; `render`, the MCP
+server and `author` ask it and never read those fields themselves.
 `internal/rootfs` holds the file-system helpers that `integrity`, `validate`, `compose` and `federation` share.
 
 ## Commands
