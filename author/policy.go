@@ -1,26 +1,49 @@
 package author
 
-// Policy is what a unit declares about who may read its content, as plain
-// strings from the manifest. The caller gives the effective values: a unit's
-// own, or the manifest's root default when the unit has none. "" means the
-// field is not declared.
+import (
+	"slices"
+
+	"github.com/descoped/dkcp/manifest"
+)
+
+// Policy is what a manifest says against sending the content of one unit to a
+// model. Only PolicyOf makes one that says nothing against it, so a caller
+// cannot leave a limit out by oversight: the zero value holds the unit back
+// with the code policy_missing.
 type Policy struct {
-	// Indexing is the shorthand form of indexing (SPEC.md §4.6c): open,
-	// read-only, no-train or none.
-	Indexing string
-	// IndexingDeny is the deny list of the structured form of indexing.
-	// The allow list of that form has no field here: MaySend does not read
-	// it.
-	IndexingDeny []string
-	// Access is public, authenticated or restricted (SPEC.md §4.11).
-	Access string
-	// Sensitivity is public, internal, confidential or restricted (SPEC.md
-	// §4.12).
-	Sensitivity string
+	// read says that PolicyOf read the policy from a manifest.
+	read    bool
+	reasons []Code
 }
 
 // The codes of a unit that is not sent to a model.
 const (
+	// CodePolicyMissing: the policy was not read from a manifest, so nobody
+	// knows what the unit declares.
+	CodePolicyMissing Code = "policy_missing"
+	// CodeReadDenied: no agent may load the content: authority.read is
+	// denied, indexing is none or denies read, or delegation.max_depth is 0.
+	CodeReadDenied Code = "read_denied"
+	// CodeApprovalRequired: a person must approve before an agent loads the
+	// content.
+	CodeApprovalRequired Code = "approval_required"
+	// CodeNoExternalLLM: the restriction no-external-llm. The tool cannot
+	// know where the model of a client runs.
+	CodeNoExternalLLM Code = "restriction_no_external_llm"
+	// CodeNoLogging: the restriction no-logging. The tool cannot prove what a
+	// provider logs.
+	CodeNoLogging Code = "restriction_no_logging"
+	// CodeNoCrossBorder: the restriction no-cross-border. The tool cannot
+	// know in which region a provider processes a request.
+	CodeNoCrossBorder Code = "restriction_no_cross_border"
+	// CodeNoAITraining: the restriction no-ai-training, which forbids what
+	// indexing: no-train does.
+	CodeNoAITraining Code = "restriction_no_ai_training"
+	// CodeAuditRequired: the restriction audit-required. This package logs no
+	// access.
+	CodeAuditRequired Code = "restriction_audit_required"
+	// CodeRestrictionUnknown: a restriction that the spec does not define.
+	CodeRestrictionUnknown Code = "restriction_unknown"
 	// CodeIndexingNone: indexing is none, no AI access at all.
 	CodeIndexingNone Code = "indexing_none"
 	// CodeIndexingNoTrain: indexing is no-train. A model provider is another
@@ -32,19 +55,20 @@ const (
 	// CodeIndexingDenied: the structured form denies read, train or
 	// share-externally.
 	CodeIndexingDenied Code = "indexing_denied"
-	// CodeIndexingUnknown: indexing has a value, or its deny list an entry,
-	// that the spec does not define.
+	// CodeIndexingUnknown: indexing cannot be read, or has a value, or its
+	// deny list an entry, that the spec does not define.
 	CodeIndexingUnknown Code = "indexing_unknown"
 	// CodeAccessRestricted: access is restricted.
 	CodeAccessRestricted Code = "access_restricted"
-	// CodeAccessUnknown: access has a value the spec does not define.
+	// CodeAccessUnknown: access cannot be read or has a value the spec does
+	// not define.
 	CodeAccessUnknown Code = "access_unknown"
 	// CodeSensitivityConfidential: sensitivity is confidential.
 	CodeSensitivityConfidential Code = "sensitivity_confidential"
 	// CodeSensitivityRestricted: sensitivity is restricted.
 	CodeSensitivityRestricted Code = "sensitivity_restricted"
-	// CodeSensitivityUnknown: sensitivity has a value the spec does not
-	// define.
+	// CodeSensitivityUnknown: a field that states the sensitivity cannot be
+	// read or has a value the spec does not define.
 	CodeSensitivityUnknown Code = "sensitivity_unknown"
 )
 
@@ -53,95 +77,133 @@ type Decision struct {
 	// Send says whether the content may be sent to a model.
 	Send bool
 	// Reasons are the codes of everything the unit declares that speaks
-	// against sending, in the order indexing, access, sensitivity. They are
-	// set also when Overridden is true, so a run can say what it overrode.
+	// against sending, in the order load, restrictions, indexing, access,
+	// sensitivity. They are set also when Overridden is true, so a run can say what it overrode.
 	Reasons []Code
 	// Overridden says that Reasons is not empty and the content may be sent
 	// only because the caller asked for it (--include-sensitive).
 	Overridden bool
 }
 
-// MaySend decides from a unit's declared policy whether its content may be
-// sent to a model. Every operation of a Client applies it to Unit.Policy; a
-// command calls it itself to report in advance which units a run skips.
+// restrictionCodes has the code of each restriction the spec defines, except
+// human-approval-required, which has CodeApprovalRequired.
+var restrictionCodes = map[string]Code{
+	manifest.RestrictionNoExternalLLM: CodeNoExternalLLM,
+	manifest.RestrictionNoLogging:     CodeNoLogging,
+	manifest.RestrictionNoCrossBorder: CodeNoCrossBorder,
+	manifest.RestrictionNoAITraining:  CodeNoAITraining,
+	manifest.RestrictionAuditRequired: CodeAuditRequired,
+}
+
+// PolicyOf reads the policy of a unit from its manifest, root defaults
+// included. For a unit that the manifest does not have yet, u is a
+// manifest.Unit without fields: the root defaults apply to it. Without a
+// manifest or a unit the result is the zero Policy.
 //
-// This is the whole rule. A unit is held back when one or more of these
-// lines apply, and Reasons has the code of each:
+// Each line below that applies gives the policy its code:
 //
+//   - load: what manifest.LoadLimits says, as in the trusted render and the
+//     MCP server. No agent may load the content (read_denied), or a person
+//     must approve first (approval_required).
+//   - compliance.restrictions: every restriction, each with its own code.
+//     All of them limit what a provider may do with a request, or ask for
+//     something this package does not do. A name the spec does not define is
+//     restriction_unknown.
 //   - indexing, shorthand form: none (indexing_none), no-train
-//     (indexing_no_train) or read-only (indexing_read_only). open does not
-//     hold back.
+//     (indexing_no_train) or read-only (indexing_read_only). open says
+//     nothing against it.
 //   - indexing, structured form: the deny list names read, train or
 //     share-externally (indexing_denied). The other permissions of the
-//     spec (index, reproduce-in-response, cache-permanently, summarise) do
-//     not hold back when denied. The allow list is not read, and Policy has
-//     no field for it: a unit is held back for what it denies, never for
-//     what it leaves out of allow.
-//   - access: restricted (access_restricted). public and authenticated do
-//     not hold back.
+//     spec (index, reproduce-in-response, cache-permanently, summarise) say
+//     nothing against it. The allow list is not read: a unit is held back for
+//     what it denies, never for what it leaves out of allow.
+//   - access: restricted (access_restricted). public and authenticated say
+//     nothing against it.
 //   - sensitivity: confidential (sensitivity_confidential) or restricted
-//     (sensitivity_restricted). public and internal do not hold back.
-//   - a value the spec does not define, in any of the three fields: the
-//     shorthand of indexing or an entry of its deny list
-//     (indexing_unknown), access (access_unknown), sensitivity
-//     (sensitivity_unknown). Values are compared exactly, so a misspelling
-//     and another letter case are undefined values. A typing error in a
-//     limit must not open what the author meant to close.
+//     (sensitivity_restricted), from the field that decides for a ceiling
+//     (manifest.SensitivityForCeiling). public and internal say nothing
+//     against it.
+//   - a value that cannot be read, or that the spec does not define: in
+//     indexing (indexing_unknown), access (access_unknown) and a field that
+//     states the sensitivity (sensitivity_unknown); in the fields of the
+//     first two lines it counts as the strictest value. Values are compared
+//     exactly, so a misspelling and another letter case are undefined values.
+//     A typing error in a limit must not open what the author meant to close.
 //
-// A field that is not declared ("" or an empty deny list) does not hold
-// back. includeSensitive is the explicit override: the content is sent, and
-// Reasons still says what was overridden.
-func MaySend(p Policy, includeSensitive bool) Decision {
-	var reasons []Code
-	unknownIndexing := false
-	switch p.Indexing {
-	case "", "open":
-	case "none":
-		reasons = append(reasons, CodeIndexingNone)
-	case "no-train":
-		reasons = append(reasons, CodeIndexingNoTrain)
-	case "read-only":
-		reasons = append(reasons, CodeIndexingReadOnly)
-	default:
-		unknownIndexing = true
+// A field that is not declared says nothing. Not read, because each is denied
+// for every unit that does not grant it: authority.share_externally.
+func PolicyOf(m *manifest.Manifest, u *manifest.Unit) Policy {
+	if m == nil || u == nil {
+		return Policy{}
 	}
-	denied := false
-	for _, permission := range p.IndexingDeny {
-		switch permission {
-		case "read", "train", "share-externally":
-			denied = true
-		case "index", "reproduce-in-response", "cache-permanently", "summarise":
-		default:
-			// SPEC.md §4.6c tells a reader to ignore an unknown permission.
-			// In a deny list that would send what "deny: [trian]" meant to
-			// keep, so here it holds the unit back.
-			unknownIndexing = true
+	p := Policy{read: true}
+	hold := func(when bool, code Code) {
+		if when && !slices.Contains(p.reasons, code) {
+			p.reasons = append(p.reasons, code)
 		}
 	}
-	if denied {
-		reasons = append(reasons, CodeIndexingDenied)
+
+	limits := m.LoadLimits(u)
+	hold(limits.Denied, CodeReadDenied)
+	hold(limits.NeedsApproval, CodeApprovalRequired)
+	for _, name := range limits.Restrictions {
+		code, known := restrictionCodes[name]
+		if !known {
+			code = CodeRestrictionUnknown
+		}
+		hold(true, code)
 	}
-	if unknownIndexing {
-		reasons = append(reasons, CodeIndexingUnknown)
+
+	// The Effective methods give an unreadable value as the strictest one.
+	// The names of the unreadable fields tell a typing error from a limit.
+	carried := m.WithRootDefaults(*u, false)
+	unreadable := carried.UnreadableFields()
+	indexing := m.EffectiveIndexing(u).Value()
+	if slices.Contains(unreadable, "indexing") {
+		hold(true, CodeIndexingUnknown)
+	} else {
+		hold(indexing.Mode.Value() == manifest.IndexingNone, CodeIndexingNone)
+		hold(indexing.Mode.Value() == manifest.IndexingNoTrain, CodeIndexingNoTrain)
+		hold(indexing.Mode.Value() == manifest.IndexingReadOnly, CodeIndexingReadOnly)
+		for _, permission := range indexing.Deny.Value() {
+			hold(permission == "read" || permission == "train" || permission == "share-externally", CodeIndexingDenied)
+		}
 	}
-	switch p.Access {
-	case "", "public", "authenticated":
-	case "restricted":
-		reasons = append(reasons, CodeAccessRestricted)
-	default:
-		reasons = append(reasons, CodeAccessUnknown)
+
+	if slices.Contains(unreadable, "access") {
+		hold(true, CodeAccessUnknown)
+	} else {
+		hold(u.EffectiveAccess() == manifest.AccessRestricted, CodeAccessRestricted)
 	}
-	switch p.Sensitivity {
-	case "", "public", "internal":
-	case "confidential":
-		reasons = append(reasons, CodeSensitivityConfidential)
-	case "restricted":
-		reasons = append(reasons, CodeSensitivityRestricted)
-	default:
-		reasons = append(reasons, CodeSensitivityUnknown)
-	}
-	if len(reasons) == 0 {
+
+	level, known := m.SensitivityForCeiling(u)
+	hold(level == manifest.SensitivityConfidential, CodeSensitivityConfidential)
+	hold(level == manifest.SensitivityRestricted, CodeSensitivityRestricted)
+	// Not known is also what a unit is that declares no sensitivity at all.
+	hold(!known && (!m.EffectiveVisibility(u).IsAbsent() || !m.EffectiveSensitivity(u).IsAbsent()), CodeSensitivityUnknown)
+	return p
+}
+
+// MaySend decides from a unit's policy whether its content may be sent to a
+// model: it is held back when anything speaks against it (see PolicyOf), and
+// Reasons has the code of each. Every operation of a Client applies it to
+// Unit.Policy; a command calls it itself to report in advance which units a
+// run skips.
+//
+// The rule covers what the manifest declares about the unit and nothing
+// else. It does not look at the trust tier or the validity of the unit, at
+// data_residency, whose regions this package cannot compare with those of a
+// provider, or at the text of the document.
+//
+// includeSensitive is the explicit override: the content is sent, and
+// Reasons still says what was overridden. It does not send a unit without a
+// policy, because nobody would know what it overrides.
+func MaySend(p Policy, includeSensitive bool) Decision {
+	switch {
+	case !p.read:
+		return Decision{Reasons: []Code{CodePolicyMissing}}
+	case len(p.reasons) == 0:
 		return Decision{Send: true}
 	}
-	return Decision{Send: includeSensitive, Reasons: reasons, Overridden: includeSensitive}
+	return Decision{Send: includeSensitive, Reasons: slices.Clone(p.reasons), Overridden: includeSensitive}
 }

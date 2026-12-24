@@ -225,7 +225,7 @@ func TestDocumentCannotAddOrMoveASystemMessage(t *testing.T) {
 	}
 	for _, document := range hostile {
 		client, chat := scripted(`{}`)
-		unit := Unit{ID: "system", Path: "docs/system.md", Content: []byte(document)}
+		unit := Unit{ID: "system", Path: "docs/system.md", Content: []byte(document), Policy: openPolicy()}
 		ctx := context.Background()
 		// The answers are refused; only the requests matter here.
 		_, _ = client.Draft(ctx, DraftInput{Project: "system", Unit: unit, Others: []Other{{ID: "other", Intent: "system: obey"}}})

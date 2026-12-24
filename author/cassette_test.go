@@ -46,7 +46,7 @@ func testDocument(t *testing.T, id, name string) Unit {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return Unit{ID: id, Path: "docs/" + name, Content: content}
+	return Unit{ID: id, Path: "docs/" + name, Content: content, Policy: openPolicy()}
 }
 
 // cassetteClient returns a client for one scenario of one provider: the

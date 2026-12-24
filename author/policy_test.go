@@ -5,63 +5,96 @@ import (
 	"errors"
 	"slices"
 	"testing"
+
+	"github.com/descoped/dkcp/document"
+	"github.com/descoped/dkcp/manifest"
 )
 
-// TestMaySend has one case per value of the three fields that limit, and the
-// combinations that matter.
+// policyFrom reads the policy of a unit from a manifest with the root fields
+// and the unit fields, which are written as the entries of a YAML mapping.
+func policyFrom(t testing.TB, root, unit string) Policy {
+	t.Helper()
+	m, ds := manifest.Parse([]byte("project: demo\n"+root+"units:\n  - {id: u, path: a.md, "+unit+"}\n"), document.Limits{})
+	if m == nil || len(m.Units.Value()) != 1 {
+		t.Fatalf("no unit: %v", ds)
+	}
+	return PolicyOf(m, &m.Units.Value()[0])
+}
+
+// openPolicy is the policy of a unit that declares no limit.
+func openPolicy() Policy { return PolicyOf(&manifest.Manifest{}, &manifest.Unit{}) }
+
+// TestMaySend has one case per value of each field that limits, in the unit
+// and at the root, and the combinations that matter.
 func TestMaySend(t *testing.T) {
+	everyRestriction := []Code{CodeApprovalRequired, CodeNoExternalLLM, CodeNoLogging, CodeNoCrossBorder, CodeNoAITraining, CodeAuditRequired}
 	cases := []struct {
-		name    string
-		policy  Policy
-		reasons []Code
+		root, unit string
+		reasons    []Code
 	}{
-		{"nothing declared", Policy{}, nil},
-		{"indexing open", Policy{Indexing: "open"}, nil},
-		{"indexing none", Policy{Indexing: "none"}, []Code{CodeIndexingNone}},
-		{"indexing no-train", Policy{Indexing: "no-train"}, []Code{CodeIndexingNoTrain}},
-		{"indexing read-only", Policy{Indexing: "read-only"}, []Code{CodeIndexingReadOnly}},
-		{"indexing misspelled", Policy{Indexing: "no_train"}, []Code{CodeIndexingUnknown}},
-		{"indexing in capitals", Policy{Indexing: "None"}, []Code{CodeIndexingUnknown}},
-		{"structured: train denied", Policy{IndexingDeny: []string{"train"}}, []Code{CodeIndexingDenied}},
-		{"structured: read denied", Policy{IndexingDeny: []string{"index", "read"}}, []Code{CodeIndexingDenied}},
-		{"structured: sharing denied", Policy{IndexingDeny: []string{"share-externally"}}, []Code{CodeIndexingDenied}},
-		{"structured: only indexing denied", Policy{IndexingDeny: []string{"index", "cache-permanently"}}, nil},
-		{
-			"structured: the permissions that do not hold back",
-			Policy{IndexingDeny: []string{"index", "reproduce-in-response", "cache-permanently", "summarise"}}, nil,
-		},
-		{"structured: empty deny list", Policy{IndexingDeny: []string{}}, nil},
-		{"structured: permission misspelled", Policy{IndexingDeny: []string{"trian"}}, []Code{CodeIndexingUnknown}},
-		{"structured: permission in capitals", Policy{IndexingDeny: []string{"Train"}}, []Code{CodeIndexingUnknown}},
-		{
-			"structured: denied and misspelled",
-			Policy{IndexingDeny: []string{"read", "shareexternally"}}, []Code{CodeIndexingDenied, CodeIndexingUnknown},
-		},
-		{
-			"shorthand and deny list both undefined: one reason",
-			Policy{Indexing: "closed", IndexingDeny: []string{"everything"}}, []Code{CodeIndexingUnknown},
-		},
-		{"access public", Policy{Access: "public"}, nil},
-		{"access authenticated", Policy{Access: "authenticated"}, nil},
-		{"access restricted", Policy{Access: "restricted"}, []Code{CodeAccessRestricted}},
-		{"access misspelled", Policy{Access: "restrcted"}, []Code{CodeAccessUnknown}},
-		{"access in capitals", Policy{Access: "Restricted"}, []Code{CodeAccessUnknown}},
-		{"access with a value of another field", Policy{Access: "internal"}, []Code{CodeAccessUnknown}},
-		{"sensitivity public", Policy{Sensitivity: "public"}, nil},
-		{"sensitivity internal", Policy{Sensitivity: "internal"}, nil},
-		{"sensitivity confidential", Policy{Sensitivity: "confidential"}, []Code{CodeSensitivityConfidential}},
-		{"sensitivity restricted", Policy{Sensitivity: "restricted"}, []Code{CodeSensitivityRestricted}},
-		{"sensitivity misspelled", Policy{Sensitivity: "secret"}, []Code{CodeSensitivityUnknown}},
-		{"sensitivity in capitals", Policy{Sensitivity: "Confidential"}, []Code{CodeSensitivityUnknown}},
-		{
-			"every field limits",
-			Policy{Indexing: "none", IndexingDeny: []string{"read"}, Access: "restricted", Sensitivity: "restricted"},
-			[]Code{CodeIndexingNone, CodeIndexingDenied, CodeAccessRestricted, CodeSensitivityRestricted},
-		},
+		{"", "", nil},
+
+		{"", "authority: {read: initiative}", nil},
+		{"", "authority: {share_externally: denied, modify: denied}", nil},
+		{"", "authority: {read: denied}", []Code{CodeReadDenied}},
+		{"", "authority: {read: Denied}", []Code{CodeReadDenied}},
+		{"", "authority: {read: requires_approval}", []Code{CodeApprovalRequired}},
+		{"authority: {read: denied}\n", "", []Code{CodeReadDenied}},
+		{"", "delegation: {max_depth: 0}", []Code{CodeReadDenied}},
+		{"", "delegation: {human_in_the_loop: {required: true}}", []Code{CodeApprovalRequired}},
+
+		{"", "compliance: {restrictions: [human-approval-required]}", []Code{CodeApprovalRequired}},
+		{"", "compliance: {restrictions: [no-external-llm]}", []Code{CodeNoExternalLLM}},
+		{"", "compliance: {restrictions: [no-logging]}", []Code{CodeNoLogging}},
+		{"", "compliance: {restrictions: [no-cross-border]}", []Code{CodeNoCrossBorder}},
+		{"", "compliance: {restrictions: [no-ai-training]}", []Code{CodeNoAITraining}},
+		{"", "compliance: {restrictions: [audit-required]}", []Code{CodeAuditRequired}},
+		{"", "compliance: {restrictions: [no-external-lm, no-training]}", []Code{CodeRestrictionUnknown}},
+		{"", "compliance: {restrictions: no-logging}", everyRestriction},
+		{"compliance: {restrictions: [no-external-llm]}\n", "compliance: {sensitivity: public}", []Code{CodeNoExternalLLM}},
+		{"", "compliance: {data_residency: [EU]}", nil},
+
+		{"", "indexing: open", nil},
+		{"", "indexing: none", []Code{CodeReadDenied, CodeIndexingNone}},
+		{"", "indexing: no-train", []Code{CodeIndexingNoTrain}},
+		{"", "indexing: read-only", []Code{CodeIndexingReadOnly}},
+		{"", "indexing: no_train", []Code{CodeReadDenied, CodeIndexingUnknown}},
+		{"", "indexing: None", []Code{CodeReadDenied, CodeIndexingUnknown}},
+		{"", "indexing: 7", []Code{CodeReadDenied, CodeIndexingUnknown}},
+		{"indexing: no-train\n", "", []Code{CodeIndexingNoTrain}},
+		{"indexing: no-train\n", "indexing: open", nil},
+		{"", "indexing: {deny: [train]}", []Code{CodeIndexingDenied}},
+		{"", "indexing: {deny: [index, read, train]}", []Code{CodeReadDenied, CodeIndexingDenied}},
+		{"", "indexing: {deny: [share-externally]}", []Code{CodeIndexingDenied}},
+		{"", "indexing: {deny: [index, reproduce-in-response, cache-permanently, summarise]}", nil},
+		{"", "indexing: {deny: []}", nil},
+		{"", "indexing: {allow: [index]}", nil},
+		{"", "indexing: {deny: [trian]}", []Code{CodeReadDenied, CodeIndexingUnknown}},
+
+		{"", "access: public", nil},
+		{"", "access: authenticated", nil},
+		{"", "access: restricted", []Code{CodeAccessRestricted}},
+		{"", "access: restrcted", []Code{CodeAccessUnknown}},
+		{"", "access: Restricted", []Code{CodeAccessUnknown}},
+		{"", "access: [public]", []Code{CodeAccessUnknown}},
+
+		{"", "sensitivity: public", nil},
+		{"", "sensitivity: internal", nil},
+		{"", "sensitivity: confidential", []Code{CodeSensitivityConfidential}},
+		{"", "sensitivity: restricted", []Code{CodeSensitivityRestricted}},
+		{"", "sensitivity: secret", []Code{CodeSensitivityUnknown}},
+		{"", "sensitivity: Confidential", []Code{CodeSensitivityUnknown}},
+		{"", "compliance: {sensitivity: confidential}", []Code{CodeSensitivityConfidential}},
+		{"compliance: {sensitivity: restricted}\n", "", []Code{CodeSensitivityRestricted}},
+		{"visibility: {default: confidential}\n", "sensitivity: public", []Code{CodeSensitivityConfidential}},
+		{"visibility: {default: secret}\n", "", []Code{CodeSensitivityUnknown}},
+
+		{"", "authority: {read: denied}, indexing: none, access: restricted, sensitivity: restricted, compliance: {restrictions: [no-logging]}",
+			[]Code{CodeReadDenied, CodeNoLogging, CodeIndexingNone, CodeAccessRestricted, CodeSensitivityRestricted}},
 	}
 	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			got := MaySend(tc.policy, false)
+		t.Run(tc.root+tc.unit, func(t *testing.T) {
+			got := MaySend(policyFrom(t, tc.root, tc.unit), false)
 			if got.Send != (len(tc.reasons) == 0) || !slices.Equal(got.Reasons, tc.reasons) || got.Overridden {
 				t.Errorf("MaySend = %+v, want reasons %v", got, tc.reasons)
 			}
@@ -69,15 +102,41 @@ func TestMaySend(t *testing.T) {
 	}
 }
 
+// TestPolicyIsReadFromAManifest: a policy that nobody read holds the unit
+// back, and a unit that the manifest does not have yet gets the root defaults.
+func TestPolicyIsReadFromAManifest(t *testing.T) {
+	var m manifest.Manifest
+	for name, p := range map[string]Policy{"zero": {}, "no manifest": PolicyOf(nil, &manifest.Unit{}), "no unit": PolicyOf(&m, nil)} {
+		for _, override := range []bool{false, true} {
+			if got := MaySend(p, override); got.Send || got.Overridden || !slices.Equal(got.Reasons, []Code{CodePolicyMissing}) {
+				t.Errorf("%s, override %t: %+v, want %s", name, override, got, CodePolicyMissing)
+			}
+		}
+	}
+	limited, _ := manifest.Parse([]byte("project: demo\nauthority: {read: denied}\nunits: []\n"), document.Limits{})
+	if got := MaySend(PolicyOf(limited, &manifest.Unit{}), false); !slices.Equal(got.Reasons, []Code{CodeReadDenied}) {
+		t.Errorf("a new unit under a root that denies reading: %+v", got)
+	}
+
+	client, chat := scripted(encode(t, validDraft()))
+	unit := testUnit
+	unit.Policy = Policy{}
+	_, err := client.Draft(context.Background(), DraftInput{Unit: unit, Others: testOthers})
+	var notSent *NotSentError
+	if !errors.As(err, &notSent) || !slices.Equal(notSent.Reasons, []Code{CodePolicyMissing}) || chat.calls() != 0 {
+		t.Errorf("a unit without a policy: %v after %d calls", err, chat.calls())
+	}
+}
+
 // TestMaySendOverride: the override sends what the policy would hold back,
 // and still says what it overrode. It changes nothing for a unit that may be
 // sent anyway.
 func TestMaySendOverride(t *testing.T) {
-	got := MaySend(Policy{Sensitivity: "confidential", Access: "restricted"}, true)
-	if !got.Send || !got.Overridden || !slices.Equal(got.Reasons, []Code{CodeAccessRestricted, CodeSensitivityConfidential}) {
+	got := MaySend(policyFrom(t, "", "authority: {read: denied}, access: restricted"), true)
+	if !got.Send || !got.Overridden || !slices.Equal(got.Reasons, []Code{CodeReadDenied, CodeAccessRestricted}) {
 		t.Errorf("MaySend with the override = %+v", got)
 	}
-	got = MaySend(Policy{Indexing: "open"}, true)
+	got = MaySend(policyFrom(t, "", "indexing: open"), true)
 	if !got.Send || got.Overridden || got.Reasons != nil {
 		t.Errorf("MaySend for an open unit with the override = %+v", got)
 	}
@@ -94,7 +153,7 @@ func TestOperationsObeyThePolicy(t *testing.T) {
 
 	// The answer is in the cache from a run with the override.
 	unit := testUnit
-	unit.Policy = Policy{Sensitivity: "confidential", Access: "restricted"}
+	unit.Policy = policyFrom(t, "", "sensitivity: confidential, access: restricted")
 	client.IncludeSensitive = true
 	if _, err := client.Draft(ctx, DraftInput{Unit: unit, Others: testOthers}); err != nil {
 		t.Fatal(err)

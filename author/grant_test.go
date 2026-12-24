@@ -37,9 +37,9 @@ var grants = []struct {
 
 // restricted is a unit whose manifest limits it in every way. The override
 // is on, so its content is sent and a model gets the chance to answer.
-func restricted() (*Client, Unit) {
+func restricted(t testing.TB) (*Client, Unit) {
 	unit := testUnit
-	unit.Policy = Policy{Indexing: "none", Access: "restricted", Sensitivity: "restricted"}
+	unit.Policy = policyFrom(t, "", "indexing: none, access: restricted, sensitivity: restricted")
 	return &Client{Model: testModel, IncludeSensitive: true}, unit
 }
 
@@ -49,7 +49,7 @@ func restricted() (*Client, Unit) {
 func TestDraftNeverGrants(t *testing.T) {
 	for _, grant := range grants {
 		t.Run(grant.name, func(t *testing.T) {
-			client, unit := restricted()
+			client, unit := restricted(t)
 
 			// As a field of a draft.
 			answer := validDraft()
@@ -146,7 +146,7 @@ func TestWrittenUnitNeverGrants(t *testing.T) {
 // replaces only the entries the draft has, so the limits the manifest sets
 // stay as they are, and the draft cannot be the place they are widened.
 func TestOfferedUnitLeavesTheLimitsAlone(t *testing.T) {
-	client, unit := restricted()
+	client, unit := restricted(t)
 	client.Chat = &scriptedChat{text: encode(t, validDraft())}
 	draft, err := client.Draft(context.Background(), DraftInput{Project: "demo", Unit: unit, Others: testOthers})
 	if err != nil {

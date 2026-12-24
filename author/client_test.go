@@ -254,7 +254,7 @@ func TestDryRunSendsNothing(t *testing.T) {
 	client.DryRun = true
 	units := []Unit{
 		testUnit,
-		{ID: "big", Path: "docs/big.md", Content: []byte(strings.Repeat("word ", 20000))},
+		{ID: "big", Path: "docs/big.md", Content: []byte(strings.Repeat("word ", 20000)), Policy: openPolicy()},
 	}
 	for _, unit := range units {
 		draft, err := client.Draft(context.Background(), DraftInput{Project: "demo", Unit: unit, Others: testOthers})

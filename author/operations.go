@@ -32,9 +32,10 @@ type Unit struct {
 	Path string
 	// Content is the file.
 	Content []byte
-	// Policy is the unit's effective indexing, access and sensitivity. Every
-	// operation asks MaySend before it sends anything, so a unit that its
-	// policy holds back is refused here and cannot be sent by oversight.
+	// Policy is what the manifest says against sending the content, from
+	// PolicyOf. Every operation asks MaySend before it sends anything, so a
+	// unit that its policy holds back, and one without a policy, is refused
+	// here and cannot be sent by oversight.
 	Policy Policy
 }
 
