@@ -60,7 +60,7 @@ func TestQueryJSONHasTheMembersOfTheResponse(t *testing.T) {
 		}
 		return names
 	}
-	if got, want := members(queryJSON{}), append(members(query.Response{}), "diagnostics,omitempty"); !reflect.DeepEqual(got, want) {
+	if got, want := members(queryJSON{}), append(members(query.Response{}), "manifests,omitzero", "diagnostics,omitempty"); !reflect.DeepEqual(got, want) {
 		t.Errorf("%v, want %v", got, want)
 	}
 }

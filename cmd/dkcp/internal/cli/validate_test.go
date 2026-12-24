@@ -26,11 +26,19 @@ func runWithClock(t *testing.T, now time.Time, args ...string) (code int, stdout
 
 func runWithClockFunc(t *testing.T, clock func() time.Time, args ...string) (code int, stdout, stderr string) {
 	t.Helper()
+	return runWithFetcher(t, clock, noFetcher(t), args...)
+}
+
+// runWithFetcher runs dkcp with the clock and the network of its commands
+// replaced.
+func runWithFetcher(t *testing.T, clock func() time.Time, fetcher openFetcher, args ...string) (code int, stdout, stderr string) {
+	t.Helper()
 	var out, errOut bytes.Buffer
 	app := New("1.2.3", strings.NewReader(""), &out, &errOut)
 	app.commands["validate"] = newValidateCommand(clock)
 	app.commands["sign"] = newSignCommand(clock)
-	app.commands["query"] = newQueryCommand(clock)
+	app.commands["query"] = newQueryCommand(clock, fetcher)
+	app.commands["federation"] = newFederationCommand(clock, fetcher)
 	app.commands["accept"] = newAcceptCommand(clock)
 	app.commands["check"] = newCheckCommand(clock)
 	app.commands["init"] = newInitCommand(clock)

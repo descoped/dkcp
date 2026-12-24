@@ -62,6 +62,7 @@ func commands() []*Command {
 		authorityCommand(),
 		checkCommand(),
 		explainCommand(),
+		federationCommand(),
 		hashCommand(),
 		initCommand(),
 		keygenCommand(),

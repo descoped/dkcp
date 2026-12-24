@@ -1,0 +1,4 @@
+testdata/federation/complete.yaml: none of 5 units of 3 manifests answers the query, scorer guarded [no_results]
+terms: "zeppelin"
+
+left out: 5 no_match; --show-excluded lists them

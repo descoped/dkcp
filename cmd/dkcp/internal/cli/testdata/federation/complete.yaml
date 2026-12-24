@@ -1,0 +1,27 @@
+# A hub with a local mirror for each manifest it uses.
+kcp_version: "0.34"
+project: developer-portal
+version: 1.0.0
+manifests:
+  - id: payments-service
+    url: "https://payments.acme.example/knowledge.yaml"
+    label: "Payments"
+    relationship: component
+    local_mirror: mirrors/payments.yaml
+    version_pin: "2.0.0"
+    version_policy: compatible
+  - id: glossary
+    url: "https://glossary.acme.example/knowledge.yaml"
+    local_mirror: mirrors/glossary.yaml
+  - id: old-payments
+    url: "https://old.acme.example/knowledge.yaml"
+    temporal:
+      valid_until: "2025-12-31"
+      superseded_by: payments-service
+units:
+  - id: getting-started
+    path: docs/getting-started.md
+    intent: "How do I get an api key?"
+    scope: global
+    audience: [agent]
+    triggers: [api key]

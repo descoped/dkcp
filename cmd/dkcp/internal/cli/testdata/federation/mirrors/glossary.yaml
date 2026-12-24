@@ -1,0 +1,9 @@
+kcp_version: "0.34"
+project: glossary
+version: 1.0.0
+units:
+  - id: terms
+    path: terms.md
+    intent: "What does each word mean?"
+    scope: global
+    audience: [human, agent]

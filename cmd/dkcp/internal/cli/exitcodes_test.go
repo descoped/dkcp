@@ -12,6 +12,7 @@ import (
 	"github.com/descoped/dkcp/cmd/dkcp/internal/terms"
 	"github.com/descoped/dkcp/cmd/dkcp/internal/usage"
 	"github.com/descoped/dkcp/diag"
+	"github.com/descoped/dkcp/federation"
 	"github.com/descoped/dkcp/governance"
 	"github.com/descoped/dkcp/integrity"
 	"github.com/descoped/dkcp/query"
@@ -123,6 +124,7 @@ func TestExitCodeRule(t *testing.T) {
 	// The manifest, in each command that reads one.
 	manifestCommands := map[string][]string{
 		"authority":    {"authority"},
+		"federation":   {"federation"},
 		"validate":     {"validate"},
 		"hash --check": {"hash", "--check"},
 		"sign":         {"sign", "--key", "key.pem"},
@@ -185,15 +187,46 @@ func TestExitCodeRule(t *testing.T) {
 	add("query: a value of --on-missing-estimate that does not exist", cannot, query.CodeOnMissingEstimateUnknown, "query", "--on-missing-estimate", "guess", "deploy")
 	add("query: all temporal and another date", cannot, query.CodeTemporalQueryConflict, "query", "--include-all-temporal", "--as-of", "2020-01-01", "deploy")
 
-	// The render. A manifest that is refused is a "no": the command is asked for what may be read of it.
+	add("query: --fetch without the scope", cannot, CodeUsage, "query", "--fetch", "deploy")
+	add("query: an allowlist without the scope", cannot, CodeUsage, "query", "--allowlist", "keys.yaml", "deploy")
+	add("query: an empty origin", cannot, CodeUsage, "query", "--federation-scope", "declared", "--origin", "", "deploy")
+
 	t.Setenv("HOME", t.TempDir())
 	t.Setenv("USERPROFILE", os.Getenv("HOME"))
 	outside := filepath.ToSlash(t.TempDir())
 	writeFile(t, outside+"/keys.yaml", "version: 1\nkeys: []\n")
-	writeFile(t, outside+"/bad.yaml", "version: 9\n")
-	writeFile(t, "inside-keys.yaml", "version: 1\nkeys: []\n")
+	// The declared manifests. No row here opens a connection: the manifests
+	// are not signed, so --fetch is refused for them.
+	entry := func(more string) string {
+		return projectManifest() + "manifests:\n  - id: leaf\n    url: https://leaf.example/knowledge.yaml\n" + more
+	}
+	writeFile(t, "hub.yaml", entry(""))
+	writeFile(t, "bad-mirror.yaml", entry("    local_mirror: bad.yaml\n"))
+	writeFile(t, "dangling-mirror.yaml", entry("    local_mirror: outside-link.yaml\n"))
+	if links {
+		symlink(t, outside+"/keys.yaml", "outside-link.yaml")
+	}
+	writeFile(t, "tampered-mirror.yaml", entry("    local_mirror: tampered.yaml\n"))
 	writeFile(t, "tampered.yaml", projectManifest())
 	writeFile(t, "tampered.yaml.sig", envelope)
+	add("query: no result, and a manifest that was not read", cannot, query.CodeFederationScopeLocal, "query", "--federation-scope", "declared", "--manifest", "hub.yaml", "zeppelin")
+	add("query: no result, and a manifest that is refused", cannot, query.CodeFederationScopeLocal, "query", "--federation-scope", "declared", "--manifest", "tampered-mirror.yaml", "zeppelin")
+	add("federation: a manifest the reader refuses", no, CodeManifestInvalid, "federation", "bad.yaml")
+	add("federation: a mirror the reader refuses", no, string(federation.StateMalformed), "federation", "bad-mirror.yaml")
+	add("federation: a mirror outside the project", no, string(federation.StateMirrorRefused), "federation", "dangling-mirror.yaml")
+	add("federation: a mirror whose signature does not verify", no, trust.CodeManifestFailed, "federation", "tampered-mirror.yaml")
+	add("federation: --fetch for a manifest that is not trusted", cannot, federation.CauseFetchNotAllowed, "federation", "--fetch", "hub.yaml")
+	add("federation: a depth of nothing", cannot, CodeUsage, "federation", "--depth", "0")
+	add("federation: a depth over the limit", cannot, CodeUsage, "federation", "--depth", "6")
+	add("federation: all temporal and a date", cannot, CodeUsage, "federation", "--include-all-temporal", "--as-of", "2026-01-01")
+	add("federation: an empty root", cannot, CodeUsage, "federation", "--root", "")
+	add("federation: a date that is none", cannot, CodeTimeInvalid, "federation", "--as-of", "soon")
+	add("federation: a time that is none", cannot, CodeTimeInvalid, "federation", "--now", "yesterday")
+	add("federation: two manifests", cannot, CodeUsage, "federation", "knowledge.yaml", "hub.yaml")
+
+	// The render. A manifest that is refused is a "no": the command is asked for what may be read of it.
+	writeFile(t, outside+"/bad.yaml", "version: 9\n")
+	writeFile(t, "inside-keys.yaml", "version: 1\nkeys: []\n")
 	writeFile(t, "old-render.yaml", "render: {}\n")
 	writeFile(t, "remote.yaml", projectManifest()+"composition:\n  includes:\n    - source: https://example.com/knowledge.yaml\n")
 	add("render: a manifest over the size limit", no, string(diag.TooLarge), "render", "large.yaml")
@@ -357,13 +390,13 @@ func TestExitCodeRule(t *testing.T) {
 	add("stats: a time that is none", cannot, CodePeriodInvalid, "stats", "--db", "empty.db", "--since", "soon")
 	add("stats: an argument it does not take", cannot, CodeUsage, "stats", "--db", "empty.db", "extra")
 
-	for _, command := range []string{"validate", "hash", "keygen", "sign", "verify", "query", "render", "explain", "stats", "sync", "check", "accept", "init", "authority"} {
+	for _, command := range []string{"validate", "hash", "keygen", "sign", "verify", "query", "render", "explain", "stats", "sync", "check", "accept", "init", "authority", "federation"} {
 		add(command+": a flag it does not have", cannot, CodeUsage, command, "--nope")
 	}
 
 	// jsonCommands print one JSON document with --json; the exit code and
 	// the code must be the same there.
-	jsonCommands := map[string]bool{"validate": true, "hash": true, "verify": true, "query": true, "render": true, "stats": true, "sync": true, "check": true, "accept": true, "authority": true}
+	jsonCommands := map[string]bool{"validate": true, "hash": true, "verify": true, "query": true, "render": true, "stats": true, "sync": true, "check": true, "accept": true, "authority": true, "federation": true}
 	for _, tc := range rows {
 		t.Run(tc.name, func(t *testing.T) {
 			if tc.linked && !links {
@@ -415,7 +448,7 @@ func TestExitCodeRule(t *testing.T) {
 // command that can answer "no", and a command that cannot says so.
 func TestEveryHelpStatesTheExitCodeRule(t *testing.T) {
 	for command, answers := range map[string]bool{
-		"validate": true, "hash": true, "sign": true, "verify": true, "explain": true, "stats": true, "query": true, "render": true, "sync": true, "check": true, "accept": true, "init": true, "authority": true, "keygen": false,
+		"validate": true, "hash": true, "sign": true, "verify": true, "explain": true, "stats": true, "query": true, "render": true, "sync": true, "check": true, "accept": true, "init": true, "authority": true, "federation": true, "keygen": false,
 	} {
 		_, help, _ := run(t, "help", command)
 		if !strings.Contains(help, "exit codes:\n  0  ") || !strings.Contains(help, "\n  2  the command could not do what was asked") {

@@ -1,0 +1,65 @@
+{
+  "scoring": "guarded",
+  "results": [
+    {
+      "unit_id": "api-key-rotation",
+      "score": 8,
+      "path": "docs/api-keys.md",
+      "token_estimate": null,
+      "summary_unit": null,
+      "match_reason": [
+        "intent",
+        "trigger"
+      ],
+      "source_manifest": "payments-service",
+      "source_tier": "unsigned"
+    },
+    {
+      "unit_id": "getting-started",
+      "score": 3,
+      "path": "docs/start.md",
+      "token_estimate": null,
+      "summary_unit": null,
+      "match_reason": [
+        "intent"
+      ],
+      "source_manifest": "payments-service",
+      "source_tier": "unsigned"
+    }
+  ],
+  "excluded": [
+    {
+      "unit_id": "getting-started",
+      "code": "no_match"
+    },
+    {
+      "unit_id": "incident-runbook",
+      "code": "no_match",
+      "source_manifest": "payments-service"
+    },
+    {
+      "unit_id": "terms",
+      "code": "no_match",
+      "source_manifest": "glossary"
+    }
+  ],
+  "load_order": [
+    "payments-service#getting-started",
+    "payments-service#api-key-rotation"
+  ],
+  "warnings": [],
+  "manifests": [
+    {
+      "id": "payments-service",
+      "read_from": "mirrors/payments.yaml",
+      "tier": "unsigned",
+      "tier_reasons": []
+    },
+    {
+      "id": "glossary",
+      "read_from": "mirrors/glossary.yaml",
+      "tier": "unsigned",
+      "tier_reasons": []
+    }
+  ]
+}
