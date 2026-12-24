@@ -55,11 +55,11 @@ summary line. With --json the output is one JSON document:
 its end is left out (diagnostics_truncated).
 
 A file that was not read, because of a limit or because it cannot be opened,
-or an included manifest that could not be read, was not compared, and neither was a signature in an algorithm this command
-does not have. When no drift was found, the question is then not answered: the
-verdict is "incomplete", with the code file_checks_skipped or
-signature_not_checked and exit code 2, never "clean". Drift that was found is
-drift whatever was left out.
+or an included manifest that could not be read, was not compared, and neither
+was a signature in an algorithm this command does not have. When no drift was
+found, the question is then not answered: the verdict is "incomplete", with
+the code file_checks_skipped or signature_not_checked and exit code 2, never
+"clean". Drift that was found is drift whatever was left out.
 
 `
 
