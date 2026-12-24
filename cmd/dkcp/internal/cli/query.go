@@ -101,7 +101,7 @@ func runQuery(app *App, fs *flag.FlagSet, args []string, now func() time.Time) i
 	limit := fs.Int("limit", query.DefaultLimit, "the most results; 0 for no limit. With --max-token-budget there is no limit unless this is given")
 	budget := fs.Int64("max-token-budget", 0, "the most `tokens` the results may cost together (default: no budget)")
 	noSummaries := fs.Bool("no-summaries", false, "with a budget: do not return the summary unit of a unit that does not fit")
-	missing := fs.String("on-missing-estimate", "", "with a budget, for a unit that declares no cost: the `choice` include or exclude (default: include, at cost 0)")
+	missing := fs.String("on-missing-estimate", "", "with a budget, for a unit that declares no token_estimate: the `choice` include (at cost 0, the default), size_bytes (a quarter of its size) or exclude (as size_bytes, and a unit without a size is left out)")
 	federation := fs.String("federation-scope", "", "the `scope` local or declared. Federated manifests are not queried yet: declared is answered as local, with a warning (default: local)")
 	nowFlag := fs.String("now", "", "the evaluation `time`, in RFC 3339 (2026-12-01T08:00:00Z); default: the current time")
 	showExcluded := fs.Bool("show-excluded", false, "list every unit that was left out, with its code; --json always does")

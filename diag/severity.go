@@ -247,6 +247,11 @@ var rules = map[Code]rule{
 	CompositionAttestationLost:   {severity: SeverityError},
 	CompositionRootNotCarried:    {severity: SeverityWarning},
 	CompositionExternalDropped:   {severity: SeverityWarning},
+
+	// codes.go
+	NotForUnreadable:      {severity: SeverityWarning},
+	BudgetEstimateMissing: {severity: SeverityWarning},
+	ValidityUnreadable:    {severity: SeverityWarning},
 }
 
 // DefaultSeverity returns the severity of a diagnostic with the given code
