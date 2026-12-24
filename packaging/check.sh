@@ -68,7 +68,8 @@ archive() {
   esac
   echo "check: $file on $(uname -s)"
   case $file in
-    *.zip) unzip -q "$dist/$file" -d "$work" ;;
+    # The tar that Windows ships reads zip files. Git Bash has GNU tar, which does not, and may have no unzip.
+    *.zip) "$(cygpath -u "$SYSTEMROOT")/System32/tar.exe" -xf "$(cygpath -w "$dist/$file")" -C "$(cygpath -w "$work")" ;;
     *) tar -xzf "$dist/$file" -C "$work" ;;
   esac
   for name in "$binary" THIRD_PARTY_NOTICES.txt CHANGELOG.md; do
