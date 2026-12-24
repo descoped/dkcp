@@ -484,6 +484,7 @@ var repairs = map[string][]string{
 	"a source names nothing":        {"grant_ceiling.sources[]", "grant_ceiling.sources"},
 	"an unknown level of a source":  {"grant_ceiling.sources[].authority_level", "grant_ceiling.sources[]"},
 	"a unit without an id":          {"units[].steps[].uses"},
+	"a kind nobody enacts":          {"units[].kind"},
 	"a repeated unit":               {"units[].id", "units[]"},
 	"a repeated task type":          {"task_types[].id", "task_types[]", "task_types"},
 	"a repeated agent":              {"agents[].id", "agents[]", "agents"},
@@ -668,6 +669,9 @@ func generate(r *rand.Rand) (doc obj, defect string) {
 		}
 		if levels && !one(3) {
 			u["authority_level"] = level()
+		}
+		if defect == "a kind nobody enacts" && i < 2 {
+			u["kind"], u["load_eligible"] = "knowledge", true
 		}
 		if i == 0 && defect == "an unknown level of a unit" {
 			u["authority_level"] = "bogus"
