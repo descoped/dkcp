@@ -61,3 +61,19 @@ func TestReviewCancelledFetchKeepsItsConnection(t *testing.T) {
 		t.Logf("the connection was closed after %v", time.Since(returned).Round(time.Second))
 	}
 }
+
+// Rule: no content coding is asked for, so the bytes counted and hashed are
+// the bytes served. This test passes; a planted defect showed that no other
+// test looks at the header.
+func TestReviewNoContentCodingIsAskedFor(t *testing.T) {
+	asked := make(chan string, 1)
+	ts := newTLSServer(t, func(_ http.ResponseWriter, r *http.Request) { asked <- r.Header.Get("Accept-Encoding") })
+	client := newClient(Options{}, hooksFor(ts))
+	defer client.CloseIdleConnections()
+	if _, err := get(t, client, ts.URL); err != nil {
+		t.Fatal(err)
+	}
+	if got := <-asked; got != "" {
+		t.Errorf("Accept-Encoding: %q", got)
+	}
+}

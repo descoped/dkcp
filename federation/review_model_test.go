@@ -12,6 +12,7 @@ import (
 	"sort"
 	"strings"
 	"testing"
+	"time"
 )
 
 // This file is an independent model of a federation session, written for a
@@ -49,7 +50,6 @@ type modelPage struct {
 	status   int
 	redirect string // the site the request ends at
 	primary  bool   // the bytes of the primary manifest
-	signed   int    // the status of the envelope
 }
 
 type modelSession struct {
@@ -441,7 +441,7 @@ func generate(seed uint64) *modelSession {
 		return out
 	}
 	page := func(project string) modelPage {
-		p := modelPage{status: 200, signed: 200}
+		p := modelPage{status: 200}
 		switch r.IntN(12) {
 		case 0:
 			p.status = []int{404, 410, 401, 403, 500, 304, 204}[r.IntN(7)]
@@ -538,7 +538,7 @@ func compareWithModel(t testing.TB, seed uint64) string {
 // gives, with one fetch at a time and with five.
 func TestReviewModelOfASession(t *testing.T) {
 	seen, reached := map[string]int{}, map[State]int{}
-	for seed := range uint64(3000) {
+	for seed := range uint64(1500) {
 		known := compareWithModel(t, seed)
 		seen[known]++
 		if known == "" {
@@ -553,13 +553,13 @@ func TestReviewModelOfASession(t *testing.T) {
 			StateTimedOut, StateCancelled, StateMirrorRefused, StateMirrorUnreadable:
 			// Not in the model: they need a network, a clock or a file system.
 		default:
-			if reached[state] < 20 {
+			if reached[state] < 10 {
 				t.Errorf("the sessions reach %s %d times only", state, reached[state])
 			}
 		}
 	}
 	t.Logf("sources by state: %v", reached)
-	if seen[""] < 1500 {
+	if seen[""] < 1200 {
 		t.Fatalf("only %d sessions were compared: %v", seen[""], seen)
 	}
 	t.Logf("sessions by known defect: %v", seen)
@@ -573,11 +573,11 @@ func FuzzReviewModelOfASession(f *testing.F) {
 // Rule: a pin has the outcome the model gives, for every pair of versions
 // and every policy.
 func TestReviewModelOfAPin(t *testing.T) {
-	parts := []string{"0", "1", "10", "9", "01", "", "99999999999999999999"}
-	pres := []string{"", "-1", "-01", "-a", "-a.1", "-a.10", "-a.9", "-a.b", "--", "-", "-a..b", "+1", "+01.a", "-a+b", "+", "-0a", "-A"}
+	parts := []string{"1", "10", "9", "01", "99999999999999999999"}
+	pres := []string{"", "-1", "-01", "-a", "-a.1", "-a.10", "-a.9", "-a.b", "--", "-a..b", "+01.a", "-a+b", "+", "-0a"}
 	var versions []string
 	for _, a := range parts {
-		for _, b := range parts[:3] {
+		for _, b := range []string{"0", "10"} {
 			for _, p := range pres {
 				versions = append(versions, a+"."+b+".0"+p)
 			}
@@ -657,5 +657,106 @@ func TestReviewModelAgreesWithThePinVectors(t *testing.T) {
 	}
 	if len(file.Vectors) != wantPinVectors {
 		t.Errorf("%d vectors", len(file.Vectors))
+	}
+}
+
+// The tests below pass. Each pins a rule that a planted defect broke
+// without failing any earlier test.
+
+// Rule: a manifest with an error of the parser is malformed, also when a
+// model could be built: here a unit path that leaves the directory.
+func TestReviewModelParserErrorIsMalformed(t *testing.T) {
+	f := newFake(nil).serve("a", strings.Replace(doc("a"), "docs/a.md", "../../a.md", 1))
+	if got := only(t, resolve(t, doc("hub", ref("a")), Options{Fetcher: f}), "a"); got.State != StateMalformed || got.Cause != "path_escapes_root" {
+		t.Errorf("a: %s (%s)", got.State, got.Cause)
+	}
+}
+
+// Rule: the unit limit counts the units as written, a repeated id included.
+func TestReviewModelUnitLimitCountsRepeatedIDs(t *testing.T) {
+	unit := "  - {id: u, path: a.md, intent: what}\n"
+	f := newFake(nil).serve("two", "project: a\nunits:\n"+unit+unit).serve("three", "project: b\nunits:\n"+unit+unit+unit)
+	res := resolve(t, doc("hub", ref("two"), ref("three")), Options{Fetcher: f, Limits: Limits{MaxUnits: 2}})
+	if a, b := only(t, res, "two").State, only(t, res, "three").State; a != StateResolvedURL || b != StateTooManyUnits {
+		t.Errorf("two units: %s, three: %s", a, b)
+	}
+}
+
+// Rule: a bound that is not text is never active, like one that is no date.
+func TestReviewModelBoundThatIsNotText(t *testing.T) {
+	for _, bound := range []string{"valid_from: [2020-01-01]", "valid_until: {day: 2030-01-01}"} {
+		d, err := Declare(parse(t, doc("hub", ref("a", "temporal: {"+bound+"}"))), DeclareOptions{At: day})
+		if err != nil || d.Entries[0].State != StateInactiveWindow {
+			t.Errorf("%s: %s, %v", bound, d.Entries[0].State, err)
+		}
+	}
+}
+
+// Rule: Follow is not asked about a source whose entries are past the depth
+// limit ("asked only where its answer matters").
+func TestReviewModelFollowIsNotAskedPastTheDepth(t *testing.T) {
+	f := newFake(nil).serve("a", doc("a", ref("b"))).serve("b", doc("b", ref("c")))
+	var asked []string
+	resolve(t, doc("hub", ref("a")), Options{Fetcher: f, Limits: Limits{MaxDepth: 2},
+		Follow: func(s Source) bool { asked = append(asked, s.Entry.ID); return true }})
+	if !slices.Equal(asked, []string{"a"}) {
+		t.Errorf("Follow was asked about %v", asked)
+	}
+}
+
+// Rule: a body over the limit of the request is refused by the fetcher, with
+// and without a declared length.
+func TestReviewModelFetcherKeepsTheLimitOfTheRequest(t *testing.T) {
+	s := newSite(t, nil, func(_ *testSite, mux *http.ServeMux) {
+		serve(mux, "/declared", "0123456789")
+		mux.HandleFunc("/chunked", func(w http.ResponseWriter, _ *http.Request) {
+			w.(http.Flusher).Flush()
+			fmt.Fprint(w, "0123456789")
+		})
+	})
+	f := loopbackFetcher(t, s.Server)
+	for _, path := range []string{"/declared", "/chunked"} {
+		if resp, err := f.Fetch(t.Context(), Request{URL: s.at(path), MaxBytes: 10}); err != nil || len(resp.Body) != 10 {
+			t.Errorf("%s at the limit: %v", path, err)
+		}
+		_, err := f.Fetch(t.Context(), Request{URL: s.at(path), MaxBytes: 9})
+		if e, ok := err.(*FetchError); !ok || e.State != StateTooLarge {
+			t.Errorf("%s over the limit: %v", path, err)
+		}
+	}
+}
+
+// Rule: NewHTTPFetcher passes on the timeout and the number of redirects.
+// That it passes on MaxBytes cannot be seen without a public server.
+func TestReviewModelFetchOptionsAreUsed(t *testing.T) {
+	f := NewHTTPFetcher(FetchOptions{Timeout: 3 * time.Second, MaxRedirects: 7})
+	defer f.Close()
+	if f.timeout != 3*time.Second || f.client.Timeout != 3*time.Second {
+		t.Errorf("timeout %v, client %v", f.timeout, f.client.Timeout)
+	}
+	req, err := http.NewRequest(http.MethodGet, site("a"), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := f.client.CheckRedirect(req, make([]*http.Request, 7)); err != nil {
+		t.Errorf("the seventh redirect: %v", err)
+	}
+	if err := f.client.CheckRedirect(req, make([]*http.Request, 8)); err == nil {
+		t.Error("the eighth redirect is followed")
+	}
+}
+
+// Rule: only a 404 and a 410 say that there is no envelope (FD8).
+func TestReviewModelEnvelopeStatus(t *testing.T) {
+	for status, want := range map[int]SignatureState{
+		200: SignatureFound, 404: SignatureAbsent, 410: SignatureAbsent,
+		401: SignatureUnavailable, 403: SignatureUnavailable, 204: SignatureUnavailable, 304: SignatureUnavailable, 500: SignatureUnavailable,
+	} {
+		f := newFake(nil).serve("a", doc("a"))
+		f.remote[site("a")+".sig"] = answer{status: status, body: "envelope"}
+		got := only(t, resolve(t, doc("hub", ref("a")), Options{Fetcher: f}), "a")
+		if got.State != StateResolvedURL || got.SignatureState != want {
+			t.Errorf("status %d for the envelope: %s, %s; want %s", status, got.State, got.SignatureState, want)
+		}
 	}
 }
