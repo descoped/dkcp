@@ -549,8 +549,15 @@ var rules = []rule{
 		hit("an unknown level is read as restricted", one("access: secret")),
 		miss("auth declared", doc("auth: {methods: [{type: api_key, header: X-Key}]}", unit("a", "access: restricted"))),
 		miss("all public", one("access: public")),
+		miss("the unit has its own auth", one("access: restricted", "auth: {methods: [{type: api_key, header: X-Key}]}")),
+		hit("another unit has its own auth", doc("", unit("a", "access: restricted", "auth: {methods: [{type: api_key, header: X-Key}]}"), unit("b", "access: restricted"))),
+		miss("the unit's auth has no methods, which auth_no_recognised_method reports", one("access: restricted", "auth: {}")),
+		hit("the unit's auth is null", one("access: restricted", "auth: null")),
 	}},
 	{diag.AuthOnlyNone, isWarning, []ruleCase{
+		hit("only none on the unit", one("access: restricted", "auth: {methods: [{type: none}]}")),
+		miss("only none on a public unit", one("access: public", "auth: {methods: [{type: none}]}")),
+		miss("only none at the root, and the unit has its own", doc("auth: {methods: [{type: none}]}", unit("a", "access: restricted", "auth: {methods: [{type: api_key, header: X-Key}]}"))),
 		hit("only none", doc("auth: {methods: [{type: none}]}", unit("a", "access: restricted"))),
 		miss("none and a real method", doc("auth: {methods: [{type: api_key, header: X-Key}, {type: none}]}", unit("a", "access: restricted"))),
 		miss("all public", doc("auth: {methods: [{type: none}]}", unit("a"))),
@@ -558,6 +565,7 @@ var rules = []rule{
 	{diag.AuthNoRecognisedMethod, isWarning, []ruleCase{
 		hit("unknown type", root("auth: {methods: [{type: retina-scan}]}")),
 		hit("no methods", root("auth: {}")),
+		hit("no methods on a unit", one("access: restricted", "auth: {}")),
 		hit("unit block", one("auth: {methods: []}")),
 		miss("one known among unknown", root("auth: {methods: [{type: retina-scan}, {type: none}]}")),
 	}},

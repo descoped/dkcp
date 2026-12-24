@@ -764,7 +764,10 @@ func checkAccess(c *checker) {
 		// An unknown access level is read as restricted, so it needs an
 		// auth block like any other level that is not public.
 		access := u.EffectiveAccess()
-		if access != manifest.AccessPublic {
+		if auth, ok := u.Auth.Get(); ok && access != manifest.AccessPublic {
+			// The unit's own block overrides the root block for it (SPEC §3.3).
+			c.onlyNone(auth, atBlock(u.Block), path.field("auth.methods"), "the unit needs authentication, but")
+		} else if access != manifest.AccessPublic {
 			gated = true
 		}
 		if u.AuthScope.IsSet() && access != manifest.AccessRestricted {
@@ -791,16 +794,20 @@ func checkAccess(c *checker) {
 			"units with access authenticated or restricted exist, but the manifest declares no auth block")
 		return
 	}
+	c.onlyNone(auth, root, field("auth.methods"), "units with access authenticated or restricted exist, but")
+}
+
+// onlyNone warns about an auth block that says how to authenticate and names
+// no way to do it, where content needs authentication.
+func (c *checker) onlyNone(auth manifest.Auth, block pos, methodsLoc loc, what ownText) {
 	methods := auth.Methods.Value()
-	onlyNone := len(methods) > 0
 	for _, method := range methods {
 		if method.Type.Value() != "none" {
-			onlyNone = false
+			return
 		}
 	}
-	if onlyNone {
-		c.warnf(diag.AuthOnlyNone, at(auth.Methods).or(root), field("auth.methods"),
-			`units with access authenticated or restricted exist, but the only auth method is "none"`)
+	if len(methods) > 0 {
+		c.warnf(diag.AuthOnlyNone, at(auth.Methods).or(block), methodsLoc, `%s the only auth method is "none"`, what)
 	}
 }
 
