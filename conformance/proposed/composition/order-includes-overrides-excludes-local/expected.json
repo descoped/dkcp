@@ -1,0 +1,43 @@
+{
+  "valid": true,
+  "unit_count": 5,
+  "units": [
+    {
+      "id": "alpha",
+      "from": "one.yaml"
+    },
+    {
+      "id": "charlie",
+      "from": "one.yaml"
+    },
+    {
+      "id": "echo",
+      "from": "two.yaml"
+    },
+    {
+      "id": "local",
+      "from": "knowledge.yaml"
+    },
+    {
+      "id": "bravo",
+      "from": "knowledge.yaml"
+    }
+  ],
+  "values": {
+    "units.0.triggers": [
+      "overridden"
+    ],
+    "units.0.intent": "What is alpha?",
+    "units.4.triggers": [
+      "local-bravo"
+    ]
+  },
+  "codes": [],
+  "_finding": [
+    "K1"
+  ],
+  "_spec": [
+    "SPEC.md:1235-1237"
+  ],
+  "_note": "The resolution order as the specification states it: includes in list order, overrides, excludes, then the units of the composing manifest. The override of delta is applied and delta is then excluded. The local bravo wins over the included bravo. Included units keep the order of their includes and the local units come last. Upstream has no fixture for any of this (K1)."
+}

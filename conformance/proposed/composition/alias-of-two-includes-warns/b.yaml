@@ -1,0 +1,9 @@
+kcp_version: "0.34"
+project: b
+units:
+  - id: y
+    path: y.md
+    intent: "What is y?"
+    scope: global
+    audience: [agent]
+    aliases: [login]

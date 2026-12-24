@@ -1,0 +1,6 @@
+kcp_version: "0.34"
+project: capture
+composition:
+  includes:
+    - source: left.yaml
+    - source: right.yaml

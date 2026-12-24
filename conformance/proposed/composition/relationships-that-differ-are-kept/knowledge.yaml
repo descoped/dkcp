@@ -1,0 +1,8 @@
+kcp_version: "0.34"
+project: relationships
+composition:
+  includes:
+    - source: a.yaml
+    - source: b.yaml
+    - source: c.yaml
+    - source: d.yaml

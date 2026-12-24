@@ -1,0 +1,14 @@
+{
+  "valid": true,
+  "unit_count": 4,
+  "relationship_count": 3,
+  "codes": [],
+  "_finding": [
+    "K3"
+  ],
+  "_spec": [
+    "SPEC.md:3634"
+  ],
+  "_open": true,
+  "_note": "The text does not say what becomes of the relationships of an included manifest. Proposed: they are carried. Two that say the same and nothing else are one (c.yaml and d.yaml). Two with a field outside the model are both kept (a.yaml and b.yaml), because dropping one would lose that field in silence."
+}

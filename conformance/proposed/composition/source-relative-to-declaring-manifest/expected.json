@@ -1,0 +1,35 @@
+{
+  "entry": "eu/knowledge.yaml",
+  "valid": true,
+  "unit_count": 3,
+  "units": [
+    {
+      "id": "platform:glossary",
+      "from": "platform/shared/knowledge.yaml",
+      "path": "../platform/shared/glossary.md",
+      "location": "platform/shared/glossary.md"
+    },
+    {
+      "id": "platform:deploy",
+      "from": "platform/knowledge.yaml",
+      "path": "../platform/docs/deploy.md",
+      "location": "platform/docs/deploy.md"
+    },
+    {
+      "id": "local",
+      "from": "eu/knowledge.yaml",
+      "path": "local.md",
+      "location": "eu/local.md"
+    }
+  ],
+  "codes": [],
+  "_finding": [
+    "K12"
+  ],
+  "_spec": [
+    "SPEC.md:1243",
+    "RFC-0014:232"
+  ],
+  "_open": true,
+  "_note": "The case starts at eu/knowledge.yaml. \"Relative path\" has no stated base. Proposed: a source is relative to the manifest that declares it, and may leave that manifest's directory while it stays under the root the consumer opened, as the example of RFC-0014 does. The path of an included unit is relative to its own manifest; in the composed manifest it is rewritten to be relative to the composing manifest, and \"location\" is the same file from the root."
+}

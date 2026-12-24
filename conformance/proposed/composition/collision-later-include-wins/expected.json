@@ -1,0 +1,37 @@
+{
+  "valid": true,
+  "unit_count": 4,
+  "units": [
+    {
+      "id": "alpha",
+      "from": "one.yaml"
+    },
+    {
+      "id": "bravo",
+      "from": "one.yaml"
+    },
+    {
+      "id": "charlie",
+      "from": "two.yaml"
+    },
+    {
+      "id": "shared",
+      "from": "two.yaml"
+    }
+  ],
+  "values": {
+    "units.3.access": "public"
+  },
+  "codes": [
+    "composition_id_collision"
+  ],
+  "_finding": [
+    "K4"
+  ],
+  "_spec": [
+    "SPEC.md:1235",
+    "RFC-0014:296-305"
+  ],
+  "_open": true,
+  "_note": "The later include wins: that is the text. Proposed, because the text is silent: the collision is a warning that names both sources, and the winning unit stands where the later include puts it. Here the winner is also the more permissive unit, which is why the collision must be seen."
+}

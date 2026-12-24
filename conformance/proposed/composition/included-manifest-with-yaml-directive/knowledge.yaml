@@ -1,0 +1,15 @@
+kcp_version: "0.34"
+project: composes
+composition:
+  includes:
+    - source: base.yaml
+      integrity:
+        manifest_hash:
+          algorithm: sha256
+          value: "856392b3d785b2d64b6053f8c89ef24280ccaa6d93eb4e7bec619ffd412954c1"
+units:
+  - id: local
+    path: local.md
+    intent: "What is local?"
+    scope: global
+    audience: [agent]

@@ -1,0 +1,12 @@
+kcp_version: "0.34"
+project: capture
+composition:
+  includes:
+    - source: a.yaml
+      as: core
+units:
+  - id: "core:y"
+    path: core-y.md
+    intent: "What is core:y?"
+    scope: global
+    audience: [agent]

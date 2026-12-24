@@ -1,0 +1,11 @@
+kcp_version: "0.34"
+project: bravo
+composition:
+  includes:
+    - source: ../charlie.yaml
+units:
+  - id: b
+    path: b.md
+    intent: "What is b?"
+    scope: global
+    audience: [agent]

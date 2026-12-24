@@ -1,0 +1,8 @@
+kcp_version: "0.34"
+project: shared
+units:
+  - id: glossary
+    path: glossary.md
+    intent: "What is glossary?"
+    scope: global
+    audience: [agent]

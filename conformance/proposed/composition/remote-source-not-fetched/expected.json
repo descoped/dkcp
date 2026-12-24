@@ -1,0 +1,12 @@
+{
+  "error": "composition_remote_unsupported",
+  "_finding": [
+    "K13"
+  ],
+  "_spec": [
+    "SPEC.md:1243",
+    "SPEC.md:1283-1284"
+  ],
+  "_open": true,
+  "_note": "For a consumer that does not fetch. Proposed: a remote source that is not fetched is an error with a code, never a skip; a manifest that silently lacks an include also lacks its excludes and overrides. A runner that fetches cannot run this case as written."
+}

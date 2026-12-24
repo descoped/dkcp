@@ -1,0 +1,11 @@
+kcp_version: "0.34"
+project: right
+composition:
+  includes:
+    - source: ./shared.yaml
+units:
+  - id: romeo
+    path: romeo.md
+    intent: "What is romeo?"
+    scope: global
+    audience: [agent]

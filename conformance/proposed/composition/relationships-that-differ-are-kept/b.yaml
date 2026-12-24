@@ -1,0 +1,13 @@
+kcp_version: "0.34"
+project: b
+relationships:
+  - from: x
+    to: y
+    type: enables
+    note: "from b"
+units:
+  - id: y
+    path: y.md
+    intent: "What is y?"
+    scope: global
+    audience: [agent]

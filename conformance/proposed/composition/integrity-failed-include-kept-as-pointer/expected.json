@@ -1,0 +1,40 @@
+{
+  "options": {
+    "keep_failed_includes_as_pointers": true
+  },
+  "valid": true,
+  "unit_count": 2,
+  "units": [
+    {
+      "id": "good:alpha",
+      "from": "good.yaml",
+      "integrity": "unverified"
+    },
+    {
+      "id": "local",
+      "from": "knowledge.yaml"
+    }
+  ],
+  "includes": [
+    {
+      "source": "good.yaml",
+      "integrity": "unverified"
+    },
+    {
+      "source": "base.yaml",
+      "integrity": "failed",
+      "pointer": true
+    }
+  ],
+  "codes": [
+    "composition_include_failed"
+  ],
+  "_finding": [
+    "K15"
+  ],
+  "_spec": [
+    "SPEC.md:1273-1279"
+  ],
+  "_open": true,
+  "_note": "For a consumer that goes on past a failed include, as the text asks. Proposed: the bytes that failed the pin are not parsed, so the pointer is the include entry and not a unit: the entry is listed as failed, a warning records the pin, the declared value and the value found, and no unit of the include is in the result. The include has a prefix that no earlier unit carries, so no unit of it could have replaced a unit that is now in the result."
+}

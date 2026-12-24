@@ -1,0 +1,28 @@
+{
+  "options": {
+    "keep_failed_includes_as_pointers": true
+  },
+  "error": "composition_integrity_failed",
+  "includes": [
+    {
+      "source": "good.yaml",
+      "integrity": "unverified"
+    },
+    {
+      "source": "base.yaml",
+      "integrity": "failed"
+    }
+  ],
+  "codes": [
+    "composition_integrity_failed"
+  ],
+  "_finding": [
+    "K15"
+  ],
+  "_spec": [
+    "SPEC.md:1235-1237",
+    "SPEC.md:1273-1279"
+  ],
+  "_open": true,
+  "_note": "The same consumer. The failed include has no prefix and follows an include that supplies alpha. A later include wins on an id collision, so base.yaml as pinned may have replaced alpha, and its bytes are not read to find out. Proposed: the composition fails. To go on would put back a unit that the composition as written replaces."
+}

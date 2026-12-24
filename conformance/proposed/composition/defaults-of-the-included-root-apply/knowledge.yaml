@@ -1,0 +1,14 @@
+kcp_version: "0.34"
+project: defaults
+language: en
+indexing: open
+authority:
+  modify: initiative
+  execute: initiative
+compliance:
+  sensitivity: public
+delegation:
+  max_depth: 9
+composition:
+  includes:
+    - source: base.yaml

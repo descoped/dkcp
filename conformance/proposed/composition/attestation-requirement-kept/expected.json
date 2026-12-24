@@ -1,0 +1,15 @@
+{
+  "unit_count": 1,
+  "values": {
+    "trust.agent_requirements.require_attestation": true,
+    "units.0.access": "restricted"
+  },
+  "_finding": [
+    "K7"
+  ],
+  "_spec": [
+    "SPEC.md:351"
+  ],
+  "_open": true,
+  "_note": "The same composition, with the requirement stated by the composing manifest as well: it composes."
+}

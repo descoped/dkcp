@@ -1,0 +1,34 @@
+{
+  "valid": true,
+  "unit_count": 2,
+  "units": [
+    {
+      "id": "platform:alpha",
+      "from": "platform.yaml"
+    },
+    {
+      "id": "old",
+      "from": "knowledge.yaml"
+    }
+  ],
+  "values": {
+    "units.0.triggers": [
+      "eu"
+    ],
+    "units.1.temporal.superseded_by": "platform:alpha"
+  },
+  "codes": [
+    "composition_target_unknown"
+  ],
+  "_finding": [
+    "K2"
+  ],
+  "_spec": [
+    "SPEC.md:1244",
+    "SPEC.md:1252",
+    "SPEC.md:1259",
+    "SPEC.md:1265",
+    "RFC-0014:85-86"
+  ],
+  "_note": "The prefix is applied as <prefix>:<id>, with a colon, as SPEC.md:1244 says; RFC-0014 writes a slash. Overrides and excludes name the prefixed id; the id without its prefix names nothing and warns. superseded_by in the composing manifest may name a prefixed unit."
+}

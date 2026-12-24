@@ -1,0 +1,21 @@
+kcp_version: "0.34"
+project: prefix
+composition:
+  includes:
+    - source: platform.yaml
+      as: platform
+  overrides:
+    - id: platform:alpha
+      triggers: [eu]
+    - id: alpha
+      triggers: [names-nothing]
+  excludes:
+    - id: platform:legacy
+units:
+  - id: old
+    path: old.md
+    intent: "What is old?"
+    scope: global
+    audience: [agent]
+    temporal:
+      superseded_by: platform:alpha

@@ -154,8 +154,12 @@ func NewPlan(ctx context.Context, src []byte, opts Options) (*Plan, error) {
 	// The index of a unit in the model addresses it in the file. They are
 	// the same as long as the reader left no entry out, which is an error
 	// above; an edit of the wrong unit would be worse than a refusal.
-	nodes := doc.Root().Get("units")
-	if nodes == nil || len(nodes.Items) != len(units) {
+	// A manifest that only includes others may have no units field at all.
+	var nodes []*document.Node
+	if list := doc.Root().Get("units"); list != nil {
+		nodes = list.Items
+	}
+	if len(nodes) != len(units) {
 		return nil, &Error{Code: diag.SyncManifestInvalid, Detail: "the list of units could not be read in full"}
 	}
 	file, err := yamledit.Parse(doc.Directive11())
@@ -184,7 +188,7 @@ func NewPlan(ctx context.Context, src []byte, opts Options) (*Plan, error) {
 	}
 	estimates := make([]manifest.Opt[int64], len(units))
 	for i := range units {
-		estimates[i] = p.unit(i, &units[i], nodes.Items[i], contents[i])
+		estimates[i] = p.unit(i, &units[i], nodes[i], contents[i])
 	}
 	p.rootHints(estimates)
 	p.updated(today.String())
@@ -258,6 +262,13 @@ func (p *planner) rootHints(estimates []manifest.Opt[int64]) {
 		}
 	}
 	switch {
+	case count == 0:
+		// The manifest only includes others. Nothing is computed for it,
+		// and a sum it declares cannot be the sum of units it does not have.
+		if !declared.TotalTokenEstimate.IsAbsent() {
+			p.report(diag.SeverityWarning, diag.SyncTotalNotComputed, -1, nil, "hints.total_token_estimate",
+				"the manifest has no units of its own; the field was left as it is")
+		}
 	case overflow:
 		p.report(diag.SeverityWarning, diag.SyncTotalNotComputed, -1, nil, "hints.total_token_estimate",
 			"the sum of the estimates is out of range; the field was left as it is")
@@ -272,7 +283,9 @@ func (p *planner) rootHints(estimates []manifest.Opt[int64]) {
 				"%d of %d units have no token estimate and add nothing to the sum", without, count)
 		}
 	}
-	h.integer("unit_count", declared.UnitCount, int64(count))
+	if count > 0 || !declared.UnitCount.IsAbsent() {
+		h.integer("unit_count", declared.UnitCount, int64(count))
+	}
 	edits := h.edits()
 	if err := p.file.Check(edits...); err != nil {
 		p.report(diag.SeverityWarning, diag.SyncNotEditable, -1, nil, field, "hints cannot be edited and was left as it is: %s", clip(err.Error()))

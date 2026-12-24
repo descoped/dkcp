@@ -1,0 +1,12 @@
+kcp_version: "0.34"
+project: c
+relationships:
+  - from: x
+    to: y
+    type: enables
+units:
+  - id: v
+    path: v.md
+    intent: "What is v?"
+    scope: global
+    audience: [agent]

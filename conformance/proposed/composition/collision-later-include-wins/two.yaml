@@ -1,0 +1,14 @@
+kcp_version: "0.34"
+project: two
+units:
+  - id: charlie
+    path: charlie.md
+    intent: "What is charlie?"
+    scope: global
+    audience: [agent]
+  - id: shared
+    path: shared.md
+    intent: "What is shared?"
+    scope: global
+    audience: [agent]
+    access: public

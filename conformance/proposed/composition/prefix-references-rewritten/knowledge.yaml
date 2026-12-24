@@ -1,0 +1,12 @@
+kcp_version: "0.34"
+project: references
+composition:
+  includes:
+    - source: base.yaml
+      as: base
+units:
+  - id: missing
+    path: missing.md
+    intent: "What is missing?"
+    scope: global
+    audience: [agent]

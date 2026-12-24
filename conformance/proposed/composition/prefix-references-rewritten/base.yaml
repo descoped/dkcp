@@ -1,0 +1,24 @@
+kcp_version: "0.34"
+project: base
+relationships:
+  - from: alpha
+    to: bravo
+    type: enables
+units:
+  - id: alpha
+    path: alpha.md
+    intent: "What is alpha?"
+    scope: global
+    audience: [agent]
+    depends_on: [bravo, missing]
+    supersedes: bravo
+    aliases: [first]
+    hints:
+      summary_unit: bravo
+  - id: bravo
+    path: bravo.md
+    intent: "What is bravo?"
+    scope: global
+    audience: [agent]
+    temporal:
+      superseded_by: alpha

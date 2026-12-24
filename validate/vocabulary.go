@@ -86,6 +86,18 @@ func isLocalID(id string) bool {
 	return true
 }
 
+// isQualifiedID reports whether id is one or more prefixes and a unit id,
+// joined by colons, each part matching the id pattern. It is the form of a
+// unit id after composition (SPEC §3.11).
+func isQualifiedID(id string) bool {
+	for part := range strings.SplitSeq(id, ":") {
+		if !isLocalID(part) {
+			return false
+		}
+	}
+	return true
+}
+
 // isAlias reports whether a matches ^[a-z0-9][a-z0-9._-]*$ (SPEC §4.2a).
 func isAlias(a string) bool {
 	if a == "" {

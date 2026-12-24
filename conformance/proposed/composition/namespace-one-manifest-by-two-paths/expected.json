@@ -1,0 +1,35 @@
+{
+  "valid": true,
+  "unit_count": 3,
+  "units": [
+    {
+      "id": "left",
+      "from": "left.yaml"
+    },
+    {
+      "id": "core:x",
+      "from": "a.yaml"
+    },
+    {
+      "id": "right",
+      "from": "right.yaml"
+    }
+  ],
+  "values": {
+    "units.1.depends_on": [
+      "core:y"
+    ]
+  },
+  "codes": [
+    "dangling_depends_on"
+  ],
+  "_finding": [
+    "K20",
+    "K4"
+  ],
+  "_spec": [
+    "SPEC.md:1244"
+  ],
+  "_open": true,
+  "_note": "The same manifest under the same prefix by two paths is no conflict: its references and its units are the same. The dangling reference stays dangling."
+}

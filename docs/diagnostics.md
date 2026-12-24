@@ -15,7 +15,7 @@ beside it may. Tests, CI scripts and other programs match the code.
   in [`spec-findings.md`](spec-findings.md).
 - Two packages may use one word for the same thing; such a code is listed under each.
 
-599 codes in 14 packages.
+626 codes in 14 packages.
 
 ## Reading and validating a manifest
 
@@ -197,6 +197,33 @@ The diagnostics of `dkcp validate`, from the packages `document`, `manifest` and
 | `file_checks_skipped` | info | The file system rules stopped before they had checked everything, because a limit of the run was reached or the context ended. The message counts the units and the hashes that were not checked. Units are checked in the order the manifest declares them, so which ones a spent limit leaves out depends on that order; a check that was skipped gives no other diagnostic. |  |
 | `federation_scope_local` | warning | The request asked for federation_scope: declared and was answered from the local manifest only, because the engine that answered does not follow federation (SPEC §15.8). The caller is told, so that an answer without the federated units is not taken for the whole answer. | SPEC §15.8 |
 | `manifest_not_for_match` | warning | An entry of the manifest's own not_for matches a term of the request. The whole manifest may be the wrong place to search; no unit is demoted or left out for it (SPEC §15.11). | SPEC §15.11 |
+| `composition_cycle` | error | The includes lead back to a manifest that is being resolved (SPEC §3.11). | SPEC §3.11 |
+| `composition_too_deep` | error | A chain of includes is longer than the depth limit. | SPEC §3.11 |
+| `composition_too_many_includes` | error | The manifests of the composition declare more include entries than the limit. | SPEC §3.11 |
+| `composition_too_many_units` | error | Resolving the composition handles more units than the limit. | SPEC §3.11 |
+| `composition_too_many_references` | error | Resolving the composition handles more relationships, references between units and aliases than the limit. | SPEC §3.11 |
+| `composition_too_large` | error | The manifests read are together larger than the limit. | SPEC §3.11 |
+| `composition_cancelled` | error | The context of the run was cancelled. | SPEC §3.11 |
+| `composition_remote_unsupported` | error | A source is a URL and the loader does not fetch remote manifests. | SPEC §3.11 |
+| `composition_source_not_found` | error | Nothing exists at the source. | SPEC §3.11 |
+| `composition_source_unreadable` | error | The source exists and cannot be read, or is not a regular file. | SPEC §3.11 |
+| `composition_source_invalid` | error | The bytes of a source cannot be read as a manifest. | SPEC §3.11 |
+| `composition_entry_malformed` | error | An include has no source, an override or an exclude has no id, or an entry of one of the three lists has the wrong type. | SPEC §3.11 |
+| `composition_prefix_invalid` | error | The "as" prefix of an include is empty, is not text, is longer than 64 characters, or contains a character outside lowercase letters, digits, dots and hyphens. | SPEC §3.11 |
+| `composition_prefix_conflict` | error | Two manifests would have units under one prefix, by the same "as" value on two includes or through an include without a prefix that uses the prefix itself. A reference in one of them could then name a unit of the other. | SPEC §3.11 |
+| `composition_id_invalid` | error | A manifest that takes part in a composition declares a unit id that contains a colon, the separator of a prefix and an id, and the unit does not replace a unit that an include of the same manifest supplies. | SPEC §3.11 |
+| `composition_integrity_failed` | error | A declared pin of an include does not match the bytes read, or cannot be read (SPEC §3.11, "failed"). | SPEC §3.11 |
+| `composition_include_unverified` | info | An include declares no pin (SPEC §3.11, "unverified"). | SPEC §3.11 |
+| `composition_include_failed` | warning | A pin of an include does not hold and the caller asked to go on (compose.Options.KeepFailedIncludesAsPointers). The bytes are not parsed and no unit of the include is in the composed manifest; the include entry is what is carried. | SPEC §3.11 |
+| `composition_signer_not_checked` | warning | An include declares expected_signer and no signer check is configured; the include stays unverified. | SPEC §3.11 |
+| `composition_id_collision` | warning | Two includes supply a unit with the same id; the later include wins (SPEC §3.11). | SPEC §3.11 |
+| `composition_alias_collision` | warning | An alias of a unit is also the id or an alias of a unit that another manifest of the composition supplies, or the same manifest under another prefix. A lookup finds the id first and then the alias that comes first in the composed manifest (SPEC §4.2a). A collision inside one file is the finding alias_collision of the validator. | SPEC §4.2a |
+| `composition_local_replaces` | info | A unit of the composing manifest has the id of an included unit and replaces it (SPEC §3.11). | SPEC §3.11 |
+| `composition_override_widens` | warning | An override makes a field that limits more permissive than the included unit declared it, or replaces a bound of the unit whose values have no order to compare (action_scope, authority_level, charter, steps, visibility, auth, auth_scope, requires_capabilities, content_hash, validated). | SPEC §3.11 |
+| `composition_exclude_referenced` | warning | An excluded unit is still named by a unit or a relationship of the composed manifest. | SPEC §3.11 |
+| `composition_attestation_lost` | error | An included manifest requires attestation for its restricted units and the composing manifest does not, or accepts an attester the included manifest does not; the requirement has no place on a unit. | SPEC §3.11 |
+| `composition_root_not_carried` | warning | An included manifest declares a root block that binds an agent, or relates its units to other manifests, and has no place on a unit; the composed manifest does not carry it. Also: the composing manifest declares a computed root hint (unit_count, total_token_estimate, has_summaries, has_chunks) that does not hold for the composed manifest, and the value is dropped. | SPEC §3.11 |
+| `composition_external_dropped` | warning | Units of an included manifest declare external_depends_on; the manifests block it refers to is not carried, so the entries are dropped. | SPEC §3.11 |
 | `list_entry_duplicate` | warning | A list of names holds the same name twice. The path is that of the later entry. The specification does not say that such a list is a set (finding A11), so Options.Strict does not raise it. | finding A11 |
 | `sync_manifest_invalid` | error | The manifest has an error of the reading or the static rules, so nothing in it is synced. The diagnostics that say so are on the error. |  |
 | `sync_clock_invalid` | error | The time given is the zero time or lies outside the years 0000 to 9999, so it cannot be a value of "updated". |  |

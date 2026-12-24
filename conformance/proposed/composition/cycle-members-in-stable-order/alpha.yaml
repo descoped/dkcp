@@ -1,0 +1,11 @@
+kcp_version: "0.34"
+project: alpha
+composition:
+  includes:
+    - source: sub/bravo.yaml
+units:
+  - id: a
+    path: a.md
+    intent: "What is a?"
+    scope: global
+    audience: [agent]

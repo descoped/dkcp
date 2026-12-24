@@ -1,0 +1,30 @@
+{
+  "valid": true,
+  "unit_count": 2,
+  "includes": [
+    {
+      "source": "base.yaml",
+      "integrity": "unverified"
+    }
+  ],
+  "units": [
+    {
+      "id": "alpha",
+      "from": "base.yaml",
+      "integrity": "unverified"
+    },
+    {
+      "id": "bravo",
+      "from": "base.yaml",
+      "integrity": "unverified"
+    }
+  ],
+  "codes": [],
+  "_finding": [
+    "K16"
+  ],
+  "_spec": [
+    "SPEC.md:1270-1271"
+  ],
+  "_note": "An include with no integrity block is unverified. Its units are in the result, and each is marked unverified, so that the step that decides load-eligibility (C17) can demote them."
+}

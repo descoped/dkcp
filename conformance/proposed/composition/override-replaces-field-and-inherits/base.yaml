@@ -1,0 +1,15 @@
+kcp_version: "0.34"
+project: base
+units:
+  - id: alpha
+    path: alpha.md
+    intent: "What is alpha?"
+    scope: global
+    audience: [agent]
+    triggers: [original]
+    depends_on: [bravo]
+  - id: bravo
+    path: bravo.md
+    intent: "What is bravo?"
+    scope: global
+    audience: [agent]

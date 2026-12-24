@@ -1,0 +1,6 @@
+kcp_version: "0.34"
+project: flat
+composition:
+  includes:
+    - source: a.yaml
+    - source: c.yaml

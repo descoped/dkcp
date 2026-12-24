@@ -1,0 +1,11 @@
+{
+  "error": "composition_cycle",
+  "_finding": [
+    "K11"
+  ],
+  "_spec": [
+    "SPEC.md:1263",
+    "SPEC.md:4755-4760"
+  ],
+  "_note": "A circular include is a manifest error (SPEC.md:1263). C15 lists circular includes among the section 7 warnings; the normative rule is followed."
+}

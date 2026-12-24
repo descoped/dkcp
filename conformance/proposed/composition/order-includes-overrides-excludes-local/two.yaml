@@ -1,0 +1,13 @@
+kcp_version: "0.34"
+project: two
+units:
+  - id: delta
+    path: delta.md
+    intent: "What is delta?"
+    scope: global
+    audience: [agent]
+  - id: echo
+    path: echo.md
+    intent: "What is echo?"
+    scope: global
+    audience: [agent]

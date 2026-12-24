@@ -1,0 +1,16 @@
+{
+  "error": "composition_id_invalid",
+  "codes": [
+    "composition_id_invalid",
+    "composition_id_invalid"
+  ],
+  "_finding": [
+    "K20"
+  ],
+  "_spec": [
+    "SPEC.md:1681-1682",
+    "SPEC.md:1244"
+  ],
+  "_open": true,
+  "_note": "b.yaml declares units under the prefix of the other include. Unit x of a.yaml depends on y and is superseded by newer, which a.yaml does not have. After prefixing they read core:y and core:newer, and would name the units of b.yaml. An id with a colon is outside the grammar of an id; the text gives no consequence for a composition. Proposed: an error, one for each such id."
+}

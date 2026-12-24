@@ -1,0 +1,45 @@
+{
+  "valid": true,
+  "unit_count": 3,
+  "relationship_count": 1,
+  "units": [
+    {
+      "id": "base:alpha",
+      "from": "base.yaml"
+    },
+    {
+      "id": "base:bravo",
+      "from": "base.yaml"
+    },
+    {
+      "id": "missing",
+      "from": "knowledge.yaml"
+    }
+  ],
+  "values": {
+    "units.0.depends_on": [
+      "base:bravo",
+      "base:missing"
+    ],
+    "units.0.supersedes": "base:bravo",
+    "units.0.aliases": [
+      "first"
+    ],
+    "units.0.hints.summary_unit": "base:bravo",
+    "units.1.temporal.superseded_by": "base:alpha",
+    "relationships.0.from": "base:alpha",
+    "relationships.0.to": "base:bravo"
+  },
+  "codes": [
+    "dangling_depends_on"
+  ],
+  "_finding": [
+    "K3"
+  ],
+  "_spec": [
+    "SPEC.md:1244",
+    "SPEC.md:1724"
+  ],
+  "_open": true,
+  "_note": "The text prefixes unit ids and says nothing of the references inside the included manifest. Proposed: every reference to a unit id takes the prefix with the id, also one that names no unit, so the dangling \"missing\" of base.yaml stays dangling and does not come to name the unit \"missing\" of the composing manifest. Aliases are not unit ids and are not prefixed."
+}

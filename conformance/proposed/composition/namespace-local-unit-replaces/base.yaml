@@ -1,0 +1,14 @@
+kcp_version: "0.34"
+project: base
+units:
+  - id: x
+    path: x.md
+    intent: "What is x?"
+    scope: global
+    audience: [agent]
+  - id: z
+    path: z.md
+    intent: "What is z?"
+    scope: global
+    audience: [agent]
+    depends_on: [x]

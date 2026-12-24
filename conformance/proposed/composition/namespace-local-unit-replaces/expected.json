@@ -1,0 +1,31 @@
+{
+  "valid": true,
+  "unit_count": 2,
+  "units": [
+    {
+      "id": "core:z",
+      "from": "base.yaml"
+    },
+    {
+      "id": "core:x",
+      "from": "knowledge.yaml"
+    }
+  ],
+  "values": {
+    "units.0.depends_on": [
+      "core:x"
+    ],
+    "units.1.sensitivity": "internal"
+  },
+  "codes": [],
+  "_finding": [
+    "K20",
+    "K5"
+  ],
+  "_spec": [
+    "SPEC.md:1236-1237",
+    "SPEC.md:1681-1682"
+  ],
+  "_open": true,
+  "_note": "A local unit \"wins on all collisions\", and with a prefixed include an id with a colon is the only way to collide. The include supplies core:x, so the declaration replaces that unit and adds no name. That is how a deliberate replacement is told from a capture."
+}

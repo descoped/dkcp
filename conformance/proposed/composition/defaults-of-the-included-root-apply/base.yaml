@@ -1,0 +1,23 @@
+kcp_version: "0.34"
+project: base
+language: "no"
+indexing: none
+authority:
+  read: requires_approval
+  summarize: denied
+compliance:
+  sensitivity: restricted
+delegation:
+  max_depth: 0
+units:
+  - id: alpha
+    path: alpha.md
+    intent: "What is alpha?"
+    scope: global
+    audience: [agent]
+  - id: bravo
+    path: bravo.md
+    intent: "What is bravo?"
+    scope: global
+    audience: [agent]
+    sensitivity: internal

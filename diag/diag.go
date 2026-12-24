@@ -64,15 +64,25 @@ type Diagnostic struct {
 	// Line and Column are the 1-based source position. Zero means unknown.
 	Line   int `json:"line,omitempty"`
 	Column int `json:"column,omitempty"`
+	// Source names the file the finding is about, when a result covers more
+	// than one file: a composed manifest reads its includes too, and a
+	// position alone would not say in which file it lies. It is empty for a
+	// result about a single file.
+	Source string `json:"source,omitempty"`
 }
 
 // String formats the diagnostic on one line:
 // "error project_missing 1:1 project: the project field is absent".
+// A source, when there is one, comes before the position.
 func (d Diagnostic) String() string {
 	var b strings.Builder
 	b.WriteString(d.Severity.String())
 	b.WriteByte(' ')
 	b.WriteString(string(d.Code))
+	if d.Source != "" {
+		b.WriteByte(' ')
+		b.WriteString(d.Source)
+	}
 	if d.Line > 0 {
 		fmt.Fprintf(&b, " %d:%d", d.Line, d.Column)
 	}

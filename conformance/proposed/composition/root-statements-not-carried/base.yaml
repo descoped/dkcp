@@ -1,0 +1,17 @@
+kcp_version: "0.34"
+project: base
+trust:
+  audit:
+    agent_must_log: true
+manifests:
+  - id: platform
+    url: "https://example.com/platform/knowledge.yaml"
+units:
+  - id: alpha
+    path: alpha.md
+    intent: "What is alpha?"
+    scope: global
+    audience: [agent]
+    external_depends_on:
+      - manifest: platform
+        unit: deploy

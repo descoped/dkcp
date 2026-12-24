@@ -1,0 +1,11 @@
+{
+  "error": "path_escapes_root",
+  "_finding": [
+    "K12"
+  ],
+  "_spec": [
+    "SPEC.md:1243"
+  ],
+  "_open": true,
+  "_note": "Proposed: a source that leaves the root the consumer opened is refused, by the rule that refuses such a unit path (finding P6). The root of this case is its directory."
+}

@@ -1,0 +1,26 @@
+{
+  "valid": true,
+  "unit_count": 2,
+  "units": [
+    {
+      "id": "leaf",
+      "from": "leaf.yaml",
+      "integrity": "unverified"
+    },
+    {
+      "id": "middle",
+      "from": "middle.yaml",
+      "integrity": "verified"
+    }
+  ],
+  "codes": [],
+  "_finding": [
+    "K16"
+  ],
+  "_spec": [
+    "SPEC.md:1266-1272",
+    "RFC-0022:294-298"
+  ],
+  "_open": true,
+  "_note": "The text defines the state of an include, not of a unit that passed through two. Proposed: a unit has the weakest state of the includes it passed through. The pin on middle.yaml covers the directive that names leaf.yaml, not the bytes of leaf.yaml."
+}

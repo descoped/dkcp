@@ -1,0 +1,5 @@
+kcp_version: "0.34"
+project: unpinned
+composition:
+  includes:
+    - source: base.yaml

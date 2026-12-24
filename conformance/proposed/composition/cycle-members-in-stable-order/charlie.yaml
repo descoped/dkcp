@@ -1,0 +1,11 @@
+kcp_version: "0.34"
+project: charlie
+composition:
+  includes:
+    - source: alpha.yaml
+units:
+  - id: c
+    path: c.md
+    intent: "What is c?"
+    scope: global
+    audience: [agent]

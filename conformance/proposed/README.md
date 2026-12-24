@@ -12,6 +12,9 @@ and names that finding.
   true. Upstream has no such family; the format is defined in `vectors/README.md`.
 - Query cases: `query/<name>/` with `knowledge.yaml`, `request.json` and `expected.json`. Upstream has no query
   fixtures; the format is defined in `query/README.md`.
+- Composition cases: `composition/<name>/` with `knowledge.yaml`, the manifests it includes and `expected.json`.
+  Upstream has no fixtures for manifest composition (SPEC §3.11); the format, which keeps the keys of the validation
+  pairs, is defined in `composition/README.md`.
 
 The usage log (SPEC §17) has vectors in `vectors/usage/`. Its proposed schema, the JSON Schema of the event and
 the examples are in [`docs/proposals/usage-schema/`](../../docs/proposals/usage-schema/README.md) until the

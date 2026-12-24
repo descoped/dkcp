@@ -6,7 +6,7 @@ spec at tag `v0.34.0`. Each entry gives the evidence, what dkcp does, the rule i
 the proposed spec change and the vector that pins it.
 
 The vectors are in [`conformance/proposed/vectors/sync/sync.json`](../../conformance/proposed/vectors/sync/sync.json)
-(28 vectors, run by `TestConformanceProposedSync`). The tests are in `sync/*_test.go`.
+(29 vectors, run by `TestConformanceProposedSync`). The tests are in `sync/*_test.go`.
 
 Every entry is **confirmed** in the sense of the register: a test here reproduces it.
 
@@ -147,7 +147,7 @@ Everything below is a case these sentences leave open.
   value of another manifest. `sync_composition_not_synced` (info) says so on every run.
 - **Rule.** R1 for the repeated id; the words "in this manifest" for composition.
 - **Proposed spec change.** "The number of entries in `units` of this file, before composition, without repeated ids."
-- **Vectors.** `count-of-a-repeated-id`, `composition-counts-own-units`.
+- **Vectors.** `count-of-a-repeated-id`, `composition-counts-own-units`, `composition-without-own-units`.
 
 ### SY8. When `updated` changes, and in which time zone. New, relates to Q7
 

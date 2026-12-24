@@ -1,0 +1,8 @@
+kcp_version: "0.34"
+project: charlie
+units:
+  - id: xray
+    path: xray.md
+    intent: "What is xray?"
+    scope: global
+    audience: [agent]

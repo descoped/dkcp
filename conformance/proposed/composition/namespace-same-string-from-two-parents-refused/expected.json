@@ -1,0 +1,15 @@
+{
+  "error": "composition_prefix_conflict",
+  "codes": [
+    "composition_prefix_conflict"
+  ],
+  "_finding": [
+    "K20"
+  ],
+  "_spec": [
+    "SPEC.md:1244",
+    "RFC-0014:137"
+  ],
+  "_open": true,
+  "_note": "Nested prefixes that spell one string: a:b:x comes from leaf.yaml through b.yaml, and a:b:y would come from c.yaml through d.yaml and e.yaml. The outermost prefix a already belongs to b.yaml. The other way to spell a:b, one prefix with a colon, is refused by the grammar of a prefix (prefix-with-colon-refused)."
+}

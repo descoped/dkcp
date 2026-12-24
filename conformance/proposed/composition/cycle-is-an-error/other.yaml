@@ -1,0 +1,11 @@
+kcp_version: "0.34"
+project: other
+composition:
+  includes:
+    - source: knowledge.yaml
+units:
+  - id: bravo
+    path: bravo.md
+    intent: "What is bravo?"
+    scope: global
+    audience: [agent]

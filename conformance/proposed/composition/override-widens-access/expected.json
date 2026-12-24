@@ -1,0 +1,17 @@
+{
+  "valid": true,
+  "values": {
+    "units.0.access": "public"
+  },
+  "codes": [
+    "composition_override_widens"
+  ],
+  "_finding": [
+    "K8"
+  ],
+  "_spec": [
+    "SPEC.md:1253"
+  ],
+  "_open": true,
+  "_note": "The text lets an override replace any field, so it may make a unit more permissive than its own manifest declares it. Proposed: the override is applied, because the composing author could declare a local unit with the same effect, and it is never silent: a warning names the unit, the fields and the manifest that declared them."
+}

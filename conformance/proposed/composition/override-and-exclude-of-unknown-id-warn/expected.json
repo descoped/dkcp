@@ -1,0 +1,20 @@
+{
+  "valid": true,
+  "unit_count": 2,
+  "warnings": [
+    "non-empty"
+  ],
+  "warning_count": 2,
+  "codes": [
+    "composition_target_unknown",
+    "composition_target_unknown"
+  ],
+  "_finding": [
+    "K1"
+  ],
+  "_spec": [
+    "SPEC.md:1252",
+    "SPEC.md:1259"
+  ],
+  "_note": "An override and an exclude that name no included unit each give a warning, and nothing else changes. The text of the specification."
+}

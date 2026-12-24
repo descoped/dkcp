@@ -1,0 +1,39 @@
+{
+  "valid": true,
+  "unit_count": 6,
+  "units": [
+    {
+      "id": "unit5",
+      "from": "level5.yaml"
+    },
+    {
+      "id": "unit4",
+      "from": "level4.yaml"
+    },
+    {
+      "id": "unit3",
+      "from": "level3.yaml"
+    },
+    {
+      "id": "unit2",
+      "from": "level2.yaml"
+    },
+    {
+      "id": "unit1",
+      "from": "level1.yaml"
+    },
+    {
+      "id": "unit0",
+      "from": "knowledge.yaml"
+    }
+  ],
+  "codes": [],
+  "_finding": [
+    "K10"
+  ],
+  "_spec": [
+    "SPEC.md:1286-1287"
+  ],
+  "_open": true,
+  "_note": "The text gives no limit on the depth of recursive composition. Proposed: five includes below the composing manifest are resolved."
+}

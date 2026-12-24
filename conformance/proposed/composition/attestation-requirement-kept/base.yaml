@@ -1,0 +1,12 @@
+kcp_version: "0.34"
+project: base
+trust:
+  agent_requirements:
+    require_attestation: true
+units:
+  - id: alpha
+    path: alpha.md
+    intent: "What is alpha?"
+    scope: global
+    audience: [agent]
+    access: restricted

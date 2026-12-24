@@ -1,0 +1,11 @@
+kcp_version: "0.34"
+project: middle
+composition:
+  includes:
+    - source: leaf.yaml
+units:
+  - id: middle
+    path: middle.md
+    intent: "What is middle?"
+    scope: global
+    audience: [agent]

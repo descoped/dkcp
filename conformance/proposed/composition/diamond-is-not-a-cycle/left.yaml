@@ -1,0 +1,11 @@
+kcp_version: "0.34"
+project: left
+composition:
+  includes:
+    - source: shared.yaml
+units:
+  - id: lima
+    path: lima.md
+    intent: "What is lima?"
+    scope: global
+    audience: [agent]
