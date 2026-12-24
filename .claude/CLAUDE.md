@@ -64,6 +64,8 @@ standard library. `render` is at the top: it uses `trust`, `compose`, `manifest`
 server and `author` ask it and never read those fields themselves.
 `federation` makes no trust decision and `query` does not import it: `cmd/dkcp/internal/federated` applies trust and
 validation to the declared manifests, for `dkcp federation` and `dkcp query`. A command fetches only with `--fetch`.
+`integrity.Budget` is the one budget of a run for the content hashes of all units; whatever reads unit files for a hash
+takes it.
 `internal/rootfs` holds the file-system helpers that `integrity`, `validate`, `compose` and `federation` share.
 
 ## Commands
