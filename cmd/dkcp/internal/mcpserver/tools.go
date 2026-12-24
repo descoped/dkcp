@@ -214,11 +214,11 @@ func (s *Server) handleSearch(ctx context.Context, req *mcp.CallToolRequest) (*m
 			// The code reaches the client. The message is free text of a
 			// component that reads hidden units, so it goes to the log.
 			if code := s.gate.engineWord(coded.Code); code != "" {
-				s.log.Info("the query engine refused a request", "code", code, "message", coded.Message)
+				s.log.Info("the query engine refused a request", "code", code, "message", logged(coded.Message))
 				return fail(failure(code, "the query engine refused the request", nil))
 			}
 		}
-		s.log.Error("search failed", "error", err)
+		s.log.Error("search failed", "error", logged(err.Error()))
 		return fail(failure(CodeInternalError, "the search failed inside the server", nil))
 	}
 

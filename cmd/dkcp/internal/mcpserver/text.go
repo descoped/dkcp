@@ -186,6 +186,15 @@ func isInvisible(r rune) bool {
 		unicode.In(r, unicode.Cf, unicode.Other_Default_Ignorable_Code_Point, unicode.Variation_Selector)
 }
 
+// maxLoggedRunes bounds a value from the catalog in the log: an id, or the
+// text of an error.
+const maxLoggedRunes = 200
+
+// logged is clean for the log. An id or an error of the catalog can have any
+// length and hold any character; the log of an operator is read in a
+// terminal, and its handler is one the caller chose.
+func logged(s string) string { return clean(s, maxLoggedRunes) }
+
 // cleanList is clean for each of at most maxListItems strings. The result
 // is never nil.
 func cleanList(items []string, max int) []string {

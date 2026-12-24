@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"strings"
 	"testing"
 	"time"
@@ -204,5 +205,64 @@ func TestWindowThatContradictsItself(t *testing.T) {
 		if !w.activeIn(dayWindow(testNow)) {
 			t.Errorf("%s: the window does not hold", name)
 		}
+	}
+}
+
+// TestLoggedCatalogText gives the server ids, reasons and errors of a
+// megabyte with characters that act on a terminal. The log is JSON here,
+// which leaves such characters as they are: what is in it went through
+// clean, and no line is long.
+func TestLoggedCatalogText(t *testing.T) {
+	bad := "x\x1b[2J\u202e\u200b\nforged" + strings.Repeat("y", 1<<20)
+	f := docsFixture()
+	f.source(Manifest{ID: "src" + bad, Trust: Trust{Tier: TierFailed, Reasons: []string{"signature_invalid", bad}}})
+	unusable := agentUnit(bad)
+	f.add("", unusable, "x")
+	index := agentUnit("manifest")
+	f.add("", index, "x")
+	cat := &hooked{fakeCatalog: f}
+	cat.read = func(context.Context, UnitRef) (Content, error) { return Content{}, errors.New(bad) }
+	cat.search = func(context.Context) (SearchResponse, error) {
+		return SearchResponse{Results: []SearchResult{{Ref: UnitRef{Unit: bad}}}}, nil
+	}
+	var log reviewLog
+	cfg := testConfig()
+	cfg.Logger = slog.New(slog.NewJSONHandler(&log, nil))
+	cs := connect(t, cat, cfg)
+	call(t, cs, ToolGetUnit, map[string]any{"unit_id": "deploy-guide"}, nil)
+	call(t, cs, ToolSearch, map[string]any{}, nil)
+	for _, err := range []error{errors.New(bad), &Error{Code: CodeInvalidAsOf, Message: bad}} {
+		cat.search = func(context.Context) (SearchResponse, error) { return SearchResponse{}, err }
+		call(t, cs, ToolSearch, map[string]any{}, nil)
+	}
+
+	text := log.String()
+	for _, want := range []string{"manifest refused", "unusable id", "content unavailable", "not a candidate", "search failed", "refused a request"} {
+		if !strings.Contains(text, want) {
+			t.Errorf("no log line says %q", want)
+		}
+	}
+	for _, line := range strings.Split(strings.TrimSpace(text), "\n") {
+		if len(line) > 2000 {
+			t.Errorf("a line of %d bytes: %.200s", len(line), line)
+		}
+		for _, r := range line {
+			if isInvisible(r) || r < ' ' {
+				t.Errorf("a line holds %U: %.200q", r, line)
+				break
+			}
+		}
+		if strings.Contains(line, `\u001b`) || strings.Contains(line, `\nforged`) {
+			t.Errorf("a control character is in the log: %.200s", line)
+		}
+	}
+
+	// The reasons of a refused primary manifest are in the start error.
+	_, err := New(context.Background(), &hooked{fakeCatalog: f, manifests: func(context.Context) ([]Manifest, error) {
+		return []Manifest{{Trust: Trust{Tier: TierFailed, Reasons: []string{bad}}}}, nil
+	}}, testConfig())
+	var start *StartError
+	if !errors.As(err, &start) || start.Code != CodeManifestRefused || len(err.Error()) > 2000 || strings.ContainsAny(err.Error(), "\x1b\u202e\n") {
+		t.Errorf("the start error has %d bytes: %.200q", len(err.Error()), err)
 	}
 }

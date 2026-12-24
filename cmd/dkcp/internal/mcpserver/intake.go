@@ -100,7 +100,8 @@ func readCatalog(ctx context.Context, catalog Catalog, pol policy, c *calls) ([]
 	}
 	for _, s := range sources {
 		if s.refusal != nil {
-			c.log.Warn("manifest refused", "manifest", s.manifest.ID, "code", s.refusal.Code, "reasons", s.manifest.Trust.Reasons)
+			c.log.Warn("manifest refused", "manifest", logged(s.manifest.ID), "code", s.refusal.Code,
+				"reasons", cleanList(s.manifest.Trust.Reasons, maxReasonRunes))
 		}
 	}
 	return sources, nil
@@ -119,7 +120,11 @@ func checkManifests(manifests []Manifest, pol policy) ([]*source, error) {
 	}
 	primary := &manifests[0]
 	if r := pol.manifestRefusal(primary); r != nil {
-		return nil, &StartError{Code: r.Code, Message: r.Message, Reasons: slices.Clone(primary.Trust.Reasons)}
+		start := &StartError{Code: r.Code, Message: r.Message}
+		if len(primary.Trust.Reasons) > 0 {
+			start.Reasons = cleanList(primary.Trust.Reasons, maxReasonRunes)
+		}
+		return nil, start
 	}
 	declared := map[string]int{}
 	for _, f := range primary.Federation {

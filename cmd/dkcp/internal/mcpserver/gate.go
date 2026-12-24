@@ -570,7 +570,7 @@ func (g *gate) read(ctx context.Context, p Path, e *entry, alias string, a ask) 
 		return nil, &Refusal{Code: CodePathOutsideRoot, Message: "the unit's path leaves the manifest's directory"}, nil
 	default:
 		// The error text may hold a file system path; it stays in the log.
-		g.log.Warn("unit content unavailable", "unit", e.ref.Unit, "manifest", e.ref.Manifest, "error", err)
+		g.log.Warn("unit content unavailable", "unit", logged(e.ref.Unit), "manifest", logged(e.ref.Manifest), "error", logged(err.Error()))
 		return nil, &Refusal{Code: CodeContentUnavailable, Message: "the unit's content cannot be read"}, nil
 	}
 	if int64(len(content.Data)) > limit {
@@ -764,7 +764,7 @@ func (g *gate) checkResult(e *entry, r SearchResult, allowed map[UnitRef]listed)
 		out.SubstitutedFor = r.SubstitutedFor
 	}
 	if out.MatchedAlias != r.MatchedAlias || out.SubstitutedFor != r.SubstitutedFor || (out.Caution == "") != (r.Caution == "") {
-		g.log.Error("the query engine returned text that is not about the unit; it was dropped", "unit", r.Ref.Unit)
+		g.log.Error("the query engine returned text that is not about the unit; it was dropped", "unit", logged(r.Ref.Unit))
 	}
 	return out
 }
@@ -794,7 +794,7 @@ func (g *gate) search(ctx context.Context, a ask, req SearchRequest) (searchOutc
 	for _, r := range resp.Results {
 		c, ok := allowed[r.Ref]
 		if !ok || seen[r.Ref] || !req.satisfies(&c.e.unit) {
-			g.log.Error("the query engine returned a unit that was not a candidate, or returned one twice", "unit", r.Ref.Unit)
+			g.log.Error("the query engine returned a unit that was not a candidate, or returned one twice", "unit", logged(r.Ref.Unit))
 			continue
 		}
 		seen[r.Ref] = true

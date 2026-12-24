@@ -70,7 +70,7 @@ func (s *Server) addResources() {
 		// a slug of a-z, 0-9 and hyphens and an escaped id, so this holds;
 		// the check keeps a surprise from becoming a panic.
 		if u, err := url.Parse(e.uri); err != nil || u.Scheme != uriScheme {
-			s.log.Warn("unit has no valid resource URI and is reachable only by get_unit", "unit", e.ref.Unit)
+			s.log.Warn("unit has no valid resource URI and is reachable only by get_unit", "unit", logged(e.ref.Unit))
 			delete(s.gate.byURI, e.uri)
 			e.uri = ""
 			continue

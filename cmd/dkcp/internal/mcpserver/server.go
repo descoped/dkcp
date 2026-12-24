@@ -246,7 +246,7 @@ func newGate(catalog Catalog, pol policy, log *slog.Logger, sources []*source, s
 		for _, u := range src.units {
 			if !usableID(u.ID) {
 				// No request can name the unit, so no listing does either.
-				log.Warn("unit with an unusable id is not served", "manifest", m.ID, "unit", u.ID)
+				log.Warn("unit with an unusable id is not served", "manifest", logged(m.ID), "unit", logged(u.ID))
 				if u.ID != "" {
 					g.hiddenIDs[u.ID] = true
 				}
@@ -261,7 +261,7 @@ func newGate(catalog Catalog, pol policy, log *slog.Logger, sources []*source, s
 				continue
 			}
 			if g.byID[u.ID] != nil {
-				log.Warn("unit id is not unique; the unit of the earlier manifest wins", "unit", u.ID, "manifest", m.ID)
+				log.Warn("unit id is not unique; the unit of the earlier manifest wins", "unit", logged(u.ID), "manifest", logged(m.ID))
 				continue
 			}
 			g.entries = append(g.entries, e)
@@ -269,7 +269,7 @@ func newGate(catalog Catalog, pol policy, log *slog.Logger, sources []*source, s
 			claimed = append(claimed, e)
 			if uri := unitURI(slug, u.ID); uri == index {
 				// The index has this URI. The unit stays reachable by get_unit.
-				log.Warn("unit id collides with the manifest index; it has no resource URI", "unit", u.ID)
+				log.Warn("unit id collides with the manifest index; it has no resource URI", "unit", logged(u.ID))
 			} else {
 				e.uri = uri
 				g.byURI[uri] = e
