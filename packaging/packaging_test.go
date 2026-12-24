@@ -28,9 +28,8 @@ func readConfig(t *testing.T) map[string]any {
 }
 
 // TestNothingCanBeUploaded holds the configuration to building only, also
-// when somebody runs GoReleaser without --snapshot and with a token. The
-// release workflow (docs/packaging.md, "Not yet available") changes this test
-// on purpose.
+// when somebody runs GoReleaser without --snapshot and with a token. Only the
+// release workflow uploads, and what it creates is a draft.
 func TestNothingCanBeUploaded(t *testing.T) {
 	config := readConfig(t)
 	// GoReleaser publishes with a section of its own for each channel, such
@@ -104,6 +103,32 @@ func TestLicence(t *testing.T) {
 		}
 	}
 	walk("", config)
+}
+
+func TestReleaseNotes(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("a shell script for macOS and Linux")
+	}
+	changelog := filepath.Join(t.TempDir(), "CHANGELOG.md")
+	text := "# Changelog\n\n## [Unreleased]\n\n- next\n\n## [0.1.10] - 2027-02-02\n\n- ten\n\n" +
+		"## [0.1.1] - 2027-01-02\n\n### Fixed\n\n- one\n\n## [0.1.0] - 2027-01-01\n"
+	if err := os.WriteFile(changelog, []byte(text), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		version, want string
+		ok            bool
+	}{
+		{"0.1.10", "- ten\n\n", true},
+		{"0.1.1", "### Fixed\n\n- one\n\n", true},
+		{"0.1.0", "", false},
+		{"0.2.0", "", false},
+	} {
+		out, err := exec.Command("/bin/sh", "release-notes.sh", tc.version, changelog).Output()
+		if (err == nil) != tc.ok || string(out) != tc.want {
+			t.Errorf("%s: %q, error %v; want %q, ok %v", tc.version, out, err, tc.want, tc.ok)
+		}
+	}
 }
 
 // signMacOS runs sign-macos.sh with a PATH that holds a codesign that only

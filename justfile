@@ -98,10 +98,15 @@ build:
 package:
     env -u GITHUB_TOKEN -u GITLAB_TOKEN -u GITEA_TOKEN go run {{goreleaser}} release --snapshot --clean
 
+# The same for a release, which needs a clean checkout of its tag. It uploads nothing either; the workflow `release`
+# creates the draft release.
+package-release:
+    env -u GITHUB_TOKEN -u GITLAB_TOKEN -u GITEA_TOKEN go run {{goreleaser}} release --clean
+
 # Install what `just package` built and run it: the Linux packages in containers, the archive on this system.
 # Needs Docker.
 package-check:
-    @for part in ubuntu debian fedora alpine arch archive; do just package-check-part "$part"; done
+    @for part in ubuntu debian alpine archive; do just package-check-part "$part"; done
 
 # One part of `package-check`, for CI, which runs the parts at the same time.
 package-check-part part:

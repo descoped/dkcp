@@ -1,7 +1,7 @@
 # The packages of dkcp: archives, Linux packages and the Homebrew cask. See docs/packaging.md.
 #
-# Nothing can be uploaded with this file. The release is disabled, the cask is only written to dist/, and no other
-# publisher is configured. packaging/packaging_test.go holds it to that until the release workflow exists.
+# GoReleaser uploads nothing: the release is disabled, the cask is only written to dist/, and no other publisher is
+# configured. packaging/packaging_test.go enforces it. .github/workflows/release.yml creates the draft release.
 version: 2
 project_name: dkcp
 
@@ -20,22 +20,9 @@ builds:
     mod_timestamp: "{{ .CommitTimestamp }}"
     # One target per line: the generator of the third-party notices reads this list.
     targets:
-      # Installed and run in CI.
       - darwin_arm64
-      - darwin_amd64
       - linux_amd64
       - linux_arm64
-      - windows_amd64
-      - windows_arm64
-      # Built, not tested.
-      - linux_arm_7
-      - linux_386
-      - linux_riscv64
-      - linux_ppc64le
-      - linux_s390x
-      - linux_loong64
-      - freebsd_amd64
-      - freebsd_arm64
     hooks:
       post:
         # Before the archives are made, so that they hold the signed file. The script leaves other systems' files alone.
@@ -45,10 +32,7 @@ builds:
 archives:
   - id: archive
     formats: [tar.gz]
-    format_overrides:
-      - goos: windows
-        formats: [zip]
-    name_template: "dkcp_{{ .Version }}_{{ .Os }}_{{ .Arch }}{{ with .Arm }}v{{ . }}{{ end }}"
+    name_template: "dkcp_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
     # The default owner is the user who builds.
     builds_info:
       owner: root
@@ -78,8 +62,8 @@ archives:
 nfpms:
   - id: linux-packages
     package_name: dkcp
-    formats: [deb, rpm, apk, archlinux]
-    file_name_template: "dkcp_{{ .Version }}_{{ .Os }}_{{ .Arch }}{{ with .Arm }}v{{ . }}{{ end }}"
+    formats: [deb, apk]
+    file_name_template: "dkcp_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
     vendor: Descoped
     maintainer: Descoped <https://github.com/descoped/dkcp>
     homepage: https://github.com/descoped/dkcp
@@ -98,14 +82,6 @@ nfpms:
         file_info:
           mode: 0644
           mtime: "{{ .CommitDate }}"
-    rpm:
-      # The default is the name of the machine that builds, which would make every machine's package different.
-      buildhost: localhost
-    overrides:
-      archlinux:
-        # Without an epoch the package version has no prerelease part, and pacman would see 0.1.0-rc.1 and 0.1.0 as the
-        # same version. 0 is the epoch of every package that names none.
-        epoch: "0"
 
 checksum:
   name_template: SHA256SUMS

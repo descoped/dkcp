@@ -1,9 +1,10 @@
 #!/bin/sh
 # Installs what "just package" built in dist/ and runs packaging/smoke.sh with it.
 #
-#   packaging/check.sh ubuntu|debian|fedora|alpine|arch    the Linux package, in a container without a network
-#   packaging/check.sh archive                             the plain archive, on this system
+#   packaging/check.sh ubuntu|debian|alpine    the Linux package, in a container without a network
+#   packaging/check.sh archive                 the plain archive, on this system
 #
+# With DKCP_CHECK_NOTARIZED=1, "archive" on macOS requires a notarised binary signed with a Developer ID.
 # No network is a check too: the packages must need nothing but themselves.
 set -eu
 
@@ -12,7 +13,7 @@ fail() {
   exit 1
 }
 
-[ $# -eq 1 ] || fail "usage: check.sh ubuntu|debian|fedora|alpine|arch|archive"
+[ $# -eq 1 ] || fail "usage: check.sh ubuntu|debian|alpine|archive"
 part=$1
 here=$(cd "$(dirname "$0")" && pwd)
 dist=$(cd "$here/.." && pwd)/dist
@@ -48,6 +49,12 @@ container() {
       sh /packaging/smoke.sh \"\$(command -v dkcp)\" '$version'"
 }
 
+# signature checks the identifier and the hardened runtime in $work/signature, the output of codesign --display.
+signature() {
+  grep -q '^Identifier=io.descoped.dkcp$' "$work/signature" && grep -q 'flags=.*runtime' "$work/signature" ||
+    { cat "$work/signature" >&2; fail "the signature has the wrong identifier or no hardened runtime"; }
+}
+
 # archive checks the archive for this system, on this system.
 archive() {
   case $(uname -m) in
@@ -57,35 +64,32 @@ archive() {
   esac
   work=$(mktemp -d)
   trap 'rm -rf "$work"' EXIT
-  binary=dkcp
   case $(uname -s) in
     Darwin) artifact darwin "$arch" tar.gz ;;
     Linux) artifact linux "$arch" tar.gz ;;
-    MINGW* | MSYS*)
-      artifact windows "$arch" zip
-      binary=dkcp.exe
-      ;;
     *) fail "no archive is checked on $(uname -s)" ;;
   esac
   echo "check: $file on $(uname -s)"
-  case $file in
-    # The tar that Windows ships reads zip files. Git Bash has GNU tar, which does not, and may have no unzip.
-    *.zip) "$(cygpath -u "$SYSTEMROOT")/System32/tar.exe" -xf "$(cygpath -w "$dist/$file")" -C "$(cygpath -w "$work")" ;;
-    *) tar -xzf "$dist/$file" -C "$work" ;;
-  esac
-  for name in "$binary" LICENSE THIRD_PARTY_NOTICES.txt CHANGELOG.md; do
+  tar -xzf "$dist/$file" -C "$work"
+  for name in dkcp LICENSE THIRD_PARTY_NOTICES.txt CHANGELOG.md; do
     [ -f "$work/$name" ] || fail "the archive has no $name"
   done
-  "$here/smoke.sh" "$work/$binary" "$version"
+  "$here/smoke.sh" "$work/dkcp" "$version"
 
-  if [ "$(uname -s)" = Darwin ]; then
+  if [ "$(uname -s)" = Darwin ] && [ "${DKCP_CHECK_NOTARIZED:-}" = 1 ]; then
+    codesign --display --verbose=2 "$work/dkcp" 2>"$work/signature"
+    grep -q '^Authority=Developer ID Application: ' "$work/signature" ||
+      { cat "$work/signature" >&2; fail "the binary has no Developer ID signature"; }
+    signature
+    codesign --verify --strict --check-notarization -R=notarized "$work/dkcp" || fail "the binary is not notarised"
+    echo "check: signed with a Developer ID and notarised"
+  elif [ "$(uname -s)" = Darwin ]; then
     # An archive that was built on Linux is not signed by the script, so the script and the hardened runtime are
     # tried here. Ad hoc only, whatever the environment says.
-    DKCP_SIGN_IDENTITY='' "$here/sign-macos.sh" darwin "$work/$binary"
-    codesign --display --verbose "$work/$binary" 2>"$work/signature"
-    grep -q '^Identifier=io.descoped.dkcp$' "$work/signature" && grep -q 'flags=.*runtime' "$work/signature" ||
-      { cat "$work/signature" >&2; fail "the signature has the wrong identifier or no hardened runtime"; }
-    "$here/smoke.sh" "$work/$binary" "$version"
+    DKCP_SIGN_IDENTITY='' "$here/sign-macos.sh" darwin "$work/dkcp"
+    codesign --display --verbose=2 "$work/dkcp" 2>"$work/signature"
+    signature
+    "$here/smoke.sh" "$work/dkcp" "$version"
   fi
 }
 
@@ -94,17 +98,12 @@ case $part in
     archive
     exit
     ;;
-  # Arch Linux publishes its image for amd64 only.
-  arch) arch=amd64 ;;
   *) arch=$(docker version --format '{{.Server.Arch}}') ;;
 esac
 case $part in
-  # Debian 11 has the oldest dpkg that is tested, and Arch the newest tools of its own.
+  # Debian 11 has the oldest dpkg that is tested.
   ubuntu) container ubuntu:24.04 deb 'apt-get -qq install "$PACKAGE"' 'dpkg --listfiles dkcp' ;;
   debian) container debian:11 deb 'apt-get -qq install "$PACKAGE"' 'dpkg --listfiles dkcp' ;;
-  # RPM 6 refuses a package without a signature; dnf installs a local one with a warning.
-  fedora) container fedora:45 rpm 'dnf install --assumeyes --disablerepo="*" "$PACKAGE"' 'rpm --query --list dkcp' ;;
   alpine) container alpine:3.25 apk 'apk add --no-network --allow-untrusted "$PACKAGE"' 'apk info --contents dkcp' ;;
-  arch) container archlinux:latest pkg.tar.zst 'pacman --upgrade --noconfirm "$PACKAGE"' 'pacman --query --list dkcp' ;;
   *) fail "unknown part $part" ;;
 esac
