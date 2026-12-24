@@ -51,8 +51,7 @@ func readLocal(root *os.Root, name string, max int64, escape error) localFile {
 	f, err := rootfs.OpenRead(root, name)
 	switch {
 	case err == nil:
-	case errors.Is(err, fs.ErrNotExist), errors.Is(err, syscall.ENOTDIR):
-		// ENOTDIR: a component of the path is a file, so nothing is there.
+	case isAbsent(err):
 		return localFile{}
 	case escape != nil && errors.Is(err, escape):
 		return localFile{exists: true, state: StateMirrorRefused, cause: CauseEscapesRoot, detail: "the path leaves the root directory"}
@@ -61,6 +60,22 @@ func readLocal(root *os.Root, name string, max int64, escape error) localFile {
 	}
 	defer f.Close()
 	return readRegular(f, max)
+}
+
+// isAbsent reports whether an error to open a file says that nothing is there.
+// ENOTDIR: a component of the path is a file.
+func isAbsent(err error) bool {
+	return errors.Is(err, fs.ErrNotExist) || errors.Is(err, syscall.ENOTDIR)
+}
+
+// existsLocal reports whether something is at name under root, readable or
+// not, by the rule of readLocal.
+func existsLocal(root *os.Root, name string) bool {
+	f, err := rootfs.OpenRead(root, name)
+	if err == nil {
+		f.Close()
+	}
+	return err == nil || !isAbsent(err)
 }
 
 // readRegular reads an open file, refusing anything but a regular file and

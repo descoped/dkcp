@@ -1,0 +1,33 @@
+{
+  "results": [
+    {
+      "unit_id": "local",
+      "source_manifest": null,
+      "score": 3,
+      "match_reason": [
+        "intent"
+      ]
+    },
+    {
+      "unit_id": "remote",
+      "source_manifest": "leaf",
+      "score": 3,
+      "match_reason": [
+        "intent"
+      ]
+    }
+  ],
+  "excluded": [],
+  "load_order": [
+    "local",
+    "leaf#remote"
+  ],
+  "warnings": [
+    "federation_scope_partial"
+  ],
+  "_finding": [
+    "FD30"
+  ],
+  "_open": true,
+  "_derivation": "gone has no local mirror, and the case is run without a network. The answer lacks its units and says so."
+}

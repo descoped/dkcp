@@ -15,12 +15,12 @@ import (
 	"github.com/descoped/dkcp/validate"
 )
 
-func queryCommand() *Command { return newQueryCommand(time.Now) }
+func queryCommand() *Command { return newQueryCommand(time.Now, networkFetcher) }
 
 const queryHelp = `The command ranks the units of a manifest for a question and prints which to
 load. Nothing but the manifest and the manifests it includes is read: no unit
-file, no network. A path in the output is relative to the directory of the
-manifest.
+file, no network. --federation-scope declared adds the manifests it declares. A
+path in the output is relative to the directory of the manifest.
 
 The arguments that are not flags are the question, with or without quotes.
 Put "--" before a word that starts with a dash. The question is split on
@@ -63,14 +63,41 @@ the exit code is 2, with the code of the error. Warnings of the composition
 are printed. A manifest_hash that is not declared is no warning here, because
 the command makes no trust decision.
 
+With --federation-scope declared the question is also asked of the manifests in
+the manifests block (SPEC 15.8), one hop. The units of all of them are ranked
+together, by the same filters, scorer, budget and limit; at equal score the
+units of the manifest itself come first, then the others in the order their
+manifests are declared. A result from another manifest names it in
+"source_manifest", and its path is relative to where that manifest was read.
+
+Only local mirrors are read: files of the project, whatever the trust tier of
+the manifest is. With --fetch the url of a manifest without a mirror is
+requested, over HTTPS and from public addresses only. The trust tier of the
+manifest that is queried must then be trusted (--allowlist, --origin); for any
+other nothing is requested. This scope is the one place where trust is decided
+here: each declared manifest is tiered by its own signature, and the tier is
+shown with its units. One with the tier failed or with a validation error is not
+used.
+
+An answer that lacks a declared manifest says so: federation_scope_local when
+none took part, federation_scope_partial when some did not. When such an answer
+has no result, the exit code is 2, because the unit may be in a manifest that
+was not read. "dkcp federation" says what became of each.
+
 With --json the output is one JSON document, the response of the query
 engine:
 
   {"scoring": ..., "results": [{"unit_id", "score", "path", "token_estimate",
    "summary_unit", "match_reason", "matched_alias", "caution",
-   "substituted_for", "temporal", "source_manifest", "included_from"}],
-   "excluded": [{"unit_id", "code"}], "load_order": [...],
-   "budget_exact": ..., "budget_used": ..., "warnings": [...]}
+   "substituted_for", "temporal", "source_manifest", "included_from",
+   "source_tier"}],
+   "excluded": [{"unit_id", "code", "source_manifest"}], "load_order": [...],
+   "budget_exact": ..., "budget_used": ..., "warnings": [...],
+   "manifests": [{"id", "read_from", "tier", "tier_reasons"}]}
+
+"manifests" is there with --federation-scope declared only: the declared
+manifests that took part. An entry of "load_order" from one of them is written
+as "id-of-the-manifest#id-of-the-unit".
 
 or, when there is no answer:
 
@@ -81,18 +108,18 @@ or, when there is no answer:
 // newQueryCommand returns the query command with its clock, so that a test
 // can fix "now". The clock is read once and passed to the engine, which
 // never reads it.
-func newQueryCommand(now func() time.Time) *Command {
+func newQueryCommand(now func() time.Time, fetcher openFetcher) *Command {
 	return &Command{
 		Name:    "query",
 		Summary: "Find the units of a manifest that answer a question.",
 		Usage:   "[flags] <question>\n       dkcp query [flags] --term <term>...",
 		Run: func(app *App, fs *flag.FlagSet, args []string) int {
-			return runQuery(app, fs, args, now)
+			return runQuery(app, fs, args, now, fetcher)
 		},
 	}
 }
 
-func runQuery(app *App, fs *flag.FlagSet, args []string, now func() time.Time) int {
+func runQuery(app *App, fs *flag.FlagSet, args []string, now func() time.Time, fetcher openFetcher) int {
 	var given, capabilities listFlag
 	path := fs.String("manifest", defaultManifest, "the manifest `file`")
 	rootDir := fs.String("root", "", "the `directory` that holds the manifest and the manifests it includes (default: the directory of the manifest)")
@@ -115,13 +142,15 @@ func runQuery(app *App, fs *flag.FlagSet, args []string, now func() time.Time) i
 	budget := fs.Int64("max-token-budget", 0, "the most `tokens` the results may cost together (default: no budget)")
 	noSummaries := fs.Bool("no-summaries", false, "with a budget: do not return the summary unit of a unit that does not fit")
 	missing := fs.String("on-missing-estimate", "", "with a budget, for a unit that declares no token_estimate: the `choice` include (at cost 0, the default), size_bytes (a quarter of its size) or exclude (as size_bytes, and a unit without a size is left out)")
-	federation := fs.String("federation-scope", "", "the `scope` local or declared. Federated manifests are not queried yet: declared is answered as local, with a warning (default: local)")
+	scopeFlag := fs.String("federation-scope", "", "the `scope` local or declared: the manifest alone, or also the manifests it declares, from their local mirrors (default: local)")
+	tf := addTrustFlags(fs)
 	nowFlag := fs.String("now", "", "the evaluation `time`, in RFC 3339 (2026-12-01T08:00:00Z); default: the current time")
 	showExcluded := fs.Bool("show-excluded", false, "list every unit that was left out, with its code; --json always does")
 	asJSON := fs.Bool("json", false, "print one JSON document")
 	withHelp(fs, queryHelp+exitCodesHelp(
 		"at least one unit answers the question",
-		"no unit does: no term matched, or the filters, the validity windows or the budget left out every unit"))
+		"no unit does: no term matched, or the filters, the validity windows or the budget left out every unit")+
+		"An answer without a result that lacks a declared manifest is exit code 2 too.\n")
 	positional, exit, stop := app.parseInterleaved(fs, args)
 	if stop {
 		return exit
@@ -132,7 +161,7 @@ func runQuery(app *App, fs *flag.FlagSet, args []string, now func() time.Time) i
 	// An empty value is what a shell variable that is not set gives. The
 	// engine reads it as "no filter", so the query would answer with units
 	// the caller meant to leave out.
-	for _, name := range []string{"manifest", "root", "scorer", "audience", "scope", "kind", "format", "sensitivity-max", "as-of", "on-missing-estimate", "federation-scope", "now"} {
+	for _, name := range []string{"manifest", "root", "scorer", "audience", "scope", "kind", "format", "sensitivity-max", "as-of", "on-missing-estimate", "federation-scope", "allowlist", "origin", "now"} {
 		if set[name] && fs.Lookup(name).Value.String() == "" {
 			return out.refuse(refuse(ExitUsage, CodeUsage, "--%s is empty; leave the flag out if it is not meant", name), nil)
 		}
@@ -153,7 +182,7 @@ func runQuery(app *App, fs *flag.FlagSet, args []string, now func() time.Time) i
 		OnMissingEstimate:  *missing,
 		ExcludeDeprecated:  &excludeDeprecated,
 		ExcludeStale:       *stale,
-		FederationScope:    *federation,
+		FederationScope:    *scopeFlag,
 		AsOf:               *asOf,
 		IncludeAllTemporal: *allTemporal,
 		Now:                at,
@@ -172,6 +201,13 @@ func runQuery(app *App, fs *flag.FlagSet, args []string, now func() time.Time) i
 			if c != "" {
 				req.HasCapabilities = append(req.HasCapabilities, c)
 			}
+		}
+	}
+	declared := *scopeFlag == query.FederationDeclared
+	for _, name := range []string{"fetch", "allowlist", "origin"} {
+		// Without the scope the flag would silently do nothing.
+		if set[name] && !declared {
+			return out.refuse(refuse(ExitUsage, CodeUsage, "--%s is for --federation-scope declared", name), nil)
 		}
 	}
 	if r := searchTerms(&req, positional, given); r != nil {
@@ -212,9 +248,27 @@ func runQuery(app *App, fs *flag.FlagSet, args []string, now func() time.Time) i
 			m = resolved.Manifest
 		}
 	}
-	resp := query.Run(m, req)
+	ix := query.NewIndex(m)
+	var fed federatedQuery
+	if declared {
+		// The request is judged first: one that is refused must not have
+		// fetched anything.
+		if resp := ix.Run(req); resp.Error != nil {
+			return out.refuse(refuse(ExitUsage, resp.Error.Code, "%s", resp.Error.Message), nil)
+		}
+		if fed, r = federate(c, m, federationRequest{path: *path, rootDir: *rootDir, checked: c, flags: tf, fetcher: fetcher,
+			at: asOfDate(req), now: at, includeAllTemporal: *allTemporal, depth: 1}); r != nil {
+			return out.refuse(r, nil)
+		}
+		ix, out.federated = fed.index, &fed
+	}
+	resp := ix.Run(req)
 	if resp.Error != nil {
 		return out.refuse(refuse(ExitUsage, resp.Error.Code, "%s", resp.Error.Message), nil)
+	}
+	if declared {
+		fed.locate(resp.Warnings)
+		resp.Warnings = append(resp.Warnings, fed.warnings...)
 	}
 	if resolved != nil {
 		resp.Warnings = append(resp.Warnings, resolved.Warnings()...)
@@ -269,6 +323,9 @@ type queryJSON struct {
 	BudgetExact *bool             `json:"budget_exact,omitzero"`
 	BudgetUsed  *int64            `json:"budget_used,omitzero"`
 	Warnings    []diag.Diagnostic `json:"warnings,omitzero"`
+	// Manifests are the declared manifests that took part, under
+	// --federation-scope declared.
+	Manifests []declaredManifest `json:"manifests,omitzero"`
 	// Diagnostics are the errors of a manifest that was refused with
 	// manifest_invalid, or of its composition. An answer never has the member.
 	Diagnostics []diag.Diagnostic `json:"diagnostics,omitempty"`
@@ -282,6 +339,10 @@ type queryResult struct {
 	// directory of the manifest that was queried. It is left out for a unit
 	// that this manifest declares itself.
 	IncludedFrom string `json:"included_from,omitzero"`
+	// SourceTier is the trust tier of the manifest that source_manifest names,
+	// by its own signature. It is left out for a unit of the manifest that was
+	// queried, about which the command makes no trust decision.
+	SourceTier string `json:"source_tier,omitzero"`
 }
 
 // queryOutput prints the one result of a run.
@@ -292,6 +353,8 @@ type queryOutput struct {
 	showExcluded bool
 	// includedFrom is the origin of the included units, by id.
 	includedFrom map[string]string
+	// federated is set for --federation-scope declared.
+	federated *federatedQuery
 }
 
 // refuse reports why there is no answer and returns the exit code.
@@ -309,19 +372,35 @@ func (o queryOutput) refuse(r *refusal, errs []diag.Diagnostic) int {
 // answer prints the response and returns the exit code: 1 when no unit
 // answers.
 func (o queryOutput) answer(req *query.Request, resp *query.Response) int {
+	// No unit answers, and there are declared manifests that were not asked:
+	// that is no "no" (finding CL20).
+	unknown := len(resp.Results) == 0 && o.federated != nil && o.federated.incomplete
 	if o.asJSON {
 		doc := queryJSON{
 			Scoring: resp.Scoring, Results: make([]queryResult, len(resp.Results)), Excluded: resp.Excluded, LoadOrder: resp.LoadOrder,
 			BudgetExact: resp.BudgetExact, BudgetUsed: resp.BudgetUsed, Warnings: resp.Warnings,
 		}
 		for i, r := range resp.Results {
-			doc.Results[i] = queryResult{Result: r, IncludedFrom: o.includedFrom[r.UnitID]}
+			doc.Results[i] = queryResult{Result: r, IncludedFrom: o.includedIn(&r)}
+			if source := o.source(&r); source != nil {
+				doc.Results[i].SourceTier = source.Tier
+			}
+		}
+		if o.federated != nil {
+			doc.Manifests = o.federated.manifests
 		}
 		if err := o.app.writeJSON(doc, "  "); err != nil {
 			return o.app.fail("query", false, refuse(ExitUsage, CodeWriteFailed, "%v", err))
 		}
+	} else if unknown {
+		o.text(o.app.err(), req, resp)
+		return o.app.fail("query", false, refuse(ExitUsage, o.federated.code(resp),
+			"no unit that was read answers the query, and a declared manifest took no part"))
 	} else {
-		o.text(req, resp)
+		o.text(o.app.out(), req, resp)
+	}
+	if unknown {
+		return ExitUsage
 	}
 	if len(resp.Results) == 0 {
 		return ExitFindings
@@ -329,31 +408,54 @@ func (o queryOutput) answer(req *query.Request, resp *query.Response) int {
 	return ExitOK
 }
 
+// includedIn is the included manifest that declares the unit of a result, ""
+// for one that the manifest declares itself and for a federated one.
+func (o queryOutput) includedIn(r *query.Result) string {
+	if r.SourceManifest != nil {
+		return ""
+	}
+	return o.includedFrom[r.UnitID]
+}
+
+// source is the declared manifest that a result is from, or nil.
+func (o queryOutput) source(r *query.Result) *declaredManifest {
+	if r.SourceManifest == nil || o.federated == nil {
+		return nil
+	}
+	return o.federated.manifest(*r.SourceManifest)
+}
+
 // text prints the response for a person.
-func (o queryOutput) text(req *query.Request, resp *query.Response) {
-	app := o.app
+func (o queryOutput) text(app terminal, req *query.Request, resp *query.Response) {
 	units := plural(len(resp.Results)+len(resp.Excluded), "unit")
+	if o.federated != nil && len(o.federated.manifests) > 0 {
+		units += fmt.Sprintf(" of %s", plural(1+len(o.federated.manifests), "manifest"))
+	}
 	if len(resp.Results) == 0 {
-		app.outf("%s: none of %s answers the query, scorer %s [%s]\n", o.file, units, resp.Scoring, CodeNoResults)
+		app.printf("%s: none of %s answers the query, scorer %s [%s]\n", o.file, units, resp.Scoring, CodeNoResults)
 	} else {
-		app.outf("%s: %s from %s, scorer %s\n", o.file, plural(len(resp.Results), "result"), units, resp.Scoring)
+		app.printf("%s: %s from %s, scorer %s\n", o.file, plural(len(resp.Results), "result"), units, resp.Scoring)
 	}
 	if len(req.Terms) == 0 {
-		app.outf("terms: none, so every unit that passes the filters has score 0\n")
+		app.printf("terms: none, so every unit that passes the filters has score 0\n")
 	} else {
 		quotedTerms := make([]string, len(req.Terms))
 		for i, term := range req.Terms {
 			quotedTerms[i] = quoted(term)
 		}
-		app.outf("terms: %s\n", strings.Join(quotedTerms, ", "))
+		app.printf("terms: %s\n", strings.Join(quotedTerms, ", "))
 	}
 
 	for i, r := range resp.Results {
-		app.outf("\n%d. %s (score %d)\n", i+1, r.UnitID, r.Score)
-		field := func(name, value string) { app.outf("   %-14s %s\n", trusted(name+":"), value) }
+		app.printf("\n%d. %s (score %d)\n", i+1, r.UnitID, r.Score)
+		field := func(name, value string) { app.printf("   %-14s %s\n", trusted(name+":"), value) }
 		field("path", r.Path)
-		if from := o.includedFrom[r.UnitID]; from != "" {
+		if from := o.includedIn(&r); from != "" {
 			field("included from", from)
+		}
+		if source := o.source(&r); source != nil {
+			field("manifest", source.ID+", tier "+source.Tier+reasonList(source.TierReasons))
+			field("read from", source.ReadFrom)
 		}
 		if len(r.MatchReason) > 0 {
 			field("matched", strings.Join(r.MatchReason, ", "))
@@ -390,31 +492,32 @@ func (o queryOutput) text(req *query.Request, resp *query.Response) {
 	}
 
 	if resp.BudgetUsed != nil || len(resp.Excluded) > 0 || len(resp.Warnings) > 0 {
-		app.outf("\n")
+		app.printf("\n")
 	}
 	if resp.BudgetUsed != nil {
 		if *resp.BudgetExact {
-			app.outf("budget: %d of %d tokens used\n", *resp.BudgetUsed, *req.MaxTokenBudget)
+			app.printf("budget: %d of %d tokens used\n", *resp.BudgetUsed, *req.MaxTokenBudget)
 		} else {
-			app.outf("budget: at least %d of %d tokens used; a result declares no cost and is counted as 0\n", *resp.BudgetUsed, *req.MaxTokenBudget)
+			app.printf("budget: at least %d of %d tokens used; a result declares no cost and is counted as 0\n", *resp.BudgetUsed, *req.MaxTokenBudget)
 		}
 	}
 	if order := resp.LoadOrder; !inRankOrder(order, resp.Results) {
-		app.outf("load order: %s\n", strings.Join(order, ", "))
+		app.printf("load order: %s\n", strings.Join(order, ", "))
 	}
 	if len(resp.Excluded) > 0 {
 		hint := "; --show-excluded lists them"
 		if o.showExcluded {
 			hint = ""
 		}
-		app.outf("left out: %s%s\n", countByCode(resp.Excluded), trusted(hint))
+		app.printf("left out: %s%s\n", countByCode(resp.Excluded), trusted(hint))
 	}
 	if o.showExcluded {
 		for _, e := range resp.Excluded {
-			app.outf("  %s: %s\n", e.UnitID, e.Code)
+			unit := query.Result{UnitID: e.UnitID, SourceManifest: e.SourceManifest}
+			app.printf("  %s: %s\n", unit.Ref(), e.Code)
 		}
 	}
-	o.diagnostics(app.out(), resp.Warnings)
+	o.diagnostics(app, resp.Warnings)
 }
 
 // diagnostics prints a list, each entry with the file it is about: the
@@ -422,7 +525,10 @@ func (o queryOutput) text(req *query.Request, resp *query.Response) {
 func (o queryOutput) diagnostics(t terminal, ds []diag.Diagnostic) {
 	for _, d := range ds {
 		file := o.file
-		if d.Source != "" {
+		switch {
+		case strings.HasPrefix(d.Source, "https://"):
+			file = d.Source
+		case d.Source != "":
 			file = filepath.ToSlash(filepath.Join(filepath.Dir(o.file), filepath.FromSlash(d.Source)))
 		}
 		writeDiagnostics(t, file, []diag.Diagnostic{d})
@@ -433,7 +539,7 @@ func (o queryOutput) diagnostics(t terminal, ds []diag.Diagnostic) {
 // and so says nothing new.
 func inRankOrder(order []string, results []query.Result) bool {
 	for i, id := range order {
-		if results[i].UnitID != id {
+		if results[i].Ref() != id {
 			return false
 		}
 	}

@@ -173,8 +173,11 @@ const (
 // are the same codes as text, for a caller that compares with the JSON.
 const (
 	// CodeFederationScopeLocal: federation_scope: declared was answered as
-	// local.
+	// local: no declared manifest took part.
 	CodeFederationScopeLocal = string(diag.FederationScopeLocal)
+	// CodeFederationScopePartial: federation_scope: declared was answered
+	// without one or more of the declared manifests.
+	CodeFederationScopePartial = string(diag.FederationScopePartial)
 	// CodeManifestNotFor: an entry of the manifest's own not_for matches a
 	// term. The whole manifest may be the wrong place to search; no unit is
 	// demoted or left out for it (SPEC §15.11).
@@ -211,7 +214,8 @@ const (
 
 // Response is the answer to a query. Either Error is set and nothing else
 // is, or Error is nil and every unit of the manifest is in Results or in
-// Excluded, once.
+// Excluded, once. Under federation_scope: declared that holds for the units
+// of every manifest that took part.
 //
 // The same request on the same manifest always gives the same Response, and
 // the same JSON, byte for byte.
@@ -231,7 +235,8 @@ type Response struct {
 	// It is the rank order when no result depends on another. A dependency
 	// moves the units it needs forward, so two units that do not depend on
 	// each other can change places: with the rank x, y, z and x depending on
-	// z, the order is z, x, y.
+	// z, the order is z, x, y. A dependency never leads into another
+	// manifest, and an entry is written as Result.Ref writes it.
 	LoadOrder []string `json:"load_order,omitzero"`
 	// BudgetExact and BudgetUsed are set when the request has a token
 	// budget. BudgetUsed is the summed cost of the results. BudgetExact is
@@ -280,17 +285,32 @@ type Result struct {
 	// when "alias" is among the reasons (SPEC §4.2a).
 	MatchedAlias string `json:"matched_alias,omitzero"`
 	// Caution is set when a not_for entry matched and the unit was demoted:
-	// "not_for match: '<entry>'", with the entry as written.
+	// "not_for match: '<entry>'", with the entry as written. The caution of
+	// the federated manifest the unit is from (Source.Caution) follows it.
 	Caution string `json:"caution,omitzero"`
 	// SubstitutedFor is the id of the unit this summary was returned in
-	// place of, because that unit did not fit the budget.
+	// place of, because that unit did not fit the budget. It is a unit of
+	// the same manifest.
 	SubstitutedFor string `json:"substituted_for,omitzero"`
 	// Temporal is the unit's effective temporal block. It is set only under
 	// include_all_temporal, and only for a unit that has one (SPEC §15.13).
 	Temporal *Temporal `json:"temporal,omitzero"`
-	// SourceManifest is the id of the federated manifest the unit came
-	// from. It is always nil: this engine queries one manifest.
+	// SourceManifest is the manifests[].id of the federated manifest the unit
+	// is from, and nil for a unit of the local manifest (SPEC §15.8). UnitID
+	// and Path are then those of that manifest: the same id in two manifests
+	// is two units, and the path is relative to where that manifest is.
 	SourceManifest *string `json:"source_manifest"`
+}
+
+// Ref names the unit of the result among the units of all manifests of the
+// query: its id, and for a unit of a federated manifest the id of that
+// manifest and "#" before it, as in "payments-service#api-key-rotation". The
+// id of a manifest has no "#".
+func (r *Result) Ref() string {
+	if r.SourceManifest == nil {
+		return r.UnitID
+	}
+	return ref(*r.SourceManifest, r.UnitID)
 }
 
 // Temporal is the effective temporal block of a unit, as written: the unit's
@@ -307,6 +327,9 @@ type Exclusion struct {
 	UnitID string `json:"unit_id"`
 	// Code is one of the Excluded constants.
 	Code string `json:"code"`
+	// SourceManifest is as in Result. It is left out of the JSON for a unit
+	// of the local manifest.
+	SourceManifest *string `json:"source_manifest,omitzero"`
 }
 
 // Error is a refused request. Code is stable and is what a program matches;

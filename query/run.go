@@ -65,6 +65,9 @@ func (ix *Index) run(req Request) Response {
 	if err != nil {
 		return refuse(err)
 	}
+	if ix.federated != nil && !s.declared {
+		return ix.federated.parts[0].run(req)
+	}
 
 	// The evaluation dates. Staleness is always judged today; the validity
 	// window on as_of, which is today unless the request says otherwise.
@@ -220,21 +223,23 @@ func (ix *Index) run(req Request) Response {
 	}
 
 	resp.Results = make([]Result, len(selected))
-	ids := make([]string, len(selected))
+	units := make([]int, len(selected))
 	for n, t := range selected {
 		resp.Results[n] = ix.result(s, state, t)
-		ids[n] = ix.units[t.unit].id
+		units[n] = t.unit
 	}
 	resp.Excluded = make([]Exclusion, 0, len(ix.units)-len(selected))
 	for i := range ix.units {
 		if !returned[i] {
-			resp.Excluded = append(resp.Excluded, Exclusion{UnitID: ix.units[i].id, Code: state[i].excluded})
+			resp.Excluded = append(resp.Excluded, Exclusion{
+				UnitID: ix.units[i].id, Code: state[i].excluded, SourceManifest: ix.sourceOf(i),
+			})
 		}
 	}
 
 	// Step 8, load order.
 	var loaded []int
-	resp.LoadOrder, loaded = ix.loadOrder(ids)
+	resp.LoadOrder, loaded = ix.loadOrder(units)
 
 	resp.Warnings = append(ix.responseWarnings(s), ix.resultWarnings(s, state, selected, loaded)...)
 	return resp
@@ -386,6 +391,8 @@ func (ix *Index) result(s *settings, state []candidate, t taken) Result {
 		TokenEstimate: clone(u.tokenEstimate),
 		SummaryUnit:   clone(u.summaryUnit),
 		MatchReason:   make([]string, 0, len(reasonNames)),
+
+		SourceManifest: ix.sourceOf(t.unit),
 	}
 	for bit, name := range reasonNames {
 		if ranked.reasons&(1<<bit) != 0 {
@@ -394,6 +401,12 @@ func (ix *Index) result(s *settings, state []candidate, t taken) Result {
 	}
 	if entry := ranked.notFor; entry >= 0 {
 		r.Caution = caution(ix.units[t.rankedAs].notFor[entry])
+	}
+	if about := ix.sourceCaution(t.unit); about != "" {
+		if r.Caution != "" {
+			r.Caution += "; "
+		}
+		r.Caution += about
 	}
 	if t.unit != t.rankedAs {
 		// A substitute carries the score, the reasons and the caution of
@@ -430,11 +443,30 @@ func caution(entry string) string {
 // the results: those of the index, those of the request, and the advisory
 // match of the manifest's own not_for.
 func (ix *Index) responseWarnings(s *settings) []diag.Diagnostic {
-	out := make([]diag.Diagnostic, 0, len(ix.warnings)+len(s.warnings)+1)
-	out = append(out, ix.warnings...)
-	for _, w := range s.warnings {
-		out = append(out, diag.Diagnostic{Code: diag.Code(w.code), Severity: diag.SeverityWarning, Message: w.message})
+	out := make([]diag.Diagnostic, 0, len(ix.warnings)+2)
+	if f := ix.federated; f != nil {
+		for n, part := range f.parts {
+			for _, d := range append(append([]diag.Diagnostic(nil), part.warnings...), part.notForWarning(s)...) {
+				d.Source = f.ids[n]
+				out = append(out, d)
+			}
+		}
+		return append(out, f.missingWarning()...)
 	}
+	out = append(out, ix.warnings...)
+	if s.declared {
+		out = append(out, diag.Diagnostic{
+			Code: diag.FederationScopeLocal, Severity: diag.SeverityWarning,
+			Message: "federation_scope: declared is answered as local; this engine queries one manifest",
+		})
+	}
+	return append(out, ix.notForWarning(s)...)
+}
+
+// notForWarning is the advisory match of the manifest's own not_for, or the
+// warning that it cannot be judged.
+func (ix *Index) notForWarning(s *settings) []diag.Diagnostic {
+	var out []diag.Diagnostic
 	if entry := s.notFor.firstMatch(ix.rootNotForNormal, s.terms); entry >= 0 {
 		line, column := ix.manifest.NotFor.Pos()
 		out = append(out, diag.Diagnostic{

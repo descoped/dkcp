@@ -1,0 +1,84 @@
+{
+  "file": "testdata/federation/hub.yaml",
+  "verdict": "incomplete",
+  "reason": "fetch_not_allowed",
+  "fetch": true,
+  "as_of": "2026-12-01",
+  "depth": 1,
+  "tier": "unsigned",
+  "tier_reasons": [],
+  "manifests": [
+    {
+      "id": "payments-service",
+      "depth": 1,
+      "label": "Payments",
+      "relation": "component",
+      "url": "https://payments.acme.example/knowledge.yaml",
+      "state": "resolved_mirror",
+      "outcome": "ok",
+      "pin": {
+        "version": "2.0.0",
+        "policy": "compatible",
+        "result": "version_pin_satisfied"
+      },
+      "mirror": "mirrors/payments.yaml",
+      "digest": "sha256:a50e4eb1e3575df6a3f44911a815f4b2b59accb6223e5d99ad4a8e49fa39abb5",
+      "project": "payments",
+      "version": "2.3.0",
+      "units": 3,
+      "tier": "unsigned"
+    },
+    {
+      "id": "identity-service",
+      "depth": 1,
+      "relation": "component",
+      "url": "https://identity.acme.example/knowledge.yaml",
+      "state": "not_fetched",
+      "cause": "fetch_not_allowed",
+      "detail": "the declaring manifest may not name what is fetched",
+      "outcome": "incomplete"
+    },
+    {
+      "id": "glossary",
+      "depth": 1,
+      "url": "https://glossary.acme.example/knowledge.yaml",
+      "state": "resolved_mirror",
+      "outcome": "ok",
+      "mirror": "mirrors/glossary.yaml",
+      "digest": "sha256:42f4ae4e52aa08ab6c6b90ab0589c4010a3c90b6d7b082049b6d24345538b63c",
+      "project": "glossary",
+      "version": "1.0.0",
+      "units": 1,
+      "tier": "unsigned"
+    },
+    {
+      "id": "old-payments",
+      "depth": 1,
+      "url": "https://old.acme.example/knowledge.yaml",
+      "state": "inactive_window",
+      "detail": "the effective date is outside the validity window",
+      "outcome": "ok",
+      "window": {
+        "valid_until": "2025-12-31",
+        "superseded_by": "payments-service"
+      }
+    },
+    {
+      "id": "ledger",
+      "declared_by": 0,
+      "depth": 2,
+      "url": "https://ledger.acme.example/knowledge.yaml",
+      "state": "not_followed",
+      "detail": "the declaring manifest's entries are not followed",
+      "outcome": "ok"
+    }
+  ],
+  "limits": {
+    "entries": 0,
+    "manifests": 0,
+    "depth": 0
+  },
+  "unreadable": 0,
+  "requests": 0,
+  "warnings": []
+}

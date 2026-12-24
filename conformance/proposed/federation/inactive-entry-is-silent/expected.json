@@ -1,0 +1,21 @@
+{
+  "results": [
+    {
+      "unit_id": "local",
+      "source_manifest": null,
+      "score": 3,
+      "match_reason": [
+        "intent"
+      ]
+    }
+  ],
+  "excluded": [],
+  "load_order": [
+    "local"
+  ],
+  "warnings": [],
+  "_finding": [
+    "FD30"
+  ],
+  "_derivation": "SPEC.md:828-831: the exclusion of a sub-manifest by its window is \"identical to a sub-manifest with no matching units\". So there is no unit of leaf and no warning."
+}

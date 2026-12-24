@@ -1,0 +1,47 @@
+{
+  "results": [
+    {
+      "unit_id": "local",
+      "source_manifest": null,
+      "score": 3,
+      "match_reason": [
+        "intent"
+      ]
+    },
+    {
+      "unit_id": "small",
+      "source_manifest": "leaf",
+      "score": 3,
+      "match_reason": [
+        "intent"
+      ]
+    }
+  ],
+  "excluded": [
+    {
+      "unit_id": "remote",
+      "source_manifest": "leaf",
+      "code": "over_budget"
+    },
+    {
+      "unit_id": "people",
+      "source_manifest": "leaf",
+      "code": "audience"
+    },
+    {
+      "unit_id": "secret",
+      "source_manifest": "leaf",
+      "code": "sensitivity"
+    }
+  ],
+  "budget_used": 90,
+  "load_order": [
+    "local",
+    "leaf#small"
+  ],
+  "warnings": [],
+  "_finding": [
+    "FD31"
+  ],
+  "_derivation": "The filters apply to the units of leaf as to local ones (SPEC.md:4206-4207). One budget of 100: local takes 60, remote's 60 do not fit the 40 left, small's 30 do."
+}

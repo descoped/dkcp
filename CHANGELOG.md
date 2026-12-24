@@ -650,3 +650,19 @@ What an author says against loading a unit now holds wherever content is handed 
 - `author`: `Policy` has no fields to fill any more. `PolicyOf` reads it from the manifest and the unit, with
   `authority.read`, `delegation` and every restriction, and a unit without a policy is not sent (`policy_missing`).
   `Client.IncludeSensitive` no longer sends a unit that denies reading (`read_denied`).
+- `dkcp federation`: reports the manifests that the `manifests` block declares (SPEC §3.6): for each the state, the
+  validity window, the version pin, where it was read from, its version, its number of units and its own trust tier, and
+  what a limit left out. It reads local mirrors only. `--fetch` opens the network, for a manifest whose trust tier is
+  `trusted`; for any other the entries are `not_fetched` with the cause `fetch_not_allowed`. `--depth` reads up to 5 hops.
+  Exit code 1 means that an entry cannot be used as declared, 2 that a manifest which was asked for was not read.
+- `dkcp query --federation-scope declared` answers from the manifest and the manifests it declares, one hop, ranked
+  together (SPEC §15.8). A result names its manifest in `source_manifest`, with its trust tier in `source_tier`. Local
+  mirrors are read, and `--fetch` with `--allowlist` and `--origin` allows the network. An answer that lacks a declared
+  manifest has the warning `federation_scope_local` (none took part) or `federation_scope_partial` (some did not), and
+  exit code 2 when it has no result.
+- `query.NewFederatedIndex`: one query over several manifests. `Result.SourceManifest` and `Exclusion.SourceManifest` are
+  set, and `Result.Ref` and `load_order` write a federated unit as `<manifests id>#<unit id>`.
+- `federation.Options.MayFetch`: decides for each declaring manifest whether its urls may be requested. Mirrors are
+  read whatever it answers.
+- 10 proposed cases for federated queries (`conformance/proposed/federation/`), two federation vectors, and the findings
+  FD27 to FD32, CL19 and CL20.

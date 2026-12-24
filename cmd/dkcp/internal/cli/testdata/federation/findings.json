@@ -1,0 +1,105 @@
+{
+  "file": "testdata/federation/findings.yaml",
+  "verdict": "findings",
+  "reason": "url_not_https",
+  "fetch": false,
+  "as_of": "2026-12-01",
+  "depth": 1,
+  "tier": "unsigned",
+  "tier_reasons": [],
+  "manifests": [
+    {
+      "id": "plain-http",
+      "depth": 1,
+      "url": "http://plain.acme.example/knowledge.yaml",
+      "state": "url_not_https",
+      "detail": "the scheme is http",
+      "outcome": "finding"
+    },
+    {
+      "id": "payments-service",
+      "depth": 1,
+      "url": "https://payments.acme.example/knowledge.yaml",
+      "state": "resolved_mirror",
+      "outcome": "finding",
+      "pin": {
+        "version": "3.0.0",
+        "policy": "exact",
+        "result": "version_pin_not_satisfied"
+      },
+      "mirror": "mirrors/payments.yaml",
+      "digest": "sha256:a50e4eb1e3575df6a3f44911a815f4b2b59accb6223e5d99ad4a8e49fa39abb5",
+      "project": "payments",
+      "version": "2.3.0",
+      "units": 3,
+      "tier": "unsigned"
+    },
+    {
+      "id": "broken",
+      "depth": 1,
+      "url": "https://broken.acme.example/knowledge.yaml",
+      "state": "malformed",
+      "cause": "invalid_yaml",
+      "detail": "the bytes are not a manifest",
+      "outcome": "finding",
+      "mirror": "mirrors/broken.yaml",
+      "digest": "sha256:38e8acdf8e09476621e957a571213900fb79418595cc360887af72f859505a80",
+      "diagnostics": [
+        {
+          "code": "invalid_yaml",
+          "severity": "error",
+          "message": "not valid YAML: while parsing a flow sequence: did not find expected ',' or ']'",
+          "line": 2,
+          "column": 1
+        }
+      ]
+    },
+    {
+      "id": "invalid",
+      "depth": 1,
+      "url": "https://invalid.acme.example/knowledge.yaml",
+      "state": "resolved_mirror",
+      "outcome": "finding",
+      "mirror": "mirrors/invalid.yaml",
+      "digest": "sha256:cbe0fc9a7ba9ec9fc3c1e98cee6faf4a61be33f6853a7a972a2df1a8f456f4c7",
+      "project": "glossary",
+      "version": "1.0.0",
+      "units": 1,
+      "tier": "unsigned",
+      "refusal": "manifest_invalid",
+      "diagnostics": [
+        {
+          "code": "unit_scope_invalid",
+          "severity": "error",
+          "message": "the scope \"galaxy\" must be one of global, project, module",
+          "path": "units[0].scope",
+          "unit": "terms",
+          "line": 8,
+          "column": 12
+        }
+      ]
+    },
+    {
+      "id": "ledger",
+      "declared_by": 1,
+      "depth": 2,
+      "url": "https://ledger.acme.example/knowledge.yaml",
+      "state": "not_followed",
+      "detail": "the declaring manifest's entries are not followed",
+      "outcome": "ok"
+    }
+  ],
+  "limits": {
+    "entries": 0,
+    "manifests": 0,
+    "depth": 0
+  },
+  "unreadable": 0,
+  "requests": 0,
+  "warnings": [
+    {
+      "code": "manifest_invalid",
+      "message": "testdata/federation/findings.yaml is invalid (1 error); see dkcp validate"
+    }
+  ]
+}

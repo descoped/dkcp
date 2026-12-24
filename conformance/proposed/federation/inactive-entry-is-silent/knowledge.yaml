@@ -1,0 +1,14 @@
+kcp_version: "0.34"
+project: hub
+version: 1.0.0
+manifests:
+  - id: leaf
+    url: "https://leaf.example/knowledge.yaml"
+    local_mirror: mirrors/leaf.yaml
+    temporal: {valid_until: "2025-12-31"}
+units:
+  - id: local
+    path: docs/local.md
+    intent: "How do I deploy?"
+    scope: global
+    audience: [agent]

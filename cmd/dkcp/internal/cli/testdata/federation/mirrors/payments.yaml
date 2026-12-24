@@ -1,0 +1,24 @@
+kcp_version: "0.34"
+project: payments
+version: 2.3.0
+manifests:
+  - id: ledger
+    url: "https://ledger.acme.example/knowledge.yaml"
+units:
+  - id: api-key-rotation
+    path: docs/api-keys.md
+    intent: "How do I rotate an api key?"
+    scope: global
+    audience: [agent]
+    triggers: [rotate, api key]
+    depends_on: [getting-started]
+  - id: getting-started
+    path: docs/start.md
+    intent: "How do I rotate a certificate?"
+    scope: global
+    audience: [agent]
+  - id: incident-runbook
+    path: docs/incident.md
+    intent: "Who is on call?"
+    scope: global
+    audience: [human]

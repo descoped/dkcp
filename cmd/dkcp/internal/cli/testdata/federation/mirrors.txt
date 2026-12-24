@@ -1,0 +1,30 @@
+testdata/federation/hub.yaml: 4 manifests declared, and 1 by those, 2 read; the tier of the manifest is unsigned
+
+1. payments-service (component): resolved_mirror
+   label:         Payments
+   url:           https://payments.acme.example/knowledge.yaml
+   version pin:   2.0.0 (compatible), version_pin_satisfied
+   mirror:        mirrors/payments.yaml
+   version:       2.3.0
+   units:         3
+   tier:          unsigned
+
+2. identity-service (component): not_fetched
+   url:           https://identity.acme.example/knowledge.yaml
+
+3. glossary: resolved_mirror
+   url:           https://glossary.acme.example/knowledge.yaml
+   mirror:        mirrors/glossary.yaml
+   version:       1.0.0
+   units:         1
+   tier:          unsigned
+
+4. old-payments: inactive_window
+   url:           https://old.acme.example/knowledge.yaml
+   valid until:   2025-12-31
+   superseded by: payments-service
+
+5. ledger, declared by 1: not_followed
+   url:           https://ledger.acme.example/knowledge.yaml
+
+not fetched: 1; without --fetch only local mirrors are read

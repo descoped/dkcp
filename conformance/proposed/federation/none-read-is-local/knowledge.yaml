@@ -1,0 +1,12 @@
+kcp_version: "0.34"
+project: hub
+version: 1.0.0
+manifests:
+  - id: gone
+    url: "https://gone.example/knowledge.yaml"
+units:
+  - id: local
+    path: docs/local.md
+    intent: "How do I deploy?"
+    scope: global
+    audience: [agent]

@@ -1,0 +1,24 @@
+# Entries that cannot be used as they are declared.
+kcp_version: "0.34"
+project: developer-portal
+version: 1.0.0
+manifests:
+  - id: plain-http
+    url: "http://plain.acme.example/knowledge.yaml"
+  - id: payments-service
+    url: "https://payments.acme.example/knowledge.yaml"
+    local_mirror: mirrors/payments.yaml
+    version_pin: "3.0.0"
+    version_policy: exact
+  - id: broken
+    url: "https://broken.acme.example/knowledge.yaml"
+    local_mirror: mirrors/broken.yaml
+  - id: invalid
+    url: "https://invalid.acme.example/knowledge.yaml"
+    local_mirror: mirrors/invalid.yaml
+units:
+  - id: getting-started
+    path: docs/getting-started.md
+    intent: "Where do I start?"
+    scope: global
+    audience: [agent]

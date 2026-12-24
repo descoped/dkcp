@@ -1,0 +1,53 @@
+{
+  "scoring": "guarded",
+  "results": [],
+  "excluded": [
+    {
+      "unit_id": "getting-started",
+      "code": "no_match"
+    },
+    {
+      "unit_id": "api-key-rotation",
+      "code": "no_match",
+      "source_manifest": "payments-service"
+    },
+    {
+      "unit_id": "getting-started",
+      "code": "no_match",
+      "source_manifest": "payments-service"
+    },
+    {
+      "unit_id": "incident-runbook",
+      "code": "no_match",
+      "source_manifest": "payments-service"
+    },
+    {
+      "unit_id": "terms",
+      "code": "no_match",
+      "source_manifest": "glossary"
+    }
+  ],
+  "load_order": [],
+  "warnings": [
+    {
+      "code": "federation_scope_partial",
+      "severity": "warning",
+      "message": "a declared manifest took no part, and this answer lacks its units: 'identity-service' (not_fetched)",
+      "path": "manifests"
+    }
+  ],
+  "manifests": [
+    {
+      "id": "payments-service",
+      "read_from": "mirrors/payments.yaml",
+      "tier": "unsigned",
+      "tier_reasons": []
+    },
+    {
+      "id": "glossary",
+      "read_from": "mirrors/glossary.yaml",
+      "tier": "unsigned",
+      "tier_reasons": []
+    }
+  ]
+}

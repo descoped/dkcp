@@ -1,0 +1,24 @@
+{
+  "results": [
+    {
+      "unit_id": "local",
+      "source_manifest": null,
+      "score": 3,
+      "match_reason": [
+        "intent"
+      ]
+    }
+  ],
+  "excluded": [],
+  "load_order": [
+    "local"
+  ],
+  "warnings": [
+    "federation_scope_local"
+  ],
+  "_finding": [
+    "FD29"
+  ],
+  "_open": true,
+  "_derivation": "The scope of the unit is not one of the three, which is an error (unit_scope_invalid). A manifest with an error is not queried by itself, and not as a sub-manifest either."
+}

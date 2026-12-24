@@ -1,0 +1,18 @@
+kcp_version: "0.34"
+project: developer-portal
+version: 1.0.0
+manifests:
+  - id: payments-service
+    url: "https://payments.acme.internal/knowledge.yaml"
+    relationship: component
+    local_mirror: mirrors/payments.yaml
+  - id: identity-service
+    url: "https://identity.acme.internal/knowledge.yaml"
+    relationship: component
+    local_mirror: mirrors/identity.yaml
+units:
+  - id: portal-getting-started
+    path: docs/getting-started.md
+    intent: "How do I take my first steps in the developer portal?"
+    scope: global
+    audience: [agent]

@@ -1,0 +1,31 @@
+testdata/federation/findings.yaml: 4 manifests declared, and 1 by those, 2 read; the tier of the manifest is unsigned
+
+1. plain-http: url_not_https [url_not_https]
+   url:           http://plain.acme.example/knowledge.yaml
+
+2. payments-service: resolved_mirror [version_pin_not_satisfied]
+   url:           https://payments.acme.example/knowledge.yaml
+   version pin:   3.0.0 (exact), version_pin_not_satisfied
+   mirror:        mirrors/payments.yaml
+   version:       2.3.0
+   units:         3
+   tier:          unsigned
+
+3. broken: malformed, invalid_yaml [malformed]
+   url:           https://broken.acme.example/knowledge.yaml
+   mirror:        mirrors/broken.yaml
+   error invalid_yaml: not valid YAML: while parsing a flow sequence: did not find expected ',' or ']'
+
+4. invalid: resolved_mirror [manifest_invalid]
+   url:           https://invalid.acme.example/knowledge.yaml
+   mirror:        mirrors/invalid.yaml
+   version:       1.0.0
+   units:         1
+   tier:          unsigned
+   not used:      manifest_invalid
+   error unit_scope_invalid: the scope "galaxy" must be one of global, project, module
+
+5. ledger, declared by 2: not_followed
+   url:           https://ledger.acme.example/knowledge.yaml
+
+dkcp federation: warning: testdata/federation/findings.yaml is invalid (1 error); see dkcp validate [manifest_invalid]

@@ -1,0 +1,16 @@
+kcp_version: "0.34"
+project: hub
+version: 1.0.0
+manifests:
+  - id: leaf
+    url: "https://leaf.example/knowledge.yaml"
+    local_mirror: mirrors/leaf.yaml
+  - id: plain
+    url: "https://plain.example/knowledge.yaml"
+    local_mirror: mirrors/plain.yaml
+units:
+  - id: local
+    path: docs/local.md
+    intent: "How do I deploy?"
+    scope: global
+    audience: [agent]

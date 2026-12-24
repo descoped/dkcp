@@ -1,0 +1,9 @@
+kcp_version: "0.34"
+project: alpha
+version: 1.0.0
+units:
+  - id: able
+    path: docs/able.md
+    intent: "How do I deploy?"
+    scope: global
+    audience: [agent]

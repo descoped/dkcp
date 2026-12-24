@@ -1,0 +1,9 @@
+kcp_version: "0.34"
+project: plain
+version: 1.0.0
+units:
+  - id: other
+    path: docs/other.md
+    intent: "How do I deploy?"
+    scope: global
+    audience: [agent]

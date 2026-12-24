@@ -190,10 +190,7 @@ func runRender(app *App, flags *flag.FlagSet, args []string) int {
 		warn(CodeManifestInvalid, "%s is invalid (%s); see dkcp validate", path, plural(n, "error"))
 	}
 
-	decision := trust.Decide(trust.Input{
-		Manifest: data, Envelope: trust.ReadEnvelope(root, filepath.FromSlash(name)), Allowlist: allowlist,
-		Origin: originFlag(*origin), Model: checked.m,
-	})
+	decision := decideTrust(root, name, checked, allowlist, *origin)
 	for _, w := range decision.Warnings {
 		warn(w.Code, "%s", w.Detail)
 	}
@@ -275,6 +272,15 @@ func runRender(app *App, flags *flag.FlagSet, args []string) int {
 		app.outf("%s", trusted(result.Output))
 	}
 	return exit
+}
+
+// decideTrust decides the trust tier of the manifest at name in root, by the bytes that were checked and the envelope
+// beside it. origin is the value of an --origin flag.
+func decideTrust(root *os.Root, name string, c checked, allowlist trust.Allowlist, origin string) trust.Decision {
+	return trust.Decide(trust.Input{
+		Manifest: c.data, Envelope: trust.ReadEnvelope(root, filepath.FromSlash(name)), Allowlist: allowlist,
+		Origin: originFlag(origin), Model: c.m,
+	})
 }
 
 // renderRefusal says why there is no render. A manifest that the trust rules, its pins or its own form refuse is the

@@ -1,0 +1,11 @@
+kcp_version: "0.34"
+project: payments
+version: 1.0.0
+units:
+  - id: api-key-rotation
+    path: docs/api-keys.md
+    intent: "How are credentials replaced on a schedule?"
+    scope: global
+    audience: [agent]
+    triggers: [api-key]
+    hints: {token_estimate: 2100}

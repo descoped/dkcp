@@ -763,7 +763,7 @@ Points that Q1 to Q12 do not cover, each decided in `query` and pinned by a test
 |---|---|---|---|
 | E1 | Which sensitivity a ceiling is compared with when a unit has a `visibility` block (adds to Q8) | `visibility.default` first, as Q8 now states; `manifest.SensitivityForCeiling` | §15.2 names the order; the request gains `environment` and `agent_role` |
 | E2 | What a wrong request gets | Read strictly, refused with one code per cause, before the manifest is looked at (Q10). In JSON an empty text is refused; in the Go API `""` is "not set" | A registry of request error codes |
-| E3 | `federation_scope: declared` in an engine without federation | Answered locally, as `:4212-4213` requires, with the warning `federation_scope_local` | Say that the response should tell the caller |
+| E3 | `federation_scope: declared` in an engine without federation | Answered locally, as `:4212-4213` requires, with the warning `federation_scope_local` | Say that the response should tell the caller. `dkcp query` has federation now (FD30); `dkcp mcp` still answers locally |
 | E4 | Whether an `as_of` instant that falls on today conflicts with `include_all_temporal` | It does; only the date of today is the default `as_of`, by `:4085` and `:4765` (Q7; `error-temporal-conflict-instant-of-today` and `temporal-as-of-datetime-today-conflict`, open) | `:4463` says "a non-default `as_of`", and §15.13 says that an `as_of` with a time is never the default |
 | E5 | Filters on `kind` and `format` | Request fields `kind` and `format`, codes `kind` and `format`. **dkcp extensions: the spec defines neither.** A request without them is answered exactly as the spec's request (`TestRequestWithoutExtensionsIsTheSpecRequest`) | None proposed; an MCP tool that lists units by kind needs them |
 | E6 | The options of Q4 | `on_missing_estimate`: `include` (the text), `size_bytes`, or `exclude` with the code `estimate_missing` | As Q4 |
@@ -1782,22 +1782,25 @@ K15: a composition that goes on past a failed include holds no unit that the ful
 
 ---
 
-## 17. Findings from federation (FD1 to FD26)
+## 17. Findings from federation (FD1 to FD32)
 
 Found while writing `federation`: the declared graph of a `manifests` block and its resolution from local mirrors
 and over HTTPS, through `federation/netguard`. The full evidence is in
 [`findings-inbox/federation.md`](findings-inbox/federation.md). The 15 upstream fixtures with a `manifests` block
 hold 19 entries, which read as 15 active, 1 `id_invalid`, 1 `duplicate_id` and 2 `url_not_https`
-(`conformance/federation_test.go`). No upstream fixture resolves a federation, so the decisions are pinned by 207
-proposed vectors in `conformance/proposed/vectors/federation/`, 104 of them marked open.
+(`conformance/federation_test.go`). No upstream fixture resolves a federation, so the decisions are pinned by 209
+proposed vectors in `conformance/proposed/vectors/federation/`, 106 of them marked open.
 FD19 to FD26 come from an independent review of the package
-([`findings-inbox/federation-review.md`](findings-inbox/federation-review.md)).
+([`findings-inbox/federation-review.md`](findings-inbox/federation-review.md)). FD27 to FD32 come from the commands
+that use it, `dkcp federation` and `dkcp query --federation-scope declared`. FD27 is pinned by two vectors, FD29 to
+FD32 by the 10 cases of `conformance/proposed/federation/`, and FD28, which needs a trusted key, by
+`TestTrustIsNotInherited` in `cmd/dkcp/internal/cli`.
 
 ### State of the earlier findings after implementation
 
 | Finding | State | What the implementation added or corrected |
 |---|---|---|
-| T6 | confirmed | The tier of a fetched manifest is not known when its entries are read, so the default is one hop and the caller decides per source (FD1). A second number for the depth exists in RFC-0003 (FD2). Trust is not read or changed here: the package returns the digest, the origin and the signature envelope |
+| T6 | confirmed | The tier of a fetched manifest is not known when its entries are read, so the default is one hop and the caller decides per source (FD1). A second number for the depth exists in RFC-0003 (FD2). Trust is not read or changed here: the package returns the digest, the origin and the signature envelope. The commands apply the tier: nothing is fetched for a manifest below `trusted` (FD27) |
 | T7 | confirmed | Every request, each redirect included, goes through `federation/netguard`. A test counts the connections a loopback listener accepts when an entry or a redirect names it: none |
 | P7 | extended | Bounds on the walk as well as on a file: requests per session with signature envelopes included (100), entries listed per session (1,000), concurrent fetches (4), the signature envelope (64 KiB). The limit of 50 counts attempts (FD4) |
 | Q7 | confirmed | The effective date is a parameter and is required; a date is the whole UTC day. An unreadable bound on an entry is never active (FD9) |
@@ -1834,6 +1837,12 @@ FD19 to FD26 come from an independent review of the package
 | FD24 | An entry that is not a mapping, or a `manifests` that is not a list, has no `id` to report and no stated consequence (as K17 for composition) | Counted in `Result.Unreadable` (`entry_unreadable`), apart from the entries past a limit. The other entries resolve | A resolver reports that the block could not be read in full |
 | FD25 | Nothing says what a redirected request may carry. HTTP clients send the previous URL, its query included, as `Referer`, and user information in the target as `Authorization` (extends FD11, FD12) | No referrer. A redirect to a URL with user information is `refused_redirects` with `redirect_user_information` | A redirected request carries no referrer and no credential; a target with user information MUST be refused |
 | FD26 | C15 resolves includes before tiering (`:4755`). Nothing says who does it for a manifest that was reached through `manifests`, or whether its includes count against the limits of the session | The includes are not read. The source resolves with the units the file declares itself and carries the warning `federation_composition_not_read` | Say whether a resolver composes a federated manifest, with which base for a relative `source` and under which limits |
+| FD27 | `:4730` forbids traversal from a manifest "below `trusted` tier" to a renderer. For a parser and for `federation_scope: declared` (`:4205`: "MUST fetch all `manifests[]` entries before scoring") no tier is named, and nothing says whether reading a `local_mirror`, which a parser MUST do when the file exists (`:761`, `:955`), is traversal (adds to T6, FD1) | The rule is about the network, for every command: a manifest names a host that is contacted only when its own tier is `trusted` and it has no validation error. Otherwise the entry is `not_fetched` with the cause `fetch_not_allowed`. A mirror is a file of the project and is read at any tier. An entry that may not be fetched does not hold its url, so it cannot keep the entry of a trusted manifest from it (`Options.MayFetch`) | "A consumer MUST NOT fetch the entries of a manifest below `trusted`. It MAY read their local mirrors", in §3.6 and §15.8 |
+| FD28 | A mirror "is tiered by its own signature" (T6). Its origin is not defined: the url of the entry is a claim of the hub, and the bytes came from the project (`:761`) | The origin of a mirror is that of the entry's `url` with the evidence class `derived`. A pin on the origin holds for the mirror, and a key with a scope does not make it `trusted`. A fetched manifest has the origin its bytes came from, with the class `fetched` | "The origin of a mirror is that of its `url`, as derived evidence (§16.4)" |
+| FD29 | §15.8 applies the filters to the units of a sub-manifest and does not say what happens when its signature fails or it has a validation error | It takes no part: none of its units is a candidate, it is named as missing (FD30), and its own entries are not read. That is what happens to the same manifest when it is queried or served by itself | "A sub-manifest that is refused by itself takes no part, and the response says so" |
+| FD30 | Nothing in the response of §15.3 says that a declared manifest took no part. `:4205` assumes that every fetch succeeds, and `:4212-4213` answers as `local` with no error (confirms E3) | The warning `federation_scope_partial` names the manifests with the code of the reason, 10 at most and the number of the rest. When none took part it is `federation_scope_local`. An entry outside its window is not named, because its exclusion is "identical to a sub-manifest with no matching units" (`:828-831`); nor is an entry whose manifest takes part under another id | A `warnings` list in §15.3 with the two codes |
+| FD31 | Ids are unique in one manifest (`:1681`). A federated response has units of several, and §15 does not say how a tie is broken across them (`:4136`: "declaration order"), or what an id in `load_order`, `superseded_by`, `summary_unit` or `depends_on` refers to | A reference stays in its manifest. At equal score the local units come first, then those of each entry in the order of `manifests`. One budget and one limit apply to all. `load_order` writes a federated unit as `<manifests id>#<unit id>`, and an excluded unit has `source_manifest` | "The identity of a result is the pair (`source_manifest`, `unit_id`)", and the order of ties |
+| FD32 | Results through the bypass of the manifest-level filter "SHOULD carry a `caution` marker" (`:826-827`). Its text is not given, and the result table has `caution` for a `not_for` match only: "Absent/`null` when no `not_for` entry matched" (`:4119`) | `caution: "source_manifest inactive_window"` or `inactive_superseded`, after the text of a `not_for` match and separated by "; ". It does not change the order | Give the text, or make `caution` a list |
 
 ---
 
@@ -1858,7 +1867,7 @@ tests (295 named cases); proposed vectors for writing a scalar follow with `sync
 
 ---
 
-## 19. Findings from the commands (CL1 to CL18)
+## 19. Findings from the commands (CL1 to CL20)
 
 Found while building `dkcp validate`, `hash`, `keygen`, `sign`, `verify` and `query` on the packages `manifest`,
 `validate`, `integrity`, `signature` and `query`, and `check` and `init` on `drift` and `scaffold`. The full evidence, the decisions that are not findings and the places
@@ -1886,6 +1895,8 @@ are about what stands around it.
 | CL16 | A signature covers every unit (`SPEC.md:3470-3472`), and nothing lets a manifest say that a unit is a proposal of a tool that no person has read. A signer cannot know, and a reader takes the signature as a statement about all of it (instance of S4, adds to SY1) | `dkcp sign` refuses a manifest with a unit that has `x-dkcp-review` (`units_not_reviewed`, exit 1). `--allow-unreviewed` signs it with a warning | With the field of SY1: "A signer SHOULD NOT sign a manifest with a unit that is not confirmed" |
 | CL17 | `intent` is REQUIRED (`SPEC.md:1632`), and an implementation that has no useful intent "SHOULD omit the field rather than populate it with the file name or path" (`SPEC.md:2312-2313`). A generator cannot follow both: without the field the manifest is invalid | `dkcp init` always writes an `intent`: the first heading as a question, and for a file without a heading a question that names the path. The review marker says what it is worth | "`intent` is REQUIRED. A tool that has no useful intent for a file MUST NOT add a unit for it, or MUST mark the unit as not confirmed" |
 | CL18 | A unit without `discovery` is `verified` (`SPEC.md:3290-3291`), and no `source` is for a unit that a tool made from the files of the project (`SPEC.md:3293-3301`). A generated unit therefore claims the most, or names a source that is wrong | `dkcp init` writes no `discovery` block, because each value would be untrue, and marks the unit `x-dkcp-review: scaffold`. A reader that does not know the marker takes the unit as verified | A `source` value for "generated from the files of the project", used with `verification_status: declared` |
+| CL19 | A tool that reports on a federation has several outcomes that are not a failure of the manifest: not asked for, not active, not followed. The spec gives warnings and no verdict (`SPEC.md:1027-1045`) | `dkcp federation` exits 1 when an entry cannot be used as it is declared (its id, url, mirror or version pin), or its manifest or the hub is malformed, invalid or has the tier `failed`; 2 when nothing was found and a manifest that was asked for was not read (not found, timed out, refused by the tier, a limit); 0 otherwise. An entry without a mirror is asked for with `--fetch` only | None. The list of states (FD18) is what a spec can share |
+| CL20 | "Implementations MUST fetch all `manifests[]` entries before scoring" (`SPEC.md:4205`). A command that did so would contact hosts because of a flag that is about the scope of the answer (adds to T6, CL12) | `dkcp query --federation-scope declared` reads local mirrors; the network needs `--fetch` too. An answer without results that lacks a declared manifest is no answer, exit code 2, because the unit may be in the manifest that was not read. With results it is exit code 0 with the warning | "Implementations MUST read the entries they are allowed to read before scoring, and MUST name the ones they did not" |
 
 **Exit codes (adds to CL7).** The commands follow one rule: exit code 1 is the answer "no" about what the command
 was asked about (the manifest, its envelope, the content its hashes cover, a question), and an input over its size
@@ -1893,7 +1904,8 @@ limit is such an answer; exit code 2 is no answer (wrong arguments, a file that 
 file that cannot be used, a file that cannot be written, a limit that ended the work early). For a query the
 manifest is what the question is asked of, so a manifest that is refused is no answer there. `dkcp sync` and
 `dkcp check` ask whether the manifest agrees with its files: a change or a value that is not true is a "no", also when
-other files were not read, and a file that was not read is no answer when nothing else was found. That holds for a
+other files were not read, and a file that was not read is no answer when nothing else was found. `dkcp federation`
+follows the same order for the manifests it reads (CL19). That holds for a
 file over its size limit too, whether or not it has a declared hash. `validate --check-files`, `hash --check` and `sign`
 are asked about the declared hash itself, and for them such a file is a "no". `sync --write` writes nothing when a file
 was not read. A spec that defines a
@@ -1906,7 +1918,8 @@ by `TestValidateCheckFilesNeverSaysValidWhenALimitCutItShort`, `TestQueryComposi
 `TestQueryRefusesAnEmptyFilter`; the query cases of section 4 are also run through `dkcp query`
 (`TestQueryEqualsThePackageOnTheProposedCases`). CL15 is pinned by the tests of `drift`, CL16 by
 `TestSignRefusesUnreviewedUnits`, CL17 and CL18 by `TestBuildGolden` in `scaffold`. CL10 is pinned by
-`TestCheckKeyID` and `TestSignAppliesTheKeyIDRuleAndTheParserDoesNot` in `signature`.
+`TestCheckKeyID` and `TestSignAppliesTheKeyIDRuleAndTheParserDoesNot` in `signature`, CL19 by
+`TestFederationExitCodes`, and CL20 by `TestQueryDeclared` and `TestFederationFetchesOnRequestOnly`.
 
 ---
 

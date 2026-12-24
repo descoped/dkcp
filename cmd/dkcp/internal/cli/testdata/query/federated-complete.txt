@@ -1,0 +1,17 @@
+testdata/federation/complete.yaml: 2 results from 5 units of 3 manifests, scorer guarded
+terms: "rotate"
+
+1. api-key-rotation (score 8)
+   path:          docs/api-keys.md
+   manifest:      payments-service, tier unsigned
+   read from:     mirrors/payments.yaml
+   matched:       intent, trigger
+
+2. getting-started (score 3)
+   path:          docs/start.md
+   manifest:      payments-service, tier unsigned
+   read from:     mirrors/payments.yaml
+   matched:       intent
+
+load order: payments-service#getting-started, payments-service#api-key-rotation
+left out: 3 no_match; --show-excluded lists them

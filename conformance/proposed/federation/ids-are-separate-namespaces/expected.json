@@ -1,0 +1,52 @@
+{
+  "results": [
+    {
+      "unit_id": "runbook",
+      "source_manifest": null,
+      "score": 3,
+      "match_reason": [
+        "intent"
+      ]
+    },
+    {
+      "unit_id": "runbook",
+      "source_manifest": "leaf",
+      "score": 3,
+      "match_reason": [
+        "intent"
+      ]
+    },
+    {
+      "unit_id": "setup",
+      "source_manifest": "leaf",
+      "score": 3,
+      "match_reason": [
+        "intent"
+      ]
+    }
+  ],
+  "excluded": [
+    {
+      "unit_id": "setup",
+      "source_manifest": null,
+      "code": "no_match"
+    },
+    {
+      "unit_id": "old",
+      "source_manifest": "leaf",
+      "code": "superseded"
+    }
+  ],
+  "load_order": [
+    "runbook",
+    "leaf#setup",
+    "leaf#runbook"
+  ],
+  "warnings": [],
+  "_finding": [
+    "FD31"
+  ],
+  "_open": true,
+  "_derivation": "Each manifest has a unit runbook and a unit setup; they are four units. The local runbook depends on the local setup, which is no result, and not on leaf#setup, so it stays first. leaf#runbook depends on leaf#setup, which is loaded before it. leaf#old is superseded by leaf#runbook.",
+  "_note": "The spec has no way to write which manifest an id in load_order is from; the case writes <manifests id>#<unit id>."
+}

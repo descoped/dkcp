@@ -18,7 +18,7 @@ as their tables and assert the number of cases and the number of open ones.
 | `version-pin.json` | 62 | 24 | Whether a version satisfies a pin under a policy |
 | `url-identity.json` | 42 | 30 | The identity of a manifest URL, and the URL of its signature envelope |
 | `declared-entries.json` | 56 | 25 | The state of each entry of a `manifests` block at an instant |
-| `resolution.json` | 47 | 25 | The state of every source of a session, and the requests it made |
+| `resolution.json` | 50 | 28 | The state of every source of a session, and the requests it made |
 
 ## `version-pin.json`
 
@@ -64,6 +64,7 @@ written and is empty or not text; `cause` names the field), `cycle` (the entry n
 | `follow` | `none`: one hop. `all`: the entries of every resolved source are followed |
 | `limits` | `max_depth`, `max_manifests`, `max_requests` (every request, signature envelopes included), `max_units`; absent means the default |
 | `enforce_pins`, `environment` | Options of the caller |
+| `may_not_fetch` | The declaring manifests, by their `project`, whose entries must not be requested over the network: what a consumer decides for a manifest below `trusted` (finding FD27). Absent means none |
 | `files` | Local files by path relative to the primary manifest's directory, each `{manifest}` or `{body}` |
 | `remote` | What a `GET` returns, by URL: `{status, manifest}` or `{status, body}`, `{redirect}` (the URL the request ends at), `{status, body_is_primary}` (the bytes of the primary manifest). `late: true` on an answer: the response is complete only after the fetch timeout has passed. A URL that is not listed answers 404 |
 | `expected` | One object per source, in the order of the result |
