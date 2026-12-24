@@ -648,4 +648,4 @@ What an author says against loading a unit now holds wherever content is handed 
 - `compliance.restrictions` that cannot be read counts as every restriction, in `EffectiveCompliance` and in a composed
   manifest.
 - `author`: `Policy` has no fields to fill any more. `PolicyOf` reads it from the manifest and the unit, with
-  `authority.read`, `delegation` and every restriction, and a unit without a policy is not sent (`policy_missing`).
+  `authority.read`, `delegation` and every restriction, and a unit without a policy is not sent (`policy_missing`). `Client.IncludeSensitive` no longer sends a unit that denies reading (`read_denied`).
