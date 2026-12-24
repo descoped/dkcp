@@ -1,0 +1,12 @@
+# Matching reads the normal form of a path; the result has the path as written.
+# Proposed query fixture (Q2, Q3). The format is in ../README.md.
+kcp_version: "0.34"
+project: score-result-path-as-written
+version: "1.0.0"
+
+units:
+  - id: alpha
+    path: "Docs/Cafe\u0301.md"
+    intent: "What is on the menu?"
+    scope: global
+    audience: [agent]

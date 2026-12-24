@@ -1,11 +1,13 @@
 {
+  "scoring": "baseline",
   "results": [
     {
       "unit_id": "alpha",
       "score": 1,
       "match_reason": [
         "path"
-      ]
+      ],
+      "path": "runbooks/deploy.md"
     }
   ],
   "excluded": [],
@@ -13,6 +15,7 @@
     "Q1"
   ],
   "_derivation": [
-    "alpha: no triggers; the intent does not contain 'deploy'; the id 'alpha' does not; the path 'runbooks/deploy.md' contains it +1 = 1."
+    "alpha: no triggers; the intent does not contain 'deploy'; the id 'alpha' does not; the path 'runbooks/deploy.md' contains it +1 = 1.",
+    "path is returned as the manifest writes it."
   ]
 }

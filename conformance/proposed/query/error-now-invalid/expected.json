@@ -1,0 +1,12 @@
+{
+  "error": "now_invalid",
+  "_finding": [
+    "Q7",
+    "Q10"
+  ],
+  "_derivation": [
+    "now is 23:30 on the last day of 9999 in its own offset; in UTC it is 10000-01-01T00:30:00Z. A date of the spec has four digits for the year, so there is no date to evaluate on. It is a clock that is wrong, not one that is missing."
+  ],
+  "_open": true,
+  "_note": "The spec names one request error, temporal_query_conflict (SPEC.md:4463-4465), and says nothing about a request that is wrong in another way. Ignoring the value would answer another question than the one asked, so the request is refused. The code is this suite's."
+}

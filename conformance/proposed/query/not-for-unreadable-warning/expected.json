@@ -1,0 +1,32 @@
+{
+  "results": [
+    {
+      "unit_id": "alpha",
+      "score": 5,
+      "match_reason": [
+        "trigger"
+      ]
+    },
+    {
+      "unit_id": "bravo",
+      "score": 5,
+      "match_reason": [
+        "trigger"
+      ]
+    }
+  ],
+  "excluded": [],
+  "warnings": [
+    "not_for_unreadable"
+  ],
+  "_finding": [
+    "Q9"
+  ],
+  "_derivation": [
+    "Both units: the trigger 'authentication' contains the term +5; nothing else does = 5. Declaration order.",
+    "alpha: the entry is a mapping and cannot be read. not_for_strict is not set, so a match would only halve the score; the unit keeps its score and has no caution, because no entry is known to match. The response has one warning, which names alpha.",
+    "bravo: the entry can be read and does not contain the term."
+  ],
+  "_open": true,
+  "_note": "The spec says nothing about a not_for entry that cannot be read. Chosen: an advisory not_for leaves no unit out, so the unit is returned at its score and the response says that a match may have been missed. A strict unit is left out: case not-for-strict-unreadable."
+}

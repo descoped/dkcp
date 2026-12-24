@@ -1,0 +1,30 @@
+# size_bytes is not a token estimate: without token_estimate a unit costs 0.
+# Proposed query fixture (Q4). The format is in ../README.md.
+kcp_version: "0.34"
+project: budget-size-bytes-is-not-an-estimate
+version: "1.0.0"
+
+units:
+  - id: alpha
+    path: docs/alpha.md
+    intent: "What is in the annual report?"
+    scope: global
+    audience: [agent]
+    hints:
+      size_bytes: 40000
+
+  - id: bravo
+    path: docs/bravo.md
+    intent: "What is in the quarterly report?"
+    scope: global
+    audience: [agent]
+    hints:
+      token_estimate: 200
+
+  - id: charlie
+    path: docs/charlie.md
+    intent: "What is in the monthly report?"
+    scope: global
+    audience: [agent]
+    hints:
+      token_estimate: 100

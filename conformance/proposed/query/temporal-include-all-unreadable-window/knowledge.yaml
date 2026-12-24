@@ -1,0 +1,22 @@
+# include_all_temporal returns a unit whose window cannot be read, with a warning.
+# Proposed query fixture (Q7, P1). The format is in ../README.md.
+kcp_version: "0.34"
+project: temporal-include-all-unreadable-window
+version: "1.0.0"
+
+units:
+  - id: alpha
+    path: docs/alpha.md
+    intent: "What was the travel policy?"
+    scope: global
+    audience: [agent]
+    temporal:
+      valid_until: ["2025-12-31"]
+
+  - id: bravo
+    path: docs/bravo.md
+    intent: "What is the travel policy?"
+    scope: global
+    audience: [agent]
+    temporal:
+      valid_from: "2026-01-01"

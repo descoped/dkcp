@@ -1704,8 +1704,8 @@ func TestModelAgreesWithProposedCases(t *testing.T) {
 			}
 		})
 	}
-	if count != 167 {
-		t.Errorf("%d cases, want 167", count)
+	if count != 176 {
+		t.Errorf("%d cases, want 176", count)
 	}
 }
 

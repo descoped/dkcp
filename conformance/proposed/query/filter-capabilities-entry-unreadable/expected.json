@@ -1,0 +1,30 @@
+{
+  "results": [
+    {
+      "unit_id": "charlie",
+      "score": 0,
+      "match_reason": []
+    }
+  ],
+  "excluded": [
+    {
+      "unit_id": "alpha",
+      "code": "capabilities"
+    },
+    {
+      "unit_id": "bravo",
+      "code": "capabilities"
+    }
+  ],
+  "_finding": [
+    "Q11",
+    "P1"
+  ],
+  "_derivation": [
+    "alpha, second entry: 'permission: deploy-prod' without quotes is a YAML mapping, not the text 'permission:deploy-prod'. The entry cannot be read, so it is not known what else alpha requires. The field limits who may load the unit and is read to deny (rule R3): the unit fails the capability filter whatever the agent has.",
+    "bravo, second entry: null is not a capability. The same.",
+    "charlie requires tool:kubectl, which the agent has: kept.",
+    "No terms: score 0, declaration order."
+  ],
+  "_note": "Dropping the entry and going on with the rest gives alpha to an agent without the permission its author asked for. The space after the colon is an easy slip."
+}
