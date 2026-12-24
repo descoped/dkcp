@@ -1,0 +1,105 @@
+# The questions that "dkcp eval" asks of knowledge.yaml: what a contributor or a user wants to know, and the units that
+# should answer. They were written before the first measurement, from the documents and not from the triggers.
+# x-dkcp-review marks a case that a model wrote and no person has confirmed. To confirm a case, delete that line.
+cases:
+  - id: add-dependency
+    question: "May I add another third-party library to the core module?"
+    expect: [contributor-rules]
+    x-dkcp-review: draft
+  - id: spec-disagreement
+    question: "The specification text and a fixture do not agree. Where do I write that down?"
+    expect: [contributor-rules, spec-findings]
+    x-dkcp-review: draft
+  - id: before-commit
+    question: "What must I run before I commit a change?"
+    expect: [contributor-rules]
+    x-dkcp-review: draft
+  - id: serve-to-agent
+    question: "How do I connect Claude Code to my knowledge.yaml?"
+    expect: [readme]
+    x-dkcp-review: draft
+  - id: first-manifest
+    question: "How do I create the first manifest for an existing project?"
+    expect: [readme]
+    x-dkcp-review: draft
+  - id: replayed-manifest
+    question: "How do I stop an agent from accepting an old signed manifest?"
+    expect: [readme]
+    x-dkcp-review: draft
+  - id: exit-codes
+    question: "What does exit code 2 mean?"
+    expect: [readme]
+    x-dkcp-review: draft
+  - id: sign-manifest
+    question: "How do I sign a manifest with my own key?"
+    expect: [readme]
+    not_expect: [packaging]
+    x-dkcp-review: draft
+  - id: hash-mismatch
+    question: "What does content_hash_mismatch mean?"
+    expect: [diagnostics]
+    x-dkcp-review: draft
+  - id: trigger-too-long
+    question: "Is trigger_too_long an error or a warning?"
+    expect: [diagnostics]
+    x-dkcp-review: draft
+  - id: same-query-answers
+    question: "Does dkcp rank units the same way as the TypeScript tool?"
+    expect: [interop-report]
+    x-dkcp-review: draft
+  - id: java-differences
+    question: "How many answers differ between dkcp and the Java parser?"
+    expect: [interop-report]
+    x-dkcp-review: draft
+  - id: build-reference-tools
+    question: "How do I build the reference implementations on my machine?"
+    expect: [interop]
+    x-dkcp-review: draft
+  - id: classify-difference
+    question: "A comparison run found a new difference. How do I classify it?"
+    expect: [interop]
+    x-dkcp-review: draft
+  - id: supported-platforms
+    question: "Which operating systems and processors do we build for?"
+    expect: [packaging]
+    x-dkcp-review: draft
+  - id: macos-notarised
+    question: "Is the macOS binary signed and notarised?"
+    expect: [packaging]
+    x-dkcp-review: draft
+  - id: homebrew
+    question: "Can I install dkcp with Homebrew?"
+    expect: [packaging]
+    x-dkcp-review: draft
+  - id: adoption-order
+    question: "In which order should upstream adopt our changes to the specification?"
+    expect: [spec-changes]
+    x-dkcp-review: draft
+  - id: open-decisions
+    question: "Which proposals wait for a decision by the maintainers?"
+    expect: [spec-changes]
+    x-dkcp-review: draft
+  - id: usage-tables
+    question: "Which tables are in the usage database?"
+    expect: [usage-schema]
+    x-dkcp-review: draft
+  - id: search-privacy
+    question: "Is the text of my searches stored?"
+    expect: [usage-schema, readme]
+    x-dkcp-review: draft
+  - id: one-letter-words
+    question: "Why did a word like \"I\" change the ranking of a question?"
+    expect: [spec-findings]
+    x-dkcp-review: draft
+  - id: no-estimate-budget
+    question: "What happens under a token budget when a unit declares no estimate?"
+    expect: [spec-findings]
+    x-dkcp-review: draft
+  - id: new-query-fixture
+    question: "How do I write a fixture for a query rule that upstream does not test?"
+    expect: [proposed-fixtures]
+    x-dkcp-review: draft
+  - id: licence
+    question: "Under which licence can I use dkcp?"
+    expect: [readme, contributor-rules]
+    x-dkcp-review: draft
