@@ -628,3 +628,34 @@ func FuzzReviewIdentity(f *testing.F) {
 		}
 	})
 }
+
+// Rule: the model of a pin gives the expected value of every vector, so the
+// vectors and the model, both written by hand, agree without the package.
+func TestReviewModelAgreesWithThePinVectors(t *testing.T) {
+	var file struct {
+		Vectors []struct {
+			Name     string  `json:"name"`
+			Pin      string  `json:"pin"`
+			Policy   *string `json:"policy"`
+			Version  *string `json:"version"`
+			Enforced bool    `json:"enforced"`
+			Result   string  `json:"result"`
+		} `json:"vectors"`
+	}
+	readVectors(t, "version-pin.json", &file)
+	text := func(s *string) string {
+		if s == nil {
+			return ""
+		}
+		return *s
+	}
+	names := map[PinCode]string{PinSatisfied: "satisfied", PinNotSatisfied: "not_satisfied", PinInvalid: "pin_invalid", PinUnverifiable: "unverifiable"}
+	for _, v := range file.Vectors {
+		if got := names[modelPin(v.Pin, text(v.Policy), text(v.Version), v.Enforced)]; got != v.Result {
+			t.Errorf("%s: the model gives %s, the vector %s", v.Name, got, v.Result)
+		}
+	}
+	if len(file.Vectors) != wantPinVectors {
+		t.Errorf("%d vectors", len(file.Vectors))
+	}
+}
