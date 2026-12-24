@@ -339,7 +339,7 @@ func TestAuthorClientHoldsBackToo(t *testing.T) {
 		t.Fatal(refused.message)
 	}
 	defer client.Close()
-	r := &authorRun{authorCommand: authorCommand{name: "draft", marker: "scaffold"}, ctx: t.Context(), settings: settings, m: m, client: client}
+	r := &authorRun{authorCommand: authorCommand{name: "draft", op: author.OpDraft, marker: "scaffold"}, ctx: t.Context(), settings: settings, m: m, client: client}
 	for i := range m.Units.Value() {
 		u := &m.Units.Value()[i]
 		r.units = append(r.units, &authorUnit{ID: u.ID.Value(), Path: u.Path.Value(), unit: u, content: []byte("text")})

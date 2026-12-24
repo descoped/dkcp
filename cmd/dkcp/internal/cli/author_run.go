@@ -577,8 +577,16 @@ func (r *authorRun) announce() {
 	}
 	r.app.errf("dkcp %s: sending %s to %s, model %s, at most %s\n", r.name, plural(len(open), "document"), providerName(r.settings.config), r.settings.config.Model, plural(r.settings.maxCalls, "call"))
 	if r.op == author.OpTune {
-		held := len(r.heldOut())
-		r.app.errf("  the questions of %s go along; those of the %s held out do not\n", plural(len(r.measured.Cases)-held, "case"), plural(held, "case"))
+		held, shown := len(r.heldOut()), 0
+		for i := range r.measured.Cases {
+			if r.mayShow(r.measured.Cases[i].Case) {
+				shown++
+			}
+		}
+		r.app.errf("  the questions of %s go along; those of the %s held out do not\n", plural(shown, "case"), plural(held, "case"))
+		if rest := len(r.measured.Cases) - held - shown; rest > 0 {
+			r.app.errf("  the questions of %s do not either: a unit that answers them is not to be sent\n", plural(rest, "case"))
+		}
 	}
 	for _, unit := range r.units {
 		switch {

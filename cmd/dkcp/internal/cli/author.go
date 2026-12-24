@@ -181,7 +181,8 @@ So the cases are in two parts. About one in three is held out: no request has
 its question, and the output lists it. The part of a case follows from a hash of
 the words of its question, so it is the same in every run and does not move
 when cases are added. When one of the two parts has no case with expect, nothing
-is tuned (tune_too_few_cases).
+is tuned (tune_too_few_cases). A question that a unit answers which is held back
+goes with no request either; its case is measured.
 
 A proposal is kept only when it measures better, one unit after the other, each
 on top of what was kept before:
@@ -205,7 +206,8 @@ noticed at all, so read the changes.
 
 A unit that is changed gets the marker x-dkcp-review: draft and the discovery
 block of a draft, also when a person had confirmed it: the output says so. The
-marker takes the place of scaffold or changed too. The rules of "dkcp draft"
+marker takes the place of scaffold or changed too, and "dkcp draft" and "dkcp
+review" then take the unit only when it is named, so run these first. The rules of "dkcp draft"
 hold: a not_for with not_for_strict loses no entry (draft_field_kept), and a
 discovery block that somebody else wrote is left (draft_discovery_kept). Units
 of included manifests are measured and not tuned.

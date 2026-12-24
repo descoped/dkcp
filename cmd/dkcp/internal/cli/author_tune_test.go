@@ -192,10 +192,12 @@ func TestTuneMakesNoCall(t *testing.T) {
 }
 
 // Rule: a unit whose policy holds it back is neither tuned nor described: its id
-// goes along and nothing else.
+// goes along and nothing else. A question that it answers is not sent either,
+// also not as one that wrongly reached another unit.
 func TestTuneHoldsBack(t *testing.T) {
 	f := model(t)
-	cases := tuningCases(t) + caseLine(t, "secret", "tresor", false, "expect: [faq]") + caseLine(t, "first", "treasury", false, "expect: [guide]")
+	cases := tuningCases(t) + caseLine(t, "secret", "tresor", false, "expect: [faq]") + caseLine(t, "first", "treasury", false, "expect: [guide]") +
+		caseLine(t, "elsewhere", "deploy vault", false, "expect: [faq]")
 	tuningProject(t, cases)
 	manifest := strings.Replace(readFile(t, "knowledge.yaml"), "x-dkcp-review: changed", "sensitivity: confidential\n    triggers: [treasury]", 1)
 	writeFile(t, "knowledge.yaml", manifest)
@@ -204,6 +206,12 @@ func TestTuneHoldsBack(t *testing.T) {
 		t.Errorf("%s after %d calls", doc.outcomes(), len(f.sent()))
 	}
 	request := f.sent()[0]
+	if strings.Contains(request, "vault") {
+		t.Errorf("a question of the unit that is held back was sent:\n%s", request)
+	}
+	if _, _, errOut := run(t, "tune", "--no-cache"); !strings.Contains(errOut, "the questions of 2 cases go along; those of the 1 case held out do not\n  the questions of 2 cases do not either") {
+		t.Errorf("the announcement: %s", errOut)
+	}
 	if !strings.Contains(request, `\"first\":\"faq\"`) || strings.Contains(request, "What is faq") || strings.Contains(request, "[\\\"treasury") || strings.Contains(request, `\"rivals\"`) {
 		t.Errorf("the request:\n%s", request)
 	}

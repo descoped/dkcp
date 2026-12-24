@@ -87,12 +87,12 @@ func (r *authorRun) heldOut() []string {
 
 // questionsAbout returns the questions of the tuning part that should reach the
 // unit and do not, and those it is found for wrongly, by the manifest with what
-// was kept so far. It is the one place that hands questions to a request, and a
-// case that is held out does not pass it.
+// was kept so far. It is the one place that hands questions to a request, and
+// only a case that mayShow accepts passes it.
 func (r *authorRun) questionsAbout(id string) (missed []author.Missed, wrong []string) {
 	for i := range r.measured.Cases {
 		c := &r.measured.Cases[i]
-		if c.Case.HeldOut() {
+		if !r.mayShow(c.Case) {
 			continue
 		}
 		expected := names(c.Case.Expect, id)
@@ -109,6 +109,23 @@ func (r *authorRun) questionsAbout(id string) (missed []author.Missed, wrong []s
 		}
 	}
 	return missed, wrong
+}
+
+// mayShow reports whether a request may have the question of a case: the case is
+// not held out, and every unit that answers it may be sent. A question that a
+// unit answers says something about its content, as its intent does, so the
+// policy of the unit covers it.
+func (r *authorRun) mayShow(c *eval.Case) bool {
+	if c.HeldOut() {
+		return false
+	}
+	units := r.all.Units.Value()
+	for i := range units {
+		if names(c.Expect, units[i].ID.Value()) && !r.maySend(i) {
+			return false
+		}
+	}
+	return true
 }
 
 func (r *authorRun) misrouted(id string) bool {
