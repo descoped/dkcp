@@ -163,6 +163,7 @@ func TestExitCodeRule(t *testing.T) {
 	add("check: a file that no unit covers", no, string(diag.UnlistedFile), "check", "--include", "big.bin", "synced.yaml")
 	add("check: a manifest the reader refuses", no, CodeManifestInvalid, "check", "bad.yaml")
 	add("check: a limit reached before drift was found", cannot, string(diag.FileChecksSkipped), "check", "--max-hash-bytes", "1", "synced.yaml")
+	add("check: a limit on the entries", cannot, string(diag.FileChecksSkipped), "check", "--max-dir-entries", "1", "synced.yaml")
 	add("check: a pattern that is none", cannot, string(scaffold.CodePatternInvalid), "check", "--include", "[")
 	add("check: a time that is none", cannot, CodeTimeInvalid, "check", "--now", "yesterday")
 	add("check: a value of --hashes that does not exist", cannot, CodeUsage, "check", "--hashes", "some")

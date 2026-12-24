@@ -122,7 +122,9 @@ func runCheck(app *App, fs *flag.FlagSet, args []string, clock func() time.Time)
 	defer p.root.Close()
 	ctx, cancel := interruptContext()
 	defer cancel()
-	report, err := drift.Check(ctx, p.data, drift.Options{Root: p.root, ManifestPath: p.name, Now: at, Hashes: policy, Files: files, Scan: scan()})
+	patterns := scan()
+	patterns.MaxEntries = files.MaxDirEntries
+	report, err := drift.Check(ctx, p.data, drift.Options{Root: p.root, ManifestPath: p.name, Now: at, Hashes: policy, Files: files, Scan: patterns})
 	if err != nil {
 		var pattern *scaffold.Error
 		if errors.As(err, &pattern) {
