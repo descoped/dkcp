@@ -40,6 +40,9 @@ type facts struct {
 	schema bool
 	// heading is the first heading as plain text on one line, or "".
 	heading string
+	// summary is one sentence on what the file is about, from its own
+	// description or its first paragraph, as plain text on one line, or "".
+	summary string
 	// links are the targets of the relative links, relative to the root.
 	links []string
 }
@@ -64,9 +67,18 @@ func describe(name string, content []byte) facts {
 	text := strings.ReplaceAll(string(content), "\r\n", "\n")
 	switch f.format {
 	case "markdown":
-		body := markdownBody(text)
-		f.heading = markdownHeading(body)
+		front, rest := frontMatter(text)
+		body := markdownBody(rest)
+		var after string
+		f.heading, after = markdownHeading(body)
 		f.links = markdownLinks(name, body)
+		title, description := describeFrontMatter(front)
+		if f.heading == "" {
+			f.heading = title
+		}
+		if f.summary = sentence(description); f.summary == "" {
+			f.summary = markdownParagraph(after)
+		}
 	case "html":
 		f.heading = htmlHeading(text)
 	case "asciidoc":
@@ -113,27 +125,47 @@ func describeData(f *facts, content []byte) {
 	if doc == nil || diag.HasErrors(ds) {
 		return
 	}
-	text := func(n *document.Node) string {
-		if n == nil || n.Kind != document.ScalarKind {
-			return ""
-		}
-		return n.Text
-	}
 	root := doc.Root()
 	switch {
-	case text(root.Get("openapi")) != "" || text(root.Get("swagger")) != "":
+	case scalar(root.Get("openapi")) != "" || scalar(root.Get("swagger")) != "":
+		info := root.Get("info")
 		f.format, f.schema = "openapi", true
-		f.heading = text(root.Get("info").Get("title"))
-	case strings.Contains(text(root.Get("$schema")), "json-schema.org/"):
+		f.heading = scalar(info.Get("title"))
+		if f.summary = sentence(scalar(info.Get("summary"))); f.summary == "" {
+			f.summary = sentence(scalar(info.Get("description")))
+		}
+	case strings.Contains(scalar(root.Get("$schema")), "json-schema.org/"):
 		f.format, f.schema = "json-schema", true
-		f.heading = text(root.Get("title"))
+		f.heading = scalar(root.Get("title"))
+		f.summary = sentence(scalar(root.Get("description")))
 	}
+}
+
+func scalar(n *document.Node) string {
+	if n == nil || n.Kind != document.ScalarKind {
+		return ""
+	}
+	return n.Text
+}
+
+// describeFrontMatter returns the title and the description that front
+// matter in YAML has. Front matter that cannot be read says nothing.
+func describeFrontMatter(front string) (title, description string) {
+	if front == "" {
+		return "", ""
+	}
+	doc, ds := document.Parse([]byte(front), document.Limits{})
+	if doc == nil || diag.HasErrors(ds) {
+		return "", ""
+	}
+	return scalar(doc.Root().Get("title")), scalar(doc.Root().Get("description"))
 }
 
 var (
 	htmlComment = regexp.MustCompile(`(?s)<!--.*?-->`)
 	htmlTag     = regexp.MustCompile(`</?[a-zA-Z][^<>]*>`)
 	htmlHead    = regexp.MustCompile(`(?is)<h[1-6](?:\s[^<>]*)?>(.*?)</h[1-6]\s*>`)
+	htmlHeadEnd = regexp.MustCompile(`(?i)</h[1-6]\s*>`)
 	htmlTitle   = regexp.MustCompile(`(?is)<title(?:\s[^<>]*)?>(.*?)</title\s*>`)
 
 	atxHeading      = regexp.MustCompile(`^ {0,3}#{1,6}(?:[ \t]+(.*?))?(?:[ \t]+#+)?[ \t]*$`)
@@ -152,16 +184,24 @@ var (
 	definedLink = regexp.MustCompile(`(?m)^ {0,3}\[[^\]\n]+\]:[ \t]*(?:<([^<>\n]*)>|(\S+))`)
 )
 
-// markdownBody returns the text without front matter, HTML comments and
-// fenced code.
-func markdownBody(text string) string {
-	if rest, ok := strings.CutPrefix(text, "---\n"); ok {
-		if strings.HasPrefix(rest, "---\n") {
-			text = rest[4:]
-		} else if _, after, ok := strings.Cut(rest, "\n---\n"); ok {
-			text = after
-		}
+// frontMatter splits a Markdown file into its front matter, without the
+// lines around it, and the rest.
+func frontMatter(text string) (front, rest string) {
+	inner, ok := strings.CutPrefix(text, "---\n")
+	if !ok {
+		return "", text
 	}
+	if after, ok := strings.CutPrefix(inner, "---\n"); ok {
+		return "", after
+	}
+	if front, after, ok := strings.Cut(inner, "\n---\n"); ok {
+		return front + "\n", after
+	}
+	return "", text
+}
+
+// markdownBody returns the text without HTML comments and fenced code.
+func markdownBody(text string) string {
 	var out []string
 	open := ""
 	for line := range strings.SplitSeq(htmlComment.ReplaceAllString(text, ""), "\n") {
@@ -184,27 +224,108 @@ func markdownBody(text string) string {
 
 // markdownHeading returns the first heading of any level with text in it:
 // "# Text", text underlined with = or -, or an HTML heading on lines of its
-// own.
-func markdownHeading(body string) string {
+// own. after is the text below it, or all of it when there is no heading.
+func markdownHeading(body string) (heading, after string) {
 	lines := strings.Split(body, "\n")
 	for i, line := range lines {
 		if m := atxHeading.FindStringSubmatch(line); m != nil {
 			if plain(m[1]) != "" {
-				return m[1]
+				return m[1], strings.Join(lines[i+1:], "\n")
 			}
 			continue
 		}
 		if i+1 < len(lines) && strings.TrimSpace(line) != "" && !notAParagraph.MatchString(line) && setextUnderline.MatchString(lines[i+1]) && plain(line) != "" {
-			return line
+			return line, strings.Join(lines[i+2:], "\n")
 		}
 		if start := strings.TrimSpace(line); len(start) > 3 && strings.EqualFold(start[:2], "<h") && start[2] >= '1' && start[2] <= '6' {
 			if h := htmlHeading(strings.Join(lines[i:min(i+10, len(lines))], "\n")); plain(h) != "" {
-				return h
+				for !htmlHeadEnd.MatchString(lines[i]) && i+1 < len(lines) {
+					i++ // the text of the heading can have lines of its own
+				}
+				return h, strings.Join(lines[i+1:], "\n")
 			}
 		}
 	}
+	return "", body
+}
+
+// markdownParagraph returns the first sentence of the first paragraph that
+// has a statement in it. The search ends at the next heading, because what
+// stands below that is about a part of the document.
+func markdownParagraph(text string) string {
+	var block []string
+	lines := append(strings.Split(text, "\n"), "")
+	for i, line := range lines {
+		if atxHeading.MatchString(line) {
+			return statement(block)
+		}
+		if strings.TrimSpace(line) != "" {
+			if len(block) > 0 && setextUnderline.MatchString(line) && !notAParagraph.MatchString(block[0]) {
+				return ""
+			}
+			block = append(block, lines[i])
+			continue
+		}
+		if s := statement(block); s != "" {
+			return s
+		}
+		block = nil
+	}
 	return ""
 }
+
+// minStatement is the fewest words of a paragraph that says something. A
+// line of badges, a date and a language switch have fewer.
+const minStatement = 5
+
+// statement returns the first sentence of a block of lines, or "" when the
+// block is a list, a table, a quote, code or HTML, is too short, or only
+// introduces what stands below it.
+func statement(block []string) string {
+	if len(block) == 0 || notAParagraph.MatchString(block[0]) || strings.HasPrefix(strings.TrimSpace(block[0]), "<") {
+		return ""
+	}
+	s := sentence(strings.Join(block, "\n"))
+	if strings.HasSuffix(s, ":") || len(strings.Fields(s)) < minStatement {
+		return ""
+	}
+	return s
+}
+
+// sentence returns the first sentence of a text as plain text. An intent is
+// one sentence (SPEC §4.4).
+func sentence(text string) string {
+	text, _, _ = strings.Cut(strings.TrimSpace(text), "\n\n")
+	words := strings.Fields(cleaned(text))
+	for i, w := range words[:max(len(words)-1, 0)] {
+		next, _ := utf8.DecodeRuneInString(strings.TrimLeft(words[i+1], "\"'(“‘"))
+		if endsSentence(w) && !unicode.IsLower(next) {
+			words = words[:i+1]
+			break
+		}
+	}
+	return shortened(strings.Join(words, " "), maxSummary)
+}
+
+// endsSentence reports whether a word can be the last of a sentence. The
+// full stop of an abbreviation, such as "e.g." or "J.", ends none.
+func endsSentence(word string) bool {
+	word = strings.TrimRight(word, "\"')”’")
+	if strings.HasSuffix(word, "?") || strings.HasSuffix(word, "!") {
+		return true
+	}
+	stem, ok := strings.CutSuffix(word, ".")
+	if !ok || strings.HasSuffix(stem, ".") {
+		return false
+	}
+	switch strings.ToLower(strings.TrimLeft(stem, "\"'(“‘")) {
+	case "vs", "cf", "no", "approx", "incl", "dr", "mr", "ms", "mrs", "st":
+		return false
+	}
+	return utf8.RuneCountInString(stem) > 1 && !strings.Contains(strings.TrimLeft(stem, "\"'(“‘"), ".") || hasDigit(stem)
+}
+
+func hasDigit(s string) bool { return strings.ContainsFunc(s, unicode.IsDigit) }
 
 func htmlHeading(text string) string {
 	for _, m := range htmlHead.FindAllStringSubmatch(text, 20) {
@@ -230,12 +351,19 @@ func rstHeading(text string) string {
 	return ""
 }
 
-// maxHeading is the most characters of a heading that go into an intent.
-const maxHeading = 160
+// The most characters of a heading and of a summary that go into an intent.
+// With the ": " between them, an intent has at most 400.
+const (
+	maxHeading = 160
+	maxSummary = 238
+)
 
-// plain returns the text of a heading: no markup, no character that is not
+// plain returns the text of a heading.
+func plain(s string) string { return shortened(cleaned(s), maxHeading) }
+
+// cleaned returns a text without markup and without characters that are not
 // shown, on one line.
-func plain(s string) string {
+func cleaned(s string) string {
 	s = image.ReplaceAllString(s, "")
 	s = reference.ReplaceAllString(s, "$1")
 	s = htmlTag.ReplaceAllString(s, " ")
@@ -254,9 +382,13 @@ func plain(s string) string {
 		}
 		return r
 	}, s)
-	s = strings.Join(strings.Fields(s), " ")
-	if runes := []rune(s); len(runes) > maxHeading {
-		s = string(runes[:maxHeading])
+	return strings.Join(strings.Fields(s), " ")
+}
+
+// shortened cuts a text between two words, and drops one without a word.
+func shortened(s string, limit int) string {
+	if runes := []rune(s); len(runes) > limit {
+		s = string(runes[:limit])
 		if cut := strings.LastIndexByte(s, ' '); cut > 0 {
 			s = s[:cut]
 		}

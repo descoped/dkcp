@@ -80,19 +80,81 @@ func TestLinks(t *testing.T) {
 	}
 }
 
-func TestIntent(t *testing.T) {
-	for heading, want := range map[string]string{
-		"":                   "What does docs/a.csv contain?",
-		"How do I deploy?":   "How do I deploy?",
-		"How to deploy.":     "How do I deploy?",
-		"HOW TO roll back":   "How do I roll back?",
-		"Getting started":    "What does Getting started cover?",
-		"Release notes 1.2:": "What does Release notes 1.2 cover?",
-		"How to":             "What does How to cover?",
+// Rule: the summary of a file is the first sentence of its description, or
+// else of its first paragraph.
+func TestSummary(t *testing.T) {
+	for _, tc := range []struct{ name, file, content, want string }{
+		{"description", "a.md", "---\ntitle: T\ndescription: \"Runs the checks. And more.\"\n---\n# H\n\nThe first paragraph of the text.\n", "Runs the checks."},
+		{"folded description", "a.md", "---\ndescription: >-\n  Runs the\n  `checks`\n---\n# H\n", "Runs the checks"},
+		{"description that is not text", "a.md", "---\ndescription: [a]\n---\n# H\n\nThe first paragraph of the text.\n", "The first paragraph of the text."},
+		{"broken front matter", "a.md", "---\ndescription: [a\n---\n# H\n\nThe first paragraph of the text.\n", "The first paragraph of the text."},
+		{"crlf", "a.md", "---\r\ndescription: Runs the checks\r\n---\r\n# H\r\n", "Runs the checks"},
+		{"paragraph over two lines", "a.md", "# H\n\nThe [guide](g.md) for *all*\nof the users. Later.\n", "The guide for all of the users."},
+		{"after badges, a quote, a list and code", "a.md", "# H\n[![b](u)](v)\n\n> no, this one is quoted text\n\n- no, this is a list\n\n```\nno, this is code in here\n```\n\nYes, this is the first paragraph.\n", "Yes, this is the first paragraph."},
+		{"after an html heading", "a.md", "<h1>\n  <img src=x>H\n</h1>\n\n<p>no, this is html text</p>\n\nYes, this is the first paragraph.\n", "Yes, this is the first paragraph."},
+		{"after an html heading of many words", "a.md", "<h1>\n  A title that has seven whole words\n</h1>\n\nYes, this is the first paragraph.\n", "Yes, this is the first paragraph."},
+		{"too short", "a.md", "# H\n\nUpdated 2026-12-25.\n", ""},
+		{"an introduction of a list", "a.md", "# H\n\nThis page has the following parts:\n\n- a\n", ""},
+		{"the text of a later section", "a.md", "# H\n\n## Part\n\nThis is about a part only.\n", ""},
+		{"the text of a later section, underlined", "a.md", "# H\n\nThis is a heading of a part\n---\n\nThis is about a part only.\n", ""},
+		{"no heading", "a.md", "The first paragraph of the text.\n", "The first paragraph of the text."},
+		{"openapi summary", "a.yaml", "openapi: 3.1.0\ninfo: {title: T, summary: Orders and returns, description: no}\n", "Orders and returns"},
+		{"openapi description", "a.yaml", "openapi: 3.1.0\ninfo:\n  title: T\n  description: |\n    Orders and returns.\n\n    More.\n", "Orders and returns."},
+		{"json schema", "a.json", `{"$schema": "https://json-schema.org/draft/2020-12/schema", "description": "One order"}`, "One order"},
+		{"another format", "a.txt", "The first paragraph of the text.\n", ""},
 	} {
-		u := unit{path: "docs/a.csv", facts: facts{heading: heading}}
-		if got := u.intent(); got != want {
-			t.Errorf("%q: %q, want %q", heading, got, want)
+		if got := describe(tc.file, []byte(tc.content)).summary; got != tc.want {
+			t.Errorf("%s: %q, want %q", tc.name, got, tc.want)
+		}
+	}
+	if h := describe("a.md", []byte("---\ntitle: T\n---\ntext\n")).heading; h != "T" {
+		t.Errorf("a title in the front matter: %q", h)
+	}
+}
+
+func TestSentence(t *testing.T) {
+	for text, want := range map[string]string{
+		"":                               "",
+		"One. Two.":                      "One.",
+		"Is it? Yes.":                    "Is it?",
+		"Tools, e.g. Maven. Two.":        "Tools, e.g. Maven.",
+		"Tools, e.g. a script, i.e. one": "Tools, e.g. a script, i.e. one",
+		"Needs Go 1.27. Two.":            "Needs Go 1.27.",
+		"Since v1.2.3 it is on. Two.":    "Since v1.2.3 it is on.",
+		"By J. Doe. Two.":                "By J. Doe.",
+		"Reads knowledge.yaml and so on": "Reads knowledge.yaml and so on",
+		"It ends (here.) Two.":           "It ends (here.)",
+		"A pause ... Then more. Two.":    "A pause ... Then more.",
+		"One.\n\nTwo":                    "One.",
+		"a\u202eb \x1b[2J":               "ab [2J",
+		"...":                            "",
+	} {
+		if got := sentence(text); got != want {
+			t.Errorf("%q: %q, want %q", text, got, want)
+		}
+	}
+	if n := len([]rune(sentence(strings.Repeat("wörd ", 100)))); n > maxSummary {
+		t.Errorf("%d characters", n)
+	}
+}
+
+func TestIntent(t *testing.T) {
+	for _, tc := range []struct{ heading, summary, want string }{
+		{"", "", "What does docs/a.csv contain?"},
+		{"How do I deploy?", "The steps of a deployment.", "How do I deploy?"},
+		{"How to deploy.", "The steps of a deployment.", "How do I deploy?"},
+		{"HOW TO roll back", "", "How do I roll back?"},
+		{"Getting started", "", "What does Getting started cover?"},
+		{"Release notes 1.2:", "", "What does Release notes 1.2 cover?"},
+		{"How to", "", "What does How to cover?"},
+		{"Safety", "The checks before a download.", "Safety: The checks before a download"},
+		{"", "The checks before a download.", "The checks before a download"},
+		{"dkcp", "Dkcp is a library.", "Dkcp is a library"},
+		{"Go", "Google has a tool.", "Go: Google has a tool"},
+	} {
+		u := unit{path: "docs/a.csv", facts: facts{heading: tc.heading, summary: tc.summary}}
+		if got := u.intent(); got != tc.want {
+			t.Errorf("%q, %q: %q, want %q", tc.heading, tc.summary, got, tc.want)
 		}
 	}
 }
@@ -153,19 +215,24 @@ func TestLinkLeavesOutTheEdgeThatClosesACycle(t *testing.T) {
 	}
 }
 
-// FuzzDescribe: no content makes the reader of headings fail, and a heading
-// is one line of visible text.
+// FuzzDescribe: no content makes the reader fail, and a heading and a summary
+// are one line of visible text.
 func FuzzDescribe(f *testing.F) {
 	for _, name := range []string{"a.md", "a.html", "a.rst", "a.adoc", "a.yaml", "a.json"} {
-		f.Add(name, []byte("# a\n<h1>b</h1>\nc\n---\n[x](y.md)\n"))
+		f.Add(name, []byte("---\ndescription: d\n---\n# a\n\nOne two three four five. Six.\n<h1>b</h1>\nc\n---\n[x](y.md)\n"))
 	}
 	f.Fuzz(func(t *testing.T, name string, content []byte) {
 		if !usable(name) {
 			return
 		}
-		h := describe(name, content).heading
-		if strings.ContainsFunc(h, hidden) || len([]rune(h)) > maxHeading || h != strings.TrimSpace(h) {
-			t.Errorf("%q", h)
+		got := describe(name, content)
+		for _, of := range []struct {
+			text  string
+			limit int
+		}{{got.heading, maxHeading}, {got.summary, maxSummary}} {
+			if strings.ContainsFunc(of.text, hidden) || len([]rune(of.text)) > of.limit || of.text != strings.TrimSpace(of.text) {
+				t.Errorf("%q", of.text)
+			}
 		}
 	})
 }

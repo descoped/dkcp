@@ -9,6 +9,8 @@ import (
 	"path"
 	"strings"
 	"time"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/descoped/dkcp/diag"
 	"github.com/descoped/dkcp/manifest"
@@ -232,23 +234,43 @@ func link(units []unit) {
 	}
 }
 
-// intent returns the question a unit answers (SPEC §4.4), as far as it can
-// be told from its first heading. The field is required, so a file without a
-// heading gets a question too; the review marker says what it is worth.
+// intent returns one sentence on what a unit answers (SPEC §4.4), as far as
+// the file says it. A heading that is a question stays as it is. Any other
+// heading gets the summary of the file, which has the words a reader asks
+// with. The field is required, so a file without either gets a question that
+// names the path; the review marker says what all of this is worth.
 func (u *unit) intent() string {
 	h := u.heading
 	const howTo = "how to "
-	switch {
-	case h == "":
-		return "What does " + u.path + " contain?"
-	case strings.HasSuffix(h, "?"):
+	if strings.HasSuffix(h, "?") {
 		return h
-	case len(h) > len(howTo) && strings.EqualFold(h[:len(howTo)], howTo) && !hasWord(h[len(howTo):]):
-		return "What does " + u.path + " contain?"
-	case len(h) > len(howTo) && strings.EqualFold(h[:len(howTo)], howTo):
-		return "How do I " + strings.TrimRight(h[len(howTo):], ".:! ") + "?"
 	}
-	return "What does " + strings.TrimRight(h, ".:! ") + " cover?"
+	if len(h) > len(howTo) && strings.EqualFold(h[:len(howTo)], howTo) {
+		if hasWord(h[len(howTo):]) {
+			return "How do I " + strings.TrimRight(h[len(howTo):], ".:! ") + "?"
+		}
+		h = "" // such as "How to ...": it names nothing
+	}
+	h, summary := strings.TrimRight(h, ".:! "), strings.TrimRight(u.summary, ".:! ")
+	switch {
+	case h == "" && summary == "":
+		return "What does " + u.path + " contain?"
+	case summary == "":
+		return "What does " + h + " cover?"
+	case h == "" || startsWith(summary, h):
+		return summary
+	}
+	return h + ": " + summary
+}
+
+// startsWith reports whether a sentence begins with a heading, as in "dkcp is
+// a library" below the heading "dkcp".
+func startsWith(sentence, heading string) bool {
+	if len(sentence) < len(heading) || !strings.EqualFold(sentence[:len(heading)], heading) {
+		return false
+	}
+	next, _ := utf8.DecodeRuneInString(sentence[len(heading):])
+	return !unicode.IsLetter(next) && !unicode.IsDigit(next)
 }
 
 // scope follows the depth of the file.
