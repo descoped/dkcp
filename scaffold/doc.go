@@ -46,4 +46,7 @@
 //   - the computed fields of package sync;
 //   - x-dkcp-review: scaffold. It says that no person has confirmed any of
 //     this. There is no validated field, for the same reason.
+//
+// Patterns that are not the defaults are written to the manifest, in the
+// extension field x-dkcp-scan, and Patterns reads them.
 package scaffold

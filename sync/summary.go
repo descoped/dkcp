@@ -172,7 +172,7 @@ func (s *summarizer) add(i int, content []byte) *diag.Diagnostic {
 			have = at
 		}
 	}
-	h := newHints(i, id, node)
+	h := s.newHints(i, id, node)
 	if available, ok := hints.SummaryAvailable.Get(); !ok || !available {
 		h.add("summary_available", hints.SummaryAvailable.Raw(), "true", ReasonSummarized, true, yamledit.Bool(true))
 	}

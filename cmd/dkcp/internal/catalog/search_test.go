@@ -381,3 +381,19 @@ func TestAudienceOfOneMeaning(t *testing.T) {
 		}
 	}
 }
+
+// TestSearchEstimatesOmittedFields: a token budget over a manifest that omits
+// the computed fields counts the sizes of the files.
+func TestSearchEstimatesOmittedFields(t *testing.T) {
+	budget := 10
+	for field, want := range map[string]int{"x-dkcp-computed: omit\n": 1, "": 2} {
+		dir := writeTree(t, map[string]string{
+			"knowledge.yaml": strings.Replace(head, "units:", field+"units:", 1) + unitYAML("large", "large.md") + unitYAML("small", "small.md"),
+			"large.md":       strings.Repeat("x", 400), "small.md": "x",
+		})
+		resp, err := open(t, dir, options()).Search(context.Background(), mcpserver.SearchRequest{Query: "handbook", Now: testNow, Candidates: refs("large", "small"), MaxTokenBudget: &budget})
+		if err != nil || len(resp.Results) != want {
+			t.Errorf("%q: %d results, want %d, %v", field, len(resp.Results), want, err)
+		}
+	}
+}

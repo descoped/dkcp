@@ -59,7 +59,10 @@ After a change to a document:
 | 1 | drift or an invalid manifest; with `--strict`, also any warning |
 | 2 | the check failed to run, or a file or signature could not be compared |
 
-If you ran `dkcp init` with `--include` or `--exclude`, use the same patterns with `dkcp check`.
+With [`x-dkcp-computed: omit`](manifest.md#omit-the-computed-fields), a missing computed field is not drift.
+
+`dkcp check` reads the patterns of `dkcp init` from [`x-dkcp-scan`](manifest.md#scan-patterns). `--include` and
+`--exclude` replace them.
 
 `dkcp check` does not compare the documents of an [included manifest](composition-and-federation.md). Run it separately
 on that manifest.

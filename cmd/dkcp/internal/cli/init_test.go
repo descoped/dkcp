@@ -132,3 +132,48 @@ func TestInitFlags(t *testing.T) {
 		t.Error("the help does not list the patterns")
 	}
 }
+
+// Property: the way of a project that keeps no computed fields in its
+// manifest. A change of a document needs no sync, the patterns of the init are
+// those of the check, and a token budget works on the sizes of the files.
+func TestInitOmitComputed(t *testing.T) {
+	documents(t)
+	t.Chdir("shop")
+	step := func(exit int, args ...string) string {
+		t.Helper()
+		code, out, errOut := run(t, args...)
+		if code != exit {
+			t.Fatalf("%v: exit %d, want %d\n%s%s", args, code, exit, out, errOut)
+		}
+		return out
+	}
+	step(ExitOK, "init", "--write", "--omit-computed", "--exclude", "README.md")
+	step(ExitOK, "accept", "--all")
+	made := readFile(t, "knowledge.yaml")
+	for _, field := range []string{"content_hash", "hints", "updated", "x-dkcp-review"} {
+		if strings.Contains(made, field) {
+			t.Errorf("%s is written:\n%s", field, made)
+		}
+	}
+	writeFile(t, "docs/orders.md", "# How to place an order\n\nSee [returns](returns.md). "+strings.Repeat("More. ", 100)+"\n")
+	step(ExitOK, "check", "--strict")
+	step(ExitOK, "sync", "--write")
+	step(ExitOK, "validate", "--strict", "--check-files")
+	if readFile(t, "knowledge.yaml") != made {
+		t.Error("the manifest changed")
+	}
+
+	const budget = "--max-token-budget=20"
+	if out := step(ExitOK, "query", budget, "--on-missing-estimate", "exclude", "order return"); !strings.Contains(out, "1. docs-returns ") || !strings.Contains(out, "1 over_budget") {
+		t.Errorf("a budget over the files:\n%s", out)
+	}
+	// The same through a manifest that includes this one.
+	writeFile(t, "../hub/knowledge.yaml", "kcp_version: \"0.34\"\nproject: hub\nversion: 1.0.0\ncomposition: {includes: [{source: ../shop/knowledge.yaml, as: shop}]}\nunits: []\n")
+	if out := step(ExitOK, "query", "--manifest", "../hub/knowledge.yaml", "--root", "..", budget, "--on-missing-estimate", "exclude", "order return"); !strings.Contains(out, "1. shop:docs-returns ") {
+		t.Errorf("a budget over an included manifest:\n%s", out)
+	}
+	writeFile(t, "docs/new.md", "# New\n")
+	if out := step(ExitFindings, "check"); !strings.Contains(out, "unlisted_file") || strings.Contains(out, "README") {
+		t.Errorf("a new file:\n%s", out)
+	}
+}

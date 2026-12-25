@@ -81,7 +81,7 @@ func (p *planner) unit(i int, u *manifest.Unit, node *document.Node, content val
 			})
 			edits = append(edits, yamledit.Set(at("content_hash", "value"), yamledit.String(digest.Value)))
 		}
-	case p.opts.Hashes == HashAll:
+	case p.opts.Hashes == HashAll && !p.omit:
 		algorithm := string(digest.Algorithm)
 		changes = append(changes, Change{
 			Index: i, Unit: id, Field: "content_hash", New: digest.String(), Reason: ReasonAbsent,
@@ -100,7 +100,7 @@ func (p *planner) unit(i int, u *manifest.Unit, node *document.Node, content val
 		changed = true
 	}
 
-	h := newHints(i, id, node)
+	h := p.newHints(i, id, node)
 	h.integer("size_bytes", hints.SizeBytes, content.Size)
 	after = hints.TokenEstimate
 	method, declaredMethod := hints.TokenEstimateMethod.Get()
@@ -108,7 +108,7 @@ func (p *planner) unit(i int, u *manifest.Unit, node *document.Node, content val
 	if !kept {
 		n := estimate(content.Size)
 		h.integer("token_estimate", hints.TokenEstimate, n)
-		if !declaredMethod {
+		if !declaredMethod && !(p.omit && hints.TokenEstimate.IsAbsent()) {
 			h.text("token_estimate_method", MethodEstimated)
 		}
 		after = manifest.Some(n)
@@ -174,12 +174,14 @@ type hintsPlan struct {
 	// whole is true when the block is absent, null or empty. Its fields are
 	// then written with one edit: two edits cannot create one mapping.
 	whole bool
+	// omit is true when absent numbers stay absent (ComputedField).
+	omit bool
 }
 
 // newHints prepares the plan for the hints of owner, a unit or the root.
-func newHints(index int, unit string, owner *document.Node) *hintsPlan {
+func (p *planner) newHints(index int, unit string, owner *document.Node) *hintsPlan {
 	block := owner.Get("hints")
-	return &hintsPlan{index: index, unit: unit, whole: block == nil || len(block.Entries) == 0}
+	return &hintsPlan{index: index, unit: unit, whole: block == nil || len(block.Entries) == 0, omit: p.omit}
 }
 
 func (h *hintsPlan) add(name, old, new string, reason Reason, value any, written yamledit.Value) {
@@ -199,6 +201,9 @@ func (h *hintsPlan) integer(name string, declared manifest.Opt[int64], n int64) 
 	case ok:
 		old = strconv.FormatInt(value, 10)
 	case declared.IsAbsent():
+		if h.omit {
+			return
+		}
 		reason = ReasonAbsent
 	}
 	h.add(name, old, strconv.FormatInt(n, 10), reason, n, yamledit.Int(n))

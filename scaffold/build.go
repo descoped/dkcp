@@ -41,6 +41,10 @@ type Options struct {
 	Now time.Time
 	// Scan says which files become units.
 	Scan ScanOptions
+	// OmitComputed makes a manifest without the computed fields. It has
+	// sync.ComputedField, so that a later sync and a check leave them out
+	// too.
+	OmitComputed bool
 	// Files bounds the reading for the computed fields.
 	Files validate.FileLimits
 	// MaxReadBytes bounds the reading for headings and links; zero or less
@@ -108,7 +112,7 @@ func Build(ctx context.Context, opts Options) (*Result, error) {
 	assignIDs(units)
 	link(units)
 
-	src, err := write(opts.Project, units)
+	src, err := write(opts, units)
 	if err != nil {
 		return nil, err
 	}
@@ -293,7 +297,7 @@ func (u *unit) audience() []string {
 }
 
 // write returns the manifest without its computed fields.
-func write(project string, units []unit) ([]byte, error) {
+func write(opts Options, units []unit) ([]byte, error) {
 	list := make([]yamledit.Value, len(units))
 	for i := range units {
 		u := &units[i]
@@ -321,7 +325,14 @@ func write(project string, units []unit) ([]byte, error) {
 	set := func(key string, value yamledit.Value) yamledit.Edit {
 		return yamledit.Set(yamledit.Path{yamledit.Key(key)}, value)
 	}
-	out, err := file.Apply(set("project", yamledit.String(project)), set("version", yamledit.String(firstVersion)), set("units", yamledit.Seq(list...)))
+	edits := []yamledit.Edit{set("project", yamledit.String(opts.Project)), set("version", yamledit.String(firstVersion))}
+	if opts.OmitComputed {
+		edits = append(edits, set(sync.ComputedField, yamledit.String(sync.ComputedOmit)))
+	}
+	if patterns, ok := scanValue(opts.Scan); ok {
+		edits = append(edits, set(ScanField, patterns))
+	}
+	out, err := file.Apply(append(edits, set("units", yamledit.Seq(list...)))...)
 	if err != nil {
 		return nil, failure(err)
 	}

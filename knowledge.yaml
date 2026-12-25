@@ -285,10 +285,10 @@ units:
     x-dkcp-review: draft
     content_hash:
       algorithm: sha256
-      value: 68e9c530866201e6517375344ee4dc6c6b36843ca5de638b45f4360238082f22
+      value: c56ad6bdea5df9f13fd07c7d3a7c9c9a08d56256de5d915fbc2af230d18b91fc
     hints:
-      size_bytes: 8047
-      token_estimate: 2012
+      size_bytes: 9150
+      token_estimate: 2288
       token_estimate_method: estimated
   - id: query
     path: docs/user/query.md
@@ -319,10 +319,10 @@ units:
     x-dkcp-review: draft
     content_hash:
       algorithm: sha256
-      value: 097dd6630719985918d7d5fcd4aec310f9447d673b8d501050395fc0347643fe
+      value: 2c1fd68c194bd2e1c2df7178370dad6cfe8837a0537db3c5210164c3f0b67326
     hints:
-      size_bytes: 3745
-      token_estimate: 937
+      size_bytes: 3896
+      token_estimate: 974
       token_estimate_method: estimated
   - id: mcp-server
     path: docs/user/mcp-server.md
@@ -529,6 +529,6 @@ units:
       token_estimate: 490
       token_estimate_method: estimated
 hints:
-  total_token_estimate: 175960
+  total_token_estimate: 176273
   unit_count: 30
 updated: "2026-12-25"

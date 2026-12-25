@@ -200,6 +200,8 @@ type planner struct {
 	nodes []*document.Node
 	// today is the UTC date of the clock.
 	today string
+	// omit is true for a manifest that omits the computed fields.
+	omit bool
 }
 
 // NewPlan compares the manifest in src with the files it describes and
@@ -307,6 +309,7 @@ func read(src []byte, now time.Time) (*planner, error) {
 		found:  diag.NewCollector(maxFindings),
 		listed: validate.DefaultMaxDiagnostics,
 		nodes:  nodes,
+		omit:   OmitsComputed(m),
 		today:  today.String(),
 	}, nil
 }
@@ -357,7 +360,10 @@ func (p *planner) rootHints(estimates []manifest.Opt[int64]) {
 		return
 	}
 	declared := p.m.Hints.Value()
-	h := newHints(-1, "", p.doc.Root())
+	if p.omit && declared.TotalTokenEstimate.IsAbsent() && declared.UnitCount.IsAbsent() {
+		return // no sum is wanted, so there is nothing to say about one
+	}
+	h := p.newHints(-1, "", p.doc.Root())
 
 	units := p.m.Units.Value()
 	seen := make(map[string]bool, len(units))
@@ -424,6 +430,9 @@ func (p *planner) rootHints(estimates []manifest.Opt[int64]) {
 func (p *planner) updated() {
 	today := p.today
 	if len(p.changes) == 0 {
+		return
+	}
+	if p.omit && p.m.Updated.IsAbsent() {
 		return
 	}
 	old, ok := p.m.Updated.Get()

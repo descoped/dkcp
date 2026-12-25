@@ -16,7 +16,8 @@ content_hash and hints (size_bytes, token_estimate, token_estimate_method) of ea
 unit, and the totals in the hints of the manifest. The updated date changes if
 another field changes. No other field is changed, and all other bytes of the file
 stay the same, including comments and line endings. A second run changes nothing.
-The command uses no LLM.
+The command uses no LLM. In a manifest with x-dkcp-computed: omit, it adds no field
+and updates only those that are present.
 
 Without --write, the command prints one line for each change and writes nothing:
 

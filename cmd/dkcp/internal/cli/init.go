@@ -43,7 +43,14 @@ Always excluded: symbolic links, a directory with its own knowledge.yaml, and a
 name that is not a valid file name on every platform. Excluded files and
 directories are listed, except directories that start with a dot and matches of
 --exclude. .gitignore is not read; use --exclude. "dkcp check" scans for new files
-with the same rules, so set the same patterns there.
+with the same rules. The patterns of --include and --exclude are written to the
+manifest (x-dkcp-scan), and "dkcp check" reads them there.
+
+With --omit-computed, the manifest has no content_hash, no hints and no updated
+date, so a change of a document does not change it. "dkcp sync" adds none, and
+"dkcp check" does not report them as missing. "dkcp query" and "dkcp mcp" estimate
+the tokens from the file sizes. Without a hash, "dkcp check" cannot detect that the
+content changed after the review, and a signature does not cover the documents.
 
 Hashes and signatures cover exact bytes. Disable line ending conversion by Git in
 .gitattributes, and also set -text or eol=lf for the documents:
@@ -77,7 +84,7 @@ func newInitCommand(now func() time.Time) *Command {
 	return &Command{
 		Name:    "init",
 		Summary: "Generate a manifest from existing documents.",
-		Usage:   "[--write] [--project <name>] [--include <pattern>]... [--exclude <pattern>]... [--max-hash-bytes <n>] [--max-hash-entries <n>] [--max-file-bytes <n>] [--max-unit-entries <n>] [directory]",
+		Usage:   "[--write] [--project <name>] [--omit-computed] [--include <pattern>]... [--exclude <pattern>]... [--max-hash-bytes <n>] [--max-hash-entries <n>] [--max-file-bytes <n>] [--max-unit-entries <n>] [directory]",
 		Run: func(app *App, fs *flag.FlagSet, args []string) int {
 			return runInit(app, fs, args, now)
 		},
@@ -87,6 +94,7 @@ func newInitCommand(now func() time.Time) *Command {
 func runInit(app *App, fs *flag.FlagSet, args []string, now func() time.Time) int {
 	write := fs.Bool("write", false, "write the manifest to "+defaultManifest+" in the directory")
 	name := fs.String("project", "", "project `name` (default: the name of the directory)")
+	omit := fs.Bool("omit-computed", false, "write no hashes, sizes and token estimates, now and in later syncs (x-dkcp-computed: omit)")
 	scan := scanFlags(fs)
 	limits := limitFlags(fs)
 	withHelp(fs, initHelp+exitCodesHelp(
@@ -136,7 +144,7 @@ func runInit(app *App, fs *flag.FlagSet, args []string, now func() time.Time) in
 	opts.MaxEntries = files.MaxDirEntries
 	ctx, cancel := interruptContext()
 	defer cancel()
-	made, err := scaffold.Build(ctx, scaffold.Options{Root: root, Project: *name, Now: now(), Scan: opts, Files: files})
+	made, err := scaffold.Build(ctx, scaffold.Options{Root: root, Project: *name, Now: now(), Scan: opts, OmitComputed: *omit, Files: files})
 	if err != nil {
 		var e *scaffold.Error
 		if !errors.As(err, &e) {

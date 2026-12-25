@@ -360,3 +360,32 @@ func openRepository(t *testing.T) *os.Root {
 	t.Cleanup(func() { root.Close() })
 	return root
 }
+
+// Rule: in a manifest that omits the computed fields, one that is absent is
+// no drift; a missing file, a new file and a field that is wrong are.
+func TestOmittedComputedFields(t *testing.T) {
+	root := tree{"a.md": "a\n", "docs/b.md": "b\n", "c.txt": "c\n", "new.md": "n\n"}.build(t)
+	src := head + "x-dkcp-computed: omit\n" + units + unit("a", "a.md", "") + unit("b", "docs/b.md", "")
+	expect(t, check(t, root, src, drift.Options{Scan: scaffold.ScanOptions{Exclude: []string{"new.md"}}}), false, false)
+	expect(t, check(t, root, src+unit("gone", "gone.md", "")+unit("wrong", "c.txt", "    hints: {size_bytes: 9}\n"), drift.Options{}), true, true,
+		"error unlisted_file new.md", "error path_not_found gone", "error computed_field_stale wrong")
+}
+
+// Rule: the patterns of the manifest are those of the check. A pattern in the
+// options replaces the list in the manifest, and patterns that cannot be read
+// refuse the check.
+func TestPatternsOfTheManifest(t *testing.T) {
+	root := tree{"a.md": "a\n", "docs/b.md": "b\n", "notes/c.md": "c\n"}.build(t)
+	with := func(field string) string {
+		return synced(t, root, head+"x-dkcp-scan: "+field+"\n"+units+unit("a", "a.md", ""))
+	}
+	expect(t, check(t, root, with("{exclude: [docs]}"), drift.Options{}), false, false)
+	expect(t, check(t, root, with("{include: ['notes/*'], exclude: [docs]}"), drift.Options{}), true, true, "error unlisted_file notes/c.md")
+	expect(t, check(t, root, with("{include: ['notes/*'], exclude: [docs]}"), drift.Options{Scan: scaffold.ScanOptions{Include: []string{"a.md"}}}), false, false)
+	expect(t, check(t, root, with("{exclude: [docs]}"), drift.Options{Scan: scaffold.ScanOptions{Exclude: []string{"x"}}}), true, true, "error unlisted_file docs/b.md")
+	_, err := drift.Check(context.Background(), []byte(with("[docs]")), drift.Options{Root: root, Now: now})
+	var refused *scaffold.Error
+	if !errors.As(err, &refused) || refused.Code != scaffold.CodePatternInvalid {
+		t.Errorf("%v", err)
+	}
+}

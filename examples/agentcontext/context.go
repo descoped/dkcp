@@ -19,6 +19,7 @@ import (
 	"github.com/descoped/dkcp/integrity"
 	"github.com/descoped/dkcp/manifest"
 	"github.com/descoped/dkcp/query"
+	"github.com/descoped/dkcp/sync"
 	"github.com/descoped/dkcp/trust"
 	"github.com/descoped/dkcp/validate"
 )
@@ -132,7 +133,7 @@ func Build(ctx context.Context, req Request) (*Result, error) {
 	}
 	// A limit of zero means no limit to the engine, so zero is replaced here and never passed on.
 	limit, budget := cmp.Or(req.Limit, defaultLimit), cmp.Or(req.TokenBudget, defaultTokenBudget)
-	resp := query.Run(src.Manifest, query.Request{
+	resp := query.Run(src.estimated(req.Root), query.Request{
 		Terms: terms, Scorer: query.ScorerGuarded, Audience: "agent", SensitivityMax: req.SensitivityMax,
 		Limit: &limit, MaxTokenBudget: &budget, OnMissingEstimate: query.EstimateExclude, Now: req.Now,
 	})
@@ -227,6 +228,18 @@ func open(ctx context.Context, req Request) (*source, error) {
 		src.names = append(src.names, s.ID.Name)
 	}
 	return src, nil
+}
+
+// estimated returns the manifest to query. A manifest that omits the computed fields has no token estimate, and the
+// budget would exclude all its units, so their estimates come from the sizes of the files.
+func (s *source) estimated(root *os.Root) *manifest.Manifest {
+	return sync.WithEstimates(s.Manifest, root, func(i int) string {
+		at, ok := s.Location(i)
+		if !ok || !sync.OmitsComputed(s.Sources[s.Units[i].Source].Manifest) {
+			return ""
+		}
+		return at.Name
+	})
 }
 
 // load returns the content of unit i, or the code of the first gate that holds it back. The trust package reads the

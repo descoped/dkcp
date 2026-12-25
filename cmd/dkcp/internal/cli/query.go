@@ -13,6 +13,7 @@ import (
 	"github.com/descoped/dkcp/diag"
 	"github.com/descoped/dkcp/manifest"
 	"github.com/descoped/dkcp/query"
+	"github.com/descoped/dkcp/sync"
 	"github.com/descoped/dkcp/validate"
 )
 
@@ -240,7 +241,7 @@ func readQueried(path, rootDir string, at time.Time) (queriedManifest, *refusal,
 		return none, refuse(ExitUsage, CodeManifestInvalid, "%s is invalid (%s) and was not queried", path, plural(len(errs), "error")), errs
 	}
 	q := queriedManifest{checked: c, m: c.m}
-	if !composed.Needed(c.m) && rootDir == "" {
+	if !composed.Needed(c.m) && rootDir == "" && !sync.OmitsComputed(c.m) {
 		return q, nil, nil
 	}
 	root, name, r := openManifestRoot(path, rootDir)
@@ -258,6 +259,7 @@ func readQueried(path, rootDir string, at time.Time) (queriedManifest, *refusal,
 		}
 		q.m = q.resolved.Manifest
 	}
+	q.m = composed.WithEstimates(root, name, q.m, q.resolved)
 	return q, nil, nil
 }
 

@@ -25,7 +25,7 @@ command is read-only. Drift is:
   - a unit path without a file, or a path that resolves only on some platforms,
     for example because of its letter case
   - a file that matches the scan patterns of "dkcp init" and has no unit.
-    --include and --exclude change the patterns
+    --include and --exclude replace the patterns of the manifest (x-dkcp-scan)
   - a unit that is stale by its freshness_policy
   - a reference to a unit that does not exist, in a manifest without composition
   - an included manifest that is missing or does not match its manifest_hash, and
@@ -37,6 +37,9 @@ An unreviewed unit (x-dkcp-review), an override or exclude that matches no
 included unit, and the other findings that a sync cannot fix are warnings. Without
 drift, the verdict is then "warnings", with exit code 0. With --strict, a warning
 is drift.
+
+In a manifest with x-dkcp-computed: omit, a missing hash, size or estimate is not
+drift.
 
 The command does not compare the files of an included manifest; run it on that
 manifest. It does not verify the signer; run "dkcp verify". Included manifests must

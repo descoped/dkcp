@@ -18,6 +18,9 @@
 //   - the files that a scaffold would find and no unit covers (package
 //     scaffold): unlisted_file.
 //
+// A manifest that omits the computed fields (sync.ComputedField) has no drift
+// for a field that is absent.
+//
 // It adds what the manifest says about itself: units with a review marker,
 // units whose validated is older than their freshness policy allows, and
 // references to units that do not exist.
@@ -70,7 +73,8 @@ type Options struct {
 	// Files bounds the reading of the content of the units.
 	Files validate.FileLimits
 	// Scan says which files a unit has to cover. Its Manifest field is not
-	// read.
+	// read. Without Include or without Exclude, that list is the one in the
+	// scaffold.ScanField of the manifest.
 	Scan scaffold.ScanOptions
 	// MaxDiagnostics is the most diagnostics a report lists, the notice of
 	// truncation included; zero means validate.DefaultMaxDiagnostics. The
@@ -358,6 +362,16 @@ func (c *checker) signature(src []byte) {
 func (c *checker) unlisted(ctx context.Context) error {
 	dir, name := path.Split(c.opts.ManifestPath)
 	scan := c.opts.Scan
+	include, exclude, err := scaffold.Patterns(c.m)
+	if err != nil {
+		return err
+	}
+	if len(scan.Include) == 0 {
+		scan.Include = include
+	}
+	if len(scan.Exclude) == 0 {
+		scan.Exclude = exclude
+	}
 	scan.Manifest = name
 	if scan.Manifest == "" {
 		scan.Manifest = integrity.DefaultManifest

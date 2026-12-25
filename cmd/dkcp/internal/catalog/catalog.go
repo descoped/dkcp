@@ -322,6 +322,9 @@ func (c *Catalog) open(ctx context.Context, dir, full string, opts Options) erro
 			return err
 		}
 	}
+	if c.decision.ServingAllowed() {
+		c.model = composed.WithEstimates(c.tree, full, c.model, c.composed)
+	}
 	c.describe(in.Allowlist, opts.Federated)
 	if !opts.Federated || !c.decision.ServingAllowed() {
 		return nil

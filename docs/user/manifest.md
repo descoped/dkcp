@@ -153,6 +153,38 @@ Do not edit these fields manually.
 `dkcp accept` removes `x-dkcp-review`. `dkcp init` and `dkcp sync --write` also update `hints.unit_count`,
 `hints.total_token_estimate` and `updated` at the root of the manifest.
 
+### Omit the computed fields
+
+With the computed fields, every change to a document also changes the manifest, and parallel pull requests conflict in
+the totals. Set `x-dkcp-computed: omit` at the root of the manifest, or run `dkcp init --omit-computed`, to omit
+`content_hash`, `hints` and `updated`:
+
+```yaml
+kcp_version: "0.34"
+project: acme
+version: 1.0.0
+x-dkcp-computed: omit
+```
+
+- `dkcp sync` adds no computed field. It updates those that are present.
+- `dkcp check` does not report a missing computed field.
+- `dkcp query` and `dkcp mcp` estimate the tokens of a unit from the file size.
+
+Do not omit them in a manifest that is signed, or that another manifest [federates](composition-and-federation.md):
+without a content hash, a signature does not cover the documents, and a federated unit is not served. `dkcp check` also
+cannot detect that a document changed after its review.
+
+## Scan patterns
+
+`dkcp init` writes the patterns of `--include` and `--exclude` to `x-dkcp-scan`. `dkcp check` uses them to find documents
+without a unit:
+
+```yaml
+x-dkcp-scan:
+  exclude:
+    - docs/archive
+```
+
 ## Validation
 
 `dkcp validate` prints the position, severity, code and message of each diagnostic. It exits with code 1 on an error,

@@ -6,6 +6,14 @@ All notable changes to this project are recorded here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- Manifests without computed fields: `dkcp init --omit-computed` writes `x-dkcp-computed: omit` and no hashes, sizes and
+  token estimates. `sync` adds none, `check` does not require them, and `query` and `mcp` estimate the tokens from the
+  file sizes. A change to a document then does not change the manifest.
+- `dkcp init` writes the patterns of `--include` and `--exclude` to the manifest (`x-dkcp-scan`), and `dkcp check` uses
+  them. Before, `check` needed the same flags.
+
 ### Changed
 
 - `dkcp init` writes a more specific `intent`: the first heading and one sentence from the description in the front
