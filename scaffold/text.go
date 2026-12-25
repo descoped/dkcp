@@ -165,6 +165,7 @@ var (
 	htmlComment = regexp.MustCompile(`(?s)<!--.*?-->`)
 	htmlTag     = regexp.MustCompile(`</?[a-zA-Z][^<>]*>`)
 	htmlHead    = regexp.MustCompile(`(?is)<h[1-6](?:\s[^<>]*)?>(.*?)</h[1-6]\s*>`)
+	htmlHeadEnd = regexp.MustCompile(`(?i)</h[1-6]\s*>`)
 	htmlTitle   = regexp.MustCompile(`(?is)<title(?:\s[^<>]*)?>(.*?)</title\s*>`)
 
 	atxHeading      = regexp.MustCompile(`^ {0,3}#{1,6}(?:[ \t]+(.*?))?(?:[ \t]+#+)?[ \t]*$`)
@@ -238,6 +239,9 @@ func markdownHeading(body string) (heading, after string) {
 		}
 		if start := strings.TrimSpace(line); len(start) > 3 && strings.EqualFold(start[:2], "<h") && start[2] >= '1' && start[2] <= '6' {
 			if h := htmlHeading(strings.Join(lines[i:min(i+10, len(lines))], "\n")); plain(h) != "" {
+				for !htmlHeadEnd.MatchString(lines[i]) && i+1 < len(lines) {
+					i++ // the text of the heading can have lines of its own
+				}
 				return h, strings.Join(lines[i+1:], "\n")
 			}
 		}
@@ -348,9 +352,10 @@ func rstHeading(text string) string {
 }
 
 // The most characters of a heading and of a summary that go into an intent.
+// With the ": " between them, an intent has at most 400.
 const (
 	maxHeading = 160
-	maxSummary = 240
+	maxSummary = 238
 )
 
 // plain returns the text of a heading.

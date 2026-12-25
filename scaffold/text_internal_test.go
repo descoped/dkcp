@@ -92,6 +92,7 @@ func TestSummary(t *testing.T) {
 		{"paragraph over two lines", "a.md", "# H\n\nThe [guide](g.md) for *all*\nof the users. Later.\n", "The guide for all of the users."},
 		{"after badges, a quote, a list and code", "a.md", "# H\n[![b](u)](v)\n\n> no, this one is quoted text\n\n- no, this is a list\n\n```\nno, this is code in here\n```\n\nYes, this is the first paragraph.\n", "Yes, this is the first paragraph."},
 		{"after an html heading", "a.md", "<h1>\n  <img src=x>H\n</h1>\n\n<p>no, this is html text</p>\n\nYes, this is the first paragraph.\n", "Yes, this is the first paragraph."},
+		{"after an html heading of many words", "a.md", "<h1>\n  A title that has seven whole words\n</h1>\n\nYes, this is the first paragraph.\n", "Yes, this is the first paragraph."},
 		{"too short", "a.md", "# H\n\nUpdated 2026-12-25.\n", ""},
 		{"an introduction of a list", "a.md", "# H\n\nThis page has the following parts:\n\n- a\n", ""},
 		{"the text of a later section", "a.md", "# H\n\n## Part\n\nThis is about a part only.\n", ""},
@@ -225,9 +226,12 @@ func FuzzDescribe(f *testing.F) {
 			return
 		}
 		got := describe(name, content)
-		for text, limit := range map[string]int{got.heading: maxHeading, got.summary: maxSummary} {
-			if strings.ContainsFunc(text, hidden) || len([]rune(text)) > limit || text != strings.TrimSpace(text) {
-				t.Errorf("%q", text)
+		for _, of := range []struct {
+			text  string
+			limit int
+		}{{got.heading, maxHeading}, {got.summary, maxSummary}} {
+			if strings.ContainsFunc(of.text, hidden) || len([]rune(of.text)) > of.limit || of.text != strings.TrimSpace(of.text) {
+				t.Errorf("%q", of.text)
 			}
 		}
 	})
