@@ -21,7 +21,7 @@ units:
       token_estimate_method: estimated
   - id: readme
     path: README.md
-    intent: What does The Tool cover?
+    intent: "The Tool: See the guide and the API"
     format: markdown
     scope: global
     audience:

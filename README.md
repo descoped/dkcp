@@ -15,15 +15,20 @@ select documents.
 $ dkcp init --write
 knowledge.yaml: 3 units written, each with x-dkcp-review: scaffold; review them, then run "dkcp accept"
 $ dkcp query "how do I roll back a deployment?"
-knowledge.yaml: 1 result from 3 units, scorer guarded
+knowledge.yaml: 2 results from 3 units, scorer guarded
 terms: "how", "do", "i", "roll", "back", "a", "deployment"
 
 1. docs-rollback (score 14)
    path:          docs/rollback.md
    matched:       id, intent, path
-   tokens:        49
+   tokens:        57
 
-excluded: 2 no_match; --show-excluded lists them
+2. docs-api (score 3)
+   path:          docs/api.md
+   matched:       intent
+   tokens:        33
+
+excluded: 1 no_match; --show-excluded lists them
 ```
 
 ## Features

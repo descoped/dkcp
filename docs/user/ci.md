@@ -32,7 +32,7 @@ After a change to a document:
 
    ```console
    $ dkcp accept docs-rollback
-   knowledge.yaml: unit docs-rollback (docs/rollback.md, changed): What does Roll back a deployment cover?
+   knowledge.yaml: unit docs-rollback (docs/rollback.md, changed): How do I return to the previous version after a bad deployment?
    knowledge.yaml: 1 unit accepted
    ```
 

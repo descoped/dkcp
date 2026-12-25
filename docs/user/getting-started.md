@@ -86,13 +86,14 @@ knowledge.yaml: 3 units written, each with x-dkcp-review: scaffold; review them,
 
 `dkcp init` writes one [unit](../glossary.md) per document to `knowledge.yaml`. By default, it includes `README*`,
 `*.md` and `llms.txt` in the root directory, all files in `docs/`, and OpenAPI files. `--include` and `--exclude` change
-the patterns. It derives `intent` from the first heading and `depends_on` from relative links, and computes the content
-hash, size and token estimate:
+the patterns. It derives `intent` from the first heading and the `description` in the front matter, or the first
+paragraph if there is no description. It derives `depends_on` from relative links, and computes the content hash, size
+and token estimate:
 
 ```yaml
   - id: docs-rollback
     path: docs/rollback.md
-    intent: What does Roll back a deployment cover?
+    intent: "Roll back a deployment: Run make rollback REGION=eu to return to the previous version"
     format: markdown
     scope: project
     audience:
@@ -137,7 +138,7 @@ Without `--write`, `dkcp init` prints the manifest to standard output. It does n
 
 ```console
 $ dkcp query "how do I undo a deployment?"
-knowledge.yaml: 1 result from 3 units, scorer guarded
+knowledge.yaml: 2 results from 3 units, scorer guarded
 terms: "how", "do", "i", "undo", "a", "deployment"
 
 1. docs-rollback (score 20)
@@ -145,7 +146,12 @@ terms: "how", "do", "i", "undo", "a", "deployment"
    matched:       intent, trigger
    tokens:        57
 
-excluded: 2 no_match; --show-excluded lists them
+2. docs-api (score 3)
+   path:          docs/api.md
+   matched:       intent
+   tokens:        33
+
+excluded: 1 no_match; --show-excluded lists them
 ```
 
 Results are sorted by score. [Query](query.md) specifies scoring, filters and the token budget.

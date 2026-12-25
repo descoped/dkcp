@@ -31,8 +31,10 @@
 //     their extension, and a part of the digest of the path if that is not
 //     enough, so an id depends on the files that share it and not on their
 //     order;
-//   - intent: the first heading as a question. A file without a heading gets
-//     a question that names the path;
+//   - intent: the first heading and one sentence on what the file is about:
+//     the description in its front matter, in its OpenAPI info or in its JSON
+//     Schema, or else its first paragraph. A heading that is a question stays
+//     alone. A file with neither gets a question that names the path;
 //   - scope: global for a file at the top, project for one directory down,
 //     module below that;
 //   - audience: agent for the files that are written for agents (AGENTS.md,

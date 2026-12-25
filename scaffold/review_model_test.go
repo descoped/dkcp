@@ -141,7 +141,7 @@ func rvRun(t *testing.T, seed uint64, tally map[string]int) {
 		if marker, _ := sync.Marker(u); marker != sync.ReviewScaffold || !u.Validated.IsAbsent() || u.Discovery.IsSet() {
 			t.Fatalf("seed %d: the unit %q claims that somebody confirmed it", seed, id)
 		}
-		if !utf8.ValidString(intent) || !strings.HasSuffix(intent, "?") || utf8.RuneCountInString(intent) > 400 || strings.ContainsFunc(intent, func(r rune) bool { return unicode.In(r, unicode.Cc, unicode.Cf, unicode.Zl, unicode.Zp) }) {
+		if !utf8.ValidString(intent) || !strings.ContainsFunc(intent, func(r rune) bool { return unicode.IsLetter(r) || unicode.IsDigit(r) }) || strings.TrimSpace(intent) != intent || strings.HasSuffix(intent, ".") || utf8.RuneCountInString(intent) > 400 || strings.ContainsFunc(intent, func(r rune) bool { return unicode.In(r, unicode.Cc, unicode.Cf, unicode.Zl, unicode.Zp) }) {
 			t.Fatalf("seed %d: the intent %q", seed, intent)
 		}
 	}

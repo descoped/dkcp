@@ -8,6 +8,9 @@ All notable changes to this project are recorded here. The format follows
 
 ### Changed
 
+- `dkcp init` writes a more specific `intent`: the first heading and one sentence from the description in the front
+  matter, the OpenAPI `info` or the JSON Schema, or from the first paragraph. Before, it used only the heading, as in
+  "What does Safety cover?".
 - Website: the menu button on phones in landscape, margins for a notch, normal text size in Safari on an iPhone in
   landscape, and larger targets in the header.
 - Documentation: installation with Homebrew, `.deb`, `.apk` and `.tar.gz`, and a GitHub Actions workflow that downloads

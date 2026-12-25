@@ -15,10 +15,11 @@ import (
 func initCommand() *Command { return newInitCommand(time.Now) }
 
 var initHelp = `Generates a manifest from the documents of a directory, with one unit per file and
-without an LLM. The id is derived from the path, intent from the first heading,
-depends_on from the relative links between the documents, and content_hash and
-hints from the content. Every unit has the marker x-dkcp-review: scaffold. Edit
-the fields, intent first, and run "dkcp accept" for each unit.
+without an LLM. The id is derived from the path, intent from the first heading and
+the description of the document, or its first paragraph, depends_on from the relative
+links between the documents, and content_hash and hints from the content. Every unit
+has the marker x-dkcp-review: scaffold. Edit the fields, intent first, and run
+"dkcp accept" for each unit.
 
 Without --write, the manifest is printed to standard output, and notes to standard
 error. With --write, it is written to knowledge.yaml in the directory. An existing
