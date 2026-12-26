@@ -183,10 +183,10 @@ units:
     x-dkcp-review: scaffold
     content_hash:
       algorithm: sha256
-      value: 8d147df4458d3fb583659a09c7939b51d854170a67f729d5a0a7f6b372e46450
+      value: 9d4a9606de14140517c058a2bb82bf61c119734682471334009802d39089866a
     hints:
-      size_bytes: 314387
-      token_estimate: 78597
+      size_bytes: 314746
+      token_estimate: 78687
       token_estimate_method: estimated
   - id: docs-index
     path: docs/README.md
@@ -336,10 +336,10 @@ units:
     x-dkcp-review: draft
     content_hash:
       algorithm: sha256
-      value: de8dc037b80a9f8735da2e16ccbccfe92c3e1707666a287e1d8ee0c409c5d951
+      value: 9dff0dd8d4ff9b048943e01da15ac79771c3de68bc35143ef857db3a35bdf7d0
     hints:
-      size_bytes: 6170
-      token_estimate: 1543
+      size_bytes: 6478
+      token_estimate: 1620
       token_estimate_method: estimated
   - id: ai-authoring
     path: docs/user/ai-authoring.md
@@ -529,6 +529,6 @@ units:
       token_estimate: 490
       token_estimate_method: estimated
 hints:
-  total_token_estimate: 175960
+  total_token_estimate: 176127
   unit_count: 30
-updated: "2026-12-25"
+updated: "2026-12-26"

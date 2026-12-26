@@ -1686,7 +1686,10 @@ manifest is good (dkcp serves the primary manifest, hides the failed source and 
 in the `manifests` block, its tier and the verifier's reasons; no other content of the refused manifest is shown, and
 its units claim no id or alias); whether a federation source may redefine an id of the primary manifest (dkcp: only a
 unit that is not hidden claims an id, in load order; a hidden unit of the primary manifest does not shadow a visible
-unit of a source; FD34 has the rule); limits on content size, result count and query length; the order in which
+unit of a source; FD34 has the rule); whether a sensitivity limit applies to the entries of the `manifests` block, which
+have no `sensitivity` of their own although `id`, `url` and `label` can name a private project (dkcp: with
+`--sensitivity-max`, an entry is shown only if at least one unit of its manifest is within the level, so an entry whose
+manifest is not loaded or refused is not shown); limits on content size, result count and query length; the order in which
 `content_type`, `format` and the file extension give the MIME type.
 
 **Fixtures.** None yet in `conformance/proposed/`: a serving fixture is a manifest plus the expected response on each

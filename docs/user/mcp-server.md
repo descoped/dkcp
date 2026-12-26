@@ -95,6 +95,10 @@ These flags hide units from all tools and resources. `get_unit` returns `unit_no
 | `--sensitivity-max <level>` | `sensitivity` is above the level or not set |
 | `--no-deprecated` | deprecated units |
 
+With `--sensitivity-max`, `list_manifests` and the index also exclude federated manifests without a unit within the
+level, because the name and address of a manifest can identify a private project. A federated manifest that cannot be
+loaded is excluded too. The server logs the `id` of each one at startup.
+
 Search results include the following units, but the server refuses to return their content. `content_refusal` in the
 search result contains the code:
 

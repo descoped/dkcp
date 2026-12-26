@@ -353,6 +353,9 @@ func (s *Server) readIndex(ctx context.Context, req *mcp.ReadResourceRequest) (*
 		}
 	}
 	for _, f := range m.Federation {
+		if s.gate.hiddenManifests[f.ID] {
+			continue
+		}
 		doc.Manifests = append(doc.Manifests, indexFederation{
 			ID: f.ID, URL: f.URL, Label: f.Label, Relationship: f.Relationship, UpdateFrequency: f.UpdateFrequency,
 		})
