@@ -6,11 +6,6 @@ All notable changes to this project are recorded here. The format follows
 
 ## [Unreleased]
 
-### Fixed
-
-- `dkcp mcp --sensitivity-max` no longer shows the name and address of a federated manifest whose units are all above the
-  level. Before, `list_manifests`, the manifest index and the attestation messages included them.
-
 ### Changed
 
 - `dkcp init` writes a more specific `intent`: the first heading and one sentence from the description in the front
@@ -20,6 +15,11 @@ All notable changes to this project are recorded here. The format follows
   landscape, and larger targets in the header.
 - Documentation: installation with Homebrew, `.deb`, `.apk` and `.tar.gz`, and a GitHub Actions workflow that downloads
   a release.
+
+### Fixed
+
+- `dkcp mcp --sensitivity-max` no longer shows the name and address of a federated manifest whose units are all above the
+  level. Before, `list_manifests`, the manifest index and the attestation messages included them.
 
 ## [0.1.0] - 2026-12-24
 
