@@ -307,6 +307,9 @@ type gate struct {
 	// the ids of the entries before each entry that have the same address.
 	sources map[string]*source
 	earlier map[string][]string
+	// hiddenManifests holds the ids of the entries of the manifests block that
+	// do not exist for a client (see hidesManifest).
+	hiddenManifests map[string]bool
 }
 
 // claim is one unit that has a name, as its id or as an alias.
@@ -398,6 +401,31 @@ func (g *gate) claimant(name string, a ask) claim {
 	return first
 }
 
+// hidesManifest reports whether an entry of the manifests block does not exist
+// for a client, because its id, address and label can name a private project.
+// With a sensitivity ceiling an entry is shown only if the ceiling clears at
+// least one unit of its manifest. The entry itself has no sensitivity in KCP, so
+// a manifest that is not loaded, refused or without units is undeclared, which
+// is above any ceiling (rule R3). The answer does not depend on the request.
+func (g *gate) hidesManifest(id string) bool {
+	if !g.policy.hasCeiling {
+		return false
+	}
+	// The manifest of an entry can be loaded for an earlier one with the same
+	// address (see held).
+	return !slices.ContainsFunc(append([]string{id}, g.earlier[id]...), func(id string) bool {
+		src := g.sources[id]
+		return src != nil && src.refusal == nil && slices.ContainsFunc(src.units, func(u Unit) bool { return g.policy.clears(u.Sensitivity) })
+	})
+}
+
+// clears reports whether the sensitivity ceiling lets a unit be shown. An
+// undeclared or unknown sensitivity is above any ceiling (rule R3).
+func (p policy) clears(sensitivity string) bool {
+	rank, ok := sensitivityRank(sensitivity)
+	return !p.hasCeiling || ok && rank <= p.ceiling
+}
+
 // entryRefusal is the code of why the manifest of an entry of the manifests
 // block is not served, or empty.
 func (g *gate) entryRefusal(f *FederationEntry) string {
@@ -445,14 +473,20 @@ func (g *gate) floors(a ask) []governing {
 }
 
 // floorWarnings says that the primary manifest asks for less attestation than a
-// manifest that governs it.
+// manifest that governs it. It does not identify a hidden manifest.
 func (g *gate) floorWarnings(a ask) []Warning {
 	var out []Warning
 	for _, by := range g.floors(a) {
-		if by.floor.Weaker != "" {
-			out = append(out, Warning{Code: string(diag.GovernedAttestationWeaker), Field: "manifests", SourceManifest: by.id,
-				Message: "the manifest in source_manifest governs the served manifest, which declares weaker attestation requirements: " + by.floor.Weaker})
+		if by.floor.Weaker == "" {
+			continue
 		}
+		w := Warning{Code: string(diag.GovernedAttestationWeaker), Field: "manifests", SourceManifest: by.id,
+			Message: "the manifest in source_manifest governs the served manifest, which declares weaker attestation requirements: " + by.floor.Weaker}
+		if g.hiddenManifests[by.id] {
+			w.SourceManifest = ""
+			w.Message = "a federated manifest governs the served manifest, which declares weaker attestation requirements"
+		}
+		out = append(out, w)
 	}
 	return out
 }
@@ -470,14 +504,14 @@ func (g *gate) sourceWarnings(a ask) []Warning {
 // matching units" (SPEC.md §3.6), and neither is a source whose units are all
 // hidden.
 func (g *gate) scopeWarnings(a ask) []Warning {
-	missing, served := false, false
+	missing, served, listed := false, false, true
 	for i := range g.primary.Federation {
 		f := &g.primary.Federation[i]
 		if !a.allTemporal && !g.sourceActive(f.ID, a.at) || g.held(f.ID, a) {
 			continue
 		}
 		if g.entryRefusal(f) != "" {
-			missing = true
+			missing, listed = true, listed && !g.hiddenManifests[f.ID]
 		} else if g.sources[f.ID] != nil {
 			served = true
 		}
@@ -486,10 +520,13 @@ func (g *gate) scopeWarnings(a ask) []Warning {
 		return nil
 	}
 	w := Warning{Code: string(diag.FederationScopePartial), Field: "manifests",
-		Message: "the response does not include the units of one or more federated manifests; list_manifests returns the reason for each"}
+		Message: "the response does not include the units of one or more federated manifests"}
 	if !served {
 		w.Code = string(diag.FederationScopeLocal)
-		w.Message = "the response includes only units of the served manifest, because none of its federated manifests is served; list_manifests returns the reason for each"
+		w.Message = "the response includes only units of the served manifest, because none of its federated manifests is served"
+	}
+	if listed {
+		w.Message += "; list_manifests returns the reason for each"
 	}
 	return []Warning{w}
 }
@@ -512,12 +549,9 @@ func (g *gate) hiddenByPolicy(e *entry) bool {
 	if g.policy.agentOnly && !slices.Contains(u.Audience, "agent") {
 		return true
 	}
-	// 3. Sensitivity ceiling: an undeclared or unknown sensitivity is above
-	// any ceiling (rule R3).
-	if g.policy.hasCeiling {
-		if rank, ok := sensitivityRank(u.Sensitivity); !ok || rank > g.policy.ceiling {
-			return true
-		}
+	// 3. Sensitivity ceiling.
+	if !g.policy.clears(u.Sensitivity) {
+		return true
 	}
 	// 4. Deprecated: when the server does not serve deprecated units they
 	// do not exist for the client.
@@ -739,7 +773,9 @@ func (g *gate) requirements(e *entry, a ask) map[string]any {
 	var by []map[string]any
 	for _, f := range g.floors(a) {
 		required := attestationData(&f.floor.Attestation)
-		required["source_manifest"] = f.id
+		if !g.hiddenManifests[f.id] {
+			required["source_manifest"] = f.id
+		}
 		by = append(by, required)
 	}
 	if by != nil {

@@ -16,6 +16,11 @@ All notable changes to this project are recorded here. The format follows
 - Documentation: installation with Homebrew, `.deb`, `.apk` and `.tar.gz`, and a GitHub Actions workflow that downloads
   a release.
 
+### Fixed
+
+- `dkcp mcp --sensitivity-max` no longer shows the name and address of a federated manifest whose units are all above the
+  level. Before, `list_manifests`, the manifest index and the attestation messages included them.
+
 ## [0.1.0] - 2026-12-24
 
 The first release: a command-line tool, an MCP server and a Go library for Knowledge Context Protocol (KCP) manifests,

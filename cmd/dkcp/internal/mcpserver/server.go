@@ -11,6 +11,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/descoped/dkcp/diag"
 	"github.com/descoped/dkcp/manifest"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
@@ -220,8 +221,11 @@ func New(ctx context.Context, catalog Catalog, cfg Config) (*Server, error) {
 			},
 		},
 	)
-	for _, w := range s.gate.floorWarnings(ask{at: s.today()}) {
-		log.Warn(w.Message, "code", w.Code, "source_manifest", logged(w.SourceManifest))
+	for _, by := range s.gate.floors(ask{at: s.today()}) {
+		if by.floor.Weaker != "" {
+			log.Warn("the manifest in source_manifest governs the served manifest, which declares weaker attestation requirements: "+by.floor.Weaker,
+				"code", diag.GovernedAttestationWeaker, "source_manifest", logged(by.id))
+		}
 	}
 	s.addResources()
 	s.addTools()
@@ -257,6 +261,8 @@ func newGate(catalog Catalog, pol policy, log *slog.Logger, sources []*source, s
 		ambiguousID: map[string]bool{},
 		sources:     map[string]*source{},
 		earlier:     map[string][]string{},
+
+		hiddenManifests: map[string]bool{},
 	}
 	byAddress := map[string][]string{}
 	for i := range g.primary.Federation {
@@ -272,6 +278,12 @@ func newGate(catalog Catalog, pol policy, log *slog.Logger, sources []*source, s
 	}
 	for _, src := range sources[1:] {
 		g.sources[src.manifest.ID] = src
+	}
+	for id := range g.federation {
+		if g.hidesManifest(id) {
+			g.hiddenManifests[id] = true
+			log.Info("a federated manifest is not listed, because no unit of it is within the sensitivity limit", "manifest", logged(id))
+		}
 	}
 
 	index := indexURI(slug)

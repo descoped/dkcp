@@ -598,3 +598,117 @@ func TestNoAnswerMayBeCachedForOthers(t *testing.T) {
 		}
 	}
 }
+
+// TestSensitivityCeilingHidesManifests: with a ceiling, an entry of the
+// manifests block that has no unit within it appears in no answer: its id, its
+// address and its label can name a private project. The entry of a manifest that
+// is refused or not loaded has no known sensitivity and is hidden too.
+func TestSensitivityCeilingHidesManifests(t *testing.T) {
+	const secret = "acme-secret"
+	entry := func(id string) FederationEntry {
+		return FederationEntry{ID: id, URL: "https://example.org/" + id + "/knowledge.yaml", Label: "About " + id, HasLocalMirror: true}
+	}
+	fixture := func() *fakeCatalog {
+		f := newFake("Acme Docs")
+		private, open, refused, absent := entry(secret), entry("open"), entry(secret+"-refused"), entry(secret+"-absent")
+		private.MayGovern = true
+		absent.Refusal = "federation_not_resolved"
+		// The entry that is shown names a hidden one as its successor.
+		open.Temporal = &Temporal{SupersededBy: secret + "-absent"}
+		f.manifests[0].Federation = []FederationEntry{private, open, refused, absent}
+		f.manifests = append(f.manifests,
+			Manifest{ID: secret, Project: secret, Trust: Trust{Tier: TierUnsigned},
+				Floor: &Floor{Attestation: Attestation{Required: true}, Weaker: secret + " asks for more"}},
+			Manifest{ID: "open", Project: "Open", Trust: Trust{Tier: TierUnsigned}},
+			Manifest{ID: secret + "-refused", Project: secret, Trust: Trust{Tier: TierFailed}})
+		unit := func(id, sensitivity, access string) Unit {
+			u := agentUnit(id)
+			u.Sensitivity, u.Access = sensitivity, access
+			return u
+		}
+		f.add("", unit("payroll", "public", "restricted"), "salaries\n")
+		f.add(secret, unit(secret+"-plan", "confidential", ""), secret)
+		f.add(secret, unit(secret+"-note", "", ""), secret)
+		f.add("open", unit("open-guide", "public", ""), "open\n")
+		f.add("open", unit(secret+"-in-open", "confidential", ""), secret)
+		f.add(secret+"-refused", unit(secret+"-claim", "public", ""), secret)
+		return f
+	}
+
+	// answers is everything a client can get, with the ids that were listed.
+	answers := func(t *testing.T, ceiling string) (map[string]string, []string) {
+		cfg := testConfig()
+		cfg.SensitivityMax, cfg.Credential = ceiling, CredentialPresented
+		cs := connect(t, fixture(), cfg)
+		var list ManifestsOutput
+		manifests := raw(t, call(t, cs, ToolListManifests, nil, &list))
+		index, err := cs.ReadResource(t.Context(), &mcp.ReadResourceParams{URI: "knowledge://acme-docs/manifest"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		listed, cursors := walkResourceList(t, cs)
+		var ids []string
+		for _, r := range list.Results {
+			ids = append(ids, r.ID)
+		}
+		return map[string]string{
+			"list_manifests": manifests,
+			"index":          raw(t, index),
+			"resources/list": raw(t, listed) + raw(t, cursors),
+			"search":         raw(t, call(t, cs, ToolSearch, map[string]any{"query": "", "limit": 0, "include_all_temporal": true}, nil)),
+			"refusal":        raw(t, call(t, cs, ToolGetUnit, map[string]any{"unit_id": "payroll"}, nil)),
+			"content":        raw(t, call(t, cs, ToolGetUnit, map[string]any{"unit_id": "payroll", "attestation": "x"}, nil)),
+		}, ids
+	}
+
+	limited, ids := answers(t, "internal")
+	for name, text := range limited {
+		if strings.Contains(text, secret) {
+			t.Errorf("%s names a hidden manifest: %s", name, text)
+		}
+	}
+	if !slices.Equal(ids, []string{"open"}) {
+		t.Errorf("listed %v, want only open", ids)
+	}
+	// What a client has to know stays: units are missing, and a manifest governs.
+	if !strings.Contains(limited["search"], "federation_scope_partial") || strings.Contains(limited["search"], "returns the reason") {
+		t.Errorf("the warning about missing units: %s", limited["search"])
+	}
+	if !strings.Contains(limited["refusal"], "governing_requirements") || !strings.Contains(limited["content"], "governed_attestation_weaker") {
+		t.Errorf("the requirements of the governing manifest are missing: %s, %s", limited["refusal"], limited["content"])
+	}
+
+	// The same server without a ceiling, and with the highest one.
+	all, ids := answers(t, "")
+	if len(ids) != 4 {
+		t.Errorf("without a ceiling: listed %v, want all four", ids)
+	}
+	for _, name := range []string{"list_manifests", "index", "resources/list", "search", "refusal", "content"} {
+		if !strings.Contains(all[name], secret) {
+			t.Errorf("without a ceiling, %s does not name the manifest: %s", name, all[name])
+		}
+	}
+	if _, ids = answers(t, "restricted"); !slices.Equal(ids, []string{secret, "open"}) {
+		t.Errorf("with the ceiling restricted: listed %v", ids)
+	}
+}
+
+// TestSensitivityCeilingAndSharedAddress: two entries can name one address for
+// different periods, and the manifest is loaded for the first one only.
+func TestSensitivityCeilingAndSharedAddress(t *testing.T) {
+	f := newFake("Acme Docs")
+	f.manifests[0].Federation = []FederationEntry{{ID: "first", Address: "a"}, {ID: "second", Address: "a"}, {ID: "third", Address: "b"}}
+	f.manifests = append(f.manifests, Manifest{ID: "first", Trust: Trust{Tier: TierUnsigned}})
+	f.add("first", agentUnit("guide"), "guide\n")
+	cfg := testConfig()
+	cfg.SensitivityMax = "public"
+	var list ManifestsOutput
+	call(t, connect(t, f, cfg), ToolListManifests, nil, &list)
+	var ids []string
+	for _, r := range list.Results {
+		ids = append(ids, r.ID)
+	}
+	if !slices.Equal(ids, []string{"first", "second"}) {
+		t.Errorf("listed %v, want first and second", ids)
+	}
+}

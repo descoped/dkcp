@@ -398,6 +398,13 @@ func (s *Server) handleListManifests(_ context.Context, req *mcp.CallToolRequest
 	out := ManifestsOutput{Results: []FederationInfo{}, Warnings: args.warnings(), Trust: s.trust()}
 	for i := range s.gate.primary.Federation {
 		f := &s.gate.primary.Federation[i]
+		if s.gate.hiddenManifests[f.ID] {
+			continue
+		}
+		window := temporalInfo(f.Temporal)
+		if window != nil && s.gate.hiddenManifests[window.SupersededBy] {
+			window.SupersededBy = ""
+		}
 		out.Results = append(out.Results, FederationInfo{
 			ID:               f.ID,
 			URL:              f.URL,
@@ -407,13 +414,16 @@ func (s *Server) handleListManifests(_ context.Context, req *mcp.CallToolRequest
 			UpdateFrequency:  optional(f.UpdateFrequency),
 			VersionPin:       optional(f.VersionPin),
 			VersionPolicy:    optional(f.VersionPolicy),
-			Temporal:         temporalInfo(f.Temporal),
+			Temporal:         window,
 			TemporallyActive: s.gate.sourceActive(f.ID, at),
 			Refusal:          s.gate.entryRefusal(f),
 		})
 	}
 	for _, src := range s.sources {
 		m := &src.manifest
+		if s.gate.hiddenManifests[m.ID] {
+			continue
+		}
 		sm := ServedManifest{
 			ID:     m.ID,
 			Trust:  *trustInfo(m.Trust),
