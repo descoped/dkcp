@@ -62,6 +62,8 @@ jobs:
       - name: Run Claude Code
         uses: anthropics/claude-code-action@bbf0250c9672175517039bce8e01e0ec1dfc7b23  # v1.0.298
         with:
+          # The app that opens the release pull requests. The action refuses every other bot.
+          allowed_bots: "descopedbot"
           claude_args: >-
             --model opus
             --disallowedTools "Agent"
