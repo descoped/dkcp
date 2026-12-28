@@ -40,6 +40,17 @@
       "enabled": false
     },
     {
+      "description": "The modules of this repository use each other through replace directives, never a released version.",
+      "matchManagers": [
+        "gomod"
+      ],
+      "matchPackageNames": [
+        "github.com/descoped/dkcp",
+        "github.com/descoped/dkcp/author"
+      ],
+      "enabled": false
+    },
+    {
       "description": "Group non-major Go dependency updates into one pull request.",
       "matchManagers": [
         "gomod"
