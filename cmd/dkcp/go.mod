@@ -5,7 +5,7 @@ go 1.27
 require (
 	github.com/descoped/dkcp v0.0.0
 	github.com/descoped/dkcp/author v0.0.0
-	github.com/google/jsonschema-go v0.4.3
+	github.com/google/jsonschema-go v0.4.4
 	github.com/modelcontextprotocol/go-sdk v1.9.1
 	modernc.org/sqlite v1.64.0
 )
