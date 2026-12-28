@@ -268,7 +268,7 @@ units:
     x-dkcp-review: draft
     content_hash:
       algorithm: sha256
-      value: d3319ac84bce35b40ee0ec1b9c22a7dcb62ee9321c24dca3beef27378a68bcba
+      value: 06303cda6a5aab4cfb157a4c738f15e0020ba653da441988b106dc5860ee61eb
     hints:
       size_bytes: 5664
       token_estimate: 1416
@@ -319,7 +319,7 @@ units:
     x-dkcp-review: draft
     content_hash:
       algorithm: sha256
-      value: 097dd6630719985918d7d5fcd4aec310f9447d673b8d501050395fc0347643fe
+      value: 38c197ccbac4abbc65401726b3c210f751adf311131339502e1e6be1dda94220
     hints:
       size_bytes: 3745
       token_estimate: 937
@@ -489,7 +489,7 @@ units:
     x-dkcp-review: draft
     content_hash:
       algorithm: sha256
-      value: 7f4ed2a3a95c71a09c449ed79a5c99a42917eca5502146f93e2e999391d019f6
+      value: 64b8842afd3d2997a411300d09cd6d80486102ad9c5df3d6ba69f5d658f785ae
     hints:
       size_bytes: 5269
       token_estimate: 1318
@@ -531,4 +531,4 @@ units:
 hints:
   total_token_estimate: 176127
   unit_count: 30
-updated: "2026-12-26"
+updated: "2026-12-28"

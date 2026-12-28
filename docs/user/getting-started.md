@@ -26,8 +26,8 @@ brew install --cask descoped/tap/dkcp
 Replace `amd64` with `arm64` on ARM processors.
 
 ```sh
-curl -fLO https://github.com/descoped/dkcp/releases/download/v0.1.0/dkcp_0.1.0_linux_amd64.deb
-sudo apt install ./dkcp_0.1.0_linux_amd64.deb
+curl -fLO https://github.com/descoped/dkcp/releases/download/v0.1.1/dkcp_0.1.1_linux_amd64.deb
+sudo apt install ./dkcp_0.1.1_linux_amd64.deb
 ```
 
 ### Alpine
@@ -35,8 +35,8 @@ sudo apt install ./dkcp_0.1.0_linux_amd64.deb
 The package has no signature, so `apk` requires `--allow-untrusted`. [Verify the file](#verify-a-download) first.
 
 ```sh
-wget https://github.com/descoped/dkcp/releases/download/v0.1.0/dkcp_0.1.0_linux_amd64.apk
-apk add --allow-untrusted ./dkcp_0.1.0_linux_amd64.apk
+wget https://github.com/descoped/dkcp/releases/download/v0.1.1/dkcp_0.1.1_linux_amd64.apk
+apk add --allow-untrusted ./dkcp_0.1.1_linux_amd64.apk
 ```
 
 ### Archive
@@ -45,9 +45,9 @@ The `.tar.gz` files in the [releases](https://github.com/descoped/dkcp/releases)
 silicon and for Linux on amd64 and arm64. Extract `dkcp` to a directory in `PATH`, for example `~/.local/bin`:
 
 ```sh
-curl -fLO https://github.com/descoped/dkcp/releases/download/v0.1.0/dkcp_0.1.0_linux_amd64.tar.gz
+curl -fLO https://github.com/descoped/dkcp/releases/download/v0.1.1/dkcp_0.1.1_linux_amd64.tar.gz
 mkdir -p ~/.local/bin
-tar -xzf dkcp_0.1.0_linux_amd64.tar.gz -C ~/.local/bin dkcp
+tar -xzf dkcp_0.1.1_linux_amd64.tar.gz -C ~/.local/bin dkcp
 ```
 
 ### Verify a download
@@ -56,7 +56,7 @@ Each file has a build provenance attestation. The [GitHub CLI](https://cli.githu
 dkcp repository built the file:
 
 ```sh
-gh attestation verify dkcp_0.1.0_linux_amd64.deb --repo descoped/dkcp
+gh attestation verify dkcp_0.1.1_linux_amd64.deb --repo descoped/dkcp
 ```
 
 `SHA256SUMS` in the release contains the checksums. The macOS binary is signed with a Developer ID and notarised by
