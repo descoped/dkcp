@@ -6,6 +6,8 @@ All notable changes to this project are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-28
+
 ### Changed
 
 - `dkcp init` writes a more specific `intent`: the first heading and one sentence from the description in the front
