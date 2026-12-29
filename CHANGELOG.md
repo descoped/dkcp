@@ -6,6 +6,10 @@ All notable changes to this project are recorded here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- The `dkcp` command uses `jsonschema-go` 0.4.4 and `llm-client` 0.5.0. The Go module `author` uses `llm-client` 0.5.0 too.
+
 ## [0.1.1] - 2026-12-28
 
 ### Changed
