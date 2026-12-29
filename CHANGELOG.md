@@ -16,7 +16,7 @@ All notable changes to this project are recorded here. The format follows
 ### Changed
 
 - **Breaking:** `excluded` in the result of `search_knowledge` is an object with the number of units by code, such as
-  `{"no_match": 340}`. Before, it was a list with one entry for each excluded unit, and it was most of the answer for a
+  `{"no_match": 336, "limit": 11}`. Before, it was a list with one entry for each excluded unit, and it was most of the answer for a
   large manifest. A client that needs the units runs `dkcp query --json`, which returns the list as before.
 - The `dkcp` command uses `jsonschema-go` 0.4.4 and `llm-client` 0.5.0. The Go module `author` uses `llm-client` 0.5.0 too.
 

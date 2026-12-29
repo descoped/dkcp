@@ -322,7 +322,6 @@ func sameRanking[E comparable](t *testing.T, name string, upstream, own, full []
 	}
 }
 
-// The rounding of the short counts is JavaScript's, tie by tie.
 // TestStatsCountsSearchesWithoutResult: the text and the JSON have the number, and neither has it when it is zero.
 func TestStatsCountsSearchesWithoutResult(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "usage.db")
@@ -343,6 +342,7 @@ func TestStatsCountsSearchesWithoutResult(t *testing.T) {
 	}
 }
 
+// The rounding of the short counts is JavaScript's, tie by tie.
 func TestShortCount(t *testing.T) {
 	cases := map[int64]string{
 		0: "0", 999: "999", 1000: "1.0k", 1049: "1.0k", 1050: "1.1k", 1150: "1.1k", 1250: "1.3k",
