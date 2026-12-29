@@ -10,7 +10,7 @@ order: 40
 
 A diagnostic code is a stable identifier of a diagnostic, a refusal or a warning of dkcp. A released code never
 changes; the message may change. Match the code, not the message, in CI scripts, tests and other programs. dkcp has
-887 codes in 22 packages.
+888 codes in 22 packages.
 
 ## Usage
 
@@ -1010,6 +1010,7 @@ Refusals and warnings of `dkcp mcp`, in a tool result, an HTTP response or a sta
 | `temporal_query_conflict` | - | The query combines include_all_temporal with an as_of other than today (SPEC §15.13). | SPEC §15.13 |
 | `invalid_as_of` | - | The as_of value is not a date or a datetime. |  |
 | `invalid_arguments` | - | The tool arguments have the wrong type or size. |  |
+| `filtered` | - | The search has no result, because a filter of the request or a rule of the manifest excludes every unit that can match. It is the code of a hint, not of an error. |  |
 | `excluded` | - | The unit was excluded, and the query engine returned no code that the server can show. |  |
 | `internal_error` | - | The request failed inside the server. The details are in the server log and are never sent to the client. |  |
 | `parse_error` | - | The message is not JSON in UTF-8. |  |

@@ -19,6 +19,7 @@ import (
 
 	"github.com/descoped/dkcp/cmd/dkcp/internal/mcpserver"
 	"github.com/descoped/dkcp/integrity"
+	"github.com/descoped/dkcp/query"
 	"github.com/descoped/dkcp/signature"
 )
 
@@ -298,3 +299,12 @@ func (b *logBuffer) String() string {
 }
 
 func (b *logBuffer) logger() *slog.Logger { return slog.New(slog.NewTextHandler(b, nil)) }
+
+// countByCode is what search_knowledge returns for the exclusions of a query.
+func countByCode(excluded []query.Exclusion) map[string]int {
+	counts := map[string]int{}
+	for _, x := range excluded {
+		counts[x.Code]++
+	}
+	return counts
+}

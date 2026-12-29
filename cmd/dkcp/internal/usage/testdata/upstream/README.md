@@ -35,6 +35,9 @@ trigger in ascending byte order. Where more than ten entries tie across the limi
 each correct. For the `ties` runs the test checks every number, the count at
 every position of each list, and that each entry upstream lists is in dkcp's full ranking with the same numbers.
 
+dkcp adds one number that upstream does not print: the searches without a result, if there are any. The test takes it
+out before the comparison.
+
 ## Recording again
 
 Upstream's CLI is built in `.interop/`, which git ignores. From the repository root:

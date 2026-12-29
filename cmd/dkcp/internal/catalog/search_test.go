@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"reflect"
 	"slices"
 	"strings"
@@ -293,20 +294,15 @@ func TestSearchAnswersAsQueryDoes(t *testing.T) {
 			if want.Error != nil {
 				t.Fatal(want.Error)
 			}
-			var ids, left, gotLeft []string
+			var ids []string
 			for _, r := range want.Results {
 				ids = append(ids, r.UnitID)
 			}
-			for _, x := range want.Excluded {
-				left = append(left, x.UnitID+": "+x.Code)
-			}
+			left := countByCode(want.Excluded)
 			got := search(t, cs, tc.args)
-			for _, x := range got.Excluded {
-				gotLeft = append(gotLeft, x.UnitID+": "+x.Code)
-			}
-			if !slices.Equal(hitIDs(got), ids) || !slices.Equal(gotLeft, left) || !slices.Equal(got.LoadOrder, want.LoadOrder) {
+			if !slices.Equal(hitIDs(got), ids) || !maps.Equal(got.Excluded, left) || !slices.Equal(got.LoadOrder, want.LoadOrder) {
 				t.Errorf("%s, %s:\n got %v, excluded %v, load order %v\nwant %v, excluded %v, load order %v",
-					server.name, tc.name, hitIDs(got), gotLeft, got.LoadOrder, ids, left, want.LoadOrder)
+					server.name, tc.name, hitIDs(got), got.Excluded, got.LoadOrder, ids, left, want.LoadOrder)
 			}
 		}
 	}

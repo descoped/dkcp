@@ -167,10 +167,17 @@ func interopCases(t *testing.T) []interopCase {
 
 var ansi = regexp.MustCompile("\x1b\\[[0-9;]*m")
 
+// withoutResult is what dkcp adds to upstream's output when a search had no
+// result: one line of the text, or the last member of the JSON.
+var withoutResult = regexp.MustCompile(`(?m)^  Without result:  [1-9][0-9]*\n|,\n  "searches_without_result": [1-9][0-9]*`)
+
 // dkcp stats prints what upstream's kcp stats printed for the same database
 // and the same flags: the JSON byte for byte, the text without its colours.
 // The upstream output was recorded by testdata/upstream/record.sh; the clock
 // of this test is the time of that recording.
+//
+// The number of searches without a result is an addition of dkcp. It is taken
+// out before the comparison, see [withoutResult].
 //
 // One thing may differ, in the cases marked "ties": the order among units,
 // queries or triggers with equal counts, and so which of them the limit of
@@ -211,6 +218,7 @@ func TestStatsMatchesRecordedUpstreamOutput(t *testing.T) {
 			if code != ExitOK || errOut != "" {
 				t.Fatalf("code %d, stderr %q", code, errOut)
 			}
+			got = withoutResult.ReplaceAllString(got, "")
 			switch {
 			case got == want:
 			case tc.exact:
@@ -268,6 +276,7 @@ func sameUpToTies(t *testing.T, now time.Time, path string, args []string, want,
 		return
 	}
 
+	full.SearchesWithoutResult = 0
 	var up, own statsJSON
 	for _, d := range []struct {
 		text string
@@ -310,6 +319,26 @@ func sameRanking[E comparable](t *testing.T, name string, upstream, own, full []
 			t.Errorf("%s[%d]: upstream's entry %+v is not one entry of dkcp's full ranking", name, i, e)
 		}
 		seen[e] = true
+	}
+}
+
+// TestStatsCountsSearchesWithoutResult: the text and the JSON have the number, and neither has it when it is zero.
+func TestStatsCountsSearchesWithoutResult(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "usage.db")
+	recorderDB(t, path)
+	now := time.Date(2026, 12, 21, 0, 0, 0, 0, time.UTC)
+	for _, tc := range []struct {
+		project    string
+		text, json bool
+	}{{"beta", true, true}, {"epsilon", false, false}} {
+		_, text, _ := runStats(t, now, "--db", path, "--project", tc.project)
+		_, asJSON, _ := runStats(t, now, "--db", path, "--project", tc.project, "--json")
+		if strings.Contains(text, "\n  Without result:  2\n") != tc.text || strings.Contains(text, "Without result") != tc.text {
+			t.Errorf("%s: the text is\n%s", tc.project, text)
+		}
+		if strings.Contains(asJSON, `"searches_without_result": 2`) != tc.json || strings.Contains(asJSON, "searches_without_result") != tc.json {
+			t.Errorf("%s: the JSON is\n%s", tc.project, asJSON)
+		}
 	}
 }
 
