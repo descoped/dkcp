@@ -10,7 +10,7 @@ The Go module `github.com/descoped/dkcp` parses, validates, queries and verifies
 manifests. It requires Go 1.27 or later.
 
 ```sh
-go get github.com/descoped/dkcp@v0.1.1
+go get github.com/descoped/dkcp@v0.2.0
 ```
 
 ## Example
