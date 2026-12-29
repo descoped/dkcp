@@ -6,6 +6,8 @@ All notable changes to this project are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-29
+
 ### Added
 
 - `search_knowledge` of `dkcp mcp` returns a `hint` if a search has no result. It has a code (`no_match`, `filtered` or
