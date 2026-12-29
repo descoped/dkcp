@@ -83,7 +83,24 @@ jobs:
             - Dependency hygiene and layout: the core has two third-party dependencies (the YAML parser and golang.org/x/text/unicode/norm); package dependencies point one way (document, integrity and signature know nothing above them); GitHub Actions pinned by full commit SHA with a version comment; the licence is Apache-2.0 and files have no licence header.
             - Go practice: errors wrapped and matched with errors.Is/As, context passed and honoured, no goroutine without an owner, table-driven tests with one named test per rule, doc comments on exported names, simple direct English.
 
-            The tests are not run here; the CI workflow runs them. Distinguish CRITICAL (must fix before merge) from SUGGESTION (non-blocking). Post one concise PR review with file:line citations. If the PR is clean, say so plainly; do not manufacture issues. Complete the entire review within this run and post the consolidated review before ending; never end the turn while any review pass is deferred, backgrounded or promised for later.
+            The tests are not run here; the CI workflow runs them. Distinguish CRITICAL (must fix before merge) from SUGGESTION (non-blocking). Do not manufacture issues. Complete the entire review within this run and post it before ending; never end the turn while any review pass is deferred, backgrounded or promised for later.
+
+            Post one comment. A program reads it, so its final text has exactly this form:
+
+            ### PR review
+
+            ### CRITICAL
+
+            none
+
+            ### SUGGESTION
+
+            1. `CHANGELOG.md:8`: one finding on one line, with its file:line citation.
+
+            - Under each of the two headings write either the word none, or a numbered list from 1 with one line for each finding.
+            - Write nothing else: no other heading, no introduction, no list of what you checked, no verdict, no footer, no branch name and no link outside a finding.
+            - Decide first whether a finding is CRITICAL or a SUGGESTION, by its effect. Then word a SUGGESTION without critical, blocker, blocks, major, severe, high, must, vulnerability, broken, unsafe, hold, revert and "before merge": the program refuses these words there.
+            - You can keep a list of tasks while you work. Remove it from the final text.
           track_progress: true
 
       - name: Fail when the review did not post
