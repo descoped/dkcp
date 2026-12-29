@@ -1986,6 +1986,8 @@ var table = []Entry{
 		Text: "The as_of value is not a date or a datetime."},
 	{Code: "invalid_arguments", Package: "cmd/dkcp/internal/mcpserver", Name: "CodeInvalidArguments",
 		Text: "The tool arguments have the wrong type or size."},
+	{Code: "filtered", Package: "cmd/dkcp/internal/mcpserver", Name: "CodeFiltered",
+		Text: "The search has no result, because a filter of the request or a rule of the manifest excludes every unit that can match. It is the code of a hint, not of an error."},
 	{Code: "excluded", Package: "cmd/dkcp/internal/mcpserver", Name: "CodeExcluded",
 		Text: "The unit was excluded, and the query engine returned no code that the server can show."},
 	{Code: "internal_error", Package: "cmd/dkcp/internal/mcpserver", Name: "CodeInternalError",

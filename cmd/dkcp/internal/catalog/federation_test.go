@@ -165,12 +165,7 @@ func compareWithQuery(t *testing.T, path string, req query.Request) {
 	for _, r := range want.Results {
 		wantLines = append(wantLines, fmt.Sprint(r.Ref(), r.Score, sorted(r.MatchReason), bypassed(r.Caution)))
 	}
-	for _, x := range got.Excluded {
-		gotLines = append(gotLines, fmt.Sprint("excluded ", (&query.Result{UnitID: x.UnitID, SourceManifest: x.SourceManifest}).Ref(), x.Code))
-	}
-	for _, x := range want.Excluded {
-		wantLines = append(wantLines, fmt.Sprint("excluded ", (&query.Result{UnitID: x.UnitID, SourceManifest: x.SourceManifest}).Ref(), x.Code))
-	}
+	gotLines, wantLines = append(gotLines, fmt.Sprint("excluded ", got.Excluded)), append(wantLines, fmt.Sprint("excluded ", countByCode(want.Excluded)))
 	// These are not of the query: the oracle makes no trust decision.
 	own := []string{mcpserver.WarnTemporalFilterBypassed, mcpserver.WarnSourceTrustLower, string(diag.GovernedAttestationWeaker)}
 	for _, w := range got.Warnings {

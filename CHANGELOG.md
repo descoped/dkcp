@@ -6,8 +6,18 @@ All notable changes to this project are recorded here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- `search_knowledge` of `dkcp mcp` returns a `hint` if a search has no result. It has a code (`no_match`, `filtered` or
+  `over_budget`) and a text for the MCP client.
+- `dkcp stats` reports the number of searches without a result, if there are any: `Without result` in the text and
+  `searches_without_result` with `--json`.
+
 ### Changed
 
+- **Breaking:** `excluded` in the result of `search_knowledge` is an object with the number of units by code, such as
+  `{"no_match": 340}`. Before, it was a list with one entry for each excluded unit, and it was most of the answer for a
+  large manifest. A client that needs the units runs `dkcp query --json`, which returns the list as before.
 - The `dkcp` command uses `jsonschema-go` 0.4.4 and `llm-client` 0.5.0. The Go module `author` uses `llm-client` 0.5.0 too.
 
 ## [0.1.1] - 2026-12-28

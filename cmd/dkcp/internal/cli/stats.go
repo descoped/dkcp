@@ -27,12 +27,15 @@ func statsCommand() *Command { return newStatsCommand(time.Now) }
 //
 // The command reports what upstream's kcp stats reports, from the same
 // database: with --days its --json output is the same text, and its plain
-// output is the same lines without the terminal colours. Characters in
-// stored values that act on a terminal are escaped in both, see [printable].
+// output is the same lines without the terminal colours. Two facts are
+// additions of dkcp, printed only if they are not zero: the renders and the
+// searches without a result. Characters in stored values that act on a terminal
+// are escaped in both, see [printable].
 func newStatsCommand(now func() time.Time) *Command {
 	const statsHelp = `Reports statistics from the local usage database, which "dkcp mcp" and "dkcp render"
-write if the usage log is enabled. The command is read-only. Renders are listed
-only if there are any. They have no project, so --project does not filter them.
+write if the usage log is enabled. The command is read-only. Renders and searches
+without a result are listed only if there are any. Renders have no project, so
+--project does not filter them.
 
 If the usage database does not exist, no usage was recorded: the exit code is 1
 (no_data). If it cannot be read or is not a usage database, or if --days or --since
@@ -256,6 +259,9 @@ func writeStatsText(t terminal, period statsPeriod, s usage.Stats) {
 		return
 	}
 	t.printf("  Queries served:  %d\n", s.TotalSearches)
+	if s.SearchesWithoutResult > 0 {
+		t.printf("  Without result:  %d\n", s.SearchesWithoutResult)
+	}
 	t.printf("  Units fetched:   %d\n", s.TotalGets)
 	if s.TokensSaved > 0 {
 		t.printf("  Tokens saved:    %s\n", shortCount(s.TokensSaved))

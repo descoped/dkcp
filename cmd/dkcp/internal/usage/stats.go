@@ -87,6 +87,9 @@ type Stats struct {
 	// Renders summarises render_events. It is nil, and absent from the JSON, when the period has no render: upstream's
 	// kcp stats has no such member, and without a render the two outputs stay the same.
 	Renders *RenderStats `json:"renders,omitempty"`
+	// SearchesWithoutResult is the number of search events with a result count of zero. An event without a result count is
+	// not in it. It is absent from the JSON when it is zero, for the same reason as Renders.
+	SearchesWithoutResult int64 `json:"searches_without_result,omitempty"`
 }
 
 // UnitCount is one unit's share of the get_unit events.
@@ -270,9 +273,10 @@ func readUsage(ctx context.Context, tx *sql.Tx, since, project string, limit int
 	err := tx.QueryRowContext(ctx, `
 		SELECT COUNT(CASE WHEN event_type = 'search'   THEN 1 END),
 		       COUNT(CASE WHEN event_type = 'get_unit' THEN 1 END),
+		       COUNT(CASE WHEN event_type = 'search' AND result_count = 0 THEN 1 END),
 		       COUNT(*)
 		  FROM usage_events
-		 WHERE `+where, args...).Scan(&s.TotalSearches, &s.TotalGets, &s.TotalEvents)
+		 WHERE `+where, args...).Scan(&s.TotalSearches, &s.TotalGets, &s.SearchesWithoutResult, &s.TotalEvents)
 	if err != nil {
 		return err
 	}

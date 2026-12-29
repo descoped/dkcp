@@ -39,6 +39,15 @@ Top Queries
 "Tokens saved": for each read, dkcp adds the token estimates of all units in the manifest and subtracts the estimate of
 the [unit](../glossary.md) that was read.
 
+If there were searches without a result, the report has their number:
+
+```text
+  Queries served:  3
+  Without result:  1
+```
+
+A high number is a sign of missing documents, or of units whose `triggers` do not contain the words of the users.
+
 ## Configuration
 
 | Setting | Effect |

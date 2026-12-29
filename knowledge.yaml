@@ -72,10 +72,10 @@ units:
     x-dkcp-review: scaffold
     content_hash:
       algorithm: sha256
-      value: 79b33908c8fc7c0c7a0aaefc60c3caf086f9d85479664063655ce53e3bc5aca9
+      value: ac9c949cc8c7f05881971dfe3abe26e280f3fee69f13ef6e7f3be106f43043dd
     hints:
-      size_bytes: 132794
-      token_estimate: 33199
+      size_bytes: 132981
+      token_estimate: 33246
       token_estimate_method: estimated
   - id: interop-report
     path: docs/interop-report.md
@@ -144,7 +144,7 @@ units:
     x-dkcp-review: scaffold
     content_hash:
       algorithm: sha256
-      value: 164301e8238d487020f7a9bade4ba81df75b37f861f75edd0099503860d87ad5
+      value: 989e8e2f5f9b1909d7d802cfa45d96f1ee5c591dfae1af81b23c0b120311ce13
     hints:
       size_bytes: 23870
       token_estimate: 5968
@@ -183,10 +183,10 @@ units:
     x-dkcp-review: scaffold
     content_hash:
       algorithm: sha256
-      value: 9d4a9606de14140517c058a2bb82bf61c119734682471334009802d39089866a
+      value: fc9bbb3a353aedd79069a6869a7df2717f51421f312a2bac6ba47e421c233558
     hints:
-      size_bytes: 314746
-      token_estimate: 78687
+      size_bytes: 315273
+      token_estimate: 78819
       token_estimate_method: estimated
   - id: docs-index
     path: docs/README.md
@@ -336,10 +336,10 @@ units:
     x-dkcp-review: draft
     content_hash:
       algorithm: sha256
-      value: 9dff0dd8d4ff9b048943e01da15ac79771c3de68bc35143ef857db3a35bdf7d0
+      value: a0b961fac979fdc4d793fa5e173ecfc5a66626094a54637c1f0844fea278698b
     hints:
-      size_bytes: 6478
-      token_estimate: 1620
+      size_bytes: 7304
+      token_estimate: 1826
       token_estimate_method: estimated
   - id: ai-authoring
     path: docs/user/ai-authoring.md
@@ -472,10 +472,10 @@ units:
     x-dkcp-review: draft
     content_hash:
       algorithm: sha256
-      value: f08256ed4b07ed3dee909d56e6f25d9ea5f002e35199fc92595d98b44e7cd579
+      value: 5e6d48ec7ed4a5ac4f5f9ce77841977d26dbcd483e4af4af52f91bc899f5f2a9
     hints:
-      size_bytes: 4027
-      token_estimate: 1007
+      size_bytes: 4268
+      token_estimate: 1067
       token_estimate_method: estimated
   - id: go-library
     path: docs/user/go-library.md
@@ -529,6 +529,6 @@ units:
       token_estimate: 490
       token_estimate_method: estimated
 hints:
-  total_token_estimate: 176127
+  total_token_estimate: 176572
   unit_count: 30
-updated: "2026-12-28"
+updated: "2026-12-29"

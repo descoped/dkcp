@@ -55,6 +55,10 @@ const (
 	CodeInvalidAsOf = "invalid_as_of"
 	// CodeInvalidArguments: the tool arguments have the wrong type or size.
 	CodeInvalidArguments = "invalid_arguments"
+	// CodeFiltered: the search has no result, because a filter of the request or
+	// a rule of the manifest excludes every unit that can match. It is the code of
+	// a hint, not of an error.
+	CodeFiltered = "filtered"
 	// CodeExcluded: the unit was excluded, and the query engine returned no code
 	// that the server can show.
 	CodeExcluded = "excluded"

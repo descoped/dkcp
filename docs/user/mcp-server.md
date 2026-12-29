@@ -42,6 +42,30 @@ serve the loaded version. Restart the server to load the new version.
 filters. It returns at most 5 units by default, or all matches within the budget if `max_token_budget` is set. It
 excludes deprecated units unless `exclude_deprecated` is `false`.
 
+`excluded` in the result is the number of excluded units by code. `dkcp explain <code>` describes a code, and
+`dkcp query --show-excluded` lists the units. If there is no result, `hint` contains the reason:
+
+```json
+{
+  "results": [],
+  "hint": {
+    "code": "no_match",
+    "message": "No unit matches the query. Search again with other keywords. If the field excluded has the code of a filter of the request, search without this filter."
+  },
+  "excluded": {
+    "no_match": 2
+  }
+}
+```
+
+| `hint.code` | Reason |
+|---|---|
+| `no_match` | no unit matches the query |
+| `filtered` | a filter or a rule of the manifest, such as `not_for_strict`, excludes every unit that can match |
+| `over_budget` | units match, but none fits `max_token_budget` |
+
+Units that the server hides are not in `excluded` and do not change `hint`.
+
 Each unit is also an MCP resource, such as `knowledge://acme/docs-rollback`. The resource `knowledge://acme/manifest` is
 a JSON index of the units.
 

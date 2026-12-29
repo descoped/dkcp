@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 	"testing"
@@ -65,7 +66,7 @@ func TestEngineTextIsChecked(t *testing.T) {
 	if !slices.Equal(h.MatchReason, []string{"id", "alias"}) || h.MatchedAlias != "" || h.Caution != nil || h.SubstitutedFor != "" || out.Scoring != "" {
 		t.Errorf("hit %+v, scoring %q", h, out.Scoring)
 	}
-	if len(out.Excluded) != 1 || out.Excluded[0].Code != CodeExcluded || !slices.Equal(out.LoadOrder, []string{"u"}) {
+	if !maps.Equal(out.Excluded, map[string]int{CodeExcluded: 1}) || !slices.Equal(out.LoadOrder, []string{"u"}) {
 		t.Errorf("excluded %+v, load order %v", out.Excluded, out.LoadOrder)
 	}
 
@@ -100,7 +101,7 @@ func TestEngineTextIsChecked(t *testing.T) {
 	f.add("", word, "")
 	cs = connect(t, cat, cfg)
 	out, _ = search(SearchResponse{Excluded: []Exclusion{{Ref: ref, Code: "limit"}}}, nil)
-	if len(out.Excluded) != 1 || out.Excluded[0].Code != "limit" {
+	if !maps.Equal(out.Excluded, map[string]int{"limit": 1}) {
 		t.Errorf("excluded %+v", out.Excluded)
 	}
 
@@ -307,7 +308,7 @@ func TestEveryCodeIsShownUnchanged(t *testing.T) {
 				return SearchResponse{Excluded: []Exclusion{{Ref: ref, Code: code}}}, nil
 			}
 			out = SearchOutput{}
-			if call(t, cs, ToolSearch, map[string]any{}, &out); len(out.Excluded) != 1 || out.Excluded[0].Code != code {
+			if call(t, cs, ToolSearch, map[string]any{}, &out); !maps.Equal(out.Excluded, map[string]int{code: 1}) {
 				t.Errorf("hidden units %v: the exclusion %s is %+v", hiddenUnits, code, out.Excluded)
 			}
 		}

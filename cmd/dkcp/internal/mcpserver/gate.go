@@ -1009,7 +1009,7 @@ type hit struct {
 // searchOutcome is a search response that passed the gate.
 type searchOutcome struct {
 	hits          []hit
-	excluded      []Exclusion
+	excluded      map[string]int // the number of units by code
 	loadOrder     []UnitRef
 	scoring       string
 	budgetInexact bool
@@ -1121,10 +1121,10 @@ func (g *gate) checkResult(e *entry, r SearchResult, allowed map[UnitRef]listed,
 // that decide does not hide as its only candidates, so that the engine
 // answers as "dkcp query" does on a manifest without the hidden units
 // (finding MC5). It then checks every unit the engine names: a result has to
-// be one that decide lists for this request, and the exclusions, the load
-// order and the warnings can name candidates only. A hidden unit therefore
-// cannot come back, whatever the engine does. checkResult and engineWord do
-// the same for the texts in the response.
+// be one that decide lists for this request, only candidates are counted as
+// excluded, and the load order and the warnings can name candidates only. A
+// hidden unit therefore cannot come back, whatever the engine does.
+// checkResult and engineWord do the same for the texts in the response.
 func (g *gate) search(ctx context.Context, a ask, req SearchRequest) (searchOutcome, error) {
 	allowed, candidate := map[UnitRef]listed{}, map[UnitRef]bool{}
 	req.Candidates = make([]UnitRef, 0, len(g.entries))
@@ -1156,16 +1156,14 @@ func (g *gate) search(ctx context.Context, a ask, req SearchRequest) (searchOutc
 		seen[r.Ref] = true
 		out.hits = append(out.hits, hit{listed: c, result: g.checkResult(c.e, r, allowed, a)})
 	}
-	// Each list names a unit once, so the answer is bounded by the number of
-	// candidates and not by the engine.
+	// Each unit is counted once and is in the load order once, so the answer is
+	// bounded by the number of candidates and not by the engine.
 	excluded := map[UnitRef]bool{}
+	out.excluded = map[string]int{}
 	for _, x := range resp.Excluded {
 		if candidate[x.Ref] && !excluded[x.Ref] {
 			excluded[x.Ref] = true
-			if x.Code = g.engineWord(x.Code); x.Code == "" {
-				x.Code = CodeExcluded
-			}
-			out.excluded = append(out.excluded, x)
+			out.excluded[cmp.Or(g.engineWord(x.Code), CodeExcluded)]++
 		}
 	}
 	ordered := map[UnitRef]bool{}

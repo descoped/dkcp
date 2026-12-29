@@ -98,12 +98,13 @@ type SearchHit struct {
 	ContentRefusal string `json:"content_refusal,omitempty"`
 }
 
-// ExcludedUnit is a candidate the query left out, with the code of the
-// step that removed it.
-type ExcludedUnit struct {
-	UnitID         string  `json:"unit_id"`
-	Code           string  `json:"code"`
-	SourceManifest *string `json:"source_manifest"`
+// Hint says why a search has no result, for a client that chooses its next
+// request.
+type Hint struct {
+	// Code is no_match, filtered or over_budget.
+	Code string `json:"code"`
+	// Message is a constant text for the code. It names and counts no unit.
+	Message string `json:"message"`
 }
 
 // SearchOutput is the structured output of search_knowledge.
@@ -112,9 +113,14 @@ type SearchOutput struct {
 	Warnings []Warning   `json:"warnings"`
 	Error    *ErrorInfo  `json:"error"`
 	Trust    *TrustInfo  `json:"trust,omitempty"`
-	// Excluded, LoadOrder, Scoring and BudgetExact are additions of dkcp to
-	// the response of SPEC.md §15.3.
-	Excluded []ExcludedUnit `json:"excluded,omitempty"`
+	// Hint is there only when Results is empty and Error is nil. It and the
+	// fields below are additions of dkcp to the response of SPEC.md §15.3.
+	Hint *Hint `json:"hint,omitempty"`
+	// Excluded is the number of units that the query left out, by the code of
+	// the step that removed them. A list of the units would grow with the
+	// manifest and take most of the answer (finding M32). A hidden unit is not
+	// counted.
+	Excluded map[string]int `json:"excluded,omitempty"`
 	// LoadOrder has the id of each result, and <source_manifest>#<id> for a
 	// unit of a federation source.
 	LoadOrder   []string `json:"load_order,omitempty"`
@@ -268,6 +274,15 @@ func warningsText(ws []Warning) []string {
 		return nil
 	}
 	return []string{mustJSON(map[string]any{"warnings": ws}, false)}
+}
+
+// hintText is a text block that carries the hint to a client that reads only
+// text. It is empty when there is none.
+func hintText(h *Hint) []string {
+	if h == nil {
+		return nil
+	}
+	return []string{mustJSON(map[string]any{"hint": h}, false)}
 }
 
 func encodeBase64(data []byte) string { return base64.StdEncoding.EncodeToString(data) }

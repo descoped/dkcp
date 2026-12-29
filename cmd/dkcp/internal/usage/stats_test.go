@@ -60,6 +60,7 @@ func TestReadStatsCounts(t *testing.T) {
 		}
 		want := Stats{
 			TotalSearches: 4, TotalGets: 5, TotalEvents: 11, TokensSaved: 4000 + 4000 + 700,
+			SearchesWithoutResult: 1, // the one of beta without a result count is unknown and not counted
 			TopUnits: []UnitCount{
 				{UnitID: "api", AccessCount: 2, TokensSaved: 700},
 				{UnitID: "guide", AccessCount: 2, TokensSaved: 8000},
@@ -79,7 +80,7 @@ func TestReadStatsCounts(t *testing.T) {
 			t.Fatal(err)
 		}
 		want := Stats{
-			TotalSearches: 2, TotalGets: 2, TotalEvents: 4, TokensSaved: 700,
+			TotalSearches: 2, TotalGets: 2, TotalEvents: 4, TokensSaved: 700, SearchesWithoutResult: 1,
 			TopUnits:   []UnitCount{{UnitID: "api", AccessCount: 2, TokensSaved: 700}},
 			TopQueries: []QueryCount{{Query: "auth", Count: 1}},
 			Projects:   []string{"beta"},
